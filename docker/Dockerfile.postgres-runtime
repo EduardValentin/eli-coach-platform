@@ -7,6 +7,7 @@ RUN set -eux; \
   DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends --only-upgrade \
     apt \
     libapt-pkg6.0 \
+    libzstd1 \
     libc-bin \
     libc-l10n \
     libc6 \

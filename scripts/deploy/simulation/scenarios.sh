@@ -108,6 +108,7 @@ prepare_host() {
   chmod +x "${APP_DIR}/scripts/deploy/deploy.sh" "${APP_DIR}/scripts/deploy/run_migrations.sh" /usr/local/bin/app-backup
 
   echo "PLACEHOLDER=1" > "${APP_DIR}/.env"
+  echo "STRIPE_API_KEY=fixture" > "${APP_DIR}/stripe-relay.env"
   printf 'POSTGRES_USER=sim\nPOSTGRES_DB=sim\nPOSTGRES_PASSWORD=sim\nAPP_DB_MONITORING_USER=monitor\nAPP_DB_MONITORING_PASSWORD=monitorpass\n' > /srv/postgres/eli-coach-platform.env
 
   # The edge and the exporter publish on a non-loopback address, as on TEST
