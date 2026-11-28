@@ -71,7 +71,9 @@ function writeSampleComposeEnvironment(deployEnv, directory) {
   const postgresEnvFile = join(directory, "postgres.env");
   const exporterEnvFile = join(directory, "postgres-exporter.env");
   const composeEnvFile = join(directory, `${deployEnv}.compose.env`);
-  writeFileSync(appEnvFile, "");
+  const relayEnvFile = join(directory, "stripe-relay.env");
+  writeFileSync(relayEnvFile, "STRIPE_API_KEY=relay-fixture\n");
+  writeFileSync(appEnvFile, "STRIPE_SECRET_KEY=app-fixture\n");
   writeFileSync(
     postgresEnvFile,
     `POSTGRES_PASSWORD=${SAMPLE_SUPERUSER_PASSWORD}\n`,
@@ -85,6 +87,7 @@ function writeSampleComposeEnvironment(deployEnv, directory) {
     [
       readFileSync(deployEnvFilePath(deployEnv), "utf8"),
       `APP_ENV_FILE=${appEnvFile}`,
+      `STRIPE_RELAY_ENV_FILE=${relayEnvFile}`,
       `POSTGRES_ENV_FILE=${postgresEnvFile}`,
       `POSTGRES_EXPORTER_ENV_FILE=${exporterEnvFile}`,
       `METRICS_BIND_IP=${SAMPLE_METRICS_BIND_IP}`,
@@ -240,7 +243,14 @@ function platformProblems({ deployEnv, settings, application }) {
 
 function stripeRelayProblems({ settings, infrastructure }) {
   const forwardTo = `--forward-to http://platform:3000${settings.APP_BASE_PATH}/api/stripe/webhooks`;
-  const command = infrastructure.services["stripe-webhook-relay"].command;
+  const { command, environment } =
+    infrastructure.services["stripe-webhook-relay"];
+  if (
+    environment?.STRIPE_API_KEY !== "relay-fixture" ||
+    environment.STRIPE_SECRET_KEY
+  ) {
+    return ["test stripe relay must receive its dedicated key only"];
+  }
 
   return command.join(" ").includes(forwardTo)
     ? []

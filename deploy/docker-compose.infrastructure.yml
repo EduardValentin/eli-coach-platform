@@ -49,37 +49,21 @@ services:
     networks:
       - internal
 
-  # Stripe webhook relay. TEST has no public DNS, so `stripe listen` dials out to Stripe, receives the
-  # account's test-mode events and forwards each one back in over the compose
-  # network, signing it with the CLI's own secret. That secret is derived
-  # from the API key, so `stripe listen --api-key "$STRIPE_SECRET_KEY"
-  # --print-secret` prints the value `STRIPE_WEBHOOK_SIGNING_SECRET` must
-  # hold; rotating the key changes the secret. The app is mounted under
-  # TEST's base path, so the forward path carries it.
-  # Stripe does not redeliver events the relay missed while it was down. One
-  # instance for the whole host, so it lives beside postgres rather than in the
-  # blue/green application stack; the deploy script brings it up every release.
+  # TEST receives sandbox events over an outbound CLI connection.
   stripe-webhook-relay:
-    # Pinned to the digest of the v1.35.0 release, the CLI version verified
-    # locally; bump deliberately.
     image: stripe/stripe-cli@sha256:8c600a76e784d667c0557d0482b3c3dd53b89576ed8c512074c56e17569dc9b9
     container_name: eli-coach-platform-${DEPLOY_ENV}-stripe-webhook-relay
     profiles: ["test"]
     logging: *logging
     restart: unless-stopped
     env_file:
-      - ${APP_ENV_FILE:-/srv/apps/eli-coach-platform/.env}
-    # The key comes from the env file inside the container, not from compose
-    # interpolation on the host, hence the shell and the escaped variable.
-    entrypoint:
-      - sh
-      - -c
+      - ${STRIPE_RELAY_ENV_FILE:-/srv/apps/eli-coach-platform/stripe-relay.env}
     command:
-      - >-
-        exec stripe listen
-        --api-key "$${STRIPE_SECRET_KEY}"
-        --events checkout.session.completed,customer.subscription.updated,customer.subscription.deleted,charge.refunded,invoice.paid,invoice.payment_failed,payment_method.attached,payment_method.automatically_updated,payment_method.detached
-        --forward-to http://platform:3000${APP_BASE_PATH:?APP_BASE_PATH is required}/api/stripe/webhooks
+      - listen
+      - --events
+      - checkout.session.completed,customer.subscription.updated,customer.subscription.deleted,charge.refunded,invoice.paid,invoice.payment_failed,payment_method.attached,payment_method.automatically_updated,payment_method.detached
+      - --forward-to
+      - http://platform:3000${APP_BASE_PATH:?APP_BASE_PATH is required}/api/stripe/webhooks
     labels:
       logging: promtail
       env: ${DEPLOY_ENV}
