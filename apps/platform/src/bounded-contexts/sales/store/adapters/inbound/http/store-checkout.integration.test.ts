@@ -908,12 +908,62 @@ describe("Store checkout integration", () => {
   });
 });
 
-async function placeOrder(options: {
-  idempotencyKey?: string;
-  currency?: "EUR" | "USD";
-  productSlugs?: readonly string[];
-  turnstileToken?: string;
-}): Promise<Response> {
+describe("store checkout with payments disabled", () => {
+  const launch = new ApiIntegrationTestSuite({
+    environment: { PAYMENTS_PROVIDER: "disabled" },
+  });
+  beforeAll(() => launch.start());
+  afterAll(() => launch.stop());
+
+  it("refuses a purchasable item before writing an order", async () => {
+    // arrange
+    await seedPublishedProduct(FAT_LOSS, launch);
+    const authorization = await new PlatformRig(
+      launch,
+    ).authorizeStorePublishing();
+    const id = await productIdOf(FAT_LOSS.slug, launch);
+    const priced = await launch.request(
+      new Request(launch.url(`/api/management/store/products/${id}/prices`), {
+        method: "POST",
+        headers: {
+          authorization,
+          "content-type": "application/json",
+          "x-forwarded-proto": "https",
+        },
+        body: JSON.stringify({
+          idempotencyKey: ORDER_KEY,
+          pricing: { kind: "paid", eurCents: 3900, usdCents: 4500 },
+        }),
+      }),
+    );
+    expect(priced.status).toBe(201);
+
+    // act
+    const response = await placeOrder(
+      { productSlugs: [FAT_LOSS.slug] },
+      launch,
+    );
+
+    // assert
+    expect(response.status).toBe(503);
+    expect(
+      await launch.postgres.queryRows({
+        sql: "select id from app.store_orders",
+        values: [],
+      }),
+    ).toHaveLength(0);
+  });
+});
+
+async function placeOrder(
+  options: {
+    idempotencyKey?: string;
+    currency?: "EUR" | "USD";
+    productSlugs?: readonly string[];
+    turnstileToken?: string;
+  },
+  target = suite,
+): Promise<Response> {
   const formData = new FormData();
   formData.set(
     "cf-turnstile-response",
@@ -927,8 +977,8 @@ async function placeOrder(options: {
   formData.set("deliveryConsent", "true");
   formData.set("marketingConsent", "false");
 
-  return suite.request(
-    new Request(suite.url("/api/store/checkouts"), {
+  return target.request(
+    new Request(target.url("/api/store/checkouts"), {
       body: formData,
       method: "POST",
     }),
@@ -1248,8 +1298,8 @@ function managementHeaders(
   };
 }
 
-async function productIdOf(slug: string): Promise<number> {
-  const [product] = await suite.postgres.queryRows<{ id: number }>({
+async function productIdOf(slug: string, target = suite): Promise<number> {
+  const [product] = await target.postgres.queryRows<{ id: number }>({
     sql: `select id from app.products where slug = $1`,
     values: [slug],
   });
@@ -1288,8 +1338,11 @@ async function seedCatalog(): Promise<void> {
   }
 }
 
-async function seedPublishedProduct(product: SeededProduct): Promise<void> {
-  const assetRoot = suite.assetRoot();
+async function seedPublishedProduct(
+  product: SeededProduct,
+  target = suite,
+): Promise<void> {
+  const assetRoot = target.assetRoot();
   const coverAssetKey = `covers/${product.slug}-v1.webp`;
   const assetKey = `products/${product.slug}-v1.pdf`;
   const cover = Buffer.from(`${product.slug}-cover`);
@@ -1301,14 +1354,14 @@ async function seedPublishedProduct(product: SeededProduct): Promise<void> {
     writeFile(join(assetRoot, coverAssetKey), cover),
     writeFile(join(assetRoot, assetKey), asset),
   ]);
-  await suite.postgres.executeSql({
+  await target.postgres.executeSql({
     sql: `
       insert into app.products (slug, lifecycle_status, display_order)
       values ($1, 'published', $2)
     `,
     values: [product.slug, product.displayOrder],
   });
-  await suite.postgres.executeSql({
+  await target.postgres.executeSql({
     sql: `
       insert into app.product_versions (
         product_id,
@@ -1348,7 +1401,7 @@ async function seedPublishedProduct(product: SeededProduct): Promise<void> {
       sha256(cover),
     ],
   });
-  await suite.postgres.executeSql({
+  await target.postgres.executeSql({
     sql: `
       insert into app.product_version_assets (
         product_version_id,
@@ -1371,7 +1424,7 @@ async function seedPublishedProduct(product: SeededProduct): Promise<void> {
       sha256(asset),
     ],
   });
-  await suite.postgres.executeSql({
+  await target.postgres.executeSql({
     sql: `
       insert into app.product_version_type_assignments (
         product_version_id,
@@ -1385,7 +1438,7 @@ async function seedPublishedProduct(product: SeededProduct): Promise<void> {
     `,
     values: [product.slug],
   });
-  await suite.postgres.executeSql({
+  await target.postgres.executeSql({
     sql: `
       insert into app.product_version_goal_assignments (
         product_version_id,
@@ -1399,7 +1452,7 @@ async function seedPublishedProduct(product: SeededProduct): Promise<void> {
     `,
     values: [product.slug],
   });
-  await suite.postgres.executeSql({
+  await target.postgres.executeSql({
     sql: `
       update app.product_versions version
       set published_at = now()

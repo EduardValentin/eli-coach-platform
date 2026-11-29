@@ -14,7 +14,9 @@ import { waitlistJoinResponseSchema } from "~/bounded-contexts/sales/waitlist/pu
 import { ApiIntegrationTestSuite } from "~integration-test-config/api-integration-test-suite";
 import { turnstileTokenForAction } from "~integration-test-config/wire-mock/expectations/turnstile-siteverify";
 
-const suite = new ApiIntegrationTestSuite();
+const suite = new ApiIntegrationTestSuite({
+  environment: { PAYMENTS_PROVIDER: "disabled" },
+});
 const waitlistSubmissionToken = turnstileTokenForAction(
   WAITLIST_TURNSTILE_ACTION,
 );
@@ -60,6 +62,35 @@ describe("waitlist API integration", () => {
   afterAll(async () => {
     await suite.stop();
   });
+
+  it.each([
+    "/api/subscriptions/bundle-page",
+    "/api/subscriptions/subscription-cancellation",
+    "/api/subscriptions/program-start",
+    "/api/subscriptions/checkouts",
+    "/api/subscriptions/payment-links",
+    "/api/subscriptions/payment-method-session",
+    "/api/stripe/webhooks",
+  ])(
+    "refuses direct payment requests to %s while accepting waitlist signups",
+    async (path) => {
+      const response = await suite.request(
+        new Request(suite.url(path), { method: "POST" }),
+      );
+      expect(response.status).toBe(503);
+    },
+  );
+
+  it.each(["/select-bundle", "/checkout/complete", "/store/checkout/complete"])(
+    "shows the not-found page for %s",
+    async (path) => {
+      // arrange, act
+      const response = await suite.request(new Request(suite.url(path)));
+      // assert
+      expect(response.status).toBe(404);
+      expect(await response.text()).toContain("</html>");
+    },
+  );
 
   it("renders the public waitlist availability on the home page", async () => {
     // arrange, act

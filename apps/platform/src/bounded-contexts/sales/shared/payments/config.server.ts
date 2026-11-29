@@ -8,7 +8,7 @@ import {
 const PLACEHOLDER_SECRET = "replace-me";
 
 export const paymentsShape = {
-  PAYMENTS_PROVIDER: z.enum(["memory", "stripe"]).default("memory"),
+  PAYMENTS_PROVIDER: z.enum(["disabled", "memory", "stripe"]).default("memory"),
   STRIPE_SECRET_KEY: z.string().min(1).optional(),
   STRIPE_WEBHOOK_SIGNING_SECRET: z.string().min(1).optional(),
   STRIPE_API_BASE_URL: z.url({ protocol: /^https?$/ }).optional(),
@@ -49,7 +49,8 @@ export function refinePayments(
   if (environment.PAYMENTS_PROVIDER === "memory") {
     context.addIssue({
       code: "custom",
-      message: "PAYMENTS_PROVIDER must be stripe in a production runtime.",
+      message:
+        "PAYMENTS_PROVIDER must be disabled or stripe in a production runtime.",
       path: ["PAYMENTS_PROVIDER"],
     });
   }

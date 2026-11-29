@@ -25,6 +25,8 @@ import {
   type SubscriptionsFeatureHandles,
 } from "~/bounded-contexts/sales/subscriptions/composition.server";
 
+import { disabledPaymentResponse } from "~/bounded-contexts/sales/disabled-payment-routes.server";
+
 type SalesHandles = Omit<
   StoreFeatureHandles &
     Parameters<typeof composeWaitlistFeature>[0] &
@@ -80,7 +82,11 @@ export function composeSales(handles: SalesHandles): SalesComposition {
 
   return {
     facades: subscriptions.facades,
-    middleware: ({ context }, next) => {
+    middleware: ({ context, pattern }, next) => {
+      if (payments.paymentProvider.name === "disabled") {
+        const response = disabledPaymentResponse(pattern);
+        if (response) return response;
+      }
       context.set(storeContext, store.feature);
       context.set(waitlistContext, waitlist.feature);
       context.set(subscriptionsContext, subscriptions.feature);

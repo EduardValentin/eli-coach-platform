@@ -1,3 +1,4 @@
+import { paymentsDisabled } from "~/bounded-contexts/sales/shared/payments/adapters/outbound/payments-disabled.server";
 import type { PaymentProvider } from "~/bounded-contexts/sales/shared/payments/adapters/outbound/payment-provider.server";
 import type {
   PaymentCheckoutPort,
@@ -26,6 +27,23 @@ export class PaymentsAdapter {
     paymentProvider,
     portalConfigurationId,
   }: PaymentsAdapterOptions) {
+    if (paymentProvider.name === "disabled") {
+      this.paymentCheckoutPort = {
+        createCustomer: paymentsDisabled,
+        createSession: paymentsDisabled,
+        expireSession: paymentsDisabled,
+        findCompletedSession: paymentsDisabled,
+      };
+      this.paymentCustomerCardsPort = { readDefaultCard: paymentsDisabled };
+      this.paymentSubscriptionsPort = {
+        holdRenewal: paymentsDisabled,
+        liftRenewalHold: paymentsDisabled,
+        endNow: paymentsDisabled,
+        endAt: paymentsDisabled,
+        openPaymentMethodSession: paymentsDisabled,
+      };
+      return;
+    }
     if (paymentProvider.name === "memory") {
       this.paymentCheckoutPort = new InMemoryPaymentCheckoutAdapter();
       this.paymentSubscriptionsPort = new InMemoryPaymentSubscriptionsAdapter();
