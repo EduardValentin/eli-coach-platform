@@ -2,7 +2,10 @@ import {
   PRIVACY_POLICY_VERSION,
   WAITLIST_MARKETING_CONSENT_VERSION,
 } from "~/bounded-contexts/legal/public";
-import { WAITLIST_TURNSTILE_ACTION } from "~/shared/submission-checks/bot-detection";
+import {
+  STORE_ACQUISITION_TURNSTILE_ACTION,
+  WAITLIST_TURNSTILE_ACTION,
+} from "~/shared/submission-checks/bot-detection";
 import {
   WAITLIST_REDUCED_PRICING_CAP,
   type WaitlistOffer,
@@ -64,7 +67,9 @@ describe("waitlist API integration", () => {
   });
 
   it.each([
-    "/api/store/checkouts",
+    "/api/subscriptions/bundle-page",
+    "/api/subscriptions/subscription-cancellation",
+    "/api/subscriptions/program-start",
     "/api/subscriptions/checkouts",
     "/api/subscriptions/payment-links",
     "/api/subscriptions/payment-method-session",
@@ -78,6 +83,45 @@ describe("waitlist API integration", () => {
       expect(response.status).toBe(503);
     },
   );
+
+  it.each(["/select-bundle", "/checkout/complete", "/store/checkout/complete"])(
+    "shows the not-found page for %s",
+    async (path) => {
+      // arrange, act
+      const response = await suite.request(new Request(suite.url(path)));
+      // assert
+      expect(response.status).toBe(404);
+      expect(await response.text()).toContain("</html>");
+    },
+  );
+
+  it("refuses store checkout before creating an order", async () => {
+    // arrange
+    const body = new FormData();
+    body.set("email", "buyer@example.com");
+    body.set("idempotencyKey", "87d333a6-499b-4caf-9757-58cf96166410");
+    body.set("productSlugs", JSON.stringify(["fat-loss-30"]));
+    body.set("currency", "EUR");
+    body.set("termsAccepted", "true");
+    body.set("deliveryConsent", "true");
+    body.set("marketingConsent", "false");
+    body.set(
+      "cf-turnstile-response",
+      turnstileTokenForAction(STORE_ACQUISITION_TURNSTILE_ACTION),
+    );
+
+    // act
+    const response = await suite.request(
+      new Request(suite.url("/api/store/checkouts"), { method: "POST", body }),
+    );
+
+    // assert
+    expect(response.status).toBe(503);
+    const orders = await suite.postgres.queryRows<{ id: string }>({
+      sql: "select id from app.store_orders",
+    });
+    expect(orders).toHaveLength(0);
+  });
 
   it("renders the public waitlist availability on the home page", async () => {
     // arrange, act

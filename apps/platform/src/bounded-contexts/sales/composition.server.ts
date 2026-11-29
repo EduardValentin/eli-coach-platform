@@ -25,25 +25,7 @@ import {
   type SubscriptionsFeatureHandles,
 } from "~/bounded-contexts/sales/subscriptions/composition.server";
 
-import { STRIPE_WEBHOOKS_API_PATH } from "./public/paths";
-import {
-  STORE_API_PATHS,
-  STORE_CHECKOUT_COMPLETE_PATH,
-} from "./store/public/paths";
-import {
-  SELECT_BUNDLE_ROUTE_SEGMENT,
-  SUBSCRIPTIONS_API_PATHS,
-  CHECKOUT_COMPLETE_PATH,
-} from "./subscriptions/public/paths";
-
-const paymentRoutes = new Set<string>([
-  ...Object.values(SUBSCRIPTIONS_API_PATHS),
-  `/${SELECT_BUNDLE_ROUTE_SEGMENT}`,
-  CHECKOUT_COMPLETE_PATH,
-  STORE_API_PATHS.checkouts,
-  STORE_CHECKOUT_COMPLETE_PATH,
-  STRIPE_WEBHOOKS_API_PATH,
-]);
+import { disabledPaymentResponse } from "~/bounded-contexts/sales/disabled-payment-routes.server";
 
 type SalesHandles = Omit<
   StoreFeatureHandles &
@@ -101,11 +83,9 @@ export function composeSales(handles: SalesHandles): SalesComposition {
   return {
     facades: subscriptions.facades,
     middleware: ({ context, pattern }, next) => {
-      if (
-        payments.paymentProvider.name === "disabled" &&
-        paymentRoutes.has(pattern.startsWith("/") ? pattern : `/${pattern}`)
-      ) {
-        return new Response(null, { status: 503 });
+      if (payments.paymentProvider.name === "disabled") {
+        const response = disabledPaymentResponse(pattern);
+        if (response) return response;
       }
       context.set(storeContext, store.feature);
       context.set(waitlistContext, waitlist.feature);

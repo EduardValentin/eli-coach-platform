@@ -217,3 +217,27 @@ async function waitlistRowCount(): Promise<number> {
 
   return Number(row?.count ?? "0");
 }
+
+describe("coming-soon before Stripe activation", () => {
+  const launch = new ApiIntegrationTestSuite({
+    environment: { COMING_SOON_MODE: "on", PAYMENTS_PROVIDER: "disabled" },
+  });
+
+  beforeAll(() => launch.start());
+  afterAll(() => launch.stop());
+
+  it("serves the placeholder even on a disabled billing page", async () => {
+    // arrange, act
+    const page = await launch.request(
+      new Request(launch.url("/select-bundle")),
+    );
+    const webhook = await launch.request(
+      new Request(launch.url("/api/stripe/webhooks"), { method: "POST" }),
+    );
+
+    // assert
+    expect(page.status).toBe(200);
+    expect(await page.text()).toContain(PLACEHOLDER_HEADING);
+    expect(webhook.status).toBe(503);
+  });
+});
