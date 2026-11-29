@@ -663,6 +663,31 @@ describe("payments settings", () => {
     );
   });
 
+  it.each(["on", "off"])(
+    "starts production with payments disabled and coming-soon mode %s without Stripe credentials",
+    (mode) => {
+      const environment = loadRuntimeEnvironment(
+        buildEnvironment({
+          ...FILESYSTEM_CLIENT_MEDIA_ENVIRONMENT,
+          ENVIRONMENT: "production",
+          NODE_ENV: "production",
+          COMING_SOON_MODE: mode,
+          PAYMENTS_PROVIDER: "disabled",
+          CLERK_WEBHOOK_SIGNING_SECRET: TEST_CLERK_WEBHOOK_SIGNING_SECRET,
+          BOT_DETECTION_PROVIDER: "turnstile",
+          TURNSTILE_SECRET_KEY: "turnstile-secret",
+          TURNSTILE_SITE_KEY: "turnstile-site",
+          PRODUCT_EMAIL_PROVIDER: "resend",
+          PRODUCT_EMAIL_FROM_ADDRESS: "contact@evoa.fit",
+          PRODUCT_EMAIL_FROM_NAME: "Evoa",
+          PRODUCT_EMAIL_REPLY_TO: "contact@evoa.fit",
+          RESEND_API_KEY: "re_123",
+        }),
+      );
+      expect(environment.PAYMENTS_PROVIDER).toBe("disabled");
+    },
+  );
+
   it("leaves the customer-portal configuration optional in a TEST production runtime", () => {
     // arrange
     const source = buildEnvironment({

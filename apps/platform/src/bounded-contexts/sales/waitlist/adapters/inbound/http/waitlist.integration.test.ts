@@ -14,7 +14,9 @@ import { waitlistJoinResponseSchema } from "~/bounded-contexts/sales/waitlist/pu
 import { ApiIntegrationTestSuite } from "~integration-test-config/api-integration-test-suite";
 import { turnstileTokenForAction } from "~integration-test-config/wire-mock/expectations/turnstile-siteverify";
 
-const suite = new ApiIntegrationTestSuite();
+const suite = new ApiIntegrationTestSuite({
+  environment: { PAYMENTS_PROVIDER: "disabled" },
+});
 const waitlistSubmissionToken = turnstileTokenForAction(
   WAITLIST_TURNSTILE_ACTION,
 );
@@ -60,6 +62,22 @@ describe("waitlist API integration", () => {
   afterAll(async () => {
     await suite.stop();
   });
+
+  it.each([
+    "/api/store/checkouts",
+    "/api/subscriptions/checkouts",
+    "/api/subscriptions/payment-links",
+    "/api/subscriptions/payment-method-session",
+    "/api/stripe/webhooks",
+  ])(
+    "refuses direct payment requests to %s while accepting waitlist signups",
+    async (path) => {
+      const response = await suite.request(
+        new Request(suite.url(path), { method: "POST" }),
+      );
+      expect(response.status).toBe(503);
+    },
+  );
 
   it("renders the public waitlist availability on the home page", async () => {
     // arrange, act

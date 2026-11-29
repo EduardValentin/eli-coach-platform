@@ -186,16 +186,18 @@ The monitoring role is created by `apps/platform/db/sql/monitoring-role.sql` on 
 
 Coaching bundles are paid on Stripe's hosted Checkout. The application runtime file should expose:
 
-- `PAYMENTS_PROVIDER` (`memory | stripe`; a production runtime rejects `memory` at startup)
+- `PAYMENTS_PROVIDER` (`disabled | memory | stripe`; a production runtime rejects `memory` at startup)
 - `STRIPE_SECRET_KEY`
 - `STRIPE_WEBHOOK_SIGNING_SECRET`
-- `STRIPE_PORTAL_CONFIGURATION_ID` (the customer-portal configuration every portal session is created against, a `bpc_…` id; required once `ENVIRONMENT=production`, validated wherever present)
+- `STRIPE_PORTAL_CONFIGURATION_ID` (the customer-portal configuration every portal session is created against, a `bpc_…` id; required with the Stripe provider once `ENVIRONMENT=production`, validated wherever present)
+
+For the coming-soon and waitlist launch, set `PAYMENTS_PROVIDER=disabled` and omit `STRIPE_PORTAL_CONFIGURATION_ID`. The app can run without Stripe credentials. Keep payments disabled when opening the waitlist. Enable `WAITLIST_MODE` before switching `COMING_SOON_MODE` off.
 
 With `PAYMENTS_PROVIDER=stripe` both secrets are required and the `replace-me` placeholder is rejected. Local defaults keep `PAYMENTS_PROVIDER=memory`; the README covers a local run against Stripe test mode.
 
 `STRIPE_API_BASE_URL` points the Stripe client at the integration suites' WireMock container. It is an integration-test rig override only and never belongs in a TEST or PROD env file: a production runtime refuses to start with it set.
 
-The per-environment values of both secrets are provisioned by `terraform-infra` like every other runtime secret. `PAYMENTS_PROVIDER=stripe` and both secrets must be present in the TEST and PROD env files before the next deploy: TEST also runs as a production runtime, so a runtime still on the `memory` default fails config validation and the container exits at startup.
+Terraform provisions the runtime settings. TEST uses the Stripe sandbox. Before enabling paid flows in PROD, set the provider to `stripe`, configure its live credentials and pin the live portal configuration.
 
 Webhook delivery differs per environment:
 
