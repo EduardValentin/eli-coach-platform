@@ -119,6 +119,7 @@ describe("waitlist API integration", () => {
     expect(response.status).toBe(503);
     const orders = await suite.postgres.queryRows<{ id: string }>({
       sql: "select id from app.store_orders",
+      values: [],
     });
     expect(orders).toHaveLength(0);
   });
