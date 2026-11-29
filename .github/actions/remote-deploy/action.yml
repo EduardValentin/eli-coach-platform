@@ -139,7 +139,6 @@ runs:
           "HOST_LABEL=${HOST_LABEL}"
           "RELEASE_SHA=${RELEASE_SHA}"
           "GHCR_USERNAME=${GHCR_PULL_USERNAME}"
-          "GHCR_TOKEN=${GHCR_PULL_TOKEN}"
           "PLATFORM_IMAGE=${PLATFORM_IMAGE}"
           "MIGRATION_IMAGE=${MIGRATION_IMAGE}"
           "DESIGN_REFERENCE_IMAGE=${DESIGN_REFERENCE_IMAGE}"
@@ -153,10 +152,10 @@ runs:
         for assignment in "${assignments[@]}"; do
           remote_command+=" $(printf '%q' "${assignment}")"
         done
-        remote_command+=" bash ${REMOTE_APP_DIRECTORY}/scripts/deploy/deploy.sh"
+        remote_command+=" bash ${REMOTE_APP_DIRECTORY}/scripts/deploy/deploy.sh --ghcr-token-stdin"
 
         set +e
-        remote "${remote_command}"
+        remote "${remote_command}" <<< "${GHCR_PULL_TOKEN}"
         exit_code=$?
         set -e
 

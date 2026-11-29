@@ -24,14 +24,6 @@ inputs:
     description: PROD_TAILSCALE_OAUTH_SECRET
     required: false
     default: ""
-  ghcr-username:
-    description: GHCR_PULL_USERNAME
-    required: false
-    default: ""
-  ghcr-token:
-    description: GHCR_PULL_TOKEN
-    required: false
-    default: ""
 
 outputs:
   node-hostname:
@@ -53,13 +45,11 @@ runs:
         PROD_SSH_KNOWN_HOSTS: ${{ inputs.ssh-known-hosts }}
         PROD_TAILSCALE_OAUTH_CLIENT_ID: ${{ inputs.tailscale-oauth-client-id }}
         PROD_TAILSCALE_OAUTH_SECRET: ${{ inputs.tailscale-oauth-secret }}
-        GHCR_PULL_USERNAME: ${{ inputs.ghcr-username }}
-        GHCR_PULL_TOKEN: ${{ inputs.ghcr-token }}
       run: |
         set -euo pipefail
 
         missing=()
-        for name in PROD_NODE_HOSTNAME PROD_EDGE_HOSTNAME PROD_SSH_KNOWN_HOSTS PROD_TAILSCALE_OAUTH_CLIENT_ID PROD_TAILSCALE_OAUTH_SECRET GHCR_PULL_USERNAME GHCR_PULL_TOKEN; do
+        for name in PROD_NODE_HOSTNAME PROD_EDGE_HOSTNAME PROD_SSH_KNOWN_HOSTS PROD_TAILSCALE_OAUTH_CLIENT_ID PROD_TAILSCALE_OAUTH_SECRET; do
           if [[ -z "${!name}" ]]; then
             missing+=("${name}")
           fi

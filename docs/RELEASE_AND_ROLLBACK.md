@@ -15,7 +15,6 @@ The job reaches PROD only through the PROD-only Tailscale identity (the `tag:ci-
 | `PROD_SSH_KNOWN_HOSTS`           | secret   | the pinned host key; a placeholder fails the key check |
 | `PROD_TAILSCALE_OAUTH_CLIENT_ID` | secret   | the PROD-only CI identity                              |
 | `PROD_TAILSCALE_OAUTH_SECRET`    | secret   | the PROD-only CI identity                              |
-| `GHCR_PULL_USERNAME`, `_TOKEN`   | secret   | image pulls on the host (repository scope)             |
 
 ### Refusal rule
 

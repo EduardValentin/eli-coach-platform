@@ -48,6 +48,11 @@ read_env_file_value() {
   awk -F= -v target="$key" '$1 == target {print substr($0, index($0, $2)); exit}' "$file"
 }
 
+if [[ "${1:-}" == "--ghcr-token-stdin" ]]; then
+  IFS= read -r GHCR_TOKEN || fail "missing GHCR job token on stdin"
+  require_env GHCR_TOKEN
+fi
+
 require_env DEPLOY_ENV
 
 case "${DEPLOY_ENV}" in
