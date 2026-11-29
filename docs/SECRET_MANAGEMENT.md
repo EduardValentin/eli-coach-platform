@@ -197,7 +197,7 @@ With `PAYMENTS_PROVIDER=stripe` both secrets are required and the `replace-me` p
 
 `STRIPE_API_BASE_URL` points the Stripe client at the integration suites' WireMock container. It is an integration-test rig override only and never belongs in a TEST or PROD env file: a production runtime refuses to start with it set.
 
-Terraform provisions the runtime settings. TEST runs a production build with the Stripe sandbox provider. Before enabling paid flows in PROD, set the provider to `stripe`, configure its live credentials and pin the live portal configuration.
+Terraform provisions the runtime settings. TEST runs a production build with the `stripe` provider and sandbox credentials. Before enabling paid flows in PROD, set the provider to `stripe`, configure its live credentials and pin the live portal configuration.
 
 Webhook delivery differs per environment:
 

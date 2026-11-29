@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import type { RouteConfigEntry } from "@react-router/dev/routes";
+import appRoutes from "~/routes";
 import { salesRoutes } from "./routes";
 import { disabledPaymentResponse } from "./disabled-payment-routes.server";
 
@@ -19,13 +21,34 @@ const openRoutes = [
   "store",
   "store/download",
   "store/:slug",
-  "ended",
+  "client/ended",
 ];
+
+function mountedRoutes(
+  entries: readonly RouteConfigEntry[],
+  parent = "",
+): { file: string; path: string }[] {
+  return entries.flatMap((entry) => {
+    const path = [parent, entry.path].filter(Boolean).join("/");
+    return [
+      { file: entry.file, path },
+      ...mountedRoutes(entry.children ?? [], path),
+    ];
+  });
+}
 
 describe("sales routes with payments disabled", () => {
   it("opens only the reviewed non-billing routes", () => {
     // arrange
-    const routes = Object.values(salesRoutes).flat();
+    const salesFiles = new Set(
+      Object.values(salesRoutes)
+        .flat()
+        .map((route) => route.file),
+    );
+    const routes = mountedRoutes(appRoutes).filter((route) =>
+      salesFiles.has(route.file),
+    );
+    expect(new Set(routes.map((route) => route.file))).toEqual(salesFiles);
 
     // act
     const open = routes.filter(({ path }) => {
