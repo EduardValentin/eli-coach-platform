@@ -418,6 +418,7 @@ jobs:
     if: needs.changes.outputs.code == 'true'
     permissions:
       contents: read
+      packages: read
     strategy:
       fail-fast: false
       matrix:
@@ -506,8 +507,8 @@ jobs:
           vuln-type: ${{ steps.image.outputs.vuln_type }}
           trivyignores: ${{ steps.image.outputs.trivyignores }}
         env:
-          TRIVY_USERNAME: ${{ secrets.GHCR_PULL_USERNAME || github.actor }}
-          TRIVY_PASSWORD: ${{ secrets.GHCR_PULL_TOKEN || secrets.GITHUB_TOKEN }}
+          TRIVY_USERNAME: ${{ github.actor }}
+          TRIVY_PASSWORD: ${{ github.token }}
 
   deploy_test:
     name: Deploy to TEST
@@ -519,6 +520,7 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     permissions:
       contents: read
+      packages: read
     concurrency:
       group: deploy-test
       cancel-in-progress: false
@@ -564,8 +566,8 @@ jobs:
           edge-hostname: ${{ steps.target.outputs.edge_hostname }}
           host-label: ${{ steps.target.outputs.edge_hostname }}
           release-sha: ${{ github.sha }}
-          ghcr-username: ${{ secrets.GHCR_PULL_USERNAME }}
-          ghcr-token: ${{ secrets.GHCR_PULL_TOKEN }}
+          ghcr-username: ${{ github.actor }}
+          ghcr-token: ${{ github.token }}
           platform-image: ${{ needs.build_and_push.outputs.platform_image }}
           migration-image: ${{ needs.build_and_push.outputs.migration_image }}
           design-reference-image: ${{ needs.build_and_push.outputs.design_reference_image }}
@@ -592,6 +594,7 @@ jobs:
       deployment: false
     permissions:
       contents: read
+      packages: read
       deployments: write
     steps:
       - name: Checkout code
@@ -611,8 +614,6 @@ jobs:
           ssh-known-hosts: ${{ secrets.PROD_SSH_KNOWN_HOSTS }}
           tailscale-oauth-client-id: ${{ secrets.PROD_TAILSCALE_OAUTH_CLIENT_ID }}
           tailscale-oauth-secret: ${{ secrets.PROD_TAILSCALE_OAUTH_SECRET }}
-          ghcr-username: ${{ secrets.GHCR_PULL_USERNAME }}
-          ghcr-token: ${{ secrets.GHCR_PULL_TOKEN }}
 
       - name: Connect to the PROD host
         uses: ./.github/actions/remote-connect
@@ -665,8 +666,8 @@ jobs:
           host-label: ${{ steps.prod_config.outputs.node-hostname }}
           release-sha: ${{ github.sha }}
           expected-live-sha: ${{ steps.verdict.outputs.live_sha }}
-          ghcr-username: ${{ secrets.GHCR_PULL_USERNAME }}
-          ghcr-token: ${{ secrets.GHCR_PULL_TOKEN }}
+          ghcr-username: ${{ github.actor }}
+          ghcr-token: ${{ github.token }}
           platform-image: ${{ needs.build_and_push.outputs.platform_image }}
           migration-image: ${{ needs.build_and_push.outputs.migration_image }}
           postgres-runtime-image: ${{ needs.build_and_push.outputs.postgres_runtime_image }}

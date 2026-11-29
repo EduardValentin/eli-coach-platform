@@ -256,7 +256,7 @@ The app startup uses standard framework/runtime env loading:
 
 ## CI deploy credentials owned by this repository
 
-This repository uses a small set of GitHub Actions secrets and variables for CI/CD transport, registry pulls, and TEST host access.
+This repository uses a small set of GitHub Actions secrets and variables for CI/CD transport and TEST host access.
 
 These are not application runtime secrets.
 
@@ -264,8 +264,6 @@ They do not replace the TEST or PROD `.env` files created by `terraform-infra`.
 
 - `TAILSCALE_OAUTH_CLIENT_ID`
 - `TAILSCALE_OAUTH_SECRET`
-- `GHCR_PULL_USERNAME`
-- `GHCR_PULL_TOKEN`
 - `TEST_SSH_KNOWN_HOSTS`
 - `TEST_NODE_HOSTNAME` as a GitHub repository variable
 - `TEST_EDGE_HOSTNAME` as a GitHub repository variable or secret
@@ -276,6 +274,6 @@ They do not replace the TEST or PROD `.env` files created by `terraform-infra`.
 
 The TEST app mount path is part of the application architecture and is currently fixed to `/eli-coach-platform`.
 
-`GHCR_PULL_USERNAME` and `GHCR_PULL_TOKEN` are dedicated registry pull credentials for the remote deploy step.
+Deploy and rollback jobs use their GitHub Actions job token with `packages: read` to pull Evoa images. The host receives the token over SSH standard input and uses a temporary Docker configuration for the deployment.
 
 The actual TEST and PROD runtime env contents remain owned by `terraform-infra`.

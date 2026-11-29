@@ -132,6 +132,7 @@ jobs:
       deployment: false
     permissions:
       contents: read
+      packages: read
       deployments: write
     steps:
       - name: Checkout code
@@ -148,8 +149,6 @@ jobs:
           ssh-known-hosts: ${{ secrets.PROD_SSH_KNOWN_HOSTS }}
           tailscale-oauth-client-id: ${{ secrets.PROD_TAILSCALE_OAUTH_CLIENT_ID }}
           tailscale-oauth-secret: ${{ secrets.PROD_TAILSCALE_OAUTH_SECRET }}
-          ghcr-username: ${{ secrets.GHCR_PULL_USERNAME }}
-          ghcr-token: ${{ secrets.GHCR_PULL_TOKEN }}
 
       - name: Connect to the PROD host
         uses: ./.github/actions/remote-connect
@@ -182,8 +181,8 @@ jobs:
           host-label: ${{ steps.prod_config.outputs.node-hostname }}
           release-sha: ${{ needs.plan.outputs.target_sha }}
           expected-live-sha: ${{ needs.plan.outputs.live_sha }}
-          ghcr-username: ${{ secrets.GHCR_PULL_USERNAME }}
-          ghcr-token: ${{ secrets.GHCR_PULL_TOKEN }}
+          ghcr-username: ${{ github.actor }}
+          ghcr-token: ${{ github.token }}
           platform-image: ${{ needs.plan.outputs.platform_image }}
 
       - name: Record the PROD deployment result
