@@ -8,6 +8,7 @@ RUN set -eux; \
     apt \
     libapt-pkg6.0 \
     libzstd1 \
+    zlib1g \
     libc-bin \
     libc-l10n \
     libc6 \
