@@ -1,0 +1,56 @@
+name: Scan an Evoa image
+description: Enforce the Evoa vulnerability policy for an image
+
+inputs:
+  image-ref:
+    description: Image to scan
+    required: true
+  image-target:
+    description: Image role whose vulnerability policy applies
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Resolve scan policy
+      id: policy
+      shell: bash
+      env:
+        IMAGE_TARGET: ${{ inputs.image-target }}
+      run: |
+        set -euo pipefail
+
+        vuln_type="os,library"
+        trivyignores=""
+        case "${IMAGE_TARGET}" in
+          platform)
+            trivyignores="${GITHUB_WORKSPACE}/.trivyignore.platform.yaml"
+            ;;
+          migration|design-reference)
+            ;;
+          postgres-runtime)
+            vuln_type="os"
+            trivyignores="${GITHUB_WORKSPACE}/.trivyignore.postgres-runtime"
+            ;;
+          *)
+            echo "Unsupported image target: ${IMAGE_TARGET}"
+            exit 1
+            ;;
+        esac
+
+        {
+          echo "vuln_type=${vuln_type}"
+          echo "trivyignores=${trivyignores}"
+        } >> "$GITHUB_OUTPUT"
+
+    - name: Vulnerability scan (Trivy)
+      uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+      with:
+        image-ref: ${{ inputs.image-ref }}
+        scanners: vuln
+        format: table
+        exit-code: "1"
+        ignore-unfixed: true
+        severity: HIGH,CRITICAL
+        vuln-type: ${{ steps.policy.outputs.vuln_type }}
+        trivyignores: ${{ steps.policy.outputs.trivyignores }}
