@@ -1,0 +1,315 @@
+import type { Browser, Page } from "@playwright/test";
+
+import { E2E_APP_URL } from "../support/e2e-app";
+import { CoachProgramPage } from "../support/coach-program-page";
+import { test } from "../support/fixtures";
+import { expectOneH1AndNoSkippedLevels } from "../support/heading-outline";
+import type { LibraryPanel } from "../support/library-panel";
+import type { ProgramBuilderPage } from "../support/program-builder-page";
+import type { SessionCard } from "../support/session-card";
+import { SESSION_LIBRARY, WARM_UP_LIBRARY } from "../support/session-library";
+import { setTallDesktopViewport } from "../support/viewport";
+
+const JOURNEY_TIMEOUT_MS = 300_000;
+
+const FAR_EAST = "Pacific/Kiritimati";
+const FAR_WEST = "Pacific/Pago_Pago";
+
+const SESSIONS_WITHOUT_EXERCISES =
+  "Foundation block 1 has sessions without exercises before the next check-in form";
+const EMPTY_CARDIO_DAY =
+  "Foundation block 1 has an empty cardio day before the next check-in form";
+const FIRST_BLOCK = "Block 1 · Foundation";
+
+const FIRST_BLOCK_SESSIONS = [
+  { name: "Full Body A", mainLift: "Back squat" },
+  { name: "Full Body B", mainLift: "Front squat" },
+  { name: "Full Body C", mainLift: "Goblet squat" },
+] as const;
+
+const WEEKS_IN_PLAN = 11;
+const LAST_DAY_OFFSET = WEEKS_IN_PLAN * 7 - 1;
+
+type BuilderSteps = {
+  libraryPanel: LibraryPanel;
+  programBuilder: ProgramBuilderPage;
+  sessionCard: SessionCard;
+};
+
+async function giveEverySessionOfFirstBlockAnExercise({
+  libraryPanel,
+  programBuilder,
+  sessionCard,
+}: BuilderSteps): Promise<void> {
+  for (const { name, mainLift } of FIRST_BLOCK_SESSIONS) {
+    await programBuilder.openStrengthDay(name);
+    await sessionCard.openLibraryFor("A · Main lift");
+    await libraryPanel.add(mainLift);
+    await sessionCard.expectCardLabels([`A ${mainLift}`]);
+  }
+  await programBuilder.expectSaved();
+}
+
+async function turnCardioDaysIntoRestDays(
+  programBuilder: ProgramBuilderPage,
+): Promise<void> {
+  await programBuilder.closeExerciseLibrary();
+  await programBuilder.makeRestDay("Tuesday");
+  await programBuilder.makeRestDay("Thursday");
+  await programBuilder.expectSaved();
+}
+
+function dayMonthIn(instant: number, timeZone: string, daysLater = 0): string {
+  const { year, month, day } = Object.fromEntries(
+    new Intl.DateTimeFormat("en-GB", {
+      day: "numeric",
+      month: "numeric",
+      timeZone,
+      year: "numeric",
+    })
+      .formatToParts(new Date(instant))
+      .map(({ type, value }) => [type, Number(value)]),
+  ) as Record<"year" | "month" | "day", number>;
+
+  return new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    month: "long",
+    timeZone: "UTC",
+  }).format(new Date(Date.UTC(year, month - 1, day + daysLater)));
+}
+
+async function viewFrom(
+  signedIn: Page,
+  browser: Browser,
+  timeZone: string,
+  path: string,
+): Promise<Page> {
+  const context = await browser.newContext({
+    baseURL: E2E_APP_URL,
+    storageState: await signedIn.context().storageState(),
+    timezoneId: timeZone,
+  });
+  const page = await context.newPage();
+
+  await page.goto(path);
+
+  return page;
+}
+
+test(
+  "the coach is told what is missing, completes it, publishes version 1 and finds the plan on week 1",
+  { tag: "@critical" },
+  async ({
+    coachClient,
+    exerciseRequests,
+    libraryPanel,
+    page,
+    programBuilder,
+    programSetup,
+    provisionCoach,
+    provisionSubmittedClient,
+    sessionCard,
+    signInAsCoach,
+  }) => {
+    test.setTimeout(JOURNEY_TIMEOUT_MS);
+    const programPage = new CoachProgramPage(page);
+
+    // arrange
+    await provisionCoach();
+    const client = await provisionSubmittedClient("immediate", "approved");
+    await page.goto("/store");
+    await signInAsCoach();
+    await exerciseRequests.createManyAccepted([
+      ...SESSION_LIBRARY,
+      ...WARM_UP_LIBRARY,
+    ]);
+    await coachClient.open(client.clientId);
+    await coachClient.buildProgram();
+    await programSetup.create();
+    await programBuilder.expectOpenFor(client.fullName, client.clientId);
+    await setTallDesktopViewport(page);
+
+    // act
+    await programBuilder.openPublishDialog();
+
+    // assert
+    await programBuilder.expectPublishRefusals([
+      SESSIONS_WITHOUT_EXERCISES,
+      EMPTY_CARDIO_DAY,
+    ]);
+
+    // act
+    await programBuilder.followPublishRefusal(
+      SESSIONS_WITHOUT_EXERCISES,
+      FIRST_BLOCK,
+    );
+    await giveEverySessionOfFirstBlockAnExercise({
+      libraryPanel,
+      programBuilder,
+      sessionCard,
+    });
+    await programBuilder.openPublishDialog();
+
+    // assert
+    await programBuilder.expectPublishRefusals([EMPTY_CARDIO_DAY]);
+
+    // act
+    await programBuilder.followPublishRefusal(EMPTY_CARDIO_DAY, FIRST_BLOCK);
+    await turnCardioDaysIntoRestDays(programBuilder);
+    await programBuilder.openPublishDialog();
+
+    // assert
+    await programBuilder.expectNothingRefusingPublish();
+
+    // act
+    await programBuilder.publish();
+
+    // assert
+    await programPage.expectPublishedToast(1);
+    await programPage.expectOpenFor(client.clientId);
+    await programPage.expectPublished({
+      week: `Week 1 of ${WEEKS_IN_PLAN}`,
+      published: /\d{1,2} \w+/,
+      ends: /ends \d{1,2} \w+/,
+    });
+    await programPage.expectVersionListed(1);
+    await expectOneH1AndNoSkippedLevels(page);
+
+    // act
+    await coachClient.open(client.clientId);
+
+    // assert
+    await coachClient.expectPublishedProgram(`Week 1 of ${WEEKS_IN_PLAN}`);
+
+    // act
+    await coachClient.viewProgram();
+
+    // assert
+    await programPage.expectOpenFor(client.clientId);
+
+    // act
+    await programBuilder.open(client.clientId);
+
+    // assert
+    await programPage.expectOpenFor(client.clientId);
+  },
+);
+
+test(
+  "the published program shows each viewer her own day's dates",
+  { tag: "@critical" },
+  async ({
+    browser,
+    coachClient,
+    exerciseRequests,
+    libraryPanel,
+    page,
+    programBuilder,
+    programSetup,
+    provisionCoach,
+    provisionSubmittedClient,
+    sessionCard,
+    signInAsCoach,
+  }) => {
+    test.setTimeout(JOURNEY_TIMEOUT_MS);
+    const programPage = new CoachProgramPage(page);
+
+    // arrange
+    await provisionCoach();
+    const client = await provisionSubmittedClient("immediate", "approved");
+    await page.goto("/store");
+    await signInAsCoach();
+    await exerciseRequests.createManyAccepted([
+      ...SESSION_LIBRARY,
+      ...WARM_UP_LIBRARY,
+    ]);
+    await coachClient.open(client.clientId);
+    await coachClient.buildProgram();
+    await programSetup.create();
+    await programBuilder.expectOpenFor(client.fullName, client.clientId);
+    await setTallDesktopViewport(page);
+    await programBuilder.openBlockFromSections(1, "Foundation");
+    await giveEverySessionOfFirstBlockAnExercise({
+      libraryPanel,
+      programBuilder,
+      sessionCard,
+    });
+    await turnCardioDaysIntoRestDays(programBuilder);
+    await programBuilder.openPublishDialog();
+    const publishingFrom = Date.now();
+    await programBuilder.publish();
+    await programPage.expectOpenFor(client.clientId);
+    const publishedBy = Date.now();
+
+    for (const timeZone of [FAR_EAST, FAR_WEST]) {
+      // act
+      const viewer = await viewFrom(
+        page,
+        browser,
+        timeZone,
+        `/coach/clients/${client.clientId}/program`,
+      );
+
+      // assert
+      const published = [
+        ...new Set([
+          dayMonthIn(publishingFrom, timeZone),
+          dayMonthIn(publishedBy, timeZone),
+        ]),
+      ].join("|");
+      const ends = [
+        ...new Set([
+          dayMonthIn(publishingFrom, timeZone, LAST_DAY_OFFSET),
+          dayMonthIn(publishedBy, timeZone, LAST_DAY_OFFSET),
+        ]),
+      ].join("|");
+
+      await new CoachProgramPage(viewer).expectPublished({
+        week: `Week 1 of ${WEEKS_IN_PLAN}`,
+        published: new RegExp(published),
+        ends: new RegExp(`ends (?:${ends})`),
+      });
+      await viewer.context().close();
+    }
+  },
+);
+
+test(
+  "the coach discards another client's draft and the client's page offers to build again",
+  { tag: "@critical" },
+  async ({
+    coachClient,
+    page,
+    programBuilder,
+    programSetup,
+    provisionClientInState,
+    provisionCoach,
+    signInAsCoach,
+  }) => {
+    test.setTimeout(JOURNEY_TIMEOUT_MS);
+
+    // arrange
+    await provisionCoach();
+    const client = await provisionClientInState("approved");
+    await page.goto("/store");
+    await signInAsCoach();
+    await coachClient.open(client.clientId);
+    await coachClient.buildProgram();
+    await programSetup.create();
+    await programBuilder.expectOpenFor(client.fullName, client.clientId);
+
+    // act
+    await programBuilder.openDiscardConfirmation();
+    await programBuilder.keepDraft();
+
+    // assert
+    await programBuilder.expectOpenFor(client.fullName, client.clientId);
+
+    // act
+    await programBuilder.openDiscardConfirmation();
+    await programBuilder.discardDraft();
+
+    // assert
+    await coachClient.expectProgramReadyToBuild(client.gender);
+  },
+);
