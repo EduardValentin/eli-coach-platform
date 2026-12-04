@@ -238,7 +238,7 @@ function PublishButton({
 }) {
   const button = (
     <Button onClick={publish.onPublish} ref={publish.button} size="sm">
-      <Send aria-hidden="true" />
+      <Send aria-hidden="true" size={16} />
       <span className="@max-[20em]:sr-only">Publish</span>
     </Button>
   );
