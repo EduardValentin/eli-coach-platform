@@ -74,6 +74,7 @@ function PublishForm({ onOpenChange, version, problems, warnings, saving, onPubl
   const pending = refusing || notSaved ? null : pendingLabel(attempt, saving);
   const shownWarnings = refusing ? [] : warnings;
   const hasBody = refusing || notSaved || attempt.kind === 'failed' || shownWarnings.length > 0;
+  const hasFindings = refusing || shownWarnings.length > 0;
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -97,7 +98,7 @@ function PublishForm({ onOpenChange, version, problems, warnings, saving, onPubl
             {attempt.kind === 'failed' && <Alert data-parity="publish-failed">{NOT_PUBLISHED_MESSAGE}</Alert>}
             {attempt.kind === 'refused' && <Alert data-parity="publish-refused">{`Version ${version.number} wasn’t published. Your draft is unchanged.`}</Alert>}
             {notSaved && <NotSavedAlert saving={saving} keepEditing={keepEditing} />}
-            <ProgramFindings problems={refusals} warnings={shownWarnings} onOpen={openFinding} />
+            {hasFindings && <ProgramFindings problems={refusals} warnings={shownWarnings} onOpen={openFinding} />}
           </div>
         </SheetDialogBody>
       )}
