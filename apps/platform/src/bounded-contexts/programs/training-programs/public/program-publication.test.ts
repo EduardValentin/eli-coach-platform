@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  discardAnswerReaders,
   programDraftDiscardedAnswerSchema,
   programPublicationRefusedAnswerSchema,
   programPublicationRequestSchema,
   programPublishedAnswerSchema,
+  publishAnswerReaders,
 } from "./program-publication";
 
 const CLIENT_ID = "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
@@ -105,5 +107,111 @@ describe("programDraftDiscardedAnswerSchema", () => {
 
     // assert
     expect(parsed.success).toBe(true);
+  });
+});
+
+describe("publishAnswerReaders", () => {
+  it("reads a publish as saved with the program page to open", () => {
+    // act
+    const read = publishAnswerReaders.savedAnswer.safeParse({
+      status: "published",
+      redirectTo: `/coach/clients/${CLIENT_ID}/program`,
+    });
+
+    // assert
+    expect(read).toMatchObject({
+      success: true,
+      data: { redirectTo: `/coach/clients/${CLIENT_ID}/program` },
+    });
+  });
+
+  it("reads the server's refusals as refused, listing them", () => {
+    // arrange
+    const refusals = [
+      { code: "empty-cardio-day", blockId: "block-1" },
+      { code: "start-date-not-reached", opensAt: "2026-12-10T08:00:00.000Z" },
+    ];
+
+    // act
+    const read = publishAnswerReaders.refusedAnswer.safeParse({
+      error: "refused",
+      refusals,
+    });
+
+    // assert
+    expect(read).toEqual({
+      success: true,
+      data: { problems: { kind: "refused", refusals } },
+    });
+  });
+
+  it.each(["changed-elsewhere", "not-a-draft"])(
+    "reads %s as refused because the draft changed elsewhere",
+    (error) => {
+      // act
+      const read = publishAnswerReaders.refusedAnswer.safeParse({ error });
+
+      // assert
+      expect(read).toEqual({
+        success: true,
+        data: { problems: { kind: "changed-elsewhere" } },
+      });
+    },
+  );
+
+  it.each([
+    ["no program", { error: "no-program" }],
+    ["a refused submission", { status: "refused", httpStatus: 500 }],
+    ["an unreachable server", { status: "unreachable" }],
+    ["nothing", undefined],
+  ])("reads %s as neither saved nor refused", (_case, answer) => {
+    // act
+    const saved = publishAnswerReaders.savedAnswer.safeParse(answer);
+    const refused = publishAnswerReaders.refusedAnswer.safeParse(answer);
+
+    // assert
+    expect([saved.success, refused.success]).toEqual([false, false]);
+  });
+});
+
+describe("discardAnswerReaders", () => {
+  it("reads a discard as saved with the client's page to open", () => {
+    // act
+    const read = discardAnswerReaders.savedAnswer.safeParse({
+      status: "discarded",
+      redirectTo: `/coach/clients/${CLIENT_ID}`,
+    });
+
+    // assert
+    expect(read).toMatchObject({
+      success: true,
+      data: { redirectTo: `/coach/clients/${CLIENT_ID}` },
+    });
+  });
+
+  it("reads a draft that is no longer a draft as refused", () => {
+    // act
+    const read = discardAnswerReaders.refusedAnswer.safeParse({
+      error: "not-a-draft",
+    });
+
+    // assert
+    expect(read).toEqual({
+      success: true,
+      data: { problems: "not-a-draft" },
+    });
+  });
+
+  it.each([
+    ["no program", { error: "no-program" }],
+    ["a refused submission", { status: "refused", httpStatus: 500 }],
+    ["an unreachable server", { status: "unreachable" }],
+  ])("reads %s as neither saved nor refused", (_case, answer) => {
+    // act
+    const saved = discardAnswerReaders.savedAnswer.safeParse(answer);
+    const refused = discardAnswerReaders.refusedAnswer.safeParse(answer);
+
+    // assert
+    expect([saved.success, refused.success]).toEqual([false, false]);
   });
 });

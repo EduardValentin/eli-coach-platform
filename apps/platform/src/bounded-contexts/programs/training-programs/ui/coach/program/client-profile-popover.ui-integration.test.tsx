@@ -18,7 +18,12 @@ import type { ProgramDraftClientProfile } from "~/bounded-contexts/programs/trai
 
 import { EditorTopBar } from "./editor-top-bar";
 
-const CLIENT = { clientId: "client-1", firstName: "Jane", lastName: "Doe" };
+const CLIENT = {
+  clientId: "client-1",
+  firstName: "Jane",
+  lastName: "Doe",
+  gender: "female",
+} as const;
 
 const PROFILE: ProgramDraftClientProfile = {
   goal: "Build strength",
@@ -36,6 +41,9 @@ const SAVING = {
   retryNow: () => {},
   saveNow: () => Promise.resolve("saved" as const),
   reload: () => {},
+  storedUpdatedAt: () => "2026-11-23T09:00:00.000Z",
+  markChangedElsewhere: () => {},
+  stopSaving: () => {},
 } as const;
 
 type Screen = "desktop" | "phone";
@@ -62,10 +70,17 @@ function renderTopBar({ shown, clientProfile }: Arrangement) {
         client={CLIENT}
         clientProfile={clientProfile}
         coachingEnded={false}
+        discard={{ onDiscard: () => {}, menuTrigger: createRef() }}
         library={null}
         onOverview={null}
         placeHeading={createRef<HTMLHeadingElement>()}
         placeTitle="Overview"
+        publish={{
+          now: "2026-11-23T09:00:00.000Z",
+          opensAt: null,
+          onPublish: () => {},
+          button: createRef(),
+        }}
         railToggle={null}
         saving={SAVING}
         versionNumber={1}

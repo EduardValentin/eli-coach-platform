@@ -17,6 +17,8 @@ interface ConfirmDialogProps {
   /** Optional body — e.g. an itemized summary of what will change. */
   children?: ReactNode;
   confirmLabel?: string;
+  /** While set, the confirm button reads it, held and busy, as the confirmation runs. */
+  confirmPendingLabel?: string;
   cancelLabel?: string;
   onConfirm: () => void;
   confirmDisabled?: boolean;
@@ -35,6 +37,7 @@ export function ConfirmDialog({
   description,
   children,
   confirmLabel = 'Confirm',
+  confirmPendingLabel,
   cancelLabel = 'Cancel',
   onConfirm,
   confirmDisabled = false,
@@ -71,9 +74,10 @@ export function ConfirmDialog({
             variant={tone === 'destructive' ? 'destructive' : 'primary'}
             size="sm"
             onClick={onConfirm}
-            disabled={confirmDisabled}
+            disabled={confirmDisabled || confirmPendingLabel !== undefined}
+            aria-busy={confirmPendingLabel ? true : undefined}
           >
-            {confirmLabel}
+            {confirmPendingLabel ?? confirmLabel}
           </Button>
         </DialogFooter>
       </DialogContent>

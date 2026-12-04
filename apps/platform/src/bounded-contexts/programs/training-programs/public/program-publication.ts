@@ -59,3 +59,34 @@ export const PROGRAM_DRAFT_DISCARD_ERRORS = [
 export const programDraftDiscardErrorSchema = z.strictObject({
   error: z.enum(PROGRAM_DRAFT_DISCARD_ERRORS),
 });
+
+export type ProgramPublicationRefusal = z.infer<
+  typeof programPublicationRefusalSchema
+>;
+
+export type PublishProblems =
+  | { kind: "refused"; refusals: ProgramPublicationRefusal[] }
+  | { kind: "changed-elsewhere" };
+
+// A draft published or discarded on another screen leaves nothing here to
+// publish, so the builder reads it as changed elsewhere, as its saves do.
+export const publishAnswerReaders = {
+  savedAnswer: programPublishedAnswerSchema,
+  refusedAnswer: z.union([
+    programPublicationRefusedAnswerSchema.transform(({ refusals }) => ({
+      problems: { kind: "refused", refusals } satisfies PublishProblems,
+    })),
+    programPublicationErrorSchema
+      .refine(({ error }) => error !== "no-program")
+      .transform(() => ({
+        problems: { kind: "changed-elsewhere" } satisfies PublishProblems,
+      })),
+  ]),
+};
+
+export const discardAnswerReaders = {
+  savedAnswer: programDraftDiscardedAnswerSchema,
+  refusedAnswer: programDraftDiscardErrorSchema
+    .refine(({ error }) => error === "not-a-draft")
+    .transform(() => ({ problems: "not-a-draft" as const })),
+};

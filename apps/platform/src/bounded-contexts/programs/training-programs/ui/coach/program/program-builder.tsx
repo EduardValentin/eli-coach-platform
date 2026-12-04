@@ -29,6 +29,7 @@ import { ExerciseDetailProvider } from "~/bounded-contexts/programs/training-pro
 import { newBuilderId } from "./builder-editing";
 import { AddBlockDialog } from "./add-block-dialog";
 import { ChangedElsewhereDialog } from "./changed-elsewhere-dialog";
+import { DiscardDraftDialog } from "./discard-draft-dialog";
 import {
   EditorAnnouncerProvider,
   useEditorAnnouncer,
@@ -47,8 +48,10 @@ import { clientName, EditorTopBar, type BuilderClient } from "./editor-top-bar";
 import { LeaveWarning } from "./leave-warning";
 import { LibraryPanel } from "./library-panel";
 import { PlaceHeadingContext } from "./place-heading";
+import { PublishDialog } from "./publish-dialog";
 import { openSessionIdOf } from "./block-workspace";
 import { ProgramOutline } from "./program-outline";
+import type { SaveState } from "./use-autosaved-draft";
 import { useBuilderState, type DraftView } from "./use-builder-state";
 import { actionsTriggerIn } from "./use-pending-focus";
 import { useHydrated } from "./use-hydrated";
@@ -97,6 +100,30 @@ function ExerciseLibraryLink({ exercise }: { exercise: LibraryExercise }) {
   );
 }
 
+// While the changed-elsewhere dialog takes over from a closing dialog, focus
+// stays on its Reload; otherwise it returns where the caller says.
+function useReturnFocusUnlessChangedElsewhere(
+  state: SaveState,
+  target: () => HTMLElement | null,
+): RefObject<HTMLElement | null> {
+  const latest = useRef({ state, target });
+  latest.current = { state, target };
+
+  return useMemo(
+    () => ({
+      get current() {
+        const focused = document.activeElement;
+        if (latest.current.state !== "changed-elsewhere") {
+          return latest.current.target();
+        }
+
+        return focused instanceof HTMLElement ? focused : null;
+      },
+    }),
+    [],
+  );
+}
+
 function ProgramBuilder({ view }: { view: DraftView }) {
   const builder = useBuilderState(view);
   const { draft, saving, selected } = builder;
@@ -105,11 +132,31 @@ function ProgramBuilder({ view }: { view: DraftView }) {
   const [railOpen, setRailOpen] = useState(false);
   const isDesktop = useIsDesktopViewport();
   const [addingBlock, setAddingBlock] = useState(false);
+  const [publishing, setPublishing] = useState(false);
+  const [discarding, setDiscarding] = useState(false);
+  if (saving.state === "changed-elsewhere" && (publishing || discarding)) {
+    setPublishing(false);
+    setDiscarding(false);
+  }
   const announce = useEditorAnnouncer();
   const main = useRef<HTMLElement>(null);
   const hydrated = useHydrated();
   const placeHeading = useRef<HTMLHeadingElement>(null);
   const focusHeadingOnClose = useRef(false);
+  const publishButton = useRef<HTMLButtonElement>(null);
+  const draftActionsButton = useRef<HTMLButtonElement>(null);
+  const blockOpenedFromRefusal = useRef(false);
+  const publishReturnFocus = useReturnFocusUnlessChangedElsewhere(
+    saving.state,
+    () =>
+      blockOpenedFromRefusal.current
+        ? placeHeading.current
+        : publishButton.current,
+  );
+  const discardReturnFocus = useReturnFocusUnlessChangedElsewhere(
+    saving.state,
+    () => draftActionsButton.current,
+  );
   // Read as the dialog closes: the place heading remounts once the new block opens.
   const addDialogReturnFocus = useMemo<RefObject<HTMLElement | null>>(
     () => ({
@@ -181,6 +228,16 @@ function ProgramBuilder({ view }: { view: DraftView }) {
     );
   }
 
+  function startPublishing() {
+    blockOpenedFromRefusal.current = false;
+    setPublishing(true);
+  }
+
+  function openBlockFromRefusal(blockId: string) {
+    blockOpenedFromRefusal.current = true;
+    builder.select({ kind: "block", blockId });
+  }
+
   function startAddingBlock() {
     setRailOpen(false);
     focusHeadingOnClose.current = false;
@@ -210,6 +267,10 @@ function ProgramBuilder({ view }: { view: DraftView }) {
             client={view.client}
             clientProfile={view.clientProfile}
             coachingEnded={view.coachingEnded}
+            discard={{
+              onDiscard: () => setDiscarding(true),
+              menuTrigger: draftActionsButton,
+            }}
             library={
               block ? { open: panel.visible, onToggle: panel.toggle } : null
             }
@@ -220,6 +281,12 @@ function ProgramBuilder({ view }: { view: DraftView }) {
             }
             placeHeading={placeHeading}
             placeTitle={placeTitle}
+            publish={{
+              now: view.now,
+              opensAt: view.publishOpensAt,
+              onPublish: startPublishing,
+              button: publishButton,
+            }}
             railToggle={
               <SheetTrigger
                 aria-label="Program sections"
@@ -282,6 +349,26 @@ function ProgramBuilder({ view }: { view: DraftView }) {
             onOpenChange={setAddingBlock}
             open={addingBlock}
             returnFocusTo={addDialogReturnFocus}
+          />
+          <PublishDialog
+            draft={{
+              clientId: view.client.clientId,
+              gender: view.client.gender,
+              versionNumber: view.versionNumber,
+              blocks,
+            }}
+            onOpenBlock={openBlockFromRefusal}
+            onOpenChange={setPublishing}
+            open={publishing}
+            returnFocusTo={publishReturnFocus}
+            saving={saving}
+          />
+          <DiscardDraftDialog
+            clientId={view.client.clientId}
+            onOpenChange={setDiscarding}
+            open={discarding}
+            returnFocusTo={discardReturnFocus}
+            saving={saving}
           />
           <ChangedElsewhereDialog
             onReload={saving.reload}

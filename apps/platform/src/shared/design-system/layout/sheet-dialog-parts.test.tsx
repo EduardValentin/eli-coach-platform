@@ -7,6 +7,7 @@ import { Dialog as RadixDialog } from "radix-ui";
 import { createRef, type ReactNode } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { ResponsiveSheetDialog } from "./responsive-sheet-dialog";
 import {
   SheetDialogActions,
   SheetDialogBody,
@@ -16,7 +17,38 @@ import {
 
 afterEach(() => {
   cleanup();
+  Reflect.deleteProperty(window, "matchMedia");
 });
+
+type Screen = "phone" | "desktop";
+
+function screenIs(shown: Screen) {
+  Object.defineProperty(window, "matchMedia", {
+    configurable: true,
+    value: (query: string) => ({
+      addEventListener: () => {},
+      matches: shown === "phone" && query.includes("<"),
+      media: query,
+      removeEventListener: () => {},
+    }),
+  });
+}
+
+function renderSheet(body: ReactNode) {
+  return render(
+    <ResponsiveSheetDialog onOpenChange={() => {}} open title="Publish">
+      <SheetDialogHeader title="Publish" />
+      {body}
+      <SheetDialogFooter>
+        <button type="button">Publish</button>
+      </SheetDialogFooter>
+    </ResponsiveSheetDialog>,
+  );
+}
+
+function sheetFooter(): HTMLElement | null {
+  return screen.getByRole("button", { name: "Publish" }).parentElement;
+}
 
 function renderInDialog(header: ReactNode) {
   return render(<RadixDialog.Root>{header}</RadixDialog.Root>);
@@ -200,6 +232,40 @@ describe("SheetDialogFooter", () => {
     expect(footer).toHaveClass("border-t", "border-stroke-faint");
     expect(footer).not.toHaveClass("border-border-subtle");
   });
+});
+
+describe("SheetDialogFooter in a sheet", () => {
+  it.each<Screen>(["desktop", "phone"])(
+    "draws no rule of its own on the %s sheet when there is no body, so the header's rule is the only one",
+    (shown) => {
+      // arrange
+      screenIs(shown);
+
+      // act
+      renderSheet(null);
+
+      // assert
+      expect(sheetFooter()).not.toHaveClass("border-t");
+    },
+  );
+
+  it.each<Screen>(["desktop", "phone"])(
+    "keeps its rule on the %s sheet under a body",
+    (shown) => {
+      // arrange
+      screenIs(shown);
+
+      // act
+      renderSheet(
+        <SheetDialogBody>
+          <p>Before you can publish</p>
+        </SheetDialogBody>,
+      );
+
+      // assert
+      expect(sheetFooter()).toHaveClass("border-t", "border-border-subtle");
+    },
+  );
 });
 
 describe("SheetDialogActions", () => {

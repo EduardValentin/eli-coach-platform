@@ -246,8 +246,8 @@ function DiscardDialog({ open, onOpenChange, version, onDiscard, returnFocusTo }
       onOpenChange={close}
       title="Discard this draft?"
       description={discardDescription(version)}
-      confirmLabel={state === 'discarding' ? 'Discarding…' : 'Discard draft'}
-      confirmDisabled={state === 'discarding'}
+      confirmLabel="Discard draft"
+      confirmPendingLabel={state === 'discarding' ? 'Discarding…' : undefined}
       cancelLabel="Keep editing"
       tone="destructive"
       returnFocusTo={returnFocusTo}

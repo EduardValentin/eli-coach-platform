@@ -89,6 +89,7 @@ export {
   type BlockSetup,
   type ProposedBlock,
 } from "./program-suggestions";
+export { PublishRefusals, type PublishRefusal } from "./publish-refusals";
 export {
   PublishProgramUseCase,
   type ProgramPublishRefusal,

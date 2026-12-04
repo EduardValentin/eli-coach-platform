@@ -1,5 +1,6 @@
 import {
   cn,
+  useCalendarDayTimeZone,
   useIsDesktopViewport,
   WIDGET_TITLE_CLASS,
 } from "~/shared/design-system/lib";
@@ -8,6 +9,7 @@ import {
   AlertAction,
   Button,
   buttonVariants,
+  DisabledActionHint,
   RowActionsMenu,
   type RowMenuAction,
 } from "~/shared/design-system/primitives";
@@ -16,6 +18,8 @@ import {
   ArrowLeft,
   ChevronRight,
   Library,
+  Send,
+  Trash2,
   UserRound,
 } from "lucide-react";
 import {
@@ -29,18 +33,32 @@ import { Link } from "react-router";
 
 import { coachClientPath } from "~/bounded-contexts/clients/public/paths";
 
-import type { ProgramDraftClientProfile } from "~/bounded-contexts/programs/training-programs/public/program-draft";
+import type {
+  ProgramDraftClientProfile,
+  ProgramDraftView,
+} from "~/bounded-contexts/programs/training-programs/public/program-draft";
+import { PublishRefusals } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
 import {
   ClientProfilePopover,
   ClientProfileTrigger,
 } from "./client-profile-popover";
+import { calendarDayOf } from "./calendar-days";
+import { publishHoldReason, type PublishHold } from "./publish-refusal-list";
 import type { DraftSaving, SaveState } from "./use-autosaved-draft";
 
-export type BuilderClient = {
-  clientId: string;
-  firstName: string;
-  lastName: string;
+export type BuilderClient = ProgramDraftView["client"];
+
+type PublishAction = {
+  now: string;
+  opensAt: string | null;
+  onPublish: () => void;
+  button: RefObject<HTMLButtonElement | null>;
+};
+
+type DiscardAction = {
+  onDiscard: () => void;
+  menuTrigger: RefObject<HTMLButtonElement | null>;
 };
 
 type EditorTopBarProps = {
@@ -54,6 +72,8 @@ type EditorTopBarProps = {
   placeHeading: RefObject<HTMLHeadingElement | null>;
   onOverview: (() => void) | null;
   saving: DraftSaving;
+  publish: PublishAction;
+  discard: DiscardAction;
 };
 
 const PLACE_TITLE_CLASS = cn(WIDGET_TITLE_CLASS, "break-words outline-none");
@@ -62,14 +82,9 @@ const SAVE_STATE_LABEL: Record<SaveState, string | null> = {
   unchanged: null,
   saving: "Saving…",
   saved: "Saved",
-  "not-saved": "Not saved",
+  "not-saved": null,
   "changed-elsewhere": "Changed elsewhere",
 };
-
-const NOT_SAVED_STATES: readonly SaveState[] = [
-  "not-saved",
-  "changed-elsewhere",
-];
 
 export function clientName({ firstName, lastName }: BuilderClient): string {
   return `${firstName} ${lastName}`.trim();
@@ -89,7 +104,7 @@ function draftLine({
 function SaveStateNote({ state }: { state: SaveState }) {
   const label = SAVE_STATE_LABEL[state];
   if (!label) return null;
-  const notSaved = NOT_SAVED_STATES.includes(state);
+  const notSaved = state === "changed-elsewhere";
 
   return (
     <>
@@ -152,8 +167,8 @@ function FailedSaveAlert({
       className="order-last basis-full"
       data-parity="failed-save"
     >
-      Your latest changes aren’t saved yet. They’re still here, and saving keeps
-      trying.
+      A connection or server problem is stopping your latest changes from
+      saving. They’re still here, and saving keeps trying.
     </Alert>
   );
 }
@@ -199,6 +214,39 @@ function Place({ placeTitle, placeHeading, onOverview }: PlaceProps) {
   );
 }
 
+function publishHoldOf(
+  { now, opensAt }: Pick<PublishAction, "now" | "opensAt">,
+  { coachingEnded, timeZone }: { coachingEnded: boolean; timeZone: string },
+): PublishHold | null {
+  if (coachingEnded) return { code: "coaching-ended" };
+  if (opensAt === null) return null;
+  const opensOn = calendarDayOf(opensAt, timeZone);
+  const held = PublishRefusals.startDateOf(
+    calendarDayOf(now, timeZone),
+    opensOn,
+  );
+
+  return held && { code: held.code, opensOn };
+}
+
+function PublishButton({
+  publish,
+  holdReason,
+}: {
+  publish: PublishAction;
+  holdReason: string | null;
+}) {
+  const button = (
+    <Button onClick={publish.onPublish} ref={publish.button} size="sm">
+      <Send aria-hidden="true" />
+      <span className="@max-[20em]:sr-only">Publish</span>
+    </Button>
+  );
+  if (!holdReason) return button;
+
+  return <DisabledActionHint reason={holdReason}>{button}</DisabledActionHint>;
+}
+
 export function EditorTopBar({
   client,
   versionNumber,
@@ -210,7 +258,11 @@ export function EditorTopBar({
   placeHeading,
   onOverview,
   saving,
+  publish,
+  discard,
 }: EditorTopBarProps) {
+  const timeZone = useCalendarDayTimeZone();
+  const hold = publishHoldOf(publish, { coachingEnded, timeZone });
   const [profileOpen, setProfileOpen] = useState(false);
   const profileReturnFocus = useRef<HTMLElement | null>(null);
   const draftActions = useRef<HTMLSpanElement>(null);
@@ -238,6 +290,13 @@ export function EditorTopBar({
   const narrowScreenActions: RowMenuAction[] = showsToolbarIcons
     ? []
     : [...libraryActions, profileAction];
+  const discardAction: RowMenuAction = {
+    name: "discard",
+    label: "Discard draft",
+    icon: Trash2,
+    tone: "destructive",
+    onSelect: discard.onDiscard,
+  };
 
   return (
     <header
@@ -263,7 +322,7 @@ export function EditorTopBar({
           data-parity="draft-line"
         >
           {draftLine({ client, versionNumber, coachingEnded })}
-          <SaveStateNote state={saving.state} />
+          {!saving.failing && <SaveStateNote state={saving.state} />}
         </p>
         <Place
           onOverview={onOverview}
@@ -294,11 +353,16 @@ export function EditorTopBar({
               <Library size={20} />
             </Button>
           )}
+          <PublishButton
+            holdReason={hold && publishHoldReason(hold, client.gender)}
+            publish={publish}
+          />
           <span className="contents" ref={draftActions}>
             <RowActionsMenu
-              actions={narrowScreenActions}
+              actions={[...narrowScreenActions, discardAction]}
               label="Draft actions"
               parityRoot="DraftActionsMenu"
+              triggerRef={discard.menuTrigger}
             />
           </span>
         </div>

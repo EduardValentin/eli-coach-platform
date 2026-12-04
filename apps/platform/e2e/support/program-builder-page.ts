@@ -251,9 +251,9 @@ export class ProgramBuilderPage {
 
   async expectFailedSave(): Promise<void> {
     await expect(this.page.getByRole("alert")).toContainText(
-      "Your latest changes aren’t saved yet.",
+      "A connection or server problem is stopping your latest changes from saving.",
     );
-    await this.expectSaveState("Not saved");
+    await this.expectNoSaveState();
   }
 
   async tryAgainNow(): Promise<void> {
@@ -748,7 +748,7 @@ export class ProgramBuilderPage {
     await expect(button).toBeVisible();
     await expect(button).toHaveAttribute("aria-disabled", "true");
     await expect(button).toBeFocused();
-    await this.expectSaving();
+    await this.expectNoSaveState();
   }
 
   async expectTryAgainNowFocused(): Promise<void> {

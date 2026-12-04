@@ -8,6 +8,7 @@ import {
   PlanCalendar,
   PlanSequence,
   ProgramSuggestions,
+  PublishRefusals,
   SessionTiming,
   type BlockSetup,
   type DayChoice,
@@ -106,5 +107,20 @@ describe("the plan calendar, as the browser reaches it", () => {
       day: 18,
     });
     expect(nextFormDay.parts()).toEqual({ year: 2026, month: 12, day: 21 });
+  });
+});
+
+describe("what refuses a publish, as the browser reaches it", () => {
+  it("names an empty plan and holds publishing until her start day", () => {
+    // act
+    const content = PublishRefusals.contentOf([]);
+    const startDate = PublishRefusals.startDateOf(
+      CalendarDay.of(2026, 12, 4),
+      CalendarDay.of(2026, 12, 13),
+    );
+
+    // assert
+    expect(content).toEqual([{ code: "no-blocks" }]);
+    expect(startDate).toEqual({ code: "start-date-not-reached" });
   });
 });
