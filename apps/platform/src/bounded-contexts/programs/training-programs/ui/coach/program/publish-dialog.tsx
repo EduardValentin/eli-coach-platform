@@ -141,8 +141,9 @@ function PublishForm({
   const notSaved = saving.failing;
   // Refusals win (owner, 4 December 2026): while one is listed the button
   // reads Publish, unavailable, whatever the saving state.
-  const pendingLabel =
-    refusing || notSaved ? null : pendingLabelOf(saving, publishing);
+  const waitingOn: Waiting =
+    saving.state === "saving" ? "saving" : publishing ? "publishing" : "idle";
+  const pendingLabel = refusing || notSaved ? null : PENDING_LABELS[waitingOn];
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -208,11 +209,13 @@ function PublishForm({
   );
 }
 
-function pendingLabelOf(saving: DraftSaving, publishing: boolean) {
-  if (saving.state === "saving") return "Saving…";
+type Waiting = "idle" | "saving" | "publishing";
 
-  return publishing ? "Publishing…" : null;
-}
+const PENDING_LABELS: Record<Waiting, string | null> = {
+  idle: null,
+  saving: "Saving…",
+  publishing: "Publishing…",
+};
 
 export function PublishDialog({
   open,

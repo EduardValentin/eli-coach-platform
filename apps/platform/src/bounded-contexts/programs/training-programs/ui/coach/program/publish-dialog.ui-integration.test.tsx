@@ -78,11 +78,10 @@ function restBlock(): Block {
 
 function savingIn(
   state: SaveState,
-  failing: boolean,
 ): DraftSaving & { retryNow: Mock<() => void> } {
   return {
     state,
-    failing,
+    failing: state === "not-saved",
     retrying: false,
     retryNow: vi.fn<() => void>(),
     saveNow: () => Promise.resolve("saved"),
@@ -164,7 +163,7 @@ function footer(): HTMLElement | null {
 describe("the publish dialog", () => {
   it("lists what refuses publishing in its body without the sentence about the client, its footer ruled under the body", () => {
     // arrange, act
-    renderDialog({ blocks: [], saving: savingIn("saved", false) });
+    renderDialog({ blocks: [], saving: savingIn("saved") });
 
     // assert
     expect(dialog()).not.toHaveAccessibleDescription(
@@ -178,7 +177,7 @@ describe("the publish dialog", () => {
 
   it("shows only its header and footer, parted by the header's rule, when nothing refuses", () => {
     // arrange, act
-    renderDialog({ blocks: [restBlock()], saving: savingIn("saved", false) });
+    renderDialog({ blocks: [restBlock()], saving: savingIn("saved") });
 
     // assert
     expect(dialog()).toHaveAccessibleDescription(
@@ -192,7 +191,7 @@ describe("the publish dialog", () => {
 
   it("says the changes are not saved, alone, with a way to try again", async () => {
     // arrange
-    const saving = savingIn("not-saved", true);
+    const saving = savingIn("not-saved");
     const user = renderDialog({ blocks: [restBlock()], saving });
 
     // act
@@ -210,7 +209,7 @@ describe("the publish dialog", () => {
 
   it("says the changes are not saved above the refusals, with the same sentence", () => {
     // arrange, act
-    renderDialog({ blocks: [], saving: savingIn("not-saved", true) });
+    renderDialog({ blocks: [], saving: savingIn("not-saved") });
 
     // assert
     const alert = within(dialog()).getByRole("alert");
@@ -237,7 +236,7 @@ describe("the publish dialog", () => {
     );
     const user = renderDialog({
       blocks: [restBlock()],
-      saving: savingIn("saved", false),
+      saving: savingIn("saved"),
     });
 
     // act
