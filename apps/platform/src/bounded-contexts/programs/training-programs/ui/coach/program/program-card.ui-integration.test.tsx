@@ -4,10 +4,11 @@ import "@testing-library/jest-dom/vitest";
 
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   programBuilderPath,
+  programPagePath,
   programSetupPath,
 } from "~/bounded-contexts/programs/training-programs/public/paths";
 import type { ProgramCardView } from "~/bounded-contexts/programs/training-programs/public/program-card";
@@ -74,6 +75,7 @@ const UNFILLED_DRAFT: CardDraft = {
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
 });
 
 describe("the Program card", () => {
@@ -262,6 +264,91 @@ describe("the Program card", () => {
     },
   );
 });
+
+describe("the Program card once version 1 is published", () => {
+  const PUBLISHED_AT = "2026-12-04T12:00:00.000Z";
+  const PUBLISHED: ProgramCardView = {
+    state: "published",
+    gender: "female",
+    plan: {
+      versionNumber: 1,
+      publishedAt: PUBLISHED_AT,
+      dayOne: PUBLISHED_AT,
+      blocks: [
+        { id: "block-1", type: "foundation", weeks: 4 },
+        { id: "block-2", type: "hypertrophy", weeks: 6 },
+        { id: "block-3", type: "deload", weeks: 1 },
+      ],
+      checkInWeekday: null,
+      now: PUBLISHED_AT,
+    },
+  };
+
+  it("reads her plan, her next form day and the published version over the dated timeline", async () => {
+    // arrange
+    coachIsIn("Europe/Bucharest");
+
+    // act
+    await renderCard(PUBLISHED);
+
+    // assert
+    const card = programCard();
+    expect(
+      within(card)
+        .getAllByRole("term")
+        .map((term) => term.parentElement?.textContent),
+    ).toEqual([
+      "PlanWeek 1 of 11ends 18 February",
+      "Next check-in formMon 21 Decin 17 days",
+      "VersionVersion 1published 4 December",
+    ]);
+    expect(
+      within(card).getByRole("list", { name: "Plan blocks" }),
+    ).toBeInTheDocument();
+  });
+
+  it("drops the next form day once her plan has ended", async () => {
+    // arrange
+    coachIsIn("Europe/Bucharest");
+
+    // act
+    await renderCard({
+      ...PUBLISHED,
+      plan: { ...PUBLISHED.plan, now: "2027-02-19T12:00:00.000Z" },
+    });
+
+    // assert
+    expect(
+      within(programCard())
+        .getAllByRole("term")
+        .map((term) => term.textContent),
+    ).toEqual(["Plan", "Version"]);
+  });
+
+  it("offers only to view the program, on the program page", async () => {
+    // arrange
+    coachIsIn("Europe/Bucharest");
+
+    // act
+    await renderCard(PUBLISHED);
+
+    // assert
+    const card = programCard();
+    expect(
+      within(card).getByRole("link", { name: "View program" }),
+    ).toHaveAttribute("href", programPagePath(CLIENT_ID));
+    expect(within(card).getAllByRole("link")).toHaveLength(1);
+  });
+});
+
+function coachIsIn(timeZone: string) {
+  const actual = new Intl.DateTimeFormat().resolvedOptions();
+
+  vi.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions").mockReturnValue({
+    ...actual,
+    timeZone,
+  });
+}
 
 function programCard(): HTMLElement {
   return screen.getByRole("region", { name: "Program" });

@@ -15,6 +15,7 @@ import {
 import type { RecipePhotosConfig } from "~/bounded-contexts/programs/nutrition-library/config.server";
 import { trainingProgramsContext } from "~/bounded-contexts/programs/training-programs/adapters/inbound/http/context.server";
 import { composeTrainingProgramsFeature } from "~/bounded-contexts/programs/training-programs/composition.server";
+import type { CheckInWeekdayFacade } from "~/bounded-contexts/clients/public/check-in-weekday-facade";
 import type { ClientCoachingFacade } from "~/bounded-contexts/clients/public/client-coaching-facade";
 import type { ClientLookupFacade } from "~/bounded-contexts/clients/public/client-lookup-facade";
 import type { CoachingEndedFacade } from "~/bounded-contexts/sales/public/coaching-ended-facade";
@@ -26,6 +27,7 @@ type ProgramsHandles = Omit<
   | keyof ReturnType<typeof composeExerciseVideoFiles>
   | keyof ReturnType<typeof composeRecipePhotoFiles>
 > & {
+  checkInWeekdayFacade: CheckInWeekdayFacade;
   clientCoachingFacade: ClientCoachingFacade;
   clientLookupFacade: Pick<ClientLookupFacade, "identityOf">;
   coachingEndedFacade: CoachingEndedFacade;

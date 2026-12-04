@@ -1,4 +1,9 @@
-import { cn, EYEBROW_CLASS } from "~/shared/design-system/lib";
+import {
+  cn,
+  EYEBROW_CLASS,
+  formatDayMonth,
+  useCalendarDayTimeZone,
+} from "~/shared/design-system/lib";
 import {
   EmptyState,
   SettingsBody,
@@ -11,13 +16,16 @@ import { Link } from "react-router";
 
 import {
   programBuilderPath,
+  programPagePath,
   programSetupPath,
 } from "~/bounded-contexts/programs/training-programs/public/paths";
 import type { ProgramCardView } from "~/bounded-contexts/programs/training-programs/public/program-card";
+import type { ProgramPlanView } from "~/bounded-contexts/programs/training-programs/public/program-page";
 import { possessivePronoun } from "~/bounded-contexts/scheduling/assessment-calls/ui/shared/visitor-profile-display";
 
 import { filledSessionsText } from "./block-parts";
 import { BlockNumber } from "./block-number";
+import { PlanSummaryReading, ProgramPlanSummary } from "./program-plan-summary";
 
 type DraftCard = Extract<ProgramCardView, { state: "draft" }>;
 
@@ -139,6 +147,26 @@ function DraftSummaryPanel({
   );
 }
 
+function PublishedSummary({ plan }: { plan: ProgramPlanView }) {
+  const timeZone = useCalendarDayTimeZone();
+
+  return (
+    <SettingsBody>
+      <ProgramPlanSummary
+        plan={plan}
+        reading={
+          <PlanSummaryReading
+            detail={`published ${formatDayMonth(plan.publishedAt, timeZone)}`}
+            label="Version"
+            value={`Version ${plan.versionNumber}`}
+            valueParity="plan-version-reading"
+          />
+        }
+      />
+    </SettingsBody>
+  );
+}
+
 function ProgramCardBody({ card, clientId }: ProgramCardProps) {
   const her = possessivePronoun(card.gender);
 
@@ -193,6 +221,8 @@ function ProgramCardBody({ card, clientId }: ProgramCardProps) {
           }
         />
       );
+    case "published":
+      return <PublishedSummary plan={card.plan} />;
   }
 }
 
@@ -207,21 +237,31 @@ function ContinueDraft({ clientId }: { clientId: string }) {
   );
 }
 
-const DRAFT_STATES: readonly ProgramCardView["state"][] = [
-  "draft",
-  "draft-coaching-ended",
-];
+function footerOf({ card, clientId }: ProgramCardProps): ReactNode {
+  switch (card.state) {
+    case "draft":
+    case "draft-coaching-ended":
+      return <ContinueDraft clientId={clientId} />;
+    case "published":
+      return (
+        <Link
+          className={buttonVariants({ size: "sm", variant: "outline" })}
+          to={programPagePath(clientId)}
+        >
+          View program
+        </Link>
+      );
+    default:
+      return null;
+  }
+}
 
 export function ProgramCard(props: ProgramCardProps) {
   return (
     <SettingsSection
       className="mb-8"
       data-parity-root="ProgramBlock"
-      footer={
-        DRAFT_STATES.includes(props.card.state) && (
-          <ContinueDraft clientId={props.clientId} />
-        )
-      }
+      footer={footerOf(props)}
       headingId="client-program"
       icon={ClipboardList}
       title="Program"

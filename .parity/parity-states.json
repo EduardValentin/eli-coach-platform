@@ -4841,6 +4841,45 @@
     ],
     "real": []
   },
+  "program-card-published": {
+    "prototype": [
+      {
+        "click": "role=link[name=\"Continue draft\"]"
+      },
+      {
+        "click": "role=button[name=\"Publish\"]"
+      },
+      {
+        "click": "role=dialog[name=\"Publish version 1\"] >> role=button[name=/^Publish/]"
+      },
+      {
+        "click": "role=link[name=\"Back to Jane Doe\"]"
+      }
+    ],
+    "real": []
+  },
+  "program-page-draft": {
+    "prototype": [],
+    "real": []
+  },
+  "program-page-draft-coaching-ended": {
+    "prototype": [],
+    "real": []
+  },
+  "program-page-published": {
+    "prototype": [
+      {
+        "click": "role=link[name=\"Continue draft\"]"
+      },
+      {
+        "click": "role=button[name=\"Publish\"]"
+      },
+      {
+        "click": "role=dialog[name=\"Publish version 1\"] >> role=button[name=/^Publish/]"
+      }
+    ],
+    "real": []
+  },
   "program-card-ready-to-build": {
     "prototype": [],
     "real": []

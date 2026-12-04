@@ -9,6 +9,7 @@ import {
   COACH_CLIENTS_ROUTE_SEGMENT,
 } from "../../bounded-contexts/clients/clients/public/paths";
 import { programsRoutes } from "../../bounded-contexts/programs/routes";
+import { PROGRAM_PAGE_ROUTE_SEGMENT } from "../../bounded-contexts/programs/training-programs/public/paths";
 import { schedulingRoutes } from "../../bounded-contexts/scheduling/routes";
 
 const { layout, route } = relative(import.meta.dirname);
@@ -36,6 +37,10 @@ export const coachPortalRoutes = [
       route(
         COACH_CLIENT_PROFILE_ROUTE_SEGMENT,
         "./pages/client-profile/client-profile.tsx",
+      ),
+      route(
+        PROGRAM_PAGE_ROUTE_SEGMENT,
+        "./pages/client-program/client-program.tsx",
       ),
     ]),
     ...clientsRoutes.coachPortal,

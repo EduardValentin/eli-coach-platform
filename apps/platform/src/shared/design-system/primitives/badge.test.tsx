@@ -31,6 +31,17 @@ describe("badge", () => {
     );
   });
 
+  it("sets a success badge's label in the deep success ink on its success tint", () => {
+    // arrange, act
+    render(<Badge tone="success">Published</Badge>);
+
+    // assert
+    expect(screen.getByText("Published")).toHaveClass(
+      "bg-feedback-success-soft",
+      "text-success-ink",
+    );
+  });
+
   it("fills a secondary badge with the secondary surface", () => {
     // arrange, act
     render(<Badge tone="secondary">Awaiting review</Badge>);
@@ -76,17 +87,6 @@ describe("badge", () => {
       "text-status-pending-ink",
     );
     expect(badge).not.toHaveClass("text-status-pending");
-  });
-
-  it("greens a success badge with the success feedback colour", () => {
-    // arrange, act
-    render(<Badge tone="success">Paid</Badge>);
-
-    // assert
-    expect(screen.getByText("Paid")).toHaveClass(
-      "bg-feedback-success-soft",
-      "text-feedback-success",
-    );
   });
 
   it("draws a count as a small pill in the current ink", () => {

@@ -3,6 +3,7 @@ export { BlockFilling } from "./block-filling";
 export { BlockLoss, type LossChange } from "./block-loss";
 export { BlockWeeks } from "./block-weeks";
 export { CalendarDay } from "./calendar-day";
+export { type CheckInWeekdayPort } from "./check-in-weekday-port";
 export { CoolDownEditing } from "./cool-down-editing";
 export {
   DiscardProgramDraftUseCase,
@@ -47,8 +48,9 @@ export {
   type LibraryType,
 } from "./library-selection";
 export { type LibraryTarget } from "./library-target";
+export { PlanCalendar } from "./plan-calendar";
 export { PlanSequence, type SequenceProblem } from "./plan-sequence";
-export { Program } from "./program";
+export { Program, type PublishedPlan } from "./program";
 export {
   ProgramProgression,
   type SetSpec,
@@ -101,6 +103,10 @@ export {
   ReadProgramCardUseCase,
   type ProgramCardReading,
 } from "./read-program-card-use-case";
+export {
+  ReadProgramPageUseCase,
+  type ProgramPageReading,
+} from "./read-program-page-use-case";
 export {
   ReadProgramDraftUseCase,
   type ProgramDraftReading,

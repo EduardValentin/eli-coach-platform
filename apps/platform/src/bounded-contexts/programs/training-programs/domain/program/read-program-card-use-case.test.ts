@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import type { CheckInWeekdayPort } from "./check-in-weekday-port";
 import type { ClientCoaching } from "./client-coaching-port";
 import type { ClientIdentity } from "./client-identity-port";
 import { Program } from "./program";
@@ -61,6 +62,30 @@ const ANAS_PROGRAM = Program.reconstitute({
   ],
 });
 
+const PUBLISHED_AT = new Date("2026-12-04T12:00:00.000Z");
+const READ_AT = new Date("2026-12-11T08:00:00.000Z");
+
+const ANAS_PUBLISHED_PROGRAM = Program.reconstitute({
+  ...ANAS_PROGRAM.toSnapshot(),
+  dayOne: PUBLISHED_AT,
+  versions: [
+    {
+      number: 1,
+      status: "published",
+      content: CONTENT,
+      createdAt: NOW,
+      updatedAt: PUBLISHED_AT,
+      publishedAt: PUBLISHED_AT,
+    },
+  ],
+});
+
+const clockPort = { now: () => READ_AT };
+
+const checkInWeekdayPort: CheckInWeekdayPort = {
+  preferredWeekdayOf: async () => "thu",
+};
+
 type Arrangement = {
   clients?: ClientIdentity[];
   coachingEnded?: boolean;
@@ -85,6 +110,8 @@ function readCard({
       findByClientId: async (clientId) =>
         programs.find((program) => program.clientId === clientId) ?? null,
     },
+    checkInWeekdayPort,
+    clockPort,
   });
 }
 
@@ -104,6 +131,32 @@ describe("ReadProgramCardUseCase", () => {
       gender: "female",
       coachingEnded: false,
       draft: { versionNumber: 1, blocks: [], stillMissing: [] },
+    });
+  });
+
+  it("answers the published version, day 1, the blocks, her check-in weekday and the clock's now once version 1 is published", async () => {
+    // arrange
+    const readProgramCardUseCase = readCard({
+      programs: [ANAS_PUBLISHED_PROGRAM],
+    });
+
+    // act
+    const reading = await readProgramCardUseCase.execute({
+      clientId: CLIENT_ID,
+    });
+
+    // assert
+    expect(reading).toEqual({
+      status: "published",
+      gender: "female",
+      plan: {
+        versionNumber: 1,
+        publishedAt: PUBLISHED_AT,
+        dayOne: PUBLISHED_AT,
+        blocks: [],
+      },
+      checkInWeekday: "thu",
+      now: READ_AT,
     });
   });
 
@@ -204,6 +257,8 @@ describe("ReadProgramCardUseCase", () => {
         },
       },
       programStorePort: { findByClientId: async () => null },
+      checkInWeekdayPort,
+      clockPort,
     });
 
     // act
@@ -235,6 +290,8 @@ describe("ReadProgramCardUseCase", () => {
         programStorePort: {
           findByClientId: () => answerOf("programs", null),
         },
+        checkInWeekdayPort,
+        clockPort,
       });
 
       // act

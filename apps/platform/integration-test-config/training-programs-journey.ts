@@ -184,6 +184,10 @@ export function programSetupPage(clientId: string): string {
   return `${coachClientPage(clientId)}/program/new`;
 }
 
+export function programPage(clientId: string): string {
+  return `${coachClientPage(clientId)}/program`;
+}
+
 export function programBuilderPage(clientId: string): string {
   return `${coachClientPage(clientId)}/program/draft`;
 }
@@ -242,6 +246,18 @@ export class TrainingProgramsJourney {
 
   openClientPage(requester: Requester, clientId: string): Promise<Response> {
     return this.send(requester, coachClientPage(clientId));
+  }
+
+  openProgramPage(requester: Requester, clientId: string): Promise<Response> {
+    return this.send(requester, programPage(clientId));
+  }
+
+  /** Leaves her without a preferred check-in day, which onboarding never does since it asks for one. */
+  async forgetPreferredCheckInDay(clientId: string): Promise<void> {
+    await this.rig.suite.postgres.executeSql({
+      sql: "update app.client_settings set preferred_check_in_weekday = null where client_id = $1",
+      values: [clientId],
+    });
   }
 
   create(

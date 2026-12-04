@@ -9,6 +9,7 @@ import type {
   PublishProgramUseCase,
   ReadProgramCardUseCase,
   ReadProgramDraftUseCase,
+  ReadProgramPageUseCase,
   ReadProgramSetupUseCase,
   SaveProgramDraftResult,
   SaveProgramDraftUseCase,
@@ -50,6 +51,10 @@ import {
   programPublishedAnswerSchema,
 } from "~/bounded-contexts/programs/training-programs/public/program-publication";
 import {
+  presentProgramPlan,
+  type ProgramPageView,
+} from "~/bounded-contexts/programs/training-programs/public/program-page";
+import {
   programSetupChoices,
   programSetupRequestSchema,
   type ProgramCreateOutcome,
@@ -66,6 +71,7 @@ import { coachClientPath } from "~/bounded-contexts/clients/public/paths";
 
 type CoachProgramControllerOptions = {
   readProgramCardUseCase: ReadProgramCardUseCase;
+  readProgramPageUseCase: ReadProgramPageUseCase;
   readProgramSetupUseCase: ReadProgramSetupUseCase;
   startProgramUseCase: StartProgramUseCase;
   readProgramDraftUseCase: ReadProgramDraftUseCase;
@@ -131,10 +137,45 @@ export class CoachProgramController {
         throw this.notFoundResponse();
       case "program":
         return this.draftCard(reading);
+      case "published":
+        return {
+          state: "published",
+          gender: reading.gender,
+          plan: presentProgramPlan(reading),
+        };
       case "waiting":
       case "ready-to-build":
       case "coaching-ended":
         return { state: reading.status, gender: reading.gender };
+    }
+  }
+
+  async loadProgramPage(
+    args: LoaderFunctionArgs,
+    clientId: string | undefined,
+  ): Promise<ProgramPageView> {
+    const target = this.requireCoachClientId(args, clientId);
+    const reading = await this.options.readProgramPageUseCase.execute({
+      clientId: target,
+    });
+
+    switch (reading.status) {
+      case "unknown-client":
+      case "no-program":
+        throw this.notFoundResponse();
+      case "draft":
+        return {
+          state: "draft",
+          client: reading.client,
+          coachingEnded: reading.coachingEnded,
+          versionNumber: reading.versionNumber,
+        };
+      case "published":
+        return {
+          state: "published",
+          client: reading.client,
+          plan: presentProgramPlan(reading),
+        };
     }
   }
 
@@ -223,7 +264,7 @@ export class CoachProgramController {
       case "unknown-client":
         throw this.notFoundResponse();
       case "no-draft":
-        throw redirect(coachClientPath(target));
+        throw redirect(programPagePath(target));
       case "no-program":
         return { state: "no-program", client: reading.client };
       case "draft": {
@@ -448,12 +489,6 @@ export class CoachProgramController {
     coachingEnded,
     draft,
   }: ProgramReading): ProgramCardView {
-    // Every program holds a draft until publishing exists (story 4), which
-    // brings the card's published state with it.
-    if (!draft) {
-      throw new Error("The program has no draft to show on the card.");
-    }
-
     if (coachingEnded) {
       return {
         state: "draft-coaching-ended",

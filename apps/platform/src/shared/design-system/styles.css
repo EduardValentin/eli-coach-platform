@@ -159,6 +159,7 @@
   --color-feedback-success-soft: rgba(15, 122, 54, 0.1);
   --color-feedback-warning: #583604;
   --color-success-surface: #e8f6ed;
+  --color-success-ink: #073719;
   --color-savings-badge-text: oklch(0.43 0.17 150.069);
   --color-savings-badge-surface: oklch(0.962 0.044 156.743);
   --color-feedback-info: #2563eb;
@@ -211,6 +212,7 @@
   --color-training-foundation-soft: rgba(37, 99, 235, 0.1);
   --color-training-deload: #616161;
   --color-training-deload-soft: rgba(97, 97, 97, 0.1);
+  --color-check-in-marker: #853b1d;
 
   --color-cycle-menstrual: #c13852;
   --color-cycle-follicular: #4a90e2;
@@ -449,6 +451,7 @@
   --color-feedback-success-soft: var(--color-feedback-success-soft);
   --color-feedback-warning: var(--color-feedback-warning);
   --color-success-surface: var(--color-success-surface);
+  --color-success-ink: var(--color-success-ink);
   --color-savings-badge-text: var(--color-savings-badge-text);
   --color-savings-badge-surface: var(--color-savings-badge-surface);
   --color-feedback-info: var(--color-feedback-info);
@@ -475,6 +478,7 @@
   --color-training-foundation-soft: var(--color-training-foundation-soft);
   --color-training-deload: var(--color-training-deload);
   --color-training-deload-soft: var(--color-training-deload-soft);
+  --color-check-in-marker: var(--color-check-in-marker);
 
   --color-cycle-menstrual: var(--color-cycle-menstrual);
   --color-cycle-follicular: var(--color-cycle-follicular);

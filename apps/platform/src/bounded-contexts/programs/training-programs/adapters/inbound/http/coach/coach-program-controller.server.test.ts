@@ -6,11 +6,14 @@ import type {
   ProgramCardReading,
   ProgramContent,
   ProgramDraftReading,
+  ProgramPageReading,
   ProgramSetupReading,
+  PublishedPlan,
   PublishProgramResult,
   PublishProgramUseCase,
   ReadProgramCardUseCase,
   ReadProgramDraftUseCase,
+  ReadProgramPageUseCase,
   ReadProgramSetupUseCase,
   SaveProgramDraftResult,
   SaveProgramDraftUseCase,
@@ -31,6 +34,7 @@ import { CoachProgramController } from "./coach-program-controller.server";
 const CLIENT_ID = "7c6c5a52-8f4f-4e5a-a2b7-5c3f6a9c1d22";
 const CLIENT_PAGE = `/coach/clients/${CLIENT_ID}`;
 const BUILDER_PAGE = `${CLIENT_PAGE}/program/draft`;
+const PROGRAM_PAGE = `${CLIENT_PAGE}/program`;
 
 const COACH: SessionAccount = {
   authSubjectId: "user_eli",
@@ -167,6 +171,30 @@ const DRAFT_READING: ProgramDraftReading = {
   now: NOW,
 };
 
+const PUBLISHED_AT = new Date("2026-12-04T12:00:00.000Z");
+
+const PUBLISHED_PLAN = {
+  versionNumber: 1,
+  publishedAt: PUBLISHED_AT,
+  dayOne: PUBLISHED_AT,
+  blocks: [
+    { id: "block-1", type: "foundation", weeks: 4 },
+    { id: "block-2", type: "hypertrophy", weeks: 6 },
+  ],
+} as const satisfies PublishedPlan;
+
+const PUBLISHED_PLAN_VIEW = {
+  versionNumber: 1,
+  publishedAt: "2026-12-04T12:00:00.000Z",
+  dayOne: "2026-12-04T12:00:00.000Z",
+  blocks: [
+    { id: "block-1", type: "foundation", weeks: 4 },
+    { id: "block-2", type: "hypertrophy", weeks: 6 },
+  ],
+  checkInWeekday: "fri",
+  now: NOW.toISOString(),
+};
+
 const SAVE_REQUEST = {
   content: CONTENT,
   level: "advanced",
@@ -272,24 +300,27 @@ describe("CoachProgramController loadCard", () => {
     });
   });
 
-  it("fails loudly for a program without a draft, which has no card before publishing exists", async () => {
+  it("summarises her published plan with its publish time, day 1, blocks, her check-in weekday and the server's now", async () => {
     // arrange
     const { coachProgramController } = createController({
       card: {
-        status: "program",
+        status: "published",
         gender: "female",
-        coachingEnded: false,
-        draft: null,
+        plan: PUBLISHED_PLAN,
+        checkInWeekday: "fri",
+        now: NOW,
       },
     });
 
     // act
-    const loading = coachProgramController.loadCard(coachArgs(), CLIENT_ID);
+    const card = await coachProgramController.loadCard(coachArgs(), CLIENT_ID);
 
     // assert
-    await expect(loading).rejects.toThrow(
-      "The program has no draft to show on the card.",
-    );
+    expect(card).toEqual({
+      state: "published",
+      gender: "female",
+      plan: PUBLISHED_PLAN_VIEW,
+    });
   });
 
   it("answers not found for a client it does not know", async () => {
@@ -343,6 +374,117 @@ describe("CoachProgramController loadCard", () => {
     expect((refused as Response).status).toBe(403);
     expect((sentToSignIn as Response).status).toBe(302);
     expect(readProgramCard).not.toHaveBeenCalled();
+  });
+});
+
+describe("CoachProgramController loadProgramPage", () => {
+  it("answers who she is and her draft's number before the first publication", async () => {
+    // arrange
+    const { coachProgramController, readProgramPage } = createController({
+      page: {
+        status: "draft",
+        client: ANA,
+        coachingEnded: true,
+        versionNumber: 1,
+      },
+    });
+
+    // act
+    const view = await coachProgramController.loadProgramPage(
+      coachArgs(),
+      CLIENT_ID,
+    );
+
+    // assert
+    expect(view).toEqual({
+      state: "draft",
+      client: ANA,
+      coachingEnded: true,
+      versionNumber: 1,
+    });
+    expect(readProgramPage).toHaveBeenCalledWith({ clientId: CLIENT_ID });
+  });
+
+  it("answers her published plan with instants as ISO strings", async () => {
+    // arrange
+    const { coachProgramController } = createController({
+      page: {
+        status: "published",
+        client: ANA,
+        plan: PUBLISHED_PLAN,
+        checkInWeekday: "fri",
+        now: NOW,
+      },
+    });
+
+    // act
+    const view = await coachProgramController.loadProgramPage(
+      coachArgs(),
+      CLIENT_ID,
+    );
+
+    // assert
+    expect(view).toEqual({
+      state: "published",
+      client: ANA,
+      plan: PUBLISHED_PLAN_VIEW,
+    });
+  });
+
+  it.each(["unknown-client", "no-program"] as const)(
+    "answers not found for a %s",
+    async (status) => {
+      // arrange
+      const { coachProgramController } = createController({
+        page: { status },
+      });
+
+      // act
+      const thrown = await captureThrown(() =>
+        coachProgramController.loadProgramPage(coachArgs(), CLIENT_ID),
+      );
+
+      // assert
+      expect((thrown as Response).status).toBe(404);
+    },
+  );
+
+  it("answers not found for an address that holds no client id, without reading", async () => {
+    // arrange
+    const { coachProgramController, readProgramPage } = createController();
+
+    // act
+    const thrown = await captureThrown(() =>
+      coachProgramController.loadProgramPage(coachArgs(), "not-a-client"),
+    );
+
+    // assert
+    expect((thrown as Response).status).toBe(404);
+    expect(readProgramPage).not.toHaveBeenCalled();
+  });
+
+  it("refuses a client and sends an anonymous visitor to sign in, without reading", async () => {
+    // arrange
+    const { coachProgramController, readProgramPage } = createController();
+
+    // act
+    const refused = await captureThrown(() =>
+      coachProgramController.loadProgramPage(
+        coachArgs({ session: CLIENT_SESSION }),
+        CLIENT_ID,
+      ),
+    );
+    const sentToSignIn = await captureThrown(() =>
+      coachProgramController.loadProgramPage(
+        coachArgs({ session: ANONYMOUS_SESSION }),
+        CLIENT_ID,
+      ),
+    );
+
+    // assert
+    expect((refused as Response).status).toBe(403);
+    expect((sentToSignIn as Response).status).toBe(302);
+    expect(readProgramPage).not.toHaveBeenCalled();
   });
 });
 
@@ -740,7 +882,7 @@ describe("CoachProgramController loadDraft", () => {
     expect(view).toEqual({ state: "no-program", client: ANA });
   });
 
-  it("sends the coach to her page when her program holds no draft", async () => {
+  it("sends the coach to the program page when her program holds no draft, because version 1 is published", async () => {
     // arrange
     const { coachProgramController } = createController({
       draft: { status: "no-draft" },
@@ -753,7 +895,7 @@ describe("CoachProgramController loadDraft", () => {
 
     // assert
     expect((thrown as Response).status).toBe(302);
-    expect((thrown as Response).headers.get("Location")).toBe(CLIENT_PAGE);
+    expect((thrown as Response).headers.get("Location")).toBe(PROGRAM_PAGE);
   });
 
   it("answers not found for a client it does not know and for an id that is not one", async () => {
@@ -1195,6 +1337,7 @@ describe("CoachProgramController discard", () => {
 function createController(
   options: {
     card?: ProgramCardReading;
+    page?: ProgramPageReading;
     setup?: ProgramSetupReading;
     start?: StartProgramResult;
     draft?: ProgramDraftReading;
@@ -1206,6 +1349,9 @@ function createController(
   const readProgramCard = vi
     .fn()
     .mockResolvedValue(options.card ?? { status: "unknown-client" });
+  const readProgramPage = vi
+    .fn()
+    .mockResolvedValue(options.page ?? { status: "unknown-client" });
   const readProgramSetup = vi
     .fn()
     .mockResolvedValue(options.setup ?? { status: "unknown-client" });
@@ -1232,6 +1378,9 @@ function createController(
     readProgramCardUseCase: {
       execute: readProgramCard,
     } as unknown as ReadProgramCardUseCase,
+    readProgramPageUseCase: {
+      execute: readProgramPage,
+    } as unknown as ReadProgramPageUseCase,
     readProgramSetupUseCase: {
       execute: readProgramSetup,
     } as unknown as ReadProgramSetupUseCase,
@@ -1257,6 +1406,7 @@ function createController(
   return {
     coachProgramController,
     readProgramCard,
+    readProgramPage,
     readProgramSetup,
     startProgram,
     readProgramDraft,

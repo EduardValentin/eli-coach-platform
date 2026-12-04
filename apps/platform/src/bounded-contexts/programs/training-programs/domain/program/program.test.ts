@@ -656,3 +656,38 @@ function publishableContent(): ProgramContent {
     },
   }));
 }
+
+describe("Program publishedPlan", () => {
+  it("reads the published version's number, its publish time, day 1 and its blocks in plan order", () => {
+    // arrange
+    const content = suggestedContent();
+    const program = programWith(
+      [{ ...version(1, "published"), content, publishedAt: LATER }],
+      LATER,
+    );
+
+    // act
+    const plan = program.publishedPlan();
+
+    // assert
+    expect(plan).toEqual({
+      versionNumber: 1,
+      publishedAt: LATER,
+      dayOne: LATER,
+      blocks: content.plan.blocks.map(({ id, type, weeks }) => ({
+        id,
+        type,
+        weeks,
+      })),
+    });
+    expect(plan?.blocks.length).toBeGreaterThan(0);
+  });
+
+  it("reads nothing while version 1 is still a draft", () => {
+    // act
+    const plan = programWith([version(1, "draft")]).publishedPlan();
+
+    // assert
+    expect(plan).toBeNull();
+  });
+});

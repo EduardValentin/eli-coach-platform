@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   PROGRAM_BUILDER_ROUTE_SEGMENT,
+  PROGRAM_PAGE_ROUTE_SEGMENT,
   PROGRAM_SETUP_ROUTE_SEGMENT,
   programBuilderPath,
   programDraftDiscardPath,
@@ -53,11 +54,15 @@ describe("training program paths", () => {
   });
 
   it("links the coach to a client's program page, under her page", () => {
-    // act
+    // arrange
     const link = programPagePath(CLIENT_ID);
+
+    // act
+    const match = matchPath(`/coach/${PROGRAM_PAGE_ROUTE_SEGMENT}`, link);
 
     // assert
     expect(link).toBe(`/coach/clients/${CLIENT_ID}/program`);
+    expect(match?.params.clientId).toBe(CLIENT_ID);
   });
 
   it("addresses the publication of a client's draft", () => {

@@ -166,6 +166,12 @@ function createHandles() {
     exerciseUsageFacade: {
       recordVersionUsage: vi.fn().mockResolvedValue({ status: "recorded" }),
     },
+    checkInWeekdayFacade: {
+      checkInWeekdayOf: vi.fn().mockResolvedValue({
+        clientId: CLIENT_ID,
+        preferredCheckInWeekday: null,
+      }),
+    },
     clientCoachingFacade: {
       coachingOf: vi.fn().mockResolvedValue(ANA),
       saveEquipment: vi.fn().mockResolvedValue({ status: "saved" }),

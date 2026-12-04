@@ -163,6 +163,7 @@ export function createPlatformContainer(options: {
     waitlist: environment,
   });
   const programs = composePrograms({
+    checkInWeekdayFacade: clients.facades.checkInWeekdayFacade,
     clientCoachingFacade: clients.facades.clientCoachingFacade,
     clientLookupFacade: clients.facades.clientLookupFacade,
     clockPort: systemClockAdapter,

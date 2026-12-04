@@ -14,7 +14,7 @@ import {
   type ProgramVersionSnapshot,
 } from "./program-version";
 import { PublishRefusals, type PublishRefusal } from "./publish-refusals";
-import type { ClientLevel, ProgramLanguage } from "./vocabulary";
+import type { BlockType, ClientLevel, ProgramLanguage } from "./vocabulary";
 
 export type ProgramSnapshot = {
   id: string;
@@ -65,6 +65,13 @@ type ProgramPublishing =
   | { status: "published"; program: Program }
   | { status: "refused"; refusals: PublishRefusal[] }
   | { status: "not-a-draft" };
+
+export type PublishedPlan = {
+  versionNumber: number;
+  publishedAt: Date;
+  dayOne: Date;
+  blocks: { id: string; type: BlockType; weeks: number }[];
+};
 
 type DraftSaving =
   | { status: "saved"; program: Program }
@@ -150,6 +157,29 @@ export class Program {
 
   draft(): DraftReading | null {
     return this.draftVersion()?.draftReading() ?? null;
+  }
+
+  publishedPlan(): PublishedPlan | null {
+    const published = this.versions
+      .map((version) => version.toSnapshot())
+      .filter((version) => version.status === "published")
+      .at(-1);
+    const { dayOne } = this.fields;
+
+    if (!published?.publishedAt || !dayOne) {
+      return null;
+    }
+
+    return {
+      versionNumber: published.number,
+      publishedAt: published.publishedAt,
+      dayOne,
+      blocks: published.content.plan.blocks.map(({ id, type, weeks }) => ({
+        id,
+        type,
+        weeks,
+      })),
+    };
   }
 
   draftUsage(coachAccountId: string): VersionExerciseUsage | null {
