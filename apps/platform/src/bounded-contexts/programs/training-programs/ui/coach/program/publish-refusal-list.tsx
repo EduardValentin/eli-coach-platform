@@ -118,11 +118,17 @@ function RefusalText({
         data-parity={`${hook}-icon`}
       />
       <span className="grid min-w-0 gap-0.5">
-        <span className="font-medium text-feedback-danger underline-offset-4 group-hover/refusal:underline">
+        <span
+          className="font-medium text-feedback-danger underline-offset-4 group-hover/refusal:underline"
+          data-parity={`${hook}-message`}
+        >
           {content.message}
         </span>
         {content.secondLine && (
-          <span className="text-text-secondary">{` ${content.secondLine}`}</span>
+          <span
+            className="text-text-secondary"
+            data-parity={`${hook}-second-line`}
+          >{` ${content.secondLine}`}</span>
         )}
       </span>
     </span>

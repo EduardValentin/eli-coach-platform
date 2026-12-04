@@ -32,8 +32,8 @@ function RefusalText({ problem, hook }: RefusalRowProps) {
     <span className="flex min-w-0 flex-1 items-start gap-1.5 text-sm leading-snug">
       <CircleAlert aria-hidden="true" data-parity={`${hook}-icon`} className="mt-0.5 size-4 shrink-0 text-destructive" />
       <span className="grid min-w-0 gap-0.5">
-        <span className="font-medium text-destructive underline-offset-4 group-hover/refusal:underline">{blockingMessage(problem)}</span>
-        {secondLine && <span className="text-text-secondary">{` ${secondLine}`}</span>}
+        <span data-parity={`${hook}-message`} className="font-medium text-destructive underline-offset-4 group-hover/refusal:underline">{blockingMessage(problem)}</span>
+        {secondLine && <span data-parity={`${hook}-second-line`} className="text-text-secondary">{` ${secondLine}`}</span>}
       </span>
     </span>
   );

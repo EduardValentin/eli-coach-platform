@@ -354,7 +354,7 @@ function CheckInKey({ weekday }: { weekday: Weekday | null }) {
   const cadence = `${CHECK_IN_DAY_LABEL}, every two weeks`;
   return (
     <p className="flex items-center gap-2 text-sm text-text-secondary">
-      <CheckInDot />
+      <CheckInDot parity="check-in-key-dot" />
       {weekday ? `${cadence}, on ${WEEKDAY_LABELS[weekday]}s` : cadence}
     </p>
   );

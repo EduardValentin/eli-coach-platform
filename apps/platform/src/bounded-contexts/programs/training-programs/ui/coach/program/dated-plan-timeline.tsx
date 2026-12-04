@@ -134,7 +134,7 @@ function CheckInKey({ calendar }: { calendar: PlanCalendar }) {
 
   return (
     <p className="flex items-center gap-2 text-sm text-text-secondary">
-      <CheckInDot ink="marker" />
+      <CheckInDot ink="marker" parity="check-in-key-dot" />
       {`Check-in form day, every two weeks, on ${weekday}s`}
     </p>
   );
