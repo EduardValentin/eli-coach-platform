@@ -2,6 +2,7 @@ import { X } from "lucide-react";
 import { Dialog as RadixDialog } from "radix-ui";
 import {
   createContext,
+  useCallback,
   useContext,
   useLayoutEffect,
   useMemo,
@@ -23,13 +24,13 @@ export type SheetClose = "none" | "shown";
 
 export const SheetCloseContext = createContext<SheetClose>("none");
 
-type SheetBodyPresence = { shown: boolean; announce: (shown: boolean) => void };
+type SheetBodyPresence = { shown: boolean; registerBody: () => () => void };
 
 // Outside a sheet a footer keeps its rule; inside one it draws it only under a
 // body, since the header's rule already parts it from the header.
 const SheetBodyContext = createContext<SheetBodyPresence>({
   shown: true,
-  announce: () => {},
+  registerBody: () => () => {},
 });
 
 export function SheetBodyPresenceProvider({
@@ -37,8 +38,15 @@ export function SheetBodyPresenceProvider({
 }: {
   children: ReactNode;
 }) {
-  const [shown, announce] = useState(false);
-  const presence = useMemo(() => ({ shown, announce }), [shown]);
+  const [shown, setShown] = useState(false);
+  const registerBody = useCallback(() => {
+    setShown(true);
+    return () => setShown(false);
+  }, []);
+  const presence = useMemo(
+    () => ({ shown, registerBody }),
+    [shown, registerBody],
+  );
 
   return (
     <SheetBodyContext.Provider value={presence}>
@@ -118,12 +126,9 @@ export function SheetDialogHeader({
 }
 
 export function SheetDialogBody({ children }: { children: ReactNode }) {
-  const { announce } = useContext(SheetBodyContext);
+  const { registerBody } = useContext(SheetBodyContext);
 
-  useLayoutEffect(() => {
-    announce(true);
-    return () => announce(false);
-  }, [announce]);
+  useLayoutEffect(() => registerBody(), [registerBody]);
 
   return (
     <div

@@ -2,6 +2,7 @@ import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { XIcon } from 'lucide-react';
 import {
   createContext,
+  useCallback,
   useContext,
   useLayoutEffect,
   useMemo,
@@ -44,10 +45,10 @@ type SheetClose = 'none' | 'shown';
 
 const SheetCloseContext = createContext<SheetClose>('none');
 
-type SheetBodyPresence = { shown: boolean; announce: (shown: boolean) => void };
+type SheetBodyPresence = { shown: boolean; registerBody: () => () => void };
 
 /** Outside a sheet a footer keeps its rule; inside one it draws it only under a body, since the header's rule already parts it from the header. */
-const SheetBodyContext = createContext<SheetBodyPresence>({ shown: true, announce: () => {} });
+const SheetBodyContext = createContext<SheetBodyPresence>({ shown: true, registerBody: () => () => {} });
 
 interface ResponsiveSheetDialogProps {
   open: boolean;
@@ -77,7 +78,11 @@ export function ResponsiveSheetDialog({
   const isMobile = useIsMobile();
   const [shownHeader, setShownHeader] = useState<ShownHeader | null>(null);
   const [bodyShown, setBodyShown] = useState(false);
-  const bodyPresence = useMemo(() => ({ shown: bodyShown, announce: setBodyShown }), [bodyShown]);
+  const registerBody = useCallback(() => {
+    setBodyShown(true);
+    return () => setBodyShown(false);
+  }, []);
+  const bodyPresence = useMemo(() => ({ shown: bodyShown, registerBody }), [bodyShown, registerBody]);
   const spokenDescription = shownHeader ? shownHeader.description : description;
 
   const focusInitialTarget = (event: Event) => {
@@ -190,12 +195,9 @@ export function SheetDialogHeader({
 }
 
 export function SheetDialogBody({ children }: { children: ReactNode }) {
-  const { announce } = useContext(SheetBodyContext);
+  const { registerBody } = useContext(SheetBodyContext);
 
-  useLayoutEffect(() => {
-    announce(true);
-    return () => announce(false);
-  }, [announce]);
+  useLayoutEffect(() => registerBody(), [registerBody]);
 
   return (
     <div data-parity="sheet-body" className="min-h-0 flex-1 overflow-y-auto px-5 pt-5 pb-6 md:px-8 md:pt-6 md:pb-8">
