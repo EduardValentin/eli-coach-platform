@@ -80,18 +80,16 @@ function dayMonthIn(instant: number, timeZone: string, daysLater = 0): string {
 
 async function viewFrom(
   signedIn: Page,
-  browser: Browser,
-  timeZone: string,
-  path: string,
+  view: { browser: Browser; timeZone: string; path: string },
 ): Promise<Page> {
-  const context = await browser.newContext({
+  const context = await view.browser.newContext({
     baseURL: E2E_APP_URL,
     storageState: await signedIn.context().storageState(),
-    timezoneId: timeZone,
+    timezoneId: view.timeZone,
   });
   const page = await context.newPage();
 
-  await page.goto(path);
+  await page.goto(view.path);
 
   return page;
 }
@@ -243,12 +241,11 @@ test(
 
     for (const timeZone of [FAR_EAST, FAR_WEST]) {
       // act
-      const viewer = await viewFrom(
-        page,
+      const viewer = await viewFrom(page, {
         browser,
         timeZone,
-        `/coach/clients/${client.clientId}/program`,
-      );
+        path: `/coach/clients/${client.clientId}/program`,
+      });
 
       // assert
       const published = [
