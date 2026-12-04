@@ -18,7 +18,7 @@ afterEach(() => {
 
 const SAVE_WAIT = { timeout: 3000 };
 const RETRY_INTERVAL_MS = 15_000;
-const FAILED_SAVE_COPY = 'Your latest changes aren’t saved yet. They’re still here, and saving keeps trying.';
+const FAILED_SAVE_COPY = 'A connection or server problem is stopping your latest changes from saving. They’re still here, and saving keeps trying.';
 const DRAFT_LINE = 'Jane Doe · v1 draft';
 
 function StoredPlan() {
@@ -147,7 +147,7 @@ describe('a failed draft save', () => {
     const alert = await failedSaveAlert();
     expect(alert).toHaveTextContent(FAILED_SAVE_COPY);
     expect(within(alert).getByRole('button', { name: 'Try again now' })).toBeEnabled();
-    expect(draftLine()).toHaveTextContent(`${DRAFT_LINE} · Not saved`);
+    expect(draftLine()).toHaveTextContent(new RegExp(`^${DRAFT_LINE}$`));
     expect(blockTypesOnScreen()).toEqual(['Hypertrophy', 'Foundation', 'Deload']);
     expect(screen.getByText('Stored plan: Foundation, Hypertrophy, Deload')).toBeInTheDocument();
   });
@@ -166,7 +166,7 @@ describe('a failed draft save', () => {
     const trying = within(alert).getByRole('button', { name: 'Trying again…' });
     expect(trying).toHaveAttribute('aria-disabled', 'true');
     expect(trying).toHaveFocus();
-    expect(draftLine()).toHaveTextContent(`${DRAFT_LINE} · Saving…`);
+    expect(draftLine()).toHaveTextContent(new RegExp(`^${DRAFT_LINE}$`));
     await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument(), SAVE_WAIT);
     expect(draftLine()).toHaveTextContent(`${DRAFT_LINE} · Saved`);
     expect(screen.getByText('Stored plan: Hypertrophy, Foundation, Deload')).toBeInTheDocument();
@@ -187,7 +187,7 @@ describe('a failed draft save', () => {
     await waitFor(() => expect(announcer()).toHaveTextContent('Still not saved.'), SAVE_WAIT);
     expect(within(alert).getByRole('button', { name: 'Try again now' })).toHaveFocus();
     expect(screen.getAllByRole('alert')).toEqual([alert]);
-    expect(draftLine()).toHaveTextContent(`${DRAFT_LINE} · Not saved`);
+    expect(draftLine()).toHaveTextContent(new RegExp(`^${DRAFT_LINE}$`));
   });
 
   it('ignores another press while trying again', async () => {
@@ -214,7 +214,7 @@ describe('a failed draft save', () => {
     await failedSaveAlert();
     await act(() => vi.advanceTimersByTimeAsync(RETRY_INTERVAL_MS + 1000));
     expect(announcer()).not.toHaveTextContent('Still not saved.');
-    expect(draftLine()).toHaveTextContent(`${DRAFT_LINE} · Not saved`);
+    expect(draftLine()).toHaveTextContent(new RegExp(`^${DRAFT_LINE}$`));
     await user.click(screen.getByRole('button', { name: 'Let draft saves work' }));
 
     // act
@@ -254,7 +254,7 @@ describe('a failed draft save', () => {
     await user.keyboard('{ArrowUp}');
 
     // assert
-    expect(draftLine()).toHaveTextContent(`${DRAFT_LINE} · Saving…`);
+    expect(draftLine()).toHaveTextContent(new RegExp(`^${DRAFT_LINE}$`));
     await screen.findByText('Stored plan: Hypertrophy, Deload, Foundation', undefined, SAVE_WAIT);
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(draftLine()).toHaveTextContent(`${DRAFT_LINE} · Saved`);

@@ -31,7 +31,7 @@ type PublishFormProps = Omit<PublishDialogProps, 'open' | 'returnFocusTo'> & {
 const NO_ATTEMPT: Attempt = { kind: 'none' };
 const PUBLISH_DESCRIPTION = 'The client sees this version as soon as you publish it.';
 const NOT_PUBLISHED_MESSAGE = 'Publishing didn’t go through. Your draft is unchanged, so try again.';
-const NOT_SAVED_MESSAGE = 'Your latest changes aren’t saved yet, so this version can’t be published. Saving keeps trying.';
+const NOT_SAVED_MESSAGE = 'A connection or server problem is stopping your latest changes from saving, so this version can’t be published yet. Saving keeps trying.';
 
 function refusalsOf(attempt: Attempt, problems: readonly RuleFinding<BlockingCode>[]): readonly RuleFinding<BlockingCode>[] {
   return attempt.kind === 'refused' ? attempt.refusals : problems;

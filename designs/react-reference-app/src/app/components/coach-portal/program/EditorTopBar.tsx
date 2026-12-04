@@ -61,7 +61,7 @@ const SAVE_STATE_LABEL: Record<SaveState, string | null> = {
   unchanged: null,
   saving: 'Saving…',
   saved: 'Saved',
-  'not-saved': 'Not saved',
+  'not-saved': null,
   'changed-elsewhere': 'Changed elsewhere',
 };
 
@@ -97,7 +97,7 @@ function FailedSaveAlert({ retrying, retryNow, placeHeading }: FailedSaveAlertPr
         </AlertAction>
       }
     >
-      Your latest changes aren’t saved yet. They’re still here, and saving keeps trying.
+      A connection or server problem is stopping your latest changes from saving. They’re still here, and saving keeps trying.
     </Alert>
   );
 }
@@ -319,7 +319,7 @@ export function EditorTopBar({
         <div className="grid min-w-0 flex-1 gap-0.5 max-sm:order-last max-sm:basis-full max-sm:px-1">
           <p className="text-xs break-words text-text-secondary" data-parity="draft-line">
             {[draftLine(name, version, basedOn), DRAFT_STATE_NOTE[draftState]].filter(Boolean).join(' · ')}
-            <SaveStateNote state={saving.state} />
+            {!saving.failing && <SaveStateNote state={saving.state} />}
           </p>
           <Place placeTitle={placeTitle} placeHeading={placeHeading} onOverview={onOverview} />
         </div>

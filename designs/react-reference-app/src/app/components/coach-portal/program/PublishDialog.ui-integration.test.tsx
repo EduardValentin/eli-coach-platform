@@ -29,7 +29,7 @@ async function choose(user: User, combobox: HTMLElement, option: string) {
 const AT_SCOPE = '&pseed=draft&jstage=approved&pscope=version-one';
 const SAVE_WAIT = { timeout: 3000 };
 const PUBLISH_PROMISE = 'The client sees this version as soon as you publish it.';
-const NOT_SAVED_COPY = 'Your latest changes aren’t saved yet, so this version can’t be published. Saving keeps trying.';
+const NOT_SAVED_COPY = 'A connection or server problem is stopping your latest changes from saving, so this version can’t be published yet. Saving keeps trying.';
 
 function LetDraftSavesWork() {
   const { setAppState } = useAppState();
