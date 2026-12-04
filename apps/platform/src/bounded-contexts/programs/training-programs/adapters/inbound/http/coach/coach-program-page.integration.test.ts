@@ -37,6 +37,7 @@ import {
 import { SubscriptionsJourney } from "~integration-test-config/subscriptions-journey";
 import {
   exerciseRow,
+  planBlock,
   programBuilderPage,
   programPage,
   SIGNED_OUT,
@@ -88,61 +89,24 @@ const BACK_SQUAT: ExerciseFields = {
   cues: "",
 };
 
-const REST_WEEK = {
-  mon: { kind: "rest" },
-  tue: { kind: "rest" },
-  wed: { kind: "rest" },
-  thu: { kind: "rest" },
-  fri: { kind: "rest" },
-  sat: { kind: "rest" },
-  sun: { kind: "rest" },
-};
-
-function block(id: string, type: string, weeks: number, rows: unknown[]) {
-  return {
-    id,
-    originId: id,
-    type,
-    weeks,
-    trainingDays: 2,
-    calibrationWeek: false,
-    introText: "",
-    clientNote: "",
-    split: { shape: "full-body", name: "", text: "" },
-    targetMinutes: 45,
-    calendar: {
-      ...REST_WEEK,
-      tue: { kind: "session", sessionId: `${id}-a` },
-    },
-    sessions: [
-      {
-        id: `${id}-a`,
-        originId: `${id}-a`,
-        name: "Full Body A",
-        warmUp: { items: [] },
-        coolDown: { enabled: false, items: [] },
-        rows,
-      },
-    ],
-    cardioSessions: [],
-    dailySteps: 8000,
-    missedDayNote: "",
-  };
-}
-
 /** The beginner plan: Foundation for 4 weeks, Hypertrophy for 6, then a one-week Deload, 11 weeks in all. */
 function beginnerPlan(exerciseId: string) {
-  const rows = (id: string) => [
-    exerciseRow(`${id}-row`, exerciseId, { slot: "A" }),
-  ];
+  const planned = (id: string, type: string, weeks: number) =>
+    planBlock({
+      id,
+      type,
+      weeks,
+      rows: [exerciseRow(`${id}-row`, exerciseId, { slot: "A" })],
+      days: { tue: { kind: "session", sessionId: `${id}-a` } },
+    });
 
   return {
     header: { title: "", focus: "", personalNote: "" },
     plan: {
       blocks: [
-        block("block-1", "foundation", 4, rows("block-1")),
-        block("block-2", "hypertrophy", 6, rows("block-2")),
-        block("block-3", "deload", 1, rows("block-3")),
+        planned("block-1", "foundation", 4),
+        planned("block-2", "hypertrophy", 6),
+        planned("block-3", "deload", 1),
       ],
     },
     nutritionNotes: "",
@@ -242,12 +206,27 @@ describe("the coach's program page", () => {
     });
 
     it.each([
-      ["Monday", "Mon 21 Dec", "in 17 days", "on Mondays"],
-      ["Friday", "Fri 18 Dec", "in 14 days", "on Fridays"],
-      ["Thursday", "Thu 24 Dec", "in 20 days", "on Thursdays"],
+      {
+        checkInDay: "Monday",
+        formDay: "Mon 21 Dec",
+        inDays: "in 17 days",
+        keyed: "on Mondays",
+      },
+      {
+        checkInDay: "Friday",
+        formDay: "Fri 18 Dec",
+        inDays: "in 14 days",
+        keyed: "on Fridays",
+      },
+      {
+        checkInDay: "Thursday",
+        formDay: "Thu 24 Dec",
+        inDays: "in 20 days",
+        keyed: "on Thursdays",
+      },
     ])(
-      "dates her form days by her preferred %s",
-      async (checkInDay, formDay, inDays, keyed) => {
+      "dates her form days by her preferred $checkInDay",
+      async ({ checkInDay, formDay, inDays, keyed }) => {
         // arrange
         const clientId = await clientPublishedAt(
           FRIDAY_NOON,
@@ -262,23 +241,6 @@ describe("the coach's program page", () => {
         expect(page).toContain(`Check-in form day, every two weeks, ${keyed}`);
       },
     );
-
-    it("dates her form days on Mondays when she has no preferred day", async () => {
-      // arrange
-      const clientId = await clientPublishedAt(FRIDAY_NOON);
-      await programs.forgetPreferredCheckInDay(clientId);
-
-      // act
-      const page = await programPageTexts(clientId);
-
-      // assert
-      expect(page).toEqual(
-        expect.arrayContaining([
-          "Mon 21 Dec",
-          "Check-in form day, every two weeks, on Mondays",
-        ]),
-      );
-    });
 
     it("says today on her form day", async () => {
       // arrange

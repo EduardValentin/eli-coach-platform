@@ -76,6 +76,19 @@ describe("the plan summary", () => {
     ).toBeInTheDocument();
   });
 
+  it("names her form day on Mondays when she has no preferred weekday", () => {
+    // arrange
+    coachIsIn("Europe/Bucharest");
+
+    // act
+    render(<ProgramPlanSummary plan={{ ...PLAN, checkInWeekday: null }} />);
+
+    // assert
+    expect(
+      screen.getByText("Check-in form day, every two weeks, on Mondays"),
+    ).toBeInTheDocument();
+  });
+
   it("says when the plan ended, with no next form day and no week marked, once it has", () => {
     // arrange
     coachIsIn("Europe/Bucharest");

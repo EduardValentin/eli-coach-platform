@@ -94,6 +94,30 @@ const ANAS_ADMISSION: ClientAdmission = {
 
 const REST_DAY = { kind: "rest" } as const;
 
+export type DayEntry =
+  | { kind: "session"; sessionId: string }
+  | { kind: "cardio"; cardioId: string }
+  | { kind: "rest" };
+
+export type BlockOptions = {
+  id: string;
+  type: string;
+  weeks: number;
+  rows?: unknown[];
+  days?: Record<string, DayEntry>;
+  cardioExerciseIds?: string[];
+};
+
+const REST_WEEK: Record<string, DayEntry> = {
+  mon: REST_DAY,
+  tue: REST_DAY,
+  wed: REST_DAY,
+  thu: REST_DAY,
+  fri: REST_DAY,
+  sat: REST_DAY,
+  sun: REST_DAY,
+};
+
 /** A row of the builder's wire content: one working set, on slot C unless the details say otherwise. */
 export function exerciseRow(
   id: string,
@@ -118,6 +142,56 @@ export function exerciseRow(
     cues: "",
     touched: [] as string[],
     ...details,
+  };
+}
+
+/** A block of a program's plan: a rest week unless the days say otherwise, one empty session holding the given rows, and one cardio session holding the given exercises. */
+export function planBlock({
+  id,
+  type,
+  weeks,
+  rows = [],
+  days = {},
+  cardioExerciseIds = [],
+}: BlockOptions) {
+  return {
+    id,
+    originId: id,
+    type,
+    weeks,
+    trainingDays: 2,
+    calibrationWeek: false,
+    introText: "",
+    clientNote: "",
+    split: { shape: "full-body", name: "", text: "" },
+    targetMinutes: 45,
+    calendar: { ...REST_WEEK, ...days },
+    sessions: [
+      {
+        id: `${id}-a`,
+        originId: `${id}-a`,
+        name: "Full Body A",
+        warmUp: { items: [] },
+        coolDown: { enabled: false, items: [] },
+        rows,
+      },
+    ],
+    cardioSessions: [
+      {
+        id: `${id}-walk`,
+        originId: `${id}-walk`,
+        name: "Cardio",
+        segments: cardioExerciseIds.map((exerciseId, index) => ({
+          id: `${id}-walk-${index}`,
+          kind: "steady",
+          exerciseId,
+          minutes: 20,
+          intensity: "easy",
+        })),
+      },
+    ],
+    dailySteps: 8000,
+    missedDayNote: "",
   };
 }
 
@@ -250,14 +324,6 @@ export class TrainingProgramsJourney {
 
   openProgramPage(requester: Requester, clientId: string): Promise<Response> {
     return this.send(requester, programPage(clientId));
-  }
-
-  /** Leaves her without a preferred check-in day, which onboarding never does since it asks for one. */
-  async forgetPreferredCheckInDay(clientId: string): Promise<void> {
-    await this.rig.suite.postgres.executeSql({
-      sql: "update app.client_settings set preferred_check_in_weekday = null where client_id = $1",
-      values: [clientId],
-    });
   }
 
   create(

@@ -41,6 +41,8 @@ import {
 import {
   coachClientPage,
   exerciseRow,
+  planBlock,
+  type DayEntry,
   programBuilderPage,
   SIGNED_OUT,
   TrainingProgramsJourney,
@@ -106,74 +108,6 @@ const BACK_SQUAT: ExerciseFields = {
   cues: "",
 };
 
-type DayEntry =
-  | { kind: "session"; sessionId: string }
-  | { kind: "cardio"; cardioId: string }
-  | { kind: "rest" };
-
-type BlockShape = {
-  days?: Record<string, DayEntry>;
-  rows?: unknown[];
-  cardioExerciseIds?: string[];
-};
-
-const REST_WEEK: Record<string, DayEntry> = {
-  mon: { kind: "rest" },
-  tue: { kind: "rest" },
-  wed: { kind: "rest" },
-  thu: { kind: "rest" },
-  fri: { kind: "rest" },
-  sat: { kind: "rest" },
-  sun: { kind: "rest" },
-};
-
-function block(
-  id: string,
-  type: string,
-  weeks: number,
-  shape: BlockShape = {},
-) {
-  return {
-    id,
-    originId: id,
-    type,
-    weeks,
-    trainingDays: 2,
-    calibrationWeek: false,
-    introText: "",
-    clientNote: "",
-    split: { shape: "full-body", name: "", text: "" },
-    targetMinutes: 45,
-    calendar: { ...REST_WEEK, ...shape.days },
-    sessions: [
-      {
-        id: `${id}-a`,
-        originId: `${id}-a`,
-        name: "Full Body A",
-        warmUp: { items: [] },
-        coolDown: { enabled: false, items: [] },
-        rows: shape.rows ?? [],
-      },
-    ],
-    cardioSessions: [
-      {
-        id: `${id}-walk`,
-        originId: `${id}-walk`,
-        name: "Cardio",
-        segments: (shape.cardioExerciseIds ?? []).map((exerciseId, index) => ({
-          id: `${id}-walk-${index}`,
-          kind: "steady",
-          exerciseId,
-          minutes: 20,
-          intensity: "easy",
-        })),
-      },
-    ],
-    dailySteps: 8000,
-    missedDayNote: "",
-  };
-}
-
 function sessionOnTuesday(id: string): Record<string, DayEntry> {
   return { tue: { kind: "session", sessionId: `${id}-a` } };
 }
@@ -182,7 +116,7 @@ function cardioOnSunday(id: string): Record<string, DayEntry> {
   return { sun: { kind: "cardio", cardioId: `${id}-walk` } };
 }
 
-function plan(...blocks: ReturnType<typeof block>[]) {
+function plan(...blocks: ReturnType<typeof planBlock>[]) {
   return {
     header: { title: "", focus: "", personalNote: "" },
     plan: { blocks },
@@ -194,11 +128,19 @@ function plan(...blocks: ReturnType<typeof block>[]) {
 /** A filled Foundation block of three weeks, then a Hypertrophy block beginning in week 4 whose session is still empty. */
 function filledPlan(exerciseId: string) {
   return plan(
-    block("block-1", "foundation", 3, {
+    planBlock({
+      id: "block-1",
+      type: "foundation",
+      weeks: 3,
       days: sessionOnTuesday("block-1"),
       rows: [exerciseRow("row-1", exerciseId, { slot: "A" })],
     }),
-    block("block-2", "hypertrophy", 4, { days: sessionOnTuesday("block-2") }),
+    planBlock({
+      id: "block-2",
+      type: "hypertrophy",
+      weeks: 4,
+      days: sessionOnTuesday("block-2"),
+    }),
   );
 }
 
@@ -228,41 +170,66 @@ describe("publishing version 1 of a client's program, and discarding its draft",
       ["a plan with no blocks", () => plan(), [{ code: "no-blocks" }]],
       [
         "a Foundation block that is not the first block",
-        () => plan(block("b1", "hypertrophy", 4), block("b2", "foundation", 3)),
+        () =>
+          plan(
+            planBlock({ id: "b1", type: "hypertrophy", weeks: 4 }),
+            planBlock({ id: "b2", type: "foundation", weeks: 3 }),
+          ),
         [{ code: "foundation-not-first", blockId: "b2" }],
       ],
       [
         "a plan that starts with a Deload",
-        () => plan(block("b1", "deload", 1), block("b2", "hypertrophy", 4)),
+        () =>
+          plan(
+            planBlock({ id: "b1", type: "deload", weeks: 1 }),
+            planBlock({ id: "b2", type: "hypertrophy", weeks: 4 }),
+          ),
         [{ code: "starts-with-deload", blockId: "b1" }],
       ],
       [
         "two Deloads in a row",
         () =>
           plan(
-            block("b1", "hypertrophy", 4),
-            block("b2", "deload", 1),
-            block("b3", "deload", 1),
+            planBlock({ id: "b1", type: "hypertrophy", weeks: 4 }),
+            planBlock({ id: "b2", type: "deload", weeks: 1 }),
+            planBlock({ id: "b3", type: "deload", weeks: 1 }),
           ),
         [{ code: "consecutive-deloads", blockId: "b3" }],
       ],
       [
         "a session without an exercise in a block beginning in week 1",
         () =>
-          plan(block("b1", "foundation", 3, { days: sessionOnTuesday("b1") })),
+          plan(
+            planBlock({
+              id: "b1",
+              type: "foundation",
+              weeks: 3,
+              days: sessionOnTuesday("b1"),
+            }),
+          ),
         [{ code: "sessions-without-exercises", blockId: "b1" }],
       ],
       [
         "a cardio day without a segment",
         () =>
-          plan(block("b1", "foundation", 3, { days: cardioOnSunday("b1") })),
+          plan(
+            planBlock({
+              id: "b1",
+              type: "foundation",
+              weeks: 3,
+              days: cardioOnSunday("b1"),
+            }),
+          ),
         [{ code: "empty-cardio-day", blockId: "b1" }],
       ],
       [
         "a cardio segment that names no exercise",
         () =>
           plan(
-            block("b1", "foundation", 3, {
+            planBlock({
+              id: "b1",
+              type: "foundation",
+              weeks: 3,
               days: cardioOnSunday("b1"),
               cardioExerciseIds: [""],
             }),
@@ -273,8 +240,11 @@ describe("publishing version 1 of a client's program, and discarding its draft",
         "every problem together",
         () =>
           plan(
-            block("b1", "deload", 1),
-            block("b2", "foundation", 3, {
+            planBlock({ id: "b1", type: "deload", weeks: 1 }),
+            planBlock({
+              id: "b2",
+              type: "foundation",
+              weeks: 3,
               days: { ...sessionOnTuesday("b2"), ...cardioOnSunday("b2") },
             }),
           ),
