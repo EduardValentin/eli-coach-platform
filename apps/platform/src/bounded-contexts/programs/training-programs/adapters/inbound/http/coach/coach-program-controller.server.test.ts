@@ -1,10 +1,14 @@
 import type {
+  DiscardProgramDraftResult,
+  DiscardProgramDraftUseCase,
   DraftSummary,
   LibraryExercise,
   ProgramCardReading,
   ProgramContent,
   ProgramDraftReading,
   ProgramSetupReading,
+  PublishProgramResult,
+  PublishProgramUseCase,
   ReadProgramCardUseCase,
   ReadProgramDraftUseCase,
   ReadProgramSetupUseCase,
@@ -113,6 +117,10 @@ const SAVED_AT = new Date("2026-11-21T10:30:00.000Z");
 
 const NEWER_SAVED_AT = new Date("2026-11-21T10:31:00.000Z");
 
+const NOW = new Date("2026-11-22T08:00:00.000Z");
+
+const WORK_START = new Date("2026-12-04T08:00:00.000Z");
+
 const WALKING: LibraryExercise = {
   id: "exercise-walk",
   name: "Walking",
@@ -155,6 +163,8 @@ const DRAFT_READING: ProgramDraftReading = {
     limitations: "Left knee, no deep lunges",
   },
   libraryEquipment: ["Dumbbells", "Bench"],
+  publishOpensAt: WORK_START,
+  now: NOW,
 };
 
 const SAVE_REQUEST = {
@@ -162,6 +172,11 @@ const SAVE_REQUEST = {
   level: "advanced",
   language: "en",
   updatedAt: SAVED_AT.toISOString(),
+} as const;
+
+const PUBLISH_REQUEST = {
+  updatedAt: SAVED_AT.toISOString(),
+  timeZone: "Europe/Bucharest",
 } as const;
 
 describe("CoachProgramController loadCard", () => {
@@ -686,6 +701,8 @@ describe("CoachProgramController loadDraft", () => {
         limitations: "Left knee, no deep lunges",
       },
       libraryEquipment: ["Dumbbells", "Bench"],
+      now: "2026-11-22T08:00:00.000Z",
+      publishOpensAt: "2026-12-04T08:00:00.000Z",
     });
     expect(readProgramDraft).toHaveBeenCalledWith({
       clientId: CLIENT_ID,
@@ -922,6 +939,259 @@ describe("CoachProgramController saveDraft", () => {
   });
 });
 
+describe("CoachProgramController publish", () => {
+  it("publishes her draft for the signed-in coach inside one unit of work and answers the program page to open", async () => {
+    // arrange
+    const { coachProgramController, publishProgram, unitOfWork } =
+      createController({ publish: { status: "published" } });
+
+    // act
+    const response = await coachProgramController.publish(
+      publishArgs(PUBLISH_REQUEST),
+      CLIENT_ID,
+    );
+
+    // assert
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      status: "published",
+      redirectTo: `${CLIENT_PAGE}/program`,
+    });
+    expect(unitOfWork).toHaveBeenCalledOnce();
+    expect(publishProgram).toHaveBeenCalledWith({
+      clientId: CLIENT_ID,
+      coachAccountId: COACH.id,
+      expectedUpdatedAt: SAVED_AT,
+      timeZone: "Europe/Bucharest",
+    });
+  });
+
+  it("answers a refused publish with every refusal, naming the block or when publishing opens", async () => {
+    // arrange
+    const { coachProgramController } = createController({
+      publish: {
+        status: "refused",
+        refusals: [
+          { code: "starts-with-deload", blockId: "block-1" },
+          { code: "start-date-not-reached", opensAt: WORK_START },
+          { code: "coaching-ended" },
+        ],
+      },
+    });
+
+    // act
+    const response = await coachProgramController.publish(
+      publishArgs(PUBLISH_REQUEST),
+      CLIENT_ID,
+    );
+
+    // assert
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({
+      error: "refused",
+      refusals: [
+        { code: "starts-with-deload", blockId: "block-1" },
+        { code: "start-date-not-reached", opensAt: "2026-12-04T08:00:00.000Z" },
+        { code: "coaching-ended" },
+      ],
+    });
+  });
+
+  it.each([
+    ["changed-elsewhere", 409],
+    ["not-a-draft", 409],
+    ["no-program", 404],
+  ] as const)(
+    "answers a publish refused as %s so the builder can tell it apart",
+    async (status, httpStatus) => {
+      // arrange
+      const { coachProgramController } = createController({
+        publish: { status },
+      });
+
+      // act
+      const response = await coachProgramController.publish(
+        publishArgs(PUBLISH_REQUEST),
+        CLIENT_ID,
+      );
+
+      // assert
+      expect(response.status).toBe(httpStatus);
+      expect(await response.json()).toEqual({ error: status });
+    },
+  );
+
+  it("answers a bad request for a time zone the runtime does not know", async () => {
+    // arrange
+    const { coachProgramController } = createController({
+      publish: { status: "invalid-time-zone" },
+    });
+
+    // act
+    const response = await coachProgramController.publish(
+      publishArgs({ ...PUBLISH_REQUEST, timeZone: "Nowhere/Zone" }),
+      CLIENT_ID,
+    );
+
+    // assert
+    expect(response.status).toBe(400);
+  });
+
+  it("answers a bad request for a request it cannot read, without publishing", async () => {
+    // arrange
+    const { coachProgramController, publishProgram } = createController();
+
+    // act
+    const response = await coachProgramController.publish(
+      publishArgs({ updatedAt: SAVED_AT.toISOString() }),
+      CLIENT_ID,
+    );
+
+    // assert
+    expect(response.status).toBe(400);
+    expect(publishProgram).not.toHaveBeenCalled();
+  });
+
+  it("answers not found for a client it does not know and for an id that is not one", async () => {
+    // arrange
+    const { coachProgramController, publishProgram } = createController({
+      publish: { status: "unknown-client" },
+    });
+
+    // act
+    const unknown = await coachProgramController.publish(
+      publishArgs(PUBLISH_REQUEST),
+      CLIENT_ID,
+    );
+    const malformed = await captureThrown(() =>
+      coachProgramController.publish(
+        publishArgs(PUBLISH_REQUEST),
+        "not-a-client-id",
+      ),
+    );
+
+    // assert
+    expect(unknown.status).toBe(404);
+    expect((malformed as Response).status).toBe(404);
+    expect(publishProgram).toHaveBeenCalledOnce();
+  });
+
+  it("refuses a signed-in client and sends a signed-out visitor to sign in, publishing nothing", async () => {
+    // arrange
+    const { coachProgramController, publishProgram } = createController();
+
+    // act
+    const client = await captureThrown(() =>
+      coachProgramController.publish(
+        publishArgs(PUBLISH_REQUEST, { session: CLIENT_SESSION }),
+        CLIENT_ID,
+      ),
+    );
+    const visitor = await captureThrown(() =>
+      coachProgramController.publish(
+        publishArgs(PUBLISH_REQUEST, { session: ANONYMOUS_SESSION }),
+        CLIENT_ID,
+      ),
+    );
+
+    // assert
+    expect((client as Response).status).toBe(403);
+    expect((visitor as Response).status).toBe(302);
+    expect(publishProgram).not.toHaveBeenCalled();
+  });
+});
+
+describe("CoachProgramController discard", () => {
+  it("discards her draft for the signed-in coach inside one unit of work and answers her page to open", async () => {
+    // arrange
+    const { coachProgramController, discardProgramDraft, unitOfWork } =
+      createController({ discard: { status: "discarded" } });
+
+    // act
+    const response = await coachProgramController.discard(
+      discardArgs(),
+      CLIENT_ID,
+    );
+
+    // assert
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      status: "discarded",
+      redirectTo: CLIENT_PAGE,
+    });
+    expect(unitOfWork).toHaveBeenCalledOnce();
+    expect(discardProgramDraft).toHaveBeenCalledWith({
+      clientId: CLIENT_ID,
+      coachAccountId: COACH.id,
+    });
+  });
+
+  it.each([
+    ["not-a-draft", 409],
+    ["no-program", 404],
+  ] as const)("answers a discard refused as %s", async (status, httpStatus) => {
+    // arrange
+    const { coachProgramController } = createController({
+      discard: { status },
+    });
+
+    // act
+    const response = await coachProgramController.discard(
+      discardArgs(),
+      CLIENT_ID,
+    );
+
+    // assert
+    expect(response.status).toBe(httpStatus);
+    expect(await response.json()).toEqual({ error: status });
+  });
+
+  it("answers not found for a client it does not know and for an id that is not one", async () => {
+    // arrange
+    const { coachProgramController, discardProgramDraft } = createController({
+      discard: { status: "unknown-client" },
+    });
+
+    // act
+    const unknown = await coachProgramController.discard(
+      discardArgs(),
+      CLIENT_ID,
+    );
+    const malformed = await captureThrown(() =>
+      coachProgramController.discard(discardArgs(), "not-a-client-id"),
+    );
+
+    // assert
+    expect(unknown.status).toBe(404);
+    expect((malformed as Response).status).toBe(404);
+    expect(discardProgramDraft).toHaveBeenCalledOnce();
+  });
+
+  it("refuses a signed-in client and sends a signed-out visitor to sign in, discarding nothing", async () => {
+    // arrange
+    const { coachProgramController, discardProgramDraft } = createController();
+
+    // act
+    const client = await captureThrown(() =>
+      coachProgramController.discard(
+        discardArgs({ session: CLIENT_SESSION }),
+        CLIENT_ID,
+      ),
+    );
+    const visitor = await captureThrown(() =>
+      coachProgramController.discard(
+        discardArgs({ session: ANONYMOUS_SESSION }),
+        CLIENT_ID,
+      ),
+    );
+
+    // assert
+    expect((client as Response).status).toBe(403);
+    expect((visitor as Response).status).toBe(302);
+    expect(discardProgramDraft).not.toHaveBeenCalled();
+  });
+});
+
 function createController(
   options: {
     card?: ProgramCardReading;
@@ -929,6 +1199,8 @@ function createController(
     start?: StartProgramResult;
     draft?: ProgramDraftReading;
     save?: SaveProgramDraftResult;
+    publish?: PublishProgramResult;
+    discard?: DiscardProgramDraftResult;
   } = {},
 ) {
   const readProgramCard = vi
@@ -948,6 +1220,12 @@ function createController(
     .mockResolvedValue(
       options.save ?? { status: "saved", updatedAt: NEWER_SAVED_AT },
     );
+  const publishProgram = vi
+    .fn()
+    .mockResolvedValue(options.publish ?? { status: "published" });
+  const discardProgramDraft = vi
+    .fn()
+    .mockResolvedValue(options.discard ?? { status: "discarded" });
   const unitOfWork = vi.fn((work: () => Promise<unknown>) => work());
   const programStartFailed = vi.fn();
   const coachProgramController = new CoachProgramController({
@@ -966,6 +1244,12 @@ function createController(
     saveProgramDraftUseCase: {
       execute: saveProgramDraft,
     } as unknown as SaveProgramDraftUseCase,
+    publishProgramUseCase: {
+      execute: publishProgram,
+    } as unknown as PublishProgramUseCase,
+    discardProgramDraftUseCase: {
+      execute: discardProgramDraft,
+    } as unknown as DiscardProgramDraftUseCase,
     unitOfWork: unitOfWork as UnitOfWork,
     programIncidentsPort: { programStartFailed },
   });
@@ -977,6 +1261,8 @@ function createController(
     startProgram,
     readProgramDraft,
     saveProgramDraft,
+    publishProgram,
+    discardProgramDraft,
     unitOfWork,
     programStartFailed,
   };
@@ -1013,6 +1299,33 @@ function saveArgs(body: unknown, options: { session?: ResolvedSession } = {}) {
         headers: { "Content-Type": "application/json" },
         method: "PUT",
       },
+    ),
+  });
+}
+
+function publishArgs(
+  body: unknown,
+  options: { session?: ResolvedSession } = {},
+) {
+  return createRequestArgs({
+    ...sessionAccess(options.session),
+    request: new Request(
+      `https://evoa.fit/api/coach/clients/${CLIENT_ID}/program/publication`,
+      {
+        body: JSON.stringify(body),
+        headers: { "Content-Type": "application/json" },
+        method: "POST",
+      },
+    ),
+  });
+}
+
+function discardArgs(options: { session?: ResolvedSession } = {}) {
+  return createRequestArgs({
+    ...sessionAccess(options.session),
+    request: new Request(
+      `https://evoa.fit/api/coach/clients/${CLIENT_ID}/program/draft/discard`,
+      { method: "POST" },
     ),
   });
 }

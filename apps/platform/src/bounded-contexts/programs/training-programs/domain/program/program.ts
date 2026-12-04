@@ -13,6 +13,7 @@ import {
   type DraftSummary,
   type ProgramVersionSnapshot,
 } from "./program-version";
+import { PublishRefusals, type PublishRefusal } from "./publish-refusals";
 import type { ClientLevel, ProgramLanguage } from "./vocabulary";
 
 export type ProgramSnapshot = {
@@ -23,6 +24,7 @@ export type ProgramSnapshot = {
   language: ProgramLanguage;
   createdAt: Date;
   updatedAt: Date;
+  dayOne: Date | null;
   versions: ProgramVersionSnapshot[];
 };
 
@@ -59,6 +61,11 @@ type DraftChanges = {
   at: Date;
 };
 
+type ProgramPublishing =
+  | { status: "published"; program: Program }
+  | { status: "refused"; refusals: PublishRefusal[] }
+  | { status: "not-a-draft" };
+
 type DraftSaving =
   | { status: "saved"; program: Program }
   | {
@@ -81,7 +88,16 @@ export class Program {
     const { goal, level, language } = setup.values;
 
     return new Program(
-      { id, clientId, goal, level, language, createdAt: at, updatedAt: at },
+      {
+        id,
+        clientId,
+        goal,
+        level,
+        language,
+        createdAt: at,
+        updatedAt: at,
+        dayOne: null,
+      },
       [ProgramVersion.firstDraft({ content, at })],
     );
   }
@@ -173,6 +189,43 @@ export class Program {
         ),
       ),
     };
+  }
+
+  publish(at: Date): ProgramPublishing {
+    const draft = this.draftVersion();
+
+    if (!draft) {
+      return { status: "not-a-draft" };
+    }
+
+    const refusals = PublishRefusals.contentOf(
+      draft.draftReading().content.plan.blocks,
+    );
+
+    if (refusals.length > 0) {
+      return { status: "refused", refusals };
+    }
+
+    return {
+      status: "published",
+      program: new Program(
+        { ...this.fields, dayOne: this.fields.dayOne ?? at, updatedAt: at },
+        this.versions.map((version) =>
+          version === draft ? draft.asPublishedAt(at) : version,
+        ),
+      ),
+    };
+  }
+
+  canDiscardDraft(): boolean {
+    const [first, ...later] = this.versions;
+
+    return (
+      first !== undefined &&
+      first.isFirst &&
+      first.isDraft &&
+      later.length === 0
+    );
   }
 
   toSnapshot(): ProgramSnapshot {

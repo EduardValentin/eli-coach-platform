@@ -1,0 +1,3 @@
+ALTER TABLE "app"."program_versions" ADD COLUMN "published_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "app"."programs" ADD COLUMN "day_one" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "app"."program_versions" ADD CONSTRAINT "program_versions_published_at_check" CHECK (("app"."program_versions"."status" = 'draft') = ("app"."program_versions"."published_at" is null));

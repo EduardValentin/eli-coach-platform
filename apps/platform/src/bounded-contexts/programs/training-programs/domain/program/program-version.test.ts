@@ -142,7 +142,7 @@ describe("ProgramVersion summary", () => {
 });
 
 describe("ProgramVersion.firstDraft", () => {
-  it("is version 1, a draft, created and updated now", () => {
+  it("is version 1, a draft, created and updated now and not yet published", () => {
     // arrange
     const content = suggestedContent();
 
@@ -156,6 +156,7 @@ describe("ProgramVersion.firstDraft", () => {
       content,
       createdAt: NOW,
       updatedAt: NOW,
+      publishedAt: null,
     });
   });
 });

@@ -63,6 +63,13 @@ export type DraftRow = {
   updatedAt: Date;
 };
 
+export type PublicationRow = {
+  number: number;
+  status: string;
+  publishedAt: Date | null;
+  dayOne: Date | null;
+};
+
 export type ClientAdmission = { visitor: Visitor; purchase: Purchase };
 
 type WarmUpItem = {
@@ -185,6 +192,14 @@ function programDraftSaveAddress(clientId: string): string {
   return `/api/coach/clients/${clientId}/program/draft`;
 }
 
+function programPublicationAddress(clientId: string): string {
+  return `/api/coach/clients/${clientId}/program/publication`;
+}
+
+function programDraftDiscardAddress(clientId: string): string {
+  return `/api/coach/clients/${clientId}/program/draft/discard`;
+}
+
 /**
  * The coach's steps toward a client's program, each driven through the page
  * or the request the coach portal sends, and the rows they leave behind.
@@ -263,6 +278,26 @@ export class TrainingProgramsJourney {
     });
   }
 
+  /** The request the builder's publish dialog sends. */
+  publish(
+    requester: Requester,
+    clientId: string,
+    request: unknown,
+  ): Promise<Response> {
+    return this.send(requester, programPublicationAddress(clientId), {
+      body: JSON.stringify(request),
+      headers: { "content-type": "application/json" },
+      method: "POST",
+    });
+  }
+
+  /** The request the builder's discard confirmation sends. */
+  discard(requester: Requester, clientId: string): Promise<Response> {
+    return this.send(requester, programDraftDiscardAddress(clientId), {
+      method: "POST",
+    });
+  }
+
   async start(clientId: string, setup: ProgramSetupRequest): Promise<void> {
     const response = await this.create(COACH_SESSION, clientId, setup);
 
@@ -318,6 +353,19 @@ export class TrainingProgramsJourney {
         from app.program_versions versions
         join app.programs programs on programs.id = versions.program_id
         where programs.client_id = $1 and versions.status = 'draft'`,
+      values: [clientId],
+    });
+  }
+
+  /** Rows of her program's versions with when each was published and her program's day 1. */
+  publicationRowsOf(clientId: string): Promise<PublicationRow[]> {
+    return this.rig.suite.postgres.queryRows<PublicationRow>({
+      sql: `select versions.number, versions.status,
+          versions.published_at as "publishedAt", programs.day_one as "dayOne"
+        from app.program_versions versions
+        join app.programs programs on programs.id = versions.program_id
+        where programs.client_id = $1
+        order by versions.number`,
       values: [clientId],
     });
   }

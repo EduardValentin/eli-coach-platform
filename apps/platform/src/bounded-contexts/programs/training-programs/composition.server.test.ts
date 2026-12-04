@@ -178,6 +178,11 @@ function createHandles() {
         .fn()
         .mockResolvedValue({ clientId: CLIENT_ID, coachingEnded: false }),
     },
+    programWorkStartFacade: {
+      programWorkStartOf: vi
+        .fn()
+        .mockResolvedValue({ clientId: CLIENT_ID, workStartsAt: null }),
+    },
     clockPort: { now: () => new Date("2026-11-20T09:00:00.000Z") },
     database: createDatabaseWithoutProgramsThatRefusesWrites(),
     loggerPort: { error: vi.fn(), warn: vi.fn(), info: vi.fn() },

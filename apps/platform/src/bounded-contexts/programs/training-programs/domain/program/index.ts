@@ -2,7 +2,12 @@ export { BlockEditing, type DayChoice } from "./block-editing";
 export { BlockFilling } from "./block-filling";
 export { BlockLoss, type LossChange } from "./block-loss";
 export { BlockWeeks } from "./block-weeks";
+export { CalendarDay } from "./calendar-day";
 export { CoolDownEditing } from "./cool-down-editing";
+export {
+  DiscardProgramDraftUseCase,
+  type DiscardProgramDraftResult,
+} from "./discard-program-draft-use-case";
 export {
   type ClientCoaching,
   type ClientCoachingFacts,
@@ -70,6 +75,8 @@ export {
   type ProgramSetupValues,
 } from "./program-setup";
 export {
+  type DraftProgramRemoval,
+  type DraftPublishOutcome,
   type DraftSaveOutcome,
   type ProgramAddition,
   type DraftWrite,
@@ -81,9 +88,15 @@ export {
   type ProposedBlock,
 } from "./program-suggestions";
 export {
+  PublishProgramUseCase,
+  type ProgramPublishRefusal,
+  type PublishProgramResult,
+} from "./publish-program-use-case";
+export {
   type DraftSummary,
   type ProgramVersionSnapshot,
 } from "./program-version";
+export { type ProgramWorkStartPort } from "./program-work-start-port";
 export {
   ReadProgramCardUseCase,
   type ProgramCardReading,
@@ -138,3 +151,4 @@ export {
   type TrainingDays,
   type Weekday,
 } from "./vocabulary";
+export { type ZonedDaysPort } from "./zoned-days-port";

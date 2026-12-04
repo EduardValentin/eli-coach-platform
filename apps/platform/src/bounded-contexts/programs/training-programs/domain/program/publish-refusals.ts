@@ -5,7 +5,7 @@ import type { Block } from "./program-content";
 
 const LAST_CHECKED_START_WEEK = 3;
 
-type PublishRefusal =
+export type PublishRefusal =
   | { code: "no-blocks" }
   | {
       code:

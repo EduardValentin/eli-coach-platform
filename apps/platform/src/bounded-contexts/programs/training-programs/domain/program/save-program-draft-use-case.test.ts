@@ -43,6 +43,7 @@ const DRAFT_VERSION: ProgramVersionSnapshot = {
   content: EMPTY_CONTENT,
   createdAt: CREATED,
   updatedAt: CREATED,
+  publishedAt: null,
 };
 
 function libraryExercise(
@@ -151,6 +152,7 @@ function anasProgram(versions: ProgramVersionSnapshot[]): Program {
     language: "en",
     createdAt: CREATED,
     updatedAt: CREATED,
+    dayOne: null,
     versions,
   });
 }
@@ -223,6 +225,7 @@ describe("SaveProgramDraftUseCase", () => {
       level: "intermediate",
       language: "ro",
       updatedAt: NOW,
+      dayOne: null,
       versions: [{ number: 1, content: EDITED_CONTENT, updatedAt: NOW }],
     });
   });

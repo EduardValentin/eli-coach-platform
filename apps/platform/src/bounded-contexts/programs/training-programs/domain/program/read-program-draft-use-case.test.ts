@@ -10,6 +10,8 @@ import { ReadProgramDraftUseCase } from "./read-program-draft-use-case";
 
 const CREATED = new Date("2026-11-20T09:00:00.000Z");
 const SAVED = new Date("2026-11-21T10:30:00.000Z");
+const NOW = new Date("2026-11-22T08:00:00.000Z");
+const WORK_START = new Date("2026-12-04T08:00:00.000Z");
 const CLIENT_ID = "client-1";
 const COACH_ACCOUNT_ID = "coach-1";
 
@@ -90,6 +92,7 @@ function anasProgram(versions: ProgramVersionSnapshot[]): Program {
     language: "ro",
     createdAt: CREATED,
     updatedAt: SAVED,
+    dayOne: null,
     versions,
   });
 }
@@ -100,6 +103,7 @@ const DRAFT_VERSION: ProgramVersionSnapshot = {
   content: CONTENT,
   createdAt: CREATED,
   updatedAt: SAVED,
+  publishedAt: null,
 };
 
 type Arrangement = {
@@ -107,6 +111,7 @@ type Arrangement = {
   coachingEnded?: boolean;
   clientCoaching?: ClientCoaching;
   programs?: Program[];
+  workStart?: Date | null;
 };
 
 function readDraft({
@@ -114,6 +119,7 @@ function readDraft({
   coachingEnded = false,
   clientCoaching = APPROVED,
   programs = [],
+  workStart = null,
 }: Arrangement = {}) {
   return new ReadProgramDraftUseCase({
     clientIdentityPort: {
@@ -130,6 +136,11 @@ function readDraft({
       findByClientId: async (clientId) =>
         programs.find((program) => program.clientId === clientId) ?? null,
     },
+    programWorkStartPort: {
+      workStartOf: async (clientId) =>
+        clientId === CLIENT_ID ? workStart : null,
+    },
+    clockPort: { now: () => NOW },
   });
 }
 
@@ -172,6 +183,29 @@ describe("ReadProgramDraftUseCase", () => {
         limitations: "Lower back, no heavy hinges",
       },
       libraryEquipment: [...EQUIPMENT],
+      publishOpensAt: null,
+      now: NOW,
+    });
+  });
+
+  it("reads when publishing opens for a client who waits for her start date, with the clock's now", async () => {
+    // arrange
+    const readProgramDraftUseCase = readDraft({
+      programs: [anasProgram([DRAFT_VERSION])],
+      workStart: WORK_START,
+    });
+
+    // act
+    const reading = await readProgramDraftUseCase.execute({
+      clientId: CLIENT_ID,
+      coachAccountId: COACH_ACCOUNT_ID,
+    });
+
+    // assert
+    expect(reading).toMatchObject({
+      status: "draft",
+      publishOpensAt: WORK_START,
+      now: NOW,
     });
   });
 

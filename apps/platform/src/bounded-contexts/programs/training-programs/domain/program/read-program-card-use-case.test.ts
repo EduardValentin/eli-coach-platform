@@ -48,6 +48,7 @@ const ANAS_PROGRAM = Program.reconstitute({
   language: "en",
   createdAt: NOW,
   updatedAt: NOW,
+  dayOne: null,
   versions: [
     {
       number: 1,
@@ -55,6 +56,7 @@ const ANAS_PROGRAM = Program.reconstitute({
       content: CONTENT,
       createdAt: NOW,
       updatedAt: NOW,
+      publishedAt: null,
     },
   ],
 });

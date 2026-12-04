@@ -1,7 +1,12 @@
 import type {
   ClientCoachingFacts,
+  DiscardProgramDraftResult,
+  DiscardProgramDraftUseCase,
   ProgramCardReading,
   ProgramIncidentsPort,
+  ProgramPublishRefusal,
+  PublishProgramResult,
+  PublishProgramUseCase,
   ReadProgramCardUseCase,
   ReadProgramDraftUseCase,
   ReadProgramSetupUseCase,
@@ -35,6 +40,16 @@ import {
   type ProgramDraftView,
 } from "~/bounded-contexts/programs/training-programs/public/program-draft";
 import {
+  PROGRAM_DRAFT_DISCARD_ERRORS,
+  PROGRAM_PUBLICATION_ERRORS,
+  programDraftDiscardedAnswerSchema,
+  programDraftDiscardErrorSchema,
+  programPublicationErrorSchema,
+  programPublicationRefusedAnswerSchema,
+  programPublicationRequestSchema,
+  programPublishedAnswerSchema,
+} from "~/bounded-contexts/programs/training-programs/public/program-publication";
+import {
   programSetupChoices,
   programSetupRequestSchema,
   type ProgramCreateOutcome,
@@ -44,6 +59,7 @@ import type { UnitOfWork } from "~/shared/http/unit-of-work";
 import { accessContext } from "~/bounded-contexts/access/public/session";
 import {
   programBuilderPath,
+  programPagePath,
   programSetupPath,
 } from "~/bounded-contexts/programs/training-programs/public/paths";
 import { coachClientPath } from "~/bounded-contexts/clients/public/paths";
@@ -54,6 +70,8 @@ type CoachProgramControllerOptions = {
   startProgramUseCase: StartProgramUseCase;
   readProgramDraftUseCase: ReadProgramDraftUseCase;
   saveProgramDraftUseCase: SaveProgramDraftUseCase;
+  publishProgramUseCase: PublishProgramUseCase;
+  discardProgramDraftUseCase: DiscardProgramDraftUseCase;
   unitOfWork: UnitOfWork;
   programIncidentsPort: ProgramIncidentsPort;
 };
@@ -68,10 +86,29 @@ const PROGRAM_SETUP_REQUEST_MAX_BYTES = 16 * 1024;
 
 const PROGRAM_DRAFT_REQUEST_MAX_BYTES = 1024 * 1024;
 
+const PROGRAM_PUBLICATION_REQUEST_MAX_BYTES = 1024;
+
 const DRAFT_REFUSAL_STATUS: Record<DraftRefusal, number> = {
   "changed-elsewhere": 409,
   "not-a-draft": 409,
   "level-and-language-fixed": 409,
+  "no-program": 404,
+};
+
+const PUBLICATION_ERROR_STATUS: Record<
+  (typeof PROGRAM_PUBLICATION_ERRORS)[number],
+  number
+> = {
+  "changed-elsewhere": 409,
+  "not-a-draft": 409,
+  "no-program": 404,
+};
+
+const DISCARD_ERROR_STATUS: Record<
+  (typeof PROGRAM_DRAFT_DISCARD_ERRORS)[number],
+  number
+> = {
+  "not-a-draft": 409,
   "no-program": 404,
 };
 
@@ -206,6 +243,8 @@ export class CoachProgramController {
           libraryExercises: reading.libraryExercises,
           clientProfile: coachingFacts && this.clientProfileOf(coachingFacts),
           libraryEquipment: reading.libraryEquipment,
+          now: reading.now.toISOString(),
+          publishOpensAt: reading.publishOpensAt?.toISOString() ?? null,
         };
       }
     }
@@ -238,6 +277,112 @@ export class CoachProgramController {
     );
 
     return this.draftSaveResponse(result);
+  }
+
+  async publish(
+    args: ActionFunctionArgs,
+    clientId: string | undefined,
+  ): Promise<Response> {
+    const coach = args.context.get(accessContext).requirePortalAccess("COACH");
+    const target = this.requireClientId(clientId);
+    const request = programPublicationRequestSchema.safeParse(
+      await readJsonRequestBody(args.request, {
+        maxBytes: PROGRAM_PUBLICATION_REQUEST_MAX_BYTES,
+      }),
+    );
+
+    if (!request.success) {
+      return createBadRequestResponse("The publish request could not be read.");
+    }
+
+    const result = await this.options.unitOfWork(() =>
+      this.options.publishProgramUseCase.execute({
+        clientId: target,
+        coachAccountId: coach.id,
+        expectedUpdatedAt: new Date(request.data.updatedAt),
+        timeZone: request.data.timeZone,
+      }),
+    );
+
+    return this.publishResponse(result, target);
+  }
+
+  async discard(
+    args: ActionFunctionArgs,
+    clientId: string | undefined,
+  ): Promise<Response> {
+    const coach = args.context.get(accessContext).requirePortalAccess("COACH");
+    const target = this.requireClientId(clientId);
+    const result = await this.options.unitOfWork(() =>
+      this.options.discardProgramDraftUseCase.execute({
+        clientId: target,
+        coachAccountId: coach.id,
+      }),
+    );
+
+    return this.discardResponse(result, target);
+  }
+
+  private publishResponse(
+    result: PublishProgramResult,
+    clientId: string,
+  ): Response {
+    switch (result.status) {
+      case "published":
+        return Response.json(
+          programPublishedAnswerSchema.parse({
+            status: "published",
+            redirectTo: programPagePath(clientId),
+          }),
+        );
+      case "refused":
+        return Response.json(
+          programPublicationRefusedAnswerSchema.parse({
+            error: "refused",
+            refusals: result.refusals.map((refusal) =>
+              this.wireRefusalOf(refusal),
+            ),
+          }),
+          { status: 409 },
+        );
+      case "invalid-time-zone":
+        return createBadRequestResponse("The time zone is not one we know.");
+      case "unknown-client":
+        return this.notFoundResponse();
+      default:
+        return Response.json(
+          programPublicationErrorSchema.parse({ error: result.status }),
+          { status: PUBLICATION_ERROR_STATUS[result.status] },
+        );
+    }
+  }
+
+  private wireRefusalOf(refusal: ProgramPublishRefusal) {
+    return refusal.code === "start-date-not-reached"
+      ? { ...refusal, opensAt: refusal.opensAt.toISOString() }
+      : refusal;
+  }
+
+  private discardResponse(
+    result: DiscardProgramDraftResult,
+    clientId: string,
+  ): Response {
+    switch (result.status) {
+      case "discarded":
+        return Response.json(
+          programDraftDiscardedAnswerSchema.parse({
+            status: "discarded",
+            redirectTo: coachClientPath(clientId),
+          }),
+        );
+      case "unknown-client":
+        return this.notFoundResponse();
+      default:
+        return Response.json(
+          programDraftDiscardErrorSchema.parse({ error: result.status }),
+          { status: DISCARD_ERROR_STATUS[result.status] },
+        );
+    }
   }
 
   private clientProfileOf({

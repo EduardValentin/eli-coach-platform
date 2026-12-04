@@ -92,6 +92,8 @@ function draftView(
     libraryExercises: [],
     clientProfile: null,
     libraryEquipment: [],
+    now: OPENED_AT,
+    publishOpensAt: null,
     ...overrides,
   };
 }

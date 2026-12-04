@@ -69,4 +69,6 @@ export type ProgramDraftView =
       libraryExercises: LibraryExercise[];
       clientProfile: ProgramDraftClientProfile | null;
       libraryEquipment: Equipment[];
+      now: string;
+      publishOpensAt: string | null;
     };

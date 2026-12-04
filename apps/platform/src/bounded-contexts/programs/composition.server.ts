@@ -18,6 +18,7 @@ import { composeTrainingProgramsFeature } from "~/bounded-contexts/programs/trai
 import type { ClientCoachingFacade } from "~/bounded-contexts/clients/public/client-coaching-facade";
 import type { ClientLookupFacade } from "~/bounded-contexts/clients/public/client-lookup-facade";
 import type { CoachingEndedFacade } from "~/bounded-contexts/sales/public/coaching-ended-facade";
+import type { ProgramWorkStartFacade } from "~/bounded-contexts/sales/public/program-work-start-facade";
 
 type ProgramsHandles = Omit<
   Parameters<typeof composeExerciseLibraryFeature>[0] &
@@ -29,6 +30,7 @@ type ProgramsHandles = Omit<
   clientLookupFacade: Pick<ClientLookupFacade, "identityOf">;
   coachingEndedFacade: CoachingEndedFacade;
   exerciseVideosConfig: ExerciseVideosConfig;
+  programWorkStartFacade: ProgramWorkStartFacade;
   recipePhotosConfig: RecipePhotosConfig;
 };
 

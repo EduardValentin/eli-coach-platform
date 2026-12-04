@@ -1,6 +1,8 @@
 import type { DatabaseClient } from "~/shared/database";
 import { createUnitOfWork } from "~/shared/database/index.server";
 import {
+  DiscardProgramDraftUseCase,
+  PublishProgramUseCase,
   ReadProgramCardUseCase,
   ReadProgramDraftUseCase,
   ReadProgramSetupUseCase,
@@ -13,6 +15,7 @@ import type { LibraryExercisesFacade } from "~/bounded-contexts/programs/exercis
 import type { ClientCoachingFacade } from "~/bounded-contexts/clients/public/client-coaching-facade";
 import type { ClientLookupFacade } from "~/bounded-contexts/clients/public/client-lookup-facade";
 import type { CoachingEndedFacade } from "~/bounded-contexts/sales/public/coaching-ended-facade";
+import type { ProgramWorkStartFacade } from "~/bounded-contexts/sales/public/program-work-start-facade";
 import type { LoggerPort } from "~/shared/logging/logger-port.server";
 
 import { CoachProgramController } from "~/bounded-contexts/programs/training-programs/adapters/inbound/http/coach/coach-program-controller.server";
@@ -23,6 +26,8 @@ import { ExerciseLibraryExerciseUsageAdapter } from "~/bounded-contexts/programs
 import { ExerciseLibraryLibraryExercisesAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/exercise-library/exercise-library-library-exercises-adapter.server";
 import { ProgramIncidentsAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/logging/program-incidents-adapter.server";
 import { SalesCoachingEndedAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/sales/sales-coaching-ended-adapter.server";
+import { SalesProgramWorkStartAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/sales/sales-program-work-start-adapter.server";
+import { WallClockZonedDaysAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/clock/wall-clock-zoned-days-adapter";
 import { PostgresProgramStoreRepository } from "~/bounded-contexts/programs/training-programs/adapters/outbound/persistence/programs/postgres-program-store-repository.server";
 import { RandomProgramIdsAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/persistence/programs/random-program-ids-adapter.server";
 
@@ -33,6 +38,7 @@ type TrainingProgramsFeatureHandles = {
   clientLookupFacade: Pick<ClientLookupFacade, "identityOf">;
   clockPort: ClockPort;
   coachingEndedFacade: CoachingEndedFacade;
+  programWorkStartFacade: ProgramWorkStartFacade;
   database: DatabaseClient;
   loggerPort: LoggerPort;
 };
@@ -63,6 +69,9 @@ export function composeTrainingProgramsFeature(
     ),
     programStorePort: postgresProgramStoreRepository,
   };
+  const programWorkStartPort = new SalesProgramWorkStartAdapter(
+    handles.programWorkStartFacade,
+  );
 
   return {
     coachProgramController: new CoachProgramController({
@@ -77,11 +86,23 @@ export function composeTrainingProgramsFeature(
       readProgramDraftUseCase: new ReadProgramDraftUseCase({
         ...programReads,
         libraryExercisesPort: exerciseLibrary.libraryExercisesPort,
+        programWorkStartPort,
+        clockPort: handles.clockPort,
       }),
       saveProgramDraftUseCase: new SaveProgramDraftUseCase({
         ...programReads,
         ...exerciseLibrary,
         clockPort: handles.clockPort,
+      }),
+      publishProgramUseCase: new PublishProgramUseCase({
+        ...programReads,
+        programWorkStartPort,
+        zonedDaysPort: new WallClockZonedDaysAdapter(),
+        clockPort: handles.clockPort,
+      }),
+      discardProgramDraftUseCase: new DiscardProgramDraftUseCase({
+        ...programReads,
+        exerciseUsagePort: exerciseLibrary.exerciseUsagePort,
       }),
       unitOfWork: createUnitOfWork(handles.database),
       programIncidentsPort: new ProgramIncidentsAdapter(handles.loggerPort),
