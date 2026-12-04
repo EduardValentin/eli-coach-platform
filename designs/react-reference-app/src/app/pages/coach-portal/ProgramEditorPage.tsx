@@ -22,6 +22,7 @@ import { PlaceHeadingContext } from '../../components/coach-portal/program/place
 import { ProgramSetupNotReady, ProgramSetupSheet, ProgramSetupSkeleton } from '../../components/coach-portal/program/ProgramSetupSheet';
 import type { FindingTarget } from '../../components/coach-portal/program/ProgramFindings';
 import { PublishDialog } from '../../components/coach-portal/program/PublishDialog';
+import { useFocusKeptWhenChangedElsewhere } from '../../components/coach-portal/program/useAutosavedDraft';
 import { useEditorState } from '../../components/coach-portal/program/useEditorState';
 import { libraryPurpose, useLibraryPanel } from '../../components/coach-portal/program/useLibraryPanel';
 import { useCoachPortalScope } from '../../components/coach-portal/useCoachPortalScope';
@@ -42,6 +43,7 @@ import { blockWithLibraryPick, libraryPickRefusal, type LibraryPickRefusal } fro
 import { plannedId } from '../../domain/weekEditing';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { listedSessions, type BuilderSessions } from '../../services/builderSessions';
+import { showsLaterStories } from '../../services/programScope';
 import { useJourneyClient } from '../../hooks/useJourneyClient';
 import { journeyClientName } from '../../utils/journeyLabels';
 
@@ -67,6 +69,9 @@ function ProgramEditor(props: EditorProps) {
   const { appState } = useAppState();
   const [addingBlock, setAddingBlock] = useState(false);
   const [publishing, setPublishing] = useState(false);
+  if (publishing && saving.state === 'changed-elsewhere') setPublishing(false);
+  const shownWarnings = showsLaterStories(appState.programScope) ? editor.warnings : [];
+  const publishFocusReturn = useFocusKeptWhenChangedElsewhere(saving.state);
   const [previewing, setPreviewing] = useState(false);
   const [openSessions, setOpenSessions] = useState<Record<string, string>>({});
   const { content } = draft;
@@ -167,7 +172,7 @@ function ProgramEditor(props: EditorProps) {
           opensOn={editor.opensOn}
           draftState={editor.draftState}
           problems={editor.problems}
-          warnings={editor.warnings}
+          warnings={shownWarnings}
           saving={saving}
         />
         <Tabs value={editor.mode} activationMode="manual" variant="segmented" className="min-h-0 flex-1 flex-row gap-0">
@@ -219,7 +224,9 @@ function ProgramEditor(props: EditorProps) {
           onOpenChange={setPublishing}
           version={draft}
           problems={editor.problems}
-          warnings={editor.warnings}
+          warnings={shownWarnings}
+          saving={saving}
+          returnFocusTo={publishFocusReturn}
           onPublish={editor.publish}
           onOpenFinding={openFinding}
         />

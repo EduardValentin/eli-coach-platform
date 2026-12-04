@@ -6,6 +6,7 @@ import type { ClientJourney } from './journey';
 import {
   BLOCK_TYPE_LABELS,
   cardioOn,
+  type CardioSegment,
   currentVersion,
   hasExercises,
   scheduledSessions,
@@ -31,6 +32,8 @@ export type BlockingCode =
   | 'consecutive-deloads'
   | 'deload-not-one-week'
   | 'missing-sessions'
+  | 'empty-cardio-day'
+  | 'no-blocks'
   | 'start-date-not-reached'
   | 'details-pending'
   | 'block-shorter-than-elapsed';
@@ -91,9 +94,16 @@ const BLOCKING_MESSAGES: Record<BlockingCode, string> = {
   'consecutive-deloads': 'Two Deloads cannot follow each other',
   'deload-not-one-week': 'A Deload lasts exactly one week',
   'missing-sessions': '{detail} has sessions without exercises before the next check-in form',
+  'empty-cardio-day': '{detail} has an empty cardio day before the next check-in form',
+  'no-blocks': 'The plan has no blocks',
   'start-date-not-reached': 'Publishing opens on {detail}',
   'details-pending': 'Answer or close the details request first',
   'block-shorter-than-elapsed': 'This block has already run {detail} weeks',
+};
+
+const BLOCKING_SECOND_LINES: Partial<Record<BlockingCode, string>> = {
+  'empty-cardio-day': 'Make that day a session or a rest day.',
+  'no-blocks': 'Add a block from the overview.',
 };
 
 const WARNING_MESSAGES: Record<WarningCode, string> = {
@@ -113,6 +123,10 @@ function interpolate(template: string, detail: string | undefined): string {
 
 export function blockingMessage(finding: RuleFinding<BlockingCode>): string {
   return interpolate(BLOCKING_MESSAGES[finding.code], finding.detail);
+}
+
+export function blockingSecondLine(finding: RuleFinding<BlockingCode>): string | null {
+  return BLOCKING_SECOND_LINES[finding.code] ?? null;
 }
 
 export function warningMessage(finding: RuleFinding<WarningCode>): string {
@@ -159,22 +173,25 @@ export function hasUnfilledSessions(block: Block): boolean {
   return scheduledSessions(block).some(session => !hasExercises(session));
 }
 
-function hasEmptyCardioDay(block: Block): boolean {
-  return WEEKDAYS.some(day => cardioOn(block, day)?.segments.length === 0);
+function namesNoExercise(segment: CardioSegment): boolean {
+  if (segment.kind === 'steady') return segment.exerciseId === '';
+  return !segment.items.some(item => item.exerciseId !== '');
 }
 
-function missingSessionProblems(
-  blocks: readonly Block[],
-  ctx: RuleContext,
-): RuleFinding<BlockingCode>[] {
+function hasEmptyCardioDay(block: Block): boolean {
+  return WEEKDAYS.some(day => {
+    const cardio = cardioOn(block, day);
+    return cardio !== undefined && (cardio.segments.length === 0 || cardio.segments.some(namesNoExercise));
+  });
+}
+
+function emptyDayProblems(blocks: readonly Block[], ctx: RuleContext): RuleFinding<BlockingCode>[] {
   return blocks.flatMap((block, index) => {
-    if (!isNeededToPublish(blocks, index, ctx) || !(hasUnfilledSessions(block) || hasEmptyCardioDay(block))) return [];
+    if (!isNeededToPublish(blocks, index, ctx)) return [];
+    const place = { blockId: block.id, detail: `${BLOCK_TYPE_LABELS[block.type]} block ${index + 1}` };
     return [
-      {
-        code: 'missing-sessions' as const,
-        blockId: block.id,
-        detail: `${BLOCK_TYPE_LABELS[block.type]} block ${index + 1}`,
-      },
+      ...(hasUnfilledSessions(block) ? [{ code: 'missing-sessions' as const, ...place }] : []),
+      ...(hasEmptyCardioDay(block) ? [{ code: 'empty-cardio-day' as const, ...place }] : []),
     ];
   });
 }
@@ -192,9 +209,10 @@ export function blockShorterThanElapsed({ draftBlocks, publishedBlocks, dayOne, 
 
 export function blockingProblems(content: ProgramContent, ctx: RuleContext): RuleFinding<BlockingCode>[] {
   const { blocks } = content.plan;
-  const findings = [
+  const findings: RuleFinding<BlockingCode>[] = [
+    ...(blocks.length === 0 ? [{ code: 'no-blocks' as const }] : []),
     ...sequenceProblems(blocks),
-    ...missingSessionProblems(blocks, ctx),
+    ...emptyDayProblems(blocks, ctx),
     ...blockShorterThanElapsed({ draftBlocks: blocks, publishedBlocks: ctx.publishedBlocks, dayOne: ctx.dayOne, today: ctx.publishDay }),
   ];
   if (ctx.startDate && isAfter(startOfDay(ctx.startDate), startOfDay(ctx.publishDay))) {

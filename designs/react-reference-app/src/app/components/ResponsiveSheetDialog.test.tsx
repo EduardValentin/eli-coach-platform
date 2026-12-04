@@ -5,6 +5,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 import {
   ResponsiveSheetDialog,
+  SheetDialogBody,
   SheetDialogFooter,
   SheetDialogHeader,
 } from './ResponsiveSheetDialog';
@@ -187,5 +188,42 @@ describe('SheetDialogFooter', () => {
     const footer = screen.getByRole('button', { name: 'Request' }).parentElement;
     expect(footer).toHaveClass('border-t', 'border-stroke-faint');
     expect(footer).not.toHaveClass('border-border-subtle');
+  });
+
+  it('draws no rule under a header when the sheet has no body, so one hairline parts them', () => {
+    // arrange
+    // act
+    render(
+      <ResponsiveSheetDialog onOpenChange={() => {}} open title="Publish version 1">
+        <SheetDialogHeader title="Publish version 1" />
+        <SheetDialogFooter>
+          <button type="button">Publish</button>
+        </SheetDialogFooter>
+      </ResponsiveSheetDialog>,
+    );
+
+    // assert
+    const footer = screen.getByRole('button', { name: 'Publish' }).parentElement;
+    expect(footer).not.toHaveClass('border-t');
+    expect(screen.getByRole('heading', { name: 'Publish version 1' }).parentElement).toHaveClass('border-b');
+  });
+
+  it('keeps its rule under a body in the same sheet', () => {
+    // arrange
+    // act
+    render(
+      <ResponsiveSheetDialog onOpenChange={() => {}} open title="Publish version 1">
+        <SheetDialogHeader title="Publish version 1" />
+        <SheetDialogBody>
+          <p>Before you can publish</p>
+        </SheetDialogBody>
+        <SheetDialogFooter>
+          <button type="button">Publish</button>
+        </SheetDialogFooter>
+      </ResponsiveSheetDialog>,
+    );
+
+    // assert
+    expect(screen.getByRole('button', { name: 'Publish' }).parentElement).toHaveClass('border-t', 'border-border-subtle');
   });
 });

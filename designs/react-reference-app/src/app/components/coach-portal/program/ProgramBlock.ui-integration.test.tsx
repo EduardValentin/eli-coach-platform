@@ -259,3 +259,22 @@ describe('ProgramBlock', () => {
     expect(within(section).queryByRole('button', { name: 'New version' })).not.toBeInTheDocument();
   });
 });
+
+describe('ProgramBlock at the scope of publishing version 1', () => {
+  it('summarises the published version over a static timeline and offers only View program', () => {
+    // arrange
+    const query = '&pseed=published&jstage=program-ready&pscope=version-one';
+
+    // act
+    renderBlock(query);
+
+    // assert
+    const section = programSection();
+    expect(within(section).getAllByRole('term').map(term => term.textContent)).toEqual(['Plan', 'Next check-in form', 'Version']);
+    expect(within(section).getByText(/^published \d+ \w+$/)).toBeInTheDocument();
+    expect(within(section).getByText(/^Week 1 of 11, .+, this week$/)).toBeInTheDocument();
+    expect(within(section).queryByRole('toolbar')).not.toBeInTheDocument();
+    expect(within(section).getAllByRole('link').map(link => link.textContent)).toEqual(['View program']);
+    expect(within(section).queryByRole('button')).not.toBeInTheDocument();
+  });
+});

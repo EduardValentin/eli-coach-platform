@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useAppState } from '../../../context/AppContext';
 import { usePrograms } from '../../../context/ProgramContext';
 import { draftOf, type Program } from '../../../domain/program';
@@ -19,10 +19,29 @@ export type DraftSaving = {
   retryNow: () => void;
   saveNow: () => Promise<SaveResult>;
   reload: () => void;
+  markChangedElsewhere: () => void;
 };
 
 export function hasUnsentChanges(state: SaveState): boolean {
   return state === 'saving' || state === 'not-saved';
+}
+
+/**
+ * Where a dialog that gives way to the changed-elsewhere dialog returns focus: nowhere new, so focus stays on that dialog's Reload.
+ * Any other close returns focus as usual.
+ */
+export function useFocusKeptWhenChangedElsewhere(state: SaveState): RefObject<HTMLElement | null> {
+  const latest = useRef(state);
+  latest.current = state;
+  return useMemo(
+    () => ({
+      get current() {
+        const focused = document.activeElement;
+        return latest.current === 'changed-elsewhere' && focused instanceof HTMLElement ? focused : null;
+      },
+    }),
+    [],
+  );
 }
 
 /** The builder's working copy of the program, saved as she works. It follows the store only until her first change, because the prototype's seeds settle after the builder mounts. */
@@ -67,12 +86,17 @@ export function useAutosavedDraft(stored: Program) {
     setFailing(false);
   }
 
+  /** A save, a publish or a discard found a newer program on the server: nothing here counts any more until she reloads. */
+  function markChangedElsewhere() {
+    refused.current = true;
+    cancelQueuedSave();
+    stopFailing();
+    setState('changed-elsewhere');
+  }
+
   function applySaveResult(result: SaveResult, sentAtEdit: number) {
     if (result === 'changed-elsewhere') {
-      refused.current = true;
-      cancelQueuedSave();
-      stopFailing();
-      setState('changed-elsewhere');
+      markChangedElsewhere();
       return;
     }
     if (result === 'not-saved') {
@@ -169,6 +193,7 @@ export function useAutosavedDraft(stored: Program) {
     retryNow: () => void retryNow(),
     saveNow,
     reload,
+    markChangedElsewhere,
   };
-  return { program, change, saving, storeShownDraft: () => writeToStore(shown.current) };
+  return { program, change, saving };
 }

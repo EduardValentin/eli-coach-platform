@@ -4,6 +4,7 @@ import {
   createContext,
   useContext,
   useLayoutEffect,
+  useMemo,
   useState,
   type ReactNode,
   type RefObject,
@@ -43,6 +44,11 @@ type SheetClose = 'none' | 'shown';
 
 const SheetCloseContext = createContext<SheetClose>('none');
 
+type SheetBodyPresence = { shown: boolean; announce: (shown: boolean) => void };
+
+/** Outside a sheet a footer keeps its rule; inside one it draws it only under a body, since the header's rule already parts it from the header. */
+const SheetBodyContext = createContext<SheetBodyPresence>({ shown: true, announce: () => {} });
+
 interface ResponsiveSheetDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -70,6 +76,8 @@ export function ResponsiveSheetDialog({
 }: ResponsiveSheetDialogProps) {
   const isMobile = useIsMobile();
   const [shownHeader, setShownHeader] = useState<ShownHeader | null>(null);
+  const [bodyShown, setBodyShown] = useState(false);
+  const bodyPresence = useMemo(() => ({ shown: bodyShown, announce: setBodyShown }), [bodyShown]);
   const spokenDescription = shownHeader ? shownHeader.description : description;
 
   const focusInitialTarget = (event: Event) => {
@@ -93,7 +101,9 @@ export function ResponsiveSheetDialog({
         title={title}
       >
         <SheetCloseContext.Provider value={dismissal === 'allowed' ? sheetClose : 'none'}>
-          <ShownHeaderContext.Provider value={setShownHeader}>{children}</ShownHeaderContext.Provider>
+          <ShownHeaderContext.Provider value={setShownHeader}>
+            <SheetBodyContext.Provider value={bodyPresence}>{children}</SheetBodyContext.Provider>
+          </ShownHeaderContext.Provider>
         </SheetCloseContext.Provider>
       </BottomSheet>
     );
@@ -118,7 +128,9 @@ export function ResponsiveSheetDialog({
             {description && <DialogDescription className="sr-only">{description}</DialogDescription>}
           </>
         )}
-        <ShownHeaderContext.Provider value={setShownHeader}>{children}</ShownHeaderContext.Provider>
+        <ShownHeaderContext.Provider value={setShownHeader}>
+          <SheetBodyContext.Provider value={bodyPresence}>{children}</SheetBodyContext.Provider>
+        </ShownHeaderContext.Provider>
       </DialogContent>
     </Dialog>
   );
@@ -178,6 +190,13 @@ export function SheetDialogHeader({
 }
 
 export function SheetDialogBody({ children }: { children: ReactNode }) {
+  const { announce } = useContext(SheetBodyContext);
+
+  useLayoutEffect(() => {
+    announce(true);
+    return () => announce(false);
+  }, [announce]);
+
   return (
     <div data-parity="sheet-body" className="min-h-0 flex-1 overflow-y-auto px-5 pt-5 pb-6 md:px-8 md:pt-6 md:pb-8">
       {children}
@@ -192,9 +211,10 @@ export function SheetDialogFooter({
   rule?: SheetDialogRule;
   children: ReactNode;
 }) {
+  const body = useContext(SheetBodyContext);
   return (
     <div
-      className={cn('shrink-0 border-t bg-surface-base px-5 py-3 md:px-8 md:py-4', RULE_COLOR_CLASS[rule])}
+      className={cn('shrink-0 bg-surface-base px-5 py-3 md:px-8 md:py-4', { [cn('border-t', RULE_COLOR_CLASS[rule])]: body.shown })}
       data-parity="sheet-footer"
     >
       {children}

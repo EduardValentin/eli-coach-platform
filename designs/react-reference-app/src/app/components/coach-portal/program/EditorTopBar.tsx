@@ -1,9 +1,11 @@
 import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Link } from 'react-router';
 import { AlertCircle, AlertTriangle, ArrowLeft, ChevronRight, Eye, Library, Send, Trash2, UserRound } from 'lucide-react';
+import { useAppState } from '../../../context/AppContext';
 import type { ClientJourney } from '../../../domain/journey';
 import type { ProgramVersion } from '../../../domain/program';
 import type { BlockingCode, RuleFinding, WarningCode } from '../../../domain/programRules';
+import { showsLaterStories } from '../../../services/programScope';
 import { counted } from '../../../utils/counted';
 import { clientDetailPathForJourney, formatJourneyDate, journeyClientName } from '../../../utils/journeyLabels';
 import { DisabledActionHint } from '../../DisabledActionHint';
@@ -18,8 +20,8 @@ import { cn } from '../../ui/utils';
 import { ClientProfilePopover, ClientProfileTrigger } from './ClientProfilePopover';
 import { ProgramFindings, type FindingTarget } from './ProgramFindings';
 import { coachingEndedDraftReason, type DraftState } from './unpublishableDraft';
-import type { DraftSaving, SaveState } from './useAutosavedDraft';
-import type { WriteResult } from './useEditorState';
+import { useFocusKeptWhenChangedElsewhere, type DraftSaving, type SaveState } from './useAutosavedDraft';
+import type { DiscardResult } from './useEditorState';
 
 type EditorTopBarProps = {
   journey: ClientJourney;
@@ -33,7 +35,7 @@ type EditorTopBarProps = {
   onOpenFinding: (target: FindingTarget) => void;
   onPreview: () => void;
   onPublish: () => void;
-  onDiscard: () => WriteResult;
+  onDiscard: () => Promise<DiscardResult>;
   opensOn: Date | null;
   draftState: DraftState;
   problems: readonly RuleFinding<BlockingCode>[];
@@ -213,23 +215,45 @@ function PublishButton({ journey, opensOn, draftState, onPublish }: Pick<EditorT
   return <DisabledActionHint reason={reason}>{button}</DisabledActionHint>;
 }
 
-function DiscardDialog({ open, onOpenChange, version, onDiscard }: { open: boolean; onOpenChange: (open: boolean) => void; version: ProgramVersion; onDiscard: () => WriteResult }) {
-  const [failed, setFailed] = useState(false);
+type DiscardState = 'confirming' | 'discarding' | 'failed';
+
+type DiscardDialogProps = {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  version: ProgramVersion;
+  onDiscard: () => Promise<DiscardResult>;
+  returnFocusTo: RefObject<HTMLElement | null>;
+};
+
+function DiscardDialog({ open, onOpenChange, version, onDiscard, returnFocusTo }: DiscardDialogProps) {
+  const [state, setState] = useState<DiscardState>('confirming');
+
+  function close(next: boolean) {
+    setState('confirming');
+    onOpenChange(next);
+  }
+
+  async function discard() {
+    setState('discarding');
+    const result = await onDiscard();
+    if (result === 'failed') setState('failed');
+    if (result === 'changed-elsewhere') close(false);
+  }
+
   return (
     <ConfirmDialog
       open={open}
-      onOpenChange={next => {
-        setFailed(false);
-        onOpenChange(next);
-      }}
+      onOpenChange={close}
       title="Discard this draft?"
       description={discardDescription(version)}
-      confirmLabel="Discard draft"
+      confirmLabel={state === 'discarding' ? 'Discarding…' : 'Discard draft'}
+      confirmDisabled={state === 'discarding'}
       cancelLabel="Keep editing"
       tone="destructive"
-      onConfirm={() => setFailed(onDiscard() === 'failed')}
+      returnFocusTo={returnFocusTo}
+      onConfirm={() => void discard()}
     >
-      {failed && <Alert>The draft wasn’t discarded and nothing changed. Try again.</Alert>}
+      {state === 'failed' && <Alert data-parity="discard-failed">The draft wasn’t discarded and nothing changed. Try again.</Alert>}
     </ConfirmDialog>
   );
 }
@@ -254,6 +278,9 @@ export function EditorTopBar({
   saving,
 }: EditorTopBarProps) {
   const [confirmingDiscard, setConfirmingDiscard] = useState(false);
+  if (confirmingDiscard && saving.state === 'changed-elsewhere') setConfirmingDiscard(false);
+  const laterStories = showsLaterStories(useAppState().appState.programScope);
+  const discardFocusReturn = useFocusKeptWhenChangedElsewhere(saving.state);
   const [profileOpen, setProfileOpen] = useState(false);
   const profileReturnFocus = useRef<HTMLElement | null>(null);
   const draftActions = useRef<HTMLSpanElement>(null);
@@ -261,7 +288,7 @@ export function EditorTopBar({
   const showsToolbarIcons = useIsDesktop();
   const name = journeyClientName(journey);
   const libraryAction: RowMenuAction[] = library ? [{ name: 'library', label: library.open ? 'Close exercise library' : 'Exercise library', icon: Library, onSelect: library.onToggle }] : [];
-  const previewAction: RowMenuAction[] = showsPreviewInMenu ? [{ name: 'preview', label: 'Preview as client', icon: Eye, onSelect: onPreview }] : [];
+  const previewAction: RowMenuAction[] = showsPreviewInMenu && laterStories ? [{ name: 'preview', label: 'Preview as client', icon: Eye, onSelect: onPreview }] : [];
   const profileAction: RowMenuAction = {
     name: 'profile',
     label: 'Client profile',
@@ -306,17 +333,19 @@ export function EditorTopBar({
           returnFocus={profileReturnFocus}
         >
           <div className="ml-auto flex min-w-0 shrink-0 items-center justify-end gap-4 sm:flex-wrap">
-            {(problems.length > 0 || warnings.length > 0) && <ChecksButton problems={problems} warnings={warnings} onOpenFinding={onOpenFinding} draftState={draftState} />}
+            {laterStories && (problems.length > 0 || warnings.length > 0) && <ChecksButton problems={problems} warnings={warnings} onOpenFinding={onOpenFinding} draftState={draftState} />}
             {showsToolbarIcons && <ClientProfileTrigger />}
             {showsToolbarIcons && library && (
               <Button onClick={library.onToggle} variant="ghost" size="icon-sm" aria-label="Exercise library" aria-pressed={library.open}>
                 <Library size={20} />
               </Button>
             )}
-            <Button variant="outline" aria-label="Preview as client" onClick={onPreview} className="max-sm:hidden">
-              <Eye aria-hidden="true" />
-              <span className="hidden lg:inline">Preview as client</span>
-            </Button>
+            {laterStories && (
+              <Button variant="outline" aria-label="Preview as client" onClick={onPreview} className="max-sm:hidden">
+                <Eye aria-hidden="true" />
+                <span className="hidden lg:inline">Preview as client</span>
+              </Button>
+            )}
             <PublishButton journey={journey} opensOn={opensOn} draftState={draftState} onPublish={onPublish} />
             <span ref={draftActions} className="contents">
               <RowActionsMenu
@@ -338,7 +367,7 @@ export function EditorTopBar({
         </ClientProfilePopover>
         {saving.failing && <FailedSaveAlert retrying={saving.retrying} retryNow={saving.retryNow} placeHeading={placeHeading} />}
       </header>
-      <DiscardDialog open={confirmingDiscard} onOpenChange={setConfirmingDiscard} version={version} onDiscard={onDiscard} />
+      <DiscardDialog open={confirmingDiscard} onOpenChange={setConfirmingDiscard} version={version} onDiscard={onDiscard} returnFocusTo={discardFocusReturn} />
     </>
   );
 }

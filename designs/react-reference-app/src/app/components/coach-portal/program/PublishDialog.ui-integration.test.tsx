@@ -1,7 +1,8 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import type userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { renderProgramEditor, stubEditorBrowserApis } from '../../../../test/renderProgramEditor';
+import { useAppState } from '../../../context/AppContext';
 
 beforeAll(stubEditorBrowserApis);
 
@@ -23,6 +24,41 @@ function publishDialog(version = 1): HTMLElement {
 async function choose(user: User, combobox: HTMLElement, option: string) {
   await user.click(combobox);
   await user.click(screen.getByRole('option', { name: option }));
+}
+
+const AT_SCOPE = '&pseed=draft&jstage=approved&pscope=version-one';
+const SAVE_WAIT = { timeout: 3000 };
+const PUBLISH_PROMISE = 'The client sees this version as soon as you publish it.';
+const NOT_SAVED_COPY = 'Your latest changes aren’t saved yet, so this version can’t be published. Saving keeps trying.';
+
+function LetDraftSavesWork() {
+  const { setAppState } = useAppState();
+  return (
+    <button type="button" onClick={() => setAppState({ draftSave: 'works' })}>
+      Let draft saves work
+    </button>
+  );
+}
+
+function renderAtScope(search = ''): User {
+  return renderProgramEditor(`${AT_SCOPE}${search}`, { beside: <LetDraftSavesWork /> });
+}
+
+function dialogPublish(): HTMLElement {
+  return within(publishDialog()).getByRole('button', { name: /^(Publish|Saving…|Publishing…)$/ });
+}
+
+function footerOf(button: HTMLElement): HTMLElement {
+  return button.closest<HTMLElement>('[data-parity="sheet-footer"]')!;
+}
+
+async function changeLevel(user: User) {
+  await user.click(screen.getByRole('combobox', { name: 'Level' }));
+  await user.click(screen.getByRole('option', { name: 'Advanced' }));
+}
+
+async function openPublish(user: User) {
+  await user.click(screen.getByRole('button', { name: 'Publish' }));
 }
 
 async function emptyFirstBlock(user: User) {
@@ -162,7 +198,7 @@ describe('PublishDialog', () => {
     await user.click(within(publishDialog(3)).getByRole('button', { name: /^Publish/ }));
 
     // assert
-    expect(within(publishDialog(3)).getByRole('alert')).toHaveTextContent('Publishing didn’t go through. Your draft is unchanged, so try again.');
+    expect(await within(publishDialog(3)).findByRole('alert')).toHaveTextContent('Publishing didn’t go through. Your draft is unchanged, so try again.');
     expect(screen.queryByText('Program page')).not.toBeInTheDocument();
   });
 });
@@ -239,5 +275,198 @@ describe('Publishing once her coaching has ended', () => {
 
     // assert
     expect(screen.getByRole('dialog', { name: 'Preview as client' })).toBeInTheDocument();
+  });
+});
+
+describe('PublishDialog at the scope of publishing version 1', () => {
+  it('asks only to confirm when nothing refuses, with one rule between the header and the buttons', async () => {
+    // arrange
+    const user = renderAtScope();
+
+    // act
+    await openPublish(user);
+
+    // assert
+    const sheet = publishDialog();
+    expect(sheet).toHaveAccessibleDescription(PUBLISH_PROMISE);
+    expect(within(sheet).queryByRole('heading', { name: 'Worth a look' })).not.toBeInTheDocument();
+    expect(sheet.querySelector('[data-parity="sheet-body"]')).toBeNull();
+    expect(footerOf(dialogPublish())).not.toHaveClass('border-t');
+    expect(dialogPublish()).toHaveTextContent(/^Publish$/);
+    expect(dialogPublish()).toBeEnabled();
+  });
+
+  it('lists each refusal in a named list as a row that opens its block, without the promise', async () => {
+    // arrange
+    const user = renderAtScope();
+    await emptyFirstBlock(user);
+
+    // act
+    await openPublish(user);
+
+    // assert
+    const sheet = publishDialog();
+    const list = within(sheet).getByRole('list', { name: 'Before you can publish' });
+    expect(within(list).getByRole('button', { name: 'Foundation block 1 has sessions without exercises before the next check-in form' })).toBeInTheDocument();
+    expect(within(sheet).queryByText(PUBLISH_PROMISE)).not.toBeInTheDocument();
+    expect(sheet).not.toHaveAccessibleDescription(PUBLISH_PROMISE);
+    expect(dialogPublish()).toBeDisabled();
+  });
+
+  it('says Saving… on its button while her latest change is saved, and offers Publish once it is, without closing', async () => {
+    // arrange
+    const user = renderAtScope();
+    await changeLevel(user);
+
+    // act
+    await openPublish(user);
+
+    // assert
+    expect(dialogPublish()).toHaveTextContent('Saving…');
+    expect(dialogPublish()).toBeDisabled();
+    expect(dialogPublish()).toHaveAttribute('aria-busy', 'true');
+    expect(publishDialog()).toHaveAccessibleDescription(PUBLISH_PROMISE);
+    await waitFor(() => expect(dialogPublish()).toHaveTextContent(/^Publish$/), SAVE_WAIT);
+    expect(dialogPublish()).toBeEnabled();
+    expect(dialogPublish()).not.toHaveAttribute('aria-busy');
+  });
+
+  it('says why it cannot publish while her latest changes are not saved, and offers Publish once trying again saves them', async () => {
+    // arrange
+    const user = renderAtScope('&pdraft=fails');
+    await changeLevel(user);
+    await screen.findByRole('alert', undefined, SAVE_WAIT);
+    await user.click(screen.getByRole('button', { name: 'Let draft saves work' }));
+    await openPublish(user);
+    const alert = within(publishDialog()).getByRole('alert');
+    expect(alert).toHaveTextContent(NOT_SAVED_COPY);
+    expect(dialogPublish()).toBeDisabled();
+
+    // act
+    await user.click(within(alert).getByRole('button', { name: 'Try again now' }));
+
+    // assert
+    await waitFor(() => expect(within(publishDialog()).queryByRole('alert')).not.toBeInTheDocument(), SAVE_WAIT);
+    expect(dialogPublish()).toBeEnabled();
+    expect(within(publishDialog()).getByRole('button', { name: 'Keep editing' })).toHaveFocus();
+  });
+
+  it('says Publishing… while the publish is under way, then confirms it and opens the program page', async () => {
+    // arrange
+    const user = renderAtScope();
+    await openPublish(user);
+
+    // act
+    await user.click(dialogPublish());
+
+    // assert
+    expect(dialogPublish()).toHaveTextContent('Publishing…');
+    expect(dialogPublish()).toBeDisabled();
+    expect(dialogPublish()).toHaveAttribute('aria-busy', 'true');
+    expect(await screen.findByText('Program page')).toBeInTheDocument();
+    expect(await screen.findByText('Version 1 published')).toBeInTheDocument();
+  });
+
+  it('says publishing did not go through above anything else and lets her try again', async () => {
+    // arrange
+    const user = renderAtScope('&pwrite=fails');
+    await openPublish(user);
+
+    // act
+    await user.click(dialogPublish());
+
+    // assert
+    expect(await within(publishDialog()).findByRole('alert')).toHaveTextContent('Publishing didn’t go through. Your draft is unchanged, so try again.');
+    expect(dialogPublish()).toBeEnabled();
+  });
+
+  it('shows what the server refused under an outcome sentence and keeps Publish unavailable until she closes it', async () => {
+    // arrange
+    const user = renderAtScope('&pwrite=refuses-publish');
+    await openPublish(user);
+
+    // act
+    await user.click(dialogPublish());
+
+    // assert
+    const sheet = publishDialog();
+    expect(await within(sheet).findByRole('alert')).toHaveTextContent('Version 1 wasn’t published. Your draft is unchanged.');
+    const list = within(sheet).getByRole('list', { name: 'Before you can publish' });
+    expect(within(list).getByRole('button', { name: /^Foundation block 1 has an empty cardio day before the next check-in form/ })).toHaveAccessibleName(
+      'Foundation block 1 has an empty cardio day before the next check-in form Make that day a session or a rest day.',
+    );
+    expect(within(list).getByText(/^Publishing opens on \d{1,2} [A-Z][a-z]+$/).closest('button')).toBeNull();
+    expect(sheet).not.toHaveAccessibleDescription(PUBLISH_PROMISE);
+    expect(dialogPublish()).toBeDisabled();
+    expect(screen.queryByText('Program page')).not.toBeInTheDocument();
+  });
+
+  it('opens the block of a refusal the server returned and closes the dialog', async () => {
+    // arrange
+    const user = renderAtScope('&pwrite=refuses-publish');
+    await openPublish(user);
+    await user.click(dialogPublish());
+
+    // act
+    await user.click(await within(publishDialog()).findByRole('button', { name: /^Foundation block 1 has an empty cardio day/ }));
+
+    // assert
+    expect(screen.queryByRole('dialog', { name: 'Publish version 1' })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Foundation' })).toBeInTheDocument();
+  });
+
+  it('keeps reading Publish while a refusal is listed and her latest change is saved', async () => {
+    // arrange
+    const user = renderAtScope();
+    await emptyFirstBlock(user);
+
+    // act
+    await openPublish(user);
+
+    // assert
+    expect(dialogPublish()).toHaveTextContent(/^Publish$/);
+    expect(dialogPublish()).toBeDisabled();
+    expect(dialogPublish()).not.toHaveAttribute('aria-busy');
+    await screen.findByText('Saved', undefined, SAVE_WAIT);
+    expect(dialogPublish()).toHaveTextContent(/^Publish$/);
+    expect(dialogPublish()).toBeDisabled();
+  });
+
+  it('puts the not-saved alert above the refusals and keeps the list once trying again saves them', async () => {
+    // arrange
+    const user = renderAtScope('&pdraft=fails');
+    await emptyFirstBlock(user);
+    await screen.findByRole('alert', undefined, SAVE_WAIT);
+    await user.click(screen.getByRole('button', { name: 'Let draft saves work' }));
+    await openPublish(user);
+    const sheet = publishDialog();
+    const alert = within(sheet).getByRole('alert');
+    const list = within(sheet).getByRole('list', { name: 'Before you can publish' });
+    expect(alert).toHaveTextContent(NOT_SAVED_COPY);
+    expect(alert.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(dialogPublish()).toHaveTextContent(/^Publish$/);
+    expect(dialogPublish()).toBeDisabled();
+
+    // act
+    await user.click(within(alert).getByRole('button', { name: 'Try again now' }));
+
+    // assert
+    await waitFor(() => expect(within(sheet).queryByRole('alert')).not.toBeInTheDocument(), SAVE_WAIT);
+    expect(within(sheet).getByRole('list', { name: 'Before you can publish' })).toBeInTheDocument();
+    expect(dialogPublish()).toBeDisabled();
+  });
+
+  it('opens on Keep editing and gives focus back to the top bar’s Publish when she closes it', async () => {
+    // arrange
+    const user = renderAtScope();
+    await openPublish(user);
+    expect(within(publishDialog()).getByRole('button', { name: 'Keep editing' })).toHaveFocus();
+
+    // act
+    await user.keyboard('{Escape}');
+
+    // assert
+    expect(screen.queryByRole('dialog', { name: 'Publish version 1' })).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Publish' })).toHaveFocus());
   });
 });

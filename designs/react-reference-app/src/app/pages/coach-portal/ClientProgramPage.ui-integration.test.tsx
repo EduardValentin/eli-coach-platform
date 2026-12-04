@@ -275,3 +275,86 @@ describe('ClientProgramPage', () => {
     expect(screen.getByRole('link', { name: 'Back to Jane Doe' })).toBeInTheDocument();
   });
 });
+
+describe('ClientProgramPage at the scope of publishing version 1', () => {
+  const AT_SCOPE = '&pscope=version-one';
+
+  it('heads the page with the published version and no actions, then shows only the plan and the versions', () => {
+    // arrange
+    const query = `&pseed=published&jstage=program-ready${AT_SCOPE}`;
+
+    // act
+    renderPage('c1', query);
+
+    // assert
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Program$/);
+    expect(screen.getByText(/^Version 1 · published \d+ \w+$/)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Open document' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'New version' })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('region').map(region => region.getAttribute('aria-labelledby') && document.getElementById(region.getAttribute('aria-labelledby')!)?.textContent)).toEqual(['Plan', 'Versions']);
+  });
+
+  it('reads the week of the plan and the next check-in form over a timeline that marks the current week and is not a control', () => {
+    // arrange
+    const query = `&pseed=published&jstage=program-ready${AT_SCOPE}`;
+
+    // act
+    renderPage('c1', query);
+
+    // assert
+    const plan = screen.getByRole('region', { name: 'Plan' });
+    expect(within(plan).getAllByRole('term').map(term => term.textContent)).toEqual(['Plan', 'Next check-in form']);
+    expect(within(plan).getByText('Week 1 of 11')).toBeInTheDocument();
+    expect(within(plan).queryByRole('toolbar')).not.toBeInTheDocument();
+    expect(within(plan).queryByRole('button')).not.toBeInTheDocument();
+    expect(within(plan).queryByRole('link')).not.toBeInTheDocument();
+    expect(within(plan).getByText(/^Week 1 of 11, .+, this week$/)).toBeInTheDocument();
+    expect(within(within(plan).getByRole('listitem', { current: 'step' })).getByRole('list', { name: 'Foundation weeks' })).toBeInTheDocument();
+  });
+
+  it('lists version 1 as published with its date and nothing to press', () => {
+    // arrange
+    const query = `&pseed=published&jstage=program-ready${AT_SCOPE}`;
+
+    // act
+    renderPage('c1', query);
+
+    // assert
+    const versions = screen.getByRole('region', { name: 'Versions' });
+    const [row] = within(versions).getAllByRole('listitem');
+    expect(row).toHaveTextContent(/^Version 1Published\d+ \w+$/);
+    expect(within(versions).queryByRole('link')).not.toBeInTheDocument();
+    expect(within(versions).queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('reads the plan as ended with its last day and marks no week once the plan is over', () => {
+    // arrange
+    vi.useFakeTimers({ toFake: ['Date'] });
+    renderPage('c1', `&pseed=published&jstage=program-ready${AT_SCOPE}`);
+    vi.setSystemTime(addMonths(new Date(), 4));
+
+    // act
+    act(() => programs.updateSetup(DEMO_JOURNEY_CALL_ID, { level: 'advanced' }));
+
+    // assert
+    const plan = screen.getByRole('region', { name: 'Plan' });
+    expect(within(plan).getAllByRole('term').map(term => term.textContent)).toEqual(['Plan']);
+    expect(within(plan).getByText(/^Ended \d+ \w+$/)).toBeInTheDocument();
+    expect(within(plan).queryByText(/this week/)).not.toBeInTheDocument();
+    expect(within(plan).queryByRole('listitem', { current: 'step' })).not.toBeInTheDocument();
+  });
+
+  it('points to the draft before the first publication, without actions or versions', () => {
+    // arrange
+    const query = `&pseed=draft&jstage=approved${AT_SCOPE}`;
+
+    // act
+    renderPage('c1', query);
+
+    // assert
+    expect(screen.getByText('No published version yet')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Continue draft' })).toHaveAttribute('href', '/coach/clients/c1/program/draft');
+    expect(screen.getAllByRole('link')).toEqual([screen.getByRole('link', { name: 'Back to Jane Doe' }), screen.getByRole('link', { name: 'Continue draft' })]);
+    expect(screen.queryByRole('region', { name: 'Versions' })).not.toBeInTheDocument();
+  });
+});

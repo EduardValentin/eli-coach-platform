@@ -1,34 +1,87 @@
-import { useRef, useState, type FormEvent, type RefObject } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type FormEvent, type RefObject } from 'react';
 import type { ProgramVersion } from '../../../domain/program';
 import type { BlockingCode, RuleFinding, WarningCode } from '../../../domain/programRules';
 import { ResponsiveSheetDialog, SheetDialogActions, SheetDialogBody, SheetDialogFooter, SheetDialogHeader } from '../../ResponsiveSheetDialog';
-import { Alert } from '../../ui/alert';
+import { Alert, AlertAction } from '../../ui/alert';
 import { Button } from '../../ui/button';
 import { ProgramFindings, type FindingTarget } from './ProgramFindings';
-import type { WriteResult } from './useEditorState';
+import type { DraftSaving } from './useAutosavedDraft';
+import type { PublishResult } from './useEditorState';
 
 type PublishDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   version: ProgramVersion;
-  problems: RuleFinding<BlockingCode>[];
-  warnings: RuleFinding<WarningCode>[];
-  onPublish: () => WriteResult;
+  problems: readonly RuleFinding<BlockingCode>[];
+  warnings: readonly RuleFinding<WarningCode>[];
+  saving: DraftSaving;
+  onPublish: () => Promise<PublishResult>;
   onOpenFinding: (target: FindingTarget) => void;
+  returnFocusTo: RefObject<HTMLElement | null>;
 };
 
-type PublishFormProps = Omit<PublishDialogProps, 'open' | 'version'> & { keepEditing: RefObject<HTMLButtonElement> };
+type Attempt = { kind: 'none' } | { kind: 'publishing' } | { kind: 'failed' } | { kind: 'refused'; refusals: readonly RuleFinding<BlockingCode>[] };
 
+type PublishFormProps = Omit<PublishDialogProps, 'open' | 'returnFocusTo'> & {
+  attempt: Attempt;
+  onAttempt: (attempt: Attempt) => void;
+  keepEditing: RefObject<HTMLButtonElement>;
+};
+
+const NO_ATTEMPT: Attempt = { kind: 'none' };
 const PUBLISH_DESCRIPTION = 'The client sees this version as soon as you publish it.';
 const NOT_PUBLISHED_MESSAGE = 'Publishing didn’t go through. Your draft is unchanged, so try again.';
+const NOT_SAVED_MESSAGE = 'Your latest changes aren’t saved yet, so this version can’t be published. Saving keeps trying.';
 
-function PublishForm({ onOpenChange, problems, warnings, onPublish, onOpenFinding, keepEditing }: PublishFormProps) {
-  const [failed, setFailed] = useState(false);
-  const blocked = problems.length > 0;
+function refusalsOf(attempt: Attempt, problems: readonly RuleFinding<BlockingCode>[]): readonly RuleFinding<BlockingCode>[] {
+  return attempt.kind === 'refused' ? attempt.refusals : problems;
+}
 
-  function submit(event: FormEvent) {
+/** Once her changes are saved this alert goes; focus inside it would be lost with it, so it moves to "Keep editing" first. */
+function NotSavedAlert({ saving, keepEditing }: { saving: DraftSaving; keepEditing: RefObject<HTMLButtonElement> }) {
+  const id = useId();
+  useLayoutEffect(
+    () => () => {
+      if (document.getElementById(id)?.contains(document.activeElement)) keepEditing.current?.focus();
+    },
+    [id, keepEditing],
+  );
+  return (
+    <Alert
+      id={id}
+      data-parity="publish-not-saved"
+      action={
+        <AlertAction aria-disabled={saving.retrying || undefined} onClick={saving.retrying ? undefined : saving.retryNow} className="aria-disabled:opacity-100">
+          {saving.retrying ? 'Trying again…' : 'Try again now'}
+        </AlertAction>
+      }
+    >
+      {NOT_SAVED_MESSAGE}
+    </Alert>
+  );
+}
+
+function pendingLabel(attempt: Attempt, saving: DraftSaving): string | null {
+  if (saving.state === 'saving') return 'Saving…';
+  return attempt.kind === 'publishing' ? 'Publishing…' : null;
+}
+
+function PublishForm({ onOpenChange, version, problems, warnings, saving, onPublish, onOpenFinding, attempt, onAttempt, keepEditing }: PublishFormProps) {
+  const refusals = refusalsOf(attempt, problems);
+  const refusing = refusals.length > 0;
+  const notSaved = saving.failing;
+  // Refusals win (owner, 4 December 2026): while one is listed the button reads Publish, unavailable, whatever the saving state.
+  const pending = refusing || notSaved ? null : pendingLabel(attempt, saving);
+  const shownWarnings = refusing ? [] : warnings;
+  const hasBody = refusing || notSaved || attempt.kind === 'failed' || shownWarnings.length > 0;
+
+  async function submit(event: FormEvent) {
     event.preventDefault();
-    setFailed(onPublish() === 'failed');
+    onAttempt({ kind: 'publishing' });
+    const result = await onPublish();
+    if (result.kind === 'failed') onAttempt({ kind: 'failed' });
+    else if (result.kind === 'refused') onAttempt({ kind: 'refused', refusals: result.refusals });
+    else onAttempt(NO_ATTEMPT);
   }
 
   function openFinding(target: FindingTarget) {
@@ -37,19 +90,21 @@ function PublishForm({ onOpenChange, problems, warnings, onPublish, onOpenFindin
   }
 
   return (
-    <form noValidate onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
-      {(blocked || warnings.length > 0 || failed) && (
+    <form noValidate onSubmit={event => void submit(event)} className="flex min-h-0 flex-1 flex-col">
+      {hasBody && (
         <SheetDialogBody>
           <div className="grid gap-6">
-            {failed && <Alert>{NOT_PUBLISHED_MESSAGE}</Alert>}
-            <ProgramFindings problems={problems} warnings={warnings} onOpen={openFinding} />
+            {attempt.kind === 'failed' && <Alert data-parity="publish-failed">{NOT_PUBLISHED_MESSAGE}</Alert>}
+            {attempt.kind === 'refused' && <Alert data-parity="publish-refused">{`Version ${version.number} wasn’t published. Your draft is unchanged.`}</Alert>}
+            {notSaved && <NotSavedAlert saving={saving} keepEditing={keepEditing} />}
+            <ProgramFindings problems={refusals} warnings={shownWarnings} onOpen={openFinding} />
           </div>
         </SheetDialogBody>
       )}
       <SheetDialogFooter>
         <SheetDialogActions>
-          <Button type="submit" disabled={blocked}>
-            {!blocked && warnings.length > 0 ? 'Publish anyway' : 'Publish'}
+          <Button type="submit" disabled={refusing || notSaved || pending !== null} aria-busy={pending ? true : undefined}>
+            {pending ?? (shownWarnings.length > 0 ? 'Publish anyway' : 'Publish')}
           </Button>
           <Button ref={keepEditing} type="button" variant="ghost" onClick={() => onOpenChange(false)}>
             Keep editing
@@ -60,14 +115,20 @@ function PublishForm({ onOpenChange, problems, warnings, onPublish, onOpenFindin
   );
 }
 
-export function PublishDialog({ open, version, ...form }: PublishDialogProps) {
-  const title = `Publish version ${version.number}`;
-  const description = form.problems.length > 0 ? undefined : PUBLISH_DESCRIPTION;
+export function PublishDialog({ open, returnFocusTo, ...form }: PublishDialogProps) {
+  const [attempt, setAttempt] = useState<Attempt>(NO_ATTEMPT);
+  const [shownOpen, setShownOpen] = useState(open);
+  if (shownOpen !== open) {
+    setShownOpen(open);
+    if (open) setAttempt(NO_ATTEMPT);
+  }
+  const title = `Publish version ${form.version.number}`;
+  const description = refusalsOf(attempt, form.problems).length > 0 ? undefined : PUBLISH_DESCRIPTION;
   const keepEditing = useRef<HTMLButtonElement>(null);
   return (
-    <ResponsiveSheetDialog open={open} onOpenChange={form.onOpenChange} title={title} description={description} initialFocus={keepEditing}>
+    <ResponsiveSheetDialog open={open} onOpenChange={form.onOpenChange} title={title} description={description} initialFocus={keepEditing} returnFocusTo={returnFocusTo}>
       <SheetDialogHeader title={title} description={description} />
-      {open && <PublishForm {...form} keepEditing={keepEditing} />}
+      {open && <PublishForm {...form} attempt={attempt} onAttempt={setAttempt} keepEditing={keepEditing} />}
     </ResponsiveSheetDialog>
   );
 }

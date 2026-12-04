@@ -192,6 +192,66 @@ describe('PlanTimeline', () => {
     expect(screen.getByText('7 Sep–4 Oct')).toBeInTheDocument();
   });
 
+  it('marks the week she is in and its block on a static timeline that asks for it, reading Now in place of the date', () => {
+    // arrange
+    const today = addDays(dayOne, 30);
+
+    // act
+    render(<PlanTimeline blocks={blocks} dayOne={dayOne} preferredWeekday="mon" today={today} weekAction={{ kind: 'none', currentWeek: 'marked' }} />);
+
+    // assert
+    const current = within(screen.getByRole('list', { name: 'Plan blocks' })).getAllByRole('listitem', { current: 'step' });
+    expect(current).toHaveLength(1);
+    expect(within(current[0]).getByRole('list', { name: 'Hypertrophy weeks' })).toBeInTheDocument();
+    const nowWeek = within(current[0]).getAllByRole('listitem')[0];
+    expect(within(nowWeek).getByText('Week 5 of 11, 5 Oct to 11 Oct, Hypertrophy block, week 1 of 6, check-in form Mon 5 Oct, this week')).toBeInTheDocument();
+    expect(within(nowWeek).getByText('Now')).toBeInTheDocument();
+    expect(within(nowWeek).queryByText('5 Oct')).not.toBeInTheDocument();
+    expect(screen.getAllByText('Now')).toHaveLength(1);
+    expect(screen.getAllByText(/, this week$/)).toHaveLength(1);
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+  });
+
+  it('draws the check-in dot of the current week in the cell’s own ink', () => {
+    // arrange
+    const today = addDays(dayOne, 30);
+
+    // act
+    render(<PlanTimeline blocks={blocks} dayOne={dayOne} preferredWeekday="mon" today={today} weekAction={{ kind: 'none', currentWeek: 'marked' }} />);
+
+    // assert
+    const [nowWeek, laterWeek] = within(screen.getByRole('list', { name: 'Hypertrophy weeks' })).getAllByRole('listitem');
+    expect(nowWeek.querySelector('[data-parity="plan-week-check-in"]')).toHaveClass('bg-current');
+    expect(within(screen.getByRole('list', { name: 'Hypertrophy weeks' })).getAllByRole('listitem')[2].querySelector('[data-parity="plan-week-check-in"]')).toHaveClass('bg-check-in-marker');
+    expect(laterWeek.querySelector('[data-parity="plan-week-check-in"]')).toBeNull();
+  });
+
+  it('reads the number over Now on the dated week the builder marks as current', () => {
+    // arrange
+    const today = addDays(dayOne, 30);
+
+    // act
+    render(<PlanTimeline blocks={blocks} dayOne={dayOne} preferredWeekday="mon" today={today} weekAction={{ kind: 'open-block', onOpen: vi.fn() }} />);
+
+    // assert
+    const nowWeek = screen.getByRole('button', { name: /^Week 5 of 11,.*this week, open block$/ });
+    expect(within(nowWeek).getByText('Now')).toHaveAttribute('data-parity', 'plan-week-now');
+    expect(within(nowWeek).queryByText('5 Oct')).not.toBeInTheDocument();
+  });
+
+  it('marks no week on a static timeline once the plan has ended', () => {
+    // arrange
+    const today = addDays(dayOne, 120);
+
+    // act
+    render(<PlanTimeline blocks={blocks} dayOne={dayOne} preferredWeekday="mon" today={today} weekAction={{ kind: 'none', currentWeek: 'marked' }} />);
+
+    // assert
+    expect(within(screen.getByRole('list', { name: 'Plan blocks' })).queryAllByRole('listitem', { current: 'step' })).toEqual([]);
+    expect(screen.queryByText(/this week|Now/)).not.toBeInTheDocument();
+  });
+
   it('dates every week of a static timeline by its start and names the check-in weekday in the key', () => {
     // arrange
     const today = addDays(dayOne, 30);
