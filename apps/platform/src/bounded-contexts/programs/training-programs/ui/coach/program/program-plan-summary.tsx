@@ -1,9 +1,5 @@
-import {
-  cn,
-  LABEL_CLASS,
-  useCalendarDayTimeZone,
-  WIDGET_TITLE_CLASS,
-} from "~/shared/design-system/lib";
+import { useCalendarDayTimeZone } from "~/shared/design-system/lib";
+import { Reading } from "~/shared/design-system/portal";
 import type { ReactNode } from "react";
 
 import {
@@ -19,37 +15,9 @@ import {
 } from "./calendar-days";
 import { DatedPlanTimeline } from "./dated-plan-timeline";
 
-type PlanSummaryReadingProps = {
-  label: string;
-  value: string;
-  detail: string | null;
-  valueParity: string;
-};
+type PlanReading = { value: string; detail: string | null };
 
-export function PlanSummaryReading({
-  label,
-  value,
-  detail,
-  valueParity,
-}: PlanSummaryReadingProps) {
-  return (
-    <div>
-      <dt className={LABEL_CLASS}>{label}</dt>
-      <dd className={cn("mt-1", WIDGET_TITLE_CLASS)} data-parity={valueParity}>
-        {value}
-      </dd>
-      {detail !== null && (
-        <dd className="mt-0.5 text-sm text-text-secondary tabular-nums">
-          {detail}
-        </dd>
-      )}
-    </div>
-  );
-}
-
-type Reading = { value: string; detail: string | null };
-
-function planReading(calendar: PlanCalendar, today: CalendarDay): Reading {
+function planReading(calendar: PlanCalendar, today: CalendarDay): PlanReading {
   const position = calendar.positionOn(today);
   const ends = `ends ${longDayMonthText(calendar.lastDay())}`;
 
@@ -81,7 +49,7 @@ function inDaysText(days: number): string {
 function checkInReading(
   calendar: PlanCalendar,
   today: CalendarDay,
-): Reading | null {
+): PlanReading | null {
   if (calendar.positionOn(today).status !== "in-plan") return null;
   const formDay = calendar.nextFormDayOnOrAfter(today);
 
@@ -109,13 +77,17 @@ export function ProgramPlanSummary({ plan, reading }: ProgramPlanSummaryProps) {
       <div className="grid grid-cols-1 gap-6">
         <div className="grid grid-cols-1 gap-6">
           <dl className="grid grid-cols-2 content-start gap-x-6 gap-y-4 @3xl:flex @3xl:gap-x-10">
-            <PlanSummaryReading
+            <Reading
+              as="dl-item"
+              size="md"
               label="Plan"
               valueParity="plan-week-reading"
               {...weekReading}
             />
             {formDayReading && (
-              <PlanSummaryReading
+              <Reading
+                as="dl-item"
+                size="md"
                 label="Next check-in form"
                 valueParity="plan-check-in-reading"
                 {...formDayReading}

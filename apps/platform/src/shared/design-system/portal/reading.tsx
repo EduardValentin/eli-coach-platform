@@ -1,14 +1,25 @@
 import type { ReactNode } from "react";
 
 import { cn } from "../lib/cn";
-import { LABEL_CLASS, VALUE_CLASS, VALUE_LG_CLASS } from "../lib/typography";
+import {
+  LABEL_CLASS,
+  VALUE_CLASS,
+  VALUE_LG_CLASS,
+  WIDGET_TITLE_CLASS,
+} from "../lib/typography";
 
-type ReadingSize = "default" | "lg";
+type ReadingSize = "default" | "md" | "lg";
 
 const VALUE_CLASS_BY_SIZE: Record<ReadingSize, string> = {
   default: VALUE_CLASS,
+  md: WIDGET_TITLE_CLASS,
   lg: cn(VALUE_LG_CLASS, "tabular-nums"),
 };
+
+const UNIT_CLASS_BY_SIZE = {
+  md: "ml-1 text-sm font-normal text-text-secondary",
+  lg: "ml-1 text-sm font-medium tracking-normal text-text-secondary",
+} as const;
 
 type ReadingContent = {
   label: ReactNode;
@@ -23,9 +34,9 @@ type ReadingContent = {
 
 type DefaultReading = ReadingContent & { size?: "default"; unit?: never };
 
-type LargeReading = ReadingContent & { size: "lg"; unit?: string };
+type UnitReading = ReadingContent & { size: "md" | "lg"; unit?: string };
 
-type ReadingProps = DefaultReading | LargeReading;
+type ReadingProps = DefaultReading | UnitReading;
 
 export function Reading({
   label,
@@ -57,15 +68,16 @@ export function Reading({
         data-parity={valueParity}
       >
         {value}
-        {unit && (
-          <span className="ml-1 text-sm font-medium tracking-normal text-text-secondary">
-            {unit}
-          </span>
+        {unit && size !== "default" && (
+          <span className={UNIT_CLASS_BY_SIZE[size]}>{unit}</span>
         )}
       </ValueTag>
       {detail != null && (
         <ValueTag
-          className="mt-1 text-xs text-text-secondary"
+          className={cn("text-text-secondary", {
+            "mt-1 text-xs": size !== "md",
+            "mt-0.5 text-sm tabular-nums": size === "md",
+          })}
           data-parity={detailParity}
         >
           {detail}

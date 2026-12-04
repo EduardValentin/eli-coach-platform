@@ -5,9 +5,11 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { Reading } from "~/shared/design-system/portal";
+
 import type { ProgramPlanView } from "~/bounded-contexts/programs/training-programs/public/program-page";
 
-import { PlanSummaryReading, ProgramPlanSummary } from "./program-plan-summary";
+import { ProgramPlanSummary } from "./program-plan-summary";
 
 const PUBLISHED_AT = "2026-12-04T12:00:00.000Z";
 
@@ -159,7 +161,9 @@ describe("the plan summary", () => {
       <ProgramPlanSummary
         plan={PLAN}
         reading={
-          <PlanSummaryReading
+          <Reading
+            as="dl-item"
+            size="md"
             detail="published 4 December"
             label="Version"
             value="Version 1"

@@ -6,6 +6,7 @@ import {
 } from "~/shared/design-system/lib";
 import {
   EmptyState,
+  Reading,
   SettingsBody,
   SettingsSection,
 } from "~/shared/design-system/portal";
@@ -25,7 +26,7 @@ import { possessivePronoun } from "~/bounded-contexts/scheduling/assessment-call
 
 import { filledSessionsText } from "./block-parts";
 import { BlockNumber } from "./block-number";
-import { PlanSummaryReading, ProgramPlanSummary } from "./program-plan-summary";
+import { ProgramPlanSummary } from "./program-plan-summary";
 
 type DraftCard = Extract<ProgramCardView, { state: "draft" }>;
 
@@ -155,7 +156,9 @@ function PublishedSummary({ plan }: { plan: ProgramPlanView }) {
       <ProgramPlanSummary
         plan={plan}
         reading={
-          <PlanSummaryReading
+          <Reading
+            as="dl-item"
+            size="md"
             detail={`published ${formatDayMonth(plan.publishedAt, timeZone)}`}
             label="Version"
             value={`Version ${plan.versionNumber}`}

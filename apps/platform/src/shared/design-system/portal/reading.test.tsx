@@ -170,4 +170,43 @@ describe("Reading", () => {
     // assert
     expect(screen.getAllByRole("definition")).toHaveLength(1);
   });
+
+  it("sets a medium value in the widget-title rung with a small detail line and unit", () => {
+    // arrange
+    // act
+    render(
+      <dl>
+        <Reading
+          as="dl-item"
+          detail="ends 14 June"
+          label="Plan"
+          size="md"
+          unit="wk"
+          value="Week 3 of 8"
+        />
+      </dl>,
+    );
+
+    // assert
+    const [value, detail] = screen.getAllByRole("definition");
+    expect(value).toHaveClass(
+      "mt-1",
+      "text-base",
+      "font-semibold",
+      "text-text-primary",
+    );
+    expect(detail).toHaveClass(
+      "mt-0.5",
+      "text-sm",
+      "tabular-nums",
+      "text-text-secondary",
+    );
+    expect(detail).not.toHaveClass("mt-1", "text-xs");
+    expect(screen.getByText("wk")).toHaveClass(
+      "ml-1",
+      "text-sm",
+      "font-normal",
+      "text-text-secondary",
+    );
+  });
 });
