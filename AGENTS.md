@@ -69,6 +69,7 @@ pnpm test:lighthouse
 - Wall-clock time is a named input: a `ClockPort` port in domain code, `vi.useFakeTimers({ toFake: ["Date"] })` only where code still reads `Date` directly, `await suite.setServerClock(instant)` in integration suites. Only `Date` is controlled. Never arrange time by rewriting rows the application recorded.
 - Frontend unit and UI integration tests live in separate files; UI integration filenames include `ui-integration` and render real components. Frontend API traffic goes through the public request path and MSW. Never stub `fetch`, mock API hooks, or bypass routes.
 - Assert roles, copy, state changes, routes, statuses, redirects, persistence, and public outcomes, never private helpers, logs, or implementation details. Class assertions only on reusable UI primitives whose classes are part of their contract.
+- Avoid full e2e runs. Run the complete e2e specs only for the areas an implementation directly affects (`pnpm test:e2e <spec files>`), and only the critical path for everything else (`pnpm test:e2e:critical`).
 
 ## Public UI and Accessibility
 
