@@ -10,6 +10,8 @@ import { publishedText } from '../../components/coach-portal/program/VersionRead
 import { EmptyState } from '../../components/EmptyState';
 import { PortalPageHeader } from '../../components/PortalPageHeader';
 import { journeyProgramView } from '../../components/program-view/journeyProgramView';
+import { ProgramPlan } from '../../components/program-view/ProgramPlan';
+import { ProgramVersions } from '../../components/program-view/ProgramVersions';
 import { ProgramViewer, type UnwrittenBlock } from '../../components/program-view/ProgramViewer';
 import { ProgramLoadState } from '../../components/program-view/ProgramLoadState';
 import { blocksOf } from '../../components/program-view/programView';
@@ -17,10 +19,12 @@ import { useProgramLookup } from '../../components/program-view/useProgramLookup
 import { useUrlWeekSelection } from '../../components/program-view/weekSelection';
 import { Button } from '../../components/ui/button';
 import { cardVariants } from '../../components/ui/card';
-import { useTraining, type Exercise } from '../../context/TrainingContext';
+import { useAppState } from '../../context/AppContext';
+import { useTraining } from '../../context/TrainingContext';
 import { currentVersion, draftOf, type ProgramVersion } from '../../domain/program';
 import { coachingHasEnded, type ClientJourney } from '../../domain/journey';
 import { useJourneyClient } from '../../hooks/useJourneyClient';
+import { showsLaterStories } from '../../services/programScope';
 import { clientDetailPathForJourney, clientPronouns, journeyClientName } from '../../utils/journeyLabels';
 
 function unwrittenDescription({ name, start }: UnwrittenBlock): string {
@@ -45,6 +49,7 @@ export function ClientProgramPage() {
   const lookup = useProgramLookup(journey?.callId ?? null);
   const { exercises } = useTraining();
   const selection = useUrlWeekSelection();
+  const laterStories = showsLaterStories(useAppState().appState.programScope);
   const client = journey && { name: journeyClientName(journey), path: clientDetailPathForJourney(journey) };
 
   if (lookup.status === 'pending') {
@@ -74,17 +79,19 @@ export function ClientProgramPage() {
         title="Program"
         subtitle={current && [`Version ${current.number}`, publishedText(current)].filter(Boolean).join(' · ')}
         actions={
-          <>
-            {current && (
-              <Button variant="outline" size="md" asChild>
-                <Link to={documentPath(current)}>
-                  <FileText aria-hidden="true" />
-                  Open document
-                </Link>
-              </Button>
-            )}
-            {current && <NextVersionAction journey={journey} program={program} size="md" />}
-          </>
+          laterStories && (
+            <>
+              {current && (
+                <Button variant="outline" size="md" asChild>
+                  <Link to={documentPath(current)}>
+                    <FileText aria-hidden="true" />
+                    Open document
+                  </Link>
+                </Button>
+              )}
+              {current && <NextVersionAction journey={journey} program={program} size="md" />}
+            </>
+          )
         }
       />
       {!view && (
@@ -97,7 +104,13 @@ export function ClientProgramPage() {
           />
         </div>
       )}
-      {view && (
+      {view && !laterStories && (
+        <div className="grid grid-cols-1 gap-6 lg:gap-8">
+          <ProgramPlan view={view} voice="coach" weekAction={{ kind: 'none', currentWeek: 'marked' }} />
+          <ProgramVersions versions={program.versions} states="shown" action={() => null} />
+        </div>
+      )}
+      {view && laterStories && (
         <ProgramViewer
           view={view}
           selection={selection}

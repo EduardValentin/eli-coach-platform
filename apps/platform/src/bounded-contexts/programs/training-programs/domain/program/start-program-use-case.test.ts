@@ -211,6 +211,7 @@ function existingProgram(): Program {
     language: "en",
     createdAt: NOW,
     updatedAt: NOW,
+    dayOne: null,
     versions: [],
   });
 }

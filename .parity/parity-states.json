@@ -4841,6 +4841,45 @@
     ],
     "real": []
   },
+  "program-card-published": {
+    "prototype": [
+      {
+        "click": "role=link[name=\"Continue draft\"]"
+      },
+      {
+        "click": "role=button[name=\"Publish\"]"
+      },
+      {
+        "click": "role=dialog[name=\"Publish version 1\"] >> role=button[name=/^Publish/]"
+      },
+      {
+        "click": "role=link[name=\"Back to Jane Doe\"]"
+      }
+    ],
+    "real": []
+  },
+  "program-page-draft": {
+    "prototype": [],
+    "real": []
+  },
+  "program-page-draft-coaching-ended": {
+    "prototype": [],
+    "real": []
+  },
+  "program-page-published": {
+    "prototype": [
+      {
+        "click": "role=link[name=\"Continue draft\"]"
+      },
+      {
+        "click": "role=button[name=\"Publish\"]"
+      },
+      {
+        "click": "role=dialog[name=\"Publish version 1\"] >> role=button[name=/^Publish/]"
+      }
+    ],
+    "real": []
+  },
   "program-card-ready-to-build": {
     "prototype": [],
     "real": []
@@ -7471,5 +7510,438 @@
     {
       "waitFor": "[data-parity=\"footer-sheet\"][style*=\"transform: none\"] [data-parity=\"footer-actions\"][style*=\"opacity: 1\"]"
     }
-  ]
+  ],
+  "builder-publish-held-start-date": {
+    "prototype": [
+      {
+        "use": "builder-opened"
+      },
+      {
+        "click": "[aria-label=\"Open Dev Toggle\"]"
+      },
+      {
+        "click": "role=tab[name=\"Journey\"]"
+      },
+      {
+        "click": "#dev-journey-start-path"
+      },
+      {
+        "click": "role=option[name=\"Waiting out the 14 days\"]"
+      },
+      {
+        "click": "[aria-label=\"Close Dev Settings\"]"
+      },
+      {
+        "hover": "[data-parity-root=\"EditorTopBar\"] >> role=button[name=\"Publish\"]"
+      }
+    ],
+    "real": [
+      {
+        "use": "builder-opened"
+      },
+      {
+        "hover": "[data-parity-root=\"EditorTopBar\"] >> role=button[name=\"Publish\"]"
+      }
+    ]
+  },
+  "builder-publish-held-coaching-ended": {
+    "prototype": [
+      {
+        "use": "builder-opened"
+      },
+      {
+        "click": "[aria-label=\"Open Dev Toggle\"]"
+      },
+      {
+        "click": "role=tab[name=\"Journey\"]"
+      },
+      {
+        "click": "#dev-journey-subscription"
+      },
+      {
+        "click": "role=option[name=\"Ended\"]"
+      },
+      {
+        "click": "[aria-label=\"Close Dev Settings\"]"
+      },
+      {
+        "hover": "[data-parity-root=\"EditorTopBar\"] >> role=button[name=\"Publish\"]"
+      }
+    ],
+    "real": [
+      {
+        "use": "builder-opened"
+      },
+      {
+        "hover": "[data-parity-root=\"EditorTopBar\"] >> role=button[name=\"Publish\"]"
+      }
+    ]
+  },
+  "publish-dialog-open": [
+    {
+      "click": "role=heading[level=1]"
+    },
+    {
+      "click": "[data-parity-root=\"EditorTopBar\"] >> role=button[name=\"Publish\"]"
+    },
+    {
+      "wait": 1000
+    }
+  ],
+  "publish-dialog-saving": [
+    {
+      "click": "role=heading[level=1]"
+    },
+    {
+      "click": "role=combobox[name=\"Level\"]"
+    },
+    {
+      "click": "role=option[name=\"Advanced\"]"
+    },
+    {
+      "click": "[data-parity-root=\"EditorTopBar\"] >> role=button[name=\"Publish\"]"
+    },
+    {
+      "wait": 1000
+    }
+  ],
+  "publish-dialog-not-saved": {
+    "prototype": [
+      {
+        "click": "role=heading[level=1]"
+      },
+      {
+        "click": "[aria-label=\"Open Dev Toggle\"]"
+      },
+      {
+        "click": "role=tab[name=\"Journey\"]"
+      },
+      {
+        "click": "#dev-draft-save"
+      },
+      {
+        "click": "role=option[name=\"Fails (retries until switched back)\"]"
+      },
+      {
+        "click": "[aria-label=\"Close Dev Settings\"]"
+      },
+      {
+        "click": "role=combobox[name=\"Level\"]"
+      },
+      {
+        "click": "role=option[name=\"Advanced\"]"
+      },
+      {
+        "waitFor": "role=alert >> text=Try again now"
+      },
+      {
+        "click": "[data-parity-root=\"EditorTopBar\"] >> role=button[name=\"Publish\"]"
+      },
+      {
+        "wait": 1000
+      }
+    ],
+    "real": [
+      {
+        "click": "role=heading[level=1]"
+      },
+      {
+        "click": "role=combobox[name=\"Level\"]"
+      },
+      {
+        "click": "role=option[name=\"Advanced\"]"
+      },
+      {
+        "waitFor": "role=alert >> text=Try again now"
+      },
+      {
+        "click": "[data-parity-root=\"EditorTopBar\"] >> role=button[name=\"Publish\"]"
+      },
+      {
+        "wait": 1000
+      }
+    ]
+  },
+  "publish-dialog-failed": {
+    "prototype": [
+      {
+        "click": "role=heading[level=1]"
+      },
+      {
+        "click": "[aria-label=\"Open Dev Toggle\"]"
+      },
+      {
+        "click": "role=tab[name=\"Journey\"]"
+      },
+      {
+        "click": "#dev-program-write"
+      },
+      {
+        "click": "role=option[name=\"Fails (create, publish, discard)\"]"
+      },
+      {
+        "click": "[aria-label=\"Close Dev Settings\"]"
+      },
+      {
+        "click": "[data-parity-root=\"EditorTopBar\"] >> role=button[name=\"Publish\"]"
+      },
+      {
+        "click": "role=dialog[name=\"Publish version 1\"] >> role=button[name=/^Publish/]"
+      },
+      {
+        "waitFor": "role=dialog[name=\"Publish version 1\"] >> role=alert"
+      },
+      {
+        "wait": 1000
+      }
+    ],
+    "real": [
+      {
+        "click": "role=heading[level=1]"
+      },
+      {
+        "click": "[data-parity-root=\"EditorTopBar\"] >> role=button[name=\"Publish\"]"
+      },
+      {
+        "click": "role=dialog[name=\"Publish version 1\"] >> role=button[name=/^Publish/]"
+      },
+      {
+        "waitFor": "role=dialog[name=\"Publish version 1\"] >> role=alert"
+      },
+      {
+        "wait": 1000
+      }
+    ]
+  },
+  "publish-dialog-refused-by-server": {
+    "prototype": [
+      {
+        "click": "role=heading[level=1]"
+      },
+      {
+        "click": "[aria-label=\"Open Dev Toggle\"]"
+      },
+      {
+        "click": "role=tab[name=\"Journey\"]"
+      },
+      {
+        "click": "#dev-program-write"
+      },
+      {
+        "click": "role=option[name=\"Refuses the publish (server refusals)\"]"
+      },
+      {
+        "click": "[aria-label=\"Close Dev Settings\"]"
+      },
+      {
+        "click": "[data-parity-root=\"EditorTopBar\"] >> role=button[name=\"Publish\"]"
+      },
+      {
+        "click": "role=dialog[name=\"Publish version 1\"] >> role=button[name=/^Publish/]"
+      },
+      {
+        "waitFor": "role=dialog[name=\"Publish version 1\"] >> role=alert"
+      },
+      {
+        "wait": 1000
+      }
+    ],
+    "real": [
+      {
+        "click": "role=heading[level=1]"
+      },
+      {
+        "click": "[data-parity-root=\"EditorTopBar\"] >> role=button[name=\"Publish\"]"
+      },
+      {
+        "click": "role=dialog[name=\"Publish version 1\"] >> role=button[name=/^Publish/]"
+      },
+      {
+        "waitFor": "role=dialog[name=\"Publish version 1\"] >> role=alert"
+      },
+      {
+        "wait": 1000
+      }
+    ]
+  },
+  "publish-dialog-refusals": [
+    {
+      "use": "builder-opened"
+    },
+    {
+      "click": "[data-parity-root=\"EditorTopBar\"] >> role=button[name=\"Publish\"]"
+    },
+    {
+      "wait": 1000
+    }
+  ],
+  "publish-dialog-refusals-not-saved": [
+    {
+      "use": "builder-save-failed"
+    },
+    {
+      "click": "[data-parity-root=\"EditorTopBar\"] >> role=button[name=\"Publish\"]"
+    },
+    {
+      "wait": 1000
+    }
+  ],
+  "discard-confirmation": [
+    {
+      "use": "builder-opened"
+    },
+    {
+      "click": "role=button[name=\"Draft actions\"]"
+    },
+    {
+      "click": "role=menuitem[name=\"Discard draft\"]"
+    }
+  ],
+  "discard-confirmation-failed": {
+    "prototype": [
+      {
+        "use": "builder-opened"
+      },
+      {
+        "click": "[aria-label=\"Open Dev Toggle\"]"
+      },
+      {
+        "click": "role=tab[name=\"Journey\"]"
+      },
+      {
+        "click": "#dev-program-write"
+      },
+      {
+        "click": "role=option[name=\"Fails (create, publish, discard)\"]"
+      },
+      {
+        "click": "[aria-label=\"Close Dev Settings\"]"
+      },
+      {
+        "click": "role=button[name=\"Draft actions\"]"
+      },
+      {
+        "click": "role=menuitem[name=\"Discard draft\"]"
+      },
+      {
+        "click": "[data-parity-root=\"ConfirmDialog\"] >> role=button[name=\"Discard draft\"]"
+      },
+      {
+        "waitFor": "[data-parity-root=\"ConfirmDialog\"] >> role=alert"
+      }
+    ],
+    "real": [
+      {
+        "use": "builder-opened"
+      },
+      {
+        "click": "role=button[name=\"Draft actions\"]"
+      },
+      {
+        "click": "role=menuitem[name=\"Discard draft\"]"
+      },
+      {
+        "click": "[data-parity-root=\"ConfirmDialog\"] >> role=button[name=\"Discard draft\"]"
+      },
+      {
+        "waitFor": "[data-parity-root=\"ConfirmDialog\"] >> role=alert"
+      }
+    ]
+  },
+  "builder-changed-elsewhere-from-discard": {
+    "prototype": [
+      {
+        "use": "builder-opened"
+      },
+      {
+        "click": "[aria-label=\"Open Dev Toggle\"]"
+      },
+      {
+        "click": "role=tab[name=\"Journey\"]"
+      },
+      {
+        "click": "#dev-program-write"
+      },
+      {
+        "click": "role=option[name=\"Changed elsewhere (publish, discard)\"]"
+      },
+      {
+        "click": "[aria-label=\"Close Dev Settings\"]"
+      },
+      {
+        "click": "role=button[name=\"Draft actions\"]"
+      },
+      {
+        "click": "role=menuitem[name=\"Discard draft\"]"
+      },
+      {
+        "click": "[data-parity-root=\"ConfirmDialog\"] >> role=button[name=\"Discard draft\"]"
+      },
+      {
+        "waitFor": "role=alertdialog"
+      }
+    ],
+    "real": [
+      {
+        "use": "builder-opened"
+      },
+      {
+        "click": "role=button[name=\"Draft actions\"]"
+      },
+      {
+        "click": "role=menuitem[name=\"Discard draft\"]"
+      },
+      {
+        "click": "[data-parity-root=\"ConfirmDialog\"] >> role=button[name=\"Discard draft\"]"
+      },
+      {
+        "waitFor": "role=alertdialog"
+      }
+    ]
+  },
+  "builder-changed-elsewhere-from-publish": {
+    "prototype": [
+      {
+        "click": "role=heading[level=1]"
+      },
+      {
+        "click": "[aria-label=\"Open Dev Toggle\"]"
+      },
+      {
+        "click": "role=tab[name=\"Journey\"]"
+      },
+      {
+        "click": "#dev-program-write"
+      },
+      {
+        "click": "role=option[name=\"Changed elsewhere (publish, discard)\"]"
+      },
+      {
+        "click": "[aria-label=\"Close Dev Settings\"]"
+      },
+      {
+        "click": "[data-parity-root=\"EditorTopBar\"] >> role=button[name=\"Publish\"]"
+      },
+      {
+        "click": "role=dialog[name=\"Publish version 1\"] >> role=button[name=/^Publish/]"
+      },
+      {
+        "waitFor": "role=alertdialog"
+      }
+    ],
+    "real": [
+      {
+        "click": "role=heading[level=1]"
+      },
+      {
+        "click": "[data-parity-root=\"EditorTopBar\"] >> role=button[name=\"Publish\"]"
+      },
+      {
+        "click": "role=dialog[name=\"Publish version 1\"] >> role=button[name=/^Publish/]"
+      },
+      {
+        "waitFor": "role=alertdialog"
+      }
+    ]
+  }
 }

@@ -6,8 +6,14 @@ export type DraftWrite = { program: Program; expectedUpdatedAt: Date };
 
 export type DraftSaveOutcome = "saved" | "changed-elsewhere";
 
+export type DraftPublishOutcome = "published" | "changed-elsewhere";
+
+export type DraftProgramRemoval = "removed" | "not-a-draft";
+
 export interface ProgramStorePort {
   findByClientId(clientId: string): Promise<Program | null>;
   add(program: Program): Promise<ProgramAddition>;
   saveDraft(write: DraftWrite): Promise<DraftSaveOutcome>;
+  publishDraft(write: DraftWrite): Promise<DraftPublishOutcome>;
+  removeDraftProgram(program: Program): Promise<DraftProgramRemoval>;
 }

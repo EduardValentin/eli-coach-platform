@@ -1,3 +1,4 @@
+import type { ClockPort } from "../clock-port";
 import type {
   ClientCoaching,
   ClientCoachingFacts,
@@ -14,6 +15,7 @@ import type { LibraryExercisesPort } from "./library-exercises-port";
 import type { Program } from "./program";
 import { ProgramSetup } from "./program-setup";
 import type { ProgramStorePort } from "./program-store-port";
+import type { ProgramWorkStartPort } from "./program-work-start-port";
 import type { BlockSetup } from "./program-suggestions";
 import type { DraftReading } from "./program-version";
 import type { ClientLevel, ProgramLanguage } from "./vocabulary";
@@ -34,6 +36,8 @@ export type ProgramDraftReading =
       libraryExercises: LibraryExercise[];
       coachingFacts: ClientCoachingFacts | null;
       libraryEquipment: Equipment[];
+      publishOpensAt: Date | null;
+      now: Date;
     };
 
 type ReadProgramDraftUseCaseOptions = {
@@ -42,6 +46,8 @@ type ReadProgramDraftUseCaseOptions = {
   clientCoachingPort: Pick<ClientCoachingPort, "find">;
   libraryExercisesPort: LibraryExercisesPort;
   programStorePort: Pick<ProgramStorePort, "findByClientId">;
+  programWorkStartPort: ProgramWorkStartPort;
+  clockPort: ClockPort;
 };
 
 const UNAPPROVED_COACHING_FACTS: ClientCoachingFacts = {
@@ -67,6 +73,8 @@ export class ReadProgramDraftUseCase {
       clientCoachingPort,
       libraryExercisesPort,
       programStorePort,
+      programWorkStartPort,
+      clockPort,
     } = this.options;
     const client = await clientIdentityPort.find(clientId);
 
@@ -103,6 +111,8 @@ export class ReadProgramDraftUseCase {
       libraryEquipment: LibraryEquipment.coveredBy(
         coachingFacts?.equipment ?? [],
       ),
+      publishOpensAt: await programWorkStartPort.workStartOf(clientId),
+      now: clockPort.now(),
     };
   }
 

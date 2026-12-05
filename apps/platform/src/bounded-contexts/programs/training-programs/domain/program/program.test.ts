@@ -59,10 +59,14 @@ function version(
     content: EMPTY_CONTENT,
     createdAt: NOW,
     updatedAt: NOW,
+    publishedAt: null,
   };
 }
 
-function programWith(versions: ProgramVersionSnapshot[]): Program {
+function programWith(
+  versions: ProgramVersionSnapshot[],
+  dayOne: Date | null = null,
+): Program {
   const snapshot: ProgramSnapshot = {
     id: "program-1",
     clientId: "client-1",
@@ -71,6 +75,7 @@ function programWith(versions: ProgramVersionSnapshot[]): Program {
     language: "en",
     createdAt: NOW,
     updatedAt: NOW,
+    dayOne,
     versions,
   };
 
@@ -113,6 +118,7 @@ describe("Program.started", () => {
       language: "ro",
       createdAt: NOW,
       updatedAt: NOW,
+      dayOne: null,
       versions: [version(1, "draft")],
     });
   });
@@ -495,5 +501,193 @@ describe("Program draftUsage", () => {
 
     // assert
     expect(usage).toBeNull();
+  });
+});
+
+describe("Program publish", () => {
+  it("publishes version 1 at the given instant and sets day 1 to it", () => {
+    // arrange
+    const program = programWith([
+      { ...version(1, "draft"), content: publishableContent() },
+    ]);
+
+    // act
+    const publishing = program.publish(LATER);
+
+    // assert
+    if (publishing.status !== "published") {
+      throw new Error("expected a published program");
+    }
+    expect(publishing.program.toSnapshot()).toMatchObject({
+      createdAt: NOW,
+      updatedAt: LATER,
+      dayOne: LATER,
+      versions: [
+        {
+          number: 1,
+          status: "published",
+          createdAt: NOW,
+          updatedAt: LATER,
+          publishedAt: LATER,
+        },
+      ],
+    });
+    expect(publishing.program.draft()).toBeNull();
+  });
+
+  it("keeps the day 1 the program already has", () => {
+    // arrange
+    const program = programWith(
+      [{ ...version(1, "draft"), content: publishableContent() }],
+      NOW,
+    );
+
+    // act
+    const publishing = program.publish(LATER);
+
+    // assert
+    if (publishing.status !== "published") {
+      throw new Error("expected a published program");
+    }
+    expect(publishing.program.toSnapshot().dayOne).toEqual(NOW);
+  });
+
+  it("answers not-a-draft for a second publish and for a save after publishing", () => {
+    // arrange
+    const publishing = programWith([
+      { ...version(1, "draft"), content: publishableContent() },
+    ]).publish(LATER);
+    if (publishing.status !== "published") {
+      throw new Error("expected a published program");
+    }
+
+    // act
+    const secondPublishing = publishing.program.publish(LATER);
+    const saving = publishing.program.saveDraft({
+      content: publishableContent(),
+      level: "beginner",
+      language: "en",
+      at: LATER,
+    });
+
+    // assert
+    expect(secondPublishing).toEqual({ status: "not-a-draft" });
+    expect(saving).toEqual({ status: "not-a-draft" });
+  });
+
+  it("answers refused with the content refusals and publishes nothing", () => {
+    // arrange
+    const content = suggestedContent();
+    const program = programWith([
+      {
+        ...version(1, "draft"),
+        content: {
+          ...content,
+          plan: { blocks: [...content.plan.blocks].reverse() },
+        },
+      },
+    ]);
+
+    // act
+    const publishing = program.publish(LATER);
+
+    // assert
+    expect(publishing).toEqual({
+      status: "refused",
+      refusals: expect.arrayContaining([
+        { code: "starts-with-deload", blockId: expect.any(String) },
+        { code: "foundation-not-first", blockId: expect.any(String) },
+      ]),
+    });
+    expect(program.draft()?.updatedAt).toEqual(NOW);
+  });
+
+  it("refuses a plan with no blocks", () => {
+    // arrange
+    const program = programWith([version(1, "draft")]);
+
+    // act
+    const publishing = program.publish(LATER);
+
+    // assert
+    expect(publishing).toEqual({
+      status: "refused",
+      refusals: [{ code: "no-blocks" }],
+    });
+  });
+});
+
+describe("Program canDiscardDraft", () => {
+  it("can discard version 1 while it is a draft and the program's only version", () => {
+    // act
+    const discardable = programWith([version(1, "draft")]).canDiscardDraft();
+
+    // assert
+    expect(discardable).toBe(true);
+  });
+
+  it.each([
+    ["a published version 1", [version(1, "published")]],
+    [
+      "a draft of a later version",
+      [version(1, "published"), version(2, "draft")],
+    ],
+    ["no version", []],
+  ])("cannot discard %s", (_case, versions) => {
+    // act
+    const discardable = programWith(versions).canDiscardDraft();
+
+    // assert
+    expect(discardable).toBe(false);
+  });
+});
+
+function publishableContent(): ProgramContent {
+  return withFirstBlock(suggestedContent(), (block) => ({
+    ...block,
+    calendar: {
+      mon: { kind: "rest" },
+      tue: { kind: "rest" },
+      wed: { kind: "rest" },
+      thu: { kind: "rest" },
+      fri: { kind: "rest" },
+      sat: { kind: "rest" },
+      sun: { kind: "rest" },
+    },
+  }));
+}
+
+describe("Program publishedPlan", () => {
+  it("reads the published version's number, its publish time, day 1 and its blocks in plan order", () => {
+    // arrange
+    const content = suggestedContent();
+    const program = programWith(
+      [{ ...version(1, "published"), content, publishedAt: LATER }],
+      LATER,
+    );
+
+    // act
+    const plan = program.publishedPlan();
+
+    // assert
+    expect(plan).toEqual({
+      versionNumber: 1,
+      publishedAt: LATER,
+      dayOne: LATER,
+      blocks: content.plan.blocks.map(({ id, type, weeks }) => ({
+        id,
+        type,
+        weeks,
+      })),
+    });
+    expect(plan?.blocks.length).toBeGreaterThan(0);
+  });
+
+  it("reads nothing while version 1 is still a draft", () => {
+    // act
+    const plan = programWith([version(1, "draft")]).publishedPlan();
+
+    // assert
+    expect(plan).toBeNull();
   });
 });

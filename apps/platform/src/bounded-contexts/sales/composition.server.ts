@@ -2,6 +2,7 @@ import type { MiddlewareFunction } from "react-router";
 
 import type { ApiKeyAccountsFacade } from "~/bounded-contexts/access/public/api-key-accounts-facade";
 import type { CoachingEndedFacade } from "~/bounded-contexts/sales/public/coaching-ended-facade";
+import type { ProgramWorkStartFacade } from "~/bounded-contexts/sales/public/program-work-start-facade";
 
 import { paymentsContext } from "~/bounded-contexts/sales/shared/payments/adapters/inbound/http/context.server";
 import {
@@ -41,7 +42,10 @@ type SalesHandles = Omit<
 };
 
 export type SalesComposition = {
-  facades: { coachingEndedFacade: CoachingEndedFacade };
+  facades: {
+    coachingEndedFacade: CoachingEndedFacade;
+    programWorkStartFacade: ProgramWorkStartFacade;
+  };
   middleware: MiddlewareFunction<Response>;
 };
 

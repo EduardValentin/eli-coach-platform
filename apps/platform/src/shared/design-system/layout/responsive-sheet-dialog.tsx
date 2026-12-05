@@ -11,6 +11,7 @@ import {
 } from "../lib/dialog-frame";
 import { BottomSheet } from "./bottom-sheet";
 import {
+  SheetBodyPresenceProvider,
   SheetCloseContext,
   ShownHeaderContext,
   type SheetClose,
@@ -56,7 +57,7 @@ export function ResponsiveSheetDialog({
   const spokenDescription = shownHeader ? shownHeader.description : description;
   const content = (
     <ShownHeaderContext.Provider value={setShownHeader}>
-      {children}
+      <SheetBodyPresenceProvider>{children}</SheetBodyPresenceProvider>
     </ShownHeaderContext.Provider>
   );
 

@@ -8,10 +8,10 @@ import type { ClientJourney } from '../../../domain/journey';
 import { draftOf, type Block, type BlockType, type Program, type ProgramVersion } from '../../../domain/program';
 import { currentPosition } from '../../../domain/programCalendar';
 import { libraryEquipmentFor, setupFromJourney, type ProgramSetup } from '../../../domain/programOnboarding';
-import { blockingProblems, ruleContextFor, warnings } from '../../../domain/programRules';
+import { blockingProblems, ruleContextFor, warnings, type BlockingCode, type RuleFinding } from '../../../domain/programRules';
 import { versionWithStandardText, versionWithText } from '../../../domain/programTexts';
 import { initialContent, newBlock } from '../../../domain/programSuggestions';
-import { writeProgramThroughServer } from '../../../services/programWriteService';
+import { discardThroughServer, publishThroughServer } from '../../../services/programWriteService';
 import { clientDetailPathForJourney } from '../../../utils/journeyLabels';
 import type { DocumentEditing } from '../../program-view/documentEditing';
 import { modeOfPath, modePath, sectionFromHash, sectionHash, type EditorMode, type EditorSection } from './editorSection';
@@ -19,7 +19,12 @@ import type { BlocksUpdate } from './PlanBlockList';
 import { draftStateOf } from './unpublishableDraft';
 import { useAutosavedDraft } from './useAutosavedDraft';
 
-export type WriteResult = 'written' | 'failed';
+export type PublishResult =
+  | { kind: 'published' }
+  | { kind: 'failed' }
+  | { kind: 'refused'; refusals: readonly RuleFinding<BlockingCode>[] }
+  | { kind: 'changed-elsewhere' };
+export type DiscardResult = 'discarded' | 'failed' | 'changed-elsewhere';
 
 type EditorInput = { journey: ClientJourney; program: Program; draft: ProgramVersion; programPath: string };
 type SettingsPatch = Partial<Pick<Program, 'level' | 'language'>>;
@@ -33,7 +38,7 @@ function defaultSection(draft: ProgramVersion, dayOne: Date | null, today: Date)
 
 export function useEditorState({ journey, program: stored, draft: storedDraft, programPath }: EditorInput) {
   const { discardDraft, publishDraft } = usePrograms();
-  const { program, change, saving, storeShownDraft } = useAutosavedDraft(stored);
+  const { program, change, saving } = useAutosavedDraft(stored);
   const draft = draftOf(program) ?? storedDraft;
   const { exercises } = useTraining();
   const { appState } = useAppState();
@@ -102,29 +107,32 @@ export function useEditorState({ journey, program: stored, draft: storedDraft, p
     reset: target => changeDraft(version => versionWithStandardText(version, target, program.language)),
   };
 
-  function publish(): WriteResult {
-    try {
-      const outcome = writeProgramThroughServer(appState.programWrite, () => {
-        storeShownDraft();
-        return publishDraft(program.callId, new Date());
-      });
-      if (outcome.status !== 'published') return 'failed';
-      toast.success(`Version ${outcome.version.number} published`);
-    } catch {
-      return 'failed';
+  async function publish(): Promise<PublishResult> {
+    const request = { blocks: content.plan.blocks, today: new Date(), publish: () => publishDraft(program.callId, new Date()) };
+    const answer = await publishThroughServer(appState.programWrite, request).catch(() => null);
+    if (!answer) return { kind: 'failed' };
+    if (answer.kind === 'changed-elsewhere') {
+      saving.markChangedElsewhere();
+      return answer;
     }
+    if (answer.kind === 'refused') return answer;
+    const outcome = answer.published;
+    if (outcome.status === 'blocked') return { kind: 'refused', refusals: outcome.problems };
+    if (outcome.status !== 'published') return { kind: 'failed' };
+    toast.success(`Version ${outcome.version.number} published`);
     navigate(programPath);
-    return 'written';
+    return { kind: 'published' };
   }
 
-  function discard(): WriteResult {
-    try {
-      writeProgramThroughServer(appState.programWrite, () => discardDraft(program.callId));
-    } catch {
-      return 'failed';
+  async function discard(): Promise<DiscardResult> {
+    const answer = await discardThroughServer(appState.programWrite, () => discardDraft(program.callId)).catch(() => null);
+    if (!answer) return 'failed';
+    if (answer === 'changed-elsewhere') {
+      saving.markChangedElsewhere();
+      return answer;
     }
     navigate(draft.number === 1 ? clientDetailPathForJourney(journey) : programPath);
-    return 'written';
+    return answer;
   }
 
   return {

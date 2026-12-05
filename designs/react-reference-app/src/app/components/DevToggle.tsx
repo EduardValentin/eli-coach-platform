@@ -76,6 +76,7 @@ import { FOOD_SAVE_OUTCOMES } from '../services/foodService';
 import { RECIPE_SAVE_OUTCOMES } from '../services/recipeService';
 import { PROGRAM_LOAD_OUTCOMES } from '../services/programLoadService';
 import { BUILDER_SESSIONS } from '../services/builderSessions';
+import { PROGRAM_SCOPES } from '../services/programScope';
 import { BUILDER_WEEK_DATES } from '../services/builderWeekDates';
 import { DRAFT_SAVE_OUTCOMES, PROGRAM_WRITE_OUTCOMES } from '../services/programWriteService';
 import { RECIPE_PHOTO_UPLOAD_OUTCOMES } from '../services/recipePhotoService';
@@ -1447,6 +1448,8 @@ export function DevToggle() {
                     <SelectContent className={SELECT_CONTENT_CLASS}>
                       <SelectItem value="works">Works</SelectItem>
                       <SelectItem value="fails">Fails (create, publish, discard)</SelectItem>
+                      <SelectItem value="refuses-publish">Refuses the publish (server refusals)</SelectItem>
+                      <SelectItem value="changed-elsewhere">Changed elsewhere (publish, discard)</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -1514,6 +1517,28 @@ export function DevToggle() {
                     <SelectContent className={SELECT_CONTENT_CLASS}>
                       <SelectItem value="full">Weekly sets and cardio</SelectItem>
                       <SelectItem value="first-week">First week, no cardio (as production)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="dev-program-scope" className={DEV_LABEL_CLASS}>
+                    Program scope
+                  </Label>
+                  <Select
+                    value={appState.programScope}
+                    onValueChange={(value) =>
+                      setAppState({
+                        programScope: optionOrDefault(PROGRAM_SCOPES, value, 'full'),
+                      })
+                    }
+                  >
+                    <SelectTrigger id="dev-program-scope" className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent className={SELECT_CONTENT_CLASS}>
+                      <SelectItem value="full">Full prototype</SelectItem>
+                      <SelectItem value="version-one">Publishing version 1 (as production)</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>

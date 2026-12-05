@@ -40,6 +40,7 @@ export const programsTable = appSchema.table(
     }).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
+    dayOne: timestamp("day_one", { withTimezone: true }),
   },
   (table) => [
     unique(programsConstraints.programPerClient).on(table.clientId),
@@ -69,6 +70,7 @@ export const programVersionsTable = appSchema.table(
     content: jsonb("content").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
+    publishedAt: timestamp("published_at", { withTimezone: true }),
   },
   (table) => [
     primaryKey({ columns: [table.programId, table.number] }),
@@ -83,6 +85,10 @@ export const programVersionsTable = appSchema.table(
     check(
       "program_versions_content_check",
       sql`jsonb_typeof(${table.content}) = 'object'`,
+    ),
+    check(
+      "program_versions_published_at_check",
+      sql`(${table.status} = 'draft') = (${table.publishedAt} is null)`,
     ),
   ],
 );

@@ -13,7 +13,8 @@ import {
   type DraftSummary,
   type ProgramVersionSnapshot,
 } from "./program-version";
-import type { ClientLevel, ProgramLanguage } from "./vocabulary";
+import { PublishRefusals, type PublishRefusal } from "./publish-refusals";
+import type { BlockType, ClientLevel, ProgramLanguage } from "./vocabulary";
 
 export type ProgramSnapshot = {
   id: string;
@@ -23,6 +24,7 @@ export type ProgramSnapshot = {
   language: ProgramLanguage;
   createdAt: Date;
   updatedAt: Date;
+  dayOne: Date | null;
   versions: ProgramVersionSnapshot[];
 };
 
@@ -59,6 +61,18 @@ type DraftChanges = {
   at: Date;
 };
 
+type ProgramPublishing =
+  | { status: "published"; program: Program }
+  | { status: "refused"; refusals: PublishRefusal[] }
+  | { status: "not-a-draft" };
+
+export type PublishedPlan = {
+  versionNumber: number;
+  publishedAt: Date;
+  dayOne: Date;
+  blocks: { id: string; type: BlockType; weeks: number }[];
+};
+
 type DraftSaving =
   | { status: "saved"; program: Program }
   | {
@@ -81,7 +95,16 @@ export class Program {
     const { goal, level, language } = setup.values;
 
     return new Program(
-      { id, clientId, goal, level, language, createdAt: at, updatedAt: at },
+      {
+        id,
+        clientId,
+        goal,
+        level,
+        language,
+        createdAt: at,
+        updatedAt: at,
+        dayOne: null,
+      },
       [ProgramVersion.firstDraft({ content, at })],
     );
   }
@@ -136,6 +159,29 @@ export class Program {
     return this.draftVersion()?.draftReading() ?? null;
   }
 
+  publishedPlan(): PublishedPlan | null {
+    const published = this.versions
+      .map((version) => version.toSnapshot())
+      .filter((version) => version.status === "published")
+      .at(-1);
+    const { dayOne } = this.fields;
+
+    if (!published?.publishedAt || !dayOne) {
+      return null;
+    }
+
+    return {
+      versionNumber: published.number,
+      publishedAt: published.publishedAt,
+      dayOne,
+      blocks: published.content.plan.blocks.map(({ id, type, weeks }) => ({
+        id,
+        type,
+        weeks,
+      })),
+    };
+  }
+
   draftUsage(coachAccountId: string): VersionExerciseUsage | null {
     const draft = this.draft();
 
@@ -173,6 +219,43 @@ export class Program {
         ),
       ),
     };
+  }
+
+  publish(at: Date): ProgramPublishing {
+    const draft = this.draftVersion();
+
+    if (!draft) {
+      return { status: "not-a-draft" };
+    }
+
+    const refusals = PublishRefusals.contentOf(
+      draft.draftReading().content.plan.blocks,
+    );
+
+    if (refusals.length > 0) {
+      return { status: "refused", refusals };
+    }
+
+    return {
+      status: "published",
+      program: new Program(
+        { ...this.fields, dayOne: this.fields.dayOne ?? at, updatedAt: at },
+        this.versions.map((version) =>
+          version === draft ? draft.asPublishedAt(at) : version,
+        ),
+      ),
+    };
+  }
+
+  canDiscardDraft(): boolean {
+    const [first, ...later] = this.versions;
+
+    return (
+      first !== undefined &&
+      first.isFirst &&
+      first.isDraft &&
+      later.length === 0
+    );
   }
 
   toSnapshot(): ProgramSnapshot {

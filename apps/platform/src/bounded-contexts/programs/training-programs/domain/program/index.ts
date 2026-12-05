@@ -2,7 +2,13 @@ export { BlockEditing, type DayChoice } from "./block-editing";
 export { BlockFilling } from "./block-filling";
 export { BlockLoss, type LossChange } from "./block-loss";
 export { BlockWeeks } from "./block-weeks";
+export { CalendarDay } from "./calendar-day";
+export { type CheckInWeekdayPort } from "./check-in-weekday-port";
 export { CoolDownEditing } from "./cool-down-editing";
+export {
+  DiscardProgramDraftUseCase,
+  type DiscardProgramDraftResult,
+} from "./discard-program-draft-use-case";
 export {
   type ClientCoaching,
   type ClientCoachingFacts,
@@ -42,8 +48,9 @@ export {
   type LibraryType,
 } from "./library-selection";
 export { type LibraryTarget } from "./library-target";
+export { PlanCalendar } from "./plan-calendar";
 export { PlanSequence, type SequenceProblem } from "./plan-sequence";
-export { Program } from "./program";
+export { Program, type PublishedPlan } from "./program";
 export {
   ProgramProgression,
   type SetSpec,
@@ -70,6 +77,8 @@ export {
   type ProgramSetupValues,
 } from "./program-setup";
 export {
+  type DraftProgramRemoval,
+  type DraftPublishOutcome,
   type DraftSaveOutcome,
   type ProgramAddition,
   type DraftWrite,
@@ -80,14 +89,25 @@ export {
   type BlockSetup,
   type ProposedBlock,
 } from "./program-suggestions";
+export { PublishRefusals, type PublishRefusal } from "./publish-refusals";
+export {
+  PublishProgramUseCase,
+  type ProgramPublishRefusal,
+  type PublishProgramResult,
+} from "./publish-program-use-case";
 export {
   type DraftSummary,
   type ProgramVersionSnapshot,
 } from "./program-version";
+export { type ProgramWorkStartPort } from "./program-work-start-port";
 export {
   ReadProgramCardUseCase,
   type ProgramCardReading,
 } from "./read-program-card-use-case";
+export {
+  ReadProgramPageUseCase,
+  type ProgramPageReading,
+} from "./read-program-page-use-case";
 export {
   ReadProgramDraftUseCase,
   type ProgramDraftReading,
@@ -138,3 +158,4 @@ export {
   type TrainingDays,
   type Weekday,
 } from "./vocabulary";
+export { type ZonedDaysPort } from "./zoned-days-port";

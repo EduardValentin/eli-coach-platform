@@ -166,6 +166,12 @@ function createHandles() {
     exerciseUsageFacade: {
       recordVersionUsage: vi.fn().mockResolvedValue({ status: "recorded" }),
     },
+    checkInWeekdayFacade: {
+      checkInWeekdayOf: vi.fn().mockResolvedValue({
+        clientId: CLIENT_ID,
+        preferredCheckInWeekday: null,
+      }),
+    },
     clientCoachingFacade: {
       coachingOf: vi.fn().mockResolvedValue(ANA),
       saveEquipment: vi.fn().mockResolvedValue({ status: "saved" }),
@@ -177,6 +183,11 @@ function createHandles() {
       coachingEndedOf: vi
         .fn()
         .mockResolvedValue({ clientId: CLIENT_ID, coachingEnded: false }),
+    },
+    programWorkStartFacade: {
+      programWorkStartOf: vi
+        .fn()
+        .mockResolvedValue({ clientId: CLIENT_ID, workStartsAt: null }),
     },
     clockPort: { now: () => new Date("2026-11-20T09:00:00.000Z") },
     database: createDatabaseWithoutProgramsThatRefusesWrites(),

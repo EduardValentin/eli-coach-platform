@@ -330,6 +330,13 @@ export class CoachClientPage {
     return this.block("Program");
   }
 
+  private get viewProgramLink() {
+    return this.programCard.getByRole("link", {
+      name: "View program",
+      exact: true,
+    });
+  }
+
   private get buildProgramLink() {
     return this.programCard.getByRole("link", {
       name: BUILD_PROGRAM,
@@ -980,6 +987,20 @@ export class CoachClientPage {
         .getByRole("listitem")
         .filter({ hasText: block }),
     ).toContainText(sessions);
+  }
+
+  async expectPublishedProgram(reading: string): Promise<void> {
+    await expect(
+      this.programCard.getByText(reading, { exact: true }),
+    ).toBeVisible();
+    await expect(
+      this.programCard.getByText("Version 1", { exact: true }),
+    ).toBeVisible();
+    await expect(this.viewProgramLink).toBeVisible();
+  }
+
+  async viewProgram(): Promise<void> {
+    await this.viewProgramLink.click();
   }
 
   async expectDraftProgram(draft: DraftProgramCard): Promise<void> {

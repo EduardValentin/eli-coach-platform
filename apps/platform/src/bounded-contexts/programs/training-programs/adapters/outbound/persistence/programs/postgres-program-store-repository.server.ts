@@ -5,6 +5,8 @@ import {
 import { executorOf, inSavepoint } from "~/shared/database/index.server";
 import {
   Program,
+  type DraftProgramRemoval,
+  type DraftPublishOutcome,
   type DraftSaveOutcome,
   type ProgramAddition,
   type DraftWrite,
@@ -110,6 +112,73 @@ export class PostgresProgramStoreRepository implements ProgramStorePort {
       .where(eq(programsTable.id, id));
 
     return "saved";
+  }
+
+  async publishDraft({
+    program,
+    expectedUpdatedAt,
+  }: DraftWrite): Promise<DraftPublishOutcome> {
+    const { id, dayOne, updatedAt, versions } = program.toSnapshot();
+    const published = versions.find(
+      (version) => version.status === "published",
+    );
+
+    if (!published) {
+      throw new Error(
+        "A program without a published version has none to write.",
+      );
+    }
+
+    const publishedVersions = await this.executor
+      .update(programVersionsTable)
+      .set({
+        status: published.status,
+        publishedAt: published.publishedAt,
+        updatedAt: published.updatedAt,
+      })
+      .where(
+        and(
+          eq(programVersionsTable.programId, id),
+          eq(programVersionsTable.number, published.number),
+          eq(programVersionsTable.status, "draft"),
+          eq(programVersionsTable.updatedAt, expectedUpdatedAt),
+        ),
+      )
+      .returning({ number: programVersionsTable.number });
+
+    if (publishedVersions.length === 0) {
+      return "changed-elsewhere";
+    }
+
+    await this.executor
+      .update(programsTable)
+      .set({ dayOne, updatedAt })
+      .where(eq(programsTable.id, id));
+
+    return "published";
+  }
+
+  async removeDraftProgram(program: Program): Promise<DraftProgramRemoval> {
+    const removedDrafts = await this.executor
+      .delete(programVersionsTable)
+      .where(
+        and(
+          eq(programVersionsTable.programId, program.id),
+          eq(programVersionsTable.number, 1),
+          eq(programVersionsTable.status, "draft"),
+        ),
+      )
+      .returning({ number: programVersionsTable.number });
+
+    if (removedDrafts.length === 0) {
+      return "not-a-draft";
+    }
+
+    await this.executor
+      .delete(programsTable)
+      .where(eq(programsTable.id, program.id));
+
+    return "removed";
   }
 
   private versionOf({

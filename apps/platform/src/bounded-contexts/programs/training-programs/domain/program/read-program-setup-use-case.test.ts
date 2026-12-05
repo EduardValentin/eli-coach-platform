@@ -43,6 +43,7 @@ const ANAS_PROGRAM = Program.reconstitute({
   language: "en",
   createdAt: NOW,
   updatedAt: NOW,
+  dayOne: null,
   versions: [],
 });
 

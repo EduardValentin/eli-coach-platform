@@ -2,11 +2,13 @@ import { addDays } from 'date-fns';
 import { describe, expect, it } from 'vitest';
 import type { Exercise } from '../context/TrainingContext';
 import { exercise as fixtureExercise, row as fixtureRow, session as fixtureSession } from '../../test/programFixtures';
-import type { Block, BlockType, CalendarEntry, Row, Session, Slot, Weekday } from './program';
+import type { Block, BlockType, CalendarEntry, CardioSegment, Row, Session, Slot, Weekday } from './program';
 import { cardioPreset, type CardioPresetKind } from './programCardio';
 import {
   blockShorterThanElapsed,
+  blockingMessage,
   blockingProblems,
+  blockingSecondLine,
   ruleContextFor,
   sequenceProblems,
   warningMessage,
@@ -189,7 +191,7 @@ describe('missing-sessions', () => {
     expect(codes(blockingProblems(content(planBlocks), context()))).not.toContain('missing-sessions');
   });
 
-  it('flags a calendar cardio day whose session has no segments', () => {
+  it('leaves a block whose only gap is a cardio day to the cardio refusal', () => {
     // arrange
     const [block] = blocks({ type: 'foundation', weeks: 2, days: { mon: 's1' }, cardio: { wed: 'liss' } });
     const planBlocks = [{ ...block, cardioSessions: block.cardioSessions.map(cardio => ({ ...cardio, segments: [] })) }];
@@ -198,24 +200,161 @@ describe('missing-sessions', () => {
     const found = blockingProblems(content(planBlocks), context());
 
     // assert
-    expect(found).toContainEqual({ code: 'missing-sessions', blockId: 'b1', detail: 'Foundation block 1' });
-  });
-
-  it('passes a cardio day whose session has segments', () => {
-    // arrange
-    const planBlocks = blocks({ type: 'foundation', weeks: 2, days: { mon: 's1' }, cardio: { wed: 'liss' } });
-
-    // act
-    const found = blockingProblems(content(planBlocks), context());
-
-    // assert
-    expect(codes(found)).not.toContain('missing-sessions');
+    expect(found).toEqual([{ code: 'empty-cardio-day', blockId: 'b1', detail: 'Foundation block 1' }]);
   });
 
   it('measures the window from the publish day when day 1 is not set', () => {
     const planBlocks = blocks({ type: 'foundation', weeks: 2, sessions: [emptySession], days: { mon: 's1' } });
     const found = blockingProblems(content(planBlocks), context({ dayOne: null }));
     expect(codes(found)).toContain('missing-sessions');
+  });
+});
+
+describe('empty-cardio-day', () => {
+  const cardioLibrary = [fixtureExercise('bike', { name: 'Bike', type: 'cardio' }), fixtureExercise('burpee', { name: 'Burpee', tags: ['Conditioning'] })];
+  const emptySession = session('s1', [row('')]);
+
+  function withCardio(block: Block, segments: CardioSegment[]): Block {
+    return { ...block, cardioSessions: block.cardioSessions.map(cardio => ({ ...cardio, segments })) };
+  }
+
+  function firstWeeks(spec: Spec = {}): Block {
+    return blocks({ type: 'foundation', weeks: 2, days: { mon: 's1' }, cardio: { wed: 'liss' }, ...spec })[0];
+  }
+
+  it('refuses a needed block whose cardio day has a steady segment naming no exercise', () => {
+    // arrange
+    const block = withCardio(firstWeeks(), [{ id: 'g1', kind: 'steady', exerciseId: '', minutes: 30, intensity: 'easy' }]);
+
+    // act
+    const found = blockingProblems(content([block]), context({ dayOne: null }));
+
+    // assert
+    expect(found).toEqual([{ code: 'empty-cardio-day', blockId: 'b1', detail: 'Foundation block 1' }]);
+  });
+
+  it('refuses a needed block whose cardio day has rounds with no exercise', () => {
+    // arrange
+    const rounds = cardioPreset('hiit', []).segments.find(segment => segment.kind === 'rounds')!;
+    const block = withCardio(firstWeeks(), [rounds]);
+
+    // act
+    const found = blockingProblems(content([block]), context({ dayOne: null }));
+
+    // assert
+    expect(codes(found)).toEqual(['empty-cardio-day']);
+  });
+
+  it('passes a cardio day whose every segment names an exercise', () => {
+    // arrange
+    const block = withCardio(firstWeeks(), cardioPreset('hiit', cardioLibrary).segments);
+
+    // act
+    const found = blockingProblems(content([block]), context({ dayOne: null }));
+
+    // assert
+    expect(found).toEqual([]);
+  });
+
+  it('passes once that day is a session with an exercise or a rest day', () => {
+    // arrange
+    const asSession = blocks({ type: 'foundation', weeks: 2, days: { mon: 's1', wed: 's1' } });
+    const asRest = blocks({ type: 'foundation', weeks: 2, days: { mon: 's1' } });
+
+    // act
+    const found = [blockingProblems(content(asSession), context({ dayOne: null })), blockingProblems(content(asRest), context({ dayOne: null }))];
+
+    // assert
+    expect(found).toEqual([[], []]);
+  });
+
+  it('leaves an empty cardio day in a block that begins in week 4 or later', () => {
+    // arrange
+    const planBlocks = [
+      ...blocks({ type: 'foundation', weeks: 3, days: { mon: 's1' } }),
+      { ...withCardio(firstWeeks({ type: 'hypertrophy' }), []), id: 'b2' },
+    ];
+
+    // act
+    const found = blockingProblems(content(planBlocks), context({ dayOne: null }));
+
+    // assert
+    expect(found).toEqual([]);
+  });
+
+  it('gives a block with an empty session and an empty cardio day both refusals, sessions first', () => {
+    // arrange
+    const block = withCardio(firstWeeks({ sessions: [emptySession] }), []);
+
+    // act
+    const found = blockingProblems(content([block]), context({ dayOne: null }));
+
+    // assert
+    expect(found).toEqual([
+      { code: 'missing-sessions', blockId: 'b1', detail: 'Foundation block 1' },
+      { code: 'empty-cardio-day', blockId: 'b1', detail: 'Foundation block 1' },
+    ]);
+  });
+
+  it('keeps sequence problems first, then the blocks in plan order', () => {
+    // arrange
+    const planBlocks = [
+      withCardio(blocks({ type: 'hypertrophy', weeks: 1, days: { mon: 's1' }, cardio: { wed: 'liss' } })[0], []),
+      { ...blocks({ type: 'foundation', weeks: 1, sessions: [emptySession], days: { mon: 's1' } })[0], id: 'b2' },
+    ];
+
+    // act
+    const found = blockingProblems(content(planBlocks), context({ dayOne: null }));
+
+    // assert
+    expect(found).toEqual([
+      { code: 'foundation-not-first', blockId: 'b2' },
+      { code: 'empty-cardio-day', blockId: 'b1', detail: 'Hypertrophy block 1' },
+      { code: 'missing-sessions', blockId: 'b2', detail: 'Foundation block 2' },
+    ]);
+  });
+
+  it('names the block and says how to clear the day', () => {
+    // arrange
+    const finding = { code: 'empty-cardio-day' as const, blockId: 'b1', detail: 'Foundation block 1' };
+
+    // act
+    const lines = [blockingMessage(finding), blockingSecondLine(finding)];
+
+    // assert
+    expect(lines).toEqual(['Foundation block 1 has an empty cardio day before the next check-in form', 'Make that day a session or a rest day.']);
+  });
+});
+
+describe('no-blocks', () => {
+  it('refuses a plan with no blocks, naming no block', () => {
+    // act
+    const found = blockingProblems(content([]), context({ dayOne: null }));
+
+    // assert
+    expect(found).toEqual([{ code: 'no-blocks' }]);
+  });
+
+  it('says the plan has no blocks and where to add one', () => {
+    // arrange
+    const finding = { code: 'no-blocks' as const };
+
+    // act
+    const lines = [blockingMessage(finding), blockingSecondLine(finding)];
+
+    // assert
+    expect(lines).toEqual(['The plan has no blocks', 'Add a block from the overview.']);
+  });
+
+  it('gives no other refusal a second line', () => {
+    // arrange
+    const finding = { code: 'missing-sessions' as const, blockId: 'b1', detail: 'Foundation block 1' };
+
+    // act
+    const line = blockingSecondLine(finding);
+
+    // assert
+    expect(line).toBeNull();
   });
 });
 

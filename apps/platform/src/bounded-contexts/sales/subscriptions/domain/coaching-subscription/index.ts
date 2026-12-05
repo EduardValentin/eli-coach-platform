@@ -64,6 +64,7 @@ export { PurchasedSubscription } from "./purchased-subscription";
 export { ReadCoachingEndedUseCase } from "./read-coaching-ended-use-case";
 export { ReadCheckoutConfirmationUseCase } from "./read-checkout-confirmation-use-case";
 export { ReadProgramStatusUseCase } from "./read-program-status-use-case";
+export { ReadProgramWorkStartUseCase } from "./read-program-work-start-use-case";
 export { ReadSubscriptionSummaryUseCase } from "./read-subscription-summary-use-case";
 export { ReadClientSubscriptionUseCase } from "./read-client-subscription-use-case";
 export { ReconcileSubscriptionEventUseCase } from "./reconcile-subscription-event-use-case";

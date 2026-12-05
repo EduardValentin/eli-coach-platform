@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { BlockFilling } from "./block-filling";
-import type { ExerciseRow } from "./program-content";
+import { mapCalendar, type ExerciseRow } from "./program-content";
 import { ProgramSuggestions } from "./program-suggestions";
 
 function row(id: string, exerciseId: string): ExerciseRow {
@@ -56,5 +56,68 @@ describe("BlockFilling", () => {
 
     // assert
     expect(count).toBe(1);
+  });
+});
+
+describe("BlockFilling scheduled content", () => {
+  it("finds a session on the weekly calendar that holds no exercise", () => {
+    // arrange
+    const block = fullBodyBlock();
+    const [first, second] = block.sessions;
+    const scheduled = (rows: ExerciseRow[]) => ({
+      ...block,
+      sessions: [{ ...first, rows }, second],
+      calendar: mapCalendar((day) =>
+        day === "mon"
+          ? { kind: "session", sessionId: first.id }
+          : { kind: "rest" },
+      ),
+    });
+
+    // act
+    const found = [
+      BlockFilling.hasScheduledSessionWithoutExercise(
+        scheduled([row("r1", "")]),
+      ),
+      BlockFilling.hasScheduledSessionWithoutExercise(
+        scheduled([row("r1", "squat")]),
+      ),
+    ];
+
+    // assert
+    expect(found).toEqual([true, false]);
+  });
+
+  it("finds a cardio day with no segment or a segment naming no exercise", () => {
+    // arrange
+    const block = fullBodyBlock();
+    const withCardio = (exerciseIds: string[]) => ({
+      ...block,
+      cardioSessions: [
+        {
+          id: "c1",
+          originId: "oc1",
+          name: "Cardio",
+          segments: exerciseIds.map((exerciseId, index) => ({
+            id: `g${index}`,
+            kind: "steady" as const,
+            exerciseId,
+            minutes: 20,
+            intensity: "easy" as const,
+          })),
+        },
+      ],
+      calendar: mapCalendar((day) =>
+        day === "wed" ? { kind: "cardio", cardioId: "c1" } : { kind: "rest" },
+      ),
+    });
+
+    // act
+    const found = [[], [""], ["bike", ""], ["bike"]].map((exerciseIds) =>
+      BlockFilling.hasEmptyCardioDay(withCardio(exerciseIds)),
+    );
+
+    // assert
+    expect(found).toEqual([true, true, true, false]);
   });
 });

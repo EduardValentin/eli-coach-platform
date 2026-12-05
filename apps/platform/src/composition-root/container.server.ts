@@ -163,6 +163,7 @@ export function createPlatformContainer(options: {
     waitlist: environment,
   });
   const programs = composePrograms({
+    checkInWeekdayFacade: clients.facades.checkInWeekdayFacade,
     clientCoachingFacade: clients.facades.clientCoachingFacade,
     clientLookupFacade: clients.facades.clientLookupFacade,
     clockPort: systemClockAdapter,
@@ -170,6 +171,7 @@ export function createPlatformContainer(options: {
     database: database.client,
     exerciseVideosConfig: environment,
     loggerPort: consoleLoggerAdapter,
+    programWorkStartFacade: sales.facades.programWorkStartFacade,
     recipePhotosConfig: environment,
   });
   const platform = composePlatformFeature({

@@ -324,7 +324,7 @@ describe('ProgramEditorPage', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Discard draft' }));
 
     // assert
-    expect(screen.getByText('Program page')).toBeInTheDocument();
+    expect(await screen.findByText('Program page')).toBeInTheDocument();
   });
 
   it('discards a first draft and returns to the client page', async () => {
@@ -339,7 +339,7 @@ describe('ProgramEditorPage', () => {
     );
 
     // assert
-    expect(screen.getByText('Client page')).toBeInTheDocument();
+    expect(await screen.findByText('Client page')).toBeInTheDocument();
   });
 
   it('previews the draft as the client sees it in a dialog', async () => {
@@ -488,8 +488,55 @@ describe('ProgramEditorPage', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Discard draft' }));
 
     // assert
-    expect(within(dialog).getByRole('alert')).toHaveTextContent('The draft wasn’t discarded and nothing changed. Try again.');
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('The draft wasn’t discarded and nothing changed. Try again.');
     expect(screen.queryByText('Program page')).not.toBeInTheDocument();
+  });
+
+  it('says Discarding… on its button while the discard is under way', async () => {
+    // arrange
+    const user = renderProgramEditor('&pseed=draft&jstage=approved&pscope=version-one');
+    await user.click(screen.getByRole('button', { name: 'Draft actions' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Discard draft' }));
+    const dialog = screen.getByRole('dialog', { name: 'Discard this draft?' });
+
+    // act
+    await user.click(within(dialog).getByRole('button', { name: 'Discard draft' }));
+
+    // assert
+    expect(within(dialog).getByRole('button', { name: 'Discarding…' })).toBeDisabled();
+    expect(await screen.findByText('Client page')).toBeInTheDocument();
+  });
+
+  it('gives way to the changed-elsewhere dialog when the server answers a publish as changed elsewhere', async () => {
+    // arrange
+    const user = renderProgramEditor('&pseed=draft&jstage=approved&pscope=version-one&pwrite=changed-elsewhere');
+    await user.click(screen.getByRole('button', { name: 'Publish' }));
+
+    // act
+    await user.click(within(screen.getByRole('dialog', { name: 'Publish version 1' })).getByRole('button', { name: 'Publish' }));
+
+    // assert
+    const changedElsewhere = await screen.findByRole('alertdialog', { name: 'This draft changed elsewhere' });
+    expect(screen.queryByRole('dialog', { name: 'Publish version 1' })).not.toBeInTheDocument();
+    await waitFor(() => expect(within(changedElsewhere).getByRole('button', { name: 'Reload' })).toHaveFocus());
+    expect(screen.queryByText('Program page')).not.toBeInTheDocument();
+  });
+
+  it('hides the parts later stories bring from the top bar at the scope of publishing version 1', async () => {
+    // arrange
+    const user = renderProgramEditor('&pseed=draft&jstage=approved&pscope=version-one');
+
+    // act
+    await user.click(within(rail()).getByRole('button', { name: /^1 Foundation/ }));
+    await user.click(screen.getByRole('combobox', { name: 'Split' }));
+    await user.click(screen.getByRole('option', { name: 'Upper / Lower' }));
+    await user.click(within(screen.getByRole('alertdialog', { name: 'Change the split?' })).getByRole('button', { name: 'Rebuild sessions' }));
+
+    // assert
+    expect(screen.queryByRole('button', { name: 'Preview as client' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /to fix before publishing$/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /worth a look$/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Publish' })).toBeInTheDocument();
   });
 
   it('opens the client preview with focus on its close button', async () => {
@@ -600,6 +647,18 @@ describe('ProgramEditorPage on a phone', () => {
     // assert
     await waitFor(() => expect(screen.getByRole('button', { name: 'Draft actions' })).toHaveFocus());
     expect(screen.queryByRole('dialog', { name: 'Jane Doe' })).not.toBeInTheDocument();
+  });
+
+  it('keeps the preview out of the draft actions at the scope of publishing version 1', async () => {
+    // arrange
+    stubPhoneViewport();
+    const user = renderProgramEditor('&pseed=draft&jstage=approved&pscope=version-one');
+
+    // act
+    await user.click(screen.getByRole('button', { name: 'Draft actions' }));
+
+    // assert
+    expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual(['Client profile', 'Discard draft']);
   });
 
   it('moves the preview and the client profile into the draft actions', async () => {

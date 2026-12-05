@@ -1,9 +1,12 @@
+import type { ClockPort } from "../clock-port";
+import type { CheckInWeekdayPort } from "./check-in-weekday-port";
 import type { ClientCoachingPort } from "./client-coaching-port";
 import type { ClientGender, ClientIdentityPort } from "./client-identity-port";
 import type { CoachingEndedPort } from "./coaching-ended-port";
-import { Program } from "./program";
+import { Program, type PublishedPlan } from "./program";
 import type { ProgramStorePort } from "./program-store-port";
 import type { DraftSummary } from "./program-version";
+import type { Weekday } from "./vocabulary";
 
 type ReadProgramCardCommand = { clientId: string };
 
@@ -17,7 +20,14 @@ export type ProgramCardReading =
       status: "program";
       gender: ClientGender;
       coachingEnded: boolean;
-      draft: DraftSummary | null;
+      draft: DraftSummary;
+    }
+  | {
+      status: "published";
+      gender: ClientGender;
+      plan: PublishedPlan;
+      checkInWeekday: Weekday | null;
+      now: Date;
     };
 
 type ReadProgramCardUseCaseOptions = {
@@ -25,6 +35,8 @@ type ReadProgramCardUseCaseOptions = {
   coachingEndedPort: CoachingEndedPort;
   clientCoachingPort: Pick<ClientCoachingPort, "find">;
   programStorePort: Pick<ProgramStorePort, "findByClientId">;
+  checkInWeekdayPort: CheckInWeekdayPort;
+  clockPort: ClockPort;
 };
 
 export class ReadProgramCardUseCase {
@@ -59,12 +71,11 @@ export class ReadProgramCardUseCase {
 
     switch (eligibility.status) {
       case "has-program":
-        return {
-          status: "program",
+        return this.programReading(eligibility.program, {
+          clientId,
           gender,
           coachingEnded: eligibility.coachingEnded,
-          draft: eligibility.program.draftSummary(),
-        };
+        });
       case "coaching-ended":
         return { status: "coaching-ended", gender };
       case "not-approved":
@@ -72,5 +83,38 @@ export class ReadProgramCardUseCase {
       case "eligible":
         return { status: "ready-to-build", gender };
     }
+  }
+
+  private async programReading(
+    program: Program,
+    her: { clientId: string; gender: ClientGender; coachingEnded: boolean },
+  ): Promise<ProgramCardReading> {
+    const plan = program.publishedPlan();
+
+    if (plan) {
+      return {
+        status: "published",
+        gender: her.gender,
+        plan,
+        checkInWeekday:
+          await this.options.checkInWeekdayPort.preferredWeekdayOf(
+            her.clientId,
+          ),
+        now: this.options.clockPort.now(),
+      };
+    }
+
+    const draft = program.draftSummary();
+
+    if (!draft) {
+      throw new Error("A program holds a draft or a published version.");
+    }
+
+    return {
+      status: "program",
+      gender: her.gender,
+      coachingEnded: her.coachingEnded,
+      draft,
+    };
   }
 }

@@ -12,7 +12,7 @@ import { cn } from '../ui/utils';
 import { BLOCK_RULE, BLOCK_SOFT, BLOCK_SWATCH } from './blockColours';
 import { BlockNumber } from './BlockNumber';
 import { CHECK_IN_DAY_LABEL } from './CheckInDayNote';
-import { CheckInDot } from './CheckInDot';
+import { CheckInDot, type CheckInDotInk } from './CheckInDot';
 import { dateRangeText, spokenRangeText } from './programView';
 import { blockName, weekOfBlockText, weekOfPlanText } from './weekView';
 
@@ -32,7 +32,10 @@ export type TimelineWeekAction =
   | { kind: 'link'; label: string; hrefOf: (weekOfPlan: number) => string }
   | { kind: 'open-block'; onOpen: (blockIndex: number) => void; dates?: BuilderWeekDates }
   | { kind: 'anchor'; hrefOf: (weekOfPlan: number) => string | null }
-  | { kind: 'none' };
+  | { kind: 'none'; currentWeek?: CurrentWeekMark };
+
+/** A plan summary marks the week she is in and its block; a printed program leaves them unmarked, since paper outlives the week. */
+type CurrentWeekMark = 'marked' | 'unmarked';
 
 type InteractiveWeekAction = Extract<TimelineWeekAction, { kind: 'select' | 'link' | 'open-block' }>;
 type StaticWeekAction = Extract<TimelineWeekAction, { kind: 'anchor' | 'none' }>;
@@ -140,57 +143,71 @@ function datedOn(week: TimelineWeek, date: WeekDate): Date | null {
   return date === 'start' ? (week.range?.start ?? null) : week.checkIn;
 }
 
-/** Every row cell keeps its date line, blank or not, so the cells of a row stay one height. */
-function WeekCorner({ week, date }: { week: TimelineWeek; date: WeekDate }) {
+function dotInkOf(marks: ReadonlySet<WeekMark>): CheckInDotInk {
+  return marks.has('now') ? 'current' : 'marker';
+}
+
+/**
+ * Every row cell keeps its date line, blank or not, so the cells of a row stay one height. On a calendar the current week reads Now on that
+ * line, because beside the number it would run under the check-in dot in a narrow cell.
+ */
+function WeekCorner({ week, date, marks }: { week: TimelineWeek; date: WeekDate; marks: ReadonlySet<WeekMark> }) {
   const shown = datedOn(week, date);
+  const readsNow = marks.has('now') && date === 'start';
   return (
     <>
-      {week.checkIn && <CheckInDot className="absolute top-2 right-1.5" />}
-      <span aria-hidden="true" data-parity="plan-week-date" className="text-caption font-medium whitespace-nowrap">
-        {shown ? format(shown, CELL_DATE) : NO_DATE}
-      </span>
+      {week.checkIn && <CheckInDot ink={dotInkOf(marks)} parity="plan-week-check-in" className="absolute top-2 right-1.5" />}
+      {readsNow ? (
+        <span aria-hidden="true" data-parity="plan-week-now" className="text-caption font-medium whitespace-nowrap">
+          Now
+        </span>
+      ) : (
+        <span aria-hidden="true" data-parity="plan-week-date" className="text-caption font-medium whitespace-nowrap">
+          {shown ? format(shown, CELL_DATE) : NO_DATE}
+        </span>
+      )}
     </>
   );
 }
 
 function WeekFace({ week, look, marks }: { week: TimelineWeek; look: CellLook; marks: ReadonlySet<WeekMark> }) {
-  const now = marks.has('now');
+  const nowBesideNumber = marks.has('now') && look.date !== 'start';
   const layout = look.face;
   return (
     <>
       <span aria-hidden="true" data-parity="plan-week-number" className={cn('flex items-baseline font-medium', { 'gap-1.5 text-base': layout === 'row', 'flex-col items-center text-sm leading-none': layout === 'stacked' })}>
         {week.weekOfPlan}
-        {now && <span className={cn('text-xs', { 'mt-1': layout === 'stacked' })}>Now</span>}
+        {nowBesideNumber && <span className={cn('text-xs', { 'mt-1': layout === 'stacked' })}>Now</span>}
       </span>
       {week.checkIn && layout === 'stacked' && (
         <span aria-hidden="true" className="flex items-center">
-          <CheckInDot />
+          <CheckInDot ink={dotInkOf(marks)} parity="plan-week-check-in" />
         </span>
       )}
-      {layout === 'row' && <WeekCorner week={week} date={look.date} />}
+      {layout === 'row' && <WeekCorner week={week} date={look.date} marks={marks} />}
     </>
   );
 }
 
-const NO_MARKS: ReadonlySet<WeekMark> = new Set();
+type StaticWeekCellProps = { week: TimelineWeek; look: CellLook; marks: ReadonlySet<WeekMark>; action: StaticWeekAction };
 
-function StaticWeekCell({ week, look, action }: { week: TimelineWeek; look: CellLook; action: StaticWeekAction }) {
+function StaticWeekCell({ week, look, marks, action }: StaticWeekCellProps) {
   const href = action.kind === 'anchor' ? action.hrefOf(week.weekOfPlan) : null;
   const content = (
     <>
-      <WeekFace week={week} look={look} marks={NO_MARKS} />
-      <span className="sr-only">{spokenWeek(week, NO_MARKS)}</span>
+      <WeekFace week={week} look={look} marks={marks} />
+      <span className="sr-only">{spokenWeek(week, marks)}</span>
     </>
   );
   if (href) {
     return (
-      <a href={href} data-parity="plan-week" className={cn('hit-area hover:border-text-primary', weekCellClass(week, look, NO_MARKS))}>
+      <a href={href} data-parity="plan-week" className={cn('hit-area hover:border-text-primary', weekCellClass(week, look, marks))}>
         {content}
       </a>
     );
   }
   return (
-    <div data-parity="plan-week" className={cn(weekCellClass(week, look, NO_MARKS), { 'bg-surface-subtle text-text-secondary': action.kind === 'anchor' })}>
+    <div data-parity="plan-week" className={cn(weekCellClass(week, look, marks), { 'bg-surface-subtle text-text-secondary': action.kind === 'anchor' })}>
       {content}
     </div>
   );
@@ -337,13 +354,24 @@ function CheckInKey({ weekday }: { weekday: Weekday | null }) {
   const cadence = `${CHECK_IN_DAY_LABEL}, every two weeks`;
   return (
     <p className="flex items-center gap-2 text-sm text-text-secondary">
-      <CheckInDot />
+      <CheckInDot parity="check-in-key-dot" />
       {weekday ? `${cadence}, on ${WEEKDAY_LABELS[weekday]}s` : cadence}
     </p>
   );
 }
 
 const DATED_LOOK: CellLook = { face: 'row', date: 'start' };
+const NO_MARKS: ReadonlySet<WeekMark> = new Set();
+const NOW_MARKS: ReadonlySet<WeekMark> = new Set(['now']);
+
+type NowMark = { week: number | null; block: number | null };
+
+const NOT_NOW: NowMark = { week: null, block: null };
+
+function nowOf({ blocks, dayOne, today }: Pick<PlanTimelineProps, 'blocks' | 'dayOne' | 'today'>): NowMark {
+  const position = currentPosition(blocks, dayOne, today);
+  return position.status === 'in-plan' ? { week: position.weekOfPlan, block: position.blockIndex } : NOT_NOW;
+}
 
 /** The builder's plan dates its weeks from today until day 1 is set, without marking any week as now. */
 function datedFrom({ dayOne, today, weekAction }: Pick<PlanTimelineProps, 'dayOne' | 'today' | 'weekAction'>): Date | null {
@@ -356,6 +384,7 @@ export function PlanTimeline(props: PlanTimelineProps) {
   const { ref, layout } = useTimelineLayout(planWeeks(blocks));
   if (weekAction.kind === 'none' || weekAction.kind === 'anchor') {
     const look = DATED_LOOK;
+    const now = weekAction.kind === 'none' && weekAction.currentWeek === 'marked' ? nowOf(props) : NOT_NOW;
     return (
       <div ref={ref} data-parity="plan-timeline" className="grid gap-3">
         <TimelineBlocks
@@ -363,8 +392,8 @@ export function PlanTimeline(props: PlanTimelineProps) {
           byBlock={byBlock}
           layout={layout}
           look={look}
-          currentBlock={null}
-          renderWeek={week => <StaticWeekCell week={week} look={look} action={weekAction} />}
+          currentBlock={now.block}
+          renderWeek={week => <StaticWeekCell week={week} look={look} marks={week.weekOfPlan === now.week ? NOW_MARKS : NO_MARKS} action={weekAction} />}
         />
         {props.dayOne && <CheckInKey weekday={preferredWeekday} />}
       </div>

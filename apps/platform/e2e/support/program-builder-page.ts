@@ -251,9 +251,9 @@ export class ProgramBuilderPage {
 
   async expectFailedSave(): Promise<void> {
     await expect(this.page.getByRole("alert")).toContainText(
-      "Your latest changes aren’t saved yet.",
+      "A connection or server problem is stopping your latest changes from saving.",
     );
-    await this.expectSaveState("Not saved");
+    await this.expectNoSaveState();
   }
 
   async tryAgainNow(): Promise<void> {
@@ -748,7 +748,7 @@ export class ProgramBuilderPage {
     await expect(button).toBeVisible();
     await expect(button).toHaveAttribute("aria-disabled", "true");
     await expect(button).toBeFocused();
-    await this.expectSaving();
+    await this.expectNoSaveState();
   }
 
   async expectTryAgainNowFocused(): Promise<void> {
@@ -929,5 +929,99 @@ export class ProgramBuilderPage {
     await expect(
       this.week.getByRole("button", { name: /^[A-Z][a-z]+day options$/ }),
     ).toHaveCount(7);
+  }
+
+  private get publishDialog(): Locator {
+    return this.page.getByRole("dialog", { name: /^Publish version \d+$/ });
+  }
+
+  private get discardConfirmation(): Locator {
+    return this.page.getByRole("dialog", { name: "Discard this draft?" });
+  }
+
+  async openStrengthDay(sessionName: string): Promise<void> {
+    const face = this.week.getByRole("button", {
+      name: new RegExp(escapedPattern(sessionName)),
+    });
+    const openName = this.page.getByRole("textbox", { name: "Session name" });
+
+    await expect(async () => {
+      const alreadyOpen =
+        (await openName.isVisible()) &&
+        (await openName.inputValue()) === sessionName;
+
+      if (!alreadyOpen) await face.click();
+      await expect(openName).toHaveValue(sessionName, {
+        timeout: HYDRATION_RETRY_TIMEOUT_MS,
+      });
+    }).toPass();
+  }
+
+  async openPublishDialog(): Promise<void> {
+    await expect(async () => {
+      await this.page
+        .getByRole("button", { name: "Publish", exact: true })
+        .click();
+      await expect(this.publishDialog).toBeVisible({
+        timeout: HYDRATION_RETRY_TIMEOUT_MS,
+      });
+    }).toPass();
+  }
+
+  async expectPublishRefusals(rows: readonly string[]): Promise<void> {
+    await expect(
+      this.publishDialog
+        .getByRole("list", { name: "Before you can publish" })
+        .getByRole("listitem"),
+    ).toContainText([...rows]);
+  }
+
+  async expectNothingRefusingPublish(): Promise<void> {
+    await expect(
+      this.publishDialog.getByText(
+        "The client sees this version as soon as you publish it.",
+      ),
+    ).toBeVisible();
+    await expect(
+      this.publishDialog.getByRole("list", { name: "Before you can publish" }),
+    ).toHaveCount(0);
+    await expect(
+      this.publishDialog.getByRole("button", { name: "Publish", exact: true }),
+    ).toBeEnabled();
+  }
+
+  async followPublishRefusal(row: string, place: string): Promise<void> {
+    await this.publishDialog
+      .getByRole("button", { name: new RegExp(escapedPattern(row)) })
+      .click();
+    await expect(this.publishDialog).toHaveCount(0);
+    await this.expectPlaceHeadingFocused(place);
+  }
+
+  async publish(): Promise<void> {
+    await this.publishDialog
+      .getByRole("button", { name: "Publish", exact: true })
+      .click();
+  }
+
+  async openDiscardConfirmation(): Promise<void> {
+    await this.page.getByRole("button", { name: "Draft actions" }).click();
+    await this.page
+      .getByRole("menuitem", { name: "Discard draft", exact: true })
+      .click();
+    await expect(this.discardConfirmation).toBeVisible();
+  }
+
+  async keepDraft(): Promise<void> {
+    await this.discardConfirmation
+      .getByRole("button", { name: "Keep editing", exact: true })
+      .click();
+    await expect(this.discardConfirmation).toHaveCount(0);
+  }
+
+  async discardDraft(): Promise<void> {
+    await this.discardConfirmation
+      .getByRole("button", { name: "Discard draft", exact: true })
+      .click();
   }
 }

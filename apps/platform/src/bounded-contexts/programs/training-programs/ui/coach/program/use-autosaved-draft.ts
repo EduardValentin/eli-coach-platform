@@ -39,6 +39,9 @@ export type DraftSaving = {
   retryNow: () => void;
   saveNow: () => Promise<SaveResult>;
   reload: () => void;
+  storedUpdatedAt: () => string;
+  markChangedElsewhere: () => void;
+  stopSaving: () => void;
 };
 
 type DraftChange = (draft: BuilderDraft) => BuilderDraft;
@@ -66,7 +69,7 @@ export function useAutosavedDraft(stored: StoredDraft) {
   const expectedUpdatedAt = useRef(stored.updatedAt);
   const edits = useRef({ made: 0, saved: 0 });
   const failingNow = useRef(false);
-  const changedElsewhere = useRef(false);
+  const sendingStopped = useRef(false);
   const queuedSave = useRef<number | null>(null);
   const inFlight = useRef<Promise<SaveResult> | null>(null);
   const left = useRef(false);
@@ -86,6 +89,26 @@ export function useAutosavedDraft(stored: StoredDraft) {
     setFailing(false);
   }
 
+  function stopSending() {
+    sendingStopped.current = true;
+    cancelQueuedSave();
+    stopFailing();
+  }
+
+  // A save, a publish or a discard found the draft changed on the server:
+  // nothing here counts any more until she reloads.
+  function markChangedElsewhere() {
+    stopSending();
+    setState("changed-elsewhere");
+  }
+
+  // The draft is gone or no longer a draft, so nothing more is sent and
+  // leaving asks nothing.
+  function stopSaving() {
+    stopSending();
+    setState("unchanged");
+  }
+
   function show(next: BuilderDraft) {
     latestDraft.current = next;
     setDraft(next);
@@ -93,10 +116,7 @@ export function useAutosavedDraft(stored: StoredDraft) {
 
   function applyAnswer(answer: DraftSaveAnswer, sentAtEdit: number) {
     if (answer.status === "changed-elsewhere") {
-      changedElsewhere.current = true;
-      cancelQueuedSave();
-      stopFailing();
-      setState("changed-elsewhere");
+      markChangedElsewhere();
       return;
     }
     if (answer.status === "not-saved") {
@@ -131,14 +151,14 @@ export function useAutosavedDraft(stored: StoredDraft) {
   async function saveNow(): Promise<SaveResult> {
     cancelQueuedSave();
     while (inFlight.current) await inFlight.current;
-    if (changedElsewhere.current) return "changed-elsewhere";
+    if (sendingStopped.current) return "changed-elsewhere";
     if (edits.current.saved === edits.current.made) return "saved";
 
     return send();
   }
 
   function change(update: DraftChange) {
-    if (changedElsewhere.current) return;
+    if (sendingStopped.current) return;
     show(update(latestDraft.current));
     edits.current.made += 1;
     setState("saving");
@@ -166,7 +186,7 @@ export function useAutosavedDraft(stored: StoredDraft) {
     awaitingReload.current = false;
     expectedUpdatedAt.current = stored.updatedAt;
     edits.current = { made: 0, saved: 0 };
-    changedElsewhere.current = false;
+    sendingStopped.current = false;
     show(draftOf(stored));
     setState("unchanged");
   }, [stored.content, stored.updatedAt]);
@@ -205,6 +225,9 @@ export function useAutosavedDraft(stored: StoredDraft) {
     retryNow: () => void retryNow(),
     saveNow,
     reload,
+    storedUpdatedAt: () => expectedUpdatedAt.current,
+    markChangedElsewhere,
+    stopSaving,
   };
 
   return { draft, change, saving };

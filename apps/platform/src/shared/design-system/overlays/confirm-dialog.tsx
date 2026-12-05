@@ -10,6 +10,7 @@ type ConfirmDialogProps = {
   children?: ReactNode;
   confirmDisabled?: boolean;
   confirmLabel: string;
+  confirmPendingLabel?: string;
   description?: ReactNode;
   details?: ReactNode;
   onConfirm: () => void;
@@ -30,6 +31,7 @@ export function ConfirmDialog({
   children,
   confirmDisabled = false,
   confirmLabel,
+  confirmPendingLabel,
   description,
   details,
   onConfirm,
@@ -56,13 +58,14 @@ export function ConfirmDialog({
               {cancelLabel}
             </Button>
             <Button
+              aria-busy={confirmPendingLabel ? true : undefined}
               data-parity="confirm"
-              disabled={confirmDisabled}
+              disabled={confirmDisabled || confirmPendingLabel !== undefined}
               onClick={onConfirm}
               size="sm"
               variant={CONFIRM_VARIANT[tone]}
             >
-              {confirmLabel}
+              {confirmPendingLabel ?? confirmLabel}
             </Button>
           </>
         }

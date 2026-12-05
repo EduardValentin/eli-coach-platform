@@ -3,9 +3,13 @@ import { describe, expect, it } from "vitest";
 
 import {
   PROGRAM_BUILDER_ROUTE_SEGMENT,
+  PROGRAM_PAGE_ROUTE_SEGMENT,
   PROGRAM_SETUP_ROUTE_SEGMENT,
   programBuilderPath,
+  programDraftDiscardPath,
   programDraftSavePath,
+  programPagePath,
+  programPublicationPath,
   programSetupPath,
   TRAINING_PROGRAMS_API_PATHS,
 } from "./paths";
@@ -46,6 +50,50 @@ describe("training program paths", () => {
 
     // assert
     expect(address).toBe(`/api/coach/clients/${CLIENT_ID}/program/draft`);
+    expect(match?.params.clientId).toBe(CLIENT_ID);
+  });
+
+  it("links the coach to a client's program page, under her page", () => {
+    // arrange
+    const link = programPagePath(CLIENT_ID);
+
+    // act
+    const match = matchPath(`/coach/${PROGRAM_PAGE_ROUTE_SEGMENT}`, link);
+
+    // assert
+    expect(link).toBe(`/coach/clients/${CLIENT_ID}/program`);
+    expect(match?.params.clientId).toBe(CLIENT_ID);
+  });
+
+  it("addresses the publication of a client's draft", () => {
+    // arrange
+    const address = programPublicationPath(CLIENT_ID);
+
+    // act
+    const match = matchPath(
+      TRAINING_PROGRAMS_API_PATHS.programPublication,
+      address,
+    );
+
+    // assert
+    expect(address).toBe(`/api/coach/clients/${CLIENT_ID}/program/publication`);
+    expect(match?.params.clientId).toBe(CLIENT_ID);
+  });
+
+  it("addresses the discard of a client's draft", () => {
+    // arrange
+    const address = programDraftDiscardPath(CLIENT_ID);
+
+    // act
+    const match = matchPath(
+      TRAINING_PROGRAMS_API_PATHS.programDraftDiscard,
+      address,
+    );
+
+    // assert
+    expect(address).toBe(
+      `/api/coach/clients/${CLIENT_ID}/program/draft/discard`,
+    );
     expect(match?.params.clientId).toBe(CLIENT_ID);
   });
 });

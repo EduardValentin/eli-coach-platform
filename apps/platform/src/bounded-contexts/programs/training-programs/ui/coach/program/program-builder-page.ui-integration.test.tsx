@@ -14,7 +14,7 @@ import {
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
-import { createMemoryRouter, RouterProvider } from "react-router";
+import { createMemoryRouter, redirect, RouterProvider } from "react-router";
 import {
   afterAll,
   afterEach,
@@ -28,11 +28,17 @@ import {
 
 import { coachClientPath } from "~/bounded-contexts/clients/public/paths";
 import { exerciseEditorPath } from "~/bounded-contexts/programs/exercise-library/public/paths";
+import { clientAction as discardDraft } from "~/bounded-contexts/programs/training-programs/adapters/inbound/http/coach/program-draft-discard";
+import { clientAction as publishProgram } from "~/bounded-contexts/programs/training-programs/adapters/inbound/http/coach/program-publication";
 import {
   PROGRAM_BUILDER_ROUTE_SEGMENT,
   programBuilderPath,
+  programDraftDiscardPath,
   programDraftSavePath,
+  programPagePath,
+  programPublicationPath,
   programSetupPath,
+  TRAINING_PROGRAMS_API_PATHS,
 } from "~/bounded-contexts/programs/training-programs/public/paths";
 import type { ProgramDraftView } from "~/bounded-contexts/programs/training-programs/public/program-draft";
 import {
@@ -42,6 +48,8 @@ import {
   type BlockSetup,
   type LibraryExercise,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
+import { frameworkModeAction } from "~/composition-root/test-support/framework-mode-action";
+import { Toaster } from "~/shared/design-system/toast";
 
 import ProgramBuilderRoute from "./program-builder-page";
 
@@ -51,6 +59,18 @@ const RETRY_INTERVAL_MS = 15_000;
 const OPENED_AT = "2026-11-23T09:00:00.000Z";
 const FIRST_SAVE_AT = "2026-11-23T09:01:00.000Z";
 const SAVED_ELSEWHERE_AT = "2026-11-23T09:05:00.000Z";
+const TODAY = "2026-12-04T12:00:00.000Z";
+const HER_START = "2026-12-13T08:00:00.000Z";
+const FAILED_SAVE_SENTENCE =
+  "A connection or server problem is stopping your latest changes from saving. They’re still here, and saving keeps trying.";
+const NOT_SAVED_IN_DIALOG =
+  "A connection or server problem is stopping your latest changes from saving, so this version can’t be published yet. Saving keeps trying.";
+const PUBLISH_DESCRIPTION =
+  "The client sees this version as soon as you publish it.";
+const PUBLISH_FAILED =
+  "Publishing didn’t go through. Your draft is unchanged, so try again.";
+const DISCARD_FAILED =
+  "The draft wasn’t discarded and nothing changed. Try again.";
 
 const CLIENT = {
   clientId: CLIENT_ID,
@@ -92,6 +112,8 @@ function draftView(
     libraryExercises: [],
     clientProfile: null,
     libraryEquipment: [],
+    now: OPENED_AT,
+    publishOpensAt: null,
     ...overrides,
   };
 }
@@ -131,19 +153,106 @@ type SaveRequestBody = {
   content: { plan: { blocks: Block[] } };
 };
 
+// The beginner plan with every session holding an exercise and every cardio
+// day naming one, so nothing refuses its publication.
+function filledPlan() {
+  const plan = beginnerPlan();
+
+  return {
+    ...plan,
+    plan: {
+      blocks: plan.plan.blocks.map((block) => ({
+        ...block,
+        sessions: block.sessions.map((session) => ({
+          ...session,
+          rows: [
+            {
+              id: `${session.id}-row`,
+              exerciseId: BARBELL_SQUAT.id,
+              slot: "A" as const,
+              startSets: [],
+              restSeconds: 90,
+              lastSetTechnique: "none" as const,
+              substitutions: [],
+              progression: { kind: "double" as const },
+              cues: "",
+              touched: [],
+            },
+          ],
+        })),
+        cardioSessions: block.cardioSessions.map((cardio) => ({
+          ...cardio,
+          segments: cardio.segments.map((segment) => ({
+            ...segment,
+            exerciseId: "treadmill",
+          })),
+        })),
+      })),
+    },
+  };
+}
+
 const server = setupServer();
 let router: ReturnType<typeof createMemoryRouter>;
 const saveRequests: SaveRequestBody[] = [];
+const requestLog: string[] = [];
 let storedView: ProgramDraftView = draftView();
+let builderRedirect: string | null = null;
 
-function answerSaves(answer: () => Response) {
+function answerSaves(answer: () => Response | Promise<Response>) {
   server.use(
     http.put(`*${programDraftSavePath(CLIENT_ID)}`, async ({ request }) => {
       saveRequests.push((await request.json()) as SaveRequestBody);
+      requestLog.push("save");
 
       return answer();
     }),
   );
+}
+
+type PublishRequestBody = { updatedAt: string; timeZone: string };
+
+const publishRequests: PublishRequestBody[] = [];
+
+function answerPublish(answer: () => Response | Promise<Response>) {
+  server.use(
+    http.post(`*${programPublicationPath(CLIENT_ID)}`, async ({ request }) => {
+      publishRequests.push((await request.json()) as PublishRequestBody);
+      requestLog.push("publish");
+
+      return answer();
+    }),
+  );
+}
+
+function answerDiscard(answer: () => Response | Promise<Response>) {
+  server.use(
+    http.post(`*${programDraftDiscardPath(CLIENT_ID)}`, () => {
+      requestLog.push("discard");
+
+      return answer();
+    }),
+  );
+}
+
+function refused(error: string) {
+  return () => HttpResponse.json({ error }, { status: 409 });
+}
+
+function heldUntil(answer: () => Response) {
+  let release: () => void = () => {};
+  const released = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+
+  return {
+    answer: async () => {
+      await released;
+
+      return answer();
+    },
+    release,
+  };
 }
 
 function savedAt(updatedAt: string) {
@@ -184,7 +293,10 @@ beforeAll(() => {
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   saveRequests.length = 0;
+  publishRequests.length = 0;
+  requestLog.length = 0;
   storedView = draftView();
+  builderRedirect = null;
 });
 
 afterEach(() => {
@@ -452,10 +564,8 @@ describe("saving the draft as she works", () => {
 
     // assert
     const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent(
-      "Your latest changes aren’t saved yet. They’re still here, and saving keeps trying.",
-    );
-    expect(draftLine()).toHaveTextContent("· Not saved");
+    expect(alert).toHaveTextContent(FAILED_SAVE_SENTENCE);
+    expect(draftLine()).toHaveTextContent(/^Jane Doe · v1 draft$/);
     expect(screen.getByRole("combobox", { name: "Level" })).toHaveTextContent(
       "Advanced",
     );
@@ -528,7 +638,53 @@ describe("saving the draft as she works", () => {
 
     // assert
     expect(await screen.findByRole("alert")).toBeInTheDocument();
-    expect(draftLine()).toHaveTextContent("· Not saved");
+    expect(draftLine()).toHaveTextContent(/^Jane Doe · v1 draft$/);
+  });
+
+  it("marks nothing on the draft line while the failed-save alert shows: while trying again, after another failure and after a newer change, then says saved once a save lands", async () => {
+    // arrange
+    answerSaves(failing);
+    const user = await renderBuilder();
+    await chooseLevel(user, "Advanced");
+    await advance(SAVE_DELAY_MS);
+    await screen.findByRole("alert");
+    const retry = heldUntil(failing);
+    answerSaves(retry.answer);
+
+    // act
+    await user.click(screen.getByRole("button", { name: "Try again now" }));
+
+    // assert
+    expect(
+      await screen.findByRole("button", { name: "Trying again…" }),
+    ).toBeInTheDocument();
+    expect(draftLine()).toHaveTextContent(/^Jane Doe · v1 draft$/);
+
+    // act
+    retry.release();
+
+    // assert
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent("Still not saved."),
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent(FAILED_SAVE_SENTENCE);
+    expect(draftLine()).toHaveTextContent(/^Jane Doe · v1 draft$/);
+
+    // act
+    await chooseLanguage(user, "Romanian");
+
+    // assert
+    expect(draftLine()).toHaveTextContent(/^Jane Doe · v1 draft$/);
+
+    // act
+    answerSaves(savedAt(FIRST_SAVE_AT));
+    await advance(SAVE_DELAY_MS);
+
+    // assert
+    await waitFor(() =>
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument(),
+    );
+    expect(draftLine()).toHaveTextContent("Jane Doe · v1 draft · Saved");
   });
 });
 
@@ -1127,6 +1283,752 @@ describe("an exercise's detail in the builder", () => {
   });
 });
 
+describe("publishing version 1 from the top bar", () => {
+  it("opens the dialog on Keep editing, saying the client sees the version, with Publish available when nothing refuses", async () => {
+    // arrange
+    storedView = draftView({ content: filledPlan() });
+    const user = await renderBuilder();
+
+    // act
+    await user.click(topBarPublish());
+
+    // assert
+    const dialog = publishDialog();
+    expect(dialog).toHaveAccessibleDescription(PUBLISH_DESCRIPTION);
+    expect(
+      within(dialog).getByRole("button", { name: "Keep editing" }),
+    ).toHaveFocus();
+    expect(dialogPublish()).toBeEnabled();
+    expect(
+      within(dialog).queryByRole("list", { name: "Before you can publish" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("lists what refuses publishing without the sentence, holds Publish against pointer and keyboard, and opens the refused block with focus on its heading", async () => {
+    // arrange
+    const user = await renderBuilder();
+    await user.click(topBarPublish());
+    const dialog = publishDialog();
+
+    // act
+    await user.click(dialogPublish());
+    await user.keyboard("{Enter}");
+
+    // assert
+    expect(dialog).not.toHaveAccessibleDescription(PUBLISH_DESCRIPTION);
+    expect(dialogPublish()).toBeDisabled();
+    expect(publishRequests).toEqual([]);
+    expect(
+      within(
+        within(dialog).getByRole("list", { name: "Before you can publish" }),
+      )
+        .getAllByRole("listitem")
+        .map((row) => row.textContent),
+    ).toEqual([
+      "Foundation block 1 has sessions without exercises before the next check-in form",
+      "Foundation block 1 has an empty cardio day before the next check-in form Make that day a session or a rest day.",
+    ]);
+
+    // act
+    await user.click(
+      within(dialog).getByRole("button", {
+        name: /^Foundation block 1 has sessions without exercises/,
+      }),
+    );
+
+    // assert
+    await waitFor(() =>
+      expect(
+        screen.getByRole("heading", {
+          level: 1,
+          name: "Block 1 · Foundation",
+        }),
+      ).toHaveFocus(),
+    );
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("holds Publish until her start date, saying when it opens on hover and on keyboard focus, and opens nothing on click, Enter or Space", async () => {
+    // arrange
+    storedView = draftView({
+      content: filledPlan(),
+      now: TODAY,
+      publishOpensAt: HER_START,
+    });
+    const user = await renderBuilder();
+    const publish = topBarPublish();
+
+    // act
+    await user.hover(publish);
+
+    // assert
+    expect(publish).toHaveAttribute("aria-disabled", "true");
+    expect(publish).toHaveAccessibleDescription(
+      "Publishing opens on 13 December",
+    );
+
+    // act
+    await user.unhover(publish);
+    await tabTo(user, publish);
+
+    // assert
+    expect(publish).toHaveAccessibleDescription(
+      "Publishing opens on 13 December",
+    );
+
+    // act
+    await user.keyboard("{Enter}");
+    await user.keyboard(" ");
+    await user.click(publish);
+
+    // assert
+    expect(
+      screen.queryByRole("dialog", { name: "Publish version 1" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("holds Publish from her start day on no longer", async () => {
+    // arrange
+    storedView = draftView({
+      content: filledPlan(),
+      now: "2026-12-13T12:00:00.000Z",
+      publishOpensAt: HER_START,
+    });
+    const user = await renderBuilder();
+
+    // act
+    await user.click(topBarPublish());
+
+    // assert
+    expect(publishDialog()).toBeInTheDocument();
+  });
+
+  it("holds Publish once her coaching has ended, which wins over her start date", async () => {
+    // arrange
+    storedView = draftView({
+      content: filledPlan(),
+      coachingEnded: true,
+      now: TODAY,
+      publishOpensAt: HER_START,
+    });
+    const user = await renderBuilder();
+    const publish = topBarPublish();
+
+    // act
+    await user.hover(publish);
+    await user.click(publish);
+
+    // assert
+    expect(publish).toHaveAttribute("aria-disabled", "true");
+    expect(publish).toHaveAccessibleDescription(
+      "Her coaching has ended, so this draft can’t be published.",
+    );
+    expect(
+      screen.queryByRole("dialog", { name: "Publish version 1" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("says Saving… on Publish while a save is under way and offers Publish once it lands, the dialog still open", async () => {
+    // arrange
+    storedView = draftView({ content: filledPlan() });
+    answerSaves(savedAt(FIRST_SAVE_AT));
+    const user = await renderBuilder();
+    await chooseLevel(user, "Intermediate");
+
+    // act
+    await user.click(topBarPublish());
+
+    // assert
+    const saving = within(publishDialog()).getByRole("button", {
+      name: "Saving…",
+    });
+    expect(saving).toBeDisabled();
+    expect(saving).toHaveAttribute("aria-busy", "true");
+
+    // act
+    await advance(SAVE_DELAY_MS);
+
+    // assert
+    await waitFor(() => expect(dialogPublish()).toBeEnabled());
+    expect(publishDialog()).toBeInTheDocument();
+  });
+
+  it("says the changes are not saved with a way to try again, and offers Publish once the save lands, moving focus from the alert to Keep editing", async () => {
+    // arrange
+    storedView = draftView({ content: filledPlan() });
+    answerSaves(failing);
+    const user = await renderBuilder();
+    await chooseLevel(user, "Intermediate");
+    await advance(SAVE_DELAY_MS);
+    await screen.findByRole("alert");
+    await user.click(topBarPublish());
+    const dialog = publishDialog();
+
+    // assert
+    expect(within(dialog).getByRole("alert")).toHaveTextContent(
+      NOT_SAVED_IN_DIALOG,
+    );
+    expect(dialogPublish()).toBeDisabled();
+
+    // act
+    answerSaves(savedAt(FIRST_SAVE_AT));
+    await user.click(
+      within(dialog).getByRole("button", { name: "Try again now" }),
+    );
+
+    // assert
+    await waitFor(() =>
+      expect(within(dialog).queryByRole("alert")).not.toBeInTheDocument(),
+    );
+    expect(dialogPublish()).toBeEnabled();
+    expect(
+      within(dialog).getByRole("button", { name: "Keep editing" }),
+    ).toHaveFocus();
+  });
+
+  it("keeps Publish reading Publish, held, while a refusal is listed and a save is under way", async () => {
+    // arrange
+    answerSaves(savedAt(FIRST_SAVE_AT));
+    const user = await renderBuilder();
+    await chooseLevel(user, "Intermediate");
+
+    // act
+    await user.click(topBarPublish());
+
+    // assert
+    expect(dialogPublish()).toBeDisabled();
+    expect(dialogPublish()).not.toHaveAttribute("aria-busy");
+    expect(
+      within(publishDialog()).queryByRole("button", { name: "Saving…" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("shows the not-saved alert above the refusals while saves fail, and keeps the refusals once the save lands", async () => {
+    // arrange
+    answerSaves(failing);
+    const user = await renderBuilder();
+    await chooseLevel(user, "Intermediate");
+    await advance(SAVE_DELAY_MS);
+    await screen.findByRole("alert");
+
+    // act
+    await user.click(topBarPublish());
+
+    // assert
+    const dialog = publishDialog();
+    const alert = within(dialog).getByRole("alert");
+    const refusals = within(dialog).getByRole("list", {
+      name: "Before you can publish",
+    });
+    expect(alert).toHaveTextContent(NOT_SAVED_IN_DIALOG);
+    expect(
+      alert.compareDocumentPosition(refusals) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(dialogPublish()).toBeDisabled();
+
+    // act
+    answerSaves(savedAt(FIRST_SAVE_AT));
+    await user.click(
+      within(dialog).getByRole("button", { name: "Try again now" }),
+    );
+
+    // assert
+    await waitFor(() =>
+      expect(within(dialog).queryByRole("alert")).not.toBeInTheDocument(),
+    );
+    expect(
+      within(dialog).getByRole("list", { name: "Before you can publish" }),
+    ).toBeInTheDocument();
+    expect(dialogPublish()).toBeDisabled();
+  });
+
+  it("publishes with the copy's marker and her time zone, says so, and opens the program page without the leave warning", async () => {
+    // arrange
+    storedView = draftView({ content: filledPlan() });
+    answerSaves(savedAt(FIRST_SAVE_AT));
+    answerPublish(() =>
+      HttpResponse.json({
+        status: "published",
+        redirectTo: programPagePath(CLIENT_ID),
+      }),
+    );
+    const user = await renderBuilder();
+    await chooseLevel(user, "Intermediate");
+    await advance(SAVE_DELAY_MS);
+    await waitFor(() => expect(draftLine()).toHaveTextContent("· Saved"));
+    await user.click(topBarPublish());
+
+    // act
+    await user.click(dialogPublish());
+
+    // assert
+    expect(
+      await screen.findByRole("heading", { name: "Program page" }),
+    ).toBeInTheDocument();
+    expect(await screen.findByText("Version 1 published")).toBeInTheDocument();
+    expect(publishRequests).toEqual([
+      {
+        updatedAt: FIRST_SAVE_AT,
+        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      },
+    ]);
+    expect(
+      screen.queryByRole("dialog", { name: "Unsaved changes" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("says Publishing… on Publish while the publication is under way", async () => {
+    // arrange
+    storedView = draftView({ content: filledPlan() });
+    const publication = heldUntil(failing);
+    answerPublish(publication.answer);
+    const user = await renderBuilder();
+    await user.click(topBarPublish());
+
+    // act
+    await user.click(dialogPublish());
+
+    // assert
+    const publishing = await within(publishDialog()).findByRole("button", {
+      name: "Publishing…",
+    });
+    expect(publishing).toBeDisabled();
+    expect(publishing).toHaveAttribute("aria-busy", "true");
+    publication.release();
+    expect(await within(publishDialog()).findByRole("alert")).toHaveTextContent(
+      PUBLISH_FAILED,
+    );
+  });
+
+  it.each([
+    ["a request that does not complete", () => HttpResponse.error()],
+    ["a server failure", failing],
+    [
+      "a request the server could not read",
+      () =>
+        new HttpResponse("The publish request could not be read.", {
+          status: 400,
+        }),
+    ],
+    [
+      "no program",
+      () => HttpResponse.json({ error: "no-program" }, { status: 404 }),
+    ],
+  ])(
+    "keeps the dialog open after %s, saying publishing did not go through, with Publish available again",
+    async (_case, answer) => {
+      // arrange
+      storedView = draftView({ content: filledPlan() });
+      answerPublish(answer);
+      const user = await renderBuilder();
+      await user.click(topBarPublish());
+
+      // act
+      await user.click(dialogPublish());
+
+      // assert
+      expect(
+        await within(publishDialog()).findByRole("alert"),
+      ).toHaveTextContent(PUBLISH_FAILED);
+      expect(dialogPublish()).toBeEnabled();
+      expect(publishDialog()).toHaveAccessibleDescription(PUBLISH_DESCRIPTION);
+    },
+  );
+
+  it("shows the refusals the server returned under what it says happened, and holds Publish until the dialog is closed", async () => {
+    // arrange
+    storedView = draftView({
+      content: filledPlan(),
+      now: TODAY,
+      publishOpensAt: null,
+    });
+    const [foundation] = filledPlan().plan.blocks;
+    answerPublish(() =>
+      HttpResponse.json(
+        {
+          error: "refused",
+          refusals: [
+            { code: "empty-cardio-day", blockId: foundation.id },
+            { code: "start-date-not-reached", opensAt: HER_START },
+            { code: "coaching-ended" },
+          ],
+        },
+        { status: 409 },
+      ),
+    );
+    const user = await renderBuilder();
+    await user.click(topBarPublish());
+
+    // act
+    await user.click(dialogPublish());
+
+    // assert
+    const dialog = publishDialog();
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+      "Version 1 wasn’t published. Your draft is unchanged.",
+    );
+    expect(
+      within(
+        within(dialog).getByRole("list", { name: "Before you can publish" }),
+      )
+        .getAllByRole("listitem")
+        .map((row) => row.textContent),
+    ).toEqual([
+      "Foundation block 1 has an empty cardio day before the next check-in form Make that day a session or a rest day.",
+      "Publishing opens on 13 December",
+      "Her coaching has ended, so this draft can’t be published.",
+    ]);
+    expect(dialog).not.toHaveAccessibleDescription(PUBLISH_DESCRIPTION);
+    expect(dialogPublish()).toBeDisabled();
+
+    // act
+    await user.click(
+      within(dialog).getByRole("button", { name: "Keep editing" }),
+    );
+    await user.click(topBarPublish());
+
+    // assert
+    expect(dialogPublish()).toBeEnabled();
+  });
+
+  it.each(["changed-elsewhere", "not-a-draft"])(
+    "gives way to the changed-elsewhere dialog when the server answers %s, never saying publishing failed",
+    async (error) => {
+      // arrange
+      storedView = draftView({ content: filledPlan() });
+      answerPublish(refused(error));
+      const user = await renderBuilder();
+      await user.click(topBarPublish());
+
+      // act
+      await user.click(dialogPublish());
+
+      // assert
+      const changed = await screen.findByRole("alertdialog", {
+        name: "This draft changed elsewhere",
+      });
+      await waitFor(() =>
+        expect(
+          within(changed).getByRole("button", { name: "Reload" }),
+        ).toHaveFocus(),
+      );
+      expect(
+        screen.queryByRole("dialog", { name: "Publish version 1" }),
+      ).not.toBeInTheDocument();
+      expect(screen.queryByText(PUBLISH_FAILED)).not.toBeInTheDocument();
+      expect(draftLine()).toHaveTextContent("· Changed elsewhere");
+    },
+  );
+
+  it("gives way to the changed-elsewhere dialog when a save under way is refused while it is open", async () => {
+    // arrange
+    storedView = draftView({ content: filledPlan() });
+    answerSaves(refused("changed-elsewhere"));
+    const user = await renderBuilder();
+    await chooseLevel(user, "Intermediate");
+    await user.click(topBarPublish());
+
+    // act
+    await advance(SAVE_DELAY_MS);
+
+    // assert
+    expect(
+      await screen.findByRole("alertdialog", {
+        name: "This draft changed elsewhere",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("dialog", { name: "Publish version 1" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("keeps focus inside, closes on Escape and hands focus back to Publish in the top bar", async () => {
+    // arrange
+    storedView = draftView({ content: filledPlan() });
+    const user = await renderBuilder();
+    await user.click(topBarPublish());
+
+    // act
+    await user.tab();
+    await user.tab();
+    await user.tab();
+
+    // assert
+    expect(publishDialog()).toContainElement(
+      document.activeElement as HTMLElement,
+    );
+
+    // act
+    await user.keyboard("{Escape}");
+
+    // assert
+    await waitFor(() => expect(topBarPublish()).toHaveFocus());
+    expect(
+      screen.queryByRole("dialog", { name: "Publish version 1" }),
+    ).not.toBeInTheDocument();
+  });
+});
+
+describe("discarding the draft", () => {
+  it("offers Discard draft last in the draft actions on a phone, after the client profile", async () => {
+    // arrange
+    stubScreen("phone");
+    const user = await renderBuilder();
+
+    // act
+    await user.click(screen.getByRole("button", { name: "Draft actions" }));
+
+    // assert
+    expect(
+      (await screen.findAllByRole("menuitem")).map((item) => item.textContent),
+    ).toEqual(["Client profile", "Discard draft"]);
+  });
+
+  it("offers Discard draft alone in the draft actions on a wide screen", async () => {
+    // arrange
+    const user = await renderBuilder();
+
+    // act
+    await user.click(screen.getByRole("button", { name: "Draft actions" }));
+
+    // assert
+    expect(
+      (await screen.findAllByRole("menuitem")).map((item) => item.textContent),
+    ).toEqual(["Discard draft"]);
+  });
+
+  it("asks before discarding on Keep editing, sends nothing on Keep editing and hands focus back to the draft actions", async () => {
+    // arrange
+    const user = await renderBuilder();
+
+    // act
+    await openDiscardConfirmation(user);
+
+    // assert
+    const confirmation = discardConfirmation();
+    expect(confirmation).toHaveAccessibleDescription(
+      "Nothing has been published yet, so the whole program is deleted.",
+    );
+    expect(
+      within(confirmation).getByRole("button", { name: "Keep editing" }),
+    ).toHaveFocus();
+
+    // act
+    await user.click(
+      within(confirmation).getByRole("button", { name: "Keep editing" }),
+    );
+
+    // assert
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "Draft actions" }),
+      ).toHaveFocus(),
+    );
+    expect(requestLog).toEqual([]);
+  });
+
+  it("closes on Escape and hands focus back to the draft actions", async () => {
+    // arrange
+    const user = await renderBuilder();
+    await openDiscardConfirmation(user);
+
+    // act
+    await user.keyboard("{Escape}");
+
+    // assert
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "Draft actions" }),
+      ).toHaveFocus(),
+    );
+  });
+
+  it("discards with a change still unsaved: opens her page without the leave warning and sends no save afterwards", async () => {
+    // arrange
+    answerSaves(savedAt(FIRST_SAVE_AT));
+    answerDiscard(() =>
+      HttpResponse.json({
+        status: "discarded",
+        redirectTo: coachClientPath(CLIENT_ID),
+      }),
+    );
+    const user = await renderBuilder();
+    await chooseLevel(user, "Advanced");
+    await openDiscardConfirmation(user);
+
+    // act
+    await user.click(
+      within(discardConfirmation()).getByRole("button", {
+        name: "Discard draft",
+      }),
+    );
+
+    // assert
+    expect(
+      await screen.findByRole("heading", { name: "Client page" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("dialog", { name: "Unsaved changes" }),
+    ).not.toBeInTheDocument();
+    await advance(SAVE_DELAY_MS + RETRY_INTERVAL_MS);
+    expect(requestLog.slice(requestLog.indexOf("discard") + 1)).toEqual([]);
+  });
+
+  it("says Discarding… on its button while the discard is under way", async () => {
+    // arrange
+    const discard = heldUntil(failing);
+    answerDiscard(discard.answer);
+    const user = await renderBuilder();
+    await openDiscardConfirmation(user);
+
+    // act
+    await user.click(
+      within(discardConfirmation()).getByRole("button", {
+        name: "Discard draft",
+      }),
+    );
+
+    // assert
+    const discarding = await within(discardConfirmation()).findByRole(
+      "button",
+      { name: "Discarding…" },
+    );
+    expect(discarding).toBeDisabled();
+    expect(discarding).toHaveAttribute("aria-busy", "true");
+    discard.release();
+    expect(
+      await within(discardConfirmation()).findByRole("alert"),
+    ).toHaveTextContent(DISCARD_FAILED);
+  });
+
+  it.each([
+    ["a request that does not complete", () => HttpResponse.error()],
+    ["a server failure", failing],
+    [
+      "no program",
+      () => HttpResponse.json({ error: "no-program" }, { status: 404 }),
+    ],
+  ])(
+    "keeps the confirmation open after %s, saying nothing changed, with both buttons",
+    async (_case, answer) => {
+      // arrange
+      answerDiscard(answer);
+      const user = await renderBuilder();
+      await openDiscardConfirmation(user);
+
+      // act
+      await user.click(
+        within(discardConfirmation()).getByRole("button", {
+          name: "Discard draft",
+        }),
+      );
+
+      // assert
+      const confirmation = discardConfirmation();
+      expect(await within(confirmation).findByRole("alert")).toHaveTextContent(
+        DISCARD_FAILED,
+      );
+      expect(
+        within(confirmation).getByRole("button", { name: "Discard draft" }),
+      ).toBeEnabled();
+      expect(
+        within(confirmation).getByRole("button", { name: "Keep editing" }),
+      ).toBeEnabled();
+      expect(router.state.location.pathname).toBe(
+        programBuilderPath(CLIENT_ID),
+      );
+    },
+  );
+
+  it("gives way to the changed-elsewhere dialog when version 1 was published on another screen, sending no waiting save, and its Reload opens the program page", async () => {
+    // arrange
+    answerSaves(savedAt(FIRST_SAVE_AT));
+    answerDiscard(refused("not-a-draft"));
+    const user = await renderBuilder();
+    await chooseLevel(user, "Advanced");
+    await openDiscardConfirmation(user);
+    expect(requestLog).toEqual([]);
+
+    // act
+    await user.click(
+      within(discardConfirmation()).getByRole("button", {
+        name: "Discard draft",
+      }),
+    );
+
+    // assert
+    const changed = await screen.findByRole("alertdialog", {
+      name: "This draft changed elsewhere",
+    });
+    await waitFor(() =>
+      expect(
+        within(changed).getByRole("button", { name: "Reload" }),
+      ).toHaveFocus(),
+    );
+    expect(
+      screen.queryByRole("dialog", { name: "Discard this draft?" }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText(DISCARD_FAILED)).not.toBeInTheDocument();
+    await advance(SAVE_DELAY_MS + RETRY_INTERVAL_MS);
+    expect(requestLog).toEqual(["discard"]);
+    expect(router.state.location.pathname).toBe(programBuilderPath(CLIENT_ID));
+
+    // act
+    builderRedirect = programPagePath(CLIENT_ID);
+    await user.click(within(changed).getByRole("button", { name: "Reload" }));
+
+    // assert
+    expect(
+      await screen.findByRole("heading", { name: "Program page" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("dialog", { name: "Unsaved changes" }),
+    ).not.toBeInTheDocument();
+    expect(requestLog).toEqual(["discard"]);
+  });
+});
+
+function topBarPublish(): HTMLElement {
+  return within(screen.getByRole("banner")).getByRole("button", {
+    name: "Publish",
+  });
+}
+
+function publishDialog(): HTMLElement {
+  return screen.getByRole("dialog", { name: "Publish version 1" });
+}
+
+function dialogPublish(): HTMLElement {
+  return within(publishDialog()).getByRole("button", {
+    name: /^Publish|…$/,
+  });
+}
+
+function discardConfirmation(): HTMLElement {
+  return screen.getByRole("dialog", { name: "Discard this draft?" });
+}
+
+async function openDiscardConfirmation(
+  user: ReturnType<typeof userEvent.setup>,
+) {
+  await user.click(screen.getByRole("button", { name: "Draft actions" }));
+  await user.click(
+    await screen.findByRole("menuitem", { name: "Discard draft" }),
+  );
+  await screen.findByRole("dialog", { name: "Discard this draft?" });
+}
+
+async function tabTo(
+  user: ReturnType<typeof userEvent.setup>,
+  target: HTMLElement,
+) {
+  for (let press = 0; press < 30 && document.activeElement !== target;) {
+    press += 1;
+    await user.tab();
+  }
+}
+
 function savedBlocks(request: SaveRequestBody): Block[] {
   return request.content.plan.blocks;
 }
@@ -1205,12 +2107,25 @@ async function renderBuilder(options?: RenderOptions) {
     [
       {
         Component: ProgramBuilderRoute,
-        loader: () => storedView,
+        loader: () =>
+          builderRedirect ? redirect(builderRedirect) : storedView,
         path: `/coach/${PROGRAM_BUILDER_ROUTE_SEGMENT}`,
       },
       {
         Component: () => <h1>Client page</h1>,
         path: "/coach/clients/:clientId",
+      },
+      {
+        Component: () => <h1>Program page</h1>,
+        path: "/coach/clients/:clientId/program",
+      },
+      {
+        action: frameworkModeAction(publishProgram),
+        path: TRAINING_PROGRAMS_API_PATHS.programPublication,
+      },
+      {
+        action: frameworkModeAction(discardDraft),
+        path: TRAINING_PROGRAMS_API_PATHS.programDraftDiscard,
       },
       {
         Component: () => <h1>Exercise page</h1>,
@@ -1220,7 +2135,13 @@ async function renderBuilder(options?: RenderOptions) {
     { initialEntries: [programBuilderPath(CLIENT_ID)] },
   );
 
-  render(<RouterProvider router={router} />, options);
+  render(
+    <>
+      <RouterProvider router={router} />
+      <Toaster />
+    </>,
+    options,
+  );
   await screen.findAllByRole("heading", { level: 1 });
 
   return user;

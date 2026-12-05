@@ -28,6 +28,7 @@ export function ClientBackLink({
 type ClientPageHeaderProps = {
   client: ClientLink;
   title: ReactNode;
+  subtitle?: ReactNode;
   actions?: ReactNode;
   headingRef?: Ref<HTMLHeadingElement>;
 };
@@ -35,6 +36,7 @@ type ClientPageHeaderProps = {
 export function ClientPageHeader({
   client,
   title,
+  subtitle,
   actions,
   headingRef,
 }: ClientPageHeaderProps) {
@@ -44,6 +46,7 @@ export function ClientPageHeader({
       <PortalPageHeader
         actions={actions}
         headingRef={headingRef}
+        subtitle={subtitle}
         title={title}
       />
     </>

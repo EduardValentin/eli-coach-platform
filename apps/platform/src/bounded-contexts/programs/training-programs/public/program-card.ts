@@ -4,6 +4,7 @@ import {
   type ClientGender,
   type DraftSummary,
 } from "~/bounded-contexts/programs/training-programs/domain/program";
+import type { ProgramPlanView } from "~/bounded-contexts/programs/training-programs/public/program-page";
 
 type ProgramCardBlock = {
   type: BlockType;
@@ -33,7 +34,8 @@ export type ProgramCardView =
       state: "draft-coaching-ended";
       gender: ClientGender;
       draft: ProgramCardDraft;
-    };
+    }
+  | { state: "published"; gender: ClientGender; plan: ProgramPlanView };
 
 export function presentProgramCardDraft({
   versionNumber,

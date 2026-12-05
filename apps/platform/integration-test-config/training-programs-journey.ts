@@ -63,6 +63,13 @@ export type DraftRow = {
   updatedAt: Date;
 };
 
+export type PublicationRow = {
+  number: number;
+  status: string;
+  publishedAt: Date | null;
+  dayOne: Date | null;
+};
+
 export type ClientAdmission = { visitor: Visitor; purchase: Purchase };
 
 type WarmUpItem = {
@@ -86,6 +93,30 @@ const ANAS_ADMISSION: ClientAdmission = {
 };
 
 const REST_DAY = { kind: "rest" } as const;
+
+export type DayEntry =
+  | { kind: "session"; sessionId: string }
+  | { kind: "cardio"; cardioId: string }
+  | { kind: "rest" };
+
+export type BlockOptions = {
+  id: string;
+  type: string;
+  weeks: number;
+  rows?: unknown[];
+  days?: Record<string, DayEntry>;
+  cardioExerciseIds?: string[];
+};
+
+const REST_WEEK: Record<string, DayEntry> = {
+  mon: REST_DAY,
+  tue: REST_DAY,
+  wed: REST_DAY,
+  thu: REST_DAY,
+  fri: REST_DAY,
+  sat: REST_DAY,
+  sun: REST_DAY,
+};
 
 /** A row of the builder's wire content: one working set, on slot C unless the details say otherwise. */
 export function exerciseRow(
@@ -111,6 +142,56 @@ export function exerciseRow(
     cues: "",
     touched: [] as string[],
     ...details,
+  };
+}
+
+/** A block of a program's plan: a rest week unless the days say otherwise, one empty session holding the given rows, and one cardio session holding the given exercises. */
+export function planBlock({
+  id,
+  type,
+  weeks,
+  rows = [],
+  days = {},
+  cardioExerciseIds = [],
+}: BlockOptions) {
+  return {
+    id,
+    originId: id,
+    type,
+    weeks,
+    trainingDays: 2,
+    calibrationWeek: false,
+    introText: "",
+    clientNote: "",
+    split: { shape: "full-body", name: "", text: "" },
+    targetMinutes: 45,
+    calendar: { ...REST_WEEK, ...days },
+    sessions: [
+      {
+        id: `${id}-a`,
+        originId: `${id}-a`,
+        name: "Full Body A",
+        warmUp: { items: [] },
+        coolDown: { enabled: false, items: [] },
+        rows,
+      },
+    ],
+    cardioSessions: [
+      {
+        id: `${id}-walk`,
+        originId: `${id}-walk`,
+        name: "Cardio",
+        segments: cardioExerciseIds.map((exerciseId, index) => ({
+          id: `${id}-walk-${index}`,
+          kind: "steady",
+          exerciseId,
+          minutes: 20,
+          intensity: "easy",
+        })),
+      },
+    ],
+    dailySteps: 8000,
+    missedDayNote: "",
   };
 }
 
@@ -177,12 +258,24 @@ export function programSetupPage(clientId: string): string {
   return `${coachClientPage(clientId)}/program/new`;
 }
 
+export function programPage(clientId: string): string {
+  return `${coachClientPage(clientId)}/program`;
+}
+
 export function programBuilderPage(clientId: string): string {
   return `${coachClientPage(clientId)}/program/draft`;
 }
 
 function programDraftSaveAddress(clientId: string): string {
   return `/api/coach/clients/${clientId}/program/draft`;
+}
+
+function programPublicationAddress(clientId: string): string {
+  return `/api/coach/clients/${clientId}/program/publication`;
+}
+
+function programDraftDiscardAddress(clientId: string): string {
+  return `/api/coach/clients/${clientId}/program/draft/discard`;
 }
 
 /**
@@ -229,6 +322,10 @@ export class TrainingProgramsJourney {
     return this.send(requester, coachClientPage(clientId));
   }
 
+  openProgramPage(requester: Requester, clientId: string): Promise<Response> {
+    return this.send(requester, programPage(clientId));
+  }
+
   create(
     requester: Requester,
     clientId: string,
@@ -260,6 +357,26 @@ export class TrainingProgramsJourney {
       body: JSON.stringify(request),
       headers: { "content-type": "application/json" },
       method: "PUT",
+    });
+  }
+
+  /** The request the builder's publish dialog sends. */
+  publish(
+    requester: Requester,
+    clientId: string,
+    request: unknown,
+  ): Promise<Response> {
+    return this.send(requester, programPublicationAddress(clientId), {
+      body: JSON.stringify(request),
+      headers: { "content-type": "application/json" },
+      method: "POST",
+    });
+  }
+
+  /** The request the builder's discard confirmation sends. */
+  discard(requester: Requester, clientId: string): Promise<Response> {
+    return this.send(requester, programDraftDiscardAddress(clientId), {
+      method: "POST",
     });
   }
 
@@ -318,6 +435,19 @@ export class TrainingProgramsJourney {
         from app.program_versions versions
         join app.programs programs on programs.id = versions.program_id
         where programs.client_id = $1 and versions.status = 'draft'`,
+      values: [clientId],
+    });
+  }
+
+  /** Rows of her program's versions with when each was published and her program's day 1. */
+  publicationRowsOf(clientId: string): Promise<PublicationRow[]> {
+    return this.rig.suite.postgres.queryRows<PublicationRow>({
+      sql: `select versions.number, versions.status,
+          versions.published_at as "publishedAt", programs.day_one as "dayOne"
+        from app.program_versions versions
+        join app.programs programs on programs.id = versions.program_id
+        where programs.client_id = $1
+        order by versions.number`,
       values: [clientId],
     });
   }

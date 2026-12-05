@@ -1,5 +1,11 @@
 import { cn } from "~/shared/design-system/lib";
-import { useRef, useState, type KeyboardEvent } from "react";
+import {
+  Fragment,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 
 import {
   BLOCK_TYPE_LABELS,
@@ -14,7 +20,7 @@ import { useContainerWidthRem } from "./use-container-width-rem";
 const ROW_CELL_MIN_REM = 3.5;
 const NO_DATE = " ";
 
-const BLOCK_SOFT: Record<BlockType, string> = {
+export const BLOCK_SOFT: Record<BlockType, string> = {
   foundation: "bg-training-foundation-soft",
   hypertrophy: "bg-training-hypertrophy-soft",
   strength: "bg-training-strength-soft",
@@ -28,7 +34,7 @@ const BLOCK_SWATCH: Record<BlockType, string> = {
   deload: "bg-training-deload",
 };
 
-type Layout = "row" | "stacked";
+type TimelineLayout = "row" | "stacked";
 
 type TimelineWeek = {
   weekOfPlan: number;
@@ -64,10 +70,10 @@ function weekCellName(week: TimelineWeek): string {
   return `Week ${week.weekOfPlan} of ${week.totalWeeks}, ${ofBlock}, open block`;
 }
 
-function useTimelineLayout(weeks: number) {
+export function useTimelineLayout(weeks: number) {
   const { ref, widthRem } = useContainerWidthRem<HTMLDivElement>();
   const fitsRow = widthRem > 0 && widthRem / weeks >= ROW_CELL_MIN_REM;
-  const layout: Layout = fitsRow ? "row" : "stacked";
+  const layout: TimelineLayout = fitsRow ? "row" : "stacked";
 
   return { ref, layout };
 }
@@ -114,9 +120,16 @@ function WeekCell({ week, tabStop, cellRef, onFocus, onOpen }: WeekCellProps) {
   );
 }
 
-type BlockHeadProps = { block: Block; index: number; layout: Layout };
+type TimelineBlock = { id: string; type: BlockType; weeks: number };
 
-function BlockHead({ block, index, layout }: BlockHeadProps) {
+type BlockHeadProps = {
+  block: TimelineBlock;
+  index: number;
+  layout: TimelineLayout;
+  span: readonly string[];
+};
+
+function BlockHead({ block, index, layout, span }: BlockHeadProps) {
   return (
     <div
       className={cn("flex flex-wrap items-center gap-x-2 gap-y-0.5 pb-2", {
@@ -136,15 +149,102 @@ function BlockHead({ block, index, layout }: BlockHeadProps) {
           {BLOCK_TYPE_LABELS[block.type]}
         </span>
       </span>
-      {block.weeks > 1 && (
+      {span.length > 0 && (
         <span
           className="basis-full text-sm text-text-secondary tabular-nums"
           data-parity="plan-block-span"
         >
-          <span className="whitespace-nowrap">{`${block.weeks} weeks`}</span>
+          {span.map((part, partIndex) => (
+            <Fragment key={part}>
+              {partIndex > 0 && " · "}
+              <span className="whitespace-nowrap">{part}</span>
+            </Fragment>
+          ))}
         </span>
       )}
     </div>
+  );
+}
+
+export function weeksText(weeks: number): string {
+  return `${weeks} weeks`;
+}
+
+type TimelineBlocksProps<Week extends { weekOfPlan: number }> = {
+  blocks: readonly TimelineBlock[];
+  byBlock: readonly (readonly Week[])[];
+  layout: TimelineLayout;
+  currentBlock: number | null;
+  spanOf: (blockIndex: number) => readonly string[];
+  renderWeek: (week: Week) => ReactNode;
+};
+
+export function TimelineBlocks<Week extends { weekOfPlan: number }>({
+  blocks,
+  byBlock,
+  layout,
+  currentBlock,
+  spanOf,
+  renderWeek,
+}: TimelineBlocksProps<Week>) {
+  return (
+    <ol
+      aria-label="Plan blocks"
+      className={cn({
+        "flex gap-1": layout === "row",
+        "grid gap-4": layout === "stacked",
+      })}
+    >
+      {byBlock.map((weeks, index) => {
+        const block = blocks[index];
+
+        return (
+          <li
+            aria-current={currentBlock === index ? "step" : undefined}
+            className={cn({ "flex flex-col": layout === "row" })}
+            data-parity="plan-block"
+            key={block.id}
+            style={
+              layout === "row"
+                ? { flexGrow: block.weeks, flexBasis: 0 }
+                : undefined
+            }
+          >
+            <BlockHead
+              block={block}
+              index={index}
+              layout={layout}
+              span={spanOf(index)}
+            />
+            <ol
+              aria-label={`${BLOCK_TYPE_LABELS[block.type]} weeks`}
+              className={cn("grid gap-1", {
+                "grid-cols-[repeat(auto-fill,minmax(3.5rem,1fr))] gap-1.5":
+                  layout === "stacked",
+                "mt-auto": layout === "row",
+              })}
+              style={
+                layout === "row"
+                  ? {
+                      gridTemplateColumns: `repeat(${block.weeks}, minmax(0, 1fr))`,
+                    }
+                  : undefined
+              }
+            >
+              {weeks.map((week) => (
+                <li
+                  className="grid"
+                  data-parity="plan-week-item"
+                  key={week.weekOfPlan}
+                >
+                  {renderWeek(week)}
+                </li>
+              ))}
+            </ol>
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 
@@ -184,67 +284,27 @@ export function PlanTimeline({ blocks, onOpenBlock }: PlanTimelineProps) {
   return (
     <div className="grid gap-3" data-parity="plan-timeline" ref={ref}>
       <div aria-label="Plan weeks" onKeyDown={onKeyDown} role="toolbar">
-        <ol
-          aria-label="Plan blocks"
-          className={cn({
-            "flex gap-1": layout === "row",
-            "grid gap-4": layout === "stacked",
-          })}
-        >
-          {byBlock.map((weeks, index) => {
-            const block = blocks[index];
-
-            return (
-              <li
-                className={cn({ "flex flex-col": layout === "row" })}
-                data-parity="plan-block"
-                key={block.id}
-                style={
-                  layout === "row"
-                    ? { flexGrow: block.weeks, flexBasis: 0 }
-                    : undefined
-                }
-              >
-                <BlockHead block={block} index={index} layout={layout} />
-                <ol
-                  aria-label={`${BLOCK_TYPE_LABELS[block.type]} weeks`}
-                  className={cn("grid gap-1", {
-                    "grid-cols-[repeat(auto-fill,minmax(3.5rem,1fr))] gap-1.5":
-                      layout === "stacked",
-                    "mt-auto": layout === "row",
-                  })}
-                  style={
-                    layout === "row"
-                      ? {
-                          gridTemplateColumns: `repeat(${block.weeks}, minmax(0, 1fr))`,
-                        }
-                      : undefined
-                  }
-                >
-                  {weeks.map((week) => (
-                    <li
-                      className="grid"
-                      data-parity="plan-week-item"
-                      key={week.weekOfPlan}
-                    >
-                      <WeekCell
-                        cellRef={(element) => {
-                          if (element)
-                            cells.current.set(week.weekOfPlan, element);
-                          else cells.current.delete(week.weekOfPlan);
-                        }}
-                        onFocus={() => setTabWeek(week.weekOfPlan)}
-                        onOpen={() => onOpenBlock(week.blockIndex)}
-                        tabStop={tabWeek === week.weekOfPlan}
-                        week={week}
-                      />
-                    </li>
-                  ))}
-                </ol>
-              </li>
-            );
-          })}
-        </ol>
+        <TimelineBlocks
+          blocks={blocks}
+          byBlock={byBlock}
+          currentBlock={null}
+          layout={layout}
+          renderWeek={(week) => (
+            <WeekCell
+              cellRef={(element) => {
+                if (element) cells.current.set(week.weekOfPlan, element);
+                else cells.current.delete(week.weekOfPlan);
+              }}
+              onFocus={() => setTabWeek(week.weekOfPlan)}
+              onOpen={() => onOpenBlock(week.blockIndex)}
+              tabStop={tabWeek === week.weekOfPlan}
+              week={week}
+            />
+          )}
+          spanOf={(index) =>
+            blocks[index].weeks > 1 ? [weeksText(blocks[index].weeks)] : []
+          }
+        />
       </div>
     </div>
   );

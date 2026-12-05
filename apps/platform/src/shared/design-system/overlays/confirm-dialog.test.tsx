@@ -41,6 +41,7 @@ function SendLinkConfirmation(props: {
 
 function CancellationConfirmation(props: {
   confirmDisabled?: boolean;
+  confirmPendingLabel?: string;
   problem?: string;
 }) {
   const [open, setOpen] = useState(false);
@@ -54,6 +55,7 @@ function CancellationConfirmation(props: {
         cancelLabel="Keep my coaching"
         confirmDisabled={props.confirmDisabled}
         confirmLabel="Cancel subscription"
+        confirmPendingLabel={props.confirmPendingLabel}
         description="You won't be charged again."
         onConfirm={() => setOpen(false)}
         onOpenChange={setOpen}
@@ -249,6 +251,37 @@ describe("ConfirmDialog", () => {
     expect(
       screen.getByRole("button", { name: "Cancel subscription" }),
     ).toBeDisabled();
+  });
+
+  it("names its confirm button for what is under way, held and busy, while the confirmation runs", async () => {
+    // arrange
+    const user = userEvent.setup();
+    render(<CancellationConfirmation confirmPendingLabel="Cancelling…" />);
+
+    // act
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+
+    // assert
+    const confirm = screen.getByRole("button", { name: "Cancelling…" });
+    expect(confirm).toBeDisabled();
+    expect(confirm).toHaveAttribute("aria-busy", "true");
+    expect(
+      screen.queryByRole("button", { name: "Cancel subscription" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("leaves its confirm button idle when nothing is under way", async () => {
+    // arrange
+    const user = userEvent.setup();
+    render(<CancellationConfirmation />);
+
+    // act
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+
+    // assert
+    const confirm = screen.getByRole("button", { name: "Cancel subscription" });
+    expect(confirm).toBeEnabled();
+    expect(confirm).not.toHaveAttribute("aria-busy");
   });
 
   it("hands focus to the element it is told to once it closes", async () => {

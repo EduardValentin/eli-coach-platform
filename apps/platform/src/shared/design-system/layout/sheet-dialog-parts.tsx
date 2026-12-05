@@ -2,8 +2,11 @@ import { X } from "lucide-react";
 import { Dialog as RadixDialog } from "radix-ui";
 import {
   createContext,
+  useCallback,
   useContext,
   useLayoutEffect,
+  useMemo,
+  useState,
   type ReactNode,
   type RefObject,
 } from "react";
@@ -20,6 +23,37 @@ export const ShownHeaderContext = createContext<
 export type SheetClose = "none" | "shown";
 
 export const SheetCloseContext = createContext<SheetClose>("none");
+
+type SheetBodyPresence = { shown: boolean; registerBody: () => () => void };
+
+// Outside a sheet a footer keeps its rule; inside one it draws it only under a
+// body, since the header's rule already parts it from the header.
+const SheetBodyContext = createContext<SheetBodyPresence>({
+  shown: true,
+  registerBody: () => () => {},
+});
+
+export function SheetBodyPresenceProvider({
+  children,
+}: {
+  children: ReactNode;
+}) {
+  const [shown, setShown] = useState(false);
+  const registerBody = useCallback(() => {
+    setShown(true);
+    return () => setShown(false);
+  }, []);
+  const presence = useMemo(
+    () => ({ shown, registerBody }),
+    [shown, registerBody],
+  );
+
+  return (
+    <SheetBodyContext.Provider value={presence}>
+      {children}
+    </SheetBodyContext.Provider>
+  );
+}
 
 type SheetDialogRule = "subtle" | "faint";
 
@@ -92,6 +126,10 @@ export function SheetDialogHeader({
 }
 
 export function SheetDialogBody({ children }: { children: ReactNode }) {
+  const { registerBody } = useContext(SheetBodyContext);
+
+  useLayoutEffect(() => registerBody(), [registerBody]);
+
   return (
     <div
       className="min-h-0 flex-1 overflow-y-auto px-5 pt-5 pb-6 md:px-8 md:pt-6 md:pb-8"
@@ -111,12 +149,13 @@ export function SheetDialogFooter({
   children,
   rule = "subtle",
 }: SheetDialogFooterProps) {
+  const body = useContext(SheetBodyContext);
+
   return (
     <div
-      className={cn(
-        "shrink-0 border-t bg-surface-base px-5 py-3 md:px-8 md:py-4",
-        RULE_COLOR_CLASS[rule],
-      )}
+      className={cn("shrink-0 bg-surface-base px-5 py-3 md:px-8 md:py-4", {
+        [cn("border-t", RULE_COLOR_CLASS[rule])]: body.shown,
+      })}
       data-parity="sheet-footer"
     >
       {children}

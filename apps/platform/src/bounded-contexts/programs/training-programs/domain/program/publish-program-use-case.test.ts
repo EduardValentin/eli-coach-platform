@@ -1,0 +1,397 @@
+import { describe, expect, it } from "vitest";
+
+import { CalendarDay } from "./calendar-day";
+import type { ClientIdentity } from "./client-identity-port";
+import { Program } from "./program";
+import type { ProgramContent } from "./program-content";
+import type { DraftPublishOutcome, DraftWrite } from "./program-store-port";
+import { ProgramSuggestions } from "./program-suggestions";
+import type { ProgramVersionSnapshot } from "./program-version";
+import { PublishProgramUseCase } from "./publish-program-use-case";
+import type { ZonedDaysPort } from "./zoned-days-port";
+
+const CREATED = new Date("2026-11-20T09:00:00.000Z");
+const SAVED = new Date("2026-11-21T10:30:00.000Z");
+const NOW = new Date("2026-12-04T12:00:00.000Z");
+const CLIENT_ID = "client-1";
+const LONDON = "Europe/London";
+
+const ANA: ClientIdentity = {
+  clientId: CLIENT_ID,
+  firstName: "Ana",
+  lastName: "Popescu",
+  gender: "female",
+};
+
+const HOURS_EAST_OF_UTC: Record<string, number> = {
+  [LONDON]: 0,
+  "Pacific/Auckland": 13,
+  "America/Los_Angeles": -8,
+};
+
+/** Reads an instant's day by shifting it by a fixed offset per zone. */
+class FixedOffsetZonedDaysAdapter implements ZonedDaysPort {
+  readonly asked: { instant: Date; timeZone: string }[] = [];
+
+  dayOf(instant: Date, timeZone: string): CalendarDay | null {
+    this.asked.push({ instant, timeZone });
+    const hours = HOURS_EAST_OF_UTC[timeZone];
+
+    if (hours === undefined) {
+      return null;
+    }
+
+    const shifted = new Date(instant.getTime() + hours * 3_600_000);
+
+    return CalendarDay.of(
+      shifted.getUTCFullYear(),
+      shifted.getUTCMonth() + 1,
+      shifted.getUTCDate(),
+    );
+  }
+}
+
+function suggestedContent(): ProgramContent {
+  let next = 0;
+
+  return new ProgramSuggestions({
+    libraryExercises: [],
+    newId: () => `id-${(next += 1)}`,
+  }).initialContent({
+    level: "beginner",
+    trainingDays: 3,
+    sessionMinutes: 60,
+    language: "en",
+    dailySteps: 6000,
+    splitShape: "full-body",
+  });
+}
+
+/** The beginner plan with every day a rest day, so no day of it is empty. */
+function publishableContent(): ProgramContent {
+  const suggested = suggestedContent();
+
+  return {
+    ...suggested,
+    plan: {
+      blocks: suggested.plan.blocks.map((block) => ({
+        ...block,
+        calendar: Object.fromEntries(
+          Object.keys(block.calendar).map((weekday) => [
+            weekday,
+            { kind: "rest" },
+          ]),
+        ) as typeof block.calendar,
+      })),
+    },
+  };
+}
+
+function deloadFirstContent(): ProgramContent {
+  const content = publishableContent();
+
+  return {
+    ...content,
+    plan: { blocks: [...content.plan.blocks].reverse() },
+  };
+}
+
+function draftOf(content: ProgramContent): ProgramVersionSnapshot {
+  return {
+    number: 1,
+    status: "draft",
+    content,
+    createdAt: CREATED,
+    updatedAt: SAVED,
+    publishedAt: null,
+  };
+}
+
+function anasProgram(versions: ProgramVersionSnapshot[]): Program {
+  return Program.reconstitute({
+    id: "program-1",
+    clientId: CLIENT_ID,
+    goal: "Build muscle",
+    level: "beginner",
+    language: "en",
+    createdAt: CREATED,
+    updatedAt: SAVED,
+    dayOne: null,
+    versions,
+  });
+}
+
+type Arrangement = {
+  clients?: readonly ClientIdentity[];
+  programs?: readonly Program[];
+  storeOutcome?: DraftPublishOutcome;
+  workStart?: Date | null;
+  coachingEnded?: boolean;
+};
+
+function publish({
+  clients = [ANA],
+  programs = [anasProgram([draftOf(publishableContent())])],
+  storeOutcome = "published",
+  workStart = null,
+  coachingEnded = false,
+}: Arrangement = {}) {
+  const writes: DraftWrite[] = [];
+  const zonedDaysAdapter = new FixedOffsetZonedDaysAdapter();
+  const publishProgramUseCase = new PublishProgramUseCase({
+    clientIdentityPort: {
+      find: async (clientId) =>
+        clients.find((client) => client.clientId === clientId) ?? null,
+    },
+    programStorePort: {
+      findByClientId: async (clientId) =>
+        programs.find((program) => program.clientId === clientId) ?? null,
+      publishDraft: async (write) => {
+        writes.push(write);
+
+        return storeOutcome;
+      },
+    },
+    programWorkStartPort: {
+      workStartOf: async (clientId) =>
+        clientId === CLIENT_ID ? workStart : null,
+    },
+    coachingEndedPort: {
+      hasEnded: async (clientId) => clientId === CLIENT_ID && coachingEnded,
+    },
+    zonedDaysPort: zonedDaysAdapter,
+    clockPort: { now: () => NOW },
+  });
+
+  return { publishProgramUseCase, writes, zonedDaysAdapter };
+}
+
+const COMMAND = {
+  clientId: CLIENT_ID,
+  coachAccountId: "coach-account-1",
+  expectedUpdatedAt: SAVED,
+  timeZone: LONDON,
+};
+
+describe("PublishProgramUseCase", () => {
+  it("publishes version 1 at the clock's now, sets day 1 to it and writes it guarded by the page's copy", async () => {
+    // arrange
+    const { publishProgramUseCase, writes } = publish();
+
+    // act
+    const result = await publishProgramUseCase.execute(COMMAND);
+
+    // assert
+    expect(result).toEqual({ status: "published" });
+    expect(writes).toHaveLength(1);
+    expect(writes[0].expectedUpdatedAt).toEqual(SAVED);
+    expect(writes[0].program.toSnapshot()).toMatchObject({
+      dayOne: NOW,
+      updatedAt: NOW,
+      versions: [{ number: 1, status: "published", publishedAt: NOW }],
+    });
+  });
+
+  it("answers changed elsewhere when the store's draft moved on before the write", async () => {
+    // arrange
+    const { publishProgramUseCase } = publish({
+      storeOutcome: "changed-elsewhere",
+    });
+
+    // act
+    const result = await publishProgramUseCase.execute(COMMAND);
+
+    // assert
+    expect(result).toEqual({ status: "changed-elsewhere" });
+  });
+
+  it("answers changed elsewhere for a page whose copy is not the stored draft, writing nothing", async () => {
+    // arrange
+    const { publishProgramUseCase, writes } = publish();
+
+    // act
+    const result = await publishProgramUseCase.execute({
+      ...COMMAND,
+      expectedUpdatedAt: CREATED,
+    });
+
+    // assert
+    expect(result).toEqual({ status: "changed-elsewhere" });
+    expect(writes).toEqual([]);
+  });
+
+  it.each([
+    ["an unknown client", { clients: [] }, "unknown-client"],
+    ["a client with no program", { programs: [] }, "no-program"],
+    [
+      "a program whose version 1 is already published",
+      {
+        programs: [
+          anasProgram([
+            {
+              ...draftOf(publishableContent()),
+              status: "published",
+              publishedAt: SAVED,
+            },
+          ]),
+        ],
+      },
+      "not-a-draft",
+    ],
+  ] as const)(
+    "answers %s, writing nothing",
+    async (_case, arrangement, status) => {
+      // arrange
+      const { publishProgramUseCase, writes } = publish(arrangement);
+
+      // act
+      const result = await publishProgramUseCase.execute(COMMAND);
+
+      // assert
+      expect(result).toEqual({ status });
+      expect(writes).toEqual([]);
+    },
+  );
+
+  it("answers an invalid time zone for a zone it cannot read days in, before looking at the copy", async () => {
+    // arrange
+    const { publishProgramUseCase, writes } = publish();
+
+    // act
+    const result = await publishProgramUseCase.execute({
+      ...COMMAND,
+      expectedUpdatedAt: CREATED,
+      timeZone: "Nowhere/Zone",
+    });
+
+    // assert
+    expect(result).toEqual({ status: "invalid-time-zone" });
+    expect(writes).toEqual([]);
+  });
+
+  it("refuses with the content refusals, writing nothing", async () => {
+    // arrange
+    const { publishProgramUseCase, writes } = publish({
+      programs: [anasProgram([draftOf(deloadFirstContent())])],
+    });
+
+    // act
+    const result = await publishProgramUseCase.execute(COMMAND);
+
+    // assert
+    expect(result).toEqual({
+      status: "refused",
+      refusals: [
+        { code: "starts-with-deload", blockId: expect.any(String) },
+        { code: "foundation-not-first", blockId: expect.any(String) },
+      ],
+    });
+    expect(writes).toEqual([]);
+  });
+
+  it("refuses with every refusal together: the content ones, then her start date with when publishing opens, then her ended coaching", async () => {
+    // arrange
+    const workStart = new Date("2026-12-10T08:00:00.000Z");
+    const { publishProgramUseCase, writes } = publish({
+      programs: [anasProgram([draftOf(deloadFirstContent())])],
+      workStart,
+      coachingEnded: true,
+    });
+
+    // act
+    const result = await publishProgramUseCase.execute(COMMAND);
+
+    // assert
+    expect(result).toEqual({
+      status: "refused",
+      refusals: [
+        { code: "starts-with-deload", blockId: expect.any(String) },
+        { code: "foundation-not-first", blockId: expect.any(String) },
+        { code: "start-date-not-reached", opensAt: workStart },
+        { code: "coaching-ended" },
+      ],
+    });
+    expect(writes).toEqual([]);
+  });
+
+  it("asks for today and her start day in the coach's time zone and refuses while today is a day before", async () => {
+    // arrange
+    const workStart = new Date("2026-12-05T10:00:00.000Z");
+    const { publishProgramUseCase, zonedDaysAdapter } = publish({ workStart });
+
+    // act
+    const result = await publishProgramUseCase.execute({
+      ...COMMAND,
+      timeZone: "America/Los_Angeles",
+    });
+
+    // assert
+    expect(result).toEqual({
+      status: "refused",
+      refusals: [{ code: "start-date-not-reached", opensAt: workStart }],
+    });
+    expect(zonedDaysAdapter.asked).toEqual(
+      expect.arrayContaining([
+        { instant: NOW, timeZone: "America/Los_Angeles" },
+        { instant: workStart, timeZone: "America/Los_Angeles" },
+      ]),
+    );
+  });
+
+  it("publishes once the coach's time zone has reached the day of her start date, while London has not", async () => {
+    // arrange
+    const workStart = new Date("2026-12-05T05:00:00.000Z");
+    const { publishProgramUseCase } = publish({ workStart });
+
+    // act
+    const inAuckland = await publishProgramUseCase.execute({
+      ...COMMAND,
+      timeZone: "Pacific/Auckland",
+    });
+    const inLondon = await publishProgramUseCase.execute(COMMAND);
+
+    // assert
+    expect(inAuckland).toEqual({ status: "published" });
+    expect(inLondon).toEqual({
+      status: "refused",
+      refusals: [{ code: "start-date-not-reached", opensAt: workStart }],
+    });
+  });
+
+  it("never holds a client who starts immediately or asked to start now", async () => {
+    // arrange
+    const { publishProgramUseCase } = publish({ workStart: null });
+
+    // act
+    const result = await publishProgramUseCase.execute(COMMAND);
+
+    // assert
+    expect(result).toEqual({ status: "published" });
+  });
+
+  it("publishes for a client whose coaching has not ended, a cancelled one inside her paid period included", async () => {
+    // arrange
+    const { publishProgramUseCase } = publish({ coachingEnded: false });
+
+    // act
+    const result = await publishProgramUseCase.execute(COMMAND);
+
+    // assert
+    expect(result).toEqual({ status: "published" });
+  });
+
+  it("refuses once her coaching has ended", async () => {
+    // arrange
+    const { publishProgramUseCase, writes } = publish({ coachingEnded: true });
+
+    // act
+    const result = await publishProgramUseCase.execute(COMMAND);
+
+    // assert
+    expect(result).toEqual({
+      status: "refused",
+      refusals: [{ code: "coaching-ended" }],
+    });
+    expect(writes).toEqual([]);
+  });
+});

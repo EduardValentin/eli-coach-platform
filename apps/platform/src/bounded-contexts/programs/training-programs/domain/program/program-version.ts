@@ -17,6 +17,7 @@ export type ProgramVersionSnapshot = {
   content: ProgramContent;
   createdAt: Date;
   updatedAt: Date;
+  publishedAt: Date | null;
 };
 
 type BlockSummary = {
@@ -52,6 +53,7 @@ export class ProgramVersion {
       content,
       createdAt: at,
       updatedAt: at,
+      publishedAt: null,
     });
   }
 
@@ -84,6 +86,15 @@ export class ProgramVersion {
 
   withContent(content: ProgramContent, at: Date): ProgramVersion {
     return new ProgramVersion({ ...this.snapshot, content, updatedAt: at });
+  }
+
+  asPublishedAt(at: Date): ProgramVersion {
+    return new ProgramVersion({
+      ...this.snapshot,
+      status: "published",
+      updatedAt: at,
+      publishedAt: at,
+    });
   }
 
   summary(): DraftSummary {

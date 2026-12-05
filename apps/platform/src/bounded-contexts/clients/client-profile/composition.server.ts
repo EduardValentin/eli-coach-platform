@@ -7,6 +7,7 @@ import type {
   OnboardingSubmissionRecorderPort,
   ReviewStampRecorderPort,
 } from "~/bounded-contexts/clients/clients/public";
+import type { CheckInWeekdayFacade } from "~/bounded-contexts/clients/public/check-in-weekday-facade";
 import type { ClientCoachingFacade } from "~/bounded-contexts/clients/public/client-coaching-facade";
 import type { ClientProfileFacade } from "~/bounded-contexts/clients/public/client-profile-facade";
 import {
@@ -35,6 +36,7 @@ import {
   type ProgressPhotoStorePort,
 } from "~/bounded-contexts/clients/client-profile/domain/client-profile";
 import {
+  ReadCheckInWeekdayUseCase,
   ReadOwnClientSettingsUseCase,
   SaveUnitPreferenceUseCase,
   type ClientSettingsSourcePort,
@@ -69,6 +71,7 @@ import { RandomProgressPhotoIdsAdapter } from "~/bounded-contexts/clients/client
 import { PostgresClientProfileOpeningsRepository } from "~/bounded-contexts/clients/client-profile/adapters/outbound/persistence/profiles/postgres-client-profile-openings-repository.server";
 import { seedCoaching } from "./adapters/outbound/persistence/profiles/client-profile-writers.server";
 import { recordPhotoConsent } from "./adapters/outbound/persistence/profiles/client-profile-writers.server";
+import { CheckInWeekdayFacadeAdapter } from "~/bounded-contexts/clients/client-profile/adapters/inbound/facades/check-in-weekday-facade-adapter.server";
 import { ClientCoachingFacadeAdapter } from "~/bounded-contexts/clients/client-profile/adapters/inbound/facades/client-coaching-facade-adapter.server";
 import { ClientProfileFacadeAdapter } from "~/bounded-contexts/clients/client-profile/adapters/inbound/facades/client-profile-facade-adapter.server";
 import { ClientsClientIdentitiesAdapter } from "~/bounded-contexts/clients/client-profile/adapters/outbound/clients/clients-client-identities-adapter.server";
@@ -116,7 +119,10 @@ import { createProgressPhotoRenditionsAdapter } from "./adapters/outbound/persis
 import type { ClientFilesConfig } from "~/bounded-contexts/clients/client-profile/config.server";
 
 type ClientProfileComposition = {
-  facades: { clientProfileFacade: ClientProfileFacade };
+  facades: {
+    checkInWeekdayFacade: CheckInWeekdayFacade;
+    clientProfileFacade: ClientProfileFacade;
+  };
   feature: ClientProfileFeature;
   handles: {
     attachProgressPhotosUseCase: AttachProgressPhotosUseCase;
@@ -205,6 +211,12 @@ export function composeClientProfileFeature(
 
   return {
     facades: {
+      checkInWeekdayFacade: new CheckInWeekdayFacadeAdapter({
+        readCheckInWeekdayUseCase: new ReadCheckInWeekdayUseCase({
+          clientSettingsSourcePort: postgresClientSettingsRepository,
+        }),
+        unitOfWork: createUnitOfWork(handles.database),
+      }),
       clientProfileFacade: new ClientProfileFacadeAdapter(
         new OpenClientProfileUseCase({
           clientProfileOpeningsPort:

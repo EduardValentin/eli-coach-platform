@@ -18,7 +18,7 @@ afterEach(() => {
 
 const SAVE_WAIT = { timeout: 3000 };
 const RETRY_INTERVAL_MS = 15_000;
-const FAILED_SAVE_COPY = 'Your latest changes aren’t saved yet. They’re still here, and saving keeps trying.';
+const FAILED_SAVE_COPY = 'A connection or server problem is stopping your latest changes from saving. They’re still here, and saving keeps trying.';
 const DRAFT_LINE = 'Jane Doe · v1 draft';
 
 function StoredPlan() {
@@ -26,6 +26,15 @@ function StoredPlan() {
   const program = programFor(DEMO_JOURNEY_CALL_ID);
   const blocks = (program && draftOf(program)?.content.plan.blocks) ?? [];
   return <p>Stored plan: {blocks.map(block => BLOCK_TYPE_LABELS[block.type]).join(', ')}</p>;
+}
+
+function ProgramWritesAnsweredAsChangedElsewhere() {
+  const { setAppState } = useAppState();
+  return (
+    <button type="button" onClick={() => setAppState({ programWrite: 'changed-elsewhere' })}>
+      Answer program writes as changed elsewhere
+    </button>
+  );
 }
 
 function DraftSavesSwitch() {
@@ -57,6 +66,7 @@ function renderBuilder(draftSaves: 'works' | 'fails' | 'stale', user: UserEvent 
       <>
         <StoredPlan />
         <DraftSavesSwitch />
+        <ProgramWritesAnsweredAsChangedElsewhere />
         <LeaveByHistory />
       </>
     ),
@@ -137,7 +147,7 @@ describe('a failed draft save', () => {
     const alert = await failedSaveAlert();
     expect(alert).toHaveTextContent(FAILED_SAVE_COPY);
     expect(within(alert).getByRole('button', { name: 'Try again now' })).toBeEnabled();
-    expect(draftLine()).toHaveTextContent(`${DRAFT_LINE} · Not saved`);
+    expect(draftLine()).toHaveTextContent(new RegExp(`^${DRAFT_LINE}$`));
     expect(blockTypesOnScreen()).toEqual(['Hypertrophy', 'Foundation', 'Deload']);
     expect(screen.getByText('Stored plan: Foundation, Hypertrophy, Deload')).toBeInTheDocument();
   });
@@ -156,7 +166,7 @@ describe('a failed draft save', () => {
     const trying = within(alert).getByRole('button', { name: 'Trying again…' });
     expect(trying).toHaveAttribute('aria-disabled', 'true');
     expect(trying).toHaveFocus();
-    expect(draftLine()).toHaveTextContent(`${DRAFT_LINE} · Saving…`);
+    expect(draftLine()).toHaveTextContent(new RegExp(`^${DRAFT_LINE}$`));
     await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument(), SAVE_WAIT);
     expect(draftLine()).toHaveTextContent(`${DRAFT_LINE} · Saved`);
     expect(screen.getByText('Stored plan: Hypertrophy, Foundation, Deload')).toBeInTheDocument();
@@ -177,7 +187,7 @@ describe('a failed draft save', () => {
     await waitFor(() => expect(announcer()).toHaveTextContent('Still not saved.'), SAVE_WAIT);
     expect(within(alert).getByRole('button', { name: 'Try again now' })).toHaveFocus();
     expect(screen.getAllByRole('alert')).toEqual([alert]);
-    expect(draftLine()).toHaveTextContent(`${DRAFT_LINE} · Not saved`);
+    expect(draftLine()).toHaveTextContent(new RegExp(`^${DRAFT_LINE}$`));
   });
 
   it('ignores another press while trying again', async () => {
@@ -204,7 +214,7 @@ describe('a failed draft save', () => {
     await failedSaveAlert();
     await act(() => vi.advanceTimersByTimeAsync(RETRY_INTERVAL_MS + 1000));
     expect(announcer()).not.toHaveTextContent('Still not saved.');
-    expect(draftLine()).toHaveTextContent(`${DRAFT_LINE} · Not saved`);
+    expect(draftLine()).toHaveTextContent(new RegExp(`^${DRAFT_LINE}$`));
     await user.click(screen.getByRole('button', { name: 'Let draft saves work' }));
 
     // act
@@ -244,7 +254,7 @@ describe('a failed draft save', () => {
     await user.keyboard('{ArrowUp}');
 
     // assert
-    expect(draftLine()).toHaveTextContent(`${DRAFT_LINE} · Saving…`);
+    expect(draftLine()).toHaveTextContent(new RegExp(`^${DRAFT_LINE}$`));
     await screen.findByText('Stored plan: Hypertrophy, Deload, Foundation', undefined, SAVE_WAIT);
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(draftLine()).toHaveTextContent(`${DRAFT_LINE} · Saved`);
@@ -316,6 +326,61 @@ describe('a draft that changed elsewhere', () => {
     await screen.findByRole('alertdialog', { name: 'This draft changed elsewhere' }, SAVE_WAIT);
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(draftLine()).toHaveTextContent(`${DRAFT_LINE} · Changed elsewhere`);
+  });
+});
+
+describe('publishing or discarding a draft that changed elsewhere', () => {
+  it('closes the publish dialog and shows the changed-elsewhere dialog once a save is refused while it is open', async () => {
+    // arrange
+    const user = renderBuilder('stale');
+    await user.click(screen.getByRole('combobox', { name: 'Level' }));
+    await user.click(screen.getByRole('option', { name: 'Advanced' }));
+
+    // act
+    await user.click(screen.getByRole('button', { name: 'Publish' }));
+    expect(within(screen.getByRole('dialog', { name: 'Publish version 1' })).getByRole('button', { name: 'Saving…' })).toBeDisabled();
+
+    // assert
+    const changedElsewhere = await screen.findByRole('alertdialog', { name: 'This draft changed elsewhere' }, SAVE_WAIT);
+    expect(screen.queryByRole('dialog', { name: 'Publish version 1' })).not.toBeInTheDocument();
+    await user.click(within(changedElsewhere).getByRole('button', { name: 'Reload' }));
+    expect(screen.queryByRole('dialog', { name: 'Publish version 1' })).not.toBeInTheDocument();
+  });
+
+  it('closes the discard confirmation and shows the changed-elsewhere dialog, keeping the draft, when the discard is answered as changed elsewhere', async () => {
+    // arrange
+    const user = renderBuilder('works');
+    await user.click(screen.getByRole('button', { name: 'Answer program writes as changed elsewhere' }));
+    await user.click(screen.getByRole('button', { name: 'Draft actions' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Discard draft' }));
+
+    // act
+    await user.click(within(screen.getByRole('dialog', { name: 'Discard this draft?' })).getByRole('button', { name: 'Discard draft' }));
+
+    // assert
+    const changedElsewhere = await screen.findByRole('alertdialog', { name: 'This draft changed elsewhere' }, SAVE_WAIT);
+    expect(screen.queryByRole('dialog', { name: 'Discard this draft?' })).not.toBeInTheDocument();
+    await waitFor(() => expect(within(changedElsewhere).getByRole('button', { name: 'Reload' })).toHaveFocus());
+    expect(screen.queryByText('The draft wasn’t discarded and nothing changed. Try again.')).not.toBeInTheDocument();
+    expect(screen.getByText('Stored plan: Foundation, Hypertrophy, Deload')).toBeInTheDocument();
+    expect(screen.queryByText('Client page')).not.toBeInTheDocument();
+  });
+
+  it('takes no edit and sends no save once a publish was answered as changed elsewhere', async () => {
+    // arrange
+    const user = renderBuilder('works');
+    await user.click(screen.getByRole('button', { name: 'Answer program writes as changed elsewhere' }));
+    await user.click(screen.getByRole('button', { name: 'Publish' }));
+    await user.click(within(screen.getByRole('dialog', { name: 'Publish version 1' })).getByRole('button', { name: /^Publish/ }));
+    const changedElsewhere = await screen.findByRole('alertdialog', { name: 'This draft changed elsewhere' }, SAVE_WAIT);
+
+    // act
+    await user.click(within(changedElsewhere).getByRole('button', { name: 'Reload' }));
+
+    // assert
+    expect(screen.queryByRole('alertdialog', { name: 'This draft changed elsewhere' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Publish version 1' })).not.toBeInTheDocument();
+    expect(draftLine()).toHaveTextContent(new RegExp(`^${DRAFT_LINE}$`));
   });
 });
 

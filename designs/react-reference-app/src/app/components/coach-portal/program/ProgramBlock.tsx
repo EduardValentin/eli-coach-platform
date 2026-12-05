@@ -1,6 +1,7 @@
 import { useId, type ReactNode } from 'react';
 import { CircleCheck, CircleDashed, ClipboardList } from 'lucide-react';
 import { Link } from 'react-router';
+import { useAppState } from '../../../context/AppContext';
 import { usePrograms } from '../../../context/ProgramContext';
 import { useTraining } from '../../../context/TrainingContext';
 import { coachingHasEnded, isBeforeStage, type ClientJourney } from '../../../domain/journey';
@@ -13,6 +14,7 @@ import {
   type Program,
   type ProgramVersion,
 } from '../../../domain/program';
+import { showsLaterStories } from '../../../services/programScope';
 import { counted } from '../../../utils/counted';
 import { clientDetailPathForJourney, clientPronouns } from '../../../utils/journeyLabels';
 import { EmptyState } from '../../EmptyState';
@@ -115,6 +117,7 @@ function DraftSummary({ journey, version }: { journey: ClientJourney; version: P
 
 function PublishedSummary({ journey, program, programPath }: { journey: ClientJourney; program: Program; programPath: string }) {
   const { exercises } = useTraining();
+  const laterStories = showsLaterStories(useAppState().appState.programScope);
   const version = currentVersion(program);
   if (!version) return null;
   const view = journeyProgramView({ journey, program, version, exercises, today: new Date() });
@@ -124,8 +127,8 @@ function PublishedSummary({ journey, program, programPath }: { journey: ClientJo
         view={view}
         voice="coach"
         reading={<VersionReading version={version} />}
-        weekAction={{ kind: 'link', label: 'Open in the program', hrefOf: week => `${programPath}?week=${week}` }}
-        notice={view.dayOne && <UpcomingBlockWarnings blocks={version.content.plan.blocks} dayOne={view.dayOne} today={view.today} />}
+        weekAction={laterStories ? { kind: 'link', label: 'Open in the program', hrefOf: week => `${programPath}?week=${week}` } : { kind: 'none', currentWeek: 'marked' }}
+        notice={laterStories && view.dayOne && <UpcomingBlockWarnings blocks={version.content.plan.blocks} dayOne={view.dayOne} today={view.today} />}
       />
     </SettingsBody>
   );
@@ -165,6 +168,7 @@ export function ProgramBlock({ journey }: { journey: ClientJourney }) {
   const programPath = `${clientDetailPathForJourney(journey)}/program`;
   const draft = program && draftOf(program);
   const published = program?.versions.some(version => version.state === 'published');
+  const laterStories = showsLaterStories(useAppState().appState.programScope);
 
   let body: ReactNode;
   let footer: ReactNode = null;
@@ -180,7 +184,7 @@ export function ProgramBlock({ journey }: { journey: ClientJourney }) {
         <Button variant="outline" asChild>
           <Link to={programPath}>View program</Link>
         </Button>
-        <NextVersionAction journey={journey} program={program} />
+        {laterStories && <NextVersionAction journey={journey} program={program} />}
       </>
     );
   }
