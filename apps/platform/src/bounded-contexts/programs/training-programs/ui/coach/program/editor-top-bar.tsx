@@ -43,7 +43,7 @@ import {
   ClientProfilePopover,
   ClientProfileTrigger,
 } from "./client-profile-popover";
-import { calendarDayOf } from "./calendar-days";
+import { calendarDayOf } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/calendar-days";
 import { publishHoldReason, type PublishHold } from "./publish-refusal-list";
 import type { DraftSaving, SaveState } from "./use-autosaved-draft";
 

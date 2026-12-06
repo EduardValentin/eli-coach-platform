@@ -12,7 +12,7 @@ import {
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import { possessivePronoun } from "~/bounded-contexts/scheduling/assessment-calls/ui/shared/visitor-profile-display";
 
-import { longDayMonthText } from "./calendar-days";
+import { longDayMonthText } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/calendar-days";
 
 type ClientGender = ProgramDraftView["client"]["gender"];
 

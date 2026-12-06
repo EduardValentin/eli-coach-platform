@@ -19,7 +19,7 @@ import {
   TimelineBlocks,
   useTimelineLayout,
   weeksText,
-} from "./plan-timeline";
+} from "./timeline-blocks";
 
 type DatedBlock = { id: string; type: BlockType; weeks: number };
 

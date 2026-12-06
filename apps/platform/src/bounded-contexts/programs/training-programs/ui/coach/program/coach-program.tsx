@@ -24,7 +24,7 @@ import type {
 } from "~/bounded-contexts/programs/training-programs/public/program-page";
 import { possessivePronoun } from "~/bounded-contexts/scheduling/assessment-calls/ui/shared/visitor-profile-display";
 
-import { ProgramPlanSummary } from "./program-plan-summary";
+import { ProgramPlanSummary } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/program-plan-summary";
 
 type DraftPage = Extract<ProgramPageView, { state: "draft" }>;
 

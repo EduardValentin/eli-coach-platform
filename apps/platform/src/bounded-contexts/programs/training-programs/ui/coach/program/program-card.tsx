@@ -25,8 +25,8 @@ import type { ProgramPlanView } from "~/bounded-contexts/programs/training-progr
 import { possessivePronoun } from "~/bounded-contexts/scheduling/assessment-calls/ui/shared/visitor-profile-display";
 
 import { filledSessionsText } from "./block-parts";
-import { BlockNumber } from "./block-number";
-import { ProgramPlanSummary } from "./program-plan-summary";
+import { BlockNumber } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/block-number";
+import { ProgramPlanSummary } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/program-plan-summary";
 
 type DraftCard = Extract<ProgramCardView, { state: "draft" }>;
 
