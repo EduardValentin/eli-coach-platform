@@ -8,9 +8,12 @@ import {
   readWebServerEnvironment,
   webServerLaunchFor,
 } from "./support/web-server";
+import { workerSlotOf } from "./support/worker-slots";
 
 // knip imports this config: a missing .env.e2e fails the web server start, not the import.
-const webServerLaunch = webServerLaunchFor(readWebServerEnvironment());
+const webServerEnvironment = readWebServerEnvironment();
+const appSlot = workerSlotOf(0);
+const webServerLaunch = webServerLaunchFor(webServerEnvironment, appSlot);
 
 // Local-only suite: no CI wiring yet (see docs/CLERK.md's "E2E lane"), so
 // there is no CI-vs-local branching here the way a shipped Playwright config
@@ -64,7 +67,7 @@ export default defineConfig({
     // bare `apps/platform` script doesn't) — the webServer has to run from the
     // repo root to resolve it.
     cwd: repoRootDirectory,
-    url: `${E2E_APP_URL}/readyz`,
+    url: `${appSlot.appUrl}/readyz`,
     reuseExistingServer: false,
     // The dev server compiles the full Vite/React Router graph on first
     // request; a generous ceiling keeps a cold start from racing the suite.

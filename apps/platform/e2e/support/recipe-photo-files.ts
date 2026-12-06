@@ -1,11 +1,12 @@
 import { randomBytes } from "node:crypto";
-import { existsSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 
+import { test } from "@playwright/test";
 import { MAX_RECIPE_PHOTO_BYTES } from "~/bounded-contexts/programs/nutrition-library/domain/nutrition";
 import sharp from "sharp";
 
-import { platformDirectory } from "./repo-paths";
+import { storageFolderOf, workerSlotOf } from "./worker-slots";
 import type { SamplePhoto } from "./sample-photos";
 
 const RECIPE_PHOTO_METADATA_MARKER = "evoa-recipe-photo-e2e";
@@ -18,47 +19,13 @@ const RAW_RGB_CHANNELS = 3;
 
 const HEAVY_PHOTO_SIDE = 1800;
 
-function recipePhotoRoot(): string | undefined {
-  const photoRoot = process.env.RECIPE_PHOTO_ROOT;
-
-  return photoRoot && resolve(platformDirectory, photoRoot);
-}
-
 export function storedRecipePhotoIds(): string[] {
-  const photoRoot = recipePhotoRoot();
-
-  if (!photoRoot) {
-    throw new Error("RECIPE_PHOTO_ROOT is not set for the e2e run.");
-  }
-
-  const photos = resolve(photoRoot, "photos");
+  const photos = resolve(
+    storageFolderOf(workerSlotOf(test.info().parallelIndex), "recipePhotos"),
+    "photos",
+  );
 
   return existsSync(photos) ? readdirSync(photos) : [];
-}
-
-export function removeRecipePhotoFiles(
-  photoIds: readonly string[],
-  logPrefix: string,
-): void {
-  const photoRoot = recipePhotoRoot();
-
-  if (!photoRoot) {
-    console.log(
-      `${logPrefix} Recipe photos: skipped, RECIPE_PHOTO_ROOT is not set`,
-    );
-
-    return;
-  }
-
-  const stored = photoIds
-    .map((photoId) => resolve(photoRoot, "photos", photoId))
-    .filter((path) => existsSync(path));
-
-  for (const path of stored) {
-    rmSync(path);
-  }
-
-  console.log(`${logPrefix} Recipe photos: removed ${stored.length}`);
 }
 
 export class RecipePhotoSamples {

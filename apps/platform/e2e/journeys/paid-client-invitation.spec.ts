@@ -30,6 +30,7 @@ test(
     accountPortal,
     bookingPage,
     coachAssessmentCalls,
+    databasePool,
     page,
     paymentCardRecords,
     provisionAccount,
@@ -57,7 +58,10 @@ test(
     ).toBeVisible();
 
     // arrange
-    await endCall(await findCallIdByEmail(visitorEmail));
+    await endCall(
+      databasePool,
+      await findCallIdByEmail(databasePool, visitorEmail),
+    );
     await page.goto("/store");
     await signIn();
     await coachAssessmentCalls.open();

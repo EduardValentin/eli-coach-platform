@@ -124,15 +124,14 @@ export async function refuseEmailsTo(address: string): Promise<void> {
   }
 }
 
-export async function acceptEmailsTo(address: string): Promise<void> {
-  const response = await fetch(`${EMAIL_CAPTURE_URL}${REFUSALS_PATH}`, {
-    body: JSON.stringify({ to: address }),
-    headers: { "Content-Type": "application/json" },
-    method: "DELETE",
-  });
+export async function forgetEmailsTo(address: string): Promise<void> {
+  const response = await fetch(
+    `${EMAIL_CAPTURE_URL}${EMAILS_PATH}?${new URLSearchParams({ to: address })}`,
+    { method: "DELETE" },
+  );
 
   if (!response.ok) {
-    throw new Error(`The email capture still refuses ${address}.`);
+    throw new Error(`The email capture did not forget ${address}.`);
   }
 }
 
@@ -151,11 +150,6 @@ async function answerCaptureRequest(exchange: CaptureExchange): Promise<void> {
     return;
   }
 
-  if (url.pathname === REFUSALS_PATH && exchange.request.method === "DELETE") {
-    await liftRefusal(exchange);
-    return;
-  }
-
   if (url.pathname !== EMAILS_PATH) {
     respondWithJson(exchange.response, {
       status: 404,
@@ -166,6 +160,11 @@ async function answerCaptureRequest(exchange: CaptureExchange): Promise<void> {
 
   if (exchange.request.method === "POST") {
     await captureSentEmail(exchange);
+    return;
+  }
+
+  if (exchange.request.method === "DELETE") {
+    forgetRecipient(exchange, url.searchParams.get("to") ?? "");
     return;
   }
 
@@ -204,10 +203,14 @@ async function recordRefusal(exchange: CaptureExchange): Promise<void> {
   respondWithJson(exchange.response, { status: 200, body: { to } });
 }
 
-async function liftRefusal(exchange: CaptureExchange): Promise<void> {
-  const { to } = JSON.parse(await readBody(exchange.request)) as { to: string };
-  exchange.refusedRecipients.delete(to);
-  respondWithJson(exchange.response, { status: 200, body: { to } });
+function forgetRecipient(exchange: CaptureExchange, recipient: string): void {
+  const kept = exchange.sentEmails.filter(
+    (email) => !email.to.includes(recipient),
+  );
+
+  exchange.sentEmails.splice(0, exchange.sentEmails.length, ...kept);
+  exchange.refusedRecipients.delete(recipient);
+  respondWithJson(exchange.response, { status: 200, body: { to: recipient } });
 }
 
 function listEmailsSentTo(

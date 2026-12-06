@@ -39,7 +39,6 @@ import { CoachClientProfilePage } from "./coach-client-profile-page";
 import { CoachClientResourcesPage } from "./coach-client-resources-page";
 import { CoachClientsPage } from "./coach-clients-page";
 import { CoachDashboardPage } from "./coach-dashboard";
-import { recordCoachAccount } from "./coach-libraries";
 import { CoachMeetingRoom } from "./coach-meeting-room";
 import { CoachSettingsPage } from "./coach-settings-page";
 import { ExerciseEditorPage } from "./exercise-editor-page";
@@ -83,7 +82,6 @@ import { StoreDownloadPage } from "./store-download-page";
 import { StoreOrderCompletePage } from "./store-order-complete-page";
 import { StoreProductPage } from "./store-product-page";
 import { StoreProductRequests } from "./store-product-requests";
-import { recordStoreProduct } from "./store-products";
 import { WeeklyCheckInDialog } from "./weekly-check-in-dialog";
 import {
   insertInvitedClientRecords,
@@ -113,10 +111,12 @@ import {
   summarizeDeletionResults,
 } from "./clerk-users";
 import { createE2eDatabasePool } from "./database";
+import { COACH_NOTIFICATION_EMAIL, forgetEmailsTo } from "./email-capture";
 import { requireEnv } from "./env";
 import { PublicNav } from "./public-nav";
 import { resolveRunId, runEmailPrefix } from "./run-id";
 import { StripeBillingPortalPage } from "./stripe-billing-portal-page";
+import { SuiteDatabase } from "./suite-database";
 import { StripeCheckoutPage } from "./stripe-checkout";
 import {
   cleanUpRecordedStripeObjects,
@@ -127,8 +127,11 @@ import {
   type SubscribedClient,
   type SubscribedClientSeed,
 } from "./subscribed-clients";
+import { templateDatabaseName, workerSlotOf } from "./worker-slots";
 
 type PlatformFixtures = {
+  cleanDatabase: void;
+  emptyCoachMailbox: void;
   siteOutOfWaitlistMode: void;
   publicNav: PublicNav;
   clientPortalShell: ClientPortalShell;
@@ -252,6 +255,7 @@ type PlatformFixtures = {
 type WorkerFixtures = {
   clerkBackendClient: ClerkClient;
   databasePool: pg.Pool;
+  suiteDatabase: SuiteDatabase;
 };
 
 // Unique per test, not per email-lookup, so a rerun with the same worker
@@ -376,13 +380,48 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
     // the first param must stay a destructuring pattern even when this
     // fixture needs none of them.
     // eslint-disable-next-line no-empty-pattern
-    async ({}, use) => {
-      const pool = createE2eDatabasePool();
+    async ({}, use, workerInfo) => {
+      const pool = createE2eDatabasePool(
+        workerSlotOf(workerInfo.parallelIndex).databaseName,
+      );
 
       await use(pool);
       await pool.end();
     },
     { scope: "worker" },
+  ],
+
+  suiteDatabase: [
+    // eslint-disable-next-line no-empty-pattern
+    async ({}, use, workerInfo) => {
+      const database = new SuiteDatabase(
+        workerSlotOf(workerInfo.parallelIndex).databaseName,
+        templateDatabaseName(),
+      );
+
+      await use(database);
+      await database.close();
+    },
+    { scope: "worker" },
+  ],
+
+  // Set before the test rather than after it, so a test that failed or
+  // crashed half-way cannot change the next one.
+  cleanDatabase: [
+    async ({ suiteDatabase }, use) => {
+      await suiteDatabase.reset();
+      await use();
+    },
+    { auto: true },
+  ],
+
+  emptyCoachMailbox: [
+    // eslint-disable-next-line no-empty-pattern
+    async ({}, use) => {
+      await forgetEmailsTo(COACH_NOTIFICATION_EMAIL);
+      await use();
+    },
+    { auto: true },
   ],
 
   // Overrides the built-in `page` fixture so every test gets the bot-
@@ -397,8 +436,9 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
 
   // Applies the URL override before the journey's own first page.goto, so the
   // server's session cookie already carries it for every navigation after.
+  // Takes cleanDatabase so the reset finishes before that first page.
   siteOutOfWaitlistMode: [
-    async ({ page }, use) => {
+    async ({ cleanDatabase, page }, use) => {
       await page.goto("/?ff.WAITLIST_MODE=false");
       await use();
     },
@@ -705,8 +745,10 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
   },
 
   // eslint-disable-next-line no-empty-pattern
-  clientResourcesOutage: async ({}, use) => {
-    const outage = new ClientResourcesOutage();
+  clientResourcesOutage: async ({}, use, testInfo) => {
+    const outage = new ClientResourcesOutage(
+      workerSlotOf(testInfo.parallelIndex).databaseName,
+    );
 
     await use(outage);
     await outage.dispose();
@@ -740,7 +782,6 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
       emailAddress: [mintTestEmail()],
     });
     await databasePool.query(INSERT_ACCOUNT, [coach.id, "COACH"]);
-    recordCoachAccount(coach.id, RUN_ID);
     const apiKey = await clerkBackendClient.apiKeys.create({
       name: "e2e store publishing",
       subject: coach.id,
@@ -762,11 +803,7 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
       extraHTTPHeaders: { Authorization: `Bearer ${storePublishingApiKey}` },
     });
 
-    await use(
-      new StoreProductRequests(management, (slug) =>
-        recordStoreProduct(slug, RUN_ID),
-      ),
-    );
+    await use(new StoreProductRequests(management));
     await management.dispose();
   },
 
@@ -794,10 +831,6 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
       const authSubjectId = await createClerkUser();
 
       await databasePool.query(INSERT_ACCOUNT, [authSubjectId, role]);
-
-      if (role === "COACH") {
-        recordCoachAccount(authSubjectId, RUN_ID);
-      }
     });
   },
 
@@ -1046,7 +1079,6 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
       });
 
       await databasePool.query(INSERT_ACCOUNT, [coach.id, "COACH"]);
-      recordCoachAccount(coach.id, RUN_ID);
     });
   },
 

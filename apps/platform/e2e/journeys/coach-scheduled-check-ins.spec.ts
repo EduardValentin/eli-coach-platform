@@ -4,7 +4,6 @@ import { emailMomentOf } from "../support/check-in-moments";
 import { COACH_TIME_ZONE } from "../support/coach-availability";
 import { E2E_APP_URL } from "../support/e2e-app";
 import {
-  acceptEmailsTo,
   COACH_NOTIFICATION_EMAIL,
   emailTo,
   latestSubjectTo,
@@ -933,10 +932,6 @@ test(
 );
 
 test.describe("while emails cannot be sent", () => {
-  test.afterEach(async () => {
-    await acceptEmailsTo(COACH_NOTIFICATION_EMAIL);
-  });
-
   test(
     "the coach's requests, her cancellation and the client's answers all stand",
     { tag: "@completeness" },

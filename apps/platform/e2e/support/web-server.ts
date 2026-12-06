@@ -9,6 +9,7 @@ import {
   readStripeTestEnvironment,
   type StripeTestEnvironmentReading,
 } from "./stripe-environment";
+import { storageFolderOf, type WorkerSlot } from "./worker-slots";
 
 export type WebServerLaunch = {
   command: string;
@@ -29,6 +30,7 @@ export function readWebServerEnvironment(): StripeTestEnvironmentReading {
 
 export function webServerLaunchFor(
   reading: StripeTestEnvironmentReading,
+  slot: WorkerSlot,
 ): WebServerLaunch {
   if ("problem" in reading) {
     return {
@@ -41,12 +43,18 @@ export function webServerLaunchFor(
     command: "pnpm dev:e2e",
     env: {
       ASSESSMENT_CALL_COACH_EMAIL: COACH_NOTIFICATION_EMAIL,
+      CLIENT_MEDIA_ROOT: storageFolderOf(slot, "clientMedia"),
+      CLIENT_RESOURCE_ROOT: storageFolderOf(slot, "clientResources"),
+      DATABASE_NAME: slot.databaseName,
+      EXERCISE_VIDEO_ROOT: storageFolderOf(slot, "exerciseVideos"),
       IDENTITY_PROVIDER: "clerk",
       PAYMENTS_PROVIDER: "stripe",
       PRODUCT_EMAIL_PROVIDER: "resend",
       PUBLIC_APP_URL: E2E_APP_URL,
+      RECIPE_PHOTO_ROOT: storageFolderOf(slot, "recipePhotos"),
       RESEND_API_KEY: "re_e2e_email_capture",
       RESEND_BASE_URL: EMAIL_CAPTURE_URL,
+      STORE_ASSET_ROOT: storageFolderOf(slot, "storeAssets"),
       STRIPE_SECRET_KEY: reading.environment.secretKey,
       STRIPE_WEBHOOK_SIGNING_SECRET: reading.environment.webhookSigningSecret,
     },

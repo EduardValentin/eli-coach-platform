@@ -2,7 +2,6 @@ import { statSync } from "node:fs";
 
 import type { ClerkClient } from "@clerk/backend";
 
-import { cleanUpRunAssessmentCalls } from "./assessment-calls";
 import { releaseClerkAccounts } from "./clerk-accounts";
 import { summarizeRevocations } from "./clerk-invitations";
 import {
@@ -11,12 +10,6 @@ import {
   readUnreleasedEmails,
   summarizeDeletionResults,
 } from "./clerk-users";
-import { cleanUpRunLibraries } from "./coach-libraries";
-import type { RunRegistry } from "./run-registry";
-import {
-  cleanUpRunStoreProducts,
-  storeProductRegistry,
-} from "./store-products";
 import { cleanUpRecordedStripeObjects } from "./stripe-cleanup";
 
 type ForeignRun = { runId: string; lastWriteMs: number };
@@ -30,11 +23,6 @@ type ForeignRun = { runId: string; lastWriteMs: number };
 // records out from under it. Two hours is generous headroom above "minutes"
 // without risking a slow CI run getting swept mid-flight.
 const MIN_LEFTOVER_AGE_MS = 2 * 60 * 60 * 1000;
-
-const SWEPT_REGISTRIES: readonly RunRegistry[] = [
-  createdEmailRegistry,
-  storeProductRegistry,
-];
 
 export async function cleanUpRun(
   clerkClient: ClerkClient,
@@ -53,47 +41,23 @@ export async function cleanUpRun(
     `${logPrefix} Clerk invitations: ${summarizeRevocations(release.revocations)}`,
   );
   const stripe = await cleanUpRecordedStripeObjects(runId, logPrefix);
-  const database = await cleanUpRunAssessmentCalls(runId, logPrefix);
-  const libraries = await cleanUpRunLibraries(runId, logPrefix);
-  const storeProducts = await cleanUpRunStoreProducts(runId, logPrefix);
 
-  if (
-    release.released &&
-    stripe.allCleaned &&
-    database.allCleaned &&
-    libraries.allCleaned &&
-    storeProducts.allCleaned
-  ) {
+  if (release.released && stripe.allCleaned) {
     deleteRegistryFile(runId);
   }
 }
 
 // Every other run with a registry file still on disk when this run starts,
-// regardless of age, at its latest write across the swept registries.
-// Excludes the current run (which hasn't recorded anything of its own yet,
-// but shares the runtime directory). Shared by findLeftoverRunIds and
-// findPossiblyActiveRunIds so the two stay a strict partition of the same
-// listing rather than two independent directory scans that could drift
-// apart.
+// regardless of age, at its latest write. Excludes the current run (which
+// hasn't recorded anything of its own yet, but shares the runtime directory).
+// Shared by findLeftoverRunIds and findPossiblyActiveRunIds so the two stay a
+// strict partition of the same listing rather than two independent directory
+// scans that could drift apart.
 function listForeignRuns(currentRunId: string): ForeignRun[] {
-  const latestWrites = SWEPT_REGISTRIES.flatMap((registry) =>
-    registry
-      .recordedRunIds()
-      .filter((runId) => runId !== currentRunId)
-      .flatMap((runId) => registryWriteOf(registry, runId)),
-  ).reduce(
-    (latest, run) =>
-      latest.set(
-        run.runId,
-        Math.max(latest.get(run.runId) ?? run.lastWriteMs, run.lastWriteMs),
-      ),
-    new Map<string, number>(),
-  );
-
-  return [...latestWrites].map(([runId, lastWriteMs]) => ({
-    runId,
-    lastWriteMs,
-  }));
+  return createdEmailRegistry
+    .recordedRunIds()
+    .filter((runId) => runId !== currentRunId)
+    .flatMap((runId) => registryWriteOf(runId));
 }
 
 // A concurrent run's own cleanup can remove one of its registry files
@@ -101,9 +65,14 @@ function listForeignRuns(currentRunId: string): ForeignRun[] {
 // what this sweep exists to survive, so a file gone by the time it's stat'd
 // is skipped rather than treated as a failure — it means the other run
 // already finished cleaning up.
-function registryWriteOf(registry: RunRegistry, runId: string): ForeignRun[] {
+function registryWriteOf(runId: string): ForeignRun[] {
   try {
-    return [{ runId, lastWriteMs: statSync(registry.filePath(runId)).mtimeMs }];
+    return [
+      {
+        runId,
+        lastWriteMs: statSync(createdEmailRegistry.filePath(runId)).mtimeMs,
+      },
+    ];
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") {
       return [];
