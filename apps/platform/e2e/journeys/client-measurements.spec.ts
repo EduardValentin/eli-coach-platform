@@ -193,7 +193,6 @@ test(
 
     // arrange
     const now = wallClock.now;
-    const today = dayMonthFormatter.format(now);
     const eightDaysAgo = daysBefore(now, 8);
     const client = await provisionMeasuredClient({
       system: "imperial",
@@ -292,6 +291,7 @@ test(
 
     // assert
     await measurementsSheet.expectSavedToast();
+    const today = dayMonthFormatter.format(wallClock.read());
     await measurementsSheet.expectRefusedPhotoToast("front");
     await measurementsSheet.expectClosed();
     await clientProfile.expectHistory([
@@ -369,7 +369,6 @@ test(
 
     // arrange
     const now = wallClock.now;
-    const today = dayMonthFormatter.format(now);
     const tenDaysAgo = dayMonthFormatter.format(daysBefore(now, 10));
     const client = await provisionMeasuredClient({
       system: "metric",
@@ -379,14 +378,6 @@ test(
         { recordedAt: daysBefore(now, 10), values: WEIGH_IN },
       ],
     });
-    const latestRow = [
-      today,
-      "65.4 kg",
-      "73.5 cm",
-      "97 cm",
-      "56 cm",
-      "27.5 cm",
-    ];
     await page.goto("/store");
     await signIn();
 
@@ -453,6 +444,15 @@ test(
 
     // assert
     await measurementsSheet.expectSavedToast();
+    const today = dayMonthFormatter.format(wallClock.read());
+    const latestRow = [
+      today,
+      "65.4 kg",
+      "73.5 cm",
+      "97 cm",
+      "56 cm",
+      "27.5 cm",
+    ];
     await measurementsSheet.expectNoRefusedPhotoToast();
     await measurementsSheet.expectClosed();
     await clientProfile.expectViewPhotos(today);
@@ -622,7 +622,6 @@ test(
     test.setTimeout(JOURNEY_TIMEOUT_MS);
 
     // arrange
-    const today = dayMonthFormatter.format(wallClock.now);
     const client = await provisionMeasuredClient({
       system: "metric",
       photoConsent: "not-given",
@@ -665,6 +664,7 @@ test(
 
     // assert
     await measurementsSheet.expectSavedToast();
+    const today = dayMonthFormatter.format(wallClock.read());
     await measurementsSheet.expectClosed();
     await clientProfile.expectHistory([
       [today, "63.4 kg", "71 cm", "—", "—", "—"],
@@ -706,7 +706,6 @@ test(
 
     // arrange
     const now = wallClock.now;
-    const today = dayMonthFormatter.format(now);
     const metadataMarker = `gen207-qa-metadata-${now.getTime()}`;
     const frontPhoto = await cameraPhotoOf("front", "jpeg", metadataMarker);
     const sidePhoto = await cameraPhotoOf("side", "webp", metadataMarker);
@@ -748,6 +747,7 @@ test(
 
     // assert
     await measurementsSheet.expectSavedToast();
+    const today = dayMonthFormatter.format(wallClock.read());
     await measurementsSheet.expectNoRefusedPhotoToast();
     await measurementsSheet.expectClosed();
     await clientProfile.expectViewPhotos(today);

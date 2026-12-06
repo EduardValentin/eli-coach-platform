@@ -358,7 +358,7 @@ test(
     );
 
     // act
-    const pendingJoin = await clientCheckIns.openJoinLink(checkInId);
+    const pendingJoin = await clientCheckIns.appAnswerToJoinLink(checkInId);
 
     // assert
     await clientCheckIns.expectNotFound(pendingJoin);
@@ -404,7 +404,7 @@ test(
     await signInAsOtherClient();
 
     // act
-    const otherClientJoin = await clientCheckIns.openJoinLink(checkInId);
+    const otherClientJoin = await clientCheckIns.appAnswerToJoinLink(checkInId);
 
     // assert
     await clientCheckIns.expectNotFound(otherClientJoin);
@@ -701,7 +701,7 @@ test(
     expect(await latestSubjectTo(client.email)).toBeNull();
 
     // act
-    const overJoin = await clientCheckIns.openJoinLink(firstId);
+    const overJoin = await clientCheckIns.appAnswerToJoinLink(firstId);
 
     // assert
     await clientCheckIns.expectNotFound(overJoin);

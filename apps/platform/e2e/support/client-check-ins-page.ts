@@ -40,6 +40,23 @@ const COACH = "your coach";
 const COACH_FINDING_A_NEW_TIME = "Your coach is finding a new time";
 const REVIEW_URL = /[?&]checkin=/;
 const CHECK_IN_ANCHOR = '[id^="checkin-"]';
+const FIRST_REDIRECT_STATUS = 300;
+const FIRST_NON_REDIRECT_STATUS = 400;
+
+type NavigationAnswer = { url: string; status: number };
+
+// Clerk's development instance can bounce a navigation through its handshake
+// and hosted sign-in before the app answers, so the first hop is not the app's.
+export function answersPathItself(
+  path: string,
+  answer: NavigationAnswer,
+): boolean {
+  const redirected =
+    answer.status >= FIRST_REDIRECT_STATUS &&
+    answer.status < FIRST_NON_REDIRECT_STATUS;
+
+  return new URL(answer.url).pathname === path && !redirected;
+}
 
 export class ClientCheckInsPage {
   private readonly requestAction: DisabledAction;
@@ -475,12 +492,29 @@ export class ClientCheckInsPage {
       .click();
   }
 
-  async openJoinLink(checkInId: string): Promise<Response | null> {
-    return this.page.goto(this.joinPathOf(checkInId));
+  async openJoinLink(checkInId: string): Promise<void> {
+    await this.page.goto(this.joinPathOf(checkInId));
   }
 
-  async expectNotFound(response: Response | null): Promise<void> {
-    expect(response?.status()).toBe(404);
+  async appAnswerToJoinLink(checkInId: string): Promise<Response> {
+    const path = this.joinPathOf(checkInId);
+    const [appAnswer] = await Promise.all([
+      this.page.waitForResponse(
+        (response) =>
+          response.request().isNavigationRequest() &&
+          answersPathItself(path, {
+            url: response.url(),
+            status: response.status(),
+          }),
+      ),
+      this.page.goto(path),
+    ]);
+
+    return appAnswer;
+  }
+
+  async expectNotFound(response: Response): Promise<void> {
+    expect(response.status()).toBe(404);
     await expect(
       this.page.getByRole("heading", { name: "Page not found", exact: true }),
     ).toBeVisible();

@@ -112,11 +112,12 @@ test(
       objectId: restRefund.chargeId,
       causedBy: restRefund.requestId,
     });
+    const refundedOn = dayMonthFormatter.format(wallClock.read());
     await coachClient.open(client.clientId);
 
     // assert
     expect(restDelivery.status).toBe(200);
-    await coachClient.expectRefunded(today);
+    await coachClient.expectRefunded(refundedOn);
     await coachClient.expectNoNeedsRefundBadge(client.fullName);
 
     // act

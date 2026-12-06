@@ -76,7 +76,6 @@ test(
     test.setTimeout(JOURNEY_TIMEOUT_MS);
 
     // arrange
-    const today = dayMonthFormatter.format(wallClock.now);
     const mealPlan = await mealPlanPdf();
     const recipes = recipesDoc();
     await provisionCoach();
@@ -84,7 +83,9 @@ test(
     await page.goto("/store");
     await signInAsCoach();
     await resourceRequests.add(client.clientId, mealPlan, MEAL_PLAN);
+    const mealPlanAdded = dayMonthFormatter.format(wallClock.read());
     await resourceRequests.add(client.clientId, recipes, RECIPES);
+    const recipesAdded = dayMonthFormatter.format(wallClock.read());
     await page.goto("/");
     await publicNav.signOut();
     await page.goto("/store");
@@ -141,7 +142,7 @@ test(
       type: "PDF document",
       pages: 3,
       size: readableSizeOf(mealPlan),
-      added: today,
+      added: mealPlanAdded,
     });
     await resourceViewer.expectDownloadOf("meal-plan-week-1.pdf");
     await clientResources.expectNoManagementControls();
@@ -226,7 +227,7 @@ test(
       description: RECIPES.description,
       type: "Word document",
       size: readableSizeOf(recipes),
-      added: today,
+      added: recipesAdded,
     });
 
     // act

@@ -70,7 +70,6 @@ test(
     test.setTimeout(JOURNEY_TIMEOUT_MS);
 
     // arrange
-    const today = dayMonthFormatter.format(wallClock.now);
     const mealPlan = await mealPlanPdf();
     const postureGuide = postureGuideImage();
     const groceryList = await groceryListDocxNamedDoc();
@@ -195,6 +194,7 @@ test(
 
     // assert
     await addResourceDialog.expectAdded();
+    const mealPlanAdded = dayMonthFormatter.format(wallClock.read());
     await coachClientResources.expectCards([MEAL_PLAN.title]);
     await coachClientResources.expectCard({
       title: MEAL_PLAN.title,
@@ -219,7 +219,7 @@ test(
       type: "PDF document",
       pages: 3,
       size: readableSizeOf(mealPlan),
-      added: today,
+      added: mealPlanAdded,
     });
     await resourceViewer.expectDownloadOf("meal-plan-week-1.pdf");
 
@@ -321,6 +321,7 @@ test(
 
     // assert
     await addResourceDialog.expectAdded();
+    const postureGuideAdded = dayMonthFormatter.format(wallClock.read());
     await coachClientResources.expectCards(["Posture guide", MEAL_PLAN.title]);
     await coachClientResources.expectCard({
       title: "Posture guide",
@@ -341,7 +342,7 @@ test(
     await resourceViewer.expectDetails({
       type: "Image",
       size: readableSizeOf(postureGuide),
-      added: today,
+      added: postureGuideAdded,
     });
 
     // act
@@ -358,6 +359,7 @@ test(
 
     // assert
     await addResourceDialog.expectAdded();
+    const groceryListAdded = dayMonthFormatter.format(wallClock.read());
     await coachClientResources.expectCard({
       title: "Grocery list",
       type: "DOC",
@@ -372,7 +374,7 @@ test(
     await resourceViewer.expectDetails({
       type: "Word document",
       size: readableSizeOf(groceryList),
-      added: today,
+      added: groceryListAdded,
     });
 
     // act
@@ -393,6 +395,7 @@ test(
 
     // assert
     await addResourceDialog.expectAdded();
+    const recipesAdded = dayMonthFormatter.format(wallClock.read());
     await coachClientResources.expectAddFocused();
     await coachClientResources.expectCards([
       "Recipes",
@@ -411,7 +414,7 @@ test(
       description: "Family recipes for the weekend.",
       type: "Word document",
       size: readableSizeOf(recipes),
-      added: today,
+      added: recipesAdded,
     });
 
     // act
@@ -630,7 +633,6 @@ test(
     test.setTimeout(JOURNEY_TIMEOUT_MS * 2);
 
     // arrange
-    const today = dayMonthFormatter.format(wallClock.now);
     const tracker = await weeklyTrackerXlsx();
     const habits = await habitNotesOdt();
     const macros = await macroSheetOds();
@@ -667,6 +669,7 @@ test(
 
       // assert
       await addResourceDialog.expectAdded();
+      const added = dayMonthFormatter.format(wallClock.read());
       await coachClientResources.expectCard({ title, type: cardType });
       await coachClientResources.expectCover(title);
 
@@ -678,7 +681,7 @@ test(
       await resourceViewer.expectDetails({
         type: detailType,
         size: readableSizeOf(sample),
-        added: today,
+        added,
       });
 
       // act
@@ -747,6 +750,7 @@ test(
 
     // assert
     await addResourceDialog.expectAdded();
+    const atTheLimitAdded = dayMonthFormatter.format(wallClock.read());
     await coachClientResources.expectCards([
       "At the limit",
       "Stretching routine",
@@ -772,7 +776,7 @@ test(
       type: "PDF document",
       pages: 1,
       size: "25.0 MB",
-      added: today,
+      added: atTheLimitAdded,
     });
 
     // act
@@ -948,7 +952,6 @@ test(
     test.setTimeout(JOURNEY_TIMEOUT_MS);
 
     // arrange
-    const today = dayMonthFormatter.format(wallClock.now);
     const recipes = recipesDoc();
     await provisionCoach();
     const client = await provisionSubmittedClient("waiting");
@@ -964,6 +967,7 @@ test(
       recipes,
       RECIPES,
     );
+    const recipesAdded = dayMonthFormatter.format(wallClock.read());
     await coachClientResources.open(client.clientId);
 
     // act
@@ -988,7 +992,7 @@ test(
       description: CORRECTED_RECIPES.description,
       type: "Word document",
       size: readableSizeOf(recipes),
-      added: today,
+      added: recipesAdded,
     });
 
     // act

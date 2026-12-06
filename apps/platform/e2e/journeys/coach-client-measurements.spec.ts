@@ -36,7 +36,6 @@ test(
 
     // arrange
     const now = wallClock.now;
-    const today = dayMonthFormatter.format(now);
     const monthAgo = dayMonthFormatter.format(daysBefore(now, 30));
     await provisionCoach();
     const client = await provisionMeasuredClient({
@@ -61,6 +60,7 @@ test(
     await measurementsSheet.addPhoto("back", samplePhotoOf("back"));
     await measurementsSheet.save();
     await measurementsSheet.expectSavedToast();
+    const today = dayMonthFormatter.format(wallClock.read());
     await photoView.openFor(today);
     await photoView.askToRemove("back");
     await photoView.confirmRemoval();

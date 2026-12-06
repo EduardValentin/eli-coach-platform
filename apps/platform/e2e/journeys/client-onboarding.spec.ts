@@ -761,7 +761,6 @@ test(
 
     // arrange
     const client = await provisionPaidClient("male");
-    const today = dayMonthFormatter.format(wallClock.now);
     await page.goto("/store");
     await signIn();
     await page.goto("/client");
@@ -789,6 +788,7 @@ test(
     // act
     const sentViews =
       await clientOnboarding.sendToCoachCapturingSentPhotoViews();
+    const today = dayMonthFormatter.format(wallClock.read());
 
     // assert
     expect(sentViews).toEqual(["front", "side", "back"]);
