@@ -275,9 +275,9 @@ describe("the Program card once version 1 is published", () => {
       publishedAt: PUBLISHED_AT,
       dayOne: PUBLISHED_AT,
       blocks: [
-        { id: "block-1", type: "foundation", weeks: 4 },
-        { id: "block-2", type: "hypertrophy", weeks: 6 },
-        { id: "block-3", type: "deload", weeks: 1 },
+        { id: "block-1", type: "foundation", weeks: 4, written: false },
+        { id: "block-2", type: "hypertrophy", weeks: 6, written: false },
+        { id: "block-3", type: "deload", weeks: 1, written: false },
       ],
       checkInWeekday: null,
       now: PUBLISHED_AT,

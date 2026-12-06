@@ -23,17 +23,29 @@ const JANE = {
 
 const PUBLISHED_AT = "2026-12-04T12:00:00.000Z";
 
-const PUBLISHED: ProgramPageView = {
+const PUBLISHED: Extract<ProgramPageView, { state: "published" }> = {
   state: "published",
   client: JANE,
+  coachingEnded: false,
+  reading: {
+    content: {
+      header: { title: "", focus: "", personalNote: "" },
+      plan: { blocks: [] },
+      nutritionNotes: "",
+      lifestyleNotes: "",
+    },
+    level: "beginner",
+    language: "en",
+    libraryExercises: [],
+  },
   plan: {
     versionNumber: 1,
     publishedAt: PUBLISHED_AT,
     dayOne: PUBLISHED_AT,
     blocks: [
-      { id: "block-1", type: "foundation", weeks: 4 },
-      { id: "block-2", type: "hypertrophy", weeks: 6 },
-      { id: "block-3", type: "deload", weeks: 1 },
+      { id: "block-1", type: "foundation", weeks: 4, written: false },
+      { id: "block-2", type: "hypertrophy", weeks: 6, written: false },
+      { id: "block-3", type: "deload", weeks: 1, written: false },
     ],
     checkInWeekday: null,
     now: PUBLISHED_AT,

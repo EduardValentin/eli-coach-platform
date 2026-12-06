@@ -121,3 +121,37 @@ describe("BlockFilling scheduled content", () => {
     expect(found).toEqual([true, true, true, false]);
   });
 });
+
+describe("BlockFilling.isWritten", () => {
+  it("is written once a session the calendar schedules holds an exercise", () => {
+    // arrange
+    const block = fullBodyBlock();
+    const [first, second] = block.sessions;
+    const scheduling = (
+      filledFirst: boolean,
+      filledSecond: boolean,
+      scheduledId: string,
+    ) => ({
+      ...block,
+      sessions: [
+        { ...first, rows: filledFirst ? [row("r1", "squat")] : [] },
+        { ...second, rows: filledSecond ? [row("r2", "squat")] : [] },
+      ],
+      calendar: mapCalendar((day) =>
+        day === "mon"
+          ? { kind: "session", sessionId: scheduledId }
+          : { kind: "rest" },
+      ),
+    });
+
+    // act
+    const written = [
+      BlockFilling.isWritten(scheduling(false, false, first.id)),
+      BlockFilling.isWritten(scheduling(true, false, first.id)),
+      BlockFilling.isWritten(scheduling(false, true, first.id)),
+    ];
+
+    // assert
+    expect(written).toEqual([false, true, false]);
+  });
+});

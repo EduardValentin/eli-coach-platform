@@ -16,9 +16,9 @@ import type { ProgramPlanView } from "~/bounded-contexts/programs/training-progr
 import { DatedPlanTimeline } from "./dated-plan-timeline";
 
 const BLOCKS: ProgramPlanView["blocks"] = [
-  { id: "block-1", type: "foundation", weeks: 4 },
-  { id: "block-2", type: "hypertrophy", weeks: 6 },
-  { id: "block-3", type: "deload", weeks: 1 },
+  { id: "block-1", type: "foundation", weeks: 4, written: false },
+  { id: "block-2", type: "hypertrophy", weeks: 6, written: false },
+  { id: "block-3", type: "deload", weeks: 1, written: false },
 ];
 
 const DAY_ONE = CalendarDay.of(2026, 12, 4);

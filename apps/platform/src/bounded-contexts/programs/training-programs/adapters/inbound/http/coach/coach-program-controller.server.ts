@@ -154,9 +154,11 @@ export class CoachProgramController {
     args: LoaderFunctionArgs,
     clientId: string | undefined,
   ): Promise<ProgramPageView> {
-    const target = this.requireCoachClientId(args, clientId);
+    const coach = args.context.get(accessContext).requirePortalAccess("COACH");
+    const target = this.requireClientId(clientId);
     const reading = await this.options.readProgramPageUseCase.execute({
       clientId: target,
+      coachAccountId: coach.id,
     });
 
     switch (reading.status) {
@@ -174,7 +176,14 @@ export class CoachProgramController {
         return {
           state: "published",
           client: reading.client,
+          coachingEnded: reading.coachingEnded,
           plan: presentProgramPlan(reading),
+          reading: {
+            content: reading.content,
+            level: reading.level,
+            language: reading.language,
+            libraryExercises: reading.libraryExercises,
+          },
         };
     }
   }
