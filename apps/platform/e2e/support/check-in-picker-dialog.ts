@@ -73,6 +73,14 @@ export class CheckInPickerDialog {
     return this.dialog.getByRole("textbox", { name: NOTE_FIELD });
   }
 
+  private get selectedDay() {
+    return this.days.getByRole("gridcell", { selected: true });
+  }
+
+  private get soonestOpenDay() {
+    return this.days.getByRole("button", { disabled: false }).first();
+  }
+
   private get stepButton() {
     return this.dialog.getByRole("button", { name: this.stepButtonName });
   }
@@ -146,7 +154,11 @@ export class CheckInPickerDialog {
   }
 
   async chooseSoonest(note: string): Promise<void> {
-    await this.days.getByRole("button", { disabled: false }).first().click();
+    await expect(
+      this.soonestOpenDay,
+      "The picker offers no day with a free hour.",
+    ).toBeVisible();
+    await this.soonestOpenDay.click();
     await this.chooseSoonestTime();
     await this.noteField.fill(note);
   }
@@ -171,10 +183,7 @@ export class CheckInPickerDialog {
   async sendSoonestByKeyboard(note: string): Promise<PickedCheckIn> {
     const keyboard = this.page.keyboard;
 
-    await tabTo(
-      this.page,
-      this.days.getByRole("button", { disabled: false }).first(),
-    );
+    await tabTo(this.page, this.soonestOpenDay);
     await keyboard.press("Enter");
     await tabTo(
       this.page,
@@ -194,7 +203,11 @@ export class CheckInPickerDialog {
     return picked;
   }
 
-  async sendAnotherTime(): Promise<PickedCheckIn> {
+  async sendAnotherTime(refused: PickedCheckIn): Promise<PickedCheckIn> {
+    await this.expectNotOffered(refused);
+    if ((await this.selectedDay.count()) === 0) {
+      await this.soonestOpenDay.click();
+    }
     await this.chooseSoonestTime();
     const picked = await this.send();
     await this.expectClosed();
@@ -228,13 +241,21 @@ export class CheckInPickerDialog {
     await expect(day).toBeDisabled();
   }
 
-  private async timeOn(picked: PickedCheckIn): Promise<Locator> {
-    const { startsAt, timeZone } = picked;
-    const day = this.days.getByRole("gridcell", {
+  private dayOf({ startsAt, timeZone }: PickedCheckIn): Locator {
+    return this.days.getByRole("gridcell", {
       name: new RegExp(`^${spacedPattern(dayNameOf(startsAt, timeZone))}`),
     });
+  }
+
+  private async timeOn(picked: PickedCheckIn): Promise<Locator> {
+    const { startsAt, timeZone } = picked;
+    const day = this.dayOf(picked);
 
     if ((await day.getAttribute("aria-selected")) !== "true") {
+      await expect(
+        day.getByRole("button"),
+        "The picker offers no free hour on that day.",
+      ).toBeEnabled();
       await day.getByRole("button").click();
     }
     await expect(
@@ -251,6 +272,10 @@ export class CheckInPickerDialog {
   }
 
   async expectNotOffered(picked: PickedCheckIn): Promise<void> {
+    if (await this.dayOf(picked).getByRole("button").isDisabled()) {
+      return;
+    }
+
     await expect(await this.timeOn(picked)).toHaveCount(0);
   }
 }

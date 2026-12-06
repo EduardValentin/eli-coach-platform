@@ -626,21 +626,11 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
   },
 
   coachMeetingRoom: async ({ databasePool, page, scenarioTag }, use) => {
-    const room = await CoachMeetingRoom.heldIn({
-      page,
-      pool: databasePool,
-      scenarioTag,
-    });
-
-    await use(room);
-    await room.restore();
+    await use(new CoachMeetingRoom({ page, pool: databasePool, scenarioTag }));
   },
 
   coachAvailability: async ({ databasePool }, use) => {
-    const availability = await CoachAvailability.heldIn(databasePool);
-
-    await use(availability);
-    await availability.restore();
+    await use(new CoachAvailability(databasePool));
   },
 
   checkInRecords: async ({ databasePool }, use) => {

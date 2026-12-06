@@ -4,6 +4,8 @@ import {
   STORE_CHECKOUT_SESSION_PARAM,
 } from "~/bounded-contexts/sales/store/public/paths";
 
+import { HYDRATION_RETRY_TIMEOUT_MS } from "./locator-text";
+
 const TEST_CARD_NUMBER = "4242 4242 4242 4242";
 const FUTURE_EXPIRY = "12 / 34";
 const ANY_CVC = "123";
@@ -12,6 +14,8 @@ const CHECKOUT_COMPLETE_PATH = "/checkout/complete";
 const COACHING_SESSION_PARAM = "session";
 const HOSTED_CHECKOUT_HOST = "checkout.stripe.com";
 const PAYMENT_REDIRECT_TIMEOUT_MS = 60_000;
+const PAYMENT_FORM_FRAME = 'iframe[title="Secure embedded form frame"]';
+const SUBMIT_PAYMENT = /^(Pay|Subscribe)(?! securely)/;
 
 type CheckoutReturn = { pathname: string; sessionParam: string };
 
@@ -29,8 +33,12 @@ const STORE_ORDER_RETURN: CheckoutReturn = {
 export class StripeCheckoutPage {
   constructor(private readonly page: Page) {}
 
+  private get paymentForm() {
+    return this.page.locator(PAYMENT_FORM_FRAME).contentFrame();
+  }
+
   private textbox(name: RegExp) {
-    return this.page.getByRole("textbox", { name });
+    return this.paymentForm.getByRole("textbox", { name });
   }
 
   async waitForOpenedSessionId(): Promise<string> {
@@ -53,8 +61,10 @@ export class StripeCheckoutPage {
   }
 
   async expectLockedEmail(email: string): Promise<void> {
-    await expect(this.page.getByText(email, { exact: true })).toBeVisible();
-    await expect(this.textbox(/^email$/i)).toHaveCount(0);
+    const emailField = this.textbox(/^email$/i);
+
+    await expect(emailField).toHaveValue(email);
+    await expect(emailField).toBeDisabled();
   }
 
   async expectLineItem(title: string, price: string): Promise<void> {
@@ -71,15 +81,30 @@ export class StripeCheckoutPage {
     await this.page.waitForURL((url) => url.hostname !== HOSTED_CHECKOUT_HOST);
   }
 
+  // Stripe can clear the card number while its form is still starting, so the
+  // card is filled until the number holds.
+  private async fillTestCard(cardholderName: string): Promise<void> {
+    const cardNumber = this.textbox(/card number/i);
+
+    await expect(async () => {
+      await cardNumber.fill(TEST_CARD_NUMBER);
+      await this.textbox(/expiration/i).fill(FUTURE_EXPIRY);
+      await this.textbox(/cvc|security code/i).fill(ANY_CVC);
+      await this.textbox(/cardholder name|name on card/i).fill(cardholderName);
+      await expect(cardNumber).toHaveValue(TEST_CARD_NUMBER, {
+        timeout: HYDRATION_RETRY_TIMEOUT_MS,
+      });
+    }).toPass();
+  }
+
   private async payAndReturnTo(
     cardholderName: string,
     checkoutReturn: CheckoutReturn,
   ): Promise<void> {
-    await this.textbox(/card number/i).fill(TEST_CARD_NUMBER);
-    await this.textbox(/expiration/i).fill(FUTURE_EXPIRY);
-    await this.textbox(/cvc/i).fill(ANY_CVC);
-    await this.textbox(/cardholder name|name on card/i).fill(cardholderName);
-    await this.page.getByRole("button", { name: /^(Pay|Subscribe)/ }).click();
+    await this.fillTestCard(cardholderName);
+    await this.paymentForm
+      .getByRole("button", { name: SUBMIT_PAYMENT })
+      .click();
     await this.page.waitForURL(
       (url) =>
         url.pathname === checkoutReturn.pathname &&

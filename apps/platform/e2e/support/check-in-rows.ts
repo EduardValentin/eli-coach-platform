@@ -25,7 +25,13 @@ export type PagedListing = {
 
 export type RescheduleHoldBack = "moves_exhausted" | "later_week";
 
-type WeekTally = { listed: number; adHoc: number; perWeek: number[] };
+type WeekTally = {
+  listed: number;
+  adHoc: number;
+  clashes: number;
+  joinable: number;
+  perWeek: number[];
+};
 
 export const CANCEL_CHECK_IN_LABELS: ConfirmationLabels = {
   title: "Cancel this check-in?",
@@ -64,6 +70,12 @@ export class CheckInRows {
     await expect(checkInsListed(this.page, listing.tab).first()).toBeVisible();
     tally.listed += await listing.listed.count();
     tally.adHoc += await listing.listed.filter({ hasText: AD_HOC }).count();
+    tally.clashes += await listing.listed
+      .filter({ has: this.page.getByText(CLASH_BADGE, { exact: true }) })
+      .count();
+    tally.joinable += await listing.listed
+      .filter({ has: this.page.getByRole("link", { name: "Join Meet" }) })
+      .count();
     for (const [index, week] of weeks.entries()) {
       tally.perWeek[index] += await this.listedAt(listing.listed, week).count();
     }
@@ -235,13 +247,15 @@ export class CheckInRows {
     await expect(row.locator("s")).toHaveCount(0);
   }
 
-  async expectEveryWeekListedOnce(
+  private async tallyEveryPage(
     listing: PagedListing,
     weeks: readonly PickedCheckIn[],
-  ): Promise<void> {
+  ): Promise<WeekTally> {
     const tally: WeekTally = {
       listed: 0,
       adHoc: 0,
+      clashes: 0,
+      joinable: 0,
       perWeek: weeks.map(() => 0),
     };
 
@@ -249,9 +263,33 @@ export class CheckInRows {
       this.tallyShownPage(listing, weeks, tally),
     );
 
+    return tally;
+  }
+
+  async expectEveryWeekListedOnce(
+    listing: PagedListing,
+    weeks: readonly PickedCheckIn[],
+  ): Promise<void> {
+    const tally = await this.tallyEveryPage(listing, weeks);
+
+    expect(tally).toMatchObject({
+      listed: weeks.length,
+      adHoc: 0,
+      perWeek: weeks.map(() => 1),
+    });
+  }
+
+  async expectEveryWeekListedOnceAsClash(
+    listing: PagedListing,
+    weeks: readonly PickedCheckIn[],
+  ): Promise<void> {
+    const tally = await this.tallyEveryPage(listing, weeks);
+
     expect(tally).toEqual({
       listed: weeks.length,
       adHoc: 0,
+      clashes: weeks.length,
+      joinable: 0,
       perWeek: weeks.map(() => 1),
     });
   }

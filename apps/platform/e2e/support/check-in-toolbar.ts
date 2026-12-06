@@ -244,6 +244,16 @@ export class CheckInToolbar {
     }
   }
 
+  async showPageHolding(row: Locator): Promise<void> {
+    let pageNumber = 1;
+
+    while ((await row.count()) === 0 && (await this.nextPageLink.count()) > 0) {
+      pageNumber += 1;
+      await this.nextPageLink.click();
+      await this.expectOnPage(pageNumber);
+    }
+  }
+
   async goToPage(pageNumber: number): Promise<void> {
     await this.pageLink(pageNumber).click();
     await this.expectOnPage(pageNumber);

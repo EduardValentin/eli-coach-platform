@@ -42,6 +42,7 @@ const CLIENT_SIDEBAR_LINKS = [
 const COACH_NAVIGATION_LINKS = [
   "Dashboard",
   "Training",
+  "Nutrition",
   "Clients",
   "Check-ins",
   "Assessment calls",
@@ -583,13 +584,13 @@ test(
     await checkInRecords.holdHourFor(other.clientId, taken!, CLIENT_TIME_ZONE);
 
     // act
-    await checkInRequestDialog.send();
+    const refused = await checkInRequestDialog.send();
 
     // assert
     await checkInRequestDialog.expectTimeTaken(TAKEN_NOTE);
 
     // act
-    const requested = await checkInRequestDialog.sendAnotherTime();
+    const requested = await checkInRequestDialog.sendAnotherTime(refused);
 
     // assert
     expect(requested.startsAt).toEqual(next);

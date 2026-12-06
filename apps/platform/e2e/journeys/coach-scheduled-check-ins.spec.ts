@@ -915,13 +915,13 @@ test(
     await checkInRecords.holdHourFor(client.clientId, taken!, CLIENT_TIME_ZONE);
 
     // act
-    await checkInScheduleDialog.send();
+    const refused = await checkInScheduleDialog.send();
 
     // assert
     await checkInScheduleDialog.expectTimeTaken(TAKEN_NOTE);
 
     // act
-    const scheduled = await checkInScheduleDialog.sendAnotherTime();
+    const scheduled = await checkInScheduleDialog.sendAnotherTime(refused);
 
     // assert
     expect(scheduled.startsAt).toEqual(next);

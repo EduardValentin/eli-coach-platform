@@ -21,6 +21,29 @@ const SIGN_UP_HAND_OFF_TIMEOUT_MS = 30_000;
 
 const VERIFICATION_STEP = /verify/;
 
+const SUFFIXED_SESSION = /^__session_.+$/;
+const SUFFIXED_DEV_BROWSER = /^__clerk_db_jwt_.+$/;
+const SUFFIXED_CLIENT_ACTIVITY = /^__client_uat_.+$/;
+const SIGNED_OUT_CLIENT_ACTIVITY = "0";
+
+type BrowserCookie = { name: string; value: string };
+
+// Back on the app, Clerk rewrites its development cookies one by one, and a
+// request sent between two writes reads as signed out, so a sign-in ends only
+// once the suffixed cookies of a signed-in session are all in place.
+export function clerkSignInSettled(cookies: readonly BrowserCookie[]): boolean {
+  const valueOf = (name: RegExp) =>
+    cookies.find((cookie) => name.test(cookie.name))?.value;
+  const clientActivity = valueOf(SUFFIXED_CLIENT_ACTIVITY);
+
+  return (
+    valueOf(SUFFIXED_SESSION) !== undefined &&
+    valueOf(SUFFIXED_DEV_BROWSER) !== undefined &&
+    clientActivity !== undefined &&
+    clientActivity !== SIGNED_OUT_CLIENT_ACTIVITY
+  );
+}
+
 function isAccountPortalHost(hostname: string): boolean {
   return hostname.endsWith(".accounts.dev");
 }
@@ -81,6 +104,15 @@ export class AccountPortal {
           timeout: ADVANCE_TIMEOUT_MS,
         }),
     });
+    await expect
+      .poll(
+        async () =>
+          clerkSignInSettled(
+            await this.page.context().cookies(this.page.url()),
+          ),
+        { message: "Clerk never finished writing the signed-in cookies." },
+      )
+      .toBe(true);
   }
 
   async signUpFromInvitation(

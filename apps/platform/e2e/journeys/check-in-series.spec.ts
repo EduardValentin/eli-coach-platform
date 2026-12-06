@@ -620,15 +620,6 @@ test(
 );
 
 test.describe("while a clash waits for the coach", () => {
-  test.beforeEach(async ({ checkInRecords }) => {
-    await checkInRecords.cancelWaitingRequests();
-    await checkInRecords.cancelUpcomingClashes();
-  });
-
-  test.afterEach(async ({ checkInRecords }) => {
-    await checkInRecords.cancelUpcomingClashes();
-  });
-
   test(
     "a clash counts as waiting on the coach until its hour, then nobody having moved it, it shows cancelled in Past on both pages and the client is told nothing",
     { tag: "@completeness" },
