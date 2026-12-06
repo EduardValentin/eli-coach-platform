@@ -30,11 +30,12 @@ test(
     signInAsCoach,
     signInAsOtherClient,
     visitorPhotoRequests,
+    wallClock,
   }) => {
     test.setTimeout(JOURNEY_TIMEOUT_MS);
 
     // arrange
-    const now = new Date();
+    const now = wallClock.now;
     const today = dayMonthFormatter.format(now);
     const monthAgo = dayMonthFormatter.format(daysBefore(now, 30));
     await provisionCoach();

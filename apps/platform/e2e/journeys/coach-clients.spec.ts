@@ -35,8 +35,7 @@ function shortCallMoment(startsAt: Date): string {
   return `${callDayFormatter.format(startsAt)} · ${callClockFormatter.format(startsAt)}`;
 }
 
-function ageReading(): string {
-  const today = new Date();
+function ageReading(today: Date): string {
   const hadBirthday =
     today.getMonth() > DATE_OF_BIRTH.getUTCMonth() ||
     (today.getMonth() === DATE_OF_BIRTH.getUTCMonth() &&
@@ -62,6 +61,7 @@ test(
     provisionSubmittedClient,
     scenarioTag,
     signInAsCoach,
+    wallClock,
   }) => {
     test.setTimeout(JOURNEY_TIMEOUT_MS);
 
@@ -133,7 +133,7 @@ test(
     await coachClient.expectOpen(submitted.clientId);
     await coachClient.expectClient(submitted.fullName, submitted.email);
     await coachClient.expectProfile(submitted.clientId, {
-      Age: ageReading(),
+      Age: ageReading(wallClock.now),
       Gender: "Female",
       Country: "Romania",
       Phone: "—",
@@ -354,6 +354,7 @@ test(
     provisionClientInState,
     provisionCoach,
     signInAsCoach,
+    wallClock,
   }) => {
     test.setTimeout(JOURNEY_TIMEOUT_MS);
 
@@ -383,7 +384,7 @@ test(
     await coachClient.expectOpen(onboarding.clientId);
     await coachClient.expectClient(onboarding.fullName, onboarding.email);
     await coachClient.expectProfile(onboarding.clientId, {
-      Age: ageReading(),
+      Age: ageReading(wallClock.now),
       Gender: "Female",
       Country: "Romania",
       Phone: "—",

@@ -41,6 +41,7 @@ test(
     provisionInvitedClient,
     publicNav,
     signInAsCoach,
+    wallClock,
   }) => {
     test.setTimeout(JOURNEY_TIMEOUT_MS);
 
@@ -82,7 +83,7 @@ test(
 
     // assert
     await coachClient.expectToast(`Invitation sent to ${invited.email}.`);
-    const resentAt = new Date();
+    const resentAt = wallClock.read();
     await coachClient.expectInvitationLine(
       pendingLine(resentAt, daysAfter(resentAt, INVITATION_VALIDITY_DAYS)),
     );
@@ -122,6 +123,7 @@ test(
     provisionCoach,
     provisionInvitedClient,
     signInAsCoach,
+    wallClock,
   }) => {
     test.setTimeout(JOURNEY_TIMEOUT_MS);
 
@@ -155,7 +157,7 @@ test(
 
     // assert
     await coachClient.expectToast(`Invitation sent to ${unsent.email}.`);
-    const resentAt = new Date();
+    const resentAt = wallClock.read();
     await coachClient.expectInvitationLine(
       pendingLine(resentAt, daysAfter(resentAt, INVITATION_VALIDITY_DAYS)),
     );

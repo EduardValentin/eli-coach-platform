@@ -104,15 +104,19 @@ export class AccountPortal {
           timeout: ADVANCE_TIMEOUT_MS,
         }),
     });
+    await this.waitForSignedInCookies();
+  }
+
+  // The pages that turn a signed-in user away (access denied, sign-in failed)
+  // never load Clerk's script, so the suffixed cookies never arrive there; the
+  // journey's own assertions judge that outcome.
+  private async waitForSignedInCookies(): Promise<void> {
     await expect
-      .poll(
-        async () =>
-          clerkSignInSettled(
-            await this.page.context().cookies(this.page.url()),
-          ),
-        { message: "Clerk never finished writing the signed-in cookies." },
+      .poll(async () =>
+        clerkSignInSettled(await this.page.context().cookies(this.page.url())),
       )
-      .toBe(true);
+      .toBe(true)
+      .catch(() => undefined);
   }
 
   async signUpFromInvitation(

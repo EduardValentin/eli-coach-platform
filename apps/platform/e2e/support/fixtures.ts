@@ -82,6 +82,7 @@ import { StoreDownloadPage } from "./store-download-page";
 import { StoreOrderCompletePage } from "./store-order-complete-page";
 import { StoreProductPage } from "./store-product-page";
 import { StoreProductRequests } from "./store-product-requests";
+import { WallClock } from "./wall-clock";
 import { WeeklyCheckInDialog } from "./weekly-check-in-dialog";
 import {
   insertInvitedClientRecords,
@@ -130,6 +131,7 @@ import {
 import { templateDatabaseName, workerSlotOf } from "./worker-slots";
 
 type PlatformFixtures = {
+  wallClock: WallClock;
   cleanDatabase: void;
   emptyCoachMailbox: void;
   siteOutOfWaitlistMode: void;
@@ -414,6 +416,11 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
     },
     { auto: true },
   ],
+
+  // eslint-disable-next-line no-empty-pattern
+  wallClock: async ({}, use) => {
+    await use(new WallClock());
+  },
 
   emptyCoachMailbox: [
     // eslint-disable-next-line no-empty-pattern
@@ -825,7 +832,7 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
   },
 
   provisionPaidClient: async (
-    { createClerkUser, databasePool, testEmail },
+    { createClerkUser, databasePool, testEmail, wallClock },
     use,
   ) => {
     await use(
@@ -837,20 +844,24 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
 
         await databasePool.query(INSERT_ACCOUNT, [authSubjectId, "CLIENT"]);
 
-        return insertPaidClientRecords(databasePool, {
-          authSubjectId,
-          email: testEmail,
-          firstName: PAID_CLIENT_FIRST_NAME,
-          lastName: PAID_CLIENT_LAST_NAME,
-          gender,
-          dateOfBirth: options.dateOfBirth,
-        });
+        return insertPaidClientRecords(
+          databasePool,
+          {
+            authSubjectId,
+            email: testEmail,
+            firstName: PAID_CLIENT_FIRST_NAME,
+            lastName: PAID_CLIENT_LAST_NAME,
+            gender,
+            dateOfBirth: options.dateOfBirth,
+          },
+          { start: "waiting", now: wallClock.now },
+        );
       },
     );
   },
 
   provisionSubmittedClient: async (
-    { createClerkUser, databasePool, scenarioTag, testEmail },
+    { createClerkUser, databasePool, scenarioTag, testEmail, wallClock },
     use,
   ) => {
     await use(
@@ -871,6 +882,7 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
               dateOfBirth: ADULT_DATE_OF_BIRTH,
             },
             start,
+            now: wallClock.now,
           },
           state,
         );
@@ -879,7 +891,7 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
   },
 
   provisionSubscribedClient: async (
-    { createClerkUser, databasePool, scenarioTag, testEmail },
+    { createClerkUser, databasePool, scenarioTag, testEmail, wallClock },
     use,
   ) => {
     await use(async (seed: SubscribedClientSeed) => {
@@ -897,14 +909,14 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
           gender: "female",
           dateOfBirth: ADULT_DATE_OF_BIRTH,
         },
-        { ...seed, runId: RUN_ID },
+        { ...seed, runId: RUN_ID, now: wallClock.now },
       );
     });
     await cleanUpRecordedStripeObjects(RUN_ID, "[e2e cleanup]");
   },
 
   provisionClientInState: async (
-    { clerkBackendClient, databasePool, mintTestEmail, scenarioTag },
+    { clerkBackendClient, databasePool, mintTestEmail, scenarioTag, wallClock },
     use,
   ) => {
     await use(async (state: ClientState) => {
@@ -925,6 +937,7 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
             dateOfBirth: ADULT_DATE_OF_BIRTH,
           },
           start: "waiting",
+          now: wallClock.now,
           invitation,
         },
         state,
@@ -933,7 +946,7 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
   },
 
   provisionProfiledClient: async (
-    { databasePool, mintTestEmail, scenarioTag },
+    { databasePool, mintTestEmail, scenarioTag, wallClock },
     use,
   ) => {
     await use(async (profile: SubmissionProfile) =>
@@ -945,7 +958,7 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
           firstName: PROFILED_CLIENT_FIRST_NAME[profile],
           lastName: `Profile ${scenarioTag}`,
         },
-        profile,
+        { profile, now: wallClock.now },
       ),
     );
   },
@@ -959,7 +972,7 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
   },
 
   provisionMeasuredClient: async (
-    { createClerkUser, databasePool, scenarioTag, testEmail },
+    { createClerkUser, databasePool, scenarioTag, testEmail, wallClock },
     use,
   ) => {
     await use(async (seed: MeasuredClientSeed) => {
@@ -977,13 +990,19 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
           },
           scenarioTag,
         ),
-        seed,
+        { ...seed, now: wallClock.now },
       );
     });
   },
 
   provisionOtherMeasuredClient: async (
-    { clerkBackendClient, databasePool, otherClientEmail, scenarioTag },
+    {
+      clerkBackendClient,
+      databasePool,
+      otherClientEmail,
+      scenarioTag,
+      wallClock,
+    },
     use,
   ) => {
     await use(async (seed: MeasuredClientSeed) => {
@@ -1003,7 +1022,7 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
           },
           scenarioTag,
         ),
-        seed,
+        { ...seed, now: wallClock.now },
       );
     });
   },
@@ -1035,7 +1054,7 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
   },
 
   provisionInvitedClient: async (
-    { clerkBackendClient, databasePool, mintTestEmail, scenarioTag },
+    { clerkBackendClient, databasePool, mintTestEmail, scenarioTag, wallClock },
     use,
   ) => {
     await use(async (standing: InvitationStanding) => {
@@ -1054,7 +1073,7 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
           gender: "female",
           dateOfBirth: ADULT_DATE_OF_BIRTH,
         },
-        { invitation: { ...invitation, standing } },
+        { invitation: { ...invitation, standing }, now: wallClock.now },
       );
     });
   },

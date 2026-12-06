@@ -52,6 +52,7 @@ test(
     scenarioTag,
     signIn,
     signInAsCoach,
+    wallClock,
   }) => {
     test.setTimeout(JOURNEY_TIMEOUT_MS);
 
@@ -96,7 +97,7 @@ test(
     // assert
     await coachClient.expectOpen(client.clientId);
     await coachClient.expectSubscription({
-      "Ended on": dayMonthFormatter.format(new Date()),
+      "Ended on": dayMonthFormatter.format(wallClock.read()),
     });
     await coachClient.expectNoNeedsRefundBadge(client.fullName);
     await coachClient.expectNoCoachingActions();
@@ -167,7 +168,13 @@ test(
 test(
   "Eli schedules the end of a subscription in Stripe and lifts it again, and the client's Settings follow each change",
   { tag: "@completeness" },
-  async ({ clientSettings, page, provisionSubscribedClient, signIn }) => {
+  async ({
+    clientSettings,
+    page,
+    provisionSubscribedClient,
+    signIn,
+    wallClock,
+  }) => {
     test.setTimeout(JOURNEY_TIMEOUT_MS);
 
     // arrange
@@ -175,7 +182,7 @@ test(
       start: "immediate",
       daysSincePayment: 3,
     });
-    const endsAt = daysAfter(new Date(), SCHEDULED_END_DAYS);
+    const endsAt = daysAfter(wallClock.now, SCHEDULED_END_DAYS);
     const scheduled = await scheduleEndInStripe(client.subscription, endsAt);
 
     // act
@@ -200,7 +207,7 @@ test(
     expect(redelivery.status).toBe(200);
     await clientSettings.expectPlan(
       PLAN_TITLE,
-      `Paid ${dayOf(client.paidAt)} · cancelled ${dayOf(new Date())} · access until ${dayOf(endsAt)}.`,
+      `Paid ${dayOf(client.paidAt)} · cancelled ${dayOf(wallClock.read())} · access until ${dayOf(endsAt)}.`,
     );
     await clientSettings.expectNoCancellation();
 

@@ -3,6 +3,7 @@ import { COACH_DISPLAY_NAME } from "~/shared/brand";
 import {
   clockTimeOf,
   shortDayOf,
+  hoursAndHalfBefore,
   spacedPattern,
   weeklyStartsBetween,
   type WeeklyHour,
@@ -569,6 +570,7 @@ test(
     publicNav,
     signIn,
     signInAsCoach,
+    wallClock,
   }) => {
     test.setTimeout(JOURNEY_TIMEOUT_MS);
 
@@ -599,9 +601,7 @@ test(
     await notificationBell.expectUnread(0);
 
     // arrange
-    const passedAt = new Date(
-      (Math.floor(Date.now() / HOUR_MS) - HOURS_SINCE_PASSED) * HOUR_MS,
-    );
+    const passedAt = hoursAndHalfBefore(wallClock.now, HOURS_SINCE_PASSED);
     await checkInRecords.moveStartTo(checkInId, passedAt);
 
     // act

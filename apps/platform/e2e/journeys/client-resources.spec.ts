@@ -71,11 +71,12 @@ test(
     resourceViewer,
     signIn,
     signInAsCoach,
+    wallClock,
   }) => {
     test.setTimeout(JOURNEY_TIMEOUT_MS);
 
     // arrange
-    const today = dayMonthFormatter.format(new Date());
+    const today = dayMonthFormatter.format(wallClock.now);
     const mealPlan = await mealPlanPdf();
     const recipes = recipesDoc();
     await provisionCoach();

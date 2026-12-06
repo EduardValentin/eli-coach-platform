@@ -81,11 +81,12 @@ test(
     page,
     provisionMeasuredClient,
     signIn,
+    wallClock,
   }) => {
     test.setTimeout(JOURNEY_TIMEOUT_MS);
 
     // arrange
-    const now = new Date();
+    const now = wallClock.now;
     const yesterday = daysBefore(now, 1);
     const client = await provisionMeasuredClient({
       system: "metric",
@@ -186,11 +187,12 @@ test(
     page,
     provisionMeasuredClient,
     signIn,
+    wallClock,
   }) => {
     test.setTimeout(JOURNEY_TIMEOUT_MS);
 
     // arrange
-    const now = new Date();
+    const now = wallClock.now;
     const today = dayMonthFormatter.format(now);
     const eightDaysAgo = daysBefore(now, 8);
     const client = await provisionMeasuredClient({
@@ -361,11 +363,12 @@ test(
     photoView,
     provisionMeasuredClient,
     signIn,
+    wallClock,
   }) => {
     test.setTimeout(JOURNEY_TIMEOUT_MS);
 
     // arrange
-    const now = new Date();
+    const now = wallClock.now;
     const today = dayMonthFormatter.format(now);
     const tenDaysAgo = dayMonthFormatter.format(daysBefore(now, 10));
     const client = await provisionMeasuredClient({
@@ -614,11 +617,12 @@ test(
     page,
     provisionMeasuredClient,
     signIn,
+    wallClock,
   }) => {
     test.setTimeout(JOURNEY_TIMEOUT_MS);
 
     // arrange
-    const today = dayMonthFormatter.format(new Date());
+    const today = dayMonthFormatter.format(wallClock.now);
     const client = await provisionMeasuredClient({
       system: "metric",
       photoConsent: "not-given",
@@ -696,11 +700,12 @@ test(
     publicNav,
     signIn,
     signInAsCoach,
+    wallClock,
   }) => {
     test.setTimeout(JOURNEY_TIMEOUT_MS);
 
     // arrange
-    const now = new Date();
+    const now = wallClock.now;
     const today = dayMonthFormatter.format(now);
     const metadataMarker = `gen207-qa-metadata-${now.getTime()}`;
     const frontPhoto = await cameraPhotoOf("front", "jpeg", metadataMarker);
@@ -837,11 +842,17 @@ test(
 test(
   "a client who has only ever weighed in is asked for her measurements and photos 28 days after her first entry",
   { tag: "@completeness" },
-  async ({ clientDashboard, page, provisionMeasuredClient, signIn }) => {
+  async ({
+    clientDashboard,
+    page,
+    provisionMeasuredClient,
+    signIn,
+    wallClock,
+  }) => {
     test.setTimeout(JOURNEY_TIMEOUT_MS);
 
     // arrange
-    const now = new Date();
+    const now = wallClock.now;
     await provisionMeasuredClient({
       system: "metric",
       photoConsent: "not-given",
@@ -864,11 +875,17 @@ test(
 test(
   "a client who has only weighed in for under 28 days, last this week, sees no reminder",
   { tag: "@completeness" },
-  async ({ clientDashboard, page, provisionMeasuredClient, signIn }) => {
+  async ({
+    clientDashboard,
+    page,
+    provisionMeasuredClient,
+    signIn,
+    wallClock,
+  }) => {
     test.setTimeout(JOURNEY_TIMEOUT_MS);
 
     // arrange
-    const now = new Date();
+    const now = wallClock.now;
     await provisionMeasuredClient({
       system: "metric",
       photoConsent: "not-given",

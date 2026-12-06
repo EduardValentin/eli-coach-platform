@@ -243,6 +243,7 @@ test(
     provisionSubmittedClient,
     sessionCard,
     signInAsCoach,
+    wallClock,
   }) => {
     test.setTimeout(JOURNEY_TIMEOUT_MS);
     const programPage = new CoachProgramPage(page);
@@ -269,10 +270,10 @@ test(
     });
     await turnCardioDaysIntoRestDays(programBuilder);
     await programBuilder.openPublishDialog();
-    const publishingFrom = Date.now();
+    const publishingFrom = wallClock.read().getTime();
     await programBuilder.publish();
     await programPage.expectOpenFor(client.clientId);
-    const publishedBy = Date.now();
+    const publishedBy = wallClock.read().getTime();
 
     for (const timeZone of [FAR_EAST, FAR_WEST]) {
       // act

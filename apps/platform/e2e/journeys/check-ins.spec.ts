@@ -474,6 +474,7 @@ test(
     publicNav,
     signIn,
     signInAsCoach,
+    wallClock,
   }) => {
     test.setTimeout(JOURNEY_TIMEOUT_MS);
 
@@ -503,7 +504,7 @@ test(
 
     // assert
     await checkInRequestDialog.expectDayUnavailable(
-      new Date(),
+      wallClock.now,
       CLIENT_TIME_ZONE,
     );
 
@@ -549,6 +550,7 @@ test(
     provisionSubmittedClient,
     publicNav,
     signIn,
+    wallClock,
   }) => {
     test.setTimeout(JOURNEY_TIMEOUT_MS);
 
@@ -562,7 +564,7 @@ test(
     await clientCheckIns.open();
 
     // act
-    const askedAt = Date.now();
+    const askedAt = wallClock.read().getTime();
     const offered = await checkInRequests.openTimes();
 
     // assert

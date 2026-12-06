@@ -6,6 +6,7 @@ import {
   shortDayOf,
   weeklyMomentOf,
   weeklyStartsBetween,
+  wholeHoursBefore,
   type WeekBounds,
   type WeeklyHour,
 } from "../support/check-in-moments";
@@ -91,10 +92,6 @@ function stopBodyFor(firstName: string): string {
 
 function dayAndTimeOf(startsAt: Date): string {
   return `${shortDayOf(startsAt, CLIENT_TIME_ZONE)} at ${clockTimeOf(startsAt, CLIENT_TIME_ZONE)}`;
-}
-
-function wholeHoursAgo(hours: number): Date {
-  return new Date((Math.floor(Date.now() / HOUR_MS) - hours) * HOUR_MS);
 }
 
 function weeklyHourOf(instant: Date): WeeklyHour {
@@ -270,6 +267,7 @@ test(
     signInAsCoach,
     stopWeeklyDialog,
     weeklyCheckInDialog,
+    wallClock,
   }) => {
     test.setTimeout(JOURNEY_TIMEOUT_MS);
 
@@ -350,7 +348,7 @@ test(
     await stopWeeklyDialog.expectOpen(stopBodyFor(client.firstName));
 
     // act
-    const stoppedAt = new Date();
+    const stoppedAt = wallClock.read();
     await stopWeeklyDialog.confirm();
 
     // assert
@@ -541,6 +539,7 @@ test(
     signIn,
     signInAsCoach,
     weeklyCheckInDialog,
+    wallClock,
   }) => {
     test.setTimeout(JOURNEY_TIMEOUT_MS);
 
@@ -592,7 +591,7 @@ test(
 
     // act
     const startNow = await clientDashboard.openStartNow();
-    const startedAt = new Date();
+    const startedAt = wallClock.read();
     await startNow.confirm();
 
     // assert
@@ -638,6 +637,7 @@ test.describe("while a clash waits for the coach", () => {
       signIn,
       signInAsCoach,
       weeklyCheckInDialog,
+      wallClock,
     }) => {
       test.setTimeout(JOURNEY_TIMEOUT_MS);
 
@@ -681,7 +681,7 @@ test.describe("while a clash waits for the coach", () => {
       await coachCheckIns.expectClashFirst(client.fullName);
 
       // arrange
-      const passedAt = wholeHoursAgo(HOURS_SINCE_PASSED);
+      const passedAt = wholeHoursBefore(wallClock.now, HOURS_SINCE_PASSED);
       await checkInRecords.moveStartTo(
         await checkInRecords.idOf(client.clientId, clashingWeek!),
         passedAt,
@@ -950,6 +950,7 @@ test(
     provisionSubmittedClient,
     signInAsCoach,
     weeklyCheckInDialog,
+    wallClock,
   }) => {
     test.setTimeout(JOURNEY_TIMEOUT_MS);
 
@@ -1042,7 +1043,7 @@ test(
 
     // arrange
     const heldWeekId = await checkInRecords.idOf(client.clientId, heldWeek!);
-    const heldAt = wholeHoursAgo(HOURS_SINCE_PASSED);
+    const heldAt = wholeHoursBefore(wallClock.now, HOURS_SINCE_PASSED);
     await checkInRecords.freeHourOf(heldWeekId);
     await checkInRecords.moveStartTo(heldWeekId, heldAt);
     await coachClient.open(client.clientId);
@@ -1087,6 +1088,7 @@ test(
     signInAsCoach,
     stopWeeklyDialog,
     weeklyCheckInDialog,
+    wallClock,
   }) => {
     test.setTimeout(JOURNEY_TIMEOUT_MS);
 
@@ -1096,7 +1098,7 @@ test(
     const client = await provisionSubmittedClient("immediate");
     const other = await provisionClientInState("approved");
     await refuseEmailsTo(client.email);
-    const settingUpAt = new Date();
+    const settingUpAt = wallClock.read();
     const weekly = weeklyHourOf(new Date(settingUpAt.getTime() + DAY_MS));
     const weeks = weeklyStartsBetween(weekly, {
       from: new Date(settingUpAt.getTime() + DAY_MS),

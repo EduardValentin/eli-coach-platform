@@ -98,4 +98,54 @@ describe("fragile e2e patterns", () => {
     // assert
     expect(problems).toEqual(expected);
   });
+
+  it.each([
+    ["Date.now()", "const at = Date.now();"],
+    ["new Date() without an argument", "const at = new Date();"],
+  ])("rejects %s in a journey", (_name, text) => {
+    // arrange
+    const source = text;
+
+    // act
+    const problems = auditFragileE2ePatternsInSource(
+      "journeys/a.spec.ts",
+      source,
+    );
+
+    // assert
+    expect(problems).toEqual([
+      "journeys/a.spec.ts:1: reads the clock directly; take the instant from the wallClock fixture",
+    ]);
+  });
+
+  it.each([
+    ["new Date with a value", "const at = new Date(value);"],
+    ["Date.UTC", "const at = Date.UTC(2026, 0, 1);"],
+  ])("accepts %s in a journey", (_name, text) => {
+    // arrange
+    const source = text;
+
+    // act
+    const problems = auditFragileE2ePatternsInSource(
+      "journeys/a.spec.ts",
+      source,
+    );
+
+    // assert
+    expect(problems).toEqual([]);
+  });
+
+  it.each([
+    ["Date.now()", "const at = Date.now();"],
+    ["new Date() without an argument", "const at = new Date();"],
+  ])("accepts %s in a support module", (_name, text) => {
+    // arrange
+    const source = text;
+
+    // act
+    const problems = auditFragileE2ePatternsInSource("support/a.ts", source);
+
+    // assert
+    expect(problems).toEqual([]);
+  });
 });

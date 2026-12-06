@@ -55,9 +55,12 @@ export type InvitationSeed = {
   provider: ProviderInvitation;
 };
 
+export type PaidClientSeed = { start: StartChoice; now: Date };
+
 export type InvitedClientSeed = {
   invitation: InvitationSeed;
   start?: StartChoice;
+  now: Date;
 };
 
 export type InvitedClient = PaidClient & {
@@ -171,12 +174,12 @@ const INSERT_INVITATION = `
 export async function insertPaidClientRecords(
   pool: pg.Pool,
   identity: PaidClientIdentity,
-  start: StartChoice = "waiting",
+  { start, now }: PaidClientSeed,
 ): Promise<PaidClient> {
   return insertPaidClientRecordsWithPayment(
     pool,
     identity,
-    seededPayment(start),
+    seededPayment(start, now),
   );
 }
 
@@ -197,16 +200,16 @@ export async function insertPaidClientRecordsWithPayment(
 export async function insertInvitedClientRecords(
   pool: pg.Pool,
   identity: ClientIdentity,
-  { invitation, start = "waiting" }: InvitedClientSeed,
+  { invitation, start = "waiting", now }: InvitedClientSeed,
 ): Promise<InvitedClient> {
   return inTransaction(pool, async (connection) => {
     const client = await insertPaidClient(connection, {
       identity,
       authSubjectId: null,
-      payment: seededPayment(start),
+      payment: seededPayment(start, now),
     });
     const invitationToken = randomBytes(32).toString("base64url");
-    const times = invitationTimesFor(invitation.standing, client.paidAt);
+    const times = invitationTimesFor(invitation.standing, now);
 
     await connection.query(INSERT_INVITATION, [
       invitation.id,
@@ -356,13 +359,13 @@ function paidPeriodOf(identity: ClientIdentity, payment: PaymentSeed) {
   }).toSnapshot();
 }
 
-function seededPayment(start: StartChoice): PaymentSeed {
+function seededPayment(start: StartChoice, now: Date): PaymentSeed {
   const reference = randomUUID();
 
   return {
     assessmentCallId: randomUUID(),
     start,
-    paidAt: new Date(),
+    paidAt: now,
     references: {
       customerId: `cus_e2e_${reference}`,
       subscriptionId: `sub_e2e_${reference}`,
@@ -372,7 +375,7 @@ function seededPayment(start: StartChoice): PaymentSeed {
   };
 }
 
-function invitationTimesFor(
+export function invitationTimesFor(
   standing: InvitationStanding,
   now: Date,
 ): InvitationTimes {

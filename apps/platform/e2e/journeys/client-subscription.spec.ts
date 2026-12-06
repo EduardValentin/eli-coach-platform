@@ -63,8 +63,8 @@ function waitingPlanLine(paidAt: Date): string {
   return `Paid ${dayOf(paidAt)} · starts when your program is delivered.`;
 }
 
-function cancelledPlanLine(paidAt: Date): string {
-  return `Paid ${dayOf(paidAt)} · cancelled ${dayOf(new Date())} · access until ${dayOf(paidThrough(paidAt))}.`;
+function cancelledPlanLine(paidAt: Date, cancelledAt: Date): string {
+  return `Paid ${dayOf(paidAt)} · cancelled ${dayOf(cancelledAt)} · access until ${dayOf(paidThrough(paidAt))}.`;
 }
 
 function fullRefundFacts(paidAt: Date): string {
@@ -94,6 +94,7 @@ test(
     page,
     provisionSubscribedClient,
     signIn,
+    wallClock,
   }) => {
     test.setTimeout(JOURNEY_TIMEOUT_MS);
 
@@ -139,7 +140,7 @@ test(
     await expect
       .poll(latestCoachNotificationSubject)
       .toBe(
-        `${client.fullName} cancelled — refund due ${REFUND_DUE} by ${utcDayMonthFormatter.format(daysAfter(new Date(), WITHDRAWAL_DAYS))}`,
+        `${client.fullName} cancelled — refund due ${REFUND_DUE} by ${utcDayMonthFormatter.format(daysAfter(wallClock.read(), WITHDRAWAL_DAYS))}`,
       );
 
     for (const path of PORTAL_PATHS) {
@@ -165,6 +166,7 @@ test(
     portalRequests,
     provisionSubscribedClient,
     signIn,
+    wallClock,
   }) => {
     test.setTimeout(JOURNEY_TIMEOUT_MS);
 
@@ -207,7 +209,7 @@ test(
     await clientSettings.expectSubscriptionHeadingFocused();
     await clientSettings.expectPlan(
       PLAN_TITLE,
-      cancelledPlanLine(client.paidAt),
+      cancelledPlanLine(client.paidAt, wallClock.read()),
     );
     await clientSettings.expectNoCancellation();
     await clientSettings.expectNoPaymentMethodRow();
@@ -268,6 +270,7 @@ test(
     page,
     provisionSubscribedClient,
     signIn,
+    wallClock,
   }) => {
     test.setTimeout(JOURNEY_TIMEOUT_MS);
 
@@ -309,7 +312,7 @@ test(
     );
     await clientSettings.expectPlan(
       PLAN_TITLE,
-      cancelledPlanLine(client.paidAt),
+      cancelledPlanLine(client.paidAt, wallClock.read()),
     );
     const subscription = await readStripeSubscription(
       client.subscription.subscriptionId,

@@ -23,7 +23,10 @@ export type SubscribedClientSeed = {
   daysSincePayment: number;
 };
 
-export type SubscriptionSeed = SubscribedClientSeed & { runId: string };
+export type SubscriptionSeed = SubscribedClientSeed & {
+  runId: string;
+  now: Date;
+};
 
 export type SubscribedClient = SubmittedClient & {
   subscription: StripeTestSubscription;
@@ -49,7 +52,7 @@ export async function insertSubscribedClientRecords(
   const client = await insertPaidClientRecordsWithPayment(pool, identity, {
     assessmentCallId,
     start: seed.start,
-    paidAt: daysBefore(new Date(), seed.daysSincePayment),
+    paidAt: daysBefore(seed.now, seed.daysSincePayment),
     references: {
       customerId: subscription.customerId,
       subscriptionId: subscription.subscriptionId,
@@ -58,7 +61,11 @@ export async function insertSubscribedClientRecords(
     },
   });
   await insertPaymentCard(pool, subscription);
-  const submitted = await recordOnboardingSubmitted(pool, identity, client);
+  const submitted = await recordOnboardingSubmitted(pool, {
+    identity,
+    client,
+    submittedAt: seed.now,
+  });
 
   return { ...submitted, subscription };
 }

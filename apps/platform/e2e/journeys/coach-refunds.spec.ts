@@ -33,6 +33,7 @@ test(
     scenarioTag,
     signIn,
     signInAsCoach,
+    wallClock,
   }) => {
     test.setTimeout(JOURNEY_TIMEOUT_MS);
 
@@ -50,9 +51,9 @@ test(
     );
     await cancellation.confirm();
     await clientEnded.expectOpen();
-    const today = dayMonthFormatter.format(new Date());
+    const today = dayMonthFormatter.format(wallClock.read());
     const refundBy = dayMonthFormatter.format(
-      daysAfter(new Date(), WITHDRAWAL_DAYS),
+      daysAfter(wallClock.read(), WITHDRAWAL_DAYS),
     );
     await page.goto("/");
     await publicNav.signOut();

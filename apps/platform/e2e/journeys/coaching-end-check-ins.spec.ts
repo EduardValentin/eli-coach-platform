@@ -273,6 +273,7 @@ test(
     provisionSubscribedClient,
     publicNav,
     signInAsCoach,
+    wallClock,
   }) => {
     test.setTimeout(JOURNEY_TIMEOUT_MS);
 
@@ -283,7 +284,9 @@ test(
       start: "immediate",
       daysSincePayment: RECENT_PAYMENT_DAYS,
     });
-    const coachingEndsAt = new Date(Date.now() + SCHEDULED_END_DAYS * DAY_MS);
+    const coachingEndsAt = new Date(
+      wallClock.now.getTime() + SCHEDULED_END_DAYS * DAY_MS,
+    );
     await page.goto("/store");
     await signInAsCoach();
     const offered = await checkInRequests.openTimesFor(client.clientId);

@@ -46,6 +46,7 @@ test(
     publicNav,
     signIn,
     signInAsCoach,
+    wallClock,
   }) => {
     test.setTimeout(JOURNEY_TIMEOUT_MS);
 
@@ -114,7 +115,7 @@ test(
     await coachClient.expectToast(`Email sent to ${client.email}.`);
     await coachClient.expectStatus("Needs details");
     await coachClient.expectWaitingOn(2, {
-      askedOn: dayMonthFormatter.format(new Date()),
+      askedOn: dayMonthFormatter.format(wallClock.read()),
       note: NOTE,
     });
     await coachClient.expectAskedAgain(NUTRITION_FORM, "Sleep hours");

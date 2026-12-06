@@ -65,11 +65,12 @@ test(
     provisionCoach,
     resourceViewer,
     signInAsCoach,
+    wallClock,
   }) => {
     test.setTimeout(JOURNEY_TIMEOUT_MS);
 
     // arrange
-    const today = dayMonthFormatter.format(new Date());
+    const today = dayMonthFormatter.format(wallClock.now);
     const mealPlan = await mealPlanPdf();
     const postureGuide = postureGuideImage();
     const groceryList = await groceryListDocxNamedDoc();
@@ -624,11 +625,12 @@ test(
     provisionCoach,
     resourceViewer,
     signInAsCoach,
+    wallClock,
   }) => {
     test.setTimeout(JOURNEY_TIMEOUT_MS * 2);
 
     // arrange
-    const today = dayMonthFormatter.format(new Date());
+    const today = dayMonthFormatter.format(wallClock.now);
     const tracker = await weeklyTrackerXlsx();
     const habits = await habitNotesOdt();
     const macros = await macroSheetOds();
@@ -941,11 +943,12 @@ test(
     resourceViewer,
     signIn,
     signInAsCoach,
+    wallClock,
   }) => {
     test.setTimeout(JOURNEY_TIMEOUT_MS);
 
     // arrange
-    const today = dayMonthFormatter.format(new Date());
+    const today = dayMonthFormatter.format(wallClock.now);
     const recipes = recipesDoc();
     await provisionCoach();
     const client = await provisionSubmittedClient("waiting");
