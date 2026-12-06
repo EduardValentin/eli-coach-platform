@@ -24,7 +24,7 @@ import { useTraining } from '../../context/TrainingContext';
 import { currentVersion, draftOf, type ProgramVersion } from '../../domain/program';
 import { coachingHasEnded, type ClientJourney } from '../../domain/journey';
 import { useJourneyClient } from '../../hooks/useJourneyClient';
-import { showsLaterStories } from '../../services/programScope';
+import { showsLaterStories, showsWeekReading } from '../../services/programScope';
 import { clientDetailPathForJourney, clientPronouns, journeyClientName } from '../../utils/journeyLabels';
 
 function unwrittenDescription({ name, start }: UnwrittenBlock): string {
@@ -49,7 +49,9 @@ export function ClientProgramPage() {
   const lookup = useProgramLookup(journey?.callId ?? null);
   const { exercises } = useTraining();
   const selection = useUrlWeekSelection();
-  const laterStories = showsLaterStories(useAppState().appState.programScope);
+  const { programScope } = useAppState().appState;
+  const laterStories = showsLaterStories(programScope);
+  const readsWeeks = showsWeekReading(programScope);
   const client = journey && { name: journeyClientName(journey), path: clientDetailPathForJourney(journey) };
 
   if (lookup.status === 'pending') {
@@ -104,23 +106,23 @@ export function ClientProgramPage() {
           />
         </div>
       )}
-      {view && !laterStories && (
+      {view && !readsWeeks && (
         <div className="grid grid-cols-1 gap-6 lg:gap-8">
           <ProgramPlan view={view} voice="coach" weekAction={{ kind: 'none', currentWeek: 'marked' }} />
           <ProgramVersions versions={program.versions} states="shown" action={() => null} />
         </div>
       )}
-      {view && laterStories && (
+      {view && readsWeeks && (
         <ProgramViewer
           view={view}
           selection={selection}
           planPlacement="before-week"
           planVoice="coach"
-          planNotice={view.dayOne && <UpcomingBlockWarnings blocks={blocksOf(view)} dayOne={view.dayOne} today={view.today} />}
+          planNotice={laterStories && view.dayOne && <UpcomingBlockWarnings blocks={blocksOf(view)} dayOne={view.dayOne} today={view.today} />}
           versions={program.versions}
           versionStates="shown"
           versionAction={version =>
-            version.state === 'draft' ? (
+            !laterStories ? null : version.state === 'draft' ? (
               <Button variant="outline" size="sm" asChild>
                 <Link to={draftPath}>
                   <Pencil aria-hidden="true" />
@@ -139,7 +141,7 @@ export function ClientProgramPage() {
           }
           exerciseDetailFooter={exercise => <ExerciseLibraryLink exercise={exercise} />}
           unwrittenDescription={coachingEnded ? unwrittenAfterCoachingEnded : unwrittenDescription}
-          unwrittenAction={nextVersion}
+          unwrittenAction={laterStories ? nextVersion : undefined}
         />
       )}
     </div>

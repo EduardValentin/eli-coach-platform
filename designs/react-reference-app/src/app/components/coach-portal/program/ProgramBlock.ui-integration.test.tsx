@@ -278,3 +278,21 @@ describe('ProgramBlock at the scope of publishing version 1', () => {
     expect(within(section).queryByRole('button')).not.toBeInTheDocument();
   });
 });
+
+describe('ProgramBlock at the scope of reading the program week by week', () => {
+  it('links each week to the program page and offers neither a new version nor a warning', () => {
+    // arrange
+    const query = '&pseed=published&jstage=program-ready&pscope=week-reading';
+
+    // act
+    renderBlock(query);
+
+    // assert
+    const section = programSection();
+    const link = within(section).getByRole('link', { name: /^Open in the program: Week 1 of 11, .+, this week$/ });
+    expect(link).toHaveAttribute('href', '/coach/clients/c1/program?week=1');
+    expect(within(section).queryByRole('button', { name: 'New version' })).not.toBeInTheDocument();
+    expect(within(section).queryByText(/before it starts/)).not.toBeInTheDocument();
+    expect(within(section).getByRole('link', { name: 'View program' })).toBeInTheDocument();
+  });
+});

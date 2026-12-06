@@ -358,3 +358,58 @@ describe('ClientProgramPage at the scope of publishing version 1', () => {
     expect(screen.queryByRole('region', { name: 'Versions' })).not.toBeInTheDocument();
   });
 });
+
+describe('ClientProgramPage at the scope of reading the program week by week', () => {
+  const AT_SCOPE = '&pscope=week-reading';
+  const query = `&pseed=two-versions${AT_SCOPE}`;
+
+  it('shows the week card under a timeline whose weeks are buttons that show them in the week card', () => {
+    // act
+    renderPage('c1', query);
+
+    // assert
+    expect(screen.getByRole('region', { name: /^Week 1 of 11/ })).toBeInTheDocument();
+    const plan = screen.getByRole('region', { name: 'Plan' });
+    expect(within(plan).getAllByRole('button', { name: /^Show in the week card: / }).length).toBeGreaterThan(0);
+  });
+
+  it('offers no document, no new version, no continued draft and no unfilled-block warning', () => {
+    // act
+    renderPage('c1', query);
+
+    // assert
+    expect(screen.queryByRole('link', { name: /^Open document/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'New version' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Continue draft' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/before it starts/)).not.toBeInTheDocument();
+  });
+
+  it('gives the unwritten-block panel no action', () => {
+    // arrange
+    renderPage('c1', '&pseed=draft&jstage=approved&jsub=cancelled&week=5&pscope=week-reading');
+    act(() => programs.updateDraft(DEMO_JOURNEY_CALL_ID, withoutExercisesInSecondBlock));
+    act(() => {
+      programs.publishDraft(DEMO_JOURNEY_CALL_ID, new Date());
+    });
+
+    // assert
+    const week = screen.getByRole('region', { name: /^Week 5 of 11/ });
+    expect(within(week).getByText(/^Hypertrophy has no sessions\./)).toBeInTheDocument();
+    const panel = within(week).getByText("This block isn't written yet").parentElement!.parentElement!;
+    expect(within(panel).queryByRole('button')).not.toBeInTheDocument();
+    expect(within(panel).queryByRole('link')).not.toBeInTheDocument();
+  });
+
+  it('offers the exercise library from the detail of an exercise', async () => {
+    // arrange
+    const user = userEvent.setup();
+    renderPage('c1', query);
+    const [name] = within(screen.getByRole('tabpanel')).getAllByRole('button', { description: /^cues/ });
+
+    // act
+    await user.click(name);
+
+    // assert
+    expect(within(screen.getByRole('dialog')).getByRole('link', { name: 'Edit in exercise library' })).toBeInTheDocument();
+  });
+});

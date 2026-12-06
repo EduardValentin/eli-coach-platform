@@ -1,10 +1,15 @@
-export const PROGRAM_SCOPES = ['full', 'version-one'] as const;
+export const PROGRAM_SCOPES = ['full', 'week-reading', 'version-one'] as const;
 export type ProgramScope = (typeof PROGRAM_SCOPES)[number];
 
 /**
- * The full prototype runs ahead of production; `version-one` shows the builder, the program page and the Program card as production ships them
- * with publishing version 1: no warnings, preview, week card, texts, documents, new versions or choosable weeks.
+ * The full prototype runs ahead of production. `week-reading` shows the program page and the Program card as the story that reads the published
+ * program week by week ships them: the week card, its days, the texts and the choosable timeline, without documents, new versions or the unfilled-block warning.
+ * `version-one` shows them as publishing version 1 ships them: no preview, week card, texts, documents, new versions or choosable weeks.
  */
+export function showsWeekReading(scope: ProgramScope): boolean {
+  return scope !== 'version-one';
+}
+
 export function showsLaterStories(scope: ProgramScope): boolean {
   return scope === 'full';
 }

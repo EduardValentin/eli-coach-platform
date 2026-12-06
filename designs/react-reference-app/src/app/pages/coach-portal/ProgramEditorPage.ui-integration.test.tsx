@@ -539,6 +539,23 @@ describe('ProgramEditorPage', () => {
     expect(screen.getByRole('button', { name: 'Publish' })).toBeInTheDocument();
   });
 
+  it('hides the parts later stories bring from the top bar at the scope of reading the program week by week', async () => {
+    // arrange
+    const user = renderProgramEditor('&pseed=draft&jstage=approved&pscope=week-reading');
+
+    // act
+    await user.click(within(rail()).getByRole('button', { name: /^1 Foundation/ }));
+    await user.click(screen.getByRole('combobox', { name: 'Split' }));
+    await user.click(screen.getByRole('option', { name: 'Upper / Lower' }));
+    await user.click(within(screen.getByRole('alertdialog', { name: 'Change the split?' })).getByRole('button', { name: 'Rebuild sessions' }));
+
+    // assert
+    expect(screen.queryByRole('button', { name: 'Preview as client' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /to fix before publishing$/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /worth a look$/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Publish' })).toBeInTheDocument();
+  });
+
   it('opens the client preview with focus on its close button', async () => {
     // arrange
     const user = renderProgramEditor('&pseed=draft&jstage=approved');
