@@ -27,8 +27,8 @@ export const createdEmailRegistry = runRegistry("created-emails-");
 // ended, so teardown looks up only what a crashed journey left behind.
 const releasedEmails = runRegistry("released-emails-");
 
-// Single worker, sequential tests (see playwright.config.ts) — a plain
-// synchronous append needs no cross-process locking.
+// Each entry is one short appended line, which the file system writes whole,
+// so workers appending to the same file need no locking.
 export function recordCreatedEmail(email: string, runId: string): void {
   createdEmailRegistry.record(email, runId);
 }

@@ -24,7 +24,7 @@ export type SubscribedClientSeed = {
 };
 
 export type SubscriptionSeed = SubscribedClientSeed & {
-  runId: string;
+  stripeCleanupScope: string;
   now: Date;
 };
 
@@ -47,7 +47,7 @@ export async function insertSubscribedClientRecords(
   const assessmentCallId = randomUUID();
   const subscription = await createHeldStripeSubscription(
     { email: identity.email, assessmentCallId, start: seed.start },
-    seed.runId,
+    seed.stripeCleanupScope,
   );
   const client = await insertPaidClientRecordsWithPayment(pool, identity, {
     assessmentCallId,

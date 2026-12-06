@@ -1,5 +1,4 @@
-import { E2E_APP_URL } from "../support/e2e-app";
-import { COACH_NOTIFICATION_EMAIL, subjectsTo } from "../support/email-capture";
+import { subjectsTo } from "../support/email-capture";
 import { expect, test } from "../support/fixtures";
 import { collectPageProblems } from "../support/page-problems";
 import { deliverStripeEvent } from "../support/stripe-events";
@@ -54,6 +53,7 @@ test(
     clientCheckIns,
     coachAvailability,
     coachCheckIns,
+    coachNotificationEmail,
     page,
     portalRequests,
     provisionCoach,
@@ -125,7 +125,7 @@ test(
     expect(await subjectsTo(client.email)).not.toContainEqual(
       expect.stringMatching(CANCELLED_CHECK_IN_SUBJECT),
     );
-    expect(await subjectsTo(COACH_NOTIFICATION_EMAIL)).not.toContain(
+    expect(await subjectsTo(coachNotificationEmail)).not.toContain(
       `${client.fullName} cancelled the check-in`,
     );
     expect(
@@ -263,6 +263,7 @@ test(
   "Eli schedules the end of a client's coaching in Stripe, her check-ins at and after it are cancelled unannounced, and they stay cancelled once the end is lifted",
   { tag: "@completeness" },
   async ({
+    appUrl,
     bookingPage,
     checkInRecords,
     checkInRequests,
@@ -331,7 +332,7 @@ test(
 
     // act
     const scheduledDelivery = await deliverStripeEvent({
-      baseURL: E2E_APP_URL,
+      baseURL: appUrl,
       type: "customer.subscription.updated",
       objectId: client.subscription.subscriptionId,
       causedBy: scheduled.requestId,
@@ -374,7 +375,7 @@ test(
 
     // act
     const liftedDelivery = await deliverStripeEvent({
-      baseURL: E2E_APP_URL,
+      baseURL: appUrl,
       type: "customer.subscription.updated",
       objectId: client.subscription.subscriptionId,
       causedBy: lifted.requestId,

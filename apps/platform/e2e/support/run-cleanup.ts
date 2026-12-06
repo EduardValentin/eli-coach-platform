@@ -10,7 +10,7 @@ import {
   readUnreleasedEmails,
   summarizeDeletionResults,
 } from "./clerk-users";
-import { cleanUpRecordedStripeObjects } from "./stripe-cleanup";
+import { cleanUpRunStripeObjects } from "./stripe-cleanup";
 
 type ForeignRun = { runId: string; lastWriteMs: number };
 
@@ -40,7 +40,7 @@ export async function cleanUpRun(
   console.log(
     `${logPrefix} Clerk invitations: ${summarizeRevocations(release.revocations)}`,
   );
-  const stripe = await cleanUpRecordedStripeObjects(runId, logPrefix);
+  const stripe = await cleanUpRunStripeObjects(runId, logPrefix);
 
   if (release.released && stripe.allCleaned) {
     deleteRegistryFile(runId);

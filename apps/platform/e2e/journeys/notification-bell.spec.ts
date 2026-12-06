@@ -9,12 +9,7 @@ import {
   type WeeklyHour,
 } from "../support/check-in-moments";
 import { COACH_TIME_ZONE } from "../support/coach-availability";
-import { E2E_APP_URL } from "../support/e2e-app";
-import {
-  COACH_NOTIFICATION_EMAIL,
-  refuseEmailsTo,
-  subjectsTo,
-} from "../support/email-capture";
+import { refuseEmailsTo, subjectsTo } from "../support/email-capture";
 import { expect, test } from "../support/fixtures";
 import { daysAfter } from "../support/paid-clients";
 import { deliverSimulatedRenewalPaid } from "../support/stripe-events";
@@ -562,6 +557,7 @@ test(
     coachAvailability,
     coachCheckIns,
     coachDashboard,
+    coachNotificationEmail,
     notificationBell,
     notificationRecords,
     page,
@@ -660,7 +656,7 @@ test(
     await expect(page).toHaveURL(coachReviewUrlOf(checkInId));
     await coachCheckIns.expectReviewLandedOn("Past", client.fullName);
     expect(await subjectsTo(client.email)).toEqual([]);
-    expect(await subjectsTo(COACH_NOTIFICATION_EMAIL)).not.toContainEqual(
+    expect(await subjectsTo(coachNotificationEmail)).not.toContainEqual(
       expect.stringMatching(/expired/i),
     );
   },
@@ -670,11 +666,13 @@ test(
   "a paid renewal whose new weeks clash with a closed day gives the coach one clash entry that opens the earliest clashing week, and no email",
   { tag: "@completeness" },
   async ({
+    appUrl,
     checkInRecords,
     coachAvailability,
     coachCheckIns,
     coachClient,
     coachDashboard,
+    coachNotificationEmail,
     coachSettings,
     notificationBell,
     notificationRecords,
@@ -726,7 +724,7 @@ test(
 
     // act
     const renewal = await deliverSimulatedRenewalPaid({
-      baseURL: E2E_APP_URL,
+      baseURL: appUrl,
       subscriptionId: client.subscription.subscriptionId,
       periodEnd: renewedThrough,
     });
@@ -746,7 +744,7 @@ test(
       `${renewedWeeks.length} weekly check-ins clash`,
       clashLine,
     );
-    expect(await subjectsTo(COACH_NOTIFICATION_EMAIL)).not.toContainEqual(
+    expect(await subjectsTo(coachNotificationEmail)).not.toContainEqual(
       expect.stringMatching(/clash/i),
     );
 

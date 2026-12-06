@@ -5,7 +5,7 @@ function generateRunId(): string {
 }
 
 // Playwright runs global-setup.ts once in the runner process, then spawns
-// this suite's single worker process, which inherits process.env as it
+// this suite's worker processes, which inherit process.env as it
 // stood once global-setup.ts's promise resolved — global-teardown.ts then
 // runs back in the runner process, where the same mutation is still in
 // scope. Resolving (and, the first time, generating) the id through that one

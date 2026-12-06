@@ -1,6 +1,5 @@
 import { expect, type Browser, type Page } from "@playwright/test";
 
-import { E2E_APP_URL } from "../support/e2e-app";
 import { CoachProgramPage } from "../support/coach-program-page";
 import { test } from "../support/fixtures";
 import { escapedPattern } from "../support/locator-text";
@@ -115,10 +114,10 @@ function dayMonthOfPlanDayIn(
 
 async function viewFrom(
   signedIn: Page,
-  view: { browser: Browser; timeZone: string; path: string },
+  view: { browser: Browser; appUrl: string; timeZone: string; path: string },
 ): Promise<Page> {
   const context = await view.browser.newContext({
-    baseURL: E2E_APP_URL,
+    baseURL: view.appUrl,
     storageState: await signedIn.context().storageState(),
     timezoneId: view.timeZone,
   });
@@ -232,6 +231,7 @@ test(
   "the published program shows each viewer her own day's dates",
   { tag: "@critical" },
   async ({
+    appUrl,
     browser,
     coachClient,
     exerciseRequests,
@@ -279,6 +279,7 @@ test(
       // act
       const viewer = await viewFrom(page, {
         browser,
+        appUrl,
         timeZone,
         path: `/coach/clients/${client.clientId}/program`,
       });

@@ -2,9 +2,7 @@ import { COACH_DISPLAY_NAME } from "~/shared/brand";
 
 import { emailMomentOf, shownTimePatternOf } from "../support/check-in-moments";
 import { COACH_TIME_ZONE } from "../support/coach-availability";
-import { E2E_APP_URL } from "../support/e2e-app";
 import {
-  COACH_NOTIFICATION_EMAIL,
   emailTo,
   latestSubjectTo,
   refuseEmailsTo,
@@ -67,8 +65,8 @@ const NO_OTHER_MEASUREMENTS = {
 
 test.use({ timezoneId: CLIENT_TIME_ZONE });
 
-function clientJoinLinkOf(checkInId: string): string {
-  return `${E2E_APP_URL}/client/checkins/${checkInId}/join`;
+function clientJoinLinkOf(appUrl: string, checkInId: string): string {
+  return `${appUrl}/client/checkins/${checkInId}/join`;
 }
 
 function coachHourOf(instant: Date): number {
@@ -93,12 +91,14 @@ test(
   "a client asks for a check-in, her coach approves it, and both join it",
   { tag: "@critical" },
   async ({
+    appUrl,
     checkInRecords,
     checkInRequestDialog,
     clientCheckIns,
     coachAvailability,
     coachCheckIns,
     coachMeetingRoom,
+    coachNotificationEmail,
     page,
     provisionCoach,
     provisionSubmittedClient,
@@ -129,7 +129,7 @@ test(
       clientCheckIns.checkIn("Requests", FORM_CHECK_NOTE),
     ).toContainText("Requested by you");
     const requestEmail = await emailTo(
-      COACH_NOTIFICATION_EMAIL,
+      coachNotificationEmail,
       `${client.fullName} asked for a check-in`,
     );
     expect(requestEmail.text).toContain(client.fullName);
@@ -166,7 +166,7 @@ test(
       requested.startsAt,
     );
     const approvalEmail = await emailTo(client.email, APPROVED_SUBJECT);
-    expect(approvalEmail.links).toContain(clientJoinLinkOf(checkInId));
+    expect(approvalEmail.links).toContain(clientJoinLinkOf(appUrl, checkInId));
     expect(approvalEmail.text).toContain(
       emailMomentOf(requested.startsAt, CLIENT_TIME_ZONE),
     );
@@ -203,7 +203,9 @@ test(
 
     // assert
     await coachMeetingRoom.expectEntered();
-    await coachMeetingRoom.expectLinkLeadsHere(clientJoinLinkOf(checkInId));
+    await coachMeetingRoom.expectLinkLeadsHere(
+      clientJoinLinkOf(appUrl, checkInId),
+    );
     expect(joiningProblems).toEqual([]);
   },
 );
@@ -216,6 +218,7 @@ test(
     clientCheckIns,
     coachAvailability,
     coachCheckIns,
+    coachNotificationEmail,
     page,
     provisionCoach,
     provisionSubmittedClient,
@@ -252,7 +255,7 @@ test(
       "Cancelled",
     );
     const withdrawalEmail = await emailTo(
-      COACH_NOTIFICATION_EMAIL,
+      coachNotificationEmail,
       `${client.fullName} withdrew the check-in request`,
     );
     expect(withdrawalEmail.text).toContain(

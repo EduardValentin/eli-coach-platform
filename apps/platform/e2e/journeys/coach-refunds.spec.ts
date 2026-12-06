@@ -1,4 +1,3 @@
-import { E2E_APP_URL } from "../support/e2e-app";
 import { expect, test } from "../support/fixtures";
 import { daysAfter } from "../support/paid-clients";
 import { deliverStripeEvent } from "../support/stripe-events";
@@ -22,6 +21,7 @@ test(
   "the coach sees the refund a cancellation owes, follows her refunds in Stripe and the badge goes once it is paid back",
   { tag: "@completeness" },
   async ({
+    appUrl,
     clientEnded,
     clientSettings,
     coachClient,
@@ -87,7 +87,7 @@ test(
 
     // act
     const partialDelivery = await deliverStripeEvent({
-      baseURL: E2E_APP_URL,
+      baseURL: appUrl,
       type: "charge.refunded",
       objectId: partialRefund.chargeId,
       causedBy: partialRefund.requestId,
@@ -107,7 +107,7 @@ test(
 
     // act
     const restDelivery = await deliverStripeEvent({
-      baseURL: E2E_APP_URL,
+      baseURL: appUrl,
       type: "charge.refunded",
       objectId: restRefund.chargeId,
       causedBy: restRefund.requestId,

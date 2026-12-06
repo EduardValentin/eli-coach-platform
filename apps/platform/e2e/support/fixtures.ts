@@ -112,7 +112,7 @@ import {
   summarizeDeletionResults,
 } from "./clerk-users";
 import { createE2eDatabasePool } from "./database";
-import { COACH_NOTIFICATION_EMAIL, forgetEmailsTo } from "./email-capture";
+import { forgetEmailsTo } from "./email-capture";
 import { requireEnv } from "./env";
 import { PublicNav } from "./public-nav";
 import { resolveRunId, runEmailPrefix } from "./run-id";
@@ -122,6 +122,7 @@ import { StripeCheckoutPage } from "./stripe-checkout";
 import {
   cleanUpRecordedStripeObjects,
   registerCheckoutSessionForCleanup,
+  stripeCleanupScopeOf,
 } from "./stripe-cleanup";
 import {
   insertSubscribedClientRecords,
@@ -131,6 +132,8 @@ import {
 import { templateDatabaseName, workerSlotOf } from "./worker-slots";
 
 type PlatformFixtures = {
+  appUrl: string;
+  coachNotificationEmail: string;
   wallClock: WallClock;
   cleanDatabase: void;
   emptyCoachMailbox: void;
@@ -407,6 +410,22 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
     { scope: "worker" },
   ],
 
+  // Chosen by parallelIndex, not workerIndex, so a worker restarted after a
+  // failure keeps its slot's server, database and mailbox.
+  // eslint-disable-next-line no-empty-pattern
+  appUrl: async ({}, use, testInfo) => {
+    await use(workerSlotOf(testInfo.parallelIndex).appUrl);
+  },
+
+  baseURL: async ({ appUrl }, use) => {
+    await use(appUrl);
+  },
+
+  // eslint-disable-next-line no-empty-pattern
+  coachNotificationEmail: async ({}, use, testInfo) => {
+    await use(workerSlotOf(testInfo.parallelIndex).coachNotificationEmail);
+  },
+
   // Set before the test rather than after it, so a test that failed or
   // crashed half-way cannot change the next one.
   cleanDatabase: [
@@ -423,9 +442,8 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
   },
 
   emptyCoachMailbox: [
-    // eslint-disable-next-line no-empty-pattern
-    async ({}, use) => {
-      await forgetEmailsTo(COACH_NOTIFICATION_EMAIL);
+    async ({ coachNotificationEmail }, use) => {
+      await forgetEmailsTo(coachNotificationEmail);
       await use();
     },
     { auto: true },
@@ -573,11 +591,13 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
   },
 
   // eslint-disable-next-line no-empty-pattern
-  registerCheckoutSessionForCleanup: async ({}, use) => {
+  registerCheckoutSessionForCleanup: async ({}, use, testInfo) => {
+    const scope = stripeCleanupScopeOf(RUN_ID, testInfo.parallelIndex);
+
     await use((sessionId) =>
-      registerCheckoutSessionForCleanup(sessionId, RUN_ID),
+      registerCheckoutSessionForCleanup(sessionId, scope),
     );
-    await cleanUpRecordedStripeObjects(RUN_ID, "[e2e cleanup]");
+    await cleanUpRecordedStripeObjects(scope, "[e2e cleanup]");
   },
 
   bookingPage: async ({ page }, use) => {
@@ -893,7 +913,13 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
   provisionSubscribedClient: async (
     { createClerkUser, databasePool, scenarioTag, testEmail, wallClock },
     use,
+    testInfo,
   ) => {
+    const stripeCleanupScope = stripeCleanupScopeOf(
+      RUN_ID,
+      testInfo.parallelIndex,
+    );
+
     await use(async (seed: SubscribedClientSeed) => {
       const authSubjectId = await createClerkUser();
 
@@ -909,10 +935,10 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
           gender: "female",
           dateOfBirth: ADULT_DATE_OF_BIRTH,
         },
-        { ...seed, runId: RUN_ID, now: wallClock.now },
+        { ...seed, stripeCleanupScope, now: wallClock.now },
       );
     });
-    await cleanUpRecordedStripeObjects(RUN_ID, "[e2e cleanup]");
+    await cleanUpRecordedStripeObjects(stripeCleanupScope, "[e2e cleanup]");
   },
 
   provisionClientInState: async (

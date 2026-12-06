@@ -8,9 +8,10 @@ export type WorkerSlot = {
   appUrl: string;
   databaseName: string;
   storageRoot: string;
+  coachNotificationEmail: string;
 };
 
-export const WORKER_SLOT_COUNT = 1;
+export const WORKER_SLOT_COUNT = 2;
 
 const FIRST_APP_PORT = 3100;
 
@@ -41,6 +42,7 @@ export function workerSlotOf(index: number): WorkerSlot {
     appUrl: `http://localhost:${appPort}`,
     databaseName: `${suiteDatabasePrefix()}${index}`,
     storageRoot: resolve(suiteStorageDirectory, `slot-${index}`),
+    coachNotificationEmail: `coach-notifications-${index}@e2e.invalid`,
   };
 }
 

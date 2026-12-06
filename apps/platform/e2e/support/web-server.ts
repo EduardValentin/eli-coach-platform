@@ -1,5 +1,4 @@
-import { E2E_APP_URL } from "./e2e-app";
-import { COACH_NOTIFICATION_EMAIL, EMAIL_CAPTURE_URL } from "./email-capture";
+import { EMAIL_CAPTURE_URL } from "./email-capture";
 import {
   MISSING_E2E_ENVIRONMENT_FILE,
   hasE2eEnvironmentFile,
@@ -42,15 +41,16 @@ export function webServerLaunchFor(
   return {
     command: "pnpm dev:e2e",
     env: {
-      ASSESSMENT_CALL_COACH_EMAIL: COACH_NOTIFICATION_EMAIL,
+      ASSESSMENT_CALL_COACH_EMAIL: slot.coachNotificationEmail,
       CLIENT_MEDIA_ROOT: storageFolderOf(slot, "clientMedia"),
       CLIENT_RESOURCE_ROOT: storageFolderOf(slot, "clientResources"),
       DATABASE_NAME: slot.databaseName,
+      E2E_APP_PORT: String(slot.appPort),
       EXERCISE_VIDEO_ROOT: storageFolderOf(slot, "exerciseVideos"),
       IDENTITY_PROVIDER: "clerk",
       PAYMENTS_PROVIDER: "stripe",
       PRODUCT_EMAIL_PROVIDER: "resend",
-      PUBLIC_APP_URL: E2E_APP_URL,
+      PUBLIC_APP_URL: slot.appUrl,
       RECIPE_PHOTO_ROOT: storageFolderOf(slot, "recipePhotos"),
       RESEND_API_KEY: "re_e2e_email_capture",
       RESEND_BASE_URL: EMAIL_CAPTURE_URL,

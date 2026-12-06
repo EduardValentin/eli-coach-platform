@@ -1,5 +1,4 @@
 import { endCall, findCallIdByEmail } from "../support/assessment-calls";
-import { E2E_APP_URL } from "../support/e2e-app";
 import { latestEmailTo, type CapturedEmail } from "../support/email-capture";
 import { expect, test } from "../support/fixtures";
 import { resolveRunId } from "../support/run-id";
@@ -28,6 +27,7 @@ test(
   { tag: "@critical" },
   async ({
     accountPortal,
+    appUrl,
     bookingPage,
     coachAssessmentCalls,
     databasePool,
@@ -101,7 +101,7 @@ test(
 
     // act
     const delivery = await deliverCheckoutCompleted({
-      baseURL: E2E_APP_URL,
+      baseURL: appUrl,
       sessionId,
     });
     const subscription = await readCheckoutSubscription(sessionId);

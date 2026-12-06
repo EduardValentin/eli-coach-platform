@@ -2,9 +2,7 @@ import { COACH_DISPLAY_NAME } from "~/shared/brand";
 
 import { emailMomentOf } from "../support/check-in-moments";
 import { COACH_TIME_ZONE } from "../support/coach-availability";
-import { E2E_APP_URL } from "../support/e2e-app";
 import {
-  COACH_NOTIFICATION_EMAIL,
   emailTo,
   latestSubjectTo,
   refuseEmailsTo,
@@ -52,14 +50,15 @@ const LATE_START_MINUTES = -180;
 
 test.use({ timezoneId: CLIENT_TIME_ZONE });
 
-function coachJoinLinkOf(checkInId: string): string {
-  return `${E2E_APP_URL}/coach/checkins/${checkInId}/join`;
+function coachJoinLinkOf(appUrl: string, checkInId: string): string {
+  return `${appUrl}/coach/checkins/${checkInId}/join`;
 }
 
 test(
   "the coach schedules a check-in from a client's record, the client approves it, and both see it upcoming",
   { tag: "@critical" },
   async ({
+    appUrl,
     checkInRecords,
     checkInRequests,
     checkInScheduleDialog,
@@ -68,6 +67,7 @@ test(
     coachCheckIns,
     coachClient,
     coachMeetingRoom,
+    coachNotificationEmail,
     page,
     provisionCoach,
     provisionSubmittedClient,
@@ -108,7 +108,7 @@ test(
       emailMomentOf(scheduled.startsAt, BOOKING_TIME_ZONE),
     );
     expect(scheduledEmail.text).toContain(FORM_CHECK_NOTE);
-    expect(scheduledEmail.links).toContain(`${E2E_APP_URL}/client/checkins`);
+    expect(scheduledEmail.links).toContain(`${appUrl}/client/checkins`);
     await coachCheckIns.open();
     await coachCheckIns.expectRequestedByYou(FORM_CHECK_NOTE);
     expect(coachProblems).toEqual([]);
@@ -140,10 +140,10 @@ test(
       scheduled.startsAt,
     );
     const approvalEmail = await emailTo(
-      COACH_NOTIFICATION_EMAIL,
+      coachNotificationEmail,
       `${client.fullName} approved the check-in`,
     );
-    expect(approvalEmail.links).toContain(coachJoinLinkOf(checkInId));
+    expect(approvalEmail.links).toContain(coachJoinLinkOf(appUrl, checkInId));
     expect(approvalEmail.text).toContain(
       emailMomentOf(scheduled.startsAt, COACH_TIME_ZONE),
     );
@@ -179,6 +179,7 @@ test(
     coachAvailability,
     coachCheckIns,
     coachClient,
+    coachNotificationEmail,
     page,
     provisionCoach,
     provisionSubmittedClient,
@@ -246,7 +247,7 @@ test(
       "Cancelled",
     );
     const declineEmail = await emailTo(
-      COACH_NOTIFICATION_EMAIL,
+      coachNotificationEmail,
       `${client.fullName} declined the check-in`,
     );
     expect(declineEmail.text).toContain(
@@ -639,6 +640,7 @@ test(
     coachAvailability,
     coachCheckIns,
     coachClient,
+    coachNotificationEmail,
     page,
     provisionCoach,
     provisionSubmittedClient,
@@ -709,7 +711,7 @@ test(
 
     // assert
     const approvalEmail = await emailTo(
-      COACH_NOTIFICATION_EMAIL,
+      coachNotificationEmail,
       `${client.fullName} approved the check-in`,
     );
     expect(approvalEmail.text).toContain(
@@ -736,6 +738,7 @@ test(
     clientCheckIns,
     coachAvailability,
     coachMeetingRoom,
+    coachNotificationEmail,
     page,
     provisionCoach,
     provisionSubmittedClient,
@@ -793,7 +796,7 @@ test(
       clientCheckIns.checkIn("Past", STALE_DECLINED_NOTE),
     ).toContainText("Cancelled");
     const declineEmail = await emailTo(
-      COACH_NOTIFICATION_EMAIL,
+      coachNotificationEmail,
       `${client.fullName} declined the check-in`,
     );
     expect(declineEmail.text).toContain(
@@ -942,6 +945,7 @@ test.describe("while emails cannot be sent", () => {
       coachCheckIns,
       coachClient,
       coachMeetingRoom,
+      coachNotificationEmail,
       page,
       provisionCoach,
       provisionSubmittedClient,
@@ -986,7 +990,7 @@ test.describe("while emails cannot be sent", () => {
       expect(await latestSubjectTo(client.email)).toBeNull();
 
       // arrange
-      await refuseEmailsTo(COACH_NOTIFICATION_EMAIL);
+      await refuseEmailsTo(coachNotificationEmail);
       await page.goto("/");
       await publicNav.signOut();
       await page.goto("/store");

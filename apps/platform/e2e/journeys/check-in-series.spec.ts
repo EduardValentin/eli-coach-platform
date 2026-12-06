@@ -12,13 +12,7 @@ import {
 } from "../support/check-in-moments";
 import type { PickedCheckIn } from "../support/check-in-picker-dialog";
 import { COACH_TIME_ZONE } from "../support/coach-availability";
-import { E2E_APP_URL } from "../support/e2e-app";
-import {
-  COACH_NOTIFICATION_EMAIL,
-  emailTo,
-  refuseEmailsTo,
-  subjectsTo,
-} from "../support/email-capture";
+import { emailTo, refuseEmailsTo, subjectsTo } from "../support/email-capture";
 import { expect, test } from "../support/fixtures";
 import { collectPageProblems } from "../support/page-problems";
 import { daysAfter } from "../support/paid-clients";
@@ -115,6 +109,7 @@ test(
   "the coach sets up a weekly check-in on her onboarding day, reschedules the one week that clashes, and the client sees every week, may move only the next one and cancel none",
   { tag: "@critical" },
   async ({
+    appUrl,
     bookingPage,
     checkInProposeDialog,
     checkInRecords,
@@ -181,7 +176,7 @@ test(
     expect(setUpEmail.text).toContain(
       emailMomentOf(clashingWeek!, BOOKING_TIME_ZONE),
     );
-    expect(setUpEmail.links).toContain(`${E2E_APP_URL}/client/checkins`);
+    expect(setUpEmail.links).toContain(`${appUrl}/client/checkins`);
     expect(coachProblems).toEqual([]);
 
     // arrange
@@ -528,6 +523,7 @@ test(
   "a paid renewal adds the next period's weeks to the weekly check-in, and letting Eli start now adds the weeks before the old start",
   { tag: "@completeness" },
   async ({
+    appUrl,
     checkInRecords,
     clientDashboard,
     coachAvailability,
@@ -567,7 +563,7 @@ test(
 
     // act
     const renewal = await deliverSimulatedRenewalPaid({
-      baseURL: E2E_APP_URL,
+      baseURL: appUrl,
       subscriptionId: client.subscription.subscriptionId,
       periodEnd: renewedThrough,
     });
@@ -719,6 +715,7 @@ test.describe("while a clash waits for the coach", () => {
     "weeks already set up stay when the coach closes their day, and the weeks a paid renewal adds on that day arrive as clashes",
     { tag: "@completeness" },
     async ({
+      appUrl,
       checkInRecords,
       coachAvailability,
       coachCheckIns,
@@ -776,7 +773,7 @@ test.describe("while a clash waits for the coach", () => {
 
       // act
       const renewal = await deliverSimulatedRenewalPaid({
-        baseURL: E2E_APP_URL,
+        baseURL: appUrl,
         subscriptionId: client.subscription.subscriptionId,
         periodEnd: renewedThrough,
       });
@@ -808,6 +805,7 @@ test(
     coachAvailability,
     coachCheckIns,
     coachClient,
+    coachNotificationEmail,
     page,
     provisionClientInState,
     provisionCoach,
@@ -869,7 +867,7 @@ test(
     // assert
     await clientCheckIns.expectOwnWeeklyNewTime(CLIENT_MOVE_NOTE);
     const clientMoveEmail = await emailTo(
-      COACH_NOTIFICATION_EMAIL,
+      coachNotificationEmail,
       `${client.fullName} proposed a new time for your check-in`,
     );
     expect(clientMoveEmail.text).toContain(CLIENT_MOVE_NOTE);

@@ -1,4 +1,3 @@
-import { E2E_APP_URL } from "../support/e2e-app";
 import { expect, test } from "../support/fixtures";
 import {
   deliverSimulatedRenewalFailure,
@@ -41,6 +40,7 @@ test(
   "Eli cancels a subscription in Stripe, the client's portal closes and the coach sees her coaching ended with nothing left to act on",
   { tag: "@critical" },
   async ({
+    appUrl,
     clientEnded,
     coachClient,
     coachClients,
@@ -66,7 +66,7 @@ test(
 
     // act
     const delivery = await deliverStripeEvent({
-      baseURL: E2E_APP_URL,
+      baseURL: appUrl,
       type: "customer.subscription.deleted",
       objectId: client.subscription.subscriptionId,
       causedBy: cancellation.requestId,
@@ -121,6 +121,7 @@ test(
   "a renewal that fails shows the client a payment problem in her Settings and a way to change her card",
   { tag: "@completeness" },
   async ({
+    appUrl,
     clientDashboard,
     clientSettings,
     page,
@@ -138,7 +139,7 @@ test(
 
     // act
     const deliveries = await deliverSimulatedRenewalFailure({
-      baseURL: E2E_APP_URL,
+      baseURL: appUrl,
       subscriptionId: client.subscription.subscriptionId,
     });
     await page.goto("/store");
@@ -169,6 +170,7 @@ test(
   "Eli schedules the end of a subscription in Stripe and lifts it again, and the client's Settings follow each change",
   { tag: "@completeness" },
   async ({
+    appUrl,
     clientSettings,
     page,
     provisionSubscribedClient,
@@ -187,13 +189,13 @@ test(
 
     // act
     const scheduledDelivery = await deliverStripeEvent({
-      baseURL: E2E_APP_URL,
+      baseURL: appUrl,
       type: "customer.subscription.updated",
       objectId: client.subscription.subscriptionId,
       causedBy: scheduled.requestId,
     });
     const redelivery = await deliverStripeEvent({
-      baseURL: E2E_APP_URL,
+      baseURL: appUrl,
       type: "customer.subscription.updated",
       objectId: client.subscription.subscriptionId,
       causedBy: scheduled.requestId,
@@ -216,7 +218,7 @@ test(
 
     // act
     const liftedDelivery = await deliverStripeEvent({
-      baseURL: E2E_APP_URL,
+      baseURL: appUrl,
       type: "customer.subscription.updated",
       objectId: client.subscription.subscriptionId,
       causedBy: lifted.requestId,
@@ -238,7 +240,13 @@ test(
 test(
   "a card attached in Stripe becomes the client's card on file, a detached other card leaves it, and detaching it leaves no payment method configured",
   { tag: "@completeness" },
-  async ({ clientSettings, page, provisionSubscribedClient, signIn }) => {
+  async ({
+    appUrl,
+    clientSettings,
+    page,
+    provisionSubscribedClient,
+    signIn,
+  }) => {
     test.setTimeout(JOURNEY_TIMEOUT_MS);
 
     // arrange
@@ -253,7 +261,7 @@ test(
 
     // act
     const attachedDelivery = await deliverStripeEvent({
-      baseURL: E2E_APP_URL,
+      baseURL: appUrl,
       type: "payment_method.attached",
       objectId: attached.card.paymentMethodId,
       causedBy: attached.requestId,
@@ -277,7 +285,7 @@ test(
 
     // act
     const otherDelivery = await deliverStripeEvent({
-      baseURL: E2E_APP_URL,
+      baseURL: appUrl,
       type: "payment_method.detached",
       objectId: client.subscription.card.paymentMethodId,
       causedBy: otherDetached.requestId,
@@ -299,13 +307,13 @@ test(
 
     // act
     const detachedDelivery = await deliverStripeEvent({
-      baseURL: E2E_APP_URL,
+      baseURL: appUrl,
       type: "payment_method.detached",
       objectId: attached.card.paymentMethodId,
       causedBy: mirroredDetached.requestId,
     });
     const redelivery = await deliverStripeEvent({
-      baseURL: E2E_APP_URL,
+      baseURL: appUrl,
       type: "payment_method.detached",
       objectId: attached.card.paymentMethodId,
       causedBy: mirroredDetached.requestId,
