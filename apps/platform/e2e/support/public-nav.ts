@@ -1,5 +1,6 @@
-import { clerk } from "@clerk/testing/playwright";
 import { expect, type Page } from "@playwright/test";
+
+import { untilClerkButtonsRespond } from "./clerk-buttons";
 
 export type PortalRole = "CLIENT" | "COACH";
 
@@ -29,16 +30,13 @@ export class PublicNav {
     return this.page.getByRole("link", { name: PORTAL_LABEL[role] });
   }
 
-  // The server-rendered Sign In button drops a click made before hydration,
-  // and page.goto can resolve before hydration starts. Clerk's script is
-  // injected only once hydration has started, so a loaded Clerk means the
-  // click reaches Sign In's handler.
   async openSignIn(): Promise<void> {
-    await clerk.loaded({ page: this.page });
+    await untilClerkButtonsRespond(this.page);
     await this.signInButton.click();
   }
 
   async signOut(): Promise<void> {
+    await untilClerkButtonsRespond(this.page);
     await this.signOutButton.click();
     // Sign-out revokes the session and then redirects to the Store, both
     // asynchronously — waiting for the settled, signed-out nav here means
