@@ -1147,7 +1147,7 @@ test(
 test(
   "the onboarding draft is refused to a coach and to a visitor who is not signed in",
   { tag: "@completeness" },
-  async ({ page, playwright, provisionAccount, signIn }) => {
+  async ({ appUrl, page, playwright, provisionAccount, signIn }) => {
     // arrange
     const draft = {
       formId: "goal-availability",
@@ -1160,7 +1160,7 @@ test(
       },
     };
     const visitor = await playwright.request.newContext({
-      baseURL: test.info().project.use.baseURL,
+      baseURL: appUrl,
     });
 
     // act
