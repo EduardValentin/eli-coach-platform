@@ -8106,7 +8106,22 @@
       "use": "program-page-published"
     },
     {
-      "hover": "role=toolbar[name=\"Plan weeks\"] >> role=button[name=/^Show in the week card: Week 3 of /]"
+      "click": "main"
+    },
+    {
+      "press": "Tab"
+    },
+    {
+      "press": "Tab"
+    },
+    {
+      "press": "ArrowRight"
+    },
+    {
+      "press": "ArrowRight"
+    },
+    {
+      "waitFor": "[data-parity=\"plan-week-peek\"]"
     }
   ],
   "program-reading-nutrition-open": [
