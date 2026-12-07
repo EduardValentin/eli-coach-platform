@@ -8021,5 +8021,6 @@
     {
       "waitFor": "[data-parity-root=\"CycleSyncing\"] >> text=Follicular"
     }
-  ]
+  ],
+  "pricing-normal": []
 }

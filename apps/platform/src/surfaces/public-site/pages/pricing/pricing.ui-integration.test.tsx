@@ -240,6 +240,52 @@ describe("PricingRoute", () => {
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
   });
 
+  it("reads the normal-mode plan copy and hides the old copy", () => {
+    // arrange
+    const context = {
+      ...STATIC_CONTEXT,
+      waitlist: presentWaitlist({
+        availability: "available",
+        enabled: false,
+        offer: activeOffer,
+      }),
+    } satisfies PublicOutletContext;
+
+    // act
+    renderPricingRoute(context);
+
+    // assert
+    expect(screen.getByText("Choose your plan.")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "We start with a free 30-minute call. We'll talk about your goals and your routine, and I'll explain how coaching works. Together, we'll see if it feels right. No pressure to decide.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Experience 1-on-1 premium coaching/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/complimentary call, where we'll discuss/)).not.toBeInTheDocument();
+  });
+
+  it("keeps the waiting-list copy in waiting-list mode", () => {
+    // arrange
+    const context = {
+      ...STATIC_CONTEXT,
+      waitlist: presentWaitlist({
+        availability: "available",
+        enabled: true,
+        offer: activeOffer,
+      }),
+    } satisfies PublicOutletContext;
+
+    // act
+    renderPricingRoute(context);
+
+    // assert
+    expect(
+      screen.getByText("Join the waitlist and lock in reduced pricing on every coaching plan."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Choose your plan.")).not.toBeInTheDocument();
+  });
+
   it("renders exactly one h1", () => {
     // arrange
     const context = STATIC_CONTEXT;

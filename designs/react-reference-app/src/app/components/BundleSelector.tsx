@@ -20,12 +20,12 @@ const PRICING_BANNERS: Partial<Record<BundleSelectorPricing, string>> = {
 };
 
 const BENEFITS = [
-  "Personalized workout and nutrition program",
-  "2 live training sessions per month",
-  "Periodic progress check-ins",
-  "Uninterrupted support with your coach",
-  "Video form review and correction",
-  "Access to the private community"
+  "Personalized workout and nutrition program, reviewed every two weeks and updated when you need it.",
+  "2 live online sessions per month to train together and practice technique.",
+  "Weekly check-ins.",
+  "Messaging support between check-ins.",
+  "Video form review and feedback between sessions.",
+  "Access to the private community."
 ];
 
 interface BundleSelectorProps {
@@ -84,8 +84,8 @@ export function BundleSelector({
 
       {banner && (
         <div className="flex justify-center mb-8">
-          <span className="inline-flex items-center gap-2 rounded-full bg-brand-secondary-soft px-4 py-1.5 text-xs font-semibold uppercase tracking-wide text-brand-secondary">
-            <Tag size={13} aria-hidden="true" /> {banner}
+          <span className="inline-flex items-center gap-2 rounded-panel bg-brand-secondary-surface px-4 py-1.5 text-center text-xs font-semibold uppercase tracking-wide text-brand-secondary-ink">
+            <Tag size={13} aria-hidden="true" className="shrink-0" /> {banner}
           </span>
         </div>
       )}

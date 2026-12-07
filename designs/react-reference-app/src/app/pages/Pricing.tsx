@@ -25,7 +25,7 @@ export function Pricing() {
     <main className="w-full min-h-screen bg-surface-page pb-24">
       <Navbar theme="dark" />
 
-      <div className="max-w-7xl mx-auto px-6 pt-32">
+      <div className="max-w-7xl mx-auto px-6 pt-32" data-parity-root="Pricing">
         <div className="text-center max-w-3xl mx-auto mb-16">
           <h1 className="font-serif text-4xl md:text-5xl lg:text-6xl text-foreground mb-6 tracking-tight">
             Coaching Plans
@@ -35,7 +35,7 @@ export function Pricing() {
               ? showsWaitlistPricing
                 ? 'Join the waitlist and lock in reduced pricing on every coaching plan.'
                 : 'Join the waitlist to hear when coaching opens.'
-              : 'Experience 1-on-1 premium coaching with personalized workout protocols, customized nutrition, and uninterrupted support.'}
+              : 'Choose your plan.'}
           </p>
         </div>
 
@@ -71,7 +71,7 @@ export function Pricing() {
             <>
               <h2 className="font-serif text-2xl text-foreground mb-4">Ready to start?</h2>
               <p className="text-copy-muted mb-8">
-                To ensure we're the perfect fit, all 1-on-1 coaching begins with a complimentary call, where we'll discuss your goals and lay out a roadmap for your success.
+                We start with a free 30-minute call. We'll talk about your goals and your routine, and I'll explain how coaching works. Together, we'll see if it feels right. No pressure to decide.
               </p>
               <Link
                 to="/book"

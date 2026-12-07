@@ -49,8 +49,8 @@ export function BundleSelector(props: BundleSelectorProps) {
       </h2>
       {banner ? (
         <div className="mb-8 flex justify-center">
-          <span className="inline-flex items-center gap-2 rounded-full bg-brand-secondary-soft px-4 py-1.5 text-xs font-semibold tracking-wide text-brand-secondary uppercase">
-            <Tag aria-hidden="true" size={13} /> {banner}
+          <span className="inline-flex items-center gap-2 rounded-panel bg-brand-secondary-surface px-4 py-1.5 text-center text-xs font-semibold tracking-wide text-brand-secondary-ink uppercase">
+            <Tag aria-hidden="true" className="shrink-0" size={13} /> {banner}
           </span>
         </div>
       ) : null}

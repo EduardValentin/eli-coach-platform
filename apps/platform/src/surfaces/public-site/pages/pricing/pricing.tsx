@@ -55,14 +55,17 @@ export default function PricingRoute() {
   const { cards, pricing } = useLoaderData<typeof loader>();
 
   return (
-    <section className="mx-auto max-w-7xl px-6 pt-32 pb-24">
+    <section
+      className="mx-auto max-w-7xl px-6 pt-32 pb-24"
+      data-parity-root="Pricing"
+    >
       <header className="mx-auto mb-16 max-w-3xl text-center">
         <h1 className="mb-6 font-heading text-4xl font-medium tracking-tight text-text-primary md:text-5xl lg:text-6xl">
           Coaching Plans
         </h1>
         <p className="mb-8 text-lg leading-7 text-copy-muted">
           {waitlist.mode === "disabled"
-            ? "Experience 1-on-1 premium coaching with personalized workout protocols, customized nutrition, and uninterrupted support."
+            ? "Choose your plan."
             : waitlist.showsBundleOffer
               ? "Join the waitlist and lock in reduced pricing on every coaching plan."
               : "Join the waitlist to hear when coaching opens."}
@@ -132,9 +135,7 @@ function AssessmentCallCta() {
         Ready to start?
       </h2>
       <p className="mb-8 text-base leading-6 text-copy-muted">
-        To ensure we're the perfect fit, all 1-on-1 coaching begins with a
-        complimentary call, where we'll discuss your goals and lay out a roadmap
-        for your success.
+        We start with a free 30-minute call. We'll talk about your goals and your routine, and I'll explain how coaching works. Together, we'll see if it feels right. No pressure to decide.
       </p>
       <Link
         className={buttonVariants({ elevation: "raised", size: "lg" })}
