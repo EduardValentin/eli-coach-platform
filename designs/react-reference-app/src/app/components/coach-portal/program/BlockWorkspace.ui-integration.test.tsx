@@ -767,6 +767,20 @@ describe('BlockWorkspace', () => {
     expect(within(day('Saturday')).getAllByText('26 min')).toHaveLength(2);
   });
 
+  it('names her alphabetically first walking or cycling exercise in an Easy cardio preset, not the first in her library', async () => {
+    // arrange
+    const user = await openFirstBlock();
+    await chooseInDayMenu(user, 'Saturday', 'Cardio');
+    await user.click(within(day('Saturday')).getByRole('button', { name: 'Cardio' }));
+    const cardio = session('Cardio');
+
+    // act
+    await user.click(within(cardio).getByRole('button', { name: 'Easy cardio' }));
+
+    // assert
+    expect(within(cardio).getByRole('button', { name: 'Replace Bike Intervals' })).toBeInTheDocument();
+  });
+
   it('edits a steady segment and adds intervals', async () => {
     // arrange
     const user = await openFirstBlock();
@@ -787,7 +801,7 @@ describe('BlockWorkspace', () => {
 
     // assert
     expect(within(cardio).getAllByRole('article')).toHaveLength(2);
-    expect(within(within(cardio).getByRole('article', { name: /Intervals/ })).getByRole('button', { name: 'Add exercise to the intervals' })).toBeInTheDocument();
+    expect(within(within(cardio).getByRole('article', { name: /^Intervals/ })).getByRole('button', { name: 'Add exercise to the intervals' })).toBeInTheDocument();
   });
 
   it('replaces a segment exercise from the library in cardio mode', async () => {

@@ -12,6 +12,7 @@ import {
   type CardioPresetKind,
   type SegmentKind,
 } from '../../../domain/programCardio';
+import { inLibraryOrder } from '../../../domain/libraryOrder';
 import type { LibraryTarget } from '../../../domain/programEditing';
 import { counted } from '../../../utils/counted';
 import { IconActionButton } from '../../IconActionButton';
@@ -99,7 +100,7 @@ export function CardioSessionCard({ cardio, expanded, articleRef, library, onExp
   const header = useMeasuredHeight();
   const confirm = useDestructiveConfirm();
   const announce = useEditorAnnouncer();
-  const edits = cardioEdits(cardio, library);
+  const edits = cardioEdits(cardio, inLibraryOrder(library));
   const { segments } = cardio;
   const addSegmentTrigger = useRef<HTMLButtonElement>(null);
   const focusSegment = (segmentId: string) => focusLater(() => actionsTriggerIn(`[data-segment-id="${segmentId}"]`));
