@@ -8,7 +8,7 @@ import {
 } from "~/bounded-contexts/sales/waitlist/domain/waitlist";
 import type { DatabaseClient } from "~/shared/database";
 import { executorOf, inSavepoint } from "~/shared/database/index.server";
-import { and, count, eq, inArray, lt, sql } from "drizzle-orm";
+import { and, count, eq, inArray, sql } from "drizzle-orm";
 import { waitlistEntriesTable } from "./schema.server";
 import {
   rejectsDuplicateSignup,
@@ -83,9 +83,8 @@ export class PostgresWaitlistRepository implements WaitlistEntriesPort {
     );
   }
 
-  async countReducedPricingSignupsCreatedBefore(options: {
+  async countReducedPricingSignups(options: {
     campaignSlug: string;
-    createdBefore: Date;
   }): Promise<number> {
     const [result] = await this.executor
       .select({ entryCount: count() })
@@ -94,7 +93,6 @@ export class PostgresWaitlistRepository implements WaitlistEntriesPort {
         and(
           eq(waitlistEntriesTable.campaignSlug, options.campaignSlug),
           eq(waitlistEntriesTable.pricingEligibility, "reduced"),
-          lt(waitlistEntriesTable.createdAt, options.createdBefore),
         ),
       );
 

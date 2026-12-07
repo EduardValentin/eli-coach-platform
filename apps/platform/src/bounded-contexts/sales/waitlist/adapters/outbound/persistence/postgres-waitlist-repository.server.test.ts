@@ -3,21 +3,20 @@ import { describe, expect, it, vi } from "vitest";
 import { PostgresWaitlistRepository } from "./postgres-waitlist-repository.server";
 
 describe("PostgresWaitlistRepository availability observation", () => {
-  it("returns the reduced pricing count before the availability cutoff", async () => {
+  it("counts a reduced signup created a moment ago", async () => {
     // arrange
     const postgresWaitlistRepository = new PostgresWaitlistRepository(
-      createDatabaseWithCount(4),
+      createDatabaseWithCount(1),
     );
 
     // act
     const entryCount =
-      await postgresWaitlistRepository.countReducedPricingSignupsCreatedBefore({
+      await postgresWaitlistRepository.countReducedPricingSignups({
         campaignSlug: "all-bundles-launch-1",
-        createdBefore: new Date("2026-07-26T10:00:00.000Z"),
       });
 
     // assert
-    expect(entryCount).toBe(4);
+    expect(entryCount).toBe(1);
   });
 });
 

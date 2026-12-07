@@ -2,7 +2,10 @@ import { Navbar } from '../components/Navbar';
 import { BundleSelector } from '../components/BundleSelector';
 import { Link } from 'react-router';
 import { ArrowRight } from 'lucide-react';
-import { useAppState } from '../context/AppContext';
+import {
+  PROTOTYPE_WAITLIST_REDUCED_PRICE_PLACES,
+  useAppState,
+} from '../context/AppContext';
 import { WaitlistEmailForm } from '../components/waitlist/WaitlistEmailForm';
 import { WaitlistAvailabilityStatus } from '../components/waitlist/WaitlistAvailabilityStatus';
 import { LegalFooter } from '../components/legal/LegalNav';
@@ -12,10 +15,12 @@ import { cardVariants } from '../components/ui/card';
 
 export function Pricing() {
   const { appState } = useAppState();
-  const showsWaitlistPricing =
-    appState.isWaitlistMode &&
-    (appState.waitlistAvailability === 'available' ||
-      appState.waitlistAvailability === 'limited');
+  const spotsLeft = appState.waitlistSpotsLeft;
+  const reducedPricingPlaces =
+    appState.isWaitlistMode && spotsLeft !== null && spotsLeft > 0
+      ? { remaining: spotsLeft, total: PROTOTYPE_WAITLIST_REDUCED_PRICE_PLACES }
+      : null;
+  const showsWaitlistPricing = reducedPricingPlaces !== null;
   const usesNeutralWaitlistCopy =
     appState.waitlistAvailability === 'closed' ||
     appState.waitlistAvailability === null;
@@ -39,7 +44,15 @@ export function Pricing() {
           </p>
         </div>
 
-        <BundleSelector mode="public" pricing={showsWaitlistPricing ? 'waitlist' : 'regular'} />
+        {reducedPricingPlaces ? (
+          <BundleSelector
+            mode="public"
+            pricing="waitlist"
+            reducedPricingPlaces={reducedPricingPlaces}
+          />
+        ) : (
+          <BundleSelector mode="public" pricing="regular" />
+        )}
 
         <p className="max-w-2xl mx-auto text-center text-sm text-copy-muted mb-14">
           On the 3- and 6-month plans, you may cancel within the first 7 days if coaching is not the right fit. After that, the full plan commitment applies.

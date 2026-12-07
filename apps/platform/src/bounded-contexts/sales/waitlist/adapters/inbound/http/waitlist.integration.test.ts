@@ -26,15 +26,12 @@ const activeOffer = {
 } satisfies WaitlistOffer;
 const agedConsentTimestamp = "2025-01-01T00:00:00.000Z";
 const AVAILABLE_LABEL = "Reduced-price spots available";
+const LIMITED_LABEL = "Limited spots";
+const CLOSED_LABEL = "Reduced-price spots closed";
+const WAITLIST_PRICING_LABEL =
+  "Waitlist pricing — only 10 spots at these prices";
 const NORMAL_MODE_CTA = "Book a free call";
 const PUBLIC_HOST = "platform.example";
-/**
- * A moment inside a named availability bucket, and that bucket's own start.
- * The server derives the bucket it reads from its own clock, so pinning that
- * clock is what lets a case name the boundary its arrangement sits on.
- */
-const insideAnAvailabilityBucket = new Date("2026-07-26T10:12:00.000Z");
-const availabilityBucketStart = new Date("2026-07-26T10:00:00.000Z");
 
 type WaitlistEntryRow = {
   id: number;
@@ -635,42 +632,95 @@ describe("waitlist API integration", () => {
     });
   });
 
-  it("keeps public availability available while current bucket signups exhaust reduced pricing", async () => {
-    // arrange
-    await suite.setServerClock(insideAnAvailabilityBucket);
+  it.each([
+    [7, "3 of 10 spots left", AVAILABLE_LABEL],
+    [9, "1 of 10 spots left", LIMITED_LABEL],
+  ])(
+    "names the spots left on the pricing page at once after %i reduced signups",
+    async (signupCount, counter, availabilityLabel) => {
+      // arrange
+      await joinAsManyPeople(signupCount);
 
-    for (let slot = 1; slot <= WAITLIST_REDUCED_PRICING_CAP; slot += 1) {
-      await seedReducedPricingSignup({
-        createdAt: insideAnAvailabilityBucket,
-        email: `person-${slot}@example.com`,
-        reducedSlot: slot,
-      });
-    }
+      // act
+      const response = await requestPricingPage();
+
+      // assert
+      const document = await response.text();
+
+      expect(response.status).toBe(200);
+      expect(document).toContain(WAITLIST_PRICING_LABEL);
+      expect(document).toContain(counter);
+      expect(document).toContain(availabilityLabel);
+    },
+  );
+
+  it("drops the label and the counter from the pricing page once reduced pricing is taken", async () => {
+    // arrange
+    await joinAsManyPeople(WAITLIST_REDUCED_PRICING_CAP);
+
+    // act
+    const response = await requestPricingPage();
+
+    // assert
+    const document = await response.text();
+
+    expect(response.status).toBe(200);
+    expect(document).not.toContain("Waitlist pricing");
+    expect(document).not.toContain("spots left");
+    expect(document).toContain(CLOSED_LABEL);
+  });
+
+  it.each([
+    [7, AVAILABLE_LABEL],
+    [9, LIMITED_LABEL],
+    [10, CLOSED_LABEL],
+  ])(
+    "shows no number of spots on the home page after %i reduced signups",
+    async (signupCount, availabilityLabel) => {
+      // arrange
+      await joinAsManyPeople(signupCount);
+
+      // act
+      const response = await requestHomePage();
+
+      // assert
+      const document = await response.text();
+
+      expect(response.status).toBe(200);
+      expect(document).toContain(availabilityLabel);
+      expect(document).not.toContain("spots left");
+      expect(document).not.toContain("of 10");
+    },
+  );
+
+  it("confirms a signup after the tenth with the regular pricing email", async () => {
+    // arrange
+    await joinAsManyPeople(WAITLIST_REDUCED_PRICING_CAP);
 
     // act
     const response = await requestJoin("regular-pricing@example.com");
-    const homePage = await requestHomePage();
 
     // assert
     const body = waitlistJoinResponseSchema.parse(await response.json());
-    const regularPricingSignupCount = await suite.postgres.countRows({
-      tableName: "app.waitlist_entries",
-      values: ["regular-pricing@example.com", activeOffer.campaignSlug],
-      whereClause:
-        "email = $1 and offer_slug = $2 and pricing_eligibility = 'regular'",
-    });
-    const reducedPricingSignupCount = await suite.postgres.countRows({
-      tableName: "app.waitlist_entries",
-      values: [activeOffer.campaignSlug],
-      whereClause: "offer_slug = $1 and pricing_eligibility = 'reduced'",
-    });
 
     expect(response.status).toBe(201);
     expect(body).toEqual({ success: true });
-    expect(regularPricingSignupCount).toBe(1);
-    expect(reducedPricingSignupCount).toBe(10);
-    expect(homePage.status).toBe(200);
-    expect(await homePage.text()).toContain(AVAILABLE_LABEL);
+    await expect(
+      readWaitlistEntries("regular-pricing@example.com"),
+    ).resolves.toEqual([expect.objectContaining({ pricing: "regular" })]);
+    await expect
+      .poll(async () =>
+        (await suite.sentEmails()).filter(
+          (email) => email.to === "regular-pricing@example.com",
+        ),
+      )
+      .toEqual([
+        expect.objectContaining({
+          text: expect.stringContaining(
+            "Reduced-price spots were already full when you joined.",
+          ),
+        }),
+      ]);
   });
 
   it("keeps a regular signup at regular pricing after reduced capacity reopens", async () => {
@@ -707,37 +757,6 @@ describe("waitlist API integration", () => {
     expect(duplicateResponse.status).toBe(201);
     expect(body).toEqual({ success: true });
     expect(regularPricingSignupCount).toBe(1);
-  });
-
-  it("excludes reduced pricing signups created at the current availability bucket boundary", async () => {
-    // arrange
-    await suite.setServerClock(insideAnAvailabilityBucket);
-
-    const strictlyBeforeBucketStart = new Date(
-      availabilityBucketStart.getTime() - 1,
-    );
-
-    for (let slot = 1; slot <= 7; slot += 1) {
-      await seedReducedPricingSignup({
-        createdAt: strictlyBeforeBucketStart,
-        email: `older-${slot}@example.com`,
-        reducedSlot: slot,
-      });
-    }
-    await seedReducedPricingSignup({
-      createdAt: availabilityBucketStart,
-      email: "bucket-boundary@example.com",
-      reducedSlot: 8,
-    });
-
-    // act
-    const response = await requestHomePage();
-
-    // assert
-    const document = await response.text();
-
-    expect(response.status).toBe(200);
-    expect(document).toContain(AVAILABLE_LABEL);
   });
 });
 
@@ -783,6 +802,16 @@ async function requestJoinThroughTlsProxy(email: string): Promise<Response> {
 
 async function requestHomePage(): Promise<Response> {
   return suite.request(new Request(suite.url("/")));
+}
+
+async function requestPricingPage(): Promise<Response> {
+  return suite.request(new Request(suite.url("/pricing")));
+}
+
+async function joinAsManyPeople(signupCount: number): Promise<void> {
+  for (let index = 0; index < signupCount; index += 1) {
+    await requestJoin(`person-${index}@example.com`);
+  }
 }
 
 async function switchWaitlistModeOn(): Promise<void> {

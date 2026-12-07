@@ -19,14 +19,18 @@ const activeOffer = {
 } as const;
 
 describe("pricing page loader", () => {
-  it.each(["available", "limited"] as const)(
+  it.each([
+    ["available", { remaining: 3, total: 10 }],
+    ["limited", { remaining: 1, total: 10 }],
+  ] as const)(
     "presents the reduced cards under waitlist pricing while availability is %s",
-    async (availability) => {
+    async (availability, reducedPricingPlaces) => {
       // arrange
       const { args, loadPricingCards } = createLoaderArguments({
         availability,
         enabled: true,
         offer: activeOffer,
+        reducedPricingPlaces,
       });
 
       // act
@@ -34,7 +38,10 @@ describe("pricing page loader", () => {
 
       // assert
       expect(loadPricingCards).toHaveBeenCalledWith({ tier: "reduced" });
-      expect(page).toEqual({ cards: ["reduced cards"], pricing: "waitlist" });
+      expect(page).toMatchObject({
+        cards: ["reduced cards"],
+        pricing: { pricing: "waitlist", reducedPricingPlaces },
+      });
     },
   );
 
@@ -49,6 +56,8 @@ describe("pricing page loader", () => {
       const { args, loadPricingCards } = createLoaderArguments({
         ...waitlist,
         offer: activeOffer,
+        reducedPricingPlaces:
+          waitlist.availability === null ? null : { remaining: 0, total: 10 },
       });
 
       // act
@@ -56,9 +65,34 @@ describe("pricing page loader", () => {
 
       // assert
       expect(loadPricingCards).toHaveBeenCalledWith({ tier: "regular" });
-      expect(page).toEqual({ cards: ["regular cards"], pricing: "regular" });
+      expect(page).toMatchObject({
+        cards: ["regular cards"],
+        pricing: { pricing: "regular" },
+      });
     },
   );
+
+  it("presents the whole page from a single waitlist read", async () => {
+    // arrange
+    const { args, getWaitlist } = createLoaderArguments({
+      availability: "limited",
+      enabled: true,
+      offer: activeOffer,
+      reducedPricingPlaces: { remaining: 2, total: 10 },
+    });
+
+    // act
+    const page = await loader(args);
+
+    // assert
+    expect(getWaitlist).toHaveBeenCalledTimes(1);
+    expect(page.waitlist).toMatchObject({
+      availabilityStatus: { label: "Limited spots", tone: "open" },
+      mode: "limited",
+      reducedPricingPlaces: { remaining: 2, total: 10 },
+      showsBundleOffer: true,
+    });
+  });
 });
 
 function createLoaderArguments(waitlist: unknown) {
@@ -68,8 +102,9 @@ function createLoaderArguments(waitlist: unknown) {
   const subscriptions = {
     checkoutsController: { loadPricingCards },
   } as unknown as SubscriptionsFeature;
+  const getWaitlist = vi.fn().mockResolvedValue(waitlist);
   const waitlistFeature = {
-    waitlistController: { getWaitlist: vi.fn().mockResolvedValue(waitlist) },
+    waitlistController: { getWaitlist },
   } as unknown as WaitlistFeature;
 
   return {
@@ -80,6 +115,7 @@ function createLoaderArguments(waitlist: unknown) {
       ],
       request: new Request("http://localhost/pricing"),
     }),
+    getWaitlist,
     loadPricingCards,
   };
 }

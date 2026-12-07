@@ -3,7 +3,6 @@ import type { WaitlistConfig } from "~/bounded-contexts/sales/waitlist/config.se
 import type { PricingEligibilitySourceFacade } from "~/bounded-contexts/sales/waitlist/public/pricing-eligibility-source-facade";
 import type { EmailAcceptancePort } from "~/bounded-contexts/sales/waitlist/domain/email-acceptance-port";
 import type { FeatureFlagsFacade } from "~/bounded-contexts/operations/public/feature-flags-facade";
-import type { ClockPort } from "~/bounded-contexts/sales/waitlist/domain/clock-port";
 import {
   GetWaitlistUseCase,
   JoinWaitlistUseCase,
@@ -28,7 +27,6 @@ type WaitlistComposition = {
 
 type WaitlistFeatureHandles = {
   botVerifierPort: BotVerifierPort;
-  clockPort: ClockPort;
   contactEmail: string;
   database: DatabaseClient;
   emailAcceptancePort: EmailAcceptancePort;
@@ -60,7 +58,6 @@ export function composeWaitlistFeature(
       waitlistController: new WaitlistController({
         botVerifierPort: handles.botVerifierPort,
         getWaitlistUseCase: new GetWaitlistUseCase({
-          clockPort: handles.clockPort,
           waitlistIncidentsPort: waitlistIncidentsAdapter,
           waitlist,
           waitlistEntriesPort: postgresWaitlistRepository,

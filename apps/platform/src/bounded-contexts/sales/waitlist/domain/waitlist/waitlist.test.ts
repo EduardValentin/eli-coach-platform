@@ -7,26 +7,9 @@ const activeOffer = {
   campaignSlug: "all-bundles-launch-1",
 } satisfies WaitlistOffer;
 
-describe("Waitlist.availabilityBucketStart", () => {
-  it.each([
-    ["2026-07-26T10:00:00.000Z", "2026-07-26T10:00:00.000Z"],
-    ["2026-07-26T10:29:59.999Z", "2026-07-26T10:00:00.000Z"],
-    ["2026-07-26T10:30:00.000Z", "2026-07-26T10:30:00.000Z"],
-    ["2026-07-26T10:59:59.999Z", "2026-07-26T10:30:00.000Z"],
-  ])("resolves %s to bucket %s", (now, expected) => {
-    // arrange
-    const currentTime = new Date(now);
-
-    // act
-    const bucketStart = Waitlist.availabilityBucketStart(currentTime);
-
-    // assert
-    expect(bucketStart.toISOString()).toBe(expected);
-  });
-});
-
 describe("Waitlist availability", () => {
   it.each([
+    [0, "available"],
     [7, "available"],
     [8, "limited"],
     [9, "limited"],
@@ -41,5 +24,25 @@ describe("Waitlist availability", () => {
 
     // assert
     expect(availability).toBe(expected);
+  });
+});
+
+describe("Waitlist reduced pricing places", () => {
+  it.each([
+    [0, 10],
+    [7, 3],
+    [8, 2],
+    [9, 1],
+    [10, 0],
+    [11, 0],
+  ])("leaves %i signups with %i of 10 places", (count, remaining) => {
+    // arrange
+    const waitlist = Waitlist.configure({ offer: activeOffer });
+
+    // act
+    const places = waitlist.reducedPricingPlaces(count);
+
+    // assert
+    expect(places).toEqual({ remaining, total: 10 });
   });
 });

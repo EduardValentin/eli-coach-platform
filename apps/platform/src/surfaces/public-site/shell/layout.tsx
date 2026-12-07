@@ -23,8 +23,8 @@ export { loader };
 
 // Shared page settings that no query parameter changes: a filter click must not
 // re-fetch the shell, or the URL would wait on it. A submission is declined too,
-// because availability is bucketed on the server (Business Rule 11) and must not
-// appear to refresh after a signup. Anything else is an explicit revalidate().
+// because a submission must not change what the page shows (PRD Rule 19): a new
+// and a repeated signup leave the same page. Anything else is an explicit revalidate().
 export function shouldRevalidate({
   currentUrl,
   defaultShouldRevalidate,

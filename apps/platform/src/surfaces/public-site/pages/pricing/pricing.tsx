@@ -10,6 +10,7 @@ import {
   useOutletContext,
   type LoaderFunctionArgs,
   type MetaFunction,
+  type ShouldRevalidateFunctionArgs,
 } from "react-router";
 
 import type { PublicOutletContext } from "~/surfaces/public-site/shell/layout";
@@ -21,22 +22,36 @@ import {
 import { BundleSelector } from "~/bounded-contexts/sales/subscriptions/ui/public/bundle-selector/bundle-selector";
 import { WaitlistAvailabilityStatus } from "~/bounded-contexts/sales/waitlist/ui/public/availability-status";
 import { WaitlistEmailForm } from "~/bounded-contexts/sales/waitlist/ui/public/email-form";
-import { presentWaitlist } from "~/bounded-contexts/sales/waitlist/ui/shared/waitlist-presentation";
+import {
+  presentWaitlist,
+  type WaitlistPresentation,
+} from "~/bounded-contexts/sales/waitlist/ui/shared/waitlist-presentation";
 
 export async function loader({ context }: LoaderFunctionArgs) {
   const { waitlistController } = context.get(waitlistContext);
-  const { showsBundleOffer } = presentWaitlist(
-    await waitlistController.getWaitlist(),
-  );
+  const waitlist = presentWaitlist(await waitlistController.getWaitlist());
+  const { reducedPricingPlaces } = waitlist;
 
   return {
     cards: context
       .get(subscriptionsContext)
       .checkoutsController.loadPricingCards({
-        tier: showsBundleOffer ? "reduced" : "regular",
+        tier: reducedPricingPlaces ? "reduced" : "regular",
       }),
-    pricing: showsBundleOffer ? "waitlist" : "regular",
-  } as const;
+    pricing: reducedPricingPlaces
+      ? ({ pricing: "waitlist", reducedPricingPlaces } as const)
+      : ({ pricing: "regular" } as const),
+    waitlist,
+  };
+}
+
+// A submission must not change what the page shows (PRD Rule 19), so the
+// reading taken when the page loaded stays until the next page load.
+export function shouldRevalidate({
+  defaultShouldRevalidate,
+  formMethod,
+}: ShouldRevalidateFunctionArgs) {
+  return formMethod ? false : defaultShouldRevalidate;
 }
 
 export const meta: MetaFunction = () => [
@@ -51,8 +66,8 @@ export const meta: MetaFunction = () => [
 export const handle = { publicContentFrame: "full-bleed" } as const;
 
 export default function PricingRoute() {
-  const { botDetection, waitlist } = useOutletContext<PublicOutletContext>();
-  const { cards, pricing } = useLoaderData<typeof loader>();
+  const { botDetection } = useOutletContext<PublicOutletContext>();
+  const { cards, pricing, waitlist } = useLoaderData<typeof loader>();
 
   return (
     <section
@@ -72,7 +87,7 @@ export default function PricingRoute() {
         </p>
       </header>
 
-      <BundleSelector cards={cards} mode="public" pricing={pricing} />
+      <BundleSelector cards={cards} mode="public" {...pricing} />
 
       <p className="mx-auto mb-14 max-w-2xl text-center text-sm leading-5 text-copy-muted">
         On the 3- and 6-month plans, you may cancel within the first 7 days if
@@ -98,7 +113,7 @@ export default function PricingRoute() {
 
 function WaitlistPricingCta(props: {
   botDetection: PublicOutletContext["botDetection"];
-  waitlist: PublicOutletContext["waitlist"];
+  waitlist: WaitlistPresentation;
 }) {
   const { isClosed, isUnavailable, mode } = props.waitlist;
   const usesNeutralCopy = isUnavailable || isClosed;
@@ -135,7 +150,9 @@ function AssessmentCallCta() {
         Ready to start?
       </h2>
       <p className="mb-8 text-base leading-6 text-copy-muted">
-        We start with a free 30-minute call. We'll talk about your goals and your routine, and I'll explain how coaching works. Together, we'll see if it feels right. No pressure to decide.
+        We start with a free 30-minute call. We'll talk about your goals and
+        your routine, and I'll explain how coaching works. Together, we'll see
+        if it feels right. No pressure to decide.
       </p>
       <Link
         className={buttonVariants({ elevation: "raised", size: "lg" })}

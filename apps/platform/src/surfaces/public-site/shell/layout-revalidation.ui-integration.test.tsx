@@ -174,7 +174,8 @@ function renderPublicSite() {
             Component: PricingRoute,
             loader: () => ({
               cards: presentBundleCards(COACHING_BUNDLES, "regular"),
-              pricing: "regular" as const,
+              pricing: { pricing: "regular" as const },
+              waitlist: presentWaitlist(createWaitlist()),
             }),
             path: "pricing",
           },
@@ -207,6 +208,7 @@ function renderPublicSite() {
 function createWaitlist(): WaitlistSnapshot {
   return {
     availability: null,
+    reducedPricingPlaces: null,
     enabled: deploymentConfiguration.waitlistEnabled,
     offer: { campaignSlug: "all-bundles-launch-1", plan: "all-bundles" },
   };

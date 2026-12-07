@@ -11,6 +11,8 @@ import {
   type PrototypeMode,
   type PrototypeSession,
   type PrototypeWaitlistAvailability,
+  PROTOTYPE_WAITLIST_REDUCED_PRICE_PLACES,
+  waitlistSpotsLeftFor,
 } from '../context/AppContext';
 import type { PrototypeStoreCheckoutOutcome } from '../services/storeAcquisitionService';
 import {
@@ -123,6 +125,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from './ui/select';
+
+const WAITLIST_SPOTS_LEFT_OPTIONS = Array.from(
+  { length: PROTOTYPE_WAITLIST_REDUCED_PRICE_PLACES },
+  (_, index) => PROTOTYPE_WAITLIST_REDUCED_PRICE_PLACES - index,
+);
 
 function parseWaitlistAvailabilityControl(
   value: string,
@@ -996,8 +1003,9 @@ export function DevToggle() {
                       value={appState.waitlistAvailability ?? 'unavailable'}
                       onValueChange={(value) =>
                         setAppState({
-                          waitlistAvailability:
+                          waitlistSpotsLeft: waitlistSpotsLeftFor(
                             parseWaitlistAvailabilityControl(value),
+                          ),
                         })
                       }
                     >
@@ -1016,6 +1024,39 @@ export function DevToggle() {
                     </Select>
                   </div>
                 )}
+
+                {appState.isWaitlistMode &&
+                  appState.waitlistSpotsLeft !== null &&
+                  appState.waitlistSpotsLeft > 0 && (
+                    <div className="space-y-2">
+                      <Label
+                        htmlFor="dev-waitlist-spots-left"
+                        className="text-xs font-semibold text-copy-muted uppercase tracking-wider"
+                      >
+                        Spots left
+                      </Label>
+                      <Select
+                        value={String(appState.waitlistSpotsLeft)}
+                        onValueChange={(value) =>
+                          setAppState({ waitlistSpotsLeft: Number(value) })
+                        }
+                      >
+                        <SelectTrigger
+                          id="dev-waitlist-spots-left"
+                          className="w-full"
+                        >
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent className={SELECT_CONTENT_CLASS}>
+                          {WAITLIST_SPOTS_LEFT_OPTIONS.map((spotsLeft) => (
+                            <SelectItem key={spotsLeft} value={String(spotsLeft)}>
+                              {spotsLeft} of {PROTOTYPE_WAITLIST_REDUCED_PRICE_PLACES}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  )}
               </TabsContent>
 
               {isPostMvp && (

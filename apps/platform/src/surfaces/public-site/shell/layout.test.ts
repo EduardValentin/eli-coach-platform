@@ -23,6 +23,7 @@ import { loader, shouldRevalidate } from "./layout";
 
 const liveWaitlist = {
   availability: "limited",
+  reducedPricingPlaces: { remaining: 2, total: 10 },
   enabled: true,
   offer: {
     plan: "all-bundles",

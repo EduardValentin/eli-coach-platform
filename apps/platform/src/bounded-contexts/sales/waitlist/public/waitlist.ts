@@ -16,10 +16,16 @@ const waitlistOfferSchema = z.object({
 
 const waitlistAvailabilitySchema = z.enum(["available", "limited", "closed"]);
 
+const waitlistReducedPricingPlacesSchema = z.object({
+  remaining: z.number().int().nonnegative(),
+  total: z.number().int().nonnegative(),
+});
+
 export const waitlistSchema = z.object({
   enabled: z.boolean(),
   offer: waitlistOfferSchema,
   availability: waitlistAvailabilitySchema.nullable(),
+  reducedPricingPlaces: waitlistReducedPricingPlacesSchema.nullable(),
 });
 
 export const waitlistJoinSuccessSchema = z.object({

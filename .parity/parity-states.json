@@ -8022,5 +8022,7 @@
       "waitFor": "[data-parity-root=\"CycleSyncing\"] >> text=Follicular"
     }
   ],
-  "pricing-normal": []
+  "pricing-normal": [],
+  "pricing-waitlist-spots": [],
+  "pricing-waitlist-closed": []
 }

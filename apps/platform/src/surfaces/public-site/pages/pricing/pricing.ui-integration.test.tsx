@@ -13,7 +13,15 @@ import {
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import { createMemoryRouter, Outlet, RouterProvider } from "react-router";
 
 import type { BotDetectionConfig } from "~/shared/submission-checks/bot-detection";
@@ -23,13 +31,17 @@ import { COACHING_BUNDLES } from "~/bounded-contexts/sales/subscriptions/domain/
 import { BOOK_PATH } from "~/bounded-contexts/scheduling/public/paths";
 import { presentBundleCards } from "~/bounded-contexts/sales/subscriptions/public/bundle-cards";
 
+import type { WaitlistSnapshot } from "~/bounded-contexts/sales/waitlist/domain/waitlist";
 import type { PublicOutletContext } from "~/surfaces/public-site/shell/layout";
-import PricingRoute from "./pricing";
+import PricingRoute, { shouldRevalidate } from "./pricing";
 import {
   WAITLIST_API_PATH,
   waitlistApiUrl,
 } from "~/bounded-contexts/sales/waitlist/ui/public/api-client";
-import { presentWaitlist } from "~/bounded-contexts/sales/waitlist/ui/shared/waitlist-presentation";
+import {
+  presentWaitlist,
+  type WaitlistPresentation,
+} from "~/bounded-contexts/sales/waitlist/ui/shared/waitlist-presentation";
 
 const STATIC_BOT_DETECTION = {
   provider: "static",
@@ -41,14 +53,19 @@ const activeOffer = {
   plan: "all-bundles",
 } as const;
 
-const STATIC_CONTEXT = {
-  botDetection: STATIC_BOT_DETECTION,
-  waitlist: presentWaitlist({
-    availability: "available",
-    enabled: true,
-    offer: activeOffer,
-  }),
-} satisfies PublicOutletContext;
+const WAITLIST_LABEL = "Waitlist pricing — only 10 spots at these prices";
+
+function presentedWaitlist(
+  snapshot: Omit<WaitlistSnapshot, "offer">,
+): WaitlistPresentation {
+  return presentWaitlist({ ...snapshot, offer: activeOffer });
+}
+
+const OPEN_WAITLIST = presentedWaitlist({
+  availability: "available",
+  enabled: true,
+  reducedPricingPlaces: { remaining: 10, total: 10 },
+});
 
 const server = setupServer();
 
@@ -65,17 +82,31 @@ afterAll(() => {
   server.close();
 });
 
-function pricingPageFor(context: PublicOutletContext) {
-  const tier = context.waitlist.showsBundleOffer ? "reduced" : "regular";
+function pricingPageFor(waitlist: WaitlistPresentation) {
+  const { reducedPricingPlaces } = waitlist;
 
   return {
-    cards: presentBundleCards(COACHING_BUNDLES, tier),
-    pricing: context.waitlist.showsBundleOffer ? "waitlist" : "regular",
-  } as const;
+    cards: presentBundleCards(
+      COACHING_BUNDLES,
+      reducedPricingPlaces ? "reduced" : "regular",
+    ),
+    pricing: reducedPricingPlaces
+      ? ({ pricing: "waitlist", reducedPricingPlaces } as const)
+      : ({ pricing: "regular" } as const),
+    waitlist,
+  };
 }
 
-function renderPricingRoute(context: PublicOutletContext) {
-  const pricingPage = pricingPageFor(context);
+function renderPricingRoute(
+  waitlist: WaitlistPresentation,
+  pricingLoader: () => ReturnType<typeof pricingPageFor> = () =>
+    pricingPageFor(waitlist),
+) {
+  const context = {
+    botDetection: STATIC_BOT_DETECTION,
+    waitlist,
+  } satisfies PublicOutletContext;
+  const pricingPage = pricingPageFor(waitlist);
   const router = createMemoryRouter(
     [
       {
@@ -83,8 +114,9 @@ function renderPricingRoute(context: PublicOutletContext) {
           {
             element: <PricingRoute />,
             id: "pricing",
-            loader: () => pricingPage,
+            loader: pricingLoader,
             path: "pricing",
+            shouldRevalidate,
           },
           {
             element: <div data-testid="route-transition" />,
@@ -125,6 +157,25 @@ function getPricingSubmitButton() {
   return within(form).getByRole("button", { name: /\S/ });
 }
 
+async function joinFromThePricingPage(
+  user: ReturnType<typeof userEvent.setup>,
+) {
+  await user.type(getPricingEmailInput(), "eli@example.com");
+  await waitFor(() => {
+    const botDetectionResponse = screen.getByTestId(
+      "bot-detection-response",
+    ) as HTMLInputElement;
+
+    if (botDetectionResponse.value !== TURNSTILE_TEST_RESPONSE_TOKEN) {
+      throw new Error("Expected bot detection token to be ready.");
+    }
+  });
+  await user.click(getPricingSubmitButton());
+  await waitFor(() => {
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+  });
+}
+
 function getBundlePriceAnnouncements() {
   return screen
     .getAllByRole("article")
@@ -137,7 +188,7 @@ describe("PricingRoute", () => {
   it("renders named bundle choices with waitlist signup controls", () => {
     // arrange
     // act
-    renderPricingRoute(STATIC_CONTEXT);
+    renderPricingRoute(OPEN_WAITLIST);
 
     // assert
     expect(
@@ -165,21 +216,21 @@ describe("PricingRoute", () => {
     ).toBeUndefined();
   });
 
-  it.each(["available", "limited"] as const)(
+  it.each([
+    ["available", 10],
+    ["limited", 2],
+  ] as const)(
     "selects reduced pricing when availability is %s",
-    (availability) => {
+    (availability, remaining) => {
       // arrange
-      const context = {
-        ...STATIC_CONTEXT,
-        waitlist: presentWaitlist({
-          availability,
-          enabled: true,
-          offer: activeOffer,
-        }),
-      } satisfies PublicOutletContext;
+      const waitlist = presentedWaitlist({
+        availability,
+        enabled: true,
+        reducedPricingPlaces: { remaining, total: 10 },
+      });
 
       // act
-      renderPricingRoute(context);
+      renderPricingRoute(waitlist);
 
       // assert
       for (const announcements of getBundlePriceAnnouncements()) {
@@ -194,16 +245,13 @@ describe("PricingRoute", () => {
   it("keeps normal price presentation and a usable form when availability is unavailable", async () => {
     // arrange
     const user = userEvent.setup();
-    const context = {
-      ...STATIC_CONTEXT,
-      waitlist: presentWaitlist({
-        availability: null,
-        enabled: true,
-        offer: activeOffer,
-      }),
-    } satisfies PublicOutletContext;
+    const waitlist = presentedWaitlist({
+      availability: null,
+      enabled: true,
+      reducedPricingPlaces: null,
+    });
 
-    renderPricingRoute(context);
+    renderPricingRoute(waitlist);
 
     // act
     await user.type(getPricingEmailInput(), "eli@example.com");
@@ -220,17 +268,14 @@ describe("PricingRoute", () => {
 
   it("renders normal pricing with the assessment booking link", () => {
     // arrange
-    const context = {
-      ...STATIC_CONTEXT,
-      waitlist: presentWaitlist({
-        availability: "available",
-        enabled: false,
-        offer: activeOffer,
-      }),
-    } satisfies PublicOutletContext;
+    const waitlist = presentedWaitlist({
+      availability: "available",
+      enabled: false,
+      reducedPricingPlaces: { remaining: 10, total: 10 },
+    });
 
     // act
-    renderPricingRoute(context);
+    renderPricingRoute(waitlist);
 
     // assert
     expect(screen.getByRole("link", { name: /\S/ })).toHaveAttribute(
@@ -242,17 +287,14 @@ describe("PricingRoute", () => {
 
   it("reads the normal-mode plan copy and hides the old copy", () => {
     // arrange
-    const context = {
-      ...STATIC_CONTEXT,
-      waitlist: presentWaitlist({
-        availability: "available",
-        enabled: false,
-        offer: activeOffer,
-      }),
-    } satisfies PublicOutletContext;
+    const waitlist = presentedWaitlist({
+      availability: "available",
+      enabled: false,
+      reducedPricingPlaces: { remaining: 10, total: 10 },
+    });
 
     // act
-    renderPricingRoute(context);
+    renderPricingRoute(waitlist);
 
     // assert
     expect(screen.getByText("Choose your plan.")).toBeInTheDocument();
@@ -261,37 +303,38 @@ describe("PricingRoute", () => {
         "We start with a free 30-minute call. We'll talk about your goals and your routine, and I'll explain how coaching works. Together, we'll see if it feels right. No pressure to decide.",
       ),
     ).toBeInTheDocument();
-    expect(screen.queryByText(/Experience 1-on-1 premium coaching/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/complimentary call, where we'll discuss/)).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/Experience 1-on-1 premium coaching/),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/complimentary call, where we'll discuss/),
+    ).not.toBeInTheDocument();
   });
 
   it("keeps the waiting-list copy in waiting-list mode", () => {
     // arrange
-    const context = {
-      ...STATIC_CONTEXT,
-      waitlist: presentWaitlist({
-        availability: "available",
-        enabled: true,
-        offer: activeOffer,
-      }),
-    } satisfies PublicOutletContext;
+    const waitlist = presentedWaitlist({
+      availability: "available",
+      enabled: true,
+      reducedPricingPlaces: { remaining: 10, total: 10 },
+    });
 
     // act
-    renderPricingRoute(context);
+    renderPricingRoute(waitlist);
 
     // assert
     expect(
-      screen.getByText("Join the waitlist and lock in reduced pricing on every coaching plan."),
+      screen.getByText(
+        "Join the waitlist and lock in reduced pricing on every coaching plan.",
+      ),
     ).toBeInTheDocument();
     expect(screen.queryByText("Choose your plan.")).not.toBeInTheDocument();
   });
 
   it("renders exactly one h1", () => {
     // arrange
-    const context = STATIC_CONTEXT;
-
     // act
-    renderPricingRoute(context);
+    renderPricingRoute(OPEN_WAITLIST);
 
     // assert
     expect(
@@ -302,17 +345,14 @@ describe("PricingRoute", () => {
   it("keeps the closed form usable", async () => {
     // arrange
     const user = userEvent.setup();
-    const context = {
-      ...STATIC_CONTEXT,
-      waitlist: presentWaitlist({
-        availability: "closed",
-        enabled: true,
-        offer: activeOffer,
-      }),
-    } satisfies PublicOutletContext;
+    const waitlist = presentedWaitlist({
+      availability: "closed",
+      enabled: true,
+      reducedPricingPlaces: { remaining: 0, total: 10 },
+    });
 
     // act
-    renderPricingRoute(context);
+    renderPricingRoute(waitlist);
     await user.type(getPricingEmailInput(), "eli@example.com");
 
     // assert
@@ -344,24 +384,10 @@ describe("PricingRoute", () => {
       }),
     );
 
-    const { router } = renderPricingRoute(STATIC_CONTEXT);
+    const { router } = renderPricingRoute(OPEN_WAITLIST);
 
     // act
-    await user.type(getPricingEmailInput(), "eli@example.com");
-    await waitFor(() => {
-      const botDetectionResponse = screen.getByTestId(
-        "bot-detection-response",
-      ) as HTMLInputElement;
-
-      if (botDetectionResponse.value !== TURNSTILE_TEST_RESPONSE_TOKEN) {
-        throw new Error("Expected bot detection token to be ready.");
-      }
-    });
-    await user.click(getPricingSubmitButton());
-
-    await waitFor(() => {
-      expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
-    });
+    await joinFromThePricingPage(user);
     await router.navigate("/route-transition");
     await screen.findByTestId("route-transition");
     expect(router.state.location.pathname).toBe("/route-transition");
@@ -375,5 +401,87 @@ describe("PricingRoute", () => {
     expect(submittedToken).toBe(TURNSTILE_TEST_RESPONSE_TOKEN);
     expect(screen.getByRole("status")).toBeInTheDocument();
     expect(getPricingSubmitButton()).toBeDisabled();
+  });
+
+  it.each([
+    ["available", 3],
+    ["limited", 1],
+  ] as const)(
+    "names the reduced-price places and how many remain while availability is %s",
+    (availability, remaining) => {
+      // arrange
+      const waitlist = presentedWaitlist({
+        availability,
+        enabled: true,
+        reducedPricingPlaces: { remaining, total: 10 },
+      });
+
+      // act
+      renderPricingRoute(waitlist);
+
+      // assert
+      expect(screen.getByText(WAITLIST_LABEL)).toBeInTheDocument();
+      expect(
+        screen.getByText(`${remaining} of 10 spots left`),
+      ).toBeInTheDocument();
+    },
+  );
+
+  it.each([
+    {
+      availability: "closed",
+      enabled: true,
+      reducedPricingPlaces: { remaining: 0, total: 10 },
+    },
+    { availability: null, enabled: true, reducedPricingPlaces: null },
+    {
+      availability: "available",
+      enabled: false,
+      reducedPricingPlaces: { remaining: 10, total: 10 },
+    },
+  ] as const)(
+    "shows neither the label nor the counter ($availability, enabled $enabled)",
+    (snapshot) => {
+      // arrange
+      const waitlist = presentedWaitlist(snapshot);
+
+      // act
+      renderPricingRoute(waitlist);
+
+      // assert
+      expect(screen.queryByText(WAITLIST_LABEL)).not.toBeInTheDocument();
+      expect(screen.queryByText(/spots left/)).not.toBeInTheDocument();
+    },
+  );
+
+  it("keeps the counter and skips the pricing loader after a successful join", async () => {
+    // arrange
+    const user = userEvent.setup();
+    const waitlistAfterTheJoin = presentedWaitlist({
+      availability: "available",
+      enabled: true,
+      reducedPricingPlaces: { remaining: 2, total: 10 },
+    });
+    const pricingLoader = vi.fn(() => pricingPageFor(waitlistAfterTheJoin));
+    server.use(
+      http.post(waitlistApiUrl(), () =>
+        HttpResponse.json({ success: true }, { status: 201 }),
+      ),
+    );
+    renderPricingRoute(
+      presentedWaitlist({
+        availability: "available",
+        enabled: true,
+        reducedPricingPlaces: { remaining: 3, total: 10 },
+      }),
+      pricingLoader,
+    );
+
+    // act
+    await joinFromThePricingPage(user);
+
+    // assert
+    expect(screen.getByText("3 of 10 spots left")).toBeInTheDocument();
+    expect(pricingLoader).not.toHaveBeenCalled();
   });
 });

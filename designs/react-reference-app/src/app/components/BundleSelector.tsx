@@ -12,12 +12,13 @@ import {
   type BundleId,
 } from '../domain/bundles';
 
-export type BundleSelectorPricing = 'regular' | 'waitlist' | 'reduced';
+type ReducedPricingPlaces = { remaining: number; total: number };
 
-const PRICING_BANNERS: Partial<Record<BundleSelectorPricing, string>> = {
-  waitlist: 'Waitlist pricing — reserved for early signups',
-  reduced: 'Your reduced price — held for you',
-};
+type BundleSelectorPricingProps =
+  | { pricing?: 'regular' | 'reduced'; reducedPricingPlaces?: never }
+  | { pricing: 'waitlist'; reducedPricingPlaces: ReducedPricingPlaces };
+
+const REDUCED_PRICE_BANNER = 'Your reduced price — held for you';
 
 const BENEFITS = [
   "Personalized workout and nutrition program, reviewed every two weeks and updated when you need it.",
@@ -28,20 +29,20 @@ const BENEFITS = [
   "Access to the private community."
 ];
 
-interface BundleSelectorProps {
+type BundleSelectorProps = BundleSelectorPricingProps & {
   mode: 'public' | 'checkout';
-  pricing?: BundleSelectorPricing;
   onCheckout?: (bundleId: BundleId) => void;
   disabled?: boolean;
   busy?: boolean;
   note?: ReactNode;
   beforeCheckout?: ReactNode;
   initialBundleId?: BundleId;
-}
+};
 
 export function BundleSelector({
   mode,
   pricing = 'regular',
+  reducedPricingPlaces,
   onCheckout,
   disabled = false,
   busy = false,
@@ -67,7 +68,11 @@ export function BundleSelector({
     }
   };
 
-  const banner = PRICING_BANNERS[pricing];
+  const banner = reducedPricingPlaces
+    ? `Waitlist pricing — only ${reducedPricingPlaces.total} spots at these prices`
+    : pricing === 'reduced'
+      ? REDUCED_PRICE_BANNER
+      : null;
   const journeyPricing = pricing === 'regular' ? 'regular' : 'reduced';
   const isDiscounted = journeyPricing === 'reduced';
 
@@ -83,10 +88,18 @@ export function BundleSelector({
       </h2>
 
       {banner && (
-        <div className="flex justify-center mb-8">
-          <span className="inline-flex items-center gap-2 rounded-panel bg-brand-secondary-surface px-4 py-1.5 text-center text-xs font-semibold uppercase tracking-wide text-brand-secondary-ink">
+        <div className="flex flex-col items-center gap-2 mb-8">
+          <span className="inline-flex max-w-full items-center gap-2 rounded-panel bg-brand-secondary-surface px-4 py-1.5 text-center text-xs font-semibold uppercase tracking-wide text-brand-secondary-ink">
             <Tag size={13} aria-hidden="true" className="shrink-0" /> {banner}
           </span>
+          {reducedPricingPlaces && (
+            <p
+              className="text-sm font-medium text-brand-secondary-ink tabular-nums"
+              data-parity="waitlist-spots-left"
+            >
+              {`${reducedPricingPlaces.remaining} of ${reducedPricingPlaces.total} spots left`}
+            </p>
+          )}
         </div>
       )}
 

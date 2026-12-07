@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import { createContext, useContext, useState, useEffect, useMemo, ReactNode } from 'react';
 import { useLocation } from 'react-router';
 import type { PrototypeStoreCheckoutOutcome } from '../services/storeAcquisitionService';
 import {
@@ -118,6 +118,41 @@ export type PrototypeWaitlistAvailability =
   | 'closed'
   | null;
 
+export const PROTOTYPE_WAITLIST_REDUCED_PRICE_PLACES = 10;
+
+// Null when the waitlist cannot be read, so the qualitative availability is
+// always derived from this one value and can never contradict the counter.
+export type PrototypeWaitlistSpotsLeft = number | null;
+
+export function waitlistAvailabilityFor(
+  spotsLeft: PrototypeWaitlistSpotsLeft,
+): PrototypeWaitlistAvailability {
+  if (spotsLeft === null) {
+    return null;
+  }
+
+  if (spotsLeft === 0) {
+    return 'closed';
+  }
+
+  return spotsLeft / PROTOTYPE_WAITLIST_REDUCED_PRICE_PLACES <= 0.2
+    ? 'limited'
+    : 'available';
+}
+
+const WAITLIST_SPOTS_LEFT_BY_AVAILABILITY = {
+  available: PROTOTYPE_WAITLIST_REDUCED_PRICE_PLACES,
+  limited: 2,
+  closed: 0,
+  unavailable: null,
+} as const satisfies Record<string, PrototypeWaitlistSpotsLeft>;
+
+export function waitlistSpotsLeftFor(
+  availability: PrototypeWaitlistAvailability,
+): PrototypeWaitlistSpotsLeft {
+  return WAITLIST_SPOTS_LEFT_BY_AVAILABILITY[availability ?? 'unavailable'];
+}
+
 // One session covers both "is anyone signed in" and "as whom". The roles are
 // the account roles; `anonymous` is the signed-out visitor, so combinations
 // like a signed-out client cannot be expressed.
@@ -146,7 +181,7 @@ type AppState = {
   isComingSoonMode: boolean;
   nutritionBlockCompleted: boolean;
   nutritionPreferenceConflict: boolean;
-  waitlistAvailability: PrototypeWaitlistAvailability;
+  waitlistSpotsLeft: PrototypeWaitlistSpotsLeft;
   isStoreCatalogEmpty: boolean;
   storeCheckoutOutcome: PrototypeStoreCheckoutOutcome;
   storePaidCheckoutOutcome: PrototypeStorePaidCheckoutOutcome;
@@ -206,8 +241,12 @@ type AppState = {
   meetingLink: PrototypeMeetingLinkState;
 };
 
+type DerivedAppState = {
+  waitlistAvailability: PrototypeWaitlistAvailability;
+};
+
 type AppContextType = {
-  appState: AppState;
+  appState: AppState & DerivedAppState;
   setAppState: (state: Partial<AppState>) => void;
 };
 
@@ -220,7 +259,7 @@ const defaultState: AppState = {
   isComingSoonMode: false,
   nutritionBlockCompleted: false,
   nutritionPreferenceConflict: false,
-  waitlistAvailability: 'available',
+  waitlistSpotsLeft: PROTOTYPE_WAITLIST_REDUCED_PRICE_PLACES,
   isStoreCatalogEmpty: false,
   storeCheckoutOutcome: 'success',
   storePaidCheckoutOutcome: 'paid-success',
@@ -282,7 +321,6 @@ const defaultState: AppState = {
 
 const validSessions = ['anonymous', 'client', 'coach'] as const;
 const validSignInOutcomes = ['client', 'coach', 'provisioning-failure'] as const;
-const validWaitlistAvailabilities = ['available', 'limited', 'closed'] as const;
 const validStoreCheckoutOutcomes = [
   'success',
   'bot-rejected',
@@ -368,16 +406,7 @@ function parseDevParamsFromURL(): AppState {
   if (state.prototypeMode === 'post-mvp' && params.has('npref')) {
     state.nutritionPreferenceConflict = params.get('npref') === '1';
   }
-  const availability = params.get('availability');
-  if (
-    availability &&
-    (validWaitlistAvailabilities as readonly string[]).includes(availability)
-  ) {
-    state.waitlistAvailability =
-      availability as Exclude<PrototypeWaitlistAvailability, null>;
-  } else if (availability === 'unavailable') {
-    state.waitlistAvailability = null;
-  }
+  state.waitlistSpotsLeft = parseWaitlistSpotsLeft(params);
   if (params.has('storeempty')) {
     state.isStoreCatalogEmpty = params.get('storeempty') === '1';
   }
@@ -704,10 +733,39 @@ function parseDevParamsFromURL(): AppState {
   return state;
 }
 
+function parseWaitlistSpotsLeft(
+  params: URLSearchParams,
+): PrototypeWaitlistSpotsLeft {
+  const spots = params.get('spots');
+  if (
+    spots !== null &&
+    /^\d+$/.test(spots) &&
+    Number(spots) <= PROTOTYPE_WAITLIST_REDUCED_PRICE_PLACES
+  ) {
+    return Number(spots);
+  }
+
+  const availability = params.get('availability');
+  if (availability !== null && Object.hasOwn(WAITLIST_SPOTS_LEFT_BY_AVAILABILITY, availability)) {
+    return WAITLIST_SPOTS_LEFT_BY_AVAILABILITY[
+      availability as keyof typeof WAITLIST_SPOTS_LEFT_BY_AVAILABILITY
+    ];
+  }
+
+  return defaultState.waitlistSpotsLeft;
+}
+
 const AppContext = createContext<AppContextType | null>(null);
 
 export function AppProvider({ children }: { children: ReactNode }) {
-  const [appState, setFullState] = useState<AppState>(() => parseDevParamsFromURL());
+  const [settings, setFullState] = useState<AppState>(() => parseDevParamsFromURL());
+  const appState = useMemo(
+    () => ({
+      ...settings,
+      waitlistAvailability: waitlistAvailabilityFor(settings.waitlistSpotsLeft),
+    }),
+    [settings],
+  );
   const location = useLocation();
 
   const setAppState = (state: Partial<AppState>) => {
@@ -726,6 +784,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     url.searchParams.delete('nblock');
     url.searchParams.delete('npref');
     url.searchParams.delete('availability');
+    url.searchParams.delete('spots');
     url.searchParams.delete('storeempty');
     url.searchParams.delete('checkout');
     url.searchParams.delete('paidcheckout');
@@ -802,10 +861,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (appState.prototypeMode === 'post-mvp' && appState.nutritionPreferenceConflict) {
       url.searchParams.set('npref', '1');
     }
-    if (appState.waitlistAvailability === null) {
+    if (appState.waitlistSpotsLeft === null) {
       url.searchParams.set('availability', 'unavailable');
-    } else if (appState.waitlistAvailability !== 'available') {
-      url.searchParams.set('availability', appState.waitlistAvailability);
+    } else if (appState.waitlistSpotsLeft === 0) {
+      url.searchParams.set('availability', 'closed');
+    } else if (appState.waitlistSpotsLeft !== defaultState.waitlistSpotsLeft) {
+      url.searchParams.set('spots', String(appState.waitlistSpotsLeft));
     }
     if (appState.isStoreCatalogEmpty) url.searchParams.set('storeempty', '1');
     if (appState.storeCheckoutOutcome !== 'success') {

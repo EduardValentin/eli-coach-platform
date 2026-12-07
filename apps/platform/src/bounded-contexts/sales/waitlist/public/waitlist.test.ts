@@ -9,19 +9,23 @@ import {
 const ERROR_MESSAGE_SENTINEL = "opaque-error";
 
 describe("waitlistSchema", () => {
-  it.each(["available", "limited", "closed", null] as const)(
-    "accepts %s availability and exposes only qualitative public data",
-    (availability) => {
+  it.each([
+    ["available", { remaining: 3, total: 10 }],
+    ["limited", { remaining: 1, total: 10 }],
+    ["closed", { remaining: 0, total: 10 }],
+    [null, null],
+  ] as const)(
+    "accepts %s availability with its reduced pricing places",
+    (availability, reducedPricingPlaces) => {
       // arrange
       const publicWaitlistResponse = {
         enabled: true,
-        cap: 10,
         offer: {
           plan: "all-bundles",
           campaignSlug: "all-bundles-launch-1",
         },
         availability,
-        spotsRemaining: 2,
+        reducedPricingPlaces,
       };
 
       // act
@@ -29,17 +33,29 @@ describe("waitlistSchema", () => {
 
       // assert
       expect(result.success).toBe(true);
-      if (!result.success) {
-        throw new Error("Expected public waitlist runtime data to be valid.");
-      }
-      expect(result.data).toEqual({
+      expect(result.data).toEqual(publicWaitlistResponse);
+    },
+  );
+
+  it.each([-1, 2.5])(
+    "rejects %s remaining reduced pricing places",
+    (remaining) => {
+      // arrange
+      const publicWaitlistResponse = {
         enabled: true,
         offer: {
           plan: "all-bundles",
           campaignSlug: "all-bundles-launch-1",
         },
-        availability,
-      });
+        availability: "available",
+        reducedPricingPlaces: { remaining, total: 10 },
+      };
+
+      // act
+      const result = waitlistSchema.safeParse(publicWaitlistResponse);
+
+      // assert
+      expect(result.success).toBe(false);
     },
   );
 
@@ -52,6 +68,7 @@ describe("waitlistSchema", () => {
         campaignSlug: "all-bundles-launch-1",
       },
       availability: "nearly-full",
+      reducedPricingPlaces: null,
     };
 
     // act
@@ -70,6 +87,7 @@ describe("waitlistSchema", () => {
         campaignSlug: "12-months-launch-1",
       },
       availability: "available",
+      reducedPricingPlaces: { remaining: 10, total: 10 },
     };
 
     // act
