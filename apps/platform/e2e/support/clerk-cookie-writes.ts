@@ -53,17 +53,27 @@ export function clerkCookiesWhole(
   return everySuffixedHasItsPlain && devBrowserKept && sessionHasActivity;
 }
 
-// Clerk rewrites its cookies from an answer, so only an answer opens a gap. A
-// request still waiting for one leaves the cookies whole, and holding the app
-// for it would stall the app behind Clerk's slow token refreshes. A request the
-// test sends reads the cookies only after its hold ends, so it also waits out
-// every answer still to come: idle, not just quiet.
+// Clerk rewrites its cookies from an answer, so only an answer opens a gap. The
+// browser reads the cookies for a request only once its hold ends, and answers
+// to requests Clerk sent together land a few milliseconds apart, so the quiet
+// time after one can end just as the next lands. A request the app sends
+// therefore also waits for the answers awaited when it was sent, but not for
+// requests Clerk asks later: its chained token refreshes would stall the app. A
+// request the test sends waits out every answer still to come: idle.
 export class ClerkFrontendActivity {
   private lastAnsweredAt = Number.NEGATIVE_INFINITY;
   private readonly awaitingAnswer = new Set<unknown>();
 
   asked(request: unknown): void {
     this.awaitingAnswer.add(request);
+  }
+
+  awaitedNow(): ReadonlySet<unknown> {
+    return new Set(this.awaitingAnswer);
+  }
+
+  hasAnswered(requests: ReadonlySet<unknown>): boolean {
+    return [...requests].every((request) => !this.awaitingAnswer.has(request));
   }
 
   answered(request: unknown, at: number): void {
@@ -241,9 +251,15 @@ export async function holdAppRequestsWhileClerkWritesCookies(
   const activity = trackClerkFrontendActivity(page);
   const probe = new ClerkCookieProbe(page, appUrl);
 
-  const untilClerkCookiesSettle = pollingHold(
-    async () => activity.isQuiet(performance.now()) && probe.areWhole(),
-  );
+  const untilClerkCookiesSettle = async () => {
+    const awaitedWhenSent = activity.awaitedNow();
+    await pollingHold(
+      async () =>
+        activity.hasAnswered(awaitedWhenSent) &&
+        activity.isQuiet(performance.now()) &&
+        probe.areWhole(),
+    )();
+  };
   const untilClerkIdle = pollingHold(
     async () => activity.isIdle(performance.now()) && probe.areWhole(),
   );

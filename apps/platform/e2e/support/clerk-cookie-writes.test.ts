@@ -220,6 +220,61 @@ describe("ClerkFrontendActivity idleness", () => {
   });
 });
 
+describe("ClerkFrontendActivity for a request the app sends", () => {
+  it("has not answered a request that was awaiting its answer when the app request was sent", () => {
+    // arrange
+    const activity = new ClerkFrontendActivity();
+    activity.asked("environment");
+    const awaitedWhenSent = activity.awaitedNow();
+
+    // act
+    const answered = activity.hasAnswered(awaitedWhenSent);
+
+    // assert
+    expect(answered).toBe(false);
+  });
+
+  it("has answered once every request awaited when the app request was sent has its answer", () => {
+    // arrange
+    const activity = new ClerkFrontendActivity();
+    activity.asked("environment");
+    activity.asked("client");
+    const awaitedWhenSent = activity.awaitedNow();
+    activity.answered("client", 1_000);
+
+    // act
+    activity.answered("environment", 1_100);
+
+    // assert
+    expect(activity.hasAnswered(awaitedWhenSent)).toBe(true);
+  });
+
+  it("does not wait for a request Clerk asks after the app request was sent", () => {
+    // arrange
+    const activity = new ClerkFrontendActivity();
+    const awaitedWhenSent = activity.awaitedNow();
+
+    // act
+    activity.asked("token refresh");
+
+    // assert
+    expect(activity.hasAnswered(awaitedWhenSent)).toBe(true);
+  });
+
+  it("has answered once a new document replaces the one whose request was never answered", () => {
+    // arrange
+    const activity = new ClerkFrontendActivity();
+    activity.asked("client");
+    const awaitedWhenSent = activity.awaitedNow();
+
+    // act
+    activity.documentReplaced();
+
+    // assert
+    expect(activity.hasAnswered(awaitedWhenSent)).toBe(true);
+  });
+});
+
 describe("ClerkFrontendActivity across documents", () => {
   it("is idle once a new document replaces the one whose request was never answered", () => {
     // arrange
