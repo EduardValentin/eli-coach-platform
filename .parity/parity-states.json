@@ -282,6 +282,14 @@
       "click": "role=button[name=/^Open block 2, Hypertrophy/]"
     }
   ],
+  "builder-block-selected-in-rail": [
+    {
+      "use": "builder-block"
+    },
+    {
+      "waitFor": "[data-parity=\"rail-block-2\"][aria-current=\"true\"]"
+    }
+  ],
   "builder-block-wide": {
     "prototype": [
       {
