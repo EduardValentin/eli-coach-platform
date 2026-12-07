@@ -4,7 +4,7 @@ import "@testing-library/jest-dom/vitest";
 
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { createMemoryRouter, RouterProvider } from "react-router";
+import { createBrowserRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ProgramPageView } from "~/bounded-contexts/programs/training-programs/public/program-page";
@@ -14,6 +14,8 @@ import { CoachProgram } from "./coach-program";
 
 const WEDNESDAY_16_DECEMBER = "2026-12-16T10:00:00.000Z";
 const MONDAY_21_DECEMBER = "2026-12-21T10:00:00.000Z";
+
+let renderedRouter: ReturnType<typeof createBrowserRouter> | undefined;
 
 const BLOCK_TEXTS = {
   introText: "**Building your base**\nLearn to move well.",
@@ -33,6 +35,9 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  renderedRouter?.dispose();
+  renderedRouter = undefined;
+  window.history.replaceState(null, "", "/");
 });
 
 describe("the week card of the coach's program page", () => {
@@ -120,9 +125,7 @@ describe("the week card of the coach's program page", () => {
   it("offers This week only away from the current week, returns to it in one step and puts focus on the week's heading", async () => {
     // arrange
     const user = userEvent.setup();
-    const { router } = await renderPage(
-      examplePublishedPage({ now: WEDNESDAY_16_DECEMBER }),
-    );
+    await renderPage(examplePublishedPage({ now: WEDNESDAY_16_DECEMBER }));
     expect(screen.queryByRole("button", { name: "This week" })).toBeNull();
 
     // act
@@ -134,7 +137,7 @@ describe("the week card of the coach's program page", () => {
     expect(weekHeading()).toHaveTextContent("Week 2 of 11");
     expect(weekHeading()).toHaveFocus();
     expect(screen.queryByRole("button", { name: "This week" })).toBeNull();
-    expect(router.state.location.search).toBe("");
+    expect(window.location.search).toBe("");
   });
 
   it("announces a week change by any of its actions with the week of the plan and its block", async () => {
@@ -451,18 +454,20 @@ describe("the week and day in the address", () => {
       examplePublishedPage({ now: WEDNESDAY_16_DECEMBER }),
       "/?from=client",
     );
-    const entries = router.state.historyAction;
+    const entries = window.history.length;
 
     // act
     await user.click(screen.getByRole("tab", { name: /^Monday 14 December/ }));
-    const withDay = router.state.location.search;
+    const withDay = window.location.search;
+    const entriesWithDay = window.history.length;
     await user.click(screen.getByRole("button", { name: "Next week" }));
 
     // assert
-    expect(entries).toBe("POP");
     expect(withDay).toBe("?from=client&day=mon");
-    expect(router.state.location.search).toBe("?from=client&week=3");
-    expect(router.state.historyAction).toBe("REPLACE");
+    expect(entriesWithDay).toBe(entries);
+    expect(window.location.search).toBe("?from=client&week=3");
+    expect(window.history.length).toBe(entries);
+    expect(router.state.location.search).toBe("?from=client");
     expect(openedDay()).toHaveAccessibleName("Full Body B");
   });
 });
@@ -495,9 +500,7 @@ describe("the plan's timeline", () => {
     const user = userEvent.setup();
     const scrollIntoView = vi.fn();
     Element.prototype.scrollIntoView = scrollIntoView;
-    const { router } = await renderPage(
-      examplePublishedPage({ now: WEDNESDAY_16_DECEMBER }),
-    );
+    await renderPage(examplePublishedPage({ now: WEDNESDAY_16_DECEMBER }));
 
     // act
     await user.click(timelineWeek(3));
@@ -507,7 +510,7 @@ describe("the plan's timeline", () => {
     expect(weekHeading()).toHaveFocus();
     expect(scrollIntoView.mock.contexts).toContain(weekHeading());
     expect(timelineWeek(3)).toHaveAttribute("aria-current", "true");
-    expect(router.state.location.search).toBe("?week=3");
+    expect(window.location.search).toBe("?week=3");
     expect(within(weekSection()).getByRole("status")).toHaveTextContent(
       "Week 3 of 11, Foundation block, week 3 of 4",
     );
@@ -637,10 +640,11 @@ function viewerIsIn(timeZone: string) {
 }
 
 async function renderPage(view: ProgramPageView, address = "/") {
-  const router = createMemoryRouter(
-    [{ Component: () => <CoachProgram view={view} />, path: "/" }],
-    { initialEntries: [address] },
-  );
+  window.history.replaceState(null, "", address);
+  const router = createBrowserRouter([
+    { Component: () => <CoachProgram view={view} />, path: "/" },
+  ]);
+  renderedRouter = router;
 
   render(<RouterProvider router={router} />);
   await screen.findByRole("heading", { level: 1, name: "Program" });

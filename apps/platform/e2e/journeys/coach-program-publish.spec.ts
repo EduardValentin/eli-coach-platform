@@ -329,6 +329,13 @@ test(
     await programPage.expectWeekShown(1, WEEKS_IN_PLAN);
 
     // act
+    await page.reload();
+    await programPage.chooseWeekFromTimeline(5, WEEKS_IN_PLAN);
+
+    // assert
+    await programPage.expectWeekFocused(5, WEEKS_IN_PLAN);
+
+    // act
     await programPage.chooseWeekFromTimeline(2, WEEKS_IN_PLAN);
     const day = await programPage.chooseLastTrainingDay();
 
@@ -393,6 +400,22 @@ test(
     // assert
     await programPage.expectWeekShown(3, WEEKS_IN_PLAN);
     await programPage.expectOpenFor(client.clientId);
+
+    // act
+    await page.reload({ waitUntil: "networkidle" });
+    await page.context().setOffline(true);
+    await programPage.chooseNextWeek(4, WEEKS_IN_PLAN);
+    const offlineDay = await programPage.chooseLastTrainingDay();
+
+    // assert
+    await programPage.expectWeekShown(4, WEEKS_IN_PLAN);
+    await programPage.expectDayShown(offlineDay);
+    await programPage.expectAddressHolds({
+      week: 4,
+      day: offlineDay.weekday,
+    });
+    await programPage.expectNoErrorPage();
+    await page.context().setOffline(false);
   },
 );
 

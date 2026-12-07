@@ -1,4 +1,5 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { flushSync } from "react-dom";
 
 import { cn, WIDGET_TITLE_CLASS } from "~/shared/design-system/lib";
 import { Badge, Button } from "~/shared/design-system/primitives";
@@ -92,7 +93,7 @@ export function WeekNav({
   const awayFromCurrentWeek = week.weekOfPlan !== currentWeekOfPlan;
 
   function returnToCurrentWeek() {
-    onChange(currentWeekOfPlan);
+    flushSync(() => onChange(currentWeekOfPlan));
     document.getElementById(headingId)?.focus({ preventScroll: true });
   }
 

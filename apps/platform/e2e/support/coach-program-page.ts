@@ -77,6 +77,30 @@ export class CoachProgramPage {
     await expect(this.weekHeading(week, weeks)).toBeVisible();
   }
 
+  async expectWeekFocused(week: number, weeks: number): Promise<void> {
+    await expect(this.weekHeading(week, weeks)).toBeFocused();
+  }
+
+  async chooseNextWeek(next: number, weeks: number): Promise<void> {
+    const button = this.page.getByRole("button", { name: "Next week" });
+
+    await expect(async () => {
+      await button.click();
+      await expect(this.weekHeading(next, weeks)).toBeVisible({
+        timeout: HYDRATION_RETRY_TIMEOUT_MS,
+      });
+    }).toPass();
+  }
+
+  async expectNoErrorPage(): Promise<void> {
+    await expect(
+      this.page.getByRole("heading", {
+        name: "Something went wrong",
+        exact: true,
+      }),
+    ).toHaveCount(0);
+  }
+
   async chooseWeekFromTimeline(week: number, weeks: number): Promise<void> {
     const cell = this.page
       .getByRole("toolbar", { name: "Plan weeks" })

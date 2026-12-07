@@ -4,7 +4,7 @@ import "@testing-library/jest-dom/vitest";
 
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { createMemoryRouter, RouterProvider } from "react-router";
+import { createBrowserRouter, RouterProvider } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { examplePublishedPage } from "~test-support/published-program-page";
@@ -15,12 +15,11 @@ import {
 } from "~/bounded-contexts/programs/training-programs/public/paths";
 import type { ProgramPageView } from "~/bounded-contexts/programs/training-programs/public/program-page";
 
-import CoachClientProgramRoute, {
-  ErrorBoundary,
-  shouldRevalidate,
-} from "./client-program";
+import CoachClientProgramRoute, { ErrorBoundary } from "./client-program";
 
 const CLIENT_ID = "4f1f3a3e-6b0a-4f45-9a3c-1c3b2f0a5d11";
+
+let renderedRouter: ReturnType<typeof createBrowserRouter> | undefined;
 
 const DRAFT_PAGE: ProgramPageView = {
   state: "draft",
@@ -37,6 +36,9 @@ const DRAFT_PAGE: ProgramPageView = {
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  renderedRouter?.dispose();
+  renderedRouter = undefined;
+  window.history.replaceState(null, "", "/");
 });
 
 describe("the coach's client program page", () => {
@@ -57,7 +59,7 @@ describe("the coach's client program page", () => {
     const load = vi.fn(() =>
       examplePublishedPage({ now: "2026-12-16T10:00:00.000Z" }),
     );
-    const router = renderProgramRoute(load);
+    renderProgramRoute(load);
     await screen.findByRole("heading", { level: 2, name: "Week 2 of 11" });
 
     // act
@@ -70,7 +72,7 @@ describe("the coach's client program page", () => {
     await user.click(screen.getByRole("button", { name: "This week" }));
 
     // assert
-    expect(router.state.location.search).toBe("");
+    expect(window.location.search).toBe("");
     expect(
       screen.getByRole("heading", { level: 2, name: "Week 2 of 11" }),
     ).toBeInTheDocument();
@@ -89,20 +91,16 @@ describe("the coach's client program page", () => {
 });
 
 function renderProgramRoute(load: () => ProgramPageView) {
-  const router = createMemoryRouter(
-    [
-      {
-        Component: CoachClientProgramRoute,
-        ErrorBoundary,
-        loader: load,
-        path: `/coach/${PROGRAM_PAGE_ROUTE_SEGMENT}`,
-        shouldRevalidate,
-      },
-    ],
-    { initialEntries: [programPagePath(CLIENT_ID)] },
-  );
+  window.history.replaceState(null, "", programPagePath(CLIENT_ID));
+  const router = createBrowserRouter([
+    {
+      Component: CoachClientProgramRoute,
+      ErrorBoundary,
+      loader: load,
+      path: `/coach/${PROGRAM_PAGE_ROUTE_SEGMENT}`,
+    },
+  ]);
+  renderedRouter = router;
 
   render(<RouterProvider router={router} />);
-
-  return router;
 }

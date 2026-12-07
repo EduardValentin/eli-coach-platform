@@ -1,5 +1,6 @@
 import { Pencil, Route } from "lucide-react";
 import { useState, type ComponentProps, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 
 import {
   EmptyState,
@@ -57,7 +58,7 @@ type ProgramViewerProps = {
 
 const WEEK_HEADING_ID = "program-week";
 
-/** Brings the week card into view and puts focus on its heading. */
+/** Brings the week card into view and puts focus on its heading; call it once the chosen week has rendered, because a week of an unwritten block remounts the card. */
 function revealWeekHeading() {
   const heading = document.getElementById(WEEK_HEADING_ID);
   if (!heading) return;
@@ -118,7 +119,7 @@ export function ProgramViewer({
   }
 
   function showWeek(weekOfPlan: number) {
-    changeWeek(weekOfPlan);
+    flushSync(() => changeWeek(weekOfPlan));
     revealWeekHeading();
   }
 

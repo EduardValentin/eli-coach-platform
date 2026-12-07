@@ -1,4 +1,5 @@
-import { useSearchParamsWriter } from "~/shared/design-system/lib";
+import { useState } from "react";
+import { useLocation } from "react-router";
 
 import {
   WEEKDAYS,
@@ -11,6 +12,9 @@ type WeekChoice = { week: number | null; day: Weekday | null };
 export type WeekSelection = WeekChoice & {
   choose: (change: Partial<WeekChoice>) => void;
 };
+
+/** A choice belongs to the router location it was made on; a later router navigation answers for itself. */
+type ChoiceOnLocation = { locationKey: string; choice: WeekChoice };
 
 const WEEK_PARAM = "week";
 const DAY_PARAM = "day";
@@ -25,6 +29,15 @@ function weekOf(value: string | null): number | null {
   return value !== null && Number.isInteger(week) ? week : null;
 }
 
+function choiceIn(search: string): WeekChoice {
+  const params = new URLSearchParams(search);
+
+  return {
+    week: weekOf(params.get(WEEK_PARAM)),
+    day: weekdayOf(params.get(DAY_PARAM)),
+  };
+}
+
 function withParam(
   params: URLSearchParams,
   name: string,
@@ -34,24 +47,41 @@ function withParam(
   else params.set(name, value);
 }
 
+/**
+ * Rewrites the address without a router navigation: a router navigation on a
+ * page with params asks the server for the route manifest, which fails offline.
+ */
+function writeChoiceInPlace(choice: WeekChoice) {
+  const { pathname, search, hash } = window.location;
+  const params = new URLSearchParams(search);
+  withParam(
+    params,
+    WEEK_PARAM,
+    choice.week === null ? null : String(choice.week),
+  );
+  withParam(params, DAY_PARAM, choice.day);
+  const query = params.toString();
+
+  window.history.replaceState(
+    window.history.state,
+    "",
+    `${pathname}${query ? `?${query}` : ""}${hash}`,
+  );
+}
+
 /** The choice kept in the address as `week` and `day`; a choice replaces the history entry, so Back leaves the page. */
 export function useUrlWeekSelection(): WeekSelection {
-  const { searchParams, replaceSearchParams } = useSearchParamsWriter();
-  const choice: WeekChoice = {
-    week: weekOf(searchParams.get(WEEK_PARAM)),
-    day: weekdayOf(searchParams.get(DAY_PARAM)),
-  };
+  const location = useLocation();
+  const [chosen, setChosen] = useState<ChoiceOnLocation | null>(null);
+  const choice =
+    chosen?.locationKey === location.key
+      ? chosen.choice
+      : choiceIn(location.search);
 
   function choose(change: Partial<WeekChoice>) {
     const next = { ...choice, ...change };
-    replaceSearchParams((params) => {
-      withParam(
-        params,
-        WEEK_PARAM,
-        next.week === null ? null : String(next.week),
-      );
-      withParam(params, DAY_PARAM, next.day);
-    });
+    writeChoiceInPlace(next);
+    setChosen({ locationKey: location.key, choice: next });
   }
 
   return { ...choice, choose };
