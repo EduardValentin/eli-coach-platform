@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { ArrowLeft, VideoOff } from 'lucide-react';
 import type { Exercise } from '../../context/TrainingContext';
 import { BACK_LINK_CLASS } from '../PortalBackLink';
@@ -6,6 +6,7 @@ import { ResponsiveSheetDialog, SheetDialogBody, SheetDialogFooter, SheetDialogH
 import { EYEBROW_CLASS } from '../typography';
 import { cn } from '../ui/utils';
 import { ExerciseDetailContext, type ExerciseDetailContent } from './exerciseDetailContent';
+import { ArchivedBadge } from './ExerciseNameButton';
 import { nonEmptyLines } from './ProgramText';
 import { SwapRows } from './SwapList';
 import { TargetsSummary } from './TargetsSummary';
@@ -97,6 +98,35 @@ function MusclesWorked({ exercise }: { exercise: Exercise }) {
   );
 }
 
+/** The header's title takes no description but a plain string, so the badge describes the title for a screen reader landing on it. */
+function ArchivedMark({ titleRef }: { titleRef: RefObject<HTMLHeadingElement> }) {
+  const id = useId();
+
+  useEffect(() => {
+    const title = titleRef.current;
+    title?.setAttribute('aria-describedby', id);
+    return () => title?.removeAttribute('aria-describedby');
+  }, [titleRef, id]);
+
+  return (
+    <p className="mb-1.5 pr-10">
+      <ArchivedBadge id={id} />
+    </p>
+  );
+}
+
+type DetailEyebrowProps = { shown: Shown; titleRef: RefObject<HTMLHeadingElement> };
+
+function DetailEyebrow({ shown, titleRef }: DetailEyebrowProps) {
+  const exercise = shown.swap ?? shown.detail.exercise;
+  return (
+    <>
+      {shown.swap && <p className={cn(EYEBROW_CLASS, 'mb-1 pr-10')}>{shown.detail.swapContext}</p>}
+      {exercise.archivedAt && <ArchivedMark titleRef={titleRef} />}
+    </>
+  );
+}
+
 type DetailBodyProps = { shown: Shown; onOpenSwap: (swap: Exercise) => void; onBack: () => void };
 
 function DetailBody({ shown, onOpenSwap, onBack }: DetailBodyProps) {
@@ -179,7 +209,7 @@ export function ExerciseDetailProvider({ footer, children }: ExerciseDetailProvi
       {shown && exercise && (
         <ResponsiveSheetDialog open={open} onOpenChange={setOpen} title={exercise.name} width="media" sheetClose="shown" initialFocus={title} returnFocusTo={opener}>
           <SheetDialogHeader
-            eyebrow={shown.swap && <p className={cn(EYEBROW_CLASS, 'mb-1 pr-10')}>{shown.detail.swapContext}</p>}
+            eyebrow={<DetailEyebrow shown={shown} titleRef={title} />}
             title={exercise.name}
             titleRef={title}
           />

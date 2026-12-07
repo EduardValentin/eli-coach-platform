@@ -3,7 +3,7 @@ import { FileText, Pencil } from 'lucide-react';
 import { Link, useParams } from 'react-router';
 import { ClientNotFound } from '../../components/coach-portal/ClientNotFound';
 import { ClientPageHeader } from '../../components/coach-portal/ClientPageHeader';
-import { ExerciseLibraryLink } from '../../components/coach-portal/ExerciseLibraryLink';
+import { libraryLinkFooter } from '../../components/coach-portal/ExerciseLibraryLink';
 import { NextVersionAction } from '../../components/coach-portal/program/NextVersionAction';
 import { UpcomingBlockWarnings } from '../../components/coach-portal/program/UpcomingBlockWarnings';
 import { publishedText } from '../../components/coach-portal/program/VersionReading';
@@ -139,7 +139,7 @@ export function ClientProgramPage() {
               </Button>
             )
           }
-          exerciseDetailFooter={exercise => <ExerciseLibraryLink exercise={exercise} />}
+          exerciseDetailFooter={libraryLinkFooter}
           unwrittenDescription={coachingEnded ? unwrittenAfterCoachingEnded : unwrittenDescription}
           unwrittenAction={laterStories ? nextVersion : undefined}
         />

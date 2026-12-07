@@ -13,12 +13,8 @@ export type ExerciseDetailContent = {
 
 type ExerciseDetailInput = Pick<ExerciseDetailContent, 'targets'> & Partial<Pick<ExerciseDetailContent, 'cues' | 'swaps' | 'swapContext' | 'progression'>>;
 
-function isShownExercise(exercise: Exercise | undefined): exercise is Exercise {
-  return exercise !== undefined && exercise.archivedAt === undefined;
-}
-
 export function exerciseDetailOf(exercise: Exercise | undefined, input: ExerciseDetailInput): ExerciseDetailContent | null {
-  if (!isShownExercise(exercise)) return null;
+  if (!exercise) return null;
   return { cues: '', swaps: [], swapContext: '', progression: '', ...input, exercise };
 }
 

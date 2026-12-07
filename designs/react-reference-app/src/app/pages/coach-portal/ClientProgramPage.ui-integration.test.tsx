@@ -8,8 +8,8 @@ import { AppProvider } from '../../context/AppContext';
 import { AssessmentCallProvider } from '../../context/AssessmentCallContext';
 import { ClientJourneyProvider, DEMO_JOURNEY_CALL_ID } from '../../context/ClientJourneyContext';
 import { ProgramProvider, usePrograms, type ProgramContextType } from '../../context/ProgramContext';
-import type { ProgramContent } from '../../domain/program';
-import { TrainingProvider } from '../../context/TrainingContext';
+import type { ProgramContent, Session } from '../../domain/program';
+import { TrainingProvider, useTraining } from '../../context/TrainingContext';
 
 beforeAll(() => {
   vi.stubGlobal(
@@ -40,6 +40,13 @@ function ProgramsProbe() {
   return null;
 }
 
+let training: ReturnType<typeof useTraining>;
+
+function TrainingProbe() {
+  training = useTraining();
+  return null;
+}
+
 function withoutExercisesInSecondBlock(content: ProgramContent): ProgramContent {
   const [first, second, ...rest] = content.plan.blocks;
   const emptied = { ...second, sessions: second.sessions.map(session => ({ ...session, rows: [] })) };
@@ -57,6 +64,7 @@ function renderPage(clientId: string, query: string) {
             <ClientJourneyProvider>
               <ProgramProvider>
                 <ProgramsProbe />
+                <TrainingProbe />
                 <Routes>
                   <Route path="/coach/clients/:id/program" element={<ClientProgramPage />} />
                 </Routes>
@@ -411,5 +419,222 @@ describe('ClientProgramPage at the scope of reading the program week by week', (
 
     // assert
     expect(within(screen.getByRole('dialog')).getByRole('link', { name: 'Edit in exercise library' })).toBeInTheDocument();
+  });
+});
+
+describe('ClientProgramPage reading an archived exercise', () => {
+  const MONDAY_SESSION_DAY = new Date(2026, 8, 21, 9);
+  const SQUAT = 'e1';
+  const SQUAT_SWAP = 'e26';
+  const SPLIT_SQUAT_SWAP = 'e11';
+  const WARM_UP = 'e17';
+  const COOL_DOWN = 'e15';
+  const CARDIO = 'e23';
+  const RULE_WORDS = 'Add 2.5 kg once every set moves cleanly.';
+
+  function withMondayExtras(session: Session): Session {
+    const [squat, ...rows] = session.rows;
+    return {
+      ...session,
+      coolDown: { enabled: true, items: [{ id: 'cool-down-stretch', exerciseId: COOL_DOWN, seconds: 45 }] },
+      rows: [{ ...squat, tempo: '3-1-1', lastSetTechnique: 'drop-set', progression: { kind: 'custom', text: RULE_WORDS } }, ...rows],
+    };
+  }
+
+  function withExtrasOnFirstSession(content: ProgramContent): ProgramContent {
+    const [first, ...rest] = content.plan.blocks;
+    const [session, ...sessions] = first.sessions;
+    return { ...content, plan: { blocks: [{ ...first, sessions: [withMondayExtras(session), ...sessions] }, ...rest] } };
+  }
+
+  function renderPublishedReading() {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(MONDAY_SESSION_DAY);
+    renderPage('c1', '&pseed=draft-reading&jstage=approved&pscope=week-reading');
+    act(() => programs.updateDraft(DEMO_JOURNEY_CALL_ID, withExtrasOnFirstSession));
+    act(() => {
+      programs.publishDraft(DEMO_JOURNEY_CALL_ID, new Date());
+    });
+    return userEvent.setup();
+  }
+
+  function nameOf(exerciseId: string): string {
+    return training.exercises.find(exercise => exercise.id === exerciseId)?.name ?? '';
+  }
+
+  function archive(...exerciseIds: string[]) {
+    act(() => exerciseIds.forEach(id => training.archiveExercise(id)));
+  }
+
+  function restore(...exerciseIds: string[]) {
+    act(() => {
+      exerciseIds.forEach(id => training.restoreExercise(id));
+    });
+  }
+
+  function day(): HTMLElement {
+    return screen.getByRole('tabpanel');
+  }
+
+  function nameButton(exerciseId: string): HTMLElement {
+    return within(day()).getByRole('button', { name: nameOf(exerciseId) });
+  }
+
+  function exerciseOf(exerciseId: string): HTMLElement {
+    return nameButton(exerciseId).closest('article') as HTMLElement;
+  }
+
+  function readingOf(exerciseId: string): string[] {
+    const article = exerciseOf(exerciseId);
+    return [
+      ...within(article).getAllByRole('row').map(row => row.textContent ?? ''),
+      ...within(article).getAllByRole('term').map(term => `${term.textContent} ${term.nextElementSibling?.textContent}`),
+    ];
+  }
+
+  async function detailTextOf(user: ReturnType<typeof userEvent.setup>, exerciseId: string): Promise<string> {
+    await user.click(nameButton(exerciseId));
+    const text = screen.getByRole('dialog').textContent ?? '';
+    await user.keyboard('{Escape}');
+    return text;
+  }
+
+  it("reads an archived exercise's name as a button marked archived, with its sets, rest, tempo, technique and rule as before", () => {
+    // arrange
+    renderPublishedReading();
+    const before = readingOf(SQUAT);
+
+    // act
+    archive(SQUAT);
+
+    // assert
+    expect(nameButton(SQUAT)).toHaveAccessibleDescription(/^archived/);
+    const article = exerciseOf(SQUAT);
+    expect(within(article).getByText('archived')).toBeInTheDocument();
+    expect(readingOf(SQUAT)).toEqual(before);
+    expect(before.join(' ')).toMatch(/Tempo 3-1-1/);
+    expect(before.join(' ')).toMatch(/Last set Drop set/);
+    expect(within(article).getByText(RULE_WORDS)).toBeInTheDocument();
+  });
+
+  it('opens the full detail of an archived exercise, marked archived, without the library link, and returns focus on Escape', async () => {
+    // arrange
+    const user = renderPublishedReading();
+    archive(SQUAT);
+    const name = nameOf(SQUAT);
+
+    // act
+    await user.click(nameButton(SQUAT));
+
+    // assert
+    const detail = screen.getByRole('dialog', { name });
+    const title = within(detail).getByRole('heading', { level: 2, name });
+    expect(title).toHaveFocus();
+    expect(title).toHaveAccessibleDescription('archived');
+    expect(within(detail).getByText('archived')).toBeInTheDocument();
+    ['Targets', 'Cues', 'Muscles worked', 'Swaps', 'How to progress'].forEach(section => expect(within(detail).getByRole('heading', { name: section })).toBeInTheDocument());
+    expect(within(detail).getByText(RULE_WORDS)).toBeInTheDocument();
+    expect(within(within(detail).getByRole('list', { name: `Swaps for ${name}` })).getAllByRole('button')).toHaveLength(2);
+    expect(within(detail).queryByRole('link', { name: 'Edit in exercise library' })).not.toBeInTheDocument();
+    expect(within(detail).queryByRole('button', { name: /restore/i })).not.toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(nameButton(SQUAT)).toHaveFocus();
+  });
+
+  it('counts and lists an archived substitution with its badge and opens its own detail without the library link', async () => {
+    // arrange
+    const user = renderPublishedReading();
+    archive(SPLIT_SQUAT_SWAP);
+    const rowName = nameOf('e3');
+    const swapName = nameOf(SPLIT_SQUAT_SWAP);
+
+    // act
+    await user.click(within(day()).getByRole('button', { name: `2 swaps for ${rowName}` }));
+
+    // assert
+    const swaps = within(day()).getByRole('list', { name: `Swaps for ${rowName}` });
+    expect(within(swaps).getByRole('button', { name: new RegExp(`^${swapName}.*archived`) })).toBeInTheDocument();
+    await user.click(nameButton('e3'));
+    const detail = screen.getByRole('dialog', { name: rowName });
+    await user.click(within(within(detail).getByRole('list', { name: `Swaps for ${rowName}` })).getByRole('button', { name: new RegExp(`^${swapName}.*archived`) }));
+    const swapDetail = screen.getByRole('dialog', { name: swapName });
+    expect(within(swapDetail).getByText(`Swap for B · ${rowName}`)).toBeInTheDocument();
+    expect(within(swapDetail).getByText('archived')).toBeInTheDocument();
+    expect(within(swapDetail).queryByRole('link', { name: 'Edit in exercise library' })).not.toBeInTheDocument();
+    await user.click(within(swapDetail).getByRole('button', { name: `Back to ${rowName}` }));
+    expect(screen.getByRole('dialog', { name: rowName })).toBeInTheDocument();
+  });
+
+  it("offers the library link on a substitution that is not archived when the row's own exercise is", async () => {
+    // arrange
+    const user = renderPublishedReading();
+    archive(SQUAT);
+    await user.click(nameButton(SQUAT));
+    const swapName = nameOf(SQUAT_SWAP);
+
+    // act
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: new RegExp(`^${swapName}`) }));
+
+    // assert
+    const swapDetail = screen.getByRole('dialog', { name: swapName });
+    expect(within(swapDetail).queryByText('archived')).not.toBeInTheDocument();
+    expect(within(swapDetail).getByRole('link', { name: 'Edit in exercise library' })).toHaveAttribute('href', `/coach/training/exercises/${SQUAT_SWAP}`);
+  });
+
+  it('opens the detail of an archived exercise in a warm-up, a cool-down and a cardio segment', async () => {
+    // arrange
+    const user = renderPublishedReading();
+    archive(WARM_UP, COOL_DOWN, CARDIO);
+
+    // act
+    const opened: string[] = [];
+    for (const [region, exerciseId] of [['Warm-up', WARM_UP], ['Cool-down', COOL_DOWN]] as const) {
+      await user.click(within(within(day()).getByRole('region', { name: region })).getByRole('button', { name: nameOf(exerciseId), description: /^archived/ }));
+      opened.push(within(screen.getByRole('dialog', { name: nameOf(exerciseId) })).getByText('archived').textContent ?? '');
+      await user.keyboard('{Escape}');
+    }
+    await user.click(screen.getByRole('tab', { name: /^Tuesday 22 September/ }));
+    await user.click(within(day()).getByRole('button', { name: nameOf(CARDIO), description: /^archived/ }));
+
+    // assert
+    expect(opened).toEqual(['archived', 'archived']);
+    const cardio = screen.getByRole('dialog', { name: nameOf(CARDIO) });
+    expect(within(cardio).getByText('archived')).toBeInTheDocument();
+    expect(within(cardio).queryByRole('link', { name: 'Edit in exercise library' })).not.toBeInTheDocument();
+  });
+
+  it('reads a restored exercise and substitution exactly as before they were archived', async () => {
+    // arrange
+    const user = renderPublishedReading();
+    const reading = readingOf(SQUAT);
+    const detail = await detailTextOf(user, SQUAT);
+    archive(SQUAT, SQUAT_SWAP);
+
+    // act
+    restore(SQUAT, SQUAT_SWAP);
+
+    // assert
+    expect(within(day()).queryByText('archived')).not.toBeInTheDocument();
+    expect(nameButton(SQUAT)).not.toHaveAccessibleDescription(/archived/);
+    expect(readingOf(SQUAT)).toEqual(reading);
+    expect(await detailTextOf(user, SQUAT)).toEqual(detail);
+    await user.click(nameButton(SQUAT));
+    expect(within(screen.getByRole('dialog')).getByRole('link', { name: 'Edit in exercise library' })).toBeInTheDocument();
+  });
+
+  it('still reads an exercise missing from the library as removed, not as a button', () => {
+    // arrange
+    renderPublishedReading();
+    const name = nameOf(SQUAT);
+
+    // act
+    act(() => {
+      training.deleteExercise(SQUAT);
+    });
+
+    // assert
+    expect(within(day()).getByText('Exercise removed')).toBeInTheDocument();
+    expect(within(day()).queryByRole('button', { name })).not.toBeInTheDocument();
   });
 });

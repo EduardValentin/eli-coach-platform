@@ -7,6 +7,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { currentBlockOf, seededProgramView } from '../../../test/programFixtures';
 import type { Exercise } from '../../context/TrainingContext';
 import type { Block, ProgramVersion, Weekday } from '../../domain/program';
+import { archivedItem } from '../../domain/libraryLifecycle';
 import { cardioPreset } from '../../domain/programCardio';
 import { SAMPLE_EXERCISES } from '../../services/exerciseSamples';
 import { ProgramViewer } from './ProgramViewer';
@@ -859,6 +860,43 @@ describe('ProgramViewer day', () => {
     const panel = screen.getByRole('tabpanel');
     expect(within(panel).getByText('Week 1 — finding your weights.').tagName).toBe('STRONG');
     expect(within(panel).getAllByText(/finding your weights/)).toHaveLength(1);
+  });
+});
+
+describe('ClientProgramView with an archived exercise', () => {
+  function withArchived(exerciseIds: readonly string[]): Exercise[] {
+    return SAMPLE_EXERCISES.map(exercise => (exerciseIds.includes(exercise.id) ? archivedItem(exercise, SESSION_DAY) : exercise));
+  }
+
+  it('reads the name marked archived, lists an archived swap and opens each detail marked archived with no footer', async () => {
+    // arrange
+    const user = userEvent.setup();
+    const row = currentBlockOf(viewAt(SESSION_DAY)).sessions[0].rows[0];
+    const [archivedSwap] = row.substitutions;
+    const view = viewAt(SESSION_DAY, withArchived([row.exerciseId, archivedSwap]));
+    const name = view.exercisesById.get(row.exerciseId)?.name ?? '';
+    const swapName = view.exercisesById.get(archivedSwap)?.name ?? '';
+    render(
+      <MemoryRouter>
+        <ClientViewer view={view} />
+      </MemoryRouter>,
+    );
+
+    // act
+    await user.click(screen.getByRole('button', { name: `${row.substitutions.length} swaps for ${name}` }));
+    const swaps = screen.getByRole('list', { name: `Swaps for ${name}` });
+    await user.click(within(swaps).getByRole('button', { name: new RegExp(`^${swapName}.*archived`) }));
+
+    // assert
+    const swapDetail = screen.getByRole('dialog', { name: swapName });
+    expect(within(swapDetail).getByText('archived')).toBeInTheDocument();
+    expect(within(swapDetail).queryByRole('link')).not.toBeInTheDocument();
+    await user.click(within(swapDetail).getByRole('button', { name: `Back to ${name}` }));
+    const detail = screen.getByRole('dialog', { name });
+    expect(within(detail).getByRole('heading', { level: 2, name })).toHaveAccessibleDescription('archived');
+    expect(within(detail).queryByRole('link')).not.toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('button', { name, description: /^archived/ })).toBeInTheDocument();
   });
 });
 

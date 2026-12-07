@@ -5,7 +5,7 @@ import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-route
 import { ArrowRight, ListTree, Pencil } from 'lucide-react';
 import { DeadEndPanel } from '../../components/ErrorPage';
 import { PortalBackLink } from '../../components/PortalBackLink';
-import { ExerciseLibraryLink } from '../../components/coach-portal/ExerciseLibraryLink';
+import { libraryLinkFooter } from '../../components/coach-portal/ExerciseLibraryLink';
 import { AddBlockDialog } from '../../components/coach-portal/program/AddBlockDialog';
 import { ChangedElsewhereDialog } from '../../components/coach-portal/program/ChangedElsewhereDialog';
 import { ClientPreviewDialog } from '../../components/coach-portal/program/ClientPreviewDialog';
@@ -338,7 +338,7 @@ export function ProgramEditorPage() {
   return (
     <DndProvider backend={TouchBackend} options={{ enableMouseEvents: true }}>
       <EditorAnnouncerProvider>
-        <ExerciseDetailProvider footer={exercise => <ExerciseLibraryLink exercise={exercise} />}>
+        <ExerciseDetailProvider footer={libraryLinkFooter}>
           <ProgramEditor journey={journey} program={program} draft={draft} programPath={programPath} />
         </ExerciseDetailProvider>
       </EditorAnnouncerProvider>

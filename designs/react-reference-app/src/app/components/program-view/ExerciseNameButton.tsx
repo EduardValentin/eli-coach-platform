@@ -1,5 +1,5 @@
 import { CirclePlay } from 'lucide-react';
-import { useId } from 'react';
+import { useId, type ReactNode } from 'react';
 import type { Exercise } from '../../context/TrainingContext';
 import { Badge } from '../ui/badge';
 import { linkVariants } from '../ui/link';
@@ -39,8 +39,26 @@ export function ExerciseNameMark({ exercise }: { exercise: Exercise }) {
   );
 }
 
+export function ArchivedBadge({ id }: { id?: string }) {
+  return (
+    <Badge id={id} tone="muted">
+      archived
+    </Badge>
+  );
+}
+
 function spokenOpens(exercise: Exercise, place: string | undefined): string {
-  return [exercise.videoUrl ? 'cues and video' : 'cues', place ? `, ${place}` : ''].join('');
+  return [exercise.archivedAt && 'archived', exercise.videoUrl ? 'cues and video' : 'cues', place].filter(Boolean).join(', ');
+}
+
+function ArchivedName({ exercise, children }: { exercise: Exercise; children: ReactNode }) {
+  if (!exercise.archivedAt) return children;
+  return (
+    <span className="inline-flex min-w-0 flex-wrap items-center gap-x-2">
+      {children}
+      <ArchivedBadge />
+    </span>
+  );
 }
 
 type ExerciseNameButtonProps = {
@@ -59,22 +77,23 @@ export function ExerciseNameButton({ exercise, detail, weight = 'semibold', size
     return (
       <span className={cn('inline-flex flex-wrap items-center gap-2 leading-snug text-text-primary', ROW_CLASS[size], PLAIN_TEXT_CLASS[size], PLAIN_WEIGHT_CLASS[weight])}>
         {exerciseNameOf(exercise)}
-        {exercise?.archivedAt && <Badge tone="muted">archived</Badge>}
       </span>
     );
   }
   return (
     <>
-      <InlineTextButton
-        aria-haspopup="dialog"
-        aria-describedby={opensId}
-        size={TEXT_SIZE[size]}
-        weight={weight}
-        className={cn('leading-snug', ROW_CLASS[size])}
-        onClick={event => openDetail(detail, event.currentTarget)}
-      >
-        <ExerciseNameWords exercise={detail.exercise} />
-      </InlineTextButton>
+      <ArchivedName exercise={detail.exercise}>
+        <InlineTextButton
+          aria-haspopup="dialog"
+          aria-describedby={opensId}
+          size={TEXT_SIZE[size]}
+          weight={weight}
+          className={cn('leading-snug', ROW_CLASS[size])}
+          onClick={event => openDetail(detail, event.currentTarget)}
+        >
+          <ExerciseNameWords exercise={detail.exercise} />
+        </InlineTextButton>
+      </ArchivedName>
       <span id={opensId} aria-hidden="true" className="sr-only">
         {spokenOpens(detail.exercise, place)}
       </span>
