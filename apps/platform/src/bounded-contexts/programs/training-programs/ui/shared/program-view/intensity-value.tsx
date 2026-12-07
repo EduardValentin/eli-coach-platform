@@ -1,0 +1,26 @@
+import type { CardioIntensity } from "~/bounded-contexts/programs/training-programs/public/program-editing";
+
+import { EffortPill, type EffortTone } from "./effort-pill";
+
+type IntensityWording = { word: string; talkTest: string; tone: EffortTone };
+
+/** How each cardio intensity reads, on the same effort scale as RIR. */
+export const CARDIO_INTENSITIES: Record<CardioIntensity, IntensityWording> = {
+  easy: { word: "Easy", talkTest: "You can hold a conversation.", tone: "low" },
+  moderate: {
+    word: "Moderate",
+    talkTest: "You can talk, but not sing.",
+    tone: "mid",
+  },
+  hard: { word: "Hard", talkTest: "Only a few words at a time.", tone: "high" },
+};
+
+export function IntensityValue({ intensity }: { intensity: CardioIntensity }) {
+  const { word, tone } = CARDIO_INTENSITIES[intensity];
+
+  return (
+    <EffortPill size="word" tone={tone}>
+      {word}
+    </EffortPill>
+  );
+}

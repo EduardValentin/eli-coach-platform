@@ -8033,5 +8033,64 @@
     {
       "click": "role=button[name=\"Low energy today?\"]"
     }
+  ],
+  "program-reading-superset": [
+    {
+      "use": "program-page-published"
+    },
+    {
+      "click": "role=tab[name=/^Monday/]"
+    }
+  ],
+  "program-reading-swaps-open": [
+    {
+      "use": "program-reading-superset"
+    },
+    {
+      "click": "role=button[name=/^2 swaps for Barbell Back Squat$/]"
+    }
+  ],
+  "program-reading-warm-up-text-open": [
+    {
+      "use": "program-reading-superset"
+    },
+    {
+      "click": "role=button[name=\"How to warm up\"]"
+    }
+  ],
+  "program-reading-calibration-session": [
+    {
+      "use": "program-reading-calibration-week"
+    },
+    {
+      "click": "role=tab[name=/^Monday/]"
+    }
+  ],
+  "program-reading-effort-levels-open": [
+    {
+      "use": "program-page-published"
+    },
+    {
+      "click": "role=tab[name=/^Tuesday/]"
+    },
+    {
+      "click": "role=button[name=\"Effort levels\"]"
+    }
+  ],
+  "program-reading-cardio-without-segment": [
+    {
+      "use": "program-reading-calibration-week"
+    },
+    {
+      "click": "role=tab[name=/^Saturday/]"
+    }
+  ],
+  "program-reading-exercise-detail": [
+    {
+      "use": "program-reading-superset"
+    },
+    {
+      "click": "role=heading[level=4] >> role=button[name=/^Barbell Back Squat/]"
+    }
   ]
 }

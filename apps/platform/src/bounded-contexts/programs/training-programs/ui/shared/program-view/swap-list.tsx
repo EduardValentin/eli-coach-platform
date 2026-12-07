@@ -5,6 +5,11 @@ import type { LibraryExercise } from "~/bounded-contexts/programs/training-progr
 import { cn } from "~/shared/design-system/lib";
 
 import { ExerciseNameMark } from "./exercise-name-button";
+import { InlineTextButton } from "./inline-text-button";
+import { counted } from "./program-view";
+import { DisclosureContent, DisclosureTrigger } from "./text-disclosure";
+
+const SWAPS = "swaps";
 
 const ROW_CLASS =
   "my-1 flex min-h-12 w-full items-center justify-between gap-3 rounded-field text-left text-base font-medium text-text-primary";
@@ -82,5 +87,46 @@ export function SwapRows({
         </li>
       ))}
     </ul>
+  );
+}
+
+type SwapListTriggerProps = { exerciseName: string; count: number };
+
+/** "2 swaps", which opens its exercise's swaps; it needs a `TextDisclosureGroup` around it and its panel. */
+export function SwapListTrigger({ exerciseName, count }: SwapListTriggerProps) {
+  return (
+    <DisclosureTrigger value={SWAPS}>
+      <InlineTextButton trailing="disclosure">
+        {counted(count, "swap")}
+        <span className="sr-only">{` for ${exerciseName}`}</span>
+      </InlineTextButton>
+    </DisclosureTrigger>
+  );
+}
+
+type SwapListPanelProps = {
+  exerciseName: string;
+  swaps: readonly LibraryExercise[];
+  actionFor: (swap: LibraryExercise) => SwapAction;
+  note: ReactNode;
+};
+
+export function SwapListPanel({
+  exerciseName,
+  swaps,
+  actionFor,
+  note,
+}: SwapListPanelProps) {
+  return (
+    <DisclosureContent value={SWAPS}>
+      <div>
+        <SwapRows
+          actionFor={actionFor}
+          label={`Swaps for ${exerciseName}`}
+          swaps={swaps}
+        />
+        <p className="pt-2 pb-1 text-sm text-text-secondary">{note}</p>
+      </div>
+    </DisclosureContent>
   );
 }

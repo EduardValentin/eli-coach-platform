@@ -217,6 +217,7 @@
   --color-training-deload: #616161;
   --color-training-deload-soft: rgba(97, 97, 97, 0.1);
   --color-check-in-marker: #853b1d;
+  --color-set-warm-up: #57483b;
 
   --color-cycle-menstrual: #c13852;
   --color-cycle-follicular: #4a90e2;
@@ -492,6 +493,7 @@
   --color-training-deload: var(--color-training-deload);
   --color-training-deload-soft: var(--color-training-deload-soft);
   --color-check-in-marker: var(--color-check-in-marker);
+  --color-set-warm-up: var(--color-set-warm-up);
 
   --color-cycle-menstrual: var(--color-cycle-menstrual);
   --color-cycle-follicular: var(--color-cycle-follicular);

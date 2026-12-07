@@ -1,8 +1,8 @@
 import {
   SessionEditing,
+  type CardioSegment,
   type CoolDownItem,
   type LibraryExercise,
-  type Session,
   type WarmUpItem,
   type WeekRow,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
@@ -19,10 +19,12 @@ import {
 import type { RoutineAmountText } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/routine-list";
 import { rowTargets } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/targets";
 
+import { IntensityValue } from "./intensity-value";
+
 type FindExercise = (exerciseId: string) => LibraryExercise | undefined;
 
 type RowExerciseDetailInput = {
-  session: Session;
+  session: { rows: readonly Pick<WeekRow, "id" | "slot" | "supersetGroup">[] };
   row: WeekRow;
   progression: string;
   findExercise: FindExercise;
@@ -43,6 +45,23 @@ function warmUpEach(
     value: formatRange(item.reps ?? { min: 0, max: 0 }),
     unit: perSideUnit(exercise, ""),
   };
+}
+
+/** A warm-up item's sets and each set's amount: "1 × 10" "per side". */
+export function warmUpAmount(
+  item: WarmUpItem,
+  exercise: LibraryExercise | undefined,
+): RoutineAmountText {
+  const each = warmUpEach(item, exercise);
+
+  return { value: `${item.sets} × ${each.value}`, unit: each.unit };
+}
+
+export function coolDownAmount(
+  item: CoolDownItem,
+  exercise: LibraryExercise | undefined,
+): RoutineAmountText {
+  return { value: String(item.seconds), unit: perSideUnit(exercise, "s") };
 }
 
 function shownSwapsOf(
@@ -95,9 +114,24 @@ export function coolDownExerciseDetail(
   item: CoolDownItem,
   exercise: LibraryExercise | undefined,
 ): ExerciseDetailContent | null {
-  const unit = perSideUnit(exercise, "s");
+  const { value, unit } = coolDownAmount(item, exercise);
 
   return exerciseDetailOf(exercise, {
-    targets: [{ term: "Hold", value: `${item.seconds} ${unit}` }],
+    targets: [{ term: "Hold", value: `${value} ${unit}` }],
+  });
+}
+
+export function steadyExerciseDetail(
+  segment: CardioSegment,
+  exercise: LibraryExercise | undefined,
+): ExerciseDetailContent | null {
+  return exerciseDetailOf(exercise, {
+    targets: [
+      { term: "Duration", value: `${segment.minutes} min` },
+      {
+        term: "Intensity",
+        value: <IntensityValue intensity={segment.intensity} />,
+      },
+    ],
   });
 }

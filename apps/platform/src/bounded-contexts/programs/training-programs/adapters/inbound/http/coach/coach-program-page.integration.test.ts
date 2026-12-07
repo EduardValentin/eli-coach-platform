@@ -313,6 +313,20 @@ describe("the coach's program page", () => {
       );
     });
 
+    it("reads a session day of week 1 at the address that names it, with her library's exercise and the row's stored reps", async () => {
+      // arrange
+      const clientId = await clientPublishedAt(FRIDAY_NOON);
+
+      // act
+      const page = await programPageTexts(clientId, "?week=1&day=tue");
+
+      // assert
+      const openedDay = page.slice(page.lastIndexOf("Tuesday 8 December"));
+      expect(openedDay[1]).toBe("Full Body A");
+      expect(openedDay.join(" ")).toContain("A Back squat");
+      expect(openedDay).toContain("8–10");
+    });
+
     it("shows the same summary on her client page, with the way to the program page", async () => {
       // arrange
       const clientId = await clientPublishedAt(FRIDAY_NOON);

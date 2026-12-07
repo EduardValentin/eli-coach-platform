@@ -8,6 +8,8 @@ import {
   type ReactNode,
 } from "react";
 
+import { cn } from "~/shared/design-system/lib";
+
 import { InlineTextButton } from "./inline-text-button";
 import { TextParts, type HeadingLevel, type TextPart } from "./text-parts";
 
@@ -93,17 +95,36 @@ export function TextDisclosureTrigger({
   );
 }
 
-type DisclosurePanelProps = { value: string; children: ReactNode };
+/** The surface the panel opens on: on a `subtle` band it takes the base surface, so it still stands apart. */
+type PanelHost = "base" | "subtle";
+
+const PANEL_SURFACE_CLASS: Record<PanelHost, string> = {
+  base: "bg-surface-subtle",
+  subtle: "bg-surface-base",
+};
+
+type DisclosurePanelProps = {
+  value: string;
+  host?: PanelHost;
+  children: ReactNode;
+};
 
 /** A full-width band under its trigger, named by it. */
-function DisclosurePanel({ value, children }: DisclosurePanelProps) {
+export function DisclosurePanel({
+  value,
+  host = "base",
+  children,
+}: DisclosurePanelProps) {
   const group = useGroup();
 
   return (
     <DisclosureContent value={value}>
       <section
         aria-labelledby={group.idOf(value, "trigger")}
-        className="border-y border-border-subtle bg-surface-subtle p-4 @3xl:px-6 @3xl:py-5"
+        className={cn(
+          "border-y border-border-subtle p-4 @3xl:px-6 @3xl:py-5",
+          PANEL_SURFACE_CLASS[host],
+        )}
         data-parity="text-panel"
       >
         {children}
@@ -116,17 +137,19 @@ type TextDisclosurePanelProps = {
   value: string;
   parts: readonly TextPart[];
   headingLevel: HeadingLevel;
+  host?: PanelHost;
 };
 
 export function TextDisclosurePanel({
   value,
   parts,
   headingLevel,
+  host,
 }: TextDisclosurePanelProps) {
   if (parts.length === 0) return null;
 
   return (
-    <DisclosurePanel value={value}>
+    <DisclosurePanel host={host} value={value}>
       <TextParts headingLevel={headingLevel} parts={parts} />
     </DisclosurePanel>
   );

@@ -61,8 +61,14 @@ export function ExerciseNameMark({ exercise }: { exercise: LibraryExercise }) {
   );
 }
 
-function spokenOpens(exercise: LibraryExercise): string {
-  return exercise.videoPath ? "cues and video" : "cues";
+/** What the name opens, then where it sits when the day holds it more than once: "cues, segment 2". */
+function spokenOpens(
+  exercise: LibraryExercise,
+  place: string | undefined,
+): string {
+  const opens = exercise.videoPath ? "cues and video" : "cues";
+
+  return place ? `${opens}, ${place}` : opens;
 }
 
 type ExerciseNameButtonProps = {
@@ -70,6 +76,7 @@ type ExerciseNameButtonProps = {
   detail: ExerciseDetailContent | null;
   weight?: NameWeight;
   size?: NameSize;
+  place?: string;
 };
 
 export function ExerciseNameButton({
@@ -77,6 +84,7 @@ export function ExerciseNameButton({
   detail,
   weight = "semibold",
   size = "base",
+  place,
 }: ExerciseNameButtonProps) {
   const openDetail = useOpenExerciseDetail();
   const opensId = useId();
@@ -110,7 +118,7 @@ export function ExerciseNameButton({
         <ExerciseNameWords exercise={detail.exercise} />
       </InlineTextButton>
       <span id={opensId} aria-hidden="true" className="sr-only">
-        {spokenOpens(detail.exercise)}
+        {spokenOpens(detail.exercise, place)}
       </span>
     </>
   );

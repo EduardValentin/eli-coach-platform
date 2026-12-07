@@ -35,7 +35,7 @@ export function parseTemplate(text: string): ParsedTemplate {
   return { title: heading?.[1] ?? "", paragraphs: body.map(paragraphOf) };
 }
 
-function Emphasised({ text }: { text: string }) {
+export function Emphasised({ text }: { text: string }) {
   return text.split(EMPHASIS).map((part, index) => {
     if (part.startsWith("**") && part.endsWith("**")) {
       return <strong key={index}>{part.slice(2, -2)}</strong>;
@@ -110,7 +110,7 @@ type TemplateBodyProps = {
   className?: string;
 };
 
-function TemplateBody({ paragraphs, className }: TemplateBodyProps) {
+export function TemplateBody({ paragraphs, className }: TemplateBodyProps) {
   return (
     <div className={cn(TEMPLATE_TEXT_CLASSES.body, className)}>
       {runsOf(paragraphs).map((run, index) => {

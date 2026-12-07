@@ -92,12 +92,13 @@ describe("the coach's program page once version 1 is published", () => {
     expect(
       screen
         .getAllByRole("heading")
-        .map((heading) => [heading.tagName, heading.textContent]),
+        .map((heading) => [heading.tagName, spokenText(heading)]),
     ).toEqual([
       ["H1", "Program"],
       ["H2", "Plan"],
       ["H2", "Week 1 of 11"],
       ["H3", "Full Body B"],
+      ["H4", "Back squat"],
       ["H2", "Versions"],
     ]);
   });
@@ -201,4 +202,14 @@ async function renderPage(view: ProgramPageView) {
 
   render(<RouterProvider router={router} />);
   await screen.findByRole("heading", { level: 1, name: "Program" });
+}
+
+/** A heading's text as a screen reader reads it, without what is hidden from it. */
+function spokenText(element: Element): string {
+  const copy = element.cloneNode(true) as Element;
+  copy.querySelectorAll('[aria-hidden="true"]').forEach((hidden) => {
+    hidden.remove();
+  });
+
+  return copy.textContent ?? "";
 }

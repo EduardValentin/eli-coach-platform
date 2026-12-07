@@ -20,6 +20,8 @@ import type {
 } from "~/bounded-contexts/programs/training-programs/public/program-page";
 import { possessivePronoun } from "~/bounded-contexts/scheduling/assessment-calls/ui/shared/visitor-profile-display";
 
+import { ExerciseLibraryLink } from "./exercise-library-link";
+
 import { longDayMonthText } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/calendar-days";
 import { programReadingOf } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/program-reading";
 import {
@@ -118,6 +120,9 @@ function PublishedProgram({
 
   return (
     <ProgramViewer
+      exerciseDetailFooter={(exercise) => (
+        <ExerciseLibraryLink exercise={exercise} />
+      )}
       planPlacement="before-week"
       planVoice="coach"
       reading={programReadingOf(page, timeZone)}

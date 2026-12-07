@@ -1,11 +1,21 @@
 import { cn, EYEBROW_CLASS } from "~/shared/design-system/lib";
 import { cardVariants } from "~/shared/design-system/primitives";
 
-import type { Weekday } from "~/bounded-contexts/programs/training-programs/public/program-editing";
+import type { ReactNode } from "react";
+
+import type {
+  CardioIntensity,
+  CardioSession,
+  Weekday,
+} from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
 import { CheckInDayNote } from "./check-in-day-note";
+import { EffortKey } from "./effort-key";
 import type { PlacedTexts } from "./program-text-placement";
+import { SegmentBlock, SegmentList } from "./segment-block";
+import { SessionContent } from "./session-content";
 import {
+  DisclosurePanel,
   TextDisclosureGroup,
   TextDisclosurePanel,
   TextDisclosureTrigger,
@@ -22,21 +32,113 @@ function dayHeadingId(weekday: Weekday): string {
   return `program-day-${weekday}-heading`;
 }
 
-type DayAid = "legend" | "lowEnergy";
+type DayAid = "legend" | "effort" | "lowEnergy";
+
+/** What a day's aids explain: the program's texts, and the efforts its cardio asks for. */
+type AidSources = {
+  texts: PlacedTexts;
+  intensities: readonly CardioIntensity[];
+};
 
 const AID_LABELS: Record<DayAid, string> = {
   legend: "How to read this",
+  effort: "Effort levels",
   lowEnergy: "Low energy today?",
 };
+
+const INTENSITY_ORDER: readonly CardioIntensity[] = [
+  "easy",
+  "moderate",
+  "hard",
+];
+
+/** The intensities a cardio day asks for, from easy to hard. */
+function intensitiesOf(cardio: CardioSession | null): CardioIntensity[] {
+  const used = new Set(cardio?.segments.map((segment) => segment.intensity));
+
+  return INTENSITY_ORDER.filter((intensity) => used.has(intensity));
+}
 
 function aidsOf(day: WeekDay): DayAid[] {
   if (day.plan.kind === "session") return ["legend", "lowEnergy"];
 
-  return day.plan.kind === "cardio" ? ["lowEnergy"] : [];
+  return day.plan.kind === "cardio" ? ["effort", "lowEnergy"] : [];
 }
 
-function writtenAids(day: WeekDay, texts: PlacedTexts): DayAid[] {
-  return aidsOf(day).filter((aid) => texts[aid].length > 0);
+function writtenAids(day: WeekDay, sources: AidSources): DayAid[] {
+  return aidsOf(day).filter((aid) =>
+    aid === "effort"
+      ? sources.intensities.length > 0
+      : sources.texts[aid].length > 0,
+  );
+}
+
+function DayAidPanels({
+  aids,
+  sources,
+}: {
+  aids: readonly DayAid[];
+  sources: AidSources;
+}) {
+  return aids.map((aid) =>
+    aid === "effort" ? (
+      <DisclosurePanel key={aid} value={aid}>
+        <EffortKey intensities={sources.intensities} />
+      </DisclosurePanel>
+    ) : (
+      <TextDisclosurePanel
+        headingLevel="h4"
+        key={aid}
+        parts={sources.texts[aid]}
+        value={aid}
+      />
+    ),
+  );
+}
+
+type CardioContentProps = {
+  cardio: CardioSession;
+  intensities: readonly CardioIntensity[];
+  context: DayContext;
+};
+
+function CardioContent({ cardio, intensities, context }: CardioContentProps) {
+  const effort = intensities.includes("moderate") ? "wide" : "narrow";
+
+  return (
+    <SegmentList segments={cardio.segments}>
+      {(segment, index) => (
+        <SegmentBlock
+          exercisesById={context.reading.exercisesById}
+          layout={{ heads: index === 0 ? "shown" : "hidden", effort }}
+          place={{ number: index + 1, count: cardio.segments.length }}
+          segment={segment}
+        />
+      )}
+    </SegmentList>
+  );
+}
+
+function dayContent(
+  day: WeekDay,
+  {
+    context,
+    intensities,
+  }: { context: DayContext; intensities: readonly CardioIntensity[] },
+): ReactNode {
+  const { plan } = day;
+  if (plan.kind === "session") {
+    return <SessionContent context={context} session={plan.session} />;
+  }
+  if (plan.kind === "rest" || plan.cardio.segments.length === 0) return null;
+
+  return (
+    <CardioContent
+      cardio={plan.cardio}
+      context={context}
+      intensities={intensities}
+    />
+  );
 }
 
 function DayAidTriggers({ aids }: { aids: readonly DayAid[] }) {
@@ -103,7 +205,12 @@ function DayHeader({ day, weekOfPlan, aids }: DayHeaderProps) {
 type DayPanelProps = { day: WeekDay; context: DayContext };
 
 export function DayPanel({ day, context }: DayPanelProps) {
-  const aids = writtenAids(day, context.texts);
+  const intensities = intensitiesOf(
+    day.plan.kind === "cardio" ? day.plan.cardio : null,
+  );
+  const sources = { texts: context.texts, intensities };
+  const aids = writtenAids(day, sources);
+  const content = dayContent(day, { context, intensities });
 
   return (
     <TextDisclosureGroup>
@@ -118,14 +225,10 @@ export function DayPanel({ day, context }: DayPanelProps) {
         id={`program-day-${day.weekday}`}
       >
         <DayHeader aids={aids} day={day} weekOfPlan={context.week.weekOfPlan} />
-        {aids.map((aid) => (
-          <TextDisclosurePanel
-            headingLevel="h4"
-            key={aid}
-            parts={context.texts[aid]}
-            value={aid}
-          />
-        ))}
+        <DayAidPanels aids={aids} sources={sources} />
+        {content && (
+          <div className="border-t border-border-subtle">{content}</div>
+        )}
       </section>
     </TextDisclosureGroup>
   );

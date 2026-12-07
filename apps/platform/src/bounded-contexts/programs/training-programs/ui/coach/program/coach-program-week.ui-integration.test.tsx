@@ -79,8 +79,8 @@ describe("the week card of the coach's program page", () => {
       within(section).getByText("Foundation block, week 1 of 4"),
     ).toBeInTheDocument();
     expect(within(section).getByText("Full Body")).toBeInTheDocument();
-    expect(within(section).getByRole("term")).toHaveTextContent("Daily steps");
-    expect(within(section).getByRole("definition")).toHaveTextContent("8,000");
+    const steps = within(section).getByText("Daily steps", { selector: "dt" });
+    expect(steps.nextElementSibling).toHaveTextContent("8,000");
   });
 
   it("names a one-week block without a week of the block", async () => {
@@ -275,7 +275,7 @@ describe("the days of the week", () => {
     expect(day).toHaveAccessibleName("Easy walk");
     expect(within(day).getByText("Today")).toBeInTheDocument();
     expect(within(day).getByText("Wednesday 16 December")).toBeInTheDocument();
-    expect(within(day).getByText("30 min")).toBeInTheDocument();
+    expect(within(day).getByText("30 min", { selector: "p" })).toBeVisible();
   });
 
   it("reads a session day's estimated length", async () => {
@@ -382,16 +382,16 @@ describe("the days of the week", () => {
     );
   });
 
-  it("offers only the low-energy session on a cardio day", async () => {
+  it("offers Effort levels and the low-energy session on a cardio day", async () => {
     // arrange, act
     await renderPage(examplePublishedPage({ now: WEDNESDAY_16_DECEMBER }));
 
     // assert
     expect(
       within(openedDay())
-        .getAllByRole("button")
+        .getAllByRole("button", { expanded: false })
         .map((button) => button.textContent),
-    ).toEqual(["Low energy today?"]);
+    ).toEqual(["Effort levels", "Low energy today?"]);
   });
 });
 
@@ -504,12 +504,13 @@ describe("the page's outline", () => {
     expect(
       screen
         .getAllByRole("heading")
-        .map((heading) => [heading.tagName, heading.textContent]),
+        .map((heading) => [heading.tagName, spokenText(heading)]),
     ).toEqual([
       ["H1", "Program"],
       ["H2", "Plan"],
       ["H2", "Week 2 of 11"],
       ["H3", "Easy walk"],
+      ["H4", "Treadmill walk"],
       ["H2", "Versions"],
     ]);
     expect(weekSection()).toHaveAccessibleName("Week 2 of 11");
@@ -547,4 +548,14 @@ async function renderPage(view: ProgramPageView, address = "/") {
   await screen.findByRole("heading", { level: 1, name: "Program" });
 
   return { router };
+}
+
+/** A heading's text as a screen reader reads it, without what is hidden from it. */
+function spokenText(element: Element): string {
+  const copy = element.cloneNode(true) as Element;
+  copy.querySelectorAll('[aria-hidden="true"]').forEach((hidden) => {
+    hidden.remove();
+  });
+
+  return copy.textContent ?? "";
 }
