@@ -715,6 +715,30 @@ describe('ProgramViewer day', () => {
     expect(panel).not.toHaveTextContent('None');
   });
 
+  it('shows a cardio day with no segment as its header alone, with no content band', async () => {
+    // arrange
+    const user = userEvent.setup();
+    const view = withFirstBlock(viewAt(SESSION_DAY), block => {
+      const replaced = block.cardioSessions[0];
+      const empty = { ...cardioPreset('hiit', SAMPLE_EXERCISES), id: replaced.id, originId: replaced.originId, segments: [] };
+      return { ...block, cardioSessions: block.cardioSessions.map(cardio => (cardio.id === replaced.id ? empty : cardio)) };
+    });
+    renderViewer(view);
+    const cardioTab = screen.getAllByRole('tab').find(tab => /, Intervals$/.test(tab.textContent ?? ''));
+    if (!cardioTab) throw new Error('no intervals day');
+
+    // act
+    await user.click(cardioTab);
+
+    // assert
+    const panel = screen.getByRole('tabpanel');
+    expect(within(panel).getByRole('heading', { level: 3, name: 'Intervals' })).toBeInTheDocument();
+    expect(within(panel).queryByRole('article')).not.toBeInTheDocument();
+    expect(within(panel).queryByRole('table')).not.toBeInTheDocument();
+    expect(within(panel).queryByRole('list')).not.toBeInTheDocument();
+    expect(panel).not.toHaveTextContent(/\d+ min/);
+  });
+
   it('opens the meaning of each effort on a cardio day from one closed question under the title', async () => {
     // arrange
     const user = userEvent.setup();

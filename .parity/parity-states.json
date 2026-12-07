@@ -282,6 +282,14 @@
       "click": "role=button[name=/^Open block 2, Hypertrophy/]"
     }
   ],
+  "builder-block-selected-in-rail": [
+    {
+      "use": "builder-block"
+    },
+    {
+      "waitFor": "[data-parity=\"rail-block-2\"][aria-current=\"true\"]"
+    }
+  ],
   "builder-block-wide": {
     "prototype": [
       {
@@ -364,6 +372,15 @@
     ],
     "real": [
       {
+        "route": {
+          "url": "**/api/coach/clients/*/program/draft",
+          "json": {
+            "status": "saved",
+            "updatedAt": "2026-01-01T00:00:00.000Z"
+          }
+        }
+      },
+      {
         "click": "role=heading[level=1]"
       }
     ]
@@ -408,14 +425,14 @@
     ],
     "real": [
       {
+        "use": "builder-opened"
+      },
+      {
         "route": {
           "url": "**/api/coach/clients/*/program/draft",
           "status": 500,
           "body": "Unexpected Server Error"
         }
-      },
-      {
-        "use": "builder-opened"
       },
       {
         "click": "role=combobox[name=\"Level\"]"
@@ -8155,7 +8172,22 @@
       "use": "program-page-published"
     },
     {
-      "hover": "role=toolbar[name=\"Plan weeks\"] >> role=button[name=/^Show in the week card: Week 3 of /]"
+      "click": "main"
+    },
+    {
+      "press": "Tab"
+    },
+    {
+      "press": "Tab"
+    },
+    {
+      "press": "ArrowRight"
+    },
+    {
+      "press": "ArrowRight"
+    },
+    {
+      "waitFor": "[data-parity=\"plan-week-peek\"]"
     }
   ],
   "program-reading-nutrition-open": [

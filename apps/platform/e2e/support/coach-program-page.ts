@@ -11,7 +11,6 @@ export type PublishedPlanReading = {
 export type ShownDay = {
   weekday: string;
   session: string;
-  index: number;
   date?: RegExp;
 };
 
@@ -136,10 +135,6 @@ export class CoachProgramPage {
     if (!weekday || !session) {
       throw new Error(`No training day could be read from "${spoken}"`);
     }
-    const index = await tab.evaluate((element) =>
-      Array.from(element.parentElement?.children ?? []).indexOf(element),
-    );
-
     await expect(async () => {
       await tab.click();
       await expect(tab).toHaveAttribute("aria-selected", "true", {
@@ -147,7 +142,7 @@ export class CoachProgramPage {
       });
     }).toPass();
 
-    return { weekday, session, index };
+    return { weekday, session };
   }
 
   async expectDayShown(day: ShownDay): Promise<void> {
