@@ -364,6 +364,15 @@
     ],
     "real": [
       {
+        "route": {
+          "url": "**/api/coach/clients/*/program/draft",
+          "json": {
+            "status": "saved",
+            "updatedAt": "2026-01-01T00:00:00.000Z"
+          }
+        }
+      },
+      {
         "click": "role=heading[level=1]"
       }
     ]
