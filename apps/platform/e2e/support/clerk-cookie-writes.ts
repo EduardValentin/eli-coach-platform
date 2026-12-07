@@ -1,6 +1,12 @@
 import { performance } from "node:perf_hooks";
 
-import { expect, type Page, type Request, type Route } from "@playwright/test";
+import {
+  type APIRequestContext,
+  expect,
+  type Page,
+  type Request,
+  type Route,
+} from "@playwright/test";
 
 export const QUIET_AFTER_ANSWER_MS = 100;
 export const STILL_FOR_MS = 300;
@@ -12,6 +18,15 @@ const SESSION = "__session";
 const CLERK_COOKIE_FAMILIES = [DEV_BROWSER, CLIENT_ACTIVITY, SESSION] as const;
 const AUTHENTICATED_RESOURCE_TYPES = new Set(["document", "fetch", "xhr"]);
 const DEV_SERVER_ASSET_PATH = /^\/(?:src\/|@|node_modules\/|__manifest)/;
+const BROWSER_API_REQUEST_METHODS = [
+  "fetch",
+  "get",
+  "post",
+  "put",
+  "patch",
+  "delete",
+  "head",
+] as const;
 
 type BrowserCookie = { name: string };
 
@@ -91,6 +106,26 @@ function isAuthenticatedAppRequest(request: Request): boolean {
   );
 }
 
+// Requests sent through `page.request` carry the browser's cookies, but no
+// route sees them, so they are held here instead.
+export function holdBrowserApiRequestsUntil(
+  request: APIRequestContext,
+  untilSettled: () => Promise<void>,
+): void {
+  for (const method of BROWSER_API_REQUEST_METHODS) {
+    const send = request[method].bind(request) as (
+      ...args: unknown[]
+    ) => Promise<unknown>;
+
+    Object.assign(request, {
+      [method]: async (...args: unknown[]) => {
+        await untilSettled();
+        return send(...args);
+      },
+    });
+  }
+}
+
 // Holds each request the app authenticates until Clerk has no Frontend API
 // answer to write cookies from and its cookies are whole, so the request is
 // sent with the session the browser really has.
@@ -143,4 +178,6 @@ export async function holdAppRequestsWhileClerkWritesCookies(
       await route.fallback();
     }
   });
+
+  holdBrowserApiRequestsUntil(page.request, untilClerkCookiesSettle);
 }

@@ -1,9 +1,11 @@
+import type { APIRequestContext } from "@playwright/test";
 import { describe, expect, it } from "vitest";
 
 import {
   ClerkFrontendActivity,
   clerkCookiesWhole,
   ClerkCookieStillness,
+  holdBrowserApiRequestsUntil,
   QUIET_AFTER_ANSWER_MS,
   STILL_FOR_MS,
 } from "./clerk-cookie-writes";
@@ -195,4 +197,63 @@ describe("ClerkCookieStillness", () => {
     // assert
     expect(stillness.isStill(2_000 + STILL_FOR_MS)).toBe(false);
   });
+});
+
+const API_REQUEST_METHODS = [
+  "fetch",
+  "get",
+  "post",
+  "put",
+  "patch",
+  "delete",
+  "head",
+] as const;
+
+function recordingRequestContext() {
+  const sent: { method: string; args: unknown[] }[] = [];
+  const context = Object.fromEntries(
+    API_REQUEST_METHODS.map((method) => [
+      method,
+      async (...args: unknown[]) => {
+        sent.push({ method, args });
+        return `answer to ${method}`;
+      },
+    ]),
+  );
+
+  return { request: context as unknown as APIRequestContext, sent };
+}
+
+function settlement() {
+  let settle = () => {};
+  const settled = new Promise<void>((resolve) => {
+    settle = resolve;
+  });
+
+  return { settle, untilSettled: () => settled };
+}
+
+describe("holdBrowserApiRequestsUntil", () => {
+  it.each(API_REQUEST_METHODS)(
+    "holds a %s request sent with the browser's cookies until Clerk's cookies settle",
+    async (method) => {
+      // arrange
+      const { request, sent } = recordingRequestContext();
+      const { settle, untilSettled } = settlement();
+      holdBrowserApiRequestsUntil(request, untilSettled);
+
+      // act
+      const answer = request[method]("/api/coach/exercises", { data: {} });
+      await Promise.resolve();
+      const sentBeforeSettling = sent.length;
+      settle();
+
+      // assert
+      expect(sentBeforeSettling).toBe(0);
+      await expect(answer).resolves.toBe(`answer to ${method}`);
+      expect(sent).toEqual([
+        { method, args: ["/api/coach/exercises", { data: {} }] },
+      ]);
+    },
+  );
 });

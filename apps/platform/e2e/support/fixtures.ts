@@ -455,8 +455,9 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
   // captcha on, and this token is its documented bypass for automated
   // browsers. Every other fixture below that depends on `page` receives
   // this same instance, so nothing has to remember to call it per spec.
-  // App requests are also held while Clerk's script rewrites its development-
-  // browser cookie, so none reaches the app signed out.
+  // App requests, from the page or through `page.request`, are also held while
+  // Clerk's script rewrites its development-browser cookie, so none reaches
+  // the app signed out.
   page: async ({ appUrl, page }, use) => {
     await setupClerkTestingToken({ page });
     await holdAppRequestsWhileClerkWritesCookies(page, appUrl);
