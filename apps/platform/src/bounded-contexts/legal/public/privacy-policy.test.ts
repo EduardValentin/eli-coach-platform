@@ -332,6 +332,8 @@ describe("privacy policy content", () => {
 
     // assert
     expect(WAITLIST_MARKETING_CONSENT_VERSION).toBe(expectedVersion);
-    expect(noticeText).toBe("By joining, you agree to the Evoa Privacy Policy.");
+    expect(noticeText).toBe(
+      "By joining, you agree to the Evoa Privacy Policy.",
+    );
   });
 });
