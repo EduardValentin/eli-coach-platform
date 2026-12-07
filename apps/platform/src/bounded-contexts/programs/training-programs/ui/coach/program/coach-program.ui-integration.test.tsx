@@ -9,7 +9,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { programBuilderPath } from "~/bounded-contexts/programs/training-programs/public/paths";
 import type { ProgramPageView } from "~/bounded-contexts/programs/training-programs/public/program-page";
-import { examplePublishedPage } from "~test-support/published-program-page";
+import {
+  examplePublishedPage,
+  type PublishedProgramPage as PublishedPage,
+} from "~test-support/published-program-page";
 
 import { CoachProgram } from "./coach-program";
 
@@ -64,10 +67,14 @@ describe("the coach's program page once version 1 is published", () => {
       "PlanWeek 1 of 11ends 18 February",
       "Next check-in formMon 21 Decin 17 days",
     ]);
-    expect(within(plan).getByText(/, this week$/)).toHaveTextContent(
-      "Week 1 of 11, 4 Dec to 10 Dec, Foundation block, week 1 of 4, this week",
+    expect(
+      within(plan).getByRole("button", { name: /, this week$/ }),
+    ).toHaveAccessibleName(
+      "Show in the week card: Week 1 of 11, 4 Dec to 10 Dec, Foundation block, week 1 of 4, this week",
     );
-    expect(within(plan).getAllByText(/check-in form Mon/)).toHaveLength(5);
+    expect(
+      within(plan).getAllByRole("button", { name: /check-in form Mon/ }),
+    ).toHaveLength(5);
   });
 
   it("lists version 1 as published on the day it was, with nothing to press", async () => {
@@ -103,7 +110,7 @@ describe("the coach's program page once version 1 is published", () => {
     ]);
   });
 
-  it("stops the keyboard on the way back and then on the week's actions, since no week of the timeline is a control", async () => {
+  it("stops the keyboard on the way back, then on the timeline's week she is in, then on the week's actions", async () => {
     // arrange
     const user = userEvent.setup();
     await renderPage(PUBLISHED);
@@ -112,9 +119,14 @@ describe("the coach's program page once version 1 is published", () => {
     await user.tab();
     const first = document.activeElement;
     await user.tab();
+    const second = document.activeElement;
+    await user.tab();
 
     // assert
     expect(first).toHaveTextContent("Back to Jane Doe");
+    expect(second).toHaveAccessibleName(
+      /^Show in the week card: Week 1 of 11,/,
+    );
     expect(document.activeElement).toHaveAccessibleName("Next week");
   });
 
@@ -129,6 +141,115 @@ describe("the coach's program page once version 1 is published", () => {
         .getAllByRole("term")
         .map((term) => term.parentElement?.textContent),
     ).toEqual(["PlanEnded 18 February"]);
+  });
+});
+
+describe("the Plan section's lead", () => {
+  it("leads the Plan section with the focus and the personal note when they are written", async () => {
+    // arrange, act
+    await renderPage(
+      withTexts({
+        header: {
+          title: "",
+          focus: "Build the habit of three sessions a week.",
+          personalNote: "Message me after your first week.",
+        },
+      }),
+    );
+
+    // assert
+    const plan = screen.getByRole("region", { name: "Plan" });
+    expect(
+      within(plan)
+        .getAllByRole("term")
+        .map((term) => term.parentElement?.textContent),
+    ).toEqual([
+      "FocusBuild the habit of three sessions a week.",
+      "Personal noteMessage me after your first week.",
+      "PlanWeek 1 of 11ends 18 February",
+      "Next check-in formMon 21 Decin 17 days",
+    ]);
+  });
+
+  it.each([
+    ["the focus", { focus: "Build the habit.", personalNote: "" }, "Focus"],
+    [
+      "the personal note",
+      { focus: "", personalNote: "Message me." },
+      "Personal note",
+    ],
+  ])("shows %s alone when only it is written", async (_case, lead, label) => {
+    // arrange, act
+    await renderPage(withTexts({ header: { title: "", ...lead } }));
+
+    // assert
+    const terms = within(screen.getByRole("region", { name: "Plan" }))
+      .getAllByRole("term")
+      .map((term) => term.textContent);
+    expect(terms).toEqual([label, "Plan", "Next check-in form"]);
+  });
+
+  it("has no lead when neither is written", async () => {
+    // arrange, act
+    await renderPage(PUBLISHED);
+
+    // assert
+    expect(screen.queryByText("Focus")).not.toBeInTheDocument();
+    expect(screen.queryByText("Personal note")).not.toBeInTheDocument();
+  });
+});
+
+describe("nutrition and lifestyle", () => {
+  it("shows nutrition alone as a section under its own name, between the plan and the week", async () => {
+    // arrange, act
+    await renderPage(
+      withTexts({ nutritionNotes: "Eat protein at every meal." }),
+    );
+
+    // assert
+    const section = screen.getByRole("region", { name: "Nutrition" });
+    expect(section).toHaveTextContent("Eat protein at every meal.");
+    expect(sectionNames()).toEqual([
+      "Plan",
+      "Nutrition",
+      "Week 1 of 11",
+      "Versions",
+    ]);
+  });
+
+  it("shows both under Nutrition and lifestyle, each topic opening on request", async () => {
+    // arrange
+    const user = userEvent.setup();
+    await renderPage(
+      withTexts({
+        nutritionNotes: "Eat protein at every meal.",
+        lifestyleNotes: "Sleep eight hours.",
+      }),
+    );
+    const section = screen.getByRole("region", {
+      name: "Nutrition and lifestyle",
+    });
+    const closed = section.textContent;
+
+    // act
+    await user.click(
+      within(section).getByRole("button", { name: "Lifestyle" }),
+    );
+
+    // assert
+    expect(closed).not.toContain("Sleep eight hours.");
+    expect(section).toHaveTextContent("Sleep eight hours.");
+    expect(
+      within(section).getByRole("button", { name: "Nutrition" }),
+    ).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("shows no such section when neither is written", async () => {
+    // arrange, act
+    await renderPage(PUBLISHED);
+
+    // assert
+    expect(sectionNames()).toEqual(["Plan", "Week 1 of 11", "Versions"]);
   });
 });
 
@@ -184,6 +305,31 @@ describe("the coach's program page before the first publication", () => {
     },
   );
 });
+
+type ProgramTexts = Partial<
+  Pick<
+    PublishedPage["reading"]["content"],
+    "header" | "nutritionNotes" | "lifestyleNotes"
+  >
+>;
+
+function withTexts(texts: ProgramTexts): PublishedPage {
+  return {
+    ...PUBLISHED,
+    reading: {
+      ...PUBLISHED.reading,
+      content: { ...PUBLISHED.reading.content, ...texts },
+    },
+  };
+}
+
+function sectionNames(): string[] {
+  return screen
+    .getAllByRole("region")
+    .filter((region) => region.parentElement?.closest("section") === null)
+    .map((region) => region.getAttribute("aria-labelledby") ?? "")
+    .map((id) => document.getElementById(id)?.textContent ?? "");
+}
 
 function coachIsIn(timeZone: string) {
   const actual = new Intl.DateTimeFormat().resolvedOptions();

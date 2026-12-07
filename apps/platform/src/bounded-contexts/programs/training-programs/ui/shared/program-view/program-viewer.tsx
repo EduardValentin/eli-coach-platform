@@ -16,7 +16,8 @@ import type {
 
 import { DayPanel } from "./day-panel";
 import { ExerciseDetailProvider } from "./exercise-detail";
-import { ProgramPlanSummary } from "./program-plan-summary";
+import { NutritionLifestyle } from "./nutrition-lifestyle";
+import { ProgramPlanSummary, type PlanVoice } from "./program-plan-summary";
 import { planStatusText, type ProgramReading } from "./program-reading";
 import { programTextPlacement } from "./program-text-placement";
 import { WeekCard } from "./week-card";
@@ -38,9 +39,6 @@ import {
 /** Where the plan sits against the week; the client's page will place it after. */
 type PlanPlacement = "before-week";
 
-/** Whose words the plan is read in; the client's page will read it in hers. */
-type PlanVoice = "coach";
-
 type ExerciseDetailFooter = ComponentProps<
   typeof ExerciseDetailProvider
 >["footer"];
@@ -58,6 +56,14 @@ type ProgramViewerProps = {
 };
 
 const WEEK_HEADING_ID = "program-week";
+
+/** Brings the week card into view and puts focus on its heading. */
+function revealWeekHeading() {
+  const heading = document.getElementById(WEEK_HEADING_ID);
+  if (!heading) return;
+  heading.scrollIntoView();
+  heading.focus({ preventScroll: true });
+}
 
 /** A rest day shows nothing, so a requested rest day falls back to the default day too. */
 function shownDayOf(
@@ -89,6 +95,7 @@ function UnwrittenBlockPanel({ description }: { description: string }) {
 export function ProgramViewer({
   reading,
   selection,
+  planVoice,
   exerciseDetailFooter,
   unwrittenDescription,
   versions,
@@ -108,6 +115,11 @@ export function ProgramViewer({
     setAnnouncement(
       `${weekOfPlanText(next)}, ${weekOfBlockText(next, "long")}`,
     );
+  }
+
+  function showWeek(weekOfPlan: number) {
+    changeWeek(weekOfPlan);
+    revealWeekHeading();
   }
 
   const card = (rail: ReactNode) => (
@@ -133,9 +145,20 @@ export function ProgramViewer({
       <div className="@container grid grid-cols-1 gap-6 lg:gap-8">
         <SettingsSection headingId="program-plan" icon={Route} title="Plan">
           <SettingsBody>
-            <ProgramPlanSummary plan={reading.plan} />
+            <ProgramPlanSummary
+              lead={texts.plan}
+              plan={reading.plan}
+              shownWeek={week.weekOfPlan}
+              voice={planVoice}
+              weekAction={{
+                kind: "select",
+                label: "Show in the week card",
+                onSelect: showWeek,
+              }}
+            />
           </SettingsBody>
         </SettingsSection>
+        <NutritionLifestyle texts={texts} />
         <section
           aria-labelledby={WEEK_HEADING_ID}
           className="grid grid-cols-1 gap-3"

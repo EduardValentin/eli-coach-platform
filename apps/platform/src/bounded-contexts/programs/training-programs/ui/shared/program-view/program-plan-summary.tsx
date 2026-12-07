@@ -1,4 +1,8 @@
-import { useCalendarDayTimeZone } from "~/shared/design-system/lib";
+import {
+  cn,
+  LABEL_CLASS,
+  useCalendarDayTimeZone,
+} from "~/shared/design-system/lib";
 import { Reading } from "~/shared/design-system/portal";
 import type { ReactNode } from "react";
 
@@ -13,7 +17,21 @@ import {
   longDayMonthText,
   weekdayDayMonthText,
 } from "./calendar-days";
-import { DatedPlanTimeline } from "./dated-plan-timeline";
+import {
+  DatedPlanTimeline,
+  type TimelineWeekAction,
+} from "./dated-plan-timeline";
+import type { PlacedTexts } from "./program-text-placement";
+import { TemplateBody, type TemplateParagraph } from "./text-parts";
+
+/** Whose words the plan is read in; the client's page will read it in hers. */
+export type PlanVoice = "coach";
+
+const LEAD_LABELS: Record<PlanVoice, { focus: string; note: string }> = {
+  coach: { focus: "Focus", note: "Personal note" },
+};
+
+type LeadSize = "lg" | "base";
 
 type PlanReading = { value: string; detail: string | null };
 
@@ -59,9 +77,48 @@ function checkInReading(
   };
 }
 
-type ProgramPlanSummaryProps = { plan: ProgramPlanView; reading?: ReactNode };
+type LeadTextProps = {
+  label: string;
+  paragraphs: readonly TemplateParagraph[];
+  size: LeadSize;
+};
 
-export function ProgramPlanSummary({ plan, reading }: ProgramPlanSummaryProps) {
+function LeadText({ label, paragraphs, size }: LeadTextProps) {
+  if (paragraphs.length === 0) return null;
+
+  return (
+    <div>
+      <dt className={LABEL_CLASS}>{label}</dt>
+      <dd className="mt-1">
+        <TemplateBody
+          className={cn("max-w-2xl text-text-primary", {
+            "text-lg font-medium": size === "lg",
+            "text-base": size === "base",
+          })}
+          paragraphs={paragraphs}
+        />
+      </dd>
+    </div>
+  );
+}
+
+type ProgramPlanSummaryProps = {
+  plan: ProgramPlanView;
+  voice: PlanVoice;
+  lead?: PlacedTexts["plan"];
+  reading?: ReactNode;
+  shownWeek?: number;
+  weekAction: TimelineWeekAction;
+};
+
+export function ProgramPlanSummary({
+  plan,
+  voice,
+  lead,
+  reading,
+  shownWeek,
+  weekAction,
+}: ProgramPlanSummaryProps) {
   const timeZone = useCalendarDayTimeZone();
   const today = calendarDayOf(plan.now, timeZone);
   const calendar = PlanCalendar.of(
@@ -71,12 +128,41 @@ export function ProgramPlanSummary({ plan, reading }: ProgramPlanSummaryProps) {
   );
   const weekReading = planReading(calendar, today);
   const formDayReading = checkInReading(calendar, today);
+  const shownLead =
+    lead && (lead.focus.length > 0 || lead.note.length > 0) ? lead : null;
+  const hasLead = shownLead !== null;
+  const labels = LEAD_LABELS[voice];
 
   return (
     <div className="@container">
       <div className="grid grid-cols-1 gap-6">
-        <div className="grid grid-cols-1 gap-6">
-          <dl className="grid grid-cols-2 content-start gap-x-6 gap-y-4 @3xl:flex @3xl:gap-x-10">
+        <div
+          className={cn("grid grid-cols-1 gap-6", {
+            "@3xl:grid-cols-[minmax(0,1fr)_auto] @3xl:gap-10": hasLead,
+          })}
+        >
+          {shownLead && (
+            <dl className="grid gap-4" data-parity="plan-lead">
+              <LeadText
+                label={labels.focus}
+                paragraphs={shownLead.focus}
+                size="lg"
+              />
+              <LeadText
+                label={labels.note}
+                paragraphs={shownLead.note}
+                size="base"
+              />
+            </dl>
+          )}
+          <dl
+            className={cn(
+              "grid grid-cols-2 content-start gap-x-6 gap-y-4 @3xl:flex @3xl:gap-x-10",
+              {
+                "@3xl:border-l @3xl:border-border-subtle @3xl:pl-10": hasLead,
+              },
+            )}
+          >
             <Reading
               as="dl-item"
               size="md"
@@ -99,7 +185,9 @@ export function ProgramPlanSummary({ plan, reading }: ProgramPlanSummaryProps) {
         <DatedPlanTimeline
           blocks={plan.blocks}
           calendar={calendar}
+          shownWeek={shownWeek}
           today={today}
+          weekAction={weekAction}
         />
       </div>
     </div>

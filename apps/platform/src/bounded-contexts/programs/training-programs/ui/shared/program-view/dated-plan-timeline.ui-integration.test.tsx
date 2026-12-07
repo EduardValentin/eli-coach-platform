@@ -2,35 +2,52 @@
 
 import "@testing-library/jest-dom/vitest";
 
-import { cleanup, render, screen, within } from "@testing-library/react";
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it } from "vitest";
+import { MemoryRouter } from "react-router";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   CalendarDay,
   PlanCalendar,
-  type Weekday,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import type { ProgramPlanView } from "~/bounded-contexts/programs/training-programs/public/program-page";
 
-import { DatedPlanTimeline } from "./dated-plan-timeline";
+import {
+  DatedPlanTimeline,
+  type TimelineWeekAction,
+} from "./dated-plan-timeline";
 
 const BLOCKS: ProgramPlanView["blocks"] = [
-  { id: "block-1", type: "foundation", weeks: 4, written: false },
-  { id: "block-2", type: "hypertrophy", weeks: 6, written: false },
+  { id: "block-1", type: "foundation", weeks: 4, written: true },
+  { id: "block-2", type: "hypertrophy", weeks: 6, written: true },
   { id: "block-3", type: "deload", weeks: 1, written: false },
 ];
 
 const DAY_ONE = CalendarDay.of(2026, 12, 4);
 
+const IN_WEEK_2 = CalendarDay.of(2026, 12, 11);
+
+const WIDE_TIMELINE_PX = 1200;
+
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
 });
 
 describe("the dated plan timeline", () => {
   it("dates each block by its first and last day, and counts the weeks of a block longer than one", () => {
-    // arrange, act
-    renderTimeline({ today: CalendarDay.of(2026, 12, 11) });
+    // arrange
+    timelineIsWide();
+
+    // act
+    renderTimeline({ today: IN_WEEK_2 });
 
     // assert
     expect(blockHeads()).toEqual([
@@ -38,34 +55,6 @@ describe("the dated plan timeline", () => {
       "2Hypertrophy6 weeks · 1 Jan–11 Feb",
       "3Deload12–18 Feb",
     ]);
-  });
-
-  it("names every week for a screen reader with its dates, its block and its form day, and marks the week she is in", () => {
-    // arrange, act
-    renderTimeline({ today: CalendarDay.of(2026, 12, 11) });
-
-    // assert
-    expect(spokenWeeks("Foundation weeks")).toEqual([
-      "Week 1 of 11, 4 Dec to 10 Dec, Foundation block, week 1 of 4",
-      "Week 2 of 11, 11 Dec to 17 Dec, Foundation block, week 2 of 4, this week",
-      "Week 3 of 11, 18 Dec to 24 Dec, Foundation block, week 3 of 4, check-in form Mon 21 Dec",
-      "Week 4 of 11, 25 Dec to 31 Dec, Foundation block, week 4 of 4",
-    ]);
-    expect(spokenWeeks("Deload weeks")).toEqual([
-      "Week 11 of 11, 12 Feb to 18 Feb, Deload block, check-in form Mon 15 Feb",
-    ]);
-  });
-
-  it("shows each week's number over its start date, and Now in place of the date in the week she is in", () => {
-    // arrange, act
-    renderTimeline({ today: CalendarDay.of(2026, 12, 11) });
-
-    // assert
-    const weeks = within(
-      screen.getByRole("list", { name: "Foundation weeks" }),
-    ).getAllByRole("listitem");
-    expect(visibleFace(weeks[0])).toEqual(["1", "4 Dec"]);
-    expect(visibleFace(weeks[1])).toEqual(["2", "Now"]);
   });
 
   it("marks the block she is in as the current step, and none once the plan has ended", () => {
@@ -80,54 +69,269 @@ describe("the dated plan timeline", () => {
     // assert
     expect(during).toEqual(["2Hypertrophy6 weeks · 1 Jan–11 Feb"]);
     expect(currentSteps()).toEqual([]);
-    expect(screen.queryByText(/this week/)).not.toBeInTheDocument();
+    expect(weekNames().filter((name) => name.endsWith("this week"))).toEqual(
+      [],
+    );
   });
 
-  it.each([
-    [null, "Check-in form day, every two weeks, on Mondays"],
-    ["fri", "Check-in form day, every two weeks, on Fridays"],
-  ] as const)(
-    "keys the form-day dot with her weekday, %s",
-    (weekday: Weekday | null, key) => {
-      // arrange, act
-      renderTimeline({ today: CalendarDay.of(2026, 12, 11), weekday });
+  it("keys the form-day dot without a weekday, since each form week carries its own date", () => {
+    // arrange, act
+    renderTimeline({ today: IN_WEEK_2 });
 
-      // assert
-      expect(screen.getByText(key)).toBeInTheDocument();
-    },
-  );
+    // assert
+    expect(
+      screen.getByText("Check-in form day, every two weeks"),
+    ).toBeInTheDocument();
+  });
+});
 
-  it("draws no week as a control, so the keyboard passes over the timeline", async () => {
+describe("the dated plan timeline that shows a week in the week card", () => {
+  it("names every week in full, led by what choosing it does", () => {
+    // arrange, act
+    renderTimeline({ today: IN_WEEK_2 });
+
+    // assert
+    const names = weekNames();
+    expect(names).toHaveLength(11);
+    expect(names.slice(0, 3)).toEqual([
+      "Show in the week card: Week 1 of 11, 4 Dec to 10 Dec, Foundation block, week 1 of 4",
+      "Show in the week card: Week 2 of 11, 11 Dec to 17 Dec, Foundation block, week 2 of 4, this week",
+      "Show in the week card: Week 3 of 11, 18 Dec to 24 Dec, Foundation block, week 3 of 4, check-in form Mon 21 Dec",
+    ]);
+    expect(names[10]).toBe(
+      "Show in the week card: Week 11 of 11, 12 Feb to 18 Feb, Deload block, check-in form Mon 15 Feb",
+    );
+  });
+
+  it("dates only the check-in weeks on a row and reads Now beside the number of the week she is in", () => {
+    // arrange
+    timelineIsWide();
+
+    // act
+    renderTimeline({ today: IN_WEEK_2 });
+
+    // assert
+    const weeks = foundationWeeks();
+    expect(visibleFace(weeks[0])).toEqual(["1", " "]);
+    expect(visibleFace(weeks[1])).toEqual(["2Now", " "]);
+    expect(visibleFace(weeks[2])).toEqual(["3", "21 Dec"]);
+  });
+
+  it("stacks Now under the number and drops the dates when the weeks wrap", () => {
+    // arrange, act
+    renderTimeline({ today: IN_WEEK_2 });
+
+    // assert
+    const weeks = foundationWeeks();
+    expect(visibleFace(weeks[1])).toEqual(["2Now"]);
+    expect(visibleFace(weeks[2])).toEqual(["3"]);
+  });
+
+  it("is one tab stop on the week shown, which it marks as current", async () => {
     // arrange
     const user = userEvent.setup();
-    renderTimeline({ today: CalendarDay.of(2026, 12, 11) });
+    renderTimeline({ today: IN_WEEK_2, shownWeek: 5 });
+
+    // act
+    await user.tab();
+    const first = document.activeElement;
+    await user.tab();
+
+    // assert
+    expect(first).toHaveAccessibleName(/^Show in the week card: Week 5 of 11,/);
+    expect(first).toHaveAttribute("aria-current", "true");
+    expect(document.body).toHaveFocus();
+    expect(
+      screen
+        .getAllByRole("button")
+        .filter((week) => week.getAttribute("aria-current") === "true"),
+    ).toHaveLength(1);
+  });
+
+  it("moves across the weeks with the arrow keys, Home and End, and chooses a week with Enter or Space", async () => {
+    // arrange
+    const user = userEvent.setup();
+    const onSelect = vi.fn();
+    renderTimeline({ today: IN_WEEK_2, shownWeek: 5, onSelect });
+    await user.tab();
+
+    // act
+    await user.keyboard("{ArrowRight}{ArrowRight}{Enter}{ArrowLeft} ");
+    await user.keyboard("{End}{Enter}{Home}{Enter}");
+
+    // assert
+    expect(onSelect.mock.calls).toEqual([[7], [6], [11], [1]]);
+  });
+
+  it("chooses a week on a click", async () => {
+    // arrange
+    const user = userEvent.setup();
+    const onSelect = vi.fn();
+    renderTimeline({ today: IN_WEEK_2, onSelect });
+
+    // act
+    await user.click(screen.getByRole("button", { name: /Week 7 of 11,/ }));
+
+    // assert
+    expect(onSelect).toHaveBeenCalledWith(7);
+  });
+
+  it("peeks a hovered week with its dates and its block", async () => {
+    // arrange
+    const user = userEvent.setup();
+    renderTimeline({ today: IN_WEEK_2, shownWeek: 2 });
+
+    // act
+    await user.hover(screen.getByRole("button", { name: /Week 8 of 11,/ }));
+
+    // assert
+    expect(peekLines(await findPeek())).toEqual([
+      "Week 8 of 1122–28 Jan",
+      "2Hypertrophy, week 4 of 6",
+    ]);
+  });
+
+  it("peeks a week's form day", async () => {
+    // arrange
+    const user = userEvent.setup();
+    renderTimeline({ today: IN_WEEK_2, shownWeek: 2 });
+
+    // act
+    await user.hover(screen.getByRole("button", { name: /Week 3 of 11,/ }));
+
+    // assert
+    expect(peekLines(await findPeek())).toContain("Check-in form Mon 21 Dec");
+  });
+
+  it("peeks a week of a block not written yet as such", async () => {
+    // arrange
+    const user = userEvent.setup();
+    renderTimeline({ today: IN_WEEK_2, shownWeek: 2 });
+
+    // act
+    await user.hover(screen.getByRole("button", { name: /Week 11 of 11,/ }));
+
+    // assert
+    expect(peekLines(await findPeek())).toEqual([
+      "Week 11 of 1112–18 Feb",
+      "3Deload",
+      "Check-in form Mon 15 Feb",
+      "Not written yet",
+    ]);
+  });
+
+  it("peeks a week on keyboard focus, says when it is already shown and closes the peek on Escape", async () => {
+    // arrange
+    const user = userEvent.setup();
+    renderTimeline({ today: IN_WEEK_2, shownWeek: 5 });
 
     // act
     await user.tab();
 
     // assert
-    expect(screen.queryByRole("button")).not.toBeInTheDocument();
-    expect(screen.queryByRole("link")).not.toBeInTheDocument();
-    expect(document.body).toHaveFocus();
+    expect(
+      await screen.findByText("Shown in the week card"),
+    ).toBeInTheDocument();
+
+    // act
+    await user.keyboard("{Escape}");
+
+    // assert
+    await waitFor(() => {
+      expect(
+        screen.queryByText("Shown in the week card"),
+      ).not.toBeInTheDocument();
+    });
+    expect(screen.getByRole("button", { name: /Week 5 of 11,/ })).toHaveFocus();
   });
 });
 
+describe("the dated plan timeline that links each week", () => {
+  it("links every week to its address, named by what following it does", () => {
+    // arrange, act
+    renderTimeline({
+      today: IN_WEEK_2,
+      weekAction: {
+        kind: "link",
+        label: "Open in the program",
+        hrefOf: (week) => `/program?week=${week}`,
+      },
+    });
+
+    // assert
+    const toolbar = screen.getByRole("toolbar", { name: "Plan weeks" });
+    expect(within(toolbar).getAllByRole("link")).toHaveLength(11);
+    expect(
+      screen.getByRole("link", {
+        name: /^Open in the program: Week 7 of 11,/,
+      }),
+    ).toHaveAttribute("href", "/program?week=7");
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+});
+
+type TimelineSetup = {
+  today: CalendarDay;
+  shownWeek?: number;
+  onSelect?: (weekOfPlan: number) => void;
+  weekAction?: TimelineWeekAction;
+};
+
 function renderTimeline({
   today,
-  weekday = null,
-}: {
-  today: CalendarDay;
-  weekday?: Weekday | null;
-}) {
+  shownWeek,
+  onSelect = () => {},
+  weekAction = { kind: "select", label: "Show in the week card", onSelect },
+}: TimelineSetup) {
   const calendar = PlanCalendar.of(
     DAY_ONE,
     BLOCKS.map((block) => block.weeks),
-    weekday,
+    null,
   );
 
   render(
-    <DatedPlanTimeline blocks={BLOCKS} calendar={calendar} today={today} />,
+    <MemoryRouter>
+      <DatedPlanTimeline
+        blocks={BLOCKS}
+        calendar={calendar}
+        shownWeek={shownWeek}
+        today={today}
+        weekAction={weekAction}
+      />
+    </MemoryRouter>,
   );
+}
+
+/** jsdom lays nothing out, so the timeline measures itself as wide as a desktop panel only when told. */
+function timelineIsWide() {
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      constructor(
+        private readonly report: (
+          entries: { contentRect: { width: number } }[],
+        ) => void,
+      ) {}
+
+      observe() {
+        this.report([{ contentRect: { width: WIDE_TIMELINE_PX } }]);
+      }
+
+      disconnect() {}
+    },
+  );
+}
+
+function weekNames(): string[] {
+  return within(screen.getByRole("toolbar", { name: "Plan weeks" }))
+    .getAllByRole("button")
+    .map((week) => week.getAttribute("aria-label") ?? "");
+}
+
+function foundationWeeks(): HTMLElement[] {
+  return within(
+    screen.getByRole("list", { name: "Foundation weeks" }),
+  ).getAllByRole("listitem");
 }
 
 function blockItems(): HTMLElement[] {
@@ -154,14 +358,26 @@ function currentSteps(): (string | null)[] {
     );
 }
 
-function spokenWeeks(listName: string): (string | null)[] {
-  return within(screen.getByRole("list", { name: listName }))
-    .getAllByRole("listitem")
-    .map((week) => week.querySelector(".sr-only")?.textContent ?? null);
-}
-
 function visibleFace(week: HTMLElement): (string | null)[] {
   return [...week.querySelectorAll("[aria-hidden='true']")]
+    .filter(
+      (part) => part.parentElement?.closest("[aria-hidden='true']") === null,
+    )
     .map((part) => part.textContent)
     .filter((text) => text !== "");
+}
+
+async function findPeek(): Promise<HTMLElement> {
+  return waitFor(() => {
+    const peek = document.querySelector<HTMLElement>(
+      "[data-parity='plan-week-peek']",
+    );
+    if (!peek) throw new Error("No week is peeked.");
+
+    return peek;
+  });
+}
+
+function peekLines(peek: HTMLElement): string[] {
+  return [...peek.querySelectorAll("p")].map((line) => line.textContent ?? "");
 }

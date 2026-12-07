@@ -20,6 +20,12 @@ export const BLOCK_SOFT: Record<BlockType, string> = {
 
 export type TimelineLayout = "row" | "stacked";
 
+/** A calendar dates every week by its start; a timeline that chooses weeks dates only its check-in weeks, so its cells can stack. */
+type WeekDating = "start" | "check-in";
+
+/** Where a block's span sits against its name. */
+type HeadMeta = "beside" | "below";
+
 export function useTimelineLayout(weeks: number) {
   const { ref, widthRem } = useContainerWidthRem<HTMLDivElement>();
   const fitsRow = widthRem > 0 && widthRem / weeks >= ROW_CELL_MIN_REM;
@@ -34,10 +40,11 @@ type BlockHeadProps = {
   block: TimelineBlock;
   index: number;
   layout: TimelineLayout;
+  meta: HeadMeta;
   span: readonly string[];
 };
 
-function BlockHead({ block, index, layout, span }: BlockHeadProps) {
+function BlockHead({ block, index, layout, meta, span }: BlockHeadProps) {
   return (
     <div
       className={cn("flex flex-wrap items-center gap-x-2 gap-y-0.5 pb-2", {
@@ -59,7 +66,10 @@ function BlockHead({ block, index, layout, span }: BlockHeadProps) {
       </span>
       {span.length > 0 && (
         <span
-          className="basis-full text-sm text-text-secondary tabular-nums"
+          className={cn("text-sm text-text-secondary tabular-nums", {
+            "basis-full": meta === "below",
+            "ml-auto text-right": meta === "beside",
+          })}
           data-parity="plan-block-span"
         >
           {span.map((part, partIndex) => (
@@ -82,6 +92,7 @@ type TimelineBlocksProps<Week extends { weekOfPlan: number }> = {
   blocks: readonly TimelineBlock[];
   byBlock: readonly (readonly Week[])[];
   layout: TimelineLayout;
+  dating?: WeekDating;
   currentBlock: number | null;
   spanOf: (blockIndex: number) => readonly string[];
   renderWeek: (week: Week) => ReactNode;
@@ -91,10 +102,15 @@ export function TimelineBlocks<Week extends { weekOfPlan: number }>({
   blocks,
   byBlock,
   layout,
+  dating = "start",
   currentBlock,
   spanOf,
   renderWeek,
 }: TimelineBlocksProps<Week>) {
+  const face: TimelineLayout = dating === "start" ? "row" : layout;
+  const meta: HeadMeta =
+    layout === "row" || dating === "start" ? "below" : "beside";
+
   return (
     <ol
       aria-label="Plan blocks"
@@ -109,7 +125,10 @@ export function TimelineBlocks<Week extends { weekOfPlan: number }>({
         return (
           <li
             aria-current={currentBlock === index ? "step" : undefined}
-            className={cn({ "flex flex-col": layout === "row" })}
+            className={cn({
+              "min-w-0": meta === "beside",
+              "flex flex-col": layout === "row",
+            })}
             data-parity="plan-block"
             key={block.id}
             style={
@@ -122,13 +141,16 @@ export function TimelineBlocks<Week extends { weekOfPlan: number }>({
               block={block}
               index={index}
               layout={layout}
+              meta={meta}
               span={spanOf(index)}
             />
             <ol
               aria-label={`${BLOCK_TYPE_LABELS[block.type]} weeks`}
               className={cn("grid gap-1", {
+                "grid-cols-[repeat(auto-fill,minmax(3rem,1fr))]":
+                  layout === "stacked" && face === "stacked",
                 "grid-cols-[repeat(auto-fill,minmax(3.5rem,1fr))] gap-1.5":
-                  layout === "stacked",
+                  layout === "stacked" && face === "row",
                 "mt-auto": layout === "row",
               })}
               style={

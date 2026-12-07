@@ -467,6 +467,97 @@ describe("the week and day in the address", () => {
   });
 });
 
+describe("the plan's timeline", () => {
+  it("is one toolbar named Plan weeks, one tab stop between the way back and the week card", async () => {
+    // arrange
+    const user = userEvent.setup();
+    await renderPage(examplePublishedPage({ now: WEDNESDAY_16_DECEMBER }));
+
+    // act
+    await user.tab();
+    await user.tab();
+    const onTimeline = document.activeElement;
+    await user.tab();
+
+    // assert
+    const timeline = screen.getByRole("toolbar", { name: "Plan weeks" });
+    expect(timeline).toContainElement(onTimeline as HTMLElement);
+    expect(onTimeline).toHaveAccessibleName(
+      /^Show in the week card: Week 2 of 11,/,
+    );
+    expect(timeline).not.toContainElement(
+      document.activeElement as HTMLElement,
+    );
+  });
+
+  it("shows the chosen week in the week card, brings it into view, puts focus on its heading and marks it as shown", async () => {
+    // arrange
+    const user = userEvent.setup();
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    const { router } = await renderPage(
+      examplePublishedPage({ now: WEDNESDAY_16_DECEMBER }),
+    );
+
+    // act
+    await user.click(timelineWeek(3));
+
+    // assert
+    expect(weekHeading()).toHaveTextContent("Week 3 of 11");
+    expect(weekHeading()).toHaveFocus();
+    expect(scrollIntoView.mock.contexts).toContain(weekHeading());
+    expect(timelineWeek(3)).toHaveAttribute("aria-current", "true");
+    expect(router.state.location.search).toBe("?week=3");
+    expect(within(weekSection()).getByRole("status")).toHaveTextContent(
+      "Week 3 of 11, Foundation block, week 3 of 4",
+    );
+    expect(timelineWeek(2)).toHaveAccessibleName(/, this week$/);
+    expect(timelineWeek(2)).not.toHaveAttribute("aria-current");
+  });
+
+  it("chooses a week by keyboard, moving with the arrow keys, Home and End", async () => {
+    // arrange
+    const user = userEvent.setup();
+    Element.prototype.scrollIntoView = () => {};
+    await renderPage(examplePublishedPage({ now: WEDNESDAY_16_DECEMBER }));
+    timelineWeek(2).focus();
+
+    // act
+    await user.keyboard("{ArrowRight}{ArrowRight}{Enter}");
+    const fourth = weekHeading().textContent;
+    timelineWeek(4).focus();
+    await user.keyboard("{End} ");
+    const last = weekHeading().textContent;
+    timelineWeek(11).focus();
+    await user.keyboard("{Home}{ArrowRight}{Enter}");
+
+    // assert
+    expect(fourth).toBe("Week 4 of 11");
+    expect(last).toBe("Week 11 of 11");
+    expect(weekHeading()).toHaveTextContent("Week 2 of 11");
+  });
+
+  it("peeks the week it would show, its block and its form day, and the week already shown", async () => {
+    // arrange
+    const user = userEvent.setup();
+    await renderPage(examplePublishedPage({ now: WEDNESDAY_16_DECEMBER }));
+
+    // act
+    await user.hover(timelineWeek(3));
+    const peeked = await screen.findByText("Check-in form Mon 21 Dec");
+    await user.unhover(timelineWeek(3));
+    await user.hover(timelineWeek(2));
+
+    // assert
+    expect(peeked.closest("[data-parity='plan-week-peek']")).toHaveTextContent(
+      "Week 3 of 1118–24 Dec1Foundation, week 3 of 4Check-in form Mon 21 Dec",
+    );
+    expect(
+      await screen.findByText("Shown in the week card"),
+    ).toBeInTheDocument();
+  });
+});
+
 describe("the same program read in two time zones either side of midnight", () => {
   it.each([
     [
@@ -519,6 +610,13 @@ describe("the page's outline", () => {
 
 function weekSection(): HTMLElement {
   return screen.getByRole("region", { name: /^Week \d+ of \d+$/ });
+}
+
+function timelineWeek(weekOfPlan: number): HTMLElement {
+  return within(screen.getByRole("toolbar", { name: "Plan weeks" })).getByRole(
+    "button",
+    { name: new RegExp(`Week ${weekOfPlan} of 11,`) },
+  );
 }
 
 function weekHeading(): HTMLElement {

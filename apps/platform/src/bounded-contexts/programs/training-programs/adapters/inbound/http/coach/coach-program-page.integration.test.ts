@@ -220,23 +220,20 @@ describe("the coach's program page", () => {
         checkInDay: "Monday",
         formDay: "Mon 21 Dec",
         inDays: "in 17 days",
-        keyed: "on Mondays",
       },
       {
         checkInDay: "Friday",
         formDay: "Fri 18 Dec",
         inDays: "in 14 days",
-        keyed: "on Fridays",
       },
       {
         checkInDay: "Thursday",
         formDay: "Thu 24 Dec",
         inDays: "in 20 days",
-        keyed: "on Thursdays",
       },
     ])(
       "dates her form days by her preferred $checkInDay",
-      async ({ checkInDay, formDay, inDays, keyed }) => {
+      async ({ checkInDay, formDay, inDays }) => {
         // arrange
         const clientId = await clientPublishedAt(FRIDAY_NOON, {
           submission: submissionWithCheckInDay(checkInDay),
@@ -247,7 +244,7 @@ describe("the coach's program page", () => {
 
         // assert
         expect(page).toEqual(expect.arrayContaining([formDay, inDays]));
-        expect(page).toContain(`Check-in form day, every two weeks, ${keyed}`);
+        expect(page).toContain("Check-in form day, every two weeks");
       },
     );
 
@@ -325,6 +322,49 @@ describe("the coach's program page", () => {
       expect(openedDay[1]).toBe("Full Body A");
       expect(openedDay.join(" ")).toContain("A Back squat");
       expect(openedDay).toContain("8–10");
+    });
+
+    it("leads the plan with the focus and reads the nutrition notes the draft held when it was published", async () => {
+      // arrange
+      const clientId = await clientPublishedAt(FRIDAY_NOON, {
+        texts: {
+          header: {
+            title: "",
+            focus: "Build the habit of three sessions a week.",
+            personalNote: "",
+          },
+          nutritionNotes: "Eat protein at every meal.",
+        },
+      });
+
+      // act
+      const page = await programPageTexts(clientId);
+
+      // assert
+      const focus = page.indexOf("Focus");
+      expect(page.slice(focus, focus + 2)).toEqual([
+        "Focus",
+        "Build the habit of three sessions a week.",
+      ]);
+      const nutrition = page.indexOf("Eat protein at every meal.");
+      expect(page[nutrition - 1]).toBe("Nutrition");
+      expect(nutrition).toBeGreaterThan(page.indexOf("Next check-in form"));
+      expect(nutrition).toBeLessThan(page.lastIndexOf("Week 1 of 11"));
+      expect(page).not.toContain("Personal note");
+    });
+
+    it("links each week of her client page's timeline to the program page on that week", async () => {
+      // arrange
+      const clientId = await clientPublishedAt(FRIDAY_NOON);
+
+      // act
+      const page = await visibleDocument(
+        await programs.openClientPage(COACH_SESSION, clientId),
+      );
+
+      // assert
+      expect(page).toContain(`href="${programPage(clientId)}?week=3"`);
+      expect(page).toContain(`href="${programPage(clientId)}?week=11"`);
     });
 
     it("shows the same summary on her client page, with the way to the program page", async () => {
@@ -447,19 +487,29 @@ describe("the coach's program page", () => {
   });
 });
 
+/** Texts no production screen writes yet, saved with the draft the way the texts story will. */
+type ProgramTexts = Partial<
+  Pick<ReturnType<typeof beginnerPlan>, "header" | "nutritionNotes">
+>;
+
 type ClientProgram = {
   submission?: OnboardingSubmission;
   variant?: PlanVariant;
+  texts?: ProgramTexts;
 };
 
 async function clientWithDraft({
   submission,
   variant,
+  texts,
 }: ClientProgram = {}): Promise<string> {
   const squat = await library.createAccepted(COACH_SESSION, BACK_SQUAT);
   const clientId = await programs.approvedClient(ANA_CLIENT, submission);
   await programs.start(clientId, SETUP);
-  await programs.saveOverStoredDraft(clientId, beginnerPlan(squat.id, variant));
+  await programs.saveOverStoredDraft(clientId, {
+    ...beginnerPlan(squat.id, variant),
+    ...texts,
+  });
 
   return clientId;
 }

@@ -148,13 +148,21 @@ function DraftSummaryPanel({
   );
 }
 
-function PublishedSummary({ plan }: { plan: ProgramPlanView }) {
+type PublishedSummaryProps = { plan: ProgramPlanView; clientId: string };
+
+function PublishedSummary({ plan, clientId }: PublishedSummaryProps) {
   const timeZone = useCalendarDayTimeZone();
 
   return (
     <SettingsBody>
       <ProgramPlanSummary
         plan={plan}
+        voice="coach"
+        weekAction={{
+          kind: "link",
+          label: "Open in the program",
+          hrefOf: (week) => `${programPagePath(clientId)}?week=${week}`,
+        }}
         reading={
           <Reading
             as="dl-item"
@@ -225,7 +233,7 @@ function ProgramCardBody({ card, clientId }: ProgramCardProps) {
         />
       );
     case "published":
-      return <PublishedSummary plan={card.plan} />;
+      return <PublishedSummary clientId={clientId} plan={card.plan} />;
   }
 }
 

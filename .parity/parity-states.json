@@ -8092,5 +8092,29 @@
     {
       "click": "role=heading[level=4] >> role=button[name=/^Barbell Back Squat/]"
     }
+  ],
+  "program-reading-week-chosen": [
+    {
+      "use": "program-page-published"
+    },
+    {
+      "click": "role=toolbar[name=\"Plan weeks\"] >> role=button[name=/^Show in the week card: Week 3 of /]"
+    }
+  ],
+  "program-reading-week-peeked": [
+    {
+      "use": "program-page-published"
+    },
+    {
+      "hover": "role=toolbar[name=\"Plan weeks\"] >> role=button[name=/^Show in the week card: Week 3 of /]"
+    }
+  ],
+  "program-reading-nutrition-open": [
+    {
+      "use": "program-page-published"
+    },
+    {
+      "click": "[data-parity=\"text-topic\"] >> role=button[name=\"Nutrition\"]"
+    }
   ]
 }
