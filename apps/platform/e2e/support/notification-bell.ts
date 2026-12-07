@@ -1,5 +1,7 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
+import { NOTIFICATIONS_API_PATHS } from "~/bounded-contexts/clients/notifications/public/paths";
+
 import { tabTo } from "./keyboard";
 import { HYDRATION_RETRY_TIMEOUT_MS } from "./locator-text";
 
@@ -13,6 +15,19 @@ const EMPTY_BELL = "No notifications yet.";
 const TOAST = "[data-sonner-toast]";
 const MINUTE_CHECK_MS = 60_000;
 const ARRIVAL_TOAST_ATTEMPT_MS = 3_000;
+const MARK_ALL_READ_PATHS = [
+  NOTIFICATIONS_API_PATHS.readAll,
+  `${NOTIFICATIONS_API_PATHS.readAll}.data`,
+];
+
+type AnsweredRequest = { method: string; url: string };
+
+export function answersMarkAllRead(answered: AnsweredRequest): boolean {
+  return (
+    answered.method === "POST" &&
+    MARK_ALL_READ_PATHS.includes(new URL(answered.url).pathname)
+  );
+}
 
 export class NotificationBell {
   constructor(private readonly page: Page) {}
@@ -180,8 +195,15 @@ export class NotificationBell {
   }
 
   async markAllRead(): Promise<void> {
+    const markedAllRead = this.page.waitForResponse((response) =>
+      answersMarkAllRead({
+        method: response.request().method(),
+        url: response.url(),
+      }),
+    );
     await this.markAllReadButton.click();
     await expect(this.markAllReadButton).toBeHidden();
+    await (await markedAllRead).finished();
   }
 
   async expectEmpty(): Promise<void> {
