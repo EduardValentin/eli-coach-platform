@@ -1,13 +1,18 @@
-import type { APIRequestContext } from "@playwright/test";
-import { describe, expect, it } from "vitest";
+import { EventEmitter } from "node:events";
+import { performance } from "node:perf_hooks";
+
+import type { APIRequestContext, Page } from "@playwright/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  ClerkCookieProbe,
   ClerkFrontendActivity,
   clerkCookiesWhole,
   ClerkCookieStillness,
   holdBrowserApiRequestsUntil,
   QUIET_AFTER_ANSWER_MS,
   STILL_FOR_MS,
+  trackClerkFrontendActivity,
 } from "./clerk-cookie-writes";
 
 const SIGNED_IN = [
@@ -340,4 +345,234 @@ describe("holdBrowserApiRequestsUntil", () => {
       ]);
     },
   );
+});
+
+const APP_URL = "http://localhost:5173";
+const FRONTEND_API_HOST = "clerk.frontend-api.test";
+const FRONTEND_API_URL = `https://${FRONTEND_API_HOST}/v1/client`;
+
+function pageWithCookies(...cookieLists: { name: string }[][]) {
+  const remaining = [...cookieLists];
+  const page = {
+    context: () => ({ cookies: async () => remaining.shift() ?? [] }),
+  };
+
+  return page as unknown as Page;
+}
+
+function readingClockAt(...instants: number[]) {
+  const remaining = [...instants];
+  vi.spyOn(performance, "now").mockImplementation(
+    () => remaining.shift() ?? instants[instants.length - 1],
+  );
+}
+
+describe("ClerkCookieProbe", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("answers whole for a signed-in session whose cookies are all written", async () => {
+    // arrange
+    readingClockAt(1_000);
+    const probe = new ClerkCookieProbe(pageWithCookies(SIGNED_IN), APP_URL);
+
+    // act
+    const whole = await probe.areWhole();
+
+    // assert
+    expect(whole).toBe(true);
+  });
+
+  it("answers not whole while a suffixed cookie is written but its plain one is not yet", async () => {
+    // arrange
+    readingClockAt(1_000);
+    const probe = new ClerkCookieProbe(
+      pageWithCookies(without("__session")),
+      APP_URL,
+    );
+
+    // act
+    const whole = await probe.areWhole();
+
+    // assert
+    expect(whole).toBe(false);
+  });
+
+  it("answers not whole once the development browser cookies it has seen go missing", async () => {
+    // arrange
+    readingClockAt(1_000);
+    const probe = new ClerkCookieProbe(
+      pageWithCookies(SIGNED_IN, [
+        { name: "__client_uat" },
+        { name: "__session" },
+      ]),
+      APP_URL,
+    );
+    await probe.areWhole();
+
+    // act
+    const whole = await probe.areWhole();
+
+    // assert
+    expect(whole).toBe(false);
+  });
+
+  it("answers whole once broken cookies have stayed the same for the still time", async () => {
+    // arrange
+    readingClockAt(1_000, 1_000, 1_000 + STILL_FOR_MS);
+    const broken = without("__session");
+    const probe = new ClerkCookieProbe(
+      pageWithCookies(broken, broken),
+      APP_URL,
+    );
+    await probe.areWhole();
+
+    // act
+    const whole = await probe.areWhole();
+
+    // assert
+    expect(whole).toBe(true);
+  });
+});
+
+type FakeRequest = {
+  url: () => string;
+  isNavigationRequest: () => boolean;
+  frame: () => unknown;
+};
+
+const MAIN_FRAME = { name: "main" };
+const CHILD_FRAME = { name: "child" };
+
+function browserPage() {
+  const events = new EventEmitter();
+  const page = Object.assign(events, { mainFrame: () => MAIN_FRAME });
+
+  return { page: page as unknown as Page, events };
+}
+
+function frontendApiRequest(url = FRONTEND_API_URL): FakeRequest {
+  return {
+    url: () => url,
+    isNavigationRequest: () => false,
+    frame: () => MAIN_FRAME,
+  };
+}
+
+function documentRequest(frame: unknown): FakeRequest {
+  return {
+    url: () => `${APP_URL}/coach`,
+    isNavigationRequest: () => true,
+    frame: () => frame,
+  };
+}
+
+function responseTo(request: FakeRequest, status: number) {
+  return { request: () => request, status: () => status };
+}
+
+describe("trackClerkFrontendActivity", () => {
+  beforeEach(() => {
+    vi.stubEnv("CLERK_FAPI", FRONTEND_API_HOST);
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
+  it("is not idle while a Frontend API request waits for its answer", () => {
+    // arrange
+    const { page, events } = browserPage();
+    const activity = trackClerkFrontendActivity(page);
+
+    // act
+    events.emit("request", frontendApiRequest());
+
+    // assert
+    expect(activity.isIdle(10_000)).toBe(false);
+  });
+
+  it.each(["requestfinished", "requestfailed"])(
+    "is idle only the quiet time after a Frontend API request reports %s",
+    (event) => {
+      // arrange
+      readingClockAt(1_000);
+      const { page, events } = browserPage();
+      const activity = trackClerkFrontendActivity(page);
+      const request = frontendApiRequest();
+      events.emit("request", request);
+
+      // act
+      events.emit(event, request);
+
+      // assert
+      expect(activity.isIdle(1_000 + QUIET_AFTER_ANSWER_MS - 1)).toBe(false);
+      expect(activity.isIdle(1_000 + QUIET_AFTER_ANSWER_MS)).toBe(true);
+    },
+  );
+
+  it("is idle only the quiet time after a Frontend API request gets its response", () => {
+    // arrange
+    readingClockAt(1_000);
+    const { page, events } = browserPage();
+    const activity = trackClerkFrontendActivity(page);
+    const request = frontendApiRequest();
+    events.emit("request", request);
+
+    // act
+    events.emit("response", responseTo(request, 200));
+
+    // assert
+    expect(activity.isIdle(1_000 + QUIET_AFTER_ANSWER_MS - 1)).toBe(false);
+    expect(activity.isIdle(1_000 + QUIET_AFTER_ANSWER_MS)).toBe(true);
+  });
+
+  it("forgets Frontend API requests still awaited when a new main-frame document arrives", () => {
+    // arrange
+    const { page, events } = browserPage();
+    const activity = trackClerkFrontendActivity(page);
+    events.emit("request", frontendApiRequest());
+
+    // act
+    events.emit("response", responseTo(documentRequest(MAIN_FRAME), 200));
+
+    // assert
+    expect(activity.isIdle(10_000)).toBe(true);
+  });
+
+  it.each([
+    ["a main-frame redirect", MAIN_FRAME, 302],
+    ["a child-frame document", CHILD_FRAME, 200],
+  ])(
+    "keeps awaiting Frontend API requests after %s",
+    (_label, frame, status) => {
+      // arrange
+      const { page, events } = browserPage();
+      const activity = trackClerkFrontendActivity(page);
+      events.emit("request", frontendApiRequest());
+
+      // act
+      events.emit("response", responseTo(documentRequest(frame), status));
+
+      // assert
+      expect(activity.isIdle(10_000)).toBe(false);
+    },
+  );
+
+  it("ignores a request to another host and its answer", () => {
+    // arrange
+    readingClockAt(1_000);
+    const { page, events } = browserPage();
+    const activity = trackClerkFrontendActivity(page);
+    const request = frontendApiRequest(`${APP_URL}/api/coach/exercises`);
+
+    // act
+    events.emit("request", request);
+    events.emit("requestfinished", request);
+
+    // assert
+    expect(activity.isIdle(1_000)).toBe(true);
+  });
 });
