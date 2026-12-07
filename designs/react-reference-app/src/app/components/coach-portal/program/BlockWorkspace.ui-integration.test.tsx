@@ -1504,6 +1504,108 @@ describe('BlockWorkspace weeks of a Hypertrophy block', () => {
   });
 });
 
+describe('BlockWorkspace with the first week and cardio', () => {
+  async function openFirstWeekCardioBlock() {
+    const user = renderProgramEditor('&pseed=draft&jstage=approved&psessions=first-week-cardio');
+    await user.click(within(screen.getByRole('navigation', { name: 'Program sections' })).getByRole('button', { name: /^1 Foundation\b/ }));
+    return user;
+  }
+
+  async function openCardioSession(user: User) {
+    await chooseInDayMenu(user, 'Saturday', 'Cardio');
+    await user.click(within(day('Saturday')).getByRole('button', { name: 'Cardio' }));
+  }
+
+  it('offers an exercise only the first week, and opens a cardio day as a session', async () => {
+    // arrange
+    const user = await openFirstWeekCardioBlock();
+    const main = card(/^A /);
+
+    // act
+    await user.click(within(main).getByRole('button', { name: / actions$/ }));
+
+    // assert
+    expect(within(main).queryByRole('button', { name: /^Sets for / })).not.toBeInTheDocument();
+    expect(setStats(main)).toEqual(['Warm-up 2 sets', 'Working 3 sets × 12–15', 'RIR 3', 'Rest 1:15']);
+
+    // act
+    await user.keyboard('{Escape}');
+    await openCardioSession(user);
+
+    // assert
+    expect(session('Cardio')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['Easy cardio', '1. Steady actions', 'Easy cardio added, 1 segment'],
+    ['Moderate cardio', '1. Steady actions', 'Moderate cardio added, 1 segment'],
+    ['Intervals', '1. Steady actions', 'Intervals added, 3 segments'],
+    ['Finisher', '1. Intervals actions', 'Finisher added, 1 segment'],
+  ])('hands focus to the first segment of the %s preset and announces it', async (preset, trigger, announcement) => {
+    // arrange
+    const user = await openFirstWeekCardioBlock();
+    await openCardioSession(user);
+
+    // act
+    await user.click(within(session('Cardio')).getByRole('button', { name: preset }));
+
+    // assert
+    expect(await screen.findByText(announcement)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: trigger })).toHaveFocus();
+  });
+
+  it('announces an added segment and leaves focus on the add control', async () => {
+    // arrange
+    const user = await openFirstWeekCardioBlock();
+    await openCardioSession(user);
+
+    // act
+    await user.click(within(session('Cardio')).getByRole('button', { name: 'Add segment to Cardio' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Intervals' }));
+
+    // assert
+    expect(await screen.findByText('Intervals segment added')).toBeInTheDocument();
+    expect(within(session('Cardio')).getByRole('button', { name: 'Add segment to Cardio' })).toHaveFocus();
+  });
+
+  it('says No exercises yet for an intervals segment with no exercise until the first one is added', async () => {
+    // arrange
+    const user = await openFirstWeekCardioBlock();
+    await openCardioSession(user);
+    await user.click(within(session('Cardio')).getByRole('button', { name: 'Add segment to Cardio' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Intervals' }));
+    const rounds = () => within(session('Cardio')).getByRole('article', { name: /Intervals/ });
+
+    // assert
+    expect(within(rounds()).getByText('No exercises yet')).toBeInTheDocument();
+    expect(within(rounds()).queryByRole('list', { name: 'Interval exercises' })).not.toBeInTheDocument();
+
+    // act
+    await user.click(within(rounds()).getByRole('button', { name: 'Add exercise to the intervals' }));
+    await addFromLibrary(user, 'Burpee');
+
+    // assert
+    expect(within(rounds()).queryByText('No exercises yet')).not.toBeInTheDocument();
+    expect(within(within(rounds()).getByRole('list', { name: 'Interval exercises' })).getAllByRole('listitem')).toHaveLength(1);
+  });
+
+  it('shows no such row for a warm-up with no exercise', async () => {
+    // arrange
+    const user = await openFirstWeekCardioBlock();
+    const warmUp = () => within(session('Full Body A')).getByRole('region', { name: 'Warm-up' });
+    const removeButtons = () => within(warmUp()).queryAllByRole('button', { name: / actions$/ });
+
+    // act
+    while (removeButtons().length > 0) {
+      await user.click(removeButtons()[0]);
+      await user.click(await screen.findByRole('menuitem', { name: 'Remove' }));
+    }
+
+    // assert
+    expect(within(warmUp()).queryByText('No exercises yet')).not.toBeInTheDocument();
+  });
+});
+
 describe('BlockWorkspace with the first week and no cardio', () => {
   async function openFirstWeekBlock() {
     const user = renderProgramEditor('&pseed=draft&jstage=approved&psessions=first-week');

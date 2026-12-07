@@ -1517,6 +1517,7 @@ export function DevToggle() {
                     </SelectTrigger>
                     <SelectContent className={SELECT_CONTENT_CLASS}>
                       <SelectItem value="full">Weekly sets and cardio</SelectItem>
+                      <SelectItem value="first-week-cardio">First week and cardio (cardio days story)</SelectItem>
                       <SelectItem value="first-week">First week, no cardio (as production)</SelectItem>
                     </SelectContent>
                   </Select>

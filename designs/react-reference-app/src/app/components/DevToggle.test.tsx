@@ -220,6 +220,7 @@ describe('DevToggle exercise video upload', () => {
     expect(select).toHaveTextContent('Weekly sets and cardio');
     expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
       'Weekly sets and cardio',
+      'First week and cardio (cardio days story)',
       'First week, no cardio (as production)',
     ]);
     expect(new URLSearchParams(window.location.search).has('psessions')).toBe(false);
@@ -245,6 +246,19 @@ describe('DevToggle exercise video upload', () => {
 
     // assert
     expect(new URLSearchParams(window.location.search).has('psessions')).toBe(false);
+  });
+
+  it('reads the first week with cardio from a shared address', async () => {
+    // arrange
+    const user = userEvent.setup();
+    renderDevToggle('?psessions=first-week-cardio');
+    await openDevSettings();
+
+    // act
+    await user.click(screen.getByRole('tab', { name: 'Journey' }));
+
+    // assert
+    expect(screen.getByRole('combobox', { name: 'Builder sessions' })).toHaveTextContent('First week and cardio (cardio days story)');
   });
 
   it('reads the builder sessions from a shared address', async () => {

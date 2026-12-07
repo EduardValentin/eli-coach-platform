@@ -102,7 +102,7 @@ const BLOCKING_MESSAGES: Record<BlockingCode, string> = {
 };
 
 const BLOCKING_SECOND_LINES: Partial<Record<BlockingCode, string>> = {
-  'empty-cardio-day': 'Make that day a session or a rest day.',
+  'empty-cardio-day': 'Build that cardio day, or make it a session or a rest day.',
   'no-blocks': 'Add a block from the overview.',
 };
 
