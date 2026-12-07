@@ -29,7 +29,7 @@ import { newBuilderId } from "./builder-editing";
 import { AddBlockDialog } from "./add-block-dialog";
 import { ChangedElsewhereDialog } from "./changed-elsewhere-dialog";
 import { DiscardDraftDialog } from "./discard-draft-dialog";
-import { ExerciseLibraryLink } from "./exercise-library-link";
+import { libraryLinkFooter } from "./exercise-library-link";
 import {
   EditorAnnouncerProvider,
   useEditorAnnouncer,
@@ -411,9 +411,7 @@ export function ProgramBuilderView({ view }: { view: ProgramDraftView }) {
   return (
     <DndProvider backend={TouchBackend} options={{ enableMouseEvents: true }}>
       <EditorAnnouncerProvider>
-        <ExerciseDetailProvider
-          footer={(exercise) => <ExerciseLibraryLink exercise={exercise} />}
-        >
+        <ExerciseDetailProvider footer={libraryLinkFooter}>
           <ProgramBuilder view={view} />
         </ExerciseDetailProvider>
       </EditorAnnouncerProvider>

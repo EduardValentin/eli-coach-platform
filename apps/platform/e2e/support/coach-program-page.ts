@@ -50,6 +50,16 @@ export class CoachProgramPage {
     return this.page.getByRole("dialog");
   }
 
+  private get libraryLinkInDetail(): Locator {
+    return this.exerciseDetail.getByRole("link", {
+      name: "Edit in exercise library",
+    });
+  }
+
+  private exerciseName(exercise: string): Locator {
+    return this.page.getByRole("button", { name: exercise, exact: true });
+  }
+
   addressPath(): string {
     const { pathname, search } = new URL(this.page.url());
 
@@ -161,9 +171,7 @@ export class CoachProgramPage {
   }
 
   async openExerciseDetail(exercise: string): Promise<void> {
-    await this.page
-      .getByRole("button", { name: exercise, exact: true })
-      .click();
+    await this.exerciseName(exercise).click();
     await this.expectExerciseDetailOpen(exercise);
   }
 
@@ -178,10 +186,48 @@ export class CoachProgramPage {
     await expect(this.exerciseDetail).toHaveCount(0);
   }
 
+  async libraryIdOfOpenExercise(): Promise<string> {
+    const href = await this.libraryLinkInDetail.getAttribute("href");
+    const exerciseId = /\/exercises\/([^/?#]+)$/.exec(href ?? "")?.[1];
+
+    if (!exerciseId) {
+      throw new Error(`The detail's library link "${href}" names no exercise`);
+    }
+
+    return exerciseId;
+  }
+
+  async expectExerciseArchived(exercise: string): Promise<void> {
+    await expect(this.exerciseName(exercise)).toHaveAccessibleDescription(
+      /^archived, /,
+    );
+    await expect(
+      this.page.getByRole("heading", {
+        name: `${exercise} archived`,
+        exact: true,
+      }),
+    ).toBeVisible();
+  }
+
+  async expectExerciseNotArchived(exercise: string): Promise<void> {
+    await expect(this.exerciseName(exercise)).not.toHaveAccessibleDescription(
+      /archived/,
+    );
+    await expect(
+      this.page.getByRole("heading", { name: exercise, exact: true }),
+    ).toBeVisible();
+  }
+
+  async expectLibraryLinkInDetail(): Promise<void> {
+    await expect(this.libraryLinkInDetail).toBeVisible();
+  }
+
+  async expectNoLibraryLinkInDetail(): Promise<void> {
+    await expect(this.libraryLinkInDetail).toHaveCount(0);
+  }
+
   async editInExerciseLibrary(): Promise<void> {
-    await this.exerciseDetail
-      .getByRole("link", { name: "Edit in exercise library" })
-      .click();
+    await this.libraryLinkInDetail.click();
     await expect(this.page).toHaveURL(/\/exercises\/[^/]+$/);
   }
 

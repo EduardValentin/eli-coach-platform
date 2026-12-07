@@ -1,4 +1,4 @@
-import type { Browser, Page } from "@playwright/test";
+import { expect, type Browser, type Page } from "@playwright/test";
 
 import { E2E_APP_URL } from "../support/e2e-app";
 import { CoachProgramPage } from "../support/coach-program-page";
@@ -404,6 +404,45 @@ test(
     await programPage.expectWeekShown(2, WEEKS_IN_PLAN);
     await programPage.expectDayShown(day);
     await programPage.expectAddressHolds({ week: 2, day: day.weekday });
+
+    // act
+    await programPage.openExerciseDetail(lift);
+    const liftId = await programPage.libraryIdOfOpenExercise();
+    await programPage.closeExerciseDetail();
+    expect(await exerciseRequests.archive(liftId)).toMatchObject({
+      status: 200,
+    });
+    await page.reload();
+
+    // assert
+    await programPage.expectDayShown(day);
+    await programPage.expectExerciseArchived(lift);
+
+    // act
+    await programPage.openExerciseDetail(lift);
+
+    // assert
+    await programPage.expectNoLibraryLinkInDetail();
+
+    // act
+    await programPage.closeExerciseDetail();
+    expect(await exerciseRequests.restore(liftId)).toMatchObject({
+      status: 200,
+    });
+    await page.reload();
+
+    // assert
+    await programPage.expectDayShown(day);
+    await programPage.expectExerciseNotArchived(lift);
+
+    // act
+    await programPage.openExerciseDetail(lift);
+
+    // assert
+    await programPage.expectLibraryLinkInDetail();
+
+    // act
+    await programPage.closeExerciseDetail();
 
     // act
     const viewer = await viewFrom(page, {

@@ -324,6 +324,31 @@ describe("the coach's program page", () => {
       expect(openedDay).toContain("8–10");
     });
 
+    it("keeps reading an exercise she archives, marked archived, and reads it as before once she restores it", async () => {
+      // arrange
+      const squat = await library.createAccepted(COACH_SESSION, BACK_SQUAT);
+      const clientId = await clientPublishedAt(FRIDAY_NOON, {
+        exerciseId: squat.id,
+      });
+      await library.archive(COACH_SESSION, squat.id);
+
+      // act
+      const archived = openedDayOf(
+        await programPageTexts(clientId, "?week=1&day=tue"),
+      );
+      await library.restore(COACH_SESSION, squat.id);
+      const restored = openedDayOf(
+        await programPageTexts(clientId, "?week=1&day=tue"),
+      );
+
+      // assert
+      expect(archived.join(" ")).toContain("A Back squat archived");
+      expect(archived).toContain("8–10");
+      expect(restored.join(" ")).toContain("A Back squat");
+      expect(restored).toContain("8–10");
+      expect(restored).not.toContain("archived");
+    });
+
     it("leads the plan with the focus and reads the nutrition notes the draft held when it was published", async () => {
       // arrange
       const clientId = await clientPublishedAt(FRIDAY_NOON, {
@@ -496,18 +521,21 @@ type ClientProgram = {
   submission?: OnboardingSubmission;
   variant?: PlanVariant;
   texts?: ProgramTexts;
+  exerciseId?: string;
 };
 
 async function clientWithDraft({
   submission,
   variant,
   texts,
+  exerciseId,
 }: ClientProgram = {}): Promise<string> {
-  const squat = await library.createAccepted(COACH_SESSION, BACK_SQUAT);
+  const rowExerciseId =
+    exerciseId ?? (await library.createAccepted(COACH_SESSION, BACK_SQUAT)).id;
   const clientId = await programs.approvedClient(ANA_CLIENT, submission);
   await programs.start(clientId, SETUP);
   await programs.saveOverStoredDraft(clientId, {
-    ...beginnerPlan(squat.id, variant),
+    ...beginnerPlan(rowExerciseId, variant),
     ...texts,
   });
 
@@ -538,6 +566,10 @@ async function clientPublishedAt(
   }
 
   return clientId;
+}
+
+function openedDayOf(page: readonly string[]): string[] {
+  return page.slice(page.lastIndexOf("Tuesday 8 December"));
 }
 
 async function programPageTexts(

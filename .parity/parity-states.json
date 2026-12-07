@@ -8148,5 +8148,77 @@
     {
       "click": "[data-parity=\"text-topic\"] >> role=button[name=\"Nutrition\"]"
     }
+  ],
+  "library-archives-back-squat-and-walking-lunges": [
+    {
+      "click": "css=a[href^=\"/coach/training\"]:visible, button[aria-label=\"Open menu\"]:visible"
+    },
+    {
+      "click": "role=link[name=\"Training\"]"
+    },
+    {
+      "click": "role=button[name=\"Actions for Barbell Back Squat\"]"
+    },
+    {
+      "click": "role=menuitem[name=\"Archive\"]"
+    },
+    {
+      "fill": [
+        "role=searchbox[name=\"Search exercises\"]",
+        "Walking Lunges"
+      ]
+    },
+    {
+      "click": "role=button[name=\"Actions for Walking Lunges\"]"
+    },
+    {
+      "click": "role=menuitem[name=\"Archive\"]"
+    }
+  ],
+  "program-reading-archived-session": {
+    "prototype": [
+      {
+        "use": "program-page-published"
+      },
+      {
+        "use": "library-archives-back-squat-and-walking-lunges"
+      },
+      {
+        "click": "css=a[href^=\"/coach/clients\"]:visible, button[aria-label=\"Open menu\"]:visible"
+      },
+      {
+        "click": "role=link[name=\"Clients\"]"
+      },
+      {
+        "click": "role=link[name=/Jane Doe$/]"
+      },
+      {
+        "click": "role=link[name=\"View program\"]"
+      },
+      {
+        "click": "role=tab[name=/^Monday/]"
+      }
+    ],
+    "real": [
+      {
+        "use": "program-reading-superset"
+      }
+    ]
+  },
+  "program-reading-archived-swaps-open": [
+    {
+      "use": "program-reading-archived-session"
+    },
+    {
+      "click": "role=button[name=/^2 swaps for Bulgarian Split Squat$/]"
+    }
+  ],
+  "program-reading-archived-detail": [
+    {
+      "use": "program-reading-archived-session"
+    },
+    {
+      "click": "role=heading[level=4] >> role=button[name=/^Barbell Back Squat/]"
+    }
   ]
 }

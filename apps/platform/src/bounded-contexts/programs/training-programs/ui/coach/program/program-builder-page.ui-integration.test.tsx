@@ -1283,6 +1283,104 @@ describe("an exercise's detail in the builder", () => {
   });
 });
 
+describe("an archived exercise in the builder", () => {
+  const LEG_PRESS: LibraryExercise = {
+    ...BARBELL_SQUAT,
+    id: "leg-press",
+    name: "Leg Press",
+    equipment: ["Machine"],
+  };
+
+  function draftHoldingArchived(archived: readonly LibraryExercise[]) {
+    const plan = filledPlan();
+
+    return draftView({
+      content: {
+        ...plan,
+        plan: {
+          blocks: plan.plan.blocks.map((block) => ({
+            ...block,
+            sessions: block.sessions.map((session) => ({
+              ...session,
+              rows: session.rows.map((row) => ({
+                ...row,
+                substitutions: [LEG_PRESS.id],
+              })),
+            })),
+          })),
+        },
+      },
+      libraryExercises: [BARBELL_SQUAT, LEG_PRESS].map((exercise) =>
+        archived.includes(exercise)
+          ? { ...exercise, archived: true }
+          : exercise,
+      ),
+      libraryEquipment: ["Barbell", "Machine"],
+    });
+  }
+
+  function squatCard(): HTMLElement {
+    const [card] = screen.getAllByRole("article", {
+      name: "A Barbell Back Squat",
+    });
+
+    return card;
+  }
+
+  it("opens the detail of an archived exercise from its card, reading archived and without the library link", async () => {
+    // arrange
+    storedView = draftHoldingArchived([BARBELL_SQUAT]);
+    const user = await renderBuilder();
+    await openHypertrophyBlock(user);
+
+    // act
+    await user.click(
+      within(squatCard()).getByRole("button", {
+        name: "Barbell Back Squat",
+        description: /^archived/,
+      }),
+    );
+
+    // assert
+    const detail = await screen.findByRole("dialog", {
+      name: "Barbell Back Squat",
+    });
+    expect(
+      within(detail).getByRole("heading", {
+        level: 2,
+        name: "Barbell Back Squat",
+      }),
+    ).toHaveAccessibleDescription("archived");
+    expect(
+      within(detail).queryByRole("link", { name: "Edit in exercise library" }),
+    ).toBeNull();
+  });
+
+  it("lists an archived substitution with archived in the row's Substitutions", async () => {
+    // arrange
+    storedView = draftHoldingArchived([LEG_PRESS]);
+    const user = await renderBuilder();
+    await openHypertrophyBlock(user);
+
+    // act
+    await user.click(
+      within(squatCard()).getByRole("button", {
+        name: /^Details\s?for Barbell Back Squat$/,
+      }),
+    );
+
+    // assert
+    const substitutions = within(squatCard()).getByRole("group", {
+      name: "Substitutions",
+    });
+    expect(
+      within(substitutions).getByRole("button", {
+        name: /^Leg Press\s?archived/,
+      }),
+    ).toBeInTheDocument();
+  });
+});
+
 describe("publishing version 1 from the top bar", () => {
   it("opens the dialog on Keep editing, saying the client sees the version, with Publish available when nothing refuses", async () => {
     // arrange

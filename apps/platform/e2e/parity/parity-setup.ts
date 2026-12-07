@@ -110,6 +110,10 @@ const PROTOTYPE_MODULES = {
   programOnboarding: "src/app/domain/programOnboarding.ts",
 };
 
+// The archived reading states are captured in a run of their own, whose setup
+// archives these exercises once the reading draft is published.
+const ARCHIVED_AFTER_PUBLISHING = "PARITY_ARCHIVED_EXERCISES";
+
 const SIGN_IN_TIMEOUT_MS = 90_000;
 const PAGE_TIMEOUT_MS = 60_000;
 const SAVED = 200;
@@ -129,6 +133,13 @@ function requireSetupEnv(name: string): string {
   }
 
   return value;
+}
+
+function exercisesArchivedAfterPublishing(): string[] {
+  return (process.env[ARCHIVED_AFTER_PUBLISHING] ?? "")
+    .split(",")
+    .map((name) => name.trim())
+    .filter(Boolean);
 }
 
 function prototypeDateOfBirth(): string {
@@ -405,6 +416,28 @@ class SampleLibrary {
     return libraryId;
   }
 
+  async archiveNamed(
+    names: readonly string[],
+    session: CoachSession,
+  ): Promise<void> {
+    const exercises = new ExerciseRequests(session.requests);
+
+    for (const name of names) {
+      const exerciseId = this.idsByName.get(name);
+
+      if (!exerciseId) {
+        throw new SetupFailure(
+          `${ARCHIVED_AFTER_PUBLISHING} names ${name}, which the coach's library does not hold.`,
+        );
+      }
+
+      requireSaved(
+        `Archiving ${name}`,
+        await session.answered(() => exercises.archive(exerciseId)),
+      );
+    }
+  }
+
   private async archiveTheArchived(
     session: CoachSession,
     exercises: ExerciseRequests,
@@ -602,6 +635,9 @@ async function seed(
       { seed: readingSeed, library },
     );
     log("saved and published the reading client's draft");
+    const archived = exercisesArchivedAfterPublishing();
+    await library.archiveNamed(archived, session);
+    if (archived.length > 0) log(`archived ${archived.join(", ")}`);
     await session.saveStorageState(record.run.storageState);
 
     return { builderClientId, readingClientId };

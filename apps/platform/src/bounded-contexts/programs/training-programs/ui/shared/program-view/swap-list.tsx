@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import type { LibraryExercise } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import { cn } from "~/shared/design-system/lib";
 
-import { ExerciseNameMark } from "./exercise-name-button";
+import { ArchivedBadge, ExerciseNameMark } from "./exercise-name-button";
 import { InlineTextButton } from "./inline-text-button";
 import { counted } from "./program-view";
 import { DisclosureContent, DisclosureTrigger } from "./text-disclosure";
@@ -25,6 +25,7 @@ function SwapRow({ swap, action }: SwapRowProps) {
       <span className="grid gap-0.5">
         <span className="inline-flex items-center gap-2">
           <ExerciseNameMark exercise={swap} />
+          {swap.archived && <ArchivedBadge />}
         </span>
         {swap.equipment.length > 0 && (
           <span className="text-sm font-normal text-text-secondary">

@@ -68,11 +68,7 @@ function shownSwapsOf(
   row: WeekRow,
   findExercise: FindExercise,
 ): LibraryExercise[] {
-  return row.substitutions.flatMap((id) => {
-    const swap = findExercise(id);
-
-    return swap && !swap.archived ? [swap] : [];
-  });
+  return row.substitutions.flatMap((id) => findExercise(id) ?? []);
 }
 
 export function rowExerciseDetail({

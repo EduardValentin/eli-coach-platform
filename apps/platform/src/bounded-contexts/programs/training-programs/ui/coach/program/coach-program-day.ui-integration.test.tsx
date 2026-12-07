@@ -23,7 +23,7 @@ import {
 import { CoachProgram } from "./coach-program";
 
 const MONDAY_OF_WEEK_1 = "/?week=1&day=mon";
-const SQUAT_SWAPS = /^1 swap\s*for Back squat$/;
+const SQUAT_SWAPS = /^2 swaps\s*for Back squat$/;
 const WEDNESDAY_OF_WEEK_1 = "/?week=1&day=wed";
 
 function libraryExercise(
@@ -75,9 +75,6 @@ const STRETCH = libraryExercise("stretch", "Hamstring stretch", {
   perSide: true,
   equipment: [],
 });
-const LEG_EXTENSION = libraryExercise("leg-extension", "Leg extension", {
-  archived: true,
-});
 const WALK = libraryExercise("walk", "Treadmill walk", {
   type: "cardio",
   unit: "time",
@@ -101,7 +98,6 @@ const LIBRARY = [
   ROW,
   PLANK,
   STRETCH,
-  LEG_EXTENSION,
   WALK,
   BIKE,
 ];
@@ -237,6 +233,7 @@ const TWO_SEGMENTS: CardioSession["segments"] = [
 ];
 
 type DayChanges = {
+  archived?: readonly LibraryExercise[];
   session?: Partial<Session>;
   segments?: CardioSession["segments"];
   level?: ClientLevel;
@@ -275,7 +272,11 @@ function programWithDays(changes: DayChanges = {}): PublishedProgramPage {
     reading: {
       ...page.reading,
       level: changes.level ?? page.reading.level,
-      libraryExercises: LIBRARY,
+      libraryExercises: LIBRARY.map((exercise) =>
+        changes.archived?.includes(exercise)
+          ? { ...exercise, archived: true }
+          : exercise,
+      ),
       content: {
         ...page.reading.content,
         plan: { blocks: [withFoundation, withHypertrophy, deload] },
@@ -423,10 +424,11 @@ describe("an opened session day", () => {
     const swaps = within(squat).getByRole("list", {
       name: "Swaps for Back squat",
     });
-    expect(within(swaps).getAllByRole("button")).toHaveLength(1);
-    expect(within(swaps).getByRole("button")).toHaveTextContent(
-      "Goblet squatDumbbells",
-    );
+    expect(
+      within(swaps)
+        .getAllByRole("button")
+        .map((swap) => swap.textContent),
+    ).toEqual(["Goblet squatDumbbells", "Hack squatarchivedBarbell"]);
     expect(squat).toHaveTextContent("Same sets, reps and RIR as Back squat.");
     expect(exercise("Split squat")).toHaveTextContent(
       "How to progress. Add two reps each week.",
@@ -492,21 +494,176 @@ describe("an opened session day", () => {
     ).toBe("12–15");
     expect(exercise("Back squat")).toBeVisible();
   });
+});
 
-  it("reads an archived exercise as plain text with its badge", async () => {
+describe("an archived exercise", () => {
+  it("keeps its name as a button with archived beside it, and its sets, rest, tempo, technique and rule's words as before", async () => {
     // arrange
-    const archived = row("archived-row", LEG_EXTENSION.id, { slot: "D" });
+    await renderPage(programWithDays(), MONDAY_OF_WEEK_1);
+    const before = readingOf(["Back squat", "Split squat"]);
+    cleanup();
 
     // act
     await renderPage(
-      programWithDays({ session: { rows: [...FULL_BODY_ROWS, archived] } }),
+      programWithDays({ archived: [SQUAT, LUNGE] }),
       MONDAY_OF_WEEK_1,
     );
 
     // assert
-    const legExtension = exercise("Leg extension");
-    expect(within(legExtension).queryByRole("button")).toBeNull();
-    expect(legExtension).toHaveTextContent("Leg extensionarchived");
+    const squat = exercise("Back squat");
+    const name = within(squat).getByRole("button", {
+      name: "Back squat",
+      description: "archived, cues and video",
+    });
+    expect(name.parentElement).toHaveTextContent("Back squatarchived");
+    expect(readingOf(["Back squat", "Split squat"])).toEqual(before);
+  });
+
+  it("opens its detail at the week's targets with its cues, muscles, equipment, swaps and how to progress, reading archived, with no library link, and returns focus on Escape", async () => {
+    // arrange
+    const user = userEvent.setup();
+    await renderPage(programWithDays({ archived: [SQUAT] }), MONDAY_OF_WEEK_1);
+    const opener = within(openedDay()).getByRole("button", {
+      name: "Back squat",
+    });
+
+    // act
+    await user.click(opener);
+
+    // assert
+    const detail = await screen.findByRole("dialog", { name: "Back squat" });
+    expect(
+      within(detail).getByRole("heading", { level: 2, name: "Back squat" }),
+    ).toHaveAccessibleDescription("archived");
+    expect(detail).toHaveTextContent("Working2 sets × 8–10");
+    expect(detail).toHaveTextContent("Back squat cues");
+    expect(within(detail).getByText("Primary").nextSibling).toHaveTextContent(
+      "Quadriceps",
+    );
+    expect(within(detail).getByText("Equipment").nextSibling).toHaveTextContent(
+      "Barbell",
+    );
+    expect(
+      within(within(detail).getByRole("list", { name: "Swaps for Back squat" }))
+        .getAllByRole("button")
+        .map((swap) => swap.textContent),
+    ).toEqual(["Goblet squatDumbbells", "Hack squatarchivedBarbell"]);
+    expect(progressionOf(detail)).toMatch(/^Each week has its own targets/);
+    expect(within(detail).queryByRole("link")).toBeNull();
+    expect(
+      within(detail).queryByRole("button", { name: /Restore/ }),
+    ).toBeNull();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(opener).toHaveFocus();
+  });
+
+  it("counts an archived swap, lists it with archived and opens its own detail without the library link, and goes back to the row's exercise", async () => {
+    // arrange
+    const user = userEvent.setup();
+    await renderPage(programWithDays(), MONDAY_OF_WEEK_1);
+    const squat = exercise("Back squat");
+    await user.click(within(squat).getByRole("button", { name: SQUAT_SWAPS }));
+
+    // act
+    await user.click(
+      within(
+        within(squat).getByRole("list", { name: "Swaps for Back squat" }),
+      ).getByRole("button", { name: /^Hack squat\s?archived/ }),
+    );
+
+    // assert
+    const detail = await screen.findByRole("dialog", { name: "Hack squat" });
+    expect(detail).toHaveTextContent("Swap for A · Back squat");
+    expect(
+      within(detail).getByRole("heading", { level: 2, name: "Hack squat" }),
+    ).toHaveAccessibleDescription("archived");
+    expect(within(detail).queryByRole("link")).toBeNull();
+    await user.click(
+      within(detail).getByRole("button", { name: "Back to Back squat" }),
+    );
+    expect(
+      screen.getByRole("dialog", { name: "Back squat" }),
+    ).toBeInTheDocument();
+  });
+
+  it("offers Edit in exercise library on a swap that is not archived when the row's own exercise is", async () => {
+    // arrange
+    const user = userEvent.setup();
+    await renderPage(programWithDays({ archived: [SQUAT] }), MONDAY_OF_WEEK_1);
+    const squat = exercise("Back squat");
+    await user.click(within(squat).getByRole("button", { name: SQUAT_SWAPS }));
+
+    // act
+    await user.click(
+      within(squat).getByRole("button", { name: /^Goblet squat/ }),
+    );
+
+    // assert
+    const detail = await screen.findByRole("dialog", { name: "Goblet squat" });
+    expect(
+      within(detail).getByRole("link", { name: "Edit in exercise library" }),
+    ).toHaveAttribute("href", `/coach/training/exercises/${GOBLET.id}`);
+  });
+
+  it.each([
+    ["a warm-up", HIP_SWITCH, MONDAY_OF_WEEK_1],
+    ["a cool-down", STRETCH, MONDAY_OF_WEEK_1],
+    ["a cardio segment", BIKE, WEDNESDAY_OF_WEEK_1],
+  ])(
+    "opens its detail from %s, reading archived",
+    async (_case, archived, address) => {
+      // arrange
+      const user = userEvent.setup();
+      await renderPage(programWithDays({ archived: [archived] }), address);
+
+      // act
+      await user.click(
+        within(openedDay()).getByRole("button", {
+          name: archived.name,
+          description: /^archived/,
+        }),
+      );
+
+      // assert
+      const detail = await screen.findByRole("dialog", {
+        name: archived.name,
+      });
+      expect(
+        within(detail).getByRole("heading", {
+          level: 2,
+          name: archived.name,
+        }),
+      ).toHaveAccessibleDescription("archived");
+      expect(within(detail).queryByRole("link")).toBeNull();
+    },
+  );
+
+  it("reads without archived and offers the library link again once restored, with the same sets and swaps", async () => {
+    // arrange
+    const user = userEvent.setup();
+    await renderPage(programWithDays({ archived: [SQUAT] }), MONDAY_OF_WEEK_1);
+    const archivedReading = readingOf(["Back squat"]);
+    cleanup();
+
+    // act
+    await renderPage(programWithDays(), MONDAY_OF_WEEK_1);
+    const restoredText = openedDay().textContent;
+    const restoredReading = readingOf(["Back squat"]);
+    await user.click(
+      within(openedDay()).getByRole("button", { name: "Back squat" }),
+    );
+
+    // assert
+    expect(restoredText).not.toContain("archived");
+    expect(restoredReading).toEqual(archivedReading);
+    const detail = await screen.findByRole("dialog", { name: "Back squat" });
+    expect(
+      within(detail).getByRole("heading", { level: 2, name: "Back squat" }),
+    ).not.toHaveAccessibleDescription();
+    expect(
+      within(detail).getByRole("link", { name: "Edit in exercise library" }),
+    ).toBeInTheDocument();
   });
 });
 
@@ -860,6 +1017,23 @@ function workingSets(name: string): string[][] {
   return setRows(screen.getByRole("table", { name: `Sets for ${name}` }))
     .filter(([mark]) => !mark.includes("Warm-up"))
     .map(([, ...values]) => values);
+}
+
+/** What an exercise reads beside its name: its targets, how it progresses and its sets. */
+function readingOf(names: readonly string[]) {
+  return names.map((name) => {
+    const article = exercise(name);
+
+    return {
+      targets: targets(article),
+      swaps: within(article).queryByRole("button", { name: /swaps? for/ })
+        ?.textContent,
+      rule: article.querySelector("p")?.textContent ?? null,
+      sets: setRows(
+        within(article).getByRole("table", { name: `Sets for ${name}` }),
+      ),
+    };
+  });
 }
 
 function progressionOf(detail: HTMLElement): string {
