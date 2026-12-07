@@ -185,4 +185,187 @@ describe("CardioPresets", () => {
     expect(first.id).not.toBe(second.id);
     expect(first.segments[0].id).not.toBe(second.segments[0].id);
   });
+
+  describe("sessionFor", () => {
+    it("builds intervals as a warm-up, eight hard rounds of thirty seconds and a cool-down", () => {
+      // arrange
+      const presets = presetsOver([
+        ROWER,
+        cardio("burpee", "Burpee", {
+          type: "resistance",
+          tags: ["Conditioning"],
+        }),
+      ]);
+
+      // act
+      const session = presets.sessionFor("hiit");
+
+      // assert
+      expect(session.name).toBe("Intervals");
+      expect(session.segments).toEqual([
+        {
+          id: expect.any(String),
+          kind: "steady",
+          exerciseId: "rower",
+          minutes: 5,
+          intensity: "easy",
+        },
+        {
+          id: expect.any(String),
+          kind: "rounds",
+          items: [
+            { id: expect.any(String), exerciseId: "rower", workSeconds: 30 },
+          ],
+          easySeconds: 90,
+          restBetweenRoundsSeconds: 0,
+          rounds: 8,
+          intensity: "hard",
+        },
+        {
+          id: expect.any(String),
+          kind: "steady",
+          exerciseId: "rower",
+          minutes: 5,
+          intensity: "easy",
+        },
+      ]);
+    });
+
+    it("gives intervals no item when she has no cardio or Conditioning exercise", () => {
+      // arrange
+      const presets = presetsOver([
+        cardio("squat", "Squat", { type: "resistance" }),
+      ]);
+
+      // act
+      const session = presets.sessionFor("hiit");
+
+      // assert
+      expect(session.segments[1]).toMatchObject({ kind: "rounds", items: [] });
+    });
+
+    it("builds the finisher on her first three Conditioning exercises", () => {
+      // arrange
+      const tagged = (id: string) =>
+        cardio(id, id, { type: "resistance", tags: ["Conditioning"] });
+      const presets = presetsOver([
+        tagged("a"),
+        tagged("b"),
+        tagged("c"),
+        tagged("d"),
+      ]);
+
+      // act
+      const session = presets.sessionFor("finisher");
+
+      // assert
+      expect(session.name).toBe("Finisher");
+      expect(session.segments).toEqual([
+        {
+          id: expect.any(String),
+          kind: "rounds",
+          items: [
+            { id: expect.any(String), exerciseId: "a", workSeconds: 30 },
+            { id: expect.any(String), exerciseId: "b", workSeconds: 30 },
+            { id: expect.any(String), exerciseId: "c", workSeconds: 30 },
+          ],
+          easySeconds: 0,
+          restBetweenRoundsSeconds: 60,
+          rounds: 3,
+          intensity: "hard",
+        },
+      ]);
+    });
+
+    it("gives the finisher the Conditioning exercises she has, and none when she has none", () => {
+      // arrange
+      const one = cardio("a", "A", {
+        type: "resistance",
+        tags: ["Conditioning"],
+      });
+      const none = presetsOver([]);
+
+      // act
+      const single = presetsOver([one]).sessionFor("finisher");
+      const empty = none.sessionFor("finisher");
+
+      // assert
+      expect(single.segments[0]).toMatchObject({
+        items: [{ exerciseId: "a" }],
+      });
+      expect(empty.segments[0]).toMatchObject({ items: [] });
+    });
+
+    it("never names an archived exercise", () => {
+      // arrange
+      const presets = presetsOver([
+        cardio("old", "Old walk", { archived: true }),
+        BIKE,
+      ]);
+
+      // act
+      const session = presets.sessionFor("liss");
+
+      // assert
+      expect(session.segments[0]).toMatchObject({ exerciseId: "bike" });
+    });
+
+    it("builds a new session with fresh ids for each call", () => {
+      // arrange
+      const presets = presetsOver([BIKE]);
+
+      // act
+      const first = presets.sessionFor("hiit");
+      const second = presets.sessionFor("hiit");
+
+      // assert
+      expect(first.id).not.toBe(second.id);
+      expect(first.segments[0].id).not.toBe(second.segments[0].id);
+    });
+
+    it("names each preset", () => {
+      // arrange
+      const presets = presetsOver([]);
+
+      // act
+      const names = CardioPresets.KINDS.map((kind) =>
+        CardioPresets.nameOf(kind),
+      );
+
+      // assert
+      expect(names).toEqual([
+        "Easy cardio",
+        "Moderate cardio",
+        "Intervals",
+        "Finisher",
+      ]);
+      expect(
+        CardioPresets.KINDS.map((kind) => presets.sessionFor(kind).name),
+      ).toEqual(names);
+    });
+  });
+
+  describe("defaultSteadyExerciseId", () => {
+    it("names the steady exercise a steady segment would take", () => {
+      // arrange
+      const presets = presetsOver([ROWER, TREADMILL]);
+
+      // act
+      const id = presets.defaultSteadyExerciseId();
+
+      // assert
+      expect(id).toBe("treadmill");
+    });
+
+    it("answers an empty id when she has no cardio exercise", () => {
+      // arrange
+      const presets = presetsOver([]);
+
+      // act
+      const id = presets.defaultSteadyExerciseId();
+
+      // assert
+      expect(id).toBe("");
+    });
+  });
 });

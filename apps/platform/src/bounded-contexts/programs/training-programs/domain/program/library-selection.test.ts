@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { LibraryExercise } from "./library-exercise";
-import { LibrarySelection } from "./library-selection";
+import { LibrarySelection, type LibraryOffer } from "./library-selection";
 import type { Block, ExerciseRow, Session } from "./program-content";
 
 function exercise(
@@ -274,6 +274,97 @@ describe("LibrarySelection offerFor", () => {
     expect(offered.muscles).toEqual(["Quadriceps"]);
     expect(offered.onlyHerEquipment).toBe(true);
     expect(offered.bodyweightOnly).toBe(false);
+  });
+});
+
+describe("LibrarySelection cardio offers", () => {
+  const CARDIO_SESSION = {
+    id: "cardio-1",
+    originId: "cardio-1",
+    name: "Easy cardio",
+    segments: [],
+  };
+  const block = {
+    sessions: [SESSION],
+    cardioSessions: [CARDIO_SESSION],
+  } as unknown as Block;
+
+  it("offers cardio exercises to a steady segment and cardio with Conditioning to an intervals segment", () => {
+    // act
+    const steady = LibrarySelection.offerFor(
+      { kind: "cardio-exercise", sessionId: "cardio-1", segmentId: "s1" },
+      { block, libraryExercises: LIBRARY },
+    );
+    const intervals = LibrarySelection.offerFor(
+      { kind: "rounds-item", sessionId: "cardio-1", segmentId: "r1" },
+      { block, libraryExercises: LIBRARY },
+    );
+
+    // assert
+    expect(steady).toEqual({ type: "cardio", patterns: [] });
+    expect(intervals).toEqual({
+      type: "cardio",
+      alsoTagged: "Conditioning",
+      patterns: [],
+    });
+  });
+
+  it("offers nothing for a cardio session that is not in the block", () => {
+    // act
+    const offer = LibrarySelection.offerFor(
+      { kind: "rounds-item", sessionId: "gone", segmentId: "r1" },
+      { block, libraryExercises: LIBRARY },
+    );
+
+    // assert
+    expect(offer).toBeNull();
+  });
+
+  it("lists a Conditioning exercise of another type for intervals while the panel is on Cardio", () => {
+    // arrange
+    const offer = LibrarySelection.offerFor(
+      { kind: "rounds-item", sessionId: "cardio-1", segmentId: "r1" },
+      { block, libraryExercises: LIBRARY },
+    )!;
+
+    // act
+    const offered = LibrarySelection.initial()
+      .withOnlyHerEquipmentToggled()
+      .forOffer(offer)
+      .offered(LIBRARY, []);
+
+    // assert
+    expect(names(offered)).toEqual(["Burpee", "Stationary bike"]);
+  });
+
+  it("takes a cardio exercise for a steady offer and refuses a Conditioning exercise of another type", () => {
+    // arrange
+    const steady: LibraryOffer = { type: "cardio", patterns: [] };
+
+    // act
+    const takes = [BIKE, BURPEE, BACK_SQUAT].map((item) =>
+      LibrarySelection.offerTakes(steady, item),
+    );
+
+    // assert
+    expect(takes).toEqual([true, false, false]);
+  });
+
+  it("takes a cardio exercise and a Conditioning exercise of another type for intervals, and refuses a lifting exercise without the tag", () => {
+    // arrange
+    const intervals: LibraryOffer = {
+      type: "cardio",
+      alsoTagged: "Conditioning",
+      patterns: [],
+    };
+
+    // act
+    const takes = [BIKE, BURPEE, BACK_SQUAT].map((item) =>
+      LibrarySelection.offerTakes(intervals, item),
+    );
+
+    // assert
+    expect(takes).toEqual([true, true, false]);
   });
 });
 
