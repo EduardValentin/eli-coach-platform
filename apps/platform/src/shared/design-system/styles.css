@@ -868,6 +868,7 @@
 
   .ui-phone-frame__status-dots {
     align-items: center;
+    margin-inline-start: auto;
     display: inline-flex;
     gap: 0.25rem;
   }

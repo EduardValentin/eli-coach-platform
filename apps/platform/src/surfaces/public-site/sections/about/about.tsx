@@ -1,8 +1,5 @@
 import type { WaitlistPresentation } from "~/bounded-contexts/sales/waitlist/ui/shared/waitlist-presentation";
-import {
-  SectionEyebrow,
-  buttonVariants,
-} from "~/shared/design-system/primitives";
+import { buttonVariants } from "~/shared/design-system/primitives";
 import { appUrl } from "~/shared/http/base-path";
 import { motion } from "motion/react";
 import { Link } from "react-router";
@@ -65,7 +62,6 @@ export function PublicAbout(props: PublicAboutProps) {
           viewport={ABOUT_VIEWPORT}
           whileInView={{ opacity: 1, y: 0 }}
         >
-          <SectionEyebrow>{ABOUT_COPY.eyebrow}</SectionEyebrow>
           <h2 className="mb-6 font-heading text-4xl font-medium text-text-primary md:text-5xl">
             {ABOUT_COPY.heading}
           </h2>

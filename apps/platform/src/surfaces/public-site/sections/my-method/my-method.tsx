@@ -4,7 +4,6 @@ import {
   useClientReducedMotionPreference,
   publicSectionRevealViewport,
 } from "~/shared/design-system/motion";
-import { SectionEyebrow } from "~/shared/design-system/primitives";
 import { motion } from "motion/react";
 import { useState } from "react";
 
@@ -33,11 +32,8 @@ function ProgressGraph() {
       whileInView={prefersReducedMotion ? undefined : { opacity: 1, y: 0 }}
     >
       <figcaption className="mb-5">
-        <p className="mb-1 text-micro font-bold tracking-section-eyebrow text-text-muted uppercase">
-          Progress, side by side
-        </p>
         <h3 className="font-heading text-public-my-method-figure-heading font-medium text-text-primary">
-          Faster results, fewer plateaus.
+          Less guesswork, more progress.
         </h3>
         <p className="sr-only">
           A line graph comparing two progress curves over six months. The solid
@@ -177,10 +173,11 @@ export function PublicMyMethod() {
   return (
     <section
       aria-label="Why progress is easier with support."
+      data-parity-root="MyMethod"
       className="overflow-hidden bg-surface-base py-20 lg:py-28"
     >
       <div className="mx-auto max-w-stage px-6 md:px-12 lg:px-24">
-        <div className="grid items-center gap-12 lg:grid-cols-2 lg:gap-20">
+        <div className="grid items-start gap-12 lg:grid-cols-2 lg:gap-20">
           <motion.div
             animate={prefersReducedMotion ? { opacity: 1, y: 0 } : undefined}
             className="motion-reduce:transform-none"
@@ -191,7 +188,6 @@ export function PublicMyMethod() {
               prefersReducedMotion ? undefined : { opacity: 1, y: 0 }
             }
           >
-            <SectionEyebrow>My method</SectionEyebrow>
             <h2 className="mb-8 font-heading text-3xl leading-tight font-medium text-text-primary md:text-4xl lg:text-5xl">
               Why progress is easier with support.
             </h2>

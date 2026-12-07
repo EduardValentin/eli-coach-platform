@@ -40,10 +40,10 @@ export default function HomeRoute() {
   return (
     <>
       <PublicHero botDetection={botDetection} waitlist={waitlist} />
-      <PublicAbout waitlist={waitlist} />
       <PublicPlatform />
       <PublicWorkouts />
       <PublicCycleNutrition />
+      <PublicAbout waitlist={waitlist} />
       <PublicMyMethod />
     </>
   );

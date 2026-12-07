@@ -18,4 +18,18 @@ describe('the footer call to action', () => {
     expect(within(landmark).getByRole('link', { name: 'Browse the free resources' })).toBeInTheDocument();
     expect(within(landmark).getByRole('link', { name: 'See coaching plans' })).toBeInTheDocument();
   });
+
+  it('points the visitor to the free guides in the closing paragraph', async () => {
+    // arrange
+    // act
+    renderPortalRoute('/', <Route path="/" element={<FooterCTA />} />);
+
+    // assert
+    const landmark = await screen.findByRole('region', { name: 'Start your next step' });
+    expect(
+      within(landmark).getByText(
+        "That's okay. Start with my free guides: workouts, habit tips, and simple nutrition advice, no card needed.",
+      ),
+    ).toBeInTheDocument();
+  });
 });

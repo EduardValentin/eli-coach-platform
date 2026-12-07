@@ -4,7 +4,6 @@ import {
   publicEase,
   publicSectionRevealViewport,
 } from "~/shared/design-system/motion";
-import { SectionEyebrow } from "~/shared/design-system/primitives";
 import { Calendar, Check, Utensils } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import type { ComponentType } from "react";
@@ -449,12 +448,12 @@ export function PublicPlatform() {
       <div className="mx-auto max-w-stage px-6 md:px-12 lg:px-24">
         <motion.div
           className="mx-auto mb-12 max-w-2xl text-center motion-reduce:transform-none lg:mb-16"
+          data-parity="platform-heading"
           initial={{ opacity: 0, y: 16 }}
           transition={{ duration: 0.6, ease: publicEase }}
           viewport={publicSectionRevealViewport}
           whileInView={{ opacity: 1, y: 0 }}
         >
-          <SectionEyebrow>Your fitness, in one app</SectionEyebrow>
           <h2
             className="font-heading text-3xl leading-tight font-medium text-text-primary md:text-4xl lg:text-5xl"
             id={headingId}

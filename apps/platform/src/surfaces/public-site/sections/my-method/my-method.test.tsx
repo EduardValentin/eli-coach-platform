@@ -35,7 +35,7 @@ describe("PublicMyMethod", () => {
       name: "Why progress is easier with support.",
     });
 
-    expect(within(section).getByText("My method")).toBeInTheDocument();
+    expect(within(section).queryByText("My method")).not.toBeInTheDocument();
     expect(
       within(section).getByRole("heading", {
         level: 2,
@@ -82,12 +82,12 @@ describe("PublicMyMethod", () => {
     const figure = screen.getByRole("figure");
 
     expect(
-      within(figure).getByText("Progress, side by side"),
-    ).toBeInTheDocument();
+      within(figure).queryByText("Progress, side by side"),
+    ).not.toBeInTheDocument();
     expect(
       within(figure).getByRole("heading", {
         level: 3,
-        name: "Faster results, fewer plateaus.",
+        name: "Less guesswork, more progress.",
       }),
     ).toBeInTheDocument();
     expect(

@@ -3,7 +3,6 @@ import { motion } from 'motion/react';
 import { Button } from './ui/button';
 import { InstagramWidget } from './InstagramWidget';
 import { useAppState } from '../context/AppContext';
-import { SectionEyebrow } from './SectionEyebrow';
 import { ELI_PORTRAIT_LARGE } from '../utils/eliPortrait';
 
 export function About() {
@@ -39,7 +38,6 @@ export function About() {
           viewport={{ once: true }}
           transition={{ duration: 0.6, delay: 0.2 }}
         >
-          <SectionEyebrow>Strength & nutrition for women</SectionEyebrow>
           <h2 className="text-4xl md:text-5xl font-serif font-medium text-foreground mb-6">
             Meet Eli, your coach
           </h2>

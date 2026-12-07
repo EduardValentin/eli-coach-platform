@@ -11,7 +11,6 @@ import {
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { PhoneFrame } from './PhoneFrame';
-import { SectionEyebrow } from './SectionEyebrow';
 
 type CloudId = 'workouts' | 'nutrition' | 'chat' | 'cycle';
 
@@ -481,9 +480,9 @@ export function Platform() {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, margin: '-80px' }}
           transition={{ duration: 0.6, ease: [0.25, 0.1, 0.25, 1] }}
+          data-parity="platform-heading"
           className="max-w-2xl mx-auto text-center mb-12 lg:mb-16 motion-reduce:transform-none"
         >
-          <SectionEyebrow>Your fitness, in one app</SectionEyebrow>
           <h2
             id={headingId}
             className="text-3xl md:text-4xl lg:text-5xl font-serif font-medium text-foreground leading-tight"

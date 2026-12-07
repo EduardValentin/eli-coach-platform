@@ -171,8 +171,8 @@ function FooterNormalContent() {
         Not ready for 1-on-1 coaching?
       </h2>
       <p className={footerCtaParagraphClassName}>
-        That's okay. Start feeling better today — free workout challenges,
-        recipes, and e-books, no card needed.
+        That's okay. Start with my free guides: workouts, habit tips, and simple
+        nutrition advice, no card needed.
       </p>
       <FooterActionsReveal className="flex flex-col items-center justify-center gap-4 sm:flex-row">
         <RouterLink

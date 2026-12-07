@@ -163,8 +163,9 @@ describe("InstagramStoryWidget", () => {
     renderStoryWidget();
 
     // assert
-    const instagramLink = screen.getByRole("link", { name: "eli.fitness" });
+    const instagramLink = screen.getByRole("link", { name: "elilungu_" });
 
+    expect(screen.queryByText(/^\d{1,2}:\d{2}$/)).not.toBeInTheDocument();
     expect(screen.getByLabelText("Story 1 of 3")).toBeInTheDocument();
     expect(screen.getByText("Send message…")).toBeInTheDocument();
     expect(instagramLink).toHaveAttribute(

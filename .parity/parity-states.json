@@ -7943,5 +7943,15 @@
         "waitFor": "role=alertdialog"
       }
     ]
-  }
+  },
+  "platform-in-view": [
+    {
+      "hover": "[data-parity=\"platform-heading\"] h2"
+    }
+  ],
+  "my-method-in-view": [
+    {
+      "hover": "[data-parity-root=\"MyMethod\"] h2"
+    }
+  ]
 }

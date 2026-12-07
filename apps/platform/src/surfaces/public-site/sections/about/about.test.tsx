@@ -74,6 +74,9 @@ describe("PublicAbout", () => {
     expect(
       screen.getAllByRole("heading", { level: 2, name: /\S/ }),
     ).toHaveLength(1);
+    expect(
+      screen.queryByText("Strength & nutrition for women"),
+    ).not.toBeInTheDocument();
     expect(screen.getAllByRole("img", { name: /\S/ })).toHaveLength(1);
     const credentials = screen.getByRole("list", { name: /\S/ });
 

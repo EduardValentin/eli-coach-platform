@@ -4,6 +4,7 @@ interface PhoneFrameProps {
   children: ReactNode;
   statusBarVariant?: 'light' | 'dark';
   time?: string;
+  clock?: 'shown' | 'hidden';
   className?: string;
   'aria-label'?: string;
 }
@@ -12,6 +13,7 @@ export function PhoneFrame({
   children,
   statusBarVariant = 'dark',
   time = '9:41',
+  clock = 'shown',
   className = '',
   'aria-label': ariaLabel,
 }: PhoneFrameProps) {
@@ -35,8 +37,8 @@ export function PhoneFrame({
         aria-hidden="true"
         className={`absolute top-0 left-0 right-0 h-10 flex items-center justify-between px-6 pt-2.5 text-micro font-semibold z-20 tabular-nums pointer-events-none ${textClass}`}
       >
-        <span>{time}</span>
-        <span className="flex items-center gap-1">
+        {clock === 'shown' && <span>{time}</span>}
+        <span className="flex items-center gap-1 ml-auto">
           <span data-parity="phone-frame-status-dot-1" className={`block w-1 h-1 rounded-full ${dotClass}`} />
           <span data-parity="phone-frame-status-dot-2" className={`block w-1 h-1 rounded-full ${dotClass}`} />
           <span data-parity="phone-frame-status-dot-3" className={`block w-1 h-1 rounded-full ${dotClass}`} />

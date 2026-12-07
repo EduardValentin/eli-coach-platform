@@ -14,7 +14,6 @@ export const ABOUT_COPY = {
     "My goal is to give you the tools, structure, and support to build a healthier relationship with food, feel more connected to your body, and make progress in a way that feels realistic, flexible, and sustainable.",
     "I create training and nutrition plans around your goals, your menstrual cycle, your energy levels, and what your week actually looks like.",
   ],
-  eyebrow: "Strength & nutrition for women",
   heading: "Meet Eli, your coach",
   normalClosing:
     "Ready to start? Book a free 30-minute call and let's see if we're a fit.",

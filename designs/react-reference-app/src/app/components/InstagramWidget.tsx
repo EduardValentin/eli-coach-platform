@@ -129,6 +129,7 @@ export function InstagramWidget() {
 
   return (
     <PhoneFrame
+      clock="hidden"
       aria-label="Instagram story preview"
       statusBarVariant="light"
       className="w-full max-w-[280px] lg:max-w-[340px] aspect-[9/16] shrink-0 mx-auto lg:mx-0"
@@ -197,7 +198,7 @@ export function InstagramWidget() {
             onClick={(event) => event.stopPropagation()}
             className="pointer-events-auto text-white text-sm font-medium"
           >
-            eli.fitness
+            elilungu_
           </a>
           <span className="text-surface-inverted-foreground text-xs ml-1">4h</span>
         </div>

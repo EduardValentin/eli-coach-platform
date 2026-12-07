@@ -127,6 +127,19 @@ describe("PublicFooterCta", () => {
     ).toEqual(["/store", "/pricing", "/privacy", "/terms"]);
   });
 
+  it("points to the free guides in normal mode", () => {
+    // arrange
+    // act
+    renderFooterCta({ availability: "available", enabled: false });
+
+    // assert
+    expect(
+      screen.getByText(
+        "That's okay. Start with my free guides: workouts, habit tips, and simple nutrition advice, no card needed.",
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("renders the legal navigation inside the footer call to action", () => {
     // arrange
     // act

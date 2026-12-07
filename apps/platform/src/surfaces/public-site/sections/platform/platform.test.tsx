@@ -36,7 +36,9 @@ describe("PublicPlatform", () => {
     renderPlatform();
 
     // assert
-    expect(screen.getByText("Your fitness, in one app")).toBeInTheDocument();
+    expect(
+      screen.queryByText("Your fitness, in one app"),
+    ).not.toBeInTheDocument();
     expect(
       screen.getByRole("heading", {
         level: 2,

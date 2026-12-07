@@ -1,6 +1,5 @@
 import { useId, useState } from 'react';
 import { motion } from 'motion/react';
-import { SectionEyebrow } from './SectionEyebrow';
 
 const PILLARS = [
   'You’ll learn how your body works, so your training makes sense.',
@@ -29,14 +28,11 @@ function ProgressGraph() {
       aria-describedby={descId}
     >
       <figcaption className="mb-5">
-        <p className="text-micro uppercase tracking-section-eyebrow text-muted-foreground font-bold mb-1">
-          Progress, side by side
-        </p>
         <h3
           id={titleId}
           className="text-public-my-method-figure-heading font-serif font-medium text-foreground"
         >
-          Faster results, fewer plateaus.
+          Less guesswork, more progress.
         </h3>
         <p id={descId} className="sr-only">
           A line graph comparing two progress curves over six months. The
@@ -119,11 +115,12 @@ export function MyMethod() {
 
   return (
     <section
+      data-parity-root="MyMethod"
       aria-labelledby={headingId}
       className="py-20 lg:py-28 bg-background overflow-hidden"
     >
       <div className="max-w-[1440px] mx-auto px-6 md:px-12 lg:px-24">
-        <div className="grid lg:grid-cols-2 gap-12 lg:gap-20 items-center">
+        <div className="grid lg:grid-cols-2 gap-12 lg:gap-20 items-start">
           <motion.div
             initial={{ opacity: 0, y: 24 }}
             whileInView={{ opacity: 1, y: 0 }}
@@ -131,7 +128,6 @@ export function MyMethod() {
             transition={{ duration: 0.6, ease: [0.25, 0.1, 0.25, 1] }}
             className="motion-reduce:transform-none"
           >
-            <SectionEyebrow>My method</SectionEyebrow>
             <h2
               id={headingId}
               className="text-3xl md:text-4xl lg:text-5xl font-serif font-medium text-foreground mb-8 leading-tight"

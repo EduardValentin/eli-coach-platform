@@ -2,10 +2,14 @@
 
 import "@testing-library/jest-dom/vitest";
 
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
 
 import { PhoneFrame } from "./phone-frame";
+
+afterEach(() => {
+  cleanup();
+});
 
 describe("PhoneFrame", () => {
   it("renders reusable phone chrome around children", () => {
@@ -36,5 +40,31 @@ describe("PhoneFrame", () => {
       container.querySelector(".ui-phone-frame__status-bar"),
     ).toHaveAttribute("aria-hidden", "true");
     expect(screen.getByText("10:08")).toBeInTheDocument();
+  });
+
+  it("shows the time by default", () => {
+    // arrange
+    // act
+    render(<PhoneFrame aria-label="Story preview" time="10:08" />);
+
+    // assert
+    expect(screen.getByText("10:08")).toBeInTheDocument();
+  });
+
+  it("drops the time but keeps the notch and the three status dots when the clock is hidden", () => {
+    // arrange
+    // act
+    const { container } = render(
+      <PhoneFrame aria-label="Story preview" clock="hidden" time="10:08" />,
+    );
+
+    // assert
+    expect(screen.queryByText("10:08")).not.toBeInTheDocument();
+    expect(
+      container.querySelector(".ui-phone-frame__notch"),
+    ).toBeInTheDocument();
+    expect(
+      container.querySelectorAll(".ui-phone-frame__status-dot"),
+    ).toHaveLength(3);
   });
 });
