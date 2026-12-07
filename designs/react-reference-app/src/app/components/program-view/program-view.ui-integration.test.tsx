@@ -1,8 +1,9 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { addDays } from 'date-fns';
-import { MemoryRouter } from 'react-router';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { flushSync } from 'react-dom';
+import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { currentBlockOf, seededProgramView } from '../../../test/programFixtures';
 import type { Exercise } from '../../context/TrainingContext';
 import type { Block, ProgramVersion, Weekday } from '../../domain/program';
@@ -11,7 +12,7 @@ import { SAMPLE_EXERCISES } from '../../services/exerciseSamples';
 import { ProgramViewer } from './ProgramViewer';
 import { ClientProgramView } from '../client-portal/ClientProgramView';
 import { dailyStepsText, type ProgramView } from './programView';
-import { useLocalWeekSelection } from './weekSelection';
+import { useLocalWeekSelection, useUrlWeekSelection, type WeekSelection } from './weekSelection';
 
 const DAY_ONE = new Date(2026, 8, 16);
 const TODAY = new Date(2026, 8, 22);
@@ -60,8 +61,7 @@ function restingOn(view: ProgramView, weekdays: readonly Weekday[]): ProgramView
   return withFirstBlock(view, block => ({ ...block, calendar: { ...block.calendar, ...Object.fromEntries(weekdays.map(weekday => [weekday, { kind: 'rest' }])) } }));
 }
 
-function Viewer({ view }: { view: ProgramView }) {
-  const selection = useLocalWeekSelection();
+function SelectedWeekViewer({ view, selection }: { view: ProgramView; selection: WeekSelection }) {
   return (
     <ProgramViewer
       view={view}
@@ -73,6 +73,34 @@ function Viewer({ view }: { view: ProgramView }) {
       versionAction={version => <a href={`/document/${version.number}`}>{`Download PDF, version ${version.number}`}</a>}
       unwrittenDescription={block => `${block.name} is not written.`}
     />
+  );
+}
+
+function Viewer({ view }: { view: ProgramView }) {
+  return <SelectedWeekViewer view={view} selection={useLocalWeekSelection()} />;
+}
+
+function AddressViewer({ view }: { view: ProgramView }) {
+  return <SelectedWeekViewer view={view} selection={useUrlWeekSelection()} />;
+}
+
+// Node's Request rejects jsdom's AbortSignal; these routes load nothing, so their navigations need no signal.
+class RequestWithoutSignal extends Request {
+  constructor(input: RequestInfo | URL, init?: RequestInit) {
+    super(input, { ...init, signal: undefined });
+  }
+}
+
+function renderViewerAtAddress(view: ProgramView, address: string) {
+  const router = createMemoryRouter([{ path: '/', element: <AddressViewer view={view} /> }], { initialEntries: [address] });
+  // What `RouterProvider` from 'react-router/dom' renders; vitest loads that entry against a second copy of react-router.
+  return render(
+    <RouterProvider
+      router={router}
+      flushSync={update => {
+        flushSync(update);
+      }}
+    />,
   );
 }
 
@@ -339,6 +367,54 @@ describe('ProgramViewer week', () => {
       // assert
       expect(weekHeading(LAST_WEEK)).toHaveFocus();
       expect(screen.getByRole('button', { name: 'Next week' })).toBeDisabled();
+    });
+
+    describe('when the week is kept in the address', () => {
+      const NodeRequest = globalThis.Request;
+      beforeAll(() => vi.stubGlobal('Request', RequestWithoutSignal));
+      afterAll(() => vi.stubGlobal('Request', NodeRequest));
+
+      it('stays on the arrow between two written weeks', async () => {
+        // arrange
+        const user = userEvent.setup();
+        renderViewerAtAddress(viewAt(TODAY), '/');
+        screen.getByRole('button', { name: 'Next week' }).focus();
+
+        // act
+        await user.keyboard('{Enter}');
+
+        // assert
+        expect(weekHeading(2)).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Next week' })).toHaveFocus();
+      });
+
+      it('moves to the week heading when the next week is in a block that is not written', async () => {
+        // arrange
+        const user = userEvent.setup();
+        renderViewerAtAddress(withLastBlockUnwritten(viewAt(addDays(TODAY, 63))), '/');
+        expect(weekHeading(10)).toBeInTheDocument();
+        screen.getByRole('button', { name: 'Next week' }).focus();
+
+        // act
+        await user.keyboard('{Enter}');
+
+        // assert
+        expect(weekHeading(LAST_WEEK)).toHaveFocus();
+      });
+
+      it('moves to the week heading when Previous week turns off at week 1', async () => {
+        // arrange
+        const user = userEvent.setup();
+        renderViewerAtAddress(viewAt(TODAY), '/?week=2');
+        expect(weekHeading(2)).toBeInTheDocument();
+
+        // act
+        await user.click(screen.getByRole('button', { name: 'Previous week' }));
+
+        // assert
+        expect(weekHeading(1)).toHaveFocus();
+        expect(screen.getByRole('button', { name: 'Previous week' })).toBeDisabled();
+      });
     });
   });
 
