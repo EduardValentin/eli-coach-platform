@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  useFetchers,
   useLocation,
+  useRevalidator,
   useSearchParams,
+  type Fetcher,
   type NavigateOptions,
 } from "react-router";
 
@@ -28,11 +31,17 @@ export type SearchParamsWriter = {
  * itself, because an interrupted navigation can settle on the search it started
  * from — leaving a pending value answering for a URL nobody reached, and
  * swallowing every later attempt to make that same choice.
+ *
+ * A choice made while a submission's answer is still being read in cancels
+ * that reading: the router trusts the choice's navigation to read every page
+ * again, but a page that skips reading on its own listing parameters does not.
+ * Such a choice reads the page again once every submission has settled.
  */
 export function useSearchParamsWriter(): SearchParamsWriter {
   const [searchParams, setSearchParams] = useSearchParams();
   const location = useLocation();
   const pendingSearch = useRef<string | null>(null);
+  const noteRevision = useReadingOwedToSubmissions();
 
   useEffect(() => {
     pendingSearch.current = null;
@@ -50,9 +59,10 @@ export function useSearchParamsWriter(): SearchParamsWriter {
       }
 
       pendingSearch.current = nextParams.toString();
+      noteRevision();
       setSearchParams(nextParams, options);
     },
-    [searchParams, setSearchParams],
+    [noteRevision, searchParams, setSearchParams],
   );
 
   const writeSearchParams = useCallback(
@@ -71,6 +81,33 @@ export function useSearchParamsWriter(): SearchParamsWriter {
   );
 
   return { replaceSearchParams, searchParams, writeSearchParams };
+}
+
+function useReadingOwedToSubmissions(): () => void {
+  const hasUnsettledSubmission = useFetchers().some(isUnsettledSubmission);
+  const { revalidate } = useRevalidator();
+  const owesReading = useRef(false);
+
+  useEffect(() => {
+    if (owesReading.current && !hasUnsettledSubmission) {
+      owesReading.current = false;
+      void revalidate();
+    }
+  }, [hasUnsettledSubmission, revalidate]);
+
+  return useCallback(() => {
+    if (hasUnsettledSubmission) {
+      owesReading.current = true;
+    }
+  }, [hasUnsettledSubmission]);
+}
+
+function isUnsettledSubmission(fetcher: Fetcher): boolean {
+  return (
+    fetcher.state !== "idle" &&
+    fetcher.formMethod !== undefined &&
+    fetcher.formMethod.toUpperCase() !== "GET"
+  );
 }
 
 export type TypedSearchText = {
