@@ -453,13 +453,13 @@ describe('DevToggle waitlist spots left', () => {
     // assert
     expect(screen.getByRole('combobox', { name: 'Spots left' })).toHaveTextContent('3 of 10');
     expect(screen.getByRole('combobox', { name: 'Availability' })).toHaveTextContent('Available');
-    expect(new URLSearchParams(window.location.search).get('spots')).toBe('3');
+    expect(new URLSearchParams(window.location.search).get('places')).toBe('3');
   });
 
   it('shows limited availability when two or fewer spots are left', async () => {
     // arrange
     const user = userEvent.setup();
-    renderDevToggle('?waitlist=1&spots=1');
+    renderDevToggle('?waitlist=1&places=1');
     await openDevSettings();
 
     // act

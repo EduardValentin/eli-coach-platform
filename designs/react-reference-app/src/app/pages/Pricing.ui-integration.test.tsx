@@ -28,9 +28,9 @@ function renderPricing(search: string) {
 describe('the pricing page waitlist label and counter', () => {
   it.each([
     ['?waitlist=1', '10 of 10 spots left'],
-    ['?waitlist=1&spots=3', '3 of 10 spots left'],
-    ['?waitlist=1&spots=2', '2 of 10 spots left'],
-    ['?waitlist=1&spots=1', '1 of 10 spots left'],
+    ['?waitlist=1&places=3', '3 of 10 spots left'],
+    ['?waitlist=1&places=2', '2 of 10 spots left'],
+    ['?waitlist=1&places=1', '1 of 10 spots left'],
   ])('names the total and the spots left for %s', (search, counter) => {
     // arrange
     // act
@@ -58,7 +58,7 @@ describe('the pricing page waitlist label and counter', () => {
   it('keeps the counter unchanged after the visitor joins', async () => {
     // arrange
     const user = userEvent.setup();
-    renderPricing('?waitlist=1&spots=3');
+    renderPricing('?waitlist=1&places=3');
     const emailInput = screen.getByRole('textbox', { name: /\S/ });
     await user.type(emailInput, 'eli@example.com');
 

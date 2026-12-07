@@ -3,7 +3,7 @@ import { BundleSelector } from '../components/BundleSelector';
 import { Link } from 'react-router';
 import { ArrowRight } from 'lucide-react';
 import {
-  PROTOTYPE_WAITLIST_REDUCED_PRICE_PLACES,
+  PROTOTYPE_REDUCED_PRICING_PLACES_TOTAL,
   useAppState,
 } from '../context/AppContext';
 import { WaitlistEmailForm } from '../components/waitlist/WaitlistEmailForm';
@@ -15,10 +15,10 @@ import { cardVariants } from '../components/ui/card';
 
 export function Pricing() {
   const { appState } = useAppState();
-  const spotsLeft = appState.waitlistSpotsLeft;
+  const placesRemaining = appState.waitlistReducedPricingPlacesRemaining;
   const reducedPricingPlaces =
-    appState.isWaitlistMode && spotsLeft !== null && spotsLeft > 0
-      ? { remaining: spotsLeft, total: PROTOTYPE_WAITLIST_REDUCED_PRICE_PLACES }
+    appState.isWaitlistMode && placesRemaining !== null && placesRemaining > 0
+      ? { remaining: placesRemaining, total: PROTOTYPE_REDUCED_PRICING_PLACES_TOTAL }
       : null;
   const showsWaitlistPricing = reducedPricingPlaces !== null;
   const usesNeutralWaitlistCopy =

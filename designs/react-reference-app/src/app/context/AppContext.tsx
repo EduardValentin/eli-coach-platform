@@ -118,39 +118,39 @@ export type PrototypeWaitlistAvailability =
   | 'closed'
   | null;
 
-export const PROTOTYPE_WAITLIST_REDUCED_PRICE_PLACES = 10;
+export const PROTOTYPE_REDUCED_PRICING_PLACES_TOTAL = 10;
 
 // Null when the waitlist cannot be read, so the qualitative availability is
 // always derived from this one value and can never contradict the counter.
-export type PrototypeWaitlistSpotsLeft = number | null;
+export type PrototypeReducedPricingPlacesRemaining = number | null;
 
 export function waitlistAvailabilityFor(
-  spotsLeft: PrototypeWaitlistSpotsLeft,
+  placesRemaining: PrototypeReducedPricingPlacesRemaining,
 ): PrototypeWaitlistAvailability {
-  if (spotsLeft === null) {
+  if (placesRemaining === null) {
     return null;
   }
 
-  if (spotsLeft === 0) {
+  if (placesRemaining === 0) {
     return 'closed';
   }
 
-  return spotsLeft / PROTOTYPE_WAITLIST_REDUCED_PRICE_PLACES <= 0.2
+  return placesRemaining / PROTOTYPE_REDUCED_PRICING_PLACES_TOTAL <= 0.2
     ? 'limited'
     : 'available';
 }
 
-const WAITLIST_SPOTS_LEFT_BY_AVAILABILITY = {
-  available: PROTOTYPE_WAITLIST_REDUCED_PRICE_PLACES,
+const REDUCED_PRICING_PLACES_REMAINING_BY_AVAILABILITY = {
+  available: PROTOTYPE_REDUCED_PRICING_PLACES_TOTAL,
   limited: 2,
   closed: 0,
   unavailable: null,
-} as const satisfies Record<string, PrototypeWaitlistSpotsLeft>;
+} as const satisfies Record<string, PrototypeReducedPricingPlacesRemaining>;
 
-export function waitlistSpotsLeftFor(
+export function reducedPricingPlacesRemainingFor(
   availability: PrototypeWaitlistAvailability,
-): PrototypeWaitlistSpotsLeft {
-  return WAITLIST_SPOTS_LEFT_BY_AVAILABILITY[availability ?? 'unavailable'];
+): PrototypeReducedPricingPlacesRemaining {
+  return REDUCED_PRICING_PLACES_REMAINING_BY_AVAILABILITY[availability ?? 'unavailable'];
 }
 
 // One session covers both "is anyone signed in" and "as whom". The roles are
@@ -181,7 +181,7 @@ type AppState = {
   isComingSoonMode: boolean;
   nutritionBlockCompleted: boolean;
   nutritionPreferenceConflict: boolean;
-  waitlistSpotsLeft: PrototypeWaitlistSpotsLeft;
+  waitlistReducedPricingPlacesRemaining: PrototypeReducedPricingPlacesRemaining;
   isStoreCatalogEmpty: boolean;
   storeCheckoutOutcome: PrototypeStoreCheckoutOutcome;
   storePaidCheckoutOutcome: PrototypeStorePaidCheckoutOutcome;
@@ -259,7 +259,7 @@ const defaultState: AppState = {
   isComingSoonMode: false,
   nutritionBlockCompleted: false,
   nutritionPreferenceConflict: false,
-  waitlistSpotsLeft: PROTOTYPE_WAITLIST_REDUCED_PRICE_PLACES,
+  waitlistReducedPricingPlacesRemaining: PROTOTYPE_REDUCED_PRICING_PLACES_TOTAL,
   isStoreCatalogEmpty: false,
   storeCheckoutOutcome: 'success',
   storePaidCheckoutOutcome: 'paid-success',
@@ -406,7 +406,7 @@ function parseDevParamsFromURL(): AppState {
   if (state.prototypeMode === 'post-mvp' && params.has('npref')) {
     state.nutritionPreferenceConflict = params.get('npref') === '1';
   }
-  state.waitlistSpotsLeft = parseWaitlistSpotsLeft(params);
+  state.waitlistReducedPricingPlacesRemaining = parseReducedPricingPlacesRemaining(params);
   if (params.has('storeempty')) {
     state.isStoreCatalogEmpty = params.get('storeempty') === '1';
   }
@@ -733,26 +733,26 @@ function parseDevParamsFromURL(): AppState {
   return state;
 }
 
-function parseWaitlistSpotsLeft(
+function parseReducedPricingPlacesRemaining(
   params: URLSearchParams,
-): PrototypeWaitlistSpotsLeft {
-  const spots = params.get('spots');
+): PrototypeReducedPricingPlacesRemaining {
+  const places = params.get('places');
   if (
-    spots !== null &&
-    /^\d+$/.test(spots) &&
-    Number(spots) <= PROTOTYPE_WAITLIST_REDUCED_PRICE_PLACES
+    places !== null &&
+    /^\d+$/.test(places) &&
+    Number(places) <= PROTOTYPE_REDUCED_PRICING_PLACES_TOTAL
   ) {
-    return Number(spots);
+    return Number(places);
   }
 
   const availability = params.get('availability');
-  if (availability !== null && Object.hasOwn(WAITLIST_SPOTS_LEFT_BY_AVAILABILITY, availability)) {
-    return WAITLIST_SPOTS_LEFT_BY_AVAILABILITY[
-      availability as keyof typeof WAITLIST_SPOTS_LEFT_BY_AVAILABILITY
+  if (availability !== null && Object.hasOwn(REDUCED_PRICING_PLACES_REMAINING_BY_AVAILABILITY, availability)) {
+    return REDUCED_PRICING_PLACES_REMAINING_BY_AVAILABILITY[
+      availability as keyof typeof REDUCED_PRICING_PLACES_REMAINING_BY_AVAILABILITY
     ];
   }
 
-  return defaultState.waitlistSpotsLeft;
+  return defaultState.waitlistReducedPricingPlacesRemaining;
 }
 
 const AppContext = createContext<AppContextType | null>(null);
@@ -762,7 +762,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const appState = useMemo(
     () => ({
       ...settings,
-      waitlistAvailability: waitlistAvailabilityFor(settings.waitlistSpotsLeft),
+      waitlistAvailability: waitlistAvailabilityFor(settings.waitlistReducedPricingPlacesRemaining),
     }),
     [settings],
   );
@@ -784,7 +784,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     url.searchParams.delete('nblock');
     url.searchParams.delete('npref');
     url.searchParams.delete('availability');
-    url.searchParams.delete('spots');
+    url.searchParams.delete('places');
     url.searchParams.delete('storeempty');
     url.searchParams.delete('checkout');
     url.searchParams.delete('paidcheckout');
@@ -861,12 +861,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (appState.prototypeMode === 'post-mvp' && appState.nutritionPreferenceConflict) {
       url.searchParams.set('npref', '1');
     }
-    if (appState.waitlistSpotsLeft === null) {
+    if (appState.waitlistReducedPricingPlacesRemaining === null) {
       url.searchParams.set('availability', 'unavailable');
-    } else if (appState.waitlistSpotsLeft === 0) {
+    } else if (appState.waitlistReducedPricingPlacesRemaining === 0) {
       url.searchParams.set('availability', 'closed');
-    } else if (appState.waitlistSpotsLeft !== defaultState.waitlistSpotsLeft) {
-      url.searchParams.set('spots', String(appState.waitlistSpotsLeft));
+    } else if (appState.waitlistReducedPricingPlacesRemaining !== defaultState.waitlistReducedPricingPlacesRemaining) {
+      url.searchParams.set('places', String(appState.waitlistReducedPricingPlacesRemaining));
     }
     if (appState.isStoreCatalogEmpty) url.searchParams.set('storeempty', '1');
     if (appState.storeCheckoutOutcome !== 'success') {
