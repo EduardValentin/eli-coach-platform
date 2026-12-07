@@ -1,6 +1,7 @@
 import {
   BLOCK_TYPE_LABELS,
   BlockFilling,
+  CardioTiming,
   ProgramProgression,
   SessionTiming,
   WEEKDAY_LABELS,
@@ -240,7 +241,7 @@ export function dayLengthOf(plan: DayPlan): DayLength | null {
     };
   }
   if (plan.kind === "rest" || plan.cardio.segments.length === 0) return null;
-  const minutes = `${SessionTiming.cardioMinutes(plan.cardio)} min`;
+  const minutes = `${CardioTiming.sessionMinutes(plan.cardio)} min`;
 
   return { shown: minutes, spoken: minutes };
 }

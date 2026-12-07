@@ -377,7 +377,9 @@ describe("StartProgramUseCase", () => {
     const [block] = program.toSnapshot().versions[0].content.plan.blocks;
     expect(
       block.cardioSessions.flatMap((cardio) =>
-        cardio.segments.map((segment) => segment.exerciseId),
+        cardio.segments.flatMap((segment) =>
+          segment.kind === "steady" ? [segment.exerciseId] : [],
+        ),
       ),
     ).toEqual(["bike", "bike"]);
   });
@@ -448,7 +450,9 @@ describe("StartProgramUseCase", () => {
     ]);
     expect(
       block.cardioSessions.flatMap((cardio) =>
-        cardio.segments.map((segment) => segment.exerciseId),
+        cardio.segments.flatMap((segment) =>
+          segment.kind === "steady" ? [segment.exerciseId] : [],
+        ),
       ),
     ).toEqual(["", ""]);
   });

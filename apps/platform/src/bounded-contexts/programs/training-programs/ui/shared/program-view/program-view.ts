@@ -1,5 +1,6 @@
 import type {
   LibraryExercise,
+  RoundsItem,
   SetSpec,
   SetTargets,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
@@ -19,6 +20,12 @@ const SECONDS_PER_MINUTE = 60;
 
 export function counted(count: number, noun: string): string {
   return `${count} ${noun}${count === 1 ? "" : "s"}`;
+}
+
+export function roundsItemAmount(item: RoundsItem): string {
+  return item.workSeconds === undefined
+    ? `${item.reps ?? 0} reps`
+    : `${item.workSeconds} s`;
 }
 
 export function nonEmptyLines(text: string): string[] {

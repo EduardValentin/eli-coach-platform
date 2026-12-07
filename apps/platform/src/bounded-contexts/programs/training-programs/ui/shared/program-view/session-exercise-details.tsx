@@ -1,8 +1,11 @@
 import {
+  CardioTiming,
   SessionEditing,
-  type CardioSegment,
   type CoolDownItem,
   type LibraryExercise,
+  type RoundsItem,
+  type RoundsSegment,
+  type SteadySegment,
   type WarmUpItem,
   type WeekRow,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
@@ -15,6 +18,7 @@ import {
   formatRange,
   perSideUnit,
   repsSuffix,
+  roundsItemAmount,
 } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/program-view";
 import type { RoutineAmountText } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/routine-list";
 import { rowTargets } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/targets";
@@ -122,12 +126,32 @@ export function coolDownExerciseDetail(
 }
 
 export function steadyExerciseDetail(
-  segment: CardioSegment,
+  segment: SteadySegment,
   exercise: LibraryExercise | undefined,
 ): ExerciseDetailContent | null {
   return exerciseDetailOf(exercise, {
     targets: [
-      { term: "Duration", value: `${segment.minutes} min` },
+      {
+        term: "Duration",
+        value: `${CardioTiming.segmentMinutes(segment)} min`,
+      },
+      {
+        term: "Intensity",
+        value: <IntensityValue intensity={segment.intensity} />,
+      },
+    ],
+  });
+}
+
+export function roundsItemExerciseDetail(
+  segment: RoundsSegment,
+  item: RoundsItem,
+  exercise: LibraryExercise | undefined,
+): ExerciseDetailContent | null {
+  return exerciseDetailOf(exercise, {
+    targets: [
+      { term: "Work", value: roundsItemAmount(item) },
+      { term: "Rounds", value: segment.rounds },
       {
         term: "Intensity",
         value: <IntensityValue intensity={segment.intensity} />,

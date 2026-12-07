@@ -65,6 +65,9 @@ export {
   type CardioIntensity,
   type CardioSegment,
   type CardioSession,
+  type RoundsItem,
+  type RoundsSegment,
+  type SteadySegment,
   type CoolDownItem,
   type ExerciseRow,
   type ProgramContent,
@@ -128,6 +131,7 @@ export {
   type Placement,
   type SlotUnit,
 } from "./session-editing";
+export { CardioTiming } from "./cardio-timing";
 export { SessionTiming } from "./session-timing";
 export { SplitTemplate, type SlotPlan } from "./split-template";
 export {

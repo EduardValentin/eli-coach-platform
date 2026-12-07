@@ -8116,5 +8116,22 @@
     {
       "click": "[data-parity=\"text-topic\"] >> role=button[name=\"Nutrition\"]"
     }
+  ],
+  "program-reading-intervals-day": [],
+  "program-reading-intervals-effort-levels-open": [
+    {
+      "use": "program-reading-intervals-day"
+    },
+    {
+      "click": "role=button[name=\"Effort levels\"]"
+    }
+  ],
+  "program-reading-intervals-exercise-detail": [
+    {
+      "use": "program-reading-intervals-day"
+    },
+    {
+      "click": "role=table[name=\"Segment 2, Intervals\"] >> role=button >> nth=0"
+    }
   ]
 }

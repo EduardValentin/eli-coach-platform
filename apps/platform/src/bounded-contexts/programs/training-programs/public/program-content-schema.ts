@@ -72,19 +72,39 @@ const sessionSchema = z.strictObject({
   rows: z.array(exerciseRowSchema),
 });
 
+const cardioIntensitySchema = z.enum(["easy", "moderate", "hard"]);
+
+const cardioSegmentSchema = z.discriminatedUnion("kind", [
+  z.strictObject({
+    id: z.string(),
+    kind: z.literal("steady"),
+    exerciseId: z.string(),
+    minutes: z.number(),
+    intensity: cardioIntensitySchema,
+  }),
+  z.strictObject({
+    id: z.string(),
+    kind: z.literal("rounds"),
+    items: z.array(
+      z.strictObject({
+        id: z.string(),
+        exerciseId: z.string(),
+        workSeconds: z.number().optional(),
+        reps: z.number().optional(),
+      }),
+    ),
+    easySeconds: z.number(),
+    restBetweenRoundsSeconds: z.number(),
+    rounds: z.number(),
+    intensity: cardioIntensitySchema,
+  }),
+]);
+
 const cardioSessionSchema = z.strictObject({
   id: z.string(),
   originId: z.string(),
   name: z.string(),
-  segments: z.array(
-    z.strictObject({
-      id: z.string(),
-      kind: z.literal("steady"),
-      exerciseId: z.string(),
-      minutes: z.number(),
-      intensity: z.enum(["easy", "moderate", "hard"]),
-    }),
-  ),
+  segments: z.array(cardioSegmentSchema),
 });
 
 const calendarEntrySchema = z.discriminatedUnion("kind", [

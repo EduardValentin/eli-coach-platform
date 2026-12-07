@@ -125,6 +125,40 @@ function plan(...blocks: ReturnType<typeof planBlock>[]) {
   };
 }
 
+/** One Foundation block whose Sunday cardio day holds a single intervals segment with one item for each given exercise. */
+function intervalsPlan(exerciseIds: string[]) {
+  const block = planBlock({
+    id: "b1",
+    type: "foundation",
+    weeks: 3,
+    days: cardioOnSunday("b1"),
+  });
+
+  return plan({
+    ...block,
+    cardioSessions: [
+      {
+        ...block.cardioSessions[0],
+        segments: [
+          {
+            id: "b1-intervals",
+            kind: "rounds",
+            items: exerciseIds.map((exerciseId, index) => ({
+              id: `b1-item-${index}`,
+              exerciseId,
+              workSeconds: 30,
+            })),
+            easySeconds: 90,
+            restBetweenRoundsSeconds: 0,
+            rounds: 8,
+            intensity: "hard",
+          },
+        ],
+      },
+    ],
+  } as unknown as ReturnType<typeof planBlock>);
+}
+
 /** A filled Foundation block of three weeks, then a Hypertrophy block beginning in week 4 whose session is still empty. */
 function filledPlan(exerciseId: string) {
   return plan(
@@ -234,6 +268,16 @@ describe("publishing version 1 of a client's program, and discarding its draft",
               cardioExerciseIds: [""],
             }),
           ),
+        [{ code: "empty-cardio-day", blockId: "b1" }],
+      ],
+      [
+        "an intervals segment with no exercise",
+        () => intervalsPlan([]),
+        [{ code: "empty-cardio-day", blockId: "b1" }],
+      ],
+      [
+        "an intervals segment whose exercises are all unchosen",
+        () => intervalsPlan([""]),
         [{ code: "empty-cardio-day", blockId: "b1" }],
       ],
       [
@@ -382,6 +426,21 @@ describe("publishing version 1 of a client's program, and discarding its draft",
           publishedAt: rig.now(),
           dayOne: rig.now(),
         },
+      ]);
+    });
+
+    it("publishes a cardio day whose intervals segment names an exercise", async () => {
+      // arrange
+      const walk = await library.createAccepted(COACH_SESSION, BACK_SQUAT);
+      const clientId = await clientWithDraft(intervalsPlan([walk.id]));
+
+      // act
+      const response = await publishStoredDraft(clientId);
+
+      // assert
+      expect(response.status).toBe(200);
+      expect(await programs.publicationRowsOf(clientId)).toEqual([
+        expect.objectContaining({ number: 1, status: "published" }),
       ]);
     });
 

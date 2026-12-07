@@ -144,11 +144,17 @@ describe("CardioPresets", () => {
       expect(
         sessions.map((session) => [
           session.name,
-          session.segments.map(({ exerciseId, minutes, intensity }) => ({
-            exerciseId,
-            minutes,
-            intensity,
-          })),
+          session.segments.flatMap((segment) =>
+            segment.kind === "steady"
+              ? [
+                  {
+                    exerciseId: segment.exerciseId,
+                    minutes: segment.minutes,
+                    intensity: segment.intensity,
+                  },
+                ]
+              : [],
+          ),
         ]),
       ).toEqual([
         [

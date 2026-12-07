@@ -159,6 +159,30 @@ const RESHAPED_PLAN = reshapedPlan(
   block("block-2", "strength", 5),
 );
 
+function roundsSegment(exerciseId: string) {
+  return {
+    id: "block-1-intervals",
+    kind: "rounds",
+    items: [
+      { id: "item-1", exerciseId, workSeconds: 30 },
+      { id: "item-2", exerciseId, reps: 12 },
+    ],
+    easySeconds: 90,
+    restBetweenRoundsSeconds: 0,
+    rounds: 8,
+    intensity: "hard",
+  };
+}
+
+function planWithCardioSegments(segments: unknown[]) {
+  const first = block("block-1", "foundation", 3);
+
+  return reshapedPlan({
+    ...first,
+    cardioSessions: [{ ...first.cardioSessions[0], segments }],
+  } as ReturnType<typeof block>);
+}
+
 const STRUCTURED_EXPERIENCE =
   "I train consistently and follow a structured program";
 
@@ -1138,6 +1162,67 @@ describe("a client's training program, from her profile", () => {
       // assert
       expect(othersExercise.status).toBe(400);
       expect(unknownSubstitution.status).toBe(400);
+      expect(await programs.draftRowsOf(clientId)).toEqual([stored]);
+    });
+  });
+
+  describe("an intervals segment", () => {
+    it("saves a cardio day with an intervals segment as sent and reads it back equal, and refuses a segment of an unknown kind or with a missing field, keeping the stored draft", async () => {
+      // arrange
+      const clientId = await programs.approvedClient(ANA_CLIENT);
+      await programs.start(clientId, PREFILLED_BEGINNER_SETUP);
+      const bike = await library.createAccepted(COACH_SESSION, INCLINE_WALK);
+      const [draft] = await programs.draftRowsOf(clientId);
+      const save = (segments: unknown[], updatedAt: string | undefined) =>
+        programs.saveDraft(COACH_SESSION, clientId, {
+          content: planWithCardioSegments(segments),
+          level: "beginner",
+          language: "en",
+          updatedAt,
+        });
+      const intervals = roundsSegment(bike.id);
+
+      // act
+      const saved = await save([intervals], draft?.updatedAt.toISOString());
+      const [stored] = await programs.draftRowsOf(clientId);
+      const unknownKind = await save(
+        [{ ...intervals, kind: "ladder" }],
+        stored?.updatedAt.toISOString(),
+      );
+      const { rounds: _rounds, ...withoutRounds } = intervals;
+      const missingRounds = await save(
+        [withoutRounds],
+        stored?.updatedAt.toISOString(),
+      );
+
+      // assert
+      expect(saved.status).toBe(200);
+      expect(stored?.content).toEqual(planWithCardioSegments([intervals]));
+      expect([unknownKind.status, missingRounds.status]).toEqual([400, 400]);
+      expect(await programs.draftRowsOf(clientId)).toEqual([stored]);
+    });
+
+    it("refuses an intervals segment naming another coach's exercise as not well formed and keeps the stored draft", async () => {
+      // arrange
+      const clientId = await programs.approvedClient(ANA_CLIENT);
+      await programs.start(clientId, PREFILLED_BEGINNER_SETUP);
+      const stored = await storedDraftOf(clientId);
+      await rig.provisionOtherCoach();
+      const others = await library.createAccepted(
+        OTHER_COACH_SESSION,
+        INCLINE_WALK,
+      );
+
+      // act
+      const response = await programs.saveDraft(COACH_SESSION, clientId, {
+        content: planWithCardioSegments([roundsSegment(others.id)]),
+        level: "beginner",
+        language: "en",
+        updatedAt: stored.updatedAt.toISOString(),
+      });
+
+      // assert
+      expect(response.status).toBe(400);
       expect(await programs.draftRowsOf(clientId)).toEqual([stored]);
     });
   });

@@ -14,19 +14,22 @@ import { exerciseNameOf } from "./program-view";
 
 type NameWeight = "semibold" | "medium";
 
-type NameSize = "base" | "compact";
+type NameSize = "base" | "compact" | "in-table";
 
 const ROW_CLASS: Record<NameSize, string> = {
   base: "min-h-12",
   compact: "min-h-10",
+  "in-table": "",
 };
 const TEXT_SIZE: Record<NameSize, "base" | "sm"> = {
   base: "base",
   compact: "sm",
+  "in-table": "base",
 };
 const PLAIN_TEXT_CLASS: Record<NameSize, string> = {
   base: "text-base",
   compact: "text-sm",
+  "in-table": "text-base",
 };
 const PLAIN_WEIGHT_CLASS: Record<NameWeight, string> = {
   semibold: "font-semibold",
