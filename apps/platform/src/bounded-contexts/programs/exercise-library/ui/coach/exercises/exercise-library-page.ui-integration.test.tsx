@@ -4,6 +4,7 @@ import "@testing-library/jest-dom/vitest";
 
 import { Toaster } from "~/shared/design-system/toast";
 import {
+  act,
   cleanup,
   render,
   screen,
@@ -705,6 +706,114 @@ describe("a view that hides every exercise", () => {
   });
 });
 
+describe("the search box", () => {
+  it("keeps every character she types while the address is still loading and ends with the whole term in the address", async () => {
+    // arrange
+    const coachLayout = coachLayoutHeldAfterFirstLoad();
+    const { router, user } = await renderLibrary(
+      { exercises: LIBRARY },
+      COACH_TRAINING_PATH,
+      coachLayout.loader,
+    );
+
+    // act
+    await user.type(searchBox(), "glutes");
+    await coachLayout.releaseInOrder();
+
+    // assert
+    expect(searchBox()).toHaveValue("glutes");
+    await waitFor(() => {
+      expect(addressOf(router)).toEqual({ q: "glutes" });
+    });
+    expect(shownExerciseNames()).toEqual([
+      "Back squat",
+      "Deadlift",
+      "Hip thrust",
+    ]);
+  });
+
+  it("shows the search the address names when the library opens", async () => {
+    // arrange, act
+    await renderLibrary(
+      { exercises: LIBRARY },
+      `${COACH_TRAINING_PATH}?q=squat`,
+    );
+
+    // assert
+    expect(searchBox()).toHaveValue("squat");
+  });
+
+  it("empties when she clears the filters after a search that finds nothing", async () => {
+    // arrange
+    const { router, user } = await renderLibrary({ exercises: LIBRARY });
+    await user.type(searchBox(), "zzz");
+
+    // act
+    await user.click(
+      await screen.findByRole("button", { name: "Clear filters" }),
+    );
+
+    // assert
+    await waitFor(() => {
+      expect(addressOf(router)).toEqual({});
+    });
+    expect(searchBox()).toHaveValue("");
+  });
+
+  it("keeps her search in the box and the address when she sorts", async () => {
+    // arrange
+    const { router, user } = await renderLibrary({ exercises: LIBRARY });
+    await user.type(searchBox(), "glutes");
+
+    // act
+    await user.click(screen.getByRole("button", { name: "Difficulty" }));
+
+    // assert
+    await waitFor(() => {
+      expect(addressOf(router)).toEqual({ q: "glutes", sort: "difficulty" });
+    });
+    expect(searchBox()).toHaveValue("glutes");
+  });
+
+  it("shows her search again when she comes back from the editor with Back", async () => {
+    // arrange
+    const { router, user } = await renderLibrary({ exercises: LIBRARY });
+    await user.type(searchBox(), "squat");
+    await chooseRowAction(user, "Back squat", "Edit");
+    await screen.findByRole("heading", { name: `Editing ${BACK_SQUAT.id}` });
+
+    // act
+    await act(async () => {
+      await router.navigate(-1);
+    });
+
+    // assert
+    expect(await screen.findByRole("heading", { name: HEADING })).toBeVisible();
+    expect(searchBox()).toHaveValue("squat");
+  });
+
+  it("shows the search of the entry she moves Forward to", async () => {
+    // arrange
+    const { router, user } = await renderLibrary({ exercises: LIBRARY });
+    await act(async () => {
+      await router.navigate(`${COACH_TRAINING_PATH}?q=deadlift`);
+    });
+    await act(async () => {
+      await router.navigate(-1);
+    });
+    await user.type(searchBox(), "squat");
+
+    // act
+    await act(async () => {
+      await router.navigate(1);
+    });
+
+    // assert
+    expect(addressOf(router)).toEqual({ q: "deadlift" });
+    expect(searchBox()).toHaveValue("deadlift");
+  });
+});
+
 describe("the way back from the editor", () => {
   it("hands New exercise the library's address", async () => {
     // arrange
@@ -1347,9 +1456,47 @@ function pageHeading(): HTMLElement {
   return screen.getByRole("heading", { level: 1, name: HEADING });
 }
 
+function searchBox(): HTMLElement {
+  return screen.getByRole("searchbox", { name: "Search exercises" });
+}
+
+type LayoutLoader = () => Promise<null> | null;
+
+// The page skips its own loader when only its listing changes; in the app it
+// is the coach layout above it that keeps each search navigation loading.
+function coachLayoutHeldAfterFirstLoad(): {
+  loader: LayoutLoader;
+  releaseInOrder: () => Promise<void>;
+} {
+  const heldAnswers: Array<() => void> = [];
+  let loads = 0;
+
+  return {
+    loader: () => {
+      loads += 1;
+
+      if (loads === 1) {
+        return null;
+      }
+
+      return new Promise((resolve) => {
+        heldAnswers.push(() => resolve(null));
+      });
+    },
+    releaseInOrder: async () => {
+      for (const answer of heldAnswers.splice(0)) {
+        await act(async () => {
+          answer();
+        });
+      }
+    },
+  };
+}
+
 async function renderLibrary(
   library: ExerciseLibraryView,
   entry: string = COACH_TRAINING_PATH,
+  coachLayoutLoader?: LayoutLoader,
 ): Promise<{
   libraryReads: () => number;
   router: LibraryRouter;
@@ -1360,14 +1507,17 @@ async function renderLibrary(
   const store = libraryStore(library);
   const sent = acceptLifecycleWrites(store);
   const loader = vi.fn(() => store.load());
+  const libraryRoute = {
+    Component: ExerciseLibraryRoute,
+    loader,
+    path: COACH_TRAINING_PATH,
+    shouldRevalidate,
+  };
   const router = createMemoryRouter(
     [
-      {
-        Component: ExerciseLibraryRoute,
-        loader,
-        path: COACH_TRAINING_PATH,
-        shouldRevalidate,
-      },
+      coachLayoutLoader
+        ? { children: [libraryRoute], loader: coachLayoutLoader }
+        : libraryRoute,
       {
         Component: NewExerciseStandIn,
         path: NEW_EXERCISE_PATH,
