@@ -162,7 +162,7 @@ describe("the week card of the coach's program page", () => {
   it("marks a calibration week on the card", async () => {
     // arrange, act
     await renderPage(
-      examplePublishedPage({ hypertrophyCalibrationWeek: true }),
+      examplePublishedPage({ hypertrophy: { calibrationWeek: true } }),
       "/?week=5",
     );
 

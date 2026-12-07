@@ -84,7 +84,7 @@ describe("the days of a week of the plan", () => {
   it("marks the first week of a block with a calibration week, and no other", () => {
     // arrange
     const reading = programReadingOf(
-      examplePublishedPage({ hypertrophyCalibrationWeek: true }),
+      examplePublishedPage({ hypertrophy: { calibrationWeek: true } }),
       TIME_ZONE,
     );
 

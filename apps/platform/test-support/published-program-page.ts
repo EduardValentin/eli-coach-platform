@@ -1,11 +1,12 @@
-import type {
-  Block,
-  BlockType,
-  CardioSession,
-  ExerciseRow,
-  LibraryExercise,
-  Session,
-  Weekday,
+import {
+  BlockFilling,
+  type Block,
+  type BlockType,
+  type CardioSession,
+  type ExerciseRow,
+  type LibraryExercise,
+  type Session,
+  type Weekday,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import type { ProgramPageView } from "~/bounded-contexts/programs/training-programs/public/program-page";
 
@@ -105,19 +106,13 @@ type BlockPlan = {
   id: string;
   type: BlockType;
   weeks: number;
-  written: boolean;
-  calibrationWeek: boolean;
 };
 
-/** Full Body A on Mondays, an easy walk on Wednesdays and Full Body B on Fridays; an unwritten block's sessions hold no exercise. */
-function block({
-  id,
-  type,
-  weeks,
-  written,
-  calibrationWeek,
-}: BlockPlan): Block {
-  const rows = (name: string) => (written ? [squatRow(`${id}-${name}`)] : []);
+/** Full Body A on Mondays, an easy walk on Wednesdays and Full Body B on Fridays; `rowsOf` gives a session's rows from its letter. */
+function blockWithRows(
+  { id, type, weeks }: BlockPlan,
+  rowsOf: (blockId: string, sessionLetter: string) => ExerciseRow[],
+): Block {
   const calendar: Record<Weekday, Block["calendar"][Weekday]> = {
     mon: { kind: "session", sessionId: `${id}-a` },
     tue: REST,
@@ -134,15 +129,15 @@ function block({
     type,
     weeks,
     trainingDays: 2,
-    calibrationWeek,
+    calibrationWeek: false,
     introText: "",
     clientNote: "",
     split: { shape: "full-body", name: "", text: "" },
     targetMinutes: 45,
     calendar,
     sessions: [
-      session(`${id}-a`, "Full Body A", rows("a")),
-      session(`${id}-b`, "Full Body B", rows("b")),
+      session(`${id}-a`, "Full Body A", rowsOf(id, "a")),
+      session(`${id}-b`, "Full Body B", rowsOf(id, "b")),
     ],
     cardioSessions: [walk(`${id}-walk`)],
     dailySteps: 8000,
@@ -150,11 +145,21 @@ function block({
   };
 }
 
+function writtenBlock(plan: BlockPlan): Block {
+  return blockWithRows(plan, (blockId, letter) => [
+    squatRow(`${blockId}-${letter}`),
+  ]);
+}
+
+function unwrittenBlock(plan: BlockPlan): Block {
+  return blockWithRows(plan, () => []);
+}
+
 type ExampleChanges = {
   now?: string;
   coachingEnded?: boolean;
-  hypertrophyCalibrationWeek?: boolean;
   foundation?: Partial<Block>;
+  hypertrophy?: Partial<Block>;
 };
 
 /**
@@ -167,29 +172,14 @@ export function examplePublishedPage(
 ): PublishedProgramPage {
   const blocks = [
     {
-      ...block({
-        id: "block-1",
-        type: "foundation",
-        weeks: 4,
-        written: true,
-        calibrationWeek: false,
-      }),
+      ...writtenBlock({ id: "block-1", type: "foundation", weeks: 4 }),
       ...changes.foundation,
     },
-    block({
-      id: "block-2",
-      type: "hypertrophy",
-      weeks: 6,
-      written: true,
-      calibrationWeek: changes.hypertrophyCalibrationWeek ?? false,
-    }),
-    block({
-      id: "block-3",
-      type: "deload",
-      weeks: 1,
-      written: false,
-      calibrationWeek: false,
-    }),
+    {
+      ...writtenBlock({ id: "block-2", type: "hypertrophy", weeks: 6 }),
+      ...changes.hypertrophy,
+    },
+    unwrittenBlock({ id: "block-3", type: "deload", weeks: 1 }),
   ];
 
   return {
@@ -205,11 +195,11 @@ export function examplePublishedPage(
       versionNumber: 1,
       publishedAt: EXAMPLE_PUBLISHED_AT,
       dayOne: EXAMPLE_PUBLISHED_AT,
-      blocks: blocks.map(({ id, type, weeks }, index) => ({
-        id,
-        type,
-        weeks,
-        written: index < 2,
+      blocks: blocks.map((block) => ({
+        id: block.id,
+        type: block.type,
+        weeks: block.weeks,
+        written: BlockFilling.isWritten(block),
       })),
       checkInWeekday: "mon",
       now: changes.now ?? EXAMPLE_PUBLISHED_AT,

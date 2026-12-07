@@ -241,13 +241,13 @@ type DayChanges = {
   segments?: CardioSession["segments"];
   level?: ClientLevel;
   hypertrophyRows?: ExerciseRow[];
-  hypertrophyCalibrationWeek?: boolean;
+  hypertrophy?: Partial<Block>;
 };
 
 /** The example plan with a full Monday session and a two-segment Wednesday cardio day in Foundation. */
 function programWithDays(changes: DayChanges = {}): PublishedProgramPage {
   const page = examplePublishedPage({
-    hypertrophyCalibrationWeek: changes.hypertrophyCalibrationWeek,
+    hypertrophy: changes.hypertrophy,
     foundation: {},
   });
   const [foundation, hypertrophy, deload] = page.reading.content.plan.blocks;
@@ -600,7 +600,7 @@ describe("the sets of a week", () => {
       programWithDays({
         level: "intermediate",
         hypertrophyRows,
-        hypertrophyCalibrationWeek: true,
+        hypertrophy: { calibrationWeek: true },
       }),
       "/?week=5&day=mon",
     );
