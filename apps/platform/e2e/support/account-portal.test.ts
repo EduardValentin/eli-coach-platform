@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { clerkSignInSettled } from "./account-portal";
+import {
+  clerkSignInSettled,
+  submitUntilAdvanced,
+  type PortalStep,
+} from "./account-portal";
 
 const SETTLED = [
   { name: "__clerk_db_jwt", value: "dvb_one" },
@@ -51,5 +55,105 @@ describe("clerkSignInSettled", () => {
 
     // assert
     expect(settled).toBe(false);
+  });
+});
+
+type ScriptedStep = {
+  movesOnAtSubmit: number;
+  moveSeenInTime: boolean;
+};
+
+// A field belongs to its step: once the step has moved on, filling it again
+// can only wait for a field that never returns.
+function scriptedStep({ movesOnAtSubmit, moveSeenInTime }: ScriptedStep) {
+  const actions: string[] = [];
+  let submits = 0;
+  const movedOn = () => submits >= movesOnAtSubmit;
+  const step: PortalStep = {
+    fill: async () => {
+      actions.push("fill");
+      if (movedOn()) throw new Error("the field left with its step");
+    },
+    submit: async () => {
+      actions.push("submit");
+      submits += 1;
+    },
+    waitForAdvance: async () => movedOn() && moveSeenInTime,
+    hasAdvanced: async () => movedOn(),
+  };
+
+  return { step, actions };
+}
+
+describe("submitUntilAdvanced", () => {
+  it("submits once when the step moves on within the wait", async () => {
+    // arrange
+    const { step, actions } = scriptedStep({
+      movesOnAtSubmit: 1,
+      moveSeenInTime: true,
+    });
+
+    // act
+    const advanced = await submitUntilAdvanced(step);
+
+    // assert
+    expect({ advanced, actions }).toEqual({
+      advanced: true,
+      actions: ["fill", "submit"],
+    });
+  });
+
+  it("fills and submits again while the step stays where it was", async () => {
+    // arrange
+    const { step, actions } = scriptedStep({
+      movesOnAtSubmit: 2,
+      moveSeenInTime: true,
+    });
+
+    // act
+    const advanced = await submitUntilAdvanced(step);
+
+    // assert
+    expect({ advanced, actions }).toEqual({
+      advanced: true,
+      actions: ["fill", "submit", "fill", "submit"],
+    });
+  });
+
+  it("fills nothing more once the step moved on after its wait ran out", async () => {
+    // arrange
+    const { step, actions } = scriptedStep({
+      movesOnAtSubmit: 1,
+      moveSeenInTime: false,
+    });
+
+    // act
+    const advanced = await submitUntilAdvanced(step);
+
+    // assert
+    expect({ advanced, actions }).toEqual({
+      advanced: true,
+      actions: ["fill", "submit"],
+    });
+  });
+
+  it("gives up after four submits when the step never moves on", async () => {
+    // arrange
+    const { step, actions } = scriptedStep({
+      movesOnAtSubmit: Number.POSITIVE_INFINITY,
+      moveSeenInTime: true,
+    });
+
+    // act
+    const advanced = await submitUntilAdvanced(step);
+
+    // assert
+    expect({
+      advanced,
+      submits: actions.filter((a) => a === "submit"),
+    }).toEqual({
+      advanced: false,
+      submits: ["submit", "submit", "submit", "submit"],
+    });
   });
 });

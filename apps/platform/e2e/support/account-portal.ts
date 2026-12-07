@@ -52,6 +52,36 @@ function isAccountPortalUrl(url: URL): boolean {
   return isAccountPortalHost(url.hostname);
 }
 
+function isOffAccountPortal(url: URL): boolean {
+  return !isAccountPortalUrl(url);
+}
+
+export type PortalStep = {
+  fill: () => Promise<void>;
+  submit: () => Promise<void>;
+  waitForAdvance: () => Promise<boolean>;
+  hasAdvanced: () => Promise<boolean>;
+};
+
+// A step can move on just after its wait ran out. Its field is then gone for
+// good, and filling it again would wait for the test's whole time limit.
+export async function submitUntilAdvanced(step: PortalStep): Promise<boolean> {
+  for (let attempt = 1; attempt <= SUBMIT_ATTEMPTS; attempt += 1) {
+    if (await step.hasAdvanced()) {
+      return true;
+    }
+
+    await step.fill();
+    await step.submit();
+
+    if (await step.waitForAdvance()) {
+      return true;
+    }
+  }
+
+  return step.hasAdvanced();
+}
+
 export type SignUpHandOff = { expectReached: () => Promise<void> };
 
 export class AccountPortal {
@@ -84,26 +114,31 @@ export class AccountPortal {
   }
 
   async signInWithEmail(email: string): Promise<void> {
-    await this.submitUntilAdvanced({
-      fillField: () => this.emailField.fill(email),
+    await this.completeStep({
+      fill: () => this.emailField.fill(email),
       waitForAdvance: () =>
         this.codeField.waitFor({
           state: "visible",
           timeout: ADVANCE_TIMEOUT_MS,
         }),
+      hasAdvanced: () => this.codeField.isVisible(),
     });
   }
 
   async completeEmailOtp(): Promise<void> {
-    await this.submitUntilAdvanced({
-      fillField: () => this.codeField.fill(CLERK_TEST_OTP_CODE),
+    await this.completeStep({
+      fill: () => this.codeField.fill(CLERK_TEST_OTP_CODE),
       // Success here is Clerk redirecting back to `redirect_url` — off the
-      // hosted domain and onto this app.
+      // hosted domain and onto this app. The step has moved on once the app's
+      // page is committed; that page then loads like any other navigation.
       waitForAdvance: () =>
-        this.page.waitForURL((url) => !url.hostname.endsWith(".accounts.dev"), {
+        this.page.waitForURL(isOffAccountPortal, {
           timeout: ADVANCE_TIMEOUT_MS,
+          waitUntil: "commit",
         }),
+      hasAdvanced: async () => isOffAccountPortal(new URL(this.page.url())),
     });
+    await this.page.waitForLoadState("load");
     await this.waitForSignedInCookies();
   }
 
@@ -167,29 +202,30 @@ export class AccountPortal {
     };
   }
 
-  private async submitUntilAdvanced(options: {
-    fillField: () => Promise<void>;
+  private async completeStep(step: {
+    fill: () => Promise<void>;
     waitForAdvance: () => Promise<unknown>;
+    hasAdvanced: () => Promise<boolean>;
   }): Promise<void> {
     await this.page.waitForLoadState("networkidle");
 
-    for (let attempt = 1; attempt <= SUBMIT_ATTEMPTS; attempt += 1) {
-      await options.fillField();
-      await this.continueButton.click({ timeout: 2_000 }).catch(() => {});
+    const advanced = await submitUntilAdvanced({
+      fill: step.fill,
+      hasAdvanced: step.hasAdvanced,
+      submit: () =>
+        this.continueButton.click({ timeout: 2_000 }).catch(() => {}),
+      waitForAdvance: () =>
+        step.waitForAdvance().then(
+          () => true,
+          () => false,
+        ),
+    });
 
-      const advanced = await options
-        .waitForAdvance()
-        .then(() => true)
-        .catch(() => false);
-
-      if (advanced) {
-        return;
-      }
+    if (!advanced) {
+      throw new Error(
+        `Clerk hosted Account Portal step did not advance after ${SUBMIT_ATTEMPTS} submit attempts — ` +
+          "likely the bot-protection challenge never settled. Rerun, or check the instance's captcha config.",
+      );
     }
-
-    throw new Error(
-      `Clerk hosted Account Portal step did not advance after ${SUBMIT_ATTEMPTS} submit attempts — ` +
-        "likely the bot-protection challenge never settled. Rerun, or check the instance's captcha config.",
-    );
   }
 }
