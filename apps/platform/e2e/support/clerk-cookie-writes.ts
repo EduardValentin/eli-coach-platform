@@ -5,6 +5,7 @@ import {
   expect,
   type Page,
   type Request,
+  type Response,
   type Route,
 } from "@playwright/test";
 
@@ -53,17 +54,36 @@ export function clerkCookiesWhole(
 }
 
 // Clerk rewrites its cookies from an answer, so only an answer opens a gap. A
-// request still waiting for one leaves the cookies whole, and holding for it
-// would stall the app behind Clerk's slow token refreshes.
+// request still waiting for one leaves the cookies whole, and holding the app
+// for it would stall the app behind Clerk's slow token refreshes. A request the
+// test sends reads the cookies only after its hold ends, so it also waits out
+// every answer still to come: idle, not just quiet. Clerk's testing token
+// fetches each Frontend API answer itself, and a request a new document cut off
+// mid-fetch is never reported finished or failed, but it can no longer write
+// cookies either.
 export class ClerkFrontendActivity {
   private lastAnsweredAt = Number.NEGATIVE_INFINITY;
+  private readonly awaitingAnswer = new Set<unknown>();
 
-  answered(at: number): void {
+  asked(request: unknown): void {
+    this.awaitingAnswer.add(request);
+  }
+
+  answered(request: unknown, at: number): void {
+    this.awaitingAnswer.delete(request);
     this.lastAnsweredAt = at;
+  }
+
+  documentReplaced(): void {
+    this.awaitingAnswer.clear();
   }
 
   isQuiet(at: number): boolean {
     return at - this.lastAnsweredAt >= QUIET_AFTER_ANSWER_MS;
+  }
+
+  isIdle(at: number): boolean {
+    return this.awaitingAnswer.size === 0 && this.isQuiet(at);
   }
 }
 
@@ -106,6 +126,17 @@ function isAuthenticatedAppRequest(request: Request): boolean {
   );
 }
 
+function bringsNewDocument(page: Page, response: Response): boolean {
+  const request = response.request();
+  const redirected = response.status() >= 300 && response.status() < 400;
+
+  return (
+    request.isNavigationRequest() &&
+    request.frame() === page.mainFrame() &&
+    !redirected
+  );
+}
+
 // Requests sent through `page.request` carry the browser's cookies, but no
 // route sees them, so they are held here instead.
 export function holdBrowserApiRequestsUntil(
@@ -136,12 +167,21 @@ export async function holdAppRequestsWhileClerkWritesCookies(
   const activity = new ClerkFrontendActivity();
   const history: DevBrowserHistory = { devBrowserSeen: false };
 
-  const answered = (request: Request): void => {
-    if (isFrontendApiRequest(request)) activity.answered(performance.now());
+  const asked = (request: Request): void => {
+    if (isFrontendApiRequest(request)) activity.asked(request);
   };
+  const answered = (request: Request): void => {
+    if (isFrontendApiRequest(request)) {
+      activity.answered(request, performance.now());
+    }
+  };
+  page.on("request", asked);
   page.on("requestfinished", answered);
   page.on("requestfailed", answered);
-  page.on("response", (response) => answered(response.request()));
+  page.on("response", (response) => {
+    answered(response.request());
+    if (bringsNewDocument(page, response)) activity.documentReplaced();
+  });
 
   const stillness = new ClerkCookieStillness();
 
@@ -159,15 +199,21 @@ export async function holdAppRequestsWhileClerkWritesCookies(
     );
   };
 
-  const untilClerkCookiesSettle = async (): Promise<void> => {
+  const holdUntil = async (settled: () => Promise<boolean>): Promise<void> => {
     await expect
-      .poll(async () => activity.isQuiet(performance.now()) && cookiesWhole(), {
+      .poll(settled, {
         intervals: [POLL_INTERVAL_MS],
         timeout: LONGEST_HOLD_MS,
       })
       .toBe(true)
       .catch(() => undefined);
   };
+  const untilClerkCookiesSettle = () =>
+    holdUntil(
+      async () => activity.isQuiet(performance.now()) && cookiesWhole(),
+    );
+  const untilClerkIdle = () =>
+    holdUntil(async () => activity.isIdle(performance.now()) && cookiesWhole());
 
   await page.route(`${appUrl}/**`, async (route: Route, request) => {
     if (isAuthenticatedAppRequest(request)) {
@@ -179,5 +225,5 @@ export async function holdAppRequestsWhileClerkWritesCookies(
     }
   });
 
-  holdBrowserApiRequestsUntil(page.request, untilClerkCookiesSettle);
+  holdBrowserApiRequestsUntil(page.request, untilClerkIdle);
 }

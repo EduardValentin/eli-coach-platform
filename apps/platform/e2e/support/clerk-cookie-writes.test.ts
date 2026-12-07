@@ -135,7 +135,7 @@ describe("ClerkFrontendActivity", () => {
   it("is not quiet right after an answer, while Clerk writes its cookies from it", () => {
     // arrange
     const activity = new ClerkFrontendActivity();
-    activity.answered(1_000);
+    activity.answered("client", 1_000);
 
     // act
     const quiet = activity.isQuiet(1_000 + QUIET_AFTER_ANSWER_MS - 1);
@@ -147,14 +147,98 @@ describe("ClerkFrontendActivity", () => {
   it("is quiet once the latest answer is older than the quiet time", () => {
     // arrange
     const activity = new ClerkFrontendActivity();
-    activity.answered(1_000);
-    activity.answered(1_200);
+    activity.answered("client", 1_000);
+    activity.answered("client", 1_200);
 
     // act
     const quiet = activity.isQuiet(1_200 + QUIET_AFTER_ANSWER_MS);
 
     // assert
     expect(quiet).toBe(true);
+  });
+});
+
+describe("ClerkFrontendActivity idleness", () => {
+  it("is not idle while a Frontend API request waits for its answer", () => {
+    // arrange
+    const activity = new ClerkFrontendActivity();
+    activity.asked("client");
+
+    // act
+    const idle = activity.isIdle(10_000);
+
+    // assert
+    expect(idle).toBe(false);
+  });
+
+  it("is not idle right after the last answer, while Clerk writes its cookies from it", () => {
+    // arrange
+    const activity = new ClerkFrontendActivity();
+    activity.asked("client");
+    activity.answered("client", 1_000);
+
+    // act
+    const idle = activity.isIdle(1_000 + QUIET_AFTER_ANSWER_MS - 1);
+
+    // assert
+    expect(idle).toBe(false);
+  });
+
+  it("is idle once every request is answered and the quiet time has passed", () => {
+    // arrange
+    const activity = new ClerkFrontendActivity();
+    activity.asked("environment");
+    activity.asked("client");
+    activity.answered("environment", 1_000);
+    activity.answered("client", 1_100);
+
+    // act
+    const idle = activity.isIdle(1_100 + QUIET_AFTER_ANSWER_MS);
+
+    // assert
+    expect(idle).toBe(true);
+  });
+
+  it("still waits for the other request when one request is reported answered twice", () => {
+    // arrange
+    const activity = new ClerkFrontendActivity();
+    activity.asked("environment");
+    activity.asked("client");
+    activity.answered("environment", 1_000);
+    activity.answered("environment", 1_001);
+
+    // act
+    const idle = activity.isIdle(10_000);
+
+    // assert
+    expect(idle).toBe(false);
+  });
+});
+
+describe("ClerkFrontendActivity across documents", () => {
+  it("is idle once a new document replaces the one whose request was never answered", () => {
+    // arrange
+    const activity = new ClerkFrontendActivity();
+    activity.asked("client");
+
+    // act
+    activity.documentReplaced();
+
+    // assert
+    expect(activity.isIdle(10_000)).toBe(true);
+  });
+
+  it("waits for a request the new document asks", () => {
+    // arrange
+    const activity = new ClerkFrontendActivity();
+    activity.asked("old client");
+    activity.documentReplaced();
+
+    // act
+    activity.asked("new client");
+
+    // assert
+    expect(activity.isIdle(10_000)).toBe(false);
   });
 });
 
