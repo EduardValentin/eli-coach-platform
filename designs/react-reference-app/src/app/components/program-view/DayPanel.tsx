@@ -120,7 +120,7 @@ export function DayPanel({ day, context }: DayPanelProps) {
   const aids = writtenAids(aidsOf(day), sources);
   let content: ReactNode = null;
   if (plan.kind === 'session') content = <SessionContent session={plan.session} context={context} />;
-  else if (plan.kind === 'cardio') content = <CardioContent cardio={plan.cardio} context={context} />;
+  else if (plan.kind === 'cardio' && plan.cardio.segments.length > 0) content = <CardioContent cardio={plan.cardio} context={context} />;
 
   return (
     <TextDisclosureGroup>
