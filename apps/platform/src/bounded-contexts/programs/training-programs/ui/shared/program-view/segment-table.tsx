@@ -63,7 +63,7 @@ function isInner(row: SegmentRow): row is InnerRow {
   );
 }
 
-function ThenLabel() {
+export function ThenLabel() {
   return (
     <span className={cn("inline-flex items-center gap-1.5", QUIET_INK)}>
       <CornerDownRight aria-hidden="true" className="size-4" />
@@ -73,7 +73,7 @@ function ThenLabel() {
 }
 
 /** An easy stretch between exercises: its time, then "easy" in the quiet ink. */
-function EasyTime({ time }: { time: ReactNode }) {
+export function EasyTime({ time }: { time: ReactNode }) {
   return (
     <>
       {time} <span className={cn("font-normal", QUIET_INK)}>easy</span>

@@ -8133,5 +8133,106 @@
     {
       "click": "role=table[name=\"Segment 2, Intervals\"] >> role=button >> nth=0"
     }
+  ],
+  "cardio-session-open": [
+    {
+      "use": "builder-block"
+    },
+    {
+      "click": "[data-parity-root=\"SessionCard\"]:first-of-type + article > h3 > button[aria-expanded=\"false\"]"
+    }
+  ],
+  "cardio-clear-confirm": [
+    {
+      "use": "cardio-session-open"
+    },
+    {
+      "click": "role=button[name=\"Easy cardio actions\"]"
+    },
+    {
+      "click": "role=menuitem[name=\"Clear segments\"]"
+    }
+  ],
+  "cardio-session-cleared": [
+    {
+      "use": "cardio-clear-confirm"
+    },
+    {
+      "click": "role=alertdialog >> role=button[name=\"Clear segments\"]"
+    }
+  ],
+  "cardio-session-closed-empty": [
+    {
+      "use": "cardio-session-cleared"
+    },
+    {
+      "click": "[data-parity-root=\"SessionCard\"]:first-of-type > h3 > button[aria-expanded=\"false\"]"
+    }
+  ],
+  "cardio-intervals-first": [
+    {
+      "use": "cardio-session-cleared"
+    },
+    {
+      "click": "role=button[name=\"Intervals\" s]"
+    },
+    {
+      "click": "role=button[name=\"1. Steady actions\"]"
+    },
+    {
+      "click": "role=menuitem[name=\"Remove\"]"
+    }
+  ],
+  "cardio-intervals-empty": [
+    {
+      "use": "cardio-session-cleared"
+    },
+    {
+      "click": "role=button[name=\"Add segment to Easy cardio\"]"
+    },
+    {
+      "click": "role=menuitem[name=\"Intervals\" s]"
+    }
+  ],
+  "cardio-minutes-refused": [
+    {
+      "use": "cardio-session-open"
+    },
+    {
+      "fill": [
+        "role=spinbutton[name=\"Minutes\"]",
+        "0"
+      ]
+    },
+    {
+      "press": "Tab"
+    }
+  ],
+  "cardio-two-segments": [
+    {
+      "use": "cardio-session-open"
+    },
+    {
+      "click": "role=button[name=\"Add segment to Easy cardio\"]"
+    },
+    {
+      "click": "role=menuitem[name=\"Steady\" s]"
+    }
+  ],
+  "library-for-steady": [
+    {
+      "use": "cardio-session-open"
+    },
+    {
+      "click": "role=button[name=/^Replace /]"
+    }
+  ],
+  "library-for-intervals": [
+    {
+      "use": "cardio-intervals-empty"
+    },
+    {
+      "click": "role=button[name=\"Add exercise to the intervals\"]"
+    }
   ]
 }

@@ -2,9 +2,13 @@ import type { Range } from "~/bounded-contexts/programs/training-programs/ui/sha
 
 export const RANGE_PROBLEM = "Use a number or a range like 8–12";
 export const COUNT_PROBLEM = "Use a whole number";
+export const REST_PROBLEM = "Use seconds or m:ss like 1:30";
 
 const RANGE_PATTERN = /^(\d+)(?:\s*[-–]\s*(\d+))?$/;
 const WHOLE_NUMBER_PATTERN = /^\d+$/;
+const MINUTES_PATTERN = /^(\d+):([0-5]\d)$/;
+const SECONDS_PATTERN = /^(\d+)\s*s?$/;
+const SECONDS_PER_MINUTE = 60;
 
 function parseWholeNumber(text: string): number | null {
   const trimmed = text.trim();
@@ -25,4 +29,15 @@ export function parseRange(text: string): Range | null {
   const max = match[2] === undefined ? min : Number(match[2]);
 
   return min <= max ? { min, max } : null;
+}
+
+export function parseRest(text: string): number | null {
+  const trimmed = text.trim();
+  const minutes = MINUTES_PATTERN.exec(trimmed);
+  if (minutes) {
+    return Number(minutes[1]) * SECONDS_PER_MINUTE + Number(minutes[2]);
+  }
+  const seconds = SECONDS_PATTERN.exec(trimmed);
+
+  return seconds ? Number(seconds[1]) : null;
 }

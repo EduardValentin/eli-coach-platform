@@ -33,7 +33,7 @@ type SegmentHeadingProps = {
   children: ReactNode;
 };
 
-function SegmentHeading({
+export function SegmentHeading({
   level: Heading,
   number,
   id,

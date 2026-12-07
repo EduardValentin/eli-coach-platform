@@ -189,3 +189,39 @@ describe("BlockLoss describe", () => {
     expect(lost).toEqual([]);
   });
 });
+
+describe("BlockLoss cardioLoss", () => {
+  it("names a cardio session by its segments, whatever their kind", () => {
+    // arrange
+    const steady = cardio("c1", "Intervals", 2);
+    const mixed: CardioSession = {
+      ...steady,
+      segments: [
+        ...steady.segments,
+        {
+          id: "c1-rounds",
+          kind: "rounds",
+          items: [],
+          easySeconds: 0,
+          restBetweenRoundsSeconds: 60,
+          rounds: 3,
+          intensity: "hard",
+        },
+      ],
+    };
+
+    // act
+    const lost = BlockLoss.cardioLoss(mixed);
+
+    // assert
+    expect(lost).toEqual(["Intervals · 3 segments"]);
+  });
+
+  it("finds nothing to lose in a cardio session with no segment", () => {
+    // act
+    const lost = BlockLoss.cardioLoss(cardio("c1", "Cardio", 0));
+
+    // assert
+    expect(lost).toEqual([]);
+  });
+});

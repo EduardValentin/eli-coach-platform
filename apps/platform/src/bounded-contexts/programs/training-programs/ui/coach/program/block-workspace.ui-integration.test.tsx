@@ -711,20 +711,17 @@ describe("the week", () => {
     expect(dayCard("Sunday")).not.toHaveTextContent("min");
   });
 
-  it.each(["Tuesday", "Sunday"])(
-    "makes the options menu the only control on %s's card, which opens nothing",
-    (weekday) => {
-      // arrange, act
-      renderWorkspace({ block: newBlock() });
+  it("makes the options menu the only control on a rest day's card, which opens nothing", () => {
+    // arrange, act
+    renderWorkspace({ block: newBlock() });
 
-      // assert
-      expect(
-        within(dayCard(weekday))
-          .getAllByRole("button")
-          .map((button) => button.getAttribute("aria-label")),
-      ).toEqual([`${weekday} options`]);
-    },
-  );
+    // assert
+    expect(
+      within(dayCard("Sunday"))
+        .getAllByRole("button")
+        .map((button) => button.getAttribute("aria-label")),
+    ).toEqual(["Sunday options"]);
+  });
 
   it("gives a strength day's card one control to open its session beside its options menu", () => {
     // arrange, act
@@ -745,26 +742,53 @@ describe("the week", () => {
     ).toBeInTheDocument();
   });
 
-  it("shows a cardio face as plain text, not a button", () => {
+  it("gives a cardio day's card one control named by its cardio session beside its options menu", () => {
     // arrange, act
     renderWorkspace({ block: newBlock() });
 
     // assert
+    expect(within(dayCard("Tuesday")).getAllByRole("button")).toHaveLength(2);
     expect(
-      within(dayCard("Tuesday")).queryByRole("button", { name: /Easy cardio/ }),
-    ).not.toBeInTheDocument();
-    expect(plan("Tuesday", "Easy cardio")).toBeInTheDocument();
+      within(dayCard("Tuesday")).getByRole("button", {
+        name: /^Easy cardio\s*30 min$/,
+      }),
+    ).toBeInTheDocument();
   });
 
-  it("cues a hover on a strength or rest day's card and on no cardio card", () => {
+  it("opens a cardio day's session below the week, closing the open session, and scrolls to it", async () => {
+    // arrange
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    const { user } = renderWorkspace({ block: newBlock() });
+
+    // act
+    await user.click(
+      within(dayCard("Tuesday")).getByRole("button", { name: /^Easy cardio/ }),
+    );
+
+    // assert
+    const [tuesday] = screen.getAllByRole("article", { name: "Easy cardio" });
+    expect(
+      within(tuesday).getByRole("textbox", { name: "Session name" }),
+    ).toHaveValue("Easy cardio");
+    expect(
+      within(screen.getByRole("article", { name: "Full Body A" })).queryByRole(
+        "textbox",
+        { name: "Session name" },
+      ),
+    ).not.toBeInTheDocument();
+    expect(scrollIntoView.mock.contexts[0]).toBe(tuesday);
+  });
+
+  it("cues a hover on a strength, cardio and rest day's card", () => {
     // arrange, act
     renderWorkspace({ block: newBlock() });
 
     // assert
     const card = (weekday: string) => dayCard(weekday).firstElementChild;
     expect(card("Monday")).toHaveClass("hover:bg-surface-subtle");
+    expect(card("Tuesday")).toHaveClass("hover:border-training-recovery-ink");
     expect(card("Sunday")).toHaveClass("hover:bg-surface-muted-hover");
-    expect(card("Tuesday")?.className).not.toMatch(/hover:/);
   });
 
   it("opens a strength day's session below the week and scrolls to it", async () => {
@@ -799,7 +823,7 @@ describe("the week", () => {
     );
   });
 
-  it("opens the first strength session by default and lists no cardio card", () => {
+  it("opens the first session by default and lists the cardio days among the sessions in week order", () => {
     // arrange, act
     renderWorkspace({ block: newBlock() });
 
@@ -811,11 +835,21 @@ describe("the week", () => {
       ),
     ).toBeInTheDocument();
     expect(
-      screen.queryByRole("article", { name: /cardio/i }),
-    ).not.toBeInTheDocument();
+      screen
+        .getAllByRole("article")
+        .map((article) => article.getAttribute("aria-labelledby"))
+        .map((id) => document.getElementById(id ?? "")?.textContent),
+    ).toEqual([
+      "Full Body A",
+      "Easy cardio",
+      "Full Body B",
+      "Easy cardio",
+      "Full Body C",
+      "Moderate cardio",
+    ]);
   });
 
-  it("opens the first strength session listed when a cardio day comes first in the week", async () => {
+  it("opens the cardio day first in the week when a day before the sessions is made cardio", async () => {
     // arrange
     const { user } = renderWorkspace({ block: newBlock() });
 
@@ -823,12 +857,10 @@ describe("the week", () => {
     await chooseDayEntry(user, "Monday", "Cardio");
 
     // assert
+    const [opened] = screen.getAllByRole("article", { name: "Cardio" });
     expect(
-      within(screen.getByRole("article", { name: "Full Body B" })).getByRole(
-        "textbox",
-        { name: "Session name" },
-      ),
-    ).toBeInTheDocument();
+      within(opened).getByRole("textbox", { name: "Session name" }),
+    ).toHaveValue("Cardio");
   });
 
   it("shows a day at a time with the rail choosing the day when the container is narrow", async () => {
@@ -855,30 +887,56 @@ describe("the week", () => {
     );
   });
 
-  it("offers to open a session from a strength day's one-day panel and not from a cardio day's", async () => {
+  it("offers to open a session from a strength or cardio day's one-day panel and not from a rest day's", async () => {
     // arrange
     const { user } = renderWorkspace({
       block: newBlock(),
       width: NARROW_WIDTH,
     });
     const days = screen.getByRole("tablist", { name: "Days" });
-
-    // assert
-    expect(
+    const panelButtons = () =>
       within(screen.getByRole("tabpanel"))
         .getAllByRole("button")
         .map(
           (button) => button.getAttribute("aria-label") ?? button.textContent,
-        ),
-    ).toEqual(["Monday options", "Open session"]);
+        );
+
+    // assert
+    expect(panelButtons()).toEqual(["Monday options", "Open session"]);
 
     // act
     await user.click(within(days).getByRole("tab", { name: /^Tuesday/ }));
 
     // assert
+    expect(panelButtons()).toEqual(["Tuesday options", "Open session"]);
+
+    // act
+    await user.click(within(days).getByRole("tab", { name: /^Sunday/ }));
+
+    // assert
     expect(
       screen.queryByRole("button", { name: "Open session" }),
     ).not.toBeInTheDocument();
+  });
+
+  it("opens a cardio day's session from the one-day panel", async () => {
+    // arrange
+    const { user } = renderWorkspace({
+      block: newBlock(),
+      width: NARROW_WIDTH,
+    });
+    const days = screen.getByRole("tablist", { name: "Days" });
+    await user.click(within(days).getByRole("tab", { name: /^Saturday/ }));
+
+    // act
+    await user.click(screen.getByRole("button", { name: "Open session" }));
+
+    // assert
+    expect(
+      within(
+        screen.getByRole("article", { name: "Moderate cardio" }),
+      ).getByRole("textbox", { name: "Session name" }),
+    ).toHaveValue("Moderate cardio");
   });
 
   it("opens the day's session from the one-day panel", async () => {

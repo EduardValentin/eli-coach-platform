@@ -4,20 +4,30 @@ import { useClientReducedMotionPreference } from "~/shared/design-system/motion"
 
 import {
   BlockEditing,
+  LibraryPicks,
+  LibrarySelection,
   type Block,
+  type CardioSession,
   type ClientLevel,
   type Equipment,
   type LibraryExercise,
+  type LibraryPick,
   type LibraryTarget,
+  type ListedPlan,
   type ProgramLanguage,
   type Session,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
 import { BlockHeader } from "./block-header";
+import { newBuilderId } from "./builder-editing";
+import {
+  CollapsedCardioSessionCard,
+  OpenCardioSessionCard,
+} from "./cardio-session-card";
 import { LibraryTargetContext } from "./library-target";
 import { CollapsedSessionCard, OpenSessionCard } from "./session-card";
 import { SESSION_NAME_LABEL } from "./session-card-parts";
-import { SessionDragLayer } from "./session-dnd";
+import { SessionDragLayer, type LibraryDrops } from "./session-dnd";
 import { useMeasuredHeight } from "./use-measured-height";
 import { usePendingFocus } from "./use-pending-focus";
 import { WeekDays } from "./week-days";
@@ -26,9 +36,13 @@ export function openSessionIdOf(
   block: Block,
   chosen: string | undefined,
 ): string | undefined {
-  const listed = BlockEditing.listedSessions(block);
+  const ids = BlockEditing.listedPlans(block).map(planIdOf);
 
-  return (listed.find((session) => session.id === chosen) ?? listed[0])?.id;
+  return chosen !== undefined && ids.includes(chosen) ? chosen : ids[0];
+}
+
+function planIdOf(plan: ListedPlan): string {
+  return plan.kind === "cardio" ? plan.cardio.id : plan.session.id;
 }
 
 function blockWithSession(block: Block, session: Session): Block {
@@ -37,6 +51,51 @@ function blockWithSession(block: Block, session: Session): Block {
     sessions: block.sessions.map((other) =>
       other.id === session.id ? session : other,
     ),
+  };
+}
+
+function blockWithCardio(block: Block, cardio: CardioSession): Block {
+  return {
+    ...block,
+    cardioSessions: block.cardioSessions.map((other) =>
+      other.id === cardio.id ? cardio : other,
+    ),
+  };
+}
+
+type LibrarySource = {
+  libraryExercises: readonly LibraryExercise[];
+  libraryEquipment: readonly Equipment[];
+};
+
+/** A library exercise dropped on a cardio session or a segment is taken and placed by the library's pick rules, as a pick from the panel is. */
+function libraryDropsFor(
+  block: Block,
+  { libraryExercises, libraryEquipment }: LibrarySource,
+  onChange: (block: Block) => void,
+): LibraryDrops {
+  const picks = new LibraryPicks({
+    newId: newBuilderId,
+    libraryExercises,
+    libraryEquipment,
+  });
+
+  return {
+    accepts: (pick: LibraryPick) => {
+      if (pick.target === null) {
+        return picks.refusalFor(block, pick) === undefined;
+      }
+      const offer = LibrarySelection.offerFor(pick.target, {
+        block,
+        libraryExercises,
+      });
+
+      return (
+        offer !== null && LibrarySelection.offerTakes(offer, pick.exercise)
+      );
+    },
+    apply: (pick: LibraryPick) =>
+      onChange(picks.blockWithLibraryPick(block, pick)),
   };
 }
 
@@ -76,6 +135,11 @@ export function BlockWorkspace({
   const articles = useRef(new Map<string, HTMLElement>());
   const [scrollTarget, setScrollTarget] = useState<string | null>(null);
   const focusLater = usePendingFocus();
+  const libraryDrops = libraryDropsFor(
+    block,
+    { libraryExercises, libraryEquipment },
+    onChange,
+  );
 
   useEffect(() => {
     if (!scrollTarget) return;
@@ -133,31 +197,55 @@ export function BlockWorkspace({
       />
       <LibraryTargetContext.Provider value={libraryTarget}>
         <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
-          {BlockEditing.listedSessions(block).map((session) =>
-            session.id === openSessionId ? (
-              <OpenSessionCard
-                articleRef={articleRefFor(session.id)}
-                block={block}
-                key={session.id}
-                level={level}
-                libraryEquipment={libraryEquipment}
+          {BlockEditing.listedPlans(block).map((plan) => {
+            if (plan.kind === "session") {
+              const { session } = plan;
+
+              return session.id === openSessionId ? (
+                <OpenSessionCard
+                  articleRef={articleRefFor(session.id)}
+                  block={block}
+                  key={session.id}
+                  level={level}
+                  libraryEquipment={libraryEquipment}
+                  libraryExercises={libraryExercises}
+                  onChange={(next) => onChange(blockWithSession(block, next))}
+                  onOpenLibrary={onOpenLibrary}
+                  session={session}
+                />
+              ) : (
+                <CollapsedSessionCard
+                  articleRef={articleRefFor(session.id)}
+                  block={block}
+                  key={session.id}
+                  level={level}
+                  libraryExercises={libraryExercises}
+                  onExpand={() => expandFromCard(session.id)}
+                  session={session}
+                />
+              );
+            }
+            const { cardio } = plan;
+
+            return cardio.id === openSessionId ? (
+              <OpenCardioSessionCard
+                articleRef={articleRefFor(cardio.id)}
+                cardio={cardio}
+                key={cardio.id}
+                libraryDrops={libraryDrops}
                 libraryExercises={libraryExercises}
-                onChange={(next) => onChange(blockWithSession(block, next))}
+                onChange={(next) => onChange(blockWithCardio(block, next))}
                 onOpenLibrary={onOpenLibrary}
-                session={session}
               />
             ) : (
-              <CollapsedSessionCard
-                articleRef={articleRefFor(session.id)}
-                block={block}
-                key={session.id}
-                level={level}
-                libraryExercises={libraryExercises}
-                onExpand={() => expandFromCard(session.id)}
-                session={session}
+              <CollapsedCardioSessionCard
+                articleRef={articleRefFor(cardio.id)}
+                cardio={cardio}
+                key={cardio.id}
+                onExpand={() => expandFromCard(cardio.id)}
               />
-            ),
-          )}
+            );
+          })}
         </div>
       </LibraryTargetContext.Provider>
       <SessionDragLayer />

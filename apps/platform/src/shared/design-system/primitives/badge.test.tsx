@@ -158,4 +158,16 @@ describe("badge", () => {
       );
     },
   );
+
+  it("tints a training-recovery badge with the recovery colour in its deep ink", () => {
+    // arrange, act
+    render(<Badge tone="training-recovery">Cardio</Badge>);
+
+    // assert
+    expect(screen.getByText("Cardio")).toHaveClass(
+      "border-transparent",
+      "bg-training-recovery-soft",
+      "text-training-recovery-ink",
+    );
+  });
 });

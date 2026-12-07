@@ -77,6 +77,7 @@ type SeededClients = {
   builderClientId: string;
   readingClientId: string;
   intervalsClientId: string;
+  noCardioClientId: string;
 };
 
 type ParityUrls = { real: string; prototype: string };
@@ -607,13 +608,18 @@ async function seed(
       email: coach.email,
     });
     log("signed in as the coach");
+    const clients = new ParityClients(record, pool);
+    // Created while the library is empty, so each of its cardio sessions holds
+    // a steady segment naming no exercise.
+    const noCardioClientId = await clients.provisionApprovedDemoClient();
+    await session.createProgramFromPrefilledSetup(noCardioClientId);
+    log("created the no-cardio client's program before the library exists");
     const library = await SampleLibrary.create(readingSeed.library, {
       session,
       pool,
       coachAuthSubjectId: coach.authSubjectId,
     });
     log("created the sample exercise library");
-    const clients = new ParityClients(record, pool);
     const builderClientId = await clients.provisionApprovedDemoClient();
     await session.createProgramFromPrefilledSetup(builderClientId);
     const readingClientId = await clients.provisionApprovedDemoClient();
@@ -635,7 +641,12 @@ async function seed(
     log("saved and published the intervals client's draft");
     await session.saveStorageState(record.run.storageState);
 
-    return { builderClientId, readingClientId, intervalsClientId };
+    return {
+      builderClientId,
+      readingClientId,
+      intervalsClientId,
+      noCardioClientId,
+    };
   } finally {
     await browser.close();
   }
