@@ -318,12 +318,12 @@ export function DatedPlanTimeline({
     cells.current.get(next)?.focus();
   }
 
-  function onPeekChange(weekOfPlan: number, open: boolean) {
-    setPeekWeek((current) => {
-      if (open) return weekOfPlan;
+  function startPeek(weekOfPlan: number) {
+    setPeekWeek(weekOfPlan);
+  }
 
-      return current === weekOfPlan ? null : current;
-    });
+  function endPeek(weekOfPlan: number) {
+    setPeekWeek((current) => (current === weekOfPlan ? null : current));
   }
 
   function renderWeek(week: DatedWeek) {
@@ -336,7 +336,9 @@ export function DatedPlanTimeline({
     return (
       <HoverCard.Root
         closeDelay={PEEK_CLOSE_DELAY_MS}
-        onOpenChange={(open) => onPeekChange(week.weekOfPlan, open)}
+        onOpenChange={(open) =>
+          open ? startPeek(week.weekOfPlan) : endPeek(week.weekOfPlan)
+        }
         open={marks.has("peeked")}
         openDelay={PEEK_OPEN_DELAY_MS}
       >
