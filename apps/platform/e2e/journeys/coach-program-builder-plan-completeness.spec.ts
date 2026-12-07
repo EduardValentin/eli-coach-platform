@@ -261,7 +261,7 @@ test(
     await programBuilder.expectDaySpoken("Monday", "Full Body A about 0 min");
     await programBuilder.expectDaySpoken("Tuesday", "Easy cardio 30 min");
     await programBuilder.expectDaySpoken("Sunday", "Rest");
-    await programBuilder.expectOnlyDayMenusAndStrengthFacesInTheWeek(3);
+    await programBuilder.expectOnlyDayMenusAndSessionFacesInTheWeek(6);
 
     // act
     await programBuilder.chooseTrainingDaysExpectingConfirmation("5 days");
