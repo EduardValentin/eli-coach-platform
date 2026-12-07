@@ -1,6 +1,5 @@
 import { cn } from "~/shared/design-system/lib";
 import { useClientReducedMotionPreference } from "~/shared/design-system/motion";
-import { SectionEyebrow } from "~/shared/design-system/primitives";
 import {
   motion,
   useMotionValue,
@@ -70,6 +69,7 @@ export function PublicCycleNutrition() {
   return (
     <section
       aria-label="Your cycle is part of the plan."
+      data-parity-root="CycleSyncing"
       className="ui-public-cycle-nutrition relative h-[250vh] bg-surface-page"
       ref={sectionRef}
     >
@@ -77,14 +77,22 @@ export function PublicCycleNutrition() {
         <div className="mx-auto grid w-full max-w-stage grid-cols-1 items-center gap-10 px-6 lg:grid-cols-2 lg:gap-16 lg:px-24">
           <div className="relative z-10 flex w-full flex-col items-center text-center lg:items-start lg:text-left">
             <div className="flex w-full max-w-lg flex-col items-center lg:items-start">
-              <SectionEyebrow>Nutrition that fits the picture</SectionEyebrow>
               <h2 className="mb-5 font-heading text-3xl leading-display-snug font-medium text-text-primary md:text-4xl lg:text-5xl">
                 Your cycle is part of the plan.
               </h2>
               <p className="max-w-md text-base leading-relaxed text-copy-muted md:text-lg">
                 Your menstrual cycle can influence your energy, appetite,
-                training, and recovery. Your nutrition plan takes that into
-                account, so you feel supported without having to overthink it.
+                training, and recovery. Your training and nutrition plans take
+                that into account, so you feel supported without having to
+                overthink it.
+              </p>
+              <p className="mt-4 max-w-md text-base">
+                <span className="font-semibold text-text-primary">
+                  No active cycle?
+                </span>{" "}
+                <span className="text-copy-muted">
+                  Your plan is just as personal.
+                </span>
               </p>
             </div>
           </div>
@@ -166,14 +174,14 @@ export function PublicCycleNutrition() {
                   })}
                 </motion.div>
 
-                <div className="ui-public-cycle-nutrition-center pointer-events-none absolute shadow-(--cycle-nutrition-center-shadow) top-1/2 left-1/2 z-10 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center rounded-full bg-surface-base p-8 text-center">
-                  <span className="mb-4 text-xs leading-normal font-bold tracking-section-eyebrow text-text-muted uppercase">
+                <div className="ui-public-cycle-nutrition-center pointer-events-none absolute shadow-(--cycle-nutrition-center-shadow) top-1/2 left-1/2 z-10 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center rounded-full bg-surface-base text-center">
+                  <span className="mb-1 text-xs leading-normal font-bold tracking-section-eyebrow text-text-muted uppercase md:mb-4">
                     DAY {viewState.activeDay}
                   </span>
                   <motion.h3
                     animate={{ opacity: 1, scale: 1 }}
                     className={cn(
-                      "mb-3 font-heading text-4xl leading-normal font-medium motion-reduce:transform-none md:text-public-cycle-phase",
+                      "mb-1.5 font-heading text-2xl leading-tight font-medium motion-reduce:transform-none min-[390px]:text-3xl md:mb-3 md:text-public-cycle-phase md:leading-normal",
                       viewState.phase.tokenClassName.text,
                     )}
                     initial={
@@ -184,15 +192,16 @@ export function PublicCycleNutrition() {
                   >
                     {viewState.phase.name}
                   </motion.h3>
-                  <motion.p
+                  <motion.div
                     animate={{ opacity: 1 }}
-                    className="ui-public-cycle-nutrition-cue leading-snug font-medium text-copy-muted md:text-sm"
+                    className="ui-public-cycle-nutrition-cue leading-snug font-medium text-copy-muted"
                     initial={prefersReducedMotion ? false : { opacity: 0 }}
                     key={`${viewState.phase.id}-cue`}
                     transition={transition}
                   >
-                    {viewState.phase.cue}
-                  </motion.p>
+                    <p>{viewState.phase.foodLine}</p>
+                    <p className="mt-0.5">{viewState.phase.trainingLine}</p>
+                  </motion.div>
                   <p className="ui-sr-only">{viewState.phase.daysLabel}</p>
                 </div>
               </div>

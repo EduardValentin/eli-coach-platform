@@ -62,6 +62,7 @@ describe("home route", () => {
     ).toEqual([
       "Open your phone. See your plan.",
       "Workouts that support your body",
+      "Eating in tune with your body.",
       "Your cycle is part of the plan.",
       "Meet Eli, your coach",
       "Why progress is easier with support.",

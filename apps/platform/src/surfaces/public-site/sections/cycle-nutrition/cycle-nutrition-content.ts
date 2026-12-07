@@ -3,12 +3,13 @@ type CycleNutritionPhaseId =
 
 export type CycleNutritionPhase = {
   anchorDay: number;
-  cue: string;
+  foodLine: string;
   daysLabel: string;
   endDay: number;
   id: CycleNutritionPhaseId;
   name: string;
   startDay: number;
+  trainingLine: string;
   tokenClassName: {
     background: string;
     text: string;
@@ -40,12 +41,13 @@ const INITIAL_ROTATION =
 export const CYCLE_NUTRITION_PHASES = [
   {
     anchorDay: 1,
-    cue: "Warm, easy-to-digest foods with iron-rich options.",
+    foodLine: "Warm, iron-rich meals.",
     daysLabel: "Days 1–5",
     endDay: 5,
     id: "menstrual",
     name: "Menstrual",
     startDay: 1,
+    trainingLine: "Gentler sessions if needed.",
     tokenClassName: {
       background: "bg-cycle-menstrual",
       text: "text-cycle-menstrual",
@@ -54,12 +56,13 @@ export const CYCLE_NUTRITION_PHASES = [
   },
   {
     anchorDay: 6,
-    cue: "Lighter, fresher meals as your energy comes back.",
+    foodLine: "Lighter, fresher meals.",
     daysLabel: "Days 6–13",
     endDay: 13,
     id: "follicular",
     name: "Follicular",
     startDay: 6,
+    trainingLine: "Training builds back up.",
     tokenClassName: {
       background: "bg-cycle-follicular",
       text: "text-cycle-follicular",
@@ -68,12 +71,13 @@ export const CYCLE_NUTRITION_PHASES = [
   },
   {
     anchorDay: 14,
-    cue: "Colorful veggies · Fiber-rich meals · Fresh, balanced plates",
+    foodLine: "Fresh, fiber-rich plates.",
     daysLabel: "Days 14–16",
     endDay: 16,
     id: "ovulatory",
     name: "Ovulatory",
     startDay: 14,
+    trainingLine: "Heavier lifts if you feel strong.",
     tokenClassName: {
       background: "bg-cycle-ovulatory",
       text: "text-cycle-ovulatory",
@@ -82,12 +86,13 @@ export const CYCLE_NUTRITION_PHASES = [
   },
   {
     anchorDay: CYCLE_NUTRITION_START_DAY,
-    cue: "Complex carbs, protein-rich meals and root vegetables.",
+    foodLine: "Complex carbs and protein.",
     daysLabel: "Days 17–28",
     endDay: CYCLE_DAY_COUNT,
     id: "luteal",
     name: "Luteal",
     startDay: 17,
+    trainingLine: "Steadier, lighter training.",
     tokenClassName: {
       background: "bg-cycle-luteal",
       text: "text-cycle-luteal",

@@ -8000,5 +8000,26 @@
     {
       "wait": 800
     }
+  ],
+  "nutrition-in-view": [
+    {
+      "hover": "[data-parity-root=\"Nutrition\"] h2"
+    }
+  ],
+  "cycle-in-view": [
+    {
+      "hover": "[data-parity-root=\"CycleSyncing\"] h2"
+    }
+  ],
+  "cycle-follicular": [
+    {
+      "use": "cycle-in-view"
+    },
+    {
+      "press": "PageDown"
+    },
+    {
+      "waitFor": "[data-parity-root=\"CycleSyncing\"] >> text=Follicular"
+    }
   ]
 }

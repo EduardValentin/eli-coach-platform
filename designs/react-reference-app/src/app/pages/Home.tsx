@@ -3,6 +3,7 @@ import { Hero } from "../components/Hero";
 import { About } from "../components/About";
 import { Platform } from "../components/Platform";
 import { WorkoutSchedule } from "../components/WorkoutSchedule";
+import { Nutrition } from "../components/Nutrition";
 import { CycleSyncing } from "../components/CycleSyncing";
 import { MyMethod } from "../components/MyMethod";
 import { FooterCTA } from "../components/FooterCTA";
@@ -14,6 +15,7 @@ export function Home() {
       <Hero />
       <Platform />
       <WorkoutSchedule />
+      <Nutrition />
       <CycleSyncing />
       <About />
       <MyMethod />

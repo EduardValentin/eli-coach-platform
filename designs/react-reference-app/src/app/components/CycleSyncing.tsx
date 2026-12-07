@@ -6,14 +6,14 @@ import {
   useMotionValueEvent,
 } from 'motion/react';
 import { Droplet, Apple, Flame, Moon } from 'lucide-react';
-import { SectionEyebrow } from './SectionEyebrow';
 
 const PHASES = [
   {
     id: 'menstrual',
     shortName: 'Menstrual',
     days: 'Days 1–5',
-    summary: 'Warm, easy-to-digest foods with iron-rich options.',
+    foodLine: 'Warm, iron-rich meals.',
+    trainingLine: 'Gentler sessions if needed.',
     color: 'var(--cycle-menstrual)',
     icon: Droplet,
     range: [1, 5],
@@ -22,7 +22,8 @@ const PHASES = [
     id: 'follicular',
     shortName: 'Follicular',
     days: 'Days 6–13',
-    summary: 'Lighter, fresher meals as your energy comes back.',
+    foodLine: 'Lighter, fresher meals.',
+    trainingLine: 'Training builds back up.',
     color: 'var(--cycle-follicular)',
     icon: Apple,
     range: [6, 13],
@@ -31,7 +32,8 @@ const PHASES = [
     id: 'ovulatory',
     shortName: 'Ovulatory',
     days: 'Days 14–16',
-    summary: 'Colorful veggies · Fiber-rich meals · Fresh, balanced plates',
+    foodLine: 'Fresh, fiber-rich plates.',
+    trainingLine: 'Heavier lifts if you feel strong.',
     color: 'var(--cycle-ovulatory)',
     icon: Flame,
     range: [14, 16],
@@ -40,7 +42,8 @@ const PHASES = [
     id: 'luteal',
     shortName: 'Luteal',
     days: 'Days 17–28',
-    summary: 'Complex carbs, protein-rich meals and root vegetables.',
+    foodLine: 'Complex carbs and protein.',
+    trainingLine: 'Steadier, lighter training.',
     color: 'var(--cycle-luteal)',
     icon: Moon,
     range: [17, 28],
@@ -100,6 +103,7 @@ export function CycleSyncing() {
   return (
     <section
       ref={sectionRef}
+      data-parity-root="CycleSyncing"
       aria-labelledby={headingId}
       className="relative bg-surface-page"
       style={{ height: '250vh' }}
@@ -109,8 +113,6 @@ export function CycleSyncing() {
 
           <div className="w-full flex flex-col items-center lg:items-start text-center lg:text-left z-10 relative">
             <div className="w-full max-w-lg flex flex-col items-center lg:items-start">
-              <SectionEyebrow>Nutrition that fits the picture</SectionEyebrow>
-
               <h2
                 id={headingId}
                 className="text-3xl md:text-4xl lg:text-5xl font-serif font-medium text-foreground mb-5 leading-display-snug"
@@ -119,7 +121,12 @@ export function CycleSyncing() {
               </h2>
 
               <p className="text-base md:text-lg text-copy-muted max-w-md leading-relaxed">
-                Your menstrual cycle can influence your energy, appetite, training, and recovery. Your nutrition plan takes that into account, so you feel supported without having to overthink it.
+                Your menstrual cycle can influence your energy, appetite, training, and recovery. Your training and nutrition plans take that into account, so you feel supported without having to overthink it.
+              </p>
+
+              <p className="text-base text-copy-muted max-w-md mt-4">
+                <span className="font-semibold text-foreground">No active cycle?</span>{' '}
+                Your plan is just as personal.
               </p>
             </div>
           </div>
@@ -181,8 +188,8 @@ export function CycleSyncing() {
                 })}
               </motion.div>
 
-              <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[62%] h-[62%] bg-white rounded-full shadow-[0_20px_60px_rgba(0,0,0,0.04)] flex flex-col items-center justify-center p-8 text-center z-10 pointer-events-none">
-                <span className="text-[12px] font-bold text-muted-foreground uppercase tracking-section-eyebrow mb-4">
+              <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[70%] h-[70%] md:w-[62%] md:h-[62%] bg-white rounded-full shadow-[0_20px_60px_rgba(0,0,0,0.04)] flex flex-col items-center justify-center p-4 md:p-8 text-center z-10 pointer-events-none">
+                <span className="text-[12px] font-bold text-muted-foreground uppercase tracking-section-eyebrow mb-1 md:mb-4">
                   DAY {currentDay}
                 </span>
                 <motion.h3
@@ -190,20 +197,21 @@ export function CycleSyncing() {
                   initial={{ opacity: 0, scale: 0.95 }}
                   animate={{ opacity: 1, scale: 1 }}
                   transition={{ duration: 0.3 }}
-                  className="text-4xl leading-normal md:text-public-cycle-phase font-serif font-medium mb-3 motion-reduce:transform-none"
+                  className="text-2xl min-[390px]:text-3xl leading-tight md:text-public-cycle-phase md:leading-normal font-serif font-medium mb-1.5 md:mb-3 motion-reduce:transform-none"
                   style={{ color: activePhase.color }}
                 >
                   {activePhase.shortName}
                 </motion.h3>
-                <motion.p
+                <motion.div
                   key={`${activePhase.id}-desc`}
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
                   transition={{ duration: 0.4 }}
-                  className="text-[13px] md:text-[14px] text-copy-muted font-medium max-w-[220px] leading-snug"
+                  className="text-[13px] md:text-[14px] text-copy-muted font-medium max-w-36 min-[390px]:max-w-none md:max-w-[220px] text-balance md:text-wrap leading-snug"
                 >
-                  {activePhase.summary}
-                </motion.p>
+                  <p>{activePhase.foodLine}</p>
+                  <p className="mt-0.5">{activePhase.trainingLine}</p>
+                </motion.div>
               </div>
             </div>
             </div>

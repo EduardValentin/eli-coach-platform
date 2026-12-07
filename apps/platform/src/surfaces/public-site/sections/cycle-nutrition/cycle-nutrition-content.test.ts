@@ -114,17 +114,32 @@ describe("cycle nutrition content model", () => {
     });
   });
 
-  it("keeps the updated phase nutrition cues concise", () => {
+  it("gives each phase a food line and a training line", () => {
     // arrange
     // act
-    const phaseCues = CYCLE_NUTRITION_PHASES.map((phase) => phase.cue);
+    const lines = CYCLE_NUTRITION_PHASES.map((phase) => ({
+      foodLine: phase.foodLine,
+      trainingLine: phase.trainingLine,
+    }));
 
     // assert
-    expect(phaseCues).toEqual([
-      "Warm, easy-to-digest foods with iron-rich options.",
-      "Lighter, fresher meals as your energy comes back.",
-      "Colorful veggies · Fiber-rich meals · Fresh, balanced plates",
-      "Complex carbs, protein-rich meals and root vegetables.",
+    expect(lines).toEqual([
+      {
+        foodLine: "Warm, iron-rich meals.",
+        trainingLine: "Gentler sessions if needed.",
+      },
+      {
+        foodLine: "Lighter, fresher meals.",
+        trainingLine: "Training builds back up.",
+      },
+      {
+        foodLine: "Fresh, fiber-rich plates.",
+        trainingLine: "Heavier lifts if you feel strong.",
+      },
+      {
+        foodLine: "Complex carbs and protein.",
+        trainingLine: "Steadier, lighter training.",
+      },
     ]);
   });
 });
