@@ -46,6 +46,16 @@ function withFirstBlock(view: ProgramView, edit: (block: Block) => Block): Progr
   return { ...view, version };
 }
 
+function withLastBlock(view: ProgramView, edit: (block: Block) => Block): ProgramView {
+  const blocks = view.version.content.plan.blocks;
+  const version: ProgramVersion = { ...view.version, content: { ...view.version.content, plan: { blocks: [...blocks.slice(0, -1), edit(blocks[blocks.length - 1])] } } };
+  return { ...view, version };
+}
+
+function withLastBlockUnwritten(view: ProgramView): ProgramView {
+  return withLastBlock(view, block => ({ ...block, sessions: block.sessions.map(session => ({ ...session, rows: [] })) }));
+}
+
 function restingOn(view: ProgramView, weekdays: readonly Weekday[]): ProgramView {
   return withFirstBlock(view, block => ({ ...block, calendar: { ...block.calendar, ...Object.fromEntries(weekdays.map(weekday => [weekday, { kind: 'rest' }])) } }));
 }
@@ -251,6 +261,85 @@ describe('ProgramViewer week', () => {
     expect(screen.getAllByRole('tab').every(tab => !tab.hasAttribute('aria-current'))).toBe(true);
     await user.click(screen.getByRole('button', { name: 'This week' }));
     expect(screen.getByRole('heading', { level: 2, name: /^Week 1 of 11/ })).toBeInTheDocument();
+  });
+
+  describe('keeps keyboard focus when the week changes', () => {
+    const LAST_WEEK = 11;
+
+    function weekHeading(week: number) {
+      return screen.getByRole('heading', { level: 2, name: new RegExp(`^Week ${week} of ${LAST_WEEK}`) });
+    }
+
+    it('stays on the arrow between two written weeks', async () => {
+      // arrange
+      const user = userEvent.setup();
+      renderViewer(viewAt(TODAY));
+      const next = screen.getByRole('button', { name: 'Next week' });
+      next.focus();
+
+      // act
+      await user.keyboard('{Enter}');
+
+      // assert
+      expect(weekHeading(2)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Next week' })).toHaveFocus();
+    });
+
+    it('moves to the week heading when the next week is in a block that is not written', async () => {
+      // arrange
+      const user = userEvent.setup();
+      renderViewer(withLastBlockUnwritten(viewAt(addDays(TODAY, 63))));
+      expect(weekHeading(10)).toBeInTheDocument();
+
+      // act
+      await user.click(screen.getByRole('button', { name: 'Next week' }));
+
+      // assert
+      expect(weekHeading(LAST_WEEK)).toHaveFocus();
+      expect(screen.getByRole('button', { name: 'Next week' })).toBeDisabled();
+    });
+
+    it('moves to the week heading when leaving a block that is not written', async () => {
+      // arrange
+      const user = userEvent.setup();
+      renderViewer(withLastBlockUnwritten(viewAt(addDays(TODAY, 70))));
+      expect(weekHeading(LAST_WEEK)).toBeInTheDocument();
+      screen.getByRole('button', { name: 'Previous week' }).focus();
+
+      // act
+      await user.keyboard('{Enter}');
+
+      // assert
+      expect(weekHeading(10)).toHaveFocus();
+    });
+
+    it('moves to the week heading when Previous week turns off at week 1', async () => {
+      // arrange
+      const user = userEvent.setup();
+      renderViewer(viewAt(TODAY));
+      await user.click(screen.getByRole('button', { name: 'Next week' }));
+
+      // act
+      await user.click(screen.getByRole('button', { name: 'Previous week' }));
+
+      // assert
+      expect(weekHeading(1)).toHaveFocus();
+      expect(screen.getByRole('button', { name: 'Previous week' })).toBeDisabled();
+    });
+
+    it('moves to the week heading when Next week turns off at the last week of a written plan', async () => {
+      // arrange
+      const user = userEvent.setup();
+      renderViewer(viewAt(addDays(TODAY, 63)));
+      expect(weekHeading(10)).toBeInTheDocument();
+
+      // act
+      await user.click(screen.getByRole('button', { name: 'Next week' }));
+
+      // assert
+      expect(weekHeading(LAST_WEEK)).toHaveFocus();
+      expect(screen.getByRole('button', { name: 'Next week' })).toBeDisabled();
+    });
   });
 
   it('names a one-week block without a week of block', () => {
