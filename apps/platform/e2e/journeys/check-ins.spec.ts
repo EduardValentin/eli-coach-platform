@@ -507,7 +507,7 @@ test(
 
     // assert
     await checkInRequestDialog.expectDayUnavailable(
-      wallClock.now,
+      wallClock.testStartedAt,
       CLIENT_TIME_ZONE,
     );
 

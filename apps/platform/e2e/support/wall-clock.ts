@@ -1,5 +1,5 @@
 export class WallClock {
-  readonly now: Date = new Date();
+  readonly testStartedAt: Date = new Date();
 
   read(): Date {
     return new Date();

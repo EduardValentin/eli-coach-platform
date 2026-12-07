@@ -597,7 +597,10 @@ test(
     await notificationBell.expectUnread(0);
 
     // arrange
-    const passedAt = hoursAndHalfBefore(wallClock.now, HOURS_SINCE_PASSED);
+    const passedAt = hoursAndHalfBefore(
+      wallClock.testStartedAt,
+      HOURS_SINCE_PASSED,
+    );
     await checkInRecords.moveStartTo(checkInId, passedAt);
 
     // act

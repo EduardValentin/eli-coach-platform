@@ -133,7 +133,7 @@ test(
     await coachClient.expectOpen(submitted.clientId);
     await coachClient.expectClient(submitted.fullName, submitted.email);
     await coachClient.expectProfile(submitted.clientId, {
-      Age: ageReading(wallClock.now),
+      Age: ageReading(wallClock.testStartedAt),
       Gender: "Female",
       Country: "Romania",
       Phone: "—",
@@ -384,7 +384,7 @@ test(
     await coachClient.expectOpen(onboarding.clientId);
     await coachClient.expectClient(onboarding.fullName, onboarding.email);
     await coachClient.expectProfile(onboarding.clientId, {
-      Age: ageReading(wallClock.now),
+      Age: ageReading(wallClock.testStartedAt),
       Gender: "Female",
       Country: "Romania",
       Phone: "—",

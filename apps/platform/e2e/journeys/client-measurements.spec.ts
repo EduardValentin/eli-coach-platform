@@ -86,14 +86,17 @@ test(
     test.setTimeout(JOURNEY_TIMEOUT_MS);
 
     // arrange
-    const now = wallClock.now;
-    const yesterday = daysBefore(now, 1);
+    const { testStartedAt } = wallClock;
+    const yesterday = daysBefore(testStartedAt, 1);
     const client = await provisionMeasuredClient({
       system: "metric",
       photoConsent: "not-given",
       entries: [
-        { recordedAt: daysBefore(now, 40), values: FIRST_MEASUREMENTS },
-        { recordedAt: daysBefore(now, 20), values: WEIGH_IN },
+        {
+          recordedAt: daysBefore(testStartedAt, 40),
+          values: FIRST_MEASUREMENTS,
+        },
+        { recordedAt: daysBefore(testStartedAt, 20), values: WEIGH_IN },
         { recordedAt: yesterday, values: LATEST_FULL_SET },
       ],
     });
@@ -107,7 +110,7 @@ test(
         "28 cm",
       ],
       [
-        dayMonthFormatter.format(daysBefore(now, 20)),
+        dayMonthFormatter.format(daysBefore(testStartedAt, 20)),
         "65.4 kg",
         "73.5 cm",
         "—",
@@ -115,7 +118,7 @@ test(
         "—",
       ],
       [
-        dayMonthFormatter.format(daysBefore(now, 40)),
+        dayMonthFormatter.format(daysBefore(testStartedAt, 40)),
         "66.1 kg",
         "74 cm",
         "98 cm",
@@ -192,8 +195,8 @@ test(
     test.setTimeout(JOURNEY_TIMEOUT_MS);
 
     // arrange
-    const now = wallClock.now;
-    const eightDaysAgo = daysBefore(now, 8);
+    const { testStartedAt } = wallClock;
+    const eightDaysAgo = daysBefore(testStartedAt, 8);
     const client = await provisionMeasuredClient({
       system: "imperial",
       photoConsent: "not-given",
@@ -368,14 +371,17 @@ test(
     test.setTimeout(JOURNEY_TIMEOUT_MS);
 
     // arrange
-    const now = wallClock.now;
-    const tenDaysAgo = dayMonthFormatter.format(daysBefore(now, 10));
+    const { testStartedAt } = wallClock;
+    const tenDaysAgo = dayMonthFormatter.format(daysBefore(testStartedAt, 10));
     const client = await provisionMeasuredClient({
       system: "metric",
       photoConsent: "given",
       entries: [
-        { recordedAt: daysBefore(now, 30), values: FIRST_MEASUREMENTS },
-        { recordedAt: daysBefore(now, 10), values: WEIGH_IN },
+        {
+          recordedAt: daysBefore(testStartedAt, 30),
+          values: FIRST_MEASUREMENTS,
+        },
+        { recordedAt: daysBefore(testStartedAt, 10), values: WEIGH_IN },
       ],
     });
     await page.goto("/store");
@@ -594,7 +600,7 @@ test(
       latestRow,
       [tenDaysAgo, "65.4 kg", "73.5 cm", "—", "—", "—"],
       [
-        dayMonthFormatter.format(daysBefore(now, 30)),
+        dayMonthFormatter.format(daysBefore(testStartedAt, 30)),
         "66.1 kg",
         "74 cm",
         "98 cm",
@@ -705,8 +711,8 @@ test(
     test.setTimeout(JOURNEY_TIMEOUT_MS);
 
     // arrange
-    const now = wallClock.now;
-    const metadataMarker = `gen207-qa-metadata-${now.getTime()}`;
+    const { testStartedAt } = wallClock;
+    const metadataMarker = `gen207-qa-metadata-${testStartedAt.getTime()}`;
     const frontPhoto = await cameraPhotoOf("front", "jpeg", metadataMarker);
     const sidePhoto = await cameraPhotoOf("side", "webp", metadataMarker);
     await provisionCoach();
@@ -714,7 +720,10 @@ test(
       system: "metric",
       photoConsent: "given",
       entries: [
-        { recordedAt: daysBefore(now, 30), values: FIRST_MEASUREMENTS },
+        {
+          recordedAt: daysBefore(testStartedAt, 30),
+          values: FIRST_MEASUREMENTS,
+        },
       ],
     });
     await page.goto("/store");
@@ -852,13 +861,13 @@ test(
     test.setTimeout(JOURNEY_TIMEOUT_MS);
 
     // arrange
-    const now = wallClock.now;
+    const { testStartedAt } = wallClock;
     await provisionMeasuredClient({
       system: "metric",
       photoConsent: "not-given",
       entries: [
-        { recordedAt: daysBefore(now, 29), values: WEIGH_IN },
-        { recordedAt: daysBefore(now, 3), values: WEIGH_IN },
+        { recordedAt: daysBefore(testStartedAt, 29), values: WEIGH_IN },
+        { recordedAt: daysBefore(testStartedAt, 3), values: WEIGH_IN },
       ],
     });
     await page.goto("/store");
@@ -885,13 +894,13 @@ test(
     test.setTimeout(JOURNEY_TIMEOUT_MS);
 
     // arrange
-    const now = wallClock.now;
+    const { testStartedAt } = wallClock;
     await provisionMeasuredClient({
       system: "metric",
       photoConsent: "not-given",
       entries: [
-        { recordedAt: daysBefore(now, 27), values: WEIGH_IN },
-        { recordedAt: daysBefore(now, 3), values: WEIGH_IN },
+        { recordedAt: daysBefore(testStartedAt, 27), values: WEIGH_IN },
+        { recordedAt: daysBefore(testStartedAt, 3), values: WEIGH_IN },
       ],
     });
     await page.goto("/store");

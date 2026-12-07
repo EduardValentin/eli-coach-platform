@@ -35,7 +35,7 @@ describe("WallClock", () => {
       vi.setSystemTime(new Date(new Date(start).getTime() + 3 * 3_600_000));
 
       // assert
-      expect(clock.now).toEqual(new Date(start));
+      expect(clock.testStartedAt).toEqual(new Date(start));
     },
   );
 

@@ -879,7 +879,7 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
             gender,
             dateOfBirth: options.dateOfBirth,
           },
-          { start: "waiting", now: wallClock.now },
+          { start: "waiting", now: wallClock.testStartedAt },
         );
       },
     );
@@ -907,7 +907,7 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
               dateOfBirth: ADULT_DATE_OF_BIRTH,
             },
             start,
-            now: wallClock.now,
+            now: wallClock.testStartedAt,
           },
           state,
         );
@@ -940,7 +940,7 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
           gender: "female",
           dateOfBirth: ADULT_DATE_OF_BIRTH,
         },
-        { ...seed, stripeCleanupScope, now: wallClock.now },
+        { ...seed, stripeCleanupScope, now: wallClock.testStartedAt },
       );
     });
     await cleanUpRecordedStripeObjects(stripeCleanupScope, "[e2e cleanup]");
@@ -968,7 +968,7 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
             dateOfBirth: ADULT_DATE_OF_BIRTH,
           },
           start: "waiting",
-          now: wallClock.now,
+          now: wallClock.testStartedAt,
           invitation,
         },
         state,
@@ -989,7 +989,7 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
           firstName: PROFILED_CLIENT_FIRST_NAME[profile],
           lastName: `Profile ${scenarioTag}`,
         },
-        { profile, now: wallClock.now },
+        { profile, now: wallClock.testStartedAt },
       ),
     );
   },
@@ -1021,7 +1021,7 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
           },
           scenarioTag,
         ),
-        { ...seed, now: wallClock.now },
+        { ...seed, now: wallClock.testStartedAt },
       );
     });
   },
@@ -1053,7 +1053,7 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
           },
           scenarioTag,
         ),
-        { ...seed, now: wallClock.now },
+        { ...seed, now: wallClock.testStartedAt },
       );
     });
   },
@@ -1104,7 +1104,10 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
           gender: "female",
           dateOfBirth: ADULT_DATE_OF_BIRTH,
         },
-        { invitation: { ...invitation, standing }, now: wallClock.now },
+        {
+          invitation: { ...invitation, standing },
+          now: wallClock.testStartedAt,
+        },
       );
     });
   },

@@ -184,7 +184,7 @@ test(
       start: "immediate",
       daysSincePayment: 3,
     });
-    const endsAt = daysAfter(wallClock.now, SCHEDULED_END_DAYS);
+    const endsAt = daysAfter(wallClock.testStartedAt, SCHEDULED_END_DAYS);
     const scheduled = await scheduleEndInStripe(client.subscription, endsAt);
 
     // act

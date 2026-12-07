@@ -279,7 +279,7 @@ test(
     await clientOnboarding.tick("None");
     await clientOnboarding.pickDate(
       "The day your last period started",
-      isoDaysAgo(wallClock.now, LAST_PERIOD_DAYS_AGO),
+      isoDaysAgo(wallClock.testStartedAt, LAST_PERIOD_DAYS_AGO),
     );
     await clientOnboarding.continueStep();
 
@@ -1220,7 +1220,7 @@ test(
     // act
     await clientOnboarding.pickDate(
       "The day your last period started",
-      isoDaysAgo(wallClock.now, LAST_PERIOD_DAYS_AGO),
+      isoDaysAgo(wallClock.testStartedAt, LAST_PERIOD_DAYS_AGO),
     );
     await clientOnboarding.clickChoice(GYNAECOLOGICAL_QUESTION, "No");
 
@@ -1230,7 +1230,7 @@ test(
     // act
     await clientOnboarding.pickDate(
       "The day your last period started",
-      isoDaysAgo(wallClock.now, LAST_PERIOD_DAYS_AGO + 1),
+      isoDaysAgo(wallClock.testStartedAt, LAST_PERIOD_DAYS_AGO + 1),
     );
     await clientOnboarding.choose(GYNAECOLOGICAL_QUESTION, "Yes");
 

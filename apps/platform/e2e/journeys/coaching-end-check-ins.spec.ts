@@ -286,7 +286,7 @@ test(
       daysSincePayment: RECENT_PAYMENT_DAYS,
     });
     const coachingEndsAt = new Date(
-      wallClock.now.getTime() + SCHEDULED_END_DAYS * DAY_MS,
+      wallClock.testStartedAt.getTime() + SCHEDULED_END_DAYS * DAY_MS,
     );
     await page.goto("/store");
     await signInAsCoach();

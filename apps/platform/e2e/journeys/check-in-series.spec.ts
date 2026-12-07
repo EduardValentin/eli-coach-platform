@@ -677,7 +677,10 @@ test.describe("while a clash waits for the coach", () => {
       await coachCheckIns.expectClashFirst(client.fullName);
 
       // arrange
-      const passedAt = wholeHoursBefore(wallClock.now, HOURS_SINCE_PASSED);
+      const passedAt = wholeHoursBefore(
+        wallClock.testStartedAt,
+        HOURS_SINCE_PASSED,
+      );
       await checkInRecords.moveStartTo(
         await checkInRecords.idOf(client.clientId, clashingWeek!),
         passedAt,
@@ -1041,7 +1044,10 @@ test(
 
     // arrange
     const heldWeekId = await checkInRecords.idOf(client.clientId, heldWeek!);
-    const heldAt = wholeHoursBefore(wallClock.now, HOURS_SINCE_PASSED);
+    const heldAt = wholeHoursBefore(
+      wallClock.testStartedAt,
+      HOURS_SINCE_PASSED,
+    );
     await checkInRecords.freeHourOf(heldWeekId);
     await checkInRecords.moveStartTo(heldWeekId, heldAt);
     await coachClient.open(client.clientId);
