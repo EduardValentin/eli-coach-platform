@@ -408,6 +408,13 @@
     ],
     "real": [
       {
+        "route": {
+          "url": "**/api/coach/clients/*/program/draft",
+          "status": 500,
+          "body": "Unexpected Server Error"
+        }
+      },
+      {
         "use": "builder-opened"
       },
       {
@@ -7032,7 +7039,24 @@
       ]
     }
   ],
+  "builder-draft-saves-answered": {
+    "real": [
+      {
+        "route": {
+          "url": "**/api/coach/clients/*/program/draft",
+          "status": 200,
+          "json": {
+            "status": "saved",
+            "updatedAt": "2026-01-01T00:00:00.000Z"
+          }
+        }
+      }
+    ]
+  },
   "exercise-detail-open": [
+    {
+      "use": "builder-draft-saves-answered"
+    },
     {
       "use": "builder-block"
     },
@@ -7189,6 +7213,9 @@
     }
   ],
   "session-clear-confirm": [
+    {
+      "use": "builder-draft-saves-answered"
+    },
     {
       "use": "builder-block"
     },
@@ -7764,9 +7791,28 @@
       }
     ]
   },
+  "foundation-cardio-day-emptied": {
+    "prototype": [
+      {
+        "click": "role=button[name=/^Open block 1, Foundation/]"
+      },
+      {
+        "click": "[data-parity-root=\"SessionCard\"]:first-of-type + article > h3 > button[aria-expanded=\"false\"]"
+      },
+      {
+        "click": "role=button[name=\"1. Steady actions\"]"
+      },
+      {
+        "click": "role=menuitem[name=\"Remove\"]"
+      }
+    ]
+  },
   "publish-dialog-refusals": [
     {
       "use": "builder-opened"
+    },
+    {
+      "use": "foundation-cardio-day-emptied"
     },
     {
       "click": "[data-parity-root=\"EditorTopBar\"] >> role=button[name=\"Publish\"]"
@@ -7778,6 +7824,9 @@
   "publish-dialog-refusals-not-saved": [
     {
       "use": "builder-save-failed"
+    },
+    {
+      "use": "foundation-cardio-day-emptied"
     },
     {
       "click": "[data-parity-root=\"EditorTopBar\"] >> role=button[name=\"Publish\"]"
