@@ -1,3 +1,4 @@
+import { clerk } from "@clerk/testing/playwright";
 import { expect, type Page } from "@playwright/test";
 
 export type PortalRole = "CLIENT" | "COACH";
@@ -28,7 +29,12 @@ export class PublicNav {
     return this.page.getByRole("link", { name: PORTAL_LABEL[role] });
   }
 
+  // The server-rendered Sign In button drops a click made before hydration,
+  // and page.goto can resolve before hydration starts. Clerk's script is
+  // injected only once hydration has started, so a loaded Clerk means the
+  // click reaches Sign In's handler.
   async openSignIn(): Promise<void> {
+    await clerk.loaded({ page: this.page });
     await this.signInButton.click();
   }
 
