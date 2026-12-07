@@ -11,6 +11,7 @@ import {
   shortMomentOf,
   spacedPattern,
 } from "./check-in-moments";
+import { showMonthOfDay } from "./calendar-months";
 import { tabTo } from "./keyboard";
 import { escapedPattern } from "./locator-text";
 
@@ -45,7 +46,7 @@ const NOTE_FIELD = /^Add a note for .+$/;
 const TIME_TAKEN = "That time is no longer free. Pick another one.";
 const SHEET_HANDLE = '[data-parity="sheet-handle"]';
 const NEXT_MONTH = /next month/i;
-const MONTHS_AHEAD = 2;
+const PREVIOUS_MONTH = /previous month/i;
 
 type PickedCheckInBody = { startsAt: string };
 
@@ -222,23 +223,30 @@ export class CheckInPickerDialog {
 
   private async showMonthOf(day: Locator): Promise<void> {
     await expect(this.days.getByRole("button").first()).toBeVisible();
+    await showMonthOfDay(day, {
+      next: this.dialog.getByRole("button", { name: NEXT_MONTH }),
+      previous: this.dialog.getByRole("button", { name: PREVIOUS_MONTH }),
+    });
+  }
 
-    for (
-      let shown = 0;
-      shown < MONTHS_AHEAD && (await day.count()) === 0;
-      shown += 1
-    ) {
-      await this.dialog.getByRole("button", { name: NEXT_MONTH }).click();
-    }
+  private dayButtonOf(instant: Date, timeZone: string): Locator {
+    return this.days.getByRole("button", {
+      name: new RegExp(spacedPattern(dayNameOf(instant, timeZone))),
+    });
   }
 
   async expectDayUnavailable(instant: Date, timeZone: string): Promise<void> {
-    const day = this.days.getByRole("button", {
-      name: new RegExp(spacedPattern(dayNameOf(instant, timeZone))),
-    });
+    const day = this.dayButtonOf(instant, timeZone);
 
     await this.showMonthOf(day);
     await expect(day).toBeDisabled();
+  }
+
+  async expectDayOffered(instant: Date, timeZone: string): Promise<void> {
+    const day = this.dayButtonOf(instant, timeZone);
+
+    await this.showMonthOf(day);
+    await expect(day).toBeEnabled();
   }
 
   private dayOf({ startsAt, timeZone }: PickedCheckIn): Locator {

@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
+import { showMonthOfDay } from "./calendar-months";
 import { clockTimeOf, dayNameOf, spacedPattern } from "./check-in-moments";
 import { HYDRATION_RETRY_TIMEOUT_MS } from "./locator-text";
 
@@ -24,6 +25,7 @@ export const BOOKING_PROFILE = {
 
 const CLOCK_TIME = /^\d{1,2}:\d{2}/;
 const NEXT_MONTH = /next month/i;
+const PREVIOUS_MONTH = /previous month/i;
 const MONTHS_AHEAD = 2;
 
 export class BookingPage {
@@ -90,6 +92,36 @@ export class BookingPage {
   async expectHourOffered(instant: Date, timeZone: string): Promise<void> {
     await this.showDayOf(instant, timeZone);
     await expect(this.timeOf(instant, timeZone)).toBeVisible();
+  }
+
+  private async dayButtonOnShownMonths(
+    instant: Date,
+    timeZone: string,
+  ): Promise<Locator> {
+    const day = this.days.getByRole("button", {
+      name: new RegExp(spacedPattern(dayNameOf(instant, timeZone))),
+    });
+
+    await this.page.goto("/book");
+    await expect(this.days.getByRole("button").first()).toBeVisible();
+    await showMonthOfDay(day, {
+      next: this.page.getByRole("button", { name: NEXT_MONTH }),
+      previous: this.page.getByRole("button", { name: PREVIOUS_MONTH }),
+    });
+
+    return day;
+  }
+
+  async expectDayUnavailable(instant: Date, timeZone: string): Promise<void> {
+    await expect(
+      await this.dayButtonOnShownMonths(instant, timeZone),
+    ).toBeDisabled();
+  }
+
+  async expectDayOffered(instant: Date, timeZone: string): Promise<void> {
+    await expect(
+      await this.dayButtonOnShownMonths(instant, timeZone),
+    ).toBeEnabled();
   }
 
   async expectGenderOptions(options: readonly string[]): Promise<void> {
