@@ -11,7 +11,7 @@ export type WorkerSlot = {
   coachNotificationEmail: string;
 };
 
-export const WORKER_SLOT_COUNT = 2;
+export const WORKER_SLOT_COUNT = 4;
 
 const FIRST_APP_PORT = 3100;
 

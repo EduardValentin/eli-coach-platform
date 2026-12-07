@@ -111,6 +111,6 @@ describe("workerSlots", () => {
     const slots = workerSlots();
 
     // assert
-    expect(slots.map((slot) => slot.appPort)).toEqual([3100, 3101]);
+    expect(slots.map((slot) => slot.appPort)).toEqual([3100, 3101, 3102, 3103]);
   });
 });
