@@ -401,7 +401,7 @@ function ReplaceExercise({
   if (BlockFilling.segmentNamesNoExercise(segment)) {
     return (
       <Button onClick={onReplace} size="xs" variant="outline">
-        <Repeat aria-hidden="true" />
+        <Repeat aria-hidden="true" className="size-4" />
         Choose exercise
       </Button>
     );
