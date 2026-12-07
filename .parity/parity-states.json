@@ -7943,5 +7943,95 @@
         "waitFor": "role=alertdialog"
       }
     ]
-  }
+  },
+  "program-reading-week-away": [
+    {
+      "use": "program-page-published"
+    },
+    {
+      "click": "role=button[name=\"Next week\"]"
+    }
+  ],
+  "program-reading-calibration-week": [
+    {
+      "use": "program-page-published"
+    },
+    {
+      "click": "role=button[name=\"Next week\"]"
+    },
+    {
+      "click": "role=button[name=\"Next week\"]"
+    },
+    {
+      "click": "role=button[name=\"Next week\"]"
+    },
+    {
+      "click": "role=button[name=\"Next week\"]"
+    }
+  ],
+  "program-reading-unwritten-week": [
+    {
+      "use": "program-page-published"
+    },
+    {
+      "click": "role=button[name=\"Next week\"]"
+    },
+    {
+      "click": "role=button[name=\"Next week\"]"
+    },
+    {
+      "click": "role=button[name=\"Next week\"]"
+    },
+    {
+      "click": "role=button[name=\"Next week\"]"
+    },
+    {
+      "click": "role=button[name=\"Next week\"]"
+    },
+    {
+      "click": "role=button[name=\"Next week\"]"
+    },
+    {
+      "click": "role=button[name=\"Next week\"]"
+    },
+    {
+      "click": "role=button[name=\"Next week\"]"
+    },
+    {
+      "click": "role=button[name=\"Next week\"]"
+    },
+    {
+      "click": "role=button[name=\"Next week\"]"
+    }
+  ],
+  "program-reading-block-texts-open": [
+    {
+      "use": "program-page-published"
+    },
+    {
+      "click": "[data-parity=\"week-card\"] button[aria-expanded]"
+    }
+  ],
+  "program-reading-check-in-day": [
+    {
+      "use": "program-page-published"
+    },
+    {
+      "click": "role=button[name=\"Next week\"]"
+    },
+    {
+      "click": "role=button[name=\"Next week\"]"
+    },
+    {
+      "click": "role=tab[name=/check-in form day$/]"
+    }
+  ],
+  "program-reading-aid-open": [
+    {
+      "use": "program-page-published"
+    },
+    {
+      "click": "role=button[name=\"Low energy today?\"]"
+    }
+  ]
 }

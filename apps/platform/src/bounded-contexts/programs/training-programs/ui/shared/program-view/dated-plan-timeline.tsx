@@ -14,6 +14,7 @@ import {
   spokenRangeText,
   weekdayDayMonthText,
 } from "./calendar-days";
+import { CheckInDot } from "./check-in-dot";
 import {
   BLOCK_SOFT,
   TimelineBlocks,
@@ -30,35 +31,6 @@ type DatedWeek = PlanWeek & {
   block: DatedBlock;
   current: boolean;
 };
-
-type CheckInDotInk = "marker" | "current";
-
-const CHECK_IN_DOT_INK: Record<CheckInDotInk, string> = {
-  marker: "bg-check-in-marker",
-  current: "bg-current",
-};
-
-function CheckInDot({
-  ink,
-  parity,
-  className,
-}: {
-  ink: CheckInDotInk;
-  parity?: string;
-  className?: string;
-}) {
-  return (
-    <span
-      aria-hidden="true"
-      className={cn(
-        "size-2 shrink-0 rounded-full",
-        CHECK_IN_DOT_INK[ink],
-        className,
-      )}
-      data-parity={parity}
-    />
-  );
-}
 
 function weekOfBlockText(week: DatedWeek): string {
   const name = BLOCK_TYPE_LABELS[week.block.type];

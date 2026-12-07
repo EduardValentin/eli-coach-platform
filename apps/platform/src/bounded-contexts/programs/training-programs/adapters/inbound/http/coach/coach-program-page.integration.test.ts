@@ -89,8 +89,11 @@ const BACK_SQUAT: ExerciseFields = {
   cues: "",
 };
 
+/** `calibrated-hypertrophy` opens Hypertrophy with a calibration week; `unwritten-deload` leaves the Deload without an exercise. */
+type PlanVariant = "written" | "calibrated-hypertrophy" | "unwritten-deload";
+
 /** The beginner plan: Foundation for 4 weeks, Hypertrophy for 6, then a one-week Deload, 11 weeks in all. */
-function beginnerPlan(exerciseId: string) {
+function beginnerPlan(exerciseId: string, variant: PlanVariant = "written") {
   const planned = (id: string, type: string, weeks: number) =>
     planBlock({
       id,
@@ -99,14 +102,21 @@ function beginnerPlan(exerciseId: string) {
       rows: [exerciseRow(`${id}-row`, exerciseId, { slot: "A" })],
       days: { tue: { kind: "session", sessionId: `${id}-a` } },
     });
+  const deload =
+    variant === "unwritten-deload"
+      ? planBlock({ id: "block-3", type: "deload", weeks: 1 })
+      : planned("block-3", "deload", 1);
 
   return {
     header: { title: "", focus: "", personalNote: "" },
     plan: {
       blocks: [
         planned("block-1", "foundation", 4),
-        planned("block-2", "hypertrophy", 6),
-        planned("block-3", "deload", 1),
+        {
+          ...planned("block-2", "hypertrophy", 6),
+          calibrationWeek: variant === "calibrated-hypertrophy",
+        },
+        deload,
       ],
     },
     nutritionNotes: "",
@@ -228,10 +238,9 @@ describe("the coach's program page", () => {
       "dates her form days by her preferred $checkInDay",
       async ({ checkInDay, formDay, inDays, keyed }) => {
         // arrange
-        const clientId = await clientPublishedAt(
-          FRIDAY_NOON,
-          submissionWithCheckInDay(checkInDay),
-        );
+        const clientId = await clientPublishedAt(FRIDAY_NOON, {
+          submission: submissionWithCheckInDay(checkInDay),
+        });
 
         // act
         const page = await programPageTexts(clientId);
@@ -253,6 +262,54 @@ describe("the coach's program page", () => {
       // assert
       expect(page).toEqual(
         expect.arrayContaining(["Week 3 of 11", "Mon 21 Dec", "today"]),
+      );
+    });
+
+    it("reads the week card of the week she is in, with its dates", async () => {
+      // arrange
+      const clientId = await clientPublishedAt(FRIDAY_NOON);
+      await rig.holdClock(new Date("2026-12-16T10:00:00.000Z"));
+
+      // act
+      const page = await programPageTexts(clientId);
+
+      // assert
+      expect(page).toEqual(
+        expect.arrayContaining(["Week 2 of 11", "11–17 Dec"]),
+      );
+    });
+
+    it("reads a week whose block has no exercise as not written yet at the week the address names", async () => {
+      // arrange
+      const clientId = await clientPublishedAt(FRIDAY_NOON, {
+        variant: "unwritten-deload",
+      });
+
+      // act
+      const page = await programPageTexts(clientId, "?week=11");
+
+      // assert
+      expect(page).toEqual(
+        expect.arrayContaining([
+          "Week 11 of 11",
+          "This block isn&#x27;t written yet",
+          "Deload has no sessions. It must be published before it starts on 12 February.",
+        ]),
+      );
+    });
+
+    it("marks the calibration week at the week the address names", async () => {
+      // arrange
+      const clientId = await clientPublishedAt(FRIDAY_NOON, {
+        variant: "calibrated-hypertrophy",
+      });
+
+      // act
+      const page = await programPageTexts(clientId, "?week=5");
+
+      // assert
+      expect(page).toEqual(
+        expect.arrayContaining(["Week 5 of 11", "Calibration week"]),
       );
     });
 
@@ -376,22 +433,28 @@ describe("the coach's program page", () => {
   });
 });
 
-async function clientWithDraft(
-  submission?: OnboardingSubmission,
-): Promise<string> {
+type ClientProgram = {
+  submission?: OnboardingSubmission;
+  variant?: PlanVariant;
+};
+
+async function clientWithDraft({
+  submission,
+  variant,
+}: ClientProgram = {}): Promise<string> {
   const squat = await library.createAccepted(COACH_SESSION, BACK_SQUAT);
   const clientId = await programs.approvedClient(ANA_CLIENT, submission);
   await programs.start(clientId, SETUP);
-  await programs.saveOverStoredDraft(clientId, beginnerPlan(squat.id));
+  await programs.saveOverStoredDraft(clientId, beginnerPlan(squat.id, variant));
 
   return clientId;
 }
 
 async function clientPublishedAt(
   instant: Date,
-  submission?: OnboardingSubmission,
+  program: ClientProgram = {},
 ): Promise<string> {
-  const clientId = await clientWithDraft(submission);
+  const clientId = await clientWithDraft(program);
   await rig.holdClock(instant);
   const [draft] = await programs.draftRowsOf(clientId);
 
@@ -413,8 +476,14 @@ async function clientPublishedAt(
   return clientId;
 }
 
-async function programPageTexts(clientId: string): Promise<string[]> {
-  const response = await programs.openProgramPage(COACH_SESSION, clientId);
+async function programPageTexts(
+  clientId: string,
+  search = "",
+): Promise<string[]> {
+  const response = await rig.requestAs(
+    COACH_SESSION,
+    `${programPage(clientId)}${search}`,
+  );
 
   if (response.status !== 200) {
     throw new Error(`Her program page answered ${response.status}.`);

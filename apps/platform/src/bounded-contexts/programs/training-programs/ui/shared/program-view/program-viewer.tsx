@@ -1,0 +1,185 @@
+import { Pencil, Route } from "lucide-react";
+import { useState, type ComponentProps, type ReactNode } from "react";
+
+import {
+  EmptyState,
+  SettingsBody,
+  SettingsSection,
+} from "~/shared/design-system/portal";
+import { cardVariants } from "~/shared/design-system/primitives";
+import { Tabs, TabsContent } from "~/shared/design-system/tabs";
+
+import type {
+  CalendarDay,
+  Weekday,
+} from "~/bounded-contexts/programs/training-programs/public/program-editing";
+
+import { DayPanel } from "./day-panel";
+import { ExerciseDetailProvider } from "./exercise-detail";
+import { ProgramPlanSummary } from "./program-plan-summary";
+import { planStatusText, type ProgramReading } from "./program-reading";
+import { programTextPlacement } from "./program-text-placement";
+import { WeekCard } from "./week-card";
+import { WeekNav } from "./week-nav";
+import { WeekRailTabs } from "./week-rail";
+import type { WeekSelection } from "./week-selection";
+import {
+  blockName,
+  clampedWeekOfPlan,
+  currentWeekOfPlan,
+  defaultWeekday,
+  weekOfBlockText,
+  weekOfPlanText,
+  weekViewAt,
+  type WeekDay,
+  type WeekView,
+} from "./week-view";
+
+/** Where the plan sits against the week; the client's page will place it after. */
+type PlanPlacement = "before-week";
+
+/** Whose words the plan is read in; the client's page will read it in hers. */
+type PlanVoice = "coach";
+
+type ExerciseDetailFooter = ComponentProps<
+  typeof ExerciseDetailProvider
+>["footer"];
+
+export type UnwrittenBlock = { name: string; start: CalendarDay };
+
+type ProgramViewerProps = {
+  reading: ProgramReading;
+  selection: WeekSelection;
+  planPlacement: PlanPlacement;
+  planVoice: PlanVoice;
+  exerciseDetailFooter?: ExerciseDetailFooter;
+  unwrittenDescription: (block: UnwrittenBlock) => string;
+  versions: ReactNode;
+};
+
+const WEEK_HEADING_ID = "program-week";
+
+/** A rest day shows nothing, so a requested rest day falls back to the default day too. */
+function shownDayOf(
+  week: WeekView,
+  requested: Weekday | null,
+): WeekDay | undefined {
+  const chosen = week.days.find(
+    (day) => day.weekday === requested && day.plan.kind !== "rest",
+  );
+
+  return (
+    chosen ?? week.days.find((day) => day.weekday === defaultWeekday(week))
+  );
+}
+
+function UnwrittenBlockPanel({ description }: { description: string }) {
+  return (
+    <div className={cardVariants({ variant: "panel" })}>
+      <EmptyState
+        description={description}
+        icon={Pencil}
+        title="This block isn't written yet"
+      />
+    </div>
+  );
+}
+
+/** A published version read week by week; what differs between readers is passed in. */
+export function ProgramViewer({
+  reading,
+  selection,
+  exerciseDetailFooter,
+  unwrittenDescription,
+  versions,
+}: ProgramViewerProps) {
+  const [announcement, setAnnouncement] = useState("");
+  const week = weekViewAt(reading, clampedWeekOfPlan(reading, selection.week));
+  const shownDay = shownDayOf(week, selection.day);
+  const texts = programTextPlacement(reading, week.block);
+  const currentWeek = currentWeekOfPlan(reading);
+
+  function changeWeek(weekOfPlan: number) {
+    const next = weekViewAt(reading, weekOfPlan);
+    selection.choose({
+      week: weekOfPlan === currentWeek ? null : weekOfPlan,
+      day: null,
+    });
+    setAnnouncement(
+      `${weekOfPlanText(next)}, ${weekOfBlockText(next, "long")}`,
+    );
+  }
+
+  const card = (rail: ReactNode) => (
+    <WeekCard
+      nav={
+        <WeekNav
+          currentWeekOfPlan={currentWeek}
+          headingId={WEEK_HEADING_ID}
+          note={planStatusText(reading)}
+          onChange={changeWeek}
+          texts={texts.blockAndSplit}
+          week={week}
+        />
+      }
+      rail={rail}
+      texts={texts.blockAndSplit}
+      week={week}
+    />
+  );
+
+  return (
+    <ExerciseDetailProvider footer={exerciseDetailFooter}>
+      <div className="@container grid grid-cols-1 gap-6 lg:gap-8">
+        <SettingsSection headingId="program-plan" icon={Route} title="Plan">
+          <SettingsBody>
+            <ProgramPlanSummary plan={reading.plan} />
+          </SettingsBody>
+        </SettingsSection>
+        <section
+          aria-labelledby={WEEK_HEADING_ID}
+          className="grid grid-cols-1 gap-3"
+        >
+          {week.isWritten && shownDay ? (
+            <Tabs
+              className="gap-3"
+              onValueChange={(day) => selection.choose({ day: day as Weekday })}
+              value={shownDay.weekday}
+              variant="rail"
+            >
+              {card(
+                <WeekRailTabs
+                  days={week.days}
+                  label={`Days of ${weekOfPlanText(week).toLowerCase()}`}
+                  restDays="inert"
+                  wrap="narrow-rows"
+                />,
+              )}
+              <TabsContent value={shownDay.weekday}>
+                <DayPanel
+                  context={{ reading, week, texts }}
+                  day={shownDay}
+                  key={`${week.weekOfPlan}-${shownDay.weekday}`}
+                />
+              </TabsContent>
+            </Tabs>
+          ) : (
+            <>
+              {card(null)}
+              <UnwrittenBlockPanel
+                description={unwrittenDescription({
+                  name: blockName(week.block),
+                  start: week.blockStart,
+                })}
+              />
+            </>
+          )}
+          <p className="sr-only" role="status">
+            {announcement}
+          </p>
+        </section>
+        {versions}
+      </div>
+    </ExerciseDetailProvider>
+  );
+}

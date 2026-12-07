@@ -1,0 +1,550 @@
+// @vitest-environment jsdom
+
+import "@testing-library/jest-dom/vitest";
+
+import { cleanup, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { createMemoryRouter, RouterProvider } from "react-router";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { ProgramPageView } from "~/bounded-contexts/programs/training-programs/public/program-page";
+import { examplePublishedPage } from "~test-support/published-program-page";
+
+import { CoachProgram } from "./coach-program";
+
+const WEDNESDAY_16_DECEMBER = "2026-12-16T10:00:00.000Z";
+const MONDAY_21_DECEMBER = "2026-12-21T10:00:00.000Z";
+
+const BLOCK_TEXTS = {
+  introText: "**Building your base**\nLearn to move well.",
+  clientNote: "Take the stairs.",
+  split: {
+    shape: "full-body" as const,
+    name: "",
+    text: "Every session trains your whole body.",
+  },
+  missedDayNote: "**If you miss a session:** Just continue with the next one.",
+};
+
+beforeEach(() => {
+  viewerIsIn("Europe/Bucharest");
+});
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+describe("the week card of the coach's program page", () => {
+  it.each([
+    ["the week she is in", WEDNESDAY_16_DECEMBER, "Week 2 of 11"],
+    ["week 1 before week 1 ends", "2026-12-10T21:00:00.000Z", "Week 1 of 11"],
+  ])("opens on %s", async (_case, now, heading) => {
+    // arrange, act
+    await renderPage(examplePublishedPage({ now }));
+
+    // assert
+    expect(weekHeading()).toHaveTextContent(heading);
+  });
+
+  it("opens on the last week once the plan has ended, says when it ended and marks no day as today", async () => {
+    // arrange, act
+    await renderPage(examplePublishedPage({ now: "2027-02-19T12:00:00.000Z" }));
+
+    // assert
+    expect(weekHeading()).toHaveTextContent("Week 11 of 11");
+    expect(weekSection()).toHaveTextContent("Ended 18 February");
+    expect(weekSection().querySelector("[aria-current]")).toBeNull();
+  });
+
+  it("opens on week 1 before her calendar reaches day 1, says when it starts and marks no day as today", async () => {
+    // arrange, act
+    await renderPage(examplePublishedPage({ now: "2026-12-03T10:00:00.000Z" }));
+
+    // assert
+    expect(weekHeading()).toHaveTextContent("Week 1 of 11");
+    expect(weekSection()).toHaveTextContent("Starts 4 December");
+    expect(screen.queryByRole("tab", { current: "date" })).toBeNull();
+    expect(screen.queryByText("Today")).toBeNull();
+  });
+
+  it("reads the week's dates, its block and week of the block, the split and the daily steps", async () => {
+    // arrange, act
+    await renderPage(examplePublishedPage({ now: "2026-12-04T13:00:00.000Z" }));
+
+    // assert
+    const section = weekSection();
+    expect(within(section).getByText("4–10 Dec")).toBeInTheDocument();
+    expect(
+      within(section).getByText("Foundation block, week 1 of 4"),
+    ).toBeInTheDocument();
+    expect(within(section).getByText("Full Body")).toBeInTheDocument();
+    expect(within(section).getByRole("term")).toHaveTextContent("Daily steps");
+    expect(within(section).getByRole("definition")).toHaveTextContent("8,000");
+  });
+
+  it("names a one-week block without a week of the block", async () => {
+    // arrange, act
+    await renderPage(examplePublishedPage(), "/?week=11");
+
+    // assert
+    expect(within(weekSection()).getByText("Deload block")).toBeInTheDocument();
+  });
+
+  it.each([
+    ["Previous week", "on week 1", "/?week=1"],
+    ["Next week", "on the last week", "/?week=11"],
+  ])("cannot activate %s %s", async (action, _case, address) => {
+    // arrange, act
+    await renderPage(examplePublishedPage(), address);
+
+    // assert
+    expect(screen.getByRole("button", { name: action })).toBeDisabled();
+  });
+
+  it("moves one week with Previous week and Next week", async () => {
+    // arrange
+    const user = userEvent.setup();
+    await renderPage(examplePublishedPage(), "/?week=5");
+
+    // act
+    await user.click(screen.getByRole("button", { name: "Next week" }));
+    const next = weekHeading().textContent;
+    await user.click(screen.getByRole("button", { name: "Previous week" }));
+
+    // assert
+    expect(next).toBe("Week 6 of 11");
+    expect(weekHeading()).toHaveTextContent("Week 5 of 11");
+  });
+
+  it("offers This week only away from the current week, returns to it in one step and puts focus on the week's heading", async () => {
+    // arrange
+    const user = userEvent.setup();
+    const { router } = await renderPage(
+      examplePublishedPage({ now: WEDNESDAY_16_DECEMBER }),
+    );
+    expect(screen.queryByRole("button", { name: "This week" })).toBeNull();
+
+    // act
+    await user.click(screen.getByRole("button", { name: "Next week" }));
+    await user.click(screen.getByRole("button", { name: "Next week" }));
+    await user.click(screen.getByRole("button", { name: "This week" }));
+
+    // assert
+    expect(weekHeading()).toHaveTextContent("Week 2 of 11");
+    expect(weekHeading()).toHaveFocus();
+    expect(screen.queryByRole("button", { name: "This week" })).toBeNull();
+    expect(router.state.location.search).toBe("");
+  });
+
+  it("announces a week change by any of its actions with the week of the plan and its block", async () => {
+    // arrange
+    const user = userEvent.setup();
+    await renderPage(examplePublishedPage({ now: WEDNESDAY_16_DECEMBER }));
+    const status = within(weekSection()).getByRole("status");
+
+    // act
+    await user.click(screen.getByRole("button", { name: "Next week" }));
+    const next = status.textContent;
+    await user.click(screen.getByRole("button", { name: "Next week" }));
+    await user.click(screen.getByRole("button", { name: "Previous week" }));
+    const previous = status.textContent;
+    await user.click(screen.getByRole("button", { name: "This week" }));
+
+    // assert
+    expect(next).toBe("Week 3 of 11, Foundation block, week 3 of 4");
+    expect(previous).toBe("Week 3 of 11, Foundation block, week 3 of 4");
+    expect(status).toHaveTextContent(
+      "Week 2 of 11, Foundation block, week 2 of 4",
+    );
+  });
+
+  it("marks a calibration week on the card", async () => {
+    // arrange, act
+    await renderPage(
+      examplePublishedPage({ hypertrophyCalibrationWeek: true }),
+      "/?week=5",
+    );
+
+    // assert
+    expect(
+      within(weekSection()).getByText("Calibration week"),
+    ).toBeInTheDocument();
+  });
+
+  it("opens and closes the block's texts from the split's name, in their order", async () => {
+    // arrange
+    const user = userEvent.setup();
+    await renderPage(
+      examplePublishedPage({ foundation: BLOCK_TEXTS }),
+      "/?week=1",
+    );
+    const split = screen.getByRole("button", { name: "Full Body" });
+
+    // act
+    await user.click(split);
+    const opened = within(
+      screen.getByRole("region", { name: "Full Body" }),
+    ).getAllByRole("heading", { level: 3 });
+    await user.click(split);
+
+    // assert
+    expect(opened.map((heading) => heading.textContent)).toEqual([
+      "Building your base",
+      "A note from your coach",
+      "Your split",
+      "Daily steps",
+    ]);
+    expect(split).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("region", { name: "Full Body" })).toBeNull();
+  });
+});
+
+describe("a week whose block is not written", () => {
+  it("says so, names the block and when it starts, with the week, its dates and its block but no days and no action", async () => {
+    // arrange, act
+    await renderPage(examplePublishedPage(), "/?week=11");
+
+    // assert
+    const section = weekSection();
+    expect(weekHeading()).toHaveTextContent("Week 11 of 11");
+    expect(within(section).getByText("12–18 Feb")).toBeInTheDocument();
+    expect(
+      within(section).getByText("This block isn't written yet"),
+    ).toBeInTheDocument();
+    expect(
+      within(section).getByText(
+        "Deload has no sessions. It must be published before it starts on 12 February.",
+      ),
+    ).toBeInTheDocument();
+    expect(within(section).queryByRole("tablist")).toBeNull();
+    expect(
+      within(section)
+        .getAllByRole("button")
+        .map(
+          (button) => button.getAttribute("aria-label") ?? button.textContent,
+        ),
+    ).toEqual(["This week", "Previous week", "Next week"]);
+  });
+
+  it("says only that the block has no sessions once her coaching has ended", async () => {
+    // arrange, act
+    await renderPage(
+      examplePublishedPage({ coachingEnded: true }),
+      "/?week=11",
+    );
+
+    // assert
+    expect(
+      within(weekSection()).getByText("Deload has no sessions."),
+    ).toBeInTheDocument();
+  });
+});
+
+describe("the days of the week", () => {
+  it("lists its seven days from the week's first day, each with its date and what it holds, today marked", async () => {
+    // arrange, act
+    await renderPage(examplePublishedPage({ now: WEDNESDAY_16_DECEMBER }));
+
+    // assert
+    const days = screen.getByRole("tablist", { name: "Days of week 2 of 11" });
+    expect(
+      within(days)
+        .getAllByRole("tab")
+        .map((tab) => tab.textContent),
+    ).toEqual([
+      expect.stringContaining("Friday 11 December, Full Body B"),
+      expect.stringContaining("Saturday 12 December, Rest"),
+      expect.stringContaining("Sunday 13 December, Rest"),
+      expect.stringContaining("Monday 14 December, Full Body A"),
+      expect.stringContaining("Tuesday 15 December, Rest"),
+      expect.stringContaining("Wednesday 16 December, Easy walk, today"),
+      expect.stringContaining("Thursday 17 December, Rest"),
+    ]);
+    expect(
+      within(days).getByRole("tab", { current: "date" }),
+    ).toHaveAccessibleName("Wednesday 16 December, Easy walk, today");
+  });
+
+  it("opens today when she trains today, read as today with its date and name", async () => {
+    // arrange, act
+    await renderPage(examplePublishedPage({ now: WEDNESDAY_16_DECEMBER }));
+
+    // assert
+    const day = openedDay();
+    expect(day).toHaveAccessibleName("Easy walk");
+    expect(within(day).getByText("Today")).toBeInTheDocument();
+    expect(within(day).getByText("Wednesday 16 December")).toBeInTheDocument();
+    expect(within(day).getByText("30 min")).toBeInTheDocument();
+  });
+
+  it("reads a session day's estimated length", async () => {
+    // arrange
+    const user = userEvent.setup();
+    await renderPage(examplePublishedPage({ now: WEDNESDAY_16_DECEMBER }));
+
+    // act
+    await user.click(screen.getByRole("tab", { name: /^Monday 14 December/ }));
+
+    // assert
+    const day = openedDay();
+    expect(day).toHaveAccessibleName("Full Body A");
+    expect(within(day).getByText("Monday 14 December")).toBeInTheDocument();
+    expect(within(day).getByText(/^~\d+ min$/)).toBeInTheDocument();
+  });
+
+  it("marks her check-in form day in the list and tells her what to send on it", async () => {
+    // arrange
+    const user = userEvent.setup();
+    await renderPage(
+      examplePublishedPage({ now: WEDNESDAY_16_DECEMBER }),
+      "/?week=3",
+    );
+
+    // act
+    await user.click(screen.getByRole("tab", { name: /^Monday 21 December/ }));
+
+    // assert
+    expect(
+      screen.getByRole("tab", { name: /^Monday 21 December/ }),
+    ).toHaveAccessibleName(
+      "Monday 21 December, Full Body A, check-in form day",
+    );
+    expect(openedDay()).toHaveTextContent(
+      "Check-in form day. Send your form with photos of your log pages from weeks 1 and 2.",
+    );
+  });
+
+  it("keeps a rest day in the list as unavailable, which a click does not open", async () => {
+    // arrange
+    const user = userEvent.setup();
+    await renderPage(examplePublishedPage({ now: WEDNESDAY_16_DECEMBER }));
+    const rest = screen.getByRole("tab", { name: /^Tuesday 15 December/ });
+
+    // act
+    await user.click(rest);
+
+    // assert
+    expect(rest).toHaveAttribute("aria-disabled", "true");
+    expect(openedDay()).toHaveAccessibleName("Easy walk");
+  });
+
+  it("moves between the days that open with the arrow keys, Home and End, stepping over rest days", async () => {
+    // arrange
+    const user = userEvent.setup();
+    await renderPage(examplePublishedPage({ now: WEDNESDAY_16_DECEMBER }));
+    screen.getByRole("tab", { selected: true }).focus();
+
+    // act
+    await user.keyboard("{ArrowLeft}");
+    const left = document.activeElement?.textContent;
+    await user.keyboard("{Home}");
+    const home = document.activeElement?.textContent;
+    await user.keyboard("{ArrowRight}");
+    const right = document.activeElement?.textContent;
+    await user.keyboard("{End}");
+    const end = document.activeElement?.textContent;
+
+    // assert
+    expect([left, home, right, end]).toEqual([
+      expect.stringContaining("Monday 14 December"),
+      expect.stringContaining("Friday 11 December"),
+      expect.stringContaining("Monday 14 December"),
+      expect.stringContaining("Wednesday 16 December"),
+    ]);
+  });
+
+  it("opens how to read the session and the low-energy session one at a time", async () => {
+    // arrange
+    const user = userEvent.setup();
+    await renderPage(examplePublishedPage({ now: MONDAY_21_DECEMBER }));
+    const howToRead = screen.getByRole("button", { name: "How to read this" });
+    const lowEnergy = screen.getByRole("button", { name: "Low energy today?" });
+
+    // act
+    await user.click(howToRead);
+    const legend = screen.getByRole("region", { name: "How to read this" });
+    const legendTerms = within(legend)
+      .getAllByRole("term")
+      .map((term) => term.textContent);
+    await user.click(lowEnergy);
+
+    // assert
+    expect(legendTerms).toEqual(["Reps 8–10", "RIR 2", "Warm-up set"]);
+    expect(howToRead).toHaveAttribute("aria-expanded", "false");
+    expect(
+      screen.queryByRole("region", { name: "How to read this" }),
+    ).toBeNull();
+    expect(
+      screen.getByRole("region", { name: "Low energy today?" }),
+    ).toHaveTextContent(
+      "Low-energy session (20–30 min): mobility, an easy walk or light exercises. It still counts.",
+    );
+  });
+
+  it("offers only the low-energy session on a cardio day", async () => {
+    // arrange, act
+    await renderPage(examplePublishedPage({ now: WEDNESDAY_16_DECEMBER }));
+
+    // assert
+    expect(
+      within(openedDay())
+        .getAllByRole("button")
+        .map((button) => button.textContent),
+    ).toEqual(["Low energy today?"]);
+  });
+});
+
+describe("the week and day in the address", () => {
+  it("opens the week and day the address names", async () => {
+    // arrange, act
+    await renderPage(
+      examplePublishedPage({ now: WEDNESDAY_16_DECEMBER }),
+      "/?week=3&day=mon",
+    );
+
+    // assert
+    expect(weekHeading()).toHaveTextContent("Week 3 of 11");
+    expect(openedDay()).toHaveAccessibleName("Full Body A");
+    expect(
+      within(openedDay()).getByText("Monday 21 December"),
+    ).toBeInTheDocument();
+  });
+
+  it.each([
+    ["week 1 for a week below 1", "/?week=0", "Week 1 of 11"],
+    ["the last week for one above it", "/?week=99", "Week 11 of 11"],
+    [
+      "the current week for one that is not a whole number",
+      "/?week=abc",
+      "Week 2 of 11",
+    ],
+  ])("shows %s", async (_case, address, heading) => {
+    // arrange, act
+    await renderPage(
+      examplePublishedPage({ now: WEDNESDAY_16_DECEMBER }),
+      address,
+    );
+
+    // assert
+    expect(weekHeading()).toHaveTextContent(heading);
+  });
+
+  it.each([
+    ["a rest day", "/?day=tue"],
+    ["a value that is not a weekday", "/?day=abc"],
+  ])("shows the default day for %s", async (_case, address) => {
+    // arrange, act
+    await renderPage(
+      examplePublishedPage({ now: WEDNESDAY_16_DECEMBER }),
+      address,
+    );
+
+    // assert
+    expect(openedDay()).toHaveAccessibleName("Easy walk");
+  });
+
+  it("replaces the address with each choice, keeps its other parameters, and drops the day when the week changes", async () => {
+    // arrange
+    const user = userEvent.setup();
+    const { router } = await renderPage(
+      examplePublishedPage({ now: WEDNESDAY_16_DECEMBER }),
+      "/?from=client",
+    );
+    const entries = router.state.historyAction;
+
+    // act
+    await user.click(screen.getByRole("tab", { name: /^Monday 14 December/ }));
+    const withDay = router.state.location.search;
+    await user.click(screen.getByRole("button", { name: "Next week" }));
+
+    // assert
+    expect(entries).toBe("POP");
+    expect(withDay).toBe("?from=client&day=mon");
+    expect(router.state.location.search).toBe("?from=client&week=3");
+    expect(router.state.historyAction).toBe("REPLACE");
+    expect(openedDay()).toHaveAccessibleName("Full Body B");
+  });
+});
+
+describe("the same program read in two time zones either side of midnight", () => {
+  it.each([
+    [
+      "Europe/Bucharest",
+      "Week 2 of 11",
+      "Friday 11 December, Full Body B, today",
+    ],
+    ["America/New_York", "Week 1 of 11", "Thursday 10 December, Rest, today"],
+  ])(
+    "shows a viewer in %s her own current week and today",
+    async (timeZone, heading, today) => {
+      // arrange
+      viewerIsIn(timeZone);
+
+      // act
+      await renderPage(
+        examplePublishedPage({ now: "2026-12-10T23:30:00.000Z" }),
+      );
+
+      // assert
+      expect(weekHeading()).toHaveTextContent(heading);
+      expect(screen.getByRole("tab", { current: "date" })).toHaveAccessibleName(
+        today,
+      );
+    },
+  );
+});
+
+describe("the page's outline", () => {
+  it("has one h1, the week's heading as an h2 and the opened day's title as an h3", async () => {
+    // arrange, act
+    await renderPage(examplePublishedPage({ now: WEDNESDAY_16_DECEMBER }));
+
+    // assert
+    expect(
+      screen
+        .getAllByRole("heading")
+        .map((heading) => [heading.tagName, heading.textContent]),
+    ).toEqual([
+      ["H1", "Program"],
+      ["H2", "Plan"],
+      ["H2", "Week 2 of 11"],
+      ["H3", "Easy walk"],
+      ["H2", "Versions"],
+    ]);
+    expect(weekSection()).toHaveAccessibleName("Week 2 of 11");
+  });
+});
+
+function weekSection(): HTMLElement {
+  return screen.getByRole("region", { name: /^Week \d+ of \d+$/ });
+}
+
+function weekHeading(): HTMLElement {
+  return within(weekSection()).getByRole("heading", { level: 2 });
+}
+
+function openedDay(): HTMLElement {
+  return within(screen.getByRole("tabpanel")).getByRole("region");
+}
+
+function viewerIsIn(timeZone: string) {
+  const actual = new Intl.DateTimeFormat().resolvedOptions();
+
+  vi.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions").mockReturnValue({
+    ...actual,
+    timeZone,
+  });
+}
+
+async function renderPage(view: ProgramPageView, address = "/") {
+  const router = createMemoryRouter(
+    [{ Component: () => <CoachProgram view={view} />, path: "/" }],
+    { initialEntries: [address] },
+  );
+
+  render(<RouterProvider router={router} />);
+  await screen.findByRole("heading", { level: 1, name: "Program" });
+
+  return { router };
+}

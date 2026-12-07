@@ -8,6 +8,9 @@ import {
   type ReactNode,
 } from "react";
 
+import { InlineTextButton } from "./inline-text-button";
+import { TextParts, type HeadingLevel, type TextPart } from "./text-parts";
+
 type GroupState = {
   isOpen: (value: string) => boolean;
   idOf: (value: string, part: "trigger" | "panel") => string;
@@ -74,4 +77,57 @@ export function DisclosureContent({ value, children }: DisclosurePartProps) {
   if (!group.isOpen(value)) return null;
 
   return <Slot.Root id={group.idOf(value, "panel")}>{children}</Slot.Root>;
+}
+
+export function TextDisclosureTrigger({
+  value,
+  children,
+}: {
+  value: string;
+  children: ReactNode;
+}) {
+  return (
+    <DisclosureTrigger value={value}>
+      <InlineTextButton trailing="disclosure">{children}</InlineTextButton>
+    </DisclosureTrigger>
+  );
+}
+
+type DisclosurePanelProps = { value: string; children: ReactNode };
+
+/** A full-width band under its trigger, named by it. */
+function DisclosurePanel({ value, children }: DisclosurePanelProps) {
+  const group = useGroup();
+
+  return (
+    <DisclosureContent value={value}>
+      <section
+        aria-labelledby={group.idOf(value, "trigger")}
+        className="border-y border-border-subtle bg-surface-subtle p-4 @3xl:px-6 @3xl:py-5"
+        data-parity="text-panel"
+      >
+        {children}
+      </section>
+    </DisclosureContent>
+  );
+}
+
+type TextDisclosurePanelProps = {
+  value: string;
+  parts: readonly TextPart[];
+  headingLevel: HeadingLevel;
+};
+
+export function TextDisclosurePanel({
+  value,
+  parts,
+  headingLevel,
+}: TextDisclosurePanelProps) {
+  if (parts.length === 0) return null;
+
+  return (
+    <DisclosurePanel value={value}>
+      <TextParts headingLevel={headingLevel} parts={parts} />
+    </DisclosurePanel>
+  );
 }

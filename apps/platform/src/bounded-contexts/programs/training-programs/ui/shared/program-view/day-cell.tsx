@@ -3,9 +3,12 @@ import { Dumbbell, Footprints, Moon, type LucideIcon } from "lucide-react";
 
 import { cn } from "~/shared/design-system/lib";
 
-import { WEEKDAY_LABELS } from "~/bounded-contexts/programs/training-programs/public/program-editing";
+import type { CalendarDay } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
+import { CHECK_IN_DAY_LABEL } from "./check-in-day-note";
+import { CheckInDot } from "./check-in-dot";
 import {
+  dayDateText,
   dayLengthOf,
   dayPlanName,
   weekdayAbbreviation,
@@ -169,10 +172,61 @@ export function DayFace({ day, onOpen }: DayFaceProps) {
   );
 }
 
-function spokenRailDay(day: WeekDay): string {
-  return [WEEKDAY_LABELS[day.weekday], dayPlanName(day.plan)].join(", ");
+const DATE_INK: Record<DayKind, string> = {
+  session: "text-text-primary @3xl:text-text-secondary",
+  cardio:
+    "text-text-primary @3xl:text-training-recovery-ink @3xl:group-data-[state=active]/day:text-text-primary",
+  rest: "text-neutral-ink",
+};
+
+const TODAY_DATE_INK: Record<DayKind, string> = {
+  session: "text-text-primary @3xl:text-text-primary",
+  cardio:
+    "text-text-primary @3xl:text-training-recovery-ink @3xl:group-data-[state=active]/day:text-text-primary",
+  rest: "text-text-primary @3xl:text-text-primary",
+};
+
+function CheckInLabel() {
+  return (
+    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-text-primary">
+      <CheckInDot />
+      {CHECK_IN_DAY_LABEL}
+    </span>
+  );
 }
 
+function spokenRailDay(day: WeekDay): string {
+  return [
+    dayDateText(day),
+    dayPlanName(day.plan),
+    ...(day.isToday ? ["today"] : []),
+    ...(day.checkIn ? [CHECK_IN_DAY_LABEL.toLowerCase()] : []),
+  ].join(", ");
+}
+
+/** `today` sets the date in a ring of the cell's ink. */
+type DateMarkStyle = "date" | "today";
+
+type DateMarkProps = { date: CalendarDay; kind: DayKind; style: DateMarkStyle };
+
+function DateMark({ date, kind, style }: DateMarkProps) {
+  return (
+    <span
+      className={cn(
+        "inline-flex size-7 items-center justify-center rounded-full border-[1.5px] text-base leading-5 font-semibold tabular-nums @3xl:h-5 @3xl:w-auto @3xl:min-w-5 @3xl:px-0.5 @3xl:text-xs @3xl:leading-4 @3xl:font-medium",
+        {
+          [cn("border-current @3xl:font-semibold", TODAY_DATE_INK[kind])]:
+            style === "today",
+          [cn("border-transparent", DATE_INK[kind])]: style === "date",
+        },
+      )}
+    >
+      {date.parts().day}
+    </span>
+  );
+}
+
+/** The face of a day in a week rail tab. */
 export function DayCell({ day }: { day: WeekDay }) {
   const { kind } = day.plan;
 
@@ -192,6 +246,13 @@ export function DayCell({ day }: { day: WeekDay }) {
           >
             {weekdayAbbreviation(day.weekday)}
           </span>
+          {day.date && (
+            <DateMark
+              date={day.date}
+              kind={kind}
+              style={day.isToday ? "today" : "date"}
+            />
+          )}
         </span>
         <span className="hidden content-start gap-1 self-start @3xl:grid">
           <span
@@ -202,10 +263,14 @@ export function DayCell({ day }: { day: WeekDay }) {
           >
             {dayPlanName(day.plan)}
           </span>
+          {day.checkIn && <CheckInLabel />}
         </span>
         <span className="flex items-center gap-1.5 self-end">
           <DayGlyph day={day} />
         </span>
+        {day.checkIn && (
+          <CheckInDot className="absolute top-1.5 right-1.5 @3xl:hidden" />
+        )}
       </span>
       <span className="sr-only">{spokenRailDay(day)}</span>
     </>

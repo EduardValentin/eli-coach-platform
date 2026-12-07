@@ -1,0 +1,229 @@
+import type {
+  Block,
+  BlockType,
+  CardioSession,
+  ExerciseRow,
+  LibraryExercise,
+  Session,
+  Weekday,
+} from "~/bounded-contexts/programs/training-programs/public/program-editing";
+import type { ProgramPageView } from "~/bounded-contexts/programs/training-programs/public/program-page";
+
+export type PublishedProgramPage = Extract<
+  ProgramPageView,
+  { state: "published" }
+>;
+
+const EXAMPLE_PUBLISHED_AT = "2026-12-04T12:00:00.000Z";
+
+const REST = { kind: "rest" } as const;
+
+const SQUAT: LibraryExercise = {
+  id: "squat",
+  name: "Back squat",
+  type: "resistance",
+  unit: "reps",
+  perSide: false,
+  pattern: "squat",
+  role: "main-compound",
+  primaryMuscles: ["Quadriceps"],
+  secondaryMuscles: [],
+  equipment: ["Barbell"],
+  tags: [],
+  cues: "",
+  videoPath: null,
+  archived: false,
+};
+
+const WALK: LibraryExercise = {
+  ...SQUAT,
+  id: "walk",
+  name: "Treadmill walk",
+  type: "cardio",
+  unit: "time",
+  pattern: null,
+  role: null,
+  primaryMuscles: [],
+  equipment: ["Treadmill"],
+};
+
+function squatRow(id: string): ExerciseRow {
+  return {
+    id,
+    exerciseId: SQUAT.id,
+    slot: "A",
+    startSets: [
+      {
+        id: `${id}-set-1`,
+        kind: "working",
+        start: { reps: { min: 8, max: 10 }, rir: 2 },
+      },
+      {
+        id: `${id}-set-2`,
+        kind: "working",
+        start: { reps: { min: 8, max: 10 }, rir: 2 },
+      },
+    ],
+    restSeconds: 90,
+    lastSetTechnique: "none",
+    substitutions: [],
+    progression: { kind: "double" },
+    cues: "",
+    touched: [],
+  };
+}
+
+function session(id: string, name: string, rows: ExerciseRow[]): Session {
+  return {
+    id,
+    originId: id,
+    name,
+    warmUp: { items: [] },
+    coolDown: { enabled: false, items: [] },
+    rows,
+  };
+}
+
+function walk(id: string): CardioSession {
+  return {
+    id,
+    originId: id,
+    name: "Easy walk",
+    segments: [
+      {
+        id: `${id}-segment`,
+        kind: "steady",
+        exerciseId: WALK.id,
+        minutes: 30,
+        intensity: "easy",
+      },
+    ],
+  };
+}
+
+type BlockPlan = {
+  id: string;
+  type: BlockType;
+  weeks: number;
+  written: boolean;
+  calibrationWeek: boolean;
+};
+
+/** Full Body A on Mondays, an easy walk on Wednesdays and Full Body B on Fridays; an unwritten block's sessions hold no exercise. */
+function block({
+  id,
+  type,
+  weeks,
+  written,
+  calibrationWeek,
+}: BlockPlan): Block {
+  const rows = (name: string) => (written ? [squatRow(`${id}-${name}`)] : []);
+  const calendar: Record<Weekday, Block["calendar"][Weekday]> = {
+    mon: { kind: "session", sessionId: `${id}-a` },
+    tue: REST,
+    wed: { kind: "cardio", cardioId: `${id}-walk` },
+    thu: REST,
+    fri: { kind: "session", sessionId: `${id}-b` },
+    sat: REST,
+    sun: REST,
+  };
+
+  return {
+    id,
+    originId: id,
+    type,
+    weeks,
+    trainingDays: 2,
+    calibrationWeek,
+    introText: "",
+    clientNote: "",
+    split: { shape: "full-body", name: "", text: "" },
+    targetMinutes: 45,
+    calendar,
+    sessions: [
+      session(`${id}-a`, "Full Body A", rows("a")),
+      session(`${id}-b`, "Full Body B", rows("b")),
+    ],
+    cardioSessions: [walk(`${id}-walk`)],
+    dailySteps: 8000,
+    missedDayNote: "",
+  };
+}
+
+type ExampleChanges = {
+  now?: string;
+  coachingEnded?: boolean;
+  hypertrophyCalibrationWeek?: boolean;
+  foundation?: Partial<Block>;
+};
+
+/**
+ * The beginner plan of the program page's examples: Foundation for 4 weeks,
+ * Hypertrophy for 6 and an unwritten one-week Deload, published at 12:00 UTC
+ * on Friday 4 December 2026, with Monday as her check-in day.
+ */
+export function examplePublishedPage(
+  changes: ExampleChanges = {},
+): PublishedProgramPage {
+  const blocks = [
+    {
+      ...block({
+        id: "block-1",
+        type: "foundation",
+        weeks: 4,
+        written: true,
+        calibrationWeek: false,
+      }),
+      ...changes.foundation,
+    },
+    block({
+      id: "block-2",
+      type: "hypertrophy",
+      weeks: 6,
+      written: true,
+      calibrationWeek: changes.hypertrophyCalibrationWeek ?? false,
+    }),
+    block({
+      id: "block-3",
+      type: "deload",
+      weeks: 1,
+      written: false,
+      calibrationWeek: false,
+    }),
+  ];
+
+  return {
+    state: "published",
+    client: {
+      clientId: "4f1f3a3e-6b0a-4f45-9a3c-1c3b2f0a5d11",
+      firstName: "Jane",
+      lastName: "Doe",
+      gender: "female",
+    },
+    coachingEnded: changes.coachingEnded ?? false,
+    plan: {
+      versionNumber: 1,
+      publishedAt: EXAMPLE_PUBLISHED_AT,
+      dayOne: EXAMPLE_PUBLISHED_AT,
+      blocks: blocks.map(({ id, type, weeks }, index) => ({
+        id,
+        type,
+        weeks,
+        written: index < 2,
+      })),
+      checkInWeekday: "mon",
+      now: changes.now ?? EXAMPLE_PUBLISHED_AT,
+    },
+    reading: {
+      content: {
+        header: { title: "", focus: "", personalNote: "" },
+        plan: { blocks },
+        nutritionNotes: "",
+        lifestyleNotes: "",
+      },
+      level: "beginner",
+      language: "en",
+      libraryExercises: [SQUAT, WALK],
+    },
+  };
+}

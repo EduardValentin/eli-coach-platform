@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { programBuilderPath } from "~/bounded-contexts/programs/training-programs/public/paths";
 import type { ProgramPageView } from "~/bounded-contexts/programs/training-programs/public/program-page";
+import { examplePublishedPage } from "~test-support/published-program-page";
 
 import { CoachProgram } from "./coach-program";
 
@@ -21,36 +22,7 @@ const JANE = {
   gender: "female",
 } as const;
 
-const PUBLISHED_AT = "2026-12-04T12:00:00.000Z";
-
-const PUBLISHED: Extract<ProgramPageView, { state: "published" }> = {
-  state: "published",
-  client: JANE,
-  coachingEnded: false,
-  reading: {
-    content: {
-      header: { title: "", focus: "", personalNote: "" },
-      plan: { blocks: [] },
-      nutritionNotes: "",
-      lifestyleNotes: "",
-    },
-    level: "beginner",
-    language: "en",
-    libraryExercises: [],
-  },
-  plan: {
-    versionNumber: 1,
-    publishedAt: PUBLISHED_AT,
-    dayOne: PUBLISHED_AT,
-    blocks: [
-      { id: "block-1", type: "foundation", weeks: 4, written: false },
-      { id: "block-2", type: "hypertrophy", weeks: 6, written: false },
-      { id: "block-3", type: "deload", weeks: 1, written: false },
-    ],
-    checkInWeekday: null,
-    now: PUBLISHED_AT,
-  },
-};
+const PUBLISHED = examplePublishedPage();
 
 beforeEach(() => {
   coachIsIn("Europe/Bucharest");
@@ -124,11 +96,13 @@ describe("the coach's program page once version 1 is published", () => {
     ).toEqual([
       ["H1", "Program"],
       ["H2", "Plan"],
+      ["H2", "Week 1 of 11"],
+      ["H3", "Full Body B"],
       ["H2", "Versions"],
     ]);
   });
 
-  it("stops the keyboard only on the way back, since no week is a control", async () => {
+  it("stops the keyboard on the way back and then on the week's actions, since no week of the timeline is a control", async () => {
     // arrange
     const user = userEvent.setup();
     await renderPage(PUBLISHED);
@@ -140,15 +114,12 @@ describe("the coach's program page once version 1 is published", () => {
 
     // assert
     expect(first).toHaveTextContent("Back to Jane Doe");
-    expect(document.body).toHaveFocus();
+    expect(document.activeElement).toHaveAccessibleName("Next week");
   });
 
   it("reads the plan as ended, with no next form day, once it has", async () => {
     // arrange, act
-    await renderPage({
-      ...PUBLISHED,
-      plan: { ...PUBLISHED.plan, now: "2027-02-19T12:00:00.000Z" },
-    });
+    await renderPage(examplePublishedPage({ now: "2027-02-19T12:00:00.000Z" }));
 
     // assert
     const plan = screen.getByRole("region", { name: "Plan" });

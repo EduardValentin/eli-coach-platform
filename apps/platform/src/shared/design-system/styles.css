@@ -46,6 +46,10 @@
   --container-content: 70rem;
   --container-portal: 80rem;
   --container-stage: 90rem;
+  --container-measure: 68ch;
+
+  /* What a heading the page scrolls to keeps clear of the phone top bar; the desktop shell has none. */
+  --portal-top-bar-clearance: calc(env(safe-area-inset-top) + 4.5rem);
 
   --size-control-xs: 2rem;
   --size-control-sm: 2.5rem;
@@ -241,6 +245,12 @@
   --color-overlay-modal: rgba(0, 0, 0, 0.5);
 }
 
+@media (width >= 64rem) {
+  :root {
+    --portal-top-bar-clearance: 0px;
+  }
+}
+
 @theme inline {
   --font-body: var(--font-family-body);
   --font-heading: var(--font-family-heading);
@@ -317,6 +327,9 @@
   --container-content: var(--container-content);
   --container-portal: var(--container-portal);
   --container-stage: var(--container-stage);
+  --container-measure: var(--container-measure);
+  /* Below this width the week rail's seven touching cells wrap into rows of four. A container query needs the literal width. */
+  --container-rail-wrap: 19rem;
 
   --size-control-xs: var(--size-control-xs);
   --size-control-sm: var(--size-control-sm);

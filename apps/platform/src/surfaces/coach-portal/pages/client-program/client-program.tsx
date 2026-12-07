@@ -4,6 +4,7 @@ import {
   useRouteError,
   type LoaderFunctionArgs,
   type MetaFunction,
+  type ShouldRevalidateFunctionArgs,
 } from "react-router";
 
 import { possessive } from "~/bounded-contexts/clients/client-resources/ui/shared/resources/resource-copy";
@@ -17,6 +18,21 @@ export async function loader(args: LoaderFunctionArgs) {
   return args.context
     .get(trainingProgramsContext)
     .coachProgramController.loadProgramPage(args, args.params.clientId);
+}
+
+/** Choosing a week or a day changes only the address's search, and the page already holds every week. */
+export function shouldRevalidate({
+  currentUrl,
+  nextUrl,
+  formMethod,
+  defaultShouldRevalidate,
+}: ShouldRevalidateFunctionArgs) {
+  const onlySearchChanged =
+    formMethod === undefined &&
+    currentUrl.pathname === nextUrl.pathname &&
+    currentUrl.search !== nextUrl.search;
+
+  return onlySearchChanged ? false : defaultShouldRevalidate;
 }
 
 export const meta: MetaFunction<typeof loader> = ({ loaderData }) => [

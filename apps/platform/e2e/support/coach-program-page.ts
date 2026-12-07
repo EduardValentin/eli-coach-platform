@@ -11,6 +11,10 @@ export type PublishedPlanReading = {
 export class CoachProgramPage {
   constructor(private readonly page: Page) {}
 
+  private get plan(): Locator {
+    return this.page.getByRole("region", { name: "Plan", exact: true });
+  }
+
   private get versions(): Locator {
     return this.page.getByRole("region", { name: "Versions", exact: true });
   }
@@ -35,8 +39,8 @@ export class CoachProgramPage {
     published,
     ends,
   }: PublishedPlanReading): Promise<void> {
-    await expect(this.page.getByText(week, { exact: true })).toBeVisible();
-    await expect(this.page.getByText(ends)).toBeVisible();
+    await expect(this.plan.getByText(week, { exact: true })).toBeVisible();
+    await expect(this.plan.getByText(ends)).toBeVisible();
     await expect(
       this.page.getByText(textMatching("Version 1 · published ", published)),
     ).toBeVisible();

@@ -71,6 +71,7 @@ export {
   type WarmUpItem,
 } from "./program-content";
 export { type ProgramIdsPort } from "./program-ids-port";
+export { templateText, type TemplateKey } from "./program-templates";
 export { type ProgramIncidentsPort } from "./program-incidents-port";
 export {
   type ProgramSetupProblems,

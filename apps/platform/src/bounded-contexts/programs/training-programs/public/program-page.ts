@@ -18,7 +18,7 @@ export type ProgramPlanView = {
   now: string;
 };
 
-type ProgramReadingView = {
+export type ProgramReadingView = {
   content: ProgramContent;
   level: ClientLevel;
   language: ProgramLanguage;

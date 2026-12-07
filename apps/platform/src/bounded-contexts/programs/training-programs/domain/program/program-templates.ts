@@ -1,6 +1,14 @@
 import type { ProgramLanguage } from "./vocabulary";
 
 export type TemplateKey =
+  | "legend"
+  | "noWeight"
+  | "warmUp"
+  | "coolDown"
+  | "progression"
+  | "lowEnergy"
+  | "calibration"
+  | "steps"
   | "missedDay"
   | "block.foundation"
   | "block.hypertrophy"
@@ -34,6 +42,18 @@ This week is intentionally lighter. Training hard builds fatigue over time, and 
 Every session trains your whole body: legs, glutes, back, chest and core. This means each muscle gets worked several times a week, which is ideal for learning the movements and making steady progress, even with a busy schedule.`,
     "split.upper-lower": `**Your split: Upper / Lower, 4x per week**
 We alternate between lower body days (legs and glutes) and upper body days (back, chest, shoulders, arms). Splitting the body this way lets each session go deeper with more exercises per muscle, while every muscle is still trained twice a week.`,
+    legend: `**How to read your session**
+**Reps 8–10** — Pick a weight that lets you reach this range with good form.
+**RIR 2** — Reps in reserve: stop each set when you could do about 2 more. RIR 0 means to failure, with good form.`,
+    noWeight: `No weight listed? Pick one that lets you finish the set at the RIR shown.`,
+    warmUp: `**Warm-up**
+3–5 min of light cardio until you feel warm, then the warm-up on your session page.`,
+    coolDown: `**Cool-down (optional, 5 min):** Easy walking and a few stretches for the muscles you trained. Hold each stretch 20–30 seconds and breathe slowly.`,
+    progression: `**How to progress:** Each week has its own targets: follow the reps, RIR and weight for the week you're in. If a weight feels too easy or too heavy for the RIR shown, adjust it and write down what you used, so I can set your next weeks from it.`,
+    lowEnergy: `Low-energy session (20–30 min): mobility, an easy walk or light exercises. It still counts.`,
+    calibration: `**Week 1 — finding your weights.** This week is about getting to know the exercises and finding the right weight for each one. Stop every set when you feel you could do about 2-3 more reps. From week 2, we'll push a bit harder.`,
+    steps: `**Daily steps**
+Walking is one of the most underrated tools for health and fat loss. Spread your steps through the day: a short walk after meals counts.`,
     missedDay: `**If you miss a session:** Just continue with the next one in the order. Don't try to double up.`,
   },
   ro: {},
