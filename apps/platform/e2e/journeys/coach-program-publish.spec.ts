@@ -36,7 +36,8 @@ function mainLiftOf(session: string): string {
 }
 
 const WEEKS_IN_PLAN = 11;
-const LAST_DAY_OFFSET = WEEKS_IN_PLAN * 7 - 1;
+const DAYS_PER_WEEK = 7;
+const LAST_DAY_OFFSET = WEEKS_IN_PLAN * DAYS_PER_WEEK - 1;
 
 type BuilderSteps = {
   libraryPanel: LibraryPanel;
@@ -84,6 +85,32 @@ function dayMonthIn(instant: number, timeZone: string, daysLater = 0): string {
     month: "long",
     timeZone: "UTC",
   }).format(new Date(Date.UTC(year, month - 1, day + daysLater)));
+}
+
+const WEEKDAY_KEYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+
+function weekdayIn(instant: number, timeZone: string): string {
+  return new Intl.DateTimeFormat("en-GB", { weekday: "short", timeZone })
+    .format(new Date(instant))
+    .toLowerCase();
+}
+
+function dayMonthOfPlanDayIn(
+  instant: number,
+  timeZone: string,
+  planDay: { week: number; weekday: string },
+): string {
+  const daysIntoWeek =
+    (WEEKDAY_KEYS.indexOf(planDay.weekday) -
+      WEEKDAY_KEYS.indexOf(weekdayIn(instant, timeZone)) +
+      DAYS_PER_WEEK) %
+    DAYS_PER_WEEK;
+
+  return dayMonthIn(
+    instant,
+    timeZone,
+    (planDay.week - 1) * DAYS_PER_WEEK + daysIntoWeek,
+  );
 }
 
 async function viewFrom(
@@ -391,10 +418,13 @@ test(
     await viewerPage.expectDayShown({
       ...day,
       date: new RegExp(
-        [
-          dayMonthIn(publishingFrom, FAR_EAST, 7 + day.index),
-          dayMonthIn(publishedBy, FAR_EAST, 7 + day.index),
-        ]
+        [publishingFrom, publishedBy]
+          .map((instant) =>
+            dayMonthOfPlanDayIn(instant, FAR_EAST, {
+              week: 2,
+              weekday: day.weekday,
+            }),
+          )
           .map(escapedPattern)
           .join("|"),
       ),
