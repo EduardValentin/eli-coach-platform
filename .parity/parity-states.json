@@ -7953,5 +7953,52 @@
     {
       "hover": "[data-parity-root=\"MyMethod\"] h2"
     }
+  ],
+  "workouts-in-view": [
+    {
+      "hover": "[data-parity-root=\"WorkoutSchedule\"] h2"
+    }
+  ],
+  "workout-card-focused": [
+    {
+      "use": "workouts-in-view"
+    },
+    {
+      "click": "[data-parity-root=\"WorkoutSchedule\"] li:nth-child(2) button"
+    },
+    {
+      "click": "[data-parity-root=\"WorkoutSchedule\"] li:nth-child(2) button"
+    },
+    {
+      "press": "Shift+Tab"
+    }
+  ],
+  "workout-monday-open": [
+    {
+      "use": "workouts-in-view"
+    },
+    {
+      "click": "[data-parity-root=\"WorkoutSchedule\"] li:nth-child(1) button"
+    },
+    {
+      "waitFor": "text=50 min lower body, with heavier weights and lower reps."
+    },
+    {
+      "wait": 800
+    }
+  ],
+  "workout-saturday-after-monday": [
+    {
+      "use": "workout-monday-open"
+    },
+    {
+      "click": "[data-parity-root=\"WorkoutSchedule\"] li:nth-child(6) button"
+    },
+    {
+      "waitFor": "text=50 min full body, with moderate weights and higher reps."
+    },
+    {
+      "wait": 800
+    }
   ]
 }
