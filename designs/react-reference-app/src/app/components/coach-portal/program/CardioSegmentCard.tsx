@@ -213,12 +213,13 @@ type SegmentTitleProps = {
 };
 
 const KIND_CLASS = 'text-sm font-semibold text-text-primary';
+const ACTION_CLASS = 'ml-1.5';
 const DETAIL_CLASS = 'min-w-0 text-sm font-normal text-text-secondary tabular-nums';
 
 function ReplaceExercise({ exercise, onReplace }: { exercise: Exercise | undefined; onReplace: () => void }) {
-  if (exercise) return <IconActionButton icon={Repeat} label={`Replace ${exercise.name}`} hint="Replace exercise" onClick={onReplace} />;
+  if (exercise) return <IconActionButton icon={Repeat} label={`Replace ${exercise.name}`} hint="Replace exercise" className={ACTION_CLASS} onClick={onReplace} />;
   return (
-    <Button variant="outline" size="xs" onClick={onReplace}>
+    <Button variant="outline" size="xs" className={ACTION_CLASS} onClick={onReplace}>
       <Repeat aria-hidden="true" />
       Choose exercise
     </Button>
