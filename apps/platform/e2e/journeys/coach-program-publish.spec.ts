@@ -336,6 +336,14 @@ test(
     await programPage.expectWeekFocused(5, WEEKS_IN_PLAN);
 
     // act
+    await programPage.chooseWeekFromTimeline(WEEKS_IN_PLAN - 1, WEEKS_IN_PLAN);
+    await programPage.pressNextWeekWithKeyboard();
+
+    // assert
+    await programPage.expectWeekShown(WEEKS_IN_PLAN, WEEKS_IN_PLAN);
+    await programPage.expectWeekFocused(WEEKS_IN_PLAN, WEEKS_IN_PLAN);
+
+    // act
     await programPage.chooseWeekFromTimeline(2, WEEKS_IN_PLAN);
     const day = await programPage.chooseLastTrainingDay();
 

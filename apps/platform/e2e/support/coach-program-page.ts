@@ -92,6 +92,13 @@ export class CoachProgramPage {
     }).toPass();
   }
 
+  async pressNextWeekWithKeyboard(): Promise<void> {
+    const button = this.page.getByRole("button", { name: "Next week" });
+
+    await button.focus();
+    await this.page.keyboard.press("Enter");
+  }
+
   async expectNoErrorPage(): Promise<void> {
     await expect(
       this.page.getByRole("heading", {

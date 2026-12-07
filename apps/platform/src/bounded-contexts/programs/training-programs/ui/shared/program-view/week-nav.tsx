@@ -1,4 +1,5 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import type { MouseEvent } from "react";
 import { flushSync } from "react-dom";
 
 import { cn, WIDGET_TITLE_CLASS } from "~/shared/design-system/lib";
@@ -97,6 +98,13 @@ export function WeekNav({
     document.getElementById(headingId)?.focus({ preventScroll: true });
   }
 
+  function stepWeek(event: MouseEvent<HTMLButtonElement>, weekOfPlan: number) {
+    const arrow = event.currentTarget;
+    flushSync(() => onChange(weekOfPlan));
+    if (arrow.isConnected && !arrow.disabled) return;
+    document.getElementById(headingId)?.focus({ preventScroll: true });
+  }
+
   return (
     <div className="grid gap-4">
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3">
@@ -129,7 +137,7 @@ export function WeekNav({
           <Button
             aria-label="Previous week"
             disabled={week.weekOfPlan === 1}
-            onClick={() => onChange(week.weekOfPlan - 1)}
+            onClick={(event) => stepWeek(event, week.weekOfPlan - 1)}
             size="icon-sm"
             variant="ghost"
           >
@@ -138,7 +146,7 @@ export function WeekNav({
           <Button
             aria-label="Next week"
             disabled={week.weekOfPlan === week.totalWeeks}
-            onClick={() => onChange(week.weekOfPlan + 1)}
+            onClick={(event) => stepWeek(event, week.weekOfPlan + 1)}
             size="icon-sm"
             variant="ghost"
           >

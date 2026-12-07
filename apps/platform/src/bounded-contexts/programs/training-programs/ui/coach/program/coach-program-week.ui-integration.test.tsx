@@ -122,6 +122,67 @@ describe("the week card of the coach's program page", () => {
     expect(weekHeading()).toHaveTextContent("Week 5 of 11");
   });
 
+  describe("keeps keyboard focus when a week arrow is pressed", () => {
+    it("on the arrow while it stays on the page", async () => {
+      // arrange
+      const user = userEvent.setup();
+      await renderPage(examplePublishedPage(), "/?week=5");
+      const next = screen.getByRole("button", { name: "Next week" });
+      next.focus();
+
+      // act
+      await user.keyboard("{Enter}");
+
+      // assert
+      expect(weekHeading()).toHaveTextContent("Week 6 of 11");
+      expect(screen.getByRole("button", { name: "Next week" })).toHaveFocus();
+    });
+
+    it("on the week's heading when the plan's last week is an unwritten block", async () => {
+      // arrange
+      const user = userEvent.setup();
+      await renderPage(examplePublishedPage(), "/?week=10");
+
+      // act
+      await user.click(screen.getByRole("button", { name: "Next week" }));
+
+      // assert
+      expect(weekHeading()).toHaveTextContent("Week 11 of 11");
+      expect(weekHeading()).toHaveFocus();
+      expect(screen.getByRole("button", { name: "Next week" })).toBeDisabled();
+    });
+
+    it("on the week's heading when leaving an unwritten block", async () => {
+      // arrange
+      const user = userEvent.setup();
+      await renderPage(examplePublishedPage(), "/?week=11");
+      screen.getByRole("button", { name: "Previous week" }).focus();
+
+      // act
+      await user.keyboard("{Enter}");
+
+      // assert
+      expect(weekHeading()).toHaveTextContent("Week 10 of 11");
+      expect(weekHeading()).toHaveFocus();
+    });
+
+    it("on the week's heading when Previous week turns off at week 1", async () => {
+      // arrange
+      const user = userEvent.setup();
+      await renderPage(examplePublishedPage(), "/?week=2");
+
+      // act
+      await user.click(screen.getByRole("button", { name: "Previous week" }));
+
+      // assert
+      expect(weekHeading()).toHaveTextContent("Week 1 of 11");
+      expect(weekHeading()).toHaveFocus();
+      expect(
+        screen.getByRole("button", { name: "Previous week" }),
+      ).toBeDisabled();
+    });
+  });
+
   it("offers This week only away from the current week, returns to it in one step and puts focus on the week's heading", async () => {
     // arrange
     const user = userEvent.setup();
