@@ -370,11 +370,12 @@ describe("an opened session day", () => {
 
     // assert
     const table = screen.getByRole("table", { name: "Sets for Back squat" });
+    expect(table).toHaveAccessibleName("Sets for Back squat");
     expect(columnHeads(table)).toEqual(["Set", "Reps", "RIR", "Weight"]);
     expect(setRows(table)).toEqual([
-      ["Back squat, Warm-up set 1", "8, warm-up", "none", "lighter"],
-      ["Back squat, Set 1", "8–10", "2", "60 kg"],
-      ["Back squat, Set 2", "8–10", "2", "60 kg"],
+      ["Warm-up set 1", "8, warm-up", "none", "lighter"],
+      ["Set 1", "8–10", "2", "60 kg"],
+      ["Set 2", "8–10", "2", "60 kg"],
     ]);
   });
 

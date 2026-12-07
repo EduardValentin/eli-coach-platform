@@ -95,11 +95,10 @@ function Rir({ set }: { set: SetSpec }) {
 type SetRowsProps = {
   sets: readonly SetSpec[];
   weight: WeightColumn;
-  exerciseName: string;
   unit: string;
 };
 
-function SetRows({ sets, weight, exerciseName, unit }: SetRowsProps) {
+function SetRows({ sets, weight, unit }: SetRowsProps) {
   return numberedSets(sets).map(({ set, number }, index) => {
     const working = set.kind === "working";
 
@@ -113,7 +112,6 @@ function SetRows({ sets, weight, exerciseName, unit }: SetRowsProps) {
           className={cn(CELL_CLASS, SET_COLUMN_CLASS, "text-left font-normal")}
           scope="row"
         >
-          <span className="sr-only">{`${exerciseName}, `}</span>
           <SetMark kind={set.kind} number={number} />
         </th>
         <td
@@ -189,12 +187,7 @@ export function SetTable({ exerciseName, unit, sets }: SetTableProps) {
         </tr>
       </thead>
       <tbody>
-        <SetRows
-          exerciseName={exerciseName}
-          sets={sets}
-          unit={unit}
-          weight={weight}
-        />
+        <SetRows sets={sets} unit={unit} weight={weight} />
       </tbody>
     </table>
   );
