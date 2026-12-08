@@ -1,4 +1,11 @@
+import { performance } from "node:perf_hooks";
+
 import { expect, type Frame, type Page } from "@playwright/test";
+
+import {
+  type ClerkFrontendActivity,
+  trackClerkFrontendActivity,
+} from "./clerk-cookie-writes";
 
 // Every test email is a Clerk `+clerk_test` address (see fixtures.ts), so the
 // hosted Account Portal always accepts this fixed code instead of sending a
@@ -18,6 +25,7 @@ const CLERK_TEST_OTP_CODE = "424242";
 const SUBMIT_ATTEMPTS = 4;
 const ADVANCE_TIMEOUT_MS = 8_000;
 const SIGN_UP_HAND_OFF_TIMEOUT_MS = 30_000;
+const CLERK_ANSWER_POLL_MS = 50;
 
 const VERIFICATION_STEP = /verify/;
 
@@ -61,16 +69,21 @@ export type PortalStep = {
   submit: () => Promise<void>;
   waitForAdvance: () => Promise<boolean>;
   hasAdvanced: () => Promise<boolean>;
+  untilClerkAnswered: () => Promise<void>;
 };
 
 // A step can move on just after its wait ran out. Its field is then gone for
 // good, and filling it again would wait for the test's whole time limit.
+// The hosted page shows the code field while its request to send the code is
+// still unanswered; a code accepted before that answer lands is undone by it,
+// so a field is filled only once Clerk has answered everything it was asked.
 export async function submitUntilAdvanced(step: PortalStep): Promise<boolean> {
   for (let attempt = 1; attempt <= SUBMIT_ATTEMPTS; attempt += 1) {
     if (await step.hasAdvanced()) {
       return true;
     }
 
+    await step.untilClerkAnswered();
     await step.fill();
     await step.submit();
 
@@ -85,7 +98,11 @@ export async function submitUntilAdvanced(step: PortalStep): Promise<boolean> {
 export type SignUpHandOff = { expectReached: () => Promise<void> };
 
 export class AccountPortal {
-  constructor(private readonly page: Page) {}
+  private readonly clerkActivity: ClerkFrontendActivity;
+
+  constructor(private readonly page: Page) {
+    this.clerkActivity = trackClerkFrontendActivity(page);
+  }
 
   private get emailField() {
     return this.page.getByRole("textbox", { name: "Email address" });
@@ -212,6 +229,7 @@ export class AccountPortal {
     const advanced = await submitUntilAdvanced({
       fill: step.fill,
       hasAdvanced: step.hasAdvanced,
+      untilClerkAnswered: () => this.untilClerkAnswered(),
       submit: () =>
         this.continueButton.click({ timeout: 2_000 }).catch(() => {}),
       waitForAdvance: () =>
@@ -227,5 +245,15 @@ export class AccountPortal {
           "likely the bot-protection challenge never settled. Rerun, or check the instance's captcha config.",
       );
     }
+  }
+
+  private async untilClerkAnswered(): Promise<void> {
+    await expect
+      .poll(() => this.clerkActivity.isIdle(performance.now()), {
+        message: "Clerk's hosted page still awaited a Frontend API answer",
+        intervals: [CLERK_ANSWER_POLL_MS],
+        timeout: ADVANCE_TIMEOUT_MS,
+      })
+      .toBe(true);
   }
 }

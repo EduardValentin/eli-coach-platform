@@ -80,6 +80,7 @@ function scriptedStep({ movesOnAtSubmit, moveSeenInTime }: ScriptedStep) {
     },
     waitForAdvance: async () => movedOn() && moveSeenInTime,
     hasAdvanced: async () => movedOn(),
+    untilClerkAnswered: async () => {},
   };
 
   return { step, actions };
@@ -100,6 +101,29 @@ describe("submitUntilAdvanced", () => {
     expect({ advanced, actions }).toEqual({
       advanced: true,
       actions: ["fill", "submit"],
+    });
+  });
+
+  it("fills a step only once Clerk has answered everything the page asked", async () => {
+    // arrange
+    const { step, actions } = scriptedStep({
+      movesOnAtSubmit: 1,
+      moveSeenInTime: true,
+    });
+    const stepWithClerkStillAnswering: PortalStep = {
+      ...step,
+      untilClerkAnswered: async () => {
+        actions.push("Clerk answered");
+      },
+    };
+
+    // act
+    const advanced = await submitUntilAdvanced(stepWithClerkStillAnswering);
+
+    // assert
+    expect({ advanced, actions }).toEqual({
+      advanced: true,
+      actions: ["Clerk answered", "fill", "submit"],
     });
   });
 
