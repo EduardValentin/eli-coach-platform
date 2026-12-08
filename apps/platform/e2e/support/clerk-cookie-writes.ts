@@ -11,6 +11,7 @@ import {
 
 export const QUIET_AFTER_ANSWER_MS = 100;
 export const STILL_FOR_MS = 300;
+export const ANSWER_DUE_WITHIN_MS = 1_500;
 const LONGEST_HOLD_MS = 5_000;
 const POLL_INTERVAL_MS = 10;
 const DEV_BROWSER = "__clerk_db_jwt";
@@ -57,32 +58,37 @@ export function clerkCookiesWhole(
 // browser reads the cookies for a request only once its hold ends, and answers
 // to requests Clerk sent together land a few milliseconds apart, so the quiet
 // time after one can end just as the next lands. A request the app sends
-// therefore also waits for the answers awaited when it was sent, but not for
-// requests Clerk asks later: its chained token refreshes would stall the app. A
-// request the test sends waits out every answer still to come: idle.
+// therefore also waits for the answers due to requests awaited when it was
+// sent, but not for requests Clerk asks later: its chained token refreshes
+// would stall the app. An answer still missing after ANSWER_DUE_WITHIN_MS no
+// longer lands with its batch, and one that never comes must not hold the app.
+// A request the test sends waits out every answer still to come: idle.
 export class ClerkFrontendActivity {
   private lastAnsweredAt = Number.NEGATIVE_INFINITY;
-  private readonly awaitingAnswer = new Set<unknown>();
+  private readonly awaitingAnswerSince = new Map<unknown, number>();
 
-  asked(request: unknown): void {
-    this.awaitingAnswer.add(request);
+  asked(request: unknown, at: number): void {
+    this.awaitingAnswerSince.set(request, at);
   }
 
   awaitedNow(): ReadonlySet<unknown> {
-    return new Set(this.awaitingAnswer);
+    return new Set(this.awaitingAnswerSince.keys());
   }
 
-  hasAnswered(requests: ReadonlySet<unknown>): boolean {
-    return [...requests].every((request) => !this.awaitingAnswer.has(request));
+  hasNoAnswerDue(requests: ReadonlySet<unknown>, at: number): boolean {
+    return [...requests].every((request) => {
+      const askedAt = this.awaitingAnswerSince.get(request);
+      return askedAt === undefined || at - askedAt >= ANSWER_DUE_WITHIN_MS;
+    });
   }
 
   answered(request: unknown, at: number): void {
-    this.awaitingAnswer.delete(request);
+    this.awaitingAnswerSince.delete(request);
     this.lastAnsweredAt = at;
   }
 
   documentReplaced(): void {
-    this.awaitingAnswer.clear();
+    this.awaitingAnswerSince.clear();
   }
 
   isQuiet(at: number): boolean {
@@ -90,7 +96,7 @@ export class ClerkFrontendActivity {
   }
 
   isIdle(at: number): boolean {
-    return this.awaitingAnswer.size === 0 && this.isQuiet(at);
+    return this.awaitingAnswerSince.size === 0 && this.isQuiet(at);
   }
 }
 
@@ -151,7 +157,9 @@ export function trackClerkFrontendActivity(page: Page): ClerkFrontendActivity {
   const activity = new ClerkFrontendActivity();
 
   const asked = (request: Request): void => {
-    if (isFrontendApiRequest(request)) activity.asked(request);
+    if (isFrontendApiRequest(request)) {
+      activity.asked(request, performance.now());
+    }
   };
   const answered = (request: Request): void => {
     if (isFrontendApiRequest(request)) {
@@ -255,7 +263,7 @@ export async function holdAppRequestsWhileClerkWritesCookies(
     const awaitedWhenSent = activity.awaitedNow();
     await pollingHold(
       async () =>
-        activity.hasAnswered(awaitedWhenSent) &&
+        activity.hasNoAnswerDue(awaitedWhenSent, performance.now()) &&
         activity.isQuiet(performance.now()) &&
         probe.areWhole(),
     )();

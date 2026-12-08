@@ -5,6 +5,7 @@ import type { APIRequestContext, Page } from "@playwright/test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  ANSWER_DUE_WITHIN_MS,
   ClerkCookieProbe,
   ClerkFrontendActivity,
   clerkCookiesWhole,
@@ -167,7 +168,7 @@ describe("ClerkFrontendActivity idleness", () => {
   it("is not idle while a Frontend API request waits for its answer", () => {
     // arrange
     const activity = new ClerkFrontendActivity();
-    activity.asked("client");
+    activity.asked("client", 0);
 
     // act
     const idle = activity.isIdle(10_000);
@@ -179,7 +180,7 @@ describe("ClerkFrontendActivity idleness", () => {
   it("is not idle right after the last answer, while Clerk writes its cookies from it", () => {
     // arrange
     const activity = new ClerkFrontendActivity();
-    activity.asked("client");
+    activity.asked("client", 0);
     activity.answered("client", 1_000);
 
     // act
@@ -192,8 +193,8 @@ describe("ClerkFrontendActivity idleness", () => {
   it("is idle once every request is answered and the quiet time has passed", () => {
     // arrange
     const activity = new ClerkFrontendActivity();
-    activity.asked("environment");
-    activity.asked("client");
+    activity.asked("environment", 0);
+    activity.asked("client", 0);
     activity.answered("environment", 1_000);
     activity.answered("client", 1_100);
 
@@ -207,8 +208,8 @@ describe("ClerkFrontendActivity idleness", () => {
   it("still waits for the other request when one request is reported answered twice", () => {
     // arrange
     const activity = new ClerkFrontendActivity();
-    activity.asked("environment");
-    activity.asked("client");
+    activity.asked("environment", 0);
+    activity.asked("client", 0);
     activity.answered("environment", 1_000);
     activity.answered("environment", 1_001);
 
@@ -221,24 +222,24 @@ describe("ClerkFrontendActivity idleness", () => {
 });
 
 describe("ClerkFrontendActivity for a request the app sends", () => {
-  it("has not answered a request that was awaiting its answer when the app request was sent", () => {
+  it("has an answer due for a request that was awaiting its answer when the app request was sent", () => {
     // arrange
     const activity = new ClerkFrontendActivity();
-    activity.asked("environment");
+    activity.asked("environment", 1_000);
     const awaitedWhenSent = activity.awaitedNow();
 
     // act
-    const answered = activity.hasAnswered(awaitedWhenSent);
+    const noAnswerDue = activity.hasNoAnswerDue(awaitedWhenSent, 1_010);
 
     // assert
-    expect(answered).toBe(false);
+    expect(noAnswerDue).toBe(false);
   });
 
-  it("has answered once every request awaited when the app request was sent has its answer", () => {
+  it("has no answer due once every request awaited when the app request was sent has its answer", () => {
     // arrange
     const activity = new ClerkFrontendActivity();
-    activity.asked("environment");
-    activity.asked("client");
+    activity.asked("environment", 900);
+    activity.asked("client", 900);
     const awaitedWhenSent = activity.awaitedNow();
     activity.answered("client", 1_000);
 
@@ -246,7 +247,7 @@ describe("ClerkFrontendActivity for a request the app sends", () => {
     activity.answered("environment", 1_100);
 
     // assert
-    expect(activity.hasAnswered(awaitedWhenSent)).toBe(true);
+    expect(activity.hasNoAnswerDue(awaitedWhenSent, 1_100)).toBe(true);
   });
 
   it("does not wait for a request Clerk asks after the app request was sent", () => {
@@ -255,23 +256,89 @@ describe("ClerkFrontendActivity for a request the app sends", () => {
     const awaitedWhenSent = activity.awaitedNow();
 
     // act
-    activity.asked("token refresh");
+    activity.asked("token refresh", 1_000);
 
     // assert
-    expect(activity.hasAnswered(awaitedWhenSent)).toBe(true);
+    expect(activity.hasNoAnswerDue(awaitedWhenSent, 1_000)).toBe(true);
   });
 
-  it("has answered once a new document replaces the one whose request was never answered", () => {
+  it("has no answer due once a new document replaces the one whose request was never answered", () => {
     // arrange
     const activity = new ClerkFrontendActivity();
-    activity.asked("client");
+    activity.asked("client", 1_000);
     const awaitedWhenSent = activity.awaitedNow();
 
     // act
     activity.documentReplaced();
 
     // assert
-    expect(activity.hasAnswered(awaitedWhenSent)).toBe(true);
+    expect(activity.hasNoAnswerDue(awaitedWhenSent, 1_010)).toBe(true);
+  });
+
+  it("still has the last answer of requests Clerk sent together due when an earlier answer's quiet time ends", () => {
+    // arrange
+    const activity = new ClerkFrontendActivity();
+    activity.asked("environment", 330);
+    activity.asked("client", 330);
+    activity.asked("environment again", 391);
+    activity.asked("client again", 391);
+    const awaitedWhenSent = activity.awaitedNow();
+    activity.answered("client", 526);
+    activity.answered("environment", 539);
+    activity.answered("client again", 591);
+
+    // act
+    const noAnswerDue = activity.hasNoAnswerDue(
+      awaitedWhenSent,
+      591 + QUIET_AFTER_ANSWER_MS,
+    );
+
+    // assert
+    expect(noAnswerDue).toBe(false);
+  });
+
+  it("still has an answer due just before it is overdue", () => {
+    // arrange
+    const activity = new ClerkFrontendActivity();
+    activity.asked("client", 12_867);
+    const awaitedWhenSent = activity.awaitedNow();
+
+    // act
+    const noAnswerDue = activity.hasNoAnswerDue(
+      awaitedWhenSent,
+      12_867 + ANSWER_DUE_WITHIN_MS - 1,
+    );
+
+    // assert
+    expect(noAnswerDue).toBe(false);
+  });
+
+  it("has no answer due once a request awaited when the app request was sent is overdue", () => {
+    // arrange
+    const activity = new ClerkFrontendActivity();
+    activity.asked("client", 12_867);
+    const awaitedWhenSent = activity.awaitedNow();
+
+    // act
+    const noAnswerDue = activity.hasNoAnswerDue(
+      awaitedWhenSent,
+      12_867 + ANSWER_DUE_WITHIN_MS,
+    );
+
+    // assert
+    expect(noAnswerDue).toBe(true);
+  });
+
+  it("is still not idle while an overdue request waits for its answer", () => {
+    // arrange
+    const activity = new ClerkFrontendActivity();
+    activity.asked("client", 12_867);
+
+    // act
+    const idle = activity.isIdle(12_867 + ANSWER_DUE_WITHIN_MS);
+
+    // assert
+    expect(idle).toBe(false);
   });
 });
 
@@ -279,7 +346,7 @@ describe("ClerkFrontendActivity across documents", () => {
   it("is idle once a new document replaces the one whose request was never answered", () => {
     // arrange
     const activity = new ClerkFrontendActivity();
-    activity.asked("client");
+    activity.asked("client", 0);
 
     // act
     activity.documentReplaced();
@@ -291,11 +358,11 @@ describe("ClerkFrontendActivity across documents", () => {
   it("waits for a request the new document asks", () => {
     // arrange
     const activity = new ClerkFrontendActivity();
-    activity.asked("old client");
+    activity.asked("old client", 0);
     activity.documentReplaced();
 
     // act
-    activity.asked("new client");
+    activity.asked("new client", 1_000);
 
     // assert
     expect(activity.isIdle(10_000)).toBe(false);
@@ -582,6 +649,28 @@ describe("trackClerkFrontendActivity", () => {
     // assert
     expect(activity.isIdle(1_000 + QUIET_AFTER_ANSWER_MS - 1)).toBe(false);
     expect(activity.isIdle(1_000 + QUIET_AFTER_ANSWER_MS)).toBe(true);
+  });
+
+  it("dates each Frontend API request from when Clerk asked it", () => {
+    // arrange
+    readingClockAt(1_000);
+    const { page, events } = browserPage();
+    const activity = trackClerkFrontendActivity(page);
+
+    // act
+    events.emit("request", frontendApiRequest());
+    const awaitedWhenSent = activity.awaitedNow();
+
+    // assert
+    expect(
+      activity.hasNoAnswerDue(
+        awaitedWhenSent,
+        1_000 + ANSWER_DUE_WITHIN_MS - 1,
+      ),
+    ).toBe(false);
+    expect(
+      activity.hasNoAnswerDue(awaitedWhenSent, 1_000 + ANSWER_DUE_WITHIN_MS),
+    ).toBe(true);
   });
 
   it("forgets Frontend API requests still awaited when a new main-frame document arrives", () => {
