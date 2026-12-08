@@ -183,7 +183,7 @@ describe("rounds item details", () => {
     expect(countedDetail?.targets[0].value).toBe("12 reps");
   });
 
-  it("opens no detail for an archived exercise", () => {
+  it("opens the detail of an archived exercise with its work, rounds and intensity", () => {
     // arrange
     const item = { id: "i1", exerciseId: "press", workSeconds: 30 };
     const segment: RoundsSegment = {
@@ -200,6 +200,11 @@ describe("rounds item details", () => {
     const detail = roundsItemExerciseDetail(segment, item, archivedPress);
 
     // assert
-    expect(detail).toBeNull();
+    expect(detail?.exercise).toBe(archivedPress);
+    expect(detail?.targets.map(({ term }) => term)).toEqual([
+      "Work",
+      "Rounds",
+      "Intensity",
+    ]);
   });
 });

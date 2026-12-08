@@ -1062,8 +1062,9 @@ describe("an opened cardio day with an intervals segment", () => {
     expect(opener).toHaveFocus();
   });
 
-  it("reads an archived interval exercise as plain text with its badge", async () => {
+  it("opens an archived interval exercise's detail, reading archived, with its work, rounds and intensity and no library link", async () => {
     // arrange
+    const user = userEvent.setup();
     const archived = libraryExercise("old-bike", "Old bike", {
       archived: true,
       type: "cardio",
@@ -1077,15 +1078,29 @@ describe("an opened cardio day with an intervals segment", () => {
     });
     page.reading.libraryExercises = [...LIBRARY, archived];
 
-    // act
     await renderPage(page, WEDNESDAY_OF_WEEK_1);
+    const table = screen.getByRole("table", { name: "Segment 1, Intervals" });
+
+    // act
+    await user.click(
+      within(table).getByRole("button", {
+        name: "Old bike",
+        description: /^archived/,
+      }),
+    );
 
     // assert
-    const table = screen.getByRole("table", { name: "Segment 1, Intervals" });
+    const detail = await screen.findByRole("dialog", { name: "Old bike" });
+    expect(table).toHaveTextContent("archived");
     expect(
-      within(table).queryByRole("button", { name: /Old bike/ }),
-    ).toBeNull();
-    expect(table).toHaveTextContent("Old bikearchived");
+      within(detail).getByRole("heading", { level: 2, name: "Old bike" }),
+    ).toHaveAccessibleDescription("archived");
+    expect(
+      within(detail)
+        .getAllByRole("term")
+        .map((term) => term.textContent),
+    ).toEqual(expect.arrayContaining(["Work", "Rounds", "Intensity"]));
+    expect(within(detail).queryByRole("link")).toBeNull();
   });
 });
 
