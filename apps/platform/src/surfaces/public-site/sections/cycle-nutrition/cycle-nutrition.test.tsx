@@ -75,6 +75,26 @@ describe("PublicCycleNutrition", () => {
     ).toBeInTheDocument();
   });
 
+  it("renders the no-active-cycle line as one bold label followed by muted text", () => {
+    // arrange
+    // act
+    renderCycleNutrition();
+
+    // assert
+    const section = screen.getByRole("region", {
+      name: "Your cycle is part of the plan.",
+    });
+    const line = within(section).getByText(
+      (_, element) =>
+        element?.tagName === "P" &&
+        element.textContent ===
+          "No active cycle? Your plan is just as personal.",
+    );
+
+    expect(line.children).toHaveLength(1);
+    expect(line.children[0]).toHaveTextContent("No active cycle?");
+  });
+
   it("renders exactly one section heading and no page-level heading", () => {
     // arrange
     // act

@@ -124,7 +124,7 @@ export function CycleSyncing() {
                 Your menstrual cycle can influence your energy, appetite, training, and recovery. Your training and nutrition plans take that into account, so you feel supported without having to overthink it.
               </p>
 
-              <p className="text-base text-copy-muted max-w-md mt-4">
+              <p className="text-base text-copy-muted max-w-md mt-4" data-parity="cycle-no-active-cycle">
                 <span className="font-semibold text-foreground">No active cycle?</span>{' '}
                 Your plan is just as personal.
               </p>
@@ -137,6 +137,7 @@ export function CycleSyncing() {
               <div
                 className="w-[4px] h-[28px] rounded-full transition-colors duration-300"
                 style={{ backgroundColor: activePhase.color }}
+                aria-hidden="true"
               />
             </div>
 
@@ -189,11 +190,12 @@ export function CycleSyncing() {
               </motion.div>
 
               <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[70%] h-[70%] md:w-[62%] md:h-[62%] bg-white rounded-full shadow-[0_20px_60px_rgba(0,0,0,0.04)] flex flex-col items-center justify-center p-4 md:p-8 text-center z-10 pointer-events-none">
-                <span className="text-[12px] font-bold text-muted-foreground uppercase tracking-section-eyebrow mb-1 md:mb-4">
+                <span className="text-[12px] font-bold text-muted-foreground uppercase tracking-section-eyebrow mb-1 md:mb-4" data-parity="cycle-day">
                   DAY {currentDay}
                 </span>
                 <motion.h3
                   key={`${activePhase.id}-title`}
+                  data-parity="cycle-phase-name"
                   initial={{ opacity: 0, scale: 0.95 }}
                   animate={{ opacity: 1, scale: 1 }}
                   transition={{ duration: 0.3 }}
@@ -209,9 +211,10 @@ export function CycleSyncing() {
                   transition={{ duration: 0.4 }}
                   className="text-[13px] md:text-[14px] text-copy-muted font-medium max-w-36 min-[390px]:max-w-none md:max-w-[220px] text-balance md:text-wrap leading-snug"
                 >
-                  <p>{activePhase.foodLine}</p>
-                  <p className="mt-0.5">{activePhase.trainingLine}</p>
+                  <p data-parity="cycle-food-line">{activePhase.foodLine}</p>
+                  <p className="mt-0.5" data-parity="cycle-training-line">{activePhase.trainingLine}</p>
                 </motion.div>
+                <p className="sr-only" data-parity="cycle-days-label">{activePhase.days}</p>
               </div>
             </div>
             </div>
