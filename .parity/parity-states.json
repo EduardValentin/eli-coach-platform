@@ -8468,5 +8468,100 @@
     {
       "click": "role=button[name=\"Add exercise to the intervals\"]"
     }
-  ]
+  ],
+  "library-archives-bike-intervals-and-stationary-bike": [
+    {
+      "click": "css=a[href^=\"/coach/training\"]:visible, button[aria-label=\"Open menu\"]:visible"
+    },
+    {
+      "click": "role=link[name=\"Training\"]"
+    },
+    {
+      "fill": [
+        "role=searchbox[name=\"Search exercises\"]",
+        "Bike Intervals"
+      ]
+    },
+    {
+      "click": "role=button[name=\"Actions for Bike Intervals\"]"
+    },
+    {
+      "click": "role=menuitem[name=\"Archive\"]"
+    },
+    {
+      "fill": [
+        "role=searchbox[name=\"Search exercises\"]",
+        "Stationary bike"
+      ]
+    },
+    {
+      "click": "role=button[name=\"Actions for Stationary bike\"]"
+    },
+    {
+      "click": "role=menuitem[name=\"Archive\"]"
+    }
+  ],
+  "program-reading-intervals-archived": {
+    "prototype": [
+      {
+        "use": "library-archives-bike-intervals-and-stationary-bike"
+      },
+      {
+        "click": "css=a[href^=\"/coach/clients\"]:visible, button[aria-label=\"Open menu\"]:visible"
+      },
+      {
+        "click": "role=link[name=\"Clients\"]"
+      },
+      {
+        "click": "role=link[name=/Jane Doe$/]"
+      },
+      {
+        "click": "role=link[name=\"View program\"]"
+      },
+      {
+        "click": "role=tab[name=/^Thursday/]"
+      }
+    ],
+    "real": [
+      {
+        "use": "program-reading-intervals-day"
+      }
+    ]
+  },
+  "cardio-segment-archived": {
+    "prototype": [
+      {
+        "use": "builder-opened"
+      },
+      {
+        "click": "role=link[name=\"Back to Jane Doe\"]"
+      },
+      {
+        "use": "library-archives-bike-intervals-and-stationary-bike"
+      },
+      {
+        "click": "css=a[href^=\"/coach/clients\"]:visible, button[aria-label=\"Open menu\"]:visible"
+      },
+      {
+        "click": "role=link[name=\"Clients\"]"
+      },
+      {
+        "click": "role=link[name=/Jane Doe$/]"
+      },
+      {
+        "click": "role=link[name=\"Continue draft\"]"
+      },
+      {
+        "click": "role=button[name=/^Open block 2, Hypertrophy/]"
+      },
+      {
+        "click": "[data-parity-root=\"SessionCard\"]:first-of-type + article > h3 > button[aria-expanded=\"false\"]"
+      }
+    ],
+    "real": [
+      {
+        "use": "cardio-session-open"
+      }
+    ]
+  }
 }
