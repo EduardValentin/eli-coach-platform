@@ -8501,6 +8501,14 @@
       "click": "role=menuitem[name=\"Archive\"]"
     }
   ],
+  "program-reading-intervals-archived-detail": [
+    {
+      "use": "program-reading-intervals-archived"
+    },
+    {
+      "click": "role=table[name=\"Segment 2, Intervals\"] >> role=button >> nth=0"
+    }
+  ],
   "program-reading-intervals-archived": {
     "prototype": [
       {
