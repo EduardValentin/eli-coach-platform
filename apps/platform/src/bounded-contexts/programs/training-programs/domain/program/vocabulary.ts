@@ -43,6 +43,10 @@ export const WEEKDAY_LABELS: Record<Weekday, string> = {
   sun: "Sunday",
 };
 
+export function weekdayAbbreviation(weekday: Weekday): string {
+  return WEEKDAY_LABELS[weekday].slice(0, 3);
+}
+
 export const TRAINING_DAY_OPTIONS = [2, 3, 4, 5] as const;
 export type TrainingDays = (typeof TRAINING_DAY_OPTIONS)[number];
 
