@@ -14,8 +14,14 @@ export type Placement = { slot: Slot; beforeRowId?: string };
 export type SubstitutionRefusal =
   "own-substitution" | "already-a-substitution" | "substitutions-full";
 
-/** A slot group's rows as the builder shows them: one row, or the rows of one superset. */
-export type SlotUnit = { key: string; group?: string; rows: ExerciseRow[] };
+type PlacedRow = Pick<ExerciseRow, "id" | "slot" | "supersetGroup">;
+
+/** A slot group's rows as a session reads them: one row, or the rows of one superset. */
+export type SlotUnit<Row extends PlacedRow = ExerciseRow> = {
+  key: string;
+  group?: string;
+  rows: Row[];
+};
 
 type SessionEditingOptions = {
   newId: () => string;
@@ -23,8 +29,6 @@ type SessionEditingOptions = {
   libraryExercises: readonly LibraryExercise[];
   libraryEquipment: readonly Equipment[];
 };
-
-type PlacedRow = Pick<ExerciseRow, "id" | "slot" | "supersetGroup">;
 
 type RowPlacement = { slot: Slot; supersetGroup?: string };
 
@@ -71,7 +75,10 @@ export class SessionEditing {
     );
   }
 
-  sessionUnits(session: Session): SlotUnit[] {
+  /** Any form of a session's rows, stored or read at a week, in its units. */
+  static sessionUnits<Row extends PlacedRow>(session: {
+    rows: readonly Row[];
+  }): SlotUnit<Row>[] {
     return SessionEditing.unitsOf(session.rows);
   }
 
@@ -450,8 +457,10 @@ export class SessionEditing {
     return [...rows.slice(0, after + 1), row, ...rows.slice(after + 1)];
   }
 
-  private static unitsOf(rows: readonly ExerciseRow[]): SlotUnit[] {
-    const units: SlotUnit[] = [];
+  private static unitsOf<Row extends PlacedRow>(
+    rows: readonly Row[],
+  ): SlotUnit<Row>[] {
+    const units: SlotUnit<Row>[] = [];
     for (const row of rows) {
       const last = units.at(-1);
       const joinsLast =

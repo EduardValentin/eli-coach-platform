@@ -14,6 +14,7 @@ import {
 } from "~/shared/design-system/primitives";
 
 import {
+  LAST_SET_TECHNIQUE_LABELS,
   LAST_SET_TECHNIQUES,
   MAX_SUBSTITUTIONS,
   SessionEditing,
@@ -53,12 +54,6 @@ type DetailProps = {
   label: string;
   actions?: ReactNode;
   children: (labelId: string) => ReactNode;
-};
-
-const LAST_SET_TECHNIQUE_LABELS: Record<LastSetTechnique, string> = {
-  none: "None",
-  "drop-set": "Drop set",
-  "rest-pause": "Rest-pause",
 };
 
 function isLastSetTechnique(value: string): value is LastSetTechnique {

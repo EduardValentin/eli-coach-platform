@@ -8,6 +8,11 @@ import {
   type ReactNode,
 } from "react";
 
+import { cn } from "~/shared/design-system/lib";
+
+import { InlineTextButton } from "./inline-text-button";
+import { TextParts, type HeadingLevel, type TextPart } from "./text-parts";
+
 type GroupState = {
   isOpen: (value: string) => boolean;
   idOf: (value: string, part: "trigger" | "panel") => string;
@@ -74,4 +79,78 @@ export function DisclosureContent({ value, children }: DisclosurePartProps) {
   if (!group.isOpen(value)) return null;
 
   return <Slot.Root id={group.idOf(value, "panel")}>{children}</Slot.Root>;
+}
+
+export function TextDisclosureTrigger({
+  value,
+  children,
+}: {
+  value: string;
+  children: ReactNode;
+}) {
+  return (
+    <DisclosureTrigger value={value}>
+      <InlineTextButton trailing="disclosure">{children}</InlineTextButton>
+    </DisclosureTrigger>
+  );
+}
+
+/** The surface the panel opens on: on a `subtle` band it takes the base surface, so it still stands apart. */
+type PanelHost = "base" | "subtle";
+
+const PANEL_SURFACE_CLASS: Record<PanelHost, string> = {
+  base: "bg-surface-subtle",
+  subtle: "bg-surface-base",
+};
+
+type DisclosurePanelProps = {
+  value: string;
+  host?: PanelHost;
+  children: ReactNode;
+};
+
+/** A full-width band under its trigger, named by it. */
+export function DisclosurePanel({
+  value,
+  host = "base",
+  children,
+}: DisclosurePanelProps) {
+  const group = useGroup();
+
+  return (
+    <DisclosureContent value={value}>
+      <section
+        aria-labelledby={group.idOf(value, "trigger")}
+        className={cn(
+          "border-y border-border-subtle p-4 @3xl:px-6 @3xl:py-5",
+          PANEL_SURFACE_CLASS[host],
+        )}
+        data-parity="text-panel"
+      >
+        {children}
+      </section>
+    </DisclosureContent>
+  );
+}
+
+type TextDisclosurePanelProps = {
+  value: string;
+  parts: readonly TextPart[];
+  headingLevel: HeadingLevel;
+  host?: PanelHost;
+};
+
+export function TextDisclosurePanel({
+  value,
+  parts,
+  headingLevel,
+  host,
+}: TextDisclosurePanelProps) {
+  if (parts.length === 0) return null;
+
+  return (
+    <DisclosurePanel host={host} value={value}>
+      <TextParts headingLevel={headingLevel} parts={parts} />
+    </DisclosurePanel>
+  );
 }

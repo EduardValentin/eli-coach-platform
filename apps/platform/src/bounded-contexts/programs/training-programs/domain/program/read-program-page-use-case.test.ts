@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import type { ClientIdentity } from "./client-identity-port";
+import type { LibraryExercise } from "./library-exercise";
 import { Program } from "./program";
-import type { Block, ProgramContent } from "./program-content";
+import type { Block, ExerciseRow, ProgramContent } from "./program-content";
 import type { ProgramVersionSnapshot } from "./program-version";
 import { ReadProgramPageUseCase } from "./read-program-page-use-case";
 import type { BlockType, Weekday } from "./vocabulary";
@@ -11,6 +12,7 @@ const CREATED_AT = new Date("2026-11-20T09:00:00.000Z");
 const PUBLISHED_AT = new Date("2026-12-04T12:00:00.000Z");
 const NOW = new Date("2026-12-11T08:00:00.000Z");
 const CLIENT_ID = "client-1";
+const COACH_ID = "coach-1";
 
 const JANE: ClientIdentity = {
   clientId: CLIENT_ID,
@@ -60,6 +62,53 @@ function blockOf(id: string, type: BlockType, weeks: number): Block {
   };
 }
 
+const FILLED_ROW: ExerciseRow = {
+  id: "row-1",
+  exerciseId: "squat",
+  slot: "A",
+  startSets: [],
+  restSeconds: 60,
+  lastSetTechnique: "none",
+  substitutions: [],
+  progression: { kind: "double" },
+  cues: "",
+  touched: [],
+};
+
+const FILLED_FIRST_BLOCK: Block = {
+  ...blockOf("block-1", "foundation", 4),
+  calibrationWeek: true,
+  introText: "Start easy.",
+  calendar: {
+    ...blockOf("block-1", "foundation", 4).calendar,
+    mon: { kind: "session", sessionId: "session-1" },
+  },
+  sessions: [
+    {
+      id: "session-1",
+      originId: "session-1",
+      name: "Full body",
+      warmUp: { items: [] },
+      coolDown: { enabled: false, items: [] },
+      rows: [FILLED_ROW],
+    },
+  ],
+};
+
+const READABLE_CONTENT: ProgramContent = {
+  ...CONTENT,
+  plan: {
+    blocks: [
+      FILLED_FIRST_BLOCK,
+      blockOf("block-2", "hypertrophy", 6),
+      blockOf("block-3", "deload", 1),
+    ],
+  },
+  nutritionNotes: "Eat protein.",
+};
+
+const LIBRARY_EXERCISE = { id: "squat" } as LibraryExercise;
+
 function programWith(
   versions: ProgramVersionSnapshot[],
   dayOne: Date | null,
@@ -96,7 +145,7 @@ const PUBLISHED_PROGRAM = programWith(
     {
       number: 1,
       status: "published",
-      content: CONTENT,
+      content: READABLE_CONTENT,
       createdAt: CREATED_AT,
       updatedAt: PUBLISHED_AT,
       publishedAt: PUBLISHED_AT,
@@ -110,6 +159,7 @@ type Arrangement = {
   coachingEnded?: boolean;
   programs?: Program[];
   checkInWeekday?: Weekday | null;
+  library?: Record<string, LibraryExercise[]>;
 };
 
 function readPage({
@@ -117,8 +167,10 @@ function readPage({
   coachingEnded = false,
   programs = [],
   checkInWeekday = null,
+  library = { [COACH_ID]: [LIBRARY_EXERCISE] },
 }: Arrangement = {}) {
   const weekdaysAskedFor: string[] = [];
+  const libraryAskedFor: string[] = [];
   const readProgramPageUseCase = new ReadProgramPageUseCase({
     clientIdentityPort: {
       find: async (clientId) =>
@@ -136,10 +188,17 @@ function readPage({
         return checkInWeekday;
       },
     },
+    libraryExercisesPort: {
+      listFor: async (coachAccountId) => {
+        libraryAskedFor.push(coachAccountId);
+
+        return library[coachAccountId] ?? [];
+      },
+    },
     clockPort: { now: () => NOW },
   });
 
-  return { readProgramPageUseCase, weekdaysAskedFor };
+  return { readProgramPageUseCase, weekdaysAskedFor, libraryAskedFor };
 }
 
 describe("ReadProgramPageUseCase", () => {
@@ -150,6 +209,7 @@ describe("ReadProgramPageUseCase", () => {
     // act
     const reading = await readProgramPageUseCase.execute({
       clientId: CLIENT_ID,
+      coachAccountId: COACH_ID,
     });
 
     // assert
@@ -163,6 +223,7 @@ describe("ReadProgramPageUseCase", () => {
     // act
     const reading = await readProgramPageUseCase.execute({
       clientId: CLIENT_ID,
+      coachAccountId: COACH_ID,
     });
 
     // assert
@@ -176,6 +237,7 @@ describe("ReadProgramPageUseCase", () => {
     // act
     const reading = await readProgramPageUseCase.execute({
       clientId: CLIENT_ID,
+      coachAccountId: COACH_ID,
     });
 
     // assert
@@ -197,6 +259,7 @@ describe("ReadProgramPageUseCase", () => {
     // act
     const reading = await readProgramPageUseCase.execute({
       clientId: CLIENT_ID,
+      coachAccountId: COACH_ID,
     });
 
     // assert
@@ -213,22 +276,28 @@ describe("ReadProgramPageUseCase", () => {
     // act
     const reading = await readProgramPageUseCase.execute({
       clientId: CLIENT_ID,
+      coachAccountId: COACH_ID,
     });
 
     // assert
     expect(reading).toEqual({
       status: "published",
       client: JANE,
+      coachingEnded: false,
       plan: {
         versionNumber: 1,
         publishedAt: PUBLISHED_AT,
         dayOne: PUBLISHED_AT,
         blocks: [
-          { id: "block-1", type: "foundation", weeks: 4 },
-          { id: "block-2", type: "hypertrophy", weeks: 6 },
-          { id: "block-3", type: "deload", weeks: 1 },
+          { id: "block-1", type: "foundation", weeks: 4, written: true },
+          { id: "block-2", type: "hypertrophy", weeks: 6, written: false },
+          { id: "block-3", type: "deload", weeks: 1, written: false },
         ],
       },
+      content: READABLE_CONTENT,
+      level: "beginner",
+      language: "en",
+      libraryExercises: [LIBRARY_EXERCISE],
       checkInWeekday: "fri",
       now: NOW,
     });
@@ -244,6 +313,7 @@ describe("ReadProgramPageUseCase", () => {
     // act
     const reading = await readProgramPageUseCase.execute({
       clientId: CLIENT_ID,
+      coachAccountId: COACH_ID,
     });
 
     // assert
@@ -251,5 +321,63 @@ describe("ReadProgramPageUseCase", () => {
       status: "published",
       checkInWeekday: null,
     });
+  });
+
+  it("asks the library for the reading coach's account only", async () => {
+    // arrange
+    const { readProgramPageUseCase, libraryAskedFor } = readPage({
+      programs: [PUBLISHED_PROGRAM],
+      library: {
+        [COACH_ID]: [LIBRARY_EXERCISE],
+        "coach-2": [{ id: "other" } as LibraryExercise],
+      },
+    });
+
+    // act
+    const reading = await readProgramPageUseCase.execute({
+      clientId: CLIENT_ID,
+      coachAccountId: COACH_ID,
+    });
+
+    // assert
+    expect(libraryAskedFor).toEqual([COACH_ID]);
+    expect(reading).toMatchObject({ libraryExercises: [LIBRARY_EXERCISE] });
+  });
+
+  it("says her coaching has ended beside her published program once it has", async () => {
+    // arrange
+    const { readProgramPageUseCase } = readPage({
+      coachingEnded: true,
+      programs: [PUBLISHED_PROGRAM],
+    });
+
+    // act
+    const reading = await readProgramPageUseCase.execute({
+      clientId: CLIENT_ID,
+      coachAccountId: COACH_ID,
+    });
+
+    // assert
+    expect(reading).toMatchObject({ status: "published", coachingEnded: true });
+  });
+
+  it("does not ask the library for a draft or an unknown client", async () => {
+    // arrange
+    const draft = readPage({ programs: [DRAFT_PROGRAM] });
+    const unknown = readPage({ clients: [] });
+    const none = readPage();
+
+    // act
+    for (const { readProgramPageUseCase } of [draft, unknown, none]) {
+      await readProgramPageUseCase.execute({
+        clientId: CLIENT_ID,
+        coachAccountId: COACH_ID,
+      });
+    }
+
+    // assert
+    expect(draft.libraryAskedFor).toEqual([]);
+    expect(unknown.libraryAskedFor).toEqual([]);
+    expect(none.libraryAskedFor).toEqual([]);
   });
 });

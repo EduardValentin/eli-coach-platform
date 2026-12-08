@@ -1,5 +1,12 @@
 import { ArrowLeft, VideoOff } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from "react";
 
 import type { LibraryExercise } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import {
@@ -15,6 +22,7 @@ import {
   ExerciseDetailContext,
   type ExerciseDetailContent,
 } from "./exercise-detail-content";
+import { ArchivedBadge } from "./exercise-name-button";
 import { nonEmptyLines } from "./program-view";
 import { SwapRows } from "./swap-list";
 import { TargetsSummary } from "./targets-summary";
@@ -119,6 +127,48 @@ function MusclesWorked({ exercise }: { exercise: LibraryExercise }) {
         ))}
       </dl>
     </DetailSection>
+  );
+}
+
+/** The header's title takes only a string, so the badge describes the focused title for a screen reader from here. */
+function ArchivedMark({
+  titleRef,
+}: {
+  titleRef: RefObject<HTMLHeadingElement | null>;
+}) {
+  const id = useId();
+
+  useEffect(() => {
+    const title = titleRef.current;
+    title?.setAttribute("aria-describedby", id);
+
+    return () => title?.removeAttribute("aria-describedby");
+  }, [titleRef, id]);
+
+  return (
+    <p className="mb-1.5 pr-10">
+      <ArchivedBadge id={id} />
+    </p>
+  );
+}
+
+type DetailEyebrowProps = {
+  shown: Shown;
+  titleRef: RefObject<HTMLHeadingElement | null>;
+};
+
+function DetailEyebrow({ shown, titleRef }: DetailEyebrowProps) {
+  const exercise = shown.swap ?? shown.detail.exercise;
+
+  return (
+    <>
+      {shown.swap && (
+        <p className={cn(EYEBROW_CLASS, "mb-1 pr-10")}>
+          {shown.detail.swapContext}
+        </p>
+      )}
+      {exercise.archived && <ArchivedMark titleRef={titleRef} />}
+    </>
   );
 }
 
@@ -254,13 +304,7 @@ export function ExerciseDetailProvider({
           returnFocusTo={opener}
         >
           <SheetDialogHeader
-            eyebrow={
-              shown.swap && (
-                <p className={cn(EYEBROW_CLASS, "mb-1 pr-10")}>
-                  {shown.detail.swapContext}
-                </p>
-              )
-            }
+            eyebrow={<DetailEyebrow shown={shown} titleRef={title} />}
             title={exercise.name}
             titleRef={title}
           />

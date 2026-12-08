@@ -82,16 +82,29 @@ describe("warm-up details", () => {
     ]);
   });
 
-  it("opens no detail for an exercise that is gone or archived", () => {
+  it("opens no detail for an exercise that is gone from the library", () => {
+    // arrange
+    const item = { id: "w1", exerciseId: "gone", sets: 1, seconds: 45 };
+
+    // act
+    const detail = warmUpExerciseDetail(item, undefined);
+
+    // assert
+    expect(detail).toBeNull();
+  });
+
+  it("opens the detail of an archived exercise with its targets", () => {
     // arrange
     const item = { id: "w1", exerciseId: "press", sets: 1, seconds: 45 };
 
     // act
-    const archived = warmUpExerciseDetail(item, archivedPress);
-    const missing = warmUpExerciseDetail(item, undefined);
+    const detail = warmUpExerciseDetail(item, archivedPress);
 
     // assert
-    expect([archived, missing]).toEqual([null, null]);
+    expect(detail?.exercise).toBe(archivedPress);
+    expect(detail?.targets).toEqual([
+      { term: "Warm-up", value: "1 set × 45 s" },
+    ]);
   });
 });
 
@@ -109,7 +122,7 @@ describe("cool-down details", () => {
 });
 
 describe("row details", () => {
-  it("carries the first week's targets, cues, progression and the swaps still in the library", () => {
+  it("carries the first week's targets, cues, progression and the swaps the library holds, archived or not, in the row's order", () => {
     // arrange
     const input = {
       session: SESSION,
@@ -124,7 +137,7 @@ describe("row details", () => {
     // assert
     expect(detail?.cues).toBe("Brace");
     expect(detail?.progression).toBe("Add a rep each week");
-    expect(detail?.swaps.map((swap) => swap.id)).toEqual(["lunge"]);
+    expect(detail?.swaps.map((swap) => swap.id)).toEqual(["lunge", "press"]);
     expect(detail?.swapContext).toBe("Swap for A · Squat");
     expect(detail?.targets.map((target) => target.term)).toEqual([
       "Working",

@@ -1,5 +1,5 @@
 import { CirclePlay } from "lucide-react";
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
 
 import type { LibraryExercise } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import { cn } from "~/shared/design-system/lib";
@@ -61,8 +61,43 @@ export function ExerciseNameMark({ exercise }: { exercise: LibraryExercise }) {
   );
 }
 
-function spokenOpens(exercise: LibraryExercise): string {
-  return exercise.videoPath ? "cues and video" : "cues";
+export function ArchivedBadge({ id }: { id?: string }) {
+  return (
+    <Badge id={id} tone="muted">
+      archived
+    </Badge>
+  );
+}
+
+/** Whether it is archived, what the name opens, then where it sits when the day holds it more than once: "archived, cues, segment 2". */
+function spokenOpens(
+  exercise: LibraryExercise,
+  place: string | undefined,
+): string {
+  return [
+    exercise.archived && "archived",
+    exercise.videoPath ? "cues and video" : "cues",
+    place,
+  ]
+    .filter(Boolean)
+    .join(", ");
+}
+
+function ArchivedName({
+  exercise,
+  children,
+}: {
+  exercise: LibraryExercise;
+  children: ReactNode;
+}) {
+  if (!exercise.archived) return children;
+
+  return (
+    <span className="inline-flex min-w-0 flex-wrap items-center gap-x-2">
+      {children}
+      <ArchivedBadge />
+    </span>
+  );
 }
 
 type ExerciseNameButtonProps = {
@@ -70,6 +105,7 @@ type ExerciseNameButtonProps = {
   detail: ExerciseDetailContent | null;
   weight?: NameWeight;
   size?: NameSize;
+  place?: string;
 };
 
 export function ExerciseNameButton({
@@ -77,6 +113,7 @@ export function ExerciseNameButton({
   detail,
   weight = "semibold",
   size = "base",
+  place,
 }: ExerciseNameButtonProps) {
   const openDetail = useOpenExerciseDetail();
   const opensId = useId();
@@ -92,25 +129,26 @@ export function ExerciseNameButton({
         )}
       >
         {exerciseNameOf(exercise)}
-        {exercise?.archived && <Badge tone="muted">archived</Badge>}
       </span>
     );
   }
 
   return (
     <>
-      <InlineTextButton
-        aria-haspopup="dialog"
-        aria-describedby={opensId}
-        size={TEXT_SIZE[size]}
-        weight={weight}
-        className={cn("leading-snug", ROW_CLASS[size])}
-        onClick={(event) => openDetail(detail, event.currentTarget)}
-      >
-        <ExerciseNameWords exercise={detail.exercise} />
-      </InlineTextButton>
+      <ArchivedName exercise={detail.exercise}>
+        <InlineTextButton
+          aria-haspopup="dialog"
+          aria-describedby={opensId}
+          size={TEXT_SIZE[size]}
+          weight={weight}
+          className={cn("leading-snug", ROW_CLASS[size])}
+          onClick={(event) => openDetail(detail, event.currentTarget)}
+        >
+          <ExerciseNameWords exercise={detail.exercise} />
+        </InlineTextButton>
+      </ArchivedName>
       <span id={opensId} aria-hidden="true" className="sr-only">
-        {spokenOpens(detail.exercise)}
+        {spokenOpens(detail.exercise, place)}
       </span>
     </>
   );

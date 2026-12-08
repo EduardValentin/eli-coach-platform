@@ -678,9 +678,74 @@ describe("Program publishedPlan", () => {
         id,
         type,
         weeks,
+        written: false,
       })),
     });
     expect(plan?.blocks.length).toBeGreaterThan(0);
+  });
+
+  it("marks a block written once a session its calendar schedules holds an exercise", () => {
+    // arrange
+    const content = withFirstBlock(suggestedContent(), (block) => {
+      const [first, ...others] = block.sessions;
+
+      return {
+        ...block,
+        sessions: [
+          {
+            ...first,
+            rows: [
+              {
+                id: "row-1",
+                exerciseId: "squat",
+                slot: "A" as const,
+                startSets: [],
+                restSeconds: 60,
+                lastSetTechnique: "none" as const,
+                substitutions: [],
+                progression: { kind: "double" as const },
+                cues: "",
+                touched: [],
+              },
+            ],
+          },
+          ...others,
+        ],
+        calendar: {
+          ...block.calendar,
+          mon: { kind: "session" as const, sessionId: first.id },
+        },
+      };
+    });
+    const program = programWith(
+      [{ ...version(1, "published"), content, publishedAt: LATER }],
+      LATER,
+    );
+
+    // act
+    const written = program.publishedPlan()?.blocks.map((b) => b.written);
+
+    // assert
+    expect(written?.[0]).toBe(true);
+    expect(written?.slice(1).every((value) => !value)).toBe(true);
+  });
+
+  it("hands out the published version's content, and nothing while only a draft exists", () => {
+    // arrange
+    const content = suggestedContent();
+    const published = programWith(
+      [{ ...version(1, "published"), content, publishedAt: LATER }],
+      LATER,
+    );
+
+    // act
+    const contents = [
+      published.publishedContent(),
+      programWith([version(1, "draft")]).publishedContent(),
+    ];
+
+    // assert
+    expect(contents).toEqual([content, null]);
   });
 
   it("reads nothing while version 1 is still a draft", () => {

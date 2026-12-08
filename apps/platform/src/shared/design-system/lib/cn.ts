@@ -60,7 +60,14 @@ const twMerge = extendTailwindMerge({
       ],
       tracking: ["label", "section-eyebrow"],
       leading: ["display-snug"],
-      container: ["reading", "content", "portal", "stage"],
+      container: [
+        "reading",
+        "content",
+        "portal",
+        "stage",
+        "measure",
+        "rail-wrap",
+      ],
       animate: ["heartbeat", "panel-enter", "progress-indeterminate"],
     },
     classGroups: {

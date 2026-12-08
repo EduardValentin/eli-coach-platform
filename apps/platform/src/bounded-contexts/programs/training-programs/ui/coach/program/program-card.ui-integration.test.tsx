@@ -275,9 +275,9 @@ describe("the Program card once version 1 is published", () => {
       publishedAt: PUBLISHED_AT,
       dayOne: PUBLISHED_AT,
       blocks: [
-        { id: "block-1", type: "foundation", weeks: 4 },
-        { id: "block-2", type: "hypertrophy", weeks: 6 },
-        { id: "block-3", type: "deload", weeks: 1 },
+        { id: "block-1", type: "foundation", weeks: 4, written: false },
+        { id: "block-2", type: "hypertrophy", weeks: 6, written: false },
+        { id: "block-3", type: "deload", weeks: 1, written: false },
       ],
       checkInWeekday: null,
       now: PUBLISHED_AT,
@@ -325,7 +325,7 @@ describe("the Program card once version 1 is published", () => {
     ).toEqual(["Plan", "Version"]);
   });
 
-  it("offers only to view the program, on the program page", async () => {
+  it("offers to view the program, on the program page, and to open each week of the timeline there", async () => {
     // arrange
     coachIsIn("Europe/Bucharest");
 
@@ -337,7 +337,31 @@ describe("the Program card once version 1 is published", () => {
     expect(
       within(card).getByRole("link", { name: "View program" }),
     ).toHaveAttribute("href", programPagePath(CLIENT_ID));
-    expect(within(card).getAllByRole("link")).toHaveLength(1);
+    const weeks = within(
+      within(card).getByRole("toolbar", { name: "Plan weeks" }),
+    ).getAllByRole("link");
+    expect(weeks).toHaveLength(11);
+    expect(within(card).getAllByRole("link")).toHaveLength(12);
+  });
+
+  it("links each week of the timeline to the program page on that week", async () => {
+    // arrange
+    coachIsIn("Europe/Bucharest");
+
+    // act
+    await renderCard(PUBLISHED);
+
+    // assert
+    const week3 = within(programCard()).getByRole("link", {
+      name: /^Open in the program: Week 3 of 11,/,
+    });
+    expect(week3).toHaveAccessibleName(
+      "Open in the program: Week 3 of 11, 18 Dec to 24 Dec, Foundation block, week 3 of 4, check-in form Mon 21 Dec",
+    );
+    expect(week3).toHaveAttribute(
+      "href",
+      `${programPagePath(CLIENT_ID)}?week=3`,
+    );
   });
 });
 

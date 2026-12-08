@@ -34,7 +34,7 @@ import {
   type PublishProblems,
 } from "~/bounded-contexts/programs/training-programs/public/program-publication";
 
-import { calendarDayOf } from "./calendar-days";
+import { calendarDayOf } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/calendar-days";
 import { PublishRefusalList, type ListedRefusal } from "./publish-refusal-list";
 import type { DraftSaving } from "./use-autosaved-draft";
 

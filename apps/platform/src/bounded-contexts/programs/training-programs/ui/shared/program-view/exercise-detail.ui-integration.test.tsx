@@ -242,17 +242,62 @@ describe("exercise detail", () => {
     ).toBeInTheDocument();
   });
 
-  it("shows an archived exercise as its name with an archived badge and no button", () => {
+  it("shows an archived exercise as its name button with an archived badge beside it, opening the detail that reads archived", async () => {
     // arrange
+    const user = userEvent.setup();
     const archived = exercise("squat", { archived: true });
+    renderDetail(detailOf(archived), archived);
+    const opener = screen.getByRole("button", {
+      name: "Squat",
+      description: "archived, cues and video",
+    });
+    expect(opener.parentElement).toHaveTextContent("Squatarchived");
 
     // act
-    renderDetail(detailOf(archived), archived);
+    await user.click(opener);
 
     // assert
-    expect(screen.getByText("Squat")).toBeInTheDocument();
-    expect(screen.getByText("archived")).toBeInTheDocument();
-    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    const dialog = screen.getByRole("dialog", { name: "Squat" });
+    expect(
+      within(dialog).getByRole("heading", { level: 2, name: "Squat" }),
+    ).toHaveAccessibleDescription("archived");
+    expect(within(dialog).getByText("archived")).toBeVisible();
+  });
+
+  it("marks an archived swap in the detail's Swaps and in its own detail, after the swap line", async () => {
+    // arrange
+    const user = userEvent.setup();
+    const archivedLunge = { ...lunge, archived: true };
+    renderDetail(
+      detailOf(squat, {
+        swaps: [archivedLunge],
+        swapContext: "Swap for A · Squat",
+      }),
+    );
+    await user.click(screen.getByRole("button", { name: "Squat" }));
+    const detail = screen.getByRole("dialog", { name: "Squat" });
+    expect(
+      within(detail).getByRole("heading", { level: 2, name: "Squat" }),
+    ).not.toHaveAccessibleDescription();
+
+    // act
+    await user.click(
+      within(
+        within(detail).getByRole("list", { name: "Swaps for Squat" }),
+      ).getByRole("button", { name: /^Lunge\s?archived/ }),
+    );
+
+    // assert
+    const swapDetail = screen.getByRole("dialog", { name: "Lunge" });
+    const swapLine = within(swapDetail).getByText("Swap for A · Squat");
+    const badge = within(swapDetail).getByText("archived");
+    expect(
+      swapLine.compareDocumentPosition(badge) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      within(swapDetail).getByRole("heading", { level: 2, name: "Lunge" }),
+    ).toHaveAccessibleDescription("archived");
   });
 });
 

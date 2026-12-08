@@ -69,6 +69,11 @@ export type SetKind = (typeof SET_KINDS)[number];
 
 export const LAST_SET_TECHNIQUES = ["none", "drop-set", "rest-pause"] as const;
 export type LastSetTechnique = (typeof LAST_SET_TECHNIQUES)[number];
+export const LAST_SET_TECHNIQUE_LABELS: Record<LastSetTechnique, string> = {
+  none: "None",
+  "drop-set": "Drop set",
+  "rest-pause": "Rest-pause",
+};
 
 export const ROW_FIELDS = [
   "restSeconds",

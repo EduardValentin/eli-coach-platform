@@ -38,10 +38,7 @@ export function coolDownAmount(item: CoolDownItem, exercise: Exercise | undefine
 type RowExerciseDetailInput = { session: { rows: readonly PlacedRow[] }; row: WeekRow; progression: string; findExercise: FindExercise };
 
 export function shownSwapsOf(row: WeekRow, findExercise: FindExercise): Exercise[] {
-  return row.substitutions.flatMap(id => {
-    const swap = findExercise(id);
-    return swap && swap.archivedAt === undefined ? [swap] : [];
-  });
+  return row.substitutions.flatMap(id => findExercise(id) ?? []);
 }
 
 export function rowExerciseDetail({ session, row, progression, findExercise }: RowExerciseDetailInput): ExerciseDetailContent | null {

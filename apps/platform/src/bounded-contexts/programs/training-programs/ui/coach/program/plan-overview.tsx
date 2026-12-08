@@ -14,7 +14,7 @@ import {
 import { PlanBlockList, type BlocksUpdate } from "./plan-block-list";
 import { usePlaceHeading } from "./place-heading";
 import { PlanTimeline } from "./plan-timeline";
-import { weeksText } from "./plan-weeks";
+import { weeksText } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/plan-weeks";
 
 type PlanOverviewProps = {
   content: ProgramContent;

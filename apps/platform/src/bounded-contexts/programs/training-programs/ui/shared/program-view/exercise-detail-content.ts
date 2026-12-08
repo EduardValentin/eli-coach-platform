@@ -21,17 +21,11 @@ type ExerciseDetailInput = Pick<ExerciseDetailContent, "targets"> &
     >
   >;
 
-function isShownExercise(
-  exercise: LibraryExercise | undefined,
-): exercise is LibraryExercise {
-  return exercise !== undefined && !exercise.archived;
-}
-
 export function exerciseDetailOf(
   exercise: LibraryExercise | undefined,
   input: ExerciseDetailInput,
 ): ExerciseDetailContent | null {
-  if (!isShownExercise(exercise)) return null;
+  if (!exercise) return null;
 
   return {
     cues: "",

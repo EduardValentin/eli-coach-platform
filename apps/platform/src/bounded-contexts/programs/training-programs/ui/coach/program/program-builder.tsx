@@ -10,7 +10,6 @@ import { TouchBackend } from "react-dnd-touch-backend";
 import { Link } from "react-router";
 
 import { coachClientPath } from "~/bounded-contexts/clients/public/paths";
-import { exerciseEditorPath } from "~/bounded-contexts/programs/exercise-library/public/paths";
 import {
   programBuilderPath,
   programSetupPath,
@@ -30,6 +29,7 @@ import { newBuilderId } from "./builder-editing";
 import { AddBlockDialog } from "./add-block-dialog";
 import { ChangedElsewhereDialog } from "./changed-elsewhere-dialog";
 import { DiscardDraftDialog } from "./discard-draft-dialog";
+import { libraryLinkFooter } from "./exercise-library-link";
 import {
   EditorAnnouncerProvider,
   useEditorAnnouncer,
@@ -84,20 +84,6 @@ export function builderPlaceTitle(view: ProgramDraftView, hash: string) {
 
 function rowsOf(block: Block) {
   return block.sessions.flatMap((session) => session.rows);
-}
-
-function ExerciseLibraryLink({ exercise }: { exercise: LibraryExercise }) {
-  return (
-    <div className="flex justify-end">
-      <Link
-        className={buttonVariants({ size: "sm", variant: "outline" })}
-        to={exerciseEditorPath(exercise.id)}
-      >
-        <Pencil aria-hidden="true" />
-        Edit in exercise library
-      </Link>
-    </div>
-  );
 }
 
 // While the changed-elsewhere dialog takes over from a closing dialog, focus
@@ -425,9 +411,7 @@ export function ProgramBuilderView({ view }: { view: ProgramDraftView }) {
   return (
     <DndProvider backend={TouchBackend} options={{ enableMouseEvents: true }}>
       <EditorAnnouncerProvider>
-        <ExerciseDetailProvider
-          footer={(exercise) => <ExerciseLibraryLink exercise={exercise} />}
-        >
+        <ExerciseDetailProvider footer={libraryLinkFooter}>
           <ProgramBuilder view={view} />
         </ExerciseDetailProvider>
       </EditorAnnouncerProvider>

@@ -282,6 +282,14 @@
       "click": "role=button[name=/^Open block 2, Hypertrophy/]"
     }
   ],
+  "builder-block-selected-in-rail": [
+    {
+      "use": "builder-block"
+    },
+    {
+      "waitFor": "[data-parity=\"rail-block-2\"][aria-current=\"true\"]"
+    }
+  ],
   "builder-block-wide": {
     "prototype": [
       {
@@ -363,6 +371,15 @@
       }
     ],
     "real": [
+      {
+        "route": {
+          "url": "**/api/coach/clients/*/program/draft",
+          "json": {
+            "status": "saved",
+            "updatedAt": "2026-01-01T00:00:00.000Z"
+          }
+        }
+      },
       {
         "click": "role=heading[level=1]"
       }
@@ -8024,5 +8041,265 @@
   ],
   "pricing-normal": [],
   "pricing-waitlist-spots": [],
-  "pricing-waitlist-closed": []
+  "pricing-waitlist-closed": [],
+  "program-reading-week-away": [
+    {
+      "use": "program-page-published"
+    },
+    {
+      "click": "role=button[name=\"Next week\"]"
+    }
+  ],
+  "program-reading-calibration-week": [
+    {
+      "use": "program-page-published"
+    },
+    {
+      "click": "role=button[name=\"Next week\"]"
+    },
+    {
+      "click": "role=button[name=\"Next week\"]"
+    },
+    {
+      "click": "role=button[name=\"Next week\"]"
+    },
+    {
+      "click": "role=button[name=\"Next week\"]"
+    }
+  ],
+  "program-reading-unwritten-week": [
+    {
+      "use": "program-page-published"
+    },
+    {
+      "click": "role=button[name=\"Next week\"]"
+    },
+    {
+      "click": "role=button[name=\"Next week\"]"
+    },
+    {
+      "click": "role=button[name=\"Next week\"]"
+    },
+    {
+      "click": "role=button[name=\"Next week\"]"
+    },
+    {
+      "click": "role=button[name=\"Next week\"]"
+    },
+    {
+      "click": "role=button[name=\"Next week\"]"
+    },
+    {
+      "click": "role=button[name=\"Next week\"]"
+    },
+    {
+      "click": "role=button[name=\"Next week\"]"
+    },
+    {
+      "click": "role=button[name=\"Next week\"]"
+    },
+    {
+      "click": "role=button[name=\"Next week\"]"
+    }
+  ],
+  "program-reading-block-texts-open": [
+    {
+      "use": "program-page-published"
+    },
+    {
+      "click": "[data-parity=\"week-card\"] button[aria-expanded]"
+    }
+  ],
+  "program-reading-check-in-day": [
+    {
+      "use": "program-page-published"
+    },
+    {
+      "click": "role=button[name=\"Next week\"]"
+    },
+    {
+      "click": "role=button[name=\"Next week\"]"
+    },
+    {
+      "click": "role=tab[name=/check-in form day$/]"
+    }
+  ],
+  "program-reading-aid-open": [
+    {
+      "use": "program-page-published"
+    },
+    {
+      "click": "role=button[name=\"Low energy today?\"]"
+    }
+  ],
+  "program-reading-superset": [
+    {
+      "use": "program-page-published"
+    },
+    {
+      "click": "role=tab[name=/^Monday/]"
+    }
+  ],
+  "program-reading-swaps-open": [
+    {
+      "use": "program-reading-superset"
+    },
+    {
+      "click": "role=button[name=/^2 swaps for Barbell Back Squat$/]"
+    }
+  ],
+  "program-reading-warm-up-text-open": [
+    {
+      "use": "program-reading-superset"
+    },
+    {
+      "click": "role=button[name=\"How to warm up\"]"
+    }
+  ],
+  "program-reading-calibration-session": [
+    {
+      "use": "program-reading-calibration-week"
+    },
+    {
+      "click": "role=tab[name=/^Monday/]"
+    }
+  ],
+  "program-reading-effort-levels-open": [
+    {
+      "use": "program-page-published"
+    },
+    {
+      "click": "role=tab[name=/^Tuesday/]"
+    },
+    {
+      "click": "role=button[name=\"Effort levels\"]"
+    }
+  ],
+  "program-reading-cardio-without-segment": [
+    {
+      "use": "program-reading-calibration-week"
+    },
+    {
+      "click": "role=tab[name=/^Saturday/]"
+    }
+  ],
+  "program-reading-exercise-detail": [
+    {
+      "use": "program-reading-superset"
+    },
+    {
+      "click": "role=heading[level=4] >> role=button[name=/^Barbell Back Squat/]"
+    }
+  ],
+  "program-reading-week-chosen": [
+    {
+      "use": "program-page-published"
+    },
+    {
+      "click": "role=toolbar[name=\"Plan weeks\"] >> role=button[name=/^Show in the week card: Week 3 of /]"
+    }
+  ],
+  "program-reading-week-peeked": [
+    {
+      "use": "program-page-published"
+    },
+    {
+      "click": "main"
+    },
+    {
+      "press": "Tab"
+    },
+    {
+      "press": "Tab"
+    },
+    {
+      "press": "ArrowRight"
+    },
+    {
+      "press": "ArrowRight"
+    },
+    {
+      "waitFor": "[data-parity=\"plan-week-peek\"]"
+    }
+  ],
+  "program-reading-nutrition-open": [
+    {
+      "use": "program-page-published"
+    },
+    {
+      "click": "[data-parity=\"text-topic\"] >> role=button[name=\"Nutrition\"]"
+    }
+  ],
+  "library-archives-back-squat-and-walking-lunges": [
+    {
+      "click": "css=a[href^=\"/coach/training\"]:visible, button[aria-label=\"Open menu\"]:visible"
+    },
+    {
+      "click": "role=link[name=\"Training\"]"
+    },
+    {
+      "click": "role=button[name=\"Actions for Barbell Back Squat\"]"
+    },
+    {
+      "click": "role=menuitem[name=\"Archive\"]"
+    },
+    {
+      "fill": [
+        "role=searchbox[name=\"Search exercises\"]",
+        "Walking Lunges"
+      ]
+    },
+    {
+      "click": "role=button[name=\"Actions for Walking Lunges\"]"
+    },
+    {
+      "click": "role=menuitem[name=\"Archive\"]"
+    }
+  ],
+  "program-reading-archived-session": {
+    "prototype": [
+      {
+        "use": "program-page-published"
+      },
+      {
+        "use": "library-archives-back-squat-and-walking-lunges"
+      },
+      {
+        "click": "css=a[href^=\"/coach/clients\"]:visible, button[aria-label=\"Open menu\"]:visible"
+      },
+      {
+        "click": "role=link[name=\"Clients\"]"
+      },
+      {
+        "click": "role=link[name=/Jane Doe$/]"
+      },
+      {
+        "click": "role=link[name=\"View program\"]"
+      },
+      {
+        "click": "role=tab[name=/^Monday/]"
+      }
+    ],
+    "real": [
+      {
+        "use": "program-reading-superset"
+      }
+    ]
+  },
+  "program-reading-archived-swaps-open": [
+    {
+      "use": "program-reading-archived-session"
+    },
+    {
+      "click": "role=button[name=/^2 swaps for Bulgarian Split Squat$/]"
+    }
+  ],
+  "program-reading-archived-detail": [
+    {
+      "use": "program-reading-archived-session"
+    },
+    {
+      "click": "role=heading[level=4] >> role=button[name=/^Barbell Back Squat/]"
+    }
+  ]
 }

@@ -1,0 +1,7 @@
+#!/bin/sh
+# Signs in as a fresh coach and seeds the clients the parity map's real routes
+# name; see apps/platform/e2e/parity/parity-setup.ts.
+set -eu
+platform="$(cd "$(dirname "$0")/../apps/platform" && pwd)"
+cd "$platform"
+exec ./node_modules/.bin/tsx e2e/parity/parity-setup.ts "$@"

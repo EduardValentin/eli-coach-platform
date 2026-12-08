@@ -1467,6 +1467,7 @@ export function DevToggle() {
                       <SelectItem value="draft">Draft version 1</SelectItem>
                       <SelectItem value="published">Version 1 published</SelectItem>
                       <SelectItem value="two-versions">Two versions and a draft</SelectItem>
+                      <SelectItem value="draft-reading">Draft version 1 with texts and an unwritten block</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -1579,7 +1580,8 @@ export function DevToggle() {
                     </SelectTrigger>
                     <SelectContent className={SELECT_CONTENT_CLASS}>
                       <SelectItem value="full">Full prototype</SelectItem>
-                      <SelectItem value="version-one">Publishing version 1 (as production)</SelectItem>
+                      <SelectItem value="week-reading">Reading the program week by week (as production)</SelectItem>
+                      <SelectItem value="version-one">Publishing version 1 (before the week view)</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>

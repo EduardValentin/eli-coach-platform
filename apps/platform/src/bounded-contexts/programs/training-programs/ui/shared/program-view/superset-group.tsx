@@ -2,11 +2,38 @@ import { useId, type ReactNode } from "react";
 
 import { cn, EYEBROW_CLASS } from "~/shared/design-system/lib";
 
+import { formatRest } from "./program-view";
+
 const GROUP_BRACKET_CLASS = "border-l-2 border-text-primary";
 
-type SupersetGroupProps = { action?: ReactNode; children: ReactNode };
+/** "Alternate C1 and C2. **Rest 1:15** after C2." */
+export function SupersetDescription({
+  labels,
+  restSeconds,
+}: {
+  labels: readonly string[];
+  restSeconds: number;
+}) {
+  return (
+    <>
+      {`Alternate ${labels.join(" and ")}. `}
+      <strong className="font-semibold text-text-primary">{`Rest ${formatRest(restSeconds)}`}</strong>
+      {` after ${labels.at(-1)}.`}
+    </>
+  );
+}
 
-export function SupersetGroup({ action, children }: SupersetGroupProps) {
+type SupersetGroupProps = {
+  description?: ReactNode;
+  action?: ReactNode;
+  children: ReactNode;
+};
+
+export function SupersetGroup({
+  description,
+  action,
+  children,
+}: SupersetGroupProps) {
   const labelId = useId();
 
   return (
@@ -15,6 +42,9 @@ export function SupersetGroup({ action, children }: SupersetGroupProps) {
         <p id={labelId} className={EYEBROW_CLASS}>
           Superset
         </p>
+        {description && (
+          <p className="text-sm text-text-secondary">{description}</p>
+        )}
         {action && <div className="ml-auto">{action}</div>}
       </div>
       <ol

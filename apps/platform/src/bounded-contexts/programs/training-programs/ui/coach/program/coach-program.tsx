@@ -3,17 +3,13 @@ import {
   useCalendarDayTimeZone,
   WIDGET_TITLE_CLASS,
 } from "~/shared/design-system/lib";
-import {
-  EmptyState,
-  SettingsBody,
-  SettingsSection,
-} from "~/shared/design-system/portal";
+import { EmptyState, SettingsSection } from "~/shared/design-system/portal";
 import {
   Badge,
   buttonVariants,
   cardVariants,
 } from "~/shared/design-system/primitives";
-import { History, Pencil, Route } from "lucide-react";
+import { History, Pencil } from "lucide-react";
 import { Link } from "react-router";
 
 import { ClientPageHeader } from "~/bounded-contexts/clients/clients/ui/shared/client-page-header";
@@ -24,9 +20,26 @@ import type {
 } from "~/bounded-contexts/programs/training-programs/public/program-page";
 import { possessivePronoun } from "~/bounded-contexts/scheduling/assessment-calls/ui/shared/visitor-profile-display";
 
-import { ProgramPlanSummary } from "./program-plan-summary";
+import { libraryLinkFooter } from "./exercise-library-link";
+
+import { longDayMonthText } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/calendar-days";
+import { programReadingOf } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/program-reading";
+import {
+  ProgramViewer,
+  type UnwrittenBlock,
+} from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/program-viewer";
+import { useUrlWeekSelection } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/week-selection";
 
 type DraftPage = Extract<ProgramPageView, { state: "draft" }>;
+type PublishedPage = Extract<ProgramPageView, { state: "published" }>;
+
+function unwrittenDescription({ name, start }: UnwrittenBlock): string {
+  return `${name} has no sessions. It must be published before it starts on ${longDayMonthText(start)}.`;
+}
+
+function unwrittenAfterCoachingEnded({ name }: UnwrittenBlock): string {
+  return `${name} has no sessions.`;
+}
 
 function draftDescription({
   client,
@@ -97,21 +110,26 @@ function ProgramVersions({
 }
 
 function PublishedProgram({
-  plan,
+  page,
   timeZone,
 }: {
-  plan: ProgramPlanView;
+  page: PublishedPage;
   timeZone: string;
 }) {
+  const selection = useUrlWeekSelection();
+
   return (
-    <div className="grid grid-cols-1 gap-6 lg:gap-8">
-      <SettingsSection headingId="program-plan" icon={Route} title="Plan">
-        <SettingsBody>
-          <ProgramPlanSummary plan={plan} />
-        </SettingsBody>
-      </SettingsSection>
-      <ProgramVersions plan={plan} timeZone={timeZone} />
-    </div>
+    <ProgramViewer
+      exerciseDetailFooter={libraryLinkFooter}
+      planPlacement="before-week"
+      planVoice="coach"
+      reading={programReadingOf(page, timeZone)}
+      selection={selection}
+      unwrittenDescription={
+        page.coachingEnded ? unwrittenAfterCoachingEnded : unwrittenDescription
+      }
+      versions={<ProgramVersions plan={page.plan} timeZone={timeZone} />}
+    />
   );
 }
 
@@ -134,7 +152,7 @@ export function CoachProgram({ view }: { view: ProgramPageView }) {
         title="Program"
       />
       {view.state === "published" ? (
-        <PublishedProgram plan={view.plan} timeZone={timeZone} />
+        <PublishedProgram page={view} timeZone={timeZone} />
       ) : (
         <NoPublishedVersion page={view} />
       )}

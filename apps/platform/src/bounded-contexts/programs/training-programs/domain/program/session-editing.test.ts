@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 
 import type { LibraryExercise } from "./library-exercise";
-import type { ExerciseRow, Session } from "./program-content";
+import {
+  mapCalendar,
+  type Block,
+  type ExerciseRow,
+  type Session,
+} from "./program-content";
+import { ProgramProgression } from "./program-progression";
 import { SessionEditing } from "./session-editing";
 import type { BlockType, Slot } from "./vocabulary";
 
@@ -53,6 +59,26 @@ function sessionEditing(blockType: BlockType = "foundation"): SessionEditing {
     libraryExercises: LIBRARY,
     libraryEquipment: [],
   });
+}
+
+function hypertrophyBlock(): Block {
+  return {
+    id: "block",
+    originId: "block",
+    type: "hypertrophy",
+    weeks: 6,
+    trainingDays: 3,
+    calibrationWeek: false,
+    introText: "",
+    clientNote: "",
+    split: { shape: "full-body", name: "", text: "" },
+    targetMinutes: 60,
+    calendar: mapCalendar(() => ({ kind: "rest" })),
+    sessions: [],
+    cardioSessions: [],
+    dailySteps: 8000,
+    missedDayNote: "",
+  };
 }
 
 function byId(id: string): LibraryExercise {
@@ -297,12 +323,36 @@ describe("SessionEditing", () => {
     );
 
     // act
-    const units = sessionEditing().sessionUnits(session);
+    const units = SessionEditing.sessionUnits(session);
 
     // assert
     expect(units.map((unit) => unit.rows.map((row) => row.exerciseId))).toEqual(
       [["squat"], ["curl", "raise"], ["plank"]],
     );
+  });
+
+  it("groups a week's session into units that keep that week's sets", () => {
+    // arrange
+    const three = withExercises(["squat", "A"], ["curl", "C"], ["raise", "C"]);
+    const stored = sessionEditing().supersetWithNext(
+      three,
+      rowOf(three, "curl").id,
+    );
+    const week = ProgramProgression.sessionAtWeek(stored, 2, {
+      block: hypertrophyBlock(),
+      level: "intermediate",
+      exercisesById: new Map(LIBRARY.map((item) => [item.id, item])),
+    });
+
+    // act
+    const units = SessionEditing.sessionUnits(week);
+
+    // assert
+    expect(units.map((unit) => unit.rows.map((row) => row.exerciseId))).toEqual(
+      [["squat"], ["curl", "raise"]],
+    );
+    expect(units[1].rows[0].sets).toEqual(week.rows[1].sets);
+    expect(units[1].rows[1].sets).toEqual(week.rows[2].sets);
   });
 
   it("keeps the sets of a row moved to another group in a deload block", () => {
