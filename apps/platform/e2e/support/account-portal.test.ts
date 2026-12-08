@@ -2,9 +2,15 @@ import { describe, expect, it } from "vitest";
 
 import {
   clerkSignInSettled,
+  HOSTED_PAGE_ANSWER_DUE_WITHIN_MS,
+  hostedPageHasNoAnswerDue,
   submitUntilAdvanced,
   type PortalStep,
 } from "./account-portal";
+import {
+  ClerkFrontendActivity,
+  QUIET_AFTER_ANSWER_MS,
+} from "./clerk-cookie-writes";
 
 const SETTLED = [
   { name: "__clerk_db_jwt", value: "dvb_one" },
@@ -179,5 +185,104 @@ describe("submitUntilAdvanced", () => {
       advanced: false,
       submits: ["submit", "submit", "submit", "submit"],
     });
+  });
+});
+
+describe("hostedPageHasNoAnswerDue", () => {
+  const SIGN_IN_ANSWERED_AT = 21_050;
+  const SEND_ASKED_AT = 21_072;
+  const SLOW_SEND_ANSWERED_AT = 22_350;
+  const SLOWEST_HOSTED_ANSWER_MS = 2_258;
+
+  function hostedPageSendingTheCode(): ClerkFrontendActivity {
+    const activity = new ClerkFrontendActivity();
+    activity.asked("sign in", 19_721);
+    activity.answered("sign in", SIGN_IN_ANSWERED_AT);
+    activity.asked("send code", SEND_ASKED_AT);
+    return activity;
+  }
+
+  it("still has the answer to a slow send due just before it lands", () => {
+    // arrange
+    const activity = hostedPageSendingTheCode();
+
+    // act
+    const noAnswerDue = hostedPageHasNoAnswerDue(
+      activity,
+      SLOW_SEND_ANSWERED_AT - 1,
+    );
+
+    // assert
+    expect(noAnswerDue).toBe(false);
+  });
+
+  it("has no answer due once the slow send is answered and the quiet time has passed", () => {
+    // arrange
+    const activity = hostedPageSendingTheCode();
+    activity.answered("send code", SLOW_SEND_ANSWERED_AT);
+
+    // act
+    const noAnswerDue = hostedPageHasNoAnswerDue(
+      activity,
+      SLOW_SEND_ANSWERED_AT + QUIET_AFTER_ANSWER_MS,
+    );
+
+    // assert
+    expect(noAnswerDue).toBe(true);
+  });
+
+  it("still has an answer due as late as the slowest hosted answer seen", () => {
+    // arrange
+    const activity = hostedPageSendingTheCode();
+
+    // act
+    const noAnswerDue = hostedPageHasNoAnswerDue(
+      activity,
+      SEND_ASKED_AT + SLOWEST_HOSTED_ANSWER_MS,
+    );
+
+    // assert
+    expect(noAnswerDue).toBe(false);
+  });
+
+  it("still has the send's answer due just before it is overdue", () => {
+    // arrange
+    const activity = hostedPageSendingTheCode();
+
+    // act
+    const noAnswerDue = hostedPageHasNoAnswerDue(
+      activity,
+      SEND_ASKED_AT + HOSTED_PAGE_ANSWER_DUE_WITHIN_MS - 1,
+    );
+
+    // assert
+    expect(noAnswerDue).toBe(false);
+  });
+
+  it("has no answer due once a send that never gets its answer is overdue", () => {
+    // arrange
+    const activity = hostedPageSendingTheCode();
+
+    // act
+    const noAnswerDue = hostedPageHasNoAnswerDue(
+      activity,
+      SEND_ASKED_AT + HOSTED_PAGE_ANSWER_DUE_WITHIN_MS,
+    );
+
+    // assert
+    expect(noAnswerDue).toBe(true);
+  });
+
+  it("still has the answer to a newer request due while an overdue send stays unanswered", () => {
+    // arrange
+    const activity = hostedPageSendingTheCode();
+    const newerAskedAt = SEND_ASKED_AT + HOSTED_PAGE_ANSWER_DUE_WITHIN_MS;
+    activity.asked("client", newerAskedAt);
+
+    // act
+    const noAnswerDue = hostedPageHasNoAnswerDue(activity, newerAskedAt + 10);
+
+    // assert
+    expect(noAnswerDue).toBe(false);
   });
 });

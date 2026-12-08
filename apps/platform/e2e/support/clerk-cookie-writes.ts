@@ -76,10 +76,24 @@ export class ClerkFrontendActivity {
   }
 
   hasNoAnswerDue(requests: ReadonlySet<unknown>, at: number): boolean {
-    return [...requests].every((request) => {
-      const askedAt = this.awaitingAnswerSince.get(request);
-      return askedAt === undefined || at - askedAt >= ANSWER_DUE_WITHIN_MS;
-    });
+    return [...requests].every(
+      (request) => !this.isAnswerDue(request, ANSWER_DUE_WITHIN_MS, at),
+    );
+  }
+
+  hasNoAnswerDueWithin(dueWithinMs: number, at: number): boolean {
+    return [...this.awaitingAnswerSince.keys()].every(
+      (request) => !this.isAnswerDue(request, dueWithinMs, at),
+    );
+  }
+
+  private isAnswerDue(
+    request: unknown,
+    dueWithinMs: number,
+    at: number,
+  ): boolean {
+    const askedAt = this.awaitingAnswerSince.get(request);
+    return askedAt !== undefined && at - askedAt < dueWithinMs;
   }
 
   answered(request: unknown, at: number): void {

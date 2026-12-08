@@ -26,6 +26,9 @@ const SUBMIT_ATTEMPTS = 4;
 const ADVANCE_TIMEOUT_MS = 8_000;
 const SIGN_UP_HAND_OFF_TIMEOUT_MS = 30_000;
 const CLERK_ANSWER_POLL_MS = 50;
+// Hosted-page answers took up to 2.3 s in the kept traces; one still missing
+// after 4 s has never come, and waiting on it only uses up the step's time.
+export const HOSTED_PAGE_ANSWER_DUE_WITHIN_MS = 4_000;
 
 const VERIFICATION_STEP = /verify/;
 
@@ -64,6 +67,16 @@ function isOffAccountPortal(url: URL): boolean {
   return !isAccountPortalUrl(url);
 }
 
+export function hostedPageHasNoAnswerDue(
+  activity: ClerkFrontendActivity,
+  at: number,
+): boolean {
+  return (
+    activity.hasNoAnswerDueWithin(HOSTED_PAGE_ANSWER_DUE_WITHIN_MS, at) &&
+    activity.isQuiet(at)
+  );
+}
+
 export type PortalStep = {
   fill: () => Promise<void>;
   submit: () => Promise<void>;
@@ -76,7 +89,7 @@ export type PortalStep = {
 // good, and filling it again would wait for the test's whole time limit.
 // The hosted page shows the code field while its request to send the code is
 // still unanswered; a code accepted before that answer lands is undone by it,
-// so a field is filled only once Clerk has answered everything it was asked.
+// so a field is filled only once Clerk has answered everything still due.
 export async function submitUntilAdvanced(step: PortalStep): Promise<boolean> {
   for (let attempt = 1; attempt <= SUBMIT_ATTEMPTS; attempt += 1) {
     if (await step.hasAdvanced()) {
@@ -249,11 +262,14 @@ export class AccountPortal {
 
   private async untilClerkAnswered(): Promise<void> {
     await expect
-      .poll(() => this.clerkActivity.isIdle(performance.now()), {
-        message: "Clerk's hosted page still awaited a Frontend API answer",
-        intervals: [CLERK_ANSWER_POLL_MS],
-        timeout: ADVANCE_TIMEOUT_MS,
-      })
+      .poll(
+        () => hostedPageHasNoAnswerDue(this.clerkActivity, performance.now()),
+        {
+          message: "Clerk's hosted page still awaited a Frontend API answer",
+          intervals: [CLERK_ANSWER_POLL_MS],
+          timeout: ADVANCE_TIMEOUT_MS,
+        },
+      )
       .toBe(true);
   }
 }

@@ -342,6 +342,45 @@ describe("ClerkFrontendActivity for a request the app sends", () => {
   });
 });
 
+describe("ClerkFrontendActivity for a step on a hosted page", () => {
+  it("has an answer due for a request asked less than the given time ago", () => {
+    // arrange
+    const activity = new ClerkFrontendActivity();
+    activity.asked("send code", 1_000);
+
+    // act
+    const noAnswerDue = activity.hasNoAnswerDueWithin(4_000, 4_999);
+
+    // assert
+    expect(noAnswerDue).toBe(false);
+  });
+
+  it("has no answer due once every awaited request was asked at least the given time ago", () => {
+    // arrange
+    const activity = new ClerkFrontendActivity();
+    activity.asked("send code", 1_000);
+    activity.asked("client", 1_500);
+
+    // act
+    const noAnswerDue = activity.hasNoAnswerDueWithin(4_000, 5_500);
+
+    // assert
+    expect(noAnswerDue).toBe(true);
+  });
+
+  it("has no answer due for a request that has its answer", () => {
+    // arrange
+    const activity = new ClerkFrontendActivity();
+    activity.asked("send code", 1_000);
+
+    // act
+    activity.answered("send code", 1_200);
+
+    // assert
+    expect(activity.hasNoAnswerDueWithin(4_000, 1_200)).toBe(true);
+  });
+});
+
 describe("ClerkFrontendActivity across documents", () => {
   it("is idle once a new document replaces the one whose request was never answered", () => {
     // arrange
