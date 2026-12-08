@@ -242,7 +242,7 @@ function WorkoutDayCard({
         {isOpen && (
           <motion.p
             animate={{ opacity: 1 }}
-            className="mx-5 mt-1 mb-5 border-t border-[color:color-mix(in_srgb,var(--day-kind)_30%,var(--color-surface-base))] pt-3.5 font-heading text-[1.0625rem] leading-[1.45] font-normal lining-nums"
+            className="mx-5 mt-1 mb-5 border-t border-[color:color-mix(in_srgb,var(--day-kind)_30%,var(--color-surface-base))] pt-3.5 font-heading text-public-workout-note font-normal lining-nums"
             data-parity="workout-day-note"
             initial={timing.noteInitial}
             transition={timing.noteTransition}
