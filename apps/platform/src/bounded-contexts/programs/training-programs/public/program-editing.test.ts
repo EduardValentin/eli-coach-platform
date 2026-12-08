@@ -5,6 +5,7 @@ import {
   BlockLoss,
   BlockWeeks,
   CalendarDay,
+  CardioTiming,
   PlanCalendar,
   PlanSequence,
   ProgramSuggestions,
@@ -74,7 +75,7 @@ describe("the builder's editing rules, as the browser reaches them", () => {
         }),
       ),
     ).toBe("0 min");
-    expect(SessionTiming.cardioMinutes(first.cardioSessions[0])).toBe(30);
+    expect(CardioTiming.sessionMinutes(first.cardioSessions[0])).toBe(30);
   });
 });
 

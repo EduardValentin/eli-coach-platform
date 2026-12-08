@@ -44,7 +44,7 @@ export const dayCellVariants = cva(
         class: "hover:bg-surface-subtle",
       },
       {
-        variant: "rail",
+        variant: ["rail", "compact"],
         kind: "cardio",
         class: "hover:border-training-recovery-ink",
       },

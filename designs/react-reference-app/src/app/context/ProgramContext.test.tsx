@@ -10,6 +10,7 @@ import { currentVersion, draftOf, type ProgramContent } from '../domain/program'
 import { dayOneOf } from '../domain/programCalendar';
 import type { ProgramSetup } from '../domain/programOnboarding';
 import { emptyRow } from '../domain/programSuggestions';
+import { SAMPLE_EXERCISES } from '../services/exerciseSamples';
 
 const SETUP: ProgramSetup = {
   goal: 'Lose fat',
@@ -103,6 +104,25 @@ describe('creating a program', () => {
     expect(program?.versions).toHaveLength(1);
     expect(program?.versions[0]).toMatchObject({ number: 1, state: 'draft', publishedAt: null, whatChanged: '' });
     expect(program?.versions[0].content.plan.blocks.length).toBeGreaterThan(0);
+  });
+
+  it('names her alphabetically first walking or cycling exercise on the suggested cardio days, not the first in her library', () => {
+    // arrange
+    renderPrograms();
+    const nameOf = (exerciseId: string) => SAMPLE_EXERCISES.find(exercise => exercise.id === exerciseId)?.name;
+
+    // act
+    act(() => {
+      hooks.programs.createProgram(DEMO_JOURNEY_CALL_ID, SETUP);
+    });
+
+    // assert
+    const blocks = hooks.programs.programFor(DEMO_JOURNEY_CALL_ID)?.versions[0].content.plan.blocks ?? [];
+    const steadyNames = blocks
+      .flatMap(block => block.cardioSessions)
+      .flatMap(cardio => cardio.segments)
+      .flatMap(segment => (segment.kind === 'steady' ? [nameOf(segment.exerciseId)] : []));
+    expect(new Set(steadyNames)).toEqual(new Set(['Bike Intervals']));
   });
 });
 

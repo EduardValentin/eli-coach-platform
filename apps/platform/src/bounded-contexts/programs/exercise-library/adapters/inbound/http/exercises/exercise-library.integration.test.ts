@@ -44,6 +44,7 @@ import {
 } from "~integration-test-config/subscriptions-journey";
 import {
   exerciseRow,
+  planBlock,
   planWithSession,
   TrainingProgramsJourney,
   type ProgramSetupRequest,
@@ -1448,6 +1449,52 @@ describe("exercise library integration", () => {
       });
     });
 
+    it("refuses deleting an exercise only an intervals segment of a draft uses, and deletes it after a save that no longer names it", async () => {
+      // arrange
+      const walk = await library.createAccepted(COACH_SESSION, INCLINE_WALK);
+      const clientId = await programs.approvedClient(ANA_CLIENT);
+      await programs.start(clientId, PROGRAM_SETUP);
+      await programs.saveOverStoredDraft(clientId, intervalsPlan(walk.id));
+
+      // act
+      const whileNamed = await library.remove(COACH_SESSION, walk.id);
+      await programs.saveOverStoredDraft(clientId, intervalsPlan(""));
+      const afterwards = await library.remove(COACH_SESSION, walk.id);
+
+      // assert
+      expect(whileNamed.status).toBe(409);
+      expect(await whileNamed.json()).toEqual({
+        error: "in-use",
+        programCount: 1,
+      });
+      expect(afterwards.status).toBe(200);
+      expect(await library.exerciseRows()).toEqual([]);
+    });
+
+    it("keeps refusing deleting an exercise only an intervals segment of a published version uses", async () => {
+      // arrange
+      const walk = await library.createAccepted(COACH_SESSION, INCLINE_WALK);
+      const clientId = await programs.approvedClient(ANA_CLIENT);
+      await programs.start(clientId, PROGRAM_SETUP);
+      await programs.saveOverStoredDraft(clientId, intervalsPlan(walk.id));
+      const [draft] = await programs.draftRowsOf(clientId);
+      const published = await programs.publish(COACH_SESSION, clientId, {
+        updatedAt: draft?.updatedAt.toISOString(),
+        timeZone: "Europe/London",
+      });
+
+      // act
+      const response = await library.remove(COACH_SESSION, walk.id);
+
+      // assert
+      expect(published.status).toBe(200);
+      expect(response.status).toBe(409);
+      expect(await response.json()).toEqual({
+        error: "in-use",
+        programCount: 1,
+      });
+    });
+
     it("archives an exercise in use, and the draft still holds it", async () => {
       // arrange
       const squat = await library.createAccepted(COACH_SESSION, BACK_SQUAT);
@@ -1683,6 +1730,45 @@ describe("exercise library integration", () => {
     });
   });
 });
+
+/** One Foundation block whose Sunday cardio day holds an intervals segment with one item. */
+function intervalsPlan(exerciseId: string) {
+  const block = planBlock({
+    id: "block-1",
+    type: "foundation",
+    weeks: 3,
+    days: { sun: { kind: "cardio", cardioId: "block-1-walk" } },
+  });
+
+  return {
+    header: { title: "", focus: "", personalNote: "" },
+    plan: {
+      blocks: [
+        {
+          ...block,
+          cardioSessions: [
+            {
+              ...block.cardioSessions[0],
+              segments: [
+                {
+                  id: "block-1-intervals",
+                  kind: "rounds",
+                  items: [{ id: "item-1", exerciseId, workSeconds: 30 }],
+                  easySeconds: 90,
+                  restBetweenRoundsSeconds: 0,
+                  rounds: 8,
+                  intensity: "hard",
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+    nutritionNotes: "",
+    lifestyleNotes: "",
+  };
+}
 
 async function draftUsing(
   session: Parameters<typeof planWithSession>[0],

@@ -1,4 +1,4 @@
-import type { Block, Session } from "./program-content";
+import type { Block, CardioSegment, Session } from "./program-content";
 import { WEEKDAYS } from "./vocabulary";
 
 export class BlockFilling {
@@ -31,9 +31,15 @@ export class BlockFilling {
       return (
         cardio !== undefined &&
         (cardio.segments.length === 0 ||
-          cardio.segments.some((segment) => segment.exerciseId === ""))
+          cardio.segments.some(BlockFilling.segmentNamesNoExercise))
       );
     });
+  }
+
+  static segmentNamesNoExercise(segment: CardioSegment): boolean {
+    return segment.kind === "steady"
+      ? segment.exerciseId === ""
+      : segment.items.every((item) => item.exerciseId === "");
   }
 
   private static scheduledSessions(block: Block): Session[] {

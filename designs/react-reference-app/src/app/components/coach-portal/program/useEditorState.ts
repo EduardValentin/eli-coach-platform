@@ -11,6 +11,7 @@ import { libraryEquipmentFor, setupFromJourney, type ProgramSetup } from '../../
 import { blockingProblems, ruleContextFor, warnings, type BlockingCode, type RuleFinding } from '../../../domain/programRules';
 import { versionWithStandardText, versionWithText } from '../../../domain/programTexts';
 import { initialContent, newBlock } from '../../../domain/programSuggestions';
+import { inLibraryOrder } from '../../../domain/libraryOrder';
 import { discardThroughServer, publishThroughServer } from '../../../services/programWriteService';
 import { clientDetailPathForJourney } from '../../../utils/journeyLabels';
 import type { DocumentEditing } from '../../program-view/documentEditing';
@@ -88,7 +89,7 @@ export function useEditorState({ journey, program: stored, draft: storedDraft, p
   }
 
   function addBlock(type: BlockType, weeks: number) {
-    const block = newBlock(type, weeks, { setup, library: exercises, previous: content.plan.blocks.at(-1) });
+    const block = newBlock(type, weeks, { setup, library: inLibraryOrder(exercises), previous: content.plan.blocks.at(-1) });
     updateBlocks(blocks => [...blocks, block]);
     select({ kind: 'block', blockId: block.id });
   }
@@ -99,7 +100,7 @@ export function useEditorState({ journey, program: stored, draft: storedDraft, p
   }
 
   function applySuggestion() {
-    updateBlocks(() => initialContent(setup, exercises).plan.blocks);
+    updateBlocks(() => initialContent(setup, inLibraryOrder(exercises)).plan.blocks);
   }
 
   const textEditing: DocumentEditing = {

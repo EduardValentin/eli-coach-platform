@@ -186,15 +186,19 @@ function ProgramBuilder({ view }: { view: DraftView }) {
       libraryExercises: builder.libraryExercises,
       libraryEquipment: builder.libraryEquipment,
     });
-    const pick = {
-      exercise,
-      target: panel.panelTarget?.target ?? null,
-      openSessionId,
-    };
+    const target = panel.panelTarget?.target ?? null;
+    const pick = { exercise, target, openSessionId };
     const refusal = picks.refusalFor(block, pick);
     if (refusal) return refusal;
     const picked = picks.blockWithLibraryPick(block, pick);
     builder.replaceBlock(picked);
+    if (target?.kind === "cardio-exercise" || target?.kind === "rounds-item") {
+      panel.finishTarget(() =>
+        actionsTriggerIn(`[data-segment-id="${target.segmentId}"]`),
+      );
+
+      return undefined;
+    }
     const addedRow = rowsOf(picked).find(
       (row) => !rowsOf(block).some((other) => other.id === row.id),
     );

@@ -1,8 +1,8 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { addDays } from 'date-fns';
 import { MemoryRouter } from 'react-router';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { WEEKDAYS, type Block, type BlockType } from '../../domain/program';
 import { PlanTimeline, type TimelineWeekAction } from './PlanTimeline';
 
@@ -24,6 +24,22 @@ function weekNames(): string[] {
     .getAllByRole('button')
     .map(cell => cell.getAttribute('aria-label') ?? '');
 }
+
+function userOnFakeTimers() {
+  const advanceTimers = (ms: number) => vi.advanceTimersByTime(ms);
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  vi.stubGlobal('jest', { advanceTimersByTime: advanceTimers });
+  return userEvent.setup({ advanceTimers });
+}
+
+function blurActiveElement() {
+  if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+}
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
 
 describe('PlanTimeline', () => {
   it('lists each block over its own weeks and names every week in full, led by what choosing it does', () => {
@@ -151,6 +167,21 @@ describe('PlanTimeline', () => {
     // assert
     expect(onSelect).toHaveBeenCalledWith(7);
     expect(await screen.findByText('Hypertrophy, week 4 of 6')).toBeInTheDocument();
+  });
+
+  it('does not peek a week once the pointer and focus have left it', async () => {
+    // arrange
+    const user = userOnFakeTimers();
+    render(<PlanTimeline blocks={blocks} dayOne={dayOne} preferredWeekday="mon" today={addDays(dayOne, 30)} shownWeek={5} weekAction={showIn(vi.fn(blurActiveElement))} />);
+    const week = screen.getByRole('button', { name: /Week 7 of 11,/ });
+
+    // act
+    await user.click(week);
+    await user.unhover(week);
+    await act(() => vi.advanceTimersByTime(150));
+
+    // assert
+    expect(document.querySelector("[data-parity='plan-week-peek']")).not.toBeInTheDocument();
   });
 
   it('peeks a week on keyboard focus, says when it is already shown and closes the peek on Escape', async () => {

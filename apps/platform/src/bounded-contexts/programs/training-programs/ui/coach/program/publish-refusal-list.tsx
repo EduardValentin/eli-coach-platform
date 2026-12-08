@@ -80,7 +80,8 @@ function rowContentOf(
       return refusal.code === "empty-cardio-day"
         ? {
             message: `${place} has an empty cardio day before the next check-in form`,
-            secondLine: "Make that day a session or a rest day.",
+            secondLine:
+              "Build that cardio day, or make it a session or a rest day.",
             blockId: refusal.blockId,
           }
         : {

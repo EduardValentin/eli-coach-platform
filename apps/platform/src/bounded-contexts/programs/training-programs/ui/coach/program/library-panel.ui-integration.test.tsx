@@ -139,6 +139,8 @@ function newId(): string {
   return `id-${nextId}`;
 }
 
+const CARDIO_SESSION_ID = "cardio-1";
+
 function blockWithSquatRow(): Block {
   const block = new ProgramSuggestions({
     libraryExercises: [],
@@ -148,6 +150,24 @@ function blockWithSquatRow(): Block {
 
   return {
     ...block,
+    cardioSessions: [
+      {
+        id: CARDIO_SESSION_ID,
+        originId: CARDIO_SESSION_ID,
+        name: "Easy cardio",
+        segments: [
+          {
+            id: "r1",
+            kind: "rounds",
+            items: [],
+            easySeconds: 0,
+            restBetweenRoundsSeconds: 60,
+            rounds: 3,
+            intensity: "hard",
+          },
+        ],
+      },
+    ],
     sessions: [
       {
         ...first,
@@ -218,6 +238,16 @@ function Harness({ library, added, dropped, refusal }: HarnessProps) {
         type="button"
       >
         Add to slot A
+      </button>
+      <button
+        onClick={open({
+          kind: "rounds-item",
+          sessionId: CARDIO_SESSION_ID,
+          segmentId: "r1",
+        })}
+        type="button"
+      >
+        Add to intervals
       </button>
       <button
         onClick={open({
@@ -668,6 +698,34 @@ describe("a library with nothing to show", () => {
   });
 });
 
+describe("a library opened for an intervals segment", () => {
+  it("opens on cardio, listing a Conditioning exercise of another type, and names the cardio session it adds to", async () => {
+    // arrange
+    const mountainClimbers = exercise(
+      "mountain-climbers",
+      "Mountain Climbers",
+      {
+        pattern: "conditioning",
+        equipment: [],
+        tags: ["Conditioning"],
+      },
+    );
+    const { user } = await renderPanel({
+      library: [...LIBRARY, mountainClimbers],
+    });
+
+    // act
+    await user.click(screen.getByRole("button", { name: "Add to intervals" }));
+
+    // assert
+    expect(
+      within(library()).getByRole("combobox", { name: "Exercise type" }),
+    ).toHaveTextContent("Cardio");
+    expect(addButton("Mountain Climbers")).toBeInTheDocument();
+    expect(searchBox()).toHaveAccessibleDescription("Adding to Easy cardio");
+  });
+});
+
 describe("a library opened for a place in a session", () => {
   it("opens on the warm-up's mobility exercises and the conditioning ones, announcing where it adds to without showing it", async () => {
     // arrange
@@ -718,6 +776,10 @@ describe("a library opened for a place in a session", () => {
     [
       "substitutions-full",
       "Hip Circles not added: an exercise holds two substitutions",
+    ],
+    [
+      "not-cardio",
+      "Hip Circles not added: a cardio session takes cardio exercises",
     ],
   ])(
     "announces what the %s refusal means instead of that the exercise was added",

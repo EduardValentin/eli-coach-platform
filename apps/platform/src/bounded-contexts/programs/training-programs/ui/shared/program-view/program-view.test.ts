@@ -13,6 +13,7 @@ import {
   musclesAndEquipmentText,
   nonEmptyLines,
   repsSuffix,
+  roundsItemAmount,
   rirSpan,
   setsBreakdown,
 } from "./program-view";
@@ -46,6 +47,20 @@ function workingSet(
     ...(weightKg === undefined ? {} : { weightKg }),
   };
 }
+
+describe("roundsItemAmount", () => {
+  it("reads seconds for a timed item and reps otherwise", () => {
+    // arrange
+    const timed = { id: "i1", exerciseId: "x", workSeconds: 30 };
+    const counted = { id: "i2", exerciseId: "x", reps: 12 };
+
+    // act
+    const texts = [timed, counted].map(roundsItemAmount);
+
+    // assert
+    expect(texts).toEqual(["30 s", "12 reps"]);
+  });
+});
 
 describe("counted", () => {
   it("pluralises every count but one", () => {

@@ -6,7 +6,7 @@ import { WEEKDAY_LABELS, WEEKDAYS, weekdayAbbreviation, type Block, type LevelHi
 import { emptyCardioSession } from '../../../domain/programCardio';
 import { longestWeekOf, type TimingContext } from '../../../domain/sessionTiming';
 import { blockWithDay, describeLoss, type DayChoice } from '../../../domain/weekEditing';
-import { hasWeeklySetsAndCardio } from '../../../services/builderSessions';
+import { hasCardioSessions } from '../../../services/builderSessions';
 import { useContainerWidthRem } from '../../../hooks/useContainerWidthRem';
 import { DayFace, dayCellVariants, KIND_ICON } from '../../program-view/DayCell';
 import type { ExerciseLibrary } from '../../program-view/programView';
@@ -191,7 +191,7 @@ export function WeekDays({ block, level, library, onChange, onOpenSession }: Wee
   const headingId = useId();
   const confirm = useDestructiveConfirm();
   const { ref, layout } = useWeekLayout();
-  const openableIdOf = hasWeeklySetsAndCardio(useAppState().appState.builderSessions) ? openableIdWithCardio : openableIdWithoutCardio;
+  const openableIdOf = hasCardioSessions(useAppState().appState.builderSessions) ? openableIdWithCardio : openableIdWithoutCardio;
   const exercisesById = new Map(library.map(exercise => [exercise.id, exercise]));
   const days = weekOf({ block, level, exercises: exercisesById });
 

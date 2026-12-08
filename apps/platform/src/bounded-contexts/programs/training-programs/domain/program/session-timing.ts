@@ -1,10 +1,5 @@
 import type { LibraryExercise } from "./library-exercise";
-import type {
-  CardioSession,
-  Range,
-  Session,
-  WarmUpItem,
-} from "./program-content";
+import type { Range, Session, WarmUpItem } from "./program-content";
 import {
   ProgramProgression,
   type WeekContext,
@@ -71,12 +66,6 @@ export class SessionTiming {
     return (
       SessionTiming.longestWeekMinutes(session, context) >
       context.block.targetMinutes + OVER_TARGET_TOLERANCE_MINUTES
-    );
-  }
-
-  static cardioMinutes(cardio: CardioSession): number {
-    return Math.round(
-      cardio.segments.reduce((total, segment) => total + segment.minutes, 0),
     );
   }
 

@@ -221,6 +221,8 @@ type WeekCellProps = {
   action: InteractiveWeekAction;
   cellRef: (element: HTMLElement | null) => void;
   onFocus: () => void;
+  onPointerEnter: () => void;
+  onPointerLeave: () => void;
 };
 
 function weekCellName(week: TimelineWeek, marks: ReadonlySet<WeekMark>, action: InteractiveWeekAction): string {
@@ -233,7 +235,7 @@ function chooseWeek(week: TimelineWeek, action: Exclude<InteractiveWeekAction, {
   else action.onSelect(week.weekOfPlan);
 }
 
-function WeekCell({ week, look, marks, focus, action, cellRef, onFocus }: WeekCellProps) {
+function WeekCell({ week, look, marks, focus, action, cellRef, onFocus, onPointerEnter, onPointerLeave }: WeekCellProps) {
   const cellProps = {
     'data-week': week.weekOfPlan,
     'data-parity': 'plan-week',
@@ -241,6 +243,8 @@ function WeekCell({ week, look, marks, focus, action, cellRef, onFocus }: WeekCe
     'aria-label': weekCellName(week, marks, action),
     'aria-current': marks.has('shown') ? ('true' as const) : undefined,
     onFocus,
+    onPointerEnter,
+    onPointerLeave,
     className: cn('hit-area', weekCellClass(week, look, marks)),
   };
   const face = <WeekFace week={week} look={look} marks={marks} />;
@@ -419,6 +423,11 @@ function InteractiveTimeline({ blocks, dayOne, today, preferredWeekday, shownWee
   const [peekWeek, setPeekWeek] = useState<number | null>(null);
   const [tabWeek, setTabWeek] = useState(shownWeek ?? nowWeek ?? 1);
   const cells = useRef(new Map<number, HTMLElement>());
+  const pointerWeek = useRef<number | null>(null);
+
+  function isRestedOn(week: number): boolean {
+    return pointerWeek.current === week || document.activeElement === cells.current.get(week);
+  }
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     const week = Number((event.target as HTMLElement).dataset.week);
@@ -436,7 +445,10 @@ function InteractiveTimeline({ blocks, dayOne, today, preferredWeekday, shownWee
         open={marks.has('peeked')}
         openDelay={PEEK_OPEN_DELAY_MS}
         closeDelay={PEEK_CLOSE_DELAY_MS}
-        onOpenChange={open => setPeekWeek(current => peekAfter(current, week.weekOfPlan, open))}
+        onOpenChange={open => {
+          if (open && !isRestedOn(week.weekOfPlan)) return;
+          setPeekWeek(current => peekAfter(current, week.weekOfPlan, open));
+        }}
       >
         <WeekCell
           week={week}
@@ -449,6 +461,12 @@ function InteractiveTimeline({ blocks, dayOne, today, preferredWeekday, shownWee
             else cells.current.delete(week.weekOfPlan);
           }}
           onFocus={() => setTabWeek(week.weekOfPlan)}
+          onPointerEnter={() => {
+            pointerWeek.current = week.weekOfPlan;
+          }}
+          onPointerLeave={() => {
+            if (pointerWeek.current === week.weekOfPlan) pointerWeek.current = null;
+          }}
         />
         <HoverCardContent
           side="bottom"

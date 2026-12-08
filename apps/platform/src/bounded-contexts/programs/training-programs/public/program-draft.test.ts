@@ -37,6 +37,40 @@ const BLOCK = {
   missedDayNote: "",
 };
 
+const STEADY = {
+  id: "segment-1",
+  kind: "steady",
+  exerciseId: "rower",
+  minutes: 5,
+  intensity: "easy",
+};
+
+const ROUNDS = {
+  id: "segment-2",
+  kind: "rounds",
+  items: [
+    { id: "item-1", exerciseId: "jacks", workSeconds: 30 },
+    { id: "item-2", exerciseId: "burpee", reps: 12 },
+  ],
+  easySeconds: 90,
+  restBetweenRoundsSeconds: 0,
+  rounds: 8,
+  intensity: "hard",
+};
+
+function withCardio(segments: readonly Record<string, unknown>[]) {
+  return {
+    ...BLOCK,
+    calendar: {
+      ...BLOCK.calendar,
+      tue: { kind: "cardio", cardioId: "cardio-1" },
+    },
+    cardioSessions: [
+      { id: "cardio-1", originId: "cardio-1", name: "Intervals", segments },
+    ],
+  };
+}
+
 function saveRequest(block: Record<string, unknown> = BLOCK) {
   return {
     content: {
@@ -70,6 +104,38 @@ describe("programDraftSaveRequestSchema", () => {
   ])("refuses a block with %s", (_problem, block) => {
     // act
     const parsed = programDraftSaveRequestSchema.safeParse(saveRequest(block));
+
+    // assert
+    expect(parsed.success).toBe(false);
+  });
+
+  it.each([
+    ["steady segments only", [STEADY]],
+    ["a rounds segment with timed and rep items", [STEADY, ROUNDS]],
+    ["a rounds segment with no item", [{ ...ROUNDS, items: [] }]],
+  ])("reads a cardio day of %s", (_shape, segments) => {
+    // act
+    const parsed = programDraftSaveRequestSchema.safeParse(
+      saveRequest(withCardio(segments)),
+    );
+
+    // assert
+    expect(parsed.success).toBe(true);
+  });
+
+  it.each([
+    ["of an unknown kind", { ...STEADY, kind: "tabata" }],
+    ["of rounds lacking its rounds", { ...ROUNDS, rounds: undefined }],
+    ["that is steady and carries items", { ...STEADY, items: [] }],
+    [
+      "whose item carries an unknown key",
+      { ...ROUNDS, items: [{ id: "item-1", exerciseId: "jacks", pace: 3 }] },
+    ],
+  ])("refuses a cardio segment %s", (_problem, segment) => {
+    // act
+    const parsed = programDraftSaveRequestSchema.safeParse(
+      saveRequest(withCardio([segment])),
+    );
 
     // assert
     expect(parsed.success).toBe(false);

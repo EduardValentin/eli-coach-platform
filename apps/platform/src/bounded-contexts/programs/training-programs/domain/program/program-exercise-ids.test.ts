@@ -99,6 +99,39 @@ describe("ProgramExerciseIds usedBy", () => {
     ]);
   });
 
+  it("lists the exercise of each item of a rounds segment beside a steady segment's", () => {
+    // arrange
+    const intervals: CardioSession = {
+      id: "cardio",
+      originId: "cardio",
+      name: "Intervals",
+      segments: [
+        ...cardio(["bike"]).segments,
+        {
+          id: "rounds",
+          kind: "rounds",
+          items: [
+            { id: "i1", exerciseId: "burpee", workSeconds: 30 },
+            { id: "i2", exerciseId: "rower", reps: 10 },
+            { id: "i3", exerciseId: "burpee", reps: 5 },
+          ],
+          easySeconds: 0,
+          restBetweenRoundsSeconds: 0,
+          rounds: 3,
+          intensity: "hard",
+        },
+      ],
+    };
+
+    // act
+    const ids = ProgramExerciseIds.usedBy(
+      contentOf([{ cardioSessions: [intervals] }]),
+    );
+
+    // assert
+    expect(ids).toEqual(["bike", "burpee", "rower"]);
+  });
+
   it("lists an exercise once across blocks and leaves out unchosen ones", () => {
     // arrange
     const content = contentOf([

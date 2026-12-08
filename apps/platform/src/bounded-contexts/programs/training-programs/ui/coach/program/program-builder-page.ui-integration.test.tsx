@@ -53,6 +53,7 @@ import {
   type Block,
   type BlockSetup,
   type LibraryExercise,
+  type Session,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import { frameworkModeAction } from "~/composition-root/test-support/framework-mode-action";
 import { Toaster } from "~/shared/design-system/toast";
@@ -997,7 +998,7 @@ describe("the exercise library beside an open block", () => {
       (block) => block.type === "hypertrophy",
     );
     expect(sessionsHolding(hypertrophy, BARBELL_SQUAT.id)).toEqual([
-      BlockEditing.listedSessions(hypertrophy)[0].id,
+      firstListedSession(hypertrophy).id,
     ]);
   });
 
@@ -1026,7 +1027,7 @@ describe("the exercise library beside an open block", () => {
       (block) => block.type === "hypertrophy",
     );
     expect(sessionsHolding(hypertrophy, BARBELL_SQUAT.id)).toEqual([
-      BlockEditing.listedSessions(hypertrophy)[0].id,
+      firstListedSession(hypertrophy).id,
     ]);
     expect(
       screen.getByRole("complementary", { name: "Exercise library" }),
@@ -1064,7 +1065,7 @@ describe("the exercise library opened from a place in the open session", () => {
     const [hypertrophy] = savedBlocks(saveRequests[0]).filter(
       (block) => block.type === "hypertrophy",
     );
-    const [openSession] = BlockEditing.listedSessions(hypertrophy);
+    const openSession = firstListedSession(hypertrophy);
     expect(openSession.warmUp.items.map((item) => item.exerciseId)).toEqual([
       HIP_CIRCLES.id,
     ]);
@@ -1109,7 +1110,7 @@ describe("the exercise library opened from a place in the open session", () => {
     const [hypertrophy] = savedBlocks(saveRequests[0]).filter(
       (block) => block.type === "hypertrophy",
     );
-    const [openSession] = BlockEditing.listedSessions(hypertrophy);
+    const openSession = firstListedSession(hypertrophy);
     expect(openSession.warmUp.items.map((item) => item.exerciseId)).toEqual([
       HIP_CIRCLES.id,
     ]);
@@ -1221,6 +1222,61 @@ describe("the exercise library opened from a place in the open session", () => {
     );
     expect(
       screen.getByRole("button", { name: "Barbell Back Squat actions" }),
+    ).toHaveFocus();
+  });
+
+  it("moves focus to the segment's actions button when the drawer closes after an exercise is chosen for a steady segment", async () => {
+    // arrange
+    stubScreen("phone");
+    answerSaves(savedAt(FIRST_SAVE_AT));
+    const treadmillWalk: LibraryExercise = {
+      ...BARBELL_SQUAT,
+      id: "treadmill-walk",
+      name: "Treadmill walk",
+      type: "cardio",
+      unit: "time",
+      pattern: null,
+      role: null,
+      primaryMuscles: [],
+      secondaryMuscles: [],
+      equipment: [],
+    };
+    storedView = draftView({ libraryExercises: [treadmillWalk] });
+    const user = await renderBuilder();
+    await openHypertrophyBlock(user);
+    await user.click(
+      within(screen.getByRole("region", { name: "Week" })).getByRole("button", {
+        name: /^Moderate cardio/,
+      }),
+    );
+    const steady = within(
+      screen.getByRole("article", { name: "Moderate cardio" }),
+    ).getByRole("article", { name: /^Steady/ });
+    expect(steady).toHaveTextContent("No exercise yet");
+    await user.click(
+      within(steady).getByRole("button", { name: "Choose exercise" }),
+    );
+    const drawer = await screen.findByRole("dialog", {
+      name: "Exercise library",
+    });
+
+    // act
+    await user.click(
+      within(drawer).getByRole("button", { name: "Add Treadmill walk" }),
+    );
+
+    // assert
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("dialog", { name: "Exercise library" }),
+      ).not.toBeInTheDocument(),
+    );
+    const named = within(
+      screen.getByRole("article", { name: "Moderate cardio" }),
+    ).getByRole("article", { name: /^Steady/ });
+    expect(named).toHaveTextContent("Treadmill walk");
+    expect(
+      within(named).getByRole("button", { name: "1. Steady actions" }),
     ).toHaveFocus();
   });
 
@@ -1459,7 +1515,7 @@ describe("publishing version 1 from the top bar", () => {
         .map((row) => row.textContent),
     ).toEqual([
       "Foundation block 1 has sessions without exercises before the next check-in form",
-      "Foundation block 1 has an empty cardio day before the next check-in form Make that day a session or a rest day.",
+      "Foundation block 1 has an empty cardio day before the next check-in form Build that cardio day, or make it a session or a rest day.",
     ]);
 
     // act
@@ -1808,7 +1864,7 @@ describe("publishing version 1 from the top bar", () => {
         .getAllByRole("listitem")
         .map((row) => row.textContent),
     ).toEqual([
-      "Foundation block 1 has an empty cardio day before the next check-in form Make that day a session or a rest day.",
+      "Foundation block 1 has an empty cardio day before the next check-in form Build that cardio day, or make it a session or a rest day.",
       "Publishing opens on 13 December",
       "Her coaching has ended, so this draft can’t be published.",
     ]);
@@ -2164,6 +2220,15 @@ async function tabTo(
 
 function savedBlocks(request: SaveRequestBody): Block[] {
   return request.content.plan.blocks;
+}
+
+function firstListedSession(block: Block): Session {
+  const plan = BlockEditing.listedPlans(block).find(
+    (listed) => listed.kind === "session",
+  );
+  if (plan?.kind !== "session") throw new Error("The block lists no session");
+
+  return plan.session;
 }
 
 function sessionsHolding(block: Block, exerciseId: string): string[] {

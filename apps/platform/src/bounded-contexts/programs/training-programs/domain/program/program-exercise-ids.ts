@@ -29,6 +29,10 @@ export class ProgramExerciseIds {
   }
 
   private static ofCardio(cardio: CardioSession): string[] {
-    return cardio.segments.map((segment) => segment.exerciseId);
+    return cardio.segments.flatMap((segment) =>
+      segment.kind === "steady"
+        ? [segment.exerciseId]
+        : segment.items.map((item) => item.exerciseId),
+    );
   }
 }

@@ -2,7 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import type { LibraryExercise } from "./library-exercise";
 import { LibraryPicks } from "./library-picks";
-import type { Block, Session } from "./program-content";
+import type {
+  Block,
+  CardioSegment,
+  CardioSession,
+  Session,
+} from "./program-content";
 import { ProgramSuggestions } from "./program-suggestions";
 import { SessionEditing } from "./session-editing";
 
@@ -343,5 +348,144 @@ describe("LibraryPicks refusalFor", () => {
 
     // assert
     expect(refusal).toBeUndefined();
+  });
+});
+
+const ROWER = exercise("rower", {
+  type: "cardio",
+  unit: "time",
+  pattern: null,
+});
+const CONDITIONING_PUSH_UP = exercise("push-up", {
+  unit: "reps",
+  pattern: "horizontal-push",
+  tags: ["Conditioning"],
+});
+
+function cardioPicks(): LibraryPicks {
+  return new LibraryPicks({
+    newId: idsFrom("picked"),
+    libraryExercises: [...LIBRARY, ROWER, CONDITIONING_PUSH_UP],
+    libraryEquipment: [],
+  });
+}
+
+function cardioBlock(segments: CardioSegment[]): Block {
+  const cardio: CardioSession = {
+    id: "cardio-1",
+    originId: "cardio-1",
+    name: "Easy cardio",
+    segments,
+  };
+
+  return { ...foundationBlock(), cardioSessions: [cardio] };
+}
+
+function cardioSegmentsOf(block: Block): CardioSegment[] {
+  return block.cardioSessions[0].segments;
+}
+
+describe("LibraryPicks into a cardio session", () => {
+  const steady: CardioSegment = {
+    id: "s1",
+    kind: "steady",
+    exerciseId: "treadmill",
+    minutes: 20,
+    intensity: "moderate",
+  };
+  const intervals: CardioSegment = {
+    id: "r1",
+    kind: "rounds",
+    items: [],
+    easySeconds: 0,
+    restBetweenRoundsSeconds: 60,
+    rounds: 3,
+    intensity: "hard",
+  };
+
+  it("puts a cardio exercise on the steady segment its target names", () => {
+    // arrange
+    const block = cardioBlock([steady]);
+    const pick = {
+      exercise: ROWER,
+      target: {
+        kind: "cardio-exercise",
+        sessionId: "cardio-1",
+        segmentId: "s1",
+      },
+      openSessionId: undefined,
+    } as const;
+
+    // act
+    const next = cardioPicks().blockWithLibraryPick(block, pick);
+
+    // assert
+    expect(cardioSegmentsOf(next)).toEqual([
+      { ...steady, exerciseId: "rower" },
+    ]);
+    expect(next.sessions).toEqual(block.sessions);
+  });
+
+  it("adds a timed exercise as a round item of the intervals segment its target names", () => {
+    // arrange
+    const block = cardioBlock([intervals]);
+    const pick = {
+      exercise: ROWER,
+      target: { kind: "rounds-item", sessionId: "cardio-1", segmentId: "r1" },
+      openSessionId: undefined,
+    } as const;
+
+    // act
+    const next = cardioPicks().blockWithLibraryPick(block, pick);
+
+    // assert
+    expect(cardioSegmentsOf(next)).toMatchObject([
+      { kind: "rounds", items: [{ exerciseId: "rower", workSeconds: 30 }] },
+    ]);
+  });
+
+  it("adds a cardio exercise dropped on the session as a steady segment", () => {
+    // arrange
+    const block = cardioBlock([]);
+    const pick = {
+      exercise: ROWER,
+      target: null,
+      openSessionId: "cardio-1",
+    } as const;
+
+    // act
+    const next = cardioPicks().blockWithLibraryPick(block, pick);
+
+    // assert
+    expect(cardioSegmentsOf(next)).toMatchObject([
+      {
+        kind: "steady",
+        exerciseId: "rower",
+        minutes: 10,
+        intensity: "moderate",
+      },
+    ]);
+  });
+
+  it("refuses a non-cardio exercise dropped on the session, and takes a cardio one", () => {
+    // arrange
+    const block = cardioBlock([]);
+    const picks = libraryPicks();
+
+    // act
+    const squat = picks.refusalFor(block, {
+      exercise: byId("squat"),
+      target: null,
+      openSessionId: "cardio-1",
+    });
+    const rower = picks.refusalFor(block, {
+      exercise: ROWER,
+      target: null,
+      openSessionId: "cardio-1",
+    });
+
+    // assert
+    expect(squat).toBe("not-cardio");
+    expect(rower).toBeUndefined();
   });
 });

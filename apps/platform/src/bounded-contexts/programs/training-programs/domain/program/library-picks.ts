@@ -1,7 +1,13 @@
 import type { Equipment, LibraryExercise } from "./library-exercise";
 import type { LibraryTarget } from "./library-target";
+import { CardioEditing } from "./cardio-editing";
 import { CoolDownEditing, type CoolDownRefusal } from "./cool-down-editing";
-import { SINGLE_UNIT_SLOTS, type Block, type Session } from "./program-content";
+import {
+  SINGLE_UNIT_SLOTS,
+  type Block,
+  type CardioSession,
+  type Session,
+} from "./program-content";
 import { SessionEditing, type SubstitutionRefusal } from "./session-editing";
 import { SplitTemplate } from "./split-template";
 import { SLOTS, type Slot } from "./vocabulary";
@@ -14,7 +20,7 @@ export type LibraryPick = {
 };
 
 export type LibraryPickRefusal =
-  WarmUpRefusal | CoolDownRefusal | SubstitutionRefusal;
+  WarmUpRefusal | CoolDownRefusal | SubstitutionRefusal | "not-cardio";
 
 type PickDestination =
   | { place: "substitution"; rowId: string }
@@ -34,10 +40,12 @@ const ACCESSORIES_SLOT: Slot = "C";
 export class LibraryPicks {
   private readonly warmUpEditing: WarmUpEditing;
   private readonly coolDownEditing: CoolDownEditing;
+  private readonly cardioEditing: CardioEditing;
 
   constructor(private readonly options: LibraryPicksOptions) {
     this.warmUpEditing = new WarmUpEditing(options);
     this.coolDownEditing = new CoolDownEditing(options);
+    this.cardioEditing = new CardioEditing(options);
   }
 
   /** The first slot group whose planned patterns fit the exercise and that has room, otherwise Accessories. */
@@ -63,6 +71,11 @@ export class LibraryPicks {
   /** Why a pick adds nothing: the place it would land refuses it. */
   refusalFor(block: Block, pick: LibraryPick): LibraryPickRefusal | undefined {
     const sessionId = LibraryPicks.sessionIdOf(pick);
+    if (LibraryPicks.isCardio(block, sessionId)) {
+      return pick.target === null && pick.exercise.type !== "cardio"
+        ? "not-cardio"
+        : undefined;
+    }
     const session = block.sessions.find((other) => other.id === sessionId);
     if (!session) return undefined;
     const destination = LibraryPicks.destinationOf(pick);
@@ -86,6 +99,14 @@ export class LibraryPicks {
 
   blockWithLibraryPick(block: Block, pick: LibraryPick): Block {
     const sessionId = LibraryPicks.sessionIdOf(pick);
+    if (LibraryPicks.isCardio(block, sessionId)) {
+      return {
+        ...block,
+        cardioSessions: block.cardioSessions.map((cardio) =>
+          cardio.id === sessionId ? this.pickedCardio(cardio, pick) : cardio,
+        ),
+      };
+    }
 
     return {
       ...block,
@@ -95,6 +116,30 @@ export class LibraryPicks {
           : session,
       ),
     };
+  }
+
+  private pickedCardio(
+    cardio: CardioSession,
+    { exercise, target }: LibraryPick,
+  ): CardioSession {
+    if (target?.kind === "cardio-exercise") {
+      return this.cardioEditing.replaceExercise(
+        cardio,
+        target.segmentId,
+        exercise.id,
+      );
+    }
+    if (target?.kind === "rounds-item") {
+      return this.cardioEditing.addRoundsItem(
+        cardio,
+        target.segmentId,
+        exercise.id,
+      );
+    }
+
+    return target === null
+      ? this.cardioEditing.addSteady(cardio, exercise.id)
+      : cardio;
   }
 
   private pickedSession(
@@ -127,6 +172,13 @@ export class LibraryPicks {
 
   private sessionEditingFor(block: Block): SessionEditing {
     return new SessionEditing({ ...this.options, blockType: block.type });
+  }
+
+  private static isCardio(
+    block: Block,
+    sessionId: string | undefined,
+  ): boolean {
+    return block.cardioSessions.some((other) => other.id === sessionId);
   }
 
   private static sessionIdOf(pick: LibraryPick): string | undefined {

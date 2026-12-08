@@ -90,18 +90,27 @@ const BACK_SQUAT: ExerciseFields = {
 };
 
 /** `calibrated-hypertrophy` opens Hypertrophy with a calibration week; `unwritten-deload` leaves the Deload without an exercise. */
-type PlanVariant = "written" | "calibrated-hypertrophy" | "unwritten-deload";
+type PlanVariant =
+  | "written"
+  | "calibrated-hypertrophy"
+  | "unwritten-deload"
+  | "intervals-on-wednesday";
 
 /** The beginner plan: Foundation for 4 weeks, Hypertrophy for 6, then a one-week Deload, 11 weeks in all. */
 function beginnerPlan(exerciseId: string, variant: PlanVariant = "written") {
-  const planned = (id: string, type: string, weeks: number) =>
-    planBlock({
+  const planned = (id: string, type: string, weeks: number) => {
+    const block = planBlock({
       id,
       type,
       weeks,
       rows: [exerciseRow(`${id}-row`, exerciseId, { slot: "A" })],
       days: { tue: { kind: "session", sessionId: `${id}-a` } },
     });
+
+    return variant === "intervals-on-wednesday" && id === "block-1"
+      ? withIntervalsOnWednesday(block, exerciseId)
+      : block;
+  };
   const deload =
     variant === "unwritten-deload"
       ? planBlock({ id: "block-3", type: "deload", weeks: 1 })
@@ -122,6 +131,34 @@ function beginnerPlan(exerciseId: string, variant: PlanVariant = "written") {
     nutritionNotes: "",
     lifestyleNotes: "",
   };
+}
+
+function withIntervalsOnWednesday(
+  block: ReturnType<typeof planBlock>,
+  exerciseId: string,
+) {
+  return {
+    ...block,
+    calendar: { ...block.calendar, wed: { kind: "cardio", cardioId: "walk" } },
+    cardioSessions: [
+      {
+        id: "walk",
+        originId: "walk",
+        name: "Intervals",
+        segments: [
+          {
+            id: "walk-intervals",
+            kind: "rounds",
+            items: [{ id: "walk-item", exerciseId, workSeconds: 30 }],
+            easySeconds: 90,
+            restBetweenRoundsSeconds: 0,
+            rounds: 8,
+            intensity: "hard",
+          },
+        ],
+      },
+    ],
+  } as unknown as ReturnType<typeof planBlock>;
 }
 
 function submissionWithCheckInDay(checkInDay: string): OnboardingSubmission {
@@ -347,6 +384,23 @@ describe("the coach's program page", () => {
       expect(restored.join(" ")).toContain("A Back squat");
       expect(restored).toContain("8–10");
       expect(restored).not.toContain("archived");
+    });
+
+    it("reads a cardio day with an intervals segment at the address that names it: its heading, rounds and length, the exercise's work and the easy time", async () => {
+      // arrange
+      const clientId = await clientPublishedAt(FRIDAY_NOON, {
+        variant: "intervals-on-wednesday",
+      });
+
+      // act
+      const page = await programPageTexts(clientId, "?week=1&day=wed");
+
+      // assert
+      const openedDay = page.slice(page.lastIndexOf("Wednesday 9 December"));
+      expect(openedDay).toContain("Intervals");
+      expect(openedDay.join(" ")).toContain("8 rounds · 16 min");
+      expect(openedDay.join(" ")).toContain("Back squat");
+      expect(openedDay.join(" ")).toContain("30 s then 1:30 easy");
     });
 
     it("leads the plan with the focus and reads the nutrition notes the draft held when it was published", async () => {

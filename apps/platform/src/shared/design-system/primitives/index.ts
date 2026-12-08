@@ -16,6 +16,12 @@ export { CheckboxChip } from "./checkbox-chip";
 export { CheckboxField } from "./checkbox-field";
 export { ChoiceGroup, ChoiceOption } from "./choice-group";
 export { DateTimeLabel } from "./date-time-label";
+export {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "./dropdown-menu";
 export { DisabledActionHint } from "./disabled-action-hint";
 export { DismissibleNotice } from "./dismissible-notice";
 export { FieldError } from "./field-error";

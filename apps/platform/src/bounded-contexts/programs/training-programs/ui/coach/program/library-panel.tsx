@@ -86,6 +86,8 @@ const REFUSED_ADD_TEXT: Readonly<
     `${name} is already one of its substitutions`,
   "substitutions-full": (name) =>
     `${name} not added: an exercise holds two substitutions`,
+  "not-cardio": (name) =>
+    `${name} not added: a cardio session takes cardio exercises`,
 };
 
 type ChangeSelection = (

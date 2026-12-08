@@ -3,10 +3,11 @@ import { cardVariants } from "~/shared/design-system/primitives";
 
 import type { ReactNode } from "react";
 
-import type {
-  CardioIntensity,
-  CardioSession,
-  Weekday,
+import {
+  CardioTiming,
+  type CardioIntensity,
+  type CardioSession,
+  type Weekday,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
 import { CheckInDayNote } from "./check-in-day-note";
@@ -45,19 +46,6 @@ const AID_LABELS: Record<DayAid, string> = {
   effort: "Effort levels",
   lowEnergy: "Low energy today?",
 };
-
-const INTENSITY_ORDER: readonly CardioIntensity[] = [
-  "easy",
-  "moderate",
-  "hard",
-];
-
-/** The intensities a cardio day asks for, from easy to hard. */
-function intensitiesOf(cardio: CardioSession | null): CardioIntensity[] {
-  const used = new Set(cardio?.segments.map((segment) => segment.intensity));
-
-  return INTENSITY_ORDER.filter((intensity) => used.has(intensity));
-}
 
 function aidsOf(day: WeekDay): DayAid[] {
   if (day.plan.kind === "session") return ["legend", "lowEnergy"];
@@ -205,8 +193,8 @@ function DayHeader({ day, weekOfPlan, aids }: DayHeaderProps) {
 type DayPanelProps = { day: WeekDay; context: DayContext };
 
 export function DayPanel({ day, context }: DayPanelProps) {
-  const intensities = intensitiesOf(
-    day.plan.kind === "cardio" ? day.plan.cardio : null,
+  const intensities = CardioTiming.intensitiesOf(
+    day.plan.kind === "cardio" ? [day.plan.cardio] : [],
   );
   const sources = { texts: context.texts, intensities };
   const aids = writtenAids(day, sources);

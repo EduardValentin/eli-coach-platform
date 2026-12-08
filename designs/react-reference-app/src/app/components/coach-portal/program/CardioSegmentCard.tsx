@@ -152,6 +152,7 @@ function RoundsFields({ segment, position, library, edits, onChange, onAddItem }
         library={library}
         detailFor={(item, exercise) => roundsItemExerciseDetail(segment, item, exercise)}
         place={`segment ${position}`}
+        emptyText="No exercises yet"
         after={() => segment.easySeconds > 0 && <EasyStep time={formatRest(segment.easySeconds)} />}
         actions={{
           onMoveUp: itemId => onChange(edits.moveRoundsItemUp(segment.id, itemId)),

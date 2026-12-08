@@ -170,6 +170,33 @@ export class CoachProgramPage {
     ).toBeVisible();
   }
 
+  async openDay(weekday: string): Promise<void> {
+    const tab = this.page.getByRole("tab", {
+      name: new RegExp(`^${weekday} `),
+    });
+
+    await expect(async () => {
+      await tab.click();
+      await expect(tab).toHaveAttribute("aria-selected", "true", {
+        timeout: HYDRATION_RETRY_TIMEOUT_MS,
+      });
+    }).toPass();
+  }
+
+  async expectIntervalsSegmentShown(intervals: {
+    rounds: number;
+    exercises: readonly string[];
+  }): Promise<void> {
+    const table = this.page.getByRole("table", {
+      name: /^Segment \d+, Intervals$/,
+    });
+
+    await expect(table).toContainText(`${intervals.rounds} rounds`);
+    for (const exercise of intervals.exercises) {
+      await expect(table).toContainText(exercise);
+    }
+  }
+
   async openExerciseDetail(exercise: string): Promise<void> {
     await this.exerciseName(exercise).click();
     await this.expectExerciseDetailOpen(exercise);

@@ -180,6 +180,8 @@ type WeekCellProps = {
   action: TimelineWeekAction;
   cellRef: (element: HTMLElement | null) => void;
   onFocus: () => void;
+  onPointerEnter: () => void;
+  onPointerLeave: () => void;
 };
 
 /** The one week of the toolbar that Tab reaches; the others are reached with the arrow keys. */
@@ -193,6 +195,8 @@ function WeekCell({
   action,
   cellRef,
   onFocus,
+  onPointerEnter,
+  onPointerLeave,
 }: WeekCellProps) {
   const cellProps = {
     "aria-current": marks.has("shown") ? ("true" as const) : undefined,
@@ -201,6 +205,8 @@ function WeekCell({
     "data-parity": "plan-week",
     "data-week": week.weekOfPlan,
     onFocus,
+    onPointerEnter,
+    onPointerLeave,
     tabIndex: focus === "tab-stop" ? 0 : -1,
   };
   const content = <WeekFace face={face} marks={marks} week={week} />;
@@ -298,6 +304,7 @@ export function DatedPlanTimeline({
   const [peekWeek, setPeekWeek] = useState<number | null>(null);
   const [tabWeek, setTabWeek] = useState(shownWeek ?? nowWeek ?? 1);
   const cells = useRef(new Map<number, HTMLElement>());
+  const pointerWeek = useRef<number | null>(null);
 
   function spanOf(blockIndex: number): string[] {
     const { firstDay, lastDay } = calendar.blockSpan(blockIndex);
@@ -318,7 +325,16 @@ export function DatedPlanTimeline({
     cells.current.get(next)?.focus();
   }
 
+  function isRestedOn(weekOfPlan: number): boolean {
+    return (
+      pointerWeek.current === weekOfPlan ||
+      document.activeElement === cells.current.get(weekOfPlan)
+    );
+  }
+
+  /** The hover card can ask to open after the pointer and focus have both left its week. */
   function startPeek(weekOfPlan: number) {
+    if (!isRestedOn(weekOfPlan)) return;
     setPeekWeek(weekOfPlan);
   }
 
@@ -352,6 +368,14 @@ export function DatedPlanTimeline({
           focus={tabWeek === week.weekOfPlan ? "tab-stop" : "roving"}
           marks={marks}
           onFocus={() => setTabWeek(week.weekOfPlan)}
+          onPointerEnter={() => {
+            pointerWeek.current = week.weekOfPlan;
+          }}
+          onPointerLeave={() => {
+            if (pointerWeek.current === week.weekOfPlan) {
+              pointerWeek.current = null;
+            }
+          }}
           week={week}
         />
         <HoverCard.Portal>

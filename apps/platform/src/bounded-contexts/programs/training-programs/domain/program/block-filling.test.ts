@@ -120,6 +120,47 @@ describe("BlockFilling scheduled content", () => {
     // assert
     expect(found).toEqual([true, true, true, false]);
   });
+
+  it("finds a cardio day whose rounds segment holds no exercise", () => {
+    // arrange
+    const block = fullBodyBlock();
+    const withRounds = (exerciseIds: string[]) => ({
+      ...block,
+      cardioSessions: [
+        {
+          id: "c1",
+          originId: "oc1",
+          name: "Intervals",
+          segments: [
+            {
+              id: "g1",
+              kind: "rounds" as const,
+              items: exerciseIds.map((exerciseId, index) => ({
+                id: `i${index}`,
+                exerciseId,
+                workSeconds: 30,
+              })),
+              easySeconds: 90,
+              restBetweenRoundsSeconds: 0,
+              rounds: 8,
+              intensity: "hard" as const,
+            },
+          ],
+        },
+      ],
+      calendar: mapCalendar((day) =>
+        day === "wed" ? { kind: "cardio", cardioId: "c1" } : { kind: "rest" },
+      ),
+    });
+
+    // act
+    const found = [[], [""], ["", "burpee"], ["burpee"]].map((exerciseIds) =>
+      BlockFilling.hasEmptyCardioDay(withRounds(exerciseIds)),
+    );
+
+    // assert
+    expect(found).toEqual([true, true, false, false]);
+  });
 });
 
 describe("BlockFilling.isWritten", () => {

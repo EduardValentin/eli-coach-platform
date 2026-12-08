@@ -3,6 +3,7 @@
 import "@testing-library/jest-dom/vitest";
 
 import {
+  act,
   cleanup,
   render,
   screen,
@@ -36,7 +37,10 @@ const IN_WEEK_2 = CalendarDay.of(2026, 12, 11);
 
 const WIDE_TIMELINE_PX = 1200;
 
+const PEEK_OPEN_DELAY_MS = 150;
+
 afterEach(() => {
+  vi.useRealTimers();
   cleanup();
   vi.unstubAllGlobals();
 });
@@ -220,6 +224,27 @@ describe("the dated plan timeline that shows a week in the week card", () => {
     ]);
   });
 
+  it("does not peek a week once the pointer and focus have left it", async () => {
+    // arrange
+    const user = userOnFakeTimers();
+    renderTimeline({
+      today: IN_WEEK_2,
+      shownWeek: 5,
+      onSelect: blurActiveElement,
+    });
+    const week = screen.getByRole("button", { name: /Week 2 of 11,/ });
+
+    // act
+    await user.click(week);
+    await user.unhover(week);
+    await act(() => vi.advanceTimersByTime(PEEK_OPEN_DELAY_MS));
+
+    // assert
+    expect(
+      document.querySelector("[data-parity='plan-week-peek']"),
+    ).not.toBeInTheDocument();
+  });
+
   it("peeks a week on keyboard focus, says when it is already shown and closes the peek on Escape", async () => {
     // arrange
     const user = userEvent.setup();
@@ -300,6 +325,22 @@ function renderTimeline({
       />
     </MemoryRouter>,
   );
+}
+
+/** Testing Library settles each action on a timer that it advances only when it sees Jest's fake timers. */
+function userOnFakeTimers() {
+  const advanceTimers = (ms: number) => vi.advanceTimersByTime(ms);
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  vi.stubGlobal("jest", { advanceTimersByTime: advanceTimers });
+
+  return userEvent.setup({ advanceTimers });
+}
+
+/** Choosing a week moves focus off it, as the program viewer does when it focuses the week's heading. */
+function blurActiveElement() {
+  if (document.activeElement instanceof HTMLElement) {
+    document.activeElement.blur();
+  }
 }
 
 /** jsdom lays nothing out, so the timeline measures itself as wide as a desktop panel only when told. */

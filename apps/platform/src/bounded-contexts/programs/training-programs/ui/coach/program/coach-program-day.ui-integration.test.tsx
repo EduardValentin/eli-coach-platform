@@ -232,6 +232,47 @@ const TWO_SEGMENTS: CardioSession["segments"] = [
   },
 ];
 
+function intervals(
+  changes: Partial<
+    Extract<CardioSession["segments"][number], { kind: "rounds" }>
+  > = {},
+): CardioSession["segments"][number] {
+  return {
+    id: "intervals-segment",
+    kind: "rounds",
+    items: [
+      { id: "walk-item", exerciseId: WALK.id, workSeconds: 30 },
+      { id: "bike-item", exerciseId: BIKE.id, reps: 12 },
+    ],
+    easySeconds: 90,
+    restBetweenRoundsSeconds: 0,
+    rounds: 4,
+    intensity: "hard",
+    ...changes,
+  };
+}
+
+const INTERVALS_DAY: CardioSession["segments"] = [
+  {
+    id: "warm",
+    kind: "steady",
+    exerciseId: WALK.id,
+    minutes: 5,
+    intensity: "easy",
+  },
+  intervals({
+    items: [{ id: "i", exerciseId: BIKE.id, workSeconds: 30 }],
+    rounds: 8,
+  }),
+  {
+    id: "cool",
+    kind: "steady",
+    exerciseId: WALK.id,
+    minutes: 5,
+    intensity: "easy",
+  },
+];
+
 type DayChanges = {
   archived?: readonly LibraryExercise[];
   session?: Partial<Session>;
@@ -849,6 +890,217 @@ describe("an opened cardio day", () => {
     expect(day).not.toHaveTextContent(/min/);
     expect(within(day).queryByRole("table")).toBeNull();
     expect(screen.queryByRole("button", { name: "Effort levels" })).toBeNull();
+  });
+});
+
+describe("an opened cardio day with an intervals segment", () => {
+  it("reads the heading, the rounds with their length, each exercise with its work and the easy time after it", async () => {
+    // arrange, act
+    await renderPage(
+      programWithDays({ segments: [intervals()] }),
+      WEDNESDAY_OF_WEEK_1,
+    );
+
+    // assert
+    const table = screen.getByRole("table", { name: "Segment 1, Intervals" });
+    expect(
+      within(openedDay()).getByRole("heading", { level: 4 }),
+    ).toHaveTextContent("Intervals");
+    expect(setRows(table)).toEqual([
+      ["4 rounds · 16 min, intensity Hard"],
+      ["Treadmill walk", "30 s"],
+      ["then", "1:30 easy"],
+      ["Stationary bike", "12 reps"],
+      ["then", "1:30 easy"],
+    ]);
+    expect(
+      within(table).getByRole("button", { name: "Treadmill walk" }),
+    ).toBeInTheDocument();
+  });
+
+  it("shows no easy row at zero easy time and a rest row only above zero", async () => {
+    // arrange
+    const noEasy = intervals({ easySeconds: 0 });
+    const withRest = intervals({
+      easySeconds: 0,
+      restBetweenRoundsSeconds: 45,
+    });
+
+    // act
+    await renderPage(
+      programWithDays({ segments: [noEasy] }),
+      WEDNESDAY_OF_WEEK_1,
+    );
+
+    // assert
+    const table = screen.getByRole("table", { name: "Segment 1, Intervals" });
+    expect(table).not.toHaveTextContent("easy");
+    expect(table).not.toHaveTextContent("Rest between rounds");
+    cleanup();
+    await renderPage(
+      programWithDays({ segments: [withRest] }),
+      WEDNESDAY_OF_WEEK_1,
+    );
+    expect(
+      screen.getByRole("table", { name: "Segment 1, Intervals" }),
+    ).toHaveTextContent("Rest between rounds45 s");
+  });
+
+  it("reads a rounds segment with no exercise as No exercises yet", async () => {
+    // arrange, act
+    await renderPage(
+      programWithDays({ segments: [intervals({ items: [] })] }),
+      WEDNESDAY_OF_WEEK_1,
+    );
+
+    // assert
+    expect(
+      screen.getByRole("table", { name: "Segment 1, Intervals" }),
+    ).toHaveTextContent("No exercises yet");
+  });
+
+  it("numbers the segments of a day and keeps the effort column for its steady ones", async () => {
+    // arrange, act
+    await renderPage(
+      programWithDays({ segments: INTERVALS_DAY }),
+      WEDNESDAY_OF_WEEK_1,
+    );
+
+    // assert
+    expect(
+      within(openedDay())
+        .getAllByRole("heading", { level: 4 })
+        .map((heading) => heading.textContent),
+    ).toEqual([
+      "Treadmill walkcues, segment 1",
+      "Intervals",
+      "Treadmill walkcues, segment 3",
+    ]);
+    expect(
+      setRows(screen.getByRole("table", { name: "Segment 1, Treadmill walk" })),
+    ).toEqual([["Steady", "5 min", "Easy"]]);
+    expect(
+      within(
+        screen.getByRole("table", { name: "Segment 2, Intervals" }),
+      ).queryByRole("columnheader", { name: "Effort" }),
+    ).toBeNull();
+    expect(
+      screen.getByRole("button", {
+        name: "Treadmill walk",
+        description: "cues, segment 1",
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("reads the day's length and lists Easy and Hard under Effort levels", async () => {
+    // arrange
+    const user = userEvent.setup();
+    await renderPage(
+      programWithDays({ segments: INTERVALS_DAY }),
+      WEDNESDAY_OF_WEEK_1,
+    );
+
+    // act
+    await user.click(screen.getByRole("button", { name: "Effort levels" }));
+
+    // assert
+    expect(
+      within(screen.getByRole("region", { name: "Effort levels" }))
+        .getAllByRole("term")
+        .map((term) => term.textContent),
+    ).toEqual(["Easy", "Hard"]);
+    expect(
+      within(openedDay()).getByText("26 min", { selector: "p" }),
+    ).toBeVisible();
+  });
+
+  it.each([
+    ["no easy time", intervals({ easySeconds: 0 })],
+    ["no exercise", intervals({ items: [] })],
+  ])("lists no Easy when the intervals have %s", async (_case, segment) => {
+    // arrange
+    const user = userEvent.setup();
+    await renderPage(
+      programWithDays({ segments: [segment] }),
+      WEDNESDAY_OF_WEEK_1,
+    );
+
+    // act
+    await user.click(screen.getByRole("button", { name: "Effort levels" }));
+
+    // assert
+    expect(
+      within(screen.getByRole("region", { name: "Effort levels" }))
+        .getAllByRole("term")
+        .map((term) => term.textContent),
+    ).toEqual(["Hard"]);
+  });
+
+  it("opens an interval exercise's detail with its work, rounds and intensity and gives focus back to its name", async () => {
+    // arrange
+    const user = userEvent.setup();
+    await renderPage(
+      programWithDays({ segments: [intervals()] }),
+      WEDNESDAY_OF_WEEK_1,
+    );
+    const opener = within(openedDay()).getByRole("button", {
+      name: "Stationary bike",
+    });
+
+    // act
+    await user.click(opener);
+    const detail = await screen.findByRole("dialog", {
+      name: "Stationary bike",
+    });
+    const text = detail.textContent;
+    await user.keyboard("{Escape}");
+
+    // assert
+    expect(text).toContain("Work12 reps");
+    expect(text).toContain("Rounds4");
+    expect(text).toContain("IntensityHard");
+    expect(opener).toHaveFocus();
+  });
+
+  it("opens an archived interval exercise's detail, reading archived, with its work, rounds and intensity and no library link", async () => {
+    // arrange
+    const user = userEvent.setup();
+    const archived = libraryExercise("old-bike", "Old bike", {
+      archived: true,
+      type: "cardio",
+    });
+    const page = programWithDays({
+      segments: [
+        intervals({
+          items: [{ id: "o", exerciseId: archived.id, workSeconds: 30 }],
+        }),
+      ],
+    });
+    page.reading.libraryExercises = [...LIBRARY, archived];
+
+    await renderPage(page, WEDNESDAY_OF_WEEK_1);
+    const table = screen.getByRole("table", { name: "Segment 1, Intervals" });
+
+    // act
+    await user.click(
+      within(table).getByRole("button", {
+        name: "Old bike",
+        description: /^archived/,
+      }),
+    );
+
+    // assert
+    const detail = await screen.findByRole("dialog", { name: "Old bike" });
+    expect(table).toHaveTextContent("archived");
+    expect(
+      within(detail).getByRole("heading", { level: 2, name: "Old bike" }),
+    ).toHaveAccessibleDescription("archived");
+    expect(
+      within(detail)
+        .getAllByRole("term")
+        .map((term) => term.textContent),
+    ).toEqual(expect.arrayContaining(["Work", "Rounds", "Intensity"]));
+    expect(within(detail).queryByRole("link")).toBeNull();
   });
 });
 
