@@ -141,7 +141,9 @@ const REDUCED_MOTION: DayCardTiming = {
   noteInitial: false,
   noteTransition: INSTANT,
   scrollBehavior: "auto",
-  surfaceTransitionClassName: "",
+  // The global reduced-motion rule shortens every transition to 0.01ms; with no
+  // property list that still paints the old width for one frame and skews centring.
+  surfaceTransitionClassName: "transition-none **:transition-none",
 };
 
 const ROW_VARIANTS: Variants = {
