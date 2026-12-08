@@ -36,25 +36,25 @@ export function PublicNutrition() {
   return (
     <section
       aria-labelledby={headingId}
-      className="bg-surface-page pt-16 pb-12 lg:pt-20 lg:pb-16"
+      className="@container bg-surface-page pt-16 pb-12 lg:pt-20 lg:pb-16"
       data-parity-root="Nutrition"
     >
       <motion.div
         animate={prefersReducedMotion ? { opacity: 1, y: 0 } : undefined}
-        className="mx-auto grid max-w-stage gap-0 px-6 motion-reduce:transform-none lg:grid-cols-12 lg:items-start lg:gap-16 lg:px-24"
+        className="mx-auto grid max-w-stage gap-0 px-6 motion-reduce:transform-none lg:@min-[62rem]:grid-cols-12 lg:items-start lg:gap-16 lg:px-24"
         initial={prefersReducedMotion ? false : { opacity: 0, y: 24 }}
         transition={{ duration: 0.6, ease: publicEase }}
         viewport={publicSectionRevealViewport}
         whileInView={prefersReducedMotion ? undefined : { opacity: 1, y: 0 }}
       >
         <h2
-          className="mb-10 text-center font-heading text-3xl leading-display-snug font-medium text-text-primary md:text-4xl lg:col-span-5 lg:mb-0 lg:text-left lg:text-5xl"
+          className="mb-10 text-center font-heading text-3xl leading-display-snug font-medium text-text-primary md:text-4xl lg:@min-[62rem]:col-span-5 lg:mb-0 lg:text-left lg:text-5xl"
           id={headingId}
         >
           Eating in tune with your body.
         </h2>
 
-        <div className="mx-auto w-full max-w-xl lg:col-span-6 lg:col-start-7 lg:mx-0 lg:max-w-none">
+        <div className="mx-auto w-full max-w-xl lg:@min-[62rem]:col-span-6 lg:@min-[62rem]:col-start-7 lg:mx-0 lg:max-w-none">
           <h3 className="mb-4 font-heading text-xl font-medium text-text-primary md:text-2xl">
             What you get
           </h3>
