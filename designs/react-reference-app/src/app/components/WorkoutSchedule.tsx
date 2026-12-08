@@ -93,7 +93,7 @@ function WorkoutDayCard({
       transition={layoutTransition}
       style={{ borderRadius: 16 }}
       className={cn(
-        'relative flex shrink-0 flex-col min-w-min min-h-44 text-foreground has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-4 has-[:focus-visible]:outline-solid has-[:focus-visible]:outline-focus-ring',
+        'relative flex shrink-0 flex-col forced-colors:border forced-colors:border-[CanvasText] min-w-min min-h-44 text-foreground has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-4 has-[:focus-visible]:outline-solid has-[:focus-visible]:outline-focus-ring',
         day.kind.toneClassName,
         timing.surfaceTransitionClassName,
         {
@@ -250,7 +250,7 @@ export function WorkoutSchedule() {
   };
 
   return (
-    <section aria-labelledby={headingId} data-parity-root="WorkoutSchedule" className="py-24 bg-background">
+    <section aria-labelledby={headingId} data-parity-root="WorkoutSchedule" className="pt-24 pb-20 bg-background">
       <div className="max-w-[1440px] mx-auto px-6 lg:px-24" ref={wrapperRef}>
         <div className="text-center mb-4">
           <h2
@@ -274,7 +274,7 @@ export function WorkoutSchedule() {
           whileInView="show"
           viewport={{ once: true, margin: '-80px' }}
           onKeyDown={closeOnEscape}
-          className="-mx-6 flex items-stretch gap-3 overflow-x-auto px-6 py-12 touch-pan-x touch-pan-y [scrollbar-width:none] [&::-webkit-scrollbar]:hidden xl:mx-auto xl:max-w-[70.5rem]"
+          className="-mx-6 flex items-stretch gap-3 overflow-x-auto px-6 pt-12 pb-16 touch-pan-x touch-pan-y [scrollbar-width:none] [&::-webkit-scrollbar]:hidden xl:mx-auto xl:max-w-[70.5rem]"
         >
           {days.map((day) => (
             <WorkoutDayCard

@@ -171,7 +171,7 @@ function WorkoutDayCard({
   return (
     <motion.li
       className={cn(
-        "relative flex min-h-44 min-w-min shrink-0 flex-col text-text-primary has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-4 has-[:focus-visible]:outline-focus-ring has-[:focus-visible]:outline-solid",
+        "relative flex min-h-44 min-w-min shrink-0 flex-col forced-colors:border forced-colors:border-[CanvasText] text-text-primary has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-4 has-[:focus-visible]:outline-focus-ring has-[:focus-visible]:outline-solid",
         day.kind.toneClassName,
         timing.surfaceTransitionClassName,
         {
@@ -347,7 +347,7 @@ export function PublicWorkouts() {
   return (
     <section
       aria-label="Workouts that support your body"
-      className="bg-surface-base py-24"
+      className="bg-surface-base pt-24 pb-20"
       data-parity-root="WorkoutSchedule"
     >
       <div
@@ -367,7 +367,7 @@ export function PublicWorkouts() {
 
         <motion.ul
           aria-label="Weekly workout schedule"
-          className="-mx-6 flex touch-pan-x touch-pan-y items-stretch gap-3 overflow-x-auto px-6 py-12 [scrollbar-width:none] xl:mx-auto xl:max-w-[70.5rem] [&::-webkit-scrollbar]:hidden"
+          className="-mx-6 flex touch-pan-x touch-pan-y items-stretch gap-3 overflow-x-auto px-6 pt-12 pb-16 [scrollbar-width:none] xl:mx-auto xl:max-w-[70.5rem] [&::-webkit-scrollbar]:hidden"
           initial="hidden"
           layoutScroll
           onKeyDown={closeOnEscape}
