@@ -80,10 +80,10 @@ export function ProgramFindings({ problemsHeading = 'Before you can publish', pr
         <section aria-label="Worth a look">
           <h3 className={cn(EYEBROW_CLASS, 'mb-2')}>Worth a look</h3>
           <ul className="grid list-disc gap-2 pl-5 text-sm text-text-secondary">
-            {warnings.map(warning => {
+            {warnings.map((warning, index) => {
               const target = targetOf(warning);
               return (
-                <li key={keyOf(warning)}>
+                <li key={keyOf(warning)} data-parity={`warning-${index + 1}`}>
                   {target ? (
                     <Button variant="link" size="inline" onClick={() => onOpen(target)}>
                       {warningMessage(warning)}

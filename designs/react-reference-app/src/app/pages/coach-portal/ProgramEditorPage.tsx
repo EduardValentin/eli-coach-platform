@@ -22,7 +22,7 @@ import { PlaceHeadingContext } from '../../components/coach-portal/program/place
 import { ProgramSetupNotReady, ProgramSetupSheet, ProgramSetupSkeleton } from '../../components/coach-portal/program/ProgramSetupSheet';
 import type { FindingTarget } from '../../components/coach-portal/program/ProgramFindings';
 import { PublishDialog } from '../../components/coach-portal/program/PublishDialog';
-import { useFocusKeptWhenChangedElsewhere } from '../../components/coach-portal/program/useAutosavedDraft';
+import { useFocusOnChosenPlace } from '../../components/coach-portal/program/useFocusOnChosenPlace';
 import { useEditorState } from '../../components/coach-portal/program/useEditorState';
 import { libraryPurpose, useLibraryPanel } from '../../components/coach-portal/program/useLibraryPanel';
 import { useCoachPortalScope } from '../../components/coach-portal/useCoachPortalScope';
@@ -43,7 +43,6 @@ import { blockWithLibraryPick, libraryPickRefusal, type LibraryPickRefusal } fro
 import { plannedId } from '../../domain/weekEditing';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { listedSessions, type BuilderSessions } from '../../services/builderSessions';
-import { showsLaterStories } from '../../services/programScope';
 import { useJourneyClient } from '../../hooks/useJourneyClient';
 import { journeyClientName } from '../../utils/journeyLabels';
 
@@ -70,8 +69,6 @@ function ProgramEditor(props: EditorProps) {
   const [addingBlock, setAddingBlock] = useState(false);
   const [publishing, setPublishing] = useState(false);
   if (publishing && saving.state === 'changed-elsewhere') setPublishing(false);
-  const shownWarnings = showsLaterStories(appState.programScope) ? editor.warnings : [];
-  const publishFocusReturn = useFocusKeptWhenChangedElsewhere(saving.state);
   const [previewing, setPreviewing] = useState(false);
   const [openSessions, setOpenSessions] = useState<Record<string, string>>({});
   const { content } = draft;
@@ -79,6 +76,7 @@ function ProgramEditor(props: EditorProps) {
   const { selected } = editor;
   const main = useRef<HTMLElement>(null);
   const placeHeading = useRef<HTMLHeadingElement>(null);
+  const { placeChosen, returnFocusTo: findingFocusReturn } = useFocusOnChosenPlace(placeHeading, saving.state);
   const blockAdded = useRef(false);
   const focusAfterAdding = useMemo<RefObject<HTMLElement | null>>(
     () => ({
@@ -136,6 +134,7 @@ function ProgramEditor(props: EditorProps) {
   }, [placeKey]);
 
   function openFinding({ blockId, sessionId }: FindingTarget) {
+    placeChosen();
     if (sessionId) setOpenSessions(current => ({ ...current, [blockId]: sessionId }));
     editor.openInStructure({ kind: 'block', blockId });
   }
@@ -158,6 +157,7 @@ function ProgramEditor(props: EditorProps) {
           placeHeading={placeHeading}
           onOverview={selected.kind === 'plan' ? null : () => editor.select({ kind: 'plan' })}
           onOpenFinding={openFinding}
+          findingFocusReturn={findingFocusReturn}
           library={block ? { open: panel.visible, onToggle: panel.toggle } : null}
           railToggle={
             <SheetTrigger asChild>
@@ -172,7 +172,7 @@ function ProgramEditor(props: EditorProps) {
           opensOn={editor.opensOn}
           draftState={editor.draftState}
           problems={editor.problems}
-          warnings={shownWarnings}
+          warnings={editor.warnings}
           saving={saving}
         />
         <Tabs value={editor.mode} activationMode="manual" variant="segmented" className="min-h-0 flex-1 flex-row gap-0">
@@ -224,9 +224,9 @@ function ProgramEditor(props: EditorProps) {
           onOpenChange={setPublishing}
           version={draft}
           problems={editor.problems}
-          warnings={shownWarnings}
+          warnings={editor.warnings}
           saving={saving}
-          returnFocusTo={publishFocusReturn}
+          returnFocusTo={findingFocusReturn}
           onPublish={editor.publish}
           onOpenFinding={openFinding}
         />

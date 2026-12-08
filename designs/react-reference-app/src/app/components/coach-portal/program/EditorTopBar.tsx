@@ -33,6 +33,7 @@ type EditorTopBarProps = {
   placeHeading: RefObject<HTMLHeadingElement>;
   onOverview: (() => void) | null;
   onOpenFinding: (target: FindingTarget) => void;
+  findingFocusReturn: RefObject<HTMLElement | null>;
   onPreview: () => void;
   onPublish: () => void;
   onDiscard: () => Promise<DiscardResult>;
@@ -142,7 +143,7 @@ function Place({ placeTitle, placeHeading, onOverview }: PlaceProps) {
   );
 }
 
-type ChecksButtonProps = Pick<EditorTopBarProps, 'problems' | 'warnings' | 'onOpenFinding' | 'draftState'>;
+type ChecksButtonProps = Pick<EditorTopBarProps, 'problems' | 'warnings' | 'onOpenFinding' | 'findingFocusReturn' | 'draftState'>;
 
 function problemsBeforePublishingLabel(count: number): string {
   return `${counted(count, 'problem')} to fix before publishing`;
@@ -167,20 +168,34 @@ const DRAFT_STATE_NOTE: Record<DraftState, string | null> = {
   'coaching-ended': 'coaching ended',
 };
 
-function ChecksButton({ problems, warnings, onOpenFinding, draftState }: ChecksButtonProps) {
+function ChecksButton({ problems, warnings, onOpenFinding, findingFocusReturn, draftState }: ChecksButtonProps) {
   const [open, setOpen] = useState(false);
   const headingId = useId();
   const blocked = problems.length > 0;
   const label = blocked ? PROBLEMS_LABEL[draftState](problems.length) : `${counted(warnings.length, 'thing')} worth a look`;
+  function focusPlaceAfterChoice(event: Event) {
+    const place = findingFocusReturn.current;
+    if (!place?.isConnected) return;
+    event.preventDefault();
+    place.focus();
+  }
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button variant="ghost" aria-label={label} className={cn('tabular-nums', { 'text-destructive': blocked, 'text-warning': !blocked })}>
-          {blocked ? <AlertCircle aria-hidden="true" /> : <AlertTriangle aria-hidden="true" />}
+          {blocked ? <AlertCircle aria-hidden="true" data-parity="checks-icon" /> : <AlertTriangle aria-hidden="true" data-parity="checks-icon" />}
           {blocked ? problems.length : warnings.length}
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" sideOffset={8} collisionPadding={16} aria-labelledby={headingId} className="grid w-80 max-w-[calc(100vw-2rem)] gap-4 rounded-card">
+      <PopoverContent
+        data-parity-root="DraftReview"
+        align="end"
+        sideOffset={8}
+        collisionPadding={16}
+        aria-labelledby={headingId}
+        onCloseAutoFocus={focusPlaceAfterChoice}
+        className="grid w-80 max-w-[calc(100vw-2rem)] gap-4 rounded-card"
+      >
         <h2 id={headingId} className={WIDGET_TITLE_CLASS}>
           Review the draft
         </h2>
@@ -268,6 +283,7 @@ export function EditorTopBar({
   placeHeading,
   onOverview,
   onOpenFinding,
+  findingFocusReturn,
   onPreview,
   onPublish,
   onDiscard,
@@ -333,7 +349,9 @@ export function EditorTopBar({
           returnFocus={profileReturnFocus}
         >
           <div className="ml-auto flex min-w-0 shrink-0 items-center justify-end gap-4 sm:flex-wrap">
-            {laterStories && (problems.length > 0 || warnings.length > 0) && <ChecksButton problems={problems} warnings={warnings} onOpenFinding={onOpenFinding} draftState={draftState} />}
+            {(problems.length > 0 || warnings.length > 0) && (
+              <ChecksButton problems={problems} warnings={warnings} onOpenFinding={onOpenFinding} findingFocusReturn={findingFocusReturn} draftState={draftState} />
+            )}
             {showsToolbarIcons && <ClientProfileTrigger />}
             {showsToolbarIcons && library && (
               <Button onClick={library.onToggle} variant="ghost" size="icon-sm" aria-label="Exercise library" aria-pressed={library.open}>
