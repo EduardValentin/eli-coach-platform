@@ -6,9 +6,7 @@ export const PRIVACY_POLICY_VERSION = "2.3";
 export const WAITLIST_MARKETING_CONSENT_VERSION = "1.1";
 
 export const WAITLIST_MARKETING_CONSENT = {
-  beforePrivacyEmail:
-    "By joining, you agree to Evoa Fitness emails about coaching, content and offers. Opt out anytime at ",
-  betweenPrivacyEmailAndPolicyLink: ". ",
+  beforePrivacyPolicyLink: "By joining, you agree to the Evoa ",
   privacyPolicyLinkLabel: "Privacy Policy",
   afterPrivacyPolicyLink: ".",
 } as const;

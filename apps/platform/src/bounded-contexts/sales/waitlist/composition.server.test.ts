@@ -29,7 +29,6 @@ describe("composeWaitlistFeature", () => {
       botVerifierPort: {
         verifySubmission: async () => ({ status: "verified" }),
       },
-      clockPort: { now: () => new Date() },
       contactEmail: "contact@evoa.fit",
       database: createDatabaseStub(),
       emailAcceptancePort: createEmailAcceptance("allowed"),
@@ -57,7 +56,6 @@ describe("composeWaitlistFeature", () => {
       botVerifierPort: {
         verifySubmission: async () => ({ status: "verified" }),
       },
-      clockPort: { now: () => new Date() },
       contactEmail: "contact@evoa.fit",
       database: createDatabaseWithReducedAllocation(),
       emailAcceptancePort: createEmailAcceptance("allowed"),
@@ -84,7 +82,6 @@ describe("composeWaitlistFeature", () => {
       botVerifierPort: {
         verifySubmission: async () => ({ status: "verified" }),
       },
-      clockPort: { now: () => new Date() },
       contactEmail: "contact@evoa.fit",
       database: createDatabaseStub(),
       emailAcceptancePort: createEmailAcceptance("refused"),

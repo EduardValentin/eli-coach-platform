@@ -2,7 +2,10 @@ import { Navbar } from '../components/Navbar';
 import { BundleSelector } from '../components/BundleSelector';
 import { Link } from 'react-router';
 import { ArrowRight } from 'lucide-react';
-import { useAppState } from '../context/AppContext';
+import {
+  PROTOTYPE_REDUCED_PRICING_PLACES_TOTAL,
+  useAppState,
+} from '../context/AppContext';
 import { WaitlistEmailForm } from '../components/waitlist/WaitlistEmailForm';
 import { WaitlistAvailabilityStatus } from '../components/waitlist/WaitlistAvailabilityStatus';
 import { LegalFooter } from '../components/legal/LegalNav';
@@ -12,21 +15,23 @@ import { cardVariants } from '../components/ui/card';
 
 export function Pricing() {
   const { appState } = useAppState();
-  const showsWaitlistPricing =
-    appState.isWaitlistMode &&
-    (appState.waitlistAvailability === 'available' ||
-      appState.waitlistAvailability === 'limited');
+  const placesRemaining = appState.waitlistReducedPricingPlacesRemaining;
+  const reducedPricingPlaces =
+    appState.isWaitlistMode && placesRemaining !== null && placesRemaining > 0
+      ? { remaining: placesRemaining, total: PROTOTYPE_REDUCED_PRICING_PLACES_TOTAL }
+      : null;
+  const showsWaitlistPricing = reducedPricingPlaces !== null;
   const usesNeutralWaitlistCopy =
     appState.waitlistAvailability === 'closed' ||
     appState.waitlistAvailability === null;
 
   return (
     <>
-    <main className="w-full min-h-screen bg-surface-page pb-24">
+    <main className="w-full min-h-screen bg-surface-page">
       <Navbar theme="dark" />
 
-      <div className="max-w-7xl mx-auto px-6 pt-32">
-        <div className="text-center max-w-3xl mx-auto mb-16">
+      <section className="max-w-7xl mx-auto px-6 pt-32 pb-24" data-parity-root="Pricing">
+        <header className="text-center max-w-3xl mx-auto mb-16">
           <h1 className="font-serif text-4xl md:text-5xl lg:text-6xl text-foreground mb-6 tracking-tight">
             Coaching Plans
           </h1>
@@ -35,17 +40,25 @@ export function Pricing() {
               ? showsWaitlistPricing
                 ? 'Join the waitlist and lock in reduced pricing on every coaching plan.'
                 : 'Join the waitlist to hear when coaching opens.'
-              : 'Experience 1-on-1 premium coaching with personalized workout protocols, customized nutrition, and uninterrupted support.'}
+              : 'Choose your plan.'}
           </p>
-        </div>
+        </header>
 
-        <BundleSelector mode="public" pricing={showsWaitlistPricing ? 'waitlist' : 'regular'} />
+        {reducedPricingPlaces ? (
+          <BundleSelector
+            mode="public"
+            pricing="waitlist"
+            reducedPricingPlaces={reducedPricingPlaces}
+          />
+        ) : (
+          <BundleSelector mode="public" pricing="regular" />
+        )}
 
         <p className="max-w-2xl mx-auto text-center text-sm text-copy-muted mb-14">
           On the 3- and 6-month plans, you may cancel within the first 7 days if coaching is not the right fit. After that, the full plan commitment applies.
         </p>
 
-        <div className={cn(cardVariants(), 'max-w-4xl mx-auto text-center p-8 md:p-12')}>
+        <section className={cn(cardVariants(), 'max-w-4xl mx-auto text-center p-8 md:p-12')}>
           {appState.isWaitlistMode ? (
             <>
               <h2 className="font-serif text-2xl text-foreground mb-4">
@@ -71,7 +84,7 @@ export function Pricing() {
             <>
               <h2 className="font-serif text-2xl text-foreground mb-4">Ready to start?</h2>
               <p className="text-copy-muted mb-8">
-                To ensure we're the perfect fit, all 1-on-1 coaching begins with a complimentary call, where we'll discuss your goals and lay out a roadmap for your success.
+                We start with a free 30-minute call. We'll talk about your goals and your routine, and I'll explain how coaching works. Together, we'll see if it feels right. No pressure to decide.
               </p>
               <Link
                 to="/book"
@@ -81,8 +94,8 @@ export function Pricing() {
               </Link>
             </>
           )}
-        </div>
-      </div>
+        </section>
+      </section>
     </main>
     <LegalFooter />
     </>

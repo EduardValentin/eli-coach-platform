@@ -1,12 +1,9 @@
-import type { ClockPort } from "../clock-port";
-
-import { Waitlist, type WaitlistSnapshot } from "./waitlist";
+import type { Waitlist, WaitlistSnapshot } from "./waitlist";
 import type { WaitlistEntriesPort } from "./waitlist-entries-port";
 import type { WaitlistIncidentsPort } from "./waitlist-incidents-port";
 import type { WaitlistModePort } from "./waitlist-mode-port";
 
 type GetWaitlistUseCaseOptions = {
-  clockPort: ClockPort;
   waitlistIncidentsPort: WaitlistIncidentsPort;
   waitlist: Waitlist;
   waitlistEntriesPort: WaitlistEntriesPort;
@@ -19,18 +16,24 @@ export class GetWaitlistUseCase {
   async execute(): Promise<WaitlistSnapshot> {
     const [waitlistMode, reducedPricingSignupCount] = await Promise.all([
       this.getWaitlistModeSafely(),
-      this.getReducedPricingSignupCountForAvailabilitySafely(),
+      this.getReducedPricingSignupCountSafely(),
     ]);
     const enabled = waitlistMode === null || waitlistMode;
-    const availability =
-      waitlistMode === null || reducedPricingSignupCount === null
-        ? null
-        : this.options.waitlist.availability(reducedPricingSignupCount);
+    const { offer } = this.options.waitlist;
+
+    if (waitlistMode === null || reducedPricingSignupCount === null) {
+      return { availability: null, enabled, offer, reducedPricingPlaces: null };
+    }
 
     return {
-      availability,
+      availability: this.options.waitlist.availability(
+        reducedPricingSignupCount,
+      ),
       enabled,
-      offer: this.options.waitlist.offer,
+      offer,
+      reducedPricingPlaces: this.options.waitlist.reducedPricingPlaces(
+        reducedPricingSignupCount,
+      ),
     };
   }
 
@@ -44,18 +47,11 @@ export class GetWaitlistUseCase {
     }
   }
 
-  private async getReducedPricingSignupCountForAvailabilitySafely(): Promise<
-    number | null
-  > {
+  private async getReducedPricingSignupCountSafely(): Promise<number | null> {
     try {
-      return await this.options.waitlistEntriesPort.countReducedPricingSignupsCreatedBefore(
-        {
-          campaignSlug: this.options.waitlist.offer.campaignSlug,
-          createdBefore: Waitlist.availabilityBucketStart(
-            this.options.clockPort.now(),
-          ),
-        },
-      );
+      return await this.options.waitlistEntriesPort.countReducedPricingSignups({
+        campaignSlug: this.options.waitlist.offer.campaignSlug,
+      });
     } catch {
       return null;
     }

@@ -152,7 +152,7 @@ describe('WaitlistEmailForm', () => {
     expect(screen.getByRole('button', { name: /\S/ })).toBeEnabled();
   });
 
-  it('places the privacy destinations before the email controls', () => {
+  it('shows one consent sentence whose only link is Privacy Policy, before the email controls', () => {
     // arrange
     renderWaitlistForm(
       <WaitlistEmailForm availability="available" variant="light" />,
@@ -160,31 +160,21 @@ describe('WaitlistEmailForm', () => {
 
     // act
     const links = screen.getAllByRole('link');
-    const privacyEmailLink = links.find(
-      (link) => link.getAttribute('href') === 'mailto:privacy@evoa.fit',
-    );
-    const privacyPolicyLink = links.find(
-      (link) => link.getAttribute('href') === '/privacy',
-    );
-    const controls = [
-      screen.getByRole('textbox', { name: /\S/ }),
-      screen.getByRole('button', { name: /\S/ }),
-    ];
-    const privacyLinks = [privacyEmailLink, privacyPolicyLink].filter(
-      (link): link is HTMLElement => link instanceof HTMLElement,
-    );
+    const notice = screen.getByRole('link', { name: 'Privacy Policy' }).closest('p');
+    const emailInput = screen.getByRole('textbox', { name: /\S/ });
 
     // assert
-    expect(privacyLinks).toHaveLength(2);
-    for (const link of privacyLinks) {
-      for (const control of controls) {
-        expect(
-          link.compareDocumentPosition(control) &
-            Node.DOCUMENT_POSITION_FOLLOWING,
-        ).toBeTruthy();
-      }
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(['/privacy']);
+    expect(links[0]).toHaveTextContent('Privacy Policy');
+    if (!notice) {
+      throw new Error('Expected the consent link to sit in a paragraph.');
     }
+    expect(notice.textContent).toBe('By joining, you agree to the Evoa Privacy Policy.');
+    expect(
+      notice.compareDocumentPosition(emailInput) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
+
 });
 
 function preferFullMotion() {

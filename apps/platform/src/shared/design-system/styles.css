@@ -11,6 +11,7 @@
   --font-size-display-lg: clamp(2.75rem, 6vw, 4.5rem);
   --font-size-public-my-method-figure-heading: 1.25rem;
   --font-size-public-cycle-phase: 2.75rem;
+  --font-size-public-workout-note: 1.0625rem;
   --font-size-public-footer-cta-heading-sm: 1.875rem;
   --font-size-public-footer-cta-heading-md: 2.25rem;
   --font-size-phone-caption: 0.5625rem;
@@ -26,6 +27,7 @@
   --line-height-heading: 1.2;
   --line-height-body: 1.5;
   --line-height-public-my-method-figure-heading: 1.75rem;
+  --line-height-public-workout-note: 1.45;
 
   --tracking-label: 0.12em;
   --tracking-section-eyebrow: 0.2em;
@@ -290,6 +292,10 @@
   );
 
   --text-public-cycle-phase: var(--font-size-public-cycle-phase);
+  --text-public-workout-note: var(--font-size-public-workout-note);
+  --text-public-workout-note--line-height: var(
+    --line-height-public-workout-note
+  );
 
   --text-public-footer-cta-heading-sm: var(
     --font-size-public-footer-cta-heading-sm
@@ -883,6 +889,7 @@
 
   .ui-phone-frame__status-dots {
     align-items: center;
+    margin-inline-start: auto;
     display: inline-flex;
     gap: 0.25rem;
   }

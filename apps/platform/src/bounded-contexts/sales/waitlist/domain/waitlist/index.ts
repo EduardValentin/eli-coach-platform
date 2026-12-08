@@ -9,6 +9,7 @@ export {
   Waitlist,
   type WaitlistConsentVersions,
   type WaitlistOffer,
+  type WaitlistReducedPricingPlaces,
   type WaitlistSignupPricing,
   type WaitlistSnapshot,
 } from "./waitlist";

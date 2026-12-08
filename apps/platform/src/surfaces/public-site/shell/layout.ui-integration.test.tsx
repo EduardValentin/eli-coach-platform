@@ -82,6 +82,7 @@ function createWaitlist(
 ): WaitlistSnapshot {
   return {
     availability: "available",
+    reducedPricingPlaces: { remaining: 10, total: 10 },
     enabled: true,
     offer: activeOffer,
     ...overrides,
@@ -234,7 +235,12 @@ describe("public layout UI integration", () => {
     const user = userEvent.setup();
 
     // act
-    renderPublicHomeShell(createWaitlist({ availability: "closed" }));
+    renderPublicHomeShell(
+      createWaitlist({
+        availability: "closed",
+        reducedPricingPlaces: { remaining: 0, total: 10 },
+      }),
+    );
 
     await screen.findByRole("contentinfo", {}, uiIntegrationWait);
     const footer = getFooterCta();
@@ -258,7 +264,11 @@ describe("public layout UI integration", () => {
     // arrange
     // act
     renderPublicHomeShell(
-      createWaitlist({ availability: "closed", enabled: false }),
+      createWaitlist({
+        availability: "closed",
+        enabled: false,
+        reducedPricingPlaces: { remaining: 0, total: 10 },
+      }),
     );
 
     await screen.findByRole("contentinfo", {}, uiIntegrationWait);
@@ -287,7 +297,12 @@ describe("public layout UI integration", () => {
       return HttpResponse.json({ success: true });
     });
 
-    renderPublicHomeShell(createWaitlist({ availability: "limited" }));
+    renderPublicHomeShell(
+      createWaitlist({
+        availability: "limited",
+        reducedPricingPlaces: { remaining: 2, total: 10 },
+      }),
+    );
 
     await screen.findByRole("status", {}, uiIntegrationWait);
 
@@ -322,7 +337,9 @@ describe("public layout UI integration", () => {
     const user = userEvent.setup();
 
     // act
-    renderPublicHomeShell(createWaitlist({ availability: null }));
+    renderPublicHomeShell(
+      createWaitlist({ availability: null, reducedPricingPlaces: null }),
+    );
     await screen.findByRole("main", { name: /\S/ }, uiIntegrationWait);
     const footer = getFooterCta();
     for (const form of getWaitlistForms()) {

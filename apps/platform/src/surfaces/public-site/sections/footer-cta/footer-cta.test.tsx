@@ -35,6 +35,15 @@ function renderFooterCta(waitlist: {
 }) {
   const waitlistPresentation = presentWaitlist({
     ...waitlist,
+    reducedPricingPlaces:
+      waitlist.availability === null
+        ? null
+        : {
+            remaining: { available: 10, closed: 0, limited: 2 }[
+              waitlist.availability
+            ],
+            total: 10,
+          },
     offer: activeOffer,
   });
 
@@ -125,6 +134,19 @@ describe("PublicFooterCta", () => {
         .getAllByRole("link", { name: /\S/ })
         .map((link) => link.getAttribute("href")),
     ).toEqual(["/store", "/pricing", "/privacy", "/terms"]);
+  });
+
+  it("points to the free guides in normal mode", () => {
+    // arrange
+    // act
+    renderFooterCta({ availability: "available", enabled: false });
+
+    // assert
+    expect(
+      screen.getByText(
+        "That's okay. Start with my free guides: workouts, habit tips, and simple nutrition advice, no card needed.",
+      ),
+    ).toBeInTheDocument();
   });
 
   it("renders the legal navigation inside the footer call to action", () => {

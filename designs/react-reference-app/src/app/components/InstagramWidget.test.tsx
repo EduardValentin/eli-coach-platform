@@ -108,6 +108,18 @@ function expectedStoryMedia({ position, reel }: { position: number; reel: string
 }
 
 describe('InstagramWidget', () => {
+  it('names the coach handle in the story link and shows no clock time', () => {
+    // arrange
+    // act
+    render(<InstagramWidget />);
+
+    // assert
+    const link = screen.getByRole('link', { name: 'elilungu_' });
+    expect(link).toHaveAttribute('href', 'https://www.instagram.com/elilungu_');
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(screen.queryByText(/^\d{1,2}:\d{2}$/)).not.toBeInTheDocument();
+  });
+
   it('requests no reel or poster until the phone frame nears the viewport', () => {
     // arrange
     // act

@@ -7,10 +7,16 @@ export type WaitlistOffer = {
 
 export type WaitlistAvailability = "available" | "limited" | "closed";
 
+export type WaitlistReducedPricingPlaces = {
+  remaining: number;
+  total: number;
+};
+
 export type WaitlistSnapshot = {
   enabled: boolean;
   offer: WaitlistOffer;
   availability: WaitlistAvailability | null;
+  reducedPricingPlaces: WaitlistReducedPricingPlaces | null;
 };
 
 export type WaitlistConsentVersions = {
@@ -26,8 +32,6 @@ type WaitlistProps = {
 
 export const WAITLIST_REDUCED_PRICING_CAP = 10;
 
-const WAITLIST_AVAILABILITY_BUCKET_DURATION_MS = 30 * 60 * 1_000;
-
 export class Waitlist {
   readonly offer: WaitlistOffer;
 
@@ -40,10 +44,7 @@ export class Waitlist {
   }
 
   availability(reducedPricingSignupCount: number): WaitlistAvailability {
-    const remaining = Math.max(
-      WAITLIST_REDUCED_PRICING_CAP - reducedPricingSignupCount,
-      0,
-    );
+    const { remaining } = this.reducedPricingPlaces(reducedPricingSignupCount);
 
     if (remaining === 0) {
       return "closed";
@@ -54,10 +55,15 @@ export class Waitlist {
       : "available";
   }
 
-  static availabilityBucketStart(now: Date): Date {
-    const elapsedInBucket =
-      now.getTime() % WAITLIST_AVAILABILITY_BUCKET_DURATION_MS;
-
-    return new Date(now.getTime() - elapsedInBucket);
+  reducedPricingPlaces(
+    reducedPricingSignupCount: number,
+  ): WaitlistReducedPricingPlaces {
+    return {
+      remaining: Math.max(
+        WAITLIST_REDUCED_PRICING_CAP - reducedPricingSignupCount,
+        0,
+      ),
+      total: WAITLIST_REDUCED_PRICING_CAP,
+    };
   }
 }

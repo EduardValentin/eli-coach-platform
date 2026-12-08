@@ -10,6 +10,7 @@ import {
   useOutletContext,
   type LoaderFunctionArgs,
   type MetaFunction,
+  type ShouldRevalidateFunctionArgs,
 } from "react-router";
 
 import type { PublicOutletContext } from "~/surfaces/public-site/shell/layout";
@@ -21,22 +22,36 @@ import {
 import { BundleSelector } from "~/bounded-contexts/sales/subscriptions/ui/public/bundle-selector/bundle-selector";
 import { WaitlistAvailabilityStatus } from "~/bounded-contexts/sales/waitlist/ui/public/availability-status";
 import { WaitlistEmailForm } from "~/bounded-contexts/sales/waitlist/ui/public/email-form";
-import { presentWaitlist } from "~/bounded-contexts/sales/waitlist/ui/shared/waitlist-presentation";
+import {
+  presentWaitlist,
+  type WaitlistPresentation,
+} from "~/bounded-contexts/sales/waitlist/ui/shared/waitlist-presentation";
 
 export async function loader({ context }: LoaderFunctionArgs) {
   const { waitlistController } = context.get(waitlistContext);
-  const { showsBundleOffer } = presentWaitlist(
-    await waitlistController.getWaitlist(),
-  );
+  const waitlist = presentWaitlist(await waitlistController.getWaitlist());
+  const { reducedPricingPlaces } = waitlist;
 
   return {
     cards: context
       .get(subscriptionsContext)
       .checkoutsController.loadPricingCards({
-        tier: showsBundleOffer ? "reduced" : "regular",
+        tier: reducedPricingPlaces ? "reduced" : "regular",
       }),
-    pricing: showsBundleOffer ? "waitlist" : "regular",
-  } as const;
+    pricing: reducedPricingPlaces
+      ? ({ pricing: "waitlist", reducedPricingPlaces } as const)
+      : ({ pricing: "regular" } as const),
+    waitlist,
+  };
+}
+
+// A submission must not change what the page shows (PRD Rule 19), so the
+// reading taken when the page loaded stays until the next page load.
+export function shouldRevalidate({
+  defaultShouldRevalidate,
+  formMethod,
+}: ShouldRevalidateFunctionArgs) {
+  return formMethod ? false : defaultShouldRevalidate;
 }
 
 export const meta: MetaFunction = () => [
@@ -51,25 +66,28 @@ export const meta: MetaFunction = () => [
 export const handle = { publicContentFrame: "full-bleed" } as const;
 
 export default function PricingRoute() {
-  const { botDetection, waitlist } = useOutletContext<PublicOutletContext>();
-  const { cards, pricing } = useLoaderData<typeof loader>();
+  const { botDetection } = useOutletContext<PublicOutletContext>();
+  const { cards, pricing, waitlist } = useLoaderData<typeof loader>();
 
   return (
-    <section className="mx-auto max-w-7xl px-6 pt-32 pb-24">
+    <section
+      className="mx-auto max-w-7xl px-6 pt-32 pb-24"
+      data-parity-root="Pricing"
+    >
       <header className="mx-auto mb-16 max-w-3xl text-center">
         <h1 className="mb-6 font-heading text-4xl font-medium tracking-tight text-text-primary md:text-5xl lg:text-6xl">
           Coaching Plans
         </h1>
         <p className="mb-8 text-lg leading-7 text-copy-muted">
           {waitlist.mode === "disabled"
-            ? "Experience 1-on-1 premium coaching with personalized workout protocols, customized nutrition, and uninterrupted support."
+            ? "Choose your plan."
             : waitlist.showsBundleOffer
               ? "Join the waitlist and lock in reduced pricing on every coaching plan."
               : "Join the waitlist to hear when coaching opens."}
         </p>
       </header>
 
-      <BundleSelector cards={cards} mode="public" pricing={pricing} />
+      <BundleSelector cards={cards} mode="public" {...pricing} />
 
       <p className="mx-auto mb-14 max-w-2xl text-center text-sm leading-5 text-copy-muted">
         On the 3- and 6-month plans, you may cancel within the first 7 days if
@@ -95,7 +113,7 @@ export default function PricingRoute() {
 
 function WaitlistPricingCta(props: {
   botDetection: PublicOutletContext["botDetection"];
-  waitlist: PublicOutletContext["waitlist"];
+  waitlist: WaitlistPresentation;
 }) {
   const { isClosed, isUnavailable, mode } = props.waitlist;
   const usesNeutralCopy = isUnavailable || isClosed;
@@ -132,9 +150,9 @@ function AssessmentCallCta() {
         Ready to start?
       </h2>
       <p className="mb-8 text-base leading-6 text-copy-muted">
-        To ensure we're the perfect fit, all 1-on-1 coaching begins with a
-        complimentary call, where we'll discuss your goals and lay out a roadmap
-        for your success.
+        We start with a free 30-minute call. We'll talk about your goals and
+        your routine, and I'll explain how coaching works. Together, we'll see
+        if it feels right. No pressure to decide.
       </p>
       <Link
         className={buttonVariants({ elevation: "raised", size: "lg" })}

@@ -9,9 +9,8 @@ export type RegularPricingSignupResult =
   { status: "registered" } | { status: "already_registered" };
 
 export interface WaitlistEntriesPort {
-  countReducedPricingSignupsCreatedBefore(options: {
+  countReducedPricingSignups(options: {
     campaignSlug: string;
-    createdBefore: Date;
   }): Promise<number>;
   registerReducedPricingSignup(options: {
     consentVersions: WaitlistConsentVersions;

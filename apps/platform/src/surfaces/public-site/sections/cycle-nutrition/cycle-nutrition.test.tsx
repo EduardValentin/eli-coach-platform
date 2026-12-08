@@ -36,8 +36,8 @@ describe("PublicCycleNutrition", () => {
     });
 
     expect(
-      within(section).getByText("Nutrition that fits the picture"),
-    ).toBeInTheDocument();
+      within(section).queryByText("Nutrition that fits the picture"),
+    ).not.toBeInTheDocument();
     expect(
       within(section).getByRole("heading", {
         level: 2,
@@ -46,9 +46,20 @@ describe("PublicCycleNutrition", () => {
     ).toBeInTheDocument();
     expect(
       within(section).getByText(
-        "Your menstrual cycle can influence your energy, appetite, training, and recovery. Your nutrition plan takes that into account, so you feel supported without having to overthink it.",
+        "Your menstrual cycle can influence your energy, appetite, training, and recovery. Your training and nutrition plans take that into account, so you feel supported without having to overthink it.",
       ),
     ).toBeInTheDocument();
+    expect(
+      within(section).getByText(
+        (_, element) =>
+          element?.tagName === "P" &&
+          element.textContent ===
+            "No active cycle? Your plan is just as personal.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(/Your nutrition plan takes that into account/),
+    ).not.toBeInTheDocument();
     expect(
       within(section).queryByText(
         "Your plan handles this for you. You don’t have to remember any of it.",
@@ -57,10 +68,31 @@ describe("PublicCycleNutrition", () => {
     expect(within(section).getByText("DAY 25")).toBeInTheDocument();
     expect(within(section).getByText("Luteal")).toBeInTheDocument();
     expect(
-      within(section).getByText(
-        "Complex carbs, protein-rich meals and root vegetables.",
-      ),
+      within(section).getByText("Complex carbs and protein."),
     ).toBeInTheDocument();
+    expect(
+      within(section).getByText("Steadier, lighter training."),
+    ).toBeInTheDocument();
+  });
+
+  it("renders the no-active-cycle line as one bold label followed by muted text", () => {
+    // arrange
+    // act
+    renderCycleNutrition();
+
+    // assert
+    const section = screen.getByRole("region", {
+      name: "Your cycle is part of the plan.",
+    });
+    const line = within(section).getByText(
+      (_, element) =>
+        element?.tagName === "P" &&
+        element.textContent ===
+          "No active cycle? Your plan is just as personal.",
+    );
+
+    expect(line.children).toHaveLength(1);
+    expect(line.children[0]).toHaveTextContent("No active cycle?");
   });
 
   it("renders exactly one section heading and no page-level heading", () => {
@@ -90,5 +122,11 @@ describe("PublicCycleNutrition", () => {
 
     expect(within(section).getByText("DAY 25")).toBeInTheDocument();
     expect(within(section).getByText("Luteal")).toBeInTheDocument();
+    expect(
+      within(section).getByText("Complex carbs and protein."),
+    ).toBeInTheDocument();
+    expect(
+      within(section).getByText("Steadier, lighter training."),
+    ).toBeInTheDocument();
   });
 });

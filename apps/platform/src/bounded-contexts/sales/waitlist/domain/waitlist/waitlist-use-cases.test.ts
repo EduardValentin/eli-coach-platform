@@ -23,7 +23,6 @@ const consentVersions = {
   privacyPolicyVersion: "privacy-policy-test-v1",
   marketingConsentVersion: "marketing-consent-test-v1",
 } satisfies WaitlistConsentVersions;
-const fixedClock = { now: () => new Date("2026-07-30T12:00:00.000Z") };
 
 function createWaitlistIncidents() {
   return {
@@ -48,7 +47,7 @@ function createWaitlistEntries(
   waitlistEntriesPort?: Partial<WaitlistEntriesPort>,
 ): WaitlistEntriesPort {
   return {
-    countReducedPricingSignupsCreatedBefore: vi.fn().mockResolvedValue(0),
+    countReducedPricingSignups: vi.fn().mockResolvedValue(0),
     registerReducedPricingSignup: vi.fn().mockResolvedValue({
       status: "registered",
     }),
@@ -87,12 +86,11 @@ describe("GetWaitlistUseCase", () => {
   it("returns the persisted mode independently of availability", async () => {
     // arrange
     const getWaitlistUseCase = new GetWaitlistUseCase({
-      clockPort: fixedClock,
       waitlistModePort: disabledWaitlistMode(),
       waitlistIncidentsPort: createWaitlistIncidents(),
       waitlist: createWaitlist(),
       waitlistEntriesPort: createWaitlistEntries({
-        countReducedPricingSignupsCreatedBefore: vi.fn().mockResolvedValue(0),
+        countReducedPricingSignups: vi.fn().mockResolvedValue(0),
       }),
     });
 
@@ -104,13 +102,13 @@ describe("GetWaitlistUseCase", () => {
       enabled: false,
       offer: activeOffer,
       availability: "available",
+      reducedPricingPlaces: { remaining: 10, total: 10 },
     });
   });
 
   it("uses safe waitlist mode without availability when feature flags are unreachable", async () => {
     // arrange
     const getWaitlistUseCase = new GetWaitlistUseCase({
-      clockPort: fixedClock,
       waitlistModePort: {
         isEnabled: vi.fn().mockRejectedValue(new Error("database unavailable")),
       },
@@ -127,6 +125,7 @@ describe("GetWaitlistUseCase", () => {
       enabled: true,
       offer: activeOffer,
       availability: null,
+      reducedPricingPlaces: null,
     });
   });
 
@@ -134,7 +133,6 @@ describe("GetWaitlistUseCase", () => {
     // arrange
     const incidents = createWaitlistIncidents();
     const getWaitlistUseCase = new GetWaitlistUseCase({
-      clockPort: fixedClock,
       waitlistModePort: {
         isEnabled: vi.fn().mockRejectedValue(new Error("database unavailable")),
       },
@@ -154,7 +152,6 @@ describe("GetWaitlistUseCase", () => {
     // arrange
     const incidents = createWaitlistIncidents();
     const getWaitlistUseCase = new GetWaitlistUseCase({
-      clockPort: fixedClock,
       waitlistModePort: enabledWaitlistMode(),
       waitlistIncidentsPort: incidents,
       waitlist: createWaitlist(),
@@ -168,13 +165,40 @@ describe("GetWaitlistUseCase", () => {
     expect(incidents.waitlistModeReadFailed).not.toHaveBeenCalled();
   });
 
-  it("returns the delayed available waitlist snapshot", async () => {
+  it.each([
+    [7, "available", 3],
+    [8, "limited", 2],
+    [10, "closed", 0],
+  ] as const)(
+    "derives availability and places from one count of %i reduced signups",
+    async (count, availability, remaining) => {
+      // arrange
+      const getWaitlistUseCase = new GetWaitlistUseCase({
+        waitlistModePort: enabledWaitlistMode(),
+        waitlistIncidentsPort: createWaitlistIncidents(),
+        waitlist: createWaitlist(),
+        waitlistEntriesPort: createWaitlistEntries({
+          countReducedPricingSignups: vi.fn().mockResolvedValue(count),
+        }),
+      });
+
+      // act
+      const waitlist = await getWaitlistUseCase.execute();
+
+      // assert
+      expect(waitlist).toEqual({
+        enabled: true,
+        offer: activeOffer,
+        availability,
+        reducedPricingPlaces: { remaining, total: 10 },
+      });
+    },
+  );
+
+  it("counts the reduced signups of the active campaign only", async () => {
     // arrange
-    const waitlistEntriesPort = createWaitlistEntries({
-      countReducedPricingSignupsCreatedBefore: vi.fn().mockResolvedValue(7),
-    });
+    const waitlistEntriesPort = createWaitlistEntries();
     const getWaitlistUseCase = new GetWaitlistUseCase({
-      clockPort: { now: () => new Date("2026-07-26T10:12:00.000Z") },
       waitlistModePort: enabledWaitlistMode(),
       waitlistIncidentsPort: createWaitlistIncidents(),
       waitlist: createWaitlist(),
@@ -182,77 +206,24 @@ describe("GetWaitlistUseCase", () => {
     });
 
     // act
-    const waitlist = await getWaitlistUseCase.execute();
+    await getWaitlistUseCase.execute();
 
     // assert
-    expect(waitlist).toEqual({
-      enabled: true,
-      offer: activeOffer,
-      availability: "available",
-    });
-    expect(
-      waitlistEntriesPort.countReducedPricingSignupsCreatedBefore,
-    ).toHaveBeenCalledWith({
-      campaignSlug: activeOffer.campaignSlug,
-      createdBefore: new Date("2026-07-26T10:00:00.000Z"),
-    });
+    expect(waitlistEntriesPort.countReducedPricingSignups).toHaveBeenCalledWith(
+      {
+        campaignSlug: activeOffer.campaignSlug,
+      },
+    );
   });
 
-  it("returns the delayed limited waitlist snapshot", async () => {
+  it("returns neither availability nor places when the count fails", async () => {
     // arrange
     const getWaitlistUseCase = new GetWaitlistUseCase({
-      clockPort: fixedClock,
-      waitlistModePort: enabledWaitlistMode(),
-      waitlistIncidentsPort: createWaitlistIncidents(),
-      waitlist: createWaitlist(),
-      waitlistEntriesPort: createWaitlistEntries({
-        countReducedPricingSignupsCreatedBefore: vi.fn().mockResolvedValue(8),
-      }),
-    });
-
-    // act
-    const waitlist = await getWaitlistUseCase.execute();
-
-    // assert
-    expect(waitlist).toEqual({
-      enabled: true,
-      offer: activeOffer,
-      availability: "limited",
-    });
-  });
-
-  it("returns the delayed closed waitlist snapshot when persisted mode is disabled", async () => {
-    // arrange
-    const getWaitlistUseCase = new GetWaitlistUseCase({
-      clockPort: fixedClock,
       waitlistModePort: disabledWaitlistMode(),
       waitlistIncidentsPort: createWaitlistIncidents(),
       waitlist: createWaitlist(),
       waitlistEntriesPort: createWaitlistEntries({
-        countReducedPricingSignupsCreatedBefore: vi.fn().mockResolvedValue(10),
-      }),
-    });
-
-    // act
-    const waitlist = await getWaitlistUseCase.execute();
-
-    // assert
-    expect(waitlist).toEqual({
-      enabled: false,
-      offer: activeOffer,
-      availability: "closed",
-    });
-  });
-
-  it("retains the persisted mode when delayed availability is unreachable", async () => {
-    // arrange
-    const getWaitlistUseCase = new GetWaitlistUseCase({
-      clockPort: fixedClock,
-      waitlistModePort: disabledWaitlistMode(),
-      waitlistIncidentsPort: createWaitlistIncidents(),
-      waitlist: createWaitlist(),
-      waitlistEntriesPort: createWaitlistEntries({
-        countReducedPricingSignupsCreatedBefore: vi
+        countReducedPricingSignups: vi
           .fn()
           .mockRejectedValue(new Error("database unavailable")),
       }),
@@ -266,6 +237,7 @@ describe("GetWaitlistUseCase", () => {
       enabled: false,
       offer: activeOffer,
       availability: null,
+      reducedPricingPlaces: null,
     });
   });
 });

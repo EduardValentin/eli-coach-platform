@@ -324,15 +324,16 @@ describe("privacy policy content", () => {
     const expectedVersion = "1.1";
 
     // act
-    const noticeParts = [
-      WAITLIST_MARKETING_CONSENT.beforePrivacyEmail,
-      WAITLIST_MARKETING_CONSENT.betweenPrivacyEmailAndPolicyLink,
+    const noticeText = [
+      WAITLIST_MARKETING_CONSENT.beforePrivacyPolicyLink,
       WAITLIST_MARKETING_CONSENT.privacyPolicyLinkLabel,
       WAITLIST_MARKETING_CONSENT.afterPrivacyPolicyLink,
-    ];
+    ].join("");
 
     // assert
     expect(WAITLIST_MARKETING_CONSENT_VERSION).toBe(expectedVersion);
-    expect(noticeParts.every((part) => part.trim().length > 0)).toBe(true);
+    expect(noticeText).toBe(
+      "By joining, you agree to the Evoa Privacy Policy.",
+    );
   });
 });

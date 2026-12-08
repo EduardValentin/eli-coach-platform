@@ -25,6 +25,7 @@ const twMerge = extendTailwindMerge({
         'value-lg',
         'public-my-method-figure-heading',
         'public-cycle-phase',
+        'public-workout-note',
         'phone-caption',
         'phone-title',
         'phone-value',

@@ -20,7 +20,6 @@ type WaitlistEmailFormProps = {
 };
 
 const CONTACT_EMAIL = 'contact@evoa.fit';
-const EVOA_FITNESS_PRIVACY_EMAIL = 'privacy@evoa.fit';
 
 function ErrorContent({ error }: { error: WaitlistError }) {
   if (error.code === 'SERVER_ERROR') {
@@ -156,22 +155,14 @@ export function WaitlistEmailForm({
             className="flex flex-col gap-3"
           >
             <p
-              className={cn('text-sm leading-snug', {
+              className={cn('text-balance text-sm leading-snug', {
                 'text-surface-inverted-foreground/70': isDark,
-                'text-copy-muted': !isDark,
+                'text-text-secondary': !isDark,
               })}
             >
-              By joining, you agree to Evoa Fitness emails about coaching,
-              content and offers. Opt out anytime at{' '}
-              <a
-                className="font-medium underline underline-offset-2 hover:no-underline"
-                href={`mailto:${EVOA_FITNESS_PRIVACY_EMAIL}`}
-              >
-                {EVOA_FITNESS_PRIVACY_EMAIL}
-              </a>
-              .{' '}
+              By joining, you agree to the Evoa{' '}
               <Link
-                className="font-medium underline underline-offset-2 hover:no-underline"
+                className="py-1 font-medium underline underline-offset-2 hover:no-underline"
                 to="/privacy"
               >
                 Privacy Policy

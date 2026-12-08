@@ -4,12 +4,20 @@ import { cn } from "../lib/cn";
 
 type PhoneFrameProps = React.ComponentPropsWithoutRef<"div"> & {
   statusBarVariant?: "dark" | "light";
+  clock?: "shown" | "hidden";
   time?: string;
 };
 
 export const PhoneFrame = React.forwardRef<HTMLDivElement, PhoneFrameProps>(
   (
-    { children, className, statusBarVariant = "dark", time = "9:41", ...props },
+    {
+      children,
+      className,
+      clock = "shown",
+      statusBarVariant = "dark",
+      time = "9:41",
+      ...props
+    },
     ref,
   ) => {
     const statusVariantClassName =
@@ -33,7 +41,7 @@ export const PhoneFrame = React.forwardRef<HTMLDivElement, PhoneFrameProps>(
           aria-hidden="true"
           className={cn("ui-phone-frame__status-bar", statusVariantClassName)}
         >
-          <span>{time}</span>
+          {clock === "shown" ? <span>{time}</span> : null}
           <span className="ui-phone-frame__status-dots">
             <span
               className="ui-phone-frame__status-dot"

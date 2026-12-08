@@ -11,6 +11,7 @@ import {
   HERO_LANDSCAPE_POSTER,
   HERO_PORTRAIT_POSTER,
 } from "~/surfaces/public-site/sections/hero/hero-media";
+import { PublicNutrition } from "~/surfaces/public-site/sections/nutrition/nutrition";
 import { PublicMyMethod } from "~/surfaces/public-site/sections/my-method/my-method";
 import { PublicPlatform } from "~/surfaces/public-site/sections/platform/platform";
 import { PublicWorkouts } from "~/surfaces/public-site/sections/workouts/workouts";
@@ -40,10 +41,11 @@ export default function HomeRoute() {
   return (
     <>
       <PublicHero botDetection={botDetection} waitlist={waitlist} />
-      <PublicAbout waitlist={waitlist} />
       <PublicPlatform />
       <PublicWorkouts />
+      <PublicNutrition />
       <PublicCycleNutrition />
+      <PublicAbout waitlist={waitlist} />
       <PublicMyMethod />
     </>
   );

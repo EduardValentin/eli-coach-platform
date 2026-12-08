@@ -1,4 +1,7 @@
-import type { WaitlistSnapshot } from "~/bounded-contexts/sales/waitlist/domain/waitlist";
+import type {
+  WaitlistReducedPricingPlaces,
+  WaitlistSnapshot,
+} from "~/bounded-contexts/sales/waitlist/domain/waitlist";
 
 type WaitlistMode = "closed" | "disabled" | "limited" | "open" | "unavailable";
 
@@ -9,6 +12,7 @@ export type WaitlistPresentation = {
   isClosed: boolean;
   isUnavailable: boolean;
   mode: WaitlistMode;
+  reducedPricingPlaces: WaitlistReducedPricingPlaces | null;
   showsAuthControls: boolean;
   showsBundleOffer: boolean;
 };
@@ -30,6 +34,9 @@ export function presentWaitlist(
     isClosed: mode === "closed",
     isUnavailable: mode === "unavailable",
     mode,
+    reducedPricingPlaces: showsBundleOffer
+      ? waitlist.reducedPricingPlaces
+      : null,
     showsAuthControls: !waitlist.enabled,
     showsBundleOffer,
   };

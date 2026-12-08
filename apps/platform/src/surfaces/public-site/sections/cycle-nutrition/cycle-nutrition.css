@@ -13,13 +13,35 @@
   }
 
   .ui-public-cycle-nutrition-center {
-    height: 62%;
-    width: 62%;
+    height: 70%;
+    padding: 1rem;
+    width: 70%;
   }
 
   .ui-public-cycle-nutrition-cue {
     font-size: 0.8125rem;
-    max-width: 13.75rem;
+    max-width: 9rem;
+    text-wrap: balance;
+  }
+
+  @media (min-width: 390px) {
+    .ui-public-cycle-nutrition-cue {
+      max-width: none;
+    }
+  }
+
+  @media (min-width: 48rem) {
+    .ui-public-cycle-nutrition-center {
+      height: 62%;
+      padding: 2rem;
+      width: 62%;
+    }
+
+    .ui-public-cycle-nutrition-cue {
+      font-size: 0.875rem;
+      max-width: 13.75rem;
+      text-wrap: wrap;
+    }
   }
 
   .ui-public-cycle-nutrition-wheel {

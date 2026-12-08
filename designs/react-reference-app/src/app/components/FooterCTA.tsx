@@ -84,7 +84,7 @@ export function FooterCTA() {
                 Not ready for 1-on-1 coaching?
               </h2>
               <p className="text-lg text-copy-muted mb-10 max-w-xl mx-auto">
-                That's okay. Start feeling better today — free workout challenges, recipes, and e-books, no card needed.
+                That's okay. Start with my free guides: workouts, habit tips, and simple nutrition advice, no card needed.
               </p>
               <motion.div
                 initial={{ opacity: 0, y: 20 }}

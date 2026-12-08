@@ -11,6 +11,8 @@ import {
   type PrototypeMode,
   type PrototypeSession,
   type PrototypeWaitlistAvailability,
+  PROTOTYPE_REDUCED_PRICING_PLACES_TOTAL,
+  reducedPricingPlacesRemainingFor,
 } from '../context/AppContext';
 import type { PrototypeStoreCheckoutOutcome } from '../services/storeAcquisitionService';
 import {
@@ -123,6 +125,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from './ui/select';
+
+const REDUCED_PRICING_PLACES_REMAINING_OPTIONS = Array.from(
+  { length: PROTOTYPE_REDUCED_PRICING_PLACES_TOTAL },
+  (_, index) => PROTOTYPE_REDUCED_PRICING_PLACES_TOTAL - index,
+);
 
 function parseWaitlistAvailabilityControl(
   value: string,
@@ -996,8 +1003,9 @@ export function DevToggle() {
                       value={appState.waitlistAvailability ?? 'unavailable'}
                       onValueChange={(value) =>
                         setAppState({
-                          waitlistAvailability:
+                          waitlistReducedPricingPlacesRemaining: reducedPricingPlacesRemainingFor(
                             parseWaitlistAvailabilityControl(value),
+                          ),
                         })
                       }
                     >
@@ -1016,6 +1024,39 @@ export function DevToggle() {
                     </Select>
                   </div>
                 )}
+
+                {appState.isWaitlistMode &&
+                  appState.waitlistReducedPricingPlacesRemaining !== null &&
+                  appState.waitlistReducedPricingPlacesRemaining > 0 && (
+                    <div className="space-y-2">
+                      <Label
+                        htmlFor="dev-waitlist-spots-left"
+                        className="text-xs font-semibold text-copy-muted uppercase tracking-wider"
+                      >
+                        Spots left
+                      </Label>
+                      <Select
+                        value={String(appState.waitlistReducedPricingPlacesRemaining)}
+                        onValueChange={(value) =>
+                          setAppState({ waitlistReducedPricingPlacesRemaining: Number(value) })
+                        }
+                      >
+                        <SelectTrigger
+                          id="dev-waitlist-spots-left"
+                          className="w-full"
+                        >
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent className={SELECT_CONTENT_CLASS}>
+                          {REDUCED_PRICING_PLACES_REMAINING_OPTIONS.map((placesRemaining) => (
+                            <SelectItem key={placesRemaining} value={String(placesRemaining)}>
+                              {placesRemaining} of {PROTOTYPE_REDUCED_PRICING_PLACES_TOTAL}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  )}
               </TabsContent>
 
               {isPostMvp && (

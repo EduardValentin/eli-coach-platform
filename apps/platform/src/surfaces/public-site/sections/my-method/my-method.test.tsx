@@ -35,7 +35,7 @@ describe("PublicMyMethod", () => {
       name: "Why progress is easier with support.",
     });
 
-    expect(within(section).getByText("My method")).toBeInTheDocument();
+    expect(within(section).queryByText("My method")).not.toBeInTheDocument();
     expect(
       within(section).getByRole("heading", {
         level: 2,
@@ -82,12 +82,12 @@ describe("PublicMyMethod", () => {
     const figure = screen.getByRole("figure");
 
     expect(
-      within(figure).getByText("Progress, side by side"),
-    ).toBeInTheDocument();
+      within(figure).queryByText("Progress, side by side"),
+    ).not.toBeInTheDocument();
     expect(
       within(figure).getByRole("heading", {
         level: 3,
-        name: "Faster results, fewer plateaus.",
+        name: "Less guesswork, more progress.",
       }),
     ).toBeInTheDocument();
     expect(
@@ -100,6 +100,21 @@ describe("PublicMyMethod", () => {
     expect(within(figure).getByText("Month 1")).toBeInTheDocument();
     expect(within(figure).getByText("Month 6")).toBeInTheDocument();
     expect(figure.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+  });
+
+  it("names the graph figure by its heading and describes it by its summary", () => {
+    // arrange
+    // act
+    renderMyMethod();
+
+    // assert
+    const figure = screen.getByRole("figure", {
+      name: "Less guesswork, more progress.",
+    });
+
+    expect(figure).toHaveAccessibleDescription(
+      expect.stringMatching(/^A line graph comparing two progress curves/),
+    );
   });
 
   it("uses reduced-motion preference without removing the graph content", () => {

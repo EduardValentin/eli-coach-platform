@@ -181,6 +181,7 @@
   --font-size-micro: 0.625rem;
   --font-size-label: 0.75rem;
   --font-size-public-cycle-phase: 2.75rem;
+  --font-size-public-workout-note: 1.0625rem;
   --font-size-public-footer-cta-heading-sm: 1.875rem;
   --font-size-public-footer-cta-heading-md: 2.25rem;
   --font-size-phone-caption: 0.5625rem;
@@ -188,6 +189,7 @@
   --font-size-phone-value: 1.5rem;
   --line-height-display-snug: 1.1;
   --line-height-public-my-method-figure-heading: 1.75rem;
+  --line-height-public-workout-note: 1.45;
   --line-height-public-footer-cta-heading-sm: 2.25rem;
   --line-height-public-footer-cta-heading-md: 2.5rem;
   /* Reading-panel border, introduced for the legal document pages */
@@ -499,6 +501,8 @@
   --text-label--letter-spacing: var(--tracking-label);
   --text-label--font-weight: var(--font-weight-semibold);
   --text-public-cycle-phase: var(--font-size-public-cycle-phase);
+  --text-public-workout-note: var(--font-size-public-workout-note);
+  --text-public-workout-note--line-height: var(--line-height-public-workout-note);
   --text-public-footer-cta-heading-sm: var(--font-size-public-footer-cta-heading-sm);
   --text-public-footer-cta-heading-sm--line-height: var(--line-height-public-footer-cta-heading-sm);
   --text-public-footer-cta-heading-sm--font-weight: var(--font-weight-medium);

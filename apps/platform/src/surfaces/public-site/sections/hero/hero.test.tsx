@@ -51,6 +51,15 @@ function renderHero(
 ) {
   const waitlistPresentation = presentWaitlist({
     ...waitlist,
+    reducedPricingPlaces:
+      waitlist.availability === null
+        ? null
+        : {
+            remaining: { available: 10, closed: 0, limited: 2 }[
+              waitlist.availability
+            ],
+            total: 10,
+          },
     offer: activeOffer,
   });
   const router = createMemoryRouter(

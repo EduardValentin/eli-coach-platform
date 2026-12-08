@@ -437,3 +437,52 @@ describe('DevToggle draft saves', () => {
     );
   });
 });
+
+describe('DevToggle waitlist spots left', () => {
+  it('keeps the chosen spots left in the address so the state can be shared', async () => {
+    // arrange
+    const user = userEvent.setup();
+    renderDevToggle('?waitlist=1');
+    await openDevSettings();
+    await user.click(screen.getByRole('tab', { name: 'Waitlist' }));
+    await user.click(screen.getByRole('combobox', { name: 'Spots left' }));
+
+    // act
+    await user.click(screen.getByRole('option', { name: '3 of 10' }));
+
+    // assert
+    expect(screen.getByRole('combobox', { name: 'Spots left' })).toHaveTextContent('3 of 10');
+    expect(screen.getByRole('combobox', { name: 'Availability' })).toHaveTextContent('Available');
+    expect(new URLSearchParams(window.location.search).get('places')).toBe('3');
+  });
+
+  it('shows limited availability when two or fewer spots are left', async () => {
+    // arrange
+    const user = userEvent.setup();
+    renderDevToggle('?waitlist=1&places=1');
+    await openDevSettings();
+
+    // act
+    await user.click(screen.getByRole('tab', { name: 'Waitlist' }));
+
+    // assert
+    expect(screen.getByRole('combobox', { name: 'Spots left' })).toHaveTextContent('1 of 10');
+    expect(screen.getByRole('combobox', { name: 'Availability' })).toHaveTextContent('Limited');
+  });
+
+  it('hides the spots left once the reduced-price spots are closed', async () => {
+    // arrange
+    const user = userEvent.setup();
+    renderDevToggle('?waitlist=1');
+    await openDevSettings();
+    await user.click(screen.getByRole('tab', { name: 'Waitlist' }));
+    await user.click(screen.getByRole('combobox', { name: 'Availability' }));
+
+    // act
+    await user.click(screen.getByRole('option', { name: 'Closed' }));
+
+    // assert
+    expect(screen.queryByRole('combobox', { name: 'Spots left' })).not.toBeInTheDocument();
+    expect(new URLSearchParams(window.location.search).get('availability')).toBe('closed');
+  });
+});

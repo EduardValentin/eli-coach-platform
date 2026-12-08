@@ -1,7 +1,4 @@
-import {
-  ELI_COACH_CONTACT_EMAIL,
-  EVOA_FITNESS_PRIVACY_EMAIL,
-} from "~/shared/brand";
+import { ELI_COACH_CONTACT_EMAIL } from "~/shared/brand";
 import { WAITLIST_MARKETING_CONSENT } from "~/bounded-contexts/legal/public";
 import type { WaitlistPresentation } from "~/bounded-contexts/sales/waitlist/ui/shared/waitlist-presentation";
 import { cn } from "~/shared/design-system/lib";
@@ -40,7 +37,7 @@ type WaitlistFormVariant = "dark" | "light";
 const emailFieldClassName =
   "h-14 w-full rounded-full border px-[min(1.5rem,24px)] text-base outline-none transition-all placeholder:text-[length:min(1rem,8.5vw)]";
 const consentLinkClassName =
-  "font-medium underline underline-offset-2 hover:no-underline";
+  "py-1 font-medium underline underline-offset-2 hover:no-underline";
 
 export function WaitlistEmailForm(props: WaitlistEmailFormProps) {
   const { botDetection, mode, variant } = props;
@@ -174,19 +171,12 @@ function WaitlistJoinedMessage(props: { variant: WaitlistFormVariant }) {
 function WaitlistConsentNotice(props: { variant: WaitlistFormVariant }) {
   return (
     <p
-      className={cn("text-sm leading-snug", {
+      className={cn("text-balance text-sm leading-snug", {
         "text-text-inverted/70": props.variant === "dark",
-        "text-copy-muted": props.variant === "light",
+        "text-text-secondary": props.variant === "light",
       })}
     >
-      {WAITLIST_MARKETING_CONSENT.beforePrivacyEmail.trimEnd()}{" "}
-      <a
-        className={consentLinkClassName}
-        href={`mailto:${EVOA_FITNESS_PRIVACY_EMAIL}`}
-      >
-        {EVOA_FITNESS_PRIVACY_EMAIL}
-      </a>
-      {WAITLIST_MARKETING_CONSENT.betweenPrivacyEmailAndPolicyLink.trimEnd()}{" "}
+      {WAITLIST_MARKETING_CONSENT.beforePrivacyPolicyLink}
       <Link className={consentLinkClassName} reloadDocument to="/privacy">
         {WAITLIST_MARKETING_CONSENT.privacyPolicyLinkLabel}
       </Link>

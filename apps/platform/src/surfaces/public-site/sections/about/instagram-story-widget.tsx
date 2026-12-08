@@ -204,6 +204,7 @@ export function InstagramStoryWidget() {
 
   return (
     <PhoneFrame
+      clock="hidden"
       aria-label="Instagram story preview"
       className="mx-auto aspect-[9/16] w-full max-w-[280px] shrink-0 lg:mx-0 lg:max-w-[340px]"
       data-parity-root="InstagramWidget"
@@ -283,7 +284,7 @@ export function InstagramStoryWidget() {
             rel="noopener noreferrer"
             target="_blank"
           >
-            eli.fitness
+            elilungu_
           </a>
           <span className="ml-1 text-xs text-text-inverted">4h</span>
         </div>

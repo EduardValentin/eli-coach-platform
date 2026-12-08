@@ -15,11 +15,17 @@ const scenarios = [
       isClosed: false,
       isUnavailable: false,
       mode: "disabled",
+      reducedPricingPlaces: null,
       showsAuthControls: true,
       showsBundleOffer: false,
     },
     name: "disabled",
-    waitlist: { availability: null, enabled: false, offer: activeOffer },
+    waitlist: {
+      availability: "available",
+      enabled: false,
+      offer: activeOffer,
+      reducedPricingPlaces: { remaining: 10, total: 10 },
+    },
   },
   {
     expected: {
@@ -30,11 +36,17 @@ const scenarios = [
       isClosed: false,
       isUnavailable: false,
       mode: "open",
+      reducedPricingPlaces: { remaining: 3, total: 10 },
       showsAuthControls: false,
       showsBundleOffer: true,
     },
     name: "open",
-    waitlist: { availability: "available", enabled: true, offer: activeOffer },
+    waitlist: {
+      availability: "available",
+      enabled: true,
+      offer: activeOffer,
+      reducedPricingPlaces: { remaining: 3, total: 10 },
+    },
   },
   {
     expected: {
@@ -42,11 +54,17 @@ const scenarios = [
       isClosed: false,
       isUnavailable: false,
       mode: "limited",
+      reducedPricingPlaces: { remaining: 1, total: 10 },
       showsAuthControls: false,
       showsBundleOffer: true,
     },
     name: "limited",
-    waitlist: { availability: "limited", enabled: true, offer: activeOffer },
+    waitlist: {
+      availability: "limited",
+      enabled: true,
+      offer: activeOffer,
+      reducedPricingPlaces: { remaining: 1, total: 10 },
+    },
   },
   {
     expected: {
@@ -57,11 +75,17 @@ const scenarios = [
       isClosed: true,
       isUnavailable: false,
       mode: "closed",
+      reducedPricingPlaces: null,
       showsAuthControls: false,
       showsBundleOffer: false,
     },
     name: "closed",
-    waitlist: { availability: "closed", enabled: true, offer: activeOffer },
+    waitlist: {
+      availability: "closed",
+      enabled: true,
+      offer: activeOffer,
+      reducedPricingPlaces: { remaining: 0, total: 10 },
+    },
   },
   {
     expected: {
@@ -69,11 +93,17 @@ const scenarios = [
       isClosed: false,
       isUnavailable: true,
       mode: "unavailable",
+      reducedPricingPlaces: null,
       showsAuthControls: false,
       showsBundleOffer: false,
     },
     name: "unavailable",
-    waitlist: { availability: null, enabled: true, offer: activeOffer },
+    waitlist: {
+      availability: null,
+      enabled: true,
+      offer: activeOffer,
+      reducedPricingPlaces: null,
+    },
   },
 ] as const satisfies readonly {
   expected: unknown;

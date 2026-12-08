@@ -145,30 +145,33 @@ async function typeEmailAndSubmit() {
 }
 
 describe("WaitlistEmailForm", () => {
-  it("places named consent links before the form controls without requiring a checkbox", () => {
+  it("shows one consent sentence whose only link is Privacy Policy, before the email field", () => {
     // arrange
-    // act
     renderForm();
     const form = getWaitlistForm();
-    const consentLinks = within(form).getAllByRole("link", { name: /\S/ });
-    const notice = consentLinks[0]?.closest("p");
+
+    // act
+    const links = within(form).getAllByRole("link", { name: /\S/ });
+    const notice = screen
+      .getByRole("link", { name: "Privacy Policy" })
+      .closest("p");
     const emailInput = getEmailInput();
-    const submitButton = getSubmitButton();
 
     // assert
-    expect(notice).toBeInTheDocument();
-    expect(consentLinks[1]?.closest("p")).toBe(notice);
-    expect(consentLinks.map((link) => link.getAttribute("href"))).toEqual([
-      "mailto:privacy@evoa.fit",
+    expect(links.map((link) => link.getAttribute("href"))).toEqual([
       "/privacy",
     ]);
+    expect(links[0]).toHaveTextContent("Privacy Policy");
+    if (!notice) {
+      throw new Error("Expected the consent link to sit in a paragraph.");
+    }
+    expect(notice.textContent).toBe(
+      "By joining, you agree to the Evoa Privacy Policy.",
+    );
+    expect(notice.compareDocumentPosition(emailInput)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
-    expect(notice?.compareDocumentPosition(emailInput)).toBe(
-      Node.DOCUMENT_POSITION_FOLLOWING,
-    );
-    expect(notice?.compareDocumentPosition(submitButton)).toBe(
-      Node.DOCUMENT_POSITION_FOLLOWING,
-    );
   });
 
   it("leaves consent privacy navigation to the browser", async () => {

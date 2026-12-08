@@ -58,6 +58,7 @@ describe("TermsRoute UI integration", () => {
     // arrange
     const waitlist = {
       availability: "available",
+      reducedPricingPlaces: { remaining: 10, total: 10 },
       enabled: true,
       offer: activeOffer,
     } as const;
@@ -111,6 +112,7 @@ describe("TermsRoute UI integration", () => {
     // arrange
     const waitlist = {
       availability: null,
+      reducedPricingPlaces: null,
       enabled: true,
       offer: activeOffer,
     } as const;

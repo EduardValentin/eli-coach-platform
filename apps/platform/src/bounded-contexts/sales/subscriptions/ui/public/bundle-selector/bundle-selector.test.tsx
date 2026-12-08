@@ -50,12 +50,34 @@ describe("BundleSelector", () => {
     ).toBeInTheDocument();
     expect(screen.getAllByRole("listitem")).toHaveLength(6);
     expect(
-      screen.getByText("2 live training sessions per month"),
+      screen.getByText(
+        "2 live online sessions per month to train together and practice technique.",
+      ),
     ).toBeInTheDocument();
     expect(screen.queryByRole("radio")).not.toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "Continue to Checkout" }),
     ).not.toBeInTheDocument();
+  });
+
+  it("lists the six plan inclusions in order", () => {
+    // arrange
+    const cards = cardsFor("regular");
+
+    // act
+    render(<BundleSelector cards={cards} mode="public" />);
+
+    // assert
+    expect(
+      screen.getAllByRole("listitem").map((item) => item.textContent),
+    ).toEqual([
+      "Personalized workout and nutrition program, reviewed every two weeks and updated when you need it.",
+      "2 live online sessions per month to train together and practice technique.",
+      "Weekly check-ins.",
+      "Messaging support between check-ins.",
+      "Video form review and feedback between sessions.",
+      "Access to the private community.",
+    ]);
   });
 
   it("shows normal popularity and savings badges", () => {
@@ -72,9 +94,29 @@ describe("BundleSelector", () => {
     expect(
       screen.getByLabelText("3 Months monthly price €149"),
     ).toBeInTheDocument();
+    expect(screen.queryByText(/^Waitlist pricing/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/spots left/)).not.toBeInTheDocument();
+  });
+
+  it("names the reduced pricing places and how many remain under waitlist pricing", () => {
+    // arrange
+    const cards = cardsFor("reduced");
+
+    // act
+    render(
+      <BundleSelector
+        cards={cards}
+        mode="public"
+        pricing="waitlist"
+        reducedPricingPlaces={{ remaining: 3, total: 10 }}
+      />,
+    );
+
+    // assert
     expect(
-      screen.queryByText("Waitlist pricing — reserved for early signups"),
-    ).not.toBeInTheDocument();
+      screen.getByText("Waitlist pricing — only 10 spots at these prices"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("3 of 10 spots left")).toBeInTheDocument();
   });
 
   it("shows all-bundle waitlist pricing in waitlist mode", () => {
@@ -82,12 +124,16 @@ describe("BundleSelector", () => {
     const cards = cardsFor("reduced");
 
     // act
-    render(<BundleSelector cards={cards} mode="public" pricing="waitlist" />);
+    render(
+      <BundleSelector
+        cards={cards}
+        mode="public"
+        pricing="waitlist"
+        reducedPricingPlaces={{ remaining: 10, total: 10 }}
+      />,
+    );
 
     // assert
-    expect(
-      screen.getByText("Waitlist pricing — reserved for early signups"),
-    ).toBeInTheDocument();
     expect(screen.queryByText("Save 6%")).not.toBeInTheDocument();
     expect(screen.getByText("Save 10%")).toBeInTheDocument();
     expect(screen.getByText("Save 14%")).toBeInTheDocument();
@@ -127,6 +173,7 @@ describe("BundleSelector", () => {
     expect(
       screen.getByText("Your reduced price — held for you"),
     ).toBeInTheDocument();
+    expect(screen.queryByText(/spots left/)).not.toBeInTheDocument();
     const group = screen.getByRole("radiogroup", {
       name: "Coaching bundle options",
     });

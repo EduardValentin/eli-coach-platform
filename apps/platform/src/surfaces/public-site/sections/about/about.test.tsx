@@ -24,6 +24,7 @@ function renderWaitlistAbout() {
           <PublicAbout
             waitlist={presentWaitlist({
               availability: "available",
+              reducedPricingPlaces: { remaining: 10, total: 10 },
               enabled: true,
               offer: activeOffer,
             })}
@@ -46,6 +47,7 @@ function renderNormalAbout() {
           <PublicAbout
             waitlist={presentWaitlist({
               availability: "available",
+              reducedPricingPlaces: { remaining: 10, total: 10 },
               enabled: false,
               offer: activeOffer,
             })}
@@ -74,6 +76,9 @@ describe("PublicAbout", () => {
     expect(
       screen.getAllByRole("heading", { level: 2, name: /\S/ }),
     ).toHaveLength(1);
+    expect(
+      screen.queryByText("Strength & nutrition for women"),
+    ).not.toBeInTheDocument();
     expect(screen.getAllByRole("img", { name: /\S/ })).toHaveLength(1);
     const credentials = screen.getByRole("list", { name: /\S/ });
 
