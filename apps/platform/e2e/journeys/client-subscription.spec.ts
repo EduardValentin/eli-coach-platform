@@ -1,8 +1,4 @@
-import {
-  COACH_NOTIFICATION_EMAIL,
-  latestEmailTo,
-} from "../support/email-capture";
-import { E2E_APP_URL } from "../support/e2e-app";
+import { latestSubjectTo } from "../support/email-capture";
 import { expect, test } from "../support/fixtures";
 import { daysAfter } from "../support/paid-clients";
 import { deliverStripeEvent } from "../support/stripe-events";
@@ -63,8 +59,8 @@ function waitingPlanLine(paidAt: Date): string {
   return `Paid ${dayOf(paidAt)} · starts when your program is delivered.`;
 }
 
-function cancelledPlanLine(paidAt: Date): string {
-  return `Paid ${dayOf(paidAt)} · cancelled ${dayOf(new Date())} · access until ${dayOf(paidThrough(paidAt))}.`;
+function cancelledPlanLine(paidAt: Date, cancelledAt: Date): string {
+  return `Paid ${dayOf(paidAt)} · cancelled ${dayOf(cancelledAt)} · access until ${dayOf(paidThrough(paidAt))}.`;
 }
 
 function fullRefundFacts(paidAt: Date): string {
@@ -75,14 +71,6 @@ function noRefundFacts(paidAt: Date): string {
   return `You won't be charged again, there is no refund for the coaching already paid, and your access stays until ${dayOf(paidThrough(paidAt))}.`;
 }
 
-async function latestCoachNotificationSubject(): Promise<string | null> {
-  try {
-    return (await latestEmailTo(COACH_NOTIFICATION_EMAIL)).subject;
-  } catch {
-    return null;
-  }
-}
-
 test(
   "a client on the waiting path cancels within her 14 days for a full refund and her portal closes",
   { tag: "@critical" },
@@ -91,9 +79,11 @@ test(
     clientEnded,
     clientPortalShell,
     clientSettings,
+    coachNotificationEmail,
     page,
     provisionSubscribedClient,
     signIn,
+    wallClock,
   }) => {
     test.setTimeout(JOURNEY_TIMEOUT_MS);
 
@@ -137,9 +127,9 @@ test(
     );
     expect(subscription.status).toBe("canceled");
     await expect
-      .poll(latestCoachNotificationSubject)
+      .poll(() => latestSubjectTo(coachNotificationEmail))
       .toBe(
-        `${client.fullName} cancelled — refund due ${REFUND_DUE} by ${utcDayMonthFormatter.format(daysAfter(new Date(), WITHDRAWAL_DAYS))}`,
+        `${client.fullName} cancelled — refund due ${REFUND_DUE} by ${utcDayMonthFormatter.format(daysAfter(wallClock.read(), WITHDRAWAL_DAYS))}`,
       );
 
     for (const path of PORTAL_PATHS) {
@@ -165,6 +155,7 @@ test(
     portalRequests,
     provisionSubscribedClient,
     signIn,
+    wallClock,
   }) => {
     test.setTimeout(JOURNEY_TIMEOUT_MS);
 
@@ -207,7 +198,7 @@ test(
     await clientSettings.expectSubscriptionHeadingFocused();
     await clientSettings.expectPlan(
       PLAN_TITLE,
-      cancelledPlanLine(client.paidAt),
+      cancelledPlanLine(client.paidAt, wallClock.read()),
     );
     await clientSettings.expectNoCancellation();
     await clientSettings.expectNoPaymentMethodRow();
@@ -268,6 +259,7 @@ test(
     page,
     provisionSubscribedClient,
     signIn,
+    wallClock,
   }) => {
     test.setTimeout(JOURNEY_TIMEOUT_MS);
 
@@ -309,7 +301,7 @@ test(
     );
     await clientSettings.expectPlan(
       PLAN_TITLE,
-      cancelledPlanLine(client.paidAt),
+      cancelledPlanLine(client.paidAt, wallClock.read()),
     );
     const subscription = await readStripeSubscription(
       client.subscription.subscriptionId,
@@ -503,6 +495,7 @@ test(
   "a client sees her card on file and changes it through Stripe",
   { tag: "@completeness" },
   async ({
+    appUrl,
     clientSettings,
     page,
     provisionSubscribedClient,
@@ -543,7 +536,7 @@ test(
       CHANGED_CARD_TEST_PAYMENT_METHOD,
     );
     const delivery = await deliverStripeEvent({
-      baseURL: E2E_APP_URL,
+      baseURL: appUrl,
       type: "payment_method.attached",
       objectId: changed.card.paymentMethodId,
       causedBy: changed.requestId,

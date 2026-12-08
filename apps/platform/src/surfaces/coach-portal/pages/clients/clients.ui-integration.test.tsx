@@ -3,6 +3,7 @@
 import "@testing-library/jest-dom/vitest";
 
 import {
+  act,
   cleanup,
   render,
   screen,
@@ -443,6 +444,129 @@ describe("the coach's clients page", () => {
   });
 });
 
+describe("the roster search box", () => {
+  it("keeps every character she types while the address is still loading and ends with the whole term in the address", async () => {
+    // arrange
+    const coachLayout = coachLayoutHeldAfterFirstLoad();
+    const { router, user } = await renderClientsRouter({
+      coachLayoutLoader: coachLayout.loader,
+    });
+
+    // act
+    await user.type(searchBox(), "studio");
+    await coachLayout.releaseInOrder();
+
+    // assert
+    expect(searchBox()).toHaveValue("studio");
+    await waitFor(() => {
+      expect(router.state.location.search).toBe("?q=studio");
+    });
+    expect(shownNames()).toEqual(["Bea Ionescu"]);
+  });
+
+  it("shows the search the address names when the roster opens", async () => {
+    // arrange, act
+    await renderClientsRouter({ url: `${COACH_CLIENTS_PATH}?q=ana` });
+
+    // assert
+    expect(searchBox()).toHaveValue("ana");
+  });
+
+  it("empties when she clears the filters after a search that finds nobody", async () => {
+    // arrange
+    const { router, user } = await renderClientsRouter();
+    await user.type(searchBox(), "zzz");
+
+    // act
+    await user.click(
+      await screen.findByRole("button", { name: "Clear filters" }),
+    );
+
+    // assert
+    await waitFor(() => {
+      expect(router.state.location.search).toBe("");
+    });
+    expect(searchBox()).toHaveValue("");
+  });
+
+  it("keeps her search in the box and the address when she sorts", async () => {
+    // arrange
+    const { router, user } = await renderClientsRouter();
+    await user.type(searchBox(), "ana");
+
+    // act
+    await user.click(
+      within(screen.getByRole("columnheader", { name: "Client" })).getByRole(
+        "button",
+      ),
+    );
+
+    // assert
+    await waitFor(() => {
+      expect(router.state.location.search).toBe("?q=ana&sort=name");
+    });
+    expect(searchBox()).toHaveValue("ana");
+  });
+
+  it("keeps her search in the box and the address when she picks a status", async () => {
+    // arrange
+    const { router, user } = await renderClientsRouter();
+    await user.type(searchBox(), "ana");
+    await user.click(screen.getByRole("combobox", { name: "Status" }));
+
+    // act
+    await user.click(screen.getByRole("option", { name: "Awaiting review 1" }));
+
+    // assert
+    await waitFor(() => {
+      expect(router.state.location.search).toBe(
+        "?q=ana&status=awaiting-review",
+      );
+    });
+    expect(searchBox()).toHaveValue("ana");
+  });
+
+  it("shows her search again when she comes back from a client's page with Back", async () => {
+    // arrange
+    const { router, user } = await renderClientsRouter();
+    await user.type(searchBox(), "ana");
+    await user.click(screen.getByText("ana@example.com"));
+    await screen.findByRole("heading", { name: `Client ${ANA.clientId}` });
+
+    // act
+    await act(async () => {
+      await router.navigate(-1);
+    });
+
+    // assert
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Clients" }),
+    ).toBeVisible();
+    expect(searchBox()).toHaveValue("ana");
+  });
+
+  it("shows the search of the entry she moves Forward to", async () => {
+    // arrange
+    const { router, user } = await renderClientsRouter();
+    await act(async () => {
+      await router.navigate(`${COACH_CLIENTS_PATH}?q=bea`);
+    });
+    await act(async () => {
+      await router.navigate(-1);
+    });
+    await user.type(searchBox(), "ana");
+
+    // act
+    await act(async () => {
+      await router.navigate(1);
+    });
+
+    // assert
+    expect(router.state.location.search).toBe("?q=bea");
+    expect(searchBox()).toHaveValue("bea");
+  });
+});
+
 function coachIsIn(timeZone: string) {
   const actual = new Intl.DateTimeFormat().resolvedOptions();
 
@@ -484,6 +608,43 @@ function rowCells(index: number): string[] {
     .map((cell) => cell.textContent ?? "");
 }
 
+function searchBox(): HTMLElement {
+  return screen.getByRole("searchbox", { name: "Search clients" });
+}
+
+type LayoutLoader = () => Promise<null> | null;
+
+// The page skips its own loader when only its listing changes; in the app it
+// is the coach layout above it that keeps each search navigation loading.
+function coachLayoutHeldAfterFirstLoad(): {
+  loader: LayoutLoader;
+  releaseInOrder: () => Promise<void>;
+} {
+  const heldAnswers: Array<() => void> = [];
+  let loads = 0;
+
+  return {
+    loader: () => {
+      loads += 1;
+
+      if (loads === 1) {
+        return null;
+      }
+
+      return new Promise((resolve) => {
+        heldAnswers.push(() => resolve(null));
+      });
+    },
+    releaseInOrder: async () => {
+      for (const answer of heldAnswers.splice(0)) {
+        await act(async () => {
+          answer();
+        });
+      }
+    },
+  };
+}
+
 function ClientPageStandIn() {
   const { clientId } = useParams();
 
@@ -493,6 +654,7 @@ function ClientPageStandIn() {
 type ClientsPageOptions = {
   avatarUrls?: Record<string, string | null>;
   clients?: ClientRoster["clients"];
+  coachLayoutLoader?: LayoutLoader;
   url?: string;
 };
 
@@ -503,14 +665,17 @@ async function renderClientsRouter(options?: ClientsPageOptions) {
     clients: options?.clients === undefined ? ROSTER : options.clients,
   };
   const loadRoster = vi.fn(() => roster);
+  const clientsRoute = {
+    Component: CoachClientsRoute,
+    loader: loadRoster,
+    path: COACH_CLIENTS_PATH,
+    shouldRevalidate,
+  };
   const router = createMemoryRouter(
     [
-      {
-        Component: CoachClientsRoute,
-        loader: loadRoster,
-        path: COACH_CLIENTS_PATH,
-        shouldRevalidate,
-      },
+      options?.coachLayoutLoader
+        ? { children: [clientsRoute], loader: options.coachLayoutLoader }
+        : clientsRoute,
       {
         Component: ClientPageStandIn,
         path: `${COACH_CLIENTS_PATH}/:clientId`,

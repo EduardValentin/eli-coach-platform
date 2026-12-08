@@ -1,6 +1,5 @@
 import { expect, type Browser, type Page } from "@playwright/test";
 
-import { E2E_APP_URL } from "../support/e2e-app";
 import { CoachProgramPage } from "../support/coach-program-page";
 import { test } from "../support/fixtures";
 import { escapedPattern } from "../support/locator-text";
@@ -115,10 +114,10 @@ function dayMonthOfPlanDayIn(
 
 async function viewFrom(
   signedIn: Page,
-  view: { browser: Browser; timeZone: string; path: string },
+  view: { browser: Browser; appUrl: string; timeZone: string; path: string },
 ): Promise<Page> {
   const context = await view.browser.newContext({
-    baseURL: E2E_APP_URL,
+    baseURL: view.appUrl,
     storageState: await signedIn.context().storageState(),
     timezoneId: view.timeZone,
   });
@@ -232,6 +231,7 @@ test(
   "the published program shows each viewer her own day's dates",
   { tag: "@critical" },
   async ({
+    appUrl,
     browser,
     coachClient,
     exerciseRequests,
@@ -243,6 +243,7 @@ test(
     provisionSubmittedClient,
     sessionCard,
     signInAsCoach,
+    wallClock,
   }) => {
     test.setTimeout(JOURNEY_TIMEOUT_MS);
     const programPage = new CoachProgramPage(page);
@@ -269,15 +270,16 @@ test(
     });
     await turnCardioDaysIntoRestDays(programBuilder);
     await programBuilder.openPublishDialog();
-    const publishingFrom = Date.now();
+    const publishingFrom = wallClock.read().getTime();
     await programBuilder.publish();
     await programPage.expectOpenFor(client.clientId);
-    const publishedBy = Date.now();
+    const publishedBy = wallClock.read().getTime();
 
     for (const timeZone of [FAR_EAST, FAR_WEST]) {
       // act
       const viewer = await viewFrom(page, {
         browser,
+        appUrl,
         timeZone,
         path: `/coach/clients/${client.clientId}/program`,
       });
@@ -310,6 +312,7 @@ test(
   "the coach reads the published program week by week, and the choice survives a reload, the library and a second browser",
   { tag: "@completeness" },
   async ({
+    appUrl,
     browser,
     coachClient,
     exerciseRequests,
@@ -321,6 +324,7 @@ test(
     provisionSubmittedClient,
     sessionCard,
     signInAsCoach,
+    wallClock,
   }) => {
     test.setTimeout(JOURNEY_TIMEOUT_MS);
     const programPage = new CoachProgramPage(page);
@@ -347,10 +351,10 @@ test(
     });
     await turnCardioDaysIntoRestDays(programBuilder);
     await programBuilder.openPublishDialog();
-    const publishingFrom = Date.now();
+    const publishingFrom = wallClock.read().getTime();
     await programBuilder.publish();
     await programPage.expectOpenFor(client.clientId);
-    const publishedBy = Date.now();
+    const publishedBy = wallClock.read().getTime();
 
     // assert
     await programPage.expectWeekShown(1, WEEKS_IN_PLAN);
@@ -447,6 +451,7 @@ test(
     // act
     const viewer = await viewFrom(page, {
       browser,
+      appUrl,
       timeZone: FAR_EAST,
       path: programPage.addressPath(),
     });

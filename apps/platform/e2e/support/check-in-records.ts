@@ -55,6 +55,21 @@ const MOVE_CHECK_IN_RESERVATION = `
   from app.check_ins check_in
   where check_in.reservation_id = reservation.id and check_in.id = $1
 `;
+const MOVE_LAPSE_NOTICES = `
+  update app.notifications notice
+  set arrived_at = check_in.starts_at,
+      facts = jsonb_set(
+        notice.facts,
+        '{startsAt}',
+        to_jsonb(to_char(
+          check_in.starts_at at time zone 'UTC',
+          'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'
+        ))
+      )
+  from app.check_ins check_in
+  where check_in.id = $1
+    and notice.once_key like 'check-in:' || check_in.id || ':%'
+`;
 const MOVE_CHECK_IN_TO = `
   update app.check_ins set starts_at = $2::timestamptz where id = $1
 `;
@@ -104,31 +119,6 @@ const PROPOSE_HOUR = `
     'ad_hoc', 'pending', 'coach', 'coach', now(), id
   from reservation
 `;
-const CANCEL_WAITING_REQUESTS = `
-  update app.check_ins check_in
-  set status = 'cancelled', reservation_id = null
-  from app.check_ins held
-  where held.id = check_in.id
-    and check_in.status = 'pending' and check_in.proposed_by = 'client'
-    and check_in.starts_at > now()
-  returning held.reservation_id
-`;
-
-const CANCEL_EVERY_UNFINISHED_CHECK_IN = `
-  update app.check_ins check_in
-  set status = 'cancelled', reservation_id = null
-  from app.check_ins held
-  where held.id = check_in.id
-    and check_in.status in ('pending', 'approved', 'clash')
-    and check_in.starts_at > now() - interval '1 hour'
-  returning held.reservation_id
-`;
-
-const CANCEL_UPCOMING_CLASHES = `
-  update app.check_ins set status = 'cancelled'
-  where status = 'clash' and starts_at > now()
-`;
-
 type MovesRow = { moves: number; earlier_starts_at: Date | null };
 
 type HeldRow = { reservation_id: string | null };
@@ -210,11 +200,13 @@ export class CheckInRecords {
       checkInId,
       minutesFromNow,
     ]);
+    await this.pool.query(MOVE_LAPSE_NOTICES, [checkInId]);
   }
 
   async moveStartTo(checkInId: string, startsAt: Date): Promise<void> {
     await this.pool.query(MOVE_CHECK_IN_TO, [checkInId, startsAt]);
     await this.pool.query(MOVE_CHECK_IN_RESERVATION_TO, [checkInId, startsAt]);
+    await this.pool.query(MOVE_LAPSE_NOTICES, [checkInId]);
   }
 
   async holdHourFor(
@@ -231,18 +223,6 @@ export class CheckInRecords {
     timeZone: string,
   ): Promise<void> {
     await this.pool.query(PROPOSE_HOUR, [clientId, startsAt, timeZone]);
-  }
-
-  async cancelWaitingRequests(): Promise<void> {
-    await this.freeHoursHeldBy(CANCEL_WAITING_REQUESTS, []);
-  }
-
-  async cancelEveryUnfinishedCheckIn(): Promise<void> {
-    await this.freeHoursHeldBy(CANCEL_EVERY_UNFINISHED_CHECK_IN, []);
-  }
-
-  async cancelUpcomingClashes(): Promise<void> {
-    await this.pool.query(CANCEL_UPCOMING_CLASHES);
   }
 
   async moveBookingZone(clientId: string, timeZone: string): Promise<void> {

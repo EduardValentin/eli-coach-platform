@@ -25,10 +25,7 @@ const DOWNLOAD_FIELD = "file0";
 const PUBLISHED = 201;
 
 export class StoreProductRequests {
-  constructor(
-    private readonly request: APIRequestContext,
-    private readonly recordPublishing: (slug: string) => void,
-  ) {}
+  constructor(private readonly request: APIRequestContext) {}
 
   private metadataOf({ slug, title, pricing }: StoreProductFields) {
     return {
@@ -68,7 +65,6 @@ export class StoreProductRequests {
   }
 
   async publishAccepted(fields: StoreProductFields): Promise<number> {
-    this.recordPublishing(fields.slug);
     const answer = await answerOf(
       await this.request.post(PRODUCTS_PATH, {
         multipart: await this.publicationPartsOf(fields),

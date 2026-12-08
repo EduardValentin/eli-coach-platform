@@ -15,3 +15,7 @@ export const platformDirectory = resolve(supportDirectory, "../..");
 export const repoRootDirectory = resolve(supportDirectory, "../../../..");
 export const repoRootEnvPath = resolve(repoRootDirectory, ".env");
 export const repoRootE2eEnvPath = resolve(repoRootDirectory, ".env.e2e");
+export const repoRootPostgresEnvPath = resolve(
+  repoRootDirectory,
+  ".env.postgres",
+);

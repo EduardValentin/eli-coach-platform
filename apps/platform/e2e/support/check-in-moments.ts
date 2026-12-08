@@ -55,6 +55,15 @@ export type WeeklyHour = { day: string; hour: number; timeZone: string };
 export type WeekBounds = { from: Date; until: Date };
 
 const HOUR_MS = 60 * 60 * 1000;
+const HALF_HOUR_MS = HOUR_MS / 2;
+
+export function wholeHoursBefore(instant: Date, hours: number): Date {
+  return new Date((Math.floor(instant.getTime() / HOUR_MS) - hours) * HOUR_MS);
+}
+
+export function hoursAndHalfBefore(instant: Date, hours: number): Date {
+  return new Date(instant.getTime() - hours * HOUR_MS - HALF_HOUR_MS);
+}
 
 export function weeklyStartsBetween(
   weekly: WeeklyHour,

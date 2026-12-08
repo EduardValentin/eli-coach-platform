@@ -7,12 +7,7 @@ import {
 } from "../support/check-in-moments";
 import type { PickedCheckIn } from "../support/check-in-picker-dialog";
 import { COACH_TIME_ZONE } from "../support/coach-availability";
-import { E2E_APP_URL } from "../support/e2e-app";
-import {
-  COACH_NOTIFICATION_EMAIL,
-  emailTo,
-  latestSubjectTo,
-} from "../support/email-capture";
+import { emailTo, latestSubjectTo } from "../support/email-capture";
 import { expect, test } from "../support/fixtures";
 import { collectPageProblems } from "../support/page-problems";
 import {
@@ -77,6 +72,7 @@ test(
   "the coach proposes a new time, the client proposes another, the coach accepts it, and both earlier hours are offered again",
   { tag: "@critical" },
   async ({
+    appUrl,
     bookingPage,
     checkInProposeDialog,
     checkInRecords,
@@ -85,6 +81,7 @@ test(
     clientCheckIns,
     coachAvailability,
     coachCheckIns,
+    coachNotificationEmail,
     page,
     provisionCoach,
     provisionSubmittedClient,
@@ -137,7 +134,7 @@ test(
       emailMomentOf(coachTime.startsAt, BOOKING_TIME_ZONE),
     );
     expect(proposalEmail.text).toContain(COACH_NOTE);
-    expect(proposalEmail.links).toContain(`${E2E_APP_URL}/client/checkins`);
+    expect(proposalEmail.links).toContain(`${appUrl}/client/checkins`);
     await coachCheckIns.expectOwnNewTime(COACH_NOTE);
     expect(coachProblems).toEqual([]);
 
@@ -169,7 +166,7 @@ test(
     expect(clientTime.startsAt).toEqual(next);
     await expect(page.getByText(NEW_TIME_PROPOSED)).toBeVisible();
     const counterEmail = await emailTo(
-      COACH_NOTIFICATION_EMAIL,
+      coachNotificationEmail,
       `${client.fullName} proposed a new time for your check-in`,
     );
     expect(counterEmail.text).toContain(
@@ -521,6 +518,7 @@ test(
     clientCheckIns,
     coachAvailability,
     coachCheckIns,
+    coachNotificationEmail,
     page,
     provisionCoach,
     provisionSubmittedClient,
@@ -608,7 +606,7 @@ test(
       clientCheckIns.checkIn("Past", CLIENT_CANCELLED_NOTE),
     ).toContainText("Cancelled");
     const clientCancellationEmail = await emailTo(
-      COACH_NOTIFICATION_EMAIL,
+      coachNotificationEmail,
       `${client.fullName} cancelled the check-in`,
     );
     expect(clientCancellationEmail.text).toContain(

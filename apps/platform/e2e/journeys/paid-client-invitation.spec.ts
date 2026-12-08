@@ -1,7 +1,7 @@
 import { endCall, findCallIdByEmail } from "../support/assessment-calls";
-import { E2E_APP_URL } from "../support/e2e-app";
 import { latestEmailTo, type CapturedEmail } from "../support/email-capture";
 import { expect, test } from "../support/fixtures";
+import { InvitationPage } from "../support/invitation-page";
 import { resolveRunId } from "../support/run-id";
 import { deliverCheckoutCompleted } from "../support/stripe-events";
 import { readCheckoutSubscription } from "../support/stripe-subscriptions";
@@ -28,8 +28,10 @@ test(
   { tag: "@critical" },
   async ({
     accountPortal,
+    appUrl,
     bookingPage,
     coachAssessmentCalls,
+    databasePool,
     page,
     paymentCardRecords,
     provisionAccount,
@@ -57,7 +59,10 @@ test(
     ).toBeVisible();
 
     // arrange
-    await endCall(await findCallIdByEmail(visitorEmail));
+    await endCall(
+      databasePool,
+      await findCallIdByEmail(databasePool, visitorEmail),
+    );
     await page.goto("/store");
     await signIn();
     await coachAssessmentCalls.open();
@@ -97,7 +102,7 @@ test(
 
     // act
     const delivery = await deliverCheckoutCompleted({
-      baseURL: E2E_APP_URL,
+      baseURL: appUrl,
       sessionId,
     });
     const subscription = await readCheckoutSubscription(sessionId);
@@ -118,6 +123,7 @@ test(
 
     // arrange
     const invitationLink = linkIn(invitationEmail, INVITATION_LINK);
+    const invitationPage = new InvitationPage(page);
 
     // act
     await page.goto(invitationLink);
@@ -128,9 +134,7 @@ test(
     ).toBeVisible();
 
     // act
-    await accountPortal.signUpFromInvitation(() =>
-      page.getByRole("button", { name: "Sign out" }).click(),
-    );
+    await accountPortal.signUpFromInvitation(() => invitationPage.signOut());
 
     // assert
     await expect(

@@ -30,19 +30,22 @@ test(
     signInAsCoach,
     signInAsOtherClient,
     visitorPhotoRequests,
+    wallClock,
   }) => {
     test.setTimeout(JOURNEY_TIMEOUT_MS);
 
     // arrange
-    const now = new Date();
-    const today = dayMonthFormatter.format(now);
-    const monthAgo = dayMonthFormatter.format(daysBefore(now, 30));
+    const { testStartedAt } = wallClock;
+    const monthAgo = dayMonthFormatter.format(daysBefore(testStartedAt, 30));
     await provisionCoach();
     const client = await provisionMeasuredClient({
       system: "metric",
       photoConsent: "given",
       entries: [
-        { recordedAt: daysBefore(now, 30), values: FIRST_MEASUREMENTS },
+        {
+          recordedAt: daysBefore(testStartedAt, 30),
+          values: FIRST_MEASUREMENTS,
+        },
       ],
     });
     await provisionOtherMeasuredClient({
@@ -60,6 +63,7 @@ test(
     await measurementsSheet.addPhoto("back", samplePhotoOf("back"));
     await measurementsSheet.save();
     await measurementsSheet.expectSavedToast();
+    const today = dayMonthFormatter.format(wallClock.read());
     await photoView.openFor(today);
     await photoView.askToRemove("back");
     await photoView.confirmRemoval();

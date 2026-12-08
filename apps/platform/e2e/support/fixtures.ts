@@ -39,7 +39,6 @@ import { CoachClientProfilePage } from "./coach-client-profile-page";
 import { CoachClientResourcesPage } from "./coach-client-resources-page";
 import { CoachClientsPage } from "./coach-clients-page";
 import { CoachDashboardPage } from "./coach-dashboard";
-import { recordCoachAccount } from "./coach-libraries";
 import { CoachMeetingRoom } from "./coach-meeting-room";
 import { CoachSettingsPage } from "./coach-settings-page";
 import { ExerciseEditorPage } from "./exercise-editor-page";
@@ -83,7 +82,7 @@ import { StoreDownloadPage } from "./store-download-page";
 import { StoreOrderCompletePage } from "./store-order-complete-page";
 import { StoreProductPage } from "./store-product-page";
 import { StoreProductRequests } from "./store-product-requests";
-import { recordStoreProduct } from "./store-products";
+import { WallClock } from "./wall-clock";
 import { WeeklyCheckInDialog } from "./weekly-check-in-dialog";
 import {
   insertInvitedClientRecords,
@@ -106,6 +105,7 @@ import {
   type SubmittedClient,
 } from "./submitted-clients";
 import { releaseClerkAccounts } from "./clerk-accounts";
+import { holdAppRequestsWhileClerkWritesCookies } from "./clerk-cookie-writes";
 import { summarizeRevocations } from "./clerk-invitations";
 import {
   recordCreatedEmail,
@@ -113,22 +113,31 @@ import {
   summarizeDeletionResults,
 } from "./clerk-users";
 import { createE2eDatabasePool } from "./database";
+import { forgetEmailsTo } from "./email-capture";
 import { requireEnv } from "./env";
 import { PublicNav } from "./public-nav";
 import { resolveRunId, runEmailPrefix } from "./run-id";
 import { StripeBillingPortalPage } from "./stripe-billing-portal-page";
+import { SuiteDatabase } from "./suite-database";
 import { StripeCheckoutPage } from "./stripe-checkout";
 import {
   cleanUpRecordedStripeObjects,
   registerCheckoutSessionForCleanup,
+  stripeCleanupScopeOf,
 } from "./stripe-cleanup";
 import {
   insertSubscribedClientRecords,
   type SubscribedClient,
   type SubscribedClientSeed,
 } from "./subscribed-clients";
+import { templateDatabaseName, workerSlotOf } from "./worker-slots";
 
 type PlatformFixtures = {
+  appUrl: string;
+  coachNotificationEmail: string;
+  wallClock: WallClock;
+  cleanDatabase: void;
+  emptyCoachMailbox: void;
   siteOutOfWaitlistMode: void;
   publicNav: PublicNav;
   clientPortalShell: ClientPortalShell;
@@ -252,6 +261,7 @@ type PlatformFixtures = {
 type WorkerFixtures = {
   clerkBackendClient: ClerkClient;
   databasePool: pg.Pool;
+  suiteDatabase: SuiteDatabase;
 };
 
 // Unique per test, not per email-lookup, so a rerun with the same worker
@@ -376,8 +386,10 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
     // the first param must stay a destructuring pattern even when this
     // fixture needs none of them.
     // eslint-disable-next-line no-empty-pattern
-    async ({}, use) => {
-      const pool = createE2eDatabasePool();
+    async ({}, use, workerInfo) => {
+      const pool = createE2eDatabasePool(
+        workerSlotOf(workerInfo.parallelIndex).databaseName,
+      );
 
       await use(pool);
       await pool.end();
@@ -385,20 +397,78 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
     { scope: "worker" },
   ],
 
+  suiteDatabase: [
+    // eslint-disable-next-line no-empty-pattern
+    async ({}, use, workerInfo) => {
+      const database = new SuiteDatabase(
+        workerSlotOf(workerInfo.parallelIndex).databaseName,
+        templateDatabaseName(),
+      );
+
+      await use(database);
+      await database.close();
+    },
+    { scope: "worker" },
+  ],
+
+  // Chosen by parallelIndex, not workerIndex, so a worker restarted after a
+  // failure keeps its slot's server, database and mailbox.
+  // eslint-disable-next-line no-empty-pattern
+  appUrl: async ({}, use, testInfo) => {
+    await use(workerSlotOf(testInfo.parallelIndex).appUrl);
+  },
+
+  baseURL: async ({ appUrl }, use) => {
+    await use(appUrl);
+  },
+
+  // eslint-disable-next-line no-empty-pattern
+  coachNotificationEmail: async ({}, use, testInfo) => {
+    await use(workerSlotOf(testInfo.parallelIndex).coachNotificationEmail);
+  },
+
+  // Set before the test rather than after it, so a test that failed or
+  // crashed half-way cannot change the next one.
+  cleanDatabase: [
+    async ({ suiteDatabase }, use) => {
+      await suiteDatabase.reset();
+      await use();
+    },
+    { auto: true },
+  ],
+
+  // eslint-disable-next-line no-empty-pattern
+  wallClock: async ({}, use) => {
+    await use(new WallClock());
+  },
+
+  emptyCoachMailbox: [
+    async ({ coachNotificationEmail }, use) => {
+      await forgetEmailsTo(coachNotificationEmail);
+      await use();
+    },
+    { auto: true },
+  ],
+
   // Overrides the built-in `page` fixture so every test gets the bot-
   // protection bypass before it ever navigates — this Clerk instance has
   // captcha on, and this token is its documented bypass for automated
   // browsers. Every other fixture below that depends on `page` receives
   // this same instance, so nothing has to remember to call it per spec.
-  page: async ({ page }, use) => {
+  // App requests, from the page or through `page.request`, are also held while
+  // Clerk's script rewrites its development-browser cookie, so none reaches
+  // the app signed out.
+  page: async ({ appUrl, page }, use) => {
     await setupClerkTestingToken({ page });
+    await holdAppRequestsWhileClerkWritesCookies(page, appUrl);
     await use(page);
   },
 
   // Applies the URL override before the journey's own first page.goto, so the
   // server's session cookie already carries it for every navigation after.
+  // Takes cleanDatabase so the reset finishes before that first page.
   siteOutOfWaitlistMode: [
-    async ({ page }, use) => {
+    async ({ cleanDatabase, page }, use) => {
       await page.goto("/?ff.WAITLIST_MODE=false");
       await use();
     },
@@ -526,11 +596,13 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
   },
 
   // eslint-disable-next-line no-empty-pattern
-  registerCheckoutSessionForCleanup: async ({}, use) => {
+  registerCheckoutSessionForCleanup: async ({}, use, testInfo) => {
+    const scope = stripeCleanupScopeOf(RUN_ID, testInfo.parallelIndex);
+
     await use((sessionId) =>
-      registerCheckoutSessionForCleanup(sessionId, RUN_ID),
+      registerCheckoutSessionForCleanup(sessionId, scope),
     );
-    await cleanUpRecordedStripeObjects(RUN_ID, "[e2e cleanup]");
+    await cleanUpRecordedStripeObjects(scope, "[e2e cleanup]");
   },
 
   bookingPage: async ({ page }, use) => {
@@ -586,21 +658,11 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
   },
 
   coachMeetingRoom: async ({ databasePool, page, scenarioTag }, use) => {
-    const room = await CoachMeetingRoom.heldIn({
-      page,
-      pool: databasePool,
-      scenarioTag,
-    });
-
-    await use(room);
-    await room.restore();
+    await use(new CoachMeetingRoom({ page, pool: databasePool, scenarioTag }));
   },
 
   coachAvailability: async ({ databasePool }, use) => {
-    const availability = await CoachAvailability.heldIn(databasePool);
-
-    await use(availability);
-    await availability.restore();
+    await use(new CoachAvailability(databasePool));
   },
 
   checkInRecords: async ({ databasePool }, use) => {
@@ -705,8 +767,10 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
   },
 
   // eslint-disable-next-line no-empty-pattern
-  clientResourcesOutage: async ({}, use) => {
-    const outage = new ClientResourcesOutage();
+  clientResourcesOutage: async ({}, use, testInfo) => {
+    const outage = new ClientResourcesOutage(
+      workerSlotOf(testInfo.parallelIndex).databaseName,
+    );
 
     await use(outage);
     await outage.dispose();
@@ -740,7 +804,6 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
       emailAddress: [mintTestEmail()],
     });
     await databasePool.query(INSERT_ACCOUNT, [coach.id, "COACH"]);
-    recordCoachAccount(coach.id, RUN_ID);
     const apiKey = await clerkBackendClient.apiKeys.create({
       name: "e2e store publishing",
       subject: coach.id,
@@ -762,11 +825,7 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
       extraHTTPHeaders: { Authorization: `Bearer ${storePublishingApiKey}` },
     });
 
-    await use(
-      new StoreProductRequests(management, (slug) =>
-        recordStoreProduct(slug, RUN_ID),
-      ),
-    );
+    await use(new StoreProductRequests(management));
     await management.dispose();
   },
 
@@ -794,15 +853,11 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
       const authSubjectId = await createClerkUser();
 
       await databasePool.query(INSERT_ACCOUNT, [authSubjectId, role]);
-
-      if (role === "COACH") {
-        recordCoachAccount(authSubjectId, RUN_ID);
-      }
     });
   },
 
   provisionPaidClient: async (
-    { createClerkUser, databasePool, testEmail },
+    { createClerkUser, databasePool, testEmail, wallClock },
     use,
   ) => {
     await use(
@@ -814,20 +869,24 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
 
         await databasePool.query(INSERT_ACCOUNT, [authSubjectId, "CLIENT"]);
 
-        return insertPaidClientRecords(databasePool, {
-          authSubjectId,
-          email: testEmail,
-          firstName: PAID_CLIENT_FIRST_NAME,
-          lastName: PAID_CLIENT_LAST_NAME,
-          gender,
-          dateOfBirth: options.dateOfBirth,
-        });
+        return insertPaidClientRecords(
+          databasePool,
+          {
+            authSubjectId,
+            email: testEmail,
+            firstName: PAID_CLIENT_FIRST_NAME,
+            lastName: PAID_CLIENT_LAST_NAME,
+            gender,
+            dateOfBirth: options.dateOfBirth,
+          },
+          { start: "waiting", now: wallClock.testStartedAt },
+        );
       },
     );
   },
 
   provisionSubmittedClient: async (
-    { createClerkUser, databasePool, scenarioTag, testEmail },
+    { createClerkUser, databasePool, scenarioTag, testEmail, wallClock },
     use,
   ) => {
     await use(
@@ -848,6 +907,7 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
               dateOfBirth: ADULT_DATE_OF_BIRTH,
             },
             start,
+            now: wallClock.testStartedAt,
           },
           state,
         );
@@ -856,9 +916,15 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
   },
 
   provisionSubscribedClient: async (
-    { createClerkUser, databasePool, scenarioTag, testEmail },
+    { createClerkUser, databasePool, scenarioTag, testEmail, wallClock },
     use,
+    testInfo,
   ) => {
+    const stripeCleanupScope = stripeCleanupScopeOf(
+      RUN_ID,
+      testInfo.parallelIndex,
+    );
+
     await use(async (seed: SubscribedClientSeed) => {
       const authSubjectId = await createClerkUser();
 
@@ -874,14 +940,14 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
           gender: "female",
           dateOfBirth: ADULT_DATE_OF_BIRTH,
         },
-        { ...seed, runId: RUN_ID },
+        { ...seed, stripeCleanupScope, now: wallClock.testStartedAt },
       );
     });
-    await cleanUpRecordedStripeObjects(RUN_ID, "[e2e cleanup]");
+    await cleanUpRecordedStripeObjects(stripeCleanupScope, "[e2e cleanup]");
   },
 
   provisionClientInState: async (
-    { clerkBackendClient, databasePool, mintTestEmail, scenarioTag },
+    { clerkBackendClient, databasePool, mintTestEmail, scenarioTag, wallClock },
     use,
   ) => {
     await use(async (state: ClientState) => {
@@ -902,6 +968,7 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
             dateOfBirth: ADULT_DATE_OF_BIRTH,
           },
           start: "waiting",
+          now: wallClock.testStartedAt,
           invitation,
         },
         state,
@@ -910,7 +977,7 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
   },
 
   provisionProfiledClient: async (
-    { databasePool, mintTestEmail, scenarioTag },
+    { databasePool, mintTestEmail, scenarioTag, wallClock },
     use,
   ) => {
     await use(async (profile: SubmissionProfile) =>
@@ -922,7 +989,7 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
           firstName: PROFILED_CLIENT_FIRST_NAME[profile],
           lastName: `Profile ${scenarioTag}`,
         },
-        profile,
+        { profile, now: wallClock.testStartedAt },
       ),
     );
   },
@@ -936,7 +1003,7 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
   },
 
   provisionMeasuredClient: async (
-    { createClerkUser, databasePool, scenarioTag, testEmail },
+    { createClerkUser, databasePool, scenarioTag, testEmail, wallClock },
     use,
   ) => {
     await use(async (seed: MeasuredClientSeed) => {
@@ -954,13 +1021,19 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
           },
           scenarioTag,
         ),
-        seed,
+        { ...seed, now: wallClock.testStartedAt },
       );
     });
   },
 
   provisionOtherMeasuredClient: async (
-    { clerkBackendClient, databasePool, otherClientEmail, scenarioTag },
+    {
+      clerkBackendClient,
+      databasePool,
+      otherClientEmail,
+      scenarioTag,
+      wallClock,
+    },
     use,
   ) => {
     await use(async (seed: MeasuredClientSeed) => {
@@ -980,7 +1053,7 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
           },
           scenarioTag,
         ),
-        seed,
+        { ...seed, now: wallClock.testStartedAt },
       );
     });
   },
@@ -1012,7 +1085,7 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
   },
 
   provisionInvitedClient: async (
-    { clerkBackendClient, databasePool, mintTestEmail, scenarioTag },
+    { clerkBackendClient, databasePool, mintTestEmail, scenarioTag, wallClock },
     use,
   ) => {
     await use(async (standing: InvitationStanding) => {
@@ -1031,7 +1104,10 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
           gender: "female",
           dateOfBirth: ADULT_DATE_OF_BIRTH,
         },
-        { invitation: { ...invitation, standing } },
+        {
+          invitation: { ...invitation, standing },
+          now: wallClock.testStartedAt,
+        },
       );
     });
   },
@@ -1046,7 +1122,6 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
       });
 
       await databasePool.query(INSERT_ACCOUNT, [coach.id, "COACH"]);
-      recordCoachAccount(coach.id, RUN_ID);
     });
   },
 

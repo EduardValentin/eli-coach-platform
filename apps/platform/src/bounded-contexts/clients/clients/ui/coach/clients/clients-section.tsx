@@ -46,6 +46,7 @@ export function ClientsSection({ clients, avatarSrcs }: ClientsSectionProps) {
     chooseStatus,
     clearFilters,
     query,
+    searchText,
     sort,
     status,
   } = useRosterParams();
@@ -79,7 +80,7 @@ export function ClientsSection({ clients, avatarSrcs }: ClientsSectionProps) {
             id={SEARCH_FIELD_ID}
             onChange={(event) => changeQuery(event.target.value)}
             placeholder="Search by name or email"
-            value={query}
+            value={searchText}
           />
         </div>
       </div>

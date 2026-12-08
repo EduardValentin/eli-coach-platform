@@ -1,4 +1,7 @@
-import { useSearchParamsWriter } from "~/shared/design-system/lib";
+import {
+  useSearchParamsWriter,
+  useTypedSearchText,
+} from "~/shared/design-system/lib";
 
 import {
   ALL_STATUSES_OPTION,
@@ -17,6 +20,7 @@ export type RosterParamsWriter = RosterParams & {
   chooseSort: (key: RosterSortKey) => void;
   chooseStatus: (value: string) => void;
   clearFilters: () => void;
+  searchText: string;
 };
 
 type ParamChoice = { defaultValue: string; value: string };
@@ -55,14 +59,14 @@ export function useRosterParams(): RosterParamsWriter {
     });
   };
 
-  const changeQuery = (value: string) => {
+  const typedQuery = useTypedSearchText(rosterParams.query, (value) => {
     replaceSearchParams((params) => {
       setParamUnlessDefault(params, ROSTER_PARAMS.query, {
         defaultValue: "",
         value,
       });
     });
-  };
+  });
 
   const chooseSort = (key: RosterSortKey) => {
     const chosen = nextSort(rosterParams.sort, key);
@@ -88,9 +92,10 @@ export function useRosterParams(): RosterParamsWriter {
 
   return {
     ...rosterParams,
-    changeQuery,
+    changeQuery: typedQuery.type,
     chooseSort,
     chooseStatus,
     clearFilters,
+    searchText: typedQuery.text,
   };
 }

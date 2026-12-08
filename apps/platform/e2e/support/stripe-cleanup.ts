@@ -11,26 +11,52 @@ const checkoutSessions = runRegistry("stripe-checkout-sessions-");
 const customers = runRegistry("stripe-customers-");
 const RESOURCE_MISSING = "resource_missing";
 
+// One scope per worker slot, so a test's clean-up never cancels what a test
+// in another worker is still using.
+export function stripeCleanupScopeOf(runId: string, slotIndex: number): string {
+  return `${runId}-slot-${slotIndex}`;
+}
+
 export function registerCheckoutSessionForCleanup(
   sessionId: string,
-  runId: string,
+  scope: string,
 ): void {
-  checkoutSessions.record(sessionId, runId);
+  checkoutSessions.record(sessionId, scope);
 }
 
 export function registerCustomerForCleanup(
   customerId: string,
-  runId: string,
+  scope: string,
 ): void {
-  customers.record(customerId, runId);
+  customers.record(customerId, scope);
 }
 
-export async function cleanUpRecordedStripeObjects(
+export async function cleanUpRunStripeObjects(
   runId: string,
   logPrefix: string,
 ): Promise<{ allCleaned: boolean }> {
-  const sessionIds = [...new Set(checkoutSessions.read(runId))];
-  const customerIds = [...new Set(customers.read(runId))];
+  const scopes = new Set(
+    [
+      ...checkoutSessions.recordedRunIds(),
+      ...customers.recordedRunIds(),
+    ].filter((scope) => scope.startsWith(`${runId}-slot-`)),
+  );
+  let allScopesCleaned = true;
+
+  for (const scope of scopes) {
+    const { allCleaned } = await cleanUpRecordedStripeObjects(scope, logPrefix);
+    allScopesCleaned &&= allCleaned;
+  }
+
+  return { allCleaned: allScopesCleaned };
+}
+
+export async function cleanUpRecordedStripeObjects(
+  scope: string,
+  logPrefix: string,
+): Promise<{ allCleaned: boolean }> {
+  const sessionIds = [...new Set(checkoutSessions.read(scope))];
+  const customerIds = [...new Set(customers.read(scope))];
 
   if (sessionIds.length === 0 && customerIds.length === 0) {
     return { allCleaned: true };
@@ -53,11 +79,11 @@ export async function cleanUpRecordedStripeObjects(
   );
 
   if (allCleaned(sessionResults)) {
-    checkoutSessions.remove(runId);
+    checkoutSessions.remove(scope);
   }
 
   if (allCleaned(customerResults)) {
-    customers.remove(runId);
+    customers.remove(scope);
   }
 
   return { allCleaned: allCleaned([...sessionResults, ...customerResults]) };

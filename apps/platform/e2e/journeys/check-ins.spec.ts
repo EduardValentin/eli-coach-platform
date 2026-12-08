@@ -2,9 +2,7 @@ import { COACH_DISPLAY_NAME } from "~/shared/brand";
 
 import { emailMomentOf, shownTimePatternOf } from "../support/check-in-moments";
 import { COACH_TIME_ZONE } from "../support/coach-availability";
-import { E2E_APP_URL } from "../support/e2e-app";
 import {
-  COACH_NOTIFICATION_EMAIL,
   emailTo,
   latestSubjectTo,
   refuseEmailsTo,
@@ -42,6 +40,7 @@ const CLIENT_SIDEBAR_LINKS = [
 const COACH_NAVIGATION_LINKS = [
   "Dashboard",
   "Training",
+  "Nutrition",
   "Clients",
   "Check-ins",
   "Assessment calls",
@@ -66,8 +65,8 @@ const NO_OTHER_MEASUREMENTS = {
 
 test.use({ timezoneId: CLIENT_TIME_ZONE });
 
-function clientJoinLinkOf(checkInId: string): string {
-  return `${E2E_APP_URL}/client/checkins/${checkInId}/join`;
+function clientJoinLinkOf(appUrl: string, checkInId: string): string {
+  return `${appUrl}/client/checkins/${checkInId}/join`;
 }
 
 function coachHourOf(instant: Date): number {
@@ -92,12 +91,14 @@ test(
   "a client asks for a check-in, her coach approves it, and both join it",
   { tag: "@critical" },
   async ({
+    appUrl,
     checkInRecords,
     checkInRequestDialog,
     clientCheckIns,
     coachAvailability,
     coachCheckIns,
     coachMeetingRoom,
+    coachNotificationEmail,
     page,
     provisionCoach,
     provisionSubmittedClient,
@@ -128,7 +129,7 @@ test(
       clientCheckIns.checkIn("Requests", FORM_CHECK_NOTE),
     ).toContainText("Requested by you");
     const requestEmail = await emailTo(
-      COACH_NOTIFICATION_EMAIL,
+      coachNotificationEmail,
       `${client.fullName} asked for a check-in`,
     );
     expect(requestEmail.text).toContain(client.fullName);
@@ -165,7 +166,7 @@ test(
       requested.startsAt,
     );
     const approvalEmail = await emailTo(client.email, APPROVED_SUBJECT);
-    expect(approvalEmail.links).toContain(clientJoinLinkOf(checkInId));
+    expect(approvalEmail.links).toContain(clientJoinLinkOf(appUrl, checkInId));
     expect(approvalEmail.text).toContain(
       emailMomentOf(requested.startsAt, CLIENT_TIME_ZONE),
     );
@@ -202,7 +203,9 @@ test(
 
     // assert
     await coachMeetingRoom.expectEntered();
-    await coachMeetingRoom.expectLinkLeadsHere(clientJoinLinkOf(checkInId));
+    await coachMeetingRoom.expectLinkLeadsHere(
+      clientJoinLinkOf(appUrl, checkInId),
+    );
     expect(joiningProblems).toEqual([]);
   },
 );
@@ -215,6 +218,7 @@ test(
     clientCheckIns,
     coachAvailability,
     coachCheckIns,
+    coachNotificationEmail,
     page,
     provisionCoach,
     provisionSubmittedClient,
@@ -251,7 +255,7 @@ test(
       "Cancelled",
     );
     const withdrawalEmail = await emailTo(
-      COACH_NOTIFICATION_EMAIL,
+      coachNotificationEmail,
       `${client.fullName} withdrew the check-in request`,
     );
     expect(withdrawalEmail.text).toContain(
@@ -354,7 +358,7 @@ test(
     );
 
     // act
-    const pendingJoin = await clientCheckIns.openJoinLink(checkInId);
+    const pendingJoin = await clientCheckIns.appAnswerToJoinLink(checkInId);
 
     // assert
     await clientCheckIns.expectNotFound(pendingJoin);
@@ -400,7 +404,7 @@ test(
     await signInAsOtherClient();
 
     // act
-    const otherClientJoin = await clientCheckIns.openJoinLink(checkInId);
+    const otherClientJoin = await clientCheckIns.appAnswerToJoinLink(checkInId);
 
     // assert
     await clientCheckIns.expectNotFound(otherClientJoin);
@@ -473,6 +477,7 @@ test(
     publicNav,
     signIn,
     signInAsCoach,
+    wallClock,
   }) => {
     test.setTimeout(JOURNEY_TIMEOUT_MS);
 
@@ -502,7 +507,7 @@ test(
 
     // assert
     await checkInRequestDialog.expectDayUnavailable(
-      new Date(),
+      wallClock.testStartedAt,
       CLIENT_TIME_ZONE,
     );
 
@@ -548,6 +553,7 @@ test(
     provisionSubmittedClient,
     publicNav,
     signIn,
+    wallClock,
   }) => {
     test.setTimeout(JOURNEY_TIMEOUT_MS);
 
@@ -561,7 +567,7 @@ test(
     await clientCheckIns.open();
 
     // act
-    const askedAt = Date.now();
+    const askedAt = wallClock.read().getTime();
     const offered = await checkInRequests.openTimes();
 
     // assert
@@ -583,13 +589,13 @@ test(
     await checkInRecords.holdHourFor(other.clientId, taken!, CLIENT_TIME_ZONE);
 
     // act
-    await checkInRequestDialog.send();
+    const refused = await checkInRequestDialog.send();
 
     // assert
     await checkInRequestDialog.expectTimeTaken(TAKEN_NOTE);
 
     // act
-    const requested = await checkInRequestDialog.sendAnotherTime();
+    const requested = await checkInRequestDialog.sendAnotherTime(refused);
 
     // assert
     expect(requested.startsAt).toEqual(next);
@@ -695,7 +701,7 @@ test(
     expect(await latestSubjectTo(client.email)).toBeNull();
 
     // act
-    const overJoin = await clientCheckIns.openJoinLink(firstId);
+    const overJoin = await clientCheckIns.appAnswerToJoinLink(firstId);
 
     // assert
     await clientCheckIns.expectNotFound(overJoin);

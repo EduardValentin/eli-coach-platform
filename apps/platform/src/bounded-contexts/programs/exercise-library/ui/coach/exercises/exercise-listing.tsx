@@ -25,6 +25,7 @@ import {
   setParamUnlessDefault,
   sortParams,
   useSearchParamsWriter,
+  useTypedSearchText,
   type SortChoice,
   type SortDirection,
 } from "~/shared/design-system/lib";
@@ -125,9 +126,11 @@ type ExerciseListingControls = {
   page: number;
   pathForPage: (page: number) => string;
   returnState: LibraryReturnState;
+  searchText: string;
   selection: ExerciseSelection;
   sort: ExerciseSortChoice;
   status: ExerciseStatus;
+  typeSearch: (text: string) => void;
 };
 
 export function ExerciseListing({
@@ -182,11 +185,9 @@ export function ExerciseListing({
           <SearchField
             aria-label="Search exercises"
             className="w-full sm:w-72"
-            onChange={(event) =>
-              listing.chooseSelection(selection.withQuery(event.target.value))
-            }
+            onChange={(event) => listing.typeSearch(event.target.value)}
             placeholder="Search by name or muscle"
-            value={selection.query}
+            value={listing.searchText}
           />
         }
       />
@@ -342,6 +343,10 @@ function useExerciseListingParams(): ExerciseListingControls {
       });
     });
 
+  const typedSearch = useTypedSearchText(selection.query, (query) =>
+    chooseSelection(selection.withQuery(query)),
+  );
+
   const chooseSortKey = (key: ExerciseSortKey) => {
     const chosen = sortParams(
       EXERCISE_SORT_RULE,
@@ -381,9 +386,11 @@ function useExerciseListingParams(): ExerciseListingControls {
         page,
       ),
     returnState: libraryReturnState(search),
+    searchText: typedSearch.text,
     selection,
     sort,
     status,
+    typeSearch: typedSearch.type,
   };
 }
 

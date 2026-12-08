@@ -14,7 +14,13 @@ import {
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
-import { createMemoryRouter, redirect, RouterProvider } from "react-router";
+import {
+  createMemoryRouter,
+  redirect,
+  RouterProvider,
+  type ClientLoaderFunctionArgs,
+  type LoaderFunctionArgs,
+} from "react-router";
 import {
   afterAll,
   afterEach,
@@ -51,7 +57,9 @@ import {
 import { frameworkModeAction } from "~/composition-root/test-support/framework-mode-action";
 import { Toaster } from "~/shared/design-system/toast";
 
-import ProgramBuilderRoute from "./program-builder-page";
+import ProgramBuilderRoute, {
+  clientLoader as openBuilder,
+} from "./program-builder-page";
 
 const CLIENT_ID = "4f1f3a3e-6b0a-4f45-9a3c-1c3b2f0a5d11";
 const SAVE_DELAY_MS = 800;
@@ -198,6 +206,7 @@ const saveRequests: SaveRequestBody[] = [];
 const requestLog: string[] = [];
 let storedView: ProgramDraftView = draftView();
 let builderRedirect: string | null = null;
+let builderOpenings = 0;
 
 function answerSaves(answer: () => Response | Promise<Response>) {
   server.use(
@@ -297,6 +306,7 @@ beforeEach(() => {
   requestLog.length = 0;
   storedView = draftView();
   builderRedirect = null;
+  builderOpenings = 0;
 });
 
 afterEach(() => {
@@ -847,6 +857,31 @@ describe("leaving with unsaved changes", () => {
         expect.objectContaining({ level: "advanced" }),
       ]),
     );
+  });
+
+  it("opens her draft again only once the change sent on leaving by the browser history has landed", async () => {
+    // arrange
+    const save = heldUntil(() => {
+      storedView = draftView({ level: "advanced", updatedAt: FIRST_SAVE_AT });
+
+      return HttpResponse.json({ status: "saved", updatedAt: FIRST_SAVE_AT });
+    });
+    answerSaves(save.answer);
+    const user = await renderBuilder();
+    await chooseLevel(user, "Advanced");
+    await act(() => router.navigate(`/coach/clients/${CLIENT_ID}`));
+    await waitFor(() => expect(saveRequests).toHaveLength(1));
+
+    // act
+    const reopening = router.navigate(programBuilderPath(CLIENT_ID));
+    await waitFor(() => expect(builderOpenings).toBe(2));
+    save.release();
+    await act(() => reopening);
+
+    // assert
+    expect(
+      await screen.findByRole("combobox", { name: "Level" }),
+    ).toHaveTextContent("Advanced");
   });
 
   it("warns on closing the tab only while a change is unsent", async () => {
@@ -2205,8 +2240,17 @@ async function renderBuilder(options?: RenderOptions) {
     [
       {
         Component: ProgramBuilderRoute,
-        loader: () =>
-          builderRedirect ? redirect(builderRedirect) : storedView,
+        loader: (args: LoaderFunctionArgs) => {
+          builderOpenings += 1;
+
+          return openBuilder({
+            ...args,
+            serverLoader: (async () =>
+              builderRedirect
+                ? redirect(builderRedirect)
+                : storedView) as ClientLoaderFunctionArgs["serverLoader"],
+          });
+        },
         path: `/coach/${PROGRAM_BUILDER_ROUTE_SEGMENT}`,
       },
       {

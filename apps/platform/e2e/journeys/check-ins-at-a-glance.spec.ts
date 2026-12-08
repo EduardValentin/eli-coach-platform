@@ -16,11 +16,6 @@ const WAITING_REQUESTS = 4;
 
 test.use({ timezoneId: CLIENT_TIME_ZONE });
 
-test.beforeEach(async ({ checkInRecords }) => {
-  await checkInRecords.cancelWaitingRequests();
-  await checkInRecords.cancelUpcomingClashes();
-});
-
 test(
   "a client asks for a check-in, her coach sees it waiting at a glance and reviews it, and the client sees her next check-in",
   { tag: "@critical" },
@@ -402,10 +397,6 @@ test(
 );
 
 test.describe("while requests wait for the coach", () => {
-  test.afterEach(async ({ checkInRecords }) => {
-    await checkInRecords.cancelWaitingRequests();
-  });
-
   test(
     "a request that arrives while the coach is on another page shows in her count on her next page",
     { tag: "@completeness" },

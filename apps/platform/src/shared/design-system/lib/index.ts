@@ -39,7 +39,10 @@ export {
 export { toggled } from "./toggled";
 export { useDisplayTimeZone } from "./use-display-time-zone";
 export { useFragmentToken } from "./use-fragment-token";
-export { useSearchParamsWriter } from "./use-search-params-writer";
+export {
+  useSearchParamsWriter,
+  useTypedSearchText,
+} from "./use-search-params-writer";
 export {
   useIsDesktopViewport,
   useIsMobileViewport,

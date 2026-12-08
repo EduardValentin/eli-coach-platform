@@ -1,9 +1,10 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
+import { test } from "@playwright/test";
 import sharp from "sharp";
 
-import { platformDirectory } from "./repo-paths";
+import { storageFolderOf, workerSlotOf } from "./worker-slots";
 
 export type ServedPhotoReading = {
   format: string | undefined;
@@ -29,13 +30,10 @@ export async function readServedPhoto(
 }
 
 export function storedPhotoFilesOf(clientId: string): Buffer[] {
-  const mediaRoot = process.env.CLIENT_MEDIA_ROOT;
-
-  if (!mediaRoot) {
-    throw new Error("CLIENT_MEDIA_ROOT is not set for the e2e run.");
-  }
-
-  const clientDirectory = resolve(platformDirectory, mediaRoot, clientId);
+  const clientDirectory = resolve(
+    storageFolderOf(workerSlotOf(test.info().parallelIndex), "clientMedia"),
+    clientId,
+  );
 
   return readdirSync(clientDirectory, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile())

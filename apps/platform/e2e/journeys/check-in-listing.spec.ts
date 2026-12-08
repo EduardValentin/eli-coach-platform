@@ -36,14 +36,6 @@ const FIRST_PAGE_OF_ELEVEN = "Showing 1–10 of 11";
 
 test.use({ timezoneId: CLIENT_TIME_ZONE });
 
-test.beforeEach(async ({ checkInRecords }) => {
-  await checkInRecords.cancelEveryUnfinishedCheckIn();
-});
-
-test.afterEach(async ({ checkInRecords }) => {
-  await checkInRecords.cancelEveryUnfinishedCheckIn();
-});
-
 function repeated(text: string, times: number): string[] {
   return Array.from({ length: times }, () => text);
 }

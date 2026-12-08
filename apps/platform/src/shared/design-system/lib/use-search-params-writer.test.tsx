@@ -10,10 +10,19 @@ import {
   screen,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { createMemoryRouter, RouterProvider } from "react-router";
+import {
+  createMemoryRouter,
+  Outlet,
+  RouterProvider,
+  useFetcher,
+  useLoaderData,
+} from "react-router";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { useSearchParamsWriter } from "./use-search-params-writer";
+import {
+  useSearchParamsWriter,
+  useTypedSearchText,
+} from "./use-search-params-writer";
 
 afterEach(() => {
   cleanup();
@@ -159,5 +168,215 @@ describe("search params replacer", () => {
     // assert
     expect(router.state.location.search).toBe("?page=2");
     expect(router.state.location.key).toBe(originalKey);
+  });
+});
+
+function SubmittingListingProbe() {
+  const { savedCount } = useLoaderData<{ savedCount: number }>();
+  const { replaceSearchParams } = useSearchParamsWriter();
+  const fetcher = useFetcher();
+
+  return (
+    <div>
+      <button
+        onClick={() =>
+          void fetcher.submit(null, { action: "/save", method: "post" })
+        }
+        type="button"
+      >
+        save
+      </button>
+      <button
+        onClick={() => replaceSearchParams((params) => params.set("tab", "b"))}
+        type="button"
+      >
+        show tab b
+      </button>
+      <p>saved: {savedCount}</p>
+      <p>save answered: {String(fetcher.data !== undefined)}</p>
+    </div>
+  );
+}
+
+function renderSubmittingListing() {
+  let savedCount = 0;
+  let heldReads: Promise<void> | null = null;
+  let releaseReads = () => {};
+  const router = createMemoryRouter(
+    [
+      {
+        Component: Outlet,
+        children: [
+          {
+            Component: SubmittingListingProbe,
+            loader: () => {
+              const answer = { savedCount };
+
+              return heldReads?.then(() => answer) ?? answer;
+            },
+            path: "/",
+            shouldRevalidate: ({
+              currentUrl,
+              defaultShouldRevalidate,
+              nextUrl,
+            }) =>
+              currentUrl.search === nextUrl.search && defaultShouldRevalidate,
+          },
+          {
+            action: () => {
+              savedCount += 1;
+              heldReads = new Promise<void>((resolve) => {
+                releaseReads = resolve;
+              });
+
+              return { saved: true };
+            },
+            path: "/save",
+          },
+        ],
+        loader: () => null,
+      },
+    ],
+    { initialEntries: ["/"] },
+  );
+
+  render(<RouterProvider router={router} />);
+
+  return {
+    releaseReads: () =>
+      act(async () => {
+        heldReads = null;
+        releaseReads();
+      }),
+    router,
+  };
+}
+
+describe("a revision made while a submission is answered", () => {
+  it("reads the page again once the submission settles, for a page that skips reading on its own parameters", async () => {
+    // arrange
+    const user = userEvent.setup();
+    const { releaseReads } = renderSubmittingListing();
+
+    // act
+    await user.click(await screen.findByRole("button", { name: "save" }));
+    await screen.findByText("save answered: true");
+    await user.click(screen.getByRole("button", { name: "show tab b" }));
+    await releaseReads();
+
+    // assert
+    expect(await screen.findByText("saved: 1")).toBeInTheDocument();
+  });
+});
+
+function TypedSearchProbe() {
+  const { replaceSearchParams, searchParams } = useSearchParamsWriter();
+  const typed = useTypedSearchText(searchParams.get("q") ?? "", (text) =>
+    replaceSearchParams((params) => params.set("q", text)),
+  );
+
+  return (
+    <input
+      aria-label="Search"
+      onChange={(event) => typed.type(event.target.value)}
+      type="search"
+      value={typed.text}
+    />
+  );
+}
+
+function renderTypedSearch() {
+  let openGate = () => {};
+  const gate = new Promise<null>((resolve) => {
+    openGate = () => resolve(null);
+  });
+  let layoutLoads = 0;
+  const router = createMemoryRouter(
+    [
+      {
+        children: [{ Component: TypedSearchProbe, path: "/" }],
+        loader: () => {
+          layoutLoads += 1;
+
+          return layoutLoads === 1 ? null : gate;
+        },
+      },
+    ],
+    { initialEntries: ["/"] },
+  );
+
+  render(<RouterProvider router={router} />);
+
+  return {
+    openGate: () =>
+      act(async () => {
+        openGate();
+      }),
+    router,
+  };
+}
+
+describe("typed search text", () => {
+  it("shows every character typed while the URL is still loading", async () => {
+    // arrange
+    const user = userEvent.setup();
+    const { openGate, router } = renderTypedSearch();
+    const box = await screen.findByRole("searchbox", { name: "Search" });
+
+    // act
+    await user.type(box, "glute");
+
+    // assert
+    expect(box).toHaveValue("glute");
+    expect(router.state.location.search).toBe("");
+  });
+
+  it("ends with the whole typed text in the URL once it loads", async () => {
+    // arrange
+    const user = userEvent.setup();
+    const { openGate, router } = renderTypedSearch();
+    const box = await screen.findByRole("searchbox", { name: "Search" });
+
+    // act
+    await user.type(box, "glute");
+    await openGate();
+
+    // assert
+    expect(router.state.location.search).toBe("?q=glute");
+    expect(box).toHaveValue("glute");
+  });
+
+  it("follows the URL when it changes to a text that was never typed", async () => {
+    // arrange
+    const user = userEvent.setup();
+    const { openGate, router } = renderTypedSearch();
+    const box = await screen.findByRole("searchbox", { name: "Search" });
+    await openGate();
+    await user.type(box, "squat");
+
+    // act
+    await act(async () => {
+      await router.navigate("/?q=lunge");
+    });
+
+    // assert
+    expect(box).toHaveValue("lunge");
+  });
+
+  it("follows the URL back to a text it passed through once the typing has reached the URL", async () => {
+    // arrange
+    const user = userEvent.setup();
+    const { openGate, router } = renderTypedSearch();
+    const box = await screen.findByRole("searchbox", { name: "Search" });
+    await openGate();
+    await user.type(box, "squat");
+
+    // act
+    await act(async () => {
+      await router.navigate("/");
+    });
+
+    // assert
+    expect(box).toHaveValue("");
   });
 });

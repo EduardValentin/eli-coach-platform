@@ -1,47 +1,19 @@
-import { existsSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 
-import { platformDirectory } from "./repo-paths";
+import { test } from "@playwright/test";
 
-function clientResourceRoot(): string | undefined {
-  const resourceRoot = process.env.CLIENT_RESOURCE_ROOT;
-
-  return resourceRoot && resolve(platformDirectory, resourceRoot);
-}
+import { storageFolderOf, workerSlotOf } from "./worker-slots";
 
 export function storedResourceIdsOf(clientId: string): string[] {
-  const resourceRoot = clientResourceRoot();
-
-  if (!resourceRoot) {
-    throw new Error("CLIENT_RESOURCE_ROOT is not set for the e2e run.");
-  }
-
-  const clientDirectory = resolve(resourceRoot, clientId);
+  const clientDirectory = resolve(
+    storageFolderOf(workerSlotOf(test.info().parallelIndex), "clientResources"),
+    clientId,
+  );
 
   if (!existsSync(clientDirectory)) return [];
 
   return readdirSync(clientDirectory, { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
     .map((entry) => entry.name);
-}
-
-export function removeClientResourceFilesOf(
-  clientIds: readonly string[],
-): string {
-  const resourceRoot = clientResourceRoot();
-
-  if (!resourceRoot) return "skipped, CLIENT_RESOURCE_ROOT is not set";
-
-  try {
-    for (const clientId of clientIds) {
-      rmSync(resolve(resourceRoot, clientId), {
-        force: true,
-        recursive: true,
-      });
-    }
-
-    return `removed for ${clientIds.length} clients`;
-  } catch (error) {
-    return `failed: ${error instanceof Error ? error.message : String(error)}`;
-  }
 }

@@ -1,5 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 
+import { untilClerkButtonsRespond } from "./clerk-buttons";
+
 export type PortalRole = "CLIENT" | "COACH";
 
 const FINISH_ONBOARDING_LABEL = "Finish your onboarding";
@@ -29,10 +31,12 @@ export class PublicNav {
   }
 
   async openSignIn(): Promise<void> {
+    await untilClerkButtonsRespond(this.page);
     await this.signInButton.click();
   }
 
   async signOut(): Promise<void> {
+    await untilClerkButtonsRespond(this.page);
     await this.signOutButton.click();
     // Sign-out revokes the session and then redirects to the Store, both
     // asynchronously — waiting for the settled, signed-out nav here means

@@ -1,4 +1,3 @@
-import { E2E_APP_URL } from "../support/e2e-app";
 import { expect, test } from "../support/fixtures";
 import { daysAfter } from "../support/paid-clients";
 import { deliverStripeEvent } from "../support/stripe-events";
@@ -22,6 +21,7 @@ test(
   "the coach sees the refund a cancellation owes, follows her refunds in Stripe and the badge goes once it is paid back",
   { tag: "@completeness" },
   async ({
+    appUrl,
     clientEnded,
     clientSettings,
     coachClient,
@@ -33,6 +33,7 @@ test(
     scenarioTag,
     signIn,
     signInAsCoach,
+    wallClock,
   }) => {
     test.setTimeout(JOURNEY_TIMEOUT_MS);
 
@@ -50,9 +51,9 @@ test(
     );
     await cancellation.confirm();
     await clientEnded.expectOpen();
-    const today = dayMonthFormatter.format(new Date());
+    const today = dayMonthFormatter.format(wallClock.read());
     const refundBy = dayMonthFormatter.format(
-      daysAfter(new Date(), WITHDRAWAL_DAYS),
+      daysAfter(wallClock.read(), WITHDRAWAL_DAYS),
     );
     await page.goto("/");
     await publicNav.signOut();
@@ -86,7 +87,7 @@ test(
 
     // act
     const partialDelivery = await deliverStripeEvent({
-      baseURL: E2E_APP_URL,
+      baseURL: appUrl,
       type: "charge.refunded",
       objectId: partialRefund.chargeId,
       causedBy: partialRefund.requestId,
@@ -106,16 +107,17 @@ test(
 
     // act
     const restDelivery = await deliverStripeEvent({
-      baseURL: E2E_APP_URL,
+      baseURL: appUrl,
       type: "charge.refunded",
       objectId: restRefund.chargeId,
       causedBy: restRefund.requestId,
     });
+    const refundedOn = dayMonthFormatter.format(wallClock.read());
     await coachClient.open(client.clientId);
 
     // assert
     expect(restDelivery.status).toBe(200);
-    await coachClient.expectRefunded(today);
+    await coachClient.expectRefunded(refundedOn);
     await coachClient.expectNoNeedsRefundBadge(client.fullName);
 
     // act

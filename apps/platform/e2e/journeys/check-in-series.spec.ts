@@ -6,18 +6,13 @@ import {
   shortDayOf,
   weeklyMomentOf,
   weeklyStartsBetween,
+  wholeHoursBefore,
   type WeekBounds,
   type WeeklyHour,
 } from "../support/check-in-moments";
 import type { PickedCheckIn } from "../support/check-in-picker-dialog";
 import { COACH_TIME_ZONE } from "../support/coach-availability";
-import { E2E_APP_URL } from "../support/e2e-app";
-import {
-  COACH_NOTIFICATION_EMAIL,
-  emailTo,
-  refuseEmailsTo,
-  subjectsTo,
-} from "../support/email-capture";
+import { emailTo, refuseEmailsTo, subjectsTo } from "../support/email-capture";
 import { expect, test } from "../support/fixtures";
 import { collectPageProblems } from "../support/page-problems";
 import { daysAfter } from "../support/paid-clients";
@@ -93,10 +88,6 @@ function dayAndTimeOf(startsAt: Date): string {
   return `${shortDayOf(startsAt, CLIENT_TIME_ZONE)} at ${clockTimeOf(startsAt, CLIENT_TIME_ZONE)}`;
 }
 
-function wholeHoursAgo(hours: number): Date {
-  return new Date((Math.floor(Date.now() / HOUR_MS) - hours) * HOUR_MS);
-}
-
 function weeklyHourOf(instant: Date): WeeklyHour {
   const parts = new Intl.DateTimeFormat("en-GB", {
     hour: "numeric",
@@ -118,6 +109,7 @@ test(
   "the coach sets up a weekly check-in on her onboarding day, reschedules the one week that clashes, and the client sees every week, may move only the next one and cancel none",
   { tag: "@critical" },
   async ({
+    appUrl,
     bookingPage,
     checkInProposeDialog,
     checkInRecords,
@@ -184,7 +176,7 @@ test(
     expect(setUpEmail.text).toContain(
       emailMomentOf(clashingWeek!, BOOKING_TIME_ZONE),
     );
-    expect(setUpEmail.links).toContain(`${E2E_APP_URL}/client/checkins`);
+    expect(setUpEmail.links).toContain(`${appUrl}/client/checkins`);
     expect(coachProblems).toEqual([]);
 
     // arrange
@@ -270,6 +262,7 @@ test(
     signInAsCoach,
     stopWeeklyDialog,
     weeklyCheckInDialog,
+    wallClock,
   }) => {
     test.setTimeout(JOURNEY_TIMEOUT_MS);
 
@@ -350,7 +343,7 @@ test(
     await stopWeeklyDialog.expectOpen(stopBodyFor(client.firstName));
 
     // act
-    const stoppedAt = new Date();
+    const stoppedAt = wallClock.read();
     await stopWeeklyDialog.confirm();
 
     // assert
@@ -530,6 +523,7 @@ test(
   "a paid renewal adds the next period's weeks to the weekly check-in, and letting Eli start now adds the weeks before the old start",
   { tag: "@completeness" },
   async ({
+    appUrl,
     checkInRecords,
     clientDashboard,
     coachAvailability,
@@ -541,6 +535,7 @@ test(
     signIn,
     signInAsCoach,
     weeklyCheckInDialog,
+    wallClock,
   }) => {
     test.setTimeout(JOURNEY_TIMEOUT_MS);
 
@@ -568,7 +563,7 @@ test(
 
     // act
     const renewal = await deliverSimulatedRenewalPaid({
-      baseURL: E2E_APP_URL,
+      baseURL: appUrl,
       subscriptionId: client.subscription.subscriptionId,
       periodEnd: renewedThrough,
     });
@@ -592,7 +587,7 @@ test(
 
     // act
     const startNow = await clientDashboard.openStartNow();
-    const startedAt = new Date();
+    const startedAt = wallClock.read();
     await startNow.confirm();
 
     // assert
@@ -620,15 +615,6 @@ test(
 );
 
 test.describe("while a clash waits for the coach", () => {
-  test.beforeEach(async ({ checkInRecords }) => {
-    await checkInRecords.cancelWaitingRequests();
-    await checkInRecords.cancelUpcomingClashes();
-  });
-
-  test.afterEach(async ({ checkInRecords }) => {
-    await checkInRecords.cancelUpcomingClashes();
-  });
-
   test(
     "a clash counts as waiting on the coach until its hour, then nobody having moved it, it shows cancelled in Past on both pages and the client is told nothing",
     { tag: "@completeness" },
@@ -647,6 +633,7 @@ test.describe("while a clash waits for the coach", () => {
       signIn,
       signInAsCoach,
       weeklyCheckInDialog,
+      wallClock,
     }) => {
       test.setTimeout(JOURNEY_TIMEOUT_MS);
 
@@ -690,7 +677,10 @@ test.describe("while a clash waits for the coach", () => {
       await coachCheckIns.expectClashFirst(client.fullName);
 
       // arrange
-      const passedAt = wholeHoursAgo(HOURS_SINCE_PASSED);
+      const passedAt = wholeHoursBefore(
+        wallClock.testStartedAt,
+        HOURS_SINCE_PASSED,
+      );
       await checkInRecords.moveStartTo(
         await checkInRecords.idOf(client.clientId, clashingWeek!),
         passedAt,
@@ -728,6 +718,7 @@ test.describe("while a clash waits for the coach", () => {
     "weeks already set up stay when the coach closes their day, and the weeks a paid renewal adds on that day arrive as clashes",
     { tag: "@completeness" },
     async ({
+      appUrl,
       checkInRecords,
       coachAvailability,
       coachCheckIns,
@@ -785,7 +776,7 @@ test.describe("while a clash waits for the coach", () => {
 
       // act
       const renewal = await deliverSimulatedRenewalPaid({
-        baseURL: E2E_APP_URL,
+        baseURL: appUrl,
         subscriptionId: client.subscription.subscriptionId,
         periodEnd: renewedThrough,
       });
@@ -817,6 +808,7 @@ test(
     coachAvailability,
     coachCheckIns,
     coachClient,
+    coachNotificationEmail,
     page,
     provisionClientInState,
     provisionCoach,
@@ -878,7 +870,7 @@ test(
     // assert
     await clientCheckIns.expectOwnWeeklyNewTime(CLIENT_MOVE_NOTE);
     const clientMoveEmail = await emailTo(
-      COACH_NOTIFICATION_EMAIL,
+      coachNotificationEmail,
       `${client.fullName} proposed a new time for your check-in`,
     );
     expect(clientMoveEmail.text).toContain(CLIENT_MOVE_NOTE);
@@ -959,6 +951,7 @@ test(
     provisionSubmittedClient,
     signInAsCoach,
     weeklyCheckInDialog,
+    wallClock,
   }) => {
     test.setTimeout(JOURNEY_TIMEOUT_MS);
 
@@ -1051,7 +1044,10 @@ test(
 
     // arrange
     const heldWeekId = await checkInRecords.idOf(client.clientId, heldWeek!);
-    const heldAt = wholeHoursAgo(HOURS_SINCE_PASSED);
+    const heldAt = wholeHoursBefore(
+      wallClock.testStartedAt,
+      HOURS_SINCE_PASSED,
+    );
     await checkInRecords.freeHourOf(heldWeekId);
     await checkInRecords.moveStartTo(heldWeekId, heldAt);
     await coachClient.open(client.clientId);
@@ -1096,6 +1092,7 @@ test(
     signInAsCoach,
     stopWeeklyDialog,
     weeklyCheckInDialog,
+    wallClock,
   }) => {
     test.setTimeout(JOURNEY_TIMEOUT_MS);
 
@@ -1105,7 +1102,7 @@ test(
     const client = await provisionSubmittedClient("immediate");
     const other = await provisionClientInState("approved");
     await refuseEmailsTo(client.email);
-    const settingUpAt = new Date();
+    const settingUpAt = wallClock.read();
     const weekly = weeklyHourOf(new Date(settingUpAt.getTime() + DAY_MS));
     const weeks = weeklyStartsBetween(weekly, {
       from: new Date(settingUpAt.getTime() + DAY_MS),

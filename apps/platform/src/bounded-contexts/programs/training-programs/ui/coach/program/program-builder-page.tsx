@@ -1,5 +1,6 @@
 import {
   useLoaderData,
+  type ClientLoaderFunctionArgs,
   type LoaderFunctionArgs,
   type MetaFunction,
 } from "react-router";
@@ -7,6 +8,7 @@ import {
 import { COACH_PROGRAM_ROUTE_HANDLE } from "~/bounded-contexts/programs/training-programs/public/paths";
 import { trainingProgramsContext } from "~/bounded-contexts/programs/training-programs/adapters/inbound/http/context.server";
 
+import { draftSaveLanded } from "./program-draft-save-requests";
 import {
   builderPlaceTitle,
   builderDocumentTitle,
@@ -17,6 +19,15 @@ export function loader(args: LoaderFunctionArgs) {
   return args.context
     .get(trainingProgramsContext)
     .coachProgramController.loadDraft(args, args.params.clientId);
+}
+
+export async function clientLoader({
+  params,
+  serverLoader,
+}: ClientLoaderFunctionArgs) {
+  await draftSaveLanded(params.clientId ?? "");
+
+  return serverLoader<typeof loader>();
 }
 
 export const handle = COACH_PROGRAM_ROUTE_HANDLE;

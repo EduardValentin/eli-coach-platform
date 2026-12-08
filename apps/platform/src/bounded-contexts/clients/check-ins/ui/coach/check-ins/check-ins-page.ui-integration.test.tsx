@@ -16,7 +16,12 @@ import type { UserEvent } from "@testing-library/user-event";
 import { MotionConfig } from "motion/react";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
-import { createMemoryRouter, RouterProvider } from "react-router";
+import {
+  createMemoryRouter,
+  Outlet,
+  RouterProvider,
+  type RouteObject,
+} from "react-router";
 import {
   afterAll,
   afterEach,
@@ -280,6 +285,7 @@ const axeWithMenuOpen = configureAxe({
 
 let listing: CoachCheckIns;
 let listingReads = 0;
+let heldListingReads: Promise<void> | null = null;
 
 beforeAll(() => {
   server.listen({ onUnhandledRequest: "error" });
@@ -315,6 +321,7 @@ beforeEach(() => {
   vi.stubEnv("TZ", TIME_ZONE);
   listing = { checkIns: [ANDREEA_REQUEST, MARIA_REQUEST, ELENA_UPCOMING] };
   listingReads = 0;
+  heldListingReads = null;
 });
 
 afterEach(() => {
@@ -643,6 +650,50 @@ describe("the coach's check-ins page", () => {
     expect(await screen.findByText("Request cancelled")).toBeInTheDocument();
     expect(await screen.findByText("No open requests")).toBeInTheDocument();
     expect(withdrawn).toEqual([{ checkInId: IOANA_OWN_REQUEST.id, body: {} }]);
+  });
+
+  it("lists her cancelled request under Past when she opens Past before the check-ins are read again", async () => {
+    // arrange
+    listing = { checkIns: [IOANA_OWN_REQUEST] };
+    let releaseReads: () => void = () => {};
+    server.use(
+      http.post(WITHDRAWAL_URL, () => {
+        listing = {
+          checkIns: [
+            {
+              ...IOANA_OWN_REQUEST,
+              status: "cancelled",
+              tab: "past",
+              viewerMayWithdraw: false,
+            },
+          ],
+        };
+        heldListingReads = new Promise<void>((resolve) => {
+          releaseReads = resolve;
+        });
+        return HttpResponse.json({
+          status: "withdrawn",
+          checkInId: IOANA_OWN_REQUEST.id,
+        });
+      }),
+    );
+    const { user } = await renderCheckInsPageInPortalShell(
+      `${COACH_CHECK_INS_PATH}?view=requests`,
+    );
+
+    // act
+    await user.click(screen.getByRole("button", { name: "Cancel request" }));
+    await screen.findByText("Request cancelled");
+    await user.click(screen.getByRole("tab", { name: "Past" }));
+    releaseReads();
+    heldListingReads = null;
+
+    // assert
+    expect(
+      await within(
+        await screen.findByRole("list", { name: "Past check-ins" }),
+      ).findByText(/Let's look at your first two weeks/),
+    ).toBeInTheDocument();
   });
 
   it("says her request is no longer waiting when the client answered it first, and reads the check-ins again", async () => {
@@ -1620,50 +1671,62 @@ async function renderCheckInsPage() {
 }
 
 async function renderCheckInsPageWithView(entry = COACH_CHECK_INS_PATH) {
-  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-  const router = createMemoryRouter(
-    [
-      {
-        Component: () => (
-          <main aria-label="Coach portal content">
-            <CoachCheckInsRoute />
-          </main>
-        ),
-        loader: () => {
-          listingReads += 1;
-          return listing;
-        },
-        path: COACH_CHECK_INS_PATH,
-        shouldRevalidate,
-      },
-      {
-        action: frameworkModeAction(approveCheckIn),
-        path: CHECK_INS_API_PATHS.approval,
-      },
-      {
-        action: frameworkModeAction(declineCheckIn),
-        path: CHECK_INS_API_PATHS.decline,
-      },
-      {
-        action: frameworkModeAction(withdrawCheckIn),
-        path: CHECK_INS_API_PATHS.withdrawal,
-      },
-      {
-        loader: frameworkModeLoader(openTimesLoader),
-        path: CHECK_INS_API_PATHS.openTimes,
-        shouldRevalidate: shouldRevalidateOpenTimes,
-      },
-      {
-        action: frameworkModeAction(proposeNewTime),
-        path: CHECK_INS_API_PATHS.newTime,
-      },
-      {
-        action: frameworkModeAction(cancelCheckIn),
-        path: CHECK_INS_API_PATHS.cancellation,
-      },
-    ],
-    { initialEntries: [entry] },
+  return renderCheckInsRoutes(checkInsPageRoutes(), entry);
+}
+
+async function renderCheckInsPageInPortalShell(entry: string) {
+  return renderCheckInsRoutes(
+    [{ Component: Outlet, children: checkInsPageRoutes(), loader: () => null }],
+    entry,
   );
+}
+
+function checkInsPageRoutes(): RouteObject[] {
+  return [
+    {
+      Component: () => (
+        <main aria-label="Coach portal content">
+          <CoachCheckInsRoute />
+        </main>
+      ),
+      loader: () => {
+        listingReads += 1;
+        return heldListingReads?.then(() => listing) ?? listing;
+      },
+      path: COACH_CHECK_INS_PATH,
+      shouldRevalidate,
+    },
+    {
+      action: frameworkModeAction(approveCheckIn),
+      path: CHECK_INS_API_PATHS.approval,
+    },
+    {
+      action: frameworkModeAction(declineCheckIn),
+      path: CHECK_INS_API_PATHS.decline,
+    },
+    {
+      action: frameworkModeAction(withdrawCheckIn),
+      path: CHECK_INS_API_PATHS.withdrawal,
+    },
+    {
+      loader: frameworkModeLoader(openTimesLoader),
+      path: CHECK_INS_API_PATHS.openTimes,
+      shouldRevalidate: shouldRevalidateOpenTimes,
+    },
+    {
+      action: frameworkModeAction(proposeNewTime),
+      path: CHECK_INS_API_PATHS.newTime,
+    },
+    {
+      action: frameworkModeAction(cancelCheckIn),
+      path: CHECK_INS_API_PATHS.cancellation,
+    },
+  ];
+}
+
+async function renderCheckInsRoutes(routes: RouteObject[], entry: string) {
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+  const router = createMemoryRouter(routes, { initialEntries: [entry] });
 
   const view = render(
     <MotionConfig reducedMotion="always">

@@ -1,7 +1,6 @@
 import { STORE_PATH } from "~/bounded-contexts/sales/public/paths";
 import type { ProductPricingRequest } from "~/bounded-contexts/sales/store/public/store-management";
 
-import { E2E_APP_URL } from "../support/e2e-app";
 import {
   emailTo,
   subjectsTo,
@@ -62,6 +61,7 @@ test(
   "a visitor pays for a plan, gets the free guide with it and downloads both from her order email",
   { tag: "@critical" },
   async ({
+    appUrl,
     registerCheckoutSessionForCleanup,
     scenarioTag,
     storeCartDrawer,
@@ -110,7 +110,7 @@ test(
 
     // act
     const delivery = await deliverCheckoutCompleted({
-      baseURL: E2E_APP_URL,
+      baseURL: appUrl,
       sessionId,
     });
     const orderEmail = await emailTo(visitorEmail, ORDER_SUBJECT);
@@ -130,7 +130,7 @@ test(
 
     // act
     const redelivery = await deliverCheckoutCompleted({
-      baseURL: E2E_APP_URL,
+      baseURL: appUrl,
       sessionId,
     });
 
@@ -188,6 +188,7 @@ test(
   "a buyer whose order the coach refunds in Stripe finds her download link unavailable and can still get the free guide",
   { tag: "@critical" },
   async ({
+    appUrl,
     registerCheckoutSessionForCleanup,
     scenarioTag,
     storeCartDrawer,
@@ -218,7 +219,7 @@ test(
     registerCheckoutSessionForCleanup(sessionId);
     await stripeCheckout.payStoreOrderWithTestCard(CARDHOLDER_NAME);
     await storeOrderComplete.expectConfirmedFor(visitorEmail);
-    await deliverCheckoutCompleted({ baseURL: E2E_APP_URL, sessionId });
+    await deliverCheckoutCompleted({ baseURL: appUrl, sessionId });
     const orderLink = downloadLinkIn(
       await emailTo(visitorEmail, ORDER_SUBJECT),
     );
@@ -230,7 +231,7 @@ test(
       PARTIAL_REFUND_CENTS,
     );
     const partialRefundEvent = {
-      baseURL: E2E_APP_URL,
+      baseURL: appUrl,
       type: "charge.refunded",
       objectId: partialRefund.chargeId,
       causedBy: partialRefund.requestId,
@@ -261,7 +262,7 @@ test(
     const redelivery = await deliverStripeEvent(partialRefundEvent);
     const restRefund = await refundRestOfStoreOrderInStripe(sessionId);
     const restDelivery = await deliverStripeEvent({
-      baseURL: E2E_APP_URL,
+      baseURL: appUrl,
       type: "charge.refunded",
       objectId: restRefund.chargeId,
       causedBy: restRefund.requestId,

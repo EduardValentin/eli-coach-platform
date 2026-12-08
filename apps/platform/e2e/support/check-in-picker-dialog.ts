@@ -11,6 +11,7 @@ import {
   shortMomentOf,
   spacedPattern,
 } from "./check-in-moments";
+import { showMonthOfDay } from "./calendar-months";
 import { tabTo } from "./keyboard";
 import { escapedPattern } from "./locator-text";
 
@@ -45,7 +46,7 @@ const NOTE_FIELD = /^Add a note for .+$/;
 const TIME_TAKEN = "That time is no longer free. Pick another one.";
 const SHEET_HANDLE = '[data-parity="sheet-handle"]';
 const NEXT_MONTH = /next month/i;
-const MONTHS_AHEAD = 2;
+const PREVIOUS_MONTH = /previous month/i;
 
 type PickedCheckInBody = { startsAt: string };
 
@@ -71,6 +72,14 @@ export class CheckInPickerDialog {
 
   private get noteField() {
     return this.dialog.getByRole("textbox", { name: NOTE_FIELD });
+  }
+
+  private get selectedDay() {
+    return this.days.getByRole("gridcell", { selected: true });
+  }
+
+  private get soonestOpenDay() {
+    return this.days.getByRole("button", { disabled: false }).first();
   }
 
   private get stepButton() {
@@ -146,7 +155,11 @@ export class CheckInPickerDialog {
   }
 
   async chooseSoonest(note: string): Promise<void> {
-    await this.days.getByRole("button", { disabled: false }).first().click();
+    await expect(
+      this.soonestOpenDay,
+      "The picker offers no day with a free hour.",
+    ).toBeVisible();
+    await this.soonestOpenDay.click();
     await this.chooseSoonestTime();
     await this.noteField.fill(note);
   }
@@ -171,10 +184,7 @@ export class CheckInPickerDialog {
   async sendSoonestByKeyboard(note: string): Promise<PickedCheckIn> {
     const keyboard = this.page.keyboard;
 
-    await tabTo(
-      this.page,
-      this.days.getByRole("button", { disabled: false }).first(),
-    );
+    await tabTo(this.page, this.soonestOpenDay);
     await keyboard.press("Enter");
     await tabTo(
       this.page,
@@ -194,7 +204,11 @@ export class CheckInPickerDialog {
     return picked;
   }
 
-  async sendAnotherTime(): Promise<PickedCheckIn> {
+  async sendAnotherTime(refused: PickedCheckIn): Promise<PickedCheckIn> {
+    await this.expectNotOffered(refused);
+    if ((await this.selectedDay.count()) === 0) {
+      await this.soonestOpenDay.click();
+    }
     await this.chooseSoonestTime();
     const picked = await this.send();
     await this.expectClosed();
@@ -209,32 +223,47 @@ export class CheckInPickerDialog {
 
   private async showMonthOf(day: Locator): Promise<void> {
     await expect(this.days.getByRole("button").first()).toBeVisible();
+    await showMonthOfDay(day, {
+      next: this.dialog.getByRole("button", { name: NEXT_MONTH }),
+      previous: this.dialog.getByRole("button", { name: PREVIOUS_MONTH }),
+    });
+  }
 
-    for (
-      let shown = 0;
-      shown < MONTHS_AHEAD && (await day.count()) === 0;
-      shown += 1
-    ) {
-      await this.dialog.getByRole("button", { name: NEXT_MONTH }).click();
-    }
+  private dayButtonOf(instant: Date, timeZone: string): Locator {
+    return this.days.getByRole("button", {
+      name: new RegExp(spacedPattern(dayNameOf(instant, timeZone))),
+    });
   }
 
   async expectDayUnavailable(instant: Date, timeZone: string): Promise<void> {
-    const day = this.days.getByRole("button", {
-      name: new RegExp(spacedPattern(dayNameOf(instant, timeZone))),
-    });
+    const day = this.dayButtonOf(instant, timeZone);
 
     await this.showMonthOf(day);
     await expect(day).toBeDisabled();
   }
 
-  private async timeOn(picked: PickedCheckIn): Promise<Locator> {
-    const { startsAt, timeZone } = picked;
-    const day = this.days.getByRole("gridcell", {
+  async expectDayOffered(instant: Date, timeZone: string): Promise<void> {
+    const day = this.dayButtonOf(instant, timeZone);
+
+    await this.showMonthOf(day);
+    await expect(day).toBeEnabled();
+  }
+
+  private dayOf({ startsAt, timeZone }: PickedCheckIn): Locator {
+    return this.days.getByRole("gridcell", {
       name: new RegExp(`^${spacedPattern(dayNameOf(startsAt, timeZone))}`),
     });
+  }
+
+  private async timeOn(picked: PickedCheckIn): Promise<Locator> {
+    const { startsAt, timeZone } = picked;
+    const day = this.dayOf(picked);
 
     if ((await day.getAttribute("aria-selected")) !== "true") {
+      await expect(
+        day.getByRole("button"),
+        "The picker offers no free hour on that day.",
+      ).toBeEnabled();
       await day.getByRole("button").click();
     }
     await expect(
@@ -251,6 +280,10 @@ export class CheckInPickerDialog {
   }
 
   async expectNotOffered(picked: PickedCheckIn): Promise<void> {
+    if (await this.dayOf(picked).getByRole("button").isDisabled()) {
+      return;
+    }
+
     await expect(await this.timeOn(picked)).toHaveCount(0);
   }
 }

@@ -36,18 +36,19 @@ export type StripeRefund = StripeChange & { chargeId: string };
 const TEST_CARD_PAYMENT_METHOD = "pm_card_visa";
 const COACHING_PRODUCT_ID = "e2e_coaching_subscription";
 const RESOURCE_MISSING = "resource_missing";
+const RESOURCE_ALREADY_EXISTS = "resource_already_exists";
 const MILLISECONDS_PER_SECOND = 1_000;
 
 export async function createHeldStripeSubscription(
   seed: HeldSubscriptionSeed,
-  runId: string,
+  cleanupScope: string,
 ): Promise<StripeTestSubscription> {
   const stripe = createStripeTestClient();
   const customer = await stripe.customers.create({
     email: seed.email,
     metadata: { assessmentCallId: seed.assessmentCallId },
   });
-  registerCustomerForCleanup(customer.id, runId);
+  registerCustomerForCleanup(customer.id, cleanupScope);
   const card = await payByDefaultWithTestCard(stripe, customer.id);
   const amountCents = SEEDED_BUNDLE.totalCents(SEEDED_TIER);
   const subscription = await stripe.subscriptions.create({
@@ -218,21 +219,37 @@ async function payByDefaultWithTestCard(
   };
 }
 
-async function coachingProductId(stripe: Stripe): Promise<string> {
+export async function coachingProductId(stripe: Stripe): Promise<string> {
   try {
     return (await stripe.products.retrieve(COACHING_PRODUCT_ID)).id;
   } catch (error) {
-    if ((error as { code?: string }).code !== RESOURCE_MISSING) {
+    if (errorCodeOf(error) !== RESOURCE_MISSING) {
       throw error;
     }
 
+    return createCoachingProduct(stripe);
+  }
+}
+
+async function createCoachingProduct(stripe: Stripe): Promise<string> {
+  try {
     const product = await stripe.products.create({
       id: COACHING_PRODUCT_ID,
       name: SEEDED_BUNDLE.title,
     });
 
     return product.id;
+  } catch (error) {
+    if (errorCodeOf(error) !== RESOURCE_ALREADY_EXISTS) {
+      throw error;
+    }
+
+    return (await stripe.products.retrieve(COACHING_PRODUCT_ID)).id;
   }
+}
+
+function errorCodeOf(error: unknown): string | undefined {
+  return (error as { code?: string }).code;
 }
 
 function coachingMetadata(seed: HeldSubscriptionSeed): Record<string, string> {

@@ -341,6 +341,18 @@ export class CoachCheckInsPage {
     return this.rows.listedAt(await this.shownRow(tab, showing), week);
   }
 
+  private async pastRow(
+    showing: string,
+    shown: PickedCheckIn,
+  ): Promise<Locator> {
+    const row = this.rows.listedAt(await this.shownRow("Past", showing), shown);
+
+    await expect(checkInsListed(this.page, "Past").first()).toBeVisible();
+    await this.toolbar.showPageHolding(row);
+
+    return row;
+  }
+
   async reschedule(tab: CheckInTab, showing: string): Promise<void> {
     await this.rows.choose(await this.shownRow(tab, showing), "Reschedule");
   }
@@ -556,27 +568,26 @@ export class CoachCheckInsPage {
   ): Promise<void> {
     const listed = await this.shownRow("Requests", showing);
 
-    await expect(listed).toHaveCount(weeks.length);
-    for (const week of weeks) {
-      await this.rows.expectClash(this.rows.listedAt(listed, week));
+    if (weeks.length === 0) {
+      await expect(listed).toHaveCount(0);
+      return;
     }
+
+    await this.rows.expectEveryWeekListedOnceAsClash(
+      { tab: "Requests", listed, pages: this.toolbar },
+      weeks,
+    );
   }
 
   async expectCancelledInPast(
     showing: string,
     shown: PickedCheckIn,
   ): Promise<void> {
-    await this.showTab("Past");
-    await this.rows.expectCancelled(
-      this.rows.listedAt(this.checkIn("Past", showing), shown),
-    );
+    await this.rows.expectCancelled(await this.pastRow(showing, shown));
   }
 
   async expectHeldInPast(showing: string, shown: PickedCheckIn): Promise<void> {
-    await this.showTab("Past");
-    await this.rows.expectNotCancelled(
-      this.rows.listedAt(this.checkIn("Past", showing), shown),
-    );
+    await this.rows.expectNotCancelled(await this.pastRow(showing, shown));
   }
 
   async expectNotListed(tab: CheckInTab, showing: string): Promise<void> {

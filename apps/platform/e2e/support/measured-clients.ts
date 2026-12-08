@@ -46,13 +46,12 @@ const SAVE_UNIT_PREFERENCE = `
 export async function insertMeasuredClientRecords(
   pool: pg.Pool,
   identity: PaidClientIdentity,
-  seed: MeasuredClientSeed,
+  seed: MeasuredClientSeed & { now: Date },
 ): Promise<SubmittedClient> {
-  const client = await insertUnmeasuredSubmittedClientRecords(
-    pool,
-    identity,
-    seed.photoConsent,
-  );
+  const client = await insertUnmeasuredSubmittedClientRecords(pool, identity, {
+    photoConsent: seed.photoConsent,
+    now: seed.now,
+  });
   const units = UnitPreference.of(seed.system).toSnapshot();
 
   await recordAnswersApproved(pool, client);

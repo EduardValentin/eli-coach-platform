@@ -1,5 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, resolve } from "node:path";
 
 import { createClerkClient, type ClerkClient } from "@clerk/backend";
@@ -26,7 +32,6 @@ import {
   createdEmailRegistry,
   recordCreatedEmail,
 } from "../support/clerk-users";
-import { recordCoachAccount } from "../support/coach-libraries";
 import { createE2eDatabasePool } from "../support/database";
 import { loadE2eEnvironment, requireEnv, requireRealEnv } from "../support/env";
 import {
@@ -38,6 +43,7 @@ import {
   type SampleVideo,
 } from "../support/exercise-video-files";
 import { ProgramSetupPage } from "../support/program-setup-page";
+import { platformDirectory } from "../support/repo-paths";
 import { cleanUpRun } from "../support/run-cleanup";
 import { resolveRunId, runEmailPrefix } from "../support/run-id";
 import { insertReviewedClientRecords } from "../support/submitted-clients";
@@ -87,12 +93,23 @@ const LOG_PREFIX = "[parity-setup]";
 const INSERT_ACCOUNT =
   "INSERT INTO app.accounts (id, auth_subject_id, role) VALUES (gen_random_uuid(), $1, $2)";
 const DELETE_ACCOUNT = "delete from app.accounts where auth_subject_id = $1";
+const OWNED_BY_COACH = `owner_account_id = (
+    select id from app.accounts where auth_subject_id = $1
+  )`;
 const EXERCISE_IDS_BY_NAME = `
   select id, name from app.exercises
-  where owner_account_id = (
-    select id from app.accounts where auth_subject_id = $1
+  where ${OWNED_BY_COACH}
+`;
+const COACH_EXERCISE_VIDEOS = `
+  select video_file_id as "videoId" from app.exercises
+  where ${OWNED_BY_COACH} and video_file_id is not null
+`;
+const DELETE_COACH_EXERCISE_USAGES = `
+  delete from app.exercise_program_usages where exercise_id in (
+    select id from app.exercises where ${OWNED_BY_COACH}
   )
 `;
+const DELETE_COACH_EXERCISES = `delete from app.exercises where ${OWNED_BY_COACH}`;
 const DRAFT_UPDATED_AT = `
   select version.updated_at as "updatedAt"
   from app.program_versions version
@@ -146,6 +163,42 @@ function prototypeDateOfBirth(): string {
   return `${new Date().getFullYear() - DEMO_CLIENT_AGE}-06-15`;
 }
 
+function removeStoredExerciseVideos(videoIds: readonly string[]): void {
+  const videoRoot = process.env.EXERCISE_VIDEO_ROOT;
+
+  if (!videoRoot) {
+    log("Exercise videos: skipped, EXERCISE_VIDEO_ROOT is not set");
+
+    return;
+  }
+
+  const stored = videoIds
+    .map((videoId) => resolve(platformDirectory, videoRoot, "videos", videoId))
+    .filter((path) => existsSync(path));
+
+  for (const path of stored) {
+    rmSync(path);
+  }
+
+  log(`Exercise videos: removed ${stored.length}`);
+}
+
+// The coach's account row cannot go while exercises she owns still name it.
+async function removeCoachLibrary(
+  pool: pg.Pool,
+  coachAuthSubjectId: string,
+): Promise<void> {
+  const videos = await pool.query<{ videoId: string }>(COACH_EXERCISE_VIDEOS, [
+    coachAuthSubjectId,
+  ]);
+  removeStoredExerciseVideos(videos.rows.map(({ videoId }) => videoId));
+  await pool.query(DELETE_COACH_EXERCISE_USAGES, [coachAuthSubjectId]);
+  const { rowCount } = await pool.query(DELETE_COACH_EXERCISES, [
+    coachAuthSubjectId,
+  ]);
+  log(`Exercises: removed ${rowCount ?? 0}`);
+}
+
 class RunRecord {
   private constructor(
     private readonly file: string,
@@ -192,7 +245,6 @@ class RunRecord {
 
   recordCoach(authSubjectId: string): void {
     this.run.coachAuthSubjectId = authSubjectId;
-    recordCoachAccount(authSubjectId, this.run.runId);
     this.save();
   }
 
@@ -206,6 +258,7 @@ class RunRecord {
     );
 
     if (coachAuthSubjectId) {
+      await removeCoachLibrary(pool, coachAuthSubjectId);
       const { rowCount } = await pool.query(DELETE_ACCOUNT, [
         coachAuthSubjectId,
       ]);
@@ -514,6 +567,7 @@ class ParityClients {
           dateOfBirth: prototypeDateOfBirth(),
         },
         start: "immediate",
+        now: new Date(),
       },
       "approved",
     );
@@ -655,7 +709,7 @@ async function start(): Promise<void> {
     prototype: requireSetupEnv("PARITY_PROTOTYPE_URL"),
   };
   const record = RunRecord.begin(requireSetupEnv("PARITY_OUT"));
-  const pool = createE2eDatabasePool();
+  const pool = createE2eDatabasePool(requireEnv("DATABASE_NAME"));
 
   try {
     await clerkSetup();
@@ -677,7 +731,7 @@ async function start(): Promise<void> {
 async function stop(): Promise<void> {
   loadE2eEnvironment();
   const record = RunRecord.fromStartOutput(readFileSync(0, "utf8"));
-  const pool = createE2eDatabasePool();
+  const pool = createE2eDatabasePool(requireEnv("DATABASE_NAME"));
 
   try {
     await record.tearDown(pool);

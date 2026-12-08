@@ -1,33 +1,18 @@
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
-import { parseEnv } from "node:util";
+import type pg from "pg";
 
-import pg from "pg";
-
-import { requireEnv } from "./env";
-import { repoRootDirectory } from "./repo-paths";
+import { createE2eTableOwnerPool } from "./database";
 
 const SCHEMA = "app";
 const RESOURCES_TABLE_NAME = "client_resources";
 const HIDDEN_TABLE_NAME = "client_resources_outage";
 
-function tableOwnerPool(): pg.Pool {
-  const postgres = parseEnv(
-    readFileSync(resolve(repoRootDirectory, ".env.postgres"), "utf8"),
-  );
-
-  return new pg.Pool({
-    host: requireEnv("DATABASE_HOST"),
-    port: Number(requireEnv("DATABASE_PORT")),
-    database: requireEnv("DATABASE_NAME"),
-    user: postgres.APP_DB_MIGRATION_USER,
-    password: postgres.APP_DB_MIGRATION_PASSWORD,
-  });
-}
-
 export class ClientResourcesOutage {
-  readonly #pool = tableOwnerPool();
+  readonly #pool: pg.Pool;
   #ongoing = false;
+
+  constructor(databaseName: string) {
+    this.#pool = createE2eTableOwnerPool(databaseName);
+  }
 
   async begin(): Promise<void> {
     await this.#pool.query(

@@ -20,6 +20,7 @@ import {
   type InvitationSeed,
   type PaidClient,
   type PaidClientIdentity,
+  type PaidClientSeed,
   type StartChoice,
 } from "./paid-clients";
 import type { PreferenceReadings } from "./preference-rows";
@@ -47,6 +48,19 @@ export type ReviewState =
   "awaiting-review" | "in-review" | "needs-details" | "approved";
 
 export type SubmissionProfile = "flagged" | "manual-screening";
+
+export type OnboardingSubmission = {
+  identity: ClientIdentity;
+  client: PaidClient;
+  submittedAt: Date;
+};
+
+export type UnmeasuredSubmissionSeed = {
+  photoConsent: PhotoConsentAtOnboarding;
+  now: Date;
+};
+
+export type ProfiledClientSeed = { profile: SubmissionProfile; now: Date };
 
 export type PhotoConsentAtOnboarding = "given" | "not-given";
 
@@ -78,6 +92,7 @@ type ProfileSeed = {
 export type ClientStateSeed = {
   identity: PaidClientIdentity;
   start: StartChoice;
+  now: Date;
   invitation?: Omit<InvitationSeed, "standing">;
 };
 
@@ -236,20 +251,21 @@ const SEED_PREFERENCES = `
 export async function insertSubmittedClientRecords(
   pool: pg.Pool,
   identity: PaidClientIdentity,
-  start: StartChoice = "waiting",
+  seed: PaidClientSeed,
 ): Promise<SubmittedClient> {
-  const client = await insertPaidClientRecords(pool, identity, start);
+  const client = await insertPaidClientRecords(pool, identity, seed);
 
-  return recordOnboardingSubmitted(pool, identity, client);
+  return recordOnboardingSubmitted(pool, {
+    identity,
+    client,
+    submittedAt: seed.now,
+  });
 }
 
 export async function recordOnboardingSubmitted(
   pool: pg.Pool,
-  identity: ClientIdentity,
-  client: PaidClient,
+  { identity, client, submittedAt }: OnboardingSubmission,
 ): Promise<SubmittedClient> {
-  const submittedAt = new Date();
-
   await recordSubmission(pool, {
     clientId: client.clientId,
     answers: submittedAnswersFor(identity, submittedAt),
@@ -265,10 +281,13 @@ export async function recordOnboardingSubmitted(
 export async function insertUnmeasuredSubmittedClientRecords(
   pool: pg.Pool,
   identity: PaidClientIdentity,
-  photoConsent: PhotoConsentAtOnboarding,
+  { photoConsent, now }: UnmeasuredSubmissionSeed,
 ): Promise<SubmittedClient> {
-  const client = await insertPaidClientRecords(pool, identity);
-  const submittedAt = new Date();
+  const client = await insertPaidClientRecords(pool, identity, {
+    start: "waiting",
+    now,
+  });
+  const submittedAt = now;
 
   await recordSubmission(pool, {
     clientId: client.clientId,
@@ -285,12 +304,15 @@ export async function insertUnmeasuredSubmittedClientRecords(
 export async function insertProfiledClientRecords(
   pool: pg.Pool,
   identity: Omit<PaidClientIdentity, "gender" | "dateOfBirth">,
-  profile: SubmissionProfile,
+  { profile, now }: ProfiledClientSeed,
 ): Promise<SubmittedClient> {
   const seed = SUBMISSION_PROFILES[profile];
   const profiled = { ...identity, ...seed.identity };
-  const client = await insertPaidClientRecords(pool, profiled, "immediate");
-  const submittedAt = new Date();
+  const client = await insertPaidClientRecords(pool, profiled, {
+    start: "immediate",
+    now,
+  });
+  const submittedAt = now;
 
   await recordSubmission(pool, {
     clientId: client.clientId,
@@ -456,7 +478,7 @@ export async function insertClientInState(
     case "invited-email-failed":
       return insertInvited(pool, seed, "email-failed");
     case "onboarding":
-      return insertPaidClientRecords(pool, seed.identity, seed.start);
+      return insertPaidClientRecords(pool, seed.identity, seed);
     default:
       return insertReviewedClientRecords(pool, seed, state);
   }
@@ -474,6 +496,7 @@ async function insertInvited(
   return insertInvitedClientRecords(pool, seed.identity, {
     invitation: { ...seed.invitation, standing },
     start: seed.start,
+    now: seed.now,
   });
 }
 
@@ -482,11 +505,7 @@ export async function insertReviewedClientRecords(
   seed: ClientStateSeed,
   state: ReviewState,
 ): Promise<SubmittedClient> {
-  const client = await insertSubmittedClientRecords(
-    pool,
-    seed.identity,
-    seed.start,
-  );
+  const client = await insertSubmittedClientRecords(pool, seed.identity, seed);
 
   switch (state) {
     case "awaiting-review":
@@ -507,13 +526,17 @@ export async function insertReviewedClientRecords(
   }
 }
 
+export function lastPeriodStartOf(submittedAt: Date): string {
+  return daysBefore(submittedAt, LAST_PERIOD_DAYS_AGO)
+    .toISOString()
+    .slice(0, 10);
+}
+
 function submittedAnswersFor(
   identity: ClientIdentity,
   submittedAt: Date,
 ): OnboardingAnswersByForm {
-  const lastPeriodStart = daysBefore(submittedAt, LAST_PERIOD_DAYS_AGO)
-    .toISOString()
-    .slice(0, 10);
+  const lastPeriodStart = lastPeriodStartOf(submittedAt);
   const cycleContext: OnboardingFormAnswers =
     identity.gender === "female"
       ? {

@@ -1,4 +1,6 @@
 import type { Page } from "@playwright/test";
+import { ONBOARDING_FORM_IDS } from "~/bounded-contexts/clients/client-profile/domain/client-onboarding";
+import type { SaveDraftRequest } from "~/bounded-contexts/clients/client-profile/public/onboarding";
 
 import type { DetailRequestSeed } from "./submitted-clients";
 
@@ -71,7 +73,7 @@ export class PortalRequests {
 
   async saveOnboardingDraft(): Promise<PortalAnswer> {
     const response = await this.page.request.put(ONBOARDING_DRAFT_PATH, {
-      data: { answers: {} },
+      data: blankOnboardingDraft(),
     });
 
     return {
@@ -109,6 +111,23 @@ export class PortalRequests {
 
     return statuses;
   }
+}
+
+export function blankOnboardingDraft(): SaveDraftRequest {
+  const [firstFormId] = ONBOARDING_FORM_IDS;
+
+  return {
+    formId: firstFormId!,
+    answers: Object.fromEntries(
+      ONBOARDING_FORM_IDS.map((formId) => [formId, {}]),
+    ) as SaveDraftRequest["answers"],
+    currentFormIndex: 0,
+    consents: {
+      specialCategoryAt: null,
+      disclaimerAt: null,
+      progressPhotosAt: null,
+    },
+  };
 }
 
 function parsedOrText(text: string): unknown {

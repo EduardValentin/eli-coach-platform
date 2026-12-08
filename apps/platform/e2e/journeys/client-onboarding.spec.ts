@@ -52,8 +52,8 @@ const dayMonthYearFormatter = new Intl.DateTimeFormat("en-GB", {
   year: "numeric",
 });
 
-function isoDaysAgo(days: number): string {
-  return new Date(Date.now() - days * MILLISECONDS_PER_DAY)
+function isoDaysAgo(now: Date, days: number): string {
+  return new Date(now.getTime() - days * MILLISECONDS_PER_DAY)
     .toISOString()
     .slice(0, 10);
 }
@@ -170,6 +170,7 @@ test(
     provisionPaidClient,
     publicNav,
     signIn,
+    wallClock,
   }) => {
     test.setTimeout(JOURNEY_TIMEOUT_MS);
 
@@ -278,7 +279,7 @@ test(
     await clientOnboarding.tick("None");
     await clientOnboarding.pickDate(
       "The day your last period started",
-      isoDaysAgo(LAST_PERIOD_DAYS_AGO),
+      isoDaysAgo(wallClock.testStartedAt, LAST_PERIOD_DAYS_AGO),
     );
     await clientOnboarding.continueStep();
 
@@ -547,6 +548,7 @@ test(
     provisionPaidClient,
     publicNav,
     signIn,
+    wallClock,
   }) => {
     test.setTimeout(JOURNEY_TIMEOUT_MS);
 
@@ -714,8 +716,8 @@ test(
         submission: JSON.stringify({
           answers: submission.answers,
           consents: {
-            specialCategoryAt: new Date().toISOString(),
-            disclaimerAt: new Date().toISOString(),
+            specialCategoryAt: wallClock.read().toISOString(),
+            disclaimerAt: wallClock.read().toISOString(),
             progressPhotosAt: null,
           },
         }),
@@ -753,12 +755,12 @@ test(
     photoView,
     provisionPaidClient,
     signIn,
+    wallClock,
   }) => {
     test.setTimeout(JOURNEY_TIMEOUT_MS);
 
     // arrange
     const client = await provisionPaidClient("male");
-    const today = dayMonthFormatter.format(new Date());
     await page.goto("/store");
     await signIn();
     await page.goto("/client");
@@ -786,6 +788,7 @@ test(
     // act
     const sentViews =
       await clientOnboarding.sendToCoachCapturingSentPhotoViews();
+    const today = dayMonthFormatter.format(wallClock.read());
 
     // assert
     expect(sentViews).toEqual(["front", "side", "back"]);
@@ -1144,7 +1147,7 @@ test(
 test(
   "the onboarding draft is refused to a coach and to a visitor who is not signed in",
   { tag: "@completeness" },
-  async ({ page, playwright, provisionAccount, signIn }) => {
+  async ({ appUrl, page, playwright, provisionAccount, signIn }) => {
     // arrange
     const draft = {
       formId: "goal-availability",
@@ -1157,7 +1160,7 @@ test(
       },
     };
     const visitor = await playwright.request.newContext({
-      baseURL: test.info().project.use.baseURL,
+      baseURL: appUrl,
     });
 
     // act
@@ -1183,7 +1186,13 @@ test(
 test(
   "a client answers the next question right after picking the day her last period started",
   { tag: "@completeness" },
-  async ({ clientOnboarding, page, provisionPaidClient, signIn }) => {
+  async ({
+    clientOnboarding,
+    page,
+    provisionPaidClient,
+    signIn,
+    wallClock,
+  }) => {
     test.setTimeout(JOURNEY_TIMEOUT_MS);
 
     // arrange
@@ -1211,7 +1220,7 @@ test(
     // act
     await clientOnboarding.pickDate(
       "The day your last period started",
-      isoDaysAgo(LAST_PERIOD_DAYS_AGO),
+      isoDaysAgo(wallClock.testStartedAt, LAST_PERIOD_DAYS_AGO),
     );
     await clientOnboarding.clickChoice(GYNAECOLOGICAL_QUESTION, "No");
 
@@ -1221,7 +1230,7 @@ test(
     // act
     await clientOnboarding.pickDate(
       "The day your last period started",
-      isoDaysAgo(LAST_PERIOD_DAYS_AGO + 1),
+      isoDaysAgo(wallClock.testStartedAt, LAST_PERIOD_DAYS_AGO + 1),
     );
     await clientOnboarding.choose(GYNAECOLOGICAL_QUESTION, "Yes");
 

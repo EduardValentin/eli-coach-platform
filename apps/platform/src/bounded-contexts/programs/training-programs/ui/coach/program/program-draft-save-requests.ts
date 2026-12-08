@@ -35,9 +35,17 @@ async function answerOf(response: Response): Promise<DraftSaveAnswer> {
     : NOT_SAVED;
 }
 
+const savesUnderWay = new Map<string, Promise<DraftSaveAnswer>>();
+
+// A save sent as the builder closes can still be on its way when the builder
+// opens again; until it lands, the server holds the older draft.
+export async function draftSaveLanded(clientId: string): Promise<void> {
+  await savesUnderWay.get(clientId);
+}
+
 // A save the server refuses as a conflict means a newer draft exists, so the
 // builder can only reload; a redirect (a signed-out session) is a failed save.
-export async function saveProgramDraft(
+async function sendDraftSave(
   clientId: string,
   request: ProgramDraftSaveRequest,
 ): Promise<DraftSaveAnswer> {
@@ -52,5 +60,19 @@ export async function saveProgramDraft(
     return await answerOf(response);
   } catch {
     return NOT_SAVED;
+  }
+}
+
+export async function saveProgramDraft(
+  clientId: string,
+  request: ProgramDraftSaveRequest,
+): Promise<DraftSaveAnswer> {
+  const answer = sendDraftSave(clientId, request);
+  savesUnderWay.set(clientId, answer);
+
+  try {
+    return await answer;
+  } finally {
+    if (savesUnderWay.get(clientId) === answer) savesUnderWay.delete(clientId);
   }
 }
