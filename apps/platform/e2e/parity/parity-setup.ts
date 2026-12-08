@@ -84,6 +84,7 @@ type SeededClients = {
   readingClientId: string;
   intervalsClientId: string;
   noCardioClientId: string;
+  warningsClientId: string;
 };
 
 type ParityUrls = { real: string; prototype: string };
@@ -615,11 +616,11 @@ function requireSaved(label: string, answer: ApiAnswer): unknown {
   return answer.body;
 }
 
-async function publishSeedDraft(
+async function saveSeedDraft(
   session: CoachSession,
   { clients, clientId }: { clients: ParityClients; clientId: string },
   draft: { seed: PrototypeSeed; library: SampleLibrary },
-): Promise<void> {
+): Promise<string> {
   const content = withLibraryIds(draft.seed.content, draft.library);
   const updatedAt = await clients.draftUpdatedAt(clientId);
   const saved = requireSaved(
@@ -638,13 +639,23 @@ async function publishSeedDraft(
     ),
   ) as { updatedAt: string };
 
+  return saved.updatedAt;
+}
+
+async function publishSeedDraft(
+  session: CoachSession,
+  { clients, clientId }: { clients: ParityClients; clientId: string },
+  draft: { seed: PrototypeSeed; library: SampleLibrary },
+): Promise<void> {
+  const updatedAt = await saveSeedDraft(session, { clients, clientId }, draft);
+
   requireSaved(
     "Publishing the seeded draft",
     await session.answered(async () =>
       answerOf(
         await session.requests.post(programPublicationPath(clientId), {
           data: {
-            updatedAt: saved.updatedAt,
+            updatedAt,
             timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
           },
         }),
@@ -713,7 +724,15 @@ async function seed(
     await session.createProgramFromPrefilledSetup(readingClientId);
     const intervalsClientId = await clients.provisionApprovedDemoClient();
     await session.createProgramFromPrefilledSetup(intervalsClientId);
-    log("created the three clients' programs from the prefilled setup");
+    const warningsClientId = await clients.provisionApprovedDemoClient();
+    await session.createProgramFromPrefilledSetup(warningsClientId);
+    log("created the four clients' programs from the prefilled setup");
+    await saveSeedDraft(
+      session,
+      { clients, clientId: warningsClientId },
+      { seed: readingSeed, library },
+    );
+    log("saved the warnings client's draft, which nothing refuses");
     await publishSeedDraft(
       session,
       { clients, clientId: readingClientId },
@@ -736,6 +755,7 @@ async function seed(
       readingClientId,
       intervalsClientId,
       noCardioClientId,
+      warningsClientId,
     };
   } finally {
     await browser.close();

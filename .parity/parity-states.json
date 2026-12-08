@@ -8571,5 +8571,78 @@
         "use": "cardio-session-open"
       }
     ]
-  }
+  },
+  "builder-review-open": [
+    {
+      "use": "builder-opened"
+    },
+    {
+      "click": "[data-parity-root=\"EditorTopBar\"] >> role=button[name=/worth a look|to fix before publishing|in the draft/]"
+    },
+    {
+      "wait": 1000
+    }
+  ],
+  "draft-warnings-count": [
+    {
+      "click": "role=heading[level=1]"
+    }
+  ],
+  "draft-review-warnings": [
+    {
+      "use": "draft-warnings-count"
+    },
+    {
+      "click": "[data-parity-root=\"EditorTopBar\"] >> role=button[name=/worth a look|to fix before publishing|in the draft/]"
+    },
+    {
+      "wait": 1000
+    }
+  ],
+  "draft-review-refusal-and-warnings": [
+    {
+      "use": "builder-draft-saves-answered"
+    },
+    {
+      "use": "draft-warnings-count"
+    },
+    {
+      "click": "role=button[name=/^Open block 1, /]"
+    },
+    {
+      "click": "role=combobox[name=\"Block type\"]"
+    },
+    {
+      "click": "role=option[name=\"Deload\"]"
+    },
+    {
+      "click": "[data-parity-root=\"EditorTopBar\"] >> role=button[name=/worth a look|to fix before publishing|in the draft/]"
+    },
+    {
+      "wait": 1000
+    }
+  ],
+  "draft-review-plain-text-warning": [
+    {
+      "use": "builder-draft-saves-answered"
+    },
+    {
+      "use": "draft-warnings-count"
+    },
+    {
+      "click": "role=button[name=/^Open block 2, /]"
+    },
+    {
+      "click": "role=combobox[name=\"Block type\"]"
+    },
+    {
+      "click": "role=option[name=\"Strength\"]"
+    },
+    {
+      "click": "[data-parity-root=\"EditorTopBar\"] >> role=button[name=/worth a look|to fix before publishing|in the draft/]"
+    },
+    {
+      "wait": 1000
+    }
+  ]
 }
