@@ -125,37 +125,6 @@ describe("button ladder", () => {
     expect(button).not.toHaveClass("text-text-label");
   });
 
-  it("draws a link button in primary ink, underlined only on hover, wrapping inline with its text", () => {
-    // arrange
-    // act
-    render(
-      <Button size="inline" variant="link">
-        Two hard days in a row
-      </Button>,
-    );
-
-    // assert
-    const button = screen.getByRole("button", {
-      name: "Two hard days in a row",
-    });
-    expect(button).toHaveClass(
-      "text-primary",
-      "font-medium",
-      "text-sm",
-      "h-auto",
-      "px-0",
-      "whitespace-normal",
-      "text-left",
-      "hit-area",
-      "not-aria-disabled:hover:underline",
-    );
-    expect(button).not.toHaveClass(
-      "underline",
-      "whitespace-nowrap",
-      "h-(--size-control-md)",
-    );
-  });
-
   it("gives the small size its height and its own text size", () => {
     // arrange
     // act

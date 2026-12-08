@@ -302,6 +302,17 @@ function worthALook(): HTMLElement {
   return within(review()).getByRole("region", { name: "Worth a look" });
 }
 
+function entryHolding(element: HTMLElement): HTMLElement {
+  const entry = element.closest("li");
+  if (!entry) throw new Error("The element is not inside a list item");
+
+  return entry;
+}
+
+function arrowIn(entry: HTMLElement): Element | null {
+  return entry.querySelector("[data-parity$='-arrow']");
+}
+
 async function openReview(user: User, name: string) {
   await user.click(count(name));
   await screen.findByRole("dialog", { name: "Review the draft" });
@@ -620,6 +631,29 @@ describe("the Review the draft list", () => {
     expect(
       within(worthALook()).queryByRole("button", { name: BEGINNER_STRENGTH }),
     ).not.toBeInTheDocument();
+  });
+
+  it("draws a warning that opens a place as one row button with an arrow, and one that opens none as a row without", async () => {
+    // arrange
+    const user = await renderBuilder(
+      draftView({
+        content: withBlock(filledPlan(), 1, (block) => ({
+          ...block,
+          type: "strength",
+        })),
+      }),
+    );
+
+    // act
+    await openReview(user, "2 things worth a look");
+
+    // assert
+    const opensAPlace = within(worthALook()).getByRole("button", {
+      name: HARD_DAYS,
+    });
+    expect(arrowIn(entryHolding(opensAPlace))).not.toBeNull();
+    const opensNoPlace = within(worthALook()).getByText(BEGINNER_STRENGTH);
+    expect(arrowIn(entryHolding(opensNoPlace))).toBeNull();
   });
 
   it("opens from the keyboard and closes on Escape with focus back on the count", async () => {

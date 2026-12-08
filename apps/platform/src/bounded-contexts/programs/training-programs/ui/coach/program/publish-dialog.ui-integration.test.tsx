@@ -201,6 +201,17 @@ function worthALook(): HTMLElement {
   return within(dialog()).getByRole("region", { name: "Worth a look" });
 }
 
+function entryHolding(element: HTMLElement): HTMLElement {
+  const entry = element.closest("li");
+  if (!entry) throw new Error("The element is not inside a list item");
+
+  return entry;
+}
+
+function arrowIn(entry: HTMLElement): Element | null {
+  return entry.querySelector("[data-parity$='-arrow']");
+}
+
 function refusalList(): HTMLElement {
   return within(dialog()).getByRole("list", { name: "Before you can publish" });
 }
@@ -400,6 +411,37 @@ describe("the publish dialog with things worth a look", () => {
         .getAllByRole("button")
         .map((button) => button.textContent),
     ).toEqual([HARD_DAYS.message]);
+  });
+
+  it("draws a warning that opens a place as one row button named by its message, with an arrow", () => {
+    // arrange, act
+    renderDialog({
+      warnings: [HARD_DAYS, BEGINNER_STRENGTH],
+      saving: savingIn("saved"),
+    });
+
+    // assert
+    const row = within(worthALook()).getByRole("button", {
+      name: HARD_DAYS.message,
+    });
+    expect(arrowIn(entryHolding(row))).not.toBeNull();
+  });
+
+  it("draws a warning that opens no place as a row that is not a control and has no arrow", () => {
+    // arrange, act
+    renderDialog({
+      warnings: [HARD_DAYS, BEGINNER_STRENGTH],
+      saving: savingIn("saved"),
+    });
+
+    // assert
+    expect(
+      within(worthALook()).queryByRole("button", {
+        name: BEGINNER_STRENGTH.message,
+      }),
+    ).not.toBeInTheDocument();
+    const message = within(worthALook()).getByText(BEGINNER_STRENGTH.message);
+    expect(arrowIn(entryHolding(message))).toBeNull();
   });
 
   it("says Saving… while her latest change saves, then Publish anyway, the warnings listed throughout", () => {

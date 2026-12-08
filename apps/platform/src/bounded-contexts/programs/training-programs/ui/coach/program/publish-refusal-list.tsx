@@ -36,7 +36,7 @@ type RefusalRowContent = {
   blockId: string | null;
 };
 
-const REFUSAL_ROW_CLASS =
+export const FINDING_ROW_CLASS =
   "flex min-h-12 w-full items-center gap-3 py-3 text-left";
 
 export function publishHoldReason(
@@ -149,7 +149,7 @@ function RefusalRow({
   const { blockId } = content;
   if (blockId === null) {
     return (
-      <div className={REFUSAL_ROW_CLASS} data-parity={hook}>
+      <div className={FINDING_ROW_CLASS} data-parity={hook}>
         <RefusalText content={content} hook={hook} />
       </div>
     );
@@ -157,7 +157,7 @@ function RefusalRow({
 
   return (
     <button
-      className={cn("group/refusal rounded-field", REFUSAL_ROW_CLASS)}
+      className={cn("group/refusal rounded-field", FINDING_ROW_CLASS)}
       data-parity={hook}
       onClick={() => onOpenBlock(blockId)}
       type="button"

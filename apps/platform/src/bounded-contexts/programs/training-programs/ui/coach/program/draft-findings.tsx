@@ -1,5 +1,5 @@
 import { cn, EYEBROW_CLASS } from "~/shared/design-system/lib";
-import { Button } from "~/shared/design-system/primitives";
+import { ArrowRight } from "lucide-react";
 
 import type { ProgramDraftView } from "~/bounded-contexts/programs/training-programs/public/program-draft";
 import type {
@@ -7,7 +7,11 @@ import type {
   PublishWarning,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
-import { PublishRefusalList, type ListedRefusal } from "./publish-refusal-list";
+import {
+  FINDING_ROW_CLASS,
+  PublishRefusalList,
+  type ListedRefusal,
+} from "./publish-refusal-list";
 
 export type FindingTarget = { blockId: string; sessionId?: string };
 
@@ -20,24 +24,48 @@ type DraftFindingsProps = {
   onOpen: (target: FindingTarget) => void;
 };
 
-function WarningEntry({
+function WarningRow({
   warning,
+  hook,
   onOpen,
 }: {
   warning: PublishWarning;
+  hook: string;
   onOpen: (target: FindingTarget) => void;
 }) {
   const { blockId, sessionId, message } = warning;
-  if (blockId === undefined) return message;
+  if (blockId === undefined) {
+    return (
+      <div className={FINDING_ROW_CLASS}>
+        <span
+          className="min-w-0 flex-1 text-sm leading-snug text-text-secondary"
+          data-parity={`${hook}-message`}
+        >
+          {message}
+        </span>
+      </div>
+    );
+  }
 
   return (
-    <Button
+    <button
+      className={cn("group/warning rounded-field", FINDING_ROW_CLASS)}
       onClick={() => onOpen({ blockId, sessionId })}
-      size="inline"
-      variant="link"
+      type="button"
     >
-      {message}
-    </Button>
+      <span
+        className="min-w-0 flex-1 text-sm leading-snug font-medium text-text-primary underline-offset-4 group-hover/warning:underline"
+        data-parity={`${hook}-message`}
+      >
+        {message}
+      </span>
+      <ArrowRight
+        aria-hidden="true"
+        className="shrink-0 text-text-secondary group-hover/warning:text-text-primary"
+        data-parity={`${hook}-arrow`}
+        size={16}
+      />
+    </button>
   );
 }
 
@@ -48,10 +76,14 @@ function WorthALook({
   return (
     <section aria-label="Worth a look">
       <h3 className={cn(EYEBROW_CLASS, "mb-2")}>Worth a look</h3>
-      <ul className="grid list-disc gap-2 pl-5 text-sm text-text-secondary">
+      <ul className="divide-y divide-border-subtle">
         {warnings.map((warning, index) => (
           <li data-parity={`warning-${index + 1}`} key={warning.message}>
-            <WarningEntry onOpen={onOpen} warning={warning} />
+            <WarningRow
+              hook={`warning-${index + 1}`}
+              onOpen={onOpen}
+              warning={warning}
+            />
           </li>
         ))}
       </ul>
