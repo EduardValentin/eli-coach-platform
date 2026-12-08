@@ -1,0 +1,644 @@
+// @vitest-environment jsdom
+
+import "@testing-library/jest-dom/vitest";
+
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { http, HttpResponse } from "msw";
+import { setupServer } from "msw/node";
+import { createMemoryRouter, RouterProvider } from "react-router";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
+
+import {
+  PROGRAM_BUILDER_ROUTE_SEGMENT,
+  programBuilderPath,
+  programDraftSavePath,
+} from "~/bounded-contexts/programs/training-programs/public/paths";
+import type { ProgramDraftView } from "~/bounded-contexts/programs/training-programs/public/program-draft";
+import {
+  ProgramSuggestions,
+  type Block,
+  type BlockSetup,
+  type ExerciseRow,
+  type LibraryExercise,
+  type ProgramContent,
+} from "~/bounded-contexts/programs/training-programs/public/program-editing";
+import { Toaster } from "~/shared/design-system/toast";
+
+import ProgramBuilderRoute from "./program-builder-page";
+
+type User = ReturnType<typeof userEvent.setup>;
+type DraftView = Extract<ProgramDraftView, { state: "draft" }>;
+
+const CLIENT_ID = "4f1f3a3e-6b0a-4f45-9a3c-1c3b2f0a5d11";
+const OPENED_AT = "2026-11-23T09:00:00.000Z";
+const SAVED_AT = "2026-11-23T09:01:00.000Z";
+const TODAY = "2026-12-04T12:00:00.000Z";
+const HER_START = "2026-12-13T08:00:00.000Z";
+const HARD_DAYS =
+  "Two hard days in a row without rest or easy cardio (Fri and Sat)";
+const BEGINNER_STRENGTH = "Strength for a client whose level is beginner";
+const FULL_BODY_B_SUPERSET =
+  "Full Body B supersets two exercises on the same muscle";
+
+const BLOCK_SETUP: BlockSetup = {
+  splitShape: "full-body",
+  trainingDays: 3,
+  sessionMinutes: 60,
+  dailySteps: 6000,
+  language: "en",
+};
+
+const BARBELL_SQUAT: LibraryExercise = {
+  id: "barbell-squat",
+  name: "Barbell Back Squat",
+  type: "resistance",
+  unit: "reps",
+  perSide: false,
+  pattern: "squat",
+  role: "main-compound",
+  primaryMuscles: ["Quadriceps"],
+  secondaryMuscles: [],
+  equipment: ["Barbell"],
+  tags: [],
+  cues: "",
+  videoPath: null,
+  archived: false,
+};
+
+function beginnerPlan(): ProgramContent {
+  let next = 0;
+
+  return new ProgramSuggestions({
+    libraryExercises: [],
+    newId: () => `id-${(next += 1)}`,
+  }).initialContent({ ...BLOCK_SETUP, level: "beginner" });
+}
+
+function squatRow(id: string, supersetGroup?: string): ExerciseRow {
+  return {
+    id,
+    exerciseId: BARBELL_SQUAT.id,
+    slot: "A",
+    startSets: [],
+    restSeconds: 90,
+    lastSetTechnique: "none",
+    substitutions: [],
+    progression: { kind: "double" },
+    cues: "",
+    touched: [],
+    supersetGroup,
+  };
+}
+
+function filledBlock(block: Block): Block {
+  return {
+    ...block,
+    sessions: block.sessions.map((session) => ({
+      ...session,
+      rows: [squatRow(`${session.id}-row`)],
+    })),
+    cardioSessions: block.cardioSessions.map((cardio) => ({
+      ...cardio,
+      segments: cardio.segments.map((segment) => ({
+        ...segment,
+        exerciseId: "treadmill",
+      })),
+    })),
+  };
+}
+
+// The beginner plan with nothing refusing its publication. Hypertrophy's
+// Friday session sits before a moderate cardio day, so two hard days in a
+// row are its one thing worth a look.
+function filledPlan(): ProgramContent {
+  const plan = beginnerPlan();
+
+  return { ...plan, plan: { blocks: plan.plan.blocks.map(filledBlock) } };
+}
+
+function withBlock(
+  content: ProgramContent,
+  index: number,
+  change: (block: Block) => Block,
+): ProgramContent {
+  return {
+    ...content,
+    plan: {
+      blocks: content.plan.blocks.map((block, at) =>
+        at === index ? change(block) : block,
+      ),
+    },
+  };
+}
+
+function easyCardioOnly(block: Block): Block {
+  return {
+    ...block,
+    cardioSessions: block.cardioSessions.map((cardio) => ({
+      ...cardio,
+      segments: cardio.segments.map((segment) => ({
+        ...segment,
+        intensity: "easy" as const,
+      })),
+    })),
+  };
+}
+
+function quietPlan(): ProgramContent {
+  const plan = filledPlan();
+
+  return { ...plan, plan: { blocks: plan.plan.blocks.map(easyCardioOnly) } };
+}
+
+function supersetInFullBodyB(block: Block): Block {
+  const [a, b, ...rest] = block.sessions;
+
+  return {
+    ...block,
+    sessions: [
+      a,
+      {
+        ...b,
+        rows: [
+          squatRow(`${b.id}-first`, "s1"),
+          squatRow(`${b.id}-second`, "s1"),
+        ],
+      },
+      ...rest,
+    ],
+  };
+}
+
+function draftView(overrides: Partial<DraftView> = {}): DraftView {
+  return {
+    state: "draft",
+    client: {
+      clientId: CLIENT_ID,
+      firstName: "Jane",
+      lastName: "Doe",
+      gender: "female",
+    },
+    coachingEnded: false,
+    level: "beginner",
+    language: "en",
+    versionNumber: 1,
+    content: filledPlan(),
+    updatedAt: OPENED_AT,
+    startingBlockSetup: BLOCK_SETUP,
+    libraryExercises: [],
+    clientProfile: null,
+    libraryEquipment: [],
+    now: OPENED_AT,
+    publishOpensAt: null,
+    ...overrides,
+  };
+}
+
+const server = setupServer();
+
+beforeAll(() => {
+  server.listen({ onUnhandledRequest: "error" });
+  Element.prototype.scrollIntoView = () => {};
+  Element.prototype.hasPointerCapture = () => false;
+  Element.prototype.releasePointerCapture = () => {};
+  vi.stubGlobal("matchMedia", (media: string) => ({
+    matches: media.includes("min-width"),
+    media,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      disconnect() {}
+      observe() {}
+      unobserve() {}
+    },
+  );
+});
+
+beforeEach(() => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  server.use(
+    http.put(`*${programDraftSavePath(CLIENT_ID)}`, () =>
+      HttpResponse.json({ status: "saved", updatedAt: SAVED_AT }),
+    ),
+  );
+});
+
+afterEach(() => {
+  cleanup();
+  server.resetHandlers();
+  vi.useRealTimers();
+});
+
+afterAll(() => {
+  server.close();
+  vi.unstubAllGlobals();
+});
+
+async function renderBuilder(view: DraftView): Promise<User> {
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+  const router = createMemoryRouter(
+    [
+      {
+        Component: ProgramBuilderRoute,
+        loader: () => view,
+        path: `/coach/${PROGRAM_BUILDER_ROUTE_SEGMENT}`,
+      },
+    ],
+    { initialEntries: [programBuilderPath(CLIENT_ID)] },
+  );
+  render(
+    <>
+      <RouterProvider router={router} />
+      <Toaster />
+    </>,
+  );
+  await screen.findAllByRole("heading", { level: 1 });
+
+  return user;
+}
+
+function count(name: string): HTMLElement {
+  return screen.getByRole("button", { name });
+}
+
+function countNames(): string[] {
+  return screen
+    .queryAllByRole("button", {
+      name: / (to fix before publishing|in the draft|worth a look)$/,
+    })
+    .map((button) => button.getAttribute("aria-label") ?? "");
+}
+
+function review(): HTMLElement {
+  return screen.getByRole("dialog", { name: "Review the draft" });
+}
+
+function entriesUnder(part: HTMLElement): string[] {
+  return within(part)
+    .getAllByRole("listitem")
+    .map((entry) => entry.textContent?.replace(/\s+/g, " ").trim() ?? "");
+}
+
+function worthALook(): HTMLElement {
+  return within(review()).getByRole("region", { name: "Worth a look" });
+}
+
+async function openReview(user: User, name: string) {
+  await user.click(count(name));
+  await screen.findByRole("dialog", { name: "Review the draft" });
+}
+
+async function chooseOption(user: User, field: string, option: string) {
+  await user.click(screen.getByRole("combobox", { name: field }));
+  await user.click(await screen.findByRole("option", { name: option }));
+}
+
+async function openBlock(user: User, name: RegExp, heading: string) {
+  await user.click(
+    within(
+      screen.getByRole("navigation", { name: "Program sections" }),
+    ).getByRole("button", { name }),
+  );
+  await screen.findByRole("heading", { level: 1, name: heading });
+}
+
+async function removeBlock(user: User, name: string) {
+  await user.click(screen.getByRole("button", { name }));
+  const confirm = screen.queryByRole("button", { name: "Remove block" });
+  if (confirm) await user.click(confirm);
+}
+
+function isOpenSession(name: string): boolean {
+  return (
+    within(screen.getByRole("article", { name })).queryByRole("textbox", {
+      name: "Session name",
+    }) !== null
+  );
+}
+
+describe("the draft review count in the top bar", () => {
+  it("is not drawn while nothing refuses and nothing is worth a look", async () => {
+    // arrange, act
+    await renderBuilder(draftView({ content: quietPlan() }));
+
+    // assert
+    expect(countNames()).toEqual([]);
+  });
+
+  it("counts what refuses publishing, naming one problem or several", async () => {
+    // arrange, act
+    await renderBuilder(draftView({ content: beginnerPlan() }));
+
+    // assert
+    expect(countNames()).toEqual(["2 problems to fix before publishing"]);
+    expect(count("2 problems to fix before publishing")).toHaveTextContent(
+      /^2$/,
+    );
+
+    // arrange, act
+    cleanup();
+    await renderBuilder(
+      draftView({ content: { ...beginnerPlan(), plan: { blocks: [] } } }),
+    );
+
+    // assert
+    expect(countNames()).toEqual(["1 problem to fix before publishing"]);
+  });
+
+  it("counts what is worth a look when nothing refuses", async () => {
+    // arrange, act
+    await renderBuilder(draftView());
+
+    // assert
+    expect(countNames()).toEqual(["1 thing worth a look"]);
+    expect(count("1 thing worth a look")).toHaveTextContent(/^1$/);
+  });
+
+  it("follows her edits: a refusal she adds takes over the count, and the count goes once the last warning is cleared", async () => {
+    // arrange
+    const user = await renderBuilder(draftView());
+    await openBlock(user, /^1\s?Foundation/, "Block 1 · Foundation");
+
+    // act
+    await chooseOption(user, "Block type", "Deload");
+
+    // assert
+    expect(countNames()).toEqual(["1 problem to fix before publishing"]);
+    await openReview(user, "1 problem to fix before publishing");
+    expect(
+      entriesUnder(
+        within(review()).getByRole("list", { name: "Before you can publish" }),
+      ),
+    ).toEqual(["The plan cannot start with a Deload"]);
+    expect(entriesUnder(worthALook())).toEqual([HARD_DAYS]);
+    await user.keyboard("{Escape}");
+
+    // act
+    await chooseOption(user, "Block type", "Foundation");
+
+    // assert
+    expect(countNames()).toEqual(["1 thing worth a look"]);
+
+    // act
+    await user.click(
+      within(screen.getByRole("navigation", { name: "Breadcrumb" })).getByRole(
+        "button",
+        { name: "Overview" },
+      ),
+    );
+    await removeBlock(user, "Remove block 2, Hypertrophy");
+    await removeBlock(user, "Remove block 2, Deload");
+
+    // assert
+    await waitFor(() => expect(countNames()).toEqual([]));
+  });
+
+  it("follows the level she sets in the program's settings", async () => {
+    // arrange
+    const user = await renderBuilder(draftView());
+
+    // act
+    await chooseOption(user, "Level", "Advanced");
+
+    // assert
+    expect(countNames()).toEqual(["2 things worth a look"]);
+    await openReview(user, "2 things worth a look");
+    expect(entriesUnder(worthALook())).toEqual([
+      "More than 5 loading weeks without a Deload",
+      HARD_DAYS,
+    ]);
+  });
+
+  it("counts her start date while it is ahead and lists it as text, not a control", async () => {
+    // arrange
+    const user = await renderBuilder(
+      draftView({ now: TODAY, publishOpensAt: HER_START }),
+    );
+
+    // act
+    await openReview(user, "1 problem to fix before publishing");
+
+    // assert
+    const refusals = within(review()).getByRole("list", {
+      name: "Before you can publish",
+    });
+    expect(entriesUnder(refusals)).toEqual(["Publishing opens on 13 December"]);
+    expect(within(refusals).queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("names the count and the list's first part after the draft once her coaching has ended", async () => {
+    // arrange
+    const user = await renderBuilder(
+      draftView({ content: beginnerPlan(), coachingEnded: true }),
+    );
+
+    // act
+    await openReview(user, "2 problems in the draft");
+
+    // assert
+    expect(
+      within(review()).getByRole("heading", { name: "Problems in the draft" }),
+    ).toBeInTheDocument();
+    expect(
+      within(review()).queryByRole("heading", {
+        name: "Before you can publish",
+      }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("still counts and lists her start date under Problems in the draft once her coaching has ended", async () => {
+    // arrange
+    const user = await renderBuilder(
+      draftView({
+        coachingEnded: true,
+        now: TODAY,
+        publishOpensAt: HER_START,
+      }),
+    );
+
+    // act
+    await openReview(user, "1 problem in the draft");
+
+    // assert
+    expect(
+      entriesUnder(
+        within(review()).getByRole("list", { name: "Problems in the draft" }),
+      ),
+    ).toEqual(["Publishing opens on 13 December"]);
+  });
+});
+
+describe("the Review the draft list", () => {
+  it("shows what refuses before what is worth a look", async () => {
+    // arrange
+    const user = await renderBuilder(draftView({ content: beginnerPlan() }));
+
+    // act
+    await openReview(user, "2 problems to fix before publishing");
+
+    // assert
+    const headings = within(review())
+      .getAllByRole("heading")
+      .map((heading) => heading.textContent);
+    expect(headings).toEqual([
+      "Review the draft",
+      "Before you can publish",
+      "Worth a look",
+    ]);
+  });
+
+  it("leaves out a part with no entries", async () => {
+    // arrange
+    const user = await renderBuilder(draftView());
+
+    // act
+    await openReview(user, "1 thing worth a look");
+
+    // assert
+    expect(
+      within(review()).queryByRole("heading", {
+        name: "Before you can publish",
+      }),
+    ).not.toBeInTheDocument();
+    expect(entriesUnder(worthALook())).toEqual([HARD_DAYS]);
+  });
+
+  it("closes on choosing a block's entry, opens the block and puts focus on its heading", async () => {
+    // arrange
+    const user = await renderBuilder(draftView());
+    await openReview(user, "1 thing worth a look");
+
+    // act
+    await user.click(
+      within(worthALook()).getByRole("button", { name: HARD_DAYS }),
+    );
+
+    // assert
+    await waitFor(() =>
+      expect(
+        screen.getByRole("heading", {
+          level: 1,
+          name: "Block 2 · Hypertrophy",
+        }),
+      ).toHaveFocus(),
+    );
+    expect(
+      screen.queryByRole("dialog", { name: "Review the draft" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("opens the block with the session an entry names open", async () => {
+    // arrange
+    const user = await renderBuilder(
+      draftView({
+        content: withBlock(filledPlan(), 1, supersetInFullBodyB),
+        libraryExercises: [BARBELL_SQUAT],
+      }),
+    );
+    await openReview(user, "2 things worth a look");
+
+    // act
+    await user.click(
+      within(worthALook()).getByRole("button", {
+        name: FULL_BODY_B_SUPERSET,
+      }),
+    );
+
+    // assert
+    await waitFor(() =>
+      expect(
+        screen.getByRole("heading", {
+          level: 1,
+          name: "Block 2 · Hypertrophy",
+        }),
+      ).toHaveFocus(),
+    );
+    expect(isOpenSession("Full Body B")).toBe(true);
+    expect(isOpenSession("Full Body A")).toBe(false);
+  });
+
+  it("keeps her in the block she is in, with focus on its heading, when the entry names it", async () => {
+    // arrange
+    const user = await renderBuilder(draftView());
+    await openBlock(user, /^2\s?Hypertrophy/, "Block 2 · Hypertrophy");
+    await openReview(user, "1 thing worth a look");
+
+    // act
+    await user.click(
+      within(worthALook()).getByRole("button", { name: HARD_DAYS }),
+    );
+
+    // assert
+    await waitFor(() =>
+      expect(
+        screen.getByRole("heading", {
+          level: 1,
+          name: "Block 2 · Hypertrophy",
+        }),
+      ).toHaveFocus(),
+    );
+    expect(
+      screen.queryByRole("dialog", { name: "Review the draft" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("lists Strength for a beginner as text, not a control", async () => {
+    // arrange
+    const user = await renderBuilder(
+      draftView({
+        content: withBlock(filledPlan(), 1, (block) => ({
+          ...block,
+          type: "strength",
+        })),
+      }),
+    );
+
+    // act
+    await openReview(user, "2 things worth a look");
+
+    // assert
+    expect(entriesUnder(worthALook())).toContain(BEGINNER_STRENGTH);
+    expect(
+      within(worthALook()).queryByRole("button", { name: BEGINNER_STRENGTH }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("opens from the keyboard and closes on Escape with focus back on the count", async () => {
+    // arrange
+    const user = await renderBuilder(draftView());
+    const theCount = count("1 thing worth a look");
+    theCount.focus();
+
+    // act
+    await user.keyboard("{Enter}");
+    await screen.findByRole("dialog", { name: "Review the draft" });
+    await user.keyboard("{Escape}");
+
+    // assert
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("dialog", { name: "Review the draft" }),
+      ).not.toBeInTheDocument(),
+    );
+    expect(theCount).toHaveFocus();
+  });
+});

@@ -39,13 +39,14 @@ afterEach(() => {
 
 function renderList(
   refusals: ListedRefusal[],
-  options: { gender?: "female" | "male" } = {},
+  options: { gender?: "female" | "male"; heading?: string } = {},
 ) {
   const onOpenBlock = vi.fn();
   render(
     <PublishRefusalList
       blocks={BLOCKS}
       gender={options.gender ?? "female"}
+      heading={options.heading}
       onOpenBlock={onOpenBlock}
       refusals={refusals}
     />,
@@ -156,5 +157,21 @@ describe("the refusal list", () => {
     expect(rowTexts()).toEqual([
       "His coaching has ended, so this draft can’t be published.",
     ]);
+  });
+
+  it("names its eyebrow and its list after the heading it is given", () => {
+    // arrange, act
+    renderList([{ code: "no-blocks" }], { heading: "Problems in the draft" });
+
+    // assert
+    expect(
+      screen.getByRole("heading", { name: "Problems in the draft" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("list", { name: "Problems in the draft" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { name: "Before you can publish" }),
+    ).not.toBeInTheDocument();
   });
 });

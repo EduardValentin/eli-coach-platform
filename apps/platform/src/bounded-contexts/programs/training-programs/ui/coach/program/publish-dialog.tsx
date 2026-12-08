@@ -24,9 +24,10 @@ import { useNavigate } from "react-router";
 
 import { programPublicationPath } from "~/bounded-contexts/programs/training-programs/public/paths";
 import type { ProgramDraftView } from "~/bounded-contexts/programs/training-programs/public/program-draft";
-import {
-  PublishRefusals,
-  type Block,
+import type {
+  Block,
+  PublishRefusal,
+  PublishWarning,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import {
   publishAnswerReaders,
@@ -35,7 +36,8 @@ import {
 } from "~/bounded-contexts/programs/training-programs/public/program-publication";
 
 import { calendarDayOf } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/calendar-days";
-import { PublishRefusalList, type ListedRefusal } from "./publish-refusal-list";
+import { DraftFindings, type FindingTarget } from "./draft-findings";
+import type { ListedRefusal } from "./publish-refusal-list";
 import type { DraftSaving } from "./use-autosaved-draft";
 
 type DraftToPublish = {
@@ -45,12 +47,18 @@ type DraftToPublish = {
   blocks: readonly Block[];
 };
 
+type DraftFindingsToList = {
+  refusals: readonly PublishRefusal[];
+  warnings: readonly PublishWarning[];
+};
+
 type PublishDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   draft: DraftToPublish;
+  findings: DraftFindingsToList;
   saving: DraftSaving;
-  onOpenBlock: (blockId: string) => void;
+  onOpenFinding: (target: FindingTarget) => void;
   returnFocusTo: RefObject<HTMLElement | null>;
 };
 
@@ -117,27 +125,39 @@ function NotSavedAlert({
 
 type PublishFormProps = Pick<
   PublishDialogProps,
-  "onOpenChange" | "draft" | "saving" | "onOpenBlock"
+  "onOpenChange" | "draft" | "saving" | "onOpenFinding"
 > & {
   attempt: Attempt;
   refusals: readonly ListedRefusal[];
+  warnings: readonly PublishWarning[];
   publishing: boolean;
   onPublish: () => void;
   keepEditing: RefObject<HTMLButtonElement | null>;
 };
 
+function publishLabel({
+  refusals,
+  warnings,
+}: Pick<PublishFormProps, "refusals" | "warnings">): string {
+  return refusals.length === 0 && warnings.length > 0
+    ? "Publish anyway"
+    : "Publish";
+}
+
 function PublishForm({
   onOpenChange,
   draft,
   saving,
-  onOpenBlock,
+  onOpenFinding,
   attempt,
   refusals,
+  warnings,
   publishing,
   onPublish,
   keepEditing,
 }: PublishFormProps) {
   const refusing = refusals.length > 0;
+  const listing = refusing || warnings.length > 0;
   const notSaved = saving.failing;
   // Refusals win (owner, 4 December 2026): while one is listed the button
   // reads Publish, unavailable, whatever the saving state.
@@ -150,14 +170,14 @@ function PublishForm({
     onPublish();
   }
 
-  function openBlock(blockId: string) {
+  function openFinding(target: FindingTarget) {
     onOpenChange(false);
-    onOpenBlock(blockId);
+    onOpenFinding(target);
   }
 
   return (
     <form className="flex min-h-0 flex-1 flex-col" noValidate onSubmit={submit}>
-      {(refusing || notSaved || attempt.kind === "failed") && (
+      {(listing || notSaved || attempt.kind === "failed") && (
         <SheetDialogBody>
           <div className="grid gap-6">
             {attempt.kind === "failed" && (
@@ -173,12 +193,13 @@ function PublishForm({
             {notSaved && (
               <NotSavedAlert keepEditing={keepEditing} saving={saving} />
             )}
-            {refusing && (
-              <PublishRefusalList
+            {listing && (
+              <DraftFindings
                 blocks={draft.blocks}
                 gender={draft.gender}
-                onOpenBlock={openBlock}
+                onOpen={openFinding}
                 refusals={refusals}
+                warnings={warnings}
               />
             )}
           </div>
@@ -192,7 +213,7 @@ function PublishForm({
             size="sm"
             type="submit"
           >
-            {pendingLabel ?? "Publish"}
+            {pendingLabel ?? publishLabel({ refusals, warnings })}
           </Button>
           <Button
             onClick={() => onOpenChange(false)}
@@ -221,8 +242,9 @@ export function PublishDialog({
   open,
   onOpenChange,
   draft,
+  findings,
   saving,
-  onOpenBlock,
+  onOpenFinding,
   returnFocusTo,
 }: PublishDialogProps) {
   const navigate = useNavigate();
@@ -271,9 +293,7 @@ export function PublishDialog({
 
   const title = `Publish version ${draft.versionNumber}`;
   const refusals =
-    attempt.kind === "refused"
-      ? attempt.refusals
-      : PublishRefusals.contentOf(draft.blocks);
+    attempt.kind === "refused" ? attempt.refusals : findings.refusals;
   const description = refusals.length > 0 ? undefined : PUBLISH_DESCRIPTION;
 
   return (
@@ -291,12 +311,13 @@ export function PublishDialog({
           attempt={attempt}
           draft={draft}
           keepEditing={keepEditing}
-          onOpenBlock={onOpenBlock}
           onOpenChange={onOpenChange}
+          onOpenFinding={onOpenFinding}
           onPublish={publish}
           publishing={publishing}
           refusals={refusals}
           saving={saving}
+          warnings={findings.warnings}
         />
       )}
     </ResponsiveSheetDialog>

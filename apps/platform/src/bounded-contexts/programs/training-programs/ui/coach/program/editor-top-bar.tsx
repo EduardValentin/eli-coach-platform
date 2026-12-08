@@ -37,13 +37,20 @@ import type {
   ProgramDraftClientProfile,
   ProgramDraftView,
 } from "~/bounded-contexts/programs/training-programs/public/program-draft";
-import { PublishRefusals } from "~/bounded-contexts/programs/training-programs/public/program-editing";
+import {
+  PublishRefusals,
+  type Block,
+  type PublishRefusal,
+  type PublishWarning,
+} from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
 import {
   ClientProfilePopover,
   ClientProfileTrigger,
 } from "./client-profile-popover";
 import { calendarDayOf } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/calendar-days";
+import type { FindingTarget } from "./draft-findings";
+import { DraftReview } from "./draft-review";
 import { publishHoldReason, type PublishHold } from "./publish-refusal-list";
 import type { DraftSaving, SaveState } from "./use-autosaved-draft";
 
@@ -54,6 +61,13 @@ type PublishAction = {
   opensAt: string | null;
   onPublish: () => void;
   button: RefObject<HTMLButtonElement | null>;
+};
+
+type DraftReviewFindings = {
+  refusals: readonly PublishRefusal[];
+  warnings: readonly PublishWarning[];
+  blocks: readonly Block[];
+  onOpenFinding: (target: FindingTarget) => void;
 };
 
 type DiscardAction = {
@@ -73,6 +87,7 @@ type EditorTopBarProps = {
   onOverview: (() => void) | null;
   saving: DraftSaving;
   publish: PublishAction;
+  review: DraftReviewFindings;
   discard: DiscardAction;
 };
 
@@ -214,11 +229,12 @@ function Place({ placeTitle, placeHeading, onOverview }: PlaceProps) {
   );
 }
 
-function publishHoldOf(
+type StartDateHold = Extract<PublishHold, { code: "start-date-not-reached" }>;
+
+function startDateHoldOf(
   { now, opensAt }: Pick<PublishAction, "now" | "opensAt">,
-  { coachingEnded, timeZone }: { coachingEnded: boolean; timeZone: string },
-): PublishHold | null {
-  if (coachingEnded) return { code: "coaching-ended" };
+  timeZone: string,
+): StartDateHold | null {
   if (opensAt === null) return null;
   const opensOn = calendarDayOf(opensAt, timeZone);
   const held = PublishRefusals.startDateOf(
@@ -227,6 +243,15 @@ function publishHoldOf(
   );
 
   return held && { code: held.code, opensOn };
+}
+
+function publishHoldOf(
+  publish: Pick<PublishAction, "now" | "opensAt">,
+  { coachingEnded, timeZone }: { coachingEnded: boolean; timeZone: string },
+): PublishHold | null {
+  if (coachingEnded) return { code: "coaching-ended" };
+
+  return startDateHoldOf(publish, timeZone);
 }
 
 function PublishButton({
@@ -259,9 +284,11 @@ export function EditorTopBar({
   onOverview,
   saving,
   publish,
+  review,
   discard,
 }: EditorTopBarProps) {
   const timeZone = useCalendarDayTimeZone();
+  const startDateHold = startDateHoldOf(publish, timeZone);
   const hold = publishHoldOf(publish, { coachingEnded, timeZone });
   const [profileOpen, setProfileOpen] = useState(false);
   const profileReturnFocus = useRef<HTMLElement | null>(null);
@@ -341,6 +368,17 @@ export function EditorTopBar({
         returnFocus={profileReturnFocus}
       >
         <div className="ml-auto flex min-w-0 shrink-0 items-center justify-end gap-4 sm:flex-wrap">
+          <DraftReview
+            blocks={review.blocks}
+            coachingEnded={coachingEnded}
+            gender={client.gender}
+            onOpenFinding={review.onOpenFinding}
+            refusals={[
+              ...review.refusals,
+              ...(startDateHold ? [startDateHold] : []),
+            ]}
+            warnings={review.warnings}
+          />
           {showsToolbarIcons && <ClientProfileTrigger />}
           {showsToolbarIcons && library && (
             <Button

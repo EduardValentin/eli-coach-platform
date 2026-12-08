@@ -2,11 +2,11 @@
 
 import "@testing-library/jest-dom/vitest";
 
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
-import { createRef } from "react";
+import { createRef, useState } from "react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import {
   afterAll,
@@ -21,22 +21,31 @@ import {
 
 import { clientAction as publishProgram } from "~/bounded-contexts/programs/training-programs/adapters/inbound/http/coach/program-publication";
 import {
+  programPagePath,
   programPublicationPath,
   TRAINING_PROGRAMS_API_PATHS,
 } from "~/bounded-contexts/programs/training-programs/public/paths";
 import {
   ProgramSuggestions,
   type Block,
+  type PublishRefusal,
+  type PublishWarning,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import { frameworkModeAction } from "~/composition-root/test-support/framework-mode-action";
+import { Toaster } from "~/shared/design-system/toast";
 
+import type { FindingTarget } from "./draft-findings";
 import { PublishDialog } from "./publish-dialog";
 import type { DraftSaving, SaveState } from "./use-autosaved-draft";
 
 const CLIENT_ID = "4f1f3a3e-6b0a-4f45-9a3c-1c3b2f0a5d11";
 const SAVED_AT = "2026-11-23T09:01:00.000Z";
+const PUBLISH_DESCRIPTION =
+  "The client sees this version as soon as you publish it.";
 const NOT_SAVED =
   "A connection or server problem is stopping your latest changes from saving, so this version can’t be published yet. Saving keeps trying.";
+const NOT_PUBLISHED =
+  "Publishing didn’t go through. Your draft is unchanged, so try again.";
 
 const server = setupServer();
 
@@ -56,25 +65,30 @@ function beginnerBlocks(): Block[] {
   }).plan.blocks;
 }
 
-// A Foundation block of rest days, so nothing refuses its publication.
-function restBlock(): Block {
-  const [foundation] = beginnerBlocks();
+const BLOCKS = beginnerBlocks();
+const [FOUNDATION, HYPERTROPHY] = BLOCKS;
+const [, FULL_BODY_B] = HYPERTROPHY.sessions;
 
-  return {
-    ...foundation,
-    sessions: [],
-    cardioSessions: [],
-    calendar: {
-      mon: { kind: "rest" },
-      tue: { kind: "rest" },
-      wed: { kind: "rest" },
-      thu: { kind: "rest" },
-      fri: { kind: "rest" },
-      sat: { kind: "rest" },
-      sun: { kind: "rest" },
-    },
-  };
-}
+const NO_BLOCKS: PublishRefusal = { code: "no-blocks" };
+const EMPTY_CARDIO_DAY: PublishRefusal = {
+  code: "empty-cardio-day",
+  blockId: FOUNDATION.id,
+};
+const HARD_DAYS: PublishWarning = {
+  code: "hard-days-in-a-row",
+  message: "Two hard days in a row without rest or easy cardio (Fri and Sat)",
+  blockId: HYPERTROPHY.id,
+};
+const SAME_MUSCLE_SUPERSET: PublishWarning = {
+  code: "superset-same-muscle",
+  message: "Full Body B supersets two exercises on the same muscle",
+  blockId: HYPERTROPHY.id,
+  sessionId: FULL_BODY_B.id,
+};
+const BEGINNER_STRENGTH: PublishWarning = {
+  code: "strength-for-beginner",
+  message: "Strength for a client whose level is beginner",
+};
 
 function savingIn(
   state: SaveState,
@@ -112,32 +126,50 @@ afterAll(() => {
   vi.unstubAllGlobals();
 });
 
-function renderDialog({
-  blocks,
-  saving,
-}: {
-  blocks: readonly Block[];
+function answerPublish(answer: () => Response) {
+  server.use(http.post(`*${programPublicationPath(CLIENT_ID)}`, answer));
+}
+
+type DialogSetup = {
+  refusals?: readonly PublishRefusal[];
+  warnings?: readonly PublishWarning[];
   saving: DraftSaving;
-}) {
+};
+
+let showSaving: (saving: DraftSaving) => void = () => {};
+
+function renderDialog({ refusals = [], warnings = [], saving }: DialogSetup) {
+  const onOpenFinding = vi.fn<(target: FindingTarget) => void>();
+
+  function OpenDialog() {
+    const [open, setOpen] = useState(true);
+    const [shownSaving, setShownSaving] = useState(saving);
+    showSaving = setShownSaving;
+
+    return (
+      <PublishDialog
+        draft={{
+          clientId: CLIENT_ID,
+          gender: "female",
+          versionNumber: 1,
+          blocks: BLOCKS,
+        }}
+        findings={{ refusals, warnings }}
+        onOpenChange={setOpen}
+        onOpenFinding={onOpenFinding}
+        open={open}
+        returnFocusTo={createRef()}
+        saving={shownSaving}
+      />
+    );
+  }
+
   const router = createMemoryRouter(
     [
+      { Component: OpenDialog, path: "/builder" },
       {
-        Component: () => (
-          <PublishDialog
-            draft={{
-              clientId: CLIENT_ID,
-              gender: "female",
-              versionNumber: 1,
-              blocks,
-            }}
-            onOpenBlock={() => {}}
-            onOpenChange={() => {}}
-            open
-            returnFocusTo={createRef()}
-            saving={saving}
-          />
-        ),
-        path: "/builder",
+        Component: () => <h1>Program page</h1>,
+        path: "/coach/clients/:clientId/program",
       },
       {
         action: frameworkModeAction(publishProgram),
@@ -146,9 +178,14 @@ function renderDialog({
     ],
     { initialEntries: ["/builder"] },
   );
-  render(<RouterProvider router={router} />);
+  render(
+    <>
+      <RouterProvider router={router} />
+      <Toaster />
+    </>,
+  );
 
-  return userEvent.setup();
+  return { user: userEvent.setup(), onOpenFinding };
 }
 
 function dialog(): HTMLElement {
@@ -160,39 +197,52 @@ function footer(): HTMLElement | null {
     .parentElement?.parentElement as HTMLElement | null;
 }
 
+function worthALook(): HTMLElement {
+  return within(dialog()).getByRole("region", { name: "Worth a look" });
+}
+
+function refusalList(): HTMLElement {
+  return within(dialog()).getByRole("list", { name: "Before you can publish" });
+}
+
+function publishButton(name: string): HTMLElement {
+  return within(dialog()).getByRole("button", { name });
+}
+
+function precedes(earlier: HTMLElement, later: HTMLElement): boolean {
+  return Boolean(
+    earlier.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING,
+  );
+}
+
 describe("the publish dialog", () => {
   it("lists what refuses publishing in its body without the sentence about the client, its footer ruled under the body", () => {
     // arrange, act
-    renderDialog({ blocks: [], saving: savingIn("saved") });
+    renderDialog({ refusals: [NO_BLOCKS], saving: savingIn("saved") });
 
     // assert
-    expect(dialog()).not.toHaveAccessibleDescription(
-      "The client sees this version as soon as you publish it.",
-    );
-    expect(
-      within(dialog()).getByRole("list", { name: "Before you can publish" }),
-    ).toBeInTheDocument();
+    expect(dialog()).not.toHaveAccessibleDescription(PUBLISH_DESCRIPTION);
+    expect(refusalList()).toBeInTheDocument();
     expect(footer()).toHaveClass("border-t");
   });
 
-  it("shows only its header and footer, parted by the header's rule, when nothing refuses", () => {
+  it("shows only its header and footer, parted by the header's rule, with Publish when nothing is listed", () => {
     // arrange, act
-    renderDialog({ blocks: [restBlock()], saving: savingIn("saved") });
+    renderDialog({ saving: savingIn("saved") });
 
     // assert
-    expect(dialog()).toHaveAccessibleDescription(
-      "The client sees this version as soon as you publish it.",
-    );
+    expect(dialog()).toHaveAccessibleDescription(PUBLISH_DESCRIPTION);
     expect(footer()).not.toHaveClass("border-t");
+    expect(publishButton("Publish")).toBeEnabled();
     expect(
-      within(dialog()).getByRole("button", { name: "Publish" }),
-    ).toBeEnabled();
+      within(dialog()).queryByRole("region", { name: "Worth a look" }),
+    ).not.toBeInTheDocument();
   });
 
   it("says the changes are not saved, alone, with a way to try again", async () => {
     // arrange
     const saving = savingIn("not-saved");
-    const user = renderDialog({ blocks: [restBlock()], saving });
+    const { user } = renderDialog({ saving });
 
     // act
     await user.click(
@@ -202,23 +252,17 @@ describe("the publish dialog", () => {
     // assert
     expect(within(dialog()).getByRole("alert")).toHaveTextContent(NOT_SAVED);
     expect(saving.retryNow).toHaveBeenCalledOnce();
-    expect(
-      within(dialog()).getByRole("button", { name: "Publish" }),
-    ).toBeDisabled();
+    expect(publishButton("Publish")).toBeDisabled();
   });
 
   it("says the changes are not saved above the refusals, with the same sentence", () => {
     // arrange, act
-    renderDialog({ blocks: [], saving: savingIn("not-saved") });
+    renderDialog({ refusals: [NO_BLOCKS], saving: savingIn("not-saved") });
 
     // assert
     const alert = within(dialog()).getByRole("alert");
     expect(alert).toHaveTextContent(NOT_SAVED);
-    expect(
-      alert.compareDocumentPosition(
-        within(dialog()).getByRole("list", { name: "Before you can publish" }),
-      ) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+    expect(precedes(alert, refusalList())).toBe(true);
   });
 
   it("sends the copy the page last saved and the coach's time zone", async () => {
@@ -234,17 +278,14 @@ describe("the publish dialog", () => {
         },
       ),
     );
-    const user = renderDialog({
-      blocks: [restBlock()],
-      saving: savingIn("saved"),
-    });
+    const { user } = renderDialog({ saving: savingIn("saved") });
 
     // act
-    await user.click(within(dialog()).getByRole("button", { name: "Publish" }));
+    await user.click(publishButton("Publish"));
 
     // assert
     expect(await within(dialog()).findByRole("alert")).toHaveTextContent(
-      "Publishing didn’t go through. Your draft is unchanged, so try again.",
+      NOT_PUBLISHED,
     );
     expect(sent).toEqual([
       {
@@ -252,5 +293,194 @@ describe("the publish dialog", () => {
         timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       },
     ]);
+  });
+});
+
+describe("the publish dialog with things worth a look", () => {
+  it("keeps the sentence about the client, lists them under Worth a look and offers Publish anyway", () => {
+    // arrange, act
+    renderDialog({
+      warnings: [HARD_DAYS, BEGINNER_STRENGTH],
+      saving: savingIn("saved"),
+    });
+
+    // assert
+    expect(dialog()).toHaveAccessibleDescription(PUBLISH_DESCRIPTION);
+    expect(
+      within(worthALook()).getByRole("heading", { name: "Worth a look" }),
+    ).toBeInTheDocument();
+    expect(
+      within(worthALook())
+        .getAllByRole("listitem")
+        .map((entry) => entry.textContent),
+    ).toEqual([HARD_DAYS.message, BEGINNER_STRENGTH.message]);
+    expect(publishButton("Publish anyway")).toBeEnabled();
+    expect(
+      within(dialog()).queryByRole("button", { name: "Publish" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("publishes on Publish anyway, says so and opens the program page", async () => {
+    // arrange
+    answerPublish(() =>
+      HttpResponse.json({
+        status: "published",
+        redirectTo: programPagePath(CLIENT_ID),
+      }),
+    );
+    const { user } = renderDialog({
+      warnings: [HARD_DAYS],
+      saving: savingIn("saved"),
+    });
+
+    // act
+    await user.click(publishButton("Publish anyway"));
+
+    // assert
+    expect(
+      await screen.findByRole("heading", { name: "Program page" }),
+    ).toBeInTheDocument();
+    expect(await screen.findByText("Version 1 published")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("dialog", { name: "Publish version 1" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("lists what refuses first and what is worth a look below it, holding Publish without the sentence", () => {
+    // arrange, act
+    renderDialog({
+      refusals: [EMPTY_CARDIO_DAY],
+      warnings: [HARD_DAYS],
+      saving: savingIn("saved"),
+    });
+
+    // assert
+    expect(dialog()).not.toHaveAccessibleDescription(PUBLISH_DESCRIPTION);
+    expect(precedes(refusalList(), worthALook())).toBe(true);
+    expect(publishButton("Publish")).toBeDisabled();
+    expect(
+      within(dialog()).queryByRole("button", { name: "Publish anyway" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("closes on choosing a warning and reports the block and session it concerns", async () => {
+    // arrange
+    const { user, onOpenFinding } = renderDialog({
+      warnings: [HARD_DAYS, SAME_MUSCLE_SUPERSET],
+      saving: savingIn("saved"),
+    });
+
+    // act
+    await user.click(
+      within(worthALook()).getByRole("button", {
+        name: SAME_MUSCLE_SUPERSET.message,
+      }),
+    );
+
+    // assert
+    expect(onOpenFinding).toHaveBeenCalledExactlyOnceWith({
+      blockId: HYPERTROPHY.id,
+      sessionId: FULL_BODY_B.id,
+    });
+    expect(
+      screen.queryByRole("dialog", { name: "Publish version 1" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("lists a warning that opens no place as text, not as a control", () => {
+    // arrange, act
+    renderDialog({
+      warnings: [HARD_DAYS, BEGINNER_STRENGTH],
+      saving: savingIn("saved"),
+    });
+
+    // assert
+    expect(
+      within(worthALook())
+        .getAllByRole("button")
+        .map((button) => button.textContent),
+    ).toEqual([HARD_DAYS.message]);
+  });
+
+  it("says Saving… while her latest change saves, then Publish anyway, the warnings listed throughout", () => {
+    // arrange
+    renderDialog({ warnings: [HARD_DAYS], saving: savingIn("saving") });
+    const saving = publishButton("Saving…");
+    expect(saving).toBeDisabled();
+    expect(saving).toHaveAttribute("aria-busy", "true");
+    expect(worthALook()).toBeInTheDocument();
+
+    // act
+    act(() => showSaving(savingIn("saved")));
+
+    // assert
+    expect(publishButton("Publish anyway")).toBeEnabled();
+    expect(worthALook()).toBeInTheDocument();
+  });
+
+  it("says the changes are not saved above the warnings, holding Publish anyway until the save lands", () => {
+    // arrange
+    renderDialog({ warnings: [HARD_DAYS], saving: savingIn("not-saved") });
+    const alert = within(dialog()).getByRole("alert");
+    expect(alert).toHaveTextContent(NOT_SAVED);
+    expect(precedes(alert, worthALook())).toBe(true);
+    expect(publishButton("Publish anyway")).toBeDisabled();
+
+    // act
+    act(() => showSaving(savingIn("saved")));
+
+    // assert
+    expect(within(dialog()).queryByRole("alert")).not.toBeInTheDocument();
+    expect(publishButton("Publish anyway")).toBeEnabled();
+  });
+
+  it("says publishing did not go through above the warnings and offers Publish anyway again", async () => {
+    // arrange
+    answerPublish(() => new HttpResponse(null, { status: 500 }));
+    const { user } = renderDialog({
+      warnings: [HARD_DAYS],
+      saving: savingIn("saved"),
+    });
+
+    // act
+    await user.click(publishButton("Publish anyway"));
+
+    // assert
+    const alert = await within(dialog()).findByRole("alert");
+    expect(alert).toHaveTextContent(NOT_PUBLISHED);
+    expect(precedes(alert, worthALook())).toBe(true);
+    expect(publishButton("Publish anyway")).toBeEnabled();
+  });
+
+  it("shows what the server refused under its alert and the warnings below, holding Publish", async () => {
+    // arrange
+    answerPublish(() =>
+      HttpResponse.json(
+        {
+          error: "refused",
+          refusals: [{ code: "empty-cardio-day", blockId: FOUNDATION.id }],
+        },
+        { status: 409 },
+      ),
+    );
+    const { user } = renderDialog({
+      warnings: [HARD_DAYS],
+      saving: savingIn("saved"),
+    });
+
+    // act
+    await user.click(publishButton("Publish anyway"));
+
+    // assert
+    const alert = await within(dialog()).findByRole("alert");
+    expect(alert).toHaveTextContent(
+      "Version 1 wasn’t published. Your draft is unchanged.",
+    );
+    expect(precedes(alert, refusalList())).toBe(true);
+    expect(precedes(refusalList(), worthALook())).toBe(true);
+    expect(within(refusalList()).getByRole("listitem")).toHaveTextContent(
+      /^Foundation block 1 has an empty cardio day/,
+    );
+    expect(publishButton("Publish")).toBeDisabled();
   });
 });

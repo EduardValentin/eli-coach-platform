@@ -768,6 +768,35 @@ describe("a draft that changed elsewhere", () => {
       updatedAt: SAVED_ELSEWHERE_AT,
     });
   });
+
+  it("counts what the reloaded draft lists once she reloads", async () => {
+    // arrange
+    storedView = draftView({ content: filledPlan() });
+    answerSaves(() =>
+      HttpResponse.json({ error: "changed-elsewhere" }, { status: 409 }),
+    );
+    const user = await renderBuilder();
+    await chooseLevel(user, "Intermediate");
+    await advance(SAVE_DELAY_MS);
+    const dialog = await screen.findByRole("alertdialog", {
+      name: "This draft changed elsewhere",
+    });
+    expect(draftReviewCount()).toHaveAccessibleName("1 thing worth a look");
+    storedView = draftView({
+      content: filledPlan(),
+      level: "advanced",
+      updatedAt: SAVED_ELSEWHERE_AT,
+    });
+
+    // act
+    await user.click(within(dialog).getByRole("button", { name: "Reload" }));
+
+    // assert
+    await waitFor(() =>
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument(),
+    );
+    expect(draftReviewCount()).toHaveAccessibleName("2 things worth a look");
+  });
 });
 
 describe("leaving with unsaved changes", () => {
@@ -1473,7 +1502,7 @@ describe("an archived exercise in the builder", () => {
 });
 
 describe("publishing version 1 from the top bar", () => {
-  it("opens the dialog on Keep editing, saying the client sees the version, with Publish available when nothing refuses", async () => {
+  it("opens the dialog on Keep editing, saying the client sees the version, with Publish anyway available when nothing refuses and a warning is listed", async () => {
     // arrange
     storedView = draftView({ content: filledPlan() });
     const user = await renderBuilder();
@@ -1487,7 +1516,7 @@ describe("publishing version 1 from the top bar", () => {
     expect(
       within(dialog).getByRole("button", { name: "Keep editing" }),
     ).toHaveFocus();
-    expect(dialogPublish()).toBeEnabled();
+    expect(dialogPublish("Publish anyway")).toBeEnabled();
     expect(
       within(dialog).queryByRole("list", { name: "Before you can publish" }),
     ).not.toBeInTheDocument();
@@ -1500,12 +1529,12 @@ describe("publishing version 1 from the top bar", () => {
     const dialog = publishDialog();
 
     // act
-    await user.click(dialogPublish());
+    await user.click(dialogPublish("Publish"));
     await user.keyboard("{Enter}");
 
     // assert
     expect(dialog).not.toHaveAccessibleDescription(PUBLISH_DESCRIPTION);
-    expect(dialogPublish()).toBeDisabled();
+    expect(dialogPublish("Publish")).toBeDisabled();
     expect(publishRequests).toEqual([]);
     expect(
       within(
@@ -1617,7 +1646,7 @@ describe("publishing version 1 from the top bar", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("says Saving… on Publish while a save is under way and offers Publish once it lands, the dialog still open", async () => {
+  it("says Saving… on Publish while a save is under way and offers Publish anyway once it lands, the dialog still open", async () => {
     // arrange
     storedView = draftView({ content: filledPlan() });
     answerSaves(savedAt(FIRST_SAVE_AT));
@@ -1638,11 +1667,11 @@ describe("publishing version 1 from the top bar", () => {
     await advance(SAVE_DELAY_MS);
 
     // assert
-    await waitFor(() => expect(dialogPublish()).toBeEnabled());
+    await waitFor(() => expect(dialogPublish("Publish anyway")).toBeEnabled());
     expect(publishDialog()).toBeInTheDocument();
   });
 
-  it("says the changes are not saved with a way to try again, and offers Publish once the save lands, moving focus from the alert to Keep editing", async () => {
+  it("says the changes are not saved with a way to try again, and offers Publish anyway once the save lands, moving focus from the alert to Keep editing", async () => {
     // arrange
     storedView = draftView({ content: filledPlan() });
     answerSaves(failing);
@@ -1657,7 +1686,7 @@ describe("publishing version 1 from the top bar", () => {
     expect(within(dialog).getByRole("alert")).toHaveTextContent(
       NOT_SAVED_IN_DIALOG,
     );
-    expect(dialogPublish()).toBeDisabled();
+    expect(dialogPublish("Publish anyway")).toBeDisabled();
 
     // act
     answerSaves(savedAt(FIRST_SAVE_AT));
@@ -1669,7 +1698,7 @@ describe("publishing version 1 from the top bar", () => {
     await waitFor(() =>
       expect(within(dialog).queryByRole("alert")).not.toBeInTheDocument(),
     );
-    expect(dialogPublish()).toBeEnabled();
+    expect(dialogPublish("Publish anyway")).toBeEnabled();
     expect(
       within(dialog).getByRole("button", { name: "Keep editing" }),
     ).toHaveFocus();
@@ -1685,8 +1714,8 @@ describe("publishing version 1 from the top bar", () => {
     await user.click(topBarPublish());
 
     // assert
-    expect(dialogPublish()).toBeDisabled();
-    expect(dialogPublish()).not.toHaveAttribute("aria-busy");
+    expect(dialogPublish("Publish")).toBeDisabled();
+    expect(dialogPublish("Publish")).not.toHaveAttribute("aria-busy");
     expect(
       within(publishDialog()).queryByRole("button", { name: "Saving…" }),
     ).not.toBeInTheDocument();
@@ -1714,7 +1743,7 @@ describe("publishing version 1 from the top bar", () => {
       alert.compareDocumentPosition(refusals) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
-    expect(dialogPublish()).toBeDisabled();
+    expect(dialogPublish("Publish")).toBeDisabled();
 
     // act
     answerSaves(savedAt(FIRST_SAVE_AT));
@@ -1729,7 +1758,7 @@ describe("publishing version 1 from the top bar", () => {
     expect(
       within(dialog).getByRole("list", { name: "Before you can publish" }),
     ).toBeInTheDocument();
-    expect(dialogPublish()).toBeDisabled();
+    expect(dialogPublish("Publish")).toBeDisabled();
   });
 
   it("publishes with the copy's marker and her time zone, says so, and opens the program page without the leave warning", async () => {
@@ -1749,7 +1778,7 @@ describe("publishing version 1 from the top bar", () => {
     await user.click(topBarPublish());
 
     // act
-    await user.click(dialogPublish());
+    await user.click(dialogPublish("Publish anyway"));
 
     // assert
     expect(
@@ -1776,7 +1805,7 @@ describe("publishing version 1 from the top bar", () => {
     await user.click(topBarPublish());
 
     // act
-    await user.click(dialogPublish());
+    await user.click(dialogPublish("Publish anyway"));
 
     // assert
     const publishing = await within(publishDialog()).findByRole("button", {
@@ -1805,7 +1834,7 @@ describe("publishing version 1 from the top bar", () => {
       () => HttpResponse.json({ error: "no-program" }, { status: 404 }),
     ],
   ])(
-    "keeps the dialog open after %s, saying publishing did not go through, with Publish available again",
+    "keeps the dialog open after %s, saying publishing did not go through, with Publish anyway available again",
     async (_case, answer) => {
       // arrange
       storedView = draftView({ content: filledPlan() });
@@ -1814,13 +1843,13 @@ describe("publishing version 1 from the top bar", () => {
       await user.click(topBarPublish());
 
       // act
-      await user.click(dialogPublish());
+      await user.click(dialogPublish("Publish anyway"));
 
       // assert
       expect(
         await within(publishDialog()).findByRole("alert"),
       ).toHaveTextContent(PUBLISH_FAILED);
-      expect(dialogPublish()).toBeEnabled();
+      expect(dialogPublish("Publish anyway")).toBeEnabled();
       expect(publishDialog()).toHaveAccessibleDescription(PUBLISH_DESCRIPTION);
     },
   );
@@ -1850,7 +1879,7 @@ describe("publishing version 1 from the top bar", () => {
     await user.click(topBarPublish());
 
     // act
-    await user.click(dialogPublish());
+    await user.click(dialogPublish("Publish anyway"));
 
     // assert
     const dialog = publishDialog();
@@ -1869,7 +1898,7 @@ describe("publishing version 1 from the top bar", () => {
       "Her coaching has ended, so this draft can’t be published.",
     ]);
     expect(dialog).not.toHaveAccessibleDescription(PUBLISH_DESCRIPTION);
-    expect(dialogPublish()).toBeDisabled();
+    expect(dialogPublish("Publish")).toBeDisabled();
 
     // act
     await user.click(
@@ -1878,7 +1907,7 @@ describe("publishing version 1 from the top bar", () => {
     await user.click(topBarPublish());
 
     // assert
-    expect(dialogPublish()).toBeEnabled();
+    expect(dialogPublish("Publish anyway")).toBeEnabled();
   });
 
   it.each(["changed-elsewhere", "not-a-draft"])(
@@ -1891,7 +1920,7 @@ describe("publishing version 1 from the top bar", () => {
       await user.click(topBarPublish());
 
       // act
-      await user.click(dialogPublish());
+      await user.click(dialogPublish("Publish anyway"));
 
       // assert
       const changed = await screen.findByRole("alertdialog", {
@@ -2184,14 +2213,20 @@ function topBarPublish(): HTMLElement {
   });
 }
 
+// Hidden from the accessibility tree too, so it is found behind a modal dialog.
+function draftReviewCount(): HTMLElement {
+  return within(screen.getByRole("banner", { hidden: true })).getByRole(
+    "button",
+    { name: / worth a look$/, hidden: true },
+  );
+}
+
 function publishDialog(): HTMLElement {
   return screen.getByRole("dialog", { name: "Publish version 1" });
 }
 
-function dialogPublish(): HTMLElement {
-  return within(publishDialog()).getByRole("button", {
-    name: /^Publish|…$/,
-  });
+function dialogPublish(label: "Publish" | "Publish anyway"): HTMLElement {
+  return within(publishDialog()).getByRole("button", { name: label });
 }
 
 function discardConfirmation(): HTMLElement {
