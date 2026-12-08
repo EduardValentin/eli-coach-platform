@@ -5,7 +5,7 @@ import "@testing-library/jest-dom/vitest";
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createBrowserRouter, RouterProvider } from "react-router";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { examplePublishedPage } from "~test-support/published-program-page";
 
@@ -15,10 +15,13 @@ import { useUrlWeekSelection } from "./week-selection";
 
 const WEDNESDAY_16_DECEMBER = "2026-12-16T10:00:00.000Z";
 const PAGE_PATH = "/program";
+const PEEK_OPEN_DELAY_MS = 150;
 
 let renderedRouter: ReturnType<typeof createBrowserRouter> | undefined;
 
 afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
   cleanup();
   renderedRouter?.dispose();
   renderedRouter = undefined;
@@ -120,6 +123,32 @@ describe("a week chosen from the plan's timeline", () => {
       expect(weekHeading()).toHaveFocus();
     },
   );
+
+  it("closes the exercise detail on the first Escape right after a week is chosen from the timeline", async () => {
+    // arrange
+    Element.prototype.scrollIntoView = () => {};
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      addEventListener: () => {},
+      matches: false,
+      media: query,
+      removeEventListener: () => {},
+    }));
+    await renderViewer(`${PAGE_PATH}?week=5`);
+    const user = userOnFakeTimers();
+
+    // act
+    await user.click(timelineWeek(2));
+    const exerciseName = within(weekSection()).getByRole("button", {
+      name: /^Treadmill walk/,
+    });
+    await user.click(exerciseName);
+    await act(() => vi.advanceTimersByTime(PEEK_OPEN_DELAY_MS));
+    await user.keyboard("{Escape}");
+
+    // assert
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(exerciseName).toHaveFocus();
+  });
 });
 
 describe("This week", () => {
@@ -136,6 +165,15 @@ describe("This week", () => {
     expect(weekHeading()).toHaveFocus();
   });
 });
+
+/** Testing Library settles each action on a timer that it advances only when it sees Jest's fake timers. */
+function userOnFakeTimers() {
+  const advanceTimers = (ms: number) => vi.advanceTimersByTime(ms);
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  vi.stubGlobal("jest", { advanceTimersByTime: advanceTimers });
+
+  return userEvent.setup({ advanceTimers });
+}
 
 function ProgramPage() {
   const page = examplePublishedPage({ now: WEDNESDAY_16_DECEMBER });
