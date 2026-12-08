@@ -1,7 +1,9 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { addDays, format, getDay, startOfDay, subDays } from 'date-fns';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { act, type ReactNode } from 'react';
 import { renderProgramEditor, stubEditorBrowserApis, stubPhoneViewport } from '../../../test/renderProgramEditor';
+import { useTraining } from '../../context/TrainingContext';
 
 beforeAll(stubEditorBrowserApis);
 
@@ -539,6 +541,23 @@ describe('ProgramEditorPage', () => {
     expect(screen.getByRole('button', { name: 'Publish' })).toBeInTheDocument();
   });
 
+  it('hides the parts later stories bring from the top bar at the scope of reading the program week by week', async () => {
+    // arrange
+    const user = renderProgramEditor('&pseed=draft&jstage=approved&pscope=week-reading');
+
+    // act
+    await user.click(within(rail()).getByRole('button', { name: /^1 Foundation/ }));
+    await user.click(screen.getByRole('combobox', { name: 'Split' }));
+    await user.click(screen.getByRole('option', { name: 'Upper / Lower' }));
+    await user.click(within(screen.getByRole('alertdialog', { name: 'Change the split?' })).getByRole('button', { name: 'Rebuild sessions' }));
+
+    // assert
+    expect(screen.queryByRole('button', { name: 'Preview as client' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /to fix before publishing$/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /worth a look$/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Publish' })).toBeInTheDocument();
+  });
+
   it('opens the client preview with focus on its close button', async () => {
     // arrange
     const user = renderProgramEditor('&pseed=draft&jstage=approved');
@@ -674,3 +693,56 @@ describe('ProgramEditorPage on a phone', () => {
   });
 });
 
+
+describe('ProgramEditorPage with an archived exercise', () => {
+  const SQUAT = 'Barbell Back Squat';
+
+  let training: ReturnType<typeof useTraining>;
+
+  function TrainingProbe(): ReactNode {
+    training = useTraining();
+    return null;
+  }
+
+  function archive(...names: string[]) {
+    const ids = names.map(name => training.exercises.find(exercise => exercise.name === name)?.id ?? '');
+    act(() => ids.forEach(id => training.archiveExercise(id)));
+  }
+
+  async function openFirstBlock() {
+    const user = renderProgramEditor('&pseed=draft&jstage=approved', { beside: <TrainingProbe /> });
+    await user.click(within(rail()).getByRole('button', { name: /^1 Foundation\b/ }));
+    return user;
+  }
+
+  function squatCard(): HTMLElement {
+    return within(screen.getByRole('article', { name: 'Full Body A' })).getByRole('article', { name: new RegExp(`^A ${SQUAT}`) });
+  }
+
+  it('opens the detail of an archived exercise from its card, marked archived and without the library link', async () => {
+    // arrange
+    const user = await openFirstBlock();
+    archive(SQUAT);
+
+    // act
+    await user.click(within(squatCard()).getByRole('button', { name: SQUAT, description: /^archived/ }));
+
+    // assert
+    const detail = screen.getByRole('dialog', { name: SQUAT });
+    expect(within(detail).getByText('archived')).toBeInTheDocument();
+    expect(within(detail).queryByRole('link', { name: 'Edit in exercise library' })).not.toBeInTheDocument();
+  });
+
+  it("lists an archived substitution with its badge in the row's Substitutions", async () => {
+    // arrange
+    const user = await openFirstBlock();
+    archive('Leg Press');
+
+    // act
+    await user.click(within(squatCard()).getByRole('button', { name: `Details for ${SQUAT}` }));
+
+    // assert
+    const substitutions = within(squatCard()).getByRole('group', { name: 'Substitutions' });
+    expect(within(substitutions).getByRole('button', { name: /^Leg Press.*archived/ })).toBeInTheDocument();
+  });
+});

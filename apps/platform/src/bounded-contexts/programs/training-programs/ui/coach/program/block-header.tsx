@@ -20,7 +20,7 @@ import {
   type TrainingDays,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
-import { BlockNumber } from "./block-number";
+import { BlockNumber } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/block-number";
 import { BlockTypeSelect } from "./block-parts";
 import { BlockSettings } from "./block-settings";
 import { blockEditing } from "./builder-editing";

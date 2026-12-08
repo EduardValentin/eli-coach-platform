@@ -18,7 +18,7 @@ export function NutritionLifestyle({ texts }: { texts: Pick<PlacedTexts, 'nutrit
   if (topics.length === 1) {
     const [topic] = topics;
     return (
-      <SettingsSection headingId="program-nutrition-lifestyle" title={topic.title} icon={Leaf}>
+      <SettingsSection headingId="program-nutrition-lifestyle" title={topic.title} icon={Leaf} parityRoot="NutritionLifestyle">
         <SettingsBody>
           <TextParts parts={topic.parts} headingLevel="h3" />
         </SettingsBody>
@@ -26,7 +26,7 @@ export function NutritionLifestyle({ texts }: { texts: Pick<PlacedTexts, 'nutrit
     );
   }
   return (
-    <SettingsSection headingId="program-nutrition-lifestyle" title="Nutrition and lifestyle" icon={Leaf}>
+    <SettingsSection headingId="program-nutrition-lifestyle" title="Nutrition and lifestyle" icon={Leaf} parityRoot="NutritionLifestyle">
       <Accordion type="single" collapsible>
         {topics.map(topic => (
           <AccordionItem key={topic.id} value={topic.id} data-parity="text-topic">

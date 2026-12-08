@@ -19,7 +19,7 @@ import { IconActionButton } from "./icon-action-button";
 import { LIBRARY_TARGET_CLASS, useIsLibraryTarget } from "./library-target";
 import { RANGE_PROBLEM, parseRange } from "./row-fields";
 import { CountField, RowTextField } from "./row-text-field";
-import { warmUpExerciseDetail } from "./session-exercise-details";
+import { warmUpExerciseDetail } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/session-exercise-details";
 import { DropZone, LIBRARY_EXERCISE, type DraggedItem } from "./session-dnd";
 
 type WarmUpCardProps = {

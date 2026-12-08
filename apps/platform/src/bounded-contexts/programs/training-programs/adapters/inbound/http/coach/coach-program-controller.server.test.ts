@@ -178,8 +178,8 @@ const PUBLISHED_PLAN = {
   publishedAt: PUBLISHED_AT,
   dayOne: PUBLISHED_AT,
   blocks: [
-    { id: "block-1", type: "foundation", weeks: 4 },
-    { id: "block-2", type: "hypertrophy", weeks: 6 },
+    { id: "block-1", type: "foundation", weeks: 4, written: true },
+    { id: "block-2", type: "hypertrophy", weeks: 6, written: false },
   ],
 } as const satisfies PublishedPlan;
 
@@ -188,8 +188,8 @@ const PUBLISHED_PLAN_VIEW = {
   publishedAt: "2026-12-04T12:00:00.000Z",
   dayOne: "2026-12-04T12:00:00.000Z",
   blocks: [
-    { id: "block-1", type: "foundation", weeks: 4 },
-    { id: "block-2", type: "hypertrophy", weeks: 6 },
+    { id: "block-1", type: "foundation", weeks: 4, written: true },
+    { id: "block-2", type: "hypertrophy", weeks: 6, written: false },
   ],
   checkInWeekday: "fri",
   now: NOW.toISOString(),
@@ -402,16 +402,24 @@ describe("CoachProgramController loadProgramPage", () => {
       coachingEnded: true,
       versionNumber: 1,
     });
-    expect(readProgramPage).toHaveBeenCalledWith({ clientId: CLIENT_ID });
+    expect(readProgramPage).toHaveBeenCalledWith({
+      clientId: CLIENT_ID,
+      coachAccountId: COACH.id,
+    });
   });
 
-  it("answers her published plan with instants as ISO strings", async () => {
+  it("answers her published plan, its content, level, language and the library, with instants as ISO strings", async () => {
     // arrange
-    const { coachProgramController } = createController({
+    const { coachProgramController, readProgramPage } = createController({
       page: {
         status: "published",
         client: ANA,
+        coachingEnded: true,
         plan: PUBLISHED_PLAN,
+        content: CONTENT,
+        level: "intermediate",
+        language: "ro",
+        libraryExercises: [WALKING],
         checkInWeekday: "fri",
         now: NOW,
       },
@@ -427,7 +435,18 @@ describe("CoachProgramController loadProgramPage", () => {
     expect(view).toEqual({
       state: "published",
       client: ANA,
+      coachingEnded: true,
       plan: PUBLISHED_PLAN_VIEW,
+      reading: {
+        content: CONTENT,
+        level: "intermediate",
+        language: "ro",
+        libraryExercises: [WALKING],
+      },
+    });
+    expect(readProgramPage).toHaveBeenCalledWith({
+      clientId: CLIENT_ID,
+      coachAccountId: COACH.id,
     });
   });
 

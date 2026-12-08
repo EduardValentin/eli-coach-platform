@@ -56,7 +56,7 @@ import {
   type DraggedItem,
   type PlanRowItem,
 } from "./session-dnd";
-import { rowExerciseDetail } from "./session-exercise-details";
+import { rowExerciseDetail } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/session-exercise-details";
 
 export type SlotTarget = { slot: Slot; label: string };
 export type RowFocus = {

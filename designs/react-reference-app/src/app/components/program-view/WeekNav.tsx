@@ -1,4 +1,6 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import type { MouseEvent } from 'react';
+import { flushSync } from 'react-dom';
 import { splitLabel } from '../../domain/splitTemplates';
 import { weekRangeOf } from '../../domain/programCalendar';
 import { SUPPORTING_TEXT_CLASS, WIDGET_TITLE_CLASS } from '../typography';
@@ -56,6 +58,13 @@ export function WeekNav({ week, currentWeekOfPlan, headingId, note, texts, onCha
     document.getElementById(headingId)?.focus({ preventScroll: true });
   }
 
+  function stepWeek(event: MouseEvent<HTMLButtonElement>, weekOfPlan: number) {
+    const arrow = event.currentTarget;
+    flushSync(() => onChange(weekOfPlan));
+    if (arrow.isConnected && !arrow.disabled) return;
+    document.getElementById(headingId)?.focus({ preventScroll: true });
+  }
+
   return (
     <div className="grid gap-4">
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3">
@@ -75,10 +84,10 @@ export function WeekNav({ week, currentWeekOfPlan, headingId, note, texts, onCha
           )}
         </div>
         <div className="flex items-center gap-4">
-          <Button variant="ghost" size="icon-sm" aria-label="Previous week" disabled={week.weekOfPlan === 1} onClick={() => onChange(week.weekOfPlan - 1)}>
+          <Button variant="ghost" size="icon-sm" aria-label="Previous week" disabled={week.weekOfPlan === 1} onClick={event => stepWeek(event, week.weekOfPlan - 1)}>
             <ChevronLeft aria-hidden="true" className="size-5" />
           </Button>
-          <Button variant="ghost" size="icon-sm" aria-label="Next week" disabled={week.weekOfPlan === week.totalWeeks} onClick={() => onChange(week.weekOfPlan + 1)}>
+          <Button variant="ghost" size="icon-sm" aria-label="Next week" disabled={week.weekOfPlan === week.totalWeeks} onClick={event => stepWeek(event, week.weekOfPlan + 1)}>
             <ChevronRight aria-hidden="true" className="size-5" />
           </Button>
         </div>

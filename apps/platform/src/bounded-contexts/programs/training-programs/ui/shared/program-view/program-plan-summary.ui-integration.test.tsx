@@ -3,6 +3,7 @@
 import "@testing-library/jest-dom/vitest";
 
 import { cleanup, render, screen, within } from "@testing-library/react";
+import type { ComponentProps } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { Reading } from "~/shared/design-system/portal";
@@ -18,9 +19,9 @@ const PLAN: ProgramPlanView = {
   publishedAt: PUBLISHED_AT,
   dayOne: PUBLISHED_AT,
   blocks: [
-    { id: "block-1", type: "foundation", weeks: 4 },
-    { id: "block-2", type: "hypertrophy", weeks: 6 },
-    { id: "block-3", type: "deload", weeks: 1 },
+    { id: "block-1", type: "foundation", weeks: 4, written: false },
+    { id: "block-2", type: "hypertrophy", weeks: 6, written: false },
+    { id: "block-3", type: "deload", weeks: 1, written: false },
   ],
   checkInWeekday: null,
   now: PUBLISHED_AT,
@@ -37,7 +38,7 @@ describe("the plan summary", () => {
     coachIsIn("Europe/Bucharest");
 
     // act
-    render(<ProgramPlanSummary plan={PLAN} />);
+    renderSummary(PLAN);
 
     // assert
     expect(readings()).toEqual([
@@ -54,7 +55,7 @@ describe("the plan summary", () => {
     coachIsIn("Europe/Bucharest");
 
     // act
-    render(<ProgramPlanSummary plan={{ ...PLAN, now }} />);
+    renderSummary({ ...PLAN, now });
 
     // assert
     expect(readings()[1]).toEqual(["Next check-in form", "Mon 21 Dec", inDays]);
@@ -65,7 +66,7 @@ describe("the plan summary", () => {
     coachIsIn("Europe/Bucharest");
 
     // act
-    render(<ProgramPlanSummary plan={{ ...PLAN, checkInWeekday: "thu" }} />);
+    renderSummary({ ...PLAN, checkInWeekday: "thu" });
 
     // assert
     expect(readings()[1]).toEqual([
@@ -73,22 +74,21 @@ describe("the plan summary", () => {
       "Thu 24 Dec",
       "in 20 days",
     ]);
-    expect(
-      screen.getByText("Check-in form day, every two weeks, on Thursdays"),
-    ).toBeInTheDocument();
   });
 
-  it("names her form day on Mondays when she has no preferred weekday", () => {
+  it("names her form day on a Monday when she has no preferred weekday", () => {
     // arrange
     coachIsIn("Europe/Bucharest");
 
     // act
-    render(<ProgramPlanSummary plan={{ ...PLAN, checkInWeekday: null }} />);
+    renderSummary({ ...PLAN, checkInWeekday: null });
 
     // assert
-    expect(
-      screen.getByText("Check-in form day, every two weeks, on Mondays"),
-    ).toBeInTheDocument();
+    expect(readings()[1]).toEqual([
+      "Next check-in form",
+      "Mon 21 Dec",
+      "in 17 days",
+    ]);
   });
 
   it("says when the plan ended, with no next form day and no week marked, once it has", () => {
@@ -96,11 +96,7 @@ describe("the plan summary", () => {
     coachIsIn("Europe/Bucharest");
 
     // act
-    render(
-      <ProgramPlanSummary
-        plan={{ ...PLAN, now: "2027-02-19T12:00:00.000Z" }}
-      />,
-    );
+    renderSummary({ ...PLAN, now: "2027-02-19T12:00:00.000Z" });
 
     // assert
     expect(readings()).toEqual([["Plan", "Ended 18 February"]]);
@@ -111,13 +107,13 @@ describe("the plan summary", () => {
     // arrange
     const lateOnTheTenth = { ...PLAN, now: "2026-12-10T22:30:00.000Z" };
     coachIsIn("Europe/Bucharest");
-    render(<ProgramPlanSummary plan={lateOnTheTenth} />);
+    renderSummary(lateOnTheTenth);
     const inBucharest = readings()[0];
     cleanup();
     coachIsIn("America/Los_Angeles");
 
     // act
-    render(<ProgramPlanSummary plan={lateOnTheTenth} />);
+    renderSummary(lateOnTheTenth);
 
     // assert
     expect(inBucharest).toEqual(["Plan", "Week 2 of 11", "ends 18 February"]);
@@ -129,13 +125,13 @@ describe("the plan summary", () => {
     const lateFriday = "2026-12-04T23:30:00.000Z";
     const latePublish = { ...PLAN, dayOne: lateFriday, now: lateFriday };
     coachIsIn("Europe/Bucharest");
-    render(<ProgramPlanSummary plan={latePublish} />);
+    renderSummary(latePublish);
     const inBucharest = { readings: readings(), firstWeek: firstWeekDate() };
     cleanup();
     coachIsIn("America/Los_Angeles");
 
     // act
-    render(<ProgramPlanSummary plan={latePublish} />);
+    renderSummary(latePublish);
 
     // assert
     expect(inBucharest.readings[0]).toEqual([
@@ -144,11 +140,11 @@ describe("the plan summary", () => {
       "ends 19 February",
     ]);
     expect(inBucharest.firstWeek).toBe(
-      "Week 1 of 11, 5 Dec to 11 Dec, Foundation block, week 1 of 4, this week",
+      "Show in the week card: Week 1 of 11, 5 Dec to 11 Dec, Foundation block, week 1 of 4, this week",
     );
     expect(readings()[0]).toEqual(["Plan", "Week 1 of 11", "ends 18 February"]);
     expect(firstWeekDate()).toBe(
-      "Week 1 of 11, 4 Dec to 10 Dec, Foundation block, week 1 of 4, this week",
+      "Show in the week card: Week 1 of 11, 4 Dec to 10 Dec, Foundation block, week 1 of 4, this week",
     );
   });
 
@@ -157,21 +153,18 @@ describe("the plan summary", () => {
     coachIsIn("Europe/Bucharest");
 
     // act
-    render(
-      <ProgramPlanSummary
-        plan={PLAN}
-        reading={
-          <Reading
-            as="dl-item"
-            size="md"
-            detail="published 4 December"
-            label="Version"
-            value="Version 1"
-            valueParity="plan-version-reading"
-          />
-        }
-      />,
-    );
+    renderSummary(PLAN, {
+      reading: (
+        <Reading
+          as="dl-item"
+          size="md"
+          detail="published 4 December"
+          label="Version"
+          value="Version 1"
+          valueParity="plan-version-reading"
+        />
+      ),
+    });
 
     // assert
     expect(readings()[2]).toEqual([
@@ -181,6 +174,24 @@ describe("the plan summary", () => {
     ]);
   });
 });
+
+function renderSummary(
+  plan: ProgramPlanView,
+  extra: Partial<ComponentProps<typeof ProgramPlanSummary>> = {},
+) {
+  render(
+    <ProgramPlanSummary
+      plan={plan}
+      voice="coach"
+      weekAction={{
+        kind: "select",
+        label: "Show in the week card",
+        onSelect: () => {},
+      }}
+      {...extra}
+    />,
+  );
+}
 
 function coachIsIn(timeZone: string) {
   const actual = new Intl.DateTimeFormat().resolvedOptions();
@@ -208,6 +219,7 @@ function firstWeekDate(): string | null {
   return (
     within(screen.getByRole("list", { name: "Foundation weeks" }))
       .getAllByRole("listitem")[0]
-      .querySelector(".sr-only")?.textContent ?? null
+      .querySelector("[aria-label]")
+      ?.getAttribute("aria-label") ?? null
   );
 }

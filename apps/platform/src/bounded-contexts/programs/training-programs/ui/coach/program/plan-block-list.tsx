@@ -17,7 +17,7 @@ import {
   type LibraryExercise,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
-import { BlockNumber } from "./block-number";
+import { BlockNumber } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/block-number";
 import { BlockTypeSelect, filledSessionsText } from "./block-parts";
 import { blockEditing } from "./builder-editing";
 import {
@@ -26,7 +26,7 @@ import {
 } from "./destructive-confirm";
 import { DragPreview, InsertionLine } from "./dnd-parts";
 import { useEditorAnnouncer } from "./editor-announcer";
-import { weeksText } from "./plan-weeks";
+import { weeksText } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/plan-weeks";
 import { usePlaceHeading } from "./place-heading";
 import { useWeeksField, WeeksField, WeeksFieldNotes } from "./weeks-field";
 

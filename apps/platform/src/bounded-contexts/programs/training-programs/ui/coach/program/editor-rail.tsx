@@ -11,10 +11,10 @@ import {
   type Block,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
-import { BlockNumber } from "./block-number";
+import { BlockNumber } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/block-number";
 import { isSameSection, OVERVIEW, type EditorSection } from "./editor-section";
 import { PlanStrip } from "./plan-timeline";
-import { blockSpan } from "./plan-weeks";
+import { blockSpan } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/plan-weeks";
 
 type EditorRailProps = {
   blocks: readonly Block[];

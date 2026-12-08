@@ -6,6 +6,12 @@ export class BlockFilling {
     return block.sessions.filter(BlockFilling.hasExercises).length;
   }
 
+  static isWritten(block: Block): boolean {
+    return BlockFilling.scheduledSessions(block).some(
+      BlockFilling.hasExercises,
+    );
+  }
+
   static hasScheduledSessionWithoutExercise(block: Block): boolean {
     return BlockFilling.scheduledSessions(block).some(
       (session) => !BlockFilling.hasExercises(session),

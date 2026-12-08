@@ -4,7 +4,7 @@ import type { Exercise } from '../../context/TrainingContext';
 import { counted } from '../../utils/counted';
 import { cn } from '../ui/utils';
 import { CollapsibleContent, CollapsibleTrigger } from '../ui/collapsible';
-import { ExerciseNameMark } from './ExerciseNameButton';
+import { ArchivedBadge, ExerciseNameMark } from './ExerciseNameButton';
 import { InlineTextButton } from './InlineTextButton';
 
 const ROW_CLASS = 'my-1 flex min-h-12 w-full items-center justify-between gap-3 rounded-field text-left text-base font-medium text-text-primary';
@@ -19,6 +19,7 @@ function SwapRow({ swap, action }: SwapRowProps) {
       <span className="grid gap-0.5">
         <span className="inline-flex items-center gap-2">
           <ExerciseNameMark exercise={swap} />
+          {swap.archivedAt && <ArchivedBadge />}
         </span>
         {swap.equipment.length > 0 && <span className="text-sm font-normal text-text-secondary">{swap.equipment.join(', ')}</span>}
       </span>

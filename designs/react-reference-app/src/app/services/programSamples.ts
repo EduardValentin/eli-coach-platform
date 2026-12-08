@@ -19,7 +19,7 @@ import { filledRow, initialContent } from '../domain/programSuggestions';
 import { SPLIT_TEMPLATES, type SlotPlan } from '../domain/splitTemplates';
 import { warmUpItem } from '../domain/warmUpEditing';
 
-export const PROGRAM_SEEDS = ['none', 'draft', 'published', 'two-versions'] as const;
+export const PROGRAM_SEEDS = ['none', 'draft', 'published', 'two-versions', 'draft-reading'] as const;
 export type ProgramSeed = (typeof PROGRAM_SEEDS)[number];
 
 const SEED_SETUP: ProgramSetup = {
@@ -36,7 +36,7 @@ export type SeedClient = { callId: string; dayOne: Date | null; equipment: Equip
 export type SeedClients = { demo: SeedClient; awaitingReview: SeedClient };
 
 export function seedRequiresProgramReady(seed: ProgramSeed): boolean {
-  return seed !== 'none' && seed !== 'draft';
+  return seed !== 'none' && seed !== 'draft' && seed !== 'draft-reading';
 }
 
 const TWO_VERSIONS_FOCUS = 'Build a strong base you can keep for life: good technique first, then weight.';
@@ -204,6 +204,44 @@ function withWeeklyTargets(content: ProgramContent): ProgramContent {
   return { ...content, plan: { blocks: content.plan.blocks.map(publishedSeedBlock) } };
 }
 
+const READING_FOCUS = 'Build a strong base you can keep for life: good technique first, then weight.';
+const READING_NOTE = "You've told me you want to feel strong again, so we start slowly. Learn the movements, keep a rep or two in reserve and enjoy the first weeks.";
+const READING_FOUNDATION_NOTE = 'These first weeks are about learning the lifts. Leave a couple of reps in reserve on every set and tell me what felt awkward.';
+const READING_NUTRITION = [
+  'Eat in a way you can keep up on a busy week. You do not need a perfect plan, only a steady one.',
+  '**Protein** Aim for a palm-sized portion at every meal. It keeps you full and helps your muscles recover.',
+  '**Water** Keep a bottle close and finish it twice a day.',
+  '**Hunger** Eat slowly and stop when you are comfortably full.',
+].join('\n');
+const READING_LIFESTYLE = [
+  '**Sleep** Sleep is where you recover. Aim for the same bedtime most nights.',
+  '— Switch screens off half an hour before bed.',
+  '— Keep the room cool and dark.',
+  '— Get up at a similar time, even on weekends.',
+  '**Stress** On a heavy week, a walk does more than another session.',
+].join('\n');
+
+function withoutSegments(block: Block): Block {
+  const scheduled = block.cardioSessions.filter(cardio => Object.values(block.calendar).some(entry => entry.kind === 'cardio' && entry.cardioId === cardio.id));
+  const emptied = scheduled.length > 1 ? scheduled.at(-1) : undefined;
+  return { ...block, cardioSessions: block.cardioSessions.map(cardio => (cardio === emptied ? { ...cardio, segments: [] } : cardio)) };
+}
+
+function withReadingTexts(content: ProgramContent): ProgramContent {
+  const blocks = content.plan.blocks.map(block => {
+    if (block.type === 'foundation') return { ...block, clientNote: READING_FOUNDATION_NOTE };
+    if (block.type === 'deload') return { ...block, sessions: block.sessions.map(session => ({ ...session, rows: [] })) };
+    return block.type === 'hypertrophy' ? withoutSegments({ ...block, calibrationWeek: true }) : block;
+  });
+  return {
+    ...content,
+    header: { ...content.header, focus: READING_FOCUS, personalNote: READING_NOTE },
+    plan: { blocks },
+    nutritionNotes: READING_NUTRITION,
+    lifestyleNotes: READING_LIFESTYLE,
+  };
+}
+
 function twoVersions(client: SeedClient, publishedAt: Date, content: ProgramContent): Program {
   const [first, ...rest] = content.plan.blocks;
   const raised: ProgramContent = {
@@ -224,6 +262,9 @@ export function programForSeed(seed: ProgramSeed, client: SeedClient, library: r
   const publishedAt = client.dayOne ?? new Date();
   if (seed === 'draft') {
     return programOf(client, [{ number: 1, state: 'draft', publishedAt: null, whatChanged: '', content }]);
+  }
+  if (seed === 'draft-reading') {
+    return programOf(client, [{ number: 1, state: 'draft', publishedAt: null, whatChanged: '', content: withReadingTexts(content) }]);
   }
   if (seed === 'published') {
     return programOf(client, [{ number: 1, state: 'published', publishedAt, whatChanged: '', content: withWeeklyTargets(content) }]);

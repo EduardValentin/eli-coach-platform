@@ -1,3 +1,4 @@
+import { BlockFilling } from "./block-filling";
 import type {
   ClientCoaching,
   ClientCoachingFacts,
@@ -70,7 +71,7 @@ export type PublishedPlan = {
   versionNumber: number;
   publishedAt: Date;
   dayOne: Date;
-  blocks: { id: string; type: BlockType; weeks: number }[];
+  blocks: { id: string; type: BlockType; weeks: number; written: boolean }[];
 };
 
 type DraftSaving =
@@ -159,11 +160,12 @@ export class Program {
     return this.draftVersion()?.draftReading() ?? null;
   }
 
+  publishedContent(): ProgramContent | null {
+    return this.publishedSnapshot()?.content ?? null;
+  }
+
   publishedPlan(): PublishedPlan | null {
-    const published = this.versions
-      .map((version) => version.toSnapshot())
-      .filter((version) => version.status === "published")
-      .at(-1);
+    const published = this.publishedSnapshot();
     const { dayOne } = this.fields;
 
     if (!published?.publishedAt || !dayOne) {
@@ -174,12 +176,20 @@ export class Program {
       versionNumber: published.number,
       publishedAt: published.publishedAt,
       dayOne,
-      blocks: published.content.plan.blocks.map(({ id, type, weeks }) => ({
-        id,
-        type,
-        weeks,
+      blocks: published.content.plan.blocks.map((block) => ({
+        id: block.id,
+        type: block.type,
+        weeks: block.weeks,
+        written: BlockFilling.isWritten(block),
       })),
     };
+  }
+
+  private publishedSnapshot(): ProgramVersionSnapshot | undefined {
+    return this.versions
+      .map((version) => version.toSnapshot())
+      .filter((version) => version.status === "published")
+      .at(-1);
   }
 
   draftUsage(coachAccountId: string): VersionExerciseUsage | null {

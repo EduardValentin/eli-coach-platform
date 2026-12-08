@@ -1,17 +1,19 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { addDays } from 'date-fns';
-import { MemoryRouter } from 'react-router';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { flushSync } from 'react-dom';
+import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { currentBlockOf, seededProgramView } from '../../../test/programFixtures';
 import type { Exercise } from '../../context/TrainingContext';
 import type { Block, ProgramVersion, Weekday } from '../../domain/program';
+import { archivedItem } from '../../domain/libraryLifecycle';
 import { cardioPreset } from '../../domain/programCardio';
 import { SAMPLE_EXERCISES } from '../../services/exerciseSamples';
 import { ProgramViewer } from './ProgramViewer';
 import { ClientProgramView } from '../client-portal/ClientProgramView';
 import { dailyStepsText, type ProgramView } from './programView';
-import { useLocalWeekSelection } from './weekSelection';
+import { useLocalWeekSelection, useUrlWeekSelection, type WeekSelection } from './weekSelection';
 
 const DAY_ONE = new Date(2026, 8, 16);
 const TODAY = new Date(2026, 8, 22);
@@ -46,12 +48,21 @@ function withFirstBlock(view: ProgramView, edit: (block: Block) => Block): Progr
   return { ...view, version };
 }
 
+function withLastBlock(view: ProgramView, edit: (block: Block) => Block): ProgramView {
+  const blocks = view.version.content.plan.blocks;
+  const version: ProgramVersion = { ...view.version, content: { ...view.version.content, plan: { blocks: [...blocks.slice(0, -1), edit(blocks[blocks.length - 1])] } } };
+  return { ...view, version };
+}
+
+function withLastBlockUnwritten(view: ProgramView): ProgramView {
+  return withLastBlock(view, block => ({ ...block, sessions: block.sessions.map(session => ({ ...session, rows: [] })) }));
+}
+
 function restingOn(view: ProgramView, weekdays: readonly Weekday[]): ProgramView {
   return withFirstBlock(view, block => ({ ...block, calendar: { ...block.calendar, ...Object.fromEntries(weekdays.map(weekday => [weekday, { kind: 'rest' }])) } }));
 }
 
-function Viewer({ view }: { view: ProgramView }) {
-  const selection = useLocalWeekSelection();
+function SelectedWeekViewer({ view, selection }: { view: ProgramView; selection: WeekSelection }) {
   return (
     <ProgramViewer
       view={view}
@@ -63,6 +74,34 @@ function Viewer({ view }: { view: ProgramView }) {
       versionAction={version => <a href={`/document/${version.number}`}>{`Download PDF, version ${version.number}`}</a>}
       unwrittenDescription={block => `${block.name} is not written.`}
     />
+  );
+}
+
+function Viewer({ view }: { view: ProgramView }) {
+  return <SelectedWeekViewer view={view} selection={useLocalWeekSelection()} />;
+}
+
+function AddressViewer({ view }: { view: ProgramView }) {
+  return <SelectedWeekViewer view={view} selection={useUrlWeekSelection()} />;
+}
+
+// Node's Request rejects jsdom's AbortSignal; these routes load nothing, so their navigations need no signal.
+class RequestWithoutSignal extends Request {
+  constructor(input: RequestInfo | URL, init?: RequestInit) {
+    super(input, { ...init, signal: undefined });
+  }
+}
+
+function renderViewerAtAddress(view: ProgramView, address: string) {
+  const router = createMemoryRouter([{ path: '/', element: <AddressViewer view={view} /> }], { initialEntries: [address] });
+  // What `RouterProvider` from 'react-router/dom' renders; vitest loads that entry against a second copy of react-router.
+  return render(
+    <RouterProvider
+      router={router}
+      flushSync={update => {
+        flushSync(update);
+      }}
+    />,
   );
 }
 
@@ -251,6 +290,133 @@ describe('ProgramViewer week', () => {
     expect(screen.getAllByRole('tab').every(tab => !tab.hasAttribute('aria-current'))).toBe(true);
     await user.click(screen.getByRole('button', { name: 'This week' }));
     expect(screen.getByRole('heading', { level: 2, name: /^Week 1 of 11/ })).toBeInTheDocument();
+  });
+
+  describe('keeps keyboard focus when the week changes', () => {
+    const LAST_WEEK = 11;
+
+    function weekHeading(week: number) {
+      return screen.getByRole('heading', { level: 2, name: new RegExp(`^Week ${week} of ${LAST_WEEK}`) });
+    }
+
+    it('stays on the arrow between two written weeks', async () => {
+      // arrange
+      const user = userEvent.setup();
+      renderViewer(viewAt(TODAY));
+      const next = screen.getByRole('button', { name: 'Next week' });
+      next.focus();
+
+      // act
+      await user.keyboard('{Enter}');
+
+      // assert
+      expect(weekHeading(2)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Next week' })).toHaveFocus();
+    });
+
+    it('moves to the week heading when the next week is in a block that is not written', async () => {
+      // arrange
+      const user = userEvent.setup();
+      renderViewer(withLastBlockUnwritten(viewAt(addDays(TODAY, 63))));
+      expect(weekHeading(10)).toBeInTheDocument();
+
+      // act
+      await user.click(screen.getByRole('button', { name: 'Next week' }));
+
+      // assert
+      expect(weekHeading(LAST_WEEK)).toHaveFocus();
+      expect(screen.getByRole('button', { name: 'Next week' })).toBeDisabled();
+    });
+
+    it('moves to the week heading when leaving a block that is not written', async () => {
+      // arrange
+      const user = userEvent.setup();
+      renderViewer(withLastBlockUnwritten(viewAt(addDays(TODAY, 70))));
+      expect(weekHeading(LAST_WEEK)).toBeInTheDocument();
+      screen.getByRole('button', { name: 'Previous week' }).focus();
+
+      // act
+      await user.keyboard('{Enter}');
+
+      // assert
+      expect(weekHeading(10)).toHaveFocus();
+    });
+
+    it('moves to the week heading when Previous week turns off at week 1', async () => {
+      // arrange
+      const user = userEvent.setup();
+      renderViewer(viewAt(TODAY));
+      await user.click(screen.getByRole('button', { name: 'Next week' }));
+
+      // act
+      await user.click(screen.getByRole('button', { name: 'Previous week' }));
+
+      // assert
+      expect(weekHeading(1)).toHaveFocus();
+      expect(screen.getByRole('button', { name: 'Previous week' })).toBeDisabled();
+    });
+
+    it('moves to the week heading when Next week turns off at the last week of a written plan', async () => {
+      // arrange
+      const user = userEvent.setup();
+      renderViewer(viewAt(addDays(TODAY, 63)));
+      expect(weekHeading(10)).toBeInTheDocument();
+
+      // act
+      await user.click(screen.getByRole('button', { name: 'Next week' }));
+
+      // assert
+      expect(weekHeading(LAST_WEEK)).toHaveFocus();
+      expect(screen.getByRole('button', { name: 'Next week' })).toBeDisabled();
+    });
+
+    describe('when the week is kept in the address', () => {
+      const NodeRequest = globalThis.Request;
+      beforeAll(() => vi.stubGlobal('Request', RequestWithoutSignal));
+      afterAll(() => vi.stubGlobal('Request', NodeRequest));
+
+      it('stays on the arrow between two written weeks', async () => {
+        // arrange
+        const user = userEvent.setup();
+        renderViewerAtAddress(viewAt(TODAY), '/');
+        screen.getByRole('button', { name: 'Next week' }).focus();
+
+        // act
+        await user.keyboard('{Enter}');
+
+        // assert
+        expect(weekHeading(2)).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Next week' })).toHaveFocus();
+      });
+
+      it('moves to the week heading when the next week is in a block that is not written', async () => {
+        // arrange
+        const user = userEvent.setup();
+        renderViewerAtAddress(withLastBlockUnwritten(viewAt(addDays(TODAY, 63))), '/');
+        expect(weekHeading(10)).toBeInTheDocument();
+        screen.getByRole('button', { name: 'Next week' }).focus();
+
+        // act
+        await user.keyboard('{Enter}');
+
+        // assert
+        expect(weekHeading(LAST_WEEK)).toHaveFocus();
+      });
+
+      it('moves to the week heading when Previous week turns off at week 1', async () => {
+        // arrange
+        const user = userEvent.setup();
+        renderViewerAtAddress(viewAt(TODAY), '/?week=2');
+        expect(weekHeading(2)).toBeInTheDocument();
+
+        // act
+        await user.click(screen.getByRole('button', { name: 'Previous week' }));
+
+        // assert
+        expect(weekHeading(1)).toHaveFocus();
+        expect(screen.getByRole('button', { name: 'Previous week' })).toBeDisabled();
+      });
+    });
   });
 
   it('names a one-week block without a week of block', () => {
@@ -550,6 +716,30 @@ describe('ProgramViewer day', () => {
     expect(panel).not.toHaveTextContent('None');
   });
 
+  it('shows a cardio day with no segment as its header alone, with no content band', async () => {
+    // arrange
+    const user = userEvent.setup();
+    const view = withFirstBlock(viewAt(SESSION_DAY), block => {
+      const replaced = block.cardioSessions[0];
+      const empty = { ...cardioPreset('hiit', SAMPLE_EXERCISES), id: replaced.id, originId: replaced.originId, segments: [] };
+      return { ...block, cardioSessions: block.cardioSessions.map(cardio => (cardio.id === replaced.id ? empty : cardio)) };
+    });
+    renderViewer(view);
+    const cardioTab = screen.getAllByRole('tab').find(tab => /, Intervals$/.test(tab.textContent ?? ''));
+    if (!cardioTab) throw new Error('no intervals day');
+
+    // act
+    await user.click(cardioTab);
+
+    // assert
+    const panel = screen.getByRole('tabpanel');
+    expect(within(panel).getByRole('heading', { level: 3, name: 'Intervals' })).toBeInTheDocument();
+    expect(within(panel).queryByRole('article')).not.toBeInTheDocument();
+    expect(within(panel).queryByRole('table')).not.toBeInTheDocument();
+    expect(within(panel).queryByRole('list')).not.toBeInTheDocument();
+    expect(panel).not.toHaveTextContent(/\d+ min/);
+  });
+
   it('opens the meaning of each effort on a cardio day from one closed question under the title', async () => {
     // arrange
     const user = userEvent.setup();
@@ -670,6 +860,43 @@ describe('ProgramViewer day', () => {
     const panel = screen.getByRole('tabpanel');
     expect(within(panel).getByText('Week 1 — finding your weights.').tagName).toBe('STRONG');
     expect(within(panel).getAllByText(/finding your weights/)).toHaveLength(1);
+  });
+});
+
+describe('ClientProgramView with an archived exercise', () => {
+  function withArchived(exerciseIds: readonly string[]): Exercise[] {
+    return SAMPLE_EXERCISES.map(exercise => (exerciseIds.includes(exercise.id) ? archivedItem(exercise, SESSION_DAY) : exercise));
+  }
+
+  it('reads the name marked archived, lists an archived swap and opens each detail marked archived with no footer', async () => {
+    // arrange
+    const user = userEvent.setup();
+    const row = currentBlockOf(viewAt(SESSION_DAY)).sessions[0].rows[0];
+    const [archivedSwap] = row.substitutions;
+    const view = viewAt(SESSION_DAY, withArchived([row.exerciseId, archivedSwap]));
+    const name = view.exercisesById.get(row.exerciseId)?.name ?? '';
+    const swapName = view.exercisesById.get(archivedSwap)?.name ?? '';
+    render(
+      <MemoryRouter>
+        <ClientViewer view={view} />
+      </MemoryRouter>,
+    );
+
+    // act
+    await user.click(screen.getByRole('button', { name: `${row.substitutions.length} swaps for ${name}` }));
+    const swaps = screen.getByRole('list', { name: `Swaps for ${name}` });
+    await user.click(within(swaps).getByRole('button', { name: new RegExp(`^${swapName}.*archived`) }));
+
+    // assert
+    const swapDetail = screen.getByRole('dialog', { name: swapName });
+    expect(within(swapDetail).getByText('archived')).toBeInTheDocument();
+    expect(within(swapDetail).queryByRole('link')).not.toBeInTheDocument();
+    await user.click(within(swapDetail).getByRole('button', { name: `Back to ${name}` }));
+    const detail = screen.getByRole('dialog', { name });
+    expect(within(detail).getByRole('heading', { level: 2, name })).toHaveAccessibleDescription('archived');
+    expect(within(detail).queryByRole('link')).not.toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('button', { name, description: /^archived/ })).toBeInTheDocument();
   });
 });
 

@@ -62,6 +62,8 @@ export {
   MAX_SUBSTITUTIONS,
   SINGLE_UNIT_SLOTS,
   type Block,
+  type CardioIntensity,
+  type CardioSegment,
   type CardioSession,
   type CoolDownItem,
   type ExerciseRow,
@@ -71,6 +73,7 @@ export {
   type WarmUpItem,
 } from "./program-content";
 export { type ProgramIdsPort } from "./program-ids-port";
+export { templateText, type TemplateKey } from "./program-templates";
 export { type ProgramIncidentsPort } from "./program-incidents-port";
 export {
   type ProgramSetupProblems,
@@ -120,7 +123,11 @@ export {
   SaveProgramDraftUseCase,
   type SaveProgramDraftResult,
 } from "./save-program-draft-use-case";
-export { SessionEditing, type Placement } from "./session-editing";
+export {
+  SessionEditing,
+  type Placement,
+  type SlotUnit,
+} from "./session-editing";
 export { SessionTiming } from "./session-timing";
 export { SplitTemplate, type SlotPlan } from "./split-template";
 export {
@@ -137,6 +144,7 @@ export {
   BLOCK_TYPES,
   CLIENT_LEVELS,
   DAILY_STEP_TARGETS,
+  LAST_SET_TECHNIQUE_LABELS,
   LAST_SET_TECHNIQUES,
   PROGRAM_LANGUAGES,
   ROW_FIELDS,

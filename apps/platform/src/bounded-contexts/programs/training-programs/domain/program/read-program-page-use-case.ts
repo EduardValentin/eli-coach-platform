@@ -5,11 +5,14 @@ import type {
   ClientIdentityPort,
 } from "./client-identity-port";
 import type { CoachingEndedPort } from "./coaching-ended-port";
+import type { LibraryExercise } from "./library-exercise";
+import type { LibraryExercisesPort } from "./library-exercises-port";
 import type { PublishedPlan } from "./program";
+import type { ProgramContent } from "./program-content";
 import type { ProgramStorePort } from "./program-store-port";
-import type { Weekday } from "./vocabulary";
+import type { ClientLevel, ProgramLanguage, Weekday } from "./vocabulary";
 
-type ReadProgramPageCommand = { clientId: string };
+type ReadProgramPageCommand = { clientId: string; coachAccountId: string };
 
 export type ProgramPageReading =
   | { status: "unknown-client" | "no-program" }
@@ -22,7 +25,12 @@ export type ProgramPageReading =
   | {
       status: "published";
       client: ClientIdentity;
+      coachingEnded: boolean;
       plan: PublishedPlan;
+      content: ProgramContent;
+      level: ClientLevel;
+      language: ProgramLanguage;
+      libraryExercises: LibraryExercise[];
       checkInWeekday: Weekday | null;
       now: Date;
     };
@@ -32,6 +40,7 @@ type ReadProgramPageUseCaseOptions = {
   coachingEndedPort: CoachingEndedPort;
   programStorePort: Pick<ProgramStorePort, "findByClientId">;
   checkInWeekdayPort: CheckInWeekdayPort;
+  libraryExercisesPort: LibraryExercisesPort;
   clockPort: ClockPort;
 };
 
@@ -40,12 +49,14 @@ export class ReadProgramPageUseCase {
 
   async execute({
     clientId,
+    coachAccountId,
   }: ReadProgramPageCommand): Promise<ProgramPageReading> {
     const {
       clientIdentityPort,
       coachingEndedPort,
       programStorePort,
       checkInWeekdayPort,
+      libraryExercisesPort,
       clockPort,
     } = this.options;
     const client = await clientIdentityPort.find(clientId);
@@ -56,12 +67,18 @@ export class ReadProgramPageUseCase {
 
     const program = await programStorePort.findByClientId(clientId);
     const plan = program?.publishedPlan();
+    const content = program?.publishedContent();
 
-    if (plan) {
+    if (program && plan && content) {
       return {
         status: "published",
         client,
+        coachingEnded: await coachingEndedPort.hasEnded(clientId),
         plan,
+        content,
+        level: program.level,
+        language: program.language,
+        libraryExercises: await libraryExercisesPort.listFor(coachAccountId),
         checkInWeekday: await checkInWeekdayPort.preferredWeekdayOf(clientId),
         now: clockPort.now(),
       };

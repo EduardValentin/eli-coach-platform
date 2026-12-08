@@ -92,6 +92,7 @@ export function composeTrainingProgramsFeature(
       readProgramPageUseCase: new ReadProgramPageUseCase({
         ...programReads,
         ...planReads,
+        libraryExercisesPort: exerciseLibrary.libraryExercisesPort,
       }),
       readProgramSetupUseCase: new ReadProgramSetupUseCase(programReads),
       startProgramUseCase: new StartProgramUseCase({

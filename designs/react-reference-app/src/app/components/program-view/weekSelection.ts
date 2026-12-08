@@ -36,7 +36,7 @@ export function useUrlWeekSelection(): WeekSelection {
     const params = new URLSearchParams(searchParams);
     withParam(params, WEEK_PARAM, next.week === null ? null : String(next.week));
     withParam(params, DAY_PARAM, next.day);
-    setSearchParams(params, { replace: true });
+    setSearchParams(params, { replace: true, flushSync: true });
   }
 
   return { ...choice, choose };

@@ -32,9 +32,13 @@ import {
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
 import { blockEditing } from "./builder-editing";
-import { DayFace, dayCellVariants, KIND_ICON } from "./day-cell";
+import {
+  DayFace,
+  dayCellVariants,
+  KIND_ICON,
+} from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/day-cell";
 import { useDestructiveConfirm } from "./destructive-confirm";
-import { useContainerWidthRem } from "./use-container-width-rem";
+import { useContainerWidthRem } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/use-container-width-rem";
 import {
   dayLengthOf,
   dayPlanName,
@@ -42,8 +46,8 @@ import {
   weekdayAbbreviation,
   type WeekDay,
   type WeekTiming,
-} from "./week-view";
-import { WeekRailTabs } from "./week-rail";
+} from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/week-view";
+import { WeekRailTabs } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/week-rail";
 
 type WeekDaysProps = {
   block: Block;

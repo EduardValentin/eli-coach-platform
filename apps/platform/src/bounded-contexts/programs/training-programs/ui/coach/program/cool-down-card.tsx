@@ -15,7 +15,7 @@ import { ExerciseItemList } from "./exercise-item-list";
 import { IconActionButton } from "./icon-action-button";
 import { LIBRARY_TARGET_CLASS, useIsLibraryTarget } from "./library-target";
 import { CountField } from "./row-text-field";
-import { coolDownExerciseDetail } from "./session-exercise-details";
+import { coolDownExerciseDetail } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/session-exercise-details";
 import { DropZone, LIBRARY_EXERCISE, type DraggedItem } from "./session-dnd";
 
 type CoolDownCardProps = {

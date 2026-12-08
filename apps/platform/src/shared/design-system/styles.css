@@ -46,6 +46,10 @@
   --container-content: 70rem;
   --container-portal: 80rem;
   --container-stage: 90rem;
+  --container-measure: 68ch;
+
+  /* What a heading the page scrolls to keeps clear of the phone top bar; the desktop shell has none. */
+  --portal-top-bar-clearance: calc(env(safe-area-inset-top) + 4.5rem);
 
   --size-control-xs: 2rem;
   --size-control-sm: 2.5rem;
@@ -213,6 +217,7 @@
   --color-training-deload: #616161;
   --color-training-deload-soft: rgba(97, 97, 97, 0.1);
   --color-check-in-marker: #853b1d;
+  --color-set-warm-up: #57483b;
 
   --color-cycle-menstrual: #c13852;
   --color-cycle-follicular: #4a90e2;
@@ -239,6 +244,12 @@
   --color-overlay-medium: rgba(0, 0, 0, 0.32);
   --color-overlay-soft: rgba(0, 0, 0, 0.14);
   --color-overlay-modal: rgba(0, 0, 0, 0.5);
+}
+
+@media (width >= 64rem) {
+  :root {
+    --portal-top-bar-clearance: 0px;
+  }
 }
 
 @theme inline {
@@ -317,6 +328,9 @@
   --container-content: var(--container-content);
   --container-portal: var(--container-portal);
   --container-stage: var(--container-stage);
+  --container-measure: var(--container-measure);
+  /* Below this width the week rail's seven touching cells wrap into rows of four. A container query needs the literal width. */
+  --container-rail-wrap: 19rem;
 
   --size-control-xs: var(--size-control-xs);
   --size-control-sm: var(--size-control-sm);
@@ -479,6 +493,7 @@
   --color-training-deload: var(--color-training-deload);
   --color-training-deload-soft: var(--color-training-deload-soft);
   --color-check-in-marker: var(--color-check-in-marker);
+  --color-set-warm-up: var(--color-set-warm-up);
 
   --color-cycle-menstrual: var(--color-cycle-menstrual);
   --color-cycle-follicular: var(--color-cycle-follicular);
