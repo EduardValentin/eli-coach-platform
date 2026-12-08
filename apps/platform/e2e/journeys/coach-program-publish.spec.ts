@@ -20,6 +20,8 @@ const SESSIONS_WITHOUT_EXERCISES =
 const EMPTY_CARDIO_DAY =
   "Foundation block 1 has an empty cardio day before the next check-in form";
 const FIRST_BLOCK = "Block 1 · Foundation";
+const SECOND_BLOCK = "Block 2 · Hypertrophy";
+const UNDER_TWICE_WARNING = "Quadriceps is trained on fewer than 2 days";
 
 const FIRST_BLOCK_SESSIONS = [
   { name: "Full Body A", mainLift: "Back squat" },
@@ -55,6 +57,23 @@ async function giveEverySessionOfFirstBlockAnExercise({
     await libraryPanel.add(mainLift);
     await sessionCard.expectCardLabels([`A ${mainLift}`]);
   }
+  await programBuilder.expectSaved();
+}
+
+/** Block 2 trains the quadriceps in one session only, which is worth a look and refuses nothing. */
+async function trainQuadricepsOnOneDayOfSecondBlock({
+  libraryPanel,
+  programBuilder,
+  sessionCard,
+}: BuilderSteps): Promise<void> {
+  const { name, mainLift } = FIRST_BLOCK_SESSIONS[0];
+
+  await programBuilder.openBlockFromSections(2, "Hypertrophy");
+  await programBuilder.openStrengthDay(name);
+  await sessionCard.openLibraryFor("A · Main lift");
+  await libraryPanel.add(mainLift);
+  await sessionCard.expectCardLabels([`A ${mainLift}`]);
+  await programBuilder.closeExerciseLibrary();
   await programBuilder.expectSaved();
 }
 
@@ -161,6 +180,22 @@ test(
     await programBuilder.expectOpenFor(client.fullName, client.clientId);
     await setTallDesktopViewport(page);
 
+    // assert
+    await programBuilder.expectDraftCount(
+      "2 problems to fix before publishing",
+    );
+
+    // act
+    await programBuilder.openDraftReview("2 problems to fix before publishing");
+
+    // assert
+    await programBuilder.expectDraftReviewRefusals([
+      SESSIONS_WITHOUT_EXERCISES,
+      EMPTY_CARDIO_DAY,
+    ]);
+
+    // act
+    await page.keyboard.press("Escape");
     // act
     await programBuilder.openPublishDialog();
 
@@ -188,13 +223,35 @@ test(
     // act
     await programBuilder.followPublishRefusal(EMPTY_CARDIO_DAY, FIRST_BLOCK);
     await turnCardioDaysIntoRestDays(programBuilder);
+    await trainQuadricepsOnOneDayOfSecondBlock({
+      libraryPanel,
+      programBuilder,
+      sessionCard,
+    });
+    await programBuilder.openBlockFromSections(1, "Foundation");
+
+    // assert
+    await programBuilder.expectDraftCount("1 thing worth a look");
+
+    // act
+    await programBuilder.openDraftReview("1 thing worth a look");
+
+    // assert
+    await programBuilder.expectDraftReviewWarnings([UNDER_TWICE_WARNING]);
+
+    // act
+    await programBuilder.followDraftReviewWarning(
+      UNDER_TWICE_WARNING,
+      SECOND_BLOCK,
+    );
     await programBuilder.openPublishDialog();
 
     // assert
-    await programBuilder.expectNothingRefusingPublish();
+    await programBuilder.expectPublishWarnings([UNDER_TWICE_WARNING]);
+    await programBuilder.expectNothingRefusingPublish("Publish anyway");
 
     // act
-    await programBuilder.publish();
+    await programBuilder.publish("Publish anyway");
 
     // assert
     await programPage.expectPublishedToast(1);
