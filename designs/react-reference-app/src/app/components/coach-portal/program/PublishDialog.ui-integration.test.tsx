@@ -61,6 +61,12 @@ async function openPublish(user: User) {
   await user.click(screen.getByRole('button', { name: 'Publish' }));
 }
 
+async function setSecondBlockToStrength(user: User) {
+  await user.click(within(rail()).getByRole('button', { name: /^2 Hypertrophy/ }));
+  await choose(user, screen.getByRole('combobox', { name: 'Block type' }), 'Strength');
+  await user.click(screen.getByRole('button', { name: 'Publish' }));
+}
+
 async function emptyFirstBlock(user: User) {
   await user.click(within(rail()).getByRole('button', { name: /^1 Foundation/ }));
   await choose(user, screen.getByRole('combobox', { name: 'Split' }), 'Upper / Lower');
@@ -321,6 +327,33 @@ describe('PublishDialog at the scope of publishing version 1', () => {
 
     // assert
     await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toHaveFocus());
+  });
+
+  it('draws a warning that opens a place as one button named by its message, with an arrow', async () => {
+    // arrange
+    const user = renderAtScope();
+    await setSecondBlockToStrength(user);
+
+    // act
+    const list = within(publishDialog()).getByRole('region', { name: 'Worth a look' });
+    const row = within(list).getAllByRole('button', { name: /is trained on fewer than 2 days$/ })[0]!;
+
+    // assert
+    expect(row.closest('li')!.querySelector('[data-parity$="-arrow"]')).not.toBeNull();
+  });
+
+  it('draws a warning that opens no place as plain text without an arrow', async () => {
+    // arrange
+    const user = renderAtScope();
+    await setSecondBlockToStrength(user);
+
+    // act
+    const list = within(publishDialog()).getByRole('region', { name: 'Worth a look' });
+    const message = within(list).getByText('Strength for a client whose level is beginner');
+
+    // assert
+    expect(within(list).queryByRole('button', { name: /^Strength for a client/ })).not.toBeInTheDocument();
+    expect(message.closest('li')!.querySelector('[data-parity$="-arrow"]')).toBeNull();
   });
 
   it('asks only to confirm when nothing refuses, listing what is worth a look', async () => {

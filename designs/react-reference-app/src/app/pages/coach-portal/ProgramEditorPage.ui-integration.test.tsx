@@ -253,6 +253,25 @@ describe('ProgramEditorPage', () => {
     expect(screen.queryByRole('dialog', { name: 'Publish version 1' })).not.toBeInTheDocument();
   });
 
+  it('draws each reviewed warning as a row: a button with an arrow where it opens a place, plain text where it does not', async () => {
+    // arrange
+    const user = renderProgramEditor('&pseed=draft&jstage=approved');
+    await user.click(within(rail()).getByRole('button', { name: /^2 Hypertrophy/ }));
+    await user.click(screen.getByRole('combobox', { name: 'Block type' }));
+    await user.click(screen.getByRole('option', { name: 'Strength' }));
+    await user.click(screen.getByRole('button', { name: /^\d+ things? worth a look$/ }));
+
+    // act
+    const list = within(within(screen.getByRole('dialog', { name: 'Review the draft' })).getByRole('region', { name: 'Worth a look' })).getByRole('list');
+
+    // assert
+    const opens = within(list).getAllByRole('button', { name: /is trained on fewer than 2 days$/ })[0]!;
+    expect(opens.closest('li')!.querySelector('[data-parity$="-arrow"]')).not.toBeNull();
+    const plain = within(list).getByText('Strength for a client whose level is beginner');
+    expect(within(list).queryByRole('button', { name: /^Strength for a client/ })).not.toBeInTheDocument();
+    expect(plain.closest('li')!.querySelector('[data-parity$="-arrow"]')).toBeNull();
+  });
+
   it('opens the block a reviewed warning concerns', async () => {
     // arrange
     const user = renderProgramEditor('&pseed=draft&jstage=approved');
