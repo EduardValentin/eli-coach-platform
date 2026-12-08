@@ -102,6 +102,21 @@ describe("PublicMyMethod", () => {
     expect(figure.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
   });
 
+  it("names the graph figure by its heading and describes it by its summary", () => {
+    // arrange
+    // act
+    renderMyMethod();
+
+    // assert
+    const figure = screen.getByRole("figure", {
+      name: "Less guesswork, more progress.",
+    });
+
+    expect(figure).toHaveAccessibleDescription(
+      expect.stringMatching(/^A line graph comparing two progress curves/),
+    );
+  });
+
   it("uses reduced-motion preference without removing the graph content", () => {
     // arrange
     // act

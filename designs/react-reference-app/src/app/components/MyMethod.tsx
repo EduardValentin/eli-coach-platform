@@ -143,7 +143,7 @@ export function MyMethod() {
                 >
                   <span
                     aria-hidden="true"
-                    className="flex items-center justify-center w-6 h-6 rounded-full bg-brand/10 text-brand text-xs font-bold shrink-0 mt-0.5 tabular-nums"
+                    className="flex items-center justify-center w-6 h-6 rounded-full bg-brand-soft text-brand text-xs font-bold shrink-0 mt-0.5 tabular-nums"
                   >
                     {i + 1}
                   </span>

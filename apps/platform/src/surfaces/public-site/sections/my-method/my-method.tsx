@@ -5,7 +5,7 @@ import {
   publicSectionRevealViewport,
 } from "~/shared/design-system/motion";
 import { motion } from "motion/react";
-import { useState } from "react";
+import { useId, useState } from "react";
 
 const MY_METHOD_PILLARS = [
   "You’ll learn how your body works, so your training makes sense.",
@@ -20,10 +20,14 @@ function ProgressGraph() {
   const [hasEnteredViewport, setHasEnteredViewport] = useState(false);
   const prefersReducedMotion = useClientReducedMotionPreference();
   const isGraphRevealed = hasEnteredViewport || prefersReducedMotion;
+  const headingId = useId();
+  const summaryId = useId();
 
   return (
     <motion.figure
       animate={prefersReducedMotion ? { opacity: 1, y: 0 } : undefined}
+      aria-describedby={summaryId}
+      aria-labelledby={headingId}
       className="rounded-panel border bg-surface-base p-6 shadow-xl motion-reduce:transform-none md:p-8"
       initial={prefersReducedMotion ? false : { opacity: 0, y: 24 }}
       onViewportEnter={() => setHasEnteredViewport(true)}
@@ -32,10 +36,13 @@ function ProgressGraph() {
       whileInView={prefersReducedMotion ? undefined : { opacity: 1, y: 0 }}
     >
       <figcaption className="mb-5">
-        <h3 className="font-heading text-public-my-method-figure-heading font-medium text-text-primary">
+        <h3
+          className="font-heading text-public-my-method-figure-heading font-medium text-text-primary"
+          id={headingId}
+        >
           Less guesswork, more progress.
         </h3>
-        <p className="sr-only">
+        <p className="sr-only" id={summaryId}>
           A line graph comparing two progress curves over six months. The solid
           brand-colored curve labeled &quot;With your coach&quot; climbs steeper
           and reaches a higher point than the dashed gray curve labeled &quot;On
