@@ -151,7 +151,9 @@ function useWeekLayout(): {
 }
 
 function openableSessionId(day: WeekDay): string | null {
-  return day.plan.kind === "session" ? day.plan.session.id : null;
+  if (day.plan.kind === "session") return day.plan.session.id;
+
+  return day.plan.kind === "cardio" ? day.plan.cardio.id : null;
 }
 
 type DayCardProps = {
@@ -160,7 +162,7 @@ type DayCardProps = {
   onOpenSession: (sessionId: string) => void;
 };
 
-/** The weekday and the options share the card's top line; the face below is the one open control of a strength day, and its pointer area covers the card. */
+/** The weekday and the options share the card's top line; the face below is the one open control of a session or cardio day, and its pointer area covers the card. */
 function DayCard({ day, menu, onOpenSession }: DayCardProps) {
   const sessionId = openableSessionId(day);
 

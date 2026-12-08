@@ -262,7 +262,7 @@ test(
     await programBuilder.closeExerciseLibrary();
 
     // assert
-    await programBuilder.expectOnlyDayMenusAndStrengthFacesInTheWeek(3);
+    await programBuilder.expectOnlyDayMenusAndSessionFacesInTheWeek(5);
     await expectLayoutFits(page);
 
     // act
@@ -283,6 +283,12 @@ test(
 
     // act
     await programBuilder.chooseDayTab("Tuesday");
+
+    // assert
+    await programBuilder.expectOpenSessionOffered();
+
+    // act
+    await programBuilder.chooseDayTab("Sunday");
 
     // assert
     await programBuilder.expectNoOpenSessionOffered();

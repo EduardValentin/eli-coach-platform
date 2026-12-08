@@ -322,7 +322,7 @@ describe('empty-cardio-day', () => {
     const lines = [blockingMessage(finding), blockingSecondLine(finding)];
 
     // assert
-    expect(lines).toEqual(['Foundation block 1 has an empty cardio day before the next check-in form', 'Make that day a session or a rest day.']);
+    expect(lines).toEqual(['Foundation block 1 has an empty cardio day before the next check-in form', 'Build that cardio day, or make it a session or a rest day.']);
   });
 });
 

@@ -60,13 +60,33 @@ export type Session = {
 
 export type CardioIntensity = "easy" | "moderate" | "hard";
 
-export type CardioSegment = {
+export type SteadySegment = {
   id: string;
   kind: "steady";
   exerciseId: string;
   minutes: number;
   intensity: CardioIntensity;
 };
+
+/** Measured in seconds when `workSeconds` is set, otherwise in reps. */
+export type RoundsItem = {
+  id: string;
+  exerciseId: string;
+  workSeconds?: number;
+  reps?: number;
+};
+
+export type RoundsSegment = {
+  id: string;
+  kind: "rounds";
+  items: RoundsItem[];
+  easySeconds: number;
+  restBetweenRoundsSeconds: number;
+  rounds: number;
+  intensity: CardioIntensity;
+};
+
+export type CardioSegment = SteadySegment | RoundsSegment;
 
 export type CardioSession = {
   id: string;

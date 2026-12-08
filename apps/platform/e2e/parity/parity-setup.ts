@@ -60,7 +60,7 @@ type PrototypeExercise = {
   archivedAt?: string;
 };
 
-type ReadingSeed = {
+type PrototypeSeed = {
   library: PrototypeExercise[];
   content: ProgramContent;
   level: string;
@@ -73,7 +73,12 @@ type SetupRun = {
   coachAuthSubjectId: string | null;
 };
 
-type SeededClients = { builderClientId: string; readingClientId: string };
+type SeededClients = {
+  builderClientId: string;
+  readingClientId: string;
+  intervalsClientId: string;
+  noCardioClientId: string;
+};
 
 type ParityUrls = { real: string; prototype: string };
 
@@ -286,10 +291,11 @@ class CoachSession {
   }
 }
 
-async function readReadingSeed(
+async function readPrototypeSeed(
   browser: Browser,
   prototypeUrl: string,
-): Promise<ReadingSeed> {
+  seedName: string,
+): Promise<PrototypeSeed> {
   const page = await browser.newPage();
 
   try {
@@ -302,13 +308,13 @@ async function readReadingSeed(
     ) as typeof PROTOTYPE_MODULES;
 
     return await page.evaluate(
-      async ({ urls, equipment }) => {
+      async ({ urls, equipment, seedName }) => {
         const samples = await import(urls.programSamples);
         const exercises = await import(urls.exerciseSamples);
         const onboarding = await import(urls.programOnboarding);
         const library = exercises.exercisesForSeed("seeded");
         const program = samples.programForSeed(
-          "draft-reading",
+          seedName,
           {
             callId: "parity",
             dayOne: null,
@@ -317,14 +323,19 @@ async function readReadingSeed(
           library,
         );
 
+        const shown =
+          program.versions.find(
+            (version: { state: string }) => version.state === "published",
+          ) ?? program.versions[0];
+
         return {
           library,
-          content: program.versions[0].content,
+          content: shown.content,
           level: program.level,
           language: program.language,
         };
       },
-      { urls: modules, equipment: DEMO_CLIENT_EQUIPMENT },
+      { urls: modules, equipment: DEMO_CLIENT_EQUIPMENT, seedName },
     );
   } finally {
     await page.close();
@@ -488,7 +499,11 @@ function withLibraryIds(
         })),
         cardioSessions: block.cardioSessions.map((cardio) => ({
           ...cardio,
-          segments: cardio.segments.map(withId),
+          segments: cardio.segments.map((segment) =>
+            segment.kind === "steady"
+              ? withId(segment)
+              : { ...segment, items: segment.items.map(withId) },
+          ),
         })),
       })),
     },
@@ -546,15 +561,15 @@ function requireSaved(label: string, answer: ApiAnswer): unknown {
   return answer.body;
 }
 
-async function publishReadingDraft(
+async function publishSeedDraft(
   session: CoachSession,
   { clients, clientId }: { clients: ParityClients; clientId: string },
-  draft: { seed: ReadingSeed; library: SampleLibrary },
+  draft: { seed: PrototypeSeed; library: SampleLibrary },
 ): Promise<void> {
   const content = withLibraryIds(draft.seed.content, draft.library);
   const updatedAt = await clients.draftUpdatedAt(clientId);
   const saved = requireSaved(
-    "Saving the reading draft",
+    "Saving the seeded draft",
     await session.answered(async () =>
       answerOf(
         await session.requests.put(programDraftSavePath(clientId), {
@@ -570,7 +585,7 @@ async function publishReadingDraft(
   ) as { updatedAt: string };
 
   requireSaved(
-    "Publishing the reading draft",
+    "Publishing the seeded draft",
     await session.answered(async () =>
       answerOf(
         await session.requests.post(programPublicationPath(clientId), {
@@ -607,9 +622,18 @@ async function seed(
   const browser = await chromium.launch();
 
   try {
-    const readingSeed = await readReadingSeed(browser, urls.prototype);
+    const readingSeed = await readPrototypeSeed(
+      browser,
+      urls.prototype,
+      "draft-reading",
+    );
+    const intervalsSeed = await readPrototypeSeed(
+      browser,
+      urls.prototype,
+      "two-versions",
+    );
     log(
-      `read the prototype's draft-reading seed and ${readingSeed.library.length} sample exercises`,
+      `read the prototype's draft-reading and two-versions seeds and ${readingSeed.library.length} sample exercises`,
     );
     const coach = await provisionCoach(record, { clerk, pool });
     const session = await CoachSession.signIn(browser, {
@@ -617,30 +641,48 @@ async function seed(
       email: coach.email,
     });
     log("signed in as the coach");
+    const clients = new ParityClients(record, pool);
+    // Created while the library is empty, so each of its cardio sessions holds
+    // a steady segment naming no exercise.
+    const noCardioClientId = await clients.provisionApprovedDemoClient();
+    await session.createProgramFromPrefilledSetup(noCardioClientId);
+    log("created the no-cardio client's program before the library exists");
     const library = await SampleLibrary.create(readingSeed.library, {
       session,
       pool,
       coachAuthSubjectId: coach.authSubjectId,
     });
     log("created the sample exercise library");
-    const clients = new ParityClients(record, pool);
     const builderClientId = await clients.provisionApprovedDemoClient();
     await session.createProgramFromPrefilledSetup(builderClientId);
     const readingClientId = await clients.provisionApprovedDemoClient();
     await session.createProgramFromPrefilledSetup(readingClientId);
-    log("created both clients' programs from the prefilled setup");
-    await publishReadingDraft(
+    const intervalsClientId = await clients.provisionApprovedDemoClient();
+    await session.createProgramFromPrefilledSetup(intervalsClientId);
+    log("created the three clients' programs from the prefilled setup");
+    await publishSeedDraft(
       session,
       { clients, clientId: readingClientId },
       { seed: readingSeed, library },
     );
     log("saved and published the reading client's draft");
+    await publishSeedDraft(
+      session,
+      { clients, clientId: intervalsClientId },
+      { seed: intervalsSeed, library },
+    );
+    log("saved and published the intervals client's draft");
     const archived = exercisesArchivedAfterPublishing();
     await library.archiveNamed(archived, session);
     if (archived.length > 0) log(`archived ${archived.join(", ")}`);
     await session.saveStorageState(record.run.storageState);
 
-    return { builderClientId, readingClientId };
+    return {
+      builderClientId,
+      readingClientId,
+      intervalsClientId,
+      noCardioClientId,
+    };
   } finally {
     await browser.close();
   }

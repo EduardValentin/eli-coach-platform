@@ -56,6 +56,12 @@ const WARM_UP_OFFER: LibraryOffer = {
 };
 const COOL_DOWN_OFFER: LibraryOffer = { type: "stretching", patterns: [] };
 const SLOT_OFFER: LibraryOffer = { type: "resistance", patterns: [] };
+const CARDIO_OFFER: LibraryOffer = { type: "cardio", patterns: [] };
+const INTERVALS_OFFER: LibraryOffer = {
+  type: "cardio",
+  alsoTagged: "Conditioning",
+  patterns: [],
+};
 
 /** Which of her library exercises the builder's library panel offers, by type, filters and the target it adds to. */
 export class LibrarySelection {
@@ -70,6 +76,14 @@ export class LibrarySelection {
     target: LibraryTarget,
     { block, libraryExercises }: OfferSource,
   ): LibraryOffer | null {
+    if (target.kind === "cardio-exercise" || target.kind === "rounds-item") {
+      const cardioFound = block.cardioSessions.some(
+        (other) => other.id === target.sessionId,
+      );
+      if (!cardioFound) return null;
+
+      return target.kind === "rounds-item" ? INTERVALS_OFFER : CARDIO_OFFER;
+    }
     const session = block.sessions.find(
       (other) => other.id === target.sessionId,
     );
@@ -247,14 +261,21 @@ export class LibrarySelection {
     );
   }
 
+  /** What an offer lets through has one definition, so the panel answers through it while it is on the offer's type. */
+  static offerTakes(offer: LibraryOffer, exercise: LibraryExercise): boolean {
+    return (
+      exercise.type === offer.type ||
+      (offer.alsoTagged !== undefined &&
+        exercise.tags.includes(offer.alsoTagged))
+    );
+  }
+
   private matchesType(exercise: LibraryExercise): boolean {
     const { type, offer } = this.fields;
-    const alsoTagged = offer?.type === type ? offer.alsoTagged : undefined;
+    if (offer?.type === type)
+      return LibrarySelection.offerTakes(offer, exercise);
 
-    return (
-      exercise.type === type ||
-      (alsoTagged !== undefined && exercise.tags.includes(alsoTagged))
-    );
+    return exercise.type === type;
   }
 
   private matchesSearch(exercise: LibraryExercise): boolean {

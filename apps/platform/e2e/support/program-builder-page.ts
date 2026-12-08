@@ -922,10 +922,10 @@ export class ProgramBuilderPage {
     await expect(this.page.getByRole("dialog", { name })).toHaveCount(0);
   }
 
-  async expectOnlyDayMenusAndStrengthFacesInTheWeek(
-    strengthDays: number,
+  async expectOnlyDayMenusAndSessionFacesInTheWeek(
+    sessionDays: number,
   ): Promise<void> {
-    await expect(this.week.getByRole("button")).toHaveCount(7 + strengthDays);
+    await expect(this.week.getByRole("button")).toHaveCount(7 + sessionDays);
     await expect(
       this.week.getByRole("button", { name: /^[A-Z][a-z]+day options$/ }),
     ).toHaveCount(7);
@@ -955,6 +955,126 @@ export class ProgramBuilderPage {
         timeout: HYDRATION_RETRY_TIMEOUT_MS,
       });
     }).toPass();
+  }
+
+  private get segments(): Locator {
+    return this.page
+      .getByRole("list", { name: "Segments", exact: true })
+      .locator(":scope > li");
+  }
+
+  get segmentsHeading(): Locator {
+    return this.page.getByRole("heading", { name: "Segments", exact: true });
+  }
+
+  segmentCard(position: number): Locator {
+    return this.segments.nth(position - 1).getByRole("article");
+  }
+
+  async openCardioDay(weekday: string): Promise<void> {
+    const face = this.dayCard(weekday).getByRole("button", {
+      name: /^(?!.* options$)/,
+    });
+    const segments = this.page.getByRole("heading", {
+      name: "Segments",
+      exact: true,
+    });
+
+    await expect(async () => {
+      if (!(await segments.isVisible())) await face.click();
+      await expect(segments).toBeVisible({
+        timeout: HYDRATION_RETRY_TIMEOUT_MS,
+      });
+    }).toPass();
+  }
+
+  async chooseCardioPreset(preset: string): Promise<void> {
+    await this.page
+      .getByRole("group", { name: "Start from" })
+      .getByRole("button", { name: preset, exact: true })
+      .click();
+  }
+
+  async expectCardioSessionMinutes(
+    session: string,
+    minutes: string,
+  ): Promise<void> {
+    await expect(
+      this.page
+        .getByRole("article", { name: session, exact: true })
+        .getByText(minutes, { exact: true }),
+    ).toBeVisible();
+  }
+
+  async changeRounds(position: number, rounds: number): Promise<void> {
+    const field = this.segmentCard(position).getByRole("spinbutton", {
+      name: "Rounds",
+      exact: true,
+    });
+
+    await field.fill(String(rounds));
+    await field.blur();
+    await expect(field).toHaveValue(String(rounds));
+  }
+
+  async expectSegmentKinds(kinds: readonly string[]): Promise<void> {
+    await expect(this.segments).toHaveCount(kinds.length);
+    for (const [index, kind] of kinds.entries()) {
+      await expect(this.segmentCard(index + 1)).toHaveAccessibleName(
+        new RegExp(`^${escapedPattern(kind)}`),
+      );
+    }
+  }
+
+  async expectSteadyExercise(
+    position: number,
+    exercise: string,
+  ): Promise<void> {
+    await expect(this.segmentCard(position)).toHaveAccessibleName(
+      new RegExp(`^Steady ${escapedPattern(exercise)}`),
+    );
+  }
+
+  async expectSegmentMinutes(position: number, minutes: number): Promise<void> {
+    await expect(
+      this.segmentCard(position).getByRole("spinbutton", {
+        name: "Minutes",
+        exact: true,
+      }),
+    ).toHaveValue(String(minutes));
+  }
+
+  async expectIntervalExercises(
+    position: number,
+    exercises: readonly string[],
+  ): Promise<void> {
+    await expect(
+      this.segmentCard(position)
+        .getByRole("list", { name: "Interval exercises" })
+        .getByRole("listitem"),
+    ).toHaveText(
+      exercises.map((exercise) => new RegExp(escapedPattern(exercise))),
+    );
+  }
+
+  async dragSegmentBefore(position: number, target: number): Promise<void> {
+    const handle = this.segmentCard(position)
+      .locator("span[aria-hidden='true']:has(svg)")
+      .first();
+    const destination = this.segmentCard(target);
+    const from = await handle.boundingBox();
+    const to = await destination.boundingBox();
+    if (!from || !to) throw new Error("The segments are not on screen.");
+    const x = from.x + from.width / 2;
+    const startY = from.y + from.height / 2;
+    const endY = to.y + to.height / 2;
+
+    await this.page.mouse.move(x, startY);
+    await this.page.mouse.down();
+    for (let step = 1; step <= 10; step += 1) {
+      await this.page.mouse.move(x, startY + ((endY - startY) * step) / 10);
+    }
+    await this.page.mouse.up();
   }
 
   async openPublishDialog(): Promise<void> {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { BlockEditing } from "./block-editing";
+import { BlockEditing, type ListedPlan } from "./block-editing";
 import type { LibraryExercise } from "./library-exercise";
 import type {
   Block,
@@ -216,25 +216,73 @@ describe("BlockEditing blockWithDay", () => {
   });
 });
 
-describe("BlockEditing listedSessions", () => {
-  it("lists the strength sessions by their weekday, then the ones not on the calendar", () => {
+describe("BlockEditing listedPlans", () => {
+  function nameOf(plan: ListedPlan): string {
+    return plan.kind === "cardio" ? plan.cardio.name : plan.session.name;
+  }
+
+  it("lists the calendar's sessions and cardio days by weekday, each once, then the sessions not on it", () => {
     // arrange
     const start = block();
-    const [first, second, third] = start.sessions;
+    const [, second] = start.sessions;
     const moved = blockEditing().blockWithDay(start, "mon", {
       kind: "session",
       sessionId: second.id,
     });
 
     // act
-    const listed = BlockEditing.listedSessions(moved);
+    const listed = BlockEditing.listedPlans(moved);
 
     // assert
-    expect(listed.map((session) => session.id)).toEqual([
-      second.id,
-      third.id,
-      first.id,
+    expect(listed.map(nameOf)).toEqual([
+      "Full Body B",
+      "Easy cardio",
+      "Easy cardio",
+      "Full Body C",
+      "Full Body A",
     ]);
+  });
+
+  it("lists a session placed on two days once, on its first day", () => {
+    // arrange
+    const start = block();
+    const [first] = start.sessions;
+    const twice: Block = {
+      ...start,
+      calendar: {
+        ...start.calendar,
+        sun: { kind: "session", sessionId: first.id },
+      },
+    };
+
+    // act
+    const listed = BlockEditing.listedPlans(twice);
+
+    // assert
+    expect(listed.filter((plan) => nameOf(plan) === first.name)).toHaveLength(
+      1,
+    );
+    expect(listed[0]).toEqual({ kind: "session", session: first });
+  });
+
+  it("lists a cardio day as its cardio session", () => {
+    // arrange
+    const start = block();
+    const cardioDay = Object.values(start.calendar).find(
+      (entry) => entry.kind === "cardio",
+    );
+
+    // act
+    const listed = BlockEditing.listedPlans(start);
+
+    // assert
+    expect(listed).toContainEqual({
+      kind: "cardio",
+      cardio: start.cardioSessions.find(
+        (cardio) =>
+          cardioDay?.kind === "cardio" && cardio.id === cardioDay.cardioId,
+      ),
+    });
   });
 });
 

@@ -82,7 +82,7 @@ describe("the refusal list", () => {
       "Foundation must be the first block",
       "Two Deloads cannot follow each other",
       "Foundation block 1 has sessions without exercises before the next check-in form",
-      "Foundation block 1 has an empty cardio day before the next check-in form Make that day a session or a rest day.",
+      "Foundation block 1 has an empty cardio day before the next check-in form Build that cardio day, or make it a session or a rest day.",
     ]);
   });
 

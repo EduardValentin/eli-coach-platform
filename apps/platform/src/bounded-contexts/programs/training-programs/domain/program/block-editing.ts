@@ -22,6 +22,10 @@ export type DayChoice =
   | { kind: "cardio" }
   | { kind: "rest" };
 
+export type ListedPlan =
+  | { kind: "session"; session: Session }
+  | { kind: "cardio"; cardio: CardioSession };
+
 type DayPlacement = { entry: CalendarEntry; newCardio?: CardioSession };
 
 type BlockEditingOptions = { newId: () => string };
@@ -35,21 +39,19 @@ export class BlockEditing {
     this.rowDefaults = new RowDefaults(options);
   }
 
-  /** The strength sessions in the order the builder lists them: by weekday on the calendar, then the ones off it. */
-  static listedSessions(block: Block): Session[] {
-    const scheduledIds = WEEKDAYS.flatMap((day) => {
-      const entry = block.calendar[day];
-
-      return entry.kind === "session" ? [entry.sessionId] : [];
-    });
-    const scheduled = [...new Set(scheduledIds)].flatMap((id) =>
-      block.sessions.filter((session) => session.id === id),
+  /** What the builder lists under the week: the calendar's sessions and cardio days from Monday, each once, then the sessions off it. */
+  static listedPlans(block: Block): ListedPlan[] {
+    const onCalendar = WEEKDAYS.flatMap((day) =>
+      BlockEditing.planOn(block, block.calendar[day]),
     );
+    const placed = new Map(
+      onCalendar.map((plan) => [BlockEditing.idOf(plan), plan]),
+    );
+    const unplaced = block.sessions
+      .filter((session) => !placed.has(session.id))
+      .map((session): ListedPlan => ({ kind: "session", session }));
 
-    return [
-      ...scheduled,
-      ...block.sessions.filter((session) => !scheduled.includes(session)),
-    ];
+    return [...placed.values(), ...unplaced];
   }
 
   blockWithDay(block: Block, day: Weekday, choice: DayChoice): Block {
@@ -170,6 +172,25 @@ export class BlockEditing {
     const newCardio = this.emptyCardioSession();
 
     return { entry: { kind: "cardio", cardioId: newCardio.id }, newCardio };
+  }
+
+  private static planOn(block: Block, entry: CalendarEntry): ListedPlan[] {
+    if (entry.kind === "session") {
+      return block.sessions
+        .filter((session) => session.id === entry.sessionId)
+        .map((session) => ({ kind: "session", session }));
+    }
+    if (entry.kind === "cardio") {
+      return block.cardioSessions
+        .filter((cardio) => cardio.id === entry.cardioId)
+        .map((cardio) => ({ kind: "cardio", cardio }));
+    }
+
+    return [];
+  }
+
+  private static idOf(plan: ListedPlan): string {
+    return plan.kind === "cardio" ? plan.cardio.id : plan.session.id;
   }
 
   private emptyCardioSession(): CardioSession {

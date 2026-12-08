@@ -23,18 +23,21 @@ type ExerciseItemListProps<Item extends ListedExercise> = {
   library: readonly Exercise[];
   detailFor: (item: Item, exercise: Exercise | undefined) => ExerciseDetailContent | null;
   place?: string;
+  emptyText?: string;
   actions: ItemListActions;
   emptyFocus: RefObject<HTMLElement>;
   after?: (item: Item) => ReactNode;
   children: (item: Item, name: string, exercise: Exercise | undefined) => ReactNode;
 };
 
-export function ExerciseItemList<Item extends ListedExercise>({ label, frame, items, library, detailFor, place, actions, emptyFocus, after, children }: ExerciseItemListProps<Item>) {
+export function ExerciseItemList<Item extends ListedExercise>({ label, frame, items, library, detailFor, place, emptyText, actions, emptyFocus, after, children }: ExerciseItemListProps<Item>) {
   const exerciseOf = (item: Item) => library.find(other => other.id === item.exerciseId);
   const nameOf = (item: Item) => exerciseNameOf(exerciseOf(item));
   const menuFor = useItemEditing({ items, actions, emptyFocus, nameOf });
 
-  if (items.length === 0) return null;
+  if (items.length === 0) {
+    return emptyText ? <p className={cn(LIST_CLASS[frame], ROW_CLASS[frame], 'min-h-10 content-center text-sm font-medium text-text-primary')}>{emptyText}</p> : null;
+  }
   return (
     <ol aria-label={label} className={cn('@container divide-y divide-border-subtle', LIST_CLASS[frame])}>
       {items.map((item, index) => {

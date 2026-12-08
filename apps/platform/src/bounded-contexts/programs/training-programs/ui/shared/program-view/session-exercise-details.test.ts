@@ -2,12 +2,14 @@ import { describe, expect, it } from "vitest";
 
 import type {
   LibraryExercise,
+  RoundsSegment,
   Session,
   WeekRow,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
 import {
   coolDownExerciseDetail,
+  roundsItemExerciseDetail,
   rowExerciseDetail,
   warmUpExerciseDetail,
 } from "./session-exercise-details";
@@ -144,5 +146,60 @@ describe("row details", () => {
       "RIR",
       "Rest",
     ]);
+  });
+});
+
+describe("rounds item details", () => {
+  it("reads the work in seconds or reps, then the rounds and the intensity", () => {
+    // arrange
+    const timed = { id: "i1", exerciseId: "squat", workSeconds: 30 };
+    const counted = { id: "i2", exerciseId: "squat", reps: 12 };
+    const segment: RoundsSegment = {
+      id: "r1",
+      kind: "rounds",
+      items: [timed, counted],
+      easySeconds: 90,
+      restBetweenRoundsSeconds: 0,
+      rounds: 8,
+      intensity: "hard",
+    };
+
+    // act
+    const timedDetail = roundsItemExerciseDetail(segment, timed, exercise());
+    const countedDetail = roundsItemExerciseDetail(
+      segment,
+      counted,
+      exercise(),
+    );
+
+    // assert
+    expect(timedDetail?.targets.map(({ term }) => term)).toEqual([
+      "Work",
+      "Rounds",
+      "Intensity",
+    ]);
+    expect(timedDetail?.targets[0].value).toBe("30 s");
+    expect(timedDetail?.targets[1].value).toBe(8);
+    expect(countedDetail?.targets[0].value).toBe("12 reps");
+  });
+
+  it("opens no detail for an archived exercise", () => {
+    // arrange
+    const item = { id: "i1", exerciseId: "press", workSeconds: 30 };
+    const segment: RoundsSegment = {
+      id: "r1",
+      kind: "rounds",
+      items: [item],
+      easySeconds: 0,
+      restBetweenRoundsSeconds: 0,
+      rounds: 3,
+      intensity: "hard",
+    };
+
+    // act
+    const detail = roundsItemExerciseDetail(segment, item, archivedPress);
+
+    // assert
+    expect(detail).toBeNull();
   });
 });

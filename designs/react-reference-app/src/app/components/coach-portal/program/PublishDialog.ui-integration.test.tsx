@@ -393,7 +393,7 @@ describe('PublishDialog at the scope of publishing version 1', () => {
     expect(await within(sheet).findByRole('alert')).toHaveTextContent('Version 1 wasn’t published. Your draft is unchanged.');
     const list = within(sheet).getByRole('list', { name: 'Before you can publish' });
     expect(within(list).getByRole('button', { name: /^Foundation block 1 has an empty cardio day before the next check-in form/ })).toHaveAccessibleName(
-      'Foundation block 1 has an empty cardio day before the next check-in form Make that day a session or a rest day.',
+      'Foundation block 1 has an empty cardio day before the next check-in form Build that cardio day, or make it a session or a rest day.',
     );
     expect(within(list).getByText(/^Publishing opens on \d{1,2} [A-Z][a-z]+$/).closest('button')).toBeNull();
     expect(sheet).not.toHaveAccessibleDescription(PUBLISH_PROMISE);

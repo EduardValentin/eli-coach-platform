@@ -15,6 +15,7 @@ import {
 } from '../domain/program';
 import { libraryEquipmentFor, type ProgramSetup } from '../domain/programOnboarding';
 import { blockingProblems, ruleContextFor, type BlockingCode, type RuleFinding } from '../domain/programRules';
+import { inLibraryOrder } from '../domain/libraryOrder';
 import { initialContent } from '../domain/programSuggestions';
 import { seededPrograms, type ProgramSeed, type SeedClient } from '../services/programSamples';
 
@@ -128,7 +129,7 @@ export function ProgramProvider({ children }: { children: ReactNode }) {
         goal: setup.goal,
         language: setup.language,
         level: setup.level,
-        versions: [{ number: 1, state: 'draft', publishedAt: null, whatChanged: '', content: initialContent(setup, exercisesRef.current) }],
+        versions: [{ number: 1, state: 'draft', publishedAt: null, whatChanged: '', content: initialContent(setup, inLibraryOrder(exercisesRef.current)) }],
       };
       commit({ ...programsRef.current, [callId]: program });
       return program;

@@ -441,7 +441,7 @@ test(
     await setPhoneViewport(page);
     await programBuilder.openSectionsDrawer();
     await programBuilder.openBlockFromDrawer(2, "Hypertrophy");
-    await programBuilder.chooseDayTab("Tuesday");
+    await programBuilder.chooseDayTab("Sunday");
 
     // assert
     await programBuilder.expectNoOpenSessionOffered();

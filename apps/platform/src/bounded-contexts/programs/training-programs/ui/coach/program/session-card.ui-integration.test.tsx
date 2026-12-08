@@ -36,7 +36,7 @@ function lengthOf(sessionName: string): { minutes: number; target: number } {
 }
 
 describe("a session card", () => {
-  it("opens the first session and lists the others as one line each, with no cardio card", () => {
+  it("opens the first session and lists the others as one line each", () => {
     // arrange, act
     renderWorkspace({ block: newBlock(FILLED_FIRST_SESSION) });
 
@@ -54,9 +54,6 @@ describe("a session card", () => {
     expect(screen.getAllByRole("article", { name: /^Full Body/ })).toHaveLength(
       3,
     );
-    expect(
-      screen.queryByRole("article", { name: /cardio/i }),
-    ).not.toBeInTheDocument();
   });
 
   it("summarises a collapsed session by its exercise count and length", () => {

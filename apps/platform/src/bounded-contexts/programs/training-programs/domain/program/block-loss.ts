@@ -75,7 +75,7 @@ export class BlockLoss {
       : [];
   }
 
-  private static cardioLoss(cardio: CardioSession): string[] {
+  static cardioLoss(cardio: CardioSession): string[] {
     const segments = cardio.segments.length;
 
     return segments > 0

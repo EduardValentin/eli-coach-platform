@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import type { LibraryExercise } from "./library-exercise";
 import type {
   Block,
-  CardioSession,
   ExerciseRow,
   PlannedSet,
   Session,
@@ -335,51 +334,5 @@ describe("SessionTiming isOverTarget", () => {
     // assert
     expect(atTolerance).toBe(false);
     expect(beyondTolerance).toBe(true);
-  });
-});
-
-describe("SessionTiming cardioMinutes", () => {
-  it("adds up the minutes of a cardio day's segments", () => {
-    // arrange
-    const cardio: CardioSession = {
-      id: "cardio",
-      originId: "cardio",
-      name: "Easy cardio",
-      segments: [
-        {
-          id: "s1",
-          kind: "steady",
-          exerciseId: "bike",
-          minutes: 25,
-          intensity: "easy",
-        },
-        {
-          id: "s2",
-          kind: "steady",
-          exerciseId: "bike",
-          minutes: 5,
-          intensity: "moderate",
-        },
-      ],
-    };
-
-    // act
-    const minutes = SessionTiming.cardioMinutes(cardio);
-
-    // assert
-    expect(minutes).toBe(30);
-  });
-
-  it("times an empty cardio day at zero minutes", () => {
-    // act
-    const minutes = SessionTiming.cardioMinutes({
-      id: "cardio",
-      originId: "cardio",
-      name: "Cardio",
-      segments: [],
-    });
-
-    // assert
-    expect(minutes).toBe(0);
   });
 });

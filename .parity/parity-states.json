@@ -428,6 +428,13 @@
         "use": "builder-opened"
       },
       {
+        "route": {
+          "url": "**/api/coach/clients/*/program/draft",
+          "status": 500,
+          "body": "Unexpected Server Error"
+        }
+      },
+      {
         "click": "role=combobox[name=\"Level\"]"
       },
       {
@@ -7051,6 +7058,9 @@
   ],
   "exercise-detail-open": [
     {
+      "use": "builder-draft-saves-answered"
+    },
+    {
       "use": "builder-block"
     },
     {
@@ -7206,6 +7216,9 @@
     }
   ],
   "session-clear-confirm": [
+    {
+      "use": "builder-draft-saves-answered"
+    },
     {
       "use": "builder-block"
     },
@@ -7786,6 +7799,9 @@
       "use": "builder-opened"
     },
     {
+      "use": "foundation-cardio-day-emptied"
+    },
+    {
       "click": "[data-parity-root=\"EditorTopBar\"] >> role=button[name=\"Publish\"]"
     },
     {
@@ -7795,6 +7811,9 @@
   "publish-dialog-refusals-not-saved": [
     {
       "use": "builder-save-failed"
+    },
+    {
+      "use": "foundation-cardio-day-emptied"
     },
     {
       "click": "[data-parity-root=\"EditorTopBar\"] >> role=button[name=\"Publish\"]"
@@ -8300,6 +8319,154 @@
     },
     {
       "click": "role=heading[level=4] >> role=button[name=/^Barbell Back Squat/]"
+    }
+  ],
+  "builder-draft-saves-answered": {
+    "real": [
+      {
+        "route": {
+          "url": "**/api/coach/clients/*/program/draft",
+          "status": 200,
+          "json": {
+            "status": "saved",
+            "updatedAt": "2026-01-01T00:00:00.000Z"
+          }
+        }
+      }
+    ]
+  },
+  "foundation-cardio-day-emptied": {
+    "prototype": [
+      {
+        "click": "role=button[name=/^Open block 1, Foundation/]"
+      },
+      {
+        "click": "[data-parity-root=\"SessionCard\"]:first-of-type + article > h3 > button[aria-expanded=\"false\"]"
+      },
+      {
+        "click": "role=button[name=\"1. Steady actions\"]"
+      },
+      {
+        "click": "role=menuitem[name=\"Remove\"]"
+      }
+    ]
+  },
+  "program-reading-intervals-day": [],
+  "program-reading-intervals-effort-levels-open": [
+    {
+      "use": "program-reading-intervals-day"
+    },
+    {
+      "click": "role=button[name=\"Effort levels\"]"
+    }
+  ],
+  "program-reading-intervals-exercise-detail": [
+    {
+      "use": "program-reading-intervals-day"
+    },
+    {
+      "click": "role=table[name=\"Segment 2, Intervals\"] >> role=button >> nth=0"
+    }
+  ],
+  "cardio-session-open": [
+    {
+      "use": "builder-block"
+    },
+    {
+      "click": "[data-parity-root=\"SessionCard\"]:first-of-type + article > h3 > button[aria-expanded=\"false\"]"
+    }
+  ],
+  "cardio-clear-confirm": [
+    {
+      "use": "cardio-session-open"
+    },
+    {
+      "click": "role=button[name=\"Easy cardio actions\"]"
+    },
+    {
+      "click": "role=menuitem[name=\"Clear segments\"]"
+    }
+  ],
+  "cardio-session-cleared": [
+    {
+      "use": "cardio-clear-confirm"
+    },
+    {
+      "click": "role=alertdialog >> role=button[name=\"Clear segments\"]"
+    }
+  ],
+  "cardio-session-closed-empty": [
+    {
+      "use": "cardio-session-cleared"
+    },
+    {
+      "click": "[data-parity-root=\"SessionCard\"]:first-of-type > h3 > button[aria-expanded=\"false\"]"
+    }
+  ],
+  "cardio-intervals-first": [
+    {
+      "use": "cardio-session-cleared"
+    },
+    {
+      "click": "role=button[name=\"Intervals\" s]"
+    },
+    {
+      "click": "role=button[name=\"1. Steady actions\"]"
+    },
+    {
+      "click": "role=menuitem[name=\"Remove\"]"
+    }
+  ],
+  "cardio-intervals-empty": [
+    {
+      "use": "cardio-session-cleared"
+    },
+    {
+      "click": "role=button[name=\"Add segment to Easy cardio\"]"
+    },
+    {
+      "click": "role=menuitem[name=\"Intervals\" s]"
+    }
+  ],
+  "cardio-minutes-refused": [
+    {
+      "use": "cardio-session-open"
+    },
+    {
+      "fill": [
+        "role=spinbutton[name=\"Minutes\"]",
+        "0"
+      ]
+    },
+    {
+      "press": "Tab"
+    }
+  ],
+  "cardio-two-segments": [
+    {
+      "use": "cardio-session-open"
+    },
+    {
+      "click": "role=button[name=\"Add segment to Easy cardio\"]"
+    },
+    {
+      "click": "role=menuitem[name=\"Steady\" s]"
+    }
+  ],
+  "library-for-steady": [
+    {
+      "use": "cardio-session-open"
+    },
+    {
+      "click": "role=button[name=/^Replace /]"
+    }
+  ],
+  "library-for-intervals": [
+    {
+      "use": "cardio-intervals-empty"
+    },
+    {
+      "click": "role=button[name=\"Add exercise to the intervals\"]"
     }
   ]
 }

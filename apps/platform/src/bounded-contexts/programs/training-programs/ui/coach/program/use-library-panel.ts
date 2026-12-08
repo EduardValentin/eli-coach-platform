@@ -37,11 +37,29 @@ function substitutionWording(name: string): PurposeWording {
   };
 }
 
+function cardioWording(
+  target: Extract<LibraryTarget, { kind: "cardio-exercise" | "rounds-item" }>,
+  block: Block,
+): PurposeWording | null {
+  const cardio = block.cardioSessions.find(
+    (other) => other.id === target.sessionId,
+  );
+  if (!cardio) return null;
+  const label = `Adding to ${cardio.name}`;
+
+  return target.kind === "rounds-item"
+    ? { label, destination: `${cardio.name} · Intervals` }
+    : { label, destination: cardio.name };
+}
+
 function wordingOf(
   target: LibraryTarget,
   block: Block,
   libraryExercises: readonly LibraryExercise[],
 ): PurposeWording | null {
+  if (target.kind === "cardio-exercise" || target.kind === "rounds-item") {
+    return cardioWording(target, block);
+  }
   const session = block.sessions.find((other) => other.id === target.sessionId);
   if (!session) return null;
   if (target.kind === "warm-up") return placeWording(session.name, "Warm-up");

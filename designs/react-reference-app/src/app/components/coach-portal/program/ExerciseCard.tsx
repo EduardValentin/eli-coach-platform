@@ -7,7 +7,7 @@ import { formatRest, positionLabel, withField, type Row, type Session, type Slot
 import { blockSpan } from '../../../domain/programCalendar';
 import { progressionContextOf, rowAtWeek, type ProgressionSchedule } from '../../../domain/programProgression';
 import { SINGLE_CARD_SLOTS, type RowEdits } from '../../../domain/sessionEditing';
-import { hasWeeklySetsAndCardio } from '../../../services/builderSessions';
+import { hasWeeklySets } from '../../../services/builderSessions';
 import { RowActionsMenu, type RowMenuAction } from '../../RowActionsMenu';
 import { Button } from '../../ui/button';
 import { LABEL_CLASS } from '../../typography';
@@ -173,7 +173,7 @@ function RestField({ row, onChange }: { row: Row; onChange: (row: Row) => void }
 
 export function ExerciseCard({ session, row, exercise, library, edits, slots, focus, schedule, onChange, onAddSubstitution }: ExerciseCardProps) {
   const announce = useEditorAnnouncer();
-  const weeklySets = hasWeeklySetsAndCardio(useAppState().appState.builderSessions);
+  const weeklySets = hasWeeklySets(useAppState().appState.builderSessions);
   const progression = progressionContextOf(schedule, exercise);
   const firstWeek = rowAtWeek(row, 1, progression);
   const position = positionLabel(session, row);

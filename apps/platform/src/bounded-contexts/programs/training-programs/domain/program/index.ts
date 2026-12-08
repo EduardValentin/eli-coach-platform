@@ -1,7 +1,9 @@
-export { BlockEditing, type DayChoice } from "./block-editing";
+export { BlockEditing, type DayChoice, type ListedPlan } from "./block-editing";
 export { BlockFilling } from "./block-filling";
 export { BlockLoss, type LossChange } from "./block-loss";
 export { BlockWeeks } from "./block-weeks";
+export { CardioEditing, type SegmentKind } from "./cardio-editing";
+export { CardioPresets, type CardioPresetKind } from "./cardio-presets";
 export { CalendarDay } from "./calendar-day";
 export { type CheckInWeekdayPort } from "./check-in-weekday-port";
 export { CoolDownEditing } from "./cool-down-editing";
@@ -40,7 +42,11 @@ export {
   type Muscle,
 } from "./library-exercise";
 export { type LibraryExercisesPort } from "./library-exercises-port";
-export { LibraryPicks, type LibraryPickRefusal } from "./library-picks";
+export {
+  LibraryPicks,
+  type LibraryPick,
+  type LibraryPickRefusal,
+} from "./library-picks";
 export {
   LibrarySelection,
   type ActiveFilter,
@@ -65,6 +71,9 @@ export {
   type CardioIntensity,
   type CardioSegment,
   type CardioSession,
+  type RoundsItem,
+  type RoundsSegment,
+  type SteadySegment,
   type CoolDownItem,
   type ExerciseRow,
   type ProgramContent,
@@ -128,6 +137,7 @@ export {
   type Placement,
   type SlotUnit,
 } from "./session-editing";
+export { CardioTiming } from "./cardio-timing";
 export { SessionTiming } from "./session-timing";
 export { SplitTemplate, type SlotPlan } from "./split-template";
 export {
