@@ -618,8 +618,13 @@ export class ProgramBuilderPage {
   }
 
   async resetToSplit(): Promise<void> {
-    await this.page.getByRole("button", { name: "Block actions" }).click();
+    const blockActions = this.page.getByRole("button", {
+      name: "Block actions",
+    });
+    await blockActions.click();
     await this.menuItem("Reset to split").click();
+    // The reset runs once the menu has closed, and focus then returns to Block actions.
+    await expect(blockActions).toBeFocused();
   }
 
   async removeBlockFromHeader(): Promise<void> {
