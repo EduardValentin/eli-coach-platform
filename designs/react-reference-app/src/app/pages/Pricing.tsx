@@ -27,10 +27,10 @@ export function Pricing() {
 
   return (
     <>
-    <main className="w-full min-h-screen bg-surface-page pb-24">
+    <main className="w-full min-h-screen bg-surface-page">
       <Navbar theme="dark" />
 
-      <section className="max-w-7xl mx-auto px-6 pt-32" data-parity-root="Pricing">
+      <section className="max-w-7xl mx-auto px-6 pt-32 pb-24" data-parity-root="Pricing">
         <header className="text-center max-w-3xl mx-auto mb-16">
           <h1 className="font-serif text-4xl md:text-5xl lg:text-6xl text-foreground mb-6 tracking-tight">
             Coaching Plans
