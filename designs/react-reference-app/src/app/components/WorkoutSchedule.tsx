@@ -25,13 +25,13 @@ const REST: DayKind = {
 type WorkoutDay = { id: string; name: string; kind: DayKind; session: string; note: string };
 
 const days: WorkoutDay[] = [
-  { id: 'mon', name: 'Mon', kind: STRENGTH, session: 'Lower body · 50 min', note: '50 min lower body, with heavier weights and lower reps.' },
-  { id: 'tue', name: 'Tue', kind: REST, session: '30 min walk', note: 'No training. Aim for 10,000 steps across the day and prioritize sleep.' },
-  { id: 'wed', name: 'Wed', kind: RECOVERY, session: 'Mobility · 20 min', note: '20 min of gentle mobility and stretching, at an easy pace.' },
-  { id: 'thu', name: 'Thu', kind: STRENGTH, session: 'Upper body · 50 min', note: '50 min upper body, with heavier weights and lower reps.' },
-  { id: 'fri', name: 'Fri', kind: REST, session: '30 min walk', note: "No training. Take an easy walk and get a full night's sleep." },
-  { id: 'sat', name: 'Sat', kind: HYPERTROPHY, session: 'Full body · 50 min', note: '50 min full body, with moderate weights and higher reps.' },
-  { id: 'sun', name: 'Sun', kind: RECOVERY, session: 'Mobility · 20 min', note: '20 min of light mobility and stretching, at your own pace.' },
+  { id: 'mon', name: 'Mon', kind: STRENGTH, session: 'Lower body\u00A0· 50\u00A0min', note: '50 min lower body, with heavier weights and lower reps.' },
+  { id: 'tue', name: 'Tue', kind: REST, session: '30\u00A0min walk', note: 'No training. Aim for 10,000 steps across the day and prioritize sleep.' },
+  { id: 'wed', name: 'Wed', kind: RECOVERY, session: 'Mobility\u00A0· 20\u00A0min', note: '20 min of gentle mobility and stretching, at an easy pace.' },
+  { id: 'thu', name: 'Thu', kind: STRENGTH, session: 'Upper body\u00A0· 50\u00A0min', note: '50 min upper body, with heavier weights and lower reps.' },
+  { id: 'fri', name: 'Fri', kind: REST, session: '30\u00A0min walk', note: "No training. Take an easy walk and get a full night's sleep." },
+  { id: 'sat', name: 'Sat', kind: HYPERTROPHY, session: 'Full body\u00A0· 50\u00A0min', note: '50 min full body, with moderate weights and higher reps.' },
+  { id: 'sun', name: 'Sun', kind: RECOVERY, session: 'Mobility\u00A0· 20\u00A0min', note: '20 min of light mobility and stretching, at your own pace.' },
 ];
 
 type DayCardTiming = {
@@ -144,7 +144,7 @@ function WorkoutDayCard({
         <motion.span
           layout="position"
           transition={layoutTransition}
-          className={cn('mt-0.5 block leading-snug', { 'text-sm': !isOpen, 'text-base': isOpen })}
+          className={cn('mt-0.5 block leading-snug', { 'min-h-[2lh] text-sm text-balance': !isOpen, 'text-base': isOpen })}
         >
           {day.session}
         </motion.span>

@@ -61,49 +61,49 @@ const WORKOUT_SCHEDULE: readonly WorkoutScheduleDay[] = [
     id: "mon",
     kind: STRENGTH,
     note: "50 min lower body, with heavier weights and lower reps.",
-    session: "Lower body · 50 min",
+    session: "Lower body\u00A0· 50\u00A0min",
   },
   {
     dayName: "Tue",
     id: "tue",
     kind: REST,
     note: "No training. Aim for 10,000 steps across the day and prioritize sleep.",
-    session: "30 min walk",
+    session: "30\u00A0min walk",
   },
   {
     dayName: "Wed",
     id: "wed",
     kind: RECOVERY,
     note: "20 min of gentle mobility and stretching, at an easy pace.",
-    session: "Mobility · 20 min",
+    session: "Mobility\u00A0· 20\u00A0min",
   },
   {
     dayName: "Thu",
     id: "thu",
     kind: STRENGTH,
     note: "50 min upper body, with heavier weights and lower reps.",
-    session: "Upper body · 50 min",
+    session: "Upper body\u00A0· 50\u00A0min",
   },
   {
     dayName: "Fri",
     id: "fri",
     kind: REST,
     note: "No training. Take an easy walk and get a full night's sleep.",
-    session: "30 min walk",
+    session: "30\u00A0min walk",
   },
   {
     dayName: "Sat",
     id: "sat",
     kind: HYPERTROPHY,
     note: "50 min full body, with moderate weights and higher reps.",
-    session: "Full body · 50 min",
+    session: "Full body\u00A0· 50\u00A0min",
   },
   {
     dayName: "Sun",
     id: "sun",
     kind: RECOVERY,
     note: "20 min of light mobility and stretching, at your own pace.",
-    session: "Mobility · 20 min",
+    session: "Mobility\u00A0· 20\u00A0min",
   },
 ];
 
@@ -232,7 +232,7 @@ function WorkoutDayCard({
         <motion.span
           className={cn("mt-0.5 block leading-snug", {
             "text-base": isOpen,
-            "text-sm": !isOpen,
+            "min-h-[2lh] text-sm text-balance": !isOpen,
           })}
           layout="position"
           transition={layoutTransition}
