@@ -312,6 +312,7 @@ test(
   "the coach reads the published program week by week, and the choice survives a reload, the library and a second browser",
   { tag: "@completeness" },
   async ({
+    appUrl,
     browser,
     coachClient,
     exerciseRequests,
@@ -323,6 +324,7 @@ test(
     provisionSubmittedClient,
     sessionCard,
     signInAsCoach,
+    wallClock,
   }) => {
     test.setTimeout(JOURNEY_TIMEOUT_MS);
     const programPage = new CoachProgramPage(page);
@@ -349,10 +351,10 @@ test(
     });
     await turnCardioDaysIntoRestDays(programBuilder);
     await programBuilder.openPublishDialog();
-    const publishingFrom = Date.now();
+    const publishingFrom = wallClock.read().getTime();
     await programBuilder.publish();
     await programPage.expectOpenFor(client.clientId);
-    const publishedBy = Date.now();
+    const publishedBy = wallClock.read().getTime();
 
     // assert
     await programPage.expectWeekShown(1, WEEKS_IN_PLAN);
@@ -449,6 +451,7 @@ test(
     // act
     const viewer = await viewFrom(page, {
       browser,
+      appUrl,
       timeZone: FAR_EAST,
       path: programPage.addressPath(),
     });
