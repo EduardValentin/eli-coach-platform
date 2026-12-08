@@ -174,7 +174,7 @@ export function PublicMyMethod() {
     <section
       aria-label="Why progress is easier with support."
       data-parity-root="MyMethod"
-      className="overflow-hidden bg-surface-base py-20 lg:py-28"
+      className="overflow-hidden bg-surface-base pt-16 pb-20 lg:pt-20 lg:pb-28"
     >
       <div className="mx-auto max-w-stage px-6 md:px-12 lg:px-24">
         <div className="grid items-start gap-12 lg:grid-cols-2 lg:gap-20">

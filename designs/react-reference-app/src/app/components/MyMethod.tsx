@@ -117,7 +117,7 @@ export function MyMethod() {
     <section
       data-parity-root="MyMethod"
       aria-labelledby={headingId}
-      className="py-20 lg:py-28 bg-background overflow-hidden"
+      className="pt-16 pb-20 lg:pt-20 lg:pb-28 bg-background overflow-hidden"
     >
       <div className="max-w-[1440px] mx-auto px-6 md:px-12 lg:px-24">
         <div className="grid lg:grid-cols-2 gap-12 lg:gap-20 items-start">
