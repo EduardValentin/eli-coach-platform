@@ -30,8 +30,8 @@ export function Pricing() {
     <main className="w-full min-h-screen bg-surface-page pb-24">
       <Navbar theme="dark" />
 
-      <div className="max-w-7xl mx-auto px-6 pt-32" data-parity-root="Pricing">
-        <div className="text-center max-w-3xl mx-auto mb-16">
+      <section className="max-w-7xl mx-auto px-6 pt-32" data-parity-root="Pricing">
+        <header className="text-center max-w-3xl mx-auto mb-16">
           <h1 className="font-serif text-4xl md:text-5xl lg:text-6xl text-foreground mb-6 tracking-tight">
             Coaching Plans
           </h1>
@@ -42,7 +42,7 @@ export function Pricing() {
                 : 'Join the waitlist to hear when coaching opens.'
               : 'Choose your plan.'}
           </p>
-        </div>
+        </header>
 
         {reducedPricingPlaces ? (
           <BundleSelector
@@ -58,7 +58,7 @@ export function Pricing() {
           On the 3- and 6-month plans, you may cancel within the first 7 days if coaching is not the right fit. After that, the full plan commitment applies.
         </p>
 
-        <div className={cn(cardVariants(), 'max-w-4xl mx-auto text-center p-8 md:p-12')}>
+        <section className={cn(cardVariants(), 'max-w-4xl mx-auto text-center p-8 md:p-12')}>
           {appState.isWaitlistMode ? (
             <>
               <h2 className="font-serif text-2xl text-foreground mb-4">
@@ -94,8 +94,8 @@ export function Pricing() {
               </Link>
             </>
           )}
-        </div>
-      </div>
+        </section>
+      </section>
     </main>
     <LegalFooter />
     </>
