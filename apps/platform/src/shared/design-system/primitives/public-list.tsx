@@ -3,17 +3,17 @@ import type { ReactNode } from "react";
 
 import { cn } from "../lib/cn";
 
-interface PublicListItem {
+type PublicListItem = {
   leadIn?: string;
   text: string;
-}
+};
 
-interface PublicListProps {
+type PublicListProps = {
   items: readonly PublicListItem[];
   marker: "tick" | "number";
   columns?: "one" | "two";
   tone?: "primary" | "secondary";
-}
+};
 
 export function PublicList({
   items,
@@ -38,7 +38,7 @@ export function PublicList({
       {items.map(({ leadIn, text }, index) => (
         <li
           className="flex items-start gap-4 border-t border-border-subtle py-5"
-          key={`${leadIn ?? ""}${text}`}
+          key={index}
         >
           <span
             aria-hidden="true"
@@ -70,7 +70,7 @@ export function PublicList({
               </span>
             </span>
           ) : (
-            <span className="min-w-0 text-base/[26px] text-text-primary">
+            <span className="min-w-0 text-base leading-relaxed text-text-primary">
               {text}
             </span>
           )}
@@ -80,10 +80,10 @@ export function PublicList({
   );
 }
 
-interface PublicListHeadingProps {
+type PublicListHeadingProps = {
   level: "h2" | "h3" | "h4";
   children: ReactNode;
-}
+};
 
 export function PublicListHeading({ level, children }: PublicListHeadingProps) {
   const Heading = level;

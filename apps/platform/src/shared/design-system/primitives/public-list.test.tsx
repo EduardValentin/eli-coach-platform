@@ -3,7 +3,7 @@
 import "@testing-library/jest-dom/vitest";
 
 import { cleanup, render, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { PublicList, PublicListHeading } from "./public-list";
 
@@ -145,5 +145,34 @@ describe("PublicListHeading", () => {
       "text-text-primary",
       "md:text-2xl",
     );
+  });
+
+  it("sets a plain item in the relaxed leading token", () => {
+    // arrange
+    // act
+    render(<PublicList items={[{ text: "One line" }]} marker="tick" />);
+
+    // assert
+    expect(screen.getByText("One line")).toHaveClass(
+      "text-base",
+      "leading-relaxed",
+    );
+  });
+
+  it("renders two identical lines without a duplicate-key warning", () => {
+    // arrange
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
+
+    // act
+    render(
+      <PublicList items={[{ text: "Same" }, { text: "Same" }]} marker="tick" />,
+    );
+
+    // assert
+    expect(screen.getAllByRole("listitem")).toHaveLength(2);
+    expect(consoleError).not.toHaveBeenCalled();
+    consoleError.mockRestore();
   });
 });
