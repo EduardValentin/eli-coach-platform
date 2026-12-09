@@ -17,6 +17,10 @@ export function usePendingFocus() {
   };
 }
 
+export function segmentActionsTrigger(segmentId: string): HTMLElement | null {
+  return actionsTriggerIn(`[data-segment-id="${segmentId}"]`);
+}
+
 export function actionsTriggerIn(selector: string): HTMLElement | null {
   return document.querySelector<HTMLElement>(
     `${selector} [aria-haspopup="menu"]`,

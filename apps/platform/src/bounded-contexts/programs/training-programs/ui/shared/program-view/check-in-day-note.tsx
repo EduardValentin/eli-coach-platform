@@ -1,15 +1,11 @@
+import { PlanCalendar } from "~/bounded-contexts/programs/training-programs/public/program-editing";
+
 import { CheckInDot } from "./check-in-dot";
 
 export const CHECK_IN_DAY_LABEL = "Check-in form day";
 
-/** A form covers the two weeks before it, as form days fall every 14 days. */
-const CHECK_IN_INTERVAL_WEEKS = 2;
-
 function checkInInstruction(weekOfPlan: number): string {
-  const weeks = Array.from(
-    { length: CHECK_IN_INTERVAL_WEEKS },
-    (_, offset) => weekOfPlan - CHECK_IN_INTERVAL_WEEKS + offset,
-  ).filter((week) => week >= 1);
+  const weeks = PlanCalendar.weeksCoveredByFormIn(weekOfPlan);
   if (weeks.length === 0) return "Send your form.";
   const logWeeks =
     weeks.length === 1 ? `week ${weeks[0]}` : `weeks ${weeks.join(" and ")}`;

@@ -17,6 +17,7 @@ import {
   CardioEditing,
   CardioPresets,
   CardioTiming,
+  SEGMENT_KINDS,
   type CardioPresetKind,
   type CardioSession,
   type LibraryExercise,
@@ -24,13 +25,10 @@ import {
   type SegmentKind,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import { counted } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/program-view";
+import { SEGMENT_KIND_LABELS } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/segment-wording";
 
 import { newBuilderId } from "./builder-editing";
-import {
-  CardioSegmentCard,
-  SEGMENT_KIND_LABELS,
-  type SegmentFocus,
-} from "./cardio-segment-card";
+import { CardioSegmentCard, type SegmentFocus } from "./cardio-segment-card";
 import { useDestructiveConfirm } from "./destructive-confirm";
 import { useEditorAnnouncer } from "./editor-announcer";
 import { IconActionButton } from "./icon-action-button";
@@ -49,9 +47,7 @@ import {
   type LibraryDrops,
 } from "./session-dnd";
 import { useMeasuredHeight } from "./use-measured-height";
-import { actionsTriggerIn, usePendingFocus } from "./use-pending-focus";
-
-const SEGMENT_KINDS: readonly SegmentKind[] = ["steady", "rounds"];
+import { segmentActionsTrigger, usePendingFocus } from "./use-pending-focus";
 
 function cardioSummary(cardio: CardioSession): string {
   return cardio.segments.length > 0
@@ -193,7 +189,7 @@ export function OpenCardioSessionCard({
     libraryDrops.accepts(sessionPick(dragged.item.exercise));
 
   const focusSegment = (segmentId: string) =>
-    focusLater(() => actionsTriggerIn(`[data-segment-id="${segmentId}"]`));
+    focusLater(() => segmentActionsTrigger(segmentId));
   const segmentFocus: SegmentFocus = {
     onSegment: focusSegment,
     onRemoved: (segmentId) => {

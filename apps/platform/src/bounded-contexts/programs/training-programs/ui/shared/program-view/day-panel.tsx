@@ -4,7 +4,7 @@ import { cardVariants } from "~/shared/design-system/primitives";
 import type { ReactNode } from "react";
 
 import {
-  CardioTiming,
+  CardioEffort,
   type CardioIntensity,
   type CardioSession,
   type Weekday,
@@ -193,7 +193,7 @@ function DayHeader({ day, weekOfPlan, aids }: DayHeaderProps) {
 type DayPanelProps = { day: WeekDay; context: DayContext };
 
 export function DayPanel({ day, context }: DayPanelProps) {
-  const intensities = CardioTiming.intensitiesOf(
+  const intensities = CardioEffort.intensitiesOf(
     day.plan.kind === "cardio" ? [day.plan.cardio] : [],
   );
   const sources = { texts: context.texts, intensities };

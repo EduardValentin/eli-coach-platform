@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { BlockEditing, type ListedPlan } from "./block-editing";
+import type { PlannedTraining } from "./block-calendar";
+import { BlockEditing } from "./block-editing";
 import type { LibraryExercise } from "./library-exercise";
 import type {
   Block,
@@ -217,7 +218,7 @@ describe("BlockEditing blockWithDay", () => {
 });
 
 describe("BlockEditing listedPlans", () => {
-  function nameOf(plan: ListedPlan): string {
+  function nameOf(plan: PlannedTraining): string {
     return plan.kind === "cardio" ? plan.cardio.name : plan.session.name;
   }
 
@@ -288,12 +289,15 @@ describe("BlockEditing listedPlans", () => {
 
 describe("BlockEditing relayoutBlock", () => {
   it("starts with as many training days as the block has sessions", () => {
+    // arrange
+    const expectedDays = 3;
+
     // act
     const start = block();
 
     // assert
-    expect(start.trainingDays).toBe(3);
-    expect(start.sessions).toHaveLength(3);
+    expect(start.trainingDays).toBe(expectedDays);
+    expect(start.sessions).toHaveLength(expectedDays);
   });
 
   it("keeps the first sessions and adds empty ones from the split for more training days", () => {

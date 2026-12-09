@@ -1,19 +1,11 @@
 import type {
-  CardioIntensity,
   CardioSegment,
   CardioSession,
   RoundsItem,
-  RoundsSegment,
 } from "./program-content";
 
 const SECONDS_PER_REP = 3;
 const SECONDS_PER_MINUTE = 60;
-const INTENSITY_ORDER: readonly CardioIntensity[] = [
-  "easy",
-  "moderate",
-  "hard",
-];
-
 export class CardioTiming {
   static segmentMinutes(segment: CardioSegment): number {
     return CardioTiming.minutesOf(CardioTiming.segmentSeconds(segment));
@@ -27,29 +19,6 @@ export class CardioTiming {
     );
 
     return CardioTiming.minutesOf(seconds);
-  }
-
-  /** The effort levels a cardio day uses: each segment's own, plus Easy for the easy time of intervals. */
-  static intensitiesOf(sessions: readonly CardioSession[]): CardioIntensity[] {
-    const used = new Set(
-      sessions
-        .flatMap((session) => session.segments)
-        .flatMap((segment) =>
-          CardioTiming.hasEasyTime(segment)
-            ? [segment.intensity, "easy" as const]
-            : [segment.intensity],
-        ),
-    );
-
-    return INTENSITY_ORDER.filter((intensity) => used.has(intensity));
-  }
-
-  private static hasEasyTime(segment: CardioSegment): segment is RoundsSegment {
-    return (
-      segment.kind === "rounds" &&
-      segment.items.length > 0 &&
-      segment.easySeconds > 0
-    );
   }
 
   private static minutesOf(seconds: number): number {

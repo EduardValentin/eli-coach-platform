@@ -3,9 +3,9 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useClientReducedMotionPreference } from "~/shared/design-system/motion";
 
 import {
+  BlockCalendar,
   BlockEditing,
-  LibraryPicks,
-  LibrarySelection,
+  type LibraryPicks,
   type Block,
   type CardioSession,
   type ClientLevel,
@@ -13,13 +13,11 @@ import {
   type LibraryExercise,
   type LibraryPick,
   type LibraryTarget,
-  type ListedPlan,
   type ProgramLanguage,
   type Session,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
 import { BlockHeader } from "./block-header";
-import { newBuilderId } from "./builder-editing";
 import {
   CollapsedCardioSessionCard,
   OpenCardioSessionCard,
@@ -36,13 +34,9 @@ export function openSessionIdOf(
   block: Block,
   chosen: string | undefined,
 ): string | undefined {
-  const ids = BlockEditing.listedPlans(block).map(planIdOf);
+  const ids = BlockEditing.listedPlans(block).map(BlockCalendar.idOf);
 
   return chosen !== undefined && ids.includes(chosen) ? chosen : ids[0];
-}
-
-function planIdOf(plan: ListedPlan): string {
-  return plan.kind === "cardio" ? plan.cardio.id : plan.session.id;
 }
 
 function blockWithSession(block: Block, session: Session): Block {
@@ -63,37 +57,14 @@ function blockWithCardio(block: Block, cardio: CardioSession): Block {
   };
 }
 
-type LibrarySource = {
-  libraryExercises: readonly LibraryExercise[];
-  libraryEquipment: readonly Equipment[];
-};
-
 /** A library exercise dropped on a cardio session or a segment is taken and placed by the library's pick rules, as a pick from the panel is. */
 function libraryDropsFor(
   block: Block,
-  { libraryExercises, libraryEquipment }: LibrarySource,
+  picks: LibraryPicks,
   onChange: (block: Block) => void,
 ): LibraryDrops {
-  const picks = new LibraryPicks({
-    newId: newBuilderId,
-    libraryExercises,
-    libraryEquipment,
-  });
-
   return {
-    accepts: (pick: LibraryPick) => {
-      if (pick.target === null) {
-        return picks.refusalFor(block, pick) === undefined;
-      }
-      const offer = LibrarySelection.offerFor(pick.target, {
-        block,
-        libraryExercises,
-      });
-
-      return (
-        offer !== null && LibrarySelection.offerTakes(offer, pick.exercise)
-      );
-    },
+    accepts: (pick: LibraryPick) => picks.refusalFor(block, pick) === undefined,
     apply: (pick: LibraryPick) =>
       onChange(picks.blockWithLibraryPick(block, pick)),
   };
@@ -107,6 +78,7 @@ type BlockWorkspaceProps = {
   level: ClientLevel;
   libraryEquipment: readonly Equipment[];
   libraryExercises: readonly LibraryExercise[];
+  libraryPicks: LibraryPicks;
   libraryTarget: LibraryTarget | null;
   openSessionId: string | undefined;
   onChange: (block: Block) => void;
@@ -123,6 +95,7 @@ export function BlockWorkspace({
   level,
   libraryEquipment,
   libraryExercises,
+  libraryPicks,
   libraryTarget,
   openSessionId,
   onChange,
@@ -135,11 +108,7 @@ export function BlockWorkspace({
   const articles = useRef(new Map<string, HTMLElement>());
   const [scrollTarget, setScrollTarget] = useState<string | null>(null);
   const focusLater = usePendingFocus();
-  const libraryDrops = libraryDropsFor(
-    block,
-    { libraryExercises, libraryEquipment },
-    onChange,
-  );
+  const libraryDrops = libraryDropsFor(block, libraryPicks, onChange);
 
   useEffect(() => {
     if (!scrollTarget) return;

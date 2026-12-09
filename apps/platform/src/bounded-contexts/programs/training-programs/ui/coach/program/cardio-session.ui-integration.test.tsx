@@ -1010,6 +1010,110 @@ describe("exercises from the library", () => {
     expect(segmentKinds("Cardio")).toEqual(["Steady"]);
   });
 
+  it("refuses an exercise that is not cardio clicked for a steady segment once she switches the type by hand", async () => {
+    // arrange
+    const user = await openSaturday({
+      saturday: cardio("Moderate cardio", [steady(25)]),
+    });
+    await user.click(
+      screen.getByRole("button", { name: "Replace Treadmill walk" }),
+    );
+    const pane = libraryPane();
+    await user.click(
+      within(pane).getByRole("combobox", { name: "Exercise type" }),
+    );
+    await user.click(await screen.findByRole("option", { name: "Resistance" }));
+
+    // act
+    await user.click(
+      within(pane).getByRole("button", { name: "Add Barbell Back Squat" }),
+    );
+
+    // assert
+    expect(
+      await screen.findByText(
+        "Barbell Back Squat not added: a cardio session takes cardio exercises",
+      ),
+    ).toBeInTheDocument();
+
+    // act
+    await user.click(within(pane).getByRole("button", { name: "Add Burpee" }));
+    await advance(SAVE_DELAY_MS);
+
+    // assert
+    expect(
+      await screen.findByText(
+        "Burpee not added: a cardio session takes cardio exercises",
+      ),
+    ).toBeInTheDocument();
+    const [kept] = segments("Moderate cardio");
+    expect(
+      within(kept).getByRole("button", { name: "Treadmill walk" }),
+    ).toBeInTheDocument();
+    expect(
+      within(kept).getByRole("spinbutton", { name: "Minutes" }),
+    ).toHaveValue(25);
+    expect(saveRequests).toHaveLength(0);
+  });
+
+  it("refuses a lifting exercise clicked for the intervals and still takes a Conditioning one", async () => {
+    // arrange
+    const user = await openSaturday({
+      saturday: cardio("Cardio", [rounds([])]),
+    });
+    await user.click(
+      screen.getByRole("button", { name: "Add exercise to the intervals" }),
+    );
+    const pane = libraryPane();
+    await user.click(
+      within(pane).getByRole("combobox", { name: "Exercise type" }),
+    );
+    await user.click(await screen.findByRole("option", { name: "Resistance" }));
+
+    // act
+    await user.click(
+      within(pane).getByRole("button", { name: "Add Barbell Back Squat" }),
+    );
+
+    // assert
+    expect(
+      await screen.findByText(
+        "Barbell Back Squat not added: a cardio session takes cardio exercises",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("spinbutton", { name: "Barbell Back Squat reps" }),
+    ).not.toBeInTheDocument();
+
+    // act
+    await user.click(within(pane).getByRole("button", { name: "Add Burpee" }));
+
+    // assert
+    expect(
+      await screen.findByText("Burpee added to Cardio · Intervals"),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("spinbutton", { name: "Burpee reps" })).toHaveValue(
+      12,
+    );
+  });
+
+  it("opens a steady segment that already holds an exercise that is not cardio", async () => {
+    // arrange
+    const saturday = cardio("Cardio", [steady(20, BARBELL_SQUAT.id)]);
+
+    // act
+    await openSaturday({ saturday });
+
+    // assert
+    const [opened] = segments("Cardio");
+    expect(
+      within(opened).getByRole("button", { name: "Barbell Back Squat" }),
+    ).toBeInTheDocument();
+    expect(
+      within(opened).getByRole("spinbutton", { name: "Minutes" }),
+    ).toHaveValue(20);
+  });
+
   it("opens an exercise's detail from a steady and an intervals segment, and returns focus to the name", async () => {
     // arrange
     const user = await openSaturday({

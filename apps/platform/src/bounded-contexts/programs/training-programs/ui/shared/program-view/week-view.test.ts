@@ -7,6 +7,7 @@ import {
   clampedWeekOfPlan,
   currentWeekOfPlan,
   defaultWeekday,
+  planOn,
   weekViewAt,
 } from "./week-view";
 
@@ -164,5 +165,29 @@ describe("the week the page shows", () => {
     expect(weekViewAt(reading, current).days.some((day) => day.isToday)).toBe(
       false,
     );
+  });
+});
+
+describe("a day of a block as the builder plans it", () => {
+  it("reads a day whose calendar names a cardio session the block no longer holds as rest", () => {
+    // arrange
+    const reading = readingAt("2026-12-16T10:00:00.000Z");
+    const block = {
+      ...reading.content.plan.blocks[0],
+      calendar: {
+        ...reading.content.plan.blocks[0].calendar,
+        sat: { kind: "cardio", cardioId: "missing" },
+      },
+    } as const;
+    const timing = {
+      level: reading.level,
+      exercisesById: reading.exercisesById,
+    };
+
+    // act
+    const plan = planOn(block, "sat", timing);
+
+    // assert
+    expect(plan).toEqual({ kind: "rest" });
   });
 });

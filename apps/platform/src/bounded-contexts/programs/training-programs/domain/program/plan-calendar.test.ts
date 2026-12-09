@@ -232,3 +232,21 @@ describe("PlanCalendar weeks", () => {
     expect(weeks.filter((week) => week.formDay !== null)).toHaveLength(5);
   });
 });
+
+describe("PlanCalendar weeks a form covers", () => {
+  it.each([
+    [1, []],
+    [2, [1]],
+    [3, [1, 2]],
+    [9, [7, 8]],
+  ])("answers the weeks before week %s", (weekOfPlan, covered) => {
+    // arrange
+    const week = weekOfPlan;
+
+    // act
+    const weeks = PlanCalendar.weeksCoveredByFormIn(week);
+
+    // assert
+    expect(weeks).toEqual(covered);
+  });
+});

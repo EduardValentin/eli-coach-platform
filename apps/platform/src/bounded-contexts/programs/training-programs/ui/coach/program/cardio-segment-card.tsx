@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowUp, Plus, Repeat, Trash2 } from "lucide-react";
-import { useId, useRef } from "react";
+import { useId, useRef, type ReactNode } from "react";
 
 import { cn, LABEL_CLASS } from "~/shared/design-system/lib";
 import {
@@ -11,6 +11,7 @@ import {
 
 import {
   BlockFilling,
+  CARDIO_INTENSITIES,
   CardioTiming,
   type CardioEditing,
   type CardioIntensity,
@@ -20,17 +21,21 @@ import {
   type LibraryTarget,
   type RoundsItem,
   type RoundsSegment,
-  type SegmentKind,
   type SteadySegment,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import { ExerciseNameButton } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/exercise-name-button";
-import { CARDIO_INTENSITIES } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/intensity-value";
+import { CARDIO_INTENSITY_WORDING } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/intensity-value";
 import {
   counted,
   exerciseNameOf,
   formatRest,
 } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/program-view";
 import { SegmentHeading } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/segment-block";
+import {
+  NO_EXERCISES_TEXT,
+  REST_BETWEEN_ROUNDS_LABEL,
+  SEGMENT_KIND_LABELS,
+} from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/segment-wording";
 import {
   EasyTime,
   ThenLabel,
@@ -59,11 +64,6 @@ import {
   type SegmentHold,
 } from "./session-dnd";
 
-export const SEGMENT_KIND_LABELS: Record<SegmentKind, string> = {
-  steady: "Steady",
-  rounds: "Intervals",
-};
-
 /** Where focus goes after a segment moves or leaves; the cardio session knows its other segments and its add control. */
 export type SegmentFocus = {
   onSegment: (segmentId: string) => void;
@@ -89,9 +89,10 @@ const KIND_CLASS = "text-sm font-semibold text-text-primary";
 const DETAIL_CLASS =
   "min-w-0 text-sm font-normal text-text-secondary tabular-nums";
 
-const INTENSITY_OPTIONS = (
-  Object.keys(CARDIO_INTENSITIES) as CardioIntensity[]
-).map((value) => ({ value, label: CARDIO_INTENSITIES[value].word }));
+const INTENSITY_OPTIONS = CARDIO_INTENSITIES.map((value) => ({
+  value,
+  label: CARDIO_INTENSITY_WORDING[value].word,
+}));
 
 const MEASURE_OPTIONS: { value: ItemMeasure; label: string }[] = [
   { value: "reps", label: "Reps" },
@@ -132,6 +133,27 @@ function measuredItem(
     : { ...base, reps: amount };
 }
 
+type LabelledFieldProps = {
+  label: string;
+  labelId?: string;
+  children: ReactNode;
+};
+
+function LabelledField({ label, labelId, children }: LabelledFieldProps) {
+  return (
+    <div className="grid content-start gap-1">
+      <span
+        aria-hidden={labelId === undefined ? "true" : undefined}
+        className={LABEL_CLASS}
+        id={labelId}
+      >
+        {label}
+      </span>
+      {children}
+    </div>
+  );
+}
+
 type NumberFieldProps = {
   label: string;
   value: number;
@@ -140,17 +162,14 @@ type NumberFieldProps = {
 
 function NumberField({ label, value, onCommit }: NumberFieldProps) {
   return (
-    <div className="grid content-start gap-1">
-      <span aria-hidden="true" className={LABEL_CLASS}>
-        {label}
-      </span>
+    <LabelledField label={label}>
       <CountField
         className="w-20"
         label={label}
         onCommit={onCommit}
         value={value}
       />
-    </div>
+    </LabelledField>
   );
 }
 
@@ -162,10 +181,7 @@ type RestFieldProps = {
 
 function RestField({ label, seconds, onCommit }: RestFieldProps) {
   return (
-    <div className="grid content-start gap-1">
-      <span aria-hidden="true" className={LABEL_CLASS}>
-        {label}
-      </span>
+    <LabelledField label={label}>
       <RowTextField
         className="w-20"
         format={formatRest}
@@ -175,7 +191,7 @@ function RestField({ label, seconds, onCommit }: RestFieldProps) {
         problem={REST_PROBLEM}
         value={seconds}
       />
-    </div>
+    </LabelledField>
   );
 }
 
@@ -188,10 +204,7 @@ function IntensityField({ value, onChange }: IntensityFieldProps) {
   const labelId = useId();
 
   return (
-    <div className="grid content-start gap-1">
-      <span className={LABEL_CLASS} id={labelId}>
-        Intensity
-      </span>
+    <LabelledField label="Intensity" labelId={labelId}>
       <div className="w-fit max-w-full">
         <ChoiceGroup
           aria-labelledby={labelId}
@@ -205,7 +218,7 @@ function IntensityField({ value, onChange }: IntensityFieldProps) {
           ))}
         </ChoiceGroup>
       </div>
-    </div>
+    </LabelledField>
   );
 }
 
@@ -309,7 +322,7 @@ function RoundsFields({
           />
         )}
         <RestField
-          label="Rest between rounds"
+          label={REST_BETWEEN_ROUNDS_LABEL}
           onCommit={(restBetweenRoundsSeconds) =>
             changeSegment({ ...segment, restBetweenRoundsSeconds })
           }
@@ -346,7 +359,7 @@ function RoundsFields({
         emptyFocus={addButton}
         emptyText={
           BlockFilling.segmentNamesNoExercise(segment)
-            ? "No exercises yet"
+            ? NO_EXERCISES_TEXT
             : undefined
         }
         frame="bracket"
