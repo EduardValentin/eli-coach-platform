@@ -21,6 +21,8 @@ import {
 } from "~test-support/published-program-page";
 
 import { CoachProgram } from "./coach-program";
+import { spokenText, viewerIsIn } from "~test-support/program-reader";
+import { stubMatchMedia } from "~test-support/viewport";
 
 const MONDAY_OF_WEEK_1 = "/?week=1&day=mon";
 const SQUAT_SWAPS = /^2 swaps\s*for Back squat$/;
@@ -328,15 +330,7 @@ function programWithDays(changes: DayChanges = {}): PublishedProgramPage {
 
 beforeEach(() => {
   viewerIsIn("Europe/Bucharest");
-  Object.defineProperty(window, "matchMedia", {
-    configurable: true,
-    value: (query: string) => ({
-      addEventListener: () => {},
-      matches: false,
-      media: query,
-      removeEventListener: () => {},
-    }),
-  });
+  stubMatchMedia(() => false);
 });
 
 afterEach(() => {
@@ -1215,16 +1209,6 @@ function exercise(name: string): HTMLElement {
   return heading.closest("article") as HTMLElement;
 }
 
-/** What a screen reader reads of an element: its text without what is hidden from it. */
-function spokenText(element: Element): string {
-  const copy = element.cloneNode(true) as Element;
-  copy.querySelectorAll('[aria-hidden="true"]').forEach((hidden) => {
-    hidden.remove();
-  });
-
-  return copy.textContent ?? "";
-}
-
 function positionsAndNames(): string[][] {
   return within(openedDay())
     .getAllByRole("heading", { level: 4 })
@@ -1294,15 +1278,6 @@ function progressionOf(detail: HTMLElement): string {
   });
 
   return heading.nextElementSibling?.textContent ?? "";
-}
-
-function viewerIsIn(timeZone: string) {
-  const actual = new Intl.DateTimeFormat().resolvedOptions();
-
-  vi.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions").mockReturnValue({
-    ...actual,
-    timeZone,
-  });
 }
 
 async function renderPage(view: PublishedProgramPage, address: string) {

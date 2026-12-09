@@ -15,6 +15,7 @@ import {
 } from "~test-support/published-program-page";
 
 import { CoachProgram } from "./coach-program";
+import { spokenText, viewerIsIn } from "~test-support/program-reader";
 
 const CLIENT_ID = "4f1f3a3e-6b0a-4f45-9a3c-1c3b2f0a5d11";
 
@@ -28,7 +29,7 @@ const JANE = {
 const PUBLISHED = examplePublishedPage();
 
 beforeEach(() => {
-  coachIsIn("Europe/Bucharest");
+  viewerIsIn("Europe/Bucharest");
 });
 
 afterEach(() => {
@@ -331,15 +332,6 @@ function sectionNames(): string[] {
     .map((id) => document.getElementById(id)?.textContent ?? "");
 }
 
-function coachIsIn(timeZone: string) {
-  const actual = new Intl.DateTimeFormat().resolvedOptions();
-
-  vi.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions").mockReturnValue({
-    ...actual,
-    timeZone,
-  });
-}
-
 async function renderPage(view: ProgramPageView) {
   const router = createMemoryRouter(
     [{ Component: () => <CoachProgram view={view} />, path: "/" }],
@@ -348,14 +340,4 @@ async function renderPage(view: ProgramPageView) {
 
   render(<RouterProvider router={router} />);
   await screen.findByRole("heading", { level: 1, name: "Program" });
-}
-
-/** A heading's text as a screen reader reads it, without what is hidden from it. */
-function spokenText(element: Element): string {
-  const copy = element.cloneNode(true) as Element;
-  copy.querySelectorAll('[aria-hidden="true"]').forEach((hidden) => {
-    hidden.remove();
-  });
-
-  return copy.textContent ?? "";
 }

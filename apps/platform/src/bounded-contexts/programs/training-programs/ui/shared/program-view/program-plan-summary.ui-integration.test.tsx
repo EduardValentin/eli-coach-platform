@@ -11,6 +11,7 @@ import { Reading } from "~/shared/design-system/portal";
 import type { ProgramPlanView } from "~/bounded-contexts/programs/training-programs/public/program-page";
 
 import { ProgramPlanSummary } from "./program-plan-summary";
+import { viewerIsIn } from "~test-support/program-reader";
 
 const PUBLISHED_AT = "2026-12-04T12:00:00.000Z";
 
@@ -35,7 +36,7 @@ afterEach(() => {
 describe("the plan summary", () => {
   it("reads the week she is in, when the plan ends and her next form day on the day she is published", () => {
     // arrange
-    coachIsIn("Europe/Bucharest");
+    viewerIsIn("Europe/Bucharest");
 
     // act
     renderSummary(PLAN);
@@ -52,7 +53,7 @@ describe("the plan summary", () => {
     ["2026-12-21T12:00:00.000Z", "today"],
   ])("counts the days to her next form day on %s as %s", (now, inDays) => {
     // arrange
-    coachIsIn("Europe/Bucharest");
+    viewerIsIn("Europe/Bucharest");
 
     // act
     renderSummary({ ...PLAN, now });
@@ -63,7 +64,7 @@ describe("the plan summary", () => {
 
   it("names her form day by the weekday she prefers", () => {
     // arrange
-    coachIsIn("Europe/Bucharest");
+    viewerIsIn("Europe/Bucharest");
 
     // act
     renderSummary({ ...PLAN, checkInWeekday: "thu" });
@@ -78,7 +79,7 @@ describe("the plan summary", () => {
 
   it("names her form day on a Monday when she has no preferred weekday", () => {
     // arrange
-    coachIsIn("Europe/Bucharest");
+    viewerIsIn("Europe/Bucharest");
 
     // act
     renderSummary({ ...PLAN, checkInWeekday: null });
@@ -93,7 +94,7 @@ describe("the plan summary", () => {
 
   it("says when the plan ended, with no next form day and no week marked, once it has", () => {
     // arrange
-    coachIsIn("Europe/Bucharest");
+    viewerIsIn("Europe/Bucharest");
 
     // act
     renderSummary({ ...PLAN, now: "2027-02-19T12:00:00.000Z" });
@@ -106,11 +107,11 @@ describe("the plan summary", () => {
   it("turns to the next week at the viewer's own midnight", () => {
     // arrange
     const lateOnTheTenth = { ...PLAN, now: "2026-12-10T22:30:00.000Z" };
-    coachIsIn("Europe/Bucharest");
+    viewerIsIn("Europe/Bucharest");
     renderSummary(lateOnTheTenth);
     const inBucharest = readings()[0];
     cleanup();
-    coachIsIn("America/Los_Angeles");
+    viewerIsIn("America/Los_Angeles");
 
     // act
     renderSummary(lateOnTheTenth);
@@ -124,11 +125,11 @@ describe("the plan summary", () => {
     // arrange
     const lateFriday = "2026-12-04T23:30:00.000Z";
     const latePublish = { ...PLAN, dayOne: lateFriday, now: lateFriday };
-    coachIsIn("Europe/Bucharest");
+    viewerIsIn("Europe/Bucharest");
     renderSummary(latePublish);
     const inBucharest = { readings: readings(), firstWeek: firstWeekDate() };
     cleanup();
-    coachIsIn("America/Los_Angeles");
+    viewerIsIn("America/Los_Angeles");
 
     // act
     renderSummary(latePublish);
@@ -150,7 +151,7 @@ describe("the plan summary", () => {
 
   it("adds the reading it is given after its own", () => {
     // arrange
-    coachIsIn("Europe/Bucharest");
+    viewerIsIn("Europe/Bucharest");
 
     // act
     renderSummary(PLAN, {
@@ -191,15 +192,6 @@ function renderSummary(
       {...extra}
     />,
   );
-}
-
-function coachIsIn(timeZone: string) {
-  const actual = new Intl.DateTimeFormat().resolvedOptions();
-
-  vi.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions").mockReturnValue({
-    ...actual,
-    timeZone,
-  });
 }
 
 function readings(): string[][] {
