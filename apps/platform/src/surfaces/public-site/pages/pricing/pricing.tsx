@@ -26,6 +26,34 @@ import {
   type WaitlistPresentation,
 } from "~/bounded-contexts/sales/waitlist/ui/shared/waitlist-presentation";
 
+type WaitlistCtaCopy = { body: string; heading: string };
+
+type PricingCopy = { headerLine: string; waitlistCta: WaitlistCtaCopy | null };
+
+const NEUTRAL_WAITLIST_CTA: WaitlistCtaCopy = {
+  body: "Leave your email and you'll be the first to know when spots open.",
+  heading: "Join the coaching waitlist",
+};
+
+const NEUTRAL_PRICING_COPY: PricingCopy = {
+  headerLine: "Join the waitlist to hear when coaching opens.",
+  waitlistCta: NEUTRAL_WAITLIST_CTA,
+};
+
+const PRICING_COPY: Record<WaitlistPresentation["mode"], PricingCopy> = {
+  closed: NEUTRAL_PRICING_COPY,
+  disabled: { headerLine: "Choose your plan.", waitlistCta: null },
+  open: {
+    waitlistCta: {
+      body: "Join the waitlist and confirm your email to hold a reduced-price spot.",
+      heading: "Interested in the waitlist price?",
+    },
+    headerLine:
+      "Join the waitlist and lock in reduced pricing on every coaching plan.",
+  },
+  unavailable: NEUTRAL_PRICING_COPY,
+};
+
 export async function loader({ context }: LoaderFunctionArgs) {
   const { waitlistController } = context.get(waitlistContext);
   const waitlist = presentWaitlist(await waitlistController.getWaitlist());
@@ -63,6 +91,7 @@ export const handle = { publicContentFrame: "full-bleed" } as const;
 export default function PricingRoute() {
   const { botDetection } = useOutletContext<PublicOutletContext>();
   const { cards, waitlist } = useLoaderData<typeof loader>();
+  const { headerLine, waitlistCta } = PRICING_COPY[waitlist.mode];
 
   return (
     <section
@@ -73,13 +102,7 @@ export default function PricingRoute() {
         <h1 className="mb-6 font-heading text-4xl font-medium tracking-tight text-text-primary md:text-5xl lg:text-6xl">
           Coaching Plans
         </h1>
-        <p className="mb-8 text-lg leading-7 text-copy-muted">
-          {waitlist.mode === "disabled"
-            ? "Choose your plan."
-            : waitlist.showsBundleOffer
-              ? "Join the waitlist and lock in reduced pricing on every coaching plan."
-              : "Join the waitlist to hear when coaching opens."}
-        </p>
+        <p className="mb-8 text-lg leading-7 text-copy-muted">{headerLine}</p>
       </header>
 
       <BundleSelector
@@ -94,10 +117,14 @@ export default function PricingRoute() {
           "mx-auto w-full max-w-4xl p-8 text-center md:p-12",
         )}
       >
-        {waitlist.mode === "disabled" ? (
+        {waitlistCta === null ? (
           <AssessmentCallCta />
         ) : (
-          <WaitlistPricingCta botDetection={botDetection} waitlist={waitlist} />
+          <WaitlistPricingCta
+            botDetection={botDetection}
+            copy={waitlistCta}
+            mode={waitlist.mode}
+          />
         )}
       </section>
     </section>
@@ -106,26 +133,20 @@ export default function PricingRoute() {
 
 function WaitlistPricingCta(props: {
   botDetection: PublicOutletContext["botDetection"];
-  waitlist: WaitlistPresentation;
+  copy: WaitlistCtaCopy;
+  mode: WaitlistPresentation["mode"];
 }) {
-  const { isClosed, isUnavailable, mode } = props.waitlist;
-  const usesNeutralCopy = isUnavailable || isClosed;
-
   return (
     <>
       <h2 className="mb-4 font-heading text-2xl font-medium leading-8 text-text-primary">
-        {usesNeutralCopy
-          ? "Join the coaching waitlist"
-          : "Interested in the waitlist price?"}
+        {props.copy.heading}
       </h2>
       <p className="mb-8 text-base leading-6 text-copy-muted">
-        {props.waitlist.showsBundleOffer
-          ? "Join the waitlist and confirm your email to hold a reduced-price spot."
-          : "Leave your email and you'll be the first to know when spots open."}
+        {props.copy.body}
       </p>
       <WaitlistEmailForm
         botDetection={props.botDetection}
-        mode={mode}
+        mode={props.mode}
         variant="light"
       />
     </>

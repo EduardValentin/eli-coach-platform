@@ -47,22 +47,22 @@ export function PublicNutrition() {
     >
       <motion.div
         animate={prefersReducedMotion ? { opacity: 1, y: 0 } : undefined}
-        className="mx-auto grid max-w-stage px-6 motion-reduce:transform-none lg:@min-[62rem]:grid-cols-12 lg:items-start lg:@min-[62rem]:gap-x-16 lg:px-24"
+        className="mx-auto grid max-w-stage px-6 motion-reduce:transform-none lg:@public-nutrition-columns:grid-cols-12 lg:items-start lg:@public-nutrition-columns:gap-x-16 lg:px-24"
         initial={prefersReducedMotion ? false : { opacity: 0, y: 24 }}
         transition={{ duration: 0.6, ease: publicEase }}
         viewport={publicSectionRevealViewport}
         whileInView={prefersReducedMotion ? undefined : { opacity: 1, y: 0 }}
       >
         <h2
-          className="mb-8 text-center font-heading text-3xl leading-display-snug font-medium text-text-primary md:text-4xl lg:@min-[62rem]:col-span-5 lg:mb-0 lg:text-left lg:text-5xl"
+          className="mb-8 text-center font-heading text-3xl leading-display-snug font-medium text-text-primary md:text-4xl lg:@public-nutrition-columns:col-span-5 lg:mb-0 lg:text-left lg:text-5xl"
           id={headingId}
         >
           Eating in tune with your body.
         </h2>
 
-        <NutritionPlate className="mx-auto mb-10 h-auto w-full max-w-[280px] lg:@min-[62rem]:col-span-5 lg:@min-[62rem]:mx-0 lg:@min-[62rem]:-ml-3 lg:@min-[62rem]:mt-12 lg:@min-[62rem]:mb-0 lg:@min-[62rem]:max-w-[440px]" />
+        <NutritionPlate className="mx-auto mb-10 h-auto w-full max-w-[280px] lg:@public-nutrition-columns:col-span-5 lg:@public-nutrition-columns:mx-0 lg:@public-nutrition-columns:-ml-3 lg:@public-nutrition-columns:mt-12 lg:@public-nutrition-columns:mb-0 lg:@public-nutrition-columns:max-w-[440px]" />
 
-        <div className="mx-auto w-full max-w-xl lg:@min-[62rem]:col-span-6 lg:@min-[62rem]:col-start-7 lg:@min-[62rem]:row-span-2 lg:@min-[62rem]:row-start-1 lg:mx-0 lg:max-w-none">
+        <div className="mx-auto w-full max-w-xl lg:@public-nutrition-columns:col-span-6 lg:@public-nutrition-columns:col-start-7 lg:@public-nutrition-columns:row-span-2 lg:@public-nutrition-columns:row-start-1 lg:mx-0 lg:max-w-none">
           <PublicListHeading level="h3">What you get</PublicListHeading>
           <PublicList items={WHAT_YOU_GET} marker="tick" />
         </div>

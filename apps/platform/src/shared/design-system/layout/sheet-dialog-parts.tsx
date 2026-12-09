@@ -67,6 +67,7 @@ type SheetDialogHeaderProps = {
   title: string;
   description?: string;
   rule?: SheetDialogRule;
+  titleDescribedBy?: string;
   titleRef?: RefObject<HTMLHeadingElement | null>;
 };
 
@@ -75,6 +76,7 @@ export function SheetDialogHeader({
   title,
   description,
   rule = "subtle",
+  titleDescribedBy,
   titleRef,
 }: SheetDialogHeaderProps) {
   const announceHeader = useContext(ShownHeaderContext);
@@ -107,6 +109,7 @@ export function SheetDialogHeader({
       )}
       {eyebrow}
       <RadixDialog.Title
+        aria-describedby={titleDescribedBy}
         className="pr-10 text-lg leading-snug font-semibold text-text-primary outline-none md:text-xl"
         ref={titleRef}
         tabIndex={titleRef ? -1 : undefined}

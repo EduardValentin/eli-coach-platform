@@ -9,9 +9,13 @@ import { motion } from "motion/react";
 import { useId, useState } from "react";
 
 const MY_METHOD_PILLARS = [
-  "You’ll learn how your body works, so your training makes sense.",
-  "Whether you have an active menstrual cycle or not, your plan is still personalized around your body, energy, lifestyle, and goals.",
-  "You’ll get weekly support, workout reviews, and plan adjustments based on your progress, energy, and schedule.",
+  { text: "You’ll learn how your body works, so your training makes sense." },
+  {
+    text: "Whether you have an active menstrual cycle or not, your plan is still personalized around your body, energy, lifestyle, and goals.",
+  },
+  {
+    text: "You’ll get weekly support, workout reviews, and plan adjustments based on your progress, energy, and schedule.",
+  },
 ] as const;
 
 const WITH_COACH_PATH = "M 40 200 C 100 180, 180 70, 360 50";
@@ -200,10 +204,7 @@ export function PublicMyMethod() {
               Why progress is easier with support.
             </h2>
 
-            <PublicList
-              items={MY_METHOD_PILLARS.map((text) => ({ text }))}
-              marker="number"
-            />
+            <PublicList items={MY_METHOD_PILLARS} marker="number" />
           </motion.div>
 
           <ProgressGraph />

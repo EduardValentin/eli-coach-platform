@@ -1,13 +1,12 @@
 import type { WaitlistPresentation } from "~/bounded-contexts/sales/waitlist/ui/shared/waitlist-presentation";
-import { useEffect } from "react";
+import { useIntervalWhileVisible } from "~/shared/design-system/lib";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import {
-  type ClientLoaderFunctionArgs,
   Outlet,
   type ShouldRevalidateFunctionArgs,
   useLoaderData,
   useLocation,
   useMatches,
-  useRevalidator,
 } from "react-router";
 
 import type { BotDetectionConfig } from "~/shared/submission-checks/bot-detection";
@@ -19,48 +18,26 @@ import {
 } from "~/bounded-contexts/sales/store/ui/public/cart/cart-drawer";
 import { StoreCartProvider } from "~/bounded-contexts/sales/store/ui/public/cart/cart-provider";
 
+import { useWaitlistReadFetcher } from "~/bounded-contexts/sales/waitlist/ui/public/api-client";
+
 import { PublicLayout, type PublicContentFrame } from "./public-layout";
-import { loader, type PublicLayoutLoaderData } from "./layout.server";
+import { loader } from "./layout.server";
 
 export { loader };
 
 const WAITLIST_REREAD_INTERVAL_MS = 30_000;
 
-type ShellRead = { data: PublicLayoutLoaderData; pathname: string };
+type PublicPage = "landing" | "other";
 
-let lastShellRead: ShellRead | undefined;
-
-// A failed shell read on a page that already shows a read of the same page keeps
-// that read: an error boundary would replace the page the visitor is typing in.
-export async function clientLoader({
-  request,
-  serverLoader,
-}: ClientLoaderFunctionArgs) {
-  const pathname = new URL(request.url).pathname;
-
-  try {
-    const data = await serverLoader<typeof loader>();
-    lastShellRead = { data, pathname };
-
-    return data;
-  } catch (error) {
-    if (lastShellRead?.pathname === pathname) {
-      return lastShellRead.data;
-    }
-
-    throw error;
-  }
-}
-
-clientLoader.hydrate = true as const;
+type RereadArrival = {
+  requestedUnder: WaitlistPresentation;
+  waitlist: WaitlistPresentation;
+};
 
 // Shared page settings that no query parameter changes: a filter click must not
 // re-fetch the shell, or the URL would wait on it. A submission is declined too,
 // because a submission must not change what the page shows (PRD Rule 19): a new
-// and a repeated signup leave the same page. Anything else re-fetches the shell,
-// including the landing page's periodic revalidate() for the waitlist state. The
-// root sits that re-read out, so a failed one falls back to the shell's last read
-// instead of the root's error page.
+// and a repeated signup leave the same page. Anything else re-fetches the shell.
 export function shouldRevalidate({
   currentUrl,
   defaultShouldRevalidate,
@@ -84,20 +61,23 @@ export type PublicOutletContext = {
 };
 
 export default function PublicLayoutRoute() {
-  const { botDetection, session, storeCurrency, storePath, waitlist } =
-    useLoaderData<typeof loader>();
+  const {
+    botDetection,
+    session,
+    storeCurrency,
+    storePath,
+    waitlist: shellWaitlist,
+  } = useLoaderData<typeof loader>();
   const location = useLocation();
   const contentFrame = useContentFrame();
-  const isHomepage = location.pathname === "/";
-  const scrollBehavior = isHomepage ? "hero-overlay" : "solid";
-  useLandingWaitlistReread({
-    pathname: location.pathname,
-    waitlistMode: waitlist.mode,
-  });
+  const page: PublicPage = location.pathname === "/" ? "landing" : "other";
+  const scrollBehavior = page === "landing" ? "hero-overlay" : "solid";
+  const waitlist = useLandingWaitlistReread(shellWaitlist, page);
 
-  const homepageFooterCta = isHomepage ? (
-    <PublicFooterCta botDetection={botDetection} waitlist={waitlist} />
-  ) : undefined;
+  const homepageFooterCta =
+    page === "landing" ? (
+      <PublicFooterCta botDetection={botDetection} waitlist={waitlist} />
+    ) : undefined;
 
   return (
     <StoreCartProvider initialCurrency={storeCurrency}>
@@ -119,53 +99,42 @@ export default function PublicLayoutRoute() {
   );
 }
 
-function useLandingWaitlistReread(options: {
-  pathname: string;
-  waitlistMode: WaitlistPresentation["mode"];
-}) {
-  const { revalidate } = useRevalidator();
-  const rereadsWaitlist =
-    options.pathname === "/" && options.waitlistMode !== "disabled";
+function useLandingWaitlistReread(
+  shellWaitlist: WaitlistPresentation,
+  page: PublicPage,
+): WaitlistPresentation {
+  const { read, waitlist: reread } = useWaitlistReadFetcher();
+  const shellReadAtRequest = useRef(shellWaitlist);
+  const [arrival, setArrival] = useState<RereadArrival | null>(null);
+  const requestReread = () => {
+    shellReadAtRequest.current = shellWaitlist;
+    read();
+  };
+  const noteArrival = useEffectEvent((waitlist: WaitlistPresentation) => {
+    setArrival({ requestedUnder: shellReadAtRequest.current, waitlist });
+  });
 
   useEffect(() => {
-    if (!rereadsWaitlist) {
-      return;
+    if (reread !== null) {
+      noteArrival(reread);
     }
+  }, [reread]);
 
-    let timer: ReturnType<typeof setInterval> | undefined;
+  // The router keeps the shell loader's waitlist object until that loader runs
+  // again, so a re-read requested under another object is older than what the
+  // shell read and is not shown.
+  const shown =
+    page === "landing" && arrival?.requestedUnder === shellWaitlist
+      ? arrival.waitlist
+      : shellWaitlist;
+  const rereads = page === "landing" && shown.mode !== "disabled";
 
-    function stop() {
-      clearInterval(timer);
-      timer = undefined;
-    }
+  useIntervalWhileVisible(
+    requestReread,
+    rereads ? WAITLIST_REREAD_INTERVAL_MS : null,
+  );
 
-    function start() {
-      stop();
-      timer = setInterval(() => {
-        void revalidate();
-      }, WAITLIST_REREAD_INTERVAL_MS);
-    }
-
-    function followVisibility() {
-      if (document.visibilityState === "visible") {
-        void revalidate();
-        start();
-      } else {
-        stop();
-      }
-    }
-
-    if (document.visibilityState === "visible") {
-      start();
-    }
-
-    document.addEventListener("visibilitychange", followVisibility);
-
-    return () => {
-      stop();
-      document.removeEventListener("visibilitychange", followVisibility);
-    };
-  }, [rereadsWaitlist, revalidate]);
+  return shown;
 }
 
 function useContentFrame(): PublicContentFrame {

@@ -1,6 +1,9 @@
 import type { NotificationParty } from "~/bounded-contexts/clients/notifications/domain/notification";
 import type { NotificationBellItem } from "~/shared/design-system/layout";
-import { useCalendarDayTimeZone } from "~/shared/design-system/lib";
+import {
+  useCalendarDayTimeZone,
+  useIntervalWhileVisible,
+} from "~/shared/design-system/lib";
 import { pageFocusAction, toast } from "~/shared/design-system/toast";
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { generatePath, useFetcher, useNavigate, useSubmit } from "react-router";
@@ -88,30 +91,9 @@ export function useNotificationBell(
 function useMinuteBellCheck(): NotificationBellReply | null {
   const check = useFetcher<unknown>({ key: BELL_CHECK_KEY });
 
-  useEffect(() => {
-    let interval: ReturnType<typeof setInterval> | undefined;
-    const checkBell = () => {
-      void check.load(NOTIFICATIONS_API_PATHS.bell);
-    };
-    const keepChecking = () => {
-      clearInterval(interval);
-      interval = isVisible() ? setInterval(checkBell, MINUTE_MS) : undefined;
-    };
-    const followVisibility = () => {
-      if (isVisible()) {
-        checkBell();
-      }
-      keepChecking();
-    };
-
-    keepChecking();
-    document.addEventListener("visibilitychange", followVisibility);
-
-    return () => {
-      clearInterval(interval);
-      document.removeEventListener("visibilitychange", followVisibility);
-    };
-  }, [check.load]);
+  useIntervalWhileVisible(() => {
+    void check.load(NOTIFICATIONS_API_PATHS.bell);
+  }, MINUTE_MS);
 
   return useMemo(() => checkedBellOf(check.data), [check.data]);
 }
@@ -231,10 +213,6 @@ function firstDescriptionOf(
   }
 
   return null;
-}
-
-function isVisible(): boolean {
-  return document.visibilityState === "visible";
 }
 
 function timeAgo(arrivedAt: string, checkedAt: string): string {
