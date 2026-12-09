@@ -27,6 +27,7 @@ import {
 import type pg from "pg";
 
 import { AccountPortal } from "../support/account-portal";
+import { clerkActivityOf } from "../support/clerk-cookie-writes";
 import { answerOf, type ApiAnswer } from "../support/api-answers";
 import {
   createdEmailRegistry,
@@ -309,7 +310,10 @@ class CoachSession {
     const context = await browser.newContext({ baseURL });
     context.setDefaultTimeout(PAGE_TIMEOUT_MS);
     const page = await context.newPage();
-    const portal = new AccountPortal(page);
+    const portal = new AccountPortal(page, {
+      activity: clerkActivityOf(page),
+      reportTimedOutHold: log,
+    });
 
     await setupClerkTestingToken({ page });
     await page.goto("/coach");

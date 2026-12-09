@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { createClerkClient, type ClerkClient } from "@clerk/backend";
 import { setupClerkTestingToken } from "@clerk/testing/playwright";
-import { test as base, expect } from "@playwright/test";
+import { test as base, expect, type TestInfo } from "@playwright/test";
 import type { AccountRole } from "~/bounded-contexts/access/accounts/domain/account";
 import type { VisitorGender } from "~/bounded-contexts/scheduling/public/visitor";
 import type pg from "pg";
@@ -105,7 +105,11 @@ import {
   type SubmittedClient,
 } from "./submitted-clients";
 import { releaseClerkAccounts } from "./clerk-accounts";
-import { holdAppRequestsWhileClerkWritesCookies } from "./clerk-cookie-writes";
+import {
+  clerkActivityOf,
+  type ClerkHoldReport,
+  holdAppRequestsWhileClerkWritesCookies,
+} from "./clerk-cookie-writes";
 import { summarizeRevocations } from "./clerk-invitations";
 import {
   recordCreatedEmail,
@@ -320,6 +324,11 @@ type MeasuredClientAccount = {
 };
 let sequence = 0;
 
+function clerkHoldReporter(testInfo: TestInfo): ClerkHoldReport {
+  return (description) =>
+    testInfo.annotations.push({ type: "clerk-hold-timed-out", description });
+}
+
 function mintRecordedTestEmail(workerIndex: number): string {
   sequence += 1;
   // Clerk treats any address carrying a `+clerk_test` subaddress as a test
@@ -492,9 +501,12 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
   // App requests, from the page or through `page.request`, are also held while
   // Clerk's script rewrites its development-browser cookie, so none reaches
   // the app signed out.
-  page: async ({ appUrl, page }, use) => {
+  page: async ({ appUrl, page }, use, testInfo) => {
     await setupClerkTestingToken({ page });
-    await holdAppRequestsWhileClerkWritesCookies(page, appUrl);
+    await holdAppRequestsWhileClerkWritesCookies(page, {
+      appUrl,
+      reportTimedOutHold: clerkHoldReporter(testInfo),
+    });
     await use(page);
   },
 
@@ -585,8 +597,13 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
     await use(new PhotoLightbox(page));
   },
 
-  accountPortal: async ({ page }, use) => {
-    await use(new AccountPortal(page));
+  accountPortal: async ({ page }, use, testInfo) => {
+    await use(
+      new AccountPortal(page, {
+        activity: clerkActivityOf(page),
+        reportTimedOutHold: clerkHoldReporter(testInfo),
+      }),
+    );
   },
 
   // Each test releases its Clerk users and invitations as it ends, so a full

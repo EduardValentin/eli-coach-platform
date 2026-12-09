@@ -38,7 +38,7 @@ export default defineConfig({
     ],
   ],
   // The hosted Account Portal's bot-protection challenge can take a few
-  // retries to settle (see account-portal.ts's submitUntilAdvanced) — a
+  // retries to settle (see clerk-cookie-writes.ts's submitUntilAdvanced) — a
   // journey that completes two or three Clerk hosted-page steps needs more
   // than Playwright's 30s default to absorb that without going flaky.
   timeout: 90_000,

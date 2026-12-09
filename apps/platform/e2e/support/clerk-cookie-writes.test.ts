@@ -5,15 +5,17 @@ import type { APIRequestContext, Page } from "@playwright/test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
-  ANSWER_DUE_WITHIN_MS,
+  clerkActivityOf,
   ClerkCookieProbe,
   ClerkFrontendActivity,
   clerkCookiesWhole,
   ClerkCookieStillness,
+  clerkSignInSettled,
+  holdAppRequestsWhileClerkWritesCookies,
   holdBrowserApiRequestsUntil,
-  QUIET_AFTER_ANSWER_MS,
-  STILL_FOR_MS,
-  trackClerkFrontendActivity,
+  isRedirect,
+  submitUntilAdvanced,
+  type PortalStep,
 } from "./clerk-cookie-writes";
 
 const SIGNED_IN = [
@@ -144,7 +146,7 @@ describe("ClerkFrontendActivity", () => {
     activity.answered("client", 1_000);
 
     // act
-    const quiet = activity.isQuiet(1_000 + QUIET_AFTER_ANSWER_MS - 1);
+    const quiet = activity.isQuiet(1_001);
 
     // assert
     expect(quiet).toBe(false);
@@ -157,7 +159,7 @@ describe("ClerkFrontendActivity", () => {
     activity.answered("client", 1_200);
 
     // act
-    const quiet = activity.isQuiet(1_200 + QUIET_AFTER_ANSWER_MS);
+    const quiet = activity.isQuiet(11_200);
 
     // assert
     expect(quiet).toBe(true);
@@ -184,7 +186,7 @@ describe("ClerkFrontendActivity idleness", () => {
     activity.answered("client", 1_000);
 
     // act
-    const idle = activity.isIdle(1_000 + QUIET_AFTER_ANSWER_MS - 1);
+    const idle = activity.isIdle(1_001);
 
     // assert
     expect(idle).toBe(false);
@@ -199,7 +201,7 @@ describe("ClerkFrontendActivity idleness", () => {
     activity.answered("client", 1_100);
 
     // act
-    const idle = activity.isIdle(1_100 + QUIET_AFTER_ANSWER_MS);
+    const idle = activity.isIdle(11_100);
 
     // assert
     expect(idle).toBe(true);
@@ -229,7 +231,7 @@ describe("ClerkFrontendActivity for a request the app sends", () => {
     const awaitedWhenSent = activity.awaitedNow();
 
     // act
-    const noAnswerDue = activity.hasNoAnswerDue(awaitedWhenSent, 1_010);
+    const noAnswerDue = activity.hasNoAnswerDue(awaitedWhenSent, 1_500, 1_010);
 
     // assert
     expect(noAnswerDue).toBe(false);
@@ -247,7 +249,7 @@ describe("ClerkFrontendActivity for a request the app sends", () => {
     activity.answered("environment", 1_100);
 
     // assert
-    expect(activity.hasNoAnswerDue(awaitedWhenSent, 1_100)).toBe(true);
+    expect(activity.hasNoAnswerDue(awaitedWhenSent, 1_500, 1_100)).toBe(true);
   });
 
   it("does not wait for a request Clerk asks after the app request was sent", () => {
@@ -259,7 +261,7 @@ describe("ClerkFrontendActivity for a request the app sends", () => {
     activity.asked("token refresh", 1_000);
 
     // assert
-    expect(activity.hasNoAnswerDue(awaitedWhenSent, 1_000)).toBe(true);
+    expect(activity.hasNoAnswerDue(awaitedWhenSent, 1_500, 1_000)).toBe(true);
   });
 
   it("has no answer due once a new document replaces the one whose request was never answered", () => {
@@ -272,7 +274,7 @@ describe("ClerkFrontendActivity for a request the app sends", () => {
     activity.documentReplaced();
 
     // assert
-    expect(activity.hasNoAnswerDue(awaitedWhenSent, 1_010)).toBe(true);
+    expect(activity.hasNoAnswerDue(awaitedWhenSent, 1_500, 1_010)).toBe(true);
   });
 
   it("still has the last answer of requests Clerk sent together due when an earlier answer's quiet time ends", () => {
@@ -288,10 +290,7 @@ describe("ClerkFrontendActivity for a request the app sends", () => {
     activity.answered("client again", 591);
 
     // act
-    const noAnswerDue = activity.hasNoAnswerDue(
-      awaitedWhenSent,
-      591 + QUIET_AFTER_ANSWER_MS,
-    );
+    const noAnswerDue = activity.hasNoAnswerDue(awaitedWhenSent, 1_500, 592);
 
     // assert
     expect(noAnswerDue).toBe(false);
@@ -304,10 +303,7 @@ describe("ClerkFrontendActivity for a request the app sends", () => {
     const awaitedWhenSent = activity.awaitedNow();
 
     // act
-    const noAnswerDue = activity.hasNoAnswerDue(
-      awaitedWhenSent,
-      12_867 + ANSWER_DUE_WITHIN_MS - 1,
-    );
+    const noAnswerDue = activity.hasNoAnswerDue(awaitedWhenSent, 1_500, 14_366);
 
     // assert
     expect(noAnswerDue).toBe(false);
@@ -320,10 +316,7 @@ describe("ClerkFrontendActivity for a request the app sends", () => {
     const awaitedWhenSent = activity.awaitedNow();
 
     // act
-    const noAnswerDue = activity.hasNoAnswerDue(
-      awaitedWhenSent,
-      12_867 + ANSWER_DUE_WITHIN_MS,
-    );
+    const noAnswerDue = activity.hasNoAnswerDue(awaitedWhenSent, 1_500, 14_367);
 
     // assert
     expect(noAnswerDue).toBe(true);
@@ -335,7 +328,7 @@ describe("ClerkFrontendActivity for a request the app sends", () => {
     activity.asked("client", 12_867);
 
     // act
-    const idle = activity.isIdle(12_867 + ANSWER_DUE_WITHIN_MS);
+    const idle = activity.isIdle(14_367);
 
     // assert
     expect(idle).toBe(false);
@@ -349,7 +342,11 @@ describe("ClerkFrontendActivity for a step on a hosted page", () => {
     activity.asked("send code", 1_000);
 
     // act
-    const noAnswerDue = activity.hasNoAnswerDueWithin(4_000, 4_999);
+    const noAnswerDue = activity.hasNoAnswerDue(
+      activity.awaitedNow(),
+      4_000,
+      4_999,
+    );
 
     // assert
     expect(noAnswerDue).toBe(false);
@@ -362,7 +359,11 @@ describe("ClerkFrontendActivity for a step on a hosted page", () => {
     activity.asked("client", 1_500);
 
     // act
-    const noAnswerDue = activity.hasNoAnswerDueWithin(4_000, 5_500);
+    const noAnswerDue = activity.hasNoAnswerDue(
+      activity.awaitedNow(),
+      4_000,
+      5_500,
+    );
 
     // assert
     expect(noAnswerDue).toBe(true);
@@ -372,12 +373,13 @@ describe("ClerkFrontendActivity for a step on a hosted page", () => {
     // arrange
     const activity = new ClerkFrontendActivity();
     activity.asked("send code", 1_000);
+    const awaited = activity.awaitedNow();
 
     // act
     activity.answered("send code", 1_200);
 
     // assert
-    expect(activity.hasNoAnswerDueWithin(4_000, 1_200)).toBe(true);
+    expect(activity.hasNoAnswerDue(awaited, 4_000, 1_200)).toBe(true);
   });
 });
 
@@ -428,24 +430,24 @@ describe("ClerkCookieStillness", () => {
     // act
     stillness.observe(
       [{ name: "__client_uat" }, { name: "__session" }],
-      1_000 + STILL_FOR_MS,
+      11_000,
     );
 
     // assert
-    expect(stillness.isStill(1_000 + STILL_FOR_MS)).toBe(true);
+    expect(stillness.isStill(11_000)).toBe(true);
   });
 
   it("starts again when a cookie appears or goes", () => {
     // arrange
     const stillness = new ClerkCookieStillness();
     stillness.observe([{ name: "__session" }], 1_000);
-    stillness.observe([{ name: "__session" }], 1_000 + STILL_FOR_MS);
+    stillness.observe([{ name: "__session" }], 11_000);
 
     // act
-    stillness.observe([], 2_000 + STILL_FOR_MS);
+    stillness.observe([], 12_000);
 
     // assert
-    expect(stillness.isStill(2_000 + STILL_FOR_MS)).toBe(false);
+    expect(stillness.isStill(12_000)).toBe(false);
   });
 });
 
@@ -581,7 +583,7 @@ describe("ClerkCookieProbe", () => {
 
   it("answers whole once broken cookies have stayed the same for the still time", async () => {
     // arrange
-    readingClockAt(1_000, 1_000, 1_000 + STILL_FOR_MS);
+    readingClockAt(1_000, 1_000, 11_000);
     const broken = without("__session");
     const probe = new ClerkCookieProbe(
       pageWithCookies(broken, broken),
@@ -633,7 +635,7 @@ function responseTo(request: FakeRequest, status: number) {
   return { request: () => request, status: () => status };
 }
 
-describe("trackClerkFrontendActivity", () => {
+describe("clerkActivityOf", () => {
   beforeEach(() => {
     vi.stubEnv("CLERK_FAPI", FRONTEND_API_HOST);
   });
@@ -646,7 +648,7 @@ describe("trackClerkFrontendActivity", () => {
   it("is not idle while a Frontend API request waits for its answer", () => {
     // arrange
     const { page, events } = browserPage();
-    const activity = trackClerkFrontendActivity(page);
+    const activity = clerkActivityOf(page);
 
     // act
     events.emit("request", frontendApiRequest());
@@ -661,7 +663,7 @@ describe("trackClerkFrontendActivity", () => {
       // arrange
       readingClockAt(1_000);
       const { page, events } = browserPage();
-      const activity = trackClerkFrontendActivity(page);
+      const activity = clerkActivityOf(page);
       const request = frontendApiRequest();
       events.emit("request", request);
 
@@ -669,8 +671,8 @@ describe("trackClerkFrontendActivity", () => {
       events.emit(event, request);
 
       // assert
-      expect(activity.isIdle(1_000 + QUIET_AFTER_ANSWER_MS - 1)).toBe(false);
-      expect(activity.isIdle(1_000 + QUIET_AFTER_ANSWER_MS)).toBe(true);
+      expect(activity.isIdle(1_001)).toBe(false);
+      expect(activity.isIdle(11_000)).toBe(true);
     },
   );
 
@@ -678,7 +680,7 @@ describe("trackClerkFrontendActivity", () => {
     // arrange
     readingClockAt(1_000);
     const { page, events } = browserPage();
-    const activity = trackClerkFrontendActivity(page);
+    const activity = clerkActivityOf(page);
     const request = frontendApiRequest();
     events.emit("request", request);
 
@@ -686,36 +688,29 @@ describe("trackClerkFrontendActivity", () => {
     events.emit("response", responseTo(request, 200));
 
     // assert
-    expect(activity.isIdle(1_000 + QUIET_AFTER_ANSWER_MS - 1)).toBe(false);
-    expect(activity.isIdle(1_000 + QUIET_AFTER_ANSWER_MS)).toBe(true);
+    expect(activity.isIdle(1_001)).toBe(false);
+    expect(activity.isIdle(11_000)).toBe(true);
   });
 
   it("dates each Frontend API request from when Clerk asked it", () => {
     // arrange
     readingClockAt(1_000);
     const { page, events } = browserPage();
-    const activity = trackClerkFrontendActivity(page);
+    const activity = clerkActivityOf(page);
 
     // act
     events.emit("request", frontendApiRequest());
     const awaitedWhenSent = activity.awaitedNow();
 
     // assert
-    expect(
-      activity.hasNoAnswerDue(
-        awaitedWhenSent,
-        1_000 + ANSWER_DUE_WITHIN_MS - 1,
-      ),
-    ).toBe(false);
-    expect(
-      activity.hasNoAnswerDue(awaitedWhenSent, 1_000 + ANSWER_DUE_WITHIN_MS),
-    ).toBe(true);
+    expect(activity.hasNoAnswerDue(awaitedWhenSent, 1_500, 2_499)).toBe(false);
+    expect(activity.hasNoAnswerDue(awaitedWhenSent, 1_500, 2_500)).toBe(true);
   });
 
   it("forgets Frontend API requests still awaited when a new main-frame document arrives", () => {
     // arrange
     const { page, events } = browserPage();
-    const activity = trackClerkFrontendActivity(page);
+    const activity = clerkActivityOf(page);
     events.emit("request", frontendApiRequest());
 
     // act
@@ -733,7 +728,7 @@ describe("trackClerkFrontendActivity", () => {
     (_label, frame, status) => {
       // arrange
       const { page, events } = browserPage();
-      const activity = trackClerkFrontendActivity(page);
+      const activity = clerkActivityOf(page);
       events.emit("request", frontendApiRequest());
 
       // act
@@ -748,7 +743,7 @@ describe("trackClerkFrontendActivity", () => {
     // arrange
     readingClockAt(1_000);
     const { page, events } = browserPage();
-    const activity = trackClerkFrontendActivity(page);
+    const activity = clerkActivityOf(page);
     const request = frontendApiRequest(`${APP_URL}/api/coach/exercises`);
 
     // act
@@ -758,4 +753,376 @@ describe("trackClerkFrontendActivity", () => {
     // assert
     expect(activity.isIdle(1_000)).toBe(true);
   });
+});
+
+const SETTLED = [
+  { name: "__clerk_db_jwt", value: "dvb_one" },
+  { name: "__clerk_db_jwt_0ocFdLKf", value: "dvb_one" },
+  { name: "__client_uat", value: "1796569339" },
+  { name: "__client_uat_0ocFdLKf", value: "1796569339" },
+  { name: "__session", value: "eyJ.token" },
+  { name: "__session_0ocFdLKf", value: "eyJ.token" },
+];
+
+describe("clerkSignInSettled", () => {
+  it("holds once Clerk has written every suffixed cookie of the signed-in session", () => {
+    // arrange
+    const cookies = SETTLED;
+
+    // act
+    const settled = clerkSignInSettled(cookies);
+
+    // assert
+    expect(settled).toBe(true);
+  });
+
+  it.each([
+    ["the suffixed session", "__session_0ocFdLKf"],
+    ["the suffixed development browser", "__clerk_db_jwt_0ocFdLKf"],
+    ["the suffixed client activity", "__client_uat_0ocFdLKf"],
+  ])("does not hold while %s is missing", (_label, missing) => {
+    // arrange
+    const cookies = SETTLED.filter(({ name }) => name !== missing);
+
+    // act
+    const settled = clerkSignInSettled(cookies);
+
+    // assert
+    expect(settled).toBe(false);
+  });
+
+  it("does not hold while the suffixed client activity still marks a signed-out visitor", () => {
+    // arrange
+    const cookies = SETTLED.map((cookie) =>
+      cookie.name === "__client_uat_0ocFdLKf"
+        ? { ...cookie, value: "0" }
+        : cookie,
+    );
+
+    // act
+    const settled = clerkSignInSettled(cookies);
+
+    // assert
+    expect(settled).toBe(false);
+  });
+});
+
+type ScriptedStep = {
+  movesOnAtSubmit: number;
+  moveSeenInTime: boolean;
+};
+
+// A field belongs to its step: once the step has moved on, filling it again
+// can only wait for a field that never returns.
+function scriptedStep({ movesOnAtSubmit, moveSeenInTime }: ScriptedStep) {
+  const actions: string[] = [];
+  let submits = 0;
+  const movedOn = () => submits >= movesOnAtSubmit;
+  const step: PortalStep = {
+    fill: async () => {
+      actions.push("fill");
+      if (movedOn()) throw new Error("the field left with its step");
+    },
+    submit: async () => {
+      actions.push("submit");
+      submits += 1;
+    },
+    waitForAdvance: async () => movedOn() && moveSeenInTime,
+    hasAdvanced: async () => movedOn(),
+    untilClerkAnswered: async () => {},
+  };
+
+  return { step, actions };
+}
+
+describe("submitUntilAdvanced", () => {
+  it("submits once when the step moves on within the wait", async () => {
+    // arrange
+    const { step, actions } = scriptedStep({
+      movesOnAtSubmit: 1,
+      moveSeenInTime: true,
+    });
+
+    // act
+    const advanced = await submitUntilAdvanced(step);
+
+    // assert
+    expect({ advanced, actions }).toEqual({
+      advanced: true,
+      actions: ["fill", "submit"],
+    });
+  });
+
+  it("fills a step only once Clerk has answered everything the page asked", async () => {
+    // arrange
+    const { step, actions } = scriptedStep({
+      movesOnAtSubmit: 1,
+      moveSeenInTime: true,
+    });
+    const stepWithClerkStillAnswering: PortalStep = {
+      ...step,
+      untilClerkAnswered: async () => {
+        actions.push("Clerk answered");
+      },
+    };
+
+    // act
+    const advanced = await submitUntilAdvanced(stepWithClerkStillAnswering);
+
+    // assert
+    expect({ advanced, actions }).toEqual({
+      advanced: true,
+      actions: ["Clerk answered", "fill", "submit"],
+    });
+  });
+
+  it("fills and submits again while the step stays where it was", async () => {
+    // arrange
+    const { step, actions } = scriptedStep({
+      movesOnAtSubmit: 2,
+      moveSeenInTime: true,
+    });
+
+    // act
+    const advanced = await submitUntilAdvanced(step);
+
+    // assert
+    expect({ advanced, actions }).toEqual({
+      advanced: true,
+      actions: ["fill", "submit", "fill", "submit"],
+    });
+  });
+
+  it("fills nothing more once the step moved on after its wait ran out", async () => {
+    // arrange
+    const { step, actions } = scriptedStep({
+      movesOnAtSubmit: 1,
+      moveSeenInTime: false,
+    });
+
+    // act
+    const advanced = await submitUntilAdvanced(step);
+
+    // assert
+    expect({ advanced, actions }).toEqual({
+      advanced: true,
+      actions: ["fill", "submit"],
+    });
+  });
+
+  it("gives up after four submits when the step never moves on", async () => {
+    // arrange
+    const { step, actions } = scriptedStep({
+      movesOnAtSubmit: Number.POSITIVE_INFINITY,
+      moveSeenInTime: true,
+    });
+
+    // act
+    const advanced = await submitUntilAdvanced(step);
+
+    // assert
+    expect({
+      advanced,
+      submits: actions.filter((a) => a === "submit"),
+    }).toEqual({
+      advanced: false,
+      submits: ["submit", "submit", "submit", "submit"],
+    });
+  });
+});
+
+describe("ClerkFrontendActivity for the hosted page's step", () => {
+  const SIGN_IN_ANSWERED_AT = 21_050;
+  const SEND_ASKED_AT = 21_072;
+  const SLOW_SEND_ANSWERED_AT = 22_350;
+  const SLOWEST_HOSTED_ANSWER_MS = 2_258;
+
+  function hostedPageSendingTheCode(): ClerkFrontendActivity {
+    const activity = new ClerkFrontendActivity();
+    activity.asked("sign in", 19_721);
+    activity.answered("sign in", SIGN_IN_ANSWERED_AT);
+    activity.asked("send code", SEND_ASKED_AT);
+    return activity;
+  }
+
+  it("still has the answer to a slow send due just before it lands", () => {
+    // arrange
+    const activity = hostedPageSendingTheCode();
+
+    // act
+    const noAnswerDue = activity.hasNoAnswerDue(
+      activity.awaitedNow(),
+      4_000,
+      SLOW_SEND_ANSWERED_AT - 1,
+    );
+
+    // assert
+    expect(noAnswerDue).toBe(false);
+  });
+
+  it("has no answer due once the slow send is answered", () => {
+    // arrange
+    const activity = hostedPageSendingTheCode();
+    const awaited = activity.awaitedNow();
+    activity.answered("send code", SLOW_SEND_ANSWERED_AT);
+
+    // act
+    const noAnswerDue = activity.hasNoAnswerDue(
+      awaited,
+      4_000,
+      SLOW_SEND_ANSWERED_AT,
+    );
+
+    // assert
+    expect(noAnswerDue).toBe(true);
+  });
+
+  it("still has an answer due as late as the slowest hosted answer seen", () => {
+    // arrange
+    const activity = hostedPageSendingTheCode();
+
+    // act
+    const noAnswerDue = activity.hasNoAnswerDue(
+      activity.awaitedNow(),
+      4_000,
+      SEND_ASKED_AT + SLOWEST_HOSTED_ANSWER_MS,
+    );
+
+    // assert
+    expect(noAnswerDue).toBe(false);
+  });
+
+  it("still has the send's answer due just before it is overdue", () => {
+    // arrange
+    const activity = hostedPageSendingTheCode();
+
+    // act
+    const noAnswerDue = activity.hasNoAnswerDue(
+      activity.awaitedNow(),
+      4_000,
+      SEND_ASKED_AT + 4_000 - 1,
+    );
+
+    // assert
+    expect(noAnswerDue).toBe(false);
+  });
+
+  it("has no answer due once a send that never gets its answer is overdue", () => {
+    // arrange
+    const activity = hostedPageSendingTheCode();
+
+    // act
+    const noAnswerDue = activity.hasNoAnswerDue(
+      activity.awaitedNow(),
+      4_000,
+      SEND_ASKED_AT + 4_000,
+    );
+
+    // assert
+    expect(noAnswerDue).toBe(true);
+  });
+
+  it("still has the answer to a newer request due while an overdue send stays unanswered", () => {
+    // arrange
+    const activity = hostedPageSendingTheCode();
+    const newerAskedAt = SEND_ASKED_AT + 4_000;
+    activity.asked("client", newerAskedAt);
+
+    // act
+    const noAnswerDue = activity.hasNoAnswerDue(
+      activity.awaitedNow(),
+      4_000,
+      newerAskedAt + 10,
+    );
+
+    // assert
+    expect(noAnswerDue).toBe(false);
+  });
+});
+
+describe("clerkActivityOf, per page", () => {
+  it("gives one page one activity tracker", () => {
+    // arrange
+    const { page } = browserPage();
+
+    // act
+    const first = clerkActivityOf(page);
+    const second = clerkActivityOf(page);
+
+    // assert
+    expect(second).toBe(first);
+  });
+});
+
+describe("isRedirect", () => {
+  it.each([299, 400, 200])("is false for status %i", (status) => {
+    // arrange
+    const answered = status;
+
+    // act
+    const redirect = isRedirect(answered);
+
+    // assert
+    expect(redirect).toBe(false);
+  });
+
+  it.each([300, 302, 399])("is true for status %i", (status) => {
+    // arrange
+    const answered = status;
+
+    // act
+    const redirect = isRedirect(answered);
+
+    // assert
+    expect(redirect).toBe(true);
+  });
+});
+
+describe("holdAppRequestsWhileClerkWritesCookies", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("reports a hold that ran out, once, and still sends the request", async () => {
+    // arrange
+    vi.stubEnv("CLERK_FAPI", FRONTEND_API_HOST);
+    let routeHandler: (
+      route: unknown,
+      request: unknown,
+    ) => Promise<void> = async () => {};
+    let cookieReads = 0;
+    const page = Object.assign(new EventEmitter(), {
+      mainFrame: () => MAIN_FRAME,
+      isClosed: () => false,
+      request: recordingRequestContext().request,
+      route: async (_url: string, handler: typeof routeHandler) => {
+        routeHandler = handler;
+      },
+      context: () => ({
+        cookies: async () => {
+          cookieReads += 1;
+          return [{ name: "__session" }, { name: `__other_${cookieReads}` }];
+        },
+      }),
+    });
+    const reports: string[] = [];
+    await holdAppRequestsWhileClerkWritesCookies(page as unknown as Page, {
+      appUrl: APP_URL,
+      reportTimedOutHold: (description) => reports.push(description),
+    });
+    const route = { fallback: vi.fn(async () => {}) };
+    const request = {
+      resourceType: () => "fetch",
+      url: () => `${APP_URL}/api/coach/exercises`,
+    };
+
+    // act
+    await routeHandler(route, request);
+
+    // assert
+    expect(reports).toEqual([
+      "An app request was sent after 5000 ms although Clerk's cookies had not settled.",
+    ]);
+    expect(route.fallback).toHaveBeenCalledTimes(1);
+  }, 10_000);
 });
