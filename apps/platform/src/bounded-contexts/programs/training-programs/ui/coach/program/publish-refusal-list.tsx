@@ -24,6 +24,7 @@ export type ListedRefusal = PublishRefusal | PublishHold;
 
 type PublishRefusalListProps = {
   refusals: readonly ListedRefusal[];
+  heading?: string;
   blocks: readonly Block[];
   gender: ClientGender;
   onOpenBlock: (blockId: string) => void;
@@ -35,7 +36,7 @@ type RefusalRowContent = {
   blockId: string | null;
 };
 
-const REFUSAL_ROW_CLASS =
+export const FINDING_ROW_CLASS =
   "flex min-h-12 w-full items-center gap-3 py-3 text-left";
 
 export function publishHoldReason(
@@ -148,7 +149,7 @@ function RefusalRow({
   const { blockId } = content;
   if (blockId === null) {
     return (
-      <div className={REFUSAL_ROW_CLASS} data-parity={hook}>
+      <div className={FINDING_ROW_CLASS} data-parity={hook}>
         <RefusalText content={content} hook={hook} />
       </div>
     );
@@ -156,7 +157,7 @@ function RefusalRow({
 
   return (
     <button
-      className={cn("group/refusal rounded-field", REFUSAL_ROW_CLASS)}
+      className={cn("group/refusal rounded-field", FINDING_ROW_CLASS)}
       data-parity={hook}
       onClick={() => onOpenBlock(blockId)}
       type="button"
@@ -174,6 +175,7 @@ function RefusalRow({
 
 export function PublishRefusalList({
   refusals,
+  heading = "Before you can publish",
   blocks,
   gender,
   onOpenBlock,
@@ -186,26 +188,21 @@ export function PublishRefusalList({
   });
 
   return (
-    <div className="grid gap-6">
-      <section aria-labelledby={headingId}>
-        <h3 className={cn(EYEBROW_CLASS, "mb-2")} id={headingId}>
-          Before you can publish
-        </h3>
-        <ul
-          aria-labelledby={headingId}
-          className="divide-y divide-border-subtle"
-        >
-          {rows.map((content, index) => (
-            <li key={`${content.message}:${content.blockId ?? ""}`}>
-              <RefusalRow
-                content={content}
-                hook={`refusal-${index + 1}`}
-                onOpenBlock={onOpenBlock}
-              />
-            </li>
-          ))}
-        </ul>
-      </section>
-    </div>
+    <section aria-labelledby={headingId}>
+      <h3 className={cn(EYEBROW_CLASS, "mb-2")} id={headingId}>
+        {heading}
+      </h3>
+      <ul aria-labelledby={headingId} className="divide-y divide-border-subtle">
+        {rows.map((content, index) => (
+          <li key={`${content.message}:${content.blockId ?? ""}`}>
+            <RefusalRow
+              content={content}
+              hook={`refusal-${index + 1}`}
+              onOpenBlock={onOpenBlock}
+            />
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

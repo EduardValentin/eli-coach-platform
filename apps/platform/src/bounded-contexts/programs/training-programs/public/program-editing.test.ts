@@ -10,11 +10,13 @@ import {
   PlanSequence,
   ProgramSuggestions,
   PublishRefusals,
+  PublishWarnings,
   SessionTiming,
   type BlockSetup,
   type DayChoice,
   type LossChange,
   type ProposedBlock,
+  type PublishWarning,
   type SequenceProblem,
 } from "./program-editing";
 
@@ -123,5 +125,30 @@ describe("what refuses a publish, as the browser reaches it", () => {
     // assert
     expect(content).toEqual([{ code: "no-blocks" }]);
     expect(startDate).toEqual({ code: "start-date-not-reached" });
+  });
+});
+
+describe("what is worth a look before publishing, as the browser reaches it", () => {
+  it("names a Strength block in a beginner's plan", () => {
+    // arrange
+    const suggestions = new ProgramSuggestions({
+      libraryExercises: [],
+      newId: idsFrom("suggested"),
+    });
+    const strength = suggestions.newBlock("strength", 4, {
+      setup: { ...SETUP, level: "beginner" },
+    });
+
+    // act
+    const warnings: PublishWarning[] = PublishWarnings.of([strength], {
+      level: "beginner",
+      exercisesById: new Map(),
+    });
+
+    // assert
+    expect(warnings).toContainEqual({
+      code: "strength-for-beginner",
+      message: "Strength for a client whose level is beginner",
+    });
   });
 });

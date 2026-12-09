@@ -10,6 +10,8 @@ const OVERVIEW = "Overview";
 
 const SAVE_REQUEST = /\/api\/coach\/clients\/[^/]+\/program\/draft$/;
 
+export type PublishLabel = "Publish" | "Publish anyway";
+
 export class ProgramBuilderPage {
   constructor(private readonly page: Page) {}
 
@@ -936,6 +938,10 @@ export class ProgramBuilderPage {
     ).toHaveCount(7);
   }
 
+  private get draftReview(): Locator {
+    return this.page.getByRole("dialog", { name: "Review the draft" });
+  }
+
   private get publishDialog(): Locator {
     return this.page.getByRole("dialog", { name: /^Publish version \d+$/ });
   }
@@ -1101,7 +1107,57 @@ export class ProgramBuilderPage {
     ).toContainText([...rows]);
   }
 
-  async expectNothingRefusingPublish(): Promise<void> {
+  async expectDraftCount(name: string): Promise<void> {
+    await expect(
+      this.page.getByRole("button", { name, exact: true }),
+    ).toBeVisible();
+  }
+
+  async openDraftReview(count: string): Promise<void> {
+    await expect(async () => {
+      await this.page.getByRole("button", { name: count, exact: true }).click();
+      await expect(this.draftReview).toBeVisible({
+        timeout: HYDRATION_RETRY_TIMEOUT_MS,
+      });
+    }).toPass();
+  }
+
+  async expectDraftReviewRefusals(rows: readonly string[]): Promise<void> {
+    await expect(
+      this.draftReview
+        .getByRole("list", { name: "Before you can publish" })
+        .getByRole("listitem"),
+    ).toContainText([...rows]);
+  }
+
+  async expectDraftReviewWarnings(rows: readonly string[]): Promise<void> {
+    await expect(
+      this.draftReview
+        .getByRole("region", { name: "Worth a look" })
+        .getByRole("listitem"),
+    ).toContainText([...rows]);
+  }
+
+  async followDraftReviewWarning(
+    warning: string,
+    place: string,
+  ): Promise<void> {
+    await this.draftReview
+      .getByRole("button", { name: new RegExp(escapedPattern(warning)) })
+      .click();
+    await expect(this.draftReview).toHaveCount(0);
+    await this.expectPlaceHeadingFocused(place);
+  }
+
+  async expectPublishWarnings(rows: readonly string[]): Promise<void> {
+    await expect(
+      this.publishDialog
+        .getByRole("region", { name: "Worth a look" })
+        .getByRole("listitem"),
+    ).toContainText([...rows]);
+  }
+
+  async expectNothingRefusingPublish(label: PublishLabel): Promise<void> {
     await expect(
       this.publishDialog.getByText(
         "The client sees this version as soon as you publish it.",
@@ -1111,7 +1167,7 @@ export class ProgramBuilderPage {
       this.publishDialog.getByRole("list", { name: "Before you can publish" }),
     ).toHaveCount(0);
     await expect(
-      this.publishDialog.getByRole("button", { name: "Publish", exact: true }),
+      this.publishDialog.getByRole("button", { name: label, exact: true }),
     ).toBeEnabled();
   }
 
@@ -1123,9 +1179,9 @@ export class ProgramBuilderPage {
     await this.expectPlaceHeadingFocused(place);
   }
 
-  async publish(): Promise<void> {
+  async publish(label: PublishLabel): Promise<void> {
     await this.publishDialog
-      .getByRole("button", { name: "Publish", exact: true })
+      .getByRole("button", { name: label, exact: true })
       .click();
   }
 

@@ -102,6 +102,7 @@ export {
   type ProposedBlock,
 } from "./program-suggestions";
 export { PublishRefusals, type PublishRefusal } from "./publish-refusals";
+export { PublishWarnings, type PublishWarning } from "./publish-warnings";
 export {
   PublishProgramUseCase,
   type ProgramPublishRefusal,
@@ -166,6 +167,7 @@ export {
   VERSION_STATUSES,
   WEEKDAY_LABELS,
   WEEKDAYS,
+  weekdayAbbreviation,
   type BlockType,
   type ClientLevel,
   type LastSetTechnique,

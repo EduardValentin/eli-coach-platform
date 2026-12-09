@@ -17,6 +17,8 @@ import {
 import {
   BLOCK_TYPE_LABELS,
   LibraryPicks,
+  PublishRefusals,
+  PublishWarnings,
   type LibraryPickRefusal,
   type Block,
   type BlockType,
@@ -29,6 +31,7 @@ import { newBuilderId } from "./builder-editing";
 import { AddBlockDialog } from "./add-block-dialog";
 import { ChangedElsewhereDialog } from "./changed-elsewhere-dialog";
 import { DiscardDraftDialog } from "./discard-draft-dialog";
+import type { FindingTarget } from "./draft-findings";
 import { libraryLinkFooter } from "./exercise-library-link";
 import {
   EditorAnnouncerProvider,
@@ -52,7 +55,11 @@ import { PublishDialog } from "./publish-dialog";
 import { openSessionIdOf } from "./block-workspace";
 import { ProgramOutline } from "./program-outline";
 import type { SaveState } from "./use-autosaved-draft";
-import { useBuilderState, type DraftView } from "./use-builder-state";
+import {
+  useBuilderState,
+  type BuilderState,
+  type DraftView,
+} from "./use-builder-state";
 import { actionsTriggerIn } from "./use-pending-focus";
 import { useHydrated } from "./use-hydrated";
 import { libraryPurpose, useLibraryPanel } from "./use-library-panel";
@@ -110,9 +117,29 @@ function useReturnFocusUnlessChangedElsewhere(
   );
 }
 
+function useDraftFindings({ draft, libraryExercises }: BuilderState) {
+  const { blocks } = draft.content.plan;
+  const exercisesById = useMemo(
+    () => new Map(libraryExercises.map((exercise) => [exercise.id, exercise])),
+    [libraryExercises],
+  );
+
+  return useMemo(
+    () => ({
+      refusals: PublishRefusals.contentOf(blocks),
+      warnings: PublishWarnings.of(blocks, {
+        level: draft.level,
+        exercisesById,
+      }),
+    }),
+    [blocks, draft.level, exercisesById],
+  );
+}
+
 function ProgramBuilder({ view }: { view: DraftView }) {
   const builder = useBuilderState(view);
   const { draft, saving, selected } = builder;
+  const findings = useDraftFindings(builder);
   const panel = useLibraryPanel();
   const [openSessions, setOpenSessions] = useState<Record<string, string>>({});
   const [railOpen, setRailOpen] = useState(false);
@@ -131,11 +158,11 @@ function ProgramBuilder({ view }: { view: DraftView }) {
   const focusHeadingOnClose = useRef(false);
   const publishButton = useRef<HTMLButtonElement>(null);
   const draftActionsButton = useRef<HTMLButtonElement>(null);
-  const blockOpenedFromRefusal = useRef(false);
+  const placeOpenedFromFinding = useRef(false);
   const publishReturnFocus = useReturnFocusUnlessChangedElsewhere(
     saving.state,
     () =>
-      blockOpenedFromRefusal.current
+      placeOpenedFromFinding.current
         ? placeHeading.current
         : publishButton.current,
   );
@@ -219,12 +246,15 @@ function ProgramBuilder({ view }: { view: DraftView }) {
   }
 
   function startPublishing() {
-    blockOpenedFromRefusal.current = false;
+    placeOpenedFromFinding.current = false;
     setPublishing(true);
   }
 
-  function openBlockFromRefusal(blockId: string) {
-    blockOpenedFromRefusal.current = true;
+  function openFinding({ blockId, sessionId }: FindingTarget) {
+    placeOpenedFromFinding.current = true;
+    if (sessionId !== undefined) {
+      setOpenSessions((current) => ({ ...current, [blockId]: sessionId }));
+    }
     builder.select({ kind: "block", blockId });
   }
 
@@ -277,6 +307,7 @@ function ProgramBuilder({ view }: { view: DraftView }) {
               onPublish: startPublishing,
               button: publishButton,
             }}
+            review={{ ...findings, blocks, onOpenFinding: openFinding }}
             railToggle={
               <SheetTrigger
                 aria-label="Program sections"
@@ -347,8 +378,9 @@ function ProgramBuilder({ view }: { view: DraftView }) {
               versionNumber: view.versionNumber,
               blocks,
             }}
-            onOpenBlock={openBlockFromRefusal}
+            findings={findings}
             onOpenChange={setPublishing}
+            onOpenFinding={openFinding}
             open={publishing}
             returnFocusTo={publishReturnFocus}
             saving={saving}

@@ -72,9 +72,8 @@ function PublishForm({ onOpenChange, version, problems, warnings, saving, onPubl
   const notSaved = saving.failing;
   // Refusals win (owner, 4 December 2026): while one is listed the button reads Publish, unavailable, whatever the saving state.
   const pending = refusing || notSaved ? null : pendingLabel(attempt, saving);
-  const shownWarnings = refusing ? [] : warnings;
-  const hasBody = refusing || notSaved || attempt.kind === 'failed' || shownWarnings.length > 0;
-  const hasFindings = refusing || shownWarnings.length > 0;
+  const hasBody = refusing || notSaved || attempt.kind === 'failed' || warnings.length > 0;
+  const hasFindings = refusing || warnings.length > 0;
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -98,14 +97,14 @@ function PublishForm({ onOpenChange, version, problems, warnings, saving, onPubl
             {attempt.kind === 'failed' && <Alert data-parity="publish-failed">{NOT_PUBLISHED_MESSAGE}</Alert>}
             {attempt.kind === 'refused' && <Alert data-parity="publish-refused">{`Version ${version.number} wasn’t published. Your draft is unchanged.`}</Alert>}
             {notSaved && <NotSavedAlert saving={saving} keepEditing={keepEditing} />}
-            {hasFindings && <ProgramFindings problems={refusals} warnings={shownWarnings} onOpen={openFinding} />}
+            {hasFindings && <ProgramFindings problems={refusals} warnings={warnings} onOpen={openFinding} />}
           </div>
         </SheetDialogBody>
       )}
       <SheetDialogFooter>
         <SheetDialogActions>
           <Button type="submit" disabled={refusing || notSaved || pending !== null} aria-busy={pending ? true : undefined}>
-            {pending ?? (shownWarnings.length > 0 ? 'Publish anyway' : 'Publish')}
+            {pending ?? (!refusing && warnings.length > 0 ? 'Publish anyway' : 'Publish')}
           </Button>
           <Button ref={keepEditing} type="button" variant="ghost" onClick={() => onOpenChange(false)}>
             Keep editing

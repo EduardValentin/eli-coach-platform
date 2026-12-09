@@ -253,6 +253,25 @@ describe('ProgramEditorPage', () => {
     expect(screen.queryByRole('dialog', { name: 'Publish version 1' })).not.toBeInTheDocument();
   });
 
+  it('draws each reviewed warning as a row: a button with an arrow where it opens a place, plain text where it does not', async () => {
+    // arrange
+    const user = renderProgramEditor('&pseed=draft&jstage=approved');
+    await user.click(within(rail()).getByRole('button', { name: /^2 Hypertrophy/ }));
+    await user.click(screen.getByRole('combobox', { name: 'Block type' }));
+    await user.click(screen.getByRole('option', { name: 'Strength' }));
+    await user.click(screen.getByRole('button', { name: /^\d+ things? worth a look$/ }));
+
+    // act
+    const list = within(within(screen.getByRole('dialog', { name: 'Review the draft' })).getByRole('region', { name: 'Worth a look' })).getByRole('list');
+
+    // assert
+    const opens = within(list).getAllByRole('button', { name: /is trained on fewer than 2 days$/ })[0]!;
+    expect(opens.closest('li')!.querySelector('[data-parity$="-arrow"]')).not.toBeNull();
+    const plain = within(list).getByText('Strength for a client whose level is beginner');
+    expect(within(list).queryByRole('button', { name: /^Strength for a client/ })).not.toBeInTheDocument();
+    expect(plain.closest('li')!.querySelector('[data-parity$="-arrow"]')).toBeNull();
+  });
+
   it('opens the block a reviewed warning concerns', async () => {
     // arrange
     const user = renderProgramEditor('&pseed=draft&jstage=approved');
@@ -264,6 +283,32 @@ describe('ProgramEditorPage', () => {
     // assert
     expect(screen.queryByRole('dialog', { name: 'Review the draft' })).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: /^Block \d · / })).toBeInTheDocument();
+  });
+
+  it('moves focus to the place heading after a warning is chosen from the top-bar list', async () => {
+    // arrange
+    const user = renderProgramEditor('&pseed=draft&jstage=approved');
+    await user.click(screen.getByRole('button', { name: /^\d+ things? worth a look$/ }));
+
+    // act
+    await user.click(within(screen.getByRole('dialog', { name: 'Review the draft' })).getByRole('button', { name: /is trained on fewer than 2 days$/ }));
+
+    // assert
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: /^Block \d · / })).toHaveFocus());
+  });
+
+  it('returns focus to the count when the list is closed with Escape', async () => {
+    // arrange
+    const user = renderProgramEditor('&pseed=draft&jstage=approved');
+    const count = screen.getByRole('button', { name: /^\d+ things? worth a look$/ });
+    await user.click(count);
+
+    // act
+    await user.keyboard('{Escape}');
+
+    // assert
+    expect(screen.queryByRole('dialog', { name: 'Review the draft' })).not.toBeInTheDocument();
+    await waitFor(() => expect(count).toHaveFocus());
   });
 
   it('shows the block header with a calibration switch and the block actions', async () => {
@@ -515,7 +560,7 @@ describe('ProgramEditorPage', () => {
     await user.click(screen.getByRole('button', { name: 'Publish' }));
 
     // act
-    await user.click(within(screen.getByRole('dialog', { name: 'Publish version 1' })).getByRole('button', { name: 'Publish' }));
+    await user.click(within(screen.getByRole('dialog', { name: 'Publish version 1' })).getByRole('button', { name: 'Publish anyway' }));
 
     // assert
     const changedElsewhere = await screen.findByRole('alertdialog', { name: 'This draft changed elsewhere' });
@@ -524,7 +569,7 @@ describe('ProgramEditorPage', () => {
     expect(screen.queryByText('Program page')).not.toBeInTheDocument();
   });
 
-  it('hides the parts later stories bring from the top bar at the scope of publishing version 1', async () => {
+  it('shows the count and not the preview in the top bar at the scope of publishing version 1', async () => {
     // arrange
     const user = renderProgramEditor('&pseed=draft&jstage=approved&pscope=version-one');
 
@@ -536,12 +581,11 @@ describe('ProgramEditorPage', () => {
 
     // assert
     expect(screen.queryByRole('button', { name: 'Preview as client' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /to fix before publishing$/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /worth a look$/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /to fix before publishing$/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Publish' })).toBeInTheDocument();
   });
 
-  it('hides the parts later stories bring from the top bar at the scope of reading the program week by week', async () => {
+  it('shows the count and not the preview in the top bar at the scope of reading the program week by week', async () => {
     // arrange
     const user = renderProgramEditor('&pseed=draft&jstage=approved&pscope=week-reading');
 
@@ -553,8 +597,7 @@ describe('ProgramEditorPage', () => {
 
     // assert
     expect(screen.queryByRole('button', { name: 'Preview as client' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /to fix before publishing$/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /worth a look$/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /to fix before publishing$/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Publish' })).toBeInTheDocument();
   });
 
