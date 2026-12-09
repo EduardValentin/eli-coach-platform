@@ -196,7 +196,6 @@ test(
 
     // act
     await page.keyboard.press("Escape");
-    // act
     await programBuilder.openPublishDialog();
 
     // assert
