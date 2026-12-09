@@ -24,7 +24,10 @@ import {
   ApiIntegrationTestSuite,
   type SentEmail,
 } from "~integration-test-config/api-integration-test-suite";
-import { resendRejects } from "~integration-test-config/wire-mock/expectations/resend-emails";
+import {
+  resendFailsWithoutVerdict,
+  resendRejects,
+} from "~integration-test-config/wire-mock/expectations/resend-emails";
 import { turnstileTokenForAction } from "~integration-test-config/wire-mock/expectations/turnstile-siteverify";
 
 const suite = new ApiIntegrationTestSuite({
@@ -718,6 +721,30 @@ describe("waitlist API integration", () => {
   it("lets a signup whose confirmation email the provider rejected ask again at once", async () => {
     // arrange
     await suite.wireMock.stub(resendRejects("waitlist-confirmation:"));
+    const firstResponse = await requestJoin("eli@example.com");
+    await expect
+      .poll(async () => readLinkStates("eli@example.com"))
+      .toEqual(["undelivered"]);
+
+    // act
+    const repeatResponse = await requestJoin("eli@example.com");
+
+    // assert
+    const [entry] = await readWaitlistEntries("eli@example.com");
+
+    expect(await firstResponse.json()).toEqual({ success: true });
+    expect(await repeatResponse.json()).toEqual({ success: true });
+    expect(entry).toMatchObject({ confirmedAt: null, pricing: "regular" });
+    await expect
+      .poll(async () => sentEmailsTo("eli@example.com"))
+      .toHaveLength(2);
+  });
+
+  it("lets a signup whose confirmation email the provider failed to take ask again at once", async () => {
+    // arrange
+    await suite.wireMock.stub(
+      resendFailsWithoutVerdict("waitlist-confirmation:"),
+    );
     const firstResponse = await requestJoin("eli@example.com");
     await expect
       .poll(async () => readLinkStates("eli@example.com"))

@@ -117,7 +117,7 @@ export class JoinWaitlistUseCase {
         reducedPricing: await this.reducedPricingOnOffer(),
       });
 
-      return result === "rejected" ? "failed" : "delivered";
+      return result === "sent" ? "delivered" : "failed";
     } catch {
       return "failed";
     }

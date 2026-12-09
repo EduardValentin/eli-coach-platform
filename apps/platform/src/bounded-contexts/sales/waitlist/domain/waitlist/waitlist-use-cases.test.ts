@@ -461,30 +461,27 @@ describe("JoinWaitlistUseCase", () => {
     expect(waitlistEmailsPort.sendConfirmation).not.toHaveBeenCalled();
   });
 
-  it.each<WaitlistEmailDelivery>(["sent", "unconfirmed"])(
-    "replaces the earlier links once the send answers %s, without an incident",
-    async (delivery) => {
-      // arrange
-      const confirmationLinksPort = createConfirmationLinks();
-      const incidents = createWaitlistIncidents();
-      const joinWaitlistUseCase = createJoinWaitlist({
-        confirmationLinksPort,
-        incidents,
-        waitlistEmailsPort: createWaitlistEmails(async () => delivery),
-      });
+  it("replaces the earlier links once the send answers sent, without an incident", async () => {
+    // arrange
+    const confirmationLinksPort = createConfirmationLinks();
+    const incidents = createWaitlistIncidents();
+    const joinWaitlistUseCase = createJoinWaitlist({
+      confirmationLinksPort,
+      incidents,
+      waitlistEmailsPort: createWaitlistEmails(async () => "sent"),
+    });
 
-      // act
-      await joinWaitlistUseCase.execute({ email: "eli@example.com" });
-      await settleBackgroundDelivery();
+    // act
+    await joinWaitlistUseCase.execute({ email: "eli@example.com" });
+    await settleBackgroundDelivery();
 
-      // assert
-      expect(confirmationLinksPort.replaceEarlierLinks).toHaveBeenCalledWith(
-        issuedLink,
-      );
-      expect(confirmationLinksPort.markUndelivered).not.toHaveBeenCalled();
-      expect(incidents.confirmationDeliveryFailed).not.toHaveBeenCalled();
-    },
-  );
+    // assert
+    expect(confirmationLinksPort.replaceEarlierLinks).toHaveBeenCalledWith(
+      issuedLink,
+    );
+    expect(confirmationLinksPort.markUndelivered).not.toHaveBeenCalled();
+    expect(incidents.confirmationDeliveryFailed).not.toHaveBeenCalled();
+  });
 
   it.each([
     ["a rejected send", async (): Promise<WaitlistEmailDelivery> => "rejected"],
@@ -493,6 +490,10 @@ describe("JoinWaitlistUseCase", () => {
       async (): Promise<WaitlistEmailDelivery> => {
         throw new Error("provider down");
       },
+    ],
+    [
+      "an unconfirmed send",
+      async (): Promise<WaitlistEmailDelivery> => "unconfirmed",
     ],
   ])(
     "marks only the new link undelivered and raises the incident after %s",
