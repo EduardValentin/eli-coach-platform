@@ -1,7 +1,12 @@
 import { expect, type Locator, type Page, type Route } from "@playwright/test";
 
 import { tabTo } from "./keyboard";
-import { escapedPattern, HYDRATION_RETRY_TIMEOUT_MS } from "./locator-text";
+import {
+  actUntil,
+  clickUntil,
+  escapedPattern,
+  HYDRATION_RETRY_TIMEOUT_MS,
+} from "./locator-text";
 
 export type PlanRow = { type: string; weeks: string };
 
@@ -991,12 +996,12 @@ export class ProgramBuilderPage {
       exact: true,
     });
 
-    await expect(async () => {
-      if (!(await segments.isVisible())) await face.click();
-      await expect(segments).toBeVisible({
-        timeout: HYDRATION_RETRY_TIMEOUT_MS,
-      });
-    }).toPass();
+    await actUntil(
+      async () => {
+        if (!(await segments.isVisible())) await face.click();
+      },
+      (within) => expect(segments).toBeVisible(within),
+    );
   }
 
   async chooseCardioPreset(preset: string): Promise<void> {
@@ -1114,12 +1119,10 @@ export class ProgramBuilderPage {
   }
 
   async openDraftReview(count: string): Promise<void> {
-    await expect(async () => {
-      await this.page.getByRole("button", { name: count, exact: true }).click();
-      await expect(this.draftReview).toBeVisible({
-        timeout: HYDRATION_RETRY_TIMEOUT_MS,
-      });
-    }).toPass();
+    await clickUntil(
+      this.page.getByRole("button", { name: count, exact: true }),
+      (within) => expect(this.draftReview).toBeVisible(within),
+    );
   }
 
   async expectDraftReviewRefusals(rows: readonly string[]): Promise<void> {

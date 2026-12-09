@@ -31,7 +31,14 @@ const NOON_UTC = 12;
 
 export const COACH_TIME_ZONE = "Europe/Bucharest";
 
-function coachDatePartsOf(instant: Date): Record<string, number> {
+type CoachDateParts = {
+  year: number;
+  month: number;
+  day: number;
+  hour: number;
+};
+
+function coachDatePartsOf(instant: Date): CoachDateParts {
   const parts = new Intl.DateTimeFormat("en-GB", {
     day: "numeric",
     hour: "numeric",
@@ -43,7 +50,7 @@ function coachDatePartsOf(instant: Date): Record<string, number> {
 
   return Object.fromEntries(
     parts.map((part) => [part.type, Number(part.value)]),
-  );
+  ) as CoachDateParts;
 }
 
 function isSameCoachDay(first: Date, second: Date): boolean {
@@ -88,7 +95,7 @@ export class CoachAvailability {
     await this.openEveryDayBetween(START_OF_DAY, END_OF_DAY);
   }
 
-  async closeTodayBefore(instant: Date): Promise<void> {
+  async closeFromHourOf(instant: Date): Promise<void> {
     const { startHour, endHour } = hoursEndedBy(instant);
 
     await this.openEveryDayBetween(startHour, endHour);

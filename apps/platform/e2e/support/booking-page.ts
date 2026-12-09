@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
-import { showMonthOfDay } from "./calendar-months";
+import { pressNextMonthWhile, showMonthOfDay } from "./calendar-months";
 import { clockTimeOf, dayNameOf, spacedPattern } from "./check-in-moments";
 import { HYDRATION_RETRY_TIMEOUT_MS } from "./locator-text";
 
@@ -24,9 +24,6 @@ export const BOOKING_PROFILE = {
 } as const;
 
 const CLOCK_TIME = /^\d{1,2}:\d{2}/;
-const NEXT_MONTH = /next month/i;
-const PREVIOUS_MONTH = /previous month/i;
-const MONTHS_AHEAD = 2;
 
 export class BookingPage {
   constructor(private readonly page: Page) {}
@@ -62,14 +59,10 @@ export class BookingPage {
 
     await this.page.goto("/book");
     await expect(this.days.getByRole("button").first()).toBeVisible();
-    for (
-      let shown = 0;
-      shown < MONTHS_AHEAD &&
-      ((await day.count()) === 0 || (await day.isDisabled()));
-      shown += 1
-    ) {
-      await this.page.getByRole("button", { name: NEXT_MONTH }).click();
-    }
+    await pressNextMonthWhile(
+      this.page,
+      async () => (await day.count()) === 0 || (await day.isDisabled()),
+    );
     await this.chooseDay(day);
   }
 
@@ -94,7 +87,7 @@ export class BookingPage {
     await expect(this.timeOf(instant, timeZone)).toBeVisible();
   }
 
-  private async dayButtonOnShownMonths(
+  private async openBookingOnMonthOf(
     instant: Date,
     timeZone: string,
   ): Promise<Locator> {
@@ -104,23 +97,20 @@ export class BookingPage {
 
     await this.page.goto("/book");
     await expect(this.days.getByRole("button").first()).toBeVisible();
-    await showMonthOfDay(day, {
-      next: this.page.getByRole("button", { name: NEXT_MONTH }),
-      previous: this.page.getByRole("button", { name: PREVIOUS_MONTH }),
-    });
+    await showMonthOfDay(day, this.page);
 
     return day;
   }
 
   async expectDayUnavailable(instant: Date, timeZone: string): Promise<void> {
     await expect(
-      await this.dayButtonOnShownMonths(instant, timeZone),
+      await this.openBookingOnMonthOf(instant, timeZone),
     ).toBeDisabled();
   }
 
   async expectDayOffered(instant: Date, timeZone: string): Promise<void> {
     await expect(
-      await this.dayButtonOnShownMonths(instant, timeZone),
+      await this.openBookingOnMonthOf(instant, timeZone),
     ).toBeEnabled();
   }
 

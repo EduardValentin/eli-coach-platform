@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
-import { escapedPattern, HYDRATION_RETRY_TIMEOUT_MS } from "./locator-text";
+import { clickUntil, escapedPattern } from "./locator-text";
 
 export type PublishedPlanReading = {
   week: string;
@@ -33,6 +33,10 @@ export class CoachProgramPage {
 
   private get versions(): Locator {
     return this.page.getByRole("region", { name: "Versions", exact: true });
+  }
+
+  private get nextWeekButton(): Locator {
+    return this.page.getByRole("button", { name: "Next week" });
   }
 
   private weekHeading(week: number, weeks: number): Locator {
@@ -91,18 +95,13 @@ export class CoachProgramPage {
   }
 
   async chooseNextWeek(next: number, weeks: number): Promise<void> {
-    const button = this.page.getByRole("button", { name: "Next week" });
-
-    await expect(async () => {
-      await button.click();
-      await expect(this.weekHeading(next, weeks)).toBeVisible({
-        timeout: HYDRATION_RETRY_TIMEOUT_MS,
-      });
-    }).toPass();
+    await clickUntil(this.nextWeekButton, (within) =>
+      expect(this.weekHeading(next, weeks)).toBeVisible(within),
+    );
   }
 
   async pressNextWeekWithKeyboard(): Promise<void> {
-    const button = this.page.getByRole("button", { name: "Next week" });
+    const button = this.nextWeekButton;
 
     await button.focus();
     await this.page.keyboard.press("Enter");
@@ -126,12 +125,9 @@ export class CoachProgramPage {
         ),
       });
 
-    await expect(async () => {
-      await cell.click();
-      await expect(this.weekHeading(week, weeks)).toBeVisible({
-        timeout: HYDRATION_RETRY_TIMEOUT_MS,
-      });
-    }).toPass();
+    await clickUntil(cell, (within) =>
+      expect(this.weekHeading(week, weeks)).toBeVisible(within),
+    );
   }
 
   async chooseLastTrainingDay(): Promise<ShownDay> {
@@ -145,12 +141,9 @@ export class CoachProgramPage {
     if (!weekday || !session) {
       throw new Error(`No training day could be read from "${spoken}"`);
     }
-    await expect(async () => {
-      await tab.click();
-      await expect(tab).toHaveAttribute("aria-selected", "true", {
-        timeout: HYDRATION_RETRY_TIMEOUT_MS,
-      });
-    }).toPass();
+    await clickUntil(tab, (within) =>
+      expect(tab).toHaveAttribute("aria-selected", "true", within),
+    );
 
     return { weekday, session };
   }
@@ -175,12 +168,9 @@ export class CoachProgramPage {
       name: new RegExp(`^${weekday} `),
     });
 
-    await expect(async () => {
-      await tab.click();
-      await expect(tab).toHaveAttribute("aria-selected", "true", {
-        timeout: HYDRATION_RETRY_TIMEOUT_MS,
-      });
-    }).toPass();
+    await clickUntil(tab, (within) =>
+      expect(tab).toHaveAttribute("aria-selected", "true", within),
+    );
   }
 
   async expectIntervalsSegmentShown(intervals: {
@@ -265,12 +255,12 @@ export class CoachProgramPage {
       ),
     });
 
-    await expect(async () => {
-      await link.click();
-      await expect(this.page).toHaveURL(new RegExp(`[?&]week=${week}(?:&|$)`), {
-        timeout: HYDRATION_RETRY_TIMEOUT_MS,
-      });
-    }).toPass();
+    await clickUntil(link, (within) =>
+      expect(this.page).toHaveURL(
+        new RegExp(`[?&]week=${week}(?:&|$)`),
+        within,
+      ),
+    );
   }
 
   async expectOpenFor(clientId: string): Promise<void> {

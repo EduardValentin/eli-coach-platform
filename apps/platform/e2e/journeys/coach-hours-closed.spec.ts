@@ -36,7 +36,7 @@ test(
     const nextDay = coachDayAfter(today, 1);
     const dayAfterNext = coachDayAfter(today, 2);
     const daysWithoutCheckIn = closedCheckInDays(today);
-    await coachAvailability.closeTodayBefore(today);
+    await coachAvailability.closeFromHourOf(today);
     await provisionCoach();
     const client = await provisionSubmittedClient("waiting");
 
