@@ -2,7 +2,7 @@
 
 import "@testing-library/jest-dom/vitest";
 
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
 import { createMemoryRouter, RouterProvider } from "react-router";
@@ -73,6 +73,40 @@ describe("store product details", () => {
     // assert
     expect(await screen.findByText("$45.00")).toBeInTheDocument();
     expect(screen.queryByText(/€/)).not.toBeInTheDocument();
+  });
+
+  it("lists the included items of a product under 'What's included:'", async () => {
+    // arrange
+    // act
+    renderProductPage({ product: createPlan() });
+
+    // assert
+    const heading = await screen.findByRole("heading", {
+      name: "What's included:",
+    });
+    const items = within(screen.getByRole("list")).getAllByRole("listitem");
+
+    expect(heading).toBeInTheDocument();
+    expect(items.map((item) => item.textContent)).toEqual([
+      "Phase-by-phase guidance",
+    ]);
+  });
+
+  it("shows no 'What's included:' heading for a product without included items", async () => {
+    // arrange
+    const product = { ...createProduct(), includedItems: [] };
+
+    // act
+    renderProductPage({ product });
+
+    // assert
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Hormone Harmony" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { name: "What's included:" }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole("list")).not.toBeInTheDocument();
   });
 });
 

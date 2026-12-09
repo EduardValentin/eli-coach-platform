@@ -4,6 +4,7 @@ import {
   useClientReducedMotionPreference,
   publicSectionRevealViewport,
 } from "~/shared/design-system/motion";
+import { PublicList } from "~/shared/design-system/primitives";
 import { motion } from "motion/react";
 import { useId, useState } from "react";
 
@@ -199,22 +200,10 @@ export function PublicMyMethod() {
               Why progress is easier with support.
             </h2>
 
-            <ol className="space-y-3.5">
-              {MY_METHOD_PILLARS.map((pillar, index) => (
-                <li
-                  className="flex items-start gap-3 text-base text-text-primary"
-                  key={pillar}
-                >
-                  <span
-                    aria-hidden="true"
-                    className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-brand-primary-soft text-xs font-bold text-brand-primary tabular-nums"
-                  >
-                    {index + 1}
-                  </span>
-                  <span className="leading-relaxed">{pillar}</span>
-                </li>
-              ))}
-            </ol>
+            <PublicList
+              items={MY_METHOD_PILLARS.map((text) => ({ text }))}
+              marker="number"
+            />
           </motion.div>
 
           <ProgressGraph />

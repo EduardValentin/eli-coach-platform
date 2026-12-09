@@ -3,29 +3,30 @@ import {
   publicSectionRevealViewport,
   useClientReducedMotionPreference,
 } from "~/shared/design-system/motion";
+import { PublicList } from "~/shared/design-system/primitives";
 import { motion } from "motion/react";
 import { useId } from "react";
 
 const WHAT_YOU_GET = [
   {
     leadIn: "Simple, flexible meals.",
-    rest: "Built around foods you actually enjoy, so it's easier to stick with.",
+    text: "Built around foods you actually enjoy, so it's easier to stick with.",
   },
   {
     leadIn: "Easy recipes.",
-    rest: "Clear portions and steps, no complicated ingredients.",
+    text: "Clear portions and steps, no complicated ingredients.",
   },
   {
     leadIn: "Calories and macros made for you.",
-    rest: "Calculated around your goals, so you know what supports your body and your training.",
+    text: "Calculated around your goals, so you know what supports your body and your training.",
   },
   {
     leadIn: "More than a plan.",
-    rest: "Learn what your body needs and why, so you build habits that last, not just a diet.",
+    text: "Learn what your body needs and why, so you build habits that last, not just a diet.",
   },
   {
     leadIn: "A plan that adapts.",
-    rest: "Reviewed every two weeks and adjusted to how you feel, so it keeps working for you.",
+    text: "Reviewed every two weeks and adjusted to how you feel, so it keeps working for you.",
   },
 ] as const;
 
@@ -58,18 +59,7 @@ export function PublicNutrition() {
           <h3 className="mb-4 font-heading text-xl font-medium text-text-primary md:text-2xl">
             What you get
           </h3>
-          <ul className="divide-y divide-border-subtle border-t border-border-subtle">
-            {WHAT_YOU_GET.map(({ leadIn, rest }) => (
-              <li className="py-5" key={leadIn}>
-                <strong className="block text-lg font-semibold text-text-primary">
-                  {leadIn}
-                </strong>
-                <span className="mt-1 block text-base leading-relaxed text-copy-muted">
-                  {rest}
-                </span>
-              </li>
-            ))}
-          </ul>
+          <PublicList items={WHAT_YOU_GET} marker="tick" />
         </div>
       </motion.div>
     </section>

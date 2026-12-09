@@ -1,7 +1,6 @@
 import { cn } from "~/shared/design-system/lib";
 import { createFadeUpVariants } from "~/shared/design-system/motion";
-import { cardVariants } from "~/shared/design-system/primitives";
-import { CheckCircle2 } from "lucide-react";
+import { cardVariants, PublicList } from "~/shared/design-system/primitives";
 import { motion } from "motion/react";
 
 import { COACHING_BUNDLE_BENEFITS } from "./benefits";
@@ -18,21 +17,14 @@ export function BundleBenefits() {
         offset: 15,
       })}
     >
-      <h4 className="ui-public-bundle-benefits-heading ui-public-bundle-muted mb-6 text-center text-sm font-semibold uppercase leading-5">
+      <h4 className="mb-4 font-heading text-xl font-medium text-text-primary md:text-2xl">
         What&apos;s included in every plan
       </h4>
-      <ul className="mx-auto grid max-w-2xl grid-cols-1 gap-x-8 gap-y-4 md:grid-cols-2">
-        {COACHING_BUNDLE_BENEFITS.map((benefit) => (
-          <li className="flex items-start gap-3" key={benefit}>
-            <CheckCircle2
-              aria-hidden="true"
-              className="mt-0.5 shrink-0 text-brand-primary"
-              size={18}
-            />
-            <span className="text-sm leading-5 text-link-muted">{benefit}</span>
-          </li>
-        ))}
-      </ul>
+      <PublicList
+        columns="two"
+        items={COACHING_BUNDLE_BENEFITS.map((text) => ({ text }))}
+        marker="tick"
+      />
     </motion.section>
   );
 }
