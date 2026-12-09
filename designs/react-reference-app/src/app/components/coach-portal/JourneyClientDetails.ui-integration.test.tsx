@@ -1172,7 +1172,7 @@ describe('the coach reading a client whose coaching is closing', () => {
       /^\d{1,2} \w+$/,
     );
     expect(readingIn(subscriptionPanel(), 'Refund due')).toHaveTextContent(
-      /^€447 by \d{1,2} \w+$/,
+      /^€429 by \d{1,2} \w+$/,
     );
     expect(
       within(subscriptionPanel()).getByText(
@@ -1191,11 +1191,11 @@ describe('the coach reading a client whose coaching is closing', () => {
     // assert
     expect(within(pageHeader()).getByText('Needs refund')).toBeInTheDocument();
     expect(readingIn(subscriptionPanel(), 'Refund due')).toHaveTextContent(
-      /^€298 by \d{1,2} \w+$/,
+      /^€286 by \d{1,2} \w+$/,
     );
     expect(
       within(subscriptionPanel()).getByText(
-        'Full refund: cancelled within the 14-day withdrawal period. €149 refunded so far.',
+        'Full refund: cancelled within the 14-day withdrawal period. €143 refunded so far.',
       ),
     ).toBeInTheDocument();
   });

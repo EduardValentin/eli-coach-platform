@@ -134,7 +134,7 @@ const REDUCED_PRICING_PLACES_REMAINING_OPTIONS = Array.from(
 function parseWaitlistAvailabilityControl(
   value: string,
 ): PrototypeWaitlistAvailability {
-  if (value === 'available' || value === 'limited' || value === 'closed') {
+  if (value === 'available' || value === 'closed') {
     return value;
   }
 
@@ -1017,7 +1017,6 @@ export function DevToggle() {
                       </SelectTrigger>
                       <SelectContent className={SELECT_CONTENT_CLASS}>
                         <SelectItem value="available">Available</SelectItem>
-                        <SelectItem value="limited">Limited</SelectItem>
                         <SelectItem value="closed">Closed</SelectItem>
                         <SelectItem value="unavailable">Unavailable</SelectItem>
                       </SelectContent>

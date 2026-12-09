@@ -40,10 +40,10 @@ describe('PaymentLink', () => {
     ).toHaveAttribute('href', CHOOSE_URL);
     expect(linkTargets()).toEqual([CHOOSE_URL, TERMS_URL, CONTACT_HREF]);
     expect(screen.getByText('€159 per month')).toBeInTheDocument();
-    expect(screen.getByText('€149 per month')).toBeInTheDocument();
-    expect(screen.getByText('€139 per month')).toBeInTheDocument();
-    expect(screen.getByText('€447 in total')).toBeInTheDocument();
-    expect(screen.getByText('€834 in total')).toBeInTheDocument();
+    expect(screen.getByText('€143 per month')).toBeInTheDocument();
+    expect(screen.getByText('€133 per month')).toBeInTheDocument();
+    expect(screen.getByText('€429 in total')).toBeInTheDocument();
+    expect(screen.getByText('€798 in total')).toBeInTheDocument();
   });
 
   it('shows the reduced prices when that is what the visitor was offered', async () => {
@@ -56,9 +56,9 @@ describe('PaymentLink', () => {
     // assert
     expect(screen.getByText('€139 per month')).toBeInTheDocument();
     expect(screen.getByText('€125 per month')).toBeInTheDocument();
-    expect(screen.getByText('€119 per month')).toBeInTheDocument();
+    expect(screen.getByText('€116 per month')).toBeInTheDocument();
     expect(screen.getByText('€375 in total')).toBeInTheDocument();
-    expect(screen.getByText('€714 in total')).toBeInTheDocument();
+    expect(screen.getByText('€696 in total')).toBeInTheDocument();
     expect(screen.queryByText('€159 per month')).not.toBeInTheDocument();
   });
 

@@ -75,7 +75,7 @@ describe('the Stripe checkout stand-in', () => {
     renderStandIn(session, '?jstage=payment-link-sent');
 
     // act
-    await userEvent.click(screen.getByRole('button', { name: 'Pay €447' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Pay €429' }));
 
     // assert
     expect(await screen.findByText('confirmation page', undefined, WAIT)).toBeVisible();

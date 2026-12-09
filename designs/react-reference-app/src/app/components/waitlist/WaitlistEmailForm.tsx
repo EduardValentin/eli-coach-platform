@@ -1,6 +1,6 @@
 import { useId, useState, type FormEvent } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
-import { Loader2, CheckCircle2, AlertCircle } from 'lucide-react';
+import { Loader2, Mail, AlertCircle } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { Link } from 'react-router';
 import {
@@ -124,21 +124,27 @@ export function WaitlistEmailForm({
                 ? { duration: 0 }
                 : { duration: 0.4, ease: [0.16, 1, 0.3, 1] }
             }
-            className="flex flex-col items-center gap-3 py-2"
+            className="flex flex-col items-center py-2"
           >
-            <CheckCircle2
-              aria-hidden="true"
-              size={36}
-              className="text-brand-secondary"
-              strokeWidth={1.5}
-            />
             <p
-              className={cn('font-serif text-lg font-medium', {
+              className={cn('flex items-center gap-2 font-serif text-xl font-medium', {
                 'text-surface-inverted-foreground': isDark,
                 'text-foreground': !isDark,
               })}
             >
-              You're in. Keep an eye on your inbox.
+              <Mail aria-hidden="true" size={24} strokeWidth={1.5} className={cn({
+                'text-surface-inverted-foreground': isDark,
+                'text-brand-secondary': !isDark,
+              })} />
+              One more step.
+            </p>
+            <p
+              className={cn('mt-2 max-w-md text-balance text-center text-base', {
+                'text-surface-inverted-foreground/80': isDark,
+                'text-copy-muted': !isDark,
+              })}
+            >
+              Check your inbox and click the link in the email to confirm your spot.
             </p>
           </motion.div>
         ) : (

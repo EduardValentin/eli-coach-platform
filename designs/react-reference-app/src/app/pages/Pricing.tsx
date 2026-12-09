@@ -2,12 +2,8 @@ import { Navbar } from '../components/Navbar';
 import { BundleSelector } from '../components/BundleSelector';
 import { Link } from 'react-router';
 import { ArrowRight } from 'lucide-react';
-import {
-  PROTOTYPE_REDUCED_PRICING_PLACES_TOTAL,
-  useAppState,
-} from '../context/AppContext';
+import { useAppState } from '../context/AppContext';
 import { WaitlistEmailForm } from '../components/waitlist/WaitlistEmailForm';
-import { WaitlistAvailabilityStatus } from '../components/waitlist/WaitlistAvailabilityStatus';
 import { LegalFooter } from '../components/legal/LegalNav';
 import { buttonVariants } from '../components/ui/button';
 import { cn } from '../components/ui/utils';
@@ -16,11 +12,8 @@ import { cardVariants } from '../components/ui/card';
 export function Pricing() {
   const { appState } = useAppState();
   const placesRemaining = appState.waitlistReducedPricingPlacesRemaining;
-  const reducedPricingPlaces =
-    appState.isWaitlistMode && placesRemaining !== null && placesRemaining > 0
-      ? { remaining: placesRemaining, total: PROTOTYPE_REDUCED_PRICING_PLACES_TOTAL }
-      : null;
-  const showsWaitlistPricing = reducedPricingPlaces !== null;
+  const showsWaitlistPricing =
+    appState.isWaitlistMode && placesRemaining !== null && placesRemaining > 0;
   const usesNeutralWaitlistCopy =
     appState.waitlistAvailability === 'closed' ||
     appState.waitlistAvailability === null;
@@ -44,19 +37,10 @@ export function Pricing() {
           </p>
         </header>
 
-        {reducedPricingPlaces ? (
-          <BundleSelector
-            mode="public"
-            pricing="waitlist"
-            reducedPricingPlaces={reducedPricingPlaces}
-          />
-        ) : (
-          <BundleSelector mode="public" pricing="regular" />
-        )}
-
-        <p className="max-w-2xl mx-auto text-center text-sm text-copy-muted mb-14">
-          On the 3- and 6-month plans, you may cancel within the first 7 days if coaching is not the right fit. After that, the full plan commitment applies.
-        </p>
+        <BundleSelector
+          mode="public"
+          pricing={showsWaitlistPricing ? 'waitlist' : 'regular'}
+        />
 
         <section className={cn(cardVariants(), 'max-w-4xl mx-auto text-center p-8 md:p-12')}>
           {appState.isWaitlistMode ? (
@@ -67,18 +51,14 @@ export function Pricing() {
                   : 'Interested in the waitlist price?'}
               </h2>
               <p className="text-copy-muted mb-8">
-                Leave your email and you'll be the first to know when spots open.
+                {showsWaitlistPricing
+                  ? 'Join the waitlist and confirm your email to hold a reduced-price spot.'
+                  : "Leave your email and you'll be the first to know when spots open."}
               </p>
               <WaitlistEmailForm
                 availability={appState.waitlistAvailability}
                 variant="light"
               />
-              <div className="mt-6">
-                <WaitlistAvailabilityStatus
-                  availability={appState.waitlistAvailability}
-                  variant="light"
-                />
-              </div>
             </>
           ) : (
             <>

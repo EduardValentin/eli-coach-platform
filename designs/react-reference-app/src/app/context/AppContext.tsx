@@ -112,11 +112,7 @@ import type {
   SubscriptionStatus,
 } from '../domain/coachingSubscription';
 
-export type PrototypeWaitlistAvailability =
-  | 'available'
-  | 'limited'
-  | 'closed'
-  | null;
+export type PrototypeWaitlistAvailability = 'available' | 'closed' | null;
 
 export const PROTOTYPE_REDUCED_PRICING_PLACES_TOTAL = 10;
 
@@ -135,14 +131,11 @@ export function waitlistAvailabilityFor(
     return 'closed';
   }
 
-  return placesRemaining / PROTOTYPE_REDUCED_PRICING_PLACES_TOTAL <= 0.2
-    ? 'limited'
-    : 'available';
+  return 'available';
 }
 
 const REDUCED_PRICING_PLACES_REMAINING_BY_AVAILABILITY = {
   available: PROTOTYPE_REDUCED_PRICING_PLACES_TOTAL,
-  limited: 2,
   closed: 0,
   unavailable: null,
 } as const satisfies Record<string, PrototypeReducedPricingPlacesRemaining>;

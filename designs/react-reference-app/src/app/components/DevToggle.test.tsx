@@ -470,18 +470,22 @@ describe('DevToggle waitlist spots left', () => {
     expect(new URLSearchParams(window.location.search).get('places')).toBe('3');
   });
 
-  it('shows limited availability when two or fewer spots are left', async () => {
+  it('stays available with one spot left and offers no limited availability', async () => {
     // arrange
     const user = userEvent.setup();
     renderDevToggle('?waitlist=1&places=1');
     await openDevSettings();
-
-    // act
     await user.click(screen.getByRole('tab', { name: 'Waitlist' }));
 
     // assert
     expect(screen.getByRole('combobox', { name: 'Spots left' })).toHaveTextContent('1 of 10');
-    expect(screen.getByRole('combobox', { name: 'Availability' })).toHaveTextContent('Limited');
+
+    // act
+    await user.click(screen.getByRole('combobox', { name: 'Availability' }));
+
+    // assert
+    expect(screen.getByRole('option', { name: 'Available' })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'Limited' })).not.toBeInTheDocument();
   });
 
   it('hides the spots left once the reduced-price spots are closed', async () => {

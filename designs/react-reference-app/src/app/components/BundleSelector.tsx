@@ -13,13 +13,8 @@ import {
   type BundleId,
 } from '../domain/bundles';
 
-type ReducedPricingPlaces = { remaining: number; total: number };
-
-type BundleSelectorPricingProps =
-  | { pricing?: 'regular' | 'reduced'; reducedPricingPlaces?: never }
-  | { pricing: 'waitlist'; reducedPricingPlaces: ReducedPricingPlaces };
-
 const REDUCED_PRICE_BANNER = 'Your reduced price — held for you';
+const WAITLIST_PRICE_BANNER = 'Waitlist pricing';
 
 const BENEFITS = [
   "Personalized workout and nutrition program, reviewed every two weeks and updated when you need it.",
@@ -30,7 +25,8 @@ const BENEFITS = [
   "Access to the private community."
 ];
 
-type BundleSelectorProps = BundleSelectorPricingProps & {
+type BundleSelectorProps = {
+  pricing?: 'regular' | 'reduced' | 'waitlist';
   mode: 'public' | 'checkout';
   onCheckout?: (bundleId: BundleId) => void;
   disabled?: boolean;
@@ -43,7 +39,6 @@ type BundleSelectorProps = BundleSelectorPricingProps & {
 export function BundleSelector({
   mode,
   pricing = 'regular',
-  reducedPricingPlaces,
   onCheckout,
   disabled = false,
   busy = false,
@@ -69,11 +64,12 @@ export function BundleSelector({
     }
   };
 
-  const banner = reducedPricingPlaces
-    ? `Waitlist pricing — only ${reducedPricingPlaces.total} spots at these prices`
-    : pricing === 'reduced'
-      ? REDUCED_PRICE_BANNER
-      : null;
+  const banner =
+    pricing === 'waitlist'
+      ? WAITLIST_PRICE_BANNER
+      : pricing === 'reduced'
+        ? REDUCED_PRICE_BANNER
+        : null;
   const journeyPricing = pricing === 'regular' ? 'regular' : 'reduced';
   const isDiscounted = journeyPricing === 'reduced';
 
@@ -93,14 +89,6 @@ export function BundleSelector({
           <span className="inline-flex max-w-full items-center gap-2 rounded-panel bg-brand-secondary-surface px-4 py-1.5 text-center text-xs font-semibold uppercase tracking-wide text-brand-secondary-ink">
             <Tag size={13} aria-hidden="true" className="shrink-0" /> {banner}
           </span>
-          {reducedPricingPlaces && (
-            <p
-              className="text-sm font-medium text-brand-secondary-ink tabular-nums"
-              data-parity="waitlist-spots-left"
-            >
-              {`${reducedPricingPlaces.remaining} of ${reducedPricingPlaces.total} spots left`}
-            </p>
-          )}
         </div>
       )}
 

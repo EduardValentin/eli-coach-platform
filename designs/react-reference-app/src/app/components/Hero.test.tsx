@@ -186,3 +186,74 @@ describe('Hero', () => {
     expect(screen.getByRole('button', { name: 'Pause hero video' })).toBeInTheDocument();
   });
 });
+
+describe('Hero waitlist copy and spots counter', () => {
+  function renderWaitlistHero(search: string) {
+    window.history.replaceState({}, '', `/${search}`);
+
+    return render(
+      <MemoryRouter initialEntries={[`/${search}`]}>
+        <AppProvider>
+          <Hero />
+        </AppProvider>
+      </MemoryRouter>,
+    );
+  }
+
+  it('names waitlist pricing as a link and the ten-spot limit while spots remain', () => {
+    // arrange
+    renderWaitlistHero('?waitlist=1');
+
+    // act
+    const link = screen.getByRole('link', { name: 'waitlist pricing' });
+
+    // assert
+    expect(link).toHaveAttribute('href', '/pricing');
+    expect(screen.getByText(/limited to 10 spots\./)).toBeInTheDocument();
+  });
+
+  it.each([
+    ['?waitlist=1&places=8', '8 spots left'],
+    ['?waitlist=1&places=1', '1 spot left'],
+  ])('shows the spots left for %s', (search, text) => {
+    // arrange
+    renderWaitlistHero(search);
+
+    // act
+    const status = screen.getByRole('status');
+
+    // assert
+    expect(status).toHaveTextContent(text);
+  });
+
+  it('shows the round is full and no counter when no spot is left', () => {
+    // arrange
+    renderWaitlistHero('?waitlist=1&places=0');
+
+    // act
+    // assert
+    expect(screen.getByText('This round is full')).toBeInTheDocument();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it('shows the outage message when availability is unknown', () => {
+    // arrange
+    renderWaitlistHero('?waitlist=1&availability=unavailable');
+
+    // act
+    // assert
+    expect(screen.getByRole('alert')).toHaveTextContent("We couldn't load waitlist availability");
+  });
+
+  it.each(['limited spots', 'Limited spots', 'Reduced-price spots available'])(
+    'never shows the removed label "%s"',
+    (label) => {
+      // arrange
+      const { container } = renderWaitlistHero('?waitlist=1&places=2');
+
+      // act
+      // assert
+      expect(container).not.toHaveTextContent(label);
+    },
+  );
+});
