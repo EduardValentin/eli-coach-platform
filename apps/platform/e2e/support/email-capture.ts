@@ -163,7 +163,17 @@ async function answerCaptureRequest(exchange: CaptureExchange): Promise<void> {
   }
 
   if (exchange.request.method === "DELETE") {
-    forgetRecipient(exchange, url.searchParams.get("to") ?? "");
+    const recipient = url.searchParams.get("to");
+
+    if (!recipient) {
+      respondWithJson(exchange.response, {
+        status: 400,
+        body: { name: "missing_recipient" },
+      });
+      return;
+    }
+
+    forgetRecipient(exchange, recipient);
     return;
   }
 
