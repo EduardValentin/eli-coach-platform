@@ -526,7 +526,7 @@ export async function insertReviewedClientRecords(
   }
 }
 
-export function lastPeriodStartOf(submittedAt: Date): string {
+function lastPeriodStartOf(submittedAt: Date): string {
   return daysBefore(submittedAt, LAST_PERIOD_DAYS_AGO)
     .toISOString()
     .slice(0, 10);

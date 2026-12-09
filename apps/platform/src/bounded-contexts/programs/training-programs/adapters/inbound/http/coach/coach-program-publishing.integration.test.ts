@@ -41,6 +41,7 @@ import {
 import {
   coachClientPage,
   exerciseRow,
+  intervalsSegment,
   planBlock,
   type DayEntry,
   programBuilderPage,
@@ -127,36 +128,15 @@ function plan(...blocks: ReturnType<typeof planBlock>[]) {
 
 /** One Foundation block whose Sunday cardio day holds a single intervals segment with one item for each given exercise. */
 function intervalsPlan(exerciseIds: string[]) {
-  const block = planBlock({
-    id: "b1",
-    type: "foundation",
-    weeks: 3,
-    days: cardioOnSunday("b1"),
-  });
-
-  return plan({
-    ...block,
-    cardioSessions: [
-      {
-        ...block.cardioSessions[0],
-        segments: [
-          {
-            id: "b1-intervals",
-            kind: "rounds",
-            items: exerciseIds.map((exerciseId, index) => ({
-              id: `b1-item-${index}`,
-              exerciseId,
-              workSeconds: 30,
-            })),
-            easySeconds: 90,
-            restBetweenRoundsSeconds: 0,
-            rounds: 8,
-            intensity: "hard",
-          },
-        ],
-      },
-    ],
-  } as unknown as ReturnType<typeof planBlock>);
+  return plan(
+    planBlock({
+      id: "b1",
+      type: "foundation",
+      weeks: 3,
+      days: cardioOnSunday("b1"),
+      cardioSegments: [intervalsSegment("b1-intervals", exerciseIds)],
+    }),
+  );
 }
 
 /** A filled Foundation block of three weeks, then a Hypertrophy block beginning in week 4 whose session is still empty. */
@@ -287,7 +267,15 @@ describe("publishing version 1 of a client's program, and discarding its draft",
               type: "foundation",
               weeks: 3,
               days: cardioOnSunday("b1"),
-              cardioExerciseIds: [""],
+              cardioSegments: [
+                {
+                  id: "b1-walk-0",
+                  kind: "steady",
+                  exerciseId: "",
+                  minutes: 20,
+                  intensity: "easy",
+                },
+              ],
             }),
           ),
         [{ code: "empty-cardio-day", blockId: "b1" }],

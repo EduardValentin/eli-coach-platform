@@ -364,6 +364,11 @@ arranged at, and `read()` gives the instant when the journey itself acts.
 `pnpm validate` refuses a direct clock read in a journey
 (`tools/e2e-fragile-patterns.mjs`).
 
+A journey that needs the app to be at another time calls
+`serverClock.moveTo(instant)` (`e2e/support/server-clock.ts`). It moves the
+app's clock on that worker's server only: Clerk, Stripe, the database and the
+browser stay on real time. Every test starts on real time.
+
 **Cleanup:** the suite deletes every Clerk user it creates. This is what
 keeps the shared Development instance under its hard 100-user cap. Each
 journey deletes its own users and revokes its own pending invitations as it

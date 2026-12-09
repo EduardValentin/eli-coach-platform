@@ -1883,6 +1883,7 @@ test(
   "the coach gives a recipe a photo, finds it on the card as one screen-sized WebP without its metadata, and replaces it keeping only the new file",
   { tag: "@critical" },
   async ({
+    slotStorage,
     coachDashboard,
     nutritionLibrary,
     page,
@@ -1925,7 +1926,9 @@ test(
       height: 900,
       carriesMetadata: false,
     });
-    expect(storedRecipePhotoIds()).toContain(photoIdOf(firstPhoto));
+    expect(storedRecipePhotoIds(slotStorage.recipePhotos)).toContain(
+      photoIdOf(firstPhoto),
+    );
 
     // act
     await nutritionLibrary.editRecipe(name);
@@ -1948,8 +1951,12 @@ test(
       height: 675,
       carriesMetadata: false,
     });
-    expect(storedRecipePhotoIds()).toContain(photoIdOf(secondPhoto));
-    expect(storedRecipePhotoIds()).not.toContain(photoIdOf(firstPhoto));
+    expect(storedRecipePhotoIds(slotStorage.recipePhotos)).toContain(
+      photoIdOf(secondPhoto),
+    );
+    expect(storedRecipePhotoIds(slotStorage.recipePhotos)).not.toContain(
+      photoIdOf(firstPhoto),
+    );
     expect((await recipeRequests.openPhoto(firstPhoto)).status).toBe(NOT_FOUND);
   },
 );
@@ -2006,6 +2013,7 @@ test(
   "a file that only looks like a photo is refused on save under the visual, and her entries and choice stay",
   { tag: "@completeness" },
   async ({
+    slotStorage,
     coachDashboard,
     nutritionLibrary,
     page,
@@ -2024,7 +2032,7 @@ test(
     await recipeBuilder.enterDetails({ name, prepMinutes: "10" });
     await recipeBuilder.attachPhoto(recipePhotos.textNamedAsPhoto());
     await recipeBuilder.expectNoPhotoProblem();
-    const storedBefore = storedRecipePhotoIds();
+    const storedBefore = storedRecipePhotoIds(slotStorage.recipePhotos);
 
     // act
     await recipeBuilder.save();
@@ -2034,7 +2042,9 @@ test(
     await recipeBuilder.expectFocusOnReplacePhoto();
     await recipeBuilder.expectStillNew();
     await recipeBuilder.expectSaveAvailable();
-    expect(storedRecipePhotoIds()).toEqual(storedBefore);
+    expect(storedRecipePhotoIds(slotStorage.recipePhotos)).toEqual(
+      storedBefore,
+    );
 
     // act
     await recipeBuilder.replacePhoto(await recipePhotos.cameraJpeg());
@@ -2104,6 +2114,7 @@ test(
   "removing a saved photo leaves the recipe with its icon and deletes the file",
   { tag: "@completeness" },
   async ({
+    slotStorage,
     coachDashboard,
     nutritionLibrary,
     page,
@@ -2143,7 +2154,9 @@ test(
     await nutritionLibrary.expectConfirmation("Recipe updated");
     await nutritionLibrary.expectRecipeCard(saladCardOf(salad.name));
     await nutritionLibrary.expectRecipeIcon(salad.name);
-    expect(storedRecipePhotoIds()).not.toContain(photoIdOf(photoPath));
+    expect(storedRecipePhotoIds(slotStorage.recipePhotos)).not.toContain(
+      photoIdOf(photoPath),
+    );
     expect((await recipeRequests.openPhoto(photoPath)).status).toBe(NOT_FOUND);
   },
 );

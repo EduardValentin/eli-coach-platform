@@ -1422,6 +1422,7 @@ test(
   "Cancel and the back link discard a chosen, replaced or removed video",
   { tag: "@completeness" },
   async ({
+    slotStorage,
     coachDashboard,
     exerciseEditor,
     exerciseLibrary,
@@ -1479,7 +1480,7 @@ test(
     expect(await exerciseEditor.servedVideoPath()).toBe(savedVideo);
 
     // arrange
-    const storedBefore = storedExerciseVideoIds();
+    const storedBefore = storedExerciseVideoIds(slotStorage.exerciseVideos);
     await exerciseLibrary.open();
     await exerciseLibrary.startNewExercise();
     await exerciseEditor.enter({ name: discarded, primaryMuscles: ["Glutes"] });
@@ -1492,7 +1493,9 @@ test(
     // assert
     await exerciseLibrary.expectOpen();
     await exerciseLibrary.expectNotListed(discarded);
-    expect(storedExerciseVideoIds()).toEqual(storedBefore);
+    expect(storedExerciseVideoIds(slotStorage.exerciseVideos)).toEqual(
+      storedBefore,
+    );
   },
 );
 
@@ -1500,6 +1503,7 @@ test(
   "a file that only looks like a video is refused on save on the video field and her entries and choice stay",
   { tag: "@completeness" },
   async ({
+    slotStorage,
     coachDashboard,
     exerciseEditor,
     exerciseLibrary,
@@ -1542,7 +1546,7 @@ test(
     });
     await exerciseEditor.chooseVideo(exerciseVideoSamples.textNamedAsVideo());
     await exerciseEditor.expectNoVideoProblem();
-    const storedBefore = storedExerciseVideoIds();
+    const storedBefore = storedExerciseVideoIds(slotStorage.exerciseVideos);
 
     // act
     await exerciseEditor.create();
@@ -1553,7 +1557,9 @@ test(
     await exerciseEditor.expectFocusOnReplaceVideo();
     await exerciseEditor.expectStillNew();
     await exerciseEditor.expectEntries(entered);
-    expect(storedExerciseVideoIds()).toEqual(storedBefore);
+    expect(storedExerciseVideoIds(slotStorage.exerciseVideos)).toEqual(
+      storedBefore,
+    );
 
     // act
     await exerciseEditor.replaceVideo(exerciseVideoSamples.landscape);
@@ -1577,6 +1583,7 @@ test(
   "a name taken on a save with a video is shown on the name field and keeps the chosen video",
   { tag: "@completeness" },
   async ({
+    slotStorage,
     coachDashboard,
     exerciseEditor,
     exerciseLibrary,
@@ -1603,7 +1610,7 @@ test(
     });
     await exerciseEditor.chooseVideo(exerciseVideoSamples.landscape);
     await exerciseRequests.createAccepted(hipThrustNamed(name));
-    const storedBefore = storedExerciseVideoIds();
+    const storedBefore = storedExerciseVideoIds(slotStorage.exerciseVideos);
 
     // act
     await exerciseEditor.create();
@@ -1616,7 +1623,9 @@ test(
     await exerciseEditor.expectStillNew();
     await exerciseEditor.expectChosenVideoPreview();
     await exerciseEditor.expectNoVideoProblem();
-    expect(storedExerciseVideoIds()).toEqual(storedBefore);
+    expect(storedExerciseVideoIds(slotStorage.exerciseVideos)).toEqual(
+      storedBefore,
+    );
 
     // act
     await exerciseEditor.enter({ name: renamed });
@@ -1762,6 +1771,7 @@ test(
   "replacing or removing a saved video keeps only what she saved and deletes the file it replaced",
   { tag: "@completeness" },
   async ({
+    slotStorage,
     coachDashboard,
     exerciseEditor,
     exerciseLibrary,
@@ -1808,8 +1818,12 @@ test(
     // assert
     expect(secondVideo).not.toBe(firstVideo);
     await exerciseEditor.expectVideoShownWhole();
-    expect(storedExerciseVideoIds()).toContain(videoIdOf(secondVideo));
-    expect(storedExerciseVideoIds()).not.toContain(videoIdOf(firstVideo));
+    expect(storedExerciseVideoIds(slotStorage.exerciseVideos)).toContain(
+      videoIdOf(secondVideo),
+    );
+    expect(storedExerciseVideoIds(slotStorage.exerciseVideos)).not.toContain(
+      videoIdOf(firstVideo),
+    );
     expect((await exerciseRequests.openVideo(firstVideo)).status).toBe(404);
 
     // act
@@ -1825,7 +1839,9 @@ test(
 
     // assert
     await exerciseEditor.expectNoVideo();
-    expect(storedExerciseVideoIds()).not.toContain(videoIdOf(secondVideo));
+    expect(storedExerciseVideoIds(slotStorage.exerciseVideos)).not.toContain(
+      videoIdOf(secondVideo),
+    );
     expect((await exerciseRequests.openVideo(secondVideo)).status).toBe(404);
   },
 );

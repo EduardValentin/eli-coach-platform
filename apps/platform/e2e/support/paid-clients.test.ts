@@ -1,6 +1,12 @@
+import type pg from "pg";
 import { describe, expect, it } from "vitest";
 
-import { daysAfter, daysBefore, invitationTimesFor } from "./paid-clients";
+import {
+  daysAfter,
+  daysBefore,
+  insertInvitedClientRecords,
+  type InvitationStanding,
+} from "./paid-clients";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -15,6 +21,52 @@ const BOUNDARY_INSTANTS = [
   ["the evening before the March 2027 clock change", "2027-03-27T21:30:00Z"],
   ["04:30 after the March 2027 clocks go forward", "2027-03-28T01:30:00Z"],
 ] as const;
+
+type RecordedQuery = { text: string; values: unknown[] };
+
+function recordingPool(): { pool: pg.Pool; queries: RecordedQuery[] } {
+  const queries: RecordedQuery[] = [];
+  const connection = {
+    query: async (text: string, values: unknown[] = []) => {
+      queries.push({ text, values });
+
+      return { rows: [{}], rowCount: 1 };
+    },
+    release: () => undefined,
+  };
+  const pool = { connect: async () => connection } as unknown as pg.Pool;
+
+  return { pool, queries };
+}
+
+async function invitationTimesRecorded(
+  standing: InvitationStanding,
+  now: Date,
+) {
+  const { pool, queries } = recordingPool();
+  const invitation = {
+    id: "invitation-id",
+    standing,
+    provider: { id: "provider-id", url: "https://example.test/invitation" },
+  };
+
+  await insertInvitedClientRecords(
+    pool,
+    {
+      email: "invited@example.test",
+      firstName: "Invited",
+      lastName: "Client",
+      gender: "female",
+      dateOfBirth: "1990-01-01",
+    },
+    { invitation, now },
+  );
+
+  const [, , , , sentAt, expiresAt, , , emailSentAt, emailDeliveryFailedAt] =
+    queries.find((query) => query.values.includes(invitation.id))!.values;
+
+  return { sentAt, expiresAt, emailSentAt, emailDeliveryFailedAt };
+}
 
 describe.each(BOUNDARY_INSTANTS)("at %s", (_name, at) => {
   const now = new Date(at);
@@ -41,12 +93,12 @@ describe.each(BOUNDARY_INSTANTS)("at %s", (_name, at) => {
     expect(later.getTime() - now.getTime()).toBe(days * DAY_MS);
   });
 
-  it("sends a pending invitation three days back, valid for thirty days", () => {
+  it("sends a pending invitation three days back, valid for thirty days", async () => {
     // arrange
     const standing = "pending";
 
     // act
-    const times = invitationTimesFor(standing, now);
+    const times = await invitationTimesRecorded(standing, now);
 
     // assert
     expect(times).toEqual({
@@ -57,12 +109,12 @@ describe.each(BOUNDARY_INSTANTS)("at %s", (_name, at) => {
     });
   });
 
-  it("sends an expired invitation forty days back, already past its validity", () => {
+  it("sends an expired invitation forty days back, already past its validity", async () => {
     // arrange
     const standing = "expired";
 
     // act
-    const times = invitationTimesFor(standing, now);
+    const times = await invitationTimesRecorded(standing, now);
 
     // assert
     expect(times.sentAt).toEqual(daysBefore(now, 40));
@@ -71,12 +123,12 @@ describe.each(BOUNDARY_INSTANTS)("at %s", (_name, at) => {
     expect(times.emailDeliveryFailedAt).toBeNull();
   });
 
-  it("marks a failed invitation as undelivered from the day it was sent", () => {
+  it("marks a failed invitation as undelivered from the day it was sent", async () => {
     // arrange
     const standing = "email-failed";
 
     // act
-    const times = invitationTimesFor(standing, now);
+    const times = await invitationTimesRecorded(standing, now);
 
     // assert
     expect(times.emailSentAt).toBeNull();

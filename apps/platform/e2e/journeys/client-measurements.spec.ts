@@ -291,10 +291,10 @@ test(
     // act
     await measurementsSheet.addPhoto("front", UNPROCESSABLE_PHOTO);
     await measurementsSheet.save();
+    const today = dayMonthFormatter.format(wallClock.read());
 
     // assert
     await measurementsSheet.expectSavedToast();
-    const today = dayMonthFormatter.format(wallClock.read());
     await measurementsSheet.expectRefusedPhotoToast("front");
     await measurementsSheet.expectClosed();
     await clientProfile.expectHistory([
@@ -447,10 +447,10 @@ test(
     // act
     await measurementsSheet.fill({ Hips: "97", Thigh: "56", Arm: "27.5" });
     await measurementsSheet.save();
+    const today = dayMonthFormatter.format(wallClock.read());
 
     // assert
     await measurementsSheet.expectSavedToast();
-    const today = dayMonthFormatter.format(wallClock.read());
     const latestRow = [
       today,
       "65.4 kg",
@@ -667,10 +667,10 @@ test(
     // act
     await measurementsSheet.fill({ Weight: "63.4", Waist: "71" });
     await measurementsSheet.save();
+    const today = dayMonthFormatter.format(wallClock.read());
 
     // assert
     await measurementsSheet.expectSavedToast();
-    const today = dayMonthFormatter.format(wallClock.read());
     await measurementsSheet.expectClosed();
     await clientProfile.expectHistory([
       [today, "63.4 kg", "71 cm", "—", "—", "—"],
@@ -694,6 +694,7 @@ test(
   "a client's camera photos are stored without their metadata, at a bounded size and unreadable on disk, open only uncached for her and the coach, and a removed one is gone for both",
   { tag: "@completeness" },
   async ({
+    slotStorage,
     clientProfile,
     coachClient,
     measurementRecords,
@@ -753,10 +754,10 @@ test(
 
     // act
     await measurementsSheet.save();
+    const today = dayMonthFormatter.format(wallClock.read());
 
     // assert
     await measurementsSheet.expectSavedToast();
-    const today = dayMonthFormatter.format(wallClock.read());
     await measurementsSheet.expectNoRefusedPhotoToast();
     await measurementsSheet.expectClosed();
     await clientProfile.expectViewPhotos(today);
@@ -777,7 +778,10 @@ test(
     );
     const servedFront = await photoRequests.download(frontPhotoId);
     const servedSide = await photoRequests.download(sidePhotoId);
-    const storedFiles = storedPhotoFilesOf(client.clientId);
+    const storedFiles = storedPhotoFilesOf(
+      slotStorage.clientMedia,
+      client.clientId,
+    );
 
     // assert
     for (const served of [servedFront, servedSide]) {
@@ -818,7 +822,9 @@ test(
     // assert
     await photoView.expectClosed();
     expect((await photoRequests.open(frontPhotoId)).status).toBe(404);
-    expect(storedPhotoFilesOf(client.clientId)).toHaveLength(1);
+    expect(
+      storedPhotoFilesOf(slotStorage.clientMedia, client.clientId),
+    ).toHaveLength(1);
 
     // arrange
     await setDesktopViewport(page);

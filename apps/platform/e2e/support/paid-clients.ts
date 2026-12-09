@@ -375,7 +375,7 @@ function seededPayment(start: StartChoice, now: Date): PaymentSeed {
   };
 }
 
-export function invitationTimesFor(
+function invitationTimesFor(
   standing: InvitationStanding,
   now: Date,
 ): InvitationTimes {

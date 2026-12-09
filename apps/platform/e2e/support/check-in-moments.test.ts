@@ -4,7 +4,7 @@ import {
   clockTimeOf,
   dayNameOf,
   emailMomentOf,
-  hoursAndHalfBefore,
+  hoursAndHalfAfter,
   shortDayOf,
   shortMomentOf,
   shownTimePatternOf,
@@ -362,18 +362,18 @@ describe("wholeHoursBefore", () => {
   });
 });
 
-describe("hoursAndHalfBefore", () => {
+describe("hoursAndHalfAfter", () => {
   it.each(BOUNDARY_INSTANTS)(
-    "is three and a half hours back at $name, so it reads as three hours ago for half an hour either way",
+    "is three and a half hours ahead at $name, so it reads as three hours ago once the clock is moved to it",
     ({ at }) => {
       // arrange
       const instant = new Date(at);
 
       // act
-      const passed = hoursAndHalfBefore(instant, 3);
+      const passed = hoursAndHalfAfter(instant, 3);
 
       // assert
-      expect(instant.getTime() - passed.getTime()).toBe(3.5 * 3_600_000);
+      expect(passed.getTime() - instant.getTime()).toBe(3.5 * 3_600_000);
     },
   );
 });

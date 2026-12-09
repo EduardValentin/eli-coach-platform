@@ -55,7 +55,7 @@ export async function cleanUpRun(
 // scans that could drift apart.
 function listForeignRuns(currentRunId: string): ForeignRun[] {
   return createdEmailRegistry
-    .recordedRunIds()
+    .recordedScopes()
     .filter((runId) => runId !== currentRunId)
     .flatMap((runId) => registryWriteOf(runId));
 }

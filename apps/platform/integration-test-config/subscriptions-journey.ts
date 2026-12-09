@@ -1,3 +1,4 @@
+import { WAITLIST_CONFIRMATION_ROUTE_SEGMENT } from "~/bounded-contexts/sales/waitlist/public/paths";
 import {
   ASSESSMENT_CALL_BOOKING_TURNSTILE_ACTION,
   WAITLIST_TURNSTILE_ACTION,
@@ -89,8 +90,9 @@ export const SECOND_PURCHASE: Purchase = {
 };
 
 const SELECT_BUNDLE_LINK = /https?:\/\/[^\s"<]+\/select-bundle#([\w-]+)/;
-const WAITLIST_CONFIRMATION_LINK =
-  /https?:\/\/[^\s"<]+\/waitlist\/confirm#([\w-]+)/;
+const WAITLIST_CONFIRMATION_LINK = new RegExp(
+  `https?://[^\\s"<]+/${WAITLIST_CONFIRMATION_ROUTE_SEGMENT}#([\\w-]+)`,
+);
 const VISITOR_TIME_ZONE = "Europe/London";
 
 const openSlotsSchema = z.object({ slots: z.array(z.string()).min(1) });

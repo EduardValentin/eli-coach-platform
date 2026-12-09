@@ -61,8 +61,8 @@ export function wholeHoursBefore(instant: Date, hours: number): Date {
   return new Date((Math.floor(instant.getTime() / HOUR_MS) - hours) * HOUR_MS);
 }
 
-export function hoursAndHalfBefore(instant: Date, hours: number): Date {
-  return new Date(instant.getTime() - hours * HOUR_MS - HALF_HOUR_MS);
+export function hoursAndHalfAfter(instant: Date, hours: number): Date {
+  return new Date(instant.getTime() + hours * HOUR_MS + HALF_HOUR_MS);
 }
 
 export function weeklyStartsBetween(

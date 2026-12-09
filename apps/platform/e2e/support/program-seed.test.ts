@@ -1,0 +1,130 @@
+import { describe, expect, it } from "vitest";
+
+import type {
+  Block,
+  LibraryExercise,
+  ProgramContent,
+  Session,
+} from "~/bounded-contexts/programs/training-programs/public/program-editing";
+
+import { withCardioDaysRested, withFirstBlockFilled } from "./program-seed";
+
+function emptySession(name: string): Session {
+  return {
+    id: `session-${name}`,
+    originId: `origin-${name}`,
+    name,
+    warmUp: { items: [] },
+    coolDown: { enabled: false, items: [] },
+    rows: [],
+  };
+}
+
+function cardioSession(id: string) {
+  return { id, originId: id, name: "Cardio", segments: [] };
+}
+
+const FIRST_BLOCK: Block = {
+  id: "block-1",
+  originId: "block-1",
+  type: "foundation",
+  weeks: 4,
+  trainingDays: 3,
+  calibrationWeek: false,
+  introText: "",
+  clientNote: "",
+  split: { shape: "full-body", name: "Full Body", text: "" },
+  targetMinutes: 60,
+  calendar: {
+    mon: { kind: "session", sessionId: "session-Full Body A" },
+    tue: { kind: "cardio", cardioId: "cardio-1" },
+    wed: { kind: "session", sessionId: "session-Full Body B" },
+    thu: { kind: "cardio", cardioId: "cardio-2" },
+    fri: { kind: "session", sessionId: "session-Full Body C" },
+    sat: { kind: "rest" },
+    sun: { kind: "rest" },
+  },
+  sessions: ["Full Body A", "Full Body B", "Full Body C"].map(emptySession),
+  cardioSessions: [cardioSession("cardio-1"), cardioSession("cardio-2")],
+  dailySteps: 6000,
+  missedDayNote: "",
+};
+
+const content: ProgramContent = {
+  header: { title: "", focus: "", personalNote: "" },
+  plan: { blocks: [FIRST_BLOCK] },
+  nutritionNotes: "",
+  lifestyleNotes: "",
+};
+
+function squat(name: string): LibraryExercise {
+  return {
+    id: `id-${name.toLowerCase().replace(" ", "-")}`,
+    name,
+    type: "resistance",
+    unit: "reps",
+    perSide: false,
+    pattern: "squat",
+    role: "main-compound",
+    primaryMuscles: ["Quadriceps"],
+    secondaryMuscles: [],
+    equipment: ["Barbell"],
+    tags: ["Strength"],
+    cues: "",
+    videoPath: null,
+    archived: false,
+  };
+}
+
+const library = ["Back squat", "Front squat", "Goblet squat"].map(squat);
+
+describe("withFirstBlockFilled", () => {
+  it("gives each first-block session its main lift in slot A", () => {
+    // act
+    const filled = withFirstBlockFilled(content, library);
+
+    // assert
+    const [block] = filled.plan.blocks;
+    expect(
+      block!.sessions.map(({ name, rows }) => [
+        name,
+        rows.map((row) => [row.slot, row.exerciseId]),
+      ]),
+    ).toEqual([
+      ["Full Body A", [["A", "id-back-squat"]]],
+      ["Full Body B", [["A", "id-front-squat"]]],
+      ["Full Body C", [["A", "id-goblet-squat"]]],
+    ]);
+  });
+
+  it("names the session a draft does not hold", () => {
+    // arrange
+    const withoutC = {
+      ...content,
+      plan: {
+        blocks: [
+          { ...FIRST_BLOCK, sessions: FIRST_BLOCK.sessions.slice(0, 2) },
+        ],
+      },
+    };
+
+    // act
+    const filling = () => withFirstBlockFilled(withoutC, library);
+
+    // assert
+    expect(filling).toThrow('The draft has no session named "Full Body C".');
+  });
+});
+
+describe("withCardioDaysRested", () => {
+  it("turns Tuesday and Thursday of the first block into rest days and drops their cardio sessions", () => {
+    // act
+    const rested = withCardioDaysRested(content);
+
+    // assert
+    const [block] = rested.plan.blocks;
+    expect(block!.calendar.tue).toEqual({ kind: "rest" });
+    expect(block!.calendar.thu).toEqual({ kind: "rest" });
+    expect(block!.cardioSessions).toEqual([]);
+  });
+});

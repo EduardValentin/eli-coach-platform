@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 import { loadE2eEnvironment } from "./env";
 import { e2eDirectory, platformDirectory } from "./repo-paths";
 import {
-  SLOT_STORAGE_FOLDERS,
+  storageFoldersOf,
   templateDatabaseName,
   workerSlots,
 } from "./worker-slots";
@@ -172,8 +172,8 @@ const localMachine: RunMachine = {
     for (const slot of workerSlots()) {
       rmSync(slot.storageRoot, { force: true, recursive: true });
 
-      for (const folder of Object.values(SLOT_STORAGE_FOLDERS)) {
-        mkdirSync(resolve(slot.storageRoot, folder), { recursive: true });
+      for (const folder of Object.values(storageFoldersOf(slot))) {
+        mkdirSync(folder, { recursive: true });
       }
     }
   },

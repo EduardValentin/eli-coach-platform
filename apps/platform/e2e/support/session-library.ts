@@ -119,3 +119,48 @@ export const CARDIO_EXERCISE: ExerciseFields = {
   tags: [],
   cues: "Keep a steady pace",
 };
+
+export const FIRST_BLOCK_SESSIONS = [
+  { name: "Full Body A", mainLift: "Back squat", weekday: "mon" },
+  { name: "Full Body B", mainLift: "Front squat", weekday: "wed" },
+  { name: "Full Body C", mainLift: "Goblet squat", weekday: "fri" },
+] as const;
+
+export const WEEKDAYS = {
+  mon: "Monday",
+  tue: "Tuesday",
+  wed: "Wednesday",
+  thu: "Thursday",
+  fri: "Friday",
+  sat: "Saturday",
+  sun: "Sunday",
+} as const;
+
+export type Weekday = keyof typeof WEEKDAYS;
+
+export const DAYS_PER_WEEK = 7;
+
+const WEEKDAY_ORDER = Object.keys(WEEKDAYS) as Weekday[];
+
+export function daysIntoPlanWeek(
+  weekday: Weekday,
+  planStartsOn: Weekday,
+): number {
+  return (
+    (WEEKDAY_ORDER.indexOf(weekday) -
+      WEEKDAY_ORDER.indexOf(planStartsOn) +
+      DAYS_PER_WEEK) %
+    DAYS_PER_WEEK
+  );
+}
+
+export function lastSessionOfPlanWeek(
+  planStartsOn: Weekday,
+): (typeof FIRST_BLOCK_SESSIONS)[number] {
+  return FIRST_BLOCK_SESSIONS.reduce((last, session) =>
+    daysIntoPlanWeek(session.weekday, planStartsOn) >
+    daysIntoPlanWeek(last.weekday, planStartsOn)
+      ? session
+      : last,
+  );
+}
