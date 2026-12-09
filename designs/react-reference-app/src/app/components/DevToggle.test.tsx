@@ -470,18 +470,22 @@ describe('DevToggle waitlist spots left', () => {
     expect(new URLSearchParams(window.location.search).get('places')).toBe('3');
   });
 
-  it('shows limited availability when two or fewer spots are left', async () => {
+  it('stays available with one spot left and offers no limited availability', async () => {
     // arrange
     const user = userEvent.setup();
     renderDevToggle('?waitlist=1&places=1');
     await openDevSettings();
-
-    // act
     await user.click(screen.getByRole('tab', { name: 'Waitlist' }));
 
     // assert
     expect(screen.getByRole('combobox', { name: 'Spots left' })).toHaveTextContent('1 of 10');
-    expect(screen.getByRole('combobox', { name: 'Availability' })).toHaveTextContent('Limited');
+
+    // act
+    await user.click(screen.getByRole('combobox', { name: 'Availability' }));
+
+    // assert
+    expect(screen.getByRole('option', { name: 'Available' })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'Limited' })).not.toBeInTheDocument();
   });
 
   it('hides the spots left once the reduced-price spots are closed', async () => {
@@ -498,5 +502,72 @@ describe('DevToggle waitlist spots left', () => {
     // assert
     expect(screen.queryByRole('combobox', { name: 'Spots left' })).not.toBeInTheDocument();
     expect(new URLSearchParams(window.location.search).get('availability')).toBe('closed');
+  });
+});
+
+describe('DevToggle waitlist confirmation link', () => {
+  async function openWaitlistTab(search = '') {
+    const user = userEvent.setup();
+    renderDevToggle(search);
+    await openDevSettings();
+    await user.click(screen.getByRole('tab', { name: 'Waitlist' }));
+
+    return user;
+  }
+
+  it('sets the link state and keeps it in the address', async () => {
+    // arrange
+    const user = await openWaitlistTab();
+    await user.click(screen.getByRole('combobox', { name: 'Confirmation link' }));
+
+    // act
+    await user.click(screen.getByRole('option', { name: 'Not valid' }));
+
+    // assert
+    expect(screen.getByRole('combobox', { name: 'Confirmation link' })).toHaveTextContent('Not valid');
+    expect(new URLSearchParams(window.location.search).get('confirmlink')).toBe('invalid');
+  });
+
+  it('offers every link state the page can show', async () => {
+    // arrange
+    const user = await openWaitlistTab();
+
+    // act
+    await user.click(screen.getByRole('combobox', { name: 'Confirmation link' }));
+
+    // assert
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+      'Fresh',
+      'Already confirmed, with a spot',
+      'Already confirmed, regular pricing',
+      'Not valid',
+      'Fails on opening',
+    ]);
+  });
+
+  it('sets what pressing the button produces and keeps it in the address', async () => {
+    // arrange
+    const user = await openWaitlistTab();
+    await user.click(screen.getByRole('combobox', { name: 'Confirmation press' }));
+
+    // act
+    await user.click(screen.getByRole('option', { name: 'Fails' }));
+
+    // assert
+    expect(new URLSearchParams(window.location.search).get('confirmpress')).toBe('fails');
+  });
+
+  it('opens the confirmation page with a mock token and the dev settings', async () => {
+    // arrange
+    await openWaitlistTab('?places=4');
+
+    // act
+    const link = screen.getByRole('link', { name: /Open confirmation page/ });
+
+    // assert
+    expect(link).toHaveAttribute(
+      'href',
+      expect.stringMatching(/^\/waitlist\/confirm\?places=4#wl-[\w-]+$/),
+    );
   });
 });

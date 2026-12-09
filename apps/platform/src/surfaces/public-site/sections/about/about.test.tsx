@@ -95,6 +95,25 @@ describe("PublicAbout", () => {
     ).toHaveLength(0);
   });
 
+  it("shows the coach cut-out with its alt text and intrinsic size, standing out of a disc", () => {
+    // arrange
+    // act
+    const { container } = renderWaitlistAbout();
+
+    // assert
+    const portrait = screen.getByRole("img", {
+      name: "Eli, personal trainer and nutritionist for women",
+    });
+    expect(portrait).toHaveAttribute("width", "467");
+    expect(portrait).toHaveAttribute("height", "880");
+    expect(
+      container.querySelector('[data-parity="about-portrait-disc"]'),
+    ).toBeInTheDocument();
+    expect(
+      container.querySelector('[data-parity="about-portrait-ring"]'),
+    ).toBeNull();
+  });
+
   it("renders normal-mode CTAs with internal routes", () => {
     // arrange
     // act

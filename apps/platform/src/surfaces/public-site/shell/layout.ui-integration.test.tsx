@@ -207,7 +207,7 @@ describe("public layout UI integration", () => {
     // assert
     expect(
       await screen.findByRole("status", {}, uiIntegrationWait),
-    ).toHaveTextContent("Reduced-price spots available");
+    ).toHaveTextContent("10 spots left");
     expect(screen.getAllByRole("status")).toHaveLength(1);
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
@@ -244,9 +244,7 @@ describe("public layout UI integration", () => {
 
     await screen.findByRole("contentinfo", {}, uiIntegrationWait);
     const footer = getFooterCta();
-    await waitFor(() => {
-      expect(screen.getAllByRole("status")).toHaveLength(1);
-    }, uiIntegrationWait);
+    await screen.findByText("This round is full", {}, uiIntegrationWait);
     for (const form of getWaitlistForms()) {
       await user.type(getFormEmailInput(form), "visitor@example.com");
     }
@@ -256,7 +254,7 @@ describe("public layout UI integration", () => {
     expect(
       getWaitlistForms().every((form) => !getSubmitButton(form).disabled),
     ).toBe(true);
-    expect(screen.getAllByRole("status")).toHaveLength(1);
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
     expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
   });
 
@@ -299,7 +297,7 @@ describe("public layout UI integration", () => {
 
     renderPublicHomeShell(
       createWaitlist({
-        availability: "limited",
+        availability: "available",
         reducedPricingPlaces: { remaining: 2, total: 10 },
       }),
     );

@@ -260,8 +260,8 @@ export function WorkoutSchedule() {
             Workouts that support your body
           </h2>
           <p className="text-base md:text-lg text-copy-muted leading-relaxed max-w-2xl mx-auto text-balance">
-            Your program is tailored to your goal, your level, and the days you can train. You'll learn the
-            fundamentals, move with better posture and more intention, and keep making progress, step by step.
+            You'll get a structured program, tailored to your goal, your level, and your schedule, where we
+            prioritize fundamentals and good posture.
           </p>
         </div>
 

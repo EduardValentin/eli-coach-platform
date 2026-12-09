@@ -10,6 +10,12 @@ export class WaitlistIncidentsAdapter implements WaitlistIncidentsPort {
     });
   }
 
+  outcomeDeliveryFailed() {
+    this.loggerPort.error("Waitlist outcome email failed.", {
+      errorCategory: "waitlist_outcome_failure",
+    });
+  }
+
   waitlistModeReadFailed() {
     this.loggerPort.error("Waitlist mode feature flag read failed.", {
       errorCategory: "waitlist_mode_read_failure",

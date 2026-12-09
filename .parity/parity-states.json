@@ -8615,6 +8615,329 @@
       }
     ]
   },
+  "hero-spots-8": {
+    "prototype": [
+      {
+        "click": "[aria-label=\"Open Dev Toggle\"]"
+      },
+      {
+        "click": "role=tab[name=\"Waitlist\" s]"
+      },
+      {
+        "click": "#dev-waitlist-spots-left"
+      },
+      {
+        "click": "role=option[name=\"8 of 10\" s]"
+      },
+      {
+        "click": "[aria-label=\"Close Dev Settings\"]"
+      },
+      {
+        "waitFor": "[data-parity=\"hero-spots-count\"] >> text=8"
+      }
+    ],
+    "real": []
+  },
+  "hero-spots-1": {
+    "prototype": [
+      {
+        "click": "[aria-label=\"Open Dev Toggle\"]"
+      },
+      {
+        "click": "role=tab[name=\"Waitlist\" s]"
+      },
+      {
+        "click": "#dev-waitlist-spots-left"
+      },
+      {
+        "click": "role=option[name=\"1 of 10\" s]"
+      },
+      {
+        "click": "[aria-label=\"Close Dev Settings\"]"
+      },
+      {
+        "waitFor": "[data-parity=\"hero-spots-count\"] >> text=1"
+      }
+    ],
+    "real": []
+  },
+  "hero-form-submitted": {
+    "prototype": [
+      {
+        "fill": [
+          "[data-parity-root=\"Hero\"] form input",
+          "parity@example.com"
+        ]
+      },
+      {
+        "click": "[data-parity-root=\"Hero\"] form >> role=button[name=\"Join the list\" s]"
+      },
+      {
+        "waitFor": "[data-parity=\"waitlist-success\"]"
+      }
+    ],
+    "real": [
+      {
+        "fill": [
+          "[data-parity-root=\"Hero\"] form input",
+          "parity@example.com"
+        ]
+      },
+      {
+        "click": "[data-parity-root=\"Hero\"] form >> role=button[name=\"Join the list\" s]"
+      },
+      {
+        "waitFor": "[data-parity=\"waitlist-success\"]"
+      }
+    ]
+  },
+  "pricing-card-submitted": {
+    "prototype": [
+      {
+        "fill": [
+          "[data-parity-root=\"Pricing\"] form input",
+          "parity@example.com"
+        ]
+      },
+      {
+        "click": "[data-parity-root=\"Pricing\"] form >> role=button[name=\"Join the list\" s]"
+      },
+      {
+        "waitFor": "[data-parity=\"waitlist-success\"]"
+      }
+    ],
+    "real": [
+      {
+        "fill": [
+          "[data-parity-root=\"Pricing\"] form input",
+          "parity@example.com"
+        ]
+      },
+      {
+        "click": "[data-parity-root=\"Pricing\"] form >> role=button[name=\"Join the list\" s]"
+      },
+      {
+        "waitFor": "[data-parity=\"waitlist-success\"]"
+      }
+    ]
+  },
+  "confirm-ready": {
+    "prototype": [
+      {
+        "waitFor": "role=button[name=\"Confirm my email\" s]"
+      }
+    ],
+    "real": [
+      {
+        "route": {
+          "url": "**/api/waitlist/confirmation/resolution",
+          "json": {
+            "state": "ready"
+          }
+        }
+      },
+      {
+        "waitFor": "role=button[name=\"Confirm my email\" s]"
+      }
+    ]
+  },
+  "confirm-reserved": {
+    "prototype": [
+      {
+        "click": "[aria-label=\"Open Dev Toggle\"]"
+      },
+      {
+        "click": "role=tab[name=\"Waitlist\" s]"
+      },
+      {
+        "click": "#dev-confirmation-link"
+      },
+      {
+        "click": "role=option[name=\"Already confirmed, with a spot\" s]"
+      },
+      {
+        "click": "[aria-label=\"Close Dev Settings\"]"
+      },
+      {
+        "waitFor": "role=heading[name=\"You're in.\" s]"
+      }
+    ],
+    "real": [
+      {
+        "route": {
+          "url": "**/api/waitlist/confirmation/resolution",
+          "json": {
+            "state": "reserved"
+          }
+        }
+      },
+      {
+        "waitFor": "role=heading[name=\"You're in.\" s]"
+      }
+    ]
+  },
+  "confirm-regular": {
+    "prototype": [
+      {
+        "click": "[aria-label=\"Open Dev Toggle\"]"
+      },
+      {
+        "click": "role=tab[name=\"Waitlist\" s]"
+      },
+      {
+        "click": "#dev-confirmation-link"
+      },
+      {
+        "click": "role=option[name=\"Already confirmed, regular pricing\" s]"
+      },
+      {
+        "click": "[aria-label=\"Close Dev Settings\"]"
+      },
+      {
+        "waitFor": "role=heading[name=\"You're on the list.\" s]"
+      }
+    ],
+    "real": [
+      {
+        "route": {
+          "url": "**/api/waitlist/confirmation/resolution",
+          "json": {
+            "state": "regular"
+          }
+        }
+      },
+      {
+        "waitFor": "role=heading[name=\"You're on the list.\" s]"
+      }
+    ]
+  },
+  "confirm-invalid": {
+    "prototype": [
+      {
+        "click": "[aria-label=\"Open Dev Toggle\"]"
+      },
+      {
+        "click": "role=tab[name=\"Waitlist\" s]"
+      },
+      {
+        "click": "#dev-confirmation-link"
+      },
+      {
+        "click": "role=option[name=\"Not valid\" s]"
+      },
+      {
+        "click": "[aria-label=\"Close Dev Settings\"]"
+      },
+      {
+        "waitFor": "role=heading[name=\"This link isn't valid anymore.\" s]"
+      }
+    ],
+    "real": [
+      {
+        "route": {
+          "url": "**/api/waitlist/confirmation/resolution",
+          "json": {
+            "state": "invalid"
+          }
+        }
+      },
+      {
+        "waitFor": "role=heading[name=\"This link isn't valid anymore.\" s]"
+      }
+    ]
+  },
+  "confirm-opening-failed": {
+    "prototype": [
+      {
+        "click": "[aria-label=\"Open Dev Toggle\"]"
+      },
+      {
+        "click": "role=tab[name=\"Waitlist\" s]"
+      },
+      {
+        "click": "#dev-confirmation-link"
+      },
+      {
+        "click": "role=option[name=\"Fails on opening\" s]"
+      },
+      {
+        "click": "[aria-label=\"Close Dev Settings\"]"
+      },
+      {
+        "waitFor": "role=heading[name=\"Something went wrong on our end.\" s]"
+      }
+    ],
+    "real": [
+      {
+        "route": {
+          "url": "**/api/waitlist/confirmation/resolution",
+          "status": 500,
+          "json": {
+            "error": {
+              "code": "server_error",
+              "message": "Something went wrong."
+            }
+          }
+        }
+      },
+      {
+        "waitFor": "role=heading[name=\"Something went wrong on our end.\" s]"
+      }
+    ]
+  },
+  "confirm-press-failed": {
+    "prototype": [
+      {
+        "click": "[aria-label=\"Open Dev Toggle\"]"
+      },
+      {
+        "click": "role=tab[name=\"Waitlist\" s]"
+      },
+      {
+        "click": "#dev-confirmation-press"
+      },
+      {
+        "click": "role=option[name=\"Fails\" s]"
+      },
+      {
+        "click": "[aria-label=\"Close Dev Settings\"]"
+      },
+      {
+        "click": "role=button[name=\"Confirm my email\" s]"
+      },
+      {
+        "waitFor": "[data-parity=\"confirm-problem\"]"
+      }
+    ],
+    "real": [
+      {
+        "route": {
+          "url": "**/api/waitlist/confirmation/resolution",
+          "json": {
+            "state": "ready"
+          }
+        }
+      },
+      {
+        "route": {
+          "url": "**/api/waitlist/confirmation",
+          "status": 500,
+          "json": {
+            "error": {
+              "code": "server_error",
+              "message": "Something went wrong."
+            }
+          }
+        }
+      },
+      {
+        "click": "role=button[name=\"Confirm my email\" s]"
+      },
+      {
+        "waitFor": "[data-parity=\"confirm-problem\"]"
+      }
+    ]
+  },
   "builder-review-open": [
     {
       "use": "builder-opened"

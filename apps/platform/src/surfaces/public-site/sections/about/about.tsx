@@ -2,6 +2,7 @@ import type { WaitlistPresentation } from "~/bounded-contexts/sales/waitlist/ui/
 import { buttonVariants } from "~/shared/design-system/primitives";
 import { appUrl } from "~/shared/http/base-path";
 import { motion } from "motion/react";
+import { useState } from "react";
 import { Link } from "react-router";
 
 import { PRICING_PATH } from "~/surfaces/public-site/paths";
@@ -17,6 +18,7 @@ type PublicAboutProps = {
 const ABOUT_VIEWPORT = { once: true } as const;
 
 export function PublicAbout(props: PublicAboutProps) {
+  const [isCutoutMissing, setIsCutoutMissing] = useState(false);
   const closingLine =
     props.waitlist.mode === "disabled"
       ? ABOUT_COPY.normalClosing
@@ -30,7 +32,7 @@ export function PublicAbout(props: PublicAboutProps) {
     >
       <div className="flex max-w-full flex-1 flex-col items-center text-center lg:items-start lg:text-left">
         <motion.figure
-          className="group relative mb-8 aspect-square w-48 max-w-full rounded-full p-2 md:w-56"
+          className="group relative mb-8 h-[calc(var(--d)*1.2)] w-(--d) max-w-full [--d:13rem] md:[--d:16rem]"
           data-parity="about-portrait"
           initial={{ opacity: 0, scale: 0.9 }}
           transition={{ duration: 0.6 }}
@@ -39,21 +41,26 @@ export function PublicAbout(props: PublicAboutProps) {
         >
           <div
             aria-hidden="true"
-            className="absolute inset-0 rounded-full bg-gradient-to-tr from-brand-primary to-brand-secondary opacity-70 blur-md transition-opacity group-hover:opacity-100"
+            className="absolute inset-x-0 bottom-0 h-(--d) rounded-full bg-gradient-to-tr from-brand-primary to-brand-secondary opacity-70 blur-md transition-opacity group-hover:opacity-100"
             data-parity="about-portrait-glow"
           />
           <div
             aria-hidden="true"
-            className="absolute inset-[3px] z-10 rounded-full bg-surface-base"
-            data-parity="about-portrait-ring"
+            className="absolute inset-x-[3px] bottom-[3px] h-[calc(var(--d)-6px)] rounded-full bg-brand-secondary-surface"
+            data-parity="about-portrait-disc"
           />
-          <img
-            alt="Eli, personal trainer and nutritionist for women, smiling outdoors"
-            className="relative z-20 size-full rounded-full object-cover"
-            height={208}
-            src={appUrl(ABOUT_MEDIA.eliPortraitLarge)}
-            width={208}
-          />
+          <div className="absolute inset-x-[3px] top-0 bottom-[3px] overflow-hidden rounded-b-[calc(var(--d)/2)]">
+            {isCutoutMissing ? null : (
+              <img
+                alt="Eli, personal trainer and nutritionist for women"
+                className="absolute top-0 left-1/2 h-[calc(var(--d)*1.72)] w-auto max-w-none -translate-x-[51%]"
+                height={880}
+                onError={() => setIsCutoutMissing(true)}
+                src={appUrl(ABOUT_MEDIA.eliCoachCutout)}
+                width={467}
+              />
+            )}
+          </div>
         </motion.figure>
 
         <motion.div

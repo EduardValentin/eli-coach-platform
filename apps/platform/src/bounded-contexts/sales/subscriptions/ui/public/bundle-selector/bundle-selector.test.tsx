@@ -89,34 +89,26 @@ describe("BundleSelector", () => {
 
     // assert
     expect(screen.getByText("Most Popular")).toBeInTheDocument();
-    expect(screen.getByText("Save 6%")).toBeInTheDocument();
-    expect(screen.getByText("Save 12%")).toBeInTheDocument();
+    expect(screen.getByText("Save 10%")).toBeInTheDocument();
+    expect(screen.getByText("Save 16%")).toBeInTheDocument();
     expect(
-      screen.getByLabelText("3 Months monthly price €149"),
+      screen.getByLabelText("3 Months monthly price €143"),
     ).toBeInTheDocument();
     expect(screen.queryByText(/^Waitlist pricing/)).not.toBeInTheDocument();
     expect(screen.queryByText(/spots left/)).not.toBeInTheDocument();
   });
 
-  it("names the reduced pricing places and how many remain under waitlist pricing", () => {
+  it("shows the waitlist pricing pill and no spots-left line", () => {
     // arrange
     const cards = cardsFor("reduced");
 
     // act
-    render(
-      <BundleSelector
-        cards={cards}
-        mode="public"
-        pricing="waitlist"
-        reducedPricingPlaces={{ remaining: 3, total: 10 }}
-      />,
-    );
+    render(<BundleSelector cards={cards} mode="public" pricing="waitlist" />);
 
     // assert
-    expect(
-      screen.getByText("Waitlist pricing — only 10 spots at these prices"),
-    ).toBeInTheDocument();
-    expect(screen.getByText("3 of 10 spots left")).toBeInTheDocument();
+    expect(screen.getByText("Waitlist pricing")).toBeInTheDocument();
+    expect(screen.queryByText(/spots left/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/of 10/)).not.toBeInTheDocument();
   });
 
   it("shows all-bundle waitlist pricing in waitlist mode", () => {
@@ -124,19 +116,12 @@ describe("BundleSelector", () => {
     const cards = cardsFor("reduced");
 
     // act
-    render(
-      <BundleSelector
-        cards={cards}
-        mode="public"
-        pricing="waitlist"
-        reducedPricingPlaces={{ remaining: 10, total: 10 }}
-      />,
-    );
+    render(<BundleSelector cards={cards} mode="public" pricing="waitlist" />);
 
     // assert
     expect(screen.queryByText("Save 6%")).not.toBeInTheDocument();
     expect(screen.getByText("Save 10%")).toBeInTheDocument();
-    expect(screen.getByText("Save 14%")).toBeInTheDocument();
+    expect(screen.getByText("Save 16%")).toBeInTheDocument();
     expect(
       screen.getByLabelText("Original 1 month monthly price €159"),
     ).toBeInTheDocument();
@@ -145,13 +130,13 @@ describe("BundleSelector", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("Billed monthly")).toBeInTheDocument();
     expect(
-      screen.getByLabelText("Original 3 months billing total €447"),
+      screen.getByLabelText("Original 3 months billing total €429"),
     ).toBeInTheDocument();
     expect(screen.getByText("Billed as €375")).toBeInTheDocument();
     expect(
-      screen.getByLabelText("Original 6 months billing total €834"),
+      screen.getByLabelText("Original 6 months billing total €798"),
     ).toBeInTheDocument();
-    expect(screen.getByText("Billed as €714")).toBeInTheDocument();
+    expect(screen.getByText("Billed as €696")).toBeInTheDocument();
   });
 
   it("offers the bundles as one radio group with the chosen one checked", () => {

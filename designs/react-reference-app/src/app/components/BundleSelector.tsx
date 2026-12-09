@@ -2,6 +2,7 @@ import { useId, useState, type ReactNode } from 'react';
 import { CheckCircle2, Star, Tag } from 'lucide-react';
 import { motion } from 'motion/react';
 import { buttonVariants } from './ui/button';
+import { PublicList, PublicListHeading } from './PublicList';
 import { cn } from './ui/utils';
 import { cardVariants } from './ui/card';
 import {
@@ -12,13 +13,8 @@ import {
   type BundleId,
 } from '../domain/bundles';
 
-type ReducedPricingPlaces = { remaining: number; total: number };
-
-type BundleSelectorPricingProps =
-  | { pricing?: 'regular' | 'reduced'; reducedPricingPlaces?: never }
-  | { pricing: 'waitlist'; reducedPricingPlaces: ReducedPricingPlaces };
-
 const REDUCED_PRICE_BANNER = 'Your reduced price — held for you';
+const WAITLIST_PRICE_BANNER = 'Waitlist pricing';
 
 const BENEFITS = [
   "Personalized workout and nutrition program, reviewed every two weeks and updated when you need it.",
@@ -29,7 +25,8 @@ const BENEFITS = [
   "Access to the private community."
 ];
 
-type BundleSelectorProps = BundleSelectorPricingProps & {
+type BundleSelectorProps = {
+  pricing?: 'regular' | 'reduced' | 'waitlist';
   mode: 'public' | 'checkout';
   onCheckout?: (bundleId: BundleId) => void;
   disabled?: boolean;
@@ -42,7 +39,6 @@ type BundleSelectorProps = BundleSelectorPricingProps & {
 export function BundleSelector({
   mode,
   pricing = 'regular',
-  reducedPricingPlaces,
   onCheckout,
   disabled = false,
   busy = false,
@@ -68,11 +64,12 @@ export function BundleSelector({
     }
   };
 
-  const banner = reducedPricingPlaces
-    ? `Waitlist pricing — only ${reducedPricingPlaces.total} spots at these prices`
-    : pricing === 'reduced'
-      ? REDUCED_PRICE_BANNER
-      : null;
+  const banner =
+    pricing === 'waitlist'
+      ? WAITLIST_PRICE_BANNER
+      : pricing === 'reduced'
+        ? REDUCED_PRICE_BANNER
+        : null;
   const journeyPricing = pricing === 'regular' ? 'regular' : 'reduced';
   const isDiscounted = journeyPricing === 'reduced';
 
@@ -92,14 +89,6 @@ export function BundleSelector({
           <span className="inline-flex max-w-full items-center gap-2 rounded-panel bg-brand-secondary-surface px-4 py-1.5 text-center text-xs font-semibold uppercase tracking-wide text-brand-secondary-ink">
             <Tag size={13} aria-hidden="true" className="shrink-0" /> {banner}
           </span>
-          {reducedPricingPlaces && (
-            <p
-              className="text-sm font-medium text-brand-secondary-ink tabular-nums"
-              data-parity="waitlist-spots-left"
-            >
-              {`${reducedPricingPlaces.remaining} of ${reducedPricingPlaces.total} spots left`}
-            </p>
-          )}
         </div>
       )}
 
@@ -257,17 +246,8 @@ export function BundleSelector({
         transition={{ delay: 0.3 }}
         className={cn(cardVariants(), 'p-8 md:p-10 mb-10')}
       >
-        <h4 className="text-sm font-semibold uppercase tracking-wider text-bundle-muted mb-6 text-center">
-          What's included in every plan
-        </h4>
-        <ul className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-4 max-w-2xl mx-auto">
-          {BENEFITS.map((benefit, i) => (
-            <li key={i} className="flex items-start gap-3">
-              <CheckCircle2 size={18} className="text-brand shrink-0 mt-0.5" />
-              <span className="text-link-muted text-sm">{benefit}</span>
-            </li>
-          ))}
-        </ul>
+        <PublicListHeading level="h4">What's included in every plan</PublicListHeading>
+        <PublicList items={BENEFITS.map((text) => ({ text }))} marker="tick" columns="two" />
       </motion.section>
 
       {mode === 'checkout' && !disabled && (

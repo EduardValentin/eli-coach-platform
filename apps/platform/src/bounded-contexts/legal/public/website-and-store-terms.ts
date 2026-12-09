@@ -39,7 +39,7 @@ const WEBSITE_AND_STORE_TERMS_METADATA = {
   effectiveDate: "2026-07-26",
   title: "Terms & Conditions",
   description:
-    "Terms governing the Evoa Fitness website, waitlist, services, and free or paid digital Store products.",
+    "Terms governing the Evoa Fitness website, waitlist, coaching plans, services, and free or paid digital Store products.",
 } as const;
 
 export const WEBSITE_AND_STORE_TERMS_DOCUMENT: LegalDocument = {
@@ -52,7 +52,7 @@ export const WEBSITE_AND_STORE_TERMS_DOCUMENT: LegalDocument = {
         {
           kind: "paragraph",
           content: [
-            'These Terms & Conditions govern your use of the Evoa Fitness website and the features, content, waitlist, Store, digital products, accounts, and other services made available through it. In these Terms, "Evoa Fitness," "we," "us," and "our" refer to Evoa Fitness.',
+            'These Terms & Conditions govern your use of the Evoa Fitness website and the features, content, waitlist, coaching plans, Store, digital products, accounts, and other services made available through it. In these Terms, "Evoa Fitness," "we," "us," and "our" refer to Evoa Fitness.',
           ],
         },
         {
@@ -112,6 +112,9 @@ export const WEBSITE_AND_STORE_TERMS_DOCUMENT: LegalDocument = {
               "information about Evoa Fitness, coaching, fitness, health, and nutrition;",
             ],
             ["a coaching waitlist;"],
+            [
+              "coaching plans, whose payment, withdrawal, cancellation, and refund rules these Terms state;",
+            ],
             ["a Store containing free or paid digital products;"],
             [
               "product-request, order, delivery, access, and recovery features;",
@@ -200,31 +203,79 @@ export const WEBSITE_AND_STORE_TERMS_DOCUMENT: LegalDocument = {
         {
           kind: "paragraph",
           content: [
-            "Before an accepted submission's allocation is recorded, submitting the form also does not guarantee reduced pricing or any particular price.",
+            "Submitting the form also does not guarantee reduced pricing or any particular price. A submission is recorded as unconfirmed, holds no reduced-price place, and is treated as regular pricing until its email is confirmed.",
           ],
         },
         {
           kind: "paragraph",
           content: [
-            "The waitlist may offer a limited allocation of reduced-price places. When a submission is accepted, the allocation recorded for it is either reduced-price or regular-price. A reduced-price allocation makes that submission eligible for reduced pricing on every coaching bundle covered by the same active offer. A regular-price allocation receives regular pricing. Joining remains available when reduced-price places are closed or when public availability is unavailable.",
+            "The waitlist may offer a limited allocation of reduced-price places. We email a confirmation link to the address you submitted, and opening the link shows a page with a button that confirms your email. A reduced-price place is recorded only when your email is confirmed and one is still free; otherwise the confirmed entry is recorded at regular price. The allocation recorded at confirmation is either reduced-price or regular-price and does not change afterwards. A reduced-price allocation makes that submission eligible for reduced pricing on every coaching bundle covered by the same active offer. A regular-price allocation receives regular pricing. Joining remains available when reduced-price places are closed or when public availability is unavailable.",
           ],
         },
         {
           kind: "paragraph",
           content: [
-            "Public availability is qualitative, delayed, and not an exact or real-time count. A label displayed before or after submission does not itself determine your allocation and does not promise that a reduced-price place remains available.",
+            "The number of reduced-price places shown on the website is the count of places not yet confirmed when it was read. It reserves nothing and does not promise that a reduced-price place remains available when you confirm your email.",
           ],
         },
         {
           kind: "paragraph",
           content: [
-            "Successfully processing the same email again for the same active offer does not create another place or change the existing reduced- or regular-pricing allocation. The repeat submission renews the waitlist consent recorded for that submission, restarts the applicable Privacy Policy retention period, and does not send another confirmation email. The browser uses the same general success response for a new or repeat submission so it does not reveal whether an email was already registered.",
+            "Successfully processing the same email again for the same active offer does not create another place or change an existing reduced- or regular-pricing allocation. The repeat submission renews the waitlist consent recorded for that submission and restarts the applicable Privacy Policy retention period. A repeat submission of an unconfirmed email sends a new confirmation link, within sending limits, and the earlier link stops working. A repeat submission of a confirmed email sends nothing. The browser uses the same general success response for a new or repeat submission so it does not reveal whether an email was already registered or confirmed.",
           ],
         },
         {
           kind: "paragraph",
           content: [
             "The form wording and Privacy Policy explain the communications and personal-data processing associated with the waitlist.",
+          ],
+        },
+      ],
+    },
+    {
+      id: "coaching-plans-payment-withdrawal-cancellation-and-refunds",
+      heading: "Coaching plans: payment, withdrawal, cancellation and refunds",
+      blocks: [
+        {
+          kind: "paragraph",
+          content: [
+            "Coaching is sold as a 1-month, 3-month or 6-month plan. You pay for the whole plan length in advance, and the plan renews for the same length until you cancel. No renewal is charged before your program starts.",
+          ],
+        },
+        {
+          kind: "paragraph",
+          content: [
+            "You choose when your program starts: straight away, or after a 14-day withdrawal period that begins on the day you pay. This choice applies to your first purchase only.",
+          ],
+        },
+        {
+          kind: "paragraph",
+          content: [
+            "If you chose to start after the withdrawal period, you can cancel at any time during those 14 days. Your plan ends immediately and you are refunded in full.",
+          ],
+        },
+        {
+          kind: "paragraph",
+          content: [
+            "If you chose to start straight away, or you ask Eli to start your program before the 14 days are over, your coaching begins at your request during the withdrawal period, and a later cancellation is not refunded.",
+          ],
+        },
+        {
+          kind: "paragraph",
+          content: [
+            "After the withdrawal period, you can cancel at any time. Cancelling stops the next renewal. You are not refunded for the plan length you already paid for, and you keep your access until it ends.",
+          ],
+        },
+        {
+          kind: "paragraph",
+          content: [
+            "When a refund is due, Eli issues it to your original payment method within 14 days of your cancellation.",
+          ],
+        },
+        {
+          kind: "paragraph",
+          content: [
+            "Nothing in this section limits rights you have under mandatory consumer law.",
           ],
         },
       ],

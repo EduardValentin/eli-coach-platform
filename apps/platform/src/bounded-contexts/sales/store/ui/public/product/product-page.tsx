@@ -1,6 +1,10 @@
-import { cn } from "~/shared/design-system/lib";
-import { Button, Card } from "~/shared/design-system/primitives";
-import { ArrowLeft, CheckCircle2, Download, ShoppingBag } from "lucide-react";
+import {
+  Button,
+  Card,
+  PublicList,
+  PublicListHeading,
+} from "~/shared/design-system/primitives";
+import { ArrowLeft, Download, ShoppingBag } from "lucide-react";
 import {
   Link,
   type MetaFunction,
@@ -15,7 +19,6 @@ import { formatStorePrice } from "~/bounded-contexts/sales/store/public/store-cu
 
 import { useStoreCart } from "../cart/cart-provider";
 import { ProductTag } from "../presentation/product-tag";
-import { STORE_CAPTION_CLASS } from "../presentation/store-caption";
 import { Price } from "../pricing/price";
 
 export async function loader({ context, params }: LoaderFunctionArgs) {
@@ -59,7 +62,7 @@ const PAID_PRODUCT_PRESENTATION = {
   AddIcon: ShoppingBag,
   addLabel: "Add to Cart",
   addVariant: "primary",
-  checkIconClass: "text-brand-primary",
+  listTone: "primary",
   describeAddAction: (title: string) => `Add ${title} to cart`,
   tagTone: "paid",
 } as const;
@@ -68,7 +71,7 @@ const FREE_PRODUCT_PRESENTATION = {
   AddIcon: Download,
   addLabel: "Get it for Free",
   addVariant: "secondary",
-  checkIconClass: "text-brand-secondary",
+  listTone: "secondary",
   describeAddAction: (title: string) => `Get ${title} for free`,
   tagTone: "free",
 } as const;
@@ -146,36 +149,20 @@ export default function ProductDetailsRoute() {
             <p className="mb-10 text-lg leading-relaxed text-copy-muted">
               {product.detailDescription}
             </p>
-            <Card className="mb-10">
-              <div className="p-6">
-                <h2
-                  className={cn(
-                    STORE_CAPTION_CLASS,
-                    "mb-4 text-sm text-text-primary",
-                  )}
-                >
-                  What&apos;s included:
-                </h2>
-                <ul className="space-y-4">
-                  {product.includedItems.map((item) => (
-                    <li
-                      className="flex items-start gap-3 text-copy-muted"
-                      key={item}
-                    >
-                      <CheckCircle2
-                        aria-hidden="true"
-                        className={cn(
-                          "mt-0.5 shrink-0",
-                          presentation.checkIconClass,
-                        )}
-                        size={20}
-                      />
-                      <span>{item}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </Card>
+            {product.includedItems.length > 0 && (
+              <Card className="mb-10">
+                <div className="p-6">
+                  <PublicListHeading level="h2">
+                    What&apos;s included:
+                  </PublicListHeading>
+                  <PublicList
+                    items={product.includedItems.map((text) => ({ text }))}
+                    marker="tick"
+                    tone={presentation.listTone}
+                  />
+                </div>
+              </Card>
+            )}
             <Button
               aria-label={
                 isInCart

@@ -105,11 +105,11 @@ describe("createPaymentLinkEmailContent", () => {
 
     // assert
     expect(content.text).toContain("1 month: €159 per month, €159 in total");
-    expect(content.text).toContain("3 months: €149 per month, €447 in total");
-    expect(content.text).toContain("6 months: €139 per month, €834 in total");
+    expect(content.text).toContain("3 months: €143 per month, €429 in total");
+    expect(content.text).toContain("6 months: €133 per month, €798 in total");
     expect(content.html).toContain("€159");
-    expect(content.html).toContain("€447");
-    expect(content.html).toContain("€834");
+    expect(content.html).toContain("€429");
+    expect(content.html).toContain("€798");
   });
 
   it("lists the three reduced bundles in months order with their prices", () => {
@@ -122,9 +122,9 @@ describe("createPaymentLinkEmailContent", () => {
     // assert
     expect(content.text).toContain("1 month: €139 per month, €139 in total");
     expect(content.text).toContain("3 months: €125 per month, €375 in total");
-    expect(content.text).toContain("6 months: €119 per month, €714 in total");
+    expect(content.text).toContain("6 months: €116 per month, €696 in total");
     expect(content.html).toContain("€375");
-    expect(content.html).toContain("€714");
+    expect(content.html).toContain("€696");
   });
 
   it("links the choose-bundle button and the choose-bundle text line to the choose URL", () => {

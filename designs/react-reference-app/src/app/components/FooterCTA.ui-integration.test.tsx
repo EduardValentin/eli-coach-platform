@@ -32,4 +32,20 @@ describe('the footer call to action', () => {
       ),
     ).toBeInTheDocument();
   });
+
+  it.each(['?waitlist=1', '?waitlist=1&places=3', '?waitlist=1&places=0', '?waitlist=1&availability=unavailable'])(
+    'shows no availability line under the waitlist form for %s',
+    async (search) => {
+      // arrange
+      window.history.replaceState({}, '', `/${search}`);
+
+      // act
+      renderPortalRoute('/', <Route path="/" element={<FooterCTA />} />);
+
+      // assert
+      const landmark = await screen.findByRole('region', { name: 'Start your next step' });
+      expect(within(landmark).queryByRole('status')).not.toBeInTheDocument();
+      expect(within(landmark).queryByRole('alert')).not.toBeInTheDocument();
+    },
+  );
 });

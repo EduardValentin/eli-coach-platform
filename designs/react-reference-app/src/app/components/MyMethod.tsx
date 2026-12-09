@@ -1,5 +1,6 @@
 import { useId, useState } from 'react';
 import { motion } from 'motion/react';
+import { PublicList } from './PublicList';
 
 const PILLARS = [
   'You’ll learn how your body works, so your training makes sense.',
@@ -135,22 +136,7 @@ export function MyMethod() {
               Why progress is easier with support.
             </h2>
 
-            <ul className="space-y-3.5">
-              {PILLARS.map((pillar, i) => (
-                <li
-                  key={pillar}
-                  className="flex items-start gap-3 text-base text-foreground"
-                >
-                  <span
-                    aria-hidden="true"
-                    className="flex items-center justify-center w-6 h-6 rounded-full bg-brand-soft text-brand text-xs font-bold shrink-0 mt-0.5 tabular-nums"
-                  >
-                    {i + 1}
-                  </span>
-                  <span className="leading-relaxed">{pillar}</span>
-                </li>
-              ))}
-            </ul>
+            <PublicList items={PILLARS.map((text) => ({ text }))} marker="number" />
           </motion.div>
 
           <ProgressGraph />

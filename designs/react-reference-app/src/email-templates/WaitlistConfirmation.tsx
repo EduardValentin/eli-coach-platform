@@ -11,24 +11,37 @@ import {
   EmailText,
 } from './_primitives';
 
-export type WaitlistConfirmationVariant = 'reduced' | 'regular';
+export type WaitlistReducedPricing = 'offered' | 'not-offered';
 
 export type WaitlistConfirmationProps = {
-  variant?: WaitlistConfirmationVariant;
+  confirmationUrl: string;
+  reducedPricing: WaitlistReducedPricing;
   contactEmail?: string;
   unsubscribeUrl?: string;
 };
 
+export const WAITLIST_CONFIRMATION_SUBJECT = 'Confirm your email to join the Eli waitlist';
+
 const DEFAULT_CONTACT_EMAIL = 'contact@evoa.fit';
+
+const PREVIEW_TEXT = 'Confirm your email to join the Eli waitlist.';
+const EYEBROW = 'Waitlist';
+const HEADING = 'One more step.';
+const SUBHEAD = 'Confirm your email to join the waitlist.';
+const INTRO_PARAGRAPH =
+  'Thanks for signing up. Press the button below, then confirm on the page that opens. That finishes your signup.';
+const REDUCED_PRICING_PARAGRAPH =
+  "Reduced-price spots go to the first people who confirm, so don't leave it too long.";
+const BUTTON_LABEL = 'Confirm my email';
+const PLAIN_LINK_LEAD = 'Button not working? Copy this link into your browser:';
+const VALIDITY_LINE = 'This link works for 30 days.';
+const SIGNOFF = '— Eli';
+const NOT_YOU_LINE = "Didn't sign up? Ignore this email and nothing happens.";
 
 const BRAND = {
   pink: '#C81D6B',
   pinkOnDark: '#E03A7E',
-  pinkSoft: '#FFF5F8',
-  pinkBorder: '#F4D8E4',
-  teal: '#00796B',
   ink: '#121212',
-  inkSoft: '#3A3A3A',
   body: '#4A4A4A',
   muted: '#616161',
   faint: '#6E6D6D',
@@ -42,74 +55,26 @@ const FONT_SERIF =
 const FONT_SANS =
   '"DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif';
 
-const copy: Record<
-  WaitlistConfirmationVariant,
-  {
-    previewText: string;
-    eyebrow: string;
-    heading: string;
-    subhead: string;
-    bodyParagraphs: string[];
-    reassurance: string;
-  }
-> = {
-  reduced: {
-    previewText: "You're on the list — I'll be in touch when doors open.",
-    eyebrow: 'Waitlist — confirmed',
-    heading: "You're in.",
-    subhead: "You'll be the first to know when doors open.",
-    bodyParagraphs: [
-      'Hi there,',
-      "Thanks for jumping on the waitlist. I keep this round small on purpose — only a handful of people, so I can actually be there for each of you.",
-      "Here's what happens next: when spots open, you'll hear from me with the link, reduced pricing on every plan, reserved only for early signups, and everything you need to decide if we're a fit. No pressure either way.",
-      "If you've got questions in the meantime, hit reply. I read every message.",
-      '— Eli',
-    ],
-    reassurance:
-      "We'll send only the waitlist and marketing topics you agreed to when you joined.",
-  },
-  regular: {
-    previewText:
-      'You joined the waitlist successfully. Reduced-price spots were full.',
-    eyebrow: 'Waitlist — confirmed',
-    heading: "You're on the waitlist.",
-    subhead:
-      'You joined successfully. Reduced-price spots were already full.',
-    bodyParagraphs: [
-      'Hi there,',
-      "You're on the Evoa Fitness waitlist.",
-      'Reduced-price spots were already full when you joined.',
-      'This signup does not include reduced pricing.',
-      "We'll let you know when coaching availability opens. If you've got questions in the meantime, hit reply. I read every message.",
-      '— Eli',
-    ],
-    reassurance:
-      "We'll send only the waitlist and marketing topics you agreed to when you joined.",
-  },
-};
-
-const expectations = [
-  'A plan built around your cycle, not against it.',
-  'Strength training and nutrition that actually go together.',
-  '1-on-1 coaching — not a generic PDF program.',
-];
-
 export function WaitlistConfirmation({
-  variant = 'reduced',
+  confirmationUrl,
+  reducedPricing,
   contactEmail = DEFAULT_CONTACT_EMAIL,
   unsubscribeUrl = '#',
 }: WaitlistConfirmationProps) {
-  const content = copy[variant];
+  const paragraphs =
+    reducedPricing === 'offered'
+      ? [INTRO_PARAGRAPH, REDUCED_PRICING_PARAGRAPH]
+      : [INTRO_PARAGRAPH];
 
   return (
     <EmailHtml lang="en">
       <EmailHead>
-        <title>{content.previewText}</title>
+        <title>{WAITLIST_CONFIRMATION_SUBJECT}</title>
         <meta name="color-scheme" content="light only" />
         <meta name="supported-color-schemes" content="light only" />
       </EmailHead>
       <EmailBody style={bodyStyle}>
-        <EmailPreviewText>{content.previewText}</EmailPreviewText>
+        <EmailPreviewText>{PREVIEW_TEXT}</EmailPreviewText>
         <EmailContainer style={outerContainerStyle} maxWidth={600}>
           <EmailSection style={wordmarkSectionStyle}>
             <EmailText style={wordmarkStyle}>EVOA</EmailText>
@@ -118,58 +83,44 @@ export function WaitlistConfirmation({
 
           <EmailContainer style={cardStyle} maxWidth={568}>
             <EmailSection style={heroSectionStyle}>
-              <EmailText style={heroEyebrowStyle}>
-                {content.eyebrow.toUpperCase()}
-              </EmailText>
+              <EmailText style={heroEyebrowStyle}>{EYEBROW.toUpperCase()}</EmailText>
               <EmailHeading level="h1" style={heroHeadingStyle}>
-                {content.heading}
+                {HEADING}
               </EmailHeading>
               <div style={heroAccentRuleStyle} />
-              <EmailText style={heroSubheadStyle}>{content.subhead}</EmailText>
+              <EmailText style={heroSubheadStyle}>{SUBHEAD}</EmailText>
             </EmailSection>
 
             <EmailSection style={letterSectionStyle}>
-              {content.bodyParagraphs.map((paragraph, i) => {
-                const isSignoff = paragraph.startsWith('—');
-                return (
-                  <EmailText
-                    key={i}
-                    style={isSignoff ? signoffStyle : letterParagraphStyle}
-                  >
-                    {paragraph}
-                  </EmailText>
-                );
-              })}
+              {paragraphs.map((paragraph) => (
+                <EmailText key={paragraph} style={letterParagraphStyle}>
+                  {paragraph}
+                </EmailText>
+              ))}
             </EmailSection>
 
-            <EmailSection style={expectationsOuterStyle}>
-              <div style={expectationsCardStyle}>
-                <EmailText style={expectationsEyebrowStyle}>
-                  WHAT YOU CAN EXPECT
-                </EmailText>
-                {expectations.map((item, i) => (
-                  <div key={i} style={expectationRowStyle}>
-                    <EmailText style={expectationBulletStyle}>
-                      0{i + 1}
-                    </EmailText>
-                    <EmailText style={expectationTextStyle}>{item}</EmailText>
-                  </div>
-                ))}
-              </div>
+            <EmailSection style={buttonSectionStyle}>
+              <EmailLink href={confirmationUrl} style={confirmButtonStyle}>
+                {BUTTON_LABEL}
+              </EmailLink>
+              <EmailText style={plainLinkStyle}>
+                {PLAIN_LINK_LEAD}
+                <br />
+                <EmailLink href={confirmationUrl} style={plainLinkAnchorStyle}>
+                  {confirmationUrl}
+                </EmailLink>
+              </EmailText>
+              <EmailText style={validityStyle}>{VALIDITY_LINE}</EmailText>
+              <EmailText style={signoffStyle}>{SIGNOFF}</EmailText>
             </EmailSection>
 
             <EmailDivider style={dividerStyle} />
 
             <EmailSection style={reassuranceSectionStyle}>
-              <EmailText style={reassuranceTextStyle}>
-                {content.reassurance}
-              </EmailText>
+              <EmailText style={reassuranceTextStyle}>{NOT_YOU_LINE}</EmailText>
               <EmailText style={contactLineStyle}>
                 Questions? Reply to this email or write to{' '}
-                <EmailLink
-                  href={`mailto:${contactEmail}`}
-                  style={contactLinkStyle}
-                >
+                <EmailLink href={`mailto:${contactEmail}`} style={contactLinkStyle}>
                   {contactEmail}
                 </EmailLink>
                 .
@@ -187,10 +138,7 @@ export function WaitlistConfirmation({
                 Unsubscribe
               </EmailLink>
               {'  ·  '}
-              <EmailLink
-                href={`mailto:${contactEmail}`}
-                style={footerLinkStyle}
-              >
+              <EmailLink href={`mailto:${contactEmail}`} style={footerLinkStyle}>
                 Contact
               </EmailLink>
             </EmailText>
@@ -205,7 +153,8 @@ export function WaitlistConfirmation({
 }
 
 WaitlistConfirmation.PreviewProps = {
-  variant: 'reduced',
+  confirmationUrl: 'https://evoa.fit/waitlist/confirm#preview',
+  reducedPricing: 'offered',
 } satisfies WaitlistConfirmationProps;
 
 export default WaitlistConfirmation;
@@ -309,7 +258,7 @@ const heroSubheadStyle: React.CSSProperties = {
 };
 
 const letterSectionStyle: React.CSSProperties = {
-  padding: '40px 36px 12px',
+  padding: '40px 36px 0',
 };
 
 const letterParagraphStyle: React.CSSProperties = {
@@ -321,58 +270,57 @@ const letterParagraphStyle: React.CSSProperties = {
   fontWeight: 400,
 };
 
+const buttonSectionStyle: React.CSSProperties = {
+  padding: '6px 36px 36px',
+  textAlign: 'center',
+};
+
+const confirmButtonStyle: React.CSSProperties = {
+  display: 'inline-block',
+  backgroundColor: BRAND.pink,
+  color: BRAND.white,
+  fontFamily: FONT_SANS,
+  fontSize: '16px',
+  fontWeight: 600,
+  lineHeight: 1,
+  padding: '18px 40px',
+  borderRadius: '14px',
+  textDecoration: 'none',
+};
+
+const plainLinkStyle: React.CSSProperties = {
+  margin: '22px 0 0',
+  fontFamily: FONT_SANS,
+  fontSize: '13px',
+  lineHeight: 1.55,
+  color: BRAND.muted,
+  fontWeight: 400,
+};
+
+const plainLinkAnchorStyle: React.CSSProperties = {
+  color: BRAND.muted,
+  textDecoration: 'underline',
+  textUnderlineOffset: '2px',
+  wordBreak: 'break-all',
+};
+
+const validityStyle: React.CSSProperties = {
+  margin: '10px 0 0',
+  fontFamily: FONT_SANS,
+  fontSize: '14px',
+  lineHeight: 1.55,
+  color: BRAND.muted,
+  fontWeight: 400,
+};
+
 const signoffStyle: React.CSSProperties = {
-  margin: '8px 0 0',
+  margin: '28px 0 0',
   fontFamily: FONT_SERIF,
   fontSize: '20px',
   lineHeight: 1.4,
   color: BRAND.ink,
   fontWeight: 500,
   fontStyle: 'italic',
-};
-
-const expectationsOuterStyle: React.CSSProperties = {
-  padding: '8px 24px 32px',
-};
-
-const expectationsCardStyle: React.CSSProperties = {
-  padding: '28px 28px 12px',
-  backgroundColor: BRAND.pinkSoft,
-  border: `1px solid ${BRAND.pinkBorder}`,
-  borderRadius: '16px',
-};
-
-const expectationsEyebrowStyle: React.CSSProperties = {
-  margin: '0 0 18px',
-  fontFamily: FONT_SANS,
-  fontSize: '11px',
-  letterSpacing: '0.22em',
-  color: BRAND.pink,
-  fontWeight: 600,
-  lineHeight: 1.4,
-};
-
-const expectationRowStyle: React.CSSProperties = {
-  marginBottom: '14px',
-};
-
-const expectationBulletStyle: React.CSSProperties = {
-  margin: '0 0 4px',
-  fontFamily: FONT_SERIF,
-  fontSize: '14px',
-  letterSpacing: '0.08em',
-  color: BRAND.pink,
-  fontWeight: 500,
-  lineHeight: 1,
-};
-
-const expectationTextStyle: React.CSSProperties = {
-  margin: 0,
-  fontFamily: FONT_SANS,
-  fontSize: '15px',
-  lineHeight: 1.55,
-  color: BRAND.inkSoft,
-  fontWeight: 400,
 };
 
 const dividerStyle: React.CSSProperties = {

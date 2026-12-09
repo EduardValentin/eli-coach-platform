@@ -1,5 +1,5 @@
 import { ArrowLeft, ArrowRight } from "lucide-react";
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import { Link, type LinkProps } from "react-router";
 
 import { cn } from "../lib/cn";
@@ -9,12 +9,22 @@ import { buttonVariants, cardVariants, SectionEyebrow } from "../primitives";
 const DEAD_END_BODY_CLASS_NAME =
   "flex flex-col items-center px-6 py-16 text-center";
 
+type DeadEndIconTone = "neutral" | "secondary";
+
+const ICON_TONE_CLASS_NAME: Record<DeadEndIconTone, string> = {
+  neutral: "bg-surface-subtle text-text-muted",
+  secondary: "bg-brand-secondary-surface text-brand-secondary",
+};
+
 type DeadEndContentProps = {
   children?: ReactNode;
   description: ReactNode;
   detail?: ReactNode;
   eyebrow?: string;
+  headingRef?: Ref<HTMLHeadingElement>;
   icon: ReactNode;
+  iconParity?: string;
+  iconTone?: DeadEndIconTone;
   title: string;
 };
 
@@ -24,20 +34,37 @@ type DeadEndPageProps = DataAttributes &
   };
 
 function DeadEndContent(props: DeadEndContentProps) {
-  const { children, description, detail, eyebrow, icon, title } = props;
+  const {
+    children,
+    description,
+    detail,
+    eyebrow,
+    headingRef,
+    icon,
+    iconParity = "dead-end-icon",
+    iconTone = "neutral",
+    title,
+  } = props;
 
   return (
     <>
       <div
-        className="mb-6 flex size-20 items-center justify-center rounded-full bg-surface-subtle text-text-muted"
-        data-parity="dead-end-icon"
+        className={cn(
+          "mb-6 flex size-20 items-center justify-center rounded-full",
+          ICON_TONE_CLASS_NAME[iconTone],
+        )}
+        data-parity={iconParity}
       >
         {icon}
       </div>
       {eyebrow ? (
         <SectionEyebrow variant="muted">{eyebrow}</SectionEyebrow>
       ) : null}
-      <h1 className="font-heading text-display-md tracking-tight text-text-primary">
+      <h1
+        className="font-heading text-display-md tracking-tight text-text-primary focus:outline-none"
+        ref={headingRef}
+        tabIndex={headingRef ? -1 : undefined}
+      >
         {title}
       </h1>
       <p className="mt-4 max-w-md text-lg leading-relaxed text-text-secondary">
@@ -63,7 +90,10 @@ export function DeadEndPage({
   description,
   detail,
   eyebrow,
+  headingRef,
   icon,
+  iconParity,
+  iconTone,
   landmarkLabel,
   title,
   ...dataAttributes
@@ -81,7 +111,10 @@ export function DeadEndPage({
         description={description}
         detail={detail}
         eyebrow={eyebrow}
+        headingRef={headingRef}
         icon={icon}
+        iconParity={iconParity}
+        iconTone={iconTone}
         title={title}
       >
         {children}

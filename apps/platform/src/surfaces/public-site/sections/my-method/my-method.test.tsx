@@ -73,6 +73,18 @@ describe("PublicMyMethod", () => {
     expect(pillars[2]).toHaveTextContent(/^3/);
   });
 
+  it("lists the three reasons as one ordered list", () => {
+    // arrange
+    // act
+    renderMyMethod();
+
+    // assert
+    const list = screen.getByRole("list");
+
+    expect(list.tagName).toBe("OL");
+    expect(within(list).getAllByRole("listitem")).toHaveLength(3);
+  });
+
   it("exposes an accessible figure description while keeping graph SVG decorative", () => {
     // arrange
     // act

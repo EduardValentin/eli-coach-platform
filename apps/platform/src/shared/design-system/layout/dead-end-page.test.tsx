@@ -3,6 +3,7 @@
 import "@testing-library/jest-dom/vitest";
 
 import { cleanup, render, screen } from "@testing-library/react";
+import { createRef } from "react";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -87,6 +88,108 @@ describe("DeadEndPage", () => {
     );
     expect(line.previousElementSibling).toHaveTextContent(
       "It was good to train together.",
+    );
+  });
+});
+
+describe("DeadEndPage icon tone and heading focus", () => {
+  it("keeps the neutral subtle disc and its hook by default", () => {
+    // arrange
+    // act
+    render(
+      <DeadEndPage
+        description="This page doesn't exist."
+        icon={<svg aria-hidden="true" />}
+        landmarkLabel="Error"
+        title="Page not found"
+      />,
+    );
+
+    // assert
+    const disc = document.querySelector('[data-parity="dead-end-icon"]');
+    expect(disc).toHaveClass("bg-surface-subtle", "text-text-muted");
+    expect(disc).not.toHaveClass("bg-brand-secondary-surface");
+  });
+
+  it("tints the disc in the secondary brand colour when asked", () => {
+    // arrange
+    // act
+    render(
+      <DeadEndPage
+        description="Your email is confirmed."
+        icon={<svg aria-hidden="true" />}
+        iconTone="secondary"
+        landmarkLabel="Waitlist confirmation"
+        title="You're in."
+      />,
+    );
+
+    // assert
+    const disc = document.querySelector('[data-parity="dead-end-icon"]');
+    expect(disc).toHaveClass(
+      "bg-brand-secondary-surface",
+      "text-brand-secondary",
+    );
+    expect(disc).not.toHaveClass("bg-surface-subtle");
+  });
+
+  it("names the disc's parity hook when the page needs its own", () => {
+    // arrange
+    // act
+    render(
+      <DeadEndPage
+        description="Press the button."
+        icon={<svg aria-hidden="true" />}
+        iconParity="confirm-icon"
+        landmarkLabel="Waitlist confirmation"
+        title="Confirm your email"
+      />,
+    );
+
+    // assert
+    expect(
+      document.querySelector('[data-parity="confirm-icon"]'),
+    ).not.toBeNull();
+    expect(document.querySelector('[data-parity="dead-end-icon"]')).toBeNull();
+  });
+
+  it("lets the page move focus to its heading only when it passes a ref", () => {
+    // arrange
+    const headingRef = createRef<HTMLHeadingElement>();
+
+    // act
+    render(
+      <DeadEndPage
+        description="Press the button."
+        headingRef={headingRef}
+        icon={<svg aria-hidden="true" />}
+        landmarkLabel="Waitlist confirmation"
+        title="Confirm your email"
+      />,
+    );
+    headingRef.current?.focus();
+
+    // assert
+    const heading = screen.getByRole("heading", { level: 1 });
+    expect(heading).toHaveAttribute("tabindex", "-1");
+    expect(heading).toHaveFocus();
+  });
+
+  it("leaves the heading out of the tab order without a ref", () => {
+    // arrange
+    // act
+    render(
+      <DeadEndPage
+        description="This page doesn't exist."
+        icon={<svg aria-hidden="true" />}
+        landmarkLabel="Error"
+        title="Page not found"
+      />,
+    );
+
+    // assert
+    expect(screen.getByRole("heading", { level: 1 })).not.toHaveAttribute(
+      "tabindex",
     );
   });
 });

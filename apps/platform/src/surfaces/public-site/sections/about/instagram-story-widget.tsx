@@ -20,9 +20,7 @@ import {
   INSTAGRAM_PROFILE_URL,
 } from "./about-content";
 
-const STORY_DURATION_MS = 10_000;
 const STORY_PROGRESS_COMPLETE = 100;
-const STORY_PROGRESS_TICK_MS = STORY_DURATION_MS / STORY_PROGRESS_COMPLETE;
 const STORY_LOAD_VIEWPORT_MARGIN = "200px";
 
 function isAutoplayRefusal(error: unknown) {
@@ -144,14 +142,17 @@ export function InstagramStoryWidget() {
       return;
     }
 
+    const progressTickMs = Math.ceil(
+      currentStory.durationMs / STORY_PROGRESS_COMPLETE,
+    );
     const intervalId = window.setInterval(() => {
       setProgress((value) => value + 1);
-    }, STORY_PROGRESS_TICK_MS);
+    }, progressTickMs);
 
     return () => {
       window.clearInterval(intervalId);
     };
-  }, [currentIndex, isStoryRunning]);
+  }, [currentIndex, currentStory.durationMs, isStoryRunning]);
 
   useEffect(() => {
     if (progress < STORY_PROGRESS_COMPLETE) {

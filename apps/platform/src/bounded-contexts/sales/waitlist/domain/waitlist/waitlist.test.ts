@@ -11,8 +11,8 @@ describe("Waitlist availability", () => {
   it.each([
     [0, "available"],
     [7, "available"],
-    [8, "limited"],
-    [9, "limited"],
+    [8, "available"],
+    [9, "available"],
     [10, "closed"],
     [11, "closed"],
   ] as const)("maps a reduced count of %i to %s", (count, expected) => {

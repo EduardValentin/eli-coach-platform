@@ -8,7 +8,11 @@ import { Pricing } from './Pricing';
 
 vi.mock('canvas-confetti', () => ({ default: vi.fn() }));
 
-const WAITLIST_LABEL = 'Waitlist pricing — only 10 spots at these prices';
+const WAITLIST_LABEL = 'Waitlist pricing';
+const WAITLIST_CARD_SENTENCE =
+  'Join the waitlist and confirm your email to hold a reduced-price spot.';
+const CLOSED_CARD_SENTENCE =
+  "Leave your email and you'll be the first to know when spots open.";
 const JOIN_TIMEOUT = { timeout: 4000 };
 
 function renderPricing(search: string) {
@@ -25,27 +29,24 @@ function renderPricing(search: string) {
   );
 }
 
-describe('the pricing page waitlist label and counter', () => {
-  it.each([
-    ['?waitlist=1', '10 of 10 spots left'],
-    ['?waitlist=1&places=3', '3 of 10 spots left'],
-    ['?waitlist=1&places=2', '2 of 10 spots left'],
-    ['?waitlist=1&places=1', '1 of 10 spots left'],
-  ])('names the total and the spots left for %s', (search, counter) => {
+describe('the pricing page waitlist pill and card', () => {
+  it('shows the pill and the waitlist card sentence while spots remain', () => {
     // arrange
     // act
-    renderPricing(search);
+    renderPricing('?waitlist=1&places=3');
 
     // assert
     expect(screen.getByText(WAITLIST_LABEL)).toBeInTheDocument();
-    expect(screen.getByText(counter)).toBeInTheDocument();
+    expect(screen.getByText(WAITLIST_CARD_SENTENCE)).toBeInTheDocument();
+    expect(screen.queryByText(/spots left/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/7 days/)).not.toBeInTheDocument();
   });
 
   it.each([
     ['closed', '?waitlist=1&availability=closed'],
     ['unavailable', '?waitlist=1&availability=unavailable'],
     ['in normal mode', ''],
-  ])('shows neither the label nor the counter when %s', (_state, search) => {
+  ])('shows no pill and the notify sentence when %s', (_state, search) => {
     // arrange
     // act
     renderPricing(search);
@@ -53,9 +54,12 @@ describe('the pricing page waitlist label and counter', () => {
     // assert
     expect(screen.queryByText(WAITLIST_LABEL)).not.toBeInTheDocument();
     expect(screen.queryByText(/spots left/)).not.toBeInTheDocument();
+    if (search.startsWith('?waitlist=1')) {
+      expect(screen.getByText(CLOSED_CARD_SENTENCE)).toBeInTheDocument();
+    }
   });
 
-  it('keeps the counter unchanged after the visitor joins', async () => {
+  it('shows the success text after the visitor joins and keeps the pill', async () => {
     // arrange
     const user = userEvent.setup();
     renderPricing('?waitlist=1&places=3');
@@ -64,9 +68,12 @@ describe('the pricing page waitlist label and counter', () => {
 
     // act
     await user.click(within(emailInput.closest('form')!).getByRole('button', { name: /\S/ }));
-    await screen.findByText("You're in. Keep an eye on your inbox.", {}, JOIN_TIMEOUT);
+    await screen.findByText('One more step.', {}, JOIN_TIMEOUT);
 
     // assert
-    expect(screen.getByText('3 of 10 spots left')).toBeInTheDocument();
+    expect(
+      screen.getByText('Check your inbox and click the link in the email to confirm your spot.'),
+    ).toBeInTheDocument();
+    expect(screen.getByText(WAITLIST_LABEL)).toBeInTheDocument();
   });
 });

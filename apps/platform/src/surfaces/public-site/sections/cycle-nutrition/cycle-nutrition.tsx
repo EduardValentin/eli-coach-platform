@@ -93,7 +93,7 @@ export function PublicCycleNutrition() {
                 <span className="font-semibold text-text-primary">
                   No active cycle?
                 </span>{" "}
-                Your plan is just as personal.
+                Your plan still adapts to your body.
               </p>
             </div>
           </div>

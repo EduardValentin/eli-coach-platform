@@ -1,12 +1,14 @@
+import { useState } from 'react';
 import { Link } from 'react-router';
 import { motion } from 'motion/react';
 import { Button } from './ui/button';
 import { InstagramWidget } from './InstagramWidget';
 import { useAppState } from '../context/AppContext';
-import { ELI_PORTRAIT_LARGE } from '../utils/eliPortrait';
+import { ELI_COACH_CUTOUT } from '../utils/eliPortrait';
 
 export function About() {
   const { appState } = useAppState();
+  const [isCutoutMissing, setIsCutoutMissing] = useState(false);
 
   return (
     <section data-parity-root="About" className="py-24 px-6 max-w-7xl mx-auto flex flex-col lg:flex-row items-center gap-16 lg:gap-24" id="about">
@@ -18,18 +20,24 @@ export function About() {
           viewport={{ once: true }}
           transition={{ duration: 0.6 }}
           data-parity="about-portrait"
-          className="relative w-48 md:w-56 aspect-square max-w-full rounded-full p-2 mb-8 group"
+          className="relative w-(--d) h-[calc(var(--d)*1.2)] [--d:13rem] md:[--d:16rem] max-w-full mb-8 group"
         >
           {/* Glowing border effect */}
-          <div aria-hidden="true" data-parity="about-portrait-glow" className="absolute inset-0 rounded-full bg-gradient-to-tr from-brand to-brand-secondary opacity-70 group-hover:opacity-100 transition-opacity blur-md" />
-          <div aria-hidden="true" data-parity="about-portrait-ring" className="absolute inset-[3px] bg-surface-base rounded-full z-10" />
-          <img 
-            src={ELI_PORTRAIT_LARGE}
-            alt="Eli, personal trainer and nutritionist for women, smiling outdoors"
-            width={208}
-            height={208}
-            className="relative z-20 w-full h-full object-cover rounded-full"
-          />
+          <div aria-hidden="true" data-parity="about-portrait-glow" className="absolute inset-x-0 bottom-0 h-(--d) rounded-full bg-gradient-to-tr from-brand to-brand-secondary opacity-70 group-hover:opacity-100 transition-opacity blur-md" />
+          <div aria-hidden="true" data-parity="about-portrait-disc" className="absolute inset-x-[3px] bottom-[3px] h-[calc(var(--d)-6px)] rounded-full bg-brand-secondary-surface" />
+          {/* Free above the disc's centre line, clipped to the disc's curve below it */}
+          <div className="absolute inset-x-[3px] top-0 bottom-[3px] overflow-hidden rounded-b-[calc(var(--d)/2)]">
+            {isCutoutMissing ? null : (
+              <img
+                src={ELI_COACH_CUTOUT}
+                alt="Eli, personal trainer and nutritionist for women"
+                width={467}
+                height={880}
+                onError={() => setIsCutoutMissing(true)}
+                className="absolute top-0 left-1/2 h-[calc(var(--d)*1.72)] w-auto max-w-none -translate-x-[51%]"
+              />
+            )}
+          </div>
         </motion.figure>
 
         <motion.div

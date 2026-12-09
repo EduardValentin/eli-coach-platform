@@ -62,7 +62,7 @@ export const CYCLE_NUTRITION_PHASES = [
     id: "follicular",
     name: "Follicular",
     startDay: 6,
-    trainingLine: "Training builds back up.",
+    trainingLine: "Your energy slowly comes back.",
     tokenClassName: {
       background: "bg-cycle-follicular",
       text: "text-cycle-follicular",
@@ -77,7 +77,7 @@ export const CYCLE_NUTRITION_PHASES = [
     id: "ovulatory",
     name: "Ovulatory",
     startDay: 14,
-    trainingLine: "Heavier lifts if you feel strong.",
+    trainingLine: "You can increase your weights.",
     tokenClassName: {
       background: "bg-cycle-ovulatory",
       text: "text-cycle-ovulatory",

@@ -89,6 +89,48 @@ describe('WaitlistEmailForm', () => {
     expect(launchConfetti).toHaveBeenCalledOnce();
   });
 
+  it('moves focus to the confirmation message after a successful signup', async () => {
+    // arrange
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter>
+        <WaitlistEmailForm availability="available" variant="dark" />
+      </MemoryRouter>,
+    );
+    await user.type(screen.getByRole('textbox', { name: /\S/ }), 'eli@example.com');
+
+    // act
+    await user.click(screen.getByRole('button', { name: /\S/ }));
+
+    // assert
+    await waitFor(() => {
+      expect(document.activeElement).not.toBe(document.body);
+      expect(document.activeElement).toHaveTextContent('One more step.');
+    });
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+  });
+
+  it('shows the two-line confirmation message and launches confetti once', async () => {
+    // arrange
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter>
+        <WaitlistEmailForm availability="available" variant="dark" />
+      </MemoryRouter>,
+    );
+    await user.type(screen.getByRole('textbox', { name: /\S/ }), 'eli@example.com');
+
+    // act
+    await user.click(screen.getByRole('button', { name: /\S/ }));
+
+    // assert
+    expect(await screen.findByText('One more step.')).toBeInTheDocument();
+    expect(
+      screen.getByText('Check your inbox and click the link in the email to confirm your spot.'),
+    ).toBeInTheDocument();
+    expect(launchConfetti).toHaveBeenCalledOnce();
+  });
+
   it('shows submission errors immediately when reduced motion is requested', async () => {
     // arrange
     const user = userEvent.setup();

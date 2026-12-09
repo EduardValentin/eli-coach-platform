@@ -74,7 +74,7 @@ test(
     await coachClient.expectNeedsRefundBadge(client.fullName);
     await coachClient.expectSubscription({ "Ended on": today });
     await coachClient.expectRefundDue(
-      `€447 by ${refundBy}`,
+      `€429 by ${refundBy}`,
       FULL_REFUND_REASON,
     );
     await coachClient.expectNoCoachingActions();
@@ -98,7 +98,7 @@ test(
     expect(partialDelivery.status).toBe(200);
     await coachClient.expectNeedsRefundBadge(client.fullName);
     await coachClient.expectRefundDue(
-      `€347 by ${refundBy}`,
+      `€329 by ${refundBy}`,
       `${FULL_REFUND_REASON} €100 refunded so far.`,
     );
 

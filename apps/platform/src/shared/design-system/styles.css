@@ -967,8 +967,4 @@
     font-size: var(--font-size-micro);
     line-height: 1.5;
   }
-
-  .ui-public-bundle-benefits-heading {
-    letter-spacing: 0.05em;
-  }
 }

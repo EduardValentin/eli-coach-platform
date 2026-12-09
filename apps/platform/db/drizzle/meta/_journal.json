@@ -477,6 +477,13 @@
       "when": 1796395877760,
       "tag": "0071_program_publication",
       "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1796783515261,
+      "tag": "0072_waitlist_email_confirmation",
+      "breakpoints": true
     }
   ]
 }

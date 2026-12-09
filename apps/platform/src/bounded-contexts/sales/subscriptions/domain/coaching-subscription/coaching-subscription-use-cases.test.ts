@@ -514,7 +514,7 @@ describe("StartCheckoutUseCase", () => {
   });
 
   it.each<[PriceTier, number]>([
-    ["regular", 44700],
+    ["regular", 42900],
     ["reduced", 37500],
   ])(
     "opens a session for 3 months at the %s tier charging %i cents and redirects to it",

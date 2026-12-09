@@ -14,7 +14,7 @@ const waitlistOfferSchema = z.object({
   campaignSlug: z.string().min(1).max(96),
 });
 
-const waitlistAvailabilitySchema = z.enum(["available", "limited", "closed"]);
+const waitlistAvailabilitySchema = z.enum(["available", "closed"]);
 
 const waitlistReducedPricingPlacesSchema = z.object({
   remaining: z.number().int().nonnegative(),

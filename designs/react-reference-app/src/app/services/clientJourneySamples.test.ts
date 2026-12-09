@@ -253,7 +253,7 @@ describe('seeding the subscription', () => {
     const subscription = subscriptionSeededWith({});
 
     // assert
-    expect(subscription.amountPaidCents).toBe(44700);
+    expect(subscription.amountPaidCents).toBe(42900);
   });
 
   it('dates the payment from the days since payment', () => {
@@ -300,7 +300,7 @@ describe('seeding the subscription', () => {
     // assert
     expect(deriveStatus(subscription, NOW)).toBe('ended');
     expect(subscription.refund).toMatchObject({
-      amountCents: 44700,
+      amountCents: 42900,
       reason: 'full-refund',
       refundedCents: 0,
     });
@@ -325,7 +325,7 @@ describe('seeding the subscription', () => {
 
     // assert
     expect(subscription.refund?.reason).toBe('full-refund');
-    expect(outstandingRefundCents(subscription)).toBe(29800);
+    expect(outstandingRefundCents(subscription)).toBe(28600);
   });
 
   it('seeds a settled refund with its date', () => {

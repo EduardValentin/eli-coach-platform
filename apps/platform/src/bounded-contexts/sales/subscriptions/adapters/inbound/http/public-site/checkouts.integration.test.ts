@@ -101,7 +101,7 @@ describe("checkouts integration", () => {
       "line_items[0][price_data][currency]": "eur",
       "line_items[0][price_data][recurring][interval]": "month",
       "line_items[0][price_data][recurring][interval_count]": "3",
-      "line_items[0][price_data][unit_amount]": "44700",
+      "line_items[0][price_data][unit_amount]": "42900",
       "metadata[purpose]": "coaching-subscription",
       "metadata[assessmentCallId]": callId,
       "metadata[bundleId]": "3-months",
@@ -120,7 +120,7 @@ describe("checkouts integration", () => {
     });
     expect(await readCheckoutSessions()).toEqual([
       {
-        amountCents: 44700,
+        amountCents: 42900,
         bundleId: "3-months",
         currency: "eur",
         expiredAt: null,
@@ -133,7 +133,7 @@ describe("checkouts integration", () => {
 
   it("charges the reduced price when the call's email holds a reduced waitlist allocation", async () => {
     // arrange
-    await journey.joinWaitlist(ANA.email);
+    await journey.joinWaitlistAndConfirm(ANA.email);
     const { token } = await journey.sendPaymentLinkAfterEndedCall();
 
     // act

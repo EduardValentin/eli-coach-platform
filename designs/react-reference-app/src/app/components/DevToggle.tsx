@@ -52,6 +52,13 @@ import {
 } from '../services/measurementService';
 import { PROFILE_SAVE_OUTCOMES } from '../services/clientProfileService';
 import {
+  newWaitlistConfirmationToken,
+  WAITLIST_CONFIRMATION_LINK_STATE_LABELS,
+  WAITLIST_CONFIRMATION_LINK_STATES,
+  WAITLIST_CONFIRMATION_PRESS_OUTCOME_LABELS,
+  WAITLIST_CONFIRMATION_PRESS_OUTCOMES,
+} from '../services/waitlistService';
+import {
   PROTOTYPE_CARDS_ON_FILE,
   PROTOTYPE_DAYS_SINCE_PAYMENT,
   PROTOTYPE_LIFE_STAGES,
@@ -134,11 +141,19 @@ const REDUCED_PRICING_PLACES_REMAINING_OPTIONS = Array.from(
 function parseWaitlistAvailabilityControl(
   value: string,
 ): PrototypeWaitlistAvailability {
-  if (value === 'available' || value === 'limited' || value === 'closed') {
+  if (value === 'available' || value === 'closed') {
     return value;
   }
 
   return null;
+}
+
+function parseConfirmationLinkControl(value: string) {
+  return optionOrDefault(WAITLIST_CONFIRMATION_LINK_STATES, value, 'fresh');
+}
+
+function parseConfirmationPressControl(value: string) {
+  return optionOrDefault(WAITLIST_CONFIRMATION_PRESS_OUTCOMES, value, 'follows-places');
 }
 
 function parseSessionControl(value: string): PrototypeSession {
@@ -429,6 +444,7 @@ export function DevToggle() {
     useAssessmentCalls();
   const { journeys } = useClientJourneys();
   const { search } = useLocation();
+  const [confirmationToken, setConfirmationToken] = useState(newWaitlistConfirmationToken);
   const withDevParams = (path: string) => {
     const [address, fragment = ''] = path.split('#');
     const [pathname, query = ''] = address.split('?');
@@ -1017,7 +1033,6 @@ export function DevToggle() {
                       </SelectTrigger>
                       <SelectContent className={SELECT_CONTENT_CLASS}>
                         <SelectItem value="available">Available</SelectItem>
-                        <SelectItem value="limited">Limited</SelectItem>
                         <SelectItem value="closed">Closed</SelectItem>
                         <SelectItem value="unavailable">Unavailable</SelectItem>
                       </SelectContent>
@@ -1057,6 +1072,63 @@ export function DevToggle() {
                       </Select>
                     </div>
                   )}
+
+                <div className="space-y-2">
+                  <Label htmlFor="dev-confirmation-link" className={DEV_LABEL_CLASS}>
+                    Confirmation link
+                  </Label>
+                  <Select
+                    value={appState.waitlistConfirmationLink}
+                    onValueChange={(value) =>
+                      setAppState({ waitlistConfirmationLink: parseConfirmationLinkControl(value) })
+                    }
+                  >
+                    <SelectTrigger id="dev-confirmation-link" className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent className={SELECT_CONTENT_CLASS}>
+                      {WAITLIST_CONFIRMATION_LINK_STATES.map((linkState) => (
+                        <SelectItem key={linkState} value={linkState}>
+                          {WAITLIST_CONFIRMATION_LINK_STATE_LABELS[linkState]}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="dev-confirmation-press" className={DEV_LABEL_CLASS}>
+                    Confirmation press
+                  </Label>
+                  <Select
+                    value={appState.waitlistConfirmationPress}
+                    onValueChange={(value) =>
+                      setAppState({ waitlistConfirmationPress: parseConfirmationPressControl(value) })
+                    }
+                  >
+                    <SelectTrigger id="dev-confirmation-press" className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent className={SELECT_CONTENT_CLASS}>
+                      {WAITLIST_CONFIRMATION_PRESS_OUTCOMES.map((pressOutcome) => (
+                        <SelectItem key={pressOutcome} value={pressOutcome}>
+                          {WAITLIST_CONFIRMATION_PRESS_OUTCOME_LABELS[pressOutcome]}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <Link
+                  to={withDevParams(`/waitlist/confirm#${confirmationToken}`)}
+                  onClick={() => {
+                    setConfirmationToken(newWaitlistConfirmationToken());
+                    setIsOpen(false);
+                  }}
+                  className="inline-flex items-center gap-1 text-sm text-brand hover:underline"
+                >
+                  Open confirmation page <ArrowRight size={14} aria-hidden="true" />
+                </Link>
               </TabsContent>
 
               {isPostMvp && (

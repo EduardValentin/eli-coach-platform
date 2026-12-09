@@ -3,8 +3,12 @@ import { render } from '@react-email/render';
 import { TZDate } from '@date-fns/tz';
 import {
   WaitlistConfirmation,
-  type WaitlistConfirmationVariant,
+  type WaitlistReducedPricing,
 } from '../../email-templates/WaitlistConfirmation';
+import {
+  WaitlistOutcome,
+  type WaitlistOutcomeVariant,
+} from '../../email-templates/WaitlistOutcome';
 import {
   StoreDelivery,
   type StoreDeliveryVariant,
@@ -37,10 +41,12 @@ import { CheckinCancelled } from '../../email-templates/CheckinCancelled';
 import { CheckinSeriesSetUp } from '../../email-templates/CheckinSeriesSetUp';
 import { CheckinSeriesChanged } from '../../email-templates/CheckinSeriesChanged';
 import { CheckinSeriesStopped } from '../../email-templates/CheckinSeriesStopped';
+import { newWaitlistConfirmationToken } from '../services/waitlistService';
 import { WEEKDAY_NAMES, weekStartsBetween } from '../domain/checkinSeries';
 
 type TemplateKey =
   | 'waitlist-confirmation'
+  | 'waitlist-outcome'
   | 'store-delivery'
   | 'store-order'
   | 'client-invitation'
@@ -177,6 +183,14 @@ const TEMPLATES: TemplateOption[] = [
   {
     key: 'waitlist-confirmation',
     label: 'Waitlist confirmation',
+    variants: [
+      { value: 'offered', label: 'Spot free at sending' },
+      { value: 'not-offered', label: 'None free' },
+    ],
+  },
+  {
+    key: 'waitlist-outcome',
+    label: 'Waitlist outcome',
     variants: [
       { value: 'reduced', label: 'Reduced-price signup' },
       { value: 'regular', label: 'Joined without reduced pricing' },
@@ -344,7 +358,15 @@ export function EmailPreview() {
     if (template === 'waitlist-confirmation') {
       return (
         <WaitlistConfirmation
-          variant={variant as WaitlistConfirmationVariant}
+          confirmationUrl={`${window.location.origin}/waitlist/confirm#${newWaitlistConfirmationToken()}`}
+          reducedPricing={variant as WaitlistReducedPricing}
+        />
+      );
+    }
+    if (template === 'waitlist-outcome') {
+      return (
+        <WaitlistOutcome
+          variant={variant as WaitlistOutcomeVariant}
         />
       );
     }

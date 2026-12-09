@@ -138,11 +138,11 @@ describe('InstagramWidget', () => {
     await bringWidgetNearViewport();
 
     // assert
-    expect(renderedStoryMedia()).toEqual([expectedStoryMedia({ position: 1, reel: 'lifestyle' })]);
+    expect(renderedStoryMedia()).toEqual([expectedStoryMedia({ position: 1, reel: 'training-day-food' })]);
     expect(HTMLMediaElement.prototype.play).not.toHaveBeenCalled();
   });
 
-  it('plays the lifestyle reel over its poster once the phone frame enters the viewport', async () => {
+  it('plays the training-day food reel over its poster once the phone frame enters the viewport', async () => {
     // arrange
     render(<InstagramWidget />);
 
@@ -150,30 +150,36 @@ describe('InstagramWidget', () => {
     await scrollWidgetIntoView();
 
     // assert
-    expect(renderedStoryMedia()).toEqual([expectedStoryMedia({ position: 1, reel: 'lifestyle' })]);
+    expect(renderedStoryMedia()).toEqual([expectedStoryMedia({ position: 1, reel: 'training-day-food' })]);
     expect(HTMLMediaElement.prototype.play).toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Pause story' })).toBeInTheDocument();
   });
 
-  it('plays the lifestyle, mobility and gym reels for 10 seconds each, then starts over', async () => {
+  it('plays the food reel for its full length, then the mobility and gym reels for 10 seconds each, then starts over', async () => {
     // arrange
     render(<InstagramWidget />);
     await scrollWidgetIntoView();
 
     // act
-    await waitStoryTime(9_900);
+    await waitStoryTime(15_000);
 
     // assert
-    expect(renderedStoryMedia()).toEqual([expectedStoryMedia({ position: 1, reel: 'lifestyle' })]);
+    expect(renderedStoryMedia()).toEqual([expectedStoryMedia({ position: 1, reel: 'training-day-food' })]);
 
     // act
-    await waitStoryTime(500);
+    await waitStoryTime(200);
 
     // assert
     expect(renderedStoryMedia()).toEqual([expectedStoryMedia({ position: 2, reel: 'mobility' })]);
 
     // act
-    await waitStoryTime(10_000);
+    await waitStoryTime(9_800);
+
+    // assert
+    expect(renderedStoryMedia()).toEqual([expectedStoryMedia({ position: 2, reel: 'mobility' })]);
+
+    // act
+    await waitStoryTime(200);
 
     // assert
     expect(renderedStoryMedia()).toEqual([expectedStoryMedia({ position: 3, reel: 'gym' })]);
@@ -182,7 +188,33 @@ describe('InstagramWidget', () => {
     await waitStoryTime(10_000);
 
     // assert
-    expect(renderedStoryMedia()).toEqual([expectedStoryMedia({ position: 1, reel: 'lifestyle' })]);
+    expect(renderedStoryMedia()).toEqual([expectedStoryMedia({ position: 1, reel: 'training-day-food' })]);
+  });
+
+  it('fills the progress bar of each story over that story\'s own length', async () => {
+    // arrange
+    render(<InstagramWidget />);
+    await scrollWidgetIntoView();
+    const fill = (position: number) => document.querySelector<HTMLElement>(`[data-parity="story-progress-fill-${position}"]`);
+
+    // act
+    await waitStoryTime(7_600);
+
+    // assert
+    expect(fill(1)?.style.width).toBe('50%');
+
+    // act
+    await waitStoryTime(7_500);
+
+    // assert
+    expect(fill(1)?.style.width).toBe('100%');
+    expect(fill(2)?.style.width).toBe('0%');
+
+    // act
+    await waitStoryTime(5_000);
+
+    // assert
+    expect(fill(2)?.style.width).toBe('50%');
   });
 
   it('loads only the reel of the story the visitor moves to', async () => {
@@ -202,7 +234,7 @@ describe('InstagramWidget', () => {
     await user.keyboard('{ArrowLeft}');
 
     // assert
-    expect(renderedStoryMedia()).toEqual([expectedStoryMedia({ position: 1, reel: 'lifestyle' })]);
+    expect(renderedStoryMedia()).toEqual([expectedStoryMedia({ position: 1, reel: 'training-day-food' })]);
   });
 
   it('pauses the reel and its progress, then resumes both from where they stopped', async () => {
@@ -227,7 +259,7 @@ describe('InstagramWidget', () => {
 
     // act
     await user.click(screen.getByRole('button', { name: 'Play story' }));
-    await waitStoryTime(5_500);
+    await waitStoryTime(10_500);
 
     // assert
     expect(HTMLMediaElement.prototype.play).toHaveBeenCalled();
@@ -254,11 +286,11 @@ describe('InstagramWidget', () => {
 
     // assert
     expect(HTMLMediaElement.prototype.pause).toHaveBeenCalled();
-    expect(renderedStoryMedia()).toEqual([expectedStoryMedia({ position: 1, reel: 'lifestyle' })]);
+    expect(renderedStoryMedia()).toEqual([expectedStoryMedia({ position: 1, reel: 'training-day-food' })]);
 
     // act
     await scrollWidgetIntoView();
-    await waitStoryTime(6_500);
+    await waitStoryTime(11_500);
 
     // assert
     expect(renderedStoryMedia()).toEqual([expectedStoryMedia({ position: 2, reel: 'mobility' })]);
@@ -290,7 +322,7 @@ describe('InstagramWidget', () => {
     await waitStoryTime(30_000);
 
     // assert
-    expect(renderedStoryMedia()).toEqual([{ ...expectedStoryMedia({ position: 1, reel: 'lifestyle' }), sources: [] }]);
+    expect(renderedStoryMedia()).toEqual([{ ...expectedStoryMedia({ position: 1, reel: 'training-day-food' }), sources: [] }]);
     expect(HTMLMediaElement.prototype.play).not.toHaveBeenCalled();
     expect(screen.queryByRole('button', { name: 'Pause story' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Play story' })).not.toBeInTheDocument();

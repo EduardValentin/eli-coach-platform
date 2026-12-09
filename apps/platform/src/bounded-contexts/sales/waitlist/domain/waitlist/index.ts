@@ -1,9 +1,23 @@
+export { type ClockPort } from "./clock-port";
+export { ConfirmWaitlistEntryUseCase } from "./confirm-waitlist-entry-use-case";
+export {
+  ConfirmationLink,
+  type ConfirmationLinkState,
+} from "./confirmation-link";
+export { type ConfirmationLinkTokenGeneratorPort } from "./confirmation-link-token-generator-port";
+export { type ConfirmationLinkTokenHasherPort } from "./confirmation-link-token-hasher-port";
+export {
+  type ConfirmationLinkIssue,
+  type ConfirmationLinksPort,
+  type FoundConfirmationLink,
+} from "./confirmation-links-port";
 export { type ConsentVersionsPort } from "./consent-versions-port";
 export { GetWaitlistUseCase } from "./get-waitlist-use-case";
 export {
   JoinWaitlistUseCase,
   type JoinWaitlistResult,
 } from "./join-waitlist-use-case";
+export { ResolveConfirmationLinkUseCase } from "./resolve-confirmation-link-use-case";
 export {
   WAITLIST_REDUCED_PRICING_CAP,
   Waitlist,
@@ -14,14 +28,16 @@ export {
   type WaitlistSnapshot,
 } from "./waitlist";
 export {
-  type SendWaitlistConfirmationCommand,
-  type WaitlistConfirmationPort,
-  type WaitlistConfirmationResult,
-} from "./waitlist-confirmation-port";
+  type WaitlistConfirmationEmail,
+  type WaitlistEmailDelivery,
+  type WaitlistEmailsPort,
+  type WaitlistOutcomeEmail,
+  type WaitlistReducedPricing,
+} from "./waitlist-emails-port";
 export {
-  type ReducedPricingSignupResult,
-  type RegularPricingSignupResult,
   type WaitlistEntriesPort,
+  type WaitlistEntryConfirmation,
+  type WaitlistRegistration,
 } from "./waitlist-entries-port";
 export type { WaitlistIncidentsPort } from "./waitlist-incidents-port";
 export { type WaitlistModePort } from "./waitlist-mode-port";

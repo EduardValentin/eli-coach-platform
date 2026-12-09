@@ -387,6 +387,7 @@
   --color-switch-background: var(--switch-background);
   --color-ring: var(--ring);
   --color-brand: var(--brand);
+  --color-brand-on-inverted: var(--brand-on-inverted);
   --color-brand-foreground: var(--brand-foreground);
   --color-brand-soft: var(--brand-soft);
   --color-brand-surface: var(--brand-surface);

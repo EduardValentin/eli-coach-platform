@@ -1,9 +1,16 @@
 import { screen, within } from '@testing-library/react';
 import { Route } from 'react-router';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderPortalRoute } from '../../test/renderPortalRoute';
 import { stubIntersectionObserver } from '../../test/stubIntersectionObserver';
 import { Nutrition } from './Nutrition';
+
+const motionPreference = vi.hoisted(() => ({ reduced: false }));
+
+vi.mock('motion/react', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('motion/react')>()),
+  useReducedMotion: () => motionPreference.reduced,
+}));
 
 const LEAD_INS = [
   'Simple, flexible meals.',
@@ -19,6 +26,10 @@ function renderNutrition() {
 
 describe('Nutrition', () => {
   stubIntersectionObserver();
+
+  beforeEach(() => {
+    motionPreference.reduced = false;
+  });
 
   it('is a region labelled by its heading, with "What you get" below it', () => {
     renderNutrition();
@@ -40,5 +51,41 @@ describe('Nutrition', () => {
     expect(items[1]).toHaveTextContent(
       'Easy recipes.Clear portions and steps, no complicated ingredients.',
     );
+  });
+
+  it('shows the plate illustration without exposing it to assistive technology', () => {
+    // arrange
+    // act
+    const { container } = renderNutrition();
+
+    // assert
+    const plate = container.querySelector('[data-parity="nutrition-plate"]');
+    expect(plate).toHaveAttribute('aria-hidden', 'true');
+    expect(plate?.textContent).toBe('');
+    expect(screen.queryAllByRole('img', { hidden: true })).toHaveLength(0);
+  });
+
+  it('draws the three rim arcs in only once the section is revealed', () => {
+    // arrange
+    // act
+    const { container } = renderNutrition();
+
+    // assert
+    const arcs = container.querySelectorAll<SVGElement>('[data-parity^="nutrition-plate-arc-"]');
+    expect(arcs).toHaveLength(3);
+    arcs.forEach((arc) => expect(arc.style.strokeDasharray).toMatch(/^0(px)? /));
+  });
+
+  it('shows the three rim arcs fully drawn, without animation, when motion is reduced', () => {
+    // arrange
+    motionPreference.reduced = true;
+
+    // act
+    const { container } = renderNutrition();
+
+    // assert
+    const arcs = Array.from(container.querySelectorAll<SVGElement>('[data-parity^="nutrition-plate-arc-"]'));
+    expect(arcs.map((arc) => arc.style.strokeDasharray)).toEqual(['232 472', '267 437', '162 542']);
+    arcs.forEach((arc) => expect(arc.style.transition).toBe('none'));
   });
 });

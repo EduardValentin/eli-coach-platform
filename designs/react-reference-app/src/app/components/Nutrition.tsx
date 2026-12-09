@@ -1,26 +1,28 @@
 import { useId } from 'react';
 import { motion } from 'motion/react';
+import { NutritionPlate } from './NutritionPlate';
+import { PublicList, PublicListHeading } from './PublicList';
 
 const WHAT_YOU_GET = [
   {
     leadIn: 'Simple, flexible meals.',
-    rest: "Built around foods you actually enjoy, so it's easier to stick with.",
+    text: "Built around foods you actually enjoy, so it's easier to stick with.",
   },
   {
     leadIn: 'Easy recipes.',
-    rest: 'Clear portions and steps, no complicated ingredients.',
+    text: 'Clear portions and steps, no complicated ingredients.',
   },
   {
     leadIn: 'Calories and macros made for you.',
-    rest: 'Calculated around your goals, so you know what supports your body and your training.',
+    text: 'Calculated around your goals, so you know what supports your body and your training.',
   },
   {
     leadIn: 'More than a plan.',
-    rest: 'Learn what your body needs and why, so you build habits that last, not just a diet.',
+    text: 'Learn what your body needs and why, so you build habits that last, not just a diet.',
   },
   {
     leadIn: 'A plan that adapts.',
-    rest: 'Reviewed every two weeks and adjusted to how you feel, so it keeps working for you.',
+    text: 'Reviewed every two weeks and adjusted to how you feel, so it keeps working for you.',
   },
 ];
 
@@ -38,27 +40,20 @@ export function Nutrition() {
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true, margin: '-80px' }}
         transition={{ duration: 0.6, ease: [0.25, 0.1, 0.25, 1] }}
-        className="max-w-[1440px] mx-auto px-6 lg:px-24 grid lg:@min-[62rem]:grid-cols-12 lg:gap-16 lg:items-start motion-reduce:transform-none"
+        className="max-w-[1440px] mx-auto px-6 lg:px-24 grid lg:@min-[62rem]:grid-cols-12 lg:@min-[62rem]:gap-x-16 lg:@min-[62rem]:items-start motion-reduce:transform-none"
       >
         <h2
           id={headingId}
-          className="text-3xl md:text-4xl lg:text-5xl font-serif font-medium text-foreground leading-display-snug text-center lg:text-left mb-10 lg:mb-0 lg:@min-[62rem]:col-span-5"
+          className="text-3xl md:text-4xl lg:text-5xl font-serif font-medium text-foreground leading-display-snug text-center lg:text-left mb-8 lg:@min-[62rem]:mb-0 lg:@min-[62rem]:col-span-5"
         >
           Eating in tune with your body.
         </h2>
 
-        <div className="w-full max-w-xl mx-auto lg:mx-0 lg:max-w-none lg:@min-[62rem]:col-span-6 lg:@min-[62rem]:col-start-7">
-          <h3 className="text-xl md:text-2xl font-serif font-medium text-foreground mb-4">
-            What you get
-          </h3>
-          <ul className="border-t border-border-subtle divide-y divide-border-subtle">
-            {WHAT_YOU_GET.map(({ leadIn, rest }) => (
-              <li key={leadIn} className="py-5">
-                <strong className="block text-lg font-semibold text-foreground">{leadIn}</strong>
-                <span className="block mt-1 text-base text-copy-muted leading-relaxed">{rest}</span>
-              </li>
-            ))}
-          </ul>
+        <NutritionPlate className="w-full h-auto max-w-[280px] mx-auto mb-10 lg:@min-[62rem]:mb-0 lg:@min-[62rem]:mx-0 lg:@min-[62rem]:-ml-3 lg:@min-[62rem]:mt-12 lg:@min-[62rem]:max-w-[440px] lg:@min-[62rem]:col-span-5" />
+
+        <div className="w-full max-w-xl mx-auto lg:mx-0 lg:max-w-none lg:@min-[62rem]:col-span-6 lg:@min-[62rem]:col-start-7 lg:@min-[62rem]:row-start-1 lg:@min-[62rem]:row-span-2">
+          <PublicListHeading level="h3">What you get</PublicListHeading>
+          <PublicList items={WHAT_YOU_GET} marker="tick" />
         </div>
       </motion.div>
     </section>

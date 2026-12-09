@@ -3,6 +3,7 @@
 import "@testing-library/jest-dom/vitest";
 
 import { cleanup, render, screen, within } from "@testing-library/react";
+import { MotionConfig } from "motion/react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { PublicNutrition } from "./nutrition";
@@ -90,6 +91,53 @@ describe("PublicNutrition", () => {
         WHAT_YOU_GET[index].leadIn,
       );
     });
+  });
+
+  it("hides the plate illustration from assistive technology and adds no image", () => {
+    // arrange
+    // act
+    const { container } = render(<PublicNutrition />);
+
+    // assert
+    expect(
+      container.querySelector('[data-parity="nutrition-plate"]'),
+    ).toHaveAttribute("aria-hidden", "true");
+    expect(screen.queryByRole("img")).toBeNull();
+  });
+
+  it("draws the three rim arcs fully and without animation when motion is reduced", () => {
+    // arrange
+    // act
+    const { container } = render(
+      <MotionConfig reducedMotion="always">
+        <PublicNutrition />
+      </MotionConfig>,
+    );
+
+    // assert
+    const arcs = Array.from(
+      container.querySelectorAll('[data-parity^="nutrition-plate-arc-"]'),
+    );
+
+    expect(arcs).toHaveLength(3);
+    expect(arcs[0]).toHaveAttribute(
+      "style",
+      expect.stringMatching(/stroke-dasharray: 232 472/),
+    );
+    expect(arcs[1]).toHaveAttribute(
+      "style",
+      expect.stringMatching(/stroke-dasharray: 267 437/),
+    );
+    expect(arcs[2]).toHaveAttribute(
+      "style",
+      expect.stringMatching(/stroke-dasharray: 162 542/),
+    );
+    arcs.forEach((arc) =>
+      expect(arc).toHaveAttribute(
+        "style",
+        expect.stringMatching(/transition: none/),
+      ),
+    );
   });
 
   it("carries no kicker", () => {

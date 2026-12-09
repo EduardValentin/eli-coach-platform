@@ -2,6 +2,7 @@ import {
   ASSESSMENT_CALL_BOOKING_TURNSTILE_ACTION,
   WAITLIST_TURNSTILE_ACTION,
 } from "~/shared/submission-checks/bot-detection";
+import { vi } from "vitest";
 import { z } from "zod";
 
 import {
@@ -88,6 +89,8 @@ export const SECOND_PURCHASE: Purchase = {
 };
 
 const SELECT_BUNDLE_LINK = /https?:\/\/[^\s"<]+\/select-bundle#([\w-]+)/;
+const WAITLIST_CONFIRMATION_LINK =
+  /https?:\/\/[^\s"<]+\/waitlist\/confirm#([\w-]+)/;
 const VISITOR_TIME_ZONE = "Europe/London";
 
 const openSlotsSchema = z.object({ slots: z.array(z.string()).min(1) });
@@ -102,7 +105,7 @@ export class SubscriptionsJourney {
 
   constructor(private readonly rig: PlatformRig) {}
 
-  async joinWaitlist(email: string): Promise<void> {
+  async joinWaitlistWithoutConfirming(email: string): Promise<void> {
     const response = await this.rig.suite.request(
       new Request(this.rig.suite.url("/api/waitlist"), {
         body: new URLSearchParams({
@@ -119,6 +122,36 @@ export class SubscriptionsJourney {
     if (response.status !== 201) {
       throw new Error(`Joining the waitlist answered ${response.status}.`);
     }
+  }
+
+  /** Signs up and presses the button on the page the emailed link opens. */
+  async joinWaitlistAndConfirm(email: string): Promise<void> {
+    await this.joinWaitlistWithoutConfirming(email);
+    const token = await vi.waitFor(() => this.confirmationTokenSentTo(email));
+    const response = await this.rig.suite.request(
+      new Request(this.rig.suite.url("/api/waitlist/confirmation"), {
+        body: JSON.stringify({ token }),
+        headers: { "content-type": "application/json" },
+        method: "POST",
+      }),
+    );
+
+    if (response.status !== 200) {
+      throw new Error(`Confirming the waitlist answered ${response.status}.`);
+    }
+  }
+
+  private async confirmationTokenSentTo(email: string): Promise<string> {
+    const token = (await this.rig.suite.sentEmails())
+      .filter((sent) => sent.to === email)
+      .map((sent) => WAITLIST_CONFIRMATION_LINK.exec(sent.text)?.[1])
+      .find((found) => found !== undefined);
+
+    if (!token) {
+      throw new Error(`No waitlist confirmation email reached ${email}.`);
+    }
+
+    return token;
   }
 
   async bookCall(visitor: Visitor = ANA): Promise<string> {

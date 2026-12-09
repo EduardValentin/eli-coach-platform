@@ -20,6 +20,42 @@ async function previewedEmail(title: string, distinguishingCopy: string) {
 }
 
 describe('EmailPreview', () => {
+  it('lists the waitlist confirmation before the waitlist outcome', () => {
+    // arrange
+    render(<EmailPreview />);
+
+    // act
+    const entries = screen
+      .getAllByRole('button')
+      .map((button) => button.textContent)
+      .filter((label) => label === 'Waitlist confirmation' || label === 'Waitlist outcome');
+
+    // assert
+    expect(entries).toEqual(['Waitlist confirmation', 'Waitlist outcome']);
+  });
+
+  it('switches the waitlist confirmation between a spot free at sending and none free', async () => {
+    // arrange
+    const user = userEvent.setup();
+    render(<EmailPreview />);
+
+    // act
+    const withReducedPricing = await previewedEmail(
+      'Waitlist confirmation — offered',
+      'Reduced-price spots go to the first people who confirm',
+    );
+    await user.click(screen.getByRole('button', { name: 'None free' }));
+
+    // assert
+    expect(withReducedPricing).toMatch(/href="[^"]*\/waitlist\/confirm#[\w-]+"/);
+    const frame = await screen.findByTitle('Waitlist confirmation — not-offered');
+    await waitFor(() => {
+      const markup = frame.getAttribute('srcdoc') ?? '';
+      expect(markup).toContain('Confirm my email');
+      expect(markup).not.toContain('Reduced-price spots go to the first people who confirm');
+    });
+  });
+
   it('previews the store order email in both sample currencies', async () => {
     // arrange
     const user = userEvent.setup();

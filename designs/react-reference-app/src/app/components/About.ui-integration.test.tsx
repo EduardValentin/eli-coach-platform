@@ -31,4 +31,16 @@ describe('the about section', () => {
     const portrait = await screen.findByRole('img', { name: /Eli, personal trainer/ });
     expect(screen.getByRole('figure')).toContainElement(portrait);
   });
+
+  it('shows the coach cut-out with its alt text and a declared size', async () => {
+    // arrange
+    // act
+    renderPortalRoute('/', <Route path="/" element={<About />} />);
+
+    // assert
+    const portrait = await screen.findByRole('img', { name: 'Eli, personal trainer and nutritionist for women' });
+    expect(portrait).toHaveAttribute('src', expect.stringMatching(/media\/eli\/eli-cutout-880\.webp$/));
+    expect(portrait).toHaveAttribute('width', '467');
+    expect(portrait).toHaveAttribute('height', '880');
+  });
 });

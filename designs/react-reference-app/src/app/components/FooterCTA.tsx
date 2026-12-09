@@ -4,7 +4,6 @@ import { motion, useScroll, useTransform, useInView } from 'motion/react';
 import { buttonVariants } from './ui/button';
 import { useAppState } from '../context/AppContext';
 import { WaitlistEmailForm } from './waitlist/WaitlistEmailForm';
-import { WaitlistAvailabilityStatus } from './waitlist/WaitlistAvailabilityStatus';
 import { LegalNav } from './legal/LegalNav';
 
 export function FooterCTA() {
@@ -68,11 +67,6 @@ export function FooterCTA() {
                 className="space-y-6"
               >
                 <WaitlistEmailForm
-                  availability={appState.waitlistAvailability}
-                  variant="light"
-                />
-                <WaitlistAvailabilityStatus
-                  announcement="none"
                   availability={appState.waitlistAvailability}
                   variant="light"
                 />

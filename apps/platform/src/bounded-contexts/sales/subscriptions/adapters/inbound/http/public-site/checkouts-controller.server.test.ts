@@ -101,7 +101,7 @@ describe("CheckoutsController bundle page resolution", () => {
     ).toEqual([
       ["1-month", 139],
       ["3-months", 125],
-      ["6-months", 119],
+      ["6-months", 116],
     ]);
     expect(response.headers.get("Cache-Control")).toBe("no-store");
   });
@@ -123,7 +123,7 @@ describe("CheckoutsController bundle page resolution", () => {
     expect(Object.keys(page).sort()).toEqual(["cards", "state"]);
     expect(
       page.cards.map((card: { pricePerMonth: number }) => card.pricePerMonth),
-    ).toEqual([159, 149, 139]);
+    ).toEqual([159, 143, 133]);
     expect(response.headers.get("Cache-Control")).toBe("no-store");
   });
 
@@ -187,7 +187,7 @@ describe("CheckoutsController pricing cards", () => {
     const cards = checkoutsController.loadPricingCards({ tier: "reduced" });
 
     // assert
-    expect(cards.map((card) => card.total)).toEqual([139, 375, 714]);
+    expect(cards.map((card) => card.total)).toEqual([139, 375, 696]);
   });
 });
 

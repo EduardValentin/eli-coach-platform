@@ -3,9 +3,9 @@ import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { Button } from './ui/button';
-import { useAppState } from '../context/AppContext';
+import { PROTOTYPE_REDUCED_PRICING_PLACES_TOTAL, useAppState } from '../context/AppContext';
 import { WaitlistEmailForm } from './waitlist/WaitlistEmailForm';
-import { WaitlistAvailabilityStatus } from './waitlist/WaitlistAvailabilityStatus';
+import { WaitlistSpotsCounter } from './waitlist/WaitlistSpotsCounter';
 
 const HERO_MEDIA_ROOT = `${import.meta.env.BASE_URL}media/hero/`;
 const UPRIGHT_SCREEN_MEDIA_QUERY = '(orientation: portrait)';
@@ -145,9 +145,9 @@ export function Hero() {
                     ? 'Join the waitlist to hear when coaching opens.'
                     : (<>Strength, nutrition, and cycle-aware coaching, with{' '}
                       <Link to="/pricing" className="underline underline-offset-4 decoration-surface-inverted-foreground/40 hover:decoration-surface-inverted-foreground transition-colors">
-                        reduced pricing
-                      </Link>{' '}
-                      for early signups.
+                        waitlist pricing
+                      </Link>
+                      , limited to {PROTOTYPE_REDUCED_PRICING_PLACES_TOTAL} spots.
                     </>)}
               </motion.p>
 
@@ -169,9 +169,8 @@ export function Hero() {
                 transition={{ duration: 0.8, delay: 0.55, ease: 'easeOut' }}
                 className="w-full mb-6"
               >
-                <WaitlistAvailabilityStatus
-                  availability={appState.waitlistAvailability}
-                  variant="dark"
+                <WaitlistSpotsCounter
+                  placesRemaining={appState.waitlistReducedPricingPlacesRemaining}
                 />
               </motion.div>
 

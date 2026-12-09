@@ -72,3 +72,34 @@ describe('ErrorPage icon', () => {
     expect(circle.querySelector('svg')).toBeNull();
   });
 });
+
+describe('ErrorPage icon tone', () => {
+  function renderTone(iconTone?: 'secondary') {
+    render(
+      <MemoryRouter>
+        <ErrorPage icon={Compass} iconTone={iconTone} title="Nothing here" description="Try later." />
+      </MemoryRouter>,
+    );
+
+    return document.querySelector('[data-parity="dead-end-icon"]') as HTMLElement;
+  }
+
+  it('keeps the neutral disc by default', () => {
+    // arrange
+    // act
+    const circle = renderTone();
+
+    // assert
+    expect(circle).toHaveClass('bg-surface-subtle', 'text-muted-foreground');
+  });
+
+  it('tints the disc with the secondary surface and content on request', () => {
+    // arrange
+    // act
+    const circle = renderTone('secondary');
+
+    // assert
+    expect(circle).toHaveClass('bg-brand-secondary-surface', 'text-brand-secondary');
+    expect(circle).not.toHaveClass('bg-surface-subtle');
+  });
+});

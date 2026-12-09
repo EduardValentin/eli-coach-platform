@@ -134,14 +134,14 @@ describe("select bundle page integration", () => {
     expect(page.tier).toBe("regular");
     expect(monthlyPrices(page)).toEqual([
       ["1-month", 159],
-      ["3-months", 149],
-      ["6-months", 139],
+      ["3-months", 143],
+      ["6-months", 133],
     ]);
   });
 
   it("offers the reduced prices when the call's email holds a reduced waitlist allocation", async () => {
     // arrange
-    await journey.joinWaitlist(ANA.email);
+    await journey.joinWaitlistAndConfirm(ANA.email);
     const { token } = await journey.sendPaymentLinkAfterEndedCall();
 
     // act
@@ -153,7 +153,7 @@ describe("select bundle page integration", () => {
     expect(response.status).toBe(200);
     expect(page.tier).toBe("reduced");
     expect(page.cards.find((card) => card.id === "3-months")).toMatchObject({
-      originalPricePerMonth: 149,
+      originalPricePerMonth: 143,
       pricePerMonth: 125,
     });
   });
@@ -240,7 +240,7 @@ async function expectCallFirst(response: Response): Promise<void> {
   expect(page.state).toBe("call-first");
   expect(monthlyPrices(page)).toEqual([
     ["1-month", 159],
-    ["3-months", 149],
-    ["6-months", 139],
+    ["3-months", 143],
+    ["6-months", 133],
   ]);
 }
