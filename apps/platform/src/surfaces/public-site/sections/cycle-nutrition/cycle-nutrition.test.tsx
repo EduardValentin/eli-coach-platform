@@ -54,7 +54,7 @@ describe("PublicCycleNutrition", () => {
         (_, element) =>
           element?.tagName === "P" &&
           element.textContent ===
-            "No active cycle? Your plan is just as personal.",
+            "No active cycle? Your plan still adapts to your body.",
       ),
     ).toBeInTheDocument();
     expect(
@@ -88,7 +88,7 @@ describe("PublicCycleNutrition", () => {
       (_, element) =>
         element?.tagName === "P" &&
         element.textContent ===
-          "No active cycle? Your plan is just as personal.",
+          "No active cycle? Your plan still adapts to your body.",
     );
 
     expect(line.children).toHaveLength(1);

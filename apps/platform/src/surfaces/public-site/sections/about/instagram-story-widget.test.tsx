@@ -203,12 +203,12 @@ describe("InstagramStoryWidget", () => {
 
     // assert
     expect(renderedStoryMedia()).toEqual([
-      expectedStoryMedia({ position: 1, reel: "lifestyle" }),
+      expectedStoryMedia({ position: 1, reel: "training-day-food" }),
     ]);
     expect(HTMLMediaElement.prototype.play).not.toHaveBeenCalled();
   });
 
-  it("plays the lifestyle reel over its poster once the phone frame enters the viewport", async () => {
+  it("plays the training-day food reel over its poster once the phone frame enters the viewport", async () => {
     // arrange
     renderStoryWidget();
 
@@ -217,7 +217,7 @@ describe("InstagramStoryWidget", () => {
 
     // assert
     expect(renderedStoryMedia()).toEqual([
-      expectedStoryMedia({ position: 1, reel: "lifestyle" }),
+      expectedStoryMedia({ position: 1, reel: "training-day-food" }),
     ]);
     expect(HTMLMediaElement.prototype.play).toHaveBeenCalled();
     expect(
@@ -225,22 +225,22 @@ describe("InstagramStoryWidget", () => {
     ).toBeInTheDocument();
   });
 
-  it("plays the lifestyle, mobility and gym reels for 10 seconds each, then starts over", async () => {
+  it("plays the training-day food reel for its own 15 seconds, then the mobility and gym reels for 10 seconds each, then starts over", async () => {
     // arrange
     runStoryClockOnFakeTimers();
     renderStoryWidget();
     await scrollWidgetIntoView();
 
     // act
-    await waitStoryTime(9_900);
+    await waitStoryTime(15_000);
 
     // assert
     expect(renderedStoryMedia()).toEqual([
-      expectedStoryMedia({ position: 1, reel: "lifestyle" }),
+      expectedStoryMedia({ position: 1, reel: "training-day-food" }),
     ]);
 
     // act
-    await waitStoryTime(500);
+    await waitStoryTime(200);
 
     // assert
     expect(renderedStoryMedia()).toEqual([
@@ -260,7 +260,7 @@ describe("InstagramStoryWidget", () => {
 
     // assert
     expect(renderedStoryMedia()).toEqual([
-      expectedStoryMedia({ position: 1, reel: "lifestyle" }),
+      expectedStoryMedia({ position: 1, reel: "training-day-food" }),
     ]);
   });
 
@@ -286,7 +286,7 @@ describe("InstagramStoryWidget", () => {
     // assert
     expect(await screen.findByLabelText("Story 1 of 3")).toBeInTheDocument();
     expect(renderedStoryMedia()).toEqual([
-      expectedStoryMedia({ position: 1, reel: "lifestyle" }),
+      expectedStoryMedia({ position: 1, reel: "training-day-food" }),
     ]);
   });
 
@@ -325,7 +325,7 @@ describe("InstagramStoryWidget", () => {
     expect(screen.getByLabelText("Story 1 of 3")).toBeInTheDocument();
 
     // act
-    await waitStoryTime(1_000);
+    await waitStoryTime(5_900);
 
     // assert
     expect(screen.getByLabelText("Story 2 of 3")).toBeInTheDocument();
@@ -346,12 +346,12 @@ describe("InstagramStoryWidget", () => {
     // assert
     expect(HTMLMediaElement.prototype.pause).toHaveBeenCalled();
     expect(renderedStoryMedia()).toEqual([
-      expectedStoryMedia({ position: 1, reel: "lifestyle" }),
+      expectedStoryMedia({ position: 1, reel: "training-day-food" }),
     ]);
 
     // act
     await scrollWidgetIntoView();
-    await waitStoryTime(6_500);
+    await waitStoryTime(11_500);
 
     // assert
     expect(renderedStoryMedia()).toEqual([
@@ -390,7 +390,7 @@ describe("InstagramStoryWidget", () => {
     // assert
     expect(renderedStoryMedia()).toEqual([
       {
-        ...expectedStoryMedia({ position: 1, reel: "lifestyle" }),
+        ...expectedStoryMedia({ position: 1, reel: "training-day-food" }),
         sources: [],
       },
     ]);

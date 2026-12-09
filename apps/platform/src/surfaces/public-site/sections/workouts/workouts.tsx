@@ -359,9 +359,9 @@ export function PublicWorkouts() {
             Workouts that support your body
           </h2>
           <p className="mx-auto max-w-2xl text-base leading-relaxed text-balance text-copy-muted md:text-lg">
-            Your program is tailored to your goal, your level, and the days you
-            can train. You&apos;ll learn the fundamentals, move with better
-            posture and more intention, and keep making progress, step by step.
+            You&apos;ll get a structured program, tailored to your goal, your
+            level, and your schedule, where we prioritize fundamentals and good
+            posture.
           </p>
         </div>
 

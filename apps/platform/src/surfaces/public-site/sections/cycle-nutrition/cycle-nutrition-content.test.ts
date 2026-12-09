@@ -130,11 +130,11 @@ describe("cycle nutrition content model", () => {
       },
       {
         foodLine: "Lighter, fresher meals.",
-        trainingLine: "Training builds back up.",
+        trainingLine: "Your energy slowly comes back.",
       },
       {
         foodLine: "Fresh, fiber-rich plates.",
-        trainingLine: "Heavier lifts if you feel strong.",
+        trainingLine: "You can increase your weights.",
       },
       {
         foodLine: "Complex carbs and protein.",

@@ -1,9 +1,10 @@
 import { ELI_PORTRAIT_PATHS } from "~/shared/brand/eli-portrait-paths";
 
+import eliCoachCutoutPath from "./media/eli-cutout-880.webp?url&no-inline";
 import storyGymPosterPath from "./media/story-gym-poster.webp?url&no-inline";
 import storyGymVideoPath from "./media/story-gym.h264.mp4?url&no-inline";
-import storyLifestylePosterPath from "./media/story-lifestyle-poster.webp?url&no-inline";
-import storyLifestyleVideoPath from "./media/story-lifestyle.h264.mp4?url&no-inline";
+import storyTrainingDayFoodPosterPath from "./media/story-training-day-food-poster.webp?url&no-inline";
+import storyTrainingDayFoodVideoPath from "./media/story-training-day-food.h264.mp4?url&no-inline";
 import storyMobilityPosterPath from "./media/story-mobility-poster.webp?url&no-inline";
 import storyMobilityVideoPath from "./media/story-mobility.h264.mp4?url&no-inline";
 
@@ -27,25 +28,30 @@ export const ABOUT_CHIPS = [
 ] as const;
 
 export const ABOUT_MEDIA = {
-  eliPortraitLarge: ELI_PORTRAIT_PATHS.large,
+  eliCoachCutout: eliCoachCutoutPath,
   eliPortraitSmall: ELI_PORTRAIT_PATHS.small,
 } as const;
 
 export const INSTAGRAM_PROFILE_URL = "https://www.instagram.com/elilungu_";
 
+const DEFAULT_STORY_DURATION_MS = 10_000;
+
 export const ABOUT_STORIES = [
   {
     alt: "Story 1 of 3",
-    posterPath: storyLifestylePosterPath,
-    videoPath: storyLifestyleVideoPath,
+    durationMs: 15_067,
+    posterPath: storyTrainingDayFoodPosterPath,
+    videoPath: storyTrainingDayFoodVideoPath,
   },
   {
     alt: "Story 2 of 3",
+    durationMs: DEFAULT_STORY_DURATION_MS,
     posterPath: storyMobilityPosterPath,
     videoPath: storyMobilityVideoPath,
   },
   {
     alt: "Story 3 of 3",
+    durationMs: DEFAULT_STORY_DURATION_MS,
     posterPath: storyGymPosterPath,
     videoPath: storyGymVideoPath,
   },

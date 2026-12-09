@@ -13,7 +13,7 @@ afterEach(() => {
 });
 
 const TAGLINE =
-  "Your program is tailored to your goal, your level, and the days you can train. You'll learn the fundamentals, move with better posture and more intention, and keep making progress, step by step.";
+  "You'll get a structured program, tailored to your goal, your level, and your schedule, where we prioritize fundamentals and good posture.";
 
 const WEEK = [
   {
