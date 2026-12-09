@@ -714,10 +714,10 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
     await use(new ProgramRequests(page.request));
   },
 
-  programSeed: async ({ databasePool, page, wallClock }, use) => {
+  programSeed: async ({ databasePool, programRequests, wallClock }, use) => {
     await use(
       new ProgramSeed({
-        requests: new ProgramRequests(page.request),
+        requests: programRequests,
         records: new ProgramRecords(databasePool),
         wallClock,
       }),

@@ -25,17 +25,17 @@ type ScriptIdentity = {
 export class ParityRun<Extra extends object> {
   constructor(
     readonly file: string,
-    private readonly saved: ParityRunRecord<Extra>,
+    private readonly runRecord: ParityRunRecord<Extra>,
     private readonly emailInfix: string,
   ) {}
 
   get record(): Readonly<ParityRunRecord<Extra>> {
-    return this.saved;
+    return this.runRecord;
   }
 
   mintEmail(): string {
-    const email = `${runEmailPrefix(this.saved.runId)}${this.emailInfix}-${randomUUID().slice(0, 8)}+clerk_test@evoa.fit`;
-    recordCreatedEmail(email, this.saved.runId);
+    const email = `${runEmailPrefix(this.runRecord.runId)}${this.emailInfix}-${randomUUID().slice(0, 8)}+clerk_test@evoa.fit`;
+    recordCreatedEmail(email, this.runRecord.runId);
 
     return email;
   }
@@ -47,7 +47,7 @@ export class ParityRun<Extra extends object> {
     const email = this.mintEmail();
     const coach = await clerk.users.createUser({ emailAddress: [email] });
 
-    this.saved.coachAuthSubjectId = coach.id;
+    this.runRecord.coachAuthSubjectId = coach.id;
     this.save();
     await insertAccount(pool, coach.id, "COACH");
 
@@ -59,7 +59,7 @@ export class ParityRun<Extra extends object> {
   }
 
   save(): void {
-    writeFileSync(this.file, `${JSON.stringify(this.saved, null, 2)}\n`);
+    writeFileSync(this.file, `${JSON.stringify(this.runRecord, null, 2)}\n`);
   }
 }
 

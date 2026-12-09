@@ -257,7 +257,6 @@ test(
   "another coach and a signed-out visitor get not found on a recipe photo and cannot upload one",
   { tag: "@completeness" },
   async ({
-    slotStorage,
     coachDashboard,
     nutritionLibrary,
     page,
@@ -313,7 +312,6 @@ test(
   "the recipe photo takes a WebP and a PNG just under the size cap",
   { tag: "@completeness" },
   async ({
-    slotStorage,
     coachDashboard,
     nutritionLibrary,
     page,

@@ -1,10 +1,6 @@
 import { expect, type Browser, type Page } from "@playwright/test";
 
-import {
-  CoachProgramPage,
-  WEEKDAYS,
-  type Weekday,
-} from "../support/coach-program-page";
+import { CoachProgramPage } from "../support/coach-program-page";
 import { test } from "../support/fixtures";
 import { escapedPattern } from "../support/locator-text";
 import { expectOneH1AndNoSkippedLevels } from "../support/heading-outline";
@@ -12,10 +8,13 @@ import type { LibraryPanel } from "../support/library-panel";
 import type { ProgramBuilderPage } from "../support/program-builder-page";
 import type { SessionCard } from "../support/session-card";
 import {
+  DAYS_PER_WEEK,
+  daysIntoPlanWeek,
   FIRST_BLOCK_SESSIONS,
   lastSessionOfPlanWeek,
   SESSION_LIBRARY,
   WARM_UP_LIBRARY,
+  type Weekday,
 } from "../support/session-library";
 import { setTallDesktopViewport } from "../support/viewport";
 
@@ -43,7 +42,6 @@ function mainLiftOf(session: string): string {
 }
 
 const WEEKS_IN_PLAN = 11;
-const DAYS_PER_WEEK = 7;
 const LAST_DAY_OFFSET = WEEKS_IN_PLAN * DAYS_PER_WEEK - 1;
 
 type BuilderSteps = {
@@ -94,8 +92,6 @@ function dayMonthIn(instant: number, timeZone: string, daysLater = 0): string {
   }).format(new Date(Date.UTC(year, month - 1, day + daysLater)));
 }
 
-const WEEKDAY_ORDER = Object.keys(WEEKDAYS) as Weekday[];
-
 function weekdayIn(instant: number, timeZone: string): Weekday {
   return new Intl.DateTimeFormat("en-GB", { weekday: "short", timeZone })
     .format(new Date(instant))
@@ -107,11 +103,10 @@ function dayMonthOfPlanDayIn(
   timeZone: string,
   planDay: { week: number; weekday: Weekday },
 ): string {
-  const daysIntoWeek =
-    (WEEKDAY_ORDER.indexOf(planDay.weekday) -
-      WEEKDAY_ORDER.indexOf(weekdayIn(instant, timeZone)) +
-      DAYS_PER_WEEK) %
-    DAYS_PER_WEEK;
+  const daysIntoWeek = daysIntoPlanWeek(
+    planDay.weekday,
+    weekdayIn(instant, timeZone),
+  );
 
   return dayMonthIn(
     instant,

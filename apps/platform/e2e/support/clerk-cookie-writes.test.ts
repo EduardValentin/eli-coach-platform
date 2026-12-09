@@ -290,7 +290,7 @@ describe("ClerkFrontendActivity for a request the app sends", () => {
     activity.answered("client again", 591);
 
     // act
-    const noAnswerDue = activity.hasNoAnswerDue(awaitedWhenSent, 1_500, 592);
+    const noAnswerDue = activity.hasNoAnswerDue(awaitedWhenSent, 1_500, 691);
 
     // assert
     expect(noAnswerDue).toBe(false);

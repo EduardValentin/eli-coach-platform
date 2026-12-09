@@ -1745,7 +1745,6 @@ test(
   "an unknown recipe or another coach's recipe returns the coach to the Recipes tab",
   { tag: "@completeness" },
   async ({
-    slotStorage,
     coachDashboard,
     nutritionLibrary,
     page,
@@ -1802,7 +1801,6 @@ test(
   "a signed-out visitor and a signed-in client are refused the Recipes tab, the builder and every recipe endpoint",
   { tag: "@completeness" },
   async ({
-    slotStorage,
     accountPortal,
     coachDashboard,
     nutritionLibrary,
@@ -1967,7 +1965,6 @@ test(
   "the recipe photo refuses a file that is not a JPEG, PNG or WebP photo or one over 10 MB on the spot, keeping what was there",
   { tag: "@completeness" },
   async ({
-    slotStorage,
     coachDashboard,
     page,
     provisionCoach,

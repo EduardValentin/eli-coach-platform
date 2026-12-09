@@ -1186,7 +1186,6 @@ test(
   "Cancel and the back link return to the library without saving",
   { tag: "@completeness" },
   async ({
-    slotStorage,
     coachDashboard,
     exerciseEditor,
     exerciseLibrary,
@@ -1246,7 +1245,6 @@ test(
   "a signed-out visitor and a signed-in client are refused the library, the editor and every exercise endpoint",
   { tag: "@completeness" },
   async ({
-    slotStorage,
     accountPortal,
     coachDashboard,
     exerciseEditor,
@@ -1344,7 +1342,6 @@ test(
   "the demo video field takes a video by drop or browse and refuses a non-video or one over 50 MB on the spot, keeping what was there",
   { tag: "@completeness" },
   async ({
-    slotStorage,
     coachDashboard,
     exerciseEditor,
     exerciseVideoSamples,
@@ -1651,7 +1648,6 @@ test(
   "the save uploads the video with its progress announced, refuses a second submit and finishes up before it lands",
   { tag: "@completeness" },
   async ({
-    slotStorage,
     coachDashboard,
     exerciseEditor,
     exerciseLibrary,
@@ -1703,7 +1699,6 @@ test(
   "a failed upload tells her so, keeps her entries and the video, and Try again saves them",
   { tag: "@completeness" },
   async ({
-    slotStorage,
     coachDashboard,
     exerciseEditor,
     exerciseLibrary,

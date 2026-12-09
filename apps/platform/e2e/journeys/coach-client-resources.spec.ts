@@ -633,7 +633,6 @@ test(
   "the coach adds a spreadsheet, OpenDocument files, a dropped photo and a file of exactly 25 MB, and the console stays clean",
   { tag: "@completeness" },
   async ({
-    slotStorage,
     addResourceDialog,
     coachClientResources,
     page,
@@ -806,7 +805,6 @@ test(
   "the add route keeps a 120-character title and a 2,000-character description and refuses one more of either",
   { tag: "@completeness" },
   async ({
-    slotStorage,
     page,
     provisionClientInState,
     provisionCoach,
@@ -871,7 +869,6 @@ test(
   "a PDF's Japanese text renders on its page image",
   { tag: "@completeness" },
   async ({
-    slotStorage,
     page,
     provisionClientInState,
     provisionCoach,
@@ -906,7 +903,6 @@ test(
   "when a client's resources cannot be loaded the coach is told, keeps her way back, and a retry shows them",
   { tag: "@completeness" },
   async ({
-    slotStorage,
     clientResourcesOutage,
     coachClient,
     coachClientResources,

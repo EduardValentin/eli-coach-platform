@@ -3,24 +3,13 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { programPagePath } from "~/bounded-contexts/programs/training-programs/public/paths";
 
 import { clickUntil, escapedPattern } from "./locator-text";
+import { WEEKDAYS, type Weekday } from "./session-library";
 
 export type PublishedPlanReading = {
   week: string;
   published: string | RegExp;
   ends: string | RegExp;
 };
-
-export const WEEKDAYS = {
-  mon: "Monday",
-  tue: "Tuesday",
-  wed: "Wednesday",
-  thu: "Thursday",
-  fri: "Friday",
-  sat: "Saturday",
-  sun: "Sunday",
-} as const;
-
-export type Weekday = keyof typeof WEEKDAYS;
 
 export type ShownDay = {
   weekday: Weekday;

@@ -615,7 +615,6 @@ test(
   "a client with nothing recorded yet adds her first set on her phone, and a save that no longer reaches her account keeps the sheet open",
   { tag: "@completeness" },
   async ({
-    slotStorage,
     clientDashboard,
     clientPortalShell,
     clientProfile,

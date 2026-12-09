@@ -1,4 +1,3 @@
-import type { Weekday } from "./coach-program-page";
 import type { ExerciseFields } from "./exercise-requests";
 
 const RESISTANCE = {
@@ -127,20 +126,31 @@ export const FIRST_BLOCK_SESSIONS = [
   { name: "Full Body C", mainLift: "Goblet squat", weekday: "fri" },
 ] as const;
 
-const WEEKDAY_ORDER: readonly Weekday[] = [
-  "mon",
-  "tue",
-  "wed",
-  "thu",
-  "fri",
-  "sat",
-  "sun",
-];
+export const WEEKDAYS = {
+  mon: "Monday",
+  tue: "Tuesday",
+  wed: "Wednesday",
+  thu: "Thursday",
+  fri: "Friday",
+  sat: "Saturday",
+  sun: "Sunday",
+} as const;
 
-function daysIntoPlanWeek(weekday: Weekday, planStartsOn: Weekday): number {
+export type Weekday = keyof typeof WEEKDAYS;
+
+export const DAYS_PER_WEEK = 7;
+
+const WEEKDAY_ORDER = Object.keys(WEEKDAYS) as Weekday[];
+
+export function daysIntoPlanWeek(
+  weekday: Weekday,
+  planStartsOn: Weekday,
+): number {
   return (
-    (WEEKDAY_ORDER.indexOf(weekday) - WEEKDAY_ORDER.indexOf(planStartsOn) + 7) %
-    7
+    (WEEKDAY_ORDER.indexOf(weekday) -
+      WEEKDAY_ORDER.indexOf(planStartsOn) +
+      DAYS_PER_WEEK) %
+    DAYS_PER_WEEK
   );
 }
 

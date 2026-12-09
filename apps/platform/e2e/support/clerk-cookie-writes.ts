@@ -286,9 +286,9 @@ export type ClerkHoldReport = (description: string) => void;
 // sent with the session the browser really has.
 export async function holdAppRequestsWhileClerkWritesCookies(
   page: Page,
-  guard: { appUrl: string; reportTimedOutHold: ClerkHoldReport },
+  hold: { appUrl: string; reportTimedOutHold: ClerkHoldReport },
 ): Promise<void> {
-  const { appUrl, reportTimedOutHold } = guard;
+  const { appUrl, reportTimedOutHold } = hold;
   const activity = clerkActivityOf(page);
   const probe = new ClerkCookieProbe(page, appUrl);
 

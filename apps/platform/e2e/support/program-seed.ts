@@ -123,14 +123,14 @@ export class ProgramSeed {
   constructor(private readonly options: SeedOptions) {}
 
   async filledDraftFor(clientId: string): Promise<void> {
-    await this.draftWith(clientId, (content, library) =>
+    await this.savedDraftFrom(clientId, (content, library) =>
       withFirstBlockFilled(content, library),
     );
   }
 
   async publishedFor(clientId: string): Promise<PublishedSeed> {
     const { requests, wallClock } = this.options;
-    const updatedAt = await this.draftWith(clientId, (content, library) =>
+    const updatedAt = await this.savedDraftFrom(clientId, (content, library) =>
       withCardioDaysRested(withFirstBlockFilled(content, library)),
     );
     const publishingFrom = wallClock.read().getTime();
@@ -143,7 +143,7 @@ export class ProgramSeed {
     return { publishingFrom, publishedBy: wallClock.read().getTime() };
   }
 
-  private async draftWith(
+  private async savedDraftFrom(
     clientId: string,
     fill: (
       content: ProgramContent,

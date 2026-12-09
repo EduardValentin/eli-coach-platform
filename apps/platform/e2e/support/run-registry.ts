@@ -14,25 +14,25 @@ const runtimeDirectory = resolve(e2eDirectory, ".runtime");
 const REGISTRY_FILE_SUFFIX = ".log";
 
 export type RunRegistry = {
-  fileName(runId: string): string;
-  filePath(runId: string): string;
-  read(runId: string): string[];
-  record(entry: string, runId: string): void;
+  fileName(scope: string): string;
+  filePath(scope: string): string;
+  read(scope: string): string[];
+  record(entry: string, scope: string): void;
   recordedScopes(): string[];
-  remove(runId: string): void;
+  remove(scope: string): void;
 };
 
 export function runRegistry(filePrefix: string): RunRegistry {
-  const fileName = (runId: string) =>
-    `${filePrefix}${runId}${REGISTRY_FILE_SUFFIX}`;
-  const filePath = (runId: string) =>
-    resolve(runtimeDirectory, fileName(runId));
+  const fileName = (scope: string) =>
+    `${filePrefix}${scope}${REGISTRY_FILE_SUFFIX}`;
+  const filePath = (scope: string) =>
+    resolve(runtimeDirectory, fileName(scope));
 
   return {
     fileName,
     filePath,
-    read(runId) {
-      const path = filePath(runId);
+    read(scope) {
+      const path = filePath(scope);
 
       if (!existsSync(path)) {
         return [];
@@ -43,9 +43,9 @@ export function runRegistry(filePrefix: string): RunRegistry {
         .map((line) => line.trim())
         .filter((line) => line.length > 0);
     },
-    record(entry, runId) {
+    record(entry, scope) {
       mkdirSync(runtimeDirectory, { recursive: true });
-      appendFileSync(filePath(runId), `${entry}\n`);
+      appendFileSync(filePath(scope), `${entry}\n`);
     },
     recordedScopes() {
       if (!existsSync(runtimeDirectory)) {
@@ -61,8 +61,8 @@ export function runRegistry(filePrefix: string): RunRegistry {
           name.slice(filePrefix.length, -REGISTRY_FILE_SUFFIX.length),
         );
     },
-    remove(runId) {
-      const path = filePath(runId);
+    remove(scope) {
+      const path = filePath(scope);
 
       if (existsSync(path)) {
         rmSync(path);

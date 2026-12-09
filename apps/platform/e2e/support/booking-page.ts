@@ -87,7 +87,7 @@ export class BookingPage {
     await expect(this.timeOf(instant, timeZone)).toBeVisible();
   }
 
-  private async openBookingOnMonthOf(
+  private async dayButtonOnBookingMonthOf(
     instant: Date,
     timeZone: string,
   ): Promise<Locator> {
@@ -104,13 +104,13 @@ export class BookingPage {
 
   async expectDayUnavailable(instant: Date, timeZone: string): Promise<void> {
     await expect(
-      await this.openBookingOnMonthOf(instant, timeZone),
+      await this.dayButtonOnBookingMonthOf(instant, timeZone),
     ).toBeDisabled();
   }
 
   async expectDayOffered(instant: Date, timeZone: string): Promise<void> {
     await expect(
-      await this.openBookingOnMonthOf(instant, timeZone),
+      await this.dayButtonOnBookingMonthOf(instant, timeZone),
     ).toBeEnabled();
   }
 
