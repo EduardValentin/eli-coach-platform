@@ -11,8 +11,8 @@ import { cn } from "~/shared/design-system/lib";
 import { ExerciseNameButton } from "./exercise-name-button";
 import { PositionBadge } from "./position-badge";
 import { exerciseNameOf, formatRest, roundsItemAmount } from "./program-view";
+import { SEGMENT_KIND_LABELS } from "./segment-wording";
 import {
-  SEGMENT_KIND_LABELS,
   SegmentTable,
   type EffortColumn,
   type SegmentHeads,

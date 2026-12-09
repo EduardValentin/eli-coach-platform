@@ -11,7 +11,7 @@ import {
   type LibraryOffer,
   type LibraryTarget,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
-import { SEGMENT_KIND_LABELS } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/segment-table";
+import { SEGMENT_KIND_LABELS } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/segment-wording";
 
 import { type FocusTarget } from "./use-pending-focus";
 

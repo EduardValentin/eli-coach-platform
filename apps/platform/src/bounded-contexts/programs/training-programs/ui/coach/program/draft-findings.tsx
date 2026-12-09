@@ -41,8 +41,8 @@ function publishWarningText(warning: PublishWarning): string {
     }
     case "hard-rounds-before-heavy-legs":
       return `HIIT the day before ${warning.sessionName}`;
-    case "hard-rounds-over-two":
-      return `More than ${warning.most} HIIT sessions a week`;
+    case "too-many-hard-rounds":
+      return `More than ${warning.limit} HIIT sessions a week`;
     case "superset-same-muscle":
       return `${warning.sessionName} supersets two exercises on the same muscle`;
     case "session-over-target":

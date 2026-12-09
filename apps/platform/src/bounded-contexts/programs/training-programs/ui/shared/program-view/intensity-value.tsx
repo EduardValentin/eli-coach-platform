@@ -5,7 +5,10 @@ import { EffortPill, type EffortTone } from "./effort-pill";
 type IntensityWording = { word: string; talkTest: string; tone: EffortTone };
 
 /** How each cardio intensity reads, on the same effort scale as RIR. */
-export const CARDIO_INTENSITIES: Record<CardioIntensity, IntensityWording> = {
+export const CARDIO_INTENSITY_WORDING: Record<
+  CardioIntensity,
+  IntensityWording
+> = {
   easy: { word: "Easy", talkTest: "You can hold a conversation.", tone: "low" },
   moderate: {
     word: "Moderate",
@@ -16,7 +19,7 @@ export const CARDIO_INTENSITIES: Record<CardioIntensity, IntensityWording> = {
 };
 
 export function IntensityValue({ intensity }: { intensity: CardioIntensity }) {
-  const { word, tone } = CARDIO_INTENSITIES[intensity];
+  const { word, tone } = CARDIO_INTENSITY_WORDING[intensity];
 
   return (
     <EffortPill size="word" tone={tone}>

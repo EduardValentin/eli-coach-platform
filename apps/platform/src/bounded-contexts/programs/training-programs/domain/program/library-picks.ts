@@ -96,21 +96,9 @@ export class LibraryPicks {
   }
 
   blockWithLibraryPick(block: Block, pick: LibraryPick): Block {
-    const sessionId = LibraryPicks.sessionIdOf(pick);
     const cardio = LibraryPicks.cardioSessionOf(block, pick);
-    if (cardio) {
-      const picked =
-        this.refusalFor(block, pick) === undefined
-          ? this.pickedCardio(cardio, pick)
-          : cardio;
-
-      return {
-        ...block,
-        cardioSessions: block.cardioSessions.map((other) =>
-          other === cardio ? picked : other,
-        ),
-      };
-    }
+    if (cardio) return this.blockWithCardioPick(block, cardio, pick);
+    const sessionId = LibraryPicks.sessionIdOf(pick);
 
     return {
       ...block,
@@ -118,6 +106,22 @@ export class LibraryPicks {
         session.id === sessionId
           ? this.pickedSession(block, session, pick)
           : session,
+      ),
+    };
+  }
+
+  private blockWithCardioPick(
+    block: Block,
+    cardio: CardioSession,
+    pick: LibraryPick,
+  ): Block {
+    if (this.refusalFor(block, pick) !== undefined) return block;
+    const picked = this.pickedCardio(cardio, pick);
+
+    return {
+      ...block,
+      cardioSessions: block.cardioSessions.map((other) =>
+        other === cardio ? picked : other,
       ),
     };
   }

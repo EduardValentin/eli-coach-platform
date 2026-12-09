@@ -10,6 +10,7 @@ export {
   CardioEditing,
   CardioEffort,
   CardioPresets,
+  CARDIO_INTENSITIES,
   CardioTiming,
   CoolDownEditing,
   DAILY_STEP_TARGETS,

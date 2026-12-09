@@ -338,7 +338,7 @@ describe("the publish dialog with things worth a look", () => {
       "HIIT the day before Lower A",
     ],
     [
-      { code: "hard-rounds-over-two", blockId: HYPERTROPHY.id, most: 2 },
+      { code: "too-many-hard-rounds", blockId: HYPERTROPHY.id, limit: 2 },
       "More than 2 HIIT sessions a week",
     ],
     [SAME_MUSCLE_SUPERSET, SAME_MUSCLE_SUPERSET_TEXT],

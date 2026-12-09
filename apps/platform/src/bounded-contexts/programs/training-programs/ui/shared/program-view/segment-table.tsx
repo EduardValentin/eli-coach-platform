@@ -1,22 +1,17 @@
 import { CornerDownRight } from "lucide-react";
 import type { ReactNode } from "react";
 
-import type {
-  CardioIntensity,
-  SegmentKind,
-} from "~/bounded-contexts/programs/training-programs/public/program-editing";
+import type { CardioIntensity } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import { cn } from "~/shared/design-system/lib";
 
 import { IntensityValue } from "./intensity-value";
 import { counted } from "./program-view";
+import {
+  NO_EXERCISES_TEXT,
+  REST_BETWEEN_ROUNDS_LABEL,
+  SEGMENT_KIND_LABELS,
+} from "./segment-wording";
 import { TABLE_CELL_CLASS, TABLE_HEAD_CLASS } from "./set-table";
-
-export const SEGMENT_KIND_LABELS: Record<SegmentKind, string> = {
-  steady: "Steady",
-  rounds: "Intervals",
-};
-export const REST_BETWEEN_ROUNDS_LABEL = "Rest between rounds";
-export const NO_EXERCISES_TEXT = "No exercises yet";
 
 export type SegmentRow =
   | { kind: "steady"; key: string; time: ReactNode; intensity: CardioIntensity }

@@ -11,6 +11,7 @@ import {
 
 import {
   BlockFilling,
+  CARDIO_INTENSITIES,
   CardioTiming,
   type CardioEditing,
   type CardioIntensity,
@@ -23,7 +24,7 @@ import {
   type SteadySegment,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import { ExerciseNameButton } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/exercise-name-button";
-import { CARDIO_INTENSITIES } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/intensity-value";
+import { CARDIO_INTENSITY_WORDING } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/intensity-value";
 import {
   counted,
   exerciseNameOf,
@@ -34,6 +35,8 @@ import {
   NO_EXERCISES_TEXT,
   REST_BETWEEN_ROUNDS_LABEL,
   SEGMENT_KIND_LABELS,
+} from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/segment-wording";
+import {
   EasyTime,
   ThenLabel,
 } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/segment-table";
@@ -86,9 +89,10 @@ const KIND_CLASS = "text-sm font-semibold text-text-primary";
 const DETAIL_CLASS =
   "min-w-0 text-sm font-normal text-text-secondary tabular-nums";
 
-const INTENSITY_OPTIONS = (
-  Object.keys(CARDIO_INTENSITIES) as CardioIntensity[]
-).map((value) => ({ value, label: CARDIO_INTENSITIES[value].word }));
+const INTENSITY_OPTIONS = CARDIO_INTENSITIES.map((value) => ({
+  value,
+  label: CARDIO_INTENSITY_WORDING[value].word,
+}));
 
 const MEASURE_OPTIONS: { value: ItemMeasure; label: string }[] = [
   { value: "reps", label: "Reps" },

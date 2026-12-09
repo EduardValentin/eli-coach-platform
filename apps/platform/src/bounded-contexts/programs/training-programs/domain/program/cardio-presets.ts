@@ -15,7 +15,7 @@ const CARDIO_PRESET_KINDS = [
 ] as const;
 export type CardioPresetKind = (typeof CARDIO_PRESET_KINDS)[number];
 
-type RoundsChanges = Partial<
+type PresetRoundsValues = Partial<
   Pick<RoundsSegment, "easySeconds" | "restBetweenRoundsSeconds" | "rounds">
 >;
 
@@ -25,7 +25,7 @@ type ExercisePick =
 
 type PresetSegment =
   | { kind: "steady"; minutes: number; intensity: CardioIntensity }
-  | { kind: "rounds"; exercises: ExercisePick; changes: RoundsChanges };
+  | { kind: "rounds"; exercises: ExercisePick; changes: PresetRoundsValues };
 
 const PRESETS: Record<
   CardioPresetKind,
@@ -57,7 +57,7 @@ const PRESETS: Record<
       {
         kind: "rounds",
         exercises: { from: "conditioning", most: 3 },
-        changes: {},
+        changes: { easySeconds: 0, restBetweenRoundsSeconds: 60, rounds: 3 },
       },
     ],
   },

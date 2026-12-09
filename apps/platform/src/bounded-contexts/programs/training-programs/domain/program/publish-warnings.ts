@@ -24,7 +24,7 @@ export type PublishWarning =
       blockId: string;
       sessionName: string;
     }
-  | { code: "hard-rounds-over-two"; blockId: string; most: number }
+  | { code: "too-many-hard-rounds"; blockId: string; limit: number }
   | {
       code: "superset-same-muscle";
       blockId: string;
@@ -97,8 +97,8 @@ export class PublishWarnings {
         return `${warning.code}:${warning.days.join(",")}`;
       case "hard-rounds-before-heavy-legs":
         return `${warning.code}:${warning.sessionName}`;
-      case "hard-rounds-over-two":
-        return `${warning.code}:${warning.most}`;
+      case "too-many-hard-rounds":
+        return `${warning.code}:${warning.limit}`;
       case "superset-same-muscle":
         return `${warning.code}:${warning.sessionName}`;
       case "session-over-target":
@@ -120,7 +120,7 @@ export class PublishWarnings {
           context.exercisesById,
         ),
       ]),
-      ...PublishWarnings.hardRoundsOverTwo(block),
+      ...PublishWarnings.tooManyHardRounds(block),
       ...block.sessions.flatMap((session) => [
         ...PublishWarnings.supersetOnSameMuscle(
           block,
@@ -238,7 +238,7 @@ export class PublishWarnings {
     ];
   }
 
-  private static hardRoundsOverTwo(block: Block): PublishWarning[] {
+  private static tooManyHardRounds(block: Block): PublishWarning[] {
     const onCalendar = WEEKDAYS.flatMap((day) => {
       const plan = BlockCalendar.planOn(block, day);
 
@@ -249,9 +249,9 @@ export class PublishWarnings {
 
     return [
       {
-        code: "hard-rounds-over-two",
+        code: "too-many-hard-rounds",
         blockId: block.id,
-        most: MOST_HARD_ROUNDS_SESSIONS,
+        limit: MOST_HARD_ROUNDS_SESSIONS,
       },
     ];
   }

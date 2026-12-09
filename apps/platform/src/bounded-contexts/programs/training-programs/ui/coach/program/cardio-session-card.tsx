@@ -25,7 +25,7 @@ import {
   type SegmentKind,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import { counted } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/program-view";
-import { SEGMENT_KIND_LABELS } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/segment-table";
+import { SEGMENT_KIND_LABELS } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/segment-wording";
 
 import { newBuilderId } from "./builder-editing";
 import { CardioSegmentCard, type SegmentFocus } from "./cardio-segment-card";

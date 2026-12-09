@@ -676,11 +676,11 @@ describe("PublishWarnings more than two cardio sessions with hard rounds", () =>
     const found = warningsOf(plan);
 
     // assert
-    expect(withCode(found, "hard-rounds-over-two")).toEqual([
+    expect(withCode(found, "too-many-hard-rounds")).toEqual([
       {
-        code: "hard-rounds-over-two",
+        code: "too-many-hard-rounds",
         blockId: "b1",
-        most: 2,
+        limit: 2,
       },
     ]);
   });
@@ -705,7 +705,7 @@ describe("PublishWarnings more than two cardio sessions with hard rounds", () =>
     const found = warningsOf(plan);
 
     // assert
-    expect(withCode(found, "hard-rounds-over-two")).toEqual([]);
+    expect(withCode(found, "too-many-hard-rounds")).toEqual([]);
   });
 
   it("counts a finisher of hard rounds", () => {
@@ -728,7 +728,7 @@ describe("PublishWarnings more than two cardio sessions with hard rounds", () =>
     const found = warningsOf(plan);
 
     // assert
-    expect(codesOf(found)).toContain("hard-rounds-over-two");
+    expect(codesOf(found)).toContain("too-many-hard-rounds");
   });
 
   it("does not count a finisher of rounds at a lower intensity", () => {
@@ -751,7 +751,7 @@ describe("PublishWarnings more than two cardio sessions with hard rounds", () =>
     const found = warningsOf(plan);
 
     // assert
-    expect(codesOf(found)).not.toContain("hard-rounds-over-two");
+    expect(codesOf(found)).not.toContain("too-many-hard-rounds");
   });
 
   it("does not count a cardio session with hard rounds that is on no day", () => {
@@ -765,7 +765,7 @@ describe("PublishWarnings more than two cardio sessions with hard rounds", () =>
     const found = warningsOf(plan);
 
     // assert
-    expect(codesOf(found)).not.toContain("hard-rounds-over-two");
+    expect(codesOf(found)).not.toContain("too-many-hard-rounds");
   });
 
   it("counts a cardio session placed on two days once", () => {
@@ -779,7 +779,7 @@ describe("PublishWarnings more than two cardio sessions with hard rounds", () =>
     const found = warningsOf(plan);
 
     // assert
-    expect(codesOf(found)).not.toContain("hard-rounds-over-two");
+    expect(codesOf(found)).not.toContain("too-many-hard-rounds");
   });
 });
 
@@ -993,7 +993,7 @@ describe("PublishWarnings listing", () => {
         sessionName: "Lower A",
       },
       { code: "hard-days-in-a-row", blockId: "b2", days: ["fri", "sat"] },
-      { code: "hard-rounds-over-two", blockId: "b2", most: 2 },
+      { code: "too-many-hard-rounds", blockId: "b2", limit: 2 },
       {
         code: "superset-same-muscle",
         blockId: "b2",
