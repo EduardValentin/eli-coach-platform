@@ -72,7 +72,7 @@ export function PublicHero(props: PublicHeroProps) {
   const shouldLoadVideo = heroVideo.isLoaded;
   const [playRequested, setPlayRequested] = useState(true);
   const isPlaying = !heroVideo.isWithheld && playRequested;
-  const { isClosed, isUnavailable, mode } = props.waitlist;
+  const { isClosed, mode } = props.waitlist;
 
   useEffect(() => {
     if (!videoRef.current || !shouldLoadVideo) {
@@ -188,11 +188,7 @@ export function PublicHero(props: PublicHeroProps) {
                   },
                 })}
               >
-                {isClosed ? (
-                  "Leave your email — I'll let you know when new spots open."
-                ) : isUnavailable ? (
-                  "Join the waitlist to hear when coaching opens."
-                ) : (
+                {props.waitlist.mode === "open" ? (
                   <>
                     Strength, nutrition, and cycle-aware coaching, with{" "}
                     <Link
@@ -201,9 +197,13 @@ export function PublicHero(props: PublicHeroProps) {
                     >
                       waitlist pricing
                     </Link>
-                    , limited to {props.waitlist.reducedPricingPlaces?.total}{" "}
+                    , limited to {props.waitlist.reducedPricingPlaces.total}{" "}
                     spots.
                   </>
+                ) : isClosed ? (
+                  "Leave your email — I'll let you know when new spots open."
+                ) : (
+                  "Join the waitlist to hear when coaching opens."
                 )}
               </motion.p>
               <motion.div
@@ -232,9 +232,7 @@ export function PublicHero(props: PublicHeroProps) {
                   },
                 })}
               >
-                <WaitlistSpotsCounter
-                  placesRemaining={props.waitlist.placesRemaining}
-                />
+                <WaitlistSpotsCounter waitlist={props.waitlist} />
               </motion.div>
             </div>
           ) : (

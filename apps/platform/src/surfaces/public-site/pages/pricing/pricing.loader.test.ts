@@ -75,7 +75,6 @@ describe("pricing page loader", () => {
     expect(getWaitlist).toHaveBeenCalledTimes(1);
     expect(page.waitlist).toMatchObject({
       mode: "open",
-      placesRemaining: 2,
       reducedPricingPlaces: { remaining: 2, total: 10 },
       showsBundleOffer: true,
     });

@@ -5,45 +5,46 @@ import type {
 
 type WaitlistMode = "closed" | "disabled" | "open" | "unavailable";
 
-export type WaitlistPresentation = {
+type WaitlistPresentationFlags = {
   isClosed: boolean;
   isUnavailable: boolean;
-  mode: WaitlistMode;
-  placesRemaining: number | null;
-  reducedPricingPlaces: WaitlistReducedPricingPlaces | null;
   showsAuthControls: boolean;
   showsBundleOffer: boolean;
 };
 
+export type WaitlistPresentation = WaitlistPresentationFlags &
+  (
+    | { mode: "closed" | "disabled" | "unavailable" }
+    | { mode: "open"; reducedPricingPlaces: WaitlistReducedPricingPlaces }
+  );
+
 export function presentWaitlist(
   waitlist: WaitlistSnapshot,
 ): WaitlistPresentation {
-  const mode = resolveWaitlistMode(waitlist);
-  const showsBundleOffer = mode === "open";
+  const { reducedPricingPlaces } = waitlist;
 
+  if (!waitlist.enabled) {
+    return { ...flagsOf("disabled"), mode: "disabled" };
+  }
+
+  if (reducedPricingPlaces === null) {
+    return { ...flagsOf("unavailable"), mode: "unavailable" };
+  }
+
+  if (reducedPricingPlaces.remaining === 0) {
+    return { ...flagsOf("closed"), mode: "closed" };
+  }
+
+  return { ...flagsOf("open"), mode: "open", reducedPricingPlaces };
+}
+
+function flagsOf(
+  mode: WaitlistPresentation["mode"],
+): WaitlistPresentationFlags {
   return {
     isClosed: mode === "closed",
     isUnavailable: mode === "unavailable",
-    mode,
-    placesRemaining: waitlist.enabled
-      ? (waitlist.reducedPricingPlaces?.remaining ?? null)
-      : null,
-    reducedPricingPlaces: showsBundleOffer
-      ? waitlist.reducedPricingPlaces
-      : null,
-    showsAuthControls: !waitlist.enabled,
-    showsBundleOffer,
+    showsAuthControls: mode === "disabled",
+    showsBundleOffer: mode === "open",
   };
-}
-
-function resolveWaitlistMode(waitlist: WaitlistSnapshot): WaitlistMode {
-  if (!waitlist.enabled) {
-    return "disabled";
-  }
-
-  if (waitlist.reducedPricingPlaces === null) {
-    return "unavailable";
-  }
-
-  return waitlist.reducedPricingPlaces.remaining === 0 ? "closed" : "open";
 }

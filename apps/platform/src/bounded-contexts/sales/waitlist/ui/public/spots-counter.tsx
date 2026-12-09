@@ -1,11 +1,13 @@
 import { motion, useReducedMotion } from "motion/react";
 
+import type { WaitlistPresentation } from "../shared/waitlist-presentation";
+
 export function WaitlistSpotsCounter(props: {
-  placesRemaining: number | null;
+  waitlist: WaitlistPresentation;
 }) {
   const shouldReduceMotion = useReducedMotion() === true;
 
-  if (props.placesRemaining === null) {
+  if (props.waitlist.mode === "unavailable") {
     return (
       <p className="text-center text-sm font-medium tracking-wide" role="alert">
         <span className="text-feedback-danger-on-inverted">
@@ -16,9 +18,11 @@ export function WaitlistSpotsCounter(props: {
     );
   }
 
-  if (props.placesRemaining === 0) {
+  if (props.waitlist.mode !== "open") {
     return null;
   }
+
+  const { remaining } = props.waitlist.reducedPricingPlaces;
 
   return (
     <p
@@ -36,12 +40,12 @@ export function WaitlistSpotsCounter(props: {
           className="font-semibold text-text-inverted"
           data-parity="hero-spots-count"
           initial={shouldReduceMotion ? false : { opacity: 0 }}
-          key={props.placesRemaining}
+          key={remaining}
           transition={{ duration: shouldReduceMotion ? 0 : 0.2 }}
         >
-          {props.placesRemaining}
+          {remaining}
         </motion.span>{" "}
-        {props.placesRemaining === 1 ? "spot left" : "spots left"}
+        {remaining === 1 ? "spot left" : "spots left"}
       </span>
     </p>
   );

@@ -331,9 +331,7 @@ describe("public layout UI integration", () => {
     const user = userEvent.setup();
 
     // act
-    renderPublicHomeShell(
-      createWaitlist({ reducedPricingPlaces: null }),
-    );
+    renderPublicHomeShell(createWaitlist({ reducedPricingPlaces: null }));
     await screen.findByRole("main", { name: /\S/ }, uiIntegrationWait);
     const footer = getFooterCta();
     for (const form of getWaitlistForms()) {
