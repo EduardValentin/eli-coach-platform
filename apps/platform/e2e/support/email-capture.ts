@@ -31,6 +31,16 @@ export type CapturedEmail = {
   text: string;
 };
 
+export function linkIn(email: CapturedEmail, pattern: RegExp): string {
+  const link = email.links.find((candidate) => pattern.test(candidate));
+
+  if (!link) {
+    throw new Error(`"${email.subject}" carries no link matching ${pattern}.`);
+  }
+
+  return link;
+}
+
 const TEXT_LINK = /https?:\/\/[^\s"'<>)]+/g;
 const HTML_HREF = /href="([^"]+)"/g;
 
@@ -163,7 +173,17 @@ async function answerCaptureRequest(exchange: CaptureExchange): Promise<void> {
   }
 
   if (exchange.request.method === "DELETE") {
-    forgetRecipient(exchange, url.searchParams.get("to") ?? "");
+    const recipient = url.searchParams.get("to");
+
+    if (!recipient) {
+      respondWithJson(exchange.response, {
+        status: 400,
+        body: { name: "missing_recipient" },
+      });
+      return;
+    }
+
+    forgetRecipient(exchange, recipient);
     return;
   }
 

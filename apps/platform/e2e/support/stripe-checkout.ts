@@ -4,7 +4,7 @@ import {
   STORE_CHECKOUT_SESSION_PARAM,
 } from "~/bounded-contexts/sales/store/public/paths";
 
-import { HYDRATION_RETRY_TIMEOUT_MS } from "./locator-text";
+import { actUntil } from "./locator-text";
 
 const TEST_CARD_NUMBER = "4242 4242 4242 4242";
 const FUTURE_EXPIRY = "12 / 34";
@@ -86,15 +86,17 @@ export class StripeCheckoutPage {
   private async fillTestCard(cardholderName: string): Promise<void> {
     const cardNumber = this.textbox(/card number/i);
 
-    await expect(async () => {
-      await cardNumber.fill(TEST_CARD_NUMBER);
-      await this.textbox(/expiration/i).fill(FUTURE_EXPIRY);
-      await this.textbox(/cvc|security code/i).fill(ANY_CVC);
-      await this.textbox(/cardholder name|name on card/i).fill(cardholderName);
-      await expect(cardNumber).toHaveValue(TEST_CARD_NUMBER, {
-        timeout: HYDRATION_RETRY_TIMEOUT_MS,
-      });
-    }).toPass();
+    await actUntil(
+      async () => {
+        await cardNumber.fill(TEST_CARD_NUMBER);
+        await this.textbox(/expiration/i).fill(FUTURE_EXPIRY);
+        await this.textbox(/cvc|security code/i).fill(ANY_CVC);
+        await this.textbox(/cardholder name|name on card/i).fill(
+          cardholderName,
+        );
+      },
+      (within) => expect(cardNumber).toHaveValue(TEST_CARD_NUMBER, within),
+    );
   }
 
   private async payAndReturnTo(

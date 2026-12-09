@@ -16,6 +16,7 @@ const SLOT: WorkerSlot = {
   appUrl: "http://localhost:3100",
   databaseName: "eli_coach_platform_e2e_0",
   storageRoot: "/suite/storage/slot-0",
+  serverClockFile: "/suite/server-clock/slot-0",
   coachNotificationEmail: "coach-notifications-0@e2e.invalid",
 };
 const OTHER_SLOT: WorkerSlot = {
@@ -24,6 +25,7 @@ const OTHER_SLOT: WorkerSlot = {
   appUrl: "http://localhost:3101",
   databaseName: "eli_coach_platform_e2e_1",
   storageRoot: "/suite/storage/slot-1",
+  serverClockFile: "/suite/server-clock/slot-1",
   coachNotificationEmail: "coach-notifications-1@e2e.invalid",
 };
 
@@ -64,6 +66,7 @@ describe("webServerLaunchFor", () => {
       slot: SLOT,
       expected: {
         E2E_APP_PORT: "3100",
+        E2E_SERVER_CLOCK_FILE: "/suite/server-clock/slot-0",
         PUBLIC_APP_URL: "http://localhost:3100",
         ASSESSMENT_CALL_COACH_EMAIL: "coach-notifications-0@e2e.invalid",
         DATABASE_NAME: "eli_coach_platform_e2e_0",
@@ -78,6 +81,7 @@ describe("webServerLaunchFor", () => {
       slot: OTHER_SLOT,
       expected: {
         E2E_APP_PORT: "3101",
+        E2E_SERVER_CLOCK_FILE: "/suite/server-clock/slot-1",
         PUBLIC_APP_URL: "http://localhost:3101",
         ASSESSMENT_CALL_COACH_EMAIL: "coach-notifications-1@e2e.invalid",
         DATABASE_NAME: "eli_coach_platform_e2e_1",

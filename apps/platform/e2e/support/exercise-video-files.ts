@@ -13,14 +13,11 @@ import {
 import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
 
-import { test } from "@playwright/test";
 import { MAX_EXERCISE_VIDEO_BYTES } from "~/bounded-contexts/programs/exercise-library/domain/exercise";
 import {
   LANDSCAPE_SAMPLE_VIDEO_PATH,
   PORTRAIT_SAMPLE_VIDEO_PATH,
 } from "~test-support/sample-videos";
-
-import { storageFolderOf, workerSlotOf } from "./worker-slots";
 
 export type SampleVideo = { name: string; path: string };
 
@@ -34,11 +31,12 @@ function sampleAt(path: string): SampleVideo {
   return { name: basename(path), path };
 }
 
-export function storedExerciseVideoIds(): string[] {
-  const videos = resolve(
-    storageFolderOf(workerSlotOf(test.info().parallelIndex), "exerciseVideos"),
-    "videos",
-  );
+export function exerciseVideosDirectory(folder: string): string {
+  return resolve(folder, "videos");
+}
+
+export function storedExerciseVideoIds(folder: string): string[] {
+  const videos = exerciseVideosDirectory(folder);
 
   return existsSync(videos) ? readdirSync(videos) : [];
 }

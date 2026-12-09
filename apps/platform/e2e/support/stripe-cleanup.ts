@@ -13,8 +13,14 @@ const RESOURCE_MISSING = "resource_missing";
 
 // One scope per worker slot, so a test's clean-up never cancels what a test
 // in another worker is still using.
+const SLOT_SEPARATOR = "-slot-";
+
 export function stripeCleanupScopeOf(runId: string, slotIndex: number): string {
-  return `${runId}-slot-${slotIndex}`;
+  return `${runId}${SLOT_SEPARATOR}${slotIndex}`;
+}
+
+function isScopeOfRun(scope: string, runId: string): boolean {
+  return scope.startsWith(`${runId}${SLOT_SEPARATOR}`);
 }
 
 export function registerCheckoutSessionForCleanup(
@@ -37,9 +43,9 @@ export async function cleanUpRunStripeObjects(
 ): Promise<{ allCleaned: boolean }> {
   const scopes = new Set(
     [
-      ...checkoutSessions.recordedRunIds(),
-      ...customers.recordedRunIds(),
-    ].filter((scope) => scope.startsWith(`${runId}-slot-`)),
+      ...checkoutSessions.recordedScopes(),
+      ...customers.recordedScopes(),
+    ].filter((scope) => isScopeOfRun(scope, runId)),
   );
   let allScopesCleaned = true;
 

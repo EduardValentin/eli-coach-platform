@@ -36,14 +36,14 @@ test(
     const nextDay = coachDayAfter(today, 1);
     const dayAfterNext = coachDayAfter(today, 2);
     const daysWithoutCheckIn = closedCheckInDays(today);
-    await coachAvailability.closeTodayBefore(today);
     await provisionCoach();
     const client = await provisionSubmittedClient("waiting");
 
     // act
-    await bookingPage.expectDayUnavailable(today, COACH_TIME_ZONE);
+    await coachAvailability.closeFromHourOf(today);
 
     // assert
+    await bookingPage.expectDayUnavailable(today, COACH_TIME_ZONE);
     await bookingPage.expectDayOffered(nextDay, COACH_TIME_ZONE);
 
     // arrange

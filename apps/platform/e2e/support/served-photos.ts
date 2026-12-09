@@ -1,10 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
-import { test } from "@playwright/test";
 import sharp from "sharp";
-
-import { storageFolderOf, workerSlotOf } from "./worker-slots";
 
 export type ServedPhotoReading = {
   format: string | undefined;
@@ -29,11 +26,8 @@ export async function readServedPhoto(
   };
 }
 
-export function storedPhotoFilesOf(clientId: string): Buffer[] {
-  const clientDirectory = resolve(
-    storageFolderOf(workerSlotOf(test.info().parallelIndex), "clientMedia"),
-    clientId,
-  );
+export function storedPhotoFilesOf(folder: string, clientId: string): Buffer[] {
+  const clientDirectory = resolve(folder, clientId);
 
   return readdirSync(clientDirectory, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile())

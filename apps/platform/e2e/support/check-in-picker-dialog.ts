@@ -45,8 +45,6 @@ const CLOCK_TIME = /^\d{1,2}:\d{2}/;
 const NOTE_FIELD = /^Add a note for .+$/;
 const TIME_TAKEN = "That time is no longer free. Pick another one.";
 const SHEET_HANDLE = '[data-parity="sheet-handle"]';
-const NEXT_MONTH = /next month/i;
-const PREVIOUS_MONTH = /previous month/i;
 
 type PickedCheckInBody = { startsAt: string };
 
@@ -223,10 +221,7 @@ export class CheckInPickerDialog {
 
   private async showMonthOf(day: Locator): Promise<void> {
     await expect(this.days.getByRole("button").first()).toBeVisible();
-    await showMonthOfDay(day, {
-      next: this.dialog.getByRole("button", { name: NEXT_MONTH }),
-      previous: this.dialog.getByRole("button", { name: PREVIOUS_MONTH }),
-    });
+    await showMonthOfDay(day, this.dialog);
   }
 
   private dayButtonOf(instant: Date, timeZone: string): Locator {

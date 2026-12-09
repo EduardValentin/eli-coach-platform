@@ -3,7 +3,7 @@ import { COACH_DISPLAY_NAME } from "~/shared/brand";
 import {
   clockTimeOf,
   shortDayOf,
-  hoursAndHalfBefore,
+  hoursAndHalfAfter,
   spacedPattern,
   weeklyStartsBetween,
   type WeeklyHour,
@@ -566,7 +566,7 @@ test(
     publicNav,
     signIn,
     signInAsCoach,
-    wallClock,
+    serverClock,
   }) => {
     test.setTimeout(JOURNEY_TIMEOUT_MS);
 
@@ -597,11 +597,9 @@ test(
     await notificationBell.expectUnread(0);
 
     // arrange
-    const passedAt = hoursAndHalfBefore(
-      wallClock.testStartedAt,
-      HOURS_SINCE_PASSED,
+    serverClock.moveTo(
+      hoursAndHalfAfter(requested.startsAt, HOURS_SINCE_PASSED),
     );
-    await checkInRecords.moveStartTo(checkInId, passedAt);
 
     // act
     await clientCheckIns.open();
@@ -615,7 +613,7 @@ test(
     // assert
     const clientLine = new RegExp(
       spacedPattern(
-        `The check-in on ${shortDayOf(passedAt, BROWSER_TIME_ZONE)} at ${clockTimeOf(passedAt, BROWSER_TIME_ZONE)} was not answered in time.`,
+        `The check-in on ${shortDayOf(requested.startsAt, BROWSER_TIME_ZONE)} at ${clockTimeOf(requested.startsAt, BROWSER_TIME_ZONE)} was not answered in time.`,
       ),
     );
     await notificationBell.expectRow(EXPIRED, clientLine);
@@ -646,7 +644,7 @@ test(
     // assert
     const coachLine = new RegExp(
       spacedPattern(
-        `${client.fullName}'s check-in on ${shortDayOf(passedAt, BROWSER_TIME_ZONE)} at ${clockTimeOf(passedAt, BROWSER_TIME_ZONE)} was not answered in time.`,
+        `${client.fullName}'s check-in on ${shortDayOf(requested.startsAt, BROWSER_TIME_ZONE)} at ${clockTimeOf(requested.startsAt, BROWSER_TIME_ZONE)} was not answered in time.`,
       ),
     );
     await notificationBell.expectRow(EXPIRED, coachLine);

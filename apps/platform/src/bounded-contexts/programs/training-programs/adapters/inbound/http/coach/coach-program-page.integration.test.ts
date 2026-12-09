@@ -37,6 +37,7 @@ import {
 import { SubscriptionsJourney } from "~integration-test-config/subscriptions-journey";
 import {
   exerciseRow,
+  intervalsSegment,
   planBlock,
   programBuilderPage,
   programPage,
@@ -99,17 +100,23 @@ type PlanVariant =
 /** The beginner plan: Foundation for 4 weeks, Hypertrophy for 6, then a one-week Deload, 11 weeks in all. */
 function beginnerPlan(exerciseId: string, variant: PlanVariant = "written") {
   const planned = (id: string, type: string, weeks: number) => {
-    const block = planBlock({
+    const withIntervals =
+      variant === "intervals-on-wednesday" && id === "block-1";
+
+    return planBlock({
       id,
       type,
       weeks,
       rows: [exerciseRow(`${id}-row`, exerciseId, { slot: "A" })],
-      days: { tue: { kind: "session", sessionId: `${id}-a` } },
+      days: {
+        tue: { kind: "session", sessionId: `${id}-a` },
+        ...(withIntervals && { wed: { kind: "cardio", cardioId: "walk" } }),
+      },
+      ...(withIntervals && {
+        cardioSession: { id: "walk", name: "Intervals" },
+        cardioSegments: [intervalsSegment("walk-intervals", [exerciseId])],
+      }),
     });
-
-    return variant === "intervals-on-wednesday" && id === "block-1"
-      ? withIntervalsOnWednesday(block, exerciseId)
-      : block;
   };
   const deload =
     variant === "unwritten-deload"
@@ -131,34 +138,6 @@ function beginnerPlan(exerciseId: string, variant: PlanVariant = "written") {
     nutritionNotes: "",
     lifestyleNotes: "",
   };
-}
-
-function withIntervalsOnWednesday(
-  block: ReturnType<typeof planBlock>,
-  exerciseId: string,
-) {
-  return {
-    ...block,
-    calendar: { ...block.calendar, wed: { kind: "cardio", cardioId: "walk" } },
-    cardioSessions: [
-      {
-        id: "walk",
-        originId: "walk",
-        name: "Intervals",
-        segments: [
-          {
-            id: "walk-intervals",
-            kind: "rounds",
-            items: [{ id: "walk-item", exerciseId, workSeconds: 30 }],
-            easySeconds: 90,
-            restBetweenRoundsSeconds: 0,
-            rounds: 8,
-            intensity: "hard",
-          },
-        ],
-      },
-    ],
-  } as unknown as ReturnType<typeof planBlock>;
 }
 
 function submissionWithCheckInDay(checkInDay: string): OnboardingSubmission {

@@ -84,4 +84,19 @@ describe("forgetEmailsTo", () => {
     // assert
     expect(await sendEmail(client, "Your check-in is booked")).toBe(422);
   });
+
+  it.each([
+    ["no recipient", `${EMAIL_CAPTURE_URL}/emails`],
+    ["an empty recipient", `${EMAIL_CAPTURE_URL}/emails?to=`],
+  ])("refuses to forget with %s and keeps every email", async (_name, url) => {
+    // arrange
+    await sendEmail(client, "Kept");
+
+    // act
+    const response = await fetch(url, { method: "DELETE" });
+
+    // assert
+    expect(response.status).toBe(400);
+    expect(await subjectsTo(client)).toEqual(["Kept"]);
+  });
 });

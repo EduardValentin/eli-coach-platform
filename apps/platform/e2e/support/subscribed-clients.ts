@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import type pg from "pg";
+import type Stripe from "stripe";
 
 import {
   daysBefore,
@@ -25,6 +26,7 @@ export type SubscribedClientSeed = {
 
 export type SubscriptionSeed = SubscribedClientSeed & {
   stripeCleanupScope: string;
+  stripe: Stripe;
   now: Date;
 };
 
@@ -48,6 +50,7 @@ export async function insertSubscribedClientRecords(
   const subscription = await createHeldStripeSubscription(
     { email: identity.email, assessmentCallId, start: seed.start },
     seed.stripeCleanupScope,
+    seed.stripe,
   );
   const client = await insertPaidClientRecordsWithPayment(pool, identity, {
     assessmentCallId,

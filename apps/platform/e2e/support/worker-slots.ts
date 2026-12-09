@@ -8,6 +8,7 @@ export type WorkerSlot = {
   appUrl: string;
   databaseName: string;
   storageRoot: string;
+  serverClockFile: string;
   coachNotificationEmail: string;
 };
 
@@ -15,7 +16,7 @@ export const WORKER_SLOT_COUNT = 4;
 
 const FIRST_APP_PORT = 3100;
 
-export const SLOT_STORAGE_FOLDERS = {
+const SLOT_STORAGE_FOLDERS = {
   storeAssets: "store-assets",
   clientMedia: "client-media",
   clientResources: "client-resources",
@@ -23,7 +24,11 @@ export const SLOT_STORAGE_FOLDERS = {
   recipePhotos: "recipe-photos",
 } as const;
 
-export type SlotStorageFolder = keyof typeof SLOT_STORAGE_FOLDERS;
+type SlotStorageFolder = keyof typeof SLOT_STORAGE_FOLDERS;
+
+export type SlotStorageFolders = Record<SlotStorageFolder, string>;
+
+const serverClockDirectory = resolve(e2eDirectory, ".runtime/server-clock");
 
 export const suiteStorageDirectory = resolve(e2eDirectory, ".runtime/storage");
 
@@ -42,6 +47,7 @@ export function workerSlotOf(index: number): WorkerSlot {
     appUrl: `http://localhost:${appPort}`,
     databaseName: `${suiteDatabasePrefix()}${index}`,
     storageRoot: resolve(suiteStorageDirectory, `slot-${index}`),
+    serverClockFile: resolve(serverClockDirectory, `slot-${index}`),
     coachNotificationEmail: `coach-notifications-${index}@e2e.invalid`,
   };
 }
@@ -56,9 +62,11 @@ export function templateDatabaseName(): string {
   return `${suiteDatabasePrefix()}template`;
 }
 
-export function storageFolderOf(
-  slot: WorkerSlot,
-  folder: SlotStorageFolder,
-): string {
-  return resolve(slot.storageRoot, SLOT_STORAGE_FOLDERS[folder]);
+export function storageFoldersOf(slot: WorkerSlot): SlotStorageFolders {
+  return Object.fromEntries(
+    Object.entries(SLOT_STORAGE_FOLDERS).map(([key, folder]) => [
+      key,
+      resolve(slot.storageRoot, folder),
+    ]),
+  ) as SlotStorageFolders;
 }

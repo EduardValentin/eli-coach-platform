@@ -1,28 +1,38 @@
-import type { Locator } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
+const NEXT_MONTH = /next month/i;
+const PREVIOUS_MONTH = /previous month/i;
 const MONTHS_FORWARD = 2;
 const MONTHS_BACK = 4;
 
-type MonthButtons = { next: Locator; previous: Locator };
-
-async function pressWhileMissing(
-  day: Locator,
-  button: Locator,
-  presses: number,
+export async function pressNextMonthWhile(
+  calendar: Page | Locator,
+  stillLooking: () => Promise<boolean>,
 ): Promise<void> {
+  const next = calendar.getByRole("button", { name: NEXT_MONTH });
+
   for (
     let pressed = 0;
-    pressed < presses && (await day.count()) === 0;
+    pressed < MONTHS_FORWARD && (await stillLooking());
     pressed += 1
   ) {
-    await button.click();
+    await next.click();
   }
 }
 
 export async function showMonthOfDay(
   day: Locator,
-  { next, previous }: MonthButtons,
+  calendar: Page | Locator,
 ): Promise<void> {
-  await pressWhileMissing(day, next, MONTHS_FORWARD);
-  await pressWhileMissing(day, previous, MONTHS_BACK);
+  const missing = async () => (await day.count()) === 0;
+  const previous = calendar.getByRole("button", { name: PREVIOUS_MONTH });
+
+  await pressNextMonthWhile(calendar, missing);
+  for (
+    let pressed = 0;
+    pressed < MONTHS_BACK && (await missing());
+    pressed += 1
+  ) {
+    await previous.click();
+  }
 }

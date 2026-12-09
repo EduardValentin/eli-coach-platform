@@ -99,13 +99,54 @@ export type DayEntry =
   | { kind: "cardio"; cardioId: string }
   | { kind: "rest" };
 
+export type SteadySegment = {
+  id: string;
+  kind: "steady";
+  exerciseId: string;
+  minutes: number;
+  intensity: string;
+};
+
+export type RoundsSegment = {
+  id: string;
+  kind: "rounds";
+  items: { id: string; exerciseId: string; workSeconds: number }[];
+  easySeconds: number;
+  restBetweenRoundsSeconds: number;
+  rounds: number;
+  intensity: string;
+};
+
+export type CardioSegment = SteadySegment | RoundsSegment;
+
+/** An intervals segment with one thirty-second item for each given exercise, eight hard rounds. */
+export function intervalsSegment(
+  id: string,
+  exerciseIds: readonly string[],
+): RoundsSegment {
+  return {
+    id,
+    kind: "rounds",
+    items: exerciseIds.map((exerciseId, index) => ({
+      id: `${id}-item-${index}`,
+      exerciseId,
+      workSeconds: 30,
+    })),
+    easySeconds: 90,
+    restBetweenRoundsSeconds: 0,
+    rounds: 8,
+    intensity: "hard",
+  };
+}
+
 export type BlockOptions = {
   id: string;
   type: string;
   weeks: number;
   rows?: unknown[];
   days?: Record<string, DayEntry>;
-  cardioExerciseIds?: string[];
+  cardioSegments?: CardioSegment[];
+  cardioSession?: { id: string; name: string };
 };
 
 const REST_WEEK: Record<string, DayEntry> = {
@@ -145,14 +186,15 @@ export function exerciseRow(
   };
 }
 
-/** A block of a program's plan: a rest week unless the days say otherwise, one empty session holding the given rows, and one cardio session holding the given exercises. */
+/** A block of a program's plan: a rest week unless the days say otherwise, one empty session holding the given rows, and one cardio session holding the given segments. */
 export function planBlock({
   id,
   type,
   weeks,
   rows = [],
   days = {},
-  cardioExerciseIds = [],
+  cardioSegments = [],
+  cardioSession,
 }: BlockOptions) {
   return {
     id,
@@ -178,16 +220,10 @@ export function planBlock({
     ],
     cardioSessions: [
       {
-        id: `${id}-walk`,
-        originId: `${id}-walk`,
-        name: "Cardio",
-        segments: cardioExerciseIds.map((exerciseId, index) => ({
-          id: `${id}-walk-${index}`,
-          kind: "steady",
-          exerciseId,
-          minutes: 20,
-          intensity: "easy",
-        })),
+        id: cardioSession?.id ?? `${id}-walk`,
+        originId: cardioSession?.id ?? `${id}-walk`,
+        name: cardioSession?.name ?? "Cardio",
+        segments: cardioSegments,
       },
     ],
     dailySteps: 8000,

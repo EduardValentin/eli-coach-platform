@@ -9,15 +9,21 @@ import {
   type Route,
 } from "@playwright/test";
 
-export const QUIET_AFTER_ANSWER_MS = 100;
-export const STILL_FOR_MS = 300;
-export const ANSWER_DUE_WITHIN_MS = 1_500;
+const QUIET_AFTER_ANSWER_MS = 100;
+const STILL_FOR_MS = 300;
+const ANSWER_DUE_WITHIN_MS = 1_500;
 const LONGEST_HOLD_MS = 5_000;
 const POLL_INTERVAL_MS = 10;
 const DEV_BROWSER = "__clerk_db_jwt";
 const CLIENT_ACTIVITY = "__client_uat";
 const SESSION = "__session";
 const CLERK_COOKIE_FAMILIES = [DEV_BROWSER, CLIENT_ACTIVITY, SESSION] as const;
+const SIGNED_OUT_CLIENT_ACTIVITY = "0";
+const FIRST_REDIRECT_STATUS = 300;
+const FIRST_NON_REDIRECT_STATUS = 400;
+export const SUBMIT_ATTEMPTS = 4;
+const REQUEST_HOLD_TIMED_OUT = `A page.request call was sent after ${LONGEST_HOLD_MS} ms although Clerk was not idle.`;
+const APP_HOLD_TIMED_OUT = `An app request was sent after ${LONGEST_HOLD_MS} ms although Clerk's cookies had not settled.`;
 const AUTHENTICATED_RESOURCE_TYPES = new Set(["document", "fetch", "xhr"]);
 const DEV_SERVER_ASSET_PATH = /^\/(?:src\/|@|node_modules\/|__manifest)/;
 const BROWSER_API_REQUEST_METHODS = [
@@ -30,7 +36,7 @@ const BROWSER_API_REQUEST_METHODS = [
   "head",
 ] as const;
 
-type BrowserCookie = { name: string };
+type BrowserCookie = { name: string; value: string };
 
 type DevBrowserHistory = { devBrowserSeen: boolean };
 
@@ -38,7 +44,7 @@ type DevBrowserHistory = { devBrowserSeen: boolean };
 // answer by removing them and setting them again, suffixed first. A request
 // the app receives in between reads as signed out.
 export function clerkCookiesWhole(
-  cookies: readonly BrowserCookie[],
+  cookies: readonly Pick<BrowserCookie, "name">[],
   history: DevBrowserHistory,
 ): boolean {
   const has = (name: string) => cookies.some((cookie) => cookie.name === name);
@@ -75,14 +81,12 @@ export class ClerkFrontendActivity {
     return new Set(this.awaitingAnswerSince.keys());
   }
 
-  hasNoAnswerDue(requests: ReadonlySet<unknown>, at: number): boolean {
+  hasNoAnswerDue(
+    requests: ReadonlySet<unknown>,
+    dueWithinMs: number,
+    at: number,
+  ): boolean {
     return [...requests].every(
-      (request) => !this.isAnswerDue(request, ANSWER_DUE_WITHIN_MS, at),
-    );
-  }
-
-  hasNoAnswerDueWithin(dueWithinMs: number, at: number): boolean {
-    return [...this.awaitingAnswerSince.keys()].every(
       (request) => !this.isAnswerDue(request, dueWithinMs, at),
     );
   }
@@ -121,7 +125,7 @@ export class ClerkCookieStillness {
   private signature = "";
   private since = Number.POSITIVE_INFINITY;
 
-  observe(cookies: readonly BrowserCookie[], at: number): void {
+  observe(cookies: readonly Pick<BrowserCookie, "name">[], at: number): void {
     const signature = cookies
       .map((cookie) => cookie.name)
       .sort()
@@ -138,14 +142,6 @@ export class ClerkCookieStillness {
   }
 }
 
-function frontendApiHost(): string | undefined {
-  return process.env.CLERK_FAPI;
-}
-
-function isFrontendApiRequest(request: Request): boolean {
-  return new URL(request.url()).host === frontendApiHost();
-}
-
 function isAuthenticatedAppRequest(request: Request): boolean {
   return (
     AUTHENTICATED_RESOURCE_TYPES.has(request.resourceType()) &&
@@ -153,22 +149,39 @@ function isAuthenticatedAppRequest(request: Request): boolean {
   );
 }
 
+export function isRedirect(status: number): boolean {
+  return status >= FIRST_REDIRECT_STATUS && status < FIRST_NON_REDIRECT_STATUS;
+}
+
 function bringsNewDocument(page: Page, response: Response): boolean {
   const request = response.request();
-  const redirected = response.status() >= 300 && response.status() < 400;
 
   return (
     request.isNavigationRequest() &&
     request.frame() === page.mainFrame() &&
-    !redirected
+    !isRedirect(response.status())
   );
 }
 
 // Clerk's testing token fetches each Frontend API answer itself, and a request
 // a new document cut off mid-fetch is never reported finished or failed, but it
 // can no longer write cookies either.
-export function trackClerkFrontendActivity(page: Page): ClerkFrontendActivity {
+const activities = new WeakMap<Page, ClerkFrontendActivity>();
+
+export function clerkActivityOf(page: Page): ClerkFrontendActivity {
+  const known = activities.get(page);
+  if (known) return known;
+
+  const activity = trackClerkFrontendActivity(page);
+  activities.set(page, activity);
+  return activity;
+}
+
+function trackClerkFrontendActivity(page: Page): ClerkFrontendActivity {
   const activity = new ClerkFrontendActivity();
+  const frontendApiHost = process.env.CLERK_FAPI;
+  const isFrontendApiRequest = (request: Request): boolean =>
+    new URL(request.url()).host === frontendApiHost;
 
   const asked = (request: Request): void => {
     if (isFrontendApiRequest(request)) {
@@ -215,7 +228,10 @@ export class ClerkCookieProbe {
   }
 }
 
-function pollingHold(settled: () => Promise<boolean>): () => Promise<void> {
+function releaseAfterLongestHold(
+  settled: () => Promise<boolean>,
+  reportTimedOut: () => void,
+): () => Promise<void> {
   return async () => {
     await expect
       .poll(settled, {
@@ -223,7 +239,7 @@ function pollingHold(settled: () => Promise<boolean>): () => Promise<void> {
         timeout: LONGEST_HOLD_MS,
       })
       .toBe(true)
-      .catch(() => undefined);
+      .catch(reportTimedOut);
   };
 }
 
@@ -263,27 +279,36 @@ export function holdBrowserApiRequestsUntil(
   }
 }
 
+export type ClerkHoldReport = (description: string) => void;
+
 // Holds each request the app authenticates until Clerk has no Frontend API
 // answer to write cookies from and its cookies are whole, so the request is
 // sent with the session the browser really has.
 export async function holdAppRequestsWhileClerkWritesCookies(
   page: Page,
-  appUrl: string,
+  hold: { appUrl: string; reportTimedOutHold: ClerkHoldReport },
 ): Promise<void> {
-  const activity = trackClerkFrontendActivity(page);
+  const { appUrl, reportTimedOutHold } = hold;
+  const activity = clerkActivityOf(page);
   const probe = new ClerkCookieProbe(page, appUrl);
 
   const untilClerkCookiesSettle = async () => {
     const awaitedWhenSent = activity.awaitedNow();
-    await pollingHold(
+    await releaseAfterLongestHold(
       async () =>
-        activity.hasNoAnswerDue(awaitedWhenSent, performance.now()) &&
+        activity.hasNoAnswerDue(
+          awaitedWhenSent,
+          ANSWER_DUE_WITHIN_MS,
+          performance.now(),
+        ) &&
         activity.isQuiet(performance.now()) &&
         probe.areWhole(),
+      () => reportTimedOutHold(APP_HOLD_TIMED_OUT),
     )();
   };
-  const untilClerkIdle = pollingHold(
+  const untilClerkIdle = releaseAfterLongestHold(
     async () => activity.isIdle(performance.now()) && probe.areWhole(),
+    () => reportTimedOutHold(REQUEST_HOLD_TIMED_OUT),
   );
 
   await holdAuthenticatedAppRequestsUntil(
@@ -292,4 +317,62 @@ export async function holdAppRequestsWhileClerkWritesCookies(
     untilClerkCookiesSettle,
   );
   holdBrowserApiRequestsUntil(page.request, untilClerkIdle);
+}
+
+// Back on the app, Clerk rewrites its development cookies one by one, and a
+// request sent between two writes reads as signed out, so a sign-in ends only
+// once the suffixed cookies of a signed-in session are all in place.
+export function clerkSignInSettled(cookies: readonly BrowserCookie[]): boolean {
+  const valueOfSuffixed = (family: string) =>
+    cookies.find((cookie) => cookie.name.startsWith(`${family}_`))?.value;
+  const clientActivity = valueOfSuffixed(CLIENT_ACTIVITY);
+
+  return (
+    valueOfSuffixed(SESSION) !== undefined &&
+    valueOfSuffixed(DEV_BROWSER) !== undefined &&
+    clientActivity !== undefined &&
+    clientActivity !== SIGNED_OUT_CLIENT_ACTIVITY
+  );
+}
+
+export type PortalStep = {
+  fill: () => Promise<void>;
+  submit: () => Promise<void>;
+  waitForAdvance: () => Promise<boolean>;
+  hasAdvanced: () => Promise<boolean>;
+  untilClerkAnswered: () => Promise<void>;
+};
+
+// The hosted Account Portal runs an invisible bot-protection challenge
+// (this Clerk instance's "captcha ON" setting) that finishes its async setup
+// on its own schedule. Submitting before it settles has Continue silently
+// drop the request: no error, no network call, the step just doesn't
+// change. There's no readiness signal to wait on from outside Clerk's
+// bundle, so this retries the submit a few times, each with a real wait for
+// the *next* step's own content, not just any URL change, since Clerk's
+// hosted pages rewrite query params (session nonces) on their own schedule
+// too, which would satisfy a same-URL-or-not check without the user having
+// moved anywhere.
+//
+// A step can move on just after its wait ran out. Its field is then gone for
+// good, and filling it again would wait for the test's whole time limit.
+// The hosted page shows the code field while its request to send the code is
+// still unanswered; a code accepted before that answer lands is undone by it,
+// so a field is filled only once Clerk has answered everything still due.
+export async function submitUntilAdvanced(step: PortalStep): Promise<boolean> {
+  for (let attempt = 1; attempt <= SUBMIT_ATTEMPTS; attempt += 1) {
+    if (await step.hasAdvanced()) {
+      return true;
+    }
+
+    await step.untilClerkAnswered();
+    await step.fill();
+    await step.submit();
+
+    if (await step.waitForAdvance()) {
+      return true;
+    }
+  }
+
+  return step.hasAdvanced();
 }

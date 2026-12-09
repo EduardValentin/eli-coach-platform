@@ -17,6 +17,7 @@ import {
   type CheckInTab,
   type JoinEmphasis,
 } from "./check-in-tabs";
+import { isRedirect } from "./clerk-cookie-writes";
 import type { PickedCheckIn } from "./check-in-picker-dialog";
 import { AD_HOC, CheckInRows } from "./check-in-rows";
 import {
@@ -40,8 +41,6 @@ const COACH = "your coach";
 const COACH_FINDING_A_NEW_TIME = "Your coach is finding a new time";
 const REVIEW_URL = /[?&]checkin=/;
 const CHECK_IN_ANCHOR = '[id^="checkin-"]';
-const FIRST_REDIRECT_STATUS = 300;
-const FIRST_NON_REDIRECT_STATUS = 400;
 
 type NavigationAnswer = { url: string; status: number };
 
@@ -51,11 +50,7 @@ export function answersPathItself(
   path: string,
   answer: NavigationAnswer,
 ): boolean {
-  const redirected =
-    answer.status >= FIRST_REDIRECT_STATUS &&
-    answer.status < FIRST_NON_REDIRECT_STATUS;
-
-  return new URL(answer.url).pathname === path && !redirected;
+  return new URL(answer.url).pathname === path && !isRedirect(answer.status);
 }
 
 export class ClientCheckInsPage {

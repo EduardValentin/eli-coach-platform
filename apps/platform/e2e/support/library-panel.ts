@@ -1,8 +1,8 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
 import { HYDRATION_RETRY_TIMEOUT_MS } from "./locator-text";
+import { dragBetween } from "./pointer-drag";
 
-const DRAG_STEPS = 30;
 const GRAB_INSET_PX = 14;
 
 export class LibraryPanel {
@@ -152,19 +152,17 @@ export class LibraryPanel {
     const destination = await target.boundingBox();
 
     if (!source || !destination) throw new Error("Nothing to drag on screen.");
-    const fromX = source.x + source.width - GRAB_INSET_PX;
-    const fromY = source.y + source.height / 2;
-    const toX = destination.x + destination.width / 2;
-    const toY = destination.y + destination.height / 2;
 
-    await this.page.mouse.move(fromX, fromY);
-    await this.page.mouse.down();
-    for (let step = 1; step <= DRAG_STEPS; step += 1) {
-      await this.page.mouse.move(
-        fromX + ((toX - fromX) * step) / DRAG_STEPS,
-        fromY + ((toY - fromY) * step) / DRAG_STEPS,
-      );
-    }
-    await this.page.mouse.up();
+    await dragBetween(
+      this.page,
+      {
+        x: source.x + source.width - GRAB_INSET_PX,
+        y: source.y + source.height / 2,
+      },
+      {
+        x: destination.x + destination.width / 2,
+        y: destination.y + destination.height / 2,
+      },
+    );
   }
 }

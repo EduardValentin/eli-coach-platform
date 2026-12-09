@@ -16,23 +16,44 @@ export type StoreProductFields = {
   pricing: ProductPricingRequest;
 };
 
+export type StoreProductMetadata = {
+  slug: string;
+  idempotencyKey: string;
+  title: string;
+  creatorName: string;
+  cardSummary: string;
+  detailDescription: string;
+  includedItems: string[];
+  coverAlt: string;
+  typeSlugs: string[];
+  goalSlugs: string[];
+  downloads: { field: string; customerFilename: string }[];
+  pricing: ProductPricingRequest;
+};
+
 type PublishedProductAnswer = { publication: { productId: number } };
 
-const PRODUCTS_PATH = "/api/management/store/products";
+export const PRODUCTS_PATH = "/api/management/store/products";
 
-const DOWNLOAD_FIELD = "file0";
+export const DOWNLOAD_FIELD = "file0";
+
+export const CREATOR_NAME = "Eli Lungu";
 
 const PUBLISHED = 201;
 
 export class StoreProductRequests {
   constructor(private readonly request: APIRequestContext) {}
 
-  private metadataOf({ slug, title, pricing }: StoreProductFields) {
+  private metadataOf({
+    slug,
+    title,
+    pricing,
+  }: StoreProductFields): StoreProductMetadata {
     return {
       slug,
       idempotencyKey: randomUUID(),
       title,
-      creatorName: "Eli Lungu",
+      creatorName: CREATOR_NAME,
       cardSummary: `A week of guided sessions from ${title}.`,
       detailDescription: `${title} walks through one training week, session by session.`,
       includedItems: ["A printable training week"],
@@ -45,11 +66,11 @@ export class StoreProductRequests {
   }
 
   private async publicationPartsOf(
-    fields: StoreProductFields,
+    metadata: StoreProductMetadata,
   ): Promise<FormData> {
     const parts = new FormData();
 
-    parts.append("metadata", JSON.stringify(this.metadataOf(fields)));
+    parts.append("metadata", JSON.stringify(metadata));
     parts.append("cover", fileOf(await stretchingPhotoWebp()));
     parts.append(DOWNLOAD_FIELD, fileOf(japaneseMenuPdf()));
 
@@ -59,21 +80,27 @@ export class StoreProductRequests {
   private requirePublished(answer: ApiAnswer, attempt: string): void {
     if (answer.status !== PUBLISHED) {
       throw new Error(
-        `${attempt} answered ${answer.status}: ${JSON.stringify(answer.body)}.`,
+        `${attempt} answered ${answer.status}: ${JSON.stringify(answer.body).slice(0, 500)}`,
       );
     }
   }
 
-  async publishAccepted(fields: StoreProductFields): Promise<number> {
+  async publishMetadataAccepted(
+    metadata: StoreProductMetadata,
+  ): Promise<number> {
     const answer = await answerOf(
       await this.request.post(PRODUCTS_PATH, {
-        multipart: await this.publicationPartsOf(fields),
+        multipart: await this.publicationPartsOf(metadata),
       }),
     );
 
-    this.requirePublished(answer, `Publishing ${fields.title}`);
+    this.requirePublished(answer, `Publishing ${metadata.title}`);
 
     return (answer.body as PublishedProductAnswer).publication.productId;
+  }
+
+  async publishAccepted(fields: StoreProductFields): Promise<number> {
+    return this.publishMetadataAccepted(this.metadataOf(fields));
   }
 
   async changePricingAccepted(

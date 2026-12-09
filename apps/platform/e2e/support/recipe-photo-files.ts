@@ -2,11 +2,9 @@ import { randomBytes } from "node:crypto";
 import { existsSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 
-import { test } from "@playwright/test";
 import { MAX_RECIPE_PHOTO_BYTES } from "~/bounded-contexts/programs/nutrition-library/domain/nutrition";
 import sharp from "sharp";
 
-import { storageFolderOf, workerSlotOf } from "./worker-slots";
 import type { SamplePhoto } from "./sample-photos";
 
 const RECIPE_PHOTO_METADATA_MARKER = "evoa-recipe-photo-e2e";
@@ -19,11 +17,8 @@ const RAW_RGB_CHANNELS = 3;
 
 const HEAVY_PHOTO_SIDE = 1800;
 
-export function storedRecipePhotoIds(): string[] {
-  const photos = resolve(
-    storageFolderOf(workerSlotOf(test.info().parallelIndex), "recipePhotos"),
-    "photos",
-  );
+export function storedRecipePhotoIds(folder: string): string[] {
+  const photos = resolve(folder, "photos");
 
   return existsSync(photos) ? readdirSync(photos) : [];
 }
