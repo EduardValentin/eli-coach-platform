@@ -9,8 +9,8 @@ export { type ConfirmationLinkTokenHasherPort } from "./confirmation-link-token-
 export {
   type ConfirmationLinkIssue,
   type ConfirmationLinksPort,
-  type FoundConfirmationLink,
 } from "./confirmation-links-port";
+export { FoundConfirmationLink } from "./found-confirmation-link";
 export { type ConsentVersionsPort } from "./consent-versions-port";
 export { GetWaitlistUseCase } from "./get-waitlist-use-case";
 export {

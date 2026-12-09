@@ -8,7 +8,6 @@ import {
 import type { DatabaseClient } from "~/shared/database";
 import { executorOf, inSavepoint } from "~/shared/database/index.server";
 import { and, count, eq, inArray, sql } from "drizzle-orm";
-import { findConfirmationLinkWithEntry } from "./postgres-confirmation-links-repository.server";
 import { waitlistEntriesTable } from "./schema.server";
 import {
   rejectsDuplicateSignup,
@@ -125,49 +124,57 @@ export class PostgresWaitlistRepository implements WaitlistEntriesPort {
 
   async confirm(options: {
     at: Date;
-    tokenSha256: string;
+    entryId: number;
   }): Promise<WaitlistEntryConfirmation> {
     return this.executor.transaction(
       async (transaction) => {
-        const unlocked = await findConfirmationLinkWithEntry(
-          transaction,
-          options.tokenSha256,
-        );
+        const [unlocked] = await transaction
+          .select({ campaignSlug: waitlistEntriesTable.campaignSlug })
+          .from(waitlistEntriesTable)
+          .where(eq(waitlistEntriesTable.id, options.entryId))
+          .limit(1);
 
         if (!unlocked) {
-          return { status: "invalid" };
+          return { status: "not_found" };
         }
 
         await lockCampaignAllocations(transaction, unlocked.campaignSlug);
 
-        const found = await findConfirmationLinkWithEntry(
-          transaction,
-          options.tokenSha256,
-        );
+        const [entry] = await transaction
+          .select({
+            confirmedAt: waitlistEntriesTable.confirmedAt,
+            email: waitlistEntriesTable.email,
+            pricing: waitlistEntriesTable.pricingEligibility,
+          })
+          .from(waitlistEntriesTable)
+          .where(eq(waitlistEntriesTable.id, options.entryId))
+          .limit(1);
 
-        if (!found || !found.link.isUsable(options.at)) {
-          return { status: "invalid" };
+        if (!entry) {
+          return { status: "not_found" };
         }
 
-        if (found.entry.status === "confirmed") {
-          return { status: "already_confirmed", pricing: found.entry.pricing };
+        if (entry.confirmedAt !== null) {
+          return {
+            status: "already_confirmed",
+            pricing: this.pricingOf(entry.pricing),
+          };
         }
 
         const pricing = await allocateAndConfirm(transaction, {
           at: options.at,
-          campaignSlug: found.campaignSlug,
-          entryId: found.link.entryId,
+          campaignSlug: unlocked.campaignSlug,
+          entryId: options.entryId,
         });
 
-        return {
-          status: "confirmed",
-          email: found.email,
-          entryId: found.link.entryId,
-          pricing,
-        };
+        return { status: "confirmed", email: entry.email, pricing };
       },
       { isolationLevel: "read committed" },
     );
+  }
+
+  private pricingOf(pricingEligibility: string): WaitlistSignupPricing {
+    return pricingEligibility === "reduced" ? "reduced" : "regular";
   }
 }
 

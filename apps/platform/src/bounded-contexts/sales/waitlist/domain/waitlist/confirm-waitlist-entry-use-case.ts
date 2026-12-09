@@ -1,5 +1,7 @@
 import type { ClockPort } from "./clock-port";
 import type { ConfirmationLinkTokenHasherPort } from "./confirmation-link-token-hasher-port";
+import type { ConfirmationLinkLookupPort } from "./confirmation-link-lookup-port";
+import { FoundConfirmationLink } from "./found-confirmation-link";
 import { Waitlist, type WaitlistConfirmedOutcome } from "./waitlist";
 import type {
   WaitlistEmailsPort,
@@ -14,6 +16,7 @@ export type WaitlistEntryConfirmationOutcome = {
 
 type ConfirmWaitlistEntryUseCaseOptions = {
   clockPort: ClockPort;
+  confirmationLinkLookupPort: ConfirmationLinkLookupPort;
   confirmationLinkTokenHasherPort: ConfirmationLinkTokenHasherPort;
   waitlist: Waitlist;
   waitlistEmailsPort: WaitlistEmailsPort;
@@ -25,20 +28,34 @@ export class ConfirmWaitlistEntryUseCase {
   constructor(private readonly options: ConfirmWaitlistEntryUseCaseOptions) {}
 
   async execute(rawToken: string): Promise<WaitlistEntryConfirmationOutcome> {
-    const confirmation = await this.options.waitlistEntriesPort.confirm({
-      at: this.options.clockPort.now(),
-      tokenSha256:
+    const now = this.options.clockPort.now();
+    const found =
+      await this.options.confirmationLinkLookupPort.findByTokenSha256(
         this.options.confirmationLinkTokenHasherPort.sha256(rawToken),
+      );
+    const meaning = FoundConfirmationLink.meaningOf(found, now);
+
+    if (found === null || meaning === "invalid") {
+      return { state: "invalid" };
+    }
+
+    if (meaning !== "ready") {
+      return { state: meaning };
+    }
+
+    const confirmation = await this.options.waitlistEntriesPort.confirm({
+      at: now,
+      entryId: found.link.entryId,
     });
 
-    if (confirmation.status === "invalid") {
+    if (confirmation.status === "not_found") {
       return { state: "invalid" };
     }
 
     if (confirmation.status === "confirmed") {
       this.sendOutcomeWithoutBlocking({
         email: confirmation.email,
-        entryId: confirmation.entryId,
+        entryId: found.link.entryId,
         offer: this.options.waitlist.offer,
         pricing: confirmation.pricing,
       });

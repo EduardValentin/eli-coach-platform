@@ -44,11 +44,15 @@ export class GetWaitlistUseCase {
     }
   }
 
-  private async getReducedPricingAllocationCountSafely(): Promise<number | null> {
+  private async getReducedPricingAllocationCountSafely(): Promise<
+    number | null
+  > {
     try {
-      return await this.options.waitlistEntriesPort.countReducedPricingAllocations({
-        campaignSlug: this.options.waitlist.offer.campaignSlug,
-      });
+      return await this.options.waitlistEntriesPort.countReducedPricingAllocations(
+        {
+          campaignSlug: this.options.waitlist.offer.campaignSlug,
+        },
+      );
     } catch {
       return null;
     }

@@ -10,14 +10,9 @@ export type WaitlistRegistration = {
 };
 
 export type WaitlistEntryConfirmation =
-  | {
-      status: "confirmed";
-      email: string;
-      entryId: number;
-      pricing: WaitlistSignupPricing;
-    }
+  | { status: "confirmed"; email: string; pricing: WaitlistSignupPricing }
   | { status: "already_confirmed"; pricing: WaitlistSignupPricing }
-  | { status: "invalid" };
+  | { status: "not_found" };
 
 export interface WaitlistEntriesPort {
   countReducedPricingAllocations(options: {
@@ -30,6 +25,6 @@ export interface WaitlistEntriesPort {
   }): Promise<WaitlistRegistration>;
   confirm(options: {
     at: Date;
-    tokenSha256: string;
+    entryId: number;
   }): Promise<WaitlistEntryConfirmation>;
 }

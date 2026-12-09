@@ -122,3 +122,28 @@ function createDatabaseWithCount(entryCount: number): DatabaseClient {
 
   return { select } as unknown as DatabaseClient;
 }
+
+describe("PostgresWaitlistRepository confirmation", () => {
+  it("answers not found for an entry that no longer exists", async () => {
+    // arrange
+    const limit = vi.fn().mockResolvedValue([]);
+    const where = vi.fn().mockReturnValue({ limit });
+    const from = vi.fn().mockReturnValue({ where });
+    const select = vi.fn().mockReturnValue({ from });
+    const transaction = vi.fn(async (work: (tx: unknown) => unknown) =>
+      work({ select }),
+    );
+    const postgresWaitlistRepository = new PostgresWaitlistRepository({
+      transaction,
+    } as unknown as DatabaseClient);
+
+    // act
+    const confirmation = await postgresWaitlistRepository.confirm({
+      at: new Date("2026-12-09T10:00:00.000Z"),
+      entryId: 7,
+    });
+
+    // assert
+    expect(confirmation).toEqual({ status: "not_found" });
+  });
+});

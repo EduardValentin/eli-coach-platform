@@ -1,16 +1,19 @@
 import type { ClockPort } from "./clock-port";
 import type { ConfirmationLinkTokenHasherPort } from "./confirmation-link-token-hasher-port";
-import type { ConfirmationLinksPort } from "./confirmation-links-port";
-import { Waitlist, type WaitlistConfirmedOutcome } from "./waitlist";
+import type { ConfirmationLinkLookupPort } from "./confirmation-link-lookup-port";
+import {
+  FoundConfirmationLink,
+  type ConfirmationLinkMeaning,
+} from "./found-confirmation-link";
 
 export type ConfirmationLinkResolution = {
-  state: "ready" | WaitlistConfirmedOutcome | "invalid";
+  state: ConfirmationLinkMeaning;
 };
 
 type ResolveConfirmationLinkUseCaseOptions = {
   clockPort: ClockPort;
   confirmationLinkTokenHasherPort: ConfirmationLinkTokenHasherPort;
-  confirmationLinksPort: ConfirmationLinksPort;
+  confirmationLinkLookupPort: ConfirmationLinkLookupPort;
 };
 
 export class ResolveConfirmationLinkUseCase {
@@ -19,18 +22,16 @@ export class ResolveConfirmationLinkUseCase {
   ) {}
 
   async execute(rawToken: string): Promise<ConfirmationLinkResolution> {
-    const found = await this.options.confirmationLinksPort.findByTokenSha256(
-      this.options.confirmationLinkTokenHasherPort.sha256(rawToken),
-    );
+    const found =
+      await this.options.confirmationLinkLookupPort.findByTokenSha256(
+        this.options.confirmationLinkTokenHasherPort.sha256(rawToken),
+      );
 
-    if (!found || !found.link.isUsable(this.options.clockPort.now())) {
-      return { state: "invalid" };
-    }
-
-    if (found.entry.status === "unconfirmed") {
-      return { state: "ready" };
-    }
-
-    return { state: Waitlist.confirmedOutcomeOf(found.entry.pricing) };
+    return {
+      state: FoundConfirmationLink.meaningOf(
+        found,
+        this.options.clockPort.now(),
+      ),
+    };
   }
 }

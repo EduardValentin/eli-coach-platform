@@ -86,6 +86,7 @@ export function composeWaitlistFeature(
         botVerifierPort: handles.botVerifierPort,
         confirmWaitlistEntryUseCase: new ConfirmWaitlistEntryUseCase({
           clockPort,
+          confirmationLinkLookupPort: confirmationLinksRepository,
           confirmationLinkTokenHasherPort: handles.linkTokens.hasher,
           waitlist,
           waitlistEmailsPort: waitlistEmailsAdapter,
@@ -113,8 +114,8 @@ export function composeWaitlistFeature(
         }),
         resolveConfirmationLinkUseCase: new ResolveConfirmationLinkUseCase({
           clockPort,
+          confirmationLinkLookupPort: confirmationLinksRepository,
           confirmationLinkTokenHasherPort: handles.linkTokens.hasher,
-          confirmationLinksPort: confirmationLinksRepository,
         }),
       }),
     },
