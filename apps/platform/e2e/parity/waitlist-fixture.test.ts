@@ -1,0 +1,133 @@
+import { describe, expect, it, vi } from "vitest";
+import type pg from "pg";
+
+import { WAITLIST_REDUCED_PRICING_CAP } from "~/bounded-contexts/sales/waitlist/domain/waitlist";
+
+import { ParityFailure } from "./parity-run";
+import { waitlistFixtureOf, WaitlistFixture } from "./waitlist-fixture";
+
+function poolWithFreeSpots(free: number, takenAfter: number) {
+  let used = 0;
+  const query = vi.fn().mockImplementation(async (sql: string) => {
+    if (sql.includes("count(*)")) return { rows: [{ taken: takenAfter }] };
+    if (sql.includes("insert into")) {
+      used += 1;
+
+      return { rowCount: used <= free ? 1 : 0, rows: [] };
+    }
+
+    return { rowCount: 3, rows: [] };
+  });
+
+  return { pool: { query } as unknown as pg.Pool, query };
+}
+
+describe("waitlistFixtureOf", () => {
+  it("runs the default fixture when the variable is unset or empty", () => {
+    // arrange
+    const unset = undefined;
+
+    // act
+    const names = [waitlistFixtureOf(unset), waitlistFixtureOf("")];
+
+    // assert
+    expect(names).toEqual(["default", "default"]);
+  });
+
+  it.each(["reduced-entry", "closed"])("accepts %s", (name) => {
+    // arrange
+    // act
+    const fixture = waitlistFixtureOf(name);
+
+    // assert
+    expect(fixture).toBe(name);
+  });
+
+  it("refuses a fixture it does not know, naming the choices", () => {
+    // arrange
+    // act
+    const choose = () => waitlistFixtureOf("archived");
+
+    // assert
+    expect(choose).toThrow(ParityFailure);
+    expect(choose).toThrow(/default, reduced-entry, closed/);
+  });
+});
+
+describe("WaitlistFixture", () => {
+  describe("confirmReducedEntry", () => {
+    it("fails when every reduced-price spot is already taken", async () => {
+      // arrange
+      const { pool } = poolWithFreeSpots(0, WAITLIST_REDUCED_PRICING_CAP);
+
+      // act
+      const hold = new WaitlistFixture(pool).confirmReducedEntry("a@evoa.fit");
+
+      // assert
+      await expect(hold).rejects.toThrow(/No reduced-price spot is free/);
+    });
+  });
+
+  describe("closeReducedPricing", () => {
+    const emails = Array.from(
+      { length: WAITLIST_REDUCED_PRICING_CAP },
+      (_, index) => `closed-${index}@evoa.fit`,
+    );
+
+    it("signs up every email while spots are free and reports the ones it created", async () => {
+      // arrange
+      const { pool } = poolWithFreeSpots(
+        WAITLIST_REDUCED_PRICING_CAP,
+        WAITLIST_REDUCED_PRICING_CAP,
+      );
+
+      // act
+      const created = await new WaitlistFixture(pool).closeReducedPricing(
+        emails,
+      );
+
+      // assert
+      expect(created).toEqual(emails);
+    });
+
+    it("passes when earlier entries already hold some spots", async () => {
+      // arrange
+      const { pool } = poolWithFreeSpots(7, WAITLIST_REDUCED_PRICING_CAP);
+
+      // act
+      const created = await new WaitlistFixture(pool).closeReducedPricing(
+        emails,
+      );
+
+      // assert
+      expect(created).toHaveLength(7);
+    });
+
+    it("fails when the spots are still open afterwards", async () => {
+      // arrange
+      const { pool } = poolWithFreeSpots(
+        WAITLIST_REDUCED_PRICING_CAP,
+        WAITLIST_REDUCED_PRICING_CAP - 1,
+      );
+
+      // act
+      const close = new WaitlistFixture(pool).closeReducedPricing(emails);
+
+      // assert
+      await expect(close).rejects.toThrow(/still open/);
+    });
+  });
+
+  describe("removeEntries", () => {
+    it("reports how many entries it deleted", async () => {
+      // arrange
+      const { pool } = poolWithFreeSpots(0, 0);
+
+      // act
+      const removed = await new WaitlistFixture(pool).removeEntries(["a"]);
+
+      // assert
+      expect(removed).toBe(3);
+    });
+  });
+});
