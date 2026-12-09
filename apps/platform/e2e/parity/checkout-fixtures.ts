@@ -23,6 +23,9 @@ export const NO_CHECKOUT_FIXTURES: CheckoutFixtureRecord = {
   openedAvailability: false,
 };
 
+const FIRST_CALL_HOURS_AGO = 2;
+const HOURS_BETWEEN_CALLS = 2;
+
 type CheckoutFixturesOptions = {
   run: ParityRun<CheckoutFixtureRecord>;
   pool: pg.Pool;
@@ -33,6 +36,7 @@ type CheckoutFixturesOptions = {
 
 export type CheckoutParams = {
   paymentLinkToken: string;
+  waitlistConfirmationToken: string;
   reducedPaymentLinkToken?: string;
 };
 
@@ -55,6 +59,7 @@ export class CheckoutFixtures {
     });
     const paymentLinkToken = await this.issueLinkForNewCall();
     log(`minted a payment link for a regular-price visitor`);
+    const waitlistConfirmationToken = await this.issueConfirmationLink();
 
     if (fixture === "reduced-entry") {
       const reducedPaymentLinkToken = await this.issueLinkForNewCall((email) =>
@@ -62,12 +67,16 @@ export class CheckoutFixtures {
       );
       log("minted a payment link for a visitor holding a reduced-price spot");
 
-      return { paymentLinkToken, reducedPaymentLinkToken };
+      return {
+        paymentLinkToken,
+        reducedPaymentLinkToken,
+        waitlistConfirmationToken,
+      };
     }
 
     if (fixture === "closed") await this.closeReducedPricing();
 
-    return { paymentLinkToken };
+    return { paymentLinkToken, waitlistConfirmationToken };
   }
 
   private async issueLinkForNewCall(
@@ -81,9 +90,20 @@ export class CheckoutFixtures {
       browser,
       baseURL: realUrl,
       email,
+      hoursAgo:
+        FIRST_CALL_HOURS_AGO +
+        HOURS_BETWEEN_CALLS * (run.record.visitorEmails.length - 1),
     });
 
     return this.links.issueFor(callId);
+  }
+
+  private async issueConfirmationLink(): Promise<string> {
+    const { run } = this.options;
+    const email = `parity-${run.record.runId}-confirm@evoa.fit`;
+    run.update({ waitlistEmails: [...run.record.waitlistEmails, email] });
+
+    return this.waitlist.issueConfirmationLink(email);
   }
 
   private async holdReducedSpot(email: string): Promise<void> {

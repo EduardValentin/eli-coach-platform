@@ -1,6 +1,12 @@
+import { randomUUID } from "node:crypto";
+
 import type pg from "pg";
 
-import { WAITLIST_REDUCED_PRICING_CAP } from "~/bounded-contexts/sales/waitlist/domain/waitlist";
+import {
+  ConfirmationLink,
+  WAITLIST_REDUCED_PRICING_CAP,
+} from "~/bounded-contexts/sales/waitlist/domain/waitlist";
+import { createTokenGeneratorAdapter } from "~/shared/tokens/create-token-generator-adapter.server";
 
 import { ParityFailure } from "./parity-run";
 
@@ -23,14 +29,28 @@ const INSERT_CONFIRMED_REDUCED_ENTRY = `
     privacy_policy_version, marketing_consent_version, marketing_consented_at,
     updated_at, confirmed_at
   )
-  select $1, $2, $3, 'reduced', slot, $5, $5, now(), now(), now()
+  select $1::varchar, $2::varchar, $3::varchar, 'reduced', slot, $5::varchar,
+    $5::varchar, now(), now(), now()
   from generate_series(1, $4::int) as slot
   where not exists (
     select 1 from app.waitlist_entries
-    where offer_slug = $2 and reduced_slot = slot
+    where offer_slug = $2::varchar and reduced_slot = slot
   )
   order by slot
   limit 1
+`;
+const INSERT_UNCONFIRMED_ENTRY = `
+  insert into app.waitlist_entries (
+    email, offer_slug, offer_plan, pricing_eligibility, reduced_slot,
+    privacy_policy_version, marketing_consent_version, marketing_consented_at,
+    updated_at, confirmed_at
+  ) values ($1, $2, $3, 'regular', null, $4, $4, now(), now(), null)
+  returning id
+`;
+const INSERT_CONFIRMATION_LINK = `
+  insert into app.waitlist_confirmation_links (
+    id, entry_id, token_sha256, state, created_at, expires_at
+  ) values ($1, $2, $3, $4, $5, $6)
 `;
 const COUNT_REDUCED_ENTRIES = `
   select count(*)::int as taken from app.waitlist_entries
@@ -91,6 +111,38 @@ export class WaitlistFixture {
     }
 
     return created;
+  }
+
+  // The link of the emailed confirmation, for an entry that takes no spot
+  // until it is confirmed.
+  async issueConfirmationLink(email: string): Promise<string> {
+    const { rows } = await this.pool.query<{ id: number }>(
+      INSERT_UNCONFIRMED_ENTRY,
+      [email, this.campaignSlug, this.offerPlan, FIXTURE_CONSENT_VERSION],
+    );
+    const entryId = rows[0]?.id;
+
+    if (entryId === undefined) {
+      throw new ParityFailure(`No waitlist entry was created for ${email}.`);
+    }
+
+    const { rawToken, sha256 } = createTokenGeneratorAdapter().create();
+    const link = ConfirmationLink.issued({
+      at: new Date(),
+      entryId,
+      id: randomUUID(),
+      tokenSha256: sha256,
+    });
+    await this.pool.query(INSERT_CONFIRMATION_LINK, [
+      link.id,
+      link.entryId,
+      link.tokenSha256,
+      link.state,
+      link.createdAt,
+      link.expiresAt,
+    ]);
+
+    return rawToken;
   }
 
   async removeEntries(emails: readonly string[]): Promise<number> {

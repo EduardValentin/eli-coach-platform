@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type pg from "pg";
 
+import { createTokenHasherAdapter } from "~/shared/tokens/create-token-hasher-adapter.server";
 import { WAITLIST_REDUCED_PRICING_CAP } from "~/bounded-contexts/sales/waitlist/domain/waitlist";
 
 import { ParityFailure } from "./parity-run";
@@ -115,6 +116,27 @@ describe("WaitlistFixture", () => {
 
       // assert
       await expect(close).rejects.toThrow(/still open/);
+    });
+  });
+
+  describe("issueConfirmationLink", () => {
+    it("stores the hash the application computes for the token it hands out", async () => {
+      // arrange
+      const query = vi
+        .fn()
+        .mockResolvedValueOnce({ rows: [{ id: 5 }] })
+        .mockResolvedValueOnce({ rowCount: 1, rows: [] });
+      const pool = { query } as unknown as pg.Pool;
+
+      // act
+      const token = await new WaitlistFixture(pool).issueConfirmationLink(
+        "a@evoa.fit",
+      );
+
+      // assert
+      const [, values] = query.mock.calls[1] as [string, unknown[]];
+      expect(values[1]).toBe(5);
+      expect(values[2]).toBe(createTokenHasherAdapter().sha256(token));
     });
   });
 
