@@ -106,7 +106,8 @@ describe("waitlist API integration", () => {
   it.each(["/select-bundle", "/checkout/complete", "/store/checkout/complete"])(
     "shows the not-found page for %s",
     async (path) => {
-      // arrange, act
+      // arrange
+      // act
       const response = await suite.request(new Request(suite.url(path)));
       // assert
       expect(response.status).toBe(404);
@@ -115,7 +116,8 @@ describe("waitlist API integration", () => {
   );
 
   it("renders the spots left on the home page", async () => {
-    // arrange, act
+    // arrange
+    // act
     const response = await requestHomePage();
 
     // assert
@@ -145,7 +147,8 @@ describe("waitlist API integration", () => {
   });
 
   it("renders normal mode for a browser override", async () => {
-    // arrange, act
+    // arrange
+    // act
     const response = await suite.request(
       new Request(suite.url("/?ff.WAITLIST_MODE=false")),
     );
@@ -213,7 +216,8 @@ describe("waitlist API integration", () => {
   });
 
   it("persists a normalized unconfirmed signup with its consent evidence after a generic success response", async () => {
-    // arrange, act
+    // arrange
+    // act
     const response = await requestJoin("  ELI@Example.COM  ");
 
     // assert
@@ -240,7 +244,8 @@ describe("waitlist API integration", () => {
   });
 
   it("registers a subaddressed email on a test runtime exactly as a main address", async () => {
-    // arrange, act
+    // arrange
+    // act
     const response = await requestJoin("Eli+Launch@Example.com");
 
     // assert
@@ -328,7 +333,8 @@ describe("waitlist API integration", () => {
   });
 
   it("rejects a token minted for another form", async () => {
-    // arrange, act
+    // arrange
+    // act
     const response = await requestJoin(
       "eli@example.com",
       turnstileTokenForAction("store_acquisition"),
@@ -372,7 +378,8 @@ describe("waitlist API integration", () => {
   });
 
   it("rejects invalid emails before persistence", async () => {
-    // arrange, act
+    // arrange
+    // act
     const response = await requestJoin("not-an-email");
 
     // assert
@@ -390,7 +397,8 @@ describe("waitlist API integration", () => {
   });
 
   it("rejects missing bot verification before persistence", async () => {
-    // arrange, act
+    // arrange
+    // act
     const response = await requestJoin("eli@example.com", "");
 
     // assert
@@ -675,7 +683,8 @@ describe("waitlist API integration", () => {
   ])(
     "answers invalid on the %s route for a made-up token",
     async (_route, path) => {
-      // arrange, act
+      // arrange
+      // act
       const response = await requestTokenRoute(path, "made-up-token");
 
       // assert
@@ -892,7 +901,8 @@ describe("waitlist API integration", () => {
   });
 
   it("rejects a reduced price entry without a slot", async () => {
-    // arrange, act
+    // arrange
+    // act
     const write = insertEntryDirectly({
       email: "slotless@example.com",
       pricing: "reduced",

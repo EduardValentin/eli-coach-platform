@@ -79,7 +79,8 @@ describe("ConfirmationLink usability", () => {
 
 describe("ConfirmationLink sending limits", () => {
   it("allows the first email of an entry", () => {
-    // arrange, act
+    // arrange
+    // act
     const allowed = ConfirmationLink.allowsAnotherEmail([], SENT_AT);
 
     // assert

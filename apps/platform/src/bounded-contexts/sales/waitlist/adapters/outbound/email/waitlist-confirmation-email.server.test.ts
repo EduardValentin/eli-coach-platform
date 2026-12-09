@@ -21,7 +21,8 @@ function confirmationEmail(reducedPricing: WaitlistReducedPricing) {
 
 describe("createWaitlistConfirmationEmailContent", () => {
   it("asks the visitor to confirm her email in the subject", () => {
-    // arrange, act
+    // arrange
+    // act
     const content = confirmationEmail("offered");
 
     // assert
@@ -31,7 +32,8 @@ describe("createWaitlistConfirmationEmailContent", () => {
   it.each(["html", "text"] as const)(
     "links the %s version to the confirmation page as a button and a plain link",
     (version) => {
-      // arrange, act
+      // arrange
+      // act
       const content = confirmationEmail("offered")[version];
 
       // assert
@@ -45,7 +47,8 @@ describe("createWaitlistConfirmationEmailContent", () => {
   it.each(["html", "text"] as const)(
     "says in the %s version that the link works for 30 days",
     (version) => {
-      // arrange, act
+      // arrange
+      // act
       const content = confirmationEmail("not-offered")[version];
 
       // assert
@@ -56,7 +59,8 @@ describe("createWaitlistConfirmationEmailContent", () => {
   it.each(["html", "text"] as const)(
     "mentions reduced pricing in the %s version when a spot was free at sending",
     (version) => {
-      // arrange, act
+      // arrange
+      // act
       const content = confirmationEmail("offered")[version];
 
       // assert
@@ -67,7 +71,8 @@ describe("createWaitlistConfirmationEmailContent", () => {
   it.each(["html", "text"] as const)(
     "leaves reduced pricing out of the %s version when no spot was free at sending",
     (version) => {
-      // arrange, act
+      // arrange
+      // act
       const content = confirmationEmail("not-offered")[version];
 
       // assert
@@ -78,7 +83,8 @@ describe("createWaitlistConfirmationEmailContent", () => {
   it.each<WaitlistReducedPricing>(["offered", "not-offered"])(
     "names no number of spots when reduced pricing is %s",
     (reducedPricing) => {
-      // arrange, act
+      // arrange
+      // act
       const content = confirmationEmail(reducedPricing);
 
       // assert
@@ -88,7 +94,8 @@ describe("createWaitlistConfirmationEmailContent", () => {
   );
 
   it("tells someone who did not sign up that ignoring the email changes nothing", () => {
-    // arrange, act
+    // arrange
+    // act
     const content = confirmationEmail("offered");
 
     // assert
