@@ -69,6 +69,9 @@ import { PhotoView } from "./photo-view";
 import { PortalRequests } from "./portal-requests";
 import { PrivacyPolicyPage } from "./privacy-policy-page";
 import { ProgramBuilderPage } from "./program-builder-page";
+import { ProgramRecords } from "./program-records";
+import { ProgramRequests } from "./program-requests";
+import { ProgramSeed } from "./program-seed";
 import { ProgramSetupPage } from "./program-setup-page";
 import { RecipeBuilderPage } from "./recipe-builder-page";
 import { RecipeRequests } from "./recipe-requests";
@@ -192,6 +195,8 @@ type PlatformFixtures = {
   sessionCard: SessionCard;
   libraryPanel: LibraryPanel;
   coachProgramPage: CoachProgramPage;
+  programRequests: ProgramRequests;
+  programSeed: ProgramSeed;
   invitationPage: InvitationPage;
   liveRegions: LiveRegions;
   coachCheckIns: CoachCheckInsPage;
@@ -700,6 +705,20 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
 
   coachProgramPage: async ({ page }, use) => {
     await use(new CoachProgramPage(page));
+  },
+
+  programRequests: async ({ page }, use) => {
+    await use(new ProgramRequests(page.request));
+  },
+
+  programSeed: async ({ databasePool, page, wallClock }, use) => {
+    await use(
+      new ProgramSeed({
+        requests: new ProgramRequests(page.request),
+        records: new ProgramRecords(databasePool),
+        wallClock,
+      }),
+    );
   },
 
   invitationPage: async ({ page }, use) => {

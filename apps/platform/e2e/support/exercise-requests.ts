@@ -133,6 +133,26 @@ export class ExerciseRequests {
     );
   }
 
+  async archiveAccepted(exerciseId: string): Promise<void> {
+    const answer = await this.archive(exerciseId);
+
+    if (answer.status !== SAVED) {
+      throw new Error(
+        `Archiving ${exerciseId} answered ${answer.status}: ${JSON.stringify(answer.body)}.`,
+      );
+    }
+  }
+
+  async restoreAccepted(exerciseId: string): Promise<void> {
+    const answer = await this.restore(exerciseId);
+
+    if (answer.status !== SAVED) {
+      throw new Error(
+        `Restoring ${exerciseId} answered ${answer.status}: ${JSON.stringify(answer.body)}.`,
+      );
+    }
+  }
+
   async remove(exerciseId: string): Promise<ApiAnswer> {
     return answerOf(
       await this.request.delete(`${EXERCISES_PATH}/${exerciseId}`),

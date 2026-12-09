@@ -270,18 +270,12 @@ test(
   async ({
     appUrl,
     browser,
-    coachClient,
-    coachProgramPage,
     exerciseRequests,
-    libraryPanel,
     page,
-    programBuilder,
-    programSetup,
+    programSeed,
     provisionCoach,
     provisionSubmittedClient,
-    sessionCard,
     signInAsCoach,
-    wallClock,
   }) => {
     test.setTimeout(JOURNEY_TIMEOUT_MS);
     // arrange
@@ -293,23 +287,9 @@ test(
       ...SESSION_LIBRARY,
       ...WARM_UP_LIBRARY,
     ]);
-    await coachClient.open(client.clientId);
-    await coachClient.buildProgram();
-    await programSetup.create();
-    await programBuilder.expectOpenFor(client.fullName, client.clientId);
-    await setTallDesktopViewport(page);
-    await programBuilder.openBlockFromSections(1, "Foundation");
-    await giveEverySessionOfFirstBlockAnExercise({
-      libraryPanel,
-      programBuilder,
-      sessionCard,
-    });
-    await turnCardioDaysIntoRestDays(programBuilder);
-    await programBuilder.openPublishDialog();
-    const publishingFrom = wallClock.read().getTime();
-    await programBuilder.publish("Publish anyway");
-    await coachProgramPage.expectOpenFor(client.clientId);
-    const publishedBy = wallClock.read().getTime();
+    const { publishingFrom, publishedBy } = await programSeed.publishedFor(
+      client.clientId,
+    );
 
     for (const timeZone of [FAR_EAST, FAR_WEST]) {
       // act
@@ -353,15 +333,11 @@ test(
     coachClient,
     coachProgramPage,
     exerciseRequests,
-    libraryPanel,
     page,
-    programBuilder,
-    programSetup,
+    programSeed,
     provisionCoach,
     provisionSubmittedClient,
-    sessionCard,
     signInAsCoach,
-    wallClock,
   }) => {
     test.setTimeout(JOURNEY_TIMEOUT_MS);
     // arrange
@@ -373,23 +349,11 @@ test(
       ...SESSION_LIBRARY,
       ...WARM_UP_LIBRARY,
     ]);
-    await coachClient.open(client.clientId);
-    await coachClient.buildProgram();
-    await programSetup.create();
-    await programBuilder.expectOpenFor(client.fullName, client.clientId);
+    const { publishingFrom, publishedBy } = await programSeed.publishedFor(
+      client.clientId,
+    );
     await setTallDesktopViewport(page);
-    await programBuilder.openBlockFromSections(1, "Foundation");
-    await giveEverySessionOfFirstBlockAnExercise({
-      libraryPanel,
-      programBuilder,
-      sessionCard,
-    });
-    await turnCardioDaysIntoRestDays(programBuilder);
-    await programBuilder.openPublishDialog();
-    const publishingFrom = wallClock.read().getTime();
-    await programBuilder.publish("Publish anyway");
-    await coachProgramPage.expectOpenFor(client.clientId);
-    const publishedBy = wallClock.read().getTime();
+    await coachProgramPage.open(client.clientId);
 
     // assert
     await coachProgramPage.expectWeekShown(1, WEEKS_IN_PLAN);
@@ -455,9 +419,7 @@ test(
     await coachProgramPage.openExerciseDetail(lift);
     const liftId = await coachProgramPage.libraryIdOfOpenExercise();
     await coachProgramPage.closeExerciseDetail();
-    expect(await exerciseRequests.archive(liftId)).toMatchObject({
-      status: 200,
-    });
+    await exerciseRequests.archiveAccepted(liftId);
     await page.reload();
 
     // assert
@@ -472,9 +434,7 @@ test(
 
     // act
     await coachProgramPage.closeExerciseDetail();
-    expect(await exerciseRequests.restore(liftId)).toMatchObject({
-      status: 200,
-    });
+    await exerciseRequests.restoreAccepted(liftId);
     await page.reload();
 
     // assert
@@ -489,8 +449,6 @@ test(
 
     // act
     await coachProgramPage.closeExerciseDetail();
-
-    // act
     const viewer = await viewFrom(page, {
       browser,
       appUrl,
@@ -526,6 +484,7 @@ test(
     await coachProgramPage.expectOpenFor(client.clientId);
 
     // act
+    // Going offline next: nothing on screen says the week's data is loaded.
     await page.reload({ waitUntil: "networkidle" });
     await page.context().setOffline(true);
     await coachProgramPage.chooseNextWeek(4, WEEKS_IN_PLAN);

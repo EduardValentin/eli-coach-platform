@@ -20,15 +20,13 @@ import {
 import type { ProgramContent } from "~/bounded-contexts/programs/training-programs/domain/program";
 import {
   programBuilderPath,
-  programDraftSavePath,
-  programPublicationPath,
   programSetupPath,
 } from "~/bounded-contexts/programs/training-programs/public/paths";
 import type pg from "pg";
 
 import { AccountPortal } from "../support/account-portal";
 import { clerkActivityOf } from "../support/clerk-cookie-writes";
-import { answerOf, type ApiAnswer } from "../support/api-answers";
+import type { ApiAnswer } from "../support/api-answers";
 import {
   createdEmailRegistry,
   recordCreatedEmail,
@@ -39,6 +37,8 @@ import {
   ExerciseRequests,
   type ExerciseFields,
 } from "../support/exercise-requests";
+import { ProgramRecords } from "../support/program-records";
+import { ProgramRequests } from "../support/program-requests";
 import {
   ExerciseVideoSamples,
   type SampleVideo,
@@ -122,12 +122,6 @@ const END_COACHING = `
   update app.coaching_subscriptions
   set status = 'ended', cancelled_at = now(), access_ends_at = now()
   where client_id = $1
-`;
-const DRAFT_UPDATED_AT = `
-  select version.updated_at as "updatedAt"
-  from app.program_versions version
-  join app.programs program on program.id = version.program_id
-  where program.client_id = $1 and version.status = 'draft'
 `;
 
 // The prototype's demo client: the reading seed fills rows from her equipment,
@@ -628,17 +622,7 @@ class ParityClients {
   }
 
   async draftUpdatedAt(clientId: string): Promise<string> {
-    const { rows } = await this.pool.query<{ updatedAt: Date }>(
-      DRAFT_UPDATED_AT,
-      [clientId],
-    );
-    const [draft] = rows;
-
-    if (!draft) {
-      throw new SetupFailure(`Client ${clientId} has no program draft.`);
-    }
-
-    return draft.updatedAt.toISOString();
+    return (await new ProgramRecords(this.pool).draftOf(clientId)).updatedAt;
   }
 }
 
@@ -659,19 +643,16 @@ async function saveSeedDraft(
 ): Promise<string> {
   const content = withLibraryIds(draft.seed.content, draft.library);
   const updatedAt = await clients.draftUpdatedAt(clientId);
+  const programs = new ProgramRequests(session.requests);
   const saved = requireSaved(
     "Saving the seeded draft",
-    await session.answered(async () =>
-      answerOf(
-        await session.requests.put(programDraftSavePath(clientId), {
-          data: {
-            content,
-            level: draft.seed.level,
-            language: draft.seed.language,
-            updatedAt,
-          },
-        }),
-      ),
+    await session.answered(() =>
+      programs.saveDraft(clientId, {
+        content,
+        level: draft.seed.level,
+        language: draft.seed.language,
+        updatedAt,
+      }),
     ),
   ) as { updatedAt: string };
 
@@ -684,18 +665,15 @@ async function publishSeedDraft(
   draft: { seed: PrototypeSeed; library: SampleLibrary },
 ): Promise<void> {
   const updatedAt = await saveSeedDraft(session, { clients, clientId }, draft);
+  const programs = new ProgramRequests(session.requests);
 
   requireSaved(
     "Publishing the seeded draft",
-    await session.answered(async () =>
-      answerOf(
-        await session.requests.post(programPublicationPath(clientId), {
-          data: {
-            updatedAt,
-            timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-          },
-        }),
-      ),
+    await session.answered(() =>
+      programs.publish(clientId, {
+        updatedAt,
+        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      }),
     ),
   );
 }
