@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { PublicList } from './PublicList';
+import { PublicList, PublicListHeading } from './PublicList';
 
 const ITEMS = [{ text: 'First thing.' }, { text: 'Second thing.' }, { text: 'Third thing.' }];
 
@@ -73,5 +73,20 @@ describe('PublicList', () => {
     const marker = screen.getAllByRole('listitem')[0].querySelector('[data-parity="list-marker-1"]');
 
     expect(marker).toHaveClass('bg-brand-surface', 'text-brand');
+  });
+});
+
+describe('PublicListHeading', () => {
+  it('renders a heading at the level the caller names with its text', () => {
+    render(<PublicListHeading level="h3">What you get</PublicListHeading>);
+
+    expect(screen.getByRole('heading', { level: 3, name: 'What you get' })).toHaveClass(
+      'text-xl',
+      'md:text-2xl',
+      'font-serif',
+      'font-medium',
+      'text-foreground',
+      'mb-4',
+    );
   });
 });

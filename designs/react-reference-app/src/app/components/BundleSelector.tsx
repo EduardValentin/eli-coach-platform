@@ -2,7 +2,7 @@ import { useId, useState, type ReactNode } from 'react';
 import { CheckCircle2, Star, Tag } from 'lucide-react';
 import { motion } from 'motion/react';
 import { buttonVariants } from './ui/button';
-import { PublicList } from './PublicList';
+import { PublicList, PublicListHeading } from './PublicList';
 import { cn } from './ui/utils';
 import { cardVariants } from './ui/card';
 import {
@@ -246,9 +246,7 @@ export function BundleSelector({
         transition={{ delay: 0.3 }}
         className={cn(cardVariants(), 'p-8 md:p-10 mb-10')}
       >
-        <h4 className="text-xl md:text-2xl font-serif font-medium text-foreground mb-4">
-          What's included in every plan
-        </h4>
+        <PublicListHeading level="h4">What's included in every plan</PublicListHeading>
         <PublicList items={BENEFITS.map((text) => ({ text }))} marker="tick" columns="two" />
       </motion.section>
 
