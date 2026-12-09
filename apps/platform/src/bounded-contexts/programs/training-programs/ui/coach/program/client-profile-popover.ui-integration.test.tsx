@@ -82,6 +82,12 @@ function renderTopBar({ shown, clientProfile }: Arrangement) {
           button: createRef(),
         }}
         railToggle={null}
+        review={{
+          refusals: [],
+          warnings: [],
+          blocks: [],
+          onOpenFinding: () => {},
+        }}
         saving={SAVING}
         versionNumber={1}
       />

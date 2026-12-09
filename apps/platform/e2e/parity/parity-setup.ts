@@ -84,6 +84,8 @@ type SeededClients = {
   readingClientId: string;
   intervalsClientId: string;
   noCardioClientId: string;
+  warningsClientId: string;
+  endedCoachingClientId: string;
 };
 
 type ParityUrls = { real: string; prototype: string };
@@ -115,6 +117,11 @@ const DELETE_COACH_EXERCISE_USAGES = `
   )
 `;
 const DELETE_COACH_EXERCISES = `delete from app.exercises where ${OWNED_BY_COACH}`;
+const END_COACHING = `
+  update app.coaching_subscriptions
+  set status = 'ended', cancelled_at = now(), access_ends_at = now()
+  where client_id = $1
+`;
 const DRAFT_UPDATED_AT = `
   select version.updated_at as "updatedAt"
   from app.program_versions version
@@ -131,6 +138,11 @@ const PROTOTYPE_MODULES = {
   exerciseSamples: "src/app/services/exerciseSamples.ts",
   programOnboarding: "src/app/domain/programOnboarding.ts",
 };
+
+// The publish dialog's refused-by-server state answers with a refusal naming
+// the warnings draft's first block, so that draft's block ids are known before
+// the run: the prefix followed by the block's position.
+const WARNINGS_DRAFT_BLOCK_ID_PREFIX = "00000000-0000-4000-8000-";
 
 // The archived reading states are captured in a run of their own, whose setup
 // archives these exercises once the reading draft is published.
@@ -563,6 +575,19 @@ function withLibraryIds(
   };
 }
 
+function withFixedBlockIds(content: ProgramContent): ProgramContent {
+  const fixedIds = content.plan.blocks.map((block, index) => ({
+    seedId: block.id,
+    fixedId: `${WARNINGS_DRAFT_BLOCK_ID_PREFIX}${String(index + 1).padStart(12, "0")}`,
+  }));
+  const text = fixedIds.reduce(
+    (json, { seedId, fixedId }) => json.replaceAll(seedId, fixedId),
+    JSON.stringify(content),
+  );
+
+  return JSON.parse(text) as ProgramContent;
+}
+
 class ParityClients {
   constructor(
     private readonly record: RunRecord,
@@ -590,6 +615,14 @@ class ParityClients {
     return client.clientId;
   }
 
+  async endCoaching(clientId: string): Promise<void> {
+    const { rowCount } = await this.pool.query(END_COACHING, [clientId]);
+
+    if (rowCount !== 1) {
+      throw new SetupFailure(`Client ${clientId} has no subscription to end.`);
+    }
+  }
+
   async draftUpdatedAt(clientId: string): Promise<string> {
     const { rows } = await this.pool.query<{ updatedAt: Date }>(
       DRAFT_UPDATED_AT,
@@ -615,11 +648,11 @@ function requireSaved(label: string, answer: ApiAnswer): unknown {
   return answer.body;
 }
 
-async function publishSeedDraft(
+async function saveSeedDraft(
   session: CoachSession,
   { clients, clientId }: { clients: ParityClients; clientId: string },
   draft: { seed: PrototypeSeed; library: SampleLibrary },
-): Promise<void> {
+): Promise<string> {
   const content = withLibraryIds(draft.seed.content, draft.library);
   const updatedAt = await clients.draftUpdatedAt(clientId);
   const saved = requireSaved(
@@ -638,13 +671,23 @@ async function publishSeedDraft(
     ),
   ) as { updatedAt: string };
 
+  return saved.updatedAt;
+}
+
+async function publishSeedDraft(
+  session: CoachSession,
+  { clients, clientId }: { clients: ParityClients; clientId: string },
+  draft: { seed: PrototypeSeed; library: SampleLibrary },
+): Promise<void> {
+  const updatedAt = await saveSeedDraft(session, { clients, clientId }, draft);
+
   requireSaved(
     "Publishing the seeded draft",
     await session.answered(async () =>
       answerOf(
         await session.requests.post(programPublicationPath(clientId), {
           data: {
-            updatedAt: saved.updatedAt,
+            updatedAt,
             timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
           },
         }),
@@ -686,8 +729,13 @@ async function seed(
       urls.prototype,
       "two-versions",
     );
+    const warningsSeed = await readPrototypeSeed(
+      browser,
+      urls.prototype,
+      "draft",
+    );
     log(
-      `read the prototype's draft-reading and two-versions seeds and ${readingSeed.library.length} sample exercises`,
+      `read the prototype's draft-reading, two-versions and draft seeds and ${readingSeed.library.length} sample exercises`,
     );
     const coach = await provisionCoach(record, { clerk, pool });
     const session = await CoachSession.signIn(browser, {
@@ -713,7 +761,26 @@ async function seed(
     await session.createProgramFromPrefilledSetup(readingClientId);
     const intervalsClientId = await clients.provisionApprovedDemoClient();
     await session.createProgramFromPrefilledSetup(intervalsClientId);
-    log("created the three clients' programs from the prefilled setup");
+    const warningsClientId = await clients.provisionApprovedDemoClient();
+    await session.createProgramFromPrefilledSetup(warningsClientId);
+    const endedCoachingClientId = await clients.provisionApprovedDemoClient();
+    await session.createProgramFromPrefilledSetup(endedCoachingClientId);
+    await clients.endCoaching(endedCoachingClientId);
+    log("created the five clients' programs from the prefilled setup");
+    await saveSeedDraft(
+      session,
+      { clients, clientId: warningsClientId },
+      {
+        seed: {
+          ...warningsSeed,
+          content: withFixedBlockIds(warningsSeed.content),
+        },
+        library,
+      },
+    );
+    log(
+      "saved the warnings client's draft from the draft seed with fixed block ids, which nothing refuses",
+    );
     await publishSeedDraft(
       session,
       { clients, clientId: readingClientId },
@@ -736,6 +803,8 @@ async function seed(
       readingClientId,
       intervalsClientId,
       noCardioClientId,
+      warningsClientId,
+      endedCoachingClientId,
     };
   } finally {
     await browser.close();

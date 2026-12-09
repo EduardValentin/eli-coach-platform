@@ -7659,7 +7659,7 @@
         "click": "role=combobox[name=\"Level\"]"
       },
       {
-        "click": "role=option[name=\"Advanced\"]"
+        "click": "role=option[name=\"Intermediate\"]"
       },
       {
         "waitFor": "role=alert >> text=Try again now"
@@ -7673,13 +7673,20 @@
     ],
     "real": [
       {
+        "route": {
+          "url": "**/api/coach/clients/*/program/draft",
+          "status": 500,
+          "body": "Unexpected Server Error"
+        }
+      },
+      {
         "click": "role=heading[level=1]"
       },
       {
         "click": "role=combobox[name=\"Level\"]"
       },
       {
-        "click": "role=option[name=\"Advanced\"]"
+        "click": "role=option[name=\"Intermediate\"]"
       },
       {
         "waitFor": "role=alert >> text=Try again now"
@@ -7716,6 +7723,9 @@
         "click": "[data-parity-root=\"EditorTopBar\"] >> role=button[name=\"Publish\"]"
       },
       {
+        "wait": 1000
+      },
+      {
         "click": "role=dialog[name=\"Publish version 1\"] >> role=button[name=/^Publish/]"
       },
       {
@@ -7727,10 +7737,20 @@
     ],
     "real": [
       {
+        "route": {
+          "url": "**/api/coach/clients/*/program/publication.data",
+          "status": 500,
+          "body": "Unexpected Server Error"
+        }
+      },
+      {
         "click": "role=heading[level=1]"
       },
       {
         "click": "[data-parity-root=\"EditorTopBar\"] >> role=button[name=\"Publish\"]"
+      },
+      {
+        "wait": 1000
       },
       {
         "click": "role=dialog[name=\"Publish version 1\"] >> role=button[name=/^Publish/]"
@@ -7745,6 +7765,9 @@
   },
   "publish-dialog-refused-by-server": {
     "prototype": [
+      {
+        "clock": "2026-12-09T12:00:00Z"
+      },
       {
         "click": "role=heading[level=1]"
       },
@@ -7767,6 +7790,9 @@
         "click": "[data-parity-root=\"EditorTopBar\"] >> role=button[name=\"Publish\"]"
       },
       {
+        "wait": 1000
+      },
+      {
         "click": "role=dialog[name=\"Publish version 1\"] >> role=button[name=/^Publish/]"
       },
       {
@@ -7778,10 +7804,20 @@
     ],
     "real": [
       {
+        "route": {
+          "url": "**/api/coach/clients/*/program/publication.data",
+          "status": 200,
+          "body": "[{\"_1\":2},\"data\",{\"_3\":4,\"_5\":6},\"error\",\"refused\",\"refusals\",[7,8],{\"_9\":10,\"_11\":12},{\"_9\":13,\"_14\":15},\"code\",\"empty-cardio-day\",\"blockId\",\"00000000-0000-4000-8000-000000000001\",\"start-date-not-reached\",\"opensAt\",\"2026-12-10T12:00:00.000Z\"]"
+        }
+      },
+      {
         "click": "role=heading[level=1]"
       },
       {
         "click": "[data-parity-root=\"EditorTopBar\"] >> role=button[name=\"Publish\"]"
+      },
+      {
+        "wait": 1000
       },
       {
         "click": "role=dialog[name=\"Publish version 1\"] >> role=button[name=/^Publish/]"
@@ -7966,6 +8002,13 @@
       }
     ],
     "real": [
+      {
+        "route": {
+          "url": "**/api/coach/clients/*/program/publication.data",
+          "status": 200,
+          "body": "[{\"_1\":2},\"data\",{\"_3\":4},\"error\",\"changed-elsewhere\"]"
+        }
+      },
       {
         "click": "role=heading[level=1]"
       },
@@ -8571,5 +8614,78 @@
         "use": "cardio-session-open"
       }
     ]
-  }
+  },
+  "builder-review-open": [
+    {
+      "use": "builder-opened"
+    },
+    {
+      "click": "[data-parity-root=\"EditorTopBar\"] >> role=button[name=/worth a look|to fix before publishing|in the draft/]"
+    },
+    {
+      "wait": 1000
+    }
+  ],
+  "draft-warnings-count": [
+    {
+      "click": "role=heading[level=1]"
+    }
+  ],
+  "draft-review-warnings": [
+    {
+      "use": "draft-warnings-count"
+    },
+    {
+      "click": "[data-parity-root=\"EditorTopBar\"] >> role=button[name=/worth a look|to fix before publishing|in the draft/]"
+    },
+    {
+      "wait": 1000
+    }
+  ],
+  "draft-review-refusal-and-warnings": [
+    {
+      "use": "builder-draft-saves-answered"
+    },
+    {
+      "use": "draft-warnings-count"
+    },
+    {
+      "click": "role=button[name=/^Open block 1, /]"
+    },
+    {
+      "click": "role=combobox[name=\"Block type\"]"
+    },
+    {
+      "click": "role=option[name=\"Deload\"]"
+    },
+    {
+      "click": "[data-parity-root=\"EditorTopBar\"] >> role=button[name=/worth a look|to fix before publishing|in the draft/]"
+    },
+    {
+      "wait": 1000
+    }
+  ],
+  "draft-review-plain-text-warning": [
+    {
+      "use": "builder-draft-saves-answered"
+    },
+    {
+      "use": "draft-warnings-count"
+    },
+    {
+      "click": "role=button[name=/^Open block 2, /]"
+    },
+    {
+      "click": "role=combobox[name=\"Block type\"]"
+    },
+    {
+      "click": "role=option[name=\"Strength\"]"
+    },
+    {
+      "click": "[data-parity-root=\"EditorTopBar\"] >> role=button[name=/worth a look|to fix before publishing|in the draft/]"
+    },
+    {
+      "wait": 1000
+    }
+  ]
 }

@@ -20,6 +20,10 @@ const SESSIONS_WITHOUT_EXERCISES =
 const EMPTY_CARDIO_DAY =
   "Foundation block 1 has an empty cardio day before the next check-in form";
 const FIRST_BLOCK = "Block 1 · Foundation";
+const SECOND_BLOCK = "Block 2 · Hypertrophy";
+/** Block 2's default moderate cardio falls on the Saturday after a session day, so every filled default draft carries this. */
+const HARD_DAYS_WARNING =
+  "Two hard days in a row without rest or easy cardio (Fri and Sat)";
 
 const FIRST_BLOCK_SESSIONS = [
   { name: "Full Body A", mainLift: "Back squat" },
@@ -161,7 +165,22 @@ test(
     await programBuilder.expectOpenFor(client.fullName, client.clientId);
     await setTallDesktopViewport(page);
 
+    // assert
+    await programBuilder.expectDraftCount(
+      "2 problems to fix before publishing",
+    );
+
     // act
+    await programBuilder.openDraftReview("2 problems to fix before publishing");
+
+    // assert
+    await programBuilder.expectDraftReviewRefusals([
+      SESSIONS_WITHOUT_EXERCISES,
+      EMPTY_CARDIO_DAY,
+    ]);
+
+    // act
+    await page.keyboard.press("Escape");
     await programBuilder.openPublishDialog();
 
     // assert
@@ -188,13 +207,30 @@ test(
     // act
     await programBuilder.followPublishRefusal(EMPTY_CARDIO_DAY, FIRST_BLOCK);
     await turnCardioDaysIntoRestDays(programBuilder);
+    await programBuilder.openBlockFromSections(1, "Foundation");
+
+    // assert
+    await programBuilder.expectDraftCount("1 thing worth a look");
+
+    // act
+    await programBuilder.openDraftReview("1 thing worth a look");
+
+    // assert
+    await programBuilder.expectDraftReviewWarnings([HARD_DAYS_WARNING]);
+
+    // act
+    await programBuilder.followDraftReviewWarning(
+      HARD_DAYS_WARNING,
+      SECOND_BLOCK,
+    );
     await programBuilder.openPublishDialog();
 
     // assert
-    await programBuilder.expectNothingRefusingPublish();
+    await programBuilder.expectPublishWarnings([HARD_DAYS_WARNING]);
+    await programBuilder.expectNothingRefusingPublish("Publish anyway");
 
     // act
-    await programBuilder.publish();
+    await programBuilder.publish("Publish anyway");
 
     // assert
     await programPage.expectPublishedToast(1);
@@ -271,7 +307,7 @@ test(
     await turnCardioDaysIntoRestDays(programBuilder);
     await programBuilder.openPublishDialog();
     const publishingFrom = wallClock.read().getTime();
-    await programBuilder.publish();
+    await programBuilder.publish("Publish anyway");
     await programPage.expectOpenFor(client.clientId);
     const publishedBy = wallClock.read().getTime();
 
@@ -352,7 +388,7 @@ test(
     await turnCardioDaysIntoRestDays(programBuilder);
     await programBuilder.openPublishDialog();
     const publishingFrom = wallClock.read().getTime();
-    await programBuilder.publish();
+    await programBuilder.publish("Publish anyway");
     await programPage.expectOpenFor(client.clientId);
     const publishedBy = wallClock.read().getTime();
 

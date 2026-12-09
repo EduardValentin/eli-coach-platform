@@ -153,7 +153,7 @@ test(
     // act
     await programBuilder.open(client.clientId);
     await programBuilder.openPublishDialog();
-    await programBuilder.publish();
+    await programBuilder.publish("Publish anyway");
 
     // assert
     await programPage.expectOpenFor(client.clientId);

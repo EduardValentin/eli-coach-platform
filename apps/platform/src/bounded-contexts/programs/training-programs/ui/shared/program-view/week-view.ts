@@ -18,6 +18,8 @@ import { longDayMonthText } from "./calendar-days";
 import type { PlacedTexts } from "./program-text-placement";
 import type { ProgramReading } from "./program-reading";
 
+export { weekdayAbbreviation } from "~/bounded-contexts/programs/training-programs/public/program-editing";
+
 export type DayPlan =
   | { kind: "session"; session: WeekSession; minutes: number }
   | { kind: "cardio"; cardio: CardioSession }
@@ -244,8 +246,4 @@ export function dayLengthOf(plan: DayPlan): DayLength | null {
   const minutes = `${CardioTiming.sessionMinutes(plan.cardio)} min`;
 
   return { shown: minutes, spoken: minutes };
-}
-
-export function weekdayAbbreviation(weekday: Weekday): string {
-  return WEEKDAY_LABELS[weekday].slice(0, 3);
 }

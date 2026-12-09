@@ -178,6 +178,28 @@ function filledPlan(exerciseId: string) {
   );
 }
 
+/** A filled Foundation block, then a Strength block for a beginner with sessions on two days in a row: warnings, and nothing that refuses. */
+function filledPlanWithWarnings(exerciseId: string) {
+  return plan(
+    planBlock({
+      id: "block-1",
+      type: "foundation",
+      weeks: 3,
+      days: sessionOnTuesday("block-1"),
+      rows: [exerciseRow("row-1", exerciseId, { slot: "A" })],
+    }),
+    planBlock({
+      id: "block-2",
+      type: "strength",
+      weeks: 4,
+      days: {
+        tue: { kind: "session", sessionId: "block-2-a" },
+        wed: { kind: "session", sessionId: "block-2-a" },
+      },
+    }),
+  );
+}
+
 describe("publishing version 1 of a client's program, and discarding its draft", () => {
   beforeAll(async () => {
     process.env.BOOTSTRAP_COACH_AUTH_SUBJECT_ID = COACH_SESSION.subjectId;
@@ -426,6 +448,25 @@ describe("publishing version 1 of a client's program, and discarding its draft",
           publishedAt: rig.now(),
           dayOne: rig.now(),
         },
+      ]);
+    });
+
+    it("publishes a draft that carries warnings and names nothing about them", async () => {
+      // arrange
+      const squat = await library.createAccepted(COACH_SESSION, BACK_SQUAT);
+      const clientId = await clientWithDraft(filledPlanWithWarnings(squat.id));
+
+      // act
+      const response = await publishStoredDraft(clientId);
+
+      // assert
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({
+        status: "published",
+        redirectTo: `${coachClientPage(clientId)}/program`,
+      });
+      expect(await programs.publicationRowsOf(clientId)).toEqual([
+        expect.objectContaining({ number: 1, status: "published" }),
       ]);
     });
 
