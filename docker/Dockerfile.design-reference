@@ -28,21 +28,29 @@ RUN set -eux; \
   apt-get update; \
   DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends --only-upgrade \
     apt \
+    bsdutils \
     libapt-pkg6.0 \
     libzstd1 \
     zlib1g \
     libc-bin \
     libc6 \
+    libblkid1 \
     libcap2 \
     libgnutls30 \
     libpam-modules \
     libpam-modules-bin \
     libpam-runtime \
     libpam0g \
+    libmount1 \
     libpcre2-8-0 \
+    libsmartcols1 \
     libsystemd0 \
     libudev1 \
-    perl-base; \
+    libuuid1 \
+    mount \
+    perl-base \
+    util-linux \
+    util-linux-extra; \
   rm -rf /var/lib/apt/lists/*
 
 RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
