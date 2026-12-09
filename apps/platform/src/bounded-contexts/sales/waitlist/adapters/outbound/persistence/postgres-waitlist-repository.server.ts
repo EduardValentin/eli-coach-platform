@@ -272,21 +272,11 @@ async function allocateAndConfirm(
     entry.campaignSlug,
   );
 
-  if (reducedSlot !== null) {
-    try {
-      await inSavepoint(transaction, (savepoint) =>
-        confirmEntry(savepoint, entry, {
-          pricing: "reduced",
-          reducedSlot,
-        }),
-      );
-
-      return "reduced";
-    } catch (error) {
-      if (!rejectsReducedSlot(error)) {
-        throw error;
-      }
-    }
+  if (
+    reducedSlot !== null &&
+    (await confirmWithReducedSlot(transaction, entry, reducedSlot))
+  ) {
+    return "reduced";
   }
 
   await confirmEntry(transaction, entry, {
@@ -295,6 +285,26 @@ async function allocateAndConfirm(
   });
 
   return "regular";
+}
+
+async function confirmWithReducedSlot(
+  transaction: DatabaseClient,
+  entry: { at: Date; campaignSlug: string; entryId: number },
+  reducedSlot: number,
+): Promise<boolean> {
+  try {
+    await inSavepoint(transaction, (savepoint) =>
+      confirmEntry(savepoint, entry, { pricing: "reduced", reducedSlot }),
+    );
+
+    return true;
+  } catch (error) {
+    if (rejectsReducedSlot(error)) {
+      return false;
+    }
+
+    throw error;
+  }
 }
 
 async function confirmEntry(
