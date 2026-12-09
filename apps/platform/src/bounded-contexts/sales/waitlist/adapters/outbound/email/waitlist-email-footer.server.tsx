@@ -25,7 +25,7 @@ export function createUnsubscribeMailto(privacyEmail: string): string {
   return `mailto:${privacyEmail}?subject=${subject}`;
 }
 
-export function waitlistEmailFooterText(
+export function waitlistEmailClosingText(
   footer: WaitlistEmailFooterProps,
 ): readonly string[] {
   return [

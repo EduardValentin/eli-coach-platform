@@ -18,7 +18,7 @@ describe("FoundConfirmationLink meaning", () => {
     const meaning = FoundConfirmationLink.meaningOf(null, NOW);
 
     // assert
-    expect(meaning).toBe("invalid");
+    expect(meaning).toEqual({ state: "invalid" });
   });
 
   it.each(["replaced", "undelivered"] as const)(
@@ -39,7 +39,7 @@ describe("FoundConfirmationLink meaning", () => {
       const meaning = FoundConfirmationLink.meaningOf(found, NOW);
 
       // assert
-      expect(meaning).toBe("invalid");
+      expect(meaning).toEqual({ state: "invalid" });
     },
   );
 
@@ -57,7 +57,7 @@ describe("FoundConfirmationLink meaning", () => {
     );
 
     // assert
-    expect(meaning).toBe("invalid");
+    expect(meaning).toEqual({ state: "invalid" });
   });
 
   it("means ready for a usable link whose entry is unconfirmed", () => {
@@ -71,7 +71,7 @@ describe("FoundConfirmationLink meaning", () => {
     const meaning = FoundConfirmationLink.meaningOf(found, NOW);
 
     // assert
-    expect(meaning).toBe("ready");
+    expect(meaning).toEqual({ entryId: 7, state: "ready" });
   });
 
   it.each([
@@ -90,7 +90,7 @@ describe("FoundConfirmationLink meaning", () => {
       const meaning = FoundConfirmationLink.meaningOf(found, NOW);
 
       // assert
-      expect(meaning).toBe(expected);
+      expect(meaning).toEqual({ state: expected });
     },
   );
 });

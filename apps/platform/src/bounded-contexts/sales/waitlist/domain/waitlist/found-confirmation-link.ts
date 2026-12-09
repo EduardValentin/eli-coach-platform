@@ -6,9 +6,10 @@ import {
 } from "./waitlist";
 
 export type ConfirmationLinkMeaning =
-  "invalid" | "ready" | WaitlistConfirmedOutcome;
+  | { state: "invalid" | WaitlistConfirmedOutcome }
+  | { state: "ready"; entryId: number };
 
-export type LinkedEntryConfirmation =
+type LinkedEntryConfirmation =
   | { status: "unconfirmed" }
   | { status: "confirmed"; pricing: WaitlistSignupPricing };
 
@@ -37,13 +38,13 @@ export class FoundConfirmationLink {
     now: Date,
   ): ConfirmationLinkMeaning {
     if (found === null || !found.link.isUsable(now)) {
-      return "invalid";
+      return { state: "invalid" };
     }
 
     if (found.entry.status === "unconfirmed") {
-      return "ready";
+      return { entryId: found.link.entryId, state: "ready" };
     }
 
-    return Waitlist.confirmedOutcomeOf(found.entry.pricing);
+    return { state: Waitlist.confirmedOutcomeOf(found.entry.pricing) };
   }
 }

@@ -1,13 +1,11 @@
 import type { ClockPort } from "./clock-port";
 import type { ConfirmationLinkTokenHasherPort } from "./confirmation-link-token-hasher-port";
 import type { ConfirmationLinkLookupPort } from "./confirmation-link-lookup-port";
-import {
-  FoundConfirmationLink,
-  type ConfirmationLinkMeaning,
-} from "./found-confirmation-link";
+import { FoundConfirmationLink } from "./found-confirmation-link";
+import type { WaitlistConfirmedOutcome } from "./waitlist";
 
 export type ConfirmationLinkResolution = {
-  state: ConfirmationLinkMeaning;
+  state: "invalid" | "ready" | WaitlistConfirmedOutcome;
 };
 
 type ResolveConfirmationLinkUseCaseOptions = {
@@ -27,11 +25,11 @@ export class ResolveConfirmationLinkUseCase {
         this.options.confirmationLinkTokenHasherPort.sha256(rawToken),
       );
 
-    return {
-      state: FoundConfirmationLink.meaningOf(
-        found,
-        this.options.clockPort.now(),
-      ),
-    };
+    const meaning = FoundConfirmationLink.meaningOf(
+      found,
+      this.options.clockPort.now(),
+    );
+
+    return { state: meaning.state };
   }
 }

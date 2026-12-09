@@ -35,17 +35,13 @@ export class ConfirmWaitlistEntryUseCase {
       );
     const meaning = FoundConfirmationLink.meaningOf(found, now);
 
-    if (found === null || meaning === "invalid") {
-      return { state: "invalid" };
-    }
-
-    if (meaning !== "ready") {
-      return { state: meaning };
+    if (meaning.state !== "ready") {
+      return { state: meaning.state };
     }
 
     const confirmation = await this.options.waitlistEntriesPort.confirm({
       at: now,
-      entryId: found.link.entryId,
+      entryId: meaning.entryId,
     });
 
     if (confirmation.status === "not_found") {
@@ -55,7 +51,7 @@ export class ConfirmWaitlistEntryUseCase {
     if (confirmation.status === "confirmed") {
       this.sendOutcomeWithoutBlocking({
         email: confirmation.email,
-        entryId: found.link.entryId,
+        entryId: meaning.entryId,
         offer: this.options.waitlist.offer,
         pricing: confirmation.pricing,
       });

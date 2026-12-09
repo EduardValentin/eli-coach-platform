@@ -99,24 +99,25 @@ export class WaitlistController {
 
   async resolveConfirmationLink(request: Request): Promise<Response> {
     return this.respondToConfirmationRequest(request, {
-      schema: waitlistConfirmationResolutionSchema,
-      work: (token) =>
+      answerToken: (token) =>
         this.options.resolveConfirmationLinkUseCase.execute(token),
+      responseSchema: waitlistConfirmationResolutionSchema,
     });
   }
 
   async confirm(request: Request): Promise<Response> {
     return this.respondToConfirmationRequest(request, {
-      schema: waitlistConfirmationSchema,
-      work: (token) => this.options.confirmWaitlistEntryUseCase.execute(token),
+      answerToken: (token) =>
+        this.options.confirmWaitlistEntryUseCase.execute(token),
+      responseSchema: waitlistConfirmationSchema,
     });
   }
 
-  private async respondToConfirmationRequest(
+  private async respondToConfirmationRequest<Answer>(
     request: Request,
     options: {
-      schema: { parse(value: unknown): unknown };
-      work: (token: string) => Promise<unknown>;
+      answerToken: (token: string) => Promise<Answer>;
+      responseSchema: { parse(value: unknown): unknown };
     },
   ): Promise<Response> {
     const submission = waitlistConfirmationRequestSchema.safeParse(
@@ -131,11 +132,11 @@ export class WaitlistController {
       );
     }
 
-    const result = await this.runConfirmationSafely(() =>
-      options.work(submission.data.token),
+    const answer = await this.runConfirmationSafely(() =>
+      options.answerToken(submission.data.token),
     );
 
-    return Response.json(options.schema.parse(result), {
+    return Response.json(options.responseSchema.parse(answer), {
       headers: UNCACHED_HEADERS,
     });
   }

@@ -14,7 +14,7 @@ type WaitlistPresentationFlags = {
 
 export type WaitlistPresentation = WaitlistPresentationFlags &
   (
-    | { mode: "closed" | "disabled" | "unavailable" }
+    | { mode: Exclude<WaitlistMode, "open"> }
     | { mode: "open"; reducedPricingPlaces: WaitlistReducedPricingPlaces }
   );
 
@@ -38,9 +38,7 @@ export function presentWaitlist(
   return { ...flagsOf("open"), mode: "open", reducedPricingPlaces };
 }
 
-function flagsOf(
-  mode: WaitlistPresentation["mode"],
-): WaitlistPresentationFlags {
+function flagsOf(mode: WaitlistMode): WaitlistPresentationFlags {
   return {
     isClosed: mode === "closed",
     isUnavailable: mode === "unavailable",

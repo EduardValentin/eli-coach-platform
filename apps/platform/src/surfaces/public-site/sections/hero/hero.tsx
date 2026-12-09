@@ -188,23 +188,7 @@ export function PublicHero(props: PublicHeroProps) {
                   },
                 })}
               >
-                {props.waitlist.mode === "open" ? (
-                  <>
-                    Strength, nutrition, and cycle-aware coaching, with{" "}
-                    <Link
-                      className="underline decoration-text-inverted/40 underline-offset-4 transition-colors hover:decoration-text-inverted"
-                      to={PRICING_PATH}
-                    >
-                      waitlist pricing
-                    </Link>
-                    , limited to {props.waitlist.reducedPricingPlaces.total}{" "}
-                    spots.
-                  </>
-                ) : isClosed ? (
-                  "Leave your email — I'll let you know when new spots open."
-                ) : (
-                  "Join the waitlist to hear when coaching opens."
-                )}
+                <HeroLead waitlist={props.waitlist} />
               </motion.p>
               <motion.div
                 className="mb-6 w-full"
@@ -313,6 +297,29 @@ export function PublicHero(props: PublicHeroProps) {
       </MotionConfig>
     </section>
   );
+}
+
+function HeroLead({ waitlist }: { waitlist: WaitlistPresentation }) {
+  if (waitlist.mode === "open") {
+    return (
+      <>
+        Strength, nutrition, and cycle-aware coaching, with{" "}
+        <Link
+          className="underline decoration-text-inverted/40 underline-offset-4 transition-colors hover:decoration-text-inverted"
+          to={PRICING_PATH}
+        >
+          waitlist pricing
+        </Link>
+        , limited to {waitlist.reducedPricingPlaces.total} spots.
+      </>
+    );
+  }
+
+  if (waitlist.isClosed) {
+    return "Leave your email — I'll let you know when new spots open.";
+  }
+
+  return "Join the waitlist to hear when coaching opens.";
 }
 
 function HeroPosterPicture() {

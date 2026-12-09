@@ -138,17 +138,17 @@ export class PostgresWaitlistRepository implements WaitlistEntriesPort {
   }): Promise<WaitlistEntryConfirmation> {
     return this.executor.transaction(
       async (transaction) => {
-        const [unlocked] = await transaction
+        const [entryCampaign] = await transaction
           .select({ campaignSlug: waitlistEntriesTable.campaignSlug })
           .from(waitlistEntriesTable)
           .where(eq(waitlistEntriesTable.id, options.entryId))
           .limit(1);
 
-        if (!unlocked) {
+        if (!entryCampaign) {
           return { status: "not_found" };
         }
 
-        await this.lockCampaignEntries(transaction, unlocked.campaignSlug);
+        await this.lockCampaignEntries(transaction, entryCampaign.campaignSlug);
 
         const [entry] = await transaction
           .select({
@@ -173,7 +173,7 @@ export class PostgresWaitlistRepository implements WaitlistEntriesPort {
 
         const pricing = await this.allocateAndConfirm(transaction, {
           at: options.at,
-          campaignSlug: unlocked.campaignSlug,
+          campaignSlug: entryCampaign.campaignSlug,
           entryId: options.entryId,
         });
 
@@ -281,21 +281,21 @@ export class PostgresWaitlistRepository implements WaitlistEntriesPort {
 
   private async allocateAndConfirm(
     transaction: DatabaseClient,
-    entry: ConfirmationAllocation,
+    allocation: ConfirmationAllocation,
   ): Promise<WaitlistSignupPricing> {
     const reducedSlot = await this.findLowestFreeReducedSlot(
       transaction,
-      entry.campaignSlug,
+      allocation.campaignSlug,
     );
 
     if (
       reducedSlot !== null &&
-      (await this.confirmWithReducedSlot(transaction, entry, reducedSlot))
+      (await this.confirmWithReducedSlot(transaction, allocation, reducedSlot))
     ) {
       return "reduced";
     }
 
-    await this.confirmEntry(transaction, entry, {
+    await this.confirmEntry(transaction, allocation, {
       pricing: "regular",
       reducedSlot: null,
     });
@@ -305,12 +305,12 @@ export class PostgresWaitlistRepository implements WaitlistEntriesPort {
 
   private async confirmWithReducedSlot(
     transaction: DatabaseClient,
-    entry: ConfirmationAllocation,
+    allocation: ConfirmationAllocation,
     reducedSlot: number,
   ): Promise<boolean> {
     try {
       await inSavepoint(transaction, (savepoint) =>
-        this.confirmEntry(savepoint, entry, {
+        this.confirmEntry(savepoint, allocation, {
           pricing: "reduced",
           reducedSlot,
         }),

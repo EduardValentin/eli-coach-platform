@@ -11,7 +11,7 @@ import {
 } from "./waitlist-confirmation-email-template.server";
 import {
   createUnsubscribeMailto,
-  waitlistEmailFooterText,
+  waitlistEmailClosingText,
   type WaitlistEmailContent,
 } from "./waitlist-email-footer.server";
 
@@ -90,6 +90,6 @@ function renderWaitlistConfirmationText(
     viewModel.copy.signoff,
     "",
     viewModel.copy.notYouLine,
-    ...waitlistEmailFooterText(viewModel),
+    ...waitlistEmailClosingText(viewModel),
   ].join("\n");
 }
