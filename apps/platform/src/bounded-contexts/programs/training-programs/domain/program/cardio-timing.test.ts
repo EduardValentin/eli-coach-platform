@@ -26,10 +26,11 @@ describe("CardioTiming.sessionMinutes", () => {
   });
 
   it("times a session with no segment at zero minutes", () => {
+    // arrange
+    const empty = cardioSession({ segments: [] });
+
     // act
-    const minutes = CardioTiming.sessionMinutes(
-      cardioSession({ segments: [] }),
-    );
+    const minutes = CardioTiming.sessionMinutes(empty);
 
     // assert
     expect(minutes).toBe(0);

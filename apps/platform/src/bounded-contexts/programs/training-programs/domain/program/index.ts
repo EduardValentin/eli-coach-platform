@@ -3,10 +3,11 @@ export { BlockEditing, type DayChoice } from "./block-editing";
 export { BlockFilling } from "./block-filling";
 export { BlockLoss, type LossChange } from "./block-loss";
 export { BlockWeeks } from "./block-weeks";
+export { CalendarDay } from "./calendar-day";
 export { CardioEditing } from "./cardio-editing";
 export { CardioEffort } from "./cardio-effort";
 export { CardioPresets, type CardioPresetKind } from "./cardio-presets";
-export { CalendarDay } from "./calendar-day";
+export { CardioTiming } from "./cardio-timing";
 export { type CheckInWeekdayPort } from "./check-in-weekday-port";
 export { CoolDownEditing } from "./cool-down-editing";
 export {
@@ -76,18 +77,17 @@ export {
   type Block,
   type CardioSegment,
   type CardioSession,
-  type RoundsItem,
-  type RoundsSegment,
-  type SteadySegment,
   type CoolDownItem,
   type ExerciseRow,
   type ProgramContent,
+  type RoundsItem,
+  type RoundsSegment,
   type Session,
   type SetTargets,
+  type SteadySegment,
   type WarmUpItem,
 } from "./program-content";
 export { type ProgramIdsPort } from "./program-ids-port";
-export { templateText, type TemplateKey } from "./program-templates";
 export { type ProgramIncidentsPort } from "./program-incidents-port";
 export {
   type ProgramSetupProblems,
@@ -106,6 +106,7 @@ export {
   type BlockSetup,
   type ProposedBlock,
 } from "./program-suggestions";
+export { templateText, type TemplateKey } from "./program-templates";
 export { PublishRefusals, type PublishRefusal } from "./publish-refusals";
 export { PublishWarnings, type PublishWarning } from "./publish-warnings";
 export {
@@ -143,7 +144,6 @@ export {
   type Placement,
   type SlotUnit,
 } from "./session-editing";
-export { CardioTiming } from "./cardio-timing";
 export { SessionTiming } from "./session-timing";
 export { SplitTemplate, type SlotPlan } from "./split-template";
 export {
@@ -165,8 +165,8 @@ export {
   LAST_SET_TECHNIQUES,
   PROGRAM_LANGUAGES,
   ROW_FIELDS,
-  SESSION_MINUTE_OPTIONS,
   SEGMENT_KINDS,
+  SESSION_MINUTE_OPTIONS,
   SET_KINDS,
   SLOTS,
   SPLIT_SHAPES,

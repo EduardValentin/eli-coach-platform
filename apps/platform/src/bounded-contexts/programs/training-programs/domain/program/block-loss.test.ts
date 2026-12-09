@@ -158,8 +158,11 @@ describe("BlockLoss describe", () => {
   });
 
   it("finds nothing to lose on a day whose strength session has no exercises", () => {
+    // arrange
+    const start = block();
+
     // act
-    const lost = BlockLoss.describe(block(), { kind: "day", weekday: "mon" });
+    const lost = BlockLoss.describe(start, { kind: "day", weekday: "mon" });
 
     // assert
     expect(lost).toEqual([]);
@@ -182,8 +185,11 @@ describe("BlockLoss describe", () => {
   });
 
   it("finds nothing to lose in empty sessions", () => {
+    // arrange
+    const start = block();
+
     // act
-    const lost = BlockLoss.describe(block(), { kind: "split" });
+    const lost = BlockLoss.describe(start, { kind: "split" });
 
     // assert
     expect(lost).toEqual([]);
@@ -218,8 +224,11 @@ describe("BlockLoss cardioLoss", () => {
   });
 
   it("finds nothing to lose in a cardio session with no segment", () => {
+    // arrange
+    const empty = cardio("c1", "Cardio", 0);
+
     // act
-    const lost = BlockLoss.cardioLoss(cardio("c1", "Cardio", 0));
+    const lost = BlockLoss.cardioLoss(empty);
 
     // assert
     expect(lost).toEqual([]);

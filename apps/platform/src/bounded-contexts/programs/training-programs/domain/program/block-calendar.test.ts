@@ -90,11 +90,14 @@ describe("BlockCalendar planOn", () => {
 
 describe("BlockCalendar idOf", () => {
   it("answers the id of the session or the cardio session", () => {
+    // arrange
+    const plans = [
+      { kind: "session", session: SESSION },
+      { kind: "cardio", cardio: CARDIO },
+    ] as const;
+
     // act
-    const ids = [
-      BlockCalendar.idOf({ kind: "session", session: SESSION }),
-      BlockCalendar.idOf({ kind: "cardio", cardio: CARDIO }),
-    ];
+    const ids = plans.map((plan) => BlockCalendar.idOf(plan));
 
     // assert
     expect(ids).toEqual(["s1", "c1"]);

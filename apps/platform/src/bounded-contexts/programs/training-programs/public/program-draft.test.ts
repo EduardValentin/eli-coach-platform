@@ -87,8 +87,11 @@ function saveRequest(block: Record<string, unknown> = BLOCK) {
 
 describe("programDraftSaveRequestSchema", () => {
   it("reads the whole draft, its level and language and the copy it was made from", () => {
+    // arrange
+    const request = saveRequest();
+
     // act
-    const parsed = programDraftSaveRequestSchema.safeParse(saveRequest());
+    const parsed = programDraftSaveRequestSchema.safeParse(request);
 
     // assert
     expect(parsed.success).toBe(true);
@@ -102,8 +105,11 @@ describe("programDraftSaveRequestSchema", () => {
     ["an unknown block type", { ...BLOCK, type: "peaking" }],
     ["a field the draft does not have", { ...BLOCK, colour: "red" }],
   ])("refuses a block with %s", (_problem, block) => {
+    // arrange
+    const request = saveRequest(block);
+
     // act
-    const parsed = programDraftSaveRequestSchema.safeParse(saveRequest(block));
+    const parsed = programDraftSaveRequestSchema.safeParse(request);
 
     // assert
     expect(parsed.success).toBe(false);
@@ -114,10 +120,11 @@ describe("programDraftSaveRequestSchema", () => {
     ["a rounds segment with timed and rep items", [STEADY, ROUNDS]],
     ["a rounds segment with no item", [{ ...ROUNDS, items: [] }]],
   ])("reads a cardio day of %s", (_shape, segments) => {
+    // arrange
+    const request = saveRequest(withCardio(segments));
+
     // act
-    const parsed = programDraftSaveRequestSchema.safeParse(
-      saveRequest(withCardio(segments)),
-    );
+    const parsed = programDraftSaveRequestSchema.safeParse(request);
 
     // assert
     expect(parsed.success).toBe(true);
@@ -133,21 +140,22 @@ describe("programDraftSaveRequestSchema", () => {
       { ...ROUNDS, items: [{ id: "item-1", exerciseId: "jacks", pace: 3 }] },
     ],
   ])("refuses a cardio segment %s", (_problem, segment) => {
+    // arrange
+    const request = saveRequest(withCardio([segment]));
+
     // act
-    const parsed = programDraftSaveRequestSchema.safeParse(
-      saveRequest(withCardio([segment])),
-    );
+    const parsed = programDraftSaveRequestSchema.safeParse(request);
 
     // assert
     expect(parsed.success).toBe(false);
   });
 
   it("refuses a copy marker that is not an instant", () => {
+    // arrange
+    const request = { ...saveRequest(), updatedAt: "yesterday" };
+
     // act
-    const parsed = programDraftSaveRequestSchema.safeParse({
-      ...saveRequest(),
-      updatedAt: "yesterday",
-    });
+    const parsed = programDraftSaveRequestSchema.safeParse(request);
 
     // assert
     expect(parsed.success).toBe(false);

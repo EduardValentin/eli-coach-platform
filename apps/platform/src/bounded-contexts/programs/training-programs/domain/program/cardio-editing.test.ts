@@ -114,11 +114,11 @@ describe("CardioEditing", () => {
     });
 
     it("adds a rounds segment with no item, easy 0, rest 60 seconds, three rounds, hard", () => {
+      // arrange
+      const empty = cardioSession({ id: "c", originId: "c", segments: [] });
+
       // act
-      const next = editingOver().addSegment(
-        cardioSession({ id: "c", originId: "c", segments: [] }),
-        "rounds",
-      );
+      const next = editingOver().addSegment(empty, "rounds");
 
       // assert
       expect(next.segments.map(withoutIds)).toEqual([
@@ -134,11 +134,11 @@ describe("CardioEditing", () => {
     });
 
     it("adds a dropped cardio exercise as a steady segment", () => {
+      // arrange
+      const empty = cardioSession({ id: "c", originId: "c", segments: [] });
+
       // act
-      const next = editingOver().addSteady(
-        cardioSession({ id: "c", originId: "c", segments: [] }),
-        "rower",
-      );
+      const next = editingOver().addSteady(empty, "rower");
 
       // assert
       expect(next.segments.map(withoutIds)).toEqual([
@@ -229,9 +229,12 @@ describe("CardioEditing", () => {
     });
 
     it("moves a segment up and down", () => {
+      // arrange
+      const segmentId = "s2";
+
       // act
-      const up = editingOver().moveUp(start, "s2");
-      const down = editingOver().moveDown(start, "s2");
+      const up = editingOver().moveUp(start, segmentId);
+      const down = editingOver().moveDown(start, segmentId);
 
       // assert
       expect(up.segments.map((segment) => segment.id)).toEqual([
@@ -247,9 +250,12 @@ describe("CardioEditing", () => {
     });
 
     it("returns the same session when a move at either end changes nothing", () => {
+      // arrange
+      const [firstId, lastId] = ["s1", "s3"];
+
       // act
-      const first = editingOver().moveUp(start, "s1");
-      const last = editingOver().moveDown(start, "s3");
+      const first = editingOver().moveUp(start, firstId);
+      const last = editingOver().moveDown(start, lastId);
 
       // assert
       expect(first).toBe(start);
@@ -257,10 +263,13 @@ describe("CardioEditing", () => {
     });
 
     it("places a segment before its target", () => {
+      // arrange
+      const [movingId, targetId] = ["s3", "s1"];
+
       // act
-      const moved = editingOver().moveBefore(start, "s3", "s1");
-      const sameId = editingOver().moveBefore(start, "s1", "s1");
-      const missing = editingOver().moveBefore(start, "nope", "s1");
+      const moved = editingOver().moveBefore(start, movingId, targetId);
+      const sameId = editingOver().moveBefore(start, targetId, targetId);
+      const missing = editingOver().moveBefore(start, "nope", targetId);
 
       // assert
       expect(moved.segments.map((segment) => segment.id)).toEqual([
@@ -273,24 +282,28 @@ describe("CardioEditing", () => {
     });
 
     it("removes a segment", () => {
+      // arrange
+      const segmentId = "s2";
+
       // act
-      const next = editingOver().remove(start, "s2");
+      const next = editingOver().remove(start, segmentId);
 
       // assert
       expect(next.segments.map((segment) => segment.id)).toEqual(["s1", "s3"]);
     });
 
     it("clears every segment and keeps the name", () => {
+      // arrange
+      const filled = cardioSession({
+        id: "c",
+        originId: "c",
+        segments: [
+          steadySegment({ id: "s1", exerciseId: "treadmill", minutes: 20 }),
+        ],
+      });
+
       // act
-      const next = editingOver().clear(
-        cardioSession({
-          id: "c",
-          originId: "c",
-          segments: [
-            steadySegment({ id: "s1", exerciseId: "treadmill", minutes: 20 }),
-          ],
-        }),
-      );
+      const next = editingOver().clear(filled);
 
       // assert
       expect(next).toEqual({

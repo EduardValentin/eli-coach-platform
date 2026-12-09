@@ -289,12 +289,15 @@ describe("BlockEditing listedPlans", () => {
 
 describe("BlockEditing relayoutBlock", () => {
   it("starts with as many training days as the block has sessions", () => {
+    // arrange
+    const expectedDays = 3;
+
     // act
     const start = block();
 
     // assert
-    expect(start.trainingDays).toBe(3);
-    expect(start.sessions).toHaveLength(3);
+    expect(start.trainingDays).toBe(expectedDays);
+    expect(start.sessions).toHaveLength(expectedDays);
   });
 
   it("keeps the first sessions and adds empty ones from the split for more training days", () => {

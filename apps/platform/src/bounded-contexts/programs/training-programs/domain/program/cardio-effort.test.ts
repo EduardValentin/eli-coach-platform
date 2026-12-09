@@ -7,39 +7,36 @@ import {
 } from "~test-support/cardio-sessions";
 
 import { CardioEffort } from "./cardio-effort";
-import type { CardioIntensity } from "./vocabulary";
+import type { CardioSession } from "./program-content";
 
 describe("CardioEffort hasHardRounds", () => {
   it.each([
     [
       "rounds at hard intensity",
-      cardioSession({
-        segments: [
-          steadySegment({ intensity: "easy" }),
-          roundsSegment({ intensity: "hard" }),
-        ],
-      }),
+      [
+        steadySegment({ intensity: "easy" }),
+        roundsSegment({ intensity: "hard" }),
+      ],
       true,
     ],
     [
       "rounds at moderate intensity",
-      cardioSession({ segments: [roundsSegment({ intensity: "moderate" })] }),
+      [roundsSegment({ intensity: "moderate" })],
       false,
     ],
-    [
-      "rounds at easy intensity",
-      cardioSession({ segments: [roundsSegment({ intensity: "easy" })] }),
-      false,
-    ],
+    ["rounds at easy intensity", [roundsSegment({ intensity: "easy" })], false],
     [
       "steady work at hard intensity",
-      cardioSession({ segments: [steadySegment({ intensity: "hard" })] }),
+      [steadySegment({ intensity: "hard" })],
       false,
     ],
-    ["no segments", cardioSession(), false],
-  ])("reads %s as %s", (_, session, expected) => {
+    ["no segments", [], false],
+  ])("reads %s as %s", (_, segments, expected) => {
+    // arrange
+    const cardio = cardioSession({ segments });
+
     // act
-    const found = CardioEffort.hasHardRounds(session);
+    const found = CardioEffort.hasHardRounds(cardio);
 
     // assert
     expect(found).toBe(expected);
@@ -50,28 +47,25 @@ describe("CardioEffort isEasy", () => {
   it.each([
     [
       "steady work at easy intensity",
-      cardioSession({ segments: [steadySegment({ intensity: "easy" })] }),
+      [steadySegment({ intensity: "easy" })],
       true,
     ],
-    ["no segments", cardioSession(), true],
+    ["no segments", [], true],
     [
       "steady easy work beside steady moderate work",
-      cardioSession({
-        segments: [
-          steadySegment({ intensity: "easy" }),
-          steadySegment({ intensity: "moderate" }),
-        ],
-      }),
+      [
+        steadySegment({ intensity: "easy" }),
+        steadySegment({ intensity: "moderate" }),
+      ],
       false,
     ],
-    [
-      "rounds at easy intensity",
-      cardioSession({ segments: [roundsSegment({ intensity: "easy" })] }),
-      false,
-    ],
-  ])("reads %s as %s", (_, session, expected) => {
+    ["rounds at easy intensity", [roundsSegment({ intensity: "easy" })], false],
+  ])("reads %s as %s", (_, segments, expected) => {
+    // arrange
+    const cardio = cardioSession({ segments });
+
     // act
-    const found = CardioEffort.isEasy(session);
+    const found = CardioEffort.isEasy(cardio);
 
     // assert
     expect(found).toBe(expected);
@@ -125,8 +119,11 @@ describe("CardioEffort intensitiesOf", () => {
   });
 
   it("lists none for no session", () => {
+    // arrange
+    const sessions: CardioSession[] = [];
+
     // act
-    const intensities = CardioEffort.intensitiesOf([]);
+    const intensities = CardioEffort.intensitiesOf(sessions);
 
     // assert
     expect(intensities).toEqual([]);
