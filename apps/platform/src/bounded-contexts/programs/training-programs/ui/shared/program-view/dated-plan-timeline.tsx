@@ -4,7 +4,7 @@ import {
   HoverCardContent,
   HoverCardTrigger,
 } from "~/shared/design-system/primitives";
-import { useRef, useState, type KeyboardEvent } from "react";
+import { useRef, useState } from "react";
 import { Link } from "react-router";
 
 import {
@@ -21,16 +21,17 @@ import {
   weekdayDayMonthText,
 } from "./calendar-days";
 import { CheckInDot } from "./check-in-dot";
+import { weeksText } from "./plan-weeks";
 import {
   BLOCK_SOFT,
+  NO_DATE,
   TimelineBlocks,
   useTimelineLayout,
-  weeksText,
+  useWeekToolbar,
   type TimelineLayout,
 } from "./timeline-blocks";
 import { weekOfBlockText, weekOfPlanText } from "./week-view";
 
-const NO_DATE = " ";
 const PEEK_COLLISION_PADDING_PX = 16;
 
 /** What choosing a week does: show it on this page, or follow a link to the page that shows it. */
@@ -246,18 +247,6 @@ function CheckInKey() {
   );
 }
 
-function weekReachedByKey(
-  key: string,
-  week: number,
-  total: number,
-): number | null {
-  if (key === "ArrowRight") return Math.min(week + 1, total);
-  if (key === "ArrowLeft") return Math.max(week - 1, 1);
-  if (key === "Home") return 1;
-
-  return key === "End" ? total : null;
-}
-
 type MarkedWeeks = {
   now: number | null;
   shown?: number;
@@ -304,8 +293,10 @@ export function DatedPlanTimeline({
   );
   const { ref, layout } = useTimelineLayout(totalWeeks);
   const [peekWeek, setPeekWeek] = useState<number | null>(null);
-  const [tabWeek, setTabWeek] = useState(shownWeek ?? nowWeek ?? 1);
-  const cells = useRef(new Map<number, HTMLElement>());
+  const toolbar = useWeekToolbar<HTMLElement>(
+    totalWeeks,
+    shownWeek ?? nowWeek ?? 1,
+  );
   const pointerWeek = useRef<number | null>(null);
 
   function spanOf(blockIndex: number): string[] {
@@ -318,19 +309,10 @@ export function DatedPlanTimeline({
     ];
   }
 
-  function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    const week = Number((event.target as HTMLElement).dataset.week);
-    if (!week) return;
-    const next = weekReachedByKey(event.key, week, totalWeeks);
-    if (next === null) return;
-    event.preventDefault();
-    cells.current.get(next)?.focus();
-  }
-
   function isRestedOn(weekOfPlan: number): boolean {
     return (
       pointerWeek.current === weekOfPlan ||
-      document.activeElement === cells.current.get(weekOfPlan)
+      document.activeElement === toolbar.cellOf(weekOfPlan)
     );
   }
 
@@ -360,14 +342,11 @@ export function DatedPlanTimeline({
       >
         <WeekCell
           action={weekAction}
-          cellRef={(element) => {
-            if (element) cells.current.set(week.weekOfPlan, element);
-            else cells.current.delete(week.weekOfPlan);
-          }}
+          cellRef={toolbar.cellRef(week.weekOfPlan)}
           face={layout}
-          focus={tabWeek === week.weekOfPlan ? "tab-stop" : "roving"}
+          focus={toolbar.isTabStop(week.weekOfPlan) ? "tab-stop" : "roving"}
           marks={marks}
-          onFocus={() => setTabWeek(week.weekOfPlan)}
+          onFocus={() => toolbar.holdTabStop(week.weekOfPlan)}
           onPointerEnter={() => {
             pointerWeek.current = week.weekOfPlan;
           }}
@@ -394,7 +373,7 @@ export function DatedPlanTimeline({
 
   return (
     <div className="grid gap-3" data-parity="plan-timeline" ref={ref}>
-      <div aria-label="Plan weeks" onKeyDown={onKeyDown} role="toolbar">
+      <div aria-label="Plan weeks" onKeyDown={toolbar.onKeyDown} role="toolbar">
         <TimelineBlocks
           blocks={blocks}
           byBlock={byBlock}

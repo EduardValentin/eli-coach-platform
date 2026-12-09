@@ -658,6 +658,27 @@ describe("the plan overview", () => {
       expect(weeks[0]).toHaveFocus();
     });
 
+    it("keeps focus on the first week on ArrowLeft and on the last week on ArrowRight", async () => {
+      // arrange
+      const user = userEvent.setup();
+      render(<Harness blocks={[FOUNDATION, HYPERTROPHY, DELOAD]} />);
+      const toolbar = screen.getByRole("toolbar", { name: "Plan weeks" });
+      const weeks = within(toolbar).getAllByRole("button");
+      weeks[0].focus();
+
+      // act
+      await user.keyboard("{ArrowLeft}");
+
+      // assert
+      expect(weeks[0]).toHaveFocus();
+
+      // act
+      await user.keyboard("{End}{ArrowRight}");
+
+      // assert
+      expect(weeks[10]).toHaveFocus();
+    });
+
     it("keeps one week in the tab order, the one last focused", async () => {
       // arrange
       const user = userEvent.setup();
