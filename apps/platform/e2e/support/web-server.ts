@@ -48,6 +48,7 @@ export function webServerLaunchFor(
       CLIENT_RESOURCE_ROOT: folders.clientResources,
       DATABASE_NAME: slot.databaseName,
       E2E_APP_PORT: String(slot.appPort),
+      E2E_SERVER_CLOCK_FILE: slot.serverClockFile,
       EXERCISE_VIDEO_ROOT: folders.exerciseVideos,
       IDENTITY_PROVIDER: "clerk",
       PAYMENTS_PROVIDER: "stripe",

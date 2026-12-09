@@ -130,6 +130,7 @@ import {
   type SubscribedClient,
   type SubscribedClientSeed,
 } from "./subscribed-clients";
+import { ServerClock } from "./server-clock";
 import {
   type SlotStorageFolders,
   storageFoldersOf,
@@ -143,6 +144,7 @@ type PlatformFixtures = {
   appUrl: string;
   coachNotificationEmail: string;
   wallClock: WallClock;
+  serverClock: ServerClock;
   cleanDatabase: void;
   emptyCoachMailbox: void;
   siteOutOfWaitlistMode: void;
@@ -463,6 +465,16 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
   wallClock: async ({}, use) => {
     await use(new WallClock());
   },
+
+  // Reset before the test for the same reason cleanDatabase is.
+  serverClock: [
+    async ({ workerSlot }, use) => {
+      const clock = new ServerClock(workerSlot.serverClockFile);
+      clock.reset();
+      await use(clock);
+    },
+    { auto: true },
+  ],
 
   emptyCoachMailbox: [
     async ({ coachNotificationEmail }, use) => {

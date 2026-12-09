@@ -8,6 +8,7 @@ export type WorkerSlot = {
   appUrl: string;
   databaseName: string;
   storageRoot: string;
+  serverClockFile: string;
   coachNotificationEmail: string;
 };
 
@@ -27,6 +28,8 @@ type SlotStorageFolder = keyof typeof SLOT_STORAGE_FOLDERS;
 
 export type SlotStorageFolders = Record<SlotStorageFolder, string>;
 
+const serverClockDirectory = resolve(e2eDirectory, ".runtime/server-clock");
+
 export const suiteStorageDirectory = resolve(e2eDirectory, ".runtime/storage");
 
 // knip imports playwright.config.ts without the repo root .env, so a missing
@@ -44,6 +47,7 @@ export function workerSlotOf(index: number): WorkerSlot {
     appUrl: `http://localhost:${appPort}`,
     databaseName: `${suiteDatabasePrefix()}${index}`,
     storageRoot: resolve(suiteStorageDirectory, `slot-${index}`),
+    serverClockFile: resolve(serverClockDirectory, `slot-${index}`),
     coachNotificationEmail: `coach-notifications-${index}@e2e.invalid`,
   };
 }
