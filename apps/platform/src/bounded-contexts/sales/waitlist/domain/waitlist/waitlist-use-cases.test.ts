@@ -54,6 +54,7 @@ const READY = FoundConfirmationLink.reconstitute({
 function createWaitlistIncidents() {
   return {
     confirmationDeliveryFailed: vi.fn(),
+    earlierLinksReplacementFailed: vi.fn(),
     outcomeDeliveryFailed: vi.fn(),
     waitlistModeReadFailed: vi.fn(),
   };
@@ -493,6 +494,53 @@ describe("JoinWaitlistUseCase", () => {
     expect(incidents.confirmationDeliveryFailed).not.toHaveBeenCalled();
   });
 
+  it("reports that the earlier links were not replaced, not a delivery failure, when the replacement throws after a delivered email", async () => {
+    // arrange
+    const confirmationLinksPort = createConfirmationLinks({
+      replaceEarlierLinks: vi
+        .fn()
+        .mockRejectedValue(new Error("database down")),
+    });
+    const incidents = createWaitlistIncidents();
+    const joinWaitlistUseCase = createJoinWaitlist({
+      confirmationLinksPort,
+      incidents,
+      waitlistEmailsPort: createWaitlistEmails(async () => "sent"),
+    });
+
+    // act
+    const result = await joinWaitlistUseCase.execute({
+      email: "eli@example.com",
+    });
+    await settleBackgroundDelivery();
+
+    // assert
+    expect(result).toEqual({ status: "registered" });
+    expect(incidents.earlierLinksReplacementFailed).toHaveBeenCalledTimes(1);
+    expect(incidents.confirmationDeliveryFailed).not.toHaveBeenCalled();
+    expect(confirmationLinksPort.markUndelivered).not.toHaveBeenCalled();
+  });
+
+  it("reports one delivery failure when marking the link undelivered throws", async () => {
+    // arrange
+    const incidents = createWaitlistIncidents();
+    const joinWaitlistUseCase = createJoinWaitlist({
+      confirmationLinksPort: createConfirmationLinks({
+        markUndelivered: vi.fn().mockRejectedValue(new Error("database down")),
+      }),
+      incidents,
+      waitlistEmailsPort: createWaitlistEmails(async () => "rejected"),
+    });
+
+    // act
+    await joinWaitlistUseCase.execute({ email: "eli@example.com" });
+    await settleBackgroundDelivery();
+
+    // assert
+    expect(incidents.confirmationDeliveryFailed).toHaveBeenCalledTimes(1);
+    expect(incidents.earlierLinksReplacementFailed).not.toHaveBeenCalled();
+  });
+
   it.each([
     ["a rejected send", async (): Promise<WaitlistEmailDelivery> => "rejected"],
     [
@@ -502,8 +550,8 @@ describe("JoinWaitlistUseCase", () => {
       },
     ],
     [
-      "an unconfirmed send",
-      async (): Promise<WaitlistEmailDelivery> => "unconfirmed",
+      "an unacknowledged send",
+      async (): Promise<WaitlistEmailDelivery> => "unacknowledged",
     ],
   ])(
     "marks only the new link undelivered and raises the incident after %s",
@@ -862,6 +910,31 @@ describe("ConfirmWaitlistEntryUseCase", () => {
     // assert
     expect(confirmation).toEqual({ state: "invalid" });
     expect(waitlistEmailsPort.sendOutcome).not.toHaveBeenCalled();
+  });
+
+  it("raises no incident when the outcome email is unacknowledged", async () => {
+    // arrange
+    const incidents = createWaitlistIncidents();
+    const confirmWaitlistEntryUseCase = createConfirmWaitlistEntry({
+      found: READY,
+      incidents,
+      waitlistEmailsPort: createWaitlistEmails(async () => "unacknowledged"),
+      waitlistEntriesPort: createWaitlistEntries({
+        confirm: vi.fn().mockResolvedValue({
+          email: "eli@example.com",
+          pricing: "reduced",
+          status: "confirmed",
+        }),
+      }),
+    });
+
+    // act
+    const confirmation = await confirmWaitlistEntryUseCase.execute(RAW_TOKEN);
+    await settleBackgroundDelivery();
+
+    // assert
+    expect(confirmation).toEqual({ state: "reserved" });
+    expect(incidents.outcomeDeliveryFailed).not.toHaveBeenCalled();
   });
 
   it.each([

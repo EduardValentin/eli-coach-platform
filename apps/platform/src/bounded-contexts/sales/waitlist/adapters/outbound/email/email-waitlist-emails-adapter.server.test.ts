@@ -126,7 +126,7 @@ describe("EmailWaitlistEmailsAdapter confirmation email", () => {
 
   it.each<[ProductEmailResult, WaitlistEmailDelivery]>([
     [{ kind: "sent", providerMessageId: "email_1" }, "sent"],
-    [{ kind: "unconfirmed" }, "unconfirmed"],
+    [{ kind: "unconfirmed" }, "unacknowledged"],
     [{ kind: "rejected", reason: "validation_error" }, "rejected"],
   ])("answers the provider's %o as %s", async (result, delivery) => {
     // arrange

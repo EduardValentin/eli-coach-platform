@@ -71,4 +71,23 @@ describe("WaitlistIncidentsAdapter", () => {
       },
     );
   });
+
+  it("logs that earlier confirmation links were not replaced, without recipient data", () => {
+    // arrange
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => undefined);
+    const waitlistIncidentsAdapter = new WaitlistIncidentsAdapter(
+      new ConsoleLoggerAdapter(),
+    );
+
+    // act
+    waitlistIncidentsAdapter.earlierLinksReplacementFailed();
+
+    // assert
+    expect(consoleError).toHaveBeenCalledWith(
+      "Waitlist earlier confirmation links were not replaced.",
+      { errorCategory: "waitlist_link_replacement_failure" },
+    );
+  });
 });

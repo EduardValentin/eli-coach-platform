@@ -4,7 +4,7 @@ import type {
   WaitlistSignupPricing,
 } from "./waitlist";
 
-export type WaitlistEmailDelivery = "sent" | "unconfirmed" | "rejected";
+export type WaitlistEmailDelivery = "sent" | "unacknowledged" | "rejected";
 
 export type WaitlistConfirmationEmail = {
   email: string;

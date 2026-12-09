@@ -72,7 +72,14 @@ export class EmailWaitlistEmailsAdapter implements WaitlistEmailsPort {
   ): Promise<WaitlistEmailDelivery> {
     const result = await this.productEmailPort.send(command);
 
-    return result.kind;
+    switch (result.kind) {
+      case "sent":
+        return "sent";
+      case "unconfirmed":
+        return "unacknowledged";
+      case "rejected":
+        return "rejected";
+    }
   }
 
   private currentYear(): number {

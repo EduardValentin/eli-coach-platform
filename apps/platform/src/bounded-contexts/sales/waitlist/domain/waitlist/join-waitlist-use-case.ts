@@ -55,13 +55,9 @@ export class JoinWaitlistUseCase {
       normalizedEmail,
       offer: this.options.waitlist.offer,
     });
-    const status =
-      registration.status === "registered"
-        ? "registered"
-        : "already_registered";
 
     if (registration.status === "already_confirmed") {
-      return { status };
+      return { status: "already_registered" };
     }
 
     const token = this.options.confirmationLinkTokenGeneratorPort.create();
@@ -80,7 +76,12 @@ export class JoinWaitlistUseCase {
       });
     }
 
-    return { status };
+    return {
+      status:
+        registration.status === "registered"
+          ? "registered"
+          : "already_registered",
+    };
   }
 
   private sendConfirmationWithoutBlocking(
@@ -95,15 +96,21 @@ export class JoinWaitlistUseCase {
     delivery: ConfirmationDelivery,
   ): Promise<void> {
     if ((await this.sendConfirmation(delivery)) === "delivered") {
-      await this.options.confirmationLinksPort.replaceEarlierLinks(
-        delivery.link,
-      );
+      await this.replaceEarlierLinks(delivery.link);
 
       return;
     }
 
     await this.options.confirmationLinksPort.markUndelivered(delivery.link);
     this.options.waitlistIncidentsPort.confirmationDeliveryFailed();
+  }
+
+  private async replaceEarlierLinks(link: ConfirmationLink): Promise<void> {
+    try {
+      await this.options.confirmationLinksPort.replaceEarlierLinks(link);
+    } catch {
+      this.options.waitlistIncidentsPort.earlierLinksReplacementFailed();
+    }
   }
 
   private async sendConfirmation(
