@@ -125,6 +125,25 @@ describe("waitlist API integration", () => {
     expect(document).toContain("10 spots left");
   });
 
+  it("answers the waitlist read with the places the home page shows, uncached", async () => {
+    // arrange
+    await joinAndConfirm("reader@example.com");
+
+    // act
+    const response = await suite.request(
+      new Request(suite.url("/api/waitlist")),
+    );
+
+    // assert
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(await response.json()).toEqual({
+      enabled: true,
+      offer: activeOffer,
+      reducedPricingPlaces: { remaining: 9, total: 10 },
+    });
+  });
+
   it("renders normal mode for a browser override", async () => {
     // arrange, act
     const response = await suite.request(

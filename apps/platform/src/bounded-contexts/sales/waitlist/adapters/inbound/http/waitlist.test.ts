@@ -1,3 +1,4 @@
+import type { ClientLoaderFunctionArgs } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 
 import { waitlistJoinResponseSchema } from "~/bounded-contexts/sales/waitlist/public/waitlist";
@@ -19,7 +20,7 @@ import {
   createRequestArgs,
 } from "~/composition-root/test-support/request-args";
 
-import { action } from "./waitlist";
+import { action, clientLoader, loader, shouldRevalidate } from "./waitlist";
 import {
   action as confirmationAction,
   loader as confirmationLoader,
@@ -158,7 +159,7 @@ describe("waitlist API route", () => {
           waitlistController: { join },
         } as unknown as WaitlistFeature),
       ],
-      request: new Request("http://localhost/api/waitlist"),
+      request: new Request("http://localhost/api/waitlist", { method: "PUT" }),
     });
 
     // act
@@ -166,11 +167,78 @@ describe("waitlist API route", () => {
 
     // assert
     expect(actionResponse.status).toBe(405);
+    expect(actionResponse.headers.get("allow")).toBe("GET, HEAD, POST");
     expect(join).not.toHaveBeenCalled();
+  });
+
+  it("routes a read to the waitlist controller on the request context", async () => {
+    // arrange
+    const response = Response.json({ enabled: true });
+    const respondWithWaitlist = vi.fn().mockResolvedValue(response);
+    const args = createRequestArgs({
+      contexts: [
+        contextEntry(waitlistContext, {
+          waitlistController: { respondWithWaitlist },
+        } as unknown as WaitlistFeature),
+      ],
+      request: new Request("http://localhost/api/waitlist"),
+    });
+
+    // act
+    const loaderResponse = loader(args);
+
+    // assert
+    await expect(loaderResponse).resolves.toBe(response);
+  });
+
+  it("never re-reads the waitlist on a revalidation", () => {
+    // arrange
+    // act
+    const revalidates = shouldRevalidate();
+
+    // assert
+    expect(revalidates).toBe(false);
+  });
+
+  it("hands a failed read to the fetcher as data", async () => {
+    // arrange
+    const args = {
+      serverLoader: () => Promise.reject(new Response(null, { status: 500 })),
+    } as unknown as ClientLoaderFunctionArgs;
+
+    // act
+    const outcome = (await clientLoader(args)) as Response;
+
+    // assert
+    expect(outcome.status).toBe(500);
+    await expect(outcome.json()).resolves.toEqual({
+      httpStatus: 500,
+      status: "refused",
+    });
   });
 });
 
 describe("WaitlistController", () => {
+  it("answers the waitlist snapshot as JSON that is never cached", async () => {
+    // arrange
+    const snapshot = {
+      enabled: true,
+      offer: activeOffer,
+      reducedPricingPlaces: { remaining: 9, total: 10 },
+    };
+    const waitlistController = createController({
+      getWaitlist: vi.fn().mockResolvedValue(snapshot),
+    });
+
+    // act
+    const response = await waitlistController.respondWithWaitlist();
+
+    // assert
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(await response.json()).toEqual(snapshot);
+  });
+
   it("rejects waitlist submissions that fail bot verification before joining", async () => {
     // arrange
     const joinWaitlist = vi.fn();

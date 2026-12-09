@@ -60,6 +60,12 @@ export class WaitlistController {
     );
   }
 
+  async respondWithWaitlist(): Promise<Response> {
+    return Response.json(await this.getWaitlist(), {
+      headers: UNCACHED_HEADERS,
+    });
+  }
+
   async join(request: Request): Promise<Response> {
     const formData = await request.formData();
     const requestBody = waitlistJoinRequestSchema.safeParse({

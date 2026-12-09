@@ -75,6 +75,23 @@ describe("composeWaitlistFeature", () => {
     });
   });
 
+  it("answers the waitlist read with the degraded snapshot when the repository is unreachable", async () => {
+    // arrange
+    const { feature } = composeWaitlistFeature(
+      createHandles({ featureFlagsFacade: { isOn: async () => true } }),
+    );
+
+    // act
+    const response = await feature.waitlistController.respondWithWaitlist();
+
+    // assert
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      enabled: true,
+      reducedPricingPlaces: null,
+    });
+  });
+
   it("hands subscriptions the pricing eligibility the waitlist entries earn", async () => {
     // arrange
     const { handles } = composeWaitlistFeature(
