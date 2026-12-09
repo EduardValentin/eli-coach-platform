@@ -141,6 +141,23 @@ Journeys that need a client who has already paid seed her with a real test-mode 
 
 Every e2e test carries exactly one tag in its options: `test("…", { tag: "@critical" }, …)`. `@critical` marks the main path that must keep proving itself; `pnpm test:e2e:critical` runs only those. `@completeness` marks a check written to cover variants, refusals, layouts and edge states; it is not part of the critical run. `pnpm test:e2e` runs everything. `tools/e2e-tags.test.mjs` fails `pnpm validate` when a journey test has no tag, more than one, or a tag that is neither of the two, and `tools/e2e-fragile-patterns.test.mjs` fails it when anything under `apps/platform/e2e` finds a heading by its level, waits a fixed time or waits for a single file chooser. A browser check made during QA is a journey with page objects in `apps/platform/e2e`, never a scratch script.
 
+## Visual Parity Captures
+
+`.parity/parity-setup` prepares the real app for a capture run: a signed-in coach, her clients and programs, and a payment link of an ended call and an unconfirmed waitlist confirmation link, as the `paymentLinkToken` and `waitlistConfirmationToken` route parameters (the map's placeholders). It needs the platform and the prototype running locally, and every capture run starts and stops one setup, which removes everything it created. A session is split into the fixture runs below, each chosen by environment variable on the capture command (the setup inherits it):
+
+| Run | Environment | Rows |
+| --- | --- | --- |
+| default | none | the coach screens (`{builderClientId}` and the other client ids), the checkout rows C15 to C17 (a regular-price link) and C392; C14 and C18 need spent, voided and unpaid link variants, which are a follow-up |
+| reduced-entry | `PARITY_WAITLIST_FIXTURE=reduced-entry` | C390: also prints `reducedPaymentLinkToken`, whose visitor holds a reduced-price spot, so keep it apart from the spot-counter rows |
+| closed | `PARITY_WAITLIST_FIXTURE=closed` | C330 and C374: ten confirmed reduced-price signups |
+| archived | `PARITY_ARCHIVED_EXERCISES="Barbell Back Squat,Walking Lunges"` | C366, alone in its run |
+| store | `PARITY_SETUP=store` | C291 and C292: publishes the Store catalog, signed out |
+
+- Choose the run's rows with `parity_map.py manifest --rows <ids>`; the capture fails fast on a step that matches no element (`--step-timeout`).
+- Waitlist rows are written directly, because a signup is only confirmed from the link in its email, which the setup cannot read.
+- The setup logs the day it published the reading program. Run the capture with `TZ=UTC` in the same UTC day, so the prototype and the real side date the plan weeks alike.
+- Run the capture from `apps/platform`, where Playwright 1.64.1 is installed, or pass `--playwright-from apps/platform` (or set `PARITY_PLAYWRIGHT_FROM`); another Playwright on the path may not match the installed Chromium.
+
 ## Checks
 
 ```bash
