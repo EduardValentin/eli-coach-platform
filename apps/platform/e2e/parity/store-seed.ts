@@ -22,12 +22,10 @@ import { loadE2eEnvironment, requireEnv, requireRealEnv } from "../support/env";
 import { cleanUpRun } from "../support/run-cleanup";
 import { resolveRunId, runEmailPrefix } from "../support/run-id";
 import {
-  fileOf,
-  japaneseMenuPdf,
-  stretchingPhotoWebp,
-} from "../support/sample-resources";
+  PRODUCTS_PATH,
+  StoreProductRequests,
+} from "../support/store-product-requests";
 import {
-  DOWNLOAD_FIELD,
   publicationMetadataOf,
   type PrototypeProduct,
 } from "./store-seed-products";
@@ -49,8 +47,6 @@ const SEED_FOLDER = "store-seed";
 const RECORD_FILE = "run.json";
 const LOG_PREFIX = "[store-seed]";
 
-const PRODUCTS_PATH = "/api/management/store/products";
-const PUBLISHED = 201;
 const RETIRED = 200;
 
 const INSERT_ACCOUNT =
@@ -238,22 +234,9 @@ async function publishProduct(
   management: APIRequestContext,
   { product, slug }: { product: PrototypeProduct; slug: string },
 ): Promise<void> {
-  const parts = new FormData();
-  parts.append(
-    "metadata",
-    JSON.stringify(publicationMetadataOf(product, slug)),
+  await new StoreProductRequests(management).publishMetadataAccepted(
+    publicationMetadataOf(product, slug),
   );
-  parts.append("cover", fileOf(await stretchingPhotoWebp()));
-  parts.append(DOWNLOAD_FIELD, fileOf(japaneseMenuPdf()));
-  const answer = await answerOf(
-    await management.post(PRODUCTS_PATH, { multipart: parts }),
-  );
-
-  if (answer.status !== PUBLISHED) {
-    throw new SeedFailure(
-      `Publishing ${product.title} answered ${answer.status}: ${JSON.stringify(answer.body).slice(0, 500)}`,
-    );
-  }
 
   log(`published ${product.title} as ${slug}`);
 }

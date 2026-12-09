@@ -1,5 +1,10 @@
 import { randomUUID } from "node:crypto";
 
+import {
+  CREATOR_NAME,
+  DOWNLOAD_FIELD,
+} from "../support/store-product-requests";
+
 export type PrototypeProduct = {
   id: string;
   title: string;
@@ -12,9 +17,6 @@ export type PrototypeProduct = {
   includes: string[];
 };
 
-export const DOWNLOAD_FIELD = "file0";
-
-const CREATOR_NAME = "Eli Lungu";
 const CENTS_PER_UNIT = 100;
 
 const TYPE_SLUGS: ReadonlyMap<string, string> = new Map([
