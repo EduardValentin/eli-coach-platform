@@ -22,7 +22,7 @@ const MARK_ALL_READ_PATHS = [
 
 type AnsweredRequest = { method: string; url: string };
 
-export function answersMarkAllRead(answered: AnsweredRequest): boolean {
+function answersMarkAllRead(answered: AnsweredRequest): boolean {
   return (
     answered.method === "POST" &&
     MARK_ALL_READ_PATHS.includes(new URL(answered.url).pathname)

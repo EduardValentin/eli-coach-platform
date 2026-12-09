@@ -42,8 +42,8 @@ const MILLISECONDS_PER_SECOND = 1_000;
 export async function createHeldStripeSubscription(
   seed: HeldSubscriptionSeed,
   cleanupScope: string,
+  stripe: Stripe,
 ): Promise<StripeTestSubscription> {
-  const stripe = createStripeTestClient();
   const customer = await stripe.customers.create({
     email: seed.email,
     metadata: { assessmentCallId: seed.assessmentCallId },
@@ -219,7 +219,7 @@ async function payByDefaultWithTestCard(
   };
 }
 
-export async function coachingProductId(stripe: Stripe): Promise<string> {
+async function coachingProductId(stripe: Stripe): Promise<string> {
   try {
     return (await stripe.products.retrieve(COACHING_PRODUCT_ID)).id;
   } catch (error) {

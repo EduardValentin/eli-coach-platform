@@ -113,7 +113,7 @@ export class PortalRequests {
   }
 }
 
-export function blankOnboardingDraft(): SaveDraftRequest {
+function blankOnboardingDraft(): SaveDraftRequest {
   const [firstFormId] = ONBOARDING_FORM_IDS;
 
   return {

@@ -122,6 +122,7 @@ import { requireEnv } from "./env";
 import { PublicNav } from "./public-nav";
 import { resolveRunId, runEmailPrefix } from "./run-id";
 import { StripeBillingPortalPage } from "./stripe-billing-portal-page";
+import { createStripeTestClient } from "./stripe-environment";
 import { SuiteDatabase } from "./suite-database";
 import { StripeCheckoutPage } from "./stripe-checkout";
 import {
@@ -986,7 +987,12 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
           gender: "female",
           dateOfBirth: ADULT_DATE_OF_BIRTH,
         },
-        { ...seed, stripeCleanupScope, now: wallClock.testStartedAt },
+        {
+          ...seed,
+          stripeCleanupScope,
+          stripe: createStripeTestClient(),
+          now: wallClock.testStartedAt,
+        },
       );
     });
     await cleanUpRecordedStripeObjects(stripeCleanupScope, "[e2e cleanup]");
