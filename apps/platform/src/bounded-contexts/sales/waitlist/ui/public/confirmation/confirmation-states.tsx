@@ -45,11 +45,12 @@ const OUTCOMES = {
 export function WaitlistConfirmation() {
   const { confirm, phase, reopen } = useWaitlistConfirmation();
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const focusHeadingAfterPress = useRef(false);
+  const confirmButtonRef = useRef<HTMLButtonElement>(null);
+  const restoreFocusAfterPress = useRef(false);
   const shouldReduceMotion = useReducedMotion() === true;
 
   useEffect(() => {
-    if (!focusHeadingAfterPress.current) {
+    if (!restoreFocusAfterPress.current) {
       return;
     }
 
@@ -57,8 +58,12 @@ export function WaitlistConfirmation() {
       headingRef.current?.focus();
     }
 
+    if (phase.kind === "ready" && phase.pressFailed && !phase.pressing) {
+      confirmButtonRef.current?.focus();
+    }
+
     if (phase.kind !== "ready" || !phase.pressing) {
-      focusHeadingAfterPress.current = false;
+      restoreFocusAfterPress.current = false;
     }
   }, [phase]);
 
@@ -74,9 +79,10 @@ export function WaitlistConfirmation() {
       transition={{ duration: shouldReduceMotion ? 0 : FADE_SECONDS }}
     >
       <ConfirmationBody
+        confirmButtonRef={confirmButtonRef}
         headingRef={headingRef}
         onPress={() => {
-          focusHeadingAfterPress.current = true;
+          restoreFocusAfterPress.current = true;
           void confirm();
         }}
         onTryAgain={reopen}
@@ -109,12 +115,13 @@ function CheckingLink() {
 }
 
 function ConfirmationBody(props: {
+  confirmButtonRef: React.RefObject<HTMLButtonElement | null>;
   headingRef: React.RefObject<HTMLHeadingElement | null>;
   onPress: () => void;
   onTryAgain: () => void;
   phase: Exclude<ConfirmationPhase, { kind: "opening" }>;
 }) {
-  const { headingRef, onPress, onTryAgain, phase } = props;
+  const { confirmButtonRef, headingRef, onPress, onTryAgain, phase } = props;
 
   if (phase.kind === "ready") {
     return (
@@ -134,7 +141,11 @@ function ConfirmationBody(props: {
               {PRESS_FAILURE}
             </InlineProblem>
           ) : null}
-          <ConfirmButton onPress={onPress} pressing={phase.pressing} />
+          <ConfirmButton
+            buttonRef={confirmButtonRef}
+            onPress={onPress}
+            pressing={phase.pressing}
+          />
         </div>
       </DeadEndPage>
     );
@@ -180,13 +191,18 @@ function ConfirmationBody(props: {
   );
 }
 
-function ConfirmButton(props: { onPress: () => void; pressing: boolean }) {
+function ConfirmButton(props: {
+  buttonRef: React.RefObject<HTMLButtonElement | null>;
+  onPress: () => void;
+  pressing: boolean;
+}) {
   return (
     <Button
       aria-busy={props.pressing}
       aria-label={props.pressing ? "Confirming your email" : undefined}
       disabled={props.pressing}
       onClick={props.onPress}
+      ref={props.buttonRef}
       size="lg"
       type="button"
     >
