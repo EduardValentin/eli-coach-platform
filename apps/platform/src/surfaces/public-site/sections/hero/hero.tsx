@@ -9,7 +9,7 @@ import { buttonVariants } from "~/shared/design-system/primitives";
 
 import type { BotDetectionConfig } from "~/shared/submission-checks/bot-detection";
 
-import { WaitlistAvailabilityStatus } from "~/bounded-contexts/sales/waitlist/ui/public/availability-status";
+import { WaitlistSpotsCounter } from "~/bounded-contexts/sales/waitlist/ui/public/spots-counter";
 import { WaitlistEmailForm } from "~/bounded-contexts/sales/waitlist/ui/public/email-form";
 import { PRICING_PATH } from "~/surfaces/public-site/paths";
 import { BOOK_PATH } from "~/bounded-contexts/scheduling/public/paths";
@@ -199,9 +199,10 @@ export function PublicHero(props: PublicHeroProps) {
                       className="underline decoration-text-inverted/40 underline-offset-4 transition-colors hover:decoration-text-inverted"
                       to={PRICING_PATH}
                     >
-                      reduced pricing
-                    </Link>{" "}
-                    for early signups.
+                      waitlist pricing
+                    </Link>
+                    , limited to {props.waitlist.reducedPricingPlaces?.total}{" "}
+                    spots.
                   </>
                 )}
               </motion.p>
@@ -231,9 +232,8 @@ export function PublicHero(props: PublicHeroProps) {
                   },
                 })}
               >
-                <WaitlistAvailabilityStatus
-                  status={props.waitlist.availabilityStatus}
-                  variant="dark"
+                <WaitlistSpotsCounter
+                  placesRemaining={props.waitlist.placesRemaining}
                 />
               </motion.div>
             </div>

@@ -20,7 +20,6 @@ import {
   waitlistContext,
 } from "~/bounded-contexts/sales/public/request-context";
 import { BundleSelector } from "~/bounded-contexts/sales/subscriptions/ui/public/bundle-selector/bundle-selector";
-import { WaitlistAvailabilityStatus } from "~/bounded-contexts/sales/waitlist/ui/public/availability-status";
 import { WaitlistEmailForm } from "~/bounded-contexts/sales/waitlist/ui/public/email-form";
 import {
   presentWaitlist,
@@ -30,17 +29,13 @@ import {
 export async function loader({ context }: LoaderFunctionArgs) {
   const { waitlistController } = context.get(waitlistContext);
   const waitlist = presentWaitlist(await waitlistController.getWaitlist());
-  const { reducedPricingPlaces } = waitlist;
 
   return {
     cards: context
       .get(subscriptionsContext)
       .checkoutsController.loadPricingCards({
-        tier: reducedPricingPlaces ? "reduced" : "regular",
+        tier: waitlist.showsBundleOffer ? "reduced" : "regular",
       }),
-    pricing: reducedPricingPlaces
-      ? ({ pricing: "waitlist", reducedPricingPlaces } as const)
-      : ({ pricing: "regular" } as const),
     waitlist,
   };
 }
@@ -67,7 +62,7 @@ export const handle = { publicContentFrame: "full-bleed" } as const;
 
 export default function PricingRoute() {
   const { botDetection } = useOutletContext<PublicOutletContext>();
-  const { cards, pricing, waitlist } = useLoaderData<typeof loader>();
+  const { cards, waitlist } = useLoaderData<typeof loader>();
 
   return (
     <section
@@ -87,13 +82,11 @@ export default function PricingRoute() {
         </p>
       </header>
 
-      <BundleSelector cards={cards} mode="public" {...pricing} />
-
-      <p className="mx-auto mb-14 max-w-2xl text-center text-sm leading-5 text-copy-muted">
-        On the 3- and 6-month plans, you may cancel within the first 7 days if
-        coaching is not the right fit. After that, the full plan commitment
-        applies.
-      </p>
+      <BundleSelector
+        cards={cards}
+        mode="public"
+        pricing={waitlist.showsBundleOffer ? "waitlist" : "regular"}
+      />
 
       <section
         className={cn(
@@ -126,19 +119,15 @@ function WaitlistPricingCta(props: {
           : "Interested in the waitlist price?"}
       </h2>
       <p className="mb-8 text-base leading-6 text-copy-muted">
-        Leave your email and you'll be the first to know when spots open.
+        {props.waitlist.showsBundleOffer
+          ? "Join the waitlist and confirm your email to hold a reduced-price spot."
+          : "Leave your email and you'll be the first to know when spots open."}
       </p>
       <WaitlistEmailForm
         botDetection={props.botDetection}
         mode={mode}
         variant="light"
       />
-      <div className="mt-6">
-        <WaitlistAvailabilityStatus
-          status={props.waitlist.availabilityStatus}
-          variant="light"
-        />
-      </div>
     </>
   );
 }

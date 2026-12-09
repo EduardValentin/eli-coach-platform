@@ -167,7 +167,7 @@ describe("GetWaitlistUseCase", () => {
 
   it.each([
     [7, "available", 3],
-    [8, "limited", 2],
+    [8, "available", 2],
     [10, "closed", 0],
   ] as const)(
     "derives availability and places from one count of %i reduced signups",

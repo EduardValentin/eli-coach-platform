@@ -25,11 +25,8 @@ const activeOffer = {
   campaignSlug: "all-bundles-launch-1",
 } satisfies WaitlistOffer;
 const agedConsentTimestamp = "2025-01-01T00:00:00.000Z";
-const AVAILABLE_LABEL = "Reduced-price spots available";
-const LIMITED_LABEL = "Limited spots";
-const CLOSED_LABEL = "Reduced-price spots closed";
-const WAITLIST_PRICING_LABEL =
-  "Waitlist pricing — only 10 spots at these prices";
+const WAITLIST_PRICING_LABEL = "Waitlist pricing";
+const FIRST_TO_KNOW_SENTENCE = "first to know when spots open";
 const NORMAL_MODE_CTA = "Book a free call";
 const PUBLIC_HOST = "platform.example";
 
@@ -89,15 +86,15 @@ describe("waitlist API integration", () => {
     },
   );
 
-  it("renders the public waitlist availability on the home page", async () => {
+  it("renders the spots left on the home page", async () => {
     // arrange, act
     const response = await requestHomePage();
 
     // assert
-    const document = await response.text();
+    const document = visibleText(await response.text());
 
     expect(response.status).toBe(200);
-    expect(document).toContain(AVAILABLE_LABEL);
+    expect(document).toContain("10 spots left");
   });
 
   it("renders normal mode for a browser override", async () => {
@@ -111,7 +108,7 @@ describe("waitlist API integration", () => {
 
     expect(response.status).toBe(200);
     expect(document).toContain(NORMAL_MODE_CTA);
-    expect(document).not.toContain(AVAILABLE_LABEL);
+    expect(document).not.toContain("spots left");
   });
 
   it("observes persisted mode changes without restarting the server", async () => {
@@ -133,9 +130,9 @@ describe("waitlist API integration", () => {
 
     expect(normalModeResponse.status).toBe(200);
     expect(normalModeDocument).toContain(NORMAL_MODE_CTA);
-    expect(normalModeDocument).not.toContain(AVAILABLE_LABEL);
+    expect(normalModeDocument).not.toContain("spots left");
     expect(waitlistModeResponse.status).toBe(200);
-    expect(waitlistModeDocument).toContain(AVAILABLE_LABEL);
+    expect(visibleText(waitlistModeDocument)).toContain("10 spots left");
   });
 
   it("accepts a browser signup that reaches the server through the TLS-terminating proxy", async () => {
@@ -165,7 +162,7 @@ describe("waitlist API integration", () => {
 
     expect(response.status).toBe(200);
     expect(document).toContain(NORMAL_MODE_CTA);
-    expect(document).not.toContain(AVAILABLE_LABEL);
+    expect(document).not.toContain("spots left");
   });
 
   it("persists normalized signup consent evidence after a generic success response", async () => {
@@ -632,12 +629,9 @@ describe("waitlist API integration", () => {
     });
   });
 
-  it.each([
-    [7, "3 of 10 spots left", AVAILABLE_LABEL],
-    [9, "1 of 10 spots left", LIMITED_LABEL],
-  ])(
-    "names the spots left on the pricing page at once after %i reduced signups",
-    async (signupCount, counter, availabilityLabel) => {
+  it.each([7, 9])(
+    "shows the waitlist pill without a count on the pricing page after %i reduced signups",
+    async (signupCount) => {
       // arrange
       await joinAsManyPeople(signupCount);
 
@@ -645,16 +639,15 @@ describe("waitlist API integration", () => {
       const response = await requestPricingPage();
 
       // assert
-      const document = await response.text();
+      const document = visibleText(await response.text());
 
       expect(response.status).toBe(200);
       expect(document).toContain(WAITLIST_PRICING_LABEL);
-      expect(document).toContain(counter);
-      expect(document).toContain(availabilityLabel);
+      expect(document).not.toContain("spots left");
     },
   );
 
-  it("drops the label and the counter from the pricing page once reduced pricing is taken", async () => {
+  it("drops the pill and asks for the email on the pricing page once reduced pricing is taken", async () => {
     // arrange
     await joinAsManyPeople(WAITLIST_REDUCED_PRICING_CAP);
 
@@ -662,21 +655,21 @@ describe("waitlist API integration", () => {
     const response = await requestPricingPage();
 
     // assert
-    const document = await response.text();
+    const document = visibleText(await response.text());
 
     expect(response.status).toBe(200);
-    expect(document).not.toContain("Waitlist pricing");
+    expect(document).not.toContain(WAITLIST_PRICING_LABEL);
     expect(document).not.toContain("spots left");
-    expect(document).toContain(CLOSED_LABEL);
+    expect(document).toContain(FIRST_TO_KNOW_SENTENCE);
   });
 
   it.each([
-    [7, AVAILABLE_LABEL],
-    [9, LIMITED_LABEL],
-    [10, CLOSED_LABEL],
+    [7, "3 spots left"],
+    [9, "1 spot left"],
+    [10, "This round is full"],
   ])(
-    "shows no number of spots on the home page after %i reduced signups",
-    async (signupCount, availabilityLabel) => {
+    "shows the spots left on the home page after %i reduced signups",
+    async (signupCount, counter) => {
       // arrange
       await joinAsManyPeople(signupCount);
 
@@ -684,11 +677,10 @@ describe("waitlist API integration", () => {
       const response = await requestHomePage();
 
       // assert
-      const document = await response.text();
+      const document = visibleText(await response.text());
 
       expect(response.status).toBe(200);
-      expect(document).toContain(availabilityLabel);
-      expect(document).not.toContain("spots left");
+      expect(document).toContain(counter);
       expect(document).not.toContain("of 10");
     },
   );
@@ -984,4 +976,8 @@ async function waitForAWriteBlockedOnTheOpenTransaction(): Promise<void> {
       }),
     )
     .toBeGreaterThan(0);
+}
+
+function visibleText(document: string): string {
+  return document.replace(/<[^>]*>/g, "");
 }

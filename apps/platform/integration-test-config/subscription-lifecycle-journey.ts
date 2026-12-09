@@ -211,7 +211,7 @@ export function stripeRefundedChargeObject(
   paymentIntentId: string = paymentIntentOf(STRIPE_CHECKOUT_SESSION_ID),
 ): Record<string, unknown> {
   return {
-    amount: 44700,
+    amount: 42900,
     amount_refunded: refundedCents,
     currency: "eur",
     customer: STRIPE_CUSTOMER_ID,
@@ -219,7 +219,7 @@ export function stripeRefundedChargeObject(
     metadata: {},
     object: "charge",
     payment_intent: paymentIntentId,
-    refunded: refundedCents >= 44700,
+    refunded: refundedCents >= 42900,
   };
 }
 

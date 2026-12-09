@@ -53,7 +53,11 @@ const activeOffer = {
   plan: "all-bundles",
 } as const;
 
-const WAITLIST_LABEL = "Waitlist pricing — only 10 spots at these prices";
+const WAITLIST_LABEL = "Waitlist pricing";
+const WAITLIST_CONFIRM_SENTENCE =
+  "Join the waitlist and confirm your email to hold a reduced-price spot.";
+const FIRST_TO_KNOW_SENTENCE =
+  "Leave your email and you'll be the first to know when spots open.";
 
 function presentedWaitlist(
   snapshot: Omit<WaitlistSnapshot, "offer">,
@@ -83,16 +87,11 @@ afterAll(() => {
 });
 
 function pricingPageFor(waitlist: WaitlistPresentation) {
-  const { reducedPricingPlaces } = waitlist;
-
   return {
     cards: presentBundleCards(
       COACHING_BUNDLES,
-      reducedPricingPlaces ? "reduced" : "regular",
+      waitlist.showsBundleOffer ? "reduced" : "regular",
     ),
-    pricing: reducedPricingPlaces
-      ? ({ pricing: "waitlist", reducedPricingPlaces } as const)
-      : ({ pricing: "regular" } as const),
     waitlist,
   };
 }
@@ -205,7 +204,7 @@ describe("PricingRoute", () => {
         within(bundleCard).getByRole("heading", { level: 3, name: /\S/ }),
       ).toBeInTheDocument();
     }
-    expect(screen.getByRole("status")).toBeInTheDocument();
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
     expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
     expect(getPricingEmailInput()).toBeInTheDocument();
     expect(getPricingSubmitButton()).toBeDisabled();
@@ -216,15 +215,12 @@ describe("PricingRoute", () => {
     ).toBeUndefined();
   });
 
-  it.each([
-    ["available", 10],
-    ["limited", 2],
-  ] as const)(
-    "selects reduced pricing when availability is %s",
-    (availability, remaining) => {
+  it.each([10, 2])(
+    "selects reduced pricing with %i of 10 spots left",
+    (remaining) => {
       // arrange
       const waitlist = presentedWaitlist({
-        availability,
+        availability: "available",
         enabled: true,
         reducedPricingPlaces: { remaining, total: 10 },
       });
@@ -257,7 +253,7 @@ describe("PricingRoute", () => {
     await user.type(getPricingEmailInput(), "eli@example.com");
 
     // assert
-    expect(screen.getByRole("alert")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
     expect(getPricingSubmitButton()).toBeEnabled();
     for (const announcements of getBundlePriceAnnouncements()) {
@@ -388,6 +384,7 @@ describe("PricingRoute", () => {
 
     // act
     await joinFromThePricingPage(user);
+    expect(screen.getByText("One more step.")).toBeInTheDocument();
     await router.navigate("/route-transition");
     await screen.findByTestId("route-transition");
     expect(router.state.location.pathname).toBe("/route-transition");
@@ -399,33 +396,51 @@ describe("PricingRoute", () => {
     // assert
     expect(submittedEmail).toBe("eli@example.com");
     expect(submittedToken).toBe(TURNSTILE_TEST_RESPONSE_TOKEN);
-    expect(screen.getByRole("status")).toBeInTheDocument();
     expect(getPricingSubmitButton()).toBeDisabled();
   });
 
-  it.each([
-    ["available", 3],
-    ["limited", 1],
-  ] as const)(
-    "names the reduced-price places and how many remain while availability is %s",
-    (availability, remaining) => {
-      // arrange
-      const waitlist = presentedWaitlist({
-        availability,
-        enabled: true,
-        reducedPricingPlaces: { remaining, total: 10 },
-      });
+  it("shows the waitlist pill, the confirmation sentence and no spots-left line while spots remain", () => {
+    // arrange
+    const waitlist = presentedWaitlist({
+      availability: "available",
+      enabled: true,
+      reducedPricingPlaces: { remaining: 3, total: 10 },
+    });
 
-      // act
-      renderPricingRoute(waitlist);
+    // act
+    renderPricingRoute(waitlist);
 
-      // assert
-      expect(screen.getByText(WAITLIST_LABEL)).toBeInTheDocument();
-      expect(
-        screen.getByText(`${remaining} of 10 spots left`),
-      ).toBeInTheDocument();
-    },
-  );
+    // assert
+    expect(screen.getByText(WAITLIST_LABEL)).toBeInTheDocument();
+    expect(screen.getByText(WAITLIST_CONFIRM_SENTENCE)).toBeInTheDocument();
+    expect(screen.queryByText(/spots left/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/first 7 days/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+
+  it("shows the reduced and original prices and the savings badges of the waitlist pricing", () => {
+    // arrange
+    const waitlist = presentedWaitlist({
+      availability: "available",
+      enabled: true,
+      reducedPricingPlaces: { remaining: 3, total: 10 },
+    });
+
+    // act
+    renderPricingRoute(waitlist);
+
+    // assert
+    expect(screen.getByText("Save 10%")).toBeInTheDocument();
+    expect(screen.getByText("Save 16%")).toBeInTheDocument();
+    expect(
+      screen.getByLabelText("Original 3 months billing total €429"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Billed as €375")).toBeInTheDocument();
+    expect(
+      screen.getByLabelText("Original 6 months billing total €798"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Billed as €696")).toBeInTheDocument();
+  });
 
   it.each([
     {
@@ -434,13 +449,8 @@ describe("PricingRoute", () => {
       reducedPricingPlaces: { remaining: 0, total: 10 },
     },
     { availability: null, enabled: true, reducedPricingPlaces: null },
-    {
-      availability: "available",
-      enabled: false,
-      reducedPricingPlaces: { remaining: 10, total: 10 },
-    },
   ] as const)(
-    "shows neither the label nor the counter ($availability, enabled $enabled)",
+    "shows no waitlist pill and the first-to-know sentence ($availability)",
     (snapshot) => {
       // arrange
       const waitlist = presentedWaitlist(snapshot);
@@ -450,11 +460,28 @@ describe("PricingRoute", () => {
 
       // assert
       expect(screen.queryByText(WAITLIST_LABEL)).not.toBeInTheDocument();
+      expect(screen.getByText(FIRST_TO_KNOW_SENTENCE)).toBeInTheDocument();
       expect(screen.queryByText(/spots left/)).not.toBeInTheDocument();
     },
   );
 
-  it("keeps the counter and skips the pricing loader after a successful join", async () => {
+  it("shows no waitlist pill and no count for normal pricing", () => {
+    // arrange
+    const waitlist = presentedWaitlist({
+      availability: "available",
+      enabled: false,
+      reducedPricingPlaces: { remaining: 10, total: 10 },
+    });
+
+    // act
+    renderPricingRoute(waitlist);
+
+    // assert
+    expect(screen.queryByText(WAITLIST_LABEL)).not.toBeInTheDocument();
+    expect(screen.queryByText(/spots left/)).not.toBeInTheDocument();
+  });
+
+  it("shows the confirmation message after a join without reloading the pricing loader", async () => {
     // arrange
     const user = userEvent.setup();
     const waitlistAfterTheJoin = presentedWaitlist({
@@ -481,7 +508,8 @@ describe("PricingRoute", () => {
     await joinFromThePricingPage(user);
 
     // assert
-    expect(screen.getByText("3 of 10 spots left")).toBeInTheDocument();
+    expect(screen.getByText("One more step.")).toBeInTheDocument();
+    expect(screen.queryByText(/spots left/)).not.toBeInTheDocument();
     expect(pricingLoader).not.toHaveBeenCalled();
   });
 });

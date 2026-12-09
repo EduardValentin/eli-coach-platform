@@ -9,15 +9,10 @@ import type { CoachingBundleCard } from "~/bounded-contexts/sales/subscriptions/
 import { BundleBenefits } from "./bundle-benefits";
 import { BundleCard } from "./bundle-card";
 
-type ReducedPricingPlaces = { remaining: number; total: number };
-
-type PublicBundlePricing =
-  | { pricing?: "regular" }
-  | { pricing: "waitlist"; reducedPricingPlaces: ReducedPricingPlaces };
-
-type PublicBundleSelectorProps = PublicBundlePricing & {
+type PublicBundleSelectorProps = {
   cards: readonly CoachingBundleCard[];
   mode: "public";
+  pricing?: "regular" | "waitlist";
 };
 
 type CheckoutBundleSelectorProps = {
@@ -36,31 +31,22 @@ type BundleSelectorProps =
   PublicBundleSelectorProps | CheckoutBundleSelectorProps;
 
 const REDUCED_PRICE_BANNER = "Your reduced price — held for you";
+const WAITLIST_PRICE_BANNER = "Waitlist pricing";
 
 export function BundleSelector(props: BundleSelectorProps) {
   const headingId = useId();
   const checkout = props.mode === "checkout" ? props : null;
-  const reducedPricingPlaces =
-    props.mode === "public" && props.pricing === "waitlist"
-      ? props.reducedPricingPlaces
-      : null;
+  const showsWaitlistPricing =
+    props.mode === "public" && props.pricing === "waitlist";
 
   return (
     <div className="mx-auto w-full max-w-4xl" data-parity-root="BundleSelector">
       <h2 className="ui-sr-only" id={headingId}>
         Coaching bundle options
       </h2>
-      {reducedPricingPlaces ? (
+      {showsWaitlistPricing ? (
         <PricingBanner>
-          <PricingPill>
-            {`Waitlist pricing — only ${reducedPricingPlaces.total} spots at these prices`}
-          </PricingPill>
-          <p
-            className="text-sm font-medium text-brand-secondary-ink tabular-nums"
-            data-parity="waitlist-spots-left"
-          >
-            {`${reducedPricingPlaces.remaining} of ${reducedPricingPlaces.total} spots left`}
-          </p>
+          <PricingPill>{WAITLIST_PRICE_BANNER}</PricingPill>
         </PricingBanner>
       ) : null}
       {checkout?.pricing === "reduced" ? (

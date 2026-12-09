@@ -306,6 +306,30 @@ describe("WaitlistEmailForm", () => {
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 
+  it("shows the two-line confirmation prompt after a successful signup", async () => {
+    // arrange
+    mockWaitlistSubmit({
+      success: true,
+    });
+
+    renderForm();
+
+    // act
+    await typeEmailAndSubmit();
+
+    // assert
+    const message = await screen.findByText("One more step.");
+    expect(message).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Check your inbox and click the link in the email to confirm your spot.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText("You're in. Keep an eye on your inbox."),
+    ).not.toBeInTheDocument();
+  });
+
   it("launches confetti after a generic signup response from a full waitlist", async () => {
     // arrange
     mockWaitlistSubmit({

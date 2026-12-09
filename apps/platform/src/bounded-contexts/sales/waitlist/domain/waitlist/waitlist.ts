@@ -5,7 +5,7 @@ export type WaitlistOffer = {
   plan: WaitlistOfferPlan;
 };
 
-export type WaitlistAvailability = "available" | "limited" | "closed";
+export type WaitlistAvailability = "available" | "closed";
 
 export type WaitlistReducedPricingPlaces = {
   remaining: number;
@@ -46,13 +46,7 @@ export class Waitlist {
   availability(reducedPricingSignupCount: number): WaitlistAvailability {
     const { remaining } = this.reducedPricingPlaces(reducedPricingSignupCount);
 
-    if (remaining === 0) {
-      return "closed";
-    }
-
-    return remaining / WAITLIST_REDUCED_PRICING_CAP <= 0.2
-      ? "limited"
-      : "available";
+    return remaining === 0 ? "closed" : "available";
   }
 
   reducedPricingPlaces(

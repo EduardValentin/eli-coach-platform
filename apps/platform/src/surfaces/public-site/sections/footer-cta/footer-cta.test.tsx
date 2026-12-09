@@ -30,7 +30,7 @@ afterEach(() => {
 });
 
 function renderFooterCta(waitlist: {
-  availability: "available" | "limited" | "closed" | null;
+  availability: "available" | "closed" | null;
   enabled: boolean;
 }) {
   const waitlistPresentation = presentWaitlist({
@@ -39,9 +39,7 @@ function renderFooterCta(waitlist: {
       waitlist.availability === null
         ? null
         : {
-            remaining: { available: 10, closed: 0, limited: 2 }[
-              waitlist.availability
-            ],
+            remaining: { available: 2, closed: 0 }[waitlist.availability],
             total: 10,
           },
     offer: activeOffer,

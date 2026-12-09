@@ -19,18 +19,15 @@ const activeOffer = {
 } as const;
 
 describe("pricing page loader", () => {
-  it.each([
-    ["available", { remaining: 3, total: 10 }],
-    ["limited", { remaining: 1, total: 10 }],
-  ] as const)(
-    "presents the reduced cards under waitlist pricing while availability is %s",
-    async (availability, reducedPricingPlaces) => {
+  it.each([2, 10])(
+    "presents the reduced cards under waitlist pricing with %i spots left",
+    async (remaining) => {
       // arrange
       const { args, loadPricingCards } = createLoaderArguments({
-        availability,
+        availability: "available",
         enabled: true,
         offer: activeOffer,
-        reducedPricingPlaces,
+        reducedPricingPlaces: { remaining, total: 10 },
       });
 
       // act
@@ -38,10 +35,7 @@ describe("pricing page loader", () => {
 
       // assert
       expect(loadPricingCards).toHaveBeenCalledWith({ tier: "reduced" });
-      expect(page).toMatchObject({
-        cards: ["reduced cards"],
-        pricing: { pricing: "waitlist", reducedPricingPlaces },
-      });
+      expect(page).toMatchObject({ cards: ["reduced cards"] });
     },
   );
 
@@ -65,17 +59,14 @@ describe("pricing page loader", () => {
 
       // assert
       expect(loadPricingCards).toHaveBeenCalledWith({ tier: "regular" });
-      expect(page).toMatchObject({
-        cards: ["regular cards"],
-        pricing: { pricing: "regular" },
-      });
+      expect(page).toMatchObject({ cards: ["regular cards"] });
     },
   );
 
   it("presents the whole page from a single waitlist read", async () => {
     // arrange
     const { args, getWaitlist } = createLoaderArguments({
-      availability: "limited",
+      availability: "available",
       enabled: true,
       offer: activeOffer,
       reducedPricingPlaces: { remaining: 2, total: 10 },
@@ -87,8 +78,8 @@ describe("pricing page loader", () => {
     // assert
     expect(getWaitlist).toHaveBeenCalledTimes(1);
     expect(page.waitlist).toMatchObject({
-      availabilityStatus: { label: "Limited spots", tone: "open" },
-      mode: "limited",
+      mode: "open",
+      placesRemaining: 2,
       reducedPricingPlaces: { remaining: 2, total: 10 },
       showsBundleOffer: true,
     });

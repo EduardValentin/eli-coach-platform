@@ -8633,7 +8633,20 @@
         "waitFor": "[data-parity=\"waitlist-success\"]"
       }
     ],
-    "real": []
+    "real": [
+      {
+        "fill": [
+          "[data-parity-root=\"Hero\"] form input",
+          "parity@example.com"
+        ]
+      },
+      {
+        "click": "[data-parity-root=\"Hero\"] form >> role=button[name=\"Join the list\" s]"
+      },
+      {
+        "waitFor": "[data-parity=\"waitlist-success\"]"
+      }
+    ]
   },
   "pricing-card-submitted": {
     "prototype": [
@@ -8650,7 +8663,20 @@
         "waitFor": "[data-parity=\"waitlist-success\"]"
       }
     ],
-    "real": []
+    "real": [
+      {
+        "fill": [
+          "[data-parity-root=\"Pricing\"] form input",
+          "parity@example.com"
+        ]
+      },
+      {
+        "click": "[data-parity-root=\"Pricing\"] form >> role=button[name=\"Join the list\" s]"
+      },
+      {
+        "waitFor": "[data-parity=\"waitlist-success\"]"
+      }
+    ]
   },
   "confirm-ready": {
     "prototype": [

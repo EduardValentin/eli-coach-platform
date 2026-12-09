@@ -42,22 +42,24 @@ afterEach(() => {
 
 function renderHero(
   waitlist: {
-    availability: "available" | "limited" | "closed" | null;
+    availability: "available" | "closed" | null;
     enabled: boolean;
+    remaining?: number;
   },
   options: {
     reducedMotion?: "always" | "never" | "user";
   } = {},
 ) {
   const waitlistPresentation = presentWaitlist({
-    ...waitlist,
+    availability: waitlist.availability,
+    enabled: waitlist.enabled,
     reducedPricingPlaces:
       waitlist.availability === null
         ? null
         : {
-            remaining: { available: 10, closed: 0, limited: 2 }[
-              waitlist.availability
-            ],
+            remaining:
+              waitlist.remaining ??
+              (waitlist.availability === "closed" ? 0 : 10),
             total: 10,
           },
     offer: activeOffer,
@@ -160,6 +162,98 @@ describe("PublicHero local interactions", () => {
     expect(screen.getByRole("textbox", { name: /\S/ })).toBeInTheDocument();
     expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
     expect(getHeroSubmitButton()).toBeDisabled();
+  });
+
+  it("names waitlist pricing and the spot total in the open subtitle", () => {
+    // arrange
+    const waitlist = { availability: "available" as const, enabled: true };
+
+    // act
+    renderHero(waitlist);
+
+    // assert
+    expect(
+      screen.getByText(
+        (_, element) =>
+          element?.tagName === "P" &&
+          element.textContent ===
+            "Strength, nutrition, and cycle-aware coaching, with waitlist pricing, limited to 10 spots.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "waitlist pricing" }),
+    ).toHaveAttribute("href", "/pricing");
+  });
+
+  it("shows the plural spots left as a live counter", () => {
+    // arrange
+    const waitlist = {
+      availability: "available" as const,
+      enabled: true,
+      remaining: 8,
+    };
+
+    // act
+    renderHero(waitlist);
+
+    // assert
+    expect(screen.getByRole("status")).toHaveTextContent("8 spots left");
+  });
+
+  it("shows the singular spot left when one spot remains", () => {
+    // arrange
+    const waitlist = {
+      availability: "available" as const,
+      enabled: true,
+      remaining: 1,
+    };
+
+    // act
+    renderHero(waitlist);
+
+    // assert
+    expect(screen.getByRole("status")).toHaveTextContent("1 spot left");
+  });
+
+  it("shows no counter and the round-full eyebrow when no spot is left", () => {
+    // arrange
+    const waitlist = { availability: "closed" as const, enabled: true };
+
+    // act
+    renderHero(waitlist);
+
+    // assert
+    expect(screen.getByText("This round is full")).toBeInTheDocument();
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(screen.queryByText(/spots? left/)).not.toBeInTheDocument();
+  });
+
+  it("keeps the closed subtitle and shows the outage message when availability is unknown", () => {
+    // arrange
+    const closed = { availability: "closed" as const, enabled: true };
+    const unknown = { availability: null, enabled: true };
+
+    // act
+    const { unmount } = renderHero(closed);
+
+    // assert
+    expect(
+      screen.getByText(
+        "Leave your email — I'll let you know when new spots open.",
+      ),
+    ).toBeInTheDocument();
+    unmount();
+
+    // act
+    renderHero(unknown);
+
+    // assert
+    expect(
+      screen.getByText("Join the waitlist to hear when coaching opens."),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "We couldn't load waitlist availability right now.",
+    );
   });
 
   it("keeps the waitlist form available with an error when observation is unavailable", () => {

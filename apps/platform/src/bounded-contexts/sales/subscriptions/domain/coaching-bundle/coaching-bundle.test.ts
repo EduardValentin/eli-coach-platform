@@ -14,10 +14,10 @@ describe("CoachingBundle", () => {
   it.each<[CoachingBundleId, PriceTier, number, number]>([
     ["1-month", "regular", 159, 159],
     ["1-month", "reduced", 139, 139],
-    ["3-months", "regular", 149, 447],
+    ["3-months", "regular", 143, 429],
     ["3-months", "reduced", 125, 375],
-    ["6-months", "regular", 139, 834],
-    ["6-months", "reduced", 119, 714],
+    ["6-months", "regular", 133, 798],
+    ["6-months", "reduced", 116, 696],
   ])(
     "%s at the %s tier costs %i per month and %i in total",
     (id, tier, expectedPerMonth, expectedTotal) => {
@@ -35,7 +35,7 @@ describe("CoachingBundle", () => {
   );
 
   it.each<[PriceTier, number]>([
-    ["regular", 44700],
+    ["regular", 42900],
     ["reduced", 37500],
   ])("3-months at the %s tier charges %i cents", (tier, expectedCents) => {
     // arrange

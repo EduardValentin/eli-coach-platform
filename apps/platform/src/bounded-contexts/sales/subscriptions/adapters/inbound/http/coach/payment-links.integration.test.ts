@@ -84,10 +84,10 @@ describe("payment links integration", () => {
     });
     expect(emails[0]?.text).toContain("1 month: €159 per month, €159 in total");
     expect(emails[0]?.text).toContain(
-      "3 months: €149 per month, €447 in total",
+      "3 months: €143 per month, €429 in total",
     );
     expect(emails[0]?.text).toContain(
-      "6 months: €139 per month, €834 in total",
+      "6 months: €133 per month, €798 in total",
     );
     expect(emails[0]?.text.match(/\/select-bundle#/g)).toHaveLength(1);
   });
@@ -107,7 +107,7 @@ describe("payment links integration", () => {
     expect(email?.subject).toBe(PAYMENT_LINK_EMAIL_SUBJECTS.reduced);
     expect(email?.text).toContain("1 month: €139 per month, €139 in total");
     expect(email?.text).toContain("3 months: €125 per month, €375 in total");
-    expect(email?.text).toContain("6 months: €119 per month, €714 in total");
+    expect(email?.text).toContain("6 months: €116 per month, €696 in total");
   });
 
   it("voids the earlier link when the coach re-sends", async () => {

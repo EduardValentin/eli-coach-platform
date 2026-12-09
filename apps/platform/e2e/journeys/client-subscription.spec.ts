@@ -21,7 +21,7 @@ const FULL_REFUND_CONFIRMATION =
   "You'll get a full refund and your access ends right away.";
 const IMMEDIATE_START_BODY =
   "I give up my 14-day right of withdrawal so Eli can start on my program now. If I cancel after that, there is no refund.";
-const REFUND_DUE = "€447";
+const REFUND_DUE = "€429";
 const PORTAL_PATHS = ["/client", "/client/settings", "/client/profile"];
 const START_NOW_PROBLEM =
   "Your program couldn't be started just now. Nothing has changed, so please try again.";

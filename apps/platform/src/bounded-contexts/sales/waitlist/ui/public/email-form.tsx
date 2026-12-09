@@ -7,7 +7,7 @@ import {
   useClientReducedMotionPreference,
 } from "~/shared/design-system/motion";
 import { Button } from "~/shared/design-system/primitives";
-import { AlertCircle, CheckCircle2, Loader2 } from "lucide-react";
+import { AlertCircle, Loader2, Mail } from "lucide-react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import type { FormEvent } from "react";
 import { useId, useState } from "react";
@@ -146,23 +146,38 @@ function WaitlistJoinedMessage(props: { variant: WaitlistFormVariant }) {
   return (
     <motion.div
       animate={{ opacity: 1, scale: 1 }}
-      className="flex flex-col items-center gap-3 py-2"
+      className="flex max-w-md flex-col items-center py-2 text-center"
+      data-parity="waitlist-success"
       initial={{ opacity: 0, scale: 0.95 }}
       transition={{ duration: 0.4, ease: publicEaseOut }}
     >
-      <CheckCircle2
-        aria-hidden="true"
-        className="text-brand-secondary"
-        size={36}
-        strokeWidth={1.5}
-      />
       <p
-        className={cn("font-heading text-lg font-medium", {
-          "text-text-inverted": props.variant === "dark",
-          "text-text-primary": props.variant === "light",
+        className={cn(
+          "flex items-center gap-2 font-heading text-xl font-medium",
+          {
+            "text-text-inverted": props.variant === "dark",
+            "text-text-primary": props.variant === "light",
+          },
+        )}
+      >
+        <Mail
+          aria-hidden="true"
+          className={cn({
+            "text-text-inverted": props.variant === "dark",
+            "text-brand-secondary": props.variant === "light",
+          })}
+          size={24}
+          strokeWidth={1.5}
+        />
+        One more step.
+      </p>
+      <p
+        className={cn("mt-2 text-balance text-base", {
+          "text-text-inverted/80": props.variant === "dark",
+          "text-copy-muted": props.variant === "light",
         })}
       >
-        You're in. Keep an eye on your inbox.
+        Check your inbox and click the link in the email to confirm your spot.
       </p>
     </motion.div>
   );

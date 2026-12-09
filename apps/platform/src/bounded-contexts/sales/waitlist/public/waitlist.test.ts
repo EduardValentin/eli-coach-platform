@@ -11,7 +11,6 @@ const ERROR_MESSAGE_SENTINEL = "opaque-error";
 describe("waitlistSchema", () => {
   it.each([
     ["available", { remaining: 3, total: 10 }],
-    ["limited", { remaining: 1, total: 10 }],
     ["closed", { remaining: 0, total: 10 }],
     [null, null],
   ] as const)(

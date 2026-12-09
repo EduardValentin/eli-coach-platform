@@ -160,7 +160,7 @@ describe("client subscription integration", () => {
         cancelledAt: DAY_13,
         accessEndsAt: DAY_13,
         refundReason: "full-refund",
-        refundDueCents: 44700,
+        refundDueCents: 42900,
         refundDueBy: REFUND_DUE_BY,
         refundedCents: 0,
         refundedAt: null,
@@ -174,7 +174,7 @@ describe("client subscription integration", () => {
       const [refundDueEmail, ...otherRefundDueEmails] = await refundDueEmails();
       expect(otherRefundDueEmails).toEqual([]);
       expect(refundDueEmail?.subject).toBe(
-        "Ana Popescu cancelled — refund due €447 by 17 November",
+        "Ana Popescu cancelled — refund due €429 by 17 November",
       );
       expect(refundDueEmail?.replyTo).toBe(ANA.email);
       const portal = await rig.requestAs(ANA_SESSION, CLIENT_PORTAL);
@@ -701,19 +701,19 @@ describe("client subscription integration", () => {
       await lifecycle.deliverEvent({
         id: "evt_subscription_refunded",
         type: "charge.refunded",
-        object: stripeRefundedChargeObject(44700),
+        object: stripeRefundedChargeObject(42900),
       });
 
       // assert
       expect(partRefunded).toMatchObject({
-        refundDueCents: 44700,
+        refundDueCents: 42900,
         refundedCents: 10000,
         refundedAt: null,
       });
       expect(partRefundedStanding).toMatchObject({ coachingRefundDue: true });
       expect(await lifecycle.subscriptionRow()).toMatchObject({
-        refundDueCents: 44700,
-        refundedCents: 44700,
+        refundDueCents: 42900,
+        refundedCents: 42900,
         refundedAt: fullyRefundedAt,
       });
       expect(await clients.standingOf(ANA.email)).toMatchObject({
@@ -738,7 +738,7 @@ describe("client subscription integration", () => {
         id: "evt_subscription_first_refunded",
         type: "charge.refunded",
         object: stripeRefundedChargeObject(
-          44700,
+          42900,
           paymentIntentOf(WAITING_PURCHASE.checkout.sessionId),
         ),
       });
@@ -746,8 +746,8 @@ describe("client subscription integration", () => {
       // assert
       expect(response.status).toBe(200);
       expect(await lifecycle.subscriptionRow()).toMatchObject({
-        refundDueCents: 44700,
-        refundedCents: 44700,
+        refundDueCents: 42900,
+        refundedCents: 42900,
         refundedAt: DAY_13,
       });
       expect(
@@ -772,7 +772,7 @@ describe("client subscription integration", () => {
       const response = await lifecycle.deliverEvent({
         id: "evt_subscription_other_charge_refunded",
         type: "charge.refunded",
-        object: stripeRefundedChargeObject(44700, "pi_of_another_charge"),
+        object: stripeRefundedChargeObject(42900, "pi_of_another_charge"),
       });
 
       // assert

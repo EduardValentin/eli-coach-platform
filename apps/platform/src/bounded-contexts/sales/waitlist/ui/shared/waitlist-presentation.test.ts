@@ -11,10 +11,10 @@ const activeOffer = {
 const scenarios = [
   {
     expected: {
-      availabilityStatus: null,
       isClosed: false,
       isUnavailable: false,
       mode: "disabled",
+      placesRemaining: null,
       reducedPricingPlaces: null,
       showsAuthControls: true,
       showsBundleOffer: false,
@@ -29,13 +29,10 @@ const scenarios = [
   },
   {
     expected: {
-      availabilityStatus: {
-        label: "Reduced-price spots available",
-        tone: "open",
-      },
       isClosed: false,
       isUnavailable: false,
       mode: "open",
+      placesRemaining: 3,
       reducedPricingPlaces: { remaining: 3, total: 10 },
       showsAuthControls: false,
       showsBundleOffer: true,
@@ -50,31 +47,28 @@ const scenarios = [
   },
   {
     expected: {
-      availabilityStatus: { label: "Limited spots", tone: "open" },
       isClosed: false,
       isUnavailable: false,
-      mode: "limited",
-      reducedPricingPlaces: { remaining: 1, total: 10 },
+      mode: "open",
+      placesRemaining: 2,
+      reducedPricingPlaces: { remaining: 2, total: 10 },
       showsAuthControls: false,
       showsBundleOffer: true,
     },
-    name: "limited",
+    name: "open with two of ten left",
     waitlist: {
-      availability: "limited",
+      availability: "available",
       enabled: true,
       offer: activeOffer,
-      reducedPricingPlaces: { remaining: 1, total: 10 },
+      reducedPricingPlaces: { remaining: 2, total: 10 },
     },
   },
   {
     expected: {
-      availabilityStatus: {
-        label: "Reduced-price spots closed",
-        tone: "closed",
-      },
       isClosed: true,
       isUnavailable: false,
       mode: "closed",
+      placesRemaining: 0,
       reducedPricingPlaces: null,
       showsAuthControls: false,
       showsBundleOffer: false,
@@ -89,10 +83,10 @@ const scenarios = [
   },
   {
     expected: {
-      availabilityStatus: null,
       isClosed: false,
       isUnavailable: true,
       mode: "unavailable",
+      placesRemaining: null,
       reducedPricingPlaces: null,
       showsAuthControls: false,
       showsBundleOffer: false,

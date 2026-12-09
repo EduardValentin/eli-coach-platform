@@ -19,7 +19,6 @@ import type { BotDetectionConfig } from "~/shared/submission-checks/bot-detectio
 
 import { STORE_PATH } from "~/bounded-contexts/sales/public/paths";
 import { LegalNav } from "~/surfaces/public-site/sections/legal/legal-nav";
-import { WaitlistAvailabilityStatus } from "~/bounded-contexts/sales/waitlist/ui/public/availability-status";
 import { WaitlistEmailForm } from "~/bounded-contexts/sales/waitlist/ui/public/email-form";
 import { PRICING_PATH } from "~/surfaces/public-site/paths";
 
@@ -152,11 +151,6 @@ function FooterWaitlistContent(props: PublicFooterCtaProps) {
         <WaitlistEmailForm
           botDetection={props.botDetection}
           mode={mode}
-          variant="light"
-        />
-        <WaitlistAvailabilityStatus
-          announcement="none"
-          status={props.waitlist.availabilityStatus}
           variant="light"
         />
       </FooterActionsReveal>

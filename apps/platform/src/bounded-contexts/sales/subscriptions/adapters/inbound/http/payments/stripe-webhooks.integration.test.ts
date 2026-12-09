@@ -197,7 +197,7 @@ describe("stripe webhooks integration", () => {
     expect(await clients.standingOf(ANA.email)).toEqual(PURCHASED_STANDING);
     expect(await readSubscriptions()).toEqual([
       {
-        amountCents: 44700,
+        amountCents: 42900,
         assessmentCallId: callId,
         bundleId: "3-months",
         currency: "eur",
