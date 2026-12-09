@@ -44,7 +44,6 @@ vi.mock("~/bounded-contexts/sales/waitlist/ui/public/confetti", () => ({
 import { COACHING_BUNDLES } from "~/bounded-contexts/sales/subscriptions/domain/coaching-bundle";
 import { presentBundleCards } from "~/bounded-contexts/sales/subscriptions/public/bundle-cards";
 import {
-  action as _serverAction,
   clientAction as waitlistClientAction,
   clientLoader as waitlistClientLoader,
   shouldRevalidate as waitlistShouldRevalidate,
@@ -75,11 +74,11 @@ const waitlistState: {
   remaining: number;
 } = { answer: "good", enabled: true, remaining: 10 };
 
-const reads = { answered: 0, root: 0, shell: 0, waitlist: 0 };
+const reads = { waitlistAnswers: 0, root: 0, shell: 0, waitlist: 0 };
 const realSetInterval = globalThis.setInterval;
 const realClearInterval = globalThis.clearInterval;
-const rereadTimers = new Map<number, () => void>();
-let nextTimerId = 1_000_000;
+type IntervalHandle = Parameters<typeof clearInterval>[0];
+const rereadTimers = new Map<IntervalHandle, () => void>();
 let heldRead: { release: () => void; wait: Promise<void> } | null = null;
 let visibility: DocumentVisibilityState = "visible";
 
@@ -106,30 +105,29 @@ beforeEach(() => {
   rereadTimers.clear();
   // jsdom paints animation frames with setInterval, so only the re-read's own
   // interval is taken over; every other timer keeps running for real.
-  vi.spyOn(globalThis, "setInterval").mockImplementation(((
-    handler: () => void,
-    delay?: number,
-  ) => {
-    if (delay !== REREAD_INTERVAL_MS) {
-      return realSetInterval(handler, delay);
-    }
+  vi.spyOn(globalThis, "setInterval").mockImplementation(
+    (handler: () => void, delay?: number) => {
+      const timer = realSetInterval(handler, delay);
 
-    nextTimerId += 1;
-    rereadTimers.set(nextTimerId, handler);
+      if (delay === REREAD_INTERVAL_MS) {
+        clearInterval(timer);
+        rereadTimers.set(timer, handler);
+      }
 
-    return nextTimerId;
-  }) as unknown as typeof setInterval);
-  vi.spyOn(globalThis, "clearInterval").mockImplementation(((id?: number) => {
-    if (id === undefined || !rereadTimers.delete(id)) {
-      realClearInterval(id);
+      return timer;
+    },
+  );
+  vi.spyOn(globalThis, "clearInterval").mockImplementation((timer) => {
+    if (timer === undefined || !rereadTimers.delete(timer)) {
+      realClearInterval(timer);
     }
-  }) as typeof clearInterval);
+  });
   vi.stubGlobal("ResizeObserver", ResizeObserverStub);
   vi.stubGlobal("IntersectionObserver", IntersectionObserverStub);
   waitlistState.answer = "good";
   waitlistState.enabled = true;
   waitlistState.remaining = 10;
-  reads.answered = 0;
+  reads.waitlistAnswers = 0;
   reads.root = 0;
   reads.shell = 0;
   reads.waitlist = 0;
@@ -153,7 +151,7 @@ beforeEach(() => {
         await hold.wait;
       }
 
-      reads.answered += 1;
+      reads.waitlistAnswers += 1;
 
       if (answer === "unavailable") {
         return new HttpResponse(null, { status: 503 });
@@ -188,7 +186,7 @@ afterAll(() => {
 describe("public shell waitlist re-read", () => {
   it("shows the new number in the hero after 30 seconds, without a navigation", async () => {
     // arrange
-    renderLanding();
+    renderPublicSite();
     await settled();
     await counterShows(10);
 
@@ -202,7 +200,7 @@ describe("public shell waitlist re-read", () => {
 
   it("makes no request while the page is hidden and one at once when it is visible again", async () => {
     // arrange
-    renderLanding();
+    renderPublicSite();
     await settled();
     const readsAfterLoad = reads.waitlist;
 
@@ -224,7 +222,7 @@ describe("public shell waitlist re-read", () => {
 
   it("moves the hero and the footer to the closed presentation when the last spot is taken elsewhere", async () => {
     // arrange
-    renderLanding();
+    renderPublicSite();
     await settled();
 
     // act
@@ -240,7 +238,7 @@ describe("public shell waitlist re-read", () => {
 
   it("leaves the hero and the footer as they were when a re-read fails", async () => {
     // arrange
-    renderLanding();
+    renderPublicSite();
     await settled();
 
     // act
@@ -249,7 +247,7 @@ describe("public shell waitlist re-read", () => {
     await tick();
 
     // assert
-    await waitFor(() => expect(reads.answered).toBe(1));
+    await waitFor(() => expect(reads.waitlistAnswers).toBe(1));
     await counterShows(10);
     expect(screen.queryByText("This round is full")).not.toBeInTheDocument();
     expect(
@@ -266,7 +264,7 @@ describe("public shell waitlist re-read", () => {
   it("keeps the typed text and the focused field through a re-read", async () => {
     // arrange
     const user = userEvent.setup({ delay: null });
-    renderLanding();
+    renderPublicSite();
     await settled();
     const field = heroEmailField();
     await user.type(field, "eli@example.com");
@@ -285,7 +283,7 @@ describe("public shell waitlist re-read", () => {
   it("keeps the success message through a re-read", async () => {
     // arrange
     const user = userEvent.setup({ delay: null });
-    renderLanding();
+    renderPublicSite();
     await settled();
     await submitHeroEmail(user);
     const message = await screen.findByText("One more step.");
@@ -303,7 +301,7 @@ describe("public shell waitlist re-read", () => {
     // arrange
     const user = userEvent.setup({ delay: null });
     const scrollTo = vi.spyOn(window, "scrollTo");
-    renderLanding();
+    renderPublicSite();
     await settled();
     const field = heroEmailField();
     const heading = screen.getByRole("heading", { level: 1 });
@@ -328,7 +326,7 @@ describe("public shell waitlist re-read", () => {
     // arrange
     const user = userEvent.setup({ delay: null });
     const scrollTo = vi.spyOn(window, "scrollTo");
-    renderLanding();
+    renderPublicSite();
     await settled();
     await submitHeroEmail(user);
     const message = await screen.findByText("One more step.");
@@ -351,7 +349,7 @@ describe("public shell waitlist re-read", () => {
 
   it("makes no periodic request on the pricing page", async () => {
     // arrange
-    renderLanding("/pricing");
+    renderPublicSite("/pricing");
     await settled();
 
     // act
@@ -365,7 +363,7 @@ describe("public shell waitlist re-read", () => {
 
   it("asks only for the waitlist on a re-read", async () => {
     // arrange
-    renderLanding();
+    renderPublicSite();
     await settled();
     const rootReadsAfterLoad = reads.root;
     const shellReadsAfterLoad = reads.shell;
@@ -375,7 +373,7 @@ describe("public shell waitlist re-read", () => {
     await tick();
 
     // assert
-    await waitFor(() => expect(reads.answered).toBe(2));
+    await waitFor(() => expect(reads.waitlistAnswers).toBe(2));
     expect(reads.root).toBe(rootReadsAfterLoad);
     expect(reads.shell).toBe(shellReadsAfterLoad);
     expect(reads.waitlist).toBe(2);
@@ -383,7 +381,7 @@ describe("public shell waitlist re-read", () => {
 
   it("keeps the number from an earlier re-read when a later one fails", async () => {
     // arrange
-    renderLanding();
+    renderPublicSite();
     await settled();
     waitlistState.remaining = 7;
     await tick();
@@ -395,7 +393,7 @@ describe("public shell waitlist re-read", () => {
     await tick();
 
     // assert
-    await waitFor(() => expect(reads.answered).toBe(2));
+    await waitFor(() => expect(reads.waitlistAnswers).toBe(2));
     await counterShows(7);
     expect(
       screen.queryByRole("heading", { name: "Something went wrong" }),
@@ -404,7 +402,7 @@ describe("public shell waitlist re-read", () => {
 
   it("shows what the shell read on return after a visit to the pricing page", async () => {
     // arrange
-    const router = renderLanding();
+    const router = renderPublicSite();
     await settled();
     waitlistState.remaining = 7;
     await tick();
@@ -422,7 +420,7 @@ describe("public shell waitlist re-read", () => {
   it("makes no waitlist read when the visitor signs up", async () => {
     // arrange
     const user = userEvent.setup({ delay: null });
-    renderLanding();
+    renderPublicSite();
     await settled();
     const readsAfterLoad = reads.waitlist;
 
@@ -442,7 +440,7 @@ describe("public shell waitlist re-read", () => {
       "data-app-base-path",
       SERVED_BASE_PATH,
     );
-    renderLanding(SERVED_BASE_PATH, SERVED_BASE_PATH);
+    renderPublicSite(SERVED_BASE_PATH, SERVED_BASE_PATH);
     await settled();
 
     // act
@@ -455,7 +453,7 @@ describe("public shell waitlist re-read", () => {
 
   it("shows only the latest answer when a slow read is overtaken", async () => {
     // arrange
-    renderLanding();
+    renderPublicSite();
     await settled();
     waitlistState.remaining = 8;
     const slowRead = holdNextRead();
@@ -469,13 +467,13 @@ describe("public shell waitlist re-read", () => {
     slowRead.release();
 
     // assert
-    await waitFor(() => expect(reads.answered).toBe(2));
+    await waitFor(() => expect(reads.waitlistAnswers).toBe(2));
     await counterShows(6);
   });
 
   it("stops reading once a re-read turns waiting-list mode off", async () => {
     // arrange
-    renderLanding();
+    renderPublicSite();
     await settled();
 
     // act
@@ -494,7 +492,7 @@ describe("public shell waitlist re-read", () => {
 
   it("discards a re-read that was requested before the shell read again and answered after it", async () => {
     // arrange
-    const router = renderLanding();
+    const router = renderPublicSite();
     await settled();
     waitlistState.remaining = 8;
     const slowRead = holdNextRead();
@@ -509,7 +507,7 @@ describe("public shell waitlist re-read", () => {
     slowRead.release();
 
     // assert
-    await waitFor(() => expect(reads.answered).toBe(1));
+    await waitFor(() => expect(reads.waitlistAnswers).toBe(1));
     await counterShows(5);
   });
 });
@@ -524,9 +522,6 @@ async function tick() {
 
 async function settled() {
   await screen.findByRole("heading", { level: 1 });
-  await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 20));
-  });
 }
 
 function changeVisibility(next: DocumentVisibilityState) {
@@ -611,7 +606,7 @@ function readPricing() {
 const offeredAsTheFrameworkOffers = (args: ShouldRevalidateFunctionArgs) =>
   shouldRevalidate({ ...args, defaultShouldRevalidate: true });
 
-function renderLanding(entry = "/", basename?: string) {
+function renderPublicSite(entry = "/", basename?: string) {
   const router = createMemoryRouter(
     [
       {

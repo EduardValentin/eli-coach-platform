@@ -178,18 +178,20 @@ const ROW_VARIANTS: Variants = {
 
 type DayCardState = "open" | "closed";
 
-type DayCardHandle = { button: HTMLButtonElement; card: HTMLLIElement };
+type DayCardElements = { button: HTMLButtonElement; card: HTMLLIElement };
 
 function WorkoutDayCard({
   day,
-  holdHandle,
+  forgetDayCard,
   onToggle,
+  registerDayCard,
   state,
   timing,
 }: {
   day: WorkoutScheduleDay;
-  holdHandle: (dayId: string, handle: DayCardHandle | null) => void;
+  forgetDayCard: (dayId: string) => void;
   onToggle: (dayId: string) => void;
+  registerDayCard: (dayId: string, elements: DayCardElements) => void;
   state: DayCardState;
   timing: DayCardTiming;
 }) {
@@ -205,10 +207,10 @@ function WorkoutDayCard({
 
     if (!button || !card) return;
 
-    holdHandle(day.id, { button, card });
+    registerDayCard(day.id, { button, card });
 
-    return () => holdHandle(day.id, null);
-  }, [day.id, holdHandle]);
+    return () => forgetDayCard(day.id);
+  }, [day.id, forgetDayCard, registerDayCard]);
 
   return (
     <motion.li
@@ -311,17 +313,18 @@ export function PublicWorkouts() {
     ? REDUCED_MOTION
     : FULL_MOTION;
   const [openDayId, setOpenDayId] = useState<string | null>(null);
-  const handles = useRef(new Map<string, DayCardHandle>());
-  const holdHandle = useCallback(
-    (dayId: string, handle: DayCardHandle | null) => {
-      if (handle) {
-        handles.current.set(dayId, handle);
-      } else {
-        handles.current.delete(dayId);
-      }
+  const dayCardElements = useRef(new Map<string, DayCardElements>());
+  const registerDayCard = useCallback(
+    (dayId: string, elements: DayCardElements) => {
+      dayCardElements.current.set(dayId, elements);
     },
     [],
   );
+  const forgetDayCard = useCallback((dayId: string) => {
+    dayCardElements.current.delete(dayId);
+  }, []);
+  const openDayCardElements = () =>
+    openDayId === null ? undefined : dayCardElements.current.get(openDayId);
 
   useEffect(() => {
     const wrapper = wrapperRef.current;
@@ -381,8 +384,7 @@ export function PublicWorkouts() {
 
   useEffect(() => {
     const row = scrollRef.current;
-    const openCard =
-      openDayId === null ? undefined : handles.current.get(openDayId)?.card;
+    const openCard = openDayCardElements()?.card;
     if (!row || !openCard || row.scrollWidth <= row.clientWidth) return;
     const left =
       openCard.offsetLeft - (row.clientWidth - openCard.offsetWidth) / 2;
@@ -394,10 +396,9 @@ export function PublicWorkouts() {
 
   const closeOnEscape = (event: KeyboardEvent<HTMLUListElement>) => {
     if (event.key !== "Escape") return;
-    const openHandle =
-      openDayId === null ? undefined : handles.current.get(openDayId);
-    if (!openHandle) return;
-    openHandle.button.focus();
+    const openElements = openDayCardElements();
+    if (!openElements) return;
+    openElements.button.focus();
     setOpenDayId(null);
   };
 
@@ -436,7 +437,8 @@ export function PublicWorkouts() {
           {WORKOUT_SCHEDULE.map((day) => (
             <WorkoutDayCard
               day={day}
-              holdHandle={holdHandle}
+              forgetDayCard={forgetDayCard}
+              registerDayCard={registerDayCard}
               key={day.id}
               onToggle={toggleDay}
               state={day.id === openDayId ? "open" : "closed"}

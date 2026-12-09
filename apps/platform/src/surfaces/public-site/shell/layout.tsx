@@ -30,7 +30,7 @@ const WAITLIST_REREAD_INTERVAL_MS = 30_000;
 type PublicPage = "landing" | "other";
 
 type RereadArrival = {
-  shellRead: WaitlistPresentation;
+  requestedUnder: WaitlistPresentation;
   waitlist: WaitlistPresentation;
 };
 
@@ -61,13 +61,18 @@ export type PublicOutletContext = {
 };
 
 export default function PublicLayoutRoute() {
-  const { botDetection, session, storeCurrency, storePath, ...loaded } =
-    useLoaderData<typeof loader>();
+  const {
+    botDetection,
+    session,
+    storeCurrency,
+    storePath,
+    waitlist: shellWaitlist,
+  } = useLoaderData<typeof loader>();
   const location = useLocation();
   const contentFrame = useContentFrame();
   const page: PublicPage = location.pathname === "/" ? "landing" : "other";
   const scrollBehavior = page === "landing" ? "hero-overlay" : "solid";
-  const waitlist = useLandingWaitlistReread(loaded.waitlist, page);
+  const waitlist = useLandingWaitlistReread(shellWaitlist, page);
 
   const homepageFooterCta =
     page === "landing" ? (
@@ -95,18 +100,18 @@ export default function PublicLayoutRoute() {
 }
 
 function useLandingWaitlistReread(
-  loaded: WaitlistPresentation,
+  shellWaitlist: WaitlistPresentation,
   page: PublicPage,
 ): WaitlistPresentation {
   const { read, waitlist: reread } = useWaitlistReadFetcher();
-  const shellReadAtRequest = useRef(loaded);
+  const shellReadAtRequest = useRef(shellWaitlist);
   const [arrival, setArrival] = useState<RereadArrival | null>(null);
   const requestReread = () => {
-    shellReadAtRequest.current = loaded;
+    shellReadAtRequest.current = shellWaitlist;
     read();
   };
   const noteArrival = useEffectEvent((waitlist: WaitlistPresentation) => {
-    setArrival({ shellRead: shellReadAtRequest.current, waitlist });
+    setArrival({ requestedUnder: shellReadAtRequest.current, waitlist });
   });
 
   useEffect(() => {
@@ -119,9 +124,9 @@ function useLandingWaitlistReread(
   // again, so a re-read requested under another object is older than what the
   // shell read and is not shown.
   const shown =
-    page === "landing" && arrival?.shellRead === loaded
+    page === "landing" && arrival?.requestedUnder === shellWaitlist
       ? arrival.waitlist
-      : loaded;
+      : shellWaitlist;
   const rereads = page === "landing" && shown.mode !== "disabled";
 
   useIntervalWhileVisible(

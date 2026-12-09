@@ -1,10 +1,12 @@
 import { useEffect, useEffectEvent } from "react";
 
+const isPageVisible = () => document.visibilityState === "visible";
+
 export function useIntervalWhileVisible(
   callback: () => void,
   intervalMs: number | null,
 ): void {
-  const call = useEffectEvent(callback);
+  const callLatest = useEffectEvent(callback);
 
   useEffect(() => {
     if (intervalMs === null) {
@@ -12,21 +14,20 @@ export function useIntervalWhileVisible(
     }
 
     let interval: ReturnType<typeof setInterval> | undefined;
-    const keepCalling = () => {
+    const restartWhileVisible = () => {
       clearInterval(interval);
-      interval =
-        document.visibilityState === "visible"
-          ? setInterval(call, intervalMs)
-          : undefined;
+      interval = isPageVisible()
+        ? setInterval(callLatest, intervalMs)
+        : undefined;
     };
     const followVisibility = () => {
-      if (document.visibilityState === "visible") {
-        call();
+      if (isPageVisible()) {
+        callLatest();
       }
-      keepCalling();
+      restartWhileVisible();
     };
 
-    keepCalling();
+    restartWhileVisible();
     document.addEventListener("visibilitychange", followVisibility);
 
     return () => {

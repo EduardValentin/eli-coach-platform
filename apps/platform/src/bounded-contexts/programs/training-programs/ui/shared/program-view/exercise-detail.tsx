@@ -139,13 +139,11 @@ function ArchivedMark({ id }: { id: string }) {
 }
 
 type DetailEyebrowProps = {
-  archivedBadgeId: string;
+  archivedBadgeId: string | undefined;
   shown: Shown;
 };
 
 function DetailEyebrow({ archivedBadgeId, shown }: DetailEyebrowProps) {
-  const exercise = shown.swap ?? shown.detail.exercise;
-
   return (
     <>
       {shown.swap && (
@@ -153,7 +151,7 @@ function DetailEyebrow({ archivedBadgeId, shown }: DetailEyebrowProps) {
           {shown.detail.swapContext}
         </p>
       )}
-      {exercise.archived && <ArchivedMark id={archivedBadgeId} />}
+      {archivedBadgeId && <ArchivedMark id={archivedBadgeId} />}
     </>
   );
 }
@@ -276,6 +274,7 @@ export function ExerciseDetailProvider({
 
   const exercise = shown ? (shown.swap ?? shown.detail.exercise) : null;
   const detailFooter = exercise && footer?.(exercise);
+  const shownArchivedBadgeId = exercise?.archived ? archivedBadgeId : undefined;
 
   return (
     <ExerciseDetailContext.Provider value={openDetail}>
@@ -292,10 +291,13 @@ export function ExerciseDetailProvider({
         >
           <SheetDialogHeader
             eyebrow={
-              <DetailEyebrow archivedBadgeId={archivedBadgeId} shown={shown} />
+              <DetailEyebrow
+                archivedBadgeId={shownArchivedBadgeId}
+                shown={shown}
+              />
             }
             title={exercise.name}
-            titleDescribedBy={exercise.archived ? archivedBadgeId : undefined}
+            titleDescribedBy={shownArchivedBadgeId}
             titleRef={title}
           />
           <SheetDialogBody>

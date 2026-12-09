@@ -28,31 +28,30 @@ import {
 
 type WaitlistCtaCopy = { body: string; heading: string };
 
-type PricingCopy = { cta: WaitlistCtaCopy | null; headerLine: string };
+type PricingCopy = { headerLine: string; waitlistCta: WaitlistCtaCopy | null };
 
 const NEUTRAL_WAITLIST_CTA: WaitlistCtaCopy = {
   body: "Leave your email and you'll be the first to know when spots open.",
   heading: "Join the coaching waitlist",
 };
 
+const NEUTRAL_PRICING_COPY: PricingCopy = {
+  headerLine: "Join the waitlist to hear when coaching opens.",
+  waitlistCta: NEUTRAL_WAITLIST_CTA,
+};
+
 const PRICING_COPY: Record<WaitlistPresentation["mode"], PricingCopy> = {
-  closed: {
-    cta: NEUTRAL_WAITLIST_CTA,
-    headerLine: "Join the waitlist to hear when coaching opens.",
-  },
-  disabled: { cta: null, headerLine: "Choose your plan." },
+  closed: NEUTRAL_PRICING_COPY,
+  disabled: { headerLine: "Choose your plan.", waitlistCta: null },
   open: {
-    cta: {
+    waitlistCta: {
       body: "Join the waitlist and confirm your email to hold a reduced-price spot.",
       heading: "Interested in the waitlist price?",
     },
     headerLine:
       "Join the waitlist and lock in reduced pricing on every coaching plan.",
   },
-  unavailable: {
-    cta: NEUTRAL_WAITLIST_CTA,
-    headerLine: "Join the waitlist to hear when coaching opens.",
-  },
+  unavailable: NEUTRAL_PRICING_COPY,
 };
 
 export async function loader({ context }: LoaderFunctionArgs) {
@@ -92,7 +91,7 @@ export const handle = { publicContentFrame: "full-bleed" } as const;
 export default function PricingRoute() {
   const { botDetection } = useOutletContext<PublicOutletContext>();
   const { cards, waitlist } = useLoaderData<typeof loader>();
-  const { cta, headerLine } = PRICING_COPY[waitlist.mode];
+  const { headerLine, waitlistCta } = PRICING_COPY[waitlist.mode];
 
   return (
     <section
@@ -118,12 +117,12 @@ export default function PricingRoute() {
           "mx-auto w-full max-w-4xl p-8 text-center md:p-12",
         )}
       >
-        {cta === null ? (
+        {waitlistCta === null ? (
           <AssessmentCallCta />
         ) : (
           <WaitlistPricingCta
             botDetection={botDetection}
-            copy={cta}
+            copy={waitlistCta}
             mode={waitlist.mode}
           />
         )}

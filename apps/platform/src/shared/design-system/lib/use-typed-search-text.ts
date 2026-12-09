@@ -42,11 +42,9 @@ export function useTypedSearchText(
 
   const type = (text: string) => {
     setTypedAhead((current) => ({
-      passedThrough: new Set([
-        ...(current?.passedThrough ?? []),
-        ...(current ? [current.text] : []),
-        committedText,
-      ]),
+      passedThrough: current
+        ? new Set([...current.passedThrough, current.text, committedText])
+        : new Set([committedText]),
       text,
     }));
     writeText(text);
