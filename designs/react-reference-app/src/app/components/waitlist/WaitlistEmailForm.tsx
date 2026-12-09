@@ -31,6 +31,7 @@ function WaitlistJoinedMessage({ isDark }: { isDark: boolean }) {
 
   return (
     <motion.div
+      data-parity="waitlist-success"
       ref={messageRef}
       tabIndex={-1}
       initial={shouldReduceMotion ? false : { opacity: 0, scale: 0.95 }}
