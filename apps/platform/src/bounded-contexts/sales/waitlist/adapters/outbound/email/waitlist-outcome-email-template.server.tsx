@@ -49,7 +49,7 @@ export function WaitlistOutcomeEmailTemplate({
         <EmailPreviewText>{content.previewText}</EmailPreviewText>
         <EmailContainer maxWidth={600} style={outerContainerStyle}>
           <EmailSection style={wordmarkSectionStyle}>
-            <EmailText style={wordmarkStyle}>ELI</EmailText>
+            <EmailText style={wordmarkStyle}>EVOA</EmailText>
             <EmailText style={wordmarkSubStyle}>Coaching for women</EmailText>
           </EmailSection>
 
@@ -134,7 +134,7 @@ export function WaitlistOutcomeEmailTemplate({
               </EmailLink>
             </EmailText>
             <EmailText style={footerCreditStyle}>
-              © {currentYear} Evoa
+              © {currentYear} Evoa Fitness
             </EmailText>
           </EmailSection>
         </EmailContainer>

@@ -122,7 +122,7 @@ function renderWaitlistOutcomeText(
     "You received this email because you joined the waitlist for Eli's coaching program.",
     `Unsubscribe: ${viewModel.unsubscribeUrl}`,
     `Contact: mailto:${viewModel.contactEmail}`,
-    `© ${viewModel.currentYear} Evoa`,
+    `© ${viewModel.currentYear} Evoa Fitness`,
   ].join("\n");
 }
 
