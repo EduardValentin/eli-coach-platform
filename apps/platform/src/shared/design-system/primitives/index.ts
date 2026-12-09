@@ -54,7 +54,7 @@ export {
   PopoverTrigger,
 } from "./popover";
 export { Progress } from "./progress";
-export { PublicList } from "./public-list";
+export { PublicList, PublicListHeading } from "./public-list";
 export { RadioGroup, RadioGroupItem } from "./radio-group";
 export { RemovableChip } from "./removable-chip";
 export { RowActionsMenu, type RowMenuAction } from "./row-actions-menu";

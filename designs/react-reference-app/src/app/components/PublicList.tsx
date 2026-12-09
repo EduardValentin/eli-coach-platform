@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Check } from 'lucide-react';
 import { cn } from './ui/utils';
 
@@ -57,4 +58,15 @@ export function PublicList({ items, marker, columns = 'one', tone = 'primary' }:
       ))}
     </List>
   );
+}
+
+interface PublicListHeadingProps {
+  level: 'h2' | 'h3' | 'h4';
+  children: ReactNode;
+}
+
+export function PublicListHeading({ level, children }: PublicListHeadingProps) {
+  const Heading = level;
+
+  return <Heading className="text-xl md:text-2xl font-serif font-medium text-foreground mb-4">{children}</Heading>;
 }

@@ -5,7 +5,7 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { PublicList } from "./public-list";
+import { PublicList, PublicListHeading } from "./public-list";
 
 afterEach(() => {
   cleanup();
@@ -124,6 +124,26 @@ describe("PublicList", () => {
     expect(firstMarker()).toHaveClass(
       "bg-brand-secondary-surface",
       "text-brand-secondary",
+    );
+  });
+});
+
+describe("PublicListHeading", () => {
+  it("renders a heading at the level the caller names with its text", () => {
+    // arrange
+    // act
+    render(<PublicListHeading level="h3">What you get</PublicListHeading>);
+
+    // assert
+    expect(
+      screen.getByRole("heading", { level: 3, name: "What you get" }),
+    ).toHaveClass(
+      "mb-4",
+      "font-heading",
+      "text-xl",
+      "font-medium",
+      "text-text-primary",
+      "md:text-2xl",
     );
   });
 });

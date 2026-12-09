@@ -1,4 +1,9 @@
-import { Button, Card, PublicList } from "~/shared/design-system/primitives";
+import {
+  Button,
+  Card,
+  PublicList,
+  PublicListHeading,
+} from "~/shared/design-system/primitives";
 import { ArrowLeft, Download, ShoppingBag } from "lucide-react";
 import {
   Link,
@@ -147,9 +152,9 @@ export default function ProductDetailsRoute() {
             {product.includedItems.length > 0 && (
               <Card className="mb-10">
                 <div className="p-6">
-                  <h2 className="mb-4 font-heading text-xl font-medium text-text-primary md:text-2xl">
+                  <PublicListHeading level="h2">
                     What&apos;s included:
-                  </h2>
+                  </PublicListHeading>
                   <PublicList
                     items={product.includedItems.map((text) => ({ text }))}
                     marker="tick"

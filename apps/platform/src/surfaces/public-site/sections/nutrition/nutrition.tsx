@@ -3,7 +3,10 @@ import {
   publicSectionRevealViewport,
   useClientReducedMotionPreference,
 } from "~/shared/design-system/motion";
-import { PublicList } from "~/shared/design-system/primitives";
+import {
+  PublicList,
+  PublicListHeading,
+} from "~/shared/design-system/primitives";
 import { motion } from "motion/react";
 import { useId } from "react";
 
@@ -60,9 +63,7 @@ export function PublicNutrition() {
         <NutritionPlate className="mx-auto mb-10 h-auto w-full max-w-[280px] lg:@min-[62rem]:col-span-5 lg:@min-[62rem]:mx-0 lg:@min-[62rem]:-ml-3 lg:@min-[62rem]:mt-12 lg:@min-[62rem]:mb-0 lg:@min-[62rem]:max-w-[440px]" />
 
         <div className="mx-auto w-full max-w-xl lg:@min-[62rem]:col-span-6 lg:@min-[62rem]:col-start-7 lg:@min-[62rem]:row-span-2 lg:@min-[62rem]:row-start-1 lg:mx-0 lg:max-w-none">
-          <h3 className="mb-4 font-heading text-xl font-medium text-text-primary md:text-2xl">
-            What you get
-          </h3>
+          <PublicListHeading level="h3">What you get</PublicListHeading>
           <PublicList items={WHAT_YOU_GET} marker="tick" />
         </div>
       </motion.div>

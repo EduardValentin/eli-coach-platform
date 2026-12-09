@@ -7,7 +7,7 @@ import { Card, CardContent } from '../components/ui/card';
 import { LegalFooter } from '../components/legal/LegalNav';
 import { buttonVariants } from '../components/ui/button';
 import { Price } from '../components/Price';
-import { PublicList } from '../components/PublicList';
+import { PublicList, PublicListHeading } from '../components/PublicList';
 import { ProductTag } from '../components/ProductTag';
 
 export function ProductDetails() {
@@ -97,9 +97,7 @@ export function ProductDetails() {
             {product.includes.length > 0 && (
               <Card className="mb-10">
                 <CardContent className="p-6">
-                  <h2 className="text-xl md:text-2xl font-serif font-medium text-foreground mb-4">
-                    What's included:
-                  </h2>
+                  <PublicListHeading level="h2">What's included:</PublicListHeading>
                   <PublicList
                     items={product.includes.map((text) => ({ text }))}
                     marker="tick"

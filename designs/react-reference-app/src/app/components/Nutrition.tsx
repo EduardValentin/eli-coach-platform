@@ -1,7 +1,7 @@
 import { useId } from 'react';
 import { motion } from 'motion/react';
 import { NutritionPlate } from './NutritionPlate';
-import { PublicList } from './PublicList';
+import { PublicList, PublicListHeading } from './PublicList';
 
 const WHAT_YOU_GET = [
   {
@@ -52,9 +52,7 @@ export function Nutrition() {
         <NutritionPlate className="w-full h-auto max-w-[280px] mx-auto mb-10 lg:@min-[62rem]:mb-0 lg:@min-[62rem]:mx-0 lg:@min-[62rem]:-ml-3 lg:@min-[62rem]:mt-12 lg:@min-[62rem]:max-w-[440px] lg:@min-[62rem]:col-span-5" />
 
         <div className="w-full max-w-xl mx-auto lg:mx-0 lg:max-w-none lg:@min-[62rem]:col-span-6 lg:@min-[62rem]:col-start-7 lg:@min-[62rem]:row-start-1 lg:@min-[62rem]:row-span-2">
-          <h3 className="text-xl md:text-2xl font-serif font-medium text-foreground mb-4">
-            What you get
-          </h3>
+          <PublicListHeading level="h3">What you get</PublicListHeading>
           <PublicList items={WHAT_YOU_GET} marker="tick" />
         </div>
       </motion.div>

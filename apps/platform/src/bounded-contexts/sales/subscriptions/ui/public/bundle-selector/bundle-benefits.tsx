@@ -1,6 +1,10 @@
 import { cn } from "~/shared/design-system/lib";
 import { createFadeUpVariants } from "~/shared/design-system/motion";
-import { cardVariants, PublicList } from "~/shared/design-system/primitives";
+import {
+  cardVariants,
+  PublicList,
+  PublicListHeading,
+} from "~/shared/design-system/primitives";
 import { motion } from "motion/react";
 
 import { COACHING_BUNDLE_BENEFITS } from "./benefits";
@@ -17,9 +21,9 @@ export function BundleBenefits() {
         offset: 15,
       })}
     >
-      <h4 className="mb-4 font-heading text-xl font-medium text-text-primary md:text-2xl">
+      <PublicListHeading level="h4">
         What&apos;s included in every plan
-      </h4>
+      </PublicListHeading>
       <PublicList
         columns="two"
         items={COACHING_BUNDLE_BENEFITS.map((text) => ({ text }))}
