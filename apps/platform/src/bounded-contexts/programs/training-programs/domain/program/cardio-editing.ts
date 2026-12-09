@@ -8,8 +8,7 @@ import type {
   RoundsSegment,
   SteadySegment,
 } from "./program-content";
-
-export type SegmentKind = CardioSegment["kind"];
+import type { SegmentKind } from "./vocabulary";
 
 type CardioEditingOptions = {
   newId: () => string;

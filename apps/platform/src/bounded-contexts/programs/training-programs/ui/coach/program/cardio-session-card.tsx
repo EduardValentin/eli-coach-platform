@@ -17,6 +17,7 @@ import {
   CardioEditing,
   CardioPresets,
   CardioTiming,
+  SEGMENT_KINDS,
   type CardioPresetKind,
   type CardioSession,
   type LibraryExercise,
@@ -24,13 +25,10 @@ import {
   type SegmentKind,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import { counted } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/program-view";
+import { SEGMENT_KIND_LABELS } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/segment-table";
 
 import { newBuilderId } from "./builder-editing";
-import {
-  CardioSegmentCard,
-  SEGMENT_KIND_LABELS,
-  type SegmentFocus,
-} from "./cardio-segment-card";
+import { CardioSegmentCard, type SegmentFocus } from "./cardio-segment-card";
 import { useDestructiveConfirm } from "./destructive-confirm";
 import { useEditorAnnouncer } from "./editor-announcer";
 import { IconActionButton } from "./icon-action-button";
@@ -50,8 +48,6 @@ import {
 } from "./session-dnd";
 import { useMeasuredHeight } from "./use-measured-height";
 import { actionsTriggerIn, usePendingFocus } from "./use-pending-focus";
-
-const SEGMENT_KINDS: readonly SegmentKind[] = ["steady", "rounds"];
 
 function cardioSummary(cardio: CardioSession): string {
   return cardio.segments.length > 0

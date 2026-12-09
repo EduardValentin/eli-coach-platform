@@ -9,6 +9,7 @@ import {
   type LibraryOffer,
   type LibraryTarget,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
+import { SEGMENT_KIND_LABELS } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/segment-table";
 
 import { type FocusTarget } from "./use-pending-focus";
 
@@ -48,7 +49,7 @@ function cardioWording(
   const label = `Adding to ${cardio.name}`;
 
   return target.kind === "rounds-item"
-    ? { label, destination: `${cardio.name} · Intervals` }
+    ? { label, destination: `${cardio.name} · ${SEGMENT_KIND_LABELS.rounds}` }
     : { label, destination: cardio.name };
 }
 

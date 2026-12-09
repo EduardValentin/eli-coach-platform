@@ -27,6 +27,7 @@ export {
   PublishWarnings,
   SESSION_MINUTE_OPTIONS,
   SessionEditing,
+  SEGMENT_KINDS,
   SINGLE_UNIT_SLOTS,
   CardioTiming,
   SessionTiming,

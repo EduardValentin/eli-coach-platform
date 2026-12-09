@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowUp, Plus, Repeat, Trash2 } from "lucide-react";
-import { useId, useRef } from "react";
+import { useId, useRef, type ReactNode } from "react";
 
 import { cn, LABEL_CLASS } from "~/shared/design-system/lib";
 import {
@@ -32,6 +32,9 @@ import {
 } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/program-view";
 import { SegmentHeading } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/segment-block";
 import {
+  NO_EXERCISES_TEXT,
+  REST_BETWEEN_ROUNDS_LABEL,
+  SEGMENT_KIND_LABELS,
   EasyTime,
   ThenLabel,
 } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/segment-table";
@@ -58,11 +61,6 @@ import {
   type LibraryDrops,
   type SegmentHold,
 } from "./session-dnd";
-
-export const SEGMENT_KIND_LABELS: Record<SegmentKind, string> = {
-  steady: "Steady",
-  rounds: "Intervals",
-};
 
 /** Where focus goes after a segment moves or leaves; the cardio session knows its other segments and its add control. */
 export type SegmentFocus = {
@@ -132,6 +130,27 @@ function measuredItem(
     : { ...base, reps: amount };
 }
 
+type LabelledFieldProps = {
+  label: string;
+  labelId?: string;
+  children: ReactNode;
+};
+
+function LabelledField({ label, labelId, children }: LabelledFieldProps) {
+  return (
+    <div className="grid content-start gap-1">
+      <span
+        aria-hidden={labelId === undefined ? "true" : undefined}
+        className={LABEL_CLASS}
+        id={labelId}
+      >
+        {label}
+      </span>
+      {children}
+    </div>
+  );
+}
+
 type NumberFieldProps = {
   label: string;
   value: number;
@@ -140,17 +159,14 @@ type NumberFieldProps = {
 
 function NumberField({ label, value, onCommit }: NumberFieldProps) {
   return (
-    <div className="grid content-start gap-1">
-      <span aria-hidden="true" className={LABEL_CLASS}>
-        {label}
-      </span>
+    <LabelledField label={label}>
       <CountField
         className="w-20"
         label={label}
         onCommit={onCommit}
         value={value}
       />
-    </div>
+    </LabelledField>
   );
 }
 
@@ -162,10 +178,7 @@ type RestFieldProps = {
 
 function RestField({ label, seconds, onCommit }: RestFieldProps) {
   return (
-    <div className="grid content-start gap-1">
-      <span aria-hidden="true" className={LABEL_CLASS}>
-        {label}
-      </span>
+    <LabelledField label={label}>
       <RowTextField
         className="w-20"
         format={formatRest}
@@ -175,7 +188,7 @@ function RestField({ label, seconds, onCommit }: RestFieldProps) {
         problem={REST_PROBLEM}
         value={seconds}
       />
-    </div>
+    </LabelledField>
   );
 }
 
@@ -188,10 +201,7 @@ function IntensityField({ value, onChange }: IntensityFieldProps) {
   const labelId = useId();
 
   return (
-    <div className="grid content-start gap-1">
-      <span className={LABEL_CLASS} id={labelId}>
-        Intensity
-      </span>
+    <LabelledField label="Intensity" labelId={labelId}>
       <div className="w-fit max-w-full">
         <ChoiceGroup
           aria-labelledby={labelId}
@@ -205,7 +215,7 @@ function IntensityField({ value, onChange }: IntensityFieldProps) {
           ))}
         </ChoiceGroup>
       </div>
-    </div>
+    </LabelledField>
   );
 }
 
@@ -309,7 +319,7 @@ function RoundsFields({
           />
         )}
         <RestField
-          label="Rest between rounds"
+          label={REST_BETWEEN_ROUNDS_LABEL}
           onCommit={(restBetweenRoundsSeconds) =>
             changeSegment({ ...segment, restBetweenRoundsSeconds })
           }
@@ -346,7 +356,7 @@ function RoundsFields({
         emptyFocus={addButton}
         emptyText={
           BlockFilling.segmentNamesNoExercise(segment)
-            ? "No exercises yet"
+            ? NO_EXERCISES_TEXT
             : undefined
         }
         frame="bracket"

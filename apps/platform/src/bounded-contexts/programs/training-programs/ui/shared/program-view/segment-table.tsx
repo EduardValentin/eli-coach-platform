@@ -1,12 +1,22 @@
 import { CornerDownRight } from "lucide-react";
 import type { ReactNode } from "react";
 
-import type { CardioIntensity } from "~/bounded-contexts/programs/training-programs/public/program-editing";
+import type {
+  CardioIntensity,
+  SegmentKind,
+} from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import { cn } from "~/shared/design-system/lib";
 
 import { IntensityValue } from "./intensity-value";
 import { counted } from "./program-view";
 import { TABLE_CELL_CLASS, TABLE_HEAD_CLASS } from "./set-table";
+
+export const SEGMENT_KIND_LABELS: Record<SegmentKind, string> = {
+  steady: "Steady",
+  rounds: "Intervals",
+};
+export const REST_BETWEEN_ROUNDS_LABEL = "Rest between rounds";
+export const NO_EXERCISES_TEXT = "No exercises yet";
 
 export type SegmentRow =
   | { kind: "steady"; key: string; time: ReactNode; intensity: CardioIntensity }
@@ -109,7 +119,7 @@ function innerPartsOf(row: Exclude<InnerRow, { kind: "empty" }>): InnerParts {
       };
     case "rest":
       return {
-        head: <span className={QUIET_INK}>Rest between rounds</span>,
+        head: <span className={QUIET_INK}>{REST_BETWEEN_ROUNDS_LABEL}</span>,
         headClass: "text-left font-normal",
         time: row.time,
       };
@@ -128,7 +138,7 @@ function InnerStep({ row, edge }: { row: InnerRow; edge: GroupEdge }) {
           )}
           colSpan={2}
         >
-          <span className={QUIET_INK}>No exercises yet</span>
+          <span className={QUIET_INK}>{NO_EXERCISES_TEXT}</span>
         </td>
       </tr>
     );
@@ -206,7 +216,7 @@ function SteadyRow({ row: { time, intensity }, columns }: SteadyRowProps) {
         )}
         scope="row"
       >
-        Steady
+        {SEGMENT_KIND_LABELS.steady}
       </th>
       <td className={cn(TABLE_CELL_CLASS, TIME_COLUMN_CLASS, TIME_CLASS)}>
         {time}

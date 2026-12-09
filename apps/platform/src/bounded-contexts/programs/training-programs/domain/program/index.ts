@@ -3,7 +3,7 @@ export { BlockEditing, type DayChoice } from "./block-editing";
 export { BlockFilling } from "./block-filling";
 export { BlockLoss, type LossChange } from "./block-loss";
 export { BlockWeeks } from "./block-weeks";
-export { CardioEditing, type SegmentKind } from "./cardio-editing";
+export { CardioEditing } from "./cardio-editing";
 export { CardioEffort } from "./cardio-effort";
 export { CardioPresets, type CardioPresetKind } from "./cardio-presets";
 export { CalendarDay } from "./calendar-day";
@@ -162,6 +162,7 @@ export {
   PROGRAM_LANGUAGES,
   ROW_FIELDS,
   SESSION_MINUTE_OPTIONS,
+  SEGMENT_KINDS,
   SET_KINDS,
   SLOTS,
   SPLIT_SHAPES,
@@ -175,6 +176,7 @@ export {
   type ClientLevel,
   type LastSetTechnique,
   type ProgramLanguage,
+  type SegmentKind,
   type SessionMinutes,
   type Slot,
   type SplitShape,
