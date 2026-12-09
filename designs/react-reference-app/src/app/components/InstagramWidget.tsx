@@ -6,14 +6,19 @@ import { ELI_PORTRAIT_SMALL } from '../utils/eliPortrait';
 
 const STORY_MEDIA_ROOT = `${import.meta.env.BASE_URL}media/about/`;
 
-const stories = ['lifestyle', 'mobility', 'gym'].map((reelName) => ({
+const DEFAULT_STORY_DURATION_MS = 10_000;
+
+const stories = [
+  { reelName: 'training-day-food', durationMs: 15_067 },
+  { reelName: 'mobility', durationMs: DEFAULT_STORY_DURATION_MS },
+  { reelName: 'gym', durationMs: DEFAULT_STORY_DURATION_MS },
+].map(({ reelName, durationMs }) => ({
+  durationMs,
   posterSrc: `${STORY_MEDIA_ROOT}story-${reelName}-poster.webp`,
   videoSrc: `${STORY_MEDIA_ROOT}story-${reelName}.h264.mp4`,
 }));
 
-const STORY_DURATION_MS = 10_000;
 const STORY_PROGRESS_COMPLETE = 100;
-const STORY_PROGRESS_TICK_MS = STORY_DURATION_MS / STORY_PROGRESS_COMPLETE;
 const STORY_LOAD_VIEWPORT_MARGIN = '200px';
 
 function isAutoplayRefusal(error: unknown) {
@@ -88,10 +93,11 @@ export function InstagramWidget() {
       return;
     }
 
-    const timer = setInterval(() => setProgress((value) => value + 1), STORY_PROGRESS_TICK_MS);
+    const progressTickMs = Math.ceil(currentStory.durationMs / STORY_PROGRESS_COMPLETE);
+    const timer = setInterval(() => setProgress((value) => value + 1), progressTickMs);
 
     return () => clearInterval(timer);
-  }, [currentIndex, isStoryRunning]);
+  }, [currentIndex, currentStory.durationMs, isStoryRunning]);
 
   useEffect(() => {
     if (progress < STORY_PROGRESS_COMPLETE) {

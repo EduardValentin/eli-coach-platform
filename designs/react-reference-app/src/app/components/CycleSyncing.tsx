@@ -23,7 +23,7 @@ const PHASES = [
     shortName: 'Follicular',
     days: 'Days 6–13',
     foodLine: 'Lighter, fresher meals.',
-    trainingLine: 'Training builds back up.',
+    trainingLine: 'Your energy slowly comes back.',
     color: 'var(--cycle-follicular)',
     icon: Apple,
     range: [6, 13],
@@ -33,7 +33,7 @@ const PHASES = [
     shortName: 'Ovulatory',
     days: 'Days 14–16',
     foodLine: 'Fresh, fiber-rich plates.',
-    trainingLine: 'Heavier lifts if you feel strong.',
+    trainingLine: 'You can increase your weights.',
     color: 'var(--cycle-ovulatory)',
     icon: Flame,
     range: [14, 16],
@@ -126,7 +126,7 @@ export function CycleSyncing() {
 
               <p className="text-base text-copy-muted max-w-md mt-4" data-parity="cycle-no-active-cycle">
                 <span className="font-semibold text-foreground">No active cycle?</span>{' '}
-                Your plan is just as personal.
+                Your plan still adapts to your body.
               </p>
             </div>
           </div>
