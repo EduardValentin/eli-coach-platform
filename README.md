@@ -147,11 +147,15 @@ Every e2e test carries exactly one tag in its options: `test("…", { tag: "@cri
 
 | Run | Environment | Rows |
 | --- | --- | --- |
-| default | none | the coach screens (`{builderClientId}` and the other client ids), the checkout rows C15 to C17 (a regular-price link) and C392 to C397 (one confirmation link per state); C14 and C18 need spent, voided and unpaid link variants, which are a follow-up |
-| reduced-entry | `PARITY_WAITLIST_FIXTURE=reduced-entry` | C390: also prints `reducedPaymentLinkToken`, whose visitor holds a reduced-price spot, so keep it apart from the spot-counter rows |
-| closed | `PARITY_WAITLIST_FIXTURE=closed` | C330 and C374: ten confirmed reduced-price signups |
+| default | none (checks that the campaign holds 0 reduced entries) | the coach screens (`{builderClientId}` and the other client ids), C15 to C17 (a regular-price link), C329 "waitlist available", C373, C392, C396, C397; C14 and C18 need spent, voided and unpaid link variants, which are a follow-up |
+| reduced-entry | `PARITY_WAITLIST_FIXTURE=reduced-entry` | C390 (also prints `reducedPaymentLinkToken`) and C395 (also prints `waitlistReservedToken`) |
+| reduced-entries:2 | `PARITY_WAITLIST_FIXTURE=reduced-entries:2` | C329 "8 spots left" |
+| reduced-entries:9 | `PARITY_WAITLIST_FIXTURE=reduced-entries:9` | C329 "1 spot left" |
+| reduced-entries:10 | `PARITY_WAITLIST_FIXTURE=reduced-entries:10` | C330 and C374: the cap is taken |
 | archived | `PARITY_ARCHIVED_EXERCISES="Barbell Back Squat,Walking Lunges"` | C366, alone in its run |
 | store | `PARITY_SETUP=store` | C291 and C292: publishes the Store catalog, signed out |
+
+`PARITY_WAITLIST_FIXTURE` is `default`, `reduced-entry` or `reduced-entries:<n>` with n from 1 to 10, and anything else fails. A counter run fails unless the campaign holds exactly n reduced entries, so a local database with others cannot shift a counter unnoticed.
 
 - Choose the run's rows with `parity_map.py manifest --rows <ids>`; the capture fails fast on a step that matches no element (`--step-timeout`).
 - Waitlist rows are written directly, because a signup is only confirmed from the link in its email, which the setup cannot read.

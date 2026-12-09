@@ -12,13 +12,17 @@ import { ParityFailure } from "./parity-run";
 
 export const WAITLIST_FIXTURE_VARIABLE = "PARITY_WAITLIST_FIXTURE";
 
-const FIXTURES = ["default", "reduced-entry", "closed"] as const;
-
 // The state a confirmation link resolves to: "ready" waits for its press,
 // "reserved" and "regular" are confirmed already, "invalid" was replaced.
 export type ConfirmationLinkKind = "ready" | "reserved" | "regular" | "invalid";
 
-export type WaitlistFixtureName = (typeof FIXTURES)[number];
+export type WaitlistFixtureChoice =
+  | { kind: "default" }
+  | { kind: "reduced-entry" }
+  | { kind: "reduced-entries"; count: number };
+
+const REDUCED_ENTRIES_PREFIX = "reduced-entries:";
+const FIXTURE_CHOICES = `default, reduced-entry or ${REDUCED_ENTRIES_PREFIX}<n> with n from 1 to ${WAITLIST_REDUCED_PRICING_CAP}`;
 
 // Same defaults as the waitlist component's configuration, which the app
 // reads from these variables.
@@ -65,17 +69,26 @@ const DELETE_ENTRIES = `delete from app.waitlist_entries where email = any($1)`;
 
 export function waitlistFixtureOf(
   value: string | undefined,
-): WaitlistFixtureName {
+): WaitlistFixtureChoice {
   const name = value || "default";
-  const fixture = FIXTURES.find((candidate) => candidate === name);
 
-  if (!fixture) {
-    throw new ParityFailure(
-      `${WAITLIST_FIXTURE_VARIABLE} is "${name}"; use ${FIXTURES.join(", ")}.`,
-    );
+  if (name === "default" || name === "reduced-entry") return { kind: name };
+
+  const count = name.startsWith(REDUCED_ENTRIES_PREFIX)
+    ? Number(name.slice(REDUCED_ENTRIES_PREFIX.length))
+    : Number.NaN;
+
+  if (
+    Number.isInteger(count) &&
+    count >= 1 &&
+    count <= WAITLIST_REDUCED_PRICING_CAP
+  ) {
+    return { kind: "reduced-entries", count };
   }
 
-  return fixture;
+  throw new ParityFailure(
+    `${WAITLIST_FIXTURE_VARIABLE} is "${name}"; use ${FIXTURE_CHOICES}.`,
+  );
 }
 
 // A signup is only confirmed through the link in its email, which this setup
@@ -97,25 +110,24 @@ export class WaitlistFixture {
     }
   }
 
-  async closeReducedPricing(emails: readonly string[]): Promise<string[]> {
-    const created: string[] = [];
-
+  // Leaves the campaign with exactly these reduced-price entries, so a local
+  // database that already holds others cannot shift a spots counter unnoticed.
+  async holdExactlyReducedEntries(emails: readonly string[]): Promise<void> {
     for (const email of emails) {
-      if ((await this.insertReducedEntry(email)) !== null) created.push(email);
+      await this.insertReducedEntry(email);
     }
 
     const { rows } = await this.pool.query<{ taken: number }>(
       COUNT_REDUCED_ENTRIES,
       [this.campaignSlug],
     );
+    const taken = rows[0]?.taken ?? 0;
 
-    if ((rows[0]?.taken ?? 0) < WAITLIST_REDUCED_PRICING_CAP) {
+    if (taken !== emails.length) {
       throw new ParityFailure(
-        `Reduced-price spots are still open after ${created.length} signups.`,
+        `The campaign holds ${taken} reduced-price entries, not the ${emails.length} this run needs.`,
       );
     }
-
-    return created;
   }
 
   // The link of the emailed confirmation. A "ready" link's entry takes no

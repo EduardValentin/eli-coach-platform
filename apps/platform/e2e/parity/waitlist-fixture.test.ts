@@ -29,29 +29,50 @@ describe("waitlistFixtureOf", () => {
     const unset = undefined;
 
     // act
-    const names = [waitlistFixtureOf(unset), waitlistFixtureOf("")];
+    const choices = [waitlistFixtureOf(unset), waitlistFixtureOf("")];
 
     // assert
-    expect(names).toEqual(["default", "default"]);
+    expect(choices).toEqual([{ kind: "default" }, { kind: "default" }]);
   });
 
-  it.each(["reduced-entry", "closed"])("accepts %s", (name) => {
+  it("accepts reduced-entry", () => {
     // arrange
     // act
-    const fixture = waitlistFixtureOf(name);
+    const choice = waitlistFixtureOf("reduced-entry");
 
     // assert
-    expect(fixture).toBe(name);
+    expect(choice).toEqual({ kind: "reduced-entry" });
   });
 
-  it("refuses a fixture it does not know, naming the choices", () => {
+  it.each([1, 2, 9, WAITLIST_REDUCED_PRICING_CAP])(
+    "accepts reduced-entries:%i",
+    (count) => {
+      // arrange
+      // act
+      const choice = waitlistFixtureOf(`reduced-entries:${count}`);
+
+      // assert
+      expect(choice).toEqual({ kind: "reduced-entries", count });
+    },
+  );
+
+  it.each([
+    "closed",
+    "archived",
+    "reduced-entries",
+    "reduced-entries:",
+    "reduced-entries:0",
+    "reduced-entries:11",
+    "reduced-entries:2.5",
+    "reduced-entries:two",
+  ])("refuses %s, naming the choices", (name) => {
     // arrange
     // act
-    const choose = () => waitlistFixtureOf("archived");
+    const choose = () => waitlistFixtureOf(name);
 
     // assert
     expect(choose).toThrow(ParityFailure);
-    expect(choose).toThrow(/default, reduced-entry, closed/);
+    expect(choose).toThrow(/default, reduced-entry or reduced-entries:<n>/);
   });
 });
 
@@ -69,53 +90,71 @@ describe("WaitlistFixture", () => {
     });
   });
 
-  describe("closeReducedPricing", () => {
-    const emails = Array.from(
-      { length: WAITLIST_REDUCED_PRICING_CAP },
-      (_, index) => `closed-${index}@evoa.fit`,
-    );
+  describe("holdExactlyReducedEntries", () => {
+    const emails = (count: number) =>
+      Array.from({ length: count }, (_, index) => `reduced-${index}@evoa.fit`);
 
-    it("signs up every email while spots are free and reports the ones it created", async () => {
+    it("passes when the campaign holds exactly the entries it inserted", async () => {
       // arrange
-      const { pool } = poolWithFreeSpots(
-        WAITLIST_REDUCED_PRICING_CAP,
-        WAITLIST_REDUCED_PRICING_CAP,
-      );
+      const { pool } = poolWithFreeSpots(9, 9);
 
       // act
-      const created = await new WaitlistFixture(pool).closeReducedPricing(
-        emails,
+      const hold = new WaitlistFixture(pool).holdExactlyReducedEntries(
+        emails(9),
       );
 
       // assert
-      expect(created).toEqual(emails);
+      await expect(hold).resolves.toBeUndefined();
     });
 
-    it("passes when earlier entries already hold some spots", async () => {
+    it("passes for none when the campaign holds none", async () => {
       // arrange
-      const { pool } = poolWithFreeSpots(7, WAITLIST_REDUCED_PRICING_CAP);
+      const { pool } = poolWithFreeSpots(0, 0);
 
       // act
-      const created = await new WaitlistFixture(pool).closeReducedPricing(
-        emails,
-      );
+      const hold = new WaitlistFixture(pool).holdExactlyReducedEntries([]);
 
       // assert
-      expect(created).toHaveLength(7);
+      await expect(hold).resolves.toBeUndefined();
     });
 
-    it("fails when the spots are still open afterwards", async () => {
+    it("fails when entries from elsewhere push the count above n", async () => {
       // arrange
-      const { pool } = poolWithFreeSpots(
-        WAITLIST_REDUCED_PRICING_CAP,
-        WAITLIST_REDUCED_PRICING_CAP - 1,
-      );
+      const { pool } = poolWithFreeSpots(2, 5);
 
       // act
-      const close = new WaitlistFixture(pool).closeReducedPricing(emails);
+      const hold = new WaitlistFixture(pool).holdExactlyReducedEntries(
+        emails(2),
+      );
 
       // assert
-      await expect(close).rejects.toThrow(/still open/);
+      await expect(hold).rejects.toThrow(
+        /holds 5 reduced-price entries, not the 2/,
+      );
+    });
+
+    it("fails for the default run when the database already holds reduced entries", async () => {
+      // arrange
+      const { pool } = poolWithFreeSpots(0, 1);
+
+      // act
+      const hold = new WaitlistFixture(pool).holdExactlyReducedEntries([]);
+
+      // assert
+      await expect(hold).rejects.toThrow(/not the 0/);
+    });
+
+    it("fails when spots ran out before every entry was inserted", async () => {
+      // arrange
+      const { pool } = poolWithFreeSpots(7, 7);
+
+      // act
+      const hold = new WaitlistFixture(pool).holdExactlyReducedEntries(
+        emails(WAITLIST_REDUCED_PRICING_CAP),
+      );
+
+      // assert
+      await expect(hold).rejects.toThrow(/not the 10/);
     });
   });
 

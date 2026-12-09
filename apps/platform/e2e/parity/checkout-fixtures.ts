@@ -10,7 +10,6 @@ import {
   waitlistFixtureOf,
   WaitlistFixture,
 } from "./waitlist-fixture";
-import { WAITLIST_REDUCED_PRICING_CAP } from "~/bounded-contexts/sales/waitlist/domain/waitlist";
 
 export type CheckoutFixtureRecord = {
   visitorEmails: string[];
@@ -38,7 +37,7 @@ type CheckoutFixturesOptions = {
 export type CheckoutParams = {
   paymentLinkToken: string;
   waitlistConfirmationToken: string;
-  waitlistReservedToken: string;
+  waitlistReservedToken?: string;
   waitlistRegularToken: string;
   waitlistInvalidToken: string;
   reducedPaymentLinkToken?: string;
@@ -65,7 +64,7 @@ export class CheckoutFixtures {
     log(`minted a payment link for a regular-price visitor`);
     const confirmationTokens = await this.issueConfirmationLinks();
 
-    if (fixture === "reduced-entry") {
+    if (fixture.kind === "reduced-entry") {
       const reducedPaymentLinkToken = await this.issueLinkForNewCall((email) =>
         this.holdReducedSpot(email),
       );
@@ -74,11 +73,14 @@ export class CheckoutFixtures {
       return {
         paymentLinkToken,
         reducedPaymentLinkToken,
+        waitlistReservedToken: await this.issueConfirmationLink("reserved"),
         ...confirmationTokens,
       };
     }
 
-    if (fixture === "closed") await this.closeReducedPricing();
+    await this.holdExactlyReducedEntries(
+      fixture.kind === "reduced-entries" ? fixture.count : 0,
+    );
 
     return { paymentLinkToken, ...confirmationTokens };
   }
@@ -106,14 +108,12 @@ export class CheckoutFixtures {
     Pick<
       CheckoutParams,
       | "waitlistConfirmationToken"
-      | "waitlistReservedToken"
       | "waitlistRegularToken"
       | "waitlistInvalidToken"
     >
   > {
     return {
       waitlistConfirmationToken: await this.issueConfirmationLink("ready"),
-      waitlistReservedToken: await this.issueConfirmationLink("reserved"),
       waitlistRegularToken: await this.issueConfirmationLink("regular"),
       waitlistInvalidToken: await this.issueConfirmationLink("invalid"),
     };
@@ -135,15 +135,15 @@ export class CheckoutFixtures {
     await this.waitlist.confirmReducedEntry(email);
   }
 
-  private async closeReducedPricing(): Promise<void> {
+  private async holdExactlyReducedEntries(count: number): Promise<void> {
     const { run, log } = this.options;
     const emails = Array.from(
-      { length: WAITLIST_REDUCED_PRICING_CAP },
-      (_, index) => `parity-${run.record.runId}-closed-${index + 1}@evoa.fit`,
+      { length: count },
+      (_, index) => `parity-${run.record.runId}-reduced-${index + 1}@evoa.fit`,
     );
     run.update({ waitlistEmails: [...run.record.waitlistEmails, ...emails] });
-    const created = await this.waitlist.closeReducedPricing(emails);
-    log(`closed the reduced-price spots with ${created.length} signups`);
+    await this.waitlist.holdExactlyReducedEntries(emails);
+    log(`the campaign holds exactly ${count} reduced-price entries`);
   }
 }
 
