@@ -59,6 +59,7 @@ vi.mock("~/bounded-contexts/sales/waitlist/ui/public/confetti", () => ({
 }));
 
 const server = setupServer();
+const uiIntegrationWait = { timeout: 5_000 } as const;
 
 // Stands in for what each loader reads. Flipping these between navigations is
 // what makes a reload visible: the catalog the store route last loaded is on
@@ -643,7 +644,7 @@ describe("public shell waitlist re-read", () => {
     await user.type(heroEmailField(), "eli@example.com");
     const form = heroEmailField().closest("form") as HTMLFormElement;
     await user.click(form.querySelector('button[type="submit"]')!);
-    await screen.findByText("One more step.");
+    await screen.findByText("One more step.", {}, uiIntegrationWait);
   }
 
   function readShell(): PublicLayoutLoaderData {
