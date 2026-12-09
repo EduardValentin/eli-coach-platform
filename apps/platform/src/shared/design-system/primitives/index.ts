@@ -43,6 +43,7 @@ export {
   Legend,
   RequiredMark,
 } from "./label";
+export { HoverCard, HoverCardContent, HoverCardTrigger } from "./hover-card";
 export { Link, linkVariants } from "./link";
 export { MediaOverlayActions } from "./media-overlay-actions";
 export { MediaRemoveButton } from "./media-remove-button";

@@ -1,5 +1,9 @@
 import { cn, WIDGET_TITLE_CLASS } from "~/shared/design-system/lib";
-import { HoverCard } from "radix-ui";
+import {
+  HoverCard,
+  HoverCardContent,
+  HoverCardTrigger,
+} from "~/shared/design-system/primitives";
 import { useRef, useState, type KeyboardEvent } from "react";
 import { Link } from "react-router";
 
@@ -27,8 +31,6 @@ import {
 import { weekOfBlockText, weekOfPlanText } from "./week-view";
 
 const NO_DATE = " ";
-const PEEK_OPEN_DELAY_MS = 150;
-const PEEK_CLOSE_DELAY_MS = 200;
 const PEEK_COLLISION_PADDING_PX = 16;
 
 /** What choosing a week does: show it on this page, or follow a link to the page that shows it. */
@@ -213,16 +215,16 @@ function WeekCell({
 
   if (action.kind === "link") {
     return (
-      <HoverCard.Trigger asChild>
+      <HoverCardTrigger asChild>
         <Link ref={cellRef} to={action.hrefOf(week.weekOfPlan)} {...cellProps}>
           {content}
         </Link>
-      </HoverCard.Trigger>
+      </HoverCardTrigger>
     );
   }
 
   return (
-    <HoverCard.Trigger asChild>
+    <HoverCardTrigger asChild>
       <button
         onClick={() => action.onSelect(week.weekOfPlan)}
         ref={cellRef}
@@ -231,7 +233,7 @@ function WeekCell({
       >
         {content}
       </button>
-    </HoverCard.Trigger>
+    </HoverCardTrigger>
   );
 }
 
@@ -350,13 +352,11 @@ export function DatedPlanTimeline({
     });
 
     return (
-      <HoverCard.Root
-        closeDelay={PEEK_CLOSE_DELAY_MS}
+      <HoverCard
         onOpenChange={(open) =>
           open ? startPeek(week.weekOfPlan) : endPeek(week.weekOfPlan)
         }
         open={marks.has("peeked")}
-        openDelay={PEEK_OPEN_DELAY_MS}
       >
         <WeekCell
           action={weekAction}
@@ -378,20 +378,17 @@ export function DatedPlanTimeline({
           }}
           week={week}
         />
-        <HoverCard.Portal>
-          <HoverCard.Content
-            align="center"
-            aria-hidden="true"
-            className="z-floating-over-sheet w-62 origin-(--radix-hover-card-content-transform-origin) rounded-card border bg-surface-base p-4 text-text-primary shadow-action outline-none motion-safe:data-[state=closed]:animate-[ui-popover-out_150ms_ease-out] motion-safe:data-[state=open]:animate-[ui-popover-in_150ms_ease-out]"
-            collisionPadding={PEEK_COLLISION_PADDING_PX}
-            data-parity="plan-week-peek"
-            side="bottom"
-            sideOffset={4}
-          >
-            <TimelineWeekPeek marks={marks} week={week} />
-          </HoverCard.Content>
-        </HoverCard.Portal>
-      </HoverCard.Root>
+        <HoverCardContent
+          align="center"
+          aria-hidden="true"
+          className="w-62"
+          collisionPadding={PEEK_COLLISION_PADDING_PX}
+          data-parity="plan-week-peek"
+          side="bottom"
+        >
+          <TimelineWeekPeek marks={marks} week={week} />
+        </HoverCardContent>
+      </HoverCard>
     );
   }
 
