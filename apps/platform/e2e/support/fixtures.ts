@@ -140,6 +140,8 @@ import {
   type SubscribedClient,
   type SubscribedClientSeed,
 } from "./subscribed-clients";
+import { WaitlistConfirmationPage } from "./waitlist-confirmation-page";
+import { WaitlistLandingPage } from "./waitlist-landing-page";
 import { ServerClock } from "./server-clock";
 import {
   type SlotStorageFolders,
@@ -198,6 +200,8 @@ type PlatformFixtures = {
   programRequests: ProgramRequests;
   programSeed: ProgramSeed;
   invitationPage: InvitationPage;
+  waitlistLanding: WaitlistLandingPage;
+  openWaitlistConfirmation: (link: string) => Promise<WaitlistConfirmationPage>;
   liveRegions: LiveRegions;
   coachCheckIns: CoachCheckInsPage;
   coachDashboard: CoachDashboardPage;
@@ -719,6 +723,22 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
         wallClock,
       }),
     );
+  },
+
+  waitlistLanding: async ({ page }, use) => {
+    await use(new WaitlistLandingPage(page));
+  },
+
+  openWaitlistConfirmation: async ({ page }, use) => {
+    await use(async (link: string) => {
+      const confirmation = new WaitlistConfirmationPage(
+        await page.context().newPage(),
+      );
+
+      await confirmation.open(link);
+
+      return confirmation;
+    });
   },
 
   invitationPage: async ({ page }, use) => {

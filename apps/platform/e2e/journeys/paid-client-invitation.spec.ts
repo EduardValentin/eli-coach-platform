@@ -1,7 +1,6 @@
 import { endCall, findCallIdByEmail } from "../support/assessment-calls";
-import { latestEmailTo, type CapturedEmail } from "../support/email-capture";
+import { latestEmailTo, linkIn } from "../support/email-capture";
 import { expect, test } from "../support/fixtures";
-import { InvitationPage } from "../support/invitation-page";
 import { resolveRunId } from "../support/run-id";
 import { deliverCheckoutCompleted } from "../support/stripe-events";
 import { readCheckoutSubscription } from "../support/stripe-subscriptions";
@@ -32,6 +31,7 @@ test(
     bookingPage,
     coachAssessmentCalls,
     databasePool,
+    invitationPage,
     page,
     paymentCardRecords,
     provisionAccount,
@@ -123,7 +123,6 @@ test(
 
     // arrange
     const invitationLink = linkIn(invitationEmail, INVITATION_LINK);
-    const invitationPage = new InvitationPage(page);
 
     // act
     await page.goto(invitationLink);
@@ -173,13 +172,3 @@ test(
     ).toBeVisible();
   },
 );
-
-function linkIn(email: CapturedEmail, pattern: RegExp): string {
-  const link = email.links.find((candidate) => pattern.test(candidate));
-
-  if (!link) {
-    throw new Error(`"${email.subject}" carries no link matching ${pattern}.`);
-  }
-
-  return link;
-}
