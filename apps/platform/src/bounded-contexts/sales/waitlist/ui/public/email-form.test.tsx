@@ -306,6 +306,25 @@ describe("WaitlistEmailForm", () => {
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 
+  it("moves focus to the success message after a successful signup", async () => {
+    // arrange
+    mockWaitlistSubmit({
+      success: true,
+    });
+
+    renderForm();
+
+    // act
+    await typeEmailAndSubmit();
+
+    // assert
+    await waitFor(() => {
+      expect(document.activeElement).not.toBe(document.body);
+      expect(document.activeElement).toHaveTextContent("One more step.");
+    });
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+  });
+
   it("shows the two-line confirmation prompt after a successful signup", async () => {
     // arrange
     mockWaitlistSubmit({
