@@ -110,7 +110,8 @@ beforeEach(() => {
       const timer = realSetInterval(handler, delay);
 
       if (delay === REREAD_INTERVAL_MS) {
-        clearInterval(timer);
+        // The real timer only gives the hook a genuine handle; the re-read is taken over below.
+        realClearInterval(timer);
         rereadTimers.set(timer, handler);
       }
 

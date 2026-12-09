@@ -323,8 +323,8 @@ export function PublicWorkouts() {
   const forgetDayCard = useCallback((dayId: string) => {
     dayCardElements.current.delete(dayId);
   }, []);
-  const openDayCardElements = () =>
-    openDayId === null ? undefined : dayCardElements.current.get(openDayId);
+  const dayCardElementsOf = (dayId: string | null) =>
+    dayId === null ? undefined : dayCardElements.current.get(dayId);
 
   useEffect(() => {
     const wrapper = wrapperRef.current;
@@ -384,7 +384,7 @@ export function PublicWorkouts() {
 
   useEffect(() => {
     const row = scrollRef.current;
-    const openCard = openDayCardElements()?.card;
+    const openCard = dayCardElementsOf(openDayId)?.card;
     if (!row || !openCard || row.scrollWidth <= row.clientWidth) return;
     const left =
       openCard.offsetLeft - (row.clientWidth - openCard.offsetWidth) / 2;
@@ -396,7 +396,7 @@ export function PublicWorkouts() {
 
   const closeOnEscape = (event: KeyboardEvent<HTMLUListElement>) => {
     if (event.key !== "Escape") return;
-    const openElements = openDayCardElements();
+    const openElements = dayCardElementsOf(openDayId);
     if (!openElements) return;
     openElements.button.focus();
     setOpenDayId(null);
