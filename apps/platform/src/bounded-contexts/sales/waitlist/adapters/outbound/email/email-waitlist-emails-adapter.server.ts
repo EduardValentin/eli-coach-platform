@@ -15,7 +15,7 @@ import { waitlistConfirmationPath } from "~/bounded-contexts/sales/waitlist/publ
 import { createWaitlistConfirmationEmailContent } from "./waitlist-confirmation-email.server";
 import { createWaitlistOutcomeEmailContent } from "./waitlist-outcome-email.server";
 
-export type EmailWaitlistEmailsOptions = {
+type EmailWaitlistEmailsOptions = {
   appBasePath: string;
   clockPort: ClockPort;
   contactEmail: string;
@@ -72,7 +72,14 @@ export class EmailWaitlistEmailsAdapter implements WaitlistEmailsPort {
   ): Promise<WaitlistEmailDelivery> {
     const result = await this.productEmailPort.send(command);
 
-    return result.kind;
+    switch (result.kind) {
+      case "sent":
+        return "sent";
+      case "unconfirmed":
+        return "unacknowledged";
+      case "rejected":
+        return "rejected";
+    }
   }
 
   private currentYear(): number {

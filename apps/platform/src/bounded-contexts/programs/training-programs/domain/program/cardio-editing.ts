@@ -8,19 +8,12 @@ import type {
   RoundsSegment,
   SteadySegment,
 } from "./program-content";
-
-export type SegmentKind = CardioSegment["kind"];
+import type { SegmentKind } from "./vocabulary";
 
 type CardioEditingOptions = {
   newId: () => string;
   libraryExercises: readonly LibraryExercise[];
 };
-
-const NEW_STEADY_MINUTES = 10;
-const NEW_ITEM_REPS = 12;
-const NEW_ITEM_SECONDS = 30;
-const NEW_REST_SECONDS = 60;
-const NEW_ROUNDS = 3;
 
 /** Every edit a coach makes to a cardio session. Each returns a new session, or the one it was given when nothing changes. */
 export class CardioEditing {
@@ -39,8 +32,8 @@ export class CardioEditing {
   addSegment(cardio: CardioSession, kind: SegmentKind): CardioSession {
     const segment: CardioSegment =
       kind === "steady"
-        ? this.steadyOf(this.presets.defaultSteadyExerciseId())
-        : this.newRounds();
+        ? this.presets.newSteadySegment(this.presets.defaultSteadyExerciseId())
+        : this.presets.newRoundsSegment();
 
     return CardioEditing.withSegments(cardio, [...cardio.segments, segment]);
   }
@@ -48,7 +41,7 @@ export class CardioEditing {
   addSteady(cardio: CardioSession, exerciseId: string): CardioSession {
     return CardioEditing.withSegments(cardio, [
       ...cardio.segments,
-      this.steadyOf(exerciseId),
+      this.presets.newSteadySegment(exerciseId),
     ]);
   }
 
@@ -70,14 +63,14 @@ export class CardioEditing {
   moveUp(cardio: CardioSession, segmentId: string): CardioSession {
     return CardioEditing.withSegments(
       cardio,
-      CardioEditing.swapped(cardio.segments, segmentId, -1),
+      CardioEditing.movedEarlier(cardio.segments, segmentId),
     );
   }
 
   moveDown(cardio: CardioSession, segmentId: string): CardioSession {
     return CardioEditing.withSegments(
       cardio,
-      CardioEditing.swapped(cardio.segments, segmentId, 1),
+      CardioEditing.movedLater(cardio.segments, segmentId),
     );
   }
 
@@ -116,7 +109,7 @@ export class CardioEditing {
     segmentId: string,
     exerciseId: string,
   ): CardioSession {
-    const item = this.newItem(exerciseId);
+    const item = this.presets.newRoundsItem(exerciseId);
 
     return CardioEditing.mapRounds(cardio, segmentId, (segment) => ({
       ...segment,
@@ -142,7 +135,12 @@ export class CardioEditing {
     segmentId: string,
     itemId: string,
   ): CardioSession {
-    return this.moveRoundsItem(cardio, segmentId, itemId, -1);
+    return CardioEditing.mapRounds(cardio, segmentId, (segment) =>
+      CardioEditing.withItems(
+        segment,
+        CardioEditing.movedEarlier(segment.items, itemId),
+      ),
+    );
   }
 
   moveRoundsItemDown(
@@ -150,7 +148,12 @@ export class CardioEditing {
     segmentId: string,
     itemId: string,
   ): CardioSession {
-    return this.moveRoundsItem(cardio, segmentId, itemId, 1);
+    return CardioEditing.mapRounds(cardio, segmentId, (segment) =>
+      CardioEditing.withItems(
+        segment,
+        CardioEditing.movedLater(segment.items, itemId),
+      ),
+    );
   }
 
   removeRoundsItem(
@@ -162,52 +165,6 @@ export class CardioEditing {
       ...segment,
       items: segment.items.filter((other) => other.id !== itemId),
     }));
-  }
-
-  private moveRoundsItem(
-    cardio: CardioSession,
-    segmentId: string,
-    itemId: string,
-    step: number,
-  ): CardioSession {
-    return CardioEditing.mapRounds(cardio, segmentId, (segment) => {
-      const items = CardioEditing.swapped(segment.items, itemId, step);
-
-      return items === segment.items ? segment : { ...segment, items };
-    });
-  }
-
-  private steadyOf(exerciseId: string): SteadySegment {
-    return {
-      id: this.options.newId(),
-      kind: "steady",
-      exerciseId,
-      minutes: NEW_STEADY_MINUTES,
-      intensity: "moderate",
-    };
-  }
-
-  private newRounds(): RoundsSegment {
-    return {
-      id: this.options.newId(),
-      kind: "rounds",
-      items: [],
-      easySeconds: 0,
-      restBetweenRoundsSeconds: NEW_REST_SECONDS,
-      rounds: NEW_ROUNDS,
-      intensity: "hard",
-    };
-  }
-
-  private newItem(exerciseId: string): RoundsItem {
-    const exercise = this.options.libraryExercises.find(
-      (other) => other.id === exerciseId,
-    );
-    const id = this.options.newId();
-
-    return exercise?.unit === "time"
-      ? { id, exerciseId, workSeconds: NEW_ITEM_SECONDS }
-      : { id, exerciseId, reps: NEW_ITEM_REPS };
   }
 
   private static withSegments(
@@ -254,18 +211,41 @@ export class CardioEditing {
     );
   }
 
-  private static swapped<Value extends { id: string }>(
+  private static movedEarlier<Value extends { id: string }>(
     values: Value[],
     id: string,
-    step: number,
   ): Value[] {
     const index = values.findIndex((other) => other.id === id);
-    const target = index + step;
+
+    return CardioEditing.swappedAt(values, index, index - 1);
+  }
+
+  private static movedLater<Value extends { id: string }>(
+    values: Value[],
+    id: string,
+  ): Value[] {
+    const index = values.findIndex((other) => other.id === id);
+
+    return CardioEditing.swappedAt(values, index, index + 1);
+  }
+
+  private static swappedAt<Value>(
+    values: Value[],
+    index: number,
+    target: number,
+  ): Value[] {
     if (index < 0 || target < 0 || target >= values.length) return values;
 
     const next = [...values];
     [next[index], next[target]] = [next[target], next[index]];
 
     return next;
+  }
+
+  private static withItems(
+    segment: RoundsSegment,
+    items: RoundsItem[],
+  ): RoundsSegment {
+    return items === segment.items ? segment : { ...segment, items };
   }
 }

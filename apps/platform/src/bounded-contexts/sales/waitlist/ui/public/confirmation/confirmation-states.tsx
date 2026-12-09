@@ -1,6 +1,6 @@
 import { Check, CloudOff, Loader2, Mail, MailQuestion } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ComponentProps, type ReactNode } from "react";
 
 import { DeadEndLink, DeadEndPage } from "~/shared/design-system/layout";
 import { Button, InlineProblem } from "~/shared/design-system/primitives";
@@ -17,6 +17,13 @@ const EYEBROW = "Waitlist";
 const FADE_SECONDS = 0.2;
 const ICON_SIZE = 36;
 const PRESS_FAILURE = "Something went wrong on our end. Try again in a moment.";
+
+type OutcomeContent = {
+  description: string;
+  icon: ReactNode;
+  iconTone: ComponentProps<typeof DeadEndPage>["iconTone"];
+  title: string;
+};
 
 const OUTCOMES = {
   reserved: {
@@ -40,7 +47,7 @@ const OUTCOMES = {
     iconTone: "neutral",
     title: "This link isn't valid anymore.",
   },
-} as const satisfies Record<ConfirmationOutcome, object>;
+} as const satisfies Record<ConfirmationOutcome, OutcomeContent>;
 
 export function WaitlistConfirmation() {
   const { confirm, phase, reopen } = useWaitlistConfirmation();
@@ -58,11 +65,11 @@ export function WaitlistConfirmation() {
       headingRef.current?.focus();
     }
 
-    if (phase.kind === "ready" && phase.pressFailed && !phase.pressing) {
+    if (phase.kind === "ready" && phase.press === "failed") {
       confirmButtonRef.current?.focus();
     }
 
-    if (phase.kind !== "ready" || !phase.pressing) {
+    if (phase.kind !== "ready" || phase.press !== "pressing") {
       restoreFocusAfterPress.current = false;
     }
   }, [phase]);
@@ -136,7 +143,7 @@ function ConfirmationBody(props: {
         title="Confirm your email"
       >
         <div className="flex flex-col items-center gap-4">
-          {phase.pressFailed ? (
+          {phase.press === "failed" ? (
             <InlineProblem data-parity="confirm-problem" role="alert">
               {PRESS_FAILURE}
             </InlineProblem>
@@ -144,7 +151,7 @@ function ConfirmationBody(props: {
           <ConfirmButton
             buttonRef={confirmButtonRef}
             onPress={onPress}
-            pressing={phase.pressing}
+            pressing={phase.press === "pressing"}
           />
         </div>
       </DeadEndPage>

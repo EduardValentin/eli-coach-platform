@@ -1,5 +1,6 @@
 import {
   BLOCK_TYPES,
+  CARDIO_INTENSITIES,
   DAILY_STEP_TARGETS,
   LAST_SET_TECHNIQUES,
   ROW_FIELDS,
@@ -72,7 +73,7 @@ const sessionSchema = z.strictObject({
   rows: z.array(exerciseRowSchema),
 });
 
-const cardioIntensitySchema = z.enum(["easy", "moderate", "hard"]);
+const cardioIntensitySchema = z.enum(CARDIO_INTENSITIES);
 
 const cardioSegmentSchema = z.discriminatedUnion("kind", [
   z.strictObject({

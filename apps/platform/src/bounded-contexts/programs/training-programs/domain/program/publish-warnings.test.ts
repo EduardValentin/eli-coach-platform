@@ -4,12 +4,16 @@ import type { LibraryExercise, Muscle } from "./library-exercise";
 import type {
   Block,
   CalendarEntry,
-  CardioIntensity,
-  CardioSegment,
   CardioSession,
   ExerciseRow,
   Session,
 } from "./program-content";
+import {
+  cardioSession,
+  roundsSegment,
+  steadySegment,
+} from "~test-support/cardio-sessions";
+
 import { PublishWarnings, type PublishWarning } from "./publish-warnings";
 import {
   WEEKDAYS,
@@ -91,34 +95,17 @@ function session(id: string, rows: ExerciseRow[], name = id): Session {
   };
 }
 
-function steady(intensity: CardioIntensity): CardioSegment {
-  return {
-    id: `steady-${intensity}`,
-    kind: "steady",
-    exerciseId: "bike",
-    minutes: 20,
-    intensity,
-  };
-}
-
-function rounds(intensity: CardioIntensity): CardioSegment {
-  return {
-    id: `rounds-${intensity}`,
-    kind: "rounds",
-    items: [{ id: "item", exerciseId: "burpee", workSeconds: 30 }],
-    easySeconds: 60,
-    restBetweenRoundsSeconds: 0,
-    rounds: 6,
-    intensity,
-  };
-}
-
-function cardio(id: string, segments: CardioSegment[]): CardioSession {
-  return { id, originId: id, name: id, segments };
-}
-
 function hiit(id: string): CardioSession {
-  return cardio(id, [steady("easy"), rounds("hard"), steady("easy")]);
+  return cardioSession({
+    id,
+    originId: id,
+    name: id,
+    segments: [
+      steadySegment({ id: "warm-up", intensity: "easy" }),
+      roundsSegment({ id: "rounds", intensity: "hard" }),
+      steadySegment({ id: "cool-down", intensity: "easy" }),
+    ],
+  });
 }
 
 type Spec = {
@@ -180,10 +167,6 @@ function codesOf(found: PublishWarning[]): string[] {
   return found.map((warning) => warning.code);
 }
 
-function messagesOf(found: PublishWarning[]): string[] {
-  return found.map((warning) => warning.message);
-}
-
 describe("PublishWarnings loading weeks without a Deload", () => {
   it.each([
     ["beginner", 10, 6, 4],
@@ -226,8 +209,8 @@ describe("PublishWarnings loading weeks without a Deload", () => {
       expect(withCode(found, "loading-weeks-without-deload")).toEqual([
         {
           code: "loading-weeks-without-deload",
-          message: `More than ${limit} loading weeks without a Deload`,
           blockId: "b2",
+          limit,
         },
       ]);
     },
@@ -263,8 +246,8 @@ describe("PublishWarnings loading weeks without a Deload", () => {
     expect(withCode(found, "loading-weeks-without-deload")).toEqual([
       {
         code: "loading-weeks-without-deload",
-        message: "More than 6 loading weeks without a Deload",
         blockId: "b3",
+        limit: 6,
       },
     ]);
   });
@@ -299,8 +282,8 @@ describe("PublishWarnings loading weeks without a Deload", () => {
     expect(withCode(found, "loading-weeks-without-deload")).toEqual([
       {
         code: "loading-weeks-without-deload",
-        message: "More than 6 loading weeks without a Deload",
         blockId: "b1",
+        limit: 6,
       },
     ]);
   });
@@ -320,10 +303,7 @@ describe("PublishWarnings Strength for a beginner", () => {
 
     // assert
     expect(withCode(found, "strength-for-beginner")).toStrictEqual([
-      {
-        code: "strength-for-beginner",
-        message: "Strength for a client whose level is beginner",
-      },
+      { code: "strength-for-beginner" },
     ]);
   });
 
@@ -369,9 +349,9 @@ describe("PublishWarnings a large muscle group on one day", () => {
 
     // assert
     expect(found).toContainEqual({
-      code: "muscle-under-twice",
-      message: "Chest is trained on fewer than 2 days",
+      code: "large-muscle-on-one-day",
       blockId: "b1",
+      muscleGroup: "Chest",
     });
   });
 
@@ -386,9 +366,11 @@ describe("PublishWarnings a large muscle group on one day", () => {
     const found = warningsOf(plan);
 
     // assert
-    expect(messagesOf(found)).not.toContain(
-      "Chest is trained on fewer than 2 days",
-    );
+    expect(found).not.toContainEqual({
+      code: "large-muscle-on-one-day",
+      blockId: "b1",
+      muscleGroup: "Chest",
+    });
   });
 
   it("does not warn about a group trained on no day", () => {
@@ -402,7 +384,7 @@ describe("PublishWarnings a large muscle group on one day", () => {
     const found = warningsOf(plan);
 
     // assert
-    expect(withCode(found, "muscle-under-twice")).toEqual([]);
+    expect(withCode(found, "large-muscle-on-one-day")).toEqual([]);
   });
 
   it("does not count a group the exercise works only as a secondary muscle", () => {
@@ -416,9 +398,11 @@ describe("PublishWarnings a large muscle group on one day", () => {
     const found = warningsOf(plan);
 
     // assert
-    expect(messagesOf(found)).toContain(
-      "Chest is trained on fewer than 2 days",
-    );
+    expect(found).toContainEqual({
+      code: "large-muscle-on-one-day",
+      blockId: "b1",
+      muscleGroup: "Chest",
+    });
   });
 
   it("counts upper back on one day and lats on another as Back on two days", () => {
@@ -432,7 +416,7 @@ describe("PublishWarnings a large muscle group on one day", () => {
     const found = warningsOf(plan);
 
     // assert
-    expect(withCode(found, "muscle-under-twice")).toEqual([]);
+    expect(withCode(found, "large-muscle-on-one-day")).toEqual([]);
   });
 
   it("does not count a session that is on no day of the week", () => {
@@ -446,9 +430,11 @@ describe("PublishWarnings a large muscle group on one day", () => {
     const found = warningsOf(plan);
 
     // assert
-    expect(messagesOf(found)).toContain(
-      "Chest is trained on fewer than 2 days",
-    );
+    expect(found).toContainEqual({
+      code: "large-muscle-on-one-day",
+      blockId: "b1",
+      muscleGroup: "Chest",
+    });
   });
 
   it("counts an exercise the library does not hold as working no muscle", () => {
@@ -483,9 +469,8 @@ describe("PublishWarnings two hard days in a row", () => {
     expect(withCode(found, "hard-days-in-a-row")).toEqual([
       {
         code: "hard-days-in-a-row",
-        message:
-          "Two hard days in a row without rest or easy cardio (Mon and Tue)",
         blockId: "b1",
+        days: ["mon", "tue"],
       },
     ]);
   });
@@ -508,7 +493,14 @@ describe("PublishWarnings two hard days in a row", () => {
     // arrange
     const plan = blocks({
       sessions: [curls("s1"), curls("s2")],
-      cardioSessions: [cardio("c1", [steady("easy")])],
+      cardioSessions: [
+        cardioSession({
+          id: "c1",
+          originId: "c1",
+          name: "c1",
+          segments: [steadySegment({ intensity: "easy" })],
+        }),
+      ],
       days: { mon: "s1", tue: "c1", wed: "s2" },
     });
 
@@ -520,8 +512,24 @@ describe("PublishWarnings two hard days in a row", () => {
   });
 
   it.each([
-    ["moderate steady cardio", cardio("c1", [steady("moderate")])],
-    ["rounds at easy intensity", cardio("c1", [rounds("easy")])],
+    [
+      "moderate steady cardio",
+      cardioSession({
+        id: "c1",
+        originId: "c1",
+        name: "c1",
+        segments: [steadySegment({ intensity: "moderate" })],
+      }),
+    ],
+    [
+      "rounds at easy intensity",
+      cardioSession({
+        id: "c1",
+        originId: "c1",
+        name: "c1",
+        segments: [roundsSegment({ intensity: "easy" })],
+      }),
+    ],
   ])("warns about %s the day after a session", (_, cardioDay) => {
     // arrange
     const plan = blocks({
@@ -534,9 +542,11 @@ describe("PublishWarnings two hard days in a row", () => {
     const found = warningsOf(plan);
 
     // assert
-    expect(messagesOf(found)).toContain(
-      "Two hard days in a row without rest or easy cardio (Mon and Tue)",
-    );
+    expect(found).toContainEqual({
+      code: "hard-days-in-a-row",
+      blockId: "b1",
+      days: ["mon", "tue"],
+    });
   });
 
   it("warns about Sunday and Monday, because the week repeats", () => {
@@ -550,8 +560,8 @@ describe("PublishWarnings two hard days in a row", () => {
     const found = warningsOf(plan);
 
     // assert
-    expect(messagesOf(withCode(found, "hard-days-in-a-row"))).toEqual([
-      "Two hard days in a row without rest or easy cardio (Sun and Mon)",
+    expect(withCode(found, "hard-days-in-a-row")).toEqual([
+      { code: "hard-days-in-a-row", blockId: "b1", days: ["sun", "mon"] },
     ]);
   });
 });
@@ -571,18 +581,34 @@ describe("PublishWarnings hard rounds the day before heavy legs", () => {
     const found = warningsOf(plan);
 
     // assert
-    expect(withCode(found, "hiit-before-heavy-legs")).toEqual([
+    expect(withCode(found, "hard-rounds-before-heavy-legs")).toEqual([
       {
-        code: "hiit-before-heavy-legs",
-        message: "HIIT the day before Lower A",
+        code: "hard-rounds-before-heavy-legs",
         blockId: "b1",
+        sessionName: "Lower A",
       },
     ]);
   });
 
   it.each([
-    ["rounds at moderate intensity", cardio("c1", [rounds("moderate")])],
-    ["steady cardio at hard intensity", cardio("c1", [steady("hard")])],
+    [
+      "rounds at moderate intensity",
+      cardioSession({
+        id: "c1",
+        originId: "c1",
+        name: "c1",
+        segments: [roundsSegment({ intensity: "moderate" })],
+      }),
+    ],
+    [
+      "steady cardio at hard intensity",
+      cardioSession({
+        id: "c1",
+        originId: "c1",
+        name: "c1",
+        segments: [steadySegment({ intensity: "hard" })],
+      }),
+    ],
   ])("does not warn about %s", (_, cardioDay) => {
     // arrange
     const plan = blocks({
@@ -595,7 +621,7 @@ describe("PublishWarnings hard rounds the day before heavy legs", () => {
     const found = warningsOf(plan);
 
     // assert
-    expect(withCode(found, "hiit-before-heavy-legs")).toEqual([]);
+    expect(withCode(found, "hard-rounds-before-heavy-legs")).toEqual([]);
   });
 
   it("does not warn when the leg exercise sits outside the main lift", () => {
@@ -615,7 +641,7 @@ describe("PublishWarnings hard rounds the day before heavy legs", () => {
     const found = warningsOf(plan);
 
     // assert
-    expect(withCode(found, "hiit-before-heavy-legs")).toEqual([]);
+    expect(withCode(found, "hard-rounds-before-heavy-legs")).toEqual([]);
   });
 
   it("warns about hard rounds on Sunday before legs on Monday", () => {
@@ -630,7 +656,11 @@ describe("PublishWarnings hard rounds the day before heavy legs", () => {
     const found = warningsOf(plan);
 
     // assert
-    expect(messagesOf(found)).toContain("HIIT the day before Lower A");
+    expect(found).toContainEqual({
+      code: "hard-rounds-before-heavy-legs",
+      blockId: "b1",
+      sessionName: "Lower A",
+    });
   });
 });
 
@@ -646,11 +676,11 @@ describe("PublishWarnings more than two cardio sessions with hard rounds", () =>
     const found = warningsOf(plan);
 
     // assert
-    expect(withCode(found, "hiit-over-two")).toEqual([
+    expect(withCode(found, "too-many-hard-rounds")).toEqual([
       {
-        code: "hiit-over-two",
-        message: "More than 2 HIIT sessions a week",
+        code: "too-many-hard-rounds",
         blockId: "b1",
+        limit: 2,
       },
     ]);
   });
@@ -661,7 +691,12 @@ describe("PublishWarnings more than two cardio sessions with hard rounds", () =>
       cardioSessions: [
         hiit("c1"),
         hiit("c2"),
-        cardio("c3", [steady("moderate")]),
+        cardioSession({
+          id: "c3",
+          originId: "c3",
+          name: "c3",
+          segments: [steadySegment({ intensity: "moderate" })],
+        }),
       ],
       days: { mon: "c1", wed: "c2", fri: "c3" },
     });
@@ -670,13 +705,22 @@ describe("PublishWarnings more than two cardio sessions with hard rounds", () =>
     const found = warningsOf(plan);
 
     // assert
-    expect(withCode(found, "hiit-over-two")).toEqual([]);
+    expect(withCode(found, "too-many-hard-rounds")).toEqual([]);
   });
 
   it("counts a finisher of hard rounds", () => {
     // arrange
     const plan = blocks({
-      cardioSessions: [hiit("c1"), hiit("c2"), cardio("c3", [rounds("hard")])],
+      cardioSessions: [
+        hiit("c1"),
+        hiit("c2"),
+        cardioSession({
+          id: "c3",
+          originId: "c3",
+          name: "c3",
+          segments: [roundsSegment({ intensity: "hard" })],
+        }),
+      ],
       days: { mon: "c1", wed: "c2", fri: "c3" },
     });
 
@@ -684,7 +728,7 @@ describe("PublishWarnings more than two cardio sessions with hard rounds", () =>
     const found = warningsOf(plan);
 
     // assert
-    expect(codesOf(found)).toContain("hiit-over-two");
+    expect(codesOf(found)).toContain("too-many-hard-rounds");
   });
 
   it("does not count a finisher of rounds at a lower intensity", () => {
@@ -693,7 +737,12 @@ describe("PublishWarnings more than two cardio sessions with hard rounds", () =>
       cardioSessions: [
         hiit("c1"),
         hiit("c2"),
-        cardio("c3", [rounds("moderate")]),
+        cardioSession({
+          id: "c3",
+          originId: "c3",
+          name: "c3",
+          segments: [roundsSegment({ intensity: "moderate" })],
+        }),
       ],
       days: { mon: "c1", wed: "c2", fri: "c3" },
     });
@@ -702,7 +751,35 @@ describe("PublishWarnings more than two cardio sessions with hard rounds", () =>
     const found = warningsOf(plan);
 
     // assert
-    expect(codesOf(found)).not.toContain("hiit-over-two");
+    expect(codesOf(found)).not.toContain("too-many-hard-rounds");
+  });
+
+  it("does not count a cardio session with hard rounds that is on no day", () => {
+    // arrange
+    const plan = blocks({
+      cardioSessions: [hiit("c1"), hiit("c2"), hiit("c3")],
+      days: { mon: "c1", wed: "c2" },
+    });
+
+    // act
+    const found = warningsOf(plan);
+
+    // assert
+    expect(codesOf(found)).not.toContain("too-many-hard-rounds");
+  });
+
+  it("counts a cardio session placed on two days once", () => {
+    // arrange
+    const plan = blocks({
+      cardioSessions: [hiit("c1"), hiit("c2")],
+      days: { mon: "c1", wed: "c2", fri: "c1" },
+    });
+
+    // act
+    const found = warningsOf(plan);
+
+    // assert
+    expect(codesOf(found)).not.toContain("too-many-hard-rounds");
   });
 });
 
@@ -725,9 +802,9 @@ describe("PublishWarnings a superset on the same muscle", () => {
     expect(withCode(found, "superset-same-muscle")).toEqual([
       {
         code: "superset-same-muscle",
-        message: "Upper A supersets two exercises on the same muscle",
         blockId: "b1",
         sessionId: "s1",
+        sessionName: "Upper A",
       },
     ]);
   });
@@ -789,9 +866,10 @@ describe("PublishWarnings a session over its block's target", () => {
     expect(withCode(found, "session-over-target")).toEqual([
       {
         code: "session-over-target",
-        message: "Lower A, 12 min runs over the target",
         blockId: "b1",
         sessionId: "s1",
+        sessionName: "Lower A",
+        minutes: 12,
       },
     ]);
   });
@@ -828,10 +906,37 @@ describe("PublishWarnings listing", () => {
 
     // assert
     expect(found).toEqual([
+      { code: "large-muscle-on-one-day", blockId: "b1", muscleGroup: "Chest" },
+    ]);
+  });
+
+  it("lists one entry for the same session name in two blocks, opening the first block", () => {
+    // arrange
+    const supersetInBlock = (id: string) => ({
+      sessions: [
+        session(
+          id,
+          [
+            row("bench", { slot: "C", supersetGroup: "g1" }),
+            row("fly", { slot: "C", supersetGroup: "g1" }),
+          ],
+          "Upper A",
+        ),
+      ],
+      days: { mon: id },
+    });
+    const plan = blocks(supersetInBlock("s1"), supersetInBlock("s2"));
+
+    // act
+    const found = warningsOf(plan);
+
+    // assert
+    expect(withCode(found, "superset-same-muscle")).toEqual([
       {
-        code: "muscle-under-twice",
-        message: "Chest is trained on fewer than 2 days",
+        code: "superset-same-muscle",
         blockId: "b1",
+        sessionId: "s1",
+        sessionName: "Upper A",
       },
     ]);
   });
@@ -870,19 +975,84 @@ describe("PublishWarnings listing", () => {
     const found = warningsOf(plan, "beginner");
 
     // assert
-    expect(messagesOf(found)).toEqual([
-      "More than 10 loading weeks without a Deload",
-      "Strength for a client whose level is beginner",
-      "Chest is trained on fewer than 2 days",
-      "Glutes is trained on fewer than 2 days",
-      "Quadriceps is trained on fewer than 2 days",
-      "Two hard days in a row without rest or easy cardio (Mon and Tue)",
-      "Two hard days in a row without rest or easy cardio (Tue and Wed)",
-      "HIIT the day before Lower A",
-      "Two hard days in a row without rest or easy cardio (Fri and Sat)",
-      "More than 2 HIIT sessions a week",
-      "Upper A supersets two exercises on the same muscle",
-      "Lower A, 12 min runs over the target",
+    expect(found).toEqual([
+      { code: "loading-weeks-without-deload", blockId: "b2", limit: 10 },
+      { code: "strength-for-beginner" },
+      { code: "large-muscle-on-one-day", blockId: "b2", muscleGroup: "Chest" },
+      { code: "large-muscle-on-one-day", blockId: "b2", muscleGroup: "Glutes" },
+      {
+        code: "large-muscle-on-one-day",
+        blockId: "b2",
+        muscleGroup: "Quadriceps",
+      },
+      { code: "hard-days-in-a-row", blockId: "b2", days: ["mon", "tue"] },
+      { code: "hard-days-in-a-row", blockId: "b2", days: ["tue", "wed"] },
+      {
+        code: "hard-rounds-before-heavy-legs",
+        blockId: "b2",
+        sessionName: "Lower A",
+      },
+      { code: "hard-days-in-a-row", blockId: "b2", days: ["fri", "sat"] },
+      { code: "too-many-hard-rounds", blockId: "b2", limit: 2 },
+      {
+        code: "superset-same-muscle",
+        blockId: "b2",
+        sessionId: "s1",
+        sessionName: "Upper A",
+      },
+      {
+        code: "session-over-target",
+        blockId: "b2",
+        sessionId: "s2",
+        sessionName: "Lower A",
+        minutes: 12,
+      },
     ]);
+  });
+});
+
+describe("PublishWarnings identityOf", () => {
+  it("shares an identity between warnings that differ only in where they open", () => {
+    // arrange
+    const first: PublishWarning = {
+      code: "session-over-target",
+      blockId: "b1",
+      sessionId: "s1",
+      sessionName: "Lower A",
+      minutes: 12,
+    };
+    const second: PublishWarning = {
+      ...first,
+      blockId: "b2",
+      sessionId: "s2",
+    };
+
+    // act
+    const identities = [
+      PublishWarnings.identityOf(first),
+      PublishWarnings.identityOf(second),
+    ];
+
+    // assert
+    expect(identities[0]).toBe(identities[1]);
+  });
+
+  it("tells apart two hard-days warnings with different days", () => {
+    // arrange
+    const monTue: PublishWarning = {
+      code: "hard-days-in-a-row",
+      blockId: "b1",
+      days: ["mon", "tue"],
+    };
+    const tueWed: PublishWarning = { ...monTue, days: ["tue", "wed"] };
+
+    // act
+    const identities = [
+      PublishWarnings.identityOf(monTue),
+      PublishWarnings.identityOf(tueWed),
+    ];
+
+    // assert
+    expect(identities[0]).not.toBe(identities[1]);
   });
 });

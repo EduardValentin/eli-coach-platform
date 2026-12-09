@@ -1,6 +1,10 @@
 import { expect, test } from "../support/fixtures";
 import { expectLayoutFits } from "../support/layout-fit";
-import { SESSION_LIBRARY, WARM_UP_LIBRARY } from "../support/session-library";
+import {
+  CARDIO_EXERCISE,
+  SESSION_LIBRARY,
+  WARM_UP_LIBRARY,
+} from "../support/session-library";
 import { setPhoneViewport, setTallDesktopViewport } from "../support/viewport";
 
 const JOURNEY_TIMEOUT_MS = 300_000;
@@ -649,5 +653,54 @@ test(
     );
     await libraryPanel.expectPaneOpen();
     await liveRegions.expectOnlySpeakerIsThePage();
+  },
+);
+
+test(
+  "an exercise that is not cardio clicked for a cardio segment is announced as refused and leaves the segment as it was",
+  { tag: "@completeness" },
+  async ({
+    coachClient,
+    exerciseRequests,
+    libraryPanel,
+    page,
+    programBuilder,
+    programSetup,
+    provisionClientInState,
+    provisionCoach,
+    signInAsCoach,
+  }) => {
+    test.setTimeout(JOURNEY_TIMEOUT_MS);
+
+    // arrange
+    await provisionCoach();
+    const client = await provisionClientInState("approved");
+    await page.goto("/store");
+    await signInAsCoach();
+    await exerciseRequests.createManyAccepted([
+      ...SESSION_LIBRARY,
+      CARDIO_EXERCISE,
+    ]);
+    await coachClient.open(client.clientId);
+    await coachClient.buildProgram();
+    await programSetup.create();
+    await programBuilder.expectOpenFor(client.fullName, client.clientId);
+    await setTallDesktopViewport(page);
+    await programBuilder.openBlockFromSections(1, "Foundation");
+    await programBuilder.chooseDayKind("Saturday", "Cardio");
+    await programBuilder.openCardioDay("Saturday");
+    await programBuilder.chooseCardioPreset("Easy cardio");
+    await programBuilder.expectSteadyExercise(1, CARDIO_EXERCISE.name);
+    await programBuilder.openLibraryForSteadyExercise(1, CARDIO_EXERCISE.name);
+    await libraryPanel.chooseType("Resistance");
+
+    // act
+    await libraryPanel.add("Back squat");
+
+    // assert
+    await programBuilder.expectAnnounced(
+      "Back squat not added: a cardio session takes cardio exercises",
+    );
+    await programBuilder.expectSteadyExercise(1, CARDIO_EXERCISE.name);
   },
 );

@@ -66,16 +66,15 @@ export class ReadProgramPageUseCase {
     }
 
     const program = await programStorePort.findByClientId(clientId);
-    const plan = program?.publishedPlan();
-    const content = program?.publishedContent();
+    const reading = program?.publishedReading();
 
-    if (program && plan && content) {
+    if (program && reading) {
       return {
         status: "published",
         client,
         coachingEnded: await coachingEndedPort.hasEnded(clientId),
-        plan,
-        content,
+        plan: reading.plan,
+        content: reading.content,
         level: program.level,
         language: program.language,
         libraryExercises: await libraryExercisesPort.listFor(coachAccountId),

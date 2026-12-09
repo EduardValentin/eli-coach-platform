@@ -14,8 +14,6 @@ const waitlistOfferSchema = z.object({
   campaignSlug: z.string().min(1).max(96),
 });
 
-const waitlistAvailabilitySchema = z.enum(["available", "closed"]);
-
 const waitlistReducedPricingPlacesSchema = z.object({
   remaining: z.number().int().nonnegative(),
   total: z.number().int().nonnegative(),
@@ -24,7 +22,6 @@ const waitlistReducedPricingPlacesSchema = z.object({
 export const waitlistSchema = z.object({
   enabled: z.boolean(),
   offer: waitlistOfferSchema,
-  availability: waitlistAvailabilitySchema.nullable(),
   reducedPricingPlaces: waitlistReducedPricingPlacesSchema.nullable(),
 });
 

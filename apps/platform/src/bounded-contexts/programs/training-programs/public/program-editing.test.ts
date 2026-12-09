@@ -15,6 +15,7 @@ import {
   type BlockSetup,
   type DayChoice,
   type LossChange,
+  type Block,
   type ProposedBlock,
   type PublishWarning,
   type SequenceProblem,
@@ -115,12 +116,14 @@ describe("the plan calendar, as the browser reaches it", () => {
 
 describe("what refuses a publish, as the browser reaches it", () => {
   it("names an empty plan and holds publishing until her start day", () => {
+    // arrange
+    const blocks: Block[] = [];
+    const dayOne = CalendarDay.of(2026, 12, 4);
+    const today = CalendarDay.of(2026, 12, 13);
+
     // act
-    const content = PublishRefusals.contentOf([]);
-    const startDate = PublishRefusals.startDateOf(
-      CalendarDay.of(2026, 12, 4),
-      CalendarDay.of(2026, 12, 13),
-    );
+    const content = PublishRefusals.contentOf(blocks);
+    const startDate = PublishRefusals.startDateOf(dayOne, today);
 
     // assert
     expect(content).toEqual([{ code: "no-blocks" }]);
@@ -146,9 +149,6 @@ describe("what is worth a look before publishing, as the browser reaches it", ()
     });
 
     // assert
-    expect(warnings).toContainEqual({
-      code: "strength-for-beginner",
-      message: "Strength for a client whose level is beginner",
-    });
+    expect(warnings).toContainEqual({ code: "strength-for-beginner" });
   });
 });

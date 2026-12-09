@@ -119,8 +119,11 @@ const SESSION: Session = {
 
 describe("LibrarySelection offered", () => {
   it("offers her active resistance exercises with only her equipment at first", () => {
+    // arrange
+    const selection = LibrarySelection.initial();
+
     // act
-    const offered = LibrarySelection.initial().offered(LIBRARY, DUMBBELLS_ONLY);
+    const offered = selection.offered(LIBRARY, DUMBBELLS_ONLY);
 
     // assert
     expect(names(offered)).toEqual([
@@ -151,11 +154,13 @@ describe("LibrarySelection offered", () => {
   });
 
   it("offers only exercises without equipment for bodyweight", () => {
-    // act
-    const offered = LibrarySelection.initial()
+    // arrange
+    const selection = LibrarySelection.initial()
       .withOnlyHerEquipmentToggled()
-      .withBodyweightToggled()
-      .offered(LIBRARY, DUMBBELLS_ONLY);
+      .withBodyweightToggled();
+
+    // act
+    const offered = selection.offered(LIBRARY, DUMBBELLS_ONLY);
 
     // assert
     expect(names(offered)).toEqual(["Push-Up", "Walking Lunges", "Burpee"]);
@@ -178,23 +183,27 @@ describe("LibrarySelection offered", () => {
   });
 
   it("narrows by primary muscle", () => {
-    // act
-    const offered = LibrarySelection.initial()
+    // arrange
+    const selection = LibrarySelection.initial()
       .withOnlyHerEquipmentToggled()
       .withMuscleToggled("Chest")
-      .withMuscleToggled("Full body")
-      .offered(LIBRARY, []);
+      .withMuscleToggled("Full body");
+
+    // act
+    const offered = selection.offered(LIBRARY, []);
 
     // assert
     expect(names(offered)).toEqual(["Push-Up", "Burpee"]);
   });
 
   it("narrows by the exercise name, whatever its case", () => {
-    // act
-    const offered = LibrarySelection.initial()
+    // arrange
+    const selection = LibrarySelection.initial()
       .withOnlyHerEquipmentToggled()
-      .withQuery(" LUNGE ")
-      .offered(LIBRARY, []);
+      .withQuery(" LUNGE ");
+
+    // act
+    const offered = selection.offered(LIBRARY, []);
 
     // assert
     expect(names(offered)).toEqual(["Walking Lunges"]);
@@ -290,15 +299,22 @@ describe("LibrarySelection cardio offers", () => {
   } as unknown as Block;
 
   it("offers cardio exercises to a steady segment and cardio with Conditioning to an intervals segment", () => {
+    // arrange
+    const steadyTarget = {
+      kind: "cardio-exercise",
+      sessionId: "cardio-1",
+      segmentId: "s1",
+    } as const;
+    const intervalsTarget = {
+      kind: "rounds-item",
+      sessionId: "cardio-1",
+      segmentId: "r1",
+    } as const;
+    const source = { block, libraryExercises: LIBRARY };
+
     // act
-    const steady = LibrarySelection.offerFor(
-      { kind: "cardio-exercise", sessionId: "cardio-1", segmentId: "s1" },
-      { block, libraryExercises: LIBRARY },
-    );
-    const intervals = LibrarySelection.offerFor(
-      { kind: "rounds-item", sessionId: "cardio-1", segmentId: "r1" },
-      { block, libraryExercises: LIBRARY },
-    );
+    const steady = LibrarySelection.offerFor(steadyTarget, source);
+    const intervals = LibrarySelection.offerFor(intervalsTarget, source);
 
     // assert
     expect(steady).toEqual({ type: "cardio", patterns: [] });
@@ -310,11 +326,16 @@ describe("LibrarySelection cardio offers", () => {
   });
 
   it("offers nothing for a cardio session that is not in the block", () => {
+    // arrange
+    const target = {
+      kind: "rounds-item",
+      sessionId: "gone",
+      segmentId: "r1",
+    } as const;
+    const source = { block, libraryExercises: LIBRARY };
+
     // act
-    const offer = LibrarySelection.offerFor(
-      { kind: "rounds-item", sessionId: "gone", segmentId: "r1" },
-      { block, libraryExercises: LIBRARY },
-    );
+    const offer = LibrarySelection.offerFor(target, source);
 
     // assert
     expect(offer).toBeNull();

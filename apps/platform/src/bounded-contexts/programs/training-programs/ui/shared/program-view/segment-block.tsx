@@ -11,6 +11,7 @@ import { cn } from "~/shared/design-system/lib";
 import { ExerciseNameButton } from "./exercise-name-button";
 import { PositionBadge } from "./position-badge";
 import { exerciseNameOf, formatRest, roundsItemAmount } from "./program-view";
+import { SEGMENT_KIND_LABELS } from "./segment-wording";
 import {
   SegmentTable,
   type EffortColumn,
@@ -132,7 +133,7 @@ function roundsRows(
 
 function partsOf(segment: CardioSegment, names: NameSource): SegmentParts {
   if (segment.kind === "rounds") {
-    const title = "Intervals";
+    const title = SEGMENT_KIND_LABELS.rounds;
 
     return {
       title,

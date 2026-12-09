@@ -76,19 +76,21 @@ const EMPTY_CARDIO_DAY: PublishRefusal = {
 };
 const HARD_DAYS: PublishWarning = {
   code: "hard-days-in-a-row",
-  message: "Two hard days in a row without rest or easy cardio (Fri and Sat)",
   blockId: HYPERTROPHY.id,
+  days: ["fri", "sat"],
 };
+const HARD_DAYS_TEXT =
+  "Two hard days in a row without rest or easy cardio (Fri and Sat)";
 const SAME_MUSCLE_SUPERSET: PublishWarning = {
   code: "superset-same-muscle",
-  message: "Full Body B supersets two exercises on the same muscle",
   blockId: HYPERTROPHY.id,
   sessionId: FULL_BODY_B.id,
+  sessionName: "Full Body B",
 };
-const BEGINNER_STRENGTH: PublishWarning = {
-  code: "strength-for-beginner",
-  message: "Strength for a client whose level is beginner",
-};
+const SAME_MUSCLE_SUPERSET_TEXT =
+  "Full Body B supersets two exercises on the same muscle";
+const BEGINNER_STRENGTH: PublishWarning = { code: "strength-for-beginner" };
+const BEGINNER_STRENGTH_TEXT = "Strength for a client whose level is beginner";
 
 function savingIn(
   state: SaveState,
@@ -308,6 +310,60 @@ describe("the publish dialog", () => {
 });
 
 describe("the publish dialog with things worth a look", () => {
+  it.each<[PublishWarning, string]>([
+    [
+      {
+        code: "loading-weeks-without-deload",
+        blockId: HYPERTROPHY.id,
+        limit: 6,
+      },
+      "More than 6 loading weeks without a Deload",
+    ],
+    [BEGINNER_STRENGTH, BEGINNER_STRENGTH_TEXT],
+    [
+      {
+        code: "large-muscle-on-one-day",
+        blockId: HYPERTROPHY.id,
+        muscleGroup: "Chest",
+      },
+      "Chest is trained on fewer than 2 days",
+    ],
+    [HARD_DAYS, HARD_DAYS_TEXT],
+    [
+      {
+        code: "hard-rounds-before-heavy-legs",
+        blockId: HYPERTROPHY.id,
+        sessionName: "Lower A",
+      },
+      "HIIT the day before Lower A",
+    ],
+    [
+      { code: "too-many-hard-rounds", blockId: HYPERTROPHY.id, limit: 2 },
+      "More than 2 HIIT sessions a week",
+    ],
+    [SAME_MUSCLE_SUPERSET, SAME_MUSCLE_SUPERSET_TEXT],
+    [
+      {
+        code: "session-over-target",
+        blockId: HYPERTROPHY.id,
+        sessionId: FULL_BODY_B.id,
+        sessionName: "Full Body B",
+        minutes: 72,
+      },
+      "Full Body B, 72 min runs over the target",
+    ],
+  ])("words the %o warning", (warning, sentence) => {
+    // arrange, act
+    renderDialog({ warnings: [warning], saving: savingIn("saved") });
+
+    // assert
+    expect(
+      within(worthALook())
+        .getAllByRole("listitem")
+        .map((entry) => entry.textContent),
+    ).toEqual([sentence]);
+  });
+
   it("keeps the sentence about the client, lists them under Worth a look and offers Publish anyway", () => {
     // arrange, act
     renderDialog({
@@ -324,7 +380,7 @@ describe("the publish dialog with things worth a look", () => {
       within(worthALook())
         .getAllByRole("listitem")
         .map((entry) => entry.textContent),
-    ).toEqual([HARD_DAYS.message, BEGINNER_STRENGTH.message]);
+    ).toEqual([HARD_DAYS_TEXT, BEGINNER_STRENGTH_TEXT]);
     expect(publishButton("Publish anyway")).toBeEnabled();
     expect(
       within(dialog()).queryByRole("button", { name: "Publish" }),
@@ -384,7 +440,7 @@ describe("the publish dialog with things worth a look", () => {
     // act
     await user.click(
       within(worthALook()).getByRole("button", {
-        name: SAME_MUSCLE_SUPERSET.message,
+        name: SAME_MUSCLE_SUPERSET_TEXT,
       }),
     );
 
@@ -410,7 +466,7 @@ describe("the publish dialog with things worth a look", () => {
       within(worthALook())
         .getAllByRole("button")
         .map((button) => button.textContent),
-    ).toEqual([HARD_DAYS.message]);
+    ).toEqual([HARD_DAYS_TEXT]);
   });
 
   it("draws a warning that opens a place as one row button named by its message, with an arrow", () => {
@@ -422,7 +478,7 @@ describe("the publish dialog with things worth a look", () => {
 
     // assert
     const row = within(worthALook()).getByRole("button", {
-      name: HARD_DAYS.message,
+      name: HARD_DAYS_TEXT,
     });
     expect(arrowIn(entryHolding(row))).not.toBeNull();
   });
@@ -437,10 +493,10 @@ describe("the publish dialog with things worth a look", () => {
     // assert
     expect(
       within(worthALook()).queryByRole("button", {
-        name: BEGINNER_STRENGTH.message,
+        name: BEGINNER_STRENGTH_TEXT,
       }),
     ).not.toBeInTheDocument();
-    const message = within(worthALook()).getByText(BEGINNER_STRENGTH.message);
+    const message = within(worthALook()).getByText(BEGINNER_STRENGTH_TEXT);
     expect(arrowIn(entryHolding(message))).toBeNull();
   });
 

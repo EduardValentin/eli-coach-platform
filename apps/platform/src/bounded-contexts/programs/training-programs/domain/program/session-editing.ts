@@ -70,16 +70,27 @@ export class SessionEditing {
   }
 
   slotUnits(session: Session, slot: Slot): SlotUnit[] {
-    return SessionEditing.unitsOf(
-      session.rows.filter((row) => row.slot === slot),
-    );
+    return SessionEditing.sessionUnits({
+      rows: session.rows.filter((row) => row.slot === slot),
+    });
   }
 
   /** Any form of a session's rows, stored or read at a week, in its units. */
   static sessionUnits<Row extends PlacedRow>(session: {
     rows: readonly Row[];
   }): SlotUnit<Row>[] {
-    return SessionEditing.unitsOf(session.rows);
+    const units: SlotUnit<Row>[] = [];
+    for (const row of session.rows) {
+      const last = units.at(-1);
+      const joinsLast =
+        row.supersetGroup !== undefined &&
+        last?.group === row.supersetGroup &&
+        last.rows[0].slot === row.slot;
+      if (joinsLast) last.rows.push(row);
+      else units.push({ key: row.id, group: row.supersetGroup, rows: [row] });
+    }
+
+    return units;
   }
 
   add(
@@ -455,22 +466,5 @@ export class SessionEditing {
     const after = rows.findIndex((other) => other.id === afterRowId);
 
     return [...rows.slice(0, after + 1), row, ...rows.slice(after + 1)];
-  }
-
-  private static unitsOf<Row extends PlacedRow>(
-    rows: readonly Row[],
-  ): SlotUnit<Row>[] {
-    const units: SlotUnit<Row>[] = [];
-    for (const row of rows) {
-      const last = units.at(-1);
-      const joinsLast =
-        row.supersetGroup !== undefined &&
-        last?.group === row.supersetGroup &&
-        last.rows[0].slot === row.slot;
-      if (joinsLast) last.rows.push(row);
-      else units.push({ key: row.id, group: row.supersetGroup, rows: [row] });
-    }
-
-    return units;
   }
 }

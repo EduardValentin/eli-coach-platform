@@ -7,16 +7,17 @@ import {
   waitlistConfirmationRequestSchema,
   waitlistConfirmationResolutionSchema,
   waitlistConfirmationSchema,
+  type WaitlistConfirmation,
 } from "~/bounded-contexts/sales/waitlist/public/waitlist-confirmation";
 
 const CONFIRMATION_STORAGE_KEY = "waitlist:confirmation";
 
-export type ConfirmationOutcome = "reserved" | "regular" | "invalid";
+export type ConfirmationOutcome = WaitlistConfirmation["state"];
 
 export type ConfirmationPhase =
   | { kind: "opening" }
   | { kind: "opening-failed" }
-  | { kind: "ready"; pressing: boolean; pressFailed: boolean }
+  | { kind: "ready"; press: "idle" | "pressing" | "failed" }
   | { kind: "outcome"; outcome: ConfirmationOutcome };
 
 type Submitted = { data: unknown; state: "idle" | "loading" | "submitting" };
@@ -112,18 +113,18 @@ function phaseOf(input: {
   }
 
   if (confirmation.state === "submitting") {
-    return { kind: "ready", pressing: true, pressFailed: false };
+    return { kind: "ready", press: "pressing" };
   }
 
   if (confirmation.data === undefined) {
-    return { kind: "ready", pressing: false, pressFailed: false };
+    return { kind: "ready", press: "idle" };
   }
 
   const confirmed = waitlistConfirmationSchema.safeParse(confirmation.data);
 
   return confirmed.success
     ? { kind: "outcome", outcome: confirmed.data.state }
-    : { kind: "ready", pressing: false, pressFailed: true };
+    : { kind: "ready", press: "failed" };
 }
 
 function isReadable(token: string): boolean {

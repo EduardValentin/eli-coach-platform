@@ -18,6 +18,7 @@ import {
 } from "vitest";
 
 import {
+  LibraryPicks,
   ProgramSuggestions,
   type Block,
   type BlockType,
@@ -57,6 +58,12 @@ function newId(): string {
 
   return `id-${nextId}`;
 }
+
+const libraryPicks = new LibraryPicks({
+  newId,
+  libraryExercises: [],
+  libraryEquipment: [],
+});
 
 function suggestions() {
   return new ProgramSuggestions({ libraryExercises: [], newId });
@@ -135,6 +142,7 @@ function renderWorkspace({
             level="beginner"
             libraryEquipment={[]}
             libraryExercises={[]}
+            libraryPicks={libraryPicks}
             libraryTarget={null}
             onChange={(next) => {
               changes.push(next);

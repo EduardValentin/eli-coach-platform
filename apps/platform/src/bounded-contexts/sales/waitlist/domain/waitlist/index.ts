@@ -1,16 +1,18 @@
 export { type ClockPort } from "./clock-port";
 export { ConfirmWaitlistEntryUseCase } from "./confirm-waitlist-entry-use-case";
 export {
+  CONFIRMATION_LINK_VALIDITY_DAYS,
   ConfirmationLink,
   type ConfirmationLinkState,
 } from "./confirmation-link";
+export { type ConfirmationLinkIdsPort } from "./confirmation-link-ids-port";
 export { type ConfirmationLinkTokenGeneratorPort } from "./confirmation-link-token-generator-port";
 export { type ConfirmationLinkTokenHasherPort } from "./confirmation-link-token-hasher-port";
 export {
   type ConfirmationLinkIssue,
   type ConfirmationLinksPort,
-  type FoundConfirmationLink,
 } from "./confirmation-links-port";
+export { FoundConfirmationLink } from "./found-confirmation-link";
 export { type ConsentVersionsPort } from "./consent-versions-port";
 export { GetWaitlistUseCase } from "./get-waitlist-use-case";
 export {
@@ -23,6 +25,7 @@ export {
   Waitlist,
   type WaitlistConsentVersions,
   type WaitlistOffer,
+  type WaitlistReducedPricing,
   type WaitlistReducedPricingPlaces,
   type WaitlistSignupPricing,
   type WaitlistSnapshot,
@@ -32,7 +35,6 @@ export {
   type WaitlistEmailDelivery,
   type WaitlistEmailsPort,
   type WaitlistOutcomeEmail,
-  type WaitlistReducedPricing,
 } from "./waitlist-emails-port";
 export {
   type WaitlistEntriesPort,

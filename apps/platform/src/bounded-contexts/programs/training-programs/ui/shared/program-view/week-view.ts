@@ -1,5 +1,6 @@
 import {
   BLOCK_TYPE_LABELS,
+  BlockCalendar,
   BlockFilling,
   CardioTiming,
   ProgramProgression,
@@ -8,7 +9,7 @@ import {
   type Block,
   type CalendarDay,
   type CardioSession,
-  type Session,
+  type PlannedTraining,
   type WeekContext,
   type WeekSession,
   type Weekday,
@@ -56,29 +57,7 @@ export type DayContext = {
 
 export type WeekTiming = Omit<WeekContext, "block">;
 
-type StoredDayPlan =
-  | { kind: "session"; session: Session }
-  | { kind: "cardio"; cardio: CardioSession }
-  | { kind: "rest" };
-
 const DAYS_PER_WEEK = 7;
-
-function storedPlanOn(block: Block, weekday: Weekday): StoredDayPlan {
-  const entry = block.calendar[weekday];
-  const session =
-    entry.kind === "session"
-      ? block.sessions.find((candidate) => candidate.id === entry.sessionId)
-      : undefined;
-  if (session) return { kind: "session", session };
-  const cardio =
-    entry.kind === "cardio"
-      ? block.cardioSessions.find(
-          (candidate) => candidate.id === entry.cardioId,
-        )
-      : undefined;
-
-  return cardio ? { kind: "cardio", cardio } : { kind: "rest" };
-}
 
 function sessionPlan(session: WeekSession, timing: WeekTiming): DayPlan {
   return {
@@ -94,7 +73,8 @@ export function planOn(
   weekday: Weekday,
   timing: WeekTiming,
 ): DayPlan {
-  const plan = storedPlanOn(block, weekday);
+  const plan = BlockCalendar.planOn(block, weekday);
+  if (plan === undefined) return { kind: "rest" };
   if (plan.kind !== "session") return plan;
 
   return sessionPlan(
@@ -106,10 +86,11 @@ export function planOn(
 type WeekOfBlockPlace = { block: Block; weekOfBlock: number };
 
 function planAtWeek(
-  plan: StoredDayPlan,
+  plan: PlannedTraining | undefined,
   { block, weekOfBlock }: WeekOfBlockPlace,
   reading: ProgramReading,
 ): DayPlan {
+  if (plan === undefined) return { kind: "rest" };
   if (plan.kind !== "session") return plan;
   const timing = { level: reading.level, exercisesById: reading.exercisesById };
 
@@ -157,7 +138,7 @@ export function weekViewAt(
     blockIndex: week.blockIndex,
     weekOfBlock: week.weekOfBlock,
     blockStart: calendar.blockSpan(week.blockIndex).firstDay,
-    calibration: block.calibrationWeek && week.weekOfBlock === 1,
+    calibration: ProgramProgression.isCalibrationWeek(block, week.weekOfBlock),
     isWritten: BlockFilling.isWritten(block),
     days: Array.from({ length: DAYS_PER_WEEK }, (_, offset) => {
       const date = week.firstDay.addDays(offset);
@@ -168,7 +149,7 @@ export function weekViewAt(
         date,
         checkIn: week.formDay?.compareTo(date) === 0,
         isToday: inPlan && date.compareTo(today) === 0,
-        plan: planAtWeek(storedPlanOn(block, weekday), place, reading),
+        plan: planAtWeek(BlockCalendar.planOn(block, weekday), place, reading),
       };
     }),
   };

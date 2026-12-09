@@ -9,12 +9,11 @@ import {
   WaitlistOutcomeEmailTemplate,
   type WaitlistOutcomeEmailViewModel,
 } from "./waitlist-outcome-email-template.server";
-
-export type WaitlistOutcomeEmailContent = {
-  html: string;
-  subject: string;
-  text: string;
-};
+import {
+  createUnsubscribeMailto,
+  waitlistEmailClosingText,
+  type WaitlistEmailContent,
+} from "./waitlist-email-footer.server";
 
 type WaitlistOutcomeEmailOptions = {
   contactEmail: string;
@@ -73,7 +72,7 @@ const expectations = [
 
 export function createWaitlistOutcomeEmailContent(
   options: WaitlistOutcomeEmailOptions,
-): WaitlistOutcomeEmailContent {
+): WaitlistEmailContent {
   const viewModel = createWaitlistOutcomeEmailViewModel(options);
 
   return {
@@ -117,19 +116,8 @@ function renderWaitlistOutcomeText(
     ),
     "",
     viewModel.content.reassurance,
-    `Questions? Reply to this email or write to ${viewModel.contactEmail}.`,
-    "",
-    "You received this email because you joined the waitlist for Eli's coaching program.",
-    `Unsubscribe: ${viewModel.unsubscribeUrl}`,
-    `Contact: mailto:${viewModel.contactEmail}`,
-    `© ${viewModel.currentYear} Evoa Fitness`,
+    ...waitlistEmailClosingText(viewModel),
   ].join("\n");
-}
-
-export function createUnsubscribeMailto(privacyEmail: string): string {
-  const subject = encodeURIComponent("Unsubscribe from Eli waitlist emails");
-
-  return `mailto:${privacyEmail}?subject=${subject}`;
 }
 
 function resolveWaitlistOfferPlanLabel(offer: WaitlistOffer): string {

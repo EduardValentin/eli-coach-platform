@@ -10,6 +10,7 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 
 import type { BotDetectionConfig } from "~/shared/submission-checks/bot-detection";
 
+import type { WaitlistReducedPricingPlaces } from "~/bounded-contexts/sales/waitlist/domain/waitlist";
 import { presentWaitlist } from "~/bounded-contexts/sales/waitlist/ui/shared/waitlist-presentation";
 
 import { PublicFooterCta } from "./footer-cta";
@@ -18,6 +19,8 @@ const STATIC_BOT_DETECTION = {
   provider: "static",
   token: TURNSTILE_TEST_RESPONSE_TOKEN,
 } satisfies BotDetectionConfig;
+
+const OPEN_PLACES = { remaining: 2, total: 10 };
 
 const activeOffer = {
   plan: "all-bundles",
@@ -30,18 +33,11 @@ afterEach(() => {
 });
 
 function renderFooterCta(waitlist: {
-  availability: "available" | "closed" | null;
   enabled: boolean;
+  reducedPricingPlaces: WaitlistReducedPricingPlaces | null;
 }) {
   const waitlistPresentation = presentWaitlist({
     ...waitlist,
-    reducedPricingPlaces:
-      waitlist.availability === null
-        ? null
-        : {
-            remaining: { available: 2, closed: 0 }[waitlist.availability],
-            total: 10,
-          },
     offer: activeOffer,
   });
 
@@ -91,10 +87,10 @@ function getFooterSubmitButton() {
 }
 
 describe("PublicFooterCta", () => {
-  it("renders an enabled waitlist state when availability is known", () => {
+  it("renders an enabled waitlist state when the places are known", () => {
     // arrange
     // act
-    renderFooterCta({ availability: "available", enabled: true });
+    renderFooterCta({ reducedPricingPlaces: OPEN_PLACES, enabled: true });
 
     // assert
     expect(screen.getByRole("region", { name: /\S/ })).toBeInTheDocument();
@@ -103,12 +99,12 @@ describe("PublicFooterCta", () => {
     expect(getFooterSubmitButton()).toBeDisabled();
   });
 
-  it("keeps the footer form usable when availability is unavailable", async () => {
+  it("keeps the footer form usable when the places are unavailable", async () => {
     // arrange
     const user = userEvent.setup();
 
     // act
-    renderFooterCta({ availability: null, enabled: true });
+    renderFooterCta({ reducedPricingPlaces: null, enabled: true });
     await user.type(getFooterEmailInput(), "eli@example.com");
 
     // assert
@@ -121,7 +117,7 @@ describe("PublicFooterCta", () => {
   it("renders normal-mode footer navigation links", () => {
     // arrange
     // act
-    renderFooterCta({ availability: "available", enabled: false });
+    renderFooterCta({ reducedPricingPlaces: OPEN_PLACES, enabled: false });
 
     // assert
     expect(
@@ -137,7 +133,7 @@ describe("PublicFooterCta", () => {
   it("points to the free guides in normal mode", () => {
     // arrange
     // act
-    renderFooterCta({ availability: "available", enabled: false });
+    renderFooterCta({ reducedPricingPlaces: OPEN_PLACES, enabled: false });
 
     // assert
     expect(
@@ -150,7 +146,7 @@ describe("PublicFooterCta", () => {
   it("renders the legal navigation inside the footer call to action", () => {
     // arrange
     // act
-    renderFooterCta({ availability: "available", enabled: true });
+    renderFooterCta({ reducedPricingPlaces: OPEN_PLACES, enabled: true });
 
     // assert
     const footerCta = screen.getByRole("region", { name: /\S/ });
@@ -169,7 +165,7 @@ describe("PublicFooterCta", () => {
     // arrange
     // act
     const { unmount } = renderFooterCta({
-      availability: "available",
+      reducedPricingPlaces: { remaining: 10, total: 10 },
       enabled: true,
     });
 
@@ -181,7 +177,7 @@ describe("PublicFooterCta", () => {
 
     // act
     unmount();
-    renderFooterCta({ availability: "available", enabled: false });
+    renderFooterCta({ reducedPricingPlaces: OPEN_PLACES, enabled: false });
 
     // assert
     expect(
@@ -205,7 +201,7 @@ describe("PublicFooterCta", () => {
     );
 
     // act
-    renderFooterCta({ availability: "available", enabled: false });
+    renderFooterCta({ reducedPricingPlaces: OPEN_PLACES, enabled: false });
 
     // assert
     expect(screen.getByRole("region", { name: /\S/ })).toBeInTheDocument();

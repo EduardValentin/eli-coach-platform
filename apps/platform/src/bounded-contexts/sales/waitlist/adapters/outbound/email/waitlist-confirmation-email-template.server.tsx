@@ -28,6 +28,8 @@ import {
 } from "~/shared/email/index.server";
 import type { CSSProperties } from "react";
 
+import { WaitlistEmailFooter } from "./waitlist-email-footer.server";
+
 export type WaitlistConfirmationEmailViewModel = {
   confirmationUrl: string;
   contactEmail: string;
@@ -134,27 +136,11 @@ export function WaitlistConfirmationEmailTemplate({
             </EmailSection>
           </EmailContainer>
 
-          <EmailSection style={EMAIL_FRAME_STYLES.footerSection}>
-            <EmailText style={EMAIL_FRAME_STYLES.footerLine}>
-              You received this email because you joined the waitlist for
-              Eli&apos;s coaching program.
-            </EmailText>
-            <EmailText style={EMAIL_FRAME_STYLES.footerLine}>
-              <EmailLink href={unsubscribeUrl} style={footerLinkStyle}>
-                Unsubscribe
-              </EmailLink>
-              {"  ·  "}
-              <EmailLink
-                href={`mailto:${contactEmail}`}
-                style={footerLinkStyle}
-              >
-                Contact
-              </EmailLink>
-            </EmailText>
-            <EmailText style={EMAIL_FRAME_STYLES.footerCredit}>
-              © {currentYear} Evoa Fitness
-            </EmailText>
-          </EmailSection>
+          <WaitlistEmailFooter
+            contactEmail={contactEmail}
+            currentYear={currentYear}
+            unsubscribeUrl={unsubscribeUrl}
+          />
         </EmailContainer>
       </EmailBody>
     </EmailHtml>
@@ -198,10 +184,4 @@ const validityStyle: CSSProperties = {
 const closingSignoffStyle: CSSProperties = {
   ...signoffStyle,
   margin: "28px 0 0",
-};
-
-const footerLinkStyle: CSSProperties = {
-  color: EMAIL_COLORS.muted,
-  textDecoration: "underline",
-  textUnderlineOffset: "2px",
 };

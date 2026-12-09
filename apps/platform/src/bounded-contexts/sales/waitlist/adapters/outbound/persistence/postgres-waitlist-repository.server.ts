@@ -8,7 +8,6 @@ import {
 import type { DatabaseClient } from "~/shared/database";
 import { executorOf, inSavepoint } from "~/shared/database/index.server";
 import { and, count, eq, inArray, sql } from "drizzle-orm";
-import { findConfirmationLinkWithEntry } from "./postgres-confirmation-links-repository.server";
 import { waitlistEntriesTable } from "./schema.server";
 import {
   rejectsDuplicateSignup,
@@ -20,6 +19,12 @@ type RegisterOptions = Parameters<WaitlistEntriesPort["register"]>[0];
 type EntryPlacement =
   | { pricing: "reduced"; reducedSlot: number }
   | { pricing: "regular"; reducedSlot: null };
+
+type ConfirmationAllocation = {
+  at: Date;
+  campaignSlug: string;
+  entryId: number;
+};
 
 type InsertedEntryRow = {
   id: number;
@@ -82,7 +87,7 @@ export class PostgresWaitlistRepository implements WaitlistEntriesPort {
     );
   }
 
-  async countReducedPricingSignups(options: {
+  async countReducedPricingAllocations(options: {
     campaignSlug: string;
   }): Promise<number> {
     const [result] = await this.executor
@@ -101,19 +106,23 @@ export class PostgresWaitlistRepository implements WaitlistEntriesPort {
   async register(options: RegisterOptions): Promise<WaitlistRegistration> {
     return this.executor.transaction(
       async (transaction) => {
-        await lockCampaignAllocations(transaction, options.offer.campaignSlug);
+        // Registration allocates nothing; the lock only queues one campaign's signups so a repeat refreshes its entry instead of colliding on the unique index.
+        await this.lockCampaignEntries(transaction, options.offer.campaignSlug);
 
-        const existing = await refreshConsentEvidence(transaction, options);
+        const existing = await this.refreshConsentEvidence(
+          transaction,
+          options,
+        );
 
         if (existing) {
           return existing;
         }
 
         try {
-          return await insertUnconfirmedEntry(transaction, options);
+          return await this.insertUnconfirmedEntry(transaction, options);
         } catch (error) {
           if (rejectsDuplicateSignup(error)) {
-            return requireRefreshedEntry(transaction, options);
+            return this.requireRefreshedEntry(transaction, options);
           }
 
           throw error;
@@ -125,69 +134,76 @@ export class PostgresWaitlistRepository implements WaitlistEntriesPort {
 
   async confirm(options: {
     at: Date;
-    tokenSha256: string;
+    entryId: number;
   }): Promise<WaitlistEntryConfirmation> {
     return this.executor.transaction(
       async (transaction) => {
-        const unlocked = await findConfirmationLinkWithEntry(
-          transaction,
-          options.tokenSha256,
-        );
+        const [entryCampaign] = await transaction
+          .select({ campaignSlug: waitlistEntriesTable.campaignSlug })
+          .from(waitlistEntriesTable)
+          .where(eq(waitlistEntriesTable.id, options.entryId))
+          .limit(1);
 
-        if (!unlocked) {
-          return { status: "invalid" };
+        if (!entryCampaign) {
+          return { status: "not_found" };
         }
 
-        await lockCampaignAllocations(transaction, unlocked.campaignSlug);
+        await this.lockCampaignEntries(transaction, entryCampaign.campaignSlug);
 
-        const found = await findConfirmationLinkWithEntry(
-          transaction,
-          options.tokenSha256,
-        );
+        const [entry] = await transaction
+          .select({
+            confirmedAt: waitlistEntriesTable.confirmedAt,
+            email: waitlistEntriesTable.email,
+            pricing: waitlistEntriesTable.pricingEligibility,
+          })
+          .from(waitlistEntriesTable)
+          .where(eq(waitlistEntriesTable.id, options.entryId))
+          .limit(1);
 
-        if (!found || !found.link.isUsable(options.at)) {
-          return { status: "invalid" };
+        if (!entry) {
+          return { status: "not_found" };
         }
 
-        if (found.entry.status === "confirmed") {
-          return { status: "already_confirmed", pricing: found.entry.pricing };
+        if (entry.confirmedAt !== null) {
+          return {
+            status: "already_confirmed",
+            pricing: this.pricingOf(entry.pricing),
+          };
         }
 
-        const pricing = await allocateAndConfirm(transaction, {
+        const pricing = await this.allocateAndConfirm(transaction, {
           at: options.at,
-          campaignSlug: found.campaignSlug,
-          entryId: found.link.entryId,
+          campaignSlug: entryCampaign.campaignSlug,
+          entryId: options.entryId,
         });
 
-        return {
-          status: "confirmed",
-          email: found.email,
-          entryId: found.link.entryId,
-          pricing,
-        };
+        return { status: "confirmed", email: entry.email, pricing };
       },
       { isolationLevel: "read committed" },
     );
   }
-}
 
-async function lockCampaignAllocations(
-  transaction: DatabaseClient,
-  campaignSlug: string,
-): Promise<void> {
-  await transaction.execute(sql`
+  private pricingOf(pricingEligibility: string): WaitlistSignupPricing {
+    return pricingEligibility === "reduced" ? "reduced" : "regular";
+  }
+
+  private async lockCampaignEntries(
+    transaction: DatabaseClient,
+    campaignSlug: string,
+  ): Promise<void> {
+    await transaction.execute(sql`
     select pg_advisory_xact_lock(
       hashtextextended(${`waitlist_entries:${campaignSlug}`}, 0)
     )
   `);
-}
+  }
 
-async function insertUnconfirmedEntry(
-  transaction: DatabaseClient,
-  options: RegisterOptions,
-): Promise<WaitlistRegistration> {
-  return inSavepoint(transaction, async (savepoint) => {
-    const inserted = await savepoint.execute<InsertedEntryRow>(sql`
+  private async insertUnconfirmedEntry(
+    transaction: DatabaseClient,
+    options: RegisterOptions,
+  ): Promise<WaitlistRegistration> {
+    return inSavepoint(transaction, async (savepoint) => {
+      const inserted = await savepoint.execute<InsertedEntryRow>(sql`
       insert into app.waitlist_entries (
         email,
         offer_slug,
@@ -214,21 +230,21 @@ async function insertUnconfirmedEntry(
       )
       returning id
     `);
-    const [row] = inserted.rows;
+      const [row] = inserted.rows;
 
-    if (!row) {
-      throw new Error("The waitlist entry insert returned no row.");
-    }
+      if (!row) {
+        throw new Error("The waitlist entry insert returned no row.");
+      }
 
-    return { entryId: row.id, status: "registered" };
-  });
-}
+      return { entryId: row.id, status: "registered" };
+    });
+  }
 
-async function refreshConsentEvidence(
-  transaction: DatabaseClient,
-  options: RegisterOptions,
-): Promise<WaitlistRegistration | null> {
-  const refreshed = await transaction.execute<RefreshedEntryRow>(sql`
+  private async refreshConsentEvidence(
+    transaction: DatabaseClient,
+    options: RegisterOptions,
+  ): Promise<WaitlistRegistration | null> {
+    const refreshed = await transaction.execute<RefreshedEntryRow>(sql`
     update app.waitlist_entries
     set privacy_policy_version = ${options.consentVersions.privacyPolicyVersion},
       marketing_consent_version = ${options.consentVersions.marketingConsentVersion},
@@ -238,81 +254,84 @@ async function refreshConsentEvidence(
       and offer_slug = ${options.offer.campaignSlug}
     returning id, confirmed_at is not null as "confirmed"
   `);
-  const [row] = refreshed.rows;
+    const [row] = refreshed.rows;
 
-  if (!row) {
-    return null;
-  }
-
-  return {
-    entryId: row.id,
-    status: row.confirmed ? "already_confirmed" : "already_unconfirmed",
-  };
-}
-
-async function requireRefreshedEntry(
-  transaction: DatabaseClient,
-  options: RegisterOptions,
-): Promise<WaitlistRegistration> {
-  const refreshed = await refreshConsentEvidence(transaction, options);
-
-  if (!refreshed) {
-    throw new Error("The duplicate waitlist entry could not be read.");
-  }
-
-  return refreshed;
-}
-
-async function allocateAndConfirm(
-  transaction: DatabaseClient,
-  entry: { at: Date; campaignSlug: string; entryId: number },
-): Promise<WaitlistSignupPricing> {
-  const reducedSlot = await findLowestFreeReducedSlot(
-    transaction,
-    entry.campaignSlug,
-  );
-
-  if (
-    reducedSlot !== null &&
-    (await confirmWithReducedSlot(transaction, entry, reducedSlot))
-  ) {
-    return "reduced";
-  }
-
-  await confirmEntry(transaction, entry, {
-    pricing: "regular",
-    reducedSlot: null,
-  });
-
-  return "regular";
-}
-
-async function confirmWithReducedSlot(
-  transaction: DatabaseClient,
-  entry: { at: Date; campaignSlug: string; entryId: number },
-  reducedSlot: number,
-): Promise<boolean> {
-  try {
-    await inSavepoint(transaction, (savepoint) =>
-      confirmEntry(savepoint, entry, { pricing: "reduced", reducedSlot }),
-    );
-
-    return true;
-  } catch (error) {
-    if (rejectsReducedSlot(error)) {
-      return false;
+    if (!row) {
+      return null;
     }
 
-    throw error;
+    return {
+      entryId: row.id,
+      status: row.confirmed ? "already_confirmed" : "already_unconfirmed",
+    };
   }
-}
 
-async function confirmEntry(
-  transaction: DatabaseClient,
-  entry: { at: Date; entryId: number },
-  placement: EntryPlacement,
-): Promise<void> {
-  await transaction.execute(sql`
+  private async requireRefreshedEntry(
+    transaction: DatabaseClient,
+    options: RegisterOptions,
+  ): Promise<WaitlistRegistration> {
+    const refreshed = await this.refreshConsentEvidence(transaction, options);
+
+    if (!refreshed) {
+      throw new Error("The duplicate waitlist entry could not be read.");
+    }
+
+    return refreshed;
+  }
+
+  private async allocateAndConfirm(
+    transaction: DatabaseClient,
+    allocation: ConfirmationAllocation,
+  ): Promise<WaitlistSignupPricing> {
+    const reducedSlot = await this.findLowestFreeReducedSlot(
+      transaction,
+      allocation.campaignSlug,
+    );
+
+    if (
+      reducedSlot !== null &&
+      (await this.confirmWithReducedSlot(transaction, allocation, reducedSlot))
+    ) {
+      return "reduced";
+    }
+
+    await this.confirmEntry(transaction, allocation, {
+      pricing: "regular",
+      reducedSlot: null,
+    });
+
+    return "regular";
+  }
+
+  private async confirmWithReducedSlot(
+    transaction: DatabaseClient,
+    allocation: ConfirmationAllocation,
+    reducedSlot: number,
+  ): Promise<boolean> {
+    try {
+      await inSavepoint(transaction, (savepoint) =>
+        this.confirmEntry(savepoint, allocation, {
+          pricing: "reduced",
+          reducedSlot,
+        }),
+      );
+
+      return true;
+    } catch (error) {
+      if (rejectsReducedSlot(error)) {
+        return false;
+      }
+
+      throw error;
+    }
+  }
+
+  private async confirmEntry(
+    transaction: DatabaseClient,
+    entry: { at: Date; entryId: number },
+    placement: EntryPlacement,
+  ): Promise<void> {
+    await transaction.execute(sql`
     update app.waitlist_entries
     set pricing_eligibility = ${placement.pricing},
       reduced_slot = ${placement.reducedSlot},
@@ -321,13 +340,13 @@ async function confirmEntry(
     where id = ${entry.entryId}
       and confirmed_at is null
   `);
-}
+  }
 
-async function findLowestFreeReducedSlot(
-  transaction: DatabaseClient,
-  campaignSlug: string,
-): Promise<number | null> {
-  const freeSlot = await transaction.execute<FreeReducedSlotRow>(sql`
+  private async findLowestFreeReducedSlot(
+    transaction: DatabaseClient,
+    campaignSlug: string,
+  ): Promise<number | null> {
+    const freeSlot = await transaction.execute<FreeReducedSlotRow>(sql`
     select slot as "reducedSlot"
     from generate_series(1, ${WAITLIST_REDUCED_PRICING_CAP}::int) as slot
     where not exists (
@@ -340,5 +359,6 @@ async function findLowestFreeReducedSlot(
     limit 1
   `);
 
-  return freeSlot.rows[0]?.reducedSlot ?? null;
+    return freeSlot.rows[0]?.reducedSlot ?? null;
+  }
 }

@@ -57,7 +57,6 @@ describe("TermsRoute UI integration", () => {
   it("renders Terms in the public layout", async () => {
     // arrange
     const waitlist = {
-      availability: "available",
       reducedPricingPlaces: { remaining: 10, total: 10 },
       enabled: true,
       offer: activeOffer,
@@ -111,7 +110,6 @@ describe("TermsRoute UI integration", () => {
   it("states the coaching plan rules in their own section", async () => {
     // arrange
     const waitlist = {
-      availability: "available",
       reducedPricingPlaces: { remaining: 10, total: 10 },
       enabled: true,
       offer: activeOffer,
@@ -146,7 +144,6 @@ describe("TermsRoute UI integration", () => {
   it("describes the waitlist as unconfirmed until the email is confirmed", async () => {
     // arrange
     const waitlist = {
-      availability: "available",
       reducedPricingPlaces: { remaining: 10, total: 10 },
       enabled: true,
       offer: activeOffer,
@@ -168,7 +165,6 @@ describe("TermsRoute UI integration", () => {
   it("keeps Terms visible when availability is unavailable", async () => {
     // arrange
     const waitlist = {
-      availability: null,
       reducedPricingPlaces: null,
       enabled: true,
       offer: activeOffer,

@@ -1,3 +1,4 @@
+import { BlockCalendar } from "./block-calendar";
 import type { Block, CardioSegment, Session } from "./program-content";
 import { WEEKDAYS } from "./vocabulary";
 
@@ -20,18 +21,12 @@ export class BlockFilling {
 
   static hasEmptyCardioDay(block: Block): boolean {
     return WEEKDAYS.some((day) => {
-      const entry = block.calendar[day];
-      if (entry.kind !== "cardio") {
-        return false;
-      }
-      const cardio = block.cardioSessions.find(
-        (candidate) => candidate.id === entry.cardioId,
-      );
+      const plan = BlockCalendar.planOn(block, day);
 
       return (
-        cardio !== undefined &&
-        (cardio.segments.length === 0 ||
-          cardio.segments.some(BlockFilling.segmentNamesNoExercise))
+        plan?.kind === "cardio" &&
+        (plan.cardio.segments.length === 0 ||
+          plan.cardio.segments.some(BlockFilling.segmentNamesNoExercise))
       );
     });
   }
@@ -43,15 +38,11 @@ export class BlockFilling {
   }
 
   private static scheduledSessions(block: Block): Session[] {
-    const scheduledIds = new Set(
-      WEEKDAYS.flatMap((day) => {
-        const entry = block.calendar[day];
+    return WEEKDAYS.flatMap((day) => {
+      const plan = BlockCalendar.planOn(block, day);
 
-        return entry.kind === "session" ? [entry.sessionId] : [];
-      }),
-    );
-
-    return block.sessions.filter((session) => scheduledIds.has(session.id));
+      return plan?.kind === "session" ? [plan.session] : [];
+    });
   }
 
   private static hasExercises(session: Session): boolean {

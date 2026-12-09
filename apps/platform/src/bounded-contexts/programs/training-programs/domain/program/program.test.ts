@@ -141,11 +141,12 @@ describe("Program draft summary", () => {
   });
 
   it("has no draft summary when no version is a draft", () => {
+    // arrange
+    const published = programWith([version(1, "published")]);
+    const empty = programWith([]);
+
     // act
-    const summaries = [
-      programWith([version(1, "published")]).draftSummary(),
-      programWith([]).draftSummary(),
-    ];
+    const summaries = [published.draftSummary(), empty.draftSummary()];
 
     // assert
     expect(summaries).toEqual([null, null]);
@@ -176,39 +177,48 @@ describe("Program.eligibilityFor", () => {
   });
 
   it("puts ended coaching before answers that are not approved", () => {
-    // act
-    const eligibility = Program.eligibilityFor({
+    // arrange
+    const input = {
       client: CLIENT,
       coachingEnded: true,
       clientCoaching: NOT_APPROVED,
       program: null,
-    });
+    };
+
+    // act
+    const eligibility = Program.eligibilityFor(input);
 
     // assert
     expect(eligibility.status).toBe("coaching-ended");
   });
 
   it("waits for her answers to be approved", () => {
-    // act
-    const eligibility = Program.eligibilityFor({
+    // arrange
+    const input = {
       client: CLIENT,
       coachingEnded: false,
       clientCoaching: NOT_APPROVED,
       program: null,
-    });
+    };
+
+    // act
+    const eligibility = Program.eligibilityFor(input);
 
     // assert
     expect(eligibility.status).toBe("not-approved");
   });
 
   it("lets the coach start a program for an approved client in coaching, from her coaching facts", () => {
-    // act
-    const eligibility = Program.eligibilityFor({
+    // arrange
+    const input = {
       client: CLIENT,
       coachingEnded: false,
       clientCoaching: CLIENT_COACHING,
       program: null,
-    });
+    };
+
+    // act
+    const eligibility = Program.eligibilityFor(input);
 
     // assert
     expect(eligibility).toEqual({
@@ -455,8 +465,11 @@ describe("Program draft", () => {
   });
 
   it("has no draft when no version is a draft", () => {
+    // arrange
+    const program = programWith([version(1, "published")]);
+
     // act
-    const draft = programWith([version(1, "published")]).draft();
+    const draft = program.draft();
 
     // assert
     expect(draft).toBeNull();
@@ -494,10 +507,11 @@ describe("Program draftUsage", () => {
   });
 
   it("names nothing when no version is a draft", () => {
+    // arrange
+    const program = programWith([version(1, "published")]);
+
     // act
-    const usage = programWith([version(1, "published")]).draftUsage(
-      "coach-account-1",
-    );
+    const usage = program.draftUsage("coach-account-1");
 
     // assert
     expect(usage).toBeNull();
@@ -619,8 +633,11 @@ describe("Program publish", () => {
 
 describe("Program canDiscardDraft", () => {
   it("can discard version 1 while it is a draft and the program's only version", () => {
+    // arrange
+    const program = programWith([version(1, "draft")]);
+
     // act
-    const discardable = programWith([version(1, "draft")]).canDiscardDraft();
+    const discardable = program.canDiscardDraft();
 
     // assert
     expect(discardable).toBe(true);
@@ -634,8 +651,11 @@ describe("Program canDiscardDraft", () => {
     ],
     ["no version", []],
   ])("cannot discard %s", (_case, versions) => {
+    // arrange
+    const program = programWith(versions);
+
     // act
-    const discardable = programWith(versions).canDiscardDraft();
+    const discardable = program.canDiscardDraft();
 
     // assert
     expect(discardable).toBe(false);
@@ -730,27 +750,51 @@ describe("Program publishedPlan", () => {
     expect(written?.slice(1).every((value) => !value)).toBe(true);
   });
 
-  it("hands out the published version's content, and nothing while only a draft exists", () => {
+  it("reads the published version's plan and content together, and nothing while only a draft exists", () => {
     // arrange
     const content = suggestedContent();
     const published = programWith(
       [{ ...version(1, "published"), content, publishedAt: LATER }],
       LATER,
     );
+    const draftOnly = programWith([version(1, "draft")]);
 
     // act
-    const contents = [
-      published.publishedContent(),
-      programWith([version(1, "draft")]).publishedContent(),
+    const readings = [
+      published.publishedReading(),
+      draftOnly.publishedReading(),
     ];
 
     // assert
-    expect(contents).toEqual([content, null]);
+    expect(readings).toEqual([
+      { plan: published.publishedPlan(), content },
+      null,
+    ]);
+  });
+
+  it("reads nothing for a published version of a program without day 1", () => {
+    // arrange
+    const program = programWith([
+      {
+        ...version(1, "published"),
+        content: suggestedContent(),
+        publishedAt: LATER,
+      },
+    ]);
+
+    // act
+    const reading = program.publishedReading();
+
+    // assert
+    expect(reading).toBeNull();
   });
 
   it("reads nothing while version 1 is still a draft", () => {
+    // arrange
+    const program = programWith([version(1, "draft")]);
+
     // act
-    const plan = programWith([version(1, "draft")]).publishedPlan();
+    const plan = program.publishedPlan();
 
     // assert
     expect(plan).toBeNull();

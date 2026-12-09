@@ -1,6 +1,7 @@
 import {
   WEEKDAYS,
   type BlockType,
+  type CardioIntensity,
   type LastSetTechnique,
   type RowField,
   type SetKind,
@@ -57,8 +58,6 @@ export type Session = {
   coolDown: CoolDown;
   rows: ExerciseRow[];
 };
-
-export type CardioIntensity = "easy" | "moderate" | "hard";
 
 export type SteadySegment = {
   id: string;

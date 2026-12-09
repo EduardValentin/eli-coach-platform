@@ -2,13 +2,16 @@ import { useIsWideViewport } from "~/shared/design-system/lib";
 import { useEffect, useRef, useState } from "react";
 
 import {
+  isCardioTarget,
   LibrarySelection,
   SplitTemplate,
   type Block,
+  type CardioLibraryTarget,
   type LibraryExercise,
   type LibraryOffer,
   type LibraryTarget,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
+import { SEGMENT_KIND_LABELS } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/segment-wording";
 
 import { type FocusTarget } from "./use-pending-focus";
 
@@ -38,7 +41,7 @@ function substitutionWording(name: string): PurposeWording {
 }
 
 function cardioWording(
-  target: Extract<LibraryTarget, { kind: "cardio-exercise" | "rounds-item" }>,
+  target: CardioLibraryTarget,
   block: Block,
 ): PurposeWording | null {
   const cardio = block.cardioSessions.find(
@@ -48,7 +51,7 @@ function cardioWording(
   const label = `Adding to ${cardio.name}`;
 
   return target.kind === "rounds-item"
-    ? { label, destination: `${cardio.name} · Intervals` }
+    ? { label, destination: `${cardio.name} · ${SEGMENT_KIND_LABELS.rounds}` }
     : { label, destination: cardio.name };
 }
 
@@ -57,7 +60,7 @@ function wordingOf(
   block: Block,
   libraryExercises: readonly LibraryExercise[],
 ): PurposeWording | null {
-  if (target.kind === "cardio-exercise" || target.kind === "rounds-item") {
+  if (isCardioTarget(target)) {
     return cardioWording(target, block);
   }
   const session = block.sessions.find((other) => other.id === target.sessionId);

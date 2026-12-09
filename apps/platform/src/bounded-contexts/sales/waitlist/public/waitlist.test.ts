@@ -10,12 +10,12 @@ const ERROR_MESSAGE_SENTINEL = "opaque-error";
 
 describe("waitlistSchema", () => {
   it.each([
-    ["available", { remaining: 3, total: 10 }],
-    ["closed", { remaining: 0, total: 10 }],
-    [null, null],
+    { remaining: 3, total: 10 },
+    { remaining: 0, total: 10 },
+    null,
   ] as const)(
-    "accepts %s availability with its reduced pricing places",
-    (availability, reducedPricingPlaces) => {
+    "accepts reduced pricing places of %s",
+    (reducedPricingPlaces) => {
       // arrange
       const publicWaitlistResponse = {
         enabled: true,
@@ -23,7 +23,6 @@ describe("waitlistSchema", () => {
           plan: "all-bundles",
           campaignSlug: "all-bundles-launch-1",
         },
-        availability,
         reducedPricingPlaces,
       };
 
@@ -46,7 +45,6 @@ describe("waitlistSchema", () => {
           plan: "all-bundles",
           campaignSlug: "all-bundles-launch-1",
         },
-        availability: "available",
         reducedPricingPlaces: { remaining, total: 10 },
       };
 
@@ -58,25 +56,6 @@ describe("waitlistSchema", () => {
     },
   );
 
-  it("rejects unknown qualitative availability", () => {
-    // arrange
-    const publicWaitlistResponse = {
-      enabled: true,
-      offer: {
-        plan: "all-bundles",
-        campaignSlug: "all-bundles-launch-1",
-      },
-      availability: "nearly-full",
-      reducedPricingPlaces: null,
-    };
-
-    // act
-    const result = waitlistSchema.safeParse(publicWaitlistResponse);
-
-    // assert
-    expect(result.success).toBe(false);
-  });
-
   it("rejects retired annual waitlist offers", () => {
     // arrange
     const annualOffer = {
@@ -85,7 +64,6 @@ describe("waitlistSchema", () => {
         plan: "12-months",
         campaignSlug: "12-months-launch-1",
       },
-      availability: "available",
       reducedPricingPlaces: { remaining: 10, total: 10 },
     };
 
@@ -96,9 +74,9 @@ describe("waitlistSchema", () => {
     expect(result.success).toBe(false);
   });
 
-  it("requires an availability observation", () => {
+  it("requires the reduced pricing places", () => {
     // arrange
-    const waitlistWithoutAvailability = {
+    const waitlistWithoutPlaces = {
       enabled: true,
       offer: {
         plan: "all-bundles",
@@ -107,7 +85,7 @@ describe("waitlistSchema", () => {
     };
 
     // act
-    const result = waitlistSchema.safeParse(waitlistWithoutAvailability);
+    const result = waitlistSchema.safeParse(waitlistWithoutPlaces);
 
     // assert
     expect(result.success).toBe(false);

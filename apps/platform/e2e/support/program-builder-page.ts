@@ -1070,6 +1070,15 @@ export class ProgramBuilderPage {
     );
   }
 
+  async openLibraryForSteadyExercise(
+    position: number,
+    exercise: string,
+  ): Promise<void> {
+    await this.segmentCard(position)
+      .getByRole("button", { name: `Replace ${exercise}`, exact: true })
+      .click();
+  }
+
   async expectSegmentMinutes(position: number, minutes: number): Promise<void> {
     await expect(
       this.segmentCard(position).getByRole("spinbutton", {

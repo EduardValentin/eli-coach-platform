@@ -1,6 +1,6 @@
 import type { CardioIntensity } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
-import { CARDIO_INTENSITIES, IntensityValue } from "./intensity-value";
+import { CARDIO_INTENSITY_WORDING, IntensityValue } from "./intensity-value";
 
 /** What each of the day's intensities means, by the talk test. */
 export function EffortKey({
@@ -18,7 +18,7 @@ export function EffortKey({
             <IntensityValue intensity={intensity} />
           </dt>
           <dd className="text-base text-text-primary">
-            {CARDIO_INTENSITIES[intensity].talkTest}
+            {CARDIO_INTENSITY_WORDING[intensity].talkTest}
           </dd>
         </div>
       ))}

@@ -45,14 +45,10 @@ export function BundleSelector(props: BundleSelectorProps) {
         Coaching bundle options
       </h2>
       {showsWaitlistPricing ? (
-        <PricingBanner>
-          <PricingPill>{WAITLIST_PRICE_BANNER}</PricingPill>
-        </PricingBanner>
+        <PricingBanner label={WAITLIST_PRICE_BANNER} />
       ) : null}
       {checkout?.pricing === "reduced" ? (
-        <PricingBanner>
-          <PricingPill>{REDUCED_PRICE_BANNER}</PricingPill>
-        </PricingBanner>
+        <PricingBanner label={REDUCED_PRICE_BANNER} />
       ) : null}
       {checkout?.note ? (
         <p className="mx-auto mb-8 max-w-2xl text-center text-sm text-copy-muted">
@@ -89,19 +85,13 @@ export function BundleSelector(props: BundleSelectorProps) {
   );
 }
 
-function PricingBanner(props: { children: ReactNode }) {
+function PricingBanner(props: { label: string }) {
   return (
     <div className="mb-8 flex flex-col items-center gap-2">
-      {props.children}
+      <span className="inline-flex max-w-full items-center gap-2 rounded-panel bg-brand-secondary-surface px-4 py-1.5 text-center text-xs font-semibold tracking-wide text-brand-secondary-ink uppercase">
+        <Tag aria-hidden="true" className="shrink-0" size={13} /> {props.label}
+      </span>
     </div>
-  );
-}
-
-function PricingPill(props: { children: ReactNode }) {
-  return (
-    <span className="inline-flex max-w-full items-center gap-2 rounded-panel bg-brand-secondary-surface px-4 py-1.5 text-center text-xs font-semibold tracking-wide text-brand-secondary-ink uppercase">
-      <Tag aria-hidden="true" className="shrink-0" size={13} /> {props.children}
-    </span>
   );
 }
 
