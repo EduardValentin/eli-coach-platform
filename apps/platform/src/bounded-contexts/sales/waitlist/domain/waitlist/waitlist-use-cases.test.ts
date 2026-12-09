@@ -78,7 +78,7 @@ function createWaitlistEntries(
 ) {
   return {
     confirm: vi.fn().mockResolvedValue({ status: "invalid" }),
-    countReducedPricingSignups: vi.fn().mockResolvedValue(0),
+    countReducedPricingAllocations: vi.fn().mockResolvedValue(0),
     register: vi.fn().mockResolvedValue(registration("registered")),
     ...waitlistEntriesPort,
   } satisfies WaitlistEntriesPort;
@@ -146,7 +146,7 @@ describe("GetWaitlistUseCase", () => {
       waitlistIncidentsPort: createWaitlistIncidents(),
       waitlist: createWaitlist(),
       waitlistEntriesPort: createWaitlistEntries({
-        countReducedPricingSignups: vi.fn().mockResolvedValue(0),
+        countReducedPricingAllocations: vi.fn().mockResolvedValue(0),
       }),
     });
 
@@ -226,7 +226,7 @@ describe("GetWaitlistUseCase", () => {
     [8, "available", 2],
     [10, "closed", 0],
   ] as const)(
-    "derives availability and places from one count of %i reduced signups",
+    "derives availability and places from one count of %i reduced allocations",
     async (count, availability, remaining) => {
       // arrange
       const getWaitlistUseCase = new GetWaitlistUseCase({
@@ -234,7 +234,7 @@ describe("GetWaitlistUseCase", () => {
         waitlistIncidentsPort: createWaitlistIncidents(),
         waitlist: createWaitlist(),
         waitlistEntriesPort: createWaitlistEntries({
-          countReducedPricingSignups: vi.fn().mockResolvedValue(count),
+          countReducedPricingAllocations: vi.fn().mockResolvedValue(count),
         }),
       });
 
@@ -251,7 +251,7 @@ describe("GetWaitlistUseCase", () => {
     },
   );
 
-  it("counts the reduced signups of the active campaign only", async () => {
+  it("counts the reduced allocations of the active campaign only", async () => {
     // arrange
     const waitlistEntriesPort = createWaitlistEntries();
     const getWaitlistUseCase = new GetWaitlistUseCase({
@@ -265,7 +265,7 @@ describe("GetWaitlistUseCase", () => {
     await getWaitlistUseCase.execute();
 
     // assert
-    expect(waitlistEntriesPort.countReducedPricingSignups).toHaveBeenCalledWith(
+    expect(waitlistEntriesPort.countReducedPricingAllocations).toHaveBeenCalledWith(
       {
         campaignSlug: activeOffer.campaignSlug,
       },
@@ -279,7 +279,7 @@ describe("GetWaitlistUseCase", () => {
       waitlistIncidentsPort: createWaitlistIncidents(),
       waitlist: createWaitlist(),
       waitlistEntriesPort: createWaitlistEntries({
-        countReducedPricingSignups: vi
+        countReducedPricingAllocations: vi
           .fn()
           .mockRejectedValue(new Error("database unavailable")),
       }),
@@ -339,14 +339,14 @@ describe("JoinWaitlistUseCase", () => {
     [9, "offered"],
     [10, "not-offered"],
   ] as const)(
-    "sends one confirmation email after %i reduced signups, with reduced pricing %s",
-    async (reducedSignups, reducedPricing) => {
+    "sends one confirmation email after %i reduced allocations, with reduced pricing %s",
+    async (reducedAllocations, reducedPricing) => {
       // arrange
       const waitlistEmailsPort = createWaitlistEmails();
       const joinWaitlistUseCase = createJoinWaitlist({
         waitlistEmailsPort,
         waitlistEntriesPort: createWaitlistEntries({
-          countReducedPricingSignups: vi.fn().mockResolvedValue(reducedSignups),
+          countReducedPricingAllocations: vi.fn().mockResolvedValue(reducedAllocations),
         }),
       });
 

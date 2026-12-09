@@ -125,12 +125,12 @@ export class JoinWaitlistUseCase {
 
   private async reducedPricingOnOffer(): Promise<WaitlistReducedPricing> {
     const { offer } = this.options.waitlist;
-    const reducedPricingSignupCount =
-      await this.options.waitlistEntriesPort.countReducedPricingSignups({
+    const reducedPricingAllocationCount =
+      await this.options.waitlistEntriesPort.countReducedPricingAllocations({
         campaignSlug: offer.campaignSlug,
       });
 
-    return this.options.waitlist.availability(reducedPricingSignupCount) ===
+    return this.options.waitlist.availability(reducedPricingAllocationCount) ===
       "available"
       ? "offered"
       : "not-offered";

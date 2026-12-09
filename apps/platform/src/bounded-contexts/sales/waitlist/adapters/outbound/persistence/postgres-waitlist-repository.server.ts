@@ -82,7 +82,7 @@ export class PostgresWaitlistRepository implements WaitlistEntriesPort {
     );
   }
 
-  async countReducedPricingSignups(options: {
+  async countReducedPricingAllocations(options: {
     campaignSlug: string;
   }): Promise<number> {
     const [result] = await this.executor

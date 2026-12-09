@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { PostgresWaitlistRepository } from "./postgres-waitlist-repository.server";
 
 describe("PostgresWaitlistRepository availability observation", () => {
-  it("counts a reduced signup created a moment ago", async () => {
+  it("counts a reduced allocation created a moment ago", async () => {
     // arrange
     const postgresWaitlistRepository = new PostgresWaitlistRepository(
       createDatabaseWithCount(1),
@@ -11,7 +11,7 @@ describe("PostgresWaitlistRepository availability observation", () => {
 
     // act
     const entryCount =
-      await postgresWaitlistRepository.countReducedPricingSignups({
+      await postgresWaitlistRepository.countReducedPricingAllocations({
         campaignSlug: "all-bundles-launch-1",
       });
 

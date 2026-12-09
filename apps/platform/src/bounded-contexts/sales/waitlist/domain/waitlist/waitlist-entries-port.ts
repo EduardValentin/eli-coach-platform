@@ -20,7 +20,7 @@ export type WaitlistEntryConfirmation =
   | { status: "invalid" };
 
 export interface WaitlistEntriesPort {
-  countReducedPricingSignups(options: {
+  countReducedPricingAllocations(options: {
     campaignSlug: string;
   }): Promise<number>;
   register(options: {

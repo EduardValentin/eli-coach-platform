@@ -51,18 +51,18 @@ export class Waitlist {
     return new Waitlist(props);
   }
 
-  availability(reducedPricingSignupCount: number): WaitlistAvailability {
-    const { remaining } = this.reducedPricingPlaces(reducedPricingSignupCount);
+  availability(reducedPricingAllocationCount: number): WaitlistAvailability {
+    const { remaining } = this.reducedPricingPlaces(reducedPricingAllocationCount);
 
     return remaining === 0 ? "closed" : "available";
   }
 
   reducedPricingPlaces(
-    reducedPricingSignupCount: number,
+    reducedPricingAllocationCount: number,
   ): WaitlistReducedPricingPlaces {
     return {
       remaining: Math.max(
-        WAITLIST_REDUCED_PRICING_CAP - reducedPricingSignupCount,
+        WAITLIST_REDUCED_PRICING_CAP - reducedPricingAllocationCount,
         0,
       ),
       total: WAITLIST_REDUCED_PRICING_CAP,
