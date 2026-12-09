@@ -152,7 +152,7 @@ function WaitlistJoinedMessage(props: { variant: WaitlistFormVariant }) {
   return (
     <motion.div
       animate={{ opacity: 1, scale: 1 }}
-      className="flex max-w-md flex-col items-center py-2 text-center outline-none"
+      className="flex flex-col items-center py-2 outline-none"
       data-parity="waitlist-success"
       initial={{ opacity: 0, scale: 0.95 }}
       ref={messageRef}
@@ -180,7 +180,7 @@ function WaitlistJoinedMessage(props: { variant: WaitlistFormVariant }) {
         One more step.
       </p>
       <p
-        className={cn("mt-2 text-balance text-base", {
+        className={cn("mt-2 max-w-md text-balance text-center text-base", {
           "text-text-inverted/80": props.variant === "dark",
           "text-copy-muted": props.variant === "light",
         })}
