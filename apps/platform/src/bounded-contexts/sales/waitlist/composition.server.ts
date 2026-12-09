@@ -19,7 +19,7 @@ import type { ProductEmailPort } from "~/shared/email/index.server";
 import { WaitlistController } from "~/bounded-contexts/sales/waitlist/adapters/inbound/http/waitlist-controller.server";
 import { PostgresWaitlistRepository } from "~/bounded-contexts/sales/waitlist/adapters/outbound/persistence/postgres-waitlist-repository.server";
 import { PostgresConfirmationLinksRepository } from "~/bounded-contexts/sales/waitlist/adapters/outbound/persistence/postgres-confirmation-links-repository.server";
-import { createWaitlistEmailsAdapter } from "~/bounded-contexts/sales/waitlist/adapters/outbound/email/create-waitlist-emails-adapter.server";
+import { EmailWaitlistEmailsAdapter } from "~/bounded-contexts/sales/waitlist/adapters/outbound/email/email-waitlist-emails-adapter.server";
 import type { WaitlistFeature } from "~/bounded-contexts/sales/waitlist/adapters/inbound/http/context.server";
 import type { LoggerPort } from "~/shared/logging/logger-port.server";
 import { WaitlistIncidentsAdapter } from "~/bounded-contexts/sales/waitlist/adapters/outbound/logging/waitlist-incidents-adapter.server";
@@ -67,10 +67,9 @@ export function composeWaitlistFeature(
   const postgresWaitlistRepository = new PostgresWaitlistRepository(
     handles.database,
   );
-  const confirmationLinksRepository = new PostgresConfirmationLinksRepository(
-    handles.database,
-  );
-  const waitlistEmailsAdapter = createWaitlistEmailsAdapter(
+  const postgresConfirmationLinksRepository =
+    new PostgresConfirmationLinksRepository(handles.database);
+  const waitlistEmailsAdapter = new EmailWaitlistEmailsAdapter(
     handles.productEmailPort,
     {
       appBasePath: handles.appBasePath,
@@ -87,7 +86,7 @@ export function composeWaitlistFeature(
         botVerifierPort: handles.botVerifierPort,
         confirmWaitlistEntryUseCase: new ConfirmWaitlistEntryUseCase({
           clockPort,
-          confirmationLinkLookupPort: confirmationLinksRepository,
+          confirmationLinkLookupPort: postgresConfirmationLinksRepository,
           confirmationLinkTokenHasherPort: handles.linkTokens.hasher,
           waitlist,
           waitlistEmailsPort: waitlistEmailsAdapter,
@@ -106,7 +105,7 @@ export function composeWaitlistFeature(
           clockPort,
           confirmationLinkIdsPort: new RandomConfirmationLinkIdsAdapter(),
           confirmationLinkTokenGeneratorPort: handles.linkTokens.generator,
-          confirmationLinksPort: confirmationLinksRepository,
+          confirmationLinksPort: postgresConfirmationLinksRepository,
           consentVersionsPort: new LegalConsentVersionsAdapter(),
           emailAcceptancePort: handles.emailAcceptancePort,
           waitlist,
@@ -116,7 +115,7 @@ export function composeWaitlistFeature(
         }),
         resolveConfirmationLinkUseCase: new ResolveConfirmationLinkUseCase({
           clockPort,
-          confirmationLinkLookupPort: confirmationLinksRepository,
+          confirmationLinkLookupPort: postgresConfirmationLinksRepository,
           confirmationLinkTokenHasherPort: handles.linkTokens.hasher,
         }),
       }),

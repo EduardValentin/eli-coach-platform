@@ -15,7 +15,7 @@ import { waitlistConfirmationPath } from "~/bounded-contexts/sales/waitlist/publ
 import { createWaitlistConfirmationEmailContent } from "./waitlist-confirmation-email.server";
 import { createWaitlistOutcomeEmailContent } from "./waitlist-outcome-email.server";
 
-export type EmailWaitlistEmailsOptions = {
+type EmailWaitlistEmailsOptions = {
   appBasePath: string;
   clockPort: ClockPort;
   contactEmail: string;
