@@ -6,7 +6,6 @@ import {
   BlockCalendar,
   BlockEditing,
   LibraryPicks,
-  LibrarySelection,
   type Block,
   type CardioSession,
   type ClientLevel,
@@ -77,19 +76,7 @@ function libraryDropsFor(
   });
 
   return {
-    accepts: (pick: LibraryPick) => {
-      if (pick.target === null) {
-        return picks.refusalFor(block, pick) === undefined;
-      }
-      const offer = LibrarySelection.offerFor(pick.target, {
-        block,
-        libraryExercises,
-      });
-
-      return (
-        offer !== null && LibrarySelection.offerTakes(offer, pick.exercise)
-      );
-    },
+    accepts: (pick: LibraryPick) => picks.refusalFor(block, pick) === undefined,
     apply: (pick: LibraryPick) =>
       onChange(picks.blockWithLibraryPick(block, pick)),
   };

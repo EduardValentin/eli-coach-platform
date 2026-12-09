@@ -492,4 +492,102 @@ describe("LibraryPicks into a cardio session", () => {
     expect(squat).toBe("not-cardio");
     expect(rower).toBeUndefined();
   });
+
+  it.each([
+    [
+      "a lifting exercise for a steady segment",
+      byId("squat"),
+      "cardio-exercise",
+      "s1",
+      "not-cardio",
+    ],
+    [
+      "a lifting exercise for the intervals",
+      byId("squat"),
+      "rounds-item",
+      "r1",
+      "not-cardio",
+    ],
+    [
+      "a Conditioning exercise for a steady segment",
+      CONDITIONING_PUSH_UP,
+      "cardio-exercise",
+      "s1",
+      "not-cardio",
+    ],
+    [
+      "a cardio exercise for a steady segment",
+      ROWER,
+      "cardio-exercise",
+      "s1",
+      undefined,
+    ],
+    [
+      "a cardio exercise for the intervals",
+      ROWER,
+      "rounds-item",
+      "r1",
+      undefined,
+    ],
+    [
+      "a Conditioning exercise for the intervals",
+      CONDITIONING_PUSH_UP,
+      "rounds-item",
+      "r1",
+      undefined,
+    ],
+  ] as const)("answers %s", (_case, exercise, kind, segmentId, expected) => {
+    // arrange
+    const block = cardioBlock([steady, intervals]);
+    const pick = {
+      exercise,
+      target: { kind, sessionId: "cardio-1", segmentId },
+      openSessionId: undefined,
+    } as const;
+
+    // act
+    const refusal = cardioPicks().refusalFor(block, pick);
+
+    // assert
+    expect(refusal).toBe(expected);
+  });
+
+  it.each([
+    [
+      "a lifting exercise for a steady segment",
+      byId("squat"),
+      "cardio-exercise",
+      "s1",
+    ],
+    [
+      "a lifting exercise for the intervals",
+      byId("squat"),
+      "rounds-item",
+      "r1",
+    ],
+    [
+      "a Conditioning exercise for a steady segment",
+      CONDITIONING_PUSH_UP,
+      "cardio-exercise",
+      "s1",
+    ],
+  ] as const)(
+    "adds nothing for %s, which it refuses",
+    (_case, exercise, kind, segmentId) => {
+      // arrange
+      const block = cardioBlock([steady, intervals]);
+      const pick = {
+        exercise,
+        target: { kind, sessionId: "cardio-1", segmentId },
+        openSessionId: undefined,
+      } as const;
+
+      // act
+      const picked = cardioPicks().blockWithLibraryPick(block, pick);
+
+      // assert
+      expect(cardioSegmentsOf(picked)).toEqual([steady, intervals]);
+      expect(picked.cardioSessions[0]).toBe(block.cardioSessions[0]);
+    },
+  );
 });

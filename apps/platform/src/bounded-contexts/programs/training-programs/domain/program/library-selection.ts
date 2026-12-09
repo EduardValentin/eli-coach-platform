@@ -6,7 +6,7 @@ import {
   type MovementPattern,
   type Muscle,
 } from "./library-exercise";
-import type { LibraryTarget } from "./library-target";
+import { isCardioTarget, type LibraryTarget } from "./library-target";
 import type { Block } from "./program-content";
 
 export type LibraryType = "resistance" | "mobility" | "stretching" | "cardio";
@@ -77,7 +77,7 @@ export class LibrarySelection {
     target: LibraryTarget,
     { block, libraryExercises }: OfferSource,
   ): LibraryOffer | null {
-    if (target.kind === "cardio-exercise" || target.kind === "rounds-item") {
+    if (isCardioTarget(target)) {
       const cardioFound = block.cardioSessions.some(
         (other) => other.id === target.sessionId,
       );
@@ -262,7 +262,7 @@ export class LibrarySelection {
     );
   }
 
-  /** What an offer lets through has one definition, so the panel answers through it while it is on the offer's type. */
+  /** The panel's listing and a pick's refusal must agree on what an offer lets through. */
   static offerTakes(offer: LibraryOffer, exercise: LibraryExercise): boolean {
     return (
       exercise.type === offer.type ||

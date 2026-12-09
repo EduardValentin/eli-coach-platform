@@ -8,3 +8,14 @@ export type LibraryTarget =
   | { kind: "substitution"; sessionId: string; rowId: string }
   | { kind: "cardio-exercise"; sessionId: string; segmentId: string }
   | { kind: "rounds-item"; sessionId: string; segmentId: string };
+
+type CardioLibraryTarget = Extract<
+  LibraryTarget,
+  { kind: "cardio-exercise" | "rounds-item" }
+>;
+
+export function isCardioTarget(
+  target: LibraryTarget | null,
+): target is CardioLibraryTarget {
+  return target?.kind === "cardio-exercise" || target?.kind === "rounds-item";
+}
