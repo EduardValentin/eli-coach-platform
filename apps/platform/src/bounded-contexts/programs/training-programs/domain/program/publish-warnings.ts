@@ -1,4 +1,4 @@
-import type { ListedPlan } from "./block-editing";
+import { BlockCalendar } from "./block-calendar";
 import { CardioEffort } from "./cardio-effort";
 import type { LibraryExercise, Muscle } from "./library-exercise";
 import type { Block, ExerciseRow, Session } from "./program-content";
@@ -152,7 +152,7 @@ export class PublishWarnings {
     exercisesById: ExercisesById,
   ): PublishWarning[] {
     const sessionsOnDays = WEEKDAYS.flatMap((day) => {
-      const plan = PublishWarnings.planOn(block, day);
+      const plan = BlockCalendar.planOn(block, day);
 
       return plan?.kind === "session" ? [plan.session] : [];
     });
@@ -190,8 +190,8 @@ export class PublishWarnings {
     day: Weekday,
     exercisesById: ExercisesById,
   ): PublishWarning[] {
-    const plan = PublishWarnings.planOn(block, day);
-    const next = PublishWarnings.planOn(block, PublishWarnings.dayAfter(day));
+    const plan = BlockCalendar.planOn(block, day);
+    const next = BlockCalendar.planOn(block, PublishWarnings.dayAfter(day));
     if (plan?.kind !== "cardio" || next?.kind !== "session") return [];
     if (!CardioEffort.hasHardRounds(plan.cardio)) return [];
     const isHeavyLegs = next.session.rows.some(
@@ -211,8 +211,13 @@ export class PublishWarnings {
   }
 
   private static hardRoundsOverTwo(block: Block): PublishWarning[] {
-    const hardRounds = block.cardioSessions.filter(CardioEffort.hasHardRounds);
-    if (hardRounds.length <= MOST_HARD_ROUNDS_SESSIONS) return [];
+    const onCalendar = WEEKDAYS.flatMap((day) => {
+      const plan = BlockCalendar.planOn(block, day);
+
+      return plan?.kind === "cardio" ? [plan.cardio] : [];
+    });
+    const hardRounds = new Set(onCalendar.filter(CardioEffort.hasHardRounds));
+    if (hardRounds.size <= MOST_HARD_ROUNDS_SESSIONS) return [];
 
     return [
       {
@@ -284,28 +289,10 @@ export class PublishWarnings {
   }
 
   private static isHardDay(block: Block, day: Weekday): boolean {
-    const plan = PublishWarnings.planOn(block, day);
+    const plan = BlockCalendar.planOn(block, day);
     if (plan?.kind === "session") return true;
 
     return plan?.kind === "cardio" && !CardioEffort.isEasy(plan.cardio);
-  }
-
-  private static planOn(block: Block, day: Weekday): ListedPlan | undefined {
-    const entry = block.calendar[day];
-    if (entry.kind === "session") {
-      const session = block.sessions.find(({ id }) => id === entry.sessionId);
-
-      return session && { kind: "session", session };
-    }
-    if (entry.kind === "cardio") {
-      const cardio = block.cardioSessions.find(
-        ({ id }) => id === entry.cardioId,
-      );
-
-      return cardio && { kind: "cardio", cardio };
-    }
-
-    return undefined;
   }
 
   private static dayAfter(day: Weekday): Weekday {

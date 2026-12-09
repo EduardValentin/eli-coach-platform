@@ -1,3 +1,4 @@
+import { BlockCalendar } from "./block-calendar";
 import type { Block, CardioSession, Session } from "./program-content";
 import { SplitTemplate } from "./split-template";
 import type { TrainingDays, Weekday } from "./vocabulary";
@@ -49,18 +50,9 @@ export class BlockLoss {
   }
 
   private static lostOnDay(block: Block, weekday: Weekday): string[] {
-    const entry = block.calendar[weekday];
-
-    if (entry.kind === "session") {
-      return block.sessions
-        .filter((session) => session.id === entry.sessionId)
-        .flatMap(BlockLoss.sessionLoss);
-    }
-    if (entry.kind === "cardio") {
-      return block.cardioSessions
-        .filter((cardio) => cardio.id === entry.cardioId)
-        .flatMap(BlockLoss.cardioLoss);
-    }
+    const plan = BlockCalendar.planOn(block, weekday);
+    if (plan?.kind === "session") return BlockLoss.sessionLoss(plan.session);
+    if (plan?.kind === "cardio") return BlockLoss.cardioLoss(plan.cardio);
 
     return [];
   }

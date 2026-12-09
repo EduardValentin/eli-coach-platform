@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { BlockEditing, type ListedPlan } from "./block-editing";
+import type { PlannedTraining } from "./block-calendar";
+import { BlockEditing } from "./block-editing";
 import type { LibraryExercise } from "./library-exercise";
 import type {
   Block,
@@ -217,7 +218,7 @@ describe("BlockEditing blockWithDay", () => {
 });
 
 describe("BlockEditing listedPlans", () => {
-  function nameOf(plan: ListedPlan): string {
+  function nameOf(plan: PlannedTraining): string {
     return plan.kind === "cardio" ? plan.cardio.name : plan.session.name;
   }
 

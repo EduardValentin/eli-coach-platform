@@ -749,6 +749,34 @@ describe("PublishWarnings more than two cardio sessions with hard rounds", () =>
     // assert
     expect(codesOf(found)).not.toContain("hiit-over-two");
   });
+
+  it("does not count a cardio session with hard rounds that is on no day", () => {
+    // arrange
+    const plan = blocks({
+      cardioSessions: [hiit("c1"), hiit("c2"), hiit("c3")],
+      days: { mon: "c1", wed: "c2" },
+    });
+
+    // act
+    const found = warningsOf(plan);
+
+    // assert
+    expect(codesOf(found)).not.toContain("hiit-over-two");
+  });
+
+  it("counts a cardio session placed on two days once", () => {
+    // arrange
+    const plan = blocks({
+      cardioSessions: [hiit("c1"), hiit("c2")],
+      days: { mon: "c1", wed: "c2", fri: "c1" },
+    });
+
+    // act
+    const found = warningsOf(plan);
+
+    // assert
+    expect(codesOf(found)).not.toContain("hiit-over-two");
+  });
 });
 
 describe("PublishWarnings a superset on the same muscle", () => {

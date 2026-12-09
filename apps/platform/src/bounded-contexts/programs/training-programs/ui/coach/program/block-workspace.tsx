@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useClientReducedMotionPreference } from "~/shared/design-system/motion";
 
 import {
+  BlockCalendar,
   BlockEditing,
   LibraryPicks,
   LibrarySelection,
@@ -13,7 +14,6 @@ import {
   type LibraryExercise,
   type LibraryPick,
   type LibraryTarget,
-  type ListedPlan,
   type ProgramLanguage,
   type Session,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
@@ -36,13 +36,9 @@ export function openSessionIdOf(
   block: Block,
   chosen: string | undefined,
 ): string | undefined {
-  const ids = BlockEditing.listedPlans(block).map(planIdOf);
+  const ids = BlockEditing.listedPlans(block).map(BlockCalendar.idOf);
 
   return chosen !== undefined && ids.includes(chosen) ? chosen : ids[0];
-}
-
-function planIdOf(plan: ListedPlan): string {
-  return plan.kind === "cardio" ? plan.cardio.id : plan.session.id;
 }
 
 function blockWithSession(block: Block, session: Session): Block {

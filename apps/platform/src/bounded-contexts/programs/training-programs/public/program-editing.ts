@@ -1,6 +1,7 @@
 export {
   BLOCK_TYPE_LABELS,
   BLOCK_TYPES,
+  BlockCalendar,
   BlockEditing,
   BlockFilling,
   BlockLoss,
@@ -56,7 +57,6 @@ export {
   type Equipment,
   type ExerciseRow,
   type LastSetTechnique,
-  type ListedPlan,
   type LibraryExercise,
   type LibraryOffer,
   type LibraryPick,
@@ -67,6 +67,7 @@ export {
   type MovementPattern,
   type Muscle,
   type Placement,
+  type PlannedTraining,
   type ProgramContent,
   type ProgramLanguage,
   type ProposedBlock,
