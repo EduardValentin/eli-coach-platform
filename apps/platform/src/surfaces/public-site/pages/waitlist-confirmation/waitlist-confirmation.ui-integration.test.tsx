@@ -388,7 +388,7 @@ describe("the waitlist confirmation page", () => {
   });
 
   it.each(["server error", "network error"] as const)(
-    "keeps her on the page with an alert and a pressable button after a %s on the press",
+    "keeps her on the page with an alert and a pressable button, focused, after a %s on the press",
     async (failure) => {
       // arrange
       const user = userEvent.setup();
@@ -405,9 +405,9 @@ describe("the waitlist confirmation page", () => {
       expect(
         screen.getByRole("heading", { level: 1, name: "Confirm your email" }),
       ).toBeInTheDocument();
-      expect(
-        screen.getByRole("button", { name: "Confirm my email" }),
-      ).toBeEnabled();
+      const retry = screen.getByRole("button", { name: "Confirm my email" });
+      expect(retry).toBeEnabled();
+      expect(retry).toHaveFocus();
       expect(screen.queryByText(ROUTE_FAILURE_PROBE)).not.toBeInTheDocument();
     },
   );

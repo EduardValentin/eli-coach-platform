@@ -56,7 +56,9 @@ export function WaitlistConfirm() {
   const [phase, setPhase] = useState<Phase>({ kind: 'opening' });
   const [openingAttempt, setOpeningAttempt] = useState(0);
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const confirmButtonRef = useRef<HTMLButtonElement>(null);
   const focusHeadingOnNextPhase = useRef(false);
+  const focusConfirmOnNextPhase = useRef(false);
 
   const { waitlistConfirmationLink, waitlistConfirmationPress } = appState;
   const placesRemaining = appState.waitlistReducedPricingPlacesRemaining;
@@ -94,6 +96,13 @@ export function WaitlistConfirm() {
     headingRef.current?.focus();
   }, [phase]);
 
+  useEffect(() => {
+    if (!focusConfirmOnNextPhase.current) return;
+
+    focusConfirmOnNextPhase.current = false;
+    confirmButtonRef.current?.focus();
+  }, [phase]);
+
   const press = async () => {
     setPhase({ kind: 'ready', pressing: true, failed: false });
 
@@ -109,6 +118,7 @@ export function WaitlistConfirm() {
       focusHeadingOnNextPhase.current = true;
       setPhase({ kind: 'outcome', outcome: result.outcome });
     } catch {
+      focusConfirmOnNextPhase.current = true;
       setPhase({ kind: 'ready', pressing: false, failed: true });
     }
   };
@@ -152,6 +162,7 @@ export function WaitlistConfirm() {
               </InlineProblem>
             ) : null}
             <Button
+              ref={confirmButtonRef}
               aria-busy={phase.pressing}
               aria-label={phase.pressing ? 'Confirming your email' : undefined}
               disabled={phase.pressing}

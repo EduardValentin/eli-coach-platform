@@ -261,7 +261,7 @@ describe('WaitlistConfirm pressing the button', () => {
   );
 
   it(
-    'stays ready with an alert and a pressable button when the press fails',
+    'stays ready with an alert and a pressable button, focused, when the press fails',
     async () => {
       // arrange
       const user = userEvent.setup();
@@ -274,7 +274,9 @@ describe('WaitlistConfirm pressing the button', () => {
       const alert = await screen.findByRole('alert', undefined, WAIT);
       expect(alert).toHaveTextContent('Something went wrong on our end. Try again in a moment.');
       expect(screen.getByRole('heading', { level: 1, name: 'Confirm your email' })).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Confirm my email' })).toBeEnabled();
+      const retry = screen.getByRole('button', { name: 'Confirm my email' });
+      expect(retry).toBeEnabled();
+      expect(retry).toHaveFocus();
       expect(screen.getByLabelText('places left')).toHaveTextContent('10');
       expectNoSpotCount();
     },
