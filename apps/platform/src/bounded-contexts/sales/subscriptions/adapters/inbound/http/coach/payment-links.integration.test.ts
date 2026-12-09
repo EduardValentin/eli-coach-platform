@@ -94,7 +94,7 @@ describe("payment links integration", () => {
 
   it("sends the reduced prices when the call's email holds a reduced waitlist allocation", async () => {
     // arrange
-    await journey.joinWaitlist(ANA.email);
+    await journey.joinWaitlistAndConfirm(ANA.email);
     const callId = await journey.bookEndedCall();
 
     // act
@@ -108,6 +108,22 @@ describe("payment links integration", () => {
     expect(email?.text).toContain("1 month: €139 per month, €139 in total");
     expect(email?.text).toContain("3 months: €125 per month, €375 in total");
     expect(email?.text).toContain("6 months: €116 per month, €696 in total");
+  });
+
+  it("sends the regular prices when the call's email joined the waitlist without confirming", async () => {
+    // arrange
+    await journey.joinWaitlistWithoutConfirming(ANA.email);
+    const callId = await journey.bookEndedCall();
+
+    // act
+    const response = await journey.sendPaymentLink(callId);
+
+    // assert
+    const [email] = await paymentLinkEmails();
+
+    expect(response.status).toBe(200);
+    expect(email?.subject).toBe(PAYMENT_LINK_EMAIL_SUBJECTS.regular);
+    expect(email?.text).toContain("3 months: €143 per month, €429 in total");
   });
 
   it("voids the earlier link when the coach re-sends", async () => {

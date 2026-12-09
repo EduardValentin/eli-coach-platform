@@ -4,15 +4,28 @@ import {
   createEmailAcceptance,
   type EmailSubaddressPolicy,
 } from "~/shared/submission-checks/email-address";
+import { ConfirmationLink } from "./confirmation-link";
+import type {
+  ConfirmationLinksPort,
+  FoundConfirmationLink,
+} from "./confirmation-links-port";
+import { ConfirmWaitlistEntryUseCase } from "./confirm-waitlist-entry-use-case";
 import { GetWaitlistUseCase } from "./get-waitlist-use-case";
 import { JoinWaitlistUseCase } from "./join-waitlist-use-case";
+import { ResolveConfirmationLinkUseCase } from "./resolve-confirmation-link-use-case";
 import {
   Waitlist,
   type WaitlistConsentVersions,
   type WaitlistOffer,
 } from "./waitlist";
-import type { WaitlistConfirmationPort } from "./waitlist-confirmation-port";
-import type { WaitlistEntriesPort } from "./waitlist-entries-port";
+import type {
+  WaitlistEmailDelivery,
+  WaitlistEmailsPort,
+} from "./waitlist-emails-port";
+import type {
+  WaitlistEntriesPort,
+  WaitlistRegistration,
+} from "./waitlist-entries-port";
 import type { WaitlistModePort } from "./waitlist-mode-port";
 
 const activeOffer = {
@@ -23,10 +36,21 @@ const consentVersions = {
   privacyPolicyVersion: "privacy-policy-test-v1",
   marketingConsentVersion: "marketing-consent-test-v1",
 } satisfies WaitlistConsentVersions;
+const NOW = new Date("2026-12-09T10:00:00.000Z");
+const ENTRY_ID = 7;
+const RAW_TOKEN = "raw-confirmation-token";
+const TOKEN_SHA256 = "b".repeat(64);
+const issuedLink = ConfirmationLink.issued({
+  at: NOW,
+  entryId: ENTRY_ID,
+  id: "4b0b6f0e-2f7a-4a4b-9b39-4a3f0f1d5c11",
+  tokenSha256: TOKEN_SHA256,
+});
 
 function createWaitlistIncidents() {
   return {
     confirmationDeliveryFailed: vi.fn(),
+    outcomeDeliveryFailed: vi.fn(),
     waitlistModeReadFailed: vi.fn(),
   };
 }
@@ -43,43 +67,75 @@ function createWaitlist(): Waitlist {
   return Waitlist.configure({ offer: activeOffer });
 }
 
+function registration(
+  status: WaitlistRegistration["status"],
+): WaitlistRegistration {
+  return { entryId: ENTRY_ID, status };
+}
+
 function createWaitlistEntries(
   waitlistEntriesPort?: Partial<WaitlistEntriesPort>,
-): WaitlistEntriesPort {
+) {
   return {
+    confirm: vi.fn().mockResolvedValue({ status: "invalid" }),
     countReducedPricingSignups: vi.fn().mockResolvedValue(0),
-    registerReducedPricingSignup: vi.fn().mockResolvedValue({
-      status: "registered",
-    }),
-    registerRegularPricingSignup: vi.fn().mockResolvedValue({
-      status: "registered",
-    }),
+    register: vi.fn().mockResolvedValue(registration("registered")),
     ...waitlistEntriesPort,
-  };
+  } satisfies WaitlistEntriesPort;
 }
 
-function createConfirmation(): WaitlistConfirmationPort {
+function createConfirmationLinks(
+  confirmationLinksPort?: Partial<ConfirmationLinksPort>,
+) {
   return {
-    sendConfirmation: vi.fn().mockResolvedValue({ kind: "sent" }),
-  };
+    findByTokenSha256: vi.fn().mockResolvedValue(null),
+    issue: vi.fn().mockResolvedValue({ status: "issued", link: issuedLink }),
+    markUndelivered: vi.fn().mockResolvedValue(undefined),
+    replaceEarlierLinks: vi.fn().mockResolvedValue(undefined),
+    ...confirmationLinksPort,
+  } satisfies ConfirmationLinksPort;
 }
+
+function createWaitlistEmails(
+  delivery: () => Promise<WaitlistEmailDelivery> = async () => "sent",
+) {
+  return {
+    sendConfirmation: vi.fn(delivery),
+    sendOutcome: vi.fn(delivery),
+  } satisfies WaitlistEmailsPort;
+}
+
+const clockPort = { now: () => NOW };
+const tokenGeneratorPort = {
+  create: () => ({ rawToken: RAW_TOKEN, sha256: TOKEN_SHA256 }),
+};
+const tokenHasherPort = { sha256: vi.fn(() => TOKEN_SHA256) };
 
 function createJoinWaitlist(options: {
-  waitlistConfirmationPort: WaitlistConfirmationPort;
+  confirmationLinksPort?: ConfirmationLinksPort;
   emailSubaddresses?: EmailSubaddressPolicy;
-  incidents: ReturnType<typeof createWaitlistIncidents>;
-  waitlistEntriesPort: WaitlistEntriesPort;
+  incidents?: ReturnType<typeof createWaitlistIncidents>;
+  waitlistEmailsPort?: WaitlistEmailsPort;
+  waitlistEntriesPort?: WaitlistEntriesPort;
 }): JoinWaitlistUseCase {
   return new JoinWaitlistUseCase({
-    waitlistConfirmationPort: options.waitlistConfirmationPort,
+    clockPort,
+    confirmationLinkTokenGeneratorPort: tokenGeneratorPort,
+    confirmationLinksPort:
+      options.confirmationLinksPort ?? createConfirmationLinks(),
     consentVersionsPort: { current: () => consentVersions },
     emailAcceptancePort: createEmailAcceptance(
       options.emailSubaddresses ?? "allowed",
     ),
-    waitlistIncidentsPort: options.incidents,
     waitlist: createWaitlist(),
-    waitlistEntriesPort: options.waitlistEntriesPort,
+    waitlistEmailsPort: options.waitlistEmailsPort ?? createWaitlistEmails(),
+    waitlistEntriesPort: options.waitlistEntriesPort ?? createWaitlistEntries(),
+    waitlistIncidentsPort: options.incidents ?? createWaitlistIncidents(),
   });
+}
+
+async function settleBackgroundDelivery(): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve, 0));
 }
 
 describe("GetWaitlistUseCase", () => {
@@ -243,15 +299,10 @@ describe("GetWaitlistUseCase", () => {
 });
 
 describe("JoinWaitlistUseCase", () => {
-  it("normalizes the email before registering a reduced pricing signup", async () => {
+  it("normalizes the email before registering an unconfirmed signup", async () => {
     // arrange
     const waitlistEntriesPort = createWaitlistEntries();
-    const waitlistConfirmationPort = createConfirmation();
-    const joinWaitlistUseCase = createJoinWaitlist({
-      waitlistConfirmationPort,
-      incidents: createWaitlistIncidents(),
-      waitlistEntriesPort,
-    });
+    const joinWaitlistUseCase = createJoinWaitlist({ waitlistEntriesPort });
 
     // act
     const result = await joinWaitlistUseCase.execute({
@@ -259,255 +310,225 @@ describe("JoinWaitlistUseCase", () => {
     });
 
     // assert
-    expect(result).toEqual({
-      status: "registered",
-    });
-    expect(
-      waitlistEntriesPort.registerReducedPricingSignup,
-    ).toHaveBeenCalledWith({
+    expect(result).toEqual({ status: "registered" });
+    expect(waitlistEntriesPort.register).toHaveBeenCalledWith({
       consentVersions,
       normalizedEmail: "eli@example.com",
       offer: activeOffer,
     });
-    expect(
-      waitlistEntriesPort.registerRegularPricingSignup,
-    ).not.toHaveBeenCalled();
-    expect(waitlistConfirmationPort.sendConfirmation).toHaveBeenCalledWith({
-      email: "eli@example.com",
-      offer: activeOffer,
-      pricing: "reduced",
-    });
   });
 
-  it("returns before confirmation delivery completes", async () => {
+  it("issues a link for the entry with the hash of a new token at the current instant", async () => {
     // arrange
-    let resolveConfirmation: () => void;
-    const waitlistConfirmationPort: WaitlistConfirmationPort = {
-      sendConfirmation: vi.fn(
-        () =>
-          new Promise<{ kind: "sent" }>((resolve) => {
-            resolveConfirmation = () => resolve({ kind: "sent" });
-          }),
-      ),
-    };
-    const joinWaitlistUseCase = createJoinWaitlist({
-      waitlistConfirmationPort,
-      incidents: createWaitlistIncidents(),
-      waitlistEntriesPort: createWaitlistEntries(),
-    });
-    const timeoutResult = Symbol("timeout");
+    const confirmationLinksPort = createConfirmationLinks();
+    const joinWaitlistUseCase = createJoinWaitlist({ confirmationLinksPort });
 
     // act
-    const resultPromise = joinWaitlistUseCase.execute({
-      email: "eli@example.com",
-    });
-    const result = await Promise.race([
-      resultPromise,
-      new Promise<typeof timeoutResult>((resolve) => {
-        setTimeout(() => resolve(timeoutResult), 0);
-      }),
-    ]);
-    resolveConfirmation!();
-    await resultPromise;
+    await joinWaitlistUseCase.execute({ email: "eli@example.com" });
 
     // assert
-    expect(result).toEqual({
-      status: "registered",
-    });
-    expect(waitlistConfirmationPort.sendConfirmation).toHaveBeenCalledWith({
-      email: "eli@example.com",
-      offer: activeOffer,
-      pricing: "reduced",
+    expect(confirmationLinksPort.issue).toHaveBeenCalledWith({
+      at: NOW,
+      entryId: ENTRY_ID,
+      tokenSha256: TOKEN_SHA256,
     });
   });
 
-  it.each(["a reported failure", "a thrown failure"] as const)(
-    "keeps the registration and reports the incident when confirmation delivery ends in %s",
-    async (failureMode) => {
+  it.each([
+    [0, "offered"],
+    [9, "offered"],
+    [10, "not-offered"],
+  ] as const)(
+    "sends one confirmation email after %i reduced signups, with reduced pricing %s",
+    async (reducedSignups, reducedPricing) => {
       // arrange
+      const waitlistEmailsPort = createWaitlistEmails();
+      const joinWaitlistUseCase = createJoinWaitlist({
+        waitlistEmailsPort,
+        waitlistEntriesPort: createWaitlistEntries({
+          countReducedPricingSignups: vi.fn().mockResolvedValue(reducedSignups),
+        }),
+      });
+
+      // act
+      await joinWaitlistUseCase.execute({ email: "eli@example.com" });
+      await settleBackgroundDelivery();
+
+      // assert
+      expect(waitlistEmailsPort.sendConfirmation).toHaveBeenCalledTimes(1);
+      expect(waitlistEmailsPort.sendConfirmation).toHaveBeenCalledWith({
+        email: "eli@example.com",
+        linkId: issuedLink.id,
+        rawToken: RAW_TOKEN,
+        reducedPricing,
+      });
+    },
+  );
+
+  it("returns before the confirmation email is sent", async () => {
+    // arrange
+    let finishSending: () => void = () => undefined;
+    const waitlistEmailsPort = createWaitlistEmails(
+      () =>
+        new Promise<WaitlistEmailDelivery>((resolve) => {
+          finishSending = () => resolve("sent");
+        }),
+    );
+    const joinWaitlistUseCase = createJoinWaitlist({ waitlistEmailsPort });
+
+    // act
+    const result = await joinWaitlistUseCase.execute({
+      email: "eli@example.com",
+    });
+    await settleBackgroundDelivery();
+
+    // assert
+    expect(result).toEqual({ status: "registered" });
+    expect(waitlistEmailsPort.sendConfirmation).toHaveBeenCalledTimes(1);
+    finishSending();
+  });
+
+  it("sends a fresh link to an unconfirmed email signing up again", async () => {
+    // arrange
+    const waitlistEmailsPort = createWaitlistEmails();
+    const joinWaitlistUseCase = createJoinWaitlist({
+      waitlistEmailsPort,
+      waitlistEntriesPort: createWaitlistEntries({
+        register: vi
+          .fn()
+          .mockResolvedValue(registration("already_unconfirmed")),
+      }),
+    });
+
+    // act
+    const result = await joinWaitlistUseCase.execute({
+      email: "eli@example.com",
+    });
+    await settleBackgroundDelivery();
+
+    // assert
+    expect(result).toEqual({ status: "already_registered" });
+    expect(waitlistEmailsPort.sendConfirmation).toHaveBeenCalledTimes(1);
+  });
+
+  it("sends nothing to an unconfirmed email whose new link the limits refuse", async () => {
+    // arrange
+    const waitlistEmailsPort = createWaitlistEmails();
+    const joinWaitlistUseCase = createJoinWaitlist({
+      confirmationLinksPort: createConfirmationLinks({
+        issue: vi.fn().mockResolvedValue({ status: "limited" }),
+      }),
+      waitlistEmailsPort,
+      waitlistEntriesPort: createWaitlistEntries({
+        register: vi
+          .fn()
+          .mockResolvedValue(registration("already_unconfirmed")),
+      }),
+    });
+
+    // act
+    const result = await joinWaitlistUseCase.execute({
+      email: "eli@example.com",
+    });
+    await settleBackgroundDelivery();
+
+    // assert
+    expect(result).toEqual({ status: "already_registered" });
+    expect(waitlistEmailsPort.sendConfirmation).not.toHaveBeenCalled();
+  });
+
+  it("issues no link and sends nothing to a confirmed email", async () => {
+    // arrange
+    const confirmationLinksPort = createConfirmationLinks();
+    const waitlistEmailsPort = createWaitlistEmails();
+    const joinWaitlistUseCase = createJoinWaitlist({
+      confirmationLinksPort,
+      waitlistEmailsPort,
+      waitlistEntriesPort: createWaitlistEntries({
+        register: vi.fn().mockResolvedValue(registration("already_confirmed")),
+      }),
+    });
+
+    // act
+    const result = await joinWaitlistUseCase.execute({
+      email: "eli@example.com",
+    });
+    await settleBackgroundDelivery();
+
+    // assert
+    expect(result).toEqual({ status: "already_registered" });
+    expect(confirmationLinksPort.issue).not.toHaveBeenCalled();
+    expect(waitlistEmailsPort.sendConfirmation).not.toHaveBeenCalled();
+  });
+
+  it.each<WaitlistEmailDelivery>(["sent", "unconfirmed"])(
+    "replaces the earlier links once the send answers %s, without an incident",
+    async (delivery) => {
+      // arrange
+      const confirmationLinksPort = createConfirmationLinks();
       const incidents = createWaitlistIncidents();
       const joinWaitlistUseCase = createJoinWaitlist({
-        waitlistConfirmationPort: {
-          sendConfirmation: vi.fn(
-            failureMode === "a reported failure"
-              ? async () => ({ kind: "failed" as const })
-              : async () => {
-                  throw new Error("confirmation failed");
-                },
-          ),
-        },
+        confirmationLinksPort,
         incidents,
-        waitlistEntriesPort: createWaitlistEntries(),
+        waitlistEmailsPort: createWaitlistEmails(async () => delivery),
+      });
+
+      // act
+      await joinWaitlistUseCase.execute({ email: "eli@example.com" });
+      await settleBackgroundDelivery();
+
+      // assert
+      expect(confirmationLinksPort.replaceEarlierLinks).toHaveBeenCalledWith(
+        issuedLink,
+      );
+      expect(confirmationLinksPort.markUndelivered).not.toHaveBeenCalled();
+      expect(incidents.confirmationDeliveryFailed).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ["a rejected send", async (): Promise<WaitlistEmailDelivery> => "rejected"],
+    [
+      "a thrown send",
+      async (): Promise<WaitlistEmailDelivery> => {
+        throw new Error("provider down");
+      },
+    ],
+  ])(
+    "marks only the new link undelivered and raises the incident after %s",
+    async (_failure, delivery) => {
+      // arrange
+      const confirmationLinksPort = createConfirmationLinks();
+      const incidents = createWaitlistIncidents();
+      const joinWaitlistUseCase = createJoinWaitlist({
+        confirmationLinksPort,
+        incidents,
+        waitlistEmailsPort: createWaitlistEmails(delivery),
       });
 
       // act
       const result = await joinWaitlistUseCase.execute({
         email: "eli@example.com",
       });
+      await settleBackgroundDelivery();
 
       // assert
-      expect(result).toEqual({
-        status: "registered",
-      });
-      expect(incidents.confirmationDeliveryFailed).toHaveBeenCalledWith();
+      expect(result).toEqual({ status: "registered" });
+      expect(confirmationLinksPort.markUndelivered).toHaveBeenCalledWith(
+        issuedLink,
+      );
+      expect(confirmationLinksPort.replaceEarlierLinks).not.toHaveBeenCalled();
+      expect(incidents.confirmationDeliveryFailed).toHaveBeenCalledTimes(1);
     },
   );
 
-  it("returns status-only without sending confirmation for a reduced-path duplicate", async () => {
+  it("refuses a subaddressed email without registering or sending anything", async () => {
     // arrange
-    const waitlistConfirmationPort = createConfirmation();
-    const waitlistEntriesPort = createWaitlistEntries({
-      registerReducedPricingSignup: vi.fn().mockResolvedValue({
-        status: "already_registered",
-      }),
-    });
-    const joinWaitlistUseCase = createJoinWaitlist({
-      waitlistConfirmationPort,
-      incidents: createWaitlistIncidents(),
-      waitlistEntriesPort,
-    });
-
-    // act
-    const result = await joinWaitlistUseCase.execute({
-      email: "eli@example.com",
-    });
-
-    // assert
-    expect(result).toEqual({
-      status: "already_registered",
-    });
-    expect(
-      waitlistEntriesPort.registerRegularPricingSignup,
-    ).not.toHaveBeenCalled();
-    expect(waitlistConfirmationPort.sendConfirmation).not.toHaveBeenCalled();
-  });
-
-  it("registers a regular pricing signup when reduced pricing capacity is reached", async () => {
-    // arrange
-    const waitlistEntriesPort = createWaitlistEntries({
-      registerReducedPricingSignup: vi
-        .fn()
-        .mockResolvedValue({ status: "capacity_reached" }),
-    });
-    const waitlistConfirmationPort = createConfirmation();
-    const joinWaitlistUseCase = createJoinWaitlist({
-      waitlistConfirmationPort,
-      incidents: createWaitlistIncidents(),
-      waitlistEntriesPort,
-    });
-
-    // act
-    const result = await joinWaitlistUseCase.execute({
-      email: " ELI@Example.COM ",
-    });
-
-    // assert
-    expect(result).toEqual({
-      status: "registered",
-    });
-    expect(
-      waitlistEntriesPort.registerReducedPricingSignup,
-    ).toHaveBeenCalledWith({
-      consentVersions,
-      normalizedEmail: "eli@example.com",
-      offer: activeOffer,
-    });
-    expect(
-      waitlistEntriesPort.registerRegularPricingSignup,
-    ).toHaveBeenCalledWith({
-      consentVersions,
-      normalizedEmail: "eli@example.com",
-      offer: activeOffer,
-    });
-    expect(waitlistConfirmationPort.sendConfirmation).toHaveBeenCalledWith({
-      email: "eli@example.com",
-      offer: activeOffer,
-      pricing: "regular",
-    });
-  });
-
-  it("returns regular pricing registration before confirmation delivery completes", async () => {
-    // arrange
-    let resolveConfirmation: () => void;
-    const waitlistConfirmationPort: WaitlistConfirmationPort = {
-      sendConfirmation: vi.fn(
-        () =>
-          new Promise<{ kind: "sent" }>((resolve) => {
-            resolveConfirmation = () => resolve({ kind: "sent" });
-          }),
-      ),
-    };
-    const joinWaitlistUseCase = createJoinWaitlist({
-      waitlistConfirmationPort,
-      incidents: createWaitlistIncidents(),
-      waitlistEntriesPort: createWaitlistEntries({
-        registerReducedPricingSignup: vi
-          .fn()
-          .mockResolvedValue({ status: "capacity_reached" }),
-      }),
-    });
-    const timeoutResult = Symbol("timeout");
-
-    // act
-    const resultPromise = joinWaitlistUseCase.execute({
-      email: "eli@example.com",
-    });
-    const result = await Promise.race([
-      resultPromise,
-      new Promise<typeof timeoutResult>((resolve) => {
-        setTimeout(() => resolve(timeoutResult), 0);
-      }),
-    ]);
-    resolveConfirmation!();
-    await resultPromise;
-
-    // assert
-    expect(result).toEqual({
-      status: "registered",
-    });
-    expect(waitlistConfirmationPort.sendConfirmation).toHaveBeenCalledWith({
-      email: "eli@example.com",
-      offer: activeOffer,
-      pricing: "regular",
-    });
-  });
-
-  it("maps duplicate regular pricing signups to an internal duplicate result", async () => {
-    // arrange
-    const waitlistConfirmationPort = createConfirmation();
-    const joinWaitlistUseCase = createJoinWaitlist({
-      waitlistConfirmationPort,
-      incidents: createWaitlistIncidents(),
-      waitlistEntriesPort: createWaitlistEntries({
-        registerReducedPricingSignup: vi
-          .fn()
-          .mockResolvedValue({ status: "capacity_reached" }),
-        registerRegularPricingSignup: vi.fn().mockResolvedValue({
-          status: "already_registered",
-        }),
-      }),
-    });
-
-    // act
-    const result = await joinWaitlistUseCase.execute({
-      email: "eli@example.com",
-    });
-
-    // assert
-    expect(result).toEqual({
-      status: "already_registered",
-    });
-    expect(waitlistConfirmationPort.sendConfirmation).not.toHaveBeenCalled();
-  });
-
-  it("refuses a subaddressed email without registering or confirming anything", async () => {
-    // arrange
-    const waitlistConfirmationPort = createConfirmation();
+    const waitlistEmailsPort = createWaitlistEmails();
     const waitlistEntriesPort = createWaitlistEntries();
     const joinWaitlistUseCase = createJoinWaitlist({
-      waitlistConfirmationPort,
       emailSubaddresses: "refused",
-      incidents: createWaitlistIncidents(),
+      waitlistEmailsPort,
       waitlistEntriesPort,
     });
 
@@ -515,26 +536,18 @@ describe("JoinWaitlistUseCase", () => {
     const result = await joinWaitlistUseCase.execute({
       email: "Eli+Launch@Example.com",
     });
+    await settleBackgroundDelivery();
 
     // assert
     expect(result).toEqual({ status: "subaddress_refused" });
-    expect(
-      waitlistEntriesPort.registerReducedPricingSignup,
-    ).not.toHaveBeenCalled();
-    expect(
-      waitlistEntriesPort.registerRegularPricingSignup,
-    ).not.toHaveBeenCalled();
-    expect(waitlistConfirmationPort.sendConfirmation).not.toHaveBeenCalled();
+    expect(waitlistEntriesPort.register).not.toHaveBeenCalled();
+    expect(waitlistEmailsPort.sendConfirmation).not.toHaveBeenCalled();
   });
 
   it("registers a main address where subaddresses are refused", async () => {
     // arrange
-    const waitlistEntriesPort = createWaitlistEntries();
     const joinWaitlistUseCase = createJoinWaitlist({
-      waitlistConfirmationPort: createConfirmation(),
       emailSubaddresses: "refused",
-      incidents: createWaitlistIncidents(),
-      waitlistEntriesPort,
     });
 
     // act
@@ -550,9 +563,7 @@ describe("JoinWaitlistUseCase", () => {
     // arrange
     const waitlistEntriesPort = createWaitlistEntries();
     const joinWaitlistUseCase = createJoinWaitlist({
-      waitlistConfirmationPort: createConfirmation(),
       emailSubaddresses: "allowed",
-      incidents: createWaitlistIncidents(),
       waitlistEntriesPort,
     });
 
@@ -563,10 +574,254 @@ describe("JoinWaitlistUseCase", () => {
 
     // assert
     expect(result).toEqual({ status: "registered" });
-    expect(
-      waitlistEntriesPort.registerReducedPricingSignup,
-    ).toHaveBeenCalledWith(
+    expect(waitlistEntriesPort.register).toHaveBeenCalledWith(
       expect.objectContaining({ normalizedEmail: "eli+launch@example.com" }),
     );
   });
+});
+
+function createResolveConfirmationLink(
+  found: FoundConfirmationLink | null,
+  now: Date = NOW,
+) {
+  const confirmationLinksPort = createConfirmationLinks({
+    findByTokenSha256: vi.fn().mockResolvedValue(found),
+  });
+
+  return {
+    confirmationLinksPort,
+    resolveConfirmationLinkUseCase: new ResolveConfirmationLinkUseCase({
+      clockPort: { now: () => now },
+      confirmationLinkTokenHasherPort: tokenHasherPort,
+      confirmationLinksPort,
+    }),
+  };
+}
+
+describe("ResolveConfirmationLinkUseCase", () => {
+  it.each([
+    ["ready", { status: "unconfirmed" }],
+    ["reserved", { status: "confirmed", pricing: "reduced" }],
+    ["regular", { status: "confirmed", pricing: "regular" }],
+  ] as const)("answers %s for a usable link", async (state, entry) => {
+    // arrange
+    const { resolveConfirmationLinkUseCase } = createResolveConfirmationLink({
+      entry,
+      link: issuedLink,
+    });
+
+    // act
+    const resolution = await resolveConfirmationLinkUseCase.execute(RAW_TOKEN);
+
+    // assert
+    expect(resolution).toEqual({ state });
+  });
+
+  it("looks the link up by the hash of the raw token", async () => {
+    // arrange
+    const { confirmationLinksPort, resolveConfirmationLinkUseCase } =
+      createResolveConfirmationLink(null);
+
+    // act
+    await resolveConfirmationLinkUseCase.execute(RAW_TOKEN);
+
+    // assert
+    expect(tokenHasherPort.sha256).toHaveBeenCalledWith(RAW_TOKEN);
+    expect(confirmationLinksPort.findByTokenSha256).toHaveBeenCalledWith(
+      TOKEN_SHA256,
+    );
+  });
+
+  it("answers invalid for a token that matches no link", async () => {
+    // arrange
+    const { resolveConfirmationLinkUseCase } =
+      createResolveConfirmationLink(null);
+
+    // act
+    const resolution = await resolveConfirmationLinkUseCase.execute("%%%");
+
+    // assert
+    expect(resolution).toEqual({ state: "invalid" });
+  });
+
+  it("answers invalid for a link past its 30 days, even when its entry is confirmed", async () => {
+    // arrange
+    const { resolveConfirmationLinkUseCase } = createResolveConfirmationLink(
+      { entry: { status: "confirmed", pricing: "reduced" }, link: issuedLink },
+      issuedLink.expiresAt,
+    );
+
+    // act
+    const resolution = await resolveConfirmationLinkUseCase.execute(RAW_TOKEN);
+
+    // assert
+    expect(resolution).toEqual({ state: "invalid" });
+  });
+
+  it("changes nothing while resolving", async () => {
+    // arrange
+    const { confirmationLinksPort, resolveConfirmationLinkUseCase } =
+      createResolveConfirmationLink({
+        entry: { status: "unconfirmed" },
+        link: issuedLink,
+      });
+
+    // act
+    await resolveConfirmationLinkUseCase.execute(RAW_TOKEN);
+
+    // assert
+    expect(confirmationLinksPort.issue).not.toHaveBeenCalled();
+    expect(confirmationLinksPort.replaceEarlierLinks).not.toHaveBeenCalled();
+    expect(confirmationLinksPort.markUndelivered).not.toHaveBeenCalled();
+  });
+});
+
+function createConfirmWaitlistEntry(options: {
+  incidents?: ReturnType<typeof createWaitlistIncidents>;
+  waitlistEmailsPort?: WaitlistEmailsPort;
+  waitlistEntriesPort: WaitlistEntriesPort;
+}) {
+  return new ConfirmWaitlistEntryUseCase({
+    clockPort,
+    confirmationLinkTokenHasherPort: tokenHasherPort,
+    waitlist: createWaitlist(),
+    waitlistEmailsPort: options.waitlistEmailsPort ?? createWaitlistEmails(),
+    waitlistEntriesPort: options.waitlistEntriesPort,
+    waitlistIncidentsPort: options.incidents ?? createWaitlistIncidents(),
+  });
+}
+
+describe("ConfirmWaitlistEntryUseCase", () => {
+  it("confirms the entry of the hashed token at the current instant", async () => {
+    // arrange
+    const waitlistEntriesPort = createWaitlistEntries();
+    const confirmWaitlistEntryUseCase = createConfirmWaitlistEntry({
+      waitlistEntriesPort,
+    });
+
+    // act
+    await confirmWaitlistEntryUseCase.execute(RAW_TOKEN);
+
+    // assert
+    expect(waitlistEntriesPort.confirm).toHaveBeenCalledWith({
+      at: NOW,
+      tokenSha256: TOKEN_SHA256,
+    });
+  });
+
+  it.each([
+    ["reduced", "reserved"],
+    ["regular", "regular"],
+  ] as const)(
+    "sends the %s outcome email once this call made the confirmation",
+    async (pricing, state) => {
+      // arrange
+      const waitlistEmailsPort = createWaitlistEmails();
+      const confirmWaitlistEntryUseCase = createConfirmWaitlistEntry({
+        waitlistEmailsPort,
+        waitlistEntriesPort: createWaitlistEntries({
+          confirm: vi.fn().mockResolvedValue({
+            email: "eli@example.com",
+            entryId: ENTRY_ID,
+            pricing,
+            status: "confirmed",
+          }),
+        }),
+      });
+
+      // act
+      const confirmation = await confirmWaitlistEntryUseCase.execute(RAW_TOKEN);
+      await settleBackgroundDelivery();
+
+      // assert
+      expect(confirmation).toEqual({ state });
+      expect(waitlistEmailsPort.sendOutcome).toHaveBeenCalledTimes(1);
+      expect(waitlistEmailsPort.sendOutcome).toHaveBeenCalledWith({
+        email: "eli@example.com",
+        entryId: ENTRY_ID,
+        offer: activeOffer,
+        pricing,
+      });
+    },
+  );
+
+  it.each([
+    ["reduced", "reserved"],
+    ["regular", "regular"],
+  ] as const)(
+    "answers the earlier %s outcome without another email when the entry was already confirmed",
+    async (pricing, state) => {
+      // arrange
+      const waitlistEmailsPort = createWaitlistEmails();
+      const confirmWaitlistEntryUseCase = createConfirmWaitlistEntry({
+        waitlistEmailsPort,
+        waitlistEntriesPort: createWaitlistEntries({
+          confirm: vi
+            .fn()
+            .mockResolvedValue({ pricing, status: "already_confirmed" }),
+        }),
+      });
+
+      // act
+      const confirmation = await confirmWaitlistEntryUseCase.execute(RAW_TOKEN);
+      await settleBackgroundDelivery();
+
+      // assert
+      expect(confirmation).toEqual({ state });
+      expect(waitlistEmailsPort.sendOutcome).not.toHaveBeenCalled();
+    },
+  );
+
+  it("answers invalid without an email for a link that cannot confirm", async () => {
+    // arrange
+    const waitlistEmailsPort = createWaitlistEmails();
+    const confirmWaitlistEntryUseCase = createConfirmWaitlistEntry({
+      waitlistEmailsPort,
+      waitlistEntriesPort: createWaitlistEntries(),
+    });
+
+    // act
+    const confirmation = await confirmWaitlistEntryUseCase.execute(RAW_TOKEN);
+    await settleBackgroundDelivery();
+
+    // assert
+    expect(confirmation).toEqual({ state: "invalid" });
+    expect(waitlistEmailsPort.sendOutcome).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["a rejected send", async (): Promise<WaitlistEmailDelivery> => "rejected"],
+    [
+      "a thrown send",
+      async (): Promise<WaitlistEmailDelivery> => {
+        throw new Error("provider down");
+      },
+    ],
+  ])(
+    "keeps the confirmation and raises the incident after %s of the outcome email",
+    async (_failure, delivery) => {
+      // arrange
+      const incidents = createWaitlistIncidents();
+      const confirmWaitlistEntryUseCase = createConfirmWaitlistEntry({
+        incidents,
+        waitlistEmailsPort: createWaitlistEmails(delivery),
+        waitlistEntriesPort: createWaitlistEntries({
+          confirm: vi.fn().mockResolvedValue({
+            email: "eli@example.com",
+            entryId: ENTRY_ID,
+            pricing: "reduced",
+            status: "confirmed",
+          }),
+        }),
+      });
+
+      // act
+      const confirmation = await confirmWaitlistEntryUseCase.execute(RAW_TOKEN);
+      await settleBackgroundDelivery();
+
+      // assert
+      expect(confirmation).toEqual({ state: "reserved" });
+      expect(incidents.outcomeDeliveryFailed).toHaveBeenCalledTimes(1);
+    },
+  );
 });

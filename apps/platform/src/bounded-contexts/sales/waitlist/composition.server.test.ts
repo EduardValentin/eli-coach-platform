@@ -3,7 +3,7 @@ import type { DatabaseClient } from "~/shared/database";
 import { createEmailAcceptance } from "~/shared/submission-checks/email-address";
 import { InMemoryProductEmailAdapter } from "~/shared/email/index.server";
 import { handleHttpErrorResponse } from "~/shared/http/index.server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { composeWaitlistFeature } from "./composition.server";
 
@@ -22,26 +22,48 @@ function createWaitlistConfig(): WaitlistConfig {
   };
 }
 
+type WaitlistFeatureHandles = Parameters<typeof composeWaitlistFeature>[0];
+
+function createHandles(
+  overrides: Partial<WaitlistFeatureHandles>,
+): WaitlistFeatureHandles {
+  return {
+    appBasePath: "/",
+    botVerifierPort: {
+      verifySubmission: async () => ({ status: "verified" }),
+    },
+    clockPort: { now: () => new Date("2026-12-09T10:00:00.000Z") },
+    contactEmail: "contact@evoa.fit",
+    database: createDatabaseStub(),
+    emailAcceptancePort: createEmailAcceptance("allowed"),
+    featureFlagsFacade: { isOn: async () => false },
+    linkTokens: {
+      generator: {
+        create: () => ({ rawToken: "raw", sha256: "a".repeat(64) }),
+      },
+      hasher: { sha256: () => "a".repeat(64) },
+    },
+    loggerPort: { error: () => {}, warn: () => {}, info: () => {} },
+    privacyEmail: "privacy@evoa.fit",
+    productEmailPort: new InMemoryProductEmailAdapter(),
+    publicAppUrl: "https://evoa.fit",
+    waitlist: createWaitlistConfig(),
+    ...overrides,
+  };
+}
+
 describe("composeWaitlistFeature", () => {
   it("answers the waitlist snapshot when the repository is unreachable", async () => {
     // arrange
-    const { feature } = composeWaitlistFeature({
-      botVerifierPort: {
-        verifySubmission: async () => ({ status: "verified" }),
-      },
-      contactEmail: "contact@evoa.fit",
-      database: createDatabaseStub(),
-      emailAcceptancePort: createEmailAcceptance("allowed"),
-      featureFlagsFacade: {
-        isOn: async () => {
-          throw new Error("database down");
+    const { feature } = composeWaitlistFeature(
+      createHandles({
+        featureFlagsFacade: {
+          isOn: async () => {
+            throw new Error("database down");
+          },
         },
-      },
-      loggerPort: { error: () => {}, warn: () => {}, info: () => {} },
-      privacyEmail: "privacy@evoa.fit",
-      productEmailPort: new InMemoryProductEmailAdapter(),
-      waitlist: createWaitlistConfig(),
-    });
+      }),
+    );
 
     // act
     const waitlist = await feature.waitlistController.getWaitlist();
@@ -52,19 +74,9 @@ describe("composeWaitlistFeature", () => {
 
   it("hands subscriptions the pricing eligibility the waitlist entries earn", async () => {
     // arrange
-    const { handles } = composeWaitlistFeature({
-      botVerifierPort: {
-        verifySubmission: async () => ({ status: "verified" }),
-      },
-      contactEmail: "contact@evoa.fit",
-      database: createDatabaseWithReducedAllocation(),
-      emailAcceptancePort: createEmailAcceptance("allowed"),
-      featureFlagsFacade: { isOn: async () => false },
-      loggerPort: { error: () => {}, warn: () => {}, info: () => {} },
-      privacyEmail: "privacy@evoa.fit",
-      productEmailPort: new InMemoryProductEmailAdapter(),
-      waitlist: createWaitlistConfig(),
-    });
+    const { handles } = composeWaitlistFeature(
+      createHandles({ database: createDatabaseWithReducedAllocation() }),
+    );
 
     // act
     const tier =
@@ -78,19 +90,9 @@ describe("composeWaitlistFeature", () => {
 
   it("hands the subaddress policy to the waitlist join", async () => {
     // arrange
-    const { feature } = composeWaitlistFeature({
-      botVerifierPort: {
-        verifySubmission: async () => ({ status: "verified" }),
-      },
-      contactEmail: "contact@evoa.fit",
-      database: createDatabaseStub(),
-      emailAcceptancePort: createEmailAcceptance("refused"),
-      featureFlagsFacade: { isOn: async () => false },
-      loggerPort: { error: () => {}, warn: () => {}, info: () => {} },
-      privacyEmail: "privacy@evoa.fit",
-      productEmailPort: new InMemoryProductEmailAdapter(),
-      waitlist: createWaitlistConfig(),
-    });
+    const { feature } = composeWaitlistFeature(
+      createHandles({ emailAcceptancePort: createEmailAcceptance("refused") }),
+    );
 
     // act
     const response = await handleHttpErrorResponse(() =>
@@ -110,6 +112,29 @@ describe("composeWaitlistFeature", () => {
       success: false,
       error: { code: "email_subaddress_refused" },
     });
+  });
+
+  it("answers a confirmation link resolution the repository cannot read with a server error", async () => {
+    // arrange
+    const errorLogger = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => undefined);
+    const { feature } = composeWaitlistFeature(createHandles({}));
+
+    // act
+    const response = await handleHttpErrorResponse(() =>
+      feature.waitlistController.resolveConfirmationLink(
+        new Request("http://localhost/api/waitlist/confirmation/resolution", {
+          body: JSON.stringify({ token: "raw" }),
+          headers: { "content-type": "application/json" },
+          method: "POST",
+        }),
+      ),
+    );
+
+    // assert
+    expect(response.status).toBe(500);
+    errorLogger.mockRestore();
   });
 });
 

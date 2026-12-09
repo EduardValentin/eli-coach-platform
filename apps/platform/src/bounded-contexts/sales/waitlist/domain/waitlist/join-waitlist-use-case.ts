@@ -1,12 +1,15 @@
 import type { EmailAcceptancePort } from "../email-acceptance-port";
 
+import type { ClockPort } from "./clock-port";
+import type { ConfirmationLink } from "./confirmation-link";
+import type { ConfirmationLinkTokenGeneratorPort } from "./confirmation-link-token-generator-port";
+import type { ConfirmationLinksPort } from "./confirmation-links-port";
 import type { ConsentVersionsPort } from "./consent-versions-port";
+import type { Waitlist } from "./waitlist";
 import type {
-  Waitlist,
-  WaitlistOffer,
-  WaitlistSignupPricing,
-} from "./waitlist";
-import type { WaitlistConfirmationPort } from "./waitlist-confirmation-port";
+  WaitlistEmailsPort,
+  WaitlistReducedPricing,
+} from "./waitlist-emails-port";
 import type { WaitlistEntriesPort } from "./waitlist-entries-port";
 import type { WaitlistIncidentsPort } from "./waitlist-incidents-port";
 
@@ -18,13 +21,22 @@ export type JoinWaitlistResult = {
   status: "registered" | "already_registered" | "subaddress_refused";
 };
 
+type ConfirmationDelivery = {
+  email: string;
+  link: ConfirmationLink;
+  rawToken: string;
+};
+
 type JoinWaitlistUseCaseOptions = {
-  waitlistConfirmationPort: WaitlistConfirmationPort;
+  clockPort: ClockPort;
+  confirmationLinkTokenGeneratorPort: ConfirmationLinkTokenGeneratorPort;
+  confirmationLinksPort: ConfirmationLinksPort;
   consentVersionsPort: ConsentVersionsPort;
   emailAcceptancePort: EmailAcceptancePort;
-  waitlistIncidentsPort: WaitlistIncidentsPort;
   waitlist: Waitlist;
+  waitlistEmailsPort: WaitlistEmailsPort;
   waitlistEntriesPort: WaitlistEntriesPort;
+  waitlistIncidentsPort: WaitlistIncidentsPort;
 };
 
 export class JoinWaitlistUseCase {
@@ -39,83 +51,88 @@ export class JoinWaitlistUseCase {
       return { status: "subaddress_refused" };
     }
 
-    const reducedPricingSignup =
-      await this.options.waitlistEntriesPort.registerReducedPricingSignup({
-        consentVersions: this.options.consentVersionsPort.current(),
-        normalizedEmail,
-        offer: this.options.waitlist.offer,
-      });
-
-    if (reducedPricingSignup.status === "already_registered") {
-      return { status: "already_registered" };
-    }
-
-    if (reducedPricingSignup.status === "capacity_reached") {
-      return this.registerRegularPricingSignup(normalizedEmail);
-    }
-
-    this.sendConfirmationWithoutBlocking({
+    const registration = await this.options.waitlistEntriesPort.register({
+      consentVersions: this.options.consentVersionsPort.current(),
       normalizedEmail,
       offer: this.options.waitlist.offer,
-      pricing: "reduced",
     });
+    const status =
+      registration.status === "registered"
+        ? "registered"
+        : "already_registered";
 
-    return {
-      status: "registered",
-    };
-  }
-
-  private async registerRegularPricingSignup(
-    normalizedEmail: string,
-  ): Promise<JoinWaitlistResult> {
-    const registration =
-      await this.options.waitlistEntriesPort.registerRegularPricingSignup({
-        consentVersions: this.options.consentVersionsPort.current(),
-        normalizedEmail,
-        offer: this.options.waitlist.offer,
-      });
-
-    if (registration.status === "already_registered") {
-      return { status: "already_registered" };
+    if (registration.status === "already_confirmed") {
+      return { status };
     }
 
-    this.sendConfirmationWithoutBlocking({
-      normalizedEmail,
-      offer: this.options.waitlist.offer,
-      pricing: "regular",
+    const token = this.options.confirmationLinkTokenGeneratorPort.create();
+    const issue = await this.options.confirmationLinksPort.issue({
+      at: this.options.clockPort.now(),
+      entryId: registration.entryId,
+      tokenSha256: token.sha256,
     });
 
-    return {
-      status: "registered",
-    };
+    if (issue.status === "issued") {
+      this.sendConfirmationWithoutBlocking({
+        email: normalizedEmail,
+        link: issue.link,
+        rawToken: token.rawToken,
+      });
+    }
+
+    return { status };
   }
 
-  private sendConfirmationWithoutBlocking(command: {
-    normalizedEmail: string;
-    offer: WaitlistOffer;
-    pricing: WaitlistSignupPricing;
-  }): void {
-    void this.deliverConfirmation(command);
-  }
-
-  private async deliverConfirmation(command: {
-    normalizedEmail: string;
-    offer: WaitlistOffer;
-    pricing: WaitlistSignupPricing;
-  }): Promise<void> {
-    try {
-      const confirmation =
-        await this.options.waitlistConfirmationPort.sendConfirmation({
-          email: command.normalizedEmail,
-          offer: command.offer,
-          pricing: command.pricing,
-        });
-
-      if (confirmation.kind === "failed") {
-        this.options.waitlistIncidentsPort.confirmationDeliveryFailed();
-      }
-    } catch {
+  private sendConfirmationWithoutBlocking(
+    delivery: ConfirmationDelivery,
+  ): void {
+    void this.deliverConfirmation(delivery).catch(() => {
       this.options.waitlistIncidentsPort.confirmationDeliveryFailed();
+    });
+  }
+
+  private async deliverConfirmation(
+    delivery: ConfirmationDelivery,
+  ): Promise<void> {
+    if ((await this.sendConfirmation(delivery)) === "delivered") {
+      await this.options.confirmationLinksPort.replaceEarlierLinks(
+        delivery.link,
+      );
+
+      return;
     }
+
+    await this.options.confirmationLinksPort.markUndelivered(delivery.link);
+    this.options.waitlistIncidentsPort.confirmationDeliveryFailed();
+  }
+
+  private async sendConfirmation(
+    delivery: ConfirmationDelivery,
+  ): Promise<"delivered" | "failed"> {
+    try {
+      const result = await this.options.waitlistEmailsPort.sendConfirmation({
+        email: delivery.email,
+        linkId: delivery.link.id,
+        rawToken: delivery.rawToken,
+        reducedPricing: await this.reducedPricingOnOffer(),
+      });
+
+      return result === "rejected" ? "failed" : "delivered";
+    } catch {
+      return "failed";
+    }
+  }
+
+  private async reducedPricingOnOffer(): Promise<WaitlistReducedPricing> {
+    const { offer } = this.options.waitlist;
+    const reducedPricingSignupCount =
+      await this.options.waitlistEntriesPort.countReducedPricingSignups({
+        campaignSlug: offer.campaignSlug,
+      });
+
+    return this.options.waitlist.availability(reducedPricingSignupCount) ===
+      "available"
+      ? "offered"
+      : "not-offered";
   }
 }

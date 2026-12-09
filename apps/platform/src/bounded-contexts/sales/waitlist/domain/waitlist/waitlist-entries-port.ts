@@ -1,25 +1,35 @@
-import type { WaitlistConsentVersions, WaitlistOffer } from "./waitlist";
+import type {
+  WaitlistConsentVersions,
+  WaitlistOffer,
+  WaitlistSignupPricing,
+} from "./waitlist";
 
-export type ReducedPricingSignupResult =
-  | { status: "registered" }
-  | { status: "already_registered" }
-  | { status: "capacity_reached" };
+export type WaitlistRegistration = {
+  entryId: number;
+  status: "registered" | "already_unconfirmed" | "already_confirmed";
+};
 
-export type RegularPricingSignupResult =
-  { status: "registered" } | { status: "already_registered" };
+export type WaitlistEntryConfirmation =
+  | {
+      status: "confirmed";
+      email: string;
+      entryId: number;
+      pricing: WaitlistSignupPricing;
+    }
+  | { status: "already_confirmed"; pricing: WaitlistSignupPricing }
+  | { status: "invalid" };
 
 export interface WaitlistEntriesPort {
   countReducedPricingSignups(options: {
     campaignSlug: string;
   }): Promise<number>;
-  registerReducedPricingSignup(options: {
+  register(options: {
     consentVersions: WaitlistConsentVersions;
     normalizedEmail: string;
     offer: WaitlistOffer;
-  }): Promise<ReducedPricingSignupResult>;
-  registerRegularPricingSignup(options: {
-    consentVersions: WaitlistConsentVersions;
-    normalizedEmail: string;
-    offer: WaitlistOffer;
-  }): Promise<RegularPricingSignupResult>;
+  }): Promise<WaitlistRegistration>;
+  confirm(options: {
+    at: Date;
+    tokenSha256: string;
+  }): Promise<WaitlistEntryConfirmation>;
 }

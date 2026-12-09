@@ -26,6 +26,14 @@ export type WaitlistConsentVersions = {
 
 export type WaitlistSignupPricing = "reduced" | "regular";
 
+export type WaitlistConfirmedOutcome = "reserved" | "regular";
+
+export function confirmedOutcomeOf(
+  pricing: WaitlistSignupPricing,
+): WaitlistConfirmedOutcome {
+  return pricing === "reduced" ? "reserved" : "regular";
+}
+
 type WaitlistProps = {
   offer: WaitlistOffer;
 };

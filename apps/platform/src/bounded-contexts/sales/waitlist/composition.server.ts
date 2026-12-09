@@ -4,16 +4,22 @@ import type { PricingEligibilitySourceFacade } from "~/bounded-contexts/sales/wa
 import type { EmailAcceptancePort } from "~/bounded-contexts/sales/waitlist/domain/email-acceptance-port";
 import type { FeatureFlagsFacade } from "~/bounded-contexts/operations/public/feature-flags-facade";
 import {
+  ConfirmWaitlistEntryUseCase,
   GetWaitlistUseCase,
   JoinWaitlistUseCase,
+  ResolveConfirmationLinkUseCase,
   Waitlist,
+  type ClockPort,
+  type ConfirmationLinkTokenGeneratorPort,
+  type ConfirmationLinkTokenHasherPort,
 } from "~/bounded-contexts/sales/waitlist/domain/waitlist";
 import type { BotVerifierPort } from "~/shared/submission-checks/bot-detection/index.server";
 import type { ProductEmailPort } from "~/shared/email/index.server";
 
 import { WaitlistController } from "~/bounded-contexts/sales/waitlist/adapters/inbound/http/waitlist-controller.server";
 import { PostgresWaitlistRepository } from "~/bounded-contexts/sales/waitlist/adapters/outbound/persistence/postgres-waitlist-repository.server";
-import { createWaitlistConfirmationAdapter } from "~/bounded-contexts/sales/waitlist/adapters/outbound/email/create-waitlist-confirmation-adapter.server";
+import { PostgresConfirmationLinksRepository } from "~/bounded-contexts/sales/waitlist/adapters/outbound/persistence/postgres-confirmation-links-repository.server";
+import { createWaitlistEmailsAdapter } from "~/bounded-contexts/sales/waitlist/adapters/outbound/email/create-waitlist-emails-adapter.server";
 import type { WaitlistFeature } from "~/bounded-contexts/sales/waitlist/adapters/inbound/http/context.server";
 import type { LoggerPort } from "~/shared/logging/logger-port.server";
 import { WaitlistIncidentsAdapter } from "~/bounded-contexts/sales/waitlist/adapters/outbound/logging/waitlist-incidents-adapter.server";
@@ -26,14 +32,21 @@ type WaitlistComposition = {
 };
 
 type WaitlistFeatureHandles = {
+  appBasePath: string;
   botVerifierPort: BotVerifierPort;
+  clockPort: ClockPort;
   contactEmail: string;
   database: DatabaseClient;
   emailAcceptancePort: EmailAcceptancePort;
   featureFlagsFacade: FeatureFlagsFacade;
+  linkTokens: {
+    generator: ConfirmationLinkTokenGeneratorPort;
+    hasher: ConfirmationLinkTokenHasherPort;
+  };
   loggerPort: LoggerPort;
   privacyEmail: string;
   productEmailPort: ProductEmailPort;
+  publicAppUrl: string;
   waitlist: WaitlistConfig;
 };
 
@@ -49,14 +62,36 @@ export function composeWaitlistFeature(
       campaignSlug: handles.waitlist.WAITLIST_ACTIVE_CAMPAIGN_SLUG,
     },
   });
+  const { clockPort } = handles;
   const postgresWaitlistRepository = new PostgresWaitlistRepository(
     handles.database,
+  );
+  const confirmationLinksRepository = new PostgresConfirmationLinksRepository(
+    handles.database,
+  );
+  const waitlistEmailsAdapter = createWaitlistEmailsAdapter(
+    handles.productEmailPort,
+    {
+      appBasePath: handles.appBasePath,
+      clockPort,
+      contactEmail: handles.contactEmail,
+      privacyEmail: handles.privacyEmail,
+      publicAppUrl: handles.publicAppUrl,
+    },
   );
 
   return {
     feature: {
       waitlistController: new WaitlistController({
         botVerifierPort: handles.botVerifierPort,
+        confirmWaitlistEntryUseCase: new ConfirmWaitlistEntryUseCase({
+          clockPort,
+          confirmationLinkTokenHasherPort: handles.linkTokens.hasher,
+          waitlist,
+          waitlistEmailsPort: waitlistEmailsAdapter,
+          waitlistEntriesPort: postgresWaitlistRepository,
+          waitlistIncidentsPort: waitlistIncidentsAdapter,
+        }),
         getWaitlistUseCase: new GetWaitlistUseCase({
           waitlistIncidentsPort: waitlistIncidentsAdapter,
           waitlist,
@@ -66,18 +101,20 @@ export function composeWaitlistFeature(
           ),
         }),
         joinWaitlistUseCase: new JoinWaitlistUseCase({
-          waitlistConfirmationPort: createWaitlistConfirmationAdapter(
-            handles.productEmailPort,
-            {
-              contactEmail: handles.contactEmail,
-              privacyEmail: handles.privacyEmail,
-            },
-          ),
+          clockPort,
+          confirmationLinkTokenGeneratorPort: handles.linkTokens.generator,
+          confirmationLinksPort: confirmationLinksRepository,
           consentVersionsPort: new LegalConsentVersionsAdapter(),
           emailAcceptancePort: handles.emailAcceptancePort,
-          waitlistIncidentsPort: waitlistIncidentsAdapter,
           waitlist,
+          waitlistEmailsPort: waitlistEmailsAdapter,
           waitlistEntriesPort: postgresWaitlistRepository,
+          waitlistIncidentsPort: waitlistIncidentsAdapter,
+        }),
+        resolveConfirmationLinkUseCase: new ResolveConfirmationLinkUseCase({
+          clockPort,
+          confirmationLinkTokenHasherPort: handles.linkTokens.hasher,
+          confirmationLinksPort: confirmationLinksRepository,
         }),
       }),
     },

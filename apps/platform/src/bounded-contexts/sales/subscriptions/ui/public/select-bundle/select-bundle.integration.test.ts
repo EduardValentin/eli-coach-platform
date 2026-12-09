@@ -141,7 +141,7 @@ describe("select bundle page integration", () => {
 
   it("offers the reduced prices when the call's email holds a reduced waitlist allocation", async () => {
     // arrange
-    await journey.joinWaitlist(ANA.email);
+    await journey.joinWaitlistAndConfirm(ANA.email);
     const { token } = await journey.sendPaymentLinkAfterEndedCall();
 
     // act

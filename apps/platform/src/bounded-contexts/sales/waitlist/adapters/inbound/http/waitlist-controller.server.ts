@@ -11,27 +11,44 @@ import {
   resolveRequestRemoteIp,
 } from "~/shared/submission-checks/bot-detection/index.server";
 import type {
+  ConfirmWaitlistEntryUseCase,
   GetWaitlistUseCase,
   JoinWaitlistResult,
   JoinWaitlistUseCase,
+  ResolveConfirmationLinkUseCase,
 } from "~/bounded-contexts/sales/waitlist/domain/waitlist";
+import {
+  waitlistConfirmationErrorSchema,
+  waitlistConfirmationRequestSchema,
+  waitlistConfirmationResolutionSchema,
+  waitlistConfirmationSchema,
+} from "~/bounded-contexts/sales/waitlist/public/waitlist-confirmation";
 import { createHash } from "node:crypto";
 import {
   TURNSTILE_RESPONSE_FIELD,
   WAITLIST_TURNSTILE_ACTION,
 } from "~/shared/submission-checks/bot-detection";
-import { HttpJsonError } from "~/shared/http/index.server";
+import {
+  createBadRequestResponse,
+  HttpJsonError,
+  readJsonRequestBody,
+} from "~/shared/http/index.server";
 
 type JoinRequestValidationError = {
   issues: readonly { code: string }[];
 };
 
 const WAITLIST_ERROR_MESSAGE = "Unable to process waitlist signup.";
+const CONFIRMATION_ERROR_MESSAGE = "Unable to process the confirmation link.";
+const CONFIRMATION_REQUEST_MAX_BYTES = 1024;
+const UNCACHED_HEADERS = { "Cache-Control": "no-store" };
 
 type WaitlistControllerOptions = {
   botVerifierPort: BotVerifierPort;
+  confirmWaitlistEntryUseCase: ConfirmWaitlistEntryUseCase;
   getWaitlistUseCase: GetWaitlistUseCase;
   joinWaitlistUseCase: JoinWaitlistUseCase;
+  resolveConfirmationLinkUseCase: ResolveConfirmationLinkUseCase;
 };
 
 export class WaitlistController {
@@ -71,6 +88,72 @@ export class WaitlistController {
     return createJoinResponse({
       email: requestBody.data.email,
       result,
+    });
+  }
+
+  async resolveConfirmationLink(request: Request): Promise<Response> {
+    const token = await readConfirmationToken(request);
+
+    if (token === null) {
+      return createBadRequestResponse(
+        "The confirmation link could not be read.",
+      );
+    }
+
+    const resolution = await runConfirmationSafely(() =>
+      this.options.resolveConfirmationLinkUseCase.execute(token),
+    );
+
+    return Response.json(
+      waitlistConfirmationResolutionSchema.parse(resolution),
+      {
+        headers: UNCACHED_HEADERS,
+      },
+    );
+  }
+
+  async confirm(request: Request): Promise<Response> {
+    const token = await readConfirmationToken(request);
+
+    if (token === null) {
+      return createBadRequestResponse(
+        "The confirmation link could not be read.",
+      );
+    }
+
+    const confirmation = await runConfirmationSafely(() =>
+      this.options.confirmWaitlistEntryUseCase.execute(token),
+    );
+
+    return Response.json(waitlistConfirmationSchema.parse(confirmation), {
+      headers: UNCACHED_HEADERS,
+    });
+  }
+}
+
+async function readConfirmationToken(request: Request): Promise<string | null> {
+  const submission = waitlistConfirmationRequestSchema.safeParse(
+    await readJsonRequestBody(request, {
+      maxBytes: CONFIRMATION_REQUEST_MAX_BYTES,
+    }),
+  );
+
+  return submission.success ? submission.data.token : null;
+}
+
+async function runConfirmationSafely<T>(work: () => Promise<T>): Promise<T> {
+  try {
+    return await work();
+  } catch {
+    console.error("Waitlist confirmation link failed.", {
+      errorCategory: "waitlist_confirmation_link_failure",
+    });
+    throw new HttpJsonError({
+      body: waitlistConfirmationErrorSchema.parse({
+        error: { code: "server_error", message: CONFIRMATION_ERROR_MESSAGE },
+      }),
+      headers: UNCACHED_HEADERS,
+      status: 500,
     });
   }
 }

@@ -7,6 +7,8 @@ import { disabledPaymentResponse } from "./disabled-payment-routes.server";
 // Adding a sales route requires an explicit decision about its availability before paid launch.
 const openRoutes = [
   "api/waitlist",
+  "api/waitlist/confirmation/resolution",
+  "api/waitlist/confirmation",
   "api/store/catalog",
   "api/store/acquisitions",
   "api/store/downloads",

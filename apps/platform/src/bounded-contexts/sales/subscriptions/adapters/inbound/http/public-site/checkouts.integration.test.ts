@@ -133,7 +133,7 @@ describe("checkouts integration", () => {
 
   it("charges the reduced price when the call's email holds a reduced waitlist allocation", async () => {
     // arrange
-    await journey.joinWaitlist(ANA.email);
+    await journey.joinWaitlistAndConfirm(ANA.email);
     const { token } = await journey.sendPaymentLinkAfterEndedCall();
 
     // act

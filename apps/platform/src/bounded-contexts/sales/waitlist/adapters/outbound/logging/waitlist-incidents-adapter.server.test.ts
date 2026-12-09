@@ -30,6 +30,27 @@ describe("WaitlistIncidentsAdapter", () => {
     );
   });
 
+  it("logs waitlist outcome delivery failure without recipient data", () => {
+    // arrange
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => undefined);
+    const waitlistIncidentsAdapter = new WaitlistIncidentsAdapter(
+      new ConsoleLoggerAdapter(),
+    );
+
+    // act
+    waitlistIncidentsAdapter.outcomeDeliveryFailed();
+
+    // assert
+    expect(consoleError).toHaveBeenCalledWith(
+      "Waitlist outcome email failed.",
+      {
+        errorCategory: "waitlist_outcome_failure",
+      },
+    );
+  });
+
   it("logs a failed waitlist mode feature flag read", () => {
     // arrange
     const consoleError = vi

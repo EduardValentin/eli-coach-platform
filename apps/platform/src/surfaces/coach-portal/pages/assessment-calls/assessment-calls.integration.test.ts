@@ -95,7 +95,7 @@ describe("coach assessment calls page sales integration", () => {
 
   it("reads each visitor's pricing from her waitlist allocation", async () => {
     // arrange
-    await journey.joinWaitlist(ANA.email);
+    await journey.joinWaitlistAndConfirm(ANA.email);
     await journey.bookCall(ANA);
     await journey.bookEndedCall(BEA);
 
