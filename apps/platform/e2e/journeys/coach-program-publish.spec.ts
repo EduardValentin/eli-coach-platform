@@ -94,7 +94,7 @@ function dayMonthIn(instant: number, timeZone: string, daysLater = 0): string {
   }).format(new Date(Date.UTC(year, month - 1, day + daysLater)));
 }
 
-const WEEKDAY_KEYS = Object.keys(WEEKDAYS) as Weekday[];
+const WEEKDAY_ORDER = Object.keys(WEEKDAYS) as Weekday[];
 
 function weekdayIn(instant: number, timeZone: string): Weekday {
   return new Intl.DateTimeFormat("en-GB", { weekday: "short", timeZone })
@@ -108,8 +108,8 @@ function dayMonthOfPlanDayIn(
   planDay: { week: number; weekday: Weekday },
 ): string {
   const daysIntoWeek =
-    (WEEKDAY_KEYS.indexOf(planDay.weekday) -
-      WEEKDAY_KEYS.indexOf(weekdayIn(instant, timeZone)) +
+    (WEEKDAY_ORDER.indexOf(planDay.weekday) -
+      WEEKDAY_ORDER.indexOf(weekdayIn(instant, timeZone)) +
       DAYS_PER_WEEK) %
     DAYS_PER_WEEK;
 
