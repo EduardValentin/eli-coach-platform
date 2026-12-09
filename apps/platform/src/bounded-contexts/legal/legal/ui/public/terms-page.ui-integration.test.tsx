@@ -108,6 +108,63 @@ describe("TermsRoute UI integration", () => {
     expect((await axe(baseElement)).violations).toEqual([]);
   });
 
+  it("states the coaching plan rules in their own section", async () => {
+    // arrange
+    const waitlist = {
+      availability: "available",
+      reducedPricingPlaces: { remaining: 10, total: 10 },
+      enabled: true,
+      offer: activeOffer,
+    } as const;
+
+    // act
+    renderTermsRoute(waitlist);
+
+    // assert
+    const article = await screen.findByRole("article");
+    const heading = within(article).getByRole("heading", {
+      level: 2,
+      name: "Coaching plans: payment, withdrawal, cancellation and refunds",
+    });
+
+    expect(heading.closest("section")).toHaveAttribute(
+      "id",
+      "coaching-plans-payment-withdrawal-cancellation-and-refunds",
+    );
+    expect(
+      within(article).getByText(
+        "Coaching is sold as a 1-month, 3-month or 6-month plan.",
+        { exact: false },
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(article).getByText(`Version ${terms.version}`),
+    ).toBeInTheDocument();
+    expect(terms.version).toBe("1.0");
+  });
+
+  it("describes the waitlist as unconfirmed until the email is confirmed", async () => {
+    // arrange
+    const waitlist = {
+      availability: "available",
+      reducedPricingPlaces: { remaining: 10, total: 10 },
+      enabled: true,
+      offer: activeOffer,
+    } as const;
+
+    // act
+    renderTermsRoute(waitlist);
+
+    // assert
+    const article = await screen.findByRole("article");
+    const section = article.querySelector<HTMLElement>("#coaching-waitlist");
+
+    expect(section).not.toBeNull();
+    expect(section).not.toHaveTextContent("qualitative, delayed");
+    expect(section).toHaveTextContent("unconfirmed");
+    expect(section).toHaveTextContent("confirmation link");
+  });
+
   it("keeps Terms visible when availability is unavailable", async () => {
     // arrange
     const waitlist = {

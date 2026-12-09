@@ -8,7 +8,7 @@ export const meta: MetaFunction = () => [
   {
     name: "description",
     content:
-      "Terms governing the Evoa Fitness website, waitlist, services, and free or paid digital Store products.",
+      "Terms governing the Evoa Fitness website, waitlist, coaching plans, services, and free or paid digital Store products.",
   },
 ];
 
