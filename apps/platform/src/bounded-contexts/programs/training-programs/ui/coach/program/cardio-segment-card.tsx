@@ -20,7 +20,6 @@ import {
   type LibraryTarget,
   type RoundsItem,
   type RoundsSegment,
-  type SegmentKind,
   type SteadySegment,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import { ExerciseNameButton } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/exercise-name-button";

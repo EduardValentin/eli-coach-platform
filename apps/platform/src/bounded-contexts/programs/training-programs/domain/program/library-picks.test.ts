@@ -8,12 +8,7 @@ import {
 
 import type { LibraryExercise } from "./library-exercise";
 import { LibraryPicks } from "./library-picks";
-import type {
-  Block,
-  CardioSegment,
-  CardioSession,
-  Session,
-} from "./program-content";
+import type { Block, CardioSegment, Session } from "./program-content";
 import { ProgramSuggestions } from "./program-suggestions";
 import { SessionEditing } from "./session-editing";
 

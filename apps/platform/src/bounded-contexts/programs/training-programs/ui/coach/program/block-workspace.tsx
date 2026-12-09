@@ -18,7 +18,6 @@ import {
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
 import { BlockHeader } from "./block-header";
-import { newBuilderId } from "./builder-editing";
 import {
   CollapsedCardioSessionCard,
   OpenCardioSessionCard,

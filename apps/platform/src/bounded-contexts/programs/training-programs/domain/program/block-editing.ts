@@ -5,7 +5,6 @@ import {
   type Block,
   type CalendarEntry,
   type CardioSession,
-  type Session,
 } from "./program-content";
 import { RowDefaults, type BlockTypeChangeContext } from "./row-defaults";
 import { SplitTemplate } from "./split-template";

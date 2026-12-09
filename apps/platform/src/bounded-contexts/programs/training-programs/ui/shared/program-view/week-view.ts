@@ -10,7 +10,6 @@ import {
   type CalendarDay,
   type CardioSession,
   type PlannedTraining,
-  type Session,
   type WeekContext,
   type WeekSession,
   type Weekday,
