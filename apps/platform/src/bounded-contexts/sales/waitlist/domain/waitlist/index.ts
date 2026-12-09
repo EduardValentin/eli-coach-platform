@@ -1,6 +1,7 @@
 export { type ClockPort } from "./clock-port";
 export { ConfirmWaitlistEntryUseCase } from "./confirm-waitlist-entry-use-case";
 export {
+  CONFIRMATION_LINK_VALIDITY_DAYS,
   ConfirmationLink,
   type ConfirmationLinkState,
 } from "./confirmation-link";
