@@ -802,3 +802,23 @@ describe("ProgramProgression warm-up weights", () => {
     ]);
   });
 });
+
+describe("ProgramProgression isCalibrationWeek", () => {
+  it.each([
+    [true, 1, true],
+    [true, 2, false],
+    [false, 1, false],
+  ])(
+    "reads a block with calibration %s at week %s as %s",
+    (calibrationWeek, week, expected) => {
+      // arrange
+      const block = { calibrationWeek };
+
+      // act
+      const isCalibration = ProgramProgression.isCalibrationWeek(block, week);
+
+      // assert
+      expect(isCalibration).toBe(expected);
+    },
+  );
+});

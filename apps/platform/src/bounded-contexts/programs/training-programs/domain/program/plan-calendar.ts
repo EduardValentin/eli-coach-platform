@@ -2,7 +2,9 @@ import { CalendarDay } from "./calendar-day";
 import { WEEKDAYS, type Weekday } from "./vocabulary";
 
 const DAYS_PER_WEEK = 7;
-const FORM_INTERVAL_DAYS = 14;
+/** A form covers the two weeks before it, as form days fall every 14 days. */
+const FORM_INTERVAL_WEEKS = 2;
+const FORM_INTERVAL_DAYS = FORM_INTERVAL_WEEKS * DAYS_PER_WEEK;
 const DEFAULT_FORM_WEEKDAY: Weekday = "mon";
 
 type PlanPosition =
@@ -33,6 +35,13 @@ type PlanWeek = {
 };
 
 export class PlanCalendar {
+  static weeksCoveredByFormIn(weekOfPlan: number): number[] {
+    return Array.from(
+      { length: FORM_INTERVAL_WEEKS },
+      (_, offset) => weekOfPlan - FORM_INTERVAL_WEEKS + offset,
+    ).filter((week) => week >= 1);
+  }
+
   private constructor(
     private readonly dayOne: CalendarDay,
     private readonly blockWeeks: readonly number[],

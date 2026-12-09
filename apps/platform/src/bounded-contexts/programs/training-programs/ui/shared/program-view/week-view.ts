@@ -139,7 +139,7 @@ export function weekViewAt(
     blockIndex: week.blockIndex,
     weekOfBlock: week.weekOfBlock,
     blockStart: calendar.blockSpan(week.blockIndex).firstDay,
-    calibration: block.calibrationWeek && week.weekOfBlock === 1,
+    calibration: ProgramProgression.isCalibrationWeek(block, week.weekOfBlock),
     isWritten: BlockFilling.isWritten(block),
     days: Array.from({ length: DAYS_PER_WEEK }, (_, offset) => {
       const date = week.firstDay.addDays(offset);

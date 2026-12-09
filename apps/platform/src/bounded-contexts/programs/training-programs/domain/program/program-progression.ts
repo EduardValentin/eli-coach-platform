@@ -185,7 +185,7 @@ export class ProgramProgression {
     return weightKg === undefined ? {} : { weightKg };
   }
 
-  private static isCalibrationWeek(
+  static isCalibrationWeek(
     block: Pick<Block, "calibrationWeek">,
     week: number,
   ): boolean {
