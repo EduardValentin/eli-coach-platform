@@ -8,6 +8,7 @@ export {
   BlockWeeks,
   CalendarDay,
   CardioEditing,
+  CardioEffort,
   CardioPresets,
   CoolDownEditing,
   DAILY_STEP_TARGETS,

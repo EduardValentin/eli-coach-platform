@@ -4,6 +4,7 @@ export { BlockFilling } from "./block-filling";
 export { BlockLoss, type LossChange } from "./block-loss";
 export { BlockWeeks } from "./block-weeks";
 export { CardioEditing, type SegmentKind } from "./cardio-editing";
+export { CardioEffort } from "./cardio-effort";
 export { CardioPresets, type CardioPresetKind } from "./cardio-presets";
 export { CalendarDay } from "./calendar-day";
 export { type CheckInWeekdayPort } from "./check-in-weekday-port";
@@ -69,7 +70,6 @@ export {
   MAX_SUBSTITUTIONS,
   SINGLE_UNIT_SLOTS,
   type Block,
-  type CardioIntensity,
   type CardioSegment,
   type CardioSession,
   type RoundsItem,
@@ -154,6 +154,7 @@ export {
 export {
   BLOCK_TYPE_LABELS,
   BLOCK_TYPES,
+  CARDIO_INTENSITIES,
   CLIENT_LEVELS,
   DAILY_STEP_TARGETS,
   LAST_SET_TECHNIQUE_LABELS,
@@ -170,6 +171,7 @@ export {
   WEEKDAYS,
   weekdayAbbreviation,
   type BlockType,
+  type CardioIntensity,
   type ClientLevel,
   type LastSetTechnique,
   type ProgramLanguage,

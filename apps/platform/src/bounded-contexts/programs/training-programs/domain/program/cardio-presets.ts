@@ -1,11 +1,10 @@
 import type { LibraryExercise } from "./library-exercise";
 import type {
-  CardioIntensity,
   CardioSegment,
   CardioSession,
   RoundsItem,
 } from "./program-content";
-import type { BlockType } from "./vocabulary";
+import type { BlockType, CardioIntensity } from "./vocabulary";
 
 export type CardioPresetKind = "liss" | "moderate" | "hiit" | "finisher";
 

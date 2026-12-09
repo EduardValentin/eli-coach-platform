@@ -125,6 +125,7 @@ describe("programDraftSaveRequestSchema", () => {
 
   it.each([
     ["of an unknown kind", { ...STEADY, kind: "tabata" }],
+    ["with an intensity outside the three", { ...STEADY, intensity: "max" }],
     ["of rounds lacking its rounds", { ...ROUNDS, rounds: undefined }],
     ["that is steady and carries items", { ...STEADY, items: [] }],
     [

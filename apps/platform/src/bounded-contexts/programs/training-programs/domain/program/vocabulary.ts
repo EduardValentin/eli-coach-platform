@@ -88,3 +88,6 @@ export const ROW_FIELDS = [
   "cues",
 ] as const;
 export type RowField = (typeof ROW_FIELDS)[number];
+
+export const CARDIO_INTENSITIES = ["easy", "moderate", "hard"] as const;
+export type CardioIntensity = (typeof CARDIO_INTENSITIES)[number];
