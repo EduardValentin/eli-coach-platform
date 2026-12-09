@@ -85,6 +85,7 @@ type SeededClients = {
   intervalsClientId: string;
   noCardioClientId: string;
   warningsClientId: string;
+  endedCoachingClientId: string;
 };
 
 type ParityUrls = { real: string; prototype: string };
@@ -116,6 +117,11 @@ const DELETE_COACH_EXERCISE_USAGES = `
   )
 `;
 const DELETE_COACH_EXERCISES = `delete from app.exercises where ${OWNED_BY_COACH}`;
+const END_COACHING = `
+  update app.coaching_subscriptions
+  set status = 'ended', cancelled_at = now(), access_ends_at = now()
+  where client_id = $1
+`;
 const DRAFT_UPDATED_AT = `
   select version.updated_at as "updatedAt"
   from app.program_versions version
@@ -591,6 +597,14 @@ class ParityClients {
     return client.clientId;
   }
 
+  async endCoaching(clientId: string): Promise<void> {
+    const { rowCount } = await this.pool.query(END_COACHING, [clientId]);
+
+    if (rowCount !== 1) {
+      throw new SetupFailure(`Client ${clientId} has no subscription to end.`);
+    }
+  }
+
   async draftUpdatedAt(clientId: string): Promise<string> {
     const { rows } = await this.pool.query<{ updatedAt: Date }>(
       DRAFT_UPDATED_AT,
@@ -726,7 +740,10 @@ async function seed(
     await session.createProgramFromPrefilledSetup(intervalsClientId);
     const warningsClientId = await clients.provisionApprovedDemoClient();
     await session.createProgramFromPrefilledSetup(warningsClientId);
-    log("created the four clients' programs from the prefilled setup");
+    const endedCoachingClientId = await clients.provisionApprovedDemoClient();
+    await session.createProgramFromPrefilledSetup(endedCoachingClientId);
+    await clients.endCoaching(endedCoachingClientId);
+    log("created the five clients' programs from the prefilled setup");
     await saveSeedDraft(
       session,
       { clients, clientId: warningsClientId },
@@ -756,6 +773,7 @@ async function seed(
       intervalsClientId,
       noCardioClientId,
       warningsClientId,
+      endedCoachingClientId,
     };
   } finally {
     await browser.close();
