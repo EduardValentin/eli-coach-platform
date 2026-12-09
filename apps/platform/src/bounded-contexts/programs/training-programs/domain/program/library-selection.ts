@@ -1,9 +1,10 @@
-import type {
-  Equipment,
-  ExerciseTag,
-  LibraryExercise,
-  MovementPattern,
-  Muscle,
+import {
+  CONDITIONING_TAG,
+  type Equipment,
+  type ExerciseTag,
+  type LibraryExercise,
+  type MovementPattern,
+  type Muscle,
 } from "./library-exercise";
 import type { LibraryTarget } from "./library-target";
 import type { Block } from "./program-content";
@@ -51,7 +52,7 @@ const CLEARED: LibrarySelectionFields = {
 
 const WARM_UP_OFFER: LibraryOffer = {
   type: "mobility",
-  alsoTagged: "Conditioning",
+  alsoTagged: CONDITIONING_TAG,
   patterns: [],
 };
 const COOL_DOWN_OFFER: LibraryOffer = { type: "stretching", patterns: [] };
@@ -59,7 +60,7 @@ const SLOT_OFFER: LibraryOffer = { type: "resistance", patterns: [] };
 const CARDIO_OFFER: LibraryOffer = { type: "cardio", patterns: [] };
 const INTERVALS_OFFER: LibraryOffer = {
   type: "cardio",
-  alsoTagged: "Conditioning",
+  alsoTagged: CONDITIONING_TAG,
   patterns: [],
 };
 

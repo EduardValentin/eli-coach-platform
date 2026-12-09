@@ -80,7 +80,7 @@ describe("CardioEditing", () => {
       };
 
       // act
-      const next = editingOver().applyPreset(start, "hiit");
+      const next = editingOver().applyPreset(start, "intervals");
 
       // assert
       expect(next.id).toBe("c");

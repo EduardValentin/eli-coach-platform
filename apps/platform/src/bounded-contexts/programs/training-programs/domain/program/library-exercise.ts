@@ -89,6 +89,7 @@ export const EXERCISE_TAGS = [
   "Conditioning",
 ] as const;
 export type ExerciseTag = (typeof EXERCISE_TAGS)[number];
+export const CONDITIONING_TAG: ExerciseTag = "Conditioning";
 
 export type LibraryExercise = {
   id: string;

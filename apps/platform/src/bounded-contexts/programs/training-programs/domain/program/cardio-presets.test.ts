@@ -198,7 +198,7 @@ describe("CardioPresets", () => {
       ]);
 
       // act
-      const session = presets.sessionFor("hiit");
+      const session = presets.sessionFor("intervals");
 
       // assert
       expect(session.name).toBe("Intervals");
@@ -238,7 +238,7 @@ describe("CardioPresets", () => {
       ]);
 
       // act
-      const session = presets.sessionFor("hiit");
+      const session = presets.sessionFor("intervals");
 
       // assert
       expect(session.segments[1]).toMatchObject({ kind: "rounds", items: [] });
@@ -304,7 +304,7 @@ describe("CardioPresets", () => {
       ]);
 
       // act
-      const session = presets.sessionFor("liss");
+      const session = presets.sessionFor("easy");
 
       // assert
       expect(session.segments[0]).toMatchObject({ exerciseId: "bike" });
@@ -315,8 +315,8 @@ describe("CardioPresets", () => {
       const presets = presetsOver([BIKE]);
 
       // act
-      const first = presets.sessionFor("hiit");
-      const second = presets.sessionFor("hiit");
+      const first = presets.sessionFor("intervals");
+      const second = presets.sessionFor("intervals");
 
       // assert
       expect(first.id).not.toBe(second.id);

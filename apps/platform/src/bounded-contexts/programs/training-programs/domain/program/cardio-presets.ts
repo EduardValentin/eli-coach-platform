@@ -1,47 +1,93 @@
-import type { LibraryExercise } from "./library-exercise";
+import { CONDITIONING_TAG, type LibraryExercise } from "./library-exercise";
 import type {
-  CardioSegment,
   CardioSession,
   RoundsItem,
+  RoundsSegment,
+  SteadySegment,
 } from "./program-content";
 import type { BlockType, CardioIntensity } from "./vocabulary";
 
-export type CardioPresetKind = "liss" | "moderate" | "hiit" | "finisher";
+const CARDIO_PRESET_KINDS = [
+  "easy",
+  "moderate",
+  "intervals",
+  "finisher",
+] as const;
+export type CardioPresetKind = (typeof CARDIO_PRESET_KINDS)[number];
+
+type RoundsChanges = Partial<
+  Pick<RoundsSegment, "easySeconds" | "restBetweenRoundsSeconds" | "rounds">
+>;
+
+type ExercisePick =
+  | { from: "first-cardio-or-conditioning" }
+  | { from: "conditioning"; most: number };
+
+type PresetSegment =
+  | { kind: "steady"; minutes: number; intensity: CardioIntensity }
+  | { kind: "rounds"; exercises: ExercisePick; changes: RoundsChanges };
+
+const PRESETS: Record<
+  CardioPresetKind,
+  { name: string; segments: PresetSegment[] }
+> = {
+  easy: {
+    name: "Easy cardio",
+    segments: [{ kind: "steady", minutes: 30, intensity: "easy" }],
+  },
+  moderate: {
+    name: "Moderate cardio",
+    segments: [{ kind: "steady", minutes: 25, intensity: "moderate" }],
+  },
+  intervals: {
+    name: "Intervals",
+    segments: [
+      { kind: "steady", minutes: 5, intensity: "easy" },
+      {
+        kind: "rounds",
+        exercises: { from: "first-cardio-or-conditioning" },
+        changes: { easySeconds: 90, restBetweenRoundsSeconds: 0, rounds: 8 },
+      },
+      { kind: "steady", minutes: 5, intensity: "easy" },
+    ],
+  },
+  finisher: {
+    name: "Finisher",
+    segments: [
+      {
+        kind: "rounds",
+        exercises: { from: "conditioning", most: 3 },
+        changes: {},
+      },
+    ],
+  },
+};
 
 const STEADY_NAME_PATTERN = /walk|bike|cycling|ellip/i;
-const PRESET_WORK_SECONDS = 30;
-const FINISHER_EXERCISES = 3;
-
-const NAMES: Record<CardioPresetKind, string> = {
-  liss: "Easy cardio",
-  moderate: "Moderate cardio",
-  hiit: "Intervals",
-  finisher: "Finisher",
-};
+const NEW_STEADY_MINUTES = 10;
+const NEW_TIMED_ITEM_SECONDS = 30;
+const NEW_REPS_ITEM_REPS = 12;
+const NEW_ROUNDS_REST_SECONDS = 60;
+const NEW_ROUNDS = 3;
 
 type CardioPresetsOptions = {
   libraryExercises: readonly LibraryExercise[];
   newId: () => string;
 };
 
-/** The four cardio presets, each a new cardio session built from her library. */
+/** The four cardio presets, each a new cardio session built from her library, and the new segments and items the cardio editor starts from. */
 export class CardioPresets {
-  static readonly KINDS: readonly CardioPresetKind[] = [
-    "liss",
-    "moderate",
-    "hiit",
-    "finisher",
-  ];
+  static readonly KINDS: readonly CardioPresetKind[] = CARDIO_PRESET_KINDS;
 
   static nameOf(kind: CardioPresetKind): string {
-    return NAMES[kind];
+    return PRESETS[kind].name;
   }
 
   constructor(private readonly options: CardioPresetsOptions) {}
 
   defaultsFor(type: BlockType): CardioSession[] {
-    if (type === "deload") return [this.sessionFor("liss")];
-    const easy = [this.sessionFor("liss"), this.sessionFor("liss")];
+    if (type === "deload") return [this.sessionFor("easy")];
+    const easy = [this.sessionFor("easy"), this.sessionFor("easy")];
 
     return type === "foundation"
       ? easy
@@ -55,7 +101,9 @@ export class CardioPresets {
       id,
       originId: id,
       name: CardioPresets.nameOf(kind),
-      segments: this.segmentsFor(kind),
+      segments: PRESETS[kind].segments.map((segment) =>
+        this.segmentFor(segment),
+      ),
     };
   }
 
@@ -71,65 +119,77 @@ export class CardioPresets {
     return picked?.id ?? "";
   }
 
-  private segmentsFor(kind: CardioPresetKind): CardioSegment[] {
-    if (kind === "finisher") return [this.finisherRounds()];
-    if (kind === "liss") return [this.steady(30, "easy")];
-    if (kind === "moderate") return [this.steady(25, "moderate")];
-
-    return [
-      this.steady(5, "easy"),
-      this.intervalRounds(),
-      this.steady(5, "easy"),
-    ];
-  }
-
-  private steady(minutes: number, intensity: CardioIntensity): CardioSegment {
+  newSteadySegment(exerciseId: string): SteadySegment {
     return {
       id: this.options.newId(),
       kind: "steady",
-      exerciseId: this.defaultSteadyExerciseId(),
-      minutes,
-      intensity,
+      exerciseId,
+      minutes: NEW_STEADY_MINUTES,
+      intensity: "moderate",
     };
   }
 
-  private intervalRounds(): CardioSegment {
-    const exercise = this.activeExercises().find(
-      (other) => other.type === "cardio" || other.tags.includes("Conditioning"),
+  newRoundsSegment(): RoundsSegment {
+    return {
+      id: this.options.newId(),
+      kind: "rounds",
+      items: [],
+      easySeconds: 0,
+      restBetweenRoundsSeconds: NEW_ROUNDS_REST_SECONDS,
+      rounds: NEW_ROUNDS,
+      intensity: "hard",
+    };
+  }
+
+  newRoundsItem(exerciseId: string): RoundsItem {
+    const exercise = this.options.libraryExercises.find(
+      (other) => other.id === exerciseId,
     );
 
+    return exercise?.unit === "time"
+      ? this.timedItem(exerciseId)
+      : { id: this.options.newId(), exerciseId, reps: NEW_REPS_ITEM_REPS };
+  }
+
+  private segmentFor(segment: PresetSegment): SteadySegment | RoundsSegment {
+    if (segment.kind === "steady") {
+      return {
+        ...this.newSteadySegment(this.defaultSteadyExerciseId()),
+        minutes: segment.minutes,
+        intensity: segment.intensity,
+      };
+    }
+    const rounds = this.newRoundsSegment();
+
     return {
-      id: this.options.newId(),
-      kind: "rounds",
-      items: exercise ? [this.timedItem(exercise.id)] : [],
-      easySeconds: 90,
-      restBetweenRoundsSeconds: 0,
-      rounds: 8,
-      intensity: "hard",
+      ...rounds,
+      ...segment.changes,
+      items: this.exercisesFor(segment.exercises).map((exercise) =>
+        this.timedItem(exercise.id),
+      ),
     };
   }
 
-  private finisherRounds(): CardioSegment {
-    const conditioning = this.activeExercises()
-      .filter((exercise) => exercise.tags.includes("Conditioning"))
-      .slice(0, FINISHER_EXERCISES);
+  private exercisesFor(pick: ExercisePick): LibraryExercise[] {
+    const active = this.activeExercises();
+    if (pick.from === "conditioning") {
+      return active
+        .filter((exercise) => exercise.tags.includes(CONDITIONING_TAG))
+        .slice(0, pick.most);
+    }
+    const first = active.find(
+      (exercise) =>
+        exercise.type === "cardio" || exercise.tags.includes(CONDITIONING_TAG),
+    );
 
-    return {
-      id: this.options.newId(),
-      kind: "rounds",
-      items: conditioning.map((exercise) => this.timedItem(exercise.id)),
-      easySeconds: 0,
-      restBetweenRoundsSeconds: 60,
-      rounds: 3,
-      intensity: "hard",
-    };
+    return first ? [first] : [];
   }
 
   private timedItem(exerciseId: string): RoundsItem {
     return {
       id: this.options.newId(),
       exerciseId,
-      workSeconds: PRESET_WORK_SECONDS,
+      workSeconds: NEW_TIMED_ITEM_SECONDS,
     };
   }
 
