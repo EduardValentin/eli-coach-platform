@@ -340,6 +340,9 @@
   /* From this section width the nutrition section sets its heading, plate and list in two columns. A container query needs the literal width. */
   --container-public-nutrition-columns: 62rem;
 
+  /* From this viewport width the cycle wheel's readout has room for the larger phase name and unwrapped lines. */
+  --breakpoint-public-cycle-readout: 390px;
+
   --size-control-xs: var(--size-control-xs);
   --size-control-sm: var(--size-control-sm);
   --size-control-md: var(--size-control-md);

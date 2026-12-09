@@ -186,7 +186,7 @@ export function PublicCycleNutrition() {
                     animate={{ opacity: 1, scale: 1 }}
                     data-parity="cycle-phase-name"
                     className={cn(
-                      "mb-1.5 font-heading text-2xl leading-tight font-medium motion-reduce:transform-none min-[390px]:text-3xl md:mb-3 md:text-public-cycle-phase md:leading-normal",
+                      "mb-1.5 font-heading text-2xl leading-tight font-medium motion-reduce:transform-none public-cycle-readout:text-3xl md:mb-3 md:text-public-cycle-phase md:leading-normal",
                       viewState.phase.tokenClassName.text,
                     )}
                     initial={
@@ -199,9 +199,9 @@ export function PublicCycleNutrition() {
                   </motion.h3>
                   <motion.div
                     animate={{ opacity: 1 }}
-                    className="ui-public-cycle-nutrition-cue leading-snug font-medium text-copy-muted"
+                    className="ui-public-cycle-nutrition-phase-lines max-w-36 public-cycle-readout:max-w-none md:max-w-55 leading-snug font-medium text-copy-muted"
                     initial={prefersReducedMotion ? false : { opacity: 0 }}
-                    key={`${viewState.phase.id}-cue`}
+                    key={`${viewState.phase.id}-lines`}
                     transition={transition}
                   >
                     <p data-parity="cycle-food-line">

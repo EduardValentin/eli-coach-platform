@@ -31,6 +31,7 @@ export function PublicAbout(props: PublicAboutProps) {
       id="about"
     >
       <div className="flex max-w-full flex-1 flex-col items-center text-center lg:items-start lg:text-left">
+        {/* --d is the disc's diameter. The figure is 1.2 of it tall so the head stands free above the disc; the cutout is drawn at 1.72 of it and nudged left so its shoulders fill the disc. */}
         <motion.figure
           className="group relative mb-8 h-[calc(var(--d)*1.2)] w-(--d) max-w-full [--d:13rem] md:[--d:16rem]"
           data-parity="about-portrait"
