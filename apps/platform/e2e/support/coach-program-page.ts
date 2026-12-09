@@ -1,5 +1,7 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
+import { programPagePath } from "~/bounded-contexts/programs/training-programs/public/paths";
+
 import { clickUntil, escapedPattern } from "./locator-text";
 
 export type PublishedPlanReading = {
@@ -8,13 +10,7 @@ export type PublishedPlanReading = {
   ends: string | RegExp;
 };
 
-export type ShownDay = {
-  weekday: string;
-  session: string;
-  date?: RegExp;
-};
-
-const WEEKDAY_NAMES: Record<string, string> = {
+export const WEEKDAYS = {
   mon: "Monday",
   tue: "Tuesday",
   wed: "Wednesday",
@@ -22,6 +18,14 @@ const WEEKDAY_NAMES: Record<string, string> = {
   fri: "Friday",
   sat: "Saturday",
   sun: "Sunday",
+} as const;
+
+export type Weekday = keyof typeof WEEKDAYS;
+
+export type ShownDay = {
+  weekday: Weekday;
+  session: string;
+  date?: RegExp;
 };
 
 export class CoachProgramPage {
@@ -130,22 +134,16 @@ export class CoachProgramPage {
     );
   }
 
-  async chooseLastTrainingDay(): Promise<ShownDay> {
-    const tab = this.page.getByRole("tab", { disabled: false }).last();
-    const spoken = /- tab "([^"]+)"/.exec(await tab.ariaSnapshot())?.[1] ?? "";
-    const [, weekdayName, , session] =
-      /^(\w+) (\d+ \w+), ([^,]+)/.exec(spoken) ?? [];
-    const weekday = Object.entries(WEEKDAY_NAMES).find(
-      ([, name]) => name === weekdayName,
-    )?.[0];
-    if (!weekday || !session) {
-      throw new Error(`No training day could be read from "${spoken}"`);
-    }
+  async chooseDay(day: ShownDay): Promise<void> {
+    const tab = this.page.getByRole("tab", {
+      name: new RegExp(
+        `^${WEEKDAYS[day.weekday]} \\d+ \\w+, ${escapedPattern(day.session)}`,
+      ),
+    });
+
     await clickUntil(tab, (within) =>
       expect(tab).toHaveAttribute("aria-selected", "true", within),
     );
-
-    return { weekday, session };
   }
 
   async expectDayShown(day: ShownDay): Promise<void> {
@@ -155,7 +153,7 @@ export class CoachProgramPage {
       this.page.getByRole("tab", { selected: true }),
     ).toHaveAccessibleName(
       new RegExp(
-        `^${WEEKDAY_NAMES[day.weekday]} (?:${date}), ${escapedPattern(day.session)}`,
+        `^${WEEKDAYS[day.weekday]} (?:${date}), ${escapedPattern(day.session)}`,
       ),
     );
     await expect(
@@ -163,9 +161,9 @@ export class CoachProgramPage {
     ).toBeVisible();
   }
 
-  async openDay(weekday: string): Promise<void> {
+  async openDay(weekday: Weekday): Promise<void> {
     const tab = this.page.getByRole("tab", {
-      name: new RegExp(`^${weekday} `),
+      name: new RegExp(`^${WEEKDAYS[weekday]} `),
     });
 
     await clickUntil(tab, (within) =>
@@ -261,6 +259,11 @@ export class CoachProgramPage {
         within,
       ),
     );
+  }
+
+  async open(clientId: string): Promise<void> {
+    await this.page.goto(programPagePath(clientId));
+    await this.expectOpenFor(clientId);
   }
 
   async expectOpenFor(clientId: string): Promise<void> {

@@ -7,6 +7,8 @@ import {
   escapedPattern,
   HYDRATION_RETRY_TIMEOUT_MS,
 } from "./locator-text";
+import { LibraryPanel } from "./library-panel";
+import { dragBetween } from "./pointer-drag";
 
 export type PlanRow = { type: string; weeks: string };
 
@@ -18,7 +20,11 @@ const SAVE_REQUEST = /\/api\/coach\/clients\/[^/]+\/program\/draft$/;
 export type PublishLabel = "Publish" | "Publish anyway";
 
 export class ProgramBuilderPage {
-  constructor(private readonly page: Page) {}
+  private readonly libraryPanel: LibraryPanel;
+
+  constructor(private readonly page: Page) {
+    this.libraryPanel = new LibraryPanel(page);
+  }
 
   private get sectionList(): Locator {
     return this.page.getByRole("navigation", { name: "Program sections" });
@@ -979,28 +985,41 @@ export class ProgramBuilderPage {
       .locator(":scope > li");
   }
 
-  get segmentsHeading(): Locator {
+  private get segmentsHeading(): Locator {
     return this.page.getByRole("heading", { name: "Segments", exact: true });
   }
 
-  segmentCard(position: number): Locator {
+  private segmentCard(position: number): Locator {
     return this.segments.nth(position - 1).getByRole("article");
+  }
+
+  private segmentHandle(position: number): Locator {
+    return this.segmentCard(position)
+      .locator("span[aria-hidden='true']:has(svg)")
+      .first();
+  }
+
+  async dragFromLibraryOntoSegment(
+    exercise: string,
+    position: number,
+  ): Promise<void> {
+    await this.libraryPanel.dragOnto(exercise, this.segmentCard(position));
+  }
+
+  async dragFromLibraryOntoSegments(exercise: string): Promise<void> {
+    await this.libraryPanel.dragOnto(exercise, this.segmentsHeading);
   }
 
   async openCardioDay(weekday: string): Promise<void> {
     const face = this.dayCard(weekday).getByRole("button", {
       name: /^(?!.* options$)/,
     });
-    const segments = this.page.getByRole("heading", {
-      name: "Segments",
-      exact: true,
-    });
 
     await actUntil(
       async () => {
-        if (!(await segments.isVisible())) await face.click();
+        if (!(await this.segmentsHeading.isVisible())) await face.click();
       },
-      (within) => expect(segments).toBeVisible(within),
+      (within) => expect(this.segmentsHeading).toBeVisible(within),
     );
   }
 
@@ -1074,23 +1093,16 @@ export class ProgramBuilderPage {
   }
 
   async dragSegmentBefore(position: number, target: number): Promise<void> {
-    const handle = this.segmentCard(position)
-      .locator("span[aria-hidden='true']:has(svg)")
-      .first();
-    const destination = this.segmentCard(target);
-    const from = await handle.boundingBox();
-    const to = await destination.boundingBox();
+    const from = await this.segmentHandle(position).boundingBox();
+    const to = await this.segmentCard(target).boundingBox();
     if (!from || !to) throw new Error("The segments are not on screen.");
     const x = from.x + from.width / 2;
-    const startY = from.y + from.height / 2;
-    const endY = to.y + to.height / 2;
 
-    await this.page.mouse.move(x, startY);
-    await this.page.mouse.down();
-    for (let step = 1; step <= 10; step += 1) {
-      await this.page.mouse.move(x, startY + ((endY - startY) * step) / 10);
-    }
-    await this.page.mouse.up();
+    await dragBetween(
+      this.page,
+      { x, y: from.y + from.height / 2 },
+      { x, y: to.y + to.height / 2 },
+    );
   }
 
   async openPublishDialog(): Promise<void> {
@@ -1112,17 +1124,29 @@ export class ProgramBuilderPage {
     ).toContainText([...rows]);
   }
 
-  async expectDraftCount(name: string): Promise<void> {
-    await expect(
-      this.page.getByRole("button", { name, exact: true }),
-    ).toBeVisible();
+  private draftCountButton(label: string): Locator {
+    return this.page.getByRole("button", { name: label, exact: true });
   }
 
-  async openDraftReview(count: string): Promise<void> {
-    await clickUntil(
-      this.page.getByRole("button", { name: count, exact: true }),
-      (within) => expect(this.draftReview).toBeVisible(within),
+  async expectDraftCount(label: string): Promise<void> {
+    await expect(this.draftCountButton(label)).toBeVisible();
+  }
+
+  async openDraftReview(label: string): Promise<void> {
+    await clickUntil(this.draftCountButton(label), (within) =>
+      expect(this.draftReview).toBeVisible(within),
     );
+  }
+
+  async closeDraftReview(): Promise<void> {
+    await this.page.keyboard.press("Escape");
+    await expect(this.draftReview).toHaveCount(0);
+  }
+
+  private warningsIn(dialog: Locator): Locator {
+    return dialog
+      .getByRole("region", { name: "Worth a look" })
+      .getByRole("listitem");
   }
 
   async expectDraftReviewRefusals(rows: readonly string[]): Promise<void> {
@@ -1134,11 +1158,7 @@ export class ProgramBuilderPage {
   }
 
   async expectDraftReviewWarnings(rows: readonly string[]): Promise<void> {
-    await expect(
-      this.draftReview
-        .getByRole("region", { name: "Worth a look" })
-        .getByRole("listitem"),
-    ).toContainText([...rows]);
+    await expect(this.warningsIn(this.draftReview)).toContainText([...rows]);
   }
 
   async followDraftReviewWarning(
@@ -1153,11 +1173,7 @@ export class ProgramBuilderPage {
   }
 
   async expectPublishWarnings(rows: readonly string[]): Promise<void> {
-    await expect(
-      this.publishDialog
-        .getByRole("region", { name: "Worth a look" })
-        .getByRole("listitem"),
-    ).toContainText([...rows]);
+    await expect(this.warningsIn(this.publishDialog)).toContainText([...rows]);
   }
 
   async expectNothingRefusingPublish(label: PublishLabel): Promise<void> {

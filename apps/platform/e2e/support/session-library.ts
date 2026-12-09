@@ -1,3 +1,4 @@
+import type { Weekday } from "./coach-program-page";
 import type { ExerciseFields } from "./exercise-requests";
 
 const RESISTANCE = {
@@ -119,3 +120,37 @@ export const CARDIO_EXERCISE: ExerciseFields = {
   tags: [],
   cues: "Keep a steady pace",
 };
+
+export const FIRST_BLOCK_SESSIONS = [
+  { name: "Full Body A", mainLift: "Back squat", weekday: "mon" },
+  { name: "Full Body B", mainLift: "Front squat", weekday: "wed" },
+  { name: "Full Body C", mainLift: "Goblet squat", weekday: "fri" },
+] as const;
+
+const WEEKDAY_ORDER: readonly Weekday[] = [
+  "mon",
+  "tue",
+  "wed",
+  "thu",
+  "fri",
+  "sat",
+  "sun",
+];
+
+function daysIntoPlanWeek(weekday: Weekday, planStartsOn: Weekday): number {
+  return (
+    (WEEKDAY_ORDER.indexOf(weekday) - WEEKDAY_ORDER.indexOf(planStartsOn) + 7) %
+    7
+  );
+}
+
+export function lastSessionOfPlanWeek(
+  planStartsOn: Weekday,
+): (typeof FIRST_BLOCK_SESSIONS)[number] {
+  return FIRST_BLOCK_SESSIONS.reduce((last, session) =>
+    daysIntoPlanWeek(session.weekday, planStartsOn) >
+    daysIntoPlanWeek(last.weekday, planStartsOn)
+      ? session
+      : last,
+  );
+}

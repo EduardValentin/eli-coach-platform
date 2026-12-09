@@ -40,6 +40,7 @@ import { CoachClientResourcesPage } from "./coach-client-resources-page";
 import { CoachClientsPage } from "./coach-clients-page";
 import { CoachDashboardPage } from "./coach-dashboard";
 import { CoachMeetingRoom } from "./coach-meeting-room";
+import { CoachProgramPage } from "./coach-program-page";
 import { CoachSettingsPage } from "./coach-settings-page";
 import { ExerciseEditorPage } from "./exercise-editor-page";
 import { ExerciseLibraryPage } from "./exercise-library-page";
@@ -118,6 +119,7 @@ import {
 } from "./clerk-users";
 import { createE2eDatabasePool } from "./database";
 import { forgetEmailsTo } from "./email-capture";
+import { InvitationPage } from "./invitation-page";
 import { requireEnv } from "./env";
 import { PublicNav } from "./public-nav";
 import { resolveRunId, runEmailPrefix } from "./run-id";
@@ -189,6 +191,8 @@ type PlatformFixtures = {
   programBuilder: ProgramBuilderPage;
   sessionCard: SessionCard;
   libraryPanel: LibraryPanel;
+  coachProgramPage: CoachProgramPage;
+  invitationPage: InvitationPage;
   liveRegions: LiveRegions;
   coachCheckIns: CoachCheckInsPage;
   coachDashboard: CoachDashboardPage;
@@ -692,6 +696,14 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
 
   libraryPanel: async ({ page }, use) => {
     await use(new LibraryPanel(page));
+  },
+
+  coachProgramPage: async ({ page }, use) => {
+    await use(new CoachProgramPage(page));
+  },
+
+  invitationPage: async ({ page }, use) => {
+    await use(new InvitationPage(page));
   },
 
   liveRegions: async ({ page }, use) => {

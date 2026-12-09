@@ -1,19 +1,13 @@
-import { CoachProgramPage } from "../support/coach-program-page";
 import { test } from "../support/fixtures";
 import {
   CARDIO_EXERCISE,
+  FIRST_BLOCK_SESSIONS,
   SESSION_LIBRARY,
   WARM_UP_LIBRARY,
 } from "../support/session-library";
 import { setTallDesktopViewport } from "../support/viewport";
 
 const JOURNEY_TIMEOUT_MS = 300_000;
-
-const FIRST_BLOCK_SESSIONS = [
-  { name: "Full Body A", mainLift: "Back squat" },
-  { name: "Full Body B", mainLift: "Front squat" },
-  { name: "Full Body C", mainLift: "Goblet squat" },
-] as const;
 
 const INTERVALS_EXERCISE = "Treadmill run";
 const STEADY_EXERCISE = "Versaclimber";
@@ -32,6 +26,7 @@ test(
   { tag: "@completeness" },
   async ({
     coachClient,
+    coachProgramPage,
     exerciseLibrary,
     exerciseRequests,
     libraryPanel,
@@ -44,8 +39,6 @@ test(
     signInAsCoach,
   }) => {
     test.setTimeout(JOURNEY_TIMEOUT_MS);
-    const programPage = new CoachProgramPage(page);
-
     // arrange
     await provisionCoach();
     const client = await provisionSubmittedClient("immediate", "approved");
@@ -88,10 +81,7 @@ test(
 
     // act
     await libraryPanel.chooseType("Cardio");
-    await libraryPanel.dragOnto(
-      INTERVALS_EXERCISE,
-      programBuilder.segmentCard(3),
-    );
+    await programBuilder.dragFromLibraryOntoSegment(INTERVALS_EXERCISE, 3);
 
     // assert
     await programBuilder.expectIntervalExercises(3, [
@@ -100,17 +90,14 @@ test(
     ]);
 
     // act
-    await libraryPanel.dragOnto(STEADY_EXERCISE, programBuilder.segmentCard(1));
+    await programBuilder.dragFromLibraryOntoSegment(STEADY_EXERCISE, 1);
 
     // assert
     await programBuilder.expectSteadyExercise(1, STEADY_EXERCISE);
     await programBuilder.expectSegmentMinutes(1, 5);
 
     // act
-    await libraryPanel.dragOnto(
-      SESSION_EXERCISE,
-      programBuilder.segmentsHeading,
-    );
+    await programBuilder.dragFromLibraryOntoSegments(SESSION_EXERCISE);
 
     // assert
     await programBuilder.expectSegmentKinds([
@@ -156,13 +143,13 @@ test(
     await programBuilder.publish("Publish anyway");
 
     // assert
-    await programPage.expectOpenFor(client.clientId);
+    await coachProgramPage.expectOpenFor(client.clientId);
 
     // act
-    await programPage.openDay("Saturday");
+    await coachProgramPage.openDay("sat");
 
     // assert
-    await programPage.expectIntervalsSegmentShown({
+    await coachProgramPage.expectIntervalsSegmentShown({
       rounds: 6,
       exercises: [CARDIO_EXERCISE.name, INTERVALS_EXERCISE],
     });

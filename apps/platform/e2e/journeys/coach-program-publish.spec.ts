@@ -1,13 +1,22 @@
 import { expect, type Browser, type Page } from "@playwright/test";
 
-import { CoachProgramPage } from "../support/coach-program-page";
+import {
+  CoachProgramPage,
+  WEEKDAYS,
+  type Weekday,
+} from "../support/coach-program-page";
 import { test } from "../support/fixtures";
 import { escapedPattern } from "../support/locator-text";
 import { expectOneH1AndNoSkippedLevels } from "../support/heading-outline";
 import type { LibraryPanel } from "../support/library-panel";
 import type { ProgramBuilderPage } from "../support/program-builder-page";
 import type { SessionCard } from "../support/session-card";
-import { SESSION_LIBRARY, WARM_UP_LIBRARY } from "../support/session-library";
+import {
+  FIRST_BLOCK_SESSIONS,
+  lastSessionOfPlanWeek,
+  SESSION_LIBRARY,
+  WARM_UP_LIBRARY,
+} from "../support/session-library";
 import { setTallDesktopViewport } from "../support/viewport";
 
 const JOURNEY_TIMEOUT_MS = 300_000;
@@ -19,17 +28,12 @@ const SESSIONS_WITHOUT_EXERCISES =
   "Foundation block 1 has sessions without exercises before the next check-in form";
 const EMPTY_CARDIO_DAY =
   "Foundation block 1 has an empty cardio day before the next check-in form";
+const DRAFT_PROBLEMS_LABEL = "2 problems to fix before publishing";
 const FIRST_BLOCK = "Block 1 · Foundation";
 const SECOND_BLOCK = "Block 2 · Hypertrophy";
 /** Block 2's default moderate cardio falls on the Saturday after a session day, so every filled default draft carries this. */
 const HARD_DAYS_WARNING =
   "Two hard days in a row without rest or easy cardio (Fri and Sat)";
-
-const FIRST_BLOCK_SESSIONS = [
-  { name: "Full Body A", mainLift: "Back squat" },
-  { name: "Full Body B", mainLift: "Front squat" },
-  { name: "Full Body C", mainLift: "Goblet squat" },
-] as const;
 
 function mainLiftOf(session: string): string {
   const lift = FIRST_BLOCK_SESSIONS.find(({ name }) => name === session);
@@ -90,18 +94,18 @@ function dayMonthIn(instant: number, timeZone: string, daysLater = 0): string {
   }).format(new Date(Date.UTC(year, month - 1, day + daysLater)));
 }
 
-const WEEKDAY_KEYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+const WEEKDAY_KEYS = Object.keys(WEEKDAYS) as Weekday[];
 
-function weekdayIn(instant: number, timeZone: string): string {
+function weekdayIn(instant: number, timeZone: string): Weekday {
   return new Intl.DateTimeFormat("en-GB", { weekday: "short", timeZone })
     .format(new Date(instant))
-    .toLowerCase();
+    .toLowerCase() as Weekday;
 }
 
 function dayMonthOfPlanDayIn(
   instant: number,
   timeZone: string,
-  planDay: { week: number; weekday: string },
+  planDay: { week: number; weekday: Weekday },
 ): string {
   const daysIntoWeek =
     (WEEKDAY_KEYS.indexOf(planDay.weekday) -
@@ -137,6 +141,7 @@ test(
   { tag: "@critical" },
   async ({
     coachClient,
+    coachProgramPage,
     exerciseRequests,
     libraryPanel,
     page,
@@ -148,8 +153,6 @@ test(
     signInAsCoach,
   }) => {
     test.setTimeout(JOURNEY_TIMEOUT_MS);
-    const programPage = new CoachProgramPage(page);
-
     // arrange
     await provisionCoach();
     const client = await provisionSubmittedClient("immediate", "approved");
@@ -166,12 +169,10 @@ test(
     await setTallDesktopViewport(page);
 
     // assert
-    await programBuilder.expectDraftCount(
-      "2 problems to fix before publishing",
-    );
+    await programBuilder.expectDraftCount(DRAFT_PROBLEMS_LABEL);
 
     // act
-    await programBuilder.openDraftReview("2 problems to fix before publishing");
+    await programBuilder.openDraftReview(DRAFT_PROBLEMS_LABEL);
 
     // assert
     await programBuilder.expectDraftReviewRefusals([
@@ -180,7 +181,7 @@ test(
     ]);
 
     // act
-    await page.keyboard.press("Escape");
+    await programBuilder.closeDraftReview();
     await programBuilder.openPublishDialog();
 
     // assert
@@ -233,14 +234,14 @@ test(
     await programBuilder.publish("Publish anyway");
 
     // assert
-    await programPage.expectPublishedToast(1);
-    await programPage.expectOpenFor(client.clientId);
-    await programPage.expectPublished({
+    await coachProgramPage.expectPublishedToast(1);
+    await coachProgramPage.expectOpenFor(client.clientId);
+    await coachProgramPage.expectPublished({
       week: `Week 1 of ${WEEKS_IN_PLAN}`,
       published: /\d{1,2} \w+/,
       ends: /ends \d{1,2} \w+/,
     });
-    await programPage.expectVersionListed(1);
+    await coachProgramPage.expectVersionListed(1);
     await expectOneH1AndNoSkippedLevels(page);
 
     // act
@@ -253,13 +254,13 @@ test(
     await coachClient.viewProgram();
 
     // assert
-    await programPage.expectOpenFor(client.clientId);
+    await coachProgramPage.expectOpenFor(client.clientId);
 
     // act
     await programBuilder.open(client.clientId);
 
     // assert
-    await programPage.expectOpenFor(client.clientId);
+    await coachProgramPage.expectOpenFor(client.clientId);
   },
 );
 
@@ -270,6 +271,7 @@ test(
     appUrl,
     browser,
     coachClient,
+    coachProgramPage,
     exerciseRequests,
     libraryPanel,
     page,
@@ -282,8 +284,6 @@ test(
     wallClock,
   }) => {
     test.setTimeout(JOURNEY_TIMEOUT_MS);
-    const programPage = new CoachProgramPage(page);
-
     // arrange
     await provisionCoach();
     const client = await provisionSubmittedClient("immediate", "approved");
@@ -308,7 +308,7 @@ test(
     await programBuilder.openPublishDialog();
     const publishingFrom = wallClock.read().getTime();
     await programBuilder.publish("Publish anyway");
-    await programPage.expectOpenFor(client.clientId);
+    await coachProgramPage.expectOpenFor(client.clientId);
     const publishedBy = wallClock.read().getTime();
 
     for (const timeZone of [FAR_EAST, FAR_WEST]) {
@@ -351,6 +351,7 @@ test(
     appUrl,
     browser,
     coachClient,
+    coachProgramPage,
     exerciseRequests,
     libraryPanel,
     page,
@@ -363,8 +364,6 @@ test(
     wallClock,
   }) => {
     test.setTimeout(JOURNEY_TIMEOUT_MS);
-    const programPage = new CoachProgramPage(page);
-
     // arrange
     await provisionCoach();
     const client = await provisionSubmittedClient("immediate", "approved");
@@ -389,107 +388,114 @@ test(
     await programBuilder.openPublishDialog();
     const publishingFrom = wallClock.read().getTime();
     await programBuilder.publish("Publish anyway");
-    await programPage.expectOpenFor(client.clientId);
+    await coachProgramPage.expectOpenFor(client.clientId);
     const publishedBy = wallClock.read().getTime();
 
     // assert
-    await programPage.expectWeekShown(1, WEEKS_IN_PLAN);
+    await coachProgramPage.expectWeekShown(1, WEEKS_IN_PLAN);
 
     // act
     await page.reload();
-    await programPage.chooseWeekFromTimeline(5, WEEKS_IN_PLAN);
+    await coachProgramPage.chooseWeekFromTimeline(5, WEEKS_IN_PLAN);
 
     // assert
-    await programPage.expectWeekFocused(5, WEEKS_IN_PLAN);
+    await coachProgramPage.expectWeekFocused(5, WEEKS_IN_PLAN);
 
     // act
-    await programPage.chooseWeekFromTimeline(WEEKS_IN_PLAN - 1, WEEKS_IN_PLAN);
-    await programPage.pressNextWeekWithKeyboard();
+    await coachProgramPage.chooseWeekFromTimeline(
+      WEEKS_IN_PLAN - 1,
+      WEEKS_IN_PLAN,
+    );
+    await coachProgramPage.pressNextWeekWithKeyboard();
 
     // assert
-    await programPage.expectWeekShown(WEEKS_IN_PLAN, WEEKS_IN_PLAN);
-    await programPage.expectWeekFocused(WEEKS_IN_PLAN, WEEKS_IN_PLAN);
+    await coachProgramPage.expectWeekShown(WEEKS_IN_PLAN, WEEKS_IN_PLAN);
+    await coachProgramPage.expectWeekFocused(WEEKS_IN_PLAN, WEEKS_IN_PLAN);
 
     // act
-    await programPage.chooseWeekFromTimeline(2, WEEKS_IN_PLAN);
-    const day = await programPage.chooseLastTrainingDay();
+    await coachProgramPage.chooseWeekFromTimeline(2, WEEKS_IN_PLAN);
+    const lastSession = lastSessionOfPlanWeek(
+      weekdayIn(publishedBy, Intl.DateTimeFormat().resolvedOptions().timeZone),
+    );
+    const day = { weekday: lastSession.weekday, session: lastSession.name };
+    await coachProgramPage.chooseDay(day);
 
     // assert
-    await programPage.expectWeekShown(2, WEEKS_IN_PLAN);
-    await programPage.expectDayShown(day);
-    await programPage.expectAddressHolds({ week: 2, day: day.weekday });
+    await coachProgramPage.expectWeekShown(2, WEEKS_IN_PLAN);
+    await coachProgramPage.expectDayShown(day);
+    await coachProgramPage.expectAddressHolds({ week: 2, day: day.weekday });
     await expectOneH1AndNoSkippedLevels(page);
 
     // act
     const lift = mainLiftOf(day.session);
-    await programPage.openExerciseDetail(lift);
+    await coachProgramPage.openExerciseDetail(lift);
 
     // assert
-    await programPage.expectExerciseDetailOpen(lift);
+    await coachProgramPage.expectExerciseDetailOpen(lift);
 
     // act
-    await programPage.closeExerciseDetail();
+    await coachProgramPage.closeExerciseDetail();
     await page.reload();
 
     // assert
-    await programPage.expectWeekShown(2, WEEKS_IN_PLAN);
-    await programPage.expectDayShown(day);
+    await coachProgramPage.expectWeekShown(2, WEEKS_IN_PLAN);
+    await coachProgramPage.expectDayShown(day);
 
     // act
-    await programPage.openExerciseDetail(lift);
-    await programPage.editInExerciseLibrary();
+    await coachProgramPage.openExerciseDetail(lift);
+    await coachProgramPage.editInExerciseLibrary();
     await page.goBack();
 
     // assert
-    await programPage.expectWeekShown(2, WEEKS_IN_PLAN);
-    await programPage.expectDayShown(day);
-    await programPage.expectAddressHolds({ week: 2, day: day.weekday });
+    await coachProgramPage.expectWeekShown(2, WEEKS_IN_PLAN);
+    await coachProgramPage.expectDayShown(day);
+    await coachProgramPage.expectAddressHolds({ week: 2, day: day.weekday });
 
     // act
-    await programPage.openExerciseDetail(lift);
-    const liftId = await programPage.libraryIdOfOpenExercise();
-    await programPage.closeExerciseDetail();
+    await coachProgramPage.openExerciseDetail(lift);
+    const liftId = await coachProgramPage.libraryIdOfOpenExercise();
+    await coachProgramPage.closeExerciseDetail();
     expect(await exerciseRequests.archive(liftId)).toMatchObject({
       status: 200,
     });
     await page.reload();
 
     // assert
-    await programPage.expectDayShown(day);
-    await programPage.expectExerciseArchived(lift);
+    await coachProgramPage.expectDayShown(day);
+    await coachProgramPage.expectExerciseArchived(lift);
 
     // act
-    await programPage.openExerciseDetail(lift);
+    await coachProgramPage.openExerciseDetail(lift);
 
     // assert
-    await programPage.expectNoLibraryLinkInDetail();
+    await coachProgramPage.expectNoLibraryLinkInDetail();
 
     // act
-    await programPage.closeExerciseDetail();
+    await coachProgramPage.closeExerciseDetail();
     expect(await exerciseRequests.restore(liftId)).toMatchObject({
       status: 200,
     });
     await page.reload();
 
     // assert
-    await programPage.expectDayShown(day);
-    await programPage.expectExerciseNotArchived(lift);
+    await coachProgramPage.expectDayShown(day);
+    await coachProgramPage.expectExerciseNotArchived(lift);
 
     // act
-    await programPage.openExerciseDetail(lift);
+    await coachProgramPage.openExerciseDetail(lift);
 
     // assert
-    await programPage.expectLibraryLinkInDetail();
+    await coachProgramPage.expectLibraryLinkInDetail();
 
     // act
-    await programPage.closeExerciseDetail();
+    await coachProgramPage.closeExerciseDetail();
 
     // act
     const viewer = await viewFrom(page, {
       browser,
       appUrl,
       timeZone: FAR_EAST,
-      path: programPage.addressPath(),
+      path: coachProgramPage.addressPath(),
     });
     const viewerPage = new CoachProgramPage(viewer);
 
@@ -513,26 +519,26 @@ test(
 
     // act
     await coachClient.open(client.clientId);
-    await programPage.openWeekFromProgramCard(3, WEEKS_IN_PLAN);
+    await coachProgramPage.openWeekFromProgramCard(3, WEEKS_IN_PLAN);
 
     // assert
-    await programPage.expectWeekShown(3, WEEKS_IN_PLAN);
-    await programPage.expectOpenFor(client.clientId);
+    await coachProgramPage.expectWeekShown(3, WEEKS_IN_PLAN);
+    await coachProgramPage.expectOpenFor(client.clientId);
 
     // act
     await page.reload({ waitUntil: "networkidle" });
     await page.context().setOffline(true);
-    await programPage.chooseNextWeek(4, WEEKS_IN_PLAN);
-    const offlineDay = await programPage.chooseLastTrainingDay();
+    await coachProgramPage.chooseNextWeek(4, WEEKS_IN_PLAN);
+    await coachProgramPage.chooseDay(day);
 
     // assert
-    await programPage.expectWeekShown(4, WEEKS_IN_PLAN);
-    await programPage.expectDayShown(offlineDay);
-    await programPage.expectAddressHolds({
+    await coachProgramPage.expectWeekShown(4, WEEKS_IN_PLAN);
+    await coachProgramPage.expectDayShown(day);
+    await coachProgramPage.expectAddressHolds({
       week: 4,
-      day: offlineDay.weekday,
+      day: day.weekday,
     });
-    await programPage.expectNoErrorPage();
+    await coachProgramPage.expectNoErrorPage();
     await page.context().setOffline(false);
   },
 );
