@@ -1,11 +1,5 @@
 import { ClerkProvider } from "@clerk/react-router";
-import {
-  appBasePath,
-  appBasePathDocumentAttribute,
-  appUrl,
-  joinBasePath,
-  normalizeBasePath,
-} from "~/shared/http/base-path";
+import { appBasePathDocumentAttribute, appUrl } from "~/shared/http/base-path";
 import { isComingSoonMarker } from "~/shared/http/coming-soon-marker";
 import dmSansLatinFontUrl from "@fontsource-variable/dm-sans/files/dm-sans-latin-opsz-normal.woff2?url";
 import playfairDisplayLatinFontUrl from "@fontsource-variable/playfair-display/files/playfair-display-latin-wght-normal.woff2?url";
@@ -26,7 +20,6 @@ import {
   useRouteError,
   type LinksFunction,
   type MetaFunction,
-  type ShouldRevalidateFunctionArgs,
 } from "react-router";
 
 import {
@@ -154,30 +147,6 @@ export function Layout({ children }: PropsWithChildren) {
       </body>
     </html>
   );
-}
-
-// The root holds only Clerk's starting state and the shell re-reads the session
-// on the same request, so the landing page's waitlist re-read, which React
-// Router cannot tell from a same-URL load, leaves the root out: a failed root
-// read would replace the page with the error page.
-export function shouldRevalidate({
-  currentUrl,
-  defaultShouldRevalidate,
-  formMethod,
-  nextUrl,
-}: ShouldRevalidateFunctionArgs) {
-  const rereadsLandingPage =
-    !formMethod &&
-    currentUrl.href === nextUrl.href &&
-    isLandingPathname(nextUrl.pathname);
-
-  return rereadsLandingPage ? false : defaultShouldRevalidate;
-}
-
-function isLandingPathname(pathname: string) {
-  const basePath = normalizeBasePath(appBasePath());
-
-  return pathname === basePath || pathname === joinBasePath(basePath, "/");
 }
 
 export default function Root() {
