@@ -8584,7 +8584,7 @@
         "click": "#dev-waitlist-spots-left"
       },
       {
-        "click": "role=option[name=\"8\" s]"
+        "click": "role=option[name=\"8 of 10\" s]"
       },
       {
         "click": "[aria-label=\"Close Dev Settings\"]"
@@ -8607,7 +8607,7 @@
         "click": "#dev-waitlist-spots-left"
       },
       {
-        "click": "role=option[name=\"1\" s]"
+        "click": "role=option[name=\"1 of 10\" s]"
       },
       {
         "click": "[aria-label=\"Close Dev Settings\"]"
