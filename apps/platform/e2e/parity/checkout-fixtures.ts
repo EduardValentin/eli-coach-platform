@@ -5,6 +5,7 @@ import { AssessmentCallFixture } from "./assessment-call-fixture";
 import type { ParityRun } from "./parity-run";
 import { PaymentLinkFixture } from "./payment-link-fixture";
 import {
+  type ConfirmationLinkKind,
   WAITLIST_FIXTURE_VARIABLE,
   waitlistFixtureOf,
   WaitlistFixture,
@@ -37,6 +38,9 @@ type CheckoutFixturesOptions = {
 export type CheckoutParams = {
   paymentLinkToken: string;
   waitlistConfirmationToken: string;
+  waitlistReservedToken: string;
+  waitlistRegularToken: string;
+  waitlistInvalidToken: string;
   reducedPaymentLinkToken?: string;
 };
 
@@ -59,7 +63,7 @@ export class CheckoutFixtures {
     });
     const paymentLinkToken = await this.issueLinkForNewCall();
     log(`minted a payment link for a regular-price visitor`);
-    const waitlistConfirmationToken = await this.issueConfirmationLink();
+    const confirmationTokens = await this.issueConfirmationLinks();
 
     if (fixture === "reduced-entry") {
       const reducedPaymentLinkToken = await this.issueLinkForNewCall((email) =>
@@ -70,13 +74,13 @@ export class CheckoutFixtures {
       return {
         paymentLinkToken,
         reducedPaymentLinkToken,
-        waitlistConfirmationToken,
+        ...confirmationTokens,
       };
     }
 
     if (fixture === "closed") await this.closeReducedPricing();
 
-    return { paymentLinkToken, waitlistConfirmationToken };
+    return { paymentLinkToken, ...confirmationTokens };
   }
 
   private async issueLinkForNewCall(
@@ -98,12 +102,31 @@ export class CheckoutFixtures {
     return this.links.issueFor(callId);
   }
 
-  private async issueConfirmationLink(): Promise<string> {
+  private async issueConfirmationLinks(): Promise<
+    Pick<
+      CheckoutParams,
+      | "waitlistConfirmationToken"
+      | "waitlistReservedToken"
+      | "waitlistRegularToken"
+      | "waitlistInvalidToken"
+    >
+  > {
+    return {
+      waitlistConfirmationToken: await this.issueConfirmationLink("ready"),
+      waitlistReservedToken: await this.issueConfirmationLink("reserved"),
+      waitlistRegularToken: await this.issueConfirmationLink("regular"),
+      waitlistInvalidToken: await this.issueConfirmationLink("invalid"),
+    };
+  }
+
+  private async issueConfirmationLink(
+    kind: ConfirmationLinkKind,
+  ): Promise<string> {
     const { run } = this.options;
-    const email = `parity-${run.record.runId}-confirm@evoa.fit`;
+    const email = `parity-${run.record.runId}-confirm-${kind}@evoa.fit`;
     run.update({ waitlistEmails: [...run.record.waitlistEmails, email] });
 
-    return this.waitlist.issueConfirmationLink(email);
+    return this.waitlist.issueConfirmationLink(email, kind);
   }
 
   private async holdReducedSpot(email: string): Promise<void> {

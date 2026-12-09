@@ -14,7 +14,7 @@ function poolWithFreeSpots(free: number, takenAfter: number) {
     if (sql.includes("insert into")) {
       used += 1;
 
-      return { rowCount: used <= free ? 1 : 0, rows: [] };
+      return { rows: used <= free ? [{ id: used }] : [] };
     }
 
     return { rowCount: 3, rows: [] };
@@ -131,12 +131,34 @@ describe("WaitlistFixture", () => {
       // act
       const token = await new WaitlistFixture(pool).issueConfirmationLink(
         "a@evoa.fit",
+        "ready",
       );
 
       // assert
       const [, values] = query.mock.calls[1] as [string, unknown[]];
       expect(values[1]).toBe(5);
       expect(values[2]).toBe(createTokenHasherAdapter().sha256(token));
+    });
+  });
+
+  describe("issueConfirmationLink for a replaced link", () => {
+    it("stores the link as replaced so it resolves as not valid", async () => {
+      // arrange
+      const query = vi
+        .fn()
+        .mockResolvedValueOnce({ rows: [{ id: 5 }] })
+        .mockResolvedValueOnce({ rowCount: 1, rows: [] });
+      const pool = { query } as unknown as pg.Pool;
+
+      // act
+      await new WaitlistFixture(pool).issueConfirmationLink(
+        "a@evoa.fit",
+        "invalid",
+      );
+
+      // assert
+      const [, values] = query.mock.calls[1] as [string, unknown[]];
+      expect(values[3]).toBe("replaced");
     });
   });
 

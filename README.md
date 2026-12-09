@@ -147,7 +147,7 @@ Every e2e test carries exactly one tag in its options: `test("…", { tag: "@cri
 
 | Run | Environment | Rows |
 | --- | --- | --- |
-| default | none | the coach screens (`{builderClientId}` and the other client ids), the checkout rows C15 to C17 (a regular-price link) and C392; C14 and C18 need spent, voided and unpaid link variants, which are a follow-up |
+| default | none | the coach screens (`{builderClientId}` and the other client ids), the checkout rows C15 to C17 (a regular-price link) and C392 to C397 (one confirmation link per state); C14 and C18 need spent, voided and unpaid link variants, which are a follow-up |
 | reduced-entry | `PARITY_WAITLIST_FIXTURE=reduced-entry` | C390: also prints `reducedPaymentLinkToken`, whose visitor holds a reduced-price spot, so keep it apart from the spot-counter rows |
 | closed | `PARITY_WAITLIST_FIXTURE=closed` | C330 and C374: ten confirmed reduced-price signups |
 | archived | `PARITY_ARCHIVED_EXERCISES="Barbell Back Squat,Walking Lunges"` | C366, alone in its run |

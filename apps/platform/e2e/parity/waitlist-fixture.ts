@@ -14,6 +14,10 @@ export const WAITLIST_FIXTURE_VARIABLE = "PARITY_WAITLIST_FIXTURE";
 
 const FIXTURES = ["default", "reduced-entry", "closed"] as const;
 
+// The state a confirmation link resolves to: "ready" waits for its press,
+// "reserved" and "regular" are confirmed already, "invalid" was replaced.
+export type ConfirmationLinkKind = "ready" | "reserved" | "regular" | "invalid";
+
 export type WaitlistFixtureName = (typeof FIXTURES)[number];
 
 // Same defaults as the waitlist component's configuration, which the app
@@ -38,13 +42,14 @@ const INSERT_CONFIRMED_REDUCED_ENTRY = `
   )
   order by slot
   limit 1
+  returning id
 `;
-const INSERT_UNCONFIRMED_ENTRY = `
+const INSERT_REGULAR_ENTRY = `
   insert into app.waitlist_entries (
     email, offer_slug, offer_plan, pricing_eligibility, reduced_slot,
     privacy_policy_version, marketing_consent_version, marketing_consented_at,
     updated_at, confirmed_at
-  ) values ($1, $2, $3, 'regular', null, $4, $4, now(), now(), null)
+  ) values ($1, $2, $3, 'regular', null, $4, $4, now(), now(), $5::timestamptz)
   returning id
 `;
 const INSERT_CONFIRMATION_LINK = `
@@ -85,7 +90,7 @@ export class WaitlistFixture {
   constructor(private readonly pool: pg.Pool) {}
 
   async confirmReducedEntry(email: string): Promise<void> {
-    if (!(await this.insertReducedEntry(email))) {
+    if ((await this.insertReducedEntry(email)) === null) {
       throw new ParityFailure(
         `No reduced-price spot is free for ${email}; the local database already holds ${WAITLIST_REDUCED_PRICING_CAP}.`,
       );
@@ -96,7 +101,7 @@ export class WaitlistFixture {
     const created: string[] = [];
 
     for (const email of emails) {
-      if (await this.insertReducedEntry(email)) created.push(email);
+      if ((await this.insertReducedEntry(email)) !== null) created.push(email);
     }
 
     const { rows } = await this.pool.query<{ taken: number }>(
@@ -113,19 +118,13 @@ export class WaitlistFixture {
     return created;
   }
 
-  // The link of the emailed confirmation, for an entry that takes no spot
-  // until it is confirmed.
-  async issueConfirmationLink(email: string): Promise<string> {
-    const { rows } = await this.pool.query<{ id: number }>(
-      INSERT_UNCONFIRMED_ENTRY,
-      [email, this.campaignSlug, this.offerPlan, FIXTURE_CONSENT_VERSION],
-    );
-    const entryId = rows[0]?.id;
-
-    if (entryId === undefined) {
-      throw new ParityFailure(`No waitlist entry was created for ${email}.`);
-    }
-
+  // The link of the emailed confirmation. A "ready" link's entry takes no
+  // spot until it is confirmed.
+  async issueConfirmationLink(
+    email: string,
+    kind: ConfirmationLinkKind,
+  ): Promise<string> {
+    const entryId = await this.insertEntryFor(email, kind);
     const { rawToken, sha256 } = createTokenGeneratorAdapter().create();
     const link = ConfirmationLink.issued({
       at: new Date(),
@@ -137,7 +136,7 @@ export class WaitlistFixture {
       link.id,
       link.entryId,
       link.tokenSha256,
-      link.state,
+      kind === "invalid" ? "replaced" : link.state,
       link.createdAt,
       link.expiresAt,
     ]);
@@ -151,15 +150,54 @@ export class WaitlistFixture {
     return rowCount ?? 0;
   }
 
-  private async insertReducedEntry(email: string): Promise<boolean> {
-    const { rowCount } = await this.pool.query(INSERT_CONFIRMED_REDUCED_ENTRY, [
-      email,
-      this.campaignSlug,
-      this.offerPlan,
-      WAITLIST_REDUCED_PRICING_CAP,
-      FIXTURE_CONSENT_VERSION,
-    ]);
+  private async insertEntryFor(
+    email: string,
+    kind: ConfirmationLinkKind,
+  ): Promise<number> {
+    const entryId =
+      kind === "reserved"
+        ? await this.insertReducedEntry(email)
+        : await this.insertRegularEntry(email, kind);
 
-    return rowCount === 1;
+    if (entryId === null) {
+      throw new ParityFailure(
+        `No waitlist entry was created for ${email}; the local database may hold ${WAITLIST_REDUCED_PRICING_CAP} reduced-price spots already.`,
+      );
+    }
+
+    return entryId;
+  }
+
+  private async insertRegularEntry(
+    email: string,
+    kind: ConfirmationLinkKind,
+  ): Promise<number | null> {
+    const { rows } = await this.pool.query<{ id: number }>(
+      INSERT_REGULAR_ENTRY,
+      [
+        email,
+        this.campaignSlug,
+        this.offerPlan,
+        FIXTURE_CONSENT_VERSION,
+        kind === "regular" ? new Date() : null,
+      ],
+    );
+
+    return rows[0]?.id ?? null;
+  }
+
+  private async insertReducedEntry(email: string): Promise<number | null> {
+    const { rows } = await this.pool.query<{ id: number }>(
+      INSERT_CONFIRMED_REDUCED_ENTRY,
+      [
+        email,
+        this.campaignSlug,
+        this.offerPlan,
+        WAITLIST_REDUCED_PRICING_CAP,
+        FIXTURE_CONSENT_VERSION,
+      ],
+    );
+
+    return rows[0]?.id ?? null;
   }
 }
