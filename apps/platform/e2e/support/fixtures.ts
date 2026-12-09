@@ -130,9 +130,16 @@ import {
   type SubscribedClient,
   type SubscribedClientSeed,
 } from "./subscribed-clients";
-import { templateDatabaseName, workerSlotOf } from "./worker-slots";
+import {
+  type SlotStorageFolders,
+  storageFoldersOf,
+  templateDatabaseName,
+  type WorkerSlot,
+  workerSlotOf,
+} from "./worker-slots";
 
 type PlatformFixtures = {
+  stripeCleanupScope: string;
   appUrl: string;
   coachNotificationEmail: string;
   wallClock: WallClock;
@@ -259,6 +266,8 @@ type PlatformFixtures = {
 
 // Shared per worker process: both are cheap to reuse across a worker's tests.
 type WorkerFixtures = {
+  workerSlot: WorkerSlot;
+  slotStorage: SlotStorageFolders;
   clerkBackendClient: ClerkClient;
   databasePool: pg.Pool;
   suiteDatabase: SuiteDatabase;
@@ -381,15 +390,33 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
     { scope: "worker" },
   ],
 
-  databasePool: [
+  // Chosen by parallelIndex, not workerIndex, so a worker restarted after a
+  // failure keeps its slot's server, database and mailbox.
+  workerSlot: [
     // Playwright inspects this signature to resolve fixture dependencies;
     // the first param must stay a destructuring pattern even when this
     // fixture needs none of them.
     // eslint-disable-next-line no-empty-pattern
     async ({}, use, workerInfo) => {
-      const pool = createE2eDatabasePool(
-        workerSlotOf(workerInfo.parallelIndex).databaseName,
-      );
+      await use(workerSlotOf(workerInfo.parallelIndex));
+    },
+    { scope: "worker" },
+  ],
+
+  slotStorage: [
+    async ({ workerSlot }, use) => {
+      await use(storageFoldersOf(workerSlot));
+    },
+    { scope: "worker" },
+  ],
+
+  stripeCleanupScope: async ({ workerSlot }, use) => {
+    await use(stripeCleanupScopeOf(RUN_ID, workerSlot.index));
+  },
+
+  databasePool: [
+    async ({ workerSlot }, use) => {
+      const pool = createE2eDatabasePool(workerSlot.databaseName);
 
       await use(pool);
       await pool.end();
@@ -398,10 +425,9 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
   ],
 
   suiteDatabase: [
-    // eslint-disable-next-line no-empty-pattern
-    async ({}, use, workerInfo) => {
+    async ({ workerSlot }, use) => {
       const database = new SuiteDatabase(
-        workerSlotOf(workerInfo.parallelIndex).databaseName,
+        workerSlot.databaseName,
         templateDatabaseName(),
       );
 
@@ -411,20 +437,16 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
     { scope: "worker" },
   ],
 
-  // Chosen by parallelIndex, not workerIndex, so a worker restarted after a
-  // failure keeps its slot's server, database and mailbox.
-  // eslint-disable-next-line no-empty-pattern
-  appUrl: async ({}, use, testInfo) => {
-    await use(workerSlotOf(testInfo.parallelIndex).appUrl);
+  appUrl: async ({ workerSlot }, use) => {
+    await use(workerSlot.appUrl);
   },
 
   baseURL: async ({ appUrl }, use) => {
     await use(appUrl);
   },
 
-  // eslint-disable-next-line no-empty-pattern
-  coachNotificationEmail: async ({}, use, testInfo) => {
-    await use(workerSlotOf(testInfo.parallelIndex).coachNotificationEmail);
+  coachNotificationEmail: async ({ workerSlot }, use) => {
+    await use(workerSlot.coachNotificationEmail);
   },
 
   // Set before the test rather than after it, so a test that failed or
@@ -595,14 +617,11 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
     await use(new StripeBillingPortalPage(page));
   },
 
-  // eslint-disable-next-line no-empty-pattern
-  registerCheckoutSessionForCleanup: async ({}, use, testInfo) => {
-    const scope = stripeCleanupScopeOf(RUN_ID, testInfo.parallelIndex);
-
+  registerCheckoutSessionForCleanup: async ({ stripeCleanupScope }, use) => {
     await use((sessionId) =>
-      registerCheckoutSessionForCleanup(sessionId, scope),
+      registerCheckoutSessionForCleanup(sessionId, stripeCleanupScope),
     );
-    await cleanUpRecordedStripeObjects(scope, "[e2e cleanup]");
+    await cleanUpRecordedStripeObjects(stripeCleanupScope, "[e2e cleanup]");
   },
 
   bookingPage: async ({ page }, use) => {
@@ -766,11 +785,8 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
     await use(new ResourceToolbar(page));
   },
 
-  // eslint-disable-next-line no-empty-pattern
-  clientResourcesOutage: async ({}, use, testInfo) => {
-    const outage = new ClientResourcesOutage(
-      workerSlotOf(testInfo.parallelIndex).databaseName,
-    );
+  clientResourcesOutage: async ({ workerSlot }, use) => {
+    const outage = new ClientResourcesOutage(workerSlot.databaseName);
 
     await use(outage);
     await outage.dispose();
@@ -916,15 +932,16 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
   },
 
   provisionSubscribedClient: async (
-    { createClerkUser, databasePool, scenarioTag, testEmail, wallClock },
+    {
+      createClerkUser,
+      databasePool,
+      scenarioTag,
+      stripeCleanupScope,
+      testEmail,
+      wallClock,
+    },
     use,
-    testInfo,
   ) => {
-    const stripeCleanupScope = stripeCleanupScopeOf(
-      RUN_ID,
-      testInfo.parallelIndex,
-    );
-
     await use(async (seed: SubscribedClientSeed) => {
       const authSubjectId = await createClerkUser();
 

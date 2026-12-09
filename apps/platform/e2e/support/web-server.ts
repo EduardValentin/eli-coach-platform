@@ -8,7 +8,7 @@ import {
   readStripeTestEnvironment,
   type StripeTestEnvironmentReading,
 } from "./stripe-environment";
-import { storageFolderOf, type WorkerSlot } from "./worker-slots";
+import { storageFoldersOf, type WorkerSlot } from "./worker-slots";
 
 export type WebServerLaunch = {
   command: string;
@@ -38,23 +38,25 @@ export function webServerLaunchFor(
     };
   }
 
+  const folders = storageFoldersOf(slot);
+
   return {
     command: "pnpm dev:e2e",
     env: {
       ASSESSMENT_CALL_COACH_EMAIL: slot.coachNotificationEmail,
-      CLIENT_MEDIA_ROOT: storageFolderOf(slot, "clientMedia"),
-      CLIENT_RESOURCE_ROOT: storageFolderOf(slot, "clientResources"),
+      CLIENT_MEDIA_ROOT: folders.clientMedia,
+      CLIENT_RESOURCE_ROOT: folders.clientResources,
       DATABASE_NAME: slot.databaseName,
       E2E_APP_PORT: String(slot.appPort),
-      EXERCISE_VIDEO_ROOT: storageFolderOf(slot, "exerciseVideos"),
+      EXERCISE_VIDEO_ROOT: folders.exerciseVideos,
       IDENTITY_PROVIDER: "clerk",
       PAYMENTS_PROVIDER: "stripe",
       PRODUCT_EMAIL_PROVIDER: "resend",
       PUBLIC_APP_URL: slot.appUrl,
-      RECIPE_PHOTO_ROOT: storageFolderOf(slot, "recipePhotos"),
+      RECIPE_PHOTO_ROOT: folders.recipePhotos,
       RESEND_API_KEY: "re_e2e_email_capture",
       RESEND_BASE_URL: EMAIL_CAPTURE_URL,
-      STORE_ASSET_ROOT: storageFolderOf(slot, "storeAssets"),
+      STORE_ASSET_ROOT: folders.storeAssets,
       STRIPE_SECRET_KEY: reading.environment.secretKey,
       STRIPE_WEBHOOK_SIGNING_SECRET: reading.environment.webhookSigningSecret,
     },

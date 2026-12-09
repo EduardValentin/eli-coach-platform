@@ -18,7 +18,7 @@ export type RunRegistry = {
   filePath(runId: string): string;
   read(runId: string): string[];
   record(entry: string, runId: string): void;
-  recordedRunIds(): string[];
+  recordedScopes(): string[];
   remove(runId: string): void;
 };
 
@@ -47,7 +47,7 @@ export function runRegistry(filePrefix: string): RunRegistry {
       mkdirSync(runtimeDirectory, { recursive: true });
       appendFileSync(filePath(runId), `${entry}\n`);
     },
-    recordedRunIds() {
+    recordedScopes() {
       if (!existsSync(runtimeDirectory)) {
         return [];
       }

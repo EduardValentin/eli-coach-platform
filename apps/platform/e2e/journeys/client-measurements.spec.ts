@@ -615,6 +615,7 @@ test(
   "a client with nothing recorded yet adds her first set on her phone, and a save that no longer reaches her account keeps the sheet open",
   { tag: "@completeness" },
   async ({
+    slotStorage,
     clientDashboard,
     clientPortalShell,
     clientProfile,
@@ -694,6 +695,7 @@ test(
   "a client's camera photos are stored without their metadata, at a bounded size and unreadable on disk, open only uncached for her and the coach, and a removed one is gone for both",
   { tag: "@completeness" },
   async ({
+    slotStorage,
     clientProfile,
     coachClient,
     measurementRecords,
@@ -777,7 +779,10 @@ test(
     );
     const servedFront = await photoRequests.download(frontPhotoId);
     const servedSide = await photoRequests.download(sidePhotoId);
-    const storedFiles = storedPhotoFilesOf(client.clientId);
+    const storedFiles = storedPhotoFilesOf(
+      slotStorage.clientMedia,
+      client.clientId,
+    );
 
     // assert
     for (const served of [servedFront, servedSide]) {
@@ -818,7 +823,9 @@ test(
     // assert
     await photoView.expectClosed();
     expect((await photoRequests.open(frontPhotoId)).status).toBe(404);
-    expect(storedPhotoFilesOf(client.clientId)).toHaveLength(1);
+    expect(
+      storedPhotoFilesOf(slotStorage.clientMedia, client.clientId),
+    ).toHaveLength(1);
 
     // arrange
     await setDesktopViewport(page);

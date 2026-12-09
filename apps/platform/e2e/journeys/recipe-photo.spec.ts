@@ -15,6 +15,7 @@ test(
   "the recipe photo is chosen, replaced and removed by keyboard, sits under an overlay bar on the preview and is discarded by Cancel and the back arrow",
   { tag: "@completeness" },
   async ({
+    slotStorage,
     coachDashboard,
     nutritionLibrary,
     page,
@@ -31,7 +32,7 @@ test(
     await coachDashboard.open();
     await recipeBuilder.openNew();
     await recipeBuilder.enterDetails({ name });
-    const storedBefore = storedRecipePhotoIds();
+    const storedBefore = storedRecipePhotoIds(slotStorage.recipePhotos);
 
     // act
     await recipeBuilder.choosePhotoWithKeyboard(
@@ -57,7 +58,9 @@ test(
 
     // assert
     await nutritionLibrary.expectTab("Recipes");
-    expect(storedRecipePhotoIds()).toEqual(storedBefore);
+    expect(storedRecipePhotoIds(slotStorage.recipePhotos)).toEqual(
+      storedBefore,
+    );
 
     // act
     await nutritionLibrary.startNewRecipe();
@@ -75,7 +78,9 @@ test(
 
     // assert
     await recipeBuilder.expectNoPhoto("Recipe");
-    expect(storedRecipePhotoIds()).toEqual(storedBefore);
+    expect(storedRecipePhotoIds(slotStorage.recipePhotos)).toEqual(
+      storedBefore,
+    );
   },
 );
 
@@ -252,6 +257,7 @@ test(
   "another coach and a signed-out visitor get not found on a recipe photo and cannot upload one",
   { tag: "@completeness" },
   async ({
+    slotStorage,
     coachDashboard,
     nutritionLibrary,
     page,
@@ -307,6 +313,7 @@ test(
   "the recipe photo takes a WebP and a PNG just under the size cap",
   { tag: "@completeness" },
   async ({
+    slotStorage,
     coachDashboard,
     nutritionLibrary,
     page,

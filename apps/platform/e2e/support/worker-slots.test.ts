@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { e2eDirectory } from "./repo-paths";
 import {
+  storageFoldersOf,
   templateDatabaseName,
   workerSlotOf,
   workerSlots,
@@ -112,5 +113,24 @@ describe("workerSlots", () => {
 
     // assert
     expect(slots.map((slot) => slot.appPort)).toEqual([3100, 3101, 3102, 3103]);
+  });
+});
+
+describe("storageFoldersOf", () => {
+  it("builds every storage folder of a slot under its storage root", () => {
+    // arrange
+    const slot = workerSlotOf(2);
+
+    // act
+    const folders = storageFoldersOf(slot);
+
+    // assert
+    expect(folders).toEqual({
+      storeAssets: resolve(slot.storageRoot, "store-assets"),
+      clientMedia: resolve(slot.storageRoot, "client-media"),
+      clientResources: resolve(slot.storageRoot, "client-resources"),
+      exerciseVideos: resolve(slot.storageRoot, "exercise-videos"),
+      recipePhotos: resolve(slot.storageRoot, "recipe-photos"),
+    });
   });
 });

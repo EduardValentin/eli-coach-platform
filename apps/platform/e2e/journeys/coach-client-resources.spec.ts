@@ -57,6 +57,7 @@ test(
   "the coach reaches a client's resources from her record, keeps her entries through every refusal, and opens, pages and downloads what she added",
   { tag: "@critical" },
   async ({
+    slotStorage,
     addResourceDialog,
     coachClient,
     coachClientResources,
@@ -180,7 +181,9 @@ test(
     await addResourceDialog.expectFailed();
     await addResourceDialog.expectChosen("meal-plan-week-1.pdf");
     await addResourceDialog.expectEntries(MEAL_PLAN);
-    expect(storedResourceIdsOf(client.clientId)).toEqual([]);
+    expect(
+      storedResourceIdsOf(slotStorage.clientResources, client.clientId),
+    ).toEqual([]);
 
     // act
     const releaseUpload = await addResourceDialog.holdNextUpload();
@@ -202,7 +205,9 @@ test(
       pages: 3,
     });
     await coachClientResources.expectThumbnail(MEAL_PLAN.title);
-    expect(storedResourceIdsOf(client.clientId)).toHaveLength(1);
+    expect(
+      storedResourceIdsOf(slotStorage.clientResources, client.clientId),
+    ).toHaveLength(1);
 
     // act
     await coachClientResources.openResource(MEAL_PLAN.title);
@@ -423,7 +428,9 @@ test(
     // assert
     await resourceViewer.expectClosed();
     await coachClientResources.expectFocusOn("Recipes");
-    expect(storedResourceIdsOf(client.clientId)).toHaveLength(4);
+    expect(
+      storedResourceIdsOf(slotStorage.clientResources, client.clientId),
+    ).toHaveLength(4);
 
     // act
     await coachClientResources.open(otherClient.clientId);
@@ -431,7 +438,9 @@ test(
     // assert
     await coachClientResources.expectOpenFor(otherClient);
     await coachClientResources.expectEmpty(otherClient.firstName);
-    expect(storedResourceIdsOf(otherClient.clientId)).toEqual([]);
+    expect(
+      storedResourceIdsOf(slotStorage.clientResources, otherClient.clientId),
+    ).toEqual([]);
   },
 );
 
@@ -439,6 +448,7 @@ test(
   "only the coach adds to a client's resources: a signed-out visitor is refused the page, its page images, the download and adding, and the client herself is refused the page and adding",
   { tag: "@completeness" },
   async ({
+    slotStorage,
     accountPortal,
     coachClientResources,
     page,
@@ -528,7 +538,9 @@ test(
 
     // assert
     expect(clientAdding).toBe(403);
-    expect(storedResourceIdsOf(client.clientId)).toEqual([resourceId]);
+    expect(
+      storedResourceIdsOf(slotStorage.clientResources, client.clientId),
+    ).toEqual([resourceId]);
   },
 );
 
@@ -621,6 +633,7 @@ test(
   "the coach adds a spreadsheet, OpenDocument files, a dropped photo and a file of exactly 25 MB, and the console stays clean",
   { tag: "@completeness" },
   async ({
+    slotStorage,
     addResourceDialog,
     coachClientResources,
     page,
@@ -793,6 +806,7 @@ test(
   "the add route keeps a 120-character title and a 2,000-character description and refuses one more of either",
   { tag: "@completeness" },
   async ({
+    slotStorage,
     page,
     provisionClientInState,
     provisionCoach,
@@ -857,6 +871,7 @@ test(
   "a PDF's Japanese text renders on its page image",
   { tag: "@completeness" },
   async ({
+    slotStorage,
     page,
     provisionClientInState,
     provisionCoach,
@@ -891,6 +906,7 @@ test(
   "when a client's resources cannot be loaded the coach is told, keeps her way back, and a retry shows them",
   { tag: "@completeness" },
   async ({
+    slotStorage,
     clientResourcesOutage,
     coachClient,
     coachClientResources,
@@ -936,6 +952,7 @@ test(
   "the coach corrects a resource from its card, deletes another from the viewer, and the client finds only what is left, while the client can neither change nor delete",
   { tag: "@completeness" },
   async ({
+    slotStorage,
     clientResources,
     coachClientResources,
     page,
@@ -1014,7 +1031,9 @@ test(
     expect(await resourceRequests.fileStatuses(mealPlanId)).toEqual([
       404, 404, 404,
     ]);
-    expect(storedResourceIdsOf(client.clientId)).toEqual([recipesId]);
+    expect(
+      storedResourceIdsOf(slotStorage.clientResources, client.clientId),
+    ).toEqual([recipesId]);
 
     // arrange
     await page.goto("/");
@@ -1040,6 +1059,8 @@ test(
     expect(deletedReads).toEqual([404, 404, 404]);
     expect(clientChange).toBe(403);
     expect(clientRemoval).toBe(403);
-    expect(storedResourceIdsOf(client.clientId)).toEqual([recipesId]);
+    expect(
+      storedResourceIdsOf(slotStorage.clientResources, client.clientId),
+    ).toEqual([recipesId]);
   },
 );
