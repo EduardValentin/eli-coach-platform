@@ -55,6 +55,34 @@ function renderInDialog(header: ReactNode) {
 }
 
 describe("SheetDialogHeader", () => {
+  it("describes its title by the element a caller names", () => {
+    // arrange
+    // act
+    renderInDialog(
+      <SheetDialogHeader
+        title="Back squat"
+        titleDescribedBy="archived-badge"
+      />,
+    );
+
+    // assert
+    expect(screen.getByRole("heading", { name: "Back squat" })).toHaveAttribute(
+      "aria-describedby",
+      "archived-badge",
+    );
+  });
+
+  it("leaves its title undescribed when no caller names an element", () => {
+    // arrange
+    // act
+    renderInDialog(<SheetDialogHeader title="Back squat" />);
+
+    // assert
+    expect(
+      screen.getByRole("heading", { name: "Back squat" }),
+    ).not.toHaveAttribute("aria-describedby");
+  });
+
   it("heads the sheet with its visible title and description above a rule", () => {
     // arrange
     // act

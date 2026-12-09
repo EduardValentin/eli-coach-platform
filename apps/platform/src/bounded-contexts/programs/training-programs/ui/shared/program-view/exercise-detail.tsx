@@ -130,21 +130,7 @@ function MusclesWorked({ exercise }: { exercise: LibraryExercise }) {
   );
 }
 
-/** The header's title takes only a string, so the badge describes the focused title for a screen reader from here. */
-function ArchivedMark({
-  titleRef,
-}: {
-  titleRef: RefObject<HTMLHeadingElement | null>;
-}) {
-  const id = useId();
-
-  useEffect(() => {
-    const title = titleRef.current;
-    title?.setAttribute("aria-describedby", id);
-
-    return () => title?.removeAttribute("aria-describedby");
-  }, [titleRef, id]);
-
+function ArchivedMark({ id }: { id: string }) {
   return (
     <p className="mb-1.5 pr-10">
       <ArchivedBadge id={id} />
@@ -153,11 +139,11 @@ function ArchivedMark({
 }
 
 type DetailEyebrowProps = {
+  archivedBadgeId: string;
   shown: Shown;
-  titleRef: RefObject<HTMLHeadingElement | null>;
 };
 
-function DetailEyebrow({ shown, titleRef }: DetailEyebrowProps) {
+function DetailEyebrow({ archivedBadgeId, shown }: DetailEyebrowProps) {
   const exercise = shown.swap ?? shown.detail.exercise;
 
   return (
@@ -167,7 +153,7 @@ function DetailEyebrow({ shown, titleRef }: DetailEyebrowProps) {
           {shown.detail.swapContext}
         </p>
       )}
-      {exercise.archived && <ArchivedMark titleRef={titleRef} />}
+      {exercise.archived && <ArchivedMark id={archivedBadgeId} />}
     </>
   );
 }
@@ -248,6 +234,7 @@ export function ExerciseDetailProvider({
   const opener = useRef<HTMLElement | null>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const body = useRef<HTMLDivElement>(null);
+  const archivedBadgeId = useId();
   const focusAfterChange = useRef<FocusTarget | null>(null);
 
   useEffect(() => {
@@ -304,8 +291,11 @@ export function ExerciseDetailProvider({
           returnFocusTo={opener}
         >
           <SheetDialogHeader
-            eyebrow={<DetailEyebrow shown={shown} titleRef={title} />}
+            eyebrow={
+              <DetailEyebrow archivedBadgeId={archivedBadgeId} shown={shown} />
+            }
             title={exercise.name}
+            titleDescribedBy={exercise.archived ? archivedBadgeId : undefined}
             titleRef={title}
           />
           <SheetDialogBody>
