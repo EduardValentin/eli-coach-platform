@@ -24,6 +24,10 @@ import {
   action as confirmationAction,
   loader as confirmationLoader,
 } from "./waitlist-confirmation";
+import {
+  action as resolutionAction,
+  loader as resolutionLoader,
+} from "./waitlist-confirmation-resolution";
 import { WaitlistController } from "./waitlist-controller.server";
 
 const activeOffer = {
@@ -95,19 +99,16 @@ function confirmationRouteArgs(options: {
   method: string;
   path: string;
 }) {
-  return {
-    ...createRequestArgs({
-      contexts: [
-        contextEntry(waitlistContext, {
-          waitlistController: options.controller,
-        } as unknown as WaitlistFeature),
-      ],
-      request: new Request(`http://localhost${options.path}`, {
-        method: options.method,
-      }),
+  return createRequestArgs({
+    contexts: [
+      contextEntry(waitlistContext, {
+        waitlistController: options.controller,
+      } as unknown as WaitlistFeature),
+    ],
+    request: new Request(`http://localhost${options.path}`, {
+      method: options.method,
     }),
-    pattern: options.path.slice(1),
-  };
+  });
 }
 
 function serializeCapturedLoggerArguments(argumentsList: unknown[][]): string {
@@ -439,11 +440,19 @@ describe("WaitlistController", () => {
 
 describe("waitlist confirmation API routes", () => {
   it.each([
-    [WAITLIST_CONFIRMATION_API_PATHS.resolution, "resolveConfirmationLink"],
-    [WAITLIST_CONFIRMATION_API_PATHS.confirmation, "confirm"],
+    [
+      resolutionAction,
+      WAITLIST_CONFIRMATION_API_PATHS.resolution,
+      "resolveConfirmationLink",
+    ],
+    [
+      confirmationAction,
+      WAITLIST_CONFIRMATION_API_PATHS.confirmation,
+      "confirm",
+    ],
   ] as const)(
     "routes a POST to %s to the controller's %s",
-    async (path, operation) => {
+    async (action, path, operation) => {
       // arrange
       const response = Response.json({ state: "invalid" });
       const controller = {
@@ -452,7 +461,7 @@ describe("waitlist confirmation API routes", () => {
       };
 
       // act
-      const actionResponse = await confirmationAction(
+      const actionResponse = await action(
         confirmationRouteArgs({ controller, method: "POST", path }),
       );
 
@@ -463,14 +472,14 @@ describe("waitlist confirmation API routes", () => {
   );
 
   it.each([
-    WAITLIST_CONFIRMATION_API_PATHS.resolution,
-    WAITLIST_CONFIRMATION_API_PATHS.confirmation,
-  ])("refuses a PUT to %s", async (path) => {
+    [resolutionAction, WAITLIST_CONFIRMATION_API_PATHS.resolution],
+    [confirmationAction, WAITLIST_CONFIRMATION_API_PATHS.confirmation],
+  ] as const)("refuses a PUT to %s", async (action, path) => {
     // arrange
     const controller = { confirm: vi.fn(), resolveConfirmationLink: vi.fn() };
 
     // act
-    const response = await confirmationAction(
+    const response = await action(
       confirmationRouteArgs({ controller, method: "PUT", path }),
     );
 
@@ -481,16 +490,16 @@ describe("waitlist confirmation API routes", () => {
   });
 
   it.each([
-    WAITLIST_CONFIRMATION_API_PATHS.resolution,
-    WAITLIST_CONFIRMATION_API_PATHS.confirmation,
-  ])(
+    [resolutionLoader, WAITLIST_CONFIRMATION_API_PATHS.resolution],
+    [confirmationLoader, WAITLIST_CONFIRMATION_API_PATHS.confirmation],
+  ] as const)(
     "refuses a GET to %s, so opening the address changes nothing",
-    async (path) => {
+    async (loader, path) => {
       // arrange
       const controller = { confirm: vi.fn(), resolveConfirmationLink: vi.fn() };
 
       // act
-      const response = await confirmationLoader(
+      const response = await loader(
         confirmationRouteArgs({ controller, method: "GET", path }),
       );
 
