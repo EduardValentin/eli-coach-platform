@@ -88,7 +88,10 @@ export default function PublicLayoutRoute() {
   const contentFrame = useContentFrame();
   const isHomepage = location.pathname === "/";
   const scrollBehavior = isHomepage ? "hero-overlay" : "solid";
-  useWaitlistReread(isHomepage && waitlist.mode !== "disabled");
+  useLandingWaitlistReread({
+    pathname: location.pathname,
+    waitlistMode: waitlist.mode,
+  });
 
   const homepageFooterCta = isHomepage ? (
     <PublicFooterCta botDetection={botDetection} waitlist={waitlist} />
@@ -114,11 +117,16 @@ export default function PublicLayoutRoute() {
   );
 }
 
-function useWaitlistReread(isActive: boolean) {
+function useLandingWaitlistReread(options: {
+  pathname: string;
+  waitlistMode: WaitlistPresentation["mode"];
+}) {
   const { revalidate } = useRevalidator();
+  const rereadsWaitlist =
+    options.pathname === "/" && options.waitlistMode !== "disabled";
 
   useEffect(() => {
-    if (!isActive) {
+    if (!rereadsWaitlist) {
       return;
     }
 
@@ -155,7 +163,7 @@ function useWaitlistReread(isActive: boolean) {
       stop();
       document.removeEventListener("visibilitychange", followVisibility);
     };
-  }, [isActive, revalidate]);
+  }, [rereadsWaitlist, revalidate]);
 }
 
 function useContentFrame(): PublicContentFrame {
