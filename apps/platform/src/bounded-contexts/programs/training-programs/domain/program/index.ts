@@ -55,7 +55,11 @@ export {
   type LibraryOffer,
   type LibraryType,
 } from "./library-selection";
-export { type LibraryTarget } from "./library-target";
+export {
+  isCardioTarget,
+  type CardioLibraryTarget,
+  type LibraryTarget,
+} from "./library-target";
 export { PlanCalendar } from "./plan-calendar";
 export { PlanSequence, type SequenceProblem } from "./plan-sequence";
 export { Program, type PublishedPlan } from "./program";

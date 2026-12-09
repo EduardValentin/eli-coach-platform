@@ -7,6 +7,7 @@ import { vi } from "vitest";
 
 import {
   CoolDownEditing,
+  LibraryPicks,
   ProgramSuggestions,
   SessionEditing,
   WarmUpEditing,
@@ -292,6 +293,11 @@ function Workspace({
 }: WorkspaceProps) {
   const [block, setBlock] = useState(initial);
   const [chosen, setChosen] = useState<string>();
+  const libraryPicks = new LibraryPicks({
+    newId,
+    libraryExercises: LIBRARY,
+    libraryEquipment: LIBRARY_EQUIPMENT,
+  });
 
   return (
     <DndProvider backend={TouchBackend} options={{ enableMouseEvents: true }}>
@@ -305,6 +311,7 @@ function Workspace({
             level="beginner"
             libraryEquipment={LIBRARY_EQUIPMENT}
             libraryExercises={LIBRARY}
+            libraryPicks={libraryPicks}
             libraryTarget={libraryTarget}
             onChange={(next) => {
               onBlockChange(next);

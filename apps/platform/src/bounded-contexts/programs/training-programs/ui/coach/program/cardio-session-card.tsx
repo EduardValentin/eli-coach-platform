@@ -47,7 +47,7 @@ import {
   type LibraryDrops,
 } from "./session-dnd";
 import { useMeasuredHeight } from "./use-measured-height";
-import { actionsTriggerIn, usePendingFocus } from "./use-pending-focus";
+import { segmentActionsTrigger, usePendingFocus } from "./use-pending-focus";
 
 function cardioSummary(cardio: CardioSession): string {
   return cardio.segments.length > 0
@@ -189,7 +189,7 @@ export function OpenCardioSessionCard({
     libraryDrops.accepts(sessionPick(dragged.item.exercise));
 
   const focusSegment = (segmentId: string) =>
-    focusLater(() => actionsTriggerIn(`[data-segment-id="${segmentId}"]`));
+    focusLater(() => segmentActionsTrigger(segmentId));
   const segmentFocus: SegmentFocus = {
     onSegment: focusSegment,
     onRemoved: (segmentId) => {

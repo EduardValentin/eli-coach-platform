@@ -1,4 +1,7 @@
-import type { LibraryTarget } from "~/bounded-contexts/programs/training-programs/public/program-editing";
+import type {
+  LibraryPicks,
+  LibraryTarget,
+} from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
 import { BlockWorkspace } from "./block-workspace";
 import { PlanOverview } from "./plan-overview";
@@ -14,12 +17,14 @@ export type SessionOpening = {
 
 type EditorSectionContentProps = {
   builder: BuilderState;
+  libraryPicks: LibraryPicks;
   sessionOpening: SessionOpening;
   onAddBlock: () => void;
 };
 
 export function EditorSectionContent({
   builder,
+  libraryPicks,
   sessionOpening,
   onAddBlock,
 }: EditorSectionContentProps) {
@@ -59,6 +64,7 @@ export function EditorSectionContent({
       level={draft.level}
       libraryEquipment={builder.libraryEquipment}
       libraryExercises={builder.libraryExercises}
+      libraryPicks={libraryPicks}
       libraryTarget={sessionOpening.libraryTarget}
       onChange={builder.replaceBlock}
       onOpenLibrary={sessionOpening.onOpenLibrary}

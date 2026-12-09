@@ -5,7 +5,7 @@ import { useClientReducedMotionPreference } from "~/shared/design-system/motion"
 import {
   BlockCalendar,
   BlockEditing,
-  LibraryPicks,
+  type LibraryPicks,
   type Block,
   type CardioSession,
   type ClientLevel,
@@ -58,23 +58,12 @@ function blockWithCardio(block: Block, cardio: CardioSession): Block {
   };
 }
 
-type LibrarySource = {
-  libraryExercises: readonly LibraryExercise[];
-  libraryEquipment: readonly Equipment[];
-};
-
 /** A library exercise dropped on a cardio session or a segment is taken and placed by the library's pick rules, as a pick from the panel is. */
 function libraryDropsFor(
   block: Block,
-  { libraryExercises, libraryEquipment }: LibrarySource,
+  picks: LibraryPicks,
   onChange: (block: Block) => void,
 ): LibraryDrops {
-  const picks = new LibraryPicks({
-    newId: newBuilderId,
-    libraryExercises,
-    libraryEquipment,
-  });
-
   return {
     accepts: (pick: LibraryPick) => picks.refusalFor(block, pick) === undefined,
     apply: (pick: LibraryPick) =>
@@ -90,6 +79,7 @@ type BlockWorkspaceProps = {
   level: ClientLevel;
   libraryEquipment: readonly Equipment[];
   libraryExercises: readonly LibraryExercise[];
+  libraryPicks: LibraryPicks;
   libraryTarget: LibraryTarget | null;
   openSessionId: string | undefined;
   onChange: (block: Block) => void;
@@ -106,6 +96,7 @@ export function BlockWorkspace({
   level,
   libraryEquipment,
   libraryExercises,
+  libraryPicks,
   libraryTarget,
   openSessionId,
   onChange,
@@ -118,11 +109,7 @@ export function BlockWorkspace({
   const articles = useRef(new Map<string, HTMLElement>());
   const [scrollTarget, setScrollTarget] = useState<string | null>(null);
   const focusLater = usePendingFocus();
-  const libraryDrops = libraryDropsFor(
-    block,
-    { libraryExercises, libraryEquipment },
-    onChange,
-  );
+  const libraryDrops = libraryDropsFor(block, libraryPicks, onChange);
 
   useEffect(() => {
     if (!scrollTarget) return;

@@ -9,7 +9,7 @@ export type LibraryTarget =
   | { kind: "cardio-exercise"; sessionId: string; segmentId: string }
   | { kind: "rounds-item"; sessionId: string; segmentId: string };
 
-type CardioLibraryTarget = Extract<
+export type CardioLibraryTarget = Extract<
   LibraryTarget,
   { kind: "cardio-exercise" | "rounds-item" }
 >;

@@ -16,6 +16,7 @@ import {
 } from "~/bounded-contexts/programs/training-programs/public/paths";
 import {
   BLOCK_TYPE_LABELS,
+  isCardioTarget,
   LibraryPicks,
   PublishRefusals,
   PublishWarnings,
@@ -60,7 +61,7 @@ import {
   type BuilderState,
   type DraftView,
 } from "./use-builder-state";
-import { actionsTriggerIn } from "./use-pending-focus";
+import { actionsTriggerIn, segmentActionsTrigger } from "./use-pending-focus";
 import { useHydrated } from "./use-hydrated";
 import { libraryPurpose, useLibraryPanel } from "./use-library-panel";
 
@@ -140,6 +141,15 @@ function ProgramBuilder({ view }: { view: DraftView }) {
   const builder = useBuilderState(view);
   const { draft, saving, selected } = builder;
   const findings = useDraftFindings(builder);
+  const libraryPicks = useMemo(
+    () =>
+      new LibraryPicks({
+        newId: newBuilderId,
+        libraryExercises: builder.libraryExercises,
+        libraryEquipment: builder.libraryEquipment,
+      }),
+    [builder.libraryExercises, builder.libraryEquipment],
+  );
   const panel = useLibraryPanel();
   const [openSessions, setOpenSessions] = useState<Record<string, string>>({});
   const [railOpen, setRailOpen] = useState(false);
@@ -208,21 +218,14 @@ function ProgramBuilder({ view }: { view: DraftView }) {
     exercise: LibraryExercise,
   ): LibraryPickRefusal | undefined {
     if (!block) return undefined;
-    const picks = new LibraryPicks({
-      newId: newBuilderId,
-      libraryExercises: builder.libraryExercises,
-      libraryEquipment: builder.libraryEquipment,
-    });
     const target = panel.panelTarget?.target ?? null;
     const pick = { exercise, target, openSessionId };
-    const refusal = picks.refusalFor(block, pick);
+    const refusal = libraryPicks.refusalFor(block, pick);
     if (refusal) return refusal;
-    const picked = picks.blockWithLibraryPick(block, pick);
+    const picked = libraryPicks.blockWithLibraryPick(block, pick);
     builder.replaceBlock(picked);
-    if (target?.kind === "cardio-exercise" || target?.kind === "rounds-item") {
-      panel.finishTarget(() =>
-        actionsTriggerIn(`[data-segment-id="${target.segmentId}"]`),
-      );
+    if (isCardioTarget(target)) {
+      panel.finishTarget(() => segmentActionsTrigger(target.segmentId));
 
       return undefined;
     }
@@ -342,6 +345,7 @@ function ProgramBuilder({ view }: { view: DraftView }) {
               <div className="mx-auto w-full max-w-5xl flex-none">
                 <EditorSectionContent
                   builder={builder}
+                  libraryPicks={libraryPicks}
                   onAddBlock={startAddingBlock}
                   sessionOpening={sessionOpening}
                 />
