@@ -1,4 +1,4 @@
-import { isValidElement, type ReactElement, type ReactNode } from 'react';
+import { isValidElement, type ReactElement, type ReactNode, type Ref } from 'react';
 import { ArrowLeft, ArrowRight, type LucideIcon } from 'lucide-react';
 import { Link, type LinkProps } from 'react-router';
 import { SectionEyebrow } from './SectionEyebrow';
@@ -34,6 +34,13 @@ type DeadEndHeadingLevel = 'h1' | 'h2';
 
 type DeadEndIcon = LucideIcon | ReactElement;
 
+type DeadEndIconTone = 'neutral' | 'secondary';
+
+const ICON_TONE_CLASS: Record<DeadEndIconTone, string> = {
+  neutral: 'bg-surface-subtle text-muted-foreground',
+  secondary: 'bg-brand-secondary-surface text-brand-secondary',
+};
+
 function isIconElement(icon: DeadEndIcon): icon is ReactElement {
   return isValidElement(icon);
 }
@@ -47,16 +54,22 @@ function DeadEndIconGlyph({ icon }: { icon: DeadEndIcon }) {
 
 export function DeadEndContent({
   icon,
+  iconTone = 'neutral',
+  iconParity = 'dead-end-icon',
   eyebrow,
   title,
+  headingRef,
   headingLevel: Heading = 'h1',
   description,
   detail,
   children,
 }: {
   icon: DeadEndIcon;
+  iconTone?: DeadEndIconTone;
+  iconParity?: string;
   eyebrow?: string;
   title: string;
+  headingRef?: Ref<HTMLHeadingElement>;
   headingLevel?: DeadEndHeadingLevel;
   description: ReactNode;
   detail?: ReactNode;
@@ -65,13 +78,20 @@ export function DeadEndContent({
   return (
     <>
       <div
-        className="w-20 h-20 bg-surface-subtle text-muted-foreground rounded-full flex items-center justify-center mb-6"
-        data-parity="dead-end-icon"
+        className={cn(
+          'w-20 h-20 rounded-full flex items-center justify-center mb-6',
+          ICON_TONE_CLASS[iconTone],
+        )}
+        data-parity={iconParity}
       >
         <DeadEndIconGlyph icon={icon} />
       </div>
       {eyebrow ? <SectionEyebrow variant="muted">{eyebrow}</SectionEyebrow> : null}
-      <Heading className="font-serif text-display-md text-text-primary tracking-tight">
+      <Heading
+        ref={headingRef}
+        tabIndex={headingRef ? -1 : undefined}
+        className="font-serif text-display-md text-text-primary tracking-tight focus:outline-none"
+      >
         {title}
       </Heading>
       <p className="mt-4 max-w-md text-lg text-text-secondary leading-relaxed">
@@ -126,8 +146,11 @@ export function DeadEndPanel({
 
 export function ErrorPage({
   icon,
+  iconTone,
+  iconParity,
   eyebrow,
   title,
+  headingRef,
   description,
   detail,
   children,
@@ -135,8 +158,11 @@ export function ErrorPage({
   parityRoot,
 }: {
   icon: DeadEndIcon;
+  iconTone?: DeadEndIconTone;
+  iconParity?: string;
   eyebrow?: string;
   title: string;
+  headingRef?: Ref<HTMLHeadingElement>;
   description: ReactNode;
   detail?: ReactNode;
   children?: ReactNode;
@@ -151,8 +177,11 @@ export function ErrorPage({
     >
       <DeadEndContent
         icon={icon}
+        iconTone={iconTone}
+        iconParity={iconParity}
         eyebrow={eyebrow}
         title={title}
+        headingRef={headingRef}
         description={description}
         detail={detail}
       >

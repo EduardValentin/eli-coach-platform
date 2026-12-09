@@ -8651,5 +8651,131 @@
       }
     ],
     "real": []
+  },
+  "confirm-ready": {
+    "prototype": [
+      {
+        "waitFor": "role=button[name=\"Confirm my email\" s]"
+      }
+    ],
+    "real": []
+  },
+  "confirm-reserved": {
+    "prototype": [
+      {
+        "click": "[aria-label=\"Open Dev Toggle\"]"
+      },
+      {
+        "click": "role=tab[name=\"Waitlist\" s]"
+      },
+      {
+        "click": "#dev-confirmation-link"
+      },
+      {
+        "click": "role=option[name=\"Already confirmed, with a spot\" s]"
+      },
+      {
+        "click": "[aria-label=\"Close Dev Settings\"]"
+      },
+      {
+        "waitFor": "role=heading[name=\"You're in.\" s]"
+      }
+    ],
+    "real": []
+  },
+  "confirm-regular": {
+    "prototype": [
+      {
+        "click": "[aria-label=\"Open Dev Toggle\"]"
+      },
+      {
+        "click": "role=tab[name=\"Waitlist\" s]"
+      },
+      {
+        "click": "#dev-confirmation-link"
+      },
+      {
+        "click": "role=option[name=\"Already confirmed, regular pricing\" s]"
+      },
+      {
+        "click": "[aria-label=\"Close Dev Settings\"]"
+      },
+      {
+        "waitFor": "role=heading[name=\"You're on the list.\" s]"
+      }
+    ],
+    "real": []
+  },
+  "confirm-invalid": {
+    "prototype": [
+      {
+        "click": "[aria-label=\"Open Dev Toggle\"]"
+      },
+      {
+        "click": "role=tab[name=\"Waitlist\" s]"
+      },
+      {
+        "click": "#dev-confirmation-link"
+      },
+      {
+        "click": "role=option[name=\"Not valid\" s]"
+      },
+      {
+        "click": "[aria-label=\"Close Dev Settings\"]"
+      },
+      {
+        "waitFor": "role=heading[name=\"This link isn't valid anymore.\" s]"
+      }
+    ],
+    "real": []
+  },
+  "confirm-opening-failed": {
+    "prototype": [
+      {
+        "click": "[aria-label=\"Open Dev Toggle\"]"
+      },
+      {
+        "click": "role=tab[name=\"Waitlist\" s]"
+      },
+      {
+        "click": "#dev-confirmation-link"
+      },
+      {
+        "click": "role=option[name=\"Fails on opening\" s]"
+      },
+      {
+        "click": "[aria-label=\"Close Dev Settings\"]"
+      },
+      {
+        "waitFor": "role=heading[name=\"Something went wrong on our end.\" s]"
+      }
+    ],
+    "real": []
+  },
+  "confirm-press-failed": {
+    "prototype": [
+      {
+        "click": "[aria-label=\"Open Dev Toggle\"]"
+      },
+      {
+        "click": "role=tab[name=\"Waitlist\" s]"
+      },
+      {
+        "click": "#dev-confirmation-press"
+      },
+      {
+        "click": "role=option[name=\"Fails\" s]"
+      },
+      {
+        "click": "[aria-label=\"Close Dev Settings\"]"
+      },
+      {
+        "click": "role=button[name=\"Confirm my email\" s]"
+      },
+      {
+        "waitFor": "[data-parity=\"confirm-problem\"]"
+      }
+    ],
+    "real": []
   }
 }

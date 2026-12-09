@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  confirmWaitlistEmail,
+  resolveWaitlistConfirmation,
   submitWaitlistEmail,
   WaitlistError,
 } from './waitlistService';
@@ -59,5 +61,130 @@ describe('submitWaitlistEmail', () => {
     // assert
     await isDomainError;
     await carriesCode;
+  });
+});
+
+describe('waitlist confirmation link', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  async function settled<T>(pending: Promise<T>): Promise<T> {
+    await vi.advanceTimersByTimeAsync(2000);
+    return pending;
+  }
+
+  it.each([
+    ['fresh', 'ready'],
+    ['confirmed-reserved', 'reserved'],
+    ['confirmed-regular', 'regular'],
+    ['invalid', 'invalid'],
+  ] as const)('opens a %s link as %s', async (linkState, expected) => {
+    // arrange
+    const token = `open-${linkState}`;
+
+    // act
+    const resolved = await settled(resolveWaitlistConfirmation(token, linkState));
+
+    // assert
+    expect(resolved).toBe(expected);
+  });
+
+  it('fails on opening when the link is set to fail', async () => {
+    // arrange
+    const opening = resolveWaitlistConfirmation('open-fails', 'opening-fails');
+    const rejected = expect(opening).rejects.toMatchObject({ code: 'SERVER_ERROR' });
+
+    // act
+    await vi.advanceTimersByTimeAsync(2000);
+
+    // assert
+    await rejected;
+  });
+
+  it('takes a spot when a press finds places left', async () => {
+    // arrange
+    const conditions = { pressOutcome: 'follows-places', placesRemaining: 3 } as const;
+
+    // act
+    const press = await settled(confirmWaitlistEmail('press-places', conditions));
+
+    // assert
+    expect(press).toEqual({ outcome: 'reserved', tookSpot: true });
+  });
+
+  it('confirms at regular pricing when a press finds no places left', async () => {
+    // arrange
+    const conditions = { pressOutcome: 'follows-places', placesRemaining: 0 } as const;
+
+    // act
+    const press = await settled(confirmWaitlistEmail('press-none', conditions));
+
+    // assert
+    expect(press).toEqual({ outcome: 'regular', tookSpot: false });
+  });
+
+  it('answers a replaced link as not valid', async () => {
+    // arrange
+    const conditions = { pressOutcome: 'link-replaced', placesRemaining: 3 } as const;
+
+    // act
+    const press = await settled(confirmWaitlistEmail('press-replaced', conditions));
+
+    // assert
+    expect(press).toEqual({ outcome: 'invalid', tookSpot: false });
+  });
+
+  it('fails a press that is set to fail and leaves the link unconfirmed', async () => {
+    // arrange
+    const failing = confirmWaitlistEmail('press-fails', {
+      pressOutcome: 'fails',
+      placesRemaining: 3,
+    });
+    const rejected = expect(failing).rejects.toMatchObject({ code: 'SERVER_ERROR' });
+    await vi.advanceTimersByTimeAsync(2000);
+    await rejected;
+
+    // act
+    const retry = await settled(
+      confirmWaitlistEmail('press-fails', { pressOutcome: 'follows-places', placesRemaining: 3 }),
+    );
+
+    // assert
+    expect(retry).toEqual({ outcome: 'reserved', tookSpot: true });
+  });
+
+  it('answers a second press with the first outcome and takes no further spot', async () => {
+    // arrange
+    const token = 'press-twice';
+    await settled(
+      confirmWaitlistEmail(token, { pressOutcome: 'follows-places', placesRemaining: 3 }),
+    );
+
+    // act
+    const second = await settled(
+      confirmWaitlistEmail(token, { pressOutcome: 'follows-places', placesRemaining: 2 }),
+    );
+
+    // assert
+    expect(second).toEqual({ outcome: 'reserved', tookSpot: false });
+  });
+
+  it('shows the confirmed outcome directly when a confirmed link is opened again', async () => {
+    // arrange
+    const token = 'open-after-press';
+    await settled(
+      confirmWaitlistEmail(token, { pressOutcome: 'follows-places', placesRemaining: 0 }),
+    );
+
+    // act
+    const resolved = await settled(resolveWaitlistConfirmation(token, 'fresh'));
+
+    // assert
+    expect(resolved).toBe('regular');
   });
 });

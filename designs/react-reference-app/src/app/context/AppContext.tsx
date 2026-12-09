@@ -100,6 +100,12 @@ import {
   type PrototypePaymentPortalOutcome,
   type PrototypeStartNowOutcome,
 } from '../services/subscriptionService';
+import {
+  WAITLIST_CONFIRMATION_LINK_STATES,
+  WAITLIST_CONFIRMATION_PRESS_OUTCOMES,
+  type WaitlistConfirmationLinkState,
+  type WaitlistConfirmationPressOutcome,
+} from '../services/waitlistService';
 import { optionOrDefault } from '../utils/optionOrDefault';
 import {
   isBeforeStage,
@@ -175,6 +181,8 @@ type AppState = {
   nutritionBlockCompleted: boolean;
   nutritionPreferenceConflict: boolean;
   waitlistReducedPricingPlacesRemaining: PrototypeReducedPricingPlacesRemaining;
+  waitlistConfirmationLink: WaitlistConfirmationLinkState;
+  waitlistConfirmationPress: WaitlistConfirmationPressOutcome;
   isStoreCatalogEmpty: boolean;
   storeCheckoutOutcome: PrototypeStoreCheckoutOutcome;
   storePaidCheckoutOutcome: PrototypeStorePaidCheckoutOutcome;
@@ -253,6 +261,8 @@ const defaultState: AppState = {
   nutritionBlockCompleted: false,
   nutritionPreferenceConflict: false,
   waitlistReducedPricingPlacesRemaining: PROTOTYPE_REDUCED_PRICING_PLACES_TOTAL,
+  waitlistConfirmationLink: 'fresh',
+  waitlistConfirmationPress: 'follows-places',
   isStoreCatalogEmpty: false,
   storeCheckoutOutcome: 'success',
   storePaidCheckoutOutcome: 'paid-success',
@@ -400,6 +410,16 @@ function parseDevParamsFromURL(): AppState {
     state.nutritionPreferenceConflict = params.get('npref') === '1';
   }
   state.waitlistReducedPricingPlacesRemaining = parseReducedPricingPlacesRemaining(params);
+  state.waitlistConfirmationLink = optionOrDefault(
+    WAITLIST_CONFIRMATION_LINK_STATES,
+    params.get('confirmlink'),
+    defaultState.waitlistConfirmationLink,
+  );
+  state.waitlistConfirmationPress = optionOrDefault(
+    WAITLIST_CONFIRMATION_PRESS_OUTCOMES,
+    params.get('confirmpress'),
+    defaultState.waitlistConfirmationPress,
+  );
   if (params.has('storeempty')) {
     state.isStoreCatalogEmpty = params.get('storeempty') === '1';
   }
@@ -778,6 +798,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     url.searchParams.delete('npref');
     url.searchParams.delete('availability');
     url.searchParams.delete('places');
+    url.searchParams.delete('confirmlink');
+    url.searchParams.delete('confirmpress');
     url.searchParams.delete('storeempty');
     url.searchParams.delete('checkout');
     url.searchParams.delete('paidcheckout');
@@ -860,6 +882,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
       url.searchParams.set('availability', 'closed');
     } else if (appState.waitlistReducedPricingPlacesRemaining !== defaultState.waitlistReducedPricingPlacesRemaining) {
       url.searchParams.set('places', String(appState.waitlistReducedPricingPlacesRemaining));
+    }
+    if (appState.waitlistConfirmationLink !== defaultState.waitlistConfirmationLink) {
+      url.searchParams.set('confirmlink', appState.waitlistConfirmationLink);
+    }
+    if (appState.waitlistConfirmationPress !== defaultState.waitlistConfirmationPress) {
+      url.searchParams.set('confirmpress', appState.waitlistConfirmationPress);
     }
     if (appState.isStoreCatalogEmpty) url.searchParams.set('storeempty', '1');
     if (appState.storeCheckoutOutcome !== 'success') {

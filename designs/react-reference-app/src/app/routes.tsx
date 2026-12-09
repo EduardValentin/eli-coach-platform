@@ -25,6 +25,7 @@ import { CheckoutComplete } from "./pages/CheckoutComplete";
 import { StoreCheckoutStandIn } from "./pages/StoreCheckoutStandIn";
 import { StoreOrderComplete } from "./pages/StoreOrderComplete";
 import { InvitationLanding } from "./pages/InvitationLanding";
+import { WaitlistConfirm } from "./pages/WaitlistConfirm";
 import { PortalLayout } from "./components/client-portal/PortalLayout";
 import { ClientDashboard } from "./pages/client-portal/ClientDashboard";
 import { ClientProgram } from "./pages/client-portal/ClientProgram";
@@ -136,6 +137,7 @@ export const router = createBrowserRouter(
         { path: "checkout/:sessionId", Component: CheckoutStandIn },
         { path: "checkout/store/:sessionId", Component: StoreCheckoutStandIn },
         { path: "invitation", Component: InvitationLanding },
+        { path: "waitlist/confirm", Component: WaitlistConfirm },
         { path: "email-preview", Component: EmailPreview },
         { path: "downloads", Component: DownloadPage },
         { path: "privacy", Component: Privacy },
