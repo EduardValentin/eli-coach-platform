@@ -38,6 +38,7 @@ export {
 } from "./typography";
 export { toggled } from "./toggled";
 export { useDisplayTimeZone } from "./use-display-time-zone";
+export { useIntervalWhileVisible } from "./use-interval-while-visible";
 export { useFragmentToken } from "./use-fragment-token";
 export {
   useSearchParamsWriter,
