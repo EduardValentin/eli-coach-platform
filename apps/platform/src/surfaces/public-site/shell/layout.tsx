@@ -58,7 +58,9 @@ clientLoader.hydrate = true as const;
 // re-fetch the shell, or the URL would wait on it. A submission is declined too,
 // because a submission must not change what the page shows (PRD Rule 19): a new
 // and a repeated signup leave the same page. Anything else re-fetches the shell,
-// including the landing page's periodic revalidate() for the waitlist state.
+// including the landing page's periodic revalidate() for the waitlist state. The
+// root sits that re-read out, so a failed one falls back to the shell's last read
+// instead of the root's error page.
 export function shouldRevalidate({
   currentUrl,
   defaultShouldRevalidate,

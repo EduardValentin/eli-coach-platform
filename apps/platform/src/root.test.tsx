@@ -16,12 +16,13 @@ import {
   Outlet,
   RouterProvider,
   useNavigate,
+  type ShouldRevalidateFunctionArgs,
 } from "react-router";
 import { configureAxe } from "vitest-axe";
 
 import { COACH_PORTAL_ROUTE_SEGMENT } from "~/bounded-contexts/access/public/paths";
 
-import { ErrorBoundary, Layout, meta } from "./root";
+import { ErrorBoundary, Layout, meta, shouldRevalidate } from "./root";
 
 const axe = configureAxe({
   rules: {
@@ -521,6 +522,149 @@ describe("root ErrorBoundary", () => {
     expect(screen.queryByText("Evoa is almost here.")).not.toBeInTheDocument();
   });
 });
+
+describe("root shouldRevalidate", () => {
+  afterEach(() => {
+    document.documentElement.removeAttribute("data-app-base-path");
+  });
+
+  it.each([
+    { from: "/", situation: "a navigation to another page", to: "/pricing" },
+    {
+      from: "/pricing",
+      situation: "a navigation back to the landing page",
+      to: "/",
+    },
+    {
+      from: "/",
+      situation: "a change of only the query on the landing page",
+      to: "/?ref=footer",
+    },
+    {
+      from: "/pricing",
+      situation: "a same-URL load of another page",
+      to: "/pricing",
+    },
+  ])("reads the root again on $situation", ({ from, to }) => {
+    // arrange
+    const args = revalidationArgs({ from, to });
+
+    // act
+    const readsRoot = shouldRevalidate(args);
+
+    // assert
+    expect(readsRoot).toBe(true);
+  });
+
+  it("reads the root again after a submission on the landing page", () => {
+    // arrange
+    const args = revalidationArgs({ formMethod: "POST", from: "/", to: "/" });
+
+    // act
+    const readsRoot = shouldRevalidate(args);
+
+    // assert
+    expect(readsRoot).toBe(true);
+  });
+
+  it("reads the root again on a same-URL load of another page served under a base path", () => {
+    // arrange
+    document.documentElement.setAttribute(
+      "data-app-base-path",
+      "/eli-coach-platform",
+    );
+    const args = revalidationArgs({
+      from: "/eli-coach-platform/pricing",
+      to: "/eli-coach-platform/pricing",
+    });
+
+    // act
+    const readsRoot = shouldRevalidate(args);
+
+    // assert
+    expect(readsRoot).toBe(true);
+  });
+
+  it("leaves the root out when React Router itself declines", () => {
+    // arrange
+    const args = {
+      ...revalidationArgs({ from: "/", to: "/pricing" }),
+      defaultShouldRevalidate: false,
+    };
+
+    // act
+    const readsRoot = shouldRevalidate(args);
+
+    // assert
+    expect(readsRoot).toBe(false);
+  });
+
+  it.each([
+    { basePath: "/", landingUrl: "/" },
+    { basePath: "/eli-coach-platform", landingUrl: "/eli-coach-platform" },
+    { basePath: "/eli-coach-platform", landingUrl: "/eli-coach-platform/" },
+  ])(
+    "leaves the root out of a same-URL load of the landing page at $landingUrl",
+    ({ basePath, landingUrl }) => {
+      // arrange
+      document.documentElement.setAttribute("data-app-base-path", basePath);
+      const args = revalidationArgs({ from: landingUrl, to: landingUrl });
+
+      // act
+      const readsRoot = shouldRevalidate(args);
+
+      // assert
+      expect(readsRoot).toBe(false);
+    },
+  );
+
+  it("still shows the root error page when the first load of the landing page fails", async () => {
+    // arrange
+    const router = createMemoryRouter(
+      [
+        {
+          children: [{ element: <p>Home</p>, index: true }],
+          ErrorBoundary,
+          loader: () => {
+            throw new Response("Service Unavailable", { status: 503 });
+          },
+          path: "/",
+          shouldRevalidate,
+        },
+      ],
+      { initialEntries: ["/"] },
+    );
+
+    // act
+    render(<RouterProvider router={router} />);
+
+    // assert
+    expect(
+      await screen.findByRole("heading", {
+        level: 1,
+        name: "Something went wrong",
+      }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Home")).not.toBeInTheDocument();
+  });
+});
+
+// In framework mode React Router offers every navigation and every successful
+// submission to the root as a revalidation.
+function revalidationArgs(options: {
+  formMethod?: "POST";
+  from: string;
+  to: string;
+}): ShouldRevalidateFunctionArgs {
+  return {
+    currentParams: {},
+    currentUrl: new URL(options.from, "https://evoa.test"),
+    defaultShouldRevalidate: true,
+    formMethod: options.formMethod,
+    nextParams: {},
+    nextUrl: new URL(options.to, "https://evoa.test"),
+  };
+}
 
 describe("root meta", () => {
   it("titles the placeholder and keeps it out of search results", () => {

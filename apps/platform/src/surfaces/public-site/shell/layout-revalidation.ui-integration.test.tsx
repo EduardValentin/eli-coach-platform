@@ -46,6 +46,10 @@ import {
 } from "~/bounded-contexts/sales/waitlist/ui/public/api-client";
 import HomeRoute from "~/surfaces/public-site/pages/home/home";
 import PricingRoute from "~/surfaces/public-site/pages/pricing/pricing";
+import {
+  ErrorBoundary as RootErrorBoundary,
+  shouldRevalidate as rootShouldRevalidate,
+} from "~/root";
 
 import PublicLayoutRoute, { clientLoader, shouldRevalidate } from "./layout";
 import type { PublicLayoutLoaderData } from "./layout.server";
@@ -263,10 +267,13 @@ function createCatalog() {
 describe("public shell waitlist re-read", () => {
   const rereadInterval = 30_000;
   const waitlistState = { failing: false, remaining: 10 };
+  const rootState = { failing: false };
+  const servedBasePath = "/eli-coach-platform";
   const realSetInterval = globalThis.setInterval;
   const realClearInterval = globalThis.clearInterval;
   const rereadTimers = new Map<number, () => void>();
   let nextTimerId = 1_000_000;
+  let rootReads = 0;
   let shellReads = 0;
   let visibility: DocumentVisibilityState = "visible";
 
@@ -292,6 +299,8 @@ describe("public shell waitlist re-read", () => {
     }) as typeof clearInterval);
     waitlistState.failing = false;
     waitlistState.remaining = 10;
+    rootState.failing = false;
+    rootReads = 0;
     shellReads = 0;
     visibility = "visible";
     Object.defineProperty(document, "visibilityState", {
@@ -315,6 +324,7 @@ describe("public shell waitlist re-read", () => {
     vi.restoreAllMocks();
     Reflect.deleteProperty(document, "visibilityState");
     Reflect.deleteProperty(window, "scrollY");
+    document.documentElement.removeAttribute("data-app-base-path");
   });
 
   it("shows the new number in the hero after 30 seconds, without a navigation", async () => {
@@ -478,6 +488,108 @@ describe("public shell waitlist re-read", () => {
     expect(scrollTo).not.toHaveBeenCalled();
   });
 
+  it("keeps the page, the typed text and the focus when the root read fails", async () => {
+    // arrange
+    const user = userEvent.setup({ delay: null });
+    renderLanding();
+    await settle();
+    const field = heroEmailField();
+    const counter = heroCounter();
+    await user.type(field, "eli@example.com");
+
+    // act
+    rootState.failing = true;
+    await advance(rereadInterval);
+
+    // assert
+    expect(rootErrorPage()).toBeNull();
+    expect(heroCounter()).toBe(counter);
+    expect(heroCounter()).toHaveTextContent("10 spots left");
+    expect(
+      screen.getByRole("heading", { name: "Don't miss your spot" }),
+    ).toBeInTheDocument();
+    expect(heroEmailField()).toBe(field);
+    expect(field).toHaveValue("eli@example.com");
+    expect(field).toHaveFocus();
+    expect(window.scrollY).toBe(480);
+
+    rootState.failing = false;
+    waitlistState.remaining = 6;
+    await advance(rereadInterval);
+
+    expect(heroCounter()).toHaveTextContent("6 spots left");
+  });
+
+  it("keeps the page, the typed text and the focus when the whole re-read is lost", async () => {
+    // arrange
+    const user = userEvent.setup({ delay: null });
+    renderLanding();
+    await settle();
+    const field = heroEmailField();
+    await user.type(field, "eli@example.com");
+
+    // act
+    rootState.failing = true;
+    waitlistState.failing = true;
+    waitlistState.remaining = 0;
+    await advance(rereadInterval);
+
+    // assert
+    expect(rootErrorPage()).toBeNull();
+    expect(heroCounter()).toHaveTextContent("10 spots left");
+    expect(screen.queryByText("This round is full")).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Don't miss your spot" }),
+    ).toBeInTheDocument();
+    expect(heroEmailField()).toBe(field);
+    expect(field).toHaveValue("eli@example.com");
+    expect(field).toHaveFocus();
+    expect(window.scrollY).toBe(480);
+
+    rootState.failing = false;
+    waitlistState.failing = false;
+    await advance(rereadInterval);
+
+    expect(screen.getByText("This round is full")).toBeInTheDocument();
+  });
+
+  it("keeps the page when the root read fails on a landing page served under a base path", async () => {
+    // arrange
+    const user = userEvent.setup({ delay: null });
+    document.documentElement.setAttribute("data-app-base-path", servedBasePath);
+    renderLanding(servedBasePath, servedBasePath);
+    await settle();
+    const field = heroEmailField();
+    const counter = heroCounter();
+    await user.type(field, "eli@example.com");
+
+    // act
+    rootState.failing = true;
+    await advance(rereadInterval);
+
+    // assert
+    expect(rootErrorPage()).toBeNull();
+    expect(heroCounter()).toBe(counter);
+    expect(heroCounter()).toHaveTextContent("10 spots left");
+    expect(heroEmailField()).toBe(field);
+    expect(field).toHaveValue("eli@example.com");
+    expect(field).toHaveFocus();
+  });
+
+  it("still reads the root again when another page served under a base path is loaded again", async () => {
+    // arrange
+    document.documentElement.setAttribute("data-app-base-path", servedBasePath);
+    const router = renderLanding(`${servedBasePath}/pricing`, servedBasePath);
+    await settle();
+    const readsAfterLoad = rootReads;
+
+    // act
+    await act(() => router.navigate("/pricing"));
+
+    // assert
+    expect(rootReads).toBe(readsAfterLoad + 1);
+  });
+
   it("makes no periodic request on the pricing page", async () => {
     // arrange
     renderLanding("/pricing");
@@ -513,6 +625,10 @@ describe("public shell waitlist re-read", () => {
     act(() => {
       document.dispatchEvent(new Event("visibilitychange"));
     });
+  }
+
+  function rootErrorPage() {
+    return screen.queryByRole("heading", { name: "Something went wrong" });
   }
 
   function heroCounter() {
@@ -554,38 +670,58 @@ describe("public shell waitlist re-read", () => {
     };
   }
 
-  function renderLanding(entry = "/") {
+  function readRoot() {
+    rootReads += 1;
+
+    if (rootState.failing) {
+      throw new Error("The root could not be read");
+    }
+
+    return { clerkState: {} };
+  }
+
+  function renderLanding(entry = "/", basename?: string) {
     const router = createMemoryRouter(
       [
         {
-          action: async ({ request }) => fetch(request),
-          path: WAITLIST_API_PATH,
-        },
-        {
           children: [
-            { Component: HomeRoute, index: true },
             {
-              Component: PricingRoute,
-              loader: () => ({
-                cards: presentBundleCards(COACHING_BUNDLES, "regular"),
-                waitlist: presentWaitlist(createWaitlist()),
-              }),
-              path: "pricing",
+              action: async ({ request }) => fetch(request),
+              path: WAITLIST_API_PATH,
+            },
+            {
+              children: [
+                { Component: HomeRoute, index: true },
+                {
+                  Component: PricingRoute,
+                  loader: () => ({
+                    cards: presentBundleCards(COACHING_BUNDLES, "regular"),
+                    waitlist: presentWaitlist(createWaitlist()),
+                  }),
+                  path: "pricing",
+                },
+              ],
+              Component: PublicLayoutRoute,
+              loader: (args) =>
+                clientLoader({
+                  ...args,
+                  serverLoader: async () => readShell(),
+                } as unknown as ClientLoaderFunctionArgs),
+              path: "/",
+              shouldRevalidate,
             },
           ],
-          Component: PublicLayoutRoute,
-          loader: (args) =>
-            clientLoader({
-              ...args,
-              serverLoader: async () => readShell(),
-            } as unknown as ClientLoaderFunctionArgs),
-          path: "/",
-          shouldRevalidate,
+          ErrorBoundary: RootErrorBoundary,
+          id: "root",
+          loader: readRoot,
+          shouldRevalidate: rootShouldRevalidate,
         },
       ],
-      { initialEntries: [entry] },
+      { basename, initialEntries: [entry] },
     );
 
-    return render(<RouterProvider router={router} />);
+    render(<RouterProvider router={router} />);
+
+    return router;
   }
 });
