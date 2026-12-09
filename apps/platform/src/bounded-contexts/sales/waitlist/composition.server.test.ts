@@ -69,7 +69,10 @@ describe("composeWaitlistFeature", () => {
     const waitlist = await feature.waitlistController.getWaitlist();
 
     // assert
-    expect(waitlist).toMatchObject({ availability: null, enabled: true });
+    expect(waitlist).toMatchObject({
+      enabled: true,
+      reducedPricingPlaces: null,
+    });
   });
 
   it("hands subscriptions the pricing eligibility the waitlist entries earn", async () => {

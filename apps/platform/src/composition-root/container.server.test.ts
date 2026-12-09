@@ -143,7 +143,7 @@ describe("platform container", () => {
 
     // assert
     expect(waitlist).toMatchObject({
-      availability: null,
+      reducedPricingPlaces: null,
       enabled: true,
     });
   });

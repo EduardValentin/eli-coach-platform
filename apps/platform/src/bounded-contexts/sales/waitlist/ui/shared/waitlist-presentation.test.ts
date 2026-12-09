@@ -21,7 +21,6 @@ const scenarios = [
     },
     name: "disabled",
     waitlist: {
-      availability: "available",
       enabled: false,
       offer: activeOffer,
       reducedPricingPlaces: { remaining: 10, total: 10 },
@@ -39,7 +38,6 @@ const scenarios = [
     },
     name: "open",
     waitlist: {
-      availability: "available",
       enabled: true,
       offer: activeOffer,
       reducedPricingPlaces: { remaining: 3, total: 10 },
@@ -57,7 +55,6 @@ const scenarios = [
     },
     name: "open with two of ten left",
     waitlist: {
-      availability: "available",
       enabled: true,
       offer: activeOffer,
       reducedPricingPlaces: { remaining: 2, total: 10 },
@@ -75,7 +72,6 @@ const scenarios = [
     },
     name: "closed",
     waitlist: {
-      availability: "closed",
       enabled: true,
       offer: activeOffer,
       reducedPricingPlaces: { remaining: 0, total: 10 },
@@ -93,7 +89,6 @@ const scenarios = [
     },
     name: "unavailable",
     waitlist: {
-      availability: null,
       enabled: true,
       offer: activeOffer,
       reducedPricingPlaces: null,

@@ -5,11 +5,8 @@ import type { ConfirmationLink } from "./confirmation-link";
 import type { ConfirmationLinkTokenGeneratorPort } from "./confirmation-link-token-generator-port";
 import type { ConfirmationLinksPort } from "./confirmation-links-port";
 import type { ConsentVersionsPort } from "./consent-versions-port";
-import type { Waitlist } from "./waitlist";
-import type {
-  WaitlistEmailsPort,
-  WaitlistReducedPricing,
-} from "./waitlist-emails-port";
+import type { Waitlist, WaitlistReducedPricing } from "./waitlist";
+import type { WaitlistEmailsPort } from "./waitlist-emails-port";
 import type { WaitlistEntriesPort } from "./waitlist-entries-port";
 import type { WaitlistIncidentsPort } from "./waitlist-incidents-port";
 
@@ -130,9 +127,8 @@ export class JoinWaitlistUseCase {
         campaignSlug: offer.campaignSlug,
       });
 
-    return this.options.waitlist.availability(reducedPricingAllocationCount) ===
-      "available"
-      ? "offered"
-      : "not-offered";
+    return this.options.waitlist.reducedPricingOffer(
+      reducedPricingAllocationCount,
+    );
   }
 }

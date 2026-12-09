@@ -24,7 +24,6 @@ describe("pricing page loader", () => {
     async (remaining) => {
       // arrange
       const { args, loadPricingCards } = createLoaderArguments({
-        availability: "available",
         enabled: true,
         offer: activeOffer,
         reducedPricingPlaces: { remaining, total: 10 },
@@ -40,18 +39,16 @@ describe("pricing page loader", () => {
   );
 
   it.each([
-    { availability: "closed", enabled: true },
-    { availability: null, enabled: true },
-    { availability: "available", enabled: false },
+    { enabled: true, reducedPricingPlaces: { remaining: 0, total: 10 } },
+    { enabled: true, reducedPricingPlaces: null },
+    { enabled: false, reducedPricingPlaces: { remaining: 2, total: 10 } },
   ] as const)(
-    "presents the regular cards when the waitlist offers no bundle price ($availability, enabled $enabled)",
+    "presents the regular cards when the waitlist offers no bundle price (places $reducedPricingPlaces, enabled $enabled)",
     async (waitlist) => {
       // arrange
       const { args, loadPricingCards } = createLoaderArguments({
         ...waitlist,
         offer: activeOffer,
-        reducedPricingPlaces:
-          waitlist.availability === null ? null : { remaining: 0, total: 10 },
       });
 
       // act
@@ -66,7 +63,6 @@ describe("pricing page loader", () => {
   it("presents the whole page from a single waitlist read", async () => {
     // arrange
     const { args, getWaitlist } = createLoaderArguments({
-      availability: "available",
       enabled: true,
       offer: activeOffer,
       reducedPricingPlaces: { remaining: 2, total: 10 },

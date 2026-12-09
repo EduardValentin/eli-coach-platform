@@ -22,7 +22,6 @@ import {
 import { loader, shouldRevalidate } from "./layout";
 
 const liveWaitlist = {
-  availability: "available",
   reducedPricingPlaces: { remaining: 2, total: 10 },
   enabled: true,
   offer: {

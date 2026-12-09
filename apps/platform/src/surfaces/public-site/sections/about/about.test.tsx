@@ -23,7 +23,6 @@ function renderWaitlistAbout() {
         element: (
           <PublicAbout
             waitlist={presentWaitlist({
-              availability: "available",
               reducedPricingPlaces: { remaining: 10, total: 10 },
               enabled: true,
               offer: activeOffer,
@@ -46,7 +45,6 @@ function renderNormalAbout() {
         element: (
           <PublicAbout
             waitlist={presentWaitlist({
-              availability: "available",
               reducedPricingPlaces: { remaining: 10, total: 10 },
               enabled: false,
               offer: activeOffer,

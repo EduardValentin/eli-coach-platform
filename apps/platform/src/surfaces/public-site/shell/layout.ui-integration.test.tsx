@@ -81,7 +81,6 @@ function createWaitlist(
   overrides?: Partial<WaitlistSnapshot>,
 ): WaitlistSnapshot {
   return {
-    availability: "available",
     reducedPricingPlaces: { remaining: 10, total: 10 },
     enabled: true,
     offer: activeOffer,
@@ -237,7 +236,6 @@ describe("public layout UI integration", () => {
     // act
     renderPublicHomeShell(
       createWaitlist({
-        availability: "closed",
         reducedPricingPlaces: { remaining: 0, total: 10 },
       }),
     );
@@ -263,7 +261,6 @@ describe("public layout UI integration", () => {
     // act
     renderPublicHomeShell(
       createWaitlist({
-        availability: "closed",
         enabled: false,
         reducedPricingPlaces: { remaining: 0, total: 10 },
       }),
@@ -297,7 +294,6 @@ describe("public layout UI integration", () => {
 
     renderPublicHomeShell(
       createWaitlist({
-        availability: "available",
         reducedPricingPlaces: { remaining: 2, total: 10 },
       }),
     );
@@ -336,7 +332,7 @@ describe("public layout UI integration", () => {
 
     // act
     renderPublicHomeShell(
-      createWaitlist({ availability: null, reducedPricingPlaces: null }),
+      createWaitlist({ reducedPricingPlaces: null }),
     );
     await screen.findByRole("main", { name: /\S/ }, uiIntegrationWait);
     const footer = getFooterCta();

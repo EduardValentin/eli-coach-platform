@@ -1,7 +1,7 @@
 import type { ClockPort } from "./clock-port";
 import type { ConfirmationLinkTokenHasherPort } from "./confirmation-link-token-hasher-port";
 import type { ConfirmationLinksPort } from "./confirmation-links-port";
-import { confirmedOutcomeOf, type WaitlistConfirmedOutcome } from "./waitlist";
+import { Waitlist, type WaitlistConfirmedOutcome } from "./waitlist";
 
 export type ConfirmationLinkResolution = {
   state: "ready" | WaitlistConfirmedOutcome | "invalid";
@@ -31,6 +31,6 @@ export class ResolveConfirmationLinkUseCase {
       return { state: "ready" };
     }
 
-    return { state: confirmedOutcomeOf(found.entry.pricing) };
+    return { state: Waitlist.confirmedOutcomeOf(found.entry.pricing) };
   }
 }

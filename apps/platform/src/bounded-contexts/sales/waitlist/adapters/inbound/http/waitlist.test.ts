@@ -418,7 +418,6 @@ describe("WaitlistController", () => {
     // arrange
     const waitlistController = createController({
       getWaitlist: vi.fn().mockResolvedValue({
-        availability: "available",
         reducedPricingPlaces: { remaining: 10, total: 10 },
         enabled: true,
         offer: activeOffer,
@@ -430,7 +429,6 @@ describe("WaitlistController", () => {
 
     // assert
     expect(waitlist).toEqual({
-      availability: "available",
       reducedPricingPlaces: { remaining: 10, total: 10 },
       enabled: true,
       offer: activeOffer,

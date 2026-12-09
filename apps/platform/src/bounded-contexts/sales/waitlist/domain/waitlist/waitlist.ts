@@ -5,8 +5,6 @@ export type WaitlistOffer = {
   plan: WaitlistOfferPlan;
 };
 
-export type WaitlistAvailability = "available" | "closed";
-
 export type WaitlistReducedPricingPlaces = {
   remaining: number;
   total: number;
@@ -15,7 +13,6 @@ export type WaitlistReducedPricingPlaces = {
 export type WaitlistSnapshot = {
   enabled: boolean;
   offer: WaitlistOffer;
-  availability: WaitlistAvailability | null;
   reducedPricingPlaces: WaitlistReducedPricingPlaces | null;
 };
 
@@ -28,11 +25,7 @@ export type WaitlistSignupPricing = "reduced" | "regular";
 
 export type WaitlistConfirmedOutcome = "reserved" | "regular";
 
-export function confirmedOutcomeOf(
-  pricing: WaitlistSignupPricing,
-): WaitlistConfirmedOutcome {
-  return pricing === "reduced" ? "reserved" : "regular";
-}
+export type WaitlistReducedPricing = "offered" | "not-offered";
 
 type WaitlistProps = {
   offer: WaitlistOffer;
@@ -51,10 +44,20 @@ export class Waitlist {
     return new Waitlist(props);
   }
 
-  availability(reducedPricingAllocationCount: number): WaitlistAvailability {
-    const { remaining } = this.reducedPricingPlaces(reducedPricingAllocationCount);
+  static confirmedOutcomeOf(
+    pricing: WaitlistSignupPricing,
+  ): WaitlistConfirmedOutcome {
+    return pricing === "reduced" ? "reserved" : "regular";
+  }
 
-    return remaining === 0 ? "closed" : "available";
+  reducedPricingOffer(
+    reducedPricingAllocationCount: number,
+  ): WaitlistReducedPricing {
+    const { remaining } = this.reducedPricingPlaces(
+      reducedPricingAllocationCount,
+    );
+
+    return remaining > 0 ? "offered" : "not-offered";
   }
 
   reducedPricingPlaces(

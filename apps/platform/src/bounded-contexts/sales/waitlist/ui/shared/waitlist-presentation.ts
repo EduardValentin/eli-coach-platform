@@ -41,9 +41,9 @@ function resolveWaitlistMode(waitlist: WaitlistSnapshot): WaitlistMode {
     return "disabled";
   }
 
-  if (waitlist.availability === null) {
+  if (waitlist.reducedPricingPlaces === null) {
     return "unavailable";
   }
 
-  return waitlist.availability === "available" ? "open" : "closed";
+  return waitlist.reducedPricingPlaces.remaining === 0 ? "closed" : "open";
 }

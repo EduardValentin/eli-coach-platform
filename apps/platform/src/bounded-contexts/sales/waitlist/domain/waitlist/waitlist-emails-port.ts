@@ -1,6 +1,8 @@
-import type { WaitlistOffer, WaitlistSignupPricing } from "./waitlist";
-
-export type WaitlistReducedPricing = "offered" | "not-offered";
+import type {
+  WaitlistOffer,
+  WaitlistReducedPricing,
+  WaitlistSignupPricing,
+} from "./waitlist";
 
 export type WaitlistEmailDelivery = "sent" | "unconfirmed" | "rejected";
 

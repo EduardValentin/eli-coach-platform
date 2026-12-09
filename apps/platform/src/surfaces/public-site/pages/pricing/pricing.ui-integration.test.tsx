@@ -66,7 +66,6 @@ function presentedWaitlist(
 }
 
 const OPEN_WAITLIST = presentedWaitlist({
-  availability: "available",
   enabled: true,
   reducedPricingPlaces: { remaining: 10, total: 10 },
 });
@@ -220,7 +219,6 @@ describe("PricingRoute", () => {
     (remaining) => {
       // arrange
       const waitlist = presentedWaitlist({
-        availability: "available",
         enabled: true,
         reducedPricingPlaces: { remaining, total: 10 },
       });
@@ -242,7 +240,6 @@ describe("PricingRoute", () => {
     // arrange
     const user = userEvent.setup();
     const waitlist = presentedWaitlist({
-      availability: null,
       enabled: true,
       reducedPricingPlaces: null,
     });
@@ -265,7 +262,6 @@ describe("PricingRoute", () => {
   it("renders normal pricing with the assessment booking link", () => {
     // arrange
     const waitlist = presentedWaitlist({
-      availability: "available",
       enabled: false,
       reducedPricingPlaces: { remaining: 10, total: 10 },
     });
@@ -284,7 +280,6 @@ describe("PricingRoute", () => {
   it("reads the normal-mode plan copy and hides the old copy", () => {
     // arrange
     const waitlist = presentedWaitlist({
-      availability: "available",
       enabled: false,
       reducedPricingPlaces: { remaining: 10, total: 10 },
     });
@@ -310,7 +305,6 @@ describe("PricingRoute", () => {
   it("keeps the waiting-list copy in waiting-list mode", () => {
     // arrange
     const waitlist = presentedWaitlist({
-      availability: "available",
       enabled: true,
       reducedPricingPlaces: { remaining: 10, total: 10 },
     });
@@ -342,7 +336,6 @@ describe("PricingRoute", () => {
     // arrange
     const user = userEvent.setup();
     const waitlist = presentedWaitlist({
-      availability: "closed",
       enabled: true,
       reducedPricingPlaces: { remaining: 0, total: 10 },
     });
@@ -402,7 +395,6 @@ describe("PricingRoute", () => {
   it("shows the waitlist pill, the confirmation sentence and no spots-left line while spots remain", () => {
     // arrange
     const waitlist = presentedWaitlist({
-      availability: "available",
       enabled: true,
       reducedPricingPlaces: { remaining: 3, total: 10 },
     });
@@ -421,7 +413,6 @@ describe("PricingRoute", () => {
   it("shows the reduced and original prices and the savings badges of the waitlist pricing", () => {
     // arrange
     const waitlist = presentedWaitlist({
-      availability: "available",
       enabled: true,
       reducedPricingPlaces: { remaining: 3, total: 10 },
     });
@@ -444,13 +435,12 @@ describe("PricingRoute", () => {
 
   it.each([
     {
-      availability: "closed",
       enabled: true,
       reducedPricingPlaces: { remaining: 0, total: 10 },
     },
-    { availability: null, enabled: true, reducedPricingPlaces: null },
+    { enabled: true, reducedPricingPlaces: null },
   ] as const)(
-    "shows no waitlist pill and the first-to-know sentence ($availability)",
+    "shows no waitlist pill and the first-to-know sentence (places $reducedPricingPlaces)",
     (snapshot) => {
       // arrange
       const waitlist = presentedWaitlist(snapshot);
@@ -468,7 +458,6 @@ describe("PricingRoute", () => {
   it("shows no waitlist pill and no count for normal pricing", () => {
     // arrange
     const waitlist = presentedWaitlist({
-      availability: "available",
       enabled: false,
       reducedPricingPlaces: { remaining: 10, total: 10 },
     });
@@ -485,7 +474,6 @@ describe("PricingRoute", () => {
     // arrange
     const user = userEvent.setup();
     const waitlistAfterTheJoin = presentedWaitlist({
-      availability: "available",
       enabled: true,
       reducedPricingPlaces: { remaining: 2, total: 10 },
     });
@@ -497,7 +485,6 @@ describe("PricingRoute", () => {
     );
     renderPricingRoute(
       presentedWaitlist({
-        availability: "available",
         enabled: true,
         reducedPricingPlaces: { remaining: 3, total: 10 },
       }),

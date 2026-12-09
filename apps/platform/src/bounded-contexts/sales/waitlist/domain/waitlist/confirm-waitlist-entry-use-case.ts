@@ -1,10 +1,6 @@
 import type { ClockPort } from "./clock-port";
 import type { ConfirmationLinkTokenHasherPort } from "./confirmation-link-token-hasher-port";
-import {
-  confirmedOutcomeOf,
-  type Waitlist,
-  type WaitlistConfirmedOutcome,
-} from "./waitlist";
+import { Waitlist, type WaitlistConfirmedOutcome } from "./waitlist";
 import type {
   WaitlistEmailsPort,
   WaitlistOutcomeEmail,
@@ -48,7 +44,7 @@ export class ConfirmWaitlistEntryUseCase {
       });
     }
 
-    return { state: confirmedOutcomeOf(confirmation.pricing) };
+    return { state: Waitlist.confirmedOutcomeOf(confirmation.pricing) };
   }
 
   private sendOutcomeWithoutBlocking(message: WaitlistOutcomeEmail): void {

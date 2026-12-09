@@ -71,7 +71,6 @@ function renderHeroWithApi() {
           <PublicHero
             botDetection={STATIC_BOT_DETECTION}
             waitlist={presentWaitlist({
-              availability: "available",
               reducedPricingPlaces: { remaining: 10, total: 10 },
               enabled: true,
               offer: activeOffer,

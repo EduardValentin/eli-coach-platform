@@ -22,7 +22,6 @@ const STATIC_BOT_DETECTION = {
 const STATIC_CONTEXT = {
   botDetection: STATIC_BOT_DETECTION,
   waitlist: presentWaitlist({
-    availability: "available",
     reducedPricingPlaces: { remaining: 10, total: 10 },
     enabled: false,
     offer: { campaignSlug: "all-bundles-launch-1", plan: "all-bundles" },

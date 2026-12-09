@@ -139,7 +139,7 @@ async function settleBackgroundDelivery(): Promise<void> {
 }
 
 describe("GetWaitlistUseCase", () => {
-  it("returns the persisted mode independently of availability", async () => {
+  it("returns the persisted mode independently of the places", async () => {
     // arrange
     const getWaitlistUseCase = new GetWaitlistUseCase({
       waitlistModePort: disabledWaitlistMode(),
@@ -157,12 +157,11 @@ describe("GetWaitlistUseCase", () => {
     expect(waitlist).toEqual({
       enabled: false,
       offer: activeOffer,
-      availability: "available",
       reducedPricingPlaces: { remaining: 10, total: 10 },
     });
   });
 
-  it("uses safe waitlist mode without availability when feature flags are unreachable", async () => {
+  it("uses safe waitlist mode without places when feature flags are unreachable", async () => {
     // arrange
     const getWaitlistUseCase = new GetWaitlistUseCase({
       waitlistModePort: {
@@ -180,7 +179,6 @@ describe("GetWaitlistUseCase", () => {
     expect(waitlist).toEqual({
       enabled: true,
       offer: activeOffer,
-      availability: null,
       reducedPricingPlaces: null,
     });
   });
@@ -222,12 +220,12 @@ describe("GetWaitlistUseCase", () => {
   });
 
   it.each([
-    [7, "available", 3],
-    [8, "available", 2],
-    [10, "closed", 0],
+    [7, 3],
+    [8, 2],
+    [10, 0],
   ] as const)(
-    "derives availability and places from one count of %i reduced allocations",
-    async (count, availability, remaining) => {
+    "derives the places from one count of %i reduced allocations",
+    async (count, remaining) => {
       // arrange
       const getWaitlistUseCase = new GetWaitlistUseCase({
         waitlistModePort: enabledWaitlistMode(),
@@ -245,7 +243,6 @@ describe("GetWaitlistUseCase", () => {
       expect(waitlist).toEqual({
         enabled: true,
         offer: activeOffer,
-        availability,
         reducedPricingPlaces: { remaining, total: 10 },
       });
     },
@@ -272,7 +269,7 @@ describe("GetWaitlistUseCase", () => {
     );
   });
 
-  it("returns neither availability nor places when the count fails", async () => {
+  it("returns no places when the count fails", async () => {
     // arrange
     const getWaitlistUseCase = new GetWaitlistUseCase({
       waitlistModePort: disabledWaitlistMode(),
@@ -292,7 +289,6 @@ describe("GetWaitlistUseCase", () => {
     expect(waitlist).toEqual({
       enabled: false,
       offer: activeOffer,
-      availability: null,
       reducedPricingPlaces: null,
     });
   });

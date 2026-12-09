@@ -52,7 +52,6 @@ describe("PrivacyRoute UI integration", () => {
   it("renders the policy in the public layout", async () => {
     // arrange
     const waitlist = {
-      availability: "available",
       reducedPricingPlaces: { remaining: 10, total: 10 },
       enabled: true,
       offer: activeOffer,
@@ -80,7 +79,6 @@ describe("PrivacyRoute UI integration", () => {
   it("describes unconfirmed waitlist entries and the confirmation link", async () => {
     // arrange
     const waitlist = {
-      availability: "available",
       reducedPricingPlaces: { remaining: 10, total: 10 },
       enabled: true,
       offer: activeOffer,
@@ -109,7 +107,6 @@ describe("PrivacyRoute UI integration", () => {
   it("keeps the privacy policy visible when availability is unavailable", async () => {
     // arrange
     const waitlist = {
-      availability: null,
       reducedPricingPlaces: null,
       enabled: true,
       offer: activeOffer,

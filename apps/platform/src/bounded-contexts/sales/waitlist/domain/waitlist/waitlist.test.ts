@@ -7,23 +7,35 @@ const activeOffer = {
   campaignSlug: "all-bundles-launch-1",
 } satisfies WaitlistOffer;
 
-describe("Waitlist availability", () => {
+describe("Waitlist reduced pricing offer", () => {
   it.each([
-    [0, "available"],
-    [7, "available"],
-    [8, "available"],
-    [9, "available"],
-    [10, "closed"],
-    [11, "closed"],
-  ] as const)("maps a reduced count of %i to %s", (count, expected) => {
+    [0, "offered"],
+    [9, "offered"],
+    [10, "not-offered"],
+    [11, "not-offered"],
+  ] as const)("answers %i allocations with %s", (count, expected) => {
     // arrange
     const waitlist = Waitlist.configure({ offer: activeOffer });
 
     // act
-    const availability = waitlist.availability(count);
+    const reducedPricing = waitlist.reducedPricingOffer(count);
 
     // assert
-    expect(availability).toBe(expected);
+    expect(reducedPricing).toBe(expected);
+  });
+});
+
+describe("Waitlist confirmed outcome", () => {
+  it.each([
+    ["reduced", "reserved"],
+    ["regular", "regular"],
+  ] as const)("confirms %s pricing as %s", (pricing, expected) => {
+    // arrange
+    // act
+    const outcome = Waitlist.confirmedOutcomeOf(pricing);
+
+    // assert
+    expect(outcome).toBe(expected);
   });
 });
 

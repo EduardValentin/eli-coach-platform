@@ -23,6 +23,7 @@ export {
   Waitlist,
   type WaitlistConsentVersions,
   type WaitlistOffer,
+  type WaitlistReducedPricing,
   type WaitlistReducedPricingPlaces,
   type WaitlistSignupPricing,
   type WaitlistSnapshot,
@@ -32,7 +33,6 @@ export {
   type WaitlistEmailDelivery,
   type WaitlistEmailsPort,
   type WaitlistOutcomeEmail,
-  type WaitlistReducedPricing,
 } from "./waitlist-emails-port";
 export {
   type WaitlistEntriesPort,

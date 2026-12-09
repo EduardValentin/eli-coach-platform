@@ -227,7 +227,6 @@ function renderPublicSite() {
 
 function createWaitlist(): WaitlistSnapshot {
   return {
-    availability: null,
     reducedPricingPlaces: null,
     enabled: deploymentConfiguration.waitlistEnabled,
     offer: { campaignSlug: "all-bundles-launch-1", plan: "all-bundles" },
@@ -663,7 +662,6 @@ describe("public shell waitlist re-read", () => {
       storeCurrency: "EUR",
       storePath: "/store",
       waitlist: presentWaitlist({
-        availability: waitlistState.remaining > 0 ? "available" : "closed",
         enabled: true,
         offer: { campaignSlug: "all-bundles-launch-1", plan: "all-bundles" },
         reducedPricingPlaces: { remaining: waitlistState.remaining, total: 10 },

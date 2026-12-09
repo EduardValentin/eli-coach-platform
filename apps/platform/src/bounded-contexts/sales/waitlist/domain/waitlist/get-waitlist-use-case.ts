@@ -22,13 +22,10 @@ export class GetWaitlistUseCase {
     const { offer } = this.options.waitlist;
 
     if (waitlistMode === null || reducedPricingAllocationCount === null) {
-      return { availability: null, enabled, offer, reducedPricingPlaces: null };
+      return { enabled, offer, reducedPricingPlaces: null };
     }
 
     return {
-      availability: this.options.waitlist.availability(
-        reducedPricingAllocationCount,
-      ),
       enabled,
       offer,
       reducedPricingPlaces: this.options.waitlist.reducedPricingPlaces(
