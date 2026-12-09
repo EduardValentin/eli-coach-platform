@@ -1,7 +1,19 @@
 #!/bin/sh
-# Signs in as a fresh coach and seeds the clients the parity map's real routes
-# name; see apps/platform/e2e/parity/parity-setup.ts.
+# Signs in as a fresh coach and seeds the clients, payment links and waitlist
+# rows the parity map's real routes name (apps/platform/e2e/parity/parity-setup.ts);
+# PARITY_SETUP=store publishes the Store catalog instead, as a signed-out run
+# (apps/platform/e2e/parity/store-seed.ts).
 set -eu
 platform="$(cd "$(dirname "$0")/../apps/platform" && pwd)"
 cd "$platform"
-exec pnpm exec tsx e2e/parity/parity-setup.ts "$@"
+
+case "${PARITY_SETUP:-}" in
+  "") script=parity-setup ;;
+  store) script=store-seed ;;
+  *)
+    echo "parity-setup: PARITY_SETUP is \"$PARITY_SETUP\"; use store or leave it unset." >&2
+    exit 2
+    ;;
+esac
+
+exec pnpm exec tsx "e2e/parity/$script.ts" "$@"
