@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
 
+import {
+  cardioSession,
+  roundsSegment,
+  steadySegment,
+} from "~test-support/cardio-sessions";
+
 import { CardioEditing } from "./cardio-editing";
 import type { LibraryExercise } from "./library-exercise";
 import type {
@@ -53,33 +59,6 @@ function editingOver(libraryExercises = LIBRARY): CardioEditing {
   return new CardioEditing({ newId, libraryExercises });
 }
 
-function session(segments: CardioSegment[]): CardioSession {
-  return { id: "c", originId: "c", name: "Cardio", segments };
-}
-
-function steady(id: string, minutes = 20): CardioSegment {
-  return {
-    id,
-    kind: "steady",
-    exerciseId: "treadmill",
-    minutes,
-    intensity: "moderate",
-  };
-}
-
-function rounds(overrides: Partial<RoundsSegment> = {}): RoundsSegment {
-  return {
-    id: "r",
-    kind: "rounds",
-    items: [],
-    easySeconds: 0,
-    restBetweenRoundsSeconds: 60,
-    rounds: 3,
-    intensity: "hard",
-    ...overrides,
-  };
-}
-
 function withoutIds(segment: CardioSegment) {
   if (segment.kind === "steady") return { ...segment, id: undefined };
   return {
@@ -118,7 +97,7 @@ describe("CardioEditing", () => {
   describe("addSegment and addSteady", () => {
     it("adds a steady segment with its defaults on her default steady exercise", () => {
       // arrange
-      const start = session([]);
+      const start = cardioSession({ id: "c", originId: "c", segments: [] });
 
       // act
       const next = editingOver().addSegment(start, "steady");
@@ -136,7 +115,10 @@ describe("CardioEditing", () => {
 
     it("adds a rounds segment with no item, easy 0, rest 60 seconds, three rounds, hard", () => {
       // act
-      const next = editingOver().addSegment(session([]), "rounds");
+      const next = editingOver().addSegment(
+        cardioSession({ id: "c", originId: "c", segments: [] }),
+        "rounds",
+      );
 
       // assert
       expect(next.segments.map(withoutIds)).toEqual([
@@ -153,7 +135,10 @@ describe("CardioEditing", () => {
 
     it("adds a dropped cardio exercise as a steady segment", () => {
       // act
-      const next = editingOver().addSteady(session([]), "rower");
+      const next = editingOver().addSteady(
+        cardioSession({ id: "c", originId: "c", segments: [] }),
+        "rower",
+      );
 
       // assert
       expect(next.segments.map(withoutIds)).toEqual([
@@ -170,19 +155,39 @@ describe("CardioEditing", () => {
   describe("steady segment edits", () => {
     it("replaces the exercise of a steady segment only", () => {
       // arrange
-      const start = session([steady("s1")]);
+      const start = cardioSession({
+        id: "c",
+        originId: "c",
+        segments: [
+          steadySegment({ id: "s1", exerciseId: "treadmill", minutes: 20 }),
+        ],
+      });
 
       // act
       const replaced = editingOver().replaceExercise(start, "s1", "rower");
       const unchanged = editingOver().replaceExercise(
-        session([rounds({ id: "r" })]),
+        cardioSession({
+          id: "c",
+          originId: "c",
+          segments: [
+            roundsSegment({
+              items: [],
+              restBetweenRoundsSeconds: 60,
+              rounds: 3,
+              id: "r",
+            }),
+          ],
+        }),
         "r",
         "rower",
       );
 
       // assert
       expect(replaced.segments).toEqual([
-        { ...steady("s1"), exerciseId: "rower" },
+        {
+          ...steadySegment({ id: "s1", exerciseId: "treadmill", minutes: 20 }),
+          exerciseId: "rower",
+        },
       ]);
       expect(unchanged.segments[0]).toMatchObject({ kind: "rounds", id: "r" });
     });
@@ -190,14 +195,20 @@ describe("CardioEditing", () => {
     it("changes a segment to the one given", () => {
       // arrange
       const changed = {
-        ...steady("s1"),
+        ...steadySegment({ id: "s1", exerciseId: "treadmill", minutes: 20 }),
         minutes: 25,
         intensity: "hard" as const,
       };
 
       // act
       const next = editingOver().changeSegment(
-        session([steady("s1")]),
+        cardioSession({
+          id: "c",
+          originId: "c",
+          segments: [
+            steadySegment({ id: "s1", exerciseId: "treadmill", minutes: 20 }),
+          ],
+        }),
         changed,
       );
 
@@ -207,7 +218,15 @@ describe("CardioEditing", () => {
   });
 
   describe("reordering and removing segments", () => {
-    const start = session([steady("s1"), steady("s2"), steady("s3")]);
+    const start = cardioSession({
+      id: "c",
+      originId: "c",
+      segments: [
+        steadySegment({ id: "s1", exerciseId: "treadmill", minutes: 20 }),
+        steadySegment({ id: "s2", exerciseId: "treadmill", minutes: 20 }),
+        steadySegment({ id: "s3", exerciseId: "treadmill", minutes: 20 }),
+      ],
+    });
 
     it("moves a segment up and down", () => {
       // act
@@ -263,7 +282,15 @@ describe("CardioEditing", () => {
 
     it("clears every segment and keeps the name", () => {
       // act
-      const next = editingOver().clear(session([steady("s1")]));
+      const next = editingOver().clear(
+        cardioSession({
+          id: "c",
+          originId: "c",
+          segments: [
+            steadySegment({ id: "s1", exerciseId: "treadmill", minutes: 20 }),
+          ],
+        }),
+      );
 
       // assert
       expect(next).toEqual({
@@ -278,7 +305,18 @@ describe("CardioEditing", () => {
   describe("round items", () => {
     it("adds a timed exercise as thirty work seconds and any other as twelve reps", () => {
       // arrange
-      const start = session([rounds()]);
+      const start = cardioSession({
+        id: "c",
+        originId: "c",
+        segments: [
+          roundsSegment({
+            id: "r",
+            items: [],
+            restBetweenRoundsSeconds: 60,
+            rounds: 3,
+          }),
+        ],
+      });
 
       // act
       const withPlank = editingOver().addRoundsItem(start, "r", "plank");
@@ -294,9 +332,18 @@ describe("CardioEditing", () => {
 
     it("changes and removes a round item", () => {
       // arrange
-      const start = session([
-        rounds({ items: [{ id: "i1", exerciseId: "plank", workSeconds: 30 }] }),
-      ]);
+      const start = cardioSession({
+        id: "c",
+        originId: "c",
+        segments: [
+          roundsSegment({
+            id: "r",
+            restBetweenRoundsSeconds: 60,
+            rounds: 3,
+            items: [{ id: "i1", exerciseId: "plank", workSeconds: 30 }],
+          }),
+        ],
+      });
       const item = { id: "i1", exerciseId: "plank", workSeconds: 45 };
 
       // act
@@ -315,7 +362,18 @@ describe("CardioEditing", () => {
         { id: "i2", exerciseId: "plank", workSeconds: 30 },
         { id: "i3", exerciseId: "rower", workSeconds: 30 },
       ];
-      const start = session([rounds({ items })]);
+      const start = cardioSession({
+        id: "c",
+        originId: "c",
+        segments: [
+          roundsSegment({
+            id: "r",
+            restBetweenRoundsSeconds: 60,
+            rounds: 3,
+            items,
+          }),
+        ],
+      });
       const order = (cardio: CardioSession) =>
         (cardio.segments[0] as RoundsSegment).items.map((item) => item.id);
 
@@ -332,7 +390,13 @@ describe("CardioEditing", () => {
 
     it("does nothing to a steady segment", () => {
       // arrange
-      const start = session([steady("s1")]);
+      const start = cardioSession({
+        id: "c",
+        originId: "c",
+        segments: [
+          steadySegment({ id: "s1", exerciseId: "treadmill", minutes: 20 }),
+        ],
+      });
 
       // act
       const added = editingOver().addRoundsItem(start, "s1", "plank");

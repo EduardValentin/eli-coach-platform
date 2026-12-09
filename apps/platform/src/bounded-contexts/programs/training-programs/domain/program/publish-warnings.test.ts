@@ -4,12 +4,16 @@ import type { LibraryExercise, Muscle } from "./library-exercise";
 import type {
   Block,
   CalendarEntry,
-  CardioIntensity,
-  CardioSegment,
   CardioSession,
   ExerciseRow,
   Session,
 } from "./program-content";
+import {
+  cardioSession,
+  roundsSegment,
+  steadySegment,
+} from "~test-support/cardio-sessions";
+
 import { PublishWarnings, type PublishWarning } from "./publish-warnings";
 import {
   WEEKDAYS,
@@ -91,34 +95,17 @@ function session(id: string, rows: ExerciseRow[], name = id): Session {
   };
 }
 
-function steady(intensity: CardioIntensity): CardioSegment {
-  return {
-    id: `steady-${intensity}`,
-    kind: "steady",
-    exerciseId: "bike",
-    minutes: 20,
-    intensity,
-  };
-}
-
-function rounds(intensity: CardioIntensity): CardioSegment {
-  return {
-    id: `rounds-${intensity}`,
-    kind: "rounds",
-    items: [{ id: "item", exerciseId: "burpee", workSeconds: 30 }],
-    easySeconds: 60,
-    restBetweenRoundsSeconds: 0,
-    rounds: 6,
-    intensity,
-  };
-}
-
-function cardio(id: string, segments: CardioSegment[]): CardioSession {
-  return { id, originId: id, name: id, segments };
-}
-
 function hiit(id: string): CardioSession {
-  return cardio(id, [steady("easy"), rounds("hard"), steady("easy")]);
+  return cardioSession({
+    id,
+    originId: id,
+    name: id,
+    segments: [
+      steadySegment({ id: "warm-up", intensity: "easy" }),
+      roundsSegment({ id: "rounds", intensity: "hard" }),
+      steadySegment({ id: "cool-down", intensity: "easy" }),
+    ],
+  });
 }
 
 type Spec = {
@@ -508,7 +495,14 @@ describe("PublishWarnings two hard days in a row", () => {
     // arrange
     const plan = blocks({
       sessions: [curls("s1"), curls("s2")],
-      cardioSessions: [cardio("c1", [steady("easy")])],
+      cardioSessions: [
+        cardioSession({
+          id: "c1",
+          originId: "c1",
+          name: "c1",
+          segments: [steadySegment({ intensity: "easy" })],
+        }),
+      ],
       days: { mon: "s1", tue: "c1", wed: "s2" },
     });
 
@@ -520,8 +514,24 @@ describe("PublishWarnings two hard days in a row", () => {
   });
 
   it.each([
-    ["moderate steady cardio", cardio("c1", [steady("moderate")])],
-    ["rounds at easy intensity", cardio("c1", [rounds("easy")])],
+    [
+      "moderate steady cardio",
+      cardioSession({
+        id: "c1",
+        originId: "c1",
+        name: "c1",
+        segments: [steadySegment({ intensity: "moderate" })],
+      }),
+    ],
+    [
+      "rounds at easy intensity",
+      cardioSession({
+        id: "c1",
+        originId: "c1",
+        name: "c1",
+        segments: [roundsSegment({ intensity: "easy" })],
+      }),
+    ],
   ])("warns about %s the day after a session", (_, cardioDay) => {
     // arrange
     const plan = blocks({
@@ -581,8 +591,24 @@ describe("PublishWarnings hard rounds the day before heavy legs", () => {
   });
 
   it.each([
-    ["rounds at moderate intensity", cardio("c1", [rounds("moderate")])],
-    ["steady cardio at hard intensity", cardio("c1", [steady("hard")])],
+    [
+      "rounds at moderate intensity",
+      cardioSession({
+        id: "c1",
+        originId: "c1",
+        name: "c1",
+        segments: [roundsSegment({ intensity: "moderate" })],
+      }),
+    ],
+    [
+      "steady cardio at hard intensity",
+      cardioSession({
+        id: "c1",
+        originId: "c1",
+        name: "c1",
+        segments: [steadySegment({ intensity: "hard" })],
+      }),
+    ],
   ])("does not warn about %s", (_, cardioDay) => {
     // arrange
     const plan = blocks({
@@ -661,7 +687,12 @@ describe("PublishWarnings more than two cardio sessions with hard rounds", () =>
       cardioSessions: [
         hiit("c1"),
         hiit("c2"),
-        cardio("c3", [steady("moderate")]),
+        cardioSession({
+          id: "c3",
+          originId: "c3",
+          name: "c3",
+          segments: [steadySegment({ intensity: "moderate" })],
+        }),
       ],
       days: { mon: "c1", wed: "c2", fri: "c3" },
     });
@@ -676,7 +707,16 @@ describe("PublishWarnings more than two cardio sessions with hard rounds", () =>
   it("counts a finisher of hard rounds", () => {
     // arrange
     const plan = blocks({
-      cardioSessions: [hiit("c1"), hiit("c2"), cardio("c3", [rounds("hard")])],
+      cardioSessions: [
+        hiit("c1"),
+        hiit("c2"),
+        cardioSession({
+          id: "c3",
+          originId: "c3",
+          name: "c3",
+          segments: [roundsSegment({ intensity: "hard" })],
+        }),
+      ],
       days: { mon: "c1", wed: "c2", fri: "c3" },
     });
 
@@ -693,7 +733,12 @@ describe("PublishWarnings more than two cardio sessions with hard rounds", () =>
       cardioSessions: [
         hiit("c1"),
         hiit("c2"),
-        cardio("c3", [rounds("moderate")]),
+        cardioSession({
+          id: "c3",
+          originId: "c3",
+          name: "c3",
+          segments: [roundsSegment({ intensity: "moderate" })],
+        }),
       ],
       days: { mon: "c1", wed: "c2", fri: "c3" },
     });

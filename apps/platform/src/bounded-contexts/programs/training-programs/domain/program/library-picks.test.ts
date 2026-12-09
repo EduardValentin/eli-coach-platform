@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
 
+import {
+  cardioSession,
+  roundsSegment,
+  steadySegment,
+} from "~test-support/cardio-sessions";
+
 import type { LibraryExercise } from "./library-exercise";
 import { LibraryPicks } from "./library-picks";
 import type {
@@ -371,12 +377,12 @@ function cardioPicks(): LibraryPicks {
 }
 
 function cardioBlock(segments: CardioSegment[]): Block {
-  const cardio: CardioSession = {
+  const cardio = cardioSession({
     id: "cardio-1",
     originId: "cardio-1",
     name: "Easy cardio",
     segments,
-  };
+  });
 
   return { ...foundationBlock(), cardioSessions: [cardio] };
 }
@@ -386,22 +392,20 @@ function cardioSegmentsOf(block: Block): CardioSegment[] {
 }
 
 describe("LibraryPicks into a cardio session", () => {
-  const steady: CardioSegment = {
+  const steady = steadySegment({
     id: "s1",
-    kind: "steady",
     exerciseId: "treadmill",
     minutes: 20,
     intensity: "moderate",
-  };
-  const intervals: CardioSegment = {
+  });
+  const intervals = roundsSegment({
     id: "r1",
-    kind: "rounds",
     items: [],
     easySeconds: 0,
     restBetweenRoundsSeconds: 60,
     rounds: 3,
     intensity: "hard",
-  };
+  });
 
   it("puts a cardio exercise on the steady segment its target names", () => {
     // arrange

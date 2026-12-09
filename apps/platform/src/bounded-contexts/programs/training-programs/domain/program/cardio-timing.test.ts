@@ -1,48 +1,22 @@
 import { describe, expect, it } from "vitest";
 
+import {
+  cardioSession,
+  roundsSegment,
+  steadySegment,
+} from "~test-support/cardio-sessions";
+
 import { CardioTiming } from "./cardio-timing";
-import type {
-  CardioSegment,
-  CardioSession,
-  RoundsSegment,
-  SteadySegment,
-} from "./program-content";
-
-function steady(overrides: Partial<SteadySegment> = {}): SteadySegment {
-  return {
-    id: "s",
-    kind: "steady",
-    exerciseId: "rower",
-    minutes: 10,
-    intensity: "moderate",
-    ...overrides,
-  };
-}
-
-function rounds(overrides: Partial<RoundsSegment> = {}): RoundsSegment {
-  return {
-    id: "r",
-    kind: "rounds",
-    items: [{ id: "i", exerciseId: "burpee", workSeconds: 30 }],
-    easySeconds: 0,
-    restBetweenRoundsSeconds: 0,
-    rounds: 1,
-    intensity: "hard",
-    ...overrides,
-  };
-}
-
-function session(segments: CardioSegment[]): CardioSession {
-  return { id: "c", originId: "c", name: "Cardio", segments };
-}
 
 describe("CardioTiming.sessionMinutes", () => {
   it("adds up the minutes of steady segments", () => {
     // arrange
-    const cardio = session([
-      steady({ minutes: 25, intensity: "easy" }),
-      steady({ minutes: 5 }),
-    ]);
+    const cardio = cardioSession({
+      segments: [
+        steadySegment({ minutes: 25, intensity: "easy" }),
+        steadySegment({ minutes: 5 }),
+      ],
+    });
 
     // act
     const minutes = CardioTiming.sessionMinutes(cardio);
@@ -53,7 +27,9 @@ describe("CardioTiming.sessionMinutes", () => {
 
   it("times a session with no segment at zero minutes", () => {
     // act
-    const minutes = CardioTiming.sessionMinutes(session([]));
+    const minutes = CardioTiming.sessionMinutes(
+      cardioSession({ segments: [] }),
+    );
 
     // assert
     expect(minutes).toBe(0);
@@ -65,14 +41,16 @@ describe("CardioTiming.sessionMinutes", () => {
       { id: "i1", exerciseId: "burpee", reps: 10 },
       { id: "i2", exerciseId: "jacks", workSeconds: 40 },
     ];
-    const cardio = session([
-      rounds({
-        items,
-        easySeconds: 20,
-        restBetweenRoundsSeconds: 60,
-        rounds: 2,
-      }),
-    ]);
+    const cardio = cardioSession({
+      segments: [
+        roundsSegment({
+          items,
+          easySeconds: 20,
+          restBetweenRoundsSeconds: 60,
+          rounds: 2,
+        }),
+      ],
+    });
 
     // act
     const minutes = CardioTiming.sessionMinutes(cardio);
@@ -83,11 +61,11 @@ describe("CardioTiming.sessionMinutes", () => {
 
   it("counts the easy time after a single exercise in every round", () => {
     // arrange
-    const segment = rounds({ easySeconds: 90, rounds: 8 });
+    const segment = roundsSegment({ easySeconds: 90, rounds: 8 });
 
     // act
     const [total, own] = [
-      CardioTiming.sessionMinutes(session([segment])),
+      CardioTiming.sessionMinutes(cardioSession({ segments: [segment] })),
       CardioTiming.segmentMinutes(segment),
     ];
 
@@ -98,11 +76,13 @@ describe("CardioTiming.sessionMinutes", () => {
 
   it("times a warm-up, intervals and cool-down at 26 minutes", () => {
     // arrange
-    const cardio = session([
-      steady({ minutes: 5, intensity: "easy" }),
-      rounds({ easySeconds: 90, rounds: 8 }),
-      steady({ minutes: 5, intensity: "easy" }),
-    ]);
+    const cardio = cardioSession({
+      segments: [
+        steadySegment({ minutes: 5, intensity: "easy" }),
+        roundsSegment({ easySeconds: 90, rounds: 8 }),
+        steadySegment({ minutes: 5, intensity: "easy" }),
+      ],
+    });
 
     // act
     const minutes = CardioTiming.sessionMinutes(cardio);
@@ -113,16 +93,18 @@ describe("CardioTiming.sessionMinutes", () => {
 
   it("sums seconds before rounding", () => {
     // arrange
-    const cardio = session([
-      rounds({
-        rounds: 1,
-        items: [{ id: "i", exerciseId: "x", workSeconds: 40 }],
-      }),
-      rounds({
-        rounds: 1,
-        items: [{ id: "j", exerciseId: "x", workSeconds: 40 }],
-      }),
-    ]);
+    const cardio = cardioSession({
+      segments: [
+        roundsSegment({
+          rounds: 1,
+          items: [{ id: "i", exerciseId: "x", workSeconds: 40 }],
+        }),
+        roundsSegment({
+          rounds: 1,
+          items: [{ id: "j", exerciseId: "x", workSeconds: 40 }],
+        }),
+      ],
+    });
 
     // act
     const minutes = CardioTiming.sessionMinutes(cardio);
@@ -133,7 +115,7 @@ describe("CardioTiming.sessionMinutes", () => {
 
   it("never counts a negative rest when there are no rounds", () => {
     // arrange
-    const segment = rounds({ rounds: 0, restBetweenRoundsSeconds: 600 });
+    const segment = roundsSegment({ rounds: 0, restBetweenRoundsSeconds: 600 });
 
     // act
     const minutes = CardioTiming.segmentMinutes(segment);
@@ -146,15 +128,15 @@ describe("CardioTiming.sessionMinutes", () => {
 describe("CardioTiming.intensitiesOf", () => {
   it("lists the efforts a set of sessions uses, easy, moderate then hard, an interval's easy time included", () => {
     // arrange
-    const intervals = rounds({
+    const intervals = roundsSegment({
       items: [{ id: "i", exerciseId: "burpee", reps: 10 }],
       easySeconds: 30,
     });
 
     // act
     const intensities = CardioTiming.intensitiesOf([
-      session([intervals]),
-      session([steady()]),
+      cardioSession({ segments: [intervals] }),
+      cardioSession({ segments: [steadySegment()] }),
     ]);
 
     // assert
@@ -163,11 +145,13 @@ describe("CardioTiming.intensitiesOf", () => {
 
   it("adds no Easy for rounds with a zero easy time or with no exercise", () => {
     // arrange
-    const noEasy = rounds({ easySeconds: 0 });
-    const noItem = rounds({ items: [], easySeconds: 30 });
+    const noEasy = roundsSegment({ easySeconds: 0 });
+    const noItem = roundsSegment({ items: [], easySeconds: 30 });
 
     // act
-    const intensities = CardioTiming.intensitiesOf([session([noEasy, noItem])]);
+    const intensities = CardioTiming.intensitiesOf([
+      cardioSession({ segments: [noEasy, noItem] }),
+    ]);
 
     // assert
     expect(intensities).toEqual(["hard"]);
@@ -175,7 +159,10 @@ describe("CardioTiming.intensitiesOf", () => {
 
   it("lists each effort once", () => {
     // arrange
-    const sessions = [session([steady(), steady()]), session([steady()])];
+    const sessions = [
+      cardioSession({ segments: [steadySegment(), steadySegment()] }),
+      cardioSession({ segments: [steadySegment()] }),
+    ];
 
     // act
     const intensities = CardioTiming.intensitiesOf(sessions);
