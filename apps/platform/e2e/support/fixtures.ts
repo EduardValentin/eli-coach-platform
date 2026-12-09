@@ -8,6 +8,7 @@ import type { VisitorGender } from "~/bounded-contexts/scheduling/public/visitor
 import type pg from "pg";
 
 import { AccountPortal } from "./account-portal";
+import { insertAccount } from "./account-records";
 import { AddResourceDialog } from "./add-resource-dialog";
 import { BookingPage } from "./booking-page";
 import { CheckInRecords } from "./check-in-records";
@@ -301,8 +302,6 @@ type WorkerFixtures = {
 // worker process started, so every email this worker mints and every email
 // global-teardown.ts later reads back agree on the same run.
 const RUN_ID = resolveRunId();
-const INSERT_ACCOUNT =
-  "INSERT INTO app.accounts (id, auth_subject_id, role) VALUES (gen_random_uuid(), $1, $2)";
 const PAID_CLIENT_FIRST_NAME = "Ana";
 const PAID_CLIENT_LAST_NAME = `Onboarding ${RUN_ID}`;
 const ADULT_DATE_OF_BIRTH = "1994-03-14";
@@ -900,7 +899,7 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
     const coach = await clerkBackendClient.users.createUser({
       emailAddress: [mintTestEmail()],
     });
-    await databasePool.query(INSERT_ACCOUNT, [coach.id, "COACH"]);
+    await insertAccount(databasePool, coach.id, "COACH");
     const apiKey = await clerkBackendClient.apiKeys.create({
       name: "e2e store publishing",
       subject: coach.id,
@@ -949,7 +948,7 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
     await use(async (role: AccountRole) => {
       const authSubjectId = await createClerkUser();
 
-      await databasePool.query(INSERT_ACCOUNT, [authSubjectId, role]);
+      await insertAccount(databasePool, authSubjectId, role);
     });
   },
 
@@ -964,7 +963,7 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
       ) => {
         const authSubjectId = await createClerkUser();
 
-        await databasePool.query(INSERT_ACCOUNT, [authSubjectId, "CLIENT"]);
+        await insertAccount(databasePool, authSubjectId, "CLIENT");
 
         return insertPaidClientRecords(
           databasePool,
@@ -990,7 +989,7 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
       async (start: StartChoice, state: ReviewState = "awaiting-review") => {
         const authSubjectId = await createClerkUser();
 
-        await databasePool.query(INSERT_ACCOUNT, [authSubjectId, "CLIENT"]);
+        await insertAccount(databasePool, authSubjectId, "CLIENT");
 
         return insertReviewedClientRecords(
           databasePool,
@@ -1026,7 +1025,7 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
     await use(async (seed: SubscribedClientSeed) => {
       const authSubjectId = await createClerkUser();
 
-      await databasePool.query(INSERT_ACCOUNT, [authSubjectId, "CLIENT"]);
+      await insertAccount(databasePool, authSubjectId, "CLIENT");
 
       return insertSubscribedClientRecords(
         databasePool,
@@ -1112,7 +1111,7 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
     await use(async (seed: MeasuredClientSeed) => {
       const authSubjectId = await createClerkUser();
 
-      await databasePool.query(INSERT_ACCOUNT, [authSubjectId, "CLIENT"]);
+      await insertAccount(databasePool, authSubjectId, "CLIENT");
 
       return insertMeasuredClientRecords(
         databasePool,
@@ -1144,7 +1143,7 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
         emailAddress: [otherClientEmail],
       });
 
-      await databasePool.query(INSERT_ACCOUNT, [user.id, "CLIENT"]);
+      await insertAccount(databasePool, user.id, "CLIENT");
 
       return insertMeasuredClientRecords(
         databasePool,
@@ -1224,7 +1223,7 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
         emailAddress: [coachEmail],
       });
 
-      await databasePool.query(INSERT_ACCOUNT, [coach.id, "COACH"]);
+      await insertAccount(databasePool, coach.id, "COACH");
     });
   },
 

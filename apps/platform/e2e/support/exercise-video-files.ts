@@ -31,8 +31,12 @@ function sampleAt(path: string): SampleVideo {
   return { name: basename(path), path };
 }
 
+export function exerciseVideosDirectory(folder: string): string {
+  return resolve(folder, "videos");
+}
+
 export function storedExerciseVideoIds(folder: string): string[] {
-  const videos = resolve(folder, "videos");
+  const videos = exerciseVideosDirectory(folder);
 
   return existsSync(videos) ? readdirSync(videos) : [];
 }

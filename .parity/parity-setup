@@ -4,4 +4,4 @@
 set -eu
 platform="$(cd "$(dirname "$0")/../apps/platform" && pwd)"
 cd "$platform"
-exec ./node_modules/.bin/tsx e2e/parity/parity-setup.ts "$@"
+exec pnpm exec tsx e2e/parity/parity-setup.ts "$@"
