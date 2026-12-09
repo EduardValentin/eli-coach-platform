@@ -4,8 +4,13 @@ import { useFetcher } from "react-router";
 import { WAITLIST_API_PATH } from "~/bounded-contexts/sales/waitlist/public/paths";
 import {
   waitlistJoinResponseSchema,
+  waitlistSchema,
   type WaitlistJoinResponse,
 } from "~/bounded-contexts/sales/waitlist/public/waitlist";
+import {
+  presentWaitlist,
+  type WaitlistPresentation,
+} from "~/bounded-contexts/sales/waitlist/ui/shared/waitlist-presentation";
 
 import { createWaitlistServerErrorResponse } from "./errors";
 
@@ -37,6 +42,23 @@ export function useJoinWaitlistFetcher() {
     response: isSubmitting ? null : parsedResponse,
     submit,
   };
+}
+
+export function useWaitlistReadFetcher(): {
+  read: () => void;
+  waitlist: WaitlistPresentation | null;
+} {
+  const { data, load } = useFetcher<unknown>();
+  const read = useCallback(() => {
+    void load(WAITLIST_API_PATH);
+  }, [load]);
+  const waitlist = useMemo(() => {
+    const parsed = waitlistSchema.safeParse(data);
+
+    return parsed.success ? presentWaitlist(parsed.data) : null;
+  }, [data]);
+
+  return { read, waitlist };
 }
 
 function parseWaitlistJoinResponse(data: unknown): WaitlistJoinResponse {
