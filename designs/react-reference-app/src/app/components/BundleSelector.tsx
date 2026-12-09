@@ -2,6 +2,7 @@ import { useId, useState, type ReactNode } from 'react';
 import { CheckCircle2, Star, Tag } from 'lucide-react';
 import { motion } from 'motion/react';
 import { buttonVariants } from './ui/button';
+import { PublicList } from './PublicList';
 import { cn } from './ui/utils';
 import { cardVariants } from './ui/card';
 import {
@@ -257,17 +258,10 @@ export function BundleSelector({
         transition={{ delay: 0.3 }}
         className={cn(cardVariants(), 'p-8 md:p-10 mb-10')}
       >
-        <h4 className="text-sm font-semibold uppercase tracking-wider text-bundle-muted mb-6 text-center">
+        <h4 className="text-xl md:text-2xl font-serif font-medium text-foreground mb-4">
           What's included in every plan
         </h4>
-        <ul className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-4 max-w-2xl mx-auto">
-          {BENEFITS.map((benefit, i) => (
-            <li key={i} className="flex items-start gap-3">
-              <CheckCircle2 size={18} className="text-brand shrink-0 mt-0.5" />
-              <span className="text-link-muted text-sm">{benefit}</span>
-            </li>
-          ))}
-        </ul>
+        <PublicList items={BENEFITS.map((text) => ({ text }))} marker="tick" columns="two" />
       </motion.section>
 
       {mode === 'checkout' && !disabled && (

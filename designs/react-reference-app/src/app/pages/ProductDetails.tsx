@@ -1,13 +1,13 @@
 import { useParams, Link } from 'react-router';
 import { Navbar } from '../components/Navbar';
 import { useStore, isPaid, STORE_PRODUCTS } from '../context/StoreContext';
-import { ArrowLeft, CheckCircle2, ShoppingBag, Download } from 'lucide-react';
+import { ArrowLeft, ShoppingBag, Download } from 'lucide-react';
 import { motion } from 'motion/react';
-import { cn } from '../components/ui/utils';
 import { Card, CardContent } from '../components/ui/card';
 import { LegalFooter } from '../components/legal/LegalNav';
 import { buttonVariants } from '../components/ui/button';
 import { Price } from '../components/Price';
+import { PublicList } from '../components/PublicList';
 import { ProductTag } from '../components/ProductTag';
 
 export function ProductDetails() {
@@ -94,26 +94,20 @@ export function ProductDetails() {
               {product.longDescription}
             </p>
 
-            <Card className="mb-10">
-              <CardContent className="p-6">
-                <h2 className="font-semibold text-foreground text-sm uppercase tracking-wider mb-4">What's included:</h2>
-                <ul className="space-y-4">
-                {product.includes.map((item, idx) => (
-                  <li key={idx} className="flex items-start gap-3 text-copy-muted">
-                    <CheckCircle2
-                      size={20}
-                      aria-hidden="true"
-                      className={cn('shrink-0 mt-0.5', {
-                        'text-brand-secondary': isFree,
-                        'text-brand': !isFree,
-                      })}
-                    />
-                    <span>{item}</span>
-                  </li>
-                ))}
-                </ul>
-              </CardContent>
-            </Card>
+            {product.includes.length > 0 && (
+              <Card className="mb-10">
+                <CardContent className="p-6">
+                  <h2 className="text-xl md:text-2xl font-serif font-medium text-foreground mb-4">
+                    What's included:
+                  </h2>
+                  <PublicList
+                    items={product.includes.map((text) => ({ text }))}
+                    marker="tick"
+                    tone={isFree ? 'secondary' : 'primary'}
+                  />
+                </CardContent>
+              </Card>
+            )}
 
             <button
               aria-label={isFree ? `Get ${product.title} for free` : `Add ${product.title} to cart`}
