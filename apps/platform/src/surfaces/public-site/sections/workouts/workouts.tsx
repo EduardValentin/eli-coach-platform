@@ -11,7 +11,13 @@ import {
   type Transition,
   type Variants,
 } from "motion/react";
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from "react";
 
 import { resolveSwipeIntent } from "./swipe-intent";
 
@@ -118,6 +124,25 @@ type DayCardTiming = {
 
 const INSTANT: Transition = { duration: 0 };
 
+const LAYOUT_EASE = [0.22, 1, 0.36, 1] as const;
+// Motion corrects the radius during the layout animation only when it is set inline.
+const CARD_RADIUS = "var(--radius-card)";
+
+const DAY_RING_CLASS_NAME =
+  "[--day-ring:inset_0_0_0_var(--day-ring-width,1px)_var(--day-kind)]";
+
+const CLOSED_CARD_CLASS_NAME = cn(
+  "w-36 xl:w-auto xl:flex-1",
+  "bg-[color:var(--day-fill)] active:bg-[color:color-mix(in_srgb,var(--day-kind)_18%,var(--color-surface-base))]",
+  "hover:[--day-ring-width:2px] active:[--day-ring-width:2px] has-[:focus-visible]:[--day-ring-width:2px]",
+  "shadow-[var(--day-ring),var(--shadow-card)] hover:shadow-[var(--day-ring),var(--shadow-action)] active:shadow-[var(--day-ring),var(--shadow-card)] has-[:focus-visible]:shadow-[var(--day-ring),var(--shadow-card)]",
+);
+
+const OPEN_CARD_CLASS_NAME = cn(
+  "z-1 -my-8 w-[min(20rem,100vw-4.5rem)] xl:w-80 xl:flex-none",
+  "bg-surface-base shadow-[var(--day-ring),var(--shadow-raised)]",
+);
+
 const FULL_MOTION: DayCardTiming = {
   card: {
     hidden: { opacity: 0, y: 12 },
@@ -127,7 +152,7 @@ const FULL_MOTION: DayCardTiming = {
       y: 0,
     },
   },
-  layout: { duration: 0.5, ease: [0.22, 1, 0.36, 1] },
+  layout: { duration: 0.5, ease: LAYOUT_EASE },
   noteInitial: { opacity: 0 },
   noteTransition: { delay: 0.2, duration: 0.3, ease: "easeOut" },
   scrollBehavior: "smooth",
@@ -153,36 +178,53 @@ const ROW_VARIANTS: Variants = {
 
 type DayCardState = "open" | "closed";
 
+type DayCardHandle = { button: HTMLButtonElement; card: HTMLLIElement };
+
 function WorkoutDayCard({
   day,
+  holdHandle,
   onToggle,
   state,
   timing,
 }: {
   day: WorkoutScheduleDay;
+  holdHandle: (dayId: string, handle: DayCardHandle | null) => void;
   onToggle: (dayId: string) => void;
   state: DayCardState;
   timing: DayCardTiming;
 }) {
+  const cardRef = useRef<HTMLLIElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
   const isOpen = state === "open";
   const Icon = day.kind.Icon;
   const layoutTransition = { layout: timing.layout };
+
+  useEffect(() => {
+    const { current: button } = buttonRef;
+    const { current: card } = cardRef;
+
+    if (!button || !card) return;
+
+    holdHandle(day.id, { button, card });
+
+    return () => holdHandle(day.id, null);
+  }, [day.id, holdHandle]);
 
   return (
     <motion.li
       className={cn(
         "relative flex min-h-44 min-w-min shrink-0 flex-col forced-colors:border forced-colors:border-[CanvasText] text-text-primary has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-4 has-[:focus-visible]:outline-focus-ring has-[:focus-visible]:outline-solid",
+        DAY_RING_CLASS_NAME,
         day.kind.toneClassName,
         timing.surfaceTransitionClassName,
         {
-          "w-36 bg-[color:var(--day-fill)] shadow-[inset_0_0_0_1px_var(--day-kind),var(--shadow-card)] hover:shadow-[inset_0_0_0_2px_var(--day-kind),var(--shadow-action)] active:bg-[color:color-mix(in_srgb,var(--day-kind)_18%,var(--color-surface-base))] active:shadow-[inset_0_0_0_2px_var(--day-kind),var(--shadow-card)] has-[:focus-visible]:shadow-[inset_0_0_0_2px_var(--day-kind),var(--shadow-card)] xl:w-auto xl:flex-1":
-            !isOpen,
-          "z-1 -my-8 w-[min(20rem,100vw-4.5rem)] bg-surface-base shadow-[inset_0_0_0_1px_var(--day-kind),var(--shadow-raised)] xl:w-80 xl:flex-none":
-            isOpen,
+          [CLOSED_CARD_CLASS_NAME]: !isOpen,
+          [OPEN_CARD_CLASS_NAME]: isOpen,
         },
       )}
       layout
-      style={{ borderRadius: 16 }}
+      ref={cardRef}
+      style={{ borderRadius: CARD_RADIUS }}
       transition={layoutTransition}
       variants={timing.card}
     >
@@ -193,6 +235,7 @@ function WorkoutDayCard({
           { "p-3": !isOpen, "px-5 pt-5 pb-3": isOpen },
         )}
         onClick={() => onToggle(day.id)}
+        ref={buttonRef}
         type="button"
       >
         <span className="mb-auto flex items-start justify-between gap-2">
@@ -219,6 +262,7 @@ function WorkoutDayCard({
             <Icon className="size-full" strokeWidth={isOpen ? 1.5 : 2} />
           </motion.span>
         </span>{" "}
+        {/* The two {" "} nodes keep the day, the kind and the session line apart in the button's accessible name. */}
         <motion.span
           className={cn("mt-3 block font-semibold", {
             "text-base text-[color:var(--day-kind)]": isOpen,
@@ -267,6 +311,17 @@ export function PublicWorkouts() {
     ? REDUCED_MOTION
     : FULL_MOTION;
   const [openDayId, setOpenDayId] = useState<string | null>(null);
+  const handles = useRef(new Map<string, DayCardHandle>());
+  const holdHandle = useCallback(
+    (dayId: string, handle: DayCardHandle | null) => {
+      if (handle) {
+        handles.current.set(dayId, handle);
+      } else {
+        handles.current.delete(dayId);
+      }
+    },
+    [],
+  );
 
   useEffect(() => {
     const wrapper = wrapperRef.current;
@@ -326,7 +381,8 @@ export function PublicWorkouts() {
 
   useEffect(() => {
     const row = scrollRef.current;
-    const openCard = findOpenDayCard(row, openDayId);
+    const openCard =
+      openDayId === null ? undefined : handles.current.get(openDayId)?.card;
     if (!row || !openCard || row.scrollWidth <= row.clientWidth) return;
     const left =
       openCard.offsetLeft - (row.clientWidth - openCard.offsetWidth) / 2;
@@ -338,9 +394,10 @@ export function PublicWorkouts() {
 
   const closeOnEscape = (event: KeyboardEvent<HTMLUListElement>) => {
     if (event.key !== "Escape") return;
-    const openCard = findOpenDayCard(scrollRef.current, openDayId);
-    if (!openCard) return;
-    openCard.querySelector("button")?.focus();
+    const openHandle =
+      openDayId === null ? undefined : handles.current.get(openDayId);
+    if (!openHandle) return;
+    openHandle.button.focus();
     setOpenDayId(null);
   };
 
@@ -379,6 +436,7 @@ export function PublicWorkouts() {
           {WORKOUT_SCHEDULE.map((day) => (
             <WorkoutDayCard
               day={day}
+              holdHandle={holdHandle}
               key={day.id}
               onToggle={toggleDay}
               state={day.id === openDayId ? "open" : "closed"}
@@ -389,13 +447,4 @@ export function PublicWorkouts() {
       </div>
     </section>
   );
-}
-
-function findOpenDayCard(
-  row: HTMLUListElement | null,
-  openDayId: string | null,
-) {
-  const index = WORKOUT_SCHEDULE.findIndex((day) => day.id === openDayId);
-  if (!row || index < 0) return null;
-  return row.children[index] as HTMLElement;
 }
