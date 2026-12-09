@@ -5,6 +5,7 @@ import {
   SIGN_IN_FAILED_ROUTE_SEGMENT,
 } from "../../bounded-contexts/access/public/paths";
 import { legalRoutes } from "../../bounded-contexts/legal/routes";
+import { WAITLIST_CONFIRMATION_ROUTE_SEGMENT } from "../../bounded-contexts/sales/waitlist/public/paths";
 import { salesRoutes } from "../../bounded-contexts/sales/routes";
 import { schedulingRoutes } from "../../bounded-contexts/scheduling/routes";
 
@@ -26,5 +27,9 @@ export const publicSiteRoutes = [
     "./pages/sign-in-failed/sign-in-failed.tsx",
   ),
   route(INVITATION_ROUTE_SEGMENT, "./pages/invitation/invitation.tsx"),
+  route(
+    WAITLIST_CONFIRMATION_ROUTE_SEGMENT,
+    "./pages/waitlist-confirmation/waitlist-confirmation.tsx",
+  ),
   ...schedulingRoutes.publicSite,
 ];

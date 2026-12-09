@@ -1,4 +1,10 @@
-import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
+import type {
+  ActionFunctionArgs,
+  ClientActionFunctionArgs,
+  LoaderFunctionArgs,
+} from "react-router";
+
+import { fetcherOutcomeOf } from "~/shared/http";
 
 import {
   handleHttpErrorResponse,
@@ -23,6 +29,10 @@ export async function action({
       ? waitlistController.resolveConfirmationLink(request)
       : waitlistController.confirm(request);
   });
+}
+
+export function clientAction({ serverAction }: ClientActionFunctionArgs) {
+  return fetcherOutcomeOf(serverAction);
 }
 
 export async function loader(_args: LoaderFunctionArgs) {

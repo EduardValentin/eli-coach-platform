@@ -8684,7 +8684,19 @@
         "waitFor": "role=button[name=\"Confirm my email\" s]"
       }
     ],
-    "real": []
+    "real": [
+      {
+        "route": {
+          "url": "**/api/waitlist/confirmation/resolution",
+          "json": {
+            "state": "ready"
+          }
+        }
+      },
+      {
+        "waitFor": "role=button[name=\"Confirm my email\" s]"
+      }
+    ]
   },
   "confirm-reserved": {
     "prototype": [
@@ -8707,7 +8719,19 @@
         "waitFor": "role=heading[name=\"You're in.\" s]"
       }
     ],
-    "real": []
+    "real": [
+      {
+        "route": {
+          "url": "**/api/waitlist/confirmation/resolution",
+          "json": {
+            "state": "reserved"
+          }
+        }
+      },
+      {
+        "waitFor": "role=heading[name=\"You're in.\" s]"
+      }
+    ]
   },
   "confirm-regular": {
     "prototype": [
@@ -8730,7 +8754,19 @@
         "waitFor": "role=heading[name=\"You're on the list.\" s]"
       }
     ],
-    "real": []
+    "real": [
+      {
+        "route": {
+          "url": "**/api/waitlist/confirmation/resolution",
+          "json": {
+            "state": "regular"
+          }
+        }
+      },
+      {
+        "waitFor": "role=heading[name=\"You're on the list.\" s]"
+      }
+    ]
   },
   "confirm-invalid": {
     "prototype": [
@@ -8753,7 +8789,19 @@
         "waitFor": "role=heading[name=\"This link isn't valid anymore.\" s]"
       }
     ],
-    "real": []
+    "real": [
+      {
+        "route": {
+          "url": "**/api/waitlist/confirmation/resolution",
+          "json": {
+            "state": "invalid"
+          }
+        }
+      },
+      {
+        "waitFor": "role=heading[name=\"This link isn't valid anymore.\" s]"
+      }
+    ]
   },
   "confirm-opening-failed": {
     "prototype": [
@@ -8776,7 +8824,23 @@
         "waitFor": "role=heading[name=\"Something went wrong on our end.\" s]"
       }
     ],
-    "real": []
+    "real": [
+      {
+        "route": {
+          "url": "**/api/waitlist/confirmation/resolution",
+          "status": 500,
+          "json": {
+            "error": {
+              "code": "server_error",
+              "message": "Something went wrong."
+            }
+          }
+        }
+      },
+      {
+        "waitFor": "role=heading[name=\"Something went wrong on our end.\" s]"
+      }
+    ]
   },
   "confirm-press-failed": {
     "prototype": [
@@ -8802,6 +8866,33 @@
         "waitFor": "[data-parity=\"confirm-problem\"]"
       }
     ],
-    "real": []
+    "real": [
+      {
+        "route": {
+          "url": "**/api/waitlist/confirmation/resolution",
+          "json": {
+            "state": "ready"
+          }
+        }
+      },
+      {
+        "route": {
+          "url": "**/api/waitlist/confirmation",
+          "status": 500,
+          "json": {
+            "error": {
+              "code": "server_error",
+              "message": "Something went wrong."
+            }
+          }
+        }
+      },
+      {
+        "click": "role=button[name=\"Confirm my email\" s]"
+      },
+      {
+        "waitFor": "[data-parity=\"confirm-problem\"]"
+      }
+    ]
   }
 }

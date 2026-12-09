@@ -1,6 +1,7 @@
 export const WAITLIST_API_PATH = "/api/waitlist";
 
-const WAITLIST_CONFIRMATION_PATH = "/waitlist/confirm";
+export const WAITLIST_CONFIRMATION_ROUTE_SEGMENT = "waitlist/confirm";
+const WAITLIST_CONFIRMATION_PATH = `/${WAITLIST_CONFIRMATION_ROUTE_SEGMENT}`;
 
 export const WAITLIST_CONFIRMATION_API_PATHS = {
   resolution: "/api/waitlist/confirmation/resolution",
