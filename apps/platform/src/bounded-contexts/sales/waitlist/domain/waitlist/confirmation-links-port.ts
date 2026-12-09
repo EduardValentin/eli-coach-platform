@@ -8,6 +8,7 @@ export interface ConfirmationLinksPort {
   issue(options: {
     at: Date;
     entryId: number;
+    id: string;
     tokenSha256: string;
   }): Promise<ConfirmationLinkIssue>;
   replaceEarlierLinks(link: ConfirmationLink): Promise<void>;

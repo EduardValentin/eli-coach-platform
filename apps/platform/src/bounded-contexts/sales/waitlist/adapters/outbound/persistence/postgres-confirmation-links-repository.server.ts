@@ -1,5 +1,3 @@
-import { randomUUID } from "node:crypto";
-
 import type { DatabaseClient } from "~/shared/database";
 import { executorOf } from "~/shared/database/index.server";
 import {
@@ -28,6 +26,7 @@ export class PostgresConfirmationLinksRepository implements ConfirmationLinksPor
   async issue(options: {
     at: Date;
     entryId: number;
+    id: string;
     tokenSha256: string;
   }): Promise<ConfirmationLinkIssue> {
     return this.executor.transaction(
@@ -53,7 +52,7 @@ export class PostgresConfirmationLinksRepository implements ConfirmationLinksPor
         const link = ConfirmationLink.issued({
           at: options.at,
           entryId: options.entryId,
-          id: randomUUID(),
+          id: options.id,
           tokenSha256: options.tokenSha256,
         });
 

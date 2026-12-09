@@ -4,6 +4,7 @@ export {
   ConfirmationLink,
   type ConfirmationLinkState,
 } from "./confirmation-link";
+export { type ConfirmationLinkIdsPort } from "./confirmation-link-ids-port";
 export { type ConfirmationLinkTokenGeneratorPort } from "./confirmation-link-token-generator-port";
 export { type ConfirmationLinkTokenHasherPort } from "./confirmation-link-token-hasher-port";
 export {

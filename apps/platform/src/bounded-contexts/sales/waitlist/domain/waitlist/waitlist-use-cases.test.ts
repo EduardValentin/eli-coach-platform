@@ -39,10 +39,11 @@ const NOW = new Date("2026-12-09T10:00:00.000Z");
 const ENTRY_ID = 7;
 const RAW_TOKEN = "raw-confirmation-token";
 const TOKEN_SHA256 = "b".repeat(64);
+const LINK_ID = "4b0b6f0e-2f7a-4a4b-9b39-4a3f0f1d5c11";
 const issuedLink = ConfirmationLink.issued({
   at: NOW,
   entryId: ENTRY_ID,
-  id: "4b0b6f0e-2f7a-4a4b-9b39-4a3f0f1d5c11",
+  id: LINK_ID,
   tokenSha256: TOKEN_SHA256,
 });
 const READY = FoundConfirmationLink.reconstitute({
@@ -129,6 +130,7 @@ function createJoinWaitlist(options: {
 }): JoinWaitlistUseCase {
   return new JoinWaitlistUseCase({
     clockPort,
+    confirmationLinkIdsPort: { generate: () => LINK_ID },
     confirmationLinkTokenGeneratorPort: tokenGeneratorPort,
     confirmationLinksPort:
       options.confirmationLinksPort ?? createConfirmationLinks(),
@@ -335,6 +337,7 @@ describe("JoinWaitlistUseCase", () => {
     expect(confirmationLinksPort.issue).toHaveBeenCalledWith({
       at: NOW,
       entryId: ENTRY_ID,
+      id: LINK_ID,
       tokenSha256: TOKEN_SHA256,
     });
   });

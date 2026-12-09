@@ -2,6 +2,7 @@ import type { EmailAcceptancePort } from "../email-acceptance-port";
 
 import type { ClockPort } from "./clock-port";
 import type { ConfirmationLink } from "./confirmation-link";
+import type { ConfirmationLinkIdsPort } from "./confirmation-link-ids-port";
 import type { ConfirmationLinkTokenGeneratorPort } from "./confirmation-link-token-generator-port";
 import type { ConfirmationLinksPort } from "./confirmation-links-port";
 import type { ConsentVersionsPort } from "./consent-versions-port";
@@ -26,6 +27,7 @@ type ConfirmationDelivery = {
 
 type JoinWaitlistUseCaseOptions = {
   clockPort: ClockPort;
+  confirmationLinkIdsPort: ConfirmationLinkIdsPort;
   confirmationLinkTokenGeneratorPort: ConfirmationLinkTokenGeneratorPort;
   confirmationLinksPort: ConfirmationLinksPort;
   consentVersionsPort: ConsentVersionsPort;
@@ -66,6 +68,7 @@ export class JoinWaitlistUseCase {
     const issue = await this.options.confirmationLinksPort.issue({
       at: this.options.clockPort.now(),
       entryId: registration.entryId,
+      id: this.options.confirmationLinkIdsPort.generate(),
       tokenSha256: token.sha256,
     });
 

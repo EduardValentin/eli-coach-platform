@@ -24,6 +24,7 @@ import type { WaitlistFeature } from "~/bounded-contexts/sales/waitlist/adapters
 import type { LoggerPort } from "~/shared/logging/logger-port.server";
 import { WaitlistIncidentsAdapter } from "~/bounded-contexts/sales/waitlist/adapters/outbound/logging/waitlist-incidents-adapter.server";
 import { LegalConsentVersionsAdapter } from "~/bounded-contexts/sales/waitlist/adapters/outbound/legal/legal-consent-versions-adapter.server";
+import { RandomConfirmationLinkIdsAdapter } from "~/bounded-contexts/sales/waitlist/adapters/outbound/persistence/random-confirmation-link-ids-adapter.server";
 import { OperationsWaitlistModeAdapter } from "~/bounded-contexts/sales/waitlist/adapters/outbound/operations/operations-waitlist-mode-adapter.server";
 
 type WaitlistComposition = {
@@ -103,6 +104,7 @@ export function composeWaitlistFeature(
         }),
         joinWaitlistUseCase: new JoinWaitlistUseCase({
           clockPort,
+          confirmationLinkIdsPort: new RandomConfirmationLinkIdsAdapter(),
           confirmationLinkTokenGeneratorPort: handles.linkTokens.generator,
           confirmationLinksPort: confirmationLinksRepository,
           consentVersionsPort: new LegalConsentVersionsAdapter(),
