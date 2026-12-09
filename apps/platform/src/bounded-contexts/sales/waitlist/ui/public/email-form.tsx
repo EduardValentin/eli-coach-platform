@@ -10,7 +10,7 @@ import { Button } from "~/shared/design-system/primitives";
 import { AlertCircle, Loader2, Mail } from "lucide-react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import type { FormEvent } from "react";
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router";
 
 import {
@@ -143,12 +143,20 @@ function waitlistLoadingLabel(mode: WaitlistPresentation["mode"]): string {
 }
 
 function WaitlistJoinedMessage(props: { variant: WaitlistFormVariant }) {
+  const messageRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    messageRef.current?.focus();
+  }, []);
+
   return (
     <motion.div
       animate={{ opacity: 1, scale: 1 }}
-      className="flex max-w-md flex-col items-center py-2 text-center"
+      className="flex max-w-md flex-col items-center py-2 text-center outline-none"
       data-parity="waitlist-success"
       initial={{ opacity: 0, scale: 0.95 }}
+      ref={messageRef}
+      tabIndex={-1}
       transition={{ duration: 0.4, ease: publicEaseOut }}
     >
       <p
