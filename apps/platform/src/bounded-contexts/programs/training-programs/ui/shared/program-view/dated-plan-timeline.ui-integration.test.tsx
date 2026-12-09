@@ -269,6 +269,23 @@ describe("the dated plan timeline that shows a week in the week card", () => {
     });
     expect(screen.getByRole("button", { name: /Week 5 of 11,/ })).toHaveFocus();
   });
+
+  it("peeks only the week that holds focus as focus moves along the weeks", async () => {
+    // arrange
+    const user = userOnFakeTimers();
+    renderTimeline({ today: IN_WEEK_2, shownWeek: 5 });
+
+    // act
+    await user.tab();
+    await act(() => vi.advanceTimersByTime(HOVER_CARD_OPEN_DELAY_MS));
+    await user.keyboard("{ArrowRight}");
+    await act(() => vi.advanceTimersByTime(HOVER_CARD_OPEN_DELAY_MS));
+    await act(() => vi.advanceTimersByTime(200));
+
+    // assert
+    expect(screen.getAllByText(/^Week \d+ of \d+$/)).toHaveLength(1);
+    expect(peekLines(await findPeek())[0]).toMatch(/^Week 6 of 11/);
+  });
 });
 
 describe("the dated plan timeline that links each week", () => {

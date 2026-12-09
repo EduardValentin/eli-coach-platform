@@ -262,6 +262,44 @@ function marksOf(weekOfPlan: number, marked: MarkedWeeks): WeekMarks {
   return marks;
 }
 
+function useWeekPeek(cellOf: (weekOfPlan: number) => HTMLElement | undefined) {
+  const [peekedWeek, setPeekedWeek] = useState<number | null>(null);
+  const pointerWeek = useRef<number | null>(null);
+
+  function isRestedOn(weekOfPlan: number): boolean {
+    return (
+      pointerWeek.current === weekOfPlan ||
+      document.activeElement === cellOf(weekOfPlan)
+    );
+  }
+
+  /** The hover card can ask to open after the pointer and focus have both left its week. */
+  function startPeek(weekOfPlan: number) {
+    if (!isRestedOn(weekOfPlan)) return;
+    setPeekedWeek(weekOfPlan);
+  }
+
+  function endPeek(weekOfPlan: number) {
+    setPeekedWeek((current) => (current === weekOfPlan ? null : current));
+  }
+
+  return {
+    peekedWeek,
+    pointerHandlers: (weekOfPlan: number) => ({
+      onPointerEnter: () => {
+        pointerWeek.current = weekOfPlan;
+      },
+      onPointerLeave: () => {
+        if (pointerWeek.current === weekOfPlan) pointerWeek.current = null;
+      },
+    }),
+    onOpenChange: (weekOfPlan: number) => (open: boolean) => {
+      if (open) startPeek(weekOfPlan);
+      else endPeek(weekOfPlan);
+    },
+  };
+}
+
 type DatedPlanTimelineProps = {
   blocks: readonly DatedBlock[];
   calendar: PlanCalendar;
@@ -292,12 +330,13 @@ export function DatedPlanTimeline({
     weeks.filter((week) => week.blockIndex === blockIndex),
   );
   const { ref, layout } = useTimelineLayout(totalWeeks);
-  const [peekWeek, setPeekWeek] = useState<number | null>(null);
   const toolbar = useWeekToolbar<HTMLElement>(
     totalWeeks,
     shownWeek ?? nowWeek ?? 1,
   );
-  const pointerWeek = useRef<number | null>(null);
+  const { peekedWeek, pointerHandlers, onOpenChange } = useWeekPeek(
+    toolbar.cellOf,
+  );
 
   function spanOf(blockIndex: number): string[] {
     const { firstDay, lastDay } = calendar.blockSpan(blockIndex);
@@ -309,35 +348,16 @@ export function DatedPlanTimeline({
     ];
   }
 
-  function isRestedOn(weekOfPlan: number): boolean {
-    return (
-      pointerWeek.current === weekOfPlan ||
-      document.activeElement === toolbar.cellOf(weekOfPlan)
-    );
-  }
-
-  /** The hover card can ask to open after the pointer and focus have both left its week. */
-  function startPeek(weekOfPlan: number) {
-    if (!isRestedOn(weekOfPlan)) return;
-    setPeekWeek(weekOfPlan);
-  }
-
-  function endPeek(weekOfPlan: number) {
-    setPeekWeek((current) => (current === weekOfPlan ? null : current));
-  }
-
   function renderWeek(week: DatedWeek) {
     const marks = marksOf(week.weekOfPlan, {
       now: nowWeek,
       shown: shownWeek,
-      peeked: peekWeek,
+      peeked: peekedWeek,
     });
 
     return (
       <HoverCard
-        onOpenChange={(open) =>
-          open ? startPeek(week.weekOfPlan) : endPeek(week.weekOfPlan)
-        }
+        onOpenChange={onOpenChange(week.weekOfPlan)}
         open={marks.has("peeked")}
       >
         <WeekCell
@@ -347,14 +367,7 @@ export function DatedPlanTimeline({
           focus={toolbar.isTabStop(week.weekOfPlan) ? "tab-stop" : "roving"}
           marks={marks}
           onFocus={() => toolbar.holdTabStop(week.weekOfPlan)}
-          onPointerEnter={() => {
-            pointerWeek.current = week.weekOfPlan;
-          }}
-          onPointerLeave={() => {
-            if (pointerWeek.current === week.weekOfPlan) {
-              pointerWeek.current = null;
-            }
-          }}
+          {...pointerHandlers(week.weekOfPlan)}
           week={week}
         />
         <HoverCardContent
