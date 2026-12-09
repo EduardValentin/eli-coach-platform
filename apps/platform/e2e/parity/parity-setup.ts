@@ -139,6 +139,11 @@ const PROTOTYPE_MODULES = {
   programOnboarding: "src/app/domain/programOnboarding.ts",
 };
 
+// The publish dialog's refused-by-server state answers with a refusal naming
+// the warnings draft's first block, so that draft's block ids are known before
+// the run: the prefix followed by the block's position.
+const WARNINGS_DRAFT_BLOCK_ID_PREFIX = "00000000-0000-4000-8000-";
+
 // The archived reading states are captured in a run of their own, whose setup
 // archives these exercises once the reading draft is published.
 const ARCHIVED_AFTER_PUBLISHING = "PARITY_ARCHIVED_EXERCISES";
@@ -570,6 +575,19 @@ function withLibraryIds(
   };
 }
 
+function withFixedBlockIds(content: ProgramContent): ProgramContent {
+  const fixedIds = content.plan.blocks.map((block, index) => ({
+    seedId: block.id,
+    fixedId: `${WARNINGS_DRAFT_BLOCK_ID_PREFIX}${String(index + 1).padStart(12, "0")}`,
+  }));
+  const text = fixedIds.reduce(
+    (json, { seedId, fixedId }) => json.replaceAll(seedId, fixedId),
+    JSON.stringify(content),
+  );
+
+  return JSON.parse(text) as ProgramContent;
+}
+
 class ParityClients {
   constructor(
     private readonly record: RunRecord,
@@ -711,8 +729,13 @@ async function seed(
       urls.prototype,
       "two-versions",
     );
+    const warningsSeed = await readPrototypeSeed(
+      browser,
+      urls.prototype,
+      "draft",
+    );
     log(
-      `read the prototype's draft-reading and two-versions seeds and ${readingSeed.library.length} sample exercises`,
+      `read the prototype's draft-reading, two-versions and draft seeds and ${readingSeed.library.length} sample exercises`,
     );
     const coach = await provisionCoach(record, { clerk, pool });
     const session = await CoachSession.signIn(browser, {
@@ -747,9 +770,17 @@ async function seed(
     await saveSeedDraft(
       session,
       { clients, clientId: warningsClientId },
-      { seed: readingSeed, library },
+      {
+        seed: {
+          ...warningsSeed,
+          content: withFixedBlockIds(warningsSeed.content),
+        },
+        library,
+      },
     );
-    log("saved the warnings client's draft, which nothing refuses");
+    log(
+      "saved the warnings client's draft from the draft seed with fixed block ids, which nothing refuses",
+    );
     await publishSeedDraft(
       session,
       { clients, clientId: readingClientId },
