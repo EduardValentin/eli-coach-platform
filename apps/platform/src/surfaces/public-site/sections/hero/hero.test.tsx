@@ -18,6 +18,7 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 
 import type { BotDetectionConfig } from "~/shared/submission-checks/bot-detection";
 
+import type { WaitlistReducedPricingPlaces } from "~/bounded-contexts/sales/waitlist/domain/waitlist";
 import { presentWaitlist } from "~/bounded-contexts/sales/waitlist/ui/shared/waitlist-presentation";
 
 import { PublicHero } from "./hero";
@@ -28,6 +29,9 @@ const STATIC_BOT_DETECTION = {
   provider: "static",
   token: TURNSTILE_TEST_RESPONSE_TOKEN,
 } satisfies BotDetectionConfig;
+
+const OPEN_PLACES = { remaining: 10, total: 10 };
+const CLOSED_PLACES = { remaining: 0, total: 10 };
 
 const activeOffer = {
   plan: "all-bundles",
@@ -42,26 +46,15 @@ afterEach(() => {
 
 function renderHero(
   waitlist: {
-    availability: "available" | "closed" | null;
     enabled: boolean;
-    remaining?: number;
+    reducedPricingPlaces: WaitlistReducedPricingPlaces | null;
   },
   options: {
     reducedMotion?: "always" | "never" | "user";
   } = {},
 ) {
   const waitlistPresentation = presentWaitlist({
-    availability: waitlist.availability,
-    enabled: waitlist.enabled,
-    reducedPricingPlaces:
-      waitlist.availability === null
-        ? null
-        : {
-            remaining:
-              waitlist.remaining ??
-              (waitlist.availability === "closed" ? 0 : 10),
-            total: 10,
-          },
+    ...waitlist,
     offer: activeOffer,
   });
   const router = createMemoryRouter(
@@ -147,9 +140,9 @@ function expectedHeroFileUrl(name: string, extension: string) {
 }
 
 describe("PublicHero local interactions", () => {
-  it("renders an enabled waitlist state when availability is known", () => {
+  it("renders an enabled waitlist state when the places are known", () => {
     // arrange
-    const waitlist = { availability: "available" as const, enabled: true };
+    const waitlist = { reducedPricingPlaces: OPEN_PLACES, enabled: true };
 
     // act
     renderHero(waitlist);
@@ -166,7 +159,7 @@ describe("PublicHero local interactions", () => {
 
   it("names waitlist pricing and the spot total in the open subtitle", () => {
     // arrange
-    const waitlist = { availability: "available" as const, enabled: true };
+    const waitlist = { reducedPricingPlaces: OPEN_PLACES, enabled: true };
 
     // act
     renderHero(waitlist);
@@ -188,9 +181,8 @@ describe("PublicHero local interactions", () => {
   it("shows the plural spots left as a live counter", () => {
     // arrange
     const waitlist = {
-      availability: "available" as const,
       enabled: true,
-      remaining: 8,
+      reducedPricingPlaces: { remaining: 8, total: 10 },
     };
 
     // act
@@ -203,9 +195,8 @@ describe("PublicHero local interactions", () => {
   it("shows the singular spot left when one spot remains", () => {
     // arrange
     const waitlist = {
-      availability: "available" as const,
       enabled: true,
-      remaining: 1,
+      reducedPricingPlaces: { remaining: 1, total: 10 },
     };
 
     // act
@@ -217,7 +208,7 @@ describe("PublicHero local interactions", () => {
 
   it("shows no counter and the round-full eyebrow when no spot is left", () => {
     // arrange
-    const waitlist = { availability: "closed" as const, enabled: true };
+    const waitlist = { reducedPricingPlaces: CLOSED_PLACES, enabled: true };
 
     // act
     renderHero(waitlist);
@@ -228,10 +219,10 @@ describe("PublicHero local interactions", () => {
     expect(screen.queryByText(/spots? left/)).not.toBeInTheDocument();
   });
 
-  it("keeps the closed subtitle and shows the outage message when availability is unknown", () => {
+  it("keeps the closed subtitle and shows the outage message when the places are unknown", () => {
     // arrange
-    const closed = { availability: "closed" as const, enabled: true };
-    const unknown = { availability: null, enabled: true };
+    const closed = { reducedPricingPlaces: CLOSED_PLACES, enabled: true };
+    const unknown = { reducedPricingPlaces: null, enabled: true };
 
     // act
     const { unmount } = renderHero(closed);
@@ -258,7 +249,7 @@ describe("PublicHero local interactions", () => {
 
   it("keeps the waitlist form available with an error when observation is unavailable", () => {
     // arrange
-    const waitlist = { availability: null, enabled: true };
+    const waitlist = { reducedPricingPlaces: null, enabled: true };
 
     // act
     renderHero(waitlist);
@@ -272,7 +263,7 @@ describe("PublicHero local interactions", () => {
 
   it("renders the normal CTA as a booking link when waitlist mode is disabled", () => {
     // arrange
-    const waitlist = { availability: "available" as const, enabled: false };
+    const waitlist = { reducedPricingPlaces: OPEN_PLACES, enabled: false };
 
     // act
     renderHero(waitlist);
@@ -291,11 +282,11 @@ describe("PublicHero local interactions", () => {
   it("renders exactly one h1", () => {
     // arrange
     const waitlistEnabled = {
-      availability: "available" as const,
+      reducedPricingPlaces: OPEN_PLACES,
       enabled: true,
     };
     const waitlistDisabled = {
-      availability: "available" as const,
+      reducedPricingPlaces: OPEN_PLACES,
       enabled: false,
     };
 
@@ -320,7 +311,7 @@ describe("PublicHero local interactions", () => {
   it("renders a first-party hero video that waits before loading sources", async () => {
     // arrange
     vi.useFakeTimers();
-    const waitlist = { availability: "available" as const, enabled: false };
+    const waitlist = { reducedPricingPlaces: OPEN_PLACES, enabled: false };
 
     // act
     const { container } = renderHero(waitlist);
@@ -350,7 +341,7 @@ describe("PublicHero local interactions", () => {
 
   it("paints a decorative poster behind the video, the portrait one on upright screens", () => {
     // arrange
-    const waitlist = { availability: "available" as const, enabled: false };
+    const waitlist = { reducedPricingPlaces: OPEN_PLACES, enabled: false };
 
     // act
     const { container } = renderHero(waitlist);
@@ -383,7 +374,7 @@ describe("PublicHero local interactions", () => {
 
   it("loads the poster eagerly at high priority", () => {
     // arrange
-    const waitlist = { availability: "available" as const, enabled: false };
+    const waitlist = { reducedPricingPlaces: OPEN_PLACES, enabled: false };
 
     // act
     const { container } = renderHero(waitlist);
@@ -398,7 +389,7 @@ describe("PublicHero local interactions", () => {
   it("offers upright screens the portrait cut and every other screen the landscape cut, AV1 before H.264", async () => {
     // arrange
     vi.useFakeTimers();
-    const waitlist = { availability: "available" as const, enabled: false };
+    const waitlist = { reducedPricingPlaces: OPEN_PLACES, enabled: false };
     const { container } = renderHero(waitlist);
 
     // act
@@ -440,7 +431,7 @@ describe("PublicHero local interactions", () => {
   it("keeps the poster only when reduced motion is requested", async () => {
     // arrange
     vi.useFakeTimers();
-    const waitlist = { availability: "available" as const, enabled: false };
+    const waitlist = { reducedPricingPlaces: OPEN_PLACES, enabled: false };
     const options = { reducedMotion: "always" } as const;
 
     // act
@@ -462,7 +453,7 @@ describe("PublicHero local interactions", () => {
       ...navigator,
       connection: { saveData: true },
     });
-    const waitlist = { availability: "available" as const, enabled: false };
+    const waitlist = { reducedPricingPlaces: OPEN_PLACES, enabled: false };
 
     // act
     const { container } = renderHero(waitlist);
@@ -482,7 +473,7 @@ describe("PublicHero local interactions", () => {
     // arrange
     vi.useFakeTimers();
     const { container } = renderHero({
-      availability: "available",
+      reducedPricingPlaces: { remaining: 10, total: 10 },
       enabled: false,
     });
     const video = heroVideo(container);
@@ -529,7 +520,7 @@ describe("PublicHero local interactions", () => {
   it("pauses active playback when reduced motion is requested", async () => {
     // arrange
     vi.useFakeTimers();
-    const waitlist = { availability: "available" as const, enabled: true };
+    const waitlist = { reducedPricingPlaces: OPEN_PLACES, enabled: true };
     const options = { reducedMotion: "never" } as const;
 
     // act

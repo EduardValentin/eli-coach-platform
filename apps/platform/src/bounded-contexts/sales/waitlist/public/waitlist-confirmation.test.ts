@@ -22,7 +22,8 @@ describe("waitlistConfirmationRequestSchema", () => {
   it.each([{}, { token: "" }, { token: 42 }, { token: "a".repeat(257) }])(
     "refuses %o",
     (body) => {
-      // arrange, act
+      // arrange
+      // act
       const result = waitlistConfirmationRequestSchema.safeParse(body);
 
       // assert
@@ -35,7 +36,8 @@ describe("waitlistConfirmationResolutionSchema", () => {
   it.each(["ready", "reserved", "regular", "invalid"])(
     "accepts the %s state",
     (state) => {
-      // arrange, act
+      // arrange
+      // act
       const result = waitlistConfirmationResolutionSchema.safeParse({ state });
 
       // assert
@@ -44,7 +46,8 @@ describe("waitlistConfirmationResolutionSchema", () => {
   );
 
   it("refuses an unknown state", () => {
-    // arrange, act
+    // arrange
+    // act
     const result = waitlistConfirmationResolutionSchema.safeParse({
       state: "expired",
     });
@@ -58,7 +61,8 @@ describe("waitlistConfirmationSchema", () => {
   it.each(["reserved", "regular", "invalid"])(
     "accepts the %s outcome",
     (state) => {
-      // arrange, act
+      // arrange
+      // act
       const result = waitlistConfirmationSchema.safeParse({ state });
 
       // assert
@@ -67,7 +71,8 @@ describe("waitlistConfirmationSchema", () => {
   );
 
   it("refuses ready, which only a resolution answers", () => {
-    // arrange, act
+    // arrange
+    // act
     const result = waitlistConfirmationSchema.safeParse({ state: "ready" });
 
     // assert

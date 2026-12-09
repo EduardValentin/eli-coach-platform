@@ -28,7 +28,6 @@ const activeOffer = {
 } as const;
 
 const waitlist = presentWaitlist({
-  availability: "available",
   reducedPricingPlaces: { remaining: 10, total: 10 },
   enabled: false,
   offer: activeOffer,

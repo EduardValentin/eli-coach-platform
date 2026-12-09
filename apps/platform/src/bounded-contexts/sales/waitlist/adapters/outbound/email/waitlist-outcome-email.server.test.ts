@@ -14,7 +14,8 @@ function outcomeEmail() {
 
 describe("createWaitlistOutcomeEmailContent", () => {
   it("brands the html header as EVOA", () => {
-    // arrange, act
+    // arrange
+    // act
     const { html } = outcomeEmail();
 
     // assert
@@ -25,7 +26,8 @@ describe("createWaitlistOutcomeEmailContent", () => {
   it.each(["html", "text"] as const)(
     "credits Evoa Fitness in the %s footer",
     (version) => {
-      // arrange, act
+      // arrange
+      // act
       const content = outcomeEmail()[version];
 
       // assert

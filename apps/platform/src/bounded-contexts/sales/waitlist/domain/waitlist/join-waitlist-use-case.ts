@@ -2,14 +2,12 @@ import type { EmailAcceptancePort } from "../email-acceptance-port";
 
 import type { ClockPort } from "./clock-port";
 import type { ConfirmationLink } from "./confirmation-link";
+import type { ConfirmationLinkIdsPort } from "./confirmation-link-ids-port";
 import type { ConfirmationLinkTokenGeneratorPort } from "./confirmation-link-token-generator-port";
 import type { ConfirmationLinksPort } from "./confirmation-links-port";
 import type { ConsentVersionsPort } from "./consent-versions-port";
-import type { Waitlist } from "./waitlist";
-import type {
-  WaitlistEmailsPort,
-  WaitlistReducedPricing,
-} from "./waitlist-emails-port";
+import type { Waitlist, WaitlistReducedPricing } from "./waitlist";
+import type { WaitlistEmailsPort } from "./waitlist-emails-port";
 import type { WaitlistEntriesPort } from "./waitlist-entries-port";
 import type { WaitlistIncidentsPort } from "./waitlist-incidents-port";
 
@@ -29,6 +27,7 @@ type ConfirmationDelivery = {
 
 type JoinWaitlistUseCaseOptions = {
   clockPort: ClockPort;
+  confirmationLinkIdsPort: ConfirmationLinkIdsPort;
   confirmationLinkTokenGeneratorPort: ConfirmationLinkTokenGeneratorPort;
   confirmationLinksPort: ConfirmationLinksPort;
   consentVersionsPort: ConsentVersionsPort;
@@ -56,19 +55,16 @@ export class JoinWaitlistUseCase {
       normalizedEmail,
       offer: this.options.waitlist.offer,
     });
-    const status =
-      registration.status === "registered"
-        ? "registered"
-        : "already_registered";
 
     if (registration.status === "already_confirmed") {
-      return { status };
+      return { status: "already_registered" };
     }
 
     const token = this.options.confirmationLinkTokenGeneratorPort.create();
     const issue = await this.options.confirmationLinksPort.issue({
       at: this.options.clockPort.now(),
       entryId: registration.entryId,
+      id: this.options.confirmationLinkIdsPort.generate(),
       tokenSha256: token.sha256,
     });
 
@@ -80,7 +76,12 @@ export class JoinWaitlistUseCase {
       });
     }
 
-    return { status };
+    return {
+      status:
+        registration.status === "registered"
+          ? "registered"
+          : "already_registered",
+    };
   }
 
   private sendConfirmationWithoutBlocking(
@@ -95,15 +96,21 @@ export class JoinWaitlistUseCase {
     delivery: ConfirmationDelivery,
   ): Promise<void> {
     if ((await this.sendConfirmation(delivery)) === "delivered") {
-      await this.options.confirmationLinksPort.replaceEarlierLinks(
-        delivery.link,
-      );
+      await this.replaceEarlierLinks(delivery.link);
 
       return;
     }
 
     await this.options.confirmationLinksPort.markUndelivered(delivery.link);
     this.options.waitlistIncidentsPort.confirmationDeliveryFailed();
+  }
+
+  private async replaceEarlierLinks(link: ConfirmationLink): Promise<void> {
+    try {
+      await this.options.confirmationLinksPort.replaceEarlierLinks(link);
+    } catch {
+      this.options.waitlistIncidentsPort.earlierLinksReplacementFailed();
+    }
   }
 
   private async sendConfirmation(
@@ -125,14 +132,13 @@ export class JoinWaitlistUseCase {
 
   private async reducedPricingOnOffer(): Promise<WaitlistReducedPricing> {
     const { offer } = this.options.waitlist;
-    const reducedPricingSignupCount =
-      await this.options.waitlistEntriesPort.countReducedPricingSignups({
+    const reducedPricingAllocationCount =
+      await this.options.waitlistEntriesPort.countReducedPricingAllocations({
         campaignSlug: offer.campaignSlug,
       });
 
-    return this.options.waitlist.availability(reducedPricingSignupCount) ===
-      "available"
-      ? "offered"
-      : "not-offered";
+    return this.options.waitlist.reducedPricingOffer(
+      reducedPricingAllocationCount,
+    );
   }
 }

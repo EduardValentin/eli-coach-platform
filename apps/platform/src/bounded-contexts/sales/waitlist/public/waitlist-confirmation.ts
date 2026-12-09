@@ -14,6 +14,8 @@ export const waitlistConfirmationSchema = z.object({
   state: z.enum(["reserved", "regular", "invalid"]),
 });
 
+export type WaitlistConfirmation = z.infer<typeof waitlistConfirmationSchema>;
+
 export const waitlistConfirmationErrorSchema = z.object({
   error: z.object({
     code: z.literal("server_error"),

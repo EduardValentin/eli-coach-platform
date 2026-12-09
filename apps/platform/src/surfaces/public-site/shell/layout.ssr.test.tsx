@@ -82,7 +82,7 @@ async function renderStorePage(request: Request): Promise<string> {
         contextEntry(waitlistContext, {
           waitlistController: {
             getWaitlist: vi.fn().mockResolvedValue({
-              availability: "available",
+              reducedPricingPlaces: { remaining: 10, total: 10 },
               enabled: false,
               offer: null,
             }),

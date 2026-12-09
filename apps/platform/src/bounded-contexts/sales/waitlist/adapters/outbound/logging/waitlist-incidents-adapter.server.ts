@@ -10,6 +10,15 @@ export class WaitlistIncidentsAdapter implements WaitlistIncidentsPort {
     });
   }
 
+  earlierLinksReplacementFailed() {
+    this.loggerPort.error(
+      "Waitlist earlier confirmation links were not replaced.",
+      {
+        errorCategory: "waitlist_link_replacement_failure",
+      },
+    );
+  }
+
   outcomeDeliveryFailed() {
     this.loggerPort.error("Waitlist outcome email failed.", {
       errorCategory: "waitlist_outcome_failure",

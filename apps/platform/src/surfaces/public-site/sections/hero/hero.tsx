@@ -72,7 +72,7 @@ export function PublicHero(props: PublicHeroProps) {
   const shouldLoadVideo = heroVideo.isLoaded;
   const [playRequested, setPlayRequested] = useState(true);
   const isPlaying = !heroVideo.isWithheld && playRequested;
-  const { isClosed, isUnavailable, mode } = props.waitlist;
+  const { isClosed, mode } = props.waitlist;
 
   useEffect(() => {
     if (!videoRef.current || !shouldLoadVideo) {
@@ -188,23 +188,7 @@ export function PublicHero(props: PublicHeroProps) {
                   },
                 })}
               >
-                {isClosed ? (
-                  "Leave your email — I'll let you know when new spots open."
-                ) : isUnavailable ? (
-                  "Join the waitlist to hear when coaching opens."
-                ) : (
-                  <>
-                    Strength, nutrition, and cycle-aware coaching, with{" "}
-                    <Link
-                      className="underline decoration-text-inverted/40 underline-offset-4 transition-colors hover:decoration-text-inverted"
-                      to={PRICING_PATH}
-                    >
-                      waitlist pricing
-                    </Link>
-                    , limited to {props.waitlist.reducedPricingPlaces?.total}{" "}
-                    spots.
-                  </>
-                )}
+                <HeroLead waitlist={props.waitlist} />
               </motion.p>
               <motion.div
                 className="mb-6 w-full"
@@ -232,9 +216,7 @@ export function PublicHero(props: PublicHeroProps) {
                   },
                 })}
               >
-                <WaitlistSpotsCounter
-                  placesRemaining={props.waitlist.placesRemaining}
-                />
+                <WaitlistSpotsCounter waitlist={props.waitlist} />
               </motion.div>
             </div>
           ) : (
@@ -315,6 +297,29 @@ export function PublicHero(props: PublicHeroProps) {
       </MotionConfig>
     </section>
   );
+}
+
+function HeroLead({ waitlist }: { waitlist: WaitlistPresentation }) {
+  if (waitlist.mode === "open") {
+    return (
+      <>
+        Strength, nutrition, and cycle-aware coaching, with{" "}
+        <Link
+          className="underline decoration-text-inverted/40 underline-offset-4 transition-colors hover:decoration-text-inverted"
+          to={PRICING_PATH}
+        >
+          waitlist pricing
+        </Link>
+        , limited to {waitlist.reducedPricingPlaces.total} spots.
+      </>
+    );
+  }
+
+  if (waitlist.isClosed) {
+    return "Leave your email — I'll let you know when new spots open.";
+  }
+
+  return "Join the waitlist to hear when coaching opens.";
 }
 
 function HeroPosterPicture() {

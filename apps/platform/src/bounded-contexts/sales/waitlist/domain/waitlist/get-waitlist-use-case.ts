@@ -14,25 +14,22 @@ export class GetWaitlistUseCase {
   constructor(private readonly options: GetWaitlistUseCaseOptions) {}
 
   async execute(): Promise<WaitlistSnapshot> {
-    const [waitlistMode, reducedPricingSignupCount] = await Promise.all([
+    const [waitlistMode, reducedPricingAllocationCount] = await Promise.all([
       this.getWaitlistModeSafely(),
-      this.getReducedPricingSignupCountSafely(),
+      this.getReducedPricingAllocationCountSafely(),
     ]);
     const enabled = waitlistMode === null || waitlistMode;
     const { offer } = this.options.waitlist;
 
-    if (waitlistMode === null || reducedPricingSignupCount === null) {
-      return { availability: null, enabled, offer, reducedPricingPlaces: null };
+    if (waitlistMode === null || reducedPricingAllocationCount === null) {
+      return { enabled, offer, reducedPricingPlaces: null };
     }
 
     return {
-      availability: this.options.waitlist.availability(
-        reducedPricingSignupCount,
-      ),
       enabled,
       offer,
       reducedPricingPlaces: this.options.waitlist.reducedPricingPlaces(
-        reducedPricingSignupCount,
+        reducedPricingAllocationCount,
       ),
     };
   }
@@ -47,11 +44,15 @@ export class GetWaitlistUseCase {
     }
   }
 
-  private async getReducedPricingSignupCountSafely(): Promise<number | null> {
+  private async getReducedPricingAllocationCountSafely(): Promise<
+    number | null
+  > {
     try {
-      return await this.options.waitlistEntriesPort.countReducedPricingSignups({
-        campaignSlug: this.options.waitlist.offer.campaignSlug,
-      });
+      return await this.options.waitlistEntriesPort.countReducedPricingAllocations(
+        {
+          campaignSlug: this.options.waitlist.offer.campaignSlug,
+        },
+      );
     } catch {
       return null;
     }

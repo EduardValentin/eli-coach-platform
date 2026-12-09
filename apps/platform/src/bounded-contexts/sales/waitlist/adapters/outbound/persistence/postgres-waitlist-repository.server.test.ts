@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { PostgresWaitlistRepository } from "./postgres-waitlist-repository.server";
 
 describe("PostgresWaitlistRepository availability observation", () => {
-  it("counts a reduced signup created a moment ago", async () => {
+  it("counts a reduced allocation created a moment ago", async () => {
     // arrange
     const postgresWaitlistRepository = new PostgresWaitlistRepository(
       createDatabaseWithCount(1),
@@ -11,7 +11,7 @@ describe("PostgresWaitlistRepository availability observation", () => {
 
     // act
     const entryCount =
-      await postgresWaitlistRepository.countReducedPricingSignups({
+      await postgresWaitlistRepository.countReducedPricingAllocations({
         campaignSlug: "all-bundles-launch-1",
       });
 
@@ -122,3 +122,28 @@ function createDatabaseWithCount(entryCount: number): DatabaseClient {
 
   return { select } as unknown as DatabaseClient;
 }
+
+describe("PostgresWaitlistRepository confirmation", () => {
+  it("answers not found for an entry that no longer exists", async () => {
+    // arrange
+    const limit = vi.fn().mockResolvedValue([]);
+    const where = vi.fn().mockReturnValue({ limit });
+    const from = vi.fn().mockReturnValue({ where });
+    const select = vi.fn().mockReturnValue({ from });
+    const transaction = vi.fn(async (work: (tx: unknown) => unknown) =>
+      work({ select }),
+    );
+    const postgresWaitlistRepository = new PostgresWaitlistRepository({
+      transaction,
+    } as unknown as DatabaseClient);
+
+    // act
+    const confirmation = await postgresWaitlistRepository.confirm({
+      at: new Date("2026-12-09T10:00:00.000Z"),
+      entryId: 7,
+    });
+
+    // assert
+    expect(confirmation).toEqual({ status: "not_found" });
+  });
+});

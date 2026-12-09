@@ -45,7 +45,6 @@ describe("PublicLayout", () => {
   it("lets short public pages fill the viewport before rendering the footer", () => {
     // arrange
     const waitlist = presentWaitlist({
-      availability: "available",
       reducedPricingPlaces: { remaining: 10, total: 10 },
       enabled: true,
       offer: activeOffer,
@@ -76,7 +75,6 @@ describe("PublicLayout", () => {
   it("renders the public navigation, named main content, and one legal footer", () => {
     // arrange
     const waitlist = presentWaitlist({
-      availability: "available",
       reducedPricingPlaces: { remaining: 10, total: 10 },
       enabled: true,
       offer: activeOffer,
@@ -127,7 +125,6 @@ describe("PublicLayout", () => {
   it("hides every auth control during the waitlist while keeping the cart", () => {
     // arrange
     const waitlist = presentWaitlist({
-      availability: "available",
       reducedPricingPlaces: { remaining: 10, total: 10 },
       enabled: true,
       offer: activeOffer,
@@ -168,7 +165,6 @@ describe("PublicLayout", () => {
   it("shows the session's auth controls alongside the cart once the waitlist ends", () => {
     // arrange
     const waitlist = presentWaitlist({
-      availability: null,
       reducedPricingPlaces: null,
       enabled: false,
       offer: activeOffer,
@@ -211,7 +207,6 @@ describe("PublicLayout accessibility", () => {
   it("has no obvious axe violations", async () => {
     // arrange
     const waitlist = presentWaitlist({
-      availability: "available",
       reducedPricingPlaces: { remaining: 10, total: 10 },
       enabled: false,
       offer: activeOffer,
