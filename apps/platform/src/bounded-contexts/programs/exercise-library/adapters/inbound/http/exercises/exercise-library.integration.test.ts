@@ -44,6 +44,7 @@ import {
 } from "~integration-test-config/subscriptions-journey";
 import {
   exerciseRow,
+  intervalsSegment,
   planBlock,
   planWithSession,
   TrainingProgramsJourney,
@@ -1733,36 +1734,17 @@ describe("exercise library integration", () => {
 
 /** One Foundation block whose Sunday cardio day holds an intervals segment with one item. */
 function intervalsPlan(exerciseId: string) {
-  const block = planBlock({
-    id: "block-1",
-    type: "foundation",
-    weeks: 3,
-    days: { sun: { kind: "cardio", cardioId: "block-1-walk" } },
-  });
-
   return {
     header: { title: "", focus: "", personalNote: "" },
     plan: {
       blocks: [
-        {
-          ...block,
-          cardioSessions: [
-            {
-              ...block.cardioSessions[0],
-              segments: [
-                {
-                  id: "block-1-intervals",
-                  kind: "rounds",
-                  items: [{ id: "item-1", exerciseId, workSeconds: 30 }],
-                  easySeconds: 90,
-                  restBetweenRoundsSeconds: 0,
-                  rounds: 8,
-                  intensity: "hard",
-                },
-              ],
-            },
-          ],
-        },
+        planBlock({
+          id: "block-1",
+          type: "foundation",
+          weeks: 3,
+          days: { sun: { kind: "cardio", cardioId: "block-1-walk" } },
+          cardioSegments: [intervalsSegment("block-1-intervals", [exerciseId])],
+        }),
       ],
     },
     nutritionNotes: "",

@@ -206,12 +206,14 @@ export function stripeInvoiceObject(
   };
 }
 
+const CHARGE_AMOUNT_CENTS = 42900;
+
 export function stripeRefundedChargeObject(
   refundedCents: number,
   paymentIntentId: string = paymentIntentOf(STRIPE_CHECKOUT_SESSION_ID),
 ): Record<string, unknown> {
   return {
-    amount: 42900,
+    amount: CHARGE_AMOUNT_CENTS,
     amount_refunded: refundedCents,
     currency: "eur",
     customer: STRIPE_CUSTOMER_ID,
@@ -219,7 +221,7 @@ export function stripeRefundedChargeObject(
     metadata: {},
     object: "charge",
     payment_intent: paymentIntentId,
-    refunded: refundedCents >= 42900,
+    refunded: refundedCents >= CHARGE_AMOUNT_CENTS,
   };
 }
 
