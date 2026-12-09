@@ -337,6 +337,8 @@
   --container-measure: var(--container-measure);
   /* Below this width the week rail's seven touching cells wrap into rows of four. A container query needs the literal width. */
   --container-rail-wrap: 19rem;
+  /* From this section width the nutrition section sets its heading, plate and list in two columns. A container query needs the literal width. */
+  --container-public-nutrition-columns: 62rem;
 
   --size-control-xs: var(--size-control-xs);
   --size-control-sm: var(--size-control-sm);

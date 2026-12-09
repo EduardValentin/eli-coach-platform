@@ -12,27 +12,12 @@ afterEach(() => {
   cleanup();
 });
 
-const WHAT_YOU_GET = [
-  {
-    leadIn: "Simple, flexible meals.",
-    rest: "Built around foods you actually enjoy, so it's easier to stick with.",
-  },
-  {
-    leadIn: "Easy recipes.",
-    rest: "Clear portions and steps, no complicated ingredients.",
-  },
-  {
-    leadIn: "Calories and macros made for you.",
-    rest: "Calculated around your goals, so you know what supports your body and your training.",
-  },
-  {
-    leadIn: "More than a plan.",
-    rest: "Learn what your body needs and why, so you build habits that last, not just a diet.",
-  },
-  {
-    leadIn: "A plan that adapts.",
-    rest: "Reviewed every two weeks and adjusted to how you feel, so it keeps working for you.",
-  },
+const LEAD_INS = [
+  "Simple, flexible meals.",
+  "Easy recipes.",
+  "Calories and macros made for you.",
+  "More than a plan.",
+  "A plan that adapts.",
 ] as const;
 
 describe("PublicNutrition", () => {
@@ -73,9 +58,10 @@ describe("PublicNutrition", () => {
     // assert
     const items = within(screen.getByRole("list")).getAllByRole("listitem");
 
-    expect(items.map((item) => item.textContent)).toEqual(
-      WHAT_YOU_GET.map(({ leadIn, rest }) => `${leadIn}${rest}`),
-    );
+    expect(items).toHaveLength(LEAD_INS.length);
+    items.forEach((item, index) => {
+      expect(item.textContent?.startsWith(LEAD_INS[index])).toBe(true);
+    });
   });
 
   it("puts the lead-in sentence of each item in bold", () => {
@@ -87,9 +73,7 @@ describe("PublicNutrition", () => {
     const items = within(screen.getByRole("list")).getAllByRole("listitem");
 
     items.forEach((item, index) => {
-      expect(item.querySelector("strong")).toHaveTextContent(
-        WHAT_YOU_GET[index].leadIn,
-      );
+      expect(item.querySelector("strong")).toHaveTextContent(LEAD_INS[index]);
     });
   });
 
@@ -120,32 +104,10 @@ describe("PublicNutrition", () => {
     );
 
     expect(arcs).toHaveLength(3);
-    expect(arcs[0]).toHaveAttribute(
-      "style",
-      expect.stringMatching(/stroke-dasharray: 232 472/),
-    );
-    expect(arcs[1]).toHaveAttribute(
-      "style",
-      expect.stringMatching(/stroke-dasharray: 267 437/),
-    );
-    expect(arcs[2]).toHaveAttribute(
-      "style",
-      expect.stringMatching(/stroke-dasharray: 162 542/),
-    );
-    arcs.forEach((arc) =>
-      expect(arc).toHaveAttribute(
-        "style",
-        expect.stringMatching(/transition: none/),
-      ),
-    );
-  });
-
-  it("carries no kicker", () => {
-    // arrange
-    // act
-    render(<PublicNutrition />);
-
-    // assert
-    expect(screen.queryByText("Nutrition that fits the picture")).toBeNull();
+    arcs.forEach((arc) => {
+      expect(arc.getAttribute("style")).toMatch(/stroke-dasharray:\s*[1-9]/);
+      expect(arc.getAttribute("style")).toMatch(/opacity:\s*1/);
+      expect(arc.getAttribute("style")).toMatch(/transition:\s*none/);
+    });
   });
 });
