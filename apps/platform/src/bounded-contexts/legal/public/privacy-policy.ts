@@ -257,7 +257,7 @@ export const PRIVACY_POLICY = {
         {
           kind: "paragraph",
           content: [
-            "Providing personal data is voluntary. If you choose not to provide it, the only consequence is that Evoa Fitness cannot deliver the specific service that needs it — for example joining the waitlist, receiving a resource, or being coached. Evoa Fitness does not use automated decision-making, including profiling, that produces legal or similarly significant effects; waitlist pricing eligibility is allocated by submission order and remaining capacity, not by profiling.",
+            "Providing personal data is voluntary. If you choose not to provide it, the only consequence is that Evoa Fitness cannot deliver the specific service that needs it — for example joining the waitlist, receiving a resource, or being coached. Evoa Fitness does not use automated decision-making, including profiling, that produces legal or similarly significant effects; waitlist pricing eligibility is allocated by confirmation order and remaining capacity, not by profiling.",
           ],
         },
       ],
@@ -299,7 +299,7 @@ export const PRIVACY_POLICY = {
         {
           kind: "paragraph",
           content: [
-            "When you submit a waitlist form, Evoa Fitness normalizes your email address and records the active offer, campaign, pricing eligibility, submission evidence, and consent versions. Submitting the form is the affirmative action by which you consent under ",
+            "When you submit a waitlist form, Evoa Fitness normalizes your email address and records the active offer, campaign, submission evidence, and consent versions. The submission is recorded as unconfirmed, and Evoa Fitness emails you a confirmation link. Pricing eligibility is recorded when you confirm your email through that link, and it is reduced-price only if a reduced-price place is still free. Evoa Fitness also records the confirmation status and the time of confirmation. Submitting the form is the affirmative action by which you consent under ",
             gdprConsentLink,
             " to waitlist and marketing emails.",
           ],
@@ -321,7 +321,7 @@ export const PRIVACY_POLICY = {
         {
           kind: "paragraph",
           content: [
-            "Submitting the same email again for the same active offer refreshes the consent evidence and retention period. It does not create another waitlist entry, consume another reduced-price place, change the existing pricing eligibility, or trigger another confirmation email.",
+            "Submitting the same email again for the same active offer refreshes the consent evidence and retention period. It does not create another waitlist entry, consume another reduced-price place, or change the existing pricing eligibility. A repeat submission of an unconfirmed email sends a new confirmation link, and a repeat submission of a confirmed email sends nothing.",
           ],
         },
       ],

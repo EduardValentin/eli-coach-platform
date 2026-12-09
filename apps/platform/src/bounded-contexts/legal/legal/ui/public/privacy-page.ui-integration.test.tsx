@@ -77,6 +77,35 @@ describe("PrivacyRoute UI integration", () => {
     expect((await axe(baseElement)).violations).toEqual([]);
   });
 
+  it("describes unconfirmed waitlist entries and the confirmation link", async () => {
+    // arrange
+    const waitlist = {
+      availability: "available",
+      reducedPricingPlaces: { remaining: 10, total: 10 },
+      enabled: true,
+      offer: activeOffer,
+    } as const;
+
+    // act
+    renderPrivacyRoute(waitlist);
+
+    // assert
+    const article = await screen.findByRole("article");
+    const section = article.querySelector<HTMLElement>(
+      "#waitlist-and-marketing",
+    );
+
+    expect(section).not.toBeNull();
+    expect(section).not.toHaveTextContent("qualitative, delayed");
+    expect(section).toHaveTextContent("unconfirmed");
+    expect(section).toHaveTextContent("confirmation link");
+    expect(
+      within(article).getByText("Privacy Policy version 2.3", {
+        exact: false,
+      }),
+    ).toBeInTheDocument();
+  });
+
   it("keeps the privacy policy visible when availability is unavailable", async () => {
     // arrange
     const waitlist = {

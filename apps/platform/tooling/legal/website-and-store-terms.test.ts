@@ -77,7 +77,11 @@ async function extractPdfText(bytes: Uint8Array): Promise<string> {
     }),
   );
 
-  return pageText.join(" ").replace(/\s+/g, " ").trim();
+  return pageText
+    .join(" ")
+    .replace(/Page \d+ of \d+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 function visiblePdfText(content: LegalText): string {
