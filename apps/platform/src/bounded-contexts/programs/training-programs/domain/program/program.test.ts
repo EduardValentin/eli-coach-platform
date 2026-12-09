@@ -730,22 +730,43 @@ describe("Program publishedPlan", () => {
     expect(written?.slice(1).every((value) => !value)).toBe(true);
   });
 
-  it("hands out the published version's content, and nothing while only a draft exists", () => {
+  it("reads the published version's plan and content together, and nothing while only a draft exists", () => {
     // arrange
     const content = suggestedContent();
     const published = programWith(
       [{ ...version(1, "published"), content, publishedAt: LATER }],
       LATER,
     );
+    const draftOnly = programWith([version(1, "draft")]);
 
     // act
-    const contents = [
-      published.publishedContent(),
-      programWith([version(1, "draft")]).publishedContent(),
+    const readings = [
+      published.publishedReading(),
+      draftOnly.publishedReading(),
     ];
 
     // assert
-    expect(contents).toEqual([content, null]);
+    expect(readings).toEqual([
+      { plan: published.publishedPlan(), content },
+      null,
+    ]);
+  });
+
+  it("reads nothing for a published version of a program without day 1", () => {
+    // arrange
+    const program = programWith([
+      {
+        ...version(1, "published"),
+        content: suggestedContent(),
+        publishedAt: LATER,
+      },
+    ]);
+
+    // act
+    const reading = program.publishedReading();
+
+    // assert
+    expect(reading).toBeNull();
   });
 
   it("reads nothing while version 1 is still a draft", () => {

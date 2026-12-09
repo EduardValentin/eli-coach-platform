@@ -160,11 +160,7 @@ export class Program {
     return this.draftVersion()?.draftReading() ?? null;
   }
 
-  publishedContent(): ProgramContent | null {
-    return this.publishedSnapshot()?.content ?? null;
-  }
-
-  publishedPlan(): PublishedPlan | null {
+  publishedReading(): { plan: PublishedPlan; content: ProgramContent } | null {
     const published = this.publishedSnapshot();
     const { dayOne } = this.fields;
 
@@ -173,16 +169,23 @@ export class Program {
     }
 
     return {
-      versionNumber: published.number,
-      publishedAt: published.publishedAt,
-      dayOne,
-      blocks: published.content.plan.blocks.map((block) => ({
-        id: block.id,
-        type: block.type,
-        weeks: block.weeks,
-        written: BlockFilling.isWritten(block),
-      })),
+      plan: {
+        versionNumber: published.number,
+        publishedAt: published.publishedAt,
+        dayOne,
+        blocks: published.content.plan.blocks.map((block) => ({
+          id: block.id,
+          type: block.type,
+          weeks: block.weeks,
+          written: BlockFilling.isWritten(block),
+        })),
+      },
+      content: published.content,
     };
+  }
+
+  publishedPlan(): PublishedPlan | null {
+    return this.publishedReading()?.plan ?? null;
   }
 
   private publishedSnapshot(): ProgramVersionSnapshot | undefined {
