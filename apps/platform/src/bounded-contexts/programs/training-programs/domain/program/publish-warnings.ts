@@ -5,28 +5,39 @@ import type { Block, ExerciseRow, Session } from "./program-content";
 import { SessionTiming } from "./session-timing";
 import {
   WEEKDAYS,
-  weekdayAbbreviation,
   type ClientLevel,
   type Slot,
   type Weekday,
 } from "./vocabulary";
 
-type PublishWarningCode =
-  | "loading-weeks-without-deload"
-  | "strength-for-beginner"
-  | "muscle-under-twice"
-  | "hard-days-in-a-row"
-  | "hiit-before-heavy-legs"
-  | "hiit-over-two"
-  | "superset-same-muscle"
-  | "session-over-target";
-
-export type PublishWarning = {
-  code: PublishWarningCode;
-  message: string;
-  blockId?: string;
-  sessionId?: string;
-};
+export type PublishWarning =
+  | { code: "loading-weeks-without-deload"; blockId: string; limit: number }
+  | { code: "strength-for-beginner" }
+  | { code: "large-muscle-on-one-day"; blockId: string; muscleGroup: string }
+  | {
+      code: "hard-days-in-a-row";
+      blockId: string;
+      days: readonly [Weekday, Weekday];
+    }
+  | {
+      code: "hard-rounds-before-heavy-legs";
+      blockId: string;
+      sessionName: string;
+    }
+  | { code: "hard-rounds-over-two"; blockId: string; most: number }
+  | {
+      code: "superset-same-muscle";
+      blockId: string;
+      sessionId: string;
+      sessionName: string;
+    }
+  | {
+      code: "session-over-target";
+      blockId: string;
+      sessionId: string;
+      sessionName: string;
+      minutes: number;
+    };
 
 type PublishWarningContext = {
   level: ClientLevel;
@@ -73,6 +84,28 @@ export class PublishWarnings {
     ]);
   }
 
+  /** What a warning says, without where it opens: the same sentence in two blocks is one warning. */
+  static identityOf(warning: PublishWarning): string {
+    switch (warning.code) {
+      case "loading-weeks-without-deload":
+        return `${warning.code}:${warning.limit}`;
+      case "strength-for-beginner":
+        return warning.code;
+      case "large-muscle-on-one-day":
+        return `${warning.code}:${warning.muscleGroup}`;
+      case "hard-days-in-a-row":
+        return `${warning.code}:${warning.days.join(",")}`;
+      case "hard-rounds-before-heavy-legs":
+        return `${warning.code}:${warning.sessionName}`;
+      case "hard-rounds-over-two":
+        return `${warning.code}:${warning.most}`;
+      case "superset-same-muscle":
+        return `${warning.code}:${warning.sessionName}`;
+      case "session-over-target":
+        return `${warning.code}:${warning.sessionName}:${warning.minutes}`;
+    }
+  }
+
   private static blockWarnings(
     block: Block,
     context: PublishWarningContext,
@@ -110,8 +143,8 @@ export class PublishWarnings {
     return [
       {
         code: "loading-weeks-without-deload",
-        message: `More than ${limit} loading weeks without a Deload`,
         blockId: pastLimit.id,
+        limit,
       },
     ];
   }
@@ -139,12 +172,7 @@ export class PublishWarnings {
     if (level !== "beginner") return [];
     if (!blocks.some((block) => block.type === "strength")) return [];
 
-    return [
-      {
-        code: "strength-for-beginner",
-        message: "Strength for a client whose level is beginner",
-      },
-    ];
+    return [{ code: "strength-for-beginner" }];
   }
 
   private static musclesOnOneDay(
@@ -165,9 +193,9 @@ export class PublishWarnings {
           ),
         ).length === 1,
     ).map((group) => ({
-      code: "muscle-under-twice",
-      message: `${group.name} is trained on fewer than 2 days`,
+      code: "large-muscle-on-one-day",
       blockId: block.id,
+      muscleGroup: group.name,
     }));
   }
 
@@ -179,8 +207,8 @@ export class PublishWarnings {
     return [
       {
         code: "hard-days-in-a-row",
-        message: `Two hard days in a row without rest or easy cardio (${weekdayAbbreviation(day)} and ${weekdayAbbreviation(following)})`,
         blockId: block.id,
+        days: [day, following],
       },
     ];
   }
@@ -203,9 +231,9 @@ export class PublishWarnings {
 
     return [
       {
-        code: "hiit-before-heavy-legs",
-        message: `HIIT the day before ${next.session.name}`,
+        code: "hard-rounds-before-heavy-legs",
         blockId: block.id,
+        sessionName: next.session.name,
       },
     ];
   }
@@ -221,9 +249,9 @@ export class PublishWarnings {
 
     return [
       {
-        code: "hiit-over-two",
-        message: "More than 2 HIIT sessions a week",
+        code: "hard-rounds-over-two",
         blockId: block.id,
+        most: MOST_HARD_ROUNDS_SESSIONS,
       },
     ];
   }
@@ -251,9 +279,9 @@ export class PublishWarnings {
     return [
       {
         code: "superset-same-muscle",
-        message: `${session.name} supersets two exercises on the same muscle`,
         blockId: block.id,
         sessionId: session.id,
+        sessionName: session.name,
       },
     ];
   }
@@ -270,9 +298,10 @@ export class PublishWarnings {
     return [
       {
         code: "session-over-target",
-        message: `${session.name}, ${minutes} min runs over the target`,
         blockId: block.id,
         sessionId: session.id,
+        sessionName: session.name,
+        minutes,
       },
     ];
   }
@@ -281,8 +310,9 @@ export class PublishWarnings {
     const listed = new Set<string>();
 
     return warnings.filter((warning) => {
-      if (listed.has(warning.message)) return false;
-      listed.add(warning.message);
+      const identity = PublishWarnings.identityOf(warning);
+      if (listed.has(identity)) return false;
+      listed.add(identity);
 
       return true;
     });

@@ -146,9 +146,6 @@ describe("what is worth a look before publishing, as the browser reaches it", ()
     });
 
     // assert
-    expect(warnings).toContainEqual({
-      code: "strength-for-beginner",
-      message: "Strength for a client whose level is beginner",
-    });
+    expect(warnings).toContainEqual({ code: "strength-for-beginner" });
   });
 });

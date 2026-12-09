@@ -2,9 +2,11 @@ import { cn, EYEBROW_CLASS } from "~/shared/design-system/lib";
 import { ArrowRight } from "lucide-react";
 
 import type { ProgramDraftView } from "~/bounded-contexts/programs/training-programs/public/program-draft";
-import type {
-  Block,
-  PublishWarning,
+import {
+  PublishWarnings,
+  weekdayAbbreviation,
+  type Block,
+  type PublishWarning,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
 import {
@@ -24,6 +26,30 @@ type DraftFindingsProps = {
   onOpen: (target: FindingTarget) => void;
 };
 
+function publishWarningText(warning: PublishWarning): string {
+  switch (warning.code) {
+    case "loading-weeks-without-deload":
+      return `More than ${warning.limit} loading weeks without a Deload`;
+    case "strength-for-beginner":
+      return "Strength for a client whose level is beginner";
+    case "large-muscle-on-one-day":
+      return `${warning.muscleGroup} is trained on fewer than 2 days`;
+    case "hard-days-in-a-row": {
+      const [first, second] = warning.days;
+
+      return `Two hard days in a row without rest or easy cardio (${weekdayAbbreviation(first)} and ${weekdayAbbreviation(second)})`;
+    }
+    case "hard-rounds-before-heavy-legs":
+      return `HIIT the day before ${warning.sessionName}`;
+    case "hard-rounds-over-two":
+      return `More than ${warning.most} HIIT sessions a week`;
+    case "superset-same-muscle":
+      return `${warning.sessionName} supersets two exercises on the same muscle`;
+    case "session-over-target":
+      return `${warning.sessionName}, ${warning.minutes} min runs over the target`;
+  }
+}
+
 function WarningRow({
   warning,
   hook,
@@ -33,8 +59,8 @@ function WarningRow({
   hook: string;
   onOpen: (target: FindingTarget) => void;
 }) {
-  const { blockId, sessionId, message } = warning;
-  if (blockId === undefined) {
+  const message = publishWarningText(warning);
+  if (!("blockId" in warning)) {
     return (
       <div className={FINDING_ROW_CLASS}>
         <span
@@ -50,7 +76,12 @@ function WarningRow({
   return (
     <button
       className={cn("group/warning rounded-field", FINDING_ROW_CLASS)}
-      onClick={() => onOpen({ blockId, sessionId })}
+      onClick={() =>
+        onOpen({
+          blockId: warning.blockId,
+          sessionId: "sessionId" in warning ? warning.sessionId : undefined,
+        })
+      }
       type="button"
     >
       <span
@@ -78,7 +109,10 @@ function WorthALook({
       <h3 className={cn(EYEBROW_CLASS, "mb-2")}>Worth a look</h3>
       <ul className="divide-y divide-border-subtle">
         {warnings.map((warning, index) => (
-          <li data-parity={`warning-${index + 1}`} key={warning.message}>
+          <li
+            data-parity={`warning-${index + 1}`}
+            key={PublishWarnings.identityOf(warning)}
+          >
             <WarningRow
               hook={`warning-${index + 1}`}
               onOpen={onOpen}
