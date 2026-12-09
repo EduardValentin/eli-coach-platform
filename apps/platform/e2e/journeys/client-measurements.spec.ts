@@ -291,10 +291,10 @@ test(
     // act
     await measurementsSheet.addPhoto("front", UNPROCESSABLE_PHOTO);
     await measurementsSheet.save();
+    const today = dayMonthFormatter.format(wallClock.read());
 
     // assert
     await measurementsSheet.expectSavedToast();
-    const today = dayMonthFormatter.format(wallClock.read());
     await measurementsSheet.expectRefusedPhotoToast("front");
     await measurementsSheet.expectClosed();
     await clientProfile.expectHistory([
@@ -447,10 +447,10 @@ test(
     // act
     await measurementsSheet.fill({ Hips: "97", Thigh: "56", Arm: "27.5" });
     await measurementsSheet.save();
+    const today = dayMonthFormatter.format(wallClock.read());
 
     // assert
     await measurementsSheet.expectSavedToast();
-    const today = dayMonthFormatter.format(wallClock.read());
     const latestRow = [
       today,
       "65.4 kg",
@@ -668,10 +668,10 @@ test(
     // act
     await measurementsSheet.fill({ Weight: "63.4", Waist: "71" });
     await measurementsSheet.save();
+    const today = dayMonthFormatter.format(wallClock.read());
 
     // assert
     await measurementsSheet.expectSavedToast();
-    const today = dayMonthFormatter.format(wallClock.read());
     await measurementsSheet.expectClosed();
     await clientProfile.expectHistory([
       [today, "63.4 kg", "71 cm", "—", "—", "—"],
@@ -755,10 +755,10 @@ test(
 
     // act
     await measurementsSheet.save();
+    const today = dayMonthFormatter.format(wallClock.read());
 
     // assert
     await measurementsSheet.expectSavedToast();
-    const today = dayMonthFormatter.format(wallClock.read());
     await measurementsSheet.expectNoRefusedPhotoToast();
     await measurementsSheet.expectClosed();
     await clientProfile.expectViewPhotos(today);

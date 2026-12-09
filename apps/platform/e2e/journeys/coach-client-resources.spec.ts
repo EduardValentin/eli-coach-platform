@@ -194,10 +194,10 @@ test(
 
     // act
     releaseUpload();
+    const mealPlanAdded = dayMonthFormatter.format(wallClock.read());
 
     // assert
     await addResourceDialog.expectAdded();
-    const mealPlanAdded = dayMonthFormatter.format(wallClock.read());
     await coachClientResources.expectCards([MEAL_PLAN.title]);
     await coachClientResources.expectCard({
       title: MEAL_PLAN.title,
@@ -323,10 +323,10 @@ test(
     await coachClientResources.openAdd();
     await addResourceDialog.choose(postureGuide);
     await addResourceDialog.submit();
+    const postureGuideAdded = dayMonthFormatter.format(wallClock.read());
 
     // assert
     await addResourceDialog.expectAdded();
-    const postureGuideAdded = dayMonthFormatter.format(wallClock.read());
     await coachClientResources.expectCards(["Posture guide", MEAL_PLAN.title]);
     await coachClientResources.expectCard({
       title: "Posture guide",
@@ -361,10 +361,10 @@ test(
     await coachClientResources.openAdd();
     await addResourceDialog.choose(groceryList);
     await addResourceDialog.submit();
+    const groceryListAdded = dayMonthFormatter.format(wallClock.read());
 
     // assert
     await addResourceDialog.expectAdded();
-    const groceryListAdded = dayMonthFormatter.format(wallClock.read());
     await coachClientResources.expectCard({
       title: "Grocery list",
       type: "DOC",
@@ -397,10 +397,10 @@ test(
       "Family recipes for the weekend.",
     );
     await addResourceDialog.submitWithKeyboard();
+    const recipesAdded = dayMonthFormatter.format(wallClock.read());
 
     // assert
     await addResourceDialog.expectAdded();
-    const recipesAdded = dayMonthFormatter.format(wallClock.read());
     await coachClientResources.expectAddFocused();
     await coachClientResources.expectCards([
       "Recipes",
@@ -679,10 +679,10 @@ test(
 
       // act
       await addResourceDialog.submit();
+      const added = dayMonthFormatter.format(wallClock.read());
 
       // assert
       await addResourceDialog.expectAdded();
-      const added = dayMonthFormatter.format(wallClock.read());
       await coachClientResources.expectCard({ title, type: cardType });
       await coachClientResources.expectCover(title);
 
@@ -760,10 +760,10 @@ test(
 
     // act
     releaseUpload();
+    const atTheLimitAdded = dayMonthFormatter.format(wallClock.read());
 
     // assert
     await addResourceDialog.expectAdded();
-    const atTheLimitAdded = dayMonthFormatter.format(wallClock.read());
     await coachClientResources.expectCards([
       "At the limit",
       "Stretching routine",
