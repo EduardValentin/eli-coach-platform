@@ -7723,6 +7723,9 @@
         "click": "[data-parity-root=\"EditorTopBar\"] >> role=button[name=\"Publish\"]"
       },
       {
+        "wait": 1000
+      },
+      {
         "click": "role=dialog[name=\"Publish version 1\"] >> role=button[name=/^Publish/]"
       },
       {
@@ -7745,6 +7748,9 @@
       },
       {
         "click": "[data-parity-root=\"EditorTopBar\"] >> role=button[name=\"Publish\"]"
+      },
+      {
+        "wait": 1000
       },
       {
         "click": "role=dialog[name=\"Publish version 1\"] >> role=button[name=/^Publish/]"
@@ -7784,6 +7790,9 @@
         "click": "[data-parity-root=\"EditorTopBar\"] >> role=button[name=\"Publish\"]"
       },
       {
+        "wait": 1000
+      },
+      {
         "click": "role=dialog[name=\"Publish version 1\"] >> role=button[name=/^Publish/]"
       },
       {
@@ -7806,6 +7815,9 @@
       },
       {
         "click": "[data-parity-root=\"EditorTopBar\"] >> role=button[name=\"Publish\"]"
+      },
+      {
+        "wait": 1000
       },
       {
         "click": "role=dialog[name=\"Publish version 1\"] >> role=button[name=/^Publish/]"
