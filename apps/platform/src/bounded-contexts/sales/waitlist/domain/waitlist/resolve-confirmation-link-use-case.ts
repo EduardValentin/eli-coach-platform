@@ -1,11 +1,13 @@
 import type { ClockPort } from "./clock-port";
 import type { ConfirmationLinkTokenHasherPort } from "./confirmation-link-token-hasher-port";
 import type { ConfirmationLinkLookupPort } from "./confirmation-link-lookup-port";
-import { FoundConfirmationLink } from "./found-confirmation-link";
-import type { WaitlistConfirmedOutcome } from "./waitlist";
+import {
+  type ConfirmationLinkMeaning,
+  FoundConfirmationLink,
+} from "./found-confirmation-link";
 
 export type ConfirmationLinkResolution = {
-  state: "invalid" | "ready" | WaitlistConfirmedOutcome;
+  state: ConfirmationLinkMeaning["state"];
 };
 
 type ResolveConfirmationLinkUseCaseOptions = {

@@ -1,3 +1,4 @@
+import { z } from "zod";
 import {
   type WaitlistJoinErrorCode,
   waitlistJoinErrorSchema,
@@ -117,7 +118,7 @@ export class WaitlistController {
     request: Request,
     options: {
       answerToken: (token: string) => Promise<Answer>;
-      responseSchema: { parse(value: unknown): unknown };
+      responseSchema: z.ZodType<Answer>;
     },
   ): Promise<Response> {
     const submission = waitlistConfirmationRequestSchema.safeParse(
