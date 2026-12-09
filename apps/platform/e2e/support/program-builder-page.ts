@@ -1157,9 +1157,7 @@ export class ProgramBuilderPage {
     ).toContainText([...rows]);
   }
 
-  async expectNothingRefusingPublish(
-    label: PublishLabel = "Publish",
-  ): Promise<void> {
+  async expectNothingRefusingPublish(label: PublishLabel): Promise<void> {
     await expect(
       this.publishDialog.getByText(
         "The client sees this version as soon as you publish it.",
@@ -1181,7 +1179,7 @@ export class ProgramBuilderPage {
     await this.expectPlaceHeadingFocused(place);
   }
 
-  async publish(label: PublishLabel = "Publish"): Promise<void> {
+  async publish(label: PublishLabel): Promise<void> {
     await this.publishDialog
       .getByRole("button", { name: label, exact: true })
       .click();

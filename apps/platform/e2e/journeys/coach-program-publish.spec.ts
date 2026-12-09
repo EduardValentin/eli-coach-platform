@@ -21,7 +21,9 @@ const EMPTY_CARDIO_DAY =
   "Foundation block 1 has an empty cardio day before the next check-in form";
 const FIRST_BLOCK = "Block 1 · Foundation";
 const SECOND_BLOCK = "Block 2 · Hypertrophy";
-const UNDER_TWICE_WARNING = "Quadriceps is trained on fewer than 2 days";
+/** Block 2's default moderate cardio falls on the Saturday after a session day, so every filled default draft carries this. */
+const HARD_DAYS_WARNING =
+  "Two hard days in a row without rest or easy cardio (Fri and Sat)";
 
 const FIRST_BLOCK_SESSIONS = [
   { name: "Full Body A", mainLift: "Back squat" },
@@ -57,23 +59,6 @@ async function giveEverySessionOfFirstBlockAnExercise({
     await libraryPanel.add(mainLift);
     await sessionCard.expectCardLabels([`A ${mainLift}`]);
   }
-  await programBuilder.expectSaved();
-}
-
-/** Block 2 trains the quadriceps in one session only, which is worth a look and refuses nothing. */
-async function trainQuadricepsOnOneDayOfSecondBlock({
-  libraryPanel,
-  programBuilder,
-  sessionCard,
-}: BuilderSteps): Promise<void> {
-  const { name, mainLift } = FIRST_BLOCK_SESSIONS[0];
-
-  await programBuilder.openBlockFromSections(2, "Hypertrophy");
-  await programBuilder.openStrengthDay(name);
-  await sessionCard.openLibraryFor("A · Main lift");
-  await libraryPanel.add(mainLift);
-  await sessionCard.expectCardLabels([`A ${mainLift}`]);
-  await programBuilder.closeExerciseLibrary();
   await programBuilder.expectSaved();
 }
 
@@ -222,11 +207,6 @@ test(
     // act
     await programBuilder.followPublishRefusal(EMPTY_CARDIO_DAY, FIRST_BLOCK);
     await turnCardioDaysIntoRestDays(programBuilder);
-    await trainQuadricepsOnOneDayOfSecondBlock({
-      libraryPanel,
-      programBuilder,
-      sessionCard,
-    });
     await programBuilder.openBlockFromSections(1, "Foundation");
 
     // assert
@@ -236,17 +216,17 @@ test(
     await programBuilder.openDraftReview("1 thing worth a look");
 
     // assert
-    await programBuilder.expectDraftReviewWarnings([UNDER_TWICE_WARNING]);
+    await programBuilder.expectDraftReviewWarnings([HARD_DAYS_WARNING]);
 
     // act
     await programBuilder.followDraftReviewWarning(
-      UNDER_TWICE_WARNING,
+      HARD_DAYS_WARNING,
       SECOND_BLOCK,
     );
     await programBuilder.openPublishDialog();
 
     // assert
-    await programBuilder.expectPublishWarnings([UNDER_TWICE_WARNING]);
+    await programBuilder.expectPublishWarnings([HARD_DAYS_WARNING]);
     await programBuilder.expectNothingRefusingPublish("Publish anyway");
 
     // act
@@ -327,7 +307,7 @@ test(
     await turnCardioDaysIntoRestDays(programBuilder);
     await programBuilder.openPublishDialog();
     const publishingFrom = wallClock.read().getTime();
-    await programBuilder.publish();
+    await programBuilder.publish("Publish anyway");
     await programPage.expectOpenFor(client.clientId);
     const publishedBy = wallClock.read().getTime();
 
@@ -408,7 +388,7 @@ test(
     await turnCardioDaysIntoRestDays(programBuilder);
     await programBuilder.openPublishDialog();
     const publishingFrom = wallClock.read().getTime();
-    await programBuilder.publish();
+    await programBuilder.publish("Publish anyway");
     await programPage.expectOpenFor(client.clientId);
     const publishedBy = wallClock.read().getTime();
 
