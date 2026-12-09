@@ -11,13 +11,8 @@ import {
   throwMethodNotAllowedResponse,
 } from "~/shared/http/index.server";
 import { waitlistContext } from "~/bounded-contexts/sales/waitlist/adapters/inbound/http/context.server";
-import { WAITLIST_CONFIRMATION_API_PATHS } from "~/bounded-contexts/sales/waitlist/public/paths";
 
-export async function action({
-  context,
-  pattern,
-  request,
-}: ActionFunctionArgs) {
+export async function action({ context, request }: ActionFunctionArgs) {
   return handleHttpErrorResponse(() => {
     if (request.method !== "POST") {
       throwMethodNotAllowedResponse({ allowedMethods: ["POST"] });
@@ -25,9 +20,7 @@ export async function action({
 
     const { waitlistController } = context.get(waitlistContext);
 
-    return isResolutionRoute(pattern)
-      ? waitlistController.resolveConfirmationLink(request)
-      : waitlistController.confirm(request);
+    return waitlistController.confirm(request);
   });
 }
 
@@ -39,10 +32,4 @@ export async function loader(_args: LoaderFunctionArgs) {
   return handleHttpErrorResponse(() => {
     throwMethodNotAllowedResponse({ allowedMethods: ["POST"] });
   });
-}
-
-function isResolutionRoute(pattern: string): boolean {
-  const path = pattern.startsWith("/") ? pattern : `/${pattern}`;
-
-  return path === WAITLIST_CONFIRMATION_API_PATHS.resolution;
 }
