@@ -47,7 +47,7 @@ export function PublicNutrition() {
     >
       <motion.div
         animate={prefersReducedMotion ? { opacity: 1, y: 0 } : undefined}
-        className="mx-auto grid max-w-stage px-6 motion-reduce:transform-none lg:@min-[62rem]:grid-cols-12 lg:items-start lg:gap-16 lg:px-24"
+        className="mx-auto grid max-w-stage px-6 motion-reduce:transform-none lg:@min-[62rem]:grid-cols-12 lg:items-start lg:@min-[62rem]:gap-x-16 lg:px-24"
         initial={prefersReducedMotion ? false : { opacity: 0, y: 24 }}
         transition={{ duration: 0.6, ease: publicEase }}
         viewport={publicSectionRevealViewport}
