@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import {
   useFetchers,
   useLocation,
@@ -32,16 +32,17 @@ export type SearchParamsWriter = {
  * from — leaving a pending value answering for a URL nobody reached, and
  * swallowing every later attempt to make that same choice.
  *
- * A choice made while a submission's answer is still being read in cancels
- * that reading: the router trusts the choice's navigation to read every page
- * again, but a page that skips reading on its own listing parameters does not.
- * Such a choice reads the page again once every submission has settled.
+ * A choice made while a submission is unsettled cancels the revalidation that
+ * submission would bring: the router trusts the choice's navigation to
+ * revalidate every page, but a page that skips revalidation on its own listing
+ * parameters does not. Such a choice revalidates the page once every
+ * submission has settled.
  */
 export function useSearchParamsWriter(): SearchParamsWriter {
   const [searchParams, setSearchParams] = useSearchParams();
   const location = useLocation();
   const pendingSearch = useRef<string | null>(null);
-  const noteRevision = useReadingOwedToSubmissions();
+  const revalidateOnceSubmissionsSettle = useRevalidationAfterSubmissions();
 
   useEffect(() => {
     pendingSearch.current = null;
@@ -59,10 +60,10 @@ export function useSearchParamsWriter(): SearchParamsWriter {
       }
 
       pendingSearch.current = nextParams.toString();
-      noteRevision();
+      revalidateOnceSubmissionsSettle();
       setSearchParams(nextParams, options);
     },
-    [noteRevision, searchParams, setSearchParams],
+    [revalidateOnceSubmissionsSettle, searchParams, setSearchParams],
   );
 
   const writeSearchParams = useCallback(
@@ -83,21 +84,21 @@ export function useSearchParamsWriter(): SearchParamsWriter {
   return { replaceSearchParams, searchParams, writeSearchParams };
 }
 
-function useReadingOwedToSubmissions(): () => void {
+function useRevalidationAfterSubmissions(): () => void {
   const hasUnsettledSubmission = useFetchers().some(isUnsettledSubmission);
   const { revalidate } = useRevalidator();
-  const owesReading = useRef(false);
+  const isRevalidationPending = useRef(false);
 
   useEffect(() => {
-    if (owesReading.current && !hasUnsettledSubmission) {
-      owesReading.current = false;
+    if (isRevalidationPending.current && !hasUnsettledSubmission) {
+      isRevalidationPending.current = false;
       void revalidate();
     }
   }, [hasUnsettledSubmission, revalidate]);
 
   return useCallback(() => {
     if (hasUnsettledSubmission) {
-      owesReading.current = true;
+      isRevalidationPending.current = true;
     }
   }, [hasUnsettledSubmission]);
 }
@@ -108,57 +109,4 @@ function isUnsettledSubmission(fetcher: Fetcher): boolean {
     fetcher.formMethod !== undefined &&
     fetcher.formMethod.toUpperCase() !== "GET"
   );
-}
-
-export type TypedSearchText = {
-  text: string;
-  type: (text: string) => void;
-};
-
-type TypedAhead = {
-  text: string;
-  passedThrough: readonly string[];
-};
-
-/**
- * The text a search box shows while what was typed is still on its way into
- * the URL.
- *
- * The URL changes only once a navigation's loaders answer, so a box whose value
- * comes straight from the URL is redrawn with the last committed text after
- * each keystroke until then, and a character typed meanwhile is lost. The box
- * shows what was typed while the URL holds a text the typing passed through,
- * and follows the URL once it holds the typed text or anything else.
- *
- * The typed text is let go in an effect rather than during render: the router
- * renders navigations in transitions, and a transition render that a keystroke
- * interrupts would otherwise hand that keystroke a state that never committed.
- */
-export function useTypedSearchText(
-  committedText: string,
-  writeText: (text: string) => void,
-): TypedSearchText {
-  const [typedAhead, setTypedAhead] = useState<TypedAhead | null>(null);
-  const isAhead =
-    typedAhead !== null &&
-    typedAhead.text !== committedText &&
-    typedAhead.passedThrough.includes(committedText);
-
-  useEffect(() => {
-    if (typedAhead !== null && !isAhead) {
-      setTypedAhead(null);
-    }
-  }, [isAhead, typedAhead]);
-
-  const type = (text: string) => {
-    setTypedAhead((current) => ({
-      passedThrough: current
-        ? [...current.passedThrough, current.text, committedText]
-        : [committedText],
-      text,
-    }));
-    writeText(text);
-  };
-
-  return { text: isAhead ? typedAhead.text : committedText, type };
 }
