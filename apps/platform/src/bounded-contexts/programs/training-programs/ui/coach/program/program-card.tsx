@@ -27,6 +27,7 @@ import { possessivePronoun } from "~/bounded-contexts/scheduling/assessment-call
 import { filledSessionsText } from "./block-parts";
 import { BlockNumber } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/block-number";
 import { ProgramPlanSummary } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/program-plan-summary";
+import { datedPlanOf } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/program-reading";
 
 type DraftCard = Extract<ProgramCardView, { state: "draft" }>;
 
@@ -156,8 +157,8 @@ function PublishedSummary({ plan, clientId }: PublishedSummaryProps) {
   return (
     <SettingsBody>
       <ProgramPlanSummary
+        {...datedPlanOf(plan, timeZone)}
         plan={plan}
-        voice="coach"
         weekAction={{
           kind: "link",
           label: "Open in the program",

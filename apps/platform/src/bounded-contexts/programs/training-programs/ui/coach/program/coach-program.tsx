@@ -121,8 +121,6 @@ function PublishedProgram({
   return (
     <ProgramViewer
       exerciseDetailFooter={libraryLinkFooter}
-      planPlacement="before-week"
-      planVoice="coach"
       reading={programReadingOf(page, timeZone)}
       selection={selection}
       unwrittenDescription={

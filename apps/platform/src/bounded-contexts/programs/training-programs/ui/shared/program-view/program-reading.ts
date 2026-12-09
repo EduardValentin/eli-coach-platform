@@ -26,6 +26,20 @@ export type ProgramReading = {
 
 type PublishedReading = { plan: ProgramPlanView; reading: ProgramReadingView };
 
+export function datedPlanOf(
+  plan: ProgramPlanView,
+  timeZone: string,
+): { calendar: PlanCalendar; today: CalendarDay } {
+  return {
+    calendar: PlanCalendar.of(
+      calendarDayOf(plan.dayOne, timeZone),
+      plan.blocks.map((block) => block.weeks),
+      plan.checkInWeekday,
+    ),
+    today: calendarDayOf(plan.now, timeZone),
+  };
+}
+
 export function programReadingOf(
   { plan, reading }: PublishedReading,
   timeZone: string,
@@ -38,12 +52,7 @@ export function programReadingOf(
     exercisesById: new Map(
       reading.libraryExercises.map((exercise) => [exercise.id, exercise]),
     ),
-    calendar: PlanCalendar.of(
-      calendarDayOf(plan.dayOne, timeZone),
-      reading.content.plan.blocks.map((block) => block.weeks),
-      plan.checkInWeekday,
-    ),
-    today: calendarDayOf(plan.now, timeZone),
+    ...datedPlanOf(plan, timeZone),
   };
 }
 

@@ -18,9 +18,12 @@ import type {
 import { DayPanel } from "./day-panel";
 import { ExerciseDetailProvider } from "./exercise-detail";
 import { NutritionLifestyle } from "./nutrition-lifestyle";
-import { ProgramPlanSummary, type PlanVoice } from "./program-plan-summary";
+import { ProgramPlanSummary } from "./program-plan-summary";
 import { planStatusText, type ProgramReading } from "./program-reading";
-import { programTextPlacement } from "./program-text-placement";
+import {
+  programTextPlacement,
+  type PlacedTexts,
+} from "./program-text-placement";
 import { WeekCard } from "./week-card";
 import { WeekNav } from "./week-nav";
 import { WeekRailTabs } from "./week-rail";
@@ -37,9 +40,6 @@ import {
   type WeekView,
 } from "./week-view";
 
-/** Where the plan sits against the week; the client's page will place it after. */
-type PlanPlacement = "before-week";
-
 type ExerciseDetailFooter = ComponentProps<
   typeof ExerciseDetailProvider
 >["footer"];
@@ -49,8 +49,6 @@ export type UnwrittenBlock = { name: string; start: CalendarDay };
 type ProgramViewerProps = {
   reading: ProgramReading;
   selection: WeekSelection;
-  planPlacement: PlanPlacement;
-  planVoice: PlanVoice;
   exerciseDetailFooter?: ExerciseDetailFooter;
   unwrittenDescription: (block: UnwrittenBlock) => string;
   versions: ReactNode;
@@ -92,11 +90,46 @@ function UnwrittenBlockPanel({ description }: { description: string }) {
   );
 }
 
+type ProgramWeekCardProps = {
+  week: WeekView;
+  texts: PlacedTexts;
+  currentWeek: number;
+  note: string | null;
+  rail: ReactNode;
+  onChange: (weekOfPlan: number) => void;
+};
+
+function ProgramWeekCard({
+  week,
+  texts,
+  currentWeek,
+  note,
+  rail,
+  onChange,
+}: ProgramWeekCardProps) {
+  return (
+    <WeekCard
+      nav={
+        <WeekNav
+          currentWeekOfPlan={currentWeek}
+          headingId={WEEK_HEADING_ID}
+          note={note}
+          onChange={onChange}
+          texts={texts.blockAndSplit}
+          week={week}
+        />
+      }
+      rail={rail}
+      texts={texts.blockAndSplit}
+      week={week}
+    />
+  );
+}
+
 /** A published version read week by week; what differs between readers is passed in. */
 export function ProgramViewer({
   reading,
   selection,
-  planVoice,
   exerciseDetailFooter,
   unwrittenDescription,
   versions,
@@ -123,34 +156,17 @@ export function ProgramViewer({
     revealWeekHeading();
   }
 
-  const card = (rail: ReactNode) => (
-    <WeekCard
-      nav={
-        <WeekNav
-          currentWeekOfPlan={currentWeek}
-          headingId={WEEK_HEADING_ID}
-          note={planStatusText(reading)}
-          onChange={changeWeek}
-          texts={texts.blockAndSplit}
-          week={week}
-        />
-      }
-      rail={rail}
-      texts={texts.blockAndSplit}
-      week={week}
-    />
-  );
-
   return (
     <ExerciseDetailProvider footer={exerciseDetailFooter}>
       <div className="@container grid grid-cols-1 gap-6 lg:gap-8">
         <SettingsSection headingId="program-plan" icon={Route} title="Plan">
           <SettingsBody>
             <ProgramPlanSummary
+              calendar={reading.calendar}
               lead={texts.plan}
               plan={reading.plan}
               shownWeek={week.weekOfPlan}
-              voice={planVoice}
+              today={reading.today}
               weekAction={{
                 kind: "select",
                 label: "Show in the week card",
@@ -171,14 +187,21 @@ export function ProgramViewer({
               value={shownDay.weekday}
               variant="rail"
             >
-              {card(
-                <WeekRailTabs
-                  days={week.days}
-                  label={`Days of ${weekOfPlanText(week).toLowerCase()}`}
-                  restDays="inert"
-                  wrap="narrow-rows"
-                />,
-              )}
+              <ProgramWeekCard
+                currentWeek={currentWeek}
+                note={planStatusText(reading)}
+                onChange={changeWeek}
+                rail={
+                  <WeekRailTabs
+                    days={week.days}
+                    label={`Days of ${weekOfPlanText(week).toLowerCase()}`}
+                    restDays="inert"
+                    wrap="narrow-rows"
+                  />
+                }
+                texts={texts}
+                week={week}
+              />
               <TabsContent value={shownDay.weekday}>
                 <DayPanel
                   context={{ reading, week, texts }}
@@ -189,7 +212,14 @@ export function ProgramViewer({
             </Tabs>
           ) : (
             <>
-              {card(null)}
+              <ProgramWeekCard
+                currentWeek={currentWeek}
+                note={planStatusText(reading)}
+                onChange={changeWeek}
+                rail={null}
+                texts={texts}
+                week={week}
+              />
               <UnwrittenBlockPanel
                 description={unwrittenDescription({
                   name: blockName(week.block),
