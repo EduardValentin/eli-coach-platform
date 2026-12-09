@@ -116,23 +116,23 @@ export class PostgresConfirmationLinksRepository implements ConfirmationLinksPor
       entry:
         row.confirmedAt === null
           ? { status: "unconfirmed" }
-          : { status: "confirmed", pricing: pricingOf(row.pricing) },
-      link: toConfirmationLink(row.link),
+          : { status: "confirmed", pricing: this.pricingOf(row.pricing) },
+      link: this.toConfirmationLink(row.link),
     });
   }
-}
 
-function pricingOf(pricingEligibility: string): WaitlistSignupPricing {
-  return pricingEligibility === "reduced" ? "reduced" : "regular";
-}
+  private pricingOf(pricingEligibility: string): WaitlistSignupPricing {
+    return pricingEligibility === "reduced" ? "reduced" : "regular";
+  }
 
-function toConfirmationLink(row: ConfirmationLinkRow): ConfirmationLink {
-  return ConfirmationLink.reconstitute({
-    createdAt: row.createdAt,
-    entryId: row.entryId,
-    expiresAt: row.expiresAt,
-    id: row.id,
-    state: row.state,
-    tokenSha256: row.tokenSha256,
-  });
+  private toConfirmationLink(row: ConfirmationLinkRow): ConfirmationLink {
+    return ConfirmationLink.reconstitute({
+      createdAt: row.createdAt,
+      entryId: row.entryId,
+      expiresAt: row.expiresAt,
+      id: row.id,
+      state: row.state,
+      tokenSha256: row.tokenSha256,
+    });
+  }
 }

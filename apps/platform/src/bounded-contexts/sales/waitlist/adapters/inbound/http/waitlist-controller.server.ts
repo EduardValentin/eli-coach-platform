@@ -92,69 +92,63 @@ export class WaitlistController {
   }
 
   async resolveConfirmationLink(request: Request): Promise<Response> {
-    const token = await readConfirmationToken(request);
-
-    if (token === null) {
-      return createBadRequestResponse(
-        "The confirmation link could not be read.",
-      );
-    }
-
-    const resolution = await runConfirmationSafely(() =>
-      this.options.resolveConfirmationLinkUseCase.execute(token),
-    );
-
-    return Response.json(
-      waitlistConfirmationResolutionSchema.parse(resolution),
-      {
-        headers: UNCACHED_HEADERS,
-      },
-    );
+    return this.respondToConfirmationRequest(request, {
+      schema: waitlistConfirmationResolutionSchema,
+      work: (token) =>
+        this.options.resolveConfirmationLinkUseCase.execute(token),
+    });
   }
 
   async confirm(request: Request): Promise<Response> {
-    const token = await readConfirmationToken(request);
+    return this.respondToConfirmationRequest(request, {
+      schema: waitlistConfirmationSchema,
+      work: (token) => this.options.confirmWaitlistEntryUseCase.execute(token),
+    });
+  }
 
-    if (token === null) {
+  private async respondToConfirmationRequest(
+    request: Request,
+    options: {
+      schema: { parse(value: unknown): unknown };
+      work: (token: string) => Promise<unknown>;
+    },
+  ): Promise<Response> {
+    const submission = waitlistConfirmationRequestSchema.safeParse(
+      await readJsonRequestBody(request, {
+        maxBytes: CONFIRMATION_REQUEST_MAX_BYTES,
+      }),
+    );
+
+    if (!submission.success) {
       return createBadRequestResponse(
         "The confirmation link could not be read.",
       );
     }
 
-    const confirmation = await runConfirmationSafely(() =>
-      this.options.confirmWaitlistEntryUseCase.execute(token),
+    const result = await this.runConfirmationSafely(() =>
+      options.work(submission.data.token),
     );
 
-    return Response.json(waitlistConfirmationSchema.parse(confirmation), {
+    return Response.json(options.schema.parse(result), {
       headers: UNCACHED_HEADERS,
     });
   }
-}
 
-async function readConfirmationToken(request: Request): Promise<string | null> {
-  const submission = waitlistConfirmationRequestSchema.safeParse(
-    await readJsonRequestBody(request, {
-      maxBytes: CONFIRMATION_REQUEST_MAX_BYTES,
-    }),
-  );
-
-  return submission.success ? submission.data.token : null;
-}
-
-async function runConfirmationSafely<T>(work: () => Promise<T>): Promise<T> {
-  try {
-    return await work();
-  } catch {
-    console.error("Waitlist confirmation link failed.", {
-      errorCategory: "waitlist_confirmation_link_failure",
-    });
-    throw new HttpJsonError({
-      body: waitlistConfirmationErrorSchema.parse({
-        error: { code: "server_error", message: CONFIRMATION_ERROR_MESSAGE },
-      }),
-      headers: UNCACHED_HEADERS,
-      status: 500,
-    });
+  private async runConfirmationSafely<T>(work: () => Promise<T>): Promise<T> {
+    try {
+      return await work();
+    } catch {
+      console.error("Waitlist confirmation link failed.", {
+        errorCategory: "waitlist_confirmation_link_failure",
+      });
+      throw new HttpJsonError({
+        body: waitlistConfirmationErrorSchema.parse({
+          error: { code: "server_error", message: CONFIRMATION_ERROR_MESSAGE },
+        }),
+        headers: UNCACHED_HEADERS,
+        status: 500,
+      });
+    }
   }
 }
 
