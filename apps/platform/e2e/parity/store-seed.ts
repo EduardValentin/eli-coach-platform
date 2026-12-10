@@ -17,13 +17,17 @@ import {
 } from "../support/store-product-requests";
 import { ParityFailure, ParityScript, type ParityRun } from "./parity-run";
 import {
+  PUBLISH_HAND_OFF,
+  SETUP_HAND_OFF,
+  type HandOff,
+  type PublishedProduct,
+} from "./store-hand-off";
+import {
   publicationMetadataOf,
   type PrototypeProduct,
 } from "./store-seed-products";
 
 type SeedRun = ParityRun<{ slugs: string[] }>;
-
-type PublishedProduct = { title: string; slug: string };
 
 // The prototype's first plan and first free resource, which the Store rows
 // compare against.
@@ -51,8 +55,12 @@ function seededSlugOf(productId: string, runId: string): string {
   return `${productId}-${runId}`;
 }
 
+function recordFileIn(outDirectory: string): string {
+  return resolve(outDirectory, SEED_FOLDER, RECORD_FILE);
+}
+
 function beginRun(outDirectory: string): SeedRun {
-  const file = resolve(outDirectory, SEED_FOLDER, RECORD_FILE);
+  const file = recordFileIn(outDirectory);
 
   if (existsSync(file)) {
     throw new ParityFailure(
@@ -254,7 +262,7 @@ function seedContext(): { clerk: ClerkClient; pool: pg.Pool; realUrl: string } {
   };
 }
 
-async function publish(): Promise<void> {
+async function publishWith(handOff: HandOff): Promise<void> {
   const outDirectory = script.requireEnv("PARITY_OUT");
   const context = seedContext();
   const run = beginRun(outDirectory);
@@ -280,7 +288,7 @@ async function publish(): Promise<void> {
       },
     );
     process.stdout.write(
-      `${JSON.stringify({ record: run.file, products: published })}\n`,
+      `${JSON.stringify(handOff.published(run, published))}\n`,
     );
   } catch (error) {
     script.log("publish failed; removing what it made");
@@ -288,7 +296,7 @@ async function publish(): Promise<void> {
       script.log(
         `cleanup failed: ${String(cleanup)}; retry with clean-up fed the line on stdout`,
       );
-      process.stdout.write(`${JSON.stringify({ record: run.file })}\n`);
+      process.stdout.write(`${JSON.stringify(handOff.cleanUpPending(run))}\n`);
     });
     throw error;
   } finally {
@@ -296,8 +304,7 @@ async function publish(): Promise<void> {
   }
 }
 
-async function cleanUp(): Promise<void> {
-  const run = runFromPublishOutput(readFileSync(0, "utf8"));
+async function cleanUpRunOf(run: SeedRun): Promise<void> {
   const context = seedContext();
 
   try {
@@ -308,6 +315,17 @@ async function cleanUp(): Promise<void> {
 }
 
 await script.run(
-  { publish, "clean-up": cleanUp },
-  "usage: store-seed publish|clean-up",
+  {
+    publish: () => publishWith(PUBLISH_HAND_OFF),
+    "clean-up": () =>
+      cleanUpRunOf(runFromPublishOutput(readFileSync(0, "utf8"))),
+    start: () => publishWith(SETUP_HAND_OFF),
+    stop: () =>
+      cleanUpRunOf(
+        script.readRun<{ slugs: string[] }>(
+          recordFileIn(script.requireEnv("PARITY_OUT")),
+        ),
+      ),
+  },
+  "usage: store-seed publish|clean-up|start|stop",
 );

@@ -40,6 +40,13 @@ import { ProgramSetupPage } from "../support/program-setup-page";
 import { platformDirectory } from "../support/repo-paths";
 import { cleanUpRun } from "../support/run-cleanup";
 import { insertReviewedClientRecords } from "../support/submitted-clients";
+import {
+  CheckoutFixtures,
+  NO_CHECKOUT_FIXTURES,
+  removeCheckoutFixtures,
+  type CheckoutFixtureRecord,
+  type CheckoutParams,
+} from "./checkout-fixtures";
 import { ParityFailure, ParityScript, type ParityRun } from "./parity-run";
 
 type PrototypeExercise = {
@@ -67,9 +74,11 @@ type PrototypeSeed = {
   language: string;
 };
 
-type SetupRun = ParityRun<{ storageState: string }>;
+type SetupRecord = { storageState: string } & CheckoutFixtureRecord;
 
-type SeededClients = {
+type SetupRun = ParityRun<SetupRecord>;
+
+type SeededClients = CheckoutParams & {
   builderClientId: string;
   readingClientId: string;
   intervalsClientId: string;
@@ -192,6 +201,11 @@ async function removeCoachLibrary(
 async function tearDown(run: SetupRun, pool: pg.Pool): Promise<void> {
   const { runId, coachAuthSubjectId } = run.record;
 
+  await removeCheckoutFixtures({
+    record: run.record,
+    pool,
+    log: (message) => script.log(message),
+  });
   await cleanUpRun(
     createClerkClient({ secretKey: requireEnv("CLERK_SECRET_KEY") }),
     runId,
@@ -219,6 +233,7 @@ function beginRun(outDirectory: string): SetupRun {
 
   return script.createRun(resolve(folder, RUN_FILE), () => ({
     storageState: resolve(folder, STORAGE_STATE_FILE),
+    ...NO_CHECKOUT_FIXTURES,
   }));
 }
 
@@ -232,9 +247,7 @@ function runFromStartOutput(startOutput: string): SetupRun {
     throw new ParityFailure("The start output names no real storage state.");
   }
 
-  return script.readRun<{ storageState: string }>(
-    resolve(dirname(storageState), RUN_FILE),
-  );
+  return script.readRun<SetupRecord>(resolve(dirname(storageState), RUN_FILE));
 }
 
 class CoachSession {
@@ -713,7 +726,9 @@ async function seed(
       clients,
       clientId: readingClientId,
     }).publish(readingSeed, library);
-    script.log("saved and published the reading client's draft");
+    script.log(
+      `saved and published the reading client's draft on ${new Date().toISOString()}, setup timezone ${Intl.DateTimeFormat().resolvedOptions().timeZone}; run the capture with TZ=UTC in the same UTC day`,
+    );
     await new SeededProgram({
       session,
       clients,
@@ -723,9 +738,17 @@ async function seed(
     const archived = exercisesArchivedAfterPublishing();
     await library.archiveNamed(archived, session);
     if (archived.length > 0) script.log(`archived ${archived.join(", ")}`);
+    const checkout = await new CheckoutFixtures({
+      run,
+      pool,
+      browser,
+      realUrl: urls.real,
+      log: (message) => script.log(message),
+    }).mint();
     await session.saveStorageState(run.record.storageState);
 
     return {
+      ...checkout,
       builderClientId,
       readingClientId,
       intervalsClientId,
