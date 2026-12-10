@@ -194,6 +194,7 @@ function readPage({
 
         return library[coachAccountId] ?? [];
       },
+      listForClient: async () => [],
     },
     clockPort: { now: () => NOW },
   });

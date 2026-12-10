@@ -178,7 +178,10 @@ function startProgram({
   const clientIdentityPort = new InMemoryClientIdentityAdapter(clients);
   const coachingEndedPort = new InMemoryCoachingEndedAdapter(coachingEnded);
   const clientCoachingPort = new InMemoryClientCoachingAdapter(clientCoaching);
-  const libraryExercisesPort = { listFor: vi.fn(async () => libraryExercises) };
+  const libraryExercisesPort = {
+    listFor: vi.fn(async () => libraryExercises),
+    listForClient: vi.fn(async () => []),
+  };
   const inMemoryExerciseUsageAdapter = new InMemoryExerciseUsageAdapter();
   const startProgramUseCase = new StartProgramUseCase({
     programStorePort,

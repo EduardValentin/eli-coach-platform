@@ -1,4 +1,5 @@
 import {
+  CLIENT_PORTAL_PATH,
   COACH_PORTAL_ROUTE_SEGMENT,
   type PortalRouteHandle,
 } from "../../../access/public/paths";
@@ -19,6 +20,12 @@ const PROGRAM_DRAFT_DISCARD_SEGMENT = `${PROGRAM_DRAFT_SEGMENT}/discard`;
 
 const COACH_CLIENTS_API = "/api/coach/clients";
 
+const CLIENT_PROGRAM_API = "/api/client/program";
+
+export const CLIENT_PROGRAM_ROUTE_SEGMENT = PROGRAM_SEGMENT;
+
+export const CLIENT_PROGRAM_PATH = `${CLIENT_PORTAL_PATH}/${CLIENT_PROGRAM_ROUTE_SEGMENT}`;
+
 export const PROGRAM_SETUP_ROUTE_SEGMENT = `${COACH_CLIENTS_ROUTE_SEGMENT}/:clientId/${PROGRAM_SETUP_SEGMENT}`;
 
 export const PROGRAM_PAGE_ROUTE_SEGMENT = `${COACH_CLIENTS_ROUTE_SEGMENT}/:clientId/${PROGRAM_SEGMENT}`;
@@ -33,6 +40,7 @@ export const TRAINING_PROGRAMS_API_PATHS = {
   programDraft: `${COACH_CLIENTS_API}/:clientId/${PROGRAM_DRAFT_SEGMENT}`,
   programPublication: `${COACH_CLIENTS_API}/:clientId/${PROGRAM_PUBLICATION_SEGMENT}`,
   programDraftDiscard: `${COACH_CLIENTS_API}/:clientId/${PROGRAM_DRAFT_DISCARD_SEGMENT}`,
+  ownExerciseVideo: `${CLIENT_PROGRAM_API}/exercises/:exerciseId/video/:videoId`,
 } as const;
 
 export function programSetupPath(clientId: string): string {
@@ -57,4 +65,11 @@ export function programPublicationPath(clientId: string): string {
 
 export function programDraftDiscardPath(clientId: string): string {
   return `${COACH_CLIENTS_API}/${encodeURIComponent(clientId)}/${PROGRAM_DRAFT_DISCARD_SEGMENT}`;
+}
+
+export function ownExerciseVideoPath(
+  exerciseId: string,
+  videoId: string,
+): string {
+  return `${CLIENT_PROGRAM_API}/exercises/${encodeURIComponent(exerciseId)}/video/${encodeURIComponent(videoId)}`;
 }

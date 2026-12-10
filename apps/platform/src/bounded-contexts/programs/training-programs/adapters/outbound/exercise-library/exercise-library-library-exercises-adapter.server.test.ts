@@ -156,4 +156,52 @@ describe("ExerciseLibraryLibraryExercisesAdapter", () => {
       await expect(listed).rejects.toThrow(/Goblet squat/);
     },
   );
+
+  describe("listForClient", () => {
+    it("translates the exercises asked for by id, archived ones included, unknown ids skipped, with her own video address", async () => {
+      // arrange
+      const exerciseLibraryLibraryExercisesAdapter = adapterOver({
+        "coach-account-1": [GOBLET_SQUAT, ROWING_MACHINE],
+      });
+
+      // act
+      const libraryExercises =
+        await exerciseLibraryLibraryExercisesAdapter.listForClient([
+          "exercise-1",
+          "exercise-2",
+          "unknown",
+        ]);
+
+      // assert
+      expect(libraryExercises).toMatchObject([
+        {
+          id: "exercise-1",
+          name: "Goblet squat",
+          archived: false,
+          videoPath: "/api/client/program/exercises/exercise-1/video/video-1",
+        },
+        {
+          id: "exercise-2",
+          name: "Rowing machine",
+          archived: true,
+          videoPath: null,
+        },
+      ]);
+    });
+
+    it("refuses an exercise outside the program's vocabulary like the coach's read", async () => {
+      // arrange
+      const exerciseLibraryLibraryExercisesAdapter = adapterOver({
+        "coach-account-1": [{ ...GOBLET_SQUAT, unit: "laps" }],
+      });
+
+      // act
+      const listed = exerciseLibraryLibraryExercisesAdapter.listForClient([
+        "exercise-1",
+      ]);
+
+      // assert
+      await expect(listed).rejects.toThrow(/Goblet squat/);
+    });
+  });
 });

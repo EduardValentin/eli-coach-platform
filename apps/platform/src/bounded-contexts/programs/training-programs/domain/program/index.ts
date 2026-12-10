@@ -44,7 +44,19 @@ export {
   type MovementPattern,
   type Muscle,
 } from "./library-exercise";
+export {
+  type ExerciseVideoOpening,
+  type ExerciseVideoRequest,
+  type ExerciseVideosPort,
+  type VideoByteRange,
+} from "./exercise-videos-port";
 export { type LibraryExercisesPort } from "./library-exercises-port";
+export { type OwnClientPort } from "./own-client-port";
+export { OpenOwnExerciseVideoUseCase } from "./open-own-exercise-video-use-case";
+export {
+  ReadOwnProgramUseCase,
+  type OwnProgramReading,
+} from "./read-own-program-use-case";
 export {
   LibraryPicks,
   type LibraryPick,
