@@ -9,6 +9,7 @@ import {
   useOpenExerciseDetail,
   type ExerciseDetailContent,
 } from "./exercise-detail-content";
+import { useShowsArchivedMark } from "./archived-mark";
 import { InlineTextButton } from "./inline-text-button";
 import { exerciseNameOf } from "./program-view";
 
@@ -76,9 +77,10 @@ export function ArchivedBadge({ id }: { id?: string }) {
 function spokenOpens(
   exercise: LibraryExercise,
   place: string | undefined,
+  marked: boolean,
 ): string {
   return [
-    exercise.archived && "archived",
+    marked && "archived",
     exercise.videoPath ? "cues and video" : "cues",
     place,
   ]
@@ -93,7 +95,7 @@ function ArchivedName({
   exercise: LibraryExercise;
   children: ReactNode;
 }) {
-  if (!exercise.archived) return children;
+  if (!useShowsArchivedMark(exercise)) return children;
 
   return (
     <span className="inline-flex min-w-0 flex-wrap items-center gap-x-2">
@@ -120,6 +122,7 @@ export function ExerciseNameButton({
 }: ExerciseNameButtonProps) {
   const openDetail = useOpenExerciseDetail();
   const opensId = useId();
+  const marked = useShowsArchivedMark(detail?.exercise);
 
   if (!detail) {
     return (
@@ -151,7 +154,7 @@ export function ExerciseNameButton({
         </InlineTextButton>
       </ArchivedName>
       <span id={opensId} aria-hidden="true" className="sr-only">
-        {spokenOpens(detail.exercise, place)}
+        {spokenOpens(detail.exercise, place, marked)}
       </span>
     </>
   );

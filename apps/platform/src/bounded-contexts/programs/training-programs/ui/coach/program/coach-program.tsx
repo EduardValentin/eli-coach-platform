@@ -120,7 +120,10 @@ function PublishedProgram({
 
   return (
     <ProgramViewer
+      archivedMark="shown"
       exerciseDetailFooter={libraryLinkFooter}
+      planPlacement="before-week"
+      planVoice="coach"
       reading={programReadingOf(page, timeZone)}
       selection={selection}
       unwrittenDescription={

@@ -22,6 +22,7 @@ import {
   ExerciseDetailContext,
   type ExerciseDetailContent,
 } from "./exercise-detail-content";
+import { useShowsArchivedMark } from "./archived-mark";
 import { ArchivedBadge } from "./exercise-name-button";
 import { nonEmptyLines } from "./program-view";
 import { SwapRows } from "./swap-list";
@@ -273,8 +274,9 @@ export function ExerciseDetailProvider({
   }
 
   const exercise = shown ? (shown.swap ?? shown.detail.exercise) : null;
+  const showsArchivedMark = useShowsArchivedMark(exercise ?? undefined);
   const detailFooter = exercise && footer?.(exercise);
-  const shownArchivedBadgeId = exercise?.archived ? archivedBadgeId : undefined;
+  const shownArchivedBadgeId = showsArchivedMark ? archivedBadgeId : undefined;
 
   return (
     <ExerciseDetailContext.Provider value={openDetail}>
