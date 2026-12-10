@@ -3,13 +3,15 @@ import { Dumbbell, Footprints, Moon, type LucideIcon } from "lucide-react";
 
 import { cn } from "~/shared/design-system/lib";
 
-import type { CalendarDay } from "~/bounded-contexts/programs/training-programs/public/program-editing";
+import {
+  weekdayAbbreviation,
+  type CalendarDay,
+} from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
 import { CHECK_IN_DAY_LABEL } from "./check-in-day-note";
 import { CheckInDot } from "./check-in-dot";
 import { type DayPlan, type WeekDay } from "./week-view";
 import { dayDateText, dayLengthOf, dayPlanName } from "./week-wording";
-import { weekdayAbbreviation } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
 type DayKind = DayPlan["kind"];
 

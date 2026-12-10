@@ -1,5 +1,3 @@
-import { cn } from "~/shared/design-system/lib";
-
 import {
   PublishWarnings,
   weekdayAbbreviation,
@@ -52,23 +50,32 @@ function publishWarningText(warning: PublishWarning): string {
   }
 }
 
-function WarningText({
-  message,
-  hook,
-  opens,
-}: {
-  message: string;
-  hook: string;
-  opens: boolean;
-}) {
+function findingTargetOf(warning: PublishWarning): FindingTarget | null {
+  if (!("blockId" in warning)) return null;
+
+  return {
+    blockId: warning.blockId,
+    sessionId: "sessionId" in warning ? warning.sessionId : undefined,
+  };
+}
+
+type WarningTextProps = { message: string; hook: string };
+
+function OpeningWarningText({ message, hook }: WarningTextProps) {
   return (
     <span
-      className={cn(
-        "min-w-0 flex-1 text-sm leading-snug",
-        opens
-          ? "font-medium text-text-primary underline-offset-4 group-hover/finding:underline"
-          : "text-text-secondary",
-      )}
+      className="min-w-0 flex-1 text-sm leading-snug font-medium text-text-primary underline-offset-4 group-hover/finding:underline"
+      data-parity={`${hook}-message`}
+    >
+      {message}
+    </span>
+  );
+}
+
+function WarningText({ message, hook }: WarningTextProps) {
+  return (
+    <span
+      className="min-w-0 flex-1 text-sm leading-snug text-text-secondary"
       data-parity={`${hook}-message`}
     >
       {message}
@@ -84,29 +91,20 @@ function WorthALook({
     <FindingSection heading="Worth a look">
       {warnings.map((warning, index) => {
         const hook = `warning-${index + 1}`;
+        const target = findingTargetOf(warning);
+        const message = publishWarningText(warning);
 
         return (
           <li data-parity={hook} key={PublishWarnings.identityOf(warning)}>
             <FindingRow
               arrowHook={`${hook}-arrow`}
-              onOpen={
-                "blockId" in warning
-                  ? () =>
-                      onOpen({
-                        blockId: warning.blockId,
-                        sessionId:
-                          "sessionId" in warning
-                            ? warning.sessionId
-                            : undefined,
-                      })
-                  : undefined
-              }
+              onOpen={target ? () => onOpen(target) : undefined}
             >
-              <WarningText
-                hook={hook}
-                message={publishWarningText(warning)}
-                opens={"blockId" in warning}
-              />
+              {target ? (
+                <OpeningWarningText hook={hook} message={message} />
+              ) : (
+                <WarningText hook={hook} message={message} />
+              )}
             </FindingRow>
           </li>
         );

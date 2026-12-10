@@ -36,10 +36,10 @@ function RoutineSection({
       className={banded ? "bg-surface-subtle" : undefined}
     >
       <div
-        className={cn(
-          "grid gap-1",
-          banded && [DAY_GUTTER_CLASS, "pt-3 @3xl:pt-4"],
-        )}
+        className={cn("grid gap-1", {
+          [DAY_GUTTER_CLASS]: banded,
+          "pt-3 @3xl:pt-4": banded,
+        })}
       >
         <div className="flex min-h-8 items-center justify-between gap-4">
           <h4 id={headingId} className={EYEBROW_CLASS}>

@@ -2,7 +2,7 @@ import { cn, WIDGET_TITLE_CLASS } from "~/shared/design-system/lib";
 
 import type { TemplateParagraph, TextPart } from "./program-text";
 
-const LIST_ITEM = /^—\s+/;
+const DASH_LEAD = /^—\s+/;
 const ORDERED_ITEM = /^\d+\.\s+/;
 const EMPHASIS = /(\*\*[^*]+\*\*|\*[^*]+\*)/;
 
@@ -25,13 +25,13 @@ type TextRun =
   | { kind: ListKind; items: string[] };
 
 const ITEM_MARKERS: Record<ListKind, RegExp> = {
-  list: LIST_ITEM,
+  list: DASH_LEAD,
   ordered: ORDERED_ITEM,
 };
 
 function listKindOf(paragraph: TemplateParagraph): ListKind | null {
   if (paragraph.lead !== undefined) return null;
-  if (LIST_ITEM.test(paragraph.body)) return "list";
+  if (DASH_LEAD.test(paragraph.body)) return "list";
 
   return ORDERED_ITEM.test(paragraph.body) ? "ordered" : null;
 }
@@ -123,7 +123,7 @@ function TermList({
         <div key={index} className="grid gap-0.5 py-2.5 first:pt-0 last:pb-0">
           <dt className="font-semibold text-text-primary">{paragraph.lead}</dt>
           <dd className="text-text-primary">
-            <Emphasised text={paragraph.body.replace(LIST_ITEM, "")} />
+            <Emphasised text={paragraph.body.replace(DASH_LEAD, "")} />
           </dd>
         </div>
       ))}

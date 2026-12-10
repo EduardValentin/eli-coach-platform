@@ -17,7 +17,7 @@ import { useContainerWidthRem } from "./use-container-width-rem";
 
 const ROW_CELL_MIN_REM = 3.5;
 
-export const NO_DATE = " ";
+export const NO_DATE = "\u00a0";
 
 export const BLOCK_SOFT: Record<BlockType, string> = {
   foundation: "bg-training-foundation-soft",

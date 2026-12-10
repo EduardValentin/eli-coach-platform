@@ -155,7 +155,7 @@ export function ProgramViewer({
   }
 
   /** A week of an unwritten block remounts the card, so focus moves only once the chosen week has rendered. */
-  function renderWeek(weekOfPlan: number) {
+  function commitWeekChange(weekOfPlan: number) {
     flushSync(() => changeWeek(weekOfPlan));
   }
 
@@ -164,7 +164,7 @@ export function ProgramViewer({
   }
 
   function showWeek(weekOfPlan: number) {
-    renderWeek(weekOfPlan);
+    commitWeekChange(weekOfPlan);
     headingRef.current?.scrollIntoView();
     focusWeekHeading();
   }
@@ -204,7 +204,7 @@ export function ProgramViewer({
                 currentWeek={currentWeek}
                 note={planStatusText(reading)}
                 headingRef={headingRef}
-                onChange={renderWeek}
+                onChange={commitWeekChange}
                 onFocusHeading={focusWeekHeading}
                 rail={
                   <WeekRailTabs
@@ -231,7 +231,7 @@ export function ProgramViewer({
                 currentWeek={currentWeek}
                 note={planStatusText(reading)}
                 headingRef={headingRef}
-                onChange={renderWeek}
+                onChange={commitWeekChange}
                 onFocusHeading={focusWeekHeading}
                 rail={null}
                 texts={texts}

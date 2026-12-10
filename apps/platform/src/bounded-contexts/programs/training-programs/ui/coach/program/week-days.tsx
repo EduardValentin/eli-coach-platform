@@ -24,6 +24,7 @@ import {
   BlockLoss,
   WEEKDAY_LABELS,
   WEEKDAYS,
+  weekdayAbbreviation,
   type Block,
   type ClientLevel,
   type DayChoice,
@@ -46,7 +47,6 @@ import {
   dayLengthOf,
   dayPlanName,
 } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/week-wording";
-import { weekdayAbbreviation } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import { WeekRailTabs } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/week-rail";
 import { blockEditing } from "./builder-editing";
 import { useDestructiveConfirm } from "./destructive-confirm";
