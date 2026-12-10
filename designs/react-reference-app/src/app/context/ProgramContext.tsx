@@ -208,6 +208,10 @@ export function ProgramProvider({ children }: { children: ReactNode }) {
   return <ProgramContext.Provider value={value}>{children}</ProgramContext.Provider>;
 }
 
+export function useProgramsIfProvided(): ProgramContextType | null {
+  return useContext(ProgramContext);
+}
+
 export function usePrograms(): ProgramContextType {
   const context = useContext(ProgramContext);
   if (!context) throw new Error('usePrograms must be used within a ProgramProvider');

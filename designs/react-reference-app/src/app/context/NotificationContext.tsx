@@ -2,12 +2,14 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { toast } from 'sonner';
 import { useNavigate } from 'react-router';
 import { useAppState } from './AppContext';
-import { useClientJourneys } from './ClientJourneyContext';
+import { DEMO_JOURNEY_CALL_ID, useClientJourneys } from './ClientJourneyContext';
+import { useProgramsIfProvided } from './ProgramContext';
 import {
   describeNotification,
   isPostMvpNotification,
   isUnread,
   latestInBell,
+  publicationArrivals,
   recipientKey,
   timeAgo,
   unreadInBell,
@@ -58,6 +60,8 @@ type NotificationContextType = {
 const NotificationContext = createContext<NotificationContextType | undefined>(undefined);
 
 export const PROGRAM_READY_NOTIFICATION_ID = 'program-ready';
+
+const PUBLICATION_ID_PREFIX = 'program-published-';
 
 const MINUTE_MS = 60 * 1000;
 
@@ -114,6 +118,8 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
   const { appState } = useAppState();
   const { demoJourney } = useClientJourneys();
   const [inbox, setInbox] = useState<Inbox>(EMPTY_INBOX);
+  const demoProgram = useProgramsIfProvided()?.programFor(DEMO_JOURNEY_CALL_ID);
+  const [publicationsReadAt, setPublicationsReadAt] = useState<Record<string, Date>>({});
   const [programReadyAt] = useState(() => new Date());
   const now = useMinuteClock();
 
@@ -128,9 +134,18 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
   const programReadyShown = includesPostMvp && readerParty === 'client' && needsReviewCall(demoJourney);
 
   const readerEntries = useMemo(() => {
+    const publications: BellNotification[] =
+      readerParty === 'client'
+        ? publicationArrivals(demoProgram).map(({ id, event, arrivedAt }) => ({
+            ...event,
+            id,
+            arrivedAt,
+            readAt: publicationsReadAt[id] ?? null,
+          }))
+        : [];
     const stored = readerKey ? (inbox.entries[readerKey] ?? []) : [];
     const shown = stored.filter((notification) => includesPostMvp || !isPostMvpNotification(notification));
-    if (!programReadyShown) return shown;
+    if (!programReadyShown) return [...publications, ...shown];
 
     const programReady: BellNotification = {
       id: PROGRAM_READY_NOTIFICATION_ID,
@@ -139,8 +154,8 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
       arrivedAt: programReadyAt,
       readAt: null,
     };
-    return [programReady, ...shown];
-  }, [inbox, readerKey, includesPostMvp, programReadyShown, programReadyAt]);
+    return [programReady, ...publications, ...shown];
+  }, [inbox, readerKey, readerParty, includesPostMvp, programReadyShown, programReadyAt, demoProgram, publicationsReadAt]);
 
   const items = useMemo(
     () =>
@@ -159,6 +174,9 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
   const markRead = useCallback(
     (id: string) => {
       if (!readerKey) return;
+      if (id.startsWith(PUBLICATION_ID_PREFIX)) {
+        setPublicationsReadAt((current) => (id in current ? current : { ...current, [id]: new Date() }));
+      }
       setInbox((current) => ({
         ...current,
         entries: {
@@ -175,6 +193,10 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
   const markAllRead = useCallback(() => {
     if (!readerKey) return;
     const readAt = new Date();
+    setPublicationsReadAt((current) => ({
+      ...Object.fromEntries(publicationArrivals(demoProgram).map(({ id }) => [id, readAt])),
+      ...current,
+    }));
     setInbox((current) => ({
       ...current,
       entries: {
@@ -184,7 +206,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
         ),
       },
     }));
-  }, [readerKey]);
+  }, [readerKey, demoProgram]);
 
   const deliver = useCallback(
     (recipient: NotificationRecipient, event: NotificationEvent) => {

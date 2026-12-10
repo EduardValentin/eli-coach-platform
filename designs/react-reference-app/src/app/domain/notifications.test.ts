@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   BELL_RULES,
   describeNotification,
+  isPostMvpNotification,
   latestInBell,
   timeAgo,
   unreadInBell,
@@ -211,5 +212,39 @@ describe('what the bell holds', () => {
     // assert
     expect(latest.map((entry) => entry.id)).toEqual(['read', 'recent']);
     expect(unread).toBe(1);
+  });
+});
+
+describe('the publication notification', () => {
+  it('describes a first published version as the program being ready', () => {
+    // act
+    const described = describeNotification({ kind: 'program.published', facts: { publication: 'first' } }, CLIENT);
+
+    // assert
+    expect(described).toEqual({
+      title: 'Your program is ready',
+      line: 'Eli published your program.',
+      href: '/portal/program',
+    });
+  });
+
+  it('describes a later published version as the program being updated', () => {
+    // act
+    const described = describeNotification({ kind: 'program.published', facts: { publication: 'later' } }, CLIENT);
+
+    // assert
+    expect(described).toEqual({
+      title: 'Your program was updated',
+      line: 'Eli published changes to your program.',
+      href: '/portal/program',
+    });
+  });
+
+  it('shows the publication item in the MVP', () => {
+    // act
+    const postMvp = isPostMvpNotification({ kind: 'program.published', facts: { publication: 'first' } });
+
+    // assert
+    expect(postMvp).toBe(false);
   });
 });
