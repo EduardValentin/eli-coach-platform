@@ -11,6 +11,7 @@ import {
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
 import { CheckInDayNote } from "./check-in-day-note";
+import { DAY_GUTTER_CLASS } from "./day-layout";
 import { EffortKey } from "./effort-key";
 import type { PlacedTexts } from "./program-text-placement";
 import { SegmentBlock, SegmentList } from "./segment-block";
@@ -21,13 +22,9 @@ import {
   TextDisclosurePanel,
   TextDisclosureTrigger,
 } from "./text-disclosure";
-import {
-  dayDateText,
-  dayLengthOf,
-  dayPlanName,
-  type DayContext,
-  type WeekDay,
-} from "./week-view";
+import { type WeekDay } from "./week-view";
+import { dayDateText, dayLengthOf, dayPlanName } from "./week-wording";
+import type { DayContext } from "./day-context";
 
 function dayHeadingId(weekday: Weekday): string {
   return `program-day-${weekday}-heading`;
@@ -153,7 +150,7 @@ function DayHeader({ day, weekOfPlan, aids }: DayHeaderProps) {
   const length = dayLengthOf(day.plan)?.shown;
 
   return (
-    <div className="px-4 pt-4 pb-2 @3xl:px-6 @3xl:pt-6 @3xl:pb-3">
+    <div className={cn(DAY_GUTTER_CLASS, "pt-4 pb-2 @3xl:pt-6 @3xl:pb-3")}>
       <p
         className={cn(
           EYEBROW_CLASS,
@@ -170,9 +167,8 @@ function DayHeader({ day, weekOfPlan, aids }: DayHeaderProps) {
       </p>
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 pb-1">
         <h3
-          className="font-heading text-2xl tracking-tight text-text-primary outline-none"
+          className="font-heading text-2xl tracking-tight text-text-primary"
           id={dayHeadingId(day.weekday)}
-          tabIndex={-1}
         >
           {dayPlanName(day.plan)}
         </h3>
@@ -204,13 +200,9 @@ export function DayPanel({ day, context }: DayPanelProps) {
     <TextDisclosureGroup>
       <section
         aria-labelledby={dayHeadingId(day.weekday)}
-        className={cn(
-          cardVariants({ variant: "panel" }),
-          "scroll-mt-(--portal-top-bar-clearance) overflow-hidden",
-        )}
+        className={cn(cardVariants({ variant: "panel" }), "overflow-hidden")}
         data-parity="day"
         data-parity-root="DayPanel"
-        id={`program-day-${day.weekday}`}
       >
         <DayHeader aids={aids} day={day} weekOfPlan={context.week.weekOfPlan} />
         <DayAidPanels aids={aids} sources={sources} />

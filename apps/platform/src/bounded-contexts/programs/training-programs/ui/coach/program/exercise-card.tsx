@@ -40,6 +40,7 @@ import {
   TextDisclosureGroup,
 } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/text-disclosure";
 
+import { rowExerciseDetail } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/session-exercise-details";
 import {
   DragHandle,
   DRAGGABLE_CARD_CLASS,
@@ -53,10 +54,9 @@ import {
   LIBRARY_EXERCISE,
   PLAN_ROW,
   useSessionDrop,
-  type DraggedItem,
+  type SessionDraggedItem,
   type PlanRowItem,
 } from "./session-dnd";
-import { rowExerciseDetail } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/session-exercise-details";
 
 export type SlotTarget = { slot: Slot; label: string };
 export type RowFocus = {
@@ -261,7 +261,7 @@ export function ExerciseCard({
         }
       },
     },
-    (dragged: DraggedItem, sessionId: string) =>
+    (dragged: SessionDraggedItem, sessionId: string) =>
       acceptsIntoSession(dragged, sessionId) &&
       !(dragged.kind === PLAN_ROW && dragged.item.rowId === row.id),
   );

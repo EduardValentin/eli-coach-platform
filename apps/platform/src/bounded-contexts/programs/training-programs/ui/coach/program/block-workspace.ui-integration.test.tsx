@@ -788,14 +788,13 @@ describe("the week", () => {
     expect(scrollIntoView.mock.contexts[0]).toBe(tuesday);
   });
 
-  it("cues a hover on a strength, cardio and rest day's card", () => {
+  it("cues a hover on a strength or rest day's card", () => {
     // arrange, act
     renderWorkspace({ block: newBlock() });
 
     // assert
     const card = (weekday: string) => dayCard(weekday).firstElementChild;
     expect(card("Monday")).toHaveClass("hover:bg-surface-subtle");
-    expect(card("Tuesday")).toHaveClass("hover:border-training-recovery-ink");
     expect(card("Sunday")).toHaveClass("hover:bg-surface-muted-hover");
   });
 

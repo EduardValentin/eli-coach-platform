@@ -42,6 +42,11 @@ import {
   type ProgramContent,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import { Toaster } from "~/shared/design-system/toast";
+import {
+  dragOnto,
+  gripOf,
+  stopPointingAt,
+} from "~test-support/program-session-harness";
 
 import ProgramBuilderRoute from "./program-builder-page";
 
@@ -266,6 +271,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  stopPointingAt();
   cleanup();
   server.resetHandlers();
   vi.useRealTimers();
@@ -1150,6 +1156,93 @@ describe("exercises from the library", () => {
     expect(roundsDetail).toHaveTextContent("12 reps");
     expect(roundsDetail).toHaveTextContent("Rounds");
     expect(roundsDetail).toHaveTextContent("Hard");
+  });
+});
+
+describe("dragging segments", () => {
+  it("moves a segment dragged by its handle onto another segment of its session", async () => {
+    // arrange
+    const user = await openSaturday({ saturday: cardio("Cardio", []) });
+    await user.click(screen.getByRole("button", { name: "Intervals" }));
+    const [first, , third] = segments("Intervals");
+    await retype(
+      user,
+      within(third).getByRole("spinbutton", { name: "Minutes" }),
+      "7",
+    );
+
+    // act
+    dragOnto(gripOf(third), first);
+
+    // assert
+    await waitFor(() =>
+      expect(segmentKinds("Intervals")).toEqual([
+        "Steady",
+        "Steady",
+        "Intervals",
+      ]),
+    );
+    expect(
+      within(segments("Intervals")[0]).getByRole("spinbutton", {
+        name: "Minutes",
+      }),
+    ).toHaveValue(7);
+  });
+
+  it("leaves the segments in their order when a segment is dropped on itself", async () => {
+    // arrange
+    const user = await openSaturday({ saturday: cardio("Cardio", []) });
+    await user.click(screen.getByRole("button", { name: "Intervals" }));
+    await advance(SAVE_DELAY_MS);
+    const savesBefore = saveRequests.length;
+    const [first] = segments("Intervals");
+
+    // act
+    dragOnto(gripOf(first), first);
+    await advance(SAVE_DELAY_MS);
+
+    // assert
+    expect(segmentKinds("Intervals")).toEqual([
+      "Steady",
+      "Intervals",
+      "Steady",
+    ]);
+    expect(saveRequests).toHaveLength(savesBefore);
+    expect(screen.queryByText(/segment moved/)).not.toBeInTheDocument();
+  });
+
+  it("replaces a steady segment's exercise with a cardio exercise dropped on it from the library", async () => {
+    // arrange
+    const user = await openSaturday({ saturday: cardio("Cardio", []) });
+    await user.click(screen.getByRole("button", { name: "Intervals" }));
+    await user.click(
+      screen.getAllByRole("button", { name: "Replace Treadmill walk" })[0],
+    );
+    const [first] = segments("Intervals");
+    const minutesBefore = within(first).getByRole("spinbutton", {
+      name: "Minutes",
+    });
+    const checkedIndex = (segment: HTMLElement) =>
+      within(segment)
+        .getAllByRole("radio")
+        .findIndex((radio) => (radio as HTMLInputElement).checked);
+    const intensityBefore = checkedIndex(first);
+
+    // act
+    dragOnto(
+      within(libraryPane()).getByRole("button", { name: "Add Rowing machine" }),
+      first,
+    );
+
+    // assert
+    const [replaced] = segments("Intervals");
+    expect(
+      await within(replaced).findByRole("button", { name: "Rowing machine" }),
+    ).toBeInTheDocument();
+    expect(
+      within(replaced).getByRole("spinbutton", { name: "Minutes" }),
+    ).toHaveValue(Number((minutesBefore as HTMLInputElement).value));
+    expect(checkedIndex(replaced)).toBe(intensityBefore);
   });
 });
 

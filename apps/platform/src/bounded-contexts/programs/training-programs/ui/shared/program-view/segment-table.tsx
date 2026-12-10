@@ -4,6 +4,11 @@ import type { ReactNode } from "react";
 import type { CardioIntensity } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import { cn } from "~/shared/design-system/lib";
 
+import {
+  QUIET_INK_CLASS,
+  TABLE_CELL_CLASS,
+  TABLE_HEAD_CLASS,
+} from "./day-layout";
 import { IntensityValue } from "./intensity-value";
 import { counted } from "./program-view";
 import {
@@ -11,7 +16,6 @@ import {
   REST_BETWEEN_ROUNDS_LABEL,
   SEGMENT_KIND_LABELS,
 } from "./segment-wording";
-import { TABLE_CELL_CLASS, TABLE_HEAD_CLASS } from "./set-table";
 
 export type SegmentRow =
   | { kind: "steady"; key: string; time: ReactNode; intensity: CardioIntensity }
@@ -40,7 +44,6 @@ const EFFORT_COLUMN_CLASS: Record<EffortColumn, string> = {
 const TIME_COLUMN_CLASS = "w-19 pr-3 text-right @3xl:w-22";
 const TIME_CLASS =
   "text-base font-semibold whitespace-nowrap text-text-primary tabular-nums";
-const QUIET_INK = "text-sm text-text-secondary";
 const INNER_NAME_CLASS = "text-left font-medium text-text-primary";
 const INNER_LEAD_CLASS =
   "relative pl-[1.6em] text-base before:absolute before:bottom-0 before:left-[0.55em] before:w-0.5 before:bg-text-primary";
@@ -70,7 +73,7 @@ function isInner(row: SegmentRow): row is InnerRow {
 
 export function ThenLabel() {
   return (
-    <span className={cn("inline-flex items-center gap-1.5", QUIET_INK)}>
+    <span className={cn("inline-flex items-center gap-1.5", QUIET_INK_CLASS)}>
       <CornerDownRight aria-hidden="true" className="size-4" />
       then
     </span>
@@ -81,7 +84,7 @@ export function ThenLabel() {
 export function EasyTime({ time }: { time: ReactNode }) {
   return (
     <>
-      {time} <span className={cn("font-normal", QUIET_INK)}>easy</span>
+      {time} <span className={cn("font-normal", QUIET_INK_CLASS)}>easy</span>
     </>
   );
 }
@@ -114,7 +117,9 @@ function innerPartsOf(row: Exclude<InnerRow, { kind: "empty" }>): InnerParts {
       };
     case "rest":
       return {
-        head: <span className={QUIET_INK}>{REST_BETWEEN_ROUNDS_LABEL}</span>,
+        head: (
+          <span className={QUIET_INK_CLASS}>{REST_BETWEEN_ROUNDS_LABEL}</span>
+        ),
         headClass: "text-left font-normal",
         time: row.time,
       };
@@ -133,7 +138,7 @@ function InnerStep({ row, edge }: { row: InnerRow; edge: GroupEdge }) {
           )}
           colSpan={2}
         >
-          <span className={QUIET_INK}>{NO_EXERCISES_TEXT}</span>
+          <span className={QUIET_INK_CLASS}>{NO_EXERCISES_TEXT}</span>
         </td>
       </tr>
     );

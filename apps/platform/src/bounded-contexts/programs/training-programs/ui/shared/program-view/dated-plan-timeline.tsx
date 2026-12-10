@@ -4,7 +4,7 @@ import {
   HoverCardContent,
   HoverCardTrigger,
 } from "~/shared/design-system/primitives";
-import { useRef, useState, type KeyboardEvent } from "react";
+import { useRef, useState } from "react";
 import { Link } from "react-router";
 
 import {
@@ -21,16 +21,17 @@ import {
   weekdayDayMonthText,
 } from "./calendar-days";
 import { CheckInDot } from "./check-in-dot";
+import { weeksText } from "./plan-weeks";
 import {
   BLOCK_SOFT,
+  NO_DATE,
   TimelineBlocks,
   useTimelineLayout,
-  weeksText,
+  useWeekToolbar,
   type TimelineLayout,
 } from "./timeline-blocks";
-import { weekOfBlockText, weekOfPlanText } from "./week-view";
+import { weekOfBlockText, weekOfPlanText } from "./week-wording";
 
-const NO_DATE = " ";
 const PEEK_COLLISION_PADDING_PX = 16;
 
 /** What choosing a week does: show it on this page, or follow a link to the page that shows it. */
@@ -246,18 +247,6 @@ function CheckInKey() {
   );
 }
 
-function weekReachedByKey(
-  key: string,
-  week: number,
-  total: number,
-): number | null {
-  if (key === "ArrowRight") return Math.min(week + 1, total);
-  if (key === "ArrowLeft") return Math.max(week - 1, 1);
-  if (key === "Home") return 1;
-
-  return key === "End" ? total : null;
-}
-
 type MarkedWeeks = {
   now: number | null;
   shown?: number;
@@ -271,6 +260,44 @@ function marksOf(weekOfPlan: number, marked: MarkedWeeks): WeekMarks {
   if (marked.peeked === weekOfPlan) marks.add("peeked");
 
   return marks;
+}
+
+function useWeekPeek(cellOf: (weekOfPlan: number) => HTMLElement | undefined) {
+  const [peekedWeek, setPeekedWeek] = useState<number | null>(null);
+  const pointerWeek = useRef<number | null>(null);
+
+  function isRestedOn(weekOfPlan: number): boolean {
+    return (
+      pointerWeek.current === weekOfPlan ||
+      document.activeElement === cellOf(weekOfPlan)
+    );
+  }
+
+  /** The hover card can ask to open after the pointer and focus have both left its week. */
+  function startPeek(weekOfPlan: number) {
+    if (!isRestedOn(weekOfPlan)) return;
+    setPeekedWeek(weekOfPlan);
+  }
+
+  function endPeek(weekOfPlan: number) {
+    setPeekedWeek((current) => (current === weekOfPlan ? null : current));
+  }
+
+  return {
+    peekedWeek,
+    pointerHandlers: (weekOfPlan: number) => ({
+      onPointerEnter: () => {
+        pointerWeek.current = weekOfPlan;
+      },
+      onPointerLeave: () => {
+        if (pointerWeek.current === weekOfPlan) pointerWeek.current = null;
+      },
+    }),
+    onOpenChange: (weekOfPlan: number) => (open: boolean) => {
+      if (open) startPeek(weekOfPlan);
+      else endPeek(weekOfPlan);
+    },
+  };
 }
 
 type DatedPlanTimelineProps = {
@@ -303,10 +330,13 @@ export function DatedPlanTimeline({
     weeks.filter((week) => week.blockIndex === blockIndex),
   );
   const { ref, layout } = useTimelineLayout(totalWeeks);
-  const [peekWeek, setPeekWeek] = useState<number | null>(null);
-  const [tabWeek, setTabWeek] = useState(shownWeek ?? nowWeek ?? 1);
-  const cells = useRef(new Map<number, HTMLElement>());
-  const pointerWeek = useRef<number | null>(null);
+  const toolbar = useWeekToolbar<HTMLElement>(
+    totalWeeks,
+    shownWeek ?? nowWeek ?? 1,
+  );
+  const { peekedWeek, pointerHandlers, onOpenChange } = useWeekPeek(
+    toolbar.cellOf,
+  );
 
   function spanOf(blockIndex: number): string[] {
     const { firstDay, lastDay } = calendar.blockSpan(blockIndex);
@@ -318,64 +348,26 @@ export function DatedPlanTimeline({
     ];
   }
 
-  function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    const week = Number((event.target as HTMLElement).dataset.week);
-    if (!week) return;
-    const next = weekReachedByKey(event.key, week, totalWeeks);
-    if (next === null) return;
-    event.preventDefault();
-    cells.current.get(next)?.focus();
-  }
-
-  function isRestedOn(weekOfPlan: number): boolean {
-    return (
-      pointerWeek.current === weekOfPlan ||
-      document.activeElement === cells.current.get(weekOfPlan)
-    );
-  }
-
-  /** The hover card can ask to open after the pointer and focus have both left its week. */
-  function startPeek(weekOfPlan: number) {
-    if (!isRestedOn(weekOfPlan)) return;
-    setPeekWeek(weekOfPlan);
-  }
-
-  function endPeek(weekOfPlan: number) {
-    setPeekWeek((current) => (current === weekOfPlan ? null : current));
-  }
-
   function renderWeek(week: DatedWeek) {
     const marks = marksOf(week.weekOfPlan, {
       now: nowWeek,
       shown: shownWeek,
-      peeked: peekWeek,
+      peeked: peekedWeek,
     });
 
     return (
       <HoverCard
-        onOpenChange={(open) =>
-          open ? startPeek(week.weekOfPlan) : endPeek(week.weekOfPlan)
-        }
+        onOpenChange={onOpenChange(week.weekOfPlan)}
         open={marks.has("peeked")}
       >
         <WeekCell
           action={weekAction}
-          cellRef={(element) => {
-            if (element) cells.current.set(week.weekOfPlan, element);
-            else cells.current.delete(week.weekOfPlan);
-          }}
+          cellRef={toolbar.cellRef(week.weekOfPlan)}
           face={layout}
-          focus={tabWeek === week.weekOfPlan ? "tab-stop" : "roving"}
+          focus={toolbar.isTabStop(week.weekOfPlan) ? "tab-stop" : "roving"}
           marks={marks}
-          onFocus={() => setTabWeek(week.weekOfPlan)}
-          onPointerEnter={() => {
-            pointerWeek.current = week.weekOfPlan;
-          }}
-          onPointerLeave={() => {
-            if (pointerWeek.current === week.weekOfPlan) {
-              pointerWeek.current = null;
-            }
-          }}
+          onFocus={() => toolbar.holdTabStop(week.weekOfPlan)}
+          {...pointerHandlers(week.weekOfPlan)}
           week={week}
         />
         <HoverCardContent
@@ -394,7 +386,7 @@ export function DatedPlanTimeline({
 
   return (
     <div className="grid gap-3" data-parity="plan-timeline" ref={ref}>
-      <div aria-label="Plan weeks" onKeyDown={onKeyDown} role="toolbar">
+      <div aria-label="Plan weeks" onKeyDown={toolbar.onKeyDown} role="toolbar">
         <TimelineBlocks
           blocks={blocks}
           byBlock={byBlock}

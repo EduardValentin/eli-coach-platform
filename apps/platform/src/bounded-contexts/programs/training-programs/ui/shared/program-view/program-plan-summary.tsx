@@ -1,35 +1,24 @@
-import {
-  cn,
-  LABEL_CLASS,
-  useCalendarDayTimeZone,
-} from "~/shared/design-system/lib";
+import { cn, LABEL_CLASS } from "~/shared/design-system/lib";
 import { Reading } from "~/shared/design-system/portal";
 import type { ReactNode } from "react";
 
-import {
+import type {
+  CalendarDay,
   PlanCalendar,
-  type CalendarDay,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import type { ProgramPlanView } from "~/bounded-contexts/programs/training-programs/public/program-page";
 
-import {
-  calendarDayOf,
-  longDayMonthText,
-  weekdayDayMonthText,
-} from "./calendar-days";
+import { longDayMonthText, weekdayDayMonthText } from "./calendar-days";
 import {
   DatedPlanTimeline,
   type TimelineWeekAction,
 } from "./dated-plan-timeline";
 import type { PlacedTexts } from "./program-text-placement";
-import { TemplateBody, type TemplateParagraph } from "./text-parts";
+import type { TemplateParagraph } from "./program-text";
+import { TemplateBody } from "./text-parts";
 
-/** Whose words the plan is read in; the client's page will read it in hers. */
-export type PlanVoice = "coach";
-
-const LEAD_LABELS: Record<PlanVoice, { focus: string; note: string }> = {
-  coach: { focus: "Focus", note: "Personal note" },
-};
+const FOCUS_LABEL = "Focus";
+const NOTE_LABEL = "Personal note";
 
 type LeadSize = "lg" | "base";
 
@@ -104,7 +93,8 @@ function LeadText({ label, paragraphs, size }: LeadTextProps) {
 
 type ProgramPlanSummaryProps = {
   plan: ProgramPlanView;
-  voice: PlanVoice;
+  calendar: PlanCalendar;
+  today: CalendarDay;
   lead?: PlacedTexts["plan"];
   reading?: ReactNode;
   shownWeek?: number;
@@ -113,25 +103,18 @@ type ProgramPlanSummaryProps = {
 
 export function ProgramPlanSummary({
   plan,
-  voice,
+  calendar,
+  today,
   lead,
   reading,
   shownWeek,
   weekAction,
 }: ProgramPlanSummaryProps) {
-  const timeZone = useCalendarDayTimeZone();
-  const today = calendarDayOf(plan.now, timeZone);
-  const calendar = PlanCalendar.of(
-    calendarDayOf(plan.dayOne, timeZone),
-    plan.blocks.map((block) => block.weeks),
-    plan.checkInWeekday,
-  );
   const weekReading = planReading(calendar, today);
   const formDayReading = checkInReading(calendar, today);
   const shownLead =
     lead && (lead.focus.length > 0 || lead.note.length > 0) ? lead : null;
   const hasLead = shownLead !== null;
-  const labels = LEAD_LABELS[voice];
 
   return (
     <div className="@container">
@@ -144,12 +127,12 @@ export function ProgramPlanSummary({
           {shownLead && (
             <dl className="grid gap-4" data-parity="plan-lead">
               <LeadText
-                label={labels.focus}
+                label={FOCUS_LABEL}
                 paragraphs={shownLead.focus}
                 size="lg"
               />
               <LeadText
-                label={labels.note}
+                label={NOTE_LABEL}
                 paragraphs={shownLead.note}
                 size="base"
               />

@@ -24,6 +24,10 @@ import {
   DatedPlanTimeline,
   type TimelineWeekAction,
 } from "./dated-plan-timeline";
+import {
+  HOVER_CARD_OPEN_DELAY_MS,
+  userOnFakeTimers,
+} from "~test-support/program-reader";
 
 const BLOCKS: ProgramPlanView["blocks"] = [
   { id: "block-1", type: "foundation", weeks: 4, written: true },
@@ -36,8 +40,6 @@ const DAY_ONE = CalendarDay.of(2026, 12, 4);
 const IN_WEEK_2 = CalendarDay.of(2026, 12, 11);
 
 const WIDE_TIMELINE_PX = 1200;
-
-const PEEK_OPEN_DELAY_MS = 150;
 
 afterEach(() => {
   vi.useRealTimers();
@@ -237,12 +239,10 @@ describe("the dated plan timeline that shows a week in the week card", () => {
     // act
     await user.click(week);
     await user.unhover(week);
-    await act(() => vi.advanceTimersByTime(PEEK_OPEN_DELAY_MS));
+    await act(() => vi.advanceTimersByTime(HOVER_CARD_OPEN_DELAY_MS));
 
     // assert
-    expect(
-      document.querySelector("[data-parity='plan-week-peek']"),
-    ).not.toBeInTheDocument();
+    expect(queryPeek()).not.toBeInTheDocument();
   });
 
   it("peeks a week on keyboard focus, says when it is already shown and closes the peek on Escape", async () => {
@@ -268,6 +268,23 @@ describe("the dated plan timeline that shows a week in the week card", () => {
       ).not.toBeInTheDocument();
     });
     expect(screen.getByRole("button", { name: /Week 5 of 11,/ })).toHaveFocus();
+  });
+
+  it("peeks only the week that holds focus as focus moves along the weeks", async () => {
+    // arrange
+    const user = userOnFakeTimers();
+    renderTimeline({ today: IN_WEEK_2, shownWeek: 5 });
+
+    // act
+    await user.tab();
+    await act(() => vi.advanceTimersByTime(HOVER_CARD_OPEN_DELAY_MS));
+    await user.keyboard("{ArrowRight}");
+    await act(() => vi.advanceTimersByTime(HOVER_CARD_OPEN_DELAY_MS));
+    await act(() => vi.advanceTimersByTime(200));
+
+    // assert
+    expect(screen.getAllByText(/^Week \d+ of \d+$/)).toHaveLength(1);
+    expect(peekLines(await findPeek())[0]).toMatch(/^Week 6 of 11/);
   });
 });
 
@@ -327,15 +344,6 @@ function renderTimeline({
   );
 }
 
-/** Testing Library settles each action on a timer that it advances only when it sees Jest's fake timers. */
-function userOnFakeTimers() {
-  const advanceTimers = (ms: number) => vi.advanceTimersByTime(ms);
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-  vi.stubGlobal("jest", { advanceTimersByTime: advanceTimers });
-
-  return userEvent.setup({ advanceTimers });
-}
-
 /** Choosing a week moves focus off it, as the program viewer does when it focuses the week's heading. */
 function blurActiveElement() {
   if (document.activeElement instanceof HTMLElement) {
@@ -376,27 +384,23 @@ function foundationWeeks(): HTMLElement[] {
 }
 
 function blockItems(): HTMLElement[] {
-  return within(screen.getByRole("list", { name: "Plan blocks" }))
+  const blocks = screen.getByRole("list", { name: "Plan blocks" });
+
+  return within(blocks)
     .getAllByRole("listitem")
-    .filter((item) => item.dataset.parity === "plan-block");
+    .filter((item) => item.parentElement === blocks);
 }
 
 function blockHeads(): (string | null)[] {
   return blockItems().map(
-    (block) =>
-      block.querySelector("[data-parity='plan-block-head']")?.textContent ??
-      null,
+    (block) => block.firstElementChild?.textContent ?? null,
   );
 }
 
 function currentSteps(): (string | null)[] {
   return blockItems()
     .filter((block) => block.getAttribute("aria-current") === "step")
-    .map(
-      (block) =>
-        block.querySelector("[data-parity='plan-block-head']")?.textContent ??
-        null,
-    );
+    .map((block) => block.firstElementChild?.textContent ?? null);
 }
 
 function visibleFace(week: HTMLElement): (string | null)[] {
@@ -410,13 +414,17 @@ function visibleFace(week: HTMLElement): (string | null)[] {
 
 async function findPeek(): Promise<HTMLElement> {
   return waitFor(() => {
-    const peek = document.querySelector<HTMLElement>(
-      "[data-parity='plan-week-peek']",
-    );
+    const peek = queryPeek();
     if (!peek) throw new Error("No week is peeked.");
 
     return peek;
   });
+}
+
+function queryPeek(): HTMLElement | null {
+  const title = screen.queryByText(/^Week \d+ of \d+$/);
+
+  return title?.closest<HTMLElement>("[aria-hidden='true']") ?? null;
 }
 
 function peekLines(peek: HTMLElement): string[] {

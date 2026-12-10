@@ -24,9 +24,14 @@ function weekdayOf(value: string | null): Weekday | null {
 }
 
 function weekOf(value: string | null): number | null {
+  if (value === null || value.trim() === "") return null;
   const week = Number(value);
 
-  return value !== null && Number.isInteger(week) ? week : null;
+  return Number.isInteger(week) ? week : null;
+}
+
+export function weekSearch(week: number): string {
+  return `?${WEEK_PARAM}=${week}`;
 }
 
 function choiceIn(search: string): WeekChoice {

@@ -1,5 +1,11 @@
 import { cn } from "~/shared/design-system/lib";
-import { Fragment, type ReactNode } from "react";
+import {
+  Fragment,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 
 import {
   BLOCK_TYPE_LABELS,
@@ -10,6 +16,8 @@ import { BLOCK_RULE, BlockNumber } from "./block-number";
 import { useContainerWidthRem } from "./use-container-width-rem";
 
 const ROW_CELL_MIN_REM = 3.5;
+
+export const NO_DATE = "\u00a0";
 
 export const BLOCK_SOFT: Record<BlockType, string> = {
   foundation: "bg-training-foundation-soft",
@@ -84,8 +92,49 @@ function BlockHead({ block, index, layout, meta, span }: BlockHeadProps) {
   );
 }
 
-export function weeksText(weeks: number): string {
-  return `${weeks} weeks`;
+function weekReachedByKey(
+  key: string,
+  week: number,
+  total: number,
+): number | null {
+  if (key === "ArrowRight") return Math.min(week + 1, total);
+  if (key === "ArrowLeft") return Math.max(week - 1, 1);
+  if (key === "Home") return 1;
+
+  return key === "End" ? total : null;
+}
+
+/** The toolbar's roving focus: one week in the tab order, the arrow keys, Home and End move between the weeks. */
+export function useWeekToolbar<Cell extends HTMLElement>(
+  totalWeeks: number,
+  initialWeek: number,
+) {
+  const [tabWeek, setTabWeek] = useState(initialWeek);
+  const cells = useRef(new Map<number, Cell>());
+
+  function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    const week = Number((event.target as HTMLElement).dataset.week);
+    if (!week) return;
+    const next = weekReachedByKey(event.key, week, totalWeeks);
+    if (next === null) return;
+    event.preventDefault();
+    cells.current.get(next)?.focus();
+  }
+
+  function cellRef(weekOfPlan: number) {
+    return (element: Cell | null) => {
+      if (element) cells.current.set(weekOfPlan, element);
+      else cells.current.delete(weekOfPlan);
+    };
+  }
+
+  return {
+    onKeyDown,
+    cellRef,
+    cellOf: (weekOfPlan: number) => cells.current.get(weekOfPlan),
+    isTabStop: (weekOfPlan: number) => tabWeek === weekOfPlan,
+    holdTabStop: setTabWeek,
+  };
 }
 
 type TimelineBlocksProps<Week extends { weekOfPlan: number }> = {

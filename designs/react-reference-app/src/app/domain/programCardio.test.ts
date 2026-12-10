@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Exercise } from '../context/TrainingContext';
 import { exercise as fixtureExercise } from '../../test/programFixtures';
 import type { CardioSegment, CardioSession, RoundsSegment } from './program';
-import { cardioEdits, cardioIntensitiesOf, cardioMinutes, cardioPreset, emptyCardioSession, firstSegmentIndexOf, hasHardRounds, isLightCardio, roundsText, segmentMinutes } from './programCardio';
+import { cardioEdits, cardioIntensitiesOf, cardioMinutes, cardioPreset, emptyCardioSession, firstSegmentIndexOf, hasHardRounds, isLightCardio, roundsItemAmount, roundsText, segmentMinutes } from './programCardio';
 
 function exercise(id: string, overrides: Partial<Exercise> = {}): Exercise {
   return fixtureExercise(id, { type: 'cardio', measuredIn: 'time', ...overrides });
@@ -286,6 +286,14 @@ describe('cardioEdits', () => {
 
     // assert
     expect(next.segments.map(withoutIds)).toEqual([{ kind: 'steady', exerciseId: 'rower', minutes: 10, intensity: 'moderate' }]);
+  });
+});
+
+describe('roundsItemAmount', () => {
+  it('reads one rep in the singular and every other count in the plural', () => {
+    const amounts = [{ reps: 1 }, { reps: 12 }, {}, { workSeconds: 30 }].map((item, index) => roundsItemAmount({ id: `i${index}`, exerciseId: 'x', ...item }));
+
+    expect(amounts).toEqual(['1 rep', '12 reps', '0 reps', '30 s']);
   });
 });
 

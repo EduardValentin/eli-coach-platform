@@ -22,7 +22,7 @@ import {
   roundsItemExerciseDetail,
   steadyExerciseDetail,
 } from "./session-exercise-details";
-import { TABLE_BESIDE_CLASS } from "./set-table";
+import { TABLE_BESIDE_CLASS, UnitList } from "./day-layout";
 
 type SegmentHeadingLevel = "h4" | "h5";
 
@@ -202,15 +202,8 @@ type SegmentListProps = {
 
 export function SegmentList({ segments, children }: SegmentListProps) {
   return (
-    <ol className="border-t border-border-subtle first:border-t-0">
-      {segments.map((segment, index) => (
-        <li
-          className="border-t border-border-subtle p-4 first:border-t-0 @3xl:px-6 @3xl:py-5"
-          key={segment.id}
-        >
-          {children(segment, index)}
-        </li>
-      ))}
-    </ol>
+    <UnitList items={segments} keyOf={(segment) => segment.id}>
+      {children}
+    </UnitList>
   );
 }

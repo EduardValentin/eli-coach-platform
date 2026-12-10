@@ -12,10 +12,17 @@ import { examplePublishedPage } from "~test-support/published-program-page";
 import { programReadingOf } from "./program-reading";
 import { ProgramViewer } from "./program-viewer";
 import { useUrlWeekSelection } from "./week-selection";
+import {
+  HOVER_CARD_OPEN_DELAY_MS,
+  timelineWeek,
+  userOnFakeTimers,
+  weekHeading,
+  weekSection,
+} from "~test-support/program-reader";
+import { stubMatchMedia } from "~test-support/viewport";
 
 const WEDNESDAY_16_DECEMBER = "2026-12-16T10:00:00.000Z";
 const PAGE_PATH = "/program";
-const PEEK_OPEN_DELAY_MS = 150;
 
 let renderedRouter: ReturnType<typeof createBrowserRouter> | undefined;
 
@@ -127,12 +134,7 @@ describe("a week chosen from the plan's timeline", () => {
   it("closes the exercise detail on the first Escape right after a week is chosen from the timeline", async () => {
     // arrange
     Element.prototype.scrollIntoView = () => {};
-    vi.stubGlobal("matchMedia", (query: string) => ({
-      addEventListener: () => {},
-      matches: false,
-      media: query,
-      removeEventListener: () => {},
-    }));
+    stubMatchMedia(() => false);
     await renderViewer(`${PAGE_PATH}?week=5`);
     const user = userOnFakeTimers();
 
@@ -142,7 +144,7 @@ describe("a week chosen from the plan's timeline", () => {
       name: /^Treadmill walk/,
     });
     await user.click(exerciseName);
-    await act(() => vi.advanceTimersByTime(PEEK_OPEN_DELAY_MS));
+    await act(() => vi.advanceTimersByTime(HOVER_CARD_OPEN_DELAY_MS));
     await user.keyboard("{Escape}");
 
     // assert
@@ -166,22 +168,11 @@ describe("This week", () => {
   });
 });
 
-/** Testing Library settles each action on a timer that it advances only when it sees Jest's fake timers. */
-function userOnFakeTimers() {
-  const advanceTimers = (ms: number) => vi.advanceTimersByTime(ms);
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-  vi.stubGlobal("jest", { advanceTimersByTime: advanceTimers });
-
-  return userEvent.setup({ advanceTimers });
-}
-
 function ProgramPage() {
   const page = examplePublishedPage({ now: WEDNESDAY_16_DECEMBER });
 
   return (
     <ProgramViewer
-      planPlacement="before-week"
-      planVoice="coach"
       reading={programReadingOf(page, "Europe/Bucharest")}
       selection={useUrlWeekSelection()}
       unwrittenDescription={() => "Not written yet."}
@@ -201,19 +192,4 @@ async function renderViewer(address: string) {
   await screen.findByRole("heading", { level: 2, name: /^Week \d+ of 11$/ });
 
   return pageRouter;
-}
-
-function weekSection(): HTMLElement {
-  return screen.getByRole("region", { name: /^Week \d+ of \d+$/ });
-}
-
-function timelineWeek(weekOfPlan: number): HTMLElement {
-  return within(screen.getByRole("toolbar", { name: "Plan weeks" })).getByRole(
-    "button",
-    { name: new RegExp(`Week ${weekOfPlan} of 11,`) },
-  );
-}
-
-function weekHeading(): HTMLElement {
-  return within(weekSection()).getByRole("heading", { level: 2 });
 }

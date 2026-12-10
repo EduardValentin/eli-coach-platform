@@ -11,6 +11,13 @@ import type { ProgramPageView } from "~/bounded-contexts/programs/training-progr
 import { examplePublishedPage } from "~test-support/published-program-page";
 
 import { CoachProgram } from "./coach-program";
+import {
+  spokenText,
+  timelineWeek,
+  viewerIsIn,
+  weekHeading,
+  weekSection,
+} from "~test-support/program-reader";
 
 const WEDNESDAY_16_DECEMBER = "2026-12-16T10:00:00.000Z";
 const MONDAY_21_DECEMBER = "2026-12-21T10:00:00.000Z";
@@ -483,6 +490,8 @@ describe("the week and day in the address", () => {
       "/?week=abc",
       "Week 2 of 11",
     ],
+    ["the current week for an empty week", "/?week=", "Week 2 of 11"],
+    ["the current week for a blank week", "/?week=%20", "Week 2 of 11"],
   ])("shows %s", async (_case, address, heading) => {
     // arrange, act
     await renderPage(
@@ -492,6 +501,21 @@ describe("the week and day in the address", () => {
 
     // assert
     expect(weekHeading()).toHaveTextContent(heading);
+  });
+
+  it("opens the current week on the asked day for an empty week beside a day", async () => {
+    // arrange, act
+    await renderPage(
+      examplePublishedPage({ now: WEDNESDAY_16_DECEMBER }),
+      "/?week=&day=mon",
+    );
+
+    // assert
+    expect(weekHeading()).toHaveTextContent("Week 2 of 11");
+    expect(openedDay()).toHaveAccessibleName("Full Body A");
+    expect(
+      within(openedDay()).getByText("Monday 14 December"),
+    ).toBeInTheDocument();
   });
 
   it.each([
@@ -579,6 +603,23 @@ describe("the plan's timeline", () => {
     expect(timelineWeek(2)).not.toHaveAttribute("aria-current");
   });
 
+  it("puts focus on the week heading when the week already shown is chosen again in the timeline", async () => {
+    // arrange
+    const user = userEvent.setup();
+    Element.prototype.scrollIntoView = vi.fn();
+    await renderPage(
+      examplePublishedPage({ now: WEDNESDAY_16_DECEMBER }),
+      "/?week=3",
+    );
+
+    // act
+    await user.click(timelineWeek(3));
+
+    // assert
+    expect(weekHeading()).toHaveTextContent("Week 3 of 11");
+    expect(weekHeading()).toHaveFocus();
+  });
+
   it("chooses a week by keyboard, moving with the arrow keys, Home and End", async () => {
     // arrange
     const user = userEvent.setup();
@@ -613,7 +654,7 @@ describe("the plan's timeline", () => {
     await user.hover(timelineWeek(2));
 
     // assert
-    expect(peeked.closest("[data-parity='plan-week-peek']")).toHaveTextContent(
+    expect(peeked.closest("[aria-hidden='true']")).toHaveTextContent(
       "Week 3 of 1118–24 Dec1Foundation, week 3 of 4Check-in form Mon 21 Dec",
     );
     expect(
@@ -672,32 +713,8 @@ describe("the page's outline", () => {
   });
 });
 
-function weekSection(): HTMLElement {
-  return screen.getByRole("region", { name: /^Week \d+ of \d+$/ });
-}
-
-function timelineWeek(weekOfPlan: number): HTMLElement {
-  return within(screen.getByRole("toolbar", { name: "Plan weeks" })).getByRole(
-    "button",
-    { name: new RegExp(`Week ${weekOfPlan} of 11,`) },
-  );
-}
-
-function weekHeading(): HTMLElement {
-  return within(weekSection()).getByRole("heading", { level: 2 });
-}
-
 function openedDay(): HTMLElement {
   return within(screen.getByRole("tabpanel")).getByRole("region");
-}
-
-function viewerIsIn(timeZone: string) {
-  const actual = new Intl.DateTimeFormat().resolvedOptions();
-
-  vi.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions").mockReturnValue({
-    ...actual,
-    timeZone,
-  });
 }
 
 async function renderPage(view: ProgramPageView, address = "/") {
@@ -711,14 +728,4 @@ async function renderPage(view: ProgramPageView, address = "/") {
   await screen.findByRole("heading", { level: 1, name: "Program" });
 
   return { router };
-}
-
-/** A heading's text as a screen reader reads it, without what is hidden from it. */
-function spokenText(element: Element): string {
-  const copy = element.cloneNode(true) as Element;
-  copy.querySelectorAll('[aria-hidden="true"]').forEach((hidden) => {
-    hidden.remove();
-  });
-
-  return copy.textContent ?? "";
 }

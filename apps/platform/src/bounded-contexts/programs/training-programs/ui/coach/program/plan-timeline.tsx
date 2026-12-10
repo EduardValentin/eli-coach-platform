@@ -1,5 +1,4 @@
 import { cn } from "~/shared/design-system/lib";
-import { useRef, useState, type KeyboardEvent } from "react";
 
 import {
   BLOCK_TYPE_LABELS,
@@ -7,16 +6,18 @@ import {
   type BlockType,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
-import { blockSpan } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/plan-weeks";
+import {
+  blockSpan,
+  weeksText,
+} from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/plan-weeks";
 import {
   BLOCK_SOFT,
+  NO_DATE,
   TimelineBlocks,
   useTimelineLayout,
-  weeksText,
+  useWeekToolbar,
   type TimelineLayout,
 } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/timeline-blocks";
-
-const NO_DATE = " ";
 
 const BLOCK_SWATCH: Record<BlockType, string> = {
   foundation: "bg-training-foundation",
@@ -101,18 +102,6 @@ function WeekCell({ week, tabStop, cellRef, onFocus, onOpen }: WeekCellProps) {
   );
 }
 
-function weekReachedByKey(
-  key: string,
-  week: number,
-  total: number,
-): number | null {
-  if (key === "ArrowRight") return Math.min(week + 1, total);
-  if (key === "ArrowLeft") return Math.max(week - 1, 1);
-  if (key === "Home") return 1;
-
-  return key === "End" ? total : null;
-}
-
 type PlanTimelineProps = {
   blocks: readonly Block[];
   onOpenBlock: (blockIndex: number) => void;
@@ -122,21 +111,11 @@ export function PlanTimeline({ blocks, onOpenBlock }: PlanTimelineProps) {
   const byBlock = timelineWeeks(blocks);
   const totalWeeks = byBlock.flat().length;
   const { ref, layout } = useTimelineLayout(totalWeeks);
-  const [tabWeek, setTabWeek] = useState(1);
-  const cells = useRef(new Map<number, HTMLButtonElement>());
-
-  function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    const week = Number((event.target as HTMLElement).dataset.week);
-    if (!week) return;
-    const next = weekReachedByKey(event.key, week, totalWeeks);
-    if (next === null) return;
-    event.preventDefault();
-    cells.current.get(next)?.focus();
-  }
+  const toolbar = useWeekToolbar<HTMLButtonElement>(totalWeeks, 1);
 
   return (
     <div className="grid gap-3" data-parity="plan-timeline" ref={ref}>
-      <div aria-label="Plan weeks" onKeyDown={onKeyDown} role="toolbar">
+      <div aria-label="Plan weeks" onKeyDown={toolbar.onKeyDown} role="toolbar">
         <TimelineBlocks
           blocks={blocks}
           byBlock={byBlock}
@@ -144,13 +123,10 @@ export function PlanTimeline({ blocks, onOpenBlock }: PlanTimelineProps) {
           layout={layout}
           renderWeek={(week) => (
             <WeekCell
-              cellRef={(element) => {
-                if (element) cells.current.set(week.weekOfPlan, element);
-                else cells.current.delete(week.weekOfPlan);
-              }}
-              onFocus={() => setTabWeek(week.weekOfPlan)}
+              cellRef={toolbar.cellRef(week.weekOfPlan)}
+              onFocus={() => toolbar.holdTabStop(week.weekOfPlan)}
               onOpen={() => onOpenBlock(week.blockIndex)}
-              tabStop={tabWeek === week.weekOfPlan}
+              tabStop={toolbar.isTabStop(week.weekOfPlan)}
               week={week}
             />
           )}

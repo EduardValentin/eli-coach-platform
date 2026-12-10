@@ -3,18 +3,15 @@ import { Dumbbell, Footprints, Moon, type LucideIcon } from "lucide-react";
 
 import { cn } from "~/shared/design-system/lib";
 
-import type { CalendarDay } from "~/bounded-contexts/programs/training-programs/public/program-editing";
+import {
+  weekdayAbbreviation,
+  type CalendarDay,
+} from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
 import { CHECK_IN_DAY_LABEL } from "./check-in-day-note";
 import { CheckInDot } from "./check-in-dot";
-import {
-  dayDateText,
-  dayLengthOf,
-  dayPlanName,
-  weekdayAbbreviation,
-  type DayPlan,
-  type WeekDay,
-} from "./week-view";
+import { type DayPlan, type WeekDay } from "./week-view";
+import { dayDateText, dayLengthOf, dayPlanName } from "./week-wording";
 
 type DayKind = DayPlan["kind"];
 
@@ -180,10 +177,9 @@ const DATE_INK: Record<DayKind, string> = {
 };
 
 const TODAY_DATE_INK: Record<DayKind, string> = {
-  session: "text-text-primary @3xl:text-text-primary",
-  cardio:
-    "text-text-primary @3xl:text-training-recovery-ink @3xl:group-data-[state=active]/day:text-text-primary",
-  rest: "text-text-primary @3xl:text-text-primary",
+  ...DATE_INK,
+  session: "text-text-primary",
+  rest: "text-text-primary",
 };
 
 function CheckInLabel() {

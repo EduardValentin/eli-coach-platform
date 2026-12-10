@@ -31,11 +31,18 @@ export type LibraryDrops = {
 };
 export type DraggedItem =
   | { kind: typeof LIBRARY_EXERCISE; item: LibraryItem }
-  | { kind: typeof PLAN_ROW; item: PlanRowItem };
+  | { kind: typeof PLAN_ROW; item: PlanRowItem }
+  | { kind: typeof CARDIO_SEGMENT; item: CardioSegmentItem };
+
+/** What a session, a warm-up or a cool-down can take: never a segment. */
+export type SessionDraggedItem = Exclude<
+  DraggedItem,
+  { kind: typeof CARDIO_SEGMENT }
+>;
 
 export type SessionDropRules = {
   sessionId: string;
-  onDrop: (dragged: DraggedItem) => void;
+  onDrop: (dragged: SessionDraggedItem) => void;
 };
 
 type DropState = {
@@ -44,14 +51,33 @@ type DropState = {
   itemType: string | symbol | null;
 };
 
-function draggedFrom(type: string | symbol | null, item: unknown): DraggedItem {
-  return type === PLAN_ROW
-    ? { kind: PLAN_ROW, item: item as PlanRowItem }
-    : { kind: LIBRARY_EXERCISE, item: item as LibraryItem };
+function draggedFrom(
+  type: string | symbol | null,
+  item: unknown,
+): DraggedItem | null {
+  switch (type) {
+    case LIBRARY_EXERCISE:
+      return { kind: LIBRARY_EXERCISE, item: item as LibraryItem };
+    case PLAN_ROW:
+      return { kind: PLAN_ROW, item: item as PlanRowItem };
+    case CARDIO_SEGMENT:
+      return { kind: CARDIO_SEGMENT, item: item as CardioSegmentItem };
+    default:
+      return null;
+  }
+}
+
+function sessionDraggedFrom(
+  type: string | symbol | null,
+  item: unknown,
+): SessionDraggedItem | null {
+  const dragged = draggedFrom(type, item);
+
+  return dragged === null || dragged.kind === CARDIO_SEGMENT ? null : dragged;
 }
 
 export function acceptsIntoSession(
-  dragged: DraggedItem,
+  dragged: SessionDraggedItem,
   sessionId: string,
 ): boolean {
   if (dragged.kind === PLAN_ROW) return dragged.item.sessionId === sessionId;
@@ -66,11 +92,15 @@ export function useSessionDrop(
   return useDrop<LibraryItem | PlanRowItem, void, DropState>(
     () => ({
       accept: [LIBRARY_EXERCISE, PLAN_ROW],
-      canDrop: (item, monitor) =>
-        accepts(draggedFrom(monitor.getItemType(), item), sessionId),
+      canDrop: (item, monitor) => {
+        const dragged = sessionDraggedFrom(monitor.getItemType(), item);
+
+        return dragged !== null && accepts(dragged, sessionId);
+      },
       drop: (item, monitor) => {
         if (monitor.didDrop()) return;
-        onDrop(draggedFrom(monitor.getItemType(), item));
+        const dragged = sessionDraggedFrom(monitor.getItemType(), item);
+        if (dragged !== null) onDrop(dragged);
       },
       collect: (monitor) => ({
         isOver: monitor.isOver({ shallow: true }),
@@ -221,42 +251,44 @@ export function useSegmentDrop({
     CardioSegmentItem | LibraryItem,
     void,
     SegmentDropState
-  >(
-    () => ({
-      accept: [CARDIO_SEGMENT, LIBRARY_EXERCISE],
-      canDrop: (item, monitor) => {
-        if (monitor.getItemType() !== CARDIO_SEGMENT) {
-          return acceptsExercise((item as LibraryItem).exercise);
-        }
-        const moving = item as CardioSegmentItem;
-
-        return (
-          moving.cardioId === segment.cardioId &&
-          moving.segmentId !== segment.segmentId
-        );
-      },
-      drop: (item, monitor) => {
-        if (monitor.didDrop()) return;
-        if (monitor.getItemType() === CARDIO_SEGMENT) {
-          onMoveHere((item as CardioSegmentItem).segmentId);
-        } else {
-          onExercise((item as LibraryItem).exercise);
-        }
-      },
-      collect: (monitor) => ({
-        isOver: monitor.isOver({ shallow: true }),
-        canDrop: monitor.canDrop(),
-        hold: monitor.getItemType() === CARDIO_SEGMENT ? "segment" : "exercise",
-      }),
+  >({
+    accept: [CARDIO_SEGMENT, LIBRARY_EXERCISE],
+    canDrop: (item, monitor) => {
+      const dragged = draggedFrom(monitor.getItemType(), item);
+      switch (dragged?.kind) {
+        case CARDIO_SEGMENT:
+          return (
+            dragged.item.cardioId === segment.cardioId &&
+            dragged.item.segmentId !== segment.segmentId
+          );
+        case LIBRARY_EXERCISE:
+          return acceptsExercise(dragged.item.exercise);
+        default:
+          return false;
+      }
+    },
+    drop: (item, monitor) => {
+      if (monitor.didDrop()) return;
+      const dragged = draggedFrom(monitor.getItemType(), item);
+      switch (dragged?.kind) {
+        case CARDIO_SEGMENT:
+          onMoveHere(dragged.item.segmentId);
+          break;
+        case LIBRARY_EXERCISE:
+          onExercise(dragged.item.exercise);
+          break;
+      }
+    },
+    collect: (monitor) => ({
+      isOver: monitor.isOver({ shallow: true }),
+      canDrop: monitor.canDrop(),
+      hold:
+        draggedFrom(monitor.getItemType(), monitor.getItem())?.kind ===
+        CARDIO_SEGMENT
+          ? "segment"
+          : "exercise",
     }),
-    [
-      segment.cardioId,
-      segment.segmentId,
-      acceptsExercise,
-      onMoveHere,
-      onExercise,
-    ],
-  );
+  });
 
   return {
     held: isOver && canDrop ? hold : null,
@@ -264,24 +296,22 @@ export function useSegmentDrop({
   };
 }
 
-type DraggedLabelItem = LibraryItem | PlanRowItem | CardioSegmentItem;
-
-function dragLabel(
-  type: string | symbol | null,
-  item: DraggedLabelItem,
-): string | null {
-  if (type === CARDIO_SEGMENT) return (item as CardioSegmentItem).label;
-  if (type !== LIBRARY_EXERCISE && type !== PLAN_ROW) return null;
+function dragLabel(type: string | symbol | null, item: unknown): string | null {
   const dragged = draggedFrom(type, item);
-
-  return dragged.kind === PLAN_ROW
-    ? dragged.item.label
-    : dragged.item.exercise.name;
+  switch (dragged?.kind) {
+    case LIBRARY_EXERCISE:
+      return dragged.item.exercise.name;
+    case PLAN_ROW:
+    case CARDIO_SEGMENT:
+      return dragged.item.label;
+    default:
+      return null;
+  }
 }
 
 export function SessionDragLayer() {
   const { item, type, offset } = useDragLayer((monitor) => ({
-    item: monitor.getItem() as DraggedLabelItem | null,
+    item: monitor.getItem() as unknown,
     type: monitor.getItemType(),
     offset: monitor.getSourceClientOffset(),
   }));

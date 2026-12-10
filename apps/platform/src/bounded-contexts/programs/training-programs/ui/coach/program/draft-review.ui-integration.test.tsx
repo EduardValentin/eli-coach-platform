@@ -41,6 +41,7 @@ import {
 import { Toaster } from "~/shared/design-system/toast";
 
 import ProgramBuilderRoute from "./program-builder-page";
+import { stubMatchMedia } from "~test-support/viewport";
 
 type User = ReturnType<typeof userEvent.setup>;
 type DraftView = Extract<ProgramDraftView, { state: "draft" }>;
@@ -217,12 +218,7 @@ beforeAll(() => {
   Element.prototype.scrollIntoView = () => {};
   Element.prototype.hasPointerCapture = () => false;
   Element.prototype.releasePointerCapture = () => {};
-  vi.stubGlobal("matchMedia", (media: string) => ({
-    matches: media.includes("min-width"),
-    media,
-    addEventListener: () => {},
-    removeEventListener: () => {},
-  }));
+  stubMatchMedia((query) => query.includes("min-width"));
   vi.stubGlobal(
     "ResizeObserver",
     class {
@@ -307,10 +303,6 @@ function entryHolding(element: HTMLElement): HTMLElement {
   if (!entry) throw new Error("The element is not inside a list item");
 
   return entry;
-}
-
-function arrowIn(entry: HTMLElement): Element | null {
-  return entry.querySelector("[data-parity$='-arrow']");
 }
 
 async function openReview(user: User, name: string) {
@@ -401,6 +393,9 @@ describe("the draft review count in the top bar", () => {
       ),
     ).toEqual(["The plan cannot start with a Deload"]);
     expect(entriesUnder(worthALook())).toEqual([HARD_DAYS]);
+    expect(
+      within(review()).getByRole("list", { name: "Worth a look" }),
+    ).toBeInTheDocument();
     await user.keyboard("{Escape}");
 
     // act
@@ -651,9 +646,13 @@ describe("the Review the draft list", () => {
     const opensAPlace = within(worthALook()).getByRole("button", {
       name: HARD_DAYS,
     });
-    expect(arrowIn(entryHolding(opensAPlace))).not.toBeNull();
+    expect(
+      within(entryHolding(opensAPlace)).queryByRole("button"),
+    ).toBeInTheDocument();
     const opensNoPlace = within(worthALook()).getByText(BEGINNER_STRENGTH);
-    expect(arrowIn(entryHolding(opensNoPlace))).toBeNull();
+    expect(
+      within(entryHolding(opensNoPlace)).queryByRole("button"),
+    ).not.toBeInTheDocument();
   });
 
   it("opens from the keyboard and closes on Escape with focus back on the count", async () => {

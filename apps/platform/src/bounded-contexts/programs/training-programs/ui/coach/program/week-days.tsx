@@ -24,6 +24,7 @@ import {
   BlockLoss,
   WEEKDAY_LABELS,
   WEEKDAYS,
+  weekdayAbbreviation,
   type Block,
   type ClientLevel,
   type DayChoice,
@@ -31,23 +32,24 @@ import {
   type Weekday,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
-import { blockEditing } from "./builder-editing";
 import {
   DayFace,
   dayCellVariants,
   KIND_ICON,
 } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/day-cell";
-import { useDestructiveConfirm } from "./destructive-confirm";
 import { useContainerWidthRem } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/use-container-width-rem";
 import {
-  dayLengthOf,
-  dayPlanName,
   planOn,
-  weekdayAbbreviation,
   type WeekDay,
   type WeekTiming,
 } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/week-view";
+import {
+  dayLengthOf,
+  dayPlanName,
+} from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/week-wording";
 import { WeekRailTabs } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/week-rail";
+import { blockEditing } from "./builder-editing";
+import { useDestructiveConfirm } from "./destructive-confirm";
 
 type WeekDaysProps = {
   block: Block;

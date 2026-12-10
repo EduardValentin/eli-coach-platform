@@ -1,5 +1,11 @@
 import { Pencil, Route } from "lucide-react";
-import { useState, type ComponentProps, type ReactNode } from "react";
+import {
+  useRef,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { flushSync } from "react-dom";
 
 import {
@@ -18,27 +24,25 @@ import type {
 import { DayPanel } from "./day-panel";
 import { ExerciseDetailProvider } from "./exercise-detail";
 import { NutritionLifestyle } from "./nutrition-lifestyle";
-import { ProgramPlanSummary, type PlanVoice } from "./program-plan-summary";
+import { ProgramPlanSummary } from "./program-plan-summary";
 import { planStatusText, type ProgramReading } from "./program-reading";
-import { programTextPlacement } from "./program-text-placement";
+import {
+  programTextPlacement,
+  type PlacedTexts,
+} from "./program-text-placement";
 import { WeekCard } from "./week-card";
 import { WeekNav } from "./week-nav";
 import { WeekRailTabs } from "./week-rail";
 import type { WeekSelection } from "./week-selection";
 import {
-  blockName,
   clampedWeekOfPlan,
   currentWeekOfPlan,
   defaultWeekday,
-  weekOfBlockText,
-  weekOfPlanText,
   weekViewAt,
   type WeekDay,
   type WeekView,
 } from "./week-view";
-
-/** Where the plan sits against the week; the client's page will place it after. */
-type PlanPlacement = "before-week";
+import { blockName, weekOfBlockText, weekOfPlanText } from "./week-wording";
 
 type ExerciseDetailFooter = ComponentProps<
   typeof ExerciseDetailProvider
@@ -49,22 +53,12 @@ export type UnwrittenBlock = { name: string; start: CalendarDay };
 type ProgramViewerProps = {
   reading: ProgramReading;
   selection: WeekSelection;
-  planPlacement: PlanPlacement;
-  planVoice: PlanVoice;
   exerciseDetailFooter?: ExerciseDetailFooter;
   unwrittenDescription: (block: UnwrittenBlock) => string;
   versions: ReactNode;
 };
 
 const WEEK_HEADING_ID = "program-week";
-
-/** Brings the week card into view and puts focus on its heading; call it once the chosen week has rendered, because a week of an unwritten block remounts the card. */
-function revealWeekHeading() {
-  const heading = document.getElementById(WEEK_HEADING_ID);
-  if (!heading) return;
-  heading.scrollIntoView();
-  heading.focus({ preventScroll: true });
-}
 
 /** A rest day shows nothing, so a requested rest day falls back to the default day too. */
 function shownDayOf(
@@ -92,16 +86,58 @@ function UnwrittenBlockPanel({ description }: { description: string }) {
   );
 }
 
+type ProgramWeekCardProps = {
+  week: WeekView;
+  texts: PlacedTexts;
+  currentWeek: number;
+  note: string | null;
+  rail: ReactNode;
+  headingRef: RefObject<HTMLHeadingElement | null>;
+  onChange: (weekOfPlan: number) => void;
+  onFocusHeading: () => void;
+};
+
+function ProgramWeekCard({
+  week,
+  texts,
+  currentWeek,
+  note,
+  rail,
+  headingRef,
+  onChange,
+  onFocusHeading,
+}: ProgramWeekCardProps) {
+  return (
+    <WeekCard
+      nav={
+        <WeekNav
+          currentWeekOfPlan={currentWeek}
+          headingId={WEEK_HEADING_ID}
+          note={note}
+          headingRef={headingRef}
+          onChange={onChange}
+          onFocusHeading={onFocusHeading}
+          texts={texts.blockAndSplit}
+          week={week}
+        />
+      }
+      rail={rail}
+      texts={texts.blockAndSplit}
+      week={week}
+    />
+  );
+}
+
 /** A published version read week by week; what differs between readers is passed in. */
 export function ProgramViewer({
   reading,
   selection,
-  planVoice,
   exerciseDetailFooter,
   unwrittenDescription,
   versions,
 }: ProgramViewerProps) {
   const [announcement, setAnnouncement] = useState("");
+  const headingRef = useRef<HTMLHeadingElement>(null);
   const week = weekViewAt(reading, clampedWeekOfPlan(reading, selection.week));
   const shownDay = shownDayOf(week, selection.day);
   const texts = programTextPlacement(reading, week.block);
@@ -118,28 +154,20 @@ export function ProgramViewer({
     );
   }
 
-  function showWeek(weekOfPlan: number) {
+  /** A week of an unwritten block remounts the card, so focus moves only once the chosen week has rendered. */
+  function commitWeekChange(weekOfPlan: number) {
     flushSync(() => changeWeek(weekOfPlan));
-    revealWeekHeading();
   }
 
-  const card = (rail: ReactNode) => (
-    <WeekCard
-      nav={
-        <WeekNav
-          currentWeekOfPlan={currentWeek}
-          headingId={WEEK_HEADING_ID}
-          note={planStatusText(reading)}
-          onChange={changeWeek}
-          texts={texts.blockAndSplit}
-          week={week}
-        />
-      }
-      rail={rail}
-      texts={texts.blockAndSplit}
-      week={week}
-    />
-  );
+  function focusWeekHeading() {
+    headingRef.current?.focus({ preventScroll: true });
+  }
+
+  function showWeek(weekOfPlan: number) {
+    commitWeekChange(weekOfPlan);
+    headingRef.current?.scrollIntoView();
+    focusWeekHeading();
+  }
 
   return (
     <ExerciseDetailProvider footer={exerciseDetailFooter}>
@@ -147,10 +175,11 @@ export function ProgramViewer({
         <SettingsSection headingId="program-plan" icon={Route} title="Plan">
           <SettingsBody>
             <ProgramPlanSummary
+              calendar={reading.calendar}
               lead={texts.plan}
               plan={reading.plan}
               shownWeek={week.weekOfPlan}
-              voice={planVoice}
+              today={reading.today}
               weekAction={{
                 kind: "select",
                 label: "Show in the week card",
@@ -171,14 +200,23 @@ export function ProgramViewer({
               value={shownDay.weekday}
               variant="rail"
             >
-              {card(
-                <WeekRailTabs
-                  days={week.days}
-                  label={`Days of ${weekOfPlanText(week).toLowerCase()}`}
-                  restDays="inert"
-                  wrap="narrow-rows"
-                />,
-              )}
+              <ProgramWeekCard
+                currentWeek={currentWeek}
+                note={planStatusText(reading)}
+                headingRef={headingRef}
+                onChange={commitWeekChange}
+                onFocusHeading={focusWeekHeading}
+                rail={
+                  <WeekRailTabs
+                    days={week.days}
+                    label={`Days of ${weekOfPlanText(week).toLowerCase()}`}
+                    restDays="inert"
+                    wrap="narrow-rows"
+                  />
+                }
+                texts={texts}
+                week={week}
+              />
               <TabsContent value={shownDay.weekday}>
                 <DayPanel
                   context={{ reading, week, texts }}
@@ -189,7 +227,16 @@ export function ProgramViewer({
             </Tabs>
           ) : (
             <>
-              {card(null)}
+              <ProgramWeekCard
+                currentWeek={currentWeek}
+                note={planStatusText(reading)}
+                headingRef={headingRef}
+                onChange={commitWeekChange}
+                onFocusHeading={focusWeekHeading}
+                rail={null}
+                texts={texts}
+                week={week}
+              />
               <UnwrittenBlockPanel
                 description={unwrittenDescription({
                   name: blockName(week.block),

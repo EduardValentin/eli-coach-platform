@@ -3,6 +3,8 @@ import { useId, type ReactNode } from "react";
 import type { LibraryExercise } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import { cn, EYEBROW_CLASS } from "~/shared/design-system/lib";
 
+import { DAY_GUTTER_CLASS } from "./day-layout";
+
 export type RoutineAmountText = { value: string; unit: string };
 
 /** `band` sets a read warm-up or cool-down apart on the subtle surface; `plain` is the builder's editable one. */
@@ -31,11 +33,12 @@ function RoutineSection({
   return (
     <section
       aria-labelledby={headingId}
-      className={cn({ "bg-surface-subtle": banded }) || undefined}
+      className={banded ? "bg-surface-subtle" : undefined}
     >
       <div
         className={cn("grid gap-1", {
-          "px-4 pt-3 @3xl:px-6 @3xl:pt-4": banded,
+          [DAY_GUTTER_CLASS]: banded,
+          "pt-3 @3xl:pt-4": banded,
         })}
       >
         <div className="flex min-h-8 items-center justify-between gap-4">
@@ -122,7 +125,8 @@ export function RoutineList({
     >
       <ul
         className={cn(
-          "divide-y divide-border-subtle px-4 pb-2 @3xl:px-6 @3xl:pb-3",
+          "divide-y divide-border-subtle pb-2 @3xl:pb-3",
+          DAY_GUTTER_CLASS,
           { "pt-3": panel !== undefined },
         )}
       >

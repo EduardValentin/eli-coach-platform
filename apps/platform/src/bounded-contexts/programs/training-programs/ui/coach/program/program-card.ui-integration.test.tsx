@@ -14,6 +14,7 @@ import {
 import type { ProgramCardView } from "~/bounded-contexts/programs/training-programs/public/program-card";
 
 import { ProgramCard } from "./program-card";
+import { viewerIsIn } from "~test-support/program-reader";
 
 const CLIENT_ID = "4f1f3a3e-6b0a-4f45-9a3c-1c3b2f0a5d11";
 
@@ -286,7 +287,7 @@ describe("the Program card once version 1 is published", () => {
 
   it("reads her plan, her next form day and the published version over the dated timeline", async () => {
     // arrange
-    coachIsIn("Europe/Bucharest");
+    viewerIsIn("Europe/Bucharest");
 
     // act
     await renderCard(PUBLISHED);
@@ -309,7 +310,7 @@ describe("the Program card once version 1 is published", () => {
 
   it("drops the next form day once her plan has ended", async () => {
     // arrange
-    coachIsIn("Europe/Bucharest");
+    viewerIsIn("Europe/Bucharest");
 
     // act
     await renderCard({
@@ -327,7 +328,7 @@ describe("the Program card once version 1 is published", () => {
 
   it("offers to view the program, on the program page, and to open each week of the timeline there", async () => {
     // arrange
-    coachIsIn("Europe/Bucharest");
+    viewerIsIn("Europe/Bucharest");
 
     // act
     await renderCard(PUBLISHED);
@@ -346,7 +347,7 @@ describe("the Program card once version 1 is published", () => {
 
   it("links each week of the timeline to the program page on that week", async () => {
     // arrange
-    coachIsIn("Europe/Bucharest");
+    viewerIsIn("Europe/Bucharest");
 
     // act
     await renderCard(PUBLISHED);
@@ -364,15 +365,6 @@ describe("the Program card once version 1 is published", () => {
     );
   });
 });
-
-function coachIsIn(timeZone: string) {
-  const actual = new Intl.DateTimeFormat().resolvedOptions();
-
-  vi.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions").mockReturnValue({
-    ...actual,
-    timeZone,
-  });
-}
 
 function programCard(): HTMLElement {
   return screen.getByRole("region", { name: "Program" });

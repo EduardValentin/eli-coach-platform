@@ -25,7 +25,7 @@ export async function clientLoader({
   params,
   serverLoader,
 }: ClientLoaderFunctionArgs) {
-  await draftSaveLanded(params.clientId ?? "");
+  if (params.clientId) await draftSaveLanded(params.clientId);
 
   return serverLoader<typeof loader>();
 }

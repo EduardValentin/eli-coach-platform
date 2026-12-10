@@ -60,6 +60,18 @@ describe("roundsItemAmount", () => {
     // assert
     expect(texts).toEqual(["30 s", "12 reps"]);
   });
+
+  it("reads one rep in the singular and no reps in the plural", () => {
+    // arrange
+    const one = { id: "i3", exerciseId: "x", reps: 1 };
+    const none = { id: "i4", exerciseId: "x" };
+
+    // act
+    const texts = [one, none].map(roundsItemAmount);
+
+    // assert
+    expect(texts).toEqual(["1 rep", "0 reps"]);
+  });
 });
 
 describe("counted", () => {

@@ -1,6 +1,5 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import type { MouseEvent } from "react";
-import { flushSync } from "react-dom";
+import type { MouseEvent, RefObject } from "react";
 
 import { cn, WIDGET_TITLE_CLASS } from "~/shared/design-system/lib";
 import { Badge, Button } from "~/shared/design-system/primitives";
@@ -15,8 +14,9 @@ import { dayRangeText } from "./calendar-days";
 import { InlineTextButton } from "./inline-text-button";
 import { TargetsSummary } from "./targets-summary";
 import { TextDisclosureTrigger } from "./text-disclosure";
-import type { TextPart } from "./text-parts";
-import { weekOfBlockText, weekOfPlanText, type WeekView } from "./week-view";
+import type { TextPart } from "./program-text";
+import { type WeekView } from "./week-view";
+import { weekOfBlockText, weekOfPlanText } from "./week-wording";
 
 export const WEEK_TEXTS = "block-and-split";
 
@@ -26,9 +26,11 @@ type WeekNavProps = {
   week: WeekView;
   currentWeekOfPlan: number;
   headingId: string;
+  headingRef: RefObject<HTMLHeadingElement | null>;
   note: string | null;
   texts: readonly TextPart[];
   onChange: (weekOfPlan: number) => void;
+  onFocusHeading: () => void;
 };
 
 function splitLabel(block: Block): string {
@@ -87,22 +89,24 @@ export function WeekNav({
   week,
   currentWeekOfPlan,
   headingId,
+  headingRef,
   note,
   texts,
   onChange,
+  onFocusHeading,
 }: WeekNavProps) {
   const awayFromCurrentWeek = week.weekOfPlan !== currentWeekOfPlan;
 
   function returnToCurrentWeek() {
-    flushSync(() => onChange(currentWeekOfPlan));
-    document.getElementById(headingId)?.focus({ preventScroll: true });
+    onChange(currentWeekOfPlan);
+    onFocusHeading();
   }
 
   function stepWeek(event: MouseEvent<HTMLButtonElement>, weekOfPlan: number) {
     const arrow = event.currentTarget;
-    flushSync(() => onChange(weekOfPlan));
+    onChange(weekOfPlan);
     if (arrow.isConnected && !arrow.disabled) return;
-    document.getElementById(headingId)?.focus({ preventScroll: true });
+    onFocusHeading();
   }
 
   return (
@@ -115,6 +119,7 @@ export function WeekNav({
               "scroll-mt-(--portal-top-bar-clearance) outline-none",
             )}
             id={headingId}
+            ref={headingRef}
             tabIndex={-1}
           >
             {weekOfPlanText(week)}

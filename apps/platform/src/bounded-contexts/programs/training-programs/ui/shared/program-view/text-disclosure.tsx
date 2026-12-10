@@ -10,8 +10,10 @@ import {
 
 import { cn } from "~/shared/design-system/lib";
 
+import { DAY_GUTTER_CLASS } from "./day-layout";
 import { InlineTextButton } from "./inline-text-button";
-import { TextParts, type HeadingLevel, type TextPart } from "./text-parts";
+import type { TextPart } from "./program-text";
+import { TextParts, type HeadingLevel } from "./text-parts";
 
 type GroupState = {
   isOpen: (value: string) => boolean;
@@ -122,7 +124,8 @@ export function DisclosurePanel({
       <section
         aria-labelledby={group.idOf(value, "trigger")}
         className={cn(
-          "border-y border-border-subtle p-4 @3xl:px-6 @3xl:py-5",
+          "border-y border-border-subtle py-4 @3xl:py-5",
+          DAY_GUTTER_CLASS,
           PANEL_SURFACE_CLASS[host],
         )}
         data-parity="text-panel"

@@ -416,6 +416,14 @@ describe('ProgramViewer week', () => {
         expect(weekHeading(1)).toHaveFocus();
         expect(screen.getByRole('button', { name: 'Previous week' })).toBeDisabled();
       });
+
+      it('opens the current week for an empty week', () => {
+        // arrange
+        renderViewerAtAddress(viewAt(addDays(TODAY, 7)), '/?week=');
+
+        // assert
+        expect(weekHeading(2)).toBeInTheDocument();
+      });
     });
   });
 

@@ -1,4 +1,5 @@
 import type { Exercise } from '../context/TrainingContext';
+import { counted } from '../utils/counted';
 import { newId, swappedWithNeighbour, type CardioIntensity, type CardioSegment, type CardioSession, type RoundsItem, type RoundsSegment, type SteadySegment } from './program';
 
 export type CardioPresetKind = 'liss' | 'moderate' | 'hiit' | 'finisher';
@@ -130,7 +131,7 @@ export function firstSegmentIndexOf(session: CardioSession): ReadonlyMap<string,
 }
 
 export function roundsItemAmount(item: RoundsItem): string {
-  return item.workSeconds === undefined ? `${item.reps ?? 0} reps` : `${item.workSeconds} s`;
+  return item.workSeconds === undefined ? counted(item.reps ?? 0, 'rep') : `${item.workSeconds} s`;
 }
 
 export function roundsText(segment: RoundsSegment, nameOf: (exerciseId: string) => string): string {

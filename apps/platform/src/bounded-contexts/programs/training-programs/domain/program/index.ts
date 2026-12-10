@@ -106,7 +106,7 @@ export {
   type BlockSetup,
   type ProposedBlock,
 } from "./program-suggestions";
-export { templateText, type TemplateKey } from "./program-templates";
+export { templateText } from "./program-templates";
 export { PublishRefusals, type PublishRefusal } from "./publish-refusals";
 export { PublishWarnings, type PublishWarning } from "./publish-warnings";
 export {

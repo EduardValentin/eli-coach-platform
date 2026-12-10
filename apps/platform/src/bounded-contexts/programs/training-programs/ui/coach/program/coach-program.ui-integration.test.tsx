@@ -15,6 +15,7 @@ import {
 } from "~test-support/published-program-page";
 
 import { CoachProgram } from "./coach-program";
+import { spokenText, viewerIsIn } from "~test-support/program-reader";
 
 const CLIENT_ID = "4f1f3a3e-6b0a-4f45-9a3c-1c3b2f0a5d11";
 
@@ -28,7 +29,7 @@ const JANE = {
 const PUBLISHED = examplePublishedPage();
 
 beforeEach(() => {
-  coachIsIn("Europe/Bucharest");
+  viewerIsIn("Europe/Bucharest");
 });
 
 afterEach(() => {
@@ -244,6 +245,52 @@ describe("nutrition and lifestyle", () => {
     ).toHaveAttribute("aria-expanded", "false");
   });
 
+  it("renders a repeated list line and a repeated term once per occurrence", async () => {
+    // arrange
+    const user = userEvent.setup();
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
+    await renderPage(
+      withTexts({
+        nutritionNotes: "— Eat protein\n— Eat protein",
+        lifestyleNotes: "**Sleep:** eight hours\n**Sleep:** no screens",
+      }),
+    );
+    const section = screen.getByRole("region", {
+      name: "Nutrition and lifestyle",
+    });
+
+    // act
+    await user.click(
+      within(section).getByRole("button", { name: "Nutrition" }),
+    );
+
+    // assert
+    expect(
+      within(section)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual(["Eat protein", "Eat protein"]);
+
+    // act
+    await user.click(
+      within(section).getByRole("button", { name: "Lifestyle" }),
+    );
+
+    // assert
+    expect(
+      within(section)
+        .getAllByRole("term")
+        .map((term) => term.textContent),
+    ).toEqual(["Sleep:", "Sleep:"]);
+    expect(
+      consoleError.mock.calls.filter((call) =>
+        String(call[0]).includes("same key"),
+      ),
+    ).toEqual([]);
+  });
+
   it("shows no such section when neither is written", async () => {
     // arrange, act
     await renderPage(PUBLISHED);
@@ -331,15 +378,6 @@ function sectionNames(): string[] {
     .map((id) => document.getElementById(id)?.textContent ?? "");
 }
 
-function coachIsIn(timeZone: string) {
-  const actual = new Intl.DateTimeFormat().resolvedOptions();
-
-  vi.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions").mockReturnValue({
-    ...actual,
-    timeZone,
-  });
-}
-
 async function renderPage(view: ProgramPageView) {
   const router = createMemoryRouter(
     [{ Component: () => <CoachProgram view={view} />, path: "/" }],
@@ -348,14 +386,4 @@ async function renderPage(view: ProgramPageView) {
 
   render(<RouterProvider router={router} />);
   await screen.findByRole("heading", { level: 1, name: "Program" });
-}
-
-/** A heading's text as a screen reader reads it, without what is hidden from it. */
-function spokenText(element: Element): string {
-  const copy = element.cloneNode(true) as Element;
-  copy.querySelectorAll('[aria-hidden="true"]').forEach((hidden) => {
-    hidden.remove();
-  });
-
-  return copy.textContent ?? "";
 }

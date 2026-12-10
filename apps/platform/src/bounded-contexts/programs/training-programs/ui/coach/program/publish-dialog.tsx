@@ -23,12 +23,7 @@ import {
 import { useNavigate } from "react-router";
 
 import { programPublicationPath } from "~/bounded-contexts/programs/training-programs/public/paths";
-import type { ProgramDraftView } from "~/bounded-contexts/programs/training-programs/public/program-draft";
-import type {
-  Block,
-  PublishRefusal,
-  PublishWarning,
-} from "~/bounded-contexts/programs/training-programs/public/program-editing";
+import type { Block } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import {
   publishAnswerReaders,
   type ProgramPublicationRefusal,
@@ -36,27 +31,26 @@ import {
 } from "~/bounded-contexts/programs/training-programs/public/program-publication";
 
 import { calendarDayOf } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/calendar-days";
-import { DraftFindings, type FindingTarget } from "./draft-findings";
-import type { ListedRefusal } from "./publish-refusal-list";
+import {
+  DraftFindings,
+  type FindingTarget,
+  type ListedFindings,
+} from "./draft-findings";
+import type { ClientGender, ListedRefusal } from "./publish-refusal-list";
 import type { DraftSaving } from "./use-autosaved-draft";
 
 type DraftToPublish = {
   clientId: string;
-  gender: ProgramDraftView["client"]["gender"];
+  gender: ClientGender;
   versionNumber: number;
   blocks: readonly Block[];
-};
-
-type DraftFindingsToList = {
-  refusals: readonly PublishRefusal[];
-  warnings: readonly PublishWarning[];
 };
 
 type PublishDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   draft: DraftToPublish;
-  findings: DraftFindingsToList;
+  findings: ListedFindings;
   saving: DraftSaving;
   onOpenFinding: (target: FindingTarget) => void;
   returnFocusTo: RefObject<HTMLElement | null>;
@@ -123,17 +117,16 @@ function NotSavedAlert({
   );
 }
 
-type PublishFormProps = Pick<
-  PublishDialogProps,
-  "onOpenChange" | "draft" | "saving" | "onOpenFinding"
-> & {
-  attempt: Attempt;
-  refusals: readonly ListedRefusal[];
-  warnings: readonly PublishWarning[];
-  publishing: boolean;
-  onPublish: () => void;
-  keepEditing: RefObject<HTMLButtonElement | null>;
-};
+type PublishFormProps = ListedFindings &
+  Pick<
+    PublishDialogProps,
+    "onOpenChange" | "draft" | "saving" | "onOpenFinding"
+  > & {
+    attempt: Attempt;
+    publishing: boolean;
+    onPublish: () => void;
+    keepEditing: RefObject<HTMLButtonElement | null>;
+  };
 
 function publishLabel({
   refusals,
