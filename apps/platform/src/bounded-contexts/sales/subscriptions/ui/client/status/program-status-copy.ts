@@ -4,7 +4,13 @@ import type {
 } from "~/bounded-contexts/sales/subscriptions/public/program-status";
 
 const ONBOARDING_EYEBROW = "Your onboarding";
-const PROGRAM_EYEBROW = "Your program";
+export const PROGRAM_EYEBROW = "Your program";
+
+export const PROGRAM_READY_LABEL = "Your program is ready";
+
+export const PROGRAM_READY_LINE = "Head to your plan whenever you're ready.";
+
+export const SEE_MY_PROGRAM_LABEL = "See my program";
 
 const EYEBROWS: Readonly<Record<ProgramStatusKind, string>> = {
   submitted: ONBOARDING_EYEBROW,
