@@ -1,4 +1,5 @@
 import type {
+  AnnounceProgramPublicationUseCase,
   DiscardProgramDraftResult,
   DiscardProgramDraftUseCase,
   DraftSummary,
@@ -1100,11 +1101,24 @@ describe("CoachProgramController saveDraft", () => {
   });
 });
 
+const PUBLISHED: PublishProgramResult = {
+  status: "published",
+  publication: {
+    programId: "program-1",
+    versionNumber: 2,
+    publishedAt: new Date("2026-12-04T12:00:00.000Z"),
+  },
+};
+
 describe("CoachProgramController publish", () => {
   it("publishes her draft for the signed-in coach inside one unit of work and answers the program page to open", async () => {
     // arrange
-    const { coachProgramController, publishProgram, unitOfWork } =
-      createController({ publish: { status: "published" } });
+    const {
+      coachProgramController,
+      publishProgram,
+      unitOfWork,
+      announceProgramPublication,
+    } = createController();
 
     // act
     const response = await coachProgramController.publish(
@@ -1125,6 +1139,57 @@ describe("CoachProgramController publish", () => {
       expectedUpdatedAt: SAVED_AT,
       timeZone: "Europe/Bucharest",
     });
+    expect(announceProgramPublication).toHaveBeenCalledOnce();
+    expect(announceProgramPublication).toHaveBeenCalledWith({
+      clientId: CLIENT_ID,
+      programId: "program-1",
+      versionNumber: 2,
+      publishedAt: new Date("2026-12-04T12:00:00.000Z"),
+    });
+  });
+
+  it("announces only once the unit of work has resolved with the publication", async () => {
+    // arrange
+    const { coachProgramController, unitOfWork, announceProgramPublication } =
+      createController();
+    unitOfWork.mockImplementation(async (work) => {
+      const result = await work();
+
+      expect(announceProgramPublication).not.toHaveBeenCalled();
+
+      return result;
+    });
+
+    // act
+    await coachProgramController.publish(
+      publishArgs(PUBLISH_REQUEST),
+      CLIENT_ID,
+    );
+
+    // assert
+    expect(announceProgramPublication).toHaveBeenCalledOnce();
+  });
+
+  it.each<PublishProgramResult>([
+    { status: "refused", refusals: [{ code: "coaching-ended" }] },
+    { status: "not-a-draft" },
+    { status: "no-program" },
+    { status: "changed-elsewhere" },
+    { status: "unknown-client" },
+    { status: "invalid-time-zone" },
+  ])("announces nothing for a publish answered $status", async (publish) => {
+    // arrange
+    const { coachProgramController, announceProgramPublication } =
+      createController({ publish });
+
+    // act
+    await coachProgramController.publish(
+      publishArgs(PUBLISH_REQUEST),
+      CLIENT_ID,
+    );
+
+    // assert
+    expect(announceProgramPublication).not.toHaveBeenCalled();
   });
 
   it("answers a refused publish with every refusal, naming the block or when publishing opens", async () => {
@@ -1387,12 +1452,13 @@ function createController(
     );
   const publishProgram = vi
     .fn()
-    .mockResolvedValue(options.publish ?? { status: "published" });
+    .mockResolvedValue(options.publish ?? PUBLISHED);
   const discardProgramDraft = vi
     .fn()
     .mockResolvedValue(options.discard ?? { status: "discarded" });
   const unitOfWork = vi.fn((work: () => Promise<unknown>) => work());
   const programStartFailed = vi.fn();
+  const announceProgramPublication = vi.fn().mockResolvedValue(undefined);
   const coachProgramController = new CoachProgramController({
     readProgramCardUseCase: {
       execute: readProgramCard,
@@ -1418,8 +1484,15 @@ function createController(
     discardProgramDraftUseCase: {
       execute: discardProgramDraft,
     } as unknown as DiscardProgramDraftUseCase,
+    announceProgramPublicationUseCase: {
+      execute: announceProgramPublication,
+    } as unknown as AnnounceProgramPublicationUseCase,
     unitOfWork: unitOfWork as UnitOfWork,
-    programIncidentsPort: { programStartFailed },
+    programIncidentsPort: {
+      programStartFailed,
+      programPublicationEmailFailed: vi.fn(),
+      programPublicationBellFailed: vi.fn(),
+    },
   });
 
   return {
@@ -1434,6 +1507,7 @@ function createController(
     discardProgramDraft,
     unitOfWork,
     programStartFailed,
+    announceProgramPublication,
   };
 }
 

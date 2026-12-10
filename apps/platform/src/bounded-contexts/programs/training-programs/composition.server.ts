@@ -1,6 +1,7 @@
 import type { DatabaseClient } from "~/shared/database";
 import { createUnitOfWork } from "~/shared/database/index.server";
 import {
+  AnnounceProgramPublicationUseCase,
   DiscardProgramDraftUseCase,
   OpenOwnExerciseVideoUseCase,
   PublishProgramUseCase,
@@ -16,17 +17,22 @@ import type { ClockPort } from "~/bounded-contexts/programs/training-programs/do
 import type { ExerciseUsageFacade } from "~/bounded-contexts/programs/exercise-library/public/exercise-usage-facade";
 import type { ExerciseVideosFacade } from "~/bounded-contexts/programs/exercise-library/public/exercise-videos-facade";
 import type { LibraryExercisesFacade } from "~/bounded-contexts/programs/exercise-library/public/library-exercises-facade";
+import type { ClientBellFacade } from "~/bounded-contexts/clients/public/client-bell-facade";
 import type { CheckInWeekdayFacade } from "~/bounded-contexts/clients/public/check-in-weekday-facade";
 import type { ClientCoachingFacade } from "~/bounded-contexts/clients/public/client-coaching-facade";
 import type { ClientLookupFacade } from "~/bounded-contexts/clients/public/client-lookup-facade";
 import type { CoachingEndedFacade } from "~/bounded-contexts/sales/public/coaching-ended-facade";
 import type { ProgramWorkStartFacade } from "~/bounded-contexts/sales/public/program-work-start-facade";
+import type { ProductEmailPort } from "~/shared/email/index.server";
 import type { LoggerPort } from "~/shared/logging/logger-port.server";
 
 import { OwnProgramController } from "~/bounded-contexts/programs/training-programs/adapters/inbound/http/client/own-program-controller.server";
 import { CoachProgramController } from "~/bounded-contexts/programs/training-programs/adapters/inbound/http/coach/coach-program-controller.server";
 import type { TrainingProgramsFeature } from "~/bounded-contexts/programs/training-programs/adapters/inbound/http/context.server";
 import { ClientsCheckInWeekdayAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/clients/clients-check-in-weekday-adapter.server";
+import { ClientsClientContactAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/clients/clients-client-contact-adapter.server";
+import { ClientsProgramBellAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/clients/clients-program-bell-adapter.server";
+import { EmailProgramNotificationsAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/email/email-program-notifications-adapter.server";
 import { ClientsClientCoachingAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/clients/clients-client-coaching-adapter.server";
 import { ClientsOwnClientAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/clients/clients-own-client-adapter.server";
 import { ClientsClientIdentityAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/clients/clients-client-identity-adapter.server";
@@ -46,12 +52,17 @@ type TrainingProgramsFeatureHandles = {
   exerciseVideosFacade: ExerciseVideosFacade;
   checkInWeekdayFacade: CheckInWeekdayFacade;
   clientCoachingFacade: ClientCoachingFacade;
+  clientBellFacade: ClientBellFacade;
   clientLookupFacade: Pick<ClientLookupFacade, "identityOf" | "reachOfSubject">;
   clockPort: ClockPort;
   coachingEndedFacade: CoachingEndedFacade;
   programWorkStartFacade: ProgramWorkStartFacade;
   database: DatabaseClient;
   loggerPort: LoggerPort;
+  productEmailPort: ProductEmailPort;
+  publicAppUrl: string;
+  appBasePath: string;
+  contactEmail: string;
 };
 
 export function composeTrainingProgramsFeature(
@@ -89,6 +100,8 @@ export function composeTrainingProgramsFeature(
     ),
     clockPort: handles.clockPort,
   };
+
+  const programIncidentsPort = new ProgramIncidentsAdapter(handles.loggerPort);
 
   const ownClientPort = new ClientsOwnClientAdapter(handles.clientLookupFacade);
 
@@ -147,8 +160,25 @@ export function composeTrainingProgramsFeature(
         ...programReads,
         exerciseUsagePort: exerciseLibrary.exerciseUsagePort,
       }),
+      announceProgramPublicationUseCase: new AnnounceProgramPublicationUseCase({
+        clientContactPort: new ClientsClientContactAdapter(
+          handles.clientLookupFacade,
+        ),
+        programNotificationsPort: new EmailProgramNotificationsAdapter(
+          handles.productEmailPort,
+          {
+            appBasePath: handles.appBasePath,
+            contactEmail: handles.contactEmail,
+            publicAppUrl: handles.publicAppUrl,
+          },
+        ),
+        programBellPort: new ClientsProgramBellAdapter(
+          handles.clientBellFacade,
+        ),
+        programIncidentsPort,
+      }),
       unitOfWork: createUnitOfWork(handles.database),
-      programIncidentsPort: new ProgramIncidentsAdapter(handles.loggerPort),
+      programIncidentsPort,
     }),
   };
 }

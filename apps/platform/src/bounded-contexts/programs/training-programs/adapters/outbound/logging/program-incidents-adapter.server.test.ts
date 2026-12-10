@@ -38,4 +38,45 @@ describe("ProgramIncidentsAdapter", () => {
       },
     );
   });
+
+  it.each([
+    ["programPublicationEmailFailed", "program_publication_email_failure"],
+    ["programPublicationBellFailed", "program_publication_bell_failure"],
+  ] as const)(
+    "logs %s by the three ids and the class and code of its cause, never the client's contact",
+    (incident, errorCategory) => {
+      // arrange
+      const consoleError = vi
+        .spyOn(console, "error")
+        .mockImplementation(() => undefined);
+      const programIncidentsAdapter = new ProgramIncidentsAdapter(
+        new ConsoleLoggerAdapter(),
+      );
+      const cause = Object.assign(new Error("ana@example.com, Ana"), {
+        code: "ECONNREFUSED",
+      });
+
+      // act
+      programIncidentsAdapter[incident]({
+        clientId: "client-1",
+        programId: "program-1",
+        versionNumber: 2,
+        cause,
+      });
+
+      // assert
+      expect(consoleError).toHaveBeenCalledOnce();
+      expect(consoleError.mock.calls[0][1]).toEqual({
+        clientId: "client-1",
+        programId: "program-1",
+        versionNumber: 2,
+        errorCategory,
+        errorClass: "Error",
+        errorCode: "ECONNREFUSED",
+      });
+      expect(JSON.stringify(consoleError.mock.calls)).not.toContain(
+        "ana@example.com",
+      );
+    },
+  );
 });

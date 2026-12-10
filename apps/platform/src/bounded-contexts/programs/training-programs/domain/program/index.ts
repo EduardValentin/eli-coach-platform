@@ -8,6 +8,7 @@ export { CardioEditing } from "./cardio-editing";
 export { CardioEffort } from "./cardio-effort";
 export { CardioPresets, type CardioPresetKind } from "./cardio-presets";
 export { CardioTiming } from "./cardio-timing";
+export { AnnounceProgramPublicationUseCase } from "./announce-program-publication-use-case";
 export { type CheckInWeekdayPort } from "./check-in-weekday-port";
 export { CoolDownEditing } from "./cool-down-editing";
 export {
@@ -26,6 +27,7 @@ export {
   type ClientIdentity,
   type ClientIdentityPort,
 } from "./client-identity-port";
+export { type ClientContactPort } from "./client-contact-port";
 export { type CoachingEndedPort } from "./coaching-ended-port";
 export {
   type ExerciseUsagePort,

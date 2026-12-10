@@ -18,6 +18,7 @@ import {
   ExerciseLibraryJourney,
   type ExerciseFields,
 } from "~integration-test-config/exercise-library-journey";
+import { NotificationsJourney } from "~integration-test-config/notifications-journey";
 import {
   CLIENT_SESSION,
   COACH_SESSION,
@@ -50,6 +51,10 @@ import {
   type DraftRow,
   type ProgramSetupRequest,
 } from "~integration-test-config/training-programs-journey";
+import {
+  resendFailsWithoutVerdict,
+  resendRejects,
+} from "~integration-test-config/wire-mock/expectations/resend-emails";
 import { toUnixSeconds } from "~integration-test-config/wire-mock/expectations/stripe-api";
 
 const suite = new ApiIntegrationTestSuite();
@@ -60,6 +65,7 @@ const lifecycle = new SubscriptionLifecycleJourney(rig);
 const clients = new ClientsJourney(rig);
 const library = new ExerciseLibraryJourney(rig);
 const programs = new TrainingProgramsJourney(rig, onboarding);
+const notifications = new NotificationsJourney(rig);
 
 const ANA_CLIENT: AccountSession = {
   sessionId: "sess_publishing_client",
@@ -74,6 +80,12 @@ const WAITING_PURCHASE: Purchase = {
 const UNKNOWN_CLIENT_ID = "0b8d2f7e-2f55-4d3e-9d7c-7d7a3f1c2b10";
 
 const LONDON = "Europe/London";
+
+const READY_SUBJECT = "Your program is ready";
+
+const PROGRAM_PUBLISHED = "program.published";
+
+const PROGRAM_PAGE_URL = "https://localhost:3000/client/program";
 
 const BUCHAREST = "Europe/Bucharest";
 
@@ -563,11 +575,31 @@ describe("publishing version 1 of a client's program, and discarding its draft",
       ]);
     });
 
-    it("sends no email, writes no notification and leaves her client status and subscription as they were", async () => {
+    it("emails her once and puts one item in her bell when version 1 is published", async () => {
       // arrange
       const clientId = await clientWithFilledDraft();
-      const emailsBefore = await suite.sentEmails();
-      const notificationsBefore = await notificationCount();
+
+      // act
+      const response = await publishStoredDraft(clientId);
+
+      // assert
+      expect(response.status).toBe(200);
+      const emails = await readyEmails();
+      expect(emails).toHaveLength(1);
+      expect(emails[0].to).toBe(ANA.email);
+      expect(emails[0].html).toContain(PROGRAM_PAGE_URL);
+      expect(await notifications.entriesOf(ANA_CLIENT)).toEqual([
+        expect.objectContaining({
+          kind: PROGRAM_PUBLISHED,
+          facts: { publication: "first" },
+          unread: true,
+        }),
+      ]);
+    });
+
+    it("leaves her client status and subscription as they were", async () => {
+      // arrange
+      const clientId = await clientWithFilledDraft();
       const standingBefore = await clients.standingOf(ANA.email);
       const subscriptionBefore = await lifecycle.subscriptionRow();
 
@@ -576,10 +608,147 @@ describe("publishing version 1 of a client's program, and discarding its draft",
 
       // assert
       expect(response.status).toBe(200);
-      expect(await suite.sentEmails()).toHaveLength(emailsBefore.length);
-      expect(await notificationCount()).toBe(notificationsBefore);
       expect(await clients.standingOf(ANA.email)).toEqual(standingBefore);
       expect(await lifecycle.subscriptionRow()).toEqual(subscriptionBefore);
+    });
+
+    it("writes in English for a program in Romanian and says nothing of its content", async () => {
+      // arrange
+      const squat = await library.createAccepted(COACH_SESSION, BACK_SQUAT);
+      const clientId = await clientWithDraft(
+        filledPlan(squat.id),
+        FIRST_PURCHASE,
+        { ...PREFILLED_BEGINNER_SETUP, language: "ro" },
+      );
+
+      // act
+      await publishStoredDraft(clientId);
+
+      // assert
+      const [email] = await readyEmails();
+      expect(email.html).toContain('lang="en"');
+      expect(email.html).not.toContain("Back squat");
+      expect(email.html).not.toContain("Foundation");
+      expect(email.html).not.toContain("Version 1");
+    });
+
+    it("puts nothing in the coach's bell or in another client's", async () => {
+      // arrange
+      const clientId = await clientWithFilledDraft();
+
+      // act
+      await publishStoredDraft(clientId);
+
+      // assert
+      expect(
+        await notifications.entriesOf(COACH_SESSION, PROGRAM_PUBLISHED),
+      ).toEqual([]);
+      expect(await programPublishedItemCount()).toBe(1);
+    });
+
+    it.each([
+      [
+        "a refused publish",
+        async () => {
+          const clientId = await clientWithDraft(plan());
+
+          return publishStoredDraft(clientId);
+        },
+      ],
+      [
+        "a publish with no draft",
+        async () => {
+          const clientId = await programs.approvedClient(ANA_CLIENT);
+
+          return programs.publish(COACH_SESSION, clientId, {
+            updatedAt: rig.now().toISOString(),
+            timeZone: LONDON,
+          });
+        },
+      ],
+      [
+        "a publish over a draft changed elsewhere",
+        async () => {
+          const squat = await library.createAccepted(COACH_SESSION, BACK_SQUAT);
+          const clientId = await clientWithDraft(filledPlan(squat.id));
+          const olderCopy = await storedDraftOf(clientId);
+          await holdClockAfter(olderCopy.updatedAt);
+          await programs.saveOverStoredDraft(clientId, filledPlan(squat.id));
+
+          return programs.publish(COACH_SESSION, clientId, {
+            updatedAt: olderCopy.updatedAt.toISOString(),
+            timeZone: LONDON,
+          });
+        },
+      ],
+    ])("sends and records nothing for %s", async (_name, publishing) => {
+      // act
+      const response = await publishing();
+
+      // assert
+      expect(response.status).not.toBe(200);
+      expect(await readyEmails()).toEqual([]);
+      expect(await programPublishedItemCount()).toBe(0);
+    });
+
+    it("tells her once when the coach submits the same publication twice", async () => {
+      // arrange
+      const clientId = await clientWithFilledDraft();
+      const draft = await storedDraftOf(clientId);
+      const request = {
+        updatedAt: draft.updatedAt.toISOString(),
+        timeZone: LONDON,
+      };
+      await expectStatus(
+        programs.publish(COACH_SESSION, clientId, request),
+        200,
+      );
+
+      // act
+      const second = await programs.publish(COACH_SESSION, clientId, request);
+
+      // assert
+      expect(second.status).toBe(409);
+      expect(await readyEmails()).toHaveLength(1);
+      expect(await programPublishedItemCount()).toBe(1);
+    });
+
+    it("publishes and records the bell item when the email provider rejects the email", async () => {
+      // arrange
+      const clientId = await clientWithFilledDraft();
+      const [program] = await programs.programRowsOf(clientId);
+      await suite.wireMock.stub(
+        resendRejects(`program-publication:${program.id}:1`),
+      );
+
+      // act
+      const response = await publishStoredDraft(clientId);
+
+      // assert
+      expect(response.status).toBe(200);
+      expect(await programs.publicationRowsOf(clientId)).toEqual([
+        expect.objectContaining({ number: 1, status: "published" }),
+      ]);
+      expect(await programPublishedItemCount()).toBe(1);
+    });
+
+    it("publishes and records the bell item when the email provider gives no verdict", async () => {
+      // arrange
+      const clientId = await clientWithFilledDraft();
+      const [program] = await programs.programRowsOf(clientId);
+      await suite.wireMock.stub(
+        resendFailsWithoutVerdict(`program-publication:${program.id}:1`),
+      );
+
+      // act
+      const response = await publishStoredDraft(clientId);
+
+      // assert
+      expect(response.status).toBe(200);
+      expect(await programs.publicationRowsOf(clientId)).toEqual([
+        expect.objectContaining({ number: 1, status: "published" }),
+      ]);
+      expect(await programPublishedItemCount()).toBe(1);
     });
 
     it("answers a bad request for a time zone the runtime does not know and for a body it cannot read, publishing nothing", async () => {
@@ -747,13 +916,14 @@ describe("publishing version 1 of a client's program, and discarding its draft",
 async function clientWithDraft(
   content: unknown,
   purchase: Purchase = FIRST_PURCHASE,
+  setup: ProgramSetupRequest = PREFILLED_BEGINNER_SETUP,
 ): Promise<string> {
   const clientId = await programs.approvedClient(
     ANA_CLIENT,
     regularSubmission(),
     { visitor: ANA, purchase },
   );
-  await programs.start(clientId, PREFILLED_BEGINNER_SETUP);
+  await programs.start(clientId, setup);
   await programs.saveOverStoredDraft(clientId, content);
 
   return clientId;
@@ -828,11 +998,17 @@ async function expectStatus(
   }
 }
 
-function notificationCount(): Promise<number> {
+async function readyEmails() {
+  const emails = await suite.sentEmails();
+
+  return emails.filter((email) => email.subject === READY_SUBJECT);
+}
+
+function programPublishedItemCount(): Promise<number> {
   return suite.postgres.countRows({
     tableName: "app.notifications",
-    values: [],
-    whereClause: "true",
+    values: [PROGRAM_PUBLISHED],
+    whereClause: "kind = $1",
   });
 }
 

@@ -251,6 +251,14 @@ function createHandles() {
     clockPort: { now: () => new Date("2026-11-20T09:00:00.000Z") },
     database: createDatabaseWithoutProgramsThatRefusesWrites(),
     loggerPort: { error: vi.fn(), warn: vi.fn(), info: vi.fn() },
+    clientBellFacade: { record: vi.fn().mockResolvedValue(undefined) },
+    productEmailPort: {
+      provider: "resend" as const,
+      send: vi.fn().mockResolvedValue({ kind: "sent" }),
+    },
+    publicAppUrl: "https://evoa.fit",
+    appBasePath: "",
+    contactEmail: "hello@evoa.fit",
   };
 }
 
