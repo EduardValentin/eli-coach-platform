@@ -41,9 +41,12 @@ export type ProgramsComposition = {
 };
 
 export function composePrograms(handles: ProgramsHandles): ProgramsComposition {
+  const exerciseVideoFiles = composeExerciseVideoFiles(
+    handles.exerciseVideosConfig,
+  );
   const exerciseLibrary = composeExerciseLibraryFeature({
     ...handles,
-    ...composeExerciseVideoFiles(handles.exerciseVideosConfig),
+    ...exerciseVideoFiles,
   });
   const nutritionLibrary = composeNutritionLibraryFeature({
     ...handles,
@@ -51,7 +54,10 @@ export function composePrograms(handles: ProgramsHandles): ProgramsComposition {
   });
   const trainingPrograms = composeTrainingProgramsFeature({
     ...handles,
-    ...composeExerciseLibraryFacades({ database: handles.database }).handles,
+    ...composeExerciseLibraryFacades({
+      database: handles.database,
+      ...exerciseVideoFiles,
+    }).handles,
   });
 
   return {

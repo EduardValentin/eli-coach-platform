@@ -17,6 +17,14 @@ class LibraryExercisesFacadeDouble implements LibraryExercisesFacade {
   ): Promise<LibraryExerciseView[]> {
     return this.exercisesByCoach[coachAccountId] ?? [];
   }
+
+  async listExercisesByIds(
+    exerciseIds: readonly string[],
+  ): Promise<LibraryExerciseView[]> {
+    return Object.values(this.exercisesByCoach)
+      .flat()
+      .filter((exercise) => exerciseIds.includes(exercise.exerciseId));
+  }
 }
 
 const GOBLET_SQUAT: LibraryExerciseView = {
@@ -33,6 +41,7 @@ const GOBLET_SQUAT: LibraryExerciseView = {
   role: "main-compound",
   tags: ["Strength", "Hypertrophy"],
   cues: "Elbows inside the knees.",
+  videoId: "video-1",
   videoPath: "/coach/exercises/exercise-1/videos/video-1",
   archived: false,
 };
@@ -51,6 +60,7 @@ const ROWING_MACHINE: LibraryExerciseView = {
   role: null,
   tags: [],
   cues: "",
+  videoId: null,
   videoPath: null,
   archived: true,
 };

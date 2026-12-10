@@ -162,6 +162,7 @@ function createHandles() {
   return {
     libraryExercisesFacade: {
       listLibraryExercises: vi.fn().mockResolvedValue([]),
+      listExercisesByIds: vi.fn().mockResolvedValue([]),
     },
     exerciseUsageFacade: {
       recordVersionUsage: vi.fn().mockResolvedValue({ status: "recorded" }),

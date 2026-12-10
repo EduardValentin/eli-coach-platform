@@ -22,6 +22,8 @@ export type ExerciseProgramCounts = ReadonlyMap<string, number>;
 export interface ExerciseLibraryPort {
   list(ownerAccountId: string): Promise<Exercise[]>;
   find(reference: ExerciseReference): Promise<Exercise | null>;
+  findById(exerciseId: string): Promise<Exercise | null>;
+  listByIds(exerciseIds: readonly string[]): Promise<Exercise[]>;
   add(exercise: Exercise): Promise<ExerciseAddition>;
   replace(exercise: Exercise): Promise<ExerciseReplacement>;
   remove(reference: ExerciseReference): Promise<ExerciseRemoval>;

@@ -14,7 +14,7 @@ import {
   type ExerciseVideoSnapshot,
   type VersionExerciseUsage,
 } from "~/bounded-contexts/programs/exercise-library/domain/exercise";
-import { and, asc, countDistinct, eq, sql } from "drizzle-orm";
+import { and, asc, countDistinct, eq, inArray, sql } from "drizzle-orm";
 
 import {
   exerciseProgramUsagesTable,
@@ -59,6 +59,30 @@ export class PostgresExerciseLibraryRepository implements ExerciseLibraryPort {
       .limit(1);
 
     return row ? this.exerciseOf(row) : null;
+  }
+
+  async findById(exerciseId: string): Promise<Exercise | null> {
+    const [row] = await this.executor
+      .select()
+      .from(exercisesTable)
+      .where(eq(exercisesTable.id, exerciseId))
+      .limit(1);
+
+    return row ? this.exerciseOf(row) : null;
+  }
+
+  async listByIds(exerciseIds: readonly string[]): Promise<Exercise[]> {
+    if (exerciseIds.length === 0) {
+      return [];
+    }
+
+    const rows = await this.executor
+      .select()
+      .from(exercisesTable)
+      .where(inArray(exercisesTable.id, [...exerciseIds]))
+      .orderBy(asc(sql`lower(${exercisesTable.name})`), asc(exercisesTable.id));
+
+    return rows.map((row) => this.exerciseOf(row));
   }
 
   async add(exercise: Exercise): Promise<ExerciseAddition> {
