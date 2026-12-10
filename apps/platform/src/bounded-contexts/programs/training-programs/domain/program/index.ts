@@ -48,7 +48,6 @@ export {
   type ExerciseVideoOpening,
   type ExerciseVideoRequest,
   type ExerciseVideosPort,
-  type VideoByteRange,
 } from "./exercise-videos-port";
 export { type LibraryExercisesPort } from "./library-exercises-port";
 export { type OwnClientPort } from "./own-client-port";

@@ -1,4 +1,4 @@
-export type VideoByteRange =
+type VideoByteRange =
   | { kind: "from"; start: number; end: number | null }
   | { kind: "suffix"; length: number };
 

@@ -29,7 +29,7 @@ type ProgramsHandles = Omit<
 > & {
   checkInWeekdayFacade: CheckInWeekdayFacade;
   clientCoachingFacade: ClientCoachingFacade;
-  clientLookupFacade: Pick<ClientLookupFacade, "identityOf">;
+  clientLookupFacade: Pick<ClientLookupFacade, "identityOf" | "reachOfSubject">;
   coachingEndedFacade: CoachingEndedFacade;
   exerciseVideosConfig: ExerciseVideosConfig;
   programWorkStartFacade: ProgramWorkStartFacade;
