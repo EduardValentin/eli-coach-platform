@@ -27,7 +27,7 @@ import {
   DropZone,
   EmptyDropTarget,
   PLAN_ROW,
-  type DraggedItem,
+  type SessionDraggedItem,
   type SessionDropRules,
 } from "./session-dnd";
 import { actionsTriggerIn, usePendingFocus } from "./use-pending-focus";
@@ -123,7 +123,7 @@ export function SlotGroup({
   const units = editing.slotUnits(session, slot);
   const heading = `${slot} · ${label}`;
   const holdsSeveralUnits = !SINGLE_UNIT_SLOTS.includes(slot);
-  const placeAt = (placement: Placement) => (dragged: DraggedItem) =>
+  const placeAt = (placement: Placement) => (dragged: SessionDraggedItem) =>
     onChange(
       dragged.kind === PLAN_ROW
         ? editing.move(session, dragged.item.rowId, placement)
