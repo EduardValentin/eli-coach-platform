@@ -80,6 +80,20 @@ describe("her Program page", () => {
     ).toContainElement(headings[0] ?? null);
   });
 
+  it("keeps the title and any action on one row once her program is published", async () => {
+    // arrange, act
+    const { container } = renderProgramPage({
+      program: PUBLISHED,
+      programStatus: null,
+    });
+
+    // assert
+    await screen.findByRole("heading", { level: 2, name: "Plan" });
+    const header = container.querySelector("header");
+    expect(header).toHaveClass("flex-row", "flex-wrap", "justify-between");
+    expect(header).not.toHaveClass("flex-col");
+  });
+
   it("says her program is on its way and shows nothing of the reading view while nothing is published", async () => {
     // arrange, act
     renderProgramPage({

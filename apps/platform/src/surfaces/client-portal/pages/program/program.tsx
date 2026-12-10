@@ -30,19 +30,24 @@ export const meta: MetaFunction = () => clientPortalPageMeta("Program | Evoa");
 export default function ClientProgramRoute() {
   const { program, programStatus } = useLoaderData<typeof loader>();
 
-  return (
-    <div data-parity-root="ClientProgram">
-      <PortalPageHeader title="Program" />
-      {program.state === "published" ? (
+  if (program.state === "published") {
+    return (
+      <div data-parity-root="ClientProgram">
+        <PortalPageHeader actionsPlacement="beside-title" title="Program" />
         <div className="grid grid-cols-1 gap-6">
           <ClientProgram view={program} />
         </div>
-      ) : (
-        <ProgramOnItsWay
-          dashboardHref={CLIENT_PORTAL_PATH}
-          status={programStatus}
-        />
-      )}
+      </div>
+    );
+  }
+
+  return (
+    <div data-parity-root="ClientProgram">
+      <PortalPageHeader title="Program" />
+      <ProgramOnItsWay
+        dashboardHref={CLIENT_PORTAL_PATH}
+        status={programStatus}
+      />
     </div>
   );
 }
