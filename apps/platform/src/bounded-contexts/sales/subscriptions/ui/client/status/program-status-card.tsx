@@ -18,6 +18,7 @@ import {
   programStatusEyebrow,
   programStatusLabel,
   programStatusLine,
+  waitingWorkStartOf,
 } from "./program-status-copy";
 import { StartNowDialog } from "./start-now-dialog";
 import { StartNowOfferAction, StartNowOfferNote } from "./start-now-offer";
@@ -38,8 +39,9 @@ export function ProgramStatusCard({
 }: ProgramStatusCardProps) {
   const timeZone = useCalendarDayTimeZone();
   const startNow = useStartNow();
-  const workStartDay = status.workStartsOn
-    ? formatDayMonth(status.workStartsOn, timeZone)
+  const waitingWorkStart = waitingWorkStartOf(status);
+  const workStartDay = waitingWorkStart
+    ? formatDayMonth(waitingWorkStart, timeZone)
     : null;
   const needsDetails = status.kind === "needs-details";
   const canStartNow = status.startNowUntil !== null;

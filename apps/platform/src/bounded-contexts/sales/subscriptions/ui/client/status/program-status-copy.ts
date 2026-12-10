@@ -1,4 +1,7 @@
-import type { ProgramStatusKind } from "~/bounded-contexts/sales/subscriptions/public/program-status";
+import type {
+  ProgramStatus,
+  ProgramStatusKind,
+} from "~/bounded-contexts/sales/subscriptions/public/program-status";
 
 const ONBOARDING_EYEBROW = "Your onboarding";
 const PROGRAM_EYEBROW = "Your program";
@@ -26,7 +29,38 @@ const SUPPORTING_LINES: Readonly<Record<AnswersWithCoachKind, string>> = {
   approved: "Eli is putting your program together.",
 };
 
+const AWAITED_FALLBACK_LINE = "Your coach is building it from your answers.";
+
 export const ANSWER_NOW_LABEL = "Answer now";
+
+export type AwaitedProgramLine =
+  | { kind: "details-asked" }
+  | { kind: "waiting"; workStartsOn: string }
+  | { kind: "standing"; line: string };
+
+export function waitingWorkStartOf(status: ProgramStatus): string | null {
+  return status.kind === "needs-details" ? null : status.workStartsOn;
+}
+
+export function awaitedProgramLineOf(
+  status: ProgramStatus | null,
+): AwaitedProgramLine {
+  if (!status) {
+    return { kind: "standing", line: AWAITED_FALLBACK_LINE };
+  }
+
+  if (status.kind === "needs-details") {
+    return { kind: "details-asked" };
+  }
+
+  const workStartsOn = waitingWorkStartOf(status);
+
+  if (workStartsOn) {
+    return { kind: "waiting", workStartsOn };
+  }
+
+  return { kind: "standing", line: SUPPORTING_LINES[status.kind] };
+}
 
 export type ProgramStatusMoment = {
   kind: ProgramStatusKind;

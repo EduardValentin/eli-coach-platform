@@ -290,6 +290,8 @@ export function planWithSession(session: Partial<FilledSession>) {
   };
 }
 
+const OWN_PROGRAM_PAGE = "/client/program";
+
 const OWN_EXERCISE_VIDEO_ADDRESS = "/api/client/program/exercises";
 
 const PUBLISHING_TIME_ZONE = "Europe/London";
@@ -402,6 +404,11 @@ export class TrainingProgramsJourney {
     }
 
     return clientId;
+  }
+
+  /** The page her portal's Program entry opens. */
+  openOwnProgram(requester: Requester, search = ""): Promise<Response> {
+    return this.send(requester, `${OWN_PROGRAM_PAGE}${search}`);
   }
 
   /** The request her portal's player sends for one exercise's video, answered as it comes. */
