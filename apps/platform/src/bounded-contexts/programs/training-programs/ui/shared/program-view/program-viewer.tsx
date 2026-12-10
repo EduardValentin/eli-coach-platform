@@ -1,5 +1,11 @@
 import { Pencil, Route } from "lucide-react";
-import { useState, type ComponentProps, type ReactNode } from "react";
+import {
+  useRef,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { flushSync } from "react-dom";
 
 import {
@@ -56,14 +62,6 @@ type ProgramViewerProps = {
 
 const WEEK_HEADING_ID = "program-week";
 
-/** Brings the week card into view and puts focus on its heading; call it once the chosen week has rendered, because a week of an unwritten block remounts the card. */
-function revealWeekHeading() {
-  const heading = document.getElementById(WEEK_HEADING_ID);
-  if (!heading) return;
-  heading.scrollIntoView();
-  heading.focus({ preventScroll: true });
-}
-
 /** A rest day shows nothing, so a requested rest day falls back to the default day too. */
 function shownDayOf(
   week: WeekView,
@@ -96,7 +94,9 @@ type ProgramWeekCardProps = {
   currentWeek: number;
   note: string | null;
   rail: ReactNode;
+  headingRef: RefObject<HTMLHeadingElement | null>;
   onChange: (weekOfPlan: number) => void;
+  onFocusHeading: () => void;
 };
 
 function ProgramWeekCard({
@@ -105,7 +105,9 @@ function ProgramWeekCard({
   currentWeek,
   note,
   rail,
+  headingRef,
   onChange,
+  onFocusHeading,
 }: ProgramWeekCardProps) {
   return (
     <WeekCard
@@ -114,7 +116,9 @@ function ProgramWeekCard({
           currentWeekOfPlan={currentWeek}
           headingId={WEEK_HEADING_ID}
           note={note}
+          headingRef={headingRef}
           onChange={onChange}
+          onFocusHeading={onFocusHeading}
           texts={texts.blockAndSplit}
           week={week}
         />
@@ -135,6 +139,7 @@ export function ProgramViewer({
   versions,
 }: ProgramViewerProps) {
   const [announcement, setAnnouncement] = useState("");
+  const headingRef = useRef<HTMLHeadingElement>(null);
   const week = weekViewAt(reading, clampedWeekOfPlan(reading, selection.week));
   const shownDay = shownDayOf(week, selection.day);
   const texts = programTextPlacement(reading, week.block);
@@ -151,9 +156,19 @@ export function ProgramViewer({
     );
   }
 
-  function showWeek(weekOfPlan: number) {
+  /** A week of an unwritten block remounts the card, so focus moves only once the chosen week has rendered. */
+  function renderWeek(weekOfPlan: number) {
     flushSync(() => changeWeek(weekOfPlan));
-    revealWeekHeading();
+  }
+
+  function focusWeekHeading() {
+    headingRef.current?.focus({ preventScroll: true });
+  }
+
+  function showWeek(weekOfPlan: number) {
+    renderWeek(weekOfPlan);
+    headingRef.current?.scrollIntoView();
+    focusWeekHeading();
   }
 
   return (
@@ -190,7 +205,9 @@ export function ProgramViewer({
               <ProgramWeekCard
                 currentWeek={currentWeek}
                 note={planStatusText(reading)}
-                onChange={changeWeek}
+                headingRef={headingRef}
+                onChange={renderWeek}
+                onFocusHeading={focusWeekHeading}
                 rail={
                   <WeekRailTabs
                     days={week.days}
@@ -215,7 +232,9 @@ export function ProgramViewer({
               <ProgramWeekCard
                 currentWeek={currentWeek}
                 note={planStatusText(reading)}
-                onChange={changeWeek}
+                headingRef={headingRef}
+                onChange={renderWeek}
+                onFocusHeading={focusWeekHeading}
                 rail={null}
                 texts={texts}
                 week={week}

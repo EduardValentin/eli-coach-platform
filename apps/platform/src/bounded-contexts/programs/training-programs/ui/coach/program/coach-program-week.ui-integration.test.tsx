@@ -586,6 +586,23 @@ describe("the plan's timeline", () => {
     expect(timelineWeek(2)).not.toHaveAttribute("aria-current");
   });
 
+  it("puts focus on the week heading when the week already shown is chosen again in the timeline", async () => {
+    // arrange
+    const user = userEvent.setup();
+    Element.prototype.scrollIntoView = vi.fn();
+    await renderPage(
+      examplePublishedPage({ now: WEDNESDAY_16_DECEMBER }),
+      "/?week=3",
+    );
+
+    // act
+    await user.click(timelineWeek(3));
+
+    // assert
+    expect(weekHeading()).toHaveTextContent("Week 3 of 11");
+    expect(weekHeading()).toHaveFocus();
+  });
+
   it("chooses a week by keyboard, moving with the arrow keys, Home and End", async () => {
     // arrange
     const user = userEvent.setup();
