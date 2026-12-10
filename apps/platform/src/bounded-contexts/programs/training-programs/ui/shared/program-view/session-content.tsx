@@ -9,6 +9,7 @@ import {
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import { cn } from "~/shared/design-system/lib";
 
+import { DAY_GUTTER_CLASS, TABLE_BESIDE_CLASS, UnitList } from "./day-layout";
 import { useOpenExerciseDetail } from "./exercise-detail-content";
 import { ExerciseNameButton } from "./exercise-name-button";
 import { PositionBadge } from "./position-badge";
@@ -21,7 +22,7 @@ import {
   warmUpAmount,
   warmUpExerciseDetail,
 } from "./session-exercise-details";
-import { SetTable, TABLE_BESIDE_CLASS } from "./set-table";
+import { SetTable } from "./set-table";
 import { SupersetDescription, SupersetGroup } from "./superset-group";
 import { SwapListPanel, SwapListTrigger } from "./swap-list";
 import { rowRestAndTechnique, type RowPlace } from "./targets";
@@ -39,9 +40,6 @@ import type { DayContext } from "./day-context";
 const CUSTOM_PROGRESSION_LEAD = "How to progress.";
 
 const WARM_UP_TEXT = "warm-up";
-
-const UNIT_CLASS =
-  "border-t border-border-subtle p-4 first:border-t-0 @3xl:px-6 @3xl:py-5";
 
 type SessionPart = { session: WeekSession; context: DayContext };
 
@@ -234,7 +232,12 @@ export function SessionContent({ session, context }: SessionPart) {
   return (
     <>
       {calibrationText && (
-        <p className="flex items-start gap-3 border-b border-border-subtle bg-surface-subtle px-4 py-3 text-sm leading-relaxed text-text-primary @3xl:px-6">
+        <p
+          className={cn(
+            "flex items-start gap-3 border-b border-border-subtle bg-surface-subtle py-3 text-sm leading-relaxed text-text-primary",
+            DAY_GUTTER_CLASS,
+          )}
+        >
           <Info
             aria-hidden="true"
             className="mt-0.5 size-4 shrink-0 text-text-secondary"
@@ -246,13 +249,11 @@ export function SessionContent({ session, context }: SessionPart) {
       )}
       <WarmUp context={context} session={session} />
       {units.length > 0 && (
-        <ol className="border-t border-border-subtle first:border-t-0">
-          {units.map((unit) => (
-            <li className={UNIT_CLASS} key={unit.key}>
-              <SessionUnit context={context} session={session} unit={unit} />
-            </li>
-          ))}
-        </ol>
+        <UnitList items={units} keyOf={(unit) => unit.key}>
+          {(unit) => (
+            <SessionUnit context={context} session={session} unit={unit} />
+          )}
+        </UnitList>
       )}
       <div className="border-t border-border-subtle empty:hidden">
         <RoutineList

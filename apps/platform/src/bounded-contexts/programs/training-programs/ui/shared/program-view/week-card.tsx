@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { cn } from "~/shared/design-system/lib";
 import { cardVariants } from "~/shared/design-system/primitives";
 
+import { DAY_GUTTER_CLASS } from "./day-layout";
 import { TextDisclosureGroup, TextDisclosurePanel } from "./text-disclosure";
 import type { TextPart } from "./program-text";
 import { WEEK_TEXTS } from "./week-nav";
@@ -28,7 +29,7 @@ export function WeekCard({ week, nav, rail, texts }: WeekCardProps) {
         data-parity-root="WeekCard"
       >
         <div
-          className={cn("px-4 pt-4 pb-5 @3xl:px-6 @3xl:pt-5", {
+          className={cn(DAY_GUTTER_CLASS, "pt-4 pb-5 @3xl:pt-5", {
             "@3xl:pb-0": week.isWritten,
           })}
         >

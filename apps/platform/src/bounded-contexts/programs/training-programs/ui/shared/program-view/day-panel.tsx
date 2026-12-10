@@ -11,6 +11,7 @@ import {
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
 import { CheckInDayNote } from "./check-in-day-note";
+import { DAY_GUTTER_CLASS } from "./day-layout";
 import { EffortKey } from "./effort-key";
 import type { PlacedTexts } from "./program-text-placement";
 import { SegmentBlock, SegmentList } from "./segment-block";
@@ -149,7 +150,7 @@ function DayHeader({ day, weekOfPlan, aids }: DayHeaderProps) {
   const length = dayLengthOf(day.plan)?.shown;
 
   return (
-    <div className="px-4 pt-4 pb-2 @3xl:px-6 @3xl:pt-6 @3xl:pb-3">
+    <div className={cn(DAY_GUTTER_CLASS, "pt-4 pb-2 @3xl:pt-6 @3xl:pb-3")}>
       <p
         className={cn(
           EYEBROW_CLASS,

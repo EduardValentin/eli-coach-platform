@@ -1,15 +1,13 @@
 import type { SetSpec } from "~/bounded-contexts/programs/training-programs/public/program-editing";
-import { cn, LABEL_CLASS } from "~/shared/design-system/lib";
+import { cn } from "~/shared/design-system/lib";
 
+import {
+  QUIET_INK_CLASS,
+  TABLE_CELL_CLASS,
+  TABLE_HEAD_CLASS,
+} from "./day-layout";
 import { formatRange } from "./program-view";
 import { RirValue } from "./rir-value";
-
-/** The name column beside a 27rem table column from the `@3xl` container up. */
-export const TABLE_BESIDE_CLASS = "@3xl:grid-cols-[minmax(0,1fr)_27rem]";
-
-export const TABLE_HEAD_CLASS = cn(LABEL_CLASS, "py-1.5");
-
-export const TABLE_CELL_CLASS = "h-11 p-0 align-middle @3xl:h-12";
 
 const WARM_UP_RIR_MARK = "–";
 
@@ -17,7 +15,7 @@ const HEAD_CLASS = cn(TABLE_HEAD_CLASS, "text-left");
 const CELL_CLASS = cn(TABLE_CELL_CLASS, "text-base");
 const SET_COLUMN_CLASS = "w-12";
 const WEIGHT_COLUMN_CLASS = "w-22 text-right";
-const QUIET_CLASS = "text-sm font-normal text-text-secondary";
+const QUIET_CLASS = cn(QUIET_INK_CLASS, "font-normal");
 
 /** 160px alone, so a strength day's RIR pills and a cardio day's effort pills stand on one line. */
 const RIR_COLUMN_CLASS: Record<WeightColumn, string> = {
