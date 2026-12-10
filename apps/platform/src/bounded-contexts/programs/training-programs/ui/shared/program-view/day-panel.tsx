@@ -167,9 +167,8 @@ function DayHeader({ day, weekOfPlan, aids }: DayHeaderProps) {
       </p>
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 pb-1">
         <h3
-          className="font-heading text-2xl tracking-tight text-text-primary outline-none"
+          className="font-heading text-2xl tracking-tight text-text-primary"
           id={dayHeadingId(day.weekday)}
-          tabIndex={-1}
         >
           {dayPlanName(day.plan)}
         </h3>
@@ -201,13 +200,9 @@ export function DayPanel({ day, context }: DayPanelProps) {
     <TextDisclosureGroup>
       <section
         aria-labelledby={dayHeadingId(day.weekday)}
-        className={cn(
-          cardVariants({ variant: "panel" }),
-          "scroll-mt-(--portal-top-bar-clearance) overflow-hidden",
-        )}
+        className={cn(cardVariants({ variant: "panel" }), "overflow-hidden")}
         data-parity="day"
         data-parity-root="DayPanel"
-        id={`program-day-${day.weekday}`}
       >
         <DayHeader aids={aids} day={day} weekOfPlan={context.week.weekOfPlan} />
         <DayAidPanels aids={aids} sources={sources} />
