@@ -40,13 +40,15 @@ import {
 import { useDestructiveConfirm } from "./destructive-confirm";
 import { useContainerWidthRem } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/use-container-width-rem";
 import {
-  dayLengthOf,
-  dayPlanName,
   planOn,
-  weekdayAbbreviation,
   type WeekDay,
   type WeekTiming,
 } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/week-view";
+import {
+  dayLengthOf,
+  dayPlanName,
+} from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/week-wording";
+import { weekdayAbbreviation } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import { WeekRailTabs } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/week-rail";
 
 type WeekDaysProps = {

@@ -21,13 +21,9 @@ import {
   TextDisclosurePanel,
   TextDisclosureTrigger,
 } from "./text-disclosure";
-import {
-  dayDateText,
-  dayLengthOf,
-  dayPlanName,
-  type DayContext,
-  type WeekDay,
-} from "./week-view";
+import { type WeekDay } from "./week-view";
+import { dayDateText, dayLengthOf, dayPlanName } from "./week-wording";
+import type { DayContext } from "./day-context";
 
 function dayHeadingId(weekday: Weekday): string {
   return `program-day-${weekday}-heading`;

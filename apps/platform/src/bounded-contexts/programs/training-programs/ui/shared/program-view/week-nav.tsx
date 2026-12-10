@@ -15,7 +15,8 @@ import { InlineTextButton } from "./inline-text-button";
 import { TargetsSummary } from "./targets-summary";
 import { TextDisclosureTrigger } from "./text-disclosure";
 import type { TextPart } from "./program-text";
-import { weekOfBlockText, weekOfPlanText, type WeekView } from "./week-view";
+import { type WeekView } from "./week-view";
+import { weekOfBlockText, weekOfPlanText } from "./week-wording";
 
 export const WEEK_TEXTS = "block-and-split";
 

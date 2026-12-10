@@ -7,14 +7,9 @@ import type { CalendarDay } from "~/bounded-contexts/programs/training-programs/
 
 import { CHECK_IN_DAY_LABEL } from "./check-in-day-note";
 import { CheckInDot } from "./check-in-dot";
-import {
-  dayDateText,
-  dayLengthOf,
-  dayPlanName,
-  weekdayAbbreviation,
-  type DayPlan,
-  type WeekDay,
-} from "./week-view";
+import { type DayPlan, type WeekDay } from "./week-view";
+import { dayDateText, dayLengthOf, dayPlanName } from "./week-wording";
+import { weekdayAbbreviation } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
 type DayKind = DayPlan["kind"];
 

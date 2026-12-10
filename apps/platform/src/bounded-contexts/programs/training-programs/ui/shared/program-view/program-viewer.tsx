@@ -35,16 +35,14 @@ import { WeekNav } from "./week-nav";
 import { WeekRailTabs } from "./week-rail";
 import type { WeekSelection } from "./week-selection";
 import {
-  blockName,
   clampedWeekOfPlan,
   currentWeekOfPlan,
   defaultWeekday,
-  weekOfBlockText,
-  weekOfPlanText,
   weekViewAt,
   type WeekDay,
   type WeekView,
 } from "./week-view";
+import { blockName, weekOfBlockText, weekOfPlanText } from "./week-wording";
 
 type ExerciseDetailFooter = ComponentProps<
   typeof ExerciseDetailProvider

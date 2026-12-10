@@ -30,7 +30,7 @@ import {
   useWeekToolbar,
   type TimelineLayout,
 } from "./timeline-blocks";
-import { weekOfBlockText, weekOfPlanText } from "./week-view";
+import { weekOfBlockText, weekOfPlanText } from "./week-wording";
 
 const PEEK_COLLISION_PADDING_PX = 16;
 

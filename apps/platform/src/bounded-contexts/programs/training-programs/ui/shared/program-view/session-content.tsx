@@ -33,7 +33,7 @@ import {
 } from "./text-disclosure";
 import { parseTemplate, plainText } from "./program-text";
 import { Emphasised, TemplateBody } from "./text-parts";
-import type { DayContext } from "./week-view";
+import type { DayContext } from "./day-context";
 
 /** The lead-in of a coach's own progression rule. */
 const CUSTOM_PROGRESSION_LEAD = "How to progress.";
