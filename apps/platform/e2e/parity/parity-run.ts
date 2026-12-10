@@ -54,6 +54,11 @@ export class ParityRun<Extra extends object> {
     return { email, authSubjectId: coach.id };
   }
 
+  update(change: Partial<Extra>): void {
+    Object.assign(this.runRecord, change);
+    this.save();
+  }
+
   removeFolder(): void {
     rmSync(dirname(this.file), { recursive: true, force: true });
   }

@@ -8729,14 +8729,6 @@
     ],
     "real": [
       {
-        "route": {
-          "url": "**/api/waitlist/confirmation/resolution",
-          "json": {
-            "state": "ready"
-          }
-        }
-      },
-      {
         "waitFor": "role=button[name=\"Confirm my email\" s]"
       }
     ]
@@ -8763,14 +8755,6 @@
       }
     ],
     "real": [
-      {
-        "route": {
-          "url": "**/api/waitlist/confirmation/resolution",
-          "json": {
-            "state": "reserved"
-          }
-        }
-      },
       {
         "waitFor": "role=heading[name=\"You're in.\" s]"
       }
@@ -8799,14 +8783,6 @@
     ],
     "real": [
       {
-        "route": {
-          "url": "**/api/waitlist/confirmation/resolution",
-          "json": {
-            "state": "regular"
-          }
-        }
-      },
-      {
         "waitFor": "role=heading[name=\"You're on the list.\" s]"
       }
     ]
@@ -8833,14 +8809,6 @@
       }
     ],
     "real": [
-      {
-        "route": {
-          "url": "**/api/waitlist/confirmation/resolution",
-          "json": {
-            "state": "invalid"
-          }
-        }
-      },
       {
         "waitFor": "role=heading[name=\"This link isn't valid anymore.\" s]"
       }
@@ -8870,7 +8838,7 @@
     "real": [
       {
         "route": {
-          "url": "**/api/waitlist/confirmation/resolution",
+          "url": "**/api/waitlist/confirmation/resolution.data",
           "status": 500,
           "json": {
             "error": {
@@ -8912,15 +8880,7 @@
     "real": [
       {
         "route": {
-          "url": "**/api/waitlist/confirmation/resolution",
-          "json": {
-            "state": "ready"
-          }
-        }
-      },
-      {
-        "route": {
-          "url": "**/api/waitlist/confirmation",
+          "url": "**/api/waitlist/confirmation.data",
           "status": 500,
           "json": {
             "error": {
