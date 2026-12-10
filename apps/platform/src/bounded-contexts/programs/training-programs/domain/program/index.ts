@@ -205,3 +205,4 @@ export type {
   ProgramPublishedNotice,
 } from "./program-notifications-port";
 export type { ProgramPublicationOrder } from "./program-publication-order";
+export type { ProgramBellPort } from "./program-bell-port";

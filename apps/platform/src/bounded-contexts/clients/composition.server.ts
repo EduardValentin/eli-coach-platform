@@ -44,6 +44,9 @@ type ClientCoachingFacades = ReturnType<
   typeof composeClientCoaching
 >["facades"];
 type CheckInsFacades = ReturnType<typeof composeCheckInsFeature>["facades"];
+type NotificationInboxFacades = ReturnType<
+  typeof composeNotificationInbox
+>["facades"];
 
 type ConstructedHere =
   | keyof ReturnType<typeof composeClientMedia>
@@ -80,7 +83,8 @@ export type ClientsComposition = {
   facades: ClientsFacades &
     ClientProfileFacades &
     ClientCoachingFacades &
-    CheckInsFacades;
+    CheckInsFacades &
+    NotificationInboxFacades;
   middleware: MiddlewareFunction<Response>;
   portalStandingMiddleware: MiddlewareFunction<Response>;
 };
@@ -128,6 +132,7 @@ export function composeClients(handles: ClientsHandles): ClientsComposition {
       ...clientProfile.facades,
       ...clientCoaching.facades,
       ...checkIns.facades,
+      ...notificationInbox.facades,
     },
     middleware: ({ context }, next) => {
       context.set(clientsContext, clients.feature);

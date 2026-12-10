@@ -29,6 +29,7 @@ import {
 import { NextCheckInWidget } from "~/bounded-contexts/clients/check-ins/ui/client/shell/next-check-in-widget";
 import { describeCheckInNotification } from "~/bounded-contexts/clients/check-ins/ui/shared/bell/check-in-bell-copy";
 import type { ClientAvatarUrl } from "~/bounded-contexts/clients/client-profile/public/client-avatar";
+import { describeProgramNotification } from "~/bounded-contexts/programs/training-programs/ui/shared/bell/program-bell-copy";
 import type { NotificationBellReply } from "~/bounded-contexts/clients/notifications/public/notifications";
 import { useNotificationBell } from "~/bounded-contexts/clients/notifications/ui/shared/notification-bell";
 
@@ -50,7 +51,10 @@ function clientPwaRegistration() {
   });
 }
 
-const NOTIFICATION_DESCRIBERS = [describeCheckInNotification];
+const NOTIFICATION_DESCRIBERS = [
+  describeCheckInNotification,
+  describeProgramNotification,
+];
 
 type ClientShell = ClientNavigationCounts & {
   avatarUrl: ClientAvatarUrl;

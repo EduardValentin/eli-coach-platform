@@ -498,6 +498,79 @@ describe("ClientLayoutRoute", () => {
     );
   });
 
+  it("lists a published program in her bell beside a check-in item, linking to her program", async () => {
+    // arrange
+    const user = userEvent.setup();
+    renderClientLayout(ANA, "/client", {
+      bell: {
+        ...APPROVED_BELL,
+        notifications: [
+          {
+            id: "2c3d4e5f-6a7b-4c8d-8e9f-1a2b3c4d5e6f",
+            kind: "program.published",
+            facts: { publication: "first" },
+            arrivedAt: "2026-10-13T07:30:00.000Z",
+            unread: true,
+          },
+          ...APPROVED_BELL.notifications,
+        ],
+        unreadCount: 2,
+      },
+    });
+    const sidebar = await screen.findByRole("complementary", {
+      name: "Client portal sidebar",
+    });
+
+    // act
+    await user.click(
+      within(sidebar).getByRole("button", { name: "Notifications, 2 unread" }),
+    );
+
+    // assert
+    const bell = await screen.findByRole("dialog", { name: "Notifications" });
+    const rows = within(bell).getAllByRole("link");
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toHaveTextContent("Your program is ready");
+    expect(rows[0]).toHaveTextContent("Eli published your program.");
+    expect(rows[0]).toHaveAttribute("href", "/client/program");
+    expect(rows[1]).toHaveTextContent("Check-in approved");
+  });
+
+  it("still lists the check-in item when a program item's facts are unreadable", async () => {
+    // arrange
+    const user = userEvent.setup();
+    renderClientLayout(ANA, "/client", {
+      bell: {
+        ...APPROVED_BELL,
+        notifications: [
+          {
+            id: "2c3d4e5f-6a7b-4c8d-8e9f-1a2b3c4d5e6f",
+            kind: "program.published",
+            facts: {},
+            arrivedAt: "2026-10-13T07:30:00.000Z",
+            unread: true,
+          },
+          ...APPROVED_BELL.notifications,
+        ],
+        unreadCount: 2,
+      },
+    });
+    const sidebar = await screen.findByRole("complementary", {
+      name: "Client portal sidebar",
+    });
+
+    // act
+    await user.click(
+      within(sidebar).getByRole("button", { name: /^Notifications/ }),
+    );
+
+    // assert
+    const bell = await screen.findByRole("dialog", { name: "Notifications" });
+    const rows = within(bell).getAllByRole("link");
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toHaveTextContent("Check-in approved");
+  });
+
   it("marks her settings as the page being read on the settings page", async () => {
     // arrange, act
     renderClientLayout(ANA, "/client/settings");

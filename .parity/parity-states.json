@@ -211,6 +211,11 @@
       "hover": "[role=\"dialog\"][aria-label=\"Notifications\"] [data-parity=\"notification-row\"] >> nth=1"
     }
   ],
+  "bell-program-published": [
+    {
+      "use": "open-bell"
+    }
+  ],
   "bell-unread": [
     {
       "waitFor": "role=button[name=/^Notifications, \\d+ unread$/] >> visible=true"

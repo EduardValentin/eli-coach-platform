@@ -13,6 +13,7 @@ export {
   type NotificationRecipientSnapshot,
 } from "./notification-recipient";
 export { type NotificationReader } from "./notification-recipient-reach";
+export { RecordClientNotificationUseCase } from "./record-client-notification-use-case";
 export {
   ReadNotificationBellUseCase,
   type NotificationBell,
