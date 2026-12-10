@@ -8,23 +8,21 @@ import {
 import { AlertCircle, AlertTriangle, type LucideIcon } from "lucide-react";
 import { useId, useRef, useState } from "react";
 
-import type { ProgramDraftView } from "~/bounded-contexts/programs/training-programs/public/program-draft";
-import type {
-  Block,
-  PublishWarning,
-} from "~/bounded-contexts/programs/training-programs/public/program-editing";
+import type { Block } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
 import { counted } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/program-view";
-import { DraftFindings, type FindingTarget } from "./draft-findings";
+import {
+  DraftFindings,
+  type FindingTarget,
+  type ListedFindings,
+} from "./draft-findings";
 import { usePlaceHeading } from "./place-heading";
-import type { ListedRefusal } from "./publish-refusal-list";
+import type { ClientGender } from "./publish-refusal-list";
 
-type DraftReviewProps = {
-  refusals: readonly ListedRefusal[];
-  warnings: readonly PublishWarning[];
+type DraftReviewProps = ListedFindings & {
   coachingEnded: boolean;
   blocks: readonly Block[];
-  gender: ProgramDraftView["client"]["gender"];
+  gender: ClientGender;
   onOpenFinding: (target: FindingTarget) => void;
 };
 

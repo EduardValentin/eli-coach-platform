@@ -393,6 +393,9 @@ describe("the draft review count in the top bar", () => {
       ),
     ).toEqual(["The plan cannot start with a Deload"]);
     expect(entriesUnder(worthALook())).toEqual([HARD_DAYS]);
+    expect(
+      within(review()).getByRole("list", { name: "Worth a look" }),
+    ).toBeInTheDocument();
     await user.keyboard("{Escape}");
 
     // act

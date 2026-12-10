@@ -1,6 +1,4 @@
-import { cn, EYEBROW_CLASS } from "~/shared/design-system/lib";
-import { ArrowRight, CircleAlert } from "lucide-react";
-import { useId } from "react";
+import { CircleAlert } from "lucide-react";
 
 import type { ProgramDraftView } from "~/bounded-contexts/programs/training-programs/public/program-draft";
 import {
@@ -13,8 +11,9 @@ import {
 import { possessivePronoun } from "~/bounded-contexts/scheduling/assessment-calls/ui/shared/visitor-profile-display";
 
 import { longDayMonthText } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/calendar-days";
+import { FindingRow, FindingSection } from "./finding-list";
 
-type ClientGender = ProgramDraftView["client"]["gender"];
+export type ClientGender = ProgramDraftView["client"]["gender"];
 
 export type PublishHold =
   | { code: "start-date-not-reached"; opensOn: CalendarDay }
@@ -35,9 +34,6 @@ type RefusalRowContent = {
   secondLine: string | null;
   blockId: string | null;
 };
-
-export const FINDING_ROW_CLASS =
-  "flex min-h-12 w-full items-center gap-3 py-3 text-left";
 
 export function publishHoldReason(
   hold: PublishHold,
@@ -121,7 +117,7 @@ function RefusalText({
       />
       <span className="grid min-w-0 gap-0.5">
         <span
-          className="font-medium text-feedback-danger underline-offset-4 group-hover/refusal:underline"
+          className="font-medium text-feedback-danger underline-offset-4 group-hover/finding:underline"
           data-parity={`${hook}-message`}
         >
           {content.message}
@@ -137,42 +133,6 @@ function RefusalText({
   );
 }
 
-function RefusalRow({
-  content,
-  hook,
-  onOpenBlock,
-}: {
-  content: RefusalRowContent;
-  hook: string;
-  onOpenBlock: (blockId: string) => void;
-}) {
-  const { blockId } = content;
-  if (blockId === null) {
-    return (
-      <div className={FINDING_ROW_CLASS} data-parity={hook}>
-        <RefusalText content={content} hook={hook} />
-      </div>
-    );
-  }
-
-  return (
-    <button
-      className={cn("group/refusal rounded-field", FINDING_ROW_CLASS)}
-      data-parity={hook}
-      onClick={() => onOpenBlock(blockId)}
-      type="button"
-    >
-      <RefusalText content={content} hook={hook} />
-      <ArrowRight
-        aria-hidden="true"
-        className="shrink-0 text-text-secondary group-hover/refusal:text-text-primary"
-        data-parity={`${hook}-arrow`}
-        size={16}
-      />
-    </button>
-  );
-}
-
 export function PublishRefusalList({
   refusals,
   heading = "Before you can publish",
@@ -180,7 +140,6 @@ export function PublishRefusalList({
   gender,
   onOpenBlock,
 }: PublishRefusalListProps) {
-  const headingId = useId();
   const rows = refusals.flatMap((refusal) => {
     const content = rowContentOf(refusal, { blocks, gender });
 
@@ -188,21 +147,23 @@ export function PublishRefusalList({
   });
 
   return (
-    <section aria-labelledby={headingId}>
-      <h3 className={cn(EYEBROW_CLASS, "mb-2")} id={headingId}>
-        {heading}
-      </h3>
-      <ul aria-labelledby={headingId} className="divide-y divide-border-subtle">
-        {rows.map((content, index) => (
+    <FindingSection heading={heading}>
+      {rows.map((content, index) => {
+        const hook = `refusal-${index + 1}`;
+        const { blockId } = content;
+
+        return (
           <li key={`${content.message}:${content.blockId ?? ""}`}>
-            <RefusalRow
-              content={content}
-              hook={`refusal-${index + 1}`}
-              onOpenBlock={onOpenBlock}
-            />
+            <FindingRow
+              arrowHook={`${hook}-arrow`}
+              onOpen={blockId === null ? undefined : () => onOpenBlock(blockId)}
+              rowHook={hook}
+            >
+              <RefusalText content={content} hook={hook} />
+            </FindingRow>
           </li>
-        ))}
-      </ul>
-    </section>
+        );
+      })}
+    </FindingSection>
   );
 }

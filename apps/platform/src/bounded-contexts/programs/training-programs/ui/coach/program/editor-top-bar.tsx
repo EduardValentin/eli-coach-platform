@@ -40,8 +40,6 @@ import type {
 import {
   PublishRefusals,
   type Block,
-  type PublishRefusal,
-  type PublishWarning,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
 import {
@@ -49,7 +47,7 @@ import {
   ClientProfileTrigger,
 } from "./client-profile-popover";
 import { calendarDayOf } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/calendar-days";
-import type { FindingTarget } from "./draft-findings";
+import type { FindingTarget, ListedFindings } from "./draft-findings";
 import { DraftReview } from "./draft-review";
 import { publishHoldReason, type PublishHold } from "./publish-refusal-list";
 import type { DraftSaving, SaveState } from "./use-autosaved-draft";
@@ -63,9 +61,7 @@ type PublishAction = {
   button: RefObject<HTMLButtonElement | null>;
 };
 
-type DraftReviewFindings = {
-  refusals: readonly PublishRefusal[];
-  warnings: readonly PublishWarning[];
+type DraftReviewFindings = ListedFindings & {
   blocks: readonly Block[];
   onOpenFinding: (target: FindingTarget) => void;
 };
@@ -245,15 +241,6 @@ function startDateHoldOf(
   return held && { code: held.code, opensOn };
 }
 
-function publishHoldOf(
-  publish: Pick<PublishAction, "now" | "opensAt">,
-  { coachingEnded, timeZone }: { coachingEnded: boolean; timeZone: string },
-): PublishHold | null {
-  if (coachingEnded) return { code: "coaching-ended" };
-
-  return startDateHoldOf(publish, timeZone);
-}
-
 function PublishButton({
   publish,
   holdReason,
@@ -289,7 +276,13 @@ export function EditorTopBar({
 }: EditorTopBarProps) {
   const timeZone = useCalendarDayTimeZone();
   const startDateHold = startDateHoldOf(publish, timeZone);
-  const hold = publishHoldOf(publish, { coachingEnded, timeZone });
+  const hold: PublishHold | null = coachingEnded
+    ? { code: "coaching-ended" }
+    : startDateHold;
+  const listedRefusals = [
+    ...review.refusals,
+    ...(startDateHold ? [startDateHold] : []),
+  ];
   const [profileOpen, setProfileOpen] = useState(false);
   const profileReturnFocus = useRef<HTMLElement | null>(null);
   const draftActions = useRef<HTMLSpanElement>(null);
@@ -373,10 +366,7 @@ export function EditorTopBar({
             coachingEnded={coachingEnded}
             gender={client.gender}
             onOpenFinding={review.onOpenFinding}
-            refusals={[
-              ...review.refusals,
-              ...(startDateHold ? [startDateHold] : []),
-            ]}
+            refusals={listedRefusals}
             warnings={review.warnings}
           />
           {showsToolbarIcons && <ClientProfileTrigger />}
