@@ -26,6 +26,7 @@ import { possessivePronoun } from "~/bounded-contexts/scheduling/assessment-call
 
 import { filledSessionsText } from "./block-parts";
 import { BlockNumber } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/block-number";
+import { weekSearch } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/week-selection";
 import { ProgramPlanSummary } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/program-plan-summary";
 import { datedPlanOf } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/program-reading";
 
@@ -162,7 +163,7 @@ function PublishedSummary({ plan, clientId }: PublishedSummaryProps) {
         weekAction={{
           kind: "link",
           label: "Open in the program",
-          hrefOf: (week) => `${programPagePath(clientId)}?week=${week}`,
+          hrefOf: (week) => `${programPagePath(clientId)}${weekSearch(week)}`,
         }}
         reading={
           <Reading

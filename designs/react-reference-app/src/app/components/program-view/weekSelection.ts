@@ -15,8 +15,9 @@ function weekdayOf(value: string | null): Weekday | null {
 }
 
 function weekOf(value: string | null): number | null {
+  if (value === null || value.trim() === '') return null;
   const week = Number(value);
-  return value !== null && Number.isInteger(week) ? week : null;
+  return Number.isInteger(week) ? week : null;
 }
 
 function withParam(params: URLSearchParams, name: string, value: string | null) {

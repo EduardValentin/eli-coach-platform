@@ -490,6 +490,8 @@ describe("the week and day in the address", () => {
       "/?week=abc",
       "Week 2 of 11",
     ],
+    ["the current week for an empty week", "/?week=", "Week 2 of 11"],
+    ["the current week for a blank week", "/?week=%20", "Week 2 of 11"],
   ])("shows %s", async (_case, address, heading) => {
     // arrange, act
     await renderPage(
@@ -499,6 +501,21 @@ describe("the week and day in the address", () => {
 
     // assert
     expect(weekHeading()).toHaveTextContent(heading);
+  });
+
+  it("opens the current week on the asked day for an empty week beside a day", async () => {
+    // arrange, act
+    await renderPage(
+      examplePublishedPage({ now: WEDNESDAY_16_DECEMBER }),
+      "/?week=&day=mon",
+    );
+
+    // assert
+    expect(weekHeading()).toHaveTextContent("Week 2 of 11");
+    expect(openedDay()).toHaveAccessibleName("Full Body A");
+    expect(
+      within(openedDay()).getByText("Monday 14 December"),
+    ).toBeInTheDocument();
   });
 
   it.each([
