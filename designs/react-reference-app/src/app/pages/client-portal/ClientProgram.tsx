@@ -45,7 +45,7 @@ function ProgramOnItsWay({ journey }: { journey: ClientJourney }) {
         descriptionParity="awaited-line"
         action={
           journey.stage === 'needs-details' && (
-            <Link to="/portal" className={buttonVariants({ variant: 'primary' })} data-parity="go-to-dashboard">
+            <Link to="/portal" className={buttonVariants({ variant: 'primary', size: 'md' })} data-parity="go-to-dashboard">
               Go to your dashboard
             </Link>
           )
