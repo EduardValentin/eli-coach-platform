@@ -1,0 +1,92 @@
+import {
+  expect,
+  type Locator,
+  type Page,
+  type Response,
+} from "@playwright/test";
+
+import { CLIENT_PROGRAM_PATH } from "~/bounded-contexts/programs/training-programs/public/paths";
+
+import { clickUntil, escapedPattern } from "./locator-text";
+import { WEEKDAYS, type Weekday } from "./session-library";
+
+const OWN_EXERCISE_VIDEOS = "/api/client/program/exercises/";
+const SERVED = [200, 206];
+const HAVE_CURRENT_DATA = 2;
+
+export class ClientProgramPage {
+  private videoAnswer: Promise<Response> | null = null;
+
+  constructor(private readonly page: Page) {}
+
+  private get exerciseDetail(): Locator {
+    return this.page.getByRole("dialog");
+  }
+
+  private videoOf(exercise: string): Locator {
+    return this.exerciseDetail.getByLabel(`${exercise} video`);
+  }
+
+  async expectOpen(): Promise<void> {
+    await expect(this.page).toHaveURL(
+      (url) => url.pathname === CLIENT_PROGRAM_PATH,
+    );
+    await expect(
+      this.page.getByRole("heading", { name: "Program", exact: true }),
+    ).toBeVisible();
+  }
+
+  async expectWeekCard(week: number, weeks: number): Promise<void> {
+    await expect(
+      this.page.getByRole("region", {
+        name: `Week ${week} of ${weeks}`,
+        exact: true,
+      }),
+    ).toBeVisible();
+  }
+
+  async chooseDay(day: { weekday: Weekday; session: string }): Promise<void> {
+    const tab = this.page.getByRole("tab", {
+      name: new RegExp(
+        `^${WEEKDAYS[day.weekday]} \\d+ \\w+, ${escapedPattern(day.session)}`,
+      ),
+    });
+
+    await clickUntil(tab, (within) =>
+      expect(tab).toHaveAttribute("aria-selected", "true", within),
+    );
+  }
+
+  async openExerciseDetail(exercise: string): Promise<void> {
+    this.videoAnswer = this.page.waitForResponse((response) =>
+      new URL(response.url()).pathname.startsWith(OWN_EXERCISE_VIDEOS),
+    );
+    await this.page
+      .getByRole("button", { name: exercise, exact: true })
+      .click();
+    await expect(
+      this.exerciseDetail.getByRole("heading", { name: exercise }),
+    ).toBeVisible();
+  }
+
+  async closeExerciseDetail(): Promise<void> {
+    await this.page.keyboard.press("Escape");
+    await expect(this.exerciseDetail).toHaveCount(0);
+  }
+
+  async expectVideoPlays(exercise: string): Promise<void> {
+    const video = this.videoOf(exercise);
+
+    await video.evaluate((element: HTMLVideoElement) => {
+      element.muted = true;
+
+      return element.play();
+    });
+    await expect
+      .poll(() =>
+        video.evaluate((element: HTMLVideoElement) => element.readyState),
+      )
+      .toBeGreaterThanOrEqual(HAVE_CURRENT_DATA);
+    expect(SERVED).toContain((await this.videoAnswer)?.status());
+  }
+}
