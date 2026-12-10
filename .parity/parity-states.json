@@ -8970,5 +8970,126 @@
     {
       "wait": 1000
     }
+  ],
+  "client-program-on-its-way": {
+    "prototype": [],
+    "real": []
+  },
+  "client-program-published": {
+    "prototype": [],
+    "real": []
+  },
+  "client-program-session": [
+    {
+      "use": "client-program-published"
+    },
+    {
+      "click": "role=tab[name=/^Monday/]"
+    }
+  ],
+  "client-program-cardio-day": [
+    {
+      "use": "client-program-published"
+    },
+    {
+      "click": "role=tab[name=/Easy cardio$/] >> nth=0"
+    }
+  ],
+  "client-program-unwritten-week": [
+    {
+      "use": "client-program-published"
+    },
+    {
+      "click": "role=button[name=\"Next week\"]"
+    },
+    {
+      "click": "role=button[name=\"Next week\"]"
+    },
+    {
+      "click": "role=button[name=\"Next week\"]"
+    },
+    {
+      "click": "role=button[name=\"Next week\"]"
+    },
+    {
+      "click": "role=button[name=\"Next week\"]"
+    },
+    {
+      "click": "role=button[name=\"Next week\"]"
+    },
+    {
+      "click": "role=button[name=\"Next week\"]"
+    },
+    {
+      "click": "role=button[name=\"Next week\"]"
+    },
+    {
+      "click": "role=button[name=\"Next week\"]"
+    },
+    {
+      "click": "role=button[name=\"Next week\"]"
+    }
+  ],
+  "client-program-exercise-detail": [
+    {
+      "use": "client-program-session"
+    },
+    {
+      "click": "role=heading[level=4] >> role=button[name=/^Barbell Back Squat/]"
+    }
+  ],
+  "client-program-switches-to-client": [
+    {
+      "click": "[aria-label=\"Open Dev Toggle\"]"
+    },
+    {
+      "click": "#dev-session"
+    },
+    {
+      "click": "role=option[name=\"Client\" s]"
+    },
+    {
+      "click": "[aria-label=\"Close Dev Settings\"]"
+    },
+    {
+      "click": "role=link[name=\"Back to your portal\"]"
+    },
+    {
+      "click": "role=link[name=\"See my program\"]"
+    }
+  ],
+  "client-program-archived-session": {
+    "prototype": [
+      {
+        "use": "library-archives-back-squat-and-walking-lunges"
+      },
+      {
+        "use": "client-program-switches-to-client"
+      },
+      {
+        "click": "role=tab[name=/^Monday/]"
+      }
+    ],
+    "real": [
+      {
+        "use": "client-program-session"
+      }
+    ]
+  },
+  "client-program-archived-swaps-open": [
+    {
+      "use": "client-program-archived-session"
+    },
+    {
+      "click": "role=button[name=/^2 swaps for Bulgarian Split Squat$/]"
+    }
+  ],
+  "client-program-archived-detail": [
+    {
+      "use": "client-program-archived-session"
+    },
+    {
+      "click": "role=heading[level=4] >> role=button[name=/^Barbell Back Squat/]"
+    }
   ]
 }

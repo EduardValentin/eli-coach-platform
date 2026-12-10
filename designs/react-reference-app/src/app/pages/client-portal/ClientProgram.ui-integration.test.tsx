@@ -1,13 +1,15 @@
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AppProvider } from '../../context/AppContext';
+import { AppProvider, useAppState } from '../../context/AppContext';
 import { AssessmentCallProvider } from '../../context/AssessmentCallContext';
-import { ClientJourneyProvider } from '../../context/ClientJourneyContext';
+import { ClientJourneyProvider, useClientJourneys } from '../../context/ClientJourneyContext';
 import { ProgramProvider } from '../../context/ProgramContext';
-import { TrainingProvider } from '../../context/TrainingContext';
+import { TrainingProvider, useTraining } from '../../context/TrainingContext';
 import { UnitPreferencesProvider } from '../../context/UnitPreferencesContext';
+import { workStartDate } from '../../domain/coachingSubscription';
+import { formatJourneyDate } from '../../utils/journeyLabels';
 import { ClientProgram } from './ClientProgram';
 
 const WEDNESDAY_OF_WEEK_ONE = new Date(2026, 8, 23, 10);
@@ -40,6 +42,14 @@ afterEach(() => {
   window.history.replaceState({}, '', '/');
 });
 
+type Hooks = { app: ReturnType<typeof useAppState>; training: ReturnType<typeof useTraining>; journeys: ReturnType<typeof useClientJourneys> };
+let hooks: Hooks;
+
+function Probe() {
+  hooks = { app: useAppState(), training: useTraining(), journeys: useClientJourneys() };
+  return null;
+}
+
 function programTree(url: string) {
   return (
     <MemoryRouter initialEntries={[url]}>
@@ -49,6 +59,7 @@ function programTree(url: string) {
             <AssessmentCallProvider>
               <ClientJourneyProvider>
                 <ProgramProvider>
+                  <Probe />
                   <Routes>
                     <Route element={<ClientProgram />} path="/portal/program" />
                     <Route element={<p>document page</p>} path="/portal/program/document" />
@@ -68,6 +79,20 @@ function renderProgram(seed: string, extra = '') {
   window.history.replaceState({}, '', url);
   const { rerender } = render(programTree(url));
   return { rerender: () => rerender(programTree(url)) };
+}
+
+function renderAt(search: string) {
+  const url = `/portal/program${search}`;
+  window.history.replaceState({}, '', url);
+  render(programTree(url));
+}
+
+function archiveInLibrary(name: string) {
+  const exercise = hooks.training.exercises.find(candidate => candidate.name === name);
+  if (!exercise) throw new Error(`no ${name} in the library`);
+  act(() => {
+    hooks.training.archiveExercise(exercise.id);
+  });
 }
 
 function follows(earlier: HTMLElement, later: HTMLElement): boolean {
@@ -196,5 +221,106 @@ describe('the client Program page', () => {
 
     // assert
     expect(screen.getByRole('region', { name: /^Week 1 of 11/ })).toBeInTheDocument();
+  });
+});
+
+describe('her Program page while her program is on its way', () => {
+  it.each([
+    ['submitted', 'Eli has your answers and will start on them soon.'],
+    ['reviewing', "You'll see the next step here as soon as she has looked through your answers."],
+    ['approved', 'Eli is putting your program together.'],
+  ])('says where her program stands while her answers are %s', async (stage, line) => {
+    // arrange and act
+    renderAt(`?session=client&pseed=none&jstage=${stage}&jstart=immediate`);
+
+    // assert
+    expect(await screen.findByText('Your program is on its way')).toBeInTheDocument();
+    expect(screen.getByText(line)).toHaveAttribute('data-parity', 'awaited-line');
+    expect(screen.queryByRole('link', { name: 'Go to your dashboard' })).not.toBeInTheDocument();
+  });
+
+  it.each(['immediate', 'waiting'])('tells her Eli needs more details and leads her to her dashboard (%s start)', async startPath => {
+    // arrange and act
+    renderAt(`?session=client&pseed=none&jstage=needs-details&jstart=${startPath}`);
+
+    // assert
+    expect(await screen.findByText('Eli needs a few more details from you before she builds it. Your dashboard has what she asked.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Go to your dashboard' })).toHaveAttribute('href', '/portal');
+    expect(screen.queryByText(/14-day right of withdrawal/)).not.toBeInTheDocument();
+  });
+
+  it.each(['submitted', 'reviewing', 'approved'])('gives the date Eli starts while she waits out her 14 days (%s)', async stage => {
+    // arrange
+    renderAt(`?session=client&pseed=none&jstage=${stage}&jstart=waiting`);
+    const { subscription } = hooks.journeys.demoJourney;
+    const workStart = subscription && workStartDate(subscription);
+    if (!workStart) throw new Error('no work start date');
+    expect(hooks.journeys.demoJourney.stage).toBe(stage);
+
+    // act
+    const line = await screen.findByText(`Eli starts working on your program on ${formatJourneyDate(workStart)}, once your 14-day right of withdrawal has passed.`);
+
+    // assert
+    expect(line).toHaveAttribute('data-parity', 'awaited-line');
+    expect(screen.queryByRole('link', { name: 'Go to your dashboard' })).not.toBeInTheDocument();
+  });
+});
+
+describe('her Program page as the week-reading story ships it', () => {
+  it('shows her page without the PDF, the versions or the what-changed notice', async () => {
+    // arrange and act
+    renderAt('?session=client&pseed=two-versions&jstage=approved&pscope=week-reading');
+
+    // assert
+    expect(await screen.findByRole('heading', { level: 1, name: 'Program' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: /^Week 1 of 11/ })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /PDF/ })).not.toBeInTheDocument();
+    expect(screen.queryByText(/what changed/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: /versions/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /versions/i })).not.toBeInTheDocument();
+  });
+
+  it('shows the published reading seed as version 1', async () => {
+    // arrange and act
+    renderAt('?session=client&pseed=published-reading&jstage=approved&pscope=week-reading');
+
+    // assert
+    expect(await screen.findByRole('heading', { level: 1, name: 'Program' })).toBeInTheDocument();
+    expect(hooks.journeys.demoJourney.stage).toBe('program-ready');
+    expect(screen.getByRole('region', { name: /^Week 1 of 11/ })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /PDF/ })).not.toBeInTheDocument();
+  });
+
+  it('never shows her the archived mark', async () => {
+    // arrange
+    const user = userEvent.setup();
+    renderAt('?session=coach&pseed=published-reading&pscope=week-reading');
+    await screen.findByRole('heading', { level: 1, name: 'Program' });
+    archiveInLibrary('Barbell Back Squat');
+    archiveInLibrary('Walking Lunges');
+    act(() => {
+      hooks.app.setAppState({ session: 'client' });
+    });
+    await user.click(screen.getByRole('tab', { name: /^Monday/ }));
+    await user.click(screen.getByRole('button', { name: '2 swaps for Bulgarian Split Squat' }));
+    const squat = screen.getByRole('button', { name: 'Barbell Back Squat' });
+    const lunges = within(screen.getByRole('list', { name: 'Swaps for Bulgarian Split Squat' })).getByRole('button', { name: /^Walking Lunges/ });
+
+    // act
+    await user.click(squat);
+    const detail = screen.getByRole('dialog', { name: 'Barbell Back Squat' });
+    const squatTitle = within(detail).getByRole('heading', { level: 2, name: 'Barbell Back Squat' });
+    const squatDetailText = detail.textContent;
+    await user.keyboard('{Escape}');
+    await user.click(lunges);
+    const lungesDetail = screen.getByRole('dialog', { name: 'Walking Lunges' });
+
+    // assert
+    expect(squatTitle).not.toHaveAttribute('aria-describedby');
+    expect(squatDetailText).not.toMatch(/archived/i);
+    expect(within(lungesDetail).getByRole('heading', { level: 2, name: 'Walking Lunges' })).not.toHaveAttribute('aria-describedby');
+    expect(screen.queryByText(/archived/i)).not.toBeInTheDocument();
+    expect(squat).not.toHaveAccessibleDescription(/archived/i);
+    expect(lunges).not.toHaveAccessibleName(/archived/i);
   });
 });

@@ -1,4 +1,5 @@
 import { act, render } from '@testing-library/react';
+import { differenceInCalendarDays } from 'date-fns';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AppProvider } from './AppContext';
@@ -7,6 +8,7 @@ import { ClientJourneyProvider, DEMO_JOURNEY_CALL_ID } from './ClientJourneyCont
 import { NotificationProvider, useNotifications } from './NotificationContext';
 import { ProgramProvider, usePrograms, type ProgramContextType } from './ProgramContext';
 import { TrainingProvider } from './TrainingContext';
+import { BELL_RULES } from '../domain/notifications';
 import type { ProgramContent } from '../domain/program';
 import type { ProgramSetup } from '../domain/programOnboarding';
 import { emptyRow } from '../domain/programSuggestions';
@@ -161,12 +163,15 @@ describe('the publication item in the bell', () => {
     expect(hooks.bell.items.find(entry => entry.id === item.id)?.unread).toBe(false);
   });
 
-  it('holds the first-version item already for the published seed', () => {
+  it.each(['published', 'published-reading'])('holds the first-version item already for the %s seed, published inside the bell window', seed => {
     // arrange and act
-    renderBell('?session=client&pseed=published');
+    renderBell(`?session=client&pseed=${seed}`);
 
     // assert
     expect(publicationTitles()).toEqual(['Your program is ready']);
+    const publishedAt = hooks.programs.programFor(DEMO_JOURNEY_CALL_ID)?.versions[0].publishedAt;
+    expect(publishedAt).toBeInstanceOf(Date);
+    expect(differenceInCalendarDays(new Date(), publishedAt ?? new Date(0))).toBeLessThanOrEqual(BELL_RULES.windowDays);
   });
 
   it('holds a first and a later item for the two-versions seed', () => {

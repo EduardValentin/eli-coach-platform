@@ -5,6 +5,7 @@ import { BACK_LINK_CLASS } from '../PortalBackLink';
 import { ResponsiveSheetDialog, SheetDialogBody, SheetDialogFooter, SheetDialogHeader } from '../ResponsiveSheetDialog';
 import { EYEBROW_CLASS } from '../typography';
 import { cn } from '../ui/utils';
+import { useShowsArchivedMark } from './archivedMark';
 import { ExerciseDetailContext, type ExerciseDetailContent } from './exerciseDetailContent';
 import { ArchivedBadge } from './ExerciseNameButton';
 import { nonEmptyLines } from './ProgramText';
@@ -118,11 +119,11 @@ function ArchivedMark({ titleRef }: { titleRef: RefObject<HTMLHeadingElement> })
 type DetailEyebrowProps = { shown: Shown; titleRef: RefObject<HTMLHeadingElement> };
 
 function DetailEyebrow({ shown, titleRef }: DetailEyebrowProps) {
-  const exercise = shown.swap ?? shown.detail.exercise;
+  const showsMark = useShowsArchivedMark(shown.swap ?? shown.detail.exercise);
   return (
     <>
       {shown.swap && <p className={cn(EYEBROW_CLASS, 'mb-1 pr-10')}>{shown.detail.swapContext}</p>}
-      {exercise.archivedAt && <ArchivedMark titleRef={titleRef} />}
+      {showsMark && <ArchivedMark titleRef={titleRef} />}
     </>
   );
 }

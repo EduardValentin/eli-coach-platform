@@ -5,6 +5,7 @@ import type { ProgramVersion, Weekday } from '../../domain/program';
 import { EmptyState } from '../EmptyState';
 import { cardVariants } from '../ui/card';
 import { Tabs, TabsContent } from '../ui/tabs';
+import { ArchivedMarkContext, type ArchivedMark } from './archivedMark';
 import { DayPanel } from './DayPanel';
 import { ExerciseDetailProvider } from './ExerciseDetail';
 import { NutritionLifestyle } from './NutritionLifestyle';
@@ -28,6 +29,7 @@ type ProgramViewerProps = {
   planNotice?: ReactNode;
   versions: readonly ProgramVersion[];
   versionStates: VersionStates;
+  archivedMark: ArchivedMark;
   versionAction: (version: ProgramVersion) => ReactNode;
   exerciseDetailFooter?: (exercise: Exercise) => ReactNode;
   unwrittenDescription: (block: UnwrittenBlock) => string;
@@ -57,6 +59,7 @@ export function ProgramViewer({
   planNotice,
   versions,
   versionStates,
+  archivedMark,
   versionAction,
   exerciseDetailFooter,
   unwrittenDescription,
@@ -105,37 +108,39 @@ export function ProgramViewer({
   );
 
   return (
-    <ExerciseDetailProvider footer={exerciseDetailFooter}>
-      <div className="@container grid grid-cols-1 gap-6 lg:gap-8">
-        {planPlacement === 'before-week' && plan}
-        <section aria-labelledby={WEEK_HEADING_ID} className="grid grid-cols-1 gap-3">
-          {week.isWritten && shownDay ? (
-            <Tabs variant="rail" value={shownDay.weekday} onValueChange={day => selection.choose({ day: day as Weekday })} className="gap-3">
-              {card(<WeekRailTabs label={railLabel} week={week} restDays="inert" />)}
-              <TabsContent value={shownDay.weekday}>
-                <DayPanel key={`${week.weekOfPlan}-${shownDay.weekday}`} day={shownDay} context={context} />
-              </TabsContent>
-            </Tabs>
-          ) : (
-            <>
-              {card(null)}
-              <div className={cardVariants({ variant: 'panel' })}>
-                <EmptyState
-                  icon={Pencil}
-                  title="This block isn't written yet"
-                  description={unwrittenDescription({ name: blockName(week.block), start: week.blockStart })}
-                  action={unwrittenAction}
-                />
-              </div>
-            </>
-          )}
-          <p role="status" className="sr-only">
-            {announcement}
-          </p>
-        </section>
-        {planPlacement === 'after-week' && plan}
-        <ProgramVersions versions={versions} states={versionStates} action={versionAction} />
-      </div>
-    </ExerciseDetailProvider>
+    <ArchivedMarkContext.Provider value={archivedMark}>
+      <ExerciseDetailProvider footer={exerciseDetailFooter}>
+        <div className="@container grid grid-cols-1 gap-6 lg:gap-8">
+          {planPlacement === 'before-week' && plan}
+          <section aria-labelledby={WEEK_HEADING_ID} className="grid grid-cols-1 gap-3">
+            {week.isWritten && shownDay ? (
+              <Tabs variant="rail" value={shownDay.weekday} onValueChange={day => selection.choose({ day: day as Weekday })} className="gap-3">
+                {card(<WeekRailTabs label={railLabel} week={week} restDays="inert" />)}
+                <TabsContent value={shownDay.weekday}>
+                  <DayPanel key={`${week.weekOfPlan}-${shownDay.weekday}`} day={shownDay} context={context} />
+                </TabsContent>
+              </Tabs>
+            ) : (
+              <>
+                {card(null)}
+                <div className={cardVariants({ variant: 'panel' })}>
+                  <EmptyState
+                    icon={Pencil}
+                    title="This block isn't written yet"
+                    description={unwrittenDescription({ name: blockName(week.block), start: week.blockStart })}
+                    action={unwrittenAction}
+                  />
+                </div>
+              </>
+            )}
+            <p role="status" className="sr-only">
+              {announcement}
+            </p>
+          </section>
+          {planPlacement === 'after-week' && plan}
+          <ProgramVersions versions={versions} states={versionStates} action={versionAction} />
+        </div>
+      </ExerciseDetailProvider>
+    </ArchivedMarkContext.Provider>
   );
 }
