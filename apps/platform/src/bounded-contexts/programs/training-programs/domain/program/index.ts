@@ -199,3 +199,9 @@ export {
   type Weekday,
 } from "./vocabulary";
 export { type ZonedDaysPort } from "./zoned-days-port";
+export type {
+  ProgramNoticeDelivery,
+  ProgramNotificationsPort,
+  ProgramPublishedNotice,
+} from "./program-notifications-port";
+export type { ProgramPublicationOrder } from "./program-publication-order";
