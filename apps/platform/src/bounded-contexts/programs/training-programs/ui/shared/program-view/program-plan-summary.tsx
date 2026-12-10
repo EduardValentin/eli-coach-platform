@@ -14,7 +14,8 @@ import {
   type TimelineWeekAction,
 } from "./dated-plan-timeline";
 import type { PlacedTexts } from "./program-text-placement";
-import { TemplateBody, type TemplateParagraph } from "./text-parts";
+import type { TemplateParagraph } from "./program-text";
+import { TemplateBody } from "./text-parts";
 
 const FOCUS_LABEL = "Focus";
 const NOTE_LABEL = "Personal note";

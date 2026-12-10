@@ -31,7 +31,8 @@ import {
   TextDisclosurePanel,
   TextDisclosureTrigger,
 } from "./text-disclosure";
-import { Emphasised, parseTemplate, TemplateBody } from "./text-parts";
+import { parseTemplate, plainText } from "./program-text";
+import { Emphasised, TemplateBody } from "./text-parts";
 import type { DayContext } from "./week-view";
 
 /** The lead-in of a coach's own progression rule. */
@@ -47,7 +48,7 @@ type SessionPart = { session: WeekSession; context: DayContext };
 /** The standard progression guide as one plain paragraph, for the detail of a row on the standard rule. */
 function progressionGuide({ reading }: DayContext): string {
   return parseTemplate(templateText("progression", reading.language))
-    .paragraphs.map((paragraph) => paragraph.body.replaceAll("**", ""))
+    .paragraphs.map((paragraph) => plainText(paragraph.body))
     .join(" ");
 }
 

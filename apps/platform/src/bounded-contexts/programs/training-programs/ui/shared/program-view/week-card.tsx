@@ -4,7 +4,7 @@ import { cn } from "~/shared/design-system/lib";
 import { cardVariants } from "~/shared/design-system/primitives";
 
 import { TextDisclosureGroup, TextDisclosurePanel } from "./text-disclosure";
-import type { TextPart } from "./text-parts";
+import type { TextPart } from "./program-text";
 import { WEEK_TEXTS } from "./week-nav";
 import type { WeekView } from "./week-view";
 

@@ -11,7 +11,8 @@ import {
 import { cn } from "~/shared/design-system/lib";
 
 import { InlineTextButton } from "./inline-text-button";
-import { TextParts, type HeadingLevel, type TextPart } from "./text-parts";
+import type { TextPart } from "./program-text";
+import { TextParts, type HeadingLevel } from "./text-parts";
 
 type GroupState = {
   isOpen: (value: string) => boolean;

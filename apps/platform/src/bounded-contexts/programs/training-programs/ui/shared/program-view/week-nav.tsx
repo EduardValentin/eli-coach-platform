@@ -14,7 +14,7 @@ import { dayRangeText } from "./calendar-days";
 import { InlineTextButton } from "./inline-text-button";
 import { TargetsSummary } from "./targets-summary";
 import { TextDisclosureTrigger } from "./text-disclosure";
-import type { TextPart } from "./text-parts";
+import type { TextPart } from "./program-text";
 import { weekOfBlockText, weekOfPlanText, type WeekView } from "./week-view";
 
 export const WEEK_TEXTS = "block-and-split";

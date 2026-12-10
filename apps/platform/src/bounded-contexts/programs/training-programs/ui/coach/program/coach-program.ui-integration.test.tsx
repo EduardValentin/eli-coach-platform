@@ -245,6 +245,52 @@ describe("nutrition and lifestyle", () => {
     ).toHaveAttribute("aria-expanded", "false");
   });
 
+  it("renders a repeated list line and a repeated term once per occurrence", async () => {
+    // arrange
+    const user = userEvent.setup();
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
+    await renderPage(
+      withTexts({
+        nutritionNotes: "— Eat protein\n— Eat protein",
+        lifestyleNotes: "**Sleep:** eight hours\n**Sleep:** no screens",
+      }),
+    );
+    const section = screen.getByRole("region", {
+      name: "Nutrition and lifestyle",
+    });
+
+    // act
+    await user.click(
+      within(section).getByRole("button", { name: "Nutrition" }),
+    );
+
+    // assert
+    expect(
+      within(section)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual(["Eat protein", "Eat protein"]);
+
+    // act
+    await user.click(
+      within(section).getByRole("button", { name: "Lifestyle" }),
+    );
+
+    // assert
+    expect(
+      within(section)
+        .getAllByRole("term")
+        .map((term) => term.textContent),
+    ).toEqual(["Sleep:", "Sleep:"]);
+    expect(
+      consoleError.mock.calls.filter((call) =>
+        String(call[0]).includes("same key"),
+      ),
+    ).toEqual([]);
+  });
+
   it("shows no such section when neither is written", async () => {
     // arrange, act
     await renderPage(PUBLISHED);

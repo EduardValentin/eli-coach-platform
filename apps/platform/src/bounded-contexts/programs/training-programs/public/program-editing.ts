@@ -87,7 +87,6 @@ export {
   type SlotUnit,
   type SplitShape,
   type SteadySegment,
-  type TemplateKey,
   type TrainingDays,
   type WarmUpItem,
   type WeekContext,

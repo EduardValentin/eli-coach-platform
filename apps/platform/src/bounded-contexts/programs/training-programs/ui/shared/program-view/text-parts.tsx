@@ -1,39 +1,10 @@
 import { cn, WIDGET_TITLE_CLASS } from "~/shared/design-system/lib";
 
-/** One paragraph of a program text; a bold opening phrase is its `lead`. */
-export type TemplateParagraph = { lead?: string; body: string };
+import type { TemplateParagraph, TextPart } from "./program-text";
 
-/** A text as it is placed in the program, under its heading when it has one. */
-export type TextPart = {
-  heading: string | null;
-  paragraphs: TemplateParagraph[];
-};
-
-type ParsedTemplate = { title: string; paragraphs: TemplateParagraph[] };
-
-const HEADING_LINE = /^\*\*([^*]+)\*\*$/;
-const LEAD_LINE = /^\*\*([^*]+)\*\*\s+(.+)$/;
 const LIST_ITEM = /^—\s+/;
 const ORDERED_ITEM = /^\d+\.\s+/;
 const EMPHASIS = /(\*\*[^*]+\*\*|\*[^*]+\*)/;
-
-function paragraphOf(line: string): TemplateParagraph {
-  const lead = LEAD_LINE.exec(line);
-
-  return lead ? { lead: lead[1], body: lead[2] } : { body: line };
-}
-
-/** A bold first line is the text's title; every other line is a paragraph. */
-export function parseTemplate(text: string): ParsedTemplate {
-  const lines = text
-    .split("\n")
-    .filter((line) => line.trim() !== "")
-    .map((line) => line.trim());
-  const heading = HEADING_LINE.exec(lines[0] ?? "");
-  const body = heading ? lines.slice(1) : lines;
-
-  return { title: heading?.[1] ?? "", paragraphs: body.map(paragraphOf) };
-}
 
 export function Emphasised({ text }: { text: string }) {
   return text.split(EMPHASIS).map((part, index) => {
@@ -121,8 +92,8 @@ export function TemplateBody({ paragraphs, className }: TemplateBodyProps) {
 
         return (
           <List key={index} className={TEMPLATE_TEXT_CLASSES[run.kind]}>
-            {run.items.map((item) => (
-              <li key={item}>
+            {run.items.map((item, itemIndex) => (
+              <li key={itemIndex}>
                 <Emphasised text={item} />
               </li>
             ))}
@@ -141,8 +112,6 @@ function isTermList(paragraphs: readonly TemplateParagraph[]): boolean {
   );
 }
 
-const TERM_DASH = /^—\s+/;
-
 function TermList({
   paragraphs,
 }: {
@@ -150,14 +119,11 @@ function TermList({
 }) {
   return (
     <dl className="max-w-xl divide-y divide-border-subtle text-base">
-      {paragraphs.map((paragraph) => (
-        <div
-          key={paragraph.lead}
-          className="grid gap-0.5 py-2.5 first:pt-0 last:pb-0"
-        >
+      {paragraphs.map((paragraph, index) => (
+        <div key={index} className="grid gap-0.5 py-2.5 first:pt-0 last:pb-0">
           <dt className="font-semibold text-text-primary">{paragraph.lead}</dt>
           <dd className="text-text-primary">
-            <Emphasised text={paragraph.body.replace(TERM_DASH, "")} />
+            <Emphasised text={paragraph.body.replace(LIST_ITEM, "")} />
           </dd>
         </div>
       ))}

@@ -9,7 +9,8 @@ import {
 import { Leaf } from "lucide-react";
 
 import type { PlacedTexts } from "./program-text-placement";
-import { TextParts, type TextPart } from "./text-parts";
+import type { TextPart } from "./program-text";
+import { TextParts } from "./text-parts";
 
 const HEADING_ID = "program-nutrition-lifestyle";
 
