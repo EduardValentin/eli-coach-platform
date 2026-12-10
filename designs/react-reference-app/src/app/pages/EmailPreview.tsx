@@ -17,6 +17,10 @@ import { StoreOrder, type StoreOrderVariant } from '../../email-templates/StoreO
 import { ClientInvitation } from '../../email-templates/ClientInvitation';
 import { DetailsRequest } from '../../email-templates/DetailsRequest';
 import {
+  ProgramPublished,
+  type ProgramPublishedVariant,
+} from '../../email-templates/ProgramPublished';
+import {
   AssessmentCallVisitorConfirmation,
   type AssessmentCallEmailVariant,
 } from '../../email-templates/AssessmentCallVisitorConfirmation';
@@ -51,6 +55,7 @@ type TemplateKey =
   | 'store-order'
   | 'client-invitation'
   | 'details-request'
+  | 'program-published'
   | 'payment-link'
   | 'assessment-call-visitor'
   | 'assessment-call-coach'
@@ -221,6 +226,14 @@ const TEMPLATES: TemplateOption[] = [
     key: 'details-request',
     label: 'Details request',
     variants: [{ value: 'request', label: 'Request for more details' }],
+  },
+  {
+    key: 'program-published',
+    label: 'Program published',
+    variants: [
+      { value: 'first', label: 'First version' },
+      { value: 'later', label: 'Later version' },
+    ],
   },
   {
     key: 'payment-link',
@@ -401,6 +414,16 @@ export function EmailPreview() {
           clientName="Jane"
           coachName="Eli"
           portalUrl={`${window.location.origin}/portal`}
+        />
+      );
+    }
+    if (template === 'program-published') {
+      return (
+        <ProgramPublished
+          variant={variant as ProgramPublishedVariant}
+          clientName="Jane"
+          coachName="Eli"
+          programUrl={`${window.location.origin}/portal/program`}
         />
       );
     }
