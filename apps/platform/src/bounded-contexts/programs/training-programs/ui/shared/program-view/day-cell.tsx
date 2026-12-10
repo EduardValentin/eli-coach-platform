@@ -175,10 +175,9 @@ const DATE_INK: Record<DayKind, string> = {
 };
 
 const TODAY_DATE_INK: Record<DayKind, string> = {
-  session: "text-text-primary @3xl:text-text-primary",
-  cardio:
-    "text-text-primary @3xl:text-training-recovery-ink @3xl:group-data-[state=active]/day:text-text-primary",
-  rest: "text-text-primary @3xl:text-text-primary",
+  ...DATE_INK,
+  session: "text-text-primary",
+  rest: "text-text-primary",
 };
 
 function CheckInLabel() {

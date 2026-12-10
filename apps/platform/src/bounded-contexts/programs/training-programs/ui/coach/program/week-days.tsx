@@ -31,13 +31,11 @@ import {
   type Weekday,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
-import { blockEditing } from "./builder-editing";
 import {
   DayFace,
   dayCellVariants,
   KIND_ICON,
 } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/day-cell";
-import { useDestructiveConfirm } from "./destructive-confirm";
 import { useContainerWidthRem } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/use-container-width-rem";
 import {
   planOn,
@@ -50,6 +48,8 @@ import {
 } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/week-wording";
 import { weekdayAbbreviation } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import { WeekRailTabs } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/week-rail";
+import { blockEditing } from "./builder-editing";
+import { useDestructiveConfirm } from "./destructive-confirm";
 
 type WeekDaysProps = {
   block: Block;

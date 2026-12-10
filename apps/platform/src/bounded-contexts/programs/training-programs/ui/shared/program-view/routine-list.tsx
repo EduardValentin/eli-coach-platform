@@ -33,7 +33,7 @@ function RoutineSection({
   return (
     <section
       aria-labelledby={headingId}
-      className={cn({ "bg-surface-subtle": banded }) || undefined}
+      className={banded ? "bg-surface-subtle" : undefined}
     >
       <div
         className={cn(

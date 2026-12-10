@@ -12,16 +12,16 @@ import {
 import {
   exerciseDetailOf,
   type ExerciseDetailContent,
-} from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/exercise-detail-content";
+} from "./exercise-detail-content";
 import {
   counted,
   formatRange,
   perSideUnit,
   repsSuffix,
   roundsItemAmount,
-} from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/program-view";
-import type { RoutineAmountText } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/routine-list";
-import { rowTargets } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/targets";
+} from "./program-view";
+import type { RoutineAmountText } from "./routine-list";
+import { rowTargets } from "./targets";
 
 import { IntensityValue } from "./intensity-value";
 
