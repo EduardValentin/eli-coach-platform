@@ -1,6 +1,7 @@
 import { COACH_DISPLAY_NAME } from "~/shared/brand";
 import {
   LetterEmail,
+  renderLetterEmailText,
   type LetterEmailCopy,
   type LetterEmailViewModel,
 } from "~/shared/email/index.server";
@@ -50,27 +51,6 @@ export function createProgramPublishedEmailContent(
   return {
     html: `<!doctype html>${renderToStaticMarkup(<LetterEmail {...viewModel} />)}`,
     subject: viewModel.copy.subject,
-    text: renderText(viewModel),
+    text: renderLetterEmailText(viewModel),
   };
-}
-
-function renderText({
-  actionUrl,
-  contactEmail,
-  copy,
-  currentYear,
-}: LetterEmailViewModel): string {
-  return [
-    copy.heading,
-    "",
-    copy.greeting,
-    copy.body,
-    "",
-    `${copy.buttonLabel}: ${actionUrl}`,
-    "",
-    copy.signoff,
-    "",
-    `Contact: ${contactEmail}`,
-    `© ${currentYear} Evoa Fitness`,
-  ].join("\n");
 }

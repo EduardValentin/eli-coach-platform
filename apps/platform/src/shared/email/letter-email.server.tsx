@@ -56,7 +56,7 @@ const buttonSectionStyle: CSSProperties = {
   textAlign: "center",
 };
 
-const answerButtonStyle: CSSProperties = {
+const actionButtonStyle: CSSProperties = {
   backgroundColor: EMAIL_COLORS.pink,
   borderRadius: "14px",
   color: EMAIL_COLORS.white,
@@ -147,7 +147,7 @@ export function LetterEmail({
             </EmailSection>
 
             <EmailSection style={buttonSectionStyle}>
-              <EmailLink href={actionUrl} style={answerButtonStyle}>
+              <EmailLink href={actionUrl} style={actionButtonStyle}>
                 {copy.buttonLabel}
               </EmailLink>
             </EmailSection>
@@ -174,4 +174,25 @@ export function LetterEmail({
       </EmailBody>
     </EmailHtml>
   );
+}
+
+export function renderLetterEmailText({
+  actionUrl,
+  contactEmail,
+  copy,
+  currentYear,
+}: LetterEmailViewModel): string {
+  return [
+    copy.heading,
+    "",
+    copy.greeting,
+    copy.body,
+    "",
+    `${copy.buttonLabel}: ${actionUrl}`,
+    "",
+    copy.signoff,
+    "",
+    `Contact: ${contactEmail}`,
+    `© ${currentYear} Evoa Fitness`,
+  ].join("\n");
 }

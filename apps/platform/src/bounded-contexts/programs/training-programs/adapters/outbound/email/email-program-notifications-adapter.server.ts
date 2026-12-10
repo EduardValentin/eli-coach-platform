@@ -41,7 +41,7 @@ export class EmailProgramNotificationsAdapter implements ProgramNotificationsPor
       to: notice.client.email,
     });
 
-    return result.kind === "sent" ? "sent" : result.kind;
+    return result.kind;
   }
 
   private programUrl(): string {
