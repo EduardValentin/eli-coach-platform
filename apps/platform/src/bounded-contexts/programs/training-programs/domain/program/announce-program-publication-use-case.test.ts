@@ -115,6 +115,7 @@ describe("AnnounceProgramPublicationUseCase", () => {
       clientId: "client-1",
       programId: "program-1",
       versionNumber: 1,
+      failure: "threw",
       cause,
     });
     expect(belled).toHaveBeenCalledOnce();
@@ -133,7 +134,7 @@ describe("AnnounceProgramPublicationUseCase", () => {
       // assert
       expect(emailFailed).toHaveBeenCalledOnce();
       expect(emailFailed).toHaveBeenCalledWith(
-        expect.objectContaining({ cause: delivery }),
+        expect.objectContaining({ failure: delivery }),
       );
       expect(belled).toHaveBeenCalledOnce();
     },
@@ -156,7 +157,11 @@ describe("AnnounceProgramPublicationUseCase", () => {
     // assert
     expect(bellFailed).toHaveBeenCalledOnce();
     expect(bellFailed).toHaveBeenCalledWith(
-      expect.objectContaining({ clientId: "client-1", cause }),
+      expect.objectContaining({
+        clientId: "client-1",
+        failure: "threw",
+        cause,
+      }),
     );
     expect(emailed).toHaveBeenCalledOnce();
   });
@@ -172,6 +177,12 @@ describe("AnnounceProgramPublicationUseCase", () => {
     // assert
     expect(emailed).not.toHaveBeenCalled();
     expect(emailFailed).toHaveBeenCalledOnce();
+    expect(emailFailed).toHaveBeenCalledWith({
+      clientId: "client-1",
+      programId: "program-1",
+      versionNumber: 1,
+      failure: "no-contact",
+    });
     expect(belled).toHaveBeenCalledOnce();
   });
 

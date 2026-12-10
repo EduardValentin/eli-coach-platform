@@ -45,7 +45,12 @@ export class AnnounceProgramPublicationUseCase {
       const client = await clientContactPort.contactOf(announcement.clientId);
 
       if (!client) {
-        throw new Error("The client has no contact to email.");
+        programIncidentsPort.programPublicationEmailFailed({
+          ...this.identifiersOf(announcement),
+          failure: "no-contact",
+        });
+
+        return;
       }
 
       const delivery = await programNotificationsPort.programPublished({
@@ -57,11 +62,15 @@ export class AnnounceProgramPublicationUseCase {
       });
 
       if (delivery !== "sent") {
-        throw delivery;
+        programIncidentsPort.programPublicationEmailFailed({
+          ...this.identifiersOf(announcement),
+          failure: delivery,
+        });
       }
     } catch (cause) {
       programIncidentsPort.programPublicationEmailFailed({
         ...this.identifiersOf(announcement),
+        failure: "threw",
         cause,
       });
     }
@@ -81,6 +90,7 @@ export class AnnounceProgramPublicationUseCase {
     } catch (cause) {
       programIncidentsPort.programPublicationBellFailed({
         ...this.identifiersOf(announcement),
+        failure: "threw",
         cause,
       });
     }

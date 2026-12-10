@@ -61,6 +61,7 @@ describe("ProgramIncidentsAdapter", () => {
         clientId: "client-1",
         programId: "program-1",
         versionNumber: 2,
+        failure: "threw",
         cause,
       });
 
@@ -71,12 +72,43 @@ describe("ProgramIncidentsAdapter", () => {
         programId: "program-1",
         versionNumber: 2,
         errorCategory,
+        failure: "threw",
         errorClass: "Error",
         errorCode: "ECONNREFUSED",
       });
       expect(JSON.stringify(consoleError.mock.calls)).not.toContain(
         "ana@example.com",
       );
+    },
+  );
+
+  it.each(["rejected", "unconfirmed", "no-contact"] as const)(
+    "logs an email that failed as %s by that outcome, with no error class",
+    (failure) => {
+      // arrange
+      const consoleError = vi
+        .spyOn(console, "error")
+        .mockImplementation(() => undefined);
+      const programIncidentsAdapter = new ProgramIncidentsAdapter(
+        new ConsoleLoggerAdapter(),
+      );
+
+      // act
+      programIncidentsAdapter.programPublicationEmailFailed({
+        clientId: "client-1",
+        programId: "program-1",
+        versionNumber: 1,
+        failure,
+      });
+
+      // assert
+      expect(consoleError.mock.calls[0][1]).toEqual({
+        clientId: "client-1",
+        programId: "program-1",
+        versionNumber: 1,
+        errorCategory: "program_publication_email_failure",
+        failure,
+      });
     },
   );
 });

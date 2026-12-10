@@ -47,6 +47,7 @@ export class ProgramIncidentsAdapter implements ProgramIncidentsPort {
       clientId,
       programId,
       versionNumber,
+      failure,
       cause,
     }: Parameters<ProgramIncidentsPort["programPublicationBellFailed"]>[0],
     errorCategory: string,
@@ -56,8 +57,11 @@ export class ProgramIncidentsAdapter implements ProgramIncidentsPort {
       programId,
       versionNumber,
       errorCategory,
-      errorClass: errorClassOf(cause),
-      ...errorCodeOf(cause),
+      failure,
+      ...(failure === "threw" && {
+        errorClass: errorClassOf(cause),
+        ...errorCodeOf(cause),
+      }),
     };
   }
 }

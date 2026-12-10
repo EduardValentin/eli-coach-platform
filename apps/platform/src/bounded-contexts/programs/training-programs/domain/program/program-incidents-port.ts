@@ -3,11 +3,15 @@ type ProgramStartFailedIncident = {
   error: unknown;
 };
 
+type ProgramPublicationFailure =
+  "threw" | "rejected" | "unconfirmed" | "no-contact";
+
 type ProgramPublicationIncident = {
   clientId: string;
   programId: string;
   versionNumber: number;
-  cause: unknown;
+  failure: ProgramPublicationFailure;
+  cause?: unknown;
 };
 
 export interface ProgramIncidentsPort {
