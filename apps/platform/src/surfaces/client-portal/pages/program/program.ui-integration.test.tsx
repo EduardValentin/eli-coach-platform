@@ -112,23 +112,17 @@ describe("her Program page", () => {
     ).not.toBeInTheDocument();
   });
 
-  it.each([
-    ["needs-details", NEEDS_DETAILS],
-    ["no status", null],
-  ])(
-    "shows her published reading and not the panel when her status is %s",
-    async (_case, programStatus) => {
-      // arrange, act
-      renderProgramPage({ program: PUBLISHED, programStatus });
+  it("shows her published reading and not the on-its-way panel", async () => {
+    // arrange, act
+    renderProgramPage({ program: PUBLISHED, programStatus: null });
 
-      // assert
-      expect(
-        await screen.findByRole("heading", { level: 2, name: "Plan" }),
-      ).toBeInTheDocument();
-      expect(screen.queryByText(ON_ITS_WAY)).not.toBeInTheDocument();
-      expect(
-        screen.queryByRole("link", { name: DASHBOARD_LINK }),
-      ).not.toBeInTheDocument();
-    },
-  );
+    // assert
+    expect(
+      await screen.findByRole("heading", { level: 2, name: "Plan" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(ON_ITS_WAY)).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: DASHBOARD_LINK }),
+    ).not.toBeInTheDocument();
+  });
 });

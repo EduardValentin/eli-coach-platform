@@ -74,16 +74,14 @@ export function ArchivedBadge({ id }: { id?: string }) {
 }
 
 /** Whether it is archived, what the name opens, then where it sits when the day holds it more than once: "archived, cues, segment 2". */
-function spokenOpens(
-  exercise: LibraryExercise,
-  place: string | undefined,
-  marked: boolean,
-): string {
-  return [
-    marked && "archived",
-    exercise.videoPath ? "cues and video" : "cues",
-    place,
-  ]
+type SpokenOpens = {
+  mark: "archived" | null;
+  exercise: LibraryExercise;
+  place: string | undefined;
+};
+
+function spokenOpens({ mark, exercise, place }: SpokenOpens): string {
+  return [mark, exercise.videoPath ? "cues and video" : "cues", place]
     .filter(Boolean)
     .join(", ");
 }
@@ -154,7 +152,11 @@ export function ExerciseNameButton({
         </InlineTextButton>
       </ArchivedName>
       <span id={opensId} aria-hidden="true" className="sr-only">
-        {spokenOpens(detail.exercise, place, marked)}
+        {spokenOpens({
+          mark: marked ? "archived" : null,
+          exercise: detail.exercise,
+          place,
+        })}
       </span>
     </>
   );

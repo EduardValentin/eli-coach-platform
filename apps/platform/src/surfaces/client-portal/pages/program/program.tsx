@@ -13,14 +13,14 @@ import { ProgramOnItsWay } from "~/bounded-contexts/sales/subscriptions/ui/clien
 import { clientPortalPageMeta } from "~/surfaces/client-portal/shell/client-portal-meta";
 
 export async function loader(args: LoaderFunctionArgs) {
-  const [program, programStatus] = await Promise.all([
-    args.context
-      .get(trainingProgramsContext)
-      .ownProgramController.loadOwnProgram(args),
-    args.context
-      .get(subscriptionsContext)
-      .subscriptionController.loadProgramStatus(args),
-  ]);
+  const program = await args.context
+    .get(trainingProgramsContext)
+    .ownProgramController.loadOwnProgram(args);
+  if (program.state === "published") return { program, programStatus: null };
+
+  const programStatus = await args.context
+    .get(subscriptionsContext)
+    .subscriptionController.loadProgramStatus(args);
 
   return { program, programStatus };
 }
