@@ -5,7 +5,7 @@ import {
   coachCheckinPath,
 } from '../utils/checkinLinks';
 import { formatShortDay, formatSlotTime } from '../utils/dateFormatters';
-import type { Program } from './program';
+import type { Program, ProgramVersion } from './program';
 import { PROGRAM_READY_NOTIFICATION } from '../utils/reviewCallListing';
 
 export type NotificationParty = 'coach' | 'client';
@@ -89,21 +89,24 @@ export type PublicationArrival = {
   arrivedAt: Date;
 };
 
+type PublishedVersion = ProgramVersion & { publishedAt: Date };
+
+function isPublished(version: ProgramVersion): version is PublishedVersion {
+  return version.publishedAt !== null;
+}
+
+function publicationOrderOf(version: ProgramVersion): 'first' | 'later' {
+  return version.number === 1 ? 'first' : 'later';
+}
+
 export function publicationArrivals(program: Program | undefined): PublicationArrival[] {
-  return (program?.versions ?? []).flatMap((version) =>
-    version.publishedAt
-      ? [
-          {
-            id: `program-published-${program?.callId}-${version.number}`,
-            event: {
-              kind: 'program.published' as const,
-              facts: { publication: version.number === 1 ? ('first' as const) : ('later' as const) },
-            },
-            arrivedAt: version.publishedAt,
-          },
-        ]
-      : [],
-  );
+  if (!program) return [];
+
+  return program.versions.filter(isPublished).map((version) => ({
+    id: `program-published-${program.callId}-${version.number}`,
+    event: { kind: 'program.published', facts: { publication: publicationOrderOf(version) } },
+    arrivedAt: version.publishedAt,
+  }));
 }
 
 export function isUnread(notification: BellNotification): boolean {

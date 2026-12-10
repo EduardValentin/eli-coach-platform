@@ -3,7 +3,7 @@ type ProgramStartFailedIncident = {
   error: unknown;
 };
 
-type ProgramPublicationFailure =
+export type ProgramPublicationFailure =
   "threw" | "rejected" | "unconfirmed" | "no-contact";
 
 type ProgramPublicationIncident = {

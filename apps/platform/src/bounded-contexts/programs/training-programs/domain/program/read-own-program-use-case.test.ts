@@ -117,7 +117,7 @@ function readOwnProgram({
     ownClientPort: { clientIdOf: async () => clientId },
     programStorePort: { findByClientId: async () => program },
     libraryExercisesPort: {
-      listForClient: async (exerciseIds) => {
+      listUsedByProgram: async (exerciseIds) => {
         libraryAskedFor.push(exerciseIds);
 
         return library;

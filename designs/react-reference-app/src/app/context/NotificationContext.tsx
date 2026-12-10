@@ -18,6 +18,7 @@ import {
   type NotificationReading,
   type NotificationRecipient,
 } from '../domain/notifications';
+import type { Program } from '../domain/program';
 import { DEMO_CLIENT } from '../services/demoClient';
 import { browserTimeZone } from '../utils/dateFormatters';
 import { needsReviewCall } from '../utils/reviewCallListing';
@@ -87,6 +88,18 @@ function withEntry(inbox: Inbox, recipient: NotificationRecipient, notification:
   };
 }
 
+function publicationNotifications(
+  program: Program | undefined,
+  readAtById: Record<string, Date>,
+): BellNotification[] {
+  return publicationArrivals(program).map(({ id, event, arrivedAt }) => ({
+    ...event,
+    id,
+    arrivedAt,
+    readAt: readAtById[id] ?? null,
+  }));
+}
+
 function useMinuteClock(): Date {
   const [now, setNow] = useState(() => new Date());
 
@@ -134,15 +147,8 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
   const programReadyShown = includesPostMvp && readerParty === 'client' && needsReviewCall(demoJourney);
 
   const readerEntries = useMemo(() => {
-    const publications: BellNotification[] =
-      readerParty === 'client'
-        ? publicationArrivals(demoProgram).map(({ id, event, arrivedAt }) => ({
-            ...event,
-            id,
-            arrivedAt,
-            readAt: publicationsReadAt[id] ?? null,
-          }))
-        : [];
+    const publications =
+      readerParty === 'client' ? publicationNotifications(demoProgram, publicationsReadAt) : [];
     const stored = readerKey ? (inbox.entries[readerKey] ?? []) : [];
     const shown = stored.filter((notification) => includesPostMvp || !isPostMvpNotification(notification));
     if (!programReadyShown) return [...publications, ...shown];

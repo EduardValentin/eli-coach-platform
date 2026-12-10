@@ -180,7 +180,7 @@ function startProgram({
   const clientCoachingPort = new InMemoryClientCoachingAdapter(clientCoaching);
   const libraryExercisesPort = {
     listFor: vi.fn(async () => libraryExercises),
-    listForClient: vi.fn(async () => []),
+    listUsedByProgram: vi.fn(async () => []),
   };
   const inMemoryExerciseUsageAdapter = new InMemoryExerciseUsageAdapter();
   const startProgramUseCase = new StartProgramUseCase({

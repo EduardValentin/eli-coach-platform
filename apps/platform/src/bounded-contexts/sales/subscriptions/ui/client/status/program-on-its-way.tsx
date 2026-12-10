@@ -32,7 +32,7 @@ function awaitedTextOf(line: AwaitedProgramLine, timeZone: string): string {
     case "waiting":
       return `Eli starts working on your program on ${formatDayMonth(line.workStartsOn, timeZone)}, once your 14-day right of withdrawal has passed.`;
     case "standing":
-      return line.line;
+      return line.text;
   }
 }
 

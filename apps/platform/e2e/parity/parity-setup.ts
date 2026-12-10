@@ -637,14 +637,14 @@ class ParityClients {
     private readonly clerk: ClerkClient,
   ) {}
 
-  unsignedIdentity(): DemoClientIdentity {
+  identityWithoutSignIn(): DemoClientIdentity {
     return {
       authSubjectId: `user_e2e_${randomUUID()}`,
       email: this.run.mintEmail(),
     };
   }
 
-  async signableIdentity(): Promise<DemoClientIdentity> {
+  async createSignInClientIdentity(): Promise<DemoClientIdentity> {
     const email = this.run.mintEmail();
     const user = await this.clerk.users.createUser({ emailAddress: [email] });
 
@@ -656,7 +656,7 @@ class ParityClients {
 
   async provisionWithProgram(
     session: CoachSession,
-    identity: DemoClientIdentity = this.unsignedIdentity(),
+    identity: DemoClientIdentity = this.identityWithoutSignIn(),
   ): Promise<string> {
     const clientId = await this.provisionDemoClient(identity, {
       state: "approved",
@@ -835,8 +835,8 @@ async function seed(
     const builderClientId = await clients.provisionWithProgram(session);
     const readingIdentity =
       viewer === READING_CLIENT
-        ? await clients.signableIdentity()
-        : clients.unsignedIdentity();
+        ? await clients.createSignInClientIdentity()
+        : clients.identityWithoutSignIn();
     const readingClientId = await clients.provisionWithProgram(
       session,
       readingIdentity,
@@ -881,16 +881,14 @@ async function seed(
       realUrl: urls.real,
       log: (message) => script.log(message),
     }).mint();
-    if (viewer === null) {
-      await session.saveStorageState(run.record.storageState);
-    } else {
-      const email =
-        viewer === READING_CLIENT
-          ? readingIdentity.email
-          : await provisionAwaitingClient(clients, viewer);
-      await signInAsClient(run, { browser, baseURL: urls.real, email });
-      script.log(`signed in as the ${viewer} client`);
-    }
+    await saveViewerSession(run, {
+      browser,
+      baseURL: urls.real,
+      viewer,
+      session,
+      clients,
+      readingEmail: readingIdentity.email,
+    });
 
     return {
       ...checkout,
@@ -906,11 +904,43 @@ async function seed(
   }
 }
 
+async function saveViewerSession(
+  run: SetupRun,
+  {
+    browser,
+    baseURL,
+    viewer,
+    session,
+    clients,
+    readingEmail,
+  }: {
+    browser: Browser;
+    baseURL: string;
+    viewer: ParityClient | null;
+    session: CoachSession;
+    clients: ParityClients;
+    readingEmail: string;
+  },
+): Promise<void> {
+  if (viewer === null) {
+    await session.saveStorageState(run.record.storageState);
+
+    return;
+  }
+
+  const email =
+    viewer === READING_CLIENT
+      ? readingEmail
+      : await provisionAwaitingClient(clients, viewer);
+  await signInAsClient(run, { browser, baseURL, email });
+  script.log(`signed in as the ${viewer} client`);
+}
+
 async function provisionAwaitingClient(
   clients: ParityClients,
   client: AwaitingClient,
 ): Promise<string> {
-  const identity = await clients.signableIdentity();
+  const identity = await clients.createSignInClientIdentity();
   await clients.provisionDemoClient(identity, standingOf(client, new Date()));
   script.log(`created the ${client} client, with nothing published`);
 

@@ -29,7 +29,7 @@ export class ExerciseLibraryLibraryExercisesAdapter implements LibraryExercisesP
     );
   }
 
-  async listForClient(
+  async listUsedByProgram(
     exerciseIds: readonly string[],
   ): Promise<LibraryExercise[]> {
     const exercises =

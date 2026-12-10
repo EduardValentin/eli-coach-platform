@@ -157,7 +157,7 @@ describe("ExerciseLibraryLibraryExercisesAdapter", () => {
     },
   );
 
-  describe("listForClient", () => {
+  describe("listUsedByProgram", () => {
     it("translates the exercises asked for by id, archived ones included, unknown ids skipped, with her own video address", async () => {
       // arrange
       const exerciseLibraryLibraryExercisesAdapter = adapterOver({
@@ -166,7 +166,7 @@ describe("ExerciseLibraryLibraryExercisesAdapter", () => {
 
       // act
       const libraryExercises =
-        await exerciseLibraryLibraryExercisesAdapter.listForClient([
+        await exerciseLibraryLibraryExercisesAdapter.listUsedByProgram([
           "exercise-1",
           "exercise-2",
           "unknown",
@@ -196,7 +196,7 @@ describe("ExerciseLibraryLibraryExercisesAdapter", () => {
       });
 
       // act
-      const listed = exerciseLibraryLibraryExercisesAdapter.listForClient([
+      const listed = exerciseLibraryLibraryExercisesAdapter.listUsedByProgram([
         "exercise-1",
       ]);
 

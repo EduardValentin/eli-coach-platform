@@ -65,7 +65,7 @@ export function LetterEmailLayout({
             </EmailSection>
 
             <EmailSection style={buttonSectionStyle}>
-              <EmailLink href={buttonHref} style={answerButtonStyle}>
+              <EmailLink href={buttonHref} style={actionButtonStyle}>
                 {buttonLabel}
               </EmailLink>
             </EmailSection>
@@ -188,7 +188,7 @@ const buttonSectionStyle: React.CSSProperties = {
   textAlign: 'center',
 };
 
-const answerButtonStyle: React.CSSProperties = {
+const actionButtonStyle: React.CSSProperties = {
   display: 'inline-block',
   backgroundColor: BRAND.pink,
   color: BRAND.white,

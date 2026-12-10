@@ -86,15 +86,7 @@ function spokenOpens({ mark, exercise, place }: SpokenOpens): string {
     .join(", ");
 }
 
-function ArchivedName({
-  exercise,
-  children,
-}: {
-  exercise: LibraryExercise;
-  children: ReactNode;
-}) {
-  if (!useShowsArchivedMark(exercise)) return children;
-
+function ArchivedName({ children }: { children: ReactNode }) {
   return (
     <span className="inline-flex min-w-0 flex-wrap items-center gap-x-2">
       {children}
@@ -120,7 +112,7 @@ export function ExerciseNameButton({
 }: ExerciseNameButtonProps) {
   const openDetail = useOpenExerciseDetail();
   const opensId = useId();
-  const marked = useShowsArchivedMark(detail?.exercise);
+  const showsArchivedMark = useShowsArchivedMark(detail?.exercise);
 
   if (!detail) {
     return (
@@ -137,23 +129,29 @@ export function ExerciseNameButton({
     );
   }
 
+  const nameButton = (
+    <InlineTextButton
+      aria-haspopup="dialog"
+      aria-describedby={opensId}
+      size={TEXT_SIZE[size]}
+      weight={weight}
+      className={cn("leading-snug", ROW_CLASS[size])}
+      onClick={(event) => openDetail(detail, event.currentTarget)}
+    >
+      <ExerciseNameWords exercise={detail.exercise} />
+    </InlineTextButton>
+  );
+
   return (
     <>
-      <ArchivedName exercise={detail.exercise}>
-        <InlineTextButton
-          aria-haspopup="dialog"
-          aria-describedby={opensId}
-          size={TEXT_SIZE[size]}
-          weight={weight}
-          className={cn("leading-snug", ROW_CLASS[size])}
-          onClick={(event) => openDetail(detail, event.currentTarget)}
-        >
-          <ExerciseNameWords exercise={detail.exercise} />
-        </InlineTextButton>
-      </ArchivedName>
+      {showsArchivedMark ? (
+        <ArchivedName>{nameButton}</ArchivedName>
+      ) : (
+        nameButton
+      )}
       <span id={opensId} aria-hidden="true" className="sr-only">
         {spokenOpens({
-          mark: marked ? "archived" : null,
+          mark: showsArchivedMark ? "archived" : null,
           exercise: detail.exercise,
           place,
         })}

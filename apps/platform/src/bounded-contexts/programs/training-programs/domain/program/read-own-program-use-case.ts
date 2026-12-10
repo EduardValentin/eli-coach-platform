@@ -27,7 +27,7 @@ export type OwnProgramReading =
 type ReadOwnProgramUseCaseOptions = {
   ownClientPort: OwnClientPort;
   programStorePort: Pick<ProgramStorePort, "findByClientId">;
-  libraryExercisesPort: Pick<LibraryExercisesPort, "listForClient">;
+  libraryExercisesPort: Pick<LibraryExercisesPort, "listUsedByProgram">;
   checkInWeekdayPort: CheckInWeekdayPort;
   clockPort: ClockPort;
 };
@@ -58,7 +58,7 @@ export class ReadOwnProgramUseCase {
       return { status: "awaiting" };
     }
 
-    const exercises = await libraryExercisesPort.listForClient(
+    const exercises = await libraryExercisesPort.listUsedByProgram(
       ProgramExerciseIds.usedBy(reading.content),
     );
 

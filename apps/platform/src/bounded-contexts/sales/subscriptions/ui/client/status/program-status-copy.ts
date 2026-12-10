@@ -42,7 +42,7 @@ export const ANSWER_NOW_LABEL = "Answer now";
 export type AwaitedProgramLine =
   | { kind: "details-asked" }
   | { kind: "waiting"; workStartsOn: string }
-  | { kind: "standing"; line: string };
+  | { kind: "standing"; text: string };
 
 export function waitingWorkStartOf(status: ProgramStatus): string | null {
   return status.kind === "needs-details" ? null : status.workStartsOn;
@@ -52,7 +52,7 @@ export function awaitedProgramLineOf(
   status: ProgramStatus | null,
 ): AwaitedProgramLine {
   if (!status) {
-    return { kind: "standing", line: AWAITED_FALLBACK_LINE };
+    return { kind: "standing", text: AWAITED_FALLBACK_LINE };
   }
 
   if (status.kind === "needs-details") {
@@ -65,7 +65,7 @@ export function awaitedProgramLineOf(
     return { kind: "waiting", workStartsOn };
   }
 
-  return { kind: "standing", line: SUPPORTING_LINES[status.kind] };
+  return { kind: "standing", text: SUPPORTING_LINES[status.kind] };
 }
 
 export type ProgramStatusMoment = {

@@ -1,6 +1,9 @@
 import type { ClientContactPort } from "./client-contact-port";
 import type { ProgramBellPort } from "./program-bell-port";
-import type { ProgramIncidentsPort } from "./program-incidents-port";
+import type {
+  ProgramIncidentsPort,
+  ProgramPublicationFailure,
+} from "./program-incidents-port";
 import type { ProgramNotificationsPort } from "./program-notifications-port";
 import type { ProgramPublicationOrder } from "./program-publication-order";
 
@@ -35,23 +38,25 @@ export class AnnounceProgramPublicationUseCase {
   private async sendEmail(
     announcement: ProgramPublicationAnnouncement,
   ): Promise<void> {
-    const {
-      clientContactPort,
-      programNotificationsPort,
-      programIncidentsPort,
-    } = this.options;
+    const failure = await this.emailFailureOf(announcement);
+
+    if (failure) {
+      this.options.programIncidentsPort.programPublicationEmailFailed({
+        ...this.identifiersOf(announcement),
+        ...failure,
+      });
+    }
+  }
+
+  private async emailFailureOf(
+    announcement: ProgramPublicationAnnouncement,
+  ): Promise<{ failure: ProgramPublicationFailure; cause?: unknown } | null> {
+    const { clientContactPort, programNotificationsPort } = this.options;
 
     try {
       const client = await clientContactPort.contactOf(announcement.clientId);
 
-      if (!client) {
-        programIncidentsPort.programPublicationEmailFailed({
-          ...this.identifiersOf(announcement),
-          failure: "no-contact",
-        });
-
-        return;
-      }
+      if (!client) return { failure: "no-contact" };
 
       const delivery = await programNotificationsPort.programPublished({
         client,
@@ -61,18 +66,9 @@ export class AnnounceProgramPublicationUseCase {
         publishedAt: announcement.publishedAt,
       });
 
-      if (delivery !== "sent") {
-        programIncidentsPort.programPublicationEmailFailed({
-          ...this.identifiersOf(announcement),
-          failure: delivery,
-        });
-      }
+      return delivery === "sent" ? null : { failure: delivery };
     } catch (cause) {
-      programIncidentsPort.programPublicationEmailFailed({
-        ...this.identifiersOf(announcement),
-        failure: "threw",
-        cause,
-      });
+      return { failure: "threw", cause };
     }
   }
 

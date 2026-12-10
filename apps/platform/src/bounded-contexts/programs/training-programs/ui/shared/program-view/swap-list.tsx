@@ -21,13 +21,13 @@ type SwapAction =
 type SwapRowProps = { swap: LibraryExercise; action: SwapAction };
 
 function SwapRow({ swap, action }: SwapRowProps) {
-  const marked = useShowsArchivedMark(swap);
+  const showsArchivedMark = useShowsArchivedMark(swap);
   const content = (
     <>
       <span className="grid gap-0.5">
         <span className="inline-flex items-center gap-2">
           <ExerciseNameMark exercise={swap} />
-          {marked && <ArchivedBadge />}
+          {showsArchivedMark && <ArchivedBadge />}
         </span>
         {swap.equipment.length > 0 && (
           <span className="text-sm font-normal text-text-secondary">

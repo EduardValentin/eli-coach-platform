@@ -67,7 +67,7 @@ describe("awaitedProgramLineOf", () => {
       const line = awaitedProgramLineOf(status);
 
       // assert
-      expect(line).toEqual({ kind: "standing", line: expected });
+      expect(line).toEqual({ kind: "standing", text: expected });
     },
   );
 
@@ -81,7 +81,7 @@ describe("awaitedProgramLineOf", () => {
     // assert
     expect(line).toEqual({
       kind: "standing",
-      line: "Your coach is building it from your answers.",
+      text: "Your coach is building it from your answers.",
     });
   });
 });
