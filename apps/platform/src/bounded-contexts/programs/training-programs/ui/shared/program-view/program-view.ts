@@ -24,7 +24,7 @@ export function counted(count: number, noun: string): string {
 
 export function roundsItemAmount(item: RoundsItem): string {
   return item.workSeconds === undefined
-    ? `${item.reps ?? 0} reps`
+    ? counted(item.reps ?? 0, "rep")
     : `${item.workSeconds} s`;
 }
 
