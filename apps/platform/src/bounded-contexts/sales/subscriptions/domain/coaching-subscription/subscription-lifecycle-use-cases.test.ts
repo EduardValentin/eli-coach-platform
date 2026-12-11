@@ -1289,6 +1289,17 @@ describe("ReadClientSubscriptionUseCase", () => {
 
 describe("ReconcileSubscriptionEventUseCase", () => {
   const OCCURRED_AT = new Date("2026-10-20T10:00:00.000Z");
+  const PAID_PERIOD_END_FROM_DAY_13 = new Date("2027-01-15T10:00:00.000Z");
+  const RECORDED = {
+    status: "recorded",
+    clientId: CLIENT_ID,
+    renewalStartAwaited: false,
+  };
+  const LIFTED: SubscriptionEvent = {
+    kind: "end-lifted",
+    paymentSubscriptionId: "sub_1",
+    occurredAt: OCCURRED_AT,
+  };
 
   function reconcileUseCase(options: {
     subscriptions: ReturnType<typeof createSubscriptions>;
@@ -1411,7 +1422,7 @@ describe("ReconcileSubscriptionEventUseCase", () => {
       });
 
       // assert
-      expect(result).toEqual({ status: "recorded" });
+      expect(result).toEqual(RECORDED);
       expect(subscriptions.findByPaymentSubscriptionId).toHaveBeenCalledWith(
         "sub_1",
       );
@@ -1457,7 +1468,7 @@ describe("ReconcileSubscriptionEventUseCase", () => {
     });
 
     // assert
-    expect(result).toEqual({ status: "recorded" });
+    expect(result).toEqual(RECORDED);
     expect(subscriptions.findByPaymentIntentId).toHaveBeenCalledWith("pi_1");
     expect(subscriptions.findCurrentByPaymentCustomerId).not.toHaveBeenCalled();
     expect(subscriptions.saveForEvent).toHaveBeenCalledWith({
@@ -1623,7 +1634,7 @@ describe("ReconcileSubscriptionEventUseCase", () => {
     });
 
     // assert
-    expect(result).toEqual({ status: "recorded" });
+    expect(result).toEqual(RECORDED);
     expect(subscriptions.saveForEvent).toHaveBeenLastCalledWith({
       eventId: "evt_4",
       subscription: cancelled.flagPaymentProblem(OCCURRED_AT),
@@ -1787,7 +1798,7 @@ describe("ReconcileSubscriptionEventUseCase", () => {
     });
 
     // assert
-    expect(result).toEqual({ status: "recorded" });
+    expect(result).toEqual(RECORDED);
     expect(incidents.coachingPeriodNotPropagated).toHaveBeenCalledWith({
       subscriptionId: "subscription-1",
       clientId: CLIENT_ID,
@@ -1892,7 +1903,7 @@ describe("ReconcileSubscriptionEventUseCase", () => {
     });
 
     // assert
-    expect(result).toEqual({ status: "recorded" });
+    expect(result).toEqual(RECORDED);
     expect(incidents.coachingEndNotPropagated).toHaveBeenCalledWith({
       subscriptionId: "subscription-1",
       clientId: "client-1",
@@ -1971,6 +1982,242 @@ describe("ReconcileSubscriptionEventUseCase", () => {
         programStartsAt: WITHDRAWAL_DEADLINE,
         paidThrough: ACCESS_END,
       });
+    },
+  );
+
+  it("answers that the renewal start is awaited when a lifted cancellation leaves her Active without the provider's confirmation", async () => {
+    // arrange
+    const reconcileSubscriptionEventUseCase = reconcileUseCase({
+      subscriptions: createSubscriptions(
+        subscriptionOf({
+          status: "cancelled",
+          cancelledAt: DAY_14,
+          accessEndsAt: ACCESS_END,
+          dayOne: DAY_13,
+        }),
+      ),
+    });
+
+    // act
+    const result = await reconcileSubscriptionEventUseCase.execute({
+      eventId: "evt_1",
+      event: LIFTED,
+    });
+
+    // assert
+    expect(result).toEqual({
+      status: "recorded",
+      clientId: CLIENT_ID,
+      renewalStartAwaited: true,
+    });
+  });
+
+  it.each<[string, CoachingSubscription, SubscriptionEvent]>([
+    [
+      "a lift that returns her to not started",
+      subscriptionOf({
+        status: "cancelled",
+        cancelledAt: DAY_14,
+        accessEndsAt: ACCESS_END,
+      }),
+      LIFTED,
+    ],
+    [
+      "a lift that returns her to an Active the provider already confirmed",
+      subscriptionOf({
+        status: "cancelled",
+        cancelledAt: DAY_14,
+        accessEndsAt: ACCESS_END,
+        dayOne: DAY_13,
+        paidThrough: PAID_PERIOD_END_FROM_DAY_13,
+        renewalConfirmedAt: DAY_13,
+      }),
+      LIFTED,
+    ],
+    [
+      "a payment problem while she already awaits the provider's confirmation",
+      subscriptionOf({
+        status: "active",
+        dayOne: DAY_13,
+        paidThrough: PAID_PERIOD_END_FROM_DAY_13,
+      }),
+      {
+        kind: "payment-problem",
+        paymentSubscriptionId: "sub_1",
+        occurredAt: OCCURRED_AT,
+      },
+    ],
+    [
+      "a paid renewal before day 1",
+      subscriptionOf(),
+      {
+        kind: "renewal-paid",
+        paymentSubscriptionId: "sub_1",
+        paidThrough: RENEWED_THROUGH,
+        occurredAt: OCCURRED_AT,
+      },
+    ],
+    [
+      "a scheduled end",
+      subscriptionOf({
+        status: "active",
+        dayOne: DAY_13,
+        paidThrough: PAID_PERIOD_END_FROM_DAY_13,
+        renewalConfirmedAt: DAY_13,
+      }),
+      {
+        kind: "end-scheduled",
+        paymentSubscriptionId: "sub_1",
+        endsAt: PAID_PERIOD_END_FROM_DAY_13,
+        occurredAt: OCCURRED_AT,
+      },
+    ],
+  ])(
+    "answers no awaited renewal start for %s",
+    async (_label, current, event) => {
+      // arrange
+      const reconcileSubscriptionEventUseCase = reconcileUseCase({
+        subscriptions: createSubscriptions(current),
+      });
+
+      // act
+      const result = await reconcileSubscriptionEventUseCase.execute({
+        eventId: "evt_1",
+        event,
+      });
+
+      // assert
+      expect(result).toEqual(RECORDED);
+    },
+  );
+
+  it("answers a redelivered lifted cancellation without her client id or an awaited renewal start", async () => {
+    // arrange
+    const subscriptions = createSubscriptions(
+      subscriptionOf({
+        status: "cancelled",
+        cancelledAt: DAY_14,
+        accessEndsAt: ACCESS_END,
+        dayOne: DAY_13,
+      }),
+    );
+    subscriptions.saveForEvent.mockResolvedValue("duplicate");
+    const reconcileSubscriptionEventUseCase = reconcileUseCase({
+      subscriptions,
+    });
+
+    // act
+    const result = await reconcileSubscriptionEventUseCase.execute({
+      eventId: "evt_1",
+      event: LIFTED,
+    });
+
+    // assert
+    expect(result).toEqual({ status: "duplicate" });
+  });
+
+  it("asks the provider nothing when it records a lifted cancellation", async () => {
+    // arrange
+    const paymentSubscriptions = createPaymentSubscriptions();
+    const subscriptions = createSubscriptions(
+      subscriptionOf({
+        status: "cancelled",
+        cancelledAt: DAY_14,
+        accessEndsAt: ACCESS_END,
+        dayOne: DAY_13,
+      }),
+    );
+    const ports = {
+      coachingEnds: [createCoachingEnd()],
+      coachingPeriods: [createCoachingPeriod()],
+      coachingSubscriptionIncidentsPort: createIncidents(),
+      coachingSubscriptionsPort: subscriptions,
+      paymentSubscriptionsPort: paymentSubscriptions,
+    };
+    const reconcileSubscriptionEventUseCase =
+      new ReconcileSubscriptionEventUseCase(ports);
+
+    // act
+    await reconcileSubscriptionEventUseCase.execute({
+      eventId: "evt_1",
+      event: LIFTED,
+    });
+
+    // assert
+    for (const operation of Object.values(paymentSubscriptions)) {
+      expect(operation).not.toHaveBeenCalled();
+    }
+  });
+
+  it("tells check-ins her paid-through date once a lifted cancellation starts her paid period", async () => {
+    // arrange
+    const coachingPeriod = createCoachingPeriod();
+    const reconcileSubscriptionEventUseCase = reconcileUseCase({
+      subscriptions: createSubscriptions(
+        subscriptionOf({
+          status: "cancelled",
+          cancelledAt: DAY_14,
+          accessEndsAt: ACCESS_END,
+          dayOne: DAY_13,
+        }),
+      ),
+      coachingPeriod,
+    });
+
+    // act
+    await reconcileSubscriptionEventUseCase.execute({
+      eventId: "evt_1",
+      event: LIFTED,
+    });
+
+    // assert
+    expect(coachingPeriod.paidThroughExtended).toHaveBeenCalledWith({
+      clientId: CLIENT_ID,
+      paidThrough: PAID_PERIOD_END_FROM_DAY_13,
+    });
+  });
+
+  it.each<[string, CoachingSubscription, SubscriptionEvent]>([
+    [
+      "a lift that leaves her paid-through as it was",
+      subscriptionOf({
+        status: "cancelled",
+        cancelledAt: DAY_14,
+        accessEndsAt: PAID_PERIOD_END_FROM_DAY_13,
+        dayOne: DAY_13,
+        paidThrough: PAID_PERIOD_END_FROM_DAY_13,
+        renewalConfirmedAt: DAY_13,
+      }),
+      LIFTED,
+    ],
+    [
+      "a paid renewal through the date she is already paid through",
+      subscriptionOf({ paidThrough: RENEWED_THROUGH }),
+      {
+        kind: "renewal-paid",
+        paymentSubscriptionId: "sub_1",
+        paidThrough: RENEWED_THROUGH,
+        occurredAt: OCCURRED_AT,
+      },
+    ],
+  ])(
+    "tells check-ins no paid-through date for %s",
+    async (_label, current, event) => {
+      // arrange
+      const coachingPeriod = createCoachingPeriod();
+      const reconcileSubscriptionEventUseCase = reconcileUseCase({
+        subscriptions: createSubscriptions(current),
+        coachingPeriod,
+      });
+
+      // act
+      await reconcileSubscriptionEventUseCase.execute({
+        eventId: "evt_1",
+        event,
+      });
+
+      // assert
+      expect(coachingPeriod.paidThroughExtended).not.toHaveBeenCalled();
     },
   );
 

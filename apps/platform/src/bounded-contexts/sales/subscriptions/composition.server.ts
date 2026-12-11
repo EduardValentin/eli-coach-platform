@@ -331,6 +331,7 @@ export function composeSubscriptionsFeature(
     {
       reconcileSubscriptionEventUseCase:
         subscriptionUseCases.reconcileSubscriptionEventUseCase,
+      settleRenewalUseCase: subscriptionUseCases.settleRenewalUseCase,
     },
   );
   const coachingPurchaseCompletionHandler =

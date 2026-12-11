@@ -54,6 +54,13 @@ export type ProviderEvent = {
 
 const COACHING_PURPOSE = { purpose: "coaching-subscription" };
 const RENEWED_PERIOD_END = new Date("2027-04-21T08:00:00.000Z");
+const CHARGE_AMOUNT_CENTS = 42900;
+
+type StripeInvoiceOptions = {
+  periodEnd?: Date;
+  subscriptionId?: string;
+  amountPaidCents?: number;
+};
 
 export class SubscriptionLifecycleJourney {
   constructor(private readonly rig: PlatformRig) {}
@@ -212,10 +219,14 @@ export function stripeSubscriptionObject(
 
 export function stripeInvoiceObject(
   billingReason: string,
-  periodEnd: Date = RENEWED_PERIOD_END,
-  subscriptionId: string = STRIPE_SUBSCRIPTION_ID,
+  {
+    periodEnd = RENEWED_PERIOD_END,
+    subscriptionId = STRIPE_SUBSCRIPTION_ID,
+    amountPaidCents = CHARGE_AMOUNT_CENTS,
+  }: StripeInvoiceOptions = {},
 ): Record<string, unknown> {
   return {
+    amount_paid: amountPaidCents,
     billing_reason: billingReason,
     customer: STRIPE_CUSTOMER_ID,
     id: "in_integration",
@@ -238,8 +249,6 @@ export function stripeInvoiceObject(
     },
   };
 }
-
-const CHARGE_AMOUNT_CENTS = 42900;
 
 export function stripeRefundedChargeObject(
   refundedCents: number,

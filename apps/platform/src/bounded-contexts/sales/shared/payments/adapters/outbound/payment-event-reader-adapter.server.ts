@@ -90,6 +90,7 @@ const subscriptionSchema = z.object({
 const invoiceSchema = z.object({
   customer: referencedIdSchema,
   billing_reason: z.string().nullish(),
+  amount_paid: z.number().int().nonnegative(),
   lines: z.object({
     data: z
       .array(z.object({ period: z.object({ end: unixSecondsSchema }) }))
@@ -269,6 +270,7 @@ export class PaymentEventReaderAdapter {
         invoiceReason: this.paymentProviderVocabularyPort.invoiceReasonOf(
           invoice.billing_reason ?? null,
         ),
+        amountPaidCents: invoice.amount_paid,
         periodEndsAt: fromUnixSeconds(
           Math.max(...invoice.lines.data.map((line) => line.period.end)),
         ),

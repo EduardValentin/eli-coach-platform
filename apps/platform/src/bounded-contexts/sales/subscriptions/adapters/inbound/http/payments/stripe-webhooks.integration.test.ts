@@ -9,8 +9,10 @@ import {
 } from "vitest";
 
 import { ApiIntegrationTestSuite } from "~integration-test-config/api-integration-test-suite";
+import { ClientOnboardingJourney } from "~integration-test-config/client-onboarding-journey";
 import {
   ANA,
+  FIRST_PURCHASE,
   SubscriptionsJourney,
   STRIPE_WEBHOOKS_API,
   FIRST_CHECKOUT_REQUEST,
@@ -36,6 +38,10 @@ import {
   SubscriptionLifecycleJourney,
 } from "~integration-test-config/subscription-lifecycle-journey";
 import {
+  TrainingProgramsJourney,
+  type ClientAdmission,
+} from "~integration-test-config/training-programs-journey";
+import {
   STRIPE_CHECKOUT_SESSION_ID,
   STRIPE_CUSTOMER_ID,
   STRIPE_PAYMENT_METHOD_ID,
@@ -57,6 +63,8 @@ const rig = new PlatformRig(suite);
 const journey = new SubscriptionsJourney(rig);
 const clients = new ClientsJourney(rig);
 const lifecycle = new SubscriptionLifecycleJourney(rig);
+const onboarding = new ClientOnboardingJourney(rig, journey);
+const programs = new TrainingProgramsJourney(rig, onboarding);
 
 const SCHEDULED_END = new Date("2027-01-21T08:00:00.000Z");
 const PAID_THROUGH = new Date("2027-01-21T08:00:00.000Z");
@@ -103,6 +111,17 @@ const MASTERCARD_ROW = {
   expiryYear: 2031,
 };
 const REPLACEMENT_SESSION_ID = "cs_test_integrationreplacement";
+const ANAS_ADMISSION: ClientAdmission = {
+  visitor: ANA,
+  purchase: FIRST_PURCHASE,
+};
+const DAY_ONE = new Date("2026-11-02T10:15:30.250Z");
+const PAID_THROUGH_FROM_DAY_ONE = new Date("2027-02-02T10:15:30.250Z");
+const PAID_THROUGH_FROM_DAY_ONE_IN_WHOLE_SECONDS = new Date(
+  "2027-02-02T10:15:30.000Z",
+);
+const FIRST_RENEWAL_THROUGH = new Date("2027-05-02T10:15:30.000Z");
+const RENEWAL_AMOUNT_CENTS = 42900;
 
 type ClientRow = {
   assessmentCallId: string;
@@ -798,6 +817,10 @@ describe("stripe webhooks integration", () => {
     expect(response.status).toBe(200);
     expect(await lifecycle.subscriptionRow()).toEqual(NOT_STARTED_ROW);
     expect(await clients.standingOf(ANA.email)).toEqual(PURCHASED_STANDING);
+    const [hold, ...others] =
+      await lifecycle.providerSubscriptionRequests("POST");
+    expect(others).toEqual([]);
+    expect(hold?.get("pause_collection[behavior]")).toBe("void");
   });
 
   it("ends the subscription Stripe deleted at its end instant without a refund due", async () => {
@@ -859,7 +882,9 @@ describe("stripe webhooks integration", () => {
     const response = await lifecycle.deliverEvent({
       id: "evt_integration_renewed",
       type: "invoice.paid",
-      object: stripeInvoiceObject("subscription_cycle", RENEWED_THROUGH),
+      object: stripeInvoiceObject("subscription_cycle", {
+        periodEnd: RENEWED_THROUGH,
+      }),
     });
 
     // assert
@@ -958,7 +983,253 @@ describe("stripe webhooks integration", () => {
       "evt_integration_purchase_invoice",
     );
   });
+
+  describe("once her paid period has started", () => {
+    it("changes nothing when Stripe reports her subscription trialing", async () => {
+      // arrange
+      await programs.publishedClient(ANAS_ADMISSION);
+      const paidPeriod = await lifecycle.paidPeriod();
+      const subscription = await lifecycle.subscriptionRow();
+
+      // act
+      const response = await lifecycle.deliverEvent({
+        id: "evt_integration_trialing",
+        type: "customer.subscription.updated",
+        object: stripeSubscriptionObject({ status: "trialing" }),
+        previousAttributes: { status: "active" },
+      });
+
+      // assert
+      expect(response.status).toBe(200);
+      expect(await lifecycle.paidPeriod()).toEqual(paidPeriod);
+      expect(await lifecycle.subscriptionRow()).toEqual(subscription);
+    });
+
+    it("changes nothing for a paid invoice of zero amount", async () => {
+      // arrange
+      await publishedOn(DAY_ONE);
+      const paidPeriod = await lifecycle.paidPeriod();
+
+      // act
+      const response = await lifecycle.deliverEvent({
+        id: "evt_integration_trial_invoice",
+        type: "invoice.paid",
+        object: stripeInvoiceObject("subscription_update", {
+          periodEnd: PAID_THROUGH_FROM_DAY_ONE_IN_WHOLE_SECONDS,
+          amountPaidCents: 0,
+        }),
+      });
+
+      // assert
+      expect(response.status).toBe(200);
+      expect(paidPeriod.paidThrough).toEqual(PAID_THROUGH_FROM_DAY_ONE);
+      expect(await lifecycle.paidPeriod()).toEqual(paidPeriod);
+    });
+
+    it("acknowledges the trial-ending notice and stores nothing", async () => {
+      // arrange
+      await programs.publishedClient(ANAS_ADMISSION);
+      const paidPeriod = await lifecycle.paidPeriod();
+      const subscription = await lifecycle.subscriptionRow();
+
+      // act
+      const response = await lifecycle.deliverEvent({
+        id: "evt_integration_trial_will_end",
+        type: "customer.subscription.trial_will_end",
+        object: stripeSubscriptionObject({ status: "trialing" }),
+      });
+
+      // assert
+      expect(response.status).toBe(200);
+      expect(await lifecycle.recordedEventIds()).not.toContain(
+        "evt_integration_trial_will_end",
+      );
+      expect(await lifecycle.paidPeriod()).toEqual(paidPeriod);
+      expect(await lifecycle.subscriptionRow()).toEqual(subscription);
+    });
+
+    it("changes nothing when her trial ends and Stripe reports her active again", async () => {
+      // arrange
+      await programs.publishedClient(ANAS_ADMISSION);
+      const paidPeriod = await lifecycle.paidPeriod();
+      const subscription = await lifecycle.subscriptionRow();
+
+      // act
+      const response = await lifecycle.deliverEvent({
+        id: "evt_integration_trial_ended",
+        type: "customer.subscription.updated",
+        object: stripeSubscriptionObject({ status: "active" }),
+        previousAttributes: { status: "trialing" },
+      });
+
+      // assert
+      expect(response.status).toBe(200);
+      expect(await lifecycle.subscriptionRow()).toEqual({
+        ...subscription,
+        paymentProblemSince: null,
+      });
+      expect(await lifecycle.paidPeriod()).toEqual(paidPeriod);
+    });
+
+    it("moves her paid-through by one bundle length when her first renewal is paid, and holds nothing", async () => {
+      // arrange
+      await publishedOn(DAY_ONE);
+      const providerRequests =
+        await lifecycle.providerSubscriptionRequests("POST");
+
+      // act
+      const response = await lifecycle.deliverEvent({
+        id: "evt_integration_first_renewal",
+        type: "invoice.paid",
+        object: stripeInvoiceObject("subscription_cycle", {
+          periodEnd: FIRST_RENEWAL_THROUGH,
+          amountPaidCents: RENEWAL_AMOUNT_CENTS,
+        }),
+      });
+
+      // assert
+      expect(response.status).toBe(200);
+      expect(await lifecycle.paidPeriod()).toEqual(
+        expect.objectContaining({
+          status: "active",
+          paidThrough: FIRST_RENEWAL_THROUGH,
+        }),
+      );
+      expect(await lifecycle.providerSubscriptionRequests("POST")).toEqual(
+        providerRequests,
+      );
+    });
+
+    it("counts a paid renewal as the provider's confirmation", async () => {
+      // arrange
+      const clientId =
+        await programs.clientWithPublishableDraft(ANAS_ADMISSION);
+      await rig.holdClock(DAY_ONE);
+      await suite.wireMock.stub(stripeRefusesSubscriptionUpdates());
+      await expectPublished(programs.publishVersionOne(clientId));
+      const unconfirmed = await lifecycle.paidPeriod();
+
+      // act
+      const response = await lifecycle.deliverEvent({
+        id: "evt_integration_confirming_renewal",
+        type: "invoice.paid",
+        object: stripeInvoiceObject("subscription_cycle", {
+          periodEnd: FIRST_RENEWAL_THROUGH,
+          amountPaidCents: RENEWAL_AMOUNT_CENTS,
+        }),
+      });
+
+      // assert
+      expect(response.status).toBe(200);
+      expect(unconfirmed.renewalConfirmedAt).toBeNull();
+      expect(await lifecycle.paidPeriod()).toEqual({
+        status: "active",
+        dayOne: DAY_ONE,
+        paidThrough: FIRST_RENEWAL_THROUGH,
+        renewalConfirmedAt: expect.any(Date),
+      });
+    });
+
+    it("makes a client who cancelled before day 1 Active when Stripe lifts her cancellation, renewing a bundle length after day 1", async () => {
+      // arrange
+      const clientId =
+        await programs.clientWithPublishableDraft(ANAS_ADMISSION);
+      await scheduleEndInStripe();
+      await rig.holdClock(DAY_ONE);
+      await expectPublished(programs.publishVersionOne(clientId));
+      const requestsBefore =
+        await lifecycle.providerSubscriptionRequests("POST");
+
+      // act
+      const response = await liftEndInStripe();
+
+      // assert
+      expect(response.status).toBe(200);
+      expect(await lifecycle.paidPeriod()).toEqual({
+        status: "active",
+        dayOne: DAY_ONE,
+        paidThrough: PAID_THROUGH_FROM_DAY_ONE,
+        renewalConfirmedAt: expect.any(Date),
+      });
+      expect(await lifecycle.subscriptionRow()).toEqual(
+        expect.objectContaining({ cancelledAt: null, accessEndsAt: null }),
+      );
+      const [renewalStart, ...others] = (
+        await lifecycle.providerSubscriptionRequests("POST")
+      ).slice(requestsBefore.length);
+      expect(others).toEqual([]);
+      expect(renewalStart?.get("pause_collection")).toBe("");
+      expect(renewalStart?.get("trial_end")).toBe(
+        String(toUnixSeconds(PAID_THROUGH_FROM_DAY_ONE)),
+      );
+    });
+
+    it("returns a client who cancelled after day 1 to Active with her paid-through unchanged and tells the provider nothing more", async () => {
+      // arrange
+      await programs.publishedClient(ANAS_ADMISSION);
+      await scheduleEndInStripe();
+      const paidPeriod = await lifecycle.paidPeriod();
+      const requestsBefore =
+        await lifecycle.providerSubscriptionRequests("POST");
+
+      // act
+      const response = await liftEndInStripe();
+
+      // assert
+      expect(response.status).toBe(200);
+      expect(await lifecycle.paidPeriod()).toEqual({
+        ...paidPeriod,
+        status: "active",
+      });
+      expect(await lifecycle.subscriptionRow()).toEqual(
+        expect.objectContaining({ cancelledAt: null, accessEndsAt: null }),
+      );
+      expect(await lifecycle.providerSubscriptionRequests("POST")).toEqual(
+        requestsBefore,
+      );
+    });
+  });
 });
+
+async function publishedOn(dayOne: Date): Promise<void> {
+  const clientId = await programs.clientWithPublishableDraft(ANAS_ADMISSION);
+  await rig.holdClock(dayOne);
+  await expectPublished(programs.publishVersionOne(clientId));
+}
+
+async function expectPublished(publishing: Promise<Response>): Promise<void> {
+  const response = await publishing;
+
+  if (response.status !== 200) {
+    throw new Error(
+      `Publishing her version 1 answered ${response.status}: ${await response.text()}`,
+    );
+  }
+}
+
+async function scheduleEndInStripe(): Promise<void> {
+  const response = await lifecycle.deliverEvent({
+    id: "evt_integration_scheduled",
+    type: "customer.subscription.updated",
+    object: stripeSubscriptionObject({
+      cancel_at: toUnixSeconds(SCHEDULED_END),
+    }),
+    previousAttributes: { cancel_at: null },
+  });
+
+  if (response.status !== 200) {
+    throw new Error(`Scheduling her end answered ${response.status}.`);
+  }
+}
+
+function liftEndInStripe(): Promise<Response> {
+  return lifecycle.deliverEvent({
+    id: "evt_integration_lifted",
+    type: "customer.subscription.updated",
+    object: stripeSubscriptionObject(),
+    previousAttributes: { cancel_at: toUnixSeconds(SCHEDULED_END) },
+  });
+}
 
 async function openCheckout(startChoice = "immediate") {
   const sentLink = await journey.sendPaymentLinkAfterEndedCall();

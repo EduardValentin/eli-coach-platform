@@ -43,6 +43,11 @@ import {
   SubscriptionLifecycleJourney,
 } from "~integration-test-config/subscription-lifecycle-journey";
 import {
+  clientSessionOf,
+  coachClientPage,
+  TrainingProgramsJourney,
+} from "~integration-test-config/training-programs-journey";
+import {
   STRIPE_BILLING_PORTAL_SESSIONS_PATH,
   STRIPE_BILLING_PORTAL_URL,
   STRIPE_PORTAL_CONFIGURATION_ID,
@@ -64,6 +69,7 @@ const onboarding = new ClientOnboardingJourney(rig, sales);
 const clients = new ClientsJourney(rig);
 const lifecycle = new SubscriptionLifecycleJourney(rig);
 const checkIns = new CheckInsJourney(rig);
+const programs = new TrainingProgramsJourney(rig, onboarding);
 
 const CANCELLATION_API = "/api/subscriptions/subscription-cancellation";
 const PROGRAM_START_API = "/api/subscriptions/program-start";
@@ -87,6 +93,8 @@ const CHECK_IN_ON_PAID_THROUGH_DAY = "2027-01-21T15:00:00.000Z";
 const CHECK_IN_AFTER_PAID_THROUGH = "2027-01-22T15:00:00.000Z";
 const CHECK_IN_AFTER_DAY_13 = "2026-11-05T15:00:00.000Z";
 const LATER_CHECK_IN_AFTER_DAY_13 = "2026-11-06T15:00:00.000Z";
+const DAY_ONE = new Date("2026-11-02T10:15:30.250Z");
+const PAID_THROUGH_FROM_DAY_ONE = new Date("2027-02-02T10:15:30.250Z");
 
 const ANA_SESSION: AccountSession = {
   sessionId: "sess_subscription_ana",
@@ -273,6 +281,41 @@ describe("client subscription integration", () => {
       // assert
       expect(portal.status).toBe(302);
       expect(portal.headers.get("location")).toBe(ENDED_PAGE);
+    });
+
+    it("keeps an Active client's access until her paid-through and schedules the end in Stripe on that date", async () => {
+      // arrange
+      const clientId = await programs.clientWithPublishableDraft({
+        visitor: ANA,
+        purchase: FIRST_PURCHASE,
+      });
+      await rig.holdClock(DAY_ONE);
+      const published = await programs.publishVersionOne(clientId);
+      expect(published.status).toBe(200);
+
+      // act
+      const response = await cancel(clientSessionOf(ANA));
+
+      // assert
+      expect(response.status).toBe(200);
+      const scheduling = (
+        await lifecycle.providerSubscriptionRequests("POST")
+      ).at(-1);
+      expect(scheduling?.get("cancel_at")).toBe(
+        String(toUnixSeconds(PAID_THROUGH_FROM_DAY_ONE)),
+      );
+      expect(scheduling?.get("proration_behavior")).toBe("none");
+      expect(await lifecycle.subscriptionRow()).toMatchObject({
+        status: "cancelled",
+        accessEndsAt: PAID_THROUGH_FROM_DAY_ONE,
+      });
+      const coachPage = textNodesOf(
+        await visibleDocument(
+          await rig.requestAs(COACH_SESSION, coachClientPage(clientId)),
+        ),
+      );
+      expect(coachPage).toContain("Ends on");
+      expect(coachPage).toContain("2 February");
     });
 
     it("leaves her subscription as it was and asks her to try again when Stripe refuses", async () => {

@@ -12,9 +12,9 @@ type ReconcileSubscriptionEventCommand = {
   event: SubscriptionEvent;
 };
 
-type ReconcileSubscriptionEventResult = {
-  status: "recorded" | "duplicate" | "ignored";
-};
+type ReconcileSubscriptionEventResult =
+  | { status: "recorded"; clientId: string; renewalStartAwaited: boolean }
+  | { status: "duplicate" | "ignored" };
 
 type ReconcileSubscriptionEventUseCaseOptions = {
   coachingEnds: readonly CoachingEndHandlerPort[];
@@ -87,16 +87,24 @@ export class ReconcileSubscriptionEventUseCase {
       outcome: saved,
     });
 
-    if (saved === "recorded") {
-      this.reportSettledRefund(current, mirrored);
-      await this.coachingEnd.propagate(mirrored);
+    if (saved === "duplicate") {
+      return { status: saved };
     }
 
-    if (saved === "recorded" && event.kind === "renewal-paid") {
+    this.reportSettledRefund(current, mirrored);
+    await this.coachingEnd.propagate(mirrored);
+
+    if (mirrored.paidThrough.getTime() !== current.paidThrough.getTime()) {
       await this.coachingPeriod.propagatePaidThrough(mirrored);
     }
 
-    return { status: saved };
+    return {
+      status: saved,
+      clientId: mirrored.clientId,
+      renewalStartAwaited:
+        mirrored.awaitsRenewalConfirmation() &&
+        !current.awaitsRenewalConfirmation(),
+    };
   }
 
   private subscriptionFor(

@@ -138,6 +138,7 @@ describe("simulatedRenewalFailureEvents", () => {
         object: expect.objectContaining({
           customer: "cus_e2e_held",
           billing_reason: "subscription_cycle",
+          amount_paid: 0,
           lines: { data: [{ period: { end: 1808294400 } }] },
           parent: {
             type: "subscription_details",
@@ -179,6 +180,7 @@ describe("simulatedRenewalPaidEvent", () => {
       },
       reference: "renewal",
       periodEnd: PERIOD_END,
+      amountPaidCents: 42900,
     };
 
     // act
@@ -192,6 +194,7 @@ describe("simulatedRenewalPaidEvent", () => {
         object: expect.objectContaining({
           customer: "cus_e2e_held",
           billing_reason: "subscription_cycle",
+          amount_paid: 42900,
           status: "paid",
           lines: { data: [{ period: { end: 1808294400 } }] },
           parent: {
