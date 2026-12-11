@@ -112,7 +112,8 @@ test(
 
     // assert
     expect(delivery.status).toBe(200);
-    expect(subscription.pause_collection).toBeNull();
+    expect(subscription.pause_collection?.behavior).toBe("void");
+    expect(subscription.pause_collection?.resumes_at).toBeNull();
     expect(await paymentCardRecords.mirroredCardOf(visitorEmail)).toEqual(
       CHECKOUT_CARD,
     );

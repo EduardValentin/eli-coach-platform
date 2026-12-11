@@ -96,7 +96,12 @@ type SeededClients = CheckoutParams & {
 
 type ParityUrls = { real: string; prototype: string };
 
-type ClientStanding = { state: ReviewState; start: StartChoice; paidAt: Date };
+type ClientStanding = {
+  state: ReviewState;
+  start: StartChoice;
+  paidAt: Date;
+  dayOne?: Date;
+};
 
 type DemoClientIdentity = { authSubjectId: string; email: string };
 
@@ -167,9 +172,22 @@ const AWAITING_STANDINGS = {
   "awaiting-waiting": { state: "in-review", start: "waiting" },
 } as const satisfies Record<string, { state: ReviewState; start: StartChoice }>;
 
+// Both chose to wait and paid on the 3-month bundle 100 days ago, so her
+// bundle length has passed: one has nothing published, the other's day 1 was
+// that day and no renewal was paid since, so her paid-through has passed.
+const PAID_LONG_AGO_DAYS = 100;
+const PAID_LONG_AGO = {
+  "waiting-past-bundle": { delivered: false },
+  "active-past-paid-through": { delivered: true },
+} as const satisfies Record<string, { delivered: boolean }>;
+
 type AwaitingClient = keyof typeof AWAITING_STANDINGS;
 
-type ParityClient = typeof READING_CLIENT | AwaitingClient;
+type PaidLongAgoClient = keyof typeof PAID_LONG_AGO;
+
+type SeededClient = AwaitingClient | PaidLongAgoClient;
+
+type ParityClient = typeof READING_CLIENT | SeededClient;
 
 const COACH_HOME = "/coach";
 const CLIENT_HOME = "/client";
@@ -190,16 +208,37 @@ function isAwaitingClient(value: string): value is AwaitingClient {
   return Object.hasOwn(AWAITING_STANDINGS, value);
 }
 
+function isPaidLongAgoClient(value: string): value is PaidLongAgoClient {
+  return Object.hasOwn(PAID_LONG_AGO, value);
+}
+
 function parityClientOf(value: string | undefined): ParityClient | null {
   if (!value) return null;
-  if (value === READING_CLIENT || isAwaitingClient(value)) return value;
+  if (
+    value === READING_CLIENT ||
+    isAwaitingClient(value) ||
+    isPaidLongAgoClient(value)
+  ) {
+    return value;
+  }
 
   throw new ParityFailure(
-    `${CLIENT_SESSION} is "${value}"; use ${[READING_CLIENT, ...Object.keys(AWAITING_STANDINGS)].join(", ")} or leave it unset.`,
+    `${CLIENT_SESSION} is "${value}"; use ${[READING_CLIENT, ...Object.keys(AWAITING_STANDINGS), ...Object.keys(PAID_LONG_AGO)].join(", ")} or leave it unset.`,
   );
 }
 
-function standingOf(client: AwaitingClient, now: Date): ClientStanding {
+function standingOf(client: SeededClient, now: Date): ClientStanding {
+  if (isPaidLongAgoClient(client)) {
+    const paidAt = daysBefore(now, PAID_LONG_AGO_DAYS);
+
+    return {
+      state: "awaiting-review",
+      start: "waiting",
+      paidAt,
+      dayOne: PAID_LONG_AGO[client].delivered ? paidAt : undefined,
+    };
+  }
+
   const { state, start } = AWAITING_STANDINGS[client];
   const paidAt =
     start === "waiting"
@@ -670,7 +709,7 @@ class ParityClients {
 
   async provisionDemoClient(
     { authSubjectId, email }: DemoClientIdentity,
-    { state, start, paidAt }: ClientStanding,
+    { state, start, paidAt, dayOne }: ClientStanding,
   ): Promise<string> {
     const client = await insertReviewedClientRecords(
       this.pool,
@@ -685,6 +724,7 @@ class ParityClients {
         },
         start,
         now: paidAt,
+        dayOne,
       },
       state,
     );
@@ -931,14 +971,14 @@ async function saveViewerSession(
   const email =
     viewer === READING_CLIENT
       ? readingEmail
-      : await provisionAwaitingClient(clients, viewer);
+      : await provisionSeededClient(clients, viewer);
   await signInAsClient(run, { browser, baseURL, email });
   script.log(`signed in as the ${viewer} client`);
 }
 
-async function provisionAwaitingClient(
+async function provisionSeededClient(
   clients: ParityClients,
-  client: AwaitingClient,
+  client: SeededClient,
 ): Promise<string> {
   const identity = await clients.createSignInClientIdentity();
   await clients.provisionDemoClient(identity, standingOf(client, new Date()));
