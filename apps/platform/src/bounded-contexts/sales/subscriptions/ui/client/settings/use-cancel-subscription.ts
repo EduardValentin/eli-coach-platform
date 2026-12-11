@@ -50,7 +50,7 @@ export function useCancelSubscription(
         return { dialog: "problem", message: refusalMessage(answer) };
       }
 
-      if (cancelled.data.rule === "full-refund") {
+      if (cancelled.data.rule !== "no-refund") {
         return { dialog: "unchanged" };
       }
 

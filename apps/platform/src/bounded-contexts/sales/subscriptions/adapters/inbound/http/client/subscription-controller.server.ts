@@ -240,6 +240,7 @@ function cancellationOf(reading: SubscriptionReading) {
         refundCents: reading.refundOnCancellationCents,
       };
     case "no-refund":
+    case "no-refund-ends-now":
       return { rule: reading.cancellationRule, ...dates };
     case "none":
       return null;

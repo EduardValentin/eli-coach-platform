@@ -32,6 +32,7 @@ import {
   cancelledPlanLine,
   FULL_REFUND_CONFIRMATION,
   fullRefundFacts,
+  NO_REFUND_ENDS_NOW_FACTS,
   noRefundFacts,
   PAYMENT_METHOD_ROW_TITLE,
   planTitle,
@@ -90,7 +91,10 @@ function cancellationWording(cancellation: Cancellation, dayOf: DayOf) {
     };
   }
 
-  const facts = noRefundFacts(dayOf(cancellation.paidThrough));
+  const facts =
+    cancellation.rule === "no-refund-ends-now"
+      ? NO_REFUND_ENDS_NOW_FACTS
+      : noRefundFacts(dayOf(cancellation.paidThrough));
 
   return { facts, confirmation: facts };
 }

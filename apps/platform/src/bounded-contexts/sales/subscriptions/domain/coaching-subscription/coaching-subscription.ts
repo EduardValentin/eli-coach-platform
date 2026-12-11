@@ -24,7 +24,11 @@ export type CheckoutCompletion = {
   startChoice: StartChoice;
 };
 
-export const OFFERED_CANCELLATION_RULES = ["full-refund", "no-refund"] as const;
+export const OFFERED_CANCELLATION_RULES = [
+  "full-refund",
+  "no-refund",
+  "no-refund-ends-now",
+] as const;
 
 type OfferedCancellationRule = (typeof OFFERED_CANCELLATION_RULES)[number];
 
@@ -191,9 +195,13 @@ export class CoachingSubscription {
     const withinWithdrawalPeriod =
       now.getTime() < withdrawalDeadline(this.paidAt).getTime();
 
-    return this.startChoice === "waiting" && withinWithdrawalPeriod
-      ? "full-refund"
-      : "no-refund";
+    if (this.startChoice === "waiting" && withinWithdrawalPeriod) {
+      return "full-refund";
+    }
+
+    return this.paidThrough.getTime() > now.getTime()
+      ? "no-refund"
+      : "no-refund-ends-now";
   }
 
   cancel(now: Date): SubscriptionCancellation {
@@ -215,6 +223,19 @@ export class CoachingSubscription {
           accessEndsAt,
         }),
         instruction: { kind: "end-at", at: accessEndsAt },
+      };
+    }
+
+    if (rule === "no-refund-ends-now") {
+      return {
+        outcome: "cancelled",
+        rule,
+        subscription: this.with({
+          status: "ended",
+          cancelledAt: now,
+          accessEndsAt: now,
+        }),
+        instruction: { kind: "end-now" },
       };
     }
 

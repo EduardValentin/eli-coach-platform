@@ -49,6 +49,9 @@ export const clientSettingsSchema = z.object({
         refundCents: z.number().int().positive(),
       }),
       cancellationDatesSchema.extend({ rule: z.literal("no-refund") }),
+      cancellationDatesSchema.extend({
+        rule: z.literal("no-refund-ends-now"),
+      }),
     ])
     .nullable(),
   startNowUntil: z.iso.datetime().nullable(),

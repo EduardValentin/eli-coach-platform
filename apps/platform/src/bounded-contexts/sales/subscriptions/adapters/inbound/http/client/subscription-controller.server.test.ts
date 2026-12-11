@@ -162,6 +162,28 @@ describe("SubscriptionController#loadSettings", () => {
     });
   });
 
+  it("offers to end her coaching at once without a refund once her paid-through has passed", async () => {
+    // arrange
+    const { subscriptionController } = createController({
+      reading: {
+        ...READING,
+        cancellationRule: "no-refund-ends-now",
+        refundOnCancellationCents: 0,
+        startNowUntil: null,
+      },
+    });
+
+    // act
+    const settings = await subscriptionController.loadSettings(clientArgs());
+
+    // assert
+    expect(settings.cancellation).toEqual({
+      rule: "no-refund-ends-now",
+      withdrawalDeadline: "2026-10-16T10:00:00.000Z",
+      paidThrough: "2027-01-02T10:00:00.000Z",
+    });
+  });
+
   it("offers no cancellation once she has cancelled, with her access end and a payment problem", async () => {
     // arrange
     const { subscriptionController } = createController({
@@ -293,6 +315,36 @@ describe("SubscriptionController#cancel", () => {
       refundDue: true,
     });
     expect(cancelSubscription).toHaveBeenCalledWith(CLIENT.authSubjectId);
+  });
+
+  it("answers a cancellation that ended her coaching at once with no refund due", async () => {
+    // arrange
+    const cancelledAt = new Date("2027-01-03T10:00:00.000Z");
+    const { subscriptionController } = createController({
+      cancelled: {
+        status: "cancelled",
+        rule: "no-refund-ends-now",
+        subscription: {
+          ...SUBSCRIPTION,
+          status: "ended",
+          cancelledAt,
+          accessEndsAt: cancelledAt,
+        },
+        refundDue: false,
+      },
+    });
+
+    // act
+    const response = await subscriptionController.cancel(apiArgs());
+
+    // assert
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      status: "cancelled",
+      rule: "no-refund-ends-now",
+      accessEndsAt: "2027-01-03T10:00:00.000Z",
+      refundDue: false,
+    });
   });
 
   it.each([

@@ -1102,6 +1102,119 @@ describe("when she renews", () => {
   });
 });
 
+describe("a cancellation whose access end has passed", () => {
+  const ONE_SECOND = 1000;
+  const ONE_DAY = 24 * 60 * 60 * 1000;
+  const DAY_ONE = new Date("2026-11-10T09:15:42.123Z");
+  const ACTIVE_PAID_THROUGH = new Date("2027-02-10T09:15:42.123Z");
+
+  it.each([
+    ["at", ACCESS_END],
+    ["after", new Date(ACCESS_END.getTime() + ONE_DAY)],
+  ] as const)(
+    "offers to end at once without a refund when her paid-through is not ahead",
+    (_label, now) => {
+      // act
+      const rule = subscriptionOf().cancellationRule(now);
+
+      // assert
+      expect(rule).toBe("no-refund-ends-now");
+    },
+  );
+
+  it("still offers access until her paid-through one second before it", () => {
+    // act
+    const rule = subscriptionOf().cancellationRule(
+      new Date(ACCESS_END.getTime() - ONE_SECOND),
+    );
+
+    // assert
+    expect(rule).toBe("no-refund");
+  });
+
+  it("ends her coaching at once with no refund and tells the provider to end now", () => {
+    // arrange
+    const now = new Date(ACCESS_END.getTime() + ONE_DAY);
+
+    // act
+    const cancellation = subscriptionOf().cancel(now);
+
+    // assert
+    expect(cancellation).toMatchObject({
+      outcome: "cancelled",
+      rule: "no-refund-ends-now",
+      instruction: { kind: "end-now" },
+    });
+    expect(
+      cancellation.outcome === "cancelled" &&
+        cancellation.subscription.toSnapshot(),
+    ).toEqual(
+      snapshotOf({
+        status: "ended",
+        cancelledAt: now,
+        accessEndsAt: now,
+        refund: null,
+      }),
+    );
+  });
+
+  it("ends an Active client's coaching at once when her paid-through has passed", () => {
+    // arrange
+    const active = subscriptionOf().programDelivered(DAY_ONE);
+    const now = new Date(ACTIVE_PAID_THROUGH.getTime() + ONE_DAY);
+
+    // act
+    const rule = active.cancellationRule(now);
+    const cancellation = active.cancel(now);
+
+    // assert
+    expect(rule).toBe("no-refund-ends-now");
+    expect(cancellation).toMatchObject({
+      outcome: "cancelled",
+      rule: "no-refund-ends-now",
+      instruction: { kind: "end-now" },
+    });
+    expect(
+      cancellation.outcome === "cancelled" &&
+        cancellation.subscription.toSnapshot(),
+    ).toEqual(
+      snapshotOf({
+        status: "ended",
+        dayOne: DAY_ONE,
+        paidThrough: ACTIVE_PAID_THROUGH,
+        cancelledAt: now,
+        accessEndsAt: now,
+        refund: null,
+      }),
+    );
+  });
+
+  it("keeps an Active client's access until her paid-through while it is ahead", () => {
+    // arrange
+    const active = subscriptionOf().programDelivered(DAY_ONE);
+
+    // act
+    const cancellation = active.cancel(
+      new Date(ACTIVE_PAID_THROUGH.getTime() - ONE_SECOND),
+    );
+
+    // assert
+    expect(cancellation).toMatchObject({
+      outcome: "cancelled",
+      rule: "no-refund",
+      instruction: { kind: "end-at", at: ACTIVE_PAID_THROUGH },
+    });
+  });
+
+  it("keeps the full refund for a waiting client inside her withdrawal period", () => {
+    // act
+    const rule = subscriptionOf().cancellationRule(DAY_13);
+
+    // assert
+    expect(rule).toBe("full-refund");
+  });
+});
+
 describe("withdrawalDeadline", () => {
   it("falls 14 days after the purchase", () => {
     // act

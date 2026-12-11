@@ -77,6 +77,10 @@ const PAYMENT_METHOD_API = "/api/subscriptions/payment-method-session";
 const CLIENT_PORTAL = "/client";
 const ENDED_PAGE = "/client/ended";
 const SETTINGS_RETURN_URL = "https://localhost:3000/client/settings";
+const SETTINGS_PAGE = "/client/settings";
+const CANCELLATION_DESCRIPTION_ID = "subscription-cancel-description";
+const ENDS_RIGHT_AWAY_LINE =
+  "You won&#x27;t be charged again, there is no refund for the coaching already paid, and your access ends right away.";
 
 const DAY_IN_MILLISECONDS = 24 * 60 * 60 * 1000;
 const DAY_13 = new Date(
@@ -316,6 +320,137 @@ describe("client subscription integration", () => {
       );
       expect(coachPage).toContain("Ends on");
       expect(coachPage).toContain("2 February");
+    });
+
+    it("ends the coaching of a client still waiting after her bundle length has passed, at once and without a refund", async () => {
+      // arrange
+      await onboarding.admit(ANA, ANA_SESSION, WAITING_PURCHASE);
+      await onboarding.submit(ANA_SESSION);
+      const clientId = await onboarding.clientIdOf(ANA_SESSION);
+      await onboarding.approve(COACH_SESSION, clientId);
+      const dayAfterPaidThrough = new Date(
+        PAID_THROUGH.getTime() + DAY_IN_MILLISECONDS,
+      );
+      await rig.holdClock(dayAfterPaidThrough);
+      const settings = await visibleDocument(
+        await rig.requestAs(ANA_SESSION, SETTINGS_PAGE),
+      );
+
+      // act
+      const response = await cancel(ANA_SESSION);
+
+      // assert
+      expect(textOfId(settings, CANCELLATION_DESCRIPTION_ID)).toBe(
+        ENDS_RIGHT_AWAY_LINE,
+      );
+      expect(settings).not.toContain("access stays until");
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({
+        status: "cancelled",
+        rule: "no-refund-ends-now",
+        accessEndsAt: dayAfterPaidThrough.toISOString(),
+        refundDue: false,
+      });
+      await expectEndedAtOnce({
+        session: ANA_SESSION,
+        clientId,
+        endedAt: dayAfterPaidThrough,
+        endedDay: "22 January",
+      });
+    });
+
+    it("keeps her access to her paid-through on the last moment before it", async () => {
+      // arrange
+      await onboarding.admit(ANA, ANA_SESSION, WAITING_PURCHASE);
+      await rig.holdClock(new Date(PAID_THROUGH.getTime() - 1000));
+
+      // act
+      const response = await cancel(ANA_SESSION);
+
+      // assert
+      expect(await response.json()).toMatchObject({
+        rule: "no-refund",
+        accessEndsAt: PAID_THROUGH.toISOString(),
+      });
+      const scheduling = (
+        await lifecycle.providerSubscriptionRequests("POST")
+      ).at(-1);
+      expect(scheduling?.get("cancel_at")).toBe(
+        String(toUnixSeconds(PAID_THROUGH)),
+      );
+      expect(await lifecycle.providerSubscriptionRequests("DELETE")).toEqual(
+        [],
+      );
+    });
+
+    it("ends an Active client's coaching at once when her paid-through has already passed", async () => {
+      // arrange
+      const clientId = await programs.publishedClient({
+        visitor: ANA,
+        purchase: FIRST_PURCHASE,
+      });
+      const session = clientSessionOf(ANA);
+      const { paidThrough } = await lifecycle.paidPeriod();
+      const dayAfterPaidThrough = new Date(
+        paidThrough.getTime() + DAY_IN_MILLISECONDS,
+      );
+      await rig.holdClock(dayAfterPaidThrough);
+      const settings = await visibleDocument(
+        await rig.requestAs(session, SETTINGS_PAGE),
+      );
+
+      // act
+      const response = await cancel(session);
+
+      // assert
+      expect(textOfId(settings, CANCELLATION_DESCRIPTION_ID)).toBe(
+        ENDS_RIGHT_AWAY_LINE,
+      );
+      expect(describedByOf(settings, "cancel-action")).toContain(
+        CANCELLATION_DESCRIPTION_ID,
+      );
+      expect(settings).not.toContain("access stays until");
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({
+        status: "cancelled",
+        rule: "no-refund-ends-now",
+        accessEndsAt: dayAfterPaidThrough.toISOString(),
+        refundDue: false,
+      });
+      await expectEndedAtOnce({
+        session,
+        clientId,
+        endedAt: dayAfterPaidThrough,
+        endedDay: "22 January",
+      });
+    });
+
+    it("keeps an Active client's access to her paid-through on the last moment before it", async () => {
+      // arrange
+      await programs.publishedClient({
+        visitor: ANA,
+        purchase: FIRST_PURCHASE,
+      });
+      const { paidThrough } = await lifecycle.paidPeriod();
+      await rig.holdClock(new Date(paidThrough.getTime() - 1000));
+
+      // act
+      const response = await cancel(clientSessionOf(ANA));
+
+      // assert
+      expect(await response.json()).toMatchObject({
+        rule: "no-refund",
+        accessEndsAt: paidThrough.toISOString(),
+      });
+      const scheduling = (
+        await lifecycle.providerSubscriptionRequests("POST")
+      ).at(-1);
+      expect(scheduling?.get("cancel_at")).toBe(
+        String(toUnixSeconds(paidThrough)),
+      );
+      expect(await lifecycle.providerSubscriptionRequests("DELETE")).toEqual(
+        [],
+      );
     });
 
     it("leaves her subscription as it was and asks her to try again when Stripe refuses", async () => {
@@ -1029,6 +1164,55 @@ function formWrite(fields: Record<string, string>): () => RequestInit {
 
     return { method: "POST", body: form };
   };
+}
+
+async function expectEndedAtOnce(ending: {
+  session: AccountSession;
+  clientId: string;
+  endedAt: Date;
+  endedDay: string;
+}): Promise<void> {
+  expect(await lifecycle.providerSubscriptionRequests("DELETE")).toHaveLength(
+    1,
+  );
+  expect(
+    (await lifecycle.providerSubscriptionRequests("POST")).filter((request) =>
+      request.has("cancel_at"),
+    ),
+  ).toEqual([]);
+  expect(await lifecycle.subscriptionRow()).toMatchObject({
+    status: "ended",
+    cancelledAt: ending.endedAt,
+    accessEndsAt: ending.endedAt,
+    refundReason: null,
+    refundDueCents: null,
+    refundDueBy: null,
+    refundedCents: null,
+    refundedAt: null,
+  });
+  const portal = await rig.requestAs(ending.session, CLIENT_PORTAL);
+  expect(portal.status).toBe(302);
+  expect(portal.headers.get("location")).toBe(ENDED_PAGE);
+  const coachPage = textNodesOf(
+    await visibleDocument(
+      await rig.requestAs(COACH_SESSION, coachClientPage(ending.clientId)),
+    ),
+  );
+  expect(coachPage).toContain("Ended on");
+  expect(coachPage).toContain(ending.endedDay);
+  expect(coachPage).not.toContain("Refund due");
+}
+
+function textOfId(page: string, id: string): string | undefined {
+  return new RegExp(`id="${id}"[^>]*>([^<]*)<`).exec(page)?.[1];
+}
+
+function describedByOf(page: string, parity: string): string | undefined {
+  const element = new RegExp(`<[^>]*data-parity="${parity}"[^>]*>`).exec(
+    page,
+  )?.[0];
+
+  return element && /aria-describedby="([^"]*)"/.exec(element)?.[1];
 }
 
 async function refundDueEmails() {

@@ -74,17 +74,9 @@ export class CancelSubscriptionUseCase {
       return { status: "nothing_to_cancel" };
     }
 
-    try {
-      await this.instructProvider(current, decision.instruction);
-    } catch (error) {
-      this.options.coachingSubscriptionIncidentsPort.subscriptionCancellationFailed(
-        {
-          subscriptionId: current.id,
-          rule: decision.rule,
-          error,
-        },
-      );
+    const instructed = await this.instructProvider(current, decision);
 
+    if (instructed === "failed") {
       return { status: "provider_unavailable" };
     }
 
@@ -94,7 +86,11 @@ export class CancelSubscriptionUseCase {
       previous: current,
     });
 
-    if (!recorded) {
+    if (recorded === "provider-failed") {
+      return { status: "provider_unavailable" };
+    }
+
+    if (recorded === "nothing-to-cancel") {
       return { status: "nothing_to_cancel" };
     }
 
@@ -117,6 +113,25 @@ export class CancelSubscriptionUseCase {
 
   private async instructProvider(
     subscription: CoachingSubscription,
+    decision: RecordedCancellation,
+  ): Promise<"instructed" | "failed"> {
+    try {
+      await this.sendInstruction(subscription, decision.instruction);
+      return "instructed";
+    } catch (error) {
+      this.options.coachingSubscriptionIncidentsPort.subscriptionCancellationFailed(
+        {
+          subscriptionId: subscription.id,
+          rule: decision.rule,
+          error,
+        },
+      );
+      return "failed";
+    }
+  }
+
+  private async sendInstruction(
+    subscription: CoachingSubscription,
     instruction: ProviderInstruction,
   ): Promise<void> {
     if (instruction.kind === "end-now") {
@@ -135,7 +150,7 @@ export class CancelSubscriptionUseCase {
   private async record(
     decision: RecordedCancellation,
     recording: CancellationRecording,
-  ): Promise<RecordedCancellation | null> {
+  ): Promise<RecordedCancellation | "nothing-to-cancel" | "provider-failed"> {
     const saved = await this.options.coachingSubscriptionsPort.save({
       subscription: decision.subscription,
       previous: recording.previous,
@@ -151,7 +166,7 @@ export class CancelSubscriptionUseCase {
       );
 
     if (!fresh) {
-      return null;
+      return "nothing-to-cancel";
     }
 
     const redecided = redecide(decision, {
@@ -160,7 +175,14 @@ export class CancelSubscriptionUseCase {
     });
 
     if (!redecided) {
-      return null;
+      return "nothing-to-cancel";
+    }
+
+    if (
+      !sameInstruction(decision.instruction, redecided.instruction) &&
+      (await this.instructProvider(fresh, redecided)) === "failed"
+    ) {
+      return "provider-failed";
     }
 
     const savedAgain = await this.options.coachingSubscriptionsPort.save({
@@ -262,4 +284,15 @@ function redecide(
   return recording.outcome === "recorded"
     ? { ...decision, subscription: recording.subscription }
     : null;
+}
+
+function sameInstruction(
+  sent: ProviderInstruction,
+  redecided: ProviderInstruction,
+): boolean {
+  if (sent.kind === "end-now" || redecided.kind === "end-now") {
+    return sent.kind === redecided.kind;
+  }
+
+  return sent.at.getTime() === redecided.at.getTime();
 }
