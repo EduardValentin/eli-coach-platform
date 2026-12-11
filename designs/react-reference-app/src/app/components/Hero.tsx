@@ -3,7 +3,7 @@ import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { Button } from './ui/button';
-import { PROTOTYPE_REDUCED_PRICING_PLACES_TOTAL, useAppState } from '../context/AppContext';
+import { useAppState } from '../context/AppContext';
 import { WaitlistEmailForm } from './waitlist/WaitlistEmailForm';
 import { WaitlistSpotsCounter } from './waitlist/WaitlistSpotsCounter';
 
@@ -143,11 +143,11 @@ export function Hero() {
                   ? "Leave your email — I'll let you know when new spots open."
                   : isUnavailable
                     ? 'Join the waitlist to hear when coaching opens.'
-                    : (<>Strength, nutrition, and cycle-aware coaching, with{' '}
+                    : (<>Strength and nutrition coaching for a better lifestyle. Join the waiting list for limited{' '}
                       <Link to="/pricing" className="underline underline-offset-4 decoration-surface-inverted-foreground/40 hover:decoration-surface-inverted-foreground transition-colors">
-                        waitlist pricing
+                        reduced pricing
                       </Link>
-                      , limited to {PROTOTYPE_REDUCED_PRICING_PLACES_TOTAL} spots.
+                      .
                     </>)}
               </motion.p>
 

@@ -6,6 +6,8 @@ Evoa has a warm, premium, and modern visual identity. Soft off-white surfaces, r
 
 The design balances human coaching with professional competence. Photography and small product-UI compositions may add warmth and context, but the interface itself remains clean, focused, and consistent across the public, client, and coach surfaces.
 
+Beyond its look, the product feels elegant, supportive, women-focused, competent, trustworthy, clean, and accessible. Brand voice is personal, human, empowering, supportive, and confident: no generic AI-sounding phrasing, no emoji-heavy copy, and sparing exclamation marks.
+
 ## Audience
 
 The product is designed for women seeking personalized strength and nutrition coaching, including women with or without an active menstrual cycle. Its warm palette, editorial headings, supportive copy hierarchy, and body-aware domain colors make the experience feel personal without relying on stereotypically feminine decoration. Clear controls, calm surfaces, and predictable structure support clients during workouts as well as the coach managing detailed plans.

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -200,16 +200,43 @@ describe('Hero waitlist copy and spots counter', () => {
     );
   }
 
-  it('names waitlist pricing as a link and the ten-spot limit while spots remain', () => {
+  it.each(['?waitlist=1', '?waitlist=1&places=8', '?waitlist=1&places=1'])(
+    'reads the reduced-pricing subtitle with no number for %s',
+    (search) => {
+      // arrange
+      renderWaitlistHero(search);
+
+      // act
+      const link = screen.getByRole('link', { name: 'reduced pricing' });
+      const subtitle = link.closest('p') as HTMLElement;
+
+      // assert
+      expect(subtitle.textContent).toBe(
+        'Strength and nutrition coaching for a better lifestyle. Join the waiting list for limited reduced pricing.',
+      );
+      expect(link).toHaveAttribute('href', '/pricing');
+      expect(within(subtitle).getAllByRole('link')).toHaveLength(1);
+    },
+  );
+
+  it('keeps the subtitle of a full round', () => {
     // arrange
-    renderWaitlistHero('?waitlist=1');
+    renderWaitlistHero('?waitlist=1&places=0');
 
     // act
-    const link = screen.getByRole('link', { name: 'waitlist pricing' });
-
     // assert
-    expect(link).toHaveAttribute('href', '/pricing');
-    expect(screen.getByText(/limited to 10 spots\./)).toBeInTheDocument();
+    expect(
+      screen.getByText("Leave your email — I'll let you know when new spots open."),
+    ).toBeInTheDocument();
+  });
+
+  it('keeps the subtitle of the plain waiting list', () => {
+    // arrange
+    renderWaitlistHero('?waitlist=1&availability=unavailable');
+
+    // act
+    // assert
+    expect(screen.getByText('Join the waitlist to hear when coaching opens.')).toBeInTheDocument();
   });
 
   it.each([
