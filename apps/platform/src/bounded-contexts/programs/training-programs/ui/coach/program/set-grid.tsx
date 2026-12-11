@@ -21,20 +21,22 @@ import { useEditorAnnouncer } from "./editor-announcer";
 import { restoredWeeksText } from "./restored-weeks";
 import {
   FIRST_WEEK,
-  frameOf,
-  LEAD_TRACK,
+  weeklySetsOf,
   legendOf,
   planWeekOf,
   restoredPlanWeeks,
   setNameOf,
   weekValue,
-  type Frame,
+  type WeeklySets,
   type SetGridProps,
   type WeekActions,
-} from "./set-grid-frame";
+} from "./weekly-sets";
 import { WeekSets } from "./set-grid-line";
 import { WeekHeader } from "./set-grid-week";
 import { usePendingFocus } from "./use-pending-focus";
+
+/** The lead track holds a set's mark in its line and a week's label in its row, so both start their columns at the same place. */
+const LEAD_TRACK = "[--set-lead-track:7rem]";
 
 const LINE_CONTROL = "input:not(:disabled), button:not(:disabled)";
 
@@ -52,28 +54,27 @@ function moveBetweenLines(event: KeyboardEvent<HTMLElement>) {
   const lines = Array.from(event.currentTarget.querySelectorAll("tbody > tr"));
   if (!lines.includes(line)) return;
   const column = Array.from(line.children).indexOf(cell);
-  const step = event.key === "ArrowUp" ? -1 : 1;
-  for (
-    let index = lines.indexOf(line) + step;
-    index >= 0 && index < lines.length;
-    index += step
-  ) {
-    const target =
-      lines[index].children[column]?.querySelector<HTMLElement>(LINE_CONTROL);
-    if (target) {
-      event.preventDefault();
-      target.focus();
-      return;
-    }
-  }
+  const index = lines.indexOf(line);
+  const onward =
+    event.key === "ArrowUp"
+      ? lines.slice(0, index).reverse()
+      : lines.slice(index + 1);
+  const target = onward
+    .map((other) =>
+      other.children[column]?.querySelector<HTMLElement>(LINE_CONTROL),
+    )
+    .find(Boolean);
+  if (!target) return;
+  event.preventDefault();
+  target.focus();
 }
 
 /** The set actions of each week, each handing focus to where the coach goes on and announcing what changed. */
 function useWeekSetActions(
-  frame: Frame,
+  weeklySets: WeeklySets,
   weekList: RefObject<HTMLUListElement | null>,
 ) {
-  const { row, onChange } = frame;
+  const { row, onChange } = weeklySets;
   const [weekEditing] = useState(
     () => new WeekEditing({ newId: newBuilderId }),
   );
@@ -99,18 +100,21 @@ function useWeekSetActions(
     onChange(next);
     const restored =
       week === FIRST_WEEK
-        ? restoredWeeksText(restoredPlanWeeks(frame, next), frame.firstPlanWeek)
+        ? restoredWeeksText(
+            restoredPlanWeeks(weeklySets, next),
+            weeklySets.firstPlanWeek,
+          )
         : "";
     announce(restored ? `${message} ${restored}` : message);
   }
 
   function actionsFor(week: ResolvedWeek): WeekActions {
-    const planWeek = planWeekOf(frame, week.week);
+    const planWeek = planWeekOf(weeklySets, week.week);
     const workingCount = ProgramProgression.workingSetsOf(week).length;
 
     return {
       onAddSet() {
-        onChange(weekEditing.withSetAdded(row, week.week, frame.context));
+        onChange(weekEditing.withSetAdded(row, week.week, weeklySets.context));
         focusLater(lastWorkingSwitch(week.week));
         announce(
           `Set added to week ${planWeek}, ${counted(workingCount + 1, "working set")}.`,
@@ -118,7 +122,11 @@ function useWeekSetActions(
       },
       onMatch() {
         onChange(
-          WeekEditing.withWorkingSetsMatched(row, week.week, frame.context),
+          WeekEditing.withWorkingSetsMatched(
+            row,
+            week.week,
+            weeklySets.context,
+          ),
         );
         focusLater(inWeek(week.week, 'button[data-add="set"]'));
         announce(`Week ${planWeek}: every working set now matches set 1.`);
@@ -185,7 +193,7 @@ function useWeekSetActions(
     changeWeek(
       week,
       WeekEditing.withWeekReset(row, week),
-      `Week ${planWeekOf(frame, week)} back to suggested.`,
+      `Week ${planWeekOf(weeklySets, week)} back to suggested.`,
     );
   }
 
@@ -198,14 +206,20 @@ function useWeekSetActions(
 
 /** `resets` changes with every reset that reaches the week, which clears text its fields refused. */
 type WeekItemProps = {
-  frame: Frame;
+  weeklySets: WeeklySets;
   week: ResolvedWeek;
   actions: WeekActions;
   resets: string;
   onReset: () => void;
 };
 
-function WeekItem({ frame, week, actions, resets, onReset }: WeekItemProps) {
+function WeekItem({
+  weeklySets,
+  week,
+  actions,
+  resets,
+  onReset,
+}: WeekItemProps) {
   const open = useDisclosureOpen(weekValue(week.week));
   const previousOpen = useDisclosureOpen(weekValue(week.week - 1));
 
@@ -218,10 +232,15 @@ function WeekItem({ frame, week, actions, resets, onReset }: WeekItemProps) {
       })}
       data-week={week.week}
     >
-      <WeekHeader frame={frame} onReset={onReset} week={week} />
+      <WeekHeader weeklySets={weeklySets} onReset={onReset} week={week} />
       <DisclosureContent value={weekValue(week.week)}>
         <div className="grid grid-cols-[minmax(0,1fr)] gap-2 px-2 pt-2 pb-3">
-          <WeekSets actions={actions} frame={frame} key={resets} week={week} />
+          <WeekSets
+            actions={actions}
+            weeklySets={weeklySets}
+            key={resets}
+            week={week}
+          />
         </div>
       </DisclosureContent>
     </li>
@@ -229,10 +248,10 @@ function WeekItem({ frame, week, actions, resets, onReset }: WeekItemProps) {
 }
 
 export function SetGrid(props: SetGridProps) {
-  const frame = frameOf(props);
+  const weeklySets = weeklySetsOf(props);
   const weekList = useRef<HTMLUListElement>(null);
   const { actionsFor, resetWeek, resetsOf } = useWeekSetActions(
-    frame,
+    weeklySets,
     weekList,
   );
 
@@ -251,10 +270,10 @@ export function SetGrid(props: SetGridProps) {
           onKeyDown={moveBetweenLines}
           ref={weekList}
         >
-          {frame.weeks.map((week) => (
+          {weeklySets.weeks.map((week) => (
             <WeekItem
               actions={actionsFor(week)}
-              frame={frame}
+              weeklySets={weeklySets}
               key={week.week}
               onReset={() => resetWeek(week.week)}
               resets={`${props.rowResets}-${resetsOf(week.week)}`}
@@ -265,7 +284,7 @@ export function SetGrid(props: SetGridProps) {
       </TextDisclosureGroup>
       <p className={CAPTION_CLASS}>
         <ChangedMark className="mr-1.5 align-middle" placement="inline" />
-        {legendOf(frame)}
+        {legendOf(weeklySets)}
       </p>
     </div>
   );

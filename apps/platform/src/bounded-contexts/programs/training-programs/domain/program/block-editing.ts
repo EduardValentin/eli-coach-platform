@@ -55,7 +55,7 @@ export class BlockEditing {
   }
 
   /** How many rows, paired by id, have a week the block still shows that went back to the sets it starts from. */
-  static rowsRestored(before: Block, after: Block): number {
+  static restoredRowCount(before: Block, after: Block): number {
     const rowsBefore = new Map(
       BlockEditing.rowsOf(before).map((row) => [row.id, row]),
     );

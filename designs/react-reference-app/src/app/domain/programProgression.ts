@@ -596,7 +596,7 @@ export function isOnlyWorkingSet(row: Row, { week, setId }: SetAt): boolean {
   return working.length === 1 && working[0].id === setId;
 }
 
-function prunedAfterEditIn(row: Row, week: number): Row {
+function settledAfterEditIn(row: Row, week: number): Row {
   return week === FIRST_WEEK ? withWeeksSettled(row) : row;
 }
 
@@ -614,16 +614,16 @@ export function withSetRemoved(row: Row, at: SetAt): Row {
       removed: wasAdded ? changes.removed : [...(changes.removed ?? []), setId],
     };
   });
-  return prunedAfterEditIn(removed, week);
+  return settledAfterEditIn(removed, week);
 }
 
 export function withSetSwitched(row: Row, at: SetAt): Row {
   if (isOnlyWorkingSet(row, at)) return row;
   const switched = changedWeek(row, at.week, changes => {
-    const kinds = changes.switched ?? [];
-    return { ...changes, switched: kinds.includes(at.setId) ? kinds.filter(id => id !== at.setId) : [...kinds, at.setId] };
+    const switchedIds = changes.switched ?? [];
+    return { ...changes, switched: switchedIds.includes(at.setId) ? switchedIds.filter(id => id !== at.setId) : [...switchedIds, at.setId] };
   });
-  return prunedAfterEditIn(switched, at.week);
+  return settledAfterEditIn(switched, at.week);
 }
 
 /** Every working set of the week takes the first one's reps and weight; each keeps its own RIR. */
@@ -642,7 +642,7 @@ export function withWorkingSetsMatched(row: Row, week: number, context: Progress
 }
 
 export function withWeekReset(row: Row, week: number): Row {
-  return prunedAfterEditIn(withWeekChanges(row, week, undefined), week);
+  return settledAfterEditIn(withWeekChanges(row, week, undefined), week);
 }
 
 export function withoutWeekChanges(row: Row): Row {

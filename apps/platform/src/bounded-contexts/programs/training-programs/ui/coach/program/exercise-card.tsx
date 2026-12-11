@@ -67,6 +67,7 @@ import {
   type PlanRowItem,
 } from "./session-dnd";
 import { SetGrid } from "./set-grid";
+import { FIRST_WEEK } from "./weekly-sets";
 
 export type SlotTarget = { slot: Slot; label: string };
 export type RowFocus = {
@@ -320,8 +321,12 @@ export function ExerciseCard({
 }: ExerciseCardProps) {
   const announce = useEditorAnnouncer();
   const [rowResets, setRowResets] = useState(0);
-  const progression = progressionContextOf(schedule, exercise);
-  const firstWeek = ProgramProgression.rowAtWeek(row, 1, progression);
+  const progressionContext = progressionContextOf(schedule, exercise);
+  const firstWeek = ProgramProgression.rowAtWeek(
+    row,
+    FIRST_WEEK,
+    progressionContext,
+  );
   const position = SessionEditing.positionLabel(session, row);
   const name = exerciseNameOf(exercise);
   const facts = musclesAndEquipmentText(exercise);
@@ -417,7 +422,11 @@ export function ExerciseCard({
     ),
   };
   const panels = [setsPanel, detailsPanel];
-  const weekRange = weekRangeTargets(row, progression, schedule.firstPlanWeek);
+  const weekRange = weekRangeTargets(
+    row,
+    progressionContext,
+    schedule.firstPlanWeek,
+  );
 
   return (
     <article

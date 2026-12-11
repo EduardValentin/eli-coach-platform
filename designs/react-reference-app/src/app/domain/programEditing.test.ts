@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { exercise, row, startSets } from '../../test/programFixtures';
 import type { Exercise } from '../context/TrainingContext';
 import type { Block, Row, SetTargets, Session } from './program';
-import { blockWithType, libraryPickRefusal, rowsRestored, type LibraryPick, type LibraryTarget } from './programEditing';
+import { blockWithType, libraryPickRefusal, restoredRowCount, type LibraryPick, type LibraryTarget } from './programEditing';
 import type { RowContext } from './programSuggestions';
 
 const SQUAT = exercise('squat', { equipment: ['Barbell'], role: 'main-compound' });
@@ -73,7 +73,7 @@ describe('blockWithType', () => {
   });
 });
 
-describe('rowsRestored', () => {
+describe('restoredRowCount', () => {
   const NO_DELOAD = { previous: undefined, level: 'intermediate', library: [SQUAT] } as const;
 
   function removingThree(week: number): Row {
@@ -89,7 +89,7 @@ describe('rowsRestored', () => {
     const after = blockWithType(before, 'foundation', NO_DELOAD);
 
     // assert
-    expect(rowsRestored(before, after)).toBe(1);
+    expect(restoredRowCount(before, after)).toBe(1);
   });
 
   it('does not count a row whose restored week lies beyond the block', () => {
@@ -100,7 +100,7 @@ describe('rowsRestored', () => {
     const after = blockWithType(before, 'foundation', NO_DELOAD);
 
     // assert
-    expect(rowsRestored(before, after)).toBe(0);
+    expect(restoredRowCount(before, after)).toBe(0);
   });
 
   it('does not count a row whose restored week the shortened block no longer shows', () => {
@@ -111,7 +111,7 @@ describe('rowsRestored', () => {
     const after = { ...blockWithType(before, 'foundation', NO_DELOAD), weeks: 4 };
 
     // assert
-    expect(rowsRestored(before, after)).toBe(0);
+    expect(restoredRowCount(before, after)).toBe(0);
   });
 });
 

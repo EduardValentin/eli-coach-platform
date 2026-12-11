@@ -123,9 +123,9 @@ export function formatRest(seconds: number): string {
 }
 
 /** Each set with its number among the sets of its kind: warm-up sets and working sets count apart. */
-export function numberedSets<Set extends { kind: SetKind }>(
-  sets: readonly Set[],
-): { set: Set; number: number }[] {
+export function numberedSets<KindedSet extends { kind: SetKind }>(
+  sets: readonly KindedSet[],
+): { set: KindedSet; number: number }[] {
   const counts: Record<SetKind, number> = { working: 0, "warm-up": 0 };
 
   return sets.map((set) => {

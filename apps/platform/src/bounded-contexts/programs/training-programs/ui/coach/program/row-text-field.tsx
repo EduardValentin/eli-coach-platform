@@ -51,15 +51,6 @@ function selectAll(event: FocusEvent<HTMLInputElement>) {
   event.currentTarget.select();
 }
 
-function useWarnWhileUnsettled(unsettled: boolean) {
-  useEffect(() => {
-    if (!unsettled) return;
-    window.addEventListener("beforeunload", warnBeforeUnload);
-
-    return () => window.removeEventListener("beforeunload", warnBeforeUnload);
-  }, [unsettled]);
-}
-
 export function useRowTextField<Value>({
   label,
   value,
@@ -83,7 +74,12 @@ export function useRowTextField<Value>({
   const [shown, setShown] = useState(formatted);
   const [invalid, setInvalid] = useState(false);
   const [unsettled, setUnsettled] = useState(false);
-  useWarnWhileUnsettled(unsettled);
+  useEffect(() => {
+    if (!unsettled) return;
+    window.addEventListener("beforeunload", warnBeforeUnload);
+
+    return () => window.removeEventListener("beforeunload", warnBeforeUnload);
+  }, [unsettled]);
   const problemId = useId();
   const suffixId = useId();
   const descriptionId = useId();

@@ -1,7 +1,7 @@
 import { BLOCK_TYPE_LABELS, BLOCK_TYPES, type Block, type BlockType } from '../../../domain/program';
 import type { BlockStatus } from '../../../domain/programCalendar';
 import type { DeloadSource } from '../../../domain/programDefaults';
-import { blockWithType, rowsRestored } from '../../../domain/programEditing';
+import { blockWithType, restoredRowCount } from '../../../domain/programEditing';
 import { formatJourneyDate } from '../../../utils/journeyLabels';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../ui/select';
 import { cn } from '../../ui/utils';
@@ -34,7 +34,7 @@ export function useBlockTypeChange(deload: DeloadSource) {
   return (blocks: readonly Block[], index: number, type: BlockType): Block => {
     const block = blocks[index];
     const next = blockWithType(block, type, { ...deload, previous: blocks[index - 1] });
-    const restored = restoredExercisesText(rowsRestored(block, next));
+    const restored = restoredExercisesText(restoredRowCount(block, next));
     if (restored) announce(restored);
     return next;
   };

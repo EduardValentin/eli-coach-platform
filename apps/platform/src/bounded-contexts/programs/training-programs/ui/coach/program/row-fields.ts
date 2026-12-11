@@ -60,3 +60,10 @@ export function parseWeight(text: string): number | undefined | null {
 
   return weight > 0 ? weight : null;
 }
+
+/** An empty field gives the value back to its suggestion, so it reads as no value rather than as text it refuses. */
+export function parseOptional<Value>(
+  parse: (text: string) => Value | null,
+): (text: string) => Value | undefined | null {
+  return (text) => (text.trim() === "" ? undefined : parse(text));
+}

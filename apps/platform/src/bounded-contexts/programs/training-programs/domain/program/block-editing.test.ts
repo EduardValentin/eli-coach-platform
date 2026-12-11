@@ -521,7 +521,7 @@ describe("BlockEditing blockWithType", () => {
   });
 });
 
-describe("BlockEditing rowsRestored", () => {
+describe("BlockEditing restoredRowCount", () => {
   function removing(id: string, week: number, setIds: string[]): ExerciseRow {
     return {
       ...squatRow(60),
@@ -551,7 +551,7 @@ describe("BlockEditing rowsRestored", () => {
 
     // act
     const counts = [restoring, keeping].map((before) =>
-      BlockEditing.rowsRestored(
+      BlockEditing.restoredRowCount(
         before,
         blockEditing().blockWithType(before, "foundation", NO_PREVIOUS),
       ),
@@ -582,6 +582,6 @@ describe("BlockEditing rowsRestored", () => {
         after.sessions[0].rows[0],
       ),
     ).toEqual([9]);
-    expect(BlockEditing.rowsRestored(before, after)).toBe(0);
+    expect(BlockEditing.restoredRowCount(before, after)).toBe(0);
   });
 });

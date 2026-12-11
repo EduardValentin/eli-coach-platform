@@ -41,7 +41,7 @@ export function useBlockTypeChange({
       libraryExercises,
     });
     const restored = restoredExercisesText(
-      BlockEditing.rowsRestored(block, next),
+      BlockEditing.restoredRowCount(block, next),
     );
     if (restored) announce(restored);
 

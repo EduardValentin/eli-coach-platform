@@ -93,7 +93,7 @@ function rowsOf(block: Block): Row[] {
 }
 
 /** The rows that have a restored week the block still shows after the change. */
-export function rowsRestored(before: Block, after: Block): number {
+export function restoredRowCount(before: Block, after: Block): number {
   const rowsBefore = new Map(rowsOf(before).map(row => [row.id, row]));
   return rowsOf(after).filter(row => {
     const previous = rowsBefore.get(row.id);

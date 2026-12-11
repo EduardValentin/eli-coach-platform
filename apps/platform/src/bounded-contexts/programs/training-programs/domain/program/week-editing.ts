@@ -101,13 +101,13 @@ export class WeekEditing {
   static withSetSwitched(row: ExerciseRow, at: SetAt): ExerciseRow {
     if (WeekEditing.isOnlyWorkingSet(row, at)) return row;
     const switched = WeekEditing.changedWeek(row, at.week, (changes) => {
-      const kinds = changes.switched ?? [];
+      const switchedIds = changes.switched ?? [];
 
       return {
         ...changes,
-        switched: kinds.includes(at.setId)
-          ? kinds.filter((id) => id !== at.setId)
-          : [...kinds, at.setId],
+        switched: switchedIds.includes(at.setId)
+          ? switchedIds.filter((id) => id !== at.setId)
+          : [...switchedIds, at.setId],
       };
     });
 

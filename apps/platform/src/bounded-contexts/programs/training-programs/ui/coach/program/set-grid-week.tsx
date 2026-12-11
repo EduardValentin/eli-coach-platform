@@ -33,17 +33,31 @@ import {
   NO_WEIGHT,
   planWeekOf,
   showsCalibration,
-  SUMMARY_COLUMNS_WITH_WARM_UP,
-  SUMMARY_COLUMNS_WITHOUT_WARM_UP,
   warmUpCountOf,
-  WEEK_ROW_TRACKS,
   weekDate,
   weekName,
   weekNoteText,
   weekToggleName,
   weekValue,
-  type Frame,
-} from "./set-grid-frame";
+  type WeeklySets,
+} from "./weekly-sets";
+
+/**
+ * A closed week's columns, with the gap the columns list keeps between them. Below the set-line width the short columns take what their content needs
+ * and Working takes the rest; from it they are shares of the row. Either way the row is equally wide in every week, so reading down a column follows it
+ * through the block, and a column the block lacks leaves its track at the end.
+ */
+const SUMMARY_COLUMNS_WITH_WARM_UP =
+  "gap-x-6 grid-cols-[max-content_minmax(min-content,1fr)_max-content_max-content] @set-line:grid-cols-[minmax(0,2fr)_minmax(0,4fr)_minmax(0,1.5fr)_minmax(0,3fr)]";
+const SUMMARY_COLUMNS_WITHOUT_WARM_UP =
+  "gap-x-6 grid-cols-[minmax(min-content,1fr)_max-content_max-content_max-content] @set-line:grid-cols-[minmax(0,4fr)_minmax(0,1.5fr)_minmax(0,3fr)_minmax(0,2fr)]";
+
+/** Reset and the chevron take the two tracks at the end of a week row; the chevron's sits on the axis of the sets' Remove buttons. */
+const WEEK_ROW_TRACKS = cn(
+  "[--week-gap:1rem] [--week-reset-track:2rem] [--week-chevron-track:3rem]",
+  "[--week-actions:calc(var(--week-reset-track)_+_var(--week-chevron-track)_+_2_*_var(--week-gap))]",
+  "grid-cols-[minmax(0,1fr)_var(--week-reset-track)_var(--week-chevron-track)] gap-x-(--week-gap)",
+);
 
 const QUIET_VALUE_CLASS = "font-normal text-text-secondary";
 
@@ -56,9 +70,7 @@ function WeekLabel({
 }) {
   return (
     <span className="flex flex-wrap items-baseline gap-x-1 @set-line:grid @set-line:gap-0">
-      <span className="text-sm text-text-primary">
-        {weekName(planWeek, null)}
-      </span>
+      <span className="text-sm text-text-primary">{weekName(planWeek)}</span>
       {date && (
         <span className={cn(CAPTION_CLASS, "tabular-nums")}>
           <span className="@set-line:hidden">· </span>
@@ -70,11 +82,11 @@ function WeekLabel({
 }
 
 function weightColumn(
-  frame: Frame,
+  weeklySets: WeeklySets,
   week: ResolvedWeek,
   runs: readonly SetRun[],
 ): ReactNode[] {
-  if (showsCalibration(frame, week.week)) {
+  if (showsCalibration(weeklySets, week.week)) {
     return [<Badge tone="muted">Calibration</Badge>];
   }
 
@@ -87,32 +99,34 @@ function weightColumn(
   );
 }
 
+function warmUpColumn(warmUps: number): TargetColumn {
+  return {
+    term: TARGET_TERMS.warmUp,
+    lines: [
+      warmUps > 0 ? (
+        counted(warmUps, "set")
+      ) : (
+        <span className={QUIET_VALUE_CLASS}>None</span>
+      ),
+    ],
+  };
+}
+
 /** A closed week's columns: every week carries the same ones so they line up down the list, with one line per run of equal working sets. */
-function weekColumns(frame: Frame, week: ResolvedWeek): TargetColumn[] {
-  const warmUps = warmUpCountOf(week);
+function weekColumns(
+  weeklySets: WeeklySets,
+  week: ResolvedWeek,
+): TargetColumn[] {
   const runs = ProgramProgression.workingSetRuns(week);
 
   return [
-    ...(frame.showsWarmUps
-      ? [
-          {
-            term: TARGET_TERMS.warmUp,
-            lines: [
-              warmUps > 0 ? (
-                counted(warmUps, "set")
-              ) : (
-                <span className={QUIET_VALUE_CLASS}>None</span>
-              ),
-            ],
-          },
-        ]
-      : []),
+    ...(weeklySets.showsWarmUps ? [warmUpColumn(warmUpCountOf(week))] : []),
     {
       term: TARGET_TERMS.working,
       lines: runs.map(({ count, set }) =>
         workingValue(
           count,
-          `${formatRange(set.reps.value)}${frame.repsSuffix}`,
+          `${formatRange(set.reps.value)}${weeklySets.repsSuffix}`,
         ),
       ),
     },
@@ -120,11 +134,11 @@ function weekColumns(frame: Frame, week: ResolvedWeek): TargetColumn[] {
       term: TARGET_TERMS.rir,
       lines: runs.map(({ rir }) => <RirValue rir={rir} />),
     },
-    ...(frame.showsWeight
+    ...(weeklySets.showsWeight
       ? [
           {
             term: TARGET_TERMS.weight,
-            lines: weightColumn(frame, week, runs),
+            lines: weightColumn(weeklySets, week, runs),
           },
         ]
       : []),
@@ -144,7 +158,7 @@ function WeekNote({ week }: { week: ResolvedWeek }) {
 }
 
 type WeekHeaderProps = {
-  frame: Frame;
+  weeklySets: WeeklySets;
   week: ResolvedWeek;
   onReset: () => void;
 };
@@ -155,8 +169,8 @@ type WeekHeaderProps = {
  * which keeps the toggle's pointer area 8px clear of Reset's. Below the set-line width the label, Reset and the chevron share the first line
  * and the columns take the full width under them.
  */
-export function WeekHeader({ frame, week, onReset }: WeekHeaderProps) {
-  const planWeek = planWeekOf(frame, week.week);
+export function WeekHeader({ weeklySets, week, onReset }: WeekHeaderProps) {
+  const planWeek = planWeekOf(weeklySets, week.week);
 
   return (
     <div className={cn("group/week grid", WEEK_ROW_TRACKS)}>
@@ -168,14 +182,17 @@ export function WeekHeader({ frame, week, onReset }: WeekHeaderProps) {
             size="inline"
             variant="disclosure"
           >
-            <span className="sr-only">{weekToggleName(frame, week)}</span>
+            <span className="sr-only">{weekToggleName(weeklySets, week)}</span>
           </Button>
         </DisclosureTrigger>
         <span
           aria-hidden="true"
           className="pointer-events-none relative flex min-h-9 items-center gap-1.5 @max-set-line:pr-[calc(var(--week-actions)_-_0.5rem)] @set-line:items-start"
         >
-          <WeekLabel date={weekDate(frame, week.week)} planWeek={planWeek} />
+          <WeekLabel
+            date={weekDate(weeklySets, week.week)}
+            planWeek={planWeek}
+          />
           {week.changed && (
             <ChangedMark className="@set-line:mt-1.5" placement="inline" />
           )}
@@ -184,12 +201,13 @@ export function WeekHeader({ frame, week, onReset }: WeekHeaderProps) {
           aria-hidden="true"
           className={cn(
             "pointer-events-none relative grid gap-y-1 @set-line:col-start-2 @set-line:row-start-1",
-            frame.showsWarmUps
-              ? SUMMARY_COLUMNS_WITH_WARM_UP
-              : SUMMARY_COLUMNS_WITHOUT_WARM_UP,
+            {
+              [SUMMARY_COLUMNS_WITH_WARM_UP]: weeklySets.showsWarmUps,
+              [SUMMARY_COLUMNS_WITHOUT_WARM_UP]: !weeklySets.showsWarmUps,
+            },
           )}
         >
-          <TargetColumns columns={weekColumns(frame, week)} size="sm" />
+          <TargetColumns columns={weekColumns(weeklySets, week)} size="sm" />
           <WeekNote week={week} />
         </span>
       </div>

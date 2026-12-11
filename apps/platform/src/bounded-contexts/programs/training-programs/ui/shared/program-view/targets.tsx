@@ -183,28 +183,31 @@ function differingWeeksNote(planWeeks: readonly number[]): string {
   return `${planWeeks.length === 1 ? "week" : "weeks"} ${weekRunsText(planWeeks)} ${planWeeks.length === 1 ? "differs" : "differ"}`;
 }
 
-function weeksValue(
+function workingCountsOf(weeks: readonly ResolvedWeek[]): number[] {
+  return weeks.map((week) => ProgramProgression.workingSetsOf(week).length);
+}
+
+function evenProgressionValue(
+  weeks: readonly ResolvedWeek[],
+  context: ProgressionContext,
+): ReactNode | null {
+  const changes = [
+    ...countChange(workingCountsOf(weeks)),
+    ...targetChanges(weeks[0], weeks[weeks.length - 1], context),
+  ];
+
+  return changes.length === 0 ? null : changeValue(changes);
+}
+
+function differingWeeksValue(
   weeks: readonly ResolvedWeek[],
   context: ProgressionContext,
   firstPlanWeek: number,
-): ReactNode | null {
-  const counts = weeks.map(
-    (week) => ProgramProgression.workingSetsOf(week).length,
-  );
-  if (
-    !weeks.some(ProgramProgression.hasDifferentWorkingSets) &&
-    !goesBothWays(counts)
-  ) {
-    const changes = [
-      ...countChange(counts),
-      ...targetChanges(weeks[0], weeks[weeks.length - 1], context),
-    ];
-
-    return changes.length === 0 ? null : changeValue(changes);
-  }
+): ReactNode {
+  const [firstCount] = workingCountsOf(weeks);
   const isUniform = (week: ResolvedWeek) =>
     !ProgramProgression.hasDifferentWorkingSets(week) &&
-    ProgramProgression.workingSetsOf(week).length === counts[0];
+    ProgramProgression.workingSetsOf(week).length === firstCount;
   const uniform = weeks.filter(isUniform);
   const differing = weeks.flatMap((week, index) =>
     isUniform(week) ? [] : [firstPlanWeek + index],
@@ -216,6 +219,20 @@ function weeksValue(
       : [];
 
   return changeValue(changes, [differingWeeksNote(differing)]);
+}
+
+function weeksValue(
+  weeks: readonly ResolvedWeek[],
+  context: ProgressionContext,
+  firstPlanWeek: number,
+): ReactNode | null {
+  const progressesEvenly =
+    !weeks.some(ProgramProgression.hasDifferentWorkingSets) &&
+    !goesBothWays(workingCountsOf(weeks));
+
+  return progressesEvenly
+    ? evenProgressionValue(weeks, context)
+    : differingWeeksValue(weeks, context, firstPlanWeek);
 }
 
 /** How the row's targets move across the block's weeks, read from its first loading week (the calibration week has no weight). */

@@ -26,9 +26,10 @@ import { WARM_UP_RIR_MARK } from "~/bounded-contexts/programs/training-programs/
 import { useEditorAnnouncer } from "./editor-announcer";
 import { IconActionButton } from "./icon-action-button";
 import {
+  parseOptional,
   parseRange,
-  parseWeight,
   parseRir,
+  parseWeight,
   RANGE_PROBLEM,
   RIR_PROBLEM,
   WEIGHT_PROBLEM,
@@ -40,21 +41,33 @@ import {
   formatWeight,
   headerLabels,
   NO_WEIGHT,
-  parseOptional,
   planWeekOf,
   typedReps,
   typedRir,
-  typedValue,
+  typedEntryOf,
   typedWeight,
   weekSetName,
-  type Frame,
+  type WeeklySets,
   type HeaderLabel,
   type HeaderShown,
   type SetActions,
   type SetInWeek,
-  type TypedValue,
+  type TypedEntry,
   type WeekActions,
-} from "./set-grid-frame";
+} from "./weekly-sets";
+
+/**
+ * Below the set-line container width a set is its lead and warm-up switch over its fields and Remove;
+ * from it, one table line with the columns Set, Warm-up, Reps, RIR, Weight and Remove. The empty track before Remove keeps it on the chevron's axis.
+ */
+const COLUMNS_WITH_WEIGHT =
+  "grid-cols-[repeat(3,minmax(0,1fr))_auto] @set-line:grid-cols-[var(--set-lead-track)_5rem_5rem_4rem_5rem_minmax(0,1fr)_auto]";
+const COLUMNS_WITHOUT_WEIGHT =
+  "grid-cols-[repeat(2,minmax(0,1fr))_auto] @set-line:grid-cols-[var(--set-lead-track)_5rem_5rem_4rem_minmax(0,1fr)_auto]";
+
+function lineColumnsOf({ showsWeight }: WeeklySets): string {
+  return showsWeight ? COLUMNS_WITH_WEIGHT : COLUMNS_WITHOUT_WEIGHT;
+}
 
 const MOVE_HINT =
   "Arrow Up and Arrow Down move to the same field of the set above or below.";
@@ -208,28 +221,32 @@ function SetLineHeader({
   );
 }
 
-function useSetFields(frame: Frame, inWeek: SetInWeek) {
+function useSetFields(weeklySets: WeeklySets, inWeek: SetInWeek) {
   const announce = useEditorAnnouncer();
   const { week, set } = inWeek;
-  const name = weekSetName(frame, inWeek);
-  const flows = week.week === FIRST_WEEK && frame.weeks.length > 1;
+  const name = weekSetName(weeklySets, inWeek);
+  const flows = week.week === FIRST_WEEK && weeklySets.weeks.length > 1;
 
   function commit(
     target: SetTarget,
     field: string,
-    typed: TypedValue | undefined,
+    entry: TypedEntry | undefined,
   ) {
     const at = { week: week.week, setId: set.setId };
     const label = `${name} ${field}`;
-    if (typed) {
-      frame.onChange(WeekEditing.withTypedTargets(frame.row, at, typed.value));
+    if (entry) {
+      weeklySets.onChange(
+        WeekEditing.withTypedTargets(weeklySets.row, at, entry.targets),
+      );
       announce(
-        `${label} ${typed.spoken}.${flows ? " Later weeks updated." : ""}`,
+        `${label} ${entry.spoken}.${flows ? " Later weeks updated." : ""}`,
       );
       return;
     }
     if (set[target].source !== "typed") return;
-    frame.onChange(WeekEditing.withoutTypedTarget(frame.row, at, target));
+    weeklySets.onChange(
+      WeekEditing.withoutTypedTarget(weeklySets.row, at, target),
+    );
     announce(`${label} back to suggested.`);
   }
 
@@ -241,7 +258,7 @@ function useSetFields(frame: Frame, inWeek: SetInWeek) {
   };
   const markOf = (target: SetTarget) =>
     set[target].source === "typed" ? ("changed" as const) : ("none" as const);
-  const repsName = frame.repsName.toLowerCase();
+  const repsName = weeklySets.repsName.toLowerCase();
   const reps = useRowTextField<Range | undefined>({
     ...shared,
     label: `${name} ${repsName}`,
@@ -250,8 +267,9 @@ function useSetFields(frame: Frame, inWeek: SetInWeek) {
     parse: parseOptional(parseRange),
     problem: RANGE_PROBLEM,
     mark: markOf("reps"),
-    description: descriptionOf(frame, inWeek, "reps"),
-    onCommit: (value) => commit("reps", repsName, typedValue(value, typedReps)),
+    description: descriptionOf(weeklySets, inWeek, "reps"),
+    onCommit: (value) =>
+      commit("reps", repsName, typedEntryOf(value, typedReps)),
   });
   const rir = useRowTextField<number | undefined>({
     ...shared,
@@ -262,8 +280,8 @@ function useSetFields(frame: Frame, inWeek: SetInWeek) {
     parse: parseOptional(parseRir),
     problem: RIR_PROBLEM,
     mark: markOf("rir"),
-    description: descriptionOf(frame, inWeek, "rir"),
-    onCommit: (value) => commit("rir", "RIR", typedValue(value, typedRir)),
+    description: descriptionOf(weeklySets, inWeek, "rir"),
+    onCommit: (value) => commit("rir", "RIR", typedEntryOf(value, typedRir)),
   });
   const weight = useRowTextField<number | undefined>({
     ...shared,
@@ -275,32 +293,36 @@ function useSetFields(frame: Frame, inWeek: SetInWeek) {
     parse: parseWeight,
     problem: WEIGHT_PROBLEM,
     mark: markOf("weightKg"),
-    description: descriptionOf(frame, inWeek, "weightKg"),
+    description: descriptionOf(weeklySets, inWeek, "weightKg"),
     onCommit: (value) =>
-      commit("weightKg", "weight", typedValue(value, typedWeight)),
+      commit("weightKg", "weight", typedEntryOf(value, typedWeight)),
   });
 
   return { name, reps, rir, weight };
 }
 
-type SetLineRowProps = { frame: Frame; inWeek: SetInWeek; actions: SetActions };
+type SetLineRowProps = {
+  weeklySets: WeeklySets;
+  inWeek: SetInWeek;
+  actions: SetActions;
+};
 
-function SetLineRow({ frame, inWeek, actions }: SetLineRowProps) {
+function SetLineRow({ weeklySets, inWeek, actions }: SetLineRowProps) {
   const { week, set, number } = inWeek;
-  const { name, reps, rir, weight } = useSetFields(frame, inWeek);
+  const { name, reps, rir, weight } = useSetFields(weeklySets, inWeek);
   const calibration = ProgramProgression.isCalibrationWeek(
-    frame.context.block,
+    weeklySets.context.block,
     week.week,
   );
   const warmUp = set.kind === "warm-up";
-  const onlyWorking = WeekEditing.isOnlyWorkingSet(frame.row, {
+  const onlyWorking = WeekEditing.isOnlyWorkingSet(weeklySets.row, {
     week: week.week,
     setId: set.setId,
   });
   const problems = [
     reps.problem,
     warmUp ? null : rir.problem,
-    frame.showsWeight && !calibration ? weight.problem : null,
+    weeklySets.showsWeight && !calibration ? weight.problem : null,
   ].filter(Boolean);
 
   return (
@@ -329,7 +351,7 @@ function SetLineRow({ frame, inWeek, actions }: SetLineRowProps) {
               rir.field
             )}
           </SetCell>
-          {frame.showsWeight && (
+          {weeklySets.showsWeight && (
             <SetCell>
               {calibration ? (
                 <StaticCell className="text-text-secondary">
@@ -343,7 +365,7 @@ function SetLineRow({ frame, inWeek, actions }: SetLineRowProps) {
           )}
         </>
       }
-      columns={frame.columns}
+      columns={lineColumnsOf(weeklySets)}
       kind={set.kind}
       lead={
         <span className="flex min-h-(--size-control-md) min-w-0 items-center gap-2">
@@ -371,13 +393,13 @@ function SetLineRow({ frame, inWeek, actions }: SetLineRowProps) {
 }
 
 type WeekSetsProps = {
-  frame: Frame;
+  weeklySets: WeeklySets;
   week: ResolvedWeek;
   actions: WeekActions;
 };
 
-export function WeekSets({ frame, week, actions }: WeekSetsProps) {
-  const planWeek = planWeekOf(frame, week.week);
+export function WeekSets({ weeklySets, week, actions }: WeekSetsProps) {
+  const planWeek = planWeekOf(weeklySets, week.week);
   const hintId = useId();
 
   return (
@@ -391,7 +413,10 @@ export function WeekSets({ frame, week, actions }: WeekSetsProps) {
         role="table"
       >
         <caption className="sr-only">{`Week ${planWeek} sets`}</caption>
-        <SetLineHeader columns={frame.columns} labels={headerLabels(frame)} />
+        <SetLineHeader
+          columns={lineColumnsOf(weeklySets)}
+          labels={headerLabels(weeklySets)}
+        />
         <tbody
           className="grid grid-cols-[minmax(0,1fr)] gap-y-2"
           role="rowgroup"
@@ -399,7 +424,7 @@ export function WeekSets({ frame, week, actions }: WeekSetsProps) {
           {numberedSets(week.sets).map(({ set, number }) => (
             <SetLineRow
               actions={actions}
-              frame={frame}
+              weeklySets={weeklySets}
               inWeek={{ week, set, number }}
               key={set.setId}
             />

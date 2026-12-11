@@ -1,5 +1,3 @@
-import { cn } from "~/shared/design-system/lib";
-
 import {
   ProgramProgression,
   RowWeeks,
@@ -30,35 +28,6 @@ export const FIRST_WEEK = 1;
 export const NO_WEIGHT = "by RIR";
 const REPS_FORMAT = "8 or 8–10";
 
-/** The lead track holds a set's mark in its line and a week's label in its row, so both start their columns at the same place. */
-export const LEAD_TRACK = "[--set-lead-track:7rem]";
-
-/**
- * Below the set-line container width a set is its lead and warm-up switch over its fields and Remove;
- * from it, one table line with the columns Set, Warm-up, Reps, RIR, Weight and Remove. The empty track before Remove keeps it on the chevron's axis.
- */
-const COLUMNS_WITH_WEIGHT =
-  "grid-cols-[repeat(3,minmax(0,1fr))_auto] @set-line:grid-cols-[var(--set-lead-track)_5rem_5rem_4rem_5rem_minmax(0,1fr)_auto]";
-const COLUMNS_WITHOUT_WEIGHT =
-  "grid-cols-[repeat(2,minmax(0,1fr))_auto] @set-line:grid-cols-[var(--set-lead-track)_5rem_5rem_4rem_minmax(0,1fr)_auto]";
-
-/**
- * A closed week's columns, with the gap the columns list keeps between them. Below the set-line width the short columns take what their content needs
- * and Working takes the rest; from it they are shares of the row. Either way the row is equally wide in every week, so reading down a column follows it
- * through the block, and a column the block lacks leaves its track at the end.
- */
-export const SUMMARY_COLUMNS_WITH_WARM_UP =
-  "gap-x-6 grid-cols-[max-content_minmax(min-content,1fr)_max-content_max-content] @set-line:grid-cols-[minmax(0,2fr)_minmax(0,4fr)_minmax(0,1.5fr)_minmax(0,3fr)]";
-export const SUMMARY_COLUMNS_WITHOUT_WARM_UP =
-  "gap-x-6 grid-cols-[minmax(min-content,1fr)_max-content_max-content_max-content] @set-line:grid-cols-[minmax(0,4fr)_minmax(0,1.5fr)_minmax(0,3fr)_minmax(0,2fr)]";
-
-/** Reset and the chevron take the two tracks at the end of a week row; the chevron's sits on the axis of the sets' Remove buttons. */
-export const WEEK_ROW_TRACKS = cn(
-  "[--week-gap:1rem] [--week-reset-track:2rem] [--week-chevron-track:3rem]",
-  "[--week-actions:calc(var(--week-reset-track)_+_var(--week-chevron-track)_+_2_*_var(--week-gap))]",
-  "grid-cols-[minmax(0,1fr)_var(--week-reset-track)_var(--week-chevron-track)] gap-x-(--week-gap)",
-);
-
 export type SetGridProps = {
   row: ExerciseRow;
   exercise: LibraryExercise | undefined;
@@ -68,13 +37,13 @@ export type SetGridProps = {
   onChange: (row: ExerciseRow) => void;
 };
 
-export type Frame = {
+/** An exercise's weeks of sets as the Sets panel reads them, with what the panel shows across every week. */
+export type WeeklySets = {
   row: ExerciseRow;
   context: ProgressionContext;
   weeks: ResolvedWeek[];
   firstPlanWeek: number;
   blockStart: CalendarDay | null;
-  columns: string;
   showsWeight: boolean;
   showsWarmUps: boolean;
   repsName: string;
@@ -100,12 +69,12 @@ export type WeekActions = SetActions & {
   onMatch: () => void;
 };
 
-export function frameOf({
+export function weeklySetsOf({
   row,
   exercise,
   schedule,
   onChange,
-}: SetGridProps): Frame {
+}: SetGridProps): WeeklySets {
   const context = progressionContextOf(schedule, exercise);
   const weeks = ProgramProgression.resolvedWeeks(row, context);
   const hasWeight = weeks.some((week) =>
@@ -123,7 +92,6 @@ export function frameOf({
     weeks,
     firstPlanWeek: schedule.firstPlanWeek,
     blockStart: schedule.firstDay,
-    columns: showsWeight ? COLUMNS_WITH_WEIGHT : COLUMNS_WITHOUT_WEIGHT,
     showsWeight,
     showsWarmUps,
     repsName: repsUnit(exercise, "column"),
@@ -133,15 +101,15 @@ export function frameOf({
   };
 }
 
-export function planWeekOf(frame: Frame, week: number): number {
-  return frame.firstPlanWeek + week - 1;
+export function planWeekOf(weeklySets: WeeklySets, week: number): number {
+  return weeklySets.firstPlanWeek + week - 1;
 }
 
 export function weekValue(week: number): string {
   return `week-${week}`;
 }
 
-export function noteText(note: ProgressionNote, set: ResolvedSet): string {
+function noteText(note: ProgressionNote, set: ResolvedSet): string {
   if (note === "step-too-large") {
     return `Next step too large · stays at ${set.weightKg.value} kg`;
   }
@@ -152,14 +120,22 @@ export function noteText(note: ProgressionNote, set: ResolvedSet): string {
   return `At ${set.reps.value.max} reps · harder variation or add load`;
 }
 
-export function weekDate(frame: Frame, week: number): CalendarDay | null {
-  return frame.blockStart ? frame.blockStart.addDays((week - 1) * 7) : null;
+export function weekDate(
+  weeklySets: WeeklySets,
+  week: number,
+): CalendarDay | null {
+  return weeklySets.blockStart
+    ? weeklySets.blockStart.addDays((week - 1) * 7)
+    : null;
 }
 
-export function showsCalibration(frame: Frame, week: number): boolean {
+export function showsCalibration(
+  weeklySets: WeeklySets,
+  week: number,
+): boolean {
   return (
-    frame.showsWeight &&
-    ProgramProgression.isCalibrationWeek(frame.context.block, week)
+    weeklySets.showsWeight &&
+    ProgramProgression.isCalibrationWeek(weeklySets.context.block, week)
   );
 }
 
@@ -167,14 +143,16 @@ export function warmUpCountOf(week: ResolvedWeek): number {
   return week.sets.length - ProgramProgression.workingSetsOf(week).length;
 }
 
-export function weekName(planWeek: number, date: CalendarDay | null): string {
-  return date
-    ? `Week ${planWeek}, from ${longDayMonthText(date)}`
-    : `Week ${planWeek}`;
+export function weekName(planWeek: number): string {
+  return `Week ${planWeek}`;
+}
+
+function datedWeekName(planWeek: number, date: CalendarDay): string {
+  return `${weekName(planWeek)}, from ${longDayMonthText(date)}`;
 }
 
 /** "2 warm-up sets; 3 sets of 8–10, RIR 2–3, 60 kg", each run of equal working sets spoken on its own when they differ. */
-export function spokenWeek(frame: Frame, week: ResolvedWeek): string {
+function spokenWeek(weeklySets: WeeklySets, week: ResolvedWeek): string {
   const warmUps = warmUpCountOf(week);
   const runs = ProgramProgression.workingSetRuns(week);
   const rirOf = (run: SetRun) => `RIR ${formatRange(run.rir)}`;
@@ -182,7 +160,7 @@ export function spokenWeek(frame: Frame, week: ResolvedWeek): string {
     runs.length > 1 && runs.every((run) => rirOf(run) === rirOf(runs[0]));
   const parts = runs.map((run) => {
     const { count, set } = run;
-    const reps = `${formatRange(set.reps.value)}${frame.repsSuffix}`;
+    const reps = `${formatRange(set.reps.value)}${weeklySets.repsSuffix}`;
     const weight =
       set.weightKg.value === undefined ? null : `${set.weightKg.value} kg`;
 
@@ -208,12 +186,16 @@ export function weekNoteText(week: ResolvedWeek): string | null {
   return noted?.note ? noteText(noted.note, noted) : null;
 }
 
-export function weekToggleName(frame: Frame, week: ResolvedWeek): string {
-  const planWeek = planWeekOf(frame, week.week);
+export function weekToggleName(
+  weeklySets: WeeklySets,
+  week: ResolvedWeek,
+): string {
+  const planWeek = planWeekOf(weeklySets, week.week);
+  const date = weekDate(weeklySets, week.week);
   const note = weekNoteText(week);
   const facts = [
-    `${weekName(planWeek, weekDate(frame, week.week))}: ${spokenWeek(frame, week)}.`,
-    showsCalibration(frame, week.week) ? "Calibration week." : null,
+    `${date ? datedWeekName(planWeek, date) : weekName(planWeek)}: ${spokenWeek(weeklySets, week)}.`,
+    showsCalibration(weeklySets, week.week) ? "Calibration week." : null,
     note ? `${note}.` : null,
     week.changed ? "Changed by you." : null,
   ];
@@ -221,15 +203,17 @@ export function weekToggleName(frame: Frame, week: ResolvedWeek): string {
   return facts.filter(Boolean).join(" ");
 }
 
-export function legendOf(frame: Frame): string {
+export function legendOf(weeklySets: WeeklySets): string {
   const typed = "Set by you.";
-  if (frame.weeks.length === 1) return typed;
-  const loadingWeek = ProgramProgression.firstLoadingWeek(frame.context.block);
+  if (weeklySets.weeks.length === 1) return typed;
+  const loadingWeek = ProgramProgression.firstLoadingWeek(
+    weeklySets.context.block,
+  );
   const weights =
     loadingWeek === FIRST_WEEK
       ? ""
-      : ` (weights: week ${planWeekOf(frame, loadingWeek)})`;
-  const warmUps = frame.weeks.some((week) =>
+      : ` (weights: week ${planWeekOf(weeklySets, loadingWeek)})`;
+  const warmUps = weeklySets.weeks.some((week) =>
     week.sets.some(
       (set) => set.kind === "warm-up" && set.weightKg.value !== undefined,
     ),
@@ -237,7 +221,7 @@ export function legendOf(frame: Frame): string {
     ? " Warm-up weights follow the heaviest set."
     : "";
 
-  return `${typed} Later weeks ${frame.progresses ? "follow" : "repeat"} week ${frame.firstPlanWeek}${weights} and keep their own changes.${warmUps}`;
+  return `${typed} Later weeks ${weeklySets.progresses ? "follow" : "repeat"} week ${weeklySets.firstPlanWeek}${weights} and keep their own changes.${warmUps}`;
 }
 
 export function setNameOf({
@@ -247,12 +231,12 @@ export function setNameOf({
   return set.kind === "warm-up" ? `warm-up set ${number}` : `set ${number}`;
 }
 
-export function weekSetName(frame: Frame, inWeek: SetInWeek): string {
-  return `Week ${planWeekOf(frame, inWeek.week.week)} ${setNameOf(inWeek)}`;
+export function weekSetName(weeklySets: WeeklySets, inWeek: SetInWeek): string {
+  return `Week ${planWeekOf(weeklySets, inWeek.week.week)} ${setNameOf(inWeek)}`;
 }
 
-export function sourceText(
-  frame: Frame,
+function sourceText(
+  weeklySets: WeeklySets,
   { week, set }: SetInWeek,
   target: SetTarget,
 ): string {
@@ -262,8 +246,8 @@ export function sourceText(
   if (set.kind === "warm-up" && target === "weightKg") {
     return "Follows the working weight.";
   }
-  if (!frame.progresses || set.kind === "warm-up") {
-    return `Same as week ${frame.firstPlanWeek}.`;
+  if (!weeklySets.progresses || set.kind === "warm-up") {
+    return `Same as week ${weeklySets.firstPlanWeek}.`;
   }
 
   return "Suggested.";
@@ -274,7 +258,7 @@ function notedTarget(note: ProgressionNote): SetTarget {
 }
 
 export function descriptionOf(
-  frame: Frame,
+  weeklySets: WeeklySets,
   inWeek: SetInWeek,
   target: SetTarget,
 ): string {
@@ -288,39 +272,33 @@ export function descriptionOf(
       ? " No weight: the client finds it by RIR."
       : "";
 
-  return `${sourceText(frame, inWeek, target)}${noted}${byRir}`;
+  return `${sourceText(weeklySets, inWeek, target)}${noted}${byRir}`;
 }
 
 export function formatWeight(weight: number | undefined): string {
   return weight === undefined ? "" : String(weight);
 }
 
-/** An empty field gives the value back to its suggestion, so it reads as no value rather than as text it refuses. */
-export function parseOptional<Value>(
-  parse: (text: string) => Value | null,
-): (text: string) => Value | undefined | null {
-  return (text) => (text.trim() === "" ? undefined : parse(text));
-}
+/** What a committed field types into its set, and how the change is announced. */
+export type TypedEntry = { targets: TypedTargets; spoken: string };
 
-export type TypedValue = { value: TypedTargets; spoken: string };
-
-export function typedValue<Value>(
+export function typedEntryOf<Value>(
   value: Value | undefined,
-  typed: (value: Value) => TypedValue,
-): TypedValue | undefined {
-  return value === undefined ? undefined : typed(value);
+  entry: (value: Value) => TypedEntry,
+): TypedEntry | undefined {
+  return value === undefined ? undefined : entry(value);
 }
 
-export function typedReps(reps: Range): TypedValue {
-  return { value: { reps }, spoken: formatRange(reps) };
+export function typedReps(reps: Range): TypedEntry {
+  return { targets: { reps }, spoken: formatRange(reps) };
 }
 
-export function typedRir(rir: number): TypedValue {
-  return { value: { rir }, spoken: String(rir) };
+export function typedRir(rir: number): TypedEntry {
+  return { targets: { rir }, spoken: String(rir) };
 }
 
-export function typedWeight(weightKg: number): TypedValue {
-  return { value: { weightKg }, spoken: `${weightKg} kg` };
+export function typedWeight(weightKg: number): TypedEntry {
+  return { targets: { weightKg }, spoken: `${weightKg} kg` };
 }
 
 export type HeaderShown = "always" | "wide" | "never";
@@ -332,18 +310,18 @@ export type HeaderLabel = {
   shown: HeaderShown;
 };
 
-export function headerLabels(frame: Frame): HeaderLabel[] {
+export function headerLabels(weeklySets: WeeklySets): HeaderLabel[] {
   return [
     { key: "set", text: "Set", shown: "wide" },
     { key: "warm-up", text: "Warm-up", shown: "wide" },
     {
       key: "reps",
-      text: frame.repsName,
+      text: weeklySets.repsName,
       suffix: REPS_FORMAT,
       shown: "always",
     },
     { key: "rir", text: "RIR", shown: "always" },
-    ...(frame.showsWeight
+    ...(weeklySets.showsWeight
       ? [
           {
             key: "weight" as const,
@@ -358,10 +336,13 @@ export function headerLabels(frame: Frame): HeaderLabel[] {
 }
 
 /** The plan weeks of the block that a change to its first week took back to that week's sets; weeks beyond the block are settled silently. */
-export function restoredPlanWeeks(frame: Frame, next: ExerciseRow): number[] {
-  const shown = new Set(frame.weeks.map((week) => week.week));
+export function restoredPlanWeeks(
+  weeklySets: WeeklySets,
+  next: ExerciseRow,
+): number[] {
+  const shown = new Set(weeklySets.weeks.map((week) => week.week));
 
-  return RowWeeks.restoredWeeks(frame.row, next)
+  return RowWeeks.restoredWeeks(weeklySets.row, next)
     .filter((week) => shown.has(week))
-    .map((week) => planWeekOf(frame, week));
+    .map((week) => planWeekOf(weeklySets, week));
 }

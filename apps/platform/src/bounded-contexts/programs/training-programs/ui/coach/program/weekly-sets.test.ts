@@ -17,19 +17,16 @@ import { numberedSets } from "~/bounded-contexts/programs/training-programs/ui/s
 import type { BlockSchedule } from "./block-schedule";
 import {
   descriptionOf,
-  frameOf,
+  weeklySetsOf,
   legendOf,
-  noteText,
   restoredPlanWeeks,
-  sourceText,
-  spokenWeek,
   weekDate,
   weekName,
   weekNoteText,
   weekToggleName,
-  type Frame,
+  type WeeklySets,
   type SetInWeek,
-} from "./set-grid-frame";
+} from "./weekly-sets";
 
 const FIRST_PLAN_WEEK = 5;
 const NEW_YEAR = CalendarDay.of(2027, 1, 1);
@@ -139,19 +136,19 @@ function typedInWeekOne(
   );
 }
 
-type FrameArrangement = {
+type WeeklySetsArrangement = {
   block?: Block;
   exercise?: LibraryExercise;
   row?: ExerciseRow;
   firstDay?: CalendarDay;
 };
 
-function frameFor({
+function weeklySetsFor({
   block = blockOf(),
   exercise = SQUAT,
   row = rowIn(block, exercise),
   firstDay,
-}: FrameArrangement = {}): Frame {
+}: WeeklySetsArrangement = {}): WeeklySets {
   const schedule: BlockSchedule = {
     block,
     level: "beginner",
@@ -159,7 +156,7 @@ function frameFor({
     firstDay: firstDay ?? null,
   };
 
-  return frameOf({
+  return weeklySetsOf({
     row,
     exercise,
     schedule,
@@ -169,12 +166,23 @@ function frameFor({
   });
 }
 
-function firstWeekOf(frame: Frame) {
-  return frame.weeks[0];
+/** What a week's toggle says of its sets, between its name and the facts after them. */
+function spokenSetsOf(weeklySets: WeeklySets): string {
+  const name = weekToggleName(weeklySets, firstWeekOf(weeklySets));
+
+  return /^Week \d+: (.+?)\.(?= [A-Z]|$)/.exec(name)![1];
 }
 
-function inWeekOf(frame: Frame, week: number, setId: string): SetInWeek {
-  const resolved = frame.weeks[week - 1];
+function firstWeekOf(weeklySets: WeeklySets) {
+  return weeklySets.weeks[0];
+}
+
+function inWeekOf(
+  weeklySets: WeeklySets,
+  week: number,
+  setId: string,
+): SetInWeek {
+  const resolved = weeklySets.weeks[week - 1];
   const { set, number } = numberedSets(resolved.sets).find(
     (numbered) => numbered.set.setId === setId,
   )!;
@@ -211,15 +219,15 @@ describe("the Sets panel's texts", () => {
   it("says a week's sets with its RIR in the one run", () => {
     // arrange
     const block = blockOf();
-    const plain = frameFor({ block });
-    const weighted = frameFor({
+    const plain = weeklySetsFor({ block });
+    const weighted = weeklySetsFor({
       block,
       row: withWorkingWeight(rowIn(block, SQUAT), 60),
     });
 
     // act
-    const plainWeek = spokenWeek(plain, firstWeekOf(plain));
-    const weightedWeek = spokenWeek(weighted, firstWeekOf(weighted));
+    const plainWeek = spokenSetsOf(plain);
+    const weightedWeek = spokenSetsOf(weighted);
 
     // assert
     expect(plainWeek).toBe("2 warm-up sets; 4 sets of 6–10, RIR 2–3");
@@ -229,7 +237,7 @@ describe("the Sets panel's texts", () => {
   it("says an RIR the runs share once, after them", () => {
     // arrange
     const block = blockOf();
-    const frame = frameFor({
+    const weeklySets = weeklySetsFor({
       block,
       row: typedInWeekOne(rowIn(block, SQUAT), [
         [1, { weightKg: 60 }],
@@ -240,7 +248,7 @@ describe("the Sets panel's texts", () => {
     });
 
     // act
-    const spoken = spokenWeek(frame, firstWeekOf(frame));
+    const spoken = spokenSetsOf(weeklySets);
 
     // assert
     expect(spoken).toBe(
@@ -251,7 +259,7 @@ describe("the Sets panel's texts", () => {
   it("says each run's RIR when they differ", () => {
     // arrange
     const block = blockOf();
-    const frame = frameFor({
+    const weeklySets = weeklySetsFor({
       block,
       row: typedInWeekOne(rowIn(block, SQUAT), [
         [1, { weightKg: 60 }],
@@ -262,7 +270,7 @@ describe("the Sets panel's texts", () => {
     });
 
     // act
-    const spoken = spokenWeek(frame, firstWeekOf(frame));
+    const spoken = spokenSetsOf(weeklySets);
 
     // assert
     expect(spoken).toBe(
@@ -275,11 +283,11 @@ describe("the Sets panel's texts", () => {
     const block = blockOf();
     const row = rowIn(block, SQUAT);
     const [firstWarmUp] = row.startSets;
-    const oneWarmUp = frameFor({
+    const oneWarmUp = weeklySetsFor({
       block,
       row: { ...row, startSets: row.startSets.slice(1) },
     });
-    const noWarmUp = frameFor({
+    const noWarmUp = weeklySetsFor({
       block,
       row: {
         ...row,
@@ -288,8 +296,8 @@ describe("the Sets panel's texts", () => {
     });
 
     // act
-    const withOne = spokenWeek(oneWarmUp, firstWeekOf(oneWarmUp));
-    const withNone = spokenWeek(noWarmUp, firstWeekOf(noWarmUp));
+    const withOne = spokenSetsOf(oneWarmUp);
+    const withNone = spokenSetsOf(noWarmUp);
 
     // assert
     expect(firstWarmUp.kind).toBe("warm-up");
@@ -299,28 +307,30 @@ describe("the Sets panel's texts", () => {
 
   it("says seconds for a timed exercise", () => {
     // arrange
-    const frame = frameFor({ exercise: PLANK });
+    const weeklySets = weeklySetsFor({ exercise: PLANK });
 
     // act
-    const spoken = spokenWeek(frame, firstWeekOf(frame));
+    const spoken = spokenSetsOf(weeklySets);
 
     // assert
-    expect(frame.repsSuffix).toBe(" s");
+    expect(weeklySets.repsSuffix).toBe(" s");
     expect(spoken).toMatch(/sets of \d+(–\d+)? s/);
   });
 
   it("names a week by its plan week, and by its date once the block has a first day", () => {
     // arrange
-    const dated = frameFor({ firstDay: NEW_YEAR });
-    const undated = frameFor();
+    const dated = weeklySetsFor({ firstDay: NEW_YEAR });
+    const undated = weeklySetsFor();
 
     // act
     const thirdWeek = weekDate(dated, 3);
     const undatedWeek = weekDate(undated, 3);
 
     // assert
-    expect(weekName(5, null)).toBe("Week 5");
-    expect(weekName(5, NEW_YEAR)).toBe("Week 5, from 1 January");
+    expect(weekName(5)).toBe("Week 5");
+    expect(weekToggleName(dated, dated.weeks[2])).toMatch(
+      /^Week 7, from 15 January: /,
+    );
     expect(thirdWeek?.parts()).toEqual(NEW_YEAR.addDays(14).parts());
     expect(undatedWeek).toBeNull();
   });
@@ -328,19 +338,20 @@ describe("the Sets panel's texts", () => {
   it("builds a week's name from its sets, then calibration, the held reason and her change, in that order", () => {
     // arrange
     const block = blockOf();
-    const plain = frameFor({ block });
-    const calibrating = frameFor({ block: blockOf({ calibrationWeek: true }) });
-    const unweighted = frameFor({
+    const plain = weeklySetsFor({ block });
+    const calibrating = weeklySetsFor({
+      block: blockOf({ calibrationWeek: true }),
+    });
+    const unweighted = weeklySetsFor({
       block: blockOf({ calibrationWeek: true }),
       exercise: PLANK,
     });
-    const held = frameFor({
+    const held = weeklySetsFor({
       block,
       row: withWorkingWeight(rowIn(block, SQUAT), 30),
     });
     const lastWeek = held.weeks[5];
-    const heldSet = lastWeek.sets.find((set) => set.note)!;
-    const heldAndChanged = frameFor({
+    const heldAndChanged = weeklySetsFor({
       block,
       row: WeekEditing.withTypedTargets(
         withWorkingWeight(rowIn(block, SQUAT), 30),
@@ -348,7 +359,7 @@ describe("the Sets panel's texts", () => {
         { rir: 1 },
       ),
     });
-    const changed = frameFor({
+    const changed = weeklySetsFor({
       block,
       row: WeekEditing.withTypedTargets(
         rowIn(block, SQUAT),
@@ -375,11 +386,8 @@ describe("the Sets panel's texts", () => {
     expect(plainName).toBe("Week 5: 2 warm-up sets; 4 sets of 6–10, RIR 2–3.");
     expect(calibratingName.endsWith(" Calibration week.")).toBe(true);
     expect(unweightedName).not.toContain("Calibration week.");
-    expect(heldName.endsWith(` ${noteText(heldSet.note!, heldSet)}.`)).toBe(
+    expect(heldName.endsWith(" Next step too large · stays at 30 kg.")).toBe(
       true,
-    );
-    expect(noteText(heldSet.note!, heldSet)).toBe(
-      "Next step too large · stays at 30 kg",
     );
     expect(weekNoteText(firstWeekOf(plain))).toBeNull();
     expect(changedName.endsWith(" Changed by you.")).toBe(true);
@@ -390,10 +398,12 @@ describe("the Sets panel's texts", () => {
 
   it("writes the legend of a one-week block as Set by you. alone", () => {
     // arrange
-    const frame = frameFor({ block: blockOf({ type: "deload", weeks: 1 }) });
+    const weeklySets = weeklySetsFor({
+      block: blockOf({ type: "deload", weeks: 1 }),
+    });
 
     // act
-    const legend = legendOf(frame);
+    const legend = legendOf(weeklySets);
 
     // assert
     expect(legend).toBe("Set by you.");
@@ -403,8 +413,8 @@ describe("the Sets panel's texts", () => {
     // arrange
     const block = blockOf();
     const row = rowIn(block, SQUAT);
-    const progressing = frameFor({ block, row });
-    const custom = frameFor({
+    const progressing = weeklySetsFor({ block, row });
+    const custom = weeklySetsFor({
       block,
       row: { ...row, progression: { kind: "custom", text: "Add a rep" } },
     });
@@ -424,8 +434,10 @@ describe("the Sets panel's texts", () => {
 
   it("names the week weights come from only with a calibration week", () => {
     // arrange
-    const calibrating = frameFor({ block: blockOf({ calibrationWeek: true }) });
-    const plain = frameFor();
+    const calibrating = weeklySetsFor({
+      block: blockOf({ calibrationWeek: true }),
+    });
+    const plain = weeklySetsFor();
 
     // act
     const calibratingLegend = legendOf(calibrating);
@@ -443,7 +455,7 @@ describe("the Sets panel's texts", () => {
     const block = blockOf();
     const row = rowIn(block, SQUAT);
     const [warmUp] = row.startSets;
-    const weightedWarmUp = frameFor({
+    const weightedWarmUp = weeklySetsFor({
       block,
       row: WeekEditing.withTypedTargets(
         row,
@@ -451,7 +463,7 @@ describe("the Sets panel's texts", () => {
         { weightKg: 20 },
       ),
     });
-    const plain = frameFor({ block, row });
+    const plain = weeklySetsFor({ block, row });
 
     // act
     const weightedLegend = legendOf(weightedWarmUp);
@@ -471,7 +483,7 @@ describe("where a set's value comes from", () => {
     const block = blockOf();
     const row = rowIn(block, SQUAT);
     const [firstWorking] = workingSetIds(row);
-    const typed = frameFor({
+    const typed = weeklySetsFor({
       block,
       row: WeekEditing.withTypedTargets(
         row,
@@ -479,8 +491,8 @@ describe("where a set's value comes from", () => {
         { reps: { min: 8, max: 8 } },
       ),
     });
-    const plain = frameFor({ block, row });
-    const added = frameFor({
+    const plain = weeklySetsFor({ block, row });
+    const added = weeklySetsFor({
       block,
       row: new WeekEditing({ newId: () => "added-set" }).withSetAdded(
         row,
@@ -488,20 +500,20 @@ describe("where a set's value comes from", () => {
         plain.context,
       ),
     });
-    const custom = frameFor({
+    const custom = weeklySetsFor({
       block,
       row: { ...row, progression: { kind: "custom", text: "Add a rep" } },
     });
 
     // act
     const texts = [
-      sourceText(typed, inWeekOf(typed, 2, firstWorking), "reps"),
-      sourceText(added, inWeekOf(added, 3, "added-set"), "reps"),
-      sourceText(plain, inWeekOf(plain, 1, firstWorking), "reps"),
-      sourceText(plain, inWeekOf(plain, 2, warmUpSetId(row)), "weightKg"),
-      sourceText(custom, inWeekOf(custom, 2, firstWorking), "reps"),
-      sourceText(plain, inWeekOf(plain, 2, warmUpSetId(row)), "reps"),
-      sourceText(plain, inWeekOf(plain, 2, firstWorking), "rir"),
+      descriptionOf(typed, inWeekOf(typed, 2, firstWorking), "reps"),
+      descriptionOf(added, inWeekOf(added, 3, "added-set"), "reps"),
+      descriptionOf(plain, inWeekOf(plain, 1, firstWorking), "reps"),
+      descriptionOf(plain, inWeekOf(plain, 2, warmUpSetId(row)), "weightKg"),
+      descriptionOf(custom, inWeekOf(custom, 2, firstWorking), "reps"),
+      descriptionOf(plain, inWeekOf(plain, 2, warmUpSetId(row)), "reps"),
+      descriptionOf(plain, inWeekOf(plain, 2, firstWorking), "rir"),
     ];
 
     // assert
@@ -509,7 +521,7 @@ describe("where a set's value comes from", () => {
       "Set by you.",
       "Copied when added.",
       "Block default.",
-      "Follows the working weight.",
+      "Follows the working weight. No weight: the client finds it by RIR.",
       "Same as week 5.",
       "Same as week 5.",
       "Suggested.",
@@ -519,7 +531,7 @@ describe("where a set's value comes from", () => {
   it("adds the held reason on the target it holds, and that the client finds an empty weight by RIR", () => {
     // arrange
     const block = blockOf();
-    const held = frameFor({
+    const held = weeklySetsFor({
       block,
       row: withWorkingWeight(rowIn(block, SQUAT), 30),
     });
@@ -528,12 +540,12 @@ describe("where a set's value comes from", () => {
     )!;
     const heldSet = heldWeek.sets.find((set) => set.note)!;
     const timedBlock = blockOf({ weeks: 12 });
-    const timed = frameFor({ block: timedBlock, exercise: PLANK });
+    const timed = weeklySetsFor({ block: timedBlock, exercise: PLANK });
     const timedWeek = timed.weeks.find((week) =>
       week.sets.some((set) => set.note === "progress-the-variation"),
     )!;
     const timedSet = timedWeek.sets.find((set) => set.note)!;
-    const unweighted = frameFor({ block });
+    const unweighted = weeklySetsFor({ block });
     const [firstWorking] = workingSetIds(rowIn(block, SQUAT));
 
     // act
@@ -573,8 +585,11 @@ describe("the weeks a change to the first week takes back", () => {
     // arrange
     const block = blockOf();
     const row = twoWorkingSets(block);
-    const oneWeek = frameFor({ block, row: removedIn(row, [3], "set-2") });
-    const twoWeeks = frameFor({ block, row: removedIn(row, [3, 5], "set-2") });
+    const oneWeek = weeklySetsFor({ block, row: removedIn(row, [3], "set-2") });
+    const twoWeeks = weeklySetsFor({
+      block,
+      row: removedIn(row, [3, 5], "set-2"),
+    });
 
     // act
     const one = restoredPlanWeeks(
@@ -595,8 +610,8 @@ describe("the weeks a change to the first week takes back", () => {
     // arrange
     const block = blockOf();
     const row = twoWorkingSets(block);
-    const beyond = frameFor({ block, row: removedIn(row, [8], "set-2") });
-    const both = frameFor({ block, row: removedIn(row, [3, 8], "set-2") });
+    const beyond = weeklySetsFor({ block, row: removedIn(row, [8], "set-2") });
+    const both = weeklySetsFor({ block, row: removedIn(row, [3, 8], "set-2") });
 
     // act
     const beyondWeeks = restoredPlanWeeks(
@@ -617,13 +632,16 @@ describe("the weeks a change to the first week takes back", () => {
     // arrange
     const block = blockOf();
     const row = twoWorkingSets(block);
-    const frame = frameFor({ block, row: removedIn(row, [3], "set-2") });
+    const weeklySets = weeklySetsFor({
+      block,
+      row: removedIn(row, [3], "set-2"),
+    });
 
     // act
     const weeks = restoredPlanWeeks(
-      frame,
+      weeklySets,
       WeekEditing.withTypedTargets(
-        frame.row,
+        weeklySets.row,
         { week: 1, setId: "set-1" },
         { weightKg: 60 },
       ),
