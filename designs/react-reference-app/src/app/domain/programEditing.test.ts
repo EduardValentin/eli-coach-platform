@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { exercise, row, startSets } from '../../test/programFixtures';
 import type { Exercise } from '../context/TrainingContext';
 import type { Block, Row, SetTargets, Session } from './program';
-import { blockWithType, libraryPickRefusal, type LibraryPick, type LibraryTarget } from './programEditing';
+import { blockWithType, libraryPickRefusal, rowsRestored, type LibraryPick, type LibraryTarget } from './programEditing';
 import type { RowContext } from './programSuggestions';
 
 const SQUAT = exercise('squat', { equipment: ['Barbell'], role: 'main-compound' });
@@ -70,6 +70,48 @@ describe('blockWithType', () => {
     // assert
     expect(result).toMatchObject({ type: 'strength', weeks: 4, calendar: block.calendar });
     expect(result.sessions[0].rows[0].restSeconds).toBe(150);
+  });
+});
+
+describe('rowsRestored', () => {
+  const NO_DELOAD = { previous: undefined, level: 'intermediate', library: [SQUAT] } as const;
+
+  function removingThree(week: number): Row {
+    const changes = { [week]: { removed: ['set-1', 'set-2', 'set-3'] } };
+    return { ...squatRow(60), weekChanges: changes };
+  }
+
+  it('counts a row with a restored week within the block', () => {
+    // arrange
+    const before = hypertrophyBlock([removingThree(3)], 6);
+
+    // act
+    const after = blockWithType(before, 'foundation', NO_DELOAD);
+
+    // assert
+    expect(rowsRestored(before, after)).toBe(1);
+  });
+
+  it('does not count a row whose restored week lies beyond the block', () => {
+    // arrange
+    const before = hypertrophyBlock([removingThree(9)], 6);
+
+    // act
+    const after = blockWithType(before, 'foundation', NO_DELOAD);
+
+    // assert
+    expect(rowsRestored(before, after)).toBe(0);
+  });
+
+  it('does not count a row whose restored week the shortened block no longer shows', () => {
+    // arrange
+    const before = hypertrophyBlock([removingThree(5)], 6);
+
+    // act
+    const after = { ...blockWithType(before, 'foundation', NO_DELOAD), weeks: 4 };
+
+    // assert
+    expect(rowsRestored(before, after)).toBe(0);
   });
 });
 

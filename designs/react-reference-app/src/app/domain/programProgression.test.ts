@@ -9,6 +9,7 @@ import {
   isProgressing,
   resolvedWeek,
   resolvedWeeks,
+  restoredWeeks,
   rowAtWeek,
   sessionsCopiedFromFirstWeek,
   withoutTypedTarget,
@@ -871,5 +872,121 @@ describe('rowAtWeek', () => {
     expect(week).not.toHaveProperty('startSets');
     expect(week).not.toHaveProperty('weekChanges');
     expect(week.sets).toEqual([{ kind: 'working', reps: { min: 6, max: 8 }, rir: 3, weightKg: 75 }]);
+  });
+});
+
+describe('a week always keeps a working set', () => {
+  const WARM_UP = 'warm-up-1';
+
+  function warmUpRow(): Row {
+    return fixtureRow({ exerciseId: 'squat', slot: 'A', startSets: startSets(targets(2, { min: 6, max: 8 }, LOADING_RIR, 70), [WARM_UPS[0]]) });
+  }
+
+  function remove(row: Row, week: number, setId: string): Row {
+    return withSetRemoved(row, { week, setId });
+  }
+
+  function workingIdsOf(row: Row, week: number): string[] {
+    return workingSetsOf(resolvedWeek(row, week, intermediate)).map(set => set.setId);
+  }
+
+  it('gives a later week back the set it removed when the first week loses the other one', () => {
+    // arrange
+    const before = remove(typed(warmUpRow(), { week: 3, setId: WARM_UP }, { weightKg: 30 }), 3, 'set-2');
+
+    // act
+    const after = remove(before, 1, 'set-1');
+
+    // assert
+    expect(workingIdsOf(after, 3)).toEqual(['set-2']);
+    const warmUp = resolvedWeek(after, 3, intermediate).sets.find(set => set.setId === WARM_UP);
+    expect(warmUp?.weightKg).toEqual({ value: 30, source: 'typed' });
+    expect(after.weekChanges?.[3]?.removed).toBeUndefined();
+    expect(restoredWeeks(before, after)).toEqual([3]);
+  });
+
+  it('does the same when the first-week set is switched to a warm-up set', () => {
+    // arrange
+    const before = remove(warmUpRow(), 3, 'set-2');
+
+    // act
+    const after = withSetSwitched(before, { week: 1, setId: 'set-1' });
+
+    // assert
+    expect(workingIdsOf(after, 3)).toEqual(['set-2']);
+  });
+
+  it('does the same when resetting the first week takes away the set a later week kept', () => {
+    // arrange
+    const single = fixtureRow({ exerciseId: 'squat', slot: 'A', startSets: startSets(targets(1, { min: 6, max: 8 }, LOADING_RIR, 70)) });
+    const added = withSetAdded(single, 1, intermediate);
+    const before = remove(added, 3, SET_1);
+
+    // act
+    const after = withWeekReset(before, 1);
+
+    // assert
+    expect(workingIdsOf(after, 3)).toEqual([SET_1]);
+  });
+
+  it('keeps the sets a later week added and the values it typed', () => {
+    // arrange
+    const added = withSetAdded(warmUpRow(), 3, intermediate);
+    const before = remove(remove(added, 3, 'set-1'), 3, 'set-2');
+
+    // act
+    const after = remove(before, 1, 'set-1');
+
+    // assert
+    expect(workingSetsOf(resolvedWeek(after, 3, intermediate)).map(set => set.added)).toEqual([true]);
+    expect(after.weekChanges?.[3]?.removed).toEqual(['set-2']);
+    expect(restoredWeeks(before, after)).toEqual([]);
+  });
+
+  it('only forgets a set the first week removed, without calling the week restored', () => {
+    // arrange
+    const before = remove(warmUpRow(), 3, 'set-2');
+
+    // act
+    const after = remove(before, 1, 'set-2');
+
+    // assert
+    expect(after.weekChanges).not.toHaveProperty('3');
+    expect(restoredWeeks(before, after)).toEqual([]);
+  });
+
+  it('settles the weeks a shortened block is not showing', () => {
+    // arrange
+    const before = remove(warmUpRow(), 9, 'set-2');
+
+    // act
+    const after = remove(before, 1, 'set-1');
+
+    // assert
+    expect(after.weekChanges?.[9]?.removed).toBeUndefined();
+    expect(restoredWeeks(before, after)).toEqual([9]);
+  });
+
+  it('does not call the first week restored when resetting it brings back a set it removed', () => {
+    // arrange
+    const before = remove(warmUpRow(), 1, 'set-1');
+
+    // act
+    const after = withWeekReset(before, 1);
+
+    // assert
+    expect(workingIdsOf(after, 1)).toEqual(['set-1', 'set-2']);
+    expect(restoredWeeks(before, after)).toEqual([]);
+  });
+
+  it('does not call the first week restored when a first-week set is switched back', () => {
+    // arrange
+    const before = withSetSwitched(warmUpRow(), { week: 1, setId: 'set-1' });
+
+    // act
+    const after = withSetSwitched(before, { week: 1, setId: 'set-1' });
+
+    // assert
+    expect(restoredWeeks(before, after)).toEqual([]);
   });
 });

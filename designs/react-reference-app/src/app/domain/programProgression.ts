@@ -508,22 +508,62 @@ function withTypedSet(changes: WeekChanges, setId: string, typed: TypedTargets):
   return { ...changes, typed: { ...changes.typed, [setId]: withoutEmptyTargets(typed) } };
 }
 
-/** Later weeks forget what they changed on sets the first week no longer has. */
-export function withLaterWeeksPruned(row: Row): Row {
+function hasWorkingSet(sets: readonly PlannedSet[]): boolean {
+  return sets.some(set => set.kind === 'working');
+}
+
+function withoutRemovedAndSwitched(row: Row, week: number): Row {
+  return changedWeek(row, week, changes => ({ ...changes, removed: undefined, switched: undefined }));
+}
+
+function withFirstWeekSettled(row: Row): Row {
+  return hasWorkingSet(firstWeekPlannedSets(row)) ? row : withoutRemovedAndSwitched(row, FIRST_WEEK);
+}
+
+function withLaterWeekPruned(row: Row, week: number): Row {
+  const changes = changesAt(row, week);
   const firstIds = new Set(firstWeekPlannedSets(row).map(set => set.id));
+  const known = new Set([...firstIds, ...(changes.added ?? []).map(set => set.id)]);
+  return withWeekChanges(row, week, {
+    ...changes,
+    typed: Object.fromEntries(Object.entries(changes.typed ?? {}).filter(([setId]) => known.has(setId))),
+    removed: changes.removed?.filter(setId => firstIds.has(setId)),
+    switched: changes.switched?.filter(setId => known.has(setId)),
+  });
+}
+
+function withLaterWeekSettled(row: Row, week: number): Row {
+  const pruned = withLaterWeekPruned(row, week);
+  return hasWorkingSet(plannedSetsAt(pruned, week)) ? pruned : withoutRemovedAndSwitched(pruned, week);
+}
+
+/** Every week keeps a working set: a week that would have none takes back the sets it removed or switched, and later weeks forget what they changed on sets the first week no longer has. */
+export function withWeeksSettled(row: Row): Row {
   return Object.keys(row.weekChanges ?? {})
     .map(Number)
     .filter(week => week !== FIRST_WEEK)
-    .reduce((next, week) => {
-      const changes = changesAt(next, week);
-      const known = new Set([...firstIds, ...(changes.added ?? []).map(set => set.id)]);
-      return withWeekChanges(next, week, {
-        ...changes,
-        typed: Object.fromEntries(Object.entries(changes.typed ?? {}).filter(([setId]) => known.has(setId))),
-        removed: changes.removed?.filter(setId => firstIds.has(setId)),
-        switched: changes.switched?.filter(setId => known.has(setId)),
-      });
-    }, row);
+    .reduce(withLaterWeekSettled, withFirstWeekSettled(row));
+}
+
+function heldIdsOf(row: Row, week: number): Set<string> {
+  const { removed = [], switched = [] } = changesAt(row, week);
+  return new Set([...removed, ...switched]);
+}
+
+function hasRestoredSets(before: Row, after: Row, week: number): boolean {
+  const kept = heldIdsOf(after, week);
+  const planned = new Set(plannedSetsAt(after, week).map(set => set.id));
+  return [...heldIdsOf(before, week)].some(setId => !kept.has(setId) && planned.has(setId));
+}
+
+/** The weeks whose removed or switched sets came back because of a change to the first week or to what the row starts from. */
+export function restoredWeeks(before: Row, after: Row): number[] {
+  const laterWeeks = Object.keys(before.weekChanges ?? {})
+    .map(Number)
+    .filter(week => week !== FIRST_WEEK);
+  const startChanged = JSON.stringify(before.startSets) !== JSON.stringify(after.startSets);
+  const weeks = startChanged ? [FIRST_WEEK, ...laterWeeks] : laterWeeks;
+  return weeks.filter(week => hasRestoredSets(before, after, week)).sort((left, right) => left - right);
 }
 
 export function withTypedTargets(row: Row, at: SetAt, typed: TypedTargets): Row {
@@ -556,7 +596,7 @@ export function isOnlyWorkingSet(row: Row, { week, setId }: SetAt): boolean {
 }
 
 function prunedAfterEditIn(row: Row, week: number): Row {
-  return week === FIRST_WEEK ? withLaterWeeksPruned(row) : row;
+  return week === FIRST_WEEK ? withWeeksSettled(row) : row;
 }
 
 export function withSetRemoved(row: Row, at: SetAt): Row {
@@ -578,10 +618,11 @@ export function withSetRemoved(row: Row, at: SetAt): Row {
 
 export function withSetSwitched(row: Row, at: SetAt): Row {
   if (isOnlyWorkingSet(row, at)) return row;
-  return changedWeek(row, at.week, changes => {
-    const switched = changes.switched ?? [];
-    return { ...changes, switched: switched.includes(at.setId) ? switched.filter(id => id !== at.setId) : [...switched, at.setId] };
+  const switched = changedWeek(row, at.week, changes => {
+    const kinds = changes.switched ?? [];
+    return { ...changes, switched: kinds.includes(at.setId) ? kinds.filter(id => id !== at.setId) : [...kinds, at.setId] };
   });
+  return prunedAfterEditIn(switched, at.week);
 }
 
 /** Every working set of the week takes the first one's reps and weight; each keeps its own RIR. */
