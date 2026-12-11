@@ -19,19 +19,19 @@ const MACROS = [
     id: "protein",
     name: "Protein",
     target: "149 g",
-    fill: "bg-brand-primary w-[86%]",
+    fillClassName: "bg-brand-primary w-[86%]",
   },
   {
     id: "carbs",
     name: "Carbs",
     target: "170 g",
-    fill: "bg-brand-primary/60 w-[78%]",
+    fillClassName: "bg-brand-primary/60 w-[78%]",
   },
   {
     id: "fat",
     name: "Fat",
     target: "47 g",
-    fill: "bg-brand-primary/30 w-[90%]",
+    fillClassName: "bg-brand-primary/30 w-[90%]",
   },
 ];
 
@@ -40,28 +40,28 @@ const MEALS = [
     id: "breakfast",
     name: "Breakfast",
     dish: "Greek yogurt bowl",
-    meta: "380 kcal · 10 min",
-    Glyph: Croissant,
+    caloriesAndPrepTime: "380 kcal · 10 min",
+    DishIcon: Croissant,
   },
   {
     id: "lunch",
     name: "Lunch",
     dish: "Warm quinoa bowl",
-    meta: "520 kcal · 20 min",
-    Glyph: Salad,
+    caloriesAndPrepTime: "520 kcal · 20 min",
+    DishIcon: Salad,
   },
   {
     id: "dinner",
     name: "Dinner",
     dish: "Lemon ginger salmon",
-    meta: "560 kcal · 25 min",
-    Glyph: Fish,
+    caloriesAndPrepTime: "560 kcal · 25 min",
+    DishIcon: Fish,
   },
 ];
 
-const EYEBROW =
+const EYEBROW_CLASS_NAME =
   "text-phone-caption uppercase tracking-section-eyebrow text-text-muted font-bold";
-const CARD = "border bg-surface-base rounded-card shadow-card";
+const CARD_CLASS_NAME = "border bg-surface-base rounded-card shadow-card";
 
 export function NutritionDayPhone() {
   return (
@@ -75,11 +75,11 @@ export function NutritionDayPhone() {
         statusBarVariant="dark"
       >
         <div
-          className="absolute inset-0 flex flex-col gap-2.5 overflow-hidden bg-gradient-to-b from-brand-primary/10 via-surface-base to-surface-base px-4 pt-12 text-left"
+          className="absolute inset-0 flex flex-col gap-2.5 overflow-hidden bg-gradient-to-b from-brand-primary-soft via-surface-base to-surface-base px-4 pt-12 text-left"
           data-parity="nutrition-phone-screen"
         >
           <div>
-            <p className={EYEBROW}>My nutrition</p>
+            <p className={EYEBROW_CLASS_NAME}>My nutrition</p>
             <p className="mt-0.5 text-phone-title leading-snug font-semibold text-text-primary">
               Thursday, April 17
             </p>
@@ -118,8 +118,11 @@ export function NutritionDayPhone() {
             })}
           </div>
 
-          <div className={cn(CARD, "p-3")} data-parity="nutrition-phone-target">
-            <p className={EYEBROW}>Daily target</p>
+          <div
+            className={cn(CARD_CLASS_NAME, "p-3")}
+            data-parity="nutrition-phone-target"
+          >
+            <p className={EYEBROW_CLASS_NAME}>Daily target</p>
             <div className="mt-1 mb-2 flex items-baseline gap-1.5">
               <span className="font-heading text-phone-value leading-7 font-medium text-text-primary tabular-nums">
                 1,700
@@ -127,7 +130,7 @@ export function NutritionDayPhone() {
               <span className="text-micro text-text-muted">kcal/day</span>
             </div>
             <div className="grid grid-cols-3 gap-2.5">
-              {MACROS.map(({ id, name, target, fill }) => (
+              {MACROS.map(({ id, name, target, fillClassName }) => (
                 <div data-parity={`nutrition-phone-macro-${id}`} key={id}>
                   <div className="flex items-baseline justify-between text-phone-caption">
                     <span className="font-medium text-text-primary">
@@ -142,7 +145,7 @@ export function NutritionDayPhone() {
                     data-parity={`nutrition-phone-macro-track-${id}`}
                   >
                     <div
-                      className={cn("h-full rounded-full", fill)}
+                      className={cn("h-full rounded-full", fillClassName)}
                       data-parity={`nutrition-phone-macro-fill-${id}`}
                     />
                   </div>
@@ -152,14 +155,14 @@ export function NutritionDayPhone() {
           </div>
 
           <div className="flex flex-col gap-1.5">
-            {MEALS.map(({ id, name, dish, meta, Glyph }) => (
+            {MEALS.map(({ id, name, dish, caloriesAndPrepTime, DishIcon }) => (
               <div
-                className={cn(CARD, "px-3 py-2.5")}
+                className={cn(CARD_CLASS_NAME, "px-3 py-2.5")}
                 data-parity={`nutrition-phone-meal-${id}`}
                 key={id}
               >
                 <div className="flex items-center justify-between">
-                  <p className={EYEBROW}>{name}</p>
+                  <p className={EYEBROW_CLASS_NAME}>{name}</p>
                   <span
                     className="inline-flex items-center gap-0.75 rounded-full border px-1.5 py-px text-phone-caption leading-tight font-medium text-text-primary"
                     data-parity={`nutrition-phone-swap-${id}`}
@@ -173,14 +176,14 @@ export function NutritionDayPhone() {
                     className="flex size-7 shrink-0 items-center justify-center rounded-field bg-brand-primary-soft text-brand-primary"
                     data-parity={`nutrition-phone-dish-icon-${id}`}
                   >
-                    <Glyph aria-hidden="true" size={14} />
+                    <DishIcon aria-hidden="true" size={14} />
                   </span>
                   <div className="min-w-0">
                     <p className="text-caption leading-3.5 font-medium text-text-primary">
                       {dish}
                     </p>
                     <p className="text-phone-caption text-text-muted tabular-nums">
-                      {meta}
+                      {caloriesAndPrepTime}
                     </p>
                   </div>
                 </div>
