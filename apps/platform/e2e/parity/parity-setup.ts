@@ -132,6 +132,24 @@ const DELETE_COACH_EXERCISE_USAGES = `
   )
 `;
 const DELETE_COACH_EXERCISES = `delete from app.exercises where ${OWNED_BY_COACH}`;
+const MIRROR_PROTOTYPE_CARD = `
+  insert into app.payment_cards (
+    stripe_customer_id, payment_method_id, brand, last_four,
+    expiry_month, expiry_year, updated_at
+  )
+  select subscriptions.stripe_customer_id, $2, 'visa', '4242', 12, 2034, now()
+  from app.coaching_subscriptions subscriptions
+  join app.clients clients on clients.id = subscriptions.client_id
+  where clients.email = $1
+`;
+const DELETE_CLIENT_CARDS = `
+  delete from app.payment_cards where stripe_customer_id in (
+    select subscriptions.stripe_customer_id
+    from app.coaching_subscriptions subscriptions
+    join app.clients clients on clients.id = subscriptions.client_id
+    where clients.auth_subject_id = $1
+  )
+`;
 const END_COACHING = `
   update app.coaching_subscriptions
   set status = 'ended', cancelled_at = now(), access_ends_at = now()
@@ -181,6 +199,13 @@ const PAID_LONG_AGO = {
   "waiting-past-bundle": { delivered: false },
   "active-past-paid-through": { delivered: true },
 } as const satisfies Record<string, { delivered: boolean }>;
+
+const PROTOTYPE_CARD_PAYMENT_METHOD = "pm_e2e_parity_prototype_card";
+const CLIENTS_WITH_CARD: readonly ParityClient[] = [
+  READING_CLIENT,
+  "waiting-past-bundle",
+  "active-past-paid-through",
+];
 
 type AwaitingClient = keyof typeof AWAITING_STANDINGS;
 
@@ -311,6 +336,7 @@ async function tearDown(run: SetupRun, pool: pg.Pool): Promise<void> {
   );
 
   if (clientAuthSubjectId) {
+    await pool.query(DELETE_CLIENT_CARDS, [clientAuthSubjectId]);
     script.log(
       `Client account rows: removed ${await deleteAccount(pool, clientAuthSubjectId)}`,
     );
@@ -735,6 +761,13 @@ class ParityClients {
     return client.clientId;
   }
 
+  async mirrorPrototypeCard(email: string): Promise<void> {
+    await this.pool.query(MIRROR_PROTOTYPE_CARD, [
+      email,
+      PROTOTYPE_CARD_PAYMENT_METHOD,
+    ]);
+  }
+
   async endCoaching(clientId: string): Promise<void> {
     const { rowCount } = await this.pool.query(END_COACHING, [clientId]);
 
@@ -975,6 +1008,10 @@ async function saveViewerSession(
     viewer === READING_CLIENT
       ? readingEmail
       : await provisionSeededClient(clients, viewer);
+  if (CLIENTS_WITH_CARD.includes(viewer)) {
+    await clients.mirrorPrototypeCard(email);
+    script.log(`mirrored the prototype's card for the ${viewer} client`);
+  }
   await signInAsClient(run, { browser, baseURL, email });
   script.log(`signed in as the ${viewer} client`);
 }

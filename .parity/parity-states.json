@@ -9306,6 +9306,10 @@
         "use": "open-cancel-dialog"
       }
     ],
-    "real": []
+    "real": [
+      {
+        "use": "open-cancel-dialog"
+      }
+    ]
   }
 }
