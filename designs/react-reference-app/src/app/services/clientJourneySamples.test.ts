@@ -345,3 +345,52 @@ describe('seeding the subscription', () => {
     expect(subscription.paymentProblem).toBe(true);
   });
 });
+
+describe('seeding the day her program became ready', () => {
+  function readyJourney(overrides: Partial<JourneySeed>) {
+    return seedJourney({
+      callId: 'ac-seed-program-ready',
+      identity: {
+        firstName: 'Ana',
+        lastName: 'Popescu',
+        dateOfBirth: '1994-03-14',
+        email: 'ana@example.com',
+        gender: 'female',
+        country: 'RO',
+      },
+      stage: 'program-ready',
+      startPath: 'immediate',
+      subscriptionStatus: 'active',
+      pricing: 'regular',
+      bookingNotes: null,
+      invitationStanding: 'sent',
+      prototypeMode: 'mvp',
+      measurementsDue: 'none',
+      lifeStage: 'none',
+      seededPhotos: 'none',
+      seededAvatar: 'none',
+      refund: 'none',
+      paymentProblem: false,
+      cardOnFile: 'visa',
+      daysSincePayment: 'stage',
+      now: NOW,
+      ...overrides,
+    });
+  }
+
+  it('readies her program the day before by default', () => {
+    // act
+    const journey = readyJourney({});
+
+    // assert
+    expect(journey.programReadyAt).toEqual(subDays(NOW, 1));
+  });
+
+  it('readies her program on the day it is seeded when asked', () => {
+    // act
+    const journey = readyJourney({ programReadyDay: 'today' });
+
+    // assert
+    expect(journey.programReadyAt).toEqual(NOW);
+  });
+});
