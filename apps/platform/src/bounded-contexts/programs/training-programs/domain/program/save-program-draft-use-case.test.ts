@@ -171,7 +171,10 @@ function saveDraft({
   libraryExercises = HER_LIBRARY,
 }: Arrangement = {}) {
   const writes: DraftWrite[] = [];
-  const libraryExercisesPort = { listFor: vi.fn(async () => libraryExercises) };
+  const libraryExercisesPort = {
+    listFor: vi.fn(async () => libraryExercises),
+    listUsedByProgram: vi.fn(async () => []),
+  };
   const inMemoryExerciseUsageAdapter = new InMemoryExerciseUsageAdapter();
   const saveProgramDraftUseCase = new SaveProgramDraftUseCase({
     clientIdentityPort: {

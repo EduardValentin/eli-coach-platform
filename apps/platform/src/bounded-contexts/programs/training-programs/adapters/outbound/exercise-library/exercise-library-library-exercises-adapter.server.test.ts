@@ -17,6 +17,14 @@ class LibraryExercisesFacadeDouble implements LibraryExercisesFacade {
   ): Promise<LibraryExerciseView[]> {
     return this.exercisesByCoach[coachAccountId] ?? [];
   }
+
+  async listExercisesByIds(
+    exerciseIds: readonly string[],
+  ): Promise<LibraryExerciseView[]> {
+    return Object.values(this.exercisesByCoach)
+      .flat()
+      .filter((exercise) => exerciseIds.includes(exercise.exerciseId));
+  }
 }
 
 const GOBLET_SQUAT: LibraryExerciseView = {
@@ -33,6 +41,7 @@ const GOBLET_SQUAT: LibraryExerciseView = {
   role: "main-compound",
   tags: ["Strength", "Hypertrophy"],
   cues: "Elbows inside the knees.",
+  videoId: "video-1",
   videoPath: "/coach/exercises/exercise-1/videos/video-1",
   archived: false,
 };
@@ -51,6 +60,7 @@ const ROWING_MACHINE: LibraryExerciseView = {
   role: null,
   tags: [],
   cues: "",
+  videoId: null,
   videoPath: null,
   archived: true,
 };
@@ -146,4 +156,52 @@ describe("ExerciseLibraryLibraryExercisesAdapter", () => {
       await expect(listed).rejects.toThrow(/Goblet squat/);
     },
   );
+
+  describe("listUsedByProgram", () => {
+    it("translates the exercises asked for by id, archived ones included, unknown ids skipped, with her own video address", async () => {
+      // arrange
+      const exerciseLibraryLibraryExercisesAdapter = adapterOver({
+        "coach-account-1": [GOBLET_SQUAT, ROWING_MACHINE],
+      });
+
+      // act
+      const libraryExercises =
+        await exerciseLibraryLibraryExercisesAdapter.listUsedByProgram([
+          "exercise-1",
+          "exercise-2",
+          "unknown",
+        ]);
+
+      // assert
+      expect(libraryExercises).toMatchObject([
+        {
+          id: "exercise-1",
+          name: "Goblet squat",
+          archived: false,
+          videoPath: "/api/client/program/exercises/exercise-1/video/video-1",
+        },
+        {
+          id: "exercise-2",
+          name: "Rowing machine",
+          archived: true,
+          videoPath: null,
+        },
+      ]);
+    });
+
+    it("refuses an exercise outside the program's vocabulary like the coach's read", async () => {
+      // arrange
+      const exerciseLibraryLibraryExercisesAdapter = adapterOver({
+        "coach-account-1": [{ ...GOBLET_SQUAT, unit: "laps" }],
+      });
+
+      // act
+      const listed = exerciseLibraryLibraryExercisesAdapter.listUsedByProgram([
+        "exercise-1",
+      ]);
+
+      // assert
+      await expect(listed).rejects.toThrow(/Goblet squat/);
+    });
+  });
 });

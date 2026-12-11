@@ -107,6 +107,8 @@ function createUseCase() {
       ),
     ),
     find: vi.fn(),
+    findById: vi.fn(),
+    listByIds: vi.fn(),
     add: vi.fn(async (): Promise<ExerciseAddition> => "added"),
     replace: vi.fn(),
     remove: vi.fn(),

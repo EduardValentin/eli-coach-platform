@@ -67,6 +67,28 @@ describe("client portal routes", () => {
     );
   });
 
+  it("serves her program inside the portal shell", () => {
+    // arrange
+    const accessLayout = clientPortalRoutes.find((entry) =>
+      ACCESS_LAYOUT_FILE.test(entry.file),
+    );
+
+    // act
+    const shell = accessLayout?.children?.find((entry) =>
+      SHELL_LAYOUT_FILE.test(entry.file),
+    );
+
+    // assert
+    expect(shell?.children).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          file: expect.stringMatching(/pages\/program\/program\.tsx$/),
+          path: "client/program",
+        }),
+      ]),
+    );
+  });
+
   it("serves her settings inside the portal shell", () => {
     // arrange
     const accessLayout = clientPortalRoutes.find((entry) =>

@@ -4,6 +4,7 @@ import type { Exercise } from '../../context/TrainingContext';
 import { counted } from '../../utils/counted';
 import { cn } from '../ui/utils';
 import { CollapsibleContent, CollapsibleTrigger } from '../ui/collapsible';
+import { useShowsArchivedMark } from './archivedMark';
 import { ArchivedBadge, ExerciseNameMark } from './ExerciseNameButton';
 import { InlineTextButton } from './InlineTextButton';
 
@@ -14,12 +15,13 @@ type SwapAction = { kind: 'open'; onOpen: (opener: HTMLElement) => void } | { ki
 type SwapRowProps = { swap: Exercise; action: SwapAction };
 
 function SwapRow({ swap, action }: SwapRowProps) {
+  const showsMark = useShowsArchivedMark(swap);
   const content = (
     <>
       <span className="grid gap-0.5">
         <span className="inline-flex items-center gap-2">
           <ExerciseNameMark exercise={swap} />
-          {swap.archivedAt && <ArchivedBadge />}
+          {showsMark && <ArchivedBadge />}
         </span>
         {swap.equipment.length > 0 && <span className="text-sm font-normal text-text-secondary">{swap.equipment.join(', ')}</span>}
       </span>

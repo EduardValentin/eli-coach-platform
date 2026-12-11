@@ -131,6 +131,7 @@ function readDraft({
     libraryExercisesPort: {
       listFor: async (coachAccountId) =>
         coachAccountId === COACH_ACCOUNT_ID ? [WALKING, ARCHIVED_SQUAT] : [],
+      listUsedByProgram: async () => [],
     },
     programStorePort: {
       findByClientId: async (clientId) =>

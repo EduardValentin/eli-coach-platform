@@ -9,6 +9,7 @@ import {
   type LibraryExercise,
   type LibraryExercisesPort,
 } from "~/bounded-contexts/programs/training-programs/domain/program";
+import { ownExerciseVideoPath } from "~/bounded-contexts/programs/training-programs/public/paths";
 import type {
   LibraryExercisesFacade,
   LibraryExerciseView,
@@ -23,10 +24,31 @@ export class ExerciseLibraryLibraryExercisesAdapter implements LibraryExercisesP
     const exercises =
       await this.libraryExercisesFacade.listLibraryExercises(coachAccountId);
 
-    return exercises.map((exercise) => this.libraryExerciseOf(exercise));
+    return exercises.map((exercise) =>
+      this.libraryExerciseOf(exercise, exercise.videoPath),
+    );
   }
 
-  private libraryExerciseOf(exercise: LibraryExerciseView): LibraryExercise {
+  async listUsedByProgram(
+    exerciseIds: readonly string[],
+  ): Promise<LibraryExercise[]> {
+    const exercises =
+      await this.libraryExercisesFacade.listExercisesByIds(exerciseIds);
+
+    return exercises.map((exercise) =>
+      this.libraryExerciseOf(
+        exercise,
+        exercise.videoId === null
+          ? null
+          : ownExerciseVideoPath(exercise.exerciseId, exercise.videoId),
+      ),
+    );
+  }
+
+  private libraryExerciseOf(
+    exercise: LibraryExerciseView,
+    videoPath: string | null,
+  ): LibraryExercise {
     return {
       id: exercise.exerciseId,
       name: exercise.name,
@@ -50,7 +72,7 @@ export class ExerciseLibraryLibraryExercisesAdapter implements LibraryExercisesP
       equipment: this.termsOf(exercise, EQUIPMENT, exercise.equipment),
       tags: this.termsOf(exercise, EXERCISE_TAGS, exercise.tags),
       cues: exercise.cues,
-      videoPath: exercise.videoPath,
+      videoPath,
       archived: exercise.archived,
     };
   }

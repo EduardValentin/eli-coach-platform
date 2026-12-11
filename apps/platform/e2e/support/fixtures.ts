@@ -24,6 +24,7 @@ import { ClientCheckInsPage } from "./client-check-ins-page";
 import { ClientDashboard } from "./client-dashboard";
 import { ClientEndedPage } from "./client-ended-page";
 import { ClientOnboarding } from "./client-onboarding";
+import { ClientProgramPage } from "./client-program-page";
 import { ClientPortalShell } from "./client-portal-shell";
 import { ClientProfilePage } from "./client-profile-page";
 import { ClientResourcesPage } from "./client-resources-page";
@@ -165,6 +166,7 @@ type PlatformFixtures = {
   clientPortalShell: ClientPortalShell;
   clientOnboarding: ClientOnboarding;
   clientDashboard: ClientDashboard;
+  clientProgram: ClientProgramPage;
   clientProfile: ClientProfilePage;
   clientSettings: ClientSettingsPage;
   clientEnded: ClientEndedPage;
@@ -548,6 +550,10 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
 
   clientDashboard: async ({ page }, use) => {
     await use(new ClientDashboard(page));
+  },
+
+  clientProgram: async ({ page }, use) => {
+    await use(new ClientProgramPage(page));
   },
 
   clientProfile: async ({ page }, use) => {

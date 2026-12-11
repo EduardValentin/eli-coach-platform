@@ -19,8 +19,14 @@ export type ProgramPublishRefusal =
   | { code: "start-date-not-reached"; opensAt: Date }
   | { code: "coaching-ended" };
 
+type ProgramPublication = {
+  programId: string;
+  versionNumber: number;
+  publishedAt: Date;
+};
+
 export type PublishProgramResult =
-  | { status: "published" }
+  | { status: "published"; publication: ProgramPublication }
   | { status: "refused"; refusals: ProgramPublishRefusal[] }
   | {
       status:
@@ -99,7 +105,18 @@ export class PublishProgramUseCase {
       expectedUpdatedAt,
     });
 
-    return { status: outcome };
+    if (outcome !== "published") {
+      return { status: outcome };
+    }
+
+    return {
+      status: "published",
+      publication: {
+        programId: program.id,
+        versionNumber: draft.versionNumber,
+        publishedAt: now,
+      },
+    };
   }
 
   private async clientRefusals(

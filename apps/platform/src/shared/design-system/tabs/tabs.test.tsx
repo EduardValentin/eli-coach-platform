@@ -4,7 +4,7 @@ import "@testing-library/jest-dom/vitest";
 
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./index";
 
@@ -151,6 +151,26 @@ function renderWeekRail() {
 
   return user;
 }
+
+describe("pointer focus", () => {
+  it("focuses a pressed tab without the keyboard focus ring", async () => {
+    // arrange
+    const user = renderTabs();
+    const focus = vi.spyOn(HTMLElement.prototype, "focus");
+
+    // act
+    await user.click(screen.getByRole("tab", { name: "Past" }));
+
+    // assert
+    expect(focus.mock.calls[0]).toEqual([{ focusVisible: false }]);
+    expect(screen.getByRole("tab", { name: "Past" })).toHaveFocus();
+    expect(screen.getByRole("tab", { name: "Past" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    focus.mockRestore();
+  });
+});
 
 describe("rail tabs", () => {
   it("marks the selected day as the active one", () => {

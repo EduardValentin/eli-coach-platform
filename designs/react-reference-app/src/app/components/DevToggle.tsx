@@ -1540,6 +1540,7 @@ export function DevToggle() {
                       <SelectItem value="published">Version 1 published</SelectItem>
                       <SelectItem value="two-versions">Two versions and a draft</SelectItem>
                       <SelectItem value="draft-reading">Draft version 1 with texts and an unwritten block</SelectItem>
+                      <SelectItem value="published-reading">Version 1 published (reading)</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>

@@ -2,9 +2,7 @@ import {
   formatDayMonth,
   useCalendarDayTimeZone,
 } from "~/shared/design-system/lib";
-import { PortalWidget } from "~/shared/design-system/portal";
 import { buttonVariants } from "~/shared/design-system/primitives";
-import { ClipboardList } from "lucide-react";
 import { Link } from "react-router";
 
 import {
@@ -18,7 +16,9 @@ import {
   programStatusEyebrow,
   programStatusLabel,
   programStatusLine,
+  waitingWorkStartOf,
 } from "./program-status-copy";
+import { ProgramStatusFrame } from "./program-status-frame";
 import { StartNowDialog } from "./start-now-dialog";
 import { StartNowOfferAction, StartNowOfferNote } from "./start-now-offer";
 import { useStartNow } from "./use-start-now";
@@ -38,8 +38,9 @@ export function ProgramStatusCard({
 }: ProgramStatusCardProps) {
   const timeZone = useCalendarDayTimeZone();
   const startNow = useStartNow();
-  const workStartDay = status.workStartsOn
-    ? formatDayMonth(status.workStartsOn, timeZone)
+  const waitingWorkStart = waitingWorkStartOf(status);
+  const workStartDay = waitingWorkStart
+    ? formatDayMonth(waitingWorkStart, timeZone)
     : null;
   const needsDetails = status.kind === "needs-details";
   const canStartNow = status.startNowUntil !== null;
@@ -50,52 +51,29 @@ export function ProgramStatusCard({
   });
 
   return (
-    <div
-      className="mb-8"
-      data-parity="program-status"
-      data-parity-root="ProgramStatusCard"
+    <ProgramStatusFrame
+      afterWidget={<StartNowDialog dialog={startNow.dialog} />}
+      eyebrow={programStatusEyebrow(status.kind)}
+      label={programStatusLabel(status.kind)}
+      line={statusLine}
     >
-      <PortalWidget
-        headingId="program-status-heading"
-        icon={ClipboardList}
-        title={
-          <span data-parity="status-eyebrow">
-            {programStatusEyebrow(status.kind)}
-          </span>
-        }
-        voice={
-          <span data-parity="status-label">
-            {programStatusLabel(status.kind)}
-          </span>
-        }
-      >
-        {statusLine !== null && (
-          <p
-            className="mt-1 max-w-2xl text-sm text-text-secondary"
-            data-parity="status-line"
+      {canStartNow && <StartNowOfferNote />}
+      <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+        {needsDetails && (
+          <Link
+            className={buttonVariants({
+              size: "sm",
+              variant: "primary",
+              width: "full-below-sm",
+            })}
+            data-parity="answer-now"
+            to={ANSWER_PATH}
           >
-            {statusLine}
-          </p>
+            {ANSWER_NOW_LABEL}
+          </Link>
         )}
-        {canStartNow && <StartNowOfferNote />}
-        <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-          {needsDetails && (
-            <Link
-              className={buttonVariants({
-                size: "sm",
-                variant: "primary",
-                width: "full-below-sm",
-              })}
-              data-parity="answer-now"
-              to={ANSWER_PATH}
-            >
-              {ANSWER_NOW_LABEL}
-            </Link>
-          )}
-          {canStartNow && <StartNowOfferAction startNow={startNow} />}
-        </div>
-      </PortalWidget>
-      <StartNowDialog dialog={startNow.dialog} />
-    </div>
+        {canStartNow && <StartNowOfferAction startNow={startNow} />}
+      </div>
+    </ProgramStatusFrame>
   );
 }

@@ -1,6 +1,7 @@
 import { index, prefix, relative } from "@react-router/dev/routes";
 
 import { CLIENT_PORTAL_ROUTE_SEGMENT } from "../../bounded-contexts/access/public/paths";
+import { CLIENT_PROGRAM_ROUTE_SEGMENT } from "../../bounded-contexts/programs/training-programs/public/paths";
 import { clientsRoutes } from "../../bounded-contexts/clients/routes";
 import { CLIENT_SETTINGS_ROUTE_SEGMENT } from "../../bounded-contexts/sales/subscriptions/public/paths";
 import { salesRoutes } from "../../bounded-contexts/sales/routes";
@@ -13,6 +14,7 @@ export const clientPortalRoutes = [
       layout("./shell/layout.tsx", [
         index("./surfaces/client-portal/pages/home/home.tsx"),
         ...clientsRoutes.clientPortalShell,
+        route(CLIENT_PROGRAM_ROUTE_SEGMENT, "./pages/program/program.tsx"),
         route(CLIENT_SETTINGS_ROUTE_SEGMENT, "./pages/settings/settings.tsx"),
       ]),
       ...clientsRoutes.clientPortal,

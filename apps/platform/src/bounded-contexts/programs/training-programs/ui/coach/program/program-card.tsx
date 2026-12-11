@@ -160,6 +160,7 @@ function PublishedSummary({ plan, clientId }: PublishedSummaryProps) {
       <ProgramPlanSummary
         {...datedPlanOf(plan, timeZone)}
         plan={plan}
+        voice="coach"
         weekAction={{
           kind: "link",
           label: "Open in the program",

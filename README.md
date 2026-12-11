@@ -143,7 +143,7 @@ Every e2e test carries exactly one tag in its options: `test("…", { tag: "@cri
 
 ## Visual Parity Captures
 
-`.parity/parity-setup` prepares the real app for a capture run: a signed-in coach, her clients and programs, and a payment link of an ended call and an unconfirmed waitlist confirmation link, as the `paymentLinkToken` and `waitlistConfirmationToken` route parameters (the map's placeholders). It needs the platform and the prototype running locally, and every capture run starts and stops one setup, which removes everything it created. A session is split into the fixture runs below, each chosen by environment variable on the capture command (the setup inherits it):
+`.parity/parity-setup` prepares the real app for a capture run: a signed-in coach (or, with `PARITY_CLIENT`, a signed-in client), her clients and programs, and a payment link of an ended call and an unconfirmed waitlist confirmation link, as the `paymentLinkToken` and `waitlistConfirmationToken` route parameters (the map's placeholders). It needs the platform and the prototype running locally, and every capture run starts and stops one setup, which removes everything it created. A session is split into the fixture runs below, each chosen by environment variable on the capture command (the setup inherits it):
 
 | Run | Environment | Rows |
 | --- | --- | --- |
@@ -154,8 +154,11 @@ Every e2e test carries exactly one tag in its options: `test("…", { tag: "@cri
 | reduced-entries:10 | `PARITY_WAITLIST_FIXTURE=reduced-entries:10` | C330 and C374: the cap is taken |
 | archived | `PARITY_ARCHIVED_EXERCISES="Barbell Back Squat,Walking Lunges"` | C366, alone in its run |
 | store | `PARITY_SETUP=store` | C291 and C292: publishes the Store catalog, signed out |
+| reading client | `PARITY_CLIENT=reading` | signed in as the reading client, a Clerk test user whose program the coach publishes: C34 "program ready", C404, C405, C408 and C409 |
+| reading client, archived | `PARITY_CLIENT=reading` with `PARITY_ARCHIVED_EXERCISES="Barbell Back Squat,Walking Lunges"` | C406 and C407, alone in their run |
+| awaiting clients | `PARITY_CLIENT=awaiting-submitted`, `awaiting-in-review`, `awaiting-approved`, `awaiting-needs-details` or `awaiting-waiting` | signed in as a client in that standing with nothing published: C398 (and C26, C28, C29), C399, C400, C401 and C402, C403 |
 
-`PARITY_WAITLIST_FIXTURE` is `default`, `reduced-entry` or `reduced-entries:<n>` with n from 1 to 10, and anything else fails. A counter run fails unless the campaign holds exactly n reduced entries, so a local database with others cannot shift a counter unnoticed.
+`PARITY_WAITLIST_FIXTURE` is `default`, `reduced-entry` or `reduced-entries:<n>` with n from 1 to 10, and anything else fails. A counter run fails unless the campaign holds exactly n reduced entries, so a local database with others cannot shift a counter unnoticed. `PARITY_CLIENT` is one of the values above or unset, and anything else fails; set, it hands the capture her session instead of the coach's.
 
 - Choose the run's rows with `parity_map.py manifest --rows <ids>`; the capture fails fast on a step that matches no element (`--step-timeout`).
 - Waitlist rows are written directly, because a signup is only confirmed from the link in its email, which the setup cannot read.

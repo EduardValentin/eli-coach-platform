@@ -1,4 +1,5 @@
 import type {
+  AnnounceProgramPublicationUseCase,
   ClientCoachingFacts,
   DiscardProgramDraftResult,
   DiscardProgramDraftUseCase,
@@ -77,6 +78,7 @@ type CoachProgramControllerOptions = {
   readProgramDraftUseCase: ReadProgramDraftUseCase;
   saveProgramDraftUseCase: SaveProgramDraftUseCase;
   publishProgramUseCase: PublishProgramUseCase;
+  announceProgramPublicationUseCase: AnnounceProgramPublicationUseCase;
   discardProgramDraftUseCase: DiscardProgramDraftUseCase;
   unitOfWork: UnitOfWork;
   programIncidentsPort: ProgramIncidentsPort;
@@ -353,6 +355,13 @@ export class CoachProgramController {
         timeZone: request.data.timeZone,
       }),
     );
+
+    if (result.status === "published") {
+      await this.options.announceProgramPublicationUseCase.execute({
+        clientId: target,
+        ...result.publication,
+      });
+    }
 
     return this.publishResponse(result, target);
   }

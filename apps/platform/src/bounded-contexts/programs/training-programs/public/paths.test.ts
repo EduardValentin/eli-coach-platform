@@ -2,6 +2,8 @@ import { matchPath } from "react-router";
 import { describe, expect, it } from "vitest";
 
 import {
+  CLIENT_PROGRAM_PATH,
+  ownExerciseVideoPath,
   PROGRAM_BUILDER_ROUTE_SEGMENT,
   PROGRAM_PAGE_ROUTE_SEGMENT,
   PROGRAM_SETUP_ROUTE_SEGMENT,
@@ -95,5 +97,29 @@ describe("training program paths", () => {
       `/api/coach/clients/${CLIENT_ID}/program/draft/discard`,
     );
     expect(match?.params.clientId).toBe(CLIENT_ID);
+  });
+
+  it("places her program page under her portal", () => {
+    // arrange
+    const path = CLIENT_PROGRAM_PATH;
+
+    // act
+    const matches = matchPath("/client/program", path);
+
+    // assert
+    expect(path).toBe("/client/program");
+    expect(matches).not.toBeNull();
+  });
+
+  it("addresses one of her exercise videos by both ids, each URL-encoded", () => {
+    // arrange
+    const plain = ownExerciseVideoPath("e1", "v1");
+
+    // act
+    const encoded = ownExerciseVideoPath("a/b", "c d");
+
+    // assert
+    expect(plain).toBe("/api/client/program/exercises/e1/video/v1");
+    expect(encoded).toBe("/api/client/program/exercises/a%2Fb/video/c%20d");
   });
 });
