@@ -123,6 +123,7 @@ function draftView(
     libraryEquipment: [],
     now: OPENED_AT,
     publishOpensAt: null,
+    dayOne: null,
     ...overrides,
   };
 }
@@ -179,7 +180,13 @@ function filledPlan() {
               id: `${session.id}-row`,
               exerciseId: BARBELL_SQUAT.id,
               slot: "A" as const,
-              startSets: [],
+              startSets: [
+                {
+                  id: `${session.id}-row-set`,
+                  kind: "working" as const,
+                  start: { reps: { min: 8, max: 10 }, rir: 2 },
+                },
+              ],
               restSeconds: 90,
               lastSetTechnique: "none" as const,
               substitutions: [],

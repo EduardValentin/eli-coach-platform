@@ -1,0 +1,191 @@
+import { ChevronDown, Info } from "lucide-react";
+import type { ReactNode } from "react";
+
+import { CAPTION_CLASS, cn } from "~/shared/design-system/lib";
+import { Badge, Button } from "~/shared/design-system/primitives";
+
+import {
+  ProgramProgression,
+  type CalendarDay,
+  type ResolvedWeek,
+  type SetRun,
+} from "~/bounded-contexts/programs/training-programs/public/program-editing";
+import { dayMonthText } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/calendar-days";
+import {
+  counted,
+  formatRange,
+} from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/program-view";
+import { RirValue } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/rir-value";
+import {
+  TARGET_TERMS,
+  WeightValue,
+  workingValue,
+} from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/targets";
+import {
+  TargetColumns,
+  type TargetColumn,
+} from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/targets-summary";
+import { DisclosureTrigger } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/text-disclosure";
+
+import {
+  NO_WEIGHT,
+  planWeekOf,
+  showsCalibration,
+  SUMMARY_COLUMNS_WITH_WARM_UP,
+  SUMMARY_COLUMNS_WITHOUT_WARM_UP,
+  WEEK_ROW_TRACKS,
+  weekDate,
+  weekNoteText,
+  weekToggleName,
+  weekValue,
+  type Frame,
+} from "./set-grid-frame";
+
+const QUIET_VALUE_CLASS = "font-normal text-text-secondary";
+
+function WeekLabel({
+  planWeek,
+  date,
+}: {
+  planWeek: number;
+  date: CalendarDay | null;
+}) {
+  return (
+    <span className="flex flex-wrap items-baseline gap-x-1 @set-line:grid @set-line:gap-0">
+      <span className="text-sm text-text-primary">{`Week ${planWeek}`}</span>
+      {date && (
+        <span className={cn(CAPTION_CLASS, "tabular-nums")}>
+          <span className="@set-line:hidden">· </span>
+          {dayMonthText(date)}
+        </span>
+      )}
+    </span>
+  );
+}
+
+function weightColumn(
+  frame: Frame,
+  week: ResolvedWeek,
+  runs: readonly SetRun[],
+): ReactNode[] {
+  if (showsCalibration(frame, week.week)) {
+    return [<Badge tone="muted">Calibration</Badge>];
+  }
+
+  return runs.map(({ set }) =>
+    set.weightKg.value === undefined ? (
+      <span className={QUIET_VALUE_CLASS}>{NO_WEIGHT}</span>
+    ) : (
+      <WeightValue weightKg={set.weightKg.value} />
+    ),
+  );
+}
+
+/** A closed week's columns: every week carries the same ones so they line up down the list, with one line per run of equal working sets. */
+function weekColumns(frame: Frame, week: ResolvedWeek): TargetColumn[] {
+  const warmUps =
+    week.sets.length - ProgramProgression.workingSetsOf(week).length;
+  const runs = ProgramProgression.workingSetRuns(week);
+
+  return [
+    ...(frame.showsWarmUps
+      ? [
+          {
+            term: TARGET_TERMS.warmUp,
+            lines: [
+              warmUps > 0 ? (
+                counted(warmUps, "set")
+              ) : (
+                <span className={QUIET_VALUE_CLASS}>None</span>
+              ),
+            ],
+          },
+        ]
+      : []),
+    {
+      term: TARGET_TERMS.working,
+      lines: runs.map(({ count, set }) =>
+        workingValue(
+          count,
+          `${formatRange(set.reps.value)}${frame.repsSuffix}`,
+        ),
+      ),
+    },
+    {
+      term: TARGET_TERMS.rir,
+      lines: runs.map(({ rir }) => <RirValue rir={rir} />),
+    },
+    ...(frame.showsWeight
+      ? [
+          {
+            term: TARGET_TERMS.weight,
+            lines: weightColumn(frame, week, runs),
+          },
+        ]
+      : []),
+  ];
+}
+
+function WeekNote({ week }: { week: ResolvedWeek }) {
+  const text = weekNoteText(week);
+  if (!text) return null;
+
+  return (
+    <span className={cn(CAPTION_CLASS, "col-span-full flex items-start gap-1")}>
+      <Info aria-hidden="true" className="mt-0.5 shrink-0" size={12} />
+      {text}
+    </span>
+  );
+}
+
+type WeekHeaderProps = { frame: Frame; week: ResolvedWeek };
+
+/**
+ * The toggle lies under the whole row, drawn over without taking pointer events since a button cannot hold the items' description list,
+ * so its hover band and its focus ring cover the row. Below the set-line width the label and the chevron share the first line
+ * and the columns take the full width under them.
+ */
+export function WeekHeader({ frame, week }: WeekHeaderProps) {
+  const planWeek = planWeekOf(frame, week.week);
+
+  return (
+    <div className={cn("group/week grid", WEEK_ROW_TRACKS)}>
+      <div className="relative col-span-full row-start-1 grid min-h-12 grid-cols-[minmax(0,1fr)] items-center gap-x-2 gap-y-1.5 px-2 py-1.5 @set-line:grid-cols-[var(--set-lead-track)_minmax(0,1fr)] @set-line:pr-[calc(var(--week-actions)_+_0.5rem)]">
+        <DisclosureTrigger value={weekValue(week.week)}>
+          <Button
+            className="absolute inset-0 size-full rounded-field"
+            data-week-toggle={week.week}
+            size="inline"
+            variant="disclosure"
+          >
+            <span className="sr-only">{weekToggleName(frame, week)}</span>
+          </Button>
+        </DisclosureTrigger>
+        <span
+          aria-hidden="true"
+          className="pointer-events-none relative flex min-h-9 items-center gap-1.5 @max-set-line:pr-[calc(var(--week-actions)_-_0.5rem)] @set-line:items-start"
+        >
+          <WeekLabel date={weekDate(frame, week.week)} planWeek={planWeek} />
+        </span>
+        <span
+          aria-hidden="true"
+          className={cn(
+            "pointer-events-none relative grid gap-y-1 @set-line:col-start-2 @set-line:row-start-1",
+            frame.showsWarmUps
+              ? SUMMARY_COLUMNS_WITH_WARM_UP
+              : SUMMARY_COLUMNS_WITHOUT_WARM_UP,
+          )}
+        >
+          <TargetColumns columns={weekColumns(frame, week)} size="sm" />
+          <WeekNote week={week} />
+        </span>
+      </div>
+      <span
+        aria-hidden="true"
+        className="pointer-events-none relative col-start-3 row-start-1 flex h-12 items-center justify-center self-start @set-line:h-auto @set-line:self-stretch"
+      >
+        <ChevronDown className="size-4 text-text-secondary transition-transform group-has-[[data-week-toggle]:hover]/week:text-text-primary group-has-[[data-week-toggle][data-state=open]]/week:rotate-180 group-has-[[data-week-toggle][data-state=open]]/week:text-text-primary motion-reduce:transition-none" />
+      </span>
+    </div>
+  );
+}

@@ -148,6 +148,10 @@ export class Program {
     return this.fields.level;
   }
 
+  get dayOne(): Date | null {
+    return this.fields.dayOne;
+  }
+
   get language(): ProgramLanguage {
     return this.fields.language;
   }

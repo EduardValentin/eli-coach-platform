@@ -38,6 +38,7 @@ export type ProgramDraftReading =
       libraryEquipment: Equipment[];
       publishOpensAt: Date | null;
       now: Date;
+      dayOne: Date | null;
     };
 
 type ReadProgramDraftUseCaseOptions = {
@@ -113,6 +114,7 @@ export class ReadProgramDraftUseCase {
       ),
       publishOpensAt: await programWorkStartPort.workStartOf(clientId),
       now: clockPort.now(),
+      dayOne: program.dayOne,
     };
   }
 

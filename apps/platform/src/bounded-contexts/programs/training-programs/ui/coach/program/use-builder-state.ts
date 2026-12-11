@@ -102,6 +102,7 @@ export function useBuilderState(view: DraftView) {
 
   return {
     draft,
+    dayOne: view.dayOne,
     libraryEquipment: view.libraryEquipment,
     libraryExercises: view.libraryExercises,
     saving,

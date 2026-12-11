@@ -7,7 +7,6 @@ import { RowActionsMenu } from "~/shared/design-system/primitives";
 import {
   BlockLoss,
   CoolDownEditing,
-  ProgramProgression,
   SessionEditing,
   SessionTiming,
   SLOTS,
@@ -22,6 +21,7 @@ import {
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import { counted } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/program-view";
 
+import type { BlockSchedule } from "./block-schedule";
 import { newBuilderId } from "./builder-editing";
 import { CoolDownCard } from "./cool-down-card";
 import { useDestructiveConfirm } from "./destructive-confirm";
@@ -40,17 +40,18 @@ import { WarmUpCard } from "./warm-up-card";
 
 type SessionCardProps = {
   session: Session;
-  block: Block;
-  level: ClientLevel;
   articleRef: Ref<HTMLElement>;
   libraryExercises: readonly LibraryExercise[];
 };
 
 type CollapsedSessionCardProps = SessionCardProps & {
+  block: Block;
+  level: ClientLevel;
   onExpand: () => void;
 };
 
 type OpenSessionCardProps = SessionCardProps & {
+  schedule: BlockSchedule;
   libraryEquipment: readonly Equipment[];
   onChange: (session: Session) => void;
   onOpenLibrary: (target: LibraryTarget) => void;
@@ -114,8 +115,7 @@ export function CollapsedSessionCard({
 
 export function OpenSessionCard({
   session,
-  block,
-  level,
+  schedule,
   articleRef,
   libraryExercises,
   libraryEquipment,
@@ -127,6 +127,7 @@ export function OpenSessionCard({
   const header = useMeasuredHeight();
   const confirm = useDestructiveConfirm();
   const announce = useEditorAnnouncer();
+  const { block, level } = schedule;
   const weekContext = useWeekContext(block, level, libraryExercises);
   const minutes = SessionTiming.longestWeekMinutes(session, weekContext);
   const overTarget = SessionTiming.isOverTarget(session, weekContext);
@@ -152,11 +153,6 @@ export function OpenSessionCard({
     });
   }
 
-  const firstWeekSession = ProgramProgression.sessionAtWeek(
-    session,
-    1,
-    weekContext,
-  );
   const plans = SLOTS.map((slot) =>
     SplitTemplate.slotPlanOrUsual(block, session, slot),
   );
@@ -236,7 +232,6 @@ export function OpenSessionCard({
         {plans.map((plan) => (
           <SlotGroup
             editing={editing}
-            firstWeekSession={firstWeekSession}
             key={plan.slot}
             libraryExercises={libraryExercises}
             onAdd={(slot) =>
@@ -251,6 +246,7 @@ export function OpenSessionCard({
             }
             onChange={onChange}
             plan={plan}
+            schedule={schedule}
             session={session}
             slots={slots}
           />

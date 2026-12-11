@@ -52,6 +52,8 @@ const buttonClasses = cva(
         lg: "h-(--size-control-lg) px-8 text-base",
         "lg-tight": "h-(--size-control-lg) px-4 text-base",
         xl: "h-(--size-control-xl) px-12 text-lg",
+        inline:
+          "h-auto w-fit whitespace-normal px-0 text-left text-sm has-[>svg]:px-0",
         "icon-xs":
           "size-(--size-control-xs) rounded-full [&_svg:not([class*='size-'])]:size-4",
         "icon-sm":

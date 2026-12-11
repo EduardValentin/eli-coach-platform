@@ -13,10 +13,10 @@ import {
   type Session,
   type Slot,
   type SlotPlan,
-  type WeekSession,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import { SupersetGroup } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/superset-group";
 
+import type { BlockSchedule } from "./block-schedule";
 import { useEditorAnnouncer } from "./editor-announcer";
 import { ExerciseCard, type RowFocus, type SlotTarget } from "./exercise-card";
 import { IconActionButton } from "./icon-action-button";
@@ -35,7 +35,7 @@ import { actionsTriggerIn, usePendingFocus } from "./use-pending-focus";
 type SlotGroupProps = {
   session: Session;
   plan: SlotPlan;
-  firstWeekSession: WeekSession;
+  schedule: BlockSchedule;
   libraryExercises: readonly LibraryExercise[];
   editing: SessionEditing;
   slots: readonly SlotTarget[];
@@ -95,7 +95,7 @@ function PatternText({
 export function SlotGroup({
   session,
   plan,
-  firstWeekSession,
+  schedule,
   libraryExercises,
   editing,
   slots,
@@ -145,20 +145,19 @@ export function SlotGroup({
 
   const exerciseCardFor = (rowId: string) => {
     const row = session.rows.find((other) => other.id === rowId);
-    const weekRow = firstWeekSession.rows.find((other) => other.id === rowId);
-    if (!row || !weekRow) return null;
+    if (!row) return null;
 
     return (
       <ExerciseCard
         editing={editing}
         exercise={libraryExercises.find((item) => item.id === row.exerciseId)}
-        firstWeekRow={weekRow}
         focus={focus}
         key={row.id}
         libraryExercises={libraryExercises}
         onAddSubstitution={onAddSubstitution}
         onChange={onChange}
         row={row}
+        schedule={schedule}
         session={session}
         slots={slots}
       />

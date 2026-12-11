@@ -9183,5 +9183,47 @@
     {
       "click": "role=button[name=\"Barbell Back Squat actions\"]"
     }
+  ],
+  "sets-open": [
+    {
+      "use": "session-filled"
+    },
+    {
+      "click": "role=button[name=/^Sets for Barbell Back Squat/]"
+    }
+  ],
+  "sets-calibration": [
+    {
+      "use": "builder-block"
+    },
+    {
+      "click": "role=switch[name=\"Calibration week\"]"
+    },
+    {
+      "click": "role=button[name=\"Add or drop an exercise in A · Main lift\"]"
+    },
+    {
+      "click": "role=button[name=\"Add Barbell Back Squat\"]"
+    },
+    {
+      "click": "role=button[name=/^Sets for Barbell Back Squat/]"
+    }
+  ],
+  "sets-deload": [
+    {
+      "use": "builder-opened"
+    },
+    {
+      "click": "role=button[name=/^Open block 3, Deload/]"
+    },
+    {
+      "click": "role=button[name=\"Add or drop an exercise in A · Main lift\"]"
+    },
+    {
+      "click": "role=button[name=\"Add Barbell Back Squat\"]"
+    },
+    {
+      "click": "role=button[name=/^Sets for Barbell Back Squat/]"
+    }
   ]
 }

@@ -60,6 +60,7 @@ export function EditorSectionContent({
       block={block}
       blockIndex={index}
       blocks={blocks}
+      dayOne={builder.dayOne}
       language={draft.language}
       level={draft.level}
       libraryEquipment={builder.libraryEquipment}

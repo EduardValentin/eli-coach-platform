@@ -6,10 +6,10 @@ import {
   Link2,
   Trash2,
 } from "lucide-react";
-import type { Ref } from "react";
+import type { ReactNode, Ref } from "react";
 import { useDrag } from "react-dnd";
 
-import { cn } from "~/shared/design-system/lib";
+import { cn, LABEL_CLASS } from "~/shared/design-system/lib";
 import {
   Button,
   RowActionsMenu,
@@ -17,22 +17,26 @@ import {
 } from "~/shared/design-system/primitives";
 
 import {
+  ProgramProgression,
   SessionEditing,
   SINGLE_UNIT_SLOTS,
   type ExerciseRow,
   type LibraryExercise,
   type Session,
   type Slot,
-  type WeekRow,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import { ExerciseNameButton } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/exercise-name-button";
 import { PositionBadge } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/position-badge";
 import {
   exerciseNameOf,
+  formatRest,
   musclesAndEquipmentText,
   repsSuffix,
 } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/program-view";
-import { rowTargets } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/targets";
+import {
+  rowTargets,
+  weekRangeTargets,
+} from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/targets";
 import { TargetsSummary } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/targets-summary";
 import {
   DisclosureContent,
@@ -41,6 +45,8 @@ import {
 } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/text-disclosure";
 
 import { rowExerciseDetail } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/session-exercise-details";
+
+import { progressionContextOf, type BlockSchedule } from "./block-schedule";
 import {
   DragHandle,
   DRAGGABLE_CARD_CLASS,
@@ -49,6 +55,8 @@ import {
 } from "./dnd-parts";
 import { useEditorAnnouncer } from "./editor-announcer";
 import { ExerciseRowDetails } from "./exercise-row-details";
+import { parseRest, REST_PROBLEM } from "./row-fields";
+import { RowTextField } from "./row-text-field";
 import {
   acceptsIntoSession,
   LIBRARY_EXERCISE,
@@ -57,6 +65,7 @@ import {
   type SessionDraggedItem,
   type PlanRowItem,
 } from "./session-dnd";
+import { SetGrid } from "./set-grid";
 
 export type SlotTarget = { slot: Slot; label: string };
 export type RowFocus = {
@@ -67,12 +76,12 @@ export type RowFocus = {
 type ExerciseCardProps = {
   session: Session;
   row: ExerciseRow;
-  firstWeekRow: WeekRow;
   exercise: LibraryExercise | undefined;
   libraryExercises: readonly LibraryExercise[];
   editing: SessionEditing;
   slots: readonly SlotTarget[];
   focus: RowFocus;
+  schedule: BlockSchedule;
   onChange: (session: Session) => void;
   onAddSubstitution: (rowId: string) => void;
 };
@@ -210,25 +219,98 @@ const CARD_GRID_CLASS = cn(
   'sm:[grid-template-areas:"handle_info_toggles_menu"_"._stats_stats_stats"_"panel_panel_panel_panel"]',
 );
 
+type PanelName = "sets" | "details";
+type CardPanel = { name: PanelName; label: string; content: ReactNode };
+type PanelTriggersProps = {
+  panels: readonly CardPanel[];
+  exerciseName: string;
+};
+
+function PanelTriggers({ panels, exerciseName }: PanelTriggersProps) {
+  return (
+    <div className="mt-2 mb-3 flex flex-wrap gap-x-1 gap-y-4 [grid-area:toggles] sm:mt-3 sm:mb-0">
+      {panels.map((panel) => (
+        <DisclosureTrigger key={panel.name} value={panel.name}>
+          <Button
+            data-panel-trigger={panel.name}
+            size="xs"
+            variant="disclosure"
+          >
+            {panel.label}
+            <span className="sr-only">{` for ${exerciseName}`}</span>
+            <ChevronDown aria-hidden="true" className="size-4" />
+          </Button>
+        </DisclosureTrigger>
+      ))}
+    </div>
+  );
+}
+
+function OpenPanel({ panels }: Pick<PanelTriggersProps, "panels">) {
+  return panels.map((panel) => (
+    <DisclosureContent key={panel.name} value={panel.name}>
+      <div
+        className="-mx-3 grid grid-cols-[minmax(0,1fr)] gap-4 rounded-b-[calc(var(--radius-control)-1px)] border-t border-border-subtle bg-surface-subtle px-3 py-4 [grid-area:panel]"
+        data-panel={panel.name}
+      >
+        {panel.content}
+      </div>
+    </DisclosureContent>
+  ));
+}
+
+type RestFieldProps = {
+  row: ExerciseRow;
+  onChange: (row: ExerciseRow) => void;
+};
+
+function RestField({ row, onChange }: RestFieldProps) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border-subtle pt-3">
+      <span
+        aria-hidden="true"
+        className={cn(LABEL_CLASS, "flex h-(--size-control-md) items-center")}
+      >
+        Rest between sets
+      </span>
+      <RowTextField
+        className="w-20"
+        format={formatRest}
+        label="Rest between sets"
+        onCommit={(seconds) =>
+          onChange(SessionEditing.withField(row, "restSeconds", seconds))
+        }
+        parse={parseRest}
+        problem={REST_PROBLEM}
+        value={row.restSeconds}
+      />
+    </div>
+  );
+}
+
 export function ExerciseCard({
   session,
   row,
-  firstWeekRow,
   exercise,
   libraryExercises,
   editing,
   slots,
   focus,
+  schedule,
   onChange,
   onAddSubstitution,
 }: ExerciseCardProps) {
   const announce = useEditorAnnouncer();
+  const progression = progressionContextOf(schedule, exercise);
+  const firstWeek = ProgramProgression.rowAtWeek(row, 1, progression);
   const position = SessionEditing.positionLabel(session, row);
   const name = exerciseNameOf(exercise);
   const facts = musclesAndEquipmentText(exercise);
+  const changeRow = (next: ExerciseRow) =>
+    onChange(editing.replaceRow(session, next));
   const detail = rowExerciseDetail({
     session,
-    row: firstWeekRow,
+    row: firstWeek,
     progression: row.progression.kind === "custom" ? row.progression.text : "",
     findExercise: (id) => libraryExercises.find((item) => item.id === id),
   });
@@ -266,6 +348,56 @@ export function ExerciseCard({
       !(dragged.kind === PLAN_ROW && dragged.item.rowId === row.id),
   );
   const targeted = isOver && canDrop;
+  const setsPanel: CardPanel = {
+    name: "sets",
+    label: "Sets",
+    content: (
+      <>
+        <SetGrid
+          exercise={exercise}
+          exerciseName={name}
+          onChange={changeRow}
+          row={row}
+          schedule={schedule}
+        />
+        <RestField onChange={changeRow} row={row} />
+      </>
+    ),
+  };
+  const detailsPanel: CardPanel = {
+    name: "details",
+    label: "Details",
+    content: (
+      <ExerciseRowDetails
+        detail={detail}
+        exercise={exercise}
+        libraryExercises={libraryExercises}
+        onAddSubstitution={() => onAddSubstitution(row.id)}
+        onChange={changeRow}
+        onRemoveSubstitution={(exerciseId) =>
+          onChange(editing.removeSubstitution(session, row.id, exerciseId))
+        }
+        onSuggestSubstitutions={() =>
+          onChange(editing.suggestSubstitutions(session, row.id))
+        }
+        row={row}
+        substitutionDrop={{
+          sessionId: session.id,
+          onDrop: (dragged) =>
+            dragged.kind === LIBRARY_EXERCISE &&
+            onChange(
+              editing.addSubstitution(
+                session,
+                row.id,
+                dragged.item.exercise.id,
+              ),
+            ),
+        }}
+      />
+    ),
+  };
+  const panels = [setsPanel, detailsPanel];
+  const weekRange = weekRangeTargets(row, progression, schedule.firstPlanWeek);
 
   return (
     <article
@@ -308,22 +440,13 @@ export function ExerciseCard({
           </div>
           <TargetsSummary
             className="mt-2 ml-9.5 [grid-area:stats] sm:mb-3"
-            items={rowTargets(firstWeekRow, repsSuffix(exercise))}
+            items={[
+              ...rowTargets(firstWeek, repsSuffix(exercise)),
+              ...weekRange,
+            ]}
             size="sm"
           />
-          <div className="mt-2 mb-3 flex flex-wrap gap-x-1 gap-y-4 [grid-area:toggles] sm:mt-3 sm:mb-0">
-            <DisclosureTrigger value="details">
-              <Button
-                data-panel-trigger="details"
-                size="xs"
-                variant="disclosure"
-              >
-                Details
-                <span className="sr-only">{` for ${name}`}</span>
-                <ChevronDown aria-hidden="true" className="size-4" />
-              </Button>
-            </DisclosureTrigger>
-          </div>
+          <PanelTriggers exerciseName={name} panels={panels} />
           <div className="mt-3 [grid-area:menu]">
             <RowActionsMenu
               actions={menuActions({
@@ -341,41 +464,7 @@ export function ExerciseCard({
               size="xs"
             />
           </div>
-          <DisclosureContent value="details">
-            <div
-              className="-mx-3 grid grid-cols-[minmax(0,1fr)] gap-4 rounded-b-[calc(var(--radius-control)-1px)] border-t border-border-subtle bg-surface-subtle px-3 py-4 [grid-area:panel]"
-              data-panel="details"
-            >
-              <ExerciseRowDetails
-                detail={detail}
-                exercise={exercise}
-                libraryExercises={libraryExercises}
-                onAddSubstitution={() => onAddSubstitution(row.id)}
-                onChange={(next) => onChange(editing.replaceRow(session, next))}
-                onRemoveSubstitution={(exerciseId) =>
-                  onChange(
-                    editing.removeSubstitution(session, row.id, exerciseId),
-                  )
-                }
-                onSuggestSubstitutions={() =>
-                  onChange(editing.suggestSubstitutions(session, row.id))
-                }
-                row={row}
-                substitutionDrop={{
-                  sessionId: session.id,
-                  onDrop: (dragged) =>
-                    dragged.kind === LIBRARY_EXERCISE &&
-                    onChange(
-                      editing.addSubstitution(
-                        session,
-                        row.id,
-                        dragged.item.exercise.id,
-                      ),
-                    ),
-                }}
-              />
-            </div>
-          </DisclosureContent>
+          <OpenPanel panels={panels} />
         </div>
       </TextDisclosureGroup>
       {targeted && <DropOverlay>{dropHint(row, itemType)}</DropOverlay>}

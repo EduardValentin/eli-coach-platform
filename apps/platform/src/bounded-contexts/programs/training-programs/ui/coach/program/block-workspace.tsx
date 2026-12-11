@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 
+import { useCalendarDayTimeZone } from "~/shared/design-system/lib";
 import { useClientReducedMotionPreference } from "~/shared/design-system/motion";
 
 import {
@@ -16,8 +17,11 @@ import {
   type ProgramLanguage,
   type Session,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
+import { calendarDayOf } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/calendar-days";
+import { blockSpan } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/plan-weeks";
 
 import { BlockHeader } from "./block-header";
+import type { BlockSchedule } from "./block-schedule";
 import {
   CollapsedCardioSessionCard,
   OpenCardioSessionCard,
@@ -74,6 +78,7 @@ type BlockWorkspaceProps = {
   block: Block;
   blockIndex: number;
   blocks: Block[];
+  dayOne: string | null;
   language: ProgramLanguage;
   level: ClientLevel;
   libraryEquipment: readonly Equipment[];
@@ -91,6 +96,7 @@ export function BlockWorkspace({
   block,
   blockIndex,
   blocks,
+  dayOne,
   language,
   level,
   libraryEquipment,
@@ -103,6 +109,16 @@ export function BlockWorkspace({
   onOpenSession,
   onRemove,
 }: BlockWorkspaceProps) {
+  const timeZone = useCalendarDayTimeZone();
+  const { startWeek } = blockSpan(blocks, blockIndex);
+  const schedule: BlockSchedule = {
+    block,
+    level,
+    firstPlanWeek: startWeek,
+    firstDay: dayOne
+      ? calendarDayOf(dayOne, timeZone).addDays((startWeek - 1) * 7)
+      : null,
+  };
   const header = useMeasuredHeight();
   const reducedMotion = useClientReducedMotionPreference();
   const articles = useRef(new Map<string, HTMLElement>());
@@ -173,13 +189,12 @@ export function BlockWorkspace({
               return session.id === openSessionId ? (
                 <OpenSessionCard
                   articleRef={articleRefFor(session.id)}
-                  block={block}
                   key={session.id}
-                  level={level}
                   libraryEquipment={libraryEquipment}
                   libraryExercises={libraryExercises}
                   onChange={(next) => onChange(blockWithSession(block, next))}
                   onOpenLibrary={onOpenLibrary}
+                  schedule={schedule}
                   session={session}
                 />
               ) : (

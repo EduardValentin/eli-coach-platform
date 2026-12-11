@@ -59,39 +59,25 @@ function actionsOf(name: string): HTMLElement {
 }
 
 describe("an exercise card", () => {
-  it("offers Details only, with the first week's targets and no Sets disclosure or reset", async () => {
+  it("offers Sets and Details, with the first week's targets on the card", () => {
     // arrange
-    const { user } = renderWorkspace({ block: ACCESSORIES });
-    const main = exerciseCard(SESSION, /^A /);
+    renderWorkspace({ block: ACCESSORIES });
 
     // act
-    await user.click(within(main).getByRole("button", { name: /actions$/ }));
+    const main = exerciseCard(SESSION, /^A /);
 
     // assert
     expect(
-      within(main).getAllByRole("button", { name: /for Back Squat$/ }),
-    ).toHaveLength(1);
-    expect(
-      within(main).getByRole("button", { name: /^Details\s*for Back Squat$/ }),
-    ).toBeInTheDocument();
-    expect(
-      within(main).queryByRole("button", { name: /^Sets\s*for / }),
-    ).not.toBeInTheDocument();
-    expect(setStats(main)).toEqual([
+      within(main)
+        .getAllByRole("button", { name: /for Back Squat$/ })
+        .map((button) => button.textContent),
+    ).toEqual(["Sets for Back Squat", "Details for Back Squat"]);
+    expect(setStats(main).slice(0, 4)).toEqual([
       "Warm-up 2 sets",
       "Working 4 sets × 6–10",
       "RIR 2–3",
       "Rest 2:30",
     ]);
-    expect(
-      await screen.findByRole("menuitem", { name: "Remove" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByRole("menuitem", { name: "Reset to block defaults" }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole("menuitem", { name: /progression/i }),
-    ).not.toBeInTheDocument();
   });
 
   it("names its position and exercise, and sets two exercises of one group apart as a superset", async () => {

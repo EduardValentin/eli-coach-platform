@@ -86,7 +86,13 @@ function withExercises(block: Block, counts: readonly number[]): Block {
           id: `${session.id}-row-${row}`,
           exerciseId: `exercise-${row}`,
           slot: "C",
-          startSets: [],
+          startSets: [
+            {
+              id: `${session.id}-row-${row}-set`,
+              kind: "working",
+              start: { reps: { min: 8, max: 10 }, rir: 2 },
+            },
+          ],
           restSeconds: 60,
           lastSetTechnique: "none",
           substitutions: [],
@@ -138,6 +144,7 @@ function renderWorkspace({
             block={current}
             blockIndex={0}
             blocks={[current]}
+            dayOne={null}
             language={language}
             level="beginner"
             libraryEquipment={[]}
