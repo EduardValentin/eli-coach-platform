@@ -782,12 +782,10 @@ describe("ProgramProgression a change in a later week stays in that week", () =>
   it("keeps a weight typed in week 3 to week 3 and leaves every other week as suggested", () => {
     // arrange
     const plain = ProgramProgression.resolvedWeeks(squatRow(70), intermediate);
+    const stored = typed(squatRow(70), { week: 3 }, { weightKg: 80 });
 
     // act
-    const weeks = ProgramProgression.resolvedWeeks(
-      typed(squatRow(70), { week: 3 }, { weightKg: 80 }),
-      intermediate,
-    );
+    const weeks = ProgramProgression.resolvedWeeks(stored, intermediate);
 
     // assert
     expect(ProgramProgression.workingSetsOf(weeks[2])[0].weightKg).toEqual({
@@ -812,11 +810,11 @@ describe("ProgramProgression a change in a later week stays in that week", () =>
   });
 
   it("starts no weight suggestions from a weight typed in a later week", () => {
+    // arrange
+    const stored = typed(squatRow(undefined), { week: 3 }, { weightKg: 70 });
+
     // act
-    const weeks = ProgramProgression.resolvedWeeks(
-      typed(squatRow(undefined), { week: 3 }, { weightKg: 70 }),
-      intermediate,
-    );
+    const weeks = ProgramProgression.resolvedWeeks(stored, intermediate);
 
     // assert
     expect(
@@ -862,12 +860,14 @@ describe("ProgramProgression a change in a later week stays in that week", () =>
     const custom = squatRow(70, {
       progression: { kind: "custom", text: "Coach decides" },
     });
+    const stored = typed(
+      custom,
+      { week: 3 },
+      { weightKg: 80, reps: { min: 5, max: 5 } },
+    );
 
     // act
-    const weeks = ProgramProgression.resolvedWeeks(
-      typed(custom, { week: 3 }, { weightKg: 80, reps: { min: 5, max: 5 } }),
-      intermediate,
-    );
+    const weeks = ProgramProgression.resolvedWeeks(stored, intermediate);
 
     // assert
     expect(
@@ -1255,6 +1255,24 @@ describe("ProgramProgression calibration week", () => {
     ]);
   });
 
+  it("starts no weight suggestions from a weight typed in the calibration week when the set starts without one", () => {
+    // arrange
+    const stored = typed(squatRow(undefined), { week: 1 }, { weightKg: 60 });
+
+    // act
+    const weeks = ProgramProgression.resolvedWeeks(stored, calibration);
+
+    // assert
+    expect(setTable(weeks).map(([weight]) => weight)).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ]);
+  });
+
   it("carries the sets, reps and RIR of the calibration week into the second week and keeps second-week reps there", () => {
     // arrange
     const withFifth = changedIn(
@@ -1330,11 +1348,15 @@ describe("ProgramProgression warm-up weights", () => {
   });
 
   it("follows a heavier set typed in a later week in that week only", () => {
-    // act
-    const weeks = ProgramProgression.resolvedWeeks(
-      typed(warmedUp, { week: 2, setId: "set-2" }, { weightKg: 140 }),
-      intermediate,
+    // arrange
+    const stored = typed(
+      warmedUp,
+      { week: 2, setId: "set-2" },
+      { weightKg: 140 },
     );
+
+    // act
+    const weeks = ProgramProgression.resolvedWeeks(stored, intermediate);
 
     // assert
     expect(weeks[1].sets.slice(0, 2).map((set) => set.weightKg)).toEqual([
@@ -1347,12 +1369,15 @@ describe("ProgramProgression warm-up weights", () => {
   });
 
   it("keeps a warm-up weight typed in a week as typed", () => {
-    // act
-    const week = ProgramProgression.resolvedWeek(
-      typed(warmedUp, { week: 5, setId: "warm-up-2" }, { weightKg: 50 }),
-      5,
-      intermediate,
+    // arrange
+    const stored = typed(
+      warmedUp,
+      { week: 5, setId: "warm-up-2" },
+      { weightKg: 50 },
     );
+
+    // act
+    const week = ProgramProgression.resolvedWeek(stored, 5, intermediate);
 
     // assert
     expect(week.sets[1].weightKg).toEqual({ value: 50, source: "typed" });

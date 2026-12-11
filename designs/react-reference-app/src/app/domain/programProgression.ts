@@ -305,7 +305,8 @@ function chainStartOf(rules: ProgressionRules, row: Row, set: PlannedSet): SetTa
   const first = firstWeekTargets(row, set);
   const loadingWeek = firstLoadingWeek(rules);
   if (loadingWeek === FIRST_WEEK) return first;
-  return { ...first, ...weightOf(typedAt(row, { week: loadingWeek, setId: set.id }).weightKg ?? set.start.weightKg) };
+  const { weightKg: _calibrated, ...rest } = first;
+  return { ...rest, ...weightOf(typedAt(row, { week: loadingWeek, setId: set.id }).weightKg ?? set.start.weightKg) };
 }
 
 /** The first week's working sets of one kind, the first of them leading the group's reps and weight. */

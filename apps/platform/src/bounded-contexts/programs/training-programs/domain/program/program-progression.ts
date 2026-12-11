@@ -613,14 +613,14 @@ export class ProgramProgression {
       RowWeeks.plannedSetsAt(row, FIRST_WEEK).map((set) => [set.id, set]),
     );
 
-    return working.map((set) => {
+    return working.map(({ start: { weightKg: _typed, ...start }, ...set }) => {
       const weightKg =
         RowWeeks.typedAt(row, { week: loadingWeek, setId: set.id }).weightKg ??
         planned.get(set.id)?.start.weightKg;
 
       return {
         ...set,
-        start: { ...set.start, ...ProgramProgression.weightOf(weightKg) },
+        start: { ...start, ...ProgramProgression.weightOf(weightKg) },
       };
     });
   }
@@ -731,7 +731,6 @@ export class ProgramProgression {
     };
   }
 
-  /** The first week's set of this id, with what the coach typed for it in that week. */
   private static firstWeekSetOf(
     progression: RowProgression,
     set: PlannedSet,

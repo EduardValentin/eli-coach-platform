@@ -125,9 +125,11 @@ describe("the sets of a week of the plan", () => {
         (day) => day.weekday === "mon",
       )?.plan;
 
-      return plan?.kind === "session"
-        ? plan.session.rows[0].sets[0].weightKg
-        : undefined;
+      if (plan?.kind !== "session") {
+        throw new Error(`No session on Monday of week ${weekOfPlan}`);
+      }
+
+      return plan.session.rows[0].sets[0].weightKg;
     };
 
     // act

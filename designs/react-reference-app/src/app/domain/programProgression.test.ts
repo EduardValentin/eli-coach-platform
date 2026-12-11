@@ -738,6 +738,17 @@ describe('resolvedWeeks calibration week', () => {
     ]);
   });
 
+  it('starts no weight suggestions from a weight typed in the calibration week when the set starts without one', () => {
+    // arrange
+    const row = typed(squatRow(undefined), { week: 1 }, { weightKg: 60 });
+
+    // act
+    const weeks = resolvedWeeks(row, calibration);
+
+    // assert
+    expect(setTable(weeks).map(([weight]) => weight)).toEqual([undefined, undefined, undefined, undefined, undefined, undefined]);
+  });
+
   it('carries the sets, reps and RIR of the calibration week into the second week and keeps second-week reps there', () => {
     // arrange
     const withFifth = withSetAdded(typed(squatRow(70), { week: 1 }, { rir: 4, weightKg: 60 }), 1, calibration);
