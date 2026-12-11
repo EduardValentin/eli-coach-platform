@@ -846,6 +846,28 @@ describe("a week's sets", () => {
     expect(button("Add a set to week 6")).toHaveFocus();
   });
 
+  it("clears the weight of every working set with Apply to all working sets when the first one has none", async () => {
+    // arrange
+    const { user } = renderWorkspace({
+      block: hypertrophyBlock(),
+      plan: BEFORE,
+    });
+    await openSquatWeeks(user, [6]);
+    await retype(user, field("Week 6 set 2 weight in kg"), "60");
+    await user.tab();
+
+    // act
+    await user.click(button(applyToAll(6)));
+
+    // assert
+    for (const set of [1, 2, 3, 4]) {
+      expect(field(`Week 6 set ${set} weight in kg`)).toHaveValue("");
+    }
+    expect(
+      screen.queryByRole("button", { name: applyToAll(6) }),
+    ).not.toBeInTheDocument();
+  });
+
   it("gives a week back to its suggestions with one reset", async () => {
     // arrange
     const { user } = renderWorkspace({
@@ -870,6 +892,54 @@ describe("a week's sets", () => {
     expect(
       await screen.findByText("Week 7 back to suggested."),
     ).toBeInTheDocument();
+  });
+
+  it("clears text a field refused with the week reset", async () => {
+    // arrange
+    const { user } = renderWorkspace({
+      block: hypertrophyBlock(),
+      plan: BEFORE,
+    });
+    await openSquatWeeks(user, [7]);
+    const suggested = field("Week 7 set 1 reps").value;
+    await retype(user, field("Week 7 set 2 RIR"), "1");
+    await retype(user, field("Week 7 set 1 reps"), "many");
+    await user.tab();
+
+    // act
+    await user.click(button("Reset week 7"));
+
+    // assert
+    expect(field("Week 7 set 1 reps")).toHaveValue(suggested);
+    expect(field("Week 7 set 1 reps")).not.toBeInvalid();
+    expect(
+      screen.queryByText("Use a number or a range like 8–12"),
+    ).not.toBeInTheDocument();
+  });
+
+  it("clears text a field refused with Reset to block defaults", async () => {
+    // arrange
+    const { user } = renderWorkspace({
+      block: hypertrophyBlock(),
+      plan: BEFORE,
+    });
+    await openSets(user, /^A /, SQUAT);
+    const defaultRest = field("Rest between sets").value;
+    await retype(user, field("Rest between sets"), "soon");
+    await user.tab();
+
+    // act
+    await user.click(button(`${SQUAT} actions`));
+    await user.click(
+      await screen.findByRole("menuitem", { name: "Reset to block defaults" }),
+    );
+
+    // assert
+    expect(field("Rest between sets")).toHaveValue(defaultRest);
+    expect(field("Rest between sets")).not.toBeInvalid();
+    expect(
+      screen.queryByText("Use seconds or m:ss like 1:30"),
+    ).not.toBeInTheDocument();
   });
 
   it("commits on blur, restores with Escape and flags text it cannot read", async () => {

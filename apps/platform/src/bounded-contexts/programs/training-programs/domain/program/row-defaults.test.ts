@@ -540,7 +540,7 @@ describe("RowDefaults deloadedBlock", () => {
     };
     const withAdded = new WeekEditing({
       newId: idsFrom("added"),
-    }).withSetAdded(held(3, 60), lastWeek, context);
+    }).withSetAdded(held(4, 60), lastWeek, context);
     const withRemoved = WeekEditing.withSetRemoved(
       WeekEditing.withTypedTargets(
         held(4, 60),
@@ -567,10 +567,10 @@ describe("RowDefaults deloadedBlock", () => {
 
     // assert
     const deloaded = result.sessions[0].rows;
-    expect(deloaded.map((each) => startsOf(each).length)).toEqual([2, 2, 1]);
+    expect(deloaded.map((each) => startsOf(each).length)).toEqual([3, 2, 1]);
     expect(
       deloaded.flatMap((each) => startsOf(each).map((set) => set.rir)),
-    ).toEqual([4, 4, 4, 4, 4]);
+    ).toEqual([4, 4, 4, 4, 4, 4]);
     expect(startsOf(deloaded[1]).map((set) => set.weightKg)).toEqual([60, 50]);
     expect(startsOf(deloaded[2])[0].weightKg).toBe(55);
     expect(deloaded.every((each) => !("weekChanges" in each))).toBe(true);

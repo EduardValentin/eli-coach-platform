@@ -28,7 +28,7 @@ import { IconActionButton } from "./icon-action-button";
 import {
   parseRange,
   parseWeight,
-  parseWholeNumber,
+  parseRir,
   RANGE_PROBLEM,
   RIR_PROBLEM,
   WEIGHT_PROBLEM,
@@ -259,7 +259,7 @@ function useSetFields(frame: Frame, inWeek: SetInWeek) {
     label: `${name} RIR`,
     value: set.rir.value,
     format: (value) => (value === undefined ? "" : String(value)),
-    parse: parseOptional(parseWholeNumber),
+    parse: parseOptional(parseRir),
     problem: RIR_PROBLEM,
     mark: markOf("rir"),
     description: descriptionOf(frame, inWeek, "rir"),

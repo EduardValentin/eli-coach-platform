@@ -7,7 +7,7 @@ import {
   RotateCcw,
   Trash2,
 } from "lucide-react";
-import type { ReactNode, Ref } from "react";
+import { useState, type ReactNode, type Ref } from "react";
 import { useDrag } from "react-dnd";
 
 import { cn, LABEL_CLASS } from "~/shared/design-system/lib";
@@ -96,7 +96,11 @@ type MenuContext = Pick<
   | "slots"
   | "focus"
   | "onChange"
-> & { name: string; announce: (message: string) => void };
+> & {
+  name: string;
+  announce: (message: string) => void;
+  onRowReset: () => void;
+};
 
 function groupingActions({
   session,
@@ -160,7 +164,8 @@ function moveToSlotActions({
 }
 
 function menuActions(context: MenuContext): RowMenuAction[] {
-  const { session, row, editing, focus, onChange, name, announce } = context;
+  const { session, row, editing, focus, onChange, name, announce, onRowReset } =
+    context;
   const slotRows = session.rows.filter((other) => other.slot === row.slot);
   const index = slotRows.findIndex((other) => other.id === row.id);
   const move = (direction: "up" | "down") => {
@@ -181,6 +186,7 @@ function menuActions(context: MenuContext): RowMenuAction[] {
   };
   const reset = () => {
     onChange(editing.reset(session, row.id));
+    onRowReset();
     focus.onRow(row.id);
     announce(`${name} reset to block defaults`);
   };
@@ -313,6 +319,7 @@ export function ExerciseCard({
   onAddSubstitution,
 }: ExerciseCardProps) {
   const announce = useEditorAnnouncer();
+  const [rowResets, setRowResets] = useState(0);
   const progression = progressionContextOf(schedule, exercise);
   const firstWeek = ProgramProgression.rowAtWeek(row, 1, progression);
   const position = SessionEditing.positionLabel(session, row);
@@ -370,9 +377,10 @@ export function ExerciseCard({
           exerciseName={name}
           onChange={changeRow}
           row={row}
+          rowResets={rowResets}
           schedule={schedule}
         />
-        <RestField onChange={changeRow} row={row} />
+        <RestField key={rowResets} onChange={changeRow} row={row} />
       </>
     ),
   };
@@ -471,6 +479,7 @@ export function ExerciseCard({
                 onChange,
                 name,
                 announce,
+                onRowReset: () => setRowResets((resets) => resets + 1),
               })}
               label={`${name} actions`}
               parityRoot="ExerciseActionsMenu"

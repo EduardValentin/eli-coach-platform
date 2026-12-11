@@ -580,6 +580,26 @@ describe('BlockWorkspace', () => {
     expect(within(main).getByRole('button', { name: 'Add a set to week 2' })).toHaveFocus();
   });
 
+  it('clears text a field refused with the week reset', async () => {
+    // arrange
+    const user = await openFirstBlock();
+    const main = card(/^A /);
+    await user.click(within(main).getByRole('button', { name: /^Sets for / }));
+    await openWeeks(user, main, [3]);
+    const suggested = (weekField(main, 'Week 3 set 1 reps') as HTMLInputElement).value;
+    await retype(user, weekField(main, 'Week 3 set 2 RIR'), '1');
+    await retype(user, weekField(main, 'Week 3 set 1 reps'), 'many');
+    await user.tab();
+
+    // act
+    await user.click(within(main).getByRole('button', { name: 'Reset week 3' }));
+
+    // assert
+    expect(weekField(main, 'Week 3 set 1 reps')).toHaveValue(suggested);
+    expect(weekField(main, 'Week 3 set 1 reps')).not.toBeInvalid();
+    expect(within(main).queryByText('Use a number or a range like 8–12')).not.toBeInTheDocument();
+  });
+
   it('gives a week back to its suggestions with one reset', async () => {
     // arrange
     const user = await openFirstBlock();
@@ -1554,6 +1574,24 @@ describe('BlockWorkspace weeks of a Hypertrophy block', () => {
     expect(weekField(squat, 'Week 7 set 1 reps')).toHaveAccessibleDescription('Suggested.');
     expect(within(squat).queryByRole('textbox', { name: 'Week 8 set 5 reps' })).not.toBeInTheDocument();
     expect(within(squat).queryByRole('button', { name: /^Reset week/ })).not.toBeInTheDocument();
+  });
+
+  it('clears text a field refused with Reset to block defaults', async () => {
+    // arrange
+    const { user, squat } = await openHypertrophySquat();
+    const rest = within(squat).getByRole('textbox', { name: 'Rest between sets' });
+    const defaultRest = (rest as HTMLInputElement).value;
+    await retype(user, rest, 'soon');
+    await user.tab();
+
+    // act
+    await user.click(within(squat).getByRole('button', { name: 'Barbell Back Squat actions' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Reset to block defaults' }));
+
+    // assert
+    expect(within(squat).getByRole('textbox', { name: 'Rest between sets' })).toHaveValue(defaultRest);
+    expect(within(squat).getByRole('textbox', { name: 'Rest between sets' })).not.toBeInvalid();
+    expect(within(squat).queryByText('Use seconds or m:ss like 1:30')).not.toBeInTheDocument();
   });
 
   it('announces Reset to block defaults and returns focus to the card', async () => {

@@ -367,6 +367,31 @@ describe("WeekEditing", () => {
     expect(weekOf(matched, 4).changed).toBe(false);
   });
 
+  it("clears the other working sets' weight when the week's first working set has none", () => {
+    // arrange
+    const stored = typed(
+      row(startSets({ count: 4, reps: { min: 6, max: 8 }, ...LOADING_RIR })),
+      { week: 3, setId: "set-2" },
+      { weightKg: 60 },
+    );
+
+    // act
+    const week = weekOf(
+      WeekEditing.withWorkingSetsMatched(stored, 3, intermediate),
+      3,
+    );
+
+    // assert
+    expect(hasDifferentWorkingSets(weekOf(stored, 3))).toBe(true);
+    expect(workingSets(week).map((set) => set.weightKg.value)).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ]);
+    expect(hasDifferentWorkingSets(week)).toBe(false);
+  });
+
   it("keeps a typed value on its own set while other sets of the week are added, removed and switched", () => {
     // arrange
     const stored = typed(

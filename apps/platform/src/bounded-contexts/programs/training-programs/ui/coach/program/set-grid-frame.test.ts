@@ -164,6 +164,7 @@ function frameFor({
     exercise,
     schedule,
     exerciseName: exercise.name,
+    rowResets: 0,
     onChange: () => {},
   });
 }

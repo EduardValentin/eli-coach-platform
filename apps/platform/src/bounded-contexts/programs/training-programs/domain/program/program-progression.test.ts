@@ -1326,6 +1326,55 @@ describe("ProgramProgression calibration week", () => {
   });
 });
 
+describe("ProgramProgression calibration warm-up weights", () => {
+  const calibration = context({
+    level: "intermediate",
+    exercise: squat,
+    block: { calibrationWeek: true },
+  });
+  const warmUpStartingAt = (weightKg: number) =>
+    squatRow(70, {
+      startSets: startSets(
+        { count: 2, reps: { min: 6, max: 8 }, rir: 3, weightKg: 70 },
+        [WARM_UPS[0], { ...WARM_UPS[1], weightKg }],
+      ),
+    });
+  const warmUpWeights = (stored: ExerciseRow) =>
+    ProgramProgression.resolvedWeeks(stored, calibration)
+      .slice(1)
+      .map((week) => week.sets[1].weightKg.value);
+
+  it("ignores a warm-up weight typed in the calibration week", () => {
+    // arrange
+    const stored = typed(
+      warmUpStartingAt(40),
+      { week: 1, setId: "warm-up-2" },
+      { weightKg: 55 },
+    );
+
+    // act
+    const weights = warmUpWeights(stored);
+
+    // assert
+    expect(weights).toEqual(warmUpWeights(warmUpStartingAt(40)));
+  });
+
+  it("starts later warm-up weights from the one typed in the second week", () => {
+    // arrange
+    const stored = typed(
+      warmUpStartingAt(40),
+      { week: 2, setId: "warm-up-2" },
+      { weightKg: 50 },
+    );
+
+    // act
+    const weights = warmUpWeights(stored);
+
+    // assert
+    expect(weights).toEqual(warmUpWeights(warmUpStartingAt(50)));
+  });
+});
+
 describe("ProgramProgression warm-up weights", () => {
   const warmedUp = squatRow(70, {
     startSets: startSets(

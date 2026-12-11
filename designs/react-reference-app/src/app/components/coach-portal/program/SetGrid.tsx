@@ -1,4 +1,4 @@
-import { useId, useRef, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
+import { useId, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { addDays, format } from 'date-fns';
 import { ChevronDown, Info, Plus, RotateCcw, X } from 'lucide-react';
 import type { Exercise } from '../../../context/TrainingContext';
@@ -49,10 +49,9 @@ import { ChangedMark } from './ChangedMark';
 import { useEditorAnnouncer } from './editorAnnouncer';
 import { useRowTextField } from './RowTextField';
 import { restoredWeeksText } from './restoredWeeks';
-import { parseRange, parseWholeNumber, RANGE_PROBLEM, RIR_PROBLEM } from './rowFields';
+import { parseRange, parseRir, parseWeight, RANGE_PROBLEM, RIR_PROBLEM, WEIGHT_PROBLEM } from './rowFields';
 import { usePendingFocus } from './usePendingFocus';
 
-const WEIGHT_PROBLEM = 'Use a weight in kg, or leave it empty';
 const NO_WEIGHT = 'by RIR';
 const QUIET_VALUE_CLASS = 'font-normal text-text-secondary';
 const FIRST_WEEK = 1;
@@ -85,13 +84,6 @@ const WEEK_ROW_TRACKS = cn(
   '[--week-actions:calc(var(--week-reset-track)_+_var(--week-chevron-track)_+_2_*_var(--week-gap))]',
   'grid-cols-[minmax(0,1fr)_var(--week-reset-track)_var(--week-chevron-track)] gap-x-(--week-gap)',
 );
-
-function parseWeight(text: string): number | undefined | null {
-  const trimmed = text.trim().replace(',', '.');
-  if (trimmed === '') return undefined;
-  const weight = Number(trimmed);
-  return Number.isFinite(weight) && weight > 0 ? weight : null;
-}
 
 function formatWeight(weight: number | undefined): string {
   return weight === undefined ? '' : String(weight);
@@ -429,7 +421,7 @@ function useSetFields(frame: Frame, inWeek: SetInWeek) {
     label: `${name} RIR`,
     value: set.rir.value,
     format: value => (value === undefined ? '' : String(value)),
-    parse: parseOptional(parseWholeNumber),
+    parse: parseOptional(parseRir),
     problem: RIR_PROBLEM,
     mark: markOf('rir'),
     description: descriptionOf(frame, inWeek, 'rir'),
@@ -676,6 +668,7 @@ function restoredText(frame: Frame, next: Row): string {
 
 /** The set actions of each week, each handing focus to where the coach goes on and announcing what changed. */
 function useWeekSetActions(frame: Frame, weekList: RefObject<HTMLUListElement | null>) {
+  const [weekResets, setWeekResets] = useState<Readonly<Record<number, number>>>({});
   const { row, onChange } = frame;
   const announce = useEditorAnnouncer();
   const focusLater = usePendingFocus();
@@ -725,16 +718,18 @@ function useWeekSetActions(frame: Frame, weekList: RefObject<HTMLUListElement | 
   }
 
   function resetWeek(week: number) {
+    setWeekResets(resets => ({ ...resets, [week]: (resets[week] ?? 0) + 1 }));
     focusLater(inWeek(week, 'button[data-week-toggle]'));
     changeWeek(week, withWeekReset(row, week), `Week ${planWeekOf(frame, week)} back to suggested.`);
   }
 
-  return { actionsFor, resetWeek };
+  return { actionsFor, resetWeek, resetsOf: (week: number) => weekResets[week] ?? 0 };
 }
 
-type WeekItemProps = { frame: Frame; week: ResolvedWeek; first: boolean; actions: WeekActions; onReset: () => void };
+/** `resets` changes with every reset that reaches the week, which clears text its fields refused. */
+type WeekItemProps = { frame: Frame; week: ResolvedWeek; first: boolean; actions: WeekActions; resets: string; onReset: () => void };
 
-function WeekItem({ frame, week, first, actions, onReset }: WeekItemProps) {
+function WeekItem({ frame, week, first, actions, resets, onReset }: WeekItemProps) {
   const open = useDisclosureOpen(weekValue(week.week));
   const previousOpen = useDisclosureOpen(weekValue(week.week - 1));
   return (
@@ -748,19 +743,19 @@ function WeekItem({ frame, week, first, actions, onReset }: WeekItemProps) {
       <WeekHeader frame={frame} week={week} onReset={onReset} />
       <DisclosureContent value={weekValue(week.week)}>
         <div className="grid grid-cols-[minmax(0,1fr)] gap-2 px-2 pt-2 pb-3">
-          <WeekSets frame={frame} week={week} actions={actions} />
+          <WeekSets key={resets} frame={frame} week={week} actions={actions} />
         </div>
       </DisclosureContent>
     </li>
   );
 }
 
-type SetGridProps = { row: Row; exercise: Exercise | undefined; schedule: ProgressionSchedule; exerciseName: string; onChange: (row: Row) => void };
+type SetGridProps = { row: Row; exercise: Exercise | undefined; schedule: ProgressionSchedule; exerciseName: string; rowResets: number; onChange: (row: Row) => void };
 
 export function SetGrid(props: SetGridProps) {
   const frame = frameOf(props);
   const weekList = useRef<HTMLUListElement>(null);
-  const { actionsFor, resetWeek } = useWeekSetActions(frame, weekList);
+  const { actionsFor, resetWeek, resetsOf } = useWeekSetActions(frame, weekList);
 
   return (
     <div className={cn('@container grid grid-cols-[minmax(0,1fr)] gap-3', LEAD_TRACK)}>
@@ -773,7 +768,15 @@ export function SetGrid(props: SetGridProps) {
           onKeyDown={moveBetweenLines}
         >
           {frame.weeks.map((week, index) => (
-            <WeekItem key={week.week} frame={frame} week={week} first={index === 0} actions={actionsFor(week)} onReset={() => resetWeek(week.week)} />
+            <WeekItem
+              key={week.week}
+              frame={frame}
+              week={week}
+              first={index === 0}
+              actions={actionsFor(week)}
+              resets={`${props.rowResets}-${resetsOf(week.week)}`}
+              onReset={() => resetWeek(week.week)}
+            />
           ))}
         </ul>
       </TextDisclosureGroup>

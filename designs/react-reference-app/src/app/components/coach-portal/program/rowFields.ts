@@ -4,12 +4,15 @@ export const RANGE_PROBLEM = 'Use a number or a range like 8–12';
 export const REST_PROBLEM = 'Use seconds or m:ss like 1:30';
 export const COUNT_PROBLEM = 'Use a whole number';
 export const RIR_PROBLEM = 'Use one whole number, like 2';
+export const WEIGHT_PROBLEM = 'Use a weight in kg, or leave it empty';
 
 const RANGE_PATTERN = /^(\d+)(?:\s*[-–]\s*(\d+))?$/;
 const MINUTES_PATTERN = /^(\d+):([0-5]\d)$/;
 const SECONDS_PATTERN = /^(\d+)\s*s?$/;
 const SECONDS_PER_MINUTE = 60;
 const WHOLE_NUMBER_PATTERN = /^\d+$/;
+const WEIGHT_PATTERN = /^\d+(?:[.,]\d+)?$/;
+const MOST_RIR = 10;
 
 export function parseWholeNumber(text: string): number | null {
   const trimmed = text.trim();
@@ -35,4 +38,17 @@ export function parseRest(text: string): number | null {
   if (minutes) return Number(minutes[1]) * SECONDS_PER_MINUTE + Number(minutes[2]);
   const seconds = SECONDS_PATTERN.exec(trimmed);
   return seconds ? Number(seconds[1]) : null;
+}
+
+export function parseRir(text: string): number | null {
+  const rir = parseWholeNumber(text);
+  return rir !== null && rir <= MOST_RIR ? rir : null;
+}
+
+export function parseWeight(text: string): number | undefined | null {
+  const trimmed = text.trim();
+  if (trimmed === '') return undefined;
+  if (!WEIGHT_PATTERN.test(trimmed)) return null;
+  const weight = Number(trimmed.replace(',', '.'));
+  return weight > 0 ? weight : null;
 }

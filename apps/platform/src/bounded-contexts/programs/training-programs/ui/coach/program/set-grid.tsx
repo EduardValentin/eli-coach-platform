@@ -77,6 +77,9 @@ function useWeekSetActions(
   const [weekEditing] = useState(
     () => new WeekEditing({ newId: newBuilderId }),
   );
+  const [weekResets, setWeekResets] = useState<
+    Readonly<Record<number, number>>
+  >({});
   const announce = useEditorAnnouncer();
   const focusLater = usePendingFocus();
   const inWeek = (week: number, selector: string) => () =>
@@ -174,6 +177,10 @@ function useWeekSetActions(
   }
 
   function resetWeek(week: number) {
+    setWeekResets((resets) => ({
+      ...resets,
+      [week]: (resets[week] ?? 0) + 1,
+    }));
     focusLater(inWeek(week, "button[data-week-toggle]"));
     changeWeek(
       week,
@@ -182,17 +189,23 @@ function useWeekSetActions(
     );
   }
 
-  return { actionsFor, resetWeek };
+  return {
+    actionsFor,
+    resetWeek,
+    resetsOf: (week: number) => weekResets[week] ?? 0,
+  };
 }
 
+/** `resets` changes with every reset that reaches the week, which clears text its fields refused. */
 type WeekItemProps = {
   frame: Frame;
   week: ResolvedWeek;
   actions: WeekActions;
+  resets: string;
   onReset: () => void;
 };
 
-function WeekItem({ frame, week, actions, onReset }: WeekItemProps) {
+function WeekItem({ frame, week, actions, resets, onReset }: WeekItemProps) {
   const open = useDisclosureOpen(weekValue(week.week));
   const previousOpen = useDisclosureOpen(weekValue(week.week - 1));
 
@@ -208,7 +221,7 @@ function WeekItem({ frame, week, actions, onReset }: WeekItemProps) {
       <WeekHeader frame={frame} onReset={onReset} week={week} />
       <DisclosureContent value={weekValue(week.week)}>
         <div className="grid grid-cols-[minmax(0,1fr)] gap-2 px-2 pt-2 pb-3">
-          <WeekSets actions={actions} frame={frame} week={week} />
+          <WeekSets actions={actions} frame={frame} key={resets} week={week} />
         </div>
       </DisclosureContent>
     </li>
@@ -218,7 +231,10 @@ function WeekItem({ frame, week, actions, onReset }: WeekItemProps) {
 export function SetGrid(props: SetGridProps) {
   const frame = frameOf(props);
   const weekList = useRef<HTMLUListElement>(null);
-  const { actionsFor, resetWeek } = useWeekSetActions(frame, weekList);
+  const { actionsFor, resetWeek, resetsOf } = useWeekSetActions(
+    frame,
+    weekList,
+  );
 
   return (
     <div
@@ -241,6 +257,7 @@ export function SetGrid(props: SetGridProps) {
               frame={frame}
               key={week.week}
               onReset={() => resetWeek(week.week)}
+              resets={`${props.rowResets}-${resetsOf(week.week)}`}
               week={week}
             />
           ))}

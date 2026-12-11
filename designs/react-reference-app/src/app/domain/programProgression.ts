@@ -279,7 +279,7 @@ function nextChainWeek(rules: ProgressionRules, { week, range, opening, progress
 
 /** A working set of the first week, suggested week by week from what its chain starts from. */
 function chainOf(rules: ProgressionRules, row: Row, { set, blockWeeks }: { set: PlannedSet; blockWeeks: number }): SetChain {
-  const start = chainStartOf(rules, row, set);
+  const start = calibratedStartOf(rules, row, set);
   const range = start.reps;
   const opening: SuggestedWeek = { reps: range.min, rir: start.rir, weightKg: start.weightKg, shownReps: range };
   const weeks: SuggestedWeek[] = [];
@@ -300,8 +300,8 @@ function rirWeeks(rules: ProgressionRules, rir: number, blockWeeks: number): num
   return weeks.map(week => (week <= anchorWeek || rules.mode === 'held' ? rir : taperedRir(rules, taper, progressionIndexOf(rules, week))));
 }
 
-/** What a working set's chain starts from: its first week as typed, with the weight a calibration block takes from its second week. */
-function chainStartOf(rules: ProgressionRules, row: Row, set: PlannedSet): SetTargets {
+/** What a first-week set's later weeks start from: its first week as typed, with the weight a calibration block takes from its second week. */
+function calibratedStartOf(rules: ProgressionRules, row: Row, set: PlannedSet): SetTargets {
   const first = firstWeekTargets(row, set);
   const loadingWeek = firstLoadingWeek(rules);
   if (loadingWeek === FIRST_WEEK) return first;
@@ -312,8 +312,8 @@ function chainStartOf(rules: ProgressionRules, row: Row, set: PlannedSet): SetTa
 /** The first week's working sets of one kind, the first of them leading the group's reps and weight. */
 function setGroupsOf(rules: ProgressionRules, row: Row, working: readonly PlannedSet[]): PlannedSet[][] {
   return working.reduce<PlannedSet[][]>((groups, set) => {
-    const start = chainStartOf(rules, row, set);
-    const group = groups.find(([leader]) => isSameKindOfSet(chainStartOf(rules, row, leader), start));
+    const start = calibratedStartOf(rules, row, set);
+    const group = groups.find(([leader]) => isSameKindOfSet(calibratedStartOf(rules, row, leader), start));
     if (!group) return [...groups, [set]];
     group.push(set);
     return groups;
@@ -329,7 +329,7 @@ function groupChains(rules: ProgressionRules, row: Row, { group, blockWeeks }: {
   return [
     [leader.id, chain],
     ...followers.map((set): [string, SetChain] => {
-      const rirs = rirWeeks(rules, chainStartOf(rules, row, set).rir, blockWeeks);
+      const rirs = rirWeeks(rules, calibratedStartOf(rules, row, set).rir, blockWeeks);
       return [set.id, { range: chain.range, weeks: chain.weeks.map((state, index) => ({ ...state, rir: rirs[index] })) }];
     }),
   ];
@@ -387,7 +387,7 @@ function heaviestLoad(progression: RowProgression, week: number): number | undef
 }
 
 function warmUpSuggestion(progression: RowProgression, { set, week }: SetInWeek): Suggestion {
-  const first = firstWeekTargets(progression.row, set);
+  const first = calibratedStartOf(progression.rules, progression.row, set);
   if (isCalibrationWeek(progression.rules, week)) return { targets: { reps: first.reps, rir: first.rir } };
   const load = heaviestLoad(progression, week);
   const reference = heaviestLoad(progression, progression.referenceWeek);
@@ -632,9 +632,12 @@ export function withWorkingSetsMatched(row: Row, week: number, context: Progress
   if (!first) return row;
   const model = targetsOf(first);
   return others.reduce((next, other) => {
-    const differing = SET_KIND_TARGETS.filter(target => model[target] !== undefined && !hasSameTarget(target, model, targetsOf(other)));
-    const typed: TypedTargets = Object.fromEntries(differing.map(target => [target, structuredClone(model[target])]));
-    return differing.length === 0 ? next : withTypedTargets(next, { week, setId: other.setId }, typed);
+    const at = { week, setId: other.setId };
+    const differing = SET_KIND_TARGETS.filter(target => !hasSameTarget(target, model, targetsOf(other)));
+    return differing.reduce(
+      (matched, target) => (model[target] === undefined ? withoutTypedTarget(matched, at, target) : withTypedTargets(matched, at, { [target]: structuredClone(model[target]) })),
+      next,
+    );
   }, row);
 }
 

@@ -1,12 +1,12 @@
 import type {
   ExerciseRow,
   SetTarget,
-  SetTargets,
   TypedTargets,
   WeekChanges,
 } from "./program-content";
 import {
   ProgramProgression,
+  SET_KIND_TARGETS,
   type ProgressionContext,
   type ResolvedSet,
 } from "./program-progression";
@@ -14,9 +14,6 @@ import { RowWeeks, type SetAt } from "./row-weeks";
 
 const FIRST_WEEK = 1;
 const SET_TARGETS: readonly SetTarget[] = ["reps", "rir", "weightKg"];
-const SET_KIND_TARGETS = ["reps", "weightKg"] as const;
-
-type SetKindTarget = (typeof SET_KIND_TARGETS)[number];
 type WeekEditingOptions = { newId: () => string };
 
 export class WeekEditing {
@@ -130,23 +127,25 @@ export class WeekEditing {
     const model = ProgramProgression.targetsOf(first);
 
     return others.reduce((next, other) => {
-      const otherTargets = ProgramProgression.targetsOf(other);
+      const at = { week, setId: other.setId };
       const differing = SET_KIND_TARGETS.filter(
         (target) =>
-          model[target] !== undefined &&
-          !WeekEditing.hasSameTarget(target, model, otherTargets),
-      );
-      const typed: TypedTargets = Object.fromEntries(
-        differing.map((target) => [target, structuredClone(model[target])]),
+          !ProgramProgression.hasSameTarget(
+            target,
+            model,
+            ProgramProgression.targetsOf(other),
+          ),
       );
 
-      return differing.length === 0
-        ? next
-        : WeekEditing.withTypedTargets(
-            next,
-            { week, setId: other.setId },
-            typed,
-          );
+      return differing.reduce(
+        (matched, target) =>
+          model[target] === undefined
+            ? WeekEditing.withoutTypedTarget(matched, at, target)
+            : WeekEditing.withTypedTargets(matched, at, {
+                [target]: structuredClone(model[target]),
+              }),
+        next,
+      );
     }, row);
   }
 
@@ -195,19 +194,5 @@ export class WeekEditing {
     week: number,
   ): ExerciseRow {
     return week === FIRST_WEEK ? RowWeeks.settled(row) : row;
-  }
-
-  private static hasSameTarget(
-    target: SetKindTarget,
-    left: SetTargets,
-    right: SetTargets,
-  ): boolean {
-    if (target === "reps") {
-      return (
-        left.reps.min === right.reps.min && left.reps.max === right.reps.max
-      );
-    }
-
-    return left[target] === right[target];
   }
 }

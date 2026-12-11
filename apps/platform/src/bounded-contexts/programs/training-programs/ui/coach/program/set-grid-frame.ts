@@ -64,6 +64,7 @@ export type SetGridProps = {
   exercise: LibraryExercise | undefined;
   schedule: BlockSchedule;
   exerciseName: string;
+  rowResets: number;
   onChange: (row: ExerciseRow) => void;
 };
 

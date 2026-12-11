@@ -26,10 +26,13 @@ const ADVANCED_TIMED_STEP_EVERY_WEEKS = 2;
 const EPLEY_REPS_PER_UNIT = 30;
 const CALIBRATION_WEEK = 1;
 const FIRST_WEEK = 1;
+/** What makes two working sets different kinds of set; RIR steps down across a week's sets by design. */
+export const SET_KIND_TARGETS = ["reps", "weightKg"] as const;
 
 export type ProgressionNote =
   "step-too-large" | "progress-the-variation" | "harder-variation-or-add-load";
 
+type SetKindTarget = (typeof SET_KIND_TARGETS)[number];
 type TargetSource = "suggested" | "typed";
 type ResolvedTarget<Value> = { value: Value; source: TargetSource };
 
@@ -599,21 +602,21 @@ export class ProgramProgression {
   }
 
   /**
-   * The first week's working sets as their chains start: as typed in the first week, with the weight a calibration
+   * The first week's sets as their later weeks start: as typed in the first week, with the weight a calibration
    * block takes from its second week, typed there or else the set's own.
    */
-  private static chainedSetsOf(
+  private static calibratedSetsOf(
     rules: ProgressionRules,
     row: ExerciseRow,
-    working: readonly PlannedSet[],
+    sets: readonly PlannedSet[],
   ): PlannedSet[] {
     const loadingWeek = ProgramProgression.firstLoadingWeek(rules);
-    if (loadingWeek === FIRST_WEEK) return [...working];
+    if (loadingWeek === FIRST_WEEK) return [...sets];
     const planned = new Map(
       RowWeeks.plannedSetsAt(row, FIRST_WEEK).map((set) => [set.id, set]),
     );
 
-    return working.map(({ start: { weightKg: _typed, ...start }, ...set }) => {
+    return sets.map(({ start: { weightKg: _typed, ...start }, ...set }) => {
       const weightKg =
         RowWeeks.typedAt(row, { week: loadingWeek, setId: set.id }).weightKg ??
         planned.get(set.id)?.start.weightKg;
@@ -625,12 +628,23 @@ export class ProgramProgression {
     });
   }
 
-  /** What makes two working sets different kinds of set; RIR steps down across a week's sets by design. */
+  static hasSameTarget(
+    target: SetKindTarget,
+    left: SetTargets,
+    right: SetTargets,
+  ): boolean {
+    if (target === "reps") {
+      return (
+        left.reps.min === right.reps.min && left.reps.max === right.reps.max
+      );
+    }
+
+    return left[target] === right[target];
+  }
+
   private static isSameKindOfSet(left: SetTargets, right: SetTargets): boolean {
-    return (
-      left.reps.min === right.reps.min &&
-      left.reps.max === right.reps.max &&
-      left.weightKg === right.weightKg
+    return SET_KIND_TARGETS.every((target) =>
+      ProgramProgression.hasSameTarget(target, left, right),
     );
   }
 
@@ -688,7 +702,7 @@ export class ProgramProgression {
     const rules = ProgramProgression.rulesOf(row, context);
     const blockWeeks = Math.max(1, context.block.weeks);
     const firstWeek = RowWeeks.firstWeekSets(row);
-    const chained = ProgramProgression.chainedSetsOf(
+    const chained = ProgramProgression.calibratedSetsOf(
       rules,
       row,
       firstWeek.filter((set) => set.kind === "working"),
@@ -805,9 +819,12 @@ export class ProgramProgression {
     progression: RowProgression,
     { set, week }: SetInWeek,
   ): Suggestion {
-    const first = ProgramProgression.cloned(
-      (ProgramProgression.firstWeekSetOf(progression, set) ?? set).start,
+    const [calibrated] = ProgramProgression.calibratedSetsOf(
+      progression.rules,
+      progression.row,
+      [ProgramProgression.firstWeekSetOf(progression, set) ?? set],
     );
+    const first = ProgramProgression.cloned(calibrated.start);
     if (ProgramProgression.isCalibrationWeek(progression.rules, week)) {
       return { targets: { reps: first.reps, rir: first.rir } };
     }

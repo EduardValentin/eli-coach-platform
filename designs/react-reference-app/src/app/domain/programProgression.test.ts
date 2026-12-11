@@ -639,6 +639,19 @@ describe('the sets of a week', () => {
     expect(resolvedWeek(matched, 4, intermediate).changed).toBe(false);
   });
 
+  it('clears the other working sets’ weight when the week’s first working set has none', () => {
+    // arrange
+    const row = typed(squatRow(), { week: 3, setId: 'set-2' }, { weightKg: 60 });
+
+    // act
+    const week = resolvedWeek(withWorkingSetsMatched(row, 3, intermediate), 3, intermediate);
+
+    // assert
+    expect(hasDifferentWorkingSets(resolvedWeek(row, 3, intermediate))).toBe(true);
+    expect(workingSetsOf(week).map(set => set.weightKg.value)).toEqual([undefined, undefined, undefined, undefined]);
+    expect(hasDifferentWorkingSets(week)).toBe(false);
+  });
+
   it('keeps a typed value on its own set while other sets of the week are added, removed and switched', () => {
     // arrange
     const row = typed(squatRow(70), { week: 4, setId: 'set-3' }, { weightKg: 90 });
@@ -762,6 +775,35 @@ describe('resolvedWeeks calibration week', () => {
     expect(workingSetsOf(weeks[1])[0]).toMatchObject({ rir: { value: 4 }, weightKg: { value: 70 }, reps: { value: { min: 5, max: 5 }, source: 'typed' } });
     expect(workingSetsOf(weeks[2])[0].reps.source).toBe('suggested');
     expect(workingCounts(weeks)).toEqual([5, 5, 5, 5, 5, 5]);
+  });
+});
+
+describe('resolvedWeeks calibration warm-up weights', () => {
+  const calibration = context({ level: 'intermediate', exercise: squat, block: { calibrationWeek: true } });
+  const warmUpStartingAt = (weightKg: number) =>
+    squatRow(70, { startSets: startSets(targets(2, { min: 6, max: 8 }, { rir: 3 }, 70), [WARM_UPS[0], { ...WARM_UPS[1], weightKg }]) });
+  const warmUpWeights = (row: Row) => resolvedWeeks(row, calibration).slice(1).map(week => week.sets[1].weightKg.value);
+
+  it('ignores a warm-up weight typed in the calibration week', () => {
+    // arrange
+    const row = typed(warmUpStartingAt(40), { week: 1, setId: 'warm-up-2' }, { weightKg: 55 });
+
+    // act
+    const weights = warmUpWeights(row);
+
+    // assert
+    expect(weights).toEqual(warmUpWeights(warmUpStartingAt(40)));
+  });
+
+  it('starts later warm-up weights from the one typed in the second week', () => {
+    // arrange
+    const row = typed(warmUpStartingAt(40), { week: 2, setId: 'warm-up-2' }, { weightKg: 50 });
+
+    // act
+    const weights = warmUpWeights(row);
+
+    // assert
+    expect(weights).toEqual(warmUpWeights(warmUpStartingAt(50)));
   });
 });
 

@@ -1,4 +1,4 @@
-import type { ReactNode, Ref } from 'react';
+import { useState, type ReactNode, type Ref } from 'react';
 import { useDrag } from 'react-dnd';
 import { ArrowDown, ArrowUp, ChevronDown, CornerDownRight, Link2, RotateCcw, Trash2 } from 'lucide-react';
 import type { Exercise } from '../../../context/TrainingContext';
@@ -41,7 +41,11 @@ type ExerciseCardProps = {
   onAddSubstitution: (rowId: string) => void;
 };
 
-type MenuContext = Pick<ExerciseCardProps, 'row' | 'library' | 'edits' | 'slots' | 'focus' | 'onChange'> & { name: string; announce: (message: string) => void };
+type MenuContext = Pick<ExerciseCardProps, 'row' | 'library' | 'edits' | 'slots' | 'focus' | 'onChange'> & {
+  name: string;
+  announce: (message: string) => void;
+  onRowReset: () => void;
+};
 
 function groupingActions({ row, library, edits, focus, onChange, name, announce }: MenuContext): RowMenuAction[] {
   if (SINGLE_CARD_SLOTS.includes(row.slot)) return [];
@@ -80,7 +84,7 @@ function moveToSlotActions({ row, edits, slots, focus, onChange, name, announce 
 }
 
 function menuActions(context: MenuContext): RowMenuAction[] {
-  const { row, edits, focus, onChange, name, announce } = context;
+  const { row, edits, focus, onChange, name, announce, onRowReset } = context;
   const slotRows = edits.session.rows.filter(other => other.slot === row.slot);
   const index = slotRows.findIndex(other => other.id === row.id);
   const move = (direction: 'up' | 'down') => {
@@ -97,6 +101,7 @@ function menuActions(context: MenuContext): RowMenuAction[] {
   };
   const reset = () => {
     onChange(edits.reset(row.id));
+    onRowReset();
     focus.onRow(row.id);
     announce(`${name} reset to block defaults`);
   };
@@ -176,6 +181,7 @@ function RestField({ row, onChange }: { row: Row; onChange: (row: Row) => void }
 
 export function ExerciseCard({ session, row, exercise, library, edits, slots, focus, schedule, onChange, onAddSubstitution }: ExerciseCardProps) {
   const announce = useEditorAnnouncer();
+  const [rowResets, setRowResets] = useState(0);
   const progression = progressionContextOf(schedule, exercise);
   const firstWeek = rowAtWeek(row, 1, progression);
   const position = positionLabel(session, row);
@@ -214,8 +220,8 @@ export function ExerciseCard({ session, row, exercise, library, edits, slots, fo
     label: 'Sets',
     content: (
       <>
-        <SetGrid row={row} exercise={exercise} schedule={schedule} exerciseName={name} onChange={changeRow} />
-        <RestField row={row} onChange={changeRow} />
+        <SetGrid row={row} exercise={exercise} schedule={schedule} exerciseName={name} rowResets={rowResets} onChange={changeRow} />
+        <RestField key={rowResets} row={row} onChange={changeRow} />
       </>
     ),
   };
@@ -267,7 +273,7 @@ export function ExerciseCard({ session, row, exercise, library, edits, slots, fo
               label={`${name} actions`}
               size="xs"
               parityRoot="ExerciseActionsMenu"
-              actions={menuActions({ row, library, edits, slots, focus, onChange, name, announce })}
+              actions={menuActions({ row, library, edits, slots, focus, onChange, name, announce, onRowReset: () => setRowResets(resets => resets + 1) })}
             />
           </div>
           <OpenPanel panels={panels} />

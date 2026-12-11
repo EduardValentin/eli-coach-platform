@@ -8,6 +8,8 @@ export const WEIGHT_PROBLEM = "Use a weight in kg, or leave it empty";
 
 const RANGE_PATTERN = /^(\d+)(?:\s*[-–]\s*(\d+))?$/;
 const WHOLE_NUMBER_PATTERN = /^\d+$/;
+const WEIGHT_PATTERN = /^\d+(?:[.,]\d+)?$/;
+const MOST_RIR = 10;
 const MINUTES_PATTERN = /^(\d+):([0-5]\d)$/;
 const SECONDS_PATTERN = /^(\d+)\s*s?$/;
 const SECONDS_PER_MINUTE = 60;
@@ -44,10 +46,17 @@ export function parseRest(text: string): number | null {
   return seconds ? Number(seconds[1]) : null;
 }
 
-export function parseWeight(text: string): number | undefined | null {
-  const trimmed = text.trim().replace(",", ".");
-  if (trimmed === "") return undefined;
-  const weight = Number(trimmed);
+export function parseRir(text: string): number | null {
+  const rir = parseWholeNumber(text);
 
-  return Number.isFinite(weight) && weight > 0 ? weight : null;
+  return rir !== null && rir <= MOST_RIR ? rir : null;
+}
+
+export function parseWeight(text: string): number | undefined | null {
+  const trimmed = text.trim();
+  if (trimmed === "") return undefined;
+  if (!WEIGHT_PATTERN.test(trimmed)) return null;
+  const weight = Number(trimmed.replace(",", "."));
+
+  return weight > 0 ? weight : null;
 }
