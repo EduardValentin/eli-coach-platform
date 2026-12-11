@@ -6,6 +6,7 @@ import type { ClientLookupFacade } from "~/bounded-contexts/clients/public/clien
 import type { ClientProfileFacade } from "~/bounded-contexts/clients/public/client-profile-facade";
 import type { CoachingPeriodsFacade } from "~/bounded-contexts/clients/public/coaching-periods-facade";
 import type { CoachingEndedFacade } from "~/bounded-contexts/sales/public/coaching-ended-facade";
+import type { PaidPeriodFacade } from "~/bounded-contexts/sales/public/paid-period-facade";
 import type { ProgramWorkStartFacade } from "~/bounded-contexts/sales/public/program-work-start-facade";
 import { ReadPricingTiersUseCase } from "~/bounded-contexts/sales/subscriptions/domain/coaching-bundle";
 import type { PricingEligibilitySourceFacade } from "~/bounded-contexts/sales/waitlist/public/pricing-eligibility-source-facade";
@@ -24,8 +25,10 @@ import {
   ReconcileSubscriptionEventUseCase,
   RecordCheckoutPurchaseUseCase,
   RefreshPaymentCardUseCase,
+  SettleRenewalUseCase,
   SignedInSubscriptions,
   StartCheckoutUseCase,
+  StartPaidPeriodUseCase,
   StartProgramNowUseCase,
   type PaymentCheckoutPort,
   type PaymentCustomerCardsPort,
@@ -53,6 +56,7 @@ import { CoachingPurchaseCompletionHandler } from "~/bounded-contexts/sales/subs
 import { CoachingSubscriptionEventHandler } from "~/bounded-contexts/sales/subscriptions/adapters/inbound/http/payments/coaching-subscription-event-handler.server";
 import { CheckoutsController } from "~/bounded-contexts/sales/subscriptions/adapters/inbound/http/public-site/checkouts-controller.server";
 import { CoachingEndedFacadeAdapter } from "~/bounded-contexts/sales/subscriptions/adapters/inbound/facades/coaching-ended-facade-adapter.server";
+import { PaidPeriodFacadeAdapter } from "~/bounded-contexts/sales/subscriptions/adapters/inbound/facades/paid-period-facade-adapter.server";
 import { ProgramWorkStartFacadeAdapter } from "~/bounded-contexts/sales/subscriptions/adapters/inbound/facades/program-work-start-facade-adapter.server";
 import { ClientsClientLookupAdapter } from "~/bounded-contexts/sales/subscriptions/adapters/outbound/clients/clients-client-lookup-adapter.server";
 import { ClientsCoachingEndHandlerAdapter } from "~/bounded-contexts/sales/subscriptions/adapters/outbound/clients/clients-coaching-end-handler-adapter.server";
@@ -85,6 +89,7 @@ import type { PaymentSubscriptionChangeHandlerPort } from "~/bounded-contexts/sa
 type SubscriptionsComposition = {
   facades: {
     coachingEndedFacade: CoachingEndedFacade;
+    paidPeriodFacade: PaidPeriodFacade;
     programWorkStartFacade: ProgramWorkStartFacade;
   };
   feature: SubscriptionsFeature;
@@ -251,6 +256,8 @@ export function composeSubscriptionsFeature(
       paymentCustomerCardsPort: handles.paymentCustomerCardsPort,
       coachingSubscriptionIncidentsPort: subscriptionsIncidentsAdapter,
     }),
+    settleRenewalUseCase: new SettleRenewalUseCase(subscriptionPorts),
+    startPaidPeriodUseCase: new StartPaidPeriodUseCase(subscriptionPorts),
     startProgramNowUseCase: new StartProgramNowUseCase({
       ...subscriptionPorts,
       signedInSubscriptions,
@@ -342,6 +349,11 @@ export function composeSubscriptionsFeature(
           clockPort,
           coachingSubscriptionsPort: postgresCoachingSubscriptionsRepository,
         }),
+        unitOfWork,
+      }),
+      paidPeriodFacade: new PaidPeriodFacadeAdapter({
+        settleRenewalUseCase: subscriptionUseCases.settleRenewalUseCase,
+        startPaidPeriodUseCase: subscriptionUseCases.startPaidPeriodUseCase,
         unitOfWork,
       }),
       programWorkStartFacade: new ProgramWorkStartFacadeAdapter({

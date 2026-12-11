@@ -289,6 +289,77 @@ describe("SubscriptionsIncidentsAdapter", () => {
         },
       ],
       [
+        "a started paid period with day 1 and her paid-through",
+        "info",
+        (subscriptionsIncidentsAdapter: SubscriptionsIncidentsAdapter) =>
+          subscriptionsIncidentsAdapter.paidPeriodStarted({
+            subscriptionId: "subscription-1",
+            dayOne: new Date("2026-11-04T08:30:00.123Z"),
+            paidThrough: new Date("2027-02-04T08:30:00.123Z"),
+          }),
+        "Coaching subscription paid period started.",
+        {
+          dayOne: "2026-11-04T08:30:00.123Z",
+          eventCategory: "coaching_subscription_paid_period_started",
+          paidThrough: "2027-02-04T08:30:00.123Z",
+          subscriptionId: "subscription-1",
+        },
+      ],
+      [
+        "a renewal the provider started, with its first renewal",
+        "info",
+        (subscriptionsIncidentsAdapter: SubscriptionsIncidentsAdapter) =>
+          subscriptionsIncidentsAdapter.renewalStarted({
+            subscriptionId: "subscription-1",
+            paymentSubscriptionId: "sub_1",
+            firstRenewalAt: new Date("2027-02-04T08:30:00.123Z"),
+          }),
+        "Coaching subscription renewal started in Stripe.",
+        {
+          eventCategory: "coaching_subscription_renewal_started",
+          firstRenewalAt: "2027-02-04T08:30:00.123Z",
+          paymentSubscriptionId: "sub_1",
+          subscriptionId: "subscription-1",
+        },
+      ],
+      [
+        "a renewal the provider did not start, by the failure's kind only",
+        "error",
+        (subscriptionsIncidentsAdapter: SubscriptionsIncidentsAdapter) =>
+          subscriptionsIncidentsAdapter.renewalStartFailed({
+            subscriptionId: "subscription-1",
+            paymentSubscriptionId: "sub_1",
+            firstRenewalAt: new Date("2027-02-04T08:30:00.123Z"),
+            error: new TypeError("ana@example.com sub_1 refused"),
+          }),
+        "Coaching subscription renewal could not be started in Stripe; the hold stays and the subscription is listed as not confirmed.",
+        {
+          errorCategory: "coaching_subscription_renewal_start_failure",
+          errorClass: "TypeError",
+          firstRenewalAt: "2027-02-04T08:30:00.123Z",
+          paymentSubscriptionId: "sub_1",
+          subscriptionId: "subscription-1",
+        },
+      ],
+      [
+        "a renewal confirmation that could not be saved",
+        "error",
+        (subscriptionsIncidentsAdapter: SubscriptionsIncidentsAdapter) =>
+          subscriptionsIncidentsAdapter.renewalConfirmationNotRecorded({
+            subscriptionId: "subscription-1",
+            paymentSubscriptionId: "sub_1",
+            firstRenewalAt: new Date("2027-02-04T08:30:00.123Z"),
+          }),
+        "Stripe started the coaching subscription's renewal but the confirmation could not be saved; the subscription is listed as not confirmed.",
+        {
+          errorCategory:
+            "coaching_subscription_renewal_confirmation_not_recorded",
+          firstRenewalAt: "2027-02-04T08:30:00.123Z",
+          paymentSubscriptionId: "sub_1",
+          subscriptionId: "subscription-1",
+        },
+      ],
+      [
         "a mirrored card event by ids only",
         "info",
         (subscriptionsIncidentsAdapter: SubscriptionsIncidentsAdapter) =>

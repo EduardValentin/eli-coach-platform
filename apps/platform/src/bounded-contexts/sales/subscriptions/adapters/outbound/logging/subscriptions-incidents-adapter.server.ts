@@ -51,6 +51,19 @@ export class SubscriptionsIncidentsAdapter
     );
   }
 
+  paidPeriodStarted({
+    dayOne,
+    paidThrough,
+    subscriptionId,
+  }: Parameters<CoachingSubscriptionIncidentsPort["paidPeriodStarted"]>[0]) {
+    this.loggerPort.info("Coaching subscription paid period started.", {
+      dayOne: dayOne.toISOString(),
+      eventCategory: "coaching_subscription_paid_period_started",
+      paidThrough: paidThrough.toISOString(),
+      subscriptionId,
+    });
+  }
+
   paymentCardRefreshFailed({
     error,
     paymentCustomerId,
@@ -138,6 +151,25 @@ export class SubscriptionsIncidentsAdapter
     });
   }
 
+  renewalConfirmationNotRecorded({
+    firstRenewalAt,
+    paymentSubscriptionId,
+    subscriptionId,
+  }: Parameters<
+    CoachingSubscriptionIncidentsPort["renewalConfirmationNotRecorded"]
+  >[0]) {
+    this.loggerPort.error(
+      "Stripe started the coaching subscription's renewal but the confirmation could not be saved; the subscription is listed as not confirmed.",
+      {
+        errorCategory:
+          "coaching_subscription_renewal_confirmation_not_recorded",
+        firstRenewalAt: firstRenewalAt.toISOString(),
+        paymentSubscriptionId,
+        subscriptionId,
+      },
+    );
+  }
+
   renewalHoldApplied({
     paymentSubscriptionId,
   }: {
@@ -164,6 +196,37 @@ export class SubscriptionsIncidentsAdapter
         paymentSubscriptionId,
       },
     );
+  }
+
+  renewalStartFailed({
+    error,
+    firstRenewalAt,
+    paymentSubscriptionId,
+    subscriptionId,
+  }: Parameters<CoachingSubscriptionIncidentsPort["renewalStartFailed"]>[0]) {
+    this.loggerPort.error(
+      "Coaching subscription renewal could not be started in Stripe; the hold stays and the subscription is listed as not confirmed.",
+      {
+        errorCategory: "coaching_subscription_renewal_start_failure",
+        errorClass: errorClassOf(error),
+        firstRenewalAt: firstRenewalAt.toISOString(),
+        paymentSubscriptionId,
+        subscriptionId,
+      },
+    );
+  }
+
+  renewalStarted({
+    firstRenewalAt,
+    paymentSubscriptionId,
+    subscriptionId,
+  }: Parameters<CoachingSubscriptionIncidentsPort["renewalStarted"]>[0]) {
+    this.loggerPort.info("Coaching subscription renewal started in Stripe.", {
+      eventCategory: "coaching_subscription_renewal_started",
+      firstRenewalAt: firstRenewalAt.toISOString(),
+      paymentSubscriptionId,
+      subscriptionId,
+    });
   }
 
   salesModeReadFailed(error: unknown) {
