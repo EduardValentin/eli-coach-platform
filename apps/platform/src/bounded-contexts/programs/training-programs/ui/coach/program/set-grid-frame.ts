@@ -2,6 +2,7 @@ import { cn } from "~/shared/design-system/lib";
 
 import {
   ProgramProgression,
+  RowWeeks,
   WeightSteps,
   type CalendarDay,
   type ExerciseRow,
@@ -11,6 +12,8 @@ import {
   type ResolvedSet,
   type ResolvedWeek,
   type SetRun,
+  type SetTarget,
+  type TypedTargets,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import { longDayMonthText } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/calendar-days";
 import {
@@ -18,12 +21,14 @@ import {
   formatRange,
   repsSuffix,
   repsUnit,
+  type Range,
 } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/program-view";
 
 import { progressionContextOf, type BlockSchedule } from "./block-schedule";
 
 export const FIRST_WEEK = 1;
 export const NO_WEIGHT = "by RIR";
+const REPS_FORMAT = "8 or 8–10";
 
 /** The lead track holds a set's mark in its line and a week's label in its row, so both start their columns at the same place. */
 export const LEAD_TRACK = "[--set-lead-track:7rem]";
@@ -75,6 +80,23 @@ export type Frame = {
   repsSuffix: string;
   progresses: boolean;
   onChange: (row: ExerciseRow) => void;
+};
+
+/** One set as it reads in one week, numbered among the sets of its kind. */
+export type SetInWeek = {
+  week: ResolvedWeek;
+  set: ResolvedSet;
+  number: number;
+};
+
+export type SetActions = {
+  onSwitch: (inWeek: SetInWeek) => void;
+  onRemove: (inWeek: SetInWeek) => void;
+};
+
+export type WeekActions = SetActions & {
+  onAddSet: () => void;
+  onMatch: () => void;
 };
 
 export function frameOf({
@@ -140,6 +162,10 @@ export function showsCalibration(frame: Frame, week: number): boolean {
   );
 }
 
+export function warmUpCountOf(week: ResolvedWeek): number {
+  return week.sets.length - ProgramProgression.workingSetsOf(week).length;
+}
+
 export function weekName(planWeek: number, date: CalendarDay | null): string {
   return date
     ? `Week ${planWeek}, from ${longDayMonthText(date)}`
@@ -148,8 +174,7 @@ export function weekName(planWeek: number, date: CalendarDay | null): string {
 
 /** "2 warm-up sets; 3 sets of 8–10, RIR 2–3, 60 kg", each run of equal working sets spoken on its own when they differ. */
 export function spokenWeek(frame: Frame, week: ResolvedWeek): string {
-  const warmUps =
-    week.sets.length - ProgramProgression.workingSetsOf(week).length;
+  const warmUps = warmUpCountOf(week);
   const runs = ProgramProgression.workingSetRuns(week);
   const rirOf = (run: SetRun) => `RIR ${formatRange(run.rir)}`;
   const sharedRir =
@@ -212,4 +237,130 @@ export function legendOf(frame: Frame): string {
     : "";
 
   return `${typed} Later weeks ${frame.progresses ? "follow" : "repeat"} week ${frame.firstPlanWeek}${weights} and keep their own changes.${warmUps}`;
+}
+
+export function setNameOf({
+  set,
+  number,
+}: Pick<SetInWeek, "set" | "number">): string {
+  return set.kind === "warm-up" ? `warm-up set ${number}` : `set ${number}`;
+}
+
+export function weekSetName(frame: Frame, inWeek: SetInWeek): string {
+  return `Week ${planWeekOf(frame, inWeek.week.week)} ${setNameOf(inWeek)}`;
+}
+
+export function sourceText(
+  frame: Frame,
+  { week, set }: SetInWeek,
+  target: SetTarget,
+): string {
+  if (set[target].source === "typed") return "Set by you.";
+  if (set.added) return "Copied when added.";
+  if (week.week === FIRST_WEEK) return "Block default.";
+  if (set.kind === "warm-up" && target === "weightKg") {
+    return "Follows the working weight.";
+  }
+  if (!frame.progresses || set.kind === "warm-up") {
+    return `Same as week ${frame.firstPlanWeek}.`;
+  }
+
+  return "Suggested.";
+}
+
+function notedTarget(note: ProgressionNote): SetTarget {
+  return note === "step-too-large" ? "weightKg" : "reps";
+}
+
+export function descriptionOf(
+  frame: Frame,
+  inWeek: SetInWeek,
+  target: SetTarget,
+): string {
+  const { note } = inWeek.set;
+  const noted =
+    note && notedTarget(note) === target
+      ? ` ${noteText(note, inWeek.set)}.`
+      : "";
+  const byRir =
+    target === "weightKg" && inWeek.set.weightKg.value === undefined
+      ? " No weight: the client finds it by RIR."
+      : "";
+
+  return `${sourceText(frame, inWeek, target)}${noted}${byRir}`;
+}
+
+export function formatWeight(weight: number | undefined): string {
+  return weight === undefined ? "" : String(weight);
+}
+
+/** An empty field gives the value back to its suggestion, so it reads as no value rather than as text it refuses. */
+export function parseOptional<Value>(
+  parse: (text: string) => Value | null,
+): (text: string) => Value | undefined | null {
+  return (text) => (text.trim() === "" ? undefined : parse(text));
+}
+
+export type TypedValue = { value: TypedTargets; spoken: string };
+
+export function typedValue<Value>(
+  value: Value | undefined,
+  typed: (value: Value) => TypedValue,
+): TypedValue | undefined {
+  return value === undefined ? undefined : typed(value);
+}
+
+export function typedReps(reps: Range): TypedValue {
+  return { value: { reps }, spoken: formatRange(reps) };
+}
+
+export function typedRir(rir: number): TypedValue {
+  return { value: { rir }, spoken: String(rir) };
+}
+
+export function typedWeight(weightKg: number): TypedValue {
+  return { value: { weightKg }, spoken: `${weightKg} kg` };
+}
+
+export type HeaderShown = "always" | "wide" | "never";
+
+export type HeaderLabel = {
+  key: "set" | "warm-up" | "reps" | "rir" | "weight" | "actions";
+  text: string;
+  suffix?: string;
+  shown: HeaderShown;
+};
+
+export function headerLabels(frame: Frame): HeaderLabel[] {
+  return [
+    { key: "set", text: "Set", shown: "wide" },
+    { key: "warm-up", text: "Warm-up", shown: "wide" },
+    {
+      key: "reps",
+      text: frame.repsName,
+      suffix: REPS_FORMAT,
+      shown: "always",
+    },
+    { key: "rir", text: "RIR", shown: "always" },
+    ...(frame.showsWeight
+      ? [
+          {
+            key: "weight" as const,
+            text: "Weight",
+            suffix: "kg",
+            shown: "always" as const,
+          },
+        ]
+      : []),
+    { key: "actions", text: "Remove", shown: "never" },
+  ];
+}
+
+/** The plan weeks of the block that a change to its first week took back to that week's sets; weeks beyond the block are settled silently. */
+export function restoredPlanWeeks(frame: Frame, next: ExerciseRow): number[] {
+  const shown = new Set(frame.weeks.map((week) => week.week));
+
+  return RowWeeks.restoredWeeks(frame.row, next)
+    .filter((week) => shown.has(week))
+    .map((week) => planWeekOf(frame, week));
 }

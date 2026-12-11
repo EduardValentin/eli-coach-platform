@@ -9225,5 +9225,86 @@
     {
       "click": "role=button[name=/^Sets for Barbell Back Squat/]"
     }
+  ],
+  "sets-week-open": [
+    {
+      "use": "sets-open"
+    },
+    {
+      "click": "[data-week-toggle=\"1\"]"
+    }
+  ],
+  "sets-value-typed": [
+    {
+      "use": "sets-week-open"
+    },
+    {
+      "fill": [
+        "role=textbox[name=\"Week 5 set 1 RIR\"]",
+        "1"
+      ]
+    },
+    {
+      "press": "Tab"
+    }
+  ],
+  "sets-field-refused": [
+    {
+      "use": "sets-week-open"
+    },
+    {
+      "fill": [
+        "role=textbox[name=\"Week 5 set 1 weight in kg\"]",
+        "abc"
+      ]
+    },
+    {
+      "press": "Tab"
+    }
+  ],
+  "sets-working-sets-differ": [
+    {
+      "use": "sets-week-open"
+    },
+    {
+      "fill": [
+        "role=textbox[name=\"Week 5 set 1 weight in kg\"]",
+        "60"
+      ]
+    },
+    {
+      "press": "Tab"
+    }
+  ],
+  "sets-held-week": [
+    {
+      "use": "sets-week-open"
+    },
+    {
+      "fill": [
+        "role=textbox[name=\"Week 5 set 1 weight in kg\"]",
+        "30"
+      ]
+    },
+    {
+      "press": "Tab"
+    }
+  ],
+  "sets-timed": [
+    {
+      "use": "builder-block"
+    },
+    {
+      "click": "role=button[name=\"Add or drop an exercise in D · Core / finisher\"]"
+    },
+    {
+      "click": "role=button[name=\"Add Plank\"]"
+    },
+    {
+      "click": "role=button[name=/^Sets for Plank/]"
+    },
+    {
+      "click": "[data-week-toggle=\"1\"]"
+    }
   ]
 }

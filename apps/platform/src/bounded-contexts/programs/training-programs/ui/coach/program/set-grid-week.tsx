@@ -1,4 +1,4 @@
-import { ChevronDown, Info } from "lucide-react";
+import { ChevronDown, Info, RotateCcw } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { CAPTION_CLASS, cn } from "~/shared/design-system/lib";
@@ -27,14 +27,18 @@ import {
 } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/targets-summary";
 import { DisclosureTrigger } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/text-disclosure";
 
+import { ChangedMark } from "./changed-mark";
+import { IconActionButton } from "./icon-action-button";
 import {
   NO_WEIGHT,
   planWeekOf,
   showsCalibration,
   SUMMARY_COLUMNS_WITH_WARM_UP,
   SUMMARY_COLUMNS_WITHOUT_WARM_UP,
+  warmUpCountOf,
   WEEK_ROW_TRACKS,
   weekDate,
+  weekName,
   weekNoteText,
   weekToggleName,
   weekValue,
@@ -52,7 +56,9 @@ function WeekLabel({
 }) {
   return (
     <span className="flex flex-wrap items-baseline gap-x-1 @set-line:grid @set-line:gap-0">
-      <span className="text-sm text-text-primary">{`Week ${planWeek}`}</span>
+      <span className="text-sm text-text-primary">
+        {weekName(planWeek, null)}
+      </span>
       {date && (
         <span className={cn(CAPTION_CLASS, "tabular-nums")}>
           <span className="@set-line:hidden">· </span>
@@ -83,8 +89,7 @@ function weightColumn(
 
 /** A closed week's columns: every week carries the same ones so they line up down the list, with one line per run of equal working sets. */
 function weekColumns(frame: Frame, week: ResolvedWeek): TargetColumn[] {
-  const warmUps =
-    week.sets.length - ProgramProgression.workingSetsOf(week).length;
+  const warmUps = warmUpCountOf(week);
   const runs = ProgramProgression.workingSetRuns(week);
 
   return [
@@ -138,14 +143,19 @@ function WeekNote({ week }: { week: ResolvedWeek }) {
   );
 }
 
-type WeekHeaderProps = { frame: Frame; week: ResolvedWeek };
+type WeekHeaderProps = {
+  frame: Frame;
+  week: ResolvedWeek;
+  onReset: () => void;
+};
 
 /**
  * The toggle lies under the whole row, drawn over without taking pointer events since a button cannot hold the items' description list,
- * so its hover band and its focus ring cover the row. Below the set-line width the label and the chevron share the first line
+ * so its hover band and its focus ring cover the row. Reset sits above it in a cell reaching across the gaps beside it,
+ * which keeps the toggle's pointer area 8px clear of Reset's. Below the set-line width the label, Reset and the chevron share the first line
  * and the columns take the full width under them.
  */
-export function WeekHeader({ frame, week }: WeekHeaderProps) {
+export function WeekHeader({ frame, week, onReset }: WeekHeaderProps) {
   const planWeek = planWeekOf(frame, week.week);
 
   return (
@@ -166,6 +176,9 @@ export function WeekHeader({ frame, week }: WeekHeaderProps) {
           className="pointer-events-none relative flex min-h-9 items-center gap-1.5 @max-set-line:pr-[calc(var(--week-actions)_-_0.5rem)] @set-line:items-start"
         >
           <WeekLabel date={weekDate(frame, week.week)} planWeek={planWeek} />
+          {week.changed && (
+            <ChangedMark className="@set-line:mt-1.5" placement="inline" />
+          )}
         </span>
         <span
           aria-hidden="true"
@@ -180,6 +193,16 @@ export function WeekHeader({ frame, week }: WeekHeaderProps) {
           <WeekNote week={week} />
         </span>
       </div>
+      {week.changed && (
+        <span className="relative col-start-2 row-start-1 mx-[calc(-1_*_var(--week-gap))] flex h-14 items-start justify-center self-start pt-2 @set-line:h-auto @set-line:items-center @set-line:self-stretch @set-line:pt-0">
+          <IconActionButton
+            hint="Reset week"
+            icon={RotateCcw}
+            label={`Reset week ${planWeek}`}
+            onClick={onReset}
+          />
+        </span>
+      )}
       <span
         aria-hidden="true"
         className="pointer-events-none relative col-start-3 row-start-1 flex h-12 items-center justify-center self-start @set-line:h-auto @set-line:self-stretch"

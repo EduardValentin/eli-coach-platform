@@ -3,6 +3,8 @@ import type { Range } from "~/bounded-contexts/programs/training-programs/ui/sha
 export const RANGE_PROBLEM = "Use a number or a range like 8–12";
 export const COUNT_PROBLEM = "Use a whole number";
 export const REST_PROBLEM = "Use seconds or m:ss like 1:30";
+export const RIR_PROBLEM = "Use one whole number, like 2";
+export const WEIGHT_PROBLEM = "Use a weight in kg, or leave it empty";
 
 const RANGE_PATTERN = /^(\d+)(?:\s*[-–]\s*(\d+))?$/;
 const WHOLE_NUMBER_PATTERN = /^\d+$/;
@@ -10,7 +12,7 @@ const MINUTES_PATTERN = /^(\d+):([0-5]\d)$/;
 const SECONDS_PATTERN = /^(\d+)\s*s?$/;
 const SECONDS_PER_MINUTE = 60;
 
-function parseWholeNumber(text: string): number | null {
+export function parseWholeNumber(text: string): number | null {
   const trimmed = text.trim();
 
   return WHOLE_NUMBER_PATTERN.test(trimmed) ? Number(trimmed) : null;
@@ -40,4 +42,12 @@ export function parseRest(text: string): number | null {
   const seconds = SECONDS_PATTERN.exec(trimmed);
 
   return seconds ? Number(seconds[1]) : null;
+}
+
+export function parseWeight(text: string): number | undefined | null {
+  const trimmed = text.trim().replace(",", ".");
+  if (trimmed === "") return undefined;
+  const weight = Number(trimmed);
+
+  return Number.isFinite(weight) && weight > 0 ? weight : null;
 }

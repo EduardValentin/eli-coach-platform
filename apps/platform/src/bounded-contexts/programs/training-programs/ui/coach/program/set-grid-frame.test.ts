@@ -12,17 +12,23 @@ import {
   type TypedTargets,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
+import { numberedSets } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/program-view";
+
 import type { BlockSchedule } from "./block-schedule";
 import {
+  descriptionOf,
   frameOf,
   legendOf,
   noteText,
+  restoredPlanWeeks,
+  sourceText,
   spokenWeek,
   weekDate,
   weekName,
   weekNoteText,
   weekToggleName,
   type Frame,
+  type SetInWeek,
 } from "./set-grid-frame";
 
 const FIRST_PLAN_WEEK = 5;
@@ -164,6 +170,40 @@ function frameFor({
 
 function firstWeekOf(frame: Frame) {
   return frame.weeks[0];
+}
+
+function inWeekOf(frame: Frame, week: number, setId: string): SetInWeek {
+  const resolved = frame.weeks[week - 1];
+  const { set, number } = numberedSets(resolved.sets).find(
+    (numbered) => numbered.set.setId === setId,
+  )!;
+
+  return { week: resolved, set, number };
+}
+
+function warmUpSetId(row: ExerciseRow): string {
+  return row.startSets.find((set) => set.kind === "warm-up")!.id;
+}
+
+/** A squat row of two working sets, `set-1` and `set-2`, and no warm-up set. */
+function twoWorkingSets(block: Block): ExerciseRow {
+  const row = rowIn(block, SQUAT);
+  const [working] = row.startSets.filter((set) => set.kind === "working");
+
+  return {
+    ...row,
+    startSets: [
+      { ...working, id: "set-1" },
+      { ...working, id: "set-2" },
+    ],
+  };
+}
+
+function removedIn(row: ExerciseRow, weeks: readonly number[], setId: string) {
+  return weeks.reduce(
+    (current, week) => WeekEditing.withSetRemoved(current, { week, setId }),
+    row,
+  );
 }
 
 describe("the Sets panel's texts", () => {
@@ -421,5 +461,174 @@ describe("the Sets panel's texts", () => {
       weightedLegend.endsWith(" Warm-up weights follow the heaviest set."),
     ).toBe(true);
     expect(plainLegend.endsWith("and keep their own changes.")).toBe(true);
+  });
+});
+
+describe("where a set's value comes from", () => {
+  it("says where a value comes from", () => {
+    // arrange
+    const block = blockOf();
+    const row = rowIn(block, SQUAT);
+    const [firstWorking] = workingSetIds(row);
+    const typed = frameFor({
+      block,
+      row: WeekEditing.withTypedTargets(
+        row,
+        { week: 2, setId: firstWorking },
+        { reps: { min: 8, max: 8 } },
+      ),
+    });
+    const plain = frameFor({ block, row });
+    const added = frameFor({
+      block,
+      row: new WeekEditing({ newId: () => "added-set" }).withSetAdded(
+        row,
+        3,
+        plain.context,
+      ),
+    });
+    const custom = frameFor({
+      block,
+      row: { ...row, progression: { kind: "custom", text: "Add a rep" } },
+    });
+
+    // act
+    const texts = [
+      sourceText(typed, inWeekOf(typed, 2, firstWorking), "reps"),
+      sourceText(added, inWeekOf(added, 3, "added-set"), "reps"),
+      sourceText(plain, inWeekOf(plain, 1, firstWorking), "reps"),
+      sourceText(plain, inWeekOf(plain, 2, warmUpSetId(row)), "weightKg"),
+      sourceText(custom, inWeekOf(custom, 2, firstWorking), "reps"),
+      sourceText(plain, inWeekOf(plain, 2, warmUpSetId(row)), "reps"),
+      sourceText(plain, inWeekOf(plain, 2, firstWorking), "rir"),
+    ];
+
+    // assert
+    expect(texts).toEqual([
+      "Set by you.",
+      "Copied when added.",
+      "Block default.",
+      "Follows the working weight.",
+      "Same as week 5.",
+      "Same as week 5.",
+      "Suggested.",
+    ]);
+  });
+
+  it("adds the held reason on the target it holds, and that the client finds an empty weight by RIR", () => {
+    // arrange
+    const block = blockOf();
+    const held = frameFor({
+      block,
+      row: withWorkingWeight(rowIn(block, SQUAT), 30),
+    });
+    const heldWeek = held.weeks.find((week) =>
+      week.sets.some((set) => set.note === "step-too-large"),
+    )!;
+    const heldSet = heldWeek.sets.find((set) => set.note)!;
+    const timedBlock = blockOf({ weeks: 12 });
+    const timed = frameFor({ block: timedBlock, exercise: PLANK });
+    const timedWeek = timed.weeks.find((week) =>
+      week.sets.some((set) => set.note === "progress-the-variation"),
+    )!;
+    const timedSet = timedWeek.sets.find((set) => set.note)!;
+    const unweighted = frameFor({ block });
+    const [firstWorking] = workingSetIds(rowIn(block, SQUAT));
+
+    // act
+    const heldWeight = descriptionOf(
+      held,
+      inWeekOf(held, heldWeek.week, heldSet.setId),
+      "weightKg",
+    );
+    const heldReps = descriptionOf(
+      held,
+      inWeekOf(held, heldWeek.week, heldSet.setId),
+      "reps",
+    );
+    const timedReps = descriptionOf(
+      timed,
+      inWeekOf(timed, timedWeek.week, timedSet.setId),
+      "reps",
+    );
+    const emptyWeight = descriptionOf(
+      unweighted,
+      inWeekOf(unweighted, 1, firstWorking),
+      "weightKg",
+    );
+
+    // assert
+    expect(heldWeight).toMatch(/ Next step too large · stays at 30 kg\.$/);
+    expect(heldReps).not.toContain("Next step too large");
+    expect(timedReps).toMatch(/ At \d+ s · progress the variation\.$/);
+    expect(emptyWeight).toBe(
+      "Block default. No weight: the client finds it by RIR.",
+    );
+  });
+});
+
+describe("the weeks a change to the first week takes back", () => {
+  it("chooses the restored weeks the block shows, as plan weeks", () => {
+    // arrange
+    const block = blockOf();
+    const row = twoWorkingSets(block);
+    const oneWeek = frameFor({ block, row: removedIn(row, [3], "set-2") });
+    const twoWeeks = frameFor({ block, row: removedIn(row, [3, 5], "set-2") });
+
+    // act
+    const one = restoredPlanWeeks(
+      oneWeek,
+      WeekEditing.withSetRemoved(oneWeek.row, { week: 1, setId: "set-1" }),
+    );
+    const two = restoredPlanWeeks(
+      twoWeeks,
+      WeekEditing.withSetRemoved(twoWeeks.row, { week: 1, setId: "set-1" }),
+    );
+
+    // assert
+    expect(one).toEqual([7]);
+    expect(two).toEqual([7, 9]);
+  });
+
+  it("leaves out a restored week beyond the block", () => {
+    // arrange
+    const block = blockOf();
+    const row = twoWorkingSets(block);
+    const beyond = frameFor({ block, row: removedIn(row, [8], "set-2") });
+    const both = frameFor({ block, row: removedIn(row, [3, 8], "set-2") });
+
+    // act
+    const beyondWeeks = restoredPlanWeeks(
+      beyond,
+      WeekEditing.withSetRemoved(beyond.row, { week: 1, setId: "set-1" }),
+    );
+    const bothWeeks = restoredPlanWeeks(
+      both,
+      WeekEditing.withSetRemoved(both.row, { week: 1, setId: "set-1" }),
+    );
+
+    // assert
+    expect(beyondWeeks).toEqual([]);
+    expect(bothWeeks).toEqual([7]);
+  });
+
+  it("chooses no week when none went back", () => {
+    // arrange
+    const block = blockOf();
+    const row = twoWorkingSets(block);
+    const frame = frameFor({ block, row: removedIn(row, [3], "set-2") });
+
+    // act
+    const weeks = restoredPlanWeeks(
+      frame,
+      WeekEditing.withTypedTargets(
+        frame.row,
+        { week: 1, setId: "set-1" },
+        { weightKg: 60 },
+      ),
+    );
+
+    // assert
+    expect(weeks).toEqual([]);
   });
 });
