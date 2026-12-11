@@ -209,6 +209,7 @@ export {
   type TrainingDays,
   type Weekday,
 } from "./vocabulary";
+export { WeekEditing } from "./week-editing";
 export { WeightSteps } from "./weight-steps";
 export { type ZonedDaysPort } from "./zoned-days-port";
 export type {

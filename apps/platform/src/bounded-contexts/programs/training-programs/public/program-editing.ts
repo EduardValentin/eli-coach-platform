@@ -43,6 +43,7 @@ export {
   WARM_UP_REPS,
   WARM_UP_SECONDS,
   WarmUpEditing,
+  WeekEditing,
   WeightSteps,
   WEEKDAYS,
   weekdayAbbreviation,
