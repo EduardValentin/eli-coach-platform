@@ -993,10 +993,11 @@ describe("the Sets panel in the builder", () => {
     // act
     await user.type(weight, "60");
     await user.tab();
+    const lineBeforeSave = draftLine().textContent;
+    await advance(SAVE_DELAY_MS);
 
     // assert
-    expect(draftLine()).toHaveTextContent("· Saving…");
-    await advance(SAVE_DELAY_MS);
+    expect(lineBeforeSave).toContain("· Saving…");
     await waitFor(() => expect(draftLine()).toHaveTextContent("· Saved"));
     const [hypertrophy] = savedBlocks(saveRequests.at(-1)!).slice(1);
     const changed = hypertrophy.sessions

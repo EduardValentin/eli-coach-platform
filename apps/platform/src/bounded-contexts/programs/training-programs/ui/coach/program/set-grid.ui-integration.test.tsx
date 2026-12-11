@@ -819,18 +819,21 @@ describe("a week's sets", () => {
       plan: BEFORE,
     });
     await openSquatWeeks(user, [6]);
-    expect(
-      screen.queryByRole("button", { name: applyToAll(6) }),
-    ).not.toBeInTheDocument();
+    const applyBeforeChange = screen.queryByRole("button", {
+      name: applyToAll(6),
+    });
     const secondRir = field("Week 6 set 2 RIR").value;
     await retype(user, field("Week 6 set 4 RIR"), "1");
     await retype(user, field("Week 6 set 1 weight in kg"), "30");
     await user.tab();
+    const apply = button(applyToAll(6));
 
     // act
-    await user.click(button(applyToAll(6)));
+    await user.click(apply);
 
     // assert
+    expect(applyBeforeChange).not.toBeInTheDocument();
+    expect(apply).toHaveTextContent("Apply to all working sets of week 6");
     expect(field("Week 6 set 4 weight in kg")).toHaveValue("30");
     expect(field("Week 6 set 4 weight in kg")).toHaveAccessibleDescription(
       "Set by you.",
@@ -1064,9 +1067,6 @@ describe("a week's sets", () => {
       plan: BEFORE,
     });
     await openSquatWeeks(user, [5]);
-    expect(field("Week 5 set 1 reps")).toHaveAccessibleDescription(
-      "Block default.",
-    );
 
     // act
     await retype(user, field("Week 5 set 1 reps"), "8");

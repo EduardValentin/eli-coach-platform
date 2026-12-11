@@ -63,7 +63,9 @@ type SetCellProps = { className?: string; children?: ReactNode };
 
 function SetCell({ className, children }: SetCellProps) {
   return (
-    <td className={cn("grid min-w-0 content-start", className)}>{children}</td>
+    <td className={cn("grid min-w-0 content-start", className)} role="cell">
+      {children}
+    </td>
   );
 }
 
@@ -122,15 +124,24 @@ function SetLine({
       >
         {lead}
       </th>
-      <td className="row-start-1 flex justify-end [grid-column:-3/-1] @set-line:row-start-auto @set-line:justify-start @set-line:[grid-column:auto]">
+      <td
+        className="row-start-1 flex justify-end [grid-column:-3/-1] @set-line:row-start-auto @set-line:justify-start @set-line:[grid-column:auto]"
+        role="cell"
+      >
         {switcher}
       </td>
       {cells}
-      <td className="row-start-2 flex items-center justify-end [grid-column:-2/-1] @set-line:row-start-auto">
+      <td
+        className="row-start-2 flex items-center justify-end [grid-column:-2/-1] @set-line:row-start-auto"
+        role="cell"
+      >
         {actions}
       </td>
       {problems && (
-        <td className="col-span-full flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 @set-line:row-start-2 @set-line:[grid-column:3/-2]">
+        <td
+          className="col-span-full flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 @set-line:row-start-2 @set-line:[grid-column:3/-2]"
+          role="cell"
+        >
           {problems}
         </td>
       )}
@@ -177,7 +188,7 @@ function SetLineHeader({
   labels: readonly HeaderLabel[];
 }) {
   return (
-    <thead>
+    <thead role="rowgroup">
       <tr className={cn("grid gap-x-2 pb-1", columns, LABEL_CLASS)} role="row">
         {labels.map((label) => (
           <th
@@ -381,7 +392,10 @@ export function WeekSets({ frame, week, actions }: WeekSetsProps) {
       >
         <caption className="sr-only">{`Week ${planWeek} sets`}</caption>
         <SetLineHeader columns={frame.columns} labels={headerLabels(frame)} />
-        <tbody className="grid grid-cols-[minmax(0,1fr)] gap-y-2">
+        <tbody
+          className="grid grid-cols-[minmax(0,1fr)] gap-y-2"
+          role="rowgroup"
+        >
           {numberedSets(week.sets).map(({ set, number }) => (
             <SetLineRow
               actions={actions}
