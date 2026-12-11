@@ -13,14 +13,18 @@ import {
   BlockFilling,
   SplitTemplate,
   type Block,
+  type BlockType,
   type ClientLevel,
   type LibraryExercise,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
 import { BlockNumber } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/block-number";
 import { weeksText } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/plan-weeks";
-import { BlockTypeSelect, filledSessionsText } from "./block-parts";
-import { blockEditing } from "./builder-editing";
+import {
+  BlockTypeSelect,
+  filledSessionsText,
+  useBlockTypeChange,
+} from "./block-parts";
 import {
   removeBlockRequest,
   useDestructiveConfirm,
@@ -110,47 +114,38 @@ function BlockDragLayer() {
 }
 
 type BlockRowProps = {
-  blocks: Block[];
-  level: ClientLevel;
-  libraryExercises: readonly LibraryExercise[];
+  block: Block;
   index: number;
   instructionsId: string;
   problems: readonly string[] | undefined;
   handleRef: (element: HTMLButtonElement | null) => void;
   openRef: (element: HTMLButtonElement | null) => void;
   onHandleKey: (event: KeyboardEvent<HTMLButtonElement>) => void;
-  onChange: (update: BlocksUpdate) => void;
+  onChangeWeeks: (weeks: number) => void;
+  onChangeType: (type: BlockType) => void;
   onOpen: () => void;
   onRemove: (trigger: HTMLElement) => void;
 };
 
 function BlockRow({
-  blocks,
-  level,
-  libraryExercises,
+  block,
   index,
   instructionsId,
   problems,
   handleRef,
   openRef,
   onHandleKey,
-  onChange,
+  onChangeWeeks,
+  onChangeType,
   onOpen,
   onRemove,
 }: BlockRowProps) {
-  const block = blocks[index];
   const problemId = useId();
   const position = index + 1;
   const typeLabel = BLOCK_TYPE_LABELS[block.type];
   const filled = BlockFilling.filledSessionCount(block);
   const total = block.sessions.length;
-  const weeks = useWeeksField({
-    block,
-    onCommit: (value) =>
-      onChange((current) =>
-        replaceAt(current, index, { ...current[index], weeks: value }),
-      ),
-  });
+  const weeks = useWeeksField({ block, onCommit: onChangeWeeks });
   const [{ isDragging }, drag] = useDrag<
     DraggedBlock,
     void,
@@ -206,19 +201,7 @@ function BlockRow({
         <BlockTypeSelect
           appearance="field"
           label={`Type of block ${position}`}
-          onChange={(type) =>
-            onChange((current) =>
-              replaceAt(
-                current,
-                index,
-                blockEditing.blockWithType(current[index], type, {
-                  previous: current[index - 1],
-                  level,
-                  libraryExercises,
-                }),
-              ),
-            )
-          }
+          onChange={onChangeType}
           problemId={problems ? problemId : undefined}
           value={block.type}
         />
@@ -305,12 +288,30 @@ export function PlanBlockList({
   const confirm = useDestructiveConfirm();
   const placeHeading = usePlaceHeading();
   const focusAfterMove = useRef<string | null>(null);
+  const changeType = useBlockTypeChange({ level, libraryExercises });
+  // The blocks as this list's last edit left them, so a second edit in the
+  // same moment builds on the first rather than on what was last shown.
+  const latest = useRef(blocks);
+  latest.current = blocks;
 
   useEffect(() => {
     if (!focusAfterMove.current) return;
     handles.current.get(focusAfterMove.current)?.focus();
     focusAfterMove.current = null;
   }, [blocks]);
+
+  function replaceBlock(index: number, block: Block) {
+    latest.current = replaceAt(latest.current, index, block);
+    onChange((current) => replaceAt(current, index, block));
+  }
+
+  function changeWeeks(index: number, weeks: number) {
+    replaceBlock(index, { ...latest.current[index], weeks });
+  }
+
+  function changeTypeAt(index: number, type: BlockType) {
+    replaceBlock(index, changeType(latest.current, index, type));
+  }
 
   function move(from: number, to: number) {
     const block = blocks[from];
@@ -363,16 +364,15 @@ export function PlanBlockList({
           <li key={block.id}>
             <DropLine index={index} onDrop={dropAt} />
             <BlockRow
-              blocks={blocks}
-              level={level}
-              libraryExercises={libraryExercises}
+              block={block}
               handleRef={(element) => {
                 if (element) handles.current.set(block.id, element);
                 else handles.current.delete(block.id);
               }}
               index={index}
               instructionsId={instructionsId}
-              onChange={onChange}
+              onChangeType={(type) => changeTypeAt(index, type)}
+              onChangeWeeks={(weeks) => changeWeeks(index, weeks)}
               onHandleKey={(event) => handleKey(index, event)}
               onOpen={() => onOpenBlock(block.id)}
               onRemove={(trigger) => remove(index, trigger)}

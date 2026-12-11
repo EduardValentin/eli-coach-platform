@@ -30,8 +30,8 @@ const FIRST_WEEK = 1;
 export type ProgressionNote =
   "step-too-large" | "progress-the-variation" | "harder-variation-or-add-load";
 
-export type TargetSource = "suggested" | "typed";
-export type ResolvedTarget<Value> = { value: Value; source: TargetSource };
+type TargetSource = "suggested" | "typed";
+type ResolvedTarget<Value> = { value: Value; source: TargetSource };
 
 /** One set of one week. `added` marks a set the coach added in this week rather than one that follows the first week. */
 export type ResolvedSet = {

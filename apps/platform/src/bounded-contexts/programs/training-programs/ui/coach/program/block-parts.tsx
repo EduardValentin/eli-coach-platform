@@ -10,8 +10,44 @@ import {
 import {
   BLOCK_TYPE_LABELS,
   BLOCK_TYPES,
+  BlockEditing,
+  type Block,
   type BlockType,
+  type ClientLevel,
+  type LibraryExercise,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
+
+import { blockEditing } from "./builder-editing";
+import { useEditorAnnouncer } from "./editor-announcer";
+import { restoredExercisesText } from "./restored-weeks";
+
+type TypeChangeSetup = {
+  level: ClientLevel;
+  libraryExercises: readonly LibraryExercise[];
+};
+
+/** The block at `index` with a new type, announcing how many exercises it gave weeks back to the sets they start from. */
+export function useBlockTypeChange({
+  level,
+  libraryExercises,
+}: TypeChangeSetup) {
+  const announce = useEditorAnnouncer();
+
+  return (blocks: readonly Block[], index: number, type: BlockType): Block => {
+    const block = blocks[index];
+    const next = blockEditing.blockWithType(block, type, {
+      previous: blocks[index - 1],
+      level,
+      libraryExercises,
+    });
+    const restored = restoredExercisesText(
+      BlockEditing.rowsRestored(block, next),
+    );
+    if (restored) announce(restored);
+
+    return next;
+  };
+}
 
 export function filledSessionsText(filled: number, total: number): string {
   return `${filled} of ${total} sessions`;

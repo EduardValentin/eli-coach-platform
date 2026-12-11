@@ -4,6 +4,7 @@ import {
   ChevronDown,
   CornerDownRight,
   Link2,
+  RotateCcw,
   Trash2,
 } from "lucide-react";
 import type { ReactNode, Ref } from "react";
@@ -178,6 +179,11 @@ function menuActions(context: MenuContext): RowMenuAction[] {
     else focus.onSlotAdd();
     announce(`${name} removed`);
   };
+  const reset = () => {
+    onChange(editing.reset(session, row.id));
+    focus.onRow(row.id);
+    announce(`${name} reset to block defaults`);
+  };
 
   return [
     {
@@ -196,6 +202,12 @@ function menuActions(context: MenuContext): RowMenuAction[] {
     },
     ...moveToSlotActions(context),
     ...groupingActions(context),
+    {
+      name: "reset",
+      label: "Reset to block defaults",
+      icon: RotateCcw,
+      onSelect: reset,
+    },
     {
       name: "remove",
       label: "Remove",
@@ -461,6 +473,7 @@ export function ExerciseCard({
                 announce,
               })}
               label={`${name} actions`}
+              parityRoot="ExerciseActionsMenu"
               size="xs"
             />
           </div>

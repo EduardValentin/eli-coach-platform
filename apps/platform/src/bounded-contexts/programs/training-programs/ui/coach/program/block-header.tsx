@@ -21,7 +21,7 @@ import {
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
 import { BlockNumber } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/block-number";
-import { BlockTypeSelect } from "./block-parts";
+import { BlockTypeSelect, useBlockTypeChange } from "./block-parts";
 import { BlockSettings } from "./block-settings";
 import { blockEditing } from "./builder-editing";
 import {
@@ -231,6 +231,7 @@ export function BlockHeader({
 }: BlockHeaderProps) {
   const block = blocks[index];
   const confirm = useDestructiveConfirm();
+  const changeType = useBlockTypeChange({ level, libraryExercises });
   const placeHeading = usePlaceHeading();
   const weeks = useWeeksField({
     block,
@@ -311,15 +312,7 @@ export function BlockHeader({
             actions={actions}
             block={block}
             index={index}
-            onChangeType={(type) =>
-              onChange(
-                blockEditing.blockWithType(block, type, {
-                  previous: blocks[index - 1],
-                  level,
-                  libraryExercises,
-                }),
-              )
-            }
+            onChangeType={(type) => onChange(changeType(blocks, index, type))}
             toggle={
               settings.collapsible ? { ...toggleControl, expanded: true } : null
             }

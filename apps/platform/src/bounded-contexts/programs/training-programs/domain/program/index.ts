@@ -106,7 +106,6 @@ export {
   type SteadySegment,
   type TypedTargets,
   type WarmUpItem,
-  type WeekChanges,
 } from "./program-content";
 export { type ProgramIdsPort } from "./program-ids-port";
 export { type ProgramIncidentsPort } from "./program-incidents-port";
@@ -165,7 +164,7 @@ export {
   type Placement,
   type SlotUnit,
 } from "./session-editing";
-export { RowWeeks, type SetAt } from "./row-weeks";
+export { RowWeeks } from "./row-weeks";
 export { SessionTiming } from "./session-timing";
 export { SplitTemplate, type SlotPlan } from "./split-template";
 export {
