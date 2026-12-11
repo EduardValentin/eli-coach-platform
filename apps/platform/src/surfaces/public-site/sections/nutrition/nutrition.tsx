@@ -10,7 +10,7 @@ import {
 import { motion } from "motion/react";
 import { useId } from "react";
 
-import { NutritionPlate } from "./nutrition-plate";
+import { NutritionDayPhone } from "./nutrition-day-phone";
 
 const WHAT_YOU_GET = [
   {
@@ -60,7 +60,7 @@ export function PublicNutrition() {
           Eating in tune with your body.
         </h2>
 
-        <NutritionPlate className="mx-auto mb-10 h-auto w-full max-w-[280px] lg:@public-nutrition-columns:col-span-5 lg:@public-nutrition-columns:mx-0 lg:@public-nutrition-columns:-ml-3 lg:@public-nutrition-columns:mt-12 lg:@public-nutrition-columns:mb-0 lg:@public-nutrition-columns:max-w-[440px]" />
+        <NutritionDayPhone />
 
         <div className="mx-auto w-full max-w-xl lg:@public-nutrition-columns:col-span-6 lg:@public-nutrition-columns:col-start-7 lg:@public-nutrition-columns:row-span-2 lg:@public-nutrition-columns:row-start-1 lg:mx-0 lg:max-w-none">
           <PublicListHeading level="h3">What you get</PublicListHeading>
