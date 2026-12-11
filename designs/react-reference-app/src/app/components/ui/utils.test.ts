@@ -38,3 +38,16 @@ describe('cn overlay layers', () => {
     expect(merged).toBe('z-50');
   });
 });
+
+describe('cn container widths', () => {
+  it.each(['rail-wrap', 'set-line'])("lets a caller's width replace the %s container width", name => {
+    // arrange
+    const classes = [`max-w-${name}`, 'max-w-full'];
+
+    // act
+    const merged = cn(...classes);
+
+    // assert
+    expect(merged).toBe('max-w-full');
+  });
+});

@@ -14,7 +14,7 @@ const MINUTES_PATTERN = /^(\d+):([0-5]\d)$/;
 const SECONDS_PATTERN = /^(\d+)\s*s?$/;
 const SECONDS_PER_MINUTE = 60;
 
-export function parseWholeNumber(text: string): number | null {
+function parseWholeNumber(text: string): number | null {
   const trimmed = text.trim();
 
   return WHOLE_NUMBER_PATTERN.test(trimmed) ? Number(trimmed) : null;

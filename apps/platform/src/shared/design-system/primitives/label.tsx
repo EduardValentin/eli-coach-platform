@@ -2,7 +2,7 @@ import * as React from "react";
 
 import { cn } from "../lib/cn";
 
-const CAPTION_CLASS = "text-sm font-medium";
+const LABEL_TEXT_CLASS = "text-sm font-medium";
 
 const CAPTION_INK_CLASS = "text-text-label";
 
@@ -61,7 +61,7 @@ export const Label = React.forwardRef<HTMLLabelElement, LabelProps>(
     <label
       ref={ref}
       className={cn(
-        CAPTION_CLASS,
+        LABEL_TEXT_CLASS,
         LABEL_LAYOUT_CLASSES[layout],
         "leading-none select-none peer-disabled:cursor-not-allowed peer-disabled:opacity-50 data-[error=true]:text-feedback-danger",
         className,
@@ -93,7 +93,7 @@ export const Legend = React.forwardRef<HTMLLegendElement, LegendProps>(
     <legend
       ref={ref}
       className={cn(
-        CAPTION_CLASS,
+        LABEL_TEXT_CLASS,
         CAPTION_INK_CLASS,
         LABEL_LAYOUT_CLASSES[layout],
         "mb-1",
@@ -118,7 +118,7 @@ export const FieldCaption = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <p
     ref={ref}
-    className={cn(CAPTION_CLASS, CAPTION_INK_CLASS, className)}
+    className={cn(LABEL_TEXT_CLASS, CAPTION_INK_CLASS, className)}
     {...props}
   />
 ));
