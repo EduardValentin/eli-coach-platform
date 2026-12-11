@@ -6,10 +6,11 @@ import {
   TABLE_CELL_CLASS,
   TABLE_HEAD_CLASS,
 } from "./day-layout";
-import { formatRange } from "./program-view";
+import { formatRange, numberedSets } from "./program-view";
 import { RirValue } from "./rir-value";
+import { SetMark } from "./set-mark";
 
-const WARM_UP_RIR_MARK = "–";
+export const WARM_UP_RIR_MARK = "–";
 
 const HEAD_CLASS = cn(TABLE_HEAD_CLASS, "text-left");
 const CELL_CLASS = cn(TABLE_CELL_CLASS, "text-base");
@@ -24,45 +25,6 @@ const RIR_COLUMN_CLASS: Record<WeightColumn, string> = {
 };
 
 type WeightColumn = "shown" | "none";
-
-type SetKind = SetSpec["kind"];
-
-/** Each set with its number among the sets of its kind: warm-up sets and working sets count apart. */
-function numberedSets(
-  sets: readonly SetSpec[],
-): { set: SetSpec; number: number }[] {
-  const counts: Record<SetKind, number> = { working: 0, "warm-up": 0 };
-
-  return sets.map((set) => {
-    counts[set.kind] += 1;
-
-    return { set, number: counts[set.kind] };
-  });
-}
-
-function SetMark({ kind, number }: { kind: SetKind; number: number }) {
-  const warmUp = kind === "warm-up";
-
-  return (
-    <>
-      <span
-        aria-hidden="true"
-        className={cn(
-          "inline-flex size-7 shrink-0 items-center justify-center rounded-full border border-control-border-soft text-sm font-semibold tabular-nums",
-          {
-            "border-dashed text-set-warm-up": warmUp,
-            "text-text-primary": !warmUp,
-          },
-        )}
-      >
-        {warmUp ? "W" : number}
-      </span>
-      <span className="sr-only">
-        {warmUp ? `Warm-up set ${number}` : `Set ${number}`}
-      </span>
-    </>
-  );
-}
 
 function Weight({ set }: { set: SetSpec }) {
   if (set.weightKg !== undefined) {
