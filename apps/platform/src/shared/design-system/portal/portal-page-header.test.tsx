@@ -25,6 +25,39 @@ describe("PortalPageHeader", () => {
     expect(screen.getAllByRole("heading")).toHaveLength(1);
   });
 
+  it("stacks the actions below the title on a phone by default", () => {
+    // arrange
+    // act
+    render(<PortalPageHeader actions={<a href="/x">Act</a>} title="Page" />);
+
+    // assert
+    const header = screen.getByRole("banner");
+    expect(header).toHaveClass("flex-col", "md:flex-row");
+    expect(header).not.toHaveClass("flex-wrap");
+  });
+
+  it("keeps the actions beside the title at every width when asked", () => {
+    // arrange
+    // act
+    render(
+      <PortalPageHeader
+        actions={<a href="/x">Act</a>}
+        actionsPlacement="beside-title"
+        title="Page"
+      />,
+    );
+
+    // assert
+    const header = screen.getByRole("banner");
+    expect(header).toHaveClass(
+      "flex-row",
+      "flex-wrap",
+      "items-end",
+      "justify-between",
+    );
+    expect(header).not.toHaveClass("flex-col");
+  });
+
   it("gives the heading the id a region below names itself after", () => {
     // arrange
     // act

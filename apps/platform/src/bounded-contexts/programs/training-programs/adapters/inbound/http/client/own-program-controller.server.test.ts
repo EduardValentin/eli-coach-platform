@@ -1,0 +1,379 @@
+import { describe, expect, it, vi } from "vitest";
+
+import type {
+  ExerciseVideoOpening,
+  LibraryExercise,
+  OpenOwnExerciseVideoUseCase,
+  OwnProgramReading,
+  ProgramContent,
+  PublishedPlan,
+  ReadOwnProgramUseCase,
+} from "~/bounded-contexts/programs/training-programs/domain/program";
+import type {
+  ResolvedSession,
+  SessionAccount,
+} from "~/bounded-contexts/access/public/session";
+
+import { createRequestArgs } from "~/composition-root/test-support/request-args";
+
+import { OwnProgramController } from "./own-program-controller.server";
+
+const EXERCISE_ID = "7c6c5a52-8f4f-4e5a-a2b7-5c3f6a9c1d22";
+const VIDEO_ID = "0b8d2f7e-2f55-4d3e-9d7c-7d7a3f1c2b10";
+
+const ANA: SessionAccount = {
+  authSubjectId: "user_ana",
+  id: "acct_ana",
+  role: "CLIENT",
+};
+
+const CLIENT_SESSION: ResolvedSession = {
+  account: ANA,
+  kind: "authenticated",
+};
+
+const COACH_SESSION: ResolvedSession = {
+  account: { ...ANA, role: "COACH" },
+  kind: "authenticated",
+};
+
+const ANONYMOUS_SESSION: ResolvedSession = { kind: "anonymous" };
+
+const CONTENT: ProgramContent = {
+  header: { title: "Strong spring", focus: "", personalNote: "" },
+  plan: { blocks: [] },
+  nutritionNotes: "",
+  lifestyleNotes: "",
+};
+
+const PUBLISHED_AT = new Date("2026-12-04T12:00:00.000Z");
+
+const PLAN = {
+  versionNumber: 2,
+  publishedAt: PUBLISHED_AT,
+  dayOne: PUBLISHED_AT,
+  blocks: [{ id: "block-1", type: "foundation", weeks: 4, written: true }],
+} as const satisfies PublishedPlan;
+
+const NOW = new Date("2026-12-05T08:00:00.000Z");
+
+const SQUAT: LibraryExercise = {
+  id: EXERCISE_ID,
+  name: "Back squat",
+  type: "resistance",
+  unit: "reps",
+  perSide: false,
+  pattern: "squat",
+  role: "main-compound",
+  primaryMuscles: ["Quadriceps"],
+  secondaryMuscles: [],
+  equipment: ["Barbell"],
+  tags: [],
+  cues: "Brace.",
+  videoPath: `/api/client/program/exercises/${EXERCISE_ID}/video/${VIDEO_ID}`,
+  archived: false,
+};
+
+const PUBLISHED: OwnProgramReading = {
+  status: "published",
+  plan: PLAN,
+  content: CONTENT,
+  level: "beginner",
+  language: "ro",
+  libraryExercises: [SQUAT],
+  checkInWeekday: "fri",
+  now: NOW,
+};
+
+const OPENED: ExerciseVideoOpening = {
+  status: "opened",
+  mediaType: "video/mp4",
+  bytes: (async function* () {
+    yield new Uint8Array([1, 2, 3, 4]);
+  })(),
+  sizeBytes: 400,
+  served: { start: 100, end: 103 },
+};
+
+describe("OwnProgramController.loadOwnProgram", () => {
+  it("shows her published version with its plan and reading in her own language and level", async () => {
+    // arrange
+    const { ownProgramController } = createController({ reading: PUBLISHED });
+
+    // act
+    const view = await ownProgramController.loadOwnProgram(
+      pageArgs(CLIENT_SESSION),
+    );
+
+    // assert
+    expect(view).toEqual({
+      state: "published",
+      plan: {
+        versionNumber: 2,
+        publishedAt: "2026-12-04T12:00:00.000Z",
+        dayOne: "2026-12-04T12:00:00.000Z",
+        blocks: [
+          { id: "block-1", type: "foundation", weeks: 4, written: true },
+        ],
+        checkInWeekday: "fri",
+        now: NOW.toISOString(),
+      },
+      reading: {
+        content: CONTENT,
+        level: "beginner",
+        language: "ro",
+        libraryExercises: [SQUAT],
+      },
+    });
+  });
+
+  it("asks the read for the signed-in client's own subject, and for nobody else's", async () => {
+    // arrange
+    const { ownProgramController, readOwnProgram } = createController({
+      reading: PUBLISHED,
+    });
+
+    // act
+    await ownProgramController.loadOwnProgram(pageArgs(CLIENT_SESSION));
+
+    // assert
+    expect(readOwnProgram).toHaveBeenCalledExactlyOnceWith({
+      authSubjectId: "user_ana",
+    });
+  });
+
+  it("answers that nothing is published while her program awaits", async () => {
+    // arrange
+    const { ownProgramController } = createController({
+      reading: { status: "awaiting" },
+    });
+
+    // act
+    const view = await ownProgramController.loadOwnProgram(
+      pageArgs(CLIENT_SESSION),
+    );
+
+    // assert
+    expect(view).toEqual({ state: "awaiting" });
+  });
+
+  it.each([
+    ["a coach account", COACH_SESSION],
+    ["a signed-out visitor", ANONYMOUS_SESSION],
+  ])("refuses %s and reads nothing", async (_who, session) => {
+    // arrange
+    const { ownProgramController, readOwnProgram } = createController({
+      reading: PUBLISHED,
+    });
+
+    // act
+    const loading = ownProgramController.loadOwnProgram(pageArgs(session));
+
+    // assert
+    await expect(loading).rejects.toBeDefined();
+    expect(readOwnProgram).not.toHaveBeenCalled();
+  });
+});
+
+describe("OwnProgramController.loadOwnProgramState", () => {
+  it.each([
+    ["published", PUBLISHED],
+    ["awaiting", { status: "awaiting" } as const],
+  ])("answers only the state, %s", async (state, reading) => {
+    // arrange
+    const { ownProgramController } = createController({ reading });
+
+    // act
+    const answer = await ownProgramController.loadOwnProgramState(
+      pageArgs(CLIENT_SESSION),
+    );
+
+    // assert
+    expect(answer).toBe(state);
+  });
+
+  it("refuses a coach account", async () => {
+    // arrange
+    const { ownProgramController } = createController({ reading: PUBLISHED });
+
+    // act
+    const loading = ownProgramController.loadOwnProgramState(
+      pageArgs(COACH_SESSION),
+    );
+
+    // assert
+    await expect(loading).rejects.toBeDefined();
+  });
+});
+
+describe("OwnProgramController.openExerciseVideo", () => {
+  it("plays the video the use case opened for her subject, with the bytes asked for", async () => {
+    // arrange
+    const { ownProgramController, openOwnExerciseVideo } = createController({
+      opening: OPENED,
+    });
+
+    // act
+    const response = await ownProgramController.openExerciseVideo(
+      videoArgs(CLIENT_SESSION, "bytes=100-103"),
+      { exerciseId: EXERCISE_ID, videoId: VIDEO_ID },
+    );
+
+    // assert
+    expect(response.status).toBe(206);
+    expect(response.headers.get("Content-Type")).toBe("video/mp4");
+    expect(response.headers.get("Content-Range")).toBe("bytes 100-103/400");
+    expect(new Uint8Array(await response.arrayBuffer())).toEqual(
+      new Uint8Array([1, 2, 3, 4]),
+    );
+    expect(openOwnExerciseVideo).toHaveBeenCalledExactlyOnceWith({
+      authSubjectId: "user_ana",
+      exerciseId: EXERCISE_ID,
+      videoId: VIDEO_ID,
+      requested: { kind: "from", start: 100, end: 103 },
+    });
+  });
+
+  it("asks for the whole video when no range comes", async () => {
+    // arrange
+    const { ownProgramController, openOwnExerciseVideo } = createController({
+      opening: { ...OPENED, served: "whole" },
+    });
+
+    // act
+    const response = await ownProgramController.openExerciseVideo(
+      videoArgs(CLIENT_SESSION),
+      { exerciseId: EXERCISE_ID, videoId: VIDEO_ID },
+    );
+
+    // assert
+    expect(response.status).toBe(200);
+    expect(openOwnExerciseVideo).toHaveBeenCalledWith(
+      expect.objectContaining({ requested: null }),
+    );
+  });
+
+  it("answers 416 with the size when the range is past the end", async () => {
+    // arrange
+    const { ownProgramController } = createController({
+      opening: { status: "unsatisfiable", sizeBytes: 400 },
+    });
+
+    // act
+    const response = await ownProgramController.openExerciseVideo(
+      videoArgs(CLIENT_SESSION, "bytes=500-"),
+      { exerciseId: EXERCISE_ID, videoId: VIDEO_ID },
+    );
+
+    // assert
+    expect(response.status).toBe(416);
+    expect(response.headers.get("Content-Range")).toBe("bytes */400");
+  });
+
+  it("answers not found when the use case refuses, the same as for an unknown video", async () => {
+    // arrange
+    const { ownProgramController } = createController({
+      opening: { status: "not-found" },
+    });
+
+    // act
+    const response = await ownProgramController.openExerciseVideo(
+      videoArgs(CLIENT_SESSION),
+      { exerciseId: EXERCISE_ID, videoId: VIDEO_ID },
+    );
+
+    // assert
+    expect(response.status).toBe(404);
+    expect(await response.text()).toBe("Not Found");
+  });
+
+  it.each([
+    ["a signed-out visitor", ANONYMOUS_SESSION],
+    ["a coach account", COACH_SESSION],
+  ])(
+    "answers not found to %s without asking the use case",
+    async (_who, session) => {
+      // arrange
+      const { ownProgramController, openOwnExerciseVideo } = createController({
+        opening: OPENED,
+      });
+
+      // act
+      const response = await ownProgramController.openExerciseVideo(
+        videoArgs(session),
+        { exerciseId: EXERCISE_ID, videoId: VIDEO_ID },
+      );
+
+      // assert
+      expect(response.status).toBe(404);
+      expect(openOwnExerciseVideo).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    [
+      "an exercise id that is not an id",
+      { exerciseId: "abc", videoId: VIDEO_ID },
+    ],
+    ["a video id that is not an id", { exerciseId: EXERCISE_ID, videoId: "1" }],
+    ["no exercise id", { videoId: VIDEO_ID }],
+    ["no video id", { exerciseId: EXERCISE_ID }],
+  ])(
+    "answers not found for %s without asking the use case",
+    async (_case, address) => {
+      // arrange
+      const { ownProgramController, openOwnExerciseVideo } = createController({
+        opening: OPENED,
+      });
+
+      // act
+      const response = await ownProgramController.openExerciseVideo(
+        videoArgs(CLIENT_SESSION),
+        address,
+      );
+
+      // assert
+      expect(response.status).toBe(404);
+      expect(openOwnExerciseVideo).not.toHaveBeenCalled();
+    },
+  );
+});
+
+function createController(options: {
+  reading?: OwnProgramReading;
+  opening?: ExerciseVideoOpening;
+}) {
+  const readOwnProgram = vi
+    .fn()
+    .mockResolvedValue(options.reading ?? { status: "awaiting" });
+  const openOwnExerciseVideo = vi
+    .fn()
+    .mockResolvedValue(options.opening ?? { status: "not-found" });
+  const ownProgramController = new OwnProgramController({
+    readOwnProgramUseCase: {
+      execute: readOwnProgram,
+    } as unknown as ReadOwnProgramUseCase,
+    openOwnExerciseVideoUseCase: {
+      execute: openOwnExerciseVideo,
+    } as unknown as OpenOwnExerciseVideoUseCase,
+  });
+
+  return { ownProgramController, readOwnProgram, openOwnExerciseVideo };
+}
+
+function pageArgs(session: ResolvedSession) {
+  return createRequestArgs({
+    session,
+    request: new Request("https://evoa.fit/client/program"),
+  });
+}
+
+function videoArgs(session: ResolvedSession, range?: string) {
+  return createRequestArgs({
+    session,
+    request: new Request(
+      `https://evoa.fit/api/client/program/exercises/${EXERCISE_ID}/video/${VIDEO_ID}`,
+      { headers: range ? { Range: range } : {} },
+    ),
+  });
+}

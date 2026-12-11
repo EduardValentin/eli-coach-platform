@@ -8,7 +8,9 @@ import {
   ExerciseVideoCleanup,
   FindExerciseUseCase,
   ListExercisesUseCase,
+  ListLibraryExercisesByIdsUseCase,
   ListLibraryExercisesUseCase,
+  OpenAdmittedExerciseVideoUseCase,
   OpenExerciseVideoUseCase,
   RecordExerciseUsageUseCase,
   RestoreExerciseUseCase,
@@ -29,8 +31,10 @@ import { createExerciseVideoFormatDetectorAdapter } from "~/bounded-contexts/pro
 import { createExerciseVideoStoreAdapter } from "~/bounded-contexts/programs/exercise-library/adapters/outbound/persistence/create-exercise-video-store-adapter.server";
 import type { ExerciseVideosConfig } from "~/bounded-contexts/programs/exercise-library/config.server";
 import { ExerciseUsageFacadeAdapter } from "~/bounded-contexts/programs/exercise-library/adapters/inbound/facades/exercise-usage-facade-adapter.server";
+import { ExerciseVideosFacadeAdapter } from "~/bounded-contexts/programs/exercise-library/adapters/inbound/facades/exercise-videos-facade-adapter.server";
 import { LibraryExercisesFacadeAdapter } from "~/bounded-contexts/programs/exercise-library/adapters/inbound/facades/library-exercises-facade-adapter.server";
 import type { ExerciseUsageFacade } from "~/bounded-contexts/programs/exercise-library/public/exercise-usage-facade";
+import type { ExerciseVideosFacade } from "~/bounded-contexts/programs/exercise-library/public/exercise-videos-facade";
 import type { LibraryExercisesFacade } from "~/bounded-contexts/programs/exercise-library/public/library-exercises-facade";
 
 type ExerciseVideoFiles = {
@@ -42,6 +46,7 @@ type ExerciseLibraryFacadesComposition = {
   handles: {
     libraryExercisesFacade: LibraryExercisesFacade;
     exerciseUsageFacade: ExerciseUsageFacade;
+    exerciseVideosFacade: ExerciseVideosFacade;
   };
 };
 
@@ -111,6 +116,7 @@ export function composeExerciseLibraryFeature(
 
 export function composeExerciseLibraryFacades(handles: {
   database: DatabaseClient;
+  exerciseVideoStorePort: ExerciseVideoStorePort;
 }): ExerciseLibraryFacadesComposition {
   const postgresExerciseLibraryRepository =
     new PostgresExerciseLibraryRepository(handles.database);
@@ -122,11 +128,21 @@ export function composeExerciseLibraryFacades(handles: {
         listLibraryExercisesUseCase: new ListLibraryExercisesUseCase({
           exerciseLibraryPort: postgresExerciseLibraryRepository,
         }),
+        listLibraryExercisesByIdsUseCase: new ListLibraryExercisesByIdsUseCase({
+          exerciseLibraryPort: postgresExerciseLibraryRepository,
+        }),
         unitOfWork,
       }),
       exerciseUsageFacade: new ExerciseUsageFacadeAdapter({
         recordExerciseUsageUseCase: new RecordExerciseUsageUseCase({
           exerciseLibraryPort: postgresExerciseLibraryRepository,
+        }),
+        unitOfWork,
+      }),
+      exerciseVideosFacade: new ExerciseVideosFacadeAdapter({
+        openAdmittedExerciseVideoUseCase: new OpenAdmittedExerciseVideoUseCase({
+          exerciseLibraryPort: postgresExerciseLibraryRepository,
+          exerciseVideoStorePort: handles.exerciseVideoStorePort,
         }),
         unitOfWork,
       }),

@@ -112,6 +112,7 @@ const BellTrigger = forwardRef<
       ref={ref}
       type="button"
       aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}
+      data-parity="notification-bell-trigger"
       className={cn(
         'w-10 h-10 rounded-full flex items-center justify-center bg-neutral-100 hover:bg-neutral-200 transition-colors text-text-secondary relative',
         className,

@@ -71,6 +71,7 @@ function SelectedWeekViewer({ view, selection }: { view: ProgramView; selection:
       planVoice="client"
       versions={view.program.versions}
       versionStates="shown"
+      archivedMark="shown"
       versionAction={version => <a href={`/document/${version.number}`}>{`Download PDF, version ${version.number}`}</a>}
       unwrittenDescription={block => `${block.name} is not written.`}
     />
@@ -115,7 +116,7 @@ function renderViewer(view: ProgramView) {
 
 function ClientViewer({ view }: { view: ProgramView }) {
   const selection = useLocalWeekSelection();
-  return <ClientProgramView view={view} selection={selection} />;
+  return <ClientProgramView view={view} selection={selection} scope="full" />;
 }
 
 function renderClientView(version: ProgramVersion) {
@@ -876,7 +877,7 @@ describe('ClientProgramView with an archived exercise', () => {
     return SAMPLE_EXERCISES.map(exercise => (exerciseIds.includes(exercise.id) ? archivedItem(exercise, SESSION_DAY) : exercise));
   }
 
-  it('reads the name marked archived, lists an archived swap and opens each detail marked archived with no footer', async () => {
+  it('reads the name unmarked, lists an archived swap and opens each detail unmarked with no footer', async () => {
     // arrange
     const user = userEvent.setup();
     const row = currentBlockOf(viewAt(SESSION_DAY)).sessions[0].rows[0];
@@ -893,18 +894,18 @@ describe('ClientProgramView with an archived exercise', () => {
     // act
     await user.click(screen.getByRole('button', { name: `${row.substitutions.length} swaps for ${name}` }));
     const swaps = screen.getByRole('list', { name: `Swaps for ${name}` });
-    await user.click(within(swaps).getByRole('button', { name: new RegExp(`^${swapName}.*archived`) }));
+    await user.click(within(swaps).getByRole('button', { name: swapName }));
 
     // assert
     const swapDetail = screen.getByRole('dialog', { name: swapName });
-    expect(within(swapDetail).getByText('archived')).toBeInTheDocument();
+    expect(within(swapDetail).queryByText('archived')).not.toBeInTheDocument();
     expect(within(swapDetail).queryByRole('link')).not.toBeInTheDocument();
     await user.click(within(swapDetail).getByRole('button', { name: `Back to ${name}` }));
     const detail = screen.getByRole('dialog', { name });
-    expect(within(detail).getByRole('heading', { level: 2, name })).toHaveAccessibleDescription('archived');
-    expect(within(detail).queryByRole('link')).not.toBeInTheDocument();
+    expect(within(detail).getByRole('heading', { level: 2, name })).not.toHaveAttribute('aria-describedby');
+    expect(within(detail).queryByText('archived')).not.toBeInTheDocument();
     await user.keyboard('{Escape}');
-    expect(screen.getByRole('button', { name, description: /^archived/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name })).toHaveAccessibleDescription(/^cues/);
   });
 });
 

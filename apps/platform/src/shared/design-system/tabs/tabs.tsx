@@ -100,16 +100,34 @@ export const TabsList = React.forwardRef<
 
 TabsList.displayName = "TabsList";
 
+function isSelectingPress(event: React.MouseEvent<HTMLButtonElement>) {
+  return event.button === 0 && !event.ctrlKey && !event.currentTarget.disabled;
+}
+
+/**
+ * Radix focuses a pressed trigger from script on mousedown, which browsers draw
+ * as keyboard focus; focusing it first without the ring keeps a click ringless.
+ */
+function focusWithoutRing(event: React.MouseEvent<HTMLButtonElement>) {
+  if (isSelectingPress(event)) {
+    event.currentTarget.focus({ focusVisible: false } as FocusOptions);
+  }
+}
+
 export const TabsTrigger = React.forwardRef<
   HTMLButtonElement,
   React.ComponentPropsWithoutRef<typeof RadixTabs.Trigger>
->(({ className, ...props }, ref) => {
+>(({ className, onMouseDown, ...props }, ref) => {
   const variant = React.useContext(TabsVariantContext);
 
   return (
     <RadixTabs.Trigger
       ref={ref}
       className={cn(tabsTriggerClasses({ variant }), className)}
+      onMouseDown={(event) => {
+        onMouseDown?.(event);
+        if (!event.defaultPrevented) focusWithoutRing(event);
+      }}
       {...props}
     />
   );

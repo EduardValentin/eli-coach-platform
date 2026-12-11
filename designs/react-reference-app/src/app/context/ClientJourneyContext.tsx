@@ -51,6 +51,7 @@ import {
   seedRosterJourneys,
   type PrototypeCardOnFile,
   type PrototypeDaysSincePayment,
+  type PrototypeProgramReadyDay,
   type PrototypeLifeStage,
   type PrototypeMeasurementsDue,
   type PrototypeRefund,
@@ -109,6 +110,7 @@ export type DemoJourneyOptions = {
   paymentProblem: boolean;
   cardOnFile: PrototypeCardOnFile;
   daysSincePayment: PrototypeDaysSincePayment;
+  programReadyDay: PrototypeProgramReadyDay;
 };
 
 export type JourneySubmission = {
@@ -283,6 +285,7 @@ export function ClientJourneyProvider({ children }: { children: ReactNode }) {
     journeyPaymentProblem,
     journeyCardOnFile,
     journeyDaysSincePayment,
+    journeyProgramReadyDay,
     prototypeMode,
   } = appState;
 
@@ -318,6 +321,7 @@ export function ClientJourneyProvider({ children }: { children: ReactNode }) {
         paymentProblem: journeyPaymentProblem,
         cardOnFile: journeyCardOnFile,
         daysSincePayment: journeyDaysSincePayment,
+        programReadyDay: journeyProgramReadyDay,
         now: new Date(),
       }),
       [AWAITING_REVIEW_CALL_ID]: seedAwaitingReviewJourney(prototypeMode),
@@ -350,6 +354,7 @@ export function ClientJourneyProvider({ children }: { children: ReactNode }) {
           paymentProblem: options.paymentProblem,
           cardOnFile: options.cardOnFile,
           daysSincePayment: options.daysSincePayment,
+          programReadyDay: options.programReadyDay,
           now: new Date(),
         }),
       }));
@@ -373,6 +378,7 @@ export function ClientJourneyProvider({ children }: { children: ReactNode }) {
       paymentProblem: journeyPaymentProblem,
       cardOnFile: journeyCardOnFile,
       daysSincePayment: journeyDaysSincePayment,
+      programReadyDay: journeyProgramReadyDay,
     });
   }, [
     seedDemoJourney,
@@ -391,6 +397,7 @@ export function ClientJourneyProvider({ children }: { children: ReactNode }) {
     journeyPaymentProblem,
     journeyCardOnFile,
     journeyDaysSincePayment,
+    journeyProgramReadyDay,
     prototypeMode,
   ]);
 

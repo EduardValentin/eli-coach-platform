@@ -20,6 +20,7 @@ type ClientDashboardLoad = Awaited<ReturnType<typeof loader>>;
 const NOTHING_DUE: ClientDashboardLoad = {
   detailsRequest: null,
   dueLine: null,
+  programState: "awaiting",
   programStatus: null,
 };
 
@@ -205,6 +206,53 @@ describe("client dashboard", () => {
     // assert
     expect(
       screen.queryByRole("link", { name: /weigh-in|measurements/ }),
+    ).not.toBeInTheDocument();
+  });
+
+  it.each([
+    { standing: "approved", programStatus: { ...SUBMITTED, kind: "approved" } },
+    {
+      standing: "needing details",
+      programStatus: { ...SUBMITTED, kind: "needs-details" },
+    },
+    { standing: "unknown", programStatus: null },
+  ] as const)(
+    "leads her to her program instead of the status card once it is published, whatever her status: $standing",
+    async ({ programStatus }) => {
+      // arrange, act
+      renderDashboard(ANA, {
+        ...NOTHING_DUE,
+        programState: "published",
+        programStatus,
+      });
+      await screen.findByRole("heading", { level: 1 });
+
+      // assert
+      const card = screen.getByRole("region", { name: "Your program" });
+      expect(
+        within(card).getByText("Your program is ready"),
+      ).toBeInTheDocument();
+      expect(
+        within(card).getByRole("link", { name: "See my program" }),
+      ).toHaveAttribute("href", "/client/program");
+      expect(
+        screen.queryByRole("region", { name: "Your onboarding" }),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole("link", { name: "Answer now" }),
+      ).not.toBeInTheDocument();
+    },
+  );
+
+  it("shows no ready card while her program is still awaited", async () => {
+    // arrange, act
+    renderDashboard(ANA, { ...NOTHING_DUE, programStatus: SUBMITTED });
+    await screen.findByRole("heading", { level: 1 });
+
+    // assert
+    expect(screen.queryByText("Your program is ready")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "See my program" }),
     ).not.toBeInTheDocument();
   });
 });

@@ -7,6 +7,10 @@ import {
   type ClientProfileFeature,
 } from "~/bounded-contexts/clients/public/request-context";
 import {
+  trainingProgramsContext,
+  type TrainingProgramsFeature,
+} from "~/bounded-contexts/programs/public/request-context";
+import {
   subscriptionsContext,
   type SubscriptionsFeature,
 } from "~/bounded-contexts/sales/public/request-context";
@@ -26,6 +30,7 @@ describe("client dashboard loader", () => {
       clientMeasurements,
       controller,
       programStatus,
+      ownProgram,
     } = routeArguments();
     clientMeasurements.loadNudge.mockResolvedValue({ dueLine: "weigh-in" });
     controller.loadOpenRequest.mockResolvedValue({
@@ -39,8 +44,10 @@ describe("client dashboard loader", () => {
     expect(loaded).toEqual({
       detailsRequest: { note: "Which day suits you best now?" },
       dueLine: "weigh-in",
+      programState: "awaiting",
       programStatus,
     });
+    expect(ownProgram.loadOwnProgramState).toHaveBeenCalledWith(args);
     expect(subscription.loadProgramStatus).toHaveBeenCalledWith(args);
     expect(controller.loadOpenRequest).toHaveBeenCalledWith(args);
     expect(clientMeasurements.loadNudge).toHaveBeenCalledWith(args);
@@ -58,6 +65,7 @@ describe("client dashboard loader", () => {
     expect(loaded).toEqual({
       detailsRequest: null,
       dueLine: null,
+      programState: "awaiting",
       programStatus: null,
     });
   });
@@ -72,6 +80,9 @@ function routeArguments() {
   const subscription = {
     loadProgramStatus: vi.fn().mockResolvedValue(programStatus),
   };
+  const ownProgram = {
+    loadOwnProgramState: vi.fn().mockResolvedValue("awaiting"),
+  };
   const controller = {
     loadOpenRequest: vi.fn().mockResolvedValue(null),
   };
@@ -80,6 +91,9 @@ function routeArguments() {
   };
   const args = createRequestArgs({
     contexts: [
+      contextEntry(trainingProgramsContext, {
+        ownProgramController: ownProgram,
+      } as unknown as TrainingProgramsFeature),
       contextEntry(subscriptionsContext, {
         subscriptionController: subscription,
       } as unknown as SubscriptionsFeature),
@@ -93,5 +107,12 @@ function routeArguments() {
     request: new Request("https://evoa.fit/client"),
   });
 
-  return { args, subscription, clientMeasurements, controller, programStatus };
+  return {
+    args,
+    subscription,
+    clientMeasurements,
+    controller,
+    ownProgram,
+    programStatus,
+  };
 }

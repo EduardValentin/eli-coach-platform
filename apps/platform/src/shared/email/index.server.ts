@@ -46,3 +46,8 @@ export {
   reassuranceTextStyle,
   signoffStyle,
 } from "./email-letter-styles.server";
+export { LetterEmail, renderLetterEmailText } from "./letter-email.server";
+export type {
+  LetterEmailCopy,
+  LetterEmailViewModel,
+} from "./letter-email.server";

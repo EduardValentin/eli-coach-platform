@@ -128,8 +128,11 @@ describe("composeExerciseLibraryFeature with exercise videos", () => {
 describe("composeExerciseLibraryFacades", () => {
   it("lists the coach's library exercises from the exercises table inside a unit of work", async () => {
     // arrange
-    const database = createUnreachableDatabase();
-    const { handles } = composeExerciseLibraryFacades({ database });
+    const { database, exerciseVideoStorePort } = createHandles();
+    const { handles } = composeExerciseLibraryFacades({
+      database,
+      exerciseVideoStorePort,
+    });
 
     // act
     const listing = handles.libraryExercisesFacade.listLibraryExercises(
@@ -141,10 +144,31 @@ describe("composeExerciseLibraryFacades", () => {
     expect(database.transaction).toHaveBeenCalledOnce();
   });
 
+  it("lists exercises by id from the exercises table inside a unit of work", async () => {
+    // arrange
+    const { database, exerciseVideoStorePort } = createHandles();
+    const { handles } = composeExerciseLibraryFacades({
+      database,
+      exerciseVideoStorePort,
+    });
+
+    // act
+    const listing = handles.libraryExercisesFacade.listExercisesByIds([
+      EXERCISE_ID,
+    ]);
+
+    // assert
+    await expect(listing).rejects.toThrow("database down");
+    expect(database.transaction).toHaveBeenCalledOnce();
+  });
+
   it("reads the coach's exercises from the exercises table inside a unit of work before recording a version's usage", async () => {
     // arrange
-    const database = createUnreachableDatabase();
-    const { handles } = composeExerciseLibraryFacades({ database });
+    const { database, exerciseVideoStorePort } = createHandles();
+    const { handles } = composeExerciseLibraryFacades({
+      database,
+      exerciseVideoStorePort,
+    });
 
     // act
     const recording = handles.exerciseUsageFacade.recordVersionUsage({
@@ -157,6 +181,27 @@ describe("composeExerciseLibraryFacades", () => {
     // assert
     await expect(recording).rejects.toThrow("database down");
     expect(database.transaction).toHaveBeenCalledOnce();
+  });
+
+  it("reads the exercise from the exercises table inside a unit of work before opening its video in the store it is handed", async () => {
+    // arrange
+    const { database, exerciseVideoStorePort } = createHandles();
+    const { handles } = composeExerciseLibraryFacades({
+      database,
+      exerciseVideoStorePort,
+    });
+
+    // act
+    const opening = handles.exerciseVideosFacade.openVideo({
+      exerciseId: EXERCISE_ID,
+      videoId: VIDEO_ID,
+      requested: null,
+    });
+
+    // assert
+    await expect(opening).rejects.toThrow("database down");
+    expect(database.transaction).toHaveBeenCalledOnce();
+    expect(exerciseVideoStorePort.open).not.toHaveBeenCalled();
   });
 });
 

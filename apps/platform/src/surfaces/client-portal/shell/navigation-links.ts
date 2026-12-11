@@ -1,6 +1,7 @@
 import type { PortalNavigationLink } from "~/shared/design-system/layout";
 import {
   Activity,
+  Calendar,
   CalendarCheck,
   FolderOpen,
   Settings,
@@ -8,6 +9,7 @@ import {
 } from "lucide-react";
 
 import { CLIENT_PORTAL_PATH } from "~/bounded-contexts/access/public/paths";
+import { CLIENT_PROGRAM_PATH } from "~/bounded-contexts/programs/training-programs/public/paths";
 import { CLIENT_CHECK_INS_PATH } from "~/bounded-contexts/clients/check-ins/public/paths";
 import { CLIENT_PROFILE_PATH } from "~/bounded-contexts/clients/client-profile/public/paths";
 import { CLIENT_RESOURCES_PATH } from "~/bounded-contexts/clients/client-resources/public/paths";
@@ -17,6 +19,12 @@ const DASHBOARD_LINK: PortalNavigationLink = {
   href: CLIENT_PORTAL_PATH,
   label: "Dashboard",
   icon: Activity,
+};
+
+const PROGRAM_LINK: PortalNavigationLink = {
+  href: CLIENT_PROGRAM_PATH,
+  label: "Program",
+  icon: Calendar,
 };
 
 const CHECK_INS_LINK: PortalNavigationLink = {
@@ -55,6 +63,7 @@ export function clientNavigationOf(
   return {
     links: [
       DASHBOARD_LINK,
+      PROGRAM_LINK,
       checkIns,
       PROFILE_LINK,
       {
@@ -65,6 +74,6 @@ export function clientNavigationOf(
       },
       SETTINGS_LINK,
     ],
-    tabs: [DASHBOARD_LINK, checkIns, PROFILE_LINK],
+    tabs: [DASHBOARD_LINK, PROGRAM_LINK, checkIns, PROFILE_LINK],
   };
 }

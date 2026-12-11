@@ -138,6 +138,8 @@ function createUseCase() {
       }: ExerciseReference): Promise<Exercise | null> =>
         ownedBy(ownerAccountId).find(({ id }) => id === exerciseId) ?? null,
     ),
+    findById: vi.fn(),
+    listByIds: vi.fn(),
     add: vi.fn(),
     replace: vi.fn(async (): Promise<ExerciseReplacement> => "replaced"),
     remove: vi.fn(),

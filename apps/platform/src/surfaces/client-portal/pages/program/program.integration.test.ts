@@ -1,0 +1,513 @@
+import { readFile } from "node:fs/promises";
+
+import { LANDSCAPE_SAMPLE_VIDEO_PATH } from "~test-support/sample-videos";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+} from "vitest";
+
+import { ApiIntegrationTestSuite } from "~integration-test-config/api-integration-test-suite";
+import { ClientOnboardingJourney } from "~integration-test-config/client-onboarding-journey";
+import {
+  ExerciseLibraryJourney,
+  type ExerciseFields,
+  type UploadedVideo,
+} from "~integration-test-config/exercise-library-journey";
+import {
+  COACH_SESSION,
+  PlatformRig,
+  type AccountSession,
+} from "~integration-test-config/platform-rig";
+import {
+  textNodesOf,
+  visibleDocument,
+} from "~integration-test-config/rendered-page";
+import {
+  stripeSubscriptionObject,
+  SubscriptionLifecycleJourney,
+} from "~integration-test-config/subscription-lifecycle-journey";
+import {
+  ANA,
+  CALL_ENDED_INSTANT,
+  FIRST_PURCHASE,
+  SECOND_PURCHASE,
+  SubscriptionsJourney,
+  type Visitor,
+} from "~integration-test-config/subscriptions-journey";
+import {
+  exerciseRow,
+  planBlock,
+  SIGNED_OUT,
+  TrainingProgramsJourney,
+  type ProgramSetupRequest,
+} from "~integration-test-config/training-programs-journey";
+import { toUnixSeconds } from "~integration-test-config/wire-mock/expectations/stripe-api";
+
+const suite = new ApiIntegrationTestSuite();
+const rig = new PlatformRig(suite);
+const sales = new SubscriptionsJourney(rig);
+const onboarding = new ClientOnboardingJourney(rig, sales);
+const lifecycle = new SubscriptionLifecycleJourney(rig);
+const library = new ExerciseLibraryJourney(rig);
+const programs = new TrainingProgramsJourney(rig, onboarding);
+
+const ANA_CLIENT: AccountSession = {
+  sessionId: "sess_own_program_page_ana",
+  subjectId: "user_own_program_page_ana",
+};
+
+const MARIA_CLIENT: AccountSession = {
+  sessionId: "sess_own_program_page_maria",
+  subjectId: "user_own_program_page_maria",
+};
+
+const MARIA: Visitor = {
+  email: "maria.own-program-page@example.com",
+  firstName: "Maria",
+  gender: "female",
+  lastName: "Ionescu",
+};
+
+const REVIEW_OPENINGS_API = "/api/client-onboarding/review-openings";
+const DETAIL_REQUESTS_API = "/api/client-onboarding/detail-requests";
+
+const ONE_WEEK = 7 * 24 * 60 * 60 * 1000;
+
+const ON_ITS_WAY = "Your program is on its way";
+const WELCOME = "/client/welcome";
+const ENDED_PAGE = "/client/ended";
+
+const SETUP: ProgramSetupRequest = {
+  goal: "Lose fat",
+  level: "beginner",
+  trainingDays: 3,
+  sessionMinutes: 60,
+  language: "en",
+  dailySteps: 6000,
+  splitShape: "full-body",
+  equipment: ["Full gym", "Dumbbells"],
+};
+
+const BACK_SQUAT: ExerciseFields = {
+  name: "Back squat",
+  type: "resistance",
+  unit: "reps",
+  perSide: false,
+  primaryMuscles: ["Quadriceps", "Glutes"],
+  secondaryMuscles: ["Core"],
+  equipment: ["Barbell", "Squat rack"],
+  difficulty: "Intermediate",
+  pattern: "squat",
+  role: "main-compound",
+  tags: ["Strength"],
+  cues: "",
+};
+
+const LIBRARY_LUNGE: ExerciseFields = {
+  ...BACK_SQUAT,
+  name: "Library-only lunge",
+};
+
+const standings = [
+  {
+    standing: "sent to her coach",
+    line: "Eli has your answers and will start on them soon.",
+    arrange: () => programs.submittedClient(ANA_CLIENT),
+  },
+  {
+    standing: "in her coach's review",
+    line: "You'll see the next step here as soon as she has looked through your answers.",
+    arrange: clientInReview,
+  },
+  {
+    standing: "approved",
+    line: "Eli is putting your program together.",
+    arrange: () => programs.approvedClient(ANA_CLIENT),
+  },
+  {
+    standing: "asked for more details",
+    line: "Eli needs a few more details from you before she builds it. Your dashboard has what she asked.",
+    arrange: clientAskedForDetails,
+  },
+  {
+    standing: "still within her 14 days",
+    line: "Eli starts working on your program on 4 November, once your 14-day right of withdrawal has passed.",
+    arrange: clientWithinHerFourteenDays,
+  },
+] as const;
+
+let video: UploadedVideo;
+
+describe("her Program page", () => {
+  beforeAll(async () => {
+    process.env.BOOTSTRAP_COACH_AUTH_SUBJECT_ID = COACH_SESSION.subjectId;
+    video = {
+      name: "demo.mp4",
+      type: "video/mp4",
+      bytes: new Uint8Array(await readFile(LANDSCAPE_SAMPLE_VIDEO_PATH)),
+    };
+    await suite.start();
+  });
+
+  beforeEach(async () => {
+    await rig.switchWaitlistModeOff();
+    await rig.provisionCoach();
+    await library.clearVideoFiles();
+  });
+
+  afterEach(async () => {
+    rig.releaseClock();
+    await suite.reset();
+  });
+
+  afterAll(async () => {
+    await suite.stop();
+    delete process.env.BOOTSTRAP_COACH_AUTH_SUBJECT_ID;
+  });
+
+  describe("while nothing is published", () => {
+    it.each(standings)(
+      "gives a client with nothing published an awaiting page and her standing: $standing",
+      async ({ line, arrange }) => {
+        // arrange
+        await arrange();
+
+        // act
+        const response = await programs.openOwnProgram(ANA_CLIENT);
+
+        // assert
+        expect(response.status).toBe(200);
+        const page = textNodesOf(await visibleDocument(response)).map(decoded);
+        expect(page).toEqual(
+          expect.arrayContaining(["Program", ON_ITS_WAY, line]),
+        );
+      },
+    );
+
+    it("sends her to her dashboard only when Eli asked for details", async () => {
+      // arrange
+      await clientAskedForDetails();
+
+      // act
+      const asked = await visibleDocument(
+        await programs.openOwnProgram(ANA_CLIENT),
+      );
+
+      // assert
+      expect(textNodesOf(asked)).toContain("Go to your dashboard");
+      expect(asked).toContain('href="/client"');
+    });
+
+    it("serves nothing of a draft", async () => {
+      // arrange
+      const draftExercise = await library.createAccepted(COACH_SESSION, {
+        ...BACK_SQUAT,
+        name: "Draft-only squat",
+      });
+      const clientId = await programs.approvedClient(ANA_CLIENT);
+      await programs.start(clientId, SETUP);
+      await programs.saveOverStoredDraft(
+        clientId,
+        planWith("draft-block", draftExercise.id),
+      );
+
+      // act
+      const response = await programs.openOwnProgram(ANA_CLIENT);
+
+      // assert
+      expect(response.status).toBe(200);
+      const body = await response.text();
+      expect(body).toContain(ON_ITS_WAY);
+      expect(body).not.toContain("draft-block");
+      expect(body).not.toContain(draftExercise.id);
+      expect(body).not.toContain("Draft-only squat");
+    });
+  });
+
+  describe("once a version is published", () => {
+    it("serves her published version, in the week of the server's clock", async () => {
+      // arrange
+      const squat = await library.createAccepted(COACH_SESSION, BACK_SQUAT);
+      await publishedClient(ANA_CLIENT, planWith("block", squat.id));
+
+      // act
+      const response = await programs.openOwnProgram(ANA_CLIENT);
+
+      // assert
+      expect(response.status).toBe(200);
+      const document = await visibleDocument(response);
+      const page = textNodesOf(document);
+      expect(page).toEqual(
+        expect.arrayContaining(["Program", "Week 2 of 11", "Plan"]),
+      );
+      expect(page).not.toContain(ON_ITS_WAY);
+      expect(document).not.toContain('data-parity="go-to-dashboard"');
+    });
+
+    it("serves only the exercises her version uses", async () => {
+      // arrange
+      const used = await library.createAccepted(COACH_SESSION, BACK_SQUAT);
+      const unused = await library.createAccepted(COACH_SESSION, LIBRARY_LUNGE);
+      await publishedClient(ANA_CLIENT, planWith("block", used.id));
+
+      // act
+      const response = await programs.openOwnProgram(ANA_CLIENT);
+
+      // assert
+      const body = await response.text();
+      expect(body).toContain(used.id);
+      expect(body).toContain("Back squat");
+      expect(body).not.toContain(unused.id);
+      expect(body).not.toContain("Library-only lunge");
+    });
+
+    it("hides which exercises are archived, while the coach's page still marks it", async () => {
+      // arrange
+      const squat = await library.createAccepted(COACH_SESSION, BACK_SQUAT);
+      const clientId = await publishedClient(
+        ANA_CLIENT,
+        planWith("block", squat.id),
+      );
+      await library.archive(COACH_SESSION, squat.id);
+
+      // act
+      const hers = await visibleDocument(
+        await programs.openOwnProgram(ANA_CLIENT, "?week=1&day=tue"),
+      );
+      const coachs = await visibleDocument(
+        await rig.requestAs(
+          COACH_SESSION,
+          `/coach/clients/${clientId}/program?week=1&day=tue`,
+        ),
+      );
+
+      // assert
+      expect(textNodesOf(hers).join(" ")).toContain("Back squat");
+      expect(hers).not.toContain("archived");
+      expect(textNodesOf(coachs).join(" ")).toContain("Back squat archived");
+    });
+
+    it("gives each exercise her own video address", async () => {
+      // arrange
+      const squat = await exerciseWithVideo(BACK_SQUAT);
+      await publishedClient(ANA_CLIENT, planWith("block", squat.exerciseId));
+
+      // act
+      const response = await programs.openOwnProgram(ANA_CLIENT);
+
+      // assert
+      const body = await response.text();
+      expect(body).toContain(
+        `/api/client/program/exercises/${squat.exerciseId}/video/${squat.videoId}`,
+      );
+      expect(body).not.toContain(`/api/exercises/${squat.exerciseId}`);
+    });
+
+    it("shows two clients each her own program", async () => {
+      // arrange
+      const squat = await library.createAccepted(COACH_SESSION, BACK_SQUAT);
+      const press = await library.createAccepted(COACH_SESSION, {
+        ...BACK_SQUAT,
+        name: "Maria's press",
+      });
+      await publishedClient(ANA_CLIENT, planWith("anas-block", squat.id));
+      await publishedClient(MARIA_CLIENT, planWith("marias-block", press.id), {
+        visitor: MARIA,
+        purchase: SECOND_PURCHASE,
+      });
+
+      // act
+      const anas = await (await programs.openOwnProgram(ANA_CLIENT)).text();
+      const marias = await (await programs.openOwnProgram(MARIA_CLIENT)).text();
+
+      // assert
+      expect(anas).toContain("anas-block");
+      expect(anas).not.toContain("marias-block");
+      expect(anas).not.toContain("Maria&#x27;s press");
+      expect(marias).toContain("marias-block");
+      expect(marias).not.toContain("anas-block");
+    });
+  });
+
+  describe("access", () => {
+    it("sends a signed-out visitor to sign in", async () => {
+      // act
+      const response = await programs.openOwnProgram(SIGNED_OUT);
+
+      // assert
+      expect(response.status).toBe(302);
+      expect(response.headers.get("location")).toContain("/sign-in");
+    });
+
+    it("refuses a coach account", async () => {
+      // act
+      const response = await programs.openOwnProgram(COACH_SESSION);
+
+      // assert
+      expect(response.status).toBe(403);
+    });
+
+    it("leads a client whose coaching has ended to the ended page", async () => {
+      // arrange
+      const squat = await library.createAccepted(COACH_SESSION, BACK_SQUAT);
+      await publishedClient(ANA_CLIENT, planWith("block", squat.id));
+      await endHerCoaching();
+
+      // act
+      const response = await programs.openOwnProgram(ANA_CLIENT);
+
+      // assert
+      expect(response.status).toBe(302);
+      expect(response.headers.get("location")).toBe(ENDED_PAGE);
+    });
+
+    it("leads a client who has not sent her onboarding to it", async () => {
+      // arrange
+      await onboarding.admit(ANA, ANA_CLIENT);
+
+      // act
+      const response = await programs.openOwnProgram(ANA_CLIENT);
+
+      // assert
+      expect(response.status).toBe(302);
+      expect(response.headers.get("location")).toBe(WELCOME);
+    });
+  });
+});
+
+function decoded(text: string): string {
+  return text.replaceAll("&#x27;", "'");
+}
+
+function planWith(blockId: string, exerciseId: string) {
+  const planned = (id: string, type: string, weeks: number) =>
+    planBlock({
+      id,
+      type,
+      weeks,
+      rows: [exerciseRow(`${id}-row`, exerciseId, { slot: "A" })],
+      days: { tue: { kind: "session", sessionId: `${id}-a` } },
+    });
+
+  return {
+    header: { title: "", focus: "", personalNote: "" },
+    plan: {
+      blocks: [
+        planned(blockId, "foundation", 4),
+        planned(`${blockId}-2`, "hypertrophy", 6),
+        planned(`${blockId}-3`, "deload", 1),
+      ],
+    },
+    nutritionNotes: "",
+    lifestyleNotes: "",
+  };
+}
+
+async function publishedClient(
+  session: AccountSession,
+  content: unknown,
+  admission?: Parameters<TrainingProgramsJourney["publishedReadingClient"]>[2],
+): Promise<string> {
+  const clientId = await programs.publishedReadingClient(
+    session,
+    content,
+    admission,
+  );
+  const [version] = await programs.publicationRowsOf(clientId);
+
+  if (!version?.dayOne) {
+    throw new Error("Her published program has no first day.");
+  }
+
+  await rig.holdClock(new Date(version.dayOne.getTime() + ONE_WEEK));
+
+  return clientId;
+}
+
+async function exerciseWithVideo(
+  fields: ExerciseFields,
+): Promise<{ exerciseId: string; videoId: string }> {
+  const created = await library.createWithVideo(
+    COACH_SESSION,
+    { ...fields, video: "attach" },
+    video,
+  );
+
+  if (created.status !== 200) {
+    throw new Error(`Creating ${fields.name} answered ${created.status}.`);
+  }
+
+  const [row] = (await library.exerciseRows()).filter(
+    ({ name }) => name === fields.name,
+  );
+  const { videoId } = await library.videoColumnsOf(row?.id ?? "");
+
+  if (!row || !videoId) {
+    throw new Error(`${fields.name} stored no video.`);
+  }
+
+  return { exerciseId: row.id, videoId };
+}
+
+async function clientInReview(): Promise<string> {
+  const clientId = await programs.submittedClient(ANA_CLIENT);
+  const opened = await coachPosts(REVIEW_OPENINGS_API, { clientId });
+
+  if (opened.status !== 200) {
+    throw new Error(`Opening her review answered ${opened.status}.`);
+  }
+
+  return clientId;
+}
+
+async function clientAskedForDetails(): Promise<string> {
+  const clientId = await clientInReview();
+  const asked = await coachPosts(DETAIL_REQUESTS_API, {
+    clientId,
+    questions: [{ formId: "goal-availability", fieldId: "weight" }],
+    note: "Your weight looks off.",
+  });
+
+  if (asked.status !== 200) {
+    throw new Error(`Asking for details answered ${asked.status}.`);
+  }
+
+  return clientId;
+}
+
+async function clientWithinHerFourteenDays(): Promise<string> {
+  await rig.holdClock(CALL_ENDED_INSTANT);
+
+  return programs.submittedClient(ANA_CLIENT, undefined, {
+    visitor: ANA,
+    purchase: { ...FIRST_PURCHASE, startChoice: "waiting" },
+  });
+}
+
+function coachPosts(path: string, body: unknown): Promise<Response> {
+  return rig.requestAs(COACH_SESSION, path, {
+    body: JSON.stringify(body),
+    headers: { "content-type": "application/json" },
+    method: "POST",
+  });
+}
+
+async function endHerCoaching(): Promise<void> {
+  const response = await lifecycle.deliverEvent({
+    id: "evt_own_program_page_coaching_ended",
+    type: "customer.subscription.deleted",
+    object: stripeSubscriptionObject({
+      status: "canceled",
+      ended_at: toUnixSeconds(rig.now()),
+    }),
+  });
+
+  if (response.status !== 200) {
+    throw new Error(`Ending her coaching answered ${response.status}.`);
+  }
+}

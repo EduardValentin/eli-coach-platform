@@ -71,6 +71,7 @@ export {
   type FindExerciseResult,
 } from "./find-exercise-use-case";
 export { InvalidStoredExerciseError } from "./invalid-stored-exercise-error";
+export { ListLibraryExercisesByIdsUseCase } from "./list-library-exercises-by-ids-use-case";
 export {
   ListLibraryExercisesUseCase,
   type LibraryExerciseEntry,
@@ -79,6 +80,7 @@ export {
   ListExercisesUseCase,
   type ExerciseListingEntry,
 } from "./list-exercises-use-case";
+export { OpenAdmittedExerciseVideoUseCase } from "./open-admitted-exercise-video-use-case";
 export {
   OpenExerciseVideoUseCase,
   type OpenExerciseVideoResult,

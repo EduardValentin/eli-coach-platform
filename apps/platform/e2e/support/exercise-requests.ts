@@ -88,6 +88,19 @@ export class ExerciseRequests {
     );
   }
 
+  async createWithVideoAccepted(
+    fields: ExerciseFields,
+    video: SampleVideo,
+  ): Promise<void> {
+    const answer = await this.createWithVideo(fields, video);
+
+    if (answer.status !== SAVED) {
+      throw new Error(
+        `Creating ${fields.name} with a video answered ${answer.status}: ${JSON.stringify(answer.body)}.`,
+      );
+    }
+  }
+
   async createWithVideoUnder(
     mediaType: string,
     { fields, video }: { fields: ExerciseFields; video: SampleVideo },

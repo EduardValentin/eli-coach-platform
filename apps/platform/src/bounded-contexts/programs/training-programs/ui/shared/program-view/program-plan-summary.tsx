@@ -17,8 +17,12 @@ import type { PlacedTexts } from "./program-text-placement";
 import type { TemplateParagraph } from "./program-text";
 import { TemplateBody } from "./text-parts";
 
-const FOCUS_LABEL = "Focus";
-const NOTE_LABEL = "Personal note";
+export type PlanVoice = "coach" | "client";
+
+const LEAD_LABELS: Record<PlanVoice, { focus: string; note: string }> = {
+  coach: { focus: "Focus", note: "Personal note" },
+  client: { focus: "Your focus", note: "A note from your coach" },
+};
 
 type LeadSize = "lg" | "base";
 
@@ -95,6 +99,7 @@ type ProgramPlanSummaryProps = {
   plan: ProgramPlanView;
   calendar: PlanCalendar;
   today: CalendarDay;
+  voice: PlanVoice;
   lead?: PlacedTexts["plan"];
   reading?: ReactNode;
   shownWeek?: number;
@@ -105,6 +110,7 @@ export function ProgramPlanSummary({
   plan,
   calendar,
   today,
+  voice,
   lead,
   reading,
   shownWeek,
@@ -127,12 +133,12 @@ export function ProgramPlanSummary({
           {shownLead && (
             <dl className="grid gap-4" data-parity="plan-lead">
               <LeadText
-                label={FOCUS_LABEL}
+                label={LEAD_LABELS[voice].focus}
                 paragraphs={shownLead.focus}
                 size="lg"
               />
               <LeadText
-                label={NOTE_LABEL}
+                label={LEAD_LABELS[voice].note}
                 paragraphs={shownLead.note}
                 size="base"
               />

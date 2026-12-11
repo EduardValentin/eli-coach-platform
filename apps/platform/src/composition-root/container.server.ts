@@ -163,15 +163,20 @@ export function createPlatformContainer(options: {
     waitlist: environment,
   });
   const programs = composePrograms({
+    appBasePath: environment.APP_BASE_PATH,
     checkInWeekdayFacade: clients.facades.checkInWeekdayFacade,
+    clientBellFacade: clients.facades.clientBellFacade,
     clientCoachingFacade: clients.facades.clientCoachingFacade,
     clientLookupFacade: clients.facades.clientLookupFacade,
     clockPort: systemClockAdapter,
     coachingEndedFacade: sales.facades.coachingEndedFacade,
+    contactEmail: environment.PRODUCT_EMAIL_REPLY_TO,
     database: database.client,
     exerciseVideosConfig: environment,
     loggerPort: consoleLoggerAdapter,
+    productEmailPort,
     programWorkStartFacade: sales.facades.programWorkStartFacade,
+    publicAppUrl: environment.PUBLIC_APP_URL,
     recipePhotosConfig: environment,
   });
   const platform = composePlatformFeature({

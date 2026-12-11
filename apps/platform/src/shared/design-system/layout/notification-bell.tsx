@@ -156,6 +156,7 @@ const BellTrigger = forwardRef<HTMLButtonElement, BellTriggerProps>(
         }
         className={cn("relative", className)}
         data-parity-root="NotificationBell"
+        data-parity="notification-bell-trigger"
         ref={ref}
         variant="filled"
         {...buttonProps}

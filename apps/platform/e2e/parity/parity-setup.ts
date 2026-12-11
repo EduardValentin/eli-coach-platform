@@ -21,7 +21,7 @@ import type pg from "pg";
 import { AccountPortal } from "../support/account-portal";
 import { clerkActivityOf } from "../support/clerk-cookie-writes";
 import type { ApiAnswer } from "../support/api-answers";
-import { deleteAccount } from "../support/account-records";
+import { deleteAccount, insertAccount } from "../support/account-records";
 import { createdEmailRegistry } from "../support/clerk-users";
 import { createE2eDatabasePool } from "../support/database";
 import { loadE2eEnvironment, requireEnv, requireRealEnv } from "../support/env";
@@ -37,9 +37,13 @@ import {
   type SampleVideo,
 } from "../support/exercise-video-files";
 import { ProgramSetupPage } from "../support/program-setup-page";
+import { daysBefore, type StartChoice } from "../support/paid-clients";
 import { platformDirectory } from "../support/repo-paths";
 import { cleanUpRun } from "../support/run-cleanup";
-import { insertReviewedClientRecords } from "../support/submitted-clients";
+import {
+  insertReviewedClientRecords,
+  type ReviewState,
+} from "../support/submitted-clients";
 import {
   CheckoutFixtures,
   NO_CHECKOUT_FIXTURES,
@@ -74,7 +78,10 @@ type PrototypeSeed = {
   language: string;
 };
 
-type SetupRecord = { storageState: string } & CheckoutFixtureRecord;
+type SetupRecord = {
+  storageState: string;
+  clientAuthSubjectId: string | null;
+} & CheckoutFixtureRecord;
 
 type SetupRun = ParityRun<SetupRecord>;
 
@@ -88,6 +95,10 @@ type SeededClients = CheckoutParams & {
 };
 
 type ParityUrls = { real: string; prototype: string };
+
+type ClientStanding = { state: ReviewState; start: StartChoice; paidAt: Date };
+
+type DemoClientIdentity = { authSubjectId: string; email: string };
 
 const SETUP_FOLDER = "parity-setup";
 const RUN_FILE = "run.json";
@@ -141,6 +152,28 @@ const WARNINGS_DRAFT_BLOCK_ID_PREFIX = "00000000-0000-4000-8000-";
 // archives these exercises once the reading draft is published.
 const ARCHIVED_AFTER_PUBLISHING = "PARITY_ARCHIVED_EXERCISES";
 
+// The client rows are captured in runs of their own, signed in as a client:
+// the reading client, or a client in one standing with nothing published.
+const CLIENT_SESSION = "PARITY_CLIENT";
+const READING_CLIENT = "reading";
+// The prototype seeds a client on the waiting path, before her program is
+// ready, as paid five days ago (`seededPaidAt` in clientJourneySamples.ts).
+const PROTOTYPE_WAITING_PAID_DAYS_AGO = 5;
+const AWAITING_STANDINGS = {
+  "awaiting-submitted": { state: "awaiting-review", start: "immediate" },
+  "awaiting-in-review": { state: "in-review", start: "immediate" },
+  "awaiting-approved": { state: "approved", start: "immediate" },
+  "awaiting-needs-details": { state: "needs-details", start: "immediate" },
+  "awaiting-waiting": { state: "in-review", start: "waiting" },
+} as const satisfies Record<string, { state: ReviewState; start: StartChoice }>;
+
+type AwaitingClient = keyof typeof AWAITING_STANDINGS;
+
+type ParityClient = typeof READING_CLIENT | AwaitingClient;
+
+const COACH_HOME = "/coach";
+const CLIENT_HOME = "/client";
+
 const SIGN_IN_TIMEOUT_MS = 90_000;
 const PAGE_TIMEOUT_MS = 60_000;
 const SAVED = 200;
@@ -151,6 +184,29 @@ function exercisesArchivedAfterPublishing(): string[] {
     .split(",")
     .map((name) => name.trim())
     .filter(Boolean);
+}
+
+function isAwaitingClient(value: string): value is AwaitingClient {
+  return Object.hasOwn(AWAITING_STANDINGS, value);
+}
+
+function parityClientOf(value: string | undefined): ParityClient | null {
+  if (!value) return null;
+  if (value === READING_CLIENT || isAwaitingClient(value)) return value;
+
+  throw new ParityFailure(
+    `${CLIENT_SESSION} is "${value}"; use ${[READING_CLIENT, ...Object.keys(AWAITING_STANDINGS)].join(", ")} or leave it unset.`,
+  );
+}
+
+function standingOf(client: AwaitingClient, now: Date): ClientStanding {
+  const { state, start } = AWAITING_STANDINGS[client];
+  const paidAt =
+    start === "waiting"
+      ? daysBefore(now, PROTOTYPE_WAITING_PAID_DAYS_AGO)
+      : now;
+
+  return { state, start, paidAt };
 }
 
 function prototypeDateOfBirth(): string {
@@ -199,7 +255,7 @@ async function removeCoachLibrary(
 }
 
 async function tearDown(run: SetupRun, pool: pg.Pool): Promise<void> {
-  const { runId, coachAuthSubjectId } = run.record;
+  const { runId, coachAuthSubjectId, clientAuthSubjectId } = run.record;
 
   await removeCheckoutFixtures({
     record: run.record,
@@ -211,6 +267,12 @@ async function tearDown(run: SetupRun, pool: pg.Pool): Promise<void> {
     runId,
     script.logPrefix,
   );
+
+  if (clientAuthSubjectId) {
+    script.log(
+      `Client account rows: removed ${await deleteAccount(pool, clientAuthSubjectId)}`,
+    );
+  }
 
   if (coachAuthSubjectId) {
     await removeCoachLibrary(pool, coachAuthSubjectId);
@@ -233,6 +295,7 @@ function beginRun(outDirectory: string): SetupRun {
 
   return script.createRun(resolve(folder, RUN_FILE), () => ({
     storageState: resolve(folder, STORAGE_STATE_FILE),
+    clientAuthSubjectId: null,
     ...NO_CHECKOUT_FIXTURES,
   }));
 }
@@ -250,6 +313,37 @@ function runFromStartOutput(startOutput: string): SetupRun {
   return script.readRun<SetupRecord>(resolve(dirname(storageState), RUN_FILE));
 }
 
+async function signedInPage(
+  browser: Browser,
+  { baseURL, email, home }: { baseURL: string; email: string; home: string },
+): Promise<Page> {
+  const context = await browser.newContext({ baseURL });
+  context.setDefaultTimeout(PAGE_TIMEOUT_MS);
+  const page = await context.newPage();
+  const portal = new AccountPortal(page, {
+    activity: clerkActivityOf(page),
+    reportTimedOutHold: (message) => script.log(message),
+  });
+
+  await setupClerkTestingToken({ page });
+  await page.goto(home);
+  await portal.signInWithEmail(email);
+  await portal.completeEmailOtp();
+  await page.waitForURL((url) => url.pathname === home, {
+    timeout: SIGN_IN_TIMEOUT_MS,
+  });
+
+  return page;
+}
+
+async function saveSignedInState(
+  page: Page,
+  { home, path }: { home: string; path: string },
+): Promise<void> {
+  await page.goto(home);
+  await page.context().storageState({ path });
+}
+
 class CoachSession {
   private constructor(
     private readonly context: BrowserContext,
@@ -260,21 +354,13 @@ class CoachSession {
     browser: Browser,
     { baseURL, email }: { baseURL: string; email: string },
   ): Promise<CoachSession> {
-    const context = await browser.newContext({ baseURL });
-    context.setDefaultTimeout(PAGE_TIMEOUT_MS);
-    const page = await context.newPage();
-    const portal = new AccountPortal(page, {
-      activity: clerkActivityOf(page),
-      reportTimedOutHold: (message) => script.log(message),
+    const page = await signedInPage(browser, {
+      baseURL,
+      email,
+      home: COACH_HOME,
     });
 
-    await setupClerkTestingToken({ page });
-    await page.goto("/coach");
-    await portal.signInWithEmail(email);
-    await portal.completeEmailOtp();
-    await page.waitForURL(/\/coach$/, { timeout: SIGN_IN_TIMEOUT_MS });
-
-    return new CoachSession(context, page);
+    return new CoachSession(page.context(), page);
   }
 
   get requests(): APIRequestContext {
@@ -308,8 +394,7 @@ class CoachSession {
   }
 
   async saveStorageState(path: string): Promise<void> {
-    await this.page.goto("/coach");
-    await this.context.storageState({ path });
+    await saveSignedInState(this.page, { home: COACH_HOME, path });
   }
 }
 
@@ -549,31 +634,59 @@ class ParityClients {
   constructor(
     private readonly run: SetupRun,
     private readonly pool: pg.Pool,
+    private readonly clerk: ClerkClient,
   ) {}
 
-  async provisionWithProgram(session: CoachSession): Promise<string> {
-    const clientId = await this.provisionApprovedDemoClient();
+  identityWithoutSignIn(): DemoClientIdentity {
+    return {
+      authSubjectId: `user_e2e_${randomUUID()}`,
+      email: this.run.mintEmail(),
+    };
+  }
+
+  async createSignInClientIdentity(): Promise<DemoClientIdentity> {
+    const email = this.run.mintEmail();
+    const user = await this.clerk.users.createUser({ emailAddress: [email] });
+
+    this.run.update({ clientAuthSubjectId: user.id });
+    await insertAccount(this.pool, user.id, "CLIENT");
+
+    return { authSubjectId: user.id, email };
+  }
+
+  async provisionWithProgram(
+    session: CoachSession,
+    identity: DemoClientIdentity = this.identityWithoutSignIn(),
+  ): Promise<string> {
+    const clientId = await this.provisionDemoClient(identity, {
+      state: "approved",
+      start: "immediate",
+      paidAt: new Date(),
+    });
     await session.createProgramFromPrefilledSetup(clientId);
 
     return clientId;
   }
 
-  private async provisionApprovedDemoClient(): Promise<string> {
+  async provisionDemoClient(
+    { authSubjectId, email }: DemoClientIdentity,
+    { state, start, paidAt }: ClientStanding,
+  ): Promise<string> {
     const client = await insertReviewedClientRecords(
       this.pool,
       {
         identity: {
-          authSubjectId: `user_e2e_${randomUUID()}`,
-          email: this.run.mintEmail(),
+          authSubjectId,
+          email,
           firstName: "Jane",
           lastName: "Doe",
           gender: "female",
           dateOfBirth: prototypeDateOfBirth(),
         },
-        start: "immediate",
-        now: new Date(),
+        start,
+        now: paidAt,
       },
-      "approved",
+      state,
     );
 
     return client.clientId;
@@ -655,10 +768,26 @@ class SeededProgram {
   }
 }
 
+async function signInAsClient(
+  run: SetupRun,
+  options: { browser: Browser; baseURL: string; email: string },
+): Promise<void> {
+  const page = await signedInPage(options.browser, {
+    baseURL: options.baseURL,
+    email: options.email,
+    home: CLIENT_HOME,
+  });
+
+  await saveSignedInState(page, {
+    home: CLIENT_HOME,
+    path: run.record.storageState,
+  });
+}
+
 async function seed(
   run: SetupRun,
-  urls: ParityUrls,
   pool: pg.Pool,
+  { urls, viewer }: { urls: ParityUrls; viewer: ParityClient | null },
 ): Promise<SeededClients> {
   const clerk = createClerkClient({
     secretKey: requireEnv("CLERK_SECRET_KEY"),
@@ -690,7 +819,7 @@ async function seed(
       email: coach.email,
     });
     script.log("signed in as the coach");
-    const clients = new ParityClients(run, pool);
+    const clients = new ParityClients(run, pool, clerk);
     // Created while the library is empty, so each of its cardio sessions holds
     // a steady segment naming no exercise.
     const noCardioClientId = await clients.provisionWithProgram(session);
@@ -704,7 +833,14 @@ async function seed(
     });
     script.log("created the sample exercise library");
     const builderClientId = await clients.provisionWithProgram(session);
-    const readingClientId = await clients.provisionWithProgram(session);
+    const readingIdentity =
+      viewer === READING_CLIENT
+        ? await clients.createSignInClientIdentity()
+        : clients.identityWithoutSignIn();
+    const readingClientId = await clients.provisionWithProgram(
+      session,
+      readingIdentity,
+    );
     const intervalsClientId = await clients.provisionWithProgram(session);
     const warningsClientId = await clients.provisionWithProgram(session);
     const endedCoachingClientId = await clients.provisionWithProgram(session);
@@ -745,7 +881,14 @@ async function seed(
       realUrl: urls.real,
       log: (message) => script.log(message),
     }).mint();
-    await session.saveStorageState(run.record.storageState);
+    await saveViewerSession(run, {
+      browser,
+      baseURL: urls.real,
+      viewer,
+      session,
+      clients,
+      readingEmail: readingIdentity.email,
+    });
 
     return {
       ...checkout,
@@ -761,8 +904,52 @@ async function seed(
   }
 }
 
+async function saveViewerSession(
+  run: SetupRun,
+  {
+    browser,
+    baseURL,
+    viewer,
+    session,
+    clients,
+    readingEmail,
+  }: {
+    browser: Browser;
+    baseURL: string;
+    viewer: ParityClient | null;
+    session: CoachSession;
+    clients: ParityClients;
+    readingEmail: string;
+  },
+): Promise<void> {
+  if (viewer === null) {
+    await session.saveStorageState(run.record.storageState);
+
+    return;
+  }
+
+  const email =
+    viewer === READING_CLIENT
+      ? readingEmail
+      : await provisionAwaitingClient(clients, viewer);
+  await signInAsClient(run, { browser, baseURL, email });
+  script.log(`signed in as the ${viewer} client`);
+}
+
+async function provisionAwaitingClient(
+  clients: ParityClients,
+  client: AwaitingClient,
+): Promise<string> {
+  const identity = await clients.createSignInClientIdentity();
+  await clients.provisionDemoClient(identity, standingOf(client, new Date()));
+  script.log(`created the ${client} client, with nothing published`);
+
+  return identity.email;
+}
+
 async function start(): Promise<void> {
   loadE2eEnvironment();
+  const viewer = parityClientOf(process.env[CLIENT_SESSION]);
   requireRealEnv("CLERK_PUBLISHABLE_KEY");
   requireRealEnv("CLERK_SECRET_KEY");
   const urls = {
@@ -774,7 +961,7 @@ async function start(): Promise<void> {
 
   try {
     await clerkSetup();
-    const params = await seed(run, urls, pool);
+    const params = await seed(run, pool, { urls, viewer });
     process.stdout.write(
       `${JSON.stringify({ real: { storageState: run.record.storageState }, params, teardown: true })}\n`,
     );
