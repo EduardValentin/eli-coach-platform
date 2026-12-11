@@ -1,6 +1,6 @@
 import { useId } from 'react';
-import { motion } from 'motion/react';
-import { NutritionPlate } from './NutritionPlate';
+import { motion, useReducedMotion } from 'motion/react';
+import { NutritionDayPhone } from './NutritionDayPhone';
 import { PublicList, PublicListHeading } from './PublicList';
 
 const WHAT_YOU_GET = [
@@ -28,6 +28,7 @@ const WHAT_YOU_GET = [
 
 export function Nutrition() {
   const headingId = useId();
+  const prefersReducedMotion = useReducedMotion();
 
   return (
     <section
@@ -36,8 +37,9 @@ export function Nutrition() {
       className="@container bg-surface-page pt-16 pb-12 lg:pt-20 lg:pb-16"
     >
       <motion.div
-        initial={{ opacity: 0, y: 24 }}
-        whileInView={{ opacity: 1, y: 0 }}
+        initial={prefersReducedMotion ? false : { opacity: 0, y: 24 }}
+        animate={prefersReducedMotion ? { opacity: 1, y: 0 } : undefined}
+        whileInView={prefersReducedMotion ? undefined : { opacity: 1, y: 0 }}
         viewport={{ once: true, margin: '-80px' }}
         transition={{ duration: 0.6, ease: [0.25, 0.1, 0.25, 1] }}
         className="max-w-[1440px] mx-auto px-6 lg:px-24 grid lg:@min-[62rem]:grid-cols-12 lg:@min-[62rem]:gap-x-16 lg:@min-[62rem]:items-start motion-reduce:transform-none"
@@ -49,7 +51,7 @@ export function Nutrition() {
           Eating in tune with your body.
         </h2>
 
-        <NutritionPlate className="w-full h-auto max-w-[280px] mx-auto mb-10 lg:@min-[62rem]:mb-0 lg:@min-[62rem]:mx-0 lg:@min-[62rem]:-ml-3 lg:@min-[62rem]:mt-12 lg:@min-[62rem]:max-w-[440px] lg:@min-[62rem]:col-span-5" />
+        <NutritionDayPhone />
 
         <div className="w-full max-w-xl mx-auto lg:mx-0 lg:max-w-none lg:@min-[62rem]:col-span-6 lg:@min-[62rem]:col-start-7 lg:@min-[62rem]:row-start-1 lg:@min-[62rem]:row-span-2">
           <PublicListHeading level="h3">What you get</PublicListHeading>
