@@ -67,7 +67,7 @@ describe("PaidPeriodFacadeAdapter", () => {
     ]);
   });
 
-  it("settles her renewal inside a unit of work", async () => {
+  it("settles her renewal without opening a unit of work", async () => {
     // arrange
     const { paidPeriodFacadeAdapter, calls, settledClientIds } =
       paidPeriodFacadeAdapterOver();
@@ -77,10 +77,6 @@ describe("PaidPeriodFacadeAdapter", () => {
 
     // assert
     expect(settledClientIds).toEqual(["client-1"]);
-    expect(calls).toEqual([
-      "open unit of work",
-      "settle renewal",
-      "close unit of work",
-    ]);
+    expect(calls).toEqual(["settle renewal"]);
   });
 });

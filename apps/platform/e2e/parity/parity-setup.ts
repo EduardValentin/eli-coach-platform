@@ -172,9 +172,10 @@ const AWAITING_STANDINGS = {
   "awaiting-waiting": { state: "in-review", start: "waiting" },
 } as const satisfies Record<string, { state: ReviewState; start: StartChoice }>;
 
-// Both chose to wait and paid on the 3-month bundle 100 days ago, so her
-// bundle length has passed: one has nothing published, the other's day 1 was
-// that day and no renewal was paid since, so her paid-through has passed.
+// Both paid on the 3-month bundle 100 days ago. The one who chose to wait has
+// nothing published, so her bundle length has passed; the other started
+// immediately and her day 1 was that day, with no renewal paid since, so her
+// paid-through has passed.
 const PAID_LONG_AGO_DAYS = 100;
 const PAID_LONG_AGO = {
   "waiting-past-bundle": { delivered: false },
@@ -231,11 +232,13 @@ function standingOf(client: SeededClient, now: Date): ClientStanding {
   if (isPaidLongAgoClient(client)) {
     const paidAt = daysBefore(now, PAID_LONG_AGO_DAYS);
 
+    const delivered = PAID_LONG_AGO[client].delivered;
+
     return {
       state: "awaiting-review",
-      start: "waiting",
+      start: delivered ? "immediate" : "waiting",
       paidAt,
-      dayOne: PAID_LONG_AGO[client].delivered ? paidAt : undefined,
+      dayOne: delivered ? paidAt : undefined,
     };
   }
 

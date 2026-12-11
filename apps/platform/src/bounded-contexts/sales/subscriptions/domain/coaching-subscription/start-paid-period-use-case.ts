@@ -63,11 +63,13 @@ export class StartPaidPeriodUseCase {
       return { outcome: "stale", subscriptionId: current.id };
     }
 
-    this.options.coachingSubscriptionIncidentsPort.paidPeriodStarted({
-      subscriptionId: delivered.id,
-      dayOne: delivery.dayOne,
-      paidThrough: delivered.paidThrough,
-    });
+    if (delivered.status === "active") {
+      this.options.coachingSubscriptionIncidentsPort.paidPeriodStarted({
+        subscriptionId: delivered.id,
+        dayOne: delivery.dayOne,
+        paidThrough: delivered.paidThrough,
+      });
+    }
 
     if (delivered.paidThrough.getTime() !== current.paidThrough.getTime()) {
       await this.coachingPeriod.propagatePaidThrough(delivered);

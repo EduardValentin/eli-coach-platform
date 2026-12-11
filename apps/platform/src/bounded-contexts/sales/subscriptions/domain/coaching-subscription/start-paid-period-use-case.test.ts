@@ -195,11 +195,7 @@ describe("StartPaidPeriodUseCase", () => {
       subscription: cancelled.programDelivered(DAY_ONE),
       previous: cancelled,
     });
-    expect(incidents.paidPeriodStarted).toHaveBeenCalledWith({
-      subscriptionId: "subscription-1",
-      dayOne: DAY_ONE,
-      paidThrough: PURCHASE_PAID_THROUGH,
-    });
+    expect(incidents.paidPeriodStarted).not.toHaveBeenCalled();
     expect(coachingPeriod.paidThroughExtended).not.toHaveBeenCalled();
   });
 

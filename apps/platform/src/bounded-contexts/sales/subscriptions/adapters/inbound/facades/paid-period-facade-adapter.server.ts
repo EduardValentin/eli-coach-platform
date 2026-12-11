@@ -27,8 +27,6 @@ export class PaidPeriodFacadeAdapter implements PaidPeriodFacade {
   }
 
   async settleRenewal(clientId: string): Promise<void> {
-    await this.options.unitOfWork(() =>
-      this.options.settleRenewalUseCase.execute(clientId),
-    );
+    await this.options.settleRenewalUseCase.execute(clientId);
   }
 }
