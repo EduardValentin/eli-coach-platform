@@ -309,7 +309,7 @@ describe("publishing version 1 of a client's program, and discarding its draft",
         const clientId = await clientWithDraft(content());
 
         // act
-        const response = await programs.publishVersionOne(clientId);
+        const response = await programs.publishStoredDraft(clientId);
 
         // assert
         expect(response.status).toBe(409);
@@ -328,7 +328,7 @@ describe("publishing version 1 of a client's program, and discarding its draft",
       await rig.holdClock(new Date(workStart.getTime() - ONE_DAY));
 
       // act
-      const response = await programs.publishVersionOne(clientId);
+      const response = await programs.publishStoredDraft(clientId);
 
       // assert
       expect(response.status).toBe(409);
@@ -354,7 +354,7 @@ describe("publishing version 1 of a client's program, and discarding its draft",
       await rig.holdClock(new Date(workStart.getTime() - 2 * ONE_HOUR));
 
       // act
-      const response = await programs.publishVersionOne(clientId);
+      const response = await programs.publishStoredDraft(clientId);
 
       // assert
       expect(response.status).toBe(200);
@@ -371,8 +371,11 @@ describe("publishing version 1 of a client's program, and discarding its draft",
       await rig.holdClock(new Date(startOfUtcDay(workStart) - ONE_HOUR));
 
       // act
-      const inLondon = await programs.publishVersionOne(clientId, LONDON);
-      const inBucharest = await programs.publishVersionOne(clientId, BUCHAREST);
+      const inLondon = await programs.publishStoredDraft(clientId, LONDON);
+      const inBucharest = await programs.publishStoredDraft(
+        clientId,
+        BUCHAREST,
+      );
 
       // assert
       expect(inLondon.status).toBe(409);
@@ -386,7 +389,7 @@ describe("publishing version 1 of a client's program, and discarding its draft",
       await endHerCoaching();
 
       // act
-      const response = await programs.publishVersionOne(clientId);
+      const response = await programs.publishStoredDraft(clientId);
 
       // assert
       expect(response.status).toBe(409);
@@ -406,7 +409,7 @@ describe("publishing version 1 of a client's program, and discarding its draft",
       await scheduleHerCancellation();
 
       // act
-      const response = await programs.publishVersionOne(clientId);
+      const response = await programs.publishStoredDraft(clientId);
 
       // assert
       expect(response.status).toBe(200);
@@ -420,7 +423,7 @@ describe("publishing version 1 of a client's program, and discarding its draft",
         await programs.clientWithPublishableDraft(ANAS_ADMISSION);
 
       // act
-      const response = await programs.publishVersionOne(clientId);
+      const response = await programs.publishStoredDraft(clientId);
 
       // assert
       expect(response.status).toBe(200);
@@ -444,7 +447,7 @@ describe("publishing version 1 of a client's program, and discarding its draft",
       const clientId = await clientWithDraft(filledPlanWithWarnings(squat.id));
 
       // act
-      const response = await programs.publishVersionOne(clientId);
+      const response = await programs.publishStoredDraft(clientId);
 
       // assert
       expect(response.status).toBe(200);
@@ -463,7 +466,7 @@ describe("publishing version 1 of a client's program, and discarding its draft",
       const clientId = await clientWithDraft(intervalsPlan([walk.id]));
 
       // act
-      const response = await programs.publishVersionOne(clientId);
+      const response = await programs.publishStoredDraft(clientId);
 
       // assert
       expect(response.status).toBe(200);
@@ -477,7 +480,7 @@ describe("publishing version 1 of a client's program, and discarding its draft",
       const clientId =
         await programs.clientWithPublishableDraft(ANAS_ADMISSION);
       const draft = await storedDraftOf(clientId);
-      await expectStatus(programs.publishVersionOne(clientId), 200);
+      await expectStatus(programs.publishStoredDraft(clientId), 200);
       const published = await programs.versionRowsOf(clientId);
 
       // act
@@ -578,7 +581,7 @@ describe("publishing version 1 of a client's program, and discarding its draft",
         await programs.clientWithPublishableDraft(ANAS_ADMISSION);
 
       // act
-      const response = await programs.publishVersionOne(clientId);
+      const response = await programs.publishStoredDraft(clientId);
 
       // assert
       expect(response.status).toBe(200);
@@ -605,7 +608,7 @@ describe("publishing version 1 of a client's program, and discarding its draft",
       );
 
       // act
-      await programs.publishVersionOne(clientId);
+      await programs.publishStoredDraft(clientId);
 
       // assert
       const [email] = await readyEmails();
@@ -621,7 +624,7 @@ describe("publishing version 1 of a client's program, and discarding its draft",
         await programs.clientWithPublishableDraft(ANAS_ADMISSION);
 
       // act
-      await programs.publishVersionOne(clientId);
+      await programs.publishStoredDraft(clientId);
 
       // assert
       expect(
@@ -636,7 +639,7 @@ describe("publishing version 1 of a client's program, and discarding its draft",
         async () => {
           const clientId = await clientWithDraft(programPlan());
 
-          return programs.publishVersionOne(clientId);
+          return programs.publishStoredDraft(clientId);
         },
       ],
       [
@@ -708,7 +711,7 @@ describe("publishing version 1 of a client's program, and discarding its draft",
       );
 
       // act
-      const response = await programs.publishVersionOne(clientId);
+      const response = await programs.publishStoredDraft(clientId);
 
       // assert
       expect(response.status).toBe(200);
@@ -728,7 +731,7 @@ describe("publishing version 1 of a client's program, and discarding its draft",
       );
 
       // act
-      const response = await programs.publishVersionOne(clientId);
+      const response = await programs.publishStoredDraft(clientId);
 
       // assert
       expect(response.status).toBe(200);
@@ -795,7 +798,7 @@ describe("publishing version 1 of a client's program, and discarding its draft",
       await rig.holdClock(DAY_ONE);
 
       // act
-      const response = await programs.publishVersionOne(clientId);
+      const response = await programs.publishStoredDraft(clientId);
 
       // assert
       expect(response.status).toBe(200);
@@ -841,7 +844,7 @@ describe("publishing version 1 of a client's program, and discarding its draft",
       const clientId =
         await programs.clientWithPublishableDraft(ANAS_ADMISSION);
       await rig.holdClock(DAY_ONE);
-      await expectStatus(programs.publishVersionOne(clientId), 200);
+      await expectStatus(programs.publishStoredDraft(clientId), 200);
 
       // act
       const page = await programs.openClientPage(COACH_SESSION, clientId);
@@ -858,7 +861,7 @@ describe("publishing version 1 of a client's program, and discarding its draft",
       const clientId =
         await programs.clientWithPublishableDraft(ANAS_ADMISSION);
       await rig.holdClock(DAY_ONE);
-      await expectStatus(programs.publishVersionOne(clientId), 200);
+      await expectStatus(programs.publishStoredDraft(clientId), 200);
 
       // act
       const settings = await rig.requestAs(ANA_CLIENT, SETTINGS_PAGE);
@@ -880,7 +883,7 @@ describe("publishing version 1 of a client's program, and discarding its draft",
         await programs.clientWithPublishableDraft(ANAS_ADMISSION);
       await scheduleHerCancellation();
       await rig.holdClock(DAY_ONE);
-      await expectStatus(programs.publishVersionOne(clientId), 200);
+      await expectStatus(programs.publishStoredDraft(clientId), 200);
 
       // act
       const page = await programs.openClientPage(COACH_SESSION, clientId);
@@ -903,7 +906,7 @@ describe("publishing version 1 of a client's program, and discarding its draft",
       );
 
       // act
-      const response = await programs.publishVersionOne(clientId);
+      const response = await programs.publishStoredDraft(clientId);
 
       // assert
       expect(response.status).toBe(200);
@@ -919,7 +922,7 @@ describe("publishing version 1 of a client's program, and discarding its draft",
       await suite.wireMock.stub(stripeRefusesSubscriptionUpdates());
 
       // act
-      const response = await programs.publishVersionOne(clientId);
+      const response = await programs.publishStoredDraft(clientId);
 
       // assert
       expect(response.status).toBe(200);
@@ -963,7 +966,7 @@ describe("publishing version 1 of a client's program, and discarding its draft",
       const periodBefore = await lifecycle.paidPeriod();
 
       // act
-      const response = await programs.publishVersionOne(clientId);
+      const response = await programs.publishStoredDraft(clientId);
 
       // assert
       expect(response.status).toBe(200);
@@ -998,7 +1001,7 @@ describe("publishing version 1 of a client's program, and discarding its draft",
       await rig.holdClock(DAY_ONE);
 
       // act
-      const response = await programs.publishVersionOne(clientId);
+      const response = await programs.publishStoredDraft(clientId);
 
       // assert
       expect(response.status).toBe(200);
@@ -1020,7 +1023,7 @@ describe("publishing version 1 of a client's program, and discarding its draft",
       await rig.holdClock(DAY_ONE);
 
       // act
-      const response = await programs.publishVersionOne(clientId);
+      const response = await programs.publishStoredDraft(clientId);
 
       // assert
       expect(response.status).toBe(200);
@@ -1037,7 +1040,7 @@ describe("publishing version 1 of a client's program, and discarding its draft",
         await lifecycle.providerSubscriptionRequests("POST");
 
       // act
-      const response = await programs.publishVersionOne(clientId);
+      const response = await programs.publishStoredDraft(clientId);
 
       // assert
       expect(response.status).toBe(409);
@@ -1110,7 +1113,7 @@ describe("publishing version 1 of a client's program, and discarding its draft",
       // arrange
       const clientId =
         await programs.clientWithPublishableDraft(ANAS_ADMISSION);
-      await expectStatus(programs.publishVersionOne(clientId), 200);
+      await expectStatus(programs.publishStoredDraft(clientId), 200);
       const published = await programs.publicationRowsOf(clientId);
 
       // act

@@ -396,8 +396,7 @@ export class CoachingSubscription {
     return this.with({
       paidThrough: renewal.paidThrough,
       paymentProblemSince: null,
-      renewalConfirmedAt:
-        this.renewalConfirmedAt ?? (this.dayOne === null ? null : renewal.at),
+      renewalConfirmedAt: this.confirmationAfterRenewalPaid(renewal.at),
     });
   }
 
@@ -421,6 +420,18 @@ export class CoachingSubscription {
       ...this.props(),
       refund: this.refund?.toSnapshot() ?? null,
     };
+  }
+
+  private confirmationAfterRenewalPaid(at: Date): Date | null {
+    if (this.renewalConfirmedAt !== null) {
+      return this.renewalConfirmedAt;
+    }
+
+    if (this.dayOne === null) {
+      return null;
+    }
+
+    return at;
   }
 
   private withdrawalRefund(cancelledAt: Date): RefundDue {

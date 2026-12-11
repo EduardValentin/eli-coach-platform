@@ -294,7 +294,7 @@ describe("client subscription integration", () => {
         purchase: FIRST_PURCHASE,
       });
       await rig.holdClock(DAY_ONE);
-      const published = await programs.publishVersionOne(clientId);
+      const published = await programs.publishStoredDraft(clientId);
       expect(published.status).toBe(200);
 
       // act

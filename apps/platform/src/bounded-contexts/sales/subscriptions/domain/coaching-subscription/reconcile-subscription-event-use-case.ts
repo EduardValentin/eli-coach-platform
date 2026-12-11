@@ -13,7 +13,11 @@ type ReconcileSubscriptionEventCommand = {
 };
 
 type ReconcileSubscriptionEventResult =
-  | { status: "recorded"; clientId: string; renewalStartAwaited: boolean }
+  | {
+      status: "recorded";
+      clientId: string;
+      renewalConfirmationAwaited: boolean;
+    }
   | { status: "duplicate" | "ignored" };
 
 type ReconcileSubscriptionEventUseCaseOptions = {
@@ -101,7 +105,7 @@ export class ReconcileSubscriptionEventUseCase {
     return {
       status: saved,
       clientId: mirrored.clientId,
-      renewalStartAwaited:
+      renewalConfirmationAwaited:
         mirrored.awaitsRenewalConfirmation() &&
         !current.awaitsRenewalConfirmation(),
     };

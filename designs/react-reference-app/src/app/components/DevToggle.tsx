@@ -61,7 +61,7 @@ import {
 import {
   PROTOTYPE_CARDS_ON_FILE,
   PROTOTYPE_DAYS_SINCE_PAYMENT,
-  PROTOTYPE_PAID_THROUGH,
+  PROTOTYPE_PAID_THROUGH_STANDINGS,
   PROTOTYPE_LIFE_STAGES,
   PROTOTYPE_MEASUREMENTS_DUE,
   PROTOTYPE_REFUNDS,
@@ -69,7 +69,7 @@ import {
   PROTOTYPE_SEEDED_PHOTOS,
   type PrototypeCardOnFile,
   type PrototypeDaysSincePayment,
-  type PrototypePaidThrough,
+  type PrototypePaidThroughStanding,
   type PrototypeRefund,
 } from '../services/clientJourneySamples';
 import {
@@ -348,7 +348,7 @@ const DAYS_SINCE_PAYMENT_LABELS: Record<PrototypeDaysSincePayment, string> = {
   '100': '100 days (past the bundle)',
 };
 
-const PAID_THROUGH_LABELS: Record<PrototypePaidThrough, string> = {
+const PAID_THROUGH_STANDING_LABELS: Record<PrototypePaidThroughStanding, string> = {
   ahead: 'Ahead',
   passed: 'Passed (renewal not paid)',
 };
@@ -1801,11 +1801,11 @@ export function DevToggle() {
                     Paid-through
                   </Label>
                   <Select
-                    value={appState.journeyPaidThrough}
+                    value={appState.journeyPaidThroughStanding}
                     onValueChange={(value) =>
                       setAppState({
-                        journeyPaidThrough: optionOrDefault(
-                          PROTOTYPE_PAID_THROUGH,
+                        journeyPaidThroughStanding: optionOrDefault(
+                          PROTOTYPE_PAID_THROUGH_STANDINGS,
                           value,
                           'ahead',
                         ),
@@ -1819,9 +1819,9 @@ export function DevToggle() {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent className={SELECT_CONTENT_CLASS}>
-                      {PROTOTYPE_PAID_THROUGH.map((paidThrough) => (
-                        <SelectItem key={paidThrough} value={paidThrough}>
-                          {PAID_THROUGH_LABELS[paidThrough]}
+                      {PROTOTYPE_PAID_THROUGH_STANDINGS.map((standing) => (
+                        <SelectItem key={standing} value={standing}>
+                          {PAID_THROUGH_STANDING_LABELS[standing]}
                         </SelectItem>
                       ))}
                     </SelectContent>

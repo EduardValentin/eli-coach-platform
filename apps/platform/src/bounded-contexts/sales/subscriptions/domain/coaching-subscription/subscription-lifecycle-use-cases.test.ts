@@ -1514,7 +1514,7 @@ describe("ReconcileSubscriptionEventUseCase", () => {
   const RECORDED = {
     status: "recorded",
     clientId: CLIENT_ID,
-    renewalStartAwaited: false,
+    renewalConfirmationAwaited: false,
   };
   const LIFTED: SubscriptionEvent = {
     kind: "end-lifted",
@@ -2229,7 +2229,7 @@ describe("ReconcileSubscriptionEventUseCase", () => {
     expect(result).toEqual({
       status: "recorded",
       clientId: CLIENT_ID,
-      renewalStartAwaited: true,
+      renewalConfirmationAwaited: true,
     });
   });
 

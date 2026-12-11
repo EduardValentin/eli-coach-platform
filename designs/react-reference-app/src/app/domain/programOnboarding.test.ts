@@ -31,7 +31,7 @@ function demoJourney(stage: ClientJourney['stage'] = 'approved'): ClientJourney 
     paymentProblem: false,
     cardOnFile: 'visa',
     daysSincePayment: 'stage',
-    paidThrough: 'ahead',
+    paidThroughStanding: 'ahead',
     now: new Date(2026, 8, 21, 12, 0, 0),
   });
 }

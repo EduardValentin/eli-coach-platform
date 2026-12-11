@@ -120,9 +120,9 @@ export type PrototypeDaysSincePayment =
 export const PROTOTYPE_DAYS_SINCE_PAYMENT: readonly PrototypeDaysSincePayment[] =
   ['stage', '1', '5', '13', '14', '30', '100'];
 
-export type PrototypePaidThrough = 'ahead' | 'passed';
+export type PrototypePaidThroughStanding = 'ahead' | 'passed';
 
-export const PROTOTYPE_PAID_THROUGH: readonly PrototypePaidThrough[] = [
+export const PROTOTYPE_PAID_THROUGH_STANDINGS: readonly PrototypePaidThroughStanding[] = [
   'ahead',
   'passed',
 ];
@@ -176,7 +176,7 @@ export type JourneySeed = {
   paymentProblem: boolean;
   cardOnFile: PrototypeCardOnFile;
   daysSincePayment: PrototypeDaysSincePayment;
-  paidThrough: PrototypePaidThrough;
+  paidThroughStanding: PrototypePaidThroughStanding;
   programReadyDay?: PrototypeProgramReadyDay;
   now: Date;
 };
@@ -185,7 +185,7 @@ type SubscriptionSeed = {
   purchasedAt: Date;
   amountPaidCents: number;
   programReadyAt: Date | null;
-  paidThrough: PrototypePaidThrough;
+  paidThroughStanding: PrototypePaidThroughStanding;
   startPath: SubscriptionStartPath;
   status: SubscriptionStatus;
   refund: PrototypeRefund;
@@ -414,7 +414,7 @@ function runningSubscription(seed: SubscriptionSeed): CoachingSubscription {
   if (seed.programReadyAt === null) return base;
 
   const day1 =
-    seed.paidThrough === 'passed'
+    seed.paidThroughStanding === 'passed'
       ? subDays(seed.now, PAID_THROUGH_PASSED_DAYS_AGO)
       : seed.programReadyAt;
 
@@ -473,7 +473,7 @@ function seedSubscription(seed: SubscriptionSeed): CoachingSubscription {
       ...running,
       cancelledAt: subDays(seed.now, 1),
       periodEndsAt:
-        seed.paidThrough === 'passed'
+        seed.paidThroughStanding === 'passed'
           ? running.periodEndsAt
           : addMonths(seed.purchasedAt, running.bundle),
     };
@@ -491,7 +491,7 @@ function seededPaidAt(seed: JourneySeed): Date {
     return subDays(now, Number(daysSincePayment));
   }
 
-  if (seed.paidThrough === 'passed' && !isBeforeStage(stage, 'program-ready')) {
+  if (seed.paidThroughStanding === 'passed' && !isBeforeStage(stage, 'program-ready')) {
     return subDays(now, PAID_THROUGH_PASSED_DAYS_AGO);
   }
 
@@ -591,7 +591,7 @@ export function seedJourney(seed: JourneySeed): ClientJourney {
             bundleTotal(bundleForMonths(SEEDED_BUNDLE), pricing),
           ),
           programReadyAt: reached('program-ready') ? programReadyAt : null,
-          paidThrough: seed.paidThrough,
+          paidThroughStanding: seed.paidThroughStanding,
           startPath,
           status: subscriptionStatus,
           refund: seed.refund,
@@ -721,7 +721,7 @@ export function seedRosterJourneys(
       paymentProblem: false,
       cardOnFile: 'visa',
       daysSincePayment,
-      paidThrough: 'ahead',
+      paidThroughStanding: 'ahead',
       now,
     }),
   );

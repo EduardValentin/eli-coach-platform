@@ -80,7 +80,7 @@ import {
   PROTOTYPE_CARDS_ON_FILE,
   PROTOTYPE_DAYS_SINCE_PAYMENT,
   PROTOTYPE_LIFE_STAGES,
-  PROTOTYPE_PAID_THROUGH,
+  PROTOTYPE_PAID_THROUGH_STANDINGS,
   PROTOTYPE_PROGRAM_READY_DAYS,
   PROTOTYPE_MEASUREMENTS_DUE,
   PROTOTYPE_REFUNDS,
@@ -89,7 +89,7 @@ import {
   type PrototypeCardOnFile,
   type PrototypeDaysSincePayment,
   type PrototypeLifeStage,
-  type PrototypePaidThrough,
+  type PrototypePaidThroughStanding,
   type PrototypeProgramReadyDay,
   type PrototypeMeasurementsDue,
   type PrototypeRefund,
@@ -216,7 +216,7 @@ type AppState = {
   journeyPaymentProblem: boolean;
   journeyCardOnFile: PrototypeCardOnFile;
   journeyDaysSincePayment: PrototypeDaysSincePayment;
-  journeyPaidThrough: PrototypePaidThrough;
+  journeyPaidThroughStanding: PrototypePaidThroughStanding;
   journeyProgramReadyDay: PrototypeProgramReadyDay;
   cancelOutcome: PrototypeCancelOutcome;
   startNowOutcome: PrototypeStartNowOutcome;
@@ -298,7 +298,7 @@ const defaultState: AppState = {
   journeyPaymentProblem: false,
   journeyCardOnFile: 'visa',
   journeyDaysSincePayment: 'stage',
-  journeyPaidThrough: 'ahead',
+  journeyPaidThroughStanding: 'ahead',
   journeyProgramReadyDay: 'yesterday',
   cancelOutcome: 'works',
   startNowOutcome: 'works',
@@ -590,10 +590,10 @@ function parseDevParamsFromURL(): AppState {
     params.get('jpaid'),
     defaultState.journeyDaysSincePayment,
   );
-  state.journeyPaidThrough = optionOrDefault(
-    PROTOTYPE_PAID_THROUGH,
+  state.journeyPaidThroughStanding = optionOrDefault(
+    PROTOTYPE_PAID_THROUGH_STANDINGS,
     params.get('jpaidthrough'),
-    defaultState.journeyPaidThrough,
+    defaultState.journeyPaidThroughStanding,
   );
   state.journeyProgramReadyDay = optionOrDefault(
     PROTOTYPE_PROGRAM_READY_DAYS,
@@ -997,8 +997,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     ) {
       url.searchParams.set('jpaid', appState.journeyDaysSincePayment);
     }
-    if (appState.journeyPaidThrough !== defaultState.journeyPaidThrough) {
-      url.searchParams.set('jpaidthrough', appState.journeyPaidThrough);
+    if (appState.journeyPaidThroughStanding !== defaultState.journeyPaidThroughStanding) {
+      url.searchParams.set('jpaidthrough', appState.journeyPaidThroughStanding);
     }
     if (appState.journeyProgramReadyDay !== defaultState.journeyProgramReadyDay) {
       url.searchParams.set('jready', appState.journeyProgramReadyDay);

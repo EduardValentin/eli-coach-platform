@@ -1112,7 +1112,7 @@ describe("stripe webhooks integration", () => {
         await programs.clientWithPublishableDraft(ANAS_ADMISSION);
       await rig.holdClock(DAY_ONE);
       await suite.wireMock.stub(stripeRefusesSubscriptionUpdates());
-      await expectPublished(programs.publishVersionOne(clientId));
+      await expectPublished(programs.publishStoredDraft(clientId));
       const unconfirmed = await lifecycle.paidPeriod();
 
       // act
@@ -1142,7 +1142,7 @@ describe("stripe webhooks integration", () => {
         await programs.clientWithPublishableDraft(ANAS_ADMISSION);
       await scheduleEndInStripe();
       await rig.holdClock(DAY_ONE);
-      await expectPublished(programs.publishVersionOne(clientId));
+      await expectPublished(programs.publishStoredDraft(clientId));
       const requestsBefore =
         await lifecycle.providerSubscriptionRequests("POST");
 
@@ -1214,7 +1214,7 @@ describe("stripe webhooks integration", () => {
 async function publishedOn(dayOne: Date): Promise<void> {
   const clientId = await programs.clientWithPublishableDraft(ANAS_ADMISSION);
   await rig.holdClock(dayOne);
-  await expectPublished(programs.publishVersionOne(clientId));
+  await expectPublished(programs.publishStoredDraft(clientId));
 }
 
 async function expectPublished(publishing: Promise<Response>): Promise<void> {

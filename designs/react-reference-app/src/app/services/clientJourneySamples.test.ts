@@ -58,7 +58,7 @@ function journeyAt(
     paymentProblem: false,
     cardOnFile: 'visa',
     daysSincePayment: 'stage',
-    paidThrough: 'ahead',
+    paidThroughStanding: 'ahead',
     now: NOW,
   });
 }
@@ -239,7 +239,7 @@ function subscriptionSeededWith(overrides: Partial<JourneySeed>) {
     paymentProblem: false,
     cardOnFile: 'visa',
     daysSincePayment: 'stage',
-    paidThrough: 'ahead',
+    paidThroughStanding: 'ahead',
     now: NOW,
     ...overrides,
   });
@@ -312,7 +312,7 @@ describe('seeding the subscription', () => {
     const subscription = subscriptionSeededWith({
       stage: 'program-ready',
       startPath: 'waiting',
-      paidThrough: 'passed',
+      paidThroughStanding: 'passed',
     });
 
     // assert
@@ -408,7 +408,7 @@ describe('seeding the day her program became ready', () => {
       paymentProblem: false,
       cardOnFile: 'visa',
       daysSincePayment: 'stage',
-      paidThrough: 'ahead',
+      paidThroughStanding: 'ahead',
       now: NOW,
       ...overrides,
     });

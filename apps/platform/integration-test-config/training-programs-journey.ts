@@ -451,7 +451,7 @@ export class TrainingProgramsJourney {
   }
 
   /** The coach's publish request for her stored draft, at the server's clock, whatever it answers. */
-  async publishVersionOne(
+  async publishStoredDraft(
     clientId: string,
     timeZone: string = COACH_TIME_ZONE,
   ): Promise<Response> {
@@ -469,7 +469,7 @@ export class TrainingProgramsJourney {
 
   async publishedClient(admission: ClientAdmission): Promise<string> {
     const clientId = await this.clientWithPublishableDraft(admission);
-    const response = await this.publishVersionOne(clientId);
+    const response = await this.publishStoredDraft(clientId);
     const answer = await response.text();
 
     if (

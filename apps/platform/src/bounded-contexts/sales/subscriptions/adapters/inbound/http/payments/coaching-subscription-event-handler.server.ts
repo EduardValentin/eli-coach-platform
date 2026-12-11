@@ -42,7 +42,10 @@ export class CoachingSubscriptionEventHandler
         event,
       });
 
-    if (reconciled.status === "recorded" && reconciled.renewalStartAwaited) {
+    if (
+      reconciled.status === "recorded" &&
+      reconciled.renewalConfirmationAwaited
+    ) {
       await this.options.settleRenewalUseCase.execute(reconciled.clientId);
     }
 

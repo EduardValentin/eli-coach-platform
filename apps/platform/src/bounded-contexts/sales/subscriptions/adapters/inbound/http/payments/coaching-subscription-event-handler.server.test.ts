@@ -21,13 +21,13 @@ type ReconcileStatus = ReconcileAnswer["status"];
 const RENEWAL_START_AWAITED: ReconcileAnswer = {
   status: "recorded",
   clientId: "client-1",
-  renewalStartAwaited: true,
+  renewalConfirmationAwaited: true,
 };
 
 const RECORDED: ReconcileAnswer = {
   status: "recorded",
   clientId: "client-1",
-  renewalStartAwaited: false,
+  renewalConfirmationAwaited: false,
 };
 
 const lift: PaymentSubscriptionChange = {
