@@ -12,6 +12,7 @@ export type OfferedCancellation = Exclude<CancellationRule, 'none'>;
 export const CANCEL_ACTION_LABELS: Record<OfferedCancellation, string> = {
   'full-refund': 'Cancel and get a full refund',
   'no-refund': 'Cancel subscription',
+  'no-refund-ends-now': 'Cancel subscription',
 };
 
 export const CANCEL_ROW_ACTION_LABEL = 'Cancel';
@@ -39,6 +40,9 @@ export const REFUND_REASON_LABELS: Record<RefundReason, string> = {
   'coach-issued': 'Refund issued from the payments dashboard.',
 };
 
+export const NO_REFUND_ENDS_NOW_FACTS =
+  "You won't be charged again, there is no refund for the coaching already paid, and your access ends right away.";
+
 export function cancellationFacts(
   rule: OfferedCancellation,
   subscription: CoachingSubscription,
@@ -51,6 +55,8 @@ export function cancellationFacts(
 
     return `Until ${deadline} you can cancel for a full refund. Your access ends right away.`;
   }
+
+  if (rule === 'no-refund-ends-now') return NO_REFUND_ENDS_NOW_FACTS;
 
   return noRefundFacts(accessEndWithoutRefund(subscription, now));
 }
@@ -67,6 +73,8 @@ export function cancelConfirmation(
   if (rule === 'full-refund') {
     return "You'll get a full refund and your access ends right away.";
   }
+
+  if (rule === 'no-refund-ends-now') return NO_REFUND_ENDS_NOW_FACTS;
 
   return noRefundFacts(accessEndWithoutRefund(subscription, now));
 }

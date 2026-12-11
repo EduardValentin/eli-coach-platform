@@ -80,6 +80,7 @@ import {
   PROTOTYPE_CARDS_ON_FILE,
   PROTOTYPE_DAYS_SINCE_PAYMENT,
   PROTOTYPE_LIFE_STAGES,
+  PROTOTYPE_PAID_THROUGH,
   PROTOTYPE_MEASUREMENTS_DUE,
   PROTOTYPE_REFUNDS,
   PROTOTYPE_SEEDED_AVATARS,
@@ -87,6 +88,7 @@ import {
   type PrototypeCardOnFile,
   type PrototypeDaysSincePayment,
   type PrototypeLifeStage,
+  type PrototypePaidThrough,
   type PrototypeMeasurementsDue,
   type PrototypeRefund,
   type PrototypeSeededAvatar,
@@ -212,6 +214,7 @@ type AppState = {
   journeyPaymentProblem: boolean;
   journeyCardOnFile: PrototypeCardOnFile;
   journeyDaysSincePayment: PrototypeDaysSincePayment;
+  journeyPaidThrough: PrototypePaidThrough;
   cancelOutcome: PrototypeCancelOutcome;
   startNowOutcome: PrototypeStartNowOutcome;
   paymentPortalOutcome: PrototypePaymentPortalOutcome;
@@ -292,6 +295,7 @@ const defaultState: AppState = {
   journeyPaymentProblem: false,
   journeyCardOnFile: 'visa',
   journeyDaysSincePayment: 'stage',
+  journeyPaidThrough: 'ahead',
   cancelOutcome: 'works',
   startNowOutcome: 'works',
   paymentPortalOutcome: 'works',
@@ -582,6 +586,11 @@ function parseDevParamsFromURL(): AppState {
     params.get('jpaid'),
     defaultState.journeyDaysSincePayment,
   );
+  state.journeyPaidThrough = optionOrDefault(
+    PROTOTYPE_PAID_THROUGH,
+    params.get('jpaidthrough'),
+    defaultState.journeyPaidThrough,
+  );
   state.cancelOutcome = optionOrDefault(
     PROTOTYPE_CANCEL_OUTCOMES,
     params.get('jcancel'),
@@ -829,6 +838,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     url.searchParams.delete('jpayproblem');
     url.searchParams.delete('jcard');
     url.searchParams.delete('jpaid');
+    url.searchParams.delete('jpaidthrough');
     url.searchParams.delete('jcancel');
     url.searchParams.delete('jstartnow');
     url.searchParams.delete('jpayportal');
@@ -976,6 +986,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       appState.journeyDaysSincePayment !== defaultState.journeyDaysSincePayment
     ) {
       url.searchParams.set('jpaid', appState.journeyDaysSincePayment);
+    }
+    if (appState.journeyPaidThrough !== defaultState.journeyPaidThrough) {
+      url.searchParams.set('jpaidthrough', appState.journeyPaidThrough);
     }
     if (appState.cancelOutcome !== defaultState.cancelOutcome) {
       url.searchParams.set('jcancel', appState.cancelOutcome);

@@ -52,6 +52,7 @@ function submittedJourney(lifeStage: PrototypeLifeStage): ClientJourney {
     paymentProblem: false,
     cardOnFile: 'visa',
     daysSincePayment: 'stage',
+    paidThrough: 'ahead',
     now: new Date(2026, 8, 21, 12),
   });
   const [first] = journey.measurements;

@@ -58,6 +58,7 @@ function journeyAt(
     paymentProblem: false,
     cardOnFile: 'visa',
     daysSincePayment: 'stage',
+    paidThrough: 'ahead',
     now: NOW,
   });
 }
@@ -238,6 +239,7 @@ function subscriptionSeededWith(overrides: Partial<JourneySeed>) {
     paymentProblem: false,
     cardOnFile: 'visa',
     daysSincePayment: 'stage',
+    paidThrough: 'ahead',
     now: NOW,
     ...overrides,
   });
@@ -288,6 +290,24 @@ describe('seeding the subscription', () => {
     expect(subscription.periodEndsAt).toEqual(
       new Date(2026, 10, 22, 12, 0, 0),
     );
+  });
+
+  it('seeds an Active client whose paid-through has passed with day 1 100 days back', () => {
+    // act
+    const subscription = subscriptionSeededWith({
+      stage: 'program-ready',
+      startPath: 'waiting',
+      paidThrough: 'passed',
+    });
+
+    // assert
+    expect(subscription.status).toBe('active');
+    expect(subscription.day1).toEqual(subDays(NOW, 100));
+    expect(subscription.purchasedAt.getTime()).toBeLessThanOrEqual(
+      subscription.day1!.getTime(),
+    );
+    expect(subscription.periodEndsAt!.getTime()).toBeLessThan(NOW.getTime());
+    expect(cancellationRule(subscription, NOW)).toBe('no-refund-ends-now');
   });
 
   it('seeds an ended subscription with the refund still due', () => {

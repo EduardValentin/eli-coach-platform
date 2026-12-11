@@ -50,6 +50,7 @@ import {
   seedRosterJourneys,
   type PrototypeCardOnFile,
   type PrototypeDaysSincePayment,
+  type PrototypePaidThrough,
   type PrototypeLifeStage,
   type PrototypeMeasurementsDue,
   type PrototypeRefund,
@@ -108,6 +109,7 @@ export type DemoJourneyOptions = {
   paymentProblem: boolean;
   cardOnFile: PrototypeCardOnFile;
   daysSincePayment: PrototypeDaysSincePayment;
+  paidThrough: PrototypePaidThrough;
 };
 
 export type JourneySubmission = {
@@ -247,6 +249,7 @@ function seedAwaitingReviewJourney(prototypeMode: PrototypeMode) {
     paymentProblem: false,
     cardOnFile: 'visa',
     daysSincePayment: 'stage',
+    paidThrough: 'ahead',
     now: new Date(),
   });
 }
@@ -270,6 +273,7 @@ export function ClientJourneyProvider({ children }: { children: ReactNode }) {
     journeyPaymentProblem,
     journeyCardOnFile,
     journeyDaysSincePayment,
+    journeyPaidThrough,
     prototypeMode,
   } = appState;
 
@@ -305,6 +309,7 @@ export function ClientJourneyProvider({ children }: { children: ReactNode }) {
         paymentProblem: journeyPaymentProblem,
         cardOnFile: journeyCardOnFile,
         daysSincePayment: journeyDaysSincePayment,
+        paidThrough: journeyPaidThrough,
         now: new Date(),
       }),
       [AWAITING_REVIEW_CALL_ID]: seedAwaitingReviewJourney(prototypeMode),
@@ -337,6 +342,7 @@ export function ClientJourneyProvider({ children }: { children: ReactNode }) {
           paymentProblem: options.paymentProblem,
           cardOnFile: options.cardOnFile,
           daysSincePayment: options.daysSincePayment,
+          paidThrough: options.paidThrough,
           now: new Date(),
         }),
       }));
@@ -360,6 +366,7 @@ export function ClientJourneyProvider({ children }: { children: ReactNode }) {
       paymentProblem: journeyPaymentProblem,
       cardOnFile: journeyCardOnFile,
       daysSincePayment: journeyDaysSincePayment,
+      paidThrough: journeyPaidThrough,
     });
   }, [
     seedDemoJourney,
@@ -378,6 +385,7 @@ export function ClientJourneyProvider({ children }: { children: ReactNode }) {
     journeyPaymentProblem,
     journeyCardOnFile,
     journeyDaysSincePayment,
+    journeyPaidThrough,
     prototypeMode,
   ]);
 

@@ -1,4 +1,4 @@
-import { addMonths } from 'date-fns';
+import { addMonths, subDays } from 'date-fns';
 import { describe, expect, it } from 'vitest';
 import {
   cancel,
@@ -27,6 +27,7 @@ type SubscriptionOverrides = {
   startPath?: SubscriptionStartPath;
   day1?: Date;
   periodEndsAt?: Date;
+  purchasedAt?: Date;
   status?: CoachingSubscription['status'];
   amountPaidCents?: number;
 };
@@ -35,7 +36,7 @@ function subscription(overrides: SubscriptionOverrides): CoachingSubscription {
   return {
     bundle: overrides.bundle ?? 3,
     startPath: overrides.startPath ?? 'immediate',
-    purchasedAt: PURCHASED_AT,
+    purchasedAt: overrides.purchasedAt ?? PURCHASED_AT,
     amountPaidCents: overrides.amountPaidCents ?? AMOUNT_PAID_CENTS,
     status: overrides.status ?? 'not-started',
     day1: overrides.day1,
@@ -320,6 +321,69 @@ describe('which cancellation applies', () => {
     // assert
     expect(rule).toBe('no-refund');
   });
+  it('ends at once without a refund when she is still waiting after the bundle length has passed', () => {
+    // arrange
+    const now = new Date(2026, 5, 1, 12);
+    const waiting = subscription({
+      bundle: 3,
+      startPath: 'waiting',
+      purchasedAt: subDays(now, 100),
+    });
+
+    // act
+    const rule = cancellationRule(waiting, now);
+
+    // assert
+    expect(rule).toBe('no-refund-ends-now');
+  });
+
+  it('still keeps her access on the last moment before the bundle length passes', () => {
+    // arrange
+    const waiting = subscription({ bundle: 3, startPath: 'waiting' });
+    const now = new Date(addMonths(PURCHASED_AT, 3).getTime() - 1000);
+
+    // act
+    const rule = cancellationRule(waiting, now);
+
+    // assert
+    expect(rule).toBe('no-refund');
+  });
+
+  it("ends an Active client's coaching at once when her paid-through has passed", () => {
+    // arrange
+    const now = new Date(2026, 5, 1, 12);
+    const day1 = subDays(now, 100);
+    const active = subscription({
+      bundle: 3,
+      day1,
+      periodEndsAt: addMonths(day1, 3),
+      status: 'active',
+    });
+
+    // act
+    const rule = cancellationRule(active, now);
+
+    // assert
+    expect(rule).toBe('no-refund-ends-now');
+  });
+
+  it("keeps an Active client's access rule while her paid-through is still ahead", () => {
+    // arrange
+    const now = new Date(2026, 5, 1, 12);
+    const day1 = subDays(now, 1);
+    const active = subscription({
+      bundle: 3,
+      day1,
+      periodEndsAt: addMonths(day1, 3),
+      status: 'active',
+    });
+
+    // act
+    const rule = cancellationRule(active, now);
+
+    // assert
+    expect(rule).toBe('no-refund');
+  });
 });
 
 describe('cancelling', () => {
@@ -400,6 +464,69 @@ describe('cancelling', () => {
       cancelledAt: now,
       periodEndsAt: new Date(2026, 1, 24, 12),
     });
+  });
+
+  it('ends her coaching at once with nothing due back when the bundle length has passed', () => {
+    // arrange
+    const now = new Date(2026, 5, 1, 12);
+    const waiting = subscription({
+      bundle: 3,
+      startPath: 'waiting',
+      purchasedAt: subDays(now, 100),
+    });
+
+    // act
+    const cancelled = cancel(waiting, now);
+
+    // assert
+    expect(cancelled).toEqual({
+      ...waiting,
+      status: 'ended',
+      cancelledAt: now,
+      periodEndsAt: now,
+    });
+    expect(cancelled.refund).toBeUndefined();
+  });
+
+  it("ends an Active client's coaching at once without a refund when her paid-through has passed", () => {
+    // arrange
+    const now = new Date(2026, 5, 1, 12);
+    const day1 = subDays(now, 100);
+    const active = subscription({
+      bundle: 3,
+      day1,
+      periodEndsAt: addMonths(day1, 3),
+      status: 'active',
+    });
+
+    // act
+    const cancelled = cancel(active, now);
+
+    // assert
+    expect(cancelled.status).toBe('ended');
+    expect(cancelled.cancelledAt).toEqual(now);
+    expect(cancelled.periodEndsAt).toEqual(now);
+    expect(cancelled.refund).toBeUndefined();
+  });
+
+  it("keeps an Active client's access until her paid-through while it is still ahead", () => {
+    // arrange
+    const now = new Date(2026, 5, 1, 12);
+    const day1 = subDays(now, 1);
+    const paidThrough = addMonths(day1, 3);
+    const active = subscription({
+      bundle: 3,
+      day1,
+      periodEndsAt: paidThrough,
+      status: 'active',
+    });
+
+    // act
+    const cancelled = cancel(active, now);
+
+    // assert
+    expect(cancelled.status).toBe('cancelled');
+    expect(cancelled.periodEndsAt).toEqual(paidThrough);
   });
 
   it('leaves a cancelled subscription as it is', () => {

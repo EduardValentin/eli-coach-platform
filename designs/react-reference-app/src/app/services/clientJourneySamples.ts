@@ -120,6 +120,15 @@ export type PrototypeDaysSincePayment =
 export const PROTOTYPE_DAYS_SINCE_PAYMENT: readonly PrototypeDaysSincePayment[] =
   ['stage', '1', '5', '13', '14', '30', '100'];
 
+export type PrototypePaidThrough = 'ahead' | 'passed';
+
+export const PROTOTYPE_PAID_THROUGH: readonly PrototypePaidThrough[] = [
+  'ahead',
+  'passed',
+];
+
+const PAID_THROUGH_PASSED_DAYS_AGO = 100;
+
 const PART_REFUND_SHARE = 1 / 3;
 
 export type PrototypeLifeStage = 'none' | 'pregnant';
@@ -164,6 +173,7 @@ export type JourneySeed = {
   paymentProblem: boolean;
   cardOnFile: PrototypeCardOnFile;
   daysSincePayment: PrototypeDaysSincePayment;
+  paidThrough: PrototypePaidThrough;
   now: Date;
 };
 
@@ -171,6 +181,7 @@ type SubscriptionSeed = {
   purchasedAt: Date;
   amountPaidCents: number;
   programReadyAt: Date | null;
+  paidThrough: PrototypePaidThrough;
   startPath: SubscriptionStartPath;
   status: SubscriptionStatus;
   refund: PrototypeRefund;
@@ -396,8 +407,12 @@ function runningSubscription(seed: SubscriptionSeed): CoachingSubscription {
     cardOnFile: SEEDED_CARDS[seed.cardOnFile],
   };
 
-  const day1 = seed.programReadyAt;
-  if (day1 === null) return base;
+  if (seed.programReadyAt === null) return base;
+
+  const day1 =
+    seed.paidThrough === 'passed'
+      ? subDays(seed.now, PAID_THROUGH_PASSED_DAYS_AGO)
+      : seed.programReadyAt;
 
   return { ...base, day1, periodEndsAt: periodEnd(day1, base.bundle, 0) };
 }
@@ -468,6 +483,10 @@ function seededPaidAt(seed: JourneySeed): Date {
 
   if (daysSincePayment !== 'stage') {
     return subDays(now, Number(daysSincePayment));
+  }
+
+  if (seed.paidThrough === 'passed' && !isBeforeStage(stage, 'program-ready')) {
+    return subDays(now, PAID_THROUGH_PASSED_DAYS_AGO);
   }
 
   const invitationPending = isBeforeStage(stage, 'account-created');
@@ -565,6 +584,7 @@ export function seedJourney(seed: JourneySeed): ClientJourney {
             bundleTotal(bundleForMonths(SEEDED_BUNDLE), pricing),
           ),
           programReadyAt: reached('program-ready') ? programReadyAt : null,
+          paidThrough: seed.paidThrough,
           startPath,
           status: subscriptionStatus,
           refund: seed.refund,
@@ -694,6 +714,7 @@ export function seedRosterJourneys(
       paymentProblem: false,
       cardOnFile: 'visa',
       daysSincePayment,
+      paidThrough: 'ahead',
       now,
     }),
   );
