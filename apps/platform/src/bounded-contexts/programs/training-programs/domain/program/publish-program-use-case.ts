@@ -21,8 +21,14 @@ export type ProgramPublishRefusal =
   | { code: "start-date-not-reached"; opensAt: Date }
   | { code: "coaching-ended" };
 
+type ProgramPublication = {
+  programId: string;
+  versionNumber: number;
+  publishedAt: Date;
+};
+
 export type PublishProgramResult =
-  | { status: "published"; versionNumber: number }
+  | { status: "published"; publication: ProgramPublication }
   | { status: "refused"; refusals: ProgramPublishRefusal[] }
   | {
       status:
@@ -106,10 +112,17 @@ export class PublishProgramUseCase {
       return { status: outcome };
     }
 
-    const { versionNumber, dayOne } = this.publishedPlanOf(publishing.program);
+    const { dayOne } = this.publishedPlanOf(publishing.program);
     await this.options.paidCoachingPort.startPaidPeriod({ clientId, dayOne });
 
-    return { status: outcome, versionNumber };
+    return {
+      status: "published",
+      publication: {
+        programId: program.id,
+        versionNumber: draft.versionNumber,
+        publishedAt: now,
+      },
+    };
   }
 
   private publishedPlanOf(program: Program): PublishedPlan {

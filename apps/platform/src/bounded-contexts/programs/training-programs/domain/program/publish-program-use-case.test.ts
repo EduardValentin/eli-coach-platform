@@ -201,13 +201,49 @@ describe("PublishProgramUseCase", () => {
     const result = await publishProgramUseCase.execute(COMMAND);
 
     // assert
-    expect(result).toEqual({ status: "published", versionNumber: 1 });
+    expect(result).toEqual({
+      status: "published",
+      publication: {
+        programId: "program-1",
+        versionNumber: 1,
+        publishedAt: NOW,
+      },
+    });
     expect(writes).toHaveLength(1);
     expect(writes[0].expectedUpdatedAt).toEqual(SAVED);
     expect(writes[0].program.toSnapshot()).toMatchObject({
       dayOne: NOW,
       updatedAt: NOW,
       versions: [{ number: 1, status: "published", publishedAt: NOW }],
+    });
+  });
+
+  it("names the later version it published as the publication", async () => {
+    // arrange
+    const { publishProgramUseCase } = publish({
+      programs: [
+        anasProgram([
+          {
+            ...draftOf(publishableContent()),
+            status: "published",
+            publishedAt: SAVED,
+          },
+          { ...draftOf(publishableContent()), number: 2 },
+        ]),
+      ],
+    });
+
+    // act
+    const result = await publishProgramUseCase.execute(COMMAND);
+
+    // assert
+    expect(result).toMatchObject({
+      status: "published",
+      publication: {
+        programId: "program-1",
+        versionNumber: 2,
+        publishedAt: NOW,
+      },
     });
   });
 
@@ -370,7 +406,7 @@ describe("PublishProgramUseCase", () => {
     const inLondon = await publishProgramUseCase.execute(COMMAND);
 
     // assert
-    expect(inAuckland).toEqual({ status: "published", versionNumber: 1 });
+    expect(inAuckland).toMatchObject({ status: "published" });
     expect(inLondon).toEqual({
       status: "refused",
       refusals: [{ code: "start-date-not-reached", opensAt: workStart }],
@@ -385,7 +421,7 @@ describe("PublishProgramUseCase", () => {
     const result = await publishProgramUseCase.execute(COMMAND);
 
     // assert
-    expect(result).toEqual({ status: "published", versionNumber: 1 });
+    expect(result).toMatchObject({ status: "published" });
   });
 
   it("publishes for a client whose coaching has not ended, a cancelled one inside her paid period included", async () => {
@@ -396,7 +432,7 @@ describe("PublishProgramUseCase", () => {
     const result = await publishProgramUseCase.execute(COMMAND);
 
     // assert
-    expect(result).toEqual({ status: "published", versionNumber: 1 });
+    expect(result).toMatchObject({ status: "published" });
   });
 
   it("refuses once her coaching has ended", async () => {

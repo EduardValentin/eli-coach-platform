@@ -188,6 +188,15 @@ export class Program {
     return this.publishedReading()?.plan ?? null;
   }
 
+  publishedExerciseIds(): ReadonlySet<string> {
+    const ids = this.versions
+      .map((version) => version.toSnapshot())
+      .filter((version) => version.status !== "draft")
+      .flatMap((version) => ProgramExerciseIds.usedBy(version.content));
+
+    return new Set(ids);
+  }
+
   private publishedSnapshot(): ProgramVersionSnapshot | undefined {
     return this.versions
       .map((version) => version.toSnapshot())

@@ -34,4 +34,49 @@ export class ProgramIncidentsAdapter implements ProgramIncidentsPort {
       },
     );
   }
+
+  programPublicationEmailFailed(
+    incident: Parameters<
+      ProgramIncidentsPort["programPublicationEmailFailed"]
+    >[0],
+  ) {
+    this.loggerPort.error(
+      "A program's publication email could not be delivered; the publication stands.",
+      this.publicationFieldsOf(incident, "program_publication_email_failure"),
+    );
+  }
+
+  programPublicationBellFailed(
+    incident: Parameters<
+      ProgramIncidentsPort["programPublicationBellFailed"]
+    >[0],
+  ) {
+    this.loggerPort.error(
+      "A program's publication bell item could not be recorded; the publication stands.",
+      this.publicationFieldsOf(incident, "program_publication_bell_failure"),
+    );
+  }
+
+  private publicationFieldsOf(
+    {
+      clientId,
+      programId,
+      versionNumber,
+      failure,
+      cause,
+    }: Parameters<ProgramIncidentsPort["programPublicationBellFailed"]>[0],
+    errorCategory: string,
+  ) {
+    return {
+      clientId,
+      programId,
+      versionNumber,
+      errorCategory,
+      failure,
+      ...(failure === "threw" && {
+        errorClass: errorClassOf(cause),
+        ...errorCodeOf(cause),
+      }),
+    };
+  }
 }

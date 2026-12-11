@@ -68,4 +68,77 @@ describe("ProgramIncidentsAdapter", () => {
       },
     );
   });
+
+  it.each([
+    ["programPublicationEmailFailed", "program_publication_email_failure"],
+    ["programPublicationBellFailed", "program_publication_bell_failure"],
+  ] as const)(
+    "logs %s by the three ids and the class and code of its cause, never the client's contact",
+    (incident, errorCategory) => {
+      // arrange
+      const consoleError = vi
+        .spyOn(console, "error")
+        .mockImplementation(() => undefined);
+      const programIncidentsAdapter = new ProgramIncidentsAdapter(
+        new ConsoleLoggerAdapter(),
+      );
+      const cause = Object.assign(new Error("ana@example.com, Ana"), {
+        code: "ECONNREFUSED",
+      });
+
+      // act
+      programIncidentsAdapter[incident]({
+        clientId: "client-1",
+        programId: "program-1",
+        versionNumber: 2,
+        failure: "threw",
+        cause,
+      });
+
+      // assert
+      expect(consoleError).toHaveBeenCalledOnce();
+      expect(consoleError.mock.calls[0][1]).toEqual({
+        clientId: "client-1",
+        programId: "program-1",
+        versionNumber: 2,
+        errorCategory,
+        failure: "threw",
+        errorClass: "Error",
+        errorCode: "ECONNREFUSED",
+      });
+      expect(JSON.stringify(consoleError.mock.calls)).not.toContain(
+        "ana@example.com",
+      );
+    },
+  );
+
+  it.each(["rejected", "unconfirmed", "no-contact"] as const)(
+    "logs an email that failed as %s by that outcome, with no error class",
+    (failure) => {
+      // arrange
+      const consoleError = vi
+        .spyOn(console, "error")
+        .mockImplementation(() => undefined);
+      const programIncidentsAdapter = new ProgramIncidentsAdapter(
+        new ConsoleLoggerAdapter(),
+      );
+
+      // act
+      programIncidentsAdapter.programPublicationEmailFailed({
+        clientId: "client-1",
+        programId: "program-1",
+        versionNumber: 1,
+        failure,
+      });
+
+      // assert
+      expect(consoleError.mock.calls[0][1]).toEqual({
+        clientId: "client-1",
+        programId: "program-1",
+        versionNumber: 1,
+        errorCategory: "program_publication_email_failure",
+        failure,
+      });
+    },
+  );
 });

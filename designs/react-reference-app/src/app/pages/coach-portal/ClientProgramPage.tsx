@@ -121,6 +121,7 @@ export function ClientProgramPage() {
           planNotice={laterStories && view.dayOne && <UpcomingBlockWarnings blocks={blocksOf(view)} dayOne={view.dayOne} today={view.today} />}
           versions={program.versions}
           versionStates="shown"
+          archivedMark="shown"
           versionAction={version =>
             !laterStories ? null : version.state === 'draft' ? (
               <Button variant="outline" size="sm" asChild>

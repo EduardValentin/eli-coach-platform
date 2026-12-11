@@ -80,6 +80,18 @@ describe("the week card of the coach's program page", () => {
     expect(screen.queryByText("Today")).toBeNull();
   });
 
+  it("puts the plan before the week card", async () => {
+    // arrange, act
+    await renderPage(examplePublishedPage({ now: WEDNESDAY_16_DECEMBER }));
+
+    // assert
+    const plan = screen.getByRole("heading", { name: "Plan" });
+    expect(
+      plan.compareDocumentPosition(weekSection()) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
   it("reads the week's dates, its block and week of the block, the split and the daily steps", async () => {
     // arrange, act
     await renderPage(examplePublishedPage({ now: "2026-12-04T13:00:00.000Z" }));

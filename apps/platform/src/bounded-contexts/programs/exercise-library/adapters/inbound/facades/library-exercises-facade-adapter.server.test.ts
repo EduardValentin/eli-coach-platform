@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type {
   LibraryExerciseEntry,
+  ListLibraryExercisesByIdsUseCase,
   ListLibraryExercisesUseCase,
 } from "~/bounded-contexts/programs/exercise-library/domain/exercise";
 import type { UnitOfWork } from "~/shared/http/unit-of-work";
@@ -57,6 +58,7 @@ const ARCHIVED_BIKE: LibraryExerciseEntry = {
 
 function libraryExercisesFacadeAdapterOver(exercises: LibraryExerciseEntry[]) {
   const listedFor: string[] = [];
+  const listedByIds: (readonly string[])[] = [];
   let unitsOfWorkOpened = 0;
   const listLibraryExercisesUseCase = {
     execute: async (ownerAccountId: string) => {
@@ -65,6 +67,13 @@ function libraryExercisesFacadeAdapterOver(exercises: LibraryExerciseEntry[]) {
       return exercises;
     },
   } as unknown as ListLibraryExercisesUseCase;
+  const listLibraryExercisesByIdsUseCase = {
+    execute: async (exerciseIds: readonly string[]) => {
+      listedByIds.push(exerciseIds);
+
+      return exercises;
+    },
+  } as unknown as ListLibraryExercisesByIdsUseCase;
   const unitOfWork: UnitOfWork = async (work) => {
     unitsOfWorkOpened += 1;
 
@@ -74,9 +83,11 @@ function libraryExercisesFacadeAdapterOver(exercises: LibraryExerciseEntry[]) {
   return {
     libraryExercisesFacadeAdapter: new LibraryExercisesFacadeAdapter({
       listLibraryExercisesUseCase,
+      listLibraryExercisesByIdsUseCase,
       unitOfWork,
     }),
     listedFor,
+    listedByIds,
     unitsOfWorkOpened: () => unitsOfWorkOpened,
   };
 }
@@ -109,6 +120,7 @@ describe("LibraryExercisesFacadeAdapter", () => {
         role: "main-compound",
         tags: ["Strength"],
         cues: "Chin tucked.",
+        videoId: VIDEO_ID,
         videoPath: `/api/exercises/${HIP_THRUST_ID}/video/${VIDEO_ID}`,
         archived: false,
       },
@@ -126,6 +138,7 @@ describe("LibraryExercisesFacadeAdapter", () => {
         role: null,
         tags: [],
         cues: "",
+        videoId: null,
         videoPath: null,
         archived: true,
       },
@@ -140,6 +153,49 @@ describe("LibraryExercisesFacadeAdapter", () => {
 
     // act
     await libraryExercisesFacadeAdapter.listLibraryExercises(COACH_ACCOUNT_ID);
+
+    // assert
+    expect(unitsOfWorkOpened()).toBe(1);
+  });
+
+  it("answers the named exercises as the coach's listing does, with each video's id", async () => {
+    // arrange
+    const { libraryExercisesFacadeAdapter, listedByIds } =
+      libraryExercisesFacadeAdapterOver([HIP_THRUST, ARCHIVED_BIKE]);
+
+    // act
+    const exercises = await libraryExercisesFacadeAdapter.listExercisesByIds([
+      HIP_THRUST_ID,
+      BIKE_ID,
+    ]);
+
+    // assert
+    expect(exercises).toEqual([
+      expect.objectContaining({
+        exerciseId: HIP_THRUST_ID,
+        name: "Hip thrust",
+        videoId: VIDEO_ID,
+        videoPath: `/api/exercises/${HIP_THRUST_ID}/video/${VIDEO_ID}`,
+        archived: false,
+      }),
+      expect.objectContaining({
+        exerciseId: BIKE_ID,
+        name: "Bike",
+        videoId: null,
+        videoPath: null,
+        archived: true,
+      }),
+    ]);
+    expect(listedByIds).toEqual([[HIP_THRUST_ID, BIKE_ID]]);
+  });
+
+  it("reads by id inside a unit of work too", async () => {
+    // arrange
+    const { libraryExercisesFacadeAdapter, unitsOfWorkOpened } =
+      libraryExercisesFacadeAdapterOver([]);
+
+    // act
+    await libraryExercisesFacadeAdapter.listExercisesByIds([HIP_THRUST_ID]);
 
     // assert
     expect(unitsOfWorkOpened()).toBe(1);

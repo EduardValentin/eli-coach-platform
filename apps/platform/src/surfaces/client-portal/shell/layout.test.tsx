@@ -118,6 +118,7 @@ function renderClientLayout(
     {
       children: [
         { Component: () => <p>Dashboard page</p>, index: true },
+        { Component: () => <h1>Her program</h1>, path: "program" },
         { Component: () => <h1>Her check-ins</h1>, path: "checkins" },
         { Component: ProfilePage, path: "profile" },
         { Component: () => <h1>Her resources</h1>, path: "resources" },
@@ -171,7 +172,7 @@ describe("ClientLayoutRoute", () => {
     expect(screen.getByRole("main")).toHaveTextContent("Dashboard page");
   });
 
-  it("lists the dashboard, her profile, her resources and her settings, marking the dashboard as the page being read", async () => {
+  it("lists the dashboard, her program, her check-ins, her profile, her resources and her settings, marking the dashboard as the page being read", async () => {
     // arrange, act
     renderClientLayout();
 
@@ -183,6 +184,7 @@ describe("ClientLayoutRoute", () => {
 
     expect(links.map((link) => link.textContent)).toEqual([
       "Dashboard",
+      "Program",
       "Check-ins",
       "Profile",
       "Resources",
@@ -190,17 +192,19 @@ describe("ClientLayoutRoute", () => {
     ]);
     expect(links[0]).toHaveAttribute("href", "/client");
     expect(links[0]).toHaveAttribute("aria-current", "page");
-    expect(links[1]).toHaveAttribute("href", "/client/checkins");
+    expect(links[1]).toHaveAttribute("href", "/client/program");
     expect(links[1]).not.toHaveAttribute("aria-current");
-    expect(links[2]).toHaveAttribute("href", "/client/profile");
+    expect(links[2]).toHaveAttribute("href", "/client/checkins");
     expect(links[2]).not.toHaveAttribute("aria-current");
-    expect(links[3]).toHaveAttribute("href", "/client/resources");
+    expect(links[3]).toHaveAttribute("href", "/client/profile");
     expect(links[3]).not.toHaveAttribute("aria-current");
-    expect(links[4]).toHaveAttribute("href", "/client/settings");
+    expect(links[4]).toHaveAttribute("href", "/client/resources");
     expect(links[4]).not.toHaveAttribute("aria-current");
+    expect(links[5]).toHaveAttribute("href", "/client/settings");
+    expect(links[5]).not.toHaveAttribute("aria-current");
   });
 
-  it("puts the dashboard, her check-ins and her profile in the tab bar and leaves her resources and settings to the More sheet", async () => {
+  it("puts the dashboard, her program, her check-ins and her profile in the tab bar and leaves her resources and settings to the More sheet", async () => {
     // arrange, act
     renderClientLayout();
 
@@ -213,10 +217,14 @@ describe("ClientLayoutRoute", () => {
       within(tabs)
         .getAllByRole("link")
         .map((link) => link.textContent),
-    ).toEqual(["Dashboard", "Check-ins", "Profile"]);
+    ).toEqual(["Dashboard", "Program", "Check-ins", "Profile"]);
     expect(
       within(tabs).getByRole("link", { name: "Dashboard" }),
     ).toHaveAttribute("aria-current", "page");
+    expect(within(tabs).getByRole("link", { name: "Program" })).toHaveAttribute(
+      "href",
+      "/client/program",
+    );
     expect(
       within(tabs).getByRole("link", { name: "Check-ins" }),
     ).toHaveAttribute("href", "/client/checkins");
@@ -320,6 +328,28 @@ describe("ClientLayoutRoute", () => {
       within(navigation).getByRole("link", { name: "Check-ins" }),
     ).toHaveTextContent(/^Check-ins$/);
     expect(screen.queryByText(/waiting on you/)).not.toBeInTheDocument();
+  });
+
+  it("marks her program as the page being read on the program page", async () => {
+    // arrange, act
+    renderClientLayout(ANA, "/client/program");
+
+    // assert
+    const navigation = await screen.findByRole("navigation", {
+      name: "Client portal navigation",
+    });
+    const tabs = screen.getByRole("navigation", { name: "Client portal tabs" });
+
+    expect(
+      within(navigation).getByRole("link", { name: "Program" }),
+    ).toHaveAttribute("aria-current", "page");
+    expect(within(tabs).getByRole("link", { name: "Program" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(
+      within(navigation).getByRole("link", { name: "Dashboard" }),
+    ).not.toHaveAttribute("aria-current");
   });
 
   it("marks her check-ins as the page being read on the check-ins page", async () => {
@@ -466,6 +496,79 @@ describe("ClientLayoutRoute", () => {
       "href",
       `/client/checkins?checkin=${NEXT_CHECK_IN.id}`,
     );
+  });
+
+  it("lists a published program in her bell beside a check-in item, linking to her program", async () => {
+    // arrange
+    const user = userEvent.setup();
+    renderClientLayout(ANA, "/client", {
+      bell: {
+        ...APPROVED_BELL,
+        notifications: [
+          {
+            id: "2c3d4e5f-6a7b-4c8d-8e9f-1a2b3c4d5e6f",
+            kind: "program.published",
+            facts: { publication: "first" },
+            arrivedAt: "2026-10-13T07:30:00.000Z",
+            unread: true,
+          },
+          ...APPROVED_BELL.notifications,
+        ],
+        unreadCount: 2,
+      },
+    });
+    const sidebar = await screen.findByRole("complementary", {
+      name: "Client portal sidebar",
+    });
+
+    // act
+    await user.click(
+      within(sidebar).getByRole("button", { name: "Notifications, 2 unread" }),
+    );
+
+    // assert
+    const bell = await screen.findByRole("dialog", { name: "Notifications" });
+    const rows = within(bell).getAllByRole("link");
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toHaveTextContent("Your program is ready");
+    expect(rows[0]).toHaveTextContent("Eli published your program.");
+    expect(rows[0]).toHaveAttribute("href", "/client/program");
+    expect(rows[1]).toHaveTextContent("Check-in approved");
+  });
+
+  it("still lists the check-in item when a program item's facts are unreadable", async () => {
+    // arrange
+    const user = userEvent.setup();
+    renderClientLayout(ANA, "/client", {
+      bell: {
+        ...APPROVED_BELL,
+        notifications: [
+          {
+            id: "2c3d4e5f-6a7b-4c8d-8e9f-1a2b3c4d5e6f",
+            kind: "program.published",
+            facts: {},
+            arrivedAt: "2026-10-13T07:30:00.000Z",
+            unread: true,
+          },
+          ...APPROVED_BELL.notifications,
+        ],
+        unreadCount: 2,
+      },
+    });
+    const sidebar = await screen.findByRole("complementary", {
+      name: "Client portal sidebar",
+    });
+
+    // act
+    await user.click(
+      within(sidebar).getByRole("button", { name: /^Notifications/ }),
+    );
+
+    // assert
+    const bell = await screen.findByRole("dialog", { name: "Notifications" });
+    const rows = within(bell).getAllByRole("link");
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toHaveTextContent("Check-in approved");
   });
 
   it("marks her settings as the page being read on the settings page", async () => {

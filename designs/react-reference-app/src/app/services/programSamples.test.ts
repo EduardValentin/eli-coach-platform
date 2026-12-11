@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PROGRAM_SEEDS, programForSeed, seededPrograms, seedRequiresProgramReady, type SeedClient } from './programSamples';
 import { SAMPLE_EXERCISES } from './exerciseSamples';
-import { currentVersion, draftOf, roleForSlot } from '../domain/program';
+import { currentVersion, draftOf, programExerciseIds, roleForSlot } from '../domain/program';
 import { rowAtWeek } from '../domain/programProgression';
 import { blockingProblems, ruleContextFor } from '../domain/programRules';
 import { slotPlanFor } from '../domain/splitTemplates';
@@ -12,7 +12,7 @@ const exercisesById = new Map(SAMPLE_EXERCISES.map(exercise => [exercise.id, exe
 
 describe('programForSeed', () => {
   it('lists the seeds the Dev Toggle offers', () => {
-    expect(PROGRAM_SEEDS).toEqual(['none', 'draft', 'published', 'two-versions', 'draft-reading']);
+    expect(PROGRAM_SEEDS).toEqual(['none', 'draft', 'published', 'two-versions', 'draft-reading', 'published-reading']);
   });
 
   it('has no program for the none seed', () => {
@@ -29,6 +29,39 @@ describe('programForSeed', () => {
       block.sessions.flatMap(session => session.rows),
     );
     expect(rows?.every(row => row.exerciseId !== '')).toBe(true);
+  });
+
+  describe('the published-reading seed', () => {
+    it('publishes the draft-reading content as version 1 on day one', () => {
+      // arrange
+      const draft = programForSeed('draft-reading', CLIENT, SAMPLE_EXERCISES)!;
+
+      // act
+      const published = programForSeed('published-reading', CLIENT, SAMPLE_EXERCISES)!;
+
+      // assert
+      expect(published.versions).toHaveLength(1);
+      expect(published.versions[0]).toMatchObject({ number: 1, state: 'published', publishedAt: DAY_ONE });
+      const { header, nutritionNotes, lifestyleNotes } = published.versions[0].content;
+      expect({ header, nutritionNotes, lifestyleNotes }).toEqual({
+        header: draft.versions[0].content.header,
+        nutritionNotes: draft.versions[0].content.nutritionNotes,
+        lifestyleNotes: draft.versions[0].content.lifestyleNotes,
+      });
+      expect(programExerciseIds(published)).toEqual(programExerciseIds(draft));
+      expect(seedRequiresProgramReady('published-reading')).toBe(true);
+    });
+
+    it('picks no archived exercise', () => {
+      // arrange
+      const archivedIds = new Set(SAMPLE_EXERCISES.filter(exercise => exercise.archivedAt !== undefined).map(exercise => exercise.id));
+
+      // act
+      const ids = programExerciseIds(programForSeed('published-reading', CLIENT, SAMPLE_EXERCISES)!);
+
+      // assert
+      expect(ids.filter(id => archivedIds.has(id))).toEqual([]);
+    });
   });
 
   describe('the draft-reading seed', () => {
@@ -276,6 +309,6 @@ describe('seededPrograms', () => {
     const needs = PROGRAM_SEEDS.filter(seedRequiresProgramReady);
 
     // assert
-    expect(needs).toEqual(['published', 'two-versions']);
+    expect(needs).toEqual(['published', 'two-versions', 'published-reading']);
   });
 });

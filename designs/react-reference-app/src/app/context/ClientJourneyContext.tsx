@@ -51,6 +51,7 @@ import {
   type PrototypeCardOnFile,
   type PrototypeDaysSincePayment,
   type PrototypePaidThrough,
+  type PrototypeProgramReadyDay,
   type PrototypeLifeStage,
   type PrototypeMeasurementsDue,
   type PrototypeRefund,
@@ -110,6 +111,7 @@ export type DemoJourneyOptions = {
   cardOnFile: PrototypeCardOnFile;
   daysSincePayment: PrototypeDaysSincePayment;
   paidThrough: PrototypePaidThrough;
+  programReadyDay: PrototypeProgramReadyDay;
 };
 
 export type JourneySubmission = {
@@ -274,6 +276,7 @@ export function ClientJourneyProvider({ children }: { children: ReactNode }) {
     journeyCardOnFile,
     journeyDaysSincePayment,
     journeyPaidThrough,
+    journeyProgramReadyDay,
     prototypeMode,
   } = appState;
 
@@ -310,6 +313,7 @@ export function ClientJourneyProvider({ children }: { children: ReactNode }) {
         cardOnFile: journeyCardOnFile,
         daysSincePayment: journeyDaysSincePayment,
         paidThrough: journeyPaidThrough,
+        programReadyDay: journeyProgramReadyDay,
         now: new Date(),
       }),
       [AWAITING_REVIEW_CALL_ID]: seedAwaitingReviewJourney(prototypeMode),
@@ -343,6 +347,7 @@ export function ClientJourneyProvider({ children }: { children: ReactNode }) {
           cardOnFile: options.cardOnFile,
           daysSincePayment: options.daysSincePayment,
           paidThrough: options.paidThrough,
+          programReadyDay: options.programReadyDay,
           now: new Date(),
         }),
       }));
@@ -367,6 +372,7 @@ export function ClientJourneyProvider({ children }: { children: ReactNode }) {
       cardOnFile: journeyCardOnFile,
       daysSincePayment: journeyDaysSincePayment,
       paidThrough: journeyPaidThrough,
+      programReadyDay: journeyProgramReadyDay,
     });
   }, [
     seedDemoJourney,
@@ -386,6 +392,7 @@ export function ClientJourneyProvider({ children }: { children: ReactNode }) {
     journeyCardOnFile,
     journeyDaysSincePayment,
     journeyPaidThrough,
+    journeyProgramReadyDay,
     prototypeMode,
   ]);
 

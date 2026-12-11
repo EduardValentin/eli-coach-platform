@@ -129,6 +129,9 @@ export const PROTOTYPE_PAID_THROUGH: readonly PrototypePaidThrough[] = [
 
 const PAID_THROUGH_PASSED_DAYS_AGO = 100;
 
+export const PROTOTYPE_PROGRAM_READY_DAYS = ['yesterday', 'today'] as const;
+export type PrototypeProgramReadyDay = (typeof PROTOTYPE_PROGRAM_READY_DAYS)[number];
+
 const PART_REFUND_SHARE = 1 / 3;
 
 export type PrototypeLifeStage = 'none' | 'pregnant';
@@ -174,6 +177,7 @@ export type JourneySeed = {
   cardOnFile: PrototypeCardOnFile;
   daysSincePayment: PrototypeDaysSincePayment;
   paidThrough: PrototypePaidThrough;
+  programReadyDay?: PrototypeProgramReadyDay;
   now: Date;
 };
 
@@ -523,6 +527,7 @@ export function seedJourney(seed: JourneySeed): ClientJourney {
     prototypeMode,
     measurementsDue,
     seededPhotos,
+    programReadyDay = 'yesterday',
     now,
   } = seed;
   const reached = (target: JourneyStage) => !isBeforeStage(stage, target);
@@ -531,7 +536,7 @@ export function seedJourney(seed: JourneySeed): ClientJourney {
   const paymentLinkSentAt = subDays(paidAt, 1);
   const invitedAt = paidAt;
   const submittedAt = subDays(now, SUBMITTED_DAYS_AGO);
-  const programReadyAt = subDays(now, 1);
+  const programReadyAt = programReadyDay === 'today' ? now : subDays(now, 1);
   const onboarding = seedOnboarding(seed, submittedAt);
   const measurements = reached('submitted')
     ? seedMeasurements(

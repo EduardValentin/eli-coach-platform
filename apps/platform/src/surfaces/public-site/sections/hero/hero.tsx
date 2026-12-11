@@ -303,14 +303,15 @@ function HeroLead({ waitlist }: { waitlist: WaitlistPresentation }) {
   if (waitlist.mode === "open") {
     return (
       <>
-        Strength, nutrition, and cycle-aware coaching, with{" "}
+        Strength and nutrition coaching for a better lifestyle. Join the waiting
+        list for limited{" "}
         <Link
           className="underline decoration-text-inverted/40 underline-offset-4 transition-colors hover:decoration-text-inverted"
           to={PRICING_PATH}
         >
-          waitlist pricing
+          reduced pricing
         </Link>
-        , limited to {waitlist.reducedPricingPlaces.total} spots.
+        .
       </>
     );
   }

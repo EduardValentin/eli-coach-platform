@@ -5,6 +5,7 @@ import {
   coachCheckinPath,
 } from '../utils/checkinLinks';
 import { formatShortDay, formatSlotTime } from '../utils/dateFormatters';
+import type { Program, ProgramVersion } from './program';
 import { PROGRAM_READY_NOTIFICATION } from '../utils/reviewCallListing';
 
 export type NotificationParty = 'coach' | 'client';
@@ -49,7 +50,8 @@ export type NotificationEvent =
   | { kind: 'check-in.series-stopped'; facts: Record<string, never> }
   | { kind: 'check-in.series-clashes'; facts: SeriesClashFacts }
   | { kind: 'message.received'; facts: MessageFacts }
-  | { kind: 'program.ready'; facts: Record<string, never> };
+  | { kind: 'program.ready'; facts: Record<string, never> }
+  | { kind: 'program.published'; facts: { publication: 'first' | 'later' } };
 
 export type NotificationKind = NotificationEvent['kind'];
 
@@ -65,6 +67,8 @@ export type DescribedNotification = { title: string; line: string; href: string 
 
 export const BELL_RULES = { latest: 30, windowDays: 90 } as const;
 
+const CLIENT_PROGRAM_PATH = '/portal/program';
+
 const POST_MVP_KINDS: readonly NotificationKind[] = ['message.received', 'program.ready'];
 
 const MINUTE_MS = 60 * 1000;
@@ -77,6 +81,32 @@ export function recipientKey(recipient: NotificationRecipient): string {
 
 export function isPostMvpNotification(notification: NotificationEvent): boolean {
   return POST_MVP_KINDS.includes(notification.kind);
+}
+
+export type PublicationArrival = {
+  id: string;
+  event: Extract<NotificationEvent, { kind: 'program.published' }>;
+  arrivedAt: Date;
+};
+
+type PublishedVersion = ProgramVersion & { publishedAt: Date };
+
+function isPublished(version: ProgramVersion): version is PublishedVersion {
+  return version.publishedAt !== null;
+}
+
+function publicationOrderOf(version: ProgramVersion): 'first' | 'later' {
+  return version.number === 1 ? 'first' : 'later';
+}
+
+export function publicationArrivals(program: Program | undefined): PublicationArrival[] {
+  if (!program) return [];
+
+  return program.versions.filter(isPublished).map((version) => ({
+    id: `program-published-${program.callId}-${version.number}`,
+    event: { kind: 'program.published', facts: { publication: publicationOrderOf(version) } },
+    arrivedAt: version.publishedAt,
+  }));
 }
 
 export function isUnread(notification: BellNotification): boolean {
@@ -230,6 +260,14 @@ export function describeNotification(
         line: PROGRAM_READY_NOTIFICATION.message,
         href: PROGRAM_READY_NOTIFICATION.link,
       };
+    case 'program.published':
+      return notification.facts.publication === 'first'
+        ? { title: 'Your program is ready', line: `${COACH_DISPLAY_NAME} published your program.`, href: CLIENT_PROGRAM_PATH }
+        : {
+            title: 'Your program was updated',
+            line: `${COACH_DISPLAY_NAME} published changes to your program.`,
+            href: CLIENT_PROGRAM_PATH,
+          };
     default:
       return {
         ...momentCopy(notification.kind, notification.facts, reading),

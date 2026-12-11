@@ -1,5 +1,6 @@
 import type {
   LibraryExerciseEntry,
+  ListLibraryExercisesByIdsUseCase,
   ListLibraryExercisesUseCase,
 } from "~/bounded-contexts/programs/exercise-library/domain/exercise";
 import type {
@@ -11,6 +12,7 @@ import type { UnitOfWork } from "~/shared/http/unit-of-work";
 
 type LibraryExercisesFacadeAdapterOptions = {
   listLibraryExercisesUseCase: ListLibraryExercisesUseCase;
+  listLibraryExercisesByIdsUseCase: ListLibraryExercisesByIdsUseCase;
   unitOfWork: UnitOfWork;
 };
 
@@ -22,6 +24,16 @@ export class LibraryExercisesFacadeAdapter implements LibraryExercisesFacade {
   ): Promise<LibraryExerciseView[]> {
     const exercises = await this.options.unitOfWork(() =>
       this.options.listLibraryExercisesUseCase.execute(coachAccountId),
+    );
+
+    return exercises.map((exercise) => this.viewOf(exercise));
+  }
+
+  async listExercisesByIds(
+    exerciseIds: readonly string[],
+  ): Promise<LibraryExerciseView[]> {
+    const exercises = await this.options.unitOfWork(() =>
+      this.options.listLibraryExercisesByIdsUseCase.execute(exerciseIds),
     );
 
     return exercises.map((exercise) => this.viewOf(exercise));
@@ -42,6 +54,7 @@ export class LibraryExercisesFacadeAdapter implements LibraryExercisesFacade {
       role: exercise.role,
       tags: exercise.tags,
       cues: exercise.cues,
+      videoId: exercise.video?.videoId ?? null,
       videoPath:
         exercise.video &&
         exerciseVideoPath(exercise.id, exercise.video.videoId),

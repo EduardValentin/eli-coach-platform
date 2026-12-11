@@ -109,4 +109,22 @@ describe("WaitlistSpotsCounter", () => {
     // assert
     expect(container).toBeEmptyDOMElement();
   });
+
+  it("is plain text with no decorative mark beside it", () => {
+    // arrange
+    render(
+      <WaitlistSpotsCounter
+        waitlist={presented({
+          reducedPricingPlaces: { remaining: 8, total: 10 },
+        })}
+      />,
+    );
+
+    // act
+    const status = screen.getByRole("status");
+
+    // assert
+    expect(status.querySelector('[aria-hidden="true"]')).toBeNull();
+    expect(status.textContent).toBe("8 spots left");
+  });
 });

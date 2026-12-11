@@ -1,4 +1,5 @@
 import type {
+  AnnounceProgramPublicationUseCase,
   DiscardProgramDraftResult,
   DiscardProgramDraftUseCase,
   DraftSummary,
@@ -1101,11 +1102,29 @@ describe("CoachProgramController saveDraft", () => {
   });
 });
 
+const PUBLISHED: PublishProgramResult = {
+  status: "published",
+  publication: {
+    programId: "program-1",
+    versionNumber: 2,
+    publishedAt: new Date("2026-12-04T12:00:00.000Z"),
+  },
+};
+
+const VERSION_ONE_PUBLISHED: PublishProgramResult = {
+  ...PUBLISHED,
+  publication: { ...PUBLISHED.publication, versionNumber: 1 },
+};
+
 describe("CoachProgramController publish", () => {
   it("publishes her draft for the signed-in coach inside one unit of work and answers the program page to open", async () => {
     // arrange
-    const { coachProgramController, publishProgram, unitOfWork } =
-      createController({ publish: { status: "published", versionNumber: 1 } });
+    const {
+      coachProgramController,
+      publishProgram,
+      unitOfWork,
+      announceProgramPublication,
+    } = createController();
 
     // act
     const response = await coachProgramController.publish(
@@ -1126,13 +1145,68 @@ describe("CoachProgramController publish", () => {
       expectedUpdatedAt: SAVED_AT,
       timeZone: "Europe/Bucharest",
     });
+    expect(announceProgramPublication).toHaveBeenCalledOnce();
+    expect(announceProgramPublication).toHaveBeenCalledWith({
+      clientId: CLIENT_ID,
+      programId: "program-1",
+      versionNumber: 2,
+      publishedAt: new Date("2026-12-04T12:00:00.000Z"),
+    });
   });
 
-  it("settles her renewal once, after the unit of work has resolved with version 1 published, and answers as before", async () => {
+  it("announces only once the unit of work has resolved with the publication", async () => {
+    // arrange
+    const { coachProgramController, unitOfWork, announceProgramPublication } =
+      createController();
+    unitOfWork.mockImplementation(async (work) => {
+      const result = await work();
+
+      expect(announceProgramPublication).not.toHaveBeenCalled();
+
+      return result;
+    });
+
+    // act
+    await coachProgramController.publish(
+      publishArgs(PUBLISH_REQUEST),
+      CLIENT_ID,
+    );
+
+    // assert
+    expect(announceProgramPublication).toHaveBeenCalledOnce();
+  });
+
+  it.each<PublishProgramResult>([
+    { status: "refused", refusals: [{ code: "coaching-ended" }] },
+    { status: "not-a-draft" },
+    { status: "no-program" },
+    { status: "changed-elsewhere" },
+    { status: "unknown-client" },
+    { status: "invalid-time-zone" },
+  ])("announces nothing for a publish answered $status", async (publish) => {
+    // arrange
+    const { coachProgramController, announceProgramPublication } =
+      createController({ publish });
+
+    // act
+    await coachProgramController.publish(
+      publishArgs(PUBLISH_REQUEST),
+      CLIENT_ID,
+    );
+
+    // assert
+    expect(announceProgramPublication).not.toHaveBeenCalled();
+  });
+
+  it("settles her renewal once, after the unit of work has resolved with version 1 published and before the announcement, and answers as before", async () => {
     // arrange
     const order: string[] = [];
-    const { coachProgramController, unitOfWork, settlePaidCoaching } =
-      createController({ publish: { status: "published", versionNumber: 1 } });
+    const {
+      coachProgramController,
+      unitOfWork,
+      settlePaidCoaching,
+      announceProgramPublication,
+    } = createController({ publish: VERSION_ONE_PUBLISHED });
     unitOfWork.mockImplementation(async (work) => {
       const result = await work();
       order.push("committed");
@@ -1141,6 +1215,9 @@ describe("CoachProgramController publish", () => {
     });
     settlePaidCoaching.mockImplementation(async () => {
       order.push("settled");
+    });
+    announceProgramPublication.mockImplementation(async () => {
+      order.push("announced");
     });
 
     // act
@@ -1152,7 +1229,7 @@ describe("CoachProgramController publish", () => {
     // assert
     expect(settlePaidCoaching).toHaveBeenCalledOnce();
     expect(settlePaidCoaching).toHaveBeenCalledWith(CLIENT_ID);
-    expect(order).toEqual(["committed", "settled"]);
+    expect(order).toEqual(["committed", "settled", "announced"]);
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
       status: "published",
@@ -1163,7 +1240,7 @@ describe("CoachProgramController publish", () => {
   it("settles nothing for a later version published, which did not start her paid period", async () => {
     // arrange
     const { coachProgramController, settlePaidCoaching } = createController({
-      publish: { status: "published", versionNumber: 2 },
+      publish: PUBLISHED,
     });
 
     // act
@@ -1463,15 +1540,14 @@ function createController(
     );
   const publishProgram = vi
     .fn()
-    .mockResolvedValue(
-      options.publish ?? { status: "published", versionNumber: 1 },
-    );
+    .mockResolvedValue(options.publish ?? PUBLISHED);
   const discardProgramDraft = vi
     .fn()
     .mockResolvedValue(options.discard ?? { status: "discarded" });
   const unitOfWork = vi.fn((work: () => Promise<unknown>) => work());
   const programStartFailed = vi.fn();
   const settlePaidCoaching = vi.fn().mockResolvedValue(undefined);
+  const announceProgramPublication = vi.fn().mockResolvedValue(undefined);
   const coachProgramController = new CoachProgramController({
     readProgramCardUseCase: {
       execute: readProgramCard,
@@ -1500,10 +1576,15 @@ function createController(
     settlePaidCoachingUseCase: {
       execute: settlePaidCoaching,
     } as unknown as SettlePaidCoachingUseCase,
+    announceProgramPublicationUseCase: {
+      execute: announceProgramPublication,
+    } as unknown as AnnounceProgramPublicationUseCase,
     unitOfWork: unitOfWork as UnitOfWork,
     programIncidentsPort: {
       programStartFailed,
       paidCoachingNotSettled: vi.fn(),
+      programPublicationEmailFailed: vi.fn(),
+      programPublicationBellFailed: vi.fn(),
     },
   });
 
@@ -1520,6 +1601,7 @@ function createController(
     settlePaidCoaching,
     unitOfWork,
     programStartFailed,
+    announceProgramPublication,
   };
 }
 

@@ -19,7 +19,7 @@ import { filledRow, initialContent } from '../domain/programSuggestions';
 import { SPLIT_TEMPLATES, type SlotPlan } from '../domain/splitTemplates';
 import { warmUpItem } from '../domain/warmUpEditing';
 
-export const PROGRAM_SEEDS = ['none', 'draft', 'published', 'two-versions', 'draft-reading'] as const;
+export const PROGRAM_SEEDS = ['none', 'draft', 'published', 'two-versions', 'draft-reading', 'published-reading'] as const;
 export type ProgramSeed = (typeof PROGRAM_SEEDS)[number];
 
 const SEED_SETUP: ProgramSetup = {
@@ -265,6 +265,9 @@ export function programForSeed(seed: ProgramSeed, client: SeedClient, library: r
   }
   if (seed === 'draft-reading') {
     return programOf(client, [{ number: 1, state: 'draft', publishedAt: null, whatChanged: '', content: withReadingTexts(content) }]);
+  }
+  if (seed === 'published-reading') {
+    return programOf(client, [{ number: 1, state: 'published', publishedAt, whatChanged: '', content: withReadingTexts(content) }]);
   }
   if (seed === 'published') {
     return programOf(client, [{ number: 1, state: 'published', publishedAt, whatChanged: '', content: withWeeklyTargets(content) }]);

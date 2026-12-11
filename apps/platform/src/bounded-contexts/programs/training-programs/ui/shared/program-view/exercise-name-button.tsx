@@ -9,6 +9,7 @@ import {
   useOpenExerciseDetail,
   type ExerciseDetailContent,
 } from "./exercise-detail-content";
+import { useShowsArchivedMark } from "./archived-mark";
 import { InlineTextButton } from "./inline-text-button";
 import { exerciseNameOf } from "./program-view";
 
@@ -73,28 +74,19 @@ export function ArchivedBadge({ id }: { id?: string }) {
 }
 
 /** Whether it is archived, what the name opens, then where it sits when the day holds it more than once: "archived, cues, segment 2". */
-function spokenOpens(
-  exercise: LibraryExercise,
-  place: string | undefined,
-): string {
-  return [
-    exercise.archived && "archived",
-    exercise.videoPath ? "cues and video" : "cues",
-    place,
-  ]
+type SpokenOpens = {
+  mark: "archived" | null;
+  exercise: LibraryExercise;
+  place: string | undefined;
+};
+
+function spokenOpens({ mark, exercise, place }: SpokenOpens): string {
+  return [mark, exercise.videoPath ? "cues and video" : "cues", place]
     .filter(Boolean)
     .join(", ");
 }
 
-function ArchivedName({
-  exercise,
-  children,
-}: {
-  exercise: LibraryExercise;
-  children: ReactNode;
-}) {
-  if (!exercise.archived) return children;
-
+function ArchivedName({ children }: { children: ReactNode }) {
   return (
     <span className="inline-flex min-w-0 flex-wrap items-center gap-x-2">
       {children}
@@ -120,6 +112,7 @@ export function ExerciseNameButton({
 }: ExerciseNameButtonProps) {
   const openDetail = useOpenExerciseDetail();
   const opensId = useId();
+  const showsArchivedMark = useShowsArchivedMark(detail?.exercise);
 
   if (!detail) {
     return (
@@ -136,22 +129,32 @@ export function ExerciseNameButton({
     );
   }
 
+  const nameButton = (
+    <InlineTextButton
+      aria-haspopup="dialog"
+      aria-describedby={opensId}
+      size={TEXT_SIZE[size]}
+      weight={weight}
+      className={cn("leading-snug", ROW_CLASS[size])}
+      onClick={(event) => openDetail(detail, event.currentTarget)}
+    >
+      <ExerciseNameWords exercise={detail.exercise} />
+    </InlineTextButton>
+  );
+
   return (
     <>
-      <ArchivedName exercise={detail.exercise}>
-        <InlineTextButton
-          aria-haspopup="dialog"
-          aria-describedby={opensId}
-          size={TEXT_SIZE[size]}
-          weight={weight}
-          className={cn("leading-snug", ROW_CLASS[size])}
-          onClick={(event) => openDetail(detail, event.currentTarget)}
-        >
-          <ExerciseNameWords exercise={detail.exercise} />
-        </InlineTextButton>
-      </ArchivedName>
+      {showsArchivedMark ? (
+        <ArchivedName>{nameButton}</ArchivedName>
+      ) : (
+        nameButton
+      )}
       <span id={opensId} aria-hidden="true" className="sr-only">
-        {spokenOpens(detail.exercise, place)}
+        {spokenOpens({
+          mark: showsArchivedMark ? "archived" : null,
+          exercise: detail.exercise,
+          place,
+        })}
       </span>
     </>
   );

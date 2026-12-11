@@ -81,6 +81,7 @@ import {
   PROTOTYPE_DAYS_SINCE_PAYMENT,
   PROTOTYPE_LIFE_STAGES,
   PROTOTYPE_PAID_THROUGH,
+  PROTOTYPE_PROGRAM_READY_DAYS,
   PROTOTYPE_MEASUREMENTS_DUE,
   PROTOTYPE_REFUNDS,
   PROTOTYPE_SEEDED_AVATARS,
@@ -89,6 +90,7 @@ import {
   type PrototypeDaysSincePayment,
   type PrototypeLifeStage,
   type PrototypePaidThrough,
+  type PrototypeProgramReadyDay,
   type PrototypeMeasurementsDue,
   type PrototypeRefund,
   type PrototypeSeededAvatar,
@@ -215,6 +217,7 @@ type AppState = {
   journeyCardOnFile: PrototypeCardOnFile;
   journeyDaysSincePayment: PrototypeDaysSincePayment;
   journeyPaidThrough: PrototypePaidThrough;
+  journeyProgramReadyDay: PrototypeProgramReadyDay;
   cancelOutcome: PrototypeCancelOutcome;
   startNowOutcome: PrototypeStartNowOutcome;
   paymentPortalOutcome: PrototypePaymentPortalOutcome;
@@ -296,6 +299,7 @@ const defaultState: AppState = {
   journeyCardOnFile: 'visa',
   journeyDaysSincePayment: 'stage',
   journeyPaidThrough: 'ahead',
+  journeyProgramReadyDay: 'yesterday',
   cancelOutcome: 'works',
   startNowOutcome: 'works',
   paymentPortalOutcome: 'works',
@@ -591,6 +595,11 @@ function parseDevParamsFromURL(): AppState {
     params.get('jpaidthrough'),
     defaultState.journeyPaidThrough,
   );
+  state.journeyProgramReadyDay = optionOrDefault(
+    PROTOTYPE_PROGRAM_READY_DAYS,
+    params.get('jready'),
+    defaultState.journeyProgramReadyDay,
+  );
   state.cancelOutcome = optionOrDefault(
     PROTOTYPE_CANCEL_OUTCOMES,
     params.get('jcancel'),
@@ -839,6 +848,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     url.searchParams.delete('jcard');
     url.searchParams.delete('jpaid');
     url.searchParams.delete('jpaidthrough');
+    url.searchParams.delete('jready');
     url.searchParams.delete('jcancel');
     url.searchParams.delete('jstartnow');
     url.searchParams.delete('jpayportal');
@@ -989,6 +999,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
     if (appState.journeyPaidThrough !== defaultState.journeyPaidThrough) {
       url.searchParams.set('jpaidthrough', appState.journeyPaidThrough);
+    }
+    if (appState.journeyProgramReadyDay !== defaultState.journeyProgramReadyDay) {
+      url.searchParams.set('jready', appState.journeyProgramReadyDay);
     }
     if (appState.cancelOutcome !== defaultState.cancelOutcome) {
       url.searchParams.set('jcancel', appState.cancelOutcome);

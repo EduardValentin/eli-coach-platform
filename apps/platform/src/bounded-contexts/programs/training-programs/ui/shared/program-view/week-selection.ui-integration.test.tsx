@@ -173,6 +173,9 @@ function ProgramPage() {
 
   return (
     <ProgramViewer
+      archivedMark="shown"
+      planPlacement="before-week"
+      planVoice="coach"
       reading={programReadingOf(page, "Europe/Bucharest")}
       selection={useUrlWeekSelection()}
       unwrittenDescription={() => "Not written yet."}

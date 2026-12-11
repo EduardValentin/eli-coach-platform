@@ -6,7 +6,12 @@ import type {
 } from "./client-coaching-port";
 import type { ClientIdentity } from "./client-identity-port";
 import { Program, type ProgramSnapshot } from "./program";
-import type { Block, ProgramContent } from "./program-content";
+import type {
+  Block,
+  ExerciseRow,
+  ProgramContent,
+  Session,
+} from "./program-content";
 import { ProgramSetup } from "./program-setup";
 import { ProgramSuggestions } from "./program-suggestions";
 import type { ProgramVersionSnapshot } from "./program-version";
@@ -798,5 +803,165 @@ describe("Program publishedPlan", () => {
 
     // assert
     expect(plan).toBeNull();
+  });
+});
+
+describe("Program publishedExerciseIds", () => {
+  function contentWith(block: Partial<Block>): ProgramContent {
+    return {
+      ...EMPTY_CONTENT,
+      plan: {
+        blocks: [{ sessions: [], cardioSessions: [], ...block } as Block],
+      },
+    };
+  }
+
+  function sessionWith(overrides: Partial<Session>): Session {
+    return {
+      id: "session-1",
+      originId: "session-1",
+      name: "Full body",
+      warmUp: { items: [] },
+      coolDown: { enabled: false, items: [] },
+      rows: [],
+      ...overrides,
+    };
+  }
+
+  function rowOf(exerciseId: string, substitutions: string[] = []) {
+    return {
+      id: `row-${exerciseId}`,
+      exerciseId,
+      slot: "A",
+      startSets: [],
+      restSeconds: 60,
+      lastSetTechnique: "none",
+      substitutions,
+      progression: { kind: "double" },
+      cues: "",
+      touched: [],
+    } satisfies ExerciseRow;
+  }
+
+  function publishedProgramUsing(block: Partial<Block>): Program {
+    return programWith(
+      [
+        {
+          ...version(1, "published"),
+          content: contentWith(block),
+          publishedAt: LATER,
+        },
+      ],
+      LATER,
+    );
+  }
+
+  it.each<[string, Partial<Block>]>([
+    ["a session row", { sessions: [sessionWith({ rows: [rowOf("used")] })] }],
+    [
+      "a substitution",
+      { sessions: [sessionWith({ rows: [rowOf("main", ["used"])] })] },
+    ],
+    [
+      "a warm-up",
+      {
+        sessions: [
+          sessionWith({
+            warmUp: {
+              items: [{ id: "w1", exerciseId: "used", sets: 1, seconds: 30 }],
+            },
+          }),
+        ],
+      },
+    ],
+    [
+      "a cool-down",
+      {
+        sessions: [
+          sessionWith({
+            coolDown: {
+              enabled: true,
+              items: [{ id: "c1", exerciseId: "used", seconds: 30 }],
+            },
+          }),
+        ],
+      },
+    ],
+    [
+      "a cardio segment",
+      {
+        cardioSessions: [
+          {
+            id: "cardio-1",
+            originId: "cardio-1",
+            name: "Easy cardio",
+            segments: [
+              {
+                id: "s1",
+                kind: "steady",
+                exerciseId: "used",
+                minutes: 30,
+                intensity: "easy",
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  ])("holds an exercise the published version uses in %s", (_place, block) => {
+    // arrange
+    const program = publishedProgramUsing(block);
+
+    // act
+    const ids = program.publishedExerciseIds();
+
+    // assert
+    expect(ids.has("used")).toBe(true);
+  });
+
+  it("holds nothing for a program with only a draft", () => {
+    // arrange
+    const program = programWith([
+      {
+        ...version(1, "draft"),
+        content: contentWith({
+          sessions: [sessionWith({ rows: [rowOf("drafted")] })],
+        }),
+      },
+    ]);
+
+    // act
+    const ids = program.publishedExerciseIds();
+
+    // assert
+    expect(ids.size).toBe(0);
+  });
+
+  it("holds what a superseded and the published version use, and not what only the draft uses", () => {
+    // arrange
+    const versionUsing = (
+      number: number,
+      status: VersionStatus,
+      exerciseId: string,
+    ): ProgramVersionSnapshot => ({
+      ...version(number, status),
+      content: contentWith({
+        sessions: [sessionWith({ rows: [rowOf(exerciseId)] })],
+      }),
+    });
+    const program = programWith(
+      [
+        versionUsing(1, "superseded", "old"),
+        versionUsing(2, "published", "current"),
+        versionUsing(3, "draft", "drafted"),
+      ],
+      LATER,
+    );
+
+    // act
+    const ids = program.publishedExerciseIds();
+
+    // assert
+    expect([...ids].sort()).toEqual(["current", "old"]);
   });
 });

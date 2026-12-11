@@ -39,6 +39,7 @@ const SQUAT: ExerciseSnapshot = {
 };
 
 const VIDEO_ID = "3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f";
+const OTHER_COACH_ACCOUNT_ID = "6e5d4c3b-2a1f-4e0d-9c8b-7a6f5e4d3c2b";
 const LUNGE_ID = "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e";
 const PROGRAM_ID = "8a7f6e5d-4c3b-4a2f-9e1d-0c9b8a7f6e5d";
 
@@ -86,13 +87,19 @@ type Write =
 
 function createDatabase(failure?: Error, rows: unknown[] = []) {
   const writes: Write[] = [];
+  const selections: unknown[] = [];
   const settle = () => (failure ? Promise.reject(failure) : Promise.resolve());
   const client = {
     select: () => ({
       from: () => ({
-        where: () => ({
-          orderBy: () => Promise.resolve(rows),
-        }),
+        where: () => {
+          selections.push(rows);
+
+          return {
+            orderBy: () => Promise.resolve(rows),
+            limit: () => Promise.resolve(rows),
+          };
+        },
         innerJoin: () => ({
           where: () => ({
             groupBy: () => Promise.resolve(rows),
@@ -122,7 +129,7 @@ function createDatabase(failure?: Error, rows: unknown[] = []) {
     }),
   } as unknown as DatabaseClient;
 
-  return { client, writes };
+  return { client, writes, selections };
 }
 
 describe("PostgresExerciseLibraryRepository#add", () => {
@@ -241,6 +248,86 @@ describe("PostgresExerciseLibraryRepository#list", () => {
 
     // assert
     await expect(listing).rejects.toThrow(InvalidStoredExerciseError);
+  });
+});
+
+describe("PostgresExerciseLibraryRepository#findById", () => {
+  it("answers the exercise whoever owns it", async () => {
+    // arrange
+    const database = createDatabase(undefined, [SQUAT_ROW]);
+    const postgresExerciseLibraryRepository =
+      new PostgresExerciseLibraryRepository(database.client);
+
+    // act
+    const exercise = await postgresExerciseLibraryRepository.findById(SQUAT.id);
+
+    // assert
+    expect(exercise?.toSnapshot()).toEqual(SQUAT);
+  });
+
+  it("answers null for an id nothing is stored under", async () => {
+    // arrange
+    const database = createDatabase(undefined, []);
+    const postgresExerciseLibraryRepository =
+      new PostgresExerciseLibraryRepository(database.client);
+
+    // act
+    const exercise = await postgresExerciseLibraryRepository.findById(LUNGE_ID);
+
+    // assert
+    expect(exercise).toBeNull();
+    expect(database.selections).toHaveLength(1);
+  });
+});
+
+describe("PostgresExerciseLibraryRepository#listByIds", () => {
+  it("answers the stored exercises of the ids, archived ones included, whoever owns them", async () => {
+    // arrange
+    const database = createDatabase(undefined, [
+      SQUAT_ROW,
+      {
+        ...SQUAT_ROW,
+        id: LUNGE_ID,
+        ownerAccountId: OTHER_COACH_ACCOUNT_ID,
+        name: "Lunge",
+        archivedAt: LATER,
+      },
+    ]);
+    const postgresExerciseLibraryRepository =
+      new PostgresExerciseLibraryRepository(database.client);
+
+    // act
+    const exercises = await postgresExerciseLibraryRepository.listByIds([
+      SQUAT.id,
+      LUNGE_ID,
+      "9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a",
+    ]);
+
+    // assert
+    expect(exercises.map((exercise) => exercise.toSnapshot())).toEqual([
+      SQUAT,
+      {
+        ...SQUAT,
+        id: LUNGE_ID,
+        ownerAccountId: OTHER_COACH_ACCOUNT_ID,
+        name: "Lunge",
+        archivedAt: LATER,
+      },
+    ]);
+  });
+
+  it("answers no exercises for no ids without reading the table", async () => {
+    // arrange
+    const database = createDatabase(undefined, [SQUAT_ROW]);
+    const postgresExerciseLibraryRepository =
+      new PostgresExerciseLibraryRepository(database.client);
+
+    // act
+    const exercises = await postgresExerciseLibraryRepository.listByIds([]);
+
+    // assert
+    expect(exercises).toEqual([]);
+    expect(database.selections).toHaveLength(0);
   });
 });
 

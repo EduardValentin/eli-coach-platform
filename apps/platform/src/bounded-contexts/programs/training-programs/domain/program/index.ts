@@ -8,6 +8,7 @@ export { CardioEditing } from "./cardio-editing";
 export { CardioEffort } from "./cardio-effort";
 export { CardioPresets, type CardioPresetKind } from "./cardio-presets";
 export { CardioTiming } from "./cardio-timing";
+export { AnnounceProgramPublicationUseCase } from "./announce-program-publication-use-case";
 export { type CheckInWeekdayPort } from "./check-in-weekday-port";
 export { CoolDownEditing } from "./cool-down-editing";
 export {
@@ -26,6 +27,7 @@ export {
   type ClientIdentity,
   type ClientIdentityPort,
 } from "./client-identity-port";
+export { type ClientContactPort } from "./client-contact-port";
 export { type CoachingEndedPort } from "./coaching-ended-port";
 export {
   type ExerciseUsagePort,
@@ -44,7 +46,18 @@ export {
   type MovementPattern,
   type Muscle,
 } from "./library-exercise";
+export {
+  type ExerciseVideoOpening,
+  type ExerciseVideoRequest,
+  type ExerciseVideosPort,
+} from "./exercise-videos-port";
 export { type LibraryExercisesPort } from "./library-exercises-port";
+export { type OwnClientPort } from "./own-client-port";
+export { OpenOwnExerciseVideoUseCase } from "./open-own-exercise-video-use-case";
+export {
+  ReadOwnProgramUseCase,
+  type OwnProgramReading,
+} from "./read-own-program-use-case";
 export {
   LibraryPicks,
   type LibraryPick,
@@ -190,3 +203,10 @@ export {
   type Weekday,
 } from "./vocabulary";
 export { type ZonedDaysPort } from "./zoned-days-port";
+export type {
+  ProgramNoticeDelivery,
+  ProgramNotificationsPort,
+  ProgramPublishedNotice,
+} from "./program-notifications-port";
+export type { ProgramPublicationOrder } from "./program-publication-order";
+export type { ProgramBellPort } from "./program-bell-port";

@@ -13,6 +13,14 @@ const COACH: SessionAccount = {
   role: "COACH",
 };
 
+const ANA_ACCOUNT: SessionAccount = {
+  authSubjectId: "user_ana",
+  id: "acct_ana",
+  role: "CLIENT",
+};
+
+const EXERCISE_ID = "0b8d2f7e-2f55-4d3e-9d7c-7d7a3f1c2b10";
+
 const CLIENT_ID = "7c6c5a52-8f4f-4e5a-a2b7-5c3f6a9c1d22";
 
 const ANA_IDENTITY = {
@@ -120,6 +128,43 @@ describe("composeTrainingProgramsFeature", () => {
     });
   });
 
+  it("shows her nothing published when her programs table holds no program, asking the clients facade who she is", async () => {
+    // arrange
+    const handles = createHandles();
+    const feature = composeTrainingProgramsFeature(handles);
+
+    // act
+    const view = await feature.ownProgramController.loadOwnProgram(
+      clientArgs(new Request("https://evoa.fit/client/program")),
+    );
+
+    // assert
+    expect(view).toEqual({ state: "awaiting" });
+    expect(handles.clientLookupFacade.reachOfSubject).toHaveBeenCalledWith(
+      "user_ana",
+    );
+  });
+
+  it("refuses a video to her without asking the library when she has no published program", async () => {
+    // arrange
+    const handles = createHandles();
+    const feature = composeTrainingProgramsFeature(handles);
+
+    // act
+    const response = await feature.ownProgramController.openExerciseVideo(
+      clientArgs(
+        new Request(
+          `https://evoa.fit/api/client/program/exercises/${EXERCISE_ID}/video/${EXERCISE_ID}`,
+        ),
+      ),
+      { exerciseId: EXERCISE_ID, videoId: EXERCISE_ID },
+    );
+
+    // assert
+    expect(response.status).toBe(404);
+    expect(handles.exerciseVideosFacade.openVideo).not.toHaveBeenCalled();
+  });
+
   it("reports a start that could not reach the programs table to the logger it is handed, and saves no equipment", async () => {
     // arrange
     const handles = createHandles();
@@ -158,13 +203,24 @@ describe("composeTrainingProgramsFeature", () => {
   });
 });
 
+function clientArgs(request: Request) {
+  return createRequestArgs({
+    session: { account: ANA_ACCOUNT, kind: "authenticated" },
+    request,
+  });
+}
+
 function createHandles() {
   return {
     libraryExercisesFacade: {
       listLibraryExercises: vi.fn().mockResolvedValue([]),
+      listExercisesByIds: vi.fn().mockResolvedValue([]),
     },
     exerciseUsageFacade: {
       recordVersionUsage: vi.fn().mockResolvedValue({ status: "recorded" }),
+    },
+    exerciseVideosFacade: {
+      openVideo: vi.fn().mockResolvedValue({ status: "not-found" }),
     },
     checkInWeekdayFacade: {
       checkInWeekdayOf: vi.fn().mockResolvedValue({
@@ -178,6 +234,9 @@ function createHandles() {
     },
     clientLookupFacade: {
       identityOf: vi.fn().mockResolvedValue(ANA_IDENTITY),
+      reachOfSubject: vi
+        .fn()
+        .mockResolvedValue({ clientId: CLIENT_ID, timeZone: "Europe/London" }),
     },
     coachingEndedFacade: {
       coachingEndedOf: vi
@@ -196,6 +255,14 @@ function createHandles() {
     clockPort: { now: () => new Date("2026-11-20T09:00:00.000Z") },
     database: createDatabaseWithoutProgramsThatRefusesWrites(),
     loggerPort: { error: vi.fn(), warn: vi.fn(), info: vi.fn() },
+    clientBellFacade: { record: vi.fn().mockResolvedValue(undefined) },
+    productEmailPort: {
+      provider: "resend" as const,
+      send: vi.fn().mockResolvedValue({ kind: "sent" }),
+    },
+    publicAppUrl: "https://evoa.fit",
+    appBasePath: "",
+    contactEmail: "hello@evoa.fit",
   };
 }
 

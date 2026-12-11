@@ -197,6 +197,7 @@ function DatedSummary({ plan, extra }: DatedSummaryProps) {
     <ProgramPlanSummary
       {...datedPlanOf(plan, timeZone)}
       plan={plan}
+      voice="coach"
       weekAction={{
         kind: "select",
         label: "Show in the week card",

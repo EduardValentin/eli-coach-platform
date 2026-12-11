@@ -157,26 +157,29 @@ describe("PublicHero local interactions", () => {
     expect(getHeroSubmitButton()).toBeDisabled();
   });
 
-  it("names waitlist pricing and the spot total in the open subtitle", () => {
-    // arrange
-    const waitlist = { reducedPricingPlaces: OPEN_PLACES, enabled: true };
+  it.each([10, 8, 1])(
+    "reads the reduced-pricing subtitle with no number when %i spots remain",
+    (remaining) => {
+      // arrange
+      const waitlist = {
+        enabled: true,
+        reducedPricingPlaces: { remaining, total: 10 },
+      };
 
-    // act
-    renderHero(waitlist);
+      // act
+      renderHero(waitlist);
 
-    // assert
-    expect(
-      screen.getByText(
-        (_, element) =>
-          element?.tagName === "P" &&
-          element.textContent ===
-            "Strength, nutrition, and cycle-aware coaching, with waitlist pricing, limited to 10 spots.",
-      ),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("link", { name: "waitlist pricing" }),
-    ).toHaveAttribute("href", "/pricing");
-  });
+      // assert
+      const link = screen.getByRole("link", { name: "reduced pricing" });
+      const subtitle = link.closest("p") as HTMLElement;
+
+      expect(subtitle.textContent).toBe(
+        "Strength and nutrition coaching for a better lifestyle. Join the waiting list for limited reduced pricing.",
+      );
+      expect(link).toHaveAttribute("href", "/pricing");
+      expect(within(subtitle).getAllByRole("link")).toHaveLength(1);
+    },
+  );
 
   it("shows the plural spots left as a live counter", () => {
     // arrange

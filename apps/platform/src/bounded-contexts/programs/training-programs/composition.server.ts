@@ -1,8 +1,11 @@
 import type { DatabaseClient } from "~/shared/database";
 import { createUnitOfWork } from "~/shared/database/index.server";
 import {
+  AnnounceProgramPublicationUseCase,
   DiscardProgramDraftUseCase,
+  OpenOwnExerciseVideoUseCase,
   PublishProgramUseCase,
+  ReadOwnProgramUseCase,
   ReadProgramCardUseCase,
   ReadProgramDraftUseCase,
   ReadProgramPageUseCase,
@@ -13,21 +16,30 @@ import {
 } from "~/bounded-contexts/programs/training-programs/domain/program";
 import type { ClockPort } from "~/bounded-contexts/programs/training-programs/domain/clock-port";
 import type { ExerciseUsageFacade } from "~/bounded-contexts/programs/exercise-library/public/exercise-usage-facade";
+import type { ExerciseVideosFacade } from "~/bounded-contexts/programs/exercise-library/public/exercise-videos-facade";
 import type { LibraryExercisesFacade } from "~/bounded-contexts/programs/exercise-library/public/library-exercises-facade";
+import type { ClientBellFacade } from "~/bounded-contexts/clients/public/client-bell-facade";
 import type { CheckInWeekdayFacade } from "~/bounded-contexts/clients/public/check-in-weekday-facade";
 import type { ClientCoachingFacade } from "~/bounded-contexts/clients/public/client-coaching-facade";
 import type { ClientLookupFacade } from "~/bounded-contexts/clients/public/client-lookup-facade";
 import type { CoachingEndedFacade } from "~/bounded-contexts/sales/public/coaching-ended-facade";
 import type { PaidPeriodFacade } from "~/bounded-contexts/sales/public/paid-period-facade";
 import type { ProgramWorkStartFacade } from "~/bounded-contexts/sales/public/program-work-start-facade";
+import type { ProductEmailPort } from "~/shared/email/index.server";
 import type { LoggerPort } from "~/shared/logging/logger-port.server";
 
+import { OwnProgramController } from "~/bounded-contexts/programs/training-programs/adapters/inbound/http/client/own-program-controller.server";
 import { CoachProgramController } from "~/bounded-contexts/programs/training-programs/adapters/inbound/http/coach/coach-program-controller.server";
 import type { TrainingProgramsFeature } from "~/bounded-contexts/programs/training-programs/adapters/inbound/http/context.server";
 import { ClientsCheckInWeekdayAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/clients/clients-check-in-weekday-adapter.server";
+import { ClientsClientContactAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/clients/clients-client-contact-adapter.server";
+import { ClientsProgramBellAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/clients/clients-program-bell-adapter.server";
+import { EmailProgramNotificationsAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/email/email-program-notifications-adapter.server";
 import { ClientsClientCoachingAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/clients/clients-client-coaching-adapter.server";
+import { ClientsOwnClientAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/clients/clients-own-client-adapter.server";
 import { ClientsClientIdentityAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/clients/clients-client-identity-adapter.server";
 import { ExerciseLibraryExerciseUsageAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/exercise-library/exercise-library-exercise-usage-adapter.server";
+import { ExerciseLibraryExerciseVideosAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/exercise-library/exercise-library-exercise-videos-adapter.server";
 import { ExerciseLibraryLibraryExercisesAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/exercise-library/exercise-library-library-exercises-adapter.server";
 import { ProgramIncidentsAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/logging/program-incidents-adapter.server";
 import { SalesCoachingEndedAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/sales/sales-coaching-ended-adapter.server";
@@ -40,15 +52,21 @@ import { RandomProgramIdsAdapter } from "~/bounded-contexts/programs/training-pr
 type TrainingProgramsFeatureHandles = {
   libraryExercisesFacade: LibraryExercisesFacade;
   exerciseUsageFacade: ExerciseUsageFacade;
+  exerciseVideosFacade: ExerciseVideosFacade;
   checkInWeekdayFacade: CheckInWeekdayFacade;
   clientCoachingFacade: ClientCoachingFacade;
-  clientLookupFacade: Pick<ClientLookupFacade, "identityOf">;
+  clientBellFacade: ClientBellFacade;
+  clientLookupFacade: Pick<ClientLookupFacade, "identityOf" | "reachOfSubject">;
   clockPort: ClockPort;
   coachingEndedFacade: CoachingEndedFacade;
   paidPeriodFacade: PaidPeriodFacade;
   programWorkStartFacade: ProgramWorkStartFacade;
   database: DatabaseClient;
   loggerPort: LoggerPort;
+  productEmailPort: ProductEmailPort;
+  publicAppUrl: string;
+  appBasePath: string;
+  contactEmail: string;
 };
 
 export function composeTrainingProgramsFeature(
@@ -83,7 +101,6 @@ export function composeTrainingProgramsFeature(
   const paidCoachingPort = new SalesPaidCoachingAdapter(
     handles.paidPeriodFacade,
   );
-  const programIncidentsPort = new ProgramIncidentsAdapter(handles.loggerPort);
   const planReads = {
     checkInWeekdayPort: new ClientsCheckInWeekdayAdapter(
       handles.checkInWeekdayFacade,
@@ -91,7 +108,27 @@ export function composeTrainingProgramsFeature(
     clockPort: handles.clockPort,
   };
 
+  const programIncidentsPort = new ProgramIncidentsAdapter(handles.loggerPort);
+
+  const ownClientPort = new ClientsOwnClientAdapter(handles.clientLookupFacade);
+
   return {
+    ownProgramController: new OwnProgramController({
+      readOwnProgramUseCase: new ReadOwnProgramUseCase({
+        ...planReads,
+        ownClientPort,
+        programStorePort: postgresProgramStoreRepository,
+        libraryExercisesPort: exerciseLibrary.libraryExercisesPort,
+      }),
+      openOwnExerciseVideoUseCase: new OpenOwnExerciseVideoUseCase({
+        ownClientPort,
+        coachingEndedPort: programReads.coachingEndedPort,
+        programStorePort: postgresProgramStoreRepository,
+        exerciseVideosPort: new ExerciseLibraryExerciseVideosAdapter(
+          handles.exerciseVideosFacade,
+        ),
+      }),
+    }),
     coachProgramController: new CoachProgramController({
       readProgramCardUseCase: new ReadProgramCardUseCase({
         ...programReads,
@@ -133,6 +170,23 @@ export function composeTrainingProgramsFeature(
       }),
       settlePaidCoachingUseCase: new SettlePaidCoachingUseCase({
         paidCoachingPort,
+        programIncidentsPort,
+      }),
+      announceProgramPublicationUseCase: new AnnounceProgramPublicationUseCase({
+        clientContactPort: new ClientsClientContactAdapter(
+          handles.clientLookupFacade,
+        ),
+        programNotificationsPort: new EmailProgramNotificationsAdapter(
+          handles.productEmailPort,
+          {
+            appBasePath: handles.appBasePath,
+            contactEmail: handles.contactEmail,
+            publicAppUrl: handles.publicAppUrl,
+          },
+        ),
+        programBellPort: new ClientsProgramBellAdapter(
+          handles.clientBellFacade,
+        ),
         programIncidentsPort,
       }),
       unitOfWork: createUnitOfWork(handles.database),

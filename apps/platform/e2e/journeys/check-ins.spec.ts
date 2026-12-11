@@ -29,9 +29,10 @@ const FIRST_NOTE = "First check-in of the month.";
 const SECOND_NOTE = "Second check-in of the month.";
 const UNANSWERED_NOTE = "Nobody answered this one.";
 const LATE_ANSWER_NOTE = "Answered twice.";
-const CLIENT_TAB_LINKS = ["Dashboard", "Check-ins", "Profile"];
+const CLIENT_TAB_LINKS = ["Dashboard", "Program", "Check-ins", "Profile"];
 const CLIENT_SIDEBAR_LINKS = [
   "Dashboard",
+  "Program",
   "Check-ins",
   "Profile",
   "Resources",

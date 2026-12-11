@@ -1,4 +1,5 @@
 import type {
+  AnnounceProgramPublicationUseCase,
   ClientCoachingFacts,
   DiscardProgramDraftResult,
   DiscardProgramDraftUseCase,
@@ -78,6 +79,7 @@ type CoachProgramControllerOptions = {
   readProgramDraftUseCase: ReadProgramDraftUseCase;
   saveProgramDraftUseCase: SaveProgramDraftUseCase;
   publishProgramUseCase: PublishProgramUseCase;
+  announceProgramPublicationUseCase: AnnounceProgramPublicationUseCase;
   discardProgramDraftUseCase: DiscardProgramDraftUseCase;
   settlePaidCoachingUseCase: SettlePaidCoachingUseCase;
   unitOfWork: UnitOfWork;
@@ -362,6 +364,13 @@ export class CoachProgramController {
       await this.options.settlePaidCoachingUseCase.execute(target);
     }
 
+    if (result.status === "published") {
+      await this.options.announceProgramPublicationUseCase.execute({
+        clientId: target,
+        ...result.publication,
+      });
+    }
+
     return this.publishResponse(result, target);
   }
 
@@ -384,7 +393,7 @@ export class CoachProgramController {
   private startedHerPaidPeriod(result: PublishProgramResult): boolean {
     return (
       result.status === "published" &&
-      result.versionNumber === VERSION_THAT_STARTS_HER_PAID_PERIOD
+      result.publication.versionNumber === VERSION_THAT_STARTS_HER_PAID_PERIOD
     );
   }
 

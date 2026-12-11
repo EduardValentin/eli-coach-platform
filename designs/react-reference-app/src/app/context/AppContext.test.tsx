@@ -163,6 +163,7 @@ function SubscriptionParamsProbe() {
       <p>start now {appState.startNowOutcome}</p>
       <p>portal {appState.paymentPortalOutcome}</p>
       <p>card {appState.journeyCardOnFile}</p>
+      <p>program ready {appState.journeyProgramReadyDay}</p>
       <button
         type="button"
         onClick={() =>
@@ -195,6 +196,22 @@ function renderSubscriptionParams(search = '') {
 }
 
 describe('subscription dev params', () => {
+  it('readies her program on the capture day from the URL', () => {
+    // act
+    renderSubscriptionParams('?jready=today');
+
+    // assert
+    expect(screen.getByText('program ready today')).toBeInTheDocument();
+  });
+
+  it('readies her program the day before by default', () => {
+    // act
+    renderSubscriptionParams('?jready=tomorrow');
+
+    // assert
+    expect(screen.getByText('program ready yesterday')).toBeInTheDocument();
+  });
+
   it('reads every subscription param from the URL', () => {
     // arrange
     const search =

@@ -183,6 +183,8 @@ export type BlockOptions = {
   days?: Record<string, DayEntry>;
   cardioSegments?: CardioSegment[];
   cardioSession?: { id: string; name: string };
+  warmUp?: WarmUpItem[];
+  coolDown?: FilledSession["coolDown"];
 };
 
 const REST_WEEK: Record<string, DayEntry> = {
@@ -231,6 +233,8 @@ export function planBlock({
   days = {},
   cardioSegments = [],
   cardioSession,
+  warmUp = [],
+  coolDown = { enabled: false, items: [] },
 }: BlockOptions) {
   return {
     id,
@@ -249,8 +253,8 @@ export function planBlock({
         id: `${id}-a`,
         originId: `${id}-a`,
         name: "Full Body A",
-        warmUp: { items: [] },
-        coolDown: { enabled: false, items: [] },
+        warmUp: { items: warmUp },
+        coolDown,
         rows,
       },
     ],
@@ -365,6 +369,29 @@ export function planWithSession(session: Partial<FilledSession>) {
   };
 }
 
+const OWN_PROGRAM_PAGE = "/client/program";
+
+const OWN_EXERCISE_VIDEO_ADDRESS = "/api/client/program/exercises";
+
+const PUBLISHING_TIME_ZONE = "Europe/London";
+
+const READING_SETUP: ProgramSetupRequest = {
+  goal: "Lose fat",
+  level: "beginner",
+  trainingDays: 3,
+  sessionMinutes: 60,
+  language: "en",
+  dailySteps: 6000,
+  splitShape: "full-body",
+  equipment: ["Full gym", "Dumbbells"],
+};
+
+export type OwnExerciseVideo = {
+  exerciseId: string;
+  videoId: string;
+  range?: string;
+};
+
 export function coachClientPage(clientId: string): string {
   return `/coach/clients/${clientId}`;
 }
@@ -477,6 +504,56 @@ export class TrainingProgramsJourney {
     await this.onboarding.approve(COACH_SESSION, clientId);
 
     return clientId;
+  }
+
+  /** A client with her session whose program holds the content as its published version 1. */
+  async publishedReadingClient(
+    session: AccountSession,
+    content: unknown,
+    admission: ClientAdmission = ANAS_ADMISSION,
+  ): Promise<string> {
+    const clientId = await this.approvedClient(
+      session,
+      regularSubmission(),
+      admission,
+    );
+    await this.start(clientId, READING_SETUP);
+    await this.saveOverStoredDraft(clientId, content);
+    const [draft] = await this.draftRowsOf(clientId);
+
+    if (!draft) {
+      throw new Error("Her program holds no draft to publish.");
+    }
+
+    const response = await this.publish(COACH_SESSION, clientId, {
+      updatedAt: draft.updatedAt.toISOString(),
+      timeZone: PUBLISHING_TIME_ZONE,
+    });
+
+    if (response.status !== 200) {
+      throw new Error(
+        `Publishing her program answered ${response.status}: ${await response.text()}`,
+      );
+    }
+
+    return clientId;
+  }
+
+  /** The page her portal's Program entry opens. */
+  openOwnProgram(requester: Requester, search = ""): Promise<Response> {
+    return this.send(requester, `${OWN_PROGRAM_PAGE}${search}`);
+  }
+
+  /** The request her portal's player sends for one exercise's video, answered as it comes. */
+  openOwnExerciseVideo(
+    requester: Requester,
+    { exerciseId, videoId, range }: OwnExerciseVideo,
+  ): Promise<Response> {
+    return this.send(
+      requester,
+      `${OWN_EXERCISE_VIDEO_ADDRESS}/${exerciseId}/video/${videoId}`,
+      { headers: range ? { Range: range } : {} },
+    );
   }
 
   openSetup(requester: Requester, clientId: string): Promise<Response> {
