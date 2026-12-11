@@ -79,6 +79,11 @@ export { PlanSequence, type SequenceProblem } from "./plan-sequence";
 export { Program, type PublishedPlan } from "./program";
 export {
   ProgramProgression,
+  type ProgressionContext,
+  type ProgressionNote,
+  type ResolvedSet,
+  type ResolvedWeek,
+  type SetRun,
   type SetSpec,
   type WeekContext,
   type WeekRow,
@@ -204,6 +209,7 @@ export {
   type TrainingDays,
   type Weekday,
 } from "./vocabulary";
+export { WeightSteps } from "./weight-steps";
 export { type ZonedDaysPort } from "./zoned-days-port";
 export type {
   ProgramNoticeDelivery,

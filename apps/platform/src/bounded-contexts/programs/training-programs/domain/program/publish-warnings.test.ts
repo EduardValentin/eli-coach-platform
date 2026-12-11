@@ -15,6 +15,7 @@ import {
 } from "~test-support/cardio-sessions";
 
 import { PublishWarnings, type PublishWarning } from "./publish-warnings";
+import { RowWeeks } from "./row-weeks";
 import {
   WEEKDAYS,
   type BlockType,
@@ -870,6 +871,43 @@ describe("PublishWarnings a session over its block's target", () => {
         sessionId: "s1",
         sessionName: "Lower A",
         minutes: 12,
+      },
+    ]);
+  });
+
+  it("warns that a session is longer than its target when only one week she changed is", () => {
+    // arrange
+    const held = { progression: { kind: "custom", text: "" } } as const;
+    const squatA = row("squat", { restSeconds: 90, ...held });
+    const squatB = row("squat", { slot: "B", restSeconds: 90, ...held });
+    const twoAddedInWeek3 = RowWeeks.withChanges(squatA, 3, {
+      added: ["added-1", "added-2"].map((id) => ({
+        id,
+        kind: "working",
+        start: { reps: { min: 8, max: 12 }, rir: 2 },
+      })),
+    });
+    const planWith = (first: ExerciseRow) =>
+      blocks({
+        weeks: 4,
+        targetMinutes: 2,
+        sessions: [session("s1", [first, squatB], "Lower A")],
+        days: { mon: "s1" },
+      });
+
+    // act
+    const unchanged = warningsOf(planWith(squatA));
+    const changed = warningsOf(planWith(twoAddedInWeek3));
+
+    // assert
+    expect(withCode(unchanged, "session-over-target")).toEqual([]);
+    expect(withCode(changed, "session-over-target")).toEqual([
+      {
+        code: "session-over-target",
+        blockId: "b1",
+        sessionId: "s1",
+        sessionName: "Lower A",
+        minutes: 16,
       },
     ]);
   });

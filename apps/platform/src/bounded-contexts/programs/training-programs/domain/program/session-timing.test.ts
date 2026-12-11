@@ -8,6 +8,7 @@ import type {
   Session,
 } from "./program-content";
 import { ProgramProgression, type WeekSession } from "./program-progression";
+import { RowWeeks } from "./row-weeks";
 import { SessionTiming } from "./session-timing";
 
 function exercise(
@@ -312,6 +313,47 @@ describe("SessionTiming longestWeekMinutes", () => {
 });
 
 describe("SessionTiming isOverTarget", () => {
+  it("follows the longest week as she set it", () => {
+    // arrange
+    const plain = session({
+      rows: [
+        row({
+          exerciseId: "squat",
+          restSeconds: 360,
+          progression: { kind: "custom", text: "" },
+        }),
+      ],
+    });
+    const twoAddedInWeek5 = session({
+      rows: plain.rows.map((stored) =>
+        RowWeeks.withChanges(stored, 5, {
+          added: workingSets(2, { min: 8, max: 12 }).map((set, index) => ({
+            ...set,
+            id: `added-${index + 1}`,
+          })),
+        }),
+      ),
+    });
+    const timing = {
+      block: blockOf(6, 16),
+      level: "intermediate" as const,
+      exercisesById,
+    };
+
+    // act
+    const plainMinutes = SessionTiming.longestWeekMinutes(plain, timing);
+    const changedMinutes = SessionTiming.longestWeekMinutes(
+      twoAddedInWeek5,
+      timing,
+    );
+
+    // assert
+    expect(plainMinutes).toBe(15);
+    expect(changedMinutes).toBe(28);
+    expect(SessionTiming.isOverTarget(plain, timing)).toBe(false);
+    expect(SessionTiming.isOverTarget(twoAddedInWeek5, timing)).toBe(true);
+  });
+
   it("flags a session only once it runs more than ten minutes over the block target", () => {
     // arrange
     const twelveMinutes = session({ rows: twoSquats });
