@@ -469,7 +469,9 @@ function seedSubscription(seed: SubscriptionSeed): CoachingSubscription {
       ...running,
       cancelledAt: subDays(seed.now, 1),
       periodEndsAt:
-        running.periodEndsAt ?? addMonths(seed.purchasedAt, running.bundle),
+        seed.paidThrough === 'passed'
+          ? running.periodEndsAt
+          : addMonths(seed.purchasedAt, running.bundle),
     };
   }
 

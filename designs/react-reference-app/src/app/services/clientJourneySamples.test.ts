@@ -6,7 +6,7 @@ import {
   type JourneyStage,
 } from '../domain/journey';
 import { measurementDueLine } from '../domain/measurementSchedule';
-import { subDays } from 'date-fns';
+import { addMonths, subDays } from 'date-fns';
 import {
   cancellationRule,
   deriveStatus,
@@ -289,6 +289,21 @@ describe('seeding the subscription', () => {
     expect(deriveStatus(subscription, NOW)).toBe('cancelled');
     expect(subscription.periodEndsAt).toEqual(
       new Date(2026, 10, 22, 12, 0, 0),
+    );
+  });
+
+  it('keeps the end date she was told when a client cancelled before her program is delivered', () => {
+    // act
+    const subscription = subscriptionSeededWith({
+      stage: 'program-ready',
+      subscriptionStatus: 'cancelled',
+    });
+
+    // assert
+    expect(subscription.day1).toBeDefined();
+    expect(deriveStatus(subscription, NOW)).toBe('cancelled');
+    expect(subscription.periodEndsAt).toEqual(
+      addMonths(subscription.purchasedAt, 3),
     );
   });
 
