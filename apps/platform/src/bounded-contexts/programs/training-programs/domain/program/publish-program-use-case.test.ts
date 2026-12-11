@@ -121,12 +121,15 @@ function anasProgram(versions: ProgramVersionSnapshot[]): Program {
   });
 }
 
+type PaidPeriodStart = { clientId: string; dayOne: Date; writesBefore: number };
+
 type Arrangement = {
   clients?: readonly ClientIdentity[];
   programs?: readonly Program[];
   storeOutcome?: DraftPublishOutcome;
   workStart?: Date | null;
   coachingEnded?: boolean;
+  paidPeriodFailure?: Error;
 };
 
 function publish({
@@ -135,8 +138,10 @@ function publish({
   storeOutcome = "published",
   workStart = null,
   coachingEnded = false,
+  paidPeriodFailure,
 }: Arrangement = {}) {
   const writes: DraftWrite[] = [];
+  const paidPeriodsStarted: PaidPeriodStart[] = [];
   const zonedDaysAdapter = new FixedOffsetZonedDaysAdapter();
   const publishProgramUseCase = new PublishProgramUseCase({
     clientIdentityPort: {
@@ -159,11 +164,25 @@ function publish({
     coachingEndedPort: {
       hasEnded: async (clientId) => clientId === CLIENT_ID && coachingEnded,
     },
+    paidCoachingPort: {
+      startPaidPeriod: async (delivery) => {
+        paidPeriodsStarted.push({ ...delivery, writesBefore: writes.length });
+
+        if (paidPeriodFailure) {
+          throw paidPeriodFailure;
+        }
+      },
+    },
     zonedDaysPort: zonedDaysAdapter,
     clockPort: { now: () => NOW },
   });
 
-  return { publishProgramUseCase, writes, zonedDaysAdapter };
+  return {
+    publishProgramUseCase,
+    writes,
+    zonedDaysAdapter,
+    paidPeriodsStarted,
+  };
 }
 
 const COMMAND = {
@@ -182,7 +201,7 @@ describe("PublishProgramUseCase", () => {
     const result = await publishProgramUseCase.execute(COMMAND);
 
     // assert
-    expect(result).toEqual({ status: "published" });
+    expect(result).toEqual({ status: "published", versionNumber: 1 });
     expect(writes).toHaveLength(1);
     expect(writes[0].expectedUpdatedAt).toEqual(SAVED);
     expect(writes[0].program.toSnapshot()).toMatchObject({
@@ -351,7 +370,7 @@ describe("PublishProgramUseCase", () => {
     const inLondon = await publishProgramUseCase.execute(COMMAND);
 
     // assert
-    expect(inAuckland).toEqual({ status: "published" });
+    expect(inAuckland).toEqual({ status: "published", versionNumber: 1 });
     expect(inLondon).toEqual({
       status: "refused",
       refusals: [{ code: "start-date-not-reached", opensAt: workStart }],
@@ -366,7 +385,7 @@ describe("PublishProgramUseCase", () => {
     const result = await publishProgramUseCase.execute(COMMAND);
 
     // assert
-    expect(result).toEqual({ status: "published" });
+    expect(result).toEqual({ status: "published", versionNumber: 1 });
   });
 
   it("publishes for a client whose coaching has not ended, a cancelled one inside her paid period included", async () => {
@@ -377,7 +396,7 @@ describe("PublishProgramUseCase", () => {
     const result = await publishProgramUseCase.execute(COMMAND);
 
     // assert
-    expect(result).toEqual({ status: "published" });
+    expect(result).toEqual({ status: "published", versionNumber: 1 });
   });
 
   it("refuses once her coaching has ended", async () => {
@@ -393,5 +412,75 @@ describe("PublishProgramUseCase", () => {
       refusals: [{ code: "coaching-ended" }],
     });
     expect(writes).toEqual([]);
+  });
+
+  it("starts her paid period once, with her client id and the program's day 1, after the store answered published", async () => {
+    // arrange
+    const { publishProgramUseCase, paidPeriodsStarted } = publish();
+
+    // act
+    await publishProgramUseCase.execute(COMMAND);
+
+    // assert
+    expect(paidPeriodsStarted).toEqual([
+      { clientId: CLIENT_ID, dayOne: NOW, writesBefore: 1 },
+    ]);
+  });
+
+  it.each([
+    [
+      "refused",
+      { programs: [anasProgram([draftOf(deloadFirstContent())])] },
+      COMMAND,
+    ],
+    [
+      "not-a-draft",
+      {
+        programs: [
+          anasProgram([
+            {
+              ...draftOf(publishableContent()),
+              status: "published",
+              publishedAt: SAVED,
+            },
+          ]),
+        ],
+      },
+      COMMAND,
+    ],
+    ["no-program", { programs: [] }, COMMAND],
+    [
+      "changed-elsewhere",
+      { storeOutcome: "changed-elsewhere" as const },
+      COMMAND,
+    ],
+    ["unknown-client", { clients: [] }, COMMAND],
+    ["invalid-time-zone", {}, { ...COMMAND, timeZone: "Nowhere/Zone" }],
+  ] as const)(
+    "starts no paid period for a publish answered %s",
+    async (status, arrangement, command) => {
+      // arrange
+      const { publishProgramUseCase, paidPeriodsStarted } =
+        publish(arrangement);
+
+      // act
+      const result = await publishProgramUseCase.execute(command);
+
+      // assert
+      expect(result.status).toBe(status);
+      expect(paidPeriodsStarted).toEqual([]);
+    },
+  );
+
+  it("rejects when starting her paid period rejects", async () => {
+    // arrange
+    const failure = new Error("subscription kept changing");
+    const { publishProgramUseCase } = publish({ paidPeriodFailure: failure });
+
+    // act
+    const publishing = publishProgramUseCase.execute(COMMAND);
+
+    // assert
+    await expect(publishing).rejects.toBe(failure);
   });
 });

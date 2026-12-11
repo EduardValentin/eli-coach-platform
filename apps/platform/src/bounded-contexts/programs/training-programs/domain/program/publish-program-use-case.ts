@@ -2,6 +2,8 @@ import type { ClockPort } from "../clock-port";
 import type { CalendarDay } from "./calendar-day";
 import type { ClientIdentityPort } from "./client-identity-port";
 import type { CoachingEndedPort } from "./coaching-ended-port";
+import type { PaidCoachingPort } from "./paid-coaching-port";
+import type { Program, PublishedPlan } from "./program";
 import type { ProgramStorePort } from "./program-store-port";
 import type { ProgramWorkStartPort } from "./program-work-start-port";
 import { PublishRefusals, type PublishRefusal } from "./publish-refusals";
@@ -20,7 +22,7 @@ export type ProgramPublishRefusal =
   | { code: "coaching-ended" };
 
 export type PublishProgramResult =
-  | { status: "published" }
+  | { status: "published"; versionNumber: number }
   | { status: "refused"; refusals: ProgramPublishRefusal[] }
   | {
       status:
@@ -36,6 +38,7 @@ type PublishProgramUseCaseOptions = {
   programStorePort: Pick<ProgramStorePort, "findByClientId" | "publishDraft">;
   programWorkStartPort: ProgramWorkStartPort;
   coachingEndedPort: CoachingEndedPort;
+  paidCoachingPort: Pick<PaidCoachingPort, "startPaidPeriod">;
   zonedDaysPort: ZonedDaysPort;
   clockPort: ClockPort;
 };
@@ -99,7 +102,24 @@ export class PublishProgramUseCase {
       expectedUpdatedAt,
     });
 
-    return { status: outcome };
+    if (outcome !== "published") {
+      return { status: outcome };
+    }
+
+    const { versionNumber, dayOne } = this.publishedPlanOf(publishing.program);
+    await this.options.paidCoachingPort.startPaidPeriod({ clientId, dayOne });
+
+    return { status: outcome, versionNumber };
+  }
+
+  private publishedPlanOf(program: Program): PublishedPlan {
+    const plan = program.publishedPlan();
+
+    if (!plan) {
+      throw new Error(`Program ${program.id} was published without a plan.`);
+    }
+
+    return plan;
   }
 
   private async clientRefusals(

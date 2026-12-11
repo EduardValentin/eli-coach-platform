@@ -171,6 +171,7 @@ export function createPlatformContainer(options: {
     database: database.client,
     exerciseVideosConfig: environment,
     loggerPort: consoleLoggerAdapter,
+    paidPeriodFacade: sales.facades.paidPeriodFacade,
     programWorkStartFacade: sales.facades.programWorkStartFacade,
     recipePhotosConfig: environment,
   });

@@ -8,6 +8,7 @@ import {
   ReadProgramPageUseCase,
   ReadProgramSetupUseCase,
   SaveProgramDraftUseCase,
+  SettlePaidCoachingUseCase,
   StartProgramUseCase,
 } from "~/bounded-contexts/programs/training-programs/domain/program";
 import type { ClockPort } from "~/bounded-contexts/programs/training-programs/domain/clock-port";
@@ -17,6 +18,7 @@ import type { CheckInWeekdayFacade } from "~/bounded-contexts/clients/public/che
 import type { ClientCoachingFacade } from "~/bounded-contexts/clients/public/client-coaching-facade";
 import type { ClientLookupFacade } from "~/bounded-contexts/clients/public/client-lookup-facade";
 import type { CoachingEndedFacade } from "~/bounded-contexts/sales/public/coaching-ended-facade";
+import type { PaidPeriodFacade } from "~/bounded-contexts/sales/public/paid-period-facade";
 import type { ProgramWorkStartFacade } from "~/bounded-contexts/sales/public/program-work-start-facade";
 import type { LoggerPort } from "~/shared/logging/logger-port.server";
 
@@ -29,6 +31,7 @@ import { ExerciseLibraryExerciseUsageAdapter } from "~/bounded-contexts/programs
 import { ExerciseLibraryLibraryExercisesAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/exercise-library/exercise-library-library-exercises-adapter.server";
 import { ProgramIncidentsAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/logging/program-incidents-adapter.server";
 import { SalesCoachingEndedAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/sales/sales-coaching-ended-adapter.server";
+import { SalesPaidCoachingAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/sales/sales-paid-coaching-adapter.server";
 import { SalesProgramWorkStartAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/sales/sales-program-work-start-adapter.server";
 import { WallClockZonedDaysAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/clock/wall-clock-zoned-days-adapter";
 import { PostgresProgramStoreRepository } from "~/bounded-contexts/programs/training-programs/adapters/outbound/persistence/programs/postgres-program-store-repository.server";
@@ -42,6 +45,7 @@ type TrainingProgramsFeatureHandles = {
   clientLookupFacade: Pick<ClientLookupFacade, "identityOf">;
   clockPort: ClockPort;
   coachingEndedFacade: CoachingEndedFacade;
+  paidPeriodFacade: PaidPeriodFacade;
   programWorkStartFacade: ProgramWorkStartFacade;
   database: DatabaseClient;
   loggerPort: LoggerPort;
@@ -76,6 +80,10 @@ export function composeTrainingProgramsFeature(
   const programWorkStartPort = new SalesProgramWorkStartAdapter(
     handles.programWorkStartFacade,
   );
+  const paidCoachingPort = new SalesPaidCoachingAdapter(
+    handles.paidPeriodFacade,
+  );
+  const programIncidentsPort = new ProgramIncidentsAdapter(handles.loggerPort);
   const planReads = {
     checkInWeekdayPort: new ClientsCheckInWeekdayAdapter(
       handles.checkInWeekdayFacade,
@@ -115,6 +123,7 @@ export function composeTrainingProgramsFeature(
       publishProgramUseCase: new PublishProgramUseCase({
         ...programReads,
         programWorkStartPort,
+        paidCoachingPort,
         zonedDaysPort: new WallClockZonedDaysAdapter(),
         clockPort: handles.clockPort,
       }),
@@ -122,8 +131,12 @@ export function composeTrainingProgramsFeature(
         ...programReads,
         exerciseUsagePort: exerciseLibrary.exerciseUsagePort,
       }),
+      settlePaidCoachingUseCase: new SettlePaidCoachingUseCase({
+        paidCoachingPort,
+        programIncidentsPort,
+      }),
       unitOfWork: createUnitOfWork(handles.database),
-      programIncidentsPort: new ProgramIncidentsAdapter(handles.loggerPort),
+      programIncidentsPort,
     }),
   };
 }

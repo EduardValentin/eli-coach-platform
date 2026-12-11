@@ -17,6 +17,7 @@ import type {
   ReadProgramSetupUseCase,
   SaveProgramDraftResult,
   SaveProgramDraftUseCase,
+  SettlePaidCoachingUseCase,
   StartProgramResult,
   StartProgramUseCase,
 } from "~/bounded-contexts/programs/training-programs/domain/program";
@@ -1104,7 +1105,7 @@ describe("CoachProgramController publish", () => {
   it("publishes her draft for the signed-in coach inside one unit of work and answers the program page to open", async () => {
     // arrange
     const { coachProgramController, publishProgram, unitOfWork } =
-      createController({ publish: { status: "published" } });
+      createController({ publish: { status: "published", versionNumber: 1 } });
 
     // act
     const response = await coachProgramController.publish(
@@ -1126,6 +1127,81 @@ describe("CoachProgramController publish", () => {
       timeZone: "Europe/Bucharest",
     });
   });
+
+  it("settles her renewal once, after the unit of work has resolved with version 1 published, and answers as before", async () => {
+    // arrange
+    const order: string[] = [];
+    const { coachProgramController, unitOfWork, settlePaidCoaching } =
+      createController({ publish: { status: "published", versionNumber: 1 } });
+    unitOfWork.mockImplementation(async (work) => {
+      const result = await work();
+      order.push("committed");
+
+      return result;
+    });
+    settlePaidCoaching.mockImplementation(async () => {
+      order.push("settled");
+    });
+
+    // act
+    const response = await coachProgramController.publish(
+      publishArgs(PUBLISH_REQUEST),
+      CLIENT_ID,
+    );
+
+    // assert
+    expect(settlePaidCoaching).toHaveBeenCalledOnce();
+    expect(settlePaidCoaching).toHaveBeenCalledWith(CLIENT_ID);
+    expect(order).toEqual(["committed", "settled"]);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      status: "published",
+      redirectTo: `${CLIENT_PAGE}/program`,
+    });
+  });
+
+  it("settles nothing for a later version published, which did not start her paid period", async () => {
+    // arrange
+    const { coachProgramController, settlePaidCoaching } = createController({
+      publish: { status: "published", versionNumber: 2 },
+    });
+
+    // act
+    const response = await coachProgramController.publish(
+      publishArgs(PUBLISH_REQUEST),
+      CLIENT_ID,
+    );
+
+    // assert
+    expect(response.status).toBe(200);
+    expect(settlePaidCoaching).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { status: "refused", refusals: [{ code: "coaching-ended" }] },
+    { status: "not-a-draft" },
+    { status: "no-program" },
+    { status: "changed-elsewhere" },
+    { status: "unknown-client" },
+    { status: "invalid-time-zone" },
+  ] as const)(
+    "settles nothing for a publish answered $status",
+    async (publish) => {
+      // arrange
+      const { coachProgramController, settlePaidCoaching } = createController({
+        publish: publish as PublishProgramResult,
+      });
+
+      // act
+      await coachProgramController.publish(
+        publishArgs(PUBLISH_REQUEST),
+        CLIENT_ID,
+      );
+
+      // assert
+      expect(settlePaidCoaching).not.toHaveBeenCalled();
+    },
+  );
 
   it("answers a refused publish with every refusal, naming the block or when publishing opens", async () => {
     // arrange
@@ -1387,12 +1463,15 @@ function createController(
     );
   const publishProgram = vi
     .fn()
-    .mockResolvedValue(options.publish ?? { status: "published" });
+    .mockResolvedValue(
+      options.publish ?? { status: "published", versionNumber: 1 },
+    );
   const discardProgramDraft = vi
     .fn()
     .mockResolvedValue(options.discard ?? { status: "discarded" });
   const unitOfWork = vi.fn((work: () => Promise<unknown>) => work());
   const programStartFailed = vi.fn();
+  const settlePaidCoaching = vi.fn().mockResolvedValue(undefined);
   const coachProgramController = new CoachProgramController({
     readProgramCardUseCase: {
       execute: readProgramCard,
@@ -1418,8 +1497,14 @@ function createController(
     discardProgramDraftUseCase: {
       execute: discardProgramDraft,
     } as unknown as DiscardProgramDraftUseCase,
+    settlePaidCoachingUseCase: {
+      execute: settlePaidCoaching,
+    } as unknown as SettlePaidCoachingUseCase,
     unitOfWork: unitOfWork as UnitOfWork,
-    programIncidentsPort: { programStartFailed },
+    programIncidentsPort: {
+      programStartFailed,
+      paidCoachingNotSettled: vi.fn(),
+    },
   });
 
   return {
@@ -1432,6 +1517,7 @@ function createController(
     saveProgramDraft,
     publishProgram,
     discardProgramDraft,
+    settlePaidCoaching,
     unitOfWork,
     programStartFailed,
   };

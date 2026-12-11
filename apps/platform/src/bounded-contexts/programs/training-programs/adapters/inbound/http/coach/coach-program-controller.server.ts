@@ -13,6 +13,7 @@ import type {
   ReadProgramSetupUseCase,
   SaveProgramDraftResult,
   SaveProgramDraftUseCase,
+  SettlePaidCoachingUseCase,
   StartProgramResult,
   StartProgramUseCase,
 } from "~/bounded-contexts/programs/training-programs/domain/program";
@@ -78,6 +79,7 @@ type CoachProgramControllerOptions = {
   saveProgramDraftUseCase: SaveProgramDraftUseCase;
   publishProgramUseCase: PublishProgramUseCase;
   discardProgramDraftUseCase: DiscardProgramDraftUseCase;
+  settlePaidCoachingUseCase: SettlePaidCoachingUseCase;
   unitOfWork: UnitOfWork;
   programIncidentsPort: ProgramIncidentsPort;
 };
@@ -93,6 +95,8 @@ const PROGRAM_SETUP_REQUEST_MAX_BYTES = 16 * 1024;
 const PROGRAM_DRAFT_REQUEST_MAX_BYTES = 1024 * 1024;
 
 const PROGRAM_PUBLICATION_REQUEST_MAX_BYTES = 1024;
+
+const VERSION_THAT_STARTS_HER_PAID_PERIOD = 1;
 
 const DRAFT_REFUSAL_STATUS: Record<DraftRefusal, number> = {
   "changed-elsewhere": 409,
@@ -354,6 +358,10 @@ export class CoachProgramController {
       }),
     );
 
+    if (this.startedHerPaidPeriod(result)) {
+      await this.options.settlePaidCoachingUseCase.execute(target);
+    }
+
     return this.publishResponse(result, target);
   }
 
@@ -371,6 +379,13 @@ export class CoachProgramController {
     );
 
     return this.discardResponse(result, target);
+  }
+
+  private startedHerPaidPeriod(result: PublishProgramResult): boolean {
+    return (
+      result.status === "published" &&
+      result.versionNumber === VERSION_THAT_STARTS_HER_PAID_PERIOD
+    );
   }
 
   private publishResponse(
