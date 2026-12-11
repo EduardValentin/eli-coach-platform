@@ -272,7 +272,10 @@ function redecide(
   const retried = reread.fresh.cancel(reread.cancelledAt);
 
   if (retried.outcome === "cancelled") {
-    return retried;
+    // The provider cannot undo an end it already made, so the saved end follows it.
+    return decision.rule === "no-refund-ends-now"
+      ? { ...decision, subscription: reread.fresh.end(reread.cancelledAt) }
+      : retried;
   }
 
   if (decision.rule !== "full-refund") {

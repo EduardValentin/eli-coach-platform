@@ -901,6 +901,50 @@ describe("CancelSubscriptionUseCase", () => {
       expect(paymentSubscriptions.endNow).not.toHaveBeenCalled();
     });
 
+    it("keeps her coaching ended at once when a publication moved her paid-through after the provider ended it", async () => {
+      // arrange
+      const now = new Date(ACCESS_END.getTime() + ONE_DAY);
+      const current = subscriptionOf();
+      const delivered = current.programDelivered(DAY_ONE);
+      const subscriptions = createSubscriptions(current);
+      subscriptions.findCurrentForClient
+        .mockResolvedValueOnce(current)
+        .mockResolvedValueOnce(delivered);
+      subscriptions.save
+        .mockResolvedValueOnce("stale")
+        .mockResolvedValueOnce("saved");
+      const paymentSubscriptions = createPaymentSubscriptions();
+      const cancelSubscriptionUseCase = cancelUseCase({
+        now,
+        subscriptions,
+        paymentSubscriptions,
+      });
+      const endedAtOnce = snapshotOf({
+        status: "ended",
+        dayOne: DAY_ONE,
+        paidThrough: DELIVERED_PAID_THROUGH,
+        cancelledAt: now,
+        accessEndsAt: now,
+      });
+
+      // act
+      const result = await cancelSubscriptionUseCase.execute(AUTH_SUBJECT_ID);
+
+      // assert
+      expect(result).toEqual({
+        status: "cancelled",
+        rule: "no-refund-ends-now",
+        subscription: endedAtOnce,
+        refundDue: false,
+      });
+      expect(paymentSubscriptions.endNow).toHaveBeenCalledTimes(1);
+      expect(paymentSubscriptions.endAt).not.toHaveBeenCalled();
+      expect(subscriptions.save).toHaveBeenLastCalledWith({
+        subscription: CoachingSubscription.reconstitute(endedAtOnce),
+        previous: delivered,
+      });
+    });
+
     it("answers provider_unavailable and saves nothing when the second instruction fails", async () => {
       // arrange
       const failure = new Error("provider down");
