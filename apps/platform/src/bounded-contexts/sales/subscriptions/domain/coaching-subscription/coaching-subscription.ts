@@ -74,6 +74,8 @@ export type CoachingSubscriptionSnapshot = {
   accessEndsAt: Date | null;
   paymentProblemSince: Date | null;
   refund: RefundDueSnapshot | null;
+  dayOne: Date | null;
+  renewalConfirmedAt: Date | null;
 };
 
 type CoachingSubscriptionProps = Omit<
@@ -112,6 +114,8 @@ export class CoachingSubscription {
   readonly accessEndsAt: Date | null;
   readonly paymentProblemSince: Date | null;
   readonly refund: RefundDue | null;
+  readonly dayOne: Date | null;
+  readonly renewalConfirmedAt: Date | null;
 
   private constructor(props: CoachingSubscriptionProps) {
     this.id = props.id;
@@ -133,6 +137,8 @@ export class CoachingSubscription {
     this.accessEndsAt = props.accessEndsAt;
     this.paymentProblemSince = props.paymentProblemSince;
     this.refund = props.refund;
+    this.dayOne = props.dayOne;
+    this.renewalConfirmedAt = props.renewalConfirmedAt;
   }
 
   static reconstitute(
@@ -296,11 +302,57 @@ export class CoachingSubscription {
       return this;
     }
 
+    if (this.dayOne === null) {
+      return this.with({
+        status: "not-started",
+        cancelledAt: null,
+        accessEndsAt: null,
+      });
+    }
+
+    const paidPeriodEnd = addCalendarMonths(this.dayOne, this.months);
+
     return this.with({
-      status: "not-started",
+      status: "active",
       cancelledAt: null,
       accessEndsAt: null,
+      paidThrough:
+        paidPeriodEnd.getTime() > this.paidThrough.getTime()
+          ? paidPeriodEnd
+          : this.paidThrough,
     });
+  }
+
+  programDelivered(dayOne: Date): CoachingSubscription {
+    if (this.dayOne !== null || this.status === "ended") {
+      return this;
+    }
+
+    if (this.status === "cancelled") {
+      return this.with({ dayOne });
+    }
+
+    return this.with({
+      status: "active",
+      dayOne,
+      paidThrough: addCalendarMonths(dayOne, this.months),
+    });
+  }
+
+  awaitsRenewalConfirmation(): boolean {
+    return (
+      this.status === "active" &&
+      this.dayOne !== null &&
+      this.renewalConfirmedAt === null
+    );
+  }
+
+  renewalConfirmed(at: Date): CoachingSubscription {
+    return this.with({ renewalConfirmedAt: at });
+  }
+
+  renewsAt(now: Date): Date | null {
+    return this.statusAt(now) === "active" ? this.paidThrough : null;
   }
 
   end(at: Date): CoachingSubscription {
@@ -319,8 +371,13 @@ export class CoachingSubscription {
     return this.with({ paymentProblemSince: this.paymentProblemSince ?? at });
   }
 
-  renewalPaid(paidThrough: Date): CoachingSubscription {
-    return this.with({ paidThrough, paymentProblemSince: null });
+  renewalPaid(renewal: { paidThrough: Date; at: Date }): CoachingSubscription {
+    return this.with({
+      paidThrough: renewal.paidThrough,
+      paymentProblemSince: null,
+      renewalConfirmedAt:
+        this.renewalConfirmedAt ?? (this.dayOne === null ? null : renewal.at),
+    });
   }
 
   clearPaymentProblem(): CoachingSubscription {
@@ -376,6 +433,8 @@ export class CoachingSubscription {
       accessEndsAt: this.accessEndsAt,
       paymentProblemSince: this.paymentProblemSince,
       refund: this.refund,
+      dayOne: this.dayOne,
+      renewalConfirmedAt: this.renewalConfirmedAt,
     };
   }
 }

@@ -155,7 +155,10 @@ function mirror(
     case "payment-recovered":
       return subscription.clearPaymentProblem();
     case "renewal-paid":
-      return subscription.renewalPaid(event.paidThrough);
+      return subscription.renewalPaid({
+        paidThrough: event.paidThrough,
+        at: event.occurredAt,
+      });
     case "charge-refunded":
       return subscription.settleRefund({
         refundedCents: event.refundedCents,

@@ -30,6 +30,13 @@ export type SubscriptionPeriodRow = {
   programStartsAt: Date;
 };
 
+type PaidPeriodRow = {
+  status: string;
+  paidThrough: Date;
+  dayOne: Date | null;
+  renewalConfirmedAt: Date | null;
+};
+
 export type PaymentCardRow = {
   paymentMethodId: string;
   brand: string;
@@ -115,6 +122,32 @@ export class SubscriptionLifecycleJourney {
       `,
       values: [paymentSubscriptionId],
     });
+  }
+
+  async paidPeriod(
+    paymentSubscriptionId: string = STRIPE_SUBSCRIPTION_ID,
+  ): Promise<PaidPeriodRow> {
+    const [row, ...others] =
+      await this.rig.suite.postgres.queryRows<PaidPeriodRow>({
+        sql: `
+          select
+            status,
+            paid_through as "paidThrough",
+            day_one as "dayOne",
+            renewal_confirmed_at as "renewalConfirmedAt"
+          from app.coaching_subscriptions
+          where stripe_subscription_id = $1
+        `,
+        values: [paymentSubscriptionId],
+      });
+
+    if (!row || others.length > 0) {
+      throw new Error(
+        `Expected exactly one coaching subscription ${paymentSubscriptionId}.`,
+      );
+    }
+
+    return row;
   }
 
   async paymentCardRows(

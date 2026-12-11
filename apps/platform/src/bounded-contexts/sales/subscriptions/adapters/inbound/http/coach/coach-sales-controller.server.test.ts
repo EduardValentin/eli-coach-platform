@@ -104,6 +104,8 @@ const SUBSCRIPTION: CoachingSubscriptionSnapshot = {
   accessEndsAt: null,
   paymentProblemSince: null,
   refund: null,
+  dayOne: null,
+  renewalConfirmedAt: null,
 };
 
 const COACH: SessionAccount = {

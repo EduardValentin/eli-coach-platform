@@ -54,6 +54,8 @@ const SUBSCRIPTION: CoachingSubscriptionSnapshot = {
   accessEndsAt: null,
   paymentProblemSince: null,
   refund: null,
+  dayOne: null,
+  renewalConfirmedAt: null,
 };
 
 type Reading = NonNullable<

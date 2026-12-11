@@ -94,6 +94,8 @@ function subscriptionOf(
     accessEndsAt: null,
     paymentProblemSince: null,
     refund: null,
+    dayOne: null,
+    renewalConfirmedAt: null,
     ...overrides,
   });
 }

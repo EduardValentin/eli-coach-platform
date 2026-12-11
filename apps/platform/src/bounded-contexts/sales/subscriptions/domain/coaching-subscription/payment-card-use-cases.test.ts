@@ -47,6 +47,8 @@ const SUBSCRIPTION = CoachingSubscription.reconstitute({
   accessEndsAt: null,
   paymentProblemSince: null,
   refund: null,
+  dayOne: null,
+  renewalConfirmedAt: null,
 });
 
 function createCards(stored: PaymentCard | null) {

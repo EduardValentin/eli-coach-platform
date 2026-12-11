@@ -40,6 +40,8 @@ function snapshotOf(
     accessEndsAt: null,
     paymentProblemSince: null,
     refund: null,
+    dayOne: null,
+    renewalConfirmedAt: null,
     ...overrides,
   };
 }
@@ -172,7 +174,10 @@ describe("CoachingSubscription.cancel", () => {
   it("keeps access until the paid-through date a renewal extended", () => {
     // arrange
     const renewedThrough = new Date("2027-04-02T10:00:00.000Z");
-    const renewed = onPath("waiting").renewalPaid(renewedThrough);
+    const renewed = onPath("waiting").renewalPaid({
+      paidThrough: renewedThrough,
+      at: new Date("2027-01-02T10:00:00.000Z"),
+    });
 
     // act
     const cancellation = renewed.cancel(new Date("2027-02-20T10:00:00.000Z"));
@@ -775,7 +780,10 @@ describe("CoachingSubscription mirror rules", () => {
     const flagged = onPath("waiting").flagPaymentProblem(SCHEDULED_AT);
 
     // act
-    const renewed = flagged.renewalPaid(renewedThrough);
+    const renewed = flagged.renewalPaid({
+      paidThrough: renewedThrough,
+      at: ACCESS_END,
+    });
 
     // assert
     expect(renewed.toSnapshot()).toEqual({
@@ -820,6 +828,277 @@ describe("CoachingSubscription mirror rules", () => {
         at: SCHEDULED_AT,
       }).toSnapshot(),
     );
+  });
+});
+
+describe("delivering her program", () => {
+  const DAY_ONE = new Date("2026-11-10T09:15:42.123Z");
+
+  it("starts her paid period on day 1: Active, paid through a bundle length later", () => {
+    // arrange
+    const waiting = subscriptionOf();
+
+    // act
+    const delivered = waiting.programDelivered(DAY_ONE);
+
+    // assert
+    expect(delivered.toSnapshot()).toEqual(
+      snapshotOf({
+        status: "active",
+        dayOne: DAY_ONE,
+        paidThrough: new Date("2027-02-10T09:15:42.123Z"),
+      }),
+    );
+  });
+
+  it("clamps a month-end day 1 the way a purchase does", () => {
+    // act
+    const delivered = subscriptionOf().programDelivered(
+      new Date("2026-11-30T09:15:42.123Z"),
+    );
+
+    // assert
+    expect(delivered.paidThrough).toEqual(new Date("2027-02-28T09:15:42.123Z"));
+  });
+
+  it("records day 1 and nothing else for a cancelled subscription", () => {
+    // arrange
+    const cancelled = subscriptionOf({
+      status: "cancelled",
+      cancelledAt: DAY_13,
+      accessEndsAt: ACCESS_END,
+    });
+
+    // act
+    const delivered = cancelled.programDelivered(DAY_ONE);
+
+    // assert
+    expect(delivered.toSnapshot()).toEqual({
+      ...cancelled.toSnapshot(),
+      dayOne: DAY_ONE,
+    });
+  });
+
+  it("returns the same subscription when day 1 is already recorded", () => {
+    // arrange
+    const active = subscriptionOf({ status: "active", dayOne: DAY_ONE });
+
+    // act
+    const delivered = active.programDelivered(
+      new Date("2026-12-01T09:00:00.000Z"),
+    );
+
+    // assert
+    expect(delivered).toBe(active);
+  });
+
+  it("returns the same subscription once it has ended", () => {
+    // arrange
+    const ended = subscriptionOf({
+      status: "ended",
+      cancelledAt: DAY_13,
+      accessEndsAt: DAY_13,
+    });
+
+    // act
+    const delivered = ended.programDelivered(DAY_ONE);
+
+    // assert
+    expect(delivered).toBe(ended);
+  });
+});
+
+describe("the provider's confirmation", () => {
+  const DAY_ONE = new Date("2026-11-10T09:15:42.123Z");
+  const PAID_THROUGH = new Date("2027-02-10T09:15:42.123Z");
+  const CONFIRMED_AT = new Date("2026-11-10T09:15:43.000Z");
+
+  function deliveredSubscription(): CoachingSubscription {
+    return subscriptionOf().programDelivered(DAY_ONE);
+  }
+
+  it("is awaited while she is Active with a day 1 and nothing confirmed", () => {
+    // act
+    const awaited = deliveredSubscription().awaitsRenewalConfirmation();
+
+    // assert
+    expect(awaited).toBe(true);
+  });
+
+  it.each([
+    ["not-started", { status: "not-started", dayOne: null }],
+    [
+      "cancelled",
+      {
+        status: "cancelled",
+        dayOne: DAY_ONE,
+        cancelledAt: DAY_ONE,
+        accessEndsAt: PAID_THROUGH,
+      },
+    ],
+    [
+      "ended",
+      {
+        status: "ended",
+        dayOne: DAY_ONE,
+        cancelledAt: DAY_ONE,
+        accessEndsAt: DAY_ONE,
+      },
+    ],
+  ] as const)("is not awaited while she is %s", (_status, overrides) => {
+    // arrange
+    const subscription = subscriptionOf(overrides);
+
+    // act
+    const awaited = subscription.awaitsRenewalConfirmation();
+
+    // assert
+    expect(awaited).toBe(false);
+  });
+
+  it("is no longer awaited once confirmed", () => {
+    // act
+    const confirmed = deliveredSubscription().renewalConfirmed(CONFIRMED_AT);
+
+    // assert
+    expect(confirmed.renewalConfirmedAt).toEqual(CONFIRMED_AT);
+    expect(confirmed.awaitsRenewalConfirmation()).toBe(false);
+  });
+
+  it("is given by a paid renewal once day 1 is recorded, and keeps the first confirmation time", () => {
+    // arrange
+    const renewedThrough = new Date("2027-05-10T09:15:42.000Z");
+    const renewed = deliveredSubscription().renewalPaid({
+      paidThrough: PAID_THROUGH,
+      at: CONFIRMED_AT,
+    });
+
+    // act
+    const renewedAgain = renewed.renewalPaid({
+      paidThrough: renewedThrough,
+      at: PAID_THROUGH,
+    });
+
+    // assert
+    expect(renewed.renewalConfirmedAt).toEqual(CONFIRMED_AT);
+    expect(renewedAgain.renewalConfirmedAt).toEqual(CONFIRMED_AT);
+    expect(renewedAgain.paidThrough).toEqual(renewedThrough);
+  });
+
+  it("is not given by a paid renewal before day 1", () => {
+    // arrange
+    const renewedThrough = new Date("2027-04-02T10:00:00.000Z");
+
+    // act
+    const renewed = subscriptionOf().renewalPaid({
+      paidThrough: renewedThrough,
+      at: CONFIRMED_AT,
+    });
+
+    // assert
+    expect(renewed.renewalConfirmedAt).toBeNull();
+    expect(renewed.paidThrough).toEqual(renewedThrough);
+  });
+});
+
+describe("lifting a scheduled end", () => {
+  const DAY_ONE = new Date("2026-11-10T09:15:42.123Z");
+  const PAID_THROUGH = new Date("2027-02-10T09:15:42.123Z");
+  const CANCELLED_AT = new Date("2026-12-01T10:00:00.000Z");
+
+  it("returns her to not started when day 1 is not recorded", () => {
+    // arrange
+    const cancelled = subscriptionOf({
+      status: "cancelled",
+      cancelledAt: DAY_13,
+      accessEndsAt: ACCESS_END,
+    });
+
+    // act
+    const lifted = cancelled.liftScheduledEnd();
+
+    // assert
+    expect(lifted.toSnapshot()).toEqual(snapshotOf());
+  });
+
+  it("returns her to Active with her paid-through unchanged when she cancelled after day 1", () => {
+    // arrange
+    const cancelled = subscriptionOf({
+      status: "cancelled",
+      dayOne: DAY_ONE,
+      paidThrough: PAID_THROUGH,
+      cancelledAt: CANCELLED_AT,
+      accessEndsAt: PAID_THROUGH,
+    });
+
+    // act
+    const lifted = cancelled.liftScheduledEnd();
+
+    // assert
+    expect(lifted.toSnapshot()).toEqual(
+      snapshotOf({
+        status: "active",
+        dayOne: DAY_ONE,
+        paidThrough: PAID_THROUGH,
+      }),
+    );
+  });
+
+  it("starts her paid period from day 1 when she was cancelled on day 1", () => {
+    // arrange
+    const cancelledBeforeDayOne = subscriptionOf({
+      status: "cancelled",
+      cancelledAt: DAY_13,
+      accessEndsAt: ACCESS_END,
+    });
+    const delivered = cancelledBeforeDayOne.programDelivered(DAY_ONE);
+
+    // act
+    const lifted = delivered.liftScheduledEnd();
+
+    // assert
+    expect(lifted.toSnapshot()).toEqual(
+      snapshotOf({
+        status: "active",
+        dayOne: DAY_ONE,
+        paidThrough: PAID_THROUGH,
+      }),
+    );
+    expect(lifted.awaitsRenewalConfirmation()).toBe(true);
+  });
+});
+
+describe("when she renews", () => {
+  const DAY_ONE = new Date("2026-11-10T09:15:42.123Z");
+  const NOW = new Date("2026-12-01T10:00:00.000Z");
+
+  it("renews on her paid-through while Active", () => {
+    // arrange
+    const active = subscriptionOf().programDelivered(DAY_ONE);
+
+    // act
+    const renewsAt = active.renewsAt(NOW);
+
+    // assert
+    expect(renewsAt).toEqual(new Date("2027-02-10T09:15:42.123Z"));
+  });
+
+  it.each([
+    ["not-started", {}],
+    [
+      "cancelled",
+      { status: "cancelled", cancelledAt: DAY_13, accessEndsAt: ACCESS_END },
+    ],
+    ["ended", { status: "ended", cancelledAt: DAY_13, accessEndsAt: DAY_13 }],
+  ] as const)("names no renewal while she is %s", (_status, overrides) => {
+    // arrange
+    const subscription = subscriptionOf(overrides);
+
+    // act
+    const renewsAt = subscription.renewsAt(NOW);
+
+    // assert
+    expect(renewsAt).toBeNull();
   });
 });
 

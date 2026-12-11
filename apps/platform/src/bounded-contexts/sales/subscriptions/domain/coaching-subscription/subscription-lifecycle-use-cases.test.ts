@@ -55,6 +55,8 @@ function snapshotOf(
     accessEndsAt: null,
     paymentProblemSince: null,
     refund: null,
+    dayOne: null,
+    renewalConfirmedAt: null,
     ...overrides,
   };
 }
@@ -1412,6 +1414,22 @@ describe("ReconcileSubscriptionEventUseCase", () => {
         occurredAt: OCCURRED_AT,
       },
       subscriptionOf({ paidThrough: RENEWED_THROUGH }),
+    ],
+    [
+      "a paid renewal after day 1",
+      subscriptionOf({ status: "active", dayOne: DAY_13 }),
+      {
+        kind: "renewal-paid",
+        paymentSubscriptionId: "sub_1",
+        paidThrough: RENEWED_THROUGH,
+        occurredAt: OCCURRED_AT,
+      },
+      subscriptionOf({
+        status: "active",
+        dayOne: DAY_13,
+        paidThrough: RENEWED_THROUGH,
+        renewalConfirmedAt: OCCURRED_AT,
+      }),
     ],
   ])(
     "mirrors %s and records the event once with the change",
