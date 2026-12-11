@@ -69,9 +69,28 @@ describe("ReadSubscriptionSummaryUseCase", () => {
       subscription: subscription.toSnapshot(),
       status: "not-started",
       workStartsOn: null,
+      renewsAt: null,
       refundOutstandingCents: null,
     });
     expect(subscriptions.findCurrentForClient).toHaveBeenCalledWith("client-1");
+  });
+
+  it("reads day 1 and the day she renews once her program is delivered", async () => {
+    // arrange
+    const dayOne = new Date("2026-10-05T10:00:00.000Z");
+    const readSubscriptionSummaryUseCase = new ReadSubscriptionSummaryUseCase({
+      clockPort: clock,
+      coachingSubscriptionsPort: createSubscriptions(
+        subscriptionOf().programDelivered(dayOne),
+      ),
+    });
+
+    // act
+    const summary = await readSubscriptionSummaryUseCase.execute("client-1");
+
+    // assert
+    expect(summary?.subscription.dayOne).toEqual(dayOne);
+    expect(summary?.renewsAt).toEqual(new Date("2027-01-05T10:00:00.000Z"));
   });
 
   it("reads when the work starts for a client waiting out her withdrawal window", async () => {

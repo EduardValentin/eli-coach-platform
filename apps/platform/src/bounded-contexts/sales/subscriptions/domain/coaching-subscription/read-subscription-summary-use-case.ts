@@ -8,6 +8,7 @@ type SubscriptionSummary = {
   subscription: CoachingSubscriptionSnapshot;
   status: CoachingStatus;
   workStartsOn: Date | null;
+  renewsAt: Date | null;
   refundOutstandingCents: number | null;
 };
 
@@ -34,10 +35,13 @@ export class ReadSubscriptionSummaryUseCase {
       return null;
     }
 
+    const now = this.options.clockPort.now();
+
     return {
       subscription: subscription.toSnapshot(),
-      status: subscription.statusAt(this.options.clockPort.now()),
+      status: subscription.statusAt(now),
       workStartsOn: subscription.programWorkStart(),
+      renewsAt: subscription.renewsAt(now),
       refundOutstandingCents: subscription.refund?.outstandingCents() ?? null,
     };
   }

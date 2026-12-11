@@ -49,8 +49,8 @@ export function cancelledPlanLine(days: CancelledPlanDays): string {
   return `Paid ${days.paidDay} · cancelled ${days.cancelledDay} · access until ${days.accessEndDay}.`;
 }
 
-export function activePlanLine(accessEndDay: string): string {
-  return `Active until ${accessEndDay} · renews then unless you cancel first.`;
+export function activePlanLine(renewalDay: string): string {
+  return `Active until ${renewalDay} · renews then unless you cancel first.`;
 }
 
 export function fullRefundFacts(withdrawalDeadlineDay: string): string {

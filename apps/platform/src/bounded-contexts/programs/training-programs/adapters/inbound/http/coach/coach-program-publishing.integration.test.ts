@@ -89,6 +89,8 @@ const WAITING_ADMISSION: ClientAdmission = {
 
 const PROGRAM_START_API = "/api/subscriptions/program-start";
 
+const SETTINGS_PAGE = "/client/settings";
+
 const DAY_ONE = new Date("2026-11-02T10:15:30.250Z");
 
 const PAID_THROUGH_FROM_DAY_ONE = new Date("2027-02-02T10:15:30.250Z");
@@ -668,6 +670,63 @@ describe("publishing version 1 of a client's program, and discarding its draft",
       expect(activeNames).toContain("Ana Popescu");
     });
 
+    it("reads Start program and Renews on on her client page after version 1 is published", async () => {
+      // arrange
+      const clientId =
+        await programs.clientWithPublishableDraft(ANAS_ADMISSION);
+      await rig.holdClock(DAY_ONE);
+      await expectStatus(programs.publishVersionOne(clientId), 200);
+
+      // act
+      const page = await programs.openClientPage(COACH_SESSION, clientId);
+
+      // assert
+      expect(page.status).toBe(200);
+      const texts = textNodesOf(await visibleDocument(page));
+      expect(readingOf(texts, "Start program")).toBe("2 November");
+      expect(readingOf(texts, "Renews on")).toBe("2 February");
+    });
+
+    it("reads Active until that date on her settings and names it for a cancellation", async () => {
+      // arrange
+      const clientId =
+        await programs.clientWithPublishableDraft(ANAS_ADMISSION);
+      await rig.holdClock(DAY_ONE);
+      await expectStatus(programs.publishVersionOne(clientId), 200);
+
+      // act
+      const settings = await rig.requestAs(ANA_CLIENT, SETTINGS_PAGE);
+
+      // assert
+      expect(settings.status).toBe(200);
+      const texts = textNodesOf(await visibleDocument(settings));
+      expect(texts).toContain(
+        "Active until 2 February · renews then unless you cancel first.",
+      );
+      expect(texts).toContain(
+        "You won&#x27;t be charged again, there is no refund for the coaching already paid, and your access stays until 2 February.",
+      );
+    });
+
+    it("reads Start program with the publication day and keeps Ends on for a client who cancelled before it", async () => {
+      // arrange
+      const clientId =
+        await programs.clientWithPublishableDraft(ANAS_ADMISSION);
+      await scheduleHerCancellation();
+      await rig.holdClock(DAY_ONE);
+      await expectStatus(programs.publishVersionOne(clientId), 200);
+
+      // act
+      const page = await programs.openClientPage(COACH_SESSION, clientId);
+
+      // assert
+      expect(page.status).toBe(200);
+      const texts = textNodesOf(await visibleDocument(page));
+      expect(readingOf(texts, "Start program")).toBe("2 November");
+      expect(readingOf(texts, "Ends on")).toBe("21 January");
+      expect(texts).not.toContain("Renews on");
+    });
+
     it("publishes for a waiting client once she has asked to start now", async () => {
       // arrange
       const clientId =
@@ -1065,6 +1124,10 @@ async function scheduleHerCancellation(): Promise<void> {
   if (response.status !== 200) {
     throw new Error(`Scheduling her cancellation answered ${response.status}.`);
   }
+}
+
+function readingOf(texts: string[], label: string): string | undefined {
+  return texts[texts.indexOf(label) + 1];
 }
 
 function buildProgramLinkOf(page: string): string | undefined {

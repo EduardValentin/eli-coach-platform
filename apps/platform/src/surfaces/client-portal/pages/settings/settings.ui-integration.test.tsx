@@ -105,6 +105,7 @@ const WAITING_REFUNDABLE: ClientSettings = {
     status: "not-started",
     cancelledAt: null,
     accessEndsAt: null,
+    renewsOn: null,
     paymentProblem: false,
   },
   cancellation: {
@@ -150,12 +151,27 @@ const WAITING_PAST_PAID_THROUGH: ClientSettings = {
 
 const ACTIVE_PAST_PAID_THROUGH: ClientSettings = {
   ...WAITING_PAST_PAID_THROUGH,
-  subscription: { ...WAITING_PAST_PAID_THROUGH.subscription, status: "active" },
+  subscription: {
+    ...WAITING_PAST_PAID_THROUGH.subscription,
+    status: "active",
+    renewsOn: "2026-12-28T09:00:00.000Z",
+  },
 };
+
+const ACTIVE_PAID_THROUGH = "2027-02-02T10:15:30.250Z";
 
 const ACTIVE_NO_REFUND: ClientSettings = {
   ...NO_REFUND,
-  subscription: { ...NO_REFUND.subscription, status: "active" },
+  subscription: {
+    ...NO_REFUND.subscription,
+    status: "active",
+    renewsOn: ACTIVE_PAID_THROUGH,
+  },
+  cancellation: {
+    rule: "no-refund",
+    withdrawalDeadline: "2026-10-12T09:00:00.000Z",
+    paidThrough: ACTIVE_PAID_THROUGH,
+  },
 };
 
 const FULL_REFUND_FACTS =
@@ -270,27 +286,6 @@ describe("the settings page", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("reads until when an active plan runs and that it renews then", async () => {
-    // arrange, act
-    await renderSettings({
-      settings: {
-        ...NO_REFUND,
-        subscription: {
-          ...NO_REFUND.subscription,
-          status: "active",
-          accessEndsAt: "2026-12-28T09:00:00.000Z",
-        },
-      },
-    });
-
-    // assert
-    expect(
-      screen.getByText(
-        "Active until 28 December · renews then unless you cancel first.",
-      ),
-    ).toBeVisible();
-  });
-
   it("drops the subscription section once her coaching has ended", async () => {
     // arrange, act
     await renderSettings({
@@ -305,6 +300,60 @@ describe("the settings page", () => {
     expect(
       screen.queryByRole("region", { name: "Subscription" }),
     ).not.toBeInTheDocument();
+  });
+});
+
+describe("her plan from day 1", () => {
+  it("reads Active until her renewal date and renews then unless she cancels first", async () => {
+    // arrange, act
+    await renderSettings({ settings: ACTIVE_NO_REFUND });
+
+    // assert
+    expect(
+      within(planRow()).getByText(
+        "Active until 2 February · renews then unless you cancel first.",
+      ),
+    ).toBeVisible();
+  });
+
+  it("names the same date in the cancellation facts of an Active client", async () => {
+    // arrange, act
+    await renderSettings({ settings: ACTIVE_NO_REFUND });
+
+    // assert
+    expect(
+      within(cancellationRow()).getByText(
+        "You won't be charged again, there is no refund for the coaching already paid, and your access stays until 2 February.",
+      ),
+    ).toBeVisible();
+  });
+
+  it("still reads Paid <day> · starts when your program is delivered. before day 1", async () => {
+    // arrange, act
+    await renderSettings({ settings: NO_REFUND });
+
+    // assert
+    expect(
+      within(planRow()).getByText(
+        "Paid 28 September · starts when your program is delivered.",
+      ),
+    ).toBeVisible();
+    expect(screen.queryByText(/^Active until/)).not.toBeInTheDocument();
+  });
+
+  it("still reads Active until her paid-through once it has passed, with the ends-right-away cancellation facts", async () => {
+    // arrange, act
+    await renderSettings({ settings: ACTIVE_PAST_PAID_THROUGH });
+
+    // assert
+    expect(
+      within(planRow()).getByText(
+        "Active until 28 December · renews then unless you cancel first.",
+      ),
+    ).toBeVisible();
+    expect(
+      within(cancellationRow()).getByText(ENDS_RIGHT_AWAY_LINE),
+    ).toBeVisible();
   });
 });
 
@@ -1036,6 +1085,18 @@ function cancelledWith(rule: OfferedCancellation) {
     accessEndsAt: ANSWERED_ACCESS_ENDS[rule],
     refundDue: rule === "full-refund",
   });
+}
+
+function planRow(): HTMLElement {
+  const row = within(screen.getByRole("region", { name: "Subscription" }))
+    .getByText("3 months of coaching")
+    .closest("[data-parity='subscription-plan']");
+
+  if (!(row instanceof HTMLElement)) {
+    throw new Error("No plan row");
+  }
+
+  return row;
 }
 
 function cancellationRow(): HTMLElement {

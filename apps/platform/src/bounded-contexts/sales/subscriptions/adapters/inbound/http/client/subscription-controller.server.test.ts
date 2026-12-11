@@ -68,6 +68,7 @@ const READING: Reading = {
   cancellationRule: "full-refund",
   withdrawalDeadline: DEADLINE,
   paidThrough: PAID_THROUGH,
+  renewsAt: null,
   refundOnCancellationCents: 44700,
   startNowUntil: DEADLINE,
   paymentProblem: false,
@@ -98,6 +99,7 @@ describe("SubscriptionController#loadSettings", () => {
         status: "not-started",
         cancelledAt: null,
         accessEndsAt: null,
+        renewsOn: null,
         paymentProblem: false,
       },
       cancellation: {
@@ -110,6 +112,29 @@ describe("SubscriptionController#loadSettings", () => {
       card: null,
     });
     expect(readClientSubscription).toHaveBeenCalledWith(CLIENT.authSubjectId);
+  });
+
+  it("reads the day she renews once she is Active", async () => {
+    // arrange
+    const { subscriptionController } = createController({
+      reading: {
+        ...READING,
+        status: "active",
+        renewsAt: PAID_THROUGH,
+        cancellationRule: "no-refund",
+        refundOnCancellationCents: 0,
+        startNowUntil: null,
+      },
+    });
+
+    // act
+    const settings = await subscriptionController.loadSettings(clientArgs());
+
+    // assert
+    expect(settings.subscription).toMatchObject({
+      status: "active",
+      renewsOn: "2027-01-02T10:00:00.000Z",
+    });
   });
 
   it("reads the card on file by brand, last four digits and expiry, never its payment method", async () => {

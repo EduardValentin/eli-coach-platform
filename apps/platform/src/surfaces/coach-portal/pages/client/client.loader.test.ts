@@ -64,9 +64,11 @@ const SUBSCRIPTION: ClientSubscription = {
   reducedPrice: false,
   paidAt: "2026-09-18T13:00:00.000Z",
   workStartsOn: null,
+  dayOne: null,
   status: "not-started",
   endsOn: null,
   endedOn: null,
+  renewsOn: null,
   refund: null,
 };
 

@@ -54,6 +54,13 @@ function periodReading(
     };
   }
 
+  if (subscription.renewsOn) {
+    return {
+      label: "Renews on",
+      value: formatDayMonth(subscription.renewsOn, timeZone),
+    };
+  }
+
   return {
     label: "Renews on",
     value: `Starts when ${possessivePronoun(gender).lower} program is delivered`,
@@ -118,6 +125,9 @@ export function SubscriptionSummary({
   const workStartDay = subscription.workStartsOn
     ? formatDayMonth(subscription.workStartsOn, timeZone)
     : null;
+  const dayOneValue = subscription.dayOne
+    ? formatDayMonth(subscription.dayOne, timeZone)
+    : ABSENT_VALUE;
   const period = periodReading(subscription, gender, timeZone);
 
   return (
@@ -150,7 +160,7 @@ export function SubscriptionSummary({
         <Reading
           as="dl-item"
           label="Start program"
-          value={ABSENT_VALUE}
+          value={dayOneValue}
           valueParity="subscription-program-start"
         />
         <Reading

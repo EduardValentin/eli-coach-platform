@@ -403,6 +403,9 @@ describe("client subscription integration", () => {
       const response = await cancel(session);
 
       // assert
+      expect(textNodesOf(settings)).toContain(
+        "Active until 21 January · renews then unless you cancel first.",
+      );
       expect(textOfId(settings, CANCELLATION_DESCRIPTION_ID)).toBe(
         ENDS_RIGHT_AWAY_LINE,
       );

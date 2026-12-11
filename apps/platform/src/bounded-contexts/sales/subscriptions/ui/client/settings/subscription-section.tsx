@@ -66,7 +66,7 @@ const PAYMENT_METHOD_IDS = {
 } as const;
 
 function planLine(subscription: Subscription, dayOf: DayOf): string {
-  const { accessEndsAt, cancelledAt, paidAt, status } = subscription;
+  const { accessEndsAt, cancelledAt, paidAt, renewsOn, status } = subscription;
 
   if (status === "cancelled" && cancelledAt && accessEndsAt) {
     return cancelledPlanLine({
@@ -76,8 +76,8 @@ function planLine(subscription: Subscription, dayOf: DayOf): string {
     });
   }
 
-  if (status === "active" && accessEndsAt) {
-    return activePlanLine(dayOf(accessEndsAt));
+  if (status === "active" && renewsOn) {
+    return activePlanLine(dayOf(renewsOn));
   }
 
   return waitingPlanLine(dayOf(paidAt));

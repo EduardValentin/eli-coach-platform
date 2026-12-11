@@ -1327,6 +1327,7 @@ describe("ReadClientSubscriptionUseCase", () => {
       cancellationRule: "full-refund",
       withdrawalDeadline: WITHDRAWAL_DEADLINE,
       paidThrough: ACCESS_END,
+      renewsAt: null,
       refundOnCancellationCents: 44700,
       startNowUntil: WITHDRAWAL_DEADLINE,
       paymentProblem: false,
@@ -1334,6 +1335,27 @@ describe("ReadClientSubscriptionUseCase", () => {
       card: null,
     });
     expect(subscriptions.findCurrentForClient).toHaveBeenCalledWith(CLIENT_ID);
+  });
+
+  it("reads her paid-through as the day she renews once she is Active", async () => {
+    // arrange
+    const readClientSubscriptionUseCase = new ReadClientSubscriptionUseCase({
+      paymentCardsPort: createCards(null),
+      clockPort: clockAt(DAY_14),
+      signedInSubscriptions: signedInOf(
+        createSubscriptions(subscriptionOf().programDelivered(DAY_13)),
+      ),
+    });
+
+    // act
+    const reading =
+      await readClientSubscriptionUseCase.execute(AUTH_SUBJECT_ID);
+
+    // assert
+    expect(reading).toMatchObject({
+      status: "active",
+      renewsAt: new Date("2027-01-15T10:00:00.000Z"),
+    });
   });
 
   it("reads the immediate path within the 14 days as a cancellation without a refund", async () => {

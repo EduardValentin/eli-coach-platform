@@ -38,6 +38,12 @@ import {
   SubscriptionLifecycleJourney,
 } from "~integration-test-config/subscription-lifecycle-journey";
 import {
+  textNodesOf,
+  visibleDocument,
+} from "~integration-test-config/rendered-page";
+import {
+  clientSessionOf,
+  coachClientPage,
   TrainingProgramsJourney,
   type ClientAdmission,
 } from "~integration-test-config/training-programs-journey";
@@ -1161,6 +1167,20 @@ describe("stripe webhooks integration", () => {
       expect(renewalStart?.get("pause_collection")).toBe("");
       expect(renewalStart?.get("trial_end")).toBe(
         String(toUnixSeconds(PAID_THROUGH_FROM_DAY_ONE)),
+      );
+      const coachPage = textNodesOf(
+        await visibleDocument(
+          await rig.requestAs(COACH_SESSION, coachClientPage(clientId)),
+        ),
+      );
+      expect(coachPage[coachPage.indexOf("Renews on") + 1]).toBe("2 February");
+      const settings = textNodesOf(
+        await visibleDocument(
+          await rig.requestAs(clientSessionOf(ANA), "/client/settings"),
+        ),
+      );
+      expect(settings).toContain(
+        "Active until 2 February · renews then unless you cancel first.",
       );
     });
 
