@@ -75,12 +75,6 @@ export type RefundSettlement = {
   at: Date;
 };
 
-export type Day1Request = {
-  purchasedAt: Date;
-  programReadyAt: Date | null;
-  startPath: SubscriptionStartPath;
-};
-
 export type SubscriptionPeriod = {
   index: number;
   startsAt: Date;
@@ -91,19 +85,18 @@ export function withdrawalDeadline(purchasedAt: Date): Date {
   return addDays(purchasedAt, WITHDRAWAL_WINDOW_DAYS);
 }
 
-export function resolveDay1({
-  purchasedAt,
-  programReadyAt,
-  startPath,
-}: Day1Request): Date | null {
-  if (programReadyAt === null) return null;
-  if (startPath === 'waiting') return programReadyAt;
+export function programDelivered(
+  subscription: CoachingSubscription,
+  day1: Date,
+): CoachingSubscription {
+  if (subscription.day1 || subscription.status === 'ended') return subscription;
+  if (subscription.status === 'cancelled') return { ...subscription, day1 };
 
-  const deadline = withdrawalDeadline(purchasedAt);
-
-  return programReadyAt.getTime() < deadline.getTime()
-    ? programReadyAt
-    : deadline;
+  return {
+    ...subscription,
+    day1,
+    periodEndsAt: periodEnd(day1, subscription.bundle, 0),
+  };
 }
 
 export function workStartDate(subscription: CoachingSubscription): Date | null {

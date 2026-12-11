@@ -29,7 +29,6 @@ import {
 import {
   cancel,
   periodEnd,
-  resolveDay1,
   settleRefund,
   WITHDRAWAL_WINDOW_DAYS,
   type CardOnFile,
@@ -397,7 +396,7 @@ function runningSubscription(seed: SubscriptionSeed): CoachingSubscription {
     cardOnFile: SEEDED_CARDS[seed.cardOnFile],
   };
 
-  const day1 = resolveDay1(seed);
+  const day1 = seed.programReadyAt;
   if (day1 === null) return base;
 
   return { ...base, day1, periodEndsAt: periodEnd(day1, base.bundle, 0) };

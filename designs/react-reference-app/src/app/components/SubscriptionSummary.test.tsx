@@ -182,4 +182,62 @@ describe('the subscription summary', () => {
       /^Starts when her program is delivered$/,
     );
   });
+
+  it('shows the coach the day her program was delivered and when it renews', () => {
+    // arrange
+    const subscription: CoachingSubscription = {
+      ...SUBSCRIPTION,
+      status: 'active',
+      day1: new Date(2026, 9, 5),
+      periodEndsAt: new Date(2027, 0, 5),
+    };
+
+    // act
+    render(
+      <SubscriptionSummary
+        subscription={subscription}
+        perspective="coach"
+        clientGender="female"
+        pricing="regular"
+        headingId="subscription-heading"
+      />,
+    );
+
+    // assert
+    expect(
+      screen.getByText('Start program').nextElementSibling,
+    ).toHaveTextContent('5 October');
+    expect(screen.getByText('Renews on').nextElementSibling).toHaveTextContent(
+      '5 January',
+    );
+  });
+
+  it('keeps the end date of a client who cancelled before her program was delivered', () => {
+    // arrange
+    const subscription: CoachingSubscription = {
+      ...SUBSCRIPTION,
+      status: 'cancelled',
+      day1: new Date(2026, 9, 5),
+      periodEndsAt: new Date(2026, 11, 20),
+    };
+
+    // act
+    render(
+      <SubscriptionSummary
+        subscription={subscription}
+        perspective="coach"
+        clientGender="female"
+        pricing="regular"
+        headingId="subscription-heading"
+      />,
+    );
+
+    // assert
+    expect(
+      screen.getByText('Start program').nextElementSibling,
+    ).toHaveTextContent('5 October');
+    expect(screen.getByText('Ends on').nextElementSibling).toHaveTextContent(
+      '20 December',
+    );
+  });
 });

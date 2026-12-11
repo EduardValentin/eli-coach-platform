@@ -35,8 +35,7 @@ import {
 } from '../domain/measurements';
 import { removeProgressPhoto } from '../services/measurementService';
 import {
-  periodEnd,
-  resolveDay1,
+  programDelivered,
   type CardOnFile,
   type CoachingSubscription,
   type SubscriptionBundle,
@@ -177,22 +176,10 @@ function withProgramReady(
   const { subscription } = journey;
   if (!subscription) return { ...journey, programReadyAt: readyAt };
 
-  const day1 = resolveDay1({
-    purchasedAt: subscription.purchasedAt,
-    programReadyAt: readyAt,
-    startPath: subscription.startPath,
-  });
-
   return {
     ...journey,
     programReadyAt: readyAt,
-    subscription: day1
-      ? {
-          ...subscription,
-          day1,
-          periodEndsAt: periodEnd(day1, subscription.bundle, 0),
-        }
-      : subscription,
+    subscription: programDelivered(subscription, readyAt),
   };
 }
 
