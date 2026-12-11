@@ -9129,5 +9129,51 @@
     {
       "click": "role=heading[level=4] >> role=button[name=/^Barbell Back Squat/]"
     }
+  ],
+  "portal-sample-data-cleared": {
+    "prototype": [
+      {
+        "click": "[aria-label=\"Open Dev Toggle\"]"
+      },
+      {
+        "click": "role=tab[name=\"Check-ins\"]"
+      },
+      {
+        "click": "#dev-pending-checkins"
+      },
+      {
+        "click": "role=option[name=\"No check-ins\" s]"
+      },
+      {
+        "click": "#dev-notification-bell"
+      },
+      {
+        "click": "role=option[name=\"Empty\" s]"
+      },
+      {
+        "click": "role=tab[name=\"Resources\"]"
+      },
+      {
+        "click": "#dev-resource-seed"
+      },
+      {
+        "click": "role=option[name=\"Empty\" s]"
+      },
+      {
+        "click": "[aria-label=\"Close Dev Settings\"]"
+      },
+      {
+        "wait": 400
+      }
+    ],
+    "real": []
+  },
+  "portal-sample-data-cleared-more-sheet-open": [
+    {
+      "use": "portal-sample-data-cleared"
+    },
+    {
+      "use": "open-more-sheet"
+    }
   ]
 }
