@@ -1,8 +1,12 @@
 import { BLOCK_TYPE_LABELS, BLOCK_TYPES, type Block, type BlockType } from '../../../domain/program';
 import type { BlockStatus } from '../../../domain/programCalendar';
+import type { DeloadSource } from '../../../domain/programDefaults';
+import { blockWithType, rowsRestored } from '../../../domain/programEditing';
 import { formatJourneyDate } from '../../../utils/journeyLabels';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../ui/select';
 import { cn } from '../../ui/utils';
+import { useEditorAnnouncer } from './editorAnnouncer';
+import { restoredExercisesText } from './restoredWeeks';
 
 export const STARTED_BLOCK_REASON = 'A block that has started stays in the plan.';
 
@@ -22,6 +26,18 @@ export function blockProgress(block: Block, status: BlockStatus): string | null 
 
 export function filledSessionsText(filled: number, total: number): string {
   return `${filled} of ${total} sessions`;
+}
+
+/** The block at `index` with a new type, announcing how many exercises it gave weeks back to the sets they start from. */
+export function useBlockTypeChange(deload: DeloadSource) {
+  const announce = useEditorAnnouncer();
+  return (blocks: readonly Block[], index: number, type: BlockType): Block => {
+    const block = blocks[index];
+    const next = blockWithType(block, type, { ...deload, previous: blocks[index - 1] });
+    const restored = restoredExercisesText(rowsRestored(block, next));
+    if (restored) announce(restored);
+    return next;
+  };
 }
 
 type BlockTypeSelectProps = { value: BlockType; label: string; appearance: 'title' | 'field'; problemId?: string; onChange: (type: BlockType) => void };

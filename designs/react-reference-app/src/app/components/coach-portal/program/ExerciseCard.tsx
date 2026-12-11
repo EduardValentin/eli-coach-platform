@@ -1,13 +1,11 @@
 import type { ReactNode, Ref } from 'react';
 import { useDrag } from 'react-dnd';
 import { ArrowDown, ArrowUp, ChevronDown, CornerDownRight, Link2, RotateCcw, Trash2 } from 'lucide-react';
-import { useAppState } from '../../../context/AppContext';
 import type { Exercise } from '../../../context/TrainingContext';
 import { formatRest, positionLabel, withField, type Row, type Session, type Slot } from '../../../domain/program';
 import { blockSpan } from '../../../domain/programCalendar';
 import { progressionContextOf, rowAtWeek, type ProgressionSchedule } from '../../../domain/programProgression';
 import { SINGLE_CARD_SLOTS, type RowEdits } from '../../../domain/sessionEditing';
-import { hasWeeklySets } from '../../../services/builderSessions';
 import { RowActionsMenu, type RowMenuAction } from '../../RowActionsMenu';
 import { Button } from '../../ui/button';
 import { LABEL_CLASS } from '../../typography';
@@ -43,7 +41,7 @@ type ExerciseCardProps = {
   onAddSubstitution: (rowId: string) => void;
 };
 
-type MenuContext = Pick<ExerciseCardProps, 'row' | 'library' | 'edits' | 'slots' | 'focus' | 'onChange'> & { name: string; announce: (message: string) => void; resettable: boolean };
+type MenuContext = Pick<ExerciseCardProps, 'row' | 'library' | 'edits' | 'slots' | 'focus' | 'onChange'> & { name: string; announce: (message: string) => void };
 
 function groupingActions({ row, library, edits, focus, onChange, name, announce }: MenuContext): RowMenuAction[] {
   if (SINGLE_CARD_SLOTS.includes(row.slot)) return [];
@@ -82,7 +80,7 @@ function moveToSlotActions({ row, edits, slots, focus, onChange, name, announce 
 }
 
 function menuActions(context: MenuContext): RowMenuAction[] {
-  const { row, edits, focus, onChange, name, announce, resettable } = context;
+  const { row, edits, focus, onChange, name, announce } = context;
   const slotRows = edits.session.rows.filter(other => other.slot === row.slot);
   const index = slotRows.findIndex(other => other.id === row.id);
   const move = (direction: 'up' | 'down') => {
@@ -97,12 +95,17 @@ function menuActions(context: MenuContext): RowMenuAction[] {
     else focus.onSlotAdd();
     announce(`${name} removed`);
   };
+  const reset = () => {
+    onChange(edits.reset(row.id));
+    focus.onRow(row.id);
+    announce(`${name} reset to block defaults`);
+  };
   return [
     { name: 'up', label: 'Move up', icon: ArrowUp, disabled: index === 0, onSelect: () => move('up') },
     { name: 'down', label: 'Move down', icon: ArrowDown, disabled: index === slotRows.length - 1, onSelect: () => move('down') },
     ...moveToSlotActions(context),
     ...groupingActions(context),
-    ...(resettable ? [{ name: 'reset', label: 'Reset to block defaults', icon: RotateCcw, onSelect: () => onChange(edits.reset(row.id)) }] : []),
+    { name: 'reset', label: 'Reset to block defaults', icon: RotateCcw, onSelect: reset },
     { name: 'remove', label: 'Remove', icon: Trash2, tone: 'destructive', onSelect: remove },
   ];
 }
@@ -173,7 +176,6 @@ function RestField({ row, onChange }: { row: Row; onChange: (row: Row) => void }
 
 export function ExerciseCard({ session, row, exercise, library, edits, slots, focus, schedule, onChange, onAddSubstitution }: ExerciseCardProps) {
   const announce = useEditorAnnouncer();
-  const weeklySets = hasWeeklySets(useAppState().appState.builderSessions);
   const progression = progressionContextOf(schedule, exercise);
   const firstWeek = rowAtWeek(row, 1, progression);
   const position = positionLabel(session, row);
@@ -237,8 +239,8 @@ export function ExerciseCard({ session, row, exercise, library, edits, slots, fo
       />
     ),
   };
-  const panels = weeklySets ? [setsPanel, detailsPanel] : [detailsPanel];
-  const weekRange = weeklySets ? weekRangeTargets(row, progression, blockSpan(schedule.blocks, schedule.blockIndex).startWeek) : [];
+  const panels = [setsPanel, detailsPanel];
+  const weekRange = weekRangeTargets(row, progression, blockSpan(schedule.blocks, schedule.blockIndex).startWeek);
 
   return (
     <article
@@ -261,7 +263,12 @@ export function ExerciseCard({ session, row, exercise, library, edits, slots, fo
           <TargetsSummary size="sm" items={[...rowTargets(firstWeek, repsSuffix(exercise)), ...weekRange]} className="mt-2 ml-9.5 [grid-area:stats] sm:mb-3" />
           <PanelTriggers panels={panels} exerciseName={name} />
           <div className="mt-3 [grid-area:menu]">
-            <RowActionsMenu label={`${name} actions`} size="xs" actions={menuActions({ row, library, edits, slots, focus, onChange, name, announce, resettable: weeklySets })} />
+            <RowActionsMenu
+              label={`${name} actions`}
+              size="xs"
+              parityRoot="ExerciseActionsMenu"
+              actions={menuActions({ row, library, edits, slots, focus, onChange, name, announce })}
+            />
           </div>
           <OpenPanel panels={panels} />
         </div>

@@ -9175,5 +9175,13 @@
     {
       "use": "open-more-sheet"
     }
+  ],
+  "exercise-menu-open": [
+    {
+      "use": "session-filled"
+    },
+    {
+      "click": "role=button[name=\"Barbell Back Squat actions\"]"
+    }
   ]
 }

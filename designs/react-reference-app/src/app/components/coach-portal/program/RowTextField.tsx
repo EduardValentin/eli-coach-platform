@@ -1,8 +1,9 @@
-import { useId, useState, type FocusEvent, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useId, useState, type FocusEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { InlineProblem } from '../../ui/inline-problem';
 import { Input } from '../../ui/input';
 import { cn } from '../../ui/utils';
 import { ChangedMark } from './ChangedMark';
+import { warnBeforeUnload } from './LeaveWarning';
 import { COUNT_PROBLEM, parseCount } from './rowFields';
 
 /** `compact` tightens the field below the set-line container width, for four figures across a phone. */
@@ -42,6 +43,14 @@ function selectAll(event: FocusEvent<HTMLInputElement>) {
   event.currentTarget.select();
 }
 
+function useWarnWhileUnsettled(unsettled: boolean) {
+  useEffect(() => {
+    if (!unsettled) return;
+    window.addEventListener('beforeunload', warnBeforeUnload);
+    return () => window.removeEventListener('beforeunload', warnBeforeUnload);
+  }, [unsettled]);
+}
+
 export function useRowTextField<Value>({
   label,
   value,
@@ -67,6 +76,8 @@ export function useRowTextField<Value>({
   const [text, setText] = useState(formatted);
   const [shown, setShown] = useState(formatted);
   const [invalid, setInvalid] = useState(false);
+  const [unsettled, setUnsettled] = useState(false);
+  useWarnWhileUnsettled(unsettled);
   const problemId = useId();
   const suffixId = useId();
   const descriptionId = useId();
@@ -75,6 +86,7 @@ export function useRowTextField<Value>({
     setShown(formatted);
     setText(formatted);
     setInvalid(false);
+    setUnsettled(false);
   }
 
   function commit(parsed: Value) {
@@ -85,7 +97,10 @@ export function useRowTextField<Value>({
 
   function change(raw: string) {
     setText(raw);
-    if (commitOn === 'blur') return;
+    if (commitOn === 'blur') {
+      setUnsettled(true);
+      return;
+    }
     const parsed = parse(raw);
     if (parsed !== null) commit(parsed);
   }
@@ -93,6 +108,7 @@ export function useRowTextField<Value>({
   function settle(raw: string) {
     const parsed = parse(raw);
     setInvalid(parsed === null);
+    setUnsettled(false);
     if (parsed === null) return;
     setText(format(parsed));
     if (commitOn === 'blur' && format(parsed) !== shown) commit(parsed);
@@ -104,6 +120,7 @@ export function useRowTextField<Value>({
     if (event.key === 'Escape') {
       setText(shown);
       setInvalid(false);
+      setUnsettled(false);
     }
   }
 

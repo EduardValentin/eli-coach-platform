@@ -55,7 +55,6 @@ import { FOOD_SEEDS, type FoodSeed } from '../services/foodSamples';
 import { FOOD_SAVE_OUTCOMES, type FoodSaveOutcome } from '../services/foodService';
 import { RECIPE_SAVE_OUTCOMES, type RecipeSaveOutcome } from '../services/recipeService';
 import { PROGRAM_LOAD_OUTCOMES, type ProgramLoadOutcome } from '../services/programLoadService';
-import { BUILDER_SESSIONS, type BuilderSessions } from '../services/builderSessions';
 import { PROGRAM_SCOPES, type ProgramScope } from '../services/programScope';
 import { BUILDER_WEEK_DATES, type BuilderWeekDates } from '../services/builderWeekDates';
 import { DRAFT_SAVE_OUTCOMES, PROGRAM_WRITE_OUTCOMES, type DraftSaveOutcome, type ProgramWriteOutcome } from '../services/programWriteService';
@@ -228,7 +227,6 @@ type AppState = {
   programWrite: ProgramWriteOutcome;
   draftSave: DraftSaveOutcome;
   builderWeekDates: BuilderWeekDates;
-  builderSessions: BuilderSessions;
   programScope: ProgramScope;
   programLoad: ProgramLoadOutcome;
   exerciseVideoUpload: ExerciseVideoUpload;
@@ -309,7 +307,6 @@ const defaultState: AppState = {
   programWrite: 'works',
   draftSave: 'works',
   builderWeekDates: 'from-today',
-  builderSessions: 'full',
   programScope: 'full',
   programLoad: 'ready',
   exerciseVideoUpload: 'works',
@@ -670,11 +667,6 @@ function parseDevParamsFromURL(): AppState {
     params.get('pweekdates'),
     defaultState.builderWeekDates,
   );
-  state.builderSessions = optionOrDefault(
-    BUILDER_SESSIONS,
-    params.get('psessions'),
-    defaultState.builderSessions,
-  );
   state.programScope = optionOrDefault(
     PROGRAM_SCOPES,
     params.get('pscope'),
@@ -852,7 +844,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
     url.searchParams.delete('pwrite');
     url.searchParams.delete('pdraft');
     url.searchParams.delete('pweekdates');
-    url.searchParams.delete('psessions');
     url.searchParams.delete('pscope');
     url.searchParams.delete('pload');
     url.searchParams.delete('exupload');
@@ -1030,9 +1021,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
     if (appState.builderWeekDates !== defaultState.builderWeekDates) {
       url.searchParams.set('pweekdates', appState.builderWeekDates);
-    }
-    if (appState.builderSessions !== defaultState.builderSessions) {
-      url.searchParams.set('psessions', appState.builderSessions);
     }
     if (appState.programScope !== defaultState.programScope) {
       url.searchParams.set('pscope', appState.programScope);

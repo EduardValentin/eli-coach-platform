@@ -4,7 +4,6 @@ import { ArrowRight, GripVertical, Plus, Trash2 } from 'lucide-react';
 import { BLOCK_TYPE_LABELS, filledSessionCount, type Block } from '../../../domain/program';
 import type { BlockStatus } from '../../../domain/programCalendar';
 import type { DeloadSource } from '../../../domain/programDefaults';
-import { blockWithType } from '../../../domain/programEditing';
 import { splitLabel } from '../../../domain/splitTemplates';
 import { InlineProblem } from '../../ui/inline-problem';
 import { IconActionButton } from '../../IconActionButton';
@@ -14,7 +13,7 @@ import { Button } from '../../ui/button';
 import { cn } from '../../ui/utils';
 import { DragPreview, InsertionLine } from './dndParts';
 import { useEditorAnnouncer } from './editorAnnouncer';
-import { blockProgress, BlockTypeSelect, filledSessionsText, STARTED_BLOCK_REASON } from './blockParts';
+import { blockProgress, BlockTypeSelect, filledSessionsText, STARTED_BLOCK_REASON, useBlockTypeChange } from './blockParts';
 import { BlockNumber } from '../../program-view/BlockNumber';
 import { useDestructiveConfirm, removeBlockRequest } from './DestructiveConfirm';
 import { usePlaceHeading } from './placeHeading';
@@ -106,6 +105,7 @@ function BlockRow({ blocks, index, status, dayOne, today, instructionsId, proble
   const total = block.sessions.length;
   const line = blockProgress(block, status);
   const removeLabel = `Remove block ${position}, ${typeLabel}`;
+  const changeType = useBlockTypeChange(deload);
   const weeks = useWeeksField({
     blocks,
     index,
@@ -168,7 +168,10 @@ function BlockRow({ blocks, index, status, dayOne, today, instructionsId, proble
             label={`Type of block ${position}`}
             appearance="field"
             problemId={problems ? problemId : undefined}
-            onChange={type => onChange(current => replaceAt(current, index, blockWithType(current[index], type, { ...deload, previous: current[index - 1] })))}
+            onChange={type => {
+              const next = changeType(blocks, index, type);
+              onChange(current => replaceAt(current, index, next));
+            }}
           />
         )}
         <WeeksField field={weeks} name={{ label: `Weeks of block ${position}` }} />

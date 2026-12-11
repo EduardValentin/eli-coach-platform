@@ -12,6 +12,7 @@ import {
   isProgressing,
   progressionContextOf,
   resolvedWeeks,
+  restoredWeeks,
   withoutTypedTarget,
   withSetAdded,
   withSetRemoved,
@@ -47,6 +48,7 @@ import { cn } from '../../ui/utils';
 import { ChangedMark } from './ChangedMark';
 import { useEditorAnnouncer } from './editorAnnouncer';
 import { useRowTextField } from './RowTextField';
+import { restoredWeeksText } from './restoredWeeks';
 import { parseRange, parseWholeNumber, RANGE_PROBLEM, RIR_PROBLEM } from './rowFields';
 import { usePendingFocus } from './usePendingFocus';
 
@@ -664,6 +666,14 @@ function legendOf(frame: Frame): string {
   return `${typed} Later weeks ${frame.progresses ? 'follow' : 'repeat'} week ${frame.firstPlanWeek}${weights} and keep their own changes.${warmUps}`;
 }
 
+/** The plan weeks of the block that a change to its first week took back to that week's sets; weeks beyond the block are settled silently. */
+function restoredText(frame: Frame, next: Row): string {
+  const planWeeks = restoredWeeks(frame.row, next)
+    .filter(week => week <= frame.context.block.weeks)
+    .map(week => planWeekOf(frame, week));
+  return restoredWeeksText(planWeeks, frame.firstPlanWeek);
+}
+
 /** The set actions of each week, each handing focus to where the coach goes on and announcing what changed. */
 function useWeekSetActions(frame: Frame, weekList: RefObject<HTMLUListElement | null>) {
   const { row, onChange } = frame;
@@ -674,6 +684,12 @@ function useWeekSetActions(frame: Frame, weekList: RefObject<HTMLUListElement | 
     Array.from(weekList.current?.querySelectorAll<HTMLElement>(`li[data-week="${week}"] tr[data-kind="working"]`) ?? [])
       .at(-1)
       ?.querySelector<HTMLElement>('[role="checkbox"]');
+
+  function changeWeek(week: number, next: Row, message: string) {
+    onChange(next);
+    const restored = week === FIRST_WEEK ? restoredText(frame, next) : '';
+    announce(restored ? `${message} ${restored}` : message);
+  }
 
   function actionsFor(week: ResolvedWeek): WeekActions {
     const planWeek = planWeekOf(frame, week.week);
@@ -691,28 +707,26 @@ function useWeekSetActions(frame: Frame, weekList: RefObject<HTMLUListElement | 
       },
       onSwitch(switched) {
         const becomes = switched.set.kind === 'warm-up' ? 'a working set' : 'a warm-up set';
-        onChange(withSetSwitched(row, { week: week.week, setId: switched.set.setId }));
         focusLater(inWeek(week.week, `tr[data-set-id="${switched.set.setId}"] [role="checkbox"]`));
-        announce(`Week ${planWeek} ${setNameOf(switched)} is now ${becomes}.`);
+        changeWeek(week.week, withSetSwitched(row, { week: week.week, setId: switched.set.setId }), `Week ${planWeek} ${setNameOf(switched)} is now ${becomes}.`);
       },
       onRemove(removed) {
         const lines = week.sets.map(set => set.setId);
         const index = lines.indexOf(removed.set.setId);
         const neighbours = [...lines.slice(index + 1), ...lines.slice(0, index).reverse()];
-        onChange(withSetRemoved(row, { week: week.week, setId: removed.set.setId }));
         focusLater(() => {
           const removeButtons = neighbours.map(setId => inWeek(week.week, `tr[data-set-id="${setId}"] button[aria-label^="Remove"]`)());
           return removeButtons.find(Boolean) ?? inWeek(week.week, 'button[data-add="set"]')();
         });
-        announce(`${setNameOf(removed).replace(/^./, letter => letter.toUpperCase())} removed from week ${planWeek}.`);
+        const setName = setNameOf(removed).replace(/^./, letter => letter.toUpperCase());
+        changeWeek(week.week, withSetRemoved(row, { week: week.week, setId: removed.set.setId }), `${setName} removed from week ${planWeek}.`);
       },
     };
   }
 
   function resetWeek(week: number) {
-    onChange(withWeekReset(row, week));
     focusLater(inWeek(week, 'button[data-week-toggle]'));
-    announce(`Week ${planWeekOf(frame, week)} back to suggested.`);
+    changeWeek(week, withWeekReset(row, week), `Week ${planWeekOf(frame, week)} back to suggested.`);
   }
 
   return { actionsFor, resetWeek };

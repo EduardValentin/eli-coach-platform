@@ -4,7 +4,7 @@ import type { ClientJourney } from '../../../domain/journey';
 import { BLOCK_TYPE_LABELS, type Block, type BlockType, type Program, type ProgramLanguage, type Session, type SplitShape, type TrainingDays } from '../../../domain/program';
 import type { BlockStatus } from '../../../domain/programCalendar';
 import type { DeloadSource } from '../../../domain/programDefaults';
-import { blockWithSessionsFrom, blockWithType } from '../../../domain/programEditing';
+import { blockWithSessionsFrom } from '../../../domain/programEditing';
 import { blockWithSplit, describeLoss, relayoutBlock } from '../../../domain/weekEditing';
 import { formatJourneyDate } from '../../../utils/journeyLabels';
 import { RowActionsMenu } from '../../RowActionsMenu';
@@ -12,7 +12,7 @@ import { WIDGET_TITLE_CLASS } from '../../typography';
 import { Button } from '../../ui/button';
 import { useIsDesktop } from '../../ui/use-desktop';
 import { cn } from '../../ui/utils';
-import { blockProgress, BlockTypeSelect, STARTED_BLOCK_REASON } from './blockParts';
+import { blockProgress, BlockTypeSelect, STARTED_BLOCK_REASON, useBlockTypeChange } from './blockParts';
 import { BlockNumber } from '../../program-view/BlockNumber';
 import { BlockSettings } from './BlockSettings';
 import { CopyBlockDialog } from './CopyBlockDialog';
@@ -148,6 +148,7 @@ export function BlockHeader({ blocks, index, status, dayOne, today, language, ot
   const block = blocks[index];
   const [copying, setCopying] = useState(false);
   const confirm = useDestructiveConfirm();
+  const changeType = useBlockTypeChange(deload);
   const placeHeading = usePlaceHeading();
   const weeks = useWeeksField({ blocks, index, status, dayOne, today, onCommit: value => onChange({ ...block, weeks: value }) });
   const settings = useCollapsingSettings();
@@ -192,7 +193,7 @@ export function BlockHeader({ blocks, index, status, dayOne, today, language, ot
         <CollapsedBlockBar block={block} index={index} status={status} toggle={{ ...toggleControl, expanded: false }} />
       ) : (
         <>
-          <BlockTitleBar block={block} index={index} status={status} toggle={settings.collapsible ? { ...toggleControl, expanded: true } : null} actions={actions} onChangeType={type => onChange(blockWithType(block, type, { ...deload, previous: blocks[index - 1] }))} />
+          <BlockTitleBar block={block} index={index} status={status} toggle={settings.collapsible ? { ...toggleControl, expanded: true } : null} actions={actions} onChangeType={type => onChange(changeType(blocks, index, type))} />
           <BlockSettings block={block} weeks={weeks} onChange={onChange} onChangeShape={changeShape} onChangeTrainingDays={changeTrainingDays} />
         </>
       )}
