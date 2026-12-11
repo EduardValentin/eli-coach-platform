@@ -308,6 +308,34 @@ describe("her Program page", () => {
       expect(body).not.toContain(`/api/exercises/${squat.exerciseId}`);
     });
 
+    it("hands her the same weekly changes for her published version", async () => {
+      // arrange
+      const squat = await library.createAccepted(COACH_SESSION, BACK_SQUAT);
+      await publishedClient(
+        ANA_CLIENT,
+        planWith("block", squat.id, WEIGHT_TYPED_IN_WEEK_3),
+      );
+
+      // act
+      const week3 = await programs.openOwnProgram(
+        ANA_CLIENT,
+        "?week=3&day=tue",
+      );
+      const week2 = await programs.openOwnProgram(
+        ANA_CLIENT,
+        "?week=2&day=tue",
+      );
+
+      // assert
+      expect(week3.status).toBe(200);
+      expect(textNodesOf(await visibleDocument(week3)).join(" ")).toContain(
+        "Set 1 10 2 60 kg",
+      );
+      const week2Texts = textNodesOf(await visibleDocument(week2));
+      expect(week2Texts).toContain("Sets for Back squat");
+      expect(week2Texts).not.toContain("kg");
+    });
+
     it("shows two clients each her own program", async () => {
       // arrange
       const squat = await library.createAccepted(COACH_SESSION, BACK_SQUAT);
@@ -384,13 +412,27 @@ function decoded(text: string): string {
   return text.replaceAll("&#x27;", "'");
 }
 
-function planWith(blockId: string, exerciseId: string) {
+const WEIGHT_TYPED_IN_WEEK_3 = {
+  3: { typed: { "block-row-set-1": { weightKg: 60 } } },
+};
+
+function planWith(
+  blockId: string,
+  exerciseId: string,
+  firstBlockWeekChanges?: Record<number, unknown>,
+) {
   const planned = (id: string, type: string, weeks: number) =>
     planBlock({
       id,
       type,
       weeks,
-      rows: [exerciseRow(`${id}-row`, exerciseId, { slot: "A" })],
+      rows: [
+        exerciseRow(`${id}-row`, exerciseId, {
+          slot: "A",
+          ...(id === blockId &&
+            firstBlockWeekChanges && { weekChanges: firstBlockWeekChanges }),
+        }),
+      ],
       days: { tue: { kind: "session", sessionId: `${id}-a` } },
     });
 

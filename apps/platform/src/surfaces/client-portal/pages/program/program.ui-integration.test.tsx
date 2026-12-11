@@ -2,20 +2,24 @@
 
 import "@testing-library/jest-dom/vitest";
 
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { CLIENT_PORTAL_PATH } from "~/bounded-contexts/access/public/paths";
 import { CLIENT_PROGRAM_PATH } from "~/bounded-contexts/programs/training-programs/public/paths";
+import type { ExerciseRow } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import type { ProgramStatus } from "~/bounded-contexts/sales/subscriptions/public/program-status";
 import { examplePublishedPage } from "~test-support/published-program-page";
-import { viewerIsIn } from "~test-support/program-reader";
+import { spokenText, viewerIsIn } from "~test-support/program-reader";
 import { stubMatchMedia } from "~test-support/viewport";
 
 import ClientProgramRoute, { type loader } from "./program";
 
 type ProgramPageLoad = Awaited<ReturnType<typeof loader>>;
+
+type PlannedSet = ExerciseRow["startSets"][number];
 
 const ON_ITS_WAY = "Your program is on its way";
 const DASHBOARD_LINK = "Go to your dashboard";
@@ -47,7 +51,7 @@ afterEach(() => {
   cleanup();
 });
 
-function renderProgramPage(loaded: ProgramPageLoad) {
+function renderProgramPage(loaded: ProgramPageLoad, search = "") {
   const router = createMemoryRouter(
     [
       {
@@ -56,7 +60,7 @@ function renderProgramPage(loaded: ProgramPageLoad) {
         path: CLIENT_PROGRAM_PATH,
       },
     ],
-    { initialEntries: [CLIENT_PROGRAM_PATH] },
+    { initialEntries: [`${CLIENT_PROGRAM_PATH}${search}`] },
   );
 
   return render(<RouterProvider router={router} />);
@@ -126,3 +130,78 @@ describe("her Program page", () => {
     ).not.toBeInTheDocument();
   });
 });
+
+describe("her published sets", () => {
+  it("shows week 3 with the weight the coach typed for it and the weeks beside it without it", async () => {
+    // arrange
+    const user = userEvent.setup();
+    renderProgramPage(
+      { program: publishedWithWeightTypedInWeek3(), programStatus: null },
+      "?week=3&day=mon",
+    );
+    const week3 = await squatSets();
+
+    // act
+    await user.click(screen.getByRole("button", { name: "Next week" }));
+    await user.click(screen.getByRole("tab", { name: /^Monday 28 December/ }));
+    const week4 = await squatSets();
+    await user.click(screen.getByRole("button", { name: "Previous week" }));
+    await user.click(screen.getByRole("button", { name: "Previous week" }));
+    await user.click(screen.getByRole("tab", { name: /^Monday 14 December/ }));
+    const week2 = await squatSets();
+
+    // assert
+    expect(
+      [week2, week3, week4].map((sets) => sets.map(([mark]) => mark)),
+    ).toEqual(
+      Array.from({ length: 3 }, () => ["Warm-up set 1", "Set 1", "Set 2"]),
+    );
+    expect(week3.filter((cells) => cells.includes("60 kg"))).toEqual([
+      expect.arrayContaining(["Set 1", "60 kg"]),
+    ]);
+    expect(week2.flat()).not.toContain("60 kg");
+    expect(week4.flat()).not.toContain("60 kg");
+  });
+});
+
+function plannedSet(id: string, kind: PlannedSet["kind"]): PlannedSet {
+  return { id, kind, start: { reps: { min: 8, max: 10 }, rir: 2 } };
+}
+
+function publishedWithWeightTypedInWeek3() {
+  const [foundation] = PUBLISHED.reading.content.plan.blocks;
+  const [mondaySession, ...otherSessions] = foundation.sessions;
+  const [squat] = mondaySession.rows;
+  const typedSquat: ExerciseRow = {
+    ...squat,
+    startSets: [
+      plannedSet("squat-w", "warm-up"),
+      plannedSet("squat-1", "working"),
+      plannedSet("squat-2", "working"),
+    ],
+    weekChanges: { 3: { typed: { "squat-1": { weightKg: 60 } } } },
+  };
+  const page = examplePublishedPage({
+    now: "2026-12-16T10:00:00.000Z",
+    foundation: {
+      sessions: [{ ...mondaySession, rows: [typedSquat] }, ...otherSessions],
+    },
+  });
+
+  return {
+    state: "published",
+    plan: page.plan,
+    reading: page.reading,
+  } as const;
+}
+
+async function squatSets(): Promise<string[][]> {
+  const table = await screen.findByRole("table", {
+    name: "Sets for Back squat",
+  });
+
+  return within(table)
+    .getAllByRole("row")
+    .slice(1)
+    .map((tableRow) => Array.from(tableRow.children).map(spokenText));
+}

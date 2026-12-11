@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import type { ExerciseRow, ProgramContent, Session } from "./program-content";
+import type {
+  ExerciseRow,
+  PlannedSet,
+  ProgramContent,
+  Session,
+} from "./program-content";
 import type { ProgramSetupValues } from "./program-setup";
 import { ProgramSuggestions } from "./program-suggestions";
 import { ProgramVersion } from "./program-version";
@@ -27,12 +32,16 @@ function suggestedContent(): ProgramContent {
   }).initialContent(SETUP);
 }
 
+function plannedSet(id: string, kind: PlannedSet["kind"]): PlannedSet {
+  return { id, kind, start: { reps: { min: 8, max: 10 }, rir: 2 } };
+}
+
 function row(exerciseId: string): ExerciseRow {
   return {
     id: `row-${exerciseId}`,
     exerciseId,
     slot: "A",
-    startSets: [],
+    startSets: [plannedSet("set-1", "working")],
     restSeconds: 60,
     lastSetTechnique: "none",
     substitutions: [],
@@ -305,5 +314,59 @@ describe("ProgramVersion.isWellFormed", () => {
 
     // assert
     expect(answers).toEqual([false, false, false]);
+  });
+
+  it("is not well formed when a week of a row has no working set", () => {
+    // arrange
+    const content = withFirstSession((session) => ({
+      ...session,
+      rows: [
+        placed("squat", {
+          startSets: [
+            plannedSet("warm-up-1", "warm-up"),
+            plannedSet("set-1", "working"),
+            plannedSet("set-2", "working"),
+          ],
+          weekChanges: { 3: { removed: ["set-1", "set-2"] } },
+        }),
+      ],
+    }));
+
+    // act
+    const wellFormed = ProgramVersion.isWellFormed(content);
+
+    // assert
+    expect(wellFormed).toBe(false);
+  });
+
+  it("is well formed with weekly changes the builder writes", () => {
+    // arrange
+    const content = withFirstSession((session) => ({
+      ...session,
+      rows: [
+        placed("squat", {
+          startSets: [
+            plannedSet("warm-up-1", "warm-up"),
+            plannedSet("set-1", "working"),
+            plannedSet("set-2", "working"),
+          ],
+          weekChanges: {
+            1: { typed: { "set-1": { weightKg: 60 } } },
+            3: {
+              typed: { "set-2": { reps: { min: 6, max: 8 }, rir: 1 } },
+              added: [plannedSet("added-1", "working")],
+              removed: ["set-1"],
+              switched: ["warm-up-1"],
+            },
+          },
+        }),
+      ],
+    }));
+
+    // act
+    const wellFormed = ProgramVersion.isWellFormed(content);
+
+    // assert
+    expect(wellFormed).toBe(true);
   });
 });

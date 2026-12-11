@@ -781,6 +781,45 @@ describe("the sets of a week", () => {
     expect(workingSets("Split squat")).toEqual([["10–12per side", "3"]]);
   });
 
+  it("shows week 3 with the weight the coach typed for it and the weeks beside it without it", async () => {
+    // arrange
+    const user = userEvent.setup();
+    const squat = row("squat-row", SQUAT.id, {
+      startSets: [
+        warmUp("squat-w", 8),
+        working("squat-1", [8, 10], 2),
+        working("squat-2", [8, 10], 2),
+      ],
+      weekChanges: { 3: { typed: { "squat-1": { weightKg: 60 } } } },
+    });
+    await renderPage(
+      programWithDays({ session: { rows: [squat] } }),
+      "/?week=3&day=mon",
+    );
+    const week3 = squatSets();
+
+    // act
+    await user.click(screen.getByRole("button", { name: "Next week" }));
+    await user.click(screen.getByRole("tab", { name: /^Monday 28 December/ }));
+    const week4 = squatSets();
+    await user.click(screen.getByRole("button", { name: "Previous week" }));
+    await user.click(screen.getByRole("button", { name: "Previous week" }));
+    await user.click(screen.getByRole("tab", { name: /^Monday 14 December/ }));
+    const week2 = squatSets();
+
+    // assert
+    expect(
+      [week2, week3, week4].map((sets) => sets.map(([mark]) => mark)),
+    ).toEqual(
+      Array.from({ length: 3 }, () => ["Warm-up set 1", "Set 1", "Set 2"]),
+    );
+    expect(week3.filter((cells) => cells.includes("60 kg"))).toEqual([
+      expect.arrayContaining(["Set 1", "60 kg"]),
+    ]);
+    expect(week2.flat()).not.toContain("60 kg");
+    expect(week4.flat()).not.toContain("60 kg");
+  });
+
   it("shows no weight and the calibration text once at the top of a calibration week's session, and not in another week", async () => {
     // arrange
     const user = userEvent.setup();
@@ -1247,6 +1286,10 @@ function setRows(table: HTMLElement): string[][] {
     .getAllByRole("row")
     .slice(1)
     .map((tableRow) => Array.from(tableRow.children).map(spokenText));
+}
+
+function squatSets(): string[][] {
+  return setRows(screen.getByRole("table", { name: "Sets for Back squat" }));
 }
 
 function workingSets(name: string): string[][] {
