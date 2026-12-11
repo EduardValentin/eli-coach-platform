@@ -5,8 +5,10 @@ import {
   type Block,
   type CalendarEntry,
   type CardioSession,
+  type ExerciseRow,
 } from "./program-content";
 import { RowDefaults, type BlockTypeChangeContext } from "./row-defaults";
+import { RowWeeks } from "./row-weeks";
 import { SplitTemplate } from "./split-template";
 import {
   WEEKDAYS,
@@ -50,6 +52,24 @@ export class BlockEditing {
       .map((session): PlannedTraining => ({ kind: "session", session }));
 
     return [...placed.values(), ...unplaced];
+  }
+
+  /** How many rows, paired by id, have a week the block still shows that went back to the sets it starts from. */
+  static rowsRestored(before: Block, after: Block): number {
+    const rowsBefore = new Map(
+      BlockEditing.rowsOf(before).map((row) => [row.id, row]),
+    );
+
+    return BlockEditing.rowsOf(after).filter((row) => {
+      const previous = rowsBefore.get(row.id);
+
+      return (
+        previous !== undefined &&
+        RowWeeks.restoredWeeks(previous, row).some(
+          (week) => week <= after.weeks,
+        )
+      );
+    }).length;
   }
 
   blockWithDay(block: Block, day: Weekday, choice: DayChoice): Block {
@@ -154,6 +174,10 @@ export class BlockEditing {
     const reDefaulted = this.rowDefaults.reDefaultedBlock(block, type);
 
     return { ...reDefaulted, weeks: BlockWeeks.forType(type, block.weeks) };
+  }
+
+  private static rowsOf(block: Block): ExerciseRow[] {
+    return block.sessions.flatMap((session) => session.rows);
   }
 
   private placementFor(

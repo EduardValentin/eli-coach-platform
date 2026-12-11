@@ -8,8 +8,10 @@ import {
   type Session,
 } from "./program-content";
 import { ProgramProgression } from "./program-progression";
+import { RowDefaults } from "./row-defaults";
 import { SessionEditing } from "./session-editing";
 import type { BlockType, Slot } from "./vocabulary";
+import { WeekEditing } from "./week-editing";
 
 function exercise(
   id: string,
@@ -481,6 +483,32 @@ describe("SessionEditing", () => {
 
     // assert
     expect(cleared).toEqual({ ...session, rows: [] });
+  });
+
+  it("resets a row to its block defaults", () => {
+    // arrange
+    const built = withExercises(["squat", "A"], ["curl", "C"]);
+    const squat = SessionEditing.withField(
+      WeekEditing.withTypedTargets(
+        rowOf(built, "squat"),
+        { week: 2, setId: rowOf(built, "squat").startSets[0].id },
+        { weightKg: 40 },
+      ),
+      "restSeconds",
+      200,
+    );
+    const session = sessionEditing("strength").replaceRow(built, squat);
+    let next = 0;
+    const expected = new RowDefaults({
+      newId: () => `id-${(next += 1)}`,
+    }).resetRow(squat, "strength");
+
+    // act
+    const reset = sessionEditing("strength").reset(session, squat.id);
+
+    // assert
+    expect(rowOf(reset, "squat")).toEqual(expected);
+    expect(rowOf(reset, "curl")).toBe(rowOf(session, "curl"));
   });
 });
 

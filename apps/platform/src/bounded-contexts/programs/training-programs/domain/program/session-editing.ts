@@ -259,6 +259,12 @@ export class SessionEditing {
     return SessionEditing.withRowChanged(session, row.id, () => row);
   }
 
+  reset(session: Session, rowId: string): Session {
+    return SessionEditing.withRowChanged(session, rowId, (row) =>
+      this.rowDefaults.resetRow(row, this.options.blockType),
+    );
+  }
+
   remove(session: Session, rowId: string): Session {
     return SessionEditing.withRows(
       session,

@@ -12,6 +12,7 @@ import {
 import type { ProgramSetupValues } from "./program-setup";
 import { templateText } from "./program-templates";
 import { RowDefaults } from "./row-defaults";
+import { RowWeeks } from "./row-weeks";
 import { SplitTemplate } from "./split-template";
 import type { BlockType, ClientLevel, ProgramLanguage } from "./vocabulary";
 
@@ -134,7 +135,7 @@ export class ProgramSuggestions {
     const { newId } = this.options;
     const shape = setup.splitShape;
     const sessions = previous
-      ? this.copiedSessions(previous.sessions)
+      ? this.sessionsFromFirstWeek(previous.sessions)
       : SplitTemplate.of(shape).emptySessions(setup.trainingDays, newId);
     const cardioSessions = this.cardioPresets.defaultsFor(type);
 
@@ -223,6 +224,13 @@ export class ProgramSuggestions {
       ...session,
       id: newId(),
       rows: session.rows.map((row) => ({ ...row, id: newId() })),
+    }));
+  }
+
+  private sessionsFromFirstWeek(sessions: readonly Session[]): Session[] {
+    return this.copiedSessions(sessions).map((session) => ({
+      ...session,
+      rows: session.rows.map((row) => RowWeeks.fromFirstWeek(row)),
     }));
   }
 

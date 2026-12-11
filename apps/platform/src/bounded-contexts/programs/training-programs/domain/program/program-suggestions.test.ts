@@ -4,6 +4,7 @@ import type { LibraryExercise } from "./library-exercise";
 import type { Block, ExerciseRow, PlannedSet } from "./program-content";
 import type { ProgramSetupValues } from "./program-setup";
 import { ProgramSuggestions } from "./program-suggestions";
+import { WeekEditing } from "./week-editing";
 
 const SETUP: ProgramSetupValues = {
   goal: "Lose fat",
@@ -478,6 +479,102 @@ describe("ProgramSuggestions newBlock rows", () => {
     ).toEqual(
       [1, 2].map(() => ({ reps: { min: 7, max: 8 }, rir: 4, weightKg: 65 })),
     );
+  });
+});
+
+describe("ProgramSuggestions newBlock weeks", () => {
+  const suggestions = suggestionsOver([]);
+
+  function previousBlock(): Block {
+    const built = suggestions.newBlock("hypertrophy", 6, { setup: SETUP });
+    const [first, ...others] = built.sessions;
+    const targets = { reps: { min: 8, max: 12 }, rir: 2 };
+    const startSets: PlannedSet[] = [
+      {
+        id: "warm-up",
+        kind: "warm-up",
+        start: { reps: { min: 8, max: 8 }, rir: 2 },
+      },
+      { id: "top", kind: "working", start: { ...targets, weightKg: 50 } },
+      ...["back-off-1", "back-off-2", "back-off-3"].map((id): PlannedSet => ({
+        id,
+        kind: "working",
+        start: targets,
+      })),
+    ];
+    const row = {
+      ...squatRow(50),
+      exerciseId: "e",
+      restSeconds: 60,
+      startSets,
+    };
+
+    return { ...built, sessions: [{ ...first, rows: [row] }, ...others] };
+  }
+
+  it("prefills a deload from the last week of the previous block with its warm-up sets and half its working sets at RIR 4 and lighter weights", () => {
+    // arrange
+    const previous = previousBlock();
+
+    // act
+    const deload = suggestions.newBlock("deload", 1, {
+      setup: SETUP,
+      previous,
+    });
+
+    // assert
+    const [deloaded] = deload.sessions[0].rows;
+    expect(
+      deloaded.startSets.map(({ kind, start }) => ({ kind, start })),
+    ).toEqual([
+      { kind: "warm-up", start: { reps: { min: 8, max: 8 }, rir: 2 } },
+      {
+        kind: "working",
+        start: { reps: { min: 11, max: 12 }, rir: 4, weightKg: 45 },
+      },
+      { kind: "working", start: { reps: { min: 12, max: 12 }, rir: 4 } },
+    ]);
+    expect(deload.sessions[0].id).not.toBe(previous.sessions[0].id);
+    expect(deload.sessions[0].originId).toBe(previous.sessions[0].originId);
+    expect(deload.originId).not.toBe(previous.originId);
+    expect(deload.split).toEqual(previous.split);
+  });
+
+  it("starts a new loading block from the first week of the previous one, without its later weeks", () => {
+    // arrange
+    const built = previousBlock();
+    const [first, ...others] = built.sessions;
+    const context = { block: built, level: SETUP.level };
+    const typed = WeekEditing.withTypedTargets(
+      new WeekEditing({ newId: () => "added" }).withSetAdded(
+        first.rows[0],
+        4,
+        context,
+      ),
+      { week: 3, setId: "top" },
+      { weightKg: 60 },
+    );
+    const previous = {
+      ...built,
+      sessions: [{ ...first, rows: [typed] }, ...others],
+    };
+
+    // act
+    const next = suggestions.newBlock("strength", 4, {
+      setup: SETUP,
+      previous,
+    });
+
+    // assert
+    const [copied] = next.sessions[0].rows;
+    expect(copied.startSets.map((set) => set.id)).toEqual([
+      "warm-up",
+      "top",
+      "back-off-1",
+      "back-off-2",
+      "back-off-3",
+    ]);
+    expect(copied).not.toHaveProperty("weekChanges");
   });
 });
 

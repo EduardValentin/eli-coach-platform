@@ -8,6 +8,7 @@ import type {
   SetTargets,
 } from "./program-content";
 import { ProgramProgression, type ResolvedWeek } from "./program-progression";
+import { RowWeeks } from "./row-weeks";
 import type { BlockType, ClientLevel, SetKind, Slot } from "./vocabulary";
 import { PLATE_STEP, WeightSteps, type WeightStep } from "./weight-steps";
 
@@ -115,7 +116,7 @@ export class RowDefaults {
     ];
   }
 
-  /** The block's defaults replace what the working sets start from; the warm-up sets and a typed rest stay. */
+  /** The block's defaults replace what the working sets start from; the warm-up sets, a typed rest and what she typed in any week stay. */
   defaultedRow(row: ExerciseRow, type: BlockType): ExerciseRow {
     const defaults = RowDefaults.forSlot(type, row.slot);
     const startSets = [
@@ -123,12 +124,31 @@ export class RowDefaults {
       ...this.workingStartsAt(row.startSets, defaults.start),
     ];
 
-    return {
+    return RowWeeks.settled({
       ...row,
       startSets,
       restSeconds: row.touched.includes("restSeconds")
         ? row.restSeconds
         : defaults.restSeconds,
+    });
+  }
+
+  /** Back to the block's defaults with nothing changed in any week; a Deload keeps its prefilled sets at RIR 4. */
+  resetRow(row: ExerciseRow, type: BlockType): ExerciseRow {
+    const cleared = { ...RowWeeks.withoutChanges(row), touched: [] };
+    if (type === "deload") {
+      const startSets = row.startSets.map((set) => ({
+        ...set,
+        start: { ...set.start, rir: DELOAD_RIR },
+      }));
+
+      return { ...cleared, startSets };
+    }
+
+    return {
+      ...cleared,
+      startSets: this.defaultSets(type, row.slot),
+      restSeconds: RowDefaults.forSlot(type, row.slot).restSeconds,
     };
   }
 
@@ -350,7 +370,7 @@ export class RowDefaults {
     ];
   }
 
-  /** Every row of the block deloaded from the week `weekOf` resolves for it, in the exercise's weight steps; nothing the coach typed stays. */
+  /** Every row of the block deloaded from the week `weekOf` resolves for it, in the exercise's weight steps; nothing the coach did in any week stays. */
   private withDeloadedRows(
     block: Block,
     { libraryExercises, weekOf }: DeloadedRowsSource,
@@ -371,7 +391,7 @@ export class RowDefaults {
         );
 
         return {
-          ...row,
+          ...RowWeeks.withoutChanges(row),
           startSets: this.deloadedSets(sets, WeightSteps.stepOf(exercise)),
           touched: [],
         };
