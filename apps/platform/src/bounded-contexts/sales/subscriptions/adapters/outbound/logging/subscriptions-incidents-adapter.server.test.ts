@@ -67,32 +67,6 @@ describe("SubscriptionsIncidentsAdapter", () => {
     );
   });
 
-  it("logs a renewal hold that could not be lifted by payment subscription and error class only", () => {
-    // arrange
-    const consoleError = vi
-      .spyOn(console, "error")
-      .mockImplementation(() => undefined);
-    const subscriptionsIncidentsAdapter = new SubscriptionsIncidentsAdapter(
-      new ConsoleLoggerAdapter(),
-    );
-
-    // act
-    subscriptionsIncidentsAdapter.renewalHoldLiftFailed({
-      paymentSubscriptionId: "sub_1",
-      error: new TypeError("provider down"),
-    });
-
-    // assert
-    expect(consoleError).toHaveBeenCalledWith(
-      "Coaching subscription renewal hold could not be lifted; it ends at its resume date.",
-      {
-        errorCategory: "coaching_subscription_renewal_hold_lift_failure",
-        errorClass: "TypeError",
-        paymentSubscriptionId: "sub_1",
-      },
-    );
-  });
-
   it("logs an unreadable subscriptions mode by error class and message only", () => {
     // arrange
     const consoleError = vi

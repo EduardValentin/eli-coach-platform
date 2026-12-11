@@ -412,7 +412,7 @@ describe("stripe webhooks integration", () => {
     });
   });
 
-  it("holds the renewal of a purchase that waits out her withdrawal period until her program starts", async () => {
+  it("holds the renewal of a waiting purchase with no end date", async () => {
     // arrange
     await openCheckout("waiting");
     const session = await journey.completionOfCheckoutRequest({
@@ -432,15 +432,13 @@ describe("stripe webhooks integration", () => {
     expect(response.status).toBe(200);
     expect(updates).toHaveLength(1);
     expect(updates[0]?.get("pause_collection[behavior]")).toBe("void");
-    expect(updates[0]?.get("pause_collection[resumes_at]")).toBe(
-      String(toUnixSeconds(WITHDRAWAL_PERIOD_END)),
-    );
+    expect(updates[0]?.has("pause_collection[resumes_at]")).toBe(false);
     expect(await lifecycle.subscriptionPeriod()).toEqual([
       { paidThrough: PAID_THROUGH, programStartsAt: WITHDRAWAL_PERIOD_END },
     ]);
   });
 
-  it("holds no renewal of a purchase whose program starts at once", async () => {
+  it("holds the renewal of an immediate purchase with no end date", async () => {
     // arrange
     await openCheckout();
     const session = await journey.completionOfCheckoutRequest({
@@ -455,8 +453,12 @@ describe("stripe webhooks integration", () => {
     );
 
     // assert
+    const updates = await lifecycle.providerSubscriptionRequests("POST");
+
     expect(response.status).toBe(200);
-    expect(await lifecycle.providerSubscriptionRequests("POST")).toEqual([]);
+    expect(updates).toHaveLength(1);
+    expect(updates[0]?.get("pause_collection[behavior]")).toBe("void");
+    expect(updates[0]?.has("pause_collection[resumes_at]")).toBe(false);
   });
 
   it("answers 500 when the hold fails, with the client already created and invited, then holds it on redelivery", async () => {

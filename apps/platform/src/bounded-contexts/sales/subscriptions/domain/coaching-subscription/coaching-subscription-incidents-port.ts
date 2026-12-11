@@ -65,8 +65,4 @@ export interface CoachingSubscriptionIncidentsPort {
     clientId: string;
     error: unknown;
   }): void;
-  renewalHoldLiftFailed(incident: {
-    paymentSubscriptionId: string;
-    error: unknown;
-  }): void;
 }

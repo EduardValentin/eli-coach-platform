@@ -93,7 +93,7 @@ function createCards(stored: PaymentCard | null) {
 function createPaymentSubscriptions() {
   return {
     holdRenewal: vi.fn().mockResolvedValue(undefined),
-    liftRenewalHold: vi.fn().mockResolvedValue(undefined),
+    startRenewals: vi.fn().mockResolvedValue(undefined),
     endNow: vi.fn().mockResolvedValue(undefined),
     endAt: vi.fn().mockResolvedValue(undefined),
     openPaymentMethodSession: vi
@@ -118,7 +118,6 @@ function createIncidents() {
     paymentCardRefreshFailed: vi.fn(),
     coachingEndNotPropagated: vi.fn(),
     coachingPeriodNotPropagated: vi.fn(),
-    renewalHoldLiftFailed: vi.fn(),
   } satisfies CoachingSubscriptionIncidentsPort;
 }
 
@@ -791,14 +790,11 @@ describe("StartProgramNowUseCase", () => {
     incidents?: ReturnType<typeof createIncidents>;
     clientReach?: ReturnType<typeof createClientReach>;
     coachingPeriod?: ReturnType<typeof createCoachingPeriod>;
-    paymentSubscriptions?: ReturnType<typeof createPaymentSubscriptions>;
   }) {
     return new StartProgramNowUseCase({
       clockPort: clockAt(options.now),
       coachingPeriods: [options.coachingPeriod ?? createCoachingPeriod()],
       coachingSubscriptionIncidentsPort: options.incidents ?? createIncidents(),
-      paymentSubscriptionsPort:
-        options.paymentSubscriptions ?? createPaymentSubscriptions(),
       signedInSubscriptions: signedInOf(
         options.subscriptions,
         options.clientReach,
@@ -857,16 +853,14 @@ describe("StartProgramNowUseCase", () => {
     expect(subscriptions.save).not.toHaveBeenCalled();
   });
 
-  it("tells check-ins her program started now, then lifts the renewal hold", async () => {
+  it("tells check-ins her program started now after saving it", async () => {
     // arrange
     const coachingPeriod = createCoachingPeriod();
-    const paymentSubscriptions = createPaymentSubscriptions();
     const subscriptions = createSubscriptions(subscriptionOf());
     const startProgramNowUseCase = startNowUseCase({
       now: DAY_13,
       subscriptions,
       coachingPeriod,
-      paymentSubscriptions,
     });
 
     // act
@@ -877,14 +871,8 @@ describe("StartProgramNowUseCase", () => {
       clientId: CLIENT_ID,
       startsAt: DAY_13,
     });
-    expect(paymentSubscriptions.liftRenewalHold).toHaveBeenCalledWith("sub_1");
     expect(subscriptions.save.mock.invocationCallOrder[0]).toBeLessThan(
       coachingPeriod.programStarted.mock.invocationCallOrder[0] ?? 0,
-    );
-    expect(
-      coachingPeriod.programStarted.mock.invocationCallOrder[0],
-    ).toBeLessThan(
-      paymentSubscriptions.liftRenewalHold.mock.invocationCallOrder[0] ?? 0,
     );
   });
 
@@ -894,13 +882,11 @@ describe("StartProgramNowUseCase", () => {
     const coachingPeriod = createCoachingPeriod();
     coachingPeriod.programStarted.mockRejectedValue(failure);
     const incidents = createIncidents();
-    const paymentSubscriptions = createPaymentSubscriptions();
     const startProgramNowUseCase = startNowUseCase({
       now: DAY_13,
       subscriptions: createSubscriptions(subscriptionOf()),
       coachingPeriod,
       incidents,
-      paymentSubscriptions,
     });
 
     // act
@@ -913,42 +899,15 @@ describe("StartProgramNowUseCase", () => {
       clientId: CLIENT_ID,
       error: failure,
     });
-    expect(paymentSubscriptions.liftRenewalHold).toHaveBeenCalledWith("sub_1");
   });
 
-  it("keeps the start and reports it when the renewal hold cannot be lifted", async () => {
-    // arrange
-    const failure = new Error("provider unavailable");
-    const paymentSubscriptions = createPaymentSubscriptions();
-    paymentSubscriptions.liftRenewalHold.mockRejectedValue(failure);
-    const incidents = createIncidents();
-    const startProgramNowUseCase = startNowUseCase({
-      now: DAY_13,
-      subscriptions: createSubscriptions(subscriptionOf()),
-      incidents,
-      paymentSubscriptions,
-    });
-
-    // act
-    const result = await startProgramNowUseCase.execute(AUTH_SUBJECT_ID);
-
-    // assert
-    expect(result).toEqual({ status: "started" });
-    expect(incidents.renewalHoldLiftFailed).toHaveBeenCalledWith({
-      paymentSubscriptionId: "sub_1",
-      error: failure,
-    });
-  });
-
-  it("tells nobody and lifts nothing when the start is refused", async () => {
+  it("tells nobody when the start is refused", async () => {
     // arrange
     const coachingPeriod = createCoachingPeriod();
-    const paymentSubscriptions = createPaymentSubscriptions();
     const startProgramNowUseCase = startNowUseCase({
       now: DAY_14,
       subscriptions: createSubscriptions(subscriptionOf()),
       coachingPeriod,
-      paymentSubscriptions,
     });
 
     // act
@@ -956,7 +915,6 @@ describe("StartProgramNowUseCase", () => {
 
     // assert
     expect(coachingPeriod.programStarted).not.toHaveBeenCalled();
-    expect(paymentSubscriptions.liftRenewalHold).not.toHaveBeenCalled();
   });
 
   it("finds nothing to start for a subject with no subscription", async () => {

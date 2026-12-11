@@ -8,6 +8,10 @@ import {
   it,
 } from "vitest";
 
+import {
+  textNodesOf,
+  visibleDocument,
+} from "~integration-test-config/rendered-page";
 import { ApiIntegrationTestSuite } from "~integration-test-config/api-integration-test-suite";
 import { CheckInsJourney } from "~integration-test-config/check-ins-journey";
 import {
@@ -505,24 +509,41 @@ describe("client subscription integration", () => {
       });
     });
 
-    it("starts her program now and lifts the renewal hold her waiting purchase set", async () => {
+    it("starts her program now and leaves the renewal hold and her paid-through as they were", async () => {
       // arrange
       await onboarding.admit(ANA, ANA_SESSION, WAITING_PURCHASE);
+      await onboarding.submit(ANA_SESSION);
+      const clientId = await onboarding.clientIdOf(ANA_SESSION);
+      await onboarding.approve(COACH_SESSION, clientId);
       await rig.holdClock(DAY_13);
 
       // act
       const started = await startNow(ANA_SESSION);
 
       // assert
-      const updates = await lifecycle.providerSubscriptionRequests("POST");
+      const settings = textNodesOf(
+        await visibleDocument(
+          await rig.requestAs(ANA_SESSION, "/client/settings"),
+        ),
+      );
+      const coachPage = textNodesOf(
+        await visibleDocument(
+          await rig.requestAs(COACH_SESSION, `/coach/clients/${clientId}`),
+        ),
+      );
 
       expect(started.status).toBe(200);
-      expect(updates).toHaveLength(2);
-      expect(updates[0]?.get("pause_collection[behavior]")).toBe("void");
-      expect(updates[1]?.get("pause_collection")).toBe("");
+      expect(await lifecycle.providerSubscriptionRequests("POST")).toHaveLength(
+        1,
+      );
       expect(await lifecycle.subscriptionPeriod()).toEqual([
         { paidThrough: PAID_THROUGH, programStartsAt: DAY_13 },
       ]);
+      expect(settings.join(" ")).toContain(
+        "starts when your program is delivered.",
+      );
+      expect(coachPage).toContain("Renews on");
+      expect(coachPage).toContain("Starts when her program is delivered");
     });
 
     it("refuses once the withdrawal window has closed", async () => {

@@ -7,7 +7,7 @@ import type { RecordedCheckoutPurchase } from "./checkout-purchase";
 type FinishCheckoutPurchaseUseCaseOptions = {
   paidClientAdmissionPort: Pick<PaidClientAdmissionPort, "invite">;
   coachingSubscriptionIncidentsPort: CoachingSubscriptionIncidentsPort;
-  paymentSubscriptionsPort: PaymentSubscriptionsPort;
+  paymentSubscriptionsPort: Pick<PaymentSubscriptionsPort, "holdRenewal">;
 };
 
 export class FinishCheckoutPurchaseUseCase {
@@ -24,17 +24,11 @@ export class FinishCheckoutPurchaseUseCase {
     subscription: PurchasedSubscription,
   ): Promise<void> {
     const { paymentSubscriptionId } = subscription;
-    const until = subscription.renewalHoldUntil();
-
-    if (until === null) {
-      return;
-    }
 
     try {
-      await this.options.paymentSubscriptionsPort.holdRenewal({
+      await this.options.paymentSubscriptionsPort.holdRenewal(
         paymentSubscriptionId,
-        until,
-      });
+      );
     } catch (error) {
       this.options.coachingSubscriptionIncidentsPort.renewalHoldFailed({
         paymentSubscriptionId,

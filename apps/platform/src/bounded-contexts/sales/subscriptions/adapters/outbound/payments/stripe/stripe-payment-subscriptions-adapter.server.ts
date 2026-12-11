@@ -33,21 +33,20 @@ export class StripePaymentSubscriptionsAdapter implements PaymentSubscriptionsPo
     private readonly options: StripePaymentSubscriptionsOptions = {},
   ) {}
 
-  async holdRenewal(command: {
-    paymentSubscriptionId: string;
-    until: Date;
-  }): Promise<void> {
-    await this.client.subscriptions.update(command.paymentSubscriptionId, {
-      pause_collection: {
-        behavior: "void",
-        resumes_at: this.unixSecondsOf(command.until),
-      },
+  async holdRenewal(paymentSubscriptionId: string): Promise<void> {
+    await this.client.subscriptions.update(paymentSubscriptionId, {
+      pause_collection: { behavior: "void" },
     });
   }
 
-  async liftRenewalHold(paymentSubscriptionId: string): Promise<void> {
-    await this.client.subscriptions.update(paymentSubscriptionId, {
+  async startRenewals(command: {
+    paymentSubscriptionId: string;
+    firstRenewalAt: Date;
+  }): Promise<void> {
+    await this.client.subscriptions.update(command.paymentSubscriptionId, {
       pause_collection: "",
+      trial_end: this.unixSecondsOf(command.firstRenewalAt),
+      proration_behavior: "none",
     });
   }
 

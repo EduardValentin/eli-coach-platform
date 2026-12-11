@@ -92,7 +92,6 @@ function createIncidents() {
     paymentCardRefreshFailed: vi.fn(),
     coachingEndNotPropagated: vi.fn(),
     coachingPeriodNotPropagated: vi.fn(),
-    renewalHoldLiftFailed: vi.fn(),
   } satisfies CoachingSubscriptionIncidentsPort;
 }
 

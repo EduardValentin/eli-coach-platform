@@ -166,23 +166,6 @@ export class SubscriptionsIncidentsAdapter
     );
   }
 
-  renewalHoldLiftFailed({
-    error,
-    paymentSubscriptionId,
-  }: {
-    paymentSubscriptionId: string;
-    error: unknown;
-  }) {
-    this.loggerPort.error(
-      "Coaching subscription renewal hold could not be lifted; it ends at its resume date.",
-      {
-        errorCategory: "coaching_subscription_renewal_hold_lift_failure",
-        errorClass: errorClassOf(error),
-        paymentSubscriptionId,
-      },
-    );
-  }
-
   salesModeReadFailed(error: unknown) {
     this.loggerPort.error("Subscriptions mode feature flag read failed.", {
       errorCategory: "subscriptions_mode_read_failure",

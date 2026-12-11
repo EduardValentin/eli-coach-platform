@@ -1,9 +1,9 @@
 export interface PaymentSubscriptionsPort {
-  holdRenewal(command: {
+  holdRenewal(paymentSubscriptionId: string): Promise<void>;
+  startRenewals(command: {
     paymentSubscriptionId: string;
-    until: Date;
+    firstRenewalAt: Date;
   }): Promise<void>;
-  liftRenewalHold(paymentSubscriptionId: string): Promise<void>;
   endNow(paymentSubscriptionId: string): Promise<void>;
   endAt(command: { paymentSubscriptionId: string; at: Date }): Promise<void>;
   openPaymentMethodSession(command: {
