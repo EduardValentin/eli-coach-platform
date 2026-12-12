@@ -180,7 +180,6 @@ function button(name: string | RegExp): HTMLElement {
   return screen.getByRole("button", { name });
 }
 
-/** Its week is spoken from a visually hidden part, which jsdom joins without the space a browser keeps. */
 function resetDialog(week: number): HTMLElement {
   return screen.getByRole("alertdialog", {
     name: `Reset week ${week} to what is suggested?`,
@@ -194,6 +193,7 @@ async function resetWeek(user: User, week: number) {
   );
 }
 
+/** Its week is spoken from a visually hidden part, which jsdom joins without the space a browser keeps. */
 function applyToAll(week: number): RegExp {
   return new RegExp(`^Apply to all working sets\\s*of week ${week}$`);
 }

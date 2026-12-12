@@ -147,20 +147,22 @@ function weekColumns(
 
 /** Every week's values laid unseen over a closed week's first line, so each column takes the block's widest value and lines up from week to week. */
 function ColumnSizer({ weeklySets }: { weeklySets: WeeklySets }) {
-  const weeks = weeklySets.weeks.map((week) => weekColumns(weeklySets, week));
+  const columnsByWeek = weeklySets.weeks.map((week) =>
+    weekColumns(weeklySets, week),
+  );
 
   return (
     <span
       aria-hidden="true"
       className="invisible col-span-full row-start-1 grid h-0 grid-cols-subgrid text-sm leading-6 font-semibold tabular-nums @set-line:whitespace-nowrap"
     >
-      {weeks[0]?.map(({ term }, index) => (
+      {columnsByWeek[0]?.map(({ term }, index) => (
         <span className="grid h-0" key={term}>
-          {weeks.flatMap((columns, week) =>
+          {columnsByWeek.flatMap((columns, weekIndex) =>
             (columns[index]?.lines ?? []).map((line, lineIndex) => (
               <span
                 className="flex items-center gap-1"
-                key={`${week}-${lineIndex}`}
+                key={`${weekIndex}-${lineIndex}`}
               >
                 {line}
               </span>

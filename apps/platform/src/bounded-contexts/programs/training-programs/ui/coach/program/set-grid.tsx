@@ -78,11 +78,11 @@ function weekChangeLines(row: ExerciseRow, week: number): string[] {
     removed = [],
     switched = [],
   } = row.weekChanges?.[week] ?? {};
-  const typedValues = Object.values(typed).flatMap((targets) =>
+  const typedValueCount = Object.values(typed).flatMap((targets) =>
     Object.values(targets ?? {}).filter((value) => value !== undefined),
   ).length;
   const changes: [number, string][] = [
-    [typedValues, counted(typedValues, "typed value")],
+    [typedValueCount, counted(typedValueCount, "typed value")],
     [added.length, `${counted(added.length, "set")} added`],
     [removed.length, `${counted(removed.length, "set")} removed`],
     [switched.length, `${counted(switched.length, "set")} switched`],

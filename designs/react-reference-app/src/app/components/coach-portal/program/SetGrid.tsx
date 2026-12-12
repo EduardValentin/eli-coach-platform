@@ -274,14 +274,14 @@ function weekColumns(frame: Frame, week: ResolvedWeek): TargetColumn[] {
 
 /** Every week's values laid unseen over a closed week's first line, so each column takes the block's widest value and lines up from week to week. */
 function ColumnSizer({ frame }: { frame: Frame }) {
-  const weeks = frame.weeks.map(week => weekColumns(frame, week));
+  const columnsByWeek = frame.weeks.map(week => weekColumns(frame, week));
   return (
     <span aria-hidden="true" className="invisible col-span-full row-start-1 grid h-0 grid-cols-subgrid text-sm leading-6 font-semibold tabular-nums @set-line:whitespace-nowrap">
-      {weeks[0].map(({ term }, index) => (
+      {columnsByWeek[0].map(({ term }, index) => (
         <span key={term} className="grid h-0">
-          {weeks.flatMap((columns, week) =>
+          {columnsByWeek.flatMap((columns, weekIndex) =>
             columns[index].lines.map((line, lineIndex) => (
-              <span key={`${week}-${lineIndex}`} className="flex items-center gap-1">
+              <span key={`${weekIndex}-${lineIndex}`} className="flex items-center gap-1">
                 {line}
               </span>
             )),
@@ -700,9 +700,9 @@ function restoredText(frame: Frame, next: Row): string {
 /** What a reset takes out of the week: the values she typed and the sets she added, removed or switched. */
 function weekChangeLines(row: Row, week: number): string[] {
   const { typed = {}, added = [], removed = [], switched = [] } = row.weekChanges?.[week] ?? {};
-  const typedValues = Object.values(typed).flatMap(targets => Object.values(targets ?? {}).filter(value => value !== undefined)).length;
+  const typedValueCount = Object.values(typed).flatMap(targets => Object.values(targets ?? {}).filter(value => value !== undefined)).length;
   const changes: [number, string][] = [
-    [typedValues, counted(typedValues, 'typed value')],
+    [typedValueCount, counted(typedValueCount, 'typed value')],
     [added.length, `${counted(added.length, 'set')} added`],
     [removed.length, `${counted(removed.length, 'set')} removed`],
     [switched.length, `${counted(switched.length, 'set')} switched`],
