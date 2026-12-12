@@ -14,6 +14,7 @@ import {
 export const SINGLE_UNIT_SLOTS: readonly Slot[] = ["A", "B"];
 export const MAX_SUBSTITUTIONS = 2;
 export const MAX_WARM_UP_ITEMS = 4;
+export const MOST_RIR = 10;
 
 export type Range = { min: number; max: number };
 

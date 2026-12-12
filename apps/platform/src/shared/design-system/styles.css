@@ -122,7 +122,8 @@
   --color-text-inverted-secondary: oklch(0.928 0.006 264.531);
   --color-text-label: oklch(0.35 0 0);
   --color-copy-muted: oklch(0.439 0 0);
-  --color-placeholder-soft: oklch(0.552 0 0);
+  /* Placeholder text on a white field: APCA Lc 90 at 14px. */
+  --color-placeholder-soft: oklch(0.41 0 0);
   --color-icon-muted: oklch(0.708 0 0);
   --color-link-muted: oklch(0.46 0 0);
 

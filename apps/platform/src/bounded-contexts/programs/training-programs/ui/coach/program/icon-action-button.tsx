@@ -15,12 +15,13 @@ type IconActionButtonProps = Omit<
   icon: LucideIcon;
   label: string;
   hint: string;
+  hintSide?: ComponentProps<typeof TooltipContent>["side"];
 };
 
 export const IconActionButton = forwardRef<
   HTMLButtonElement,
   IconActionButtonProps
->(({ icon: Icon, label, hint, ...props }, ref) => (
+>(({ icon: Icon, label, hint, hintSide, ...props }, ref) => (
   <Tooltip>
     <TooltipTrigger asChild>
       <Button
@@ -33,7 +34,7 @@ export const IconActionButton = forwardRef<
         <Icon aria-hidden="true" />
       </Button>
     </TooltipTrigger>
-    <TooltipContent>{hint}</TooltipContent>
+    <TooltipContent side={hintSide}>{hint}</TooltipContent>
   </Tooltip>
 ));
 

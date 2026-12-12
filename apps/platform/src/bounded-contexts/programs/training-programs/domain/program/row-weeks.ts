@@ -1,10 +1,11 @@
-import type {
-  ExerciseRow,
-  PlannedSet,
-  Range,
-  SetTargets,
-  TypedTargets,
-  WeekChanges,
+import {
+  MOST_RIR,
+  type ExerciseRow,
+  type PlannedSet,
+  type Range,
+  type SetTargets,
+  type TypedTargets,
+  type WeekChanges,
 } from "./program-content";
 import type { SetKind } from "./vocabulary";
 
@@ -84,8 +85,11 @@ export class RowWeeks {
   }
 
   static isWellFormed(row: ExerciseRow): boolean {
-    return [FIRST_WEEK, ...RowWeeks.laterWeeksOf(row)].every((week) =>
-      RowWeeks.isWeekWellFormed(row, week),
+    return (
+      row.startSets.every((set) => RowWeeks.areAcceptedTargets(set.start)) &&
+      [FIRST_WEEK, ...RowWeeks.laterWeeksOf(row)].every((week) =>
+        RowWeeks.isWeekWellFormed(row, week),
+      )
     );
   }
 
@@ -249,7 +253,8 @@ export class RowWeeks {
   }: TypedTargets): boolean {
     return (
       (reps === undefined || RowWeeks.areAcceptedReps(reps)) &&
-      (rir === undefined || (Number.isInteger(rir) && rir >= 0)) &&
+      (rir === undefined ||
+        (Number.isInteger(rir) && rir >= 0 && rir <= MOST_RIR)) &&
       (weightKg === undefined || (Number.isFinite(weightKg) && weightKg > 0))
     );
   }

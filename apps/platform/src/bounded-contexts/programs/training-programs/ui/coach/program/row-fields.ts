@@ -1,3 +1,4 @@
+import { MOST_RIR } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import type { Range } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/program-view";
 
 export const RANGE_PROBLEM = "Use a number or a range like 8–12";
@@ -9,7 +10,6 @@ export const WEIGHT_PROBLEM = "Use a weight in kg, or leave it empty";
 const RANGE_PATTERN = /^(\d+)(?:\s*[-–]\s*(\d+))?$/;
 const WHOLE_NUMBER_PATTERN = /^\d+$/;
 const WEIGHT_PATTERN = /^\d+(?:[.,]\d+)?$/;
-const MOST_RIR = 10;
 const MINUTES_PATTERN = /^(\d+):([0-5]\d)$/;
 const SECONDS_PATTERN = /^(\d+)\s*s?$/;
 const SECONDS_PER_MINUTE = 60;

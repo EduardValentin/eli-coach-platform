@@ -27,6 +27,7 @@ import { progressionContextOf, type BlockSchedule } from "./block-schedule";
 export const FIRST_WEEK = 1;
 export const NO_WEIGHT = "by RIR";
 const REPS_FORMAT = "8 or 8–10";
+const SECONDS_FORMAT = "20 or 20–30";
 
 export type SetGridProps = {
   row: ExerciseRow;
@@ -48,6 +49,7 @@ export type WeeklySets = {
   showsWarmUps: boolean;
   repsName: string;
   repsSuffix: string;
+  repsFormat: string;
   progresses: boolean;
   onChange: (row: ExerciseRow) => void;
 };
@@ -96,6 +98,7 @@ export function weeklySetsOf({
     showsWarmUps,
     repsName: repsUnit(exercise, "column"),
     repsSuffix: repsSuffix(exercise),
+    repsFormat: exercise?.unit === "time" ? SECONDS_FORMAT : REPS_FORMAT,
     progresses: ProgramProgression.isProgressing(row, context),
     onChange,
   };
@@ -317,7 +320,7 @@ export function headerLabels(weeklySets: WeeklySets): HeaderLabel[] {
     {
       key: "reps",
       text: weeklySets.repsName,
-      suffix: REPS_FORMAT,
+      suffix: weeklySets.repsFormat,
       shown: "always",
     },
     { key: "rir", text: "RIR", shown: "always" },

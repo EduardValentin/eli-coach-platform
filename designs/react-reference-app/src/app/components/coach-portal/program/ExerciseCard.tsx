@@ -133,7 +133,7 @@ type PanelTriggersProps = { panels: readonly CardPanel[]; exerciseName: string }
 
 function PanelTriggers({ panels, exerciseName }: PanelTriggersProps) {
   return (
-    <div className="mt-2 mb-3 flex flex-wrap gap-x-1 gap-y-4 [grid-area:toggles] sm:mt-3 sm:mb-0">
+    <div className="mt-2 mb-3 flex flex-wrap gap-x-2 gap-y-4 [grid-area:toggles] sm:mt-3 sm:mb-0">
       {panels.map(panel => (
         <DisclosureTrigger key={panel.name} value={panel.name}>
           <Button variant="disclosure" size="xs" data-panel-trigger={panel.name}>

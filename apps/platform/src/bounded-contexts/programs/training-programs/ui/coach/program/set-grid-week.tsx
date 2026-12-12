@@ -44,13 +44,13 @@ import {
 
 /**
  * A closed week's columns, with the gap the columns list keeps between them. Below the set-line width the short columns take what their content needs
- * and Working takes the rest; from it they are shares of the row. Either way the row is equally wide in every week, so reading down a column follows it
+ * and Working takes the rest; from it they are shares of the row, each wide enough to keep its values on one line. Either way the row is equally wide in every week, so reading down a column follows it
  * through the block, and a column the block lacks leaves its track at the end.
  */
 const SUMMARY_COLUMNS_WITH_WARM_UP =
-  "gap-x-6 grid-cols-[max-content_minmax(min-content,1fr)_max-content_max-content] @set-line:grid-cols-[minmax(0,2fr)_minmax(0,4fr)_minmax(0,1.5fr)_minmax(0,3fr)]";
+  "gap-x-6 grid-cols-[max-content_minmax(min-content,1fr)_max-content_max-content] @set-line:grid-cols-[minmax(min-content,2fr)_minmax(min-content,4fr)_minmax(min-content,1.5fr)_minmax(min-content,3fr)]";
 const SUMMARY_COLUMNS_WITHOUT_WARM_UP =
-  "gap-x-6 grid-cols-[minmax(min-content,1fr)_max-content_max-content_max-content] @set-line:grid-cols-[minmax(0,4fr)_minmax(0,1.5fr)_minmax(0,3fr)_minmax(0,2fr)]";
+  "gap-x-6 grid-cols-[minmax(min-content,1fr)_max-content_max-content_max-content] @set-line:grid-cols-[minmax(min-content,4fr)_minmax(min-content,1.5fr)_minmax(min-content,3fr)_minmax(min-content,2fr)]";
 
 /** Reset and the chevron take the two tracks at the end of a week row; the chevron's sits on the axis of the sets' Remove buttons. */
 const WEEK_ROW_TRACKS = cn(
@@ -200,7 +200,7 @@ export function WeekHeader({ weeklySets, week, onReset }: WeekHeaderProps) {
         <span
           aria-hidden="true"
           className={cn(
-            "pointer-events-none relative grid gap-y-1 @set-line:col-start-2 @set-line:row-start-1",
+            "pointer-events-none relative grid gap-y-1 @set-line:col-start-2 @set-line:row-start-1 @set-line:[&_dd]:whitespace-nowrap",
             {
               [SUMMARY_COLUMNS_WITH_WARM_UP]: weeklySets.showsWarmUps,
               [SUMMARY_COLUMNS_WITHOUT_WARM_UP]: !weeklySets.showsWarmUps,

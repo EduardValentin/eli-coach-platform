@@ -91,6 +91,7 @@ export {
 } from "./program-progression";
 export {
   MAX_SUBSTITUTIONS,
+  MOST_RIR,
   SINGLE_UNIT_SLOTS,
   type Block,
   type CardioSegment,

@@ -61,9 +61,9 @@ import {
  * from it, one table line with the columns Set, Warm-up, Reps, RIR, Weight and Remove. The empty track before Remove keeps it on the chevron's axis.
  */
 const COLUMNS_WITH_WEIGHT =
-  "grid-cols-[repeat(3,minmax(0,1fr))_auto] @set-line:grid-cols-[var(--set-lead-track)_5rem_5rem_4rem_5rem_minmax(0,1fr)_auto]";
+  "grid-cols-[repeat(3,minmax(0,1fr))_calc(var(--size-control-xs)_+_0.5rem)] @set-line:grid-cols-[var(--set-lead-track)_5rem_5rem_4rem_5rem_minmax(0,1fr)_auto]";
 const COLUMNS_WITHOUT_WEIGHT =
-  "grid-cols-[repeat(2,minmax(0,1fr))_auto] @set-line:grid-cols-[var(--set-lead-track)_5rem_5rem_4rem_minmax(0,1fr)_auto]";
+  "grid-cols-[repeat(2,minmax(0,1fr))_calc(var(--size-control-xs)_+_0.5rem)] @set-line:grid-cols-[var(--set-lead-track)_5rem_5rem_4rem_minmax(0,1fr)_auto]";
 
 function lineColumnsOf({ showsWeight }: WeeklySets): string {
   return showsWeight ? COLUMNS_WITH_WEIGHT : COLUMNS_WITHOUT_WEIGHT;
@@ -92,7 +92,7 @@ function StaticCell({
   return (
     <span
       className={cn(
-        "flex h-(--size-control-md) items-center px-3 text-sm tabular-nums @max-set-line:justify-center @max-set-line:px-1.5",
+        "flex h-(--size-control-md) items-center px-3 text-sm tabular-nums @max-set-line:justify-center @max-set-line:px-1",
         className,
       )}
     >
@@ -332,6 +332,7 @@ function SetLineRow({ weeklySets, inWeek, actions }: SetLineRowProps) {
           <IconActionButton
             className="ml-2 @set-line:ml-0"
             hint="Remove set"
+            hintSide="left"
             icon={X}
             label={`Remove ${name.toLowerCase()}`}
             onClick={() => actions.onRemove(inWeek)}

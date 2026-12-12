@@ -134,7 +134,8 @@
   --copy-muted: oklch(0.439 0 0);
   --link-muted: oklch(0.46 0 0);
   --label-foreground: oklch(0.35 0 0);
-  --placeholder-soft: oklch(0.552 0 0);
+  /* Placeholder text on a white field: APCA Lc 90 at 14px. */
+  --placeholder-soft: oklch(0.41 0 0);
   --icon-muted: oklch(0.708 0 0);
   --control-border-soft: oklch(0.64 0 0);
   --border-default: rgba(0, 0, 0, 0.1);

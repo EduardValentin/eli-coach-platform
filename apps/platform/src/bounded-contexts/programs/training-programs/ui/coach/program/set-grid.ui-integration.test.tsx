@@ -176,6 +176,19 @@ function button(name: string | RegExp): HTMLElement {
 }
 
 /** Its week is spoken from a visually hidden part, which jsdom joins without the space a browser keeps. */
+function resetDialog(week: number): HTMLElement {
+  return screen.getByRole("alertdialog", {
+    name: `Reset week ${week} to what is suggested?`,
+  });
+}
+
+async function resetWeek(user: User, week: number) {
+  await user.click(button(`Reset week ${week}`));
+  await user.click(
+    within(resetDialog(week)).getByRole("button", { name: "Reset week" }),
+  );
+}
+
 function applyToAll(week: number): RegExp {
   return new RegExp(`^Apply to all working sets\\s*of week ${week}$`);
 }
@@ -907,13 +920,47 @@ describe("a week's sets", () => {
 
     // assert
     expect(
+      within(resetDialog(7))
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual(["1 typed value", "1 set added"]);
+
+    // act
+    await user.click(
+      within(resetDialog(7)).getByRole("button", { name: "Reset week" }),
+    );
+
+    // assert
+    expect(
       screen.queryByRole("textbox", { name: "Week 7 set 5 reps" }),
     ).not.toBeInTheDocument();
     expect(field("Week 7 set 1 RIR")).toHaveValue(suggestedRir);
-    expect(weekButton(SQUAT, 7)).toHaveFocus();
+    await waitFor(() => expect(weekButton(SQUAT, 7)).toHaveFocus());
     expect(
       await screen.findByText("Week 7 back to suggested."),
     ).toBeInTheDocument();
+  });
+
+  it("keeps a week as it is when the coach cancels the reset", async () => {
+    // arrange
+    const { user } = renderWorkspace({
+      block: hypertrophyBlock(),
+      plan: BEFORE,
+    });
+    await openSquatWeeks(user, [7]);
+    await retype(user, field("Week 7 set 1 RIR"), "1");
+    await user.tab();
+    await user.click(button("Reset week 7"));
+
+    // act
+    await user.click(
+      within(resetDialog(7)).getByRole("button", { name: "Cancel" }),
+    );
+
+    // assert
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(field("Week 7 set 1 RIR")).toHaveValue("1");
+    await waitFor(() => expect(button("Reset week 7")).toHaveFocus());
   });
 
   it("clears text a field refused with the week reset", async () => {
@@ -929,7 +976,7 @@ describe("a week's sets", () => {
     await user.tab();
 
     // act
-    await user.click(button("Reset week 7"));
+    await resetWeek(user, 7);
 
     // assert
     expect(field("Week 7 set 1 reps")).toHaveValue(suggested);
@@ -1200,7 +1247,7 @@ describe("a week's sets", () => {
     await record();
     await user.click(checkbox("Week 7 set 1 is a warm-up set"));
     await record();
-    await user.click(button("Reset week 7"));
+    await resetWeek(user, 7);
     await record();
     await user.type(field("Week 5 set 1 weight in kg"), "60");
     await user.tab();
@@ -1270,7 +1317,7 @@ describe("a week's sets", () => {
     await user.click(button("Remove week 7 set 1"));
 
     // act
-    await user.click(button("Reset week 5"));
+    await resetWeek(user, 5);
 
     // assert
     expect(
@@ -1393,7 +1440,7 @@ describe("a week's sets", () => {
     await user.type(field("Week 7 set 2 weight in kg"), "55");
 
     // act
-    await user.click(button("Reset week 7"));
+    await resetWeek(user, 7);
 
     // assert
     expect(field("Week 7 set 2 weight in kg")).toHaveValue("");

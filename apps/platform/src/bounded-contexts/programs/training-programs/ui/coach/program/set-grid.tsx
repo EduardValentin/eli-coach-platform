@@ -17,6 +17,7 @@ import {
 
 import { newBuilderId } from "./builder-editing";
 import { ChangedMark } from "./changed-mark";
+import { useDestructiveConfirm } from "./destructive-confirm";
 import { useEditorAnnouncer } from "./editor-announcer";
 import { restoredWeeksText } from "./restored-weeks";
 import {
@@ -69,6 +70,26 @@ function moveBetweenLines(event: KeyboardEvent<HTMLElement>) {
   target.focus();
 }
 
+/** What a reset takes out of the week: the values she typed and the sets she added, removed or switched. */
+function weekChangeLines(row: ExerciseRow, week: number): string[] {
+  const {
+    typed = {},
+    added = [],
+    removed = [],
+    switched = [],
+  } = row.weekChanges?.[week] ?? {};
+  const typedValues = Object.values(typed).flatMap((targets) =>
+    Object.values(targets ?? {}).filter((value) => value !== undefined),
+  ).length;
+  const changes: [number, string][] = [
+    [typedValues, counted(typedValues, "typed value")],
+    [added.length, `${counted(added.length, "set")} added`],
+    [removed.length, `${counted(removed.length, "set")} removed`],
+    [switched.length, `${counted(switched.length, "set")} switched`],
+  ];
+  return changes.filter(([count]) => count > 0).map(([, line]) => line);
+}
+
 /** The set actions of each week, each handing focus to where the coach goes on and announcing what changed. */
 function useWeekSetActions(
   weeklySets: WeeklySets,
@@ -83,6 +104,7 @@ function useWeekSetActions(
   >({});
   const announce = useEditorAnnouncer();
   const focusLater = usePendingFocus();
+  const confirm = useDestructiveConfirm();
   const inWeek = (week: number, selector: string) => () =>
     weekList.current?.querySelector<HTMLElement>(
       `li[data-week="${week}"] ${selector}`,
@@ -185,22 +207,31 @@ function useWeekSetActions(
   }
 
   function resetWeek(week: number) {
-    setWeekResets((resets) => ({
-      ...resets,
-      [week]: (resets[week] ?? 0) + 1,
-    }));
-    focusLater(inWeek(week, "button[data-week-toggle]"));
-    changeWeek(
-      week,
-      WeekEditing.withWeekReset(row, week),
-      `Week ${planWeekOf(weeklySets, week)} back to suggested.`,
-    );
+    const planWeek = planWeekOf(weeklySets, week);
+    confirm.request({
+      title: `Reset week ${planWeek} to what is suggested?`,
+      confirmLabel: "Reset week",
+      lines: weekChangeLines(row, week),
+      apply() {
+        setWeekResets((resets) => ({
+          ...resets,
+          [week]: (resets[week] ?? 0) + 1,
+        }));
+        changeWeek(
+          week,
+          WeekEditing.withWeekReset(row, week),
+          `Week ${planWeek} back to suggested.`,
+        );
+      },
+      focusAfterApply: () => inWeek(week, "button[data-week-toggle]")() ?? null,
+    });
   }
 
   return {
     actionsFor,
     resetWeek,
     resetsOf: (week: number) => weekResets[week] ?? 0,
+    confirmDialog: confirm.dialog,
   };
 }
 
@@ -249,7 +280,7 @@ function WeekItem({
 export function SetGrid(props: SetGridProps) {
   const weeklySets = weeklySetsOf(props);
   const weekList = useRef<HTMLUListElement>(null);
-  const { actionsFor, resetWeek, resetsOf } = useWeekSetActions(
+  const { actionsFor, resetWeek, resetsOf, confirmDialog } = useWeekSetActions(
     weeklySets,
     weekList,
   );
@@ -285,6 +316,7 @@ export function SetGrid(props: SetGridProps) {
         <ChangedMark className="mr-1.5 align-middle" placement="inline" />
         {legendOf(weeklySets)}
       </p>
+      {confirmDialog}
     </div>
   );
 }

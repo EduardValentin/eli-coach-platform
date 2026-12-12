@@ -46,6 +46,7 @@ import { Checkbox } from '../../ui/checkbox';
 import { LabelSuffix } from '../../ui/label';
 import { cn } from '../../ui/utils';
 import { ChangedMark } from './ChangedMark';
+import { useDestructiveConfirm } from './DestructiveConfirm';
 import { useEditorAnnouncer } from './editorAnnouncer';
 import { useRowTextField } from './RowTextField';
 import { restoredWeeksText } from './restoredWeeks';
@@ -56,6 +57,7 @@ const NO_WEIGHT = 'by RIR';
 const QUIET_VALUE_CLASS = 'font-normal text-text-secondary';
 const FIRST_WEEK = 1;
 const REPS_FORMAT = '8 or 8–10';
+const SECONDS_FORMAT = '20 or 20–30';
 const MOVE_HINT = 'Arrow Up and Arrow Down move to the same field of the set above or below.';
 
 /** The lead track holds a set's mark in its line and a week's label in its row, so both start their columns at the same place. */
@@ -65,18 +67,18 @@ const LEAD_TRACK = '[--set-lead-track:7rem]';
  * Below the set-line container width a set is its lead and warm-up switch over its fields and Remove;
  * from it, one table line with the columns Set, Warm-up, Reps, RIR, Weight and Remove. The empty track before Remove keeps it on the chevron's axis.
  */
-const COLUMNS_WITH_WEIGHT = 'grid-cols-[repeat(3,minmax(0,1fr))_auto] @set-line:grid-cols-[var(--set-lead-track)_5rem_5rem_4rem_5rem_minmax(0,1fr)_auto]';
-const COLUMNS_WITHOUT_WEIGHT = 'grid-cols-[repeat(2,minmax(0,1fr))_auto] @set-line:grid-cols-[var(--set-lead-track)_5rem_5rem_4rem_minmax(0,1fr)_auto]';
+const COLUMNS_WITH_WEIGHT = 'grid-cols-[repeat(3,minmax(0,1fr))_calc(var(--size-control-xs)_+_0.5rem)] @set-line:grid-cols-[var(--set-lead-track)_5rem_5rem_4rem_5rem_minmax(0,1fr)_auto]';
+const COLUMNS_WITHOUT_WEIGHT = 'grid-cols-[repeat(2,minmax(0,1fr))_calc(var(--size-control-xs)_+_0.5rem)] @set-line:grid-cols-[var(--set-lead-track)_5rem_5rem_4rem_minmax(0,1fr)_auto]';
 
 /**
  * A closed week's columns, with the gap the columns list keeps between them. Below the set-line width the short columns take what their content needs
- * and Working takes the rest; from it they are shares of the row. Either way the row is equally wide in every week, so reading down a column follows it
+ * and Working takes the rest; from it they are shares of the row, each wide enough to keep its values on one line. Either way the row is equally wide in every week, so reading down a column follows it
  * through the block, and a column the block lacks leaves its track at the end.
  */
 const SUMMARY_COLUMNS_WITH_WARM_UP =
-  'gap-x-6 grid-cols-[max-content_minmax(min-content,1fr)_max-content_max-content] @set-line:grid-cols-[minmax(0,2fr)_minmax(0,4fr)_minmax(0,1.5fr)_minmax(0,3fr)]';
+  'gap-x-6 grid-cols-[max-content_minmax(min-content,1fr)_max-content_max-content] @set-line:grid-cols-[minmax(min-content,2fr)_minmax(min-content,4fr)_minmax(min-content,1.5fr)_minmax(min-content,3fr)]';
 const SUMMARY_COLUMNS_WITHOUT_WARM_UP =
-  'gap-x-6 grid-cols-[minmax(min-content,1fr)_max-content_max-content_max-content] @set-line:grid-cols-[minmax(0,4fr)_minmax(0,1.5fr)_minmax(0,3fr)_minmax(0,2fr)]';
+  'gap-x-6 grid-cols-[minmax(min-content,1fr)_max-content_max-content_max-content] @set-line:grid-cols-[minmax(min-content,4fr)_minmax(min-content,1.5fr)_minmax(min-content,3fr)_minmax(min-content,2fr)]';
 
 /** Reset and the chevron take the two tracks at the end of a week row; the chevron's sits on the axis of the sets' Remove buttons. */
 const WEEK_ROW_TRACKS = cn(
@@ -105,7 +107,7 @@ function SetCell({ className, children }: SetCellProps) {
 
 function StaticCell({ className, children }: { className?: string; children: ReactNode }) {
   return (
-    <span className={cn('flex h-(--size-control-md) items-center px-3 text-sm tabular-nums @max-set-line:justify-center @max-set-line:px-1.5', className)}>
+    <span className={cn('flex h-(--size-control-md) items-center px-3 text-sm tabular-nums @max-set-line:justify-center @max-set-line:px-1', className)}>
       {children}
     </span>
   );
@@ -185,6 +187,7 @@ type Frame = {
   showsWarmUps: boolean;
   repsName: string;
   repsSuffix: string;
+  repsFormat: string;
   progresses: boolean;
   onChange: (row: Row) => void;
 };
@@ -325,7 +328,7 @@ function WeekHeader({ frame, week, onReset }: WeekHeaderProps) {
         <span
           aria-hidden="true"
           className={cn(
-            'pointer-events-none relative grid gap-y-1 @set-line:col-start-2 @set-line:row-start-1',
+            'pointer-events-none relative grid gap-y-1 @set-line:col-start-2 @set-line:row-start-1 @set-line:[&_dd]:whitespace-nowrap',
             frame.showsWarmUps ? SUMMARY_COLUMNS_WITH_WARM_UP : SUMMARY_COLUMNS_WITHOUT_WARM_UP,
           )}
         >
@@ -516,6 +519,7 @@ function SetLineRow({ frame, inWeek, actions }: SetLineRowProps) {
             className="ml-2 @set-line:ml-0"
             label={`Remove ${name.toLowerCase()}`}
             hint="Remove set"
+            hintSide="left"
             onClick={() => actions.onRemove(inWeek)}
           />
         )
@@ -534,7 +538,7 @@ function headerLabels(frame: Frame): HeaderLabel[] {
         <>
           {frame.repsName}{' '}
           <LabelSuffix aria-hidden="true" className="whitespace-nowrap">
-            {REPS_FORMAT}
+            {frame.repsFormat}
           </LabelSuffix>
         </>
       ),
@@ -642,6 +646,7 @@ function frameOf({ row, exercise, schedule, onChange }: SetGridProps): Frame {
     showsWarmUps,
     repsName: repsUnit(exercise, 'column'),
     repsSuffix: repsSuffix(exercise),
+    repsFormat: exercise?.measuredIn === 'time' ? SECONDS_FORMAT : REPS_FORMAT,
     progresses: isProgressing(row, context),
     onChange,
   };
@@ -666,12 +671,26 @@ function restoredText(frame: Frame, next: Row): string {
   return restoredWeeksText(planWeeks, frame.firstPlanWeek);
 }
 
+/** What a reset takes out of the week: the values she typed and the sets she added, removed or switched. */
+function weekChangeLines(row: Row, week: number): string[] {
+  const { typed = {}, added = [], removed = [], switched = [] } = row.weekChanges?.[week] ?? {};
+  const typedValues = Object.values(typed).flatMap(targets => Object.values(targets ?? {}).filter(value => value !== undefined)).length;
+  const changes: [number, string][] = [
+    [typedValues, counted(typedValues, 'typed value')],
+    [added.length, `${counted(added.length, 'set')} added`],
+    [removed.length, `${counted(removed.length, 'set')} removed`],
+    [switched.length, `${counted(switched.length, 'set')} switched`],
+  ];
+  return changes.filter(([count]) => count > 0).map(([, line]) => line);
+}
+
 /** The set actions of each week, each handing focus to where the coach goes on and announcing what changed. */
 function useWeekSetActions(frame: Frame, weekList: RefObject<HTMLUListElement | null>) {
   const [weekResets, setWeekResets] = useState<Readonly<Record<number, number>>>({});
   const { row, onChange } = frame;
   const announce = useEditorAnnouncer();
   const focusLater = usePendingFocus();
+  const confirm = useDestructiveConfirm();
   const inWeek = (week: number, selector: string) => () => weekList.current?.querySelector<HTMLElement>(`li[data-week="${week}"] ${selector}`);
   const lastWorkingSwitch = (week: number) => () =>
     Array.from(weekList.current?.querySelectorAll<HTMLElement>(`li[data-week="${week}"] tr[data-kind="working"]`) ?? [])
@@ -718,12 +737,20 @@ function useWeekSetActions(frame: Frame, weekList: RefObject<HTMLUListElement | 
   }
 
   function resetWeek(week: number) {
-    setWeekResets(resets => ({ ...resets, [week]: (resets[week] ?? 0) + 1 }));
-    focusLater(inWeek(week, 'button[data-week-toggle]'));
-    changeWeek(week, withWeekReset(row, week), `Week ${planWeekOf(frame, week)} back to suggested.`);
+    const planWeek = planWeekOf(frame, week);
+    confirm.request({
+      title: `Reset week ${planWeek} to what is suggested?`,
+      confirmLabel: 'Reset week',
+      lines: weekChangeLines(row, week),
+      apply() {
+        setWeekResets(resets => ({ ...resets, [week]: (resets[week] ?? 0) + 1 }));
+        changeWeek(week, withWeekReset(row, week), `Week ${planWeek} back to suggested.`);
+      },
+      focusAfterApply: () => inWeek(week, 'button[data-week-toggle]')() ?? null,
+    });
   }
 
-  return { actionsFor, resetWeek, resetsOf: (week: number) => weekResets[week] ?? 0 };
+  return { actionsFor, resetWeek, resetsOf: (week: number) => weekResets[week] ?? 0, confirmDialog: confirm.dialog };
 }
 
 type WeekItemProps = { frame: Frame; week: ResolvedWeek; first: boolean; actions: WeekActions; resetKey: string; onReset: () => void };
@@ -754,7 +781,7 @@ type SetGridProps = { row: Row; exercise: Exercise | undefined; schedule: Progre
 export function SetGrid(props: SetGridProps) {
   const frame = frameOf(props);
   const weekList = useRef<HTMLUListElement>(null);
-  const { actionsFor, resetWeek, resetsOf } = useWeekSetActions(frame, weekList);
+  const { actionsFor, resetWeek, resetsOf, confirmDialog } = useWeekSetActions(frame, weekList);
 
   return (
     <div className={cn('@container grid grid-cols-[minmax(0,1fr)] gap-3', LEAD_TRACK)}>
@@ -783,6 +810,7 @@ export function SetGrid(props: SetGridProps) {
         <ChangedMark placement="inline" className="mr-1.5 align-middle" />
         {legendOf(frame)}
       </p>
+      {confirmDialog}
     </div>
   );
 }

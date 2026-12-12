@@ -10,6 +10,7 @@ type IconActionButtonProps = Omit<ComponentProps<'button'>, 'children' | 'aria-l
   icon: LucideIcon;
   label: string;
   hint: string;
+  hintSide?: ComponentProps<typeof TooltipContent>['side'];
   tone?: IconActionTone;
   /** Why the action is unavailable: the button stays focusable and shows the reason on hover, focus and press. */
   disabledReason?: string;
@@ -18,7 +19,7 @@ type IconActionButtonProps = Omit<ComponentProps<'button'>, 'children' | 'aria-l
 const TONE_VARIANT = { default: 'ghost', muted: 'ghost-muted' } as const;
 
 export const IconActionButton = forwardRef<HTMLButtonElement, IconActionButtonProps>(
-  ({ icon: Icon, label, hint, tone = 'default', disabledReason, ...props }, ref) => {
+  ({ icon: Icon, label, hint, hintSide, tone = 'default', disabledReason, ...props }, ref) => {
     const button = (
       <Button ref={ref} variant={TONE_VARIANT[tone]} size="icon-xs" aria-label={label} {...props}>
         <Icon aria-hidden="true" />
@@ -28,7 +29,7 @@ export const IconActionButton = forwardRef<HTMLButtonElement, IconActionButtonPr
     return (
       <Tooltip>
         <TooltipTrigger asChild>{button}</TooltipTrigger>
-        <TooltipContent>{hint}</TooltipContent>
+        <TooltipContent side={hintSide}>{hint}</TooltipContent>
       </Tooltip>
     );
   },

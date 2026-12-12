@@ -1104,6 +1104,58 @@ describe("a client's training program, from her profile", () => {
       expect(await programs.draftRowsOf(clientId)).toEqual([stored]);
     });
 
+    it("refuses an RIR above 10 typed in a week, on an added set or in the first week's sets, and keeps the stored draft", async () => {
+      // arrange
+      const clientId = await programs.approvedClient(ANA_CLIENT);
+      await programs.start(clientId, PREFILLED_BEGINNER_SETUP);
+      const stored = await storedDraftOf(clientId);
+      const squat = await library.createAccepted(COACH_SESSION, BACK_SQUAT);
+      const plain = mainLiftWithWeekChanges(squat.id, {});
+      const save = (row: typeof plain) =>
+        programs.saveDraft(COACH_SESSION, clientId, {
+          content: planWithSession({ rows: [row] }),
+          level: "beginner",
+          language: "en",
+          updatedAt: stored.updatedAt.toISOString(),
+        });
+
+      // act
+      const responses = [
+        await save(
+          mainLiftWithWeekChanges(squat.id, {
+            3: { typed: { "row-1-set-1": { rir: 11 } } },
+          }),
+        ),
+        await save(
+          mainLiftWithWeekChanges(squat.id, {
+            3: {
+              added: [
+                {
+                  id: "row-1-added",
+                  kind: "working",
+                  start: { reps: { min: 8, max: 10 }, rir: 11 },
+                },
+              ],
+            },
+          }),
+        ),
+        await save({
+          ...plain,
+          startSets: plain.startSets.map((set) =>
+            set.id === "row-1-set-1"
+              ? { ...set, start: { ...set.start, rir: 11 } }
+              : set,
+          ),
+        }),
+      ];
+
+      // assert
+      expect(responses.map((response) => response.status)).toEqual([
+        400, 400, 400,
+      ]);
+      expect(await programs.draftRowsOf(clientId)).toEqual([stored]);
+    });
+
     it("accepts a change in a week beyond the block's length that keeps a working set", async () => {
       // arrange
       const clientId = await programs.approvedClient(ANA_CLIENT);

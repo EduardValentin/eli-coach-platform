@@ -17,6 +17,7 @@ import { numberedSets } from "~/bounded-contexts/programs/training-programs/ui/s
 import type { BlockSchedule } from "./block-schedule";
 import {
   descriptionOf,
+  headerLabels,
   weeklySetsOf,
   legendOf,
   restoredPlanWeeks,
@@ -216,6 +217,26 @@ function removedIn(row: ExerciseRow, weeks: readonly number[], setId: string) {
 }
 
 describe("the Sets panel's texts", () => {
+  it("heads the reps column with a reps example and the seconds column with a seconds example", () => {
+    // arrange
+    const block = blockOf();
+    const squat = weeklySetsFor({ block });
+    const plank = weeklySetsFor({ block, exercise: PLANK });
+    const repsHeader = (weeklySets: WeeklySets) =>
+      headerLabels(weeklySets).find((label) => label.key === "reps");
+
+    // act
+    const squatHeader = repsHeader(squat);
+    const plankHeader = repsHeader(plank);
+
+    // assert
+    expect(squatHeader).toMatchObject({ text: "Reps", suffix: "8 or 8–10" });
+    expect(plankHeader).toMatchObject({
+      text: "Seconds",
+      suffix: "20 or 20–30",
+    });
+  });
+
   it("says a week's sets with its RIR in the one run", () => {
     // arrange
     const block = blockOf();

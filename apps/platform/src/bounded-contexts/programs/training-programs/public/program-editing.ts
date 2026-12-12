@@ -20,6 +20,7 @@ export {
   LibraryPicks,
   LibrarySelection,
   MAX_SUBSTITUTIONS,
+  MOST_RIR,
   MOVEMENT_PATTERNS,
   MUSCLES,
   PlanCalendar,

@@ -11,7 +11,7 @@ type FieldDensity = 'default' | 'compact';
 
 const DENSITY_CLASS: Record<FieldDensity, string> = {
   default: '',
-  compact: '@max-set-line:px-1.5 @max-set-line:text-center',
+  compact: '@max-set-line:px-1 @max-set-line:text-center',
 };
 
 /** `changed` reads semibold with the changed mark; `none` reads as a plain value. A field given a mark keeps room for it either way. */

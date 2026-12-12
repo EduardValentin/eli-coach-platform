@@ -244,6 +244,23 @@ describe('BlockWorkspace', () => {
     expect(within(library()).getByRole('searchbox', { name: 'Search exercises' })).toHaveAccessibleDescription('Adding to Full Body A · B Secondary');
   });
 
+  it('heads the seconds column of a timed exercise with a seconds example', async () => {
+    // arrange
+    const user = await openFirstBlock();
+    await clearFirstSession(user);
+    await user.click(within(slotGroup('C · Accessories')).getByRole('button', { name: 'Add or drop an exercise in C · Accessories' }));
+    await addFromLibrary(user, 'Plank');
+    const plank = within(slotGroup('C · Accessories')).getByRole('article', { name: /Plank$/ });
+    await user.click(within(plank).getByRole('button', { name: /^Sets for / }));
+
+    // act
+    await openWeeks(user, plank, [1]);
+
+    // assert
+    const sets = within(plank).getByRole('table', { name: 'Week 1 sets' });
+    expect(within(sets).getByRole('columnheader', { name: /^Seconds/ })).toHaveTextContent('Seconds 20 or 20–30');
+  });
+
   it('drags a library exercise into an empty group', async () => {
     // arrange
     const user = await openFirstBlock();
@@ -593,6 +610,7 @@ describe('BlockWorkspace', () => {
 
     // act
     await user.click(within(main).getByRole('button', { name: 'Reset week 3' }));
+    await user.click(within(screen.getByRole('alertdialog', { name: 'Reset week 3 to what is suggested?' })).getByRole('button', { name: 'Reset week' }));
 
     // assert
     expect(weekField(main, 'Week 3 set 1 reps')).toHaveValue(suggested);
@@ -614,10 +632,36 @@ describe('BlockWorkspace', () => {
     await user.click(within(main).getByRole('button', { name: 'Reset week 3' }));
 
     // assert
+    const confirm = screen.getByRole('alertdialog', { name: 'Reset week 3 to what is suggested?' });
+    expect(within(confirm).getAllByRole('listitem').map(item => item.textContent)).toEqual(['1 typed value', '1 set added']);
+
+    // act
+    await user.click(within(confirm).getByRole('button', { name: 'Reset week' }));
+
+    // assert
     expect(within(main).queryByRole('textbox', { name: 'Week 3 set 4 reps' })).not.toBeInTheDocument();
     expect(weekField(main, 'Week 3 set 1 RIR')).toHaveValue('3');
-    expect(weekToggle(main, 3)).toHaveFocus();
+    await waitFor(() => expect(weekToggle(main, 3)).toHaveFocus());
     expect(await screen.findByText('Week 3 back to suggested.')).toBeInTheDocument();
+  });
+
+  it('keeps a week as it is when the coach cancels the reset', async () => {
+    // arrange
+    const user = await openFirstBlock();
+    const main = card(/^A /);
+    await user.click(within(main).getByRole('button', { name: /^Sets for / }));
+    await openWeeks(user, main, [3]);
+    await retype(user, weekField(main, 'Week 3 set 1 RIR'), '1');
+    await user.tab();
+    await user.click(within(main).getByRole('button', { name: 'Reset week 3' }));
+
+    // act
+    await user.click(within(screen.getByRole('alertdialog', { name: 'Reset week 3 to what is suggested?' })).getByRole('button', { name: 'Cancel' }));
+
+    // assert
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(weekField(main, 'Week 3 set 1 RIR')).toHaveValue('1');
+    await waitFor(() => expect(within(main).getByRole('button', { name: 'Reset week 3' })).toHaveFocus());
   });
 
   it('commits on blur, restores with Escape and flags text it cannot read', async () => {
