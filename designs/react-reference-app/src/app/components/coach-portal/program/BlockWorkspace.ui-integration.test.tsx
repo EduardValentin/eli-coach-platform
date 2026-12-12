@@ -1596,7 +1596,7 @@ describe('BlockWorkspace weeks of a Hypertrophy block', () => {
     // assert
     expect(within(squat).queryByRole('textbox', { name: 'Week 5 set 1 weight in kg' })).not.toBeInTheDocument();
     expect(within(squat).getByText('Week 5 set 1 weight: none, the client finds it by RIR in the calibration week')).toBeInTheDocument();
-    expect(within(squat).getByText('Calibration')).toBeInTheDocument();
+    expect(weekItems(squat, 5)).toContain('Weight Calibration');
     expect(weekField(squat, 'Week 5 set 1 reps')).toBeInTheDocument();
     expect(weekField(squat, 'Week 6 set 1 weight in kg')).toHaveAttribute('placeholder', 'by RIR');
     expect(within(squat).getByText('Set by you. Later weeks follow week 5 (weights: week 6) and keep their own changes.')).toBeInTheDocument();

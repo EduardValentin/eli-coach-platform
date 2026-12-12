@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
+import { useId, useRef, useState, type FocusEvent, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { addDays, format } from 'date-fns';
 import { ChevronDown, Info, Plus, RotateCcw, X } from 'lucide-react';
 import type { Exercise } from '../../../context/TrainingContext';
@@ -272,6 +272,26 @@ function weekColumns(frame: Frame, week: ResolvedWeek): TargetColumn[] {
   ];
 }
 
+/** Every week's values laid unseen over a closed week's first line, so each column takes the block's widest value and lines up from week to week. */
+function ColumnSizer({ frame }: { frame: Frame }) {
+  const weeks = frame.weeks.map(week => weekColumns(frame, week));
+  return (
+    <span aria-hidden="true" className="invisible col-span-full row-start-1 grid h-0 grid-cols-subgrid text-sm leading-6 font-semibold tabular-nums @set-line:whitespace-nowrap">
+      {weeks[0].map(({ term }, index) => (
+        <span key={term} className="grid h-0">
+          {weeks.flatMap((columns, week) =>
+            columns[index].lines.map((line, lineIndex) => (
+              <span key={`${week}-${lineIndex}`} className="flex items-center gap-1">
+                {line}
+              </span>
+            )),
+          )}
+        </span>
+      ))}
+    </span>
+  );
+}
+
 function weekNoteText(week: ResolvedWeek): string | null {
   const noted = week.sets.find(set => set.note);
   return noted?.note ? noteText(noted.note, noted) : null;
@@ -328,11 +348,12 @@ function WeekHeader({ frame, week, onReset }: WeekHeaderProps) {
         <span
           aria-hidden="true"
           className={cn(
-            'pointer-events-none relative grid gap-y-1 @set-line:col-start-2 @set-line:row-start-1 @set-line:[&_dd]:whitespace-nowrap',
+            'pointer-events-none relative grid gap-y-1 @set-line:col-start-2 @set-line:row-start-1 [&>dl]:row-start-1 @set-line:[&_dd]:whitespace-nowrap',
             frame.showsWarmUps ? SUMMARY_COLUMNS_WITH_WARM_UP : SUMMARY_COLUMNS_WITHOUT_WARM_UP,
           )}
         >
           <TargetColumns columns={weekColumns(frame, week)} size="sm" />
+          <ColumnSizer frame={frame} />
           <WeekNote week={week} />
         </span>
       </div>
@@ -456,6 +477,11 @@ function useSetFields(frame: Frame, inWeek: SetInWeek) {
   return { name, reps, rir, weight };
 }
 
+/** On the narrow set line a hint over Remove would cover the set's warm-up switch or its fields, so there it opens on hover only. */
+function openHintOnHoverOnly(event: FocusEvent<HTMLButtonElement>) {
+  if (getComputedStyle(event.currentTarget).getPropertyValue('--remove-hint').trim() === 'hover') event.preventDefault();
+}
+
 type SetActions = { onSwitch: (inWeek: SetInWeek) => void; onRemove: (inWeek: SetInWeek) => void };
 type SetLineRowProps = { frame: Frame; inWeek: SetInWeek; actions: SetActions };
 
@@ -516,10 +542,10 @@ function SetLineRow({ frame, inWeek, actions }: SetLineRowProps) {
         onlyWorking ? null : (
           <IconActionButton
             icon={X}
-            className="ml-2 @set-line:ml-0"
+            className="ml-2 [--remove-hint:hover] @set-line:ml-0 @set-line:[--remove-hint:focus]"
             label={`Remove ${name.toLowerCase()}`}
             hint="Remove set"
-            hintSide="left"
+            onFocus={openHintOnHoverOnly}
             onClick={() => actions.onRemove(inWeek)}
           />
         )

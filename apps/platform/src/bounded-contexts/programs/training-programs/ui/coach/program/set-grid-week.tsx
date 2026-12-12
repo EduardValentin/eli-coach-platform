@@ -145,6 +145,33 @@ function weekColumns(
   ];
 }
 
+/** Every week's values laid unseen over a closed week's first line, so each column takes the block's widest value and lines up from week to week. */
+function ColumnSizer({ weeklySets }: { weeklySets: WeeklySets }) {
+  const weeks = weeklySets.weeks.map((week) => weekColumns(weeklySets, week));
+
+  return (
+    <span
+      aria-hidden="true"
+      className="invisible col-span-full row-start-1 grid h-0 grid-cols-subgrid text-sm leading-6 font-semibold tabular-nums @set-line:whitespace-nowrap"
+    >
+      {weeks[0]?.map(({ term }, index) => (
+        <span className="grid h-0" key={term}>
+          {weeks.flatMap((columns, week) =>
+            (columns[index]?.lines ?? []).map((line, lineIndex) => (
+              <span
+                className="flex items-center gap-1"
+                key={`${week}-${lineIndex}`}
+              >
+                {line}
+              </span>
+            )),
+          )}
+        </span>
+      ))}
+    </span>
+  );
+}
+
 function WeekNote({ week }: { week: ResolvedWeek }) {
   const text = weekNoteText(week);
   if (!text) return null;
@@ -200,7 +227,7 @@ export function WeekHeader({ weeklySets, week, onReset }: WeekHeaderProps) {
         <span
           aria-hidden="true"
           className={cn(
-            "pointer-events-none relative grid gap-y-1 @set-line:col-start-2 @set-line:row-start-1 @set-line:[&_dd]:whitespace-nowrap",
+            "pointer-events-none relative grid gap-y-1 @set-line:col-start-2 @set-line:row-start-1 [&>dl]:row-start-1 @set-line:[&_dd]:whitespace-nowrap",
             {
               [SUMMARY_COLUMNS_WITH_WARM_UP]: weeklySets.showsWarmUps,
               [SUMMARY_COLUMNS_WITHOUT_WARM_UP]: !weeklySets.showsWarmUps,
@@ -208,6 +235,7 @@ export function WeekHeader({ weeklySets, week, onReset }: WeekHeaderProps) {
           )}
         >
           <TargetColumns columns={weekColumns(weeklySets, week)} size="sm" />
+          <ColumnSizer weeklySets={weeklySets} />
           <WeekNote week={week} />
         </span>
       </div>

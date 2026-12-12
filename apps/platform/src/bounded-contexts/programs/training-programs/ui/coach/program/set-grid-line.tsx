@@ -1,5 +1,5 @@
 import { Plus, X } from "lucide-react";
-import { useId, type ReactNode } from "react";
+import { useId, type FocusEvent, type ReactNode } from "react";
 
 import { cn, LABEL_CLASS } from "~/shared/design-system/lib";
 import {
@@ -67,6 +67,14 @@ const COLUMNS_WITHOUT_WEIGHT =
 
 function lineColumnsOf({ showsWeight }: WeeklySets): string {
   return showsWeight ? COLUMNS_WITH_WEIGHT : COLUMNS_WITHOUT_WEIGHT;
+}
+
+/** On the narrow set line a hint over Remove would cover the set's warm-up switch or its fields, so there it opens on hover only. */
+function openHintOnHoverOnly(event: FocusEvent<HTMLButtonElement>) {
+  const opensOn = getComputedStyle(event.currentTarget)
+    .getPropertyValue("--remove-hint")
+    .trim();
+  if (opensOn === "hover") event.preventDefault();
 }
 
 const MOVE_HINT =
@@ -330,12 +338,12 @@ function SetLineRow({ weeklySets, inWeek, actions }: SetLineRowProps) {
       actions={
         onlyWorking ? null : (
           <IconActionButton
-            className="ml-2 @set-line:ml-0"
+            className="ml-2 [--remove-hint:hover] @set-line:ml-0 @set-line:[--remove-hint:focus]"
             hint="Remove set"
-            hintSide="left"
             icon={X}
             label={`Remove ${name.toLowerCase()}`}
             onClick={() => actions.onRemove(inWeek)}
+            onFocus={openHintOnHoverOnly}
           />
         )
       }
