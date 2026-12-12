@@ -1576,6 +1576,23 @@ describe('BlockWorkspace weeks of a Hypertrophy block', () => {
     expect(within(squat).queryByRole('button', { name: /^Reset week/ })).not.toBeInTheDocument();
   });
 
+  it('offers no Apply to all working sets in a later week where matching would change nothing', async () => {
+    // arrange
+    const { user, squat } = await openHypertrophySquat();
+    await openWeeks(user, squat, [5]);
+    await retype(user, weekField(squat, 'Week 5 set 2 weight in kg'), '60');
+    await user.tab();
+
+    // act
+    await openWeeks(user, squat, [6]);
+
+    // assert
+    expect(weekField(squat, 'Week 6 set 1 weight in kg')).toHaveValue('');
+    expect(weekField(squat, 'Week 6 set 2 weight in kg')).not.toHaveValue('');
+    expect(within(squat).getByRole('button', { name: 'Apply to all working sets of week 5' })).toBeInTheDocument();
+    expect(within(squat).queryByRole('button', { name: 'Apply to all working sets of week 6' })).not.toBeInTheDocument();
+  });
+
   it('clears text a field refused with Reset to block defaults', async () => {
     // arrange
     const { user, squat } = await openHypertrophySquat();

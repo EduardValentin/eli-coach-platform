@@ -626,19 +626,32 @@ export function withSetSwitched(row: Row, at: SetAt): Row {
   return settledAfterEditIn(switched, at.week);
 }
 
+type MatchedSet = { week: number; set: ResolvedSet };
+
+function withSetMatched(row: Row, { week, set }: MatchedSet, model: SetTargets): Row {
+  const at = { week, setId: set.setId };
+  const differing = SET_KIND_TARGETS.filter(target => !hasSameTarget(target, model, targetsOf(set)));
+  return differing.reduce(
+    (matched, target) => (model[target] === undefined ? withoutTypedTarget(matched, at, target) : withTypedTargets(matched, at, { [target]: structuredClone(model[target]) })),
+    row,
+  );
+}
+
 /** Every working set of the week takes the first one's reps and weight; each keeps its own RIR. */
 export function withWorkingSetsMatched(row: Row, week: number, context: ProgressionContext): Row {
   const [first, ...others] = workingSetsOf(resolvedWeek(row, week, context));
   if (!first) return row;
   const model = targetsOf(first);
-  return others.reduce((next, other) => {
-    const at = { week, setId: other.setId };
-    const differing = SET_KIND_TARGETS.filter(target => !hasSameTarget(target, model, targetsOf(other)));
-    return differing.reduce(
-      (matched, target) => (model[target] === undefined ? withoutTypedTarget(matched, at, target) : withTypedTargets(matched, at, { [target]: structuredClone(model[target]) })),
-      next,
-    );
-  }, row);
+  return others.reduce((next, set) => withSetMatched(next, { week, set }, model), row);
+}
+
+function workingTargetsAt(row: Row, week: number, context: ProgressionContext): string {
+  return JSON.stringify(workingSetsOf(resolvedWeek(row, week, context)).map(targetsOf));
+}
+
+/** Matching is offered only while it would change the week: a weight set 1 lacks that is not typed in the week cannot be cleared there. */
+export function hasWorkingSetsToMatch(row: Row, week: number, context: ProgressionContext): boolean {
+  return workingTargetsAt(withWorkingSetsMatched(row, week, context), week, context) !== workingTargetsAt(row, week, context);
 }
 
 export function withWeekReset(row: Row, week: number): Row {

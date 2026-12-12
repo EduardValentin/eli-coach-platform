@@ -6,7 +6,7 @@ import { formatRange, numberedSets, type Range, type Row, type SetTarget, type T
 import { blockDates, blockSpan } from '../../../domain/programCalendar';
 import {
   firstLoadingWeek,
-  hasDifferentWorkingSets,
+  hasWorkingSetsToMatch,
   isCalibrationWeek,
   isOnlyWorkingSet,
   isProgressing,
@@ -589,7 +589,7 @@ function WeekSets({ frame, week, actions }: WeekSetsProps) {
           <span className="sr-only">{`Add a set to week ${planWeek}`}</span>
           <span aria-hidden="true">Set</span>
         </Button>
-        {hasDifferentWorkingSets(week) && (
+        {hasWorkingSetsToMatch(frame.row, week.week, frame.context) && (
           <Button variant="ghost" size="xs" onClick={actions.onMatch}>
             Apply to all working sets
             <span className="sr-only">{` of week ${planWeek}`}</span>
@@ -726,10 +726,9 @@ function useWeekSetActions(frame: Frame, weekList: RefObject<HTMLUListElement | 
   return { actionsFor, resetWeek, resetsOf: (week: number) => weekResets[week] ?? 0 };
 }
 
-/** `resets` changes with every reset that reaches the week, which clears text its fields refused. */
-type WeekItemProps = { frame: Frame; week: ResolvedWeek; first: boolean; actions: WeekActions; resets: string; onReset: () => void };
+type WeekItemProps = { frame: Frame; week: ResolvedWeek; first: boolean; actions: WeekActions; resetKey: string; onReset: () => void };
 
-function WeekItem({ frame, week, first, actions, resets, onReset }: WeekItemProps) {
+function WeekItem({ frame, week, first, actions, resetKey, onReset }: WeekItemProps) {
   const open = useDisclosureOpen(weekValue(week.week));
   const previousOpen = useDisclosureOpen(weekValue(week.week - 1));
   return (
@@ -743,7 +742,7 @@ function WeekItem({ frame, week, first, actions, resets, onReset }: WeekItemProp
       <WeekHeader frame={frame} week={week} onReset={onReset} />
       <DisclosureContent value={weekValue(week.week)}>
         <div className="grid grid-cols-[minmax(0,1fr)] gap-2 px-2 pt-2 pb-3">
-          <WeekSets key={resets} frame={frame} week={week} actions={actions} />
+          <WeekSets key={resetKey} frame={frame} week={week} actions={actions} />
         </div>
       </DisclosureContent>
     </li>
@@ -774,7 +773,7 @@ export function SetGrid(props: SetGridProps) {
               week={week}
               first={index === 0}
               actions={actionsFor(week)}
-              resets={`${props.rowResets}-${resetsOf(week.week)}`}
+              resetKey={`${props.rowResets}-${resetsOf(week.week)}`}
               onReset={() => resetWeek(week.week)}
             />
           ))}

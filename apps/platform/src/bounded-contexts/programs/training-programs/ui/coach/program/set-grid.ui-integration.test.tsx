@@ -868,6 +868,28 @@ describe("a week's sets", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("offers no Apply to all working sets in a later week where matching would change nothing", async () => {
+    // arrange
+    const { user } = renderWorkspace({
+      block: hypertrophyBlock(),
+      plan: BEFORE,
+    });
+    await openSquatWeeks(user, [5]);
+    await retype(user, field("Week 5 set 2 weight in kg"), "60");
+    await user.tab();
+
+    // act
+    await openWeeks(user, SQUAT, [6]);
+
+    // assert
+    expect(field("Week 6 set 1 weight in kg")).toHaveValue("");
+    expect(field("Week 6 set 2 weight in kg")).not.toHaveValue("");
+    expect(button(applyToAll(5))).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: applyToAll(6) }),
+    ).not.toBeInTheDocument();
+  });
+
   it("gives a week back to its suggestions with one reset", async () => {
     // arrange
     const { user } = renderWorkspace({

@@ -1,6 +1,7 @@
 import type {
   ExerciseRow,
   SetTarget,
+  SetTargets,
   TypedTargets,
   WeekChanges,
 } from "./program-content";
@@ -15,6 +16,7 @@ import { RowWeeks, type SetAt } from "./row-weeks";
 const FIRST_WEEK = 1;
 const SET_TARGETS: readonly SetTarget[] = ["reps", "rir", "weightKg"];
 type WeekEditingOptions = { newId: () => string };
+type MatchedSet = { week: number; set: ResolvedSet };
 
 export class WeekEditing {
   constructor(private readonly options: WeekEditingOptions) {}
@@ -126,33 +128,68 @@ export class WeekEditing {
     if (!first) return row;
     const model = ProgramProgression.targetsOf(first);
 
-    return others.reduce((next, other) => {
-      const at = { week, setId: other.setId };
-      const differing = SET_KIND_TARGETS.filter(
-        (target) =>
-          !ProgramProgression.hasSameTarget(
-            target,
-            model,
-            ProgramProgression.targetsOf(other),
-          ),
-      );
+    return others.reduce(
+      (next, set) => WeekEditing.withSetMatched(next, { week, set }, model),
+      row,
+    );
+  }
 
-      return differing.reduce(
-        (matched, target) =>
-          model[target] === undefined
-            ? WeekEditing.withoutTypedTarget(matched, at, target)
-            : WeekEditing.withTypedTargets(matched, at, {
-                [target]: structuredClone(model[target]),
-              }),
-        next,
-      );
-    }, row);
+  /** Matching is offered only while it would change the week: a weight set 1 lacks that is not typed in the week cannot be cleared there. */
+  static hasWorkingSetsToMatch(
+    row: ExerciseRow,
+    week: number,
+    context: ProgressionContext,
+  ): boolean {
+    const matched = WeekEditing.withWorkingSetsMatched(row, week, context);
+
+    return (
+      WeekEditing.workingTargetsAt(matched, week, context) !==
+      WeekEditing.workingTargetsAt(row, week, context)
+    );
   }
 
   static withWeekReset(row: ExerciseRow, week: number): ExerciseRow {
     return WeekEditing.settledAfterEditIn(
       RowWeeks.withChanges(row, week, undefined),
       week,
+    );
+  }
+
+  private static withSetMatched(
+    row: ExerciseRow,
+    { week, set }: MatchedSet,
+    model: SetTargets,
+  ): ExerciseRow {
+    const at = { week, setId: set.setId };
+    const differing = SET_KIND_TARGETS.filter(
+      (target) =>
+        !ProgramProgression.hasSameTarget(
+          target,
+          model,
+          ProgramProgression.targetsOf(set),
+        ),
+    );
+
+    return differing.reduce(
+      (matched, target) =>
+        model[target] === undefined
+          ? WeekEditing.withoutTypedTarget(matched, at, target)
+          : WeekEditing.withTypedTargets(matched, at, {
+              [target]: structuredClone(model[target]),
+            }),
+      row,
+    );
+  }
+
+  private static workingTargetsAt(
+    row: ExerciseRow,
+    week: number,
+    context: ProgressionContext,
+  ): string {
+    return JSON.stringify(
+      ProgramProgression.workingSetsOf(
+        ProgramProgression.resolvedWeek(row, week, context),
+      ).map(ProgramProgression.targetsOf),
     );
   }
 

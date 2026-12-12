@@ -442,7 +442,11 @@ export function WeekSets({ weeklySets, week, actions }: WeekSetsProps) {
           <span className="sr-only">{`Add a set to week ${planWeek}`}</span>
           <span aria-hidden="true">Set</span>
         </Button>
-        {ProgramProgression.hasDifferentWorkingSets(week) && (
+        {WeekEditing.hasWorkingSetsToMatch(
+          weeklySets.row,
+          week.week,
+          weeklySets.context,
+        ) && (
           <Button onClick={actions.onMatch} size="xs" variant="ghost">
             Apply to all working sets
             <span className="sr-only">{` of week ${planWeek}`}</span>

@@ -392,6 +392,46 @@ describe("WeekEditing", () => {
     expect(hasDifferentWorkingSets(week)).toBe(false);
   });
 
+  it("offers to match the working sets only while matching would change the week", () => {
+    // arrange
+    const unweighted = () =>
+      row(startSets({ count: 4, reps: { min: 6, max: 8 }, ...LOADING_RIR }));
+    const fromFirstWeek = typed(
+      unweighted(),
+      { week: 1, setId: "set-2" },
+      { weightKg: 60 },
+    );
+    const typedThere = typed(
+      unweighted(),
+      { week: 3, setId: "set-2" },
+      { weightKg: 60 },
+    );
+
+    // act
+    const offeredFromFirstWeek = WeekEditing.hasWorkingSetsToMatch(
+      fromFirstWeek,
+      3,
+      intermediate,
+    );
+    const offeredTypedThere = WeekEditing.hasWorkingSetsToMatch(
+      typedThere,
+      3,
+      intermediate,
+    );
+
+    // assert
+    expect(hasDifferentWorkingSets(weekOf(fromFirstWeek, 3))).toBe(true);
+    expect(offeredFromFirstWeek).toBe(false);
+    expect(offeredTypedThere).toBe(true);
+    expect(
+      WeekEditing.hasWorkingSetsToMatch(
+        WeekEditing.withWorkingSetsMatched(typedThere, 3, intermediate),
+        3,
+        intermediate,
+      ),
+    ).toBe(false);
+  });
+
   it("keeps a typed value on its own set while other sets of the week are added, removed and switched", () => {
     // arrange
     const stored = typed(

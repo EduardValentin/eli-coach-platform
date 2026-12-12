@@ -4,6 +4,7 @@ import type { Block, LevelHint, Range, Row, SetTargets, WorkingTargets } from '.
 import {
   firstLoadingWeek,
   hasDifferentWorkingSets,
+  hasWorkingSetsToMatch,
   isCalibrationWeek,
   isOnlyWorkingSet,
   isProgressing,
@@ -650,6 +651,22 @@ describe('the sets of a week', () => {
     expect(hasDifferentWorkingSets(resolvedWeek(row, 3, intermediate))).toBe(true);
     expect(workingSetsOf(week).map(set => set.weightKg.value)).toEqual([undefined, undefined, undefined, undefined]);
     expect(hasDifferentWorkingSets(week)).toBe(false);
+  });
+
+  it('offers to match the working sets only while matching would change the week', () => {
+    // arrange
+    const fromFirstWeek = typed(squatRow(), { week: 1, setId: 'set-2' }, { weightKg: 60 });
+    const typedThere = typed(squatRow(), { week: 3, setId: 'set-2' }, { weightKg: 60 });
+
+    // act
+    const offeredFromFirstWeek = hasWorkingSetsToMatch(fromFirstWeek, 3, intermediate);
+    const offeredTypedThere = hasWorkingSetsToMatch(typedThere, 3, intermediate);
+
+    // assert
+    expect(hasDifferentWorkingSets(resolvedWeek(fromFirstWeek, 3, intermediate))).toBe(true);
+    expect(offeredFromFirstWeek).toBe(false);
+    expect(offeredTypedThere).toBe(true);
+    expect(hasWorkingSetsToMatch(withWorkingSetsMatched(typedThere, 3, intermediate), 3, intermediate)).toBe(false);
   });
 
   it('keeps a typed value on its own set while other sets of the week are added, removed and switched', () => {

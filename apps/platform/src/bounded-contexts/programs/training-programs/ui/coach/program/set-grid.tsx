@@ -204,12 +204,11 @@ function useWeekSetActions(
   };
 }
 
-/** `resets` changes with every reset that reaches the week, which clears text its fields refused. */
 type WeekItemProps = {
   weeklySets: WeeklySets;
   week: ResolvedWeek;
   actions: WeekActions;
-  resets: string;
+  resetKey: string;
   onReset: () => void;
 };
 
@@ -217,7 +216,7 @@ function WeekItem({
   weeklySets,
   week,
   actions,
-  resets,
+  resetKey,
   onReset,
 }: WeekItemProps) {
   const open = useDisclosureOpen(weekValue(week.week));
@@ -238,7 +237,7 @@ function WeekItem({
           <WeekSets
             actions={actions}
             weeklySets={weeklySets}
-            key={resets}
+            key={resetKey}
             week={week}
           />
         </div>
@@ -276,7 +275,7 @@ export function SetGrid(props: SetGridProps) {
               weeklySets={weeklySets}
               key={week.week}
               onReset={() => resetWeek(week.week)}
-              resets={`${props.rowResets}-${resetsOf(week.week)}`}
+              resetKey={`${props.rowResets}-${resetsOf(week.week)}`}
               week={week}
             />
           ))}
