@@ -94,9 +94,11 @@ export class CoachSalesController {
       reducedPrice: subscription.tier === "reduced",
       paidAt: subscription.paidAt.toISOString(),
       workStartsOn: summary.workStartsOn?.toISOString() ?? null,
+      dayOne: subscription.dayOne?.toISOString() ?? null,
       status: subscriptionStatus,
       endsOn: subscriptionStatus === "cancelled" ? accessEndsOn : null,
       endedOn: subscriptionStatus === "ended" ? accessEndsOn : null,
+      renewsOn: summary.renewsAt?.toISOString() ?? null,
       refund: subscription.refund
         ? this.refundOf(subscription.refund, {
             currency: subscription.currency,

@@ -8,6 +8,8 @@ import type { SQL } from "drizzle-orm";
 import { PgDialect } from "drizzle-orm/pg-core";
 import { describe, expect, it, vi } from "vitest";
 
+import { coachingSubscriptionsTable } from "~/bounded-contexts/sales/subscriptions/adapters/outbound/persistence/schema.server";
+
 import { PostgresCoachingSubscriptionsRepository } from "./postgres-coaching-subscriptions-repository.server";
 
 const PAID_AT = new Date("2026-09-26T10:00:00.000Z");
@@ -16,8 +18,13 @@ const ACCESS_ENDS_AT = new Date("2026-12-26T10:00:00.000Z");
 const PROBLEM_AT = new Date("2026-10-02T10:00:00.000Z");
 const PAID_THROUGH = new Date("2026-12-26T10:00:00.000Z");
 const RENEWED_THROUGH = new Date("2027-03-26T10:00:00.000Z");
+const DAY_ONE = new Date("2026-11-10T09:15:42.123Z");
+const DAY_ONE_PAID_THROUGH = new Date("2027-02-10T09:15:42.123Z");
+const CONFIRMED_AT = new Date("2026-11-10T09:15:43.000Z");
 
 const dialect = new PgDialect();
+
+type CoachingSubscriptionRow = typeof coachingSubscriptionsTable.$inferSelect;
 
 function subscriptionOf(
   overrides: Partial<CoachingSubscriptionSnapshot> = {},
@@ -42,6 +49,8 @@ function subscriptionOf(
     accessEndsAt: ACCESS_ENDS_AT,
     paymentProblemSince: null,
     refund: null,
+    dayOne: null,
+    renewalConfirmedAt: null,
     ...overrides,
   });
 }
@@ -65,7 +74,7 @@ describe("PostgresCoachingSubscriptionsRepository#save", () => {
     expect(outcome).toBe("saved");
     const [condition] = database.conditions;
     expect(dialect.sqlToQuery(condition as SQL).sql).toBe(
-      `("app"."coaching_subscriptions"."id" = $1 and "app"."coaching_subscriptions"."status" = $2 and "app"."coaching_subscriptions"."start_choice" = $3 and "app"."coaching_subscriptions"."paid_through" = $4 and "app"."coaching_subscriptions"."program_starts_at" = $5 and "app"."coaching_subscriptions"."cancelled_at" = $6 and "app"."coaching_subscriptions"."access_ends_at" = $7 and "app"."coaching_subscriptions"."payment_problem_since" is null and "app"."coaching_subscriptions"."refunded_cents" is null)`,
+      `("app"."coaching_subscriptions"."id" = $1 and "app"."coaching_subscriptions"."status" = $2 and "app"."coaching_subscriptions"."start_choice" = $3 and "app"."coaching_subscriptions"."paid_through" = $4 and "app"."coaching_subscriptions"."program_starts_at" = $5 and "app"."coaching_subscriptions"."cancelled_at" = $6 and "app"."coaching_subscriptions"."access_ends_at" = $7 and "app"."coaching_subscriptions"."payment_problem_since" is null and "app"."coaching_subscriptions"."refunded_cents" is null and "app"."coaching_subscriptions"."day_one" is null and "app"."coaching_subscriptions"."renewal_confirmed_at" is null)`,
     );
   });
 
@@ -83,7 +92,10 @@ describe("PostgresCoachingSubscriptionsRepository#save", () => {
 
     // act
     await postgresCoachingSubscriptionsRepository.save({
-      subscription: previous.renewalPaid(RENEWED_THROUGH),
+      subscription: previous.renewalPaid({
+        paidThrough: RENEWED_THROUGH,
+        at: PROBLEM_AT,
+      }),
       previous,
     });
 
@@ -273,6 +285,193 @@ describe("PostgresCoachingSubscriptionsRepository#saveForEvent", () => {
     expect(writeCoachingStanding).not.toHaveBeenCalled();
   });
 });
+
+describe("PostgresCoachingSubscriptionsRepository day 1 and the provider's confirmation", () => {
+  const waiting = {
+    status: "not-started",
+    startChoice: "waiting",
+    cancelledAt: null,
+    accessEndsAt: null,
+  } as const;
+
+  it("writes day 1 with the paid period it starts", async () => {
+    // arrange
+    const database = createDatabaseUpdating();
+    const { postgresCoachingSubscriptionsRepository } = createSubscriptions(
+      database.client,
+    );
+    const previous = subscriptionOf(waiting);
+
+    // act
+    const outcome = await postgresCoachingSubscriptionsRepository.save({
+      subscription: previous.programDelivered(DAY_ONE),
+      previous,
+    });
+
+    // assert
+    expect(outcome).toBe("saved");
+    expect(database.writes).toEqual([
+      { status: "active", paidThrough: DAY_ONE_PAID_THROUGH, dayOne: DAY_ONE },
+    ]);
+  });
+
+  it("writes the provider's confirmation", async () => {
+    // arrange
+    const database = createDatabaseUpdating();
+    const { postgresCoachingSubscriptionsRepository } = createSubscriptions(
+      database.client,
+    );
+    const previous = subscriptionOf(waiting).programDelivered(DAY_ONE);
+
+    // act
+    await postgresCoachingSubscriptionsRepository.save({
+      subscription: previous.renewalConfirmed(CONFIRMED_AT),
+      previous,
+    });
+
+    // assert
+    expect(database.writes).toEqual([{ renewalConfirmedAt: CONFIRMED_AT }]);
+  });
+
+  it("answers stale and writes nothing when day 1 was written after the change was decided", async () => {
+    // arrange
+    const database = createDatabaseUpdating({ written: [] });
+    const { postgresCoachingSubscriptionsRepository, writeCoachingStanding } =
+      createSubscriptions(database.client);
+    const previous = subscriptionOf({
+      status: "cancelled",
+      cancelledAt: CANCELLED_AT,
+      accessEndsAt: ACCESS_ENDS_AT,
+    });
+
+    // act
+    const outcome = await postgresCoachingSubscriptionsRepository.saveForEvent({
+      eventId: "evt_lifted",
+      subscription: previous.liftScheduledEnd(),
+      previous,
+    });
+
+    // assert
+    expect(outcome).toBe("stale");
+    expect(heldConditionOf(database)).toContain(
+      `"app"."coaching_subscriptions"."day_one" is null`,
+    );
+    expect(writeCoachingStanding).not.toHaveBeenCalled();
+  });
+
+  it("answers stale and writes nothing when a confirmation was written after the change was decided", async () => {
+    // arrange
+    const database = createDatabaseUpdating({ written: [] });
+    const { postgresCoachingSubscriptionsRepository, writeCoachingStanding } =
+      createSubscriptions(database.client);
+    const previous = subscriptionOf(waiting).programDelivered(DAY_ONE);
+
+    // act
+    const outcome = await postgresCoachingSubscriptionsRepository.save({
+      subscription: previous.flagPaymentProblem(PROBLEM_AT),
+      previous,
+    });
+
+    // assert
+    expect(outcome).toBe("stale");
+    expect(heldConditionOf(database)).toContain(
+      `"app"."coaching_subscriptions"."day_one" = $`,
+    );
+    expect(heldConditionOf(database)).toContain(
+      `"app"."coaching_subscriptions"."renewal_confirmed_at" is null`,
+    );
+    expect(writeCoachingStanding).not.toHaveBeenCalled();
+  });
+
+  it("reads back day 1 and the provider's confirmation", async () => {
+    // arrange
+    const database = createDatabaseReading(
+      rowOf({ dayOne: DAY_ONE, renewalConfirmedAt: CONFIRMED_AT }),
+    );
+    const { postgresCoachingSubscriptionsRepository } =
+      createSubscriptions(database);
+
+    // act
+    const subscription =
+      await postgresCoachingSubscriptionsRepository.findCurrentForClient(
+        "7c6c5a52-8f4f-4e5a-a2b7-5c3f6a9c1d22",
+      );
+
+    // assert
+    expect(subscription?.dayOne).toEqual(DAY_ONE);
+    expect(subscription?.renewalConfirmedAt).toEqual(CONFIRMED_AT);
+  });
+
+  it("reads a purchase back with neither", async () => {
+    // arrange
+    const database = createDatabaseReading(rowOf());
+    const { postgresCoachingSubscriptionsRepository } =
+      createSubscriptions(database);
+
+    // act
+    const subscription =
+      await postgresCoachingSubscriptionsRepository.findCurrentForClient(
+        "7c6c5a52-8f4f-4e5a-a2b7-5c3f6a9c1d22",
+      );
+
+    // assert
+    expect(subscription?.dayOne).toBeNull();
+    expect(subscription?.renewalConfirmedAt).toBeNull();
+  });
+});
+
+function heldConditionOf(database: { conditions: unknown[] }): string {
+  const [condition] = database.conditions;
+
+  return dialect.sqlToQuery(condition as SQL).sql;
+}
+
+function rowOf(
+  overrides: Partial<CoachingSubscriptionRow> = {},
+): CoachingSubscriptionRow {
+  return {
+    id: "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d",
+    clientId: "7c6c5a52-8f4f-4e5a-a2b7-5c3f6a9c1d22",
+    assessmentCallId: "0b3a7f6e-6c2c-4a1e-9f47-2d0c1f6f9a01",
+    bundleId: "3-months",
+    months: 3,
+    tier: "regular",
+    amountCents: 44700,
+    currency: "eur",
+    stripeCustomerId: "cus_1",
+    stripeSubscriptionId: "sub_1",
+    stripePaymentIntentId: null,
+    stripeCheckoutSessionId: "cs_1",
+    paidAt: PAID_AT,
+    paidThrough: PAID_THROUGH,
+    programStartsAt: PAID_AT,
+    startChoice: "immediate",
+    status: "not-started",
+    createdAt: PAID_AT,
+    cancelledAt: null,
+    accessEndsAt: null,
+    paymentProblemSince: null,
+    refundReason: null,
+    refundDueCents: null,
+    refundDueBy: null,
+    refundedCents: null,
+    refundedAt: null,
+    dayOne: null,
+    renewalConfirmedAt: null,
+    ...overrides,
+  };
+}
+
+function createDatabaseReading(row: CoachingSubscriptionRow): DatabaseClient {
+  const query = {
+    from: () => query,
+    where: () => query,
+    orderBy: () => query,
+    limit: () => Promise.resolve([row]),
+  };
+
+  return { select: () => query } as unknown as DatabaseClient;
+}
 
 function createSubscriptions(database: DatabaseClient) {
   const standingWrittenIn: unknown[] = [];

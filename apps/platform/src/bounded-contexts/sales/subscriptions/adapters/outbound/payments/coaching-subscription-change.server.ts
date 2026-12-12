@@ -69,12 +69,14 @@ function fromInvoiceOutcome(
     return { kind: "payment-problem", paymentSubscriptionId, occurredAt };
   }
 
-  return invoice.invoiceReason === "purchase"
-    ? null
-    : {
-        kind: "renewal-paid",
-        paymentSubscriptionId,
-        paidThrough: invoice.periodEndsAt,
-        occurredAt,
-      };
+  if (invoice.invoiceReason === "purchase" || invoice.amountPaidCents === 0) {
+    return null;
+  }
+
+  return {
+    kind: "renewal-paid",
+    paymentSubscriptionId,
+    paidThrough: invoice.periodEndsAt,
+    occurredAt,
+  };
 }

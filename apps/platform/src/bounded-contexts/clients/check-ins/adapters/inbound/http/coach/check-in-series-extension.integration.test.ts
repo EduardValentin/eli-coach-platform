@@ -110,7 +110,9 @@ describe("check-in series extension integration", () => {
     const response = await lifecycle.deliverEvent({
       id: "evt_checkin_series_renewed",
       type: "invoice.paid",
-      object: stripeInvoiceObject("subscription_cycle", RENEWED_THROUGH),
+      object: stripeInvoiceObject("subscription_cycle", {
+        periodEnd: RENEWED_THROUGH,
+      }),
     });
 
     // assert
@@ -155,7 +157,9 @@ describe("check-in series extension integration", () => {
     await lifecycle.deliverEvent({
       id: "evt_checkin_series_renewed",
       type: "invoice.paid",
-      object: stripeInvoiceObject("subscription_cycle", RENEWED_THROUGH),
+      object: stripeInvoiceObject("subscription_cycle", {
+        periodEnd: RENEWED_THROUGH,
+      }),
     });
 
     // assert
@@ -190,7 +194,9 @@ describe("check-in series extension integration", () => {
     await lifecycle.deliverEvent({
       id: "evt_checkin_series_renewed",
       type: "invoice.paid",
-      object: stripeInvoiceObject("subscription_cycle", RENEWED_THROUGH),
+      object: stripeInvoiceObject("subscription_cycle", {
+        periodEnd: RENEWED_THROUGH,
+      }),
     });
 
     // assert
@@ -209,7 +215,9 @@ describe("check-in series extension integration", () => {
     const renewal = {
       id: "evt_checkin_series_renewed",
       type: "invoice.paid",
-      object: stripeInvoiceObject("subscription_cycle", RENEWED_THROUGH),
+      object: stripeInvoiceObject("subscription_cycle", {
+        periodEnd: RENEWED_THROUGH,
+      }),
     };
     await lifecycle.deliverEvent(renewal);
 
@@ -231,7 +239,9 @@ describe("check-in series extension integration", () => {
     const response = await lifecycle.deliverEvent({
       id: "evt_checkin_series_renewed",
       type: "invoice.paid",
-      object: stripeInvoiceObject("subscription_cycle", RENEWED_THROUGH),
+      object: stripeInvoiceObject("subscription_cycle", {
+        periodEnd: RENEWED_THROUGH,
+      }),
     });
 
     // assert

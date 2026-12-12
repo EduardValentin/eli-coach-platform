@@ -96,7 +96,12 @@ type SeededClients = CheckoutParams & {
 
 type ParityUrls = { real: string; prototype: string };
 
-type ClientStanding = { state: ReviewState; start: StartChoice; paidAt: Date };
+type ClientStanding = {
+  state: ReviewState;
+  start: StartChoice;
+  paidAt: Date;
+  dayOne?: Date;
+};
 
 type DemoClientIdentity = { authSubjectId: string; email: string };
 
@@ -127,6 +132,24 @@ const DELETE_COACH_EXERCISE_USAGES = `
   )
 `;
 const DELETE_COACH_EXERCISES = `delete from app.exercises where ${OWNED_BY_COACH}`;
+const MIRROR_PROTOTYPE_CARD = `
+  insert into app.payment_cards (
+    stripe_customer_id, payment_method_id, brand, last_four,
+    expiry_month, expiry_year, updated_at
+  )
+  select subscriptions.stripe_customer_id, $2, 'visa', '4242', 12, 2034, now()
+  from app.coaching_subscriptions subscriptions
+  join app.clients clients on clients.id = subscriptions.client_id
+  where clients.email = $1
+`;
+const DELETE_CLIENT_CARDS = `
+  delete from app.payment_cards where stripe_customer_id in (
+    select subscriptions.stripe_customer_id
+    from app.coaching_subscriptions subscriptions
+    join app.clients clients on clients.id = subscriptions.client_id
+    where clients.auth_subject_id = $1
+  )
+`;
 const END_COACHING = `
   update app.coaching_subscriptions
   set status = 'ended', cancelled_at = now(), access_ends_at = now()
@@ -167,9 +190,30 @@ const AWAITING_STANDINGS = {
   "awaiting-waiting": { state: "in-review", start: "waiting" },
 } as const satisfies Record<string, { state: ReviewState; start: StartChoice }>;
 
+// Both paid on the 3-month bundle 100 days ago. The one who chose to wait has
+// nothing published, so her bundle length has passed; the other started
+// immediately and her day 1 was that day, with no renewal paid since, so her
+// paid-through has passed.
+const PAID_LONG_AGO_DAYS = 100;
+const PAID_LONG_AGO = {
+  "waiting-past-bundle": { delivered: false },
+  "active-past-paid-through": { delivered: true },
+} as const satisfies Record<string, { delivered: boolean }>;
+
+const PROTOTYPE_CARD_PAYMENT_METHOD = "pm_e2e_parity_prototype_card";
+const CLIENTS_WITH_CARD: readonly ParityClient[] = [
+  READING_CLIENT,
+  "waiting-past-bundle",
+  "active-past-paid-through",
+];
+
 type AwaitingClient = keyof typeof AWAITING_STANDINGS;
 
-type ParityClient = typeof READING_CLIENT | AwaitingClient;
+type PaidLongAgoClient = keyof typeof PAID_LONG_AGO;
+
+type SeededClient = AwaitingClient | PaidLongAgoClient;
+
+type ParityClient = typeof READING_CLIENT | SeededClient;
 
 const COACH_HOME = "/coach";
 const CLIENT_HOME = "/client";
@@ -190,16 +234,39 @@ function isAwaitingClient(value: string): value is AwaitingClient {
   return Object.hasOwn(AWAITING_STANDINGS, value);
 }
 
+function isPaidLongAgoClient(value: string): value is PaidLongAgoClient {
+  return Object.hasOwn(PAID_LONG_AGO, value);
+}
+
 function parityClientOf(value: string | undefined): ParityClient | null {
   if (!value) return null;
-  if (value === READING_CLIENT || isAwaitingClient(value)) return value;
+  if (
+    value === READING_CLIENT ||
+    isAwaitingClient(value) ||
+    isPaidLongAgoClient(value)
+  ) {
+    return value;
+  }
 
   throw new ParityFailure(
-    `${CLIENT_SESSION} is "${value}"; use ${[READING_CLIENT, ...Object.keys(AWAITING_STANDINGS)].join(", ")} or leave it unset.`,
+    `${CLIENT_SESSION} is "${value}"; use ${[READING_CLIENT, ...Object.keys(AWAITING_STANDINGS), ...Object.keys(PAID_LONG_AGO)].join(", ")} or leave it unset.`,
   );
 }
 
-function standingOf(client: AwaitingClient, now: Date): ClientStanding {
+function standingOf(client: SeededClient, now: Date): ClientStanding {
+  if (isPaidLongAgoClient(client)) {
+    const paidAt = daysBefore(now, PAID_LONG_AGO_DAYS);
+
+    const delivered = PAID_LONG_AGO[client].delivered;
+
+    return {
+      state: "awaiting-review",
+      start: delivered ? "immediate" : "waiting",
+      paidAt,
+      dayOne: delivered ? paidAt : undefined,
+    };
+  }
+
   const { state, start } = AWAITING_STANDINGS[client];
   const paidAt =
     start === "waiting"
@@ -269,6 +336,7 @@ async function tearDown(run: SetupRun, pool: pg.Pool): Promise<void> {
   );
 
   if (clientAuthSubjectId) {
+    await pool.query(DELETE_CLIENT_CARDS, [clientAuthSubjectId]);
     script.log(
       `Client account rows: removed ${await deleteAccount(pool, clientAuthSubjectId)}`,
     );
@@ -670,7 +738,7 @@ class ParityClients {
 
   async provisionDemoClient(
     { authSubjectId, email }: DemoClientIdentity,
-    { state, start, paidAt }: ClientStanding,
+    { state, start, paidAt, dayOne }: ClientStanding,
   ): Promise<string> {
     const client = await insertReviewedClientRecords(
       this.pool,
@@ -685,11 +753,19 @@ class ParityClients {
         },
         start,
         now: paidAt,
+        dayOne,
       },
       state,
     );
 
     return client.clientId;
+  }
+
+  async mirrorPrototypeCard(email: string): Promise<void> {
+    await this.pool.query(MIRROR_PROTOTYPE_CARD, [
+      email,
+      PROTOTYPE_CARD_PAYMENT_METHOD,
+    ]);
   }
 
   async endCoaching(clientId: string): Promise<void> {
@@ -931,14 +1007,18 @@ async function saveViewerSession(
   const email =
     viewer === READING_CLIENT
       ? readingEmail
-      : await provisionAwaitingClient(clients, viewer);
+      : await provisionSeededClient(clients, viewer);
+  if (CLIENTS_WITH_CARD.includes(viewer)) {
+    await clients.mirrorPrototypeCard(email);
+    script.log(`mirrored the prototype's card for the ${viewer} client`);
+  }
   await signInAsClient(run, { browser, baseURL, email });
   script.log(`signed in as the ${viewer} client`);
 }
 
-async function provisionAwaitingClient(
+async function provisionSeededClient(
   clients: ParityClients,
-  client: AwaitingClient,
+  client: SeededClient,
 ): Promise<string> {
   const identity = await clients.createSignInClientIdentity();
   await clients.provisionDemoClient(identity, standingOf(client, new Date()));

@@ -174,6 +174,7 @@ export function createPlatformContainer(options: {
     database: database.client,
     exerciseVideosConfig: environment,
     loggerPort: consoleLoggerAdapter,
+    paidPeriodFacade: sales.facades.paidPeriodFacade,
     productEmailPort,
     programWorkStartFacade: sales.facades.programWorkStartFacade,
     publicAppUrl: environment.PUBLIC_APP_URL,

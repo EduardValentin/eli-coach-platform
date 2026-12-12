@@ -105,6 +105,7 @@ const WAITING_REFUNDABLE: ClientSettings = {
     status: "not-started",
     cancelledAt: null,
     accessEndsAt: null,
+    renewsOn: null,
     paymentProblem: false,
   },
   cancellation: {
@@ -139,15 +140,53 @@ const CANCELLED: ClientSettings = {
   card: WAITING_REFUNDABLE.card,
 };
 
+const WAITING_PAST_PAID_THROUGH: ClientSettings = {
+  ...NO_REFUND,
+  cancellation: {
+    rule: "no-refund-ends-now",
+    withdrawalDeadline: "2026-10-12T09:00:00.000Z",
+    paidThrough: "2026-12-28T09:00:00.000Z",
+  },
+};
+
+const ACTIVE_PAST_PAID_THROUGH: ClientSettings = {
+  ...WAITING_PAST_PAID_THROUGH,
+  subscription: {
+    ...WAITING_PAST_PAID_THROUGH.subscription,
+    status: "active",
+    renewsOn: "2026-12-28T09:00:00.000Z",
+  },
+};
+
+const ACTIVE_PAID_THROUGH = "2027-02-02T10:15:30.250Z";
+
+const ACTIVE_NO_REFUND: ClientSettings = {
+  ...NO_REFUND,
+  subscription: {
+    ...NO_REFUND.subscription,
+    status: "active",
+    renewsOn: ACTIVE_PAID_THROUGH,
+  },
+  cancellation: {
+    rule: "no-refund",
+    withdrawalDeadline: "2026-10-12T09:00:00.000Z",
+    paidThrough: ACTIVE_PAID_THROUGH,
+  },
+};
+
 const FULL_REFUND_FACTS =
   "Until 12 October you can cancel for a full refund. Your access ends right away.";
 const NO_REFUND_FACTS =
   "You won't be charged again, there is no refund for the coaching already paid, and your access stays until 28 December.";
+const ENDS_RIGHT_AWAY_LINE =
+  "You won't be charged again, there is no refund for the coaching already paid, and your access ends right away.";
 const PAYMENT_PROBLEM_LINE =
   "Your last payment didn't go through. Update your card to keep your coaching going.";
 const CARD_DESCRIPTION = "Visa ending in 4242 Expires 12/34";
 const CANCEL_UNAVAILABLE =
   "Your coaching couldn't be cancelled just now. Nothing has changed, so please try again.";
+
+type OfferedCancellation = NonNullable<ClientSettings["cancellation"]>["rule"];
 
 type Loaded = { settings: ClientSettings; ended: boolean };
 
@@ -247,27 +286,6 @@ describe("the settings page", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("reads until when an active plan runs and that it renews then", async () => {
-    // arrange, act
-    await renderSettings({
-      settings: {
-        ...NO_REFUND,
-        subscription: {
-          ...NO_REFUND.subscription,
-          status: "active",
-          accessEndsAt: "2026-12-28T09:00:00.000Z",
-        },
-      },
-    });
-
-    // assert
-    expect(
-      screen.getByText(
-        "Active until 28 December · renews then unless you cancel first.",
-      ),
-    ).toBeVisible();
-  });
-
   it("drops the subscription section once her coaching has ended", async () => {
     // arrange, act
     await renderSettings({
@@ -282,6 +300,60 @@ describe("the settings page", () => {
     expect(
       screen.queryByRole("region", { name: "Subscription" }),
     ).not.toBeInTheDocument();
+  });
+});
+
+describe("her plan from day 1", () => {
+  it("reads Active until her renewal date and renews then unless she cancels first", async () => {
+    // arrange, act
+    await renderSettings({ settings: ACTIVE_NO_REFUND });
+
+    // assert
+    expect(
+      within(planRow()).getByText(
+        "Active until 2 February · renews then unless you cancel first.",
+      ),
+    ).toBeVisible();
+  });
+
+  it("names the same date in the cancellation facts of an Active client", async () => {
+    // arrange, act
+    await renderSettings({ settings: ACTIVE_NO_REFUND });
+
+    // assert
+    expect(
+      within(cancellationRow()).getByText(
+        "You won't be charged again, there is no refund for the coaching already paid, and your access stays until 2 February.",
+      ),
+    ).toBeVisible();
+  });
+
+  it("still reads Paid <day> · starts when your program is delivered. before day 1", async () => {
+    // arrange, act
+    await renderSettings({ settings: NO_REFUND });
+
+    // assert
+    expect(
+      within(planRow()).getByText(
+        "Paid 28 September · starts when your program is delivered.",
+      ),
+    ).toBeVisible();
+    expect(screen.queryByText(/^Active until/)).not.toBeInTheDocument();
+  });
+
+  it("still reads Active until her paid-through once it has passed, with the ends-right-away cancellation facts", async () => {
+    // arrange, act
+    await renderSettings({ settings: ACTIVE_PAST_PAID_THROUGH });
+
+    // assert
+    expect(
+      within(planRow()).getByText(
+        "Active until 28 December · renews then unless you cancel first.",
+      ),
+    ).toBeVisible();
+    expect(
+      within(cancellationRow()).getByText(ENDS_RIGHT_AWAY_LINE),
+    ).toBeVisible();
   });
 });
 
@@ -589,6 +661,137 @@ describe("cancelling once her withdrawal right is gone", () => {
   });
 });
 
+describe("a cancellation whose access end has passed", () => {
+  it("says her access ends right away once the bundle length has passed before her program", async () => {
+    // arrange
+    const user = await renderSettings({ settings: WAITING_PAST_PAID_THROUGH });
+
+    // act
+    const row = cancellationRow();
+
+    // assert
+    expect(within(row).getByText(ENDS_RIGHT_AWAY_LINE)).toBeVisible();
+    expect(
+      within(row).getByRole("button", { name: "Cancel" }),
+    ).toHaveAccessibleDescription(`Cancellation ${ENDS_RIGHT_AWAY_LINE}`);
+    await user.click(within(row).getByRole("button", { name: "Cancel" }));
+    const dialog = screen.getByRole("dialog", {
+      description: ENDS_RIGHT_AWAY_LINE,
+      name: "Cancel subscription",
+    });
+    expect(
+      within(dialog).getByRole("button", { name: "Cancel subscription" }),
+    ).toBeVisible();
+    expect(
+      within(dialog).getByRole("button", { name: "Keep my coaching" }),
+    ).toBeVisible();
+  });
+
+  it("ends her coaching at once and shows no access date", async () => {
+    // arrange
+    const requests = recordCancellations(cancelledWith("no-refund-ends-now"));
+    const loaded: Loaded = {
+      settings: WAITING_PAST_PAID_THROUGH,
+      ended: false,
+    };
+    const user = await renderSettings(loaded);
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    loaded.ended = true;
+
+    // act
+    await user.click(
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: "Cancel subscription",
+      }),
+    );
+
+    // assert
+    expect(
+      await screen.findByRole("heading", { name: "Ended page" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/access stays until/)).not.toBeInTheDocument();
+    expect(requests).toHaveLength(1);
+  });
+
+  it("says an Active client that her access ends right away once her paid-through has passed", async () => {
+    // arrange
+    const user = await renderSettings({ settings: ACTIVE_PAST_PAID_THROUGH });
+
+    // act
+    const row = cancellationRow();
+
+    // assert
+    expect(within(row).getByText(ENDS_RIGHT_AWAY_LINE)).toBeVisible();
+    expect(
+      within(row).getByRole("button", { name: "Cancel" }),
+    ).toHaveAccessibleDescription(`Cancellation ${ENDS_RIGHT_AWAY_LINE}`);
+    await user.click(within(row).getByRole("button", { name: "Cancel" }));
+    expect(
+      screen.getByRole("dialog", {
+        description: ENDS_RIGHT_AWAY_LINE,
+        name: "Cancel subscription",
+      }),
+    ).toBeVisible();
+  });
+
+  it("ends an Active client's coaching at once and shows no access date", async () => {
+    // arrange
+    const requests = recordCancellations(cancelledWith("no-refund-ends-now"));
+    const loaded: Loaded = { settings: ACTIVE_PAST_PAID_THROUGH, ended: false };
+    const user = await renderSettings(loaded);
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    loaded.ended = true;
+
+    // act
+    await user.click(
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: "Cancel subscription",
+      }),
+    );
+
+    // assert
+    expect(
+      await screen.findByRole("heading", { name: "Ended page" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/access stays until/)).not.toBeInTheDocument();
+    expect(requests).toHaveLength(1);
+  });
+
+  it.each([
+    ["a waiting client", NO_REFUND],
+    ["an Active client", ACTIVE_NO_REFUND],
+  ])(
+    "shows no dated toast when the answer says her coaching ended at once",
+    async (_client, settings) => {
+      // arrange
+      const requests = recordCancellations(cancelledWith("no-refund-ends-now"));
+      const user = await renderSettings({ settings });
+      await user.click(screen.getByRole("button", { name: "Cancel" }));
+      const dialog = screen.getByRole("dialog");
+
+      // act
+      await user.click(
+        within(dialog).getByRole("button", { name: "Cancel subscription" }),
+      );
+
+      // assert
+      await waitFor(() => {
+        expect(requests).toHaveLength(1);
+      });
+      expect(
+        await within(dialog).findByRole("button", {
+          name: "Cancel subscription",
+        }),
+      ).toBeEnabled();
+      expect(dialog).toBeInTheDocument();
+      expect(within(dialog).queryByRole("alert")).not.toBeInTheDocument();
+      expect(
+        screen.queryByText(/^Subscription cancelled\. Your access stays until/),
+      ).not.toBeInTheDocument();
+    },
+  );
+});
+
 describe("a cancellation the platform refuses", () => {
   it.each([
     [503, { error: "provider-unavailable" }, CANCEL_UNAVAILABLE],
@@ -869,16 +1072,43 @@ function readerIsIn(timeZone: string) {
   });
 }
 
-function cancelledWith(rule: "full-refund" | "no-refund") {
+const ANSWERED_ACCESS_ENDS: Record<OfferedCancellation, string> = {
+  "full-refund": "2026-10-03T09:00:00.000Z",
+  "no-refund": "2026-12-28T09:00:00.000Z",
+  "no-refund-ends-now": "2027-01-05T09:00:00.000Z",
+};
+
+function cancelledWith(rule: OfferedCancellation) {
   return HttpResponse.json({
     status: "cancelled",
     rule,
-    accessEndsAt:
-      rule === "no-refund"
-        ? "2026-12-28T09:00:00.000Z"
-        : "2026-10-03T09:00:00.000Z",
+    accessEndsAt: ANSWERED_ACCESS_ENDS[rule],
     refundDue: rule === "full-refund",
   });
+}
+
+function planRow(): HTMLElement {
+  const row = within(screen.getByRole("region", { name: "Subscription" }))
+    .getByText("3 months of coaching")
+    .closest("[data-parity='subscription-plan']");
+
+  if (!(row instanceof HTMLElement)) {
+    throw new Error("No plan row");
+  }
+
+  return row;
+}
+
+function cancellationRow(): HTMLElement {
+  const row = within(screen.getByRole("region", { name: "Subscription" }))
+    .getByText("Cancellation")
+    .closest("[data-parity='subscription-cancellation']");
+
+  if (!(row instanceof HTMLElement)) {
+    throw new Error("No cancellation row");
+  }
+
+  return row;
 }
 
 function recordCancellations(response: Response): string[] {

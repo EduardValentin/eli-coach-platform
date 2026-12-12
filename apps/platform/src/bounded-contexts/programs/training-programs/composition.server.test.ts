@@ -248,6 +248,10 @@ function createHandles() {
         .fn()
         .mockResolvedValue({ clientId: CLIENT_ID, workStartsAt: null }),
     },
+    paidPeriodFacade: {
+      startPaidPeriod: vi.fn().mockResolvedValue(undefined),
+      settleRenewal: vi.fn().mockResolvedValue(undefined),
+    },
     clockPort: { now: () => new Date("2026-11-20T09:00:00.000Z") },
     database: createDatabaseWithoutProgramsThatRefusesWrites(),
     loggerPort: { error: vi.fn(), warn: vi.fn(), info: vi.fn() },

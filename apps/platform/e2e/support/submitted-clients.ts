@@ -93,6 +93,7 @@ export type ClientStateSeed = {
   identity: PaidClientIdentity;
   start: StartChoice;
   now: Date;
+  dayOne?: Date;
   invitation?: Omit<InvitationSeed, "standing">;
 };
 

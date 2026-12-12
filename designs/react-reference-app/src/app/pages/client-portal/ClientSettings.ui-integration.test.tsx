@@ -18,6 +18,9 @@ import { UnitPreferencesProvider } from '../../context/UnitPreferencesContext';
 
 const SERVICE_TIMEOUT = 4000;
 
+const ENDS_RIGHT_AWAY_LINE =
+  "You won't be charged again, there is no refund for the coaching already paid, and your access ends right away.";
+
 const ENDED_REFUND_LINE =
   'Eli will refund you in the next few days; it reaches your card within 5–10 business days.';
 
@@ -415,6 +418,104 @@ describe('cancelling', () => {
         /^You won't be charged again, there is no refund for the coaching already paid/,
       ),
     ).toBeVisible();
+  });
+});
+
+describe('a cancellation whose access end has passed', () => {
+  const WAITING_PAST_BUNDLE = 'jstart=waiting&jpaid=100';
+  const ACTIVE_PAST_PAID_THROUGH =
+    'jstage=program-ready&jstart=waiting&jpaidthrough=passed';
+
+  it('says her access ends right away once the bundle length has passed before her program', async () => {
+    // arrange
+    const user = renderSettings(WAITING_PAST_BUNDLE);
+
+    // act
+    const row = cancellationRow();
+
+    // assert
+    expect(within(row).getByText(ENDS_RIGHT_AWAY_LINE)).toBeVisible();
+    expect(
+      within(row).getByRole('button', { name: 'Cancel' }),
+    ).toHaveAccessibleDescription(new RegExp(ENDS_RIGHT_AWAY_LINE));
+    await user.click(within(row).getByRole('button', { name: 'Cancel' }));
+    expect(
+      screen.getByRole('dialog', { name: 'Cancel subscription' }),
+    ).toHaveAccessibleDescription(ENDS_RIGHT_AWAY_LINE);
+    expect(
+      screen.getByRole('button', { name: 'Keep my coaching' }),
+    ).toBeVisible();
+  });
+
+  it('ends her coaching at once and shows no access date', async () => {
+    // arrange
+    const user = renderSettings(WAITING_PAST_BUNDLE);
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    // act
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'Cancel subscription',
+      }),
+    );
+
+    // assert
+    expect(
+      await screen.findByRole(
+        'heading',
+        { name: 'Your coaching has ended' },
+        { timeout: SERVICE_TIMEOUT },
+      ),
+    ).toBeVisible();
+    expect(screen.queryByText(/access stays until/)).not.toBeInTheDocument();
+    expect(screen.queryByText(ENDED_REFUND_LINE)).not.toBeInTheDocument();
+  });
+
+  it('says an Active client that her access ends right away once her paid-through has passed', async () => {
+    // arrange
+    const user = renderSettings(ACTIVE_PAST_PAID_THROUGH);
+
+    // act
+    const row = cancellationRow();
+
+    // assert
+    expect(
+      within(subscriptionSection()).getByText(
+        /^Active until \d{1,2} \w+ · renews then unless you cancel first\.$/,
+      ),
+    ).toBeVisible();
+    expect(within(row).getByText(ENDS_RIGHT_AWAY_LINE)).toBeVisible();
+    expect(
+      within(row).getByRole('button', { name: 'Cancel' }),
+    ).toHaveAccessibleDescription(new RegExp(ENDS_RIGHT_AWAY_LINE));
+    await user.click(within(row).getByRole('button', { name: 'Cancel' }));
+    expect(
+      screen.getByRole('dialog', { name: 'Cancel subscription' }),
+    ).toHaveAccessibleDescription(ENDS_RIGHT_AWAY_LINE);
+  });
+
+  it("ends an Active client's coaching at once and shows no access date", async () => {
+    // arrange
+    const user = renderSettings(ACTIVE_PAST_PAID_THROUGH);
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    // act
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'Cancel subscription',
+      }),
+    );
+
+    // assert
+    expect(
+      await screen.findByRole(
+        'heading',
+        { name: 'Your coaching has ended' },
+        { timeout: SERVICE_TIMEOUT },
+      ),
+    ).toBeVisible();
+    expect(screen.queryByText(/access stays until/)).not.toBeInTheDocument();
+    expect(screen.queryByText(ENDED_REFUND_LINE)).not.toBeInTheDocument();
   });
 });
 

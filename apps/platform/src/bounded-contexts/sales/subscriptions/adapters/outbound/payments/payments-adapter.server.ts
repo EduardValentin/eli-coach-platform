@@ -37,7 +37,7 @@ export class PaymentsAdapter {
       this.paymentCustomerCardsPort = { readDefaultCard: paymentsDisabled };
       this.paymentSubscriptionsPort = {
         holdRenewal: paymentsDisabled,
-        liftRenewalHold: paymentsDisabled,
+        startRenewals: paymentsDisabled,
         endNow: paymentsDisabled,
         endAt: paymentsDisabled,
         openPaymentMethodSession: paymentsDisabled,

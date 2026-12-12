@@ -34,6 +34,7 @@ export type PaymentInvoiceOutcome = {
   customerId: string;
   outcome: "paid" | "failed";
   invoiceReason: PaymentInvoiceReason;
+  amountPaidCents: number;
   periodEndsAt: Date;
   occurredAt: Date;
 };

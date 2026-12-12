@@ -130,6 +130,7 @@ import { PublicNav } from "./public-nav";
 import { resolveRunId, runEmailPrefix } from "./run-id";
 import { StripeBillingPortalPage } from "./stripe-billing-portal-page";
 import { createStripeTestClient } from "./stripe-environment";
+import { SubscriptionRecords } from "./subscription-records";
 import { SuiteDatabase } from "./suite-database";
 import { StripeCheckoutPage } from "./stripe-checkout";
 import {
@@ -282,6 +283,7 @@ type PlatformFixtures = {
   provisionCoach: () => Promise<void>;
   onboardingRecords: OnboardingRecords;
   paymentCardRecords: PaymentCardRecords;
+  subscriptionRecords: SubscriptionRecords;
   signIn: () => Promise<void>;
   signInAsCoach: () => Promise<void>;
   signInAsOtherClient: () => Promise<void>;
@@ -1239,6 +1241,10 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
 
   paymentCardRecords: async ({ databasePool }, use) => {
     await use(new PaymentCardRecords(databasePool));
+  },
+
+  subscriptionRecords: async ({ databasePool }, use) => {
+    await use(new SubscriptionRecords(databasePool));
   },
 
   signIn: async ({ publicNav, accountPortal, testEmail }, use) => {

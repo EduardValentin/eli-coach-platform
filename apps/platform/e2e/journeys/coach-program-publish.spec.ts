@@ -16,6 +16,9 @@ import {
   WARM_UP_LIBRARY,
   type Weekday,
 } from "../support/session-library";
+import { recordAnswersApproved } from "../support/submitted-clients";
+import { paidThrough } from "../support/subscribed-clients";
+import { readStripeSubscription } from "../support/stripe-subscriptions";
 import { setTallDesktopViewport } from "../support/viewport";
 
 const JOURNEY_TIMEOUT_MS = 300_000;
@@ -40,6 +43,14 @@ function mainLiftOf(session: string): string {
 
   return lift.mainLift;
 }
+
+const PLAN_TITLE = "3 months of coaching";
+const MILLISECONDS_PER_SECOND = 1_000;
+
+const dayMonthFormatter = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "long",
+});
 
 const WEEKS_IN_PLAN = 11;
 const LAST_DAY_OFFSET = WEEKS_IN_PLAN * DAYS_PER_WEEK - 1;
@@ -256,6 +267,116 @@ test(
 
     // assert
     await coachProgramPage.expectOpenFor(client.clientId);
+  },
+);
+
+test(
+  "the coach publishes version 1 and the client's paid coaching starts",
+  { tag: "@critical" },
+  async ({
+    clientSettings,
+    coachClient,
+    coachClients,
+    coachProgramPage,
+    databasePool,
+    exerciseRequests,
+    libraryPanel,
+    page,
+    programBuilder,
+    programSetup,
+    provisionCoach,
+    provisionSubscribedClient,
+    publicNav,
+    scenarioTag,
+    sessionCard,
+    signIn,
+    signInAsCoach,
+    subscriptionRecords,
+    wallClock,
+  }) => {
+    test.setTimeout(JOURNEY_TIMEOUT_MS);
+    // arrange
+    await provisionCoach();
+    const client = await provisionSubscribedClient({
+      start: "immediate",
+      daysSincePayment: 0,
+    });
+    await recordAnswersApproved(databasePool, client);
+    await page.goto("/store");
+    await signInAsCoach();
+    await exerciseRequests.createManyAccepted([
+      ...SESSION_LIBRARY,
+      ...WARM_UP_LIBRARY,
+    ]);
+    await coachClient.open(client.clientId);
+    await coachClient.buildProgram();
+    await programSetup.create();
+    await programBuilder.expectOpenFor(client.fullName, client.clientId);
+    await setTallDesktopViewport(page);
+    await programBuilder.openPublishDialog();
+    await programBuilder.followPublishRefusal(
+      SESSIONS_WITHOUT_EXERCISES,
+      FIRST_BLOCK,
+    );
+    await giveEverySessionOfFirstBlockAnExercise({
+      libraryPanel,
+      programBuilder,
+      sessionCard,
+    });
+    await programBuilder.openPublishDialog();
+    await programBuilder.followPublishRefusal(EMPTY_CARDIO_DAY, FIRST_BLOCK);
+    await turnCardioDaysIntoRestDays(programBuilder);
+    await programBuilder.openPublishDialog();
+    await programBuilder.expectNothingRefusingPublish("Publish anyway");
+
+    // act
+    await programBuilder.publish("Publish anyway");
+
+    // assert
+    await coachProgramPage.expectPublishedToast(1);
+
+    // act
+    await coachClient.open(client.clientId);
+
+    // assert
+    const today = wallClock.read();
+    await coachClient.expectSubscription({
+      "Start program": dayMonthFormatter.format(today),
+      "Renews on": dayMonthFormatter.format(paidThrough(today)),
+    });
+    await coachClient.expectStatus("Active");
+    const storedPaidThrough = await subscriptionRecords.paidThroughOf(
+      client.clientId,
+    );
+    const subscription = await readStripeSubscription(
+      client.subscription.subscriptionId,
+    );
+    expect(subscription.pause_collection).toBeNull();
+    expect(subscription.status).toBe("trialing");
+    expect(subscription.trial_end).toBe(
+      Math.floor(storedPaidThrough.getTime() / MILLISECONDS_PER_SECOND),
+    );
+
+    // act
+    await coachClients.open();
+    await coachClients.search(scenarioTag);
+    await coachClients.filterByStatus("Active");
+
+    // assert
+    await coachClients.expectRows([client.fullName]);
+    await coachClients.expectRow(client.fullName, "Active");
+
+    // act
+    await page.goto("/");
+    await publicNav.signOut();
+    await signIn();
+    await clientSettings.open();
+
+    // assert
+    await clientSettings.expectPlan(
+      PLAN_TITLE,
+      `Active until ${dayMonthFormatter.format(storedPaidThrough)} · renews then unless you cancel first.`,
+    );
   },
 );
 

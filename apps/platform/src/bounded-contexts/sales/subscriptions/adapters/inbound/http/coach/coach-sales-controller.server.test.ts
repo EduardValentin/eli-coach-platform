@@ -104,6 +104,8 @@ const SUBSCRIPTION: CoachingSubscriptionSnapshot = {
   accessEndsAt: null,
   paymentProblemSince: null,
   refund: null,
+  dayOne: null,
+  renewalConfirmedAt: null,
 };
 
 const COACH: SessionAccount = {
@@ -131,12 +133,44 @@ describe("CoachSalesController#loadClientSubscription", () => {
       reducedPrice: false,
       paidAt: "2026-09-26T10:00:00.000Z",
       workStartsOn: null,
+      dayOne: null,
       status: "not-started",
       endsOn: null,
       endedOn: null,
+      renewsOn: null,
       refund: null,
     });
     expect(readSubscriptionSummary).toHaveBeenCalledWith(CLIENT_ID);
+  });
+
+  it("reads the day her program was delivered and the day she renews once she is Active", async () => {
+    // arrange
+    const { coachSalesController } = subscriptionController(
+      summaryOf(
+        {
+          status: "active",
+          dayOne: new Date("2026-11-02T10:15:30.250Z"),
+          paidThrough: new Date("2027-02-02T10:15:30.250Z"),
+        },
+        {
+          status: "active",
+          renewsAt: new Date("2027-02-02T10:15:30.250Z"),
+        },
+      ),
+    );
+
+    // act
+    const subscription = await coachSalesController.loadClientSubscription(
+      coachArgs(),
+      CLIENT_ID,
+    );
+
+    // assert
+    expect(subscription).toMatchObject({
+      status: "active",
+      dayOne: "2026-11-02T10:15:30.250Z",
+      renewsOn: "2027-02-02T10:15:30.250Z",
+    });
   });
 
   it("reads when a cancelled subscription ends", async () => {
@@ -334,6 +368,7 @@ function summaryOf(
   readings: {
     status?: CoachingSubscriptionSnapshot["status"];
     workStartsOn?: Date | null;
+    renewsAt?: Date | null;
     refundOutstandingCents?: number | null;
   } = {},
 ) {
@@ -341,6 +376,7 @@ function summaryOf(
     subscription: { ...SUBSCRIPTION, ...subscription },
     status: "not-started",
     workStartsOn: null,
+    renewsAt: null,
     refundOutstandingCents: null,
     ...readings,
   };

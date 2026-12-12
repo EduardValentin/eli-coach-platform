@@ -39,6 +39,36 @@ describe("ProgramIncidentsAdapter", () => {
     );
   });
 
+  it("logs a paid coaching that could not be settled by client and the class and code of its cause only", () => {
+    // arrange
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => undefined);
+    const programIncidentsAdapter = new ProgramIncidentsAdapter(
+      new ConsoleLoggerAdapter(),
+    );
+    const cause = Object.assign(new Error("secret provider answer"), {
+      code: "ECONNRESET",
+    });
+
+    // act
+    programIncidentsAdapter.paidCoachingNotSettled({
+      clientId: "client-1",
+      error: cause,
+    });
+
+    // assert
+    expect(consoleError).toHaveBeenCalledWith(
+      "Her renewal could not be settled after the publication; the program stays published.",
+      {
+        clientId: "client-1",
+        errorCategory: "program_paid_coaching_settlement_failure",
+        errorClass: "Error",
+        errorCode: "ECONNRESET",
+      },
+    );
+  });
+
   it.each([
     ["programPublicationEmailFailed", "program_publication_email_failure"],
     ["programPublicationBellFailed", "program_publication_bell_failure"],

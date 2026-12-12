@@ -66,6 +66,7 @@ function invoiceObject(overrides: Record<string, unknown> = {}) {
     object: "invoice",
     customer: "cus_1",
     billing_reason: "subscription_cycle",
+    amount_paid: 44700,
     lines: {
       data: [{ period: { start: 1790960433, end: PERIOD_END_SECONDS } }],
     },
@@ -414,12 +415,44 @@ describe("PaymentEventReaderAdapter", () => {
             customerId: "cus_1",
             outcome,
             invoiceReason: "renewal",
+            amountPaidCents: 44700,
             periodEndsAt: PERIOD_END,
             occurredAt: OCCURRED_AT,
           },
         });
       },
     );
+
+    it("reads the amount a paid invoice charged, zero included", () => {
+      // arrange
+      const event = providerEvent(
+        "invoice.paid",
+        invoiceObject({
+          billing_reason: "subscription_update",
+          amount_paid: 0,
+        }),
+      );
+
+      // act
+      const verdict = read(event);
+
+      // assert
+      expect(verdict).toMatchObject({ change: { amountPaidCents: 0 } });
+    });
+
+    it("ignores an invoice without a paid amount", () => {
+      // arrange
+      const event = providerEvent(
+        "invoice.paid",
+        invoiceObject({ amount_paid: undefined }),
+      );
+
+      // act
+      const verdict = read(event);
+
+      // assert
+      expect(verdict).toEqual({ kind: "ignored" });
+    });
 
     it("reads the latest line period end as the period the invoice pays for", () => {
       // arrange

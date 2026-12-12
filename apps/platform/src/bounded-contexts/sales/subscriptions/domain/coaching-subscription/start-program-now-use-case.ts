@@ -2,13 +2,9 @@ import type { ClockPort } from "../clock-port";
 
 import type { CoachingPeriodHandlerPort } from "./coaching-period-handler-port";
 import { CoachingPeriodPropagation } from "./coaching-period-propagation";
-import type {
-  CoachingSubscription,
-  StartNowRefusal,
-} from "./coaching-subscription";
+import type { StartNowRefusal } from "./coaching-subscription";
 import type { CoachingSubscriptionIncidentsPort } from "./coaching-subscription-incidents-port";
 import type { CoachingSubscriptionsPort } from "./coaching-subscriptions-port";
-import type { PaymentSubscriptionsPort } from "./payment-subscriptions-port";
 import type { SignedInSubscriptions } from "./signed-in-subscriptions";
 
 type StartProgramNowResult =
@@ -20,7 +16,6 @@ type StartProgramNowUseCaseOptions = {
   clockPort: ClockPort;
   coachingPeriods: readonly CoachingPeriodHandlerPort[];
   coachingSubscriptionIncidentsPort: CoachingSubscriptionIncidentsPort;
-  paymentSubscriptionsPort: Pick<PaymentSubscriptionsPort, "liftRenewalHold">;
   signedInSubscriptions: Pick<SignedInSubscriptions, "currentFor">;
   coachingSubscriptionsPort: Pick<CoachingSubscriptionsPort, "save">;
 };
@@ -77,25 +72,7 @@ export class StartProgramNowUseCase {
       subscriptionId: current.id,
     });
     await this.coachingPeriod.propagateProgramStart(decision.subscription);
-    await this.liftRenewalHold(decision.subscription);
 
     return { status: "started" };
-  }
-
-  private async liftRenewalHold(
-    subscription: CoachingSubscription,
-  ): Promise<void> {
-    const { paymentSubscriptionId } = subscription;
-
-    try {
-      await this.options.paymentSubscriptionsPort.liftRenewalHold(
-        paymentSubscriptionId,
-      );
-    } catch (error) {
-      this.options.coachingSubscriptionIncidentsPort.renewalHoldLiftFailed({
-        paymentSubscriptionId,
-        error,
-      });
-    }
   }
 }

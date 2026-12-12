@@ -6,7 +6,7 @@ import {
   type JourneyStage,
 } from '../domain/journey';
 import { measurementDueLine } from '../domain/measurementSchedule';
-import { subDays } from 'date-fns';
+import { addMonths, subDays } from 'date-fns';
 import {
   cancellationRule,
   deriveStatus,
@@ -58,6 +58,7 @@ function journeyAt(
     paymentProblem: false,
     cardOnFile: 'visa',
     daysSincePayment: 'stage',
+    paidThroughStanding: 'ahead',
     now: NOW,
   });
 }
@@ -238,6 +239,7 @@ function subscriptionSeededWith(overrides: Partial<JourneySeed>) {
     paymentProblem: false,
     cardOnFile: 'visa',
     daysSincePayment: 'stage',
+    paidThroughStanding: 'ahead',
     now: NOW,
     ...overrides,
   });
@@ -288,6 +290,39 @@ describe('seeding the subscription', () => {
     expect(subscription.periodEndsAt).toEqual(
       new Date(2026, 10, 22, 12, 0, 0),
     );
+  });
+
+  it('keeps the end date she was told when a client cancelled before her program is delivered', () => {
+    // act
+    const subscription = subscriptionSeededWith({
+      stage: 'program-ready',
+      subscriptionStatus: 'cancelled',
+    });
+
+    // assert
+    expect(subscription.day1).toBeDefined();
+    expect(deriveStatus(subscription, NOW)).toBe('cancelled');
+    expect(subscription.periodEndsAt).toEqual(
+      addMonths(subscription.purchasedAt, 3),
+    );
+  });
+
+  it('seeds an Active client whose paid-through has passed with day 1 100 days back', () => {
+    // act
+    const subscription = subscriptionSeededWith({
+      stage: 'program-ready',
+      startPath: 'waiting',
+      paidThroughStanding: 'passed',
+    });
+
+    // assert
+    expect(subscription.status).toBe('active');
+    expect(subscription.day1).toEqual(subDays(NOW, 100));
+    expect(subscription.purchasedAt.getTime()).toBeLessThanOrEqual(
+      subscription.day1!.getTime(),
+    );
+    expect(subscription.periodEndsAt!.getTime()).toBeLessThan(NOW.getTime());
+    expect(cancellationRule(subscription, NOW)).toBe('no-refund-ends-now');
   });
 
   it('seeds an ended subscription with the refund still due', () => {
@@ -373,6 +408,7 @@ describe('seeding the day her program became ready', () => {
       paymentProblem: false,
       cardOnFile: 'visa',
       daysSincePayment: 'stage',
+      paidThroughStanding: 'ahead',
       now: NOW,
       ...overrides,
     });

@@ -20,10 +20,21 @@ const SUBSCRIPTION: ClientSubscription = {
   paidAt: "2026-09-30T22:30:00.000Z",
   reducedPrice: false,
   workStartsOn: null,
+  dayOne: null,
   status: "not-started",
   endsOn: null,
   endedOn: null,
+  renewsOn: null,
   refund: null,
+};
+
+const DAY_ONE = "2026-11-02T10:15:30.250Z";
+
+const ACTIVE: ClientSubscription = {
+  ...SUBSCRIPTION,
+  status: "active",
+  dayOne: DAY_ONE,
+  renewsOn: "2027-02-02T10:15:30.250Z",
 };
 
 const REFUND_DUE: NonNullable<ClientSubscription["refund"]> = {
@@ -131,6 +142,79 @@ describe("the subscription summary the coach reads", () => {
         "Renews on"
       ],
     ).toBe("Starts when their program is delivered");
+  });
+});
+
+describe("the subscription summary from day 1", () => {
+  it("reads Start program — and Renews on: Starts when her program is delivered before day 1", () => {
+    // arrange, act
+    render(<SubscriptionSummary gender="female" subscription={SUBSCRIPTION} />);
+
+    // assert
+    const shown = readings(
+      screen.getByRole("region", { name: "Subscription" }),
+    );
+    expect(shown["Start program"]).toBe("—");
+    expect(shown["Renews on"]).toBe("Starts when her program is delivered");
+  });
+
+  it("reads the day her program was delivered and the day she renews once she is Active", () => {
+    // arrange, act
+    render(<SubscriptionSummary gender="female" subscription={ACTIVE} />);
+
+    // assert
+    const shown = readings(
+      screen.getByRole("region", { name: "Subscription" }),
+    );
+    expect(shown["Start program"]).toBe("2 November");
+    expect(shown["Renews on"]).toBe("2 February");
+  });
+
+  it("keeps Ends on and still shows the day her program was delivered for a client who cancelled before day 1", () => {
+    // arrange
+    const cancelledBeforeDayOne: ClientSubscription = {
+      ...SUBSCRIPTION,
+      status: "cancelled",
+      dayOne: DAY_ONE,
+      endsOn: "2027-01-21T08:00:00.000Z",
+    };
+
+    // act
+    render(
+      <SubscriptionSummary
+        gender="female"
+        subscription={cancelledBeforeDayOne}
+      />,
+    );
+
+    // assert
+    const shown = readings(
+      screen.getByRole("region", { name: "Subscription" }),
+    );
+    expect(shown["Start program"]).toBe("2 November");
+    expect(shown["Ends on"]).toBe("21 January");
+    expect(shown).not.toHaveProperty("Renews on");
+  });
+
+  it("reads Ended on for a client whose coaching ended at once", () => {
+    // arrange
+    const endedAtOnce: ClientSubscription = {
+      ...ACTIVE,
+      status: "ended",
+      endedOn: "2027-02-03T10:15:30.250Z",
+      renewsOn: null,
+    };
+
+    // act
+    render(<SubscriptionSummary gender="female" subscription={endedAtOnce} />);
+
+    // assert
+    const shown = readings(
+      screen.getByRole("region", { name: "Subscription" }),
+    );
+    expect(shown["Ended on"]).toBe("3 February");
+    expect(shown["Start program"]).toBe("2 November");
+    expect(shown).not.toHaveProperty("Renews on");
   });
 });
 

@@ -74,27 +74,23 @@ export class CancelSubscriptionUseCase {
       return { status: "nothing_to_cancel" };
     }
 
-    try {
-      await this.instructProvider(current, decision.instruction);
-    } catch (error) {
-      this.options.coachingSubscriptionIncidentsPort.subscriptionCancellationFailed(
-        {
-          subscriptionId: current.id,
-          rule: decision.rule,
-          error,
-        },
-      );
+    const instructed = await this.instructProvider(current, decision);
 
+    if (instructed === "failed") {
       return { status: "provider_unavailable" };
     }
 
-    const recorded = await this.record(decision, {
+    const recorded = await this.recordCancellation(decision, {
       clientId: current.clientId,
       now,
       previous: current,
     });
 
-    if (!recorded) {
+    if (recorded === "provider-failed") {
+      return { status: "provider_unavailable" };
+    }
+
+    if (recorded === "nothing-to-cancel") {
       return { status: "nothing_to_cancel" };
     }
 
@@ -117,6 +113,25 @@ export class CancelSubscriptionUseCase {
 
   private async instructProvider(
     subscription: CoachingSubscription,
+    decision: RecordedCancellation,
+  ): Promise<"instructed" | "failed"> {
+    try {
+      await this.endPaymentSubscription(subscription, decision.instruction);
+      return "instructed";
+    } catch (error) {
+      this.options.coachingSubscriptionIncidentsPort.subscriptionCancellationFailed(
+        {
+          subscriptionId: subscription.id,
+          rule: decision.rule,
+          error,
+        },
+      );
+      return "failed";
+    }
+  }
+
+  private async endPaymentSubscription(
+    subscription: CoachingSubscription,
     instruction: ProviderInstruction,
   ): Promise<void> {
     if (instruction.kind === "end-now") {
@@ -132,19 +147,66 @@ export class CancelSubscriptionUseCase {
     });
   }
 
-  private async record(
+  private async recordCancellation(
     decision: RecordedCancellation,
     recording: CancellationRecording,
-  ): Promise<RecordedCancellation | null> {
-    const saved = await this.options.coachingSubscriptionsPort.save({
-      subscription: decision.subscription,
-      previous: recording.previous,
-    });
+  ): Promise<RecordedCancellation | "nothing-to-cancel" | "provider-failed"> {
+    const saved = await this.saveCancellation(
+      decision.subscription,
+      recording.previous,
+    );
 
     if (saved === "saved") {
       return decision;
     }
 
+    const reread = await this.redecideOnFreshSubscription(decision, recording);
+
+    if (!reread) {
+      return "nothing-to-cancel";
+    }
+
+    const reinstructed = await this.reinstructProviderIfChanged({
+      sent: decision.instruction,
+      redecided: reread.redecided,
+      fresh: reread.fresh,
+    });
+
+    if (reinstructed === "failed") {
+      return "provider-failed";
+    }
+
+    const savedAgain = await this.saveCancellation(
+      reread.redecided.subscription,
+      reread.fresh,
+    );
+
+    if (savedAgain === "stale") {
+      throw new Error(
+        `Coaching subscription ${reread.fresh.id} kept changing while it was being cancelled.`,
+      );
+    }
+
+    return reread.redecided;
+  }
+
+  private saveCancellation(
+    subscription: CoachingSubscription,
+    previous: CoachingSubscription,
+  ): Promise<"saved" | "stale"> {
+    return this.options.coachingSubscriptionsPort.save({
+      subscription,
+      previous,
+    });
+  }
+
+  private async redecideOnFreshSubscription(
+    decision: RecordedCancellation,
+    recording: CancellationRecording,
+  ): Promise<{
+    fresh: CoachingSubscription;
+    redecided: RecordedCancellation;
+  } | null> {
     const fresh =
       await this.options.coachingSubscriptionsPort.findCurrentForClient(
         recording.clientId,
@@ -159,22 +221,21 @@ export class CancelSubscriptionUseCase {
       cancelledAt: recording.now,
     });
 
-    if (!redecided) {
-      return null;
+    return redecided ? { fresh, redecided } : null;
+  }
+
+  private async reinstructProviderIfChanged(reinstruction: {
+    sent: ProviderInstruction;
+    redecided: RecordedCancellation;
+    fresh: CoachingSubscription;
+  }): Promise<"instructed" | "failed"> {
+    const { sent, redecided, fresh } = reinstruction;
+
+    if (sameInstruction(sent, redecided.instruction)) {
+      return "instructed";
     }
 
-    const savedAgain = await this.options.coachingSubscriptionsPort.save({
-      subscription: redecided.subscription,
-      previous: fresh,
-    });
-
-    if (savedAgain === "stale") {
-      throw new Error(
-        `Coaching subscription ${fresh.id} kept changing while it was being cancelled.`,
-      );
-    }
-
-    return redecided;
+    return this.instructProvider(fresh, redecided);
   }
 
   private async notifyCoach(subscription: CoachingSubscription): Promise<void> {
@@ -250,7 +311,10 @@ function redecide(
   const retried = reread.fresh.cancel(reread.cancelledAt);
 
   if (retried.outcome === "cancelled") {
-    return retried;
+    // The provider cannot undo an end it already made, so the saved end follows it.
+    return decision.rule === "no-refund-ends-now"
+      ? { ...decision, subscription: reread.fresh.end(reread.cancelledAt) }
+      : retried;
   }
 
   if (decision.rule !== "full-refund") {
@@ -262,4 +326,15 @@ function redecide(
   return recording.outcome === "recorded"
     ? { ...decision, subscription: recording.subscription }
     : null;
+}
+
+function sameInstruction(
+  sent: ProviderInstruction,
+  redecided: ProviderInstruction,
+): boolean {
+  if (sent.kind === "end-now" || redecided.kind === "end-now") {
+    return sent.kind === redecided.kind;
+  }
+
+  return sent.at.getTime() === redecided.at.getTime();
 }

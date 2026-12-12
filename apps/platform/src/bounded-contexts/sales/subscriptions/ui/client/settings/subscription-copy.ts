@@ -16,6 +16,7 @@ export const CANCEL_ACTION_LABELS: Readonly<
 > = {
   "full-refund": "Cancel and get a full refund",
   "no-refund": "Cancel subscription",
+  "no-refund-ends-now": "Cancel subscription",
 };
 
 export const CANCEL_ROW_ACTION_LABEL = "Cancel";
@@ -48,8 +49,8 @@ export function cancelledPlanLine(days: CancelledPlanDays): string {
   return `Paid ${days.paidDay} · cancelled ${days.cancelledDay} · access until ${days.accessEndDay}.`;
 }
 
-export function activePlanLine(accessEndDay: string): string {
-  return `Active until ${accessEndDay} · renews then unless you cancel first.`;
+export function activePlanLine(renewalDay: string): string {
+  return `Active until ${renewalDay} · renews then unless you cancel first.`;
 }
 
 export function fullRefundFacts(withdrawalDeadlineDay: string): string {
@@ -59,6 +60,9 @@ export function fullRefundFacts(withdrawalDeadlineDay: string): string {
 export function noRefundFacts(accessEndDay: string): string {
   return `You won't be charged again, there is no refund for the coaching already paid, and your access stays until ${accessEndDay}.`;
 }
+
+export const NO_REFUND_ENDS_NOW_FACTS =
+  "You won't be charged again, there is no refund for the coaching already paid, and your access ends right away.";
 
 export function cancelledToast(accessEndDay: string): string {
   return `Subscription cancelled. Your access stays until ${accessEndDay}.`;

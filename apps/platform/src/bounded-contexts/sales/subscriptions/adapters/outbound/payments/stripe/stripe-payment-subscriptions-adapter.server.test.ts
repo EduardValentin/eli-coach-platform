@@ -21,36 +21,42 @@ function createStubClient() {
 }
 
 describe("StripePaymentSubscriptionsAdapter", () => {
-  it("holds the renewal until an instant by pausing collection with every cycle invoice voided", async () => {
+  it("holds the renewal by pausing collection with every cycle invoice voided and no resume date", async () => {
     // arrange
     const client = createStubClient();
     const stripePaymentSubscriptionsAdapter =
       new StripePaymentSubscriptionsAdapter(client);
 
     // act
-    await stripePaymentSubscriptionsAdapter.holdRenewal({
-      paymentSubscriptionId: "sub_1",
-      until: new Date("2027-01-02T10:00:00.000Z"),
-    });
+    await stripePaymentSubscriptionsAdapter.holdRenewal("sub_1");
 
     // assert
+    expect(client.subscriptions.update).toHaveBeenCalledTimes(1);
     expect(client.subscriptions.update).toHaveBeenCalledWith("sub_1", {
-      pause_collection: { behavior: "void", resumes_at: 1798884000 },
+      pause_collection: { behavior: "void" },
     });
   });
 
-  it("lifts the renewal hold by clearing the paused collection", async () => {
+  it("starts renewals on an instant by clearing the pause and ending a trial then, without proration", async () => {
     // arrange
     const client = createStubClient();
     const stripePaymentSubscriptionsAdapter =
       new StripePaymentSubscriptionsAdapter(client);
 
     // act
-    await stripePaymentSubscriptionsAdapter.liftRenewalHold("sub_1");
+    await stripePaymentSubscriptionsAdapter.startRenewals({
+      paymentSubscriptionId: "sub_1",
+      firstRenewalAt: new Date("2027-02-10T09:15:42.987Z"),
+    });
 
     // assert
+    expect(client.subscriptions.update).toHaveBeenCalledTimes(1);
     expect(client.subscriptions.update).toHaveBeenCalledWith("sub_1", {
       pause_collection: "",
+      trial_end: Math.floor(
+        new Date("2027-02-10T09:15:42.987Z").getTime() / 1000,
+      ),
+      proration_behavior: "none",
     });
   });
 

@@ -4,18 +4,18 @@ import { describe, expect, it } from "vitest";
 import { InMemoryPaymentSubscriptionsAdapter } from "./in-memory-payment-subscriptions-adapter.server";
 
 describe("InMemoryPaymentSubscriptionsAdapter", () => {
-  it("accepts the hold, its lift and both kinds of end without a provider", async () => {
+  it("accepts the hold, the renewal start and both kinds of end without a provider", async () => {
     // arrange
     const paymentSubscriptionsPort: PaymentSubscriptionsPort =
       new InMemoryPaymentSubscriptionsAdapter();
 
     // act
     const calls = Promise.all([
-      paymentSubscriptionsPort.holdRenewal({
+      paymentSubscriptionsPort.holdRenewal("sub_memory_1"),
+      paymentSubscriptionsPort.startRenewals({
         paymentSubscriptionId: "sub_memory_1",
-        until: new Date("2026-11-01T10:00:00.000Z"),
+        firstRenewalAt: new Date("2026-11-01T10:00:00.000Z"),
       }),
-      paymentSubscriptionsPort.liftRenewalHold("sub_memory_1"),
       paymentSubscriptionsPort.endNow("sub_memory_1"),
       paymentSubscriptionsPort.endAt({
         paymentSubscriptionId: "sub_memory_1",

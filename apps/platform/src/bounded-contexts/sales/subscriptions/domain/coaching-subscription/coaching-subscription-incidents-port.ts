@@ -10,6 +10,12 @@ type SubscriptionEventOutcome =
 
 type PaymentCardEventOutcome = "recorded" | "duplicate" | "unknown-customer";
 
+export type RenewalStart = {
+  subscriptionId: string;
+  paymentSubscriptionId: string;
+  firstRenewalAt: Date;
+};
+
 export interface CoachingSubscriptionIncidentsPort {
   subscriptionCancelled(incident: {
     subscriptionId: string;
@@ -23,6 +29,14 @@ export interface CoachingSubscriptionIncidentsPort {
     error: unknown;
   }): void;
   programStartedNow(incident: { subscriptionId: string }): void;
+  paidPeriodStarted(incident: {
+    subscriptionId: string;
+    dayOne: Date;
+    paidThrough: Date;
+  }): void;
+  renewalStarted(incident: RenewalStart): void;
+  renewalStartFailed(incident: RenewalStart & { error: unknown }): void;
+  renewalConfirmationNotRecorded(incident: RenewalStart): void;
   subscriptionEventReconciled(incident: {
     eventId: string;
     eventKind: SubscriptionEventKind;
@@ -63,10 +77,6 @@ export interface CoachingSubscriptionIncidentsPort {
   coachingPeriodNotPropagated(incident: {
     subscriptionId: string;
     clientId: string;
-    error: unknown;
-  }): void;
-  renewalHoldLiftFailed(incident: {
-    paymentSubscriptionId: string;
     error: unknown;
   }): void;
 }

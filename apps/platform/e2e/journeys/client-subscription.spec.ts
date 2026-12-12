@@ -17,6 +17,9 @@ const JOURNEY_TIMEOUT_MS = 180_000;
 const WITHDRAWAL_DAYS = 14;
 const CANCEL_AT_TOLERANCE_MS = 60_000;
 const PLAN_TITLE = "3 months of coaching";
+const ENDS_NOW_FACTS =
+  "You won't be charged again, there is no refund for the coaching already paid, and your access ends right away.";
+const BUNDLE_PASSED_DAYS = 100;
 const FULL_REFUND_CONFIRMATION =
   "You'll get a full refund and your access ends right away.";
 const IMMEDIATE_START_BODY =
@@ -308,6 +311,70 @@ test(
     );
     expect(subscription.status).toBe("active");
     expect(subscription.cancel_at).not.toBeNull();
+  },
+);
+
+test(
+  "a client still waiting after her bundle length has passed cancels and her coaching ends at once",
+  { tag: "@completeness" },
+  async ({
+    clientEnded,
+    clientSettings,
+    coachClient,
+    page,
+    provisionCoach,
+    provisionSubscribedClient,
+    publicNav,
+    signIn,
+    signInAsCoach,
+    wallClock,
+  }) => {
+    test.setTimeout(JOURNEY_TIMEOUT_MS);
+
+    // arrange
+    await provisionCoach();
+    const client = await provisionSubscribedClient({
+      start: "waiting",
+      daysSincePayment: BUNDLE_PASSED_DAYS,
+    });
+    await page.goto("/store");
+    await signIn();
+
+    // act
+    await clientSettings.open();
+
+    // assert
+    await clientSettings.expectPlan(PLAN_TITLE, waitingPlanLine(client.paidAt));
+    await clientSettings.expectCancellationFacts(ENDS_NOW_FACTS);
+
+    // act
+    const cancellation = await clientSettings.cancel("Cancel subscription");
+
+    // assert
+    await cancellation.expectOpen(ENDS_NOW_FACTS);
+
+    // act
+    await cancellation.confirm();
+
+    // assert
+    await clientEnded.expectOpen();
+    await clientEnded.expectNoRefundLine();
+    const subscription = await readStripeSubscription(
+      client.subscription.subscriptionId,
+    );
+    expect(subscription.status).toBe("canceled");
+
+    // act
+    await page.goto("/");
+    await publicNav.signOut();
+    await signInAsCoach();
+    await coachClient.open(client.clientId);
+
+    // assert
+    await coachClient.expectSubscription({
+      "Ended on": dayOf(wallClock.read()),
+    });
+    await coachClient.expectNoNeedsRefundBadge(client.fullName);
   },
 );
 

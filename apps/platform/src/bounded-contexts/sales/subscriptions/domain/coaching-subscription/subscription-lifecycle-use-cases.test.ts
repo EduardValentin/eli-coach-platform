@@ -55,6 +55,8 @@ function snapshotOf(
     accessEndsAt: null,
     paymentProblemSince: null,
     refund: null,
+    dayOne: null,
+    renewalConfirmedAt: null,
     ...overrides,
   };
 }
@@ -91,7 +93,7 @@ function createCards(stored: PaymentCard | null) {
 function createPaymentSubscriptions() {
   return {
     holdRenewal: vi.fn().mockResolvedValue(undefined),
-    liftRenewalHold: vi.fn().mockResolvedValue(undefined),
+    startRenewals: vi.fn().mockResolvedValue(undefined),
     endNow: vi.fn().mockResolvedValue(undefined),
     endAt: vi.fn().mockResolvedValue(undefined),
     openPaymentMethodSession: vi
@@ -105,6 +107,10 @@ function createIncidents() {
     subscriptionCancelled: vi.fn(),
     subscriptionCancellationFailed: vi.fn(),
     programStartedNow: vi.fn(),
+    paidPeriodStarted: vi.fn(),
+    renewalStarted: vi.fn(),
+    renewalStartFailed: vi.fn(),
+    renewalConfirmationNotRecorded: vi.fn(),
     subscriptionEventReconciled: vi.fn(),
     refundSettled: vi.fn(),
     paymentMethodSessionOpened: vi.fn(),
@@ -116,7 +122,6 @@ function createIncidents() {
     paymentCardRefreshFailed: vi.fn(),
     coachingEndNotPropagated: vi.fn(),
     coachingPeriodNotPropagated: vi.fn(),
-    renewalHoldLiftFailed: vi.fn(),
   } satisfies CoachingSubscriptionIncidentsPort;
 }
 
@@ -780,6 +785,205 @@ describe("CancelSubscriptionUseCase", () => {
     expect(subscriptions.findCurrentForClient).not.toHaveBeenCalled();
     expect(paymentSubscriptions.endNow).not.toHaveBeenCalled();
   });
+
+  describe("a cancellation whose access end has passed or moved", () => {
+    const ONE_DAY = 24 * 60 * 60 * 1000;
+    const DAY_ONE = DAY_14;
+    const DELIVERED_PAID_THROUGH = new Date("2027-01-16T10:00:00.000Z");
+
+    it("ends the provider's subscription now for a cancellation whose access end has passed", async () => {
+      // arrange
+      const now = new Date(ACCESS_END.getTime() + ONE_DAY);
+      const subscriptions = createSubscriptions(subscriptionOf());
+      const paymentSubscriptions = createPaymentSubscriptions();
+      const cancelSubscriptionUseCase = cancelUseCase({
+        now,
+        subscriptions,
+        paymentSubscriptions,
+      });
+
+      // act
+      const result = await cancelSubscriptionUseCase.execute(AUTH_SUBJECT_ID);
+
+      // assert
+      expect(result).toEqual({
+        status: "cancelled",
+        rule: "no-refund-ends-now",
+        subscription: snapshotOf({
+          status: "ended",
+          cancelledAt: now,
+          accessEndsAt: now,
+        }),
+        refundDue: false,
+      });
+      expect(paymentSubscriptions.endNow).toHaveBeenCalledTimes(1);
+      expect(paymentSubscriptions.endNow).toHaveBeenCalledWith("sub_1");
+      expect(paymentSubscriptions.endAt).not.toHaveBeenCalled();
+    });
+
+    it("tells the provider the new end date when a publication moved her paid-through while she was cancelling", async () => {
+      // arrange
+      const current = subscriptionOf();
+      const delivered = current.programDelivered(DAY_ONE);
+      const subscriptions = createSubscriptions(current);
+      subscriptions.findCurrentForClient
+        .mockResolvedValueOnce(current)
+        .mockResolvedValueOnce(delivered);
+      subscriptions.save
+        .mockResolvedValueOnce("stale")
+        .mockResolvedValueOnce("saved");
+      const paymentSubscriptions = createPaymentSubscriptions();
+      const cancelSubscriptionUseCase = cancelUseCase({
+        now: DAY_14,
+        subscriptions,
+        paymentSubscriptions,
+      });
+
+      // act
+      const result = await cancelSubscriptionUseCase.execute(AUTH_SUBJECT_ID);
+
+      // assert
+      expect(result).toMatchObject({
+        status: "cancelled",
+        rule: "no-refund",
+        subscription: {
+          status: "cancelled",
+          accessEndsAt: DELIVERED_PAID_THROUGH,
+        },
+      });
+      expect(paymentSubscriptions.endAt).toHaveBeenCalledTimes(2);
+      expect(paymentSubscriptions.endAt).toHaveBeenNthCalledWith(1, {
+        paymentSubscriptionId: "sub_1",
+        at: ACCESS_END,
+      });
+      expect(paymentSubscriptions.endAt).toHaveBeenNthCalledWith(2, {
+        paymentSubscriptionId: "sub_1",
+        at: DELIVERED_PAID_THROUGH,
+      });
+      expect(subscriptions.save).toHaveBeenLastCalledWith({
+        subscription: CoachingSubscription.reconstitute(
+          snapshotOf({
+            status: "cancelled",
+            dayOne: DAY_ONE,
+            paidThrough: DELIVERED_PAID_THROUGH,
+            cancelledAt: DAY_14,
+            accessEndsAt: DELIVERED_PAID_THROUGH,
+          }),
+        ),
+        previous: delivered,
+      });
+    });
+
+    it("does not instruct the provider again when the re-decided end is the same", async () => {
+      // arrange
+      const current = subscriptionOf();
+      const flagged = subscriptionOf({ paymentProblemSince: DAY_13 });
+      const subscriptions = createSubscriptions(current);
+      subscriptions.findCurrentForClient
+        .mockResolvedValueOnce(current)
+        .mockResolvedValueOnce(flagged);
+      subscriptions.save
+        .mockResolvedValueOnce("stale")
+        .mockResolvedValueOnce("saved");
+      const paymentSubscriptions = createPaymentSubscriptions();
+      const cancelSubscriptionUseCase = cancelUseCase({
+        now: DAY_14,
+        subscriptions,
+        paymentSubscriptions,
+      });
+
+      // act
+      const result = await cancelSubscriptionUseCase.execute(AUTH_SUBJECT_ID);
+
+      // assert
+      expect(result).toMatchObject({ status: "cancelled", rule: "no-refund" });
+      expect(paymentSubscriptions.endAt).toHaveBeenCalledTimes(1);
+      expect(paymentSubscriptions.endNow).not.toHaveBeenCalled();
+    });
+
+    it("keeps her coaching ended at once when a publication moved her paid-through after the provider ended it", async () => {
+      // arrange
+      const now = new Date(ACCESS_END.getTime() + ONE_DAY);
+      const current = subscriptionOf();
+      const delivered = current.programDelivered(DAY_ONE);
+      const subscriptions = createSubscriptions(current);
+      subscriptions.findCurrentForClient
+        .mockResolvedValueOnce(current)
+        .mockResolvedValueOnce(delivered);
+      subscriptions.save
+        .mockResolvedValueOnce("stale")
+        .mockResolvedValueOnce("saved");
+      const paymentSubscriptions = createPaymentSubscriptions();
+      const cancelSubscriptionUseCase = cancelUseCase({
+        now,
+        subscriptions,
+        paymentSubscriptions,
+      });
+      const endedAtOnce = snapshotOf({
+        status: "ended",
+        dayOne: DAY_ONE,
+        paidThrough: DELIVERED_PAID_THROUGH,
+        cancelledAt: now,
+        accessEndsAt: now,
+      });
+
+      // act
+      const result = await cancelSubscriptionUseCase.execute(AUTH_SUBJECT_ID);
+
+      // assert
+      expect(result).toEqual({
+        status: "cancelled",
+        rule: "no-refund-ends-now",
+        subscription: endedAtOnce,
+        refundDue: false,
+      });
+      expect(paymentSubscriptions.endNow).toHaveBeenCalledTimes(1);
+      expect(paymentSubscriptions.endAt).not.toHaveBeenCalled();
+      expect(subscriptions.save).toHaveBeenLastCalledWith({
+        subscription: CoachingSubscription.reconstitute(endedAtOnce),
+        previous: delivered,
+      });
+    });
+
+    it("answers provider_unavailable and saves nothing when the second instruction fails", async () => {
+      // arrange
+      const failure = new Error("provider down");
+      const current = subscriptionOf();
+      const delivered = current.programDelivered(DAY_ONE);
+      const subscriptions = createSubscriptions(current);
+      subscriptions.findCurrentForClient
+        .mockResolvedValueOnce(current)
+        .mockResolvedValueOnce(delivered);
+      subscriptions.save.mockResolvedValueOnce("stale");
+      const paymentSubscriptions = createPaymentSubscriptions();
+      paymentSubscriptions.endAt
+        .mockResolvedValueOnce(undefined)
+        .mockRejectedValueOnce(failure);
+      const incidents = createIncidents();
+      const coachingEnd = createCoachingEnd();
+      const cancelSubscriptionUseCase = cancelUseCase({
+        now: DAY_14,
+        subscriptions,
+        paymentSubscriptions,
+        incidents,
+        coachingEnd,
+      });
+
+      // act
+      const result = await cancelSubscriptionUseCase.execute(AUTH_SUBJECT_ID);
+
+      // assert
+      expect(result).toEqual({ status: "provider_unavailable" });
+      expect(subscriptions.save).toHaveBeenCalledTimes(1);
+      expect(incidents.subscriptionCancellationFailed).toHaveBeenCalledWith({
+        subscriptionId: "subscription-1",
+        rule: "no-refund",
+        error: failure,
+      });
+      expect(incidents.subscriptionCancelled).not.toHaveBeenCalled();
+      expect(coachingEnd.coachingEnds).not.toHaveBeenCalled();
+    });
+  });
 });
 
 describe("StartProgramNowUseCase", () => {
@@ -789,14 +993,11 @@ describe("StartProgramNowUseCase", () => {
     incidents?: ReturnType<typeof createIncidents>;
     clientReach?: ReturnType<typeof createClientReach>;
     coachingPeriod?: ReturnType<typeof createCoachingPeriod>;
-    paymentSubscriptions?: ReturnType<typeof createPaymentSubscriptions>;
   }) {
     return new StartProgramNowUseCase({
       clockPort: clockAt(options.now),
       coachingPeriods: [options.coachingPeriod ?? createCoachingPeriod()],
       coachingSubscriptionIncidentsPort: options.incidents ?? createIncidents(),
-      paymentSubscriptionsPort:
-        options.paymentSubscriptions ?? createPaymentSubscriptions(),
       signedInSubscriptions: signedInOf(
         options.subscriptions,
         options.clientReach,
@@ -855,16 +1056,14 @@ describe("StartProgramNowUseCase", () => {
     expect(subscriptions.save).not.toHaveBeenCalled();
   });
 
-  it("tells check-ins her program started now, then lifts the renewal hold", async () => {
+  it("tells check-ins her program started now after saving it", async () => {
     // arrange
     const coachingPeriod = createCoachingPeriod();
-    const paymentSubscriptions = createPaymentSubscriptions();
     const subscriptions = createSubscriptions(subscriptionOf());
     const startProgramNowUseCase = startNowUseCase({
       now: DAY_13,
       subscriptions,
       coachingPeriod,
-      paymentSubscriptions,
     });
 
     // act
@@ -875,14 +1074,8 @@ describe("StartProgramNowUseCase", () => {
       clientId: CLIENT_ID,
       startsAt: DAY_13,
     });
-    expect(paymentSubscriptions.liftRenewalHold).toHaveBeenCalledWith("sub_1");
     expect(subscriptions.save.mock.invocationCallOrder[0]).toBeLessThan(
       coachingPeriod.programStarted.mock.invocationCallOrder[0] ?? 0,
-    );
-    expect(
-      coachingPeriod.programStarted.mock.invocationCallOrder[0],
-    ).toBeLessThan(
-      paymentSubscriptions.liftRenewalHold.mock.invocationCallOrder[0] ?? 0,
     );
   });
 
@@ -892,13 +1085,11 @@ describe("StartProgramNowUseCase", () => {
     const coachingPeriod = createCoachingPeriod();
     coachingPeriod.programStarted.mockRejectedValue(failure);
     const incidents = createIncidents();
-    const paymentSubscriptions = createPaymentSubscriptions();
     const startProgramNowUseCase = startNowUseCase({
       now: DAY_13,
       subscriptions: createSubscriptions(subscriptionOf()),
       coachingPeriod,
       incidents,
-      paymentSubscriptions,
     });
 
     // act
@@ -911,42 +1102,15 @@ describe("StartProgramNowUseCase", () => {
       clientId: CLIENT_ID,
       error: failure,
     });
-    expect(paymentSubscriptions.liftRenewalHold).toHaveBeenCalledWith("sub_1");
   });
 
-  it("keeps the start and reports it when the renewal hold cannot be lifted", async () => {
-    // arrange
-    const failure = new Error("provider unavailable");
-    const paymentSubscriptions = createPaymentSubscriptions();
-    paymentSubscriptions.liftRenewalHold.mockRejectedValue(failure);
-    const incidents = createIncidents();
-    const startProgramNowUseCase = startNowUseCase({
-      now: DAY_13,
-      subscriptions: createSubscriptions(subscriptionOf()),
-      incidents,
-      paymentSubscriptions,
-    });
-
-    // act
-    const result = await startProgramNowUseCase.execute(AUTH_SUBJECT_ID);
-
-    // assert
-    expect(result).toEqual({ status: "started" });
-    expect(incidents.renewalHoldLiftFailed).toHaveBeenCalledWith({
-      paymentSubscriptionId: "sub_1",
-      error: failure,
-    });
-  });
-
-  it("tells nobody and lifts nothing when the start is refused", async () => {
+  it("tells nobody when the start is refused", async () => {
     // arrange
     const coachingPeriod = createCoachingPeriod();
-    const paymentSubscriptions = createPaymentSubscriptions();
     const startProgramNowUseCase = startNowUseCase({
       now: DAY_14,
       subscriptions: createSubscriptions(subscriptionOf()),
       coachingPeriod,
-      paymentSubscriptions,
     });
 
     // act
@@ -954,7 +1118,6 @@ describe("StartProgramNowUseCase", () => {
 
     // assert
     expect(coachingPeriod.programStarted).not.toHaveBeenCalled();
-    expect(paymentSubscriptions.liftRenewalHold).not.toHaveBeenCalled();
   });
 
   it("finds nothing to start for a subject with no subscription", async () => {
@@ -1164,6 +1327,7 @@ describe("ReadClientSubscriptionUseCase", () => {
       cancellationRule: "full-refund",
       withdrawalDeadline: WITHDRAWAL_DEADLINE,
       paidThrough: ACCESS_END,
+      renewsAt: null,
       refundOnCancellationCents: 44700,
       startNowUntil: WITHDRAWAL_DEADLINE,
       paymentProblem: false,
@@ -1171,6 +1335,27 @@ describe("ReadClientSubscriptionUseCase", () => {
       card: null,
     });
     expect(subscriptions.findCurrentForClient).toHaveBeenCalledWith(CLIENT_ID);
+  });
+
+  it("reads her paid-through as the day she renews once she is Active", async () => {
+    // arrange
+    const readClientSubscriptionUseCase = new ReadClientSubscriptionUseCase({
+      paymentCardsPort: createCards(null),
+      clockPort: clockAt(DAY_14),
+      signedInSubscriptions: signedInOf(
+        createSubscriptions(subscriptionOf().programDelivered(DAY_13)),
+      ),
+    });
+
+    // act
+    const reading =
+      await readClientSubscriptionUseCase.execute(AUTH_SUBJECT_ID);
+
+    // assert
+    expect(reading).toMatchObject({
+      status: "active",
+      renewsAt: new Date("2027-01-15T10:00:00.000Z"),
+    });
   });
 
   it("reads the immediate path within the 14 days as a cancellation without a refund", async () => {
@@ -1325,6 +1510,17 @@ describe("ReadClientSubscriptionUseCase", () => {
 
 describe("ReconcileSubscriptionEventUseCase", () => {
   const OCCURRED_AT = new Date("2026-10-20T10:00:00.000Z");
+  const PAID_PERIOD_END_FROM_DAY_13 = new Date("2027-01-15T10:00:00.000Z");
+  const RECORDED = {
+    status: "recorded",
+    clientId: CLIENT_ID,
+    renewalConfirmationAwaited: false,
+  };
+  const LIFTED: SubscriptionEvent = {
+    kind: "end-lifted",
+    paymentSubscriptionId: "sub_1",
+    occurredAt: OCCURRED_AT,
+  };
 
   function reconcileUseCase(options: {
     subscriptions: ReturnType<typeof createSubscriptions>;
@@ -1413,6 +1609,22 @@ describe("ReconcileSubscriptionEventUseCase", () => {
       },
       subscriptionOf({ paidThrough: RENEWED_THROUGH }),
     ],
+    [
+      "a paid renewal after day 1",
+      subscriptionOf({ status: "active", dayOne: DAY_13 }),
+      {
+        kind: "renewal-paid",
+        paymentSubscriptionId: "sub_1",
+        paidThrough: RENEWED_THROUGH,
+        occurredAt: OCCURRED_AT,
+      },
+      subscriptionOf({
+        status: "active",
+        dayOne: DAY_13,
+        paidThrough: RENEWED_THROUGH,
+        renewalConfirmedAt: OCCURRED_AT,
+      }),
+    ],
   ])(
     "mirrors %s and records the event once with the change",
     async (_label, current, event, expected) => {
@@ -1431,7 +1643,7 @@ describe("ReconcileSubscriptionEventUseCase", () => {
       });
 
       // assert
-      expect(result).toEqual({ status: "recorded" });
+      expect(result).toEqual(RECORDED);
       expect(subscriptions.findByPaymentSubscriptionId).toHaveBeenCalledWith(
         "sub_1",
       );
@@ -1477,7 +1689,7 @@ describe("ReconcileSubscriptionEventUseCase", () => {
     });
 
     // assert
-    expect(result).toEqual({ status: "recorded" });
+    expect(result).toEqual(RECORDED);
     expect(subscriptions.findByPaymentIntentId).toHaveBeenCalledWith("pi_1");
     expect(subscriptions.findCurrentByPaymentCustomerId).not.toHaveBeenCalled();
     expect(subscriptions.saveForEvent).toHaveBeenCalledWith({
@@ -1643,7 +1855,7 @@ describe("ReconcileSubscriptionEventUseCase", () => {
     });
 
     // assert
-    expect(result).toEqual({ status: "recorded" });
+    expect(result).toEqual(RECORDED);
     expect(subscriptions.saveForEvent).toHaveBeenLastCalledWith({
       eventId: "evt_4",
       subscription: cancelled.flagPaymentProblem(OCCURRED_AT),
@@ -1807,7 +2019,7 @@ describe("ReconcileSubscriptionEventUseCase", () => {
     });
 
     // assert
-    expect(result).toEqual({ status: "recorded" });
+    expect(result).toEqual(RECORDED);
     expect(incidents.coachingPeriodNotPropagated).toHaveBeenCalledWith({
       subscriptionId: "subscription-1",
       clientId: CLIENT_ID,
@@ -1912,7 +2124,7 @@ describe("ReconcileSubscriptionEventUseCase", () => {
     });
 
     // assert
-    expect(result).toEqual({ status: "recorded" });
+    expect(result).toEqual(RECORDED);
     expect(incidents.coachingEndNotPropagated).toHaveBeenCalledWith({
       subscriptionId: "subscription-1",
       clientId: "client-1",
@@ -1991,6 +2203,242 @@ describe("ReconcileSubscriptionEventUseCase", () => {
         programStartsAt: WITHDRAWAL_DEADLINE,
         paidThrough: ACCESS_END,
       });
+    },
+  );
+
+  it("answers that the renewal start is awaited when a lifted cancellation leaves her Active without the provider's confirmation", async () => {
+    // arrange
+    const reconcileSubscriptionEventUseCase = reconcileUseCase({
+      subscriptions: createSubscriptions(
+        subscriptionOf({
+          status: "cancelled",
+          cancelledAt: DAY_14,
+          accessEndsAt: ACCESS_END,
+          dayOne: DAY_13,
+        }),
+      ),
+    });
+
+    // act
+    const result = await reconcileSubscriptionEventUseCase.execute({
+      eventId: "evt_1",
+      event: LIFTED,
+    });
+
+    // assert
+    expect(result).toEqual({
+      status: "recorded",
+      clientId: CLIENT_ID,
+      renewalConfirmationAwaited: true,
+    });
+  });
+
+  it.each<[string, CoachingSubscription, SubscriptionEvent]>([
+    [
+      "a lift that returns her to not started",
+      subscriptionOf({
+        status: "cancelled",
+        cancelledAt: DAY_14,
+        accessEndsAt: ACCESS_END,
+      }),
+      LIFTED,
+    ],
+    [
+      "a lift that returns her to an Active the provider already confirmed",
+      subscriptionOf({
+        status: "cancelled",
+        cancelledAt: DAY_14,
+        accessEndsAt: ACCESS_END,
+        dayOne: DAY_13,
+        paidThrough: PAID_PERIOD_END_FROM_DAY_13,
+        renewalConfirmedAt: DAY_13,
+      }),
+      LIFTED,
+    ],
+    [
+      "a payment problem while she already awaits the provider's confirmation",
+      subscriptionOf({
+        status: "active",
+        dayOne: DAY_13,
+        paidThrough: PAID_PERIOD_END_FROM_DAY_13,
+      }),
+      {
+        kind: "payment-problem",
+        paymentSubscriptionId: "sub_1",
+        occurredAt: OCCURRED_AT,
+      },
+    ],
+    [
+      "a paid renewal before day 1",
+      subscriptionOf(),
+      {
+        kind: "renewal-paid",
+        paymentSubscriptionId: "sub_1",
+        paidThrough: RENEWED_THROUGH,
+        occurredAt: OCCURRED_AT,
+      },
+    ],
+    [
+      "a scheduled end",
+      subscriptionOf({
+        status: "active",
+        dayOne: DAY_13,
+        paidThrough: PAID_PERIOD_END_FROM_DAY_13,
+        renewalConfirmedAt: DAY_13,
+      }),
+      {
+        kind: "end-scheduled",
+        paymentSubscriptionId: "sub_1",
+        endsAt: PAID_PERIOD_END_FROM_DAY_13,
+        occurredAt: OCCURRED_AT,
+      },
+    ],
+  ])(
+    "answers no awaited renewal start for %s",
+    async (_label, current, event) => {
+      // arrange
+      const reconcileSubscriptionEventUseCase = reconcileUseCase({
+        subscriptions: createSubscriptions(current),
+      });
+
+      // act
+      const result = await reconcileSubscriptionEventUseCase.execute({
+        eventId: "evt_1",
+        event,
+      });
+
+      // assert
+      expect(result).toEqual(RECORDED);
+    },
+  );
+
+  it("answers a redelivered lifted cancellation without her client id or an awaited renewal start", async () => {
+    // arrange
+    const subscriptions = createSubscriptions(
+      subscriptionOf({
+        status: "cancelled",
+        cancelledAt: DAY_14,
+        accessEndsAt: ACCESS_END,
+        dayOne: DAY_13,
+      }),
+    );
+    subscriptions.saveForEvent.mockResolvedValue("duplicate");
+    const reconcileSubscriptionEventUseCase = reconcileUseCase({
+      subscriptions,
+    });
+
+    // act
+    const result = await reconcileSubscriptionEventUseCase.execute({
+      eventId: "evt_1",
+      event: LIFTED,
+    });
+
+    // assert
+    expect(result).toEqual({ status: "duplicate" });
+  });
+
+  it("asks the provider nothing when it records a lifted cancellation", async () => {
+    // arrange
+    const paymentSubscriptions = createPaymentSubscriptions();
+    const subscriptions = createSubscriptions(
+      subscriptionOf({
+        status: "cancelled",
+        cancelledAt: DAY_14,
+        accessEndsAt: ACCESS_END,
+        dayOne: DAY_13,
+      }),
+    );
+    const ports = {
+      coachingEnds: [createCoachingEnd()],
+      coachingPeriods: [createCoachingPeriod()],
+      coachingSubscriptionIncidentsPort: createIncidents(),
+      coachingSubscriptionsPort: subscriptions,
+      paymentSubscriptionsPort: paymentSubscriptions,
+    };
+    const reconcileSubscriptionEventUseCase =
+      new ReconcileSubscriptionEventUseCase(ports);
+
+    // act
+    await reconcileSubscriptionEventUseCase.execute({
+      eventId: "evt_1",
+      event: LIFTED,
+    });
+
+    // assert
+    for (const operation of Object.values(paymentSubscriptions)) {
+      expect(operation).not.toHaveBeenCalled();
+    }
+  });
+
+  it("tells check-ins her paid-through date once a lifted cancellation starts her paid period", async () => {
+    // arrange
+    const coachingPeriod = createCoachingPeriod();
+    const reconcileSubscriptionEventUseCase = reconcileUseCase({
+      subscriptions: createSubscriptions(
+        subscriptionOf({
+          status: "cancelled",
+          cancelledAt: DAY_14,
+          accessEndsAt: ACCESS_END,
+          dayOne: DAY_13,
+        }),
+      ),
+      coachingPeriod,
+    });
+
+    // act
+    await reconcileSubscriptionEventUseCase.execute({
+      eventId: "evt_1",
+      event: LIFTED,
+    });
+
+    // assert
+    expect(coachingPeriod.paidThroughExtended).toHaveBeenCalledWith({
+      clientId: CLIENT_ID,
+      paidThrough: PAID_PERIOD_END_FROM_DAY_13,
+    });
+  });
+
+  it.each<[string, CoachingSubscription, SubscriptionEvent]>([
+    [
+      "a lift that leaves her paid-through as it was",
+      subscriptionOf({
+        status: "cancelled",
+        cancelledAt: DAY_14,
+        accessEndsAt: PAID_PERIOD_END_FROM_DAY_13,
+        dayOne: DAY_13,
+        paidThrough: PAID_PERIOD_END_FROM_DAY_13,
+        renewalConfirmedAt: DAY_13,
+      }),
+      LIFTED,
+    ],
+    [
+      "a paid renewal through the date she is already paid through",
+      subscriptionOf({ paidThrough: RENEWED_THROUGH }),
+      {
+        kind: "renewal-paid",
+        paymentSubscriptionId: "sub_1",
+        paidThrough: RENEWED_THROUGH,
+        occurredAt: OCCURRED_AT,
+      },
+    ],
+  ])(
+    "tells check-ins no paid-through date for %s",
+    async (_label, current, event) => {
+      // arrange
+      const coachingPeriod = createCoachingPeriod();
+      const reconcileSubscriptionEventUseCase = reconcileUseCase({
+        subscriptions: createSubscriptions(current),
+        coachingPeriod,
+      });
+
+      // act
+      await reconcileSubscriptionEventUseCase.execute({
+        eventId: "evt_1",
+        event,
+      });
+
+      // assert
+      expect(coachingPeriod.paidThroughExtended).not.toHaveBeenCalled();
     },
   );
 

@@ -55,6 +55,8 @@ type SimulatedRenewal = {
   periodEnd: Date;
 };
 
+type SimulatedPaidRenewal = SimulatedRenewal & { amountPaidCents: number };
+
 const STRIPE_WEBHOOKS_PATH = "/api/stripe/webhooks";
 const RECORDED_EVENTS_PAGE = 100;
 const EVENT_LOOKUP_ATTEMPTS = 30;
@@ -118,12 +120,13 @@ export async function deliverSimulatedRenewalPaid(
       subscription,
       reference: randomUUID(),
       periodEnd: delivery.periodEnd,
+      amountPaidCents: renewalAmountOf(subscription),
     }),
   );
 }
 
 export function simulatedRenewalPaidEvent(
-  renewal: SimulatedRenewal,
+  renewal: SimulatedPaidRenewal,
 ): StripeWebhookEvent {
   return {
     id: `evt_e2e_${renewal.reference}_paid`,
@@ -131,6 +134,7 @@ export function simulatedRenewalPaidEvent(
     data: {
       object: {
         ...renewalInvoiceOf(renewal),
+        amount_paid: renewal.amountPaidCents,
         status: "paid",
         attempt_count: 1,
       },
@@ -150,6 +154,7 @@ export function simulatedRenewalFailureEvents(
       data: {
         object: {
           ...renewalInvoiceOf(renewal),
+          amount_paid: 0,
           status: "open",
           attempt_count: 1,
         },
@@ -230,6 +235,14 @@ async function postSignedEvent(
     },
     method: "POST",
   });
+}
+
+function renewalAmountOf(subscription: Stripe.Subscription): number {
+  return subscription.items.data.reduce(
+    (total, item) =>
+      total + (item.price.unit_amount ?? 0) * (item.quantity ?? 1),
+    0,
+  );
 }
 
 function renewalInvoiceOf(renewal: SimulatedRenewal): Record<string, unknown> {

@@ -6,6 +6,8 @@ Every commit that lands on `main` and passes TEST gets its own PROD approval req
 
 `.github/workflows/ci.yml` runs `deploy_prod` after `deploy_test` succeeds. The job declares the `production` GitHub environment, so it waits for a required reviewer. Each main commit queues its own request; a newer commit does not cancel an older one, and an unapproved request goes red after 30 days.
 
+The Stripe Dashboard settings a release assumes, the trial reminder emails among them, are listed in [docs/SECRET_MANAGEMENT.md](SECRET_MANAGEMENT.md#payments-stripe) and are checked before approving PROD.
+
 The job reaches PROD only through the PROD-only Tailscale identity (the `tag:ci-prod-deploy` tag), with the pinned SSH host key. Nothing reaches PROD until every value below exists, so the stage fails closed on a missing one:
 
 | Name                             | Kind     | Use                                                    |

@@ -152,6 +152,10 @@ export const coachingSubscriptionsTable = appSchema.table(
     refundDueBy: timestamp("refund_due_by", { withTimezone: true }),
     refundedCents: integer("refunded_cents"),
     refundedAt: timestamp("refunded_at", { withTimezone: true }),
+    dayOne: timestamp("day_one", { withTimezone: true }),
+    renewalConfirmedAt: timestamp("renewal_confirmed_at", {
+      withTimezone: true,
+    }),
   },
   (table) => [
     uniqueIndex("coaching_subscriptions_one_open_per_client")
@@ -196,6 +200,10 @@ export const coachingSubscriptionsTable = appSchema.table(
     check(
       "coaching_subscriptions_ending_has_access_end",
       sql`${table.status} not in ('cancelled', 'ended') or ${table.accessEndsAt} is not null`,
+    ),
+    check(
+      "coaching_subscriptions_confirmation_has_day_one",
+      sql`${table.renewalConfirmedAt} is null or ${table.dayOne} is not null`,
     ),
   ],
 );

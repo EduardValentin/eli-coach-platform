@@ -81,7 +81,9 @@ export {
   type RefundDueNotice,
   type RefundNotificationsPort,
 } from "./refund-notifications-port";
+export { SettleRenewalUseCase } from "./settle-renewal-use-case";
 export { SignedInSubscriptions } from "./signed-in-subscriptions";
 export { StartCheckoutUseCase } from "./start-checkout-use-case";
+export { StartPaidPeriodUseCase } from "./start-paid-period-use-case";
 export { StartProgramNowUseCase } from "./start-program-now-use-case";
 export { type SubscriptionEvent } from "./subscription-event";

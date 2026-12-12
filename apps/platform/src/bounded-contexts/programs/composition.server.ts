@@ -20,6 +20,7 @@ import type { CheckInWeekdayFacade } from "~/bounded-contexts/clients/public/che
 import type { ClientCoachingFacade } from "~/bounded-contexts/clients/public/client-coaching-facade";
 import type { ClientLookupFacade } from "~/bounded-contexts/clients/public/client-lookup-facade";
 import type { CoachingEndedFacade } from "~/bounded-contexts/sales/public/coaching-ended-facade";
+import type { PaidPeriodFacade } from "~/bounded-contexts/sales/public/paid-period-facade";
 import type { ProductEmailPort } from "~/shared/email/index.server";
 import type { ProgramWorkStartFacade } from "~/bounded-contexts/sales/public/program-work-start-facade";
 
@@ -37,6 +38,7 @@ type ProgramsHandles = Omit<
   coachingEndedFacade: CoachingEndedFacade;
   contactEmail: string;
   exerciseVideosConfig: ExerciseVideosConfig;
+  paidPeriodFacade: PaidPeriodFacade;
   productEmailPort: ProductEmailPort;
   programWorkStartFacade: ProgramWorkStartFacade;
   publicAppUrl: string;

@@ -32,6 +32,7 @@ import {
   cancelledPlanLine,
   FULL_REFUND_CONFIRMATION,
   fullRefundFacts,
+  NO_REFUND_ENDS_NOW_FACTS,
   noRefundFacts,
   PAYMENT_METHOD_ROW_TITLE,
   planTitle,
@@ -65,7 +66,7 @@ const PAYMENT_METHOD_IDS = {
 } as const;
 
 function planLine(subscription: Subscription, dayOf: DayOf): string {
-  const { accessEndsAt, cancelledAt, paidAt, status } = subscription;
+  const { accessEndsAt, cancelledAt, paidAt, renewsOn, status } = subscription;
 
   if (status === "cancelled" && cancelledAt && accessEndsAt) {
     return cancelledPlanLine({
@@ -75,8 +76,8 @@ function planLine(subscription: Subscription, dayOf: DayOf): string {
     });
   }
 
-  if (status === "active" && accessEndsAt) {
-    return activePlanLine(dayOf(accessEndsAt));
+  if (status === "active" && renewsOn) {
+    return activePlanLine(dayOf(renewsOn));
   }
 
   return waitingPlanLine(dayOf(paidAt));
@@ -90,7 +91,10 @@ function cancellationWording(cancellation: Cancellation, dayOf: DayOf) {
     };
   }
 
-  const facts = noRefundFacts(dayOf(cancellation.paidThrough));
+  const facts =
+    cancellation.rule === "no-refund-ends-now"
+      ? NO_REFUND_ENDS_NOW_FACTS
+      : noRefundFacts(dayOf(cancellation.paidThrough));
 
   return { facts, confirmation: facts };
 }

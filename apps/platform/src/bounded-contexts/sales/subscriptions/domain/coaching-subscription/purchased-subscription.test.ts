@@ -134,36 +134,3 @@ describe("PurchasedSubscription.standing", () => {
     });
   });
 });
-
-describe("PurchasedSubscription.renewalHoldUntil", () => {
-  it("holds a waiting start's renewal until her program start", () => {
-    // arrange
-    const purchased = PurchasedSubscription.fromCompletedCheckout({
-      id: "subscription-1",
-      completion,
-    });
-
-    // act
-    const holdUntil = purchased.renewalHoldUntil();
-
-    // assert
-    expect(holdUntil).toEqual(new Date("2026-10-10T10:00:00.000Z"));
-  });
-
-  it("holds no renewal for an immediate start", () => {
-    // arrange
-    const purchased = PurchasedSubscription.fromCompletedCheckout({
-      id: "subscription-1",
-      completion: {
-        ...completion,
-        startChoice: "immediate",
-      },
-    });
-
-    // act
-    const holdUntil = purchased.renewalHoldUntil();
-
-    // assert
-    expect(holdUntil).toBeNull();
-  });
-});

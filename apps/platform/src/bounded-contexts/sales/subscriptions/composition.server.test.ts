@@ -123,6 +123,22 @@ describe("composeSubscriptionsFeature", () => {
       },
     );
   });
+
+  it("hands out a paid-period facade that reads her subscription before starting or settling anything", async () => {
+    // arrange
+    const { facades } = composeSubscriptionsFeature(createHandles({}));
+
+    // act
+    const starting = facades.paidPeriodFacade.startPaidPeriod({
+      clientId: "client-1",
+      dayOne: "2026-11-04T08:30:00.000Z",
+    });
+    const settling = facades.paidPeriodFacade.settleRenewal("client-1");
+
+    // assert
+    await expect(starting).rejects.toThrow("database down");
+    await expect(settling).rejects.toThrow("database down");
+  });
 });
 
 describe("composeSubscriptionsFeature buyer controllers", () => {

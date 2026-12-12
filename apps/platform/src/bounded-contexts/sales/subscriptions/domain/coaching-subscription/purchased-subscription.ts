@@ -107,10 +107,6 @@ export class PurchasedSubscription {
     });
   }
 
-  renewalHoldUntil(): Date | null {
-    return this.startChoice === "waiting" ? this.programStartsAt : null;
-  }
-
   toSnapshot(): PurchasedSubscriptionSnapshot {
     return {
       id: this.id,

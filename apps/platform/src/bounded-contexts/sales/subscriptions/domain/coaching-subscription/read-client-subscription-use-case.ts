@@ -16,6 +16,7 @@ type ClientSubscriptionReading = {
   cancellationRule: CancellationRule;
   withdrawalDeadline: Date;
   paidThrough: Date;
+  renewsAt: Date | null;
   refundOnCancellationCents: number;
   startNowUntil: Date | null;
   paymentProblem: boolean;
@@ -53,6 +54,7 @@ export class ReadClientSubscriptionUseCase {
       cancellationRule: subscription.cancellationRule(now),
       withdrawalDeadline: withdrawalDeadline(subscription.paidAt),
       paidThrough: subscription.paidThrough,
+      renewsAt: subscription.renewsAt(now),
       refundOnCancellationCents: subscription.refundOnCancellationAt(now),
       startNowUntil: subscription.startNowUntil(now),
       paymentProblem: subscription.hasPaymentProblem(),

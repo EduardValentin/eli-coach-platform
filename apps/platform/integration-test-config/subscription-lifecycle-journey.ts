@@ -30,6 +30,13 @@ export type SubscriptionPeriodRow = {
   programStartsAt: Date;
 };
 
+type PaidPeriodRow = {
+  status: string;
+  paidThrough: Date;
+  dayOne: Date | null;
+  renewalConfirmedAt: Date | null;
+};
+
 export type PaymentCardRow = {
   paymentMethodId: string;
   brand: string;
@@ -47,6 +54,13 @@ export type ProviderEvent = {
 
 const COACHING_PURPOSE = { purpose: "coaching-subscription" };
 const RENEWED_PERIOD_END = new Date("2027-04-21T08:00:00.000Z");
+const CHARGE_AMOUNT_CENTS = 42900;
+
+type StripeInvoiceOptions = {
+  periodEnd?: Date;
+  subscriptionId?: string;
+  amountPaidCents?: number;
+};
 
 export class SubscriptionLifecycleJourney {
   constructor(private readonly rig: PlatformRig) {}
@@ -117,6 +131,32 @@ export class SubscriptionLifecycleJourney {
     });
   }
 
+  async paidPeriod(
+    paymentSubscriptionId: string = STRIPE_SUBSCRIPTION_ID,
+  ): Promise<PaidPeriodRow> {
+    const [row, ...others] =
+      await this.rig.suite.postgres.queryRows<PaidPeriodRow>({
+        sql: `
+          select
+            status,
+            paid_through as "paidThrough",
+            day_one as "dayOne",
+            renewal_confirmed_at as "renewalConfirmedAt"
+          from app.coaching_subscriptions
+          where stripe_subscription_id = $1
+        `,
+        values: [paymentSubscriptionId],
+      });
+
+    if (!row || others.length > 0) {
+      throw new Error(
+        `Expected exactly one coaching subscription ${paymentSubscriptionId}.`,
+      );
+    }
+
+    return row;
+  }
+
   async paymentCardRows(
     paymentCustomerId: string = STRIPE_CUSTOMER_ID,
   ): Promise<PaymentCardRow[]> {
@@ -179,10 +219,14 @@ export function stripeSubscriptionObject(
 
 export function stripeInvoiceObject(
   billingReason: string,
-  periodEnd: Date = RENEWED_PERIOD_END,
-  subscriptionId: string = STRIPE_SUBSCRIPTION_ID,
+  {
+    periodEnd = RENEWED_PERIOD_END,
+    subscriptionId = STRIPE_SUBSCRIPTION_ID,
+    amountPaidCents = CHARGE_AMOUNT_CENTS,
+  }: StripeInvoiceOptions = {},
 ): Record<string, unknown> {
   return {
+    amount_paid: amountPaidCents,
     billing_reason: billingReason,
     customer: STRIPE_CUSTOMER_ID,
     id: "in_integration",
@@ -205,8 +249,6 @@ export function stripeInvoiceObject(
     },
   };
 }
-
-const CHARGE_AMOUNT_CENTS = 42900;
 
 export function stripeRefundedChargeObject(
   refundedCents: number,

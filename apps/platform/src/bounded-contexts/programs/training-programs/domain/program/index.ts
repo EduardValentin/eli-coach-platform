@@ -108,6 +108,7 @@ export {
   type TypedTargets,
   type WarmUpItem,
 } from "./program-content";
+export { type PaidCoachingPort } from "./paid-coaching-port";
 export { type ProgramIdsPort } from "./program-ids-port";
 export { type ProgramIncidentsPort } from "./program-incidents-port";
 export {
@@ -160,6 +161,7 @@ export {
   SaveProgramDraftUseCase,
   type SaveProgramDraftResult,
 } from "./save-program-draft-use-case";
+export { SettlePaidCoachingUseCase } from "./settle-paid-coaching-use-case";
 export {
   SessionEditing,
   type Placement,
