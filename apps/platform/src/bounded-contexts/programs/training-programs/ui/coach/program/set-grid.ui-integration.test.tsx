@@ -26,7 +26,12 @@ beforeEach(() => {
   stubBrowserApis();
 });
 
+const NARROW_SET_LINE = Object.assign(document.createElement("style"), {
+  textContent: '[class~="[--remove-hint:hover]"] { --remove-hint: hover; }',
+});
+
 afterEach(() => {
+  NARROW_SET_LINE.remove();
   cleanup();
   vi.unstubAllGlobals();
 });
@@ -939,6 +944,42 @@ describe("a week's sets", () => {
     expect(
       await screen.findByText("Week 7 back to suggested."),
     ).toBeInTheDocument();
+  });
+
+  it("names the Remove button on keyboard focus while the set line is wide", async () => {
+    // arrange
+    const { user } = renderWorkspace({
+      block: hypertrophyBlock(),
+      plan: BEFORE,
+    });
+    await openSquatWeeks(user, [7]);
+    field("Week 7 set 1 weight in kg").focus();
+
+    // act
+    await user.tab();
+
+    // assert
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("Remove set");
+  });
+
+  it("keeps the Remove hint for hover on a narrow set line, where it would cover the set", async () => {
+    // arrange
+    document.head.append(NARROW_SET_LINE);
+    const { user } = renderWorkspace({
+      block: hypertrophyBlock(),
+      plan: BEFORE,
+    });
+    await openSquatWeeks(user, [7]);
+    field("Week 7 set 1 weight in kg").focus();
+
+    // act
+    await user.tab();
+
+    // assert
+    expect(
+      screen.getByRole("button", { name: "Remove week 7 set 1" }),
+    ).toHaveFocus();
+    expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
   });
 
   it("keeps a week as it is when the coach cancels the reset", async () => {
