@@ -9306,5 +9306,21 @@
     {
       "click": "[data-week-toggle=\"1\"]"
     }
+  ],
+  "sets-reset-week-confirm": [
+    {
+      "use": "sets-value-typed"
+    },
+    {
+      "click": "role=button[name=\"Reset week 5\"]"
+    }
+  ],
+  "sets-remove-hint-hover": [
+    {
+      "use": "sets-week-open"
+    },
+    {
+      "hover": "role=button[name=\"Remove week 5 set 1\"]"
+    }
   ]
 }
