@@ -13,6 +13,7 @@ import {
   ClientOnboardingJourney,
   regularSubmission,
 } from "~integration-test-config/client-onboarding-journey";
+import { CheckInsJourney } from "~integration-test-config/check-ins-journey";
 import { ClientsJourney } from "~integration-test-config/clients-journey";
 import {
   ExerciseLibraryJourney,
@@ -40,14 +41,21 @@ import {
   type Purchase,
 } from "~integration-test-config/subscriptions-journey";
 import {
+  BACK_SQUAT,
+  clientSessionOf,
   coachClientPage,
   exerciseRow,
+  filledPlan,
   intervalsSegment,
   planBlock,
-  type DayEntry,
+  PREFILLED_BEGINNER_SETUP,
   programBuilderPage,
+  programPlan,
+  sessionOnTuesday,
   SIGNED_OUT,
   TrainingProgramsJourney,
+  type ClientAdmission,
+  type DayEntry,
   type DraftRow,
   type ProgramSetupRequest,
 } from "~integration-test-config/training-programs-journey";
@@ -55,7 +63,11 @@ import {
   resendFailsWithoutVerdict,
   resendRejects,
 } from "~integration-test-config/wire-mock/expectations/resend-emails";
-import { toUnixSeconds } from "~integration-test-config/wire-mock/expectations/stripe-api";
+import {
+  STRIPE_SUBSCRIPTION_ID,
+  stripeRefusesSubscriptionUpdates,
+  toUnixSeconds,
+} from "~integration-test-config/wire-mock/expectations/stripe-api";
 
 const suite = new ApiIntegrationTestSuite();
 const rig = new PlatformRig(suite);
@@ -65,17 +77,44 @@ const lifecycle = new SubscriptionLifecycleJourney(rig);
 const clients = new ClientsJourney(rig);
 const library = new ExerciseLibraryJourney(rig);
 const programs = new TrainingProgramsJourney(rig, onboarding);
+const checkIns = new CheckInsJourney(rig);
 const notifications = new NotificationsJourney(rig);
 
-const ANA_CLIENT: AccountSession = {
-  sessionId: "sess_publishing_client",
-  subjectId: "user_publishing_client",
-};
+const ANA_CLIENT: AccountSession = clientSessionOf(ANA);
 
 const WAITING_PURCHASE: Purchase = {
   ...FIRST_PURCHASE,
   startChoice: "waiting",
 };
+
+const ANAS_ADMISSION: ClientAdmission = {
+  visitor: ANA,
+  purchase: FIRST_PURCHASE,
+};
+
+const WAITING_ADMISSION: ClientAdmission = {
+  visitor: ANA,
+  purchase: WAITING_PURCHASE,
+};
+
+const PROGRAM_START_API = "/api/subscriptions/program-start";
+
+const SETTINGS_PAGE = "/client/settings";
+
+const DAY_ONE = new Date("2026-11-02T10:15:30.250Z");
+
+const PAID_THROUGH_FROM_DAY_ONE = new Date("2027-02-02T10:15:30.250Z");
+
+const THURSDAY_EVENINGS = { weekday: "thursday", hour: 17 } as const;
+
+const LAST_THURSDAY_BEFORE_PAID_THROUGH_FROM_DAY_ONE = new Date(
+  "2027-01-28T15:00:00.000Z",
+);
+
+const OPERATORS_UNCONFIRMED_RENEWALS = `select id, client_id, stripe_subscription_id, day_one, paid_through
+from app.coaching_subscriptions
+where status = 'active' and day_one is not null and renewal_confirmed_at is null
+order by day_one;`;
 
 const UNKNOWN_CLIENT_ID = "0b8d2f7e-2f55-4d3e-9d7c-7d7a3f1c2b10";
 
@@ -95,52 +134,13 @@ const ONE_HOUR = 3_600_000;
 
 const ONE_DAY = 24 * ONE_HOUR;
 
-const PREFILLED_BEGINNER_SETUP: ProgramSetupRequest = {
-  goal: "Lose fat",
-  level: "beginner",
-  trainingDays: 3,
-  sessionMinutes: 60,
-  language: "en",
-  dailySteps: 6000,
-  splitShape: "full-body",
-  equipment: ["Full gym", "Dumbbells"],
-};
-
-const BACK_SQUAT: ExerciseFields = {
-  name: "Back squat",
-  type: "resistance",
-  unit: "reps",
-  perSide: false,
-  primaryMuscles: ["Quadriceps", "Glutes"],
-  secondaryMuscles: ["Core"],
-  equipment: ["Barbell", "Squat rack"],
-  difficulty: "Intermediate",
-  pattern: "squat",
-  role: "main-compound",
-  tags: ["Strength"],
-  cues: "",
-};
-
-function sessionOnTuesday(id: string): Record<string, DayEntry> {
-  return { tue: { kind: "session", sessionId: `${id}-a` } };
-}
-
 function cardioOnSunday(id: string): Record<string, DayEntry> {
   return { sun: { kind: "cardio", cardioId: `${id}-walk` } };
 }
 
-function plan(...blocks: ReturnType<typeof planBlock>[]) {
-  return {
-    header: { title: "", focus: "", personalNote: "" },
-    plan: { blocks },
-    nutritionNotes: "",
-    lifestyleNotes: "",
-  };
-}
-
 /** One Foundation block whose Sunday cardio day holds a single intervals segment with one item for each given exercise. */
 function intervalsPlan(exerciseIds: string[]) {
-  return plan(
+  return programPlan(
     planBlock({
       id: "b1",
       type: "foundation",
@@ -151,28 +151,9 @@ function intervalsPlan(exerciseIds: string[]) {
   );
 }
 
-/** A filled Foundation block of three weeks, then a Hypertrophy block beginning in week 4 whose session is still empty. */
-function filledPlan(exerciseId: string) {
-  return plan(
-    planBlock({
-      id: "block-1",
-      type: "foundation",
-      weeks: 3,
-      days: sessionOnTuesday("block-1"),
-      rows: [exerciseRow("row-1", exerciseId, { slot: "A" })],
-    }),
-    planBlock({
-      id: "block-2",
-      type: "hypertrophy",
-      weeks: 4,
-      days: sessionOnTuesday("block-2"),
-    }),
-  );
-}
-
 /** A filled Foundation block, then a Strength block for a beginner with sessions on two days in a row: warnings, and nothing that refuses. */
 function filledPlanWithWarnings(exerciseId: string) {
-  return plan(
+  return programPlan(
     planBlock({
       id: "block-1",
       type: "foundation",
@@ -215,11 +196,11 @@ describe("publishing version 1 of a client's program, and discarding its draft",
 
   describe("what refuses a publish", () => {
     it.each([
-      ["a plan with no blocks", () => plan(), [{ code: "no-blocks" }]],
+      ["a plan with no blocks", () => programPlan(), [{ code: "no-blocks" }]],
       [
         "a Foundation block that is not the first block",
         () =>
-          plan(
+          programPlan(
             planBlock({ id: "b1", type: "hypertrophy", weeks: 4 }),
             planBlock({ id: "b2", type: "foundation", weeks: 3 }),
           ),
@@ -228,7 +209,7 @@ describe("publishing version 1 of a client's program, and discarding its draft",
       [
         "a plan that starts with a Deload",
         () =>
-          plan(
+          programPlan(
             planBlock({ id: "b1", type: "deload", weeks: 1 }),
             planBlock({ id: "b2", type: "hypertrophy", weeks: 4 }),
           ),
@@ -237,7 +218,7 @@ describe("publishing version 1 of a client's program, and discarding its draft",
       [
         "two Deloads in a row",
         () =>
-          plan(
+          programPlan(
             planBlock({ id: "b1", type: "hypertrophy", weeks: 4 }),
             planBlock({ id: "b2", type: "deload", weeks: 1 }),
             planBlock({ id: "b3", type: "deload", weeks: 1 }),
@@ -247,7 +228,7 @@ describe("publishing version 1 of a client's program, and discarding its draft",
       [
         "a session without an exercise in a block beginning in week 1",
         () =>
-          plan(
+          programPlan(
             planBlock({
               id: "b1",
               type: "foundation",
@@ -260,7 +241,7 @@ describe("publishing version 1 of a client's program, and discarding its draft",
       [
         "a cardio day without a segment",
         () =>
-          plan(
+          programPlan(
             planBlock({
               id: "b1",
               type: "foundation",
@@ -273,7 +254,7 @@ describe("publishing version 1 of a client's program, and discarding its draft",
       [
         "a cardio segment that names no exercise",
         () =>
-          plan(
+          programPlan(
             planBlock({
               id: "b1",
               type: "foundation",
@@ -305,7 +286,7 @@ describe("publishing version 1 of a client's program, and discarding its draft",
       [
         "every problem together",
         () =>
-          plan(
+          programPlan(
             planBlock({ id: "b1", type: "deload", weeks: 1 }),
             planBlock({
               id: "b2",
@@ -328,7 +309,7 @@ describe("publishing version 1 of a client's program, and discarding its draft",
         const clientId = await clientWithDraft(content());
 
         // act
-        const response = await publishStoredDraft(clientId);
+        const response = await programs.publishStoredDraft(clientId);
 
         // assert
         expect(response.status).toBe(409);
@@ -341,12 +322,13 @@ describe("publishing version 1 of a client's program, and discarding its draft",
 
     it("refuses the day before her start date, naming when publishing opens", async () => {
       // arrange
-      const clientId = await waitingClientWithFilledDraft();
+      const clientId =
+        await programs.clientWithPublishableDraft(WAITING_ADMISSION);
       const workStart = await herWorkStart();
       await rig.holdClock(new Date(workStart.getTime() - ONE_DAY));
 
       // act
-      const response = await publishStoredDraft(clientId);
+      const response = await programs.publishStoredDraft(clientId);
 
       // assert
       expect(response.status).toBe(409);
@@ -366,12 +348,13 @@ describe("publishing version 1 of a client's program, and discarding its draft",
 
     it("publishes on the day of her start date, before its hour", async () => {
       // arrange
-      const clientId = await waitingClientWithFilledDraft();
+      const clientId =
+        await programs.clientWithPublishableDraft(WAITING_ADMISSION);
       const workStart = await herWorkStart();
       await rig.holdClock(new Date(workStart.getTime() - 2 * ONE_HOUR));
 
       // act
-      const response = await publishStoredDraft(clientId);
+      const response = await programs.publishStoredDraft(clientId);
 
       // assert
       expect(response.status).toBe(200);
@@ -382,13 +365,17 @@ describe("publishing version 1 of a client's program, and discarding its draft",
 
     it("reads the day in the time zone the request names: still the day before in London, already her start day in Bucharest", async () => {
       // arrange
-      const clientId = await waitingClientWithFilledDraft();
+      const clientId =
+        await programs.clientWithPublishableDraft(WAITING_ADMISSION);
       const workStart = await herWorkStart();
       await rig.holdClock(new Date(startOfUtcDay(workStart) - ONE_HOUR));
 
       // act
-      const inLondon = await publishStoredDraft(clientId, LONDON);
-      const inBucharest = await publishStoredDraft(clientId, BUCHAREST);
+      const inLondon = await programs.publishStoredDraft(clientId, LONDON);
+      const inBucharest = await programs.publishStoredDraft(
+        clientId,
+        BUCHAREST,
+      );
 
       // assert
       expect(inLondon.status).toBe(409);
@@ -397,11 +384,12 @@ describe("publishing version 1 of a client's program, and discarding its draft",
 
     it("refuses once her coaching has ended", async () => {
       // arrange
-      const clientId = await clientWithFilledDraft();
+      const clientId =
+        await programs.clientWithPublishableDraft(ANAS_ADMISSION);
       await endHerCoaching();
 
       // act
-      const response = await publishStoredDraft(clientId);
+      const response = await programs.publishStoredDraft(clientId);
 
       // assert
       expect(response.status).toBe(409);
@@ -416,11 +404,12 @@ describe("publishing version 1 of a client's program, and discarding its draft",
 
     it("publishes for a cancelled client whose paid period still runs", async () => {
       // arrange
-      const clientId = await clientWithFilledDraft();
+      const clientId =
+        await programs.clientWithPublishableDraft(ANAS_ADMISSION);
       await scheduleHerCancellation();
 
       // act
-      const response = await publishStoredDraft(clientId);
+      const response = await programs.publishStoredDraft(clientId);
 
       // assert
       expect(response.status).toBe(200);
@@ -430,10 +419,11 @@ describe("publishing version 1 of a client's program, and discarding its draft",
   describe("a publish", () => {
     it("publishes a filled draft with nothing else wrong at the server's time, which becomes her day 1, and answers the program page to open", async () => {
       // arrange
-      const clientId = await clientWithFilledDraft();
+      const clientId =
+        await programs.clientWithPublishableDraft(ANAS_ADMISSION);
 
       // act
-      const response = await publishStoredDraft(clientId);
+      const response = await programs.publishStoredDraft(clientId);
 
       // assert
       expect(response.status).toBe(200);
@@ -457,7 +447,7 @@ describe("publishing version 1 of a client's program, and discarding its draft",
       const clientId = await clientWithDraft(filledPlanWithWarnings(squat.id));
 
       // act
-      const response = await publishStoredDraft(clientId);
+      const response = await programs.publishStoredDraft(clientId);
 
       // assert
       expect(response.status).toBe(200);
@@ -476,7 +466,7 @@ describe("publishing version 1 of a client's program, and discarding its draft",
       const clientId = await clientWithDraft(intervalsPlan([walk.id]));
 
       // act
-      const response = await publishStoredDraft(clientId);
+      const response = await programs.publishStoredDraft(clientId);
 
       // assert
       expect(response.status).toBe(200);
@@ -487,14 +477,15 @@ describe("publishing version 1 of a client's program, and discarding its draft",
 
     it("refuses any later save of the published version and keeps its content", async () => {
       // arrange
-      const clientId = await clientWithFilledDraft();
+      const clientId =
+        await programs.clientWithPublishableDraft(ANAS_ADMISSION);
       const draft = await storedDraftOf(clientId);
-      await expectStatus(publishStoredDraft(clientId), 200);
+      await expectStatus(programs.publishStoredDraft(clientId), 200);
       const published = await programs.versionRowsOf(clientId);
 
       // act
       const response = await programs.saveDraft(COACH_SESSION, clientId, {
-        content: plan(),
+        content: programPlan(),
         level: "beginner",
         language: "en",
         updatedAt: draft.updatedAt.toISOString(),
@@ -546,7 +537,8 @@ describe("publishing version 1 of a client's program, and discarding its draft",
 
     it("publishes once when asked twice in a row, keeping the first publish time and day 1", async () => {
       // arrange
-      const clientId = await clientWithFilledDraft();
+      const clientId =
+        await programs.clientWithPublishableDraft(ANAS_ADMISSION);
       const draft = await storedDraftOf(clientId);
       const request = {
         updatedAt: draft.updatedAt.toISOString(),
@@ -557,6 +549,9 @@ describe("publishing version 1 of a client's program, and discarding its draft",
         programs.publish(COACH_SESSION, clientId, request),
         200,
       );
+      const providerRequests =
+        await lifecycle.providerSubscriptionRequests("POST");
+      const paidPeriod = await lifecycle.paidPeriod();
       await holdClockAfter(firstPublishedAt);
 
       // act
@@ -573,14 +568,20 @@ describe("publishing version 1 of a client's program, and discarding its draft",
           dayOne: firstPublishedAt,
         },
       ]);
+      expect(providerRequests).toHaveLength(2);
+      expect(await lifecycle.providerSubscriptionRequests("POST")).toEqual(
+        providerRequests,
+      );
+      expect(await lifecycle.paidPeriod()).toEqual(paidPeriod);
     });
 
     it("emails her once and puts one item in her bell when version 1 is published", async () => {
       // arrange
-      const clientId = await clientWithFilledDraft();
+      const clientId =
+        await programs.clientWithPublishableDraft(ANAS_ADMISSION);
 
       // act
-      const response = await publishStoredDraft(clientId);
+      const response = await programs.publishStoredDraft(clientId);
 
       // assert
       expect(response.status).toBe(200);
@@ -597,21 +598,6 @@ describe("publishing version 1 of a client's program, and discarding its draft",
       ]);
     });
 
-    it("leaves her client status and subscription as they were", async () => {
-      // arrange
-      const clientId = await clientWithFilledDraft();
-      const standingBefore = await clients.standingOf(ANA.email);
-      const subscriptionBefore = await lifecycle.subscriptionRow();
-
-      // act
-      const response = await publishStoredDraft(clientId);
-
-      // assert
-      expect(response.status).toBe(200);
-      expect(await clients.standingOf(ANA.email)).toEqual(standingBefore);
-      expect(await lifecycle.subscriptionRow()).toEqual(subscriptionBefore);
-    });
-
     it("writes in English for a program in Romanian and says nothing of its content", async () => {
       // arrange
       const squat = await library.createAccepted(COACH_SESSION, BACK_SQUAT);
@@ -622,7 +608,7 @@ describe("publishing version 1 of a client's program, and discarding its draft",
       );
 
       // act
-      await publishStoredDraft(clientId);
+      await programs.publishStoredDraft(clientId);
 
       // assert
       const [email] = await readyEmails();
@@ -634,10 +620,11 @@ describe("publishing version 1 of a client's program, and discarding its draft",
 
     it("puts nothing in the coach's bell or in another client's", async () => {
       // arrange
-      const clientId = await clientWithFilledDraft();
+      const clientId =
+        await programs.clientWithPublishableDraft(ANAS_ADMISSION);
 
       // act
-      await publishStoredDraft(clientId);
+      await programs.publishStoredDraft(clientId);
 
       // assert
       expect(
@@ -650,9 +637,9 @@ describe("publishing version 1 of a client's program, and discarding its draft",
       [
         "a refused publish",
         async () => {
-          const clientId = await clientWithDraft(plan());
+          const clientId = await clientWithDraft(programPlan());
 
-          return publishStoredDraft(clientId);
+          return programs.publishStoredDraft(clientId);
         },
       ],
       [
@@ -693,7 +680,8 @@ describe("publishing version 1 of a client's program, and discarding its draft",
 
     it("tells her once when the coach submits the same publication twice", async () => {
       // arrange
-      const clientId = await clientWithFilledDraft();
+      const clientId =
+        await programs.clientWithPublishableDraft(ANAS_ADMISSION);
       const draft = await storedDraftOf(clientId);
       const request = {
         updatedAt: draft.updatedAt.toISOString(),
@@ -715,14 +703,15 @@ describe("publishing version 1 of a client's program, and discarding its draft",
 
     it("publishes and records the bell item when the email provider rejects the email", async () => {
       // arrange
-      const clientId = await clientWithFilledDraft();
+      const clientId =
+        await programs.clientWithPublishableDraft(ANAS_ADMISSION);
       const [program] = await programs.programRowsOf(clientId);
       await suite.wireMock.stub(
         resendRejects(`program-publication:${program.id}:1`),
       );
 
       // act
-      const response = await publishStoredDraft(clientId);
+      const response = await programs.publishStoredDraft(clientId);
 
       // assert
       expect(response.status).toBe(200);
@@ -734,14 +723,15 @@ describe("publishing version 1 of a client's program, and discarding its draft",
 
     it("publishes and records the bell item when the email provider gives no verdict", async () => {
       // arrange
-      const clientId = await clientWithFilledDraft();
+      const clientId =
+        await programs.clientWithPublishableDraft(ANAS_ADMISSION);
       const [program] = await programs.programRowsOf(clientId);
       await suite.wireMock.stub(
         resendFailsWithoutVerdict(`program-publication:${program.id}:1`),
       );
 
       // act
-      const response = await publishStoredDraft(clientId);
+      const response = await programs.publishStoredDraft(clientId);
 
       // assert
       expect(response.status).toBe(200);
@@ -753,7 +743,8 @@ describe("publishing version 1 of a client's program, and discarding its draft",
 
     it("answers a bad request for a time zone the runtime does not know and for a body it cannot read, publishing nothing", async () => {
       // arrange
-      const clientId = await clientWithFilledDraft();
+      const clientId =
+        await programs.clientWithPublishableDraft(ANAS_ADMISSION);
       const draft = await storedDraftOf(clientId);
 
       // act
@@ -771,6 +762,298 @@ describe("publishing version 1 of a client's program, and discarding its draft",
       expect(await programs.publicationRowsOf(clientId)).toEqual([
         { number: 1, status: "draft", publishedAt: null, dayOne: null },
       ]);
+    });
+  });
+
+  describe("her paid period", () => {
+    it("does not count her as Active before her version 1 is published", async () => {
+      // arrange
+      const clientId =
+        await programs.clientWithPublishableDraft(ANAS_ADMISSION);
+
+      // act
+      const page = await programs.openClientPage(COACH_SESSION, clientId);
+
+      // assert
+      expect(await lifecycle.paidPeriod()).toEqual(
+        expect.objectContaining({
+          status: "not-started",
+          dayOne: null,
+          renewalConfirmedAt: null,
+        }),
+      );
+      expect(await clients.standingOf(ANA.email)).toEqual(
+        expect.objectContaining({ coachingStatus: "not-started" }),
+      );
+      const texts = textNodesOf(await visibleDocument(page));
+      expect(texts).toContain("Approved");
+      expect(texts).not.toContain("Active");
+      expect(await activeClientsListNames()).not.toContain("Ana Popescu");
+    });
+
+    it("starts her paid period when version 1 is published and tells the provider once", async () => {
+      // arrange
+      const clientId =
+        await programs.clientWithPublishableDraft(ANAS_ADMISSION);
+      await rig.holdClock(DAY_ONE);
+
+      // act
+      const response = await programs.publishStoredDraft(clientId);
+
+      // assert
+      expect(response.status).toBe(200);
+      const paidPeriod = await lifecycle.paidPeriod();
+      expect(paidPeriod).toEqual({
+        status: "active",
+        dayOne: DAY_ONE,
+        paidThrough: PAID_THROUGH_FROM_DAY_ONE,
+        renewalConfirmedAt: expect.any(Date),
+      });
+      const [hold, renewalStart, ...others] =
+        await lifecycle.providerSubscriptionRequests("POST");
+      expect(others).toEqual([]);
+      expect(hold?.get("pause_collection[behavior]")).toBe("void");
+      expect(renewalStart?.get("pause_collection")).toBe("");
+      expect(renewalStart?.get("trial_end")).toBe(
+        String(toUnixSeconds(PAID_THROUGH_FROM_DAY_ONE)),
+      );
+      expect(renewalStart?.get("proration_behavior")).toBe("none");
+      expect(await lifecycle.providerSubscriptionRequests("DELETE")).toEqual(
+        [],
+      );
+    });
+
+    it("shows her as Active on her client page and under the clients list's Active filter", async () => {
+      // arrange
+      const clientId = await programs.publishedClient(ANAS_ADMISSION);
+
+      // act
+      const page = await programs.openClientPage(COACH_SESSION, clientId);
+      const activeNames = await activeClientsListNames();
+
+      // assert
+      expect(page.status).toBe(200);
+      const texts = textNodesOf(await visibleDocument(page));
+      expect(texts).toContain("Active");
+      expect(texts).not.toContain("Approved");
+      expect(activeNames).toContain("Ana Popescu");
+    });
+
+    it("reads Start program and Renews on on her client page after version 1 is published", async () => {
+      // arrange
+      const clientId =
+        await programs.clientWithPublishableDraft(ANAS_ADMISSION);
+      await rig.holdClock(DAY_ONE);
+      await expectStatus(programs.publishStoredDraft(clientId), 200);
+
+      // act
+      const page = await programs.openClientPage(COACH_SESSION, clientId);
+
+      // assert
+      expect(page.status).toBe(200);
+      const texts = textNodesOf(await visibleDocument(page));
+      expect(readingOf(texts, "Start program")).toBe("2 November");
+      expect(readingOf(texts, "Renews on")).toBe("2 February");
+    });
+
+    it("reads Active until that date on her settings and names it for a cancellation", async () => {
+      // arrange
+      const clientId =
+        await programs.clientWithPublishableDraft(ANAS_ADMISSION);
+      await rig.holdClock(DAY_ONE);
+      await expectStatus(programs.publishStoredDraft(clientId), 200);
+
+      // act
+      const settings = await rig.requestAs(ANA_CLIENT, SETTINGS_PAGE);
+
+      // assert
+      expect(settings.status).toBe(200);
+      const texts = textNodesOf(await visibleDocument(settings));
+      expect(texts).toContain(
+        "Active until 2 February · renews then unless you cancel first.",
+      );
+      expect(texts).toContain(
+        "You won&#x27;t be charged again, there is no refund for the coaching already paid, and your access stays until 2 February.",
+      );
+    });
+
+    it("reads Start program with the publication day and keeps Ends on for a client who cancelled before it", async () => {
+      // arrange
+      const clientId =
+        await programs.clientWithPublishableDraft(ANAS_ADMISSION);
+      await scheduleHerCancellation();
+      await rig.holdClock(DAY_ONE);
+      await expectStatus(programs.publishStoredDraft(clientId), 200);
+
+      // act
+      const page = await programs.openClientPage(COACH_SESSION, clientId);
+
+      // assert
+      expect(page.status).toBe(200);
+      const texts = textNodesOf(await visibleDocument(page));
+      expect(readingOf(texts, "Start program")).toBe("2 November");
+      expect(readingOf(texts, "Ends on")).toBe("21 January");
+      expect(texts).not.toContain("Renews on");
+    });
+
+    it("publishes for a waiting client once she has asked to start now", async () => {
+      // arrange
+      const clientId =
+        await programs.clientWithPublishableDraft(WAITING_ADMISSION);
+      await expectStatus(
+        rig.requestAs(ANA_CLIENT, PROGRAM_START_API, { method: "POST" }),
+        200,
+      );
+
+      // act
+      const response = await programs.publishStoredDraft(clientId);
+
+      // assert
+      expect(response.status).toBe(200);
+      expect(await lifecycle.paidPeriod()).toEqual(
+        expect.objectContaining({ status: "active", dayOne: rig.now() }),
+      );
+    });
+
+    it("publishes and starts her paid period when the provider refuses, and lists her as not confirmed", async () => {
+      // arrange
+      const clientId =
+        await programs.clientWithPublishableDraft(ANAS_ADMISSION);
+      await suite.wireMock.stub(stripeRefusesSubscriptionUpdates());
+
+      // act
+      const response = await programs.publishStoredDraft(clientId);
+
+      // assert
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({
+        status: "published",
+        redirectTo: `${coachClientPage(clientId)}/program`,
+      });
+      expect(await lifecycle.paidPeriod()).toEqual(
+        expect.objectContaining({
+          status: "active",
+          dayOne: rig.now(),
+          renewalConfirmedAt: null,
+        }),
+      );
+      expect(await operatorsUnconfirmedRenewals()).toEqual([
+        expect.objectContaining({
+          client_id: clientId,
+          stripe_subscription_id: STRIPE_SUBSCRIPTION_ID,
+          day_one: rig.now(),
+        }),
+      ]);
+    });
+
+    it("lists nobody after a publication the provider confirmed", async () => {
+      // arrange
+      await programs.publishedClient(ANAS_ADMISSION);
+
+      // act
+      const listed = await operatorsUnconfirmedRenewals();
+
+      // assert
+      expect(listed).toEqual([]);
+    });
+
+    it("records day 1 and keeps the end date of a client who cancelled before her program was published", async () => {
+      // arrange
+      const clientId =
+        await programs.clientWithPublishableDraft(ANAS_ADMISSION);
+      await scheduleHerCancellation();
+      const cancelled = await lifecycle.subscriptionRow();
+      const periodBefore = await lifecycle.paidPeriod();
+
+      // act
+      const response = await programs.publishStoredDraft(clientId);
+
+      // assert
+      expect(response.status).toBe(200);
+      expect(await lifecycle.paidPeriod()).toEqual({
+        status: "cancelled",
+        dayOne: rig.now(),
+        paidThrough: periodBefore.paidThrough,
+        renewalConfirmedAt: null,
+      });
+      expect(await lifecycle.subscriptionRow()).toEqual(
+        expect.objectContaining({ accessEndsAt: cancelled.accessEndsAt }),
+      );
+      const providerRequests =
+        await lifecycle.providerSubscriptionRequests("POST");
+      expect(
+        providerRequests.map((request) => request.has("trial_end")),
+      ).not.toContain(true);
+      expect(await clients.standingOf(ANA.email)).toEqual(
+        expect.objectContaining({ coachingStatus: "cancelled" }),
+      );
+    });
+
+    it("keeps her weekly check-in series' first week and adds the weeks up to her new paid-through", async () => {
+      // arrange
+      const clientId =
+        await programs.clientWithPublishableDraft(ANAS_ADMISSION);
+      const seriesId = await checkIns.seriesSetUp({
+        clientId,
+        ...THURSDAY_EVENINGS,
+      });
+      const weeksBefore = await checkIns.seriesWeekRowsOf(seriesId);
+      await rig.holdClock(DAY_ONE);
+
+      // act
+      const response = await programs.publishStoredDraft(clientId);
+
+      // assert
+      expect(response.status).toBe(200);
+      const weeks = await checkIns.seriesWeekRowsOf(seriesId);
+      expect(weeks.at(0)).toEqual(weeksBefore.at(0));
+      expect(weeks).toHaveLength(weeksBefore.length + 2);
+      expect(weeks.at(-1)?.startsAt).toEqual(
+        LAST_THURSDAY_BEFORE_PAID_THROUGH_FROM_DAY_ONE,
+      );
+      expect(await checkIns.seriesRowsOf(clientId)).toEqual([
+        expect.objectContaining({ coversUntil: PAID_THROUGH_FROM_DAY_ONE }),
+      ]);
+    });
+
+    it("gives a client without a weekly check-in series none", async () => {
+      // arrange
+      const clientId =
+        await programs.clientWithPublishableDraft(ANAS_ADMISSION);
+      await rig.holdClock(DAY_ONE);
+
+      // act
+      const response = await programs.publishStoredDraft(clientId);
+
+      // assert
+      expect(response.status).toBe(200);
+      expect(await checkIns.seriesRowsOf(clientId)).toEqual([]);
+      expect(await checkIns.checkInRowsOf(clientId)).toEqual([]);
+    });
+
+    it("leaves her not started and tells the provider nothing when the publish is refused", async () => {
+      // arrange
+      const clientId =
+        await programs.clientWithPublishableDraft(ANAS_ADMISSION);
+      await programs.saveOverStoredDraft(clientId, programPlan());
+      const providerRequests =
+        await lifecycle.providerSubscriptionRequests("POST");
+
+      // act
+      const response = await programs.publishStoredDraft(clientId);
+
+      // assert
+      expect(response.status).toBe(409);
+      expect(await lifecycle.paidPeriod()).toEqual(
+        expect.objectContaining({
+          status: "not-started",
+          dayOne: null,
+          renewalConfirmedAt: null,
+        }),
+      );
+      expect(await lifecycle.providerSubscriptionRequests("POST")).toEqual(
+        providerRequests,
+      );
     });
   });
 
@@ -809,7 +1092,8 @@ describe("publishing version 1 of a client's program, and discarding its draft",
 
     it("removes the draft of a client whose coaching has ended, and her page then says her coaching has ended and offers nothing", async () => {
       // arrange
-      const clientId = await clientWithFilledDraft();
+      const clientId =
+        await programs.clientWithPublishableDraft(ANAS_ADMISSION);
       await endHerCoaching();
 
       // act
@@ -827,8 +1111,9 @@ describe("publishing version 1 of a client's program, and discarding its draft",
 
     it("refuses to discard a published version 1 and changes nothing", async () => {
       // arrange
-      const clientId = await clientWithFilledDraft();
-      await expectStatus(publishStoredDraft(clientId), 200);
+      const clientId =
+        await programs.clientWithPublishableDraft(ANAS_ADMISSION);
+      await expectStatus(programs.publishStoredDraft(clientId), 200);
       const published = await programs.publicationRowsOf(clientId);
 
       // act
@@ -844,7 +1129,8 @@ describe("publishing version 1 of a client's program, and discarding its draft",
   describe("access", () => {
     it("refuses a signed-in client's publish and discard and changes nothing", async () => {
       // arrange
-      const clientId = await clientWithFilledDraft();
+      const clientId =
+        await programs.clientWithPublishableDraft(ANAS_ADMISSION);
       const draft = await storedDraftOf(clientId);
       await rig.provisionClient();
 
@@ -865,7 +1151,8 @@ describe("publishing version 1 of a client's program, and discarding its draft",
 
     it("sends a signed-out visitor's publish and discard to sign in and changes nothing", async () => {
       // arrange
-      const clientId = await clientWithFilledDraft();
+      const clientId =
+        await programs.clientWithPublishableDraft(ANAS_ADMISSION);
       const draft = await storedDraftOf(clientId);
 
       // act
@@ -929,18 +1216,6 @@ async function clientWithDraft(
   return clientId;
 }
 
-async function clientWithFilledDraft(): Promise<string> {
-  const squat = await library.createAccepted(COACH_SESSION, BACK_SQUAT);
-
-  return clientWithDraft(filledPlan(squat.id));
-}
-
-async function waitingClientWithFilledDraft(): Promise<string> {
-  const squat = await library.createAccepted(COACH_SESSION, BACK_SQUAT);
-
-  return clientWithDraft(filledPlan(squat.id), WAITING_PURCHASE);
-}
-
 async function herWorkStart(): Promise<Date> {
   const [period] = await lifecycle.subscriptionPeriod();
 
@@ -957,18 +1232,6 @@ function startOfUtcDay(instant: Date): number {
     instant.getUTCMonth(),
     instant.getUTCDate(),
   );
-}
-
-async function publishStoredDraft(
-  clientId: string,
-  timeZone: string = LONDON,
-): Promise<Response> {
-  const draft = await storedDraftOf(clientId);
-
-  return programs.publish(COACH_SESSION, clientId, {
-    updatedAt: draft.updatedAt.toISOString(),
-    timeZone,
-  });
 }
 
 async function storedDraftOf(clientId: string): Promise<DraftRow> {
@@ -1042,6 +1305,26 @@ async function scheduleHerCancellation(): Promise<void> {
   }
 }
 
+function readingOf(texts: string[], label: string): string | undefined {
+  return texts[texts.indexOf(label) + 1];
+}
+
 function buildProgramLinkOf(page: string): string | undefined {
   return /<a[^>]*>Build program<\/a>/.exec(page)?.[0];
+}
+
+async function activeClientsListNames(): Promise<string[]> {
+  const response = await rig.requestAs(
+    COACH_SESSION,
+    "/coach/clients?status=active",
+  );
+
+  return textNodesOf(await visibleDocument(response));
+}
+
+function operatorsUnconfirmedRenewals(): Promise<Record<string, unknown>[]> {
+  return suite.postgres.queryRows<Record<string, unknown>>({
+    sql: OPERATORS_UNCONFIRMED_RENEWALS,
+    values: [],
+  });
 }

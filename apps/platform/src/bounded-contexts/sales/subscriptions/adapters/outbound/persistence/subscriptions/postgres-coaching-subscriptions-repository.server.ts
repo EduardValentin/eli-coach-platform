@@ -38,6 +38,8 @@ type SubscriptionWrite = Partial<
     | "refundDueBy"
     | "refundedCents"
     | "refundedAt"
+    | "dayOne"
+    | "renewalConfirmedAt"
   >
 >;
 
@@ -170,6 +172,11 @@ export class PostgresCoachingSubscriptionsRepository implements CoachingSubscrip
             coachingSubscriptionsTable.refundedCents,
             previous.refund?.refundedCents ?? null,
           ),
+          this.holds(coachingSubscriptionsTable.dayOne, previous.dayOne),
+          this.holds(
+            coachingSubscriptionsTable.renewalConfirmedAt,
+            previous.renewalConfirmedAt,
+          ),
         ),
       )
       .returning({ id: coachingSubscriptionsTable.id });
@@ -200,6 +207,8 @@ export class PostgresCoachingSubscriptionsRepository implements CoachingSubscrip
       accessEndsAt: row.accessEndsAt,
       paymentProblemSince: row.paymentProblemSince,
       refund: this.refundOf(row),
+      dayOne: row.dayOne,
+      renewalConfirmedAt: row.renewalConfirmedAt,
     };
   }
 
@@ -249,6 +258,8 @@ export class PostgresCoachingSubscriptionsRepository implements CoachingSubscrip
       cancelledAt: snapshot.cancelledAt,
       accessEndsAt: snapshot.accessEndsAt,
       paymentProblemSince: snapshot.paymentProblemSince,
+      dayOne: snapshot.dayOne,
+      renewalConfirmedAt: snapshot.renewalConfirmedAt,
       ...this.refundColumnsOf(snapshot.refund),
     };
   }

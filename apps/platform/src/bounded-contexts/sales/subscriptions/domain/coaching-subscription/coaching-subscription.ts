@@ -24,7 +24,11 @@ export type CheckoutCompletion = {
   startChoice: StartChoice;
 };
 
-export const OFFERED_CANCELLATION_RULES = ["full-refund", "no-refund"] as const;
+export const OFFERED_CANCELLATION_RULES = [
+  "full-refund",
+  "no-refund",
+  "no-refund-ends-now",
+] as const;
 
 type OfferedCancellationRule = (typeof OFFERED_CANCELLATION_RULES)[number];
 
@@ -74,6 +78,8 @@ export type CoachingSubscriptionSnapshot = {
   accessEndsAt: Date | null;
   paymentProblemSince: Date | null;
   refund: RefundDueSnapshot | null;
+  dayOne: Date | null;
+  renewalConfirmedAt: Date | null;
 };
 
 type CoachingSubscriptionProps = Omit<
@@ -112,6 +118,8 @@ export class CoachingSubscription {
   readonly accessEndsAt: Date | null;
   readonly paymentProblemSince: Date | null;
   readonly refund: RefundDue | null;
+  readonly dayOne: Date | null;
+  readonly renewalConfirmedAt: Date | null;
 
   private constructor(props: CoachingSubscriptionProps) {
     this.id = props.id;
@@ -133,6 +141,8 @@ export class CoachingSubscription {
     this.accessEndsAt = props.accessEndsAt;
     this.paymentProblemSince = props.paymentProblemSince;
     this.refund = props.refund;
+    this.dayOne = props.dayOne;
+    this.renewalConfirmedAt = props.renewalConfirmedAt;
   }
 
   static reconstitute(
@@ -185,9 +195,13 @@ export class CoachingSubscription {
     const withinWithdrawalPeriod =
       now.getTime() < withdrawalDeadline(this.paidAt).getTime();
 
-    return this.startChoice === "waiting" && withinWithdrawalPeriod
-      ? "full-refund"
-      : "no-refund";
+    if (this.startChoice === "waiting" && withinWithdrawalPeriod) {
+      return "full-refund";
+    }
+
+    return this.paidThrough.getTime() > now.getTime()
+      ? "no-refund"
+      : "no-refund-ends-now";
   }
 
   cancel(now: Date): SubscriptionCancellation {
@@ -209,6 +223,19 @@ export class CoachingSubscription {
           accessEndsAt,
         }),
         instruction: { kind: "end-at", at: accessEndsAt },
+      };
+    }
+
+    if (rule === "no-refund-ends-now") {
+      return {
+        outcome: "cancelled",
+        rule,
+        subscription: this.with({
+          status: "ended",
+          cancelledAt: now,
+          accessEndsAt: now,
+        }),
+        instruction: { kind: "end-now" },
       };
     }
 
@@ -296,11 +323,57 @@ export class CoachingSubscription {
       return this;
     }
 
+    if (this.dayOne === null) {
+      return this.with({
+        status: "not-started",
+        cancelledAt: null,
+        accessEndsAt: null,
+      });
+    }
+
+    const paidPeriodEnd = addCalendarMonths(this.dayOne, this.months);
+
     return this.with({
-      status: "not-started",
+      status: "active",
       cancelledAt: null,
       accessEndsAt: null,
+      paidThrough:
+        paidPeriodEnd.getTime() > this.paidThrough.getTime()
+          ? paidPeriodEnd
+          : this.paidThrough,
     });
+  }
+
+  programDelivered(dayOne: Date): CoachingSubscription {
+    if (this.dayOne !== null || this.status === "ended") {
+      return this;
+    }
+
+    if (this.status === "cancelled") {
+      return this.with({ dayOne });
+    }
+
+    return this.with({
+      status: "active",
+      dayOne,
+      paidThrough: addCalendarMonths(dayOne, this.months),
+    });
+  }
+
+  awaitsRenewalConfirmation(): boolean {
+    return (
+      this.status === "active" &&
+      this.dayOne !== null &&
+      this.renewalConfirmedAt === null
+    );
+  }
+
+  renewalConfirmed(at: Date): CoachingSubscription {
+    return this.with({ renewalConfirmedAt: at });
+  }
+
+  renewsAt(now: Date): Date | null {
+    return this.statusAt(now) === "active" ? this.paidThrough : null;
   }
 
   end(at: Date): CoachingSubscription {
@@ -319,8 +392,12 @@ export class CoachingSubscription {
     return this.with({ paymentProblemSince: this.paymentProblemSince ?? at });
   }
 
-  renewalPaid(paidThrough: Date): CoachingSubscription {
-    return this.with({ paidThrough, paymentProblemSince: null });
+  renewalPaid(renewal: { paidThrough: Date; at: Date }): CoachingSubscription {
+    return this.with({
+      paidThrough: renewal.paidThrough,
+      paymentProblemSince: null,
+      renewalConfirmedAt: this.confirmationAfterRenewalPaid(renewal.at),
+    });
   }
 
   clearPaymentProblem(): CoachingSubscription {
@@ -343,6 +420,18 @@ export class CoachingSubscription {
       ...this.props(),
       refund: this.refund?.toSnapshot() ?? null,
     };
+  }
+
+  private confirmationAfterRenewalPaid(at: Date): Date | null {
+    if (this.renewalConfirmedAt !== null) {
+      return this.renewalConfirmedAt;
+    }
+
+    if (this.dayOne === null) {
+      return null;
+    }
+
+    return at;
   }
 
   private withdrawalRefund(cancelledAt: Date): RefundDue {
@@ -376,6 +465,8 @@ export class CoachingSubscription {
       accessEndsAt: this.accessEndsAt,
       paymentProblemSince: this.paymentProblemSince,
       refund: this.refund,
+      dayOne: this.dayOne,
+      renewalConfirmedAt: this.renewalConfirmedAt,
     };
   }
 }

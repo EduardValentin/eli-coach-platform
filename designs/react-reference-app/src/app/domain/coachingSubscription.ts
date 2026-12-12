@@ -37,7 +37,11 @@ export type RefundDue = {
   refundedAt?: Date;
 };
 
-export type CancellationRule = 'full-refund' | 'no-refund' | 'none';
+export type CancellationRule =
+  | 'full-refund'
+  | 'no-refund'
+  | 'no-refund-ends-now'
+  | 'none';
 
 export type CardBrand =
   | 'visa'
@@ -75,12 +79,6 @@ export type RefundSettlement = {
   at: Date;
 };
 
-export type Day1Request = {
-  purchasedAt: Date;
-  programReadyAt: Date | null;
-  startPath: SubscriptionStartPath;
-};
-
 export type SubscriptionPeriod = {
   index: number;
   startsAt: Date;
@@ -91,19 +89,18 @@ export function withdrawalDeadline(purchasedAt: Date): Date {
   return addDays(purchasedAt, WITHDRAWAL_WINDOW_DAYS);
 }
 
-export function resolveDay1({
-  purchasedAt,
-  programReadyAt,
-  startPath,
-}: Day1Request): Date | null {
-  if (programReadyAt === null) return null;
-  if (startPath === 'waiting') return programReadyAt;
+export function programDelivered(
+  subscription: CoachingSubscription,
+  day1: Date,
+): CoachingSubscription {
+  if (subscription.day1 || subscription.status === 'ended') return subscription;
+  if (subscription.status === 'cancelled') return { ...subscription, day1 };
 
-  const deadline = withdrawalDeadline(purchasedAt);
-
-  return programReadyAt.getTime() < deadline.getTime()
-    ? programReadyAt
-    : deadline;
+  return {
+    ...subscription,
+    day1,
+    periodEndsAt: periodEnd(day1, subscription.bundle, 0),
+  };
 }
 
 export function workStartDate(subscription: CoachingSubscription): Date | null {
@@ -161,13 +158,21 @@ export function cancellationRule(
     now.getTime() < withdrawalDeadline(subscription.purchasedAt).getTime();
   const keepsWithdrawalRight = subscription.startPath === 'waiting';
 
-  return withinWithdrawal && keepsWithdrawalRight ? 'full-refund' : 'no-refund';
+  if (withinWithdrawal && keepsWithdrawalRight) return 'full-refund';
+
+  const accessEnd = accessEndWithoutRefund(subscription, now);
+
+  return accessEnd.getTime() > now.getTime() ? 'no-refund' : 'no-refund-ends-now';
 }
 
 export function accessEndWithoutRefund(
   subscription: CoachingSubscription,
   now: Date,
 ): Date {
+  if (subscription.day1 && subscription.periodEndsAt) {
+    return subscription.periodEndsAt;
+  }
+
   const period = currentPeriod(subscription, now);
   if (period) return period.endsAt;
 
@@ -180,6 +185,15 @@ export function cancel(
 ): CoachingSubscription {
   const rule = cancellationRule(subscription, now);
   if (rule === 'none') return subscription;
+
+  if (rule === 'no-refund-ends-now') {
+    return {
+      ...subscription,
+      status: 'ended',
+      cancelledAt: now,
+      periodEndsAt: now,
+    };
+  }
 
   if (rule === 'no-refund') {
     return {

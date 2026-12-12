@@ -14,6 +14,7 @@ import type {
   ReadProgramSetupUseCase,
   SaveProgramDraftResult,
   SaveProgramDraftUseCase,
+  SettlePaidCoachingUseCase,
   StartProgramResult,
   StartProgramUseCase,
 } from "~/bounded-contexts/programs/training-programs/domain/program";
@@ -80,6 +81,7 @@ type CoachProgramControllerOptions = {
   publishProgramUseCase: PublishProgramUseCase;
   announceProgramPublicationUseCase: AnnounceProgramPublicationUseCase;
   discardProgramDraftUseCase: DiscardProgramDraftUseCase;
+  settlePaidCoachingUseCase: SettlePaidCoachingUseCase;
   unitOfWork: UnitOfWork;
   programIncidentsPort: ProgramIncidentsPort;
 };
@@ -95,6 +97,8 @@ const PROGRAM_SETUP_REQUEST_MAX_BYTES = 16 * 1024;
 const PROGRAM_DRAFT_REQUEST_MAX_BYTES = 1024 * 1024;
 
 const PROGRAM_PUBLICATION_REQUEST_MAX_BYTES = 1024;
+
+const FIRST_VERSION_NUMBER = 1;
 
 const DRAFT_REFUSAL_STATUS: Record<DraftRefusal, number> = {
   "changed-elsewhere": 409,
@@ -356,6 +360,10 @@ export class CoachProgramController {
       }),
     );
 
+    if (this.publishedVersionOne(result)) {
+      await this.options.settlePaidCoachingUseCase.execute(target);
+    }
+
     if (result.status === "published") {
       await this.options.announceProgramPublicationUseCase.execute({
         clientId: target,
@@ -380,6 +388,13 @@ export class CoachProgramController {
     );
 
     return this.discardResponse(result, target);
+  }
+
+  private publishedVersionOne(result: PublishProgramResult): boolean {
+    return (
+      result.status === "published" &&
+      result.publication.versionNumber === FIRST_VERSION_NUMBER
+    );
   }
 
   private publishResponse(

@@ -3,7 +3,7 @@ import type { PaymentSubscriptionsPort } from "~/bounded-contexts/sales/subscrip
 export class InMemoryPaymentSubscriptionsAdapter implements PaymentSubscriptionsPort {
   async holdRenewal(): Promise<void> {}
 
-  async liftRenewalHold(): Promise<void> {}
+  async startRenewals(): Promise<void> {}
 
   async endNow(): Promise<void> {}
 

@@ -154,9 +154,11 @@ Every e2e test carries exactly one tag in its options: `test("…", { tag: "@cri
 | reduced-entries:10 | `PARITY_WAITLIST_FIXTURE=reduced-entries:10` | C330 and C374: the cap is taken |
 | archived | `PARITY_ARCHIVED_EXERCISES="Barbell Back Squat,Walking Lunges"` | C366, alone in its run |
 | store | `PARITY_SETUP=store` | C291 and C292: publishes the Store catalog, signed out |
-| reading client | `PARITY_CLIENT=reading` | signed in as the reading client, a Clerk test user whose program the coach publishes: C34 "program ready", C404, C405, C408 and C409 |
+| reading client | `PARITY_CLIENT=reading` | signed in as the reading client, a Clerk test user whose program the coach publishes: C34 "program ready", C404, C405, C408 and C409, and C69 `subscription-active` |
 | reading client, archived | `PARITY_CLIENT=reading` with `PARITY_ARCHIVED_EXERCISES="Barbell Back Squat,Walking Lunges"` | C406 and C407, alone in their run |
 | awaiting clients | `PARITY_CLIENT=awaiting-submitted`, `awaiting-in-review`, `awaiting-approved`, `awaiting-needs-details` or `awaiting-waiting` | signed in as a client in that standing with nothing published: C398 (and C26, C28, C29), C399, C400, C401 and C402, C403 |
+| waiting past her bundle | `PARITY_CLIENT=waiting-past-bundle` | signed in as a client who chose to wait, paid 100 days ago on the 3-month bundle, submitted her onboarding and has nothing published: C69 `subscription-ends-now` and C70 `ends-now-dialog` |
+| active past her paid-through | `PARITY_CLIENT=active-past-paid-through` | signed in as an Active client the same seed gives a day 1 100 days ago and no renewal since, so her paid-through has passed: C69 `subscription-active-ends-now` |
 
 `PARITY_WAITLIST_FIXTURE` is `default`, `reduced-entry` or `reduced-entries:<n>` with n from 1 to 10, and anything else fails. A counter run fails unless the campaign holds exactly n reduced entries, so a local database with others cannot shift a counter unnoticed. `PARITY_CLIENT` is one of the values above or unset, and anything else fails; set, it hands the capture her session instead of the coach's.
 

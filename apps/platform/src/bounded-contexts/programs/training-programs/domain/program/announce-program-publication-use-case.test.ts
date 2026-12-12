@@ -35,6 +35,7 @@ function announce({
       programBellPort: { programPublished: belled },
       programIncidentsPort: {
         programStartFailed: vi.fn(),
+        paidCoachingNotSettled: vi.fn(),
         programPublicationEmailFailed: emailFailed,
         programPublicationBellFailed: bellFailed,
       },

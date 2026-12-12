@@ -1,4 +1,7 @@
-import type { ReconcileSubscriptionEventUseCase } from "~/bounded-contexts/sales/subscriptions/domain/coaching-subscription";
+import type {
+  ReconcileSubscriptionEventUseCase,
+  SettleRenewalUseCase,
+} from "~/bounded-contexts/sales/subscriptions/domain/coaching-subscription";
 import type {
   PaymentRefund,
   PaymentSubscriptionChange,
@@ -9,9 +12,35 @@ import { CoachingSubscriptionEventHandler } from "./coaching-subscription-event-
 
 const OCCURRED_AT = new Date("2026-10-20T10:00:00.000Z");
 
-type ReconcileStatus = Awaited<
+type ReconcileAnswer = Awaited<
   ReturnType<ReconcileSubscriptionEventUseCase["execute"]>
->["status"];
+>;
+
+type ReconcileStatus = ReconcileAnswer["status"];
+
+const RENEWAL_START_AWAITED: ReconcileAnswer = {
+  status: "recorded",
+  clientId: "client-1",
+  renewalConfirmationAwaited: true,
+};
+
+const RECORDED: ReconcileAnswer = {
+  status: "recorded",
+  clientId: "client-1",
+  renewalConfirmationAwaited: false,
+};
+
+const lift: PaymentSubscriptionChange = {
+  kind: "subscription_state",
+  subscriptionId: "sub_1",
+  customerId: "cus_1",
+  standing: "healthy",
+  previousStanding: null,
+  scheduledEndAt: null,
+  scheduledEndChanged: true,
+  endedAt: null,
+  occurredAt: OCCURRED_AT,
+};
 
 const deletion: PaymentSubscriptionChange = {
   kind: "subscription_state",
@@ -34,17 +63,25 @@ const refund: PaymentRefund = {
   refundedAt: OCCURRED_AT,
 };
 
-function createHandler(status: ReconcileStatus = "recorded") {
-  const reconcile = vi.fn().mockResolvedValue({ status });
+function answerOf(status: ReconcileStatus): ReconcileAnswer {
+  return status === "recorded" ? RECORDED : { status };
+}
+
+function createHandler(answer: ReconcileAnswer = RECORDED) {
+  const reconcile = vi.fn().mockResolvedValue(answer);
+  const settle = vi.fn().mockResolvedValue(undefined);
   const coachingSubscriptionEventHandler = new CoachingSubscriptionEventHandler(
     {
       reconcileSubscriptionEventUseCase: {
         execute: reconcile,
       } as unknown as ReconcileSubscriptionEventUseCase,
+      settleRenewalUseCase: {
+        execute: settle,
+      } satisfies Pick<SettleRenewalUseCase, "execute">,
     },
   );
 
-  return { coachingSubscriptionEventHandler, reconcile };
+  return { coachingSubscriptionEventHandler, reconcile, settle };
 }
 
 describe("CoachingSubscriptionEventHandler", () => {
@@ -63,8 +100,9 @@ describe("CoachingSubscriptionEventHandler", () => {
     "reconciles a subscription change as its domain event and answers %s",
     async (status) => {
       // arrange
-      const { coachingSubscriptionEventHandler, reconcile } =
-        createHandler(status);
+      const { coachingSubscriptionEventHandler, reconcile } = createHandler(
+        answerOf(status),
+      );
 
       // act
       const outcome = await coachingSubscriptionEventHandler.handle(
@@ -118,5 +156,59 @@ describe("CoachingSubscriptionEventHandler", () => {
     // assert
     expect(outcome).toBe("ignored");
     expect(reconcile).not.toHaveBeenCalled();
+  });
+
+  it("settles her renewal once with her client id when the recorded change awaits the renewal start, then answers recorded", async () => {
+    // arrange
+    const { coachingSubscriptionEventHandler, settle } = createHandler(
+      RENEWAL_START_AWAITED,
+    );
+
+    // act
+    const outcome = await coachingSubscriptionEventHandler.handle(
+      "evt_4",
+      lift,
+    );
+
+    // assert
+    expect(outcome).toBe("recorded");
+    expect(settle).toHaveBeenCalledTimes(1);
+    expect(settle).toHaveBeenCalledWith("client-1");
+  });
+
+  it.each<[string, ReconcileAnswer]>([
+    ["a recorded change that awaits no renewal start", RECORDED],
+    ["a duplicate", { status: "duplicate" }],
+    ["an ignored event", { status: "ignored" }],
+  ])(
+    "settles nothing for %s, even when the event is a lifted cancellation",
+    async (_label, answer) => {
+      // arrange
+      const { coachingSubscriptionEventHandler, settle } =
+        createHandler(answer);
+
+      // act
+      const outcome = await coachingSubscriptionEventHandler.handle(
+        "evt_5",
+        lift,
+      );
+
+      // assert
+      expect(outcome).toBe(answer.status);
+      expect(settle).not.toHaveBeenCalled();
+    },
+  );
+
+  it("settles her renewal whatever the kind of event the answer came from", async () => {
+    // arrange
+    const { coachingSubscriptionEventHandler, settle } = createHandler(
+      RENEWAL_START_AWAITED,
+    );
+
+    // act
+    await coachingSubscriptionEventHandler.handle("evt_6", deletion);
+
+    // assert
+    expect(settle).toHaveBeenCalledWith("client-1");
   });
 });

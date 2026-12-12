@@ -1,8 +1,14 @@
+import { z } from "zod";
+
 import {
   regularSubmission,
   type ClientOnboardingJourney,
   type OnboardingSubmission,
 } from "./client-onboarding-journey";
+import {
+  ExerciseLibraryJourney,
+  type ExerciseFields,
+} from "./exercise-library-journey";
 import {
   COACH_SESSION,
   type AccountSession,
@@ -93,6 +99,36 @@ const ANAS_ADMISSION: ClientAdmission = {
 };
 
 const REST_DAY = { kind: "rest" } as const;
+
+const COACH_TIME_ZONE = "Europe/London";
+
+const publishedSchema = z.object({ status: z.literal("published") });
+
+export const PREFILLED_BEGINNER_SETUP: ProgramSetupRequest = {
+  goal: "Lose fat",
+  level: "beginner",
+  trainingDays: 3,
+  sessionMinutes: 60,
+  language: "en",
+  dailySteps: 6000,
+  splitShape: "full-body",
+  equipment: ["Full gym", "Dumbbells"],
+};
+
+export const BACK_SQUAT: ExerciseFields = {
+  name: "Back squat",
+  type: "resistance",
+  unit: "reps",
+  perSide: false,
+  primaryMuscles: ["Quadriceps", "Glutes"],
+  secondaryMuscles: ["Core"],
+  equipment: ["Barbell", "Squat rack"],
+  difficulty: "Intermediate",
+  pattern: "squat",
+  role: "main-compound",
+  tags: ["Strength"],
+  cues: "",
+};
 
 export type DayEntry =
   | { kind: "session"; sessionId: string }
@@ -235,6 +271,49 @@ export function planBlock({
   };
 }
 
+export function sessionOnTuesday(id: string): Record<string, DayEntry> {
+  return { tue: { kind: "session", sessionId: `${id}-a` } };
+}
+
+/** The builder's wire content holding the given blocks and nothing else. */
+export function programPlan(...blocks: ReturnType<typeof planBlock>[]) {
+  return {
+    header: { title: "", focus: "", personalNote: "" },
+    plan: { blocks },
+    nutritionNotes: "",
+    lifestyleNotes: "",
+  };
+}
+
+/** A filled Foundation block of three weeks, then a Hypertrophy block beginning in week 4 whose session is still empty. */
+export function filledPlan(exerciseId: string) {
+  return programPlan(
+    planBlock({
+      id: "block-1",
+      type: "foundation",
+      weeks: 3,
+      days: sessionOnTuesday("block-1"),
+      rows: [exerciseRow("row-1", exerciseId, { slot: "A" })],
+    }),
+    planBlock({
+      id: "block-2",
+      type: "hypertrophy",
+      weeks: 4,
+      days: sessionOnTuesday("block-2"),
+    }),
+  );
+}
+
+/** The session a paid client signs in with, one per visitor. */
+export function clientSessionOf(visitor: Visitor): AccountSession {
+  const name = visitor.email.replace(/[^a-z0-9]/gi, "_");
+
+  return {
+    sessionId: `sess_program_${name}`,
+    subjectId: `user_program_${name}`,
+  };
+}
+
 /** One three-week Foundation block whose Tuesday session holds the given exercises and whose Friday session is empty. */
 export function planWithSession(session: Partial<FilledSession>) {
   return {
@@ -346,10 +425,64 @@ function programDraftDiscardAddress(clientId: string): string {
  * or the request the coach portal sends, and the rows they leave behind.
  */
 export class TrainingProgramsJourney {
+  private readonly library: ExerciseLibraryJourney;
+
   constructor(
     private readonly rig: PlatformRig,
     private readonly onboarding: ClientOnboardingJourney,
-  ) {}
+  ) {
+    this.library = new ExerciseLibraryJourney(rig);
+  }
+
+  /** Her client id: approved, purchase made, a draft version 1 that passes every publish rule, nothing published. */
+  async clientWithPublishableDraft(
+    admission: ClientAdmission,
+  ): Promise<string> {
+    const squat = await this.library.createAccepted(COACH_SESSION, BACK_SQUAT);
+    const clientId = await this.approvedClient(
+      clientSessionOf(admission.visitor),
+      regularSubmission(),
+      admission,
+    );
+    await this.start(clientId, PREFILLED_BEGINNER_SETUP);
+    await this.saveOverStoredDraft(clientId, filledPlan(squat.id));
+
+    return clientId;
+  }
+
+  /** The coach's publish request for her stored draft, at the server's clock, whatever it answers. */
+  async publishStoredDraft(
+    clientId: string,
+    timeZone: string = COACH_TIME_ZONE,
+  ): Promise<Response> {
+    const [draft] = await this.draftRowsOf(clientId);
+
+    if (!draft) {
+      throw new Error("Her program holds no draft.");
+    }
+
+    return this.publish(COACH_SESSION, clientId, {
+      updatedAt: draft.updatedAt.toISOString(),
+      timeZone,
+    });
+  }
+
+  async publishedClient(admission: ClientAdmission): Promise<string> {
+    const clientId = await this.clientWithPublishableDraft(admission);
+    const response = await this.publishStoredDraft(clientId);
+    const answer = await response.text();
+
+    if (
+      response.status !== 200 ||
+      !publishedSchema.safeParse(JSON.parse(answer)).success
+    ) {
+      throw new Error(
+        `Publishing her version 1 answered ${response.status}: ${answer}`,
+      );
+    }
+
+    return clientId;
+  }
 
   async submittedClient(
     session: AccountSession,

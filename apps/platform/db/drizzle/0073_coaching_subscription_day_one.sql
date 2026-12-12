@@ -1,0 +1,3 @@
+ALTER TABLE "app"."coaching_subscriptions" ADD COLUMN "day_one" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "app"."coaching_subscriptions" ADD COLUMN "renewal_confirmed_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "app"."coaching_subscriptions" ADD CONSTRAINT "coaching_subscriptions_confirmation_has_day_one" CHECK ("app"."coaching_subscriptions"."renewal_confirmed_at" is null or "app"."coaching_subscriptions"."day_one" is not null);

@@ -28,6 +28,7 @@ const SUBSCRIPTION: ClientSettings = {
     status: "not-started",
     cancelledAt: null,
     accessEndsAt: null,
+    renewsOn: null,
     paymentProblem: false,
   },
   cancellation: null,

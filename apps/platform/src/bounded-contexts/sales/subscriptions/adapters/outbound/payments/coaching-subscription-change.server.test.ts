@@ -36,6 +36,7 @@ function invoice(
     customerId: "cus_1",
     outcome: "paid",
     invoiceReason: "renewal",
+    amountPaidCents: 44700,
     periodEndsAt: PERIOD_END,
     occurredAt: OCCURRED_AT,
     ...overrides,
@@ -144,6 +145,28 @@ describe("toSubscriptionEvent", () => {
       kind: "renewal-paid",
       paymentSubscriptionId: "sub_1",
       paidThrough: PERIOD_END,
+      occurredAt: OCCURRED_AT,
+    });
+  });
+
+  it("reads a paid invoice of zero amount that is not the purchase as nothing", () => {
+    // act
+    const event = toSubscriptionEvent(invoice({ amountPaidCents: 0 }));
+
+    // assert
+    expect(event).toBeNull();
+  });
+
+  it("reads a failed invoice of zero amount as a payment problem", () => {
+    // act
+    const event = toSubscriptionEvent(
+      invoice({ outcome: "failed", amountPaidCents: 0 }),
+    );
+
+    // assert
+    expect(event).toEqual({
+      kind: "payment-problem",
+      paymentSubscriptionId: "sub_1",
       occurredAt: OCCURRED_AT,
     });
   });

@@ -208,6 +208,7 @@ function settingsOf(reading: SubscriptionReading) {
       status: reading.status,
       cancelledAt: subscription.cancelledAt?.toISOString() ?? null,
       accessEndsAt: subscription.accessEndsAt?.toISOString() ?? null,
+      renewsOn: reading.renewsAt?.toISOString() ?? null,
       paymentProblem: reading.paymentProblem,
     },
     cancellation: cancellationOf(reading),
@@ -240,6 +241,7 @@ function cancellationOf(reading: SubscriptionReading) {
         refundCents: reading.refundOnCancellationCents,
       };
     case "no-refund":
+    case "no-refund-ends-now":
       return { rule: reading.cancellationRule, ...dates };
     case "none":
       return null;

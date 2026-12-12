@@ -575,6 +575,10 @@ function createSubscriptionIncidents() {
     subscriptionCancelled: vi.fn(),
     subscriptionCancellationFailed: vi.fn(),
     programStartedNow: vi.fn(),
+    paidPeriodStarted: vi.fn(),
+    renewalStarted: vi.fn(),
+    renewalStartFailed: vi.fn(),
+    renewalConfirmationNotRecorded: vi.fn(),
     subscriptionEventReconciled: vi.fn(),
     refundSettled: vi.fn(),
     paymentMethodSessionOpened: vi.fn(),
@@ -586,14 +590,13 @@ function createSubscriptionIncidents() {
     paymentCardRefreshFailed: vi.fn(),
     coachingEndNotPropagated: vi.fn(),
     coachingPeriodNotPropagated: vi.fn(),
-    renewalHoldLiftFailed: vi.fn(),
   } satisfies CoachingSubscriptionIncidentsPort;
 }
 
 function createPaymentSubscriptions() {
   return {
     holdRenewal: vi.fn().mockResolvedValue(undefined),
-    liftRenewalHold: vi.fn().mockResolvedValue(undefined),
+    startRenewals: vi.fn().mockResolvedValue(undefined),
     endNow: vi.fn(),
     endAt: vi.fn(),
     openPaymentMethodSession: vi.fn(),
@@ -896,7 +899,7 @@ describe("FinishCheckoutPurchaseUseCase", () => {
     ["a recorded", "recorded"],
     ["a replayed", "duplicate"],
   ] as const)(
-    "holds the renewal of %s waiting payment until her program start, after inviting the client",
+    "holds the renewal of %s waiting payment with the subscription id alone, after inviting the client",
     async (_label, status) => {
       // arrange
       const dependencies = checkoutPurchaseDependencies();
@@ -910,10 +913,7 @@ describe("FinishCheckoutPurchaseUseCase", () => {
       // assert
       expect(
         dependencies.paymentSubscriptionsPort.holdRenewal,
-      ).toHaveBeenCalledWith({
-        paymentSubscriptionId: "sub_1",
-        until: new Date("2026-10-10T10:05:00.000Z"),
-      });
+      ).toHaveBeenCalledWith("sub_1");
       expect(
         dependencies.paidClientAdmissionPort.invite.mock.invocationCallOrder[0],
       ).toBeLessThan(
@@ -950,7 +950,7 @@ describe("FinishCheckoutPurchaseUseCase", () => {
     },
   );
 
-  it("holds no renewal when her program starts immediately", async () => {
+  it("holds the renewal of an immediate purchase with the subscription id alone", async () => {
     // arrange
     const dependencies = checkoutPurchaseDependencies();
     const finishCheckoutPurchaseUseCase = new FinishCheckoutPurchaseUseCase(
@@ -965,10 +965,10 @@ describe("FinishCheckoutPurchaseUseCase", () => {
     // assert
     expect(
       dependencies.paymentSubscriptionsPort.holdRenewal,
-    ).not.toHaveBeenCalled();
+    ).toHaveBeenCalledWith("sub_1");
     expect(
       dependencies.coachingSubscriptionIncidentsPort.renewalHoldApplied,
-    ).not.toHaveBeenCalled();
+    ).toHaveBeenCalledWith({ paymentSubscriptionId: "sub_1" });
   });
 
   it("reports a failed hold and propagates it so the payment event is delivered again, with the client already invited", async () => {

@@ -5,7 +5,10 @@ import {
   getCoachingBundle,
   type PriceTier,
 } from "~/bounded-contexts/sales/subscriptions/domain/coaching-bundle";
-import { PurchasedSubscription } from "~/bounded-contexts/sales/subscriptions/domain/coaching-subscription";
+import {
+  CoachingSubscription,
+  PurchasedSubscription,
+} from "~/bounded-contexts/sales/subscriptions/domain/coaching-subscription";
 import type pg from "pg";
 
 export type ClientIdentity = {
@@ -55,7 +58,7 @@ export type InvitationSeed = {
   provider: ProviderInvitation;
 };
 
-export type PaidClientSeed = { start: StartChoice; now: Date };
+export type PaidClientSeed = { start: StartChoice; now: Date; dayOne?: Date };
 
 export type InvitedClientSeed = {
   invitation: InvitationSeed;
@@ -73,6 +76,7 @@ type ClientBinding = {
   identity: ClientIdentity;
   authSubjectId: string | null;
   payment: PaymentSeed;
+  dayOne: Date | null;
 };
 
 type InvitationTimes = {
@@ -86,7 +90,6 @@ export const SEEDED_BUNDLE = getCoachingBundle("3-months");
 export const SEEDED_TIER: PriceTier = "regular";
 
 const SEEDED_STANDING = {
-  status: "not-started",
   accessEndsAt: null,
   refundDue: false,
   bundleMonths: SEEDED_BUNDLE.months,
@@ -139,11 +142,11 @@ const INSERT_SUBSCRIPTION = `
     currency, stripe_customer_id, stripe_subscription_id,
     stripe_payment_intent_id, stripe_checkout_session_id, paid_at,
     start_choice, status, access_ends_at, paid_through, program_starts_at,
-    created_at
+    created_at, day_one, renewal_confirmed_at
   )
   values (
     $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17,
-    $18, $13
+    $18, $13, $19, $20
   )
 `;
 const OPEN_CLIENT_PROFILE = `
@@ -174,12 +177,15 @@ const INSERT_INVITATION = `
 export async function insertPaidClientRecords(
   pool: pg.Pool,
   identity: PaidClientIdentity,
-  { start, now }: PaidClientSeed,
+  { start, now, dayOne }: PaidClientSeed,
 ): Promise<PaidClient> {
-  return insertPaidClientRecordsWithPayment(
-    pool,
-    identity,
-    seededPayment(start, now),
+  return inTransaction(pool, (connection) =>
+    insertPaidClient(connection, {
+      identity,
+      authSubjectId: identity.authSubjectId,
+      payment: seededPayment(start, now),
+      dayOne: dayOne ?? null,
+    }),
   );
 }
 
@@ -193,6 +199,7 @@ export async function insertPaidClientRecordsWithPayment(
       identity,
       authSubjectId: identity.authSubjectId,
       payment,
+      dayOne: null,
     }),
   );
 }
@@ -207,6 +214,7 @@ export async function insertInvitedClientRecords(
       identity,
       authSubjectId: null,
       payment: seededPayment(start, now),
+      dayOne: null,
     });
     const invitationToken = randomBytes(32).toString("base64url");
     const times = invitationTimesFor(invitation.standing, now);
@@ -268,7 +276,8 @@ async function insertPaidClient(
   const { identity, payment } = binding;
   const { paidAt, references } = payment;
   const callStartsAt = daysBefore(paidAt, CALL_ENDED_DAYS_AGO);
-  const period = paidPeriodOf(identity, payment);
+  const clientId = randomUUID();
+  const period = paidPeriodOf(binding, clientId);
   await connection.query(INSERT_ENDED_CALL, [
     payment.assessmentCallId,
     identity.firstName,
@@ -281,7 +290,6 @@ async function insertPaidClient(
     callStartsAt,
     TIME_ZONE,
   ]);
-  const clientId = randomUUID();
   await connection.query(INSERT_CLIENT, [
     clientId,
     payment.assessmentCallId,
@@ -295,7 +303,7 @@ async function insertPaidClient(
     paidAt,
     binding.authSubjectId,
     TIME_ZONE,
-    SEEDED_STANDING.status,
+    period.status,
     SEEDED_STANDING.accessEndsAt,
     SEEDED_STANDING.refundDue,
     SEEDED_STANDING.bundleMonths,
@@ -317,10 +325,12 @@ async function insertPaidClient(
     references.checkoutSessionId,
     paidAt,
     payment.start,
-    SEEDED_STANDING.status,
+    period.status,
     SEEDED_STANDING.accessEndsAt,
     period.paidThrough,
     period.programStartsAt,
+    period.dayOne,
+    period.renewalConfirmedAt,
   ]);
   await connection.query(OPEN_CLIENT_PROFILE, [clientId, paidAt]);
   await connection.query(OPEN_CLIENT_SETTINGS, [clientId, paidAt]);
@@ -337,7 +347,31 @@ async function insertPaidClient(
   };
 }
 
-function paidPeriodOf(identity: ClientIdentity, payment: PaymentSeed) {
+// A day 1 in the past is seeded as a publication on that day would have left
+// it: no request can publish a version on an earlier day.
+function paidPeriodOf(
+  { identity, payment, dayOne }: ClientBinding,
+  clientId: string,
+) {
+  const purchased = purchasedPeriodOf(identity, payment);
+  const subscription = CoachingSubscription.reconstitute({
+    ...purchased,
+    clientId,
+    cancelledAt: null,
+    accessEndsAt: null,
+    paymentProblemSince: null,
+    refund: null,
+    dayOne: null,
+    renewalConfirmedAt: null,
+  });
+  const delivered = dayOne
+    ? subscription.programDelivered(dayOne).renewalConfirmed(dayOne)
+    : subscription;
+
+  return delivered.toSnapshot();
+}
+
+function purchasedPeriodOf(identity: ClientIdentity, payment: PaymentSeed) {
   const { references } = payment;
 
   return PurchasedSubscription.fromCompletedCheckout({

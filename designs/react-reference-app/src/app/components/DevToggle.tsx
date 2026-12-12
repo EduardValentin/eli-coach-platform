@@ -61,6 +61,7 @@ import {
 import {
   PROTOTYPE_CARDS_ON_FILE,
   PROTOTYPE_DAYS_SINCE_PAYMENT,
+  PROTOTYPE_PAID_THROUGH_STANDINGS,
   PROTOTYPE_LIFE_STAGES,
   PROTOTYPE_MEASUREMENTS_DUE,
   PROTOTYPE_REFUNDS,
@@ -68,6 +69,7 @@ import {
   PROTOTYPE_SEEDED_PHOTOS,
   type PrototypeCardOnFile,
   type PrototypeDaysSincePayment,
+  type PrototypePaidThroughStanding,
   type PrototypeRefund,
 } from '../services/clientJourneySamples';
 import {
@@ -344,6 +346,11 @@ const DAYS_SINCE_PAYMENT_LABELS: Record<PrototypeDaysSincePayment, string> = {
   '14': '14 days (withdrawal right gone)',
   '30': '30 days',
   '100': '100 days (past the bundle)',
+};
+
+const PAID_THROUGH_STANDING_LABELS: Record<PrototypePaidThroughStanding, string> = {
+  ahead: 'Ahead',
+  passed: 'Passed (renewal not paid)',
 };
 
 const REFUND_LABELS: Record<PrototypeRefund, string> = {
@@ -1780,6 +1787,41 @@ export function DevToggle() {
                       {PROTOTYPE_DAYS_SINCE_PAYMENT.map((days) => (
                         <SelectItem key={days} value={days}>
                           {DAYS_SINCE_PAYMENT_LABELS[days]}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-2">
+                  <Label
+                    htmlFor="dev-journey-paid-through"
+                    className={DEV_LABEL_CLASS}
+                  >
+                    Paid-through
+                  </Label>
+                  <Select
+                    value={appState.journeyPaidThroughStanding}
+                    onValueChange={(value) =>
+                      setAppState({
+                        journeyPaidThroughStanding: optionOrDefault(
+                          PROTOTYPE_PAID_THROUGH_STANDINGS,
+                          value,
+                          'ahead',
+                        ),
+                      })
+                    }
+                  >
+                    <SelectTrigger
+                      id="dev-journey-paid-through"
+                      className="w-full"
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent className={SELECT_CONTENT_CLASS}>
+                      {PROTOTYPE_PAID_THROUGH_STANDINGS.map((standing) => (
+                        <SelectItem key={standing} value={standing}>
+                          {PAID_THROUGH_STANDING_LABELS[standing]}
                         </SelectItem>
                       ))}
                     </SelectContent>

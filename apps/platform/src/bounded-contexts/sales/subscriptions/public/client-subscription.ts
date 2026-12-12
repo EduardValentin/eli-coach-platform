@@ -40,6 +40,7 @@ export const clientSettingsSchema = z.object({
     status: z.enum(COACHING_STATUSES),
     cancelledAt: z.iso.datetime().nullable(),
     accessEndsAt: z.iso.datetime().nullable(),
+    renewsOn: z.iso.datetime().nullable(),
     paymentProblem: z.boolean(),
   }),
   cancellation: z
@@ -49,6 +50,9 @@ export const clientSettingsSchema = z.object({
         refundCents: z.number().int().positive(),
       }),
       cancellationDatesSchema.extend({ rule: z.literal("no-refund") }),
+      cancellationDatesSchema.extend({
+        rule: z.literal("no-refund-ends-now"),
+      }),
     ])
     .nullable(),
   startNowUntil: z.iso.datetime().nullable(),
@@ -106,9 +110,11 @@ export const clientSubscriptionSchema = z.object({
   reducedPrice: z.boolean(),
   paidAt: z.iso.datetime(),
   workStartsOn: z.iso.datetime().nullable(),
+  dayOne: z.iso.datetime().nullable(),
   status: z.enum(COACHING_STATUSES),
   endsOn: z.iso.datetime().nullable(),
   endedOn: z.iso.datetime().nullable(),
+  renewsOn: z.iso.datetime().nullable(),
   refund: subscriptionRefundSchema.nullable(),
 });
 

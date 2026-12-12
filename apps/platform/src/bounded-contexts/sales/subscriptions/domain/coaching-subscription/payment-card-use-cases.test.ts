@@ -47,6 +47,8 @@ const SUBSCRIPTION = CoachingSubscription.reconstitute({
   accessEndsAt: null,
   paymentProblemSince: null,
   refund: null,
+  dayOne: null,
+  renewalConfirmedAt: null,
 });
 
 function createCards(stored: PaymentCard | null) {
@@ -79,6 +81,10 @@ function createIncidents() {
     subscriptionCancelled: vi.fn(),
     subscriptionCancellationFailed: vi.fn(),
     programStartedNow: vi.fn(),
+    paidPeriodStarted: vi.fn(),
+    renewalStarted: vi.fn(),
+    renewalStartFailed: vi.fn(),
+    renewalConfirmationNotRecorded: vi.fn(),
     subscriptionEventReconciled: vi.fn(),
     refundSettled: vi.fn(),
     paymentMethodSessionOpened: vi.fn(),
@@ -90,7 +96,6 @@ function createIncidents() {
     paymentCardRefreshFailed: vi.fn(),
     coachingEndNotPropagated: vi.fn(),
     coachingPeriodNotPropagated: vi.fn(),
-    renewalHoldLiftFailed: vi.fn(),
   } satisfies CoachingSubscriptionIncidentsPort;
 }
 

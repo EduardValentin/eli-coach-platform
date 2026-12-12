@@ -1,4 +1,4 @@
-type ProgramStartFailedIncident = {
+type ClientFailure = {
   clientId: string;
   error: unknown;
 };
@@ -15,7 +15,8 @@ type ProgramPublicationIncident = {
 };
 
 export interface ProgramIncidentsPort {
-  programStartFailed(incident: ProgramStartFailedIncident): void;
+  programStartFailed(incident: ClientFailure): void;
+  paidCoachingNotSettled(incident: ClientFailure): void;
   programPublicationEmailFailed(incident: ProgramPublicationIncident): void;
   programPublicationBellFailed(incident: ProgramPublicationIncident): void;
 }

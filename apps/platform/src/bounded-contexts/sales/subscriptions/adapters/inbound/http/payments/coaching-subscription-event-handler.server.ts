@@ -1,6 +1,7 @@
 import {
   COACHING_SUBSCRIPTION_PURPOSE,
   type ReconcileSubscriptionEventUseCase,
+  type SettleRenewalUseCase,
 } from "~/bounded-contexts/sales/subscriptions/domain/coaching-subscription";
 import { toSubscriptionEvent } from "~/bounded-contexts/sales/subscriptions/adapters/outbound/payments/coaching-subscription-change.server";
 import type { PaymentEventHandling } from "~/bounded-contexts/sales/shared/payments/adapters/inbound/http/payment-event-handlers.server";
@@ -13,6 +14,7 @@ import type {
 
 type CoachingSubscriptionEventHandlerOptions = {
   reconcileSubscriptionEventUseCase: ReconcileSubscriptionEventUseCase;
+  settleRenewalUseCase: Pick<SettleRenewalUseCase, "execute">;
 };
 
 export class CoachingSubscriptionEventHandler
@@ -39,6 +41,13 @@ export class CoachingSubscriptionEventHandler
         eventId,
         event,
       });
+
+    if (
+      reconciled.status === "recorded" &&
+      reconciled.renewalConfirmationAwaited
+    ) {
+      await this.options.settleRenewalUseCase.execute(reconciled.clientId);
+    }
 
     return reconciled.status;
   }

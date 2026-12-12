@@ -1,3 +1,4 @@
+import { addMonths, subDays } from 'date-fns';
 import { describe, expect, it } from 'vitest';
 import {
   cancel,
@@ -8,7 +9,7 @@ import {
   needsRefund,
   outstandingRefundCents,
   periodEnd,
-  resolveDay1,
+  programDelivered,
   settleRefund,
   startNow,
   type CoachingSubscription,
@@ -26,6 +27,7 @@ type SubscriptionOverrides = {
   startPath?: SubscriptionStartPath;
   day1?: Date;
   periodEndsAt?: Date;
+  purchasedAt?: Date;
   status?: CoachingSubscription['status'];
   amountPaidCents?: number;
 };
@@ -34,7 +36,7 @@ function subscription(overrides: SubscriptionOverrides): CoachingSubscription {
   return {
     bundle: overrides.bundle ?? 3,
     startPath: overrides.startPath ?? 'immediate',
-    purchasedAt: PURCHASED_AT,
+    purchasedAt: overrides.purchasedAt ?? PURCHASED_AT,
     amountPaidCents: overrides.amountPaidCents ?? AMOUNT_PAID_CENTS,
     status: overrides.status ?? 'not-started',
     day1: overrides.day1,
@@ -43,80 +45,71 @@ function subscription(overrides: SubscriptionOverrides): CoachingSubscription {
   };
 }
 
-describe('resolveDay1', () => {
-  it('starts the immediate path the day the program is ready', () => {
+describe('delivering her program', () => {
+  const DELIVERED_AT = new Date(2026, 1, 9, 9);
+
+  it('starts her paid period the day version 1 is published, however long after the purchase', () => {
     // arrange
-    const programReadyAt = new Date(2026, 0, 15, 9);
+    const purchased = subscription({ startPath: 'immediate', bundle: 3 });
 
     // act
-    const day1 = resolveDay1({
-      purchasedAt: PURCHASED_AT,
-      programReadyAt,
-      startPath: 'immediate',
-    });
+    const delivered = programDelivered(purchased, DELIVERED_AT);
 
     // assert
-    expect(day1).toEqual(programReadyAt);
+    expect(delivered.day1).toEqual(DELIVERED_AT);
+    expect(delivered.periodEndsAt).toEqual(addMonths(DELIVERED_AT, 3));
   });
 
-  it('caps the immediate path at fourteen days after the purchase', () => {
+  it('starts the waiting path the same way', () => {
     // arrange
-    const programReadyAt = new Date(2026, 1, 1, 9);
+    const purchased = subscription({ startPath: 'waiting', bundle: 3 });
 
     // act
-    const day1 = resolveDay1({
-      purchasedAt: PURCHASED_AT,
-      programReadyAt,
-      startPath: 'immediate',
-    });
+    const delivered = programDelivered(purchased, DELIVERED_AT);
 
     // assert
-    expect(day1).toEqual(WITHDRAWAL_DEADLINE);
+    expect(delivered.day1).toEqual(DELIVERED_AT);
+    expect(delivered.periodEndsAt).toEqual(addMonths(DELIVERED_AT, 3));
   });
 
-  it('leaves the immediate path without a day 1 until the program is ready', () => {
+  it('records day 1 and keeps the end date of a subscription cancelled before delivery', () => {
     // arrange
-    const programReadyAt = null;
+    const periodEndsAt = addMonths(PURCHASED_AT, 3);
+    const cancelled = subscription({ status: 'cancelled', periodEndsAt });
 
     // act
-    const day1 = resolveDay1({
-      purchasedAt: PURCHASED_AT,
-      programReadyAt,
-      startPath: 'immediate',
-    });
+    const delivered = programDelivered(cancelled, DELIVERED_AT);
 
     // assert
-    expect(day1).toBeNull();
+    expect(delivered.day1).toEqual(DELIVERED_AT);
+    expect(delivered.status).toBe('cancelled');
+    expect(delivered.periodEndsAt).toEqual(periodEndsAt);
   });
 
-  it('starts the waiting path the day the program is ready', () => {
+  it('leaves a subscription that already has a day 1 as it is', () => {
     // arrange
-    const programReadyAt = new Date(2026, 0, 30, 9);
-
-    // act
-    const day1 = resolveDay1({
-      purchasedAt: PURCHASED_AT,
-      programReadyAt,
-      startPath: 'waiting',
+    const running = subscription({
+      status: 'active',
+      day1: PURCHASED_AT,
+      periodEndsAt: addMonths(PURCHASED_AT, 3),
     });
 
+    // act
+    const delivered = programDelivered(running, DELIVERED_AT);
+
     // assert
-    expect(day1).toEqual(programReadyAt);
+    expect(delivered).toBe(running);
   });
 
-  it('leaves the waiting path without a day 1 until the program is ready', () => {
+  it('leaves an ended subscription as it is', () => {
     // arrange
-    const programReadyAt = null;
+    const ended = subscription({ status: 'ended', periodEndsAt: PURCHASED_AT });
 
     // act
-    const day1 = resolveDay1({
-      purchasedAt: PURCHASED_AT,
-      programReadyAt,
-      startPath: 'waiting',
-    });
+    const delivered = programDelivered(ended, DELIVERED_AT);
 
     // assert
-    expect(day1).toBeNull();
+    expect(delivered).toBe(ended);
   });
 });
 
@@ -328,6 +321,69 @@ describe('which cancellation applies', () => {
     // assert
     expect(rule).toBe('no-refund');
   });
+  it('ends at once without a refund when she is still waiting after the bundle length has passed', () => {
+    // arrange
+    const now = new Date(2026, 5, 1, 12);
+    const waiting = subscription({
+      bundle: 3,
+      startPath: 'waiting',
+      purchasedAt: subDays(now, 100),
+    });
+
+    // act
+    const rule = cancellationRule(waiting, now);
+
+    // assert
+    expect(rule).toBe('no-refund-ends-now');
+  });
+
+  it('still keeps her access on the last moment before the bundle length passes', () => {
+    // arrange
+    const waiting = subscription({ bundle: 3, startPath: 'waiting' });
+    const now = new Date(addMonths(PURCHASED_AT, 3).getTime() - 1000);
+
+    // act
+    const rule = cancellationRule(waiting, now);
+
+    // assert
+    expect(rule).toBe('no-refund');
+  });
+
+  it("ends an Active client's coaching at once when her paid-through has passed", () => {
+    // arrange
+    const now = new Date(2026, 5, 1, 12);
+    const day1 = subDays(now, 100);
+    const active = subscription({
+      bundle: 3,
+      day1,
+      periodEndsAt: addMonths(day1, 3),
+      status: 'active',
+    });
+
+    // act
+    const rule = cancellationRule(active, now);
+
+    // assert
+    expect(rule).toBe('no-refund-ends-now');
+  });
+
+  it("keeps an Active client's access rule while her paid-through is still ahead", () => {
+    // arrange
+    const now = new Date(2026, 5, 1, 12);
+    const day1 = subDays(now, 1);
+    const active = subscription({
+      bundle: 3,
+      day1,
+      periodEndsAt: addMonths(day1, 3),
+      status: 'active',
+    });
+
+    // act
+    const rule = cancellationRule(active, now);
+
+    // assert
+    expect(rule).toBe('no-refund');
+  });
 });
 
 describe('cancelling', () => {
@@ -408,6 +464,69 @@ describe('cancelling', () => {
       cancelledAt: now,
       periodEndsAt: new Date(2026, 1, 24, 12),
     });
+  });
+
+  it('ends her coaching at once with nothing due back when the bundle length has passed', () => {
+    // arrange
+    const now = new Date(2026, 5, 1, 12);
+    const waiting = subscription({
+      bundle: 3,
+      startPath: 'waiting',
+      purchasedAt: subDays(now, 100),
+    });
+
+    // act
+    const cancelled = cancel(waiting, now);
+
+    // assert
+    expect(cancelled).toEqual({
+      ...waiting,
+      status: 'ended',
+      cancelledAt: now,
+      periodEndsAt: now,
+    });
+    expect(cancelled.refund).toBeUndefined();
+  });
+
+  it("ends an Active client's coaching at once without a refund when her paid-through has passed", () => {
+    // arrange
+    const now = new Date(2026, 5, 1, 12);
+    const day1 = subDays(now, 100);
+    const active = subscription({
+      bundle: 3,
+      day1,
+      periodEndsAt: addMonths(day1, 3),
+      status: 'active',
+    });
+
+    // act
+    const cancelled = cancel(active, now);
+
+    // assert
+    expect(cancelled.status).toBe('ended');
+    expect(cancelled.cancelledAt).toEqual(now);
+    expect(cancelled.periodEndsAt).toEqual(now);
+    expect(cancelled.refund).toBeUndefined();
+  });
+
+  it("keeps an Active client's access until her paid-through while it is still ahead", () => {
+    // arrange
+    const now = new Date(2026, 5, 1, 12);
+    const day1 = subDays(now, 1);
+    const paidThrough = addMonths(day1, 3);
+    const active = subscription({
+      bundle: 3,
+      day1,
+      periodEndsAt: paidThrough,
+      status: 'active',
+    });
+
+    // act
+    const cancelled = cancel(active, now);
+
+    // assert
+    expect(cancelled.status).toBe('cancelled');
+    expect(cancelled.periodEndsAt).toEqual(paidThrough);
   });
 
   it('leaves a cancelled subscription as it is', () => {
