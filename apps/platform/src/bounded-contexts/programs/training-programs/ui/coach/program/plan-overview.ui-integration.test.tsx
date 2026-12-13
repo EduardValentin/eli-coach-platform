@@ -37,7 +37,7 @@ import {
 import { EditorAnnouncerProvider } from "./editor-announcer";
 import type { BlocksUpdate } from "./plan-block-list";
 import { PlanOverview } from "./plan-overview";
-import type { BlockPlace, PlanStandings } from "./use-builder-state";
+import type { BlockPlace, PlanStandings } from "./plan-standings";
 
 const SETUP: BlockSetup = {
   splitShape: "full-body",

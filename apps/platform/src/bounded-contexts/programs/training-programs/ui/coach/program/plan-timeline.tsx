@@ -27,7 +27,7 @@ import {
   useTimelineLayout,
   useWeekToolbar,
 } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/timeline-blocks";
-import type { PlanStandings } from "./use-builder-state";
+import type { PlanStandings } from "./plan-standings";
 
 const BLOCK_SWATCH: Record<BlockType, string> = {
   foundation: "bg-training-foundation",

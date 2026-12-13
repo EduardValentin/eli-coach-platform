@@ -15,7 +15,7 @@ import { weeksText } from "~/bounded-contexts/programs/training-programs/ui/shar
 import { PlanBlockList, type BlocksUpdate } from "./plan-block-list";
 import { usePlaceHeading } from "./place-heading";
 import { PlanTimeline } from "./plan-timeline";
-import type { PlanStandings } from "./use-builder-state";
+import type { PlanStandings } from "./plan-standings";
 
 type PlanOverviewProps = {
   content: ProgramContent;

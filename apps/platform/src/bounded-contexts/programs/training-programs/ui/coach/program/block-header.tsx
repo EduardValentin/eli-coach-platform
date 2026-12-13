@@ -53,7 +53,7 @@ import {
   useDestructiveConfirm,
 } from "./destructive-confirm";
 import { usePlaceHeading } from "./place-heading";
-import type { BlockUnderWay } from "./use-builder-state";
+import type { BlockUnderWay } from "./plan-standings";
 import { useWeeksField } from "./weeks-field";
 
 export type BlockHeaderProps = {

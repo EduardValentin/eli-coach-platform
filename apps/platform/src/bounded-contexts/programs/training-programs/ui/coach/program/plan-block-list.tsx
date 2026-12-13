@@ -39,7 +39,7 @@ import {
 import { DragPreview, InsertionLine } from "./dnd-parts";
 import { useEditorAnnouncer } from "./editor-announcer";
 import { usePlaceHeading } from "./place-heading";
-import type { BlockUnderWay, PlanStandings } from "./use-builder-state";
+import type { BlockUnderWay, PlanStandings } from "./plan-standings";
 import { useWeeksField, WeeksField, WeeksFieldNotes } from "./weeks-field";
 
 export type BlocksUpdate = (blocks: Block[]) => Block[];

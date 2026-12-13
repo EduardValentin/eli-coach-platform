@@ -7,7 +7,8 @@ import { BlockWorkspace } from "./block-workspace";
 import { EndedBlock } from "./ended-block";
 import { PlanOverview } from "./plan-overview";
 import { ProgramSettings, PublishedProgramSettings } from "./program-settings";
-import { hasEnded, type BuilderState } from "./use-builder-state";
+import { hasEnded } from "./plan-standings";
+import { type BuilderState } from "./use-builder-state";
 
 export type SessionOpening = {
   openSessionId: string | undefined;

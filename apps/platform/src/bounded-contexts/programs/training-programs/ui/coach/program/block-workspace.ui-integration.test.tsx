@@ -28,7 +28,7 @@ import {
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
 import { BlockWorkspace, openSessionIdOf } from "./block-workspace";
-import type { BlockUnderWay } from "./use-builder-state";
+import type { BlockUnderWay } from "./plan-standings";
 import { EditorAnnouncerProvider } from "./editor-announcer";
 
 const SETUP = {

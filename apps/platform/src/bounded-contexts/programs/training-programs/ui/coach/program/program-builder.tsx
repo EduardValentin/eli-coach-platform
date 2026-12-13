@@ -62,8 +62,8 @@ import { PublishDialog } from "./publish-dialog";
 import { openSessionIdOf } from "./block-workspace";
 import { ProgramOutline } from "./program-outline";
 import type { SaveState } from "./use-autosaved-draft";
+import { hasEnded } from "./plan-standings";
 import {
-  hasEnded,
   useBuilderState,
   type BuilderState,
   type DraftView,

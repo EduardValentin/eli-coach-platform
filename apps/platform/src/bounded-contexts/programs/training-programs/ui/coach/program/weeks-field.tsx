@@ -6,7 +6,7 @@ import type { Block } from "~/bounded-contexts/programs/training-programs/public
 
 import { objectPronoun } from "~/bounded-contexts/scheduling/assessment-calls/ui/shared/visitor-profile-display";
 import { weeksText } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/plan-weeks";
-import type { BlockUnderWay } from "./use-builder-state";
+import type { BlockUnderWay } from "./plan-standings";
 
 type WeeksFieldInput = {
   block: Block;

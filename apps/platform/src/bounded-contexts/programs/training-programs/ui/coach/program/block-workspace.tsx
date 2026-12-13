@@ -27,7 +27,7 @@ import { CollapsedSessionCard, OpenSessionCard } from "./session-card";
 import { SESSION_NAME_LABEL } from "./session-card-parts";
 import { SessionDragLayer, type LibraryDrops } from "./session-dnd";
 import { useMeasuredHeight } from "./use-measured-height";
-import type { BlockUnderWay } from "./use-builder-state";
+import type { BlockUnderWay } from "./plan-standings";
 import { usePendingFocus } from "./use-pending-focus";
 import { WeekDays } from "./week-days";
 

@@ -23,7 +23,7 @@ import {
 } from "./block-parts";
 import { isSameSection, OVERVIEW, type EditorSection } from "./editor-section";
 import { PlanStrip } from "./plan-timeline";
-import type { PlanStandings } from "./use-builder-state";
+import type { PlanStandings } from "./plan-standings";
 
 type EditorRailProps = {
   blocks: readonly Block[];

@@ -38,7 +38,7 @@ import {
 } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/week-view";
 import { BlockHeader, type BlockHeaderProps } from "./block-header";
 import { useEditorAnnouncer } from "./editor-announcer";
-import type { BlockUnderWay, DatedPlan } from "./use-builder-state";
+import type { BlockUnderWay, DatedPlan } from "./plan-standings";
 import { useMeasuredHeight } from "./use-measured-height";
 
 const DAYS_PER_WEEK = 7;

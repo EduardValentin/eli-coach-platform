@@ -22,7 +22,7 @@ import {
   longDayMonthText,
 } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/calendar-days";
 import { weeksText } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/plan-weeks";
-import type { BlockPlace } from "./use-builder-state";
+import type { BlockPlace } from "./plan-standings";
 
 export const STARTED_BLOCK_REASON =
   "A block that has started stays in the plan.";
