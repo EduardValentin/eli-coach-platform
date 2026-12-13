@@ -2947,8 +2947,9 @@ describe("an ended block opened in a later draft", () => {
         .getAllByRole("button", { name: /actions$/ })
         .map((button) => button.getAttribute("aria-label")),
     ).toEqual(["Block actions"]);
+    expect(editor().querySelector("[data-drag-handle]")).toBeNull();
     expect(
-      within(editor()).queryAllByRole("button", { name: /drag|move/i }),
+      within(editor()).queryAllByRole("button", { name: /^Reorder/ }),
     ).toEqual([]);
     expect(
       screen.queryByRole("button", { name: "Exercise library" }),

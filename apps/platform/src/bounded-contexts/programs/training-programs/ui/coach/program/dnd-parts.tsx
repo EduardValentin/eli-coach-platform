@@ -77,6 +77,7 @@ export function DragHandle({
         "flex h-7 shrink-0 cursor-grab touch-none items-center text-text-secondary select-none hover:text-text-primary active:cursor-grabbing",
         className,
       )}
+      data-drag-handle=""
       ref={handleRef}
     >
       <GripVertical size={16} />
