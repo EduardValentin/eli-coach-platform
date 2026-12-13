@@ -16,6 +16,7 @@ import { ClientOnboardingJourney } from "~integration-test-config/client-onboard
 import {
   ExerciseLibraryJourney,
   type ExerciseFields,
+  type PlayableExercise,
   type UploadedVideo,
 } from "~integration-test-config/exercise-library-journey";
 import {
@@ -113,8 +114,6 @@ const USES = [
 ] as const;
 
 type Use = (typeof USES)[number]["use"];
-
-type Playable = { exerciseId: string; videoId: string };
 
 let video: UploadedVideo;
 
@@ -269,7 +268,7 @@ describe("a client playing the video of an exercise in her program", () => {
 
     it("refuses an exercise only her draft uses, as the coach still plays it", async () => {
       // arrange
-      const draftExercise = await uploaded({
+      const draftExercise = await playable({
         ...RESISTANCE,
         name: "Draft row",
       });
@@ -312,7 +311,7 @@ describe("a client playing the video of an exercise in her program", () => {
     it("refuses an exercise only another client's program uses, and plays her own", async () => {
       // arrange
       const { exercises } = await clientWithPublishedPlan();
-      const marias = await uploaded({ ...RESISTANCE, name: "Maria's press" });
+      const marias = await playable({ ...RESISTANCE, name: "Maria's press" });
       await programs.publishedReadingClient(
         MARIA_CLIENT,
         planWithRow(marias.exerciseId),
@@ -425,46 +424,24 @@ describe("a client playing the video of an exercise in her program", () => {
   });
 });
 
-async function uploaded(fields: ExerciseFields): Promise<Playable> {
-  const response = await library.createWithVideo(
-    COACH_SESSION,
-    { ...fields, video: "attach" },
-    video,
-  );
-  await expectStatus(Promise.resolve(response), 200);
-  const rows = (await library.exerciseRows()).filter(
-    ({ name }) => name === fields.name,
-  );
-  const [created] = rows;
-
-  if (!created) {
-    throw new Error(`${fields.name} was not stored.`);
-  }
-
-  const { videoId } = await library.videoColumnsOf(created.id);
-
-  if (!videoId) {
-    throw new Error(`${fields.name} stored no video.`);
-  }
-
-  return { exerciseId: created.id, videoId };
-}
-
 async function clientWithPublishedPlan(): Promise<{
-  exercises: Record<Use, Playable>;
-  unused: Playable;
+  exercises: Record<Use, PlayableExercise>;
+  unused: PlayableExercise;
 }> {
   const entries = await Promise.all(
-    USES.map(async ({ use, exercise }) => [use, await uploaded(exercise)]),
+    USES.map(async ({ use, exercise }) => [use, await playable(exercise)]),
   );
-  const exercises = Object.fromEntries(entries) as Record<Use, Playable>;
-  const unused = await uploaded({ ...RESISTANCE, name: "Unused lunge" });
+  const exercises = Object.fromEntries(entries) as Record<
+    Use,
+    PlayableExercise
+  >;
+  const unused = await playable({ ...RESISTANCE, name: "Unused lunge" });
   await programs.publishedReadingClient(ANA_CLIENT, planUsing(exercises));
 
   return { exercises, unused };
 }
 
-function planUsing(exercises: Record<Use, Playable>) {
+function planUsing(exercises: Record<Use, PlayableExercise>) {
   return plan(
     planBlock({
       id: "b1",
@@ -558,4 +535,8 @@ async function endHerCoaching(): Promise<void> {
   if (response.status !== 200) {
     throw new Error(`Ending her coaching answered ${response.status}.`);
   }
+}
+
+function playable(fields: ExerciseFields): Promise<PlayableExercise> {
+  return library.playableExercise(fields, video);
 }

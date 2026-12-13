@@ -22,6 +22,7 @@ import { ClientsJourney } from "~integration-test-config/clients-journey";
 import {
   ExerciseLibraryJourney,
   type ExerciseFields,
+  type PlayableExercise,
 } from "~integration-test-config/exercise-library-journey";
 import { NotificationsJourney } from "~integration-test-config/notifications-journey";
 import {
@@ -1998,33 +1999,13 @@ async function laterBellItems() {
   return entries.filter(({ facts }) => facts.publication === "later");
 }
 
-/** A library exercise with a stored video, as her player asks for it. */
-async function playable(
-  name: string,
-): Promise<{ exerciseId: string; videoId: string }> {
-  const response = await library.createWithVideo(
-    COACH_SESSION,
-    { ...BACK_SQUAT, name, video: "attach" },
+async function playable(name: string): Promise<PlayableExercise> {
+  return library.playableExercise(
+    { ...BACK_SQUAT, name },
     {
       name: "demo.mp4",
       type: "video/mp4",
       bytes: new Uint8Array(await readFile(LANDSCAPE_SAMPLE_VIDEO_PATH)),
     },
   );
-  await expectStatus(Promise.resolve(response), 200);
-  const created = (await library.exerciseRows()).find(
-    (exercise) => exercise.name === name,
-  );
-
-  if (!created) {
-    throw new Error(`${name} was not stored.`);
-  }
-
-  const { videoId } = await library.videoColumnsOf(created.id);
-
-  if (!videoId) {
-    throw new Error(`${name} stored no video.`);
-  }
-
-  return { exerciseId: created.id, videoId };
 }

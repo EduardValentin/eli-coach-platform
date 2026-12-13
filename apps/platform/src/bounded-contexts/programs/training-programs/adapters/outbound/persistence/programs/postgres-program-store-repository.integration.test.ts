@@ -1,7 +1,7 @@
 import { createUnitOfWork } from "~/shared/database/index.server";
 import {
   CalendarDay,
-  type Program,
+  Program,
 } from "~/bounded-contexts/programs/training-programs/domain/program";
 import {
   afterAll,
@@ -95,6 +95,33 @@ describe("PostgresProgramStoreRepository", () => {
       { number: 1, status: "published" },
       { number: 2, status: "draft" },
     ]);
+  });
+
+  it("answers draft-exists to a draft of version 3 added beside her stored draft of version 2, and the unit of work goes on", async () => {
+    // arrange
+    const clientId = await programs.beginnerPlanPublishedOn(VERSION_ONE_AT);
+    const database = suite.postgres.applicationDatabase();
+    const repository = new PostgresProgramStoreRepository(database);
+    const withDraft = startedVersionOf(
+      await storedProgram(repository, clientId),
+    );
+    await repository.addDraft(withDraft);
+    const withThirdDraft = withDraftNumbered(withDraft, 3);
+
+    // act
+    const outcome = await createUnitOfWork(database)(async () => ({
+      added: await repository.addDraft(withThirdDraft),
+      versions: (await repository.findByClientId(clientId))?.versionListing(),
+    }));
+
+    // assert
+    expect(outcome).toEqual({
+      added: "draft-exists",
+      versions: [
+        { number: 1, status: "published", publishedAt: VERSION_ONE_AT },
+        { number: 2, status: "draft", publishedAt: null },
+      ],
+    });
   });
 
   it("supersedes the published version and publishes the draft in one write, keeping day 1", async () => {
@@ -201,4 +228,15 @@ function startedVersionOf(program: Program): Program {
   }
 
   return start.program;
+}
+
+function withDraftNumbered(program: Program, number: number): Program {
+  const snapshot = program.toSnapshot();
+
+  return Program.reconstitute({
+    ...snapshot,
+    versions: snapshot.versions.map((version) =>
+      version.status === "draft" ? { ...version, number } : version,
+    ),
+  });
 }

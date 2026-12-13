@@ -199,7 +199,7 @@ export class PostgresProgramStoreRepository implements ProgramStorePort {
           .returning({ number: programVersionsTable.number });
 
         if (publishedVersions.length === 0) {
-          savepoint.rollback();
+          return savepoint.rollback();
         }
 
         await savepoint
