@@ -35,8 +35,10 @@ import {
   BACK_SQUAT,
   beginnerPlan,
   clientSessionOf,
+  coachClientPage,
   exerciseRow,
   programBuilderPage,
+  programPage,
   programPlan,
   SIGNED_OUT,
   TrainingProgramsJourney,
@@ -53,9 +55,13 @@ const programs = new TrainingProgramsJourney(rig, onboarding);
 
 const ANA_CLIENT = clientSessionOf(ANA);
 
+const UTC = "UTC";
+
 const VERSION_ONE_PUBLISHED_AT = new Date("2026-12-04T12:00:00.000Z");
 
 const VERSION_TWO_STARTED_AT = new Date("2026-12-16T12:00:00.000Z");
+
+const VERSION_THREE_STARTED_AT = new Date("2026-12-18T12:00:00.000Z");
 
 const UNKNOWN_CLIENT_ID = "0b8d2f7e-2f55-4d3e-9d7c-7d7a3f1c2b10";
 
@@ -291,6 +297,162 @@ describe("starting a new version of a client's published program", () => {
     });
   });
 
+  describe("discarding a later draft", () => {
+    it("removes the draft of version 2 and nothing else, and answers her program page to open", async () => {
+      // arrange
+      const clientId = await publishedOnFriday();
+      await rig.holdClock(VERSION_TWO_STARTED_AT);
+      const ownPageBefore = textNodesOf(
+        await visibleDocument(await programs.openOwnProgram(ANA_CLIENT)),
+      );
+      const [versionOne] = await programs.versionRowsOf(clientId);
+      const publications = await programs.publicationRowsOf(clientId);
+      await expectStatus(programs.startVersion(clientId, COACH_SESSION), 200);
+
+      // act
+      const response = await programs.discard(COACH_SESSION, clientId);
+
+      // assert
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({
+        status: "discarded",
+        redirectTo: programPage(clientId),
+      });
+      expect(await programs.versionRowsOf(clientId)).toEqual([versionOne]);
+      expect(await programs.publicationRowsOf(clientId)).toEqual(publications);
+      expect(await programs.draftRowsOf(clientId)).toEqual([]);
+      const ownPage = await programs.openOwnProgram(ANA_CLIENT);
+      expect(ownPage.status).toBe(200);
+      expect(textNodesOf(await visibleDocument(ownPage))).toEqual(
+        ownPageBefore,
+      );
+    });
+
+    it("leaves the superseded and the published version as they were when it removes the draft of version 3", async () => {
+      // arrange
+      const clientId = await publishedOnFriday();
+      await rig.holdClock(VERSION_TWO_STARTED_AT);
+      await expectStatus(programs.startVersion(clientId, COACH_SESSION), 200);
+      await expectStatus(programs.publishStoredDraft(clientId, UTC), 200);
+      await rig.holdClock(VERSION_THREE_STARTED_AT);
+      const versions = await programs.versionRowsOf(clientId);
+      const publications = await programs.publicationRowsOf(clientId);
+      await expectStatus(programs.startVersion(clientId, COACH_SESSION), 200);
+
+      // act
+      const response = await programs.discard(COACH_SESSION, clientId);
+
+      // assert
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({
+        status: "discarded",
+        redirectTo: programPage(clientId),
+      });
+      expect(await programs.versionRowsOf(clientId)).toEqual(versions);
+      expect(await programs.publicationRowsOf(clientId)).toEqual(publications);
+      expect(publications.map(({ status }) => status)).toEqual([
+        "superseded",
+        "published",
+      ]);
+    });
+
+    it("lets a next start make a draft numbered 2 again", async () => {
+      // arrange
+      const clientId = await publishedOnFriday();
+      await rig.holdClock(VERSION_TWO_STARTED_AT);
+      await expectStatus(programs.startVersion(clientId, COACH_SESSION), 200);
+      await expectStatus(programs.discard(COACH_SESSION, clientId), 200);
+
+      // act
+      const response = await programs.startVersion(clientId, COACH_SESSION);
+
+      // assert
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({
+        status: "started",
+        redirectTo: programBuilderPage(clientId),
+      });
+      expect(await programs.versionRowsOf(clientId)).toEqual([
+        expect.objectContaining({ number: 1, status: "published" }),
+        expect.objectContaining({ number: 2, status: "draft" }),
+      ]);
+    });
+
+    it("lets the exercise only the discarded draft used be deleted", async () => {
+      // arrange
+      const clientId = await publishedOnFriday();
+      const hipThrust = await library.createAccepted(COACH_SESSION, HIP_THRUST);
+      await rig.holdClock(VERSION_TWO_STARTED_AT);
+      await expectStatus(programs.startVersion(clientId, COACH_SESSION), 200);
+      await programs.saveOverStoredDraft(
+        clientId,
+        withFoundationExercise((await storedSquat()).id, hipThrust.id),
+      );
+      await expectStatus(programs.discard(COACH_SESSION, clientId), 200);
+
+      // act
+      const response = await library.remove(COACH_SESSION, hipThrust.id);
+
+      // assert
+      expect(response.status).toBe(200);
+    });
+
+    it("removes the draft after her coaching has ended", async () => {
+      // arrange
+      const clientId = await publishedOnFriday();
+      await rig.holdClock(VERSION_TWO_STARTED_AT);
+      await expectStatus(programs.startVersion(clientId, COACH_SESSION), 200);
+      await endHerCoaching();
+
+      // act
+      const response = await programs.discard(COACH_SESSION, clientId);
+
+      // assert
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({
+        status: "discarded",
+        redirectTo: programPage(clientId),
+      });
+      expect(await programs.versionRowsOf(clientId)).toEqual([
+        expect.objectContaining({ number: 1, status: "published" }),
+      ]);
+    });
+
+    it("removes her whole program with its lone version 1 draft and answers her client page to open", async () => {
+      // arrange
+      const clientId = await programs.clientWithPublishableDraft({
+        visitor: ANA,
+        purchase: FIRST_PURCHASE,
+      });
+
+      // act
+      const response = await programs.discard(COACH_SESSION, clientId);
+
+      // assert
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({
+        status: "discarded",
+        redirectTo: coachClientPage(clientId),
+      });
+      expect(await programs.programRowsOf(clientId)).toEqual([]);
+      expect(await programs.versionRowsOf(clientId)).toEqual([]);
+    });
+
+    it("answers that there is no draft when only the published version is left, and changes nothing", async () => {
+      // arrange
+      const clientId = await publishedOnFriday();
+      const publications = await programs.publicationRowsOf(clientId);
+
+      // act
+      const response = await programs.discard(COACH_SESSION, clientId);
+
+      // assert
+      expect(response.status).toBe(409);
+      expect(await response.json()).toEqual({ error: "not-a-draft" });
+      expect(await programs.publicationRowsOf(clientId)).toEqual(publications);
+    });
+  });
+
   describe("access", () => {
     it("refuses a signed-in client's start and adds nothing", async () => {
       // arrange
@@ -316,6 +478,46 @@ describe("starting a new version of a client's published program", () => {
       expect(response.headers.get("location")).toContain("/sign-in");
       expect(await programs.draftRowsOf(clientId)).toEqual([]);
     });
+
+    it("refuses a signed-in client's discard and a signed-out visitor's, and keeps the draft", async () => {
+      // arrange
+      const clientId = await publishedOnFriday();
+      await rig.holdClock(VERSION_TWO_STARTED_AT);
+      await expectStatus(programs.startVersion(clientId, COACH_SESSION), 200);
+
+      // act
+      const asClient = await programs.discard(ANA_CLIENT, clientId);
+      const signedOut = await programs.discard(SIGNED_OUT, clientId);
+
+      // assert
+      expect(asClient.status).toBe(403);
+      expect(signedOut.status).toBe(302);
+      expect(signedOut.headers.get("location")).toContain("/sign-in");
+      expect(await programs.draftRowsOf(clientId)).toHaveLength(1);
+    });
+
+    it.each([
+      ["a client no one paid for", UNKNOWN_CLIENT_ID],
+      ["an id that is not one", "not-a-client-id"],
+    ])(
+      "answers 404 to a discard for %s and keeps her draft",
+      async (_case, clientId) => {
+        // arrange
+        const publishedClientId = await publishedOnFriday();
+        await rig.holdClock(VERSION_TWO_STARTED_AT);
+        await expectStatus(
+          programs.startVersion(publishedClientId, COACH_SESSION),
+          200,
+        );
+
+        // act
+        const response = await programs.discard(COACH_SESSION, clientId);
+
+        // assert
+        expect(response.status).toBe(404);
+        expect(await programs.draftRowsOf(publishedClientId)).toHaveLength(1);
+      },
+    );
 
     it.each([
       ["a client no one paid for", UNKNOWN_CLIENT_ID],

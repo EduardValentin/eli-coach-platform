@@ -1456,7 +1456,9 @@ describe("CoachProgramController discard", () => {
   it("discards her draft for the signed-in coach inside one unit of work and answers her page to open", async () => {
     // arrange
     const { coachProgramController, discardProgramDraft, unitOfWork } =
-      createController({ discard: { status: "discarded" } });
+      createController({
+        discard: { status: "discarded", left: "nothing" },
+      });
 
     // act
     const response = await coachProgramController.discard(
@@ -1474,6 +1476,26 @@ describe("CoachProgramController discard", () => {
     expect(discardProgramDraft).toHaveBeenCalledWith({
       clientId: CLIENT_ID,
       coachAccountId: COACH.id,
+    });
+  });
+
+  it("answers her program page to open when her published program is left", async () => {
+    // arrange
+    const { coachProgramController } = createController({
+      discard: { status: "discarded", left: "published-program" },
+    });
+
+    // act
+    const response = await coachProgramController.discard(
+      discardArgs(),
+      CLIENT_ID,
+    );
+
+    // assert
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      status: "discarded",
+      redirectTo: PROGRAM_PAGE,
     });
   });
 
@@ -1580,7 +1602,9 @@ function createController(
     .mockResolvedValue(options.publish ?? PUBLISHED);
   const discardProgramDraft = vi
     .fn()
-    .mockResolvedValue(options.discard ?? { status: "discarded" });
+    .mockResolvedValue(
+      options.discard ?? { status: "discarded", left: "nothing" },
+    );
   const unitOfWork = vi.fn((work: () => Promise<unknown>) => work());
   const programStartFailed = vi.fn();
   const settlePaidCoaching = vi.fn().mockResolvedValue(undefined);

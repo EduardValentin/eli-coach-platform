@@ -218,13 +218,21 @@ export class PostgresProgramStoreRepository implements ProgramStorePort {
     }
   }
 
-  async removeDraftProgram(program: Program): Promise<DraftProgramRemoval> {
+  async removeDraft(program: Program): Promise<DraftProgramRemoval> {
+    const draft = program
+      .toSnapshot()
+      .versions.find((version) => version.status === "draft");
+
+    if (!draft) {
+      return "not-a-draft";
+    }
+
     const removedDrafts = await this.executor
       .delete(programVersionsTable)
       .where(
         and(
           eq(programVersionsTable.programId, program.id),
-          eq(programVersionsTable.number, 1),
+          eq(programVersionsTable.number, draft.number),
           eq(programVersionsTable.status, "draft"),
         ),
       )
@@ -234,9 +242,11 @@ export class PostgresProgramStoreRepository implements ProgramStorePort {
       return "not-a-draft";
     }
 
-    await this.executor
-      .delete(programsTable)
-      .where(eq(programsTable.id, program.id));
+    if (program.draftDiscard() === "whole-program") {
+      await this.executor
+        .delete(programsTable)
+        .where(eq(programsTable.id, program.id));
+    }
 
     return "removed";
   }

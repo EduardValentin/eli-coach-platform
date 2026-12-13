@@ -18,5 +18,5 @@ export interface ProgramStorePort {
   addDraft(program: Program): Promise<DraftAddition>;
   saveDraft(write: DraftWrite): Promise<DraftSaveOutcome>;
   publishDraft(write: DraftWrite): Promise<DraftPublishOutcome>;
-  removeDraftProgram(program: Program): Promise<DraftProgramRemoval>;
+  removeDraft(program: Program): Promise<DraftProgramRemoval>;
 }

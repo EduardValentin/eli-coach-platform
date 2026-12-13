@@ -480,7 +480,10 @@ export class CoachProgramController {
         return Response.json(
           programDraftDiscardedAnswerSchema.parse({
             status: "discarded",
-            redirectTo: coachClientPath(clientId),
+            redirectTo:
+              result.left === "nothing"
+                ? coachClientPath(clientId)
+                : programPagePath(clientId),
           }),
         );
       case "unknown-client":
