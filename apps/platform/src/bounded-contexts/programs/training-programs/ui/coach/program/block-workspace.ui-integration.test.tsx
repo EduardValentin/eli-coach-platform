@@ -490,6 +490,41 @@ describe("the header of a block under way", () => {
     expect(changes).toEqual([]);
   });
 
+  it("describes the type by its own refusal while the block's length is refused too", async () => {
+    // arrange
+    const block = { ...newBlock(), weeks: 1 };
+    const { user } = renderWorkspace({
+      block,
+      underWay: {
+        ...IN_WEEK_TWO,
+        place: {
+          ...IN_WEEK_TWO.place,
+          refusals: [
+            {
+              code: "block-shorter-than-weeks-run",
+              blockId: block.id,
+              weeksRun: 2,
+            },
+          ],
+        },
+      },
+    });
+
+    // act
+    await user.click(screen.getByRole("combobox", { name: "Block type" }));
+    await user.click(await screen.findByRole("option", { name: "Deload" }));
+
+    // assert
+    expect(
+      screen.getByRole("combobox", { name: "Block type" }),
+    ).toHaveAccessibleDescription(
+      "This block has already run 2 weeks. A Deload lasts one week.",
+    );
+    expect(
+      screen.getByRole("spinbutton", { name: "Weeks" }),
+    ).toHaveAccessibleDescription(/Hypertrophy has already run 2 weeks$/);
+  });
+
   it("keeps Remove block in the block menu, unavailable with the reason", async () => {
     // arrange
     const { onRemove, user } = renderWorkspace({

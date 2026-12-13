@@ -10,8 +10,8 @@ import {
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
 import { FindingRow, FindingSection } from "./finding-list";
+import { isPlaceRefusal } from "./place-refusals";
 import {
-  isPlaceRefusal,
   PublishRefusalList,
   type ClientGender,
   type ListedRefusal,

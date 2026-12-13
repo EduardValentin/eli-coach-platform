@@ -2,7 +2,14 @@
 
 import "@testing-library/jest-dom/vitest";
 
-import { act, cleanup, render, screen, within } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
@@ -617,6 +624,26 @@ describe("the publish dialog for a draft that would move her", () => {
       ),
     ).toBeInTheDocument();
     expect(publishButton("Publish")).toBeDisabled();
+  });
+
+  it("says inside the dialog that the started blocks are restored", async () => {
+    // arrange
+    const { user } = renderDialog({
+      refusals: [LENGTHENED],
+      saving: savingIn("saved"),
+    });
+
+    // act
+    await user.click(
+      within(dialog()).getByRole("button", { name: "Restore started blocks" }),
+    );
+
+    // assert
+    await waitFor(() =>
+      expect(within(dialog()).getByRole("status")).toHaveTextContent(
+        "Started blocks restored",
+      ),
+    );
   });
 
   it("restores the started blocks and gives focus to Keep editing", async () => {

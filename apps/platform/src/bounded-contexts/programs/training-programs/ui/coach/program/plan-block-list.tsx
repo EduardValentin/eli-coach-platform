@@ -40,7 +40,7 @@ import { DragPreview, InsertionLine } from "./dnd-parts";
 import { useEditorAnnouncer } from "./editor-announcer";
 import { usePlaceHeading } from "./place-heading";
 import type { BlockUnderWay, PlanStandings } from "./plan-standings";
-import { refusesLength } from "./publish-refusal-list";
+import { refusesLength } from "./place-refusals";
 import { useWeeksField, WeeksField, WeeksFieldNotes } from "./weeks-field";
 
 export type BlocksUpdate = (blocks: Block[]) => Block[];

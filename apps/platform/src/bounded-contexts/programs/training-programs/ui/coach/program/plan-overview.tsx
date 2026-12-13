@@ -20,7 +20,7 @@ import { PlanBlockList, type BlocksUpdate } from "./plan-block-list";
 import { usePlaceHeading } from "./place-heading";
 import { PlanTimeline } from "./plan-timeline";
 import type { PlanStandings } from "./plan-standings";
-import { placeRefusalMessage } from "./publish-refusal-list";
+import { placeRefusalMessage } from "./place-refusals";
 
 type PlanOverviewProps = {
   content: ProgramContent;

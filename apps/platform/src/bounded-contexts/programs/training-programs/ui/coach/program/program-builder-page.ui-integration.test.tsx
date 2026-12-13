@@ -2117,11 +2117,14 @@ describe("a draft that would move her", () => {
     return screen.getByRole("dialog", { name: "Publish version 2" });
   }
 
-  async function expectAnnounced(text: string) {
+  async function expectAnnounced(
+    text: string,
+    where: Pick<typeof screen, "getAllByRole"> = screen,
+  ) {
     await waitFor(() =>
       expect(
-        screen
-          .getAllByRole("status", { hidden: true })
+        where
+          .getAllByRole("status")
           .some((region) => region.textContent === text),
       ).toBe(true),
     );
@@ -2342,7 +2345,7 @@ describe("a draft that would move her", () => {
     expect(
       within(dialog()).getByRole("button", { name: "Keep editing" }),
     ).toHaveFocus();
-    await expectAnnounced("Started blocks restored");
+    await expectAnnounced("Started blocks restored", within(dialog()));
     await settleSaves();
     await waitFor(() =>
       expect(

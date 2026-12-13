@@ -36,6 +36,7 @@ import {
   type FindingTarget,
   type ListedFindings,
 } from "./draft-findings";
+import { AnnouncementRegion, useAnnouncement } from "./editor-announcer";
 import type { ClientGender, ListedRefusal } from "./publish-refusal-list";
 import type { DraftSaving } from "./use-autosaved-draft";
 
@@ -251,6 +252,7 @@ export function PublishDialog({
   const navigate = useNavigate();
   const timeZone = useCalendarDayTimeZone();
   const keepEditing = useRef<HTMLButtonElement>(null);
+  const restoreAnnouncement = useAnnouncement();
   const [attempt, setAttempt] = useState<Attempt>(NO_ATTEMPT);
   const [shownOpen, setShownOpen] = useState(open);
   if (shownOpen !== open) {
@@ -297,6 +299,7 @@ export function PublishDialog({
     onRestore();
     setAttempt(NO_ATTEMPT);
     keepEditing.current?.focus();
+    restoreAnnouncement.announce("Started blocks restored");
   }
 
   const title = `Publish version ${draft.versionNumber}`;
@@ -314,6 +317,7 @@ export function PublishDialog({
       title={title}
     >
       <SheetDialogHeader description={description} title={title} />
+      <AnnouncementRegion message={restoreAnnouncement.message} />
       {open && (
         <PublishForm
           attempt={attempt}

@@ -4,6 +4,7 @@ import type { BlockingCode, RuleFinding, WarningCode } from '../../../domain/pro
 import { ResponsiveSheetDialog, SheetDialogActions, SheetDialogBody, SheetDialogFooter, SheetDialogHeader } from '../../ResponsiveSheetDialog';
 import { Alert, AlertAction } from '../../ui/alert';
 import { Button } from '../../ui/button';
+import { AnnouncementRegion, useAnnouncement } from './editorAnnouncer';
 import { ProgramFindings, type FindingTarget, type PlaceRepair } from './ProgramFindings';
 import type { DraftSaving } from './useAutosavedDraft';
 import type { PublishResult } from './useEditorState';
@@ -75,6 +76,7 @@ function PublishForm({ onOpenChange, version, problems, warnings, saving, onPubl
   const pending = refusing || notSaved ? null : pendingLabel(attempt, saving);
   const hasBody = refusing || notSaved || attempt.kind === 'failed' || warnings.length > 0;
   const hasFindings = refusing || warnings.length > 0;
+  const restoreAnnouncement = useAnnouncement();
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -94,10 +96,12 @@ function PublishForm({ onOpenChange, version, problems, warnings, saving, onPubl
     place.onRestore();
     onAttempt(NO_ATTEMPT);
     keepEditing.current?.focus();
+    restoreAnnouncement.announce('Started blocks restored');
   }
 
   return (
     <form noValidate onSubmit={event => void submit(event)} className="flex min-h-0 flex-1 flex-col">
+      <AnnouncementRegion message={restoreAnnouncement.message} />
       {hasBody && (
         <SheetDialogBody>
           <div className="grid gap-6">

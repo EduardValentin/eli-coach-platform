@@ -54,7 +54,7 @@ import {
 } from "./destructive-confirm";
 import { usePlaceHeading } from "./place-heading";
 import type { BlockUnderWay } from "./plan-standings";
-import { placeRefusalMessages, refusesLength } from "./publish-refusal-list";
+import { placeRefusalMessages, refusesLength } from "./place-refusals";
 import { useWeeksField } from "./weeks-field";
 
 export type BlockHeaderProps = {
@@ -358,10 +358,9 @@ export function BlockHeader({
       }),
     ),
   );
-  const problems = [
-    ...(typeChoice.problem ? [typeChoice.problem.text] : []),
-    ...placeRefusalMessages(placeRefusals, blocks),
-  ];
+  const typeProblem = typeChoice.problem;
+  const refusalMessages = placeRefusalMessages(placeRefusals, blocks);
+  const hasProblems = typeProblem !== null || refusalMessages.length > 0;
   const status = statusLine(block, underWay);
   const settings = useCollapsingSettings();
 
@@ -453,7 +452,8 @@ export function BlockHeader({
             }
             type={{
               problemId:
-                problems.length > 0 && !lengthRefused ? refusalsId : undefined,
+                typeProblem?.id ??
+                (hasProblems && !lengthRefused ? refusalsId : undefined),
               onChange: typeChoice.choose,
             }}
           />
@@ -464,14 +464,19 @@ export function BlockHeader({
               standing={ended}
             />
           )}
-          {problems.length > 0 && (
+          {hasProblems && (
             <div
               className="grid gap-1 border-b border-border-subtle px-4 py-2.5"
               data-parity="block-refusals"
               id={refusalsId}
             >
-              {problems.map((problem) => (
-                <InlineProblem key={problem}>{problem}</InlineProblem>
+              {typeProblem && (
+                <InlineProblem id={typeProblem.id}>
+                  {typeProblem.text}
+                </InlineProblem>
+              )}
+              {refusalMessages.map((message) => (
+                <InlineProblem key={message}>{message}</InlineProblem>
               ))}
             </div>
           )}

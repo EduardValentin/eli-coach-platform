@@ -6,7 +6,7 @@ import { WEEKDAYS } from "./vocabulary";
 
 const UPCOMING_WINDOW_DAYS = 14;
 
-export type UnfilledUpcomingBlock = { number: number; days: number };
+type UnfilledUpcomingBlock = { number: number; days: number };
 
 type DatedBlock = { weeks: number; filled: boolean };
 

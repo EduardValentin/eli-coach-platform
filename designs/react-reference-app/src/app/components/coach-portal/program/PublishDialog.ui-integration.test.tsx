@@ -602,6 +602,19 @@ describe('PublishDialog on a later draft', () => {
     await waitFor(() => expect(within(sheet).getByRole('button', { name: /^Publish( anyway)?$/ })).toBeEnabled(), SAVE_WAIT);
   });
 
+  it('says inside the publish dialog that the started blocks are restored', async () => {
+    // arrange
+    const user = renderProgramEditor(`${LATER}&pseed=draft-off-place`);
+    await user.click(screen.getByRole('button', { name: 'Publish' }));
+    const sheet = publishDialog(2);
+
+    // act
+    await user.click(within(sheet).getByRole('button', { name: 'Restore started blocks' }));
+
+    // assert
+    await waitFor(() => expect(within(sheet).getAllByRole('status').some(region => region.textContent === 'Started blocks restored')).toBe(true));
+  });
+
   it('shows the server’s place refusal and reads the builder on the day it answered', async () => {
     // arrange
     const user = renderProgramEditor(`${LATER}&pseed=versions-and-draft&pwrite=refuses-publish`);

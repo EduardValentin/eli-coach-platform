@@ -1,6 +1,6 @@
 export { BlockCalendar, type PlannedTraining } from "./block-calendar";
 export { BlockEditing, type DayChoice } from "./block-editing";
-export { BlockFilling, type UnfilledUpcomingBlock } from "./block-filling";
+export { BlockFilling } from "./block-filling";
 export { BlockLoss, type LossChange } from "./block-loss";
 export { BlockWeeks } from "./block-weeks";
 export { CalendarDay } from "./calendar-day";
@@ -80,7 +80,6 @@ export {
   type BlockStanding,
   type PlaceRefusal,
   type PublishedSpan,
-  type StartedPlan,
 } from "./plan-under-way";
 export { PlanSequence, type SequenceProblem } from "./plan-sequence";
 export { Program, type PublishedPlan, type VersionListing } from "./program";
