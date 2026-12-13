@@ -161,6 +161,52 @@ describe("ProgramVersion.firstDraft", () => {
   });
 });
 
+describe("ProgramVersion.nextDraft", () => {
+  it("is a draft of the given number, created and updated now and not yet published", () => {
+    // arrange
+    const content = suggestedContent();
+
+    // act
+    const version = ProgramVersion.nextDraft({ number: 2, content, at: NOW });
+
+    // assert
+    expect(version.toSnapshot()).toEqual({
+      number: 2,
+      status: "draft",
+      content,
+      createdAt: NOW,
+      updatedAt: NOW,
+      publishedAt: null,
+    });
+    expect([version.isDraft, version.isPublished]).toEqual([true, false]);
+  });
+});
+
+describe("ProgramVersion asSuperseded", () => {
+  it("supersedes a published version and keeps its content and publish time", () => {
+    // arrange
+    const published = ProgramVersion.reconstitute({
+      number: 1,
+      status: "published",
+      content: suggestedContent(),
+      createdAt: NOW,
+      updatedAt: NOW,
+      publishedAt: NOW,
+    });
+
+    // act
+    const superseded = published.asSuperseded();
+
+    // assert
+    expect(published.isPublished).toBe(true);
+    expect(superseded.toSnapshot()).toEqual({
+      ...published.toSnapshot(),
+      status: "superseded",
+    });
+    expect(superseded.isPublished).toBe(false);
+  });
+});
+
 function withFirstSession(change: (session: Session) => Session) {
   return firstBlockWithSessions(suggestedContent(), ([first, ...rest]) => [
     change(first),

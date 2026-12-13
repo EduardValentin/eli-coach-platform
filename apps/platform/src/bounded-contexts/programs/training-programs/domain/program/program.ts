@@ -1,12 +1,13 @@
 import { BlockFilling } from "./block-filling";
-import { CalendarDay } from "./calendar-day";
+import type { CalendarDay } from "./calendar-day";
 import type {
   ClientCoaching,
   ClientCoachingFacts,
 } from "./client-coaching-port";
 import type { ClientIdentity } from "./client-identity-port";
 import type { VersionExerciseUsage } from "./exercise-usage-port";
-import type { ProgramContent } from "./program-content";
+import { PlanUnderWay, type PlaceRefusal } from "./plan-under-way";
+import type { Block, ProgramContent } from "./program-content";
 import { ProgramExerciseIds } from "./program-exercise-ids";
 import type { ProgramSetup } from "./program-setup";
 import {
@@ -16,7 +17,13 @@ import {
   type ProgramVersionSnapshot,
 } from "./program-version";
 import { PublishRefusals, type PublishRefusal } from "./publish-refusals";
-import type { BlockType, ClientLevel, ProgramLanguage } from "./vocabulary";
+import type {
+  BlockType,
+  ClientLevel,
+  ProgramLanguage,
+  VersionStatus,
+  Weekday,
+} from "./vocabulary";
 
 export type ProgramSnapshot = {
   id: string;
@@ -63,17 +70,41 @@ type DraftChanges = {
   at: Date;
 };
 
+export type PublishDay = {
+  today: CalendarDay;
+  dayOne: CalendarDay | null;
+  checkInWeekday: Weekday | null;
+};
+
 type ProgramPublishing =
   | { status: "published"; program: Program }
-  | { status: "refused"; refusals: PublishRefusal[] }
+  | { status: "refused"; refusals: (PlaceRefusal | PublishRefusal)[] }
   | { status: "not-a-draft" };
 
 export type PublishedPlan = {
   versionNumber: number;
   publishedAt: Date;
   dayOne: Date;
-  blocks: { id: string; type: BlockType; weeks: number; written: boolean }[];
+  blocks: {
+    id: string;
+    type: BlockType;
+    weeks: number;
+    written: boolean;
+    filled: boolean;
+  }[];
 };
+
+export type VersionListing = {
+  number: number;
+  status: VersionStatus;
+  publishedAt: Date | null;
+};
+
+type NextVersionStart =
+  | { status: "started"; program: Program }
+  | { status: "draft-exists" | "nothing-published" };
+
+type DraftDiscard = "whole-program" | "draft-only" | "none";
 
 type DraftSaving =
   | { status: "saved"; program: Program }
@@ -179,6 +210,7 @@ export class Program {
           type: block.type,
           weeks: block.weeks,
           written: BlockFilling.isWritten(block),
+          filled: BlockFilling.isFilled(block),
         })),
       },
       content: published.content,
@@ -198,11 +230,18 @@ export class Program {
     return new Set(ids);
   }
 
-  private publishedSnapshot(): ProgramVersionSnapshot | undefined {
+  versionListing(): VersionListing[] {
     return this.versions
-      .map((version) => version.toSnapshot())
-      .filter((version) => version.status === "published")
-      .at(-1);
+      .map((version) => {
+        const { number, status, publishedAt } = version.toSnapshot();
+
+        return { number, status, publishedAt };
+      })
+      .sort((first, second) => first.number - second.number);
+  }
+
+  private publishedSnapshot(): ProgramVersionSnapshot | undefined {
+    return this.publishedVersion()?.toSnapshot();
   }
 
   draftUsage(coachAccountId: string): VersionExerciseUsage | null {
@@ -244,17 +283,42 @@ export class Program {
     };
   }
 
-  publish(at: Date): ProgramPublishing {
+  startNextVersion(at: Date): NextVersionStart {
+    if (this.draftVersion()) {
+      return { status: "draft-exists" };
+    }
+
+    const published = this.publishedSnapshot();
+
+    if (!published) {
+      return { status: "nothing-published" };
+    }
+
+    const draft = ProgramVersion.nextDraft({
+      number: Math.max(...this.versions.map((version) => version.number)) + 1,
+      content: structuredClone(published.content),
+      at,
+    });
+
+    return {
+      status: "started",
+      program: new Program({ ...this.fields, updatedAt: at }, [
+        ...this.versions,
+        draft,
+      ]),
+    };
+  }
+
+  publish(at: Date, day: PublishDay): ProgramPublishing {
     const draft = this.draftVersion();
 
     if (!draft) {
       return { status: "not-a-draft" };
     }
 
-    const today = utcDayOf(at);
-    const refusals = PublishRefusals.contentOf(
+    const refusals = this.publishRefusalsOf(
       draft.draftReading().content.plan.blocks,
-      { dayOne: today, today, checkInWeekday: null },
+      day,
     );
 
     if (refusals.length > 0) {
@@ -265,22 +329,24 @@ export class Program {
       status: "published",
       program: new Program(
         { ...this.fields, dayOne: this.fields.dayOne ?? at, updatedAt: at },
-        this.versions.map((version) =>
-          version === draft ? draft.asPublishedAt(at) : version,
-        ),
+        this.versions.map((version) => {
+          if (version === draft) return draft.asPublishedAt(at);
+          if (version.isPublished) return version.asSuperseded();
+
+          return version;
+        }),
       ),
     };
   }
 
-  canDiscardDraft(): boolean {
-    const [first, ...later] = this.versions;
+  draftDiscard(): DraftDiscard {
+    if (!this.draftVersion()) {
+      return "none";
+    }
 
-    return (
-      first !== undefined &&
-      first.isFirst &&
-      first.isDraft &&
-      later.length === 0
-    );
+    return this.versions.every((version) => version.isDraft)
+      ? "whole-program"
+      : "draft-only";
   }
 
   toSnapshot(): ProgramSnapshot {
@@ -293,12 +359,31 @@ export class Program {
   private draftVersion(): ProgramVersion | undefined {
     return this.versions.find((version) => version.isDraft);
   }
-}
 
-function utcDayOf(at: Date): CalendarDay {
-  return CalendarDay.of(
-    at.getUTCFullYear(),
-    at.getUTCMonth() + 1,
-    at.getUTCDate(),
-  );
+  private publishedVersion(): ProgramVersion | undefined {
+    return this.versions.find((version) => version.isPublished);
+  }
+
+  private publishRefusalsOf(
+    draftBlocks: readonly Block[],
+    { today, dayOne, checkInWeekday }: PublishDay,
+  ): (PlaceRefusal | PublishRefusal)[] {
+    const published = this.publishedSnapshot();
+    const placeRefusals =
+      published && dayOne
+        ? PlanUnderWay.on(
+            { blocks: published.content.plan.blocks, dayOne },
+            today,
+          ).placeRefusalsOf(draftBlocks)
+        : [];
+
+    return [
+      ...placeRefusals,
+      ...PublishRefusals.contentOf(draftBlocks, {
+        dayOne: dayOne ?? today,
+        today,
+        checkInWeekday,
+      }),
+    ];
+  }
 }

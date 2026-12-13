@@ -180,8 +180,20 @@ const PUBLISHED_PLAN = {
   publishedAt: PUBLISHED_AT,
   dayOne: PUBLISHED_AT,
   blocks: [
-    { id: "block-1", type: "foundation", weeks: 4, written: true },
-    { id: "block-2", type: "hypertrophy", weeks: 6, written: false },
+    {
+      id: "block-1",
+      type: "foundation",
+      weeks: 4,
+      written: true,
+      filled: true,
+    },
+    {
+      id: "block-2",
+      type: "hypertrophy",
+      weeks: 6,
+      written: false,
+      filled: false,
+    },
   ],
 } as const satisfies PublishedPlan;
 

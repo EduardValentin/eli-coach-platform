@@ -39,7 +39,7 @@ export class DiscardProgramDraftUseCase {
 
     const usage = program.draftUsage(coachAccountId);
 
-    if (!usage || !program.canDiscardDraft()) {
+    if (!usage || program.draftDiscard() !== "whole-program") {
       return { status: "not-a-draft" };
     }
     if ((await programStorePort.removeDraftProgram(program)) !== "removed") {

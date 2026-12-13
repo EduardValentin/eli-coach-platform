@@ -52,7 +52,15 @@ const PLAN = {
   versionNumber: 2,
   publishedAt: PUBLISHED_AT,
   dayOne: PUBLISHED_AT,
-  blocks: [{ id: "block-1", type: "foundation", weeks: 4, written: true }],
+  blocks: [
+    {
+      id: "block-1",
+      type: "foundation",
+      weeks: 4,
+      written: true,
+      filled: true,
+    },
+  ],
 } as const satisfies PublishedPlan;
 
 const NOW = new Date("2026-12-05T08:00:00.000Z");
