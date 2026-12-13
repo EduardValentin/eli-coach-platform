@@ -49,8 +49,12 @@ export function NextVersionAction({ journey, program, placement, onCoachingEnded
     try {
       await startDraft(journey.callId);
     } catch (error) {
-      setState(error instanceof CoachingEndedRefusal ? 'idle' : 'failed');
-      if (error instanceof CoachingEndedRefusal) onCoachingEnded?.();
+      if (!(error instanceof CoachingEndedRefusal)) {
+        setState('failed');
+        return;
+      }
+      setState('idle');
+      onCoachingEnded?.();
       return;
     }
     setState('idle');
@@ -72,7 +76,7 @@ export function NextVersionAction({ journey, program, placement, onCoachingEnded
       </Button>
       {state === 'failed' && (
         <InlineProblem role="alert" className={stack ? undefined : 'basis-full justify-end'} data-parity="next-version-problem">
-          The new version wasn't started. Try again.
+          The new version wasn’t started. Try again.
         </InlineProblem>
       )}
     </>

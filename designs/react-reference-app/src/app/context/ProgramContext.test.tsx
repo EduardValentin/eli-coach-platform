@@ -228,7 +228,7 @@ describe('publishing', () => {
 });
 
 describe('drafts', () => {
-  it('starts a draft from the current version with fresh ids and the same originIds', async () => {
+  it('starts a draft that copies the current version value for value, keeping every id and origin and sharing nothing', async () => {
     // arrange
     renderPrograms('?pseed=published');
     const published = currentVersion(hooks.programs.programFor(DEMO_JOURNEY_CALL_ID)!)!;
@@ -241,11 +241,16 @@ describe('drafts', () => {
     const [block] = published.content.plan.blocks;
     const [copy] = draft.content.plan.blocks;
     expect(draft).toMatchObject({ number: 2, state: 'draft', whatChanged: '' });
-    expect(copy.id).not.toBe(block.id);
-    expect(copy.originId).toBe(block.originId);
-    expect(copy.sessions[0].id).not.toBe(block.sessions[0].id);
-    expect(copy.sessions[0].originId).toBe(block.sessions[0].originId);
-    expect(copy.sessions[0].rows[0].id).not.toBe(block.sessions[0].rows[0].id);
+    expect(draft.content).toEqual(published.content);
+    expect([copy.id, copy.originId]).toEqual([block.id, block.originId]);
+    expect(copy.sessions.map(session => [session.id, session.originId, session.rows.map(row => row.id)])).toEqual(
+      block.sessions.map(session => [session.id, session.originId, session.rows.map(row => row.id)]),
+    );
+    expect(copy.cardioSessions.map(cardio => [cardio.id, cardio.segments.map(segment => segment.id)])).toEqual(
+      block.cardioSessions.map(cardio => [cardio.id, cardio.segments.map(segment => segment.id)]),
+    );
+    expect(copy).not.toBe(block);
+    expect(copy.sessions[0]).not.toBe(block.sessions[0]);
   });
 
   it('starts no second draft while a draft exists', async () => {

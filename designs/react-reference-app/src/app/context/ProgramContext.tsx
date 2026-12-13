@@ -5,7 +5,6 @@ import { useTraining } from './TrainingContext';
 import { coachingFactsFromAnswers, type CoachingFacts } from '../domain/clientProfile';
 import { coachingHasEnded, type ClientJourney } from '../domain/journey';
 import {
-  contentWithFreshIds,
   currentVersion,
   draftOf,
   programExerciseIds,
@@ -174,7 +173,7 @@ export function ProgramProvider({ children }: { children: ReactNode }) {
             state: 'draft',
             publishedAt: null,
             whatChanged: '',
-            content: contentWithFreshIds(current.content),
+            content: structuredClone(current.content),
           };
           return { ...program, versions: [...program.versions, draft] };
         });

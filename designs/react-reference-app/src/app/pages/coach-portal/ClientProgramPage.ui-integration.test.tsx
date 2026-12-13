@@ -682,7 +682,7 @@ describe('ClientProgramPage as the new-version story ships it', () => {
 
     // assert
     const header = screen.getByRole('banner');
-    expect(await within(header).findByRole('alert', {}, SERVICE_TIMEOUT)).toHaveTextContent("The new version wasn't started. Try again.");
+    expect(await within(header).findByRole('alert', {}, SERVICE_TIMEOUT)).toHaveTextContent("The new version wasn’t started. Try again.");
     expect(within(header).getByRole('button', { name: 'New version' })).not.toHaveAttribute('aria-busy');
     expect(screen.queryByText('builder')).not.toBeInTheDocument();
   });

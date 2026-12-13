@@ -406,7 +406,7 @@ describe('ProgramBlock as the new-version story ships it', () => {
 
     // assert
     const section = programSection();
-    expect(await within(section).findByRole('alert', {}, SERVICE_TIMEOUT)).toHaveTextContent("The new version wasn't started. Try again.");
+    expect(await within(section).findByRole('alert', {}, SERVICE_TIMEOUT)).toHaveTextContent("The new version wasn’t started. Try again.");
     expect(within(section).getByRole('button', { name: 'New version' })).not.toHaveAttribute('aria-busy');
     expect(screen.getByTestId('location')).toHaveTextContent('/coach/clients/c1');
     expect(screen.getByTestId('location')).not.toHaveTextContent('/draft');
