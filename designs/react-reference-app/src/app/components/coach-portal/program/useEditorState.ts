@@ -7,7 +7,7 @@ import { usePrograms } from '../../../context/ProgramContext';
 import { useTraining } from '../../../context/TrainingContext';
 import type { ClientJourney } from '../../../domain/journey';
 import { draftOf, type Block, type BlockType, type Program, type ProgramVersion } from '../../../domain/program';
-import { currentPosition, type PlanUnderWay } from '../../../domain/programCalendar';
+import { blockStanding, type PlanUnderWay } from '../../../domain/programCalendar';
 import { libraryEquipmentFor, setupFromJourney, type ProgramSetup } from '../../../domain/programOnboarding';
 import { blockingProblems, restoredBlocks, ruleContextFor, warnings, type BlockingCode, type RuleFinding } from '../../../domain/programRules';
 import { versionWithStandardText, versionWithText } from '../../../domain/programTexts';
@@ -33,11 +33,9 @@ export type DiscardResult = 'discarded' | 'failed' | 'changed-elsewhere';
 type EditorInput = { journey: ClientJourney; program: Program; draft: ProgramVersion; programPath: string };
 type SettingsPatch = Partial<Pick<Program, 'level' | 'language'>>;
 
-function defaultSection(draft: ProgramVersion, dayOne: Date | null, today: Date): EditorSection {
-  const { blocks } = draft.content.plan;
-  if (draft.number === 1) return { kind: 'plan' };
-  const position = currentPosition(blocks, dayOne, today);
-  return position.status === 'in-plan' ? { kind: 'block', blockId: blocks[position.blockIndex].id } : { kind: 'plan' };
+function defaultSection(plan: PlanUnderWay): EditorSection {
+  const current = plan.draftBlocks.find((_, index) => blockStanding(plan, index).status === 'current');
+  return current ? { kind: 'block', blockId: current.id } : { kind: 'plan' };
 }
 
 export function useEditorState({ journey, program: stored, draft: storedDraft, programPath }: EditorInput) {
@@ -56,7 +54,9 @@ export function useEditorState({ journey, program: stored, draft: storedDraft, p
   const plan: PlanUnderWay = { draftBlocks: content.plan.blocks, publishedBlocks: ruleContext.publishedBlocks, dayOne: ruleContext.dayOne, today };
   const draftPath = `${programPath}/draft`;
   const mode = modeOfPath(location.pathname);
-  const selected = sectionFromHash(location.hash, content.plan.blocks) ?? defaultSection(draft, ruleContext.dayOne, today);
+  // A builder that opened by default stays where it is when a restore brings back the block she is in.
+  const [heldSection, setHeldSection] = useState<EditorSection | null>(null);
+  const selected = sectionFromHash(location.hash, content.plan.blocks) ?? heldSection ?? defaultSection(plan);
   const equipment = libraryEquipmentFor(journey.profile.coaching?.equipment ?? []);
   const journeySetup = setupFromJourney(journey);
   const setup: ProgramSetup = {
@@ -106,6 +106,7 @@ export function useEditorState({ journey, program: stored, draft: storedDraft, p
   }
 
   function restoreStartedBlocks() {
+    setHeldSection(selected);
     updateBlocks(blocks => restoredBlocks({ ...plan, draftBlocks: blocks }));
     announce('Started blocks restored');
   }

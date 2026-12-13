@@ -823,6 +823,46 @@ describe('ProgramEditorPage on a later draft', () => {
     await user.click(screen.getByRole('option', { name: option }));
   }
 
+  it('opens on the block she is in, judged by the published plan even when the draft holds it shorter', () => {
+    // act
+    renderProgramEditor(`${UNDER_WAY}&pseed=draft-short-block`);
+
+    // assert
+    expect(within(rail()).getByRole('button', { name: /^2 Hypertrophy/ })).toHaveAttribute('aria-current', 'true');
+    expect(screen.getByRole('heading', { level: 1, name: 'Block 2 · Hypertrophy' })).toBeInTheDocument();
+  });
+
+  it('opens on the overview when the block she is in is missing from the draft', () => {
+    // act
+    renderProgramEditor(`${UNDER_WAY}&pseed=draft-off-place`);
+
+    // assert
+    expect(within(rail()).getByRole('button', { name: /^Overview/ })).toHaveAttribute('aria-current', 'true');
+    expect(screen.getByRole('heading', { level: 1, name: 'Overview' })).toBeInTheDocument();
+  });
+
+  it('stays on the overview it opened on once the started blocks are restored', async () => {
+    // arrange
+    const user = renderProgramEditor(`${UNDER_WAY}&pseed=draft-off-place`);
+    const alert = within(screen.getByRole('main')).getByRole('alert');
+
+    // act
+    await user.click(within(alert).getByRole('button', { name: 'Restore started blocks' }));
+
+    // assert
+    expect(screen.getByRole('heading', { level: 1, name: 'Overview' })).toHaveFocus();
+    expect(within(rail()).getByRole('button', { name: /^Overview/ })).toHaveAttribute('aria-current', 'true');
+  });
+
+  it('opens on the overview once the plan has run out, even with a block added after it', () => {
+    // act
+    renderProgramEditor(`${LATER}&jready=after-plan&pseed=draft-after-plan`);
+
+    // assert
+    expect(within(rail()).getByRole('button', { name: /^Overview/ })).toHaveAttribute('aria-current', 'true');
+    expect(screen.getByRole('heading', { level: 1, name: 'Overview' })).toBeInTheDocument();
+  });
+
   it('shows the level as fixed on a later draft and says why', async () => {
     // arrange
     const user = await openOverview(`${UNDER_WAY}&pseed=versions-and-draft`);
