@@ -1,5 +1,6 @@
 import {
   CLIENT_LEVELS,
+  type Block,
   type BlockSetup,
   PROGRAM_LANGUAGES,
   type ClientGender,
@@ -10,6 +11,7 @@ import {
   type ProgramLanguage,
   type SessionMinutes,
   type TrainingDays,
+  type Weekday,
 } from "~/bounded-contexts/programs/training-programs/domain/program";
 import { z } from "zod";
 
@@ -54,6 +56,14 @@ export type ProgramDraftClientProfile = {
   limitations: string;
 };
 
+export type PublishedPlanView = {
+  versionNumber: number;
+  publishedAt: string;
+  dayOne: string;
+  checkInWeekday: Weekday | null;
+  blocks: Block[];
+};
+
 export type ProgramDraftView =
   | { state: "no-program"; client: ProgramDraftClient }
   | {
@@ -71,4 +81,5 @@ export type ProgramDraftView =
       libraryEquipment: Equipment[];
       now: string;
       publishOpensAt: string | null;
+      publishedPlan: PublishedPlanView | null;
     };

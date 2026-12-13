@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { CalendarDay } from "./calendar-day";
 import type { ClientIdentity } from "./client-identity-port";
@@ -8,11 +8,13 @@ import type { DraftPublishOutcome, DraftWrite } from "./program-store-port";
 import { ProgramSuggestions } from "./program-suggestions";
 import type { ProgramVersionSnapshot } from "./program-version";
 import { PublishProgramUseCase } from "./publish-program-use-case";
+import type { Weekday } from "./vocabulary";
 import type { ZonedDaysPort } from "./zoned-days-port";
 
 const CREATED = new Date("2026-11-20T09:00:00.000Z");
 const SAVED = new Date("2026-11-21T10:30:00.000Z");
 const NOW = new Date("2026-12-04T12:00:00.000Z");
+const IN_HYPERTROPHY = new Date("2027-01-04T12:00:00.000Z");
 const CLIENT_ID = "client-1";
 const LONDON = "Europe/London";
 
@@ -107,7 +109,10 @@ function draftOf(content: ProgramContent): ProgramVersionSnapshot {
   };
 }
 
-function anasProgram(versions: ProgramVersionSnapshot[]): Program {
+function anasProgram(
+  versions: ProgramVersionSnapshot[],
+  dayOne: Date | null = null,
+): Program {
   return Program.reconstitute({
     id: "program-1",
     clientId: CLIENT_ID,
@@ -116,9 +121,37 @@ function anasProgram(versions: ProgramVersionSnapshot[]): Program {
     language: "en",
     createdAt: CREATED,
     updatedAt: SAVED,
-    dayOne: null,
+    dayOne,
     versions,
   });
+}
+
+/** Version 1 of the beginner plan published on day 1, 4 December 2026, and a draft of version 2 holding the content. */
+function laterDraftProgram(content: ProgramContent): Program {
+  return anasProgram(
+    [
+      {
+        ...draftOf(publishableContent()),
+        status: "published",
+        publishedAt: NOW,
+      },
+      { ...draftOf(content), number: 2 },
+    ],
+    NOW,
+  );
+}
+
+function withoutHypertrophy(): ProgramContent {
+  const content = publishableContent();
+
+  return {
+    ...content,
+    plan: {
+      blocks: content.plan.blocks.filter(
+        (block) => block.type !== "hypertrophy",
+      ),
+    },
+  };
 }
 
 type PaidPeriodStart = { clientId: string; dayOne: Date; writesBefore: number };
@@ -130,6 +163,8 @@ type Arrangement = {
   workStart?: Date | null;
   coachingEnded?: boolean;
   paidPeriodFailure?: Error;
+  checkInWeekday?: Weekday | null;
+  now?: Date;
 };
 
 function publish({
@@ -139,6 +174,8 @@ function publish({
   workStart = null,
   coachingEnded = false,
   paidPeriodFailure,
+  checkInWeekday = "mon",
+  now = NOW,
 }: Arrangement = {}) {
   const writes: DraftWrite[] = [];
   const paidPeriodsStarted: PaidPeriodStart[] = [];
@@ -173,8 +210,12 @@ function publish({
         }
       },
     },
+    checkInWeekdayPort: {
+      preferredWeekdayOf: async (clientId) =>
+        clientId === CLIENT_ID ? checkInWeekday : null,
+    },
     zonedDaysPort: zonedDaysAdapter,
-    clockPort: { now: () => NOW },
+    clockPort: { now: () => now },
   });
 
   return {
@@ -193,6 +234,10 @@ const COMMAND = {
 };
 
 describe("PublishProgramUseCase", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it("publishes version 1 at the clock's now, sets day 1 to it and writes it guarded by the page's copy", async () => {
     // arrange
     const { publishProgramUseCase, writes } = publish();
@@ -340,6 +385,7 @@ describe("PublishProgramUseCase", () => {
         { code: "starts-with-deload", blockId: expect.any(String) },
         { code: "foundation-not-first", blockId: expect.any(String) },
       ],
+      now: NOW,
     });
     expect(writes).toEqual([]);
   });
@@ -365,6 +411,7 @@ describe("PublishProgramUseCase", () => {
         { code: "start-date-not-reached", opensAt: workStart },
         { code: "coaching-ended" },
       ],
+      now: NOW,
     });
     expect(writes).toEqual([]);
   });
@@ -384,6 +431,7 @@ describe("PublishProgramUseCase", () => {
     expect(result).toEqual({
       status: "refused",
       refusals: [{ code: "start-date-not-reached", opensAt: workStart }],
+      now: NOW,
     });
     expect(zonedDaysAdapter.asked).toEqual(
       expect.arrayContaining([
@@ -410,6 +458,7 @@ describe("PublishProgramUseCase", () => {
     expect(inLondon).toEqual({
       status: "refused",
       refusals: [{ code: "start-date-not-reached", opensAt: workStart }],
+      now: NOW,
     });
   });
 
@@ -446,6 +495,7 @@ describe("PublishProgramUseCase", () => {
     expect(result).toEqual({
       status: "refused",
       refusals: [{ code: "coaching-ended" }],
+      now: NOW,
     });
     expect(writes).toEqual([]);
   });
@@ -518,5 +568,106 @@ describe("PublishProgramUseCase", () => {
 
     // assert
     await expect(publishing).rejects.toBe(failure);
+  });
+
+  it("hands the aggregate today in the coach's time zone, no day 1 before the first publication, and her preferred check-in weekday", async () => {
+    // arrange
+    const publishing = vi.spyOn(Program.prototype, "publish");
+    const { publishProgramUseCase } = publish({ checkInWeekday: "wed" });
+
+    // act
+    await publishProgramUseCase.execute({
+      ...COMMAND,
+      timeZone: "Pacific/Auckland",
+    });
+
+    // assert
+    expect(publishing).toHaveBeenCalledWith(NOW, {
+      today: CalendarDay.of(2026, 12, 5),
+      dayOne: null,
+      checkInWeekday: "wed",
+    });
+  });
+
+  it("hands the aggregate her stored day 1 read in the coach's time zone for a later version", async () => {
+    // arrange
+    const publishing = vi.spyOn(Program.prototype, "publish");
+    const { publishProgramUseCase, zonedDaysAdapter } = publish({
+      programs: [laterDraftProgram(publishableContent())],
+      now: IN_HYPERTROPHY,
+    });
+
+    // act
+    await publishProgramUseCase.execute({
+      ...COMMAND,
+      timeZone: "Pacific/Auckland",
+    });
+
+    // assert
+    expect(publishing).toHaveBeenCalledWith(IN_HYPERTROPHY, {
+      today: CalendarDay.of(2027, 1, 5),
+      dayOne: CalendarDay.of(2026, 12, 5),
+      checkInWeekday: "mon",
+    });
+    expect(zonedDaysAdapter.asked).toEqual(
+      expect.arrayContaining([
+        { instant: IN_HYPERTROPHY, timeZone: "Pacific/Auckland" },
+        { instant: NOW, timeZone: "Pacific/Auckland" },
+      ]),
+    );
+  });
+
+  it("refuses a later version that drops a started block, naming its place, with the server's now, writing nothing", async () => {
+    // arrange
+    const { publishProgramUseCase, writes, paidPeriodsStarted } = publish({
+      programs: [laterDraftProgram(withoutHypertrophy())],
+      now: IN_HYPERTROPHY,
+    });
+
+    // act
+    const result = await publishProgramUseCase.execute(COMMAND);
+
+    // assert
+    expect(result).toEqual({
+      status: "refused",
+      refusals: [
+        {
+          code: "started-block-missing",
+          originId: expect.any(String),
+          place: 2,
+          type: "hypertrophy",
+        },
+      ],
+      now: IN_HYPERTROPHY,
+    });
+    expect(writes).toEqual([]);
+    expect(paidPeriodsStarted).toEqual([]);
+  });
+
+  it("publishes a later version over the published one, keeps day 1 and starts her paid period with that unchanged day 1", async () => {
+    // arrange
+    const { publishProgramUseCase, writes, paidPeriodsStarted } = publish({
+      programs: [laterDraftProgram(publishableContent())],
+      now: IN_HYPERTROPHY,
+    });
+
+    // act
+    const result = await publishProgramUseCase.execute(COMMAND);
+
+    // assert
+    expect(result).toMatchObject({
+      status: "published",
+      publication: { versionNumber: 2, publishedAt: IN_HYPERTROPHY },
+    });
+    expect(writes[0].program.toSnapshot()).toMatchObject({
+      dayOne: NOW,
+      versions: [
+        { number: 1, status: "superseded", publishedAt: NOW },
+        { number: 2, status: "published", publishedAt: IN_HYPERTROPHY },
+      ],
+    });
+    expect(paidPeriodsStarted).toEqual([
+      { clientId: CLIENT_ID, dayOne: NOW, writesBefore: 1 },
+    ]);
   });
 });

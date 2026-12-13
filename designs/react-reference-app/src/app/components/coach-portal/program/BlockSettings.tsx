@@ -9,6 +9,7 @@ import { Input } from '../../ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../ui/select';
 import { Switch } from '../../ui/switch';
 import { cn } from '../../ui/utils';
+import { counted } from '../../../utils/counted';
 import { OptionSelect, type Option } from './OptionSelect';
 import { WeeksField, WeeksFieldNotes, type WeeksFieldState } from './weeksField';
 
@@ -48,7 +49,7 @@ function LengthSettings({ block, weeks, onChange }: Pick<BlockSettingsProps, 'bl
         {labelId => (
           <>
             <WeeksField field={weeks} name={{ labelledBy: labelId }} />
-            <WeeksFieldNotes field={weeks} />
+            <WeeksFieldNotes field={weeks} className="@min-[40rem]:contain-inline-size" />
           </>
         )}
       </Setting>
@@ -151,6 +152,46 @@ const SETTINGS_LAYOUT_CLASS = cn(
   // 61.25rem: the seven fields' widest content, 55.25rem as measured in the browser, plus six 1rem gaps.
   '@min-[61.25rem]:grid-flow-col @min-[61.25rem]:grid-cols-none @min-[61.25rem]:auto-cols-max @min-[61.25rem]:gap-x-4',
 );
+
+type PlainSettingName = 'weeks' | 'calibration' | 'split' | 'training-days' | 'split-name' | 'target' | 'daily-steps';
+
+/** The width of the live control each plain value stands in for, so an ended block's fields wrap into the same rows as a live block's. */
+const LIVE_CONTROL_WIDTHS: Record<PlainSettingName, string> = {
+  weeks: 'min-w-27.5',
+  calibration: 'min-w-43.5',
+  split: 'min-w-36',
+  'training-days': 'min-w-25',
+  'split-name': 'min-w-40',
+  target: 'min-w-28',
+  'daily-steps': 'min-w-24',
+};
+
+function PlainSetting({ label, name, value }: { label: string; name: PlainSettingName; value: string }) {
+  return (
+    <div className={cn('grid content-start gap-1.5', LIVE_CONTROL_WIDTHS[name])} data-parity={`setting-${name}`}>
+      <dt className={LABEL_CLASS}>{label}</dt>
+      <dd className="flex min-h-(--size-control-md) items-center text-sm text-text-primary tabular-nums">{value}</dd>
+    </div>
+  );
+}
+
+/** An ended block's settings as a record: each label over its plain value, in the live editor's grid so nothing shifts between blocks. */
+export function PlainBlockSettings({ block }: { block: Block }) {
+  const splitName = SPLIT_TEMPLATES[block.split.shape].label;
+  return (
+    <div className="@container px-4 py-3" data-parity="block-settings">
+      <dl className={SETTINGS_LAYOUT_CLASS} data-parity="settings-fields">
+        <PlainSetting label="Weeks" name="weeks" value={counted(block.weeks, 'week')} />
+        {block.type !== 'deload' && <PlainSetting label="Calibration" name="calibration" value={`Calibration week: ${block.calibrationWeek ? 'on' : 'off'}`} />}
+        <PlainSetting label="Split" name="split" value={splitName} />
+        <PlainSetting label="Training days" name="training-days" value={`${block.trainingDays} days`} />
+        <PlainSetting label="Split name" name="split-name" value={block.split.name || splitName} />
+        <PlainSetting label="Target" name="target" value={`${block.targetMinutes} min`} />
+        <PlainSetting label="Daily steps" name="daily-steps" value={block.dailySteps.toLocaleString('en-US')} />
+      </dl>
+    </div>
+  );
+}
 
 export function BlockSettings(props: BlockSettingsProps) {
   return (

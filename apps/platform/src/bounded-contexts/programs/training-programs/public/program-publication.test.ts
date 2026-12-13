@@ -11,6 +11,8 @@ import {
 
 const CLIENT_ID = "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
 
+const NOW = "2027-01-04T12:00:00.000Z";
+
 describe("programPublicationRequestSchema", () => {
   it("reads the copy the page last received and the coach's time zone", () => {
     // act
@@ -75,6 +77,7 @@ describe("programPublicationRefusedAnswerSchema", () => {
         { code: "start-date-not-reached", opensAt: "2026-12-10T08:00:00.000Z" },
         { code: "coaching-ended" },
       ],
+      now: NOW,
     });
 
     // assert
@@ -82,14 +85,63 @@ describe("programPublicationRefusedAnswerSchema", () => {
   });
 
   it.each([
+    {
+      code: "started-block-missing",
+      originId: "hypertrophy",
+      place: 2,
+      type: "hypertrophy",
+    },
+    { code: "started-block-out-of-place", blockId: "hypertrophy", place: 2 },
+    { code: "ended-block-length-changed", blockId: "foundation", weeks: 4 },
+    {
+      code: "block-shorter-than-weeks-run",
+      blockId: "hypertrophy",
+      weeksRun: 4,
+    },
+  ])("names a draft that would move her: $code", (refusal) => {
+    // act
+    const parsed = programPublicationRefusedAnswerSchema.safeParse({
+      error: "refused",
+      refusals: [refusal],
+      now: NOW,
+    });
+
+    // assert
+    expect(parsed).toEqual({
+      success: true,
+      data: { error: "refused", refusals: [refusal], now: NOW },
+    });
+  });
+
+  it("refuses an answer without the server's now", () => {
+    // act
+    const parsed = programPublicationRefusedAnswerSchema.safeParse({
+      error: "refused",
+      refusals: [{ code: "coaching-ended" }],
+    });
+
+    // assert
+    expect(parsed.success).toBe(false);
+  });
+
+  it.each([
     ["a block refusal without its block", { code: "empty-cardio-day" }],
     ["a start date without when it opens", { code: "start-date-not-reached" }],
     ["an unknown refusal", { code: "open-details-request" }],
+    [
+      "a missing started block without its type",
+      { code: "started-block-missing", originId: "hypertrophy", place: 2 },
+    ],
+    [
+      "a block held too short without the weeks run",
+      { code: "block-shorter-than-weeks-run", blockId: "hypertrophy" },
+    ],
   ])("refuses %s", (_case, refusal) => {
     // act
     const parsed = programPublicationRefusedAnswerSchema.safeParse({
       error: "refused",
       refusals: [refusal],
+      now: NOW,
     });
 
     // assert
@@ -125,23 +177,25 @@ describe("publishAnswerReaders", () => {
     });
   });
 
-  it("reads the server's refusals as refused, listing them", () => {
+  it("reads the server's refusals as refused, listing them with the server's now", () => {
     // arrange
     const refusals = [
       { code: "empty-cardio-day", blockId: "block-1" },
       { code: "start-date-not-reached", opensAt: "2026-12-10T08:00:00.000Z" },
+      { code: "ended-block-length-changed", blockId: "foundation", weeks: 4 },
     ];
 
     // act
     const read = publishAnswerReaders.refusedAnswer.safeParse({
       error: "refused",
       refusals,
+      now: NOW,
     });
 
     // assert
     expect(read).toEqual({
       success: true,
-      data: { problems: { kind: "refused", refusals } },
+      data: { problems: { kind: "refused", refusals, now: NOW } },
     });
   });
 

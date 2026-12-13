@@ -1,4 +1,5 @@
-import { Label } from "~/shared/design-system/primitives";
+import { IconHint, Label } from "~/shared/design-system/primitives";
+import { Info } from "lucide-react";
 import { useId } from "react";
 
 import type {
@@ -31,6 +32,63 @@ const FIELD_CLASS =
   "grid min-w-36 flex-1 gap-1 sm:flex sm:flex-none sm:items-center sm:gap-2";
 
 const SELECT_CLASS = "w-full min-w-0 sm:w-auto sm:min-w-36";
+
+const FIXED_REASON = "Fixed once a version is published";
+
+function labelOf<Value extends string>(
+  options: Option<Value>[],
+  value: Value,
+): string {
+  return options.find((option) => option.value === value)?.label ?? "";
+}
+
+type FixedSettingProps = { label: string; reasonLabel: string; value: string };
+
+function FixedSetting({ label, reasonLabel, value }: FixedSettingProps) {
+  return (
+    <div className={FIELD_CLASS}>
+      <span className="flex items-center gap-3">
+        <span className="text-sm font-medium text-text-secondary">{label}</span>
+        <IconHint
+          icon={<Info aria-hidden="true" size={14} />}
+          label={reasonLabel}
+          size="compact"
+          tone="muted"
+        >
+          {FIXED_REASON}
+        </IconHint>
+      </span>
+      <span className="flex min-h-10 items-center text-sm font-medium text-text-primary sm:min-w-36">
+        {value}
+      </span>
+    </div>
+  );
+}
+
+/** Once a version is published the level and the language stay as they were published. */
+export function PublishedProgramSettings({
+  level,
+  language,
+}: Pick<ProgramSettingsProps, "level" | "language">) {
+  return (
+    <div
+      aria-label="Program settings"
+      className="flex w-full flex-wrap items-center gap-4 sm:w-auto"
+      role="group"
+    >
+      <FixedSetting
+        label="Level"
+        reasonLabel="Why the level is fixed"
+        value={labelOf(LEVELS, level)}
+      />
+      <FixedSetting
+        label="Language"
+        reasonLabel="Why the language is fixed"
+        value={labelOf(LANGUAGES, language)}
+      />
+    </div>
+  );
+}
 
 export function ProgramSettings({
   level,

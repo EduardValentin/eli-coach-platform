@@ -100,6 +100,34 @@ describe('publishing through the mocked server', () => {
         { code: 'empty-cardio-day', blockId: 'b1', detail: 'Foundation block 1' },
         { code: 'start-date-not-reached', detail: '5 December' },
       ],
+      now: today,
+    });
+    expect(publish).not.toHaveBeenCalled();
+  });
+
+  it('reads a later draft on the day the next published block starts and refuses what has started by then', async () => {
+    // arrange
+    const publish = vi.fn();
+    const dayOne = new Date(2026, 11, 4);
+    const published = [
+      { ...blocks[0], id: 'p1', originId: 'o1', weeks: 4 },
+      { ...blocks[0], id: 'p2', originId: 'o2', type: 'hypertrophy' as const, weeks: 6 },
+    ];
+    const pending = publishThroughServer('refuses-publish', {
+      blocks: [published[0]],
+      today: new Date(2026, 11, 20),
+      published: { blocks: published, dayOne },
+      publish,
+    });
+
+    // act
+    await vi.advanceTimersByTimeAsync(PROGRAM_WRITE_LATENCY_MS);
+
+    // assert
+    await expect(pending).resolves.toEqual({
+      kind: 'refused',
+      refusals: [{ code: 'started-block-missing', blockId: 'p2', block: 'Hypertrophy', detail: '2' }],
+      now: new Date(2027, 0, 1),
     });
     expect(publish).not.toHaveBeenCalled();
   });

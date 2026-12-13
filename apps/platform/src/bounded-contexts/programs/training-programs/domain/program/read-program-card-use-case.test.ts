@@ -4,7 +4,8 @@ import type { CheckInWeekdayPort } from "./check-in-weekday-port";
 import type { ClientCoaching } from "./client-coaching-port";
 import type { ClientIdentity } from "./client-identity-port";
 import { Program } from "./program";
-import type { ProgramContent } from "./program-content";
+import type { Block, ExerciseRow, ProgramContent } from "./program-content";
+import type { ProgramVersionSnapshot } from "./program-version";
 import { ReadProgramCardUseCase } from "./read-program-card-use-case";
 
 const NOW = new Date("2026-11-20T09:00:00.000Z");
@@ -79,6 +80,80 @@ const ANAS_PUBLISHED_PROGRAM = Program.reconstitute({
     },
   ],
 });
+
+const SQUAT_ROW: ExerciseRow = {
+  id: "row-1",
+  exerciseId: "squat",
+  slot: "A",
+  startSets: [],
+  restSeconds: 60,
+  lastSetTechnique: "none",
+  substitutions: [],
+  progression: { kind: "double" },
+  cues: "",
+  touched: [],
+};
+
+function hypertrophyWith(rows: ExerciseRow[]): ProgramContent {
+  const hypertrophy: Block = {
+    id: "block-1",
+    originId: "block-1",
+    type: "hypertrophy",
+    weeks: 6,
+    trainingDays: 2,
+    calibrationWeek: false,
+    introText: "",
+    clientNote: "",
+    split: { shape: "full-body", name: "", text: "" },
+    targetMinutes: 60,
+    calendar: {
+      mon: { kind: "session", sessionId: "session-1" },
+      tue: { kind: "rest" },
+      wed: { kind: "rest" },
+      thu: { kind: "rest" },
+      fri: { kind: "rest" },
+      sat: { kind: "rest" },
+      sun: { kind: "rest" },
+    },
+    sessions: [
+      {
+        id: "session-1",
+        originId: "session-1",
+        name: "Upper",
+        warmUp: { items: [] },
+        coolDown: { enabled: false, items: [] },
+        rows,
+      },
+    ],
+    cardioSessions: [],
+    dailySteps: 8000,
+    missedDayNote: "",
+  };
+
+  return { ...CONTENT, plan: { blocks: [hypertrophy] } };
+}
+
+function anasProgramWith(versions: ProgramVersionSnapshot[]): Program {
+  return Program.reconstitute({
+    ...ANAS_PUBLISHED_PROGRAM.toSnapshot(),
+    versions,
+  });
+}
+
+function versionOf(
+  number: number,
+  status: ProgramVersionSnapshot["status"],
+  content: ProgramContent,
+): ProgramVersionSnapshot {
+  return {
+    number,
+    status,
+    content,
+    createdAt: NOW,
+    updatedAt: NOW,
+    publishedAt: status === "draft" ? null : PUBLISHED_AT,
+  };
+}
 
 const clockPort = { now: () => READ_AT };
 
@@ -157,6 +232,8 @@ describe("ReadProgramCardUseCase", () => {
       },
       checkInWeekday: "thu",
       now: READ_AT,
+      coachingEnded: false,
+      draftVersionNumber: null,
     });
   });
 
@@ -301,4 +378,75 @@ describe("ReadProgramCardUseCase", () => {
       await expect(read).rejects.toBe(failure);
     },
   );
+
+  it("carries her coaching's end and the draft's number beside a published program", async () => {
+    // arrange
+    const readProgramCardUseCase = readCard({
+      coachingEnded: true,
+      programs: [
+        anasProgramWith([
+          versionOf(1, "published", CONTENT),
+          versionOf(2, "draft", CONTENT),
+        ]),
+      ],
+    });
+
+    // act
+    const reading = await readProgramCardUseCase.execute({
+      clientId: CLIENT_ID,
+    });
+
+    // assert
+    expect(reading).toMatchObject({
+      status: "published",
+      coachingEnded: true,
+      draftVersionNumber: 2,
+    });
+  });
+
+  it("reads the published version's filling while a later draft fills a block it left empty", async () => {
+    // arrange
+    const readProgramCardUseCase = readCard({
+      programs: [
+        anasProgramWith([
+          versionOf(1, "published", hypertrophyWith([])),
+          versionOf(2, "draft", hypertrophyWith([SQUAT_ROW])),
+        ]),
+      ],
+    });
+
+    // act
+    const reading = await readProgramCardUseCase.execute({
+      clientId: CLIENT_ID,
+    });
+
+    // assert
+    expect(reading).toMatchObject({
+      status: "published",
+      plan: { blocks: [{ filled: false }] },
+    });
+  });
+
+  it("reads the block as filled once the version that fills it is published", async () => {
+    // arrange
+    const readProgramCardUseCase = readCard({
+      programs: [
+        anasProgramWith([
+          versionOf(1, "superseded", hypertrophyWith([])),
+          versionOf(2, "published", hypertrophyWith([SQUAT_ROW])),
+        ]),
+      ],
+    });
+
+    // act
+    const reading = await readProgramCardUseCase.execute({
+      clientId: CLIENT_ID,
+    });
+
+    // assert
+    expect(reading).toMatchObject({
+      status: "published",
+      plan: { blocks: [{ filled: true }] },
+    });
+  });
 });

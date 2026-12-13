@@ -1,3 +1,4 @@
+import { BLOCK_TYPES } from "~/bounded-contexts/programs/training-programs/domain/program";
 import { z } from "zod";
 
 const TIME_ZONE_MAX_LENGTH = 64;
@@ -29,11 +30,33 @@ const programPublicationRefusalSchema = z.discriminatedUnion("code", [
     opensAt: z.iso.datetime(),
   }),
   z.strictObject({ code: z.literal("coaching-ended") }),
+  z.strictObject({
+    code: z.literal("started-block-missing"),
+    originId: z.string(),
+    place: z.int().positive(),
+    type: z.enum(BLOCK_TYPES),
+  }),
+  z.strictObject({
+    code: z.literal("started-block-out-of-place"),
+    blockId: z.string(),
+    place: z.int().positive(),
+  }),
+  z.strictObject({
+    code: z.literal("ended-block-length-changed"),
+    blockId: z.string(),
+    weeks: z.int().positive(),
+  }),
+  z.strictObject({
+    code: z.literal("block-shorter-than-weeks-run"),
+    blockId: z.string(),
+    weeksRun: z.int().positive(),
+  }),
 ]);
 
 export const programPublicationRefusedAnswerSchema = z.strictObject({
   error: z.literal("refused"),
   refusals: z.array(programPublicationRefusalSchema),
+  now: z.iso.datetime(),
 });
 
 export const PROGRAM_PUBLICATION_ERRORS = [
@@ -65,7 +88,7 @@ export type ProgramPublicationRefusal = z.infer<
 >;
 
 export type PublishProblems =
-  | { kind: "refused"; refusals: ProgramPublicationRefusal[] }
+  | { kind: "refused"; refusals: ProgramPublicationRefusal[]; now: string }
   | { kind: "changed-elsewhere" };
 
 // A draft published or discarded on another screen leaves nothing here to
@@ -73,8 +96,8 @@ export type PublishProblems =
 export const publishAnswerReaders = {
   savedAnswer: programPublishedAnswerSchema,
   refusedAnswer: z.union([
-    programPublicationRefusedAnswerSchema.transform(({ refusals }) => ({
-      problems: { kind: "refused", refusals } satisfies PublishProblems,
+    programPublicationRefusedAnswerSchema.transform(({ refusals, now }) => ({
+      problems: { kind: "refused", refusals, now } satisfies PublishProblems,
     })),
     programPublicationErrorSchema
       .refine(({ error }) => error !== "no-program")

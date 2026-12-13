@@ -27,6 +27,20 @@ export class ClientProgramPage {
     return this.exerciseDetail.getByLabel(`${exercise} video`);
   }
 
+  async open(): Promise<void> {
+    await this.page.goto(CLIENT_PROGRAM_PATH);
+    await this.expectOpen();
+  }
+
+  /** Newest first, as the list reads. */
+  async expectVersionsListed(versions: readonly number[]): Promise<void> {
+    await expect(
+      this.page
+        .getByRole("region", { name: "Versions", exact: true })
+        .getByRole("listitem"),
+    ).toContainText(versions.map((version) => `Version ${version}`));
+  }
+
   async expectOpen(): Promise<void> {
     await expect(this.page).toHaveURL(
       (url) => url.pathname === CLIENT_PROGRAM_PATH,

@@ -11,7 +11,7 @@ import { ExerciseDetailProvider } from './ExerciseDetail';
 import { NutritionLifestyle } from './NutritionLifestyle';
 import { ProgramPlan, type PlanVoice } from './ProgramPlan';
 import { programTextPlacement } from './programTextPlacement';
-import { ProgramVersions, type VersionStates } from './ProgramVersions';
+import { ProgramVersions, type ChangeNotes, type VersionStates } from './ProgramVersions';
 import { planStatusText, type ProgramView } from './programView';
 import { WeekCard } from './WeekCard';
 import { WeekNav } from './WeekNav';
@@ -29,6 +29,7 @@ type ProgramViewerProps = {
   planNotice?: ReactNode;
   versions: readonly ProgramVersion[];
   versionStates: VersionStates;
+  changeNotes: ChangeNotes;
   archivedMark: ArchivedMark;
   versionAction: (version: ProgramVersion) => ReactNode;
   exerciseDetailFooter?: (exercise: Exercise) => ReactNode;
@@ -59,6 +60,7 @@ export function ProgramViewer({
   planNotice,
   versions,
   versionStates,
+  changeNotes,
   archivedMark,
   versionAction,
   exerciseDetailFooter,
@@ -138,7 +140,7 @@ export function ProgramViewer({
             </p>
           </section>
           {planPlacement === 'after-week' && plan}
-          <ProgramVersions versions={versions} states={versionStates} action={versionAction} />
+          <ProgramVersions versions={versions} states={versionStates} changeNotes={changeNotes} action={versionAction} />
         </div>
       </ExerciseDetailProvider>
     </ArchivedMarkContext.Provider>

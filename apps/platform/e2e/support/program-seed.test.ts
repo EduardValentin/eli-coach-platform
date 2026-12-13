@@ -7,7 +7,11 @@ import type {
   Session,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
-import { withCardioDaysRested, withFirstBlockFilled } from "./program-seed";
+import {
+  withCardioDaysRested,
+  withEveryBlockFilled,
+  withFirstBlockFilled,
+} from "./program-seed";
 
 function emptySession(name: string): Session {
   return {
@@ -126,5 +130,42 @@ describe("withCardioDaysRested", () => {
     expect(block!.calendar.tue).toEqual({ kind: "rest" });
     expect(block!.calendar.thu).toEqual({ kind: "rest" });
     expect(block!.cardioSessions).toEqual([]);
+  });
+});
+
+describe("withEveryBlockFilled", () => {
+  it("gives every session of every block a main lift by its place and rests every cardio day", () => {
+    // arrange
+    const deload: Block = {
+      ...FIRST_BLOCK,
+      id: "block-2",
+      originId: "block-2",
+      type: "deload",
+      weeks: 1,
+      calendar: {
+        ...FIRST_BLOCK.calendar,
+        sat: { kind: "cardio", cardioId: "cardio-1" },
+      },
+      sessions: ["Deload A", "Deload B"].map(emptySession),
+    };
+    const twoBlocks = { ...content, plan: { blocks: [FIRST_BLOCK, deload] } };
+
+    // act
+    const filled = withEveryBlockFilled(twoBlocks, library);
+
+    // assert
+    expect(
+      filled.plan.blocks.map((block) =>
+        block.sessions.map(({ rows }) => rows.map((row) => row.exerciseId)),
+      ),
+    ).toEqual([
+      [["id-back-squat"], ["id-front-squat"], ["id-goblet-squat"]],
+      [["id-back-squat"], ["id-front-squat"]],
+    ]);
+    for (const block of filled.plan.blocks) {
+      expect(
+        Object.values(block.calendar).filter(({ kind }) => kind === "cardio"),
+      ).toEqual([]);
+    }
   });
 });

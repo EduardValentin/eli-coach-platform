@@ -4,7 +4,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AppProvider } from './AppContext';
 import { AssessmentCallProvider } from './AssessmentCallContext';
 import { AWAITING_REVIEW_CALL_ID, ClientJourneyProvider, DEMO_JOURNEY_CALL_ID, useClientJourneys } from './ClientJourneyContext';
-import { ProgramProvider, usePrograms, type ProgramContextType } from './ProgramContext';
+import { CoachingEndedRefusal, ProgramProvider, usePrograms, type ProgramContextType } from './ProgramContext';
 import { TrainingProvider } from './TrainingContext';
 import { currentVersion, draftOf, type ProgramContent } from '../domain/program';
 import { dayOneOf } from '../domain/programCalendar';
@@ -47,6 +47,16 @@ function renderPrograms(search = '') {
       </AppProvider>
     </MemoryRouter>,
   );
+}
+
+async function startDraftRefusal(): Promise<unknown> {
+  let refusal: unknown = null;
+  await act(async () => {
+    await hooks.programs.startDraft(DEMO_JOURNEY_CALL_ID).catch((error: unknown) => {
+      refusal = error;
+    });
+  });
+  return refusal;
 }
 
 function withExercises(content: ProgramContent): ProgramContent {
@@ -198,12 +208,10 @@ describe('publishing', () => {
     expect(hooks.journeys.demoJourney.programReadyAt).toBeNull();
   });
 
-  it('supersedes the previous version when a later version is published', () => {
+  it('supersedes the previous version when a later version is published', async () => {
     // arrange
     renderPrograms('?pseed=published');
-    act(() => {
-      hooks.programs.startDraft(DEMO_JOURNEY_CALL_ID);
-    });
+    await act(() => hooks.programs.startDraft(DEMO_JOURNEY_CALL_ID));
     act(() => {
       hooks.programs.updateDraftVersion(DEMO_JOURNEY_CALL_ID, version => ({ ...version, whatChanged: 'Raised the steps' }));
     });
@@ -220,39 +228,84 @@ describe('publishing', () => {
 });
 
 describe('drafts', () => {
-  it('starts a draft from the current version with fresh ids and the same originIds', () => {
+  it('starts a draft that copies the current version value for value, keeping every id and origin and sharing nothing', async () => {
     // arrange
     renderPrograms('?pseed=published');
     const published = currentVersion(hooks.programs.programFor(DEMO_JOURNEY_CALL_ID)!)!;
 
     // act
-    act(() => {
-      hooks.programs.startDraft(DEMO_JOURNEY_CALL_ID);
-    });
+    await act(() => hooks.programs.startDraft(DEMO_JOURNEY_CALL_ID));
 
     // assert
     const draft = draftOf(hooks.programs.programFor(DEMO_JOURNEY_CALL_ID)!)!;
     const [block] = published.content.plan.blocks;
     const [copy] = draft.content.plan.blocks;
     expect(draft).toMatchObject({ number: 2, state: 'draft', whatChanged: '' });
-    expect(copy.id).not.toBe(block.id);
-    expect(copy.originId).toBe(block.originId);
-    expect(copy.sessions[0].id).not.toBe(block.sessions[0].id);
-    expect(copy.sessions[0].originId).toBe(block.sessions[0].originId);
-    expect(copy.sessions[0].rows[0].id).not.toBe(block.sessions[0].rows[0].id);
+    expect(draft.content).toEqual(published.content);
+    expect([copy.id, copy.originId]).toEqual([block.id, block.originId]);
+    expect(copy.sessions.map(session => [session.id, session.originId, session.rows.map(row => row.id)])).toEqual(
+      block.sessions.map(session => [session.id, session.originId, session.rows.map(row => row.id)]),
+    );
+    expect(copy.cardioSessions.map(cardio => [cardio.id, cardio.segments.map(segment => segment.id)])).toEqual(
+      block.cardioSessions.map(cardio => [cardio.id, cardio.segments.map(segment => segment.id)]),
+    );
+    expect(copy).not.toBe(block);
+    expect(copy.sessions[0]).not.toBe(block.sessions[0]);
   });
 
-  it('does nothing when a draft already exists', () => {
+  it('starts no second draft while a draft exists', async () => {
     // arrange
-    renderPrograms('?pseed=two-versions');
+    renderPrograms('?pseed=versions-and-draft');
 
     // act
-    act(() => {
-      hooks.programs.startDraft(DEMO_JOURNEY_CALL_ID);
-    });
+    await act(() => hooks.programs.startDraft(DEMO_JOURNEY_CALL_ID));
 
     // assert
     expect(hooks.programs.programFor(DEMO_JOURNEY_CALL_ID)?.versions).toHaveLength(3);
+  });
+
+  it('answers a started draft only after the program-write latency, numbered one above the published version, each block keeping its origin', async () => {
+    // arrange
+    renderPrograms('?pseed=published-reading');
+    const published = currentVersion(hooks.programs.programFor(DEMO_JOURNEY_CALL_ID)!)!;
+
+    // act
+    let started: Promise<void> = Promise.resolve();
+    act(() => {
+      started = hooks.programs.startDraft(DEMO_JOURNEY_CALL_ID);
+    });
+    const beforeAnswer = draftOf(hooks.programs.programFor(DEMO_JOURNEY_CALL_ID)!);
+    await act(() => started);
+
+    // assert
+    expect(beforeAnswer).toBeUndefined();
+    const draft = draftOf(hooks.programs.programFor(DEMO_JOURNEY_CALL_ID)!)!;
+    expect(draft.number).toBe(published.number + 1);
+    expect(draft.content.plan.blocks.map(block => block.originId)).toEqual(published.content.plan.blocks.map(block => block.originId));
+  });
+
+  it('refuses to start a draft when the program write fails, and starts none', async () => {
+    // arrange
+    renderPrograms('?pseed=published-reading&pwrite=fails');
+
+    // act
+    const refusal = await startDraftRefusal();
+
+    // assert
+    expect(refusal).toBeInstanceOf(Error);
+    expect(draftOf(hooks.programs.programFor(DEMO_JOURNEY_CALL_ID)!)).toBeUndefined();
+  });
+
+  it('refuses to start a draft once her coaching has ended, and starts none', async () => {
+    // arrange
+    renderPrograms('?pseed=published-reading&jstage=program-ready&jsub=ended');
+
+    // act
+    const refusal = await startDraftRefusal();
+
+    // assert
+    expect(refusal).toBeInstanceOf(CoachingEndedRefusal);
+    expect(draftOf(hooks.programs.programFor(DEMO_JOURNEY_CALL_ID)!)).toBeUndefined();
   });
 
   it('discards the draft and keeps the published version', () => {
@@ -373,11 +426,11 @@ describe('exercise consumers', () => {
     expect(consumers.every(consumer => !consumer.exerciseIds.includes(''))).toBe(true);
   });
 
-  it('counts the exercises of cardio segments and rounds', () => {
+  it('counts the exercises of cardio segments and rounds', async () => {
     // arrange
     renderPrograms('?pseed=published');
+    await act(() => hooks.programs.startDraft(DEMO_JOURNEY_CALL_ID));
     act(() => {
-      hooks.programs.startDraft(DEMO_JOURNEY_CALL_ID);
       hooks.programs.updateDraft(DEMO_JOURNEY_CALL_ID, content => ({
         ...content,
         plan: {

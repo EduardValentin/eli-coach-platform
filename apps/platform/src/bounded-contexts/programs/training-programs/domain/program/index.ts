@@ -75,8 +75,14 @@ export {
   type LibraryTarget,
 } from "./library-target";
 export { PlanCalendar } from "./plan-calendar";
+export {
+  PlanUnderWay,
+  type BlockStanding,
+  type PlaceRefusal,
+  type PublishedSpan,
+} from "./plan-under-way";
 export { PlanSequence, type SequenceProblem } from "./plan-sequence";
-export { Program, type PublishedPlan } from "./program";
+export { Program, type PublishedPlan, type VersionListing } from "./program";
 export {
   ProgramProgression,
   type SetSpec,
@@ -108,6 +114,7 @@ export {
   type ProgramSetupValues,
 } from "./program-setup";
 export {
+  type DraftAddition,
   type DraftProgramRemoval,
   type DraftPublishOutcome,
   type DraftSaveOutcome,
@@ -121,7 +128,11 @@ export {
   type ProposedBlock,
 } from "./program-suggestions";
 export { templateText } from "./program-templates";
-export { PublishRefusals, type PublishRefusal } from "./publish-refusals";
+export {
+  PublishRefusals,
+  type PublishRefusal,
+  type PublishSchedule,
+} from "./publish-refusals";
 export { PublishWarnings, type PublishWarning } from "./publish-warnings";
 export {
   PublishProgramUseCase,
@@ -160,6 +171,10 @@ export {
   type SlotUnit,
 } from "./session-editing";
 export { SessionTiming } from "./session-timing";
+export {
+  StartNextVersionUseCase,
+  type StartNextVersionResult,
+} from "./start-next-version-use-case";
 export { SplitTemplate, type SlotPlan } from "./split-template";
 export {
   WARM_UP_REPS,
@@ -200,6 +215,7 @@ export {
   type Slot,
   type SplitShape,
   type TrainingDays,
+  type VersionStatus,
   type Weekday,
 } from "./vocabulary";
 export { type ZonedDaysPort } from "./zoned-days-port";

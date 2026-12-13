@@ -1,6 +1,9 @@
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { QueryResultRow } from "pg";
+import pg, { type Pool, type QueryResultRow } from "pg";
+
+import { createDatabaseClient, type DatabaseClient } from "~/shared/database";
+import { buildPostgresConnectionString } from "~/shared/database/connection";
 
 import { BaseTestContainer } from "./base-test-container";
 import { loadIntegrationTestEnvironment } from "./runtime-environment";
@@ -34,6 +37,7 @@ export class PostgresContainer extends BaseTestContainer {
     initScriptPath: bootstrapInitScriptPath,
     workspaceRootPath: rootDirectory,
   });
+  private applicationPool: Pool | null = null;
 
   async start(): Promise<void> {
     await this.environment.start();
@@ -44,7 +48,21 @@ export class PostgresContainer extends BaseTestContainer {
   }
 
   async stop(): Promise<void> {
+    await this.applicationPool?.end();
+    this.applicationPool = null;
     await this.environment.stop();
+  }
+
+  /** The database as the application's own user reaches it, for driving an adapter from the test itself. */
+  applicationDatabase(): DatabaseClient {
+    this.applicationPool ??= new pg.Pool({
+      connectionString: buildPostgresConnectionString(
+        this.environment.getApplicationDatabaseConnection(),
+      ),
+      max: 2,
+    });
+
+    return createDatabaseClient(this.applicationPool);
   }
 
   settings(): Record<string, string> {

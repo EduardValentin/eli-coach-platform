@@ -7,6 +7,7 @@ import {
 } from "~/shared/design-system/primitives";
 import { AlertCircle, AlertTriangle, type LucideIcon } from "lucide-react";
 import { useId, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 
 import type { Block } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
@@ -15,6 +16,7 @@ import {
   DraftFindings,
   type FindingTarget,
   type ListedFindings,
+  type PlaceRepair,
 } from "./draft-findings";
 import { usePlaceHeading } from "./place-heading";
 import type { ClientGender } from "./publish-refusal-list";
@@ -23,6 +25,7 @@ type DraftReviewProps = ListedFindings & {
   coachingEnded: boolean;
   blocks: readonly Block[];
   gender: ClientGender;
+  placeRepair: PlaceRepair;
   onOpenFinding: (target: FindingTarget) => void;
 };
 
@@ -62,9 +65,10 @@ function draftCountOf({
 }
 
 function DraftReviewCount(props: DraftReviewProps) {
-  const { coachingEnded, onOpenFinding } = props;
+  const { coachingEnded, onOpenFinding, placeRepair } = props;
   const [open, setOpen] = useState(false);
   const headingId = useId();
+  const heading = useRef<HTMLHeadingElement>(null);
   const placeHeading = usePlaceHeading();
   const placeChosen = useRef(false);
   const { number, name, Icon, ink } = draftCountOf(props);
@@ -73,6 +77,14 @@ function DraftReviewCount(props: DraftReviewProps) {
     placeChosen.current = true;
     setOpen(false);
     onOpenFinding(target);
+  }
+
+  // The list goes with the last thing it listed; focus then moves to the
+  // place heading.
+  function restore() {
+    flushSync(placeRepair.onRestore);
+    if (heading.current?.isConnected) heading.current.focus();
+    else placeHeading.current?.focus();
   }
 
   // Read once the list has closed, after the chosen place has rendered its
@@ -108,14 +120,21 @@ function DraftReviewCount(props: DraftReviewProps) {
         onCloseAutoFocus={focusChosenPlace}
         sideOffset={8}
       >
-        <h2 className={WIDGET_TITLE_CLASS} id={headingId}>
+        <h2
+          className={cn(WIDGET_TITLE_CLASS, "outline-none")}
+          id={headingId}
+          ref={heading}
+          tabIndex={-1}
+        >
           Review the draft
         </h2>
         <DraftFindings
           blocks={props.blocks}
           gender={props.gender}
           onOpen={openFinding}
+          placeRepair={{ ...placeRepair, onRestore: restore }}
           refusals={props.refusals}
+          restoreLayout="full-width"
           refusalsHeading={coachingEnded ? "Problems in the draft" : undefined}
           warnings={props.warnings}
         />

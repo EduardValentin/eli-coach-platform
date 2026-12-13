@@ -71,6 +71,7 @@ function SelectedWeekViewer({ view, selection }: { view: ProgramView; selection:
       planVoice="client"
       versions={view.program.versions}
       versionStates="shown"
+      changeNotes="shown"
       archivedMark="shown"
       versionAction={version => <a href={`/document/${version.number}`}>{`Download PDF, version ${version.number}`}</a>}
       unwrittenDescription={block => `${block.name} is not written.`}

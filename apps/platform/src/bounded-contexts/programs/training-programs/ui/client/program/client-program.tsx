@@ -4,6 +4,7 @@ import type { OwnProgramView } from "~/bounded-contexts/programs/training-progra
 
 import { longDayMonthText } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/calendar-days";
 import { programReadingOf } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/program-reading";
+import { ProgramVersions } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/program-versions";
 import {
   ProgramViewer,
   type UnwrittenBlock,
@@ -30,7 +31,14 @@ export function ClientProgram({ view }: ClientProgramProps) {
       reading={programReadingOf(view, timeZone)}
       selection={selection}
       unwrittenDescription={unwrittenDescription}
-      versions={null}
+      versions={
+        <ProgramVersions
+          action={() => null}
+          publishedNumber={view.plan.versionNumber}
+          states="hidden"
+          versions={view.versions.length > 1 ? view.versions : []}
+        />
+      }
     />
   );
 }

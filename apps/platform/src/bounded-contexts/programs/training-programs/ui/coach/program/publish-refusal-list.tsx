@@ -1,4 +1,5 @@
 import { CircleAlert } from "lucide-react";
+import type { ReactNode } from "react";
 
 import type { ProgramDraftView } from "~/bounded-contexts/programs/training-programs/public/program-draft";
 import {
@@ -6,12 +7,14 @@ import {
   PlanSequence,
   type Block,
   type CalendarDay,
+  type PlaceRefusal,
   type PublishRefusal,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import { possessivePronoun } from "~/bounded-contexts/scheduling/assessment-calls/ui/shared/visitor-profile-display";
 
 import { longDayMonthText } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/calendar-days";
 import { FindingRow, FindingSection } from "./finding-list";
+import { placeRefusalMessage } from "./place-refusals";
 
 export type ClientGender = ProgramDraftView["client"]["gender"];
 
@@ -24,9 +27,11 @@ export type ListedRefusal = PublishRefusal | PublishHold;
 type PublishRefusalListProps = {
   refusals: readonly ListedRefusal[];
   heading?: string;
+  hook?: string;
   blocks: readonly Block[];
   gender: ClientGender;
   onOpenBlock: (blockId: string) => void;
+  footer?: ReactNode;
 };
 
 type RefusalRowContent = {
@@ -42,6 +47,20 @@ export function publishHoldReason(
   return hold.code === "coaching-ended"
     ? `${possessivePronoun(gender).capitalised} coaching has ended, so this draft can’t be published.`
     : `Publishing opens on ${longDayMonthText(hold.opensOn)}`;
+}
+
+function placeRowContentOf(
+  refusal: PlaceRefusal,
+  blocks: readonly Block[],
+): RefusalRowContent | null {
+  const message = placeRefusalMessage(refusal, blocks);
+  if (message === null) return null;
+
+  return {
+    message,
+    secondLine: null,
+    blockId: refusal.code === "started-block-missing" ? null : refusal.blockId,
+  };
 }
 
 function blockPlace(blocks: readonly Block[], blockId: string): string | null {
@@ -98,6 +117,11 @@ function rowContentOf(
         secondLine: null,
         blockId: refusal.blockId,
       };
+    case "started-block-missing":
+    case "started-block-out-of-place":
+    case "ended-block-length-changed":
+    case "block-shorter-than-weeks-run":
+      return placeRowContentOf(refusal, blocks);
   }
 }
 
@@ -136,9 +160,11 @@ function RefusalText({
 export function PublishRefusalList({
   refusals,
   heading = "Before you can publish",
+  hook = "refusal",
   blocks,
   gender,
   onOpenBlock,
+  footer,
 }: PublishRefusalListProps) {
   const rows = refusals.flatMap((refusal) => {
     const content = rowContentOf(refusal, { blocks, gender });
@@ -147,19 +173,19 @@ export function PublishRefusalList({
   });
 
   return (
-    <FindingSection heading={heading}>
+    <FindingSection footer={footer} heading={heading}>
       {rows.map((content, index) => {
-        const hook = `refusal-${index + 1}`;
+        const rowHook = `${hook}-${index + 1}`;
         const { blockId } = content;
 
         return (
           <li key={`${content.message}:${content.blockId ?? ""}`}>
             <FindingRow
-              arrowHook={`${hook}-arrow`}
+              arrowHook={`${rowHook}-arrow`}
               onOpen={blockId === null ? undefined : () => onOpenBlock(blockId)}
-              rowHook={hook}
+              rowHook={rowHook}
             >
-              <RefusalText content={content} hook={hook} />
+              <RefusalText content={content} hook={rowHook} />
             </FindingRow>
           </li>
         );

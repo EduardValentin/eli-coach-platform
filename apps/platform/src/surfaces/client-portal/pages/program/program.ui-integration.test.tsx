@@ -31,10 +31,11 @@ const PUBLISHED = (() => {
   const page = examplePublishedPage({ now: "2026-12-16T10:00:00.000Z" });
 
   return {
-    state: "published",
+    state: "published" as const,
     plan: page.plan,
     reading: page.reading,
-  } as const;
+    versions: [{ number: 1, publishedAt: page.plan.publishedAt }],
+  };
 })();
 
 beforeEach(() => {

@@ -1,29 +1,34 @@
 import {
   formatDayMonth,
   useCalendarDayTimeZone,
-  WIDGET_TITLE_CLASS,
 } from "~/shared/design-system/lib";
-import { EmptyState, SettingsSection } from "~/shared/design-system/portal";
+import { EmptyState } from "~/shared/design-system/portal";
 import {
-  Badge,
   buttonVariants,
   cardVariants,
 } from "~/shared/design-system/primitives";
-import { History, Pencil } from "lucide-react";
+import { Pencil } from "lucide-react";
+import { useRef, type ReactNode } from "react";
 import { Link } from "react-router";
 
 import { ClientPageHeader } from "~/bounded-contexts/clients/clients/ui/shared/client-page-header";
 import { programBuilderPath } from "~/bounded-contexts/programs/training-programs/public/paths";
-import type {
-  ProgramPageView,
-  ProgramPlanView,
-} from "~/bounded-contexts/programs/training-programs/public/program-page";
+import type { ProgramPageView } from "~/bounded-contexts/programs/training-programs/public/program-page";
 import { possessivePronoun } from "~/bounded-contexts/scheduling/assessment-calls/ui/shared/visitor-profile-display";
 
 import { libraryLinkFooter } from "./exercise-library-link";
+import {
+  NextVersionAction,
+  type NextVersionPlacement,
+} from "./next-version-action";
+import { UpcomingBlockWarnings } from "./upcoming-block-warnings";
 
 import { longDayMonthText } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/calendar-days";
 import { programReadingOf } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/program-reading";
+import {
+  ProgramVersions,
+  type ListedVersion,
+} from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/program-versions";
 import {
   ProgramViewer,
   type UnwrittenBlock,
@@ -58,12 +63,11 @@ function NoPublishedVersion({ page }: { page: DraftPage }) {
     <div className={cardVariants({ variant: "panel" })}>
       <EmptyState
         action={
-          <Link
-            className={buttonVariants({ size: "sm", variant: "primary" })}
-            to={programBuilderPath(page.client.clientId)}
-          >
-            Continue draft
-          </Link>
+          <NextVersionAction
+            clientId={page.client.clientId}
+            offer="continue-draft"
+            placement="week-panel"
+          />
         }
         description={draftDescription(page)}
         icon={Pencil}
@@ -73,90 +77,103 @@ function NoPublishedVersion({ page }: { page: DraftPage }) {
   );
 }
 
-function ProgramVersions({
-  plan,
-  timeZone,
-}: {
-  plan: ProgramPlanView;
-  timeZone: string;
-}) {
-  return (
-    <SettingsSection
-      data-parity-root="ProgramVersions"
-      headingId="program-versions"
-      icon={History}
-      title="Versions"
-    >
-      <ol className="divide-y divide-border-subtle">
-        <li
-          className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3 px-5 py-4 sm:px-6"
-          data-parity="version"
-        >
-          <div className="grid min-w-0 gap-1">
-            <p className="flex flex-wrap items-center gap-2 text-sm">
-              <span
-                className={WIDGET_TITLE_CLASS}
-              >{`Version ${plan.versionNumber}`}</span>
-              <Badge tone="success">Published</Badge>
-              <span className="text-text-secondary tabular-nums">
-                {formatDayMonth(plan.publishedAt, timeZone)}
-              </span>
-            </p>
-          </div>
-        </li>
-      </ol>
-    </SettingsSection>
-  );
-}
+type NextVersionOf = (placement: NextVersionPlacement) => ReactNode;
 
 function PublishedProgram({
   page,
   timeZone,
+  nextVersion,
 }: {
   page: PublishedPage;
   timeZone: string;
+  nextVersion: NextVersionOf;
 }) {
   const selection = useUrlWeekSelection();
+  const draftAction = (version: ListedVersion) =>
+    version.status === "draft" && (
+      <Link
+        className={buttonVariants({ size: "sm", variant: "outline" })}
+        to={programBuilderPath(page.client.clientId)}
+      >
+        <Pencil aria-hidden="true" />
+        Continue draft
+      </Link>
+    );
 
   return (
     <ProgramViewer
       archivedMark="shown"
       exerciseDetailFooter={libraryLinkFooter}
+      planNotice={
+        !page.coachingEnded && (
+          <UpcomingBlockWarnings plan={page.plan} timeZone={timeZone} />
+        )
+      }
       planPlacement="before-week"
       planVoice="coach"
       reading={programReadingOf(page, timeZone)}
       selection={selection}
+      unwrittenAction={nextVersion("week-panel")}
       unwrittenDescription={
         page.coachingEnded ? unwrittenAfterCoachingEnded : unwrittenDescription
       }
-      versions={<ProgramVersions plan={page.plan} timeZone={timeZone} />}
+      versions={
+        <ProgramVersions
+          action={draftAction}
+          publishedNumber={page.plan.versionNumber}
+          states="shown"
+          versions={page.versions}
+        />
+      }
     />
   );
 }
 
 export function CoachProgram({ view }: { view: ProgramPageView }) {
   const timeZone = useCalendarDayTimeZone();
+  const heading = useRef<HTMLHeadingElement>(null);
   const { client } = view;
-  const subtitle =
-    view.state === "published"
-      ? `Version ${view.plan.versionNumber} · published ${formatDayMonth(view.plan.publishedAt, timeZone)}`
-      : undefined;
+
+  if (view.state === "draft") {
+    return (
+      <div className="w-full pb-12" data-parity-root="ClientProgramPage">
+        <ClientPageHeader client={clientLinkOf(view)} title="Program" />
+        <NoPublishedVersion page={view} />
+      </div>
+    );
+  }
+
+  const nextVersion: NextVersionOf = (placement) =>
+    view.nextVersion === "none" ? null : (
+      <NextVersionAction
+        clientId={client.clientId}
+        offer={view.nextVersion}
+        onRefused={() => heading.current?.focus()}
+        placement={placement}
+      />
+    );
 
   return (
     <div className="w-full pb-12" data-parity-root="ClientProgramPage">
       <ClientPageHeader
-        client={{
-          clientId: client.clientId,
-          name: `${client.firstName} ${client.lastName}`.trim(),
-        }}
-        subtitle={subtitle}
+        actions={nextVersion("page-header")}
+        client={clientLinkOf(view)}
+        headingRef={heading}
+        subtitle={`Version ${view.plan.versionNumber} · published ${formatDayMonth(view.plan.publishedAt, timeZone)}`}
         title="Program"
       />
-      {view.state === "published" ? (
-        <PublishedProgram page={view} timeZone={timeZone} />
-      ) : (
-        <NoPublishedVersion page={view} />
-      )}
+      <PublishedProgram
+        nextVersion={nextVersion}
+        page={view}
+        timeZone={timeZone}
+      />
     </div>
   );
+}
+
+function clientLinkOf({ client }: ProgramPageView) {
+  return {
+    clientId: client.clientId,
+    name: `${client.firstName} ${client.lastName}`.trim(),
+  };
 }

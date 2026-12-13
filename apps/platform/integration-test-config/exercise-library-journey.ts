@@ -1,7 +1,11 @@
 import { readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 
-import type { AccountSession, PlatformRig } from "./platform-rig";
+import {
+  COACH_SESSION,
+  type AccountSession,
+  type PlatformRig,
+} from "./platform-rig";
 
 export const VISITOR = "visitor";
 
@@ -40,6 +44,9 @@ export type ExerciseVideoColumns = {
 };
 
 export type ExerciseVideoFiles = { kept: string[]; incoming: string[] };
+
+/** A library exercise with a stored video, as a client's player asks for it. */
+export type PlayableExercise = { exerciseId: string; videoId: string };
 
 const EXERCISES_API = "/api/coach/exercises";
 
@@ -149,6 +156,40 @@ export class ExerciseLibraryJourney {
       `/api/exercises/${exerciseId}/video/${play.videoId}`,
       { headers: play.range ? { Range: play.range } : {} },
     );
+  }
+
+  /** The coach's exercise of the fields, created with the video attached and stored. */
+  async playableExercise(
+    fields: ExerciseFields,
+    video: UploadedVideo,
+  ): Promise<PlayableExercise> {
+    const response = await this.createWithVideo(
+      COACH_SESSION,
+      { ...fields, video: "attach" },
+      video,
+    );
+
+    if (response.status !== 200) {
+      throw new Error(
+        `Creating ${fields.name} answered ${response.status}: ${await response.text()}`,
+      );
+    }
+
+    const created = (await this.exerciseRows()).find(
+      ({ name }) => name === fields.name,
+    );
+
+    if (!created) {
+      throw new Error(`${fields.name} was not stored.`);
+    }
+
+    const { videoId } = await this.videoColumnsOf(created.id);
+
+    if (!videoId) {
+      throw new Error(`${fields.name} stored no video.`);
+    }
+
+    return { exerciseId: created.id, videoId };
   }
 
   async videoColumnsOf(exerciseId: string): Promise<ExerciseVideoColumns> {

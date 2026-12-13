@@ -51,7 +51,12 @@ afterEach(() => {
 });
 
 function ownProgramOf(page: PublishedProgramPage): PublishedOwnProgram {
-  return { state: "published", plan: page.plan, reading: page.reading };
+  return {
+    state: "published",
+    plan: page.plan,
+    reading: page.reading,
+    versions: [{ number: 1, publishedAt: page.plan.publishedAt }],
+  };
 }
 
 function withExercises(
@@ -110,6 +115,59 @@ function headingLevels(): number[] {
     .getAllByRole("heading")
     .map((heading) => Number(heading.tagName.slice(1)));
 }
+
+describe("the client's versions list", () => {
+  const VERSION_TWO_PUBLISHED_AT = "2026-12-16T12:00:00.000Z";
+
+  function withTwoVersions(): PublishedOwnProgram {
+    const page = examplePublishedPage({ now: WEDNESDAY_16_DECEMBER });
+
+    return {
+      ...ownProgramOf(page),
+      versions: [
+        { number: 1, publishedAt: page.plan.publishedAt },
+        { number: 2, publishedAt: VERSION_TWO_PUBLISHED_AT },
+      ],
+    };
+  }
+
+  it("shows no versions list while one version is published", async () => {
+    // arrange, act
+    await renderProgram(examplePublishedPage({ now: WEDNESDAY_16_DECEMBER }));
+
+    // assert
+    expect(screen.queryByRole("heading", { name: "Versions" })).toBeNull();
+  });
+
+  it("lists two published versions last on the page, newest first, each with its date", async () => {
+    // arrange, act
+    await renderOwnProgram(withTwoVersions());
+
+    // assert
+    const regions = screen
+      .getAllByRole("region")
+      .filter((region) => region.parentElement?.closest("section") === null);
+    const versions = screen.getByRole("region", { name: "Versions" });
+    expect(regions.at(-1)).toBe(versions);
+    expect(
+      within(versions)
+        .getAllByRole("listitem")
+        .map((row) => row.textContent),
+    ).toEqual(["Version 216 December", "Version 14 December"]);
+  });
+
+  it("shows no state, link or button on a row", async () => {
+    // arrange, act
+    await renderOwnProgram(withTwoVersions());
+
+    // assert
+    const versions = screen.getByRole("region", { name: "Versions" });
+    expect(within(versions).queryByText("Published")).toBeNull();
+    expect(within(versions).queryByText("Superseded")).toBeNull();
+    expect(within(versions).queryByRole("link")).toBeNull();
+    expect(within(versions).queryByRole("button")).toBeNull();
+  });
+});
 
 describe("the client's program reading", () => {
   it("shows the week card, then the plan, then nutrition and lifestyle", async () => {
@@ -459,6 +517,10 @@ async function renderProgram(
       content: { ...page.reading.content, ...content },
     },
   });
+  await renderOwnProgram(view, address);
+}
+
+async function renderOwnProgram(view: PublishedOwnProgram, address = "/") {
   window.history.replaceState(null, "", address);
   const router = createBrowserRouter([
     { Component: () => <ClientProgram view={view} />, path: "/" },

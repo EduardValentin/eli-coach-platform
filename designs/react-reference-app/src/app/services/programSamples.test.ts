@@ -1,9 +1,10 @@
+import { addDays } from 'date-fns';
 import { describe, expect, it } from 'vitest';
 import { PROGRAM_SEEDS, programForSeed, seededPrograms, seedRequiresProgramReady, type SeedClient } from './programSamples';
 import { SAMPLE_EXERCISES } from './exerciseSamples';
-import { currentVersion, draftOf, programExerciseIds, roleForSlot } from '../domain/program';
+import { currentVersion, draftOf, programExerciseIds, roleForSlot, type Block, type Program, type ProgramVersion } from '../domain/program';
 import { rowAtWeek } from '../domain/programProgression';
-import { blockingProblems, ruleContextFor } from '../domain/programRules';
+import { blockingProblems, isFilled, ruleContextFor } from '../domain/programRules';
 import { slotPlanFor } from '../domain/splitTemplates';
 
 const DAY_ONE = new Date(2026, 8, 1);
@@ -12,7 +13,18 @@ const exercisesById = new Map(SAMPLE_EXERCISES.map(exercise => [exercise.id, exe
 
 describe('programForSeed', () => {
   it('lists the seeds the Dev Toggle offers', () => {
-    expect(PROGRAM_SEEDS).toEqual(['none', 'draft', 'published', 'two-versions', 'draft-reading', 'published-reading']);
+    expect(PROGRAM_SEEDS).toEqual([
+      'none',
+      'draft',
+      'published',
+      'two-versions',
+      'draft-reading',
+      'published-reading',
+      'versions-and-draft',
+      'draft-off-place',
+      'draft-short-block',
+      'draft-after-plan',
+    ]);
   });
 
   it('has no program for the none seed', () => {
@@ -288,6 +300,137 @@ describe('programForSeed', () => {
   });
 });
 
+const LATER_VERSION_SEEDS = ['versions-and-draft', 'draft-off-place', 'draft-short-block', 'draft-after-plan'] as const;
+const FIVE_WEEKS_IN = addDays(DAY_ONE, 35);
+
+function seeded(seed: (typeof LATER_VERSION_SEEDS)[number]): Program {
+  return programForSeed(seed, CLIENT, SAMPLE_EXERCISES)!;
+}
+
+function hypertrophyOf(blocks: readonly Block[]): Block {
+  return blocks.find(block => block.type === 'hypertrophy')!;
+}
+
+function blocksOfVersion(program: Program, number: number): Block[] {
+  return program.versions.find(version => version.number === number)!.content.plan.blocks;
+}
+
+function publishRefusals(published: ProgramVersion | null, candidate: ProgramVersion, publishDay: Date) {
+  const program = programForSeed('published-reading', CLIENT, SAMPLE_EXERCISES)!;
+  const versions = published ? [{ ...published, state: 'published' as const }, candidate] : [candidate];
+  const context = ruleContextFor({ journey: null, program: { ...program, versions }, draft: candidate, today: publishDay, exercises: SAMPLE_EXERCISES });
+  return blockingProblems(candidate.content, { ...context, dayOne: published ? DAY_ONE : null });
+}
+
+function asDraft(version: ProgramVersion): ProgramVersion {
+  return { ...version, state: 'draft', publishedAt: null };
+}
+
+describe('the seeds of a plan under way', () => {
+  it.each([
+    ['versions-and-draft', [[1, 'superseded'], [2, 'published'], [3, 'draft']]],
+    ['draft-off-place', [[1, 'published'], [2, 'draft']]],
+    ['draft-short-block', [[1, 'published'], [2, 'draft']]],
+    ['draft-after-plan', [[1, 'published'], [2, 'draft']]],
+  ] as const)('numbers the versions of %s with their states', (seed, expected) => {
+    // act
+    const program = seeded(seed);
+
+    // assert
+    expect(program.versions.map(version => [version.number, version.state])).toEqual(expected);
+    expect(program.versions[0].publishedAt).toEqual(DAY_ONE);
+    expect(draftOf(program)?.publishedAt).toBeNull();
+  });
+
+  it.each(LATER_VERSION_SEEDS)('carries no change note in %s', seed => {
+    // act
+    const notes = seeded(seed).versions.map(version => version.whatChanged);
+
+    // assert
+    expect(notes.every(note => note === '')).toBe(true);
+  });
+
+  it.each(LATER_VERSION_SEEDS)('fills Hypertrophy in every published version of %s', seed => {
+    // act
+    const published = seeded(seed).versions.filter(version => version.state !== 'draft');
+
+    // assert
+    expect(published.map(version => isFilled(hypertrophyOf(version.content.plan.blocks)))).toEqual(published.map(() => true));
+  });
+
+  it.each(LATER_VERSION_SEEDS)('publishes version 1 of %s without a refusal on day one', seed => {
+    // arrange
+    const [first] = seeded(seed).versions;
+
+    // act
+    const refusals = publishRefusals(null, asDraft(first), DAY_ONE);
+
+    // assert
+    expect(refusals).toEqual([]);
+  });
+
+  it('publishes version 2 of versions-and-draft without a refusal while she is in Hypertrophy, as the same content as version 1', () => {
+    // arrange
+    const program = seeded('versions-and-draft');
+    const [first, second] = program.versions;
+
+    // act
+    const refusals = publishRefusals(first, asDraft(second), FIVE_WEEKS_IN);
+
+    // assert
+    expect(refusals).toEqual([]);
+    expect(second.content).toEqual(first.content);
+    expect(draftOf(program)!.content).toEqual(second.content);
+  });
+
+  it('holds Foundation at 6 weeks and drops the block of Hypertrophy’s origin in the draft of draft-off-place', () => {
+    // act
+    const program = seeded('draft-off-place');
+
+    // assert
+    const published = blocksOfVersion(program, 1);
+    const draft = blocksOfVersion(program, 2);
+    const hypertrophyOrigin = hypertrophyOf(published).originId;
+    expect(draft.map(block => [block.type, block.weeks])).toEqual([['foundation', 6], ['deload', 1]]);
+    expect(draft.some(block => block.originId === hypertrophyOrigin)).toBe(false);
+    expect(draft[0]).toEqual({ ...published[0], weeks: 6 });
+    expect(draft[1]).toEqual(published[2]);
+  });
+
+  it('holds the block of Hypertrophy’s origin at 1 week in the draft of draft-short-block', () => {
+    // act
+    const program = seeded('draft-short-block');
+
+    // assert
+    const published = blocksOfVersion(program, 1);
+    const draft = blocksOfVersion(program, 2);
+    expect(draft.map(block => block.originId)).toEqual(published.map(block => block.originId));
+    expect(draft[1]).toEqual({ ...published[1], weeks: 1 });
+    expect([draft[0], draft[2]]).toEqual([published[0], published[2]]);
+  });
+
+  it('adds a 4-week block last, with an origin no published block has, in the draft of draft-after-plan', () => {
+    // act
+    const program = seeded('draft-after-plan');
+
+    // assert
+    const published = blocksOfVersion(program, 1);
+    const draft = blocksOfVersion(program, 2);
+    expect(draft).toHaveLength(4);
+    expect(draft.slice(0, 3)).toEqual(published);
+    expect(draft[3].weeks).toBe(4);
+    expect(published.map(block => block.originId)).not.toContain(draft[3].originId);
+  });
+
+  it('keeps the empty cardio day of Hypertrophy in published-reading', () => {
+    // act
+    const program = programForSeed('published-reading', CLIENT, SAMPLE_EXERCISES)!;
+
+    // assert
+    expect(isFilled(hypertrophyOf(currentVersion(program)!.content.plan.blocks))).toBe(false);
+  });
+});
+
 describe('seededPrograms', () => {
   const clients = { demo: CLIENT, awaitingReview: { ...CLIENT, callId: 'call-2' } };
 
@@ -309,6 +452,6 @@ describe('seededPrograms', () => {
     const needs = PROGRAM_SEEDS.filter(seedRequiresProgramReady);
 
     // assert
-    expect(needs).toEqual(['published', 'two-versions', 'published-reading']);
+    expect(needs).toEqual(['published', 'two-versions', 'published-reading', 'versions-and-draft', 'draft-off-place', 'draft-short-block', 'draft-after-plan']);
   });
 });

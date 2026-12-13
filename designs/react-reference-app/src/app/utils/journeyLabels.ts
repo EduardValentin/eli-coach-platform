@@ -47,7 +47,7 @@ export function journeyGenderLabel(gender: JourneyGender): string {
   return labelForGender(VISITOR_GENDER_OF[gender]);
 }
 
-type ClientPronouns = {
+export type ClientPronouns = {
   subject: SubjectPronoun;
   object: string;
   possessive: PossessivePronoun;

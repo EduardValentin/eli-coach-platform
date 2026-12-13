@@ -154,6 +154,62 @@ const PUBLISHED_PROGRAM = programWith(
   PUBLISHED_AT,
 );
 
+const SECOND_PUBLISHED_AT = new Date("2026-12-09T12:00:00.000Z");
+
+const PUBLISHED_AT_OF_VERSION: Record<number, Date> = {
+  1: PUBLISHED_AT,
+  2: SECOND_PUBLISHED_AT,
+};
+
+function versionOf(
+  number: number,
+  status: ProgramVersionSnapshot["status"],
+  content: ProgramContent,
+): ProgramVersionSnapshot {
+  return {
+    number,
+    status,
+    content,
+    createdAt: CREATED_AT,
+    updatedAt: CREATED_AT,
+    publishedAt: status === "draft" ? null : PUBLISHED_AT_OF_VERSION[number],
+  };
+}
+
+function hypertrophyWith(rows: ExerciseRow[]): ProgramContent {
+  const hypertrophy = blockOf("block-2", "hypertrophy", 6);
+
+  return {
+    ...READABLE_CONTENT,
+    plan: {
+      blocks: [
+        FILLED_FIRST_BLOCK,
+        {
+          ...hypertrophy,
+          calendar: {
+            ...hypertrophy.calendar,
+            mon: { kind: "session", sessionId: "session-2" },
+          },
+          sessions: [
+            {
+              id: "session-2",
+              originId: "session-2",
+              name: "Upper",
+              warmUp: { items: [] },
+              coolDown: { enabled: false, items: [] },
+              rows,
+            },
+          ],
+        },
+        blockOf("block-3", "deload", 1),
+      ],
+    },
+  };
+}
+
+const UNFILLED_HYPERTROPHY = hypertrophyWith([]);
+const FILLED_HYPERTROPHY = hypertrophyWith([FILLED_ROW]);
+
 type Arrangement = {
   clients?: ClientIdentity[];
   coachingEnded?: boolean;
@@ -290,9 +346,27 @@ describe("ReadProgramPageUseCase", () => {
         publishedAt: PUBLISHED_AT,
         dayOne: PUBLISHED_AT,
         blocks: [
-          { id: "block-1", type: "foundation", weeks: 4, written: true },
-          { id: "block-2", type: "hypertrophy", weeks: 6, written: false },
-          { id: "block-3", type: "deload", weeks: 1, written: false },
+          {
+            id: "block-1",
+            type: "foundation",
+            weeks: 4,
+            written: true,
+            filled: true,
+          },
+          {
+            id: "block-2",
+            type: "hypertrophy",
+            weeks: 6,
+            written: false,
+            filled: true,
+          },
+          {
+            id: "block-3",
+            type: "deload",
+            weeks: 1,
+            written: false,
+            filled: true,
+          },
         ],
       },
       content: READABLE_CONTENT,
@@ -301,6 +375,8 @@ describe("ReadProgramPageUseCase", () => {
       libraryExercises: [LIBRARY_EXERCISE],
       checkInWeekday: "fri",
       now: NOW,
+      versions: [{ number: 1, status: "published", publishedAt: PUBLISHED_AT }],
+      draftVersionNumber: null,
     });
     expect(weekdaysAskedFor).toEqual([CLIENT_ID]);
   });
@@ -380,5 +456,92 @@ describe("ReadProgramPageUseCase", () => {
     expect(draft.libraryAskedFor).toEqual([]);
     expect(unknown.libraryAskedFor).toEqual([]);
     expect(none.libraryAskedFor).toEqual([]);
+  });
+
+  it("lists her versions in ascending order and names the draft's number", async () => {
+    // arrange
+    const { readProgramPageUseCase } = readPage({
+      programs: [
+        programWith(
+          [
+            versionOf(3, "draft", READABLE_CONTENT),
+            versionOf(1, "superseded", READABLE_CONTENT),
+            versionOf(2, "published", READABLE_CONTENT),
+          ],
+          PUBLISHED_AT,
+        ),
+      ],
+    });
+
+    // act
+    const reading = await readProgramPageUseCase.execute({
+      clientId: CLIENT_ID,
+      coachAccountId: COACH_ID,
+    });
+
+    // assert
+    expect(reading).toMatchObject({
+      status: "published",
+      versions: [
+        { number: 1, status: "superseded", publishedAt: PUBLISHED_AT },
+        { number: 2, status: "published", publishedAt: SECOND_PUBLISHED_AT },
+        { number: 3, status: "draft", publishedAt: null },
+      ],
+      draftVersionNumber: 3,
+    });
+  });
+
+  it("reads the published version's filling while a later draft fills a block it left empty", async () => {
+    // arrange
+    const { readProgramPageUseCase } = readPage({
+      programs: [
+        programWith(
+          [
+            versionOf(1, "published", UNFILLED_HYPERTROPHY),
+            versionOf(2, "draft", FILLED_HYPERTROPHY),
+          ],
+          PUBLISHED_AT,
+        ),
+      ],
+    });
+
+    // act
+    const reading = await readProgramPageUseCase.execute({
+      clientId: CLIENT_ID,
+      coachAccountId: COACH_ID,
+    });
+
+    // assert
+    expect(reading).toMatchObject({
+      status: "published",
+      plan: { blocks: [{ filled: true }, { filled: false }, { filled: true }] },
+    });
+  });
+
+  it("reads the block as filled once the version that fills it is published", async () => {
+    // arrange
+    const { readProgramPageUseCase } = readPage({
+      programs: [
+        programWith(
+          [
+            versionOf(1, "superseded", UNFILLED_HYPERTROPHY),
+            versionOf(2, "published", FILLED_HYPERTROPHY),
+          ],
+          PUBLISHED_AT,
+        ),
+      ],
+    });
+
+    // act
+    const reading = await readProgramPageUseCase.execute({
+      clientId: CLIENT_ID,
+      coachAccountId: COACH_ID,
+    });
+
+    // assert
+    expect(reading).toMatchObject({
+      status: "published",
+      plan: { blocks: [{ filled: true }, { filled: true }, { filled: true }] },
+    });
   });
 });

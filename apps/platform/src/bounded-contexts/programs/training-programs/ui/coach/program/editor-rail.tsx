@@ -13,17 +13,28 @@ import {
 
 import { BlockNumber } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/block-number";
 import { blockSpan } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/plan-weeks";
+import {
+  currentWeekText,
+  endedText,
+  fromText,
+  landingText,
+  landingWeekOf,
+  startsText,
+} from "./block-parts";
 import { isSameSection, OVERVIEW, type EditorSection } from "./editor-section";
+import { blockIdOf } from "./place-refusals";
 import { PlanStrip } from "./plan-timeline";
+import type { PlanStandings } from "./plan-standings";
 
 type EditorRailProps = {
   blocks: readonly Block[];
+  standings?: PlanStandings;
   selected: EditorSection;
   onSelect: (section: EditorSection) => void;
   onAddBlock: () => void;
 };
 
-type Detail = { text: string; tone: "muted" | "warning" };
+type Detail = { text: string; tone: "muted" | "warning" | "default" };
 
 const railEntryVariants = cva(
   "w-full rounded-card border text-left text-sm transition-colors",
@@ -49,20 +60,68 @@ function weekSpanText(blocks: readonly Block[], index: number): string {
     : `weeks ${startWeek}–${endWeek}`;
 }
 
-function detailsOf(blocks: readonly Block[], index: number): Detail[] {
-  const block = blocks[index];
-  const empty = block.sessions.length - BlockFilling.filledSessionCount(block);
-  const weeks: Detail = { text: weekSpanText(blocks, index), tone: "muted" };
+function standingDetails(
+  blocks: readonly Block[],
+  index: number,
+  standings: PlanStandings | undefined,
+): Detail[] {
+  if (!standings) return [{ text: weekSpanText(blocks, index), tone: "muted" }];
+  const { standing } = standings.places[index];
+  if (standing.status === "ended") {
+    return [{ text: endedText(standing), tone: "muted" }];
+  }
+  if (standing.status === "current") {
+    return [
+      { text: currentWeekText(blocks[index], standing), tone: "default" },
+    ];
+  }
+  const landingWeek = landingWeekOf(standing);
+  if (landingWeek === null) {
+    return [{ text: startsText(standing), tone: "muted" }];
+  }
 
-  return empty > 0
-    ? [weeks, { text: `${counted(empty, "session")} empty`, tone: "warning" }]
-    : [weeks];
+  return [
+    { text: fromText(standing), tone: "default" },
+    {
+      text: landingText(standings.client.firstName, landingWeek),
+      tone: "warning",
+    },
+  ];
 }
 
-function blocksWithProblems(blocks: readonly Block[]): Set<string> {
-  return new Set(
-    PlanSequence.problemsOf(blocks).map((problem) => problem.blockId),
+function detailsOf(
+  blocks: readonly Block[],
+  index: number,
+  standings: PlanStandings | undefined,
+): Detail[] {
+  const block = blocks[index];
+  const empty = block.sessions.length - BlockFilling.filledSessionCount(block);
+  const dates = standingDetails(blocks, index, standings);
+  const ended = standings?.places[index].standing.status === "ended";
+
+  return empty > 0
+    ? [
+        ...dates,
+        {
+          text: `${counted(empty, "session")} empty`,
+          tone: ended ? "muted" : "warning",
+        },
+      ]
+    : dates;
+}
+
+function blocksWithProblems(
+  blocks: readonly Block[],
+  standings: PlanStandings | undefined,
+): Set<string> {
+  const placeRefused = (standings?.placeRefusals ?? []).flatMap(
+    (refusal) => blockIdOf(refusal) ?? [],
   );
+
+  return new Set([
+    ...PlanSequence.problemsOf(blocks).map((problem) => problem.blockId),
+    ...placeRefused,
+  ]);
 }
 
 function DetailLine({ detail }: { detail: Detail }) {
@@ -71,6 +130,7 @@ function DetailLine({ detail }: { detail: Detail }) {
       className={cn("text-xs", {
         "text-text-secondary": detail.tone === "muted",
         "text-feedback-warning": detail.tone === "warning",
+        "text-text-label": detail.tone === "default",
       })}
     >
       {` ${detail.text}`}
@@ -110,6 +170,7 @@ function RailGroup({
 
 type BlockEntryProps = {
   blocks: readonly Block[];
+  standings: PlanStandings | undefined;
   index: number;
   problem: boolean;
   current: boolean;
@@ -118,6 +179,7 @@ type BlockEntryProps = {
 
 function BlockEntry({
   blocks,
+  standings,
   index,
   problem,
   current,
@@ -155,7 +217,7 @@ function BlockEntry({
           {BLOCK_TYPE_LABELS[block.type]}
           {problem && <ProblemMark />}
         </span>
-        {detailsOf(blocks, index).map((detail) => (
+        {detailsOf(blocks, index, standings).map((detail) => (
           <DetailLine detail={detail} key={detail.text} />
         ))}
       </button>
@@ -165,12 +227,13 @@ function BlockEntry({
 
 export function EditorRail({
   blocks,
+  standings,
   selected,
   onSelect,
   onAddBlock,
 }: EditorRailProps) {
   const overviewCurrent = isSameSection(OVERVIEW, selected);
-  const flagged = blocksWithProblems(blocks);
+  const flagged = blocksWithProblems(blocks, standings);
 
   return (
     <div className="grid content-start gap-6 p-3" data-parity-root="EditorRail">
@@ -194,7 +257,7 @@ export function EditorRail({
             <GanttChart aria-hidden="true" size={18} />
             Overview
           </span>
-          <PlanStrip blocks={blocks} />
+          <PlanStrip blocks={blocks} standings={standings} />
         </button>
         <RailGroup title="Blocks">
           {blocks.map((block, index) => {
@@ -208,6 +271,7 @@ export function EditorRail({
                 key={block.id}
                 onClick={() => onSelect(section)}
                 problem={flagged.has(block.id)}
+                standings={standings}
               />
             );
           })}

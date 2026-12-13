@@ -1,18 +1,31 @@
-import { ChevronDown, RotateCcw, Trash2 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState, type Ref } from "react";
+import { ChevronDown, Lock, RotateCcw, Trash2 } from "lucide-react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+  type Ref,
+} from "react";
 
 import {
   cn,
   useIsDesktopViewport,
   WIDGET_TITLE_CLASS,
 } from "~/shared/design-system/lib";
-import { Button, RowActionsMenu } from "~/shared/design-system/primitives";
+import {
+  Button,
+  InlineProblem,
+  RowActionsMenu,
+  type RowMenuAction,
+} from "~/shared/design-system/primitives";
 
 import {
   BLOCK_TYPE_LABELS,
   BlockLoss,
   type Block,
-  type BlockType,
+  type BlockStanding,
   type ClientLevel,
   type LibraryExercise,
   type ProgramLanguage,
@@ -21,19 +34,38 @@ import {
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
 import { BlockNumber } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/block-number";
-import { BlockTypeSelect } from "./block-parts";
-import { BlockSettings } from "./block-settings";
+import {
+  blockProgress,
+  BlockTypeSelect,
+  ENDED_BLOCK_REASON,
+  endedReason,
+  hasStarted,
+  landingText,
+  landingWeekOf,
+  longSpanText,
+  STARTED_BLOCK_REASON,
+  startsText,
+  useBlockTypeChoice,
+} from "./block-parts";
+import { BlockSettings, PlainBlockSettings } from "./block-settings";
 import { blockEditing } from "./builder-editing";
 import {
   removeBlockRequest,
   useDestructiveConfirm,
 } from "./destructive-confirm";
 import { usePlaceHeading } from "./place-heading";
+import type { BlockUnderWay } from "./plan-standings";
+import {
+  placeRefusalMessages,
+  refusesLength,
+  typeDescribedBy,
+} from "./place-refusals";
 import { useWeeksField } from "./weeks-field";
 
-type BlockHeaderProps = {
+export type BlockHeaderProps = {
   blocks: Block[];
   index: number;
+  underWay?: BlockUnderWay;
   language: ProgramLanguage;
   level: ClientLevel;
   libraryExercises: readonly LibraryExercise[];
@@ -142,11 +174,59 @@ function SettingsToggle({
   );
 }
 
-type BarProps = { block: Block; index: number };
+function capitalised(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+function headerStandingText(
+  block: Block,
+  underWay: BlockUnderWay | undefined,
+): string | null {
+  if (!underWay) return null;
+  const { standing } = underWay.place;
+  const progress = blockProgress(block, standing);
+  if (progress) return capitalised(progress);
+  if (standing.status !== "upcoming") return null;
+  const landingWeek = landingWeekOf(standing);
+
+  return landingWeek === null
+    ? capitalised(startsText(standing))
+    : `${longSpanText(standing)} · ${landingText(underWay.client.firstName, landingWeek)}`;
+}
+
+function useBlockHeaderShell(measureRef: (header: HTMLElement | null) => void) {
+  const settings = useCollapsingSettings();
+  const { headerRef: scrollRef } = settings;
+  const headerRef = useCallback(
+    (element: HTMLElement | null) => {
+      scrollRef.current = element;
+      measureRef(element);
+    },
+    [scrollRef, measureRef],
+  );
+  const toggleControl = {
+    buttonRef: settings.toggleButton,
+    onToggle: settings.toggle,
+  };
+
+  return {
+    headerRef,
+    collapsed: settings.collapsed,
+    barToggle: { ...toggleControl, expanded: false },
+    titleToggle: settings.collapsible
+      ? { ...toggleControl, expanded: true }
+      : null,
+  };
+}
+
+type HeaderShell = ReturnType<typeof useBlockHeaderShell>;
+
+type BarProps = { block: Block; index: number; status: string | null };
 
 function CollapsedBlockBar({
   block,
   index,
+  status,
   toggle,
 }: BarProps & { toggle: SettingsToggleProps }) {
   return (
@@ -158,6 +238,9 @@ function CollapsedBlockBar({
       <p className={cn(WIDGET_TITLE_CLASS, "truncate")}>
         {`${BLOCK_TYPE_LABELS[block.type]} · ${block.weeks} wk`}
       </p>
+      {status && (
+        <p className="truncate text-sm text-text-secondary">{status}</p>
+      )}
       <div className="ml-auto">
         <SettingsToggle {...toggle} />
       </div>
@@ -165,34 +248,32 @@ function CollapsedBlockBar({
   );
 }
 
-type BlockActions = { onReset: () => void; onRemove: () => void };
+type BlockAction = Pick<RowMenuAction, "disabledReason" | "onSelect">;
+
+type BlockActions = { reset: BlockAction; remove: BlockAction };
 
 type BlockTitleBarProps = BarProps & {
+  title: ReactNode;
   toggle: SettingsToggleProps | null;
   actions: BlockActions;
-  onChangeType: (type: BlockType) => void;
 };
 
 function BlockTitleBar({
   block,
   index,
+  status,
+  title,
   toggle,
   actions,
-  onChangeType,
 }: BlockTitleBarProps) {
   return (
     <div
-      className="flex min-w-0 items-center gap-3 border-b border-border-subtle py-2.5 pr-2 pl-4"
+      className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border-subtle py-2.5 pr-2 pl-4"
       data-parity="block-title-bar"
     >
       <BlockNumber block={block} index={index} size="md" />
-      <BlockTypeSelect
-        appearance="title"
-        label="Block type"
-        onChange={onChangeType}
-        value={block.type}
-      />
-      <div className="ml-auto flex items-center gap-1">
+      {title}
+      <div className="ml-auto flex items-center gap-1 sm:order-last">
         {toggle && <SettingsToggle {...toggle} />}
         <RowActionsMenu
           actions={[
@@ -200,14 +281,14 @@ function BlockTitleBar({
               name: "reset",
               label: "Reset to split",
               icon: RotateCcw,
-              onSelect: actions.onReset,
+              ...actions.reset,
             },
             {
               name: "remove",
               label: "Remove block",
               icon: Trash2,
               tone: "destructive",
-              onSelect: actions.onRemove,
+              ...actions.remove,
             },
           ]}
           label="Block actions"
@@ -215,13 +296,117 @@ function BlockTitleBar({
           size="xs"
         />
       </div>
+      {status && (
+        <p
+          className="min-w-0 basis-full pl-11 text-sm text-pretty text-text-secondary sm:flex-1 sm:basis-0 sm:pl-0"
+          data-parity="block-status"
+        >
+          {status}
+        </p>
+      )}
     </div>
+  );
+}
+
+type Ended = Extract<BlockStanding, { status: "ended" }>;
+
+function EndedReasonStrip({
+  id,
+  firstName,
+  standing,
+}: {
+  id: string;
+  firstName: string;
+  standing: Ended;
+}) {
+  return (
+    <p
+      className="flex items-start gap-2 border-b border-border-subtle bg-surface-quiet px-4 py-2.5 text-sm text-text-secondary"
+      data-parity="block-ended-reason"
+      id={id}
+    >
+      <Lock aria-hidden="true" className="mt-0.5 shrink-0" size={16} />
+      {endedReason(firstName, standing)}
+    </p>
+  );
+}
+
+type TypeProblem = { id: string; text: string };
+
+function BlockRefusals({
+  id,
+  typeProblem,
+  messages,
+}: {
+  id: string;
+  typeProblem: TypeProblem | null;
+  messages: readonly string[];
+}) {
+  return (
+    <div
+      className="grid gap-1 border-b border-border-subtle px-4 py-2.5"
+      data-parity="block-refusals"
+      id={id}
+    >
+      {typeProblem && (
+        <InlineProblem id={typeProblem.id} role="alert">
+          {typeProblem.text}
+        </InlineProblem>
+      )}
+      {messages.map((message) => (
+        <InlineProblem key={message}>{message}</InlineProblem>
+      ))}
+    </div>
+  );
+}
+
+type BlockHeaderFrameProps = BarProps & {
+  shell: HeaderShell;
+  describedBy: string | undefined;
+  expanded: ReactNode;
+  dialog: ReactNode;
+};
+
+function BlockHeaderFrame({
+  block,
+  index,
+  status,
+  shell,
+  describedBy,
+  expanded,
+  dialog,
+}: BlockHeaderFrameProps) {
+  return (
+    <header
+      className={cn(
+        "z-10 rounded-card border border-border-default bg-surface-base shadow-card lg:sticky lg:-top-6",
+        { "lg:rounded-t-none lg:border-t-0": shell.collapsed },
+      )}
+      data-parity="block-header"
+      ref={shell.headerRef}
+    >
+      <h2 aria-describedby={describedBy} className="sr-only">
+        {BLOCK_TYPE_LABELS[block.type]}
+      </h2>
+      {shell.collapsed ? (
+        <CollapsedBlockBar
+          block={block}
+          index={index}
+          status={status}
+          toggle={shell.barToggle}
+        />
+      ) : (
+        expanded
+      )}
+      {dialog}
+    </header>
   );
 }
 
 export function BlockHeader({
   blocks,
   index,
+  underWay,
   language,
   level,
   libraryExercises,
@@ -232,11 +417,30 @@ export function BlockHeader({
   const block = blocks[index];
   const confirm = useDestructiveConfirm();
   const placeHeading = usePlaceHeading();
+  const refusalsId = useId();
+  const standing = underWay?.place.standing;
+  const placeRefusals = underWay?.place.refusals ?? [];
+  const lengthRefused = refusesLength(placeRefusals);
   const weeks = useWeeksField({
     block,
+    underWay,
+    refusedBy: lengthRefused ? refusalsId : undefined,
     onCommit: (value) => onChange({ ...block, weeks: value }),
   });
-  const settings = useCollapsingSettings();
+  const typeChoice = useBlockTypeChoice(underWay?.place, (type) =>
+    onChange(
+      blockEditing.blockWithType(block, type, {
+        previous: blocks[index - 1],
+        level,
+        libraryExercises,
+      }),
+    ),
+  );
+  const typeProblem = typeChoice.problem;
+  const refusalMessages = placeRefusalMessages(placeRefusals, blocks);
+  const hasProblems = typeProblem !== null || refusalMessages.length > 0;
+  const status = headerStandingText(block, underWay);
+  const shell = useBlockHeaderShell(measureRef);
 
   function rebuild({ next, ...request }: Rebuild) {
     confirm.request({
@@ -264,66 +468,58 @@ export function BlockHeader({
       returnFocus: trigger,
     });
   const actions: BlockActions = {
-    onReset: () =>
-      rebuild({
-        title: "Reset to the split?",
-        next: blockEditing.blockWithSplit(block, block.split.shape, language),
-        lines: BlockLoss.describe(block, { kind: "reset" }),
-      }),
-    onRemove: () =>
-      confirm.request({
-        ...removeBlockRequest({ block, index, apply: onRemove }),
-        focusAfterApply: () => placeHeading.current,
-      }),
-  };
-  const { headerRef: scrollRef } = settings;
-  const headerRef = useCallback(
-    (element: HTMLElement | null) => {
-      scrollRef.current = element;
-      measureRef(element);
+    reset: {
+      onSelect: () =>
+        rebuild({
+          title: "Reset to the split?",
+          next: blockEditing.blockWithSplit(block, block.split.shape, language),
+          lines: BlockLoss.describe(block, { kind: "reset" }),
+        }),
     },
-    [scrollRef, measureRef],
-  );
-  const toggleControl = {
-    buttonRef: settings.toggleButton,
-    onToggle: settings.toggle,
+    remove: {
+      disabledReason: hasStarted(standing) ? STARTED_BLOCK_REASON : undefined,
+      onSelect: () =>
+        confirm.request({
+          ...removeBlockRequest({ block, index, apply: onRemove }),
+          focusAfterApply: () => placeHeading.current,
+        }),
+    },
   };
 
   return (
-    <header
-      className={cn(
-        "z-10 rounded-card border border-border-default bg-surface-base shadow-card lg:sticky lg:-top-6",
-        { "lg:rounded-t-none lg:border-t-0": settings.collapsed },
-      )}
-      data-parity="block-header"
-      ref={headerRef}
-    >
-      <h2 className="sr-only">{BLOCK_TYPE_LABELS[block.type]}</h2>
-      {settings.collapsed ? (
-        <CollapsedBlockBar
-          block={block}
-          index={index}
-          toggle={{ ...toggleControl, expanded: false }}
-        />
-      ) : (
+    <BlockHeaderFrame
+      block={block}
+      describedBy={undefined}
+      dialog={confirm.dialog}
+      expanded={
         <>
           <BlockTitleBar
             actions={actions}
             block={block}
             index={index}
-            onChangeType={(type) =>
-              onChange(
-                blockEditing.blockWithType(block, type, {
-                  previous: blocks[index - 1],
-                  level,
-                  libraryExercises,
-                }),
-              )
+            status={status}
+            title={
+              <BlockTypeSelect
+                appearance="title"
+                label="Block type"
+                onChange={typeChoice.choose}
+                problemId={typeDescribedBy({
+                  typeProblemId: typeProblem?.id,
+                  rowProblemsId: hasProblems ? refusalsId : undefined,
+                  lengthRefused,
+                })}
+                value={block.type}
+              />
             }
-            toggle={
-              settings.collapsible ? { ...toggleControl, expanded: true } : null
-            }
+            toggle={shell.titleToggle}
           />
+          {hasProblems && (
+            <BlockRefusals
+              id={refusalsId}
+              messages={refusalMessages}
+              typeProblem={typeProblem}
+            />
+          )}
           <BlockSettings
             block={block}
             onChange={onChange}
@@ -332,8 +528,87 @@ export function BlockHeader({
             weeks={weeks}
           />
         </>
-      )}
-      {confirm.dialog}
-    </header>
+      }
+      index={index}
+      shell={shell}
+      status={status}
+    />
+  );
+}
+
+type EndedBlockHeaderProps = Pick<
+  BlockHeaderProps,
+  "blocks" | "index" | "measureRef" | "onRemove"
+> & { underWay: BlockUnderWay };
+
+/** The header of an ended block: its settings as a record, with nothing to change. */
+export function EndedBlockHeader({
+  blocks,
+  index,
+  underWay,
+  measureRef,
+  onRemove,
+}: EndedBlockHeaderProps) {
+  const block = blocks[index];
+  const confirm = useDestructiveConfirm();
+  const placeHeading = usePlaceHeading();
+  const refusalsId = useId();
+  const endedReasonId = useId();
+  const { standing } = underWay.place;
+  const refusalMessages = placeRefusalMessages(underWay.place.refusals, blocks);
+  const status = headerStandingText(block, underWay);
+  const shell = useBlockHeaderShell(measureRef);
+  const actions: BlockActions = {
+    reset: { disabledReason: ENDED_BLOCK_REASON, onSelect: () => undefined },
+    remove: {
+      disabledReason: STARTED_BLOCK_REASON,
+      onSelect: () =>
+        confirm.request({
+          ...removeBlockRequest({ block, index, apply: onRemove }),
+          focusAfterApply: () => placeHeading.current,
+        }),
+    },
+  };
+
+  return (
+    <BlockHeaderFrame
+      block={block}
+      describedBy={shell.collapsed ? undefined : endedReasonId}
+      dialog={confirm.dialog}
+      expanded={
+        <>
+          <BlockTitleBar
+            actions={actions}
+            block={block}
+            index={index}
+            status={status}
+            title={
+              <p className="px-2 text-lg font-semibold text-text-primary">
+                {BLOCK_TYPE_LABELS[block.type]}
+              </p>
+            }
+            toggle={shell.titleToggle}
+          />
+          {standing.status === "ended" && (
+            <EndedReasonStrip
+              firstName={underWay.client.firstName}
+              id={endedReasonId}
+              standing={standing}
+            />
+          )}
+          {refusalMessages.length > 0 && (
+            <BlockRefusals
+              id={refusalsId}
+              messages={refusalMessages}
+              typeProblem={null}
+            />
+          )}
+          <PlainBlockSettings block={block} />
+        </>
+      }
+      index={index}
+      shell={shell}
+      status={status}
+    />
   );
 }

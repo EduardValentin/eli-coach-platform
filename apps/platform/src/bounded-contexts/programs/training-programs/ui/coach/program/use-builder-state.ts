@@ -1,14 +1,23 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 
-import type { ProgramDraftView } from "~/bounded-contexts/programs/training-programs/public/program-draft";
+import { useCalendarDayTimeZone } from "~/shared/design-system/lib";
+
+import type {
+  ProgramDraftView,
+  PublishedPlanView,
+} from "~/bounded-contexts/programs/training-programs/public/program-draft";
 import {
+  PlanCalendar,
+  PlanUnderWay,
   ProgramSuggestions,
   type Block,
   type BlockSetup,
   type BlockType,
+  type PlaceRefusal,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
+import { calendarDayOf } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/calendar-days";
 import { newBuilderId } from "./builder-editing";
 import {
   OVERVIEW,
@@ -16,12 +25,94 @@ import {
   sectionHash,
   type EditorSection,
 } from "./editor-section";
+import { useEditorAnnouncer } from "./editor-announcer";
 import type { BlocksUpdate } from "./plan-block-list";
+import { blockIdOf } from "./place-refusals";
 import type { SettingsPatch } from "./program-settings";
 import { useAutosavedDraft, type BuilderDraft } from "./use-autosaved-draft";
+import type { DatedPlan, PlanDating, PlanStandings } from "./plan-standings";
 import { useHydrated } from "./use-hydrated";
 
 export type DraftView = Extract<ProgramDraftView, { state: "draft" }>;
+
+function planDatingOf(
+  published: PublishedPlanView,
+  now: string,
+  timeZone: string,
+): PlanDating {
+  return {
+    dayOne: calendarDayOf(published.dayOne, timeZone),
+    checkInWeekday: published.checkInWeekday,
+    today: calendarDayOf(now, timeZone),
+  };
+}
+
+// The publish request sends the same browser time zone, so the builder and
+// the server judge the same day.
+function useDatedPlan(view: DraftView, now: string): DatedPlan | null {
+  const timeZone = useCalendarDayTimeZone();
+  const { publishedPlan } = view;
+
+  return useMemo(() => {
+    if (!publishedPlan) return null;
+    const dating = planDatingOf(publishedPlan, now, timeZone);
+    const plan = PlanUnderWay.on(
+      { blocks: publishedPlan.blocks, dayOne: dating.dayOne },
+      dating.today,
+    );
+    const calendar = PlanCalendar.of(
+      dating.dayOne,
+      publishedPlan.blocks.map((block) => block.weeks),
+      dating.checkInWeekday,
+    );
+
+    return { plan, dating, calendar };
+  }, [publishedPlan, now, timeZone]);
+}
+
+function refusalsNaming(
+  refusals: readonly PlaceRefusal[],
+  block: Block,
+): PlaceRefusal[] {
+  return refusals.filter((refusal) => blockIdOf(refusal) === block.id);
+}
+
+// A block that is not upcoming is the first draft block of its origin, the
+// only one the plan's started-block answers are about.
+function standingsOf(
+  plan: PlanUnderWay,
+  blocks: readonly Block[],
+): Pick<PlanStandings, "places" | "firstFreePlace" | "placeRefusals"> {
+  const placeRefusals = plan.placeRefusalsOf(blocks);
+
+  return {
+    firstFreePlace: plan.firstFreePlace(blocks),
+    placeRefusals,
+    places: blocks.map((block, index) => {
+      const standing = plan.standingOf(blocks, index);
+      const refusals = refusalsNaming(placeRefusals, block);
+      if (standing.status === "upcoming") {
+        return { standing, weeksFloor: null, refusesDeload: false, refusals };
+      }
+
+      return {
+        standing,
+        weeksFloor: plan.weeksFloorOf(block),
+        refusesDeload: plan.refusesDeloadFor(block),
+        refusals,
+      };
+    }),
+  };
+}
+
+function defaultSection(
+  plan: PlanUnderWay | null,
+  blocks: readonly Block[],
+): EditorSection {
+  const current = plan?.currentBlockOf(blocks);
+
+  return current ? { kind: "block", blockId: current.id } : OVERVIEW;
+}
 
 function blockSetupOf(view: DraftView, draft: BuilderDraft): BlockSetup {
   return { ...view.startingBlockSetup, language: draft.language };
@@ -37,6 +128,9 @@ export function useBuilderState(view: DraftView) {
   });
   const location = useLocation();
   const hydrated = useHydrated();
+  const [now, replaceNow] = useState(view.now);
+  const announce = useEditorAnnouncer();
+  const datedPlan = useDatedPlan(view, now);
   const navigate = useNavigate();
   const programSuggestions = useMemo(
     () =>
@@ -47,9 +141,27 @@ export function useBuilderState(view: DraftView) {
     [view.libraryExercises],
   );
   const { blocks } = draft.content.plan;
+  // A builder that opened by default stays where it is when a restore brings
+  // back the block she is in.
+  const [heldSection, setHeldSection] = useState<EditorSection | null>(null);
+  const opening =
+    heldSection ?? defaultSection(datedPlan?.plan ?? null, blocks);
   // The server cannot see the address's hash, so hydration starts on the
-  // overview and the section follows once the page is hydrated.
-  const selected = hydrated ? sectionFromHash(location.hash, blocks) : OVERVIEW;
+  // section the builder opens on and follows the hash once hydrated.
+  const selected =
+    (hydrated && sectionFromHash(location.hash, blocks)) || opening;
+  const { client } = view;
+  const standings: PlanStandings | undefined = useMemo(
+    () =>
+      datedPlan
+        ? {
+            ...standingsOf(datedPlan.plan, blocks),
+            dating: datedPlan.dating,
+            client,
+          }
+        : undefined,
+    [datedPlan, blocks, client],
+  );
 
   function select(section: EditorSection) {
     navigate(
@@ -92,6 +204,13 @@ export function useBuilderState(view: DraftView) {
     select(OVERVIEW);
   }
 
+  function restoreStartedBlocks() {
+    if (!datedPlan) return;
+    setHeldSection(selected);
+    updateBlocks((current) => datedPlan.plan.restored(current));
+    announce("Started blocks restored");
+  }
+
   function applySuggestion() {
     const suggested = programSuggestions.initialContent({
       ...blockSetupOf(view, draft),
@@ -106,12 +225,17 @@ export function useBuilderState(view: DraftView) {
     libraryExercises: view.libraryExercises,
     saving,
     selected,
+    now,
+    replaceNow,
+    standings,
+    datedPlan,
     select,
     updateBlocks,
     changeSettings,
     replaceBlock,
     addBlock,
     removeBlock,
+    restoreStartedBlocks,
     applySuggestion,
   };
 }

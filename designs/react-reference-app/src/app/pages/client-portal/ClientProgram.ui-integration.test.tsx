@@ -324,3 +324,29 @@ describe('her Program page as the week-reading story ships it', () => {
     expect(lunges).not.toHaveAccessibleName(/archived/i);
   });
 });
+
+describe('her Program page as the new-version story ships it', () => {
+  it('lists her published versions last on the page with number and date only, without the PDF or the what-changed notice', async () => {
+    // act
+    renderAt('?session=client&pseed=two-versions&jstage=program-ready&pscope=new-version');
+
+    // assert
+    const region = await screen.findByRole('region', { name: 'Versions' });
+    const versions = within(region).getAllByRole('listitem');
+    expect(versions.map(version => version.textContent)).toEqual([expect.stringMatching(/^Version 2\d{1,2} \w+$/), expect.stringMatching(/^Version 1\d{1,2} \w+$/)]);
+    expect(within(region).queryByRole('link')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /PDF/ })).not.toBeInTheDocument();
+    expect(screen.queryByText(/^What changed:/)).not.toBeInTheDocument();
+    const regions = screen.getAllByRole('region');
+    expect(regions.at(-1)).toBe(region);
+  });
+
+  it('lists no versions while one version is published', async () => {
+    // act
+    renderAt('?session=client&pseed=published-reading&jstage=program-ready&pscope=new-version');
+
+    // assert
+    expect(await screen.findByRole('heading', { level: 1, name: 'Program' })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Versions' })).not.toBeInTheDocument();
+  });
+});

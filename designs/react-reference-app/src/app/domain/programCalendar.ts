@@ -120,20 +120,74 @@ export function dayOneOf(journey: ClientJourney | null): Date | null {
   return journey?.programReadyAt ?? null;
 }
 
-export type BlockStatus =
-  | { kind: 'ended'; end: Date }
-  | { kind: 'current'; weekOfBlock: number; calibration: boolean }
-  | { kind: 'upcoming'; start: Date | null };
+export type PlanUnderWay = { draftBlocks: readonly Block[]; publishedBlocks: readonly Block[] | null; dayOne: Date | null; today: Date };
 
-export function blockStatus({ blocks, dayOne, today }: PlanSchedule, index: number): BlockStatus {
-  if (!dayOne) return { kind: 'upcoming', start: null };
-  const { start, end } = blockDates(blocks, index, dayOne);
-  if (end < startOfDay(today)) return { kind: 'ended', end };
-  const position = currentPosition(blocks, dayOne, today);
-  if (position.status === 'in-plan' && position.blockIndex === index) {
-    return { kind: 'current', weekOfBlock: position.weekOfBlock, calibration: position.calibration };
-  }
-  return { kind: 'upcoming', start };
+type StartedStanding = { status: 'ended'; lastDay: Date } | { status: 'current'; weeksRun: number };
+
+export type BlockStanding =
+  | { status: 'undated' }
+  | StartedStanding
+  | { status: 'upcoming'; firstDay: Date; lastDay: Date; landingWeek: number | null };
+
+export type PublishedSpan = { place: number; firstDay: Date; weeks: number };
+
+type StartedBlock = { block: Block; place: number; standing: StartedStanding };
+
+function weekOfSpan(firstDay: Date, today: Date): number {
+  return Math.floor(differenceInCalendarDays(today, firstDay) / DAYS_PER_WEEK) + 1;
+}
+
+function publishedStanding(publishedBlocks: readonly Block[], index: number, dayOne: Date, today: Date): StartedStanding | null {
+  const { start, end } = blockDates(publishedBlocks, index, dayOne);
+  const day = startOfDay(today);
+  if (end < day) return { status: 'ended', lastDay: end };
+  if (start <= day) return { status: 'current', weeksRun: weekOfSpan(start, day) };
+  return null;
+}
+
+export function firstWithOrigin(blocks: readonly Block[], originId: string): Block | undefined {
+  return blocks.find(block => block.originId === originId);
+}
+
+function publishedIndexOf({ draftBlocks, publishedBlocks }: PlanUnderWay, block: Block): number {
+  if (!publishedBlocks || firstWithOrigin(draftBlocks, block.originId)?.id !== block.id) return -1;
+  return publishedBlocks.findIndex(published => published.originId === block.originId);
+}
+
+export function publishedSpanOf(plan: PlanUnderWay, block: Block): PublishedSpan | null {
+  const index = publishedIndexOf(plan, block);
+  if (index < 0 || !plan.publishedBlocks || !plan.dayOne) return null;
+  const { start } = blockDates(plan.publishedBlocks, index, plan.dayOne);
+  return { place: index + 1, firstDay: start, weeks: plan.publishedBlocks[index].weeks };
+}
+
+export function startedBlocks({ publishedBlocks, dayOne, today }: PlanUnderWay): StartedBlock[] {
+  if (!publishedBlocks || !dayOne) return [];
+  return publishedBlocks.flatMap((block, index) => {
+    const standing = publishedStanding(publishedBlocks, index, dayOne, today);
+    return standing ? [{ block, place: index + 1, standing }] : [];
+  });
+}
+
+export function startedStandingOf(plan: PlanUnderWay, block: Block): StartedStanding | null {
+  const index = publishedIndexOf(plan, block);
+  if (index < 0 || !plan.publishedBlocks || !plan.dayOne) return null;
+  return publishedStanding(plan.publishedBlocks, index, plan.dayOne, plan.today);
+}
+
+export function blockStanding(plan: PlanUnderWay, index: number): BlockStanding {
+  const { draftBlocks, publishedBlocks, dayOne, today } = plan;
+  if (!publishedBlocks || !dayOne) return { status: 'undated' };
+  const started = startedStandingOf(plan, draftBlocks[index]);
+  if (started) return started;
+  const { start, end } = blockDates(draftBlocks, index, dayOne);
+  const day = startOfDay(today);
+  const landingWeek = start <= day && day <= end ? weekOfSpan(start, day) : null;
+  return { status: 'upcoming', firstDay: start, lastDay: end, landingWeek };
+}
+
+export function hasStarted(standing: BlockStanding): boolean {
+  return standing.status === 'ended' || standing.status === 'current';
 }
 
 export type PlanWeek = WeekInPlan & { weekOfPlan: number; days: BlockDay[] };

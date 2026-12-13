@@ -52,7 +52,15 @@ const PLAN = {
   versionNumber: 2,
   publishedAt: PUBLISHED_AT,
   dayOne: PUBLISHED_AT,
-  blocks: [{ id: "block-1", type: "foundation", weeks: 4, written: true }],
+  blocks: [
+    {
+      id: "block-1",
+      type: "foundation",
+      weeks: 4,
+      written: true,
+      filled: true,
+    },
+  ],
 } as const satisfies PublishedPlan;
 
 const NOW = new Date("2026-12-05T08:00:00.000Z");
@@ -74,6 +82,8 @@ const SQUAT: LibraryExercise = {
   archived: false,
 };
 
+const SECOND_PUBLISHED_AT = new Date("2026-12-18T12:00:00.000Z");
+
 const PUBLISHED: OwnProgramReading = {
   status: "published",
   plan: PLAN,
@@ -83,6 +93,10 @@ const PUBLISHED: OwnProgramReading = {
   libraryExercises: [SQUAT],
   checkInWeekday: "fri",
   now: NOW,
+  versions: [
+    { number: 1, publishedAt: PUBLISHED_AT },
+    { number: 2, publishedAt: SECOND_PUBLISHED_AT },
+  ],
 };
 
 const OPENED: ExerciseVideoOpening = {
@@ -113,7 +127,13 @@ describe("OwnProgramController.loadOwnProgram", () => {
         publishedAt: "2026-12-04T12:00:00.000Z",
         dayOne: "2026-12-04T12:00:00.000Z",
         blocks: [
-          { id: "block-1", type: "foundation", weeks: 4, written: true },
+          {
+            id: "block-1",
+            type: "foundation",
+            weeks: 4,
+            written: true,
+            filled: true,
+          },
         ],
         checkInWeekday: "fri",
         now: NOW.toISOString(),
@@ -124,6 +144,31 @@ describe("OwnProgramController.loadOwnProgram", () => {
         language: "ro",
         libraryExercises: [SQUAT],
       },
+      versions: [
+        { number: 1, publishedAt: "2026-12-04T12:00:00.000Z" },
+        { number: 2, publishedAt: "2026-12-18T12:00:00.000Z" },
+      ],
+    });
+  });
+
+  it("lists her one version when only version 1 was published", async () => {
+    // arrange
+    const { ownProgramController } = createController({
+      reading: {
+        ...PUBLISHED,
+        versions: [{ number: 1, publishedAt: PUBLISHED_AT }],
+      },
+    });
+
+    // act
+    const view = await ownProgramController.loadOwnProgram(
+      pageArgs(CLIENT_SESSION),
+    );
+
+    // assert
+    expect(view).toMatchObject({
+      state: "published",
+      versions: [{ number: 1, publishedAt: "2026-12-04T12:00:00.000Z" }],
     });
   });
 

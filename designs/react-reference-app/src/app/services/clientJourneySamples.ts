@@ -129,8 +129,17 @@ export const PROTOTYPE_PAID_THROUGH_STANDINGS: readonly PrototypePaidThroughStan
 
 const PAID_THROUGH_PASSED_DAYS_AGO = 100;
 
-export const PROTOTYPE_PROGRAM_READY_DAYS = ['yesterday', 'today'] as const;
+export const PROTOTYPE_PROGRAM_READY_DAYS = ['yesterday', 'today', 'two-weeks-ago', 'five-weeks-ago', 'after-plan'] as const;
 export type PrototypeProgramReadyDay = (typeof PROTOTYPE_PROGRAM_READY_DAYS)[number];
+
+/** How many days ago day 1 of her plan was: two weeks puts Hypertrophy 14 days off, five weeks puts her in Hypertrophy's second week, and 96 days is past the 11-week plan. */
+const PROGRAM_READY_DAYS_AGO: Record<PrototypeProgramReadyDay, number> = {
+  yesterday: 1,
+  today: 0,
+  'two-weeks-ago': 14,
+  'five-weeks-ago': 35,
+  'after-plan': 96,
+};
 
 const PART_REFUND_SHARE = 1 / 3;
 
@@ -536,7 +545,7 @@ export function seedJourney(seed: JourneySeed): ClientJourney {
   const paymentLinkSentAt = subDays(paidAt, 1);
   const invitedAt = paidAt;
   const submittedAt = subDays(now, SUBMITTED_DAYS_AGO);
-  const programReadyAt = programReadyDay === 'today' ? now : subDays(now, 1);
+  const programReadyAt = subDays(now, PROGRAM_READY_DAYS_AGO[programReadyDay]);
   const onboarding = seedOnboarding(seed, submittedAt);
   const measurements = reached('submitted')
     ? seedMeasurements(

@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 
+import { CalendarDay } from "./calendar-day";
 import type {
   ClientCoaching,
   ClientCoachingFacts,
 } from "./client-coaching-port";
 import type { ClientIdentity } from "./client-identity-port";
-import { Program, type ProgramSnapshot } from "./program";
+import { Program, type ProgramSnapshot, type PublishDay } from "./program";
 import type {
   Block,
   ExerciseRow,
@@ -237,6 +238,12 @@ describe("Program.eligibilityFor", () => {
 });
 
 const LATER = new Date("2026-11-21T10:30:00.000Z");
+
+const FIRST_PUBLISH_DAY: PublishDay = {
+  today: CalendarDay.of(2026, 11, 21),
+  dayOne: null,
+  checkInWeekday: null,
+};
 
 function suggestedContent(): ProgramContent {
   let next = 0;
@@ -531,7 +538,7 @@ describe("Program publish", () => {
     ]);
 
     // act
-    const publishing = program.publish(LATER);
+    const publishing = program.publish(LATER, FIRST_PUBLISH_DAY);
 
     // assert
     if (publishing.status !== "published") {
@@ -562,7 +569,7 @@ describe("Program publish", () => {
     );
 
     // act
-    const publishing = program.publish(LATER);
+    const publishing = program.publish(LATER, FIRST_PUBLISH_DAY);
 
     // assert
     if (publishing.status !== "published") {
@@ -575,13 +582,16 @@ describe("Program publish", () => {
     // arrange
     const publishing = programWith([
       { ...version(1, "draft"), content: publishableContent() },
-    ]).publish(LATER);
+    ]).publish(LATER, FIRST_PUBLISH_DAY);
     if (publishing.status !== "published") {
       throw new Error("expected a published program");
     }
 
     // act
-    const secondPublishing = publishing.program.publish(LATER);
+    const secondPublishing = publishing.program.publish(
+      LATER,
+      FIRST_PUBLISH_DAY,
+    );
     const saving = publishing.program.saveDraft({
       content: publishableContent(),
       level: "beginner",
@@ -608,7 +618,7 @@ describe("Program publish", () => {
     ]);
 
     // act
-    const publishing = program.publish(LATER);
+    const publishing = program.publish(LATER, FIRST_PUBLISH_DAY);
 
     // assert
     expect(publishing).toEqual({
@@ -626,7 +636,7 @@ describe("Program publish", () => {
     const program = programWith([version(1, "draft")]);
 
     // act
-    const publishing = program.publish(LATER);
+    const publishing = program.publish(LATER, FIRST_PUBLISH_DAY);
 
     // assert
     expect(publishing).toEqual({
@@ -636,34 +646,30 @@ describe("Program publish", () => {
   });
 });
 
-describe("Program canDiscardDraft", () => {
-  it("can discard version 1 while it is a draft and the program's only version", () => {
-    // arrange
-    const program = programWith([version(1, "draft")]);
-
-    // act
-    const discardable = program.canDiscardDraft();
-
-    // assert
-    expect(discardable).toBe(true);
-  });
-
-  it.each([
-    ["a published version 1", [version(1, "published")]],
+describe("Program draftDiscard", () => {
+  it.each<[string, string, ProgramVersionSnapshot[]]>([
+    ["whole-program", "a lone draft of version 1", [version(1, "draft")]],
     [
-      "a draft of a later version",
+      "draft-only",
+      "a draft beside a published version",
       [version(1, "published"), version(2, "draft")],
     ],
-    ["no version", []],
-  ])("cannot discard %s", (_case, versions) => {
+    [
+      "draft-only",
+      "a draft beside a superseded and a published version",
+      [version(1, "superseded"), version(2, "published"), version(3, "draft")],
+    ],
+    ["none", "a published version and no draft", [version(1, "published")]],
+    ["none", "no version", []],
+  ])("answers %s for %s", (expected, _case, versions) => {
     // arrange
     const program = programWith(versions);
 
     // act
-    const discardable = program.canDiscardDraft();
+    const discard = program.draftDiscard();
 
     // assert
-    expect(discardable).toBe(false);
+    expect(discard).toBe(expected);
   });
 });
 
@@ -704,6 +710,7 @@ describe("Program publishedPlan", () => {
         type,
         weeks,
         written: false,
+        filled: false,
       })),
     });
     expect(plan?.blocks.length).toBeGreaterThan(0);
@@ -963,5 +970,393 @@ describe("Program publishedExerciseIds", () => {
 
     // assert
     expect([...ids].sort()).toEqual(["current", "old"]);
+  });
+});
+
+const V1_PUBLISHED_AT = new Date("2026-12-04T12:00:00.000Z");
+const STARTED_AT = new Date("2026-12-16T12:00:00.000Z");
+
+function filledRow(exerciseId: string): ExerciseRow {
+  return {
+    id: `row-${exerciseId}`,
+    exerciseId,
+    slot: "A",
+    startSets: [],
+    restSeconds: 60,
+    lastSetTechnique: "none",
+    substitutions: [],
+    progression: { kind: "double" },
+    cues: "",
+    touched: [],
+  };
+}
+
+function filledBlock(block: Block, exerciseId: string): Block {
+  return {
+    ...block,
+    sessions: block.sessions.map((session) => ({
+      ...session,
+      rows: [filledRow(exerciseId)],
+    })),
+    cardioSessions: block.cardioSessions.map((cardio) => ({
+      ...cardio,
+      segments: cardio.segments.map((segment) =>
+        segment.kind === "steady"
+          ? { ...segment, exerciseId: "bike" }
+          : segment,
+      ),
+    })),
+  };
+}
+
+function beginnerPlan(exerciseId = "squat"): ProgramContent {
+  const content = suggestedContent();
+
+  return {
+    ...content,
+    plan: {
+      blocks: content.plan.blocks.map((block) =>
+        filledBlock(block, exerciseId),
+      ),
+    },
+  };
+}
+
+function withBlocks(
+  content: ProgramContent,
+  change: (blocks: Block[]) => Block[],
+): ProgramContent {
+  return { ...content, plan: { blocks: change(content.plan.blocks) } };
+}
+
+function emptied(block: Block): Block {
+  return {
+    ...block,
+    sessions: block.sessions.map((session) => ({ ...session, rows: [] })),
+  };
+}
+
+function versionOnePublished(): ProgramVersionSnapshot {
+  return {
+    ...version(1, "published"),
+    content: beginnerPlan(),
+    publishedAt: V1_PUBLISHED_AT,
+  };
+}
+
+function underWayWith(draftContent: ProgramContent): Program {
+  return programWith(
+    [
+      versionOnePublished(),
+      {
+        ...version(2, "draft"),
+        content: draftContent,
+        createdAt: STARTED_AT,
+        updatedAt: STARTED_AT,
+      },
+    ],
+    V1_PUBLISHED_AT,
+  );
+}
+
+function publishDayOn(year: number, month: number, day: number): PublishDay {
+  return {
+    today: CalendarDay.of(year, month, day),
+    dayOne: CalendarDay.of(2026, 12, 4),
+    checkInWeekday: "mon",
+  };
+}
+
+describe("Program startNextVersion", () => {
+  it("starts a draft numbered 2 that copies version 1 value for value and leaves version 1 as it is", () => {
+    // arrange
+    const program = programWith([versionOnePublished()], V1_PUBLISHED_AT);
+
+    // act
+    const start = program.startNextVersion(STARTED_AT);
+
+    // assert
+    if (start.status !== "started") throw new Error("expected a started draft");
+    const [first, draft] = start.program.toSnapshot().versions;
+    expect(first).toEqual(versionOnePublished());
+    expect(draft).toEqual({
+      number: 2,
+      status: "draft",
+      content: versionOnePublished().content,
+      createdAt: STARTED_AT,
+      updatedAt: STARTED_AT,
+      publishedAt: null,
+    });
+    expect(draft.content).not.toBe(first.content);
+  });
+
+  it("numbers the draft after the program's latest version", () => {
+    // arrange
+    const program = programWith(
+      [version(1, "superseded"), version(2, "published")],
+      V1_PUBLISHED_AT,
+    );
+
+    // act
+    const start = program.startNextVersion(STARTED_AT);
+
+    // assert
+    if (start.status !== "started") throw new Error("expected a started draft");
+    expect(start.program.draft()?.versionNumber).toBe(3);
+  });
+
+  it.each<[string, ProgramVersionSnapshot[]]>([
+    [
+      "a draft beside the published version",
+      [versionOnePublished(), version(2, "draft")],
+    ],
+    ["only a draft of version 1", [version(1, "draft")]],
+  ])("answers draft-exists for %s", (_case, versions) => {
+    // arrange
+    const program = programWith(versions, V1_PUBLISHED_AT);
+
+    // act
+    const start = program.startNextVersion(STARTED_AT);
+
+    // assert
+    expect(start).toEqual({ status: "draft-exists" });
+  });
+
+  it("answers nothing-published when no version is published or a draft", () => {
+    // arrange
+    const program = programWith([version(1, "superseded")], V1_PUBLISHED_AT);
+
+    // act
+    const start = program.startNextVersion(STARTED_AT);
+
+    // assert
+    expect(start).toEqual({ status: "nothing-published" });
+  });
+
+  it("saves the new draft without touching version 1, and keeps level and language fixed", () => {
+    // arrange
+    const start = programWith(
+      [versionOnePublished()],
+      V1_PUBLISHED_AT,
+    ).startNextVersion(STARTED_AT);
+    if (start.status !== "started") throw new Error("expected a started draft");
+    const changed = withBlocks(beginnerPlan("press"), ([first, ...others]) => [
+      emptied(first),
+      ...others,
+    ]);
+
+    // act
+    const saving = start.program.saveDraft({
+      content: changed,
+      level: "beginner",
+      language: "en",
+      at: LATER,
+    });
+    const levelChange = start.program.saveDraft({
+      content: changed,
+      level: "advanced",
+      language: "en",
+      at: LATER,
+    });
+
+    // assert
+    if (saving.status !== "saved") throw new Error("expected a saved draft");
+    expect(saving.program.toSnapshot().versions[0]).toEqual(
+      versionOnePublished(),
+    );
+    expect(saving.program.draft()?.content).toEqual(changed);
+    expect(levelChange).toEqual({ status: "level-and-language-fixed" });
+  });
+});
+
+describe("Program publish of a later version", () => {
+  it("publishes version 2 unchanged on 16 December over version 1, which keeps its publish time, and keeps day 1", () => {
+    // arrange
+    const program = underWayWith(beginnerPlan());
+    const at = new Date("2026-12-16T15:00:00.000Z");
+
+    // act
+    const publishing = program.publish(at, publishDayOn(2026, 12, 16));
+
+    // assert
+    if (publishing.status !== "published") {
+      throw new Error("expected a published program");
+    }
+    const snapshot = publishing.program.toSnapshot();
+    expect(snapshot.dayOne).toEqual(V1_PUBLISHED_AT);
+    expect(snapshot.versions).toEqual([
+      { ...versionOnePublished(), status: "superseded" },
+      {
+        ...version(2, "draft"),
+        content: beginnerPlan(),
+        status: "published",
+        createdAt: STARTED_AT,
+        updatedAt: at,
+        publishedAt: at,
+      },
+    ]);
+    expect(
+      snapshot.versions.filter((stored) => stored.status === "published"),
+    ).toHaveLength(1);
+  });
+
+  it("refuses on 4 January 2027 a draft without Hypertrophy, the block she is in", () => {
+    // arrange
+    const program = underWayWith(
+      withBlocks(beginnerPlan(), ([foundation, , deload]) => [
+        foundation,
+        deload,
+      ]),
+    );
+    const hypertrophy = beginnerPlan().plan.blocks[1];
+
+    // act
+    const publishing = program.publish(
+      new Date("2027-01-04T12:00:00.000Z"),
+      publishDayOn(2027, 1, 4),
+    );
+
+    // assert
+    expect(publishing).toEqual({
+      status: "refused",
+      refusals: [
+        {
+          code: "started-block-missing",
+          originId: hypertrophy.originId,
+          place: 2,
+          type: "hypertrophy",
+        },
+      ],
+    });
+  });
+
+  it("lists the place refusals before the content refusals", () => {
+    // arrange
+    const program = underWayWith(
+      withBlocks(beginnerPlan(), ([foundation, , deload]) => [
+        foundation,
+        emptied(deload),
+      ]),
+    );
+
+    // act
+    const publishing = program.publish(
+      new Date("2027-01-04T12:00:00.000Z"),
+      publishDayOn(2027, 1, 4),
+    );
+
+    // assert
+    if (publishing.status !== "refused") throw new Error("expected refusals");
+    expect(publishing.refusals.map((refusal) => refusal.code)).toEqual([
+      "started-block-missing",
+      "sessions-without-exercises",
+    ]);
+  });
+
+  it("refuses on 18 December a draft whose Hypertrophy, starting within 14 days, is unfilled", () => {
+    // arrange
+    const program = underWayWith(
+      withBlocks(beginnerPlan(), ([foundation, hypertrophy, deload]) => [
+        foundation,
+        emptied(hypertrophy),
+        deload,
+      ]),
+    );
+
+    // act
+    const publishing = program.publish(
+      new Date("2026-12-18T12:00:00.000Z"),
+      publishDayOn(2026, 12, 18),
+    );
+
+    // assert
+    expect(publishing).toEqual({
+      status: "refused",
+      refusals: [
+        {
+          code: "sessions-without-exercises",
+          blockId: beginnerPlan().plan.blocks[1].id,
+        },
+      ],
+    });
+  });
+
+  it("still holds the exercises of the version it supersedes", () => {
+    // arrange
+    const program = underWayWith(beginnerPlan("press"));
+
+    // act
+    const publishing = program.publish(
+      new Date("2026-12-16T15:00:00.000Z"),
+      publishDayOn(2026, 12, 16),
+    );
+
+    // assert
+    if (publishing.status !== "published") {
+      throw new Error("expected a published program");
+    }
+    const ids = publishing.program.publishedExerciseIds();
+    expect([ids.has("squat"), ids.has("press")]).toEqual([true, true]);
+  });
+});
+
+describe("Program publishedPlan filled", () => {
+  it("marks a block filled when every scheduled session and cardio day is, apart from whether it is written", () => {
+    // arrange
+    const content = withBlocks(
+      beginnerPlan(),
+      ([foundation, hypertrophy, deload]) => [
+        {
+          ...foundation,
+          sessions: foundation.sessions.map((session, index) =>
+            index === 0 ? session : { ...session, rows: [] },
+          ),
+        },
+        emptied(hypertrophy),
+        deload,
+      ],
+    );
+    const program = programWith(
+      [{ ...versionOnePublished(), content }],
+      V1_PUBLISHED_AT,
+    );
+
+    // act
+    const blocks = program.publishedPlan()?.blocks;
+
+    // assert
+    expect(blocks?.map(({ written, filled }) => ({ written, filled }))).toEqual(
+      [
+        { written: true, filled: false },
+        { written: false, filled: false },
+        { written: true, filled: true },
+      ],
+    );
+  });
+});
+
+describe("Program versionListing", () => {
+  it("lists every version in ascending order with its state and publish time, without content", () => {
+    // arrange
+    const firstPublishedAt = new Date("2026-12-04T12:00:00.000Z");
+    const secondPublishedAt = new Date("2026-12-16T12:00:00.000Z");
+    const program = programWith(
+      [
+        version(3, "draft"),
+        { ...version(1, "superseded"), publishedAt: firstPublishedAt },
+        { ...version(2, "published"), publishedAt: secondPublishedAt },
+      ],
+      firstPublishedAt,
+    );
+
+    // act
+    const listing = program.versionListing();
+
+    // assert
+    expect(listing).toEqual([
+      { number: 1, status: "superseded", publishedAt: firstPublishedAt },
+      { number: 2, status: "published", publishedAt: secondPublishedAt },
+      { number: 3, status: "draft", publishedAt: null },
+    ]);
   });
 });

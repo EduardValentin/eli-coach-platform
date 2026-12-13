@@ -2,7 +2,8 @@ import { useEffect, useId, useRef, type KeyboardEvent, type Ref } from 'react';
 import { useDrag, useDragLayer, useDrop } from 'react-dnd';
 import { ArrowRight, GripVertical, Plus, Trash2 } from 'lucide-react';
 import { BLOCK_TYPE_LABELS, filledSessionCount, type Block } from '../../../domain/program';
-import type { BlockStatus } from '../../../domain/programCalendar';
+import { blockStanding, hasStarted, type BlockStanding, type PlanUnderWay } from '../../../domain/programCalendar';
+import { blockingMessage, type BlockingCode, type RuleFinding } from '../../../domain/programRules';
 import type { DeloadSource } from '../../../domain/programDefaults';
 import { blockWithType } from '../../../domain/programEditing';
 import { splitLabel } from '../../../domain/splitTemplates';
@@ -14,20 +15,22 @@ import { Button } from '../../ui/button';
 import { cn } from '../../ui/utils';
 import { DragPreview, InsertionLine } from './dndParts';
 import { useEditorAnnouncer } from './editorAnnouncer';
-import { blockProgress, BlockTypeSelect, filledSessionsText, STARTED_BLOCK_REASON } from './blockParts';
+import { blockProgress, BlockTypeSelect, filledSessionsText, landingText, landingWeekOf, shortSpanText, STARTED_BLOCK_REASON, useBlockTypeChoice } from './blockParts';
 import { BlockNumber } from '../../program-view/BlockNumber';
 import { useDestructiveConfirm, removeBlockRequest } from './DestructiveConfirm';
 import { usePlaceHeading } from './placeHeading';
 import { useWeeksField, WeeksField, WeeksFieldNotes } from './weeksField';
+import type { ClientPronouns } from '../../../utils/journeyLabels';
 
 export type BlocksUpdate = (blocks: Block[]) => Block[];
 
+type BlockProblems = readonly RuleFinding<BlockingCode>[];
+
 type PlanBlockListProps = {
-  blocks: Block[];
-  statuses: BlockStatus[];
-  dayOne: Date | null;
-  today: Date;
-  problems: ReadonlyMap<string, readonly string[]>;
+  plan: PlanUnderWay;
+  clientName: string;
+  pronouns: ClientPronouns;
+  problems: ReadonlyMap<string, BlockProblems>;
   deload: DeloadSource;
   onChange: (update: BlocksUpdate) => void;
   onOpenBlock: (blockId: string) => void;
@@ -80,13 +83,13 @@ function BlockDragLayer() {
 }
 
 type BlockRowProps = {
-  blocks: Block[];
+  plan: PlanUnderWay;
+  clientName: string;
+  pronouns: ClientPronouns;
   index: number;
-  status: BlockStatus;
-  dayOne: Date | null;
-  today: Date;
+  status: BlockStanding;
   instructionsId: string;
-  problems: readonly string[] | undefined;
+  problems: BlockProblems | undefined;
   deload: DeloadSource;
   handleRef: (element: HTMLButtonElement | null) => void;
   openRef: (element: HTMLButtonElement | null) => void;
@@ -96,24 +99,43 @@ type BlockRowProps = {
   onRemove: (trigger: HTMLElement) => void;
 };
 
-function BlockRow({ blocks, index, status, dayOne, today, instructionsId, problems, deload, handleRef, openRef, onHandleKey, onChange, onOpen, onRemove }: BlockRowProps) {
+function PlanLine({ block, status, clientName }: { block: Block; status: BlockStanding; clientName: string }) {
+  const progress = blockProgress(block, status);
+  const landingWeek = landingWeekOf(status);
+  if (status.status === 'upcoming' && landingWeek !== null) {
+    return (
+      <span className="text-text-secondary">
+        {` · ${shortSpanText(status)} · `}
+        <span className="text-warning">{landingText(clientName, landingWeek)}</span>
+      </span>
+    );
+  }
+  return progress ? <span className="text-text-secondary">{` · ${progress}`}</span> : null;
+}
+
+function BlockRow({ plan, clientName, pronouns, index, status, instructionsId, problems, deload, handleRef, openRef, onHandleKey, onChange, onOpen, onRemove }: BlockRowProps) {
+  const blocks = plan.draftBlocks;
   const block = blocks[index];
   const problemId = useId();
   const position = index + 1;
-  const movable = status.kind === 'upcoming';
+  const movable = !hasStarted(status);
   const typeLabel = BLOCK_TYPE_LABELS[block.type];
   const filled = filledSessionCount(block);
   const total = block.sessions.length;
-  const line = blockProgress(block, status);
   const removeLabel = `Remove block ${position}, ${typeLabel}`;
+  const lengthRefused = problems?.some(problem => problem.code === 'block-shorter-than-weeks-run');
   const weeks = useWeeksField({
     blocks,
     index,
     status,
-    dayOne,
-    today,
+    pronouns,
+    refusedBy: lengthRefused ? problemId : undefined,
     onCommit: value => onChange(current => replaceAt(current, index, { ...current[index], weeks: value })),
   });
+  const typeChoice = useBlockTypeChoice(plan, index, type =>
+    onChange(current => replaceAt(current, index, blockWithType(current[index], type, { ...deload, previous: current[index - 1] }))),
+  );
+  const typeProblemId = typeChoice.problem?.id ?? (problems && !lengthRefused ? problemId : undefined);
   const [{ isDragging }, drag] = useDrag<DraggedBlock, void, { isDragging: boolean }>(
     () => ({
       type: PLAN_BLOCK,
@@ -135,7 +157,7 @@ function BlockRow({ blocks, index, status, dayOne, today, instructionsId, proble
         'grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-3 rounded-card border border-border bg-surface-base p-2.5 shadow-card transition-opacity [grid-template-areas:"lead_open_remove"_"fields_fields_fields"] motion-reduce:transition-none @3xl:grid-cols-[auto_auto_minmax(0,1fr)_auto] @3xl:[grid-template-areas:"lead_fields_open_remove"]',
         {
           'opacity-40': isDragging,
-          'bg-surface-subtle': status.kind === 'ended',
+          'bg-surface-subtle': status.status === 'ended',
         },
       )}
     >
@@ -160,18 +182,19 @@ function BlockRow({ blocks, index, status, dayOne, today, instructionsId, proble
         <BlockNumber block={block} index={index} size="sm" />
       </div>
       <div data-parity="block-row-fields" className="grid grid-cols-[minmax(0,16rem)_auto] items-center justify-start gap-x-3 [grid-area:fields] @3xl:flex @3xl:flex-wrap @3xl:gap-y-2">
-        {status.kind === 'ended' ? (
-          <span className="text-sm font-medium text-text-primary @3xl:min-w-40">{typeLabel}</span>
+        {status.status === 'ended' ? (
+          <>
+            <span className="text-sm font-medium text-text-primary @3xl:min-w-40">{typeLabel}</span>
+            <span data-parity="block-row-weeks" className="flex min-h-(--size-control-md) items-center text-sm text-text-primary tabular-nums">
+              {counted(block.weeks, 'week')}
+            </span>
+          </>
         ) : (
-          <BlockTypeSelect
-            value={block.type}
-            label={`Type of block ${position}`}
-            appearance="field"
-            problemId={problems ? problemId : undefined}
-            onChange={type => onChange(current => replaceAt(current, index, blockWithType(current[index], type, { ...deload, previous: current[index - 1] })))}
-          />
+          <>
+            <BlockTypeSelect value={block.type} label={`Type of block ${position}`} appearance="field" problemId={typeProblemId} onChange={typeChoice.choose} />
+            <WeeksField field={weeks} name={{ label: `Weeks of block ${position}` }} />
+          </>
         )}
-        <WeeksField field={weeks} name={{ label: `Weeks of block ${position}` }} />
       </div>
       <button
         ref={openRef}
@@ -183,10 +206,10 @@ function BlockRow({ blocks, index, status, dayOne, today, instructionsId, proble
           <span data-parity="block-row-split" className="text-sm break-words text-text-label">
             <span className="sr-only">{`Open block ${position}, ${typeLabel}: `}</span>
             {splitLabel(block)}
-            {line && <span className="text-text-secondary">{` · ${line}`}</span>}
+            <PlanLine block={block} status={status} clientName={clientName} />
             <span className="sr-only">,</span>
           </span>
-          <Badge data-parity="block-row-sessions" tone={filled < total ? 'pending' : 'muted'} className="tabular-nums">
+          <Badge data-parity="block-row-sessions" tone={filled < total && status.status !== 'ended' ? 'pending' : 'muted'} className="tabular-nums">
             {filledSessionsText(filled, total)}
           </Badge>
         </span>
@@ -201,11 +224,16 @@ function BlockRow({ blocks, index, status, dayOne, today, instructionsId, proble
           onClick={event => onRemove(event.currentTarget)}
         />
       </div>
+      {typeChoice.problem && (
+        <InlineProblem id={typeChoice.problem.id} role="alert" data-parity="block-row-type-problem" className="col-span-full -mt-2 @3xl:col-start-2">
+          {typeChoice.problem.text}
+        </InlineProblem>
+      )}
       <WeeksFieldNotes field={weeks} className="col-span-full -mt-2 @3xl:col-start-2" />
       {problems && (
         <div id={problemId} data-parity="block-row-problems" className="col-span-full grid gap-1">
           {problems.map(problem => (
-            <InlineProblem key={problem}>{problem}</InlineProblem>
+            <InlineProblem key={problem.code}>{blockingMessage(problem)}</InlineProblem>
           ))}
         </div>
       )}
@@ -213,7 +241,9 @@ function BlockRow({ blocks, index, status, dayOne, today, instructionsId, proble
   );
 }
 
-export function PlanBlockList({ blocks, statuses, dayOne, today, problems, deload, onChange, onOpenBlock, onAddBlock }: PlanBlockListProps) {
+export function PlanBlockList({ plan, clientName, pronouns, problems, deload, onChange, onOpenBlock, onAddBlock }: PlanBlockListProps) {
+  const blocks = plan.draftBlocks;
+  const statuses = blocks.map((_, index) => blockStanding(plan, index));
   const instructionsId = useId();
   const announce = useEditorAnnouncer();
   const handles = useRef(new Map<string, HTMLButtonElement>());
@@ -221,7 +251,7 @@ export function PlanBlockList({ blocks, statuses, dayOne, today, problems, deloa
   const confirm = useDestructiveConfirm();
   const placeHeading = usePlaceHeading();
   const focusAfterMove = useRef<string | null>(null);
-  const firstMovable = statuses.reduce((first, status, index) => (status.kind === 'upcoming' ? first : index + 1), 0);
+  const firstMovable = statuses.reduce((first, status, index) => (hasStarted(status) ? index + 1 : first), 0);
 
   useEffect(() => {
     if (!focusAfterMove.current) return;
@@ -269,11 +299,11 @@ export function PlanBlockList({ blocks, statuses, dayOne, today, problems, deloa
             <DropLine index={index} firstMovable={firstMovable} onDrop={dropAt} />
             <BlockRow
               key={block.id}
-              blocks={blocks}
+              plan={plan}
+              clientName={clientName}
+              pronouns={pronouns}
               index={index}
               status={statuses[index]}
-              dayOne={dayOne}
-              today={today}
               instructionsId={instructionsId}
               problems={problems.get(block.id)}
               deload={deload}

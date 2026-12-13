@@ -4,6 +4,7 @@ import type {
   DiscardProgramDraftResult,
   DiscardProgramDraftUseCase,
   ProgramCardReading,
+  ProgramDraftReading,
   ProgramIncidentsPort,
   ProgramPublishRefusal,
   PublishProgramResult,
@@ -15,6 +16,8 @@ import type {
   SaveProgramDraftResult,
   SaveProgramDraftUseCase,
   SettlePaidCoachingUseCase,
+  StartNextVersionResult,
+  StartNextVersionUseCase,
   StartProgramResult,
   StartProgramUseCase,
 } from "~/bounded-contexts/programs/training-programs/domain/program";
@@ -41,6 +44,7 @@ import {
   programDraftSaveRequestSchema,
   type ProgramDraftClientProfile,
   type ProgramDraftView,
+  type PublishedPlanView,
 } from "~/bounded-contexts/programs/training-programs/public/program-draft";
 import {
   PROGRAM_DRAFT_DISCARD_ERRORS,
@@ -53,9 +57,16 @@ import {
   programPublishedAnswerSchema,
 } from "~/bounded-contexts/programs/training-programs/public/program-publication";
 import {
+  presentNextVersion,
   presentProgramPlan,
+  presentVersionRows,
   type ProgramPageView,
 } from "~/bounded-contexts/programs/training-programs/public/program-page";
+import {
+  PROGRAM_VERSION_START_ERRORS,
+  programVersionStartedAnswerSchema,
+  programVersionStartErrorSchema,
+} from "~/bounded-contexts/programs/training-programs/public/program-version-start";
 import {
   programSetupChoices,
   programSetupRequestSchema,
@@ -81,12 +92,18 @@ type CoachProgramControllerOptions = {
   publishProgramUseCase: PublishProgramUseCase;
   announceProgramPublicationUseCase: AnnounceProgramPublicationUseCase;
   discardProgramDraftUseCase: DiscardProgramDraftUseCase;
+  startNextVersionUseCase: StartNextVersionUseCase;
   settlePaidCoachingUseCase: SettlePaidCoachingUseCase;
   unitOfWork: UnitOfWork;
   programIncidentsPort: ProgramIncidentsPort;
 };
 
 type ProgramReading = Extract<ProgramCardReading, { status: "program" }>;
+
+type DraftPublishedPlan = Extract<
+  ProgramDraftReading,
+  { status: "draft" }
+>["publishedPlan"];
 
 type StartCommand = Parameters<StartProgramUseCase["execute"]>[0];
 
@@ -124,6 +141,15 @@ const DISCARD_ERROR_STATUS: Record<
   "no-program": 404,
 };
 
+const VERSION_START_ERROR_STATUS: Record<
+  (typeof PROGRAM_VERSION_START_ERRORS)[number],
+  number
+> = {
+  "coaching-ended": 409,
+  "nothing-published": 409,
+  "no-program": 404,
+};
+
 const clientIdSchema = z.uuid();
 
 export class CoachProgramController {
@@ -148,6 +174,8 @@ export class CoachProgramController {
           state: "published",
           gender: reading.gender,
           plan: presentProgramPlan(reading),
+          nextVersion: presentNextVersion(reading),
+          coachingEnded: reading.coachingEnded,
         };
       case "waiting":
       case "ready-to-build":
@@ -190,6 +218,8 @@ export class CoachProgramController {
             language: reading.language,
             libraryExercises: reading.libraryExercises,
           },
+          versions: presentVersionRows(reading.versions),
+          nextVersion: presentNextVersion(reading),
         };
     }
   }
@@ -301,6 +331,7 @@ export class CoachProgramController {
           libraryEquipment: reading.libraryEquipment,
           now: reading.now.toISOString(),
           publishOpensAt: reading.publishOpensAt?.toISOString() ?? null,
+          publishedPlan: this.publishedPlanViewOf(reading.publishedPlan),
         };
       }
     }
@@ -390,6 +421,22 @@ export class CoachProgramController {
     return this.discardResponse(result, target);
   }
 
+  async startVersion(
+    args: ActionFunctionArgs,
+    clientId: string | undefined,
+  ): Promise<Response> {
+    const coach = args.context.get(accessContext).requirePortalAccess("COACH");
+    const target = this.requireClientId(clientId);
+    const result = await this.options.unitOfWork(() =>
+      this.options.startNextVersionUseCase.execute({
+        clientId: target,
+        coachAccountId: coach.id,
+      }),
+    );
+
+    return this.versionStartResponse(result, target);
+  }
+
   private publishedVersionOne(result: PublishProgramResult): boolean {
     return (
       result.status === "published" &&
@@ -416,6 +463,7 @@ export class CoachProgramController {
             refusals: result.refusals.map((refusal) =>
               this.wireRefusalOf(refusal),
             ),
+            now: result.now.toISOString(),
           }),
           { status: 409 },
         );
@@ -446,7 +494,10 @@ export class CoachProgramController {
         return Response.json(
           programDraftDiscardedAnswerSchema.parse({
             status: "discarded",
-            redirectTo: coachClientPath(clientId),
+            redirectTo:
+              result.left === "nothing"
+                ? coachClientPath(clientId)
+                : programPagePath(clientId),
           }),
         );
       case "unknown-client":
@@ -457,6 +508,47 @@ export class CoachProgramController {
           { status: DISCARD_ERROR_STATUS[result.status] },
         );
     }
+  }
+
+  private versionStartResponse(
+    result: StartNextVersionResult,
+    clientId: string,
+  ): Response {
+    switch (result.status) {
+      case "started":
+      case "continued":
+        return Response.json(
+          programVersionStartedAnswerSchema.parse({
+            status: "started",
+            redirectTo: programBuilderPath(clientId),
+          }),
+        );
+      case "unknown-client":
+        return this.notFoundResponse();
+      default:
+        return Response.json(
+          programVersionStartErrorSchema.parse({ error: result.status }),
+          { status: VERSION_START_ERROR_STATUS[result.status] },
+        );
+    }
+  }
+
+  private publishedPlanViewOf(
+    publishedPlan: DraftPublishedPlan,
+  ): PublishedPlanView | null {
+    if (!publishedPlan) {
+      return null;
+    }
+
+    const { plan, blocks, checkInWeekday } = publishedPlan;
+
+    return {
+      versionNumber: plan.versionNumber,
+      publishedAt: plan.publishedAt.toISOString(),
+      dayOne: plan.dayOne.toISOString(),
+      checkInWeekday,
+      blocks,
+    };
   }
 
   private clientProfileOf({

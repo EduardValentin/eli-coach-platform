@@ -11,10 +11,16 @@ const STATE_LABELS: Record<VersionState, string> = { published: 'Published', dra
 const STATE_TONES = { published: 'success', draft: 'pending', superseded: 'muted' } as const satisfies Record<VersionState, string>;
 
 export type VersionStates = 'shown' | 'hidden';
+export type ChangeNotes = 'shown' | 'hidden';
 
-type ProgramVersionsProps = { versions: readonly ProgramVersion[]; states: VersionStates; action: (version: ProgramVersion) => ReactNode };
+type ProgramVersionsProps = {
+  versions: readonly ProgramVersion[];
+  states: VersionStates;
+  changeNotes: ChangeNotes;
+  action: (version: ProgramVersion) => ReactNode;
+};
 
-export function ProgramVersions({ versions, states, action }: ProgramVersionsProps) {
+export function ProgramVersions({ versions, states, changeNotes, action }: ProgramVersionsProps) {
   if (versions.length === 0) return null;
   return (
     <SettingsSection headingId="program-versions" title="Versions" icon={History}>
@@ -28,7 +34,7 @@ export function ProgramVersions({ versions, states, action }: ProgramVersionsPro
                 {version.publishedAt && <span className="text-text-secondary tabular-nums">{formatJourneyDate(version.publishedAt)}</span>}
                 {version.state === 'draft' && version.number > 1 && <span className="text-text-secondary">{`from version ${version.number - 1}`}</span>}
               </p>
-              {version.whatChanged && <p className="max-w-prose text-sm leading-relaxed text-text-secondary">{version.whatChanged}</p>}
+              {changeNotes === 'shown' && version.whatChanged && <p className="max-w-prose text-sm leading-relaxed text-text-secondary">{version.whatChanged}</p>}
             </div>
             {action(version)}
           </li>

@@ -117,16 +117,14 @@ describe('the publication item in the bell', () => {
     expect(items[0]).toMatchObject({ title: 'Your program is ready', line: 'Eli published your program.', unread: true });
   });
 
-  it('adds a later-version item when a second version is published', () => {
+  it('adds a later-version item when a second version is published', async () => {
     // arrange
     renderBell('?session=client');
     act(() => {
       hooks.programs.createProgram(DEMO_JOURNEY_CALL_ID, SETUP);
     });
     publishNext();
-    act(() => {
-      hooks.programs.startDraft(DEMO_JOURNEY_CALL_ID);
-    });
+    await act(() => hooks.programs.startDraft(DEMO_JOURNEY_CALL_ID));
 
     // act
     publishNext();
