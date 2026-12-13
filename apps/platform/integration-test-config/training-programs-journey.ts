@@ -580,20 +580,21 @@ export class TrainingProgramsJourney {
   }
 
   /**
-   * Her client id: admitted and approved at the instant, with a Monday
-   * check-in day, and the content (the beginner plan with every block filled
-   * unless given) published as version 1 at that instant, read in UTC.
+   * Her client id: admitted and approved with a Monday check-in day, and the
+   * content (the beginner plan with every block filled unless given)
+   * published as version 1 at the instant, read in UTC. The clock is left
+   * held at the instant.
    */
   async beginnerPlanPublishedOn(
     instant: Date,
     content?: unknown,
   ): Promise<string> {
-    await this.rig.holdClock(instant);
-    const versionOne = content ?? (await this.beginnerPlanContent());
     const clientId = await this.approvedClient(
       clientSessionOf(ANA),
       withMondayCheckIn(regularSubmission()),
     );
+    await this.rig.holdClock(instant);
+    const versionOne = content ?? (await this.beginnerPlanContent());
     await this.start(clientId, PREFILLED_BEGINNER_SETUP);
     await this.saveOverStoredDraft(clientId, versionOne);
     const response = await this.publishStoredDraft(clientId, UTC);

@@ -128,6 +128,8 @@ const NOW = new Date("2026-11-22T08:00:00.000Z");
 
 const WORK_START = new Date("2026-12-04T08:00:00.000Z");
 
+const REFUSED_AT = new Date("2027-01-04T12:00:00.000Z");
+
 const WALKING: LibraryExercise = {
   id: "exercise-walk",
   name: "Walking",
@@ -1190,7 +1192,11 @@ describe("CoachProgramController publish", () => {
   });
 
   it.each<PublishProgramResult>([
-    { status: "refused", refusals: [{ code: "coaching-ended" }] },
+    {
+      status: "refused",
+      refusals: [{ code: "coaching-ended" }],
+      now: REFUSED_AT,
+    },
     { status: "not-a-draft" },
     { status: "no-program" },
     { status: "changed-elsewhere" },
@@ -1268,7 +1274,11 @@ describe("CoachProgramController publish", () => {
   });
 
   it.each([
-    { status: "refused", refusals: [{ code: "coaching-ended" }] },
+    {
+      status: "refused",
+      refusals: [{ code: "coaching-ended" }],
+      now: REFUSED_AT,
+    },
     { status: "not-a-draft" },
     { status: "no-program" },
     { status: "changed-elsewhere" },
@@ -1293,16 +1303,23 @@ describe("CoachProgramController publish", () => {
     },
   );
 
-  it("answers a refused publish with every refusal, naming the block or when publishing opens", async () => {
+  it("answers a refused publish with every refusal, naming the block, its place or when publishing opens, and the server's now", async () => {
     // arrange
     const { coachProgramController } = createController({
       publish: {
         status: "refused",
         refusals: [
+          {
+            code: "started-block-missing",
+            originId: "block-2",
+            place: 2,
+            type: "hypertrophy",
+          },
           { code: "starts-with-deload", blockId: "block-1" },
           { code: "start-date-not-reached", opensAt: WORK_START },
           { code: "coaching-ended" },
         ],
+        now: REFUSED_AT,
       },
     });
 
@@ -1317,10 +1334,17 @@ describe("CoachProgramController publish", () => {
     expect(await response.json()).toEqual({
       error: "refused",
       refusals: [
+        {
+          code: "started-block-missing",
+          originId: "block-2",
+          place: 2,
+          type: "hypertrophy",
+        },
         { code: "starts-with-deload", blockId: "block-1" },
         { code: "start-date-not-reached", opensAt: "2026-12-04T08:00:00.000Z" },
         { code: "coaching-ended" },
       ],
+      now: "2027-01-04T12:00:00.000Z",
     });
   });
 

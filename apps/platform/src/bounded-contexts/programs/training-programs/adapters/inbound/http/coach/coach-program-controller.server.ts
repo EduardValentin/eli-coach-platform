@@ -449,6 +449,7 @@ export class CoachProgramController {
             refusals: result.refusals.map((refusal) =>
               this.wireRefusalOf(refusal),
             ),
+            now: result.now.toISOString(),
           }),
           { status: 409 },
         );

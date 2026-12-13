@@ -1,0 +1,204 @@
+import { createUnitOfWork } from "~/shared/database/index.server";
+import {
+  CalendarDay,
+  type Program,
+} from "~/bounded-contexts/programs/training-programs/domain/program";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+} from "vitest";
+
+import { ApiIntegrationTestSuite } from "~integration-test-config/api-integration-test-suite";
+import { ClientOnboardingJourney } from "~integration-test-config/client-onboarding-journey";
+import {
+  COACH_SESSION,
+  PlatformRig,
+} from "~integration-test-config/platform-rig";
+import { SubscriptionsJourney } from "~integration-test-config/subscriptions-journey";
+import { TrainingProgramsJourney } from "~integration-test-config/training-programs-journey";
+
+import { PostgresProgramStoreRepository } from "./postgres-program-store-repository.server";
+
+const suite = new ApiIntegrationTestSuite();
+const rig = new PlatformRig(suite);
+const sales = new SubscriptionsJourney(rig);
+const onboarding = new ClientOnboardingJourney(rig, sales);
+const programs = new TrainingProgramsJourney(rig, onboarding);
+
+const VERSION_ONE_AT = new Date("2026-12-04T12:00:00.000Z");
+
+const DECEMBER_16 = new Date("2026-12-16T12:00:00.000Z");
+
+const PUBLISH_DAY = {
+  today: CalendarDay.of(2026, 12, 16),
+  dayOne: CalendarDay.of(2026, 12, 4),
+  checkInWeekday: "mon",
+} as const;
+
+describe("PostgresProgramStoreRepository", () => {
+  beforeAll(async () => {
+    process.env.BOOTSTRAP_COACH_AUTH_SUBJECT_ID = COACH_SESSION.subjectId;
+    await suite.start();
+  });
+
+  beforeEach(async () => {
+    await rig.switchWaitlistModeOff();
+    await rig.provisionCoach();
+  });
+
+  afterEach(async () => {
+    rig.releaseClock();
+    await suite.reset();
+  });
+
+  afterAll(async () => {
+    await suite.stop();
+    delete process.env.BOOTSTRAP_COACH_AUTH_SUBJECT_ID;
+  });
+
+  it("answers draft-exists to a second add of the same draft from a stale program, and the unit of work goes on", async () => {
+    // arrange
+    const clientId = await programs.beginnerPlanPublishedOn(VERSION_ONE_AT);
+    const database = suite.postgres.applicationDatabase();
+    const repository = new PostgresProgramStoreRepository(database);
+    const withDraft = startedVersionOf(
+      await storedProgram(repository, clientId),
+    );
+
+    // act
+    const outcome = await createUnitOfWork(database)(async () => ({
+      first: await repository.addDraft(withDraft),
+      second: await repository.addDraft(withDraft),
+      versions: (await repository.findByClientId(clientId))?.versionListing(),
+    }));
+
+    // assert
+    expect(outcome).toEqual({
+      first: "added",
+      second: "draft-exists",
+      versions: [
+        { number: 1, status: "published", publishedAt: VERSION_ONE_AT },
+        { number: 2, status: "draft", publishedAt: null },
+      ],
+    });
+    expect(
+      (await programs.versionRowsOf(clientId)).map(({ number, status }) => ({
+        number,
+        status,
+      })),
+    ).toEqual([
+      { number: 1, status: "published" },
+      { number: 2, status: "draft" },
+    ]);
+  });
+
+  it("supersedes the published version and publishes the draft in one write, keeping day 1", async () => {
+    // arrange
+    const clientId = await programs.beginnerPlanPublishedOn(VERSION_ONE_AT);
+    const database = suite.postgres.applicationDatabase();
+    const repository = new PostgresProgramStoreRepository(database);
+    const withDraft = startedVersionOf(
+      await storedProgram(repository, clientId),
+    );
+    await repository.addDraft(withDraft);
+    const publishing = withDraft.publish(DECEMBER_16, PUBLISH_DAY);
+
+    if (publishing.status !== "published") {
+      throw new Error(`Publishing version 2 was ${publishing.status}.`);
+    }
+
+    // act
+    const outcome = await repository.publishDraft({
+      program: publishing.program,
+      expectedUpdatedAt: DECEMBER_16,
+    });
+
+    // assert
+    expect(outcome).toBe("published");
+    expect(await programs.publicationRowsOf(clientId)).toEqual([
+      {
+        number: 1,
+        status: "superseded",
+        publishedAt: VERSION_ONE_AT,
+        dayOne: VERSION_ONE_AT,
+      },
+      {
+        number: 2,
+        status: "published",
+        publishedAt: DECEMBER_16,
+        dayOne: VERSION_ONE_AT,
+      },
+    ]);
+  });
+
+  it("answers changed-elsewhere for a draft that moved on, rolls the supersede back, and the unit of work goes on", async () => {
+    // arrange
+    const clientId = await programs.beginnerPlanPublishedOn(VERSION_ONE_AT);
+    const database = suite.postgres.applicationDatabase();
+    const repository = new PostgresProgramStoreRepository(database);
+    const withDraft = startedVersionOf(
+      await storedProgram(repository, clientId),
+    );
+    await repository.addDraft(withDraft);
+    const publishing = withDraft.publish(DECEMBER_16, PUBLISH_DAY);
+
+    if (publishing.status !== "published") {
+      throw new Error(`Publishing version 2 was ${publishing.status}.`);
+    }
+
+    // act
+    const outcome = await createUnitOfWork(database)(async () => ({
+      publish: await repository.publishDraft({
+        program: publishing.program,
+        expectedUpdatedAt: VERSION_ONE_AT,
+      }),
+      versions: (await repository.findByClientId(clientId))?.versionListing(),
+    }));
+
+    // assert
+    expect(outcome).toEqual({
+      publish: "changed-elsewhere",
+      versions: [
+        { number: 1, status: "published", publishedAt: VERSION_ONE_AT },
+        { number: 2, status: "draft", publishedAt: null },
+      ],
+    });
+    expect(await programs.publicationRowsOf(clientId)).toEqual([
+      {
+        number: 1,
+        status: "published",
+        publishedAt: VERSION_ONE_AT,
+        dayOne: VERSION_ONE_AT,
+      },
+      { number: 2, status: "draft", publishedAt: null, dayOne: VERSION_ONE_AT },
+    ]);
+  });
+});
+
+async function storedProgram(
+  repository: PostgresProgramStoreRepository,
+  clientId: string,
+): Promise<Program> {
+  const program = await repository.findByClientId(clientId);
+
+  if (!program) {
+    throw new Error("She has no program.");
+  }
+
+  return program;
+}
+
+function startedVersionOf(program: Program): Program {
+  const start = program.startNextVersion(DECEMBER_16);
+
+  if (start.status !== "started") {
+    throw new Error(`Starting version 2 was ${start.status}.`);
+  }
+
+  return start.program;
+}

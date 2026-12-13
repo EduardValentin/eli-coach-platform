@@ -1871,6 +1871,7 @@ describe("publishing version 1 from the top bar", () => {
             { code: "start-date-not-reached", opensAt: HER_START },
             { code: "coaching-ended" },
           ],
+          now: TODAY,
         },
         { status: 409 },
       ),

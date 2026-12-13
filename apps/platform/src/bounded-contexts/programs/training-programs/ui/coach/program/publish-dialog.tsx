@@ -69,13 +69,27 @@ const NOT_PUBLISHED_MESSAGE =
 const NOT_SAVED_MESSAGE =
   "A connection or server problem is stopping your latest changes from saving, so this version can’t be published yet. Saving keeps trying.";
 
-function listedRefusalOf(
+function listedRefusalsOf(
   refusal: ProgramPublicationRefusal,
   timeZone: string,
-): ListedRefusal {
-  return refusal.code === "start-date-not-reached"
-    ? { code: refusal.code, opensOn: calendarDayOf(refusal.opensAt, timeZone) }
-    : refusal;
+): ListedRefusal[] {
+  switch (refusal.code) {
+    case "start-date-not-reached":
+      return [
+        {
+          code: refusal.code,
+          opensOn: calendarDayOf(refusal.opensAt, timeZone),
+        },
+      ];
+    // Not listed until the dialog can name a draft that would move her.
+    case "started-block-missing":
+    case "started-block-out-of-place":
+    case "ended-block-length-changed":
+    case "block-shorter-than-weeks-run":
+      return [];
+    default:
+      return [refusal];
+  }
 }
 
 // Once her changes are saved this alert goes; focus inside it would be lost
@@ -267,8 +281,8 @@ export function PublishDialog({
     }
     setAttempt({
       kind: "refused",
-      refusals: outcome.problems.refusals.map((refusal) =>
-        listedRefusalOf(refusal, timeZone),
+      refusals: outcome.problems.refusals.flatMap((refusal) =>
+        listedRefusalsOf(refusal, timeZone),
       ),
     });
   };

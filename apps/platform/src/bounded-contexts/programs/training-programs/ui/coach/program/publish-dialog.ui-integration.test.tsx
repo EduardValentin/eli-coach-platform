@@ -555,6 +555,7 @@ describe("the publish dialog with things worth a look", () => {
         {
           error: "refused",
           refusals: [{ code: "empty-cardio-day", blockId: FOUNDATION.id }],
+          now: "2026-12-04T12:00:00.000Z",
         },
         { status: 409 },
       ),

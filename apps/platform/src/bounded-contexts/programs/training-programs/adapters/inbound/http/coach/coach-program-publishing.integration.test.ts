@@ -1,3 +1,7 @@
+import { readFile } from "node:fs/promises";
+
+import { COACH_DISPLAY_NAME } from "~/shared/brand";
+import { LANDSCAPE_SAMPLE_VIDEO_PATH } from "~test-support/sample-videos";
 import {
   afterAll,
   afterEach,
@@ -42,6 +46,7 @@ import {
 } from "~integration-test-config/subscriptions-journey";
 import {
   BACK_SQUAT,
+  beginnerPlan,
   clientSessionOf,
   coachClientPage,
   exerciseRow,
@@ -54,6 +59,7 @@ import {
   sessionOnTuesday,
   SIGNED_OUT,
   TrainingProgramsJourney,
+  type BlockOptions,
   type ClientAdmission,
   type DayEntry,
   type DraftRow,
@@ -134,6 +140,118 @@ const ONE_HOUR = 3_600_000;
 
 const ONE_DAY = 24 * ONE_HOUR;
 
+const UTC = "UTC";
+
+const UPDATED_SUBJECT = `${COACH_DISPLAY_NAME} updated your program`;
+
+const VERSION_ONE_AT = new Date("2026-12-04T12:00:00.000Z");
+
+const DECEMBER_16 = new Date("2026-12-16T12:00:00.000Z");
+
+const DECEMBER_17 = new Date("2026-12-17T12:00:00.000Z");
+
+const DECEMBER_18 = new Date("2026-12-18T12:00:00.000Z");
+
+const NEW_YEAR_DAWN = new Date("2027-01-01T05:00:00.000Z");
+
+const JANUARY_4 = new Date("2027-01-04T12:00:00.000Z");
+
+const JANUARY_22 = new Date("2027-01-22T12:00:00.000Z");
+
+const MARCH_10 = new Date("2027-03-10T12:00:00.000Z");
+
+const BEGINNER_WEEKS = { foundation: 4, hypertrophy: 6, deload: 1 } as const;
+
+type BeginnerBlockId = keyof typeof BEGINNER_WEEKS;
+
+type BeginnerChanges = Partial<Record<BeginnerBlockId, Partial<BlockOptions>>>;
+
+type DraftThatMovesHer = {
+  name: string;
+  publishAt: Date;
+  draft: (exerciseId: string) => unknown;
+  refusal: Record<string, unknown>;
+  restored: (exerciseId: string) => unknown;
+};
+
+const SLOWER_HYPERTROPHY: (exerciseId: string) => Partial<BlockOptions> = (
+  exerciseId,
+) => ({
+  rows: [
+    exerciseRow("hypertrophy-row-1", exerciseId, {
+      slot: "A",
+      cues: "Three seconds down.",
+    }),
+  ],
+});
+
+/** The four drafts saved on 16 December that do not keep her place on the publish day, each with the restore written out by hand. */
+const MOVES_HER: DraftThatMovesHer[] = [
+  {
+    name: "has no Hypertrophy block",
+    publishAt: JANUARY_4,
+    draft: (exerciseId) =>
+      programPlan(
+        beginnerBlock(exerciseId, "foundation"),
+        beginnerBlock(exerciseId, "deload"),
+      ),
+    refusal: {
+      code: "started-block-missing",
+      originId: "hypertrophy",
+      place: 2,
+      type: "hypertrophy",
+    },
+    restored: (exerciseId) => beginnerPlan(exerciseId),
+  },
+  {
+    name: "holds Hypertrophy in third place, after Deload",
+    publishAt: JANUARY_4,
+    draft: (exerciseId) =>
+      programPlan(
+        beginnerBlock(exerciseId, "foundation"),
+        beginnerBlock(exerciseId, "deload"),
+        beginnerBlock(
+          exerciseId,
+          "hypertrophy",
+          SLOWER_HYPERTROPHY(exerciseId),
+        ),
+      ),
+    refusal: {
+      code: "started-block-out-of-place",
+      blockId: "hypertrophy",
+      place: 2,
+    },
+    restored: (exerciseId) =>
+      beginnerPlanWith(exerciseId, {
+        hypertrophy: SLOWER_HYPERTROPHY(exerciseId),
+      }),
+  },
+  {
+    name: "holds Foundation at 6 weeks",
+    publishAt: JANUARY_4,
+    draft: (exerciseId) =>
+      beginnerPlanWith(exerciseId, { foundation: { weeks: 6 } }),
+    refusal: {
+      code: "ended-block-length-changed",
+      blockId: "foundation",
+      weeks: 4,
+    },
+    restored: (exerciseId) => beginnerPlan(exerciseId),
+  },
+  {
+    name: "holds Hypertrophy at 2 weeks in its week 4",
+    publishAt: JANUARY_22,
+    draft: (exerciseId) =>
+      beginnerPlanWith(exerciseId, { hypertrophy: { weeks: 2 } }),
+    refusal: {
+      code: "block-shorter-than-weeks-run",
+      blockId: "hypertrophy",
+      weeksRun: 4,
+    },
+    restored: (exerciseId) => beginnerPlan(exerciseId),
+  },
+];
+
 function cardioOnSunday(id: string): Record<string, DayEntry> {
   return { sun: { kind: "cardio", cardioId: `${id}-walk` } };
 }
@@ -173,7 +291,7 @@ function filledPlanWithWarnings(exerciseId: string) {
   );
 }
 
-describe("publishing version 1 of a client's program, and discarding its draft", () => {
+describe("publishing a client's program, and discarding its draft", () => {
   beforeAll(async () => {
     process.env.BOOTSTRAP_COACH_AUTH_SUBJECT_ID = COACH_SESSION.subjectId;
     await suite.start();
@@ -313,7 +431,11 @@ describe("publishing version 1 of a client's program, and discarding its draft",
 
         // assert
         expect(response.status).toBe(409);
-        expect(await response.json()).toEqual({ error: "refused", refusals });
+        expect(await response.json()).toEqual({
+          error: "refused",
+          refusals,
+          now: expect.any(String),
+        });
         expect(await programs.publicationRowsOf(clientId)).toEqual([
           { number: 1, status: "draft", publishedAt: null, dayOne: null },
         ]);
@@ -340,6 +462,7 @@ describe("publishing version 1 of a client's program, and discarding its draft",
             opensAt: workStart.toISOString(),
           },
         ],
+        now: expect.any(String),
       });
       expect(await programs.publicationRowsOf(clientId)).toEqual([
         { number: 1, status: "draft", publishedAt: null, dayOne: null },
@@ -396,6 +519,7 @@ describe("publishing version 1 of a client's program, and discarding its draft",
       expect(await response.json()).toEqual({
         error: "refused",
         refusals: [{ code: "coaching-ended" }],
+        now: expect.any(String),
       });
       expect(await programs.publicationRowsOf(clientId)).toEqual([
         { number: 1, status: "draft", publishedAt: null, dayOne: null },
@@ -1198,6 +1322,488 @@ describe("publishing version 1 of a client's program, and discarding its draft",
       },
     );
   });
+
+  describe("publishing a later version", () => {
+    it("publishes version 2 over version 1, keeps day 1 and her paid period, and leaves exactly one version published", async () => {
+      // arrange
+      const { clientId, squatId } = await herPublishedBeginnerPlan();
+      const paidPeriod = await lifecycle.paidPeriod();
+      const providerRequests =
+        await lifecycle.providerSubscriptionRequests("POST");
+      await draftSavedOn(clientId, DECEMBER_16, beginnerPlan(squatId));
+
+      // act
+      const response = await programs.publishStoredDraft(clientId, UTC);
+
+      // assert
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({
+        status: "published",
+        redirectTo: `${coachClientPage(clientId)}/program`,
+      });
+      expect(await programs.publicationRowsOf(clientId)).toEqual([
+        {
+          number: 1,
+          status: "superseded",
+          publishedAt: VERSION_ONE_AT,
+          dayOne: VERSION_ONE_AT,
+        },
+        {
+          number: 2,
+          status: "published",
+          publishedAt: DECEMBER_16,
+          dayOne: VERSION_ONE_AT,
+        },
+      ]);
+      expect(await lifecycle.paidPeriod()).toEqual(paidPeriod);
+      expect(await lifecycle.providerSubscriptionRequests("POST")).toEqual(
+        providerRequests,
+      );
+    });
+
+    it.each(MOVES_HER)(
+      "refuses a draft that $name, naming it with the server's now, and changes, sends and records nothing",
+      async ({ draft, publishAt, refusal }) => {
+        // arrange
+        const { clientId, squatId } = await herPublishedBeginnerPlan();
+        await draftSavedOn(clientId, DECEMBER_16, draft(squatId));
+        const versions = await programs.versionRowsOf(clientId);
+        await rig.holdClock(publishAt);
+
+        // act
+        const response = await programs.publishStoredDraft(clientId, UTC);
+
+        // assert
+        expect(response.status).toBe(409);
+        expect(await response.json()).toEqual({
+          error: "refused",
+          refusals: [refusal],
+          now: publishAt.toISOString(),
+        });
+        expect(await programs.versionRowsOf(clientId)).toEqual(versions);
+        expect(await updatedEmails()).toEqual([]);
+        expect(await laterBellItems()).toEqual([]);
+      },
+    );
+
+    it.each(MOVES_HER)(
+      "saves a draft that $name once it no longer keeps her place",
+      async ({ draft, publishAt }) => {
+        // arrange
+        const { clientId, squatId } = await herPublishedBeginnerPlan();
+        await draftSavedOn(clientId, DECEMBER_16, beginnerPlan(squatId));
+        await rig.holdClock(publishAt);
+        const [stored] = await programs.draftRowsOf(clientId);
+
+        // act
+        const response = await programs.saveDraft(COACH_SESSION, clientId, {
+          content: draft(squatId),
+          level: "beginner",
+          language: "en",
+          updatedAt: stored?.updatedAt.toISOString(),
+        });
+
+        // assert
+        expect(response.status).toBe(200);
+        expect(await programs.draftRowsOf(clientId)).toEqual([
+          { content: draft(squatId), updatedAt: publishAt },
+        ]);
+      },
+    );
+
+    it.each(MOVES_HER)(
+      "publishes a draft that $name once the started blocks are restored",
+      async ({ draft, publishAt, restored }) => {
+        // arrange
+        const { clientId, squatId } = await herPublishedBeginnerPlan();
+        await draftSavedOn(clientId, DECEMBER_16, draft(squatId));
+        await rig.holdClock(publishAt);
+        await expectStatus(programs.publishStoredDraft(clientId, UTC), 409);
+        await programs.saveOverStoredDraft(clientId, restored(squatId));
+
+        // act
+        const response = await programs.publishStoredDraft(clientId, UTC);
+
+        // assert
+        expect(response.status).toBe(200);
+        expect(await programs.versionRowsOf(clientId)).toEqual([
+          expect.objectContaining({ number: 1, status: "superseded" }),
+          expect.objectContaining({ number: 2, status: "published" }),
+        ]);
+      },
+    );
+
+    it("publishes the shortened Hypertrophy once raised by hand to the 4 weeks she has run", async () => {
+      // arrange
+      const { clientId, squatId } = await herPublishedBeginnerPlan();
+      await draftSavedOn(
+        clientId,
+        DECEMBER_16,
+        beginnerPlanWith(squatId, { hypertrophy: { weeks: 2 } }),
+      );
+      await rig.holdClock(JANUARY_22);
+      await programs.saveOverStoredDraft(
+        clientId,
+        beginnerPlanWith(squatId, { hypertrophy: { weeks: 4 } }),
+      );
+
+      // act
+      const response = await programs.publishStoredDraft(clientId, UTC);
+
+      // assert
+      expect(response.status).toBe(200);
+      expect(
+        (await programs.versionRowsOf(clientId))[1]?.content.plan.blocks.map(
+          ({ type, weeks }) => ({ type, weeks }),
+        ),
+      ).toEqual([
+        { type: "foundation", weeks: 4 },
+        { type: "hypertrophy", weeks: 4 },
+        { type: "deload", weeks: 1 },
+      ]);
+    });
+
+    it("publishes a draft that changed the sessions of Foundation while she was in it", async () => {
+      // arrange
+      const { clientId, squatId } = await herPublishedBeginnerPlan();
+      await draftSavedOn(
+        clientId,
+        DECEMBER_16,
+        beginnerPlanWith(squatId, {
+          foundation: {
+            rows: [
+              exerciseRow("foundation-row-1", squatId, {
+                slot: "A",
+                cues: "Pause at the bottom.",
+              }),
+            ],
+          },
+        }),
+      );
+      await rig.holdClock(JANUARY_4);
+
+      // act
+      const response = await programs.publishStoredDraft(clientId, UTC);
+
+      // assert
+      expect(response.status).toBe(200);
+    });
+
+    it.each([
+      [DECEMBER_17, 200, null],
+      [
+        DECEMBER_18,
+        409,
+        [{ code: "sessions-without-exercises", blockId: "hypertrophy" }],
+      ],
+    ] as const)(
+      "on %s answers %i to a draft that leaves Hypertrophy unfilled",
+      async (publishAt, status, refusals) => {
+        // arrange
+        const { clientId, squatId } = await herPublishedBeginnerPlan();
+        await draftSavedOn(
+          clientId,
+          DECEMBER_16,
+          beginnerPlanWith(squatId, { hypertrophy: { rows: [] } }),
+        );
+        await rig.holdClock(publishAt);
+
+        // act
+        const response = await programs.publishStoredDraft(clientId, UTC);
+
+        // assert
+        expect(response.status).toBe(status);
+        if (refusals) {
+          expect(await response.json()).toEqual({
+            error: "refused",
+            refusals,
+            now: publishAt.toISOString(),
+          });
+        }
+      },
+    );
+
+    it("never refuses an ended Foundation for being unfilled", async () => {
+      // arrange
+      const { clientId, squatId } = await herPublishedBeginnerPlan();
+      await draftSavedOn(
+        clientId,
+        DECEMBER_16,
+        beginnerPlanWith(squatId, { foundation: { rows: [] } }),
+      );
+      await rig.holdClock(JANUARY_4);
+
+      // act
+      const response = await programs.publishStoredDraft(clientId, UTC);
+
+      // assert
+      expect(response.status).toBe(200);
+    });
+
+    it("refuses once her coaching has ended, as for version 1, and keeps the draft", async () => {
+      // arrange
+      const { clientId, squatId } = await herPublishedBeginnerPlan();
+      await draftSavedOn(clientId, DECEMBER_16, beginnerPlan(squatId));
+      await endHerCoaching();
+      const versions = await programs.versionRowsOf(clientId);
+
+      // act
+      const response = await programs.publishStoredDraft(clientId, UTC);
+
+      // assert
+      expect(response.status).toBe(409);
+      expect(await response.json()).toEqual({
+        error: "refused",
+        refusals: [{ code: "coaching-ended" }],
+        now: DECEMBER_16.toISOString(),
+      });
+      expect(await programs.versionRowsOf(clientId)).toEqual(versions);
+    });
+
+    it("refuses a publish from an older copy of the draft as changed elsewhere", async () => {
+      // arrange
+      const { clientId, squatId } = await herPublishedBeginnerPlan();
+      await draftSavedOn(clientId, DECEMBER_16, beginnerPlan(squatId));
+      const olderCopy = await storedDraftOf(clientId);
+      await holdClockAfter(olderCopy.updatedAt);
+      await programs.saveOverStoredDraft(clientId, beginnerPlan(squatId));
+      const versions = await programs.versionRowsOf(clientId);
+
+      // act
+      const response = await programs.publish(COACH_SESSION, clientId, {
+        updatedAt: olderCopy.updatedAt.toISOString(),
+        timeZone: UTC,
+      });
+
+      // assert
+      expect(response.status).toBe(409);
+      expect(await response.json()).toEqual({ error: "changed-elsewhere" });
+      expect(await programs.versionRowsOf(clientId)).toEqual(versions);
+    });
+
+    it("publishes once when two publishes of the same draft race, and tells her once", async () => {
+      // arrange
+      const { clientId, squatId } = await herPublishedBeginnerPlan();
+      await draftSavedOn(clientId, DECEMBER_16, beginnerPlan(squatId));
+      const draft = await storedDraftOf(clientId);
+      const request = {
+        updatedAt: draft.updatedAt.toISOString(),
+        timeZone: UTC,
+      };
+
+      // act
+      const responses = await Promise.all([
+        programs.publish(COACH_SESSION, clientId, request),
+        programs.publish(COACH_SESSION, clientId, request),
+      ]);
+
+      // assert
+      const answers = await Promise.all(
+        responses.map(async (response) => ({
+          status: response.status,
+          body: (await response.json()) as unknown,
+        })),
+      );
+      expect(answers.map(({ status }) => status).sort()).toEqual([200, 409]);
+      expect(answers.find(({ status }) => status === 409)?.body).toEqual({
+        error: expect.stringMatching(/^(changed-elsewhere|not-a-draft)$/),
+      });
+      expect(await programs.publicationRowsOf(clientId)).toEqual([
+        expect.objectContaining({ number: 1, status: "superseded" }),
+        expect.objectContaining({ number: 2, status: "published" }),
+      ]);
+      expect(await updatedEmails()).toHaveLength(1);
+      expect(await laterBellItems()).toHaveLength(1);
+    });
+
+    it("judges what has started on the day of the time zone the coach's browser sends", async () => {
+      // arrange
+      const { clientId, squatId } = await herPublishedBeginnerPlan();
+      await draftSavedOn(
+        clientId,
+        DECEMBER_16,
+        programPlan(
+          beginnerBlock(squatId, "foundation"),
+          beginnerBlock(squatId, "deload"),
+        ),
+      );
+      await rig.holdClock(NEW_YEAR_DAWN);
+
+      // act
+      const inUtc = await programs.publishStoredDraft(clientId, UTC);
+      const inAuckland = await programs.publishStoredDraft(
+        clientId,
+        "Pacific/Auckland",
+      );
+
+      // assert
+      expect(inUtc.status).toBe(409);
+      expect(await inUtc.json()).toEqual({
+        error: "refused",
+        refusals: [
+          {
+            code: "started-block-missing",
+            originId: "hypertrophy",
+            place: 2,
+            type: "hypertrophy",
+          },
+        ],
+        now: NEW_YEAR_DAWN.toISOString(),
+      });
+      expect(inAuckland.status).toBe(200);
+    });
+
+    it("emails her once that her program was updated and puts one item in her bell, and nothing in the coach's", async () => {
+      // arrange
+      const { clientId, squatId } = await herPublishedBeginnerPlan();
+      await draftSavedOn(clientId, DECEMBER_16, beginnerPlan(squatId));
+
+      // act
+      const response = await programs.publishStoredDraft(clientId, UTC);
+
+      // assert
+      expect(response.status).toBe(200);
+      const emails = await updatedEmails();
+      expect(emails).toHaveLength(1);
+      expect(emails[0].to).toBe(ANA.email);
+      expect(emails[0].html).toContain(PROGRAM_PAGE_URL);
+      expect(await laterBellItems()).toEqual([
+        expect.objectContaining({ kind: PROGRAM_PUBLISHED, unread: true }),
+      ]);
+      expect(
+        await notifications.entriesOf(COACH_SESSION, PROGRAM_PUBLISHED),
+      ).toEqual([]);
+    });
+
+    it("still plays an exercise version 2 dropped, and plays one only a draft of version 3 uses once that draft is published", async () => {
+      // arrange
+      await rig.holdClock(VERSION_ONE_AT);
+      const squat = await playable("Back squat");
+      const lunge = await playable("Walking lunge");
+      const press = await playable("Leg press");
+      const clientId = await programs.beginnerPlanPublishedOn(
+        VERSION_ONE_AT,
+        beginnerPlanWith(squat.exerciseId, {
+          deload: { rows: [exerciseRow("deload-row-1", lunge.exerciseId)] },
+        }),
+      );
+      await draftSavedOn(clientId, DECEMBER_16, beginnerPlan(squat.exerciseId));
+      await expectStatus(programs.publishStoredDraft(clientId, UTC), 200);
+      await holdClockAfter(DECEMBER_16);
+      await expectStatus(programs.startVersion(clientId, COACH_SESSION), 200);
+      await programs.saveOverStoredDraft(
+        clientId,
+        beginnerPlanWith(squat.exerciseId, {
+          deload: { rows: [exerciseRow("deload-row-1", press.exerciseId)] },
+        }),
+      );
+
+      // act
+      const dropped = await programs.openOwnExerciseVideo(ANA_CLIENT, lunge);
+      const draftOnly = await programs.openOwnExerciseVideo(ANA_CLIENT, press);
+      await expectStatus(programs.publishStoredDraft(clientId, UTC), 200);
+      const published = await programs.openOwnExerciseVideo(ANA_CLIENT, press);
+
+      // assert
+      expect(dropped.status).toBe(200);
+      expect(draftOnly.status).toBe(404);
+      expect(published.status).toBe(200);
+    });
+
+    it("publishes a block added after the plan ran out once it is filled, keeping day 1, and refuses it while unfilled", async () => {
+      // arrange
+      const { clientId, squatId } = await herPublishedBeginnerPlan();
+      await rig.holdClock(MARCH_10);
+      const started = await programs.startVersion(clientId, COACH_SESSION);
+      await programs.saveOverStoredDraft(
+        clientId,
+        programPlan(
+          ...beginnerBlocks(squatId),
+          planBlock({
+            id: "added",
+            type: "hypertrophy",
+            weeks: 4,
+            days: sessionOnTuesday("added"),
+          }),
+        ),
+      );
+      const unfilled = await programs.publishStoredDraft(clientId, UTC);
+      await programs.saveOverStoredDraft(
+        clientId,
+        programPlan(
+          ...beginnerBlocks(squatId),
+          planBlock({
+            id: "added",
+            type: "hypertrophy",
+            weeks: 4,
+            days: sessionOnTuesday("added"),
+            rows: [exerciseRow("added-row-1", squatId, { slot: "A" })],
+          }),
+        ),
+      );
+
+      // act
+      const filled = await programs.publishStoredDraft(clientId, UTC);
+
+      // assert
+      expect(started.status).toBe(200);
+      expect(unfilled.status).toBe(409);
+      expect(await unfilled.json()).toEqual({
+        error: "refused",
+        refusals: [{ code: "sessions-without-exercises", blockId: "added" }],
+        now: MARCH_10.toISOString(),
+      });
+      expect(filled.status).toBe(200);
+      const [, published] = await programs.publicationRowsOf(clientId);
+      expect(published).toEqual({
+        number: 2,
+        status: "published",
+        publishedAt: MARCH_10,
+        dayOne: VERSION_ONE_AT,
+      });
+      const [, version] = await programs.versionRowsOf(clientId);
+      expect(
+        version?.content.plan.blocks.reduce(
+          (weeks, block) => weeks + block.weeks,
+          0,
+        ),
+      ).toBe(15);
+    });
+
+    it("answers that there is no draft to a save, a publish and a discard once version 1 is published, and changes nothing", async () => {
+      // arrange
+      const { clientId, squatId } = await herPublishedBeginnerPlan();
+      const versions = await programs.versionRowsOf(clientId);
+
+      // act
+      const save = await programs.saveDraft(COACH_SESSION, clientId, {
+        content: beginnerPlan(squatId),
+        level: "beginner",
+        language: "en",
+        updatedAt: VERSION_ONE_AT.toISOString(),
+      });
+      const publish = await programs.publish(COACH_SESSION, clientId, {
+        updatedAt: VERSION_ONE_AT.toISOString(),
+        timeZone: UTC,
+      });
+      const discard = await programs.discard(COACH_SESSION, clientId);
+
+      // assert
+      expect([save.status, publish.status, discard.status]).toEqual([
+        409, 409, 409,
+      ]);
+      expect([
+        await save.json(),
+        await publish.json(),
+        await discard.json(),
+      ]).toEqual([
+        { error: "not-a-draft" },
+        { error: "not-a-draft" },
+        { error: "not-a-draft" },
+      ]);
+      expect(await programs.versionRowsOf(clientId)).toEqual(versions);
+    });
+  });
 });
 
 async function clientWithDraft(
@@ -1327,4 +1933,98 @@ function operatorsUnconfirmedRenewals(): Promise<Record<string, unknown>[]> {
     sql: OPERATORS_UNCONFIRMED_RENEWALS,
     values: [],
   });
+}
+
+/** Her client id and the exercise her plan uses: the beginner plan, every block filled, published as version 1 on 4 December 2026. */
+async function herPublishedBeginnerPlan(): Promise<{
+  clientId: string;
+  squatId: string;
+}> {
+  await rig.holdClock(VERSION_ONE_AT);
+  const squat = await library.createAccepted(COACH_SESSION, BACK_SQUAT);
+  const clientId = await programs.beginnerPlanPublishedOn(
+    VERSION_ONE_AT,
+    beginnerPlan(squat.id),
+  );
+
+  return { clientId, squatId: squat.id };
+}
+
+/** Starts her next version on the day, or continues its draft, and saves the content over it. */
+async function draftSavedOn(
+  clientId: string,
+  instant: Date,
+  content: unknown,
+): Promise<void> {
+  await rig.holdClock(instant);
+  await expectStatus(programs.startVersion(clientId, COACH_SESSION), 200);
+  await programs.saveOverStoredDraft(clientId, content);
+}
+
+function beginnerBlock(
+  exerciseId: string,
+  id: BeginnerBlockId,
+  changes: Partial<BlockOptions> = {},
+) {
+  return planBlock({
+    id,
+    type: id,
+    weeks: BEGINNER_WEEKS[id],
+    days: sessionOnTuesday(id),
+    rows: [exerciseRow(`${id}-row-1`, exerciseId, { slot: "A" })],
+    ...changes,
+  });
+}
+
+function beginnerBlocks(exerciseId: string, changes: BeginnerChanges = {}) {
+  return (Object.keys(BEGINNER_WEEKS) as BeginnerBlockId[]).map((id) =>
+    beginnerBlock(exerciseId, id, changes[id]),
+  );
+}
+
+function beginnerPlanWith(exerciseId: string, changes: BeginnerChanges) {
+  return programPlan(...beginnerBlocks(exerciseId, changes));
+}
+
+async function updatedEmails() {
+  const emails = await suite.sentEmails();
+
+  return emails.filter((email) => email.subject === UPDATED_SUBJECT);
+}
+
+async function laterBellItems() {
+  const entries = await notifications.entriesOf(ANA_CLIENT, PROGRAM_PUBLISHED);
+
+  return entries.filter(({ facts }) => facts.publication === "later");
+}
+
+/** A library exercise with a stored video, as her player asks for it. */
+async function playable(
+  name: string,
+): Promise<{ exerciseId: string; videoId: string }> {
+  const response = await library.createWithVideo(
+    COACH_SESSION,
+    { ...BACK_SQUAT, name, video: "attach" },
+    {
+      name: "demo.mp4",
+      type: "video/mp4",
+      bytes: new Uint8Array(await readFile(LANDSCAPE_SAMPLE_VIDEO_PATH)),
+    },
+  );
+  await expectStatus(Promise.resolve(response), 200);
+  const created = (await library.exerciseRows()).find(
+    (exercise) => exercise.name === name,
+  );
+
+  if (!created) {
+    throw new Error(`${name} was not stored.`);
+  }
+
+  const { videoId } = await library.videoColumnsOf(created.id);
+
+  if (!videoId) {
+    throw new Error(`${name} stored no video.`);
+  }
+
+  return { exerciseId: created.id, videoId };
 }

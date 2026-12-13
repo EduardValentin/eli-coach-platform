@@ -23,6 +23,7 @@ import { clientsTable } from "~/bounded-contexts/clients/clients/adapters/outbou
 export const programsConstraints = {
   programPerClient: "programs_client_id_unique",
   draftPerProgram: "program_versions_draft_per_program_unique",
+  publishedPerProgram: "program_versions_published_per_program_unique",
 } as const;
 
 export const programsTable = appSchema.table(
@@ -77,6 +78,9 @@ export const programVersionsTable = appSchema.table(
     uniqueIndex(programsConstraints.draftPerProgram)
       .on(table.programId)
       .where(sql`${table.status} = 'draft'`),
+    uniqueIndex(programsConstraints.publishedPerProgram)
+      .on(table.programId)
+      .where(sql`${table.status} = 'published'`),
     check("program_versions_number_check", sql`${table.number} >= 1`),
     check(
       "program_versions_status_check",

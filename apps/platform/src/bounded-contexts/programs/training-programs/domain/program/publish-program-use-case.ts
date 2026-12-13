@@ -1,5 +1,6 @@
 import type { ClockPort } from "../clock-port";
 import type { CalendarDay } from "./calendar-day";
+import type { CheckInWeekdayPort } from "./check-in-weekday-port";
 import type { ClientIdentityPort } from "./client-identity-port";
 import type { CoachingEndedPort } from "./coaching-ended-port";
 import type { PaidCoachingPort } from "./paid-coaching-port";
@@ -31,7 +32,7 @@ type ProgramPublication = {
 
 export type PublishProgramResult =
   | { status: "published"; publication: ProgramPublication }
-  | { status: "refused"; refusals: ProgramPublishRefusal[] }
+  | { status: "refused"; refusals: ProgramPublishRefusal[]; now: Date }
   | {
       status:
         | "unknown-client"
@@ -47,6 +48,7 @@ type PublishProgramUseCaseOptions = {
   programWorkStartPort: ProgramWorkStartPort;
   coachingEndedPort: CoachingEndedPort;
   paidCoachingPort: Pick<PaidCoachingPort, "startPaidPeriod">;
+  checkInWeekdayPort: CheckInWeekdayPort;
   zonedDaysPort: ZonedDaysPort;
   clockPort: ClockPort;
 };
@@ -61,8 +63,13 @@ export class PublishProgramUseCase {
     expectedUpdatedAt,
     timeZone,
   }: PublishProgramCommand): Promise<PublishProgramResult> {
-    const { clientIdentityPort, programStorePort, zonedDaysPort, clockPort } =
-      this.options;
+    const {
+      clientIdentityPort,
+      programStorePort,
+      checkInWeekdayPort,
+      zonedDaysPort,
+      clockPort,
+    } = this.options;
 
     if (!(await clientIdentityPort.find(clientId))) {
       return { status: "unknown-client" };
@@ -90,10 +97,13 @@ export class PublishProgramUseCase {
       return { status: "changed-elsewhere" };
     }
 
+    const publishedDayOne = program.publishedPlan()?.dayOne;
     const publishing = program.publish(now, {
       today,
-      dayOne: null,
-      checkInWeekday: null,
+      dayOne: publishedDayOne
+        ? zonedDaysPort.dayOf(publishedDayOne, timeZone)
+        : null,
+      checkInWeekday: await checkInWeekdayPort.preferredWeekdayOf(clientId),
     });
 
     if (publishing.status === "not-a-draft") {
@@ -106,7 +116,7 @@ export class PublishProgramUseCase {
     ];
 
     if (publishing.status === "refused" || refusals.length > 0) {
-      return { status: "refused", refusals };
+      return { status: "refused", refusals, now };
     }
 
     const outcome = await programStorePort.publishDraft({

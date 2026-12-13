@@ -14,7 +14,7 @@ import {
   type ProgramStorePort,
   type ProgramVersionSnapshot,
 } from "~/bounded-contexts/programs/training-programs/domain/program";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, inArray, TransactionRollbackError } from "drizzle-orm";
 
 import { programContentSchema } from "~/bounded-contexts/programs/training-programs/public/program-content-schema";
 import {
@@ -162,33 +162,60 @@ export class PostgresProgramStoreRepository implements ProgramStorePort {
       );
     }
 
-    const publishedVersions = await this.executor
-      .update(programVersionsTable)
-      .set({
-        status: published.status,
-        publishedAt: published.publishedAt,
-        updatedAt: published.updatedAt,
-      })
-      .where(
-        and(
-          eq(programVersionsTable.programId, id),
-          eq(programVersionsTable.number, published.number),
-          eq(programVersionsTable.status, "draft"),
-          eq(programVersionsTable.updatedAt, expectedUpdatedAt),
-        ),
-      )
-      .returning({ number: programVersionsTable.number });
+    const supersededNumbers = versions
+      .filter((version) => version.status === "superseded")
+      .map((version) => version.number);
 
-    if (publishedVersions.length === 0) {
-      return "changed-elsewhere";
+    try {
+      await inSavepoint(this.executor, async (savepoint) => {
+        if (supersededNumbers.length > 0) {
+          await savepoint
+            .update(programVersionsTable)
+            .set({ status: "superseded" })
+            .where(
+              and(
+                eq(programVersionsTable.programId, id),
+                eq(programVersionsTable.status, "published"),
+                inArray(programVersionsTable.number, supersededNumbers),
+              ),
+            );
+        }
+
+        const publishedVersions = await savepoint
+          .update(programVersionsTable)
+          .set({
+            status: published.status,
+            publishedAt: published.publishedAt,
+            updatedAt: published.updatedAt,
+          })
+          .where(
+            and(
+              eq(programVersionsTable.programId, id),
+              eq(programVersionsTable.number, published.number),
+              eq(programVersionsTable.status, "draft"),
+              eq(programVersionsTable.updatedAt, expectedUpdatedAt),
+            ),
+          )
+          .returning({ number: programVersionsTable.number });
+
+        if (publishedVersions.length === 0) {
+          savepoint.rollback();
+        }
+
+        await savepoint
+          .update(programsTable)
+          .set({ dayOne, updatedAt })
+          .where(eq(programsTable.id, id));
+      });
+
+      return "published";
+    } catch (error) {
+      if (error instanceof TransactionRollbackError) {
+        return "changed-elsewhere";
+      }
+
+      throw error;
     }
-
-    await this.executor
-      .update(programsTable)
-      .set({ dayOne, updatedAt })
-      .where(eq(programsTable.id, id));
-
-    return "published";
   }
 
   async removeDraftProgram(program: Program): Promise<DraftProgramRemoval> {
