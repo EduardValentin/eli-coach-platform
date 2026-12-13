@@ -1,6 +1,14 @@
 import { BlockCalendar } from "./block-calendar";
+import type { CalendarDay } from "./calendar-day";
+import type { PlanCalendar } from "./plan-calendar";
 import type { Block, CardioSegment, Session } from "./program-content";
 import { WEEKDAYS } from "./vocabulary";
+
+const UPCOMING_WINDOW_DAYS = 14;
+
+export type UnfilledUpcomingBlock = { number: number; days: number };
+
+type DatedBlock = { weeks: number; filled: boolean };
 
 export class BlockFilling {
   static filledSessionCount(block: Block): number {
@@ -11,6 +19,33 @@ export class BlockFilling {
     return BlockFilling.scheduledSessions(block).some(
       BlockFilling.hasExercises,
     );
+  }
+
+  static isFilled(block: Block): boolean {
+    return (
+      !BlockFilling.hasScheduledSessionWithoutExercise(block) &&
+      !BlockFilling.hasEmptyCardioDay(block)
+    );
+  }
+
+  static unfilledWithin14Days(
+    blocks: readonly DatedBlock[],
+    calendar: PlanCalendar,
+    today: CalendarDay,
+  ): UnfilledUpcomingBlock[] {
+    const position = calendar.positionOn(today);
+    if (position.status !== "in-plan") {
+      return [];
+    }
+
+    return blocks.flatMap((block, index) => {
+      if (index <= position.blockIndex || block.filled) {
+        return [];
+      }
+      const days = today.daysUntil(calendar.blockSpan(index).firstDay);
+
+      return days <= UPCOMING_WINDOW_DAYS ? [{ number: index + 1, days }] : [];
+    });
   }
 
   static hasScheduledSessionWithoutExercise(block: Block): boolean {

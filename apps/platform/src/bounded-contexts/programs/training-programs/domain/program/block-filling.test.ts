@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import { BlockFilling } from "./block-filling";
+import { CalendarDay } from "./calendar-day";
+import { PlanCalendar } from "./plan-calendar";
 import { mapCalendar, type ExerciseRow } from "./program-content";
 import { ProgramSuggestions } from "./program-suggestions";
 
@@ -194,5 +196,119 @@ describe("BlockFilling.isWritten", () => {
 
     // assert
     expect(written).toEqual([false, true, false]);
+  });
+});
+
+describe("BlockFilling.isFilled", () => {
+  function scheduledBlock(rows: ExerciseRow[], cardioSegments: number) {
+    const block = fullBodyBlock();
+    const [first] = block.sessions;
+
+    return {
+      ...block,
+      sessions: [{ ...first, rows }],
+      cardioSessions: [
+        {
+          id: "c1",
+          originId: "oc1",
+          name: "Cardio",
+          segments: Array.from({ length: cardioSegments }, (_, index) => ({
+            id: `g${index}`,
+            kind: "steady" as const,
+            exerciseId: "bike",
+            minutes: 20,
+            intensity: "easy" as const,
+          })),
+        },
+      ],
+      calendar: mapCalendar((day) => {
+        if (day === "mon") return { kind: "session", sessionId: first.id };
+        if (day === "wed") return { kind: "cardio", cardioId: "c1" };
+
+        return { kind: "rest" };
+      }),
+    };
+  }
+
+  it("is filled when every scheduled session and cardio day holds content", () => {
+    // arrange
+    const block = scheduledBlock([row("r1", "squat")], 1);
+
+    // act
+    const filled = BlockFilling.isFilled(block);
+
+    // assert
+    expect(filled).toBe(true);
+  });
+
+  it("is not filled with a scheduled session that holds no exercise", () => {
+    // arrange
+    const block = scheduledBlock([row("r1", "")], 1);
+
+    // act
+    const filled = BlockFilling.isFilled(block);
+
+    // assert
+    expect(filled).toBe(false);
+  });
+
+  it("is not filled with filled sessions and a cardio day without a segment", () => {
+    // arrange
+    const block = scheduledBlock([row("r1", "squat")], 0);
+
+    // act
+    const filled = BlockFilling.isFilled(block);
+
+    // assert
+    expect(filled).toBe(false);
+  });
+});
+
+describe("BlockFilling.unfilledWithin14Days", () => {
+  const blocks = [
+    { weeks: 4, filled: true },
+    { weeks: 6, filled: false },
+    { weeks: 1, filled: false },
+  ];
+  const calendar = PlanCalendar.of(
+    CalendarDay.of(2026, 12, 4),
+    blocks.map((block) => block.weeks),
+    "mon",
+  );
+
+  it("names the unfilled blocks that start in 1 to 14 days, after the one she is in", () => {
+    // arrange
+    const days = [
+      CalendarDay.of(2026, 12, 17),
+      CalendarDay.of(2026, 12, 18),
+      CalendarDay.of(2026, 12, 31),
+      CalendarDay.of(2027, 1, 1),
+      CalendarDay.of(2027, 1, 29),
+    ];
+
+    // act
+    const found = days.map((today) =>
+      BlockFilling.unfilledWithin14Days(blocks, calendar, today),
+    );
+
+    // assert
+    expect(found).toEqual([
+      [],
+      [{ number: 2, days: 14 }],
+      [{ number: 2, days: 1 }],
+      [],
+      [{ number: 3, days: 14 }],
+    ]);
+  });
+
+  it("names none after the plan's last day", () => {
+    // arrange
+    const today = calendar.lastDay().addDays(1);
+
+    // act
+    const found = BlockFilling.unfilledWithin14Days(blocks, calendar, today);
+
+    // assert
+    expect(found).toEqual([]);
   });
 });

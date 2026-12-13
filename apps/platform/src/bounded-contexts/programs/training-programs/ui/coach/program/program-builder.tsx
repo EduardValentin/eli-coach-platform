@@ -1,4 +1,8 @@
-import { cn, useIsDesktopViewport } from "~/shared/design-system/lib";
+import {
+  cn,
+  useCalendarDayTimeZone,
+  useIsDesktopViewport,
+} from "~/shared/design-system/lib";
 import { DeadEndPanel } from "~/shared/design-system/layout";
 import { Sheet, SheetTrigger } from "~/shared/design-system/overlays";
 import { PortalBackLink } from "~/shared/design-system/portal";
@@ -26,6 +30,7 @@ import {
   type LibraryExercise,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import type { ProgramDraftView } from "~/bounded-contexts/programs/training-programs/public/program-draft";
+import { calendarDayOf } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/calendar-days";
 import { ExerciseDetailProvider } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/exercise-detail";
 
 import { newBuilderId } from "./builder-editing";
@@ -118,29 +123,38 @@ function useReturnFocusUnlessChangedElsewhere(
   );
 }
 
-function useDraftFindings({ draft, libraryExercises }: BuilderState) {
+function useDraftFindings(
+  { draft, libraryExercises }: BuilderState,
+  now: string,
+) {
   const { blocks } = draft.content.plan;
+  const timeZone = useCalendarDayTimeZone();
   const exercisesById = useMemo(
     () => new Map(libraryExercises.map((exercise) => [exercise.id, exercise])),
     [libraryExercises],
   );
 
-  return useMemo(
-    () => ({
-      refusals: PublishRefusals.contentOf(blocks),
+  return useMemo(() => {
+    const today = calendarDayOf(now, timeZone);
+
+    return {
+      refusals: PublishRefusals.contentOf(blocks, {
+        dayOne: today,
+        today,
+        checkInWeekday: null,
+      }),
       warnings: PublishWarnings.of(blocks, {
         level: draft.level,
         exercisesById,
       }),
-    }),
-    [blocks, draft.level, exercisesById],
-  );
+    };
+  }, [blocks, draft.level, exercisesById, now, timeZone]);
 }
 
 function ProgramBuilder({ view }: { view: DraftView }) {
   const builder = useBuilderState(view);
   const { draft, saving, selected } = builder;
-  const findings = useDraftFindings(builder);
+  const findings = useDraftFindings(builder, view.now);
   const libraryPicks = useMemo(
     () =>
       new LibraryPicks({

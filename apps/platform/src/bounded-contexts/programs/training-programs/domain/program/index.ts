@@ -1,6 +1,6 @@
 export { BlockCalendar, type PlannedTraining } from "./block-calendar";
 export { BlockEditing, type DayChoice } from "./block-editing";
-export { BlockFilling } from "./block-filling";
+export { BlockFilling, type UnfilledUpcomingBlock } from "./block-filling";
 export { BlockLoss, type LossChange } from "./block-loss";
 export { BlockWeeks } from "./block-weeks";
 export { CalendarDay } from "./calendar-day";
@@ -127,7 +127,11 @@ export {
   type ProposedBlock,
 } from "./program-suggestions";
 export { templateText } from "./program-templates";
-export { PublishRefusals, type PublishRefusal } from "./publish-refusals";
+export {
+  PublishRefusals,
+  type PublishRefusal,
+  type PublishSchedule,
+} from "./publish-refusals";
 export { PublishWarnings, type PublishWarning } from "./publish-warnings";
 export {
   PublishProgramUseCase,

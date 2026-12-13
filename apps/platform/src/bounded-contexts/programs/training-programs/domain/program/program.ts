@@ -1,4 +1,5 @@
 import { BlockFilling } from "./block-filling";
+import { CalendarDay } from "./calendar-day";
 import type {
   ClientCoaching,
   ClientCoachingFacts,
@@ -250,8 +251,10 @@ export class Program {
       return { status: "not-a-draft" };
     }
 
+    const today = utcDayOf(at);
     const refusals = PublishRefusals.contentOf(
       draft.draftReading().content.plan.blocks,
+      { dayOne: today, today, checkInWeekday: null },
     );
 
     if (refusals.length > 0) {
@@ -290,4 +293,12 @@ export class Program {
   private draftVersion(): ProgramVersion | undefined {
     return this.versions.find((version) => version.isDraft);
   }
+}
+
+function utcDayOf(at: Date): CalendarDay {
+  return CalendarDay.of(
+    at.getUTCFullYear(),
+    at.getUTCMonth() + 1,
+    at.getUTCDate(),
+  );
 }
