@@ -32,7 +32,11 @@ export type PlaceRefusal =
   | { code: "ended-block-length-changed"; blockId: string; weeks: number }
   | { code: "block-shorter-than-weeks-run"; blockId: string; weeksRun: number };
 
-type PublishedSpan = { place: number; firstDay: CalendarDay; weeks: number };
+export type PublishedSpan = {
+  place: number;
+  firstDay: CalendarDay;
+  weeks: number;
+};
 
 type StartedBlock = {
   published: Block;

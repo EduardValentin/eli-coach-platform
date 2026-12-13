@@ -8,6 +8,7 @@ import type {
   PublishedPlanView,
 } from "~/bounded-contexts/programs/training-programs/public/program-draft";
 import {
+  PlanCalendar,
   PlanUnderWay,
   ProgramSuggestions,
   type Block,
@@ -70,9 +71,15 @@ function planDatingOf(
   };
 }
 
+/** The published plan she is following: `calendar` dates its weeks as published. */
+export type DatedPlan = {
+  plan: PlanUnderWay;
+  dating: PlanDating;
+  calendar: PlanCalendar;
+};
+
 // The publish request sends the same browser time zone, so the builder and
 // the server judge the same day.
-type DatedPlan = { plan: PlanUnderWay; dating: PlanDating };
 
 function usePlanUnderWay(view: DraftView, now: string): DatedPlan | null {
   const timeZone = useCalendarDayTimeZone();
@@ -85,8 +92,13 @@ function usePlanUnderWay(view: DraftView, now: string): DatedPlan | null {
       { blocks: publishedPlan.blocks, dayOne: dating.dayOne },
       dating.today,
     );
+    const calendar = PlanCalendar.of(
+      dating.dayOne,
+      publishedPlan.blocks.map((block) => block.weeks),
+      dating.checkInWeekday,
+    );
 
-    return { plan, dating };
+    return { plan, dating, calendar };
   }, [publishedPlan, now, timeZone]);
 }
 
@@ -111,6 +123,13 @@ function standingsOf(
       };
     }),
   };
+}
+
+export function hasEnded(
+  standings: PlanStandings | undefined,
+  index: number,
+): boolean {
+  return standings?.places[index]?.standing.status === "ended";
 }
 
 function defaultSection(
@@ -222,6 +241,7 @@ export function useBuilderState(view: DraftView) {
     saving,
     selected,
     standings,
+    planUnderWay,
     select,
     updateBlocks,
     changeSettings,

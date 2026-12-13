@@ -4,9 +4,10 @@ import type {
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
 import { BlockWorkspace } from "./block-workspace";
+import { EndedBlock } from "./ended-block";
 import { PlanOverview } from "./plan-overview";
 import { ProgramSettings, PublishedProgramSettings } from "./program-settings";
-import type { BuilderState } from "./use-builder-state";
+import { hasEnded, type BuilderState } from "./use-builder-state";
 
 export type SessionOpening = {
   openSessionId: string | undefined;
@@ -62,6 +63,29 @@ export function EditorSectionContent({
 
   const index = blocks.findIndex((block) => block.id === selected.blockId);
   const block = blocks[index];
+  const { standings, planUnderWay } = builder;
+
+  if (standings && planUnderWay && hasEnded(standings, index)) {
+    return (
+      <EndedBlock
+        blocks={blocks}
+        dated={planUnderWay}
+        header={{
+          onChange: builder.replaceBlock,
+          onRemove: () => builder.removeBlock(block.id),
+        }}
+        index={index}
+        key={block.id}
+        reading={{
+          content: draft.content,
+          language: draft.language,
+          level: draft.level,
+          libraryExercises: builder.libraryExercises,
+        }}
+        underWay={{ place: standings.places[index], client: standings.client }}
+      />
+    );
+  }
 
   return (
     <BlockWorkspace

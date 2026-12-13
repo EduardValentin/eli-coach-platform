@@ -1,4 +1,4 @@
-import { ChevronDown, RotateCcw, Trash2 } from "lucide-react";
+import { ChevronDown, Lock, RotateCcw, Trash2 } from "lucide-react";
 import {
   useCallback,
   useEffect,
@@ -36,6 +36,8 @@ import { BlockNumber } from "~/bounded-contexts/programs/training-programs/ui/sh
 import {
   blockProgress,
   BlockTypeSelect,
+  ENDED_BLOCK_REASON,
+  endedReason,
   hasStarted,
   landingText,
   landingWeekOf,
@@ -44,7 +46,7 @@ import {
   startsText,
   useBlockTypeChoice,
 } from "./block-parts";
-import { BlockSettings } from "./block-settings";
+import { BlockSettings, PlainBlockSettings } from "./block-settings";
 import { blockEditing } from "./builder-editing";
 import {
   removeBlockRequest,
@@ -54,7 +56,7 @@ import { usePlaceHeading } from "./place-heading";
 import type { BlockUnderWay } from "./use-builder-state";
 import { useWeeksField } from "./weeks-field";
 
-type BlockHeaderProps = {
+export type BlockHeaderProps = {
   blocks: Block[];
   index: number;
   underWay?: BlockUnderWay;
@@ -236,19 +238,28 @@ function BlockTitleBar({
   actions,
   type,
 }: BlockTitleBarProps) {
+  const endedReasonOf =
+    standing?.status === "ended" ? ENDED_BLOCK_REASON : undefined;
+
   return (
     <div
       className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border-subtle py-2.5 pr-2 pl-4"
       data-parity="block-title-bar"
     >
       <BlockNumber block={block} index={index} size="md" />
-      <BlockTypeSelect
-        appearance="title"
-        label="Block type"
-        onChange={type.onChange}
-        problemId={type.problemId}
-        value={block.type}
-      />
+      {endedReasonOf ? (
+        <p className="px-2 text-lg font-semibold text-text-primary">
+          {BLOCK_TYPE_LABELS[block.type]}
+        </p>
+      ) : (
+        <BlockTypeSelect
+          appearance="title"
+          label="Block type"
+          onChange={type.onChange}
+          problemId={type.problemId}
+          value={block.type}
+        />
+      )}
       <div className="ml-auto flex items-center gap-1 sm:order-last">
         {toggle && <SettingsToggle {...toggle} />}
         <RowActionsMenu
@@ -257,6 +268,7 @@ function BlockTitleBar({
               name: "reset",
               label: "Reset to split",
               icon: RotateCcw,
+              disabledReason: endedReasonOf,
               onSelect: actions.onReset,
             },
             {
@@ -287,6 +299,29 @@ function BlockTitleBar({
   );
 }
 
+type Ended = Extract<BlockStanding, { status: "ended" }>;
+
+function EndedReasonStrip({
+  id,
+  firstName,
+  standing,
+}: {
+  id: string;
+  firstName: string;
+  standing: Ended;
+}) {
+  return (
+    <p
+      className="flex items-start gap-2 border-b border-border-subtle bg-surface-quiet px-4 py-2.5 text-sm text-text-secondary"
+      data-parity="block-ended-reason"
+      id={id}
+    >
+      <Lock aria-hidden="true" className="mt-0.5 shrink-0" size={16} />
+      {endedReason(firstName, standing)}
+    </p>
+  );
+}
+
 export function BlockHeader({
   blocks,
   index,
@@ -302,6 +337,9 @@ export function BlockHeader({
   const confirm = useDestructiveConfirm();
   const placeHeading = usePlaceHeading();
   const refusalsId = useId();
+  const endedReasonId = useId();
+  const standing = underWay?.place.standing;
+  const ended = standing?.status === "ended" ? standing : null;
   const weeks = useWeeksField({
     block,
     underWay,
@@ -380,7 +418,12 @@ export function BlockHeader({
       data-parity="block-header"
       ref={headerRef}
     >
-      <h2 className="sr-only">{BLOCK_TYPE_LABELS[block.type]}</h2>
+      <h2
+        aria-describedby={ended ? endedReasonId : undefined}
+        className="sr-only"
+      >
+        {BLOCK_TYPE_LABELS[block.type]}
+      </h2>
       {settings.collapsed ? (
         <CollapsedBlockBar
           block={block}
@@ -394,7 +437,7 @@ export function BlockHeader({
             actions={actions}
             block={block}
             index={index}
-            standing={underWay?.place.standing}
+            standing={standing}
             status={status}
             toggle={
               settings.collapsible ? { ...toggleControl, expanded: true } : null
@@ -404,6 +447,13 @@ export function BlockHeader({
               onChange: typeChoice.choose,
             }}
           />
+          {ended && underWay && (
+            <EndedReasonStrip
+              firstName={underWay.client.firstName}
+              id={endedReasonId}
+              standing={ended}
+            />
+          )}
           {problems.length > 0 && (
             <div
               className="grid gap-1 border-b border-border-subtle px-4 py-2.5"
@@ -415,13 +465,17 @@ export function BlockHeader({
               ))}
             </div>
           )}
-          <BlockSettings
-            block={block}
-            onChange={onChange}
-            onChangeShape={changeShape}
-            onChangeTrainingDays={changeTrainingDays}
-            weeks={weeks}
-          />
+          {ended ? (
+            <PlainBlockSettings block={block} />
+          ) : (
+            <BlockSettings
+              block={block}
+              onChange={onChange}
+              onChangeShape={changeShape}
+              onChangeTrainingDays={changeTrainingDays}
+              weeks={weeks}
+            />
+          )}
         </>
       )}
       {confirm.dialog}

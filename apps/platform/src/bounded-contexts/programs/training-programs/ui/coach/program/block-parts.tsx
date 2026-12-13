@@ -26,6 +26,7 @@ import type { BlockPlace } from "./use-builder-state";
 
 export const STARTED_BLOCK_REASON =
   "A block that has started stays in the plan.";
+export const ENDED_BLOCK_REASON = "A block that has ended can’t be changed.";
 
 type Upcoming = Extract<BlockStanding, { status: "upcoming" }>;
 type Current = Extract<BlockStanding, { status: "current" }>;
@@ -37,6 +38,10 @@ export function hasStarted(standing: BlockStanding | undefined): boolean {
 
 export function endedText(standing: Ended): string {
   return `ended ${longDayMonthText(standing.lastDay)}`;
+}
+
+export function endedReason(clientName: string, standing: Ended): string {
+  return `This block ended ${longDayMonthText(standing.lastDay)}. ${clientName} has trained it, so it can’t be changed.`;
 }
 
 /** A block held shorter than the weeks she has run reads "week 4", since "week 4 of 2" reads as a bug; its refusal sits beside it. */

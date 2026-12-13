@@ -76,6 +76,7 @@ export {
   type ProgramContent,
   type ProgramLanguage,
   type ProposedBlock,
+  type PublishedSpan,
   type PublishRefusal,
   type PublishSchedule,
   type PublishWarning,

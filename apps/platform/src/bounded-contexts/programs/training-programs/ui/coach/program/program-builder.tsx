@@ -63,6 +63,7 @@ import { openSessionIdOf } from "./block-workspace";
 import { ProgramOutline } from "./program-outline";
 import type { SaveState } from "./use-autosaved-draft";
 import {
+  hasEnded,
   useBuilderState,
   type BuilderState,
   type DraftView,
@@ -212,6 +213,8 @@ function ProgramBuilder({ view }: { view: DraftView }) {
       ? blocks.find((other) => other.id === selected.blockId)
       : undefined;
   const openSessionId = block && openSessionIdOf(block, openSessions[block.id]);
+  const editsBlock =
+    block !== undefined && !hasEnded(builder.standings, blocks.indexOf(block));
   const sessionOpening: SessionOpening = {
     openSessionId,
     onOpenSession: (sessionId) =>
@@ -311,7 +314,9 @@ function ProgramBuilder({ view }: { view: DraftView }) {
               menuTrigger: draftActionsButton,
             }}
             library={
-              block ? { open: panel.visible, onToggle: panel.toggle } : null
+              editsBlock
+                ? { open: panel.visible, onToggle: panel.toggle }
+                : null
             }
             onOverview={
               selected.kind === "plan"
@@ -368,7 +373,7 @@ function ProgramBuilder({ view }: { view: DraftView }) {
                 />
               </div>
             </main>
-            {block && panel.visible && (
+            {block && editsBlock && panel.visible && (
               <LibraryPanel
                 libraryEquipment={builder.libraryEquipment}
                 libraryExercises={builder.libraryExercises}
