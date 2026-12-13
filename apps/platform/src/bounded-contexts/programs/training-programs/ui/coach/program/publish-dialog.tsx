@@ -196,7 +196,7 @@ function PublishForm({
                 blocks={draft.blocks}
                 gender={draft.gender}
                 onOpen={openFinding}
-                place={{ firstName: draft.firstName, onRestore }}
+                placeRepair={{ firstName: draft.firstName, onRestore }}
                 refusals={refusals}
                 restoreLayout="content-from-sm"
                 warnings={warnings}

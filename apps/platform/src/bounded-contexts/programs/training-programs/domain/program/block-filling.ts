@@ -8,7 +8,7 @@ const UPCOMING_WINDOW_DAYS = 14;
 
 type UnfilledUpcomingBlock = { number: number; days: number };
 
-type DatedBlock = { weeks: number; filled: boolean };
+type BlockLengthAndFilling = { weeks: number; filled: boolean };
 
 export class BlockFilling {
   static filledSessionCount(block: Block): number {
@@ -29,7 +29,7 @@ export class BlockFilling {
   }
 
   static unfilledWithin14Days(
-    blocks: readonly DatedBlock[],
+    blocks: readonly BlockLengthAndFilling[],
     calendar: PlanCalendar,
     today: CalendarDay,
   ): UnfilledUpcomingBlock[] {

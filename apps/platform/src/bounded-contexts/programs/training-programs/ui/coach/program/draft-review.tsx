@@ -25,7 +25,7 @@ type DraftReviewProps = ListedFindings & {
   coachingEnded: boolean;
   blocks: readonly Block[];
   gender: ClientGender;
-  place: PlaceRepair;
+  placeRepair: PlaceRepair;
   onOpenFinding: (target: FindingTarget) => void;
 };
 
@@ -65,7 +65,7 @@ function draftCountOf({
 }
 
 function DraftReviewCount(props: DraftReviewProps) {
-  const { coachingEnded, onOpenFinding, place } = props;
+  const { coachingEnded, onOpenFinding, placeRepair } = props;
   const [open, setOpen] = useState(false);
   const headingId = useId();
   const heading = useRef<HTMLHeadingElement>(null);
@@ -82,7 +82,7 @@ function DraftReviewCount(props: DraftReviewProps) {
   // The list goes with the last thing it listed; focus then moves to the
   // place heading.
   function restore() {
-    flushSync(place.onRestore);
+    flushSync(placeRepair.onRestore);
     if (heading.current?.isConnected) heading.current.focus();
     else placeHeading.current?.focus();
   }
@@ -132,7 +132,7 @@ function DraftReviewCount(props: DraftReviewProps) {
           blocks={props.blocks}
           gender={props.gender}
           onOpen={openFinding}
-          place={{ ...place, onRestore: restore }}
+          placeRepair={{ ...placeRepair, onRestore: restore }}
           refusals={props.refusals}
           restoreLayout="full-width"
           refusalsHeading={coachingEnded ? "Problems in the draft" : undefined}

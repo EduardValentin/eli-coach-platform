@@ -385,7 +385,10 @@ export function EditorTopBar({
             coachingEnded={coachingEnded}
             gender={client.gender}
             onOpenFinding={review.onOpenFinding}
-            place={{ firstName: client.firstName, onRestore: review.onRestore }}
+            placeRepair={{
+              firstName: client.firstName,
+              onRestore: review.onRestore,
+            }}
             refusals={listedRefusals}
             warnings={review.warnings}
           />

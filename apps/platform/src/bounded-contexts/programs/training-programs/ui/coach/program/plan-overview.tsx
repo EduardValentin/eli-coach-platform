@@ -20,7 +20,7 @@ import { PlanBlockList, type BlocksUpdate } from "./plan-block-list";
 import { usePlaceHeading } from "./place-heading";
 import { PlanTimeline } from "./plan-timeline";
 import type { PlanStandings } from "./plan-standings";
-import { placeRefusalMessage } from "./place-refusals";
+import { blockIdOf, placeRefusalMessage } from "./place-refusals";
 
 type PlanOverviewProps = {
   content: ProgramContent;
@@ -87,9 +87,8 @@ function problemsByBlock(
     add(problem.blockId, PlanSequence.messageOf(problem));
   }
   for (const refusal of placeRefusals) {
-    if ("blockId" in refusal) {
-      add(refusal.blockId, placeRefusalMessage(refusal, blocks));
-    }
+    const blockId = blockIdOf(refusal);
+    if (blockId !== null) add(blockId, placeRefusalMessage(refusal, blocks));
   }
 
   return byBlock;

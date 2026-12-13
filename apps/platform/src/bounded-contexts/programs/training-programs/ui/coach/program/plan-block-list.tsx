@@ -40,7 +40,7 @@ import { DragPreview, InsertionLine } from "./dnd-parts";
 import { useEditorAnnouncer } from "./editor-announcer";
 import { usePlaceHeading } from "./place-heading";
 import type { BlockUnderWay, PlanStandings } from "./plan-standings";
-import { refusesLength } from "./place-refusals";
+import { refusesLength, typeDescribedBy } from "./place-refusals";
 import { useWeeksField, WeeksField, WeeksFieldNotes } from "./weeks-field";
 
 export type BlocksUpdate = (blocks: Block[]) => Block[];
@@ -144,7 +144,7 @@ type BlockRowProps = {
   onRemove: (trigger: HTMLElement) => void;
 };
 
-function PlanLine({
+function BlockStandingText({
   block,
   underWay,
 }: {
@@ -218,9 +218,11 @@ function BlockRow({
       ),
     ),
   );
-  const typeProblemId =
-    typeChoice.problem?.id ??
-    (problems && !lengthRefused ? problemId : undefined);
+  const typeProblemId = typeDescribedBy({
+    typeProblemId: typeChoice.problem?.id,
+    rowProblemsId: problems ? problemId : undefined,
+    lengthRefused,
+  });
   const removeButton = (
     <Button
       aria-label={`Remove block ${position}, ${typeLabel}`}
@@ -335,7 +337,7 @@ function BlockRow({
           >
             <span className="sr-only">{`Open block ${position}, ${typeLabel}: `}</span>
             {splitLabel(block)}
-            <PlanLine block={block} underWay={underWay} />
+            <BlockStandingText block={block} underWay={underWay} />
             <span className="sr-only">,</span>
           </span>
           <Badge

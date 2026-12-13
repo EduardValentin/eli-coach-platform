@@ -65,19 +65,16 @@ export function EditorSectionContent({
 
   const index = blocks.findIndex((block) => block.id === selected.blockId);
   const block = blocks[index];
-  const { standings, planUnderWay } = builder;
+  const { standings, datedPlan } = builder;
 
-  if (standings && planUnderWay && hasEnded(standings, index)) {
+  if (standings && datedPlan && hasEnded(standings, index)) {
     return (
       <EndedBlock
         blocks={blocks}
-        dated={planUnderWay}
-        header={{
-          onChange: builder.replaceBlock,
-          onRemove: () => builder.removeBlock(block.id),
-        }}
+        dated={datedPlan}
         index={index}
         key={block.id}
+        onRemove={() => builder.removeBlock(block.id)}
         reading={{
           content: draft.content,
           language: draft.language,

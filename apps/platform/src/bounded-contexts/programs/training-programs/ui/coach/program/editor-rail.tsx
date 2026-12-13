@@ -22,6 +22,7 @@ import {
   startsText,
 } from "./block-parts";
 import { isSameSection, OVERVIEW, type EditorSection } from "./editor-section";
+import { blockIdOf } from "./place-refusals";
 import { PlanStrip } from "./plan-timeline";
 import type { PlanStandings } from "./plan-standings";
 
@@ -59,7 +60,7 @@ function weekSpanText(blocks: readonly Block[], index: number): string {
     : `weeks ${startWeek}–${endWeek}`;
 }
 
-function dateDetails(
+function standingDetails(
   blocks: readonly Block[],
   index: number,
   standings: PlanStandings | undefined,
@@ -95,7 +96,7 @@ function detailsOf(
 ): Detail[] {
   const block = blocks[index];
   const empty = block.sessions.length - BlockFilling.filledSessionCount(block);
-  const dates = dateDetails(blocks, index, standings);
+  const dates = standingDetails(blocks, index, standings);
 
   return empty > 0
     ? [
@@ -109,8 +110,8 @@ function blocksWithProblems(
   blocks: readonly Block[],
   standings: PlanStandings | undefined,
 ): Set<string> {
-  const placeRefused = (standings?.placeRefusals ?? []).flatMap((refusal) =>
-    "blockId" in refusal ? [refusal.blockId] : [],
+  const placeRefused = (standings?.placeRefusals ?? []).flatMap(
+    (refusal) => blockIdOf(refusal) ?? [],
   );
 
   return new Set([

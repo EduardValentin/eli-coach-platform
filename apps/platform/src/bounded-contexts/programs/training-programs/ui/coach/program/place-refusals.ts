@@ -41,6 +41,10 @@ export function placeRefusalMessage(
   }
 }
 
+export function blockIdOf(refusal: PlaceRefusal): string | null {
+  return "blockId" in refusal ? refusal.blockId : null;
+}
+
 export function placeRefusalMessages(
   refusals: readonly PlaceRefusal[],
   blocks: readonly Block[],
@@ -54,4 +58,20 @@ export function refusesLength(refusals: readonly PlaceRefusal[]): boolean {
   return refusals.some(
     (refusal) => refusal.code === "block-shorter-than-weeks-run",
   );
+}
+
+type TypeDescription = {
+  typeProblemId: string | undefined;
+  rowProblemsId: string | undefined;
+  lengthRefused: boolean;
+};
+
+export function typeDescribedBy({
+  typeProblemId,
+  rowProblemsId,
+  lengthRefused,
+}: TypeDescription): string | undefined {
+  if (typeProblemId !== undefined) return typeProblemId;
+
+  return lengthRefused ? undefined : rowProblemsId;
 }

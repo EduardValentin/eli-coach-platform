@@ -33,7 +33,7 @@ type DraftFindingsProps = ListedFindings & {
   refusalsHeading?: string;
   blocks: readonly Block[];
   gender: ClientGender;
-  place: PlaceRepair;
+  placeRepair: PlaceRepair;
   restoreLayout: RestoreLayout;
   onOpen: (target: FindingTarget) => void;
 };
@@ -126,10 +126,10 @@ function WorthALook({
 }
 
 function RestoreAction({
-  place,
+  placeRepair,
   layout,
 }: {
-  place: PlaceRepair;
+  placeRepair: PlaceRepair;
   layout: RestoreLayout;
 }) {
   return (
@@ -137,7 +137,7 @@ function RestoreAction({
       <Button
         className={cn("w-full", { "sm:w-fit": layout === "content-from-sm" })}
         data-parity="restore-started-blocks"
-        onClick={place.onRestore}
+        onClick={placeRepair.onRestore}
         size="sm"
         type="button"
         variant="outline"
@@ -145,7 +145,7 @@ function RestoreAction({
         <RotateCcw aria-hidden="true" />
         Restore started blocks
       </Button>
-      <p className="text-xs text-text-secondary">{`Puts back what ${place.firstName} has already trained. Your other changes stay.`}</p>
+      <p className="text-xs text-text-secondary">{`Puts back what ${placeRepair.firstName} has already trained. Your other changes stay.`}</p>
     </div>
   );
 }
@@ -157,7 +157,7 @@ export function DraftFindings({
   refusalsHeading,
   blocks,
   gender,
-  place,
+  placeRepair,
   restoreLayout,
   onOpen,
 }: DraftFindingsProps) {
@@ -170,9 +170,11 @@ export function DraftFindings({
       {placeRefusals.length > 0 && (
         <PublishRefusalList
           blocks={blocks}
-          footer={<RestoreAction layout={restoreLayout} place={place} />}
+          footer={
+            <RestoreAction layout={restoreLayout} placeRepair={placeRepair} />
+          }
           gender={gender}
-          heading={`${place.firstName}’s place in the plan`}
+          heading={`${placeRepair.firstName}’s place in the plan`}
           hook="place-refusal"
           onOpenBlock={openBlock}
           refusals={placeRefusals}

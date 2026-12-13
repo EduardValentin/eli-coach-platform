@@ -130,17 +130,17 @@ function useReturnFocusUnlessChangedElsewhere(
 // A later draft is judged on the published plan's calendar; a draft of
 // version 1 starts its plan on the publish day.
 function publishScheduleOf(
-  planUnderWay: DatedPlan | null,
+  datedPlan: DatedPlan | null,
   today: CalendarDay,
 ): PublishSchedule {
-  return planUnderWay?.dating ?? { dayOne: today, today, checkInWeekday: null };
+  return datedPlan?.dating ?? { dayOne: today, today, checkInWeekday: null };
 }
 
 function useDraftFindings({
   draft,
   libraryExercises,
   standings,
-  planUnderWay,
+  datedPlan,
   now,
 }: BuilderState) {
   const { blocks } = draft.content.plan;
@@ -151,10 +151,7 @@ function useDraftFindings({
   );
 
   return useMemo(() => {
-    const schedule = publishScheduleOf(
-      planUnderWay,
-      calendarDayOf(now, timeZone),
-    );
+    const schedule = publishScheduleOf(datedPlan, calendarDayOf(now, timeZone));
 
     return {
       refusals: [
@@ -166,15 +163,7 @@ function useDraftFindings({
         exercisesById,
       }),
     };
-  }, [
-    blocks,
-    draft.level,
-    exercisesById,
-    standings,
-    planUnderWay,
-    now,
-    timeZone,
-  ]);
+  }, [blocks, draft.level, exercisesById, standings, datedPlan, now, timeZone]);
 }
 
 function ProgramBuilder({ view }: { view: DraftView }) {

@@ -1,6 +1,7 @@
 import {
   isCausedByDatabaseError,
   type DatabaseClient,
+  type DatabaseExecutor,
 } from "~/shared/database";
 import { executorOf, inSavepoint } from "~/shared/database/index.server";
 import {
@@ -168,19 +169,7 @@ export class PostgresProgramStoreRepository implements ProgramStorePort {
 
     try {
       await inSavepoint(this.executor, async (savepoint) => {
-        if (supersededNumbers.length > 0) {
-          await savepoint
-            .update(programVersionsTable)
-            .set({ status: "superseded" })
-            .where(
-              and(
-                eq(programVersionsTable.programId, id),
-                eq(programVersionsTable.status, "published"),
-                inArray(programVersionsTable.number, supersededNumbers),
-              ),
-            );
-        }
-
+        await this.supersedeVersions(savepoint, id, supersededNumbers);
         const publishedVersions = await savepoint
           .update(programVersionsTable)
           .set({
@@ -210,11 +199,7 @@ export class PostgresProgramStoreRepository implements ProgramStorePort {
 
       return "published";
     } catch (error) {
-      if (error instanceof TransactionRollbackError) {
-        return "changed-elsewhere";
-      }
-
-      throw error;
+      return this.changedElsewhereOrRethrow(error);
     }
   }
 
@@ -251,6 +236,25 @@ export class PostgresProgramStoreRepository implements ProgramStorePort {
     return "removed";
   }
 
+  private async supersedeVersions(
+    savepoint: DatabaseExecutor,
+    programId: string,
+    numbers: number[],
+  ): Promise<void> {
+    if (numbers.length === 0) return;
+
+    await savepoint
+      .update(programVersionsTable)
+      .set({ status: "superseded" })
+      .where(
+        and(
+          eq(programVersionsTable.programId, programId),
+          eq(programVersionsTable.status, "published"),
+          inArray(programVersionsTable.number, numbers),
+        ),
+      );
+  }
+
   private versionOf({
     programId: _programId,
     content,
@@ -275,6 +279,14 @@ export class PostgresProgramStoreRepository implements ProgramStorePort {
     }
 
     return "draft-exists";
+  }
+
+  private changedElsewhereOrRethrow(error: unknown): "changed-elsewhere" {
+    if (!(error instanceof TransactionRollbackError)) {
+      throw error;
+    }
+
+    return "changed-elsewhere";
   }
 
   private violatesUniqueness(

@@ -36,8 +36,9 @@ import {
   type WeekDay,
   type WeekTiming,
 } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/week-view";
-import { BlockHeader, type BlockHeaderProps } from "./block-header";
+import { EndedBlockHeader } from "./block-header";
 import { useEditorAnnouncer } from "./editor-announcer";
+import { blockIdOf } from "./place-refusals";
 import type { BlockUnderWay, DatedPlan } from "./plan-standings";
 import { useMeasuredHeight } from "./use-measured-height";
 
@@ -79,12 +80,7 @@ function publishedWeeksOf(
 ): PublishedWeeks | null {
   const moved = dated.plan
     .placeRefusalsOf(blocks)
-    .some(
-      (refusal) =>
-        (refusal.code === "started-block-out-of-place" ||
-          refusal.code === "ended-block-length-changed") &&
-        refusal.blockId === block.id,
-    );
+    .some((refusal) => blockIdOf(refusal) === block.id);
   const span = moved ? null : dated.plan.publishedSpanOf(block);
 
   return span && { calendar: dated.calendar, span };
@@ -300,7 +296,7 @@ type EndedBlockProps = {
   underWay: BlockUnderWay;
   dated: DatedPlan;
   reading: DraftReading;
-  header: Pick<BlockHeaderProps, "onChange" | "onRemove">;
+  onRemove: () => void;
 };
 
 /** An ended block opened in the builder: the header and its settings as a record, then the weeks she trained, which nothing here can change. */
@@ -310,7 +306,7 @@ export function EndedBlock({
   underWay,
   dated,
   reading,
-  header,
+  onRemove,
 }: EndedBlockProps) {
   const measured = useMeasuredHeight();
   const { content, language, level, libraryExercises } = reading;
@@ -333,15 +329,11 @@ export function EndedBlock({
         { "--block-header-height": `${measured.height}px` } as CSSProperties
       }
     >
-      <BlockHeader
+      <EndedBlockHeader
         blocks={blocks}
         index={index}
-        language={language}
-        level={level}
-        libraryExercises={libraryExercises}
         measureRef={measured.measureRef}
-        onChange={header.onChange}
-        onRemove={header.onRemove}
+        onRemove={onRemove}
         underWay={underWay}
       />
       <EndedWeek

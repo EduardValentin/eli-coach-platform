@@ -50,7 +50,7 @@ type TimelineWeek = {
   blockIndex: number;
   block: Block;
   dates: WeekDates | null;
-  now: boolean;
+  isThisWeek: boolean;
 };
 
 function undatedWeeks(blocks: readonly Block[]): TimelineWeek[][] {
@@ -66,7 +66,7 @@ function undatedWeeks(blocks: readonly Block[]): TimelineWeek[][] {
       blockIndex,
       block,
       dates: null,
-      now: false,
+      isThisWeek: false,
     }));
   });
 }
@@ -86,7 +86,7 @@ function datedWeeks(
       totalWeeks,
       block: blocks[week.blockIndex],
       dates: { firstDay, lastDay, formDay },
-      now: week.weekOfPlan === nowWeek,
+      isThisWeek: week.weekOfPlan === nowWeek,
     }));
 
   return blocks.map((_, blockIndex) =>
@@ -122,25 +122,25 @@ function weekCellName(week: TimelineWeek): string {
     ...(dates?.formDay
       ? [`check-in form ${weekdayDayMonthText(dates.formDay)}`]
       : []),
-    ...(week.now ? ["this week"] : []),
+    ...(week.isThisWeek ? ["this week"] : []),
     "open block",
   ].join(", ");
 }
 
 /** On a dated cell the week of today reads Now on its date line, since beside the number it would run under the check-in dot. */
 function WeekCorner({ week }: { week: TimelineWeek }) {
-  const { dates, now } = week;
+  const { dates, isThisWeek } = week;
 
   return (
     <>
       {dates?.formDay && (
         <CheckInDot
           className="absolute top-2 right-1.5"
-          ink={now ? "current" : "marker"}
+          ink={isThisWeek ? "current" : "marker"}
           parity="plan-week-check-in"
         />
       )}
-      {now ? (
+      {isThisWeek ? (
         <span
           aria-hidden="true"
           className="text-caption font-medium whitespace-nowrap"
@@ -178,7 +178,7 @@ function WeekCell({ week, tabStop, cellRef, onFocus, onOpen }: WeekCellProps) {
         BLOCK_SOFT[week.block.type],
         {
           "border-surface-inverted bg-surface-inverted text-text-inverted":
-            week.now,
+            week.isThisWeek,
         },
       )}
       data-parity="plan-week"
@@ -215,7 +215,9 @@ function CheckInKey({ standings }: { standings: PlanStandings }) {
   );
 }
 
-function currentBlockOf(standings: PlanStandings | undefined): number | null {
+function currentBlockIndexOf(
+  standings: PlanStandings | undefined,
+): number | null {
   const index =
     standings?.places.findIndex(
       ({ standing }) => standing.status === "current",
@@ -242,7 +244,7 @@ export function PlanTimeline({
       : undatedWeeks(blocks);
   const allWeeks = byBlock.flat();
   const totalWeeks = allWeeks.length;
-  const nowWeek = allWeeks.find((week) => week.now)?.weekOfPlan;
+  const nowWeek = allWeeks.find((week) => week.isThisWeek)?.weekOfPlan;
   const { ref, layout } = useTimelineLayout(totalWeeks);
   const toolbar = useWeekToolbar<HTMLButtonElement>(totalWeeks, nowWeek ?? 1);
 
@@ -262,7 +264,7 @@ export function PlanTimeline({
         <TimelineBlocks
           blocks={blocks}
           byBlock={byBlock}
-          currentBlock={currentBlockOf(standings)}
+          currentBlock={currentBlockIndexOf(standings)}
           layout={layout}
           renderWeek={(week) => (
             <WeekCell

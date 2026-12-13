@@ -27,6 +27,7 @@ import {
 } from "./editor-section";
 import { useEditorAnnouncer } from "./editor-announcer";
 import type { BlocksUpdate } from "./plan-block-list";
+import { blockIdOf } from "./place-refusals";
 import type { SettingsPatch } from "./program-settings";
 import { useAutosavedDraft, type BuilderDraft } from "./use-autosaved-draft";
 import type { DatedPlan, PlanDating, PlanStandings } from "./plan-standings";
@@ -48,7 +49,7 @@ function planDatingOf(
 
 // The publish request sends the same browser time zone, so the builder and
 // the server judge the same day.
-function usePlanUnderWay(view: DraftView, now: string): DatedPlan | null {
+function useDatedPlan(view: DraftView, now: string): DatedPlan | null {
   const timeZone = useCalendarDayTimeZone();
   const { publishedPlan } = view;
 
@@ -73,9 +74,7 @@ function refusalsNaming(
   refusals: readonly PlaceRefusal[],
   block: Block,
 ): PlaceRefusal[] {
-  return refusals.filter(
-    (refusal) => "blockId" in refusal && refusal.blockId === block.id,
-  );
+  return refusals.filter((refusal) => blockIdOf(refusal) === block.id);
 }
 
 // A block that is not upcoming is the first draft block of its origin, the
@@ -131,7 +130,7 @@ export function useBuilderState(view: DraftView) {
   const hydrated = useHydrated();
   const [now, replaceNow] = useState(view.now);
   const announce = useEditorAnnouncer();
-  const planUnderWay = usePlanUnderWay(view, now);
+  const datedPlan = useDatedPlan(view, now);
   const navigate = useNavigate();
   const programSuggestions = useMemo(
     () =>
@@ -142,7 +141,7 @@ export function useBuilderState(view: DraftView) {
     [view.libraryExercises],
   );
   const { blocks } = draft.content.plan;
-  const opening = defaultSection(planUnderWay?.plan ?? null, blocks);
+  const opening = defaultSection(datedPlan?.plan ?? null, blocks);
   // The server cannot see the address's hash, so hydration starts on the
   // section the builder opens on and follows the hash once hydrated.
   const selected =
@@ -150,14 +149,14 @@ export function useBuilderState(view: DraftView) {
   const { client } = view;
   const standings: PlanStandings | undefined = useMemo(
     () =>
-      planUnderWay
+      datedPlan
         ? {
-            ...standingsOf(planUnderWay.plan, blocks),
-            dating: planUnderWay.dating,
+            ...standingsOf(datedPlan.plan, blocks),
+            dating: datedPlan.dating,
             client,
           }
         : undefined,
-    [planUnderWay, blocks, client],
+    [datedPlan, blocks, client],
   );
 
   function select(section: EditorSection) {
@@ -202,8 +201,8 @@ export function useBuilderState(view: DraftView) {
   }
 
   function restoreStartedBlocks() {
-    if (!planUnderWay) return;
-    updateBlocks((current) => planUnderWay.plan.restored(current));
+    if (!datedPlan) return;
+    updateBlocks((current) => datedPlan.plan.restored(current));
     announce("Started blocks restored");
   }
 
@@ -224,7 +223,7 @@ export function useBuilderState(view: DraftView) {
     now,
     replaceNow,
     standings,
-    planUnderWay,
+    datedPlan,
     select,
     updateBlocks,
     changeSettings,

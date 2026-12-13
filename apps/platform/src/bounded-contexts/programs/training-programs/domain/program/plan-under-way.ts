@@ -44,6 +44,8 @@ type StartedBlock = {
   standing: StartedStanding;
 };
 
+type KeptBlock = { block: Block; index: number };
+
 export class PlanUnderWay {
   private constructor(
     private readonly published: StartedPlan,
@@ -67,10 +69,10 @@ export class PlanUnderWay {
 
   standingOf(draftBlocks: readonly Block[], index: number): BlockStanding {
     const block = draftBlocks[index];
-    if (PlanUnderWay.firstWithOrigin(draftBlocks, block.originId) === block) {
-      const started = this.startedOf(block);
-      if (started) return started.standing;
-    }
+    const firstOfOrigin =
+      PlanUnderWay.firstWithOrigin(draftBlocks, block.originId) === block;
+    const started = firstOfOrigin && this.startedOf(block);
+    if (started) return started.standing;
     const { firstDay, lastDay } = PlanUnderWay.calendarOf(
       draftBlocks,
       this.published.dayOne,
@@ -135,12 +137,13 @@ export class PlanUnderWay {
   }
 
   placeRefusalsOf(draftBlocks: readonly Block[]): PlaceRefusal[] {
-    const held = this.started.flatMap(
+    const startedInPublishedOrder = this.started.flatMap(
       ({ published }) =>
         PlanUnderWay.firstWithOrigin(draftBlocks, published.originId) ?? [],
     );
 
-    return this.started.flatMap(({ published, place, standing }) => {
+    return this.started.flatMap((started) => {
+      const { published, place } = started;
       const block = PlanUnderWay.firstWithOrigin(
         draftBlocks,
         published.originId,
@@ -155,42 +158,24 @@ export class PlanUnderWay {
           },
         ];
       }
-      const refusals: PlaceRefusal[] = [];
-      if (draftBlocks.indexOf(block) !== held.indexOf(block)) {
-        refusals.push({
-          code: "started-block-out-of-place",
-          blockId: block.id,
-          place,
-        });
-      }
-      if (standing.status === "ended" && block.weeks !== published.weeks) {
-        refusals.push({
-          code: "ended-block-length-changed",
-          blockId: block.id,
-          weeks: published.weeks,
-        });
-      }
-      if (standing.status === "current" && block.weeks < standing.weeksRun) {
-        refusals.push({
-          code: "block-shorter-than-weeks-run",
-          blockId: block.id,
-          weeksRun: standing.weeksRun,
-        });
-      }
 
-      return refusals;
+      return PlanUnderWay.refusalsOfKeptBlock(
+        { block, index: draftBlocks.indexOf(block) },
+        started,
+        startedInPublishedOrder.indexOf(block),
+      );
     });
   }
 
   restored(draftBlocks: readonly Block[]): Block[] {
-    const judged = new Set<Block>();
+    const matchedDraftBlocks = new Set<Block>();
     const startedBlocks = this.started.map(({ published, standing }) => {
       const block = PlanUnderWay.firstWithOrigin(
         draftBlocks,
         published.originId,
       );
       if (!block) return published;
-      judged.add(block);
+      matchedDraftBlocks.add(block);
       const keepsDraftLength =
         standing.status === "current" && block.weeks >= standing.weeksRun;
 
@@ -203,7 +188,7 @@ export class PlanUnderWay {
 
     return [
       ...startedBlocks,
-      ...draftBlocks.filter((block) => !judged.has(block)),
+      ...draftBlocks.filter((block) => !matchedDraftBlocks.has(block)),
     ];
   }
 
@@ -214,6 +199,37 @@ export class PlanUnderWay {
     );
 
     return this.started.find(({ published }) => published === counterpart);
+  }
+
+  private static refusalsOfKeptBlock(
+    { block, index }: KeptBlock,
+    { published, place, standing }: StartedBlock,
+    expectedIndex: number,
+  ): PlaceRefusal[] {
+    const refusals: PlaceRefusal[] = [];
+    if (index !== expectedIndex) {
+      refusals.push({
+        code: "started-block-out-of-place",
+        blockId: block.id,
+        place,
+      });
+    }
+    if (standing.status === "ended" && block.weeks !== published.weeks) {
+      refusals.push({
+        code: "ended-block-length-changed",
+        blockId: block.id,
+        weeks: published.weeks,
+      });
+    }
+    if (standing.status === "current" && block.weeks < standing.weeksRun) {
+      refusals.push({
+        code: "block-shorter-than-weeks-run",
+        blockId: block.id,
+        weeksRun: standing.weeksRun,
+      });
+    }
+
+    return refusals;
   }
 
   private static calendarOf(
