@@ -44,12 +44,11 @@ function withFirstBlock(content: ProgramContent, block: Block): ProgramContent {
   };
 }
 
-export function withFirstBlockFilled(
-  content: ProgramContent,
+function sessionEditingFor(
+  block: Block,
   library: readonly LibraryExercise[],
-): ProgramContent {
-  const block = firstBlockOf(content);
-  const editing = new SessionEditing({
+): SessionEditing {
+  return new SessionEditing({
     newId: randomUUID,
     blockType: block.type,
     libraryExercises: library,
@@ -57,16 +56,34 @@ export function withFirstBlockFilled(
       PREFILLED_PROGRAM_SETUP.equipment,
     ),
   });
+}
+
+function mainLiftNamed(
+  name: string,
+  library: readonly LibraryExercise[],
+): LibraryExercise {
+  const exercise = library.find((candidate) => candidate.name === name);
+
+  if (!exercise) {
+    throw new Error(`The library has no exercise named "${name}".`);
+  }
+
+  return exercise;
+}
+
+export function withFirstBlockFilled(
+  content: ProgramContent,
+  library: readonly LibraryExercise[],
+): ProgramContent {
+  const block = firstBlockOf(content);
+  const editing = sessionEditingFor(block, library);
   const sessions = FIRST_BLOCK_SESSIONS.reduce(
     (current, { name, mainLift }) => {
       const session = current.find((candidate) => candidate.name === name);
-      const exercise = library.find((candidate) => candidate.name === mainLift);
+      const exercise = mainLiftNamed(mainLift, library);
 
       if (!session) {
         throw new Error(`The draft has no session named "${name}".`);
-      }
-      if (!exercise) {
-        throw new Error(`The library has no exercise named "${mainLift}".`);
       }
 
       return current.map((candidate) =>
@@ -79,6 +96,50 @@ export function withFirstBlockFilled(
   );
 
   return withFirstBlock(content, { ...block, sessions });
+}
+
+function withEverySessionFilled(
+  block: Block,
+  library: readonly LibraryExercise[],
+): Block {
+  const editing = sessionEditingFor(block, library);
+  const sessions = block.sessions.map((session, index) => {
+    const { mainLift } =
+      FIRST_BLOCK_SESSIONS[index % FIRST_BLOCK_SESSIONS.length];
+
+    return editing.add(session, mainLiftNamed(mainLift, library), {
+      slot: MAIN_LIFT_SLOT,
+    });
+  });
+
+  return { ...block, sessions };
+}
+
+function withEveryCardioDayRested(block: Block): Block {
+  const editing = new BlockEditing({ newId: randomUUID });
+  const cardioDays = (
+    Object.keys(block.calendar) as (keyof Block["calendar"])[]
+  ).filter((day) => block.calendar[day].kind === "cardio");
+
+  return cardioDays.reduce(
+    (current, day) => editing.blockWithDay(current, day, { kind: "rest" }),
+    block,
+  );
+}
+
+/** Each block's sessions take the first block's main lifts by their place. */
+export function withEveryBlockFilled(
+  content: ProgramContent,
+  library: readonly LibraryExercise[],
+): ProgramContent {
+  return {
+    ...content,
+    plan: {
+      blocks: content.plan.blocks.map((block) =>
+        withEveryCardioDayRested(withEverySessionFilled(block, library)),
+      ),
+    },
+  };
 }
 
 export function withCardioDaysRested(content: ProgramContent): ProgramContent {
@@ -113,6 +174,11 @@ function libraryExerciseOf(
   } as LibraryExercise;
 }
 
+type DraftFill = (
+  content: ProgramContent,
+  library: readonly LibraryExercise[],
+) => ProgramContent;
+
 type SeedOptions = {
   requests: ProgramRequests;
   records: ProgramRecords;
@@ -129,10 +195,23 @@ export class ProgramSeed {
   }
 
   async publishedFor(clientId: string): Promise<PublishedSeed> {
-    const { requests, wallClock } = this.options;
-    const updatedAt = await this.savedDraftFrom(clientId, (content, library) =>
+    return this.publishedWith(clientId, (content, library) =>
       withCardioDaysRested(withFirstBlockFilled(content, library)),
     );
+  }
+
+  // As publishedFor, with every block written, so the plan can be read and
+  // started again from any of its blocks once the server clock moves on.
+  async everyBlockPublishedFor(clientId: string): Promise<PublishedSeed> {
+    return this.publishedWith(clientId, withEveryBlockFilled);
+  }
+
+  private async publishedWith(
+    clientId: string,
+    fill: DraftFill,
+  ): Promise<PublishedSeed> {
+    const { requests, wallClock } = this.options;
+    const updatedAt = await this.savedDraftFrom(clientId, fill);
     const publishingFrom = wallClock.read().getTime();
 
     await requests.publishAccepted(clientId, {
@@ -145,10 +224,7 @@ export class ProgramSeed {
 
   private async savedDraftFrom(
     clientId: string,
-    fill: (
-      content: ProgramContent,
-      library: readonly LibraryExercise[],
-    ) => ProgramContent,
+    fill: DraftFill,
   ): Promise<string> {
     const { requests, records } = this.options;
     const fields = [...SESSION_LIBRARY, ...WARM_UP_LIBRARY];

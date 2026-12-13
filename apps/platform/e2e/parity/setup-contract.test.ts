@@ -9,6 +9,7 @@ import { PUBLISH_HAND_OFF, SETUP_HAND_OFF } from "./store-hand-off";
 
 const SETUP_KEYS = ["prototype", "real", "params", "teardown"];
 const PRODUCTS = [{ title: "Plan", slug: "plan-run1" }];
+const SCRIPT_TIMEOUT_MS = 60_000;
 
 describe("the store seed's setup contract", () => {
   it("prints only keys the capture accepts and asks for a teardown", () => {
@@ -67,4 +68,28 @@ describe(".parity/parity-setup", () => {
     expect(result.stderr).toContain("use store or leave it unset");
     expect(result.stdout).toBe("");
   });
+
+  it(
+    "refuses a plan under way when the real app's clock file is not named",
+    () => {
+      // arrange
+      const script = resolve(repoRootDirectory, ".parity/parity-setup");
+      const env: NodeJS.ProcessEnv = {
+        ...process.env,
+        PARITY_PROGRAM: "under-way",
+      };
+      delete env.E2E_SERVER_CLOCK_FILE;
+
+      // act
+      const result = spawnSync(script, ["start"], { encoding: "utf8", env });
+
+      // assert
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain(
+        "PARITY_PROGRAM is set, so E2E_SERVER_CLOCK_FILE must name",
+      );
+      expect(result.stdout).toBe("");
+    },
+    SCRIPT_TIMEOUT_MS,
+  );
 });

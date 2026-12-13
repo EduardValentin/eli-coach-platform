@@ -11,6 +11,8 @@ export type PublishedPlanReading = {
   ends: string | RegExp;
 };
 
+export type ListedVersion = { version: number; status: string };
+
 export type ShownDay = {
   weekday: Weekday;
   session: string;
@@ -26,6 +28,10 @@ export class CoachProgramPage {
 
   private get versions(): Locator {
     return this.page.getByRole("region", { name: "Versions", exact: true });
+  }
+
+  private get newVersionButton(): Locator {
+    return this.page.getByRole("button", { name: "New version", exact: true });
   }
 
   private get nextWeekButton(): Locator {
@@ -280,6 +286,34 @@ export class CoachProgramPage {
     await expect(
       this.page.getByText(textMatching("Version 1 · published ", published)),
     ).toBeVisible();
+  }
+
+  // The button turns to "Starting…" once the request is under way.
+  async startNewVersion(): Promise<void> {
+    await clickUntil(this.newVersionButton, (within) =>
+      expect(this.newVersionButton).toHaveCount(0, within),
+    );
+  }
+
+  async expectNewVersionOffered(): Promise<void> {
+    await expect(this.newVersionButton).toBeVisible();
+  }
+
+  async expectCurrentVersion(version: number): Promise<void> {
+    await expect(
+      this.page.getByText(new RegExp(`^Version ${version} · published `)),
+    ).toBeVisible();
+  }
+
+  /** Newest first, as the list reads. */
+  async expectVersions(listed: readonly ListedVersion[]): Promise<void> {
+    const rows = this.versions.getByRole("listitem");
+
+    await expect(rows).toHaveCount(listed.length);
+    for (const [index, { version, status }] of listed.entries()) {
+      await expect(rows.nth(index)).toContainText(`Version ${version}`);
+      await expect(rows.nth(index)).toContainText(status);
+    }
   }
 
   async expectVersionListed(version: number): Promise<void> {

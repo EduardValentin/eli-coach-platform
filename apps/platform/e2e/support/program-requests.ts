@@ -6,6 +6,7 @@ import {
   programDraftSavePath,
   programPublicationPath,
   programSetupPath,
+  programVersionStartPath,
 } from "~/bounded-contexts/programs/training-programs/public/paths";
 import type { programSetupRequestSchema } from "~/bounded-contexts/programs/training-programs/public/program-setup";
 
@@ -83,6 +84,18 @@ export class ProgramRequests {
     }
 
     return (answer.body as { updatedAt: string }).updatedAt;
+  }
+
+  async startVersion(clientId: string): Promise<ApiAnswer> {
+    return answerOf(await this.request.post(programVersionStartPath(clientId)));
+  }
+
+  async startVersionAccepted(clientId: string): Promise<void> {
+    const answer = await this.startVersion(clientId);
+
+    if (answer.status !== SAVED) {
+      throw refusal("Starting the next version", answer);
+    }
   }
 
   async publish(
