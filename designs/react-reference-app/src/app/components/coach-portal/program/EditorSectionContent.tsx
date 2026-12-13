@@ -6,9 +6,11 @@ import { usePrograms } from '../../../context/ProgramContext';
 import { useTraining } from '../../../context/TrainingContext';
 import type { Block, Program, ProgramVersion } from '../../../domain/program';
 import type { ClientJourney } from '../../../domain/journey';
+import { blockStanding } from '../../../domain/programCalendar';
 import type { LibraryTarget } from '../../../domain/programEditing';
 import { Button } from '../../ui/button';
 import { BlockWorkspace } from './BlockWorkspace';
+import { EndedBlock } from './EndedBlock';
 import type { EditorSection } from './editorSection';
 import { PlanOverview } from './PlanOverview';
 import { ProgramSettings } from './ProgramSettings';
@@ -39,19 +41,39 @@ function OpenBlockWorkspace({ program, draft, editor, openBlock }: Pick<EditorSe
   const { journeys } = useClientJourneys();
   const { exercises } = useTraining();
   const { block } = openBlock;
+  const header = {
+    language: program.language,
+    otherPrograms: programs().filter(other => other.callId !== program.callId),
+    journeys,
+    deload: { level: program.level, library: exercises },
+    onChange: editor.replaceBlock,
+    onRemove: () => editor.removeBlock(block.id),
+  };
+  if (blockStanding(editor.plan, openBlock.index).status === 'ended') {
+    return (
+      <EndedBlock
+        plan={editor.plan}
+        index={openBlock.index}
+        clientName={editor.clientName}
+        program={program}
+        version={draft}
+        preferredWeekday={editor.ruleContext.preferredWeekday}
+        exercises={exercises}
+        header={header}
+      />
+    );
+  }
   return (
     <BlockWorkspace
       block={block}
       blockIndex={openBlock.index}
-      blocks={draft.content.plan.blocks}
-      publishedBlocks={editor.ruleContext.publishedBlocks}
+      plan={editor.plan}
+      clientName={editor.clientName}
       language={program.language}
       equipment={editor.equipment}
-      dayOne={editor.ruleContext.dayOne}
-      today={editor.today}
       level={program.level}
       library={exercises}
-      otherPrograms={programs().filter(other => other.callId !== program.callId)}
+      otherPrograms={header.otherPrograms}
       journeys={journeys}
       openSessionId={openBlock.openSessionId}
       onOpenSession={openBlock.onOpenSession}
@@ -82,10 +104,9 @@ function StructureOverview({ program, draft, editor, onAddBlock }: Pick<EditorSe
   return (
     <PlanOverview
       content={draft.content}
-      publishedBlocks={editor.ruleContext.publishedBlocks}
-      dayOne={editor.ruleContext.dayOne}
+      plan={editor.plan}
       preferredWeekday={editor.ruleContext.preferredWeekday}
-      today={editor.today}
+      place={{ clientName: editor.clientName, onRestore: editor.restoreStartedBlocks }}
       level={program.level}
       library={exercises}
       onChange={editor.updateBlocks}

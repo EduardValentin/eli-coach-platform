@@ -9392,5 +9392,231 @@
         "waitFor": "[data-parity=\"next-version-problem\"]"
       }
     ]
-  }
+  },
+  "builder-phone-drawer-later": [
+    {
+      "click": "role=button[name=\"Program sections\"]"
+    }
+  ],
+  "builder-weeks-refused": {
+    "prototype": [
+      {
+        "fill": [
+          "role=spinbutton[name=\"Weeks of block 2\"]",
+          "1"
+        ]
+      },
+      {
+        "press": "Tab"
+      }
+    ],
+    "real": [
+      {
+        "route": {
+          "url": "**/api/coach/clients/*/program/draft",
+          "status": 200,
+          "json": {
+            "status": "saved",
+            "updatedAt": "2026-01-01T00:00:00.000Z"
+          }
+        }
+      },
+      {
+        "fill": [
+          "role=spinbutton[name=\"Weeks of block 2\"]",
+          "1"
+        ]
+      },
+      {
+        "press": "Tab"
+      }
+    ]
+  },
+  "builder-deload-refused": {
+    "prototype": [
+      {
+        "click": "role=combobox[name=\"Type of block 2\"]"
+      },
+      {
+        "click": "role=option[name=\"Deload\"]"
+      }
+    ],
+    "real": [
+      {
+        "route": {
+          "url": "**/api/coach/clients/*/program/draft",
+          "status": 200,
+          "json": {
+            "status": "saved",
+            "updatedAt": "2026-01-01T00:00:00.000Z"
+          }
+        }
+      },
+      {
+        "click": "role=combobox[name=\"Type of block 2\"]"
+      },
+      {
+        "click": "role=option[name=\"Deload\"]"
+      }
+    ]
+  },
+  "builder-started-remove-reason": [
+    {
+      "hover": "role=button[name=\"Remove block 1, Foundation\"]"
+    }
+  ],
+  "builder-ended-block": [
+    {
+      "click": "[data-parity-root=\"PlanOverview\"] >> role=button[name=/^Open block 1, Foundation/]"
+    }
+  ],
+  "builder-ended-week-before-last": [
+    {
+      "use": "builder-ended-block"
+    },
+    {
+      "click": "[data-parity-root=\"EndedBlock\"] >> role=button[name=\"Previous week\"]"
+    }
+  ],
+  "builder-ended-cardio-day": [
+    {
+      "use": "builder-ended-block"
+    },
+    {
+      "click": "[data-parity-root=\"EndedBlock\"] >> role=tab[name=/Easy cardio/] >> nth=0"
+    }
+  ],
+  "builder-ended-block-actions": [
+    {
+      "use": "builder-ended-block"
+    },
+    {
+      "click": "role=button[name=\"Block actions\"]"
+    }
+  ],
+  "builder-weeks-refused-in-settings": {
+    "prototype": [
+      {
+        "click": "[data-parity-root=\"PlanOverview\"] >> role=button[name=/^Open block 2, Hypertrophy/]"
+      },
+      {
+        "fill": [
+          "[data-parity-root=\"BlockWorkspace\"] >> role=spinbutton[name=\"Weeks\"]",
+          "1"
+        ]
+      },
+      {
+        "press": "Tab"
+      }
+    ],
+    "real": [
+      {
+        "route": {
+          "url": "**/api/coach/clients/*/program/draft",
+          "status": 200,
+          "json": {
+            "status": "saved",
+            "updatedAt": "2026-01-01T00:00:00.000Z"
+          }
+        }
+      },
+      {
+        "click": "[data-parity-root=\"PlanOverview\"] >> role=button[name=/^Open block 2, Hypertrophy/]"
+      },
+      {
+        "fill": [
+          "[data-parity-root=\"BlockWorkspace\"] >> role=spinbutton[name=\"Weeks\"]",
+          "1"
+        ]
+      },
+      {
+        "press": "Tab"
+      }
+    ]
+  },
+  "builder-later-discard": [
+    {
+      "click": "role=button[name=\"Draft actions\"]"
+    },
+    {
+      "click": "role=menuitem[name=\"Discard draft\"]"
+    }
+  ],
+  "builder-place-restored": {
+    "prototype": [
+      {
+        "click": "[data-parity=\"place-alert\"] >> role=button[name=\"Restore started blocks\"]"
+      }
+    ],
+    "real": [
+      {
+        "route": {
+          "url": "**/api/coach/clients/*/program/draft",
+          "status": 200,
+          "json": {
+            "status": "saved",
+            "updatedAt": "2026-01-01T00:00:00.000Z"
+          }
+        }
+      },
+      {
+        "click": "[data-parity=\"place-alert\"] >> role=button[name=\"Restore started blocks\"]"
+      }
+    ]
+  },
+  "builder-place-review-open": [
+    {
+      "click": "[data-parity-root=\"EditorTopBar\"] >> role=button[name=/to fix before publishing/]"
+    },
+    {
+      "wait": 1000
+    }
+  ],
+  "builder-place-publish-dialog": [
+    {
+      "click": "[data-parity-root=\"EditorTopBar\"] >> role=button[name=\"Publish\"]"
+    },
+    {
+      "wait": 1000
+    }
+  ],
+  "builder-place-publish-dialog-restored": {
+    "prototype": [
+      {
+        "click": "[data-parity-root=\"EditorTopBar\"] >> role=button[name=\"Publish\"]"
+      },
+      {
+        "wait": 1000
+      },
+      {
+        "click": "role=dialog >> role=button[name=\"Restore started blocks\"]"
+      }
+    ],
+    "real": [
+      {
+        "route": {
+          "url": "**/api/coach/clients/*/program/draft",
+          "status": 200,
+          "json": {
+            "status": "saved",
+            "updatedAt": "2026-01-01T00:00:00.000Z"
+          }
+        }
+      },
+      {
+        "click": "[data-parity-root=\"EditorTopBar\"] >> role=button[name=\"Publish\"]"
+      },
+      {
+        "wait": 1000
+      },
+      {
+        "click": "role=dialog >> role=button[name=\"Restore started blocks\"]"
+      }
+    ]
+  },
+  "builder-added-block-opened": [
+    {
+      "click": "[data-parity-root=\"PlanOverview\"] >> role=button[name=/^Open block 4, Hypertrophy/]"
+    }
+  ]
 }

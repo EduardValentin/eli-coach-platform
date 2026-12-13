@@ -1,17 +1,19 @@
 import { useId, useState } from 'react';
 import type { Block } from '../../../domain/program';
 import type { BlockStanding } from '../../../domain/programCalendar';
-import { blockingMessage, type BlockingCode, type RuleFinding } from '../../../domain/programRules';
+import { counted } from '../../../utils/counted';
 import { describedBy } from '../../../utils/describedBy';
 import { CAPTION_CLASS } from '../../typography';
 import { InlineProblem } from '../../ui/inline-problem';
 import { Input } from '../../ui/input';
 import { cn } from '../../ui/utils';
 
+/** `refusedBy` names the element stating why the block's current length is refused, while one does. */
 type WeeksFieldInput = {
-  blocks: Block[];
+  blocks: readonly Block[];
   index: number;
   status: BlockStanding;
+  refusedBy?: string;
   onCommit: (weeks: number) => void;
 };
 
@@ -23,19 +25,25 @@ function weeksLocked(block: Block, status: BlockStanding): boolean {
   return block.type === 'deload' || status.status === 'ended';
 }
 
-function weeksRunRefusal(block: Block, status: BlockStanding, weeks: number): RuleFinding<BlockingCode> | undefined {
-  if (status.status !== 'current' || weeks >= status.weeksRun) return undefined;
-  return { code: 'block-shorter-than-weeks-run', blockId: block.id, detail: String(status.weeksRun) };
+function weeksRunRefusal(status: BlockStanding, weeks: number): string | null {
+  if (status.status !== 'current' || weeks >= status.weeksRun) return null;
+  return `This block has already run ${counted(status.weeksRun, 'week')}`;
 }
 
-export function useWeeksField({ blocks, index, status, onCommit }: WeeksFieldInput) {
+function landingHint(status: BlockStanding): string | null {
+  if (status.status !== 'upcoming' || status.landingWeek === null || status.landingWeek < 2) return null;
+  const passed = status.landingWeek - 1;
+  return `${counted(passed, 'week')} ${passed === 1 ? 'has' : 'have'} already passed. Add ${counted(passed, 'week')} to give her the whole block.`;
+}
+
+export function useWeeksField({ blocks, index, status, refusedBy, onCommit }: WeeksFieldInput) {
   const block = blocks[index];
   const [text, setText] = useState(String(block.weeks));
   const [problem, setProblem] = useState<string | null>(null);
   const [shownWeeks, setShownWeeks] = useState(block.weeks);
   const problemId = useId();
   const hintId = useId();
-  const hint = block.type === 'deload' ? DELOAD_WEEKS_HINT : null;
+  const hint = block.type === 'deload' ? DELOAD_WEEKS_HINT : landingHint(status);
   if (shownWeeks !== block.weeks) {
     setShownWeeks(block.weeks);
     setText(String(block.weeks));
@@ -48,10 +56,10 @@ export function useWeeksField({ blocks, index, status, onCommit }: WeeksFieldInp
       setText(raw);
       return;
     }
-    const refusal = weeksRunRefusal(block, status, weeks);
+    const refusal = weeksRunRefusal(status, weeks);
     if (refusal) {
       setText(String(block.weeks));
-      setProblem(blockingMessage(refusal));
+      setProblem(refusal);
       return;
     }
     setText(raw);
@@ -67,8 +75,8 @@ export function useWeeksField({ blocks, index, status, onCommit }: WeeksFieldInp
       min: 1,
       value: text,
       disabled: weeksLocked(block, status),
-      'aria-invalid': problem ? true : undefined,
-      'aria-describedby': describedBy([problem && problemId, hint && hintId]),
+      'aria-invalid': problem || refusedBy ? true : undefined,
+      'aria-describedby': describedBy([problem && problemId, refusedBy, hint && hintId]),
       onChange: (event: { target: { value: string } }) => change(event.target.value),
       onBlur: () => setText(String(block.weeks)),
     },

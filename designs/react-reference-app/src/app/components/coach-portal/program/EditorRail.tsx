@@ -4,7 +4,7 @@ import { cva } from 'class-variance-authority';
 import { AlertCircle, GanttChart, Plus } from 'lucide-react';
 import { BLOCK_TYPE_LABELS, filledSessionCount, type Block, type ProgramLanguage, type ProgramVersion } from '../../../domain/program';
 import { blockSpan, blockStanding, type PlanUnderWay } from '../../../domain/programCalendar';
-import { sequenceProblems } from '../../../domain/programRules';
+import { placeRefusals, sequenceProblems } from '../../../domain/programRules';
 import { blockTexts, programWideTexts, textProgress, type ProgramTextTarget } from '../../../domain/programTexts';
 import { counted } from '../../../utils/counted';
 import { formatJourneyDate } from '../../../utils/journeyLabels';
@@ -15,12 +15,13 @@ import { cn } from '../../ui/utils';
 import { EDITOR_MODE_LABELS, isSameSection, type EditorMode, type EditorSection } from './editorSection';
 import { BlockNumber } from '../../program-view/BlockNumber';
 import { PlanStrip } from '../../program-view/PlanTimeline';
-import { currentWeekText, endedText } from './blockParts';
+import { currentWeekText, endedText, landingText, landingWeekOf } from './blockParts';
 
 type EditorRailProps = {
   mode: EditorMode;
   version: ProgramVersion;
   publishedBlocks: readonly Block[] | null;
+  clientName: string;
   language: ProgramLanguage;
   dayOne: Date | null;
   today: Date;
@@ -48,25 +49,33 @@ function weekSpan(startWeek: number, endWeek: number): string {
   return startWeek === endWeek ? `week ${startWeek}` : `weeks ${startWeek}–${endWeek}`;
 }
 
-function dateDetail(plan: PlanUnderWay, index: number): Detail {
+function dateDetails(plan: PlanUnderWay, index: number, clientName: string): Detail[] {
   const blocks = plan.draftBlocks;
   const standing = blockStanding(plan, index);
-  if (standing.status === 'ended') return { text: endedText(standing), tone: 'muted' };
-  if (standing.status === 'current') return { text: currentWeekText(blocks[index], standing), tone: 'default' };
-  if (standing.status === 'upcoming') return { text: `starts ${formatJourneyDate(standing.firstDay)}`, tone: 'muted' };
+  if (standing.status === 'ended') return [{ text: endedText(standing), tone: 'muted' }];
+  if (standing.status === 'current') return [{ text: currentWeekText(blocks[index], standing), tone: 'default' }];
+  const landingWeek = landingWeekOf(standing);
+  if (standing.status === 'upcoming' && landingWeek !== null) {
+    return [
+      { text: `from ${formatJourneyDate(standing.firstDay)}`, tone: 'default' },
+      { text: landingText(clientName, landingWeek), tone: 'warning' },
+    ];
+  }
+  if (standing.status === 'upcoming') return [{ text: `starts ${formatJourneyDate(standing.firstDay)}`, tone: 'muted' }];
   const { startWeek, endWeek } = blockSpan(blocks, index);
-  return { text: weekSpan(startWeek, endWeek), tone: 'muted' };
+  return [{ text: weekSpan(startWeek, endWeek), tone: 'muted' }];
 }
 
-function structureDetails(plan: PlanUnderWay, index: number): Detail[] {
+function structureDetails(plan: PlanUnderWay, index: number, clientName: string): Detail[] {
   const block = plan.draftBlocks[index];
   const empty = block.sessions.length - filledSessionCount(block);
-  const dates = dateDetail(plan, index);
-  return empty > 0 ? [dates, { text: `${counted(empty, 'session')} empty`, tone: 'warning' }] : [dates];
+  const dates = dateDetails(plan, index, clientName);
+  return empty > 0 ? [...dates, { text: `${counted(empty, 'session')} empty`, tone: 'warning' }] : dates;
 }
 
-function blocksWithProblems(blocks: readonly Block[]): Set<string> {
-  return new Set(sequenceProblems(blocks).flatMap(problem => (problem.blockId ? [problem.blockId] : [])));
+function blocksWithProblems(plan: PlanUnderWay): Set<string> {
+  const problems = [...sequenceProblems(plan.draftBlocks), ...placeRefusals(plan)];
+  return new Set(problems.flatMap(problem => (problem.blockId ? [problem.blockId] : [])));
 }
 
 function textsDetail(version: ProgramVersion, targets: readonly ProgramTextTarget[], language: ProgramLanguage): Detail {
@@ -167,11 +176,12 @@ function ModeSwitch({ selected, locationOf, onSwitchMode }: Pick<EditorRailProps
 }
 
 export function EditorRail(props: EditorRailProps) {
-  const { mode, version, publishedBlocks, language, dayOne, today, selected, onSelect, onAddBlock } = props;
+  const { mode, version, publishedBlocks, clientName, language, dayOne, today, selected, onSelect, onAddBlock } = props;
   const { blocks } = version.content.plan;
+  const plan: PlanUnderWay = { draftBlocks: blocks, publishedBlocks, dayOne, today };
   const overviewCurrent = isSameSection(OVERVIEW, selected);
   const writing = mode === 'texts';
-  const flagged = writing ? new Set<string>() : blocksWithProblems(blocks);
+  const flagged = writing ? new Set<string>() : blocksWithProblems(plan);
 
   return (
     <div className="grid content-start gap-6 p-3" data-parity-root="EditorRail">
@@ -188,7 +198,7 @@ export function EditorRail(props: EditorRailProps) {
             <GanttChart aria-hidden="true" size={18} />
             Overview
           </span>
-          <PlanStrip blocks={blocks} dayOne={dayOne} today={today} />
+          <PlanStrip blocks={blocks} publishedBlocks={publishedBlocks} dayOne={dayOne} today={today} />
           {writing && <DetailLine detail={textsDetail(version, programWideTexts(version), language)} />}
         </button>
         <RailGroup title="Blocks">
@@ -199,7 +209,7 @@ export function EditorRail(props: EditorRailProps) {
                 key={block.id}
                 block={block}
                 index={index}
-                details={writing ? [textsDetail(version, blockTexts(block), language)] : structureDetails({ draftBlocks: blocks, publishedBlocks, dayOne, today }, index)}
+                details={writing ? [textsDetail(version, blockTexts(block), language)] : structureDetails(plan, index, clientName)}
                 problem={flagged.has(block.id)}
                 current={isSameSection(section, selected)}
                 onClick={() => onSelect(section)}

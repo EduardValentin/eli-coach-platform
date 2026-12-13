@@ -5,7 +5,8 @@ import type { Exercise } from '../../../context/TrainingContext';
 import type { Equipment } from '../../../domain/exercises';
 import type { ClientJourney } from '../../../domain/journey';
 import type { Block, LevelHint, Program, ProgramLanguage } from '../../../domain/program';
-import { blockStanding } from '../../../domain/programCalendar';
+import type { PlanUnderWay } from '../../../domain/programCalendar';
+import { placeRefusals } from '../../../domain/programRules';
 import { blockWithSession, type LibraryTarget } from '../../../domain/programEditing';
 import { blockWithCardio } from '../../../domain/weekEditing';
 import { listedSessions } from '../../../services/builderSessions';
@@ -20,11 +21,9 @@ import { WeekDays } from './WeekDays';
 type BlockWorkspaceProps = {
   block: Block;
   blockIndex: number;
-  blocks: Block[];
-  publishedBlocks: readonly Block[] | null;
+  plan: PlanUnderWay;
+  clientName: string;
   language: ProgramLanguage;
-  dayOne: Date | null;
-  today: Date;
   level: LevelHint;
   library: readonly Exercise[];
   equipment: readonly Equipment[];
@@ -39,7 +38,7 @@ type BlockWorkspaceProps = {
 };
 
 export function BlockWorkspace(props: BlockWorkspaceProps) {
-  const { block, blockIndex, blocks, publishedBlocks, language, dayOne, today, level, library, equipment, otherPrograms, journeys, openSessionId, onOpenSession, onChange, onRemove, onOpenLibrary, libraryTarget } = props;
+  const { block, blockIndex, plan, clientName, language, level, library, equipment, otherPrograms, journeys, openSessionId, onOpenSession, onChange, onRemove, onOpenLibrary, libraryTarget } = props;
   const header = useMeasuredHeight();
   const { builderSessions } = useAppState().appState;
   const reducedMotion = useReducedMotion() === true;
@@ -47,7 +46,7 @@ export function BlockWorkspace(props: BlockWorkspaceProps) {
   const [scrollTarget, setScrollTarget] = useState<string | null>(null);
   const planned = listedSessions(block, builderSessions);
   const context = { blockType: block.type, library, equipment };
-  const schedule = { blocks, blockIndex, dayOne, level };
+  const schedule = { blocks: plan.draftBlocks, blockIndex, dayOne: plan.dayOne, level };
 
   useEffect(() => {
     if (!scrollTarget) return;
@@ -71,9 +70,10 @@ export function BlockWorkspace(props: BlockWorkspaceProps) {
     <section data-parity-root="BlockWorkspace" className="grid grid-cols-[minmax(0,1fr)] gap-6" style={{ '--block-header-height': `${header.height}px` } as CSSProperties}>
       <BlockHeader
         key={block.id}
-        blocks={blocks}
+        plan={plan}
         index={blockIndex}
-        status={blockStanding({ draftBlocks: blocks, publishedBlocks, dayOne, today }, blockIndex)}
+        clientName={clientName}
+        refusals={placeRefusals(plan).filter(refusal => refusal.blockId === block.id)}
         language={language}
         deload={{ level, library }}
         otherPrograms={otherPrograms}

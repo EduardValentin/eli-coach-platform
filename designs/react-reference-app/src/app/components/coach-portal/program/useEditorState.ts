@@ -1,4 +1,5 @@
 import { isAfter, startOfDay } from 'date-fns';
+import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { useAppState } from '../../../context/AppContext';
@@ -6,15 +7,16 @@ import { usePrograms } from '../../../context/ProgramContext';
 import { useTraining } from '../../../context/TrainingContext';
 import type { ClientJourney } from '../../../domain/journey';
 import { draftOf, type Block, type BlockType, type Program, type ProgramVersion } from '../../../domain/program';
-import { currentPosition } from '../../../domain/programCalendar';
+import { currentPosition, type PlanUnderWay } from '../../../domain/programCalendar';
 import { libraryEquipmentFor, setupFromJourney, type ProgramSetup } from '../../../domain/programOnboarding';
-import { blockingProblems, ruleContextFor, warnings, type BlockingCode, type RuleFinding } from '../../../domain/programRules';
+import { blockingProblems, restoredBlocks, ruleContextFor, warnings, type BlockingCode, type RuleFinding } from '../../../domain/programRules';
 import { versionWithStandardText, versionWithText } from '../../../domain/programTexts';
 import { initialContent, newBlock } from '../../../domain/programSuggestions';
 import { inLibraryOrder } from '../../../domain/libraryOrder';
 import { discardThroughServer, publishThroughServer } from '../../../services/programWriteService';
 import { clientDetailPathForJourney } from '../../../utils/journeyLabels';
 import type { DocumentEditing } from '../../program-view/documentEditing';
+import { useEditorAnnouncer } from './editorAnnouncer';
 import { modeOfPath, modePath, sectionFromHash, sectionHash, type EditorMode, type EditorSection } from './editorSection';
 import type { BlocksUpdate } from './PlanBlockList';
 import { draftStateOf } from './unpublishableDraft';
@@ -45,9 +47,12 @@ export function useEditorState({ journey, program: stored, draft: storedDraft, p
   const { appState } = useAppState();
   const location = useLocation();
   const navigate = useNavigate();
-  const today = new Date();
+  const announce = useEditorAnnouncer();
+  const [answeredNow, setAnsweredNow] = useState<Date | null>(null);
+  const today = answeredNow ?? new Date();
   const ruleContext = ruleContextFor({ journey, program, draft, today, exercises });
   const { content } = draft;
+  const plan: PlanUnderWay = { draftBlocks: content.plan.blocks, publishedBlocks: ruleContext.publishedBlocks, dayOne: ruleContext.dayOne, today };
   const draftPath = `${programPath}/draft`;
   const mode = modeOfPath(location.pathname);
   const selected = sectionFromHash(location.hash, content.plan.blocks) ?? defaultSection(draft, ruleContext.dayOne, today);
@@ -99,6 +104,11 @@ export function useEditorState({ journey, program: stored, draft: storedDraft, p
     select({ kind: 'plan' });
   }
 
+  function restoreStartedBlocks() {
+    updateBlocks(blocks => restoredBlocks({ ...plan, draftBlocks: blocks }));
+    announce('Started blocks restored');
+  }
+
   function applySuggestion() {
     updateBlocks(() => initialContent(setup, inLibraryOrder(exercises)).plan.blocks);
   }
@@ -109,14 +119,19 @@ export function useEditorState({ journey, program: stored, draft: storedDraft, p
   };
 
   async function publish(): Promise<PublishResult> {
-    const request = { blocks: content.plan.blocks, today: new Date(), publish: () => publishDraft(program.callId, new Date()) };
+    const { publishedBlocks, dayOne } = ruleContext;
+    const published = publishedBlocks && dayOne ? { blocks: publishedBlocks, dayOne } : null;
+    const request = { blocks: content.plan.blocks, today: new Date(), published, publish: () => publishDraft(program.callId, new Date()) };
     const answer = await publishThroughServer(appState.programWrite, request).catch(() => null);
     if (!answer) return { kind: 'failed' };
     if (answer.kind === 'changed-elsewhere') {
       saving.markChangedElsewhere();
       return answer;
     }
-    if (answer.kind === 'refused') return answer;
+    if (answer.kind === 'refused') {
+      setAnsweredNow(answer.now);
+      return { kind: 'refused', refusals: answer.refusals };
+    }
     const outcome = answer.published;
     if (outcome.status === 'blocked') return { kind: 'refused', refusals: outcome.problems };
     if (outcome.status !== 'published') return { kind: 'failed' };
@@ -142,6 +157,8 @@ export function useEditorState({ journey, program: stored, draft: storedDraft, p
     saving,
     today,
     ruleContext,
+    plan,
+    clientName: journey.profile.identity.firstName,
     equipment,
     mode,
     selected,
@@ -158,6 +175,7 @@ export function useEditorState({ journey, program: stored, draft: storedDraft, p
     textEditing,
     addBlock,
     removeBlock,
+    restoreStartedBlocks,
     applySuggestion,
     publish,
     discard,

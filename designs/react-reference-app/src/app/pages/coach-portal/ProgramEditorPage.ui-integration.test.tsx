@@ -2,8 +2,11 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { addDays, format, getDay, startOfDay, subDays } from 'date-fns';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { act, type ReactNode } from 'react';
+import { useNavigate } from 'react-router';
 import { renderProgramEditor, stubEditorBrowserApis, stubPhoneViewport } from '../../../test/renderProgramEditor';
 import { useTraining } from '../../context/TrainingContext';
+import { DEMO_JOURNEY_CALL_ID } from '../../context/ClientJourneyContext';
+import { usePrograms } from '../../context/ProgramContext';
 
 beforeAll(stubEditorBrowserApis);
 
@@ -787,5 +790,214 @@ describe('ProgramEditorPage with an archived exercise', () => {
     // assert
     const substitutions = within(squatCard()).getByRole('group', { name: 'Substitutions' });
     expect(within(substitutions).getByRole('button', { name: /^Leg Press.*archived/ })).toBeInTheDocument();
+  });
+});
+
+describe('ProgramEditorPage on a later draft', () => {
+  const LATER = '&jstage=approved&pscope=new-version';
+  const UNDER_WAY = `${LATER}&jready=five-weeks-ago`;
+
+  function dayOneDaysAgo(days: number): Date {
+    return startOfDay(subDays(new Date(), days));
+  }
+
+  function longDate(day: Date): string {
+    return format(day, 'd MMMM');
+  }
+
+  function shortRange(start: Date, end: Date): string {
+    return start.getMonth() === end.getMonth() ? `${format(start, 'd')}–${format(end, 'd MMM')}` : `${format(start, 'd MMM')}–${format(end, 'd MMM')}`;
+  }
+
+  async function openOverview(search: string) {
+    const user = renderProgramEditor(search);
+    await user.click(within(rail()).getByRole('button', { name: /^Overview/ }));
+    return user;
+  }
+
+  async function choose(user: ReturnType<typeof renderProgramEditor>, combobox: HTMLElement, option: string) {
+    await user.click(combobox);
+    await user.click(screen.getByRole('option', { name: option }));
+  }
+
+  it('keeps the started blocks in place on the overview and leaves the upcoming one movable', async () => {
+    // arrange
+    const user = await openOverview(`${UNDER_WAY}&pseed=versions-and-draft`);
+    const foundationEnded = addDays(dayOneDaysAgo(35), 27);
+
+    // act
+    const [foundation, hypertrophy, deload] = blockRows();
+    const remove = within(foundation).getByRole('button', { name: 'Remove block 1, Foundation' });
+    within(deload).getByRole('button', { name: 'Reorder Deload block' }).focus();
+    await user.keyboard('{ArrowUp}');
+
+    // assert
+    expect(within(foundation).queryByRole('button', { name: /^Reorder/ })).not.toBeInTheDocument();
+    expect(within(foundation).queryByRole('combobox')).not.toBeInTheDocument();
+    expect(within(foundation).queryByRole('spinbutton')).not.toBeInTheDocument();
+    expect(within(foundation).getByText('Foundation')).toBeInTheDocument();
+    expect(within(foundation).getByText('4 weeks')).toBeInTheDocument();
+    expect(within(foundation).getByText(`· ended ${longDate(foundationEnded)}`)).toBeInTheDocument();
+    expect(remove).toHaveAttribute('aria-disabled', 'true');
+    await user.hover(remove);
+    expect(remove).toHaveAccessibleDescription('A block that has started stays in the plan.');
+    expect(within(hypertrophy).queryByRole('button', { name: /^Reorder/ })).not.toBeInTheDocument();
+    expect(within(hypertrophy).getByRole('combobox', { name: 'Type of block 2' })).toHaveTextContent('Hypertrophy');
+    expect(within(hypertrophy).getByRole('spinbutton', { name: 'Weeks of block 2' })).toHaveValue(6);
+    expect(within(hypertrophy).getByText('· week 2 of 6')).toBeInTheDocument();
+    expect(within(blockRows()[2]).getByRole('button', { name: 'Reorder Deload block' })).toBeInTheDocument();
+    expect(within(blockRows()[1]).getByRole('combobox', { name: 'Type of block 2' })).toHaveTextContent('Hypertrophy');
+  });
+
+  it('refuses fewer weeks than the current block has run, on the overview and in its settings', async () => {
+    // arrange
+    const user = await openOverview(`${UNDER_WAY}&pseed=versions-and-draft`);
+    const weeks = within(blockRows()[1]).getByRole('spinbutton', { name: 'Weeks of block 2' });
+
+    // act
+    await user.clear(weeks);
+    await user.type(weeks, '1');
+
+    // assert
+    expect(weeks).toHaveValue(6);
+    expect(weeks).toHaveAttribute('aria-invalid', 'true');
+    expect(weeks).toHaveAccessibleDescription('This block has already run 2 weeks');
+    await user.type(weeks, '{Backspace}7');
+    expect(screen.queryByText('This block has already run 2 weeks')).not.toBeInTheDocument();
+    expect(weeks).not.toHaveAttribute('aria-invalid');
+    await user.click(within(rail()).getByRole('button', { name: /^2 Hypertrophy/ }));
+    const settingsWeeks = screen.getByRole('spinbutton', { name: 'Weeks' });
+    await user.clear(settingsWeeks);
+    await user.type(settingsWeeks, '1');
+    expect(settingsWeeks).toHaveValue(7);
+    expect(settingsWeeks).toHaveAccessibleDescription('This block has already run 2 weeks');
+  });
+
+  it('refuses turning the block she is in into a Deload once a second week has started', async () => {
+    // arrange
+    const user = await openOverview(`${UNDER_WAY}&pseed=versions-and-draft`);
+    const type = within(blockRows()[1]).getByRole('combobox', { name: 'Type of block 2' });
+
+    // act
+    await choose(user, type, 'Deload');
+
+    // assert
+    expect(type).toHaveTextContent('Hypertrophy');
+    expect(type).toHaveAttribute('aria-invalid', 'true');
+    expect(type).toHaveAccessibleDescription('This block has already run 2 weeks. A Deload lasts one week.');
+  });
+
+  it('lets the block she is in become a Deload in its first week', async () => {
+    // arrange
+    const realNow = new Date();
+    const user = renderProgramEditor(`${UNDER_WAY}&pseed=versions-and-draft`);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(subDays(realNow, 7));
+    await user.click(within(rail()).getByRole('button', { name: /^Overview/ }));
+    expect(within(blockRows()[1]).getByText('· week 1 of 6')).toBeInTheDocument();
+
+    // act
+    await choose(user, within(blockRows()[1]).getByRole('combobox', { name: 'Type of block 2' }), 'Deload');
+
+    // assert
+    expect(within(blockRows()[1]).getByRole('combobox', { name: 'Type of block 2' })).toHaveTextContent('Deload');
+    expect(screen.queryByText(/A Deload lasts one week\./)).not.toBeInTheDocument();
+  });
+
+  it('names a missing started block and puts every started block back from the overview', async () => {
+    // arrange
+    const user = await openOverview(`${UNDER_WAY}&pseed=draft-off-place`);
+    const alert = within(screen.getByRole('main')).getByRole('alert');
+    expect(alert).toHaveTextContent('This draft would move Jane from where she is in the plan.Hypertrophy, block 2, has started and is missing.');
+    expect(within(blockRows()[0]).getByText('6 weeks')).toBeInTheDocument();
+    expect(within(blockRows()[0]).getByText('Foundation ended at 4 weeks. Its length cannot change.')).toBeInTheDocument();
+    expect(within(rail()).getByRole('button', { name: /^1 Foundation has a problem/ })).toBeInTheDocument();
+
+    // act
+    await user.click(within(alert).getByRole('button', { name: 'Restore started blocks' }));
+
+    // assert
+    expect(within(screen.getByRole('main')).queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Overview' })).toHaveFocus();
+    expect(await screen.findByText('Started blocks restored')).toBeInTheDocument();
+    const rows = blockRows();
+    expect(rows).toHaveLength(3);
+    expect(within(rows[0]).getByText('4 weeks')).toBeInTheDocument();
+    expect(within(rows[1]).getByRole('combobox', { name: 'Type of block 2' })).toHaveTextContent('Hypertrophy');
+    expect(within(rows[2]).getByRole('combobox', { name: 'Type of block 3' })).toHaveTextContent('Deload');
+    expect(screen.getByRole('button', { name: 'Publish' })).not.toHaveAttribute('aria-disabled');
+    expect(screen.queryByRole('button', { name: /to fix before publishing$/ })).not.toBeInTheDocument();
+  });
+
+  it('reads a current block held shorter than the weeks run as that week alone, refused until she raises it', async () => {
+    // arrange
+    const user = await openOverview(`${UNDER_WAY}&pseed=draft-short-block`);
+    const row = blockRows()[1];
+    const weeks = within(row).getByRole('spinbutton', { name: 'Weeks of block 2' });
+    expect(within(rail()).getByRole('button', { name: /^2 Hypertrophy has a problem week 2$/ })).toBeInTheDocument();
+    expect(within(row).getByText('· week 2')).toBeInTheDocument();
+    expect(weeks).toHaveAttribute('aria-invalid', 'true');
+    expect(weeks).toHaveAccessibleDescription('Hypertrophy has already run 2 weeks');
+
+    // act
+    await user.clear(weeks);
+    await user.type(weeks, '2');
+
+    // assert
+    expect(screen.queryByText('Hypertrophy has already run 2 weeks')).not.toBeInTheDocument();
+    expect(weeks).not.toHaveAttribute('aria-invalid');
+    expect(within(rail()).getByRole('button', { name: /^2 Hypertrophy week 2 of 2$/ })).toBeInTheDocument();
+  });
+
+  it('dates a block added after the plan ran out and says where she would start in it', async () => {
+    // arrange
+    const user = await openOverview(`${LATER}&jready=after-plan&pseed=draft-after-plan`);
+    const added = addDays(dayOneDaysAgo(96), 77);
+    const rows = blockRows();
+
+    // act
+    const weeks = within(rows[3]).getByRole('spinbutton', { name: 'Weeks of block 4' });
+    await user.clear(weeks);
+    await user.type(weeks, '6');
+
+    // assert
+    rows.slice(0, 3).forEach(row => expect(within(row).queryByRole('combobox')).not.toBeInTheDocument());
+    expect(within(rows[3]).getByRole('button', { name: 'Reorder Hypertrophy block' })).toBeInTheDocument();
+    expect(within(rows[3]).getByRole('combobox', { name: 'Type of block 4' })).toBeInTheDocument();
+    expect(weeks).toHaveValue(6);
+    expect(within(rows[3]).getByText(`· ${shortRange(added, addDays(added, 41))} ·`, { exact: false })).toBeInTheDocument();
+    expect(within(rows[3]).getByText('Jane would start in week 3')).toBeInTheDocument();
+    expect(weeks).toHaveAccessibleDescription('2 weeks have already passed. Add 2 weeks to give her the whole block.');
+    expect(within(rail()).getByRole('button', { name: new RegExp(`^4 Hypertrophy from ${longDate(added)} Jane would start in week 3`) })).toBeInTheDocument();
+    await user.click(within(rows[3]).getByRole('button', { name: 'Remove block 4, Hypertrophy' }));
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: /^Remove/ }));
+    expect(blockRows()).toHaveLength(3);
+  });
+
+  it('opens a draft whose blocks are out of place without changing it', async () => {
+    // arrange
+    let latest: string | null = null;
+    function DraftProbe(): ReactNode {
+      const navigate = useNavigate();
+      const draft = usePrograms().programFor(DEMO_JOURNEY_CALL_ID)?.versions.find(version => version.state === 'draft');
+      latest = draft ? JSON.stringify(draft.content) : null;
+      return (
+        <button type="button" onClick={() => navigate(`/coach/clients/c1/program/draft${window.location.search}`)}>
+          Open the builder
+        </button>
+      );
+    }
+    const user = renderProgramEditor(`${UNDER_WAY}&pseed=draft-off-place`, { path: '/coach/clients/c1/program', beside: <DraftProbe /> });
+    await screen.findByText('Program page');
+    const seeded = latest;
+
+    // act
+    await user.click(screen.getByRole('button', { name: 'Open the builder' }));
+    await user.click(within(rail()).getByRole('button', { name: /^1 Foundation/ }));
+    await user.click(within(rail()).getByRole('button', { name: /^Overview/ }));
+
+    // assert
+    expect(seeded).not.toBeNull();
+    expect(latest).toBe(seeded);
   });
 });

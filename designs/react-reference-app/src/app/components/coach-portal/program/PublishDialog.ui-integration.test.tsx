@@ -550,3 +550,82 @@ describe('PublishDialog at the scope of publishing version 1', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Publish' })).toHaveFocus());
   });
 });
+
+describe('PublishDialog on a later draft', () => {
+  const LATER = '&jstage=approved&pscope=new-version&jready=five-weeks-ago';
+  const PLACE = 'Jane’s place in the plan';
+
+  function main(): HTMLElement {
+    return screen.getByRole('main', { hidden: true });
+  }
+
+  function blockRows(): HTMLElement[] {
+    return within(within(main()).getByRole('list', { name: 'Blocks' })).getAllByRole('listitem');
+  }
+
+  it('lists where the draft would move her first in the review and restores it from there', async () => {
+    // arrange
+    const user = renderProgramEditor(`${LATER}&pseed=draft-off-place`);
+    await user.click(screen.getByRole('button', { name: /to fix before publishing$/ }));
+    const review = screen.getByRole('dialog', { name: 'Review the draft' });
+    const sections = within(review).getAllByRole('heading', { level: 3 });
+    expect(sections[0]).toHaveTextContent(PLACE);
+    const place = within(review).getByRole('list', { name: PLACE });
+    expect(within(place).getByText('Hypertrophy has started and is missing from this draft').closest('button')).toBeNull();
+    expect(within(place).getByRole('button', { name: 'Foundation ended at 4 weeks. Its length cannot change.' })).toBeInTheDocument();
+    expect(within(review).getByText('Puts back what Jane has already trained. Your other changes stay.')).toBeInTheDocument();
+
+    // act
+    await user.click(within(review).getByRole('button', { name: 'Restore started blocks' }));
+
+    // assert
+    expect(within(review).queryByRole('list', { name: PLACE })).not.toBeInTheDocument();
+    expect(within(review).getByRole('heading', { level: 2, name: 'Review the draft' })).toHaveFocus();
+    expect(await screen.findByText('Started blocks restored')).toBeInTheDocument();
+  });
+
+  it('restores the started blocks from the publish dialog and makes Publish available', async () => {
+    // arrange
+    const user = renderProgramEditor(`${LATER}&pseed=draft-off-place`);
+    await user.click(screen.getByRole('button', { name: 'Publish' }));
+    const sheet = publishDialog(2);
+    expect(within(sheet).getAllByRole('heading', { level: 3 })[0]).toHaveTextContent(PLACE);
+    expect(within(sheet).getByRole('button', { name: 'Publish' })).toBeDisabled();
+
+    // act
+    await user.click(within(sheet).getByRole('button', { name: 'Restore started blocks' }));
+
+    // assert
+    expect(within(sheet).queryByRole('list', { name: PLACE })).not.toBeInTheDocument();
+    expect(within(sheet).getByRole('button', { name: 'Keep editing' })).toHaveFocus();
+    expect(within(sheet).getByRole('button', { name: 'Saving…' })).toBeInTheDocument();
+    await waitFor(() => expect(within(sheet).getByRole('button', { name: /^Publish( anyway)?$/ })).toBeEnabled(), SAVE_WAIT);
+  });
+
+  it('shows the server’s place refusal and reads the builder on the day it answered', async () => {
+    // arrange
+    const user = renderProgramEditor(`${LATER}&pseed=versions-and-draft&pwrite=refuses-publish`);
+    await user.click(within(rail()).getByRole('button', { name: /^Overview/ }));
+    await user.click(within(blockRows()[2]).getByRole('button', { name: 'Remove block 3, Deload' }));
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: /^Remove/ }));
+    await user.click(screen.getByRole('button', { name: 'Publish' }));
+
+    const publish = await within(publishDialog(3)).findByRole('button', { name: /^Publish( anyway)?$/ }, SAVE_WAIT);
+    await waitFor(() => expect(publish).toBeEnabled(), SAVE_WAIT);
+
+    // act
+    await user.click(publish);
+
+    // assert
+    const sheet = publishDialog(3);
+    const alert = await within(sheet).findByRole('alert');
+    expect(alert).toHaveTextContent('Version 3 wasn’t published. Your draft is unchanged.');
+    const place = within(sheet).getByRole('list', { name: PLACE });
+    expect(alert.compareDocumentPosition(place) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(place).getByText('Deload has started and is missing from this draft')).toBeInTheDocument();
+    const hiddenRail = screen.getByRole('navigation', { name: 'Program sections', hidden: true });
+    expect(within(hiddenRail).getByRole('button', { name: /^2 Hypertrophy ended /, hidden: true })).toBeInTheDocument();
+    const rows = within(within(main()).getByRole('list', { name: 'Blocks', hidden: true })).getAllByRole('listitem', { hidden: true });
+    expect(within(rows[1]).queryByRole('combobox', { hidden: true })).not.toBeInTheDocument();
+  });
+});

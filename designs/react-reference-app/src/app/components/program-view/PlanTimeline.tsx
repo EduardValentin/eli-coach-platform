@@ -40,7 +40,9 @@ type CurrentWeekMark = 'marked' | 'unmarked';
 type InteractiveWeekAction = Extract<TimelineWeekAction, { kind: 'select' | 'link' | 'open-block' }>;
 type StaticWeekAction = Extract<TimelineWeekAction, { kind: 'anchor' | 'none' }>;
 
+/** `publishedBlocks` is the published plan a draft's blocks take their standing from; a published plan is its own. */
 type PlanTimelineProps = PlanSchedule & {
+  publishedBlocks?: readonly Block[] | null;
   preferredWeekday: Weekday;
   weekAction: TimelineWeekAction;
   shownWeek?: number;
@@ -413,13 +415,13 @@ type InteractiveTimelineProps = PlanTimelineProps & {
   timelineRef: RefObject<HTMLDivElement>;
 };
 
-function InteractiveTimeline({ blocks, dayOne, today, preferredWeekday, shownWeek, weekAction, byBlock, layout, timelineRef }: InteractiveTimelineProps) {
+function InteractiveTimeline({ blocks, publishedBlocks = blocks, dayOne, today, preferredWeekday, shownWeek, weekAction, byBlock, layout, timelineRef }: InteractiveTimelineProps) {
   const opensBlocks = weekAction.kind === 'open-block';
   const look: CellLook = opensBlocks ? DATED_LOOK : { face: layout, date: 'check-in' };
   const totalWeeks = planWeeks(blocks);
   const position = currentPosition(blocks, dayOne, today);
   const nowWeek = position.status === 'in-plan' ? position.weekOfPlan : null;
-  const currentBlock = blocks.findIndex((_, index) => blockStanding({ draftBlocks: blocks, publishedBlocks: blocks, dayOne, today }, index).status === 'current');
+  const currentBlock = blocks.findIndex((_, index) => blockStanding({ draftBlocks: blocks, publishedBlocks, dayOne, today }, index).status === 'current');
   const [peekWeek, setPeekWeek] = useState<number | null>(null);
   const [tabWeek, setTabWeek] = useState(shownWeek ?? nowWeek ?? 1);
   const cells = useRef(new Map<number, HTMLElement>());
@@ -492,10 +494,10 @@ function InteractiveTimeline({ blocks, dayOne, today, preferredWeekday, shownWee
   );
 }
 
-type PlanStripProps = { blocks: readonly Block[]; dayOne: Date | null; today?: Date };
+type PlanStripProps = { blocks: readonly Block[]; publishedBlocks?: readonly Block[] | null; dayOne: Date | null; today?: Date };
 
-export function PlanStrip({ blocks, dayOne, today }: PlanStripProps) {
-  const plan = today ? { draftBlocks: blocks, publishedBlocks: blocks, dayOne, today } : null;
+export function PlanStrip({ blocks, publishedBlocks = blocks, dayOne, today }: PlanStripProps) {
+  const plan = today ? { draftBlocks: blocks, publishedBlocks, dayOne, today } : null;
   return (
     <span aria-hidden="true" data-parity="plan-strip" className="flex h-1.5 gap-0.5">
       {blocks.map((block, index) => (

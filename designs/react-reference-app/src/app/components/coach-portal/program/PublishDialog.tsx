@@ -4,7 +4,7 @@ import type { BlockingCode, RuleFinding, WarningCode } from '../../../domain/pro
 import { ResponsiveSheetDialog, SheetDialogActions, SheetDialogBody, SheetDialogFooter, SheetDialogHeader } from '../../ResponsiveSheetDialog';
 import { Alert, AlertAction } from '../../ui/alert';
 import { Button } from '../../ui/button';
-import { ProgramFindings, type FindingTarget } from './ProgramFindings';
+import { ProgramFindings, type FindingTarget, type PlaceRepair } from './ProgramFindings';
 import type { DraftSaving } from './useAutosavedDraft';
 import type { PublishResult } from './useEditorState';
 
@@ -17,6 +17,7 @@ type PublishDialogProps = {
   saving: DraftSaving;
   onPublish: () => Promise<PublishResult>;
   onOpenFinding: (target: FindingTarget) => void;
+  place: PlaceRepair;
   returnFocusTo: RefObject<HTMLElement | null>;
 };
 
@@ -66,7 +67,7 @@ function pendingLabel(attempt: Attempt, saving: DraftSaving): string | null {
   return attempt.kind === 'publishing' ? 'Publishing…' : null;
 }
 
-function PublishForm({ onOpenChange, version, problems, warnings, saving, onPublish, onOpenFinding, attempt, onAttempt, keepEditing }: PublishFormProps) {
+function PublishForm({ onOpenChange, version, problems, warnings, saving, onPublish, onOpenFinding, place, attempt, onAttempt, keepEditing }: PublishFormProps) {
   const refusals = refusalsOf(attempt, problems);
   const refusing = refusals.length > 0;
   const notSaved = saving.failing;
@@ -89,6 +90,12 @@ function PublishForm({ onOpenChange, version, problems, warnings, saving, onPubl
     onOpenFinding(target);
   }
 
+  function restore() {
+    place.onRestore();
+    onAttempt(NO_ATTEMPT);
+    keepEditing.current?.focus();
+  }
+
   return (
     <form noValidate onSubmit={event => void submit(event)} className="flex min-h-0 flex-1 flex-col">
       {hasBody && (
@@ -97,7 +104,7 @@ function PublishForm({ onOpenChange, version, problems, warnings, saving, onPubl
             {attempt.kind === 'failed' && <Alert data-parity="publish-failed">{NOT_PUBLISHED_MESSAGE}</Alert>}
             {attempt.kind === 'refused' && <Alert data-parity="publish-refused">{`Version ${version.number} wasn’t published. Your draft is unchanged.`}</Alert>}
             {notSaved && <NotSavedAlert saving={saving} keepEditing={keepEditing} />}
-            {hasFindings && <ProgramFindings problems={refusals} warnings={warnings} onOpen={openFinding} />}
+            {hasFindings && <ProgramFindings problems={refusals} warnings={warnings} place={{ ...place, onRestore: restore }} restoreLayout="content-from-sm" onOpen={openFinding} />}
           </div>
         </SheetDialogBody>
       )}

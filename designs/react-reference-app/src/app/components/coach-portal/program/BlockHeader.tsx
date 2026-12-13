@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useRef, useState, type Ref } from 'react';
-import { ChevronDown, Copy, RotateCcw, Trash2 } from 'lucide-react';
+import { useCallback, useEffect, useId, useRef, useState, type Ref } from 'react';
+import { ChevronDown, Copy, Lock, RotateCcw, Trash2 } from 'lucide-react';
 import type { ClientJourney } from '../../../domain/journey';
 import { BLOCK_TYPE_LABELS, type Block, type BlockType, type Program, type ProgramLanguage, type Session, type SplitShape, type TrainingDays } from '../../../domain/program';
-import { hasStarted, type BlockStanding } from '../../../domain/programCalendar';
+import { blockStanding, hasStarted, type BlockStanding, type PlanUnderWay } from '../../../domain/programCalendar';
+import { blockingMessage, type BlockingCode, type RuleFinding } from '../../../domain/programRules';
 import type { DeloadSource } from '../../../domain/programDefaults';
 import { blockWithSessionsFrom, blockWithType } from '../../../domain/programEditing';
 import { blockWithSplit, describeLoss, relayoutBlock } from '../../../domain/weekEditing';
@@ -10,20 +11,23 @@ import { formatJourneyDate } from '../../../utils/journeyLabels';
 import { RowActionsMenu } from '../../RowActionsMenu';
 import { WIDGET_TITLE_CLASS } from '../../typography';
 import { Button } from '../../ui/button';
+import { InlineProblem } from '../../ui/inline-problem';
 import { useIsDesktop } from '../../ui/use-desktop';
 import { cn } from '../../ui/utils';
-import { blockProgress, BlockTypeSelect, STARTED_BLOCK_REASON } from './blockParts';
+import { blockProgress, BlockTypeSelect, ENDED_BLOCK_REASON, endedReason, landingText, landingWeekOf, longSpanText, STARTED_BLOCK_REASON, useBlockTypeChoice } from './blockParts';
 import { BlockNumber } from '../../program-view/BlockNumber';
-import { BlockSettings } from './BlockSettings';
+import { BlockSettings, PlainBlockSettings } from './BlockSettings';
 import { CopyBlockDialog } from './CopyBlockDialog';
 import { removeBlockRequest, useDestructiveConfirm } from './DestructiveConfirm';
 import { usePlaceHeading } from './placeHeading';
 import { useWeeksField } from './weeksField';
 
-type BlockHeaderProps = {
-  blocks: Block[];
+/** `refusals` are the keep-her-place refusals that name this block. */
+export type BlockHeaderProps = {
+  plan: PlanUnderWay;
   index: number;
-  status: BlockStanding;
+  clientName: string;
+  refusals: readonly RuleFinding<BlockingCode>[];
   language: ProgramLanguage;
   otherPrograms: Program[];
   journeys: Record<string, ClientJourney>;
@@ -77,10 +81,12 @@ function useCollapsingSettings() {
   return { headerRef: scroll.ref, collapsible, collapsed: collapsible && !settingsOpen, toggleButton, toggle };
 }
 
-function statusLine(block: Block, status: BlockStanding): string | null {
+function statusLine(block: Block, status: BlockStanding, clientName: string): string | null {
   const progress = blockProgress(block, status);
   if (progress) return progress.charAt(0).toUpperCase() + progress.slice(1);
-  return status.status === 'upcoming' ? `Starts ${formatJourneyDate(status.firstDay)}` : null;
+  if (status.status !== 'upcoming') return null;
+  const landingWeek = landingWeekOf(status);
+  return landingWeek === null ? `Starts ${formatJourneyDate(status.firstDay)}` : `${longSpanText(status)} · ${landingText(clientName, landingWeek)}`;
 }
 
 type SettingsToggleProps = { expanded: boolean; buttonRef: Ref<HTMLButtonElement>; onToggle: () => void };
@@ -93,10 +99,10 @@ function SettingsToggle({ expanded, buttonRef, onToggle }: SettingsToggleProps) 
   );
 }
 
-type BarProps = { block: Block; index: number; status: BlockStanding };
+type BarProps = { block: Block; index: number; status: BlockStanding; clientName: string };
 
-function CollapsedBlockBar({ block, index, status, toggle }: BarProps & { toggle: SettingsToggleProps }) {
-  const line = statusLine(block, status);
+function CollapsedBlockBar({ block, index, status, clientName, toggle }: BarProps & { toggle: SettingsToggleProps }) {
+  const line = statusLine(block, status, clientName);
   return (
     <div className="flex items-center gap-3 py-2 pr-2 pl-4" data-parity="block-collapsed-bar">
       <BlockNumber block={block} index={index} size="md" />
@@ -111,12 +117,20 @@ function CollapsedBlockBar({ block, index, status, toggle }: BarProps & { toggle
 
 type BlockActions = { onCopy: () => void; onReset: () => void; onRemove: () => void };
 
-function BlockTitleBar({ block, index, status, toggle, actions, onChangeType }: BarProps & { toggle: SettingsToggleProps | null; actions: BlockActions; onChangeType: (type: BlockType) => void }) {
-  const line = statusLine(block, status);
+type TypeControl = { problemId: string | undefined; onChange: (type: BlockType) => void };
+
+function BlockTitleBar({ block, index, status, clientName, toggle, actions, type }: BarProps & { toggle: SettingsToggleProps | null; actions: BlockActions; type: TypeControl }) {
+  const line = statusLine(block, status, clientName);
+  const ended = status.status === 'ended';
+  const endedReasonOf = ended ? ENDED_BLOCK_REASON : undefined;
   return (
     <div className="flex min-w-0 items-center gap-3 border-b border-border-subtle py-2.5 pr-2 pl-4" data-parity="block-title-bar">
       <BlockNumber block={block} index={index} size="md" />
-      <BlockTypeSelect value={block.type} label="Block type" appearance="title" onChange={onChangeType} />
+      {ended ? (
+        <p className="px-2 text-lg font-semibold text-text-primary">{BLOCK_TYPE_LABELS[block.type]}</p>
+      ) : (
+        <BlockTypeSelect value={block.type} label="Block type" appearance="title" problemId={type.problemId} onChange={type.onChange} />
+      )}
       {line && <p className="truncate text-sm text-text-secondary">{line}</p>}
       <div className="ml-auto flex items-center gap-1">
         {toggle && <SettingsToggle {...toggle} />}
@@ -125,8 +139,8 @@ function BlockTitleBar({ block, index, status, toggle, actions, onChangeType }: 
           size="xs"
           parityRoot="BlockActionsMenu"
           actions={[
-            { name: 'copy', label: 'Copy from another client…', icon: Copy, onSelect: actions.onCopy },
-            { name: 'reset', label: 'Reset to split', icon: RotateCcw, onSelect: actions.onReset },
+            { name: 'copy', label: 'Copy from another client…', icon: Copy, disabledReason: endedReasonOf, onSelect: actions.onCopy },
+            { name: 'reset', label: 'Reset to split', icon: RotateCcw, disabledReason: endedReasonOf, onSelect: actions.onReset },
             {
               name: 'remove',
               label: 'Remove block',
@@ -142,12 +156,43 @@ function BlockTitleBar({ block, index, status, toggle, actions, onChangeType }: 
   );
 }
 
-export function BlockHeader({ blocks, index, status, language, otherPrograms, journeys, deload, onChange, onRemove, measureRef }: BlockHeaderProps) {
+type StripProps = { ids: { reason: string; problems: string }; status: BlockStanding; clientName: string; problems: readonly string[] };
+
+/** Under the title: why an ended block is a record, then any refusal of the block, each the reason in its own tone. */
+function HeaderStrips({ ids, status, clientName, problems }: StripProps) {
+  return (
+    <>
+      {status.status === 'ended' && (
+        <p id={ids.reason} data-parity="block-ended-reason" className="flex items-start gap-2 border-b border-border-subtle bg-surface-quiet px-4 py-2.5 text-sm text-text-secondary">
+          <Lock aria-hidden="true" size={16} className="mt-0.5 shrink-0" />
+          {endedReason(clientName, status)}
+        </p>
+      )}
+      {problems.length > 0 && (
+        <div id={ids.problems} data-parity="block-refusals" className="grid gap-1 border-b border-border-subtle px-4 py-2.5">
+          {problems.map(problem => (
+            <InlineProblem key={problem}>{problem}</InlineProblem>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
+export function BlockHeader({ plan, index, clientName, refusals, language, otherPrograms, journeys, deload, onChange, onRemove, measureRef }: BlockHeaderProps) {
+  const blocks = plan.draftBlocks;
   const block = blocks[index];
+  const status = blockStanding(plan, index);
+  const ended = status.status === 'ended';
   const [copying, setCopying] = useState(false);
   const confirm = useDestructiveConfirm();
   const placeHeading = usePlaceHeading();
-  const weeks = useWeeksField({ blocks, index, status, onCommit: value => onChange({ ...block, weeks: value }) });
+  const stripId = useId();
+  const refusalsId = useId();
+  const lengthRefused = refusals.some(refusal => refusal.code === 'block-shorter-than-weeks-run');
+  const weeks = useWeeksField({ blocks, index, status, refusedBy: lengthRefused ? refusalsId : undefined, onCommit: value => onChange({ ...block, weeks: value }) });
+  const typeChoice = useBlockTypeChoice(plan, index, type => onChange(blockWithType(block, type, { ...deload, previous: blocks[index - 1] })));
+  const problems = [...(typeChoice.problem ? [typeChoice.problem.text] : []), ...refusals.map(blockingMessage)];
   const settings = useCollapsingSettings();
 
   function rebuild(title: string, next: Block, lines: string[], returnFocus?: HTMLElement | null) {
@@ -185,13 +230,28 @@ export function BlockHeader({ blocks, index, status, language, otherPrograms, jo
       data-parity="block-header"
       className={cn('z-10 rounded-card border border-border bg-card shadow-card lg:sticky lg:-top-6', { 'lg:rounded-t-none lg:border-t-0': settings.collapsed })}
     >
-      <h2 className="sr-only">{BLOCK_TYPE_LABELS[block.type]}</h2>
+      <h2 className="sr-only" aria-describedby={ended ? stripId : undefined}>
+        {BLOCK_TYPE_LABELS[block.type]}
+      </h2>
       {settings.collapsed ? (
-        <CollapsedBlockBar block={block} index={index} status={status} toggle={{ ...toggleControl, expanded: false }} />
+        <CollapsedBlockBar block={block} index={index} status={status} clientName={clientName} toggle={{ ...toggleControl, expanded: false }} />
       ) : (
         <>
-          <BlockTitleBar block={block} index={index} status={status} toggle={settings.collapsible ? { ...toggleControl, expanded: true } : null} actions={actions} onChangeType={type => onChange(blockWithType(block, type, { ...deload, previous: blocks[index - 1] }))} />
-          <BlockSettings block={block} weeks={weeks} onChange={onChange} onChangeShape={changeShape} onChangeTrainingDays={changeTrainingDays} />
+          <BlockTitleBar
+            block={block}
+            index={index}
+            status={status}
+            clientName={clientName}
+            toggle={settings.collapsible ? { ...toggleControl, expanded: true } : null}
+            actions={actions}
+            type={{ problemId: problems.length > 0 && !lengthRefused ? refusalsId : undefined, onChange: typeChoice.choose }}
+          />
+          <HeaderStrips ids={{ reason: stripId, problems: refusalsId }} status={status} clientName={clientName} problems={problems} />
+          {ended ? (
+            <PlainBlockSettings block={block} />
+          ) : (
+            <BlockSettings block={block} weeks={weeks} onChange={onChange} onChangeShape={changeShape} onChangeTrainingDays={changeTrainingDays} />
+          )}
         </>
       )}
       <CopyBlockDialog open={copying} onOpenChange={setCopying} programs={otherPrograms} journeys={journeys} onCopy={copySessions} />

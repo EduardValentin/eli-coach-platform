@@ -33,6 +33,7 @@ import {
   startedStandingOf,
   type PlanUnderWay,
 } from './programCalendar';
+import { counted } from '../utils/counted';
 import { hasHardRounds, isLightCardio } from './programCardio';
 import { isOverTarget, longestWeekMinutes, type TimingContext } from './sessionTiming';
 
@@ -61,7 +62,7 @@ export type WarningCode =
   | 'superset-same-muscle'
   | 'session-over-target';
 
-export type RuleFinding<Code> = { code: Code; blockId?: string; sessionId?: string; detail?: string };
+export type RuleFinding<Code> = { code: Code; blockId?: string; sessionId?: string; block?: string; detail?: string };
 
 export type RuleContext = {
   publishDay: Date;
@@ -111,10 +112,10 @@ const BLOCKING_MESSAGES: Record<BlockingCode, string> = {
   'no-blocks': 'The plan has no blocks',
   'start-date-not-reached': 'Publishing opens on {detail}',
   'details-pending': 'Answer or close the details request first',
-  'started-block-missing': 'Block {detail} has started and is missing from this draft',
-  'started-block-out-of-place': 'This block has started, so it stays block {detail}',
-  'ended-block-length-changed': 'This block ended at {detail} weeks. Its length cannot change.',
-  'block-shorter-than-weeks-run': 'This block has already run {detail} {weeks}',
+  'started-block-missing': '{block} has started and is missing from this draft',
+  'started-block-out-of-place': '{block} has started, so it stays block {detail}',
+  'ended-block-length-changed': '{block} ended at {detail}. Its length cannot change.',
+  'block-shorter-than-weeks-run': '{block} has already run {detail}',
 };
 
 const BLOCKING_SECOND_LINES: Partial<Record<BlockingCode, string>> = {
@@ -133,12 +134,28 @@ const WARNING_MESSAGES: Record<WarningCode, string> = {
   'session-over-target': '{detail} runs over the target',
 };
 
-function interpolate(template: string, detail: string | undefined): string {
-  return template.replace('{detail}', detail ?? '').replace('{weeks}', detail === '1' ? 'week' : 'weeks');
+function interpolate(template: string, { block, detail }: RuleFinding<string>): string {
+  return template.replace('{block}', block ?? '').replace('{detail}', detail ?? '');
+}
+
+const PLACE_REFUSAL_CODES: readonly BlockingCode[] = [
+  'started-block-missing',
+  'started-block-out-of-place',
+  'ended-block-length-changed',
+  'block-shorter-than-weeks-run',
+];
+
+export function isPlaceRefusal(finding: RuleFinding<BlockingCode>): boolean {
+  return PLACE_REFUSAL_CODES.includes(finding.code);
 }
 
 export function blockingMessage(finding: RuleFinding<BlockingCode>): string {
-  return interpolate(BLOCKING_MESSAGES[finding.code], finding.detail);
+  return interpolate(BLOCKING_MESSAGES[finding.code], finding);
+}
+
+/** A missing block has no row to carry its refusal, so the place alert names it in a line of its own. */
+export function missingBlockLine(finding: RuleFinding<BlockingCode>): string {
+  return `${finding.block}, block ${finding.detail}, has started and is missing.`;
 }
 
 export function blockingSecondLine(finding: RuleFinding<BlockingCode>): string | null {
@@ -146,7 +163,7 @@ export function blockingSecondLine(finding: RuleFinding<BlockingCode>): string |
 }
 
 export function warningMessage(finding: RuleFinding<WarningCode>): string {
-  return interpolate(WARNING_MESSAGES[finding.code], finding.detail);
+  return interpolate(WARNING_MESSAGES[finding.code], finding);
 }
 
 export function ruleContextFor({ journey, program, draft, today, exercises }: RuleInput): RuleContext {
@@ -237,16 +254,18 @@ export function placeRefusals(plan: PlanUnderWay): RuleFinding<BlockingCode>[] {
   const held = started.flatMap(({ block }) => firstWithOrigin(draftBlocks, block.originId) ?? []);
   return started.flatMap(({ block: published, place, standing }) => {
     const block = firstWithOrigin(draftBlocks, published.originId);
-    if (!block) return [{ code: 'started-block-missing' as const, blockId: published.id, detail: String(place) }];
+    const named = { block: BLOCK_TYPE_LABELS[(block ?? published).type] };
+    if (!block) return [{ code: 'started-block-missing' as const, blockId: published.id, ...named, detail: String(place) }];
     const findings: RuleFinding<BlockingCode>[] = [];
+    const at = { blockId: block.id, ...named };
     if (draftBlocks.indexOf(block) !== held.indexOf(block)) {
-      findings.push({ code: 'started-block-out-of-place', blockId: block.id, detail: String(place) });
+      findings.push({ code: 'started-block-out-of-place', ...at, detail: String(place) });
     }
     if (standing.status === 'ended' && block.weeks !== published.weeks) {
-      findings.push({ code: 'ended-block-length-changed', blockId: block.id, detail: String(published.weeks) });
+      findings.push({ code: 'ended-block-length-changed', ...at, detail: counted(published.weeks, 'week') });
     }
     if (standing.status === 'current' && block.weeks < standing.weeksRun) {
-      findings.push({ code: 'block-shorter-than-weeks-run', blockId: block.id, detail: String(standing.weeksRun) });
+      findings.push({ code: 'block-shorter-than-weeks-run', ...at, detail: counted(standing.weeksRun, 'week') });
     }
     return findings;
   });

@@ -9,6 +9,7 @@ import {
   blockingProblems,
   blockingSecondLine,
   isFilled,
+  missingBlockLine,
   placeRefusals,
   refusesDeload,
   restoredBlocks,
@@ -382,7 +383,9 @@ describe('a plan under way', () => {
       const found = placeRefusals(underWay([foundation, deload], onFourJanuary));
 
       // assert
-      expect(found).toEqual([{ code: 'started-block-missing', blockId: 'b2', detail: '2' }]);
+      expect(found).toEqual([{ code: 'started-block-missing', blockId: 'b2', block: 'Hypertrophy', detail: '2' }]);
+      expect(found.map(blockingMessage)).toEqual(['Hypertrophy has started and is missing from this draft']);
+      expect(missingBlockLine(found[0])).toBe('Hypertrophy, block 2, has started and is missing.');
     });
 
     it('refuses a draft that holds the started Hypertrophy after Deload', () => {
@@ -390,7 +393,8 @@ describe('a plan under way', () => {
       const found = placeRefusals(underWay([foundation, deload, hypertrophy], onFourJanuary));
 
       // assert
-      expect(found).toEqual([{ code: 'started-block-out-of-place', blockId: 'b2', detail: '2' }]);
+      expect(found).toEqual([{ code: 'started-block-out-of-place', blockId: 'b2', block: 'Hypertrophy', detail: '2' }]);
+      expect(found.map(blockingMessage)).toEqual(['Hypertrophy has started, so it stays block 2']);
     });
 
     it('refuses an ended Foundation held at 6 weeks, giving its published length', () => {
@@ -398,7 +402,8 @@ describe('a plan under way', () => {
       const found = placeRefusals(underWay([{ ...foundation, weeks: 6 }, hypertrophy, deload], onFourJanuary));
 
       // assert
-      expect(found).toEqual([{ code: 'ended-block-length-changed', blockId: 'b1', detail: '4' }]);
+      expect(found).toEqual([{ code: 'ended-block-length-changed', blockId: 'b1', block: 'Foundation', detail: '4 weeks' }]);
+      expect(found.map(blockingMessage)).toEqual(['Foundation ended at 4 weeks. Its length cannot change.']);
     });
 
     it('refuses Hypertrophy held at 2 weeks on 22 January, giving the weeks run', () => {
@@ -406,7 +411,8 @@ describe('a plan under way', () => {
       const found = placeRefusals(underWay([foundation, { ...hypertrophy, weeks: 2 }, deload], onTwentySecondJanuary));
 
       // assert
-      expect(found).toEqual([{ code: 'block-shorter-than-weeks-run', blockId: 'b2', detail: '4' }]);
+      expect(found).toEqual([{ code: 'block-shorter-than-weeks-run', blockId: 'b2', block: 'Hypertrophy', detail: '4 weeks' }]);
+      expect(found.map(blockingMessage)).toEqual(['Hypertrophy has already run 4 weeks']);
     });
 
     it('refuses nothing in a draft that keeps her place, or without a published version', () => {
@@ -442,15 +448,7 @@ describe('a plan under way', () => {
 
       // assert
       expect(weeksFloor(underWay(beginnerPlan, inWeekThree), hypertrophy)).toBe(3);
-      expect(blockingMessage(refusal)).toBe('This block has already run 3 weeks');
-    });
-
-    it('says one week in the singular', () => {
-      // act
-      const message = blockingMessage({ code: 'block-shorter-than-weeks-run', blockId: 'b2', detail: '1' });
-
-      // assert
-      expect(message).toBe('This block has already run 1 week');
+      expect(blockingMessage(refusal)).toBe('Hypertrophy has already run 3 weeks');
     });
 
     it('has no floor for a block that has not started or has ended', () => {

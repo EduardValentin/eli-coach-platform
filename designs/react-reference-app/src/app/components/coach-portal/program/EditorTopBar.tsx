@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { flushSync } from 'react-dom';
 import { Link } from 'react-router';
 import { AlertCircle, AlertTriangle, ArrowLeft, ChevronRight, Eye, Library, Send, Trash2, UserRound } from 'lucide-react';
 import { useAppState } from '../../../context/AppContext';
@@ -18,7 +19,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '../../ui/popover';
 import { useIsDesktop, useMediaQuery } from '../../ui/use-desktop';
 import { cn } from '../../ui/utils';
 import { ClientProfilePopover, ClientProfileTrigger } from './ClientProfilePopover';
-import { ProgramFindings, type FindingTarget } from './ProgramFindings';
+import { ProgramFindings, type FindingTarget, type PlaceRepair } from './ProgramFindings';
 import { coachingEndedDraftReason, type DraftState } from './unpublishableDraft';
 import { useFocusKeptWhenChangedElsewhere, type DraftSaving, type SaveState } from './useAutosavedDraft';
 import type { DiscardResult } from './useEditorState';
@@ -41,6 +42,7 @@ type EditorTopBarProps = {
   draftState: DraftState;
   problems: readonly RuleFinding<BlockingCode>[];
   warnings: readonly RuleFinding<WarningCode>[];
+  place: PlaceRepair;
   saving: DraftSaving;
 };
 
@@ -143,7 +145,7 @@ function Place({ placeTitle, placeHeading, onOverview }: PlaceProps) {
   );
 }
 
-type ChecksButtonProps = Pick<EditorTopBarProps, 'problems' | 'warnings' | 'onOpenFinding' | 'findingFocusReturn' | 'draftState'>;
+type ChecksButtonProps = Pick<EditorTopBarProps, 'problems' | 'warnings' | 'onOpenFinding' | 'findingFocusReturn' | 'draftState' | 'place' | 'placeHeading'>;
 
 function problemsBeforePublishingLabel(count: number): string {
   return `${counted(count, 'problem')} to fix before publishing`;
@@ -168,11 +170,18 @@ const DRAFT_STATE_NOTE: Record<DraftState, string | null> = {
   'coaching-ended': 'coaching ended',
 };
 
-function ChecksButton({ problems, warnings, onOpenFinding, findingFocusReturn, draftState }: ChecksButtonProps) {
+function ChecksButton({ problems, warnings, onOpenFinding, findingFocusReturn, draftState, place, placeHeading }: ChecksButtonProps) {
   const [open, setOpen] = useState(false);
   const headingId = useId();
+  const heading = useRef<HTMLHeadingElement>(null);
   const blocked = problems.length > 0;
   const label = blocked ? PROBLEMS_LABEL[draftState](problems.length) : `${counted(warnings.length, 'thing')} worth a look`;
+  function restore() {
+    flushSync(place.onRestore);
+    if (heading.current?.isConnected) heading.current.focus();
+    else placeHeading.current?.focus();
+  }
+
   function focusPlaceAfterChoice(event: Event) {
     const place = findingFocusReturn.current;
     if (!place?.isConnected) return;
@@ -196,13 +205,15 @@ function ChecksButton({ problems, warnings, onOpenFinding, findingFocusReturn, d
         onCloseAutoFocus={focusPlaceAfterChoice}
         className="grid w-80 max-w-[calc(100vw-2rem)] gap-4 rounded-card"
       >
-        <h2 id={headingId} className={WIDGET_TITLE_CLASS}>
+        <h2 ref={heading} id={headingId} tabIndex={-1} className={cn(WIDGET_TITLE_CLASS, 'outline-none')}>
           Review the draft
         </h2>
         <ProgramFindings
           problemsHeading={PROBLEMS_HEADING[draftState]}
           problems={problems}
           warnings={warnings}
+          place={{ ...place, onRestore: restore }}
+          restoreLayout="full-width"
           onOpen={target => {
             setOpen(false);
             onOpenFinding(target);
@@ -291,6 +302,7 @@ export function EditorTopBar({
   draftState,
   problems,
   warnings,
+  place,
   saving,
 }: EditorTopBarProps) {
   const [confirmingDiscard, setConfirmingDiscard] = useState(false);
@@ -350,7 +362,7 @@ export function EditorTopBar({
         >
           <div className="ml-auto flex min-w-0 shrink-0 items-center justify-end gap-4 sm:flex-wrap">
             {(problems.length > 0 || warnings.length > 0) && (
-              <ChecksButton problems={problems} warnings={warnings} onOpenFinding={onOpenFinding} findingFocusReturn={findingFocusReturn} draftState={draftState} />
+              <ChecksButton problems={problems} warnings={warnings} onOpenFinding={onOpenFinding} findingFocusReturn={findingFocusReturn} draftState={draftState} place={place} placeHeading={placeHeading} />
             )}
             {showsToolbarIcons && <ClientProfileTrigger />}
             {showsToolbarIcons && library && (

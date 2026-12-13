@@ -9,6 +9,7 @@ import { Input } from '../../ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../ui/select';
 import { Switch } from '../../ui/switch';
 import { cn } from '../../ui/utils';
+import { counted } from '../../../utils/counted';
 import { OptionSelect, type Option } from './OptionSelect';
 import { WeeksField, WeeksFieldNotes, type WeeksFieldState } from './weeksField';
 
@@ -151,6 +152,33 @@ const SETTINGS_LAYOUT_CLASS = cn(
   // 61.25rem: the seven fields' widest content, 55.25rem as measured in the browser, plus six 1rem gaps.
   '@min-[61.25rem]:grid-flow-col @min-[61.25rem]:grid-cols-none @min-[61.25rem]:auto-cols-max @min-[61.25rem]:gap-x-4',
 );
+
+function PlainSetting({ label, name, value }: { label: string; name: string; value: string }) {
+  return (
+    <div className="grid content-start gap-1.5" data-parity={`setting-${name}`}>
+      <dt className={LABEL_CLASS}>{label}</dt>
+      <dd className="flex min-h-(--size-control-md) items-center text-sm text-text-primary tabular-nums">{value}</dd>
+    </div>
+  );
+}
+
+/** An ended block's settings as a record: each label over its plain value, in the live editor's grid so nothing shifts between blocks. */
+export function PlainBlockSettings({ block }: { block: Block }) {
+  const splitName = SPLIT_TEMPLATES[block.split.shape].label;
+  return (
+    <div className="@container px-4 py-3" data-parity="block-settings">
+      <dl className={SETTINGS_LAYOUT_CLASS} data-parity="settings-fields">
+        <PlainSetting label="Weeks" name="weeks" value={counted(block.weeks, 'week')} />
+        {block.type !== 'deload' && <PlainSetting label="Calibration" name="calibration" value={`Calibration week: ${block.calibrationWeek ? 'on' : 'off'}`} />}
+        <PlainSetting label="Split" name="split" value={splitName} />
+        <PlainSetting label="Training days" name="training-days" value={`${block.trainingDays} days`} />
+        <PlainSetting label="Split name" name="split-name" value={block.split.name || splitName} />
+        <PlainSetting label="Target" name="target" value={`${block.targetMinutes} min`} />
+        <PlainSetting label="Daily steps" name="daily-steps" value={block.dailySteps.toLocaleString('en-US')} />
+      </dl>
+    </div>
+  );
+}
 
 export function BlockSettings(props: BlockSettingsProps) {
   return (
