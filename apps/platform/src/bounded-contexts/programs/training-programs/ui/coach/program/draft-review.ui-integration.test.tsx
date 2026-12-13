@@ -207,6 +207,7 @@ function draftView(overrides: Partial<DraftView> = {}): DraftView {
     libraryEquipment: [],
     now: OPENED_AT,
     publishOpensAt: null,
+    publishedPlan: null,
     ...overrides,
   };
 }

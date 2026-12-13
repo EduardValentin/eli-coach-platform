@@ -215,6 +215,7 @@ export {
   type Slot,
   type SplitShape,
   type TrainingDays,
+  type VersionStatus,
   type Weekday,
 } from "./vocabulary";
 export { type ZonedDaysPort } from "./zoned-days-port";

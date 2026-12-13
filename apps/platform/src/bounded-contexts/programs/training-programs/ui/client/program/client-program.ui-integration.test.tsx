@@ -51,7 +51,12 @@ afterEach(() => {
 });
 
 function ownProgramOf(page: PublishedProgramPage): PublishedOwnProgram {
-  return { state: "published", plan: page.plan, reading: page.reading };
+  return {
+    state: "published",
+    plan: page.plan,
+    reading: page.reading,
+    versions: [{ number: 1, publishedAt: page.plan.publishedAt }],
+  };
 }
 
 function withExercises(

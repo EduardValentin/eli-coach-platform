@@ -8,7 +8,10 @@ import {
   type Session,
   type Weekday,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
-import type { ProgramPageView } from "~/bounded-contexts/programs/training-programs/public/program-page";
+import {
+  presentNextVersion,
+  type ProgramPageView,
+} from "~/bounded-contexts/programs/training-programs/public/program-page";
 
 export type PublishedProgramPage = Extract<
   ProgramPageView,
@@ -182,6 +185,8 @@ export function examplePublishedPage(
     unwrittenBlock({ id: "block-3", type: "deload", weeks: 1 }),
   ];
 
+  const coachingEnded = changes.coachingEnded ?? false;
+
   return {
     state: "published",
     client: {
@@ -190,7 +195,7 @@ export function examplePublishedPage(
       lastName: "Doe",
       gender: "female",
     },
-    coachingEnded: changes.coachingEnded ?? false,
+    coachingEnded,
     plan: {
       versionNumber: 1,
       publishedAt: EXAMPLE_PUBLISHED_AT,
@@ -200,6 +205,7 @@ export function examplePublishedPage(
         type: block.type,
         weeks: block.weeks,
         written: BlockFilling.isWritten(block),
+        filled: BlockFilling.isFilled(block),
       })),
       checkInWeekday: "mon",
       now: changes.now ?? EXAMPLE_PUBLISHED_AT,
@@ -215,5 +221,12 @@ export function examplePublishedPage(
       language: "en",
       libraryExercises: [SQUAT, WALK],
     },
+    versions: [
+      { number: 1, status: "published", publishedAt: EXAMPLE_PUBLISHED_AT },
+    ],
+    nextVersion: presentNextVersion({
+      draftVersionNumber: null,
+      coachingEnded,
+    }),
   };
 }

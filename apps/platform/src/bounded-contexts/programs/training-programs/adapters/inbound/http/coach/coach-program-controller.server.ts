@@ -4,6 +4,7 @@ import type {
   DiscardProgramDraftResult,
   DiscardProgramDraftUseCase,
   ProgramCardReading,
+  ProgramDraftReading,
   ProgramIncidentsPort,
   ProgramPublishRefusal,
   PublishProgramResult,
@@ -43,6 +44,7 @@ import {
   programDraftSaveRequestSchema,
   type ProgramDraftClientProfile,
   type ProgramDraftView,
+  type PublishedPlanView,
 } from "~/bounded-contexts/programs/training-programs/public/program-draft";
 import {
   PROGRAM_DRAFT_DISCARD_ERRORS,
@@ -55,7 +57,9 @@ import {
   programPublishedAnswerSchema,
 } from "~/bounded-contexts/programs/training-programs/public/program-publication";
 import {
+  presentNextVersion,
   presentProgramPlan,
+  presentVersionRows,
   type ProgramPageView,
 } from "~/bounded-contexts/programs/training-programs/public/program-page";
 import {
@@ -95,6 +99,11 @@ type CoachProgramControllerOptions = {
 };
 
 type ProgramReading = Extract<ProgramCardReading, { status: "program" }>;
+
+type DraftPublishedPlan = Extract<
+  ProgramDraftReading,
+  { status: "draft" }
+>["publishedPlan"];
 
 type StartCommand = Parameters<StartProgramUseCase["execute"]>[0];
 
@@ -165,6 +174,8 @@ export class CoachProgramController {
           state: "published",
           gender: reading.gender,
           plan: presentProgramPlan(reading),
+          nextVersion: presentNextVersion(reading),
+          coachingEnded: reading.coachingEnded,
         };
       case "waiting":
       case "ready-to-build":
@@ -207,6 +218,8 @@ export class CoachProgramController {
             language: reading.language,
             libraryExercises: reading.libraryExercises,
           },
+          versions: presentVersionRows(reading.versions),
+          nextVersion: presentNextVersion(reading),
         };
     }
   }
@@ -318,6 +331,7 @@ export class CoachProgramController {
           libraryEquipment: reading.libraryEquipment,
           now: reading.now.toISOString(),
           publishOpensAt: reading.publishOpensAt?.toISOString() ?? null,
+          publishedPlan: this.publishedPlanViewOf(reading.publishedPlan),
         };
       }
     }
@@ -517,6 +531,24 @@ export class CoachProgramController {
           { status: VERSION_START_ERROR_STATUS[result.status] },
         );
     }
+  }
+
+  private publishedPlanViewOf(
+    publishedPlan: DraftPublishedPlan,
+  ): PublishedPlanView | null {
+    if (!publishedPlan) {
+      return null;
+    }
+
+    const { plan, blocks, checkInWeekday } = publishedPlan;
+
+    return {
+      versionNumber: plan.versionNumber,
+      publishedAt: plan.publishedAt.toISOString(),
+      dayOne: plan.dayOne.toISOString(),
+      checkInWeekday,
+      blocks,
+    };
   }
 
   private clientProfileOf({

@@ -149,9 +149,9 @@ export function composeTrainingProgramsFeature(
       }),
       readProgramDraftUseCase: new ReadProgramDraftUseCase({
         ...programReads,
+        ...planReads,
         libraryExercisesPort: exerciseLibrary.libraryExercisesPort,
         programWorkStartPort,
-        clockPort: handles.clockPort,
       }),
       saveProgramDraftUseCase: new SaveProgramDraftUseCase({
         ...programReads,

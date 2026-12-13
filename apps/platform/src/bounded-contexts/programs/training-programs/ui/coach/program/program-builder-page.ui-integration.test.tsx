@@ -123,6 +123,7 @@ function draftView(
     libraryEquipment: [],
     now: OPENED_AT,
     publishOpensAt: null,
+    publishedPlan: null,
     ...overrides,
   };
 }

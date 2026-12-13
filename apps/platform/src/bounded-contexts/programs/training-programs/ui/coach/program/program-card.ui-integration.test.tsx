@@ -276,13 +276,33 @@ describe("the Program card once version 1 is published", () => {
       publishedAt: PUBLISHED_AT,
       dayOne: PUBLISHED_AT,
       blocks: [
-        { id: "block-1", type: "foundation", weeks: 4, written: false },
-        { id: "block-2", type: "hypertrophy", weeks: 6, written: false },
-        { id: "block-3", type: "deload", weeks: 1, written: false },
+        {
+          id: "block-1",
+          type: "foundation",
+          weeks: 4,
+          written: false,
+          filled: false,
+        },
+        {
+          id: "block-2",
+          type: "hypertrophy",
+          weeks: 6,
+          written: false,
+          filled: false,
+        },
+        {
+          id: "block-3",
+          type: "deload",
+          weeks: 1,
+          written: false,
+          filled: false,
+        },
       ],
       checkInWeekday: null,
       now: PUBLISHED_AT,
     },
+    nextVersion: "new-version",
+    coachingEnded: false,
   };
 
   it("reads her plan, her next form day and the published version over the dated timeline", async () => {

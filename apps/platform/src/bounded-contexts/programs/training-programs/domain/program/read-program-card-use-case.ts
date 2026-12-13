@@ -28,6 +28,8 @@ export type ProgramCardReading =
       plan: PublishedPlan;
       checkInWeekday: Weekday | null;
       now: Date;
+      coachingEnded: boolean;
+      draftVersionNumber: number | null;
     };
 
 type ReadProgramCardUseCaseOptions = {
@@ -101,6 +103,8 @@ export class ReadProgramCardUseCase {
             her.clientId,
           ),
         now: this.options.clockPort.now(),
+        coachingEnded: her.coachingEnded,
+        draftVersionNumber: program.draft()?.versionNumber ?? null,
       };
     }
 
