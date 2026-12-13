@@ -49,7 +49,7 @@ function LengthSettings({ block, weeks, onChange }: Pick<BlockSettingsProps, 'bl
         {labelId => (
           <>
             <WeeksField field={weeks} name={{ labelledBy: labelId }} />
-            <WeeksFieldNotes field={weeks} />
+            <WeeksFieldNotes field={weeks} className="@min-[40rem]:contain-inline-size" />
           </>
         )}
       </Setting>
