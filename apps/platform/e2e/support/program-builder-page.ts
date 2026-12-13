@@ -208,9 +208,17 @@ export class ProgramBuilderPage {
         ),
       ),
     ).toBeVisible();
-    await expect(main.getByRole("textbox", { name: "Weeks" })).toHaveCount(0);
     await expect(
-      main.getByRole("textbox", { name: "Session name" }),
+      main.getByRole("heading", { name: /^Week \d+ of \d+$/ }),
+    ).toBeVisible();
+    await expect(
+      main.getByRole("button", { name: "Previous week" }),
+    ).toBeVisible();
+    await expect(main.getByRole("spinbutton", { name: /^Weeks/ })).toHaveCount(
+      0,
+    );
+    await expect(
+      main.getByRole("button", { name: /^Details\s*for / }),
     ).toHaveCount(0);
   }
 

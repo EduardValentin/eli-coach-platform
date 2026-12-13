@@ -90,14 +90,6 @@ export class ProgramRequests {
     return answerOf(await this.request.post(programVersionStartPath(clientId)));
   }
 
-  async startVersionAccepted(clientId: string): Promise<void> {
-    const answer = await this.startVersion(clientId);
-
-    if (answer.status !== SAVED) {
-      throw refusal("Starting the next version", answer);
-    }
-  }
-
   async publish(
     clientId: string,
     publication: ProgramPublication,

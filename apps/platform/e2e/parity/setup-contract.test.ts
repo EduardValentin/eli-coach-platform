@@ -92,4 +92,28 @@ describe(".parity/parity-setup", () => {
     },
     SCRIPT_TIMEOUT_MS,
   );
+
+  it(
+    "refuses a plan fixture it does not know before starting anything",
+    () => {
+      // arrange
+      const script = resolve(repoRootDirectory, ".parity/parity-setup");
+      const env: NodeJS.ProcessEnv = {
+        ...process.env,
+        PARITY_PROGRAM: "half-way",
+        E2E_SERVER_CLOCK_FILE: "/tmp/parity-clock",
+      };
+
+      // act
+      const result = spawnSync(script, ["start"], { encoding: "utf8", env });
+
+      // assert
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain(
+        'PARITY_PROGRAM is "half-way"; use under-way, block-due, after-plan or leave it unset.',
+      );
+      expect(result.stdout).toBe("");
+    },
+    SCRIPT_TIMEOUT_MS,
+  );
 });
