@@ -133,7 +133,7 @@ function BlockTitleBar({ block, index, status, clientName, toggle, actions, type
       ) : (
         <BlockTypeSelect value={block.type} label="Block type" appearance="title" problemId={type.problemId} onChange={type.onChange} />
       )}
-      {line && <p className="truncate text-sm text-text-secondary">{line}</p>}
+      {line && <p className="min-w-0 text-sm text-pretty text-text-secondary">{line}</p>}
       <div className="ml-auto flex items-center gap-1">
         {toggle && <SettingsToggle {...toggle} />}
         <RowActionsMenu

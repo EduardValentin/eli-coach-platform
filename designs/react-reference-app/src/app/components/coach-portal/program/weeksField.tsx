@@ -38,6 +38,11 @@ function landingHint(status: BlockStanding, pronouns: ClientPronouns): string | 
   return `${counted(passed, 'week')} ${passed === 1 ? 'has' : 'have'} already passed. Add ${counted(passed, 'week')} to give ${pronouns.object} the whole block.`;
 }
 
+function weeksHint(block: Block, status: BlockStanding, pronouns: ClientPronouns): string | null {
+  if (status.status === 'ended') return null;
+  return block.type === 'deload' ? DELOAD_WEEKS_HINT : landingHint(status, pronouns);
+}
+
 export function useWeeksField({ blocks, index, status, pronouns, refusedBy, onCommit }: WeeksFieldInput) {
   const block = blocks[index];
   const [text, setText] = useState(String(block.weeks));
@@ -45,7 +50,7 @@ export function useWeeksField({ blocks, index, status, pronouns, refusedBy, onCo
   const [shownWeeks, setShownWeeks] = useState(block.weeks);
   const problemId = useId();
   const hintId = useId();
-  const hint = block.type === 'deload' ? DELOAD_WEEKS_HINT : landingHint(status, pronouns);
+  const hint = weeksHint(block, status, pronouns);
   if (shownWeeks !== block.weeks) {
     setShownWeeks(block.weeks);
     setText(String(block.weeks));

@@ -144,13 +144,15 @@ describe('program structure sections', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Hypertrophy' })).toBeInTheDocument();
   });
 
-  it('sets the level and language on the overview and locks the language after the first publication', () => {
+  it('locks the level and the language on the overview after the first publication', () => {
     // arrange / act
     renderProgramEditor('&pseed=two-versions&jstage=program-ready#plan');
 
     // assert
     const settings = within(main()).getByRole('group', { name: 'Program settings' });
-    expect(within(settings).getByRole('combobox', { name: 'Level' })).toBeInTheDocument();
+    expect(within(settings).queryByRole('combobox', { name: 'Level' })).not.toBeInTheDocument();
+    expect(within(settings).getByText('Beginner')).toBeInTheDocument();
+    expect(within(settings).getByRole('button', { name: 'Why the level is fixed' })).toBeInTheDocument();
     expect(within(settings).queryByRole('combobox', { name: 'Language' })).not.toBeInTheDocument();
     expect(within(settings).getByText('English')).toBeInTheDocument();
     expect(within(settings).getByRole('button', { name: 'Why the language is fixed' })).toBeInTheDocument();

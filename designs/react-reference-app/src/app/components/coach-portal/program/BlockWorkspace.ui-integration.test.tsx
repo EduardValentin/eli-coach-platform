@@ -1887,6 +1887,18 @@ describe('BlockWorkspace on an ended block', () => {
     expect(within(dayPanel()).getByText('Monday')).toBeInTheDocument();
   });
 
+  it('shows one header for an ended block the place refusals name', async () => {
+    // arrange
+    const search = '&jready=five-weeks-ago&pseed=draft-off-place';
+
+    // act
+    await openBlock(search, /^1 Foundation/);
+
+    // assert
+    expect(main().querySelectorAll('[data-parity="block-header"]')).toHaveLength(1);
+    expect(within(main()).getAllByText('Foundation ended at 4 weeks. Its length cannot change.')).toHaveLength(1);
+  });
+
   it('reads a one-week ended block without week arrows', async () => {
     // act
     await openBlock('&pseed=draft-after-plan&jready=after-plan', /^3 Deload/);

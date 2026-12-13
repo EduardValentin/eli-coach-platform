@@ -820,6 +820,32 @@ describe('ProgramEditorPage on a later draft', () => {
     await user.click(screen.getByRole('option', { name: option }));
   }
 
+  it('shows the level as fixed on a later draft and says why', async () => {
+    // arrange
+    const user = await openOverview(`${UNDER_WAY}&pseed=versions-and-draft`);
+    const settings = within(screen.getByRole('main')).getByRole('group', { name: 'Program settings' });
+    expect(within(settings).queryByRole('combobox', { name: 'Level' })).not.toBeInTheDocument();
+    expect(within(settings).getByText('Beginner')).toBeInTheDocument();
+
+    // act
+    await user.hover(within(settings).getByRole('button', { name: 'Why the level is fixed' }));
+
+    // assert
+    expect(await screen.findByText('Fixed once a version is published')).toBeInTheDocument();
+  });
+
+  it('keeps the level a choice on a first draft', async () => {
+    // arrange
+    const search = '&jstage=approved&pscope=new-version&pseed=draft';
+
+    // act
+    await openOverview(search);
+
+    // assert
+    const settings = within(screen.getByRole('main')).getByRole('group', { name: 'Program settings' });
+    expect(within(settings).getByRole('combobox', { name: 'Level' })).toBeInTheDocument();
+  });
+
   it('keeps the started blocks in place on the overview and leaves the upcoming one movable', async () => {
     // arrange
     const user = await openOverview(`${UNDER_WAY}&pseed=versions-and-draft`);
@@ -996,6 +1022,19 @@ describe('ProgramEditorPage on a later draft', () => {
     // assert
     const weeks = within(blockRows()[3]).getByRole('spinbutton', { name: 'Weeks of block 4' });
     expect(weeks).toHaveAccessibleDescription('2 weeks have already passed. Add 2 weeks to give them the whole block.');
+  });
+
+  it('gives an ended Deload row no hint about its length', async () => {
+    // arrange
+    const search = `${LATER}&jready=after-plan&pseed=draft-after-plan`;
+
+    // act
+    await openOverview(search);
+
+    // assert
+    const deload = blockRows()[2];
+    expect(within(deload).getByText('1 week')).toBeInTheDocument();
+    expect(within(deload).queryByText('A deload is always 1 week')).not.toBeInTheDocument();
   });
 
   it('opens a draft whose blocks are out of place without changing it', async () => {

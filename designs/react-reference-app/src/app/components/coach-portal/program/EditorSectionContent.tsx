@@ -52,6 +52,7 @@ function OpenBlockWorkspace({ program, draft, editor, openBlock }: Pick<EditorSe
   if (blockStanding(editor.plan, openBlock.index).status === 'ended') {
     return (
       <EndedBlock
+        key={block.id}
         plan={editor.plan}
         index={openBlock.index}
         clientName={editor.clientName}

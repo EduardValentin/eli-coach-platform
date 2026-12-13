@@ -9401,6 +9401,9 @@
   "builder-weeks-refused": {
     "prototype": [
       {
+        "use": "builder-later-overview"
+      },
+      {
         "fill": [
           "role=spinbutton[name=\"Weeks of block 2\"]",
           "1"
@@ -9420,6 +9423,9 @@
             "updatedAt": "2026-01-01T00:00:00.000Z"
           }
         }
+      },
+      {
+        "use": "builder-later-overview"
       },
       {
         "fill": [
@@ -9435,6 +9441,9 @@
   "builder-deload-refused": {
     "prototype": [
       {
+        "use": "builder-later-overview"
+      },
+      {
         "click": "role=combobox[name=\"Type of block 2\"]"
       },
       {
@@ -9453,6 +9462,9 @@
         }
       },
       {
+        "use": "builder-later-overview"
+      },
+      {
         "click": "role=combobox[name=\"Type of block 2\"]"
       },
       {
@@ -9462,10 +9474,16 @@
   },
   "builder-started-remove-reason": [
     {
+      "use": "builder-later-overview"
+    },
+    {
       "hover": "role=button[name=\"Remove block 1, Foundation\"]"
     }
   ],
   "builder-ended-block": [
+    {
+      "use": "builder-later-overview"
+    },
     {
       "click": "[data-parity-root=\"PlanOverview\"] >> role=button[name=/^Open block 1, Foundation/]"
     }
@@ -9497,6 +9515,9 @@
   "builder-weeks-refused-in-settings": {
     "prototype": [
       {
+        "use": "builder-later-overview"
+      },
+      {
         "click": "[data-parity-root=\"PlanOverview\"] >> role=button[name=/^Open block 2, Hypertrophy/]"
       },
       {
@@ -9519,6 +9540,9 @@
             "updatedAt": "2026-01-01T00:00:00.000Z"
           }
         }
+      },
+      {
+        "use": "builder-later-overview"
       },
       {
         "click": "[data-parity-root=\"PlanOverview\"] >> role=button[name=/^Open block 2, Hypertrophy/]"
@@ -9545,6 +9569,9 @@
   "builder-place-restored": {
     "prototype": [
       {
+        "use": "builder-later-overview"
+      },
+      {
         "click": "[data-parity=\"place-alert\"] >> role=button[name=\"Restore started blocks\"]"
       }
     ],
@@ -9558,6 +9585,9 @@
             "updatedAt": "2026-01-01T00:00:00.000Z"
           }
         }
+      },
+      {
+        "use": "builder-later-overview"
       },
       {
         "click": "[data-parity=\"place-alert\"] >> role=button[name=\"Restore started blocks\"]"
@@ -9610,7 +9640,15 @@
   },
   "builder-added-block-opened": [
     {
+      "use": "builder-later-overview"
+    },
+    {
       "click": "[data-parity-root=\"PlanOverview\"] >> role=button[name=/^Open block 4, Hypertrophy/]"
+    }
+  ],
+  "builder-later-overview": [
+    {
+      "click": "[data-parity-root=\"EditorTopBar\"] >> role=button[name=\"Overview\"]"
     }
   ]
 }

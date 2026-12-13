@@ -171,8 +171,8 @@ export function EndedBlock({ plan, index, clientName, pronouns, program, version
 
   return (
     <section data-parity-root="EndedBlock" className="grid grid-cols-[minmax(0,1fr)] gap-6" style={{ '--block-header-height': `${measured.height}px` } as CSSProperties}>
-      <BlockHeader key={block.id} plan={plan} index={index} clientName={clientName} pronouns={pronouns} refusals={refusals} measureRef={measured.measureRef} {...header} />
-      <EndedWeek key={block.id} source={source} />
+      <BlockHeader plan={plan} index={index} clientName={clientName} pronouns={pronouns} refusals={refusals} measureRef={measured.measureRef} {...header} />
+      <EndedWeek source={source} />
     </section>
   );
 }
