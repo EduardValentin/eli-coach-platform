@@ -40,8 +40,8 @@ export function endedText(standing: Ended): string {
   return `ended ${longDayMonthText(standing.lastDay)}`;
 }
 
-export function endedReason(clientName: string, standing: Ended): string {
-  return `This block ended ${longDayMonthText(standing.lastDay)}. ${clientName} has trained it, so it can’t be changed.`;
+export function endedReason(firstName: string, standing: Ended): string {
+  return `This block ended ${longDayMonthText(standing.lastDay)}. ${firstName} has trained it, so it can’t be changed.`;
 }
 
 /** A block held shorter than the weeks she has run reads "week 4", since "week 4 of 2" reads as a bug; its refusal sits beside it. */

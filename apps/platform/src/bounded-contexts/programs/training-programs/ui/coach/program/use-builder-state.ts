@@ -51,7 +51,6 @@ function planDatingOf(
 
 // The publish request sends the same browser time zone, so the builder and
 // the server judge the same day.
-
 function usePlanUnderWay(view: DraftView, now: string): DatedPlan | null {
   const timeZone = useCalendarDayTimeZone();
   const { publishedPlan } = view;

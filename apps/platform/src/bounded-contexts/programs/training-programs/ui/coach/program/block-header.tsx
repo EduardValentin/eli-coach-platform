@@ -238,7 +238,7 @@ function BlockTitleBar({
   actions,
   type,
 }: BlockTitleBarProps) {
-  const endedReasonOf =
+  const unchangeableReason =
     standing?.status === "ended" ? ENDED_BLOCK_REASON : undefined;
 
   return (
@@ -247,7 +247,7 @@ function BlockTitleBar({
       data-parity="block-title-bar"
     >
       <BlockNumber block={block} index={index} size="md" />
-      {endedReasonOf ? (
+      {unchangeableReason ? (
         <p className="px-2 text-lg font-semibold text-text-primary">
           {BLOCK_TYPE_LABELS[block.type]}
         </p>
@@ -268,7 +268,7 @@ function BlockTitleBar({
               name: "reset",
               label: "Reset to split",
               icon: RotateCcw,
-              disabledReason: endedReasonOf,
+              disabledReason: unchangeableReason,
               onSelect: actions.onReset,
             },
             {
@@ -419,7 +419,9 @@ export function BlockHeader({
       ref={headerRef}
     >
       <h2
-        aria-describedby={ended ? endedReasonId : undefined}
+        aria-describedby={
+          ended && !settings.collapsed ? endedReasonId : undefined
+        }
         className="sr-only"
       >
         {BLOCK_TYPE_LABELS[block.type]}

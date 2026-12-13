@@ -2896,6 +2896,31 @@ describe("an ended block opened in a later draft", () => {
     );
   });
 
+  it("drops the reason from the heading's description while the header is collapsed, as the strip is gone", async () => {
+    // arrange
+    storedView = trainedDraft(FOURTH_JANUARY);
+    const user = await renderBuilder();
+    await openBlock(user, 1, "Foundation");
+    const scroller = editor();
+
+    // act
+    scroller.scrollTop = 200;
+    await act(async () => {
+      scroller.dispatchEvent(new Event("scroll"));
+    });
+
+    // assert
+    expect(
+      within(editor()).getByRole("button", { name: "Block settings" }),
+    ).toHaveAttribute("aria-expanded", "false");
+    expect(within(editor()).queryByText(ENDED_REASON)).not.toBeInTheDocument();
+    const heading = within(editor()).getByRole("heading", {
+      level: 2,
+      name: "Foundation",
+    });
+    expect(heading).not.toHaveAttribute("aria-describedby");
+  });
+
   it("offers nothing that edits the block", async () => {
     // arrange
     storedView = trainedDraft(FOURTH_JANUARY);
@@ -2922,7 +2947,9 @@ describe("an ended block opened in a later draft", () => {
         .getAllByRole("button", { name: /actions$/ })
         .map((button) => button.getAttribute("aria-label")),
     ).toEqual(["Block actions"]);
-    expect(editor().querySelector(".cursor-grab")).toBeNull();
+    expect(
+      within(editor()).queryAllByRole("button", { name: /drag|move/i }),
+    ).toEqual([]);
     expect(
       screen.queryByRole("button", { name: "Exercise library" }),
     ).not.toBeInTheDocument();
@@ -3184,10 +3211,8 @@ describe("an ended block opened in a later draft", () => {
       within(editor()).getByRole("tablist", { name: "Days of week 6" }),
     ).getAllByRole("tab");
     expect(days[0]).toHaveTextContent(/^Mon/);
-    expect(days.map((day) => day.textContent)).not.toContain(
-      expect.stringMatching(/\d/),
-    );
-    expect(dayPanel()).toHaveTextContent(/^Monday/);
+    for (const day of days) expect(day).not.toHaveTextContent(/\d/);
+    expect(dayPanel()).toHaveTextContent(/^Monday[^\d]/);
   });
 
   it("keeps a held block on its published week when the draft lengthened the block before it", async () => {

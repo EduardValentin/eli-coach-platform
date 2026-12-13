@@ -79,7 +79,12 @@ function publishedWeeksOf(
 ): PublishedWeeks | null {
   const moved = dated.plan
     .placeRefusalsOf(blocks)
-    .some((refusal) => "blockId" in refusal && refusal.blockId === block.id);
+    .some(
+      (refusal) =>
+        (refusal.code === "started-block-out-of-place" ||
+          refusal.code === "ended-block-length-changed") &&
+        refusal.blockId === block.id,
+    );
   const span = moved ? null : dated.plan.publishedSpanOf(block);
 
   return span && { calendar: dated.calendar, span };
