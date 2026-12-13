@@ -1052,6 +1052,21 @@ describe('ProgramEditorPage on a later draft', () => {
     expect(weeks).toHaveAccessibleDescription('2 weeks have already passed. Add 2 weeks to give them the whole block.');
   });
 
+  it('shows the empty sessions of an ended Deload muted and counts only the added block', async () => {
+    // arrange
+    const search = `${LATER}&jready=after-plan&pseed=draft-after-plan`;
+
+    // act
+    await openOverview(search);
+
+    // assert
+    const deloadEntry = within(rail()).getByRole('button', { name: /^3 Deload ended/ });
+    expect(within(deloadEntry).getByText('3 sessions empty')).not.toHaveClass('text-warning');
+    expect(within(blockRows()[2]).getByText('0 of 3 sessions')).toHaveClass('text-muted-foreground');
+    expect(within(blockRows()[3]).getByText('0 of 3 sessions')).not.toHaveClass('text-muted-foreground');
+    expect(screen.getByRole('button', { name: '1 problem to fix before publishing' })).toBeInTheDocument();
+  });
+
   it('gives an ended Deload row no hint about its length', async () => {
     // arrange
     const search = `${LATER}&jready=after-plan&pseed=draft-after-plan`;

@@ -209,7 +209,7 @@ function BlockRow({ plan, clientName, pronouns, index, status, instructionsId, p
             <PlanLine block={block} status={status} clientName={clientName} />
             <span className="sr-only">,</span>
           </span>
-          <Badge data-parity="block-row-sessions" tone={filled < total ? 'pending' : 'muted'} className="tabular-nums">
+          <Badge data-parity="block-row-sessions" tone={filled < total && status.status !== 'ended' ? 'pending' : 'muted'} className="tabular-nums">
             {filledSessionsText(filled, total)}
           </Badge>
         </span>

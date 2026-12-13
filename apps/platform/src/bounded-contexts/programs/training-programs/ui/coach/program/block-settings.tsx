@@ -246,11 +246,38 @@ const SETTINGS_LAYOUT_CLASS = cn(
   "@min-[61.25rem]:grid-flow-col @min-[61.25rem]:grid-cols-none @min-[61.25rem]:auto-cols-max @min-[61.25rem]:gap-x-4",
 );
 
-type PlainSettingProps = { label: string; name: string; value: string };
+type PlainSettingName =
+  | "weeks"
+  | "calibration"
+  | "split"
+  | "training-days"
+  | "split-name"
+  | "target"
+  | "daily-steps";
+
+/** The width of the live control each plain value stands in for, so an ended block's fields wrap into the same rows as a live block's. */
+const LIVE_CONTROL_WIDTHS: Record<PlainSettingName, string> = {
+  weeks: "min-w-27.5",
+  calibration: "min-w-43.5",
+  split: "min-w-36",
+  "training-days": "min-w-25",
+  "split-name": "min-w-40",
+  target: "min-w-28",
+  "daily-steps": "min-w-24",
+};
+
+type PlainSettingProps = {
+  label: string;
+  name: PlainSettingName;
+  value: string;
+};
 
 function PlainSetting({ label, name, value }: PlainSettingProps) {
   return (
-    <div className="grid content-start gap-1.5" data-parity={`setting-${name}`}>
+    <div
+      className={cn("grid content-start gap-1.5", LIVE_CONTROL_WIDTHS[name])}
+      data-parity={`setting-${name}`}
+    >
       <dt className={LABEL_CLASS}>{label}</dt>
       <dd className="flex min-h-(--size-control-md) items-center text-sm text-text-primary tabular-nums">
         {value}

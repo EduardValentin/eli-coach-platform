@@ -70,7 +70,8 @@ function structureDetails(plan: PlanUnderWay, index: number, clientName: string)
   const block = plan.draftBlocks[index];
   const empty = block.sessions.length - filledSessionCount(block);
   const dates = dateDetails(plan, index, clientName);
-  return empty > 0 ? [...dates, { text: `${counted(empty, 'session')} empty`, tone: 'warning' }] : dates;
+  const tone = blockStanding(plan, index).status === 'ended' ? 'muted' : 'warning';
+  return empty > 0 ? [...dates, { text: `${counted(empty, 'session')} empty`, tone }] : dates;
 }
 
 function blocksWithProblems(plan: PlanUnderWay): Set<string> {

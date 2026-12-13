@@ -343,7 +343,7 @@ function BlockRow({
           <Badge
             className="tabular-nums"
             data-parity="block-row-sessions"
-            tone={filled < total ? "pending" : "muted"}
+            tone={filled < total && !ended ? "pending" : "muted"}
           >
             {filledSessionsText(filled, total)}
           </Badge>

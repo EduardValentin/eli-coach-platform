@@ -97,11 +97,15 @@ function detailsOf(
   const block = blocks[index];
   const empty = block.sessions.length - BlockFilling.filledSessionCount(block);
   const dates = standingDetails(blocks, index, standings);
+  const ended = standings?.places[index].standing.status === "ended";
 
   return empty > 0
     ? [
         ...dates,
-        { text: `${counted(empty, "session")} empty`, tone: "warning" },
+        {
+          text: `${counted(empty, "session")} empty`,
+          tone: ended ? "muted" : "warning",
+        },
       ]
     : dates;
 }

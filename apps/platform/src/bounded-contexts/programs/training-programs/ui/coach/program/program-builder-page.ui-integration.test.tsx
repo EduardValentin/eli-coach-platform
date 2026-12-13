@@ -1603,6 +1603,29 @@ describe("a later draft of a plan under way", () => {
     ).toBeInTheDocument();
   });
 
+  it("shows the empty sessions of ended blocks muted and counts no problem for them", async () => {
+    // arrange
+    storedView = laterDraft(TENTH_MARCH);
+
+    // act
+    await renderBuilder();
+
+    // assert
+    const deloadEntry = railEntry(/^3\s?Deload/);
+    expect(deloadEntry).toHaveTextContent("ended 18 February 3 sessions empty");
+    expect(within(deloadEntry).getByText("3 sessions empty")).not.toHaveClass(
+      "text-feedback-warning",
+    );
+    expect(
+      within(overviewOpener(3, "Deload")).getByText("0 of 3 sessions"),
+    ).toHaveClass("text-text-muted");
+    expect(
+      within(screen.getByRole("banner")).queryByRole("button", {
+        name: / to fix before publishing$/,
+      }),
+    ).not.toBeInTheDocument();
+  });
+
   it("reads her standing on the coach's own calendar day, the time zone the publish request sends", async () => {
     // arrange
     vi.useRealTimers();
