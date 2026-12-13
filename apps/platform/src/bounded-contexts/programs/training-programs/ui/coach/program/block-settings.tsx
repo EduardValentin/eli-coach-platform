@@ -93,7 +93,10 @@ function LengthSettings({
         {(labelId) => (
           <>
             <WeeksField field={weeks} name={{ labelledBy: labelId }} />
-            <WeeksFieldNotes field={weeks} />
+            <WeeksFieldNotes
+              className="@min-[40rem]:contain-inline-size"
+              field={weeks}
+            />
           </>
         )}
       </Setting>

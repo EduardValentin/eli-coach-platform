@@ -15,6 +15,7 @@ import { weeksText } from "~/bounded-contexts/programs/training-programs/ui/shar
 import { PlanBlockList, type BlocksUpdate } from "./plan-block-list";
 import { usePlaceHeading } from "./place-heading";
 import { PlanTimeline } from "./plan-timeline";
+import type { PlanStandings } from "./use-builder-state";
 
 type PlanOverviewProps = {
   content: ProgramContent;
@@ -25,6 +26,7 @@ type PlanOverviewProps = {
   onAddBlock: () => void;
   onUseSuggestion: () => void;
   settings: ReactNode;
+  standings?: PlanStandings;
 };
 
 const CLIENT_OF_LEVEL: Record<ClientLevel, string> = {
@@ -87,6 +89,7 @@ export function PlanOverview({
   onAddBlock,
   onUseSuggestion,
   settings,
+  standings,
 }: PlanOverviewProps) {
   const { blocks } = content.plan;
 
@@ -106,6 +109,7 @@ export function PlanOverview({
           <PlanTimeline
             blocks={blocks}
             onOpenBlock={(blockIndex) => onOpenBlock(blocks[blockIndex].id)}
+            standings={standings}
           />
           <PlanBlockList
             blocks={blocks}
@@ -115,6 +119,7 @@ export function PlanOverview({
             onChange={onChange}
             onOpenBlock={onOpenBlock}
             problems={problemsByBlock(blocks)}
+            standings={standings}
           />
         </>
       )}

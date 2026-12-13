@@ -7,11 +7,110 @@ import {
   SelectValue,
 } from "~/shared/design-system/primitives";
 
+import { useId, useState } from "react";
+
 import {
   BLOCK_TYPE_LABELS,
   BLOCK_TYPES,
+  type Block,
+  type BlockStanding,
   type BlockType,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
+
+import {
+  dayRangeText,
+  longDayMonthText,
+} from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/calendar-days";
+import { weeksText } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/plan-weeks";
+import type { BlockPlace } from "./use-builder-state";
+
+export const STARTED_BLOCK_REASON =
+  "A block that has started stays in the plan.";
+
+type Upcoming = Extract<BlockStanding, { status: "upcoming" }>;
+type Current = Extract<BlockStanding, { status: "current" }>;
+type Ended = Extract<BlockStanding, { status: "ended" }>;
+
+export function hasStarted(standing: BlockStanding | undefined): boolean {
+  return standing !== undefined && standing.status !== "upcoming";
+}
+
+export function endedText(standing: Ended): string {
+  return `ended ${longDayMonthText(standing.lastDay)}`;
+}
+
+/** A block held shorter than the weeks she has run reads "week 4", since "week 4 of 2" reads as a bug; its refusal sits beside it. */
+export function currentWeekText(block: Block, standing: Current): string {
+  if (standing.weeksRun > block.weeks) return `week ${standing.weeksRun}`;
+
+  return block.weeks === 1
+    ? "this week"
+    : `week ${standing.weeksRun} of ${block.weeks}`;
+}
+
+/** A block added after the plan ran out starts in the past; she would join it part way through. */
+export function landingWeekOf(standing: BlockStanding): number | null {
+  return standing.status === "upcoming" &&
+    standing.landingWeek !== null &&
+    standing.landingWeek > 1
+    ? standing.landingWeek
+    : null;
+}
+
+export function landingText(clientName: string, landingWeek: number): string {
+  return `${clientName} would start in week ${landingWeek}`;
+}
+
+export function startsText(standing: Upcoming): string {
+  return `starts ${longDayMonthText(standing.firstDay)}`;
+}
+
+export function fromText(standing: Upcoming): string {
+  return `from ${longDayMonthText(standing.firstDay)}`;
+}
+
+export function shortSpanText(standing: Upcoming): string {
+  return dayRangeText(standing.firstDay, standing.lastDay);
+}
+
+export function longSpanText(standing: Upcoming): string {
+  return `${longDayMonthText(standing.firstDay)}–${longDayMonthText(standing.lastDay)}`;
+}
+
+export function blockProgress(
+  block: Block,
+  standing: BlockStanding,
+): string | null {
+  if (standing.status === "ended") return endedText(standing);
+  if (standing.status === "current") return currentWeekText(block, standing);
+
+  return null;
+}
+
+/** The type control of a block: turning the block she is in into a Deload is refused once more than one week of it has run. */
+export function useBlockTypeChoice(
+  place: BlockPlace | undefined,
+  onChange: (type: BlockType) => void,
+) {
+  const [problem, setProblem] = useState<string | null>(null);
+  const problemId = useId();
+
+  function choose(type: BlockType) {
+    setProblem(null);
+    if (type === "deload" && place?.refusesDeload) {
+      setProblem(
+        `This block has already run ${weeksText(place.weeksFloor ?? 0)}. A Deload lasts one week.`,
+      );
+      return;
+    }
+    onChange(type);
+  }
+
+  return {
+    problem: problem ? { id: problemId, text: problem } : null,
+    choose,
+  };
+}
 
 export function filledSessionsText(filled: number, total: number): string {
   return `${filled} of ${total} sessions`;

@@ -48,6 +48,7 @@ import {
   type SessionOpening,
 } from "./editor-section-content";
 import {
+  OVERVIEW,
   sectionAnchorId,
   sectionFromHash,
   sectionHash,
@@ -92,7 +93,7 @@ export function builderPlaceTitle(view: ProgramDraftView, hash: string) {
 
   const { blocks } = view.content.plan;
 
-  return sectionTitle(sectionFromHash(hash, blocks), blocks);
+  return sectionTitle(sectionFromHash(hash, blocks) ?? OVERVIEW, blocks);
 }
 
 function rowsOf(block: Block) {
@@ -301,6 +302,7 @@ function ProgramBuilder({ view }: { view: DraftView }) {
           ))}
           <SkipLink targetId={EDITOR_ID}>Skip to editor</SkipLink>
           <EditorTopBar
+            basedOn={view.publishedPlan}
             client={view.client}
             clientProfile={view.clientProfile}
             coachingEnded={view.coachingEnded}
@@ -348,6 +350,7 @@ function ProgramBuilder({ view }: { view: DraftView }) {
                 setRailOpen(false);
               }}
               selected={selected}
+              standings={builder.standings}
             />
             <main
               aria-label="Program editor"
@@ -404,6 +407,7 @@ function ProgramBuilder({ view }: { view: DraftView }) {
             saving={saving}
           />
           <DiscardDraftDialog
+            basedOnVersion={view.publishedPlan?.versionNumber}
             clientId={view.client.clientId}
             onOpenChange={setDiscarding}
             open={discarding}

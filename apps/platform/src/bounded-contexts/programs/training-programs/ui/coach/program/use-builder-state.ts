@@ -1,14 +1,24 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 
-import type { ProgramDraftView } from "~/bounded-contexts/programs/training-programs/public/program-draft";
+import { useCalendarDayTimeZone } from "~/shared/design-system/lib";
+
+import type {
+  ProgramDraftView,
+  PublishedPlanView,
+} from "~/bounded-contexts/programs/training-programs/public/program-draft";
 import {
+  PlanUnderWay,
   ProgramSuggestions,
   type Block,
   type BlockSetup,
+  type BlockStanding,
   type BlockType,
+  type CalendarDay,
+  type Weekday,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
+import { calendarDayOf } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/calendar-days";
 import { newBuilderId } from "./builder-editing";
 import {
   OVERVIEW,
@@ -22,6 +32,89 @@ import { useAutosavedDraft, type BuilderDraft } from "./use-autosaved-draft";
 import { useHydrated } from "./use-hydrated";
 
 export type DraftView = Extract<ProgramDraftView, { state: "draft" }>;
+
+/** What the builder shows and allows for one block of a plan under way. */
+export type BlockPlace = {
+  standing: BlockStanding;
+  weeksFloor: number | null;
+  refusesDeload: boolean;
+};
+
+export type PlanDating = {
+  dayOne: CalendarDay;
+  checkInWeekday: Weekday | null;
+  today: CalendarDay;
+};
+
+export type StandingClient = Pick<DraftView["client"], "firstName" | "gender">;
+
+/** A later draft's blocks read against the published plan she is following; a draft of version 1 has none. */
+export type PlanStandings = {
+  places: readonly BlockPlace[];
+  firstFreePlace: number;
+  dating: PlanDating;
+  client: StandingClient;
+};
+
+export type BlockUnderWay = { place: BlockPlace; client: StandingClient };
+
+function planDatingOf(
+  published: PublishedPlanView,
+  now: string,
+  timeZone: string,
+): PlanDating {
+  return {
+    dayOne: calendarDayOf(published.dayOne, timeZone),
+    checkInWeekday: published.checkInWeekday,
+    today: calendarDayOf(now, timeZone),
+  };
+}
+
+// The publish request sends the same browser time zone, so the builder and
+// the server judge the same day.
+function usePlanUnderWay(view: DraftView, now: string): PlanUnderWay | null {
+  const timeZone = useCalendarDayTimeZone();
+  const { publishedPlan } = view;
+
+  return useMemo(() => {
+    if (!publishedPlan) return null;
+    const { dayOne, today } = planDatingOf(publishedPlan, now, timeZone);
+
+    return PlanUnderWay.on({ blocks: publishedPlan.blocks, dayOne }, today);
+  }, [publishedPlan, now, timeZone]);
+}
+
+// A block that is not upcoming is the first draft block of its origin, the
+// only one the plan's started-block answers are about.
+function standingsOf(
+  plan: PlanUnderWay,
+  blocks: readonly Block[],
+): Pick<PlanStandings, "places" | "firstFreePlace"> {
+  return {
+    firstFreePlace: plan.firstFreePlace(blocks),
+    places: blocks.map((block, index) => {
+      const standing = plan.standingOf(blocks, index);
+      if (standing.status === "upcoming") {
+        return { standing, weeksFloor: null, refusesDeload: false };
+      }
+
+      return {
+        standing,
+        weeksFloor: plan.weeksFloorOf(block),
+        refusesDeload: plan.refusesDeloadFor(block),
+      };
+    }),
+  };
+}
+
+function defaultSection(
+  plan: PlanUnderWay | null,
+  blocks: readonly Block[],
+): EditorSection {
+  const current = plan?.currentBlockOf(blocks);
+
+  return current ? { kind: "block", blockId: current.id } : OVERVIEW;
+}
 
 function blockSetupOf(view: DraftView, draft: BuilderDraft): BlockSetup {
   return { ...view.startingBlockSetup, language: draft.language };
@@ -37,6 +130,9 @@ export function useBuilderState(view: DraftView) {
   });
   const location = useLocation();
   const hydrated = useHydrated();
+  const timeZone = useCalendarDayTimeZone();
+  const [now] = useState(view.now);
+  const planUnderWay = usePlanUnderWay(view, now);
   const navigate = useNavigate();
   const programSuggestions = useMemo(
     () =>
@@ -47,9 +143,19 @@ export function useBuilderState(view: DraftView) {
     [view.libraryExercises],
   );
   const { blocks } = draft.content.plan;
+  const opening = defaultSection(planUnderWay, blocks);
   // The server cannot see the address's hash, so hydration starts on the
-  // overview and the section follows once the page is hydrated.
-  const selected = hydrated ? sectionFromHash(location.hash, blocks) : OVERVIEW;
+  // section the builder opens on and follows the hash once hydrated.
+  const selected =
+    (hydrated && sectionFromHash(location.hash, blocks)) || opening;
+  const standings: PlanStandings | undefined =
+    planUnderWay && view.publishedPlan
+      ? {
+          ...standingsOf(planUnderWay, blocks),
+          dating: planDatingOf(view.publishedPlan, now, timeZone),
+          client: view.client,
+        }
+      : undefined;
 
   function select(section: EditorSection) {
     navigate(
@@ -106,6 +212,7 @@ export function useBuilderState(view: DraftView) {
     libraryExercises: view.libraryExercises,
     saving,
     selected,
+    standings,
     select,
     updateBlocks,
     changeSettings,

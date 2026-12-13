@@ -70,6 +70,12 @@ const FIRST_SAVE_AT = "2026-11-23T09:01:00.000Z";
 const SAVED_ELSEWHERE_AT = "2026-11-23T09:05:00.000Z";
 const TODAY = "2026-12-04T12:00:00.000Z";
 const HER_START = "2026-12-13T08:00:00.000Z";
+const PUBLISHED_AT = "2026-12-04T12:00:00.000Z";
+const SIXTEENTH_DECEMBER = "2026-12-16T12:00:00.000Z";
+const FOURTH_JANUARY = "2027-01-04T12:00:00.000Z";
+const EIGHTH_JANUARY = "2027-01-08T12:00:00.000Z";
+const TENTH_MARCH = "2027-03-10T12:00:00.000Z";
+const STARTED_BLOCK_REASON = "A block that has started stays in the plan.";
 const FAILED_SAVE_SENTENCE =
   "A connection or server problem is stopping your latest changes from saving. They’re still here, and saving keeps trying.";
 const NOT_SAVED_IN_DIALOG =
@@ -126,6 +132,39 @@ function draftView(
     publishedPlan: null,
     ...overrides,
   };
+}
+
+function idsFrom(prefix: string): () => string {
+  let next = 0;
+
+  return () => `${prefix}-${(next += 1)}`;
+}
+
+type LaterDraft = Partial<
+  Pick<
+    Extract<ProgramDraftView, { state: "draft" }>,
+    "content" | "libraryExercises"
+  >
+> & { dayOne?: string };
+
+// Version 2 started from the beginner plan published at noon UTC on Friday
+// 4 December 2026, her check-in day Monday.
+function laterDraft(
+  now: string,
+  { dayOne = PUBLISHED_AT, ...overrides }: LaterDraft = {},
+): ProgramDraftView {
+  return draftView({
+    versionNumber: 2,
+    now,
+    publishedPlan: {
+      versionNumber: 1,
+      publishedAt: PUBLISHED_AT,
+      dayOne,
+      checkInWeekday: "mon",
+      blocks: beginnerPlan().plan.blocks,
+    },
+    ...overrides,
+  });
 }
 
 const BARBELL_SQUAT: LibraryExercise = {
@@ -1502,6 +1541,472 @@ describe("an archived exercise in the builder", () => {
   });
 });
 
+describe("a later draft of a plan under way", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("reads where each block stands in the rail and dates the overview's weeks", async () => {
+    // arrange
+    storedView = laterDraft(SIXTEENTH_DECEMBER);
+    const user = await renderBuilder();
+
+    // act
+    await user.click(
+      within(sectionList()).getByRole("button", { name: "Overview" }),
+    );
+
+    // assert
+    expect(railEntry(/^1\s?Foundation/)).toHaveTextContent("week 2 of 4");
+    expect(railEntry(/^2\s?Hypertrophy/)).toHaveTextContent("starts 1 January");
+    expect(railEntry(/^3\s?Deload/)).toHaveTextContent("starts 12 February");
+    expect(overviewOpener(1, "Foundation")).toHaveTextContent("· week 2 of 4");
+    expect(
+      screen.getByRole("list", { name: "Hypertrophy weeks" }).parentElement,
+    ).toHaveTextContent("1 Jan–11 Feb");
+    expect(
+      screen.getByRole("button", {
+        name: "Week 2 of 11, 11 Dec to 17 Dec, Foundation week 2 of 4, this week, open block",
+      }),
+    ).toHaveTextContent("Now");
+    expect(
+      screen.getByText("Check-in form day, every two weeks, on Mondays"),
+    ).toBeInTheDocument();
+  });
+
+  it("opens on the block she is in without a hash", async () => {
+    // arrange
+    storedView = laterDraft(SIXTEENTH_DECEMBER);
+
+    // act
+    await renderBuilder();
+
+    // assert
+    expect(
+      await screen.findByRole("heading", {
+        level: 1,
+        name: "Block 1 · Foundation",
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("opens on the overview once the plan has run out", async () => {
+    // arrange
+    storedView = laterDraft(TENTH_MARCH);
+
+    // act
+    await renderBuilder();
+
+    // assert
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Overview" }),
+    ).toBeInTheDocument();
+  });
+
+  it("reads her standing on the coach's own calendar day, the time zone the publish request sends", async () => {
+    // arrange
+    vi.useRealTimers();
+    const actual = new Intl.DateTimeFormat().resolvedOptions();
+    vi.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions").mockReturnValue({
+      ...actual,
+      timeZone: "Pacific/Auckland",
+    });
+    storedView = laterDraft("2026-12-31T12:00:00.000Z", {
+      dayOne: "2026-12-04T09:00:00.000Z",
+    });
+
+    // act
+    await renderBuilder();
+
+    // assert
+    expect(
+      await screen.findByRole("heading", {
+        level: 1,
+        name: "Block 2 · Hypertrophy",
+      }),
+    ).toBeInTheDocument();
+    expect(railEntry(/^1\s?Foundation/)).toHaveTextContent("ended 31 December");
+  });
+
+  it("names the version it was started from in the top bar", async () => {
+    // arrange
+    storedView = laterDraft(SIXTEENTH_DECEMBER);
+
+    // act
+    await renderBuilder();
+
+    // assert
+    expect(
+      screen.getByText("Jane Doe · v2 draft · from v1, 4 December"),
+    ).toBeInTheDocument();
+  });
+
+  it("shows the level and the language as fixed once a version is published", async () => {
+    // arrange
+    storedView = laterDraft(SIXTEENTH_DECEMBER);
+    const user = await renderBuilder();
+
+    // act
+    await user.click(
+      within(sectionList()).getByRole("button", { name: "Overview" }),
+    );
+
+    // assert
+    const settings = screen.getByRole("group", { name: "Program settings" });
+    expect(within(settings).queryByRole("combobox")).toBeNull();
+    expect(settings).toHaveTextContent("LevelBeginner");
+    expect(settings).toHaveTextContent("LanguageEnglish");
+    expect(
+      within(settings).getByRole("button", {
+        name: "Why the level is fixed",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      within(settings).getByRole("button", {
+        name: "Why the language is fixed",
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("keeps a started block in its place: no reorder, remove unavailable with the reason, and nothing moves above it", async () => {
+    // arrange
+    storedView = laterDraft(FOURTH_JANUARY);
+    const user = await renderBuilder();
+    await user.click(
+      within(sectionList()).getByRole("button", { name: "Overview" }),
+    );
+
+    // act
+    const deloadHandle = screen.getByRole("button", {
+      name: "Reorder Deload block",
+    });
+    deloadHandle.focus();
+    await user.keyboard("{ArrowUp}");
+    await advance(SAVE_DELAY_MS);
+
+    // assert
+    expect(
+      screen.queryByRole("button", { name: "Reorder Foundation block" }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Reorder Hypertrophy block" }),
+    ).toBeNull();
+    expect(openButtonOrder()).toEqual(["Foundation", "Hypertrophy", "Deload"]);
+    expect(saveRequests).toEqual([]);
+    for (const name of [
+      "Remove block 1, Foundation",
+      "Remove block 2, Hypertrophy",
+    ]) {
+      const remove = screen.getByRole("button", { name });
+      await user.hover(remove);
+      expect(remove).toHaveAttribute("aria-disabled", "true");
+      expect(remove).toHaveAccessibleDescription(STARTED_BLOCK_REASON);
+      await user.unhover(remove);
+    }
+    expect(
+      screen.getByRole("button", { name: "Remove block 3, Deload" }),
+    ).not.toHaveAttribute("aria-disabled");
+  });
+
+  it("offers no remove for a started block in its block actions, and adds a block after the last one", async () => {
+    // arrange
+    answerSaves(savedAt(FIRST_SAVE_AT));
+    storedView = laterDraft(FOURTH_JANUARY);
+    const user = await renderBuilder();
+    await screen.findByRole("heading", {
+      level: 1,
+      name: "Block 2 · Hypertrophy",
+    });
+
+    // act
+    await user.click(screen.getByRole("button", { name: "Block actions" }));
+    const remove = await screen.findByRole("menuitem", {
+      name: "Remove block",
+    });
+    await user.hover(remove);
+
+    // assert
+    expect(remove).toHaveAttribute("aria-disabled", "true");
+    await waitFor(() =>
+      expect(remove).toHaveAccessibleDescription(STARTED_BLOCK_REASON),
+    );
+    await user.keyboard("{Escape}");
+    await user.click(
+      within(sectionList()).getByRole("button", { name: "Add block" }),
+    );
+    await user.click(
+      within(await screen.findByRole("dialog")).getByRole("button", {
+        name: "Add block",
+      }),
+    );
+    expect(
+      await screen.findByRole("heading", {
+        level: 1,
+        name: "Block 4 · Hypertrophy",
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("refuses fewer weeks than she has run in the block she is in, on the overview, and takes as many", async () => {
+    // arrange
+    answerSaves(savedAt(FIRST_SAVE_AT));
+    storedView = laterDraft(SIXTEENTH_DECEMBER);
+    const user = await renderBuilder();
+    await user.click(
+      within(sectionList()).getByRole("button", { name: "Overview" }),
+    );
+    const weeks = screen.getByRole("spinbutton", { name: "Weeks of block 1" });
+
+    // act
+    await user.clear(weeks);
+    await user.type(weeks, "1");
+
+    // assert
+    expect(weeks).toHaveValue(4);
+    expect(weeks).toBeInvalid();
+    expect(weeks).toHaveAccessibleDescription(
+      "This block has already run 2 weeks",
+    );
+    await user.clear(weeks);
+    await user.type(weeks, "2");
+    await advance(SAVE_DELAY_MS);
+    expect(weeks).toHaveValue(2);
+    expect(weeks).not.toBeInvalid();
+    expect(savedBlocks(saveRequests.at(-1)!)[0].weeks).toBe(2);
+  });
+
+  it("refuses fewer weeks than she has run in the block's own settings too", async () => {
+    // arrange
+    answerSaves(savedAt(FIRST_SAVE_AT));
+    storedView = laterDraft(SIXTEENTH_DECEMBER);
+    const user = await renderBuilder();
+    await screen.findByRole("heading", {
+      level: 1,
+      name: "Block 1 · Foundation",
+    });
+    const weeks = screen.getByRole("spinbutton", { name: "Weeks" });
+
+    // act
+    await user.clear(weeks);
+    await user.type(weeks, "1");
+
+    // assert
+    expect(weeks).toHaveValue(4);
+    expect(weeks).toHaveAccessibleDescription(
+      "This block has already run 2 weeks",
+    );
+    await user.clear(weeks);
+    await user.type(weeks, "2");
+    await advance(SAVE_DELAY_MS);
+    expect(savedBlocks(saveRequests.at(-1)!)[0].weeks).toBe(2);
+  });
+
+  it("lets the blocks ahead swap and be removed", async () => {
+    // arrange
+    answerSaves(savedAt(FIRST_SAVE_AT));
+    storedView = laterDraft(SIXTEENTH_DECEMBER);
+    const user = await renderBuilder();
+    await user.click(
+      within(sectionList()).getByRole("button", { name: "Overview" }),
+    );
+
+    // act
+    screen.getByRole("button", { name: "Reorder Deload block" }).focus();
+    await user.keyboard("{ArrowUp}");
+    await advance(SAVE_DELAY_MS);
+
+    // assert
+    expect(openButtonOrder()).toEqual(["Foundation", "Deload", "Hypertrophy"]);
+    expect(
+      savedBlocks(saveRequests.at(-1)!).map((block) => block.type),
+    ).toEqual(["foundation", "deload", "hypertrophy"]);
+    expect(
+      screen.getByRole("button", { name: "Remove block 2, Deload" }),
+    ).not.toHaveAttribute("aria-disabled");
+    await user.click(
+      screen.getByRole("button", { name: "Remove block 3, Hypertrophy" }),
+    );
+    const confirm = screen.queryByRole("button", { name: "Remove block" });
+    if (confirm) await user.click(confirm);
+    expect(openButtonOrder()).toEqual(["Foundation", "Deload"]);
+  });
+
+  it("turns the block she is in into a Deload in its first week", async () => {
+    // arrange
+    answerSaves(savedAt(FIRST_SAVE_AT));
+    storedView = laterDraft(FOURTH_JANUARY);
+    const user = await renderBuilder();
+    await user.click(
+      within(sectionList()).getByRole("button", { name: "Overview" }),
+    );
+
+    // act
+    await chooseOption(user, "Type of block 2", "Deload");
+
+    // assert
+    expect(
+      screen.getByRole("combobox", { name: "Type of block 2" }),
+    ).toHaveTextContent("Deload");
+  });
+
+  it("refuses to turn the block she is in into a Deload once more than a week has run, saying so at the type", async () => {
+    // arrange
+    storedView = laterDraft(EIGHTH_JANUARY);
+    const user = await renderBuilder();
+    await user.click(
+      within(sectionList()).getByRole("button", { name: "Overview" }),
+    );
+
+    // act
+    await chooseOption(user, "Type of block 2", "Deload");
+
+    // assert
+    const type = screen.getByRole("combobox", { name: "Type of block 2" });
+    expect(type).toHaveTextContent("Hypertrophy");
+    expect(type).toBeInvalid();
+    expect(type).toHaveAccessibleDescription(
+      "This block has already run 2 weeks. A Deload lasts one week.",
+    );
+  });
+
+  it("saves an edit to the block she is in as any draft does", async () => {
+    // arrange
+    answerSaves(savedAt(FIRST_SAVE_AT));
+    storedView = laterDraft(SIXTEENTH_DECEMBER, { content: filledPlan() });
+    const user = await renderBuilder();
+    await screen.findByRole("heading", {
+      level: 1,
+      name: "Block 1 · Foundation",
+    });
+    const name = screen.getByRole("textbox", { name: "Session name" });
+
+    // act
+    await user.clear(name);
+    await user.type(name, "Legs first");
+    await advance(SAVE_DELAY_MS);
+
+    // assert
+    expect(
+      savedBlocks(saveRequests.at(-1)!)[0].sessions.map(
+        (session) => session.name,
+      ),
+    ).toContain("Legs first");
+  });
+
+  it("marks an archived exercise copied from the published version as archived, intact", async () => {
+    // arrange
+    storedView = laterDraft(SIXTEENTH_DECEMBER, {
+      content: filledPlan(),
+      libraryExercises: [{ ...BARBELL_SQUAT, archived: true }],
+    });
+
+    // act
+    await renderBuilder();
+
+    // assert
+    const [card] = await screen.findAllByRole("article", {
+      name: "A Barbell Back Squat",
+    });
+    expect(
+      within(card).getByRole("button", {
+        name: "Barbell Back Squat",
+        description: /^archived/,
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("dates a block added after the plan ran out, says the week she would start in, and keeps it free", async () => {
+    // arrange
+    const plan = beginnerPlan();
+    const added = new ProgramSuggestions({
+      libraryExercises: [],
+      newId: idsFrom("added"),
+    }).newBlock("hypertrophy", 4, {
+      setup: { ...BLOCK_SETUP, level: "beginner" },
+    });
+    storedView = laterDraft(TENTH_MARCH, {
+      content: { ...plan, plan: { blocks: [...plan.plan.blocks, added] } },
+    });
+
+    // act
+    const user = await renderBuilder();
+
+    // assert
+    expect(railEntry(/^1\s?Foundation/)).toHaveTextContent("ended 31 December");
+    expect(railEntry(/^4\s?Hypertrophy/)).toHaveTextContent(
+      "from 19 February Jane would start in week 3",
+    );
+    expect(overviewOpener(4, "Hypertrophy")).toHaveTextContent(
+      "· 19 Feb–18 Mar · Jane would start in week 3",
+    );
+    expect(
+      screen.getByRole("spinbutton", { name: "Weeks of block 4" }),
+    ).toHaveAccessibleDescription(
+      "2 weeks have already passed. Add 2 weeks to give her the whole block.",
+    );
+    expect(
+      screen.getByRole("button", { name: "Reorder Hypertrophy block" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Remove block 4, Hypertrophy" }),
+    ).not.toHaveAttribute("aria-disabled");
+    await user.click(overviewOpener(4, "Hypertrophy"));
+    expect(
+      await screen.findByText(
+        "19 February–18 March · Jane would start in week 3",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("spinbutton", { name: "Weeks" })).toBeEnabled();
+  });
+
+  it("asks before discarding that everything since version 1 is lost, and opens the program page", async () => {
+    // arrange
+    answerDiscard(() =>
+      HttpResponse.json({
+        status: "discarded",
+        redirectTo: programPagePath(CLIENT_ID),
+      }),
+    );
+    storedView = laterDraft(SIXTEENTH_DECEMBER);
+    const user = await renderBuilder();
+    await openDiscardConfirmation(user);
+
+    // act
+    await user.click(
+      within(discardConfirmation()).getByRole("button", {
+        name: "Discard draft",
+      }),
+    );
+
+    // assert
+    expect(
+      await screen.findByRole("heading", { name: "Program page" }),
+    ).toBeInTheDocument();
+  });
+});
+
+describe("a draft of version 1", () => {
+  it("shows no date, standing or lock anywhere", async () => {
+    // arrange, act
+    await renderBuilder();
+
+    // assert
+    expect(railEntry(/^1\s?Foundation/)).toHaveTextContent("weeks 1–4");
+    expect(railEntry(/^2\s?Hypertrophy/)).toHaveTextContent("weeks 5–10");
+    for (const type of ["Foundation", "Hypertrophy", "Deload"]) {
+      expect(
+        screen.getByRole("button", { name: `Reorder ${type} block` }),
+      ).toBeInTheDocument();
+    }
+    expect(
+      screen.getByRole("button", { name: "Remove block 1, Foundation" }),
+    ).not.toHaveAttribute("aria-disabled");
+    expect(screen.queryByText("Now")).toBeNull();
+    expect(screen.queryByText(/Check-in form day/)).toBeNull();
+    expect(screen.getByRole("combobox", { name: "Level" })).toBeEnabled();
+  });
+});
+
 describe("publishing version 1 from the top bar", () => {
   it("opens the dialog on Keep editing, saying the client sees the version, with Publish anyway available when nothing refuses and a warning is listed", async () => {
     // arrange
@@ -2302,6 +2807,25 @@ async function removeFirstBlock(
   );
   const confirm = screen.queryByRole("button", { name: "Remove block" });
   if (confirm) await user.click(confirm);
+}
+
+function railEntry(name: RegExp): HTMLElement {
+  return within(sectionList()).getByRole("button", { name });
+}
+
+function overviewOpener(position: number, type: string): HTMLElement {
+  return screen.getByRole("button", {
+    name: new RegExp(`^Open block ${position}, ${type}:`),
+  });
+}
+
+function openButtonOrder(): string[] {
+  return screen
+    .getAllByRole("button", { name: /^Open block \d+, / })
+    .map(
+      (button) =>
+        /^Open block \d+, (\w+):/.exec(button.textContent ?? "")?.[1] ?? "",
+    );
 }
 
 function sectionList(): HTMLElement {

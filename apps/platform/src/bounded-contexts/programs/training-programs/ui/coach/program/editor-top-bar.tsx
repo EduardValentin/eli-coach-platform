@@ -1,5 +1,6 @@
 import {
   cn,
+  formatDayMonth,
   useCalendarDayTimeZone,
   useIsDesktopViewport,
   WIDGET_TITLE_CLASS,
@@ -71,9 +72,13 @@ type DiscardAction = {
   menuTrigger: RefObject<HTMLButtonElement | null>;
 };
 
+/** The published version a later draft was started from; absent or null for a draft of version 1. */
+type BasedOn = { versionNumber: number; publishedAt: string } | null;
+
 type EditorTopBarProps = {
   client: BuilderClient;
   versionNumber: number;
+  basedOn?: BasedOn;
   coachingEnded: boolean;
   clientProfile: ProgramDraftClientProfile | null;
   library: { open: boolean; onToggle: () => void } | null;
@@ -101,13 +106,22 @@ export function clientName({ firstName, lastName }: BuilderClient): string {
   return `${firstName} ${lastName}`.trim();
 }
 
-function draftLine({
-  client,
-  versionNumber,
-  coachingEnded,
-}: Pick<EditorTopBarProps, "client" | "versionNumber" | "coachingEnded">) {
+type DraftLineInput = Pick<
+  EditorTopBarProps,
+  "client" | "versionNumber" | "basedOn" | "coachingEnded"
+>;
+
+function draftLine(
+  { client, versionNumber, basedOn, coachingEnded }: DraftLineInput,
+  timeZone: string,
+) {
   return [
     `${clientName(client)} · v${versionNumber} draft`,
+    ...(basedOn
+      ? [
+          `from v${basedOn.versionNumber}, ${formatDayMonth(basedOn.publishedAt, timeZone)}`,
+        ]
+      : []),
     ...(coachingEnded ? ["coaching ended"] : []),
   ].join(" · ");
 }
@@ -262,6 +276,7 @@ function PublishButton({
 export function EditorTopBar({
   client,
   versionNumber,
+  basedOn,
   coachingEnded,
   clientProfile,
   library,
@@ -341,7 +356,10 @@ export function EditorTopBar({
           className="text-xs break-words text-text-secondary"
           data-parity="draft-line"
         >
-          {draftLine({ client, versionNumber, coachingEnded })}
+          {draftLine(
+            { client, versionNumber, basedOn, coachingEnded },
+            timeZone,
+          )}
           {!saving.failing && <SaveStateNote state={saving.state} />}
         </p>
         <Place

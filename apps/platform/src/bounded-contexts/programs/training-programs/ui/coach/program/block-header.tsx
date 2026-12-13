@@ -1,17 +1,29 @@
 import { ChevronDown, RotateCcw, Trash2 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState, type Ref } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type Ref,
+} from "react";
 
 import {
   cn,
   useIsDesktopViewport,
   WIDGET_TITLE_CLASS,
 } from "~/shared/design-system/lib";
-import { Button, RowActionsMenu } from "~/shared/design-system/primitives";
+import {
+  Button,
+  InlineProblem,
+  RowActionsMenu,
+} from "~/shared/design-system/primitives";
 
 import {
   BLOCK_TYPE_LABELS,
   BlockLoss,
   type Block,
+  type BlockStanding,
   type BlockType,
   type ClientLevel,
   type LibraryExercise,
@@ -21,7 +33,17 @@ import {
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
 import { BlockNumber } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/block-number";
-import { BlockTypeSelect } from "./block-parts";
+import {
+  blockProgress,
+  BlockTypeSelect,
+  hasStarted,
+  landingText,
+  landingWeekOf,
+  longSpanText,
+  STARTED_BLOCK_REASON,
+  startsText,
+  useBlockTypeChoice,
+} from "./block-parts";
 import { BlockSettings } from "./block-settings";
 import { blockEditing } from "./builder-editing";
 import {
@@ -29,11 +51,13 @@ import {
   useDestructiveConfirm,
 } from "./destructive-confirm";
 import { usePlaceHeading } from "./place-heading";
+import type { BlockUnderWay } from "./use-builder-state";
 import { useWeeksField } from "./weeks-field";
 
 type BlockHeaderProps = {
   blocks: Block[];
   index: number;
+  underWay?: BlockUnderWay;
   language: ProgramLanguage;
   level: ClientLevel;
   libraryExercises: readonly LibraryExercise[];
@@ -142,11 +166,32 @@ function SettingsToggle({
   );
 }
 
-type BarProps = { block: Block; index: number };
+function capitalised(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+function statusLine(
+  block: Block,
+  underWay: BlockUnderWay | undefined,
+): string | null {
+  if (!underWay) return null;
+  const { standing } = underWay.place;
+  const progress = blockProgress(block, standing);
+  if (progress) return capitalised(progress);
+  if (standing.status !== "upcoming") return null;
+  const landingWeek = landingWeekOf(standing);
+
+  return landingWeek === null
+    ? capitalised(startsText(standing))
+    : `${longSpanText(standing)} · ${landingText(underWay.client.firstName, landingWeek)}`;
+}
+
+type BarProps = { block: Block; index: number; status: string | null };
 
 function CollapsedBlockBar({
   block,
   index,
+  status,
   toggle,
 }: BarProps & { toggle: SettingsToggleProps }) {
   return (
@@ -158,6 +203,9 @@ function CollapsedBlockBar({
       <p className={cn(WIDGET_TITLE_CLASS, "truncate")}>
         {`${BLOCK_TYPE_LABELS[block.type]} · ${block.weeks} wk`}
       </p>
+      {status && (
+        <p className="truncate text-sm text-text-secondary">{status}</p>
+      )}
       <div className="ml-auto">
         <SettingsToggle {...toggle} />
       </div>
@@ -167,32 +215,41 @@ function CollapsedBlockBar({
 
 type BlockActions = { onReset: () => void; onRemove: () => void };
 
+type TypeControl = {
+  problemId: string | undefined;
+  onChange: (type: BlockType) => void;
+};
+
 type BlockTitleBarProps = BarProps & {
+  standing: BlockStanding | undefined;
   toggle: SettingsToggleProps | null;
   actions: BlockActions;
-  onChangeType: (type: BlockType) => void;
+  type: TypeControl;
 };
 
 function BlockTitleBar({
   block,
   index,
+  status,
+  standing,
   toggle,
   actions,
-  onChangeType,
+  type,
 }: BlockTitleBarProps) {
   return (
     <div
-      className="flex min-w-0 items-center gap-3 border-b border-border-subtle py-2.5 pr-2 pl-4"
+      className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border-subtle py-2.5 pr-2 pl-4"
       data-parity="block-title-bar"
     >
       <BlockNumber block={block} index={index} size="md" />
       <BlockTypeSelect
         appearance="title"
         label="Block type"
-        onChange={onChangeType}
+        onChange={type.onChange}
+        problemId={type.problemId}
         value={block.type}
       />
-      <div className="ml-auto flex items-center gap-1">
+      <div className="ml-auto flex items-center gap-1 sm:order-last">
         {toggle && <SettingsToggle {...toggle} />}
         <RowActionsMenu
           actions={[
@@ -207,6 +264,9 @@ function BlockTitleBar({
               label: "Remove block",
               icon: Trash2,
               tone: "destructive",
+              disabledReason: hasStarted(standing)
+                ? STARTED_BLOCK_REASON
+                : undefined,
               onSelect: actions.onRemove,
             },
           ]}
@@ -215,6 +275,14 @@ function BlockTitleBar({
           size="xs"
         />
       </div>
+      {status && (
+        <p
+          className="min-w-0 basis-full pl-11 text-sm text-pretty text-text-secondary sm:flex-1 sm:basis-0 sm:pl-0"
+          data-parity="block-status"
+        >
+          {status}
+        </p>
+      )}
     </div>
   );
 }
@@ -222,6 +290,7 @@ function BlockTitleBar({
 export function BlockHeader({
   blocks,
   index,
+  underWay,
   language,
   level,
   libraryExercises,
@@ -232,10 +301,23 @@ export function BlockHeader({
   const block = blocks[index];
   const confirm = useDestructiveConfirm();
   const placeHeading = usePlaceHeading();
+  const refusalsId = useId();
   const weeks = useWeeksField({
     block,
+    underWay,
     onCommit: (value) => onChange({ ...block, weeks: value }),
   });
+  const typeChoice = useBlockTypeChoice(underWay?.place, (type) =>
+    onChange(
+      blockEditing.blockWithType(block, type, {
+        previous: blocks[index - 1],
+        level,
+        libraryExercises,
+      }),
+    ),
+  );
+  const problems = typeChoice.problem ? [typeChoice.problem.text] : [];
+  const status = statusLine(block, underWay);
   const settings = useCollapsingSettings();
 
   function rebuild({ next, ...request }: Rebuild) {
@@ -303,6 +385,7 @@ export function BlockHeader({
         <CollapsedBlockBar
           block={block}
           index={index}
+          status={status}
           toggle={{ ...toggleControl, expanded: false }}
         />
       ) : (
@@ -311,19 +394,27 @@ export function BlockHeader({
             actions={actions}
             block={block}
             index={index}
-            onChangeType={(type) =>
-              onChange(
-                blockEditing.blockWithType(block, type, {
-                  previous: blocks[index - 1],
-                  level,
-                  libraryExercises,
-                }),
-              )
-            }
+            standing={underWay?.place.standing}
+            status={status}
             toggle={
               settings.collapsible ? { ...toggleControl, expanded: true } : null
             }
+            type={{
+              problemId: problems.length > 0 ? refusalsId : undefined,
+              onChange: typeChoice.choose,
+            }}
           />
+          {problems.length > 0 && (
+            <div
+              className="grid gap-1 border-b border-border-subtle px-4 py-2.5"
+              data-parity="block-refusals"
+              id={refusalsId}
+            >
+              {problems.map((problem) => (
+                <InlineProblem key={problem}>{problem}</InlineProblem>
+              ))}
+            </div>
+          )}
           <BlockSettings
             block={block}
             onChange={onChange}

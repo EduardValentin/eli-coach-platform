@@ -5,7 +5,7 @@ import type {
 
 import { BlockWorkspace } from "./block-workspace";
 import { PlanOverview } from "./plan-overview";
-import { ProgramSettings } from "./program-settings";
+import { ProgramSettings, PublishedProgramSettings } from "./program-settings";
 import type { BuilderState } from "./use-builder-state";
 
 export type SessionOpening = {
@@ -42,12 +42,20 @@ export function EditorSectionContent({
         onOpenBlock={(blockId) => builder.select({ kind: "block", blockId })}
         onUseSuggestion={builder.applySuggestion}
         settings={
-          <ProgramSettings
-            language={draft.language}
-            level={draft.level}
-            onChange={builder.changeSettings}
-          />
+          builder.standings ? (
+            <PublishedProgramSettings
+              language={draft.language}
+              level={draft.level}
+            />
+          ) : (
+            <ProgramSettings
+              language={draft.language}
+              level={draft.level}
+              onChange={builder.changeSettings}
+            />
+          )
         }
+        standings={builder.standings}
       />
     );
   }
@@ -71,6 +79,12 @@ export function EditorSectionContent({
       onOpenSession={sessionOpening.onOpenSession}
       onRemove={() => builder.removeBlock(block.id)}
       openSessionId={sessionOpening.openSessionId}
+      underWay={
+        builder.standings && {
+          place: builder.standings.places[index],
+          client: builder.standings.client,
+        }
+      }
     />
   );
 }

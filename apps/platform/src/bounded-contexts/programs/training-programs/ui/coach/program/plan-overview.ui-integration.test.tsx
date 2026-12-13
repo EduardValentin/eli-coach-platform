@@ -24,6 +24,7 @@ import {
 } from "vitest";
 
 import {
+  CalendarDay,
   ProgramSuggestions,
   type Block,
   type BlockSetup,
@@ -36,6 +37,7 @@ import {
 import { EditorAnnouncerProvider } from "./editor-announcer";
 import type { BlocksUpdate } from "./plan-block-list";
 import { PlanOverview } from "./plan-overview";
+import type { BlockPlace, PlanStandings } from "./use-builder-state";
 
 const SETUP: BlockSetup = {
   splitShape: "full-body",
@@ -113,6 +115,7 @@ const DELOAD = withoutCardio(blockOf("deload", 1));
 
 type HarnessProps = {
   blocks: Block[];
+  standings?: PlanStandings;
   level?: ClientLevel;
   onOpenBlock?: (blockId: string) => void;
   onAddBlock?: () => void;
@@ -121,6 +124,7 @@ type HarnessProps = {
 
 function Harness({
   blocks,
+  standings,
   level = "beginner",
   onOpenBlock = () => {},
   onAddBlock = () => {},
@@ -145,6 +149,7 @@ function Harness({
           onOpenBlock={onOpenBlock}
           onUseSuggestion={onUseSuggestion}
           settings={<p>Settings slot</p>}
+          standings={standings}
         />
       </EditorAnnouncerProvider>
     </DndProvider>
@@ -693,6 +698,151 @@ describe("the plan overview", () => {
 
       // assert
       expect(weeks.filter((week) => week.tabIndex === 0)).toEqual([weeks[1]]);
+    });
+  });
+
+  describe("a plan under way", () => {
+    const DAY_ONE = CalendarDay.of(2026, 12, 4);
+    const ENDED: BlockPlace = {
+      standing: { status: "ended", lastDay: CalendarDay.of(2026, 12, 31) },
+      weeksFloor: null,
+      refusesDeload: false,
+    };
+
+    function ranOut(places: BlockPlace[]): PlanStandings {
+      return {
+        places,
+        firstFreePlace: 3,
+        dating: {
+          dayOne: DAY_ONE,
+          checkInWeekday: "mon",
+          today: CalendarDay.of(2027, 3, 10),
+        },
+        client: { firstName: "Jane", gender: "female" },
+      };
+    }
+
+    const ADDED: BlockPlace = {
+      standing: {
+        status: "upcoming",
+        firstDay: CalendarDay.of(2027, 2, 19),
+        lastDay: CalendarDay.of(2027, 3, 18),
+        landingWeek: 3,
+      },
+      weeksFloor: null,
+      refusesDeload: false,
+    };
+
+    it("reads an ended block's type and weeks as text, with no reorder control and no Deload hint", () => {
+      // arrange, act
+      render(
+        <Harness
+          blocks={[FOUNDATION, HYPERTROPHY, DELOAD]}
+          standings={ranOut([ENDED, ENDED, ENDED])}
+        />,
+      );
+
+      // assert
+      expect(screen.queryAllByRole("combobox")).toEqual([]);
+      expect(screen.queryAllByRole("spinbutton")).toEqual([]);
+      expect(rowOfBlock(3)).toHaveTextContent("Deload1 week");
+      expect(rowOfBlock(3)).not.toHaveTextContent("A deload is always 1 week");
+      expect(
+        screen.queryByRole("button", { name: /^Reorder / }),
+      ).not.toBeInTheDocument();
+      expect(openButtonNames()[0]).toContain("· ended 31 December");
+    });
+
+    it("dates a block added after the plan ran out and says what has passed, in her pronoun", () => {
+      // arrange
+      const added = blockOf("hypertrophy", 4);
+
+      // act
+      render(
+        <Harness
+          blocks={[FOUNDATION, HYPERTROPHY, DELOAD, added]}
+          standings={ranOut([ENDED, ENDED, ENDED, ADDED])}
+        />,
+      );
+
+      // assert
+      expect(openButtonNames()[3]).toContain(
+        "· 19 Feb–18 Mar · Jane would start in week 3",
+      );
+      expect(
+        screen.getByRole("spinbutton", { name: "Weeks of block 4" }),
+      ).toHaveAccessibleDescription(
+        "2 weeks have already passed. Add 2 weeks to give her the whole block.",
+      );
+    });
+
+    it("words the hint for a client who is a he", () => {
+      // arrange
+      const added = blockOf("hypertrophy", 4);
+      const standings = ranOut([ENDED, ENDED, ENDED, ADDED]);
+
+      // act
+      render(
+        <Harness
+          blocks={[FOUNDATION, HYPERTROPHY, DELOAD, added]}
+          standings={{
+            ...standings,
+            client: { firstName: "John", gender: "male" },
+          }}
+        />,
+      );
+
+      // assert
+      expect(
+        screen.getByRole("spinbutton", { name: "Weeks of block 4" }),
+      ).toHaveAccessibleDescription(
+        "2 weeks have already passed. Add 2 weeks to give him the whole block.",
+      );
+    });
+
+    it("marks the block she is in and the week of today in the timeline", () => {
+      // arrange, act
+      render(
+        <Harness
+          blocks={[FOUNDATION, HYPERTROPHY, DELOAD]}
+          standings={{
+            ...ranOut([
+              ENDED,
+              {
+                standing: { status: "current", weeksRun: 2 },
+                weeksFloor: 2,
+                refusesDeload: true,
+              },
+              {
+                standing: {
+                  status: "upcoming",
+                  firstDay: CalendarDay.of(2027, 2, 12),
+                  lastDay: CalendarDay.of(2027, 2, 18),
+                  landingWeek: null,
+                },
+                weeksFloor: null,
+                refusesDeload: false,
+              },
+            ]),
+            firstFreePlace: 2,
+            dating: {
+              dayOne: DAY_ONE,
+              checkInWeekday: "mon",
+              today: CalendarDay.of(2027, 1, 8),
+            },
+          }}
+        />,
+      );
+
+      // assert
+      expect(
+        screen.getByRole("list", { name: "Plan blocks" }).children[1],
+      ).toHaveAttribute("aria-current", "step");
+      expect(
+        screen.getByRole("button", {
+          name: "Week 6 of 11, 8 Jan to 14 Jan, Hypertrophy week 2 of 6, this week, open block",
+        }),
+      ).toHaveTextContent("Now");
     });
   });
 

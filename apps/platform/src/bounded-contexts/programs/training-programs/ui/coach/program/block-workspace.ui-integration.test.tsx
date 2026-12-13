@@ -18,6 +18,7 @@ import {
 } from "vitest";
 
 import {
+  CalendarDay,
   LibraryPicks,
   ProgramSuggestions,
   type Block,
@@ -27,6 +28,7 @@ import {
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
 import { BlockWorkspace, openSessionIdOf } from "./block-workspace";
+import type { BlockUnderWay } from "./use-builder-state";
 import { EditorAnnouncerProvider } from "./editor-announcer";
 
 const SETUP = {
@@ -116,12 +118,14 @@ type Arrangement = {
   block: Block;
   language?: ProgramLanguage;
   width?: number;
+  underWay?: BlockUnderWay;
 };
 
 function renderWorkspace({
   block,
   language = "en",
   width = ROW_WIDTH,
+  underWay,
 }: Arrangement) {
   containerWidth = width;
   const changes: Block[] = [];
@@ -152,6 +156,7 @@ function renderWorkspace({
             onOpenSession={setChosen}
             onRemove={onRemove}
             openSessionId={openSessionIdOf(current, chosen)}
+            underWay={underWay}
           />
         </EditorAnnouncerProvider>
       </DndProvider>
@@ -418,6 +423,91 @@ describe("the block page's header and settings", () => {
     expect(
       screen.getAllByRole("option").map((option) => option.textContent),
     ).toEqual(["2 days", "3 days", "4 days", "5 days"]);
+  });
+});
+
+describe("the header of a block under way", () => {
+  const CLIENT = { firstName: "Jane", gender: "female" } as const;
+  const IN_WEEK_TWO: BlockUnderWay = {
+    place: {
+      standing: { status: "current", weeksRun: 2 },
+      weeksFloor: 2,
+      refusesDeload: true,
+    },
+    client: CLIENT,
+  };
+
+  it("says which week she is in under the block's type", () => {
+    // arrange, act
+    renderWorkspace({ block: newBlock(), underWay: IN_WEEK_TWO });
+
+    // assert
+    expect(screen.getByText("Week 2 of 4")).toBeInTheDocument();
+  });
+
+  it("says when a block ahead starts", () => {
+    // arrange, act
+    renderWorkspace({
+      block: newBlock(),
+      underWay: {
+        place: {
+          standing: {
+            status: "upcoming",
+            firstDay: CalendarDay.of(2027, 1, 1),
+            lastDay: CalendarDay.of(2027, 1, 28),
+            landingWeek: null,
+          },
+          weeksFloor: null,
+          refusesDeload: false,
+        },
+        client: CLIENT,
+      },
+    });
+
+    // assert
+    expect(screen.getByText("Starts 1 January")).toBeInTheDocument();
+  });
+
+  it("refuses turning the block she is in into a Deload, saying why at the type", async () => {
+    // arrange
+    const { changes, user } = renderWorkspace({
+      block: newBlock(),
+      underWay: IN_WEEK_TWO,
+    });
+
+    // act
+    await user.click(screen.getByRole("combobox", { name: "Block type" }));
+    await user.click(await screen.findByRole("option", { name: "Deload" }));
+
+    // assert
+    const type = screen.getByRole("combobox", { name: "Block type" });
+    expect(type).toHaveTextContent("Hypertrophy");
+    expect(type).toHaveAccessibleDescription(
+      "This block has already run 2 weeks. A Deload lasts one week.",
+    );
+    expect(changes).toEqual([]);
+  });
+
+  it("keeps Remove block in the block menu, unavailable with the reason", async () => {
+    // arrange
+    const { onRemove, user } = renderWorkspace({
+      block: newBlock(),
+      underWay: IN_WEEK_TWO,
+    });
+    await user.click(screen.getByRole("button", { name: "Block actions" }));
+    const remove = await screen.findByRole("menuitem", {
+      name: "Remove block",
+    });
+
+    // act
+    await user.click(remove);
+
+    // assert
+    expect(remove).toHaveAttribute("aria-disabled", "true");
+    expect(remove).toHaveAccessibleDescription(
+      "A block that has started stays in the plan.",
+    );
+    expect(onRemove).not.toHaveBeenCalled();
   });
 });
 

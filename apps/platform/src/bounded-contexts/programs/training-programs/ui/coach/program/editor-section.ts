@@ -21,16 +21,18 @@ export function sectionAnchorId(section: EditorSection): string {
   return sectionHash(section).slice(1);
 }
 
+/** The section the address names, or null when it names none and the builder opens where it opens by default. */
 export function sectionFromHash(
   hash: string,
   blocks: readonly Block[],
-): EditorSection {
-  if (!hash.startsWith(BLOCK_HASH_PREFIX)) return OVERVIEW;
+): EditorSection | null {
+  if (hash === PLAN_HASH) return OVERVIEW;
+  if (!hash.startsWith(BLOCK_HASH_PREFIX)) return null;
   const blockId = hash.slice(BLOCK_HASH_PREFIX.length);
 
   return blocks.some((block) => block.id === blockId)
     ? { kind: "block", blockId }
-    : OVERVIEW;
+    : null;
 }
 
 export function isSameSection(a: EditorSection, b: EditorSection): boolean {

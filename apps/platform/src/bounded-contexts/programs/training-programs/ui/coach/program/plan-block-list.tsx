@@ -3,6 +3,7 @@ import { cn } from "~/shared/design-system/lib";
 import {
   Badge,
   Button,
+  DisabledActionHint,
   InlineProblem,
 } from "~/shared/design-system/primitives";
 import { useEffect, useId, useRef, type KeyboardEvent } from "react";
@@ -19,7 +20,17 @@ import {
 
 import { BlockNumber } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/block-number";
 import { weeksText } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/plan-weeks";
-import { BlockTypeSelect, filledSessionsText } from "./block-parts";
+import {
+  blockProgress,
+  BlockTypeSelect,
+  filledSessionsText,
+  hasStarted,
+  landingText,
+  landingWeekOf,
+  shortSpanText,
+  STARTED_BLOCK_REASON,
+  useBlockTypeChoice,
+} from "./block-parts";
 import { blockEditing } from "./builder-editing";
 import {
   removeBlockRequest,
@@ -28,6 +39,7 @@ import {
 import { DragPreview, InsertionLine } from "./dnd-parts";
 import { useEditorAnnouncer } from "./editor-announcer";
 import { usePlaceHeading } from "./place-heading";
+import type { BlockUnderWay, PlanStandings } from "./use-builder-state";
 import { useWeeksField, WeeksField, WeeksFieldNotes } from "./weeks-field";
 
 export type BlocksUpdate = (blocks: Block[]) => Block[];
@@ -37,6 +49,7 @@ type PlanBlockListProps = {
   level: ClientLevel;
   libraryExercises: readonly LibraryExercise[];
   problems: ReadonlyMap<string, readonly string[]>;
+  standings?: PlanStandings;
   onChange: (update: BlocksUpdate) => void;
   onOpenBlock: (blockId: string) => void;
   onAddBlock: () => void;
@@ -66,22 +79,27 @@ function splitLabel(block: Block): string {
 
 function DropLine({
   index,
+  firstFreePlace,
   onDrop,
 }: {
   index: number;
+  firstFreePlace: number;
   onDrop: (item: DraggedBlock, index: number) => void;
 }) {
   const [{ isOver, canDrop }, drop] = useDrop<DraggedBlock, void, DropState>(
     () => ({
       accept: PLAN_BLOCK,
-      canDrop: (item) => index !== item.index && index !== item.index + 1,
+      canDrop: (item) =>
+        index >= firstFreePlace &&
+        index !== item.index &&
+        index !== item.index + 1,
       drop: (item) => onDrop(item, index),
       collect: (monitor) => ({
         isOver: monitor.isOver(),
         canDrop: monitor.canDrop(),
       }),
     }),
-    [index, onDrop],
+    [index, firstFreePlace, onDrop],
   );
 
   return (
@@ -114,6 +132,7 @@ type BlockRowProps = {
   level: ClientLevel;
   libraryExercises: readonly LibraryExercise[];
   index: number;
+  underWay: BlockUnderWay | undefined;
   instructionsId: string;
   problems: readonly string[] | undefined;
   handleRef: (element: HTMLButtonElement | null) => void;
@@ -124,11 +143,39 @@ type BlockRowProps = {
   onRemove: (trigger: HTMLElement) => void;
 };
 
+function PlanLine({
+  block,
+  underWay,
+}: {
+  block: Block;
+  underWay: BlockUnderWay | undefined;
+}) {
+  if (!underWay) return null;
+  const { standing } = underWay.place;
+  const landingWeek = landingWeekOf(standing);
+  if (standing.status === "upcoming" && landingWeek !== null) {
+    return (
+      <span className="text-text-secondary">
+        {` · ${shortSpanText(standing)} · `}
+        <span className="text-feedback-warning">
+          {landingText(underWay.client.firstName, landingWeek)}
+        </span>
+      </span>
+    );
+  }
+  const progress = blockProgress(block, standing);
+
+  return progress ? (
+    <span className="text-text-secondary">{` · ${progress}`}</span>
+  ) : null;
+}
+
 function BlockRow({
   blocks,
   level,
   libraryExercises,
   index,
+  underWay,
   instructionsId,
   problems,
   handleRef,
@@ -141,16 +188,45 @@ function BlockRow({
   const block = blocks[index];
   const problemId = useId();
   const position = index + 1;
+  const standing = underWay?.place.standing;
+  const movable = !hasStarted(standing);
+  const ended = standing?.status === "ended";
   const typeLabel = BLOCK_TYPE_LABELS[block.type];
   const filled = BlockFilling.filledSessionCount(block);
   const total = block.sessions.length;
   const weeks = useWeeksField({
     block,
+    underWay,
     onCommit: (value) =>
       onChange((current) =>
         replaceAt(current, index, { ...current[index], weeks: value }),
       ),
   });
+  const typeChoice = useBlockTypeChoice(underWay?.place, (type) =>
+    onChange((current) =>
+      replaceAt(
+        current,
+        index,
+        blockEditing.blockWithType(current[index], type, {
+          previous: current[index - 1],
+          level,
+          libraryExercises,
+        }),
+      ),
+    ),
+  );
+  const typeProblemId =
+    typeChoice.problem?.id ?? (problems ? problemId : undefined);
+  const removeButton = (
+    <Button
+      aria-label={`Remove block ${position}, ${typeLabel}`}
+      onClick={(event) => onRemove(event.currentTarget)}
+      size="icon-xs"
+      variant="ghost"
+    >
+      <Trash2 aria-hidden="true" />
+    </Button>
+  );
   const [{ isDragging }, drag] = useDrag<
     DraggedBlock,
     void,
@@ -163,16 +239,17 @@ function BlockRow({
         index,
         label: `${position} ${typeLabel} · ${weeksText(block.weeks)}`,
       },
+      canDrag: movable,
       collect: (monitor) => ({ isDragging: monitor.isDragging() }),
     }),
-    [block.id, index, typeLabel, block.weeks, position],
+    [block.id, index, movable, typeLabel, block.weeks, position],
   );
 
   return (
     <div
       className={cn(
         'grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-3 rounded-card border border-border-default bg-surface-base p-2.5 shadow-card transition-opacity [grid-template-areas:"lead_open_remove"_"fields_fields_fields"] motion-reduce:transition-none @3xl:grid-cols-[auto_auto_minmax(0,1fr)_auto] @3xl:[grid-template-areas:"lead_fields_open_remove"]',
-        { "opacity-40": isDragging },
+        { "opacity-40": isDragging, "bg-surface-subtle": ended },
       )}
       data-parity="block-row"
     >
@@ -180,52 +257,63 @@ function BlockRow({
         className="flex items-center gap-2 [grid-area:lead]"
         data-parity="block-row-lead"
       >
-        <button
-          aria-describedby={instructionsId}
-          aria-label={`Reorder ${typeLabel} block`}
-          className="relative hit-area flex size-(--size-control-sm) shrink-0 cursor-grab touch-none items-center justify-center rounded-field text-text-secondary hover:bg-surface-quiet hover:text-text-primary active:cursor-grabbing"
-          onKeyDown={onHandleKey}
-          ref={(element) => {
-            drag(element);
-            handleRef(element);
-          }}
-          type="button"
-        >
-          <GripVertical
+        {movable ? (
+          <button
+            aria-describedby={instructionsId}
+            aria-label={`Reorder ${typeLabel} block`}
+            className="relative hit-area flex size-(--size-control-sm) shrink-0 cursor-grab touch-none items-center justify-center rounded-field text-text-secondary hover:bg-surface-quiet hover:text-text-primary active:cursor-grabbing"
+            onKeyDown={onHandleKey}
+            ref={(element) => {
+              drag(element);
+              handleRef(element);
+            }}
+            type="button"
+          >
+            <GripVertical
+              aria-hidden="true"
+              data-parity="block-handle-icon"
+              size={18}
+            />
+          </button>
+        ) : (
+          <span
             aria-hidden="true"
-            data-parity="block-handle-icon"
-            size={18}
+            className="size-(--size-control-sm) shrink-0"
           />
-        </button>
+        )}
         <BlockNumber block={block} index={index} size="sm" />
       </div>
       <div
         className="grid grid-cols-[minmax(0,16rem)_auto] items-center justify-start gap-x-3 [grid-area:fields] @3xl:flex @3xl:flex-wrap @3xl:gap-y-2"
         data-parity="block-row-fields"
       >
-        <BlockTypeSelect
-          appearance="field"
-          label={`Type of block ${position}`}
-          onChange={(type) =>
-            onChange((current) =>
-              replaceAt(
-                current,
-                index,
-                blockEditing.blockWithType(current[index], type, {
-                  previous: current[index - 1],
-                  level,
-                  libraryExercises,
-                }),
-              ),
-            )
-          }
-          problemId={problems ? problemId : undefined}
-          value={block.type}
-        />
-        <WeeksField
-          field={weeks}
-          name={{ label: `Weeks of block ${position}` }}
-        />
+        {ended ? (
+          <>
+            <span className="text-sm font-medium text-text-primary @3xl:min-w-40">
+              {typeLabel}
+            </span>
+            <span
+              className="flex min-h-(--size-control-md) items-center text-sm text-text-primary tabular-nums"
+              data-parity="block-row-weeks"
+            >
+              {weeksText(block.weeks)}
+            </span>
+          </>
+        ) : (
+          <>
+            <BlockTypeSelect
+              appearance="field"
+              label={`Type of block ${position}`}
+              onChange={typeChoice.choose}
+              problemId={typeProblemId}
+              value={block.type}
+            />
+            <WeeksField
+              field={weeks}
+              name={{ label: `Weeks of block ${position}` }}
+            />
+          </>
+        )}
       </div>
       <button
         className="group/open flex min-h-(--size-hit-target) min-w-0 items-center gap-x-3 gap-y-1 rounded-field px-2 py-1 text-left [grid-area:open] hover:bg-surface-quiet"
@@ -243,6 +331,7 @@ function BlockRow({
           >
             <span className="sr-only">{`Open block ${position}, ${typeLabel}: `}</span>
             {splitLabel(block)}
+            <PlanLine block={block} underWay={underWay} />
             <span className="sr-only">,</span>
           </span>
           <Badge
@@ -261,15 +350,23 @@ function BlockRow({
         />
       </button>
       <div className="ml-1 [grid-area:remove]" data-parity="block-row-remove">
-        <Button
-          aria-label={`Remove block ${position}, ${typeLabel}`}
-          onClick={(event) => onRemove(event.currentTarget)}
-          size="icon-xs"
-          variant="ghost"
-        >
-          <Trash2 aria-hidden="true" />
-        </Button>
+        {movable ? (
+          removeButton
+        ) : (
+          <DisabledActionHint reason={STARTED_BLOCK_REASON}>
+            {removeButton}
+          </DisabledActionHint>
+        )}
       </div>
+      {typeChoice.problem && (
+        <InlineProblem
+          className="col-span-full -mt-2 @3xl:col-start-2"
+          data-parity="block-row-type-problem"
+          id={typeChoice.problem.id}
+        >
+          {typeChoice.problem.text}
+        </InlineProblem>
+      )}
       <WeeksFieldNotes
         className="col-span-full -mt-2 @3xl:col-start-2"
         field={weeks}
@@ -294,6 +391,7 @@ export function PlanBlockList({
   level,
   libraryExercises,
   problems,
+  standings,
   onChange,
   onOpenBlock,
   onAddBlock,
@@ -305,6 +403,7 @@ export function PlanBlockList({
   const confirm = useDestructiveConfirm();
   const placeHeading = usePlaceHeading();
   const focusAfterMove = useRef<string | null>(null);
+  const firstFreePlace = standings?.firstFreePlace ?? 0;
 
   useEffect(() => {
     if (!focusAfterMove.current) return;
@@ -349,7 +448,7 @@ export function PlanBlockList({
     const target = { ArrowUp: index - 1, ArrowDown: index + 1 }[event.key];
     if (target === undefined) return;
     event.preventDefault();
-    if (target >= 0 && target < blocks.length) move(index, target);
+    if (target >= firstFreePlace && target < blocks.length) move(index, target);
   }
 
   return (
@@ -361,7 +460,11 @@ export function PlanBlockList({
       <ol aria-label="Blocks" className="@container">
         {blocks.map((block, index) => (
           <li key={block.id}>
-            <DropLine index={index} onDrop={dropAt} />
+            <DropLine
+              firstFreePlace={firstFreePlace}
+              index={index}
+              onDrop={dropAt}
+            />
             <BlockRow
               blocks={blocks}
               level={level}
@@ -381,9 +484,19 @@ export function PlanBlockList({
                 else openers.current.delete(block.id);
               }}
               problems={problems.get(block.id)}
+              underWay={
+                standings && {
+                  place: standings.places[index],
+                  client: standings.client,
+                }
+              }
             />
             {index === blocks.length - 1 && (
-              <DropLine index={blocks.length} onDrop={dropAt} />
+              <DropLine
+                firstFreePlace={firstFreePlace}
+                index={blocks.length}
+                onDrop={dropAt}
+              />
             )}
           </li>
         ))}
