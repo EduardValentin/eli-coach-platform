@@ -1,7 +1,7 @@
 import { useId, useState } from 'react';
 import type { Block } from '../../../domain/program';
-import type { BlockStatus } from '../../../domain/programCalendar';
-import { blockingMessage, blockShorterThanElapsed, type BlockingCode, type RuleFinding } from '../../../domain/programRules';
+import type { BlockStanding } from '../../../domain/programCalendar';
+import { blockingMessage, type BlockingCode, type RuleFinding } from '../../../domain/programRules';
 import { describedBy } from '../../../utils/describedBy';
 import { CAPTION_CLASS } from '../../typography';
 import { InlineProblem } from '../../ui/inline-problem';
@@ -11,9 +11,7 @@ import { cn } from '../../ui/utils';
 type WeeksFieldInput = {
   blocks: Block[];
   index: number;
-  status: BlockStatus;
-  dayOne: Date | null;
-  today: Date;
+  status: BlockStanding;
   onCommit: (weeks: number) => void;
 };
 
@@ -21,16 +19,16 @@ export type WeeksFieldState = ReturnType<typeof useWeeksField>;
 
 const DELOAD_WEEKS_HINT = 'A deload is always 1 week';
 
-function weeksLocked(block: Block, status: BlockStatus): boolean {
-  return block.type === 'deload' || status.kind === 'ended';
+function weeksLocked(block: Block, status: BlockStanding): boolean {
+  return block.type === 'deload' || status.status === 'ended';
 }
 
-function elapsedRefusal(status: BlockStatus, weeks: number): RuleFinding<BlockingCode> | undefined {
-  if (status.kind !== 'current' || weeks >= status.weekOfBlock) return undefined;
-  return { code: 'block-shorter-than-elapsed', detail: String(status.weekOfBlock - 1) };
+function weeksRunRefusal(block: Block, status: BlockStanding, weeks: number): RuleFinding<BlockingCode> | undefined {
+  if (status.status !== 'current' || weeks >= status.weeksRun) return undefined;
+  return { code: 'block-shorter-than-weeks-run', blockId: block.id, detail: String(status.weeksRun) };
 }
 
-export function useWeeksField({ blocks, index, status, dayOne, today, onCommit }: WeeksFieldInput) {
+export function useWeeksField({ blocks, index, status, onCommit }: WeeksFieldInput) {
   const block = blocks[index];
   const [text, setText] = useState(String(block.weeks));
   const [problem, setProblem] = useState<string | null>(null);
@@ -50,8 +48,7 @@ export function useWeeksField({ blocks, index, status, dayOne, today, onCommit }
       setText(raw);
       return;
     }
-    const withWeeks = blocks.map((other, at) => (at === index ? { ...block, weeks } : other));
-    const refusal = elapsedRefusal(status, weeks) ?? blockShorterThanElapsed({ draftBlocks: withWeeks, publishedBlocks: blocks, dayOne, today })[0];
+    const refusal = weeksRunRefusal(block, status, weeks);
     if (refusal) {
       setText(String(block.weeks));
       setProblem(blockingMessage(refusal));

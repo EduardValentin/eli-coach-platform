@@ -101,7 +101,7 @@ describe('ProgramEditorPage', () => {
     await user.type(weeks, '1');
 
     // assert
-    expect(screen.getByText('This block has already run 2 weeks')).toBeInTheDocument();
+    expect(screen.getByText('This block has already run 3 weeks')).toBeInTheDocument();
     expect(weeks).toHaveValue(4);
     expect(within(rail()).getByRole('button', { name: /^1 Foundation/ })).toBeInTheDocument();
   });

@@ -27,6 +27,7 @@ beforeAll(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   window.localStorage.clear();
   window.history.replaceState({}, '', '/');
 });
@@ -58,10 +59,8 @@ function withoutExercisesInFirstSession(content: ProgramContent): ProgramContent
   };
 }
 
-function renderBlock(query: string) {
-  const url = `/coach/clients/c1?session=coach${query}`;
-  window.history.replaceState(null, '', url);
-  render(
+function programTree(url: string) {
+  return (
     <MemoryRouter initialEntries={[url]}>
       <AppProvider>
           <TrainingProvider>
@@ -76,9 +75,28 @@ function renderBlock(query: string) {
             </AssessmentCallProvider>
           </TrainingProvider>
       </AppProvider>
-    </MemoryRouter>,
+    </MemoryRouter>
   );
+}
+
+function renderBlock(query: string) {
+  const url = `/coach/clients/c1?session=coach${query}`;
+  window.history.replaceState(null, '', url);
+  render(programTree(url));
   return userEvent.setup();
+}
+
+const PLAN_DAY_ONE = new Date(2026, 11, 4, 12);
+
+/** The reading seed published on 4 December 2026, as the coach reads it on `day`. Its Hypertrophy has an empty cardio day. */
+function renderPublishedReadingOn(day: Date, query = '') {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(PLAN_DAY_ONE);
+  const url = `/coach/clients/c1?session=coach&pseed=published-reading&jstage=program-ready&jready=today${query}`;
+  window.history.replaceState(null, '', url);
+  const { rerender } = render(programTree(url));
+  vi.setSystemTime(day);
+  rerender(programTree(url));
 }
 
 function programSection(): HTMLElement {
@@ -257,6 +275,51 @@ describe('ProgramBlock', () => {
     const section = programSection();
     expect(within(section).getByRole('link', { name: 'Continue draft' })).toBeInTheDocument();
     expect(within(section).queryByRole('button', { name: 'New version' })).not.toBeInTheDocument();
+  });
+});
+
+describe('the warning about a block that starts soon and is not filled', () => {
+  it('stays away until the block is 14 days off', () => {
+    // act
+    renderPublishedReadingOn(new Date(2026, 11, 17, 12));
+
+    // assert
+    expect(within(programSection()).queryByText(/not filled/)).not.toBeInTheDocument();
+  });
+
+  it('names the block and the days left once it is 14 days off, counting an empty cardio day as not filled', () => {
+    // act
+    renderPublishedReadingOn(new Date(2026, 11, 18, 12));
+
+    // assert
+    expect(within(programSection()).getByText('Block 2 starts in 14 days, not filled')).toBeInTheDocument();
+  });
+
+  it('says one day in the singular', () => {
+    // act
+    renderPublishedReadingOn(new Date(2026, 11, 31, 12));
+
+    // assert
+    expect(within(programSection()).getByText('Block 2 starts in 1 day, not filled')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['the block she is in', new Date(2027, 0, 4, 12)],
+    ['an ended block', new Date(2027, 1, 12, 12)],
+  ])('is not shown for %s', (_, day) => {
+    // act
+    renderPublishedReadingOn(day);
+
+    // assert
+    expect(within(programSection()).queryByText(/not filled/)).not.toBeInTheDocument();
+  });
+
+  it('is not shown once her coaching has ended', () => {
+    // act
+    renderPublishedReadingOn(new Date(2026, 11, 18, 12), '&jsub=ended');
+
+    // assert
+    expect(within(programSection()).queryByText(/not filled/)).not.toBeInTheDocument();
   });
 });
 

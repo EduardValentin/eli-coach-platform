@@ -118,7 +118,7 @@ export function ClientProgramPage() {
           selection={selection}
           planPlacement="before-week"
           planVoice="coach"
-          planNotice={laterStories && view.dayOne && <UpcomingBlockWarnings blocks={blocksOf(view)} dayOne={view.dayOne} today={view.today} />}
+          planNotice={laterStories && view.dayOne && <UpcomingBlockWarnings blocks={blocksOf(view)} dayOne={view.dayOne} today={view.today} coachingEnded={coachingEnded} />}
           versions={program.versions}
           versionStates="shown"
           archivedMark="shown"

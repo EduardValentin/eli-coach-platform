@@ -1,22 +1,22 @@
 import { BLOCK_TYPE_LABELS, BLOCK_TYPES, type Block, type BlockType } from '../../../domain/program';
-import type { BlockStatus } from '../../../domain/programCalendar';
+import type { BlockStanding } from '../../../domain/programCalendar';
 import { formatJourneyDate } from '../../../utils/journeyLabels';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../ui/select';
 import { cn } from '../../ui/utils';
 
 export const STARTED_BLOCK_REASON = 'A block that has started stays in the plan.';
 
-export function endedText(status: Extract<BlockStatus, { kind: 'ended' }>): string {
-  return `ended ${formatJourneyDate(status.end)}`;
+export function endedText(standing: Extract<BlockStanding, { status: 'ended' }>): string {
+  return `ended ${formatJourneyDate(standing.lastDay)}`;
 }
 
-export function currentWeekText(block: Block, status: Extract<BlockStatus, { kind: 'current' }>): string {
-  return block.weeks === 1 ? 'this week' : `week ${status.weekOfBlock} of ${block.weeks}`;
+export function currentWeekText(block: Block, standing: Extract<BlockStanding, { status: 'current' }>): string {
+  return block.weeks === 1 ? 'this week' : `week ${standing.weeksRun} of ${block.weeks}`;
 }
 
-export function blockProgress(block: Block, status: BlockStatus): string | null {
-  if (status.kind === 'ended') return endedText(status);
-  if (status.kind === 'current') return currentWeekText(block, status);
+export function blockProgress(block: Block, standing: BlockStanding): string | null {
+  if (standing.status === 'ended') return endedText(standing);
+  if (standing.status === 'current') return currentWeekText(block, standing);
   return null;
 }
 

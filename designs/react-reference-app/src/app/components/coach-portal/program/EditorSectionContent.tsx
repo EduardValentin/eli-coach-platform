@@ -44,6 +44,7 @@ function OpenBlockWorkspace({ program, draft, editor, openBlock }: Pick<EditorSe
       block={block}
       blockIndex={openBlock.index}
       blocks={draft.content.plan.blocks}
+      publishedBlocks={editor.ruleContext.publishedBlocks}
       language={program.language}
       equipment={editor.equipment}
       dayOne={editor.ruleContext.dayOne}
@@ -81,6 +82,7 @@ function StructureOverview({ program, draft, editor, onAddBlock }: Pick<EditorSe
   return (
     <PlanOverview
       content={draft.content}
+      publishedBlocks={editor.ruleContext.publishedBlocks}
       dayOne={editor.ruleContext.dayOne}
       preferredWeekday={editor.ruleContext.preferredWeekday}
       today={editor.today}

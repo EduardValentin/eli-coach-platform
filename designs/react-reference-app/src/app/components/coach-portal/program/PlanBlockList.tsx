@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, type KeyboardEvent, type Ref } from 'react';
 import { useDrag, useDragLayer, useDrop } from 'react-dnd';
 import { ArrowRight, GripVertical, Plus, Trash2 } from 'lucide-react';
 import { BLOCK_TYPE_LABELS, filledSessionCount, type Block } from '../../../domain/program';
-import type { BlockStatus } from '../../../domain/programCalendar';
+import { hasStarted, type BlockStanding } from '../../../domain/programCalendar';
 import type { DeloadSource } from '../../../domain/programDefaults';
 import { blockWithType } from '../../../domain/programEditing';
 import { splitLabel } from '../../../domain/splitTemplates';
@@ -24,9 +24,7 @@ export type BlocksUpdate = (blocks: Block[]) => Block[];
 
 type PlanBlockListProps = {
   blocks: Block[];
-  statuses: BlockStatus[];
-  dayOne: Date | null;
-  today: Date;
+  statuses: BlockStanding[];
   problems: ReadonlyMap<string, readonly string[]>;
   deload: DeloadSource;
   onChange: (update: BlocksUpdate) => void;
@@ -82,9 +80,7 @@ function BlockDragLayer() {
 type BlockRowProps = {
   blocks: Block[];
   index: number;
-  status: BlockStatus;
-  dayOne: Date | null;
-  today: Date;
+  status: BlockStanding;
   instructionsId: string;
   problems: readonly string[] | undefined;
   deload: DeloadSource;
@@ -96,11 +92,11 @@ type BlockRowProps = {
   onRemove: (trigger: HTMLElement) => void;
 };
 
-function BlockRow({ blocks, index, status, dayOne, today, instructionsId, problems, deload, handleRef, openRef, onHandleKey, onChange, onOpen, onRemove }: BlockRowProps) {
+function BlockRow({ blocks, index, status, instructionsId, problems, deload, handleRef, openRef, onHandleKey, onChange, onOpen, onRemove }: BlockRowProps) {
   const block = blocks[index];
   const problemId = useId();
   const position = index + 1;
-  const movable = status.kind === 'upcoming';
+  const movable = !hasStarted(status);
   const typeLabel = BLOCK_TYPE_LABELS[block.type];
   const filled = filledSessionCount(block);
   const total = block.sessions.length;
@@ -110,8 +106,6 @@ function BlockRow({ blocks, index, status, dayOne, today, instructionsId, proble
     blocks,
     index,
     status,
-    dayOne,
-    today,
     onCommit: value => onChange(current => replaceAt(current, index, { ...current[index], weeks: value })),
   });
   const [{ isDragging }, drag] = useDrag<DraggedBlock, void, { isDragging: boolean }>(
@@ -135,7 +129,7 @@ function BlockRow({ blocks, index, status, dayOne, today, instructionsId, proble
         'grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-3 rounded-card border border-border bg-surface-base p-2.5 shadow-card transition-opacity [grid-template-areas:"lead_open_remove"_"fields_fields_fields"] motion-reduce:transition-none @3xl:grid-cols-[auto_auto_minmax(0,1fr)_auto] @3xl:[grid-template-areas:"lead_fields_open_remove"]',
         {
           'opacity-40': isDragging,
-          'bg-surface-subtle': status.kind === 'ended',
+          'bg-surface-subtle': status.status === 'ended',
         },
       )}
     >
@@ -160,7 +154,7 @@ function BlockRow({ blocks, index, status, dayOne, today, instructionsId, proble
         <BlockNumber block={block} index={index} size="sm" />
       </div>
       <div data-parity="block-row-fields" className="grid grid-cols-[minmax(0,16rem)_auto] items-center justify-start gap-x-3 [grid-area:fields] @3xl:flex @3xl:flex-wrap @3xl:gap-y-2">
-        {status.kind === 'ended' ? (
+        {status.status === 'ended' ? (
           <span className="text-sm font-medium text-text-primary @3xl:min-w-40">{typeLabel}</span>
         ) : (
           <BlockTypeSelect
@@ -213,7 +207,7 @@ function BlockRow({ blocks, index, status, dayOne, today, instructionsId, proble
   );
 }
 
-export function PlanBlockList({ blocks, statuses, dayOne, today, problems, deload, onChange, onOpenBlock, onAddBlock }: PlanBlockListProps) {
+export function PlanBlockList({ blocks, statuses, problems, deload, onChange, onOpenBlock, onAddBlock }: PlanBlockListProps) {
   const instructionsId = useId();
   const announce = useEditorAnnouncer();
   const handles = useRef(new Map<string, HTMLButtonElement>());
@@ -221,7 +215,7 @@ export function PlanBlockList({ blocks, statuses, dayOne, today, problems, deloa
   const confirm = useDestructiveConfirm();
   const placeHeading = usePlaceHeading();
   const focusAfterMove = useRef<string | null>(null);
-  const firstMovable = statuses.reduce((first, status, index) => (status.kind === 'upcoming' ? first : index + 1), 0);
+  const firstMovable = statuses.reduce((first, status, index) => (hasStarted(status) ? index + 1 : first), 0);
 
   useEffect(() => {
     if (!focusAfterMove.current) return;
@@ -272,8 +266,6 @@ export function PlanBlockList({ blocks, statuses, dayOne, today, problems, deloa
               blocks={blocks}
               index={index}
               status={statuses[index]}
-              dayOne={dayOne}
-              today={today}
               instructionsId={instructionsId}
               problems={problems.get(block.id)}
               deload={deload}

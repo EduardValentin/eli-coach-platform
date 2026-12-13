@@ -3,7 +3,7 @@ import { Link, type To } from 'react-router';
 import { cva } from 'class-variance-authority';
 import { AlertCircle, GanttChart, Plus } from 'lucide-react';
 import { BLOCK_TYPE_LABELS, filledSessionCount, type Block, type ProgramLanguage, type ProgramVersion } from '../../../domain/program';
-import { blockSpan, blockStatus, type PlanSchedule } from '../../../domain/programCalendar';
+import { blockSpan, blockStanding, type PlanUnderWay } from '../../../domain/programCalendar';
 import { sequenceProblems } from '../../../domain/programRules';
 import { blockTexts, programWideTexts, textProgress, type ProgramTextTarget } from '../../../domain/programTexts';
 import { counted } from '../../../utils/counted';
@@ -20,6 +20,7 @@ import { currentWeekText, endedText } from './blockParts';
 type EditorRailProps = {
   mode: EditorMode;
   version: ProgramVersion;
+  publishedBlocks: readonly Block[] | null;
   language: ProgramLanguage;
   dayOne: Date | null;
   today: Date;
@@ -47,20 +48,20 @@ function weekSpan(startWeek: number, endWeek: number): string {
   return startWeek === endWeek ? `week ${startWeek}` : `weeks ${startWeek}–${endWeek}`;
 }
 
-function dateDetail(schedule: PlanSchedule, index: number): Detail {
-  const { blocks } = schedule;
-  const status = blockStatus(schedule, index);
-  if (status.kind === 'ended') return { text: endedText(status), tone: 'muted' };
-  if (status.kind === 'current') return { text: currentWeekText(blocks[index], status), tone: 'default' };
-  if (status.start) return { text: `starts ${formatJourneyDate(status.start)}`, tone: 'muted' };
+function dateDetail(plan: PlanUnderWay, index: number): Detail {
+  const blocks = plan.draftBlocks;
+  const standing = blockStanding(plan, index);
+  if (standing.status === 'ended') return { text: endedText(standing), tone: 'muted' };
+  if (standing.status === 'current') return { text: currentWeekText(blocks[index], standing), tone: 'default' };
+  if (standing.status === 'upcoming') return { text: `starts ${formatJourneyDate(standing.firstDay)}`, tone: 'muted' };
   const { startWeek, endWeek } = blockSpan(blocks, index);
   return { text: weekSpan(startWeek, endWeek), tone: 'muted' };
 }
 
-function structureDetails(schedule: PlanSchedule, index: number): Detail[] {
-  const block = schedule.blocks[index];
+function structureDetails(plan: PlanUnderWay, index: number): Detail[] {
+  const block = plan.draftBlocks[index];
   const empty = block.sessions.length - filledSessionCount(block);
-  const dates = dateDetail(schedule, index);
+  const dates = dateDetail(plan, index);
   return empty > 0 ? [dates, { text: `${counted(empty, 'session')} empty`, tone: 'warning' }] : [dates];
 }
 
@@ -166,7 +167,7 @@ function ModeSwitch({ selected, locationOf, onSwitchMode }: Pick<EditorRailProps
 }
 
 export function EditorRail(props: EditorRailProps) {
-  const { mode, version, language, dayOne, today, selected, onSelect, onAddBlock } = props;
+  const { mode, version, publishedBlocks, language, dayOne, today, selected, onSelect, onAddBlock } = props;
   const { blocks } = version.content.plan;
   const overviewCurrent = isSameSection(OVERVIEW, selected);
   const writing = mode === 'texts';
@@ -198,7 +199,7 @@ export function EditorRail(props: EditorRailProps) {
                 key={block.id}
                 block={block}
                 index={index}
-                details={writing ? [textsDetail(version, blockTexts(block), language)] : structureDetails({ blocks, dayOne, today }, index)}
+                details={writing ? [textsDetail(version, blockTexts(block), language)] : structureDetails({ draftBlocks: blocks, publishedBlocks, dayOne, today }, index)}
                 problem={flagged.has(block.id)}
                 current={isSameSection(section, selected)}
                 onClick={() => onSelect(section)}

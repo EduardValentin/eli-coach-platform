@@ -5,7 +5,7 @@ import type { Exercise } from '../../../context/TrainingContext';
 import type { Equipment } from '../../../domain/exercises';
 import type { ClientJourney } from '../../../domain/journey';
 import type { Block, LevelHint, Program, ProgramLanguage } from '../../../domain/program';
-import { blockStatus } from '../../../domain/programCalendar';
+import { blockStanding } from '../../../domain/programCalendar';
 import { blockWithSession, type LibraryTarget } from '../../../domain/programEditing';
 import { blockWithCardio } from '../../../domain/weekEditing';
 import { listedSessions } from '../../../services/builderSessions';
@@ -21,6 +21,7 @@ type BlockWorkspaceProps = {
   block: Block;
   blockIndex: number;
   blocks: Block[];
+  publishedBlocks: readonly Block[] | null;
   language: ProgramLanguage;
   dayOne: Date | null;
   today: Date;
@@ -38,7 +39,7 @@ type BlockWorkspaceProps = {
 };
 
 export function BlockWorkspace(props: BlockWorkspaceProps) {
-  const { block, blockIndex, blocks, language, dayOne, today, level, library, equipment, otherPrograms, journeys, openSessionId, onOpenSession, onChange, onRemove, onOpenLibrary, libraryTarget } = props;
+  const { block, blockIndex, blocks, publishedBlocks, language, dayOne, today, level, library, equipment, otherPrograms, journeys, openSessionId, onOpenSession, onChange, onRemove, onOpenLibrary, libraryTarget } = props;
   const header = useMeasuredHeight();
   const { builderSessions } = useAppState().appState;
   const reducedMotion = useReducedMotion() === true;
@@ -72,9 +73,7 @@ export function BlockWorkspace(props: BlockWorkspaceProps) {
         key={block.id}
         blocks={blocks}
         index={blockIndex}
-        status={blockStatus({ blocks, dayOne, today }, blockIndex)}
-        dayOne={dayOne}
-        today={today}
+        status={blockStanding({ draftBlocks: blocks, publishedBlocks, dayOne, today }, blockIndex)}
         language={language}
         deload={{ level, library }}
         otherPrograms={otherPrograms}

@@ -179,6 +179,7 @@ function ProgramEditor(props: EditorProps) {
           <ProgramOutline
             mode={editor.mode}
             version={draft}
+            publishedBlocks={ruleContext.publishedBlocks}
             language={program.language}
             dayOne={ruleContext.dayOne}
             today={today}

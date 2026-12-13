@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type Ref } from 'react';
 import { ChevronDown, Copy, RotateCcw, Trash2 } from 'lucide-react';
 import type { ClientJourney } from '../../../domain/journey';
 import { BLOCK_TYPE_LABELS, type Block, type BlockType, type Program, type ProgramLanguage, type Session, type SplitShape, type TrainingDays } from '../../../domain/program';
-import type { BlockStatus } from '../../../domain/programCalendar';
+import { hasStarted, type BlockStanding } from '../../../domain/programCalendar';
 import type { DeloadSource } from '../../../domain/programDefaults';
 import { blockWithSessionsFrom, blockWithType } from '../../../domain/programEditing';
 import { blockWithSplit, describeLoss, relayoutBlock } from '../../../domain/weekEditing';
@@ -23,9 +23,7 @@ import { useWeeksField } from './weeksField';
 type BlockHeaderProps = {
   blocks: Block[];
   index: number;
-  status: BlockStatus;
-  dayOne: Date | null;
-  today: Date;
+  status: BlockStanding;
   language: ProgramLanguage;
   otherPrograms: Program[];
   journeys: Record<string, ClientJourney>;
@@ -79,10 +77,10 @@ function useCollapsingSettings() {
   return { headerRef: scroll.ref, collapsible, collapsed: collapsible && !settingsOpen, toggleButton, toggle };
 }
 
-function statusLine(block: Block, status: BlockStatus): string | null {
+function statusLine(block: Block, status: BlockStanding): string | null {
   const progress = blockProgress(block, status);
   if (progress) return progress.charAt(0).toUpperCase() + progress.slice(1);
-  return status.kind === 'upcoming' && status.start ? `Starts ${formatJourneyDate(status.start)}` : null;
+  return status.status === 'upcoming' ? `Starts ${formatJourneyDate(status.firstDay)}` : null;
 }
 
 type SettingsToggleProps = { expanded: boolean; buttonRef: Ref<HTMLButtonElement>; onToggle: () => void };
@@ -95,7 +93,7 @@ function SettingsToggle({ expanded, buttonRef, onToggle }: SettingsToggleProps) 
   );
 }
 
-type BarProps = { block: Block; index: number; status: BlockStatus };
+type BarProps = { block: Block; index: number; status: BlockStanding };
 
 function CollapsedBlockBar({ block, index, status, toggle }: BarProps & { toggle: SettingsToggleProps }) {
   const line = statusLine(block, status);
@@ -134,7 +132,7 @@ function BlockTitleBar({ block, index, status, toggle, actions, onChangeType }: 
               label: 'Remove block',
               icon: Trash2,
               tone: 'destructive',
-              disabledReason: status.kind === 'upcoming' ? undefined : STARTED_BLOCK_REASON,
+              disabledReason: hasStarted(status) ? STARTED_BLOCK_REASON : undefined,
               onSelect: actions.onRemove,
             },
           ]}
@@ -144,12 +142,12 @@ function BlockTitleBar({ block, index, status, toggle, actions, onChangeType }: 
   );
 }
 
-export function BlockHeader({ blocks, index, status, dayOne, today, language, otherPrograms, journeys, deload, onChange, onRemove, measureRef }: BlockHeaderProps) {
+export function BlockHeader({ blocks, index, status, language, otherPrograms, journeys, deload, onChange, onRemove, measureRef }: BlockHeaderProps) {
   const block = blocks[index];
   const [copying, setCopying] = useState(false);
   const confirm = useDestructiveConfirm();
   const placeHeading = usePlaceHeading();
-  const weeks = useWeeksField({ blocks, index, status, dayOne, today, onCommit: value => onChange({ ...block, weeks: value }) });
+  const weeks = useWeeksField({ blocks, index, status, onCommit: value => onChange({ ...block, weeks: value }) });
   const settings = useCollapsingSettings();
 
   function rebuild(title: string, next: Block, lines: string[], returnFocus?: HTMLElement | null) {

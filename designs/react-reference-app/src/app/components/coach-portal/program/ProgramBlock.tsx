@@ -128,7 +128,7 @@ function PublishedSummary({ journey, program, programPath }: { journey: ClientJo
         voice="coach"
         reading={<VersionReading version={version} />}
         weekAction={showsWeekReading(programScope) ? { kind: 'link', label: 'Open in the program', hrefOf: week => `${programPath}?week=${week}` } : { kind: 'none', currentWeek: 'marked' }}
-        notice={showsLaterStories(programScope) && view.dayOne && <UpcomingBlockWarnings blocks={version.content.plan.blocks} dayOne={view.dayOne} today={view.today} />}
+        notice={showsLaterStories(programScope) && view.dayOne && <UpcomingBlockWarnings blocks={version.content.plan.blocks} dayOne={view.dayOne} today={view.today} coachingEnded={coachingHasEnded(journey, view.today)} />}
       />
     </SettingsBody>
   );

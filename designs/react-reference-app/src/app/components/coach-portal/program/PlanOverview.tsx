@@ -1,8 +1,8 @@
 import type { BuilderWeekDates } from '../../../services/builderWeekDates';
 import type { ReactNode } from 'react';
 import type { Exercise } from '../../../context/TrainingContext';
-import { BLOCK_TYPE_LABELS, type LevelHint, type ProgramContent, type Weekday } from '../../../domain/program';
-import { blockStatus } from '../../../domain/programCalendar';
+import { BLOCK_TYPE_LABELS, type Block, type LevelHint, type ProgramContent, type Weekday } from '../../../domain/program';
+import { blockStanding } from '../../../domain/programCalendar';
 import { blockingMessage, sequenceProblems, type BlockingCode, type RuleFinding } from '../../../domain/programRules';
 import { suggestedBlocks } from '../../../domain/programSuggestions';
 import { counted } from '../../../utils/counted';
@@ -13,6 +13,7 @@ import { PlanTimeline } from '../../program-view/PlanTimeline';
 
 type PlanOverviewProps = {
   content: ProgramContent;
+  publishedBlocks: readonly Block[] | null;
   dayOne: Date | null;
   preferredWeekday: Weekday;
   today: Date;
@@ -61,7 +62,7 @@ function problemsByBlock(problems: readonly RuleFinding<BlockingCode>[]): Map<st
   return byBlock;
 }
 
-export function PlanOverview({ content, dayOne, preferredWeekday, today, level, library, onChange, onOpenBlock, onAddBlock, onUseSuggestion, settings, weekDates }: PlanOverviewProps) {
+export function PlanOverview({ content, publishedBlocks, dayOne, preferredWeekday, today, level, library, onChange, onOpenBlock, onAddBlock, onUseSuggestion, settings, weekDates }: PlanOverviewProps) {
   const { blocks } = content.plan;
 
   return (
@@ -83,9 +84,7 @@ export function PlanOverview({ content, dayOne, preferredWeekday, today, level, 
           />
           <PlanBlockList
             blocks={blocks}
-            statuses={blocks.map((_, index) => blockStatus({ blocks, dayOne, today }, index))}
-            dayOne={dayOne}
-            today={today}
+            statuses={blocks.map((_, index) => blockStanding({ draftBlocks: blocks, publishedBlocks, dayOne, today }, index))}
             problems={problemsByBlock(sequenceProblems(blocks))}
             deload={{ level, library }}
             onChange={onChange}
