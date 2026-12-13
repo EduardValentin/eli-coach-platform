@@ -82,7 +82,7 @@ function PlaceAlert({ refusals, place }: { refusals: readonly RuleFinding<Blocki
         </AlertAction>
       }
     >
-      <p>{`This draft would move ${place.clientName} from where she is in the plan.`}</p>
+      <p>{`This draft would move ${place.clientName} from where ${place.pronouns.subject.lower} ${place.pronouns.subject.isVerb} in the plan.`}</p>
       {missing.map(refusal => (
         <p key={refusal.blockId} className="font-normal">
           {missingBlockLine(refusal)}
@@ -119,6 +119,7 @@ export function PlanOverview({ content, plan, preferredWeekday, place, level, li
           <PlanBlockList
             plan={plan}
             clientName={place.clientName}
+            pronouns={place.pronouns}
             problems={problemsByBlock([...sequenceProblems(blocks), ...refusals])}
             deload={{ level, library }}
             onChange={onChange}

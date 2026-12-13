@@ -974,6 +974,30 @@ describe('ProgramEditorPage on a later draft', () => {
     expect(blockRows()).toHaveLength(3);
   });
 
+  it('names a male client by his own pronouns in the place alert', async () => {
+    // arrange
+    const query = `${UNDER_WAY}&pseed=draft-off-place&jgender=male`;
+
+    // act
+    await openOverview(query);
+
+    // assert
+    const alert = within(screen.getByRole('main')).getByRole('alert');
+    expect(alert).toHaveTextContent('This draft would move Jane from where he is in the plan.');
+  });
+
+  it('names a client who chose not to say by their own pronouns in the weeks hint', async () => {
+    // arrange
+    const overview = `${LATER}&jready=after-plan&pseed=draft-after-plan&jgender=prefer-not-to-say`;
+
+    // act
+    await openOverview(overview);
+
+    // assert
+    const weeks = within(blockRows()[3]).getByRole('spinbutton', { name: 'Weeks of block 4' });
+    expect(weeks).toHaveAccessibleDescription('2 weeks have already passed. Add 2 weeks to give them the whole block.');
+  });
+
   it('opens a draft whose blocks are out of place without changing it', async () => {
     // arrange
     let latest: string | null = null;

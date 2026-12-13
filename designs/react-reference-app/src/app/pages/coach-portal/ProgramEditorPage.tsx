@@ -93,7 +93,7 @@ function ProgramEditor(props: EditorProps) {
   const block = blockIndex >= 0 ? content.plan.blocks[blockIndex] : undefined;
   const openSessionId = block && openSessionOf(block, openSessions[block.id], appState.builderSessions);
   const editsBlock = block !== undefined && blockStanding(editor.plan, blockIndex).status !== 'ended';
-  const place = { clientName: editor.clientName, onRestore: editor.restoreStartedBlocks };
+  const place = { clientName: editor.clientName, pronouns: editor.clientPronouns, onRestore: editor.restoreStartedBlocks };
   const openBlock: OpenBlock | undefined = block && {
     block,
     index: blockIndex,

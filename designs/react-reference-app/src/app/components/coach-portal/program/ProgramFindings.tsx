@@ -4,11 +4,12 @@ import { blockingMessage, blockingSecondLine, isPlaceRefusal, warningMessage, ty
 import { EYEBROW_CLASS } from '../../typography';
 import { Button } from '../../ui/button';
 import { cn } from '../../ui/utils';
+import type { ClientPronouns } from '../../../utils/journeyLabels';
 
 export type FindingTarget = { blockId: string; sessionId?: string };
 
 /** Who the keep-her-place refusals are about, and the one action that puts back what she has trained. */
-export type PlaceRepair = { clientName: string; onRestore: () => void };
+export type PlaceRepair = { clientName: string; pronouns: ClientPronouns; onRestore: () => void };
 
 type ProgramFindingsProps = {
   problemsHeading?: string;

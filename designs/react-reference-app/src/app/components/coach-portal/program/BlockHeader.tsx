@@ -21,12 +21,14 @@ import { CopyBlockDialog } from './CopyBlockDialog';
 import { removeBlockRequest, useDestructiveConfirm } from './DestructiveConfirm';
 import { usePlaceHeading } from './placeHeading';
 import { useWeeksField } from './weeksField';
+import type { ClientPronouns } from '../../../utils/journeyLabels';
 
 /** `refusals` are the keep-her-place refusals that name this block. */
 export type BlockHeaderProps = {
   plan: PlanUnderWay;
   index: number;
   clientName: string;
+  pronouns: ClientPronouns;
   refusals: readonly RuleFinding<BlockingCode>[];
   language: ProgramLanguage;
   otherPrograms: Program[];
@@ -179,7 +181,7 @@ function HeaderStrips({ ids, status, clientName, problems }: StripProps) {
   );
 }
 
-export function BlockHeader({ plan, index, clientName, refusals, language, otherPrograms, journeys, deload, onChange, onRemove, measureRef }: BlockHeaderProps) {
+export function BlockHeader({ plan, index, clientName, pronouns, refusals, language, otherPrograms, journeys, deload, onChange, onRemove, measureRef }: BlockHeaderProps) {
   const blocks = plan.draftBlocks;
   const block = blocks[index];
   const status = blockStanding(plan, index);
@@ -190,7 +192,7 @@ export function BlockHeader({ plan, index, clientName, refusals, language, other
   const stripId = useId();
   const refusalsId = useId();
   const lengthRefused = refusals.some(refusal => refusal.code === 'block-shorter-than-weeks-run');
-  const weeks = useWeeksField({ blocks, index, status, refusedBy: lengthRefused ? refusalsId : undefined, onCommit: value => onChange({ ...block, weeks: value }) });
+  const weeks = useWeeksField({ blocks, index, status, pronouns, refusedBy: lengthRefused ? refusalsId : undefined, onCommit: value => onChange({ ...block, weeks: value }) });
   const typeChoice = useBlockTypeChoice(plan, index, type => onChange(blockWithType(block, type, { ...deload, previous: blocks[index - 1] })));
   const problems = [...(typeChoice.problem ? [typeChoice.problem.text] : []), ...refusals.map(blockingMessage)];
   const settings = useCollapsingSettings();

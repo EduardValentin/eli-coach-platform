@@ -19,6 +19,7 @@ import type { DocumentEditing } from '../../program-view/documentEditing';
 import { useEditorAnnouncer } from './editorAnnouncer';
 import { modeOfPath, modePath, sectionFromHash, sectionHash, type EditorMode, type EditorSection } from './editorSection';
 import type { BlocksUpdate } from './PlanBlockList';
+import { clientPronouns } from '../../../utils/journeyLabels';
 import { draftStateOf } from './unpublishableDraft';
 import { useAutosavedDraft } from './useAutosavedDraft';
 
@@ -159,6 +160,7 @@ export function useEditorState({ journey, program: stored, draft: storedDraft, p
     ruleContext,
     plan,
     clientName: journey.profile.identity.firstName,
+    clientPronouns: clientPronouns(journey.profile.identity.gender),
     equipment,
     mode,
     selected,

@@ -9569,7 +9569,7 @@
       "click": "[data-parity-root=\"EditorTopBar\"] >> role=button[name=/to fix before publishing/]"
     },
     {
-      "wait": 1000
+      "waitFor": "[data-parity-root=\"DraftReview\"] [data-parity=\"restore-started-blocks\"]"
     }
   ],
   "builder-place-publish-dialog": [
@@ -9577,19 +9577,16 @@
       "click": "[data-parity-root=\"EditorTopBar\"] >> role=button[name=\"Publish\"]"
     },
     {
-      "wait": 1000
+      "waitFor": "[role=\"dialog\"] [data-parity=\"restore-started-blocks\"]"
     }
   ],
   "builder-place-publish-dialog-restored": {
     "prototype": [
       {
-        "click": "[data-parity-root=\"EditorTopBar\"] >> role=button[name=\"Publish\"]"
+        "use": "builder-place-publish-dialog"
       },
       {
-        "wait": 1000
-      },
-      {
-        "click": "role=dialog >> role=button[name=\"Restore started blocks\"]"
+        "click": "[role=\"dialog\"] [data-parity=\"restore-started-blocks\"]"
       }
     ],
     "real": [
@@ -9604,13 +9601,10 @@
         }
       },
       {
-        "click": "[data-parity-root=\"EditorTopBar\"] >> role=button[name=\"Publish\"]"
+        "use": "builder-place-publish-dialog"
       },
       {
-        "wait": 1000
-      },
-      {
-        "click": "role=dialog >> role=button[name=\"Restore started blocks\"]"
+        "click": "[role=\"dialog\"] [data-parity=\"restore-started-blocks\"]"
       }
     ]
   },

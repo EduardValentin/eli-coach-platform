@@ -17,12 +17,14 @@ import { SessionCard } from './SessionCard';
 import { SessionDragLayer } from './sessionDnd';
 import { useMeasuredHeight } from './useMeasuredHeight';
 import { WeekDays } from './WeekDays';
+import type { ClientPronouns } from '../../../utils/journeyLabels';
 
 type BlockWorkspaceProps = {
   block: Block;
   blockIndex: number;
   plan: PlanUnderWay;
   clientName: string;
+  pronouns: ClientPronouns;
   language: ProgramLanguage;
   level: LevelHint;
   library: readonly Exercise[];
@@ -38,7 +40,7 @@ type BlockWorkspaceProps = {
 };
 
 export function BlockWorkspace(props: BlockWorkspaceProps) {
-  const { block, blockIndex, plan, clientName, language, level, library, equipment, otherPrograms, journeys, openSessionId, onOpenSession, onChange, onRemove, onOpenLibrary, libraryTarget } = props;
+  const { block, blockIndex, plan, clientName, pronouns, language, level, library, equipment, otherPrograms, journeys, openSessionId, onOpenSession, onChange, onRemove, onOpenLibrary, libraryTarget } = props;
   const header = useMeasuredHeight();
   const { builderSessions } = useAppState().appState;
   const reducedMotion = useReducedMotion() === true;
@@ -73,6 +75,7 @@ export function BlockWorkspace(props: BlockWorkspaceProps) {
         plan={plan}
         index={blockIndex}
         clientName={clientName}
+        pronouns={pronouns}
         refusals={placeRefusals(plan).filter(refusal => refusal.blockId === block.id)}
         language={language}
         deload={{ level, library }}

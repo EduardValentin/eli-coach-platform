@@ -7,12 +7,14 @@ import { CAPTION_CLASS } from '../../typography';
 import { InlineProblem } from '../../ui/inline-problem';
 import { Input } from '../../ui/input';
 import { cn } from '../../ui/utils';
+import type { ClientPronouns } from '../../../utils/journeyLabels';
 
 /** `refusedBy` names the element stating why the block's current length is refused, while one does. */
 type WeeksFieldInput = {
   blocks: readonly Block[];
   index: number;
   status: BlockStanding;
+  pronouns: ClientPronouns;
   refusedBy?: string;
   onCommit: (weeks: number) => void;
 };
@@ -30,20 +32,20 @@ function weeksRunRefusal(status: BlockStanding, weeks: number): string | null {
   return `This block has already run ${counted(status.weeksRun, 'week')}`;
 }
 
-function landingHint(status: BlockStanding): string | null {
+function landingHint(status: BlockStanding, pronouns: ClientPronouns): string | null {
   if (status.status !== 'upcoming' || status.landingWeek === null || status.landingWeek < 2) return null;
   const passed = status.landingWeek - 1;
-  return `${counted(passed, 'week')} ${passed === 1 ? 'has' : 'have'} already passed. Add ${counted(passed, 'week')} to give her the whole block.`;
+  return `${counted(passed, 'week')} ${passed === 1 ? 'has' : 'have'} already passed. Add ${counted(passed, 'week')} to give ${pronouns.object} the whole block.`;
 }
 
-export function useWeeksField({ blocks, index, status, refusedBy, onCommit }: WeeksFieldInput) {
+export function useWeeksField({ blocks, index, status, pronouns, refusedBy, onCommit }: WeeksFieldInput) {
   const block = blocks[index];
   const [text, setText] = useState(String(block.weeks));
   const [problem, setProblem] = useState<string | null>(null);
   const [shownWeeks, setShownWeeks] = useState(block.weeks);
   const problemId = useId();
   const hintId = useId();
-  const hint = block.type === 'deload' ? DELOAD_WEEKS_HINT : landingHint(status);
+  const hint = block.type === 'deload' ? DELOAD_WEEKS_HINT : landingHint(status, pronouns);
   if (shownWeeks !== block.weeks) {
     setShownWeeks(block.weeks);
     setText(String(block.weeks));

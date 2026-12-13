@@ -20,6 +20,7 @@ import { BlockNumber } from '../../program-view/BlockNumber';
 import { useDestructiveConfirm, removeBlockRequest } from './DestructiveConfirm';
 import { usePlaceHeading } from './placeHeading';
 import { useWeeksField, WeeksField, WeeksFieldNotes } from './weeksField';
+import type { ClientPronouns } from '../../../utils/journeyLabels';
 
 export type BlocksUpdate = (blocks: Block[]) => Block[];
 
@@ -28,6 +29,7 @@ type BlockProblems = readonly RuleFinding<BlockingCode>[];
 type PlanBlockListProps = {
   plan: PlanUnderWay;
   clientName: string;
+  pronouns: ClientPronouns;
   problems: ReadonlyMap<string, BlockProblems>;
   deload: DeloadSource;
   onChange: (update: BlocksUpdate) => void;
@@ -83,6 +85,7 @@ function BlockDragLayer() {
 type BlockRowProps = {
   plan: PlanUnderWay;
   clientName: string;
+  pronouns: ClientPronouns;
   index: number;
   status: BlockStanding;
   instructionsId: string;
@@ -110,7 +113,7 @@ function PlanLine({ block, status, clientName }: { block: Block; status: BlockSt
   return progress ? <span className="text-text-secondary">{` · ${progress}`}</span> : null;
 }
 
-function BlockRow({ plan, clientName, index, status, instructionsId, problems, deload, handleRef, openRef, onHandleKey, onChange, onOpen, onRemove }: BlockRowProps) {
+function BlockRow({ plan, clientName, pronouns, index, status, instructionsId, problems, deload, handleRef, openRef, onHandleKey, onChange, onOpen, onRemove }: BlockRowProps) {
   const blocks = plan.draftBlocks;
   const block = blocks[index];
   const problemId = useId();
@@ -125,6 +128,7 @@ function BlockRow({ plan, clientName, index, status, instructionsId, problems, d
     blocks,
     index,
     status,
+    pronouns,
     refusedBy: lengthRefused ? problemId : undefined,
     onCommit: value => onChange(current => replaceAt(current, index, { ...current[index], weeks: value })),
   });
@@ -237,7 +241,7 @@ function BlockRow({ plan, clientName, index, status, instructionsId, problems, d
   );
 }
 
-export function PlanBlockList({ plan, clientName, problems, deload, onChange, onOpenBlock, onAddBlock }: PlanBlockListProps) {
+export function PlanBlockList({ plan, clientName, pronouns, problems, deload, onChange, onOpenBlock, onAddBlock }: PlanBlockListProps) {
   const blocks = plan.draftBlocks;
   const statuses = blocks.map((_, index) => blockStanding(plan, index));
   const instructionsId = useId();
@@ -297,6 +301,7 @@ export function PlanBlockList({ plan, clientName, problems, deload, onChange, on
               key={block.id}
               plan={plan}
               clientName={clientName}
+              pronouns={pronouns}
               index={index}
               status={statuses[index]}
               instructionsId={instructionsId}

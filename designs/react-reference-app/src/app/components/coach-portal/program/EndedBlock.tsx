@@ -19,13 +19,15 @@ import { planOn, type DayPlan, type WeekDay, type WeekView } from '../../program
 import { BlockHeader, type BlockHeaderProps } from './BlockHeader';
 import { useEditorAnnouncer } from './editorAnnouncer';
 import { useMeasuredHeight } from './useMeasuredHeight';
+import type { ClientPronouns } from '../../../utils/journeyLabels';
 
-type HeaderActions = Omit<BlockHeaderProps, 'plan' | 'index' | 'clientName' | 'refusals' | 'measureRef'>;
+type HeaderActions = Omit<BlockHeaderProps, 'plan' | 'index' | 'clientName' | 'pronouns' | 'refusals' | 'measureRef'>;
 
 type EndedBlockProps = {
   plan: PlanUnderWay;
   index: number;
   clientName: string;
+  pronouns: ClientPronouns;
   program: Program;
   version: ProgramVersion;
   preferredWeekday: Weekday;
@@ -160,7 +162,7 @@ function EndedWeek({ source }: { source: WeekSource }) {
 }
 
 /** An ended block opened in the builder: the header and its settings as a record, then the weeks she trained, which nothing here can change. */
-export function EndedBlock({ plan, index, clientName, program, version, preferredWeekday, exercises, header }: EndedBlockProps) {
+export function EndedBlock({ plan, index, clientName, pronouns, program, version, preferredWeekday, exercises, header }: EndedBlockProps) {
   const measured = useMeasuredHeight();
   const block = plan.draftBlocks[index];
   const refusals = placeRefusals(plan).filter(refusal => refusal.blockId === block.id);
@@ -169,7 +171,7 @@ export function EndedBlock({ plan, index, clientName, program, version, preferre
 
   return (
     <section data-parity-root="EndedBlock" className="grid grid-cols-[minmax(0,1fr)] gap-6" style={{ '--block-header-height': `${measured.height}px` } as CSSProperties}>
-      <BlockHeader key={block.id} plan={plan} index={index} clientName={clientName} refusals={refusals} measureRef={measured.measureRef} {...header} />
+      <BlockHeader key={block.id} plan={plan} index={index} clientName={clientName} pronouns={pronouns} refusals={refusals} measureRef={measured.measureRef} {...header} />
       <EndedWeek key={block.id} source={source} />
     </section>
   );

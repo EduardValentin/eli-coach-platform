@@ -55,6 +55,7 @@ function OpenBlockWorkspace({ program, draft, editor, openBlock }: Pick<EditorSe
         plan={editor.plan}
         index={openBlock.index}
         clientName={editor.clientName}
+        pronouns={editor.clientPronouns}
         program={program}
         version={draft}
         preferredWeekday={editor.ruleContext.preferredWeekday}
@@ -69,6 +70,7 @@ function OpenBlockWorkspace({ program, draft, editor, openBlock }: Pick<EditorSe
       blockIndex={openBlock.index}
       plan={editor.plan}
       clientName={editor.clientName}
+      pronouns={editor.clientPronouns}
       language={program.language}
       equipment={editor.equipment}
       level={program.level}
@@ -106,7 +108,7 @@ function StructureOverview({ program, draft, editor, onAddBlock }: Pick<EditorSe
       content={draft.content}
       plan={editor.plan}
       preferredWeekday={editor.ruleContext.preferredWeekday}
-      place={{ clientName: editor.clientName, onRestore: editor.restoreStartedBlocks }}
+      place={{ clientName: editor.clientName, pronouns: editor.clientPronouns, onRestore: editor.restoreStartedBlocks }}
       level={program.level}
       library={exercises}
       onChange={editor.updateBlocks}
