@@ -18,6 +18,8 @@ const PROGRAM_PUBLICATION_SEGMENT = `${PROGRAM_SEGMENT}/publication`;
 
 const PROGRAM_DRAFT_DISCARD_SEGMENT = `${PROGRAM_DRAFT_SEGMENT}/discard`;
 
+const PROGRAM_VERSIONS_SEGMENT = `${PROGRAM_SEGMENT}/versions`;
+
 const COACH_CLIENTS_API = "/api/coach/clients";
 
 const CLIENT_PROGRAM_API = "/api/client/program";
@@ -40,6 +42,7 @@ export const TRAINING_PROGRAMS_API_PATHS = {
   programDraft: `${COACH_CLIENTS_API}/:clientId/${PROGRAM_DRAFT_SEGMENT}`,
   programPublication: `${COACH_CLIENTS_API}/:clientId/${PROGRAM_PUBLICATION_SEGMENT}`,
   programDraftDiscard: `${COACH_CLIENTS_API}/:clientId/${PROGRAM_DRAFT_DISCARD_SEGMENT}`,
+  programVersionStart: `${COACH_CLIENTS_API}/:clientId/${PROGRAM_VERSIONS_SEGMENT}`,
   ownExerciseVideo: `${CLIENT_PROGRAM_API}/exercises/:exerciseId/video/:videoId`,
 } as const;
 
@@ -65,6 +68,10 @@ export function programPublicationPath(clientId: string): string {
 
 export function programDraftDiscardPath(clientId: string): string {
   return `${COACH_CLIENTS_API}/${encodeURIComponent(clientId)}/${PROGRAM_DRAFT_DISCARD_SEGMENT}`;
+}
+
+export function programVersionStartPath(clientId: string): string {
+  return `${COACH_CLIENTS_API}/${encodeURIComponent(clientId)}/${PROGRAM_VERSIONS_SEGMENT}`;
 }
 
 export function ownExerciseVideoPath(

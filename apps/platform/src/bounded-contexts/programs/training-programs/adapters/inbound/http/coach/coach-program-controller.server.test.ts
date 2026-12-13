@@ -20,6 +20,7 @@ import type {
   SaveProgramDraftUseCase,
   SettlePaidCoachingUseCase,
   StartProgramResult,
+  StartNextVersionUseCase,
   StartProgramUseCase,
 } from "~/bounded-contexts/programs/training-programs/domain/program";
 import { describe, expect, it, vi } from "vitest";
@@ -1585,6 +1586,9 @@ function createController(
     discardProgramDraftUseCase: {
       execute: discardProgramDraft,
     } as unknown as DiscardProgramDraftUseCase,
+    startNextVersionUseCase: {
+      execute: vi.fn(),
+    } as unknown as StartNextVersionUseCase,
     settlePaidCoachingUseCase: {
       execute: settlePaidCoaching,
     } as unknown as SettlePaidCoachingUseCase,

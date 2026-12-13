@@ -12,6 +12,7 @@ import {
   ReadProgramSetupUseCase,
   SaveProgramDraftUseCase,
   SettlePaidCoachingUseCase,
+  StartNextVersionUseCase,
   StartProgramUseCase,
 } from "~/bounded-contexts/programs/training-programs/domain/program";
 import type { ClockPort } from "~/bounded-contexts/programs/training-programs/domain/clock-port";
@@ -167,6 +168,11 @@ export function composeTrainingProgramsFeature(
       discardProgramDraftUseCase: new DiscardProgramDraftUseCase({
         ...programReads,
         exerciseUsagePort: exerciseLibrary.exerciseUsagePort,
+      }),
+      startNextVersionUseCase: new StartNextVersionUseCase({
+        ...programReads,
+        exerciseUsagePort: exerciseLibrary.exerciseUsagePort,
+        clockPort: handles.clockPort,
       }),
       settlePaidCoachingUseCase: new SettlePaidCoachingUseCase({
         paidCoachingPort,

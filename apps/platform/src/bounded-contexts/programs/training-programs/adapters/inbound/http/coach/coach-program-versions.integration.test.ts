@@ -1,0 +1,414 @@
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+} from "vitest";
+
+import { ApiIntegrationTestSuite } from "~integration-test-config/api-integration-test-suite";
+import { ClientOnboardingJourney } from "~integration-test-config/client-onboarding-journey";
+import {
+  ExerciseLibraryJourney,
+  type ExerciseFields,
+} from "~integration-test-config/exercise-library-journey";
+import {
+  COACH_SESSION,
+  PlatformRig,
+} from "~integration-test-config/platform-rig";
+import {
+  textNodesOf,
+  visibleDocument,
+} from "~integration-test-config/rendered-page";
+import {
+  stripeSubscriptionObject,
+  SubscriptionLifecycleJourney,
+} from "~integration-test-config/subscription-lifecycle-journey";
+import {
+  ANA,
+  FIRST_PURCHASE,
+  SubscriptionsJourney,
+} from "~integration-test-config/subscriptions-journey";
+import {
+  BACK_SQUAT,
+  beginnerPlan,
+  clientSessionOf,
+  exerciseRow,
+  programBuilderPage,
+  programPlan,
+  SIGNED_OUT,
+  TrainingProgramsJourney,
+} from "~integration-test-config/training-programs-journey";
+import { toUnixSeconds } from "~integration-test-config/wire-mock/expectations/stripe-api";
+
+const suite = new ApiIntegrationTestSuite();
+const rig = new PlatformRig(suite);
+const sales = new SubscriptionsJourney(rig);
+const onboarding = new ClientOnboardingJourney(rig, sales);
+const lifecycle = new SubscriptionLifecycleJourney(rig);
+const library = new ExerciseLibraryJourney(rig);
+const programs = new TrainingProgramsJourney(rig, onboarding);
+
+const ANA_CLIENT = clientSessionOf(ANA);
+
+const VERSION_ONE_PUBLISHED_AT = new Date("2026-12-04T12:00:00.000Z");
+
+const VERSION_TWO_STARTED_AT = new Date("2026-12-16T12:00:00.000Z");
+
+const UNKNOWN_CLIENT_ID = "0b8d2f7e-2f55-4d3e-9d7c-7d7a3f1c2b10";
+
+const HIP_THRUST: ExerciseFields = {
+  ...BACK_SQUAT,
+  name: "Hip thrust",
+  primaryMuscles: ["Glutes"],
+  secondaryMuscles: ["Hamstrings"],
+  equipment: ["Barbell"],
+  pattern: "hinge",
+};
+
+describe("starting a new version of a client's published program", () => {
+  beforeAll(async () => {
+    process.env.BOOTSTRAP_COACH_AUTH_SUBJECT_ID = COACH_SESSION.subjectId;
+    await suite.start();
+  });
+
+  beforeEach(async () => {
+    await rig.switchWaitlistModeOff();
+    await rig.provisionCoach();
+  });
+
+  afterEach(async () => {
+    rig.releaseClock();
+    await suite.reset();
+  });
+
+  afterAll(async () => {
+    await suite.stop();
+    delete process.env.BOOTSTRAP_COACH_AUTH_SUBJECT_ID;
+  });
+
+  describe("a start", () => {
+    it("adds a draft numbered 2 holding version 1's content, answers the builder to open, and the builder opens", async () => {
+      // arrange
+      const clientId = await publishedOnFriday();
+      const [versionOne] = await programs.versionRowsOf(clientId);
+      await rig.holdClock(VERSION_TWO_STARTED_AT);
+
+      // act
+      const response = await programs.startVersion(clientId, COACH_SESSION);
+
+      // assert
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({
+        status: "started",
+        redirectTo: programBuilderPage(clientId),
+      });
+      expect(await programs.versionRowsOf(clientId)).toEqual([
+        { number: 1, status: "published", content: versionOne?.content },
+        { number: 2, status: "draft", content: versionOne?.content },
+      ]);
+      expect((await programs.openBuilder(COACH_SESSION, clientId)).status).toBe(
+        200,
+      );
+    });
+
+    it("answers two starts sent at once with the same builder address and adds one draft", async () => {
+      // arrange
+      const clientId = await publishedOnFriday();
+      await rig.holdClock(VERSION_TWO_STARTED_AT);
+
+      // act
+      const responses = await Promise.all([
+        programs.startVersion(clientId, COACH_SESSION),
+        programs.startVersion(clientId, COACH_SESSION),
+      ]);
+
+      // assert
+      expect(responses.map((response) => response.status)).toEqual([200, 200]);
+      expect(
+        await Promise.all(responses.map((response) => response.json())),
+      ).toEqual([
+        { status: "started", redirectTo: programBuilderPage(clientId) },
+        { status: "started", redirectTo: programBuilderPage(clientId) },
+      ]);
+      expect(await programs.draftRowsOf(clientId)).toHaveLength(1);
+      expect(
+        (await programs.versionRowsOf(clientId)).map(({ number }) => number),
+      ).toEqual([1, 2]);
+    });
+
+    it("copies a row whose exercise was archived after version 1 was published, intact", async () => {
+      // arrange
+      const clientId = await publishedOnFriday();
+      const squat = await storedSquat();
+      expect((await library.archive(COACH_SESSION, squat.id)).status).toBe(200);
+      await rig.holdClock(VERSION_TWO_STARTED_AT);
+
+      // act
+      const response = await programs.startVersion(clientId, COACH_SESSION);
+
+      // assert
+      expect(response.status).toBe(200);
+      const [versionOne, draft] = await programs.versionRowsOf(clientId);
+      expect(draft?.content).toEqual(versionOne?.content);
+      expect(
+        draft?.content.plan.blocks.flatMap((block) =>
+          block.sessions.flatMap((session) => session.rows),
+        ),
+      ).toEqual([
+        expect.objectContaining({ exerciseId: squat.id }),
+        expect.objectContaining({ exerciseId: squat.id }),
+        expect.objectContaining({ exerciseId: squat.id }),
+      ]);
+    });
+  });
+
+  describe("what a start finds", () => {
+    it("refuses a start with no draft once her coaching has ended and adds nothing", async () => {
+      // arrange
+      const clientId = await publishedOnFriday();
+      await rig.holdClock(VERSION_TWO_STARTED_AT);
+      await endHerCoaching();
+
+      // act
+      const response = await programs.startVersion(clientId, COACH_SESSION);
+
+      // assert
+      expect(response.status).toBe(409);
+      expect(await response.json()).toEqual({ error: "coaching-ended" });
+      expect(await programs.draftRowsOf(clientId)).toEqual([]);
+      expect(await programs.versionRowsOf(clientId)).toHaveLength(1);
+    });
+
+    it("answers the builder of the draft started before her coaching ended", async () => {
+      // arrange
+      const clientId = await publishedOnFriday();
+      await rig.holdClock(VERSION_TWO_STARTED_AT);
+      await expectStatus(programs.startVersion(clientId, COACH_SESSION), 200);
+      await endHerCoaching();
+
+      // act
+      const response = await programs.startVersion(clientId, COACH_SESSION);
+
+      // assert
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({
+        status: "started",
+        redirectTo: programBuilderPage(clientId),
+      });
+      expect(await programs.versionRowsOf(clientId)).toHaveLength(2);
+    });
+
+    it("answers the builder of her version 1 draft and adds no version", async () => {
+      // arrange
+      const clientId = await programs.clientWithPublishableDraft({
+        visitor: ANA,
+        purchase: FIRST_PURCHASE,
+      });
+
+      // act
+      const response = await programs.startVersion(clientId, COACH_SESSION);
+
+      // assert
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({
+        status: "started",
+        redirectTo: programBuilderPage(clientId),
+      });
+      expect(await programs.versionRowsOf(clientId)).toEqual([
+        expect.objectContaining({ number: 1, status: "draft" }),
+      ]);
+    });
+
+    it("answers 404 for a client without a program", async () => {
+      // arrange
+      const clientId = await programs.approvedClient(ANA_CLIENT);
+
+      // act
+      const response = await programs.startVersion(clientId, COACH_SESSION);
+
+      // assert
+      expect(response.status).toBe(404);
+      expect(await programs.programRowsOf(clientId)).toEqual([]);
+    });
+  });
+
+  describe("the draft beside the published version", () => {
+    it("keeps an exercise only the new draft uses from being deleted", async () => {
+      // arrange
+      const clientId = await publishedOnFriday();
+      const hipThrust = await library.createAccepted(COACH_SESSION, HIP_THRUST);
+      await rig.holdClock(VERSION_TWO_STARTED_AT);
+      await expectStatus(programs.startVersion(clientId, COACH_SESSION), 200);
+      await programs.saveOverStoredDraft(
+        clientId,
+        withFoundationExercise((await storedSquat()).id, hipThrust.id),
+      );
+
+      // act
+      const response = await library.remove(COACH_SESSION, hipThrust.id);
+
+      // assert
+      expect(response.status).toBe(409);
+      expect(await response.json()).toEqual({
+        error: "in-use",
+        programCount: 1,
+      });
+    });
+
+    it("leaves version 1 and both program pages as they were when the draft names an exercise in this week's session", async () => {
+      // arrange
+      const clientId = await publishedOnFriday();
+      const hipThrust = await library.createAccepted(COACH_SESSION, HIP_THRUST);
+      await rig.holdClock(VERSION_TWO_STARTED_AT);
+      await expectStatus(programs.startVersion(clientId, COACH_SESSION), 200);
+      const [versionOne] = await programs.versionRowsOf(clientId);
+      const [publication] = await programs.publicationRowsOf(clientId);
+
+      // act
+      await programs.saveOverStoredDraft(
+        clientId,
+        withFoundationExercise((await storedSquat()).id, hipThrust.id),
+      );
+
+      // assert
+      expect((await programs.versionRowsOf(clientId))[0]).toEqual(versionOne);
+      expect((await programs.publicationRowsOf(clientId))[0]).toEqual(
+        publication,
+      );
+      const coachPage = await programs.openProgramPage(COACH_SESSION, clientId);
+      expect(coachPage.status).toBe(200);
+      expect(textNodesOf(await visibleDocument(coachPage))).not.toContain(
+        HIP_THRUST.name,
+      );
+      const ownPage = await programs.openOwnProgram(ANA_CLIENT);
+      expect(ownPage.status).toBe(200);
+      const ownBody = await ownPage.text();
+      expect(ownBody).not.toContain(HIP_THRUST.name);
+      expect(ownBody).not.toContain(hipThrust.id);
+    });
+  });
+
+  describe("access", () => {
+    it("refuses a signed-in client's start and adds nothing", async () => {
+      // arrange
+      const clientId = await publishedOnFriday();
+
+      // act
+      const response = await programs.startVersion(clientId, ANA_CLIENT);
+
+      // assert
+      expect(response.status).toBe(403);
+      expect(await programs.draftRowsOf(clientId)).toEqual([]);
+    });
+
+    it("sends a signed-out visitor's start to sign in and adds nothing", async () => {
+      // arrange
+      const clientId = await publishedOnFriday();
+
+      // act
+      const response = await programs.startVersion(clientId, SIGNED_OUT);
+
+      // assert
+      expect(response.status).toBe(302);
+      expect(response.headers.get("location")).toContain("/sign-in");
+      expect(await programs.draftRowsOf(clientId)).toEqual([]);
+    });
+
+    it.each([
+      ["a client no one paid for", UNKNOWN_CLIENT_ID],
+      ["an id that is not one", "not-a-client-id"],
+    ])("answers 404 to a start for %s", async (_case, clientId) => {
+      // arrange
+      const publishedClientId = await publishedOnFriday();
+
+      // act
+      const response = await programs.startVersion(clientId, COACH_SESSION);
+
+      // assert
+      expect(response.status).toBe(404);
+      expect(await programs.draftRowsOf(publishedClientId)).toEqual([]);
+    });
+
+    it("answers any method but POST with 405 and adds nothing", async () => {
+      // arrange
+      const clientId = await publishedOnFriday();
+
+      // act
+      const response = await rig.requestAs(
+        COACH_SESSION,
+        `/api/coach/clients/${clientId}/program/versions`,
+      );
+
+      // assert
+      expect(response.status).toBe(405);
+      expect(await programs.draftRowsOf(clientId)).toEqual([]);
+    });
+  });
+});
+
+function publishedOnFriday(): Promise<string> {
+  return programs.beginnerPlanPublishedOn(VERSION_ONE_PUBLISHED_AT);
+}
+
+/** The beginner plan with a second row in Foundation's Tuesday session, which every week of the block holds. */
+function withFoundationExercise(squatId: string, exerciseId: string) {
+  const [foundation, ...others] = beginnerPlan(squatId).plan.blocks;
+
+  if (!foundation) {
+    throw new Error("The beginner plan has no Foundation block.");
+  }
+
+  return programPlan(
+    {
+      ...foundation,
+      sessions: foundation.sessions.map((session) => ({
+        ...session,
+        rows: [...session.rows, exerciseRow("foundation-row-2", exerciseId)],
+      })),
+    },
+    ...others,
+  );
+}
+
+async function storedSquat() {
+  const squat = (await library.exerciseRows()).find(
+    ({ name }) => name === BACK_SQUAT.name,
+  );
+
+  if (!squat) {
+    throw new Error("The library holds no back squat.");
+  }
+
+  return squat;
+}
+
+async function endHerCoaching(): Promise<void> {
+  const response = await lifecycle.deliverEvent({
+    id: "evt_versions_coaching_ended",
+    type: "customer.subscription.deleted",
+    object: stripeSubscriptionObject({
+      status: "canceled",
+      ended_at: toUnixSeconds(rig.now()),
+    }),
+  });
+
+  if (response.status !== 200) {
+    throw new Error(`Ending her coaching answered ${response.status}.`);
+  }
+}
+
+async function expectStatus(
+  pending: Promise<Response>,
+  status: number,
+): Promise<void> {
+  const response = await pending;
+
+  if (response.status !== status) {
+    throw new Error(
+      `Expected ${status}, answered ${response.status}: ${await response.text()}`,
+    );
+  }
+}

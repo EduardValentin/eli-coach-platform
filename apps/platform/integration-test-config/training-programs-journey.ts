@@ -304,6 +304,40 @@ export function filledPlan(exerciseId: string) {
   );
 }
 
+/** The beginner plan of the spec's dated example: Foundation 4 weeks, Hypertrophy 6, Deload 1, each with a Tuesday session holding the exercise and no cardio day. */
+export function beginnerPlan(exerciseId: string) {
+  return programPlan(
+    ...[
+      { id: "foundation", type: "foundation", weeks: 4 },
+      { id: "hypertrophy", type: "hypertrophy", weeks: 6 },
+      { id: "deload", type: "deload", weeks: 1 },
+    ].map((block) =>
+      planBlock({
+        ...block,
+        days: sessionOnTuesday(block.id),
+        rows: [exerciseRow(`${block.id}-row-1`, exerciseId, { slot: "A" })],
+      }),
+    ),
+  );
+}
+
+function withMondayCheckIn(
+  submission: OnboardingSubmission,
+): OnboardingSubmission {
+  const { answers } = submission;
+
+  return {
+    ...submission,
+    answers: {
+      ...answers,
+      "nutrition-lifestyle": {
+        ...answers["nutrition-lifestyle"],
+        checkInDay: "Monday",
+      },
+    },
+  };
+}
+
 /** The session a paid client signs in with, one per visitor. */
 export function clientSessionOf(visitor: Visitor): AccountSession {
   const name = visitor.email.replace(/[^a-z0-9]/gi, "_");
@@ -375,6 +409,8 @@ const OWN_EXERCISE_VIDEO_ADDRESS = "/api/client/program/exercises";
 
 const PUBLISHING_TIME_ZONE = "Europe/London";
 
+const UTC = "UTC";
+
 const READING_SETUP: ProgramSetupRequest = {
   goal: "Lose fat",
   level: "beginner",
@@ -418,6 +454,10 @@ function programPublicationAddress(clientId: string): string {
 
 function programDraftDiscardAddress(clientId: string): string {
   return `/api/coach/clients/${clientId}/program/draft/discard`;
+}
+
+function programVersionStartAddress(clientId: string): string {
+  return `/api/coach/clients/${clientId}/program/versions`;
 }
 
 /**
@@ -537,6 +577,41 @@ export class TrainingProgramsJourney {
     }
 
     return clientId;
+  }
+
+  /**
+   * Her client id: admitted and approved at the instant, with a Monday
+   * check-in day, and the content (the beginner plan with every block filled
+   * unless given) published as version 1 at that instant, read in UTC.
+   */
+  async beginnerPlanPublishedOn(
+    instant: Date,
+    content?: unknown,
+  ): Promise<string> {
+    await this.rig.holdClock(instant);
+    const versionOne = content ?? (await this.beginnerPlanContent());
+    const clientId = await this.approvedClient(
+      clientSessionOf(ANA),
+      withMondayCheckIn(regularSubmission()),
+    );
+    await this.start(clientId, PREFILLED_BEGINNER_SETUP);
+    await this.saveOverStoredDraft(clientId, versionOne);
+    const response = await this.publishStoredDraft(clientId, UTC);
+
+    if (response.status !== 200) {
+      throw new Error(
+        `Publishing her version 1 answered ${response.status}: ${await response.text()}`,
+      );
+    }
+
+    return clientId;
+  }
+
+  /** The request "New version" sends, from her program page or her card. */
+  startVersion(clientId: string, session: Requester): Promise<Response> {
+    return this.send(session, programVersionStartAddress(clientId), {
+      method: "POST",
+    });
   }
 
   /** The page her portal's Program entry opens. */
@@ -696,6 +771,12 @@ export class TrainingProgramsJourney {
         order by versions.number`,
       values: [clientId],
     });
+  }
+
+  private async beginnerPlanContent(): Promise<unknown> {
+    const squat = await this.library.createAccepted(COACH_SESSION, BACK_SQUAT);
+
+    return beginnerPlan(squat.id);
   }
 
   private send(

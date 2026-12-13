@@ -114,6 +114,7 @@ export {
   type ProgramSetupValues,
 } from "./program-setup";
 export {
+  type DraftAddition,
   type DraftProgramRemoval,
   type DraftPublishOutcome,
   type DraftSaveOutcome,
@@ -170,6 +171,10 @@ export {
   type SlotUnit,
 } from "./session-editing";
 export { SessionTiming } from "./session-timing";
+export {
+  StartNextVersionUseCase,
+  type StartNextVersionResult,
+} from "./start-next-version-use-case";
 export { SplitTemplate, type SlotPlan } from "./split-template";
 export {
   WARM_UP_REPS,

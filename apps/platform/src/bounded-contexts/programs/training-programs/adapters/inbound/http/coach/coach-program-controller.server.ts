@@ -15,6 +15,8 @@ import type {
   SaveProgramDraftResult,
   SaveProgramDraftUseCase,
   SettlePaidCoachingUseCase,
+  StartNextVersionResult,
+  StartNextVersionUseCase,
   StartProgramResult,
   StartProgramUseCase,
 } from "~/bounded-contexts/programs/training-programs/domain/program";
@@ -57,6 +59,11 @@ import {
   type ProgramPageView,
 } from "~/bounded-contexts/programs/training-programs/public/program-page";
 import {
+  PROGRAM_VERSION_START_ERRORS,
+  programVersionStartedAnswerSchema,
+  programVersionStartErrorSchema,
+} from "~/bounded-contexts/programs/training-programs/public/program-version-start";
+import {
   programSetupChoices,
   programSetupRequestSchema,
   type ProgramCreateOutcome,
@@ -81,6 +88,7 @@ type CoachProgramControllerOptions = {
   publishProgramUseCase: PublishProgramUseCase;
   announceProgramPublicationUseCase: AnnounceProgramPublicationUseCase;
   discardProgramDraftUseCase: DiscardProgramDraftUseCase;
+  startNextVersionUseCase: StartNextVersionUseCase;
   settlePaidCoachingUseCase: SettlePaidCoachingUseCase;
   unitOfWork: UnitOfWork;
   programIncidentsPort: ProgramIncidentsPort;
@@ -121,6 +129,15 @@ const DISCARD_ERROR_STATUS: Record<
   number
 > = {
   "not-a-draft": 409,
+  "no-program": 404,
+};
+
+const VERSION_START_ERROR_STATUS: Record<
+  (typeof PROGRAM_VERSION_START_ERRORS)[number],
+  number
+> = {
+  "coaching-ended": 409,
+  "nothing-published": 409,
   "no-program": 404,
 };
 
@@ -390,6 +407,22 @@ export class CoachProgramController {
     return this.discardResponse(result, target);
   }
 
+  async startVersion(
+    args: ActionFunctionArgs,
+    clientId: string | undefined,
+  ): Promise<Response> {
+    const coach = args.context.get(accessContext).requirePortalAccess("COACH");
+    const target = this.requireClientId(clientId);
+    const result = await this.options.unitOfWork(() =>
+      this.options.startNextVersionUseCase.execute({
+        clientId: target,
+        coachAccountId: coach.id,
+      }),
+    );
+
+    return this.versionStartResponse(result, target);
+  }
+
   private publishedVersionOne(result: PublishProgramResult): boolean {
     return (
       result.status === "published" &&
@@ -455,6 +488,29 @@ export class CoachProgramController {
         return Response.json(
           programDraftDiscardErrorSchema.parse({ error: result.status }),
           { status: DISCARD_ERROR_STATUS[result.status] },
+        );
+    }
+  }
+
+  private versionStartResponse(
+    result: StartNextVersionResult,
+    clientId: string,
+  ): Response {
+    switch (result.status) {
+      case "started":
+      case "continued":
+        return Response.json(
+          programVersionStartedAnswerSchema.parse({
+            status: "started",
+            redirectTo: programBuilderPath(clientId),
+          }),
+        );
+      case "unknown-client":
+        return this.notFoundResponse();
+      default:
+        return Response.json(
+          programVersionStartErrorSchema.parse({ error: result.status }),
+          { status: VERSION_START_ERROR_STATUS[result.status] },
         );
     }
   }

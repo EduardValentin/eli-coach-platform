@@ -5,6 +5,7 @@ import {
 import { executorOf, inSavepoint } from "~/shared/database/index.server";
 import {
   Program,
+  type DraftAddition,
   type DraftProgramRemoval,
   type DraftPublishOutcome,
   type DraftSaveOutcome,
@@ -23,6 +24,13 @@ import {
 } from "~/bounded-contexts/programs/training-programs/adapters/outbound/persistence/schema.server";
 
 const UNIQUE_VIOLATION_CODE = "23505";
+
+const VERSION_NUMBER_PER_PROGRAM = "program_versions_program_id_number_pk";
+
+const DRAFT_EXISTS_CONSTRAINTS: readonly string[] = [
+  programsConstraints.draftPerProgram,
+  VERSION_NUMBER_PER_PROGRAM,
+];
 
 type ProgramVersionRow = typeof programVersionsTable.$inferSelect;
 
@@ -75,6 +83,31 @@ export class PostgresProgramStoreRepository implements ProgramStorePort {
       return "added";
     } catch (error) {
       return this.clientHasProgramOrRethrow(error);
+    }
+  }
+
+  async addDraft(program: Program): Promise<DraftAddition> {
+    const { id, updatedAt, versions } = program.toSnapshot();
+    const draft = versions.find((version) => version.status === "draft");
+
+    if (!draft) {
+      throw new Error("A program without a draft has no draft to add.");
+    }
+
+    try {
+      await inSavepoint(this.executor, async (savepoint) => {
+        await savepoint
+          .insert(programVersionsTable)
+          .values({ programId: id, ...draft });
+        await savepoint
+          .update(programsTable)
+          .set({ updatedAt })
+          .where(eq(programsTable.id, id));
+      });
+
+      return "added";
+    } catch (error) {
+      return this.draftExistsOrRethrow(error);
     }
   }
 
@@ -190,17 +223,33 @@ export class PostgresProgramStoreRepository implements ProgramStorePort {
   }
 
   private clientHasProgramOrRethrow(error: unknown): "client-has-program" {
-    const clientHasProgram = isCausedByDatabaseError(
-      error,
-      ({ code, constraint }) =>
-        code === UNIQUE_VIOLATION_CODE &&
-        constraint === programsConstraints.programPerClient,
-    );
-
-    if (!clientHasProgram) {
+    if (
+      !this.violatesUniqueness(error, [programsConstraints.programPerClient])
+    ) {
       throw error;
     }
 
     return "client-has-program";
+  }
+
+  private draftExistsOrRethrow(error: unknown): "draft-exists" {
+    if (!this.violatesUniqueness(error, DRAFT_EXISTS_CONSTRAINTS)) {
+      throw error;
+    }
+
+    return "draft-exists";
+  }
+
+  private violatesUniqueness(
+    error: unknown,
+    constraints: readonly string[],
+  ): boolean {
+    return isCausedByDatabaseError(
+      error,
+      ({ code, constraint }) =>
+        code === UNIQUE_VIOLATION_CODE &&
+        constraint !== null &&
+        constraints.includes(constraint),
+    );
   }
 }

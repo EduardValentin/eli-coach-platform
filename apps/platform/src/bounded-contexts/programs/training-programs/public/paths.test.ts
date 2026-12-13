@@ -13,6 +13,7 @@ import {
   programPagePath,
   programPublicationPath,
   programSetupPath,
+  programVersionStartPath,
   TRAINING_PROGRAMS_API_PATHS,
 } from "./paths";
 
@@ -96,6 +97,21 @@ describe("training program paths", () => {
     expect(address).toBe(
       `/api/coach/clients/${CLIENT_ID}/program/draft/discard`,
     );
+    expect(match?.params.clientId).toBe(CLIENT_ID);
+  });
+
+  it("addresses the start of a client's next version", () => {
+    // arrange
+    const address = programVersionStartPath(CLIENT_ID);
+
+    // act
+    const match = matchPath(
+      TRAINING_PROGRAMS_API_PATHS.programVersionStart,
+      address,
+    );
+
+    // assert
+    expect(address).toBe(`/api/coach/clients/${CLIENT_ID}/program/versions`);
     expect(match?.params.clientId).toBe(CLIENT_ID);
   });
 
