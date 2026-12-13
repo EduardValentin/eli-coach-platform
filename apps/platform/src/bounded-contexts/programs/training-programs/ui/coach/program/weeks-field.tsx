@@ -86,19 +86,11 @@ export function useWeeksField({
 
   function change(event: ChangeEvent<HTMLInputElement>) {
     const raw = event.target.value;
-    setProblem(null);
-    const weeks = weeksFrom(raw);
-    if (weeks === null) {
-      setText(raw);
-      return;
-    }
-    const refusal = weeksRunRefusal(underWay, weeks);
-    if (refusal) {
-      setText(String(block.weeks));
-      setProblem(refusal);
-      return;
-    }
     setText(raw);
+    const weeks = weeksFrom(raw);
+    const refusal = weeks === null ? null : weeksRunRefusal(underWay, weeks);
+    setProblem(refusal);
+    if (weeks === null || refusal) return;
     onCommit(weeks);
   }
 
@@ -162,7 +154,7 @@ export function WeeksFieldNotes({
         </p>
       )}
       {field.problem && (
-        <InlineProblem id={field.problem.id}>
+        <InlineProblem id={field.problem.id} role="alert">
           {field.problem.text}
         </InlineProblem>
       )}

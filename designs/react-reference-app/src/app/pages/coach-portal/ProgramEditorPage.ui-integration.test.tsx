@@ -104,9 +104,12 @@ describe('ProgramEditorPage', () => {
     await user.type(weeks, '1');
 
     // assert
-    expect(screen.getByText('This block has already run 3 weeks')).toBeInTheDocument();
-    expect(weeks).toHaveValue(4);
+    expect(screen.getByRole('alert')).toHaveTextContent('This block has already run 3 weeks');
+    expect(weeks).toHaveValue(1);
     expect(within(rail()).getByRole('button', { name: /^1 Foundation/ })).toBeInTheDocument();
+    await user.tab();
+    expect(weeks).toHaveValue(4);
+    expect(weeks).toHaveAccessibleDescription('This block has already run 3 weeks');
   });
 
   it('adds a block after the last one with the previous sessions', async () => {
@@ -885,18 +888,42 @@ describe('ProgramEditorPage on a later draft', () => {
     await user.type(weeks, '1');
 
     // assert
-    expect(weeks).toHaveValue(6);
+    expect(weeks).toHaveValue(1);
     expect(weeks).toHaveAttribute('aria-invalid', 'true');
     expect(weeks).toHaveAccessibleDescription('This block has already run 2 weeks');
-    await user.type(weeks, '{Backspace}7');
+    expect(screen.getByRole('alert')).toHaveTextContent('This block has already run 2 weeks');
+    expect(within(blockRows()[1]).getByText('· week 2 of 6')).toBeInTheDocument();
+    await user.tab();
+    expect(weeks).toHaveValue(6);
+    expect(weeks).toHaveAccessibleDescription('This block has already run 2 weeks');
+    await user.clear(weeks);
+    await user.type(weeks, '7');
     expect(screen.queryByText('This block has already run 2 weeks')).not.toBeInTheDocument();
     expect(weeks).not.toHaveAttribute('aria-invalid');
     await user.click(within(rail()).getByRole('button', { name: /^2 Hypertrophy/ }));
     const settingsWeeks = screen.getByRole('spinbutton', { name: 'Weeks' });
     await user.clear(settingsWeeks);
     await user.type(settingsWeeks, '1');
-    expect(settingsWeeks).toHaveValue(7);
+    expect(settingsWeeks).toHaveValue(1);
     expect(settingsWeeks).toHaveAccessibleDescription('This block has already run 2 weeks');
+    expect(screen.getByRole('alert')).toHaveTextContent('This block has already run 2 weeks');
+    await user.tab();
+    expect(settingsWeeks).toHaveValue(7);
+  });
+
+  it('takes a length typed digit by digit through a refused first digit', async () => {
+    // arrange
+    const user = await openOverview(`${UNDER_WAY}&pseed=versions-and-draft`);
+    const weeks = within(blockRows()[1]).getByRole('spinbutton', { name: 'Weeks of block 2' });
+
+    // act
+    await user.clear(weeks);
+    await user.type(weeks, '12');
+
+    // assert
+    expect(weeks).toHaveValue(12);
+    expect(weeks).not.toHaveAttribute('aria-invalid');
+    expect(within(blockRows()[1]).getByText('· week 2 of 12')).toBeInTheDocument();
   });
 
   it('refuses turning the block she is in into a Deload once a second week has started', async () => {
@@ -911,6 +938,7 @@ describe('ProgramEditorPage on a later draft', () => {
     expect(type).toHaveTextContent('Hypertrophy');
     expect(type).toHaveAttribute('aria-invalid', 'true');
     expect(type).toHaveAccessibleDescription('This block has already run 2 weeks. A Deload lasts one week.');
+    expect(screen.getByRole('alert')).toHaveTextContent('This block has already run 2 weeks. A Deload lasts one week.');
   });
 
   it('lets the block she is in become a Deload in its first week', async () => {

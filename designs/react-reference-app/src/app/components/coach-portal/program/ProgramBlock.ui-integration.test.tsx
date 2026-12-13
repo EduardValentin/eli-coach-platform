@@ -1,5 +1,6 @@
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { addMonths } from 'date-fns';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { ProgramBlock } from './ProgramBlock';
@@ -276,6 +277,21 @@ describe('ProgramBlock', () => {
     expect(await screen.findByText('/coach/clients/c1/program/draft', {}, SERVICE_TIMEOUT)).toBeInTheDocument();
     const section = programSection();
     expect(within(section).getByRole('link', { name: 'Continue draft' })).toBeInTheDocument();
+    expect(within(section).queryByRole('button', { name: 'New version' })).not.toBeInTheDocument();
+  });
+
+  it('moves focus to its heading when her coaching has ended by the time she starts a new version', async () => {
+    // arrange
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const user = renderBlock('&pseed=published&jstage=program-ready&jsub=cancelled');
+    vi.setSystemTime(addMonths(new Date(), 7));
+
+    // act
+    await user.click(within(programSection()).getByRole('button', { name: 'New version' }));
+
+    // assert
+    const section = programSection();
+    await vi.waitFor(() => expect(within(section).getByRole('heading', { name: 'Program' })).toHaveFocus(), SERVICE_TIMEOUT);
     expect(within(section).queryByRole('button', { name: 'New version' })).not.toBeInTheDocument();
   });
 });

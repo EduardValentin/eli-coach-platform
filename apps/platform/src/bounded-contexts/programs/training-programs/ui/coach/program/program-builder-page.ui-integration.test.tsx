@@ -1747,7 +1747,7 @@ describe("a later draft of a plan under way", () => {
     ).toBeInTheDocument();
   });
 
-  it("refuses fewer weeks than she has run in the block she is in, on the overview, and takes as many", async () => {
+  it("refuses fewer weeks than she has run in the block she is in, on the overview, keeping what was typed unsaved until the field is left", async () => {
     // arrange
     answerSaves(savedAt(FIRST_SAVE_AT));
     storedView = laterDraft(SIXTEENTH_DECEMBER);
@@ -1760,19 +1760,44 @@ describe("a later draft of a plan under way", () => {
     // act
     await user.clear(weeks);
     await user.type(weeks, "1");
+    await advance(SAVE_DELAY_MS);
 
     // assert
-    expect(weeks).toHaveValue(4);
+    expect(weeks).toHaveValue(1);
     expect(weeks).toBeInvalid();
     expect(weeks).toHaveAccessibleDescription(
       "This block has already run 2 weeks",
     );
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "This block has already run 2 weeks",
+    );
+    expect(saveRequests).toEqual([]);
+    await user.tab();
+    expect(weeks).toHaveValue(4);
+    expect(weeks).toHaveAccessibleDescription(
+      "This block has already run 2 weeks",
+    );
+  });
+
+  it("takes a length she types digit by digit through a refused first digit, on the overview", async () => {
+    // arrange
+    answerSaves(savedAt(FIRST_SAVE_AT));
+    storedView = laterDraft(SIXTEENTH_DECEMBER);
+    const user = await renderBuilder();
+    await user.click(
+      within(sectionList()).getByRole("button", { name: "Overview" }),
+    );
+    const weeks = screen.getByRole("spinbutton", { name: "Weeks of block 1" });
+
+    // act
     await user.clear(weeks);
-    await user.type(weeks, "2");
+    await user.type(weeks, "12");
     await advance(SAVE_DELAY_MS);
-    expect(weeks).toHaveValue(2);
+
+    // assert
+    expect(weeks).toHaveValue(12);
     expect(weeks).not.toBeInvalid();
-    expect(savedBlocks(saveRequests.at(-1)!)[0].weeks).toBe(2);
+    expect(savedBlocks(saveRequests.at(-1)!)[0].weeks).toBe(12);
   });
 
   it("refuses fewer weeks than she has run in the block's own settings too", async () => {
@@ -1789,16 +1814,19 @@ describe("a later draft of a plan under way", () => {
     // act
     await user.clear(weeks);
     await user.type(weeks, "1");
+    await advance(SAVE_DELAY_MS);
 
     // assert
-    expect(weeks).toHaveValue(4);
-    expect(weeks).toHaveAccessibleDescription(
+    expect(weeks).toHaveValue(1);
+    expect(weeks).toBeInvalid();
+    expect(screen.getByRole("alert")).toHaveTextContent(
       "This block has already run 2 weeks",
     );
-    await user.clear(weeks);
+    expect(saveRequests).toEqual([]);
     await user.type(weeks, "2");
     await advance(SAVE_DELAY_MS);
-    expect(savedBlocks(saveRequests.at(-1)!)[0].weeks).toBe(2);
+    expect(weeks).toHaveValue(12);
+    expect(savedBlocks(saveRequests.at(-1)!)[0].weeks).toBe(12);
   });
 
   it("lets the blocks ahead swap and be removed", async () => {
@@ -1865,6 +1893,9 @@ describe("a later draft of a plan under way", () => {
     expect(type).toHaveTextContent("Hypertrophy");
     expect(type).toBeInvalid();
     expect(type).toHaveAccessibleDescription(
+      "This block has already run 2 weeks. A Deload lasts one week.",
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent(
       "This block has already run 2 weeks. A Deload lasts one week.",
     );
   });

@@ -488,6 +488,25 @@ describe("the coach's versions list", () => {
     ).toHaveAttribute("href", programBuilderPath(CLIENT_ID));
   });
 
+  it("names the draft's source by the published version's number, not by counting back from the draft", async () => {
+    // arrange
+    const page = withVersionThreeDrafted(PUBLISHED);
+
+    // act
+    await renderPage({
+      ...page,
+      versions: page.versions.map((version) =>
+        version.status === "draft" ? { ...version, number: 4 } : version,
+      ),
+    });
+
+    // assert
+    const [draft] = within(
+      screen.getByRole("region", { name: "Versions" }),
+    ).getAllByRole("listitem");
+    expect(draft).toHaveTextContent(/from version 2/);
+  });
+
   it("offers nothing on the published and the superseded rows", async () => {
     // arrange, act
     await renderPage(withVersionThreeDrafted(PUBLISHED));

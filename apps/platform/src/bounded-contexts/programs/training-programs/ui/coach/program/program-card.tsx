@@ -12,7 +12,7 @@ import {
 } from "~/shared/design-system/portal";
 import { buttonVariants } from "~/shared/design-system/primitives";
 import { CircleCheck, CircleDashed, ClipboardList } from "lucide-react";
-import { useId, type ReactNode } from "react";
+import { useId, useRef, type ReactNode } from "react";
 import { Link } from "react-router";
 
 import {
@@ -260,7 +260,10 @@ function ContinueDraft({ clientId }: { clientId: string }) {
   );
 }
 
-function footerOf({ card, clientId }: ProgramCardProps): ReactNode {
+function footerOf(
+  { card, clientId }: ProgramCardProps,
+  onRefused: () => void,
+): ReactNode {
   switch (card.state) {
     case "draft":
     case "draft-coaching-ended":
@@ -277,6 +280,7 @@ function footerOf({ card, clientId }: ProgramCardProps): ReactNode {
           <NextVersionAction
             clientId={clientId}
             offer={card.nextVersion}
+            onRefused={onRefused}
             placement="card-footer"
           />
         </>
@@ -287,12 +291,15 @@ function footerOf({ card, clientId }: ProgramCardProps): ReactNode {
 }
 
 export function ProgramCard(props: ProgramCardProps) {
+  const heading = useRef<HTMLHeadingElement>(null);
+
   return (
     <SettingsSection
       className="mb-8"
       data-parity-root="ProgramBlock"
-      footer={footerOf(props)}
+      footer={footerOf(props, () => heading.current?.focus())}
       headingId="client-program"
+      headingRef={heading}
       icon={ClipboardList}
       title="Program"
     >

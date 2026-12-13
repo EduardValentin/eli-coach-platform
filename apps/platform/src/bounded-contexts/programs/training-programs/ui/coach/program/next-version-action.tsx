@@ -12,7 +12,10 @@ import {
   programVersionStartPath,
 } from "~/bounded-contexts/programs/training-programs/public/paths";
 import type { NextVersionOffer } from "~/bounded-contexts/programs/training-programs/public/program-page";
-import { versionStartAnswerReaders } from "~/bounded-contexts/programs/training-programs/public/program-version-start";
+import {
+  versionStartAnswerReaders,
+  type ProgramVersionStartRefusal,
+} from "~/bounded-contexts/programs/training-programs/public/program-version-start";
 
 export type NextVersionPlacement = "page-header" | "card-footer" | "week-panel";
 
@@ -29,8 +32,6 @@ const STACK_CLASSES: Record<NextVersionPlacement, string | null> = {
   "week-panel": "grid justify-items-center gap-2",
 };
 
-type StartRefusal = "coaching-ended" | "nothing-published";
-
 type StartVersionProps = {
   clientId: string;
   placement: NextVersionPlacement;
@@ -42,7 +43,7 @@ function StartVersion({ clientId, placement, onRefused }: StartVersionProps) {
   const { revalidate } = useRevalidator();
   const [failed, setFailed] = useState(false);
 
-  const settle = (outcome: SaveOutcome<StartRefusal>) => {
+  const settle = (outcome: SaveOutcome<ProgramVersionStartRefusal>) => {
     if (outcome.status === "saved") {
       void navigate(outcome.redirectTo);
       return;

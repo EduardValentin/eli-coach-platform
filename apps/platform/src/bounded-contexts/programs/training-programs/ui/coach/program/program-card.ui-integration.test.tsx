@@ -6,7 +6,11 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
-import { createMemoryRouter, RouterProvider } from "react-router";
+import {
+  createMemoryRouter,
+  RouterProvider,
+  useLoaderData,
+} from "react-router";
 import {
   afterAll,
   afterEach,
@@ -90,6 +94,8 @@ const UNFILLED_DRAFT: CardDraft = {
 };
 
 const server = setupServer();
+
+let shownCard: ProgramCardView;
 
 beforeAll(() => {
   server.listen({ onUnhandledRequest: "error" });
@@ -593,6 +599,35 @@ describe("the Program card offering the next version", () => {
       within(programCard()).getByRole("button", { name: "New version" }),
     ).toBeInTheDocument();
   });
+
+  it("reloads the card and moves focus to its heading when her coaching has ended", async () => {
+    // arrange
+    viewerIsIn("Europe/Bucharest");
+    server.use(
+      http.post(`*${programVersionStartPath(CLIENT_ID)}`, () => {
+        shownCard = { ...PUBLISHED, nextVersion: "none", coachingEnded: true };
+
+        return HttpResponse.json({ error: "coaching-ended" }, { status: 409 });
+      }),
+    );
+    const user = userEvent.setup();
+    await renderCard(PUBLISHED);
+
+    // act
+    await user.click(
+      within(programCard()).getByRole("button", { name: "New version" }),
+    );
+
+    // assert
+    await vi.waitFor(() =>
+      expect(
+        within(programCard()).queryByRole("button", { name: "New version" }),
+      ).toBeNull(),
+    );
+    expect(
+      within(programCard()).getByRole("heading", { name: "Program" }),
+    ).toHaveFocus();
+  });
 });
 
 function timeline(): HTMLElement {
@@ -609,11 +644,19 @@ function blockLines(card: HTMLElement): (string | null)[] {
     .map((block) => block.textContent);
 }
 
+function LoadedCard() {
+  return (
+    <ProgramCard card={useLoaderData<ProgramCardView>()} clientId={CLIENT_ID} />
+  );
+}
+
 async function renderCard(card: ProgramCardView) {
+  shownCard = card;
   const router = createMemoryRouter(
     [
       {
-        Component: () => <ProgramCard card={card} clientId={CLIENT_ID} />,
+        Component: LoadedCard,
+        loader: () => shownCard,
         path: "/",
       },
       {

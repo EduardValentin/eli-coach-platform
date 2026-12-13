@@ -120,6 +120,7 @@ function PublishedProgram({
       versions={
         <ProgramVersions
           action={draftAction}
+          publishedNumber={page.plan.versionNumber}
           states="shown"
           versions={page.versions}
         />

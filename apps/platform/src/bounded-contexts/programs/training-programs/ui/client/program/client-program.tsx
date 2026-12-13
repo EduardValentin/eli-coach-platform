@@ -34,6 +34,7 @@ export function ClientProgram({ view }: ClientProgramProps) {
       versions={
         <ProgramVersions
           action={() => null}
+          publishedNumber={view.plan.versionNumber}
           states="hidden"
           versions={view.versions.length > 1 ? view.versions : []}
         />

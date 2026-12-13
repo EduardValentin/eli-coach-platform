@@ -57,19 +57,12 @@ export function useWeeksField({ blocks, index, status, pronouns, refusedBy, onCo
   }
 
   function change(raw: string) {
-    setProblem(null);
-    const weeks = Number(raw);
-    if (raw === '' || !Number.isInteger(weeks) || weeks < 1) {
-      setText(raw);
-      return;
-    }
-    const refusal = weeksRunRefusal(status, weeks);
-    if (refusal) {
-      setText(String(block.weeks));
-      setProblem(refusal);
-      return;
-    }
     setText(raw);
+    const weeks = Number(raw);
+    const whole = raw !== '' && Number.isInteger(weeks) && weeks >= 1;
+    const refusal = whole ? weeksRunRefusal(status, weeks) : null;
+    setProblem(refusal);
+    if (!whole || refusal) return;
     onCommit(weeks);
   }
 
@@ -112,7 +105,7 @@ export function WeeksFieldNotes({ field, className }: { field: WeeksFieldState; 
           {field.hint.text}
         </p>
       )}
-      {field.problem && <InlineProblem id={field.problem.id}>{field.problem.text}</InlineProblem>}
+      {field.problem && <InlineProblem id={field.problem.id} role="alert">{field.problem.text}</InlineProblem>}
     </div>
   );
 }

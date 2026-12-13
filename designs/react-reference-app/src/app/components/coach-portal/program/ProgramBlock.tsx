@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from 'react';
+import { useId, useRef, type ReactNode } from 'react';
 import { CircleCheck, CircleDashed, ClipboardList } from 'lucide-react';
 import { Link } from 'react-router';
 import { useAppState } from '../../../context/AppContext';
@@ -169,6 +169,8 @@ export function ProgramBlock({ journey }: { journey: ClientJourney }) {
   const draft = program && draftOf(program);
   const published = program?.versions.some(version => version.state === 'published');
   const newVersions = showsNewVersions(useAppState().appState.programScope);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const focusHeading = () => heading.current?.focus();
 
   let body: ReactNode;
   let footer: ReactNode = null;
@@ -184,7 +186,7 @@ export function ProgramBlock({ journey }: { journey: ClientJourney }) {
         <Button variant="outline" asChild>
           <Link to={programPath}>View program</Link>
         </Button>
-        {newVersions && <NextVersionAction journey={journey} program={program} placement="card-footer" />}
+        {newVersions && <NextVersionAction journey={journey} program={program} placement="card-footer" onCoachingEnded={focusHeading} />}
       </>
     );
   }
@@ -192,6 +194,7 @@ export function ProgramBlock({ journey }: { journey: ClientJourney }) {
   return (
     <SettingsSection
       headingId="client-program"
+      headingRef={heading}
       title="Program"
       icon={ClipboardList}
       parityRoot="ProgramBlock"

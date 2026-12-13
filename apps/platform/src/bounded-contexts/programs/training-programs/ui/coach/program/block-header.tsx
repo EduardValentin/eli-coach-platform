@@ -471,7 +471,7 @@ export function BlockHeader({
               id={refusalsId}
             >
               {typeProblem && (
-                <InlineProblem id={typeProblem.id}>
+                <InlineProblem id={typeProblem.id} role="alert">
                   {typeProblem.text}
                 </InlineProblem>
               )}

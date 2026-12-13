@@ -5,6 +5,9 @@ const PROGRAM_VERSION_START_REFUSALS = [
   "nothing-published",
 ] as const;
 
+export type ProgramVersionStartRefusal =
+  (typeof PROGRAM_VERSION_START_REFUSALS)[number];
+
 export const programVersionStartedAnswerSchema = z.strictObject({
   status: z.literal("started"),
   redirectTo: z.string(),

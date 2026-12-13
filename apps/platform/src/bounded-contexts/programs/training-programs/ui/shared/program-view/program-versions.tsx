@@ -31,14 +31,17 @@ const STATUS_TONES = {
   superseded: "muted",
 } as const satisfies Record<VersionStatus, string>;
 
+/** `publishedNumber` is the published version's number, the version a draft starts from. */
 type ProgramVersionsProps = {
   versions: readonly ListedVersion[];
+  publishedNumber: number;
   states: VersionStates;
   action: (version: ListedVersion) => ReactNode;
 };
 
 export function ProgramVersions({
   versions,
+  publishedNumber,
   states,
   action,
 }: ProgramVersionsProps) {
@@ -75,8 +78,8 @@ export function ProgramVersions({
                     {formatDayMonth(version.publishedAt, timeZone)}
                   </span>
                 )}
-                {version.status === "draft" && version.number > 1 && (
-                  <span className="text-text-secondary">{`from version ${version.number - 1}`}</span>
+                {version.status === "draft" && (
+                  <span className="text-text-secondary">{`from version ${publishedNumber}`}</span>
                 )}
               </p>
             </div>

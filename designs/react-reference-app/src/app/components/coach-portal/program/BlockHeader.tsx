@@ -162,10 +162,10 @@ function BlockTitleBar({ block, index, status, clientName, toggle, actions, type
   );
 }
 
-type StripProps = { ids: { reason: string; problems: string }; status: BlockStanding; clientName: string; problems: readonly string[] };
+type StripProps = { ids: { reason: string; problems: string }; status: BlockStanding; clientName: string; typeProblem: string | null; refusals: readonly string[] };
 
 /** Under the title: why an ended block is a record, then any refusal of the block, each the reason in its own tone. */
-function HeaderStrips({ ids, status, clientName, problems }: StripProps) {
+function HeaderStrips({ ids, status, clientName, typeProblem, refusals }: StripProps) {
   return (
     <>
       {status.status === 'ended' && (
@@ -174,10 +174,11 @@ function HeaderStrips({ ids, status, clientName, problems }: StripProps) {
           {endedReason(clientName, status)}
         </p>
       )}
-      {problems.length > 0 && (
+      {(typeProblem || refusals.length > 0) && (
         <div id={ids.problems} data-parity="block-refusals" className="grid gap-1 border-b border-border-subtle px-4 py-2.5">
-          {problems.map(problem => (
-            <InlineProblem key={problem}>{problem}</InlineProblem>
+          {typeProblem && <InlineProblem role="alert">{typeProblem}</InlineProblem>}
+          {refusals.map(refusal => (
+            <InlineProblem key={refusal}>{refusal}</InlineProblem>
           ))}
         </div>
       )}
@@ -198,7 +199,8 @@ export function BlockHeader({ plan, index, clientName, pronouns, refusals, langu
   const lengthRefused = refusals.some(refusal => refusal.code === 'block-shorter-than-weeks-run');
   const weeks = useWeeksField({ blocks, index, status, pronouns, refusedBy: lengthRefused ? refusalsId : undefined, onCommit: value => onChange({ ...block, weeks: value }) });
   const typeChoice = useBlockTypeChoice(plan, index, type => onChange(blockWithType(block, type, { ...deload, previous: blocks[index - 1] })));
-  const problems = [...(typeChoice.problem ? [typeChoice.problem.text] : []), ...refusals.map(blockingMessage)];
+  const refusalMessages = refusals.map(blockingMessage);
+  const hasProblems = typeChoice.problem !== null || refusalMessages.length > 0;
   const settings = useCollapsingSettings();
 
   function rebuild(title: string, next: Block, lines: string[], returnFocus?: HTMLElement | null) {
@@ -250,9 +252,9 @@ export function BlockHeader({ plan, index, clientName, pronouns, refusals, langu
             clientName={clientName}
             toggle={settings.collapsible ? { ...toggleControl, expanded: true } : null}
             actions={actions}
-            type={{ problemId: problems.length > 0 && !lengthRefused ? refusalsId : undefined, onChange: typeChoice.choose }}
+            type={{ problemId: hasProblems && !lengthRefused ? refusalsId : undefined, onChange: typeChoice.choose }}
           />
-          <HeaderStrips ids={{ reason: stripId, problems: refusalsId }} status={status} clientName={clientName} problems={problems} />
+          <HeaderStrips ids={{ reason: stripId, problems: refusalsId }} status={status} clientName={clientName} typeProblem={typeChoice.problem?.text ?? null} refusals={refusalMessages} />
           {ended ? (
             <PlainBlockSettings block={block} />
           ) : (

@@ -367,6 +367,7 @@ function BlockRow({
           className="col-span-full -mt-2 @3xl:col-start-2"
           data-parity="block-row-type-problem"
           id={typeChoice.problem.id}
+          role="alert"
         >
           {typeChoice.problem.text}
         </InlineProblem>

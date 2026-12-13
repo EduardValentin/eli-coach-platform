@@ -487,6 +487,9 @@ describe("the header of a block under way", () => {
     expect(type).toHaveAccessibleDescription(
       "This block has already run 2 weeks. A Deload lasts one week.",
     );
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "This block has already run 2 weeks. A Deload lasts one week.",
+    );
     expect(changes).toEqual([]);
   });
 

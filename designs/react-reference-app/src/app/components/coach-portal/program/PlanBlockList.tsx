@@ -225,7 +225,7 @@ function BlockRow({ plan, clientName, pronouns, index, status, instructionsId, p
         />
       </div>
       {typeChoice.problem && (
-        <InlineProblem id={typeChoice.problem.id} data-parity="block-row-type-problem" className="col-span-full -mt-2 @3xl:col-start-2">
+        <InlineProblem id={typeChoice.problem.id} role="alert" data-parity="block-row-type-problem" className="col-span-full -mt-2 @3xl:col-start-2">
           {typeChoice.problem.text}
         </InlineProblem>
       )}
