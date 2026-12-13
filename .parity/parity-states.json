@@ -9477,7 +9477,7 @@
       "use": "builder-later-overview"
     },
     {
-      "hover": "role=button[name=\"Remove block 1, Foundation\"]"
+      "hover": "role=button[name=\"Remove block 2, Hypertrophy\"]"
     }
   ],
   "builder-ended-block": [
@@ -9569,7 +9569,7 @@
   "builder-place-restored": {
     "prototype": [
       {
-        "use": "builder-later-overview"
+        "use": "builder-opens-on-overview"
       },
       {
         "click": "[data-parity=\"place-alert\"] >> role=button[name=\"Restore started blocks\"]"
@@ -9587,7 +9587,7 @@
         }
       },
       {
-        "use": "builder-later-overview"
+        "use": "builder-opens-on-overview"
       },
       {
         "click": "[data-parity=\"place-alert\"] >> role=button[name=\"Restore started blocks\"]"
@@ -9640,7 +9640,7 @@
   },
   "builder-added-block-opened": [
     {
-      "use": "builder-later-overview"
+      "use": "builder-opens-on-overview"
     },
     {
       "click": "[data-parity-root=\"PlanOverview\"] >> role=button[name=/^Open block 4, Hypertrophy/]"
@@ -9649,6 +9649,11 @@
   "builder-later-overview": [
     {
       "click": "[data-parity-root=\"EditorTopBar\"] >> role=button[name=\"Overview\"]"
+    }
+  ],
+  "builder-opens-on-overview": [
+    {
+      "waitFor": "[data-parity-root=\"PlanOverview\"]"
     }
   ]
 }
