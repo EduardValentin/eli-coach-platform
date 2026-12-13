@@ -9,7 +9,7 @@ export const Switch = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <RadixSwitch.Root
     className={cn(
-      "peer relative hit-area inline-flex h-4.5 w-8 shrink-0 items-center rounded-full border border-transparent outline-none transition-all data-[state=checked]:bg-primary data-[state=unchecked]:bg-switch-background disabled:cursor-not-allowed disabled:opacity-50",
+      "peer relative hit-area inline-flex h-4.5 w-8 shrink-0 items-center rounded-full border border-transparent outline-none transition-all focus-visible:border-focus-ring data-[state=checked]:bg-primary data-[state=unchecked]:bg-switch-background disabled:cursor-not-allowed disabled:opacity-50",
       className,
     )}
     data-slot="switch"

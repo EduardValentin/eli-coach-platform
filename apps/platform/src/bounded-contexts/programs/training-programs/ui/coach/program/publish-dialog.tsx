@@ -130,6 +130,7 @@ type PublishFormProps = ListedFindings &
     publishing: boolean;
     onPublish: () => void;
     keepEditing: RefObject<HTMLButtonElement | null>;
+    restoreMessage: string;
   };
 
 function publishLabel({
@@ -153,6 +154,7 @@ function PublishForm({
   publishing,
   onPublish,
   keepEditing,
+  restoreMessage,
 }: PublishFormProps) {
   const refusing = refusals.length > 0;
   const listing = refusing || warnings.length > 0;
@@ -175,6 +177,7 @@ function PublishForm({
 
   return (
     <form className="flex min-h-0 flex-1 flex-col" noValidate onSubmit={submit}>
+      <AnnouncementRegion message={restoreMessage} />
       {(listing || notSaved || attempt.kind === "failed") && (
         <SheetDialogBody>
           <div className="grid gap-6">
@@ -317,7 +320,6 @@ export function PublishDialog({
       title={title}
     >
       <SheetDialogHeader description={description} title={title} />
-      <AnnouncementRegion message={restoreAnnouncement.message} />
       {open && (
         <PublishForm
           attempt={attempt}
@@ -329,6 +331,7 @@ export function PublishDialog({
           onRestore={restore}
           publishing={publishing}
           refusals={refusals}
+          restoreMessage={restoreAnnouncement.message}
           saving={saving}
           warnings={findings.warnings}
         />

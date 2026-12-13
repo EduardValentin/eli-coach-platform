@@ -82,6 +82,16 @@ describe("Switch", () => {
     expect(toggle).not.toHaveFocus();
   });
 
+  it("draws its edge in the focus ring colour while keyboard focus is on it", () => {
+    // arrange, act
+    render(<ReminderSwitch />);
+
+    // assert
+    expect(screen.getByRole("switch")).toHaveClass(
+      "focus-visible:border-focus-ring",
+    );
+  });
+
   it("carries its own 48px pointer target", () => {
     // arrange, act
     render(<ReminderSwitch />);
