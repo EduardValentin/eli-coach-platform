@@ -2315,6 +2315,28 @@ describe("a draft that would move her", () => {
     },
   );
 
+  it("stays on the overview it opened on once the missing block is restored", async () => {
+    // arrange
+    storedView = openCase(MISSING);
+    const user = await renderBuilder();
+    await screen.findByRole("heading", { level: 1, name: "Overview" });
+
+    // act
+    await user.click(
+      within(placeAlert() as HTMLElement).getByRole("button", {
+        name: RESTORE,
+      }),
+    );
+
+    // assert
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Overview" }),
+    ).toHaveFocus();
+    expect(
+      within(sectionList()).getByRole("button", { name: /^Overview/ }),
+    ).toHaveAttribute("aria-current", "true");
+  });
+
   it("opens the review with her place first and restores from there", async () => {
     // arrange
     storedView = openCase(LENGTHENED);

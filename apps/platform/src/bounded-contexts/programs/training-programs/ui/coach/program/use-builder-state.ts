@@ -141,7 +141,11 @@ export function useBuilderState(view: DraftView) {
     [view.libraryExercises],
   );
   const { blocks } = draft.content.plan;
-  const opening = defaultSection(datedPlan?.plan ?? null, blocks);
+  // A builder that opened by default stays where it is when a restore brings
+  // back the block she is in.
+  const [heldSection, setHeldSection] = useState<EditorSection | null>(null);
+  const opening =
+    heldSection ?? defaultSection(datedPlan?.plan ?? null, blocks);
   // The server cannot see the address's hash, so hydration starts on the
   // section the builder opens on and follows the hash once hydrated.
   const selected =
@@ -202,6 +206,7 @@ export function useBuilderState(view: DraftView) {
 
   function restoreStartedBlocks() {
     if (!datedPlan) return;
+    setHeldSection(selected);
     updateBlocks((current) => datedPlan.plan.restored(current));
     announce("Started blocks restored");
   }
