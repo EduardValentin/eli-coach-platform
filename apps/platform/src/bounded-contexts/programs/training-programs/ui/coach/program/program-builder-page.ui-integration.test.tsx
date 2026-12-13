@@ -1869,28 +1869,47 @@ describe("a later draft of a plan under way", () => {
     );
   });
 
-  it("saves an edit to the block she is in as any draft does", async () => {
+  it("saves an edited set in the block she is in as any draft does", async () => {
     // arrange
     answerSaves(savedAt(FIRST_SAVE_AT));
-    storedView = laterDraft(SIXTEENTH_DECEMBER, { content: filledPlan() });
-    const user = await renderBuilder();
-    await screen.findByRole("heading", {
-      level: 1,
-      name: "Block 1 · Foundation",
+    const content = filledPlan();
+    const [foundation] = content.plan.blocks;
+    const [first, ...rest] = foundation.sessions;
+    const warmUpSet = {
+      id: "warm-up-squat",
+      exerciseId: BARBELL_SQUAT.id,
+      sets: 1,
+      reps: { min: 10, max: 10 },
+    };
+    storedView = laterDraft(SIXTEENTH_DECEMBER, {
+      libraryExercises: [BARBELL_SQUAT],
+      content: {
+        ...content,
+        plan: {
+          blocks: [
+            {
+              ...foundation,
+              sessions: [{ ...first, warmUp: { items: [warmUpSet] } }, ...rest],
+            },
+            ...content.plan.blocks.slice(1),
+          ],
+        },
+      },
     });
-    const name = screen.getByRole("textbox", { name: "Session name" });
+    const user = await renderBuilder();
+    const reps = await screen.findByRole("textbox", {
+      name: "Barbell Back Squat reps",
+    });
 
     // act
-    await user.clear(name);
-    await user.type(name, "Legs first");
+    await user.clear(reps);
+    await user.type(reps, "8");
     await advance(SAVE_DELAY_MS);
 
     // assert
     expect(
-      savedBlocks(saveRequests.at(-1)!)[0].sessions.map(
-        (session) => session.name,
-      ),
-    ).toContain("Legs first");
+      savedBlocks(saveRequests.at(-1)!)[0].sessions[0].warmUp.items,
+    ).toEqual([{ ...warmUpSet, reps: { min: 8, max: 8 } }]);
   });
 
   it("marks an archived exercise copied from the published version as archived, intact", async () => {

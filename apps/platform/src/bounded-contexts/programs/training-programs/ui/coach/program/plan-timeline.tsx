@@ -50,6 +50,7 @@ type TimelineWeek = {
   blockIndex: number;
   block: Block;
   dates: WeekDates | null;
+  now: boolean;
 };
 
 function undatedWeeks(blocks: readonly Block[]): TimelineWeek[][] {
@@ -65,6 +66,7 @@ function undatedWeeks(blocks: readonly Block[]): TimelineWeek[][] {
       blockIndex,
       block,
       dates: null,
+      now: false,
     }));
   });
 }
@@ -72,8 +74,11 @@ function undatedWeeks(blocks: readonly Block[]): TimelineWeek[][] {
 function datedWeeks(
   blocks: readonly Block[],
   calendar: PlanCalendar,
+  today: CalendarDay,
 ): TimelineWeek[][] {
   const totalWeeks = calendar.totalWeeks();
+  const position = calendar.positionOn(today);
+  const nowWeek = position.status === "in-plan" ? position.weekOfPlan : null;
   const weeks = calendar
     .weeks()
     .map(({ firstDay, lastDay, formDay, ...week }): TimelineWeek => ({
@@ -81,6 +86,7 @@ function datedWeeks(
       totalWeeks,
       block: blocks[week.blockIndex],
       dates: { firstDay, lastDay, formDay },
+      now: week.weekOfPlan === nowWeek,
     }));
 
   return blocks.map((_, blockIndex) =>
@@ -101,7 +107,7 @@ function calendarOf(
   );
 }
 
-function weekCellName(week: TimelineWeek, now: boolean): string {
+function weekCellName(week: TimelineWeek): string {
   const name = BLOCK_TYPE_LABELS[week.block.type];
   const ofBlock =
     week.block.weeks === 1
@@ -116,14 +122,14 @@ function weekCellName(week: TimelineWeek, now: boolean): string {
     ...(dates?.formDay
       ? [`check-in form ${weekdayDayMonthText(dates.formDay)}`]
       : []),
-    ...(now ? ["this week"] : []),
+    ...(week.now ? ["this week"] : []),
     "open block",
   ].join(", ");
 }
 
 /** On a dated cell the week of today reads Now on its date line, since beside the number it would run under the check-in dot. */
-function WeekCorner({ week, now }: { week: TimelineWeek; now: boolean }) {
-  const { dates } = week;
+function WeekCorner({ week }: { week: TimelineWeek }) {
+  const { dates, now } = week;
 
   return (
     <>
@@ -157,29 +163,22 @@ function WeekCorner({ week, now }: { week: TimelineWeek; now: boolean }) {
 
 type WeekCellProps = {
   week: TimelineWeek;
-  now: boolean;
   tabStop: boolean;
   cellRef: (element: HTMLButtonElement | null) => void;
   onFocus: () => void;
   onOpen: () => void;
 };
 
-function WeekCell({
-  week,
-  now,
-  tabStop,
-  cellRef,
-  onFocus,
-  onOpen,
-}: WeekCellProps) {
+function WeekCell({ week, tabStop, cellRef, onFocus, onOpen }: WeekCellProps) {
   return (
     <button
-      aria-label={weekCellName(week, now)}
+      aria-label={weekCellName(week)}
       className={cn(
         "relative hit-area flex w-full min-h-13 flex-col justify-between rounded-field border border-control-border-soft px-1.5 py-2 text-left text-text-primary tabular-nums",
         BLOCK_SOFT[week.block.type],
         {
-          "border-surface-inverted bg-surface-inverted text-text-inverted": now,
+          "border-surface-inverted bg-surface-inverted text-text-inverted":
+            week.now,
         },
       )}
       data-parity="plan-week"
@@ -197,7 +196,7 @@ function WeekCell({
       >
         {week.weekOfPlan}
       </span>
-      <WeekCorner now={now} week={week} />
+      <WeekCorner week={week} />
     </button>
   );
 }
@@ -236,17 +235,14 @@ export function PlanTimeline({
   standings,
   onOpenBlock,
 }: PlanTimelineProps) {
-  const dated = standings && {
-    calendar: calendarOf(blocks, standings),
-    today: standings.dating.today,
-  };
-  const calendar = dated?.calendar;
-  const byBlock = calendar
-    ? datedWeeks(blocks, calendar)
-    : undatedWeeks(blocks);
-  const totalWeeks = byBlock.flat().length;
-  const position = dated?.calendar.positionOn(dated.today);
-  const nowWeek = position?.status === "in-plan" ? position.weekOfPlan : null;
+  const calendar = standings && calendarOf(blocks, standings);
+  const byBlock =
+    calendar && standings
+      ? datedWeeks(blocks, calendar, standings.dating.today)
+      : undatedWeeks(blocks);
+  const allWeeks = byBlock.flat();
+  const totalWeeks = allWeeks.length;
+  const nowWeek = allWeeks.find((week) => week.now)?.weekOfPlan;
   const { ref, layout } = useTimelineLayout(totalWeeks);
   const toolbar = useWeekToolbar<HTMLButtonElement>(totalWeeks, nowWeek ?? 1);
 
@@ -271,7 +267,6 @@ export function PlanTimeline({
           renderWeek={(week) => (
             <WeekCell
               cellRef={toolbar.cellRef(week.weekOfPlan)}
-              now={week.weekOfPlan === nowWeek}
               onFocus={() => toolbar.holdTabStop(week.weekOfPlan)}
               onOpen={() => onOpenBlock(week.blockIndex)}
               tabStop={toolbar.isTabStop(week.weekOfPlan)}

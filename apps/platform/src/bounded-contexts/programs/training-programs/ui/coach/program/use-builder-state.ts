@@ -72,15 +72,21 @@ function planDatingOf(
 
 // The publish request sends the same browser time zone, so the builder and
 // the server judge the same day.
-function usePlanUnderWay(view: DraftView, now: string): PlanUnderWay | null {
+type DatedPlan = { plan: PlanUnderWay; dating: PlanDating };
+
+function usePlanUnderWay(view: DraftView, now: string): DatedPlan | null {
   const timeZone = useCalendarDayTimeZone();
   const { publishedPlan } = view;
 
   return useMemo(() => {
     if (!publishedPlan) return null;
-    const { dayOne, today } = planDatingOf(publishedPlan, now, timeZone);
+    const dating = planDatingOf(publishedPlan, now, timeZone);
+    const plan = PlanUnderWay.on(
+      { blocks: publishedPlan.blocks, dayOne: dating.dayOne },
+      dating.today,
+    );
 
-    return PlanUnderWay.on({ blocks: publishedPlan.blocks, dayOne }, today);
+    return { plan, dating };
   }, [publishedPlan, now, timeZone]);
 }
 
@@ -130,7 +136,6 @@ export function useBuilderState(view: DraftView) {
   });
   const location = useLocation();
   const hydrated = useHydrated();
-  const timeZone = useCalendarDayTimeZone();
   const [now] = useState(view.now);
   const planUnderWay = usePlanUnderWay(view, now);
   const navigate = useNavigate();
@@ -143,19 +148,23 @@ export function useBuilderState(view: DraftView) {
     [view.libraryExercises],
   );
   const { blocks } = draft.content.plan;
-  const opening = defaultSection(planUnderWay, blocks);
+  const opening = defaultSection(planUnderWay?.plan ?? null, blocks);
   // The server cannot see the address's hash, so hydration starts on the
   // section the builder opens on and follows the hash once hydrated.
   const selected =
     (hydrated && sectionFromHash(location.hash, blocks)) || opening;
-  const standings: PlanStandings | undefined =
-    planUnderWay && view.publishedPlan
-      ? {
-          ...standingsOf(planUnderWay, blocks),
-          dating: planDatingOf(view.publishedPlan, now, timeZone),
-          client: view.client,
-        }
-      : undefined;
+  const { client } = view;
+  const standings: PlanStandings | undefined = useMemo(
+    () =>
+      planUnderWay
+        ? {
+            ...standingsOf(planUnderWay.plan, blocks),
+            dating: planUnderWay.dating,
+            client,
+          }
+        : undefined,
+    [planUnderWay, blocks, client],
+  );
 
   function select(section: EditorSection) {
     navigate(
