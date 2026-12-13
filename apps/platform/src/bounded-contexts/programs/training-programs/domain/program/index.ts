@@ -75,6 +75,12 @@ export {
   type LibraryTarget,
 } from "./library-target";
 export { PlanCalendar } from "./plan-calendar";
+export {
+  PlanUnderWay,
+  type BlockStanding,
+  type PlaceRefusal,
+  type StartedPlan,
+} from "./plan-under-way";
 export { PlanSequence, type SequenceProblem } from "./plan-sequence";
 export { Program, type PublishedPlan } from "./program";
 export {
