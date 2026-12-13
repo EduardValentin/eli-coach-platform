@@ -1899,6 +1899,21 @@ describe('BlockWorkspace on an ended block', () => {
     expect(within(main()).getAllByText('Foundation ended at 4 weeks. Its length cannot change.')).toHaveLength(1);
   });
 
+  it('puts an added block’s dates and landing week on a line of their own after the header row', async () => {
+    // arrange
+    const search = '&jready=after-plan&pseed=draft-after-plan';
+
+    // act
+    await openBlock(search, /^4 Hypertrophy/);
+
+    // assert
+    const titleBar = main().querySelector<HTMLElement>('[data-parity="block-title-bar"]')!;
+    const status = within(titleBar).getByText(/Jane would start in week 3$/);
+    const actions = within(titleBar).getByRole('button', { name: 'Block actions' });
+    expect(status).toHaveAttribute('data-parity', 'block-status');
+    expect(actions.compareDocumentPosition(status) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('reads a one-week ended block without week arrows', async () => {
     // act
     await openBlock('&pseed=draft-after-plan&jready=after-plan', /^3 Deload/);

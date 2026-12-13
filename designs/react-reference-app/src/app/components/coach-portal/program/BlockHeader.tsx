@@ -126,15 +126,14 @@ function BlockTitleBar({ block, index, status, clientName, toggle, actions, type
   const ended = status.status === 'ended';
   const endedReasonOf = ended ? ENDED_BLOCK_REASON : undefined;
   return (
-    <div className="flex min-w-0 items-center gap-3 border-b border-border-subtle py-2.5 pr-2 pl-4" data-parity="block-title-bar">
+    <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border-subtle py-2.5 pr-2 pl-4" data-parity="block-title-bar">
       <BlockNumber block={block} index={index} size="md" />
       {ended ? (
         <p className="px-2 text-lg font-semibold text-text-primary">{BLOCK_TYPE_LABELS[block.type]}</p>
       ) : (
         <BlockTypeSelect value={block.type} label="Block type" appearance="title" problemId={type.problemId} onChange={type.onChange} />
       )}
-      {line && <p className="min-w-0 text-sm text-pretty text-text-secondary">{line}</p>}
-      <div className="ml-auto flex items-center gap-1">
+      <div className="ml-auto flex items-center gap-1 sm:order-last">
         {toggle && <SettingsToggle {...toggle} />}
         <RowActionsMenu
           label="Block actions"
@@ -154,6 +153,11 @@ function BlockTitleBar({ block, index, status, clientName, toggle, actions, type
           ]}
         />
       </div>
+      {line && (
+        <p data-parity="block-status" className="min-w-0 basis-full pl-11 text-sm text-pretty text-text-secondary sm:flex-1 sm:basis-0 sm:pl-0">
+          {line}
+        </p>
+      )}
     </div>
   );
 }
