@@ -1,5 +1,6 @@
 import type {
   AnnounceProgramPublicationUseCase,
+  Block,
   DiscardProgramDraftResult,
   DiscardProgramDraftUseCase,
   DraftSummary,
@@ -20,7 +21,9 @@ import type {
   SaveProgramDraftUseCase,
   SettlePaidCoachingUseCase,
   StartProgramResult,
+  StartNextVersionUseCase,
   StartProgramUseCase,
+  VersionListing,
 } from "~/bounded-contexts/programs/training-programs/domain/program";
 import { describe, expect, it, vi } from "vitest";
 import type {
@@ -127,6 +130,8 @@ const NOW = new Date("2026-11-22T08:00:00.000Z");
 
 const WORK_START = new Date("2026-12-04T08:00:00.000Z");
 
+const REFUSED_AT = new Date("2027-01-04T12:00:00.000Z");
+
 const WALKING: LibraryExercise = {
   id: "exercise-walk",
   name: "Walking",
@@ -172,6 +177,7 @@ const DRAFT_READING: ProgramDraftReading = {
   publishOpensAt: WORK_START,
   now: NOW,
   dayOne: null,
+  publishedPlan: null,
 };
 
 const PUBLISHED_AT = new Date("2026-12-04T12:00:00.000Z");
@@ -181,8 +187,20 @@ const PUBLISHED_PLAN = {
   publishedAt: PUBLISHED_AT,
   dayOne: PUBLISHED_AT,
   blocks: [
-    { id: "block-1", type: "foundation", weeks: 4, written: true },
-    { id: "block-2", type: "hypertrophy", weeks: 6, written: false },
+    {
+      id: "block-1",
+      type: "foundation",
+      weeks: 4,
+      written: true,
+      filled: true,
+    },
+    {
+      id: "block-2",
+      type: "hypertrophy",
+      weeks: 6,
+      written: false,
+      filled: false,
+    },
   ],
 } as const satisfies PublishedPlan;
 
@@ -191,12 +209,83 @@ const PUBLISHED_PLAN_VIEW = {
   publishedAt: "2026-12-04T12:00:00.000Z",
   dayOne: "2026-12-04T12:00:00.000Z",
   blocks: [
-    { id: "block-1", type: "foundation", weeks: 4, written: true },
-    { id: "block-2", type: "hypertrophy", weeks: 6, written: false },
+    {
+      id: "block-1",
+      type: "foundation",
+      weeks: 4,
+      written: true,
+      filled: true,
+    },
+    {
+      id: "block-2",
+      type: "hypertrophy",
+      weeks: 6,
+      written: false,
+      filled: false,
+    },
   ],
   checkInWeekday: "fri",
   now: NOW.toISOString(),
 };
+
+const SECOND_PUBLISHED_AT = new Date("2026-12-18T12:00:00.000Z");
+
+const PUBLISHED_BLOCK: Block = {
+  id: "block-1",
+  originId: "block-1",
+  type: "foundation",
+  weeks: 4,
+  trainingDays: 3,
+  calibrationWeek: true,
+  introText: "Start easy.",
+  clientNote: "",
+  split: { shape: "full-body", name: "", text: "" },
+  targetMinutes: 60,
+  calendar: {
+    mon: { kind: "rest" },
+    tue: { kind: "rest" },
+    wed: { kind: "rest" },
+    thu: { kind: "rest" },
+    fri: { kind: "rest" },
+    sat: { kind: "rest" },
+    sun: { kind: "rest" },
+  },
+  sessions: [],
+  cardioSessions: [],
+  dailySteps: 8000,
+  missedDayNote: "",
+};
+
+const VERSIONS: VersionListing[] = [
+  { number: 1, status: "superseded", publishedAt: PUBLISHED_AT },
+  { number: 2, status: "published", publishedAt: SECOND_PUBLISHED_AT },
+  { number: 3, status: "draft", publishedAt: null },
+];
+
+const PUBLISHED_PAGE_READING = {
+  status: "published",
+  client: ANA,
+  coachingEnded: true,
+  plan: PUBLISHED_PLAN,
+  content: CONTENT,
+  level: "intermediate",
+  language: "ro",
+  libraryExercises: [WALKING],
+  checkInWeekday: "fri",
+  now: NOW,
+  versions: VERSIONS,
+  draftVersionNumber: 3,
+} as const satisfies ProgramPageReading;
+
+const PUBLISHED_CARD_READING = {
+  status: "published",
+  gender: "female",
+  plan: PUBLISHED_PLAN,
+  checkInWeekday: "fri",
+  now: NOW,
+  coachingEnded: false,
+  draftVersionNumber: null,
+} as const satisfies ProgramCardReading;
 
 const SAVE_REQUEST = {
   content: CONTENT,
@@ -306,13 +395,7 @@ describe("CoachProgramController loadCard", () => {
   it("summarises her published plan with its publish time, day 1, blocks, her check-in weekday and the server's now", async () => {
     // arrange
     const { coachProgramController } = createController({
-      card: {
-        status: "published",
-        gender: "female",
-        plan: PUBLISHED_PLAN,
-        checkInWeekday: "fri",
-        now: NOW,
-      },
+      card: PUBLISHED_CARD_READING,
     });
 
     // act
@@ -323,8 +406,37 @@ describe("CoachProgramController loadCard", () => {
       state: "published",
       gender: "female",
       plan: PUBLISHED_PLAN_VIEW,
+      nextVersion: "new-version",
+      coachingEnded: false,
     });
   });
+
+  it.each([
+    [3, false, "continue-draft"],
+    [3, true, "continue-draft"],
+    [null, true, "none"],
+  ] as const)(
+    "offers her published card's next step from a draft numbered %s and coaching ended %s: %s",
+    async (draftVersionNumber, coachingEnded, nextVersion) => {
+      // arrange
+      const { coachProgramController } = createController({
+        card: { ...PUBLISHED_CARD_READING, draftVersionNumber, coachingEnded },
+      });
+
+      // act
+      const card = await coachProgramController.loadCard(
+        coachArgs(),
+        CLIENT_ID,
+      );
+
+      // assert
+      expect(card).toMatchObject({
+        state: "published",
+        nextVersion,
+        coachingEnded,
+      });
+    },
+  );
 
   it("answers not found for a client it does not know", async () => {
     // arrange
@@ -414,18 +526,7 @@ describe("CoachProgramController loadProgramPage", () => {
   it("answers her published plan, its content, level, language and the library, with instants as ISO strings", async () => {
     // arrange
     const { coachProgramController, readProgramPage } = createController({
-      page: {
-        status: "published",
-        client: ANA,
-        coachingEnded: true,
-        plan: PUBLISHED_PLAN,
-        content: CONTENT,
-        level: "intermediate",
-        language: "ro",
-        libraryExercises: [WALKING],
-        checkInWeekday: "fri",
-        now: NOW,
-      },
+      page: PUBLISHED_PAGE_READING,
     });
 
     // act
@@ -446,12 +547,53 @@ describe("CoachProgramController loadProgramPage", () => {
         language: "ro",
         libraryExercises: [WALKING],
       },
+      versions: [
+        {
+          number: 1,
+          status: "superseded",
+          publishedAt: "2026-12-04T12:00:00.000Z",
+        },
+        {
+          number: 2,
+          status: "published",
+          publishedAt: "2026-12-18T12:00:00.000Z",
+        },
+        { number: 3, status: "draft", publishedAt: null },
+      ],
+      nextVersion: "continue-draft",
     });
     expect(readProgramPage).toHaveBeenCalledWith({
       clientId: CLIENT_ID,
       coachAccountId: COACH.id,
     });
   });
+
+  it.each([
+    [false, "new-version"],
+    [true, "none"],
+  ] as const)(
+    "offers the next step without a draft when her coaching ended is %s: %s",
+    async (coachingEnded, nextVersion) => {
+      // arrange
+      const { coachProgramController } = createController({
+        page: {
+          ...PUBLISHED_PAGE_READING,
+          coachingEnded,
+          versions: VERSIONS.slice(0, 2),
+          draftVersionNumber: null,
+        },
+      });
+
+      // act
+      const view = await coachProgramController.loadProgramPage(
+        coachArgs(),
+        CLIENT_ID,
+      );
+
+      // assert
+      expect(view).toMatchObject({ state: "published", nextVersion });
+    },
+  );
 
   it.each(["unknown-client", "no-program"] as const)(
     "answers not found for a %s",
@@ -868,6 +1010,7 @@ describe("CoachProgramController loadDraft", () => {
       now: "2026-11-22T08:00:00.000Z",
       publishOpensAt: "2026-12-04T08:00:00.000Z",
       dayOne: null,
+      publishedPlan: null,
     });
     expect(readProgramDraft).toHaveBeenCalledWith({
       clientId: CLIENT_ID,
@@ -897,6 +1040,37 @@ describe("CoachProgramController loadDraft", () => {
     expect(laterView).toMatchObject({
       state: "draft",
       dayOne: "2026-12-04T08:00:00.000Z",
+    });
+  });
+
+  it("answers the published plan with instants as ISO strings and its blocks as stored for a draft of version 2", async () => {
+    // arrange
+    const { coachProgramController } = createController({
+      draft: {
+        ...DRAFT_READING,
+        draft: { versionNumber: 2, content: CONTENT, updatedAt: SAVED_AT },
+        publishedPlan: {
+          plan: PUBLISHED_PLAN,
+          blocks: [PUBLISHED_BLOCK],
+          checkInWeekday: "mon",
+        },
+      },
+    });
+
+    // act
+    const view = await coachProgramController.loadDraft(coachArgs(), CLIENT_ID);
+
+    // assert
+    expect(view).toMatchObject({
+      state: "draft",
+      versionNumber: 2,
+      publishedPlan: {
+        versionNumber: 1,
+        publishedAt: "2026-12-04T12:00:00.000Z",
+        dayOne: "2026-12-04T12:00:00.000Z",
+        checkInWeekday: "mon",
+        blocks: [PUBLISHED_BLOCK],
+      },
     });
   });
 
@@ -1204,7 +1378,11 @@ describe("CoachProgramController publish", () => {
   });
 
   it.each<PublishProgramResult>([
-    { status: "refused", refusals: [{ code: "coaching-ended" }] },
+    {
+      status: "refused",
+      refusals: [{ code: "coaching-ended" }],
+      now: REFUSED_AT,
+    },
     { status: "not-a-draft" },
     { status: "no-program" },
     { status: "changed-elsewhere" },
@@ -1282,7 +1460,11 @@ describe("CoachProgramController publish", () => {
   });
 
   it.each([
-    { status: "refused", refusals: [{ code: "coaching-ended" }] },
+    {
+      status: "refused",
+      refusals: [{ code: "coaching-ended" }],
+      now: REFUSED_AT,
+    },
     { status: "not-a-draft" },
     { status: "no-program" },
     { status: "changed-elsewhere" },
@@ -1307,16 +1489,23 @@ describe("CoachProgramController publish", () => {
     },
   );
 
-  it("answers a refused publish with every refusal, naming the block or when publishing opens", async () => {
+  it("answers a refused publish with every refusal, naming the block, its place or when publishing opens, and the server's now", async () => {
     // arrange
     const { coachProgramController } = createController({
       publish: {
         status: "refused",
         refusals: [
+          {
+            code: "started-block-missing",
+            originId: "block-2",
+            place: 2,
+            type: "hypertrophy",
+          },
           { code: "starts-with-deload", blockId: "block-1" },
           { code: "start-date-not-reached", opensAt: WORK_START },
           { code: "coaching-ended" },
         ],
+        now: REFUSED_AT,
       },
     });
 
@@ -1331,10 +1520,17 @@ describe("CoachProgramController publish", () => {
     expect(await response.json()).toEqual({
       error: "refused",
       refusals: [
+        {
+          code: "started-block-missing",
+          originId: "block-2",
+          place: 2,
+          type: "hypertrophy",
+        },
         { code: "starts-with-deload", blockId: "block-1" },
         { code: "start-date-not-reached", opensAt: "2026-12-04T08:00:00.000Z" },
         { code: "coaching-ended" },
       ],
+      now: "2027-01-04T12:00:00.000Z",
     });
   });
 
@@ -1446,7 +1642,9 @@ describe("CoachProgramController discard", () => {
   it("discards her draft for the signed-in coach inside one unit of work and answers her page to open", async () => {
     // arrange
     const { coachProgramController, discardProgramDraft, unitOfWork } =
-      createController({ discard: { status: "discarded" } });
+      createController({
+        discard: { status: "discarded", left: "nothing" },
+      });
 
     // act
     const response = await coachProgramController.discard(
@@ -1464,6 +1662,26 @@ describe("CoachProgramController discard", () => {
     expect(discardProgramDraft).toHaveBeenCalledWith({
       clientId: CLIENT_ID,
       coachAccountId: COACH.id,
+    });
+  });
+
+  it("answers her program page to open when her published program is left", async () => {
+    // arrange
+    const { coachProgramController } = createController({
+      discard: { status: "discarded", left: "published-program" },
+    });
+
+    // act
+    const response = await coachProgramController.discard(
+      discardArgs(),
+      CLIENT_ID,
+    );
+
+    // assert
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      status: "discarded",
+      redirectTo: PROGRAM_PAGE,
     });
   });
 
@@ -1570,7 +1788,9 @@ function createController(
     .mockResolvedValue(options.publish ?? PUBLISHED);
   const discardProgramDraft = vi
     .fn()
-    .mockResolvedValue(options.discard ?? { status: "discarded" });
+    .mockResolvedValue(
+      options.discard ?? { status: "discarded", left: "nothing" },
+    );
   const unitOfWork = vi.fn((work: () => Promise<unknown>) => work());
   const programStartFailed = vi.fn();
   const settlePaidCoaching = vi.fn().mockResolvedValue(undefined);
@@ -1600,6 +1820,9 @@ function createController(
     discardProgramDraftUseCase: {
       execute: discardProgramDraft,
     } as unknown as DiscardProgramDraftUseCase,
+    startNextVersionUseCase: {
+      execute: vi.fn(),
+    } as unknown as StartNextVersionUseCase,
     settlePaidCoachingUseCase: {
       execute: settlePaidCoaching,
     } as unknown as SettlePaidCoachingUseCase,

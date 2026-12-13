@@ -3,7 +3,7 @@ import { format } from 'date-fns';
 import { Fragment, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { Link } from 'react-router';
 import { isBlockWritten, WEEKDAY_LABELS, type Block, type Weekday } from '../../domain/program';
-import { blockStatus, currentPosition, planWeek, planWeeks, weekRangeOf, type DateRange, type PlanSchedule, type PlanWeek } from '../../domain/programCalendar';
+import { blockStanding, currentPosition, planWeek, planWeeks, weekRangeOf, type DateRange, type PlanSchedule, type PlanWeek } from '../../domain/programCalendar';
 import { useContainerWidthRem } from '../../hooks/useContainerWidthRem';
 import { counted } from '../../utils/counted';
 import { WIDGET_TITLE_CLASS } from '../typography';
@@ -40,7 +40,9 @@ type CurrentWeekMark = 'marked' | 'unmarked';
 type InteractiveWeekAction = Extract<TimelineWeekAction, { kind: 'select' | 'link' | 'open-block' }>;
 type StaticWeekAction = Extract<TimelineWeekAction, { kind: 'anchor' | 'none' }>;
 
+/** `publishedBlocks` is the published plan a draft's blocks take their standing from; a published plan is its own. */
 type PlanTimelineProps = PlanSchedule & {
+  publishedBlocks?: readonly Block[] | null;
   preferredWeekday: Weekday;
   weekAction: TimelineWeekAction;
   shownWeek?: number;
@@ -413,13 +415,13 @@ type InteractiveTimelineProps = PlanTimelineProps & {
   timelineRef: RefObject<HTMLDivElement>;
 };
 
-function InteractiveTimeline({ blocks, dayOne, today, preferredWeekday, shownWeek, weekAction, byBlock, layout, timelineRef }: InteractiveTimelineProps) {
+function InteractiveTimeline({ blocks, publishedBlocks = blocks, dayOne, today, preferredWeekday, shownWeek, weekAction, byBlock, layout, timelineRef }: InteractiveTimelineProps) {
   const opensBlocks = weekAction.kind === 'open-block';
   const look: CellLook = opensBlocks ? DATED_LOOK : { face: layout, date: 'check-in' };
   const totalWeeks = planWeeks(blocks);
   const position = currentPosition(blocks, dayOne, today);
   const nowWeek = position.status === 'in-plan' ? position.weekOfPlan : null;
-  const currentBlock = blocks.findIndex((_, index) => blockStatus({ blocks, dayOne, today }, index).kind === 'current');
+  const currentBlock = blocks.findIndex((_, index) => blockStanding({ draftBlocks: blocks, publishedBlocks, dayOne, today }, index).status === 'current');
   const [peekWeek, setPeekWeek] = useState<number | null>(null);
   const [tabWeek, setTabWeek] = useState(shownWeek ?? nowWeek ?? 1);
   const cells = useRef(new Map<number, HTMLElement>());
@@ -492,10 +494,10 @@ function InteractiveTimeline({ blocks, dayOne, today, preferredWeekday, shownWee
   );
 }
 
-type PlanStripProps = { blocks: readonly Block[]; dayOne: Date | null; today?: Date };
+type PlanStripProps = { blocks: readonly Block[]; publishedBlocks?: readonly Block[] | null; dayOne: Date | null; today?: Date };
 
-export function PlanStrip({ blocks, dayOne, today }: PlanStripProps) {
-  const schedule = today ? { blocks, dayOne, today } : null;
+export function PlanStrip({ blocks, publishedBlocks = blocks, dayOne, today }: PlanStripProps) {
+  const plan = today ? { draftBlocks: blocks, publishedBlocks, dayOne, today } : null;
   return (
     <span aria-hidden="true" data-parity="plan-strip" className="flex h-1.5 gap-0.5">
       {blocks.map((block, index) => (
@@ -503,7 +505,7 @@ export function PlanStrip({ blocks, dayOne, today }: PlanStripProps) {
           key={block.id}
           data-parity={`plan-strip-segment-${index + 1}`}
           className={cn('rounded-full', BLOCK_SWATCH[block.type], {
-            'opacity-40': schedule !== null && blockStatus(schedule, index).kind === 'ended',
+            'opacity-40': plan !== null && blockStanding(plan, index).status === 'ended',
           })}
           style={{ flexGrow: block.weeks, flexBasis: 0 }}
         />

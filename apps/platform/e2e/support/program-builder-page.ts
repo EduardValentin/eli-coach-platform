@@ -184,6 +184,44 @@ export class ProgramBuilderPage {
     ).toBeVisible();
   }
 
+  async expectBlockEndedInSections(
+    position: number,
+    type: string,
+  ): Promise<void> {
+    await expect(
+      this.sectionList.getByRole("button", {
+        name: new RegExp(
+          `^${position}\\s?${escapedPattern(type)}\\s?ended \\d{1,2} \\w+`,
+        ),
+      }),
+    ).toBeVisible();
+  }
+
+  /** An ended block says why and is read, not edited. */
+  async expectEndedBlockReadOnly(firstName: string): Promise<void> {
+    const main = this.page.getByRole("main");
+
+    await expect(
+      main.getByText(
+        new RegExp(
+          `^This block ended .+\\. ${escapedPattern(firstName)} has trained it, so it can’t be changed\\.$`,
+        ),
+      ),
+    ).toBeVisible();
+    await expect(
+      main.getByRole("heading", { name: /^Week \d+ of \d+$/ }),
+    ).toBeVisible();
+    await expect(
+      main.getByRole("button", { name: "Previous week" }),
+    ).toBeVisible();
+    await expect(main.getByRole("spinbutton", { name: /^Weeks/ })).toHaveCount(
+      0,
+    );
+    await expect(
+      main.getByRole("button", { name: /^Details\s*for / }),
+    ).toHaveCount(0);
+  }
+
   async chooseOption(field: string, option: string): Promise<void> {
     await this.select(field).click();
     await this.page.getByRole("option", { name: option, exact: true }).click();
@@ -1205,6 +1243,12 @@ export class ProgramBuilderPage {
       .click();
     await expect(this.publishDialog).toHaveCount(0);
     await this.expectPlaceHeadingFocused(place);
+  }
+
+  async publishAsOffered(): Promise<void> {
+    await this.publishDialog
+      .getByRole("button", { name: /^Publish(?: anyway)?$/ })
+      .click();
   }
 
   async publish(label: PublishLabel): Promise<void> {

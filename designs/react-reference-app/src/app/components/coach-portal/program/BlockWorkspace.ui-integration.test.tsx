@@ -1,6 +1,11 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import type userEvent from '@testing-library/user-event';
+import { addDays, format, startOfDay, subDays } from 'date-fns';
+import type { ReactNode } from 'react';
+import { useNavigate } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { DEMO_JOURNEY_CALL_ID } from '../../../context/ClientJourneyContext';
+import { usePrograms } from '../../../context/ProgramContext';
 import { renderProgramEditor, stubEditorBrowserApis } from '../../../../test/renderProgramEditor';
 
 type User = ReturnType<typeof userEvent.setup>;
@@ -15,6 +20,7 @@ function setStats(container: HTMLElement): string[] {
 beforeEach(stubEditorBrowserApis);
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
   Reflect.deleteProperty(document, 'elementFromPoint');
   Reflect.deleteProperty(document, 'elementsFromPoint');
@@ -1727,5 +1733,251 @@ describe('BlockWorkspace weeks of a Hypertrophy block', () => {
     expect(within(within(squat).getByRole('list', { name: 'Sets for Barbell Back Squat, week by week' })).getAllByRole('listitem')).toHaveLength(1);
     expect(weekField(squat, 'Week 11 set 1 RIR')).toHaveValue('4');
     expect(within(squat).getByText('Set by you.')).toBeInTheDocument();
+  });
+});
+
+describe('BlockWorkspace on an ended block', () => {
+  const LATER = '&jstage=approved&pscope=new-version';
+
+  function rail(): HTMLElement {
+    return screen.getByRole('navigation', { name: 'Program sections' });
+  }
+
+  function main(): HTMLElement {
+    return screen.getByRole('main');
+  }
+
+  function dayOneDaysAgo(days: number): Date {
+    return startOfDay(subDays(new Date(), days));
+  }
+
+  function shortRange(start: Date, end: Date): string {
+    return start.getMonth() === end.getMonth() ? `${format(start, 'd')}–${format(end, 'd MMM')}` : `${format(start, 'd MMM')}–${format(end, 'd MMM')}`;
+  }
+
+  async function openBlock(search: string, block: RegExp) {
+    const user = renderProgramEditor(`${LATER}${search}`);
+    await user.click(within(rail()).getByRole('button', { name: block }));
+    return user;
+  }
+
+  function weekHeading(): HTMLElement {
+    return within(main()).getByRole('heading', { level: 3, name: /^Week \d+ of \d+$/ });
+  }
+
+  function dayRail(): HTMLElement {
+    return within(main()).getByRole('tablist', { name: /^Days of week \d+$/ });
+  }
+
+  function dayPanel(): HTMLElement {
+    return within(main()).getAllByRole('tabpanel').at(-1)!;
+  }
+
+  function squatSets(): string {
+    return within(dayPanel()).getByRole('table', { name: 'Sets for Barbell Back Squat' }).textContent ?? '';
+  }
+
+  it('says why it cannot change and reads its settings as plain values', async () => {
+    // arrange
+    const ended = addDays(dayOneDaysAgo(35), 27);
+
+    // act
+    await openBlock('&pseed=versions-and-draft&jready=five-weeks-ago', /^1 Foundation/);
+
+    // assert
+    const reason = `This block ended ${format(ended, 'd MMMM')}. Jane has trained it, so it can’t be changed.`;
+    expect(within(main()).getByText(reason)).toBeInTheDocument();
+    expect(within(main()).getByRole('heading', { level: 2, name: 'Foundation' })).toHaveAccessibleDescription(reason);
+    expect(setStats(main().querySelector<HTMLElement>('[data-parity="settings-fields"]')!)).toEqual([
+      'Weeks 4 weeks',
+      'Calibration Calibration week: off',
+      'Split Full Body',
+      'Training days 3 days',
+      'Split name Full Body',
+      'Target 60 min',
+      'Daily steps 6,000',
+    ]);
+  });
+
+  it('offers nothing to edit and gives each block action its reason', async () => {
+    // arrange
+    const user = await openBlock('&pseed=versions-and-draft&jready=five-weeks-ago', /^1 Foundation/);
+
+    // act
+    await user.click(within(main()).getByRole('button', { name: 'Block actions' }));
+
+    // assert
+    for (const role of ['textbox', 'spinbutton', 'combobox', 'switch', 'checkbox'] as const) {
+      expect(within(main()).queryByRole(role)).not.toBeInTheDocument();
+    }
+    expect(within(main()).queryByRole('button', { name: /^Reorder|options$|^Add / })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Exercise library' })).not.toBeInTheDocument();
+    const items = screen.getAllByRole('menuitem');
+    expect(items.map(item => item.textContent)).toEqual(['Copy from another client…', 'Reset to split', 'Remove block']);
+    items.forEach(item => expect(item).toHaveAttribute('aria-disabled', 'true'));
+    await user.hover(items[1]);
+    expect(items[1]).toHaveAccessibleDescription('A block that has ended can’t be changed.');
+    await user.hover(items[2]);
+    expect(items[2]).toHaveAccessibleDescription('A block that has started stays in the plan.');
+  });
+
+  it('opens on its last week with that week’s dates, days and first training day', async () => {
+    // arrange
+    const weekFour = addDays(dayOneDaysAgo(35), 21);
+
+    // act
+    await openBlock('&pseed=versions-and-draft&jready=five-weeks-ago', /^1 Foundation/);
+
+    // assert
+    expect(weekHeading()).toHaveTextContent('Week 4 of 4');
+    expect(within(main()).getByText(shortRange(weekFour, addDays(weekFour, 6)))).toBeInTheDocument();
+    expect(within(main()).getByRole('button', { name: 'Next week' })).toBeDisabled();
+    expect(within(main()).getByRole('button', { name: 'Previous week' })).toBeEnabled();
+    expect(dayRail()).toHaveAccessibleName('Days of week 4');
+    const tabs = within(dayRail()).getAllByRole('tab');
+    const rests = tabs.filter(tab => /, Rest$/.test(tab.textContent ?? ''));
+    expect(rests.length).toBeGreaterThan(0);
+    rests.forEach(tab => expect(tab).toBeDisabled());
+    const firstTraining = tabs.find(tab => !rests.includes(tab));
+    expect(firstTraining).toHaveAttribute('aria-selected', 'true');
+    const panel = dayPanel();
+    expect(within(panel).getByRole('heading', { level: 3, name: 'Full Body A' })).toBeInTheDocument();
+    expect(within(panel).getByRole('heading', { name: 'Warm-up' })).toBeInTheDocument();
+    expect(within(panel).getByRole('table', { name: 'Sets for Barbell Back Squat' })).toBeInTheDocument();
+  });
+
+  it('shows a cardio day’s segments and opens an exercise’s detail from its name', async () => {
+    // arrange
+    const user = await openBlock('&pseed=versions-and-draft&jready=five-weeks-ago', /^1 Foundation/);
+
+    // act
+    await user.click(within(dayRail()).getAllByRole('tab', { name: /Easy cardio/ })[0]);
+
+    // assert
+    expect(within(dayPanel()).getByRole('heading', { level: 3, name: 'Easy cardio' })).toBeInTheDocument();
+    expect(within(dayPanel()).getAllByRole('heading', { level: 4 }).length).toBeGreaterThan(0);
+    await user.click(within(dayRail()).getByRole('tab', { name: /Full Body A/ }));
+    await user.click(within(main()).getByRole('button', { name: 'Barbell Back Squat' }));
+    expect(screen.getByRole('dialog', { name: 'Barbell Back Squat' })).toBeInTheDocument();
+  });
+
+  it('moves between its weeks in place and changes nothing in the draft', async () => {
+    // arrange
+    const user = await openBlock('&pseed=versions-and-draft&jready=five-weeks-ago', /^1 Foundation/);
+    await user.click(within(dayRail()).getByRole('tab', { name: /Full Body B/ }));
+    const previous = within(main()).getByRole('button', { name: 'Previous week' });
+
+    // act
+    await user.click(previous);
+
+    // assert
+    expect(weekHeading()).toHaveTextContent('Week 3 of 4');
+    expect(dayRail()).toHaveAccessibleName('Days of week 3');
+    expect(within(dayRail()).getByRole('tab', { name: /Full Body B/ })).toHaveAttribute('aria-selected', 'true');
+    expect(await screen.findByText('Week 3 of 4', { selector: '[role="status"]' })).toBeInTheDocument();
+    expect(previous).toHaveFocus();
+    await user.click(previous);
+    await user.click(previous);
+    expect(weekHeading()).toHaveTextContent('Week 1 of 4');
+    expect(previous).toBeDisabled();
+    expect(weekHeading()).toHaveFocus();
+    expect(screen.queryByText(/^(Saving…|Saved)$/)).not.toBeInTheDocument();
+  });
+
+  it('reads each week’s own targets', async () => {
+    // arrange
+    const user = await openBlock('&pseed=versions-and-draft&jready=five-weeks-ago', /^1 Foundation/);
+    const lastWeek = squatSets();
+
+    // act
+    await user.click(within(main()).getByRole('button', { name: 'Previous week' }));
+
+    // assert
+    expect(lastWeek).toContain('1Set 1153');
+    expect(lastWeek).not.toContain('14–15');
+    expect(squatSets()).toContain('1Set 114–153');
+  });
+
+  it('reads a block the place refusals name without dates, counting the draft’s length', async () => {
+    // act
+    await openBlock('&pseed=draft-off-place&jready=five-weeks-ago', /^1 Foundation/);
+
+    // assert
+    expect(weekHeading()).toHaveTextContent('Week 6 of 6');
+    expect(weekHeading().nextElementSibling).toBeNull();
+    expect(within(dayRail()).getByRole('tab', { name: 'Monday, Full Body A' })).toBeInTheDocument();
+    expect(within(dayPanel()).getByText('Monday')).toBeInTheDocument();
+  });
+
+  it('shows one header for an ended block the place refusals name', async () => {
+    // arrange
+    const search = '&jready=five-weeks-ago&pseed=draft-off-place';
+
+    // act
+    await openBlock(search, /^1 Foundation/);
+
+    // assert
+    expect(main().querySelectorAll('[data-parity="block-header"]')).toHaveLength(1);
+    expect(within(main()).getAllByText('Foundation ended at 4 weeks. Its length cannot change.')).toHaveLength(1);
+  });
+
+  it('puts an added block’s dates and landing week on a line of their own after the header row', async () => {
+    // arrange
+    const search = '&jready=after-plan&pseed=draft-after-plan';
+
+    // act
+    await openBlock(search, /^4 Hypertrophy/);
+
+    // assert
+    const titleBar = main().querySelector<HTMLElement>('[data-parity="block-title-bar"]')!;
+    const status = within(titleBar).getByText(/Jane would start in week 3$/);
+    const actions = within(titleBar).getByRole('button', { name: 'Block actions' });
+    expect(status).toHaveAttribute('data-parity', 'block-status');
+    expect(actions.compareDocumentPosition(status) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('reads a one-week ended block without week arrows', async () => {
+    // act
+    await openBlock('&pseed=draft-after-plan&jready=after-plan', /^3 Deload/);
+
+    // assert
+    expect(weekHeading()).toHaveTextContent('Week 1 of 1');
+    expect(within(main()).queryByRole('button', { name: 'Previous week' })).not.toBeInTheDocument();
+    expect(within(main()).queryByRole('button', { name: 'Next week' })).not.toBeInTheDocument();
+  });
+
+  it('keeps the published dates of a block held at its place while an earlier block is refused', async () => {
+    // arrange
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2027, 2, 10, 12));
+    function HoldFoundationAtSixWeeks(): ReactNode {
+      const navigate = useNavigate();
+      const { updateDraft } = usePrograms();
+      return (
+        <button
+          type="button"
+          onClick={() => {
+            updateDraft(DEMO_JOURNEY_CALL_ID, content => ({ ...content, plan: { blocks: content.plan.blocks.map(block => (block.type === 'foundation' ? { ...block, weeks: 6 } : block)) } }));
+            navigate(`/coach/clients/c1/program/draft${window.location.search}`);
+          }}
+        >
+          Hold Foundation at 6 weeks
+        </button>
+      );
+    }
+    const user = renderProgramEditor(`${LATER}&pseed=versions-and-draft&jready=after-plan`, { path: '/coach/clients/c1/program', beside: <HoldFoundationAtSixWeeks /> });
+    await screen.findByText('Program page');
+    await user.click(screen.getByRole('button', { name: 'Hold Foundation at 6 weeks' }));
+
+    // act
+    await user.click(within(rail()).getByRole('button', { name: /^2 Hypertrophy/ }));
+
+    // assert
+    expect(weekHeading()).toHaveTextContent('Week 6 of 6');
+    expect(within(main()).getByText('5–11 Feb')).toBeInTheDocument();
+    await user.click(within(rail()).getByRole('button', { name: /^1 Foundation/ }));
+    expect(weekHeading()).toHaveTextContent('Week 6 of 6');
+    expect(weekHeading().nextElementSibling).toBeNull();
+    vi.useRealTimers();
   });
 });

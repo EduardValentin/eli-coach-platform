@@ -72,10 +72,10 @@ export function planOn(
 
 type WeekOfBlockPlace = { block: Block; weekOfBlock: number };
 
-function planAtWeek(
+export function planAtWeek(
   plan: PlannedTraining | undefined,
   { block, weekOfBlock }: WeekOfBlockPlace,
-  reading: ProgramReading,
+  reading: WeekTiming,
 ): DayPlan {
   if (plan === undefined) return { kind: "rest" };
   if (plan.kind !== "session") return plan;

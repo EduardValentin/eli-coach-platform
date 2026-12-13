@@ -1,4 +1,4 @@
-import { addDays, format, isAfter, startOfDay } from 'date-fns';
+import { addDays, format, isAfter, max, startOfDay } from 'date-fns';
 import type { Exercise } from '../context/TrainingContext';
 import { canStartWork, workStartDate } from './coachingSubscription';
 import type { Muscle } from './exercises';
@@ -22,7 +22,18 @@ import {
   type Session,
   type Weekday,
 } from './program';
-import { blockDates, checkInWeekdayOf, currentPosition, dayOneOf, nextCheckpoint } from './programCalendar';
+import {
+  blockDates,
+  blockStanding,
+  checkInWeekdayOf,
+  dayOneOf,
+  firstWithOrigin,
+  nextCheckpoint,
+  startedBlocks,
+  startedStandingOf,
+  type PlanUnderWay,
+} from './programCalendar';
+import { counted } from '../utils/counted';
 import { hasHardRounds, isLightCardio } from './programCardio';
 import { isOverTarget, longestWeekMinutes, type TimingContext } from './sessionTiming';
 
@@ -36,7 +47,10 @@ export type BlockingCode =
   | 'no-blocks'
   | 'start-date-not-reached'
   | 'details-pending'
-  | 'block-shorter-than-elapsed';
+  | 'started-block-missing'
+  | 'started-block-out-of-place'
+  | 'ended-block-length-changed'
+  | 'block-shorter-than-weeks-run';
 
 export type WarningCode =
   | 'loading-weeks-without-deload'
@@ -48,7 +62,7 @@ export type WarningCode =
   | 'superset-same-muscle'
   | 'session-over-target';
 
-export type RuleFinding<Code> = { code: Code; blockId?: string; sessionId?: string; detail?: string };
+export type RuleFinding<Code> = { code: Code; blockId?: string; sessionId?: string; block?: string; detail?: string };
 
 export type RuleContext = {
   publishDay: Date;
@@ -70,12 +84,12 @@ export type RuleInput = {
 };
 
 type Exercises = ReadonlyMap<string, Exercise>;
-type ElapsedInput = { draftBlocks: readonly Block[]; publishedBlocks: readonly Block[] | null; dayOne: Date | null; today: Date };
 type SessionPlace = { block: Block; session: Session };
 type PublishSchedule = { publishDay: Date; dayOne: Date | null; preferredWeekday: Weekday };
 type PublishWindow = { from: Date; to: Date };
 const MAX_LOADING_WEEKS_WITHOUT_DELOAD: Record<LevelHint, number> = { beginner: 10, intermediate: 6, advanced: 5 };
 const MAX_HIIT_SESSIONS = 2;
+const COMING_SESSIONS_MIN_DAYS = 14;
 
 const LARGE_MUSCLE_GROUPS: readonly Muscle[][] = [
   ['Chest'],
@@ -98,7 +112,10 @@ const BLOCKING_MESSAGES: Record<BlockingCode, string> = {
   'no-blocks': 'The plan has no blocks',
   'start-date-not-reached': 'Publishing opens on {detail}',
   'details-pending': 'Answer or close the details request first',
-  'block-shorter-than-elapsed': 'This block has already run {detail} weeks',
+  'started-block-missing': '{block} has started and is missing from this draft',
+  'started-block-out-of-place': '{block} has started, so it stays block {detail}',
+  'ended-block-length-changed': '{block} ended at {detail}. Its length cannot change.',
+  'block-shorter-than-weeks-run': '{block} has already run {detail}',
 };
 
 const BLOCKING_SECOND_LINES: Partial<Record<BlockingCode, string>> = {
@@ -117,12 +134,28 @@ const WARNING_MESSAGES: Record<WarningCode, string> = {
   'session-over-target': '{detail} runs over the target',
 };
 
-function interpolate(template: string, detail: string | undefined): string {
-  return template.replace('{detail}', detail ?? '');
+function interpolate(template: string, { block, detail }: RuleFinding<string>): string {
+  return template.replace('{block}', block ?? '').replace('{detail}', detail ?? '');
+}
+
+const PLACE_REFUSAL_CODES: readonly BlockingCode[] = [
+  'started-block-missing',
+  'started-block-out-of-place',
+  'ended-block-length-changed',
+  'block-shorter-than-weeks-run',
+];
+
+export function isPlaceRefusal(finding: RuleFinding<BlockingCode>): boolean {
+  return PLACE_REFUSAL_CODES.includes(finding.code);
 }
 
 export function blockingMessage(finding: RuleFinding<BlockingCode>): string {
-  return interpolate(BLOCKING_MESSAGES[finding.code], finding.detail);
+  return interpolate(BLOCKING_MESSAGES[finding.code], finding);
+}
+
+/** A missing block has no row to carry its refusal, so the place alert names it in a line of its own. */
+export function missingBlockLine(finding: RuleFinding<BlockingCode>): string {
+  return `${finding.block}, block ${finding.detail}, has started and is missing.`;
 }
 
 export function blockingSecondLine(finding: RuleFinding<BlockingCode>): string | null {
@@ -130,7 +163,7 @@ export function blockingSecondLine(finding: RuleFinding<BlockingCode>): string |
 }
 
 export function warningMessage(finding: RuleFinding<WarningCode>): string {
-  return interpolate(WARNING_MESSAGES[finding.code], finding.detail);
+  return interpolate(WARNING_MESSAGES[finding.code], finding);
 }
 
 export function ruleContextFor({ journey, program, draft, today, exercises }: RuleInput): RuleContext {
@@ -148,7 +181,8 @@ export function ruleContextFor({ journey, program, draft, today, exercises }: Ru
 }
 
 function publishWindow({ publishDay, dayOne, preferredWeekday }: PublishSchedule): PublishWindow {
-  return { from: publishDay, to: nextCheckpoint(dayOne ?? publishDay, preferredWeekday, addDays(publishDay, 1)) };
+  const nextCheckIn = nextCheckpoint(dayOne ?? publishDay, preferredWeekday, addDays(publishDay, 1));
+  return { from: publishDay, to: max([nextCheckIn, addDays(startOfDay(publishDay), COMING_SESSIONS_MIN_DAYS)]) };
 }
 
 function isNeededToPublish(blocks: readonly Block[], index: number, schedule: PublishSchedule): boolean {
@@ -169,7 +203,11 @@ export function sequenceProblems(blocks: readonly Block[]): RuleFinding<Blocking
   return findings;
 }
 
-export function hasUnfilledSessions(block: Block): boolean {
+function planOf(draftBlocks: readonly Block[], ctx: RuleContext): PlanUnderWay {
+  return { draftBlocks, publishedBlocks: ctx.publishedBlocks, dayOne: ctx.dayOne, today: ctx.publishDay };
+}
+
+function hasUnfilledSessions(block: Block): boolean {
   return scheduledSessions(block).some(session => !hasExercises(session));
 }
 
@@ -185,9 +223,14 @@ function hasEmptyCardioDay(block: Block): boolean {
   });
 }
 
+export function isFilled(block: Block): boolean {
+  return !hasUnfilledSessions(block) && !hasEmptyCardioDay(block);
+}
+
 function emptyDayProblems(blocks: readonly Block[], ctx: RuleContext): RuleFinding<BlockingCode>[] {
+  const plan = planOf(blocks, ctx);
   return blocks.flatMap((block, index) => {
-    if (!isNeededToPublish(blocks, index, ctx)) return [];
+    if (blockStanding(plan, index).status === 'ended' || !isNeededToPublish(blocks, index, ctx)) return [];
     const place = { blockId: block.id, detail: `${BLOCK_TYPE_LABELS[block.type]} block ${index + 1}` };
     return [
       ...(hasUnfilledSessions(block) ? [{ code: 'missing-sessions' as const, ...place }] : []),
@@ -196,15 +239,57 @@ function emptyDayProblems(blocks: readonly Block[], ctx: RuleContext): RuleFindi
   });
 }
 
-export function blockShorterThanElapsed({ draftBlocks, publishedBlocks, dayOne, today }: ElapsedInput): RuleFinding<BlockingCode>[] {
-  if (!publishedBlocks || !dayOne) return [];
-  const position = currentPosition(publishedBlocks, dayOne, today);
-  if (position.status !== 'in-plan') return [];
-  const { weekOfBlock } = position;
-  const { originId } = publishedBlocks[position.blockIndex];
-  const block = draftBlocks.find(other => other.originId === originId);
-  if (block && block.weeks >= weekOfBlock) return [];
-  return [{ code: 'block-shorter-than-elapsed', blockId: block?.id, detail: String(weekOfBlock - 1) }];
+export function weeksFloor(plan: PlanUnderWay, block: Block): number | null {
+  const standing = startedStandingOf(plan, block);
+  return standing?.status === 'current' ? standing.weeksRun : null;
+}
+
+export function refusesDeload(plan: PlanUnderWay, block: Block): boolean {
+  return (weeksFloor(plan, block) ?? 0) > 1;
+}
+
+export function placeRefusals(plan: PlanUnderWay): RuleFinding<BlockingCode>[] {
+  const { draftBlocks } = plan;
+  const started = startedBlocks(plan);
+  const held = started.flatMap(({ block }) => firstWithOrigin(draftBlocks, block.originId) ?? []);
+  return started.flatMap(({ block: published, place, standing }) => {
+    const block = firstWithOrigin(draftBlocks, published.originId);
+    const named = { block: BLOCK_TYPE_LABELS[(block ?? published).type] };
+    if (!block) return [{ code: 'started-block-missing' as const, blockId: published.id, ...named, detail: String(place) }];
+    const findings: RuleFinding<BlockingCode>[] = [];
+    const at = { blockId: block.id, ...named };
+    if (draftBlocks.indexOf(block) !== held.indexOf(block)) {
+      findings.push({ code: 'started-block-out-of-place', ...at, detail: String(place) });
+    }
+    if (standing.status === 'ended' && block.weeks !== published.weeks) {
+      findings.push({ code: 'ended-block-length-changed', ...at, detail: counted(published.weeks, 'week') });
+    }
+    if (standing.status === 'current' && block.weeks < standing.weeksRun) {
+      findings.push({ code: 'block-shorter-than-weeks-run', ...at, detail: counted(standing.weeksRun, 'week') });
+    }
+    return findings;
+  });
+}
+
+function allowsWeeks(type: Block['type'], weeks: number): boolean {
+  return type !== 'deload' || weeks === 1;
+}
+
+function withStartedLength(block: Block, published: Block, weeks: number): Block {
+  if (block.weeks === weeks) return block;
+  return allowsWeeks(block.type, weeks) ? { ...block, weeks } : { ...block, weeks, type: published.type };
+}
+
+export function restoredBlocks(plan: PlanUnderWay): Block[] {
+  const { draftBlocks } = plan;
+  const restored = startedBlocks(plan).map(({ block: published, standing }) => {
+    const block = firstWithOrigin(draftBlocks, published.originId);
+    if (!block) return published;
+    const keepsDraftLength = standing.status === 'current' && block.weeks >= standing.weeksRun;
+    return withStartedLength(block, published, keepsDraftLength ? block.weeks : published.weeks);
+  });
+  const placed = new Set(restored.map(block => block.id));
+  return [...restored, ...draftBlocks.filter(block => !placed.has(block.id))];
 }
 
 export function blockingProblems(content: ProgramContent, ctx: RuleContext): RuleFinding<BlockingCode>[] {
@@ -213,7 +298,7 @@ export function blockingProblems(content: ProgramContent, ctx: RuleContext): Rul
     ...(blocks.length === 0 ? [{ code: 'no-blocks' as const }] : []),
     ...sequenceProblems(blocks),
     ...emptyDayProblems(blocks, ctx),
-    ...blockShorterThanElapsed({ draftBlocks: blocks, publishedBlocks: ctx.publishedBlocks, dayOne: ctx.dayOne, today: ctx.publishDay }),
+    ...placeRefusals(planOf(blocks, ctx)),
   ];
   if (ctx.startDate && isAfter(startOfDay(ctx.startDate), startOfDay(ctx.publishDay))) {
     findings.push({ code: 'start-date-not-reached', detail: format(ctx.startDate, 'd MMMM') });

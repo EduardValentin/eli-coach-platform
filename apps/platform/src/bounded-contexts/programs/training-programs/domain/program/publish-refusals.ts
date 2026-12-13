@@ -1,9 +1,18 @@
 import { BlockFilling } from "./block-filling";
 import type { CalendarDay } from "./calendar-day";
+import { PlanCalendar } from "./plan-calendar";
 import { PlanSequence } from "./plan-sequence";
+import type { PlaceRefusal } from "./plan-under-way";
 import type { Block } from "./program-content";
+import type { Weekday } from "./vocabulary";
 
-const LAST_CHECKED_START_WEEK = 3;
+const COMING_SESSIONS_MIN_DAYS = 14;
+
+export type PublishSchedule = {
+  dayOne: CalendarDay;
+  today: CalendarDay;
+  checkInWeekday: Weekday | null;
+};
 
 export type PublishRefusal =
   | { code: "no-blocks" }
@@ -15,17 +24,21 @@ export type PublishRefusal =
         | "sessions-without-exercises"
         | "empty-cardio-day";
       blockId: string;
-    };
+    }
+  | PlaceRefusal;
 
 export class PublishRefusals {
-  static contentOf(blocks: readonly Block[]): PublishRefusal[] {
+  static contentOf(
+    blocks: readonly Block[],
+    schedule: PublishSchedule,
+  ): PublishRefusal[] {
     if (blocks.length === 0) {
       return [{ code: "no-blocks" }];
     }
 
     return [
       ...PlanSequence.problemsOf(blocks),
-      ...PublishRefusals.neededBlocks(blocks).flatMap(
+      ...PublishRefusals.neededBlocks(blocks, schedule).flatMap(
         PublishRefusals.emptyDayRefusalsOf,
       ),
     ];
@@ -42,14 +55,27 @@ export class PublishRefusals {
     return null;
   }
 
-  private static neededBlocks(blocks: readonly Block[]): Block[] {
-    let weeksBefore = 0;
+  private static neededBlocks(
+    blocks: readonly Block[],
+    { dayOne, today, checkInWeekday }: PublishSchedule,
+  ): Block[] {
+    const calendar = PlanCalendar.of(
+      dayOne,
+      blocks.map((block) => block.weeks),
+      checkInWeekday,
+    );
+    const nextCheckIn = calendar.nextFormDayOnOrAfter(today.addDays(1));
+    const floor = today.addDays(COMING_SESSIONS_MIN_DAYS);
+    const lastNeededDay =
+      nextCheckIn.compareTo(floor) > 0 ? nextCheckIn : floor;
 
-    return blocks.filter((block) => {
-      const beginsInWeek = weeksBefore + 1;
-      weeksBefore += block.weeks;
+    return blocks.filter((_, index) => {
+      const span = calendar.blockSpan(index);
 
-      return beginsInWeek <= LAST_CHECKED_START_WEEK;
+      return (
+        span.firstDay.compareTo(lastNeededDay) <= 0 &&
+        span.lastDay.compareTo(today) >= 0
+      );
     });
   }
 

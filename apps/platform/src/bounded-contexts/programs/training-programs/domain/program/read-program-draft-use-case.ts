@@ -1,4 +1,5 @@
 import type { ClockPort } from "../clock-port";
+import type { CheckInWeekdayPort } from "./check-in-weekday-port";
 import type {
   ClientCoaching,
   ClientCoachingFacts,
@@ -12,13 +13,20 @@ import type { CoachingEndedPort } from "./coaching-ended-port";
 import { LibraryEquipment } from "./library-equipment";
 import type { Equipment, LibraryExercise } from "./library-exercise";
 import type { LibraryExercisesPort } from "./library-exercises-port";
-import type { Program } from "./program";
+import type { Program, PublishedPlan } from "./program";
+import type { Block } from "./program-content";
 import { ProgramSetup } from "./program-setup";
 import type { ProgramStorePort } from "./program-store-port";
 import type { ProgramWorkStartPort } from "./program-work-start-port";
 import type { BlockSetup } from "./program-suggestions";
 import type { DraftReading } from "./program-version";
-import type { ClientLevel, ProgramLanguage } from "./vocabulary";
+import type { ClientLevel, ProgramLanguage, Weekday } from "./vocabulary";
+
+type PublishedPlanReading = {
+  plan: PublishedPlan;
+  blocks: Block[];
+  checkInWeekday: Weekday | null;
+};
 
 type ReadProgramDraftCommand = { clientId: string; coachAccountId: string };
 
@@ -39,6 +47,7 @@ export type ProgramDraftReading =
       publishOpensAt: Date | null;
       now: Date;
       dayOne: Date | null;
+      publishedPlan: PublishedPlanReading | null;
     };
 
 type ReadProgramDraftUseCaseOptions = {
@@ -48,6 +57,7 @@ type ReadProgramDraftUseCaseOptions = {
   libraryExercisesPort: LibraryExercisesPort;
   programStorePort: Pick<ProgramStorePort, "findByClientId">;
   programWorkStartPort: ProgramWorkStartPort;
+  checkInWeekdayPort: CheckInWeekdayPort;
   clockPort: ClockPort;
 };
 
@@ -115,6 +125,25 @@ export class ReadProgramDraftUseCase {
       publishOpensAt: await programWorkStartPort.workStartOf(clientId),
       now: clockPort.now(),
       dayOne: program.dayOne,
+      publishedPlan: await this.publishedPlanOf(program),
+    };
+  }
+
+  private async publishedPlanOf(
+    program: Program,
+  ): Promise<PublishedPlanReading | null> {
+    const published = program.publishedReading();
+
+    if (!published) {
+      return null;
+    }
+
+    return {
+      plan: published.plan,
+      blocks: published.content.plan.blocks,
+      checkInWeekday: await this.options.checkInWeekdayPort.preferredWeekdayOf(
+        program.clientId,
+      ),
     };
   }
 

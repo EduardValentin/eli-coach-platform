@@ -8,7 +8,7 @@ import type {
   ExerciseRow,
   Session,
 } from "./program-content";
-import { PublishRefusals } from "./publish-refusals";
+import { PublishRefusals, type PublishSchedule } from "./publish-refusals";
 import { WEEKDAYS, type BlockType, type Weekday } from "./vocabulary";
 
 function row(exerciseId: string): ExerciseRow {
@@ -67,44 +67,248 @@ function codes(refusals: { code: string }[]): string[] {
   return refusals.map((refusal) => refusal.code);
 }
 
-describe("PublishRefusals contentOf", () => {
-  it("refuses a plan with no blocks, naming no block", () => {
-    // act
-    const found = PublishRefusals.contentOf([]);
+describe.each(WEEKDAYS)(
+  "PublishRefusals contentOf on day 1, with check-ins on %s",
+  (checkInWeekday) => {
+    const day = CalendarDay.of(2026, 12, 4);
+    const schedule: PublishSchedule = {
+      dayOne: day,
+      today: day,
+      checkInWeekday,
+    };
 
-    // assert
-    expect(found).toEqual([{ code: "no-blocks" }]);
-  });
+    it("refuses a plan with no blocks, naming no block", () => {
+      // act
+      const found = PublishRefusals.contentOf([], schedule);
 
-  it("accepts the beginner plan that needs only its Foundation block", () => {
-    // arrange
-    const plan = blocks(
-      { type: "foundation", weeks: 4, days: onMonday },
-      {
-        type: "hypertrophy",
-        weeks: 6,
+      // assert
+      expect(found).toEqual([{ code: "no-blocks" }]);
+    });
+
+    it("accepts the beginner plan that needs only its Foundation block", () => {
+      // arrange
+      const plan = blocks(
+        { type: "foundation", weeks: 4, days: onMonday },
+        {
+          type: "hypertrophy",
+          weeks: 6,
+          sessions: [session("s1", "")],
+          days: onMonday,
+        },
+        { type: "deload", weeks: 1 },
+      );
+
+      // act
+      const found = PublishRefusals.contentOf(plan, schedule);
+
+      // assert
+      expect(found).toEqual([]);
+    });
+
+    it("refuses a first block of 2 weeks that is empty and needs the second block too", () => {
+      // arrange
+      const plan = blocks(
+        { type: "foundation", weeks: 2, days: onMonday },
+        { weeks: 4, sessions: [session("s1", "")], days: onMonday },
+      );
+
+      // act
+      const found = PublishRefusals.contentOf(plan, schedule);
+
+      // assert
+      expect(found).toEqual([
+        { code: "sessions-without-exercises", blockId: "b2" },
+      ]);
+    });
+
+    it("checks a block that begins in week 3 and leaves one that begins in week 4", () => {
+      // arrange
+      const empty = { sessions: [session("s1", "")], days: onMonday };
+      const beginsInWeekThree = blocks(
+        { type: "foundation", weeks: 2, days: onMonday },
+        { weeks: 1, ...empty },
+      );
+      const beginsInWeekFour = blocks(
+        { type: "foundation", weeks: 3, days: onMonday },
+        { weeks: 1, ...empty },
+      );
+
+      // act
+      const found = [beginsInWeekThree, beginsInWeekFour].map((plan) =>
+        codes(PublishRefusals.contentOf(plan, schedule)),
+      );
+
+      // assert
+      expect(found).toEqual([["sessions-without-exercises"], []]);
+    });
+
+    it("refuses a session on the weekly calendar that has no exercise, and not one off it", () => {
+      // arrange
+      const named = blocks({
+        type: "foundation",
         sessions: [session("s1", "")],
         days: onMonday,
-      },
+      });
+      const unnamed = blocks({
+        type: "foundation",
+        sessions: [session("s1", "")],
+      });
+
+      // act
+      const found = [named, unnamed].map((plan) =>
+        PublishRefusals.contentOf(plan, schedule),
+      );
+
+      // assert
+      expect(found).toEqual([
+        [{ code: "sessions-without-exercises", blockId: "b1" }],
+        [],
+      ]);
+    });
+
+    it("refuses a cardio day with no segment and one whose segment names no exercise", () => {
+      // arrange
+      const cardioDay: Spec["days"] = {
+        ...onMonday,
+        wed: { kind: "cardio", cardioId: "c1" },
+      };
+      const noSegment = blocks({
+        type: "foundation",
+        days: cardioDay,
+        cardioSessions: [cardio("c1", [])],
+      });
+      const noExercise = blocks({
+        type: "foundation",
+        days: cardioDay,
+        cardioSessions: [cardio("c1", [""])],
+      });
+      const named = blocks({
+        type: "foundation",
+        days: cardioDay,
+        cardioSessions: [cardio("c1", ["bike"])],
+      });
+
+      // act
+      const found = [noSegment, noExercise, named].map((plan) =>
+        PublishRefusals.contentOf(plan, schedule),
+      );
+
+      // assert
+      expect(found).toEqual([
+        [{ code: "empty-cardio-day", blockId: "b1" }],
+        [{ code: "empty-cardio-day", blockId: "b1" }],
+        [],
+      ]);
+    });
+
+    it("gives a block with an empty session and an empty cardio day both refusals, sessions first", () => {
+      // arrange
+      const plan = blocks({
+        type: "foundation",
+        sessions: [session("s1", "")],
+        days: { ...onMonday, wed: { kind: "cardio", cardioId: "c1" } },
+        cardioSessions: [cardio("c1", [])],
+      });
+
+      // act
+      const found = PublishRefusals.contentOf(plan, schedule);
+
+      // assert
+      expect(codes(found)).toEqual([
+        "sessions-without-exercises",
+        "empty-cardio-day",
+      ]);
+    });
+
+    it("lists the sequence problems first, then the blocks in plan order", () => {
+      // arrange
+      const empty = { sessions: [session("s1", "")], days: onMonday };
+      const plan = blocks(
+        { type: "hypertrophy", weeks: 1, ...empty },
+        { type: "foundation", weeks: 1, ...empty },
+      );
+
+      // act
+      const found = PublishRefusals.contentOf(plan, schedule);
+
+      // assert
+      expect(found).toEqual([
+        { code: "foundation-not-first", blockId: "b2" },
+        { code: "sessions-without-exercises", blockId: "b1" },
+        { code: "sessions-without-exercises", blockId: "b2" },
+      ]);
+    });
+
+    it("reports the three sequence problems of the plan", () => {
+      // arrange
+      const plan = blocks(
+        { type: "deload", weeks: 1, days: onMonday },
+        { type: "deload", weeks: 1, days: onMonday },
+        { type: "foundation", weeks: 1, days: onMonday },
+      );
+
+      // act
+      const found = PublishRefusals.contentOf(plan, schedule);
+
+      // assert
+      expect(codes(found)).toEqual([
+        "starts-with-deload",
+        "consecutive-deloads",
+        "foundation-not-first",
+      ]);
+    });
+
+    it("does not refuse a plan without any Foundation block", () => {
+      // arrange
+      const plan = blocks({ type: "hypertrophy", days: onMonday });
+
+      // act
+      const found = PublishRefusals.contentOf(plan, schedule);
+
+      // assert
+      expect(found).toEqual([]);
+    });
+  },
+);
+
+describe("PublishRefusals contentOf for a plan under way", () => {
+  const dayOne = CalendarDay.of(2026, 12, 4);
+  const filled: Spec = { days: onMonday };
+  const unfilled: Spec = { sessions: [session("s1", "")], days: onMonday };
+  const on = (year: number, month: number, date: number): PublishSchedule => ({
+    dayOne,
+    today: CalendarDay.of(year, month, date),
+    checkInWeekday: "mon",
+  });
+  const beginnerPlan = (
+    foundation: Spec,
+    hypertrophy: Spec,
+    ...added: Spec[]
+  ) =>
+    blocks(
+      { type: "foundation", weeks: 4, ...foundation },
+      { type: "hypertrophy", weeks: 6, ...hypertrophy },
       { type: "deload", weeks: 1 },
+      ...added,
     );
 
+  it("does not need Hypertrophy on 17 December, 15 days before it starts", () => {
+    // arrange
+    const plan = beginnerPlan(filled, unfilled);
+
     // act
-    const found = PublishRefusals.contentOf(plan);
+    const found = PublishRefusals.contentOf(plan, on(2026, 12, 17));
 
     // assert
     expect(found).toEqual([]);
   });
 
-  it("refuses a first block of 2 weeks that is empty and needs the second block too", () => {
+  it("needs Hypertrophy on 18 December, 14 days before it starts", () => {
     // arrange
-    const plan = blocks(
-      { type: "foundation", weeks: 2, days: onMonday },
-      { weeks: 4, sessions: [session("s1", "")], days: onMonday },
-    );
+    const plan = beginnerPlan(filled, unfilled);
 
     // act
-    const found = PublishRefusals.contentOf(plan);
+    const found = PublishRefusals.contentOf(plan, on(2026, 12, 18));
 
     // assert
     expect(found).toEqual([
@@ -112,168 +316,31 @@ describe("PublishRefusals contentOf", () => {
     ]);
   });
 
-  it("checks a block that begins in week 3 and leaves one that begins in week 4", () => {
+  it("never needs a block that has ended", () => {
     // arrange
-    const empty = { sessions: [session("s1", "")], days: onMonday };
-    const beginsInWeekThree = blocks(
-      { type: "foundation", weeks: 2, days: onMonday },
-      { weeks: 1, ...empty },
-    );
-    const beginsInWeekFour = blocks(
-      { type: "foundation", weeks: 3, days: onMonday },
-      { weeks: 1, ...empty },
-    );
+    const plan = beginnerPlan(unfilled, filled);
 
     // act
-    const found = [beginsInWeekThree, beginsInWeekFour].map((plan) =>
-      codes(PublishRefusals.contentOf(plan)),
-    );
-
-    // assert
-    expect(found).toEqual([["sessions-without-exercises"], []]);
-  });
-
-  it("refuses a session on the weekly calendar that has no exercise, and not one off it", () => {
-    // arrange
-    const named = blocks({
-      type: "foundation",
-      sessions: [session("s1", "")],
-      days: onMonday,
-    });
-    const unnamed = blocks({
-      type: "foundation",
-      sessions: [session("s1", "")],
-    });
-
-    // act
-    const found = [named, unnamed].map((plan) =>
-      PublishRefusals.contentOf(plan),
-    );
-
-    // assert
-    expect(found).toEqual([
-      [{ code: "sessions-without-exercises", blockId: "b1" }],
-      [],
-    ]);
-  });
-
-  it("refuses a cardio day with no segment and one whose segment names no exercise", () => {
-    // arrange
-    const cardioDay: Spec["days"] = {
-      ...onMonday,
-      wed: { kind: "cardio", cardioId: "c1" },
-    };
-    const noSegment = blocks({
-      type: "foundation",
-      days: cardioDay,
-      cardioSessions: [cardio("c1", [])],
-    });
-    const noExercise = blocks({
-      type: "foundation",
-      days: cardioDay,
-      cardioSessions: [cardio("c1", [""])],
-    });
-    const named = blocks({
-      type: "foundation",
-      days: cardioDay,
-      cardioSessions: [cardio("c1", ["bike"])],
-    });
-
-    // act
-    const found = [noSegment, noExercise, named].map((plan) =>
-      PublishRefusals.contentOf(plan),
-    );
-
-    // assert
-    expect(found).toEqual([
-      [{ code: "empty-cardio-day", blockId: "b1" }],
-      [{ code: "empty-cardio-day", blockId: "b1" }],
-      [],
-    ]);
-  });
-
-  it("gives a block with an empty session and an empty cardio day both refusals, sessions first", () => {
-    // arrange
-    const plan = blocks({
-      type: "foundation",
-      sessions: [session("s1", "")],
-      days: { ...onMonday, wed: { kind: "cardio", cardioId: "c1" } },
-      cardioSessions: [cardio("c1", [])],
-    });
-
-    // act
-    const found = PublishRefusals.contentOf(plan);
-
-    // assert
-    expect(codes(found)).toEqual([
-      "sessions-without-exercises",
-      "empty-cardio-day",
-    ]);
-  });
-
-  it("lists the sequence problems first, then the blocks in plan order", () => {
-    // arrange
-    const empty = { sessions: [session("s1", "")], days: onMonday };
-    const plan = blocks(
-      { type: "hypertrophy", weeks: 1, ...empty },
-      { type: "foundation", weeks: 1, ...empty },
-    );
-
-    // act
-    const found = PublishRefusals.contentOf(plan);
-
-    // assert
-    expect(found).toEqual([
-      { code: "foundation-not-first", blockId: "b2" },
-      { code: "sessions-without-exercises", blockId: "b1" },
-      { code: "sessions-without-exercises", blockId: "b2" },
-    ]);
-  });
-
-  it("reports the three sequence problems of the plan", () => {
-    // arrange
-    const plan = blocks(
-      { type: "deload", weeks: 1, days: onMonday },
-      { type: "deload", weeks: 1, days: onMonday },
-      { type: "foundation", weeks: 1, days: onMonday },
-    );
-
-    // act
-    const found = PublishRefusals.contentOf(plan);
-
-    // assert
-    expect(codes(found)).toEqual([
-      "starts-with-deload",
-      "consecutive-deloads",
-      "foundation-not-first",
-    ]);
-  });
-
-  it("does not refuse a plan without any Foundation block", () => {
-    // arrange
-    const plan = blocks({ type: "hypertrophy", days: onMonday });
-
-    // act
-    const found = PublishRefusals.contentOf(plan);
+    const found = PublishRefusals.contentOf(plan, on(2027, 1, 4));
 
     // assert
     expect(found).toEqual([]);
   });
 
-  it("gives the same answer whatever weekday she prefers for her check-in forms", () => {
+  it("needs a block added after the plan ran out until it is filled", () => {
     // arrange
-    const plan = blocks(
-      { type: "foundation", weeks: 2, days: onMonday },
-      { weeks: 2, sessions: [session("s1", "")], days: onMonday },
-    );
+    const withAdded = (added: Spec) =>
+      beginnerPlan(filled, filled, { type: "hypertrophy", weeks: 4, ...added });
 
     // act
-    const found = WEEKDAYS.map(() => PublishRefusals.contentOf(plan));
+    const found = [unfilled, filled].map((added) =>
+      PublishRefusals.contentOf(withAdded(added), on(2027, 3, 10)),
+    );
 
     // assert
-    expect(new Set(found.map((each) => JSON.stringify(each))).size).toBe(1);
-    expect(found[0]).toEqual([
-      { code: "sessions-without-exercises", blockId: "b2" },
+    expect(found).toEqual([
+      [{ code: "sessions-without-exercises", blockId: "b4" }],
+      [],
     ]);
   });
 });

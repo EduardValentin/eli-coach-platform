@@ -7,7 +7,7 @@ import type {
 import type { CoachingEndedPort } from "./coaching-ended-port";
 import type { LibraryExercise } from "./library-exercise";
 import type { LibraryExercisesPort } from "./library-exercises-port";
-import type { PublishedPlan } from "./program";
+import type { PublishedPlan, VersionListing } from "./program";
 import type { ProgramContent } from "./program-content";
 import type { ProgramStorePort } from "./program-store-port";
 import type { ClientLevel, ProgramLanguage, Weekday } from "./vocabulary";
@@ -33,6 +33,8 @@ export type ProgramPageReading =
       libraryExercises: LibraryExercise[];
       checkInWeekday: Weekday | null;
       now: Date;
+      versions: VersionListing[];
+      draftVersionNumber: number | null;
     };
 
 type ReadProgramPageUseCaseOptions = {
@@ -80,6 +82,8 @@ export class ReadProgramPageUseCase {
         libraryExercises: await libraryExercisesPort.listFor(coachAccountId),
         checkInWeekday: await checkInWeekdayPort.preferredWeekdayOf(clientId),
         now: clockPort.now(),
+        versions: program.versionListing(),
+        draftVersionNumber: program.draft()?.versionNumber ?? null,
       };
     }
 

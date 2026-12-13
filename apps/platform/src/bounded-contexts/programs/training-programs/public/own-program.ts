@@ -5,6 +5,11 @@ import type {
 
 export type OwnProgramView =
   | { state: "awaiting" }
-  | { state: "published"; plan: ProgramPlanView; reading: ProgramReadingView };
+  | {
+      state: "published";
+      plan: ProgramPlanView;
+      reading: ProgramReadingView;
+      versions: { number: number; publishedAt: string }[];
+    };
 
 export type OwnProgramState = OwnProgramView["state"];

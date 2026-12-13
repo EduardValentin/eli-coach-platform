@@ -44,12 +44,18 @@ export type DraftReading = {
 
 type FirstDraftInput = { content: ProgramContent; at: Date };
 
+type NextDraftInput = FirstDraftInput & { number: number };
+
 export class ProgramVersion {
   private constructor(private readonly snapshot: ProgramVersionSnapshot) {}
 
   static firstDraft({ content, at }: FirstDraftInput): ProgramVersion {
+    return ProgramVersion.nextDraft({ number: 1, content, at });
+  }
+
+  static nextDraft({ number, content, at }: NextDraftInput): ProgramVersion {
     return new ProgramVersion({
-      number: 1,
+      number,
       status: "draft",
       content,
       createdAt: at,
@@ -71,8 +77,16 @@ export class ProgramVersion {
     );
   }
 
+  get number(): number {
+    return this.snapshot.number;
+  }
+
   get isDraft(): boolean {
     return this.snapshot.status === "draft";
+  }
+
+  get isPublished(): boolean {
+    return this.snapshot.status === "published";
   }
 
   get isFirst(): boolean {
@@ -96,6 +110,10 @@ export class ProgramVersion {
       updatedAt: at,
       publishedAt: at,
     });
+  }
+
+  asSuperseded(): ProgramVersion {
+    return new ProgramVersion({ ...this.snapshot, status: "superseded" });
   }
 
   summary(): DraftSummary {

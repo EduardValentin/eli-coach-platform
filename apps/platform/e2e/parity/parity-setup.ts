@@ -11,7 +11,10 @@ import {
   type BrowserContext,
   type Page,
 } from "@playwright/test";
-import type { ProgramContent } from "~/bounded-contexts/programs/training-programs/domain/program";
+import type {
+  Block,
+  ProgramContent,
+} from "~/bounded-contexts/programs/training-programs/domain/program";
 import {
   programBuilderPath,
   programSetupPath,
@@ -37,6 +40,7 @@ import {
   type SampleVideo,
 } from "../support/exercise-video-files";
 import { ProgramSetupPage } from "../support/program-setup-page";
+import { ServerClock } from "../support/server-clock";
 import { daysBefore, type StartChoice } from "../support/paid-clients";
 import { platformDirectory } from "../support/repo-paths";
 import { cleanUpRun } from "../support/run-cleanup";
@@ -74,6 +78,7 @@ type PrototypeExercise = {
 type PrototypeSeed = {
   library: PrototypeExercise[];
   content: ProgramContent;
+  versions: ProgramContent[];
   level: string;
   language: string;
 };
@@ -81,18 +86,28 @@ type PrototypeSeed = {
 type SetupRecord = {
   storageState: string;
   clientAuthSubjectId: string | null;
+  serverClockFile: string | null;
 } & CheckoutFixtureRecord;
 
 type SetupRun = ParityRun<SetupRecord>;
 
-type SeededClients = CheckoutParams & {
-  builderClientId: string;
-  readingClientId: string;
-  intervalsClientId: string;
-  noCardioClientId: string;
-  warningsClientId: string;
-  endedCoachingClientId: string;
-};
+type SeededClients = CheckoutParams &
+  PlanFixtureClients & {
+    builderClientId: string;
+    readingClientId: string;
+    intervalsClientId: string;
+    noCardioClientId: string;
+    warningsClientId: string;
+    endedCoachingClientId: string;
+  };
+
+type PlanFixtureClients = Partial<{
+  underWayClientId: string;
+  offPlaceClientId: string;
+  shortBlockClientId: string;
+  dueClientId: string;
+  ranOutClientId: string;
+}>;
 
 type ParityUrls = { real: string; prototype: string };
 
@@ -175,6 +190,24 @@ const WARNINGS_DRAFT_BLOCK_ID_PREFIX = "00000000-0000-4000-8000-";
 // archives these exercises once the reading draft is published.
 const ARCHIVED_AFTER_PUBLISHING = "PARITY_ARCHIVED_EXERCISES";
 
+// The rows of a plan under way are captured in runs of their own, one per
+// fixture, each dating its plan from "day 1 was N days ago" as the prototype's
+// `jready` values do. The setup publishes version 1 with the real app's clock
+// moved back N days, so the app must read the same clock file.
+const PROGRAM_FIXTURE = "PARITY_PROGRAM";
+const SERVER_CLOCK_FILE = "E2E_SERVER_CLOCK_FILE";
+const DAY_ONE_DAYS_AGO = {
+  "under-way": 35,
+  "block-due": 14,
+  "after-plan": 96,
+} as const;
+const OFF_PLACE_FOUNDATION_WEEKS = 6;
+const SHORT_BLOCK_WEEKS = 1;
+
+type ProgramFixture = keyof typeof DAY_ONE_DAYS_AGO;
+
+type PlanFixtureRun = { fixture: ProgramFixture; clockFile: string };
+
 // The client rows are captured in runs of their own, signed in as a client:
 // the reading client, or a client in one standing with nothing published.
 const CLIENT_SESSION = "PARITY_CLIENT";
@@ -228,6 +261,27 @@ function exercisesArchivedAfterPublishing(): string[] {
     .split(",")
     .map((name) => name.trim())
     .filter(Boolean);
+}
+
+function isProgramFixture(value: string): value is ProgramFixture {
+  return Object.hasOwn(DAY_ONE_DAYS_AGO, value);
+}
+
+function planFixtureRunOf(value: string | undefined): PlanFixtureRun | null {
+  if (!value) return null;
+  if (!isProgramFixture(value)) {
+    throw new ParityFailure(
+      `${PROGRAM_FIXTURE} is "${value}"; use ${Object.keys(DAY_ONE_DAYS_AGO).join(", ")} or leave it unset.`,
+    );
+  }
+  const clockFile = process.env[SERVER_CLOCK_FILE];
+  if (!clockFile) {
+    throw new ParityFailure(
+      `${PROGRAM_FIXTURE} is set, so ${SERVER_CLOCK_FILE} must name the clock file the real app reads; start the app with root \`pnpm dev:e2e\` and the same ${SERVER_CLOCK_FILE}.`,
+    );
+  }
+
+  return { fixture: value, clockFile };
 }
 
 function isAwaitingClient(value: string): value is AwaitingClient {
@@ -322,7 +376,13 @@ async function removeCoachLibrary(
 }
 
 async function tearDown(run: SetupRun, pool: pg.Pool): Promise<void> {
-  const { runId, coachAuthSubjectId, clientAuthSubjectId } = run.record;
+  const { runId, coachAuthSubjectId, clientAuthSubjectId, serverClockFile } =
+    run.record;
+
+  if (serverClockFile) {
+    new ServerClock(serverClockFile).reset();
+    script.log("Server clock: reset");
+  }
 
   await removeCheckoutFixtures({
     record: run.record,
@@ -358,12 +418,16 @@ async function tearDown(run: SetupRun, pool: pg.Pool): Promise<void> {
   run.removeFolder();
 }
 
-function beginRun(outDirectory: string): SetupRun {
+function beginRun(
+  outDirectory: string,
+  serverClockFile: string | null,
+): SetupRun {
   const folder = resolve(outDirectory, SETUP_FOLDER);
 
   return script.createRun(resolve(folder, RUN_FILE), () => ({
     storageState: resolve(folder, STORAGE_STATE_FILE),
     clientAuthSubjectId: null,
+    serverClockFile,
     ...NO_CHECKOUT_FIXTURES,
   }));
 }
@@ -498,14 +562,22 @@ async function readPrototypeSeed(
           library,
         );
 
+        type SeedVersion = {
+          number: number;
+          state: string;
+          content: ProgramContent;
+        };
+        const versions = [...(program.versions as SeedVersion[])].sort(
+          (first, second) => first.number - second.number,
+        );
         const shown =
-          program.versions.find(
-            (version: { state: string }) => version.state === "published",
-          ) ?? program.versions[0];
+          versions.find((version) => version.state === "published") ??
+          versions[0];
 
         return {
           library,
           content: shown.content,
+          versions: versions.map((version) => version.content),
           level: program.level,
           language: program.language,
         };
@@ -725,11 +797,12 @@ class ParityClients {
   async provisionWithProgram(
     session: CoachSession,
     identity: DemoClientIdentity = this.identityWithoutSignIn(),
+    paidAt: Date = new Date(),
   ): Promise<string> {
     const clientId = await this.provisionDemoClient(identity, {
       state: "approved",
       start: "immediate",
-      paidAt: new Date(),
+      paidAt,
     });
     await session.createProgramFromPrefilledSetup(clientId);
 
@@ -776,8 +849,10 @@ class ParityClients {
     }
   }
 
-  async draftUpdatedAt(clientId: string): Promise<string> {
-    return (await new ProgramRecords(this.pool).draftOf(clientId)).updatedAt;
+  async draftOf(
+    clientId: string,
+  ): Promise<{ content: ProgramContent; updatedAt: string }> {
+    return new ProgramRecords(this.pool).draftOf(clientId);
   }
 }
 
@@ -806,20 +881,60 @@ class SeededProgram {
     this.clientId = options.clientId;
   }
 
+  private get programs(): ProgramRequests {
+    return new ProgramRequests(this.session.requests);
+  }
+
   async saveDraft(
     seed: PrototypeSeed,
     library: SampleLibrary,
   ): Promise<string> {
-    const content = withLibraryIds(seed.content, library);
-    const updatedAt = await this.clients.draftUpdatedAt(this.clientId);
-    const programs = new ProgramRequests(this.session.requests);
+    return this.saveContent(withLibraryIds(seed.content, library), seed);
+  }
+
+  async publish(seed: PrototypeSeed, library: SampleLibrary): Promise<void> {
+    await this.publishAt(await this.saveDraft(seed, library));
+  }
+
+  async startVersion(): Promise<void> {
+    requireSaved(
+      "Starting the next version",
+      await this.session.answered(() =>
+        this.programs.startVersion(this.clientId),
+      ),
+    );
+  }
+
+  async publishStarted(): Promise<void> {
+    await this.publishAt((await this.clients.draftOf(this.clientId)).updatedAt);
+  }
+
+  // A started version is a copy of the published one, so its blocks keep the
+  // stored ids and origins; only the change is the seed's.
+  async saveStarted(
+    seed: PrototypeSeed,
+    change: (blocks: readonly Block[]) => Block[],
+  ): Promise<void> {
+    const { content } = await this.clients.draftOf(this.clientId);
+
+    await this.saveContent(
+      { ...content, plan: { blocks: change(content.plan.blocks) } },
+      seed,
+    );
+  }
+
+  private async saveContent(
+    content: ProgramContent,
+    { level, language }: PrototypeSeed,
+  ): Promise<string> {
+    const { updatedAt } = await this.clients.draftOf(this.clientId);
     const saved = requireSaved(
       "Saving the seeded draft",
       await this.session.answered(() =>
-        programs.saveDraft(this.clientId, {
+        this.programs.saveDraft(this.clientId, {
           content,
-          level: seed.level,
-          language: seed.language,
+          level,
+          language,
           updatedAt,
         }),
       ),
@@ -828,19 +943,193 @@ class SeededProgram {
     return saved.updatedAt;
   }
 
-  async publish(seed: PrototypeSeed, library: SampleLibrary): Promise<void> {
-    const updatedAt = await this.saveDraft(seed, library);
-    const programs = new ProgramRequests(this.session.requests);
-
+  private async publishAt(updatedAt: string): Promise<void> {
     requireSaved(
       "Publishing the seeded draft",
       await this.session.answered(() =>
-        programs.publish(this.clientId, {
+        this.programs.publish(this.clientId, {
           updatedAt,
           timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         }),
       ),
     );
+  }
+}
+
+function seedVersion(seed: PrototypeSeed, number: number): PrototypeSeed {
+  const content = seed.versions[number - 1];
+
+  if (!content) {
+    throw new ParityFailure(`The prototype seed has no version ${number}.`);
+  }
+
+  return { ...seed, content };
+}
+
+function isHypertrophy(block: Block): boolean {
+  return block.type === "hypertrophy";
+}
+
+type PublishedClient = { clientId: string; program: SeededProgram };
+
+type PlanFixtureOptions = {
+  session: CoachSession;
+  clients: ParityClients;
+  library: SampleLibrary;
+  clock: ServerClock;
+  readSeed: (seedName: string) => Promise<PrototypeSeed>;
+  underWayIdentity: DemoClientIdentity;
+};
+
+class PlanFixtures {
+  constructor(private readonly options: PlanFixtureOptions) {}
+
+  async seed(fixture: ProgramFixture): Promise<PlanFixtureClients> {
+    switch (fixture) {
+      case "under-way":
+        return this.underWay();
+      case "block-due":
+        return this.blockDue();
+      case "after-plan":
+        return this.afterPlan();
+    }
+  }
+
+  private async underWay(): Promise<PlanFixtureClients> {
+    const { clients, readSeed, underWayIdentity } = this.options;
+    const versionsSeed = await readSeed("versions-and-draft");
+    const offPlaceSeed = await readSeed("draft-off-place");
+    const shortBlockSeed = await readSeed("draft-short-block");
+    const [underWay, offPlace, shortBlock] = await this.publishedOnDayOne(
+      [
+        { seed: seedVersion(versionsSeed, 1), identity: underWayIdentity },
+        {
+          seed: seedVersion(offPlaceSeed, 1),
+          identity: clients.identityWithoutSignIn(),
+        },
+        {
+          seed: seedVersion(shortBlockSeed, 1),
+          identity: clients.identityWithoutSignIn(),
+        },
+      ],
+      DAY_ONE_DAYS_AGO["under-way"],
+    );
+
+    await underWay.program.startVersion();
+    await underWay.program.publishStarted();
+    await underWay.program.startVersion();
+    script.log("published version 2 for the under-way client and started 3");
+    await offPlace.program.startVersion();
+    await offPlace.program.saveStarted(offPlaceSeed, (blocks) =>
+      blocks
+        .filter((block) => !isHypertrophy(block))
+        .map((block) =>
+          block.type === "foundation"
+            ? { ...block, weeks: OFF_PLACE_FOUNDATION_WEEKS }
+            : block,
+        ),
+    );
+    script.log(
+      "started version 2 for the off-place client without Hypertrophy and with Foundation at 6 weeks",
+    );
+    await shortBlock.program.startVersion();
+    await shortBlock.program.saveStarted(shortBlockSeed, (blocks) =>
+      blocks.map((block) =>
+        isHypertrophy(block) ? { ...block, weeks: SHORT_BLOCK_WEEKS } : block,
+      ),
+    );
+    script.log(
+      "started version 2 for the short-block client with Hypertrophy at 1 week",
+    );
+
+    return {
+      underWayClientId: underWay.clientId,
+      offPlaceClientId: offPlace.clientId,
+      shortBlockClientId: shortBlock.clientId,
+    };
+  }
+
+  private async blockDue(): Promise<PlanFixtureClients> {
+    const { clients, readSeed } = this.options;
+    const [due] = await this.publishedOnDayOne(
+      [
+        {
+          seed: await readSeed("published-reading"),
+          identity: clients.identityWithoutSignIn(),
+        },
+      ],
+      DAY_ONE_DAYS_AGO["block-due"],
+    );
+
+    return { dueClientId: due.clientId };
+  }
+
+  private async afterPlan(): Promise<PlanFixtureClients> {
+    const { clients, library, readSeed } = this.options;
+    const afterPlanSeed = await readSeed("draft-after-plan");
+    const added = withLibraryIds(
+      seedVersion(afterPlanSeed, 2).content,
+      library,
+    ).plan.blocks.at(-1);
+
+    if (!added) {
+      throw new ParityFailure(
+        "The draft-after-plan seed's draft has no block.",
+      );
+    }
+
+    const [ranOut] = await this.publishedOnDayOne(
+      [
+        {
+          seed: seedVersion(afterPlanSeed, 1),
+          identity: clients.identityWithoutSignIn(),
+        },
+      ],
+      DAY_ONE_DAYS_AGO["after-plan"],
+    );
+
+    await ranOut.program.startVersion();
+    await ranOut.program.saveStarted(afterPlanSeed, (blocks) => [
+      ...blocks,
+      added,
+    ]);
+    script.log(
+      "started version 2 for the ran-out client with the seed's block added last",
+    );
+
+    return { ranOutClientId: ranOut.clientId };
+  }
+
+  // Each client pays on her day 1, the moment her version 1 is published.
+  private async publishedOnDayOne(
+    published: readonly { seed: PrototypeSeed; identity: DemoClientIdentity }[],
+    daysAgo: number,
+  ): Promise<PublishedClient[]> {
+    const { session, clients, library, clock } = this.options;
+    const dayOne = daysBefore(new Date(), daysAgo);
+    const seeded: PublishedClient[] = [];
+
+    clock.moveTo(dayOne);
+    try {
+      for (const { seed, identity } of published) {
+        const clientId = await clients.provisionWithProgram(
+          session,
+          identity,
+          dayOne,
+        );
+        const program = new SeededProgram({ session, clients, clientId });
+
+        await program.publish(seed, library);
+        seeded.push({ clientId, program });
+      }
+    } finally {
+      clock.reset();
+    }
+    script.log(
+      `published version 1 for ${seeded.length} client(s) with the server clock moved back ${daysAgo} days`,
+    );
+
+    return seeded;
   }
 }
 
@@ -863,7 +1152,15 @@ async function signInAsClient(
 async function seed(
   run: SetupRun,
   pool: pg.Pool,
-  { urls, viewer }: { urls: ParityUrls; viewer: ParityClient | null },
+  {
+    urls,
+    viewer,
+    planFixture,
+  }: {
+    urls: ParityUrls;
+    viewer: ParityClient | null;
+    planFixture: PlanFixtureRun | null;
+  },
 ): Promise<SeededClients> {
   const clerk = createClerkClient({
     secretKey: requireEnv("CLERK_SECRET_KEY"),
@@ -909,9 +1206,15 @@ async function seed(
     });
     script.log("created the sample exercise library");
     const builderClientId = await clients.provisionWithProgram(session);
-    const readingIdentity =
+    // With a plan under way, the reading viewer is the under-way client.
+    const signedInReader =
       viewer === READING_CLIENT
         ? await clients.createSignInClientIdentity()
+        : null;
+    const readerIsUnderWay = planFixture?.fixture === "under-way";
+    const readingIdentity =
+      signedInReader && !readerIsUnderWay
+        ? signedInReader
         : clients.identityWithoutSignIn();
     const readingClientId = await clients.provisionWithProgram(
       session,
@@ -947,6 +1250,20 @@ async function seed(
       clientId: intervalsClientId,
     }).publish(intervalsSeed, library);
     script.log("saved and published the intervals client's draft");
+    const planClients = planFixture
+      ? await new PlanFixtures({
+          session,
+          clients,
+          library,
+          clock: new ServerClock(planFixture.clockFile),
+          readSeed: (seedName) =>
+            readPrototypeSeed(browser, urls.prototype, seedName),
+          underWayIdentity:
+            signedInReader && readerIsUnderWay
+              ? signedInReader
+              : clients.identityWithoutSignIn(),
+        }).seed(planFixture.fixture)
+      : {};
     const archived = exercisesArchivedAfterPublishing();
     await library.archiveNamed(archived, session);
     if (archived.length > 0) script.log(`archived ${archived.join(", ")}`);
@@ -963,11 +1280,12 @@ async function seed(
       viewer,
       session,
       clients,
-      readingEmail: readingIdentity.email,
+      readingEmail: (signedInReader ?? readingIdentity).email,
     });
 
     return {
       ...checkout,
+      ...planClients,
       builderClientId,
       readingClientId,
       intervalsClientId,
@@ -1028,6 +1346,7 @@ async function provisionSeededClient(
 }
 
 async function start(): Promise<void> {
+  const planFixture = planFixtureRunOf(process.env[PROGRAM_FIXTURE]);
   loadE2eEnvironment();
   const viewer = parityClientOf(process.env[CLIENT_SESSION]);
   requireRealEnv("CLERK_PUBLISHABLE_KEY");
@@ -1036,12 +1355,15 @@ async function start(): Promise<void> {
     real: script.requireEnv("PARITY_REAL_URL"),
     prototype: script.requireEnv("PARITY_PROTOTYPE_URL"),
   };
-  const run = beginRun(script.requireEnv("PARITY_OUT"));
+  const run = beginRun(
+    script.requireEnv("PARITY_OUT"),
+    planFixture?.clockFile ?? null,
+  );
   const pool = createE2eDatabasePool(requireEnv("DATABASE_NAME"));
 
   try {
     await clerkSetup();
-    const params = await seed(run, pool, { urls, viewer });
+    const params = await seed(run, pool, { urls, viewer, planFixture });
     process.stdout.write(
       `${JSON.stringify({ real: { storageState: run.record.storageState }, params, teardown: true })}\n`,
     );

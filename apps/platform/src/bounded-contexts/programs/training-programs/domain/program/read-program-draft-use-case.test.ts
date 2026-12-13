@@ -4,14 +4,16 @@ import type { ClientCoaching } from "./client-coaching-port";
 import type { ClientIdentity } from "./client-identity-port";
 import { EQUIPMENT, type LibraryExercise } from "./library-exercise";
 import { Program } from "./program";
-import type { ProgramContent } from "./program-content";
+import type { Block, ProgramContent } from "./program-content";
 import type { ProgramVersionSnapshot } from "./program-version";
 import { ReadProgramDraftUseCase } from "./read-program-draft-use-case";
+import type { Weekday } from "./vocabulary";
 
 const CREATED = new Date("2026-11-20T09:00:00.000Z");
 const SAVED = new Date("2026-11-21T10:30:00.000Z");
 const NOW = new Date("2026-11-22T08:00:00.000Z");
 const WORK_START = new Date("2026-12-04T08:00:00.000Z");
+const PUBLISHED_AT = new Date("2026-12-04T12:00:00.000Z");
 const CLIENT_ID = "client-1";
 const COACH_ACCOUNT_ID = "coach-1";
 
@@ -109,12 +111,63 @@ const DRAFT_VERSION: ProgramVersionSnapshot = {
   publishedAt: null,
 };
 
+function foundationOf(weeks: number): Block {
+  return {
+    id: "block-1",
+    originId: "block-1",
+    type: "foundation",
+    weeks,
+    trainingDays: 3,
+    calibrationWeek: false,
+    introText: "",
+    clientNote: "",
+    split: { shape: "full-body", name: "", text: "" },
+    targetMinutes: 60,
+    calendar: {
+      mon: { kind: "rest" },
+      tue: { kind: "rest" },
+      wed: { kind: "rest" },
+      thu: { kind: "rest" },
+      fri: { kind: "rest" },
+      sat: { kind: "rest" },
+      sun: { kind: "rest" },
+    },
+    sessions: [],
+    cardioSessions: [],
+    dailySteps: 8000,
+    missedDayNote: "",
+  };
+}
+
+const PUBLISHED_BLOCK = foundationOf(4);
+
+const SECOND_DRAFT_PROGRAM = Program.reconstitute({
+  ...anasProgram([]).toSnapshot(),
+  dayOne: PUBLISHED_AT,
+  versions: [
+    {
+      number: 1,
+      status: "published",
+      content: { ...CONTENT, plan: { blocks: [PUBLISHED_BLOCK] } },
+      createdAt: CREATED,
+      updatedAt: PUBLISHED_AT,
+      publishedAt: PUBLISHED_AT,
+    },
+    {
+      ...DRAFT_VERSION,
+      number: 2,
+      content: { ...CONTENT, plan: { blocks: [foundationOf(5)] } },
+    },
+  ],
+});
+
 type Arrangement = {
   clients?: ClientIdentity[];
   coachingEnded?: boolean;
   clientCoaching?: ClientCoaching;
   programs?: Program[];
   workStart?: Date | null;
+  checkInWeekday?: Weekday | null;
 };
 
 function readDraft({
@@ -123,6 +176,7 @@ function readDraft({
   clientCoaching = APPROVED,
   programs = [],
   workStart = null,
+  checkInWeekday = null,
 }: Arrangement = {}) {
   return new ReadProgramDraftUseCase({
     clientIdentityPort: {
@@ -144,6 +198,7 @@ function readDraft({
       workStartOf: async (clientId) =>
         clientId === CLIENT_ID ? workStart : null,
     },
+    checkInWeekdayPort: { preferredWeekdayOf: async () => checkInWeekday },
     clockPort: { now: () => NOW },
   });
 }
@@ -190,6 +245,32 @@ describe("ReadProgramDraftUseCase", () => {
       publishOpensAt: null,
       now: NOW,
       dayOne: null,
+      publishedPlan: null,
+    });
+  });
+
+  it("carries the published plan, its blocks and her check-in weekday for a draft of version 2", async () => {
+    // arrange
+    const readProgramDraftUseCase = readDraft({
+      programs: [SECOND_DRAFT_PROGRAM],
+      checkInWeekday: "mon",
+    });
+
+    // act
+    const reading = await readProgramDraftUseCase.execute({
+      clientId: CLIENT_ID,
+      coachAccountId: COACH_ACCOUNT_ID,
+    });
+
+    // assert
+    expect(reading).toMatchObject({
+      status: "draft",
+      draft: { versionNumber: 2 },
+      publishedPlan: {
+        plan: SECOND_DRAFT_PROGRAM.publishedPlan(),
+        blocks: [PUBLISHED_BLOCK],
+        checkInWeekday: "mon",
+      },
     });
   });
 

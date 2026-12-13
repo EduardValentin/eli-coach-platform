@@ -175,3 +175,79 @@ describe("the refusal list", () => {
     ).not.toBeInTheDocument();
   });
 });
+
+describe("the refusals that would move her", () => {
+  it("names each block by the draft block's type, and the weeks in the builder's words", () => {
+    // arrange
+    const turnedIntoStrength = { ...HYPERTROPHY, type: "strength" as const };
+    render(
+      <PublishRefusalList
+        blocks={[FOUNDATION, DELOAD, turnedIntoStrength]}
+        gender="female"
+        onOpenBlock={() => {}}
+        refusals={[
+          {
+            code: "started-block-out-of-place",
+            blockId: HYPERTROPHY.id,
+            place: 2,
+          },
+          {
+            code: "ended-block-length-changed",
+            blockId: FOUNDATION.id,
+            weeks: 4,
+          },
+          {
+            code: "block-shorter-than-weeks-run",
+            blockId: HYPERTROPHY.id,
+            weeksRun: 1,
+          },
+        ]}
+      />,
+    );
+
+    // act
+    const rows = rowTexts();
+
+    // assert
+    expect(rows).toEqual([
+      "Strength has started, so it stays block 2",
+      "Foundation ended at 4 weeks. Its length cannot change.",
+      "Strength has already run 1 week",
+    ]);
+  });
+
+  it("names a missing block by its published type, as a row that is not a control", () => {
+    // arrange, act
+    renderList([
+      {
+        code: "started-block-missing",
+        originId: HYPERTROPHY.originId,
+        place: 2,
+        type: "hypertrophy",
+      },
+    ]);
+
+    // assert
+    expect(rowTexts()).toEqual([
+      "Hypertrophy has started and is missing from this draft",
+    ]);
+    expect(within(refusalList()).queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("opens the block a refusal names", async () => {
+    // arrange
+    const { onOpenBlock, user } = renderList([
+      { code: "ended-block-length-changed", blockId: FOUNDATION.id, weeks: 4 },
+    ]);
+
+    // act
+    await user.click(
+      within(refusalList()).getByRole("button", {
+        name: "Foundation ended at 4 weeks. Its length cannot change.",
+      }),
+    );
+
+    // assert
+    expect(onOpenBlock).toHaveBeenCalledWith(FOUNDATION.id);
+  });
+});

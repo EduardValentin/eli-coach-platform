@@ -1,6 +1,7 @@
-import { addDays, format } from 'date-fns';
+import { addDays, format, startOfDay } from 'date-fns';
 import { BLOCK_TYPE_LABELS, type Block } from '../domain/program';
-import type { BlockingCode, RuleFinding } from '../domain/programRules';
+import { blockDates } from '../domain/programCalendar';
+import { placeRefusals, type BlockingCode, type RuleFinding } from '../domain/programRules';
 
 /** `refuses-publish` and `changed-elsewhere` answer only a publish and a discard; every other program write works under them. */
 export const PROGRAM_WRITE_OUTCOMES = ['works', 'fails', 'refuses-publish', 'changed-elsewhere'] as const;
@@ -15,15 +16,19 @@ export const PROGRAM_WRITE_LATENCY_MS = 500;
 
 export type PublishAnswer<Published> =
   | { kind: 'published'; published: Published }
-  | { kind: 'refused'; refusals: RuleFinding<BlockingCode>[] }
+  | { kind: 'refused'; refusals: RuleFinding<BlockingCode>[]; now: Date }
   | { kind: 'changed-elsewhere' };
 export type DiscardAnswer = 'discarded' | 'changed-elsewhere';
 
-type PublishRequest<Published> = { blocks: readonly Block[]; today: Date; publish: () => Published };
+/** The version the client is training from, for a later draft. */
+export type PublishedPlan = { blocks: readonly Block[]; dayOne: Date };
+type PublishRequest<Published> = { blocks: readonly Block[]; today: Date; published?: PublishedPlan | null; publish: () => Published };
+type RefusedAnswer = Extract<PublishAnswer<unknown>, { kind: 'refused' }>;
+const LATER_DAY_WITHOUT_NEXT_BLOCK = 7;
 
 const NO_ANSWER = 'The program server did not answer.';
 
-function serverLatency(ms: number): Promise<void> {
+export function serverLatency(ms: number): Promise<void> {
   return new Promise(resolve => setTimeout(resolve, ms));
 }
 
@@ -35,6 +40,21 @@ function refusalsFromServer({ blocks, today }: Pick<PublishRequest<unknown>, 'bl
   return [{ code: 'empty-cardio-day', blockId: first.id, detail: `${BLOCK_TYPE_LABELS[first.type]} block 1` }, opensTomorrow];
 }
 
+/** A server whose clock has reached the next published block's first day, or a week on once every block has started. */
+function laterDayOf({ blocks, dayOne }: PublishedPlan, today: Date): Date {
+  const firstDays = blocks.map((_, index) => blockDates(blocks, index, dayOne).start);
+  return firstDays.find(day => day > startOfDay(today)) ?? addDays(today, LATER_DAY_WITHOUT_NEXT_BLOCK);
+}
+
+/** A later draft is read on a later day, so the server refuses what has started by then; a first version is read today. */
+function refusedAnswer(request: Pick<PublishRequest<unknown>, 'blocks' | 'today' | 'published'>): RefusedAnswer {
+  const { blocks, today, published } = request;
+  if (!published) return { kind: 'refused', refusals: refusalsFromServer(request), now: today };
+  const now = laterDayOf(published, today);
+  const place = placeRefusals({ draftBlocks: blocks, publishedBlocks: published.blocks, dayOne: published.dayOne, today: now });
+  return { kind: 'refused', refusals: place.length > 0 ? place : refusalsFromServer({ blocks, today: now }), now };
+}
+
 export function writeProgramThroughServer<Result>(outcome: ProgramWriteOutcome, write: () => Result): Result {
   if (outcome === 'fails') throw new Error(NO_ANSWER);
   return write();
@@ -44,7 +64,7 @@ export async function publishThroughServer<Published>(outcome: ProgramWriteOutco
   await serverLatency(PROGRAM_WRITE_LATENCY_MS);
   if (outcome === 'fails') throw new Error(NO_ANSWER);
   if (outcome === 'changed-elsewhere') return { kind: 'changed-elsewhere' };
-  if (outcome === 'refuses-publish') return { kind: 'refused', refusals: refusalsFromServer(request) };
+  if (outcome === 'refuses-publish') return refusedAnswer(request);
   return { kind: 'published', published: request.publish() };
 }
 

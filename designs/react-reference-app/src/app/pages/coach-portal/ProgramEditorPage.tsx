@@ -38,6 +38,7 @@ import { useIsDesktop } from '../../components/ui/use-desktop';
 import { useTraining, type Exercise } from '../../context/TrainingContext';
 import { BLOCK_TYPE_LABELS, currentVersion, draftOf, type Block, type BlockType, type Program, type ProgramVersion } from '../../domain/program';
 import { coachingHasEnded, isBeforeStage, type ClientJourney } from '../../domain/journey';
+import { blockStanding } from '../../domain/programCalendar';
 import { blockWithLibraryPick, libraryPickRefusal, type LibraryPickRefusal } from '../../domain/programEditing';
 import { plannedId, plannedSessions } from '../../domain/weekEditing';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
@@ -88,6 +89,8 @@ function ProgramEditor(props: EditorProps) {
   const blockIndex = editor.mode === 'structure' && selected.kind === 'block' ? content.plan.blocks.findIndex(block => block.id === selected.blockId) : -1;
   const block = blockIndex >= 0 ? content.plan.blocks[blockIndex] : undefined;
   const openSessionId = block && openSessionOf(block, openSessions[block.id]);
+  const editsBlock = block !== undefined && blockStanding(editor.plan, blockIndex).status !== 'ended';
+  const place = { clientName: editor.clientName, pronouns: editor.clientPronouns, onRestore: editor.restoreStartedBlocks };
   const openBlock: OpenBlock | undefined = block && {
     block,
     index: blockIndex,
@@ -155,7 +158,7 @@ function ProgramEditor(props: EditorProps) {
           onOverview={selected.kind === 'plan' ? null : () => editor.select({ kind: 'plan' })}
           onOpenFinding={openFinding}
           findingFocusReturn={findingFocusReturn}
-          library={block ? { open: panel.visible, onToggle: panel.toggle } : null}
+          library={editsBlock ? { open: panel.visible, onToggle: panel.toggle } : null}
           railToggle={
             <SheetTrigger asChild>
               <Button variant="ghost" size="icon-sm" className="lg:hidden" aria-label="Program sections">
@@ -170,12 +173,15 @@ function ProgramEditor(props: EditorProps) {
           draftState={editor.draftState}
           problems={editor.problems}
           warnings={editor.warnings}
+          place={place}
           saving={saving}
         />
         <Tabs value={editor.mode} activationMode="manual" variant="segmented" className="min-h-0 flex-1 flex-row gap-0">
           <ProgramOutline
             mode={editor.mode}
             version={draft}
+            publishedBlocks={ruleContext.publishedBlocks}
+            clientName={editor.clientName}
             language={program.language}
             dayOne={ruleContext.dayOne}
             today={today}
@@ -204,7 +210,7 @@ function ProgramEditor(props: EditorProps) {
               />
             </TabsContent>
           </main>
-          {block && panel.visible && (
+          {block && editsBlock && panel.visible && (
             <LibraryPanel
               presentation={panel.isWide ? 'pane' : 'drawer'}
               purpose={libraryPurpose(block, panel.panelTarget, exercises)}
@@ -226,6 +232,7 @@ function ProgramEditor(props: EditorProps) {
           returnFocusTo={findingFocusReturn}
           onPublish={editor.publish}
           onOpenFinding={openFinding}
+          place={place}
         />
         <ClientPreviewDialog
           open={previewing}

@@ -2,12 +2,39 @@
 
 import "@testing-library/jest-dom/vitest";
 
-import { cleanup, render, screen, within } from "@testing-library/react";
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { createMemoryRouter, RouterProvider } from "react-router";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { http, HttpResponse } from "msw";
+import { setupServer } from "msw/node";
+import {
+  createMemoryRouter,
+  RouterProvider,
+  useLoaderData,
+} from "react-router";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
-import { programBuilderPath } from "~/bounded-contexts/programs/training-programs/public/paths";
+import { clientAction as startVersion } from "~/bounded-contexts/programs/training-programs/adapters/inbound/http/coach/program-version-start";
+import {
+  programBuilderPath,
+  programVersionStartPath,
+  TRAINING_PROGRAMS_API_PATHS,
+} from "~/bounded-contexts/programs/training-programs/public/paths";
+import { frameworkModeAction } from "~/composition-root/test-support/framework-mode-action";
 import type { ProgramPageView } from "~/bounded-contexts/programs/training-programs/public/program-page";
 import {
   examplePublishedPage,
@@ -111,7 +138,7 @@ describe("the coach's program page once version 1 is published", () => {
     ]);
   });
 
-  it("stops the keyboard on the way back, then on the timeline's week she is in, then on the week's actions", async () => {
+  it("stops the keyboard on the way back, then on New version, then on the timeline's week she is in, then on the week's actions", async () => {
     // arrange
     const user = userEvent.setup();
     await renderPage(PUBLISHED);
@@ -122,12 +149,13 @@ describe("the coach's program page once version 1 is published", () => {
     await user.tab();
     const second = document.activeElement;
     await user.tab();
+    const third = document.activeElement;
+    await user.tab();
 
     // assert
     expect(first).toHaveTextContent("Back to Jane Doe");
-    expect(second).toHaveAccessibleName(
-      /^Show in the week card: Week 1 of 11,/,
-    );
+    expect(second).toHaveAccessibleName("New version");
+    expect(third).toHaveAccessibleName(/^Show in the week card: Week 1 of 11,/);
     expect(document.activeElement).toHaveAccessibleName("Next week");
   });
 
@@ -353,6 +381,192 @@ describe("the coach's program page before the first publication", () => {
   );
 });
 
+describe("the coach's program page offering the next version", () => {
+  it("offers New version in the header while no draft exists", async () => {
+    // arrange, act
+    await renderPage(PUBLISHED);
+
+    // assert
+    const header = screen.getByRole("banner");
+    expect(
+      within(header).getByRole("button", { name: "New version" }),
+    ).toBeInTheDocument();
+    expect(
+      within(header).queryByRole("link", { name: "Continue draft" }),
+    ).toBeNull();
+  });
+
+  it("offers Continue draft in the header, to the builder, while a draft exists", async () => {
+    // arrange, act
+    await renderPage(withVersionThreeDrafted(PUBLISHED));
+
+    // assert
+    const header = screen.getByRole("banner");
+    expect(
+      within(header).getByRole("link", { name: "Continue draft" }),
+    ).toHaveAttribute("href", programBuilderPath(CLIENT_ID));
+    expect(within(header).queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("offers nothing in the header once her coaching has ended and no draft exists", async () => {
+    // arrange, act
+    await renderPage(examplePublishedPage({ coachingEnded: true }));
+
+    // assert
+    const header = screen.getByRole("banner");
+    expect(within(header).queryByRole("button")).not.toBeInTheDocument();
+    expect(
+      within(header).queryByRole("link", { name: "Continue draft" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("moves focus to the page's heading when a start is refused because her coaching has ended", async () => {
+    // arrange
+    answerStart(() =>
+      HttpResponse.json({ error: "coaching-ended" }, { status: 409 }),
+    );
+    const user = userEvent.setup();
+    await renderReloadingPage(
+      PUBLISHED,
+      examplePublishedPage({ coachingEnded: true }),
+    );
+
+    // act
+    await user.click(screen.getByRole("button", { name: "New version" }));
+
+    // assert
+    const heading = screen.getByRole("heading", { level: 1, name: "Program" });
+    await waitFor(() => {
+      expect(heading).toHaveFocus();
+    });
+    await waitFor(() => {
+      expect(
+        screen.queryByRole("button", { name: "New version" }),
+      ).not.toBeInTheDocument();
+    });
+  });
+
+  it("offers the same action in the panel of a week whose block is not written", async () => {
+    // arrange, act
+    await renderPage(PUBLISHED, "?week=11");
+
+    // assert
+    const panel = unwrittenPanel();
+    expect(
+      within(panel).getByRole("button", { name: "New version" }),
+    ).toBeInTheDocument();
+  });
+
+  it("offers Continue draft in that panel while a draft exists", async () => {
+    // arrange, act
+    await renderPage(withVersionThreeDrafted(PUBLISHED), "?week=11");
+
+    // assert
+    expect(
+      within(unwrittenPanel()).getByRole("link", { name: "Continue draft" }),
+    ).toHaveAttribute("href", programBuilderPath(CLIENT_ID));
+  });
+});
+
+describe("the coach's versions list", () => {
+  it("lists every version newest first: the draft with where it came from and a way to continue it, then the published and the superseded with their dates", async () => {
+    // arrange, act
+    await renderPage(withVersionThreeDrafted(PUBLISHED));
+
+    // assert
+    const versions = screen.getByRole("region", { name: "Versions" });
+    const rows = within(versions).getAllByRole("listitem");
+    expect(rows.map((row) => row.textContent)).toEqual([
+      "Version 3Draftfrom version 2Continue draft",
+      "Version 2Published16 December",
+      "Version 1Superseded4 December",
+    ]);
+    expect(
+      within(rows[0] as HTMLElement).getByRole("link", {
+        name: "Continue draft",
+      }),
+    ).toHaveAttribute("href", programBuilderPath(CLIENT_ID));
+  });
+
+  it("names the draft's source by the published version's number, not by counting back from the draft", async () => {
+    // arrange
+    const page = withVersionThreeDrafted(PUBLISHED);
+
+    // act
+    await renderPage({
+      ...page,
+      versions: page.versions.map((version) =>
+        version.status === "draft" ? { ...version, number: 4 } : version,
+      ),
+    });
+
+    // assert
+    const [draft] = within(
+      screen.getByRole("region", { name: "Versions" }),
+    ).getAllByRole("listitem");
+    expect(draft).toHaveTextContent(/from version 2/);
+  });
+
+  it("offers nothing on the published and the superseded rows", async () => {
+    // arrange, act
+    await renderPage(withVersionThreeDrafted(PUBLISHED));
+
+    // assert
+    const [, published, superseded] = within(
+      screen.getByRole("region", { name: "Versions" }),
+    ).getAllByRole("listitem");
+    for (const row of [published, superseded] as HTMLElement[]) {
+      expect(within(row).queryByRole("link")).not.toBeInTheDocument();
+      expect(within(row).queryByRole("button")).not.toBeInTheDocument();
+    }
+  });
+});
+
+describe("the warning of a block coming unfilled", () => {
+  it.each([
+    ["2026-12-18T12:00:00.000Z", "Block 2 starts in 14 days, not filled"],
+    ["2026-12-31T12:00:00.000Z", "Block 2 starts in 1 day, not filled"],
+  ])("warns in the Plan section on %s", async (now, warning) => {
+    // arrange, act
+    await renderPage(withHypertrophyUnfilled({ now }));
+
+    // assert
+    const plan = screen.getByRole("region", { name: "Plan" });
+    expect(within(plan).getByText(warning)).toBeInTheDocument();
+  });
+
+  it("does not warn more than 14 days ahead", async () => {
+    // arrange, act
+    await renderPage(
+      withHypertrophyUnfilled({ now: "2026-12-17T12:00:00.000Z" }),
+    );
+
+    // assert
+    expect(screen.queryByText(/not filled/)).not.toBeInTheDocument();
+  });
+
+  it("does not warn of a filled block", async () => {
+    // arrange, act
+    await renderPage(examplePublishedPage({ now: "2026-12-18T12:00:00.000Z" }));
+
+    // assert
+    expect(screen.queryByText(/not filled/)).not.toBeInTheDocument();
+  });
+
+  it("does not warn once her coaching has ended", async () => {
+    // arrange, act
+    await renderPage(
+      withHypertrophyUnfilled({
+        now: "2026-12-18T12:00:00.000Z",
+        coachingEnded: true,
+      }),
+    );
+
+    // assert
+    expect(screen.queryByText(/not filled/)).not.toBeInTheDocument();
+  });
+});
+
 type ProgramTexts = Partial<
   Pick<
     PublishedPage["reading"]["content"],
@@ -378,9 +592,107 @@ function sectionNames(): string[] {
     .map((id) => document.getElementById(id)?.textContent ?? "");
 }
 
-async function renderPage(view: ProgramPageView) {
+function withVersionThreeDrafted(page: PublishedPage): PublishedPage {
+  return {
+    ...page,
+    plan: {
+      ...page.plan,
+      versionNumber: 2,
+      publishedAt: "2026-12-16T12:00:00.000Z",
+    },
+    versions: [
+      { number: 1, status: "superseded", publishedAt: page.plan.publishedAt },
+      {
+        number: 2,
+        status: "published",
+        publishedAt: "2026-12-16T12:00:00.000Z",
+      },
+      { number: 3, status: "draft", publishedAt: null },
+    ],
+    nextVersion: "continue-draft",
+  };
+}
+
+function withHypertrophyUnfilled({
+  now,
+  coachingEnded = false,
+}: {
+  now: string;
+  coachingEnded?: boolean;
+}): PublishedPage {
+  const hypertrophy = PUBLISHED.reading.content.plan.blocks[1];
+
+  return examplePublishedPage({
+    now,
+    coachingEnded,
+    hypertrophy: {
+      sessions: hypertrophy?.sessions.map((session) => ({
+        ...session,
+        rows: [],
+      })),
+    },
+  });
+}
+
+function unwrittenPanel(): HTMLElement {
+  const title = screen.getByText("This block isn't written yet");
+  const panel = title.parentElement?.parentElement;
+
+  if (!(panel instanceof HTMLElement)) {
+    throw new Error("No panel holds the unwritten block's title.");
+  }
+
+  return panel;
+}
+
+const server = setupServer();
+
+beforeAll(() => {
+  server.listen({ onUnhandledRequest: "error" });
+});
+
+afterEach(() => {
+  server.resetHandlers();
+});
+
+afterAll(() => {
+  server.close();
+});
+
+function answerStart(answer: () => Response) {
+  server.use(http.post(`*${programVersionStartPath(CLIENT_ID)}`, answer));
+}
+
+async function renderPage(view: ProgramPageView, search = "") {
   const router = createMemoryRouter(
     [{ Component: () => <CoachProgram view={view} />, path: "/" }],
+    { initialEntries: [`/${search}`] },
+  );
+
+  render(<RouterProvider router={router} />);
+  await screen.findByRole("heading", { level: 1, name: "Program" });
+}
+
+/** The page as its route serves it: the first view, then the second on every reload. */
+async function renderReloadingPage(
+  first: ProgramPageView,
+  reloaded: ProgramPageView,
+) {
+  let loads = 0;
+  const router = createMemoryRouter(
+    [
+      {
+        Component: function Page() {
+          return <CoachProgram view={useLoaderData<ProgramPageView>()} />;
+        },
+        loader: () => (loads++ === 0 ? first : reloaded),
+        path: "/",
+      },
+      {
+        action: frameworkModeAction(startVersion),
+        path: TRAINING_PROGRAMS_API_PATHS.programVersionStart,
+      },
+    ],
     { initialEntries: ["/"] },
   );
 

@@ -14,6 +14,7 @@ import { coachClientPath } from "~/bounded-contexts/clients/public/paths";
 import { clientAction as discardDraft } from "~/bounded-contexts/programs/training-programs/adapters/inbound/http/coach/program-draft-discard";
 import {
   programDraftDiscardPath,
+  programPagePath,
   TRAINING_PROGRAMS_API_PATHS,
 } from "~/bounded-contexts/programs/training-programs/public/paths";
 import { frameworkModeAction } from "~/composition-root/test-support/framework-mode-action";
@@ -45,7 +46,7 @@ function answerDiscard(answer: () => Response | Promise<Response>) {
 }
 
 // The builder's side of the dialog: its save state as the dialog leaves it.
-function Builder() {
+function Builder({ basedOnVersion }: { basedOnVersion?: number }) {
   const [open, setOpen] = useState(true);
   const [savingState, setSavingState] = useState("saving");
   const saving: DraftSaving = {
@@ -64,6 +65,7 @@ function Builder() {
     <>
       <h1>{`Builder, ${savingState}`}</h1>
       <DiscardDraftDialog
+        basedOnVersion={basedOnVersion}
         clientId={CLIENT_ID}
         onOpenChange={setOpen}
         open={open}
@@ -74,13 +76,20 @@ function Builder() {
   );
 }
 
-function renderDialog() {
+function renderDialog(basedOnVersion?: number) {
   const router = createMemoryRouter(
     [
-      { Component: Builder, path: "/builder" },
+      {
+        Component: () => <Builder basedOnVersion={basedOnVersion} />,
+        path: "/builder",
+      },
       {
         Component: () => <h1>Client page</h1>,
         path: "/coach/clients/:clientId",
+      },
+      {
+        Component: () => <h1>Program page</h1>,
+        path: "/coach/clients/:clientId/program",
       },
       {
         action: frameworkModeAction(discardDraft),
@@ -133,6 +142,37 @@ describe("the discard confirmation", () => {
     // assert
     expect(
       await screen.findByRole("heading", { name: "Client page" }),
+    ).toBeInTheDocument();
+  });
+
+  it("says everything changed since the version it was started from is lost", () => {
+    // arrange, act
+    renderDialog(1);
+
+    // assert
+    expect(confirmation()).toHaveAccessibleDescription(
+      "Everything you changed since version 1 is lost.",
+    );
+  });
+
+  it("opens the program page once a later draft is discarded", async () => {
+    // arrange
+    answerDiscard(() =>
+      HttpResponse.json({
+        status: "discarded",
+        redirectTo: programPagePath(CLIENT_ID),
+      }),
+    );
+    const user = renderDialog(1);
+
+    // act
+    await user.click(
+      within(confirmation()).getByRole("button", { name: "Discard draft" }),
+    );
+
+    // assert
+    expect(
+      await screen.findByRole("heading", { name: "Program page" }),
     ).toBeInTheDocument();
   });
 

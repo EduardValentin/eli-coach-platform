@@ -49,6 +49,10 @@ export class OwnProgramController {
         language: reading.language,
         libraryExercises: reading.libraryExercises,
       },
+      versions: reading.versions.map(({ number, publishedAt }) => ({
+        number,
+        publishedAt: publishedAt.toISOString(),
+      })),
     };
   }
 

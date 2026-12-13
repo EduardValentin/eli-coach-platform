@@ -447,7 +447,7 @@ export function WeekSets({ weeklySets, week, actions }: WeekSetsProps) {
           size="xs"
           variant="ghost"
         >
-          <Plus aria-hidden="true" className="size-4" />
+          <Plus aria-hidden="true" />
           <span className="sr-only">{`Add a set to week ${planWeek}`}</span>
           <span aria-hidden="true">Set</span>
         </Button>

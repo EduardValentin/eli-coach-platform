@@ -1,10 +1,12 @@
 import {
   isCausedByDatabaseError,
   type DatabaseClient,
+  type DatabaseExecutor,
 } from "~/shared/database";
 import { executorOf, inSavepoint } from "~/shared/database/index.server";
 import {
   Program,
+  type DraftAddition,
   type DraftProgramRemoval,
   type DraftPublishOutcome,
   type DraftSaveOutcome,
@@ -13,7 +15,7 @@ import {
   type ProgramStorePort,
   type ProgramVersionSnapshot,
 } from "~/bounded-contexts/programs/training-programs/domain/program";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, inArray, TransactionRollbackError } from "drizzle-orm";
 
 import { programContentSchema } from "~/bounded-contexts/programs/training-programs/public/program-content-schema";
 import {
@@ -23,6 +25,13 @@ import {
 } from "~/bounded-contexts/programs/training-programs/adapters/outbound/persistence/schema.server";
 
 const UNIQUE_VIOLATION_CODE = "23505";
+
+const VERSION_NUMBER_PER_PROGRAM = "program_versions_program_id_number_pk";
+
+const DRAFT_EXISTS_CONSTRAINTS: readonly string[] = [
+  programsConstraints.draftPerProgram,
+  VERSION_NUMBER_PER_PROGRAM,
+];
 
 type ProgramVersionRow = typeof programVersionsTable.$inferSelect;
 
@@ -78,6 +87,31 @@ export class PostgresProgramStoreRepository implements ProgramStorePort {
     }
   }
 
+  async addDraft(program: Program): Promise<DraftAddition> {
+    const { id, updatedAt, versions } = program.toSnapshot();
+    const draft = versions.find((version) => version.status === "draft");
+
+    if (!draft) {
+      throw new Error("A program without a draft has no draft to add.");
+    }
+
+    try {
+      await inSavepoint(this.executor, async (savepoint) => {
+        await savepoint
+          .insert(programVersionsTable)
+          .values({ programId: id, ...draft });
+        await savepoint
+          .update(programsTable)
+          .set({ updatedAt })
+          .where(eq(programsTable.id, id));
+      });
+
+      return "added";
+    } catch (error) {
+      return this.draftExistsOrRethrow(error);
+    }
+  }
+
   async saveDraft({
     program,
     expectedUpdatedAt,
@@ -129,42 +163,61 @@ export class PostgresProgramStoreRepository implements ProgramStorePort {
       );
     }
 
-    const publishedVersions = await this.executor
-      .update(programVersionsTable)
-      .set({
-        status: published.status,
-        publishedAt: published.publishedAt,
-        updatedAt: published.updatedAt,
-      })
-      .where(
-        and(
-          eq(programVersionsTable.programId, id),
-          eq(programVersionsTable.number, published.number),
-          eq(programVersionsTable.status, "draft"),
-          eq(programVersionsTable.updatedAt, expectedUpdatedAt),
-        ),
-      )
-      .returning({ number: programVersionsTable.number });
+    const supersededNumbers = versions
+      .filter((version) => version.status === "superseded")
+      .map((version) => version.number);
 
-    if (publishedVersions.length === 0) {
-      return "changed-elsewhere";
+    try {
+      await inSavepoint(this.executor, async (savepoint) => {
+        await this.supersedeVersions(savepoint, id, supersededNumbers);
+        const publishedVersions = await savepoint
+          .update(programVersionsTable)
+          .set({
+            status: published.status,
+            publishedAt: published.publishedAt,
+            updatedAt: published.updatedAt,
+          })
+          .where(
+            and(
+              eq(programVersionsTable.programId, id),
+              eq(programVersionsTable.number, published.number),
+              eq(programVersionsTable.status, "draft"),
+              eq(programVersionsTable.updatedAt, expectedUpdatedAt),
+            ),
+          )
+          .returning({ number: programVersionsTable.number });
+
+        if (publishedVersions.length === 0) {
+          return savepoint.rollback();
+        }
+
+        await savepoint
+          .update(programsTable)
+          .set({ dayOne, updatedAt })
+          .where(eq(programsTable.id, id));
+      });
+
+      return "published";
+    } catch (error) {
+      return this.changedElsewhereOrRethrow(error);
     }
-
-    await this.executor
-      .update(programsTable)
-      .set({ dayOne, updatedAt })
-      .where(eq(programsTable.id, id));
-
-    return "published";
   }
 
-  async removeDraftProgram(program: Program): Promise<DraftProgramRemoval> {
+  async removeDraft(program: Program): Promise<DraftProgramRemoval> {
+    const draft = program
+      .toSnapshot()
+      .versions.find((version) => version.status === "draft");
+
+    if (!draft) {
+      return "not-a-draft";
+    }
+
     const removedDrafts = await this.executor
       .delete(programVersionsTable)
       .where(
         and(
           eq(programVersionsTable.programId, program.id),
-          eq(programVersionsTable.number, 1),
+          eq(programVersionsTable.number, draft.number),
           eq(programVersionsTable.status, "draft"),
         ),
       )
@@ -174,11 +227,32 @@ export class PostgresProgramStoreRepository implements ProgramStorePort {
       return "not-a-draft";
     }
 
-    await this.executor
-      .delete(programsTable)
-      .where(eq(programsTable.id, program.id));
+    if (program.draftDiscard() === "whole-program") {
+      await this.executor
+        .delete(programsTable)
+        .where(eq(programsTable.id, program.id));
+    }
 
     return "removed";
+  }
+
+  private async supersedeVersions(
+    savepoint: DatabaseExecutor,
+    programId: string,
+    numbers: number[],
+  ): Promise<void> {
+    if (numbers.length === 0) return;
+
+    await savepoint
+      .update(programVersionsTable)
+      .set({ status: "superseded" })
+      .where(
+        and(
+          eq(programVersionsTable.programId, programId),
+          eq(programVersionsTable.status, "published"),
+          inArray(programVersionsTable.number, numbers),
+        ),
+      );
   }
 
   private versionOf({
@@ -190,17 +264,41 @@ export class PostgresProgramStoreRepository implements ProgramStorePort {
   }
 
   private clientHasProgramOrRethrow(error: unknown): "client-has-program" {
-    const clientHasProgram = isCausedByDatabaseError(
-      error,
-      ({ code, constraint }) =>
-        code === UNIQUE_VIOLATION_CODE &&
-        constraint === programsConstraints.programPerClient,
-    );
-
-    if (!clientHasProgram) {
+    if (
+      !this.violatesUniqueness(error, [programsConstraints.programPerClient])
+    ) {
       throw error;
     }
 
     return "client-has-program";
+  }
+
+  private draftExistsOrRethrow(error: unknown): "draft-exists" {
+    if (!this.violatesUniqueness(error, DRAFT_EXISTS_CONSTRAINTS)) {
+      throw error;
+    }
+
+    return "draft-exists";
+  }
+
+  private changedElsewhereOrRethrow(error: unknown): "changed-elsewhere" {
+    if (!(error instanceof TransactionRollbackError)) {
+      throw error;
+    }
+
+    return "changed-elsewhere";
+  }
+
+  private violatesUniqueness(
+    error: unknown,
+    constraints: readonly string[],
+  ): boolean {
+    return isCausedByDatabaseError(
+      error,
+      ({ code, constraint }) =>
+        code === UNIQUE_VIOLATION_CODE &&
+        constraint !== null &&
+        constraints.includes(constraint),
+    );
   }
 }

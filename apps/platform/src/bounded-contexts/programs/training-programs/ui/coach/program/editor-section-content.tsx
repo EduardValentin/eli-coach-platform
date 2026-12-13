@@ -4,9 +4,11 @@ import type {
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
 import { BlockWorkspace } from "./block-workspace";
+import { EndedBlock } from "./ended-block";
 import { PlanOverview } from "./plan-overview";
-import { ProgramSettings } from "./program-settings";
-import type { BuilderState } from "./use-builder-state";
+import { ProgramSettings, PublishedProgramSettings } from "./program-settings";
+import { hasEnded } from "./plan-standings";
+import { type BuilderState } from "./use-builder-state";
 
 export type SessionOpening = {
   openSessionId: string | undefined;
@@ -40,20 +42,49 @@ export function EditorSectionContent({
         onAddBlock={onAddBlock}
         onChange={builder.updateBlocks}
         onOpenBlock={(blockId) => builder.select({ kind: "block", blockId })}
+        onRestoreStartedBlocks={builder.restoreStartedBlocks}
         onUseSuggestion={builder.applySuggestion}
         settings={
-          <ProgramSettings
-            language={draft.language}
-            level={draft.level}
-            onChange={builder.changeSettings}
-          />
+          builder.standings ? (
+            <PublishedProgramSettings
+              language={draft.language}
+              level={draft.level}
+            />
+          ) : (
+            <ProgramSettings
+              language={draft.language}
+              level={draft.level}
+              onChange={builder.changeSettings}
+            />
+          )
         }
+        standings={builder.standings}
       />
     );
   }
 
   const index = blocks.findIndex((block) => block.id === selected.blockId);
   const block = blocks[index];
+  const { standings, datedPlan } = builder;
+
+  if (standings && datedPlan && hasEnded(standings, index)) {
+    return (
+      <EndedBlock
+        blocks={blocks}
+        dated={datedPlan}
+        index={index}
+        key={block.id}
+        onRemove={() => builder.removeBlock(block.id)}
+        reading={{
+          content: draft.content,
+          language: draft.language,
+          level: draft.level,
+          libraryExercises: builder.libraryExercises,
+        }}
+        underWay={{ place: standings.places[index], client: standings.client }}
+      />
+    );
+  }
 
   return (
     <BlockWorkspace
@@ -72,6 +103,12 @@ export function EditorSectionContent({
       onOpenSession={sessionOpening.onOpenSession}
       onRemove={() => builder.removeBlock(block.id)}
       openSessionId={sessionOpening.openSessionId}
+      underWay={
+        builder.standings && {
+          place: builder.standings.places[index],
+          client: builder.standings.client,
+        }
+      }
     />
   );
 }

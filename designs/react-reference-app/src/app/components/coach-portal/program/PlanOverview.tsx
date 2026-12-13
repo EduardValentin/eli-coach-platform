@@ -1,21 +1,25 @@
 import type { BuilderWeekDates } from '../../../services/builderWeekDates';
 import type { ReactNode } from 'react';
+import { flushSync } from 'react-dom';
+import { RotateCcw } from 'lucide-react';
 import type { Exercise } from '../../../context/TrainingContext';
-import { BLOCK_TYPE_LABELS, type LevelHint, type ProgramContent, type Weekday } from '../../../domain/program';
-import { blockStatus } from '../../../domain/programCalendar';
-import { blockingMessage, sequenceProblems, type BlockingCode, type RuleFinding } from '../../../domain/programRules';
+import { BLOCK_TYPE_LABELS, type Block, type LevelHint, type ProgramContent, type Weekday } from '../../../domain/program';
+import type { PlanUnderWay } from '../../../domain/programCalendar';
+import { blockingMessage, missingBlockLine, placeRefusals, sequenceProblems, type BlockingCode, type RuleFinding } from '../../../domain/programRules';
 import { suggestedBlocks } from '../../../domain/programSuggestions';
 import { counted } from '../../../utils/counted';
+import { Alert, AlertAction } from '../../ui/alert';
 import { Button } from '../../ui/button';
+import type { PlaceRepair } from './ProgramFindings';
 import { usePlaceHeading } from './placeHeading';
 import { PlanBlockList, type BlocksUpdate } from './PlanBlockList';
 import { PlanTimeline } from '../../program-view/PlanTimeline';
 
 type PlanOverviewProps = {
   content: ProgramContent;
-  dayOne: Date | null;
+  plan: PlanUnderWay;
   preferredWeekday: Weekday;
-  today: Date;
+  place: PlaceRepair;
   level: LevelHint;
   library: readonly Exercise[];
   onChange: (update: BlocksUpdate) => void;
@@ -53,16 +57,45 @@ function SuggestionBanner({ level, onUse }: { level: LevelHint; onUse: () => voi
   );
 }
 
-function problemsByBlock(problems: readonly RuleFinding<BlockingCode>[]): Map<string, string[]> {
-  const byBlock = new Map<string, string[]>();
-  for (const { blockId, ...problem } of problems) {
-    if (blockId) byBlock.set(blockId, [...(byBlock.get(blockId) ?? []), blockingMessage(problem)]);
+function problemsByBlock(problems: readonly RuleFinding<BlockingCode>[]): Map<string, RuleFinding<BlockingCode>[]> {
+  const byBlock = new Map<string, RuleFinding<BlockingCode>[]>();
+  for (const problem of problems) {
+    if (problem.blockId) byBlock.set(problem.blockId, [...(byBlock.get(problem.blockId) ?? []), problem]);
   }
   return byBlock;
 }
 
-export function PlanOverview({ content, dayOne, preferredWeekday, today, level, library, onChange, onOpenBlock, onAddBlock, onUseSuggestion, settings, weekDates }: PlanOverviewProps) {
+function PlaceAlert({ refusals, place }: { refusals: readonly RuleFinding<BlockingCode>[]; place: PlaceRepair }) {
+  const placeHeading = usePlaceHeading();
+  const missing = refusals.filter(refusal => refusal.code === 'started-block-missing');
+  function restore() {
+    flushSync(place.onRestore);
+    placeHeading.current?.focus();
+  }
+  return (
+    <Alert
+      data-parity="place-alert"
+      action={
+        <AlertAction onClick={restore}>
+          <RotateCcw aria-hidden="true" />
+          Restore started blocks
+        </AlertAction>
+      }
+    >
+      <p>{`This draft would move ${place.clientName} from where ${place.pronouns.subject.lower} ${place.pronouns.subject.isVerb} in the plan.`}</p>
+      {missing.map(refusal => (
+        <p key={refusal.blockId} className="font-normal">
+          {missingBlockLine(refusal)}
+        </p>
+      ))}
+    </Alert>
+  );
+}
+
+export function PlanOverview({ content, plan, preferredWeekday, place, level, library, onChange, onOpenBlock, onAddBlock, onUseSuggestion, settings, weekDates }: PlanOverviewProps) {
   const { blocks } = content.plan;
+  const { publishedBlocks, dayOne, today } = plan;
+  const refusals = placeRefusals(plan);
 
   return (
     <section data-parity-root="PlanOverview" className="grid grid-cols-1 gap-6">
@@ -76,17 +109,18 @@ export function PlanOverview({ content, dayOne, preferredWeekday, today, level, 
         <>
           <PlanTimeline
             blocks={blocks}
+            publishedBlocks={publishedBlocks}
             dayOne={dayOne}
             preferredWeekday={preferredWeekday}
             today={today}
             weekAction={{ kind: 'open-block', onOpen: blockIndex => onOpenBlock(blocks[blockIndex].id), dates: weekDates }}
           />
+          {refusals.length > 0 && <PlaceAlert refusals={refusals} place={place} />}
           <PlanBlockList
-            blocks={blocks}
-            statuses={blocks.map((_, index) => blockStatus({ blocks, dayOne, today }, index))}
-            dayOne={dayOne}
-            today={today}
-            problems={problemsByBlock(sequenceProblems(blocks))}
+            plan={plan}
+            clientName={place.clientName}
+            pronouns={place.pronouns}
+            problems={problemsByBlock([...sequenceProblems(blocks), ...refusals])}
             deload={{ level, library }}
             onChange={onChange}
             onOpenBlock={onOpenBlock}

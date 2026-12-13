@@ -70,6 +70,12 @@ const FIRST_SAVE_AT = "2026-11-23T09:01:00.000Z";
 const SAVED_ELSEWHERE_AT = "2026-11-23T09:05:00.000Z";
 const TODAY = "2026-12-04T12:00:00.000Z";
 const HER_START = "2026-12-13T08:00:00.000Z";
+const PUBLISHED_AT = "2026-12-04T12:00:00.000Z";
+const SIXTEENTH_DECEMBER = "2026-12-16T12:00:00.000Z";
+const FOURTH_JANUARY = "2027-01-04T12:00:00.000Z";
+const EIGHTH_JANUARY = "2027-01-08T12:00:00.000Z";
+const TENTH_MARCH = "2027-03-10T12:00:00.000Z";
+const STARTED_BLOCK_REASON = "A block that has started stays in the plan.";
 const FAILED_SAVE_SENTENCE =
   "A connection or server problem is stopping your latest changes from saving. They’re still here, and saving keeps trying.";
 const NOT_SAVED_IN_DIALOG =
@@ -124,8 +130,42 @@ function draftView(
     now: OPENED_AT,
     publishOpensAt: null,
     dayOne: null,
+    publishedPlan: null,
     ...overrides,
   };
+}
+
+function idsFrom(prefix: string): () => string {
+  let next = 0;
+
+  return () => `${prefix}-${(next += 1)}`;
+}
+
+type LaterDraft = Partial<
+  Pick<
+    Extract<ProgramDraftView, { state: "draft" }>,
+    "content" | "libraryExercises"
+  >
+> & { dayOne?: string };
+
+// Version 2 started from the beginner plan published at noon UTC on Friday
+// 4 December 2026, her check-in day Monday.
+function laterDraft(
+  now: string,
+  { dayOne = PUBLISHED_AT, ...overrides }: LaterDraft = {},
+): ProgramDraftView {
+  return draftView({
+    versionNumber: 2,
+    now,
+    publishedPlan: {
+      versionNumber: 1,
+      publishedAt: PUBLISHED_AT,
+      dayOne,
+      checkInWeekday: "mon",
+      blocks: beginnerPlan().plan.blocks,
+    },
+    ...overrides,
+  });
 }
 
 const BARBELL_SQUAT: LibraryExercise = {
@@ -1697,6 +1737,1034 @@ describe("an archived exercise in the builder", () => {
   });
 });
 
+describe("a later draft of a plan under way", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("reads where each block stands in the rail and dates the overview's weeks", async () => {
+    // arrange
+    storedView = laterDraft(SIXTEENTH_DECEMBER);
+    const user = await renderBuilder();
+
+    // act
+    await user.click(
+      within(sectionList()).getByRole("button", { name: "Overview" }),
+    );
+
+    // assert
+    expect(railEntry(/^1\s?Foundation/)).toHaveTextContent("week 2 of 4");
+    expect(railEntry(/^2\s?Hypertrophy/)).toHaveTextContent("starts 1 January");
+    expect(railEntry(/^3\s?Deload/)).toHaveTextContent("starts 12 February");
+    expect(overviewOpener(1, "Foundation")).toHaveTextContent("· week 2 of 4");
+    expect(
+      screen.getByRole("list", { name: "Hypertrophy weeks" }).parentElement,
+    ).toHaveTextContent("1 Jan–11 Feb");
+    expect(
+      screen.getByRole("button", {
+        name: "Week 2 of 11, 11 Dec to 17 Dec, Foundation week 2 of 4, this week, open block",
+      }),
+    ).toHaveTextContent("Now");
+    expect(
+      screen.getByText("Check-in form day, every two weeks, on Mondays"),
+    ).toBeInTheDocument();
+  });
+
+  it("opens on the block she is in without a hash", async () => {
+    // arrange
+    storedView = laterDraft(SIXTEENTH_DECEMBER);
+
+    // act
+    await renderBuilder();
+
+    // assert
+    expect(
+      await screen.findByRole("heading", {
+        level: 1,
+        name: "Block 1 · Foundation",
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("opens on the overview once the plan has run out", async () => {
+    // arrange
+    storedView = laterDraft(TENTH_MARCH);
+
+    // act
+    await renderBuilder();
+
+    // assert
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Overview" }),
+    ).toBeInTheDocument();
+  });
+
+  it("shows the empty sessions of ended blocks muted and counts no problem for them", async () => {
+    // arrange
+    storedView = laterDraft(TENTH_MARCH);
+
+    // act
+    await renderBuilder();
+
+    // assert
+    const deloadEntry = railEntry(/^3\s?Deload/);
+    expect(deloadEntry).toHaveTextContent("ended 18 February 3 sessions empty");
+    expect(within(deloadEntry).getByText("3 sessions empty")).not.toHaveClass(
+      "text-feedback-warning",
+    );
+    expect(
+      within(overviewOpener(3, "Deload")).getByText("0 of 3 sessions"),
+    ).toHaveClass("text-text-muted");
+    expect(
+      within(screen.getByRole("banner")).queryByRole("button", {
+        name: / to fix before publishing$/,
+      }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("reads her standing on the coach's own calendar day, the time zone the publish request sends", async () => {
+    // arrange
+    vi.useRealTimers();
+    const actual = new Intl.DateTimeFormat().resolvedOptions();
+    vi.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions").mockReturnValue({
+      ...actual,
+      timeZone: "Pacific/Auckland",
+    });
+    storedView = laterDraft("2026-12-31T12:00:00.000Z", {
+      dayOne: "2026-12-04T09:00:00.000Z",
+    });
+
+    // act
+    await renderBuilder();
+
+    // assert
+    expect(
+      await screen.findByRole("heading", {
+        level: 1,
+        name: "Block 2 · Hypertrophy",
+      }),
+    ).toBeInTheDocument();
+    expect(railEntry(/^1\s?Foundation/)).toHaveTextContent("ended 31 December");
+  });
+
+  it("names the version it was started from in the top bar", async () => {
+    // arrange
+    storedView = laterDraft(SIXTEENTH_DECEMBER);
+
+    // act
+    await renderBuilder();
+
+    // assert
+    expect(
+      screen.getByText("Jane Doe · v2 draft · from v1, 4 December"),
+    ).toBeInTheDocument();
+  });
+
+  it("shows the level and the language as fixed once a version is published", async () => {
+    // arrange
+    storedView = laterDraft(SIXTEENTH_DECEMBER);
+    const user = await renderBuilder();
+
+    // act
+    await user.click(
+      within(sectionList()).getByRole("button", { name: "Overview" }),
+    );
+
+    // assert
+    const settings = screen.getByRole("group", { name: "Program settings" });
+    expect(within(settings).queryByRole("combobox")).toBeNull();
+    expect(settings).toHaveTextContent("LevelBeginner");
+    expect(settings).toHaveTextContent("LanguageEnglish");
+    expect(
+      within(settings).getByRole("button", {
+        name: "Why the level is fixed",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      within(settings).getByRole("button", {
+        name: "Why the language is fixed",
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("keeps a started block in its place: no reorder, remove unavailable with the reason, and nothing moves above it", async () => {
+    // arrange
+    storedView = laterDraft(FOURTH_JANUARY);
+    const user = await renderBuilder();
+    await user.click(
+      within(sectionList()).getByRole("button", { name: "Overview" }),
+    );
+
+    // act
+    const deloadHandle = screen.getByRole("button", {
+      name: "Reorder Deload block",
+    });
+    deloadHandle.focus();
+    await user.keyboard("{ArrowUp}");
+    await advance(SAVE_DELAY_MS);
+
+    // assert
+    expect(
+      screen.queryByRole("button", { name: "Reorder Foundation block" }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Reorder Hypertrophy block" }),
+    ).toBeNull();
+    expect(openButtonOrder()).toEqual(["Foundation", "Hypertrophy", "Deload"]);
+    expect(saveRequests).toEqual([]);
+    for (const name of [
+      "Remove block 1, Foundation",
+      "Remove block 2, Hypertrophy",
+    ]) {
+      const remove = screen.getByRole("button", { name });
+      await user.hover(remove);
+      expect(remove).toHaveAttribute("aria-disabled", "true");
+      expect(remove).toHaveAccessibleDescription(STARTED_BLOCK_REASON);
+      await user.unhover(remove);
+    }
+    expect(
+      screen.getByRole("button", { name: "Remove block 3, Deload" }),
+    ).not.toHaveAttribute("aria-disabled");
+  });
+
+  it("offers no remove for a started block in its block actions, and adds a block after the last one", async () => {
+    // arrange
+    answerSaves(savedAt(FIRST_SAVE_AT));
+    storedView = laterDraft(FOURTH_JANUARY);
+    const user = await renderBuilder();
+    await screen.findByRole("heading", {
+      level: 1,
+      name: "Block 2 · Hypertrophy",
+    });
+
+    // act
+    await user.click(screen.getByRole("button", { name: "Block actions" }));
+    const remove = await screen.findByRole("menuitem", {
+      name: "Remove block",
+    });
+    await user.hover(remove);
+
+    // assert
+    expect(remove).toHaveAttribute("aria-disabled", "true");
+    await waitFor(() =>
+      expect(remove).toHaveAccessibleDescription(STARTED_BLOCK_REASON),
+    );
+    await user.keyboard("{Escape}");
+    await user.click(
+      within(sectionList()).getByRole("button", { name: "Add block" }),
+    );
+    await user.click(
+      within(await screen.findByRole("dialog")).getByRole("button", {
+        name: "Add block",
+      }),
+    );
+    expect(
+      await screen.findByRole("heading", {
+        level: 1,
+        name: "Block 4 · Hypertrophy",
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("refuses fewer weeks than she has run in the block she is in, on the overview, keeping what was typed unsaved until the field is left", async () => {
+    // arrange
+    answerSaves(savedAt(FIRST_SAVE_AT));
+    storedView = laterDraft(SIXTEENTH_DECEMBER);
+    const user = await renderBuilder();
+    await user.click(
+      within(sectionList()).getByRole("button", { name: "Overview" }),
+    );
+    const weeks = screen.getByRole("spinbutton", { name: "Weeks of block 1" });
+
+    // act
+    await user.clear(weeks);
+    await user.type(weeks, "1");
+    await advance(SAVE_DELAY_MS);
+
+    // assert
+    expect(weeks).toHaveValue(1);
+    expect(weeks).toBeInvalid();
+    expect(weeks).toHaveAccessibleDescription(
+      "This block has already run 2 weeks",
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "This block has already run 2 weeks",
+    );
+    expect(saveRequests).toEqual([]);
+    await user.tab();
+    expect(weeks).toHaveValue(4);
+    expect(weeks).toHaveAccessibleDescription(
+      "This block has already run 2 weeks",
+    );
+  });
+
+  it("takes a length she types digit by digit through a refused first digit, on the overview", async () => {
+    // arrange
+    answerSaves(savedAt(FIRST_SAVE_AT));
+    storedView = laterDraft(SIXTEENTH_DECEMBER);
+    const user = await renderBuilder();
+    await user.click(
+      within(sectionList()).getByRole("button", { name: "Overview" }),
+    );
+    const weeks = screen.getByRole("spinbutton", { name: "Weeks of block 1" });
+
+    // act
+    await user.clear(weeks);
+    await user.type(weeks, "12");
+    await advance(SAVE_DELAY_MS);
+
+    // assert
+    expect(weeks).toHaveValue(12);
+    expect(weeks).not.toBeInvalid();
+    expect(savedBlocks(saveRequests.at(-1)!)[0].weeks).toBe(12);
+  });
+
+  it("refuses fewer weeks than she has run in the block's own settings too", async () => {
+    // arrange
+    answerSaves(savedAt(FIRST_SAVE_AT));
+    storedView = laterDraft(SIXTEENTH_DECEMBER);
+    const user = await renderBuilder();
+    await screen.findByRole("heading", {
+      level: 1,
+      name: "Block 1 · Foundation",
+    });
+    const weeks = screen.getByRole("spinbutton", { name: "Weeks" });
+
+    // act
+    await user.clear(weeks);
+    await user.type(weeks, "1");
+    await advance(SAVE_DELAY_MS);
+
+    // assert
+    expect(weeks).toHaveValue(1);
+    expect(weeks).toBeInvalid();
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "This block has already run 2 weeks",
+    );
+    expect(saveRequests).toEqual([]);
+    await user.type(weeks, "2");
+    await advance(SAVE_DELAY_MS);
+    expect(weeks).toHaveValue(12);
+    expect(savedBlocks(saveRequests.at(-1)!)[0].weeks).toBe(12);
+  });
+
+  it("lets the blocks ahead swap and be removed", async () => {
+    // arrange
+    answerSaves(savedAt(FIRST_SAVE_AT));
+    storedView = laterDraft(SIXTEENTH_DECEMBER);
+    const user = await renderBuilder();
+    await user.click(
+      within(sectionList()).getByRole("button", { name: "Overview" }),
+    );
+
+    // act
+    screen.getByRole("button", { name: "Reorder Deload block" }).focus();
+    await user.keyboard("{ArrowUp}");
+    await advance(SAVE_DELAY_MS);
+
+    // assert
+    expect(openButtonOrder()).toEqual(["Foundation", "Deload", "Hypertrophy"]);
+    expect(
+      savedBlocks(saveRequests.at(-1)!).map((block) => block.type),
+    ).toEqual(["foundation", "deload", "hypertrophy"]);
+    expect(
+      screen.getByRole("button", { name: "Remove block 2, Deload" }),
+    ).not.toHaveAttribute("aria-disabled");
+    await user.click(
+      screen.getByRole("button", { name: "Remove block 3, Hypertrophy" }),
+    );
+    const confirm = screen.queryByRole("button", { name: "Remove block" });
+    if (confirm) await user.click(confirm);
+    expect(openButtonOrder()).toEqual(["Foundation", "Deload"]);
+  });
+
+  it("turns the block she is in into a Deload in its first week", async () => {
+    // arrange
+    answerSaves(savedAt(FIRST_SAVE_AT));
+    storedView = laterDraft(FOURTH_JANUARY);
+    const user = await renderBuilder();
+    await user.click(
+      within(sectionList()).getByRole("button", { name: "Overview" }),
+    );
+
+    // act
+    await chooseOption(user, "Type of block 2", "Deload");
+
+    // assert
+    expect(
+      screen.getByRole("combobox", { name: "Type of block 2" }),
+    ).toHaveTextContent("Deload");
+  });
+
+  it("refuses to turn the block she is in into a Deload once more than a week has run, saying so at the type", async () => {
+    // arrange
+    storedView = laterDraft(EIGHTH_JANUARY);
+    const user = await renderBuilder();
+    await user.click(
+      within(sectionList()).getByRole("button", { name: "Overview" }),
+    );
+
+    // act
+    await chooseOption(user, "Type of block 2", "Deload");
+
+    // assert
+    const type = screen.getByRole("combobox", { name: "Type of block 2" });
+    expect(type).toHaveTextContent("Hypertrophy");
+    expect(type).toBeInvalid();
+    expect(type).toHaveAccessibleDescription(
+      "This block has already run 2 weeks. A Deload lasts one week.",
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "This block has already run 2 weeks. A Deload lasts one week.",
+    );
+  });
+
+  it("saves an edited set in the block she is in as any draft does", async () => {
+    // arrange
+    answerSaves(savedAt(FIRST_SAVE_AT));
+    const content = filledPlan();
+    const [foundation] = content.plan.blocks;
+    const [first, ...rest] = foundation.sessions;
+    const warmUpSet = {
+      id: "warm-up-squat",
+      exerciseId: BARBELL_SQUAT.id,
+      sets: 1,
+      reps: { min: 10, max: 10 },
+    };
+    storedView = laterDraft(SIXTEENTH_DECEMBER, {
+      libraryExercises: [BARBELL_SQUAT],
+      content: {
+        ...content,
+        plan: {
+          blocks: [
+            {
+              ...foundation,
+              sessions: [{ ...first, warmUp: { items: [warmUpSet] } }, ...rest],
+            },
+            ...content.plan.blocks.slice(1),
+          ],
+        },
+      },
+    });
+    const user = await renderBuilder();
+    const reps = await screen.findByRole("textbox", {
+      name: "Barbell Back Squat reps",
+    });
+
+    // act
+    await user.clear(reps);
+    await user.type(reps, "8");
+    await advance(SAVE_DELAY_MS);
+
+    // assert
+    expect(
+      savedBlocks(saveRequests.at(-1)!)[0].sessions[0].warmUp.items,
+    ).toEqual([{ ...warmUpSet, reps: { min: 8, max: 8 } }]);
+  });
+
+  it("marks an archived exercise copied from the published version as archived, intact", async () => {
+    // arrange
+    storedView = laterDraft(SIXTEENTH_DECEMBER, {
+      content: filledPlan(),
+      libraryExercises: [{ ...BARBELL_SQUAT, archived: true }],
+    });
+
+    // act
+    await renderBuilder();
+
+    // assert
+    const [card] = await screen.findAllByRole("article", {
+      name: "A Barbell Back Squat",
+    });
+    expect(
+      within(card).getByRole("button", {
+        name: "Barbell Back Squat",
+        description: /^archived/,
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("dates a block added after the plan ran out, says the week she would start in, and keeps it free", async () => {
+    // arrange
+    const plan = beginnerPlan();
+    const added = new ProgramSuggestions({
+      libraryExercises: [],
+      newId: idsFrom("added"),
+    }).newBlock("hypertrophy", 4, {
+      setup: { ...BLOCK_SETUP, level: "beginner" },
+    });
+    storedView = laterDraft(TENTH_MARCH, {
+      content: { ...plan, plan: { blocks: [...plan.plan.blocks, added] } },
+    });
+
+    // act
+    const user = await renderBuilder();
+
+    // assert
+    expect(railEntry(/^1\s?Foundation/)).toHaveTextContent("ended 31 December");
+    expect(railEntry(/^4\s?Hypertrophy/)).toHaveTextContent(
+      "from 19 February Jane would start in week 3",
+    );
+    expect(overviewOpener(4, "Hypertrophy")).toHaveTextContent(
+      "· 19 Feb–18 Mar · Jane would start in week 3",
+    );
+    expect(
+      screen.getByRole("spinbutton", { name: "Weeks of block 4" }),
+    ).toHaveAccessibleDescription(
+      "2 weeks have already passed. Add 2 weeks to give her the whole block.",
+    );
+    expect(
+      screen.getByRole("button", { name: "Reorder Hypertrophy block" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Remove block 4, Hypertrophy" }),
+    ).not.toHaveAttribute("aria-disabled");
+    await user.click(overviewOpener(4, "Hypertrophy"));
+    expect(
+      await screen.findByText(
+        "19 February–18 March · Jane would start in week 3",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("spinbutton", { name: "Weeks" })).toBeEnabled();
+  });
+
+  it("asks before discarding that everything since version 1 is lost, and opens the program page", async () => {
+    // arrange
+    answerDiscard(() =>
+      HttpResponse.json({
+        status: "discarded",
+        redirectTo: programPagePath(CLIENT_ID),
+      }),
+    );
+    storedView = laterDraft(SIXTEENTH_DECEMBER);
+    const user = await renderBuilder();
+    await openDiscardConfirmation(user);
+
+    // act
+    await user.click(
+      within(discardConfirmation()).getByRole("button", {
+        name: "Discard draft",
+      }),
+    );
+
+    // assert
+    expect(
+      await screen.findByRole("heading", { name: "Program page" }),
+    ).toBeInTheDocument();
+  });
+});
+
+describe("a draft that would move her", () => {
+  const TWENTY_SECOND_JANUARY = "2027-01-22T12:00:00.000Z";
+  const PLACE = "Jane’s place in the plan";
+  const RESTORE = "Restore started blocks";
+
+  type Blocks = readonly Block[];
+  type OffPlaceCase = {
+    name: string;
+    now: string;
+    blocks: (published: Blocks) => Block[];
+    restored: (published: Blocks, draft: Blocks) => Block[];
+  };
+
+  const MISSING: OffPlaceCase = {
+    name: "Hypertrophy removed",
+    now: FOURTH_JANUARY,
+    blocks: ([foundation, , deload]) => [foundation, deload],
+    restored: ([foundation, hypertrophy, deload]) => [
+      foundation,
+      hypertrophy,
+      deload,
+    ],
+  };
+  const MOVED: OffPlaceCase = {
+    name: "Hypertrophy moved after the Deload",
+    now: FOURTH_JANUARY,
+    blocks: ([foundation, hypertrophy, deload]) => [
+      foundation,
+      { ...deload },
+      { ...hypertrophy, split: { ...hypertrophy.split, name: "Her own" } },
+    ],
+    restored: (_, [foundation, deload, hypertrophy]) => [
+      foundation,
+      hypertrophy,
+      deload,
+    ],
+  };
+  const LENGTHENED: OffPlaceCase = {
+    name: "Foundation lengthened to 6 weeks",
+    now: FOURTH_JANUARY,
+    blocks: ([foundation, hypertrophy, deload]) => [
+      { ...foundation, weeks: 6 },
+      hypertrophy,
+      deload,
+    ],
+    restored: (published) => [...published],
+  };
+  const SHORTENED: OffPlaceCase = {
+    name: "Hypertrophy shortened to 2 weeks",
+    now: TWENTY_SECOND_JANUARY,
+    blocks: ([foundation, hypertrophy, deload]) => [
+      foundation,
+      { ...hypertrophy, weeks: 2 },
+      deload,
+    ],
+    restored: (published) => [...published],
+  };
+
+  // Version 1 is the filled beginner plan, so a restored draft refuses
+  // nothing else.
+  function publishedBlocks(): Block[] {
+    return filledPlan().plan.blocks;
+  }
+
+  function offPlaceDraft(now: string, blocks: Block[]): ProgramDraftView {
+    const draft = laterDraft(now, {
+      content: { ...filledPlan(), plan: { blocks } },
+    });
+
+    return draft.state === "draft" && draft.publishedPlan
+      ? {
+          ...draft,
+          publishedPlan: { ...draft.publishedPlan, blocks: publishedBlocks() },
+        }
+      : draft;
+  }
+
+  function openCase(offPlace: OffPlaceCase): ProgramDraftView {
+    return offPlaceDraft(offPlace.now, offPlace.blocks(publishedBlocks()));
+  }
+
+  async function openOverview(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(
+      within(sectionList()).getByRole("button", { name: /^Overview/ }),
+    );
+    await screen.findByRole("heading", { level: 1, name: "Overview" });
+  }
+
+  function editor(): HTMLElement {
+    return screen.getByRole("main", { name: "Program editor" });
+  }
+
+  function placeAlert(): HTMLElement | null {
+    return within(editor()).queryByRole("alert");
+  }
+
+  function blockRows(): HTMLElement[] {
+    return within(
+      within(editor()).getByRole("list", { name: "Blocks" }),
+    ).getAllByRole("listitem");
+  }
+
+  function problemCount(): HTMLElement {
+    return within(screen.getByRole("banner", { hidden: true })).getByRole(
+      "button",
+      { name: / to fix before publishing$/, hidden: true },
+    );
+  }
+
+  function dialog(): HTMLElement {
+    return screen.getByRole("dialog", { name: "Publish version 2" });
+  }
+
+  async function expectAnnounced(
+    text: string,
+    where: Pick<typeof screen, "getAllByRole"> = screen,
+  ) {
+    await waitFor(() =>
+      expect(
+        where
+          .getAllByRole("status")
+          .some((region) => region.textContent === text),
+      ).toBe(true),
+    );
+  }
+
+  async function settleSaves() {
+    await advance(SAVE_DELAY_MS);
+    await waitFor(() => expect(saveRequests).toHaveLength(1));
+  }
+
+  beforeEach(() => {
+    answerSaves(savedAt(FIRST_SAVE_AT));
+  });
+
+  it.each([
+    {
+      offPlace: MISSING,
+      shown: () =>
+        expect(placeAlert()).toHaveTextContent(
+          "This draft would move Jane from where she is in the plan.Hypertrophy, block 2, has started and is missing.",
+        ),
+    },
+    {
+      offPlace: MOVED,
+      shown: () =>
+        expect(
+          within(blockRows()[2]).getByText(
+            "Hypertrophy has started, so it stays block 2",
+          ),
+        ).toBeInTheDocument(),
+    },
+    {
+      offPlace: LENGTHENED,
+      shown: () =>
+        expect(
+          within(blockRows()[0]).getByText(
+            "Foundation ended at 4 weeks. Its length cannot change.",
+          ),
+        ).toBeInTheDocument(),
+    },
+    {
+      offPlace: SHORTENED,
+      shown: () =>
+        expect(
+          within(blockRows()[1]).getByText(
+            "Hypertrophy has already run 4 weeks",
+          ),
+        ).toBeInTheDocument(),
+    },
+  ])(
+    "names the block on the overview and counts it, $offPlace.name",
+    async ({ offPlace, shown }) => {
+      // arrange
+      storedView = openCase(offPlace);
+      const user = await renderBuilder();
+
+      // act
+      await openOverview(user);
+
+      // assert
+      shown();
+      expect(placeAlert()).toHaveTextContent(
+        "This draft would move Jane from where she is in the plan.",
+      );
+      expect(
+        within(placeAlert() as HTMLElement).getByRole("button", {
+          name: RESTORE,
+        }),
+      ).toBeInTheDocument();
+      expect(problemCount()).toHaveAccessibleName(
+        "1 problem to fix before publishing",
+      );
+    },
+  );
+
+  it("marks a block the refusals name in the rail", async () => {
+    // arrange
+    storedView = openCase(LENGTHENED);
+
+    // act
+    await renderBuilder();
+
+    // assert
+    expect(railEntry(/^1\s?Foundation\s*has a problem/)).toBeInTheDocument();
+  });
+
+  it("uses his own pronoun for a man", async () => {
+    // arrange
+    const draft = openCase(MISSING);
+    storedView =
+      draft.state === "draft"
+        ? { ...draft, client: { ...draft.client, gender: "male" } }
+        : draft;
+    const user = await renderBuilder();
+
+    // act
+    await openOverview(user);
+
+    // assert
+    expect(placeAlert()).toHaveTextContent(
+      "This draft would move Jane from where he is in the plan.",
+    );
+  });
+
+  it.each([MISSING, MOVED, LENGTHENED, SHORTENED])(
+    "restores what has started from the overview and saves it, $name",
+    async (offPlace) => {
+      // arrange
+      storedView = openCase(offPlace);
+      const user = await renderBuilder();
+      await openOverview(user);
+      const draftBlocks = offPlace.blocks(publishedBlocks());
+
+      // act
+      await user.click(
+        within(placeAlert() as HTMLElement).getByRole("button", {
+          name: RESTORE,
+        }),
+      );
+
+      // assert
+      expect(placeAlert()).not.toBeInTheDocument();
+      expect(
+        screen.getByRole("heading", { level: 1, name: "Overview" }),
+      ).toHaveFocus();
+      await expectAnnounced("Started blocks restored");
+      await settleSaves();
+      expect(savedBlocks(saveRequests[0])).toEqual(
+        offPlace.restored(publishedBlocks(), draftBlocks),
+      );
+      expect(
+        screen.queryByRole("button", { name: / to fix before publishing$/ }),
+      ).not.toBeInTheDocument();
+    },
+  );
+
+  it("stays on the overview it opened on once the missing block is restored", async () => {
+    // arrange
+    storedView = openCase(MISSING);
+    const user = await renderBuilder();
+    await screen.findByRole("heading", { level: 1, name: "Overview" });
+
+    // act
+    await user.click(
+      within(placeAlert() as HTMLElement).getByRole("button", {
+        name: RESTORE,
+      }),
+    );
+
+    // assert
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Overview" }),
+    ).toHaveFocus();
+    expect(
+      within(sectionList()).getByRole("button", { name: /^Overview/ }),
+    ).toHaveAttribute("aria-current", "true");
+  });
+
+  it("opens the review with her place first and restores from there", async () => {
+    // arrange
+    storedView = openCase(LENGTHENED);
+    const user = await renderBuilder();
+    await openOverview(user);
+    await user.click(problemCount());
+    const review = await screen.findByRole("dialog", {
+      name: "Review the draft",
+    });
+    expect(
+      within(review).getAllByRole("heading", { level: 3 })[0],
+    ).toHaveTextContent(PLACE);
+    expect(
+      within(review).getByRole("button", {
+        name: "Foundation ended at 4 weeks. Its length cannot change.",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      within(review).getByText(
+        "Puts back what Jane has already trained. Your other changes stay.",
+      ),
+    ).toBeInTheDocument();
+
+    // act
+    await user.click(within(review).getByRole("button", { name: RESTORE }));
+
+    // assert
+    expect(
+      within(review).queryByRole("list", { name: PLACE }),
+    ).not.toBeInTheDocument();
+    expect(
+      within(review).getByRole("heading", {
+        level: 2,
+        name: "Review the draft",
+      }),
+    ).toHaveFocus();
+    await expectAnnounced("Started blocks restored");
+    await settleSaves();
+    expect(savedBlocks(saveRequests[0])).toEqual(publishedBlocks());
+  });
+
+  it("lists a missing block in the review as text, not a control", async () => {
+    // arrange
+    storedView = openCase(MISSING);
+    const user = await renderBuilder();
+    await openOverview(user);
+
+    // act
+    await user.click(problemCount());
+
+    // assert
+    const place = within(
+      await screen.findByRole("dialog", { name: "Review the draft" }),
+    ).getByRole("list", { name: PLACE });
+    expect(
+      within(place)
+        .getByText("Hypertrophy has started and is missing from this draft")
+        .closest("button"),
+    ).toBeNull();
+  });
+
+  it("opens the publish dialog with her place first, Publish unavailable, and restores from there", async () => {
+    // arrange
+    storedView = openCase(MOVED);
+    const user = await renderBuilder();
+    await openOverview(user);
+    await user.click(topBarPublish());
+    expect(
+      within(dialog()).getAllByRole("heading", { level: 3 })[0],
+    ).toHaveTextContent(PLACE);
+    expect(
+      within(dialog()).getByRole("button", { name: "Publish" }),
+    ).toBeDisabled();
+
+    // act
+    await user.click(within(dialog()).getByRole("button", { name: RESTORE }));
+
+    // assert
+    expect(
+      within(dialog()).queryByRole("list", { name: PLACE }),
+    ).not.toBeInTheDocument();
+    expect(
+      within(dialog()).getByRole("button", { name: "Keep editing" }),
+    ).toHaveFocus();
+    await expectAnnounced("Started blocks restored", within(dialog()));
+    await settleSaves();
+    await waitFor(() =>
+      expect(
+        within(dialog()).getByRole("button", {
+          name: /^Publish( anyway)?$/,
+        }),
+      ).toBeEnabled(),
+    );
+  });
+
+  it("reads a block held shorter than the weeks run as the week she is in, and accepts its length once raised to them", async () => {
+    // arrange
+    storedView = openCase(SHORTENED);
+    const user = await renderBuilder();
+    await openOverview(user);
+    const weeks = within(blockRows()[1]).getByRole("spinbutton", {
+      name: "Weeks of block 2",
+    });
+    expect(railEntry(/^2\s?Hypertrophy/)).toHaveTextContent("week 4");
+    expect(railEntry(/^2\s?Hypertrophy/)).not.toHaveTextContent(/week 4 of/);
+    expect(overviewOpener(2, "Hypertrophy")).toHaveTextContent("· week 4");
+    expect(overviewOpener(2, "Hypertrophy")).not.toHaveTextContent(/week 4 of/);
+    expect(weeks).toHaveAttribute("aria-invalid", "true");
+    expect(weeks).toHaveAccessibleDescription(
+      "Hypertrophy has already run 4 weeks",
+    );
+
+    // act
+    await user.clear(weeks);
+    await user.type(weeks, "3");
+    const refusedThree = screen.getByText("This block has already run 4 weeks");
+    await user.clear(weeks);
+    await user.type(weeks, "4");
+
+    // assert
+    expect(refusedThree).not.toBeInTheDocument();
+    expect(weeks).toHaveValue(4);
+    expect(weeks).not.toHaveAttribute("aria-invalid");
+    expect(
+      screen.queryByText("Hypertrophy has already run 4 weeks"),
+    ).not.toBeInTheDocument();
+    await settleSaves();
+    expect(savedBlocks(saveRequests[0])[1].weeks).toBe(4);
+  });
+
+  it.each([MISSING, MOVED, LENGTHENED, SHORTENED])(
+    "opens without changing the draft, $name",
+    async (offPlace) => {
+      // arrange
+      storedView = openCase(offPlace);
+      const user = await renderBuilder();
+
+      // act
+      await openOverview(user);
+      await advance(SAVE_DELAY_MS * 2);
+
+      // assert
+      expect(requestLog).toEqual([]);
+      expect(placeAlert()).toBeInTheDocument();
+    },
+  );
+
+  it("shows the refusal the server gives on the publish day, and her standing on that day behind it", async () => {
+    // arrange
+    const [, hypertrophy] = publishedBlocks();
+    storedView = openCase({ ...MISSING, now: SIXTEENTH_DECEMBER });
+    answerPublish(() =>
+      HttpResponse.json(
+        {
+          error: "refused",
+          refusals: [
+            {
+              code: "started-block-missing",
+              originId: hypertrophy.originId,
+              place: 2,
+              type: "hypertrophy",
+            },
+          ],
+          now: FOURTH_JANUARY,
+        },
+        { status: 409 },
+      ),
+    );
+    const user = await renderBuilder();
+    await openOverview(user);
+    expect(
+      screen.queryByRole("button", { name: / to fix before publishing$/ }),
+    ).not.toBeInTheDocument();
+    await user.click(topBarPublish());
+
+    // act
+    await user.click(
+      within(dialog()).getByRole("button", { name: /^Publish( anyway)?$/ }),
+    );
+
+    // assert
+    const alert = await within(dialog()).findByRole("alert");
+    expect(alert).toHaveTextContent(
+      "Version 2 wasn’t published. Your draft is unchanged.",
+    );
+    const place = within(dialog()).getByRole("list", { name: PLACE });
+    expect(
+      alert.compareDocumentPosition(place) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      within(place).getByText(
+        "Hypertrophy has started and is missing from this draft",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog()).getByRole("button", { name: RESTORE }),
+    ).toBeInTheDocument();
+    const hiddenRail = screen.getByRole("navigation", {
+      name: "Program sections",
+      hidden: true,
+    });
+    expect(
+      within(hiddenRail).getByRole("button", {
+        name: /^1\s?Foundation/,
+        hidden: true,
+      }),
+    ).toHaveTextContent("ended 31 December");
+  });
+});
+
+describe("a draft of version 1", () => {
+  it("shows no date, standing or lock anywhere", async () => {
+    // arrange, act
+    await renderBuilder();
+
+    // assert
+    expect(railEntry(/^1\s?Foundation/)).toHaveTextContent("weeks 1–4");
+    expect(railEntry(/^2\s?Hypertrophy/)).toHaveTextContent("weeks 5–10");
+    for (const type of ["Foundation", "Hypertrophy", "Deload"]) {
+      expect(
+        screen.getByRole("button", { name: `Reorder ${type} block` }),
+      ).toBeInTheDocument();
+    }
+    expect(
+      screen.getByRole("button", { name: "Remove block 1, Foundation" }),
+    ).not.toHaveAttribute("aria-disabled");
+    expect(screen.queryByText("Now")).toBeNull();
+    expect(screen.queryByText(/Check-in form day/)).toBeNull();
+    expect(screen.getByRole("combobox", { name: "Level" })).toBeEnabled();
+  });
+});
+
 describe("publishing version 1 from the top bar", () => {
   it("opens the dialog on Keep editing, saying the client sees the version, with Publish anyway available when nothing refuses and a warning is listed", async () => {
     // arrange
@@ -2067,6 +3135,7 @@ describe("publishing version 1 from the top bar", () => {
             { code: "start-date-not-reached", opensAt: HER_START },
             { code: "coaching-ended" },
           ],
+          now: TODAY,
         },
         { status: 409 },
       ),
@@ -2403,6 +3472,610 @@ describe("discarding the draft", () => {
   });
 });
 
+describe("an ended block opened in a later draft", () => {
+  const ENDED_REASON =
+    "This block ended 31 December. Jane has trained it, so it can’t be changed.";
+  const ENDED_BLOCK_REASON = "A block that has ended can’t be changed.";
+  const TREADMILL: LibraryExercise = {
+    ...BARBELL_SQUAT,
+    id: "treadmill",
+    name: "Treadmill",
+    type: "cardio",
+    unit: "time",
+    pattern: null,
+    primaryMuscles: [],
+    secondaryMuscles: [],
+    equipment: [],
+  };
+  const LIBRARY = [BARBELL_SQUAT, HIP_CIRCLES, TREADMILL];
+
+  // Every session warms up with Hip Circles, squats 8 to 10 reps at 60 kg
+  // and cools down; every cardio day is on the treadmill.
+  function trainedPlan(blockWeeks: readonly number[] = [4, 6, 1]) {
+    const plan = beginnerPlan();
+
+    return {
+      ...plan,
+      plan: {
+        blocks: plan.plan.blocks.map((block, index) => ({
+          ...block,
+          weeks: blockWeeks[index],
+          sessions: block.sessions.map((session) => ({
+            ...session,
+            warmUp: {
+              items: [
+                {
+                  id: `${session.id}-warm-up`,
+                  exerciseId: HIP_CIRCLES.id,
+                  sets: 1,
+                  reps: { min: 10, max: 10 },
+                },
+              ],
+            },
+            coolDown: {
+              enabled: true,
+              items: [
+                {
+                  id: `${session.id}-cool-down`,
+                  exerciseId: HIP_CIRCLES.id,
+                  seconds: 45,
+                },
+              ],
+            },
+            rows: [
+              {
+                id: `${session.id}-row`,
+                exerciseId: BARBELL_SQUAT.id,
+                slot: "A" as const,
+                startSets: [
+                  {
+                    id: `${session.id}-set`,
+                    kind: "working" as const,
+                    start: { reps: { min: 8, max: 10 }, rir: 3, weightKg: 60 },
+                  },
+                ],
+                restSeconds: 90,
+                lastSetTechnique: "none" as const,
+                substitutions: [],
+                progression: { kind: "double" as const },
+                cues: "",
+                touched: [],
+              },
+            ],
+          })),
+          cardioSessions: block.cardioSessions.map((cardio) => ({
+            ...cardio,
+            segments: cardio.segments.map((segment) => ({
+              ...segment,
+              exerciseId: TREADMILL.id,
+            })),
+          })),
+        })),
+      },
+    };
+  }
+
+  function trainedDraft(
+    now: string,
+    overrides: Partial<Pick<LaterDraft, "content" | "libraryExercises">> = {},
+  ): ProgramDraftView {
+    const draft = laterDraft(now, {
+      content: trainedPlan(),
+      libraryExercises: LIBRARY,
+      ...overrides,
+    });
+
+    return draft.state === "draft"
+      ? {
+          ...draft,
+          publishedPlan: draft.publishedPlan && {
+            ...draft.publishedPlan,
+            blocks: trainedPlan().plan.blocks,
+          },
+        }
+      : draft;
+  }
+
+  async function openBlock(
+    user: ReturnType<typeof userEvent.setup>,
+    position: number,
+    type: string,
+  ) {
+    await user.click(railEntry(new RegExp(`^${position}\\s?${type}`)));
+    await screen.findByRole("heading", {
+      level: 1,
+      name: `Block ${position} · ${type}`,
+    });
+  }
+
+  function editor(): HTMLElement {
+    return screen.getByRole("main", { name: "Program editor" });
+  }
+
+  function weekHeading(): HTMLElement {
+    return within(editor()).getByRole("heading", {
+      level: 3,
+      name: /^Week \d+ of \d+$/,
+    });
+  }
+
+  function arrow(name: "Previous week" | "Next week"): HTMLElement {
+    return within(editor()).getByRole("button", { name });
+  }
+
+  function chosenDay(): HTMLElement {
+    return within(editor()).getByRole("tab", { selected: true });
+  }
+
+  function dayPanel(): HTMLElement {
+    return within(editor()).getByRole("tabpanel");
+  }
+
+  function announced(text: string): boolean {
+    return screen
+      .getAllByRole("status")
+      .some((region) => region.textContent === text);
+  }
+
+  it("says why the block cannot change and describes its heading by it", async () => {
+    // arrange
+    storedView = trainedDraft(FOURTH_JANUARY);
+    const user = await renderBuilder();
+
+    // act
+    await openBlock(user, 1, "Foundation");
+
+    // assert
+    expect(within(editor()).getByText(ENDED_REASON)).toBeInTheDocument();
+    expect(
+      within(editor()).getByRole("heading", { level: 2, name: "Foundation" }),
+    ).toHaveAccessibleDescription(ENDED_REASON);
+    expect(within(editor()).getAllByRole("heading", { level: 2 })).toHaveLength(
+      1,
+    );
+  });
+
+  it("drops the reason from the heading's description while the header is collapsed, as the strip is gone", async () => {
+    // arrange
+    storedView = trainedDraft(FOURTH_JANUARY);
+    const user = await renderBuilder();
+    await openBlock(user, 1, "Foundation");
+    const scroller = editor();
+
+    // act
+    scroller.scrollTop = 200;
+    await act(async () => {
+      scroller.dispatchEvent(new Event("scroll"));
+    });
+
+    // assert
+    expect(
+      within(editor()).getByRole("button", { name: "Block settings" }),
+    ).toHaveAttribute("aria-expanded", "false");
+    expect(within(editor()).queryByText(ENDED_REASON)).not.toBeInTheDocument();
+    const heading = within(editor()).getByRole("heading", {
+      level: 2,
+      name: "Foundation",
+    });
+    expect(heading).not.toHaveAttribute("aria-describedby");
+  });
+
+  it("offers nothing that edits the block", async () => {
+    // arrange
+    storedView = trainedDraft(FOURTH_JANUARY);
+    const user = await renderBuilder();
+
+    // act
+    await openBlock(user, 1, "Foundation");
+
+    // assert
+    for (const role of [
+      "textbox",
+      "spinbutton",
+      "combobox",
+      "checkbox",
+      "switch",
+    ] as const) {
+      expect(within(editor()).queryAllByRole(role)).toEqual([]);
+    }
+    expect(within(editor()).queryAllByRole("button", { name: /^Add/ })).toEqual(
+      [],
+    );
+    expect(
+      within(editor())
+        .getAllByRole("button", { name: /actions$/ })
+        .map((button) => button.getAttribute("aria-label")),
+    ).toEqual(["Block actions"]);
+    expect(editor().querySelector("[data-drag-handle]")).toBeNull();
+    expect(
+      within(editor()).queryAllByRole("button", { name: /^Reorder/ }),
+    ).toEqual([]);
+    expect(
+      screen.queryByRole("button", { name: "Exercise library" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("reads each setting as its label and its value", async () => {
+    // arrange
+    storedView = trainedDraft(FOURTH_JANUARY);
+    const user = await renderBuilder();
+
+    // act
+    await openBlock(user, 1, "Foundation");
+
+    // assert
+    const record = within(editor()).getByText("Weeks").closest("dl");
+    if (!record) throw new Error("The settings are not a description list");
+    const settings = within(record);
+    expect(
+      settings.getAllByRole("term").map((term) => term.textContent),
+    ).toEqual([
+      "Weeks",
+      "Calibration",
+      "Split",
+      "Training days",
+      "Split name",
+      "Target",
+      "Daily steps",
+    ]);
+    expect(
+      settings
+        .getAllByRole("definition")
+        .map((definition) => definition.textContent),
+    ).toEqual([
+      "4 weeks",
+      "Calibration week: off",
+      "Full Body",
+      "3 days",
+      "Full Body",
+      "60 min",
+      "6,000",
+    ]);
+  });
+
+  it("opens on its last week with that week's dates, its days and the first training day", async () => {
+    // arrange
+    storedView = trainedDraft(FOURTH_JANUARY);
+    const user = await renderBuilder();
+
+    // act
+    await openBlock(user, 1, "Foundation");
+
+    // assert
+    expect(weekHeading()).toHaveTextContent("Week 4 of 4");
+    expect(within(editor()).getByText("25–31 Dec")).toBeInTheDocument();
+    expect(arrow("Next week")).toBeDisabled();
+    expect(arrow("Previous week")).toBeEnabled();
+    expect(
+      within(editor()).getByRole("tablist", { name: "Days of week 4" }),
+    ).toBeInTheDocument();
+    expect(chosenDay()).toHaveTextContent(/Fri/);
+    expect(
+      within(dayPanel()).getByRole("heading", {
+        level: 3,
+        name: "Full Body C",
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("shows the chosen session's warm-up, its exercises with their sets, reps, RIR and rest, and its cool-down", async () => {
+    // arrange
+    storedView = trainedDraft(FOURTH_JANUARY);
+    const user = await renderBuilder();
+
+    // act
+    await openBlock(user, 1, "Foundation");
+
+    // assert
+    const panel = dayPanel();
+    expect(within(panel).getByText("Warm-up")).toBeInTheDocument();
+    expect(within(panel).getByText("Cool-down")).toBeInTheDocument();
+    expect(
+      within(panel).getAllByRole("button", { name: "Hip Circles" }),
+    ).toHaveLength(2);
+    expect(
+      within(panel).getByRole("button", { name: "Barbell Back Squat" }),
+    ).toBeInTheDocument();
+    const sets = within(panel).getByRole("table", {
+      name: "Sets for Barbell Back Squat",
+    });
+    expect(sets).toHaveTextContent("RepsRIRWeight");
+    expect(sets).toHaveTextContent("8–10365 kg");
+    expect(panel).toHaveTextContent("Rest1:30");
+    expect(panel).toHaveTextContent(/Cool-down.*Hip Circlescues45 s$/);
+  });
+
+  it("shows a cardio day's segments", async () => {
+    // arrange
+    storedView = trainedDraft(FOURTH_JANUARY);
+    const user = await renderBuilder();
+    await openBlock(user, 1, "Foundation");
+
+    // act
+    await user.click(
+      within(editor()).getAllByRole("tab", { name: /Easy cardio/ })[0],
+    );
+
+    // assert
+    const panel = dayPanel();
+    expect(
+      within(panel).getByRole("heading", { level: 3, name: "Easy cardio" }),
+    ).toBeInTheDocument();
+    expect(panel).toHaveTextContent("Treadmill");
+    expect(panel).toHaveTextContent("30 min");
+  });
+
+  it("steps back a week on the same weekday by pointer, keeping focus on the arrow and announcing the week", async () => {
+    // arrange
+    storedView = trainedDraft(FOURTH_JANUARY);
+    const user = await renderBuilder();
+    await openBlock(user, 1, "Foundation");
+
+    // act
+    await user.click(arrow("Previous week"));
+
+    // assert
+    expect(weekHeading()).toHaveTextContent("Week 3 of 4");
+    expect(within(editor()).getByText("18–24 Dec")).toBeInTheDocument();
+    expect(chosenDay()).toHaveTextContent(/Fri/);
+    expect(arrow("Previous week")).toHaveFocus();
+    await waitFor(() => expect(announced("Week 3 of 4")).toBe(true));
+  });
+
+  it("steps back a week by keyboard, keeping focus on the arrow", async () => {
+    // arrange
+    storedView = trainedDraft(FOURTH_JANUARY);
+    const user = await renderBuilder();
+    await openBlock(user, 1, "Foundation");
+    arrow("Previous week").focus();
+
+    // act
+    await user.keyboard("{Enter}");
+
+    // assert
+    expect(weekHeading()).toHaveTextContent("Week 3 of 4");
+    expect(arrow("Previous week")).toHaveFocus();
+    await waitFor(() => expect(announced("Week 3 of 4")).toBe(true));
+  });
+
+  it("moves focus to the week heading when the first week disables the arrow", async () => {
+    // arrange
+    storedView = trainedDraft(FOURTH_JANUARY);
+    const user = await renderBuilder();
+    await openBlock(user, 1, "Foundation");
+    await user.click(arrow("Previous week"));
+    await user.click(arrow("Previous week"));
+
+    // act
+    await user.click(arrow("Previous week"));
+
+    // assert
+    expect(weekHeading()).toHaveTextContent("Week 1 of 4");
+    expect(arrow("Previous week")).toBeDisabled();
+    expect(weekHeading()).toHaveFocus();
+  });
+
+  it("reads each week's own sets", async () => {
+    // arrange
+    storedView = trainedDraft(FOURTH_JANUARY);
+    const user = await renderBuilder();
+    await openBlock(user, 1, "Foundation");
+    const lastWeek = within(dayPanel()).getByRole("table").textContent;
+
+    // act
+    await user.click(arrow("Previous week"));
+
+    // assert
+    const weekBefore = within(dayPanel()).getByRole("table").textContent;
+    expect(lastWeek).toContain("65 kg");
+    expect(weekBefore).not.toContain("65 kg");
+    expect(weekBefore).not.toEqual(lastWeek);
+  });
+
+  it("says a week without a training day has no sessions", async () => {
+    // arrange
+    const content = trainedPlan();
+    const [foundation, ...rest] = content.plan.blocks;
+    storedView = trainedDraft(FOURTH_JANUARY, {
+      content: {
+        ...content,
+        plan: {
+          blocks: [
+            {
+              ...foundation,
+              calendar: {
+                mon: { kind: "rest" },
+                tue: { kind: "rest" },
+                wed: { kind: "rest" },
+                thu: { kind: "rest" },
+                fri: { kind: "rest" },
+                sat: { kind: "rest" },
+                sun: { kind: "rest" },
+              },
+            },
+            ...rest,
+          ],
+        },
+      },
+    });
+    const user = await renderBuilder();
+
+    // act
+    await openBlock(user, 1, "Foundation");
+
+    // assert
+    expect(
+      within(editor()).getByRole("tablist", { name: "Days of week 4" }),
+    ).toBeInTheDocument();
+    expect(
+      within(editor()).getByText("No sessions this week."),
+    ).toBeInTheDocument();
+    expect(within(editor()).queryByRole("tabpanel")).not.toBeInTheDocument();
+  });
+
+  it("reads a one-week block without arrows and without the deload hint", async () => {
+    // arrange
+    storedView = trainedDraft(TENTH_MARCH);
+    const user = await renderBuilder();
+
+    // act
+    await openBlock(user, 3, "Deload");
+
+    // assert
+    expect(weekHeading()).toHaveTextContent("Week 1 of 1");
+    expect(
+      within(editor()).queryByRole("button", { name: "Previous week" }),
+    ).not.toBeInTheDocument();
+    expect(
+      within(editor()).queryByRole("button", { name: "Next week" }),
+    ).not.toBeInTheDocument();
+    expect(
+      within(editor()).queryByText("A deload is always 1 week"),
+    ).not.toBeInTheDocument();
+  });
+
+  it("reads a block whose published length the draft changed without dates, counting the draft's weeks", async () => {
+    // arrange
+    storedView = trainedDraft(FOURTH_JANUARY, {
+      content: trainedPlan([6, 6, 1]),
+    });
+    const user = await renderBuilder();
+
+    // act
+    await openBlock(user, 1, "Foundation");
+
+    // assert
+    expect(weekHeading()).toHaveTextContent("Week 6 of 6");
+    expect(weekHeading().parentElement).toHaveTextContent(/^Week 6 of 6$/);
+    const days = within(
+      within(editor()).getByRole("tablist", { name: "Days of week 6" }),
+    ).getAllByRole("tab");
+    expect(days[0]).toHaveTextContent(/^Mon/);
+    for (const day of days) expect(day).not.toHaveTextContent(/\d/);
+    expect(dayPanel()).toHaveTextContent(/^Monday[^\d]/);
+  });
+
+  it("keeps a held block on its published week when the draft lengthened the block before it", async () => {
+    // arrange
+    storedView = trainedDraft(TENTH_MARCH, {
+      content: trainedPlan([6, 6, 1]),
+    });
+    const user = await renderBuilder();
+
+    // act
+    await openBlock(user, 2, "Hypertrophy");
+
+    // assert
+    expect(weekHeading()).toHaveTextContent("Week 6 of 6");
+    expect(within(editor()).getByText("5–11 Feb")).toBeInTheDocument();
+    expect(within(editor()).queryByText("19–25 Feb")).not.toBeInTheDocument();
+  });
+
+  it("marks an archived exercise and still opens its details from its name", async () => {
+    // arrange
+    storedView = trainedDraft(FOURTH_JANUARY, {
+      libraryExercises: [
+        { ...BARBELL_SQUAT, archived: true },
+        HIP_CIRCLES,
+        TREADMILL,
+      ],
+    });
+    const user = await renderBuilder();
+    await openBlock(user, 1, "Foundation");
+    const name = within(dayPanel()).getByRole("button", {
+      name: "Barbell Back Squat",
+    });
+
+    // act
+    await user.click(name);
+
+    // assert
+    expect(name).toHaveAccessibleDescription(/^archived/);
+    expect(
+      await screen.findByRole("dialog", { name: "Barbell Back Squat" }),
+    ).toHaveTextContent("Drive through the floor");
+  });
+
+  it("keeps every block action unavailable, each with its reason", async () => {
+    // arrange
+    storedView = trainedDraft(FOURTH_JANUARY);
+    const user = await renderBuilder();
+    await openBlock(user, 1, "Foundation");
+
+    await user.click(
+      within(editor()).getByRole("button", { name: "Block actions" }),
+    );
+    const reset = await screen.findByRole("menuitem", {
+      name: "Reset to split",
+    });
+    const remove = screen.getByRole("menuitem", { name: "Remove block" });
+
+    // act
+    await user.click(reset);
+
+    // assert
+    expect(reset).toHaveAttribute("aria-disabled", "true");
+    expect(reset).toHaveAccessibleDescription(ENDED_BLOCK_REASON);
+
+    // act
+    await user.click(remove);
+
+    // assert
+    expect(remove).toHaveAttribute("aria-disabled", "true");
+    expect(remove).toHaveAccessibleDescription(STARTED_BLOCK_REASON);
+  });
+
+  it("sends no save request for anything done in the block", async () => {
+    // arrange
+    answerSaves(savedAt(FIRST_SAVE_AT));
+    storedView = trainedDraft(FOURTH_JANUARY);
+    const user = await renderBuilder();
+    await openBlock(user, 1, "Foundation");
+
+    // act
+    await user.click(arrow("Previous week"));
+    await user.click(
+      within(editor()).getAllByRole("tab", { name: /Easy cardio/ })[0],
+    );
+    await user.click(
+      within(editor()).getByRole("button", { name: "Block actions" }),
+    );
+    await user.click(
+      await screen.findByRole("menuitem", { name: "Reset to split" }),
+    );
+    await user.click(screen.getByRole("menuitem", { name: "Remove block" }));
+    await user.keyboard("{Escape}");
+    await advance(SAVE_DELAY_MS + RETRY_INTERVAL_MS);
+
+    // assert
+    expect(saveRequests).toEqual([]);
+  });
+
+  it("opens all three blocks to be read once the plan has run out, and still offers a new block", async () => {
+    // arrange
+    storedView = trainedDraft(TENTH_MARCH);
+    const user = await renderBuilder();
+
+    for (const [position, type] of [
+      [1, "Foundation"],
+      [2, "Hypertrophy"],
+      [3, "Deload"],
+    ] as const) {
+      // act
+      await openBlock(user, position, type);
+
+      // assert
+      expect(within(editor()).queryAllByRole("combobox")).toEqual([]);
+      expect(
+        within(editor()).getByText(/^This block ended/),
+      ).toBeInTheDocument();
+    }
+    expect(
+      within(sectionList()).getByRole("button", { name: "Add block" }),
+    ).toBeEnabled();
+  });
+});
+
 function topBarPublish(): HTMLElement {
   return within(screen.getByRole("banner")).getByRole("button", {
     name: "Publish",
@@ -2496,6 +4169,25 @@ async function removeFirstBlock(
   );
   const confirm = screen.queryByRole("button", { name: "Remove block" });
   if (confirm) await user.click(confirm);
+}
+
+function railEntry(name: RegExp): HTMLElement {
+  return within(sectionList()).getByRole("button", { name });
+}
+
+function overviewOpener(position: number, type: string): HTMLElement {
+  return screen.getByRole("button", {
+    name: new RegExp(`^Open block ${position}, ${type}:`),
+  });
+}
+
+function openButtonOrder(): string[] {
+  return screen
+    .getAllByRole("button", { name: /^Open block \d+, / })
+    .map(
+      (button) =>
+        /^Open block \d+, (\w+):/.exec(button.textContent ?? "")?.[1] ?? "",
+    );
 }
 
 function sectionList(): HTMLElement {

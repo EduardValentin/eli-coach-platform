@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from 'react';
+import { useId, useRef, type ReactNode } from 'react';
 import { CircleCheck, CircleDashed, ClipboardList } from 'lucide-react';
 import { Link } from 'react-router';
 import { useAppState } from '../../../context/AppContext';
@@ -14,7 +14,7 @@ import {
   type Program,
   type ProgramVersion,
 } from '../../../domain/program';
-import { showsLaterStories, showsWeekReading } from '../../../services/programScope';
+import { showsNewVersions, showsWeekReading } from '../../../services/programScope';
 import { counted } from '../../../utils/counted';
 import { clientDetailPathForJourney, clientPronouns } from '../../../utils/journeyLabels';
 import { EmptyState } from '../../EmptyState';
@@ -128,7 +128,7 @@ function PublishedSummary({ journey, program, programPath }: { journey: ClientJo
         voice="coach"
         reading={<VersionReading version={version} />}
         weekAction={showsWeekReading(programScope) ? { kind: 'link', label: 'Open in the program', hrefOf: week => `${programPath}?week=${week}` } : { kind: 'none', currentWeek: 'marked' }}
-        notice={showsLaterStories(programScope) && view.dayOne && <UpcomingBlockWarnings blocks={version.content.plan.blocks} dayOne={view.dayOne} today={view.today} />}
+        notice={showsNewVersions(programScope) && view.dayOne && <UpcomingBlockWarnings blocks={version.content.plan.blocks} dayOne={view.dayOne} today={view.today} coachingEnded={coachingHasEnded(journey, view.today)} />}
       />
     </SettingsBody>
   );
@@ -168,7 +168,9 @@ export function ProgramBlock({ journey }: { journey: ClientJourney }) {
   const programPath = `${clientDetailPathForJourney(journey)}/program`;
   const draft = program && draftOf(program);
   const published = program?.versions.some(version => version.state === 'published');
-  const laterStories = showsLaterStories(useAppState().appState.programScope);
+  const newVersions = showsNewVersions(useAppState().appState.programScope);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const focusHeading = () => heading.current?.focus();
 
   let body: ReactNode;
   let footer: ReactNode = null;
@@ -176,7 +178,7 @@ export function ProgramBlock({ journey }: { journey: ClientJourney }) {
     body = <NoProgram journey={journey} programPath={programPath} />;
   } else if (!published) {
     body = draft && <DraftSummary journey={journey} version={draft} />;
-    footer = <NextVersionAction journey={journey} program={program} />;
+    footer = <NextVersionAction journey={journey} program={program} placement="card-footer" />;
   } else {
     body = <PublishedSummary journey={journey} program={program} programPath={programPath} />;
     footer = (
@@ -184,7 +186,7 @@ export function ProgramBlock({ journey }: { journey: ClientJourney }) {
         <Button variant="outline" asChild>
           <Link to={programPath}>View program</Link>
         </Button>
-        {laterStories && <NextVersionAction journey={journey} program={program} />}
+        {newVersions && <NextVersionAction journey={journey} program={program} placement="card-footer" onCoachingEnded={focusHeading} />}
       </>
     );
   }
@@ -192,6 +194,7 @@ export function ProgramBlock({ journey }: { journey: ClientJourney }) {
   return (
     <SettingsSection
       headingId="client-program"
+      headingRef={heading}
       title="Program"
       icon={ClipboardList}
       parityRoot="ProgramBlock"

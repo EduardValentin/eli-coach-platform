@@ -86,7 +86,7 @@ function discard({
     programStorePort: {
       findByClientId: async (clientId) =>
         programs.find((program) => program.clientId === clientId) ?? null,
-      removeDraftProgram: async (program) => {
+      removeDraft: async (program) => {
         removed.push(program);
 
         return removal;
@@ -113,13 +113,45 @@ describe("DiscardProgramDraftUseCase", () => {
     const result = await discardProgramDraftUseCase.execute(COMMAND);
 
     // assert
-    expect(result).toEqual({ status: "discarded" });
+    expect(result).toEqual({ status: "discarded", left: "nothing" });
     expect(removed.map((program) => program.id)).toEqual(["program-1"]);
     expect(inMemoryExerciseUsageAdapter.recorded).toEqual([
       {
         coachAccountId: COACH_ACCOUNT_ID,
         programId: "program-1",
         versionNumber: 1,
+        exerciseIds: [],
+      },
+    ]);
+  });
+
+  it("removes only the draft of a later version, releases the exercises that draft used and answers that her published program is left", async () => {
+    // arrange
+    const {
+      discardProgramDraftUseCase,
+      removed,
+      inMemoryExerciseUsageAdapter,
+    } = discard({
+      programs: [
+        anasProgram([
+          version(1, "superseded"),
+          version(2, "published"),
+          version(3, "draft"),
+        ]),
+      ],
+    });
+
+    // act
+    const result = await discardProgramDraftUseCase.execute(COMMAND);
+
+    // assert
+    expect(result).toEqual({ status: "discarded", left: "published-program" });
+    expect(removed.map((program) => program.id)).toEqual(["program-1"]);
+    expect(inMemoryExerciseUsageAdapter.recorded).toEqual([
+      {
+        coachAccountId: COACH_ACCOUNT_ID,
+        programId: "program-1",
+        versionNumber: 3,
         exerciseIds: [],
       },
     ]);
@@ -134,9 +166,11 @@ describe("DiscardProgramDraftUseCase", () => {
       "not-a-draft",
     ],
     [
-      "a program whose draft is a later version",
+      "a program whose later version is published with no draft beside it",
       {
-        programs: [anasProgram([version(1, "published"), version(2, "draft")])],
+        programs: [
+          anasProgram([version(1, "superseded"), version(2, "published")]),
+        ],
       },
       "not-a-draft",
     ],

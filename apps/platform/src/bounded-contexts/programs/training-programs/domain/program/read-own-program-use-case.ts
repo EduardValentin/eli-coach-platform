@@ -22,6 +22,7 @@ export type OwnProgramReading =
       libraryExercises: LibraryExercise[];
       checkInWeekday: Weekday | null;
       now: Date;
+      versions: { number: number; publishedAt: Date }[];
     };
 
 type ReadOwnProgramUseCaseOptions = {
@@ -74,6 +75,11 @@ export class ReadOwnProgramUseCase {
       })),
       checkInWeekday: await checkInWeekdayPort.preferredWeekdayOf(clientId),
       now: clockPort.now(),
+      versions: program
+        .versionListing()
+        .flatMap(({ number, publishedAt }) =>
+          publishedAt ? [{ number, publishedAt }] : [],
+        ),
     };
   }
 }

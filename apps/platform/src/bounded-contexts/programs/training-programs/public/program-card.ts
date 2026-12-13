@@ -4,7 +4,10 @@ import {
   type ClientGender,
   type DraftSummary,
 } from "~/bounded-contexts/programs/training-programs/domain/program";
-import type { ProgramPlanView } from "~/bounded-contexts/programs/training-programs/public/program-page";
+import type {
+  NextVersionOffer,
+  ProgramPlanView,
+} from "~/bounded-contexts/programs/training-programs/public/program-page";
 
 type ProgramCardBlock = {
   type: BlockType;
@@ -35,7 +38,13 @@ export type ProgramCardView =
       gender: ClientGender;
       draft: ProgramCardDraft;
     }
-  | { state: "published"; gender: ClientGender; plan: ProgramPlanView };
+  | {
+      state: "published";
+      gender: ClientGender;
+      plan: ProgramPlanView;
+      nextVersion: NextVersionOffer;
+      coachingEnded: boolean;
+    };
 
 export function presentProgramCardDraft({
   versionNumber,

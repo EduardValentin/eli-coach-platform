@@ -15,11 +15,22 @@ import {
 import type { ProgramSetup } from '../domain/programOnboarding';
 import { cardioPreset } from '../domain/programCardio';
 import { resolvedWeek, withSetAdded, withSetSwitched, withTypedTargets, type ProgressionContext } from '../domain/programProgression';
-import { filledRow, initialContent } from '../domain/programSuggestions';
+import { filledRow, initialContent, newBlock } from '../domain/programSuggestions';
 import { SPLIT_TEMPLATES, type SlotPlan } from '../domain/splitTemplates';
 import { warmUpItem } from '../domain/warmUpEditing';
 
-export const PROGRAM_SEEDS = ['none', 'draft', 'published', 'two-versions', 'draft-reading', 'published-reading'] as const;
+export const PROGRAM_SEEDS = [
+  'none',
+  'draft',
+  'published',
+  'two-versions',
+  'draft-reading',
+  'published-reading',
+  'versions-and-draft',
+  'draft-off-place',
+  'draft-short-block',
+  'draft-after-plan',
+] as const;
 export type ProgramSeed = (typeof PROGRAM_SEEDS)[number];
 
 const SEED_SETUP: ProgramSetup = {
@@ -227,11 +238,15 @@ function withoutSegments(block: Block): Block {
   return { ...block, cardioSessions: block.cardioSessions.map(cardio => (cardio === emptied ? { ...cardio, segments: [] } : cardio)) };
 }
 
-function withReadingTexts(content: ProgramContent): ProgramContent {
+type HypertrophyCardio = 'one-day-empty' | 'filled';
+
+function withReadingTexts(content: ProgramContent, cardio: HypertrophyCardio = 'one-day-empty'): ProgramContent {
   const blocks = content.plan.blocks.map(block => {
     if (block.type === 'foundation') return { ...block, clientNote: READING_FOUNDATION_NOTE };
     if (block.type === 'deload') return { ...block, sessions: block.sessions.map(session => ({ ...session, rows: [] })) };
-    return block.type === 'hypertrophy' ? withoutSegments({ ...block, calibrationWeek: true }) : block;
+    if (block.type !== 'hypertrophy') return block;
+    const calibrated = { ...block, calibrationWeek: true };
+    return cardio === 'one-day-empty' ? withoutSegments(calibrated) : calibrated;
   });
   return {
     ...content,
@@ -256,6 +271,55 @@ function twoVersions(client: SeedClient, publishedAt: Date, content: ProgramCont
   ]);
 }
 
+const OFF_PLACE_FOUNDATION_WEEKS = 6;
+const SHORT_BLOCK_WEEKS = 1;
+const AFTER_PLAN_BLOCK_WEEKS = 4;
+
+type LaterVersionSeed = 'versions-and-draft' | 'draft-off-place' | 'draft-short-block' | 'draft-after-plan';
+
+function isLaterVersionSeed(seed: ProgramSeed): seed is LaterVersionSeed {
+  return seed === 'versions-and-draft' || seed === 'draft-off-place' || seed === 'draft-short-block' || seed === 'draft-after-plan';
+}
+
+function withBlocks(content: ProgramContent, change: (blocks: Block[]) => Block[]): ProgramContent {
+  return { ...content, plan: { blocks: change(content.plan.blocks) } };
+}
+
+function isHypertrophy(block: Block): boolean {
+  return block.type === 'hypertrophy';
+}
+
+/** A draft keeps every block of the version it starts from, ids and origins included, with only the change its seed names. */
+function laterDraftContent(seed: Exclude<LaterVersionSeed, 'versions-and-draft'>, published: ProgramContent, library: readonly Exercise[]): ProgramContent {
+  const draft = structuredClone(published);
+  if (seed === 'draft-off-place') {
+    return withBlocks(draft, blocks =>
+      blocks.filter(block => !isHypertrophy(block)).map(block => (block.type === 'foundation' ? { ...block, weeks: OFF_PLACE_FOUNDATION_WEEKS } : block)),
+    );
+  }
+  if (seed === 'draft-short-block') {
+    return withBlocks(draft, blocks => blocks.map(block => (isHypertrophy(block) ? { ...block, weeks: SHORT_BLOCK_WEEKS } : block)));
+  }
+  return withBlocks(draft, blocks => [...blocks, newBlock('hypertrophy', AFTER_PLAN_BLOCK_WEEKS, { setup: SEED_SETUP, library, previous: blocks.at(-1) })]);
+}
+
+/** Plans under way, all from content production can hold: the reading content with every session and cardio day of Hypertrophy filled, and no change note. */
+function laterVersions(seed: LaterVersionSeed, client: SeedClient, content: ProgramContent, library: readonly Exercise[]): Program {
+  const publishedAt = client.dayOne ?? new Date();
+  const base = withReadingTexts(content, 'filled');
+  if (seed === 'versions-and-draft') {
+    return programOf(client, [
+      { number: 1, state: 'superseded', publishedAt, whatChanged: '', content: base },
+      { number: 2, state: 'published', publishedAt: new Date(), whatChanged: '', content: structuredClone(base) },
+      { number: 3, state: 'draft', publishedAt: null, whatChanged: '', content: structuredClone(base) },
+    ]);
+  }
+  return programOf(client, [
+    { number: 1, state: 'published', publishedAt, whatChanged: '', content: base },
+    { number: 2, state: 'draft', publishedAt: null, whatChanged: '', content: laterDraftContent(seed, base, library) },
+  ]);
+}
+
 export function programForSeed(seed: ProgramSeed, client: SeedClient, library: readonly Exercise[]): Program | null {
   if (seed === 'none') return null;
   const content = filledContent(library, client);
@@ -272,6 +336,7 @@ export function programForSeed(seed: ProgramSeed, client: SeedClient, library: r
   if (seed === 'published') {
     return programOf(client, [{ number: 1, state: 'published', publishedAt, whatChanged: '', content: withWeeklyTargets(content) }]);
   }
+  if (isLaterVersionSeed(seed)) return laterVersions(seed, client, content, library);
   return twoVersions(client, publishedAt, withIntervalsDay(content, library));
 }
 

@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "program_versions_published_per_program_unique" ON "app"."program_versions" USING btree ("program_id") WHERE "app"."program_versions"."status" = 'published';

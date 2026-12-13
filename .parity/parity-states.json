@@ -9458,5 +9458,349 @@
         "use": "open-cancel-dialog"
       }
     ]
-  }
+  },
+  "program-new-version-starting": [
+    {
+      "click": "[data-parity-root=\"ClientProgramPage\"] header >> role=button[name=\"New version\"]"
+    }
+  ],
+  "program-new-version-failed": {
+    "prototype": [
+      {
+        "click": "[data-parity-root=\"ClientProgramPage\"] header >> role=button[name=\"New version\"]"
+      },
+      {
+        "waitFor": "[data-parity=\"next-version-problem\"]"
+      }
+    ],
+    "real": [
+      {
+        "route": {
+          "url": "**/api/coach/clients/*/program/versions*",
+          "status": 500,
+          "body": "Unexpected Server Error"
+        }
+      },
+      {
+        "click": "[data-parity-root=\"ClientProgramPage\"] header >> role=button[name=\"New version\"]"
+      },
+      {
+        "waitFor": "[data-parity=\"next-version-problem\"]"
+      }
+    ]
+  },
+  "program-new-version-unwritten-week": [
+    {
+      "click": "role=button[name=\"Next week\"]"
+    },
+    {
+      "click": "role=button[name=\"Next week\"]"
+    },
+    {
+      "click": "role=button[name=\"Next week\"]"
+    },
+    {
+      "click": "role=button[name=\"Next week\"]"
+    },
+    {
+      "click": "role=button[name=\"Next week\"]"
+    },
+    {
+      "click": "role=button[name=\"Next week\"]"
+    },
+    {
+      "click": "role=button[name=\"Next week\"]"
+    },
+    {
+      "click": "role=button[name=\"Next week\"]"
+    }
+  ],
+  "program-card-new-version-failed": {
+    "prototype": [
+      {
+        "click": "[data-parity-root=\"ProgramBlock\"] >> role=button[name=\"New version\"]"
+      },
+      {
+        "waitFor": "[data-parity=\"next-version-problem\"]"
+      }
+    ],
+    "real": [
+      {
+        "route": {
+          "url": "**/api/coach/clients/*/program/versions*",
+          "status": 500,
+          "body": "Unexpected Server Error"
+        }
+      },
+      {
+        "click": "[data-parity-root=\"ProgramBlock\"] >> role=button[name=\"New version\"]"
+      },
+      {
+        "waitFor": "[data-parity=\"next-version-problem\"]"
+      }
+    ]
+  },
+  "builder-phone-drawer-later": [
+    {
+      "click": "role=button[name=\"Program sections\"]"
+    }
+  ],
+  "builder-weeks-refused": {
+    "prototype": [
+      {
+        "use": "builder-later-overview"
+      },
+      {
+        "fill": [
+          "role=spinbutton[name=\"Weeks of block 2\"]",
+          "1"
+        ]
+      },
+      {
+        "press": "Tab"
+      }
+    ],
+    "real": [
+      {
+        "route": {
+          "url": "**/api/coach/clients/*/program/draft",
+          "status": 200,
+          "json": {
+            "status": "saved",
+            "updatedAt": "2026-01-01T00:00:00.000Z"
+          }
+        }
+      },
+      {
+        "use": "builder-later-overview"
+      },
+      {
+        "fill": [
+          "role=spinbutton[name=\"Weeks of block 2\"]",
+          "1"
+        ]
+      },
+      {
+        "press": "Tab"
+      }
+    ]
+  },
+  "builder-deload-refused": {
+    "prototype": [
+      {
+        "use": "builder-later-overview"
+      },
+      {
+        "click": "role=combobox[name=\"Type of block 2\"]"
+      },
+      {
+        "click": "role=option[name=\"Deload\"]"
+      }
+    ],
+    "real": [
+      {
+        "route": {
+          "url": "**/api/coach/clients/*/program/draft",
+          "status": 200,
+          "json": {
+            "status": "saved",
+            "updatedAt": "2026-01-01T00:00:00.000Z"
+          }
+        }
+      },
+      {
+        "use": "builder-later-overview"
+      },
+      {
+        "click": "role=combobox[name=\"Type of block 2\"]"
+      },
+      {
+        "click": "role=option[name=\"Deload\"]"
+      }
+    ]
+  },
+  "builder-started-remove-reason": [
+    {
+      "use": "builder-later-overview"
+    },
+    {
+      "hover": "role=button[name=\"Remove block 2, Hypertrophy\"]"
+    }
+  ],
+  "builder-ended-block": [
+    {
+      "use": "builder-later-overview"
+    },
+    {
+      "click": "[data-parity-root=\"PlanOverview\"] >> role=button[name=/^Open block 1, Foundation/]"
+    }
+  ],
+  "builder-ended-week-before-last": [
+    {
+      "use": "builder-ended-block"
+    },
+    {
+      "click": "[data-parity-root=\"EndedBlock\"] >> role=button[name=\"Previous week\"]"
+    }
+  ],
+  "builder-ended-cardio-day": [
+    {
+      "use": "builder-ended-block"
+    },
+    {
+      "click": "[data-parity-root=\"EndedBlock\"] >> role=tab[name=/Easy cardio/] >> nth=0"
+    }
+  ],
+  "builder-ended-block-actions": [
+    {
+      "use": "builder-ended-block"
+    },
+    {
+      "click": "role=button[name=\"Block actions\"]"
+    }
+  ],
+  "builder-weeks-refused-in-settings": {
+    "prototype": [
+      {
+        "use": "builder-later-overview"
+      },
+      {
+        "click": "[data-parity-root=\"PlanOverview\"] >> role=button[name=/^Open block 2, Hypertrophy/]"
+      },
+      {
+        "fill": [
+          "[data-parity-root=\"BlockWorkspace\"] >> role=spinbutton[name=\"Weeks\"]",
+          "1"
+        ]
+      },
+      {
+        "press": "Tab"
+      }
+    ],
+    "real": [
+      {
+        "route": {
+          "url": "**/api/coach/clients/*/program/draft",
+          "status": 200,
+          "json": {
+            "status": "saved",
+            "updatedAt": "2026-01-01T00:00:00.000Z"
+          }
+        }
+      },
+      {
+        "use": "builder-later-overview"
+      },
+      {
+        "click": "[data-parity-root=\"PlanOverview\"] >> role=button[name=/^Open block 2, Hypertrophy/]"
+      },
+      {
+        "fill": [
+          "[data-parity-root=\"BlockWorkspace\"] >> role=spinbutton[name=\"Weeks\"]",
+          "1"
+        ]
+      },
+      {
+        "press": "Tab"
+      }
+    ]
+  },
+  "builder-later-discard": [
+    {
+      "click": "role=button[name=\"Draft actions\"]"
+    },
+    {
+      "click": "role=menuitem[name=\"Discard draft\"]"
+    }
+  ],
+  "builder-place-restored": {
+    "prototype": [
+      {
+        "use": "builder-opens-on-overview"
+      },
+      {
+        "click": "[data-parity=\"place-alert\"] >> role=button[name=\"Restore started blocks\"]"
+      }
+    ],
+    "real": [
+      {
+        "route": {
+          "url": "**/api/coach/clients/*/program/draft",
+          "status": 200,
+          "json": {
+            "status": "saved",
+            "updatedAt": "2026-01-01T00:00:00.000Z"
+          }
+        }
+      },
+      {
+        "use": "builder-opens-on-overview"
+      },
+      {
+        "click": "[data-parity=\"place-alert\"] >> role=button[name=\"Restore started blocks\"]"
+      }
+    ]
+  },
+  "builder-place-review-open": [
+    {
+      "click": "[data-parity-root=\"EditorTopBar\"] >> role=button[name=/to fix before publishing/]"
+    },
+    {
+      "waitFor": "[data-parity-root=\"DraftReview\"] [data-parity=\"restore-started-blocks\"]"
+    }
+  ],
+  "builder-place-publish-dialog": [
+    {
+      "click": "[data-parity-root=\"EditorTopBar\"] >> role=button[name=\"Publish\"]"
+    },
+    {
+      "waitFor": "[role=\"dialog\"] [data-parity=\"restore-started-blocks\"]"
+    }
+  ],
+  "builder-place-publish-dialog-restored": {
+    "prototype": [
+      {
+        "use": "builder-place-publish-dialog"
+      },
+      {
+        "click": "[role=\"dialog\"] [data-parity=\"restore-started-blocks\"]"
+      }
+    ],
+    "real": [
+      {
+        "route": {
+          "url": "**/api/coach/clients/*/program/draft",
+          "status": 200,
+          "json": {
+            "status": "saved",
+            "updatedAt": "2026-01-01T00:00:00.000Z"
+          }
+        }
+      },
+      {
+        "use": "builder-place-publish-dialog"
+      },
+      {
+        "click": "[role=\"dialog\"] [data-parity=\"restore-started-blocks\"]"
+      }
+    ]
+  },
+  "builder-added-block-opened": [
+    {
+      "use": "builder-opens-on-overview"
+    },
+    {
+      "click": "[data-parity-root=\"PlanOverview\"] >> role=button[name=/^Open block 4, Hypertrophy/]"
+    }
+  ],
+  "builder-later-overview": [
+    {
+      "click": "[data-parity-root=\"EditorTopBar\"] >> role=button[name=\"Overview\"]"
+    }
+  ],
+  "builder-opens-on-overview": [
+    {
+      "waitFor": "[data-parity-root=\"PlanOverview\"]"
+    }
+  ]
 }

@@ -4,7 +4,7 @@ import type { Block } from './program';
 import {
   blockDates,
   blockSpan,
-  blockStatus,
+  blockStanding,
   checkInWeekdayOf,
   weeklyRuleWeekdayOf,
   checkpointDate,
@@ -13,6 +13,7 @@ import {
   daysUntil,
   nextCheckpoint,
   planWeeks,
+  publishedSpanOf,
   weekdayOf,
   weekRangeOf,
 } from './programCalendar';
@@ -154,16 +155,98 @@ describe('checkInWeekdayOf', () => {
   });
 });
 
-describe('blockStatus', () => {
-  it('treats every block as upcoming before day 1 is known', () => {
-    expect(blockStatus({ blocks, dayOne: null, today: new Date(2026, 8, 20) }, 0)).toEqual({ kind: 'upcoming', start: null });
+describe('blockStanding', () => {
+  const beginnerBlock = (type: Block['type'], weeks: number) => ({ id: type, originId: type, type, weeks }) as Block;
+  const foundation = beginnerBlock('foundation', 4);
+  const hypertrophy = beginnerBlock('hypertrophy', 6);
+  const deload = beginnerBlock('deload', 1);
+  const beginnerPlan = [foundation, hypertrophy, deload];
+  const planDayOne = new Date(2026, 11, 4);
+  const standings = (draftBlocks: Block[], today: Date) =>
+    draftBlocks.map((_, index) => blockStanding({ draftBlocks, publishedBlocks: beginnerPlan, dayOne: planDayOne, today }, index));
+
+  it('reads the block she is in and when the others start on 16 December', () => {
+    // act
+    const found = standings(beginnerPlan, new Date(2026, 11, 16));
+
+    // assert
+    expect(found).toEqual([
+      { status: 'current', weeksRun: 2 },
+      { status: 'upcoming', firstDay: new Date(2027, 0, 1), lastDay: new Date(2027, 1, 11), landingWeek: null },
+      { status: 'upcoming', firstDay: new Date(2027, 1, 12), lastDay: new Date(2027, 1, 18), landingWeek: null },
+    ]);
   });
 
-  it('marks ended, current and upcoming blocks from day 1', () => {
-    const today = new Date(2026, 9, 21);
-    expect(blockStatus({ blocks, dayOne, today }, 0)).toEqual({ kind: 'ended', end: new Date(2026, 9, 13) });
-    expect(blockStatus({ blocks, dayOne, today }, 1)).toEqual({ kind: 'current', weekOfBlock: 2, calibration: false });
-    expect(blockStatus({ blocks, dayOne, today }, 2)).toEqual({ kind: 'upcoming', start: new Date(2026, 10, 25) });
+  it('reads Foundation ended and Hypertrophy in its first week on 4 January 2027', () => {
+    // act
+    const [first, second] = standings(beginnerPlan, new Date(2027, 0, 4));
+
+    // assert
+    expect(first).toEqual({ status: 'ended', lastDay: new Date(2026, 11, 31) });
+    expect(second).toEqual({ status: 'current', weeksRun: 1 });
+  });
+
+  it('follows the published plan, not the draft lengths, for a started block', () => {
+    // arrange
+    const draft = [{ ...foundation, weeks: 6 }, hypertrophy, deload];
+
+    // act
+    const [first, second] = standings(draft, new Date(2027, 0, 4));
+
+    // assert
+    expect(first).toEqual({ status: 'ended', lastDay: new Date(2026, 11, 31) });
+    expect(second).toEqual({ status: 'current', weeksRun: 1 });
+  });
+
+  it('dates a block whose counterpart has not started from the draft lengths', () => {
+    // arrange
+    const draft = [foundation, { ...hypertrophy, weeks: 4 }, deload];
+
+    // act
+    const found = standings(draft, new Date(2026, 11, 16));
+
+    // assert
+    expect(found[2]).toEqual({ status: 'upcoming', firstDay: new Date(2027, 0, 29), lastDay: new Date(2027, 1, 4), landingWeek: null });
+  });
+
+  it('ends every block once the plan has run out and dates a block added after them with the week she would land in', () => {
+    // arrange
+    const draft = [...beginnerPlan, { id: 'added', originId: 'added', type: 'hypertrophy', weeks: 4 } as Block];
+
+    // act
+    const found = standings(draft, new Date(2027, 2, 10));
+
+    // assert
+    expect(found.slice(0, 3).map(standing => standing.status)).toEqual(['ended', 'ended', 'ended']);
+    expect(found[3]).toEqual({ status: 'upcoming', firstDay: new Date(2027, 1, 19), lastDay: new Date(2027, 2, 18), landingWeek: 3 });
+  });
+
+  it('gives a draft block its published place, first day and length, and none to a block the published version lacks', () => {
+    // arrange
+    const added = { id: 'added', originId: 'added', type: 'hypertrophy', weeks: 4 } as Block;
+    const copy = { ...hypertrophy, id: 'copy' };
+    const plan = { draftBlocks: [{ ...foundation, weeks: 6 }, hypertrophy, copy, added], publishedBlocks: beginnerPlan, dayOne: planDayOne, today: new Date(2027, 0, 4) };
+
+    // act
+    const spans = plan.draftBlocks.map(block => publishedSpanOf(plan, block));
+
+    // assert
+    expect(spans).toEqual([
+      { place: 1, firstDay: new Date(2026, 11, 4), weeks: 4 },
+      { place: 2, firstDay: new Date(2027, 0, 1), weeks: 6 },
+      null,
+      null,
+    ]);
+  });
+
+  it('leaves every block undated without a published version', () => {
+    // act
+    const found = beginnerPlan.map((_, index) =>
+      blockStanding({ draftBlocks: beginnerPlan, publishedBlocks: null, dayOne: null, today: new Date(2026, 11, 16) }, index),
+    );
+
+    // assert
+    expect(found).toEqual([{ status: 'undated' }, { status: 'undated' }, { status: 'undated' }]);
   });
 });
 

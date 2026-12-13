@@ -34,13 +34,19 @@ import {
   stripeSubscriptionObject,
   SubscriptionLifecycleJourney,
 } from "~integration-test-config/subscription-lifecycle-journey";
-import { SubscriptionsJourney } from "~integration-test-config/subscriptions-journey";
 import {
+  ANA,
+  SubscriptionsJourney,
+} from "~integration-test-config/subscriptions-journey";
+import {
+  beginnerPlan as datedBeginnerPlan,
+  clientSessionOf,
   exerciseRow,
   intervalsSegment,
   planBlock,
   programBuilderPage,
   programPage,
+  programPlan,
   SIGNED_OUT,
   TrainingProgramsJourney,
   type ProgramSetupRequest,
@@ -63,6 +69,14 @@ const ANA_CLIENT: AccountSession = {
 const UNKNOWN_CLIENT_ID = "0b8d2f7e-2f55-4d3e-9d7c-7d7a3f1c2b10";
 
 const FRIDAY_NOON = new Date("2026-12-04T12:00:00.000Z");
+
+const VERSION_TWO_STARTED_AT = new Date("2026-12-16T12:00:00.000Z");
+
+const VERSION_THREE_STARTED_AT = new Date("2026-12-18T12:00:00.000Z");
+
+const HYPERTROPHY_WARNING = "Block 2 starts in 14 days, not filled";
+
+const UTC = "UTC";
 
 const SETUP: ProgramSetupRequest = {
   goal: "Lose fat",
@@ -544,6 +558,116 @@ describe("the coach's program page", () => {
     });
   });
 
+  describe("the next version", () => {
+    it("reads version 2 in the same week once it is started and published unchanged, lists it published and version 1 superseded, and her own page lists both in the same week", async () => {
+      // arrange
+      const clientId = await publishedOnFriday();
+      await rig.holdClock(VERSION_TWO_STARTED_AT);
+      const ownPageBefore = await ownProgramBody();
+      await expectStatus(programs.startVersion(clientId, COACH_SESSION), 200);
+
+      // act
+      await expectStatus(programs.publishStoredDraft(clientId, UTC), 200);
+
+      // assert
+      const page = await programPageTexts(clientId);
+      expect(page).toEqual(
+        expect.arrayContaining([
+          "Version 2",
+          "Week 2 of 11",
+          "Published",
+          "Superseded",
+        ]),
+      );
+      const ownPage = await ownProgramBody();
+      expect(ownPageBefore).toContain("Week 2 of 11");
+      expect(ownPage).toContain("Week 2 of 11");
+      expect(ownPage).toContain("Version 2");
+      expect(ownPage).toContain("Version 1");
+    });
+
+    it("offers Continue draft and lists the draft while version 3 is drafted", async () => {
+      // arrange
+      const clientId = await publishedOnFriday();
+      await rig.holdClock(VERSION_TWO_STARTED_AT);
+      await expectStatus(programs.startVersion(clientId, COACH_SESSION), 200);
+      await expectStatus(programs.publishStoredDraft(clientId, UTC), 200);
+      await rig.holdClock(VERSION_THREE_STARTED_AT);
+      await expectStatus(programs.startVersion(clientId, COACH_SESSION), 200);
+
+      // act
+      const page = await programPageTexts(clientId);
+
+      // assert
+      expect(page).toEqual(expect.arrayContaining(["Draft", "Continue draft"]));
+      expect(page).not.toContain("New version");
+    });
+
+    it("offers New version while no draft exists", async () => {
+      // arrange
+      const clientId = await publishedOnFriday();
+      await rig.holdClock(VERSION_TWO_STARTED_AT);
+
+      // act
+      const page = await programPageTexts(clientId);
+
+      // assert
+      expect(page).toContain("New version");
+      expect(page).not.toContain("Continue draft");
+    });
+
+    it("offers no next version once her coaching has ended and no draft exists", async () => {
+      // arrange
+      const clientId = await publishedOnFriday();
+      await rig.holdClock(VERSION_TWO_STARTED_AT);
+      await endHerCoaching();
+
+      // act
+      const page = await programPageTexts(clientId);
+
+      // assert
+      expect(page).not.toContain("New version");
+      expect(page).not.toContain("Continue draft");
+    });
+
+    it("offers New version again once the draft of version 2 is discarded", async () => {
+      // arrange
+      const clientId = await publishedOnFriday();
+      await rig.holdClock(VERSION_TWO_STARTED_AT);
+      await expectStatus(programs.startVersion(clientId, COACH_SESSION), 200);
+      await expectStatus(programs.discard(COACH_SESSION, clientId), 200);
+
+      // act
+      const page = await programPageTexts(clientId);
+
+      // assert
+      expect(page).toContain("New version");
+      expect(page).not.toContain("Draft");
+    });
+
+    it("warns of a block from the published version, not from the draft that fills it, until that draft is published", async () => {
+      // arrange
+      const squat = await library.createAccepted(COACH_SESSION, BACK_SQUAT);
+      const clientId = await programs.beginnerPlanPublishedOn(
+        FRIDAY_NOON,
+        withHypertrophyEmpty(squat.id),
+      );
+      await rig.holdClock(VERSION_THREE_STARTED_AT);
+      await expectStatus(programs.startVersion(clientId, COACH_SESSION), 200);
+      await programs.saveOverStoredDraft(clientId, datedBeginnerPlan(squat.id));
+      const whileDrafted = await programPageTexts(clientId);
+
+      // act
+      await expectStatus(programs.publishStoredDraft(clientId, UTC), 200);
+
+      // assert
+      expect(whileDrafted).toContain(HYPERTROPHY_WARNING);
+      expect(await programPageTexts(clientId)).not.toContain(
+        HYPERTROPHY_WARNING,
+      );
+    });
+  });
+
   describe("access", () => {
     it("answers client not found for a known client who has no program", async () => {
       // arrange
@@ -667,6 +791,50 @@ async function programPageTexts(
   }
 
   return textNodesOf(await visibleDocument(response));
+}
+
+function publishedOnFriday(): Promise<string> {
+  return programs.beginnerPlanPublishedOn(FRIDAY_NOON);
+}
+
+/** The dated beginner plan with Hypertrophy's session left without exercises. */
+function withHypertrophyEmpty(exerciseId: string) {
+  const blocks = datedBeginnerPlan(exerciseId).plan.blocks.map((block) =>
+    block.type === "hypertrophy"
+      ? {
+          ...block,
+          sessions: block.sessions.map((session) => ({
+            ...session,
+            rows: [],
+          })),
+        }
+      : block,
+  );
+
+  return programPlan(...blocks);
+}
+
+async function ownProgramBody(): Promise<string> {
+  const response = await programs.openOwnProgram(clientSessionOf(ANA));
+
+  if (response.status !== 200) {
+    throw new Error(`Her own Program page answered ${response.status}.`);
+  }
+
+  return response.text();
+}
+
+async function expectStatus(
+  pending: Promise<Response>,
+  status: number,
+): Promise<void> {
+  const response = await pending;
+
+  if (response.status !== status) {
+    throw new Error(
+      `Expected ${status}, answered ${response.status}: ${await response.text()}`,
+    );
+  }
 }
 
 async function endHerCoaching(): Promise<void> {

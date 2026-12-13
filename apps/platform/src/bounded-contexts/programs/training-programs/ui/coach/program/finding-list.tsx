@@ -44,12 +44,15 @@ export function FindingRow({
   );
 }
 
+/** `footer` follows the list inside the section, such as the action that clears its entries. */
 export function FindingSection({
   heading,
   children,
+  footer,
 }: {
   heading: string;
   children: ReactNode;
+  footer?: ReactNode;
 }) {
   const headingId = useId();
 
@@ -61,6 +64,7 @@ export function FindingSection({
       <ul aria-labelledby={headingId} className="divide-y divide-border-subtle">
         {children}
       </ul>
+      {footer}
     </section>
   );
 }

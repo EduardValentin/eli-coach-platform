@@ -40,8 +40,12 @@ import {
   type Visitor,
 } from "~integration-test-config/subscriptions-journey";
 import {
+  beginnerPlan,
+  clientSessionOf,
   exerciseRow,
   planBlock,
+  programPlan,
+  sessionOnTuesday,
   SIGNED_OUT,
   TrainingProgramsJourney,
   type ProgramSetupRequest,
@@ -77,6 +81,18 @@ const REVIEW_OPENINGS_API = "/api/client-onboarding/review-openings";
 const DETAIL_REQUESTS_API = "/api/client-onboarding/detail-requests";
 
 const ONE_WEEK = 7 * 24 * 60 * 60 * 1000;
+
+const ANA_OWN = clientSessionOf(ANA);
+
+const VERSION_ONE_PUBLISHED_AT = new Date("2026-12-04T12:00:00.000Z");
+
+const VERSION_TWO_STARTED_AT = new Date("2026-12-16T12:00:00.000Z");
+
+const VERSION_THREE_STARTED_AT = new Date("2026-12-18T12:00:00.000Z");
+
+const AFTER_THE_PLAN = new Date("2027-03-10T12:00:00.000Z");
+
+const UTC = "UTC";
 
 const ON_ITS_WAY = "Your program is on its way";
 const WELCOME = "/client/welcome";
@@ -362,6 +378,69 @@ describe("her Program page", () => {
     });
   });
 
+  describe("her versions", () => {
+    it("lists no versions while one version is published", async () => {
+      // arrange
+      await programs.beginnerPlanPublishedOn(VERSION_ONE_PUBLISHED_AT);
+
+      // act
+      const body = await (await programs.openOwnProgram(ANA_OWN)).text();
+
+      // assert
+      expect(body).not.toContain("Versions");
+    });
+
+    it("lists the published versions and nothing of a later draft whose content differs", async () => {
+      // arrange
+      const squat = await library.createAccepted(COACH_SESSION, BACK_SQUAT);
+      const clientId = await programs.beginnerPlanPublishedOn(
+        VERSION_ONE_PUBLISHED_AT,
+        beginnerPlan(squat.id),
+      );
+      await rig.holdClock(VERSION_TWO_STARTED_AT);
+      await expectStatus(programs.startVersion(clientId, COACH_SESSION), 200);
+      await expectStatus(programs.publishStoredDraft(clientId, UTC), 200);
+      await rig.holdClock(VERSION_THREE_STARTED_AT);
+      await expectStatus(programs.startVersion(clientId, COACH_SESSION), 200);
+      await programs.saveOverStoredDraft(
+        clientId,
+        withBlockAdded(squat.id, "draft-only-block"),
+      );
+
+      // act
+      const body = await (await programs.openOwnProgram(ANA_OWN)).text();
+
+      // assert
+      expect(body).toContain("Versions");
+      expect(body).toContain("Version 2");
+      expect(body).toContain("Version 1");
+      expect(body).not.toContain("Version 3");
+      expect(body).not.toContain("draft-only-block");
+    });
+
+    it("counts a block added once the plan has run out in her weeks", async () => {
+      // arrange
+      const squat = await library.createAccepted(COACH_SESSION, BACK_SQUAT);
+      const clientId = await programs.beginnerPlanPublishedOn(
+        VERSION_ONE_PUBLISHED_AT,
+        beginnerPlan(squat.id),
+      );
+      await rig.holdClock(AFTER_THE_PLAN);
+      await expectStatus(programs.startVersion(clientId, COACH_SESSION), 200);
+      await programs.saveOverStoredDraft(
+        clientId,
+        withBlockAdded(squat.id, "added-block"),
+      );
+      await expectStatus(programs.publishStoredDraft(clientId, UTC), 200);
+
+      // act
+      const body = await (await programs.openOwnProgram(ANA_OWN)).text();
+
+      // assert
+      expect(body).toContain("Week 14 of 15");
+    });
+  });
+
   describe("access", () => {
     it("sends a signed-out visitor to sign in", async () => {
       // act
@@ -407,6 +486,33 @@ describe("her Program page", () => {
     });
   });
 });
+
+/** The dated beginner plan with a filled four-week block added last. */
+function withBlockAdded(exerciseId: string, blockId: string) {
+  return programPlan(
+    ...beginnerPlan(exerciseId).plan.blocks,
+    planBlock({
+      id: blockId,
+      type: "hypertrophy",
+      weeks: 4,
+      days: sessionOnTuesday(blockId),
+      rows: [exerciseRow(`${blockId}-row-1`, exerciseId, { slot: "A" })],
+    }),
+  );
+}
+
+async function expectStatus(
+  pending: Promise<Response>,
+  status: number,
+): Promise<void> {
+  const response = await pending;
+
+  if (response.status !== status) {
+    throw new Error(
+      `Expected ${status}, answered ${response.status}: ${await response.text()}`,
+    );
+  }
+}
 
 function decoded(text: string): string {
   return text.replaceAll("&#x27;", "'");

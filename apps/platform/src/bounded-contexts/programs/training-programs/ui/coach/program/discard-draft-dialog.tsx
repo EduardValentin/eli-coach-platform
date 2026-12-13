@@ -15,7 +15,14 @@ type DiscardDraftDialogProps = {
   clientId: string;
   saving: DraftSaving;
   returnFocusTo: RefObject<HTMLElement | null>;
+  basedOnVersion?: number;
 };
+
+function lostText(basedOnVersion: number | undefined): string {
+  return basedOnVersion
+    ? `Everything you changed since version ${basedOnVersion} is lost.`
+    : "Nothing has been published yet, so the whole program is deleted.";
+}
 
 export function DiscardDraftDialog({
   open,
@@ -23,6 +30,7 @@ export function DiscardDraftDialog({
   clientId,
   saving,
   returnFocusTo,
+  basedOnVersion,
 }: DiscardDraftDialogProps) {
   const navigate = useNavigate();
   const [failed, setFailed] = useState(false);
@@ -63,7 +71,7 @@ export function DiscardDraftDialog({
       cancelLabel="Keep editing"
       confirmLabel="Discard draft"
       confirmPendingLabel={discarding ? "Discarding…" : undefined}
-      description="Nothing has been published yet, so the whole program is deleted."
+      description={lostText(basedOnVersion)}
       onConfirm={discard}
       onOpenChange={changeOpen}
       open={open}

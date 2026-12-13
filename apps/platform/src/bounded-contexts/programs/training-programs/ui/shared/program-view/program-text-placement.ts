@@ -111,7 +111,7 @@ function paragraphsOf(text: string): TemplateParagraph[] {
   return isWritten(text) ? parseTemplate(text).paragraphs : [];
 }
 
-function legendParts(reading: ProgramReading): TextPart[] {
+function legendParts(reading: Pick<ProgramReading, "language">): TextPart[] {
   // A program holds no guide texts of its own yet, so each reads the standard wording.
   const legend = templateText("legend", reading.language);
   const noWeight = templateText("noWeight", reading.language);
@@ -122,7 +122,7 @@ function legendParts(reading: ProgramReading): TextPart[] {
 }
 
 export function programTextPlacement(
-  reading: ProgramReading,
+  reading: Pick<ProgramReading, "language" | "exercisesById" | "content">,
   block: Block,
 ): PlacedTexts {
   const { header, nutritionNotes, lifestyleNotes } = reading.content;

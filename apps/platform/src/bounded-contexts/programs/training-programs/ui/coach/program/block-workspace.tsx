@@ -31,6 +31,7 @@ import { CollapsedSessionCard, OpenSessionCard } from "./session-card";
 import { SESSION_NAME_LABEL } from "./session-card-parts";
 import { SessionDragLayer, type LibraryDrops } from "./session-dnd";
 import { useMeasuredHeight } from "./use-measured-height";
+import type { BlockUnderWay } from "./plan-standings";
 import { usePendingFocus } from "./use-pending-focus";
 import { WeekDays } from "./week-days";
 
@@ -90,6 +91,7 @@ type BlockWorkspaceProps = {
   onOpenLibrary: (target: LibraryTarget) => void;
   onOpenSession: (sessionId: string) => void;
   onRemove: () => void;
+  underWay?: BlockUnderWay;
 };
 
 export function BlockWorkspace({
@@ -108,6 +110,7 @@ export function BlockWorkspace({
   onOpenLibrary,
   onOpenSession,
   onRemove,
+  underWay,
 }: BlockWorkspaceProps) {
   const timeZone = useCalendarDayTimeZone();
   const { startWeek } = blockSpan(blocks, blockIndex);
@@ -172,6 +175,7 @@ export function BlockWorkspace({
         measureRef={header.measureRef}
         onChange={onChange}
         onRemove={onRemove}
+        underWay={underWay}
       />
       <WeekDays
         block={block}

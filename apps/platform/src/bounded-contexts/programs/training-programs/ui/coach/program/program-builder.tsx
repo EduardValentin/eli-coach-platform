@@ -1,4 +1,8 @@
-import { cn, useIsDesktopViewport } from "~/shared/design-system/lib";
+import {
+  cn,
+  useCalendarDayTimeZone,
+  useIsDesktopViewport,
+} from "~/shared/design-system/lib";
 import { DeadEndPanel } from "~/shared/design-system/layout";
 import { Sheet, SheetTrigger } from "~/shared/design-system/overlays";
 import { PortalBackLink } from "~/shared/design-system/portal";
@@ -23,9 +27,12 @@ import {
   type LibraryPickRefusal,
   type Block,
   type BlockType,
+  type CalendarDay,
   type LibraryExercise,
+  type PublishSchedule,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import type { ProgramDraftView } from "~/bounded-contexts/programs/training-programs/public/program-draft";
+import { calendarDayOf } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/calendar-days";
 import { ExerciseDetailProvider } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/exercise-detail";
 
 import { newBuilderId } from "./builder-editing";
@@ -43,6 +50,7 @@ import {
   type SessionOpening,
 } from "./editor-section-content";
 import {
+  OVERVIEW,
   sectionAnchorId,
   sectionFromHash,
   sectionHash,
@@ -56,6 +64,7 @@ import { PublishDialog } from "./publish-dialog";
 import { openSessionIdOf } from "./block-workspace";
 import { ProgramOutline } from "./program-outline";
 import type { SaveState } from "./use-autosaved-draft";
+import { hasEnded, type DatedPlan } from "./plan-standings";
 import {
   useBuilderState,
   type BuilderState,
@@ -87,7 +96,7 @@ export function builderPlaceTitle(view: ProgramDraftView, hash: string) {
 
   const { blocks } = view.content.plan;
 
-  return sectionTitle(sectionFromHash(hash, blocks), blocks);
+  return sectionTitle(sectionFromHash(hash, blocks) ?? OVERVIEW, blocks);
 }
 
 function rowsOf(block: Block) {
@@ -118,23 +127,43 @@ function useReturnFocusUnlessChangedElsewhere(
   );
 }
 
-function useDraftFindings({ draft, libraryExercises }: BuilderState) {
+// A later draft is judged on the published plan's calendar; a draft of
+// version 1 starts its plan on the publish day.
+function publishScheduleOf(
+  datedPlan: DatedPlan | null,
+  today: CalendarDay,
+): PublishSchedule {
+  return datedPlan?.dating ?? { dayOne: today, today, checkInWeekday: null };
+}
+
+function useDraftFindings({
+  draft,
+  libraryExercises,
+  standings,
+  datedPlan,
+  now,
+}: BuilderState) {
   const { blocks } = draft.content.plan;
+  const timeZone = useCalendarDayTimeZone();
   const exercisesById = useMemo(
     () => new Map(libraryExercises.map((exercise) => [exercise.id, exercise])),
     [libraryExercises],
   );
 
-  return useMemo(
-    () => ({
-      refusals: PublishRefusals.contentOf(blocks),
+  return useMemo(() => {
+    const schedule = publishScheduleOf(datedPlan, calendarDayOf(now, timeZone));
+
+    return {
+      refusals: [
+        ...(standings?.placeRefusals ?? []),
+        ...PublishRefusals.contentOf(blocks, schedule),
+      ],
       warnings: PublishWarnings.of(blocks, {
         level: draft.level,
         exercisesById,
       }),
-    }),
-    [blocks, draft.level, exercisesById],
-  );
+    };
+  }, [blocks, draft.level, exercisesById, standings, datedPlan, now, timeZone]);
 }
 
 function ProgramBuilder({ view }: { view: DraftView }) {
@@ -197,6 +226,8 @@ function ProgramBuilder({ view }: { view: DraftView }) {
       ? blocks.find((other) => other.id === selected.blockId)
       : undefined;
   const openSessionId = block && openSessionIdOf(block, openSessions[block.id]);
+  const editsBlock =
+    block !== undefined && !hasEnded(builder.standings, blocks.indexOf(block));
   const sessionOpening: SessionOpening = {
     openSessionId,
     onOpenSession: (sessionId) =>
@@ -287,6 +318,7 @@ function ProgramBuilder({ view }: { view: DraftView }) {
           ))}
           <SkipLink targetId={EDITOR_ID}>Skip to editor</SkipLink>
           <EditorTopBar
+            basedOn={view.publishedPlan}
             client={view.client}
             clientProfile={view.clientProfile}
             coachingEnded={view.coachingEnded}
@@ -295,7 +327,9 @@ function ProgramBuilder({ view }: { view: DraftView }) {
               menuTrigger: draftActionsButton,
             }}
             library={
-              block ? { open: panel.visible, onToggle: panel.toggle } : null
+              editsBlock
+                ? { open: panel.visible, onToggle: panel.toggle }
+                : null
             }
             onOverview={
               selected.kind === "plan"
@@ -305,12 +339,17 @@ function ProgramBuilder({ view }: { view: DraftView }) {
             placeHeading={placeHeading}
             placeTitle={placeTitle}
             publish={{
-              now: view.now,
+              now: builder.now,
               opensAt: view.publishOpensAt,
               onPublish: startPublishing,
               button: publishButton,
             }}
-            review={{ ...findings, blocks, onOpenFinding: openFinding }}
+            review={{
+              ...findings,
+              blocks,
+              onOpenFinding: openFinding,
+              onRestore: builder.restoreStartedBlocks,
+            }}
             railToggle={
               <SheetTrigger
                 aria-label="Program sections"
@@ -334,6 +373,7 @@ function ProgramBuilder({ view }: { view: DraftView }) {
                 setRailOpen(false);
               }}
               selected={selected}
+              standings={builder.standings}
             />
             <main
               aria-label="Program editor"
@@ -351,7 +391,7 @@ function ProgramBuilder({ view }: { view: DraftView }) {
                 />
               </div>
             </main>
-            {block && panel.visible && (
+            {block && editsBlock && panel.visible && (
               <LibraryPanel
                 libraryEquipment={builder.libraryEquipment}
                 libraryExercises={builder.libraryExercises}
@@ -378,6 +418,7 @@ function ProgramBuilder({ view }: { view: DraftView }) {
           <PublishDialog
             draft={{
               clientId: view.client.clientId,
+              firstName: view.client.firstName,
               gender: view.client.gender,
               versionNumber: view.versionNumber,
               blocks,
@@ -385,11 +426,14 @@ function ProgramBuilder({ view }: { view: DraftView }) {
             findings={findings}
             onOpenChange={setPublishing}
             onOpenFinding={openFinding}
+            onRefused={builder.replaceNow}
+            onRestore={builder.restoreStartedBlocks}
             open={publishing}
             returnFocusTo={publishReturnFocus}
             saving={saving}
           />
           <DiscardDraftDialog
+            basedOnVersion={view.publishedPlan?.versionNumber}
             clientId={view.client.clientId}
             onOpenChange={setDiscarding}
             open={discarding}

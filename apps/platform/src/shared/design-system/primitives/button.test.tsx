@@ -51,8 +51,8 @@ describe("button corner", () => {
 });
 
 describe("button icon glyph", () => {
-  it.each(["icon-xs", "icon-sm"] as const)(
-    "sizes an unsized glyph in the %s round button to 16px",
+  it.each(["xs", "sm", "md", "icon-xs", "icon-sm"] as const)(
+    "sizes an unsized glyph in the %s button to 16px",
     (size) => {
       // arrange
       // act
@@ -73,14 +73,19 @@ describe("button icon glyph", () => {
     expect(classes).not.toContain("[&_svg:not([class*='size-'])]:size-4");
   });
 
-  it("leaves the glyph of a text button to the caller", () => {
-    // arrange
-    // act
-    const classes = buttonVariants({ size: "md" }).split(" ");
+  it.each(["lg", "xl"] as const)(
+    "leaves the glyph of the %s text button to the caller",
+    (size) => {
+      // arrange
+      // act
+      const classes = buttonVariants({ size }).split(" ");
 
-    // assert
-    expect(classes.some((name) => name.startsWith("[&_svg:not("))).toBe(false);
-  });
+      // assert
+      expect(classes.some((name) => name.startsWith("[&_svg:not("))).toBe(
+        false,
+      );
+    },
+  );
 });
 
 describe("button ladder", () => {

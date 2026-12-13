@@ -36,11 +36,13 @@ import {
   type FindingTarget,
   type ListedFindings,
 } from "./draft-findings";
+import { AnnouncementRegion, useAnnouncement } from "./editor-announcer";
 import type { ClientGender, ListedRefusal } from "./publish-refusal-list";
 import type { DraftSaving } from "./use-autosaved-draft";
 
 type DraftToPublish = {
   clientId: string;
+  firstName: string;
   gender: ClientGender;
   versionNumber: number;
   blocks: readonly Block[];
@@ -53,6 +55,8 @@ type PublishDialogProps = {
   findings: ListedFindings;
   saving: DraftSaving;
   onOpenFinding: (target: FindingTarget) => void;
+  onRestore: () => void;
+  onRefused: (now: string) => void;
   returnFocusTo: RefObject<HTMLElement | null>;
 };
 
@@ -120,12 +124,13 @@ function NotSavedAlert({
 type PublishFormProps = ListedFindings &
   Pick<
     PublishDialogProps,
-    "onOpenChange" | "draft" | "saving" | "onOpenFinding"
+    "onOpenChange" | "draft" | "saving" | "onOpenFinding" | "onRestore"
   > & {
     attempt: Attempt;
     publishing: boolean;
     onPublish: () => void;
     keepEditing: RefObject<HTMLButtonElement | null>;
+    restoreMessage: string;
   };
 
 function publishLabel({
@@ -142,12 +147,14 @@ function PublishForm({
   draft,
   saving,
   onOpenFinding,
+  onRestore,
   attempt,
   refusals,
   warnings,
   publishing,
   onPublish,
   keepEditing,
+  restoreMessage,
 }: PublishFormProps) {
   const refusing = refusals.length > 0;
   const listing = refusing || warnings.length > 0;
@@ -170,6 +177,7 @@ function PublishForm({
 
   return (
     <form className="flex min-h-0 flex-1 flex-col" noValidate onSubmit={submit}>
+      <AnnouncementRegion message={restoreMessage} />
       {(listing || notSaved || attempt.kind === "failed") && (
         <SheetDialogBody>
           <div className="grid gap-6">
@@ -191,7 +199,9 @@ function PublishForm({
                 blocks={draft.blocks}
                 gender={draft.gender}
                 onOpen={openFinding}
+                placeRepair={{ firstName: draft.firstName, onRestore }}
                 refusals={refusals}
+                restoreLayout="content-from-sm"
                 warnings={warnings}
               />
             )}
@@ -238,11 +248,14 @@ export function PublishDialog({
   findings,
   saving,
   onOpenFinding,
+  onRestore,
+  onRefused,
   returnFocusTo,
 }: PublishDialogProps) {
   const navigate = useNavigate();
   const timeZone = useCalendarDayTimeZone();
   const keepEditing = useRef<HTMLButtonElement>(null);
+  const restoreAnnouncement = useAnnouncement();
   const [attempt, setAttempt] = useState<Attempt>(NO_ATTEMPT);
   const [shownOpen, setShownOpen] = useState(open);
   if (shownOpen !== open) {
@@ -265,6 +278,7 @@ export function PublishDialog({
       saving.markChangedElsewhere();
       return;
     }
+    onRefused(outcome.problems.now);
     setAttempt({
       kind: "refused",
       refusals: outcome.problems.refusals.map((refusal) =>
@@ -282,6 +296,13 @@ export function PublishDialog({
   function publish() {
     setAttempt(NO_ATTEMPT);
     save({ updatedAt: saving.storedUpdatedAt(), timeZone });
+  }
+
+  function restore() {
+    onRestore();
+    setAttempt(NO_ATTEMPT);
+    keepEditing.current?.focus();
+    restoreAnnouncement.announce("Started blocks restored");
   }
 
   const title = `Publish version ${draft.versionNumber}`;
@@ -307,8 +328,10 @@ export function PublishDialog({
           onOpenChange={onOpenChange}
           onOpenFinding={onOpenFinding}
           onPublish={publish}
+          onRestore={restore}
           publishing={publishing}
           refusals={refusals}
+          restoreMessage={restoreAnnouncement.message}
           saving={saving}
           warnings={findings.warnings}
         />

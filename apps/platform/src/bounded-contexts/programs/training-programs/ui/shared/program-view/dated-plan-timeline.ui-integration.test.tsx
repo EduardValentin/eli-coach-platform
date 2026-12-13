@@ -30,9 +30,9 @@ import {
 } from "~test-support/program-reader";
 
 const BLOCKS: ProgramPlanView["blocks"] = [
-  { id: "block-1", type: "foundation", weeks: 4, written: true },
-  { id: "block-2", type: "hypertrophy", weeks: 6, written: true },
-  { id: "block-3", type: "deload", weeks: 1, written: false },
+  { id: "block-1", type: "foundation", weeks: 4, written: true, filled: true },
+  { id: "block-2", type: "hypertrophy", weeks: 6, written: true, filled: true },
+  { id: "block-3", type: "deload", weeks: 1, written: false, filled: false },
 ];
 
 const DAY_ONE = CalendarDay.of(2026, 12, 4);
