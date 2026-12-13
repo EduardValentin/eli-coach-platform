@@ -4,7 +4,6 @@ import type { CheckInWeekdayPort } from "./check-in-weekday-port";
 import type { ClientIdentityPort } from "./client-identity-port";
 import type { CoachingEndedPort } from "./coaching-ended-port";
 import type { PaidCoachingPort } from "./paid-coaching-port";
-import type { PlaceRefusal } from "./plan-under-way";
 import type { Program, PublishedPlan } from "./program";
 import type { ProgramStorePort } from "./program-store-port";
 import type { ProgramWorkStartPort } from "./program-work-start-port";
@@ -20,7 +19,6 @@ type PublishProgramCommand = {
 
 export type ProgramPublishRefusal =
   | PublishRefusal
-  | PlaceRefusal
   | { code: "start-date-not-reached"; opensAt: Date }
   | { code: "coaching-ended" };
 

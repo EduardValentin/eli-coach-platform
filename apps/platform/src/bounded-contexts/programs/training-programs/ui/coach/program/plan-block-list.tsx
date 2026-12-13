@@ -40,6 +40,7 @@ import { DragPreview, InsertionLine } from "./dnd-parts";
 import { useEditorAnnouncer } from "./editor-announcer";
 import { usePlaceHeading } from "./place-heading";
 import type { BlockUnderWay, PlanStandings } from "./plan-standings";
+import { refusesLength } from "./publish-refusal-list";
 import { useWeeksField, WeeksField, WeeksFieldNotes } from "./weeks-field";
 
 export type BlocksUpdate = (blocks: Block[]) => Block[];
@@ -194,9 +195,11 @@ function BlockRow({
   const typeLabel = BLOCK_TYPE_LABELS[block.type];
   const filled = BlockFilling.filledSessionCount(block);
   const total = block.sessions.length;
+  const lengthRefused = refusesLength(underWay?.place.refusals ?? []);
   const weeks = useWeeksField({
     block,
     underWay,
+    refusedBy: lengthRefused ? problemId : undefined,
     onCommit: (value) =>
       onChange((current) =>
         replaceAt(current, index, { ...current[index], weeks: value }),
@@ -216,7 +219,8 @@ function BlockRow({
     ),
   );
   const typeProblemId =
-    typeChoice.problem?.id ?? (problems ? problemId : undefined);
+    typeChoice.problem?.id ??
+    (problems && !lengthRefused ? problemId : undefined);
   const removeButton = (
     <Button
       aria-label={`Remove block ${position}, ${typeLabel}`}

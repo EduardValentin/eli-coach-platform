@@ -2,16 +2,18 @@ import type { ProgramDraftView } from "~/bounded-contexts/programs/training-prog
 import type {
   BlockStanding,
   CalendarDay,
+  PlaceRefusal,
   PlanCalendar,
   PlanUnderWay,
   Weekday,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
-/** What the builder shows and allows for one block of a plan under way. */
+/** What the builder shows and allows for one block of a plan under way; `refusals` are the place refusals naming it. */
 export type BlockPlace = {
   standing: BlockStanding;
   weeksFloor: number | null;
   refusesDeload: boolean;
+  refusals: readonly PlaceRefusal[];
 };
 
 export type PlanDating = {
@@ -29,6 +31,7 @@ type StandingClient = Pick<
 export type PlanStandings = {
   places: readonly BlockPlace[];
   firstFreePlace: number;
+  placeRefusals: readonly PlaceRefusal[];
   dating: PlanDating;
   client: StandingClient;
 };

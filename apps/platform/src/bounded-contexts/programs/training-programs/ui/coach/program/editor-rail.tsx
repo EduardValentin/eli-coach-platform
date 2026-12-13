@@ -105,10 +105,18 @@ function detailsOf(
     : dates;
 }
 
-function blocksWithProblems(blocks: readonly Block[]): Set<string> {
-  return new Set(
-    PlanSequence.problemsOf(blocks).map((problem) => problem.blockId),
+function blocksWithProblems(
+  blocks: readonly Block[],
+  standings: PlanStandings | undefined,
+): Set<string> {
+  const placeRefused = (standings?.placeRefusals ?? []).flatMap((refusal) =>
+    "blockId" in refusal ? [refusal.blockId] : [],
   );
+
+  return new Set([
+    ...PlanSequence.problemsOf(blocks).map((problem) => problem.blockId),
+    ...placeRefused,
+  ]);
 }
 
 function DetailLine({ detail }: { detail: Detail }) {
@@ -220,7 +228,7 @@ export function EditorRail({
   onAddBlock,
 }: EditorRailProps) {
   const overviewCurrent = isSameSection(OVERVIEW, selected);
-  const flagged = blocksWithProblems(blocks);
+  const flagged = blocksWithProblems(blocks, standings);
 
   return (
     <div className="grid content-start gap-6 p-3" data-parity-root="EditorRail">

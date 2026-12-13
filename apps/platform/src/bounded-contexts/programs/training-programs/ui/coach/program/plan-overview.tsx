@@ -1,5 +1,7 @@
-import { Button } from "~/shared/design-system/primitives";
+import { Alert, AlertAction, Button } from "~/shared/design-system/primitives";
+import { RotateCcw } from "lucide-react";
 import type { ReactNode } from "react";
+import { flushSync } from "react-dom";
 
 import {
   BLOCK_TYPE_LABELS,
@@ -8,14 +10,17 @@ import {
   type Block,
   type ClientLevel,
   type LibraryExercise,
+  type PlaceRefusal,
   type ProgramContent,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
+import { subjectPronoun } from "~/bounded-contexts/scheduling/assessment-calls/ui/shared/visitor-profile-display";
 import { weeksText } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/plan-weeks";
 import { PlanBlockList, type BlocksUpdate } from "./plan-block-list";
 import { usePlaceHeading } from "./place-heading";
 import { PlanTimeline } from "./plan-timeline";
 import type { PlanStandings } from "./plan-standings";
+import { placeRefusalMessage } from "./publish-refusal-list";
 
 type PlanOverviewProps = {
   content: ProgramContent;
@@ -25,6 +30,7 @@ type PlanOverviewProps = {
   onOpenBlock: (blockId: string) => void;
   onAddBlock: () => void;
   onUseSuggestion: () => void;
+  onRestoreStartedBlocks: () => void;
   settings: ReactNode;
   standings?: PlanStandings;
 };
@@ -68,16 +74,65 @@ function SuggestionBanner({
   );
 }
 
-function problemsByBlock(blocks: readonly Block[]): Map<string, string[]> {
+function problemsByBlock(
+  blocks: readonly Block[],
+  placeRefusals: readonly PlaceRefusal[],
+): Map<string, string[]> {
   const byBlock = new Map<string, string[]>();
+  const add = (blockId: string, message: string | null) => {
+    if (message === null) return;
+    byBlock.set(blockId, [...(byBlock.get(blockId) ?? []), message]);
+  };
   for (const problem of PlanSequence.problemsOf(blocks)) {
-    byBlock.set(problem.blockId, [
-      ...(byBlock.get(problem.blockId) ?? []),
-      PlanSequence.messageOf(problem),
-    ]);
+    add(problem.blockId, PlanSequence.messageOf(problem));
+  }
+  for (const refusal of placeRefusals) {
+    if ("blockId" in refusal) {
+      add(refusal.blockId, placeRefusalMessage(refusal, blocks));
+    }
   }
 
   return byBlock;
+}
+
+// A missing block has no row to carry its refusal, so the alert names it in
+// a line of its own.
+function PlaceAlert({
+  standings,
+  onRestore,
+}: {
+  standings: PlanStandings;
+  onRestore: () => void;
+}) {
+  const placeHeading = usePlaceHeading();
+  const { firstName, gender } = standings.client;
+  const pronoun = subjectPronoun(gender);
+
+  function restore() {
+    flushSync(onRestore);
+    placeHeading.current?.focus();
+  }
+
+  return (
+    <Alert
+      action={
+        <AlertAction onClick={restore}>
+          <RotateCcw aria-hidden="true" />
+          Restore started blocks
+        </AlertAction>
+      }
+      data-parity="place-alert"
+    >
+      <p>{`This draft would move ${firstName} from where ${pronoun.lower} ${pronoun.isVerb} in the plan.`}</p>
+      {standings.placeRefusals.map((refusal) =>
+        refusal.code === "started-block-missing" ? (
+          <p className="font-normal" key={refusal.originId}>
+            {`${BLOCK_TYPE_LABELS[refusal.type]}, block ${refusal.place}, has started and is missing.`}
+          </p>
+        ) : null,
+      )}
+    </Alert>
+  );
 }
 
 export function PlanOverview({
@@ -88,10 +143,12 @@ export function PlanOverview({
   onOpenBlock,
   onAddBlock,
   onUseSuggestion,
+  onRestoreStartedBlocks,
   settings,
   standings,
 }: PlanOverviewProps) {
   const { blocks } = content.plan;
+  const placeRefusals = standings?.placeRefusals ?? [];
 
   return (
     <section className="grid grid-cols-1 gap-6" data-parity-root="PlanOverview">
@@ -111,6 +168,12 @@ export function PlanOverview({
             onOpenBlock={(blockIndex) => onOpenBlock(blocks[blockIndex].id)}
             standings={standings}
           />
+          {standings && placeRefusals.length > 0 && (
+            <PlaceAlert
+              onRestore={onRestoreStartedBlocks}
+              standings={standings}
+            />
+          )}
           <PlanBlockList
             blocks={blocks}
             level={level}
@@ -118,7 +181,7 @@ export function PlanOverview({
             onAddBlock={onAddBlock}
             onChange={onChange}
             onOpenBlock={onOpenBlock}
-            problems={problemsByBlock(blocks)}
+            problems={problemsByBlock(blocks, placeRefusals)}
             standings={standings}
           />
         </>

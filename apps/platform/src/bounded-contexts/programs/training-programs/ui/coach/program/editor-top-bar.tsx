@@ -65,6 +65,7 @@ type PublishAction = {
 type DraftReviewFindings = ListedFindings & {
   blocks: readonly Block[];
   onOpenFinding: (target: FindingTarget) => void;
+  onRestore: () => void;
 };
 
 type DiscardAction = {
@@ -384,6 +385,7 @@ export function EditorTopBar({
             coachingEnded={coachingEnded}
             gender={client.gender}
             onOpenFinding={review.onOpenFinding}
+            place={{ firstName: client.firstName, onRestore: review.onRestore }}
             refusals={listedRefusals}
             warnings={review.warnings}
           />

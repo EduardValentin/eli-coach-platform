@@ -8,9 +8,11 @@ import { objectPronoun } from "~/bounded-contexts/scheduling/assessment-calls/ui
 import { weeksText } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/plan-weeks";
 import type { BlockUnderWay } from "./plan-standings";
 
+/** `refusedBy` names the element stating why the block's current length is refused, while one does. */
 type WeeksFieldInput = {
   block: Block;
   underWay?: BlockUnderWay;
+  refusedBy?: string;
   onCommit: (weeks: number) => void;
 };
 
@@ -64,7 +66,12 @@ function weeksHint(
 }
 
 /** `underWay` is absent for a draft of version 1, whose blocks have no standing. */
-export function useWeeksField({ block, underWay, onCommit }: WeeksFieldInput) {
+export function useWeeksField({
+  block,
+  underWay,
+  refusedBy,
+  onCommit,
+}: WeeksFieldInput) {
   const [text, setText] = useState(String(block.weeks));
   const [problem, setProblem] = useState<string | null>(null);
   const [shownWeeks, setShownWeeks] = useState(block.weeks);
@@ -104,9 +111,10 @@ export function useWeeksField({ block, underWay, onCommit }: WeeksFieldInput) {
       min: 1,
       value: text,
       disabled: block.type === "deload" || isEnded(underWay),
-      "aria-invalid": problem ? true : undefined,
+      "aria-invalid": problem || refusedBy ? true : undefined,
       "aria-describedby": describedByOf(
         problem ? problemId : undefined,
+        refusedBy,
         hint ? hintId : undefined,
       ),
       onChange: change,

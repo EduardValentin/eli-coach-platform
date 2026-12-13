@@ -1,3 +1,7 @@
+import { cn } from "~/shared/design-system/lib";
+import { Button } from "~/shared/design-system/primitives";
+import { RotateCcw } from "lucide-react";
+
 import {
   PublishWarnings,
   weekdayAbbreviation,
@@ -7,12 +11,18 @@ import {
 
 import { FindingRow, FindingSection } from "./finding-list";
 import {
+  isPlaceRefusal,
   PublishRefusalList,
   type ClientGender,
   type ListedRefusal,
 } from "./publish-refusal-list";
 
 export type FindingTarget = { blockId: string; sessionId?: string };
+
+/** Who the keep-her-place refusals are about, and the one action that puts back what she has trained. */
+export type PlaceRepair = { firstName: string; onRestore: () => void };
+
+type RestoreLayout = "full-width" | "content-from-sm";
 
 export type ListedFindings = {
   refusals: readonly ListedRefusal[];
@@ -23,6 +33,8 @@ type DraftFindingsProps = ListedFindings & {
   refusalsHeading?: string;
   blocks: readonly Block[];
   gender: ClientGender;
+  place: PlaceRepair;
+  restoreLayout: RestoreLayout;
   onOpen: (target: FindingTarget) => void;
 };
 
@@ -113,23 +125,66 @@ function WorthALook({
   );
 }
 
+function RestoreAction({
+  place,
+  layout,
+}: {
+  place: PlaceRepair;
+  layout: RestoreLayout;
+}) {
+  return (
+    <div className="mt-3 grid gap-1.5">
+      <Button
+        className={cn("w-full", { "sm:w-fit": layout === "content-from-sm" })}
+        data-parity="restore-started-blocks"
+        onClick={place.onRestore}
+        size="sm"
+        type="button"
+        variant="outline"
+      >
+        <RotateCcw aria-hidden="true" />
+        Restore started blocks
+      </Button>
+      <p className="text-xs text-text-secondary">{`Puts back what ${place.firstName} has already trained. Your other changes stay.`}</p>
+    </div>
+  );
+}
+
+/** Where the draft would move her, with the one way back; then what stands between the draft and publishing, then what is worth a look. */
 export function DraftFindings({
   refusals,
   warnings,
   refusalsHeading,
   blocks,
   gender,
+  place,
+  restoreLayout,
   onOpen,
 }: DraftFindingsProps) {
+  const placeRefusals = refusals.filter(isPlaceRefusal);
+  const otherRefusals = refusals.filter((refusal) => !isPlaceRefusal(refusal));
+  const openBlock = (blockId: string) => onOpen({ blockId });
+
   return (
     <div className="grid gap-6">
-      {refusals.length > 0 && (
+      {placeRefusals.length > 0 && (
+        <PublishRefusalList
+          blocks={blocks}
+          footer={<RestoreAction layout={restoreLayout} place={place} />}
+          gender={gender}
+          heading={`${place.firstName}’s place in the plan`}
+          hook="place-refusal"
+          onOpenBlock={openBlock}
+          refusals={placeRefusals}
+        />
+      )}
+      {otherRefusals.length > 0 && (
         <PublishRefusalList
           blocks={blocks}
           gender={gender}
           heading={refusalsHeading}
-          onOpenBlock={(blockId) => onOpen({ blockId })}
-          refusals={refusals}
+          onOpenBlock={openBlock}
+          refusals={otherRefusals}
         />
       )}
       {warnings.length > 0 && (

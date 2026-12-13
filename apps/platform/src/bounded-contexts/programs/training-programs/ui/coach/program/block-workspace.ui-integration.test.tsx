@@ -433,6 +433,7 @@ describe("the header of a block under way", () => {
       standing: { status: "current", weeksRun: 2 },
       weeksFloor: 2,
       refusesDeload: true,
+      refusals: [],
     },
     client: CLIENT,
   };
@@ -459,6 +460,7 @@ describe("the header of a block under way", () => {
           },
           weeksFloor: null,
           refusesDeload: false,
+          refusals: [],
         },
         client: CLIENT,
       },

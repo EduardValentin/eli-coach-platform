@@ -142,6 +142,8 @@ let showSaving: (saving: DraftSaving) => void = () => {};
 
 function renderDialog({ refusals = [], warnings = [], saving }: DialogSetup) {
   const onOpenFinding = vi.fn<(target: FindingTarget) => void>();
+  const onRestore = vi.fn<() => void>();
+  const onRefused = vi.fn<(now: string) => void>();
 
   function OpenDialog() {
     const [open, setOpen] = useState(true);
@@ -152,6 +154,7 @@ function renderDialog({ refusals = [], warnings = [], saving }: DialogSetup) {
       <PublishDialog
         draft={{
           clientId: CLIENT_ID,
+          firstName: "Jane",
           gender: "female",
           versionNumber: 1,
           blocks: BLOCKS,
@@ -159,6 +162,8 @@ function renderDialog({ refusals = [], warnings = [], saving }: DialogSetup) {
         findings={{ refusals, warnings }}
         onOpenChange={setOpen}
         onOpenFinding={onOpenFinding}
+        onRefused={onRefused}
+        onRestore={onRestore}
         open={open}
         returnFocusTo={createRef()}
         saving={shownSaving}
@@ -187,7 +192,7 @@ function renderDialog({ refusals = [], warnings = [], saving }: DialogSetup) {
     </>,
   );
 
-  return { user: userEvent.setup(), onOpenFinding };
+  return { user: userEvent.setup(), onOpenFinding, onRestore, onRefused };
 }
 
 function dialog(): HTMLElement {
@@ -579,5 +584,92 @@ describe("the publish dialog with things worth a look", () => {
       /^Foundation block 1 has an empty cardio day/,
     );
     expect(publishButton("Publish")).toBeDisabled();
+  });
+});
+
+describe("the publish dialog for a draft that would move her", () => {
+  const PLACE = "Jane’s place in the plan";
+  const LENGTHENED: PublishRefusal = {
+    code: "ended-block-length-changed",
+    blockId: FOUNDATION.id,
+    weeks: 4,
+  };
+
+  it("lists her place first with the action under it, holding Publish", () => {
+    // arrange, act
+    renderDialog({
+      refusals: [NO_BLOCKS, LENGTHENED],
+      saving: savingIn("saved"),
+    });
+
+    // assert
+    const place = within(dialog()).getByRole("list", { name: PLACE });
+    expect(
+      within(dialog()).getAllByRole("heading", { level: 3 })[0],
+    ).toHaveTextContent(PLACE);
+    expect(within(place).getByRole("listitem")).toHaveTextContent(
+      "Foundation ended at 4 weeks. Its length cannot change.",
+    );
+    expect(precedes(place, refusalList())).toBe(true);
+    expect(
+      within(dialog()).getByText(
+        "Puts back what Jane has already trained. Your other changes stay.",
+      ),
+    ).toBeInTheDocument();
+    expect(publishButton("Publish")).toBeDisabled();
+  });
+
+  it("restores the started blocks and gives focus to Keep editing", async () => {
+    // arrange
+    const { user, onRestore } = renderDialog({
+      refusals: [LENGTHENED],
+      saving: savingIn("saved"),
+    });
+
+    // act
+    await user.click(
+      within(dialog()).getByRole("button", { name: "Restore started blocks" }),
+    );
+
+    // assert
+    expect(onRestore).toHaveBeenCalledTimes(1);
+    expect(
+      within(dialog()).getByRole("button", { name: "Keep editing" }),
+    ).toHaveFocus();
+  });
+
+  it("hands the builder the day the server refused on", async () => {
+    // arrange
+    answerPublish(() =>
+      HttpResponse.json(
+        {
+          error: "refused",
+          refusals: [
+            {
+              code: "started-block-missing",
+              originId: HYPERTROPHY.originId,
+              place: 2,
+              type: "hypertrophy",
+            },
+          ],
+          now: "2027-01-04T12:00:00.000Z",
+        },
+        { status: 409 },
+      ),
+    );
+    const { user, onRefused } = renderDialog({ saving: savingIn("saved") });
+
+    // act
+    await user.click(publishButton("Publish"));
+
+    // assert
+    const place = await within(dialog()).findByRole("list", { name: PLACE });
+    expect(onRefused).toHaveBeenCalledWith("2027-01-04T12:00:00.000Z");
+    expect(within(place).getByRole("listitem")).toHaveTextContent(
+      "Hypertrophy has started and is missing from this draft",
+    );
+    expect(
+      within(dialog()).getByRole("button", { name: "Restore started blocks" }),
+    ).toBeInTheDocument();
   });
 });

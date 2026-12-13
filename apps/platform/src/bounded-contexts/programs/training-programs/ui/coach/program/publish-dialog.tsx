@@ -41,6 +41,7 @@ import type { DraftSaving } from "./use-autosaved-draft";
 
 type DraftToPublish = {
   clientId: string;
+  firstName: string;
   gender: ClientGender;
   versionNumber: number;
   blocks: readonly Block[];
@@ -53,6 +54,8 @@ type PublishDialogProps = {
   findings: ListedFindings;
   saving: DraftSaving;
   onOpenFinding: (target: FindingTarget) => void;
+  onRestore: () => void;
+  onRefused: (now: string) => void;
   returnFocusTo: RefObject<HTMLElement | null>;
 };
 
@@ -69,27 +72,13 @@ const NOT_PUBLISHED_MESSAGE =
 const NOT_SAVED_MESSAGE =
   "A connection or server problem is stopping your latest changes from saving, so this version can’t be published yet. Saving keeps trying.";
 
-function listedRefusalsOf(
+function listedRefusalOf(
   refusal: ProgramPublicationRefusal,
   timeZone: string,
-): ListedRefusal[] {
-  switch (refusal.code) {
-    case "start-date-not-reached":
-      return [
-        {
-          code: refusal.code,
-          opensOn: calendarDayOf(refusal.opensAt, timeZone),
-        },
-      ];
-    // Not listed until the dialog can name a draft that would move her.
-    case "started-block-missing":
-    case "started-block-out-of-place":
-    case "ended-block-length-changed":
-    case "block-shorter-than-weeks-run":
-      return [];
-    default:
-      return [refusal];
-  }
+): ListedRefusal {
+  return refusal.code === "start-date-not-reached"
+    ? { code: refusal.code, opensOn: calendarDayOf(refusal.opensAt, timeZone) }
+    : refusal;
 }
 
 // Once her changes are saved this alert goes; focus inside it would be lost
@@ -134,7 +123,7 @@ function NotSavedAlert({
 type PublishFormProps = ListedFindings &
   Pick<
     PublishDialogProps,
-    "onOpenChange" | "draft" | "saving" | "onOpenFinding"
+    "onOpenChange" | "draft" | "saving" | "onOpenFinding" | "onRestore"
   > & {
     attempt: Attempt;
     publishing: boolean;
@@ -156,6 +145,7 @@ function PublishForm({
   draft,
   saving,
   onOpenFinding,
+  onRestore,
   attempt,
   refusals,
   warnings,
@@ -205,7 +195,9 @@ function PublishForm({
                 blocks={draft.blocks}
                 gender={draft.gender}
                 onOpen={openFinding}
+                place={{ firstName: draft.firstName, onRestore }}
                 refusals={refusals}
+                restoreLayout="content-from-sm"
                 warnings={warnings}
               />
             )}
@@ -252,6 +244,8 @@ export function PublishDialog({
   findings,
   saving,
   onOpenFinding,
+  onRestore,
+  onRefused,
   returnFocusTo,
 }: PublishDialogProps) {
   const navigate = useNavigate();
@@ -279,10 +273,11 @@ export function PublishDialog({
       saving.markChangedElsewhere();
       return;
     }
+    onRefused(outcome.problems.now);
     setAttempt({
       kind: "refused",
-      refusals: outcome.problems.refusals.flatMap((refusal) =>
-        listedRefusalsOf(refusal, timeZone),
+      refusals: outcome.problems.refusals.map((refusal) =>
+        listedRefusalOf(refusal, timeZone),
       ),
     });
   };
@@ -296,6 +291,12 @@ export function PublishDialog({
   function publish() {
     setAttempt(NO_ATTEMPT);
     save({ updatedAt: saving.storedUpdatedAt(), timeZone });
+  }
+
+  function restore() {
+    onRestore();
+    setAttempt(NO_ATTEMPT);
+    keepEditing.current?.focus();
   }
 
   const title = `Publish version ${draft.versionNumber}`;
@@ -321,6 +322,7 @@ export function PublishDialog({
           onOpenChange={onOpenChange}
           onOpenFinding={onOpenFinding}
           onPublish={publish}
+          onRestore={restore}
           publishing={publishing}
           refusals={refusals}
           saving={saving}

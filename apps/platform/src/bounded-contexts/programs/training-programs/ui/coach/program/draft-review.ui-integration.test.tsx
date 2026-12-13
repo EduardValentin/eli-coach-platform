@@ -676,3 +676,61 @@ describe("the Review the draft list", () => {
     expect(theCount).toHaveFocus();
   });
 });
+
+describe("the review of a later draft", () => {
+  const PUBLISHED_AT = "2026-12-04T12:00:00.000Z";
+  const HYPERTROPHY_UNFILLED =
+    "Hypertrophy block 2 has sessions without exercises before the next check-in form";
+
+  function withHypertrophyUnfilled(content: ProgramContent): ProgramContent {
+    return withBlock(content, 1, (block) => ({
+      ...block,
+      sessions: block.sessions.map((session) => ({ ...session, rows: [] })),
+    }));
+  }
+
+  // Version 2 started from the filled beginner plan published at noon UTC
+  // on Friday 4 December 2026, her check-in day Monday.
+  function laterDraft(now: string): DraftView {
+    return draftView({
+      versionNumber: 2,
+      now,
+      content: withHypertrophyUnfilled(quietPlan()),
+      publishedPlan: {
+        versionNumber: 1,
+        publishedAt: PUBLISHED_AT,
+        dayOne: PUBLISHED_AT,
+        checkInWeekday: "mon",
+        blocks: quietPlan().plan.blocks,
+      },
+    });
+  }
+
+  it("refuses the next block while it is unfilled within 14 days of its start, and opens it", async () => {
+    // arrange
+    const user = await renderBuilder(laterDraft("2026-12-18T12:00:00.000Z"));
+    await openReview(user, "1 problem to fix before publishing");
+    const entry = within(review()).getByRole("button", {
+      name: HYPERTROPHY_UNFILLED,
+    });
+
+    // act
+    await user.click(entry);
+
+    // assert
+    expect(
+      await screen.findByRole("heading", {
+        level: 1,
+        name: "Block 2 · Hypertrophy",
+      }),
+    ).toHaveFocus();
+  });
+
+  it("does not refuse the next block a day earlier, 15 days before it starts", async () => {
+    // arrange, act
+    await renderBuilder(laterDraft("2026-12-17T12:00:00.000Z"));
+
+    // assert
+    expect(countNames()).toEqual([]);
+  });
+});

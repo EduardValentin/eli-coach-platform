@@ -54,6 +54,7 @@ import {
 } from "./destructive-confirm";
 import { usePlaceHeading } from "./place-heading";
 import type { BlockUnderWay } from "./plan-standings";
+import { placeRefusalMessages, refusesLength } from "./publish-refusal-list";
 import { useWeeksField } from "./weeks-field";
 
 export type BlockHeaderProps = {
@@ -340,9 +341,12 @@ export function BlockHeader({
   const endedReasonId = useId();
   const standing = underWay?.place.standing;
   const ended = standing?.status === "ended" ? standing : null;
+  const placeRefusals = underWay?.place.refusals ?? [];
+  const lengthRefused = refusesLength(placeRefusals);
   const weeks = useWeeksField({
     block,
     underWay,
+    refusedBy: lengthRefused ? refusalsId : undefined,
     onCommit: (value) => onChange({ ...block, weeks: value }),
   });
   const typeChoice = useBlockTypeChoice(underWay?.place, (type) =>
@@ -354,7 +358,10 @@ export function BlockHeader({
       }),
     ),
   );
-  const problems = typeChoice.problem ? [typeChoice.problem.text] : [];
+  const problems = [
+    ...(typeChoice.problem ? [typeChoice.problem.text] : []),
+    ...placeRefusalMessages(placeRefusals, blocks),
+  ];
   const status = statusLine(block, underWay);
   const settings = useCollapsingSettings();
 
@@ -445,7 +452,8 @@ export function BlockHeader({
               settings.collapsible ? { ...toggleControl, expanded: true } : null
             }
             type={{
-              problemId: problems.length > 0 ? refusalsId : undefined,
+              problemId:
+                problems.length > 0 && !lengthRefused ? refusalsId : undefined,
               onChange: typeChoice.choose,
             }}
           />

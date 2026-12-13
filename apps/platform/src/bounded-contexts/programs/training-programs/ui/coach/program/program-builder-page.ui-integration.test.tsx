@@ -2004,6 +2004,470 @@ describe("a later draft of a plan under way", () => {
   });
 });
 
+describe("a draft that would move her", () => {
+  const TWENTY_SECOND_JANUARY = "2027-01-22T12:00:00.000Z";
+  const PLACE = "Jane’s place in the plan";
+  const RESTORE = "Restore started blocks";
+
+  type Blocks = readonly Block[];
+  type OffPlaceCase = {
+    name: string;
+    now: string;
+    blocks: (published: Blocks) => Block[];
+    restored: (published: Blocks, draft: Blocks) => Block[];
+  };
+
+  const MISSING: OffPlaceCase = {
+    name: "Hypertrophy removed",
+    now: FOURTH_JANUARY,
+    blocks: ([foundation, , deload]) => [foundation, deload],
+    restored: ([foundation, hypertrophy, deload]) => [
+      foundation,
+      hypertrophy,
+      deload,
+    ],
+  };
+  const MOVED: OffPlaceCase = {
+    name: "Hypertrophy moved after the Deload",
+    now: FOURTH_JANUARY,
+    blocks: ([foundation, hypertrophy, deload]) => [
+      foundation,
+      { ...deload },
+      { ...hypertrophy, split: { ...hypertrophy.split, name: "Her own" } },
+    ],
+    restored: (_, [foundation, deload, hypertrophy]) => [
+      foundation,
+      hypertrophy,
+      deload,
+    ],
+  };
+  const LENGTHENED: OffPlaceCase = {
+    name: "Foundation lengthened to 6 weeks",
+    now: FOURTH_JANUARY,
+    blocks: ([foundation, hypertrophy, deload]) => [
+      { ...foundation, weeks: 6 },
+      hypertrophy,
+      deload,
+    ],
+    restored: (published) => [...published],
+  };
+  const SHORTENED: OffPlaceCase = {
+    name: "Hypertrophy shortened to 2 weeks",
+    now: TWENTY_SECOND_JANUARY,
+    blocks: ([foundation, hypertrophy, deload]) => [
+      foundation,
+      { ...hypertrophy, weeks: 2 },
+      deload,
+    ],
+    restored: (published) => [...published],
+  };
+
+  // Version 1 is the filled beginner plan, so a restored draft refuses
+  // nothing else.
+  function publishedBlocks(): Block[] {
+    return filledPlan().plan.blocks;
+  }
+
+  function offPlaceDraft(now: string, blocks: Block[]): ProgramDraftView {
+    const draft = laterDraft(now, {
+      content: { ...filledPlan(), plan: { blocks } },
+    });
+
+    return draft.state === "draft" && draft.publishedPlan
+      ? {
+          ...draft,
+          publishedPlan: { ...draft.publishedPlan, blocks: publishedBlocks() },
+        }
+      : draft;
+  }
+
+  function openCase(offPlace: OffPlaceCase): ProgramDraftView {
+    return offPlaceDraft(offPlace.now, offPlace.blocks(publishedBlocks()));
+  }
+
+  async function openOverview(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(
+      within(sectionList()).getByRole("button", { name: /^Overview/ }),
+    );
+    await screen.findByRole("heading", { level: 1, name: "Overview" });
+  }
+
+  function editor(): HTMLElement {
+    return screen.getByRole("main", { name: "Program editor" });
+  }
+
+  function placeAlert(): HTMLElement | null {
+    return within(editor()).queryByRole("alert");
+  }
+
+  function blockRows(): HTMLElement[] {
+    return within(
+      within(editor()).getByRole("list", { name: "Blocks" }),
+    ).getAllByRole("listitem");
+  }
+
+  function problemCount(): HTMLElement {
+    return within(screen.getByRole("banner", { hidden: true })).getByRole(
+      "button",
+      { name: / to fix before publishing$/, hidden: true },
+    );
+  }
+
+  function dialog(): HTMLElement {
+    return screen.getByRole("dialog", { name: "Publish version 2" });
+  }
+
+  async function expectAnnounced(text: string) {
+    await waitFor(() =>
+      expect(
+        screen
+          .getAllByRole("status", { hidden: true })
+          .some((region) => region.textContent === text),
+      ).toBe(true),
+    );
+  }
+
+  async function settleSaves() {
+    await advance(SAVE_DELAY_MS);
+    await waitFor(() => expect(saveRequests).toHaveLength(1));
+  }
+
+  beforeEach(() => {
+    answerSaves(savedAt(FIRST_SAVE_AT));
+  });
+
+  it.each([
+    {
+      offPlace: MISSING,
+      shown: () =>
+        expect(placeAlert()).toHaveTextContent(
+          "This draft would move Jane from where she is in the plan.Hypertrophy, block 2, has started and is missing.",
+        ),
+    },
+    {
+      offPlace: MOVED,
+      shown: () =>
+        expect(
+          within(blockRows()[2]).getByText(
+            "Hypertrophy has started, so it stays block 2",
+          ),
+        ).toBeInTheDocument(),
+    },
+    {
+      offPlace: LENGTHENED,
+      shown: () =>
+        expect(
+          within(blockRows()[0]).getByText(
+            "Foundation ended at 4 weeks. Its length cannot change.",
+          ),
+        ).toBeInTheDocument(),
+    },
+    {
+      offPlace: SHORTENED,
+      shown: () =>
+        expect(
+          within(blockRows()[1]).getByText(
+            "Hypertrophy has already run 4 weeks",
+          ),
+        ).toBeInTheDocument(),
+    },
+  ])(
+    "names the block on the overview and counts it, $offPlace.name",
+    async ({ offPlace, shown }) => {
+      // arrange
+      storedView = openCase(offPlace);
+      const user = await renderBuilder();
+
+      // act
+      await openOverview(user);
+
+      // assert
+      shown();
+      expect(placeAlert()).toHaveTextContent(
+        "This draft would move Jane from where she is in the plan.",
+      );
+      expect(
+        within(placeAlert() as HTMLElement).getByRole("button", {
+          name: RESTORE,
+        }),
+      ).toBeInTheDocument();
+      expect(problemCount()).toHaveAccessibleName(
+        "1 problem to fix before publishing",
+      );
+    },
+  );
+
+  it("marks a block the refusals name in the rail", async () => {
+    // arrange
+    storedView = openCase(LENGTHENED);
+
+    // act
+    await renderBuilder();
+
+    // assert
+    expect(railEntry(/^1\s?Foundation\s*has a problem/)).toBeInTheDocument();
+  });
+
+  it("uses his own pronoun for a man", async () => {
+    // arrange
+    const draft = openCase(MISSING);
+    storedView =
+      draft.state === "draft"
+        ? { ...draft, client: { ...draft.client, gender: "male" } }
+        : draft;
+    const user = await renderBuilder();
+
+    // act
+    await openOverview(user);
+
+    // assert
+    expect(placeAlert()).toHaveTextContent(
+      "This draft would move Jane from where he is in the plan.",
+    );
+  });
+
+  it.each([MISSING, MOVED, LENGTHENED, SHORTENED])(
+    "restores what has started from the overview and saves it, $name",
+    async (offPlace) => {
+      // arrange
+      storedView = openCase(offPlace);
+      const user = await renderBuilder();
+      await openOverview(user);
+      const draftBlocks = offPlace.blocks(publishedBlocks());
+
+      // act
+      await user.click(
+        within(placeAlert() as HTMLElement).getByRole("button", {
+          name: RESTORE,
+        }),
+      );
+
+      // assert
+      expect(placeAlert()).not.toBeInTheDocument();
+      expect(
+        screen.getByRole("heading", { level: 1, name: "Overview" }),
+      ).toHaveFocus();
+      await expectAnnounced("Started blocks restored");
+      await settleSaves();
+      expect(savedBlocks(saveRequests[0])).toEqual(
+        offPlace.restored(publishedBlocks(), draftBlocks),
+      );
+      expect(
+        screen.queryByRole("button", { name: / to fix before publishing$/ }),
+      ).not.toBeInTheDocument();
+    },
+  );
+
+  it("opens the review with her place first and restores from there", async () => {
+    // arrange
+    storedView = openCase(LENGTHENED);
+    const user = await renderBuilder();
+    await openOverview(user);
+    await user.click(problemCount());
+    const review = await screen.findByRole("dialog", {
+      name: "Review the draft",
+    });
+    expect(
+      within(review).getAllByRole("heading", { level: 3 })[0],
+    ).toHaveTextContent(PLACE);
+    expect(
+      within(review).getByRole("button", {
+        name: "Foundation ended at 4 weeks. Its length cannot change.",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      within(review).getByText(
+        "Puts back what Jane has already trained. Your other changes stay.",
+      ),
+    ).toBeInTheDocument();
+
+    // act
+    await user.click(within(review).getByRole("button", { name: RESTORE }));
+
+    // assert
+    expect(
+      within(review).queryByRole("list", { name: PLACE }),
+    ).not.toBeInTheDocument();
+    expect(
+      within(review).getByRole("heading", {
+        level: 2,
+        name: "Review the draft",
+      }),
+    ).toHaveFocus();
+    await expectAnnounced("Started blocks restored");
+    await settleSaves();
+    expect(savedBlocks(saveRequests[0])).toEqual(publishedBlocks());
+  });
+
+  it("lists a missing block in the review as text, not a control", async () => {
+    // arrange
+    storedView = openCase(MISSING);
+    const user = await renderBuilder();
+    await openOverview(user);
+
+    // act
+    await user.click(problemCount());
+
+    // assert
+    const place = within(
+      await screen.findByRole("dialog", { name: "Review the draft" }),
+    ).getByRole("list", { name: PLACE });
+    expect(
+      within(place)
+        .getByText("Hypertrophy has started and is missing from this draft")
+        .closest("button"),
+    ).toBeNull();
+  });
+
+  it("opens the publish dialog with her place first, Publish unavailable, and restores from there", async () => {
+    // arrange
+    storedView = openCase(MOVED);
+    const user = await renderBuilder();
+    await openOverview(user);
+    await user.click(topBarPublish());
+    expect(
+      within(dialog()).getAllByRole("heading", { level: 3 })[0],
+    ).toHaveTextContent(PLACE);
+    expect(
+      within(dialog()).getByRole("button", { name: "Publish" }),
+    ).toBeDisabled();
+
+    // act
+    await user.click(within(dialog()).getByRole("button", { name: RESTORE }));
+
+    // assert
+    expect(
+      within(dialog()).queryByRole("list", { name: PLACE }),
+    ).not.toBeInTheDocument();
+    expect(
+      within(dialog()).getByRole("button", { name: "Keep editing" }),
+    ).toHaveFocus();
+    await expectAnnounced("Started blocks restored");
+    await settleSaves();
+    await waitFor(() =>
+      expect(
+        within(dialog()).getByRole("button", {
+          name: /^Publish( anyway)?$/,
+        }),
+      ).toBeEnabled(),
+    );
+  });
+
+  it("reads a block held shorter than the weeks run as the week she is in, and accepts its length once raised to them", async () => {
+    // arrange
+    storedView = openCase(SHORTENED);
+    const user = await renderBuilder();
+    await openOverview(user);
+    const weeks = within(blockRows()[1]).getByRole("spinbutton", {
+      name: "Weeks of block 2",
+    });
+    expect(railEntry(/^2\s?Hypertrophy/)).toHaveTextContent("week 4");
+    expect(railEntry(/^2\s?Hypertrophy/)).not.toHaveTextContent(/week 4 of/);
+    expect(overviewOpener(2, "Hypertrophy")).toHaveTextContent("· week 4");
+    expect(overviewOpener(2, "Hypertrophy")).not.toHaveTextContent(/week 4 of/);
+    expect(weeks).toHaveAttribute("aria-invalid", "true");
+    expect(weeks).toHaveAccessibleDescription(
+      "Hypertrophy has already run 4 weeks",
+    );
+
+    // act
+    await user.clear(weeks);
+    await user.type(weeks, "3");
+    const refusedThree = screen.getByText("This block has already run 4 weeks");
+    await user.clear(weeks);
+    await user.type(weeks, "4");
+
+    // assert
+    expect(refusedThree).not.toBeInTheDocument();
+    expect(weeks).toHaveValue(4);
+    expect(weeks).not.toHaveAttribute("aria-invalid");
+    expect(
+      screen.queryByText("Hypertrophy has already run 4 weeks"),
+    ).not.toBeInTheDocument();
+    await settleSaves();
+    expect(savedBlocks(saveRequests[0])[1].weeks).toBe(4);
+  });
+
+  it.each([MISSING, MOVED, LENGTHENED, SHORTENED])(
+    "opens without changing the draft, $name",
+    async (offPlace) => {
+      // arrange
+      storedView = openCase(offPlace);
+      const user = await renderBuilder();
+
+      // act
+      await openOverview(user);
+      await advance(SAVE_DELAY_MS * 2);
+
+      // assert
+      expect(requestLog).toEqual([]);
+      expect(placeAlert()).toBeInTheDocument();
+    },
+  );
+
+  it("shows the refusal the server gives on the publish day, and her standing on that day behind it", async () => {
+    // arrange
+    const [, hypertrophy] = publishedBlocks();
+    storedView = openCase({ ...MISSING, now: SIXTEENTH_DECEMBER });
+    answerPublish(() =>
+      HttpResponse.json(
+        {
+          error: "refused",
+          refusals: [
+            {
+              code: "started-block-missing",
+              originId: hypertrophy.originId,
+              place: 2,
+              type: "hypertrophy",
+            },
+          ],
+          now: FOURTH_JANUARY,
+        },
+        { status: 409 },
+      ),
+    );
+    const user = await renderBuilder();
+    await openOverview(user);
+    expect(
+      screen.queryByRole("button", { name: / to fix before publishing$/ }),
+    ).not.toBeInTheDocument();
+    await user.click(topBarPublish());
+
+    // act
+    await user.click(
+      within(dialog()).getByRole("button", { name: /^Publish( anyway)?$/ }),
+    );
+
+    // assert
+    const alert = await within(dialog()).findByRole("alert");
+    expect(alert).toHaveTextContent(
+      "Version 2 wasn’t published. Your draft is unchanged.",
+    );
+    const place = within(dialog()).getByRole("list", { name: PLACE });
+    expect(
+      alert.compareDocumentPosition(place) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      within(place).getByText(
+        "Hypertrophy has started and is missing from this draft",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog()).getByRole("button", { name: RESTORE }),
+    ).toBeInTheDocument();
+    const hiddenRail = screen.getByRole("navigation", {
+      name: "Program sections",
+      hidden: true,
+    });
+    expect(
+      within(hiddenRail).getByRole("button", {
+        name: /^1\s?Foundation/,
+        hidden: true,
+      }),
+    ).toHaveTextContent("ended 31 December");
+  });
+});
+
 describe("a draft of version 1", () => {
   it("shows no date, standing or lock anywhere", async () => {
     // arrange, act

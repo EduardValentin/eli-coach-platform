@@ -27,7 +27,9 @@ import {
   type LibraryPickRefusal,
   type Block,
   type BlockType,
+  type CalendarDay,
   type LibraryExercise,
+  type PublishSchedule,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import type { ProgramDraftView } from "~/bounded-contexts/programs/training-programs/public/program-draft";
 import { calendarDayOf } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/calendar-days";
@@ -62,7 +64,7 @@ import { PublishDialog } from "./publish-dialog";
 import { openSessionIdOf } from "./block-workspace";
 import { ProgramOutline } from "./program-outline";
 import type { SaveState } from "./use-autosaved-draft";
-import { hasEnded } from "./plan-standings";
+import { hasEnded, type DatedPlan } from "./plan-standings";
 import {
   useBuilderState,
   type BuilderState,
@@ -125,10 +127,22 @@ function useReturnFocusUnlessChangedElsewhere(
   );
 }
 
-function useDraftFindings(
-  { draft, libraryExercises }: BuilderState,
-  now: string,
-) {
+// A later draft is judged on the published plan's calendar; a draft of
+// version 1 starts its plan on the publish day.
+function publishScheduleOf(
+  planUnderWay: DatedPlan | null,
+  today: CalendarDay,
+): PublishSchedule {
+  return planUnderWay?.dating ?? { dayOne: today, today, checkInWeekday: null };
+}
+
+function useDraftFindings({
+  draft,
+  libraryExercises,
+  standings,
+  planUnderWay,
+  now,
+}: BuilderState) {
   const { blocks } = draft.content.plan;
   const timeZone = useCalendarDayTimeZone();
   const exercisesById = useMemo(
@@ -137,26 +151,36 @@ function useDraftFindings(
   );
 
   return useMemo(() => {
-    const today = calendarDayOf(now, timeZone);
+    const schedule = publishScheduleOf(
+      planUnderWay,
+      calendarDayOf(now, timeZone),
+    );
 
     return {
-      refusals: PublishRefusals.contentOf(blocks, {
-        dayOne: today,
-        today,
-        checkInWeekday: null,
-      }),
+      refusals: [
+        ...(standings?.placeRefusals ?? []),
+        ...PublishRefusals.contentOf(blocks, schedule),
+      ],
       warnings: PublishWarnings.of(blocks, {
         level: draft.level,
         exercisesById,
       }),
     };
-  }, [blocks, draft.level, exercisesById, now, timeZone]);
+  }, [
+    blocks,
+    draft.level,
+    exercisesById,
+    standings,
+    planUnderWay,
+    now,
+    timeZone,
+  ]);
 }
 
 function ProgramBuilder({ view }: { view: DraftView }) {
   const builder = useBuilderState(view);
   const { draft, saving, selected } = builder;
-  const findings = useDraftFindings(builder, view.now);
+  const findings = useDraftFindings(builder);
   const libraryPicks = useMemo(
     () =>
       new LibraryPicks({
@@ -326,12 +350,17 @@ function ProgramBuilder({ view }: { view: DraftView }) {
             placeHeading={placeHeading}
             placeTitle={placeTitle}
             publish={{
-              now: view.now,
+              now: builder.now,
               opensAt: view.publishOpensAt,
               onPublish: startPublishing,
               button: publishButton,
             }}
-            review={{ ...findings, blocks, onOpenFinding: openFinding }}
+            review={{
+              ...findings,
+              blocks,
+              onOpenFinding: openFinding,
+              onRestore: builder.restoreStartedBlocks,
+            }}
             railToggle={
               <SheetTrigger
                 aria-label="Program sections"
@@ -400,6 +429,7 @@ function ProgramBuilder({ view }: { view: DraftView }) {
           <PublishDialog
             draft={{
               clientId: view.client.clientId,
+              firstName: view.client.firstName,
               gender: view.client.gender,
               versionNumber: view.versionNumber,
               blocks,
@@ -407,6 +437,8 @@ function ProgramBuilder({ view }: { view: DraftView }) {
             findings={findings}
             onOpenChange={setPublishing}
             onOpenFinding={openFinding}
+            onRefused={builder.replaceNow}
+            onRestore={builder.restoreStartedBlocks}
             open={publishing}
             returnFocusTo={publishReturnFocus}
             saving={saving}

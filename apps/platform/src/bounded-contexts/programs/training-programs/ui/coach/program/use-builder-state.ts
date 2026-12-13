@@ -14,6 +14,7 @@ import {
   type Block,
   type BlockSetup,
   type BlockType,
+  type PlaceRefusal,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
 import { calendarDayOf } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/calendar-days";
@@ -24,15 +25,11 @@ import {
   sectionHash,
   type EditorSection,
 } from "./editor-section";
+import { useEditorAnnouncer } from "./editor-announcer";
 import type { BlocksUpdate } from "./plan-block-list";
 import type { SettingsPatch } from "./program-settings";
 import { useAutosavedDraft, type BuilderDraft } from "./use-autosaved-draft";
-import type {
-  BlockPlace,
-  DatedPlan,
-  PlanDating,
-  PlanStandings,
-} from "./plan-standings";
+import type { DatedPlan, PlanDating, PlanStandings } from "./plan-standings";
 import { useHydrated } from "./use-hydrated";
 
 export type DraftView = Extract<ProgramDraftView, { state: "draft" }>;
@@ -72,24 +69,38 @@ function usePlanUnderWay(view: DraftView, now: string): DatedPlan | null {
   }, [publishedPlan, now, timeZone]);
 }
 
+function refusalsNaming(
+  refusals: readonly PlaceRefusal[],
+  block: Block,
+): PlaceRefusal[] {
+  return refusals.filter(
+    (refusal) => "blockId" in refusal && refusal.blockId === block.id,
+  );
+}
+
 // A block that is not upcoming is the first draft block of its origin, the
 // only one the plan's started-block answers are about.
 function standingsOf(
   plan: PlanUnderWay,
   blocks: readonly Block[],
-): Pick<PlanStandings, "places" | "firstFreePlace"> {
+): Pick<PlanStandings, "places" | "firstFreePlace" | "placeRefusals"> {
+  const placeRefusals = plan.placeRefusalsOf(blocks);
+
   return {
     firstFreePlace: plan.firstFreePlace(blocks),
+    placeRefusals,
     places: blocks.map((block, index) => {
       const standing = plan.standingOf(blocks, index);
+      const refusals = refusalsNaming(placeRefusals, block);
       if (standing.status === "upcoming") {
-        return { standing, weeksFloor: null, refusesDeload: false };
+        return { standing, weeksFloor: null, refusesDeload: false, refusals };
       }
 
       return {
         standing,
         weeksFloor: plan.weeksFloorOf(block),
         refusesDeload: plan.refusesDeloadFor(block),
+        refusals,
       };
     }),
   };
@@ -118,7 +129,8 @@ export function useBuilderState(view: DraftView) {
   });
   const location = useLocation();
   const hydrated = useHydrated();
-  const [now] = useState(view.now);
+  const [now, replaceNow] = useState(view.now);
+  const announce = useEditorAnnouncer();
   const planUnderWay = usePlanUnderWay(view, now);
   const navigate = useNavigate();
   const programSuggestions = useMemo(
@@ -189,6 +201,12 @@ export function useBuilderState(view: DraftView) {
     select(OVERVIEW);
   }
 
+  function restoreStartedBlocks() {
+    if (!planUnderWay) return;
+    updateBlocks((current) => planUnderWay.plan.restored(current));
+    announce("Started blocks restored");
+  }
+
   function applySuggestion() {
     const suggested = programSuggestions.initialContent({
       ...blockSetupOf(view, draft),
@@ -203,6 +221,8 @@ export function useBuilderState(view: DraftView) {
     libraryExercises: view.libraryExercises,
     saving,
     selected,
+    now,
+    replaceNow,
     standings,
     planUnderWay,
     select,
@@ -211,6 +231,7 @@ export function useBuilderState(view: DraftView) {
     replaceBlock,
     addBlock,
     removeBlock,
+    restoreStartedBlocks,
     applySuggestion,
   };
 }

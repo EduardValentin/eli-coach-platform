@@ -42,6 +42,7 @@ export function EditorSectionContent({
         onAddBlock={onAddBlock}
         onChange={builder.updateBlocks}
         onOpenBlock={(blockId) => builder.select({ kind: "block", blockId })}
+        onRestoreStartedBlocks={builder.restoreStartedBlocks}
         onUseSuggestion={builder.applySuggestion}
         settings={
           builder.standings ? (

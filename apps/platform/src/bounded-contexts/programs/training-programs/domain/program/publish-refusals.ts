@@ -2,6 +2,7 @@ import { BlockFilling } from "./block-filling";
 import type { CalendarDay } from "./calendar-day";
 import { PlanCalendar } from "./plan-calendar";
 import { PlanSequence } from "./plan-sequence";
+import type { PlaceRefusal } from "./plan-under-way";
 import type { Block } from "./program-content";
 import type { Weekday } from "./vocabulary";
 
@@ -23,7 +24,8 @@ export type PublishRefusal =
         | "sessions-without-exercises"
         | "empty-cardio-day";
       blockId: string;
-    };
+    }
+  | PlaceRefusal;
 
 export class PublishRefusals {
   static contentOf(

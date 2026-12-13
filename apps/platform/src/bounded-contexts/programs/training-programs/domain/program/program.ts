@@ -6,7 +6,7 @@ import type {
 } from "./client-coaching-port";
 import type { ClientIdentity } from "./client-identity-port";
 import type { VersionExerciseUsage } from "./exercise-usage-port";
-import { PlanUnderWay, type PlaceRefusal } from "./plan-under-way";
+import { PlanUnderWay } from "./plan-under-way";
 import type { Block, ProgramContent } from "./program-content";
 import { ProgramExerciseIds } from "./program-exercise-ids";
 import type { ProgramSetup } from "./program-setup";
@@ -78,7 +78,7 @@ export type PublishDay = {
 
 type ProgramPublishing =
   | { status: "published"; program: Program }
-  | { status: "refused"; refusals: (PlaceRefusal | PublishRefusal)[] }
+  | { status: "refused"; refusals: PublishRefusal[] }
   | { status: "not-a-draft" };
 
 export type PublishedPlan = {
@@ -367,7 +367,7 @@ export class Program {
   private publishRefusalsOf(
     draftBlocks: readonly Block[],
     { today, dayOne, checkInWeekday }: PublishDay,
-  ): (PlaceRefusal | PublishRefusal)[] {
+  ): PublishRefusal[] {
     const published = this.publishedSnapshot();
     const placeRefusals =
       published && dayOne

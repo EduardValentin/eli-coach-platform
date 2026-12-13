@@ -120,6 +120,7 @@ type HarnessProps = {
   onOpenBlock?: (blockId: string) => void;
   onAddBlock?: () => void;
   onUseSuggestion?: () => void;
+  onRestoreStartedBlocks?: () => void;
 };
 
 function Harness({
@@ -129,6 +130,7 @@ function Harness({
   onOpenBlock = () => {},
   onAddBlock = () => {},
   onUseSuggestion = () => {},
+  onRestoreStartedBlocks = () => {},
 }: HarnessProps) {
   const [content, setContent] = useState(contentOf(blocks));
   const change = (update: BlocksUpdate) =>
@@ -147,6 +149,7 @@ function Harness({
           onAddBlock={onAddBlock}
           onChange={change}
           onOpenBlock={onOpenBlock}
+          onRestoreStartedBlocks={onRestoreStartedBlocks}
           onUseSuggestion={onUseSuggestion}
           settings={<p>Settings slot</p>}
           standings={standings}
@@ -707,12 +710,14 @@ describe("the plan overview", () => {
       standing: { status: "ended", lastDay: CalendarDay.of(2026, 12, 31) },
       weeksFloor: null,
       refusesDeload: false,
+      refusals: [],
     };
 
     function ranOut(places: BlockPlace[]): PlanStandings {
       return {
         places,
         firstFreePlace: 3,
+        placeRefusals: [],
         dating: {
           dayOne: DAY_ONE,
           checkInWeekday: "mon",
@@ -731,6 +736,7 @@ describe("the plan overview", () => {
       },
       weeksFloor: null,
       refusesDeload: false,
+      refusals: [],
     };
 
     it("reads an ended block's type and weeks as text, with no reorder control and no Deload hint", () => {
@@ -812,6 +818,7 @@ describe("the plan overview", () => {
                 standing: { status: "current", weeksRun: 2 },
                 weeksFloor: 2,
                 refusesDeload: true,
+                refusals: [],
               },
               {
                 standing: {
@@ -822,6 +829,7 @@ describe("the plan overview", () => {
                 },
                 weeksFloor: null,
                 refusesDeload: false,
+                refusals: [],
               },
             ]),
             firstFreePlace: 2,
@@ -900,5 +908,151 @@ describe("the plan overview", () => {
       screen.getByRole("heading", { level: 2, name: "Plan overview" }),
     ).toBeInTheDocument();
     expect(screen.getByText("Settings slot")).toBeVisible();
+  });
+
+  describe("a draft that would move her", () => {
+    const DAY_ONE = CalendarDay.of(2026, 12, 4);
+    const FOUNDATION_ENDED: BlockPlace = {
+      standing: { status: "ended", lastDay: CalendarDay.of(2026, 12, 31) },
+      weeksFloor: null,
+      refusesDeload: false,
+      refusals: [],
+    };
+    const DELOAD_AHEAD: BlockPlace = {
+      standing: {
+        status: "upcoming",
+        firstDay: CalendarDay.of(2027, 1, 1),
+        lastDay: CalendarDay.of(2027, 1, 7),
+        landingWeek: 1,
+      },
+      weeksFloor: null,
+      refusesDeload: false,
+      refusals: [],
+    };
+    const MISSING_HYPERTROPHY = {
+      code: "started-block-missing",
+      originId: HYPERTROPHY.originId,
+      place: 2,
+      type: "hypertrophy",
+    } as const;
+
+    function withoutHypertrophy(
+      gender: "female" | "male" = "female",
+    ): PlanStandings {
+      return {
+        places: [FOUNDATION_ENDED, DELOAD_AHEAD],
+        firstFreePlace: 1,
+        placeRefusals: [MISSING_HYPERTROPHY],
+        dating: {
+          dayOne: DAY_ONE,
+          checkInWeekday: "mon",
+          today: CalendarDay.of(2027, 1, 4),
+        },
+        client: { firstName: "Jane", gender },
+      };
+    }
+
+    it("says the draft would move her and names the missing block in a line of its own", () => {
+      // arrange, act
+      render(
+        <Harness
+          blocks={[FOUNDATION, DELOAD]}
+          standings={withoutHypertrophy()}
+        />,
+      );
+
+      // assert
+      const alert = screen.getByRole("alert");
+      expect(alert).toHaveTextContent(
+        "This draft would move Jane from where she is in the plan.Hypertrophy, block 2, has started and is missing.",
+      );
+      expect(
+        within(alert).getByRole("button", { name: "Restore started blocks" }),
+      ).toBeInTheDocument();
+    });
+
+    it("uses his own pronoun for a man", () => {
+      // arrange, act
+      render(
+        <Harness
+          blocks={[FOUNDATION, DELOAD]}
+          standings={withoutHypertrophy("male")}
+        />,
+      );
+
+      // assert
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        "This draft would move Jane from where he is in the plan.",
+      );
+    });
+
+    it("restores the started blocks when the coach asks", async () => {
+      // arrange
+      const user = userEvent.setup();
+      const onRestoreStartedBlocks = vi.fn();
+      render(
+        <Harness
+          blocks={[FOUNDATION, DELOAD]}
+          onRestoreStartedBlocks={onRestoreStartedBlocks}
+          standings={withoutHypertrophy()}
+        />,
+      );
+
+      // act
+      await user.click(
+        screen.getByRole("button", { name: "Restore started blocks" }),
+      );
+
+      // assert
+      expect(onRestoreStartedBlocks).toHaveBeenCalledTimes(1);
+    });
+
+    it("shows a refusal on the row of the block it names", () => {
+      // arrange, act
+      render(
+        <Harness
+          blocks={[{ ...FOUNDATION, weeks: 6 }, HYPERTROPHY, DELOAD]}
+          standings={{
+            ...withoutHypertrophy(),
+            places: [
+              {
+                ...FOUNDATION_ENDED,
+                refusals: [
+                  {
+                    code: "ended-block-length-changed",
+                    blockId: FOUNDATION.id,
+                    weeks: 4,
+                  },
+                ],
+              },
+              {
+                standing: { status: "current", weeksRun: 1 },
+                weeksFloor: 1,
+                refusesDeload: false,
+                refusals: [],
+              },
+              DELOAD_AHEAD,
+            ],
+            placeRefusals: [
+              {
+                code: "ended-block-length-changed",
+                blockId: FOUNDATION.id,
+                weeks: 4,
+              },
+            ],
+          }}
+        />,
+      );
+
+      // assert
+      expect(
+        within(rowOfBlock(1)).getByText(
+          "Foundation ended at 4 weeks. Its length cannot change.",
+        ),
+      ).toBeInTheDocument();
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        "This draft would move Jane from where she is in the plan.",
+      );
+    });
   });
 });
