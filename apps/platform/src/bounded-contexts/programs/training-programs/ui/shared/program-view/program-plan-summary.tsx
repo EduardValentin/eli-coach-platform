@@ -102,6 +102,7 @@ type ProgramPlanSummaryProps = {
   voice: PlanVoice;
   lead?: PlacedTexts["plan"];
   reading?: ReactNode;
+  notice?: ReactNode;
   shownWeek?: number;
   weekAction: TimelineWeekAction;
 };
@@ -113,6 +114,7 @@ export function ProgramPlanSummary({
   voice,
   lead,
   reading,
+  notice,
   shownWeek,
   weekAction,
 }: ProgramPlanSummaryProps) {
@@ -178,6 +180,7 @@ export function ProgramPlanSummary({
           today={today}
           weekAction={weekAction}
         />
+        {notice}
       </div>
     </div>
   );

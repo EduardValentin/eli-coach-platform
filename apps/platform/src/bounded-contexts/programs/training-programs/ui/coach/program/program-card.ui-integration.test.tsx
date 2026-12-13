@@ -3,15 +3,30 @@
 import "@testing-library/jest-dom/vitest";
 
 import { cleanup, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { http, HttpResponse } from "msw";
+import { setupServer } from "msw/node";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
+import { clientAction as startVersion } from "~/bounded-contexts/programs/training-programs/adapters/inbound/http/coach/program-version-start";
 import {
   programBuilderPath,
   programPagePath,
   programSetupPath,
+  programVersionStartPath,
+  TRAINING_PROGRAMS_API_PATHS,
 } from "~/bounded-contexts/programs/training-programs/public/paths";
 import type { ProgramCardView } from "~/bounded-contexts/programs/training-programs/public/program-card";
+import { frameworkModeAction } from "~/composition-root/test-support/framework-mode-action";
 
 import { ProgramCard } from "./program-card";
 import { viewerIsIn } from "~test-support/program-reader";
@@ -74,9 +89,20 @@ const UNFILLED_DRAFT: CardDraft = {
   ],
 };
 
+const server = setupServer();
+
+beforeAll(() => {
+  server.listen({ onUnhandledRequest: "error" });
+});
+
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  server.resetHandlers();
+});
+
+afterAll(() => {
+  server.close();
 });
 
 describe("the Program card", () => {
@@ -280,8 +306,8 @@ describe("the Program card once version 1 is published", () => {
           id: "block-1",
           type: "foundation",
           weeks: 4,
-          written: false,
-          filled: false,
+          written: true,
+          filled: true,
         },
         {
           id: "block-2",
@@ -386,6 +412,193 @@ describe("the Program card once version 1 is published", () => {
   });
 });
 
+describe("the Program card offering the next version", () => {
+  const PUBLISHED_AT = "2026-12-04T12:00:00.000Z";
+  const PUBLISHED: Extract<ProgramCardView, { state: "published" }> = {
+    state: "published",
+    gender: "female",
+    plan: {
+      versionNumber: 1,
+      publishedAt: PUBLISHED_AT,
+      dayOne: PUBLISHED_AT,
+      blocks: [
+        {
+          id: "block-1",
+          type: "foundation",
+          weeks: 4,
+          written: true,
+          filled: true,
+        },
+        {
+          id: "block-2",
+          type: "hypertrophy",
+          weeks: 6,
+          written: false,
+          filled: false,
+        },
+        {
+          id: "block-3",
+          type: "deload",
+          weeks: 1,
+          written: false,
+          filled: false,
+        },
+      ],
+      checkInWeekday: "mon",
+      now: "2026-12-18T12:00:00.000Z",
+    },
+    nextVersion: "new-version",
+    coachingEnded: false,
+  };
+  const WARNING = "Block 2 starts in 14 days, not filled";
+
+  it("holds View program, then New version, in its footer", async () => {
+    // arrange
+    viewerIsIn("Europe/Bucharest");
+
+    // act
+    await renderCard(PUBLISHED);
+
+    // assert
+    const actions = [...programCard().querySelectorAll("a[href], button")].map(
+      (action) => action.textContent,
+    );
+    expect(actions.slice(-2)).toEqual(["View program", "New version"]);
+  });
+
+  it("holds View program, then Continue draft to the builder, while a draft exists", async () => {
+    // arrange
+    viewerIsIn("Europe/Bucharest");
+
+    // act
+    await renderCard({ ...PUBLISHED, nextVersion: "continue-draft" });
+
+    // assert
+    const card = programCard();
+    const links = within(card).getAllByRole("link");
+    expect(links.slice(-2).map((link) => link.textContent)).toEqual([
+      "View program",
+      "Continue draft",
+    ]);
+    expect(
+      within(card).getByRole("link", { name: "Continue draft" }),
+    ).toHaveAttribute("href", programBuilderPath(CLIENT_ID));
+    expect(
+      within(card).queryByRole("button", { name: "New version" }),
+    ).toBeNull();
+  });
+
+  it("offers no next version once her coaching has ended and no draft exists", async () => {
+    // arrange
+    viewerIsIn("Europe/Bucharest");
+
+    // act
+    await renderCard({
+      ...PUBLISHED,
+      nextVersion: "none",
+      coachingEnded: true,
+    });
+
+    // assert
+    const card = programCard();
+    expect(
+      within(card).getByRole("link", { name: "View program" }),
+    ).toBeInTheDocument();
+    expect(
+      within(card).queryByRole("button", { name: "New version" }),
+    ).toBeNull();
+    expect(
+      within(card).queryByRole("link", { name: "Continue draft" }),
+    ).toBeNull();
+  });
+
+  it("warns of a block starting unfilled within 14 days under the timeline", async () => {
+    // arrange
+    viewerIsIn("Europe/Bucharest");
+
+    // act
+    await renderCard(PUBLISHED);
+
+    // assert
+    const warning = within(programCard()).getByText(WARNING);
+    expect(
+      timeline().compareDocumentPosition(warning) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("does not warn of a filled block", async () => {
+    // arrange
+    viewerIsIn("Europe/Bucharest");
+
+    // act
+    await renderCard({
+      ...PUBLISHED,
+      plan: {
+        ...PUBLISHED.plan,
+        blocks: PUBLISHED.plan.blocks.map((block) =>
+          block.id === "block-2"
+            ? { ...block, written: true, filled: true }
+            : block,
+        ),
+      },
+    });
+
+    // assert
+    expect(within(programCard()).queryByText(/not filled/)).toBeNull();
+  });
+
+  it("does not warn once her coaching has ended", async () => {
+    // arrange
+    viewerIsIn("Europe/Bucharest");
+
+    // act
+    await renderCard({
+      ...PUBLISHED,
+      nextVersion: "none",
+      coachingEnded: true,
+    });
+
+    // assert
+    expect(within(programCard()).queryByText(/not filled/)).toBeNull();
+  });
+
+  it("says the version wasn't started on a line under the footer's buttons", async () => {
+    // arrange
+    viewerIsIn("Europe/Bucharest");
+    server.use(
+      http.post(
+        `*${programVersionStartPath(CLIENT_ID)}`,
+        () => new HttpResponse(null, { status: 500 }),
+      ),
+    );
+    const user = userEvent.setup();
+    await renderCard(PUBLISHED);
+    const button = within(programCard()).getByRole("button", {
+      name: "New version",
+    });
+
+    // act
+    await user.click(button);
+
+    // assert
+    const alert = await within(programCard()).findByRole("alert");
+    expect(alert).toHaveTextContent(
+      "The new version wasn’t started. Try again.",
+    );
+    expect(
+      button.compareDocumentPosition(alert) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      within(programCard()).getByRole("button", { name: "New version" }),
+    ).toBeInTheDocument();
+  });
+});
+
+function timeline(): HTMLElement {
+  return within(programCard()).getByRole("list", { name: "Plan blocks" });
+}
+
 function programCard(): HTMLElement {
   return screen.getByRole("region", { name: "Program" });
 }
@@ -402,6 +615,10 @@ async function renderCard(card: ProgramCardView) {
       {
         Component: () => <ProgramCard card={card} clientId={CLIENT_ID} />,
         path: "/",
+      },
+      {
+        action: frameworkModeAction(startVersion),
+        path: TRAINING_PROGRAMS_API_PATHS.programVersionStart,
       },
     ],
     { initialEntries: ["/"] },

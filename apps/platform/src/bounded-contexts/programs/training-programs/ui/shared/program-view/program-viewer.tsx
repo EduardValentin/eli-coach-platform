@@ -58,9 +58,11 @@ type ProgramViewerProps = {
   selection: WeekSelection;
   planPlacement: PlanPlacement;
   planVoice: PlanVoice;
+  planNotice?: ReactNode;
   archivedMark: ArchivedMark;
   exerciseDetailFooter?: ExerciseDetailFooter;
   unwrittenDescription: (block: UnwrittenBlock) => string;
+  unwrittenAction?: ReactNode;
   versions: ReactNode;
 };
 
@@ -80,10 +82,17 @@ function shownDayOf(
   );
 }
 
-function UnwrittenBlockPanel({ description }: { description: string }) {
+function UnwrittenBlockPanel({
+  description,
+  action,
+}: {
+  description: string;
+  action: ReactNode;
+}) {
   return (
     <div className={cardVariants({ variant: "panel" })}>
       <EmptyState
+        action={action}
         description={description}
         icon={Pencil}
         title="This block isn't written yet"
@@ -140,9 +149,11 @@ export function ProgramViewer({
   selection,
   planPlacement,
   planVoice,
+  planNotice,
   archivedMark,
   exerciseDetailFooter,
   unwrittenDescription,
+  unwrittenAction,
   versions,
 }: ProgramViewerProps) {
   const [announcement, setAnnouncement] = useState("");
@@ -185,6 +196,7 @@ export function ProgramViewer({
           <ProgramPlanSummary
             calendar={reading.calendar}
             lead={texts.plan}
+            notice={planNotice}
             voice={planVoice}
             plan={reading.plan}
             shownWeek={week.weekOfPlan}
@@ -257,6 +269,7 @@ export function ProgramViewer({
                   week={week}
                 />
                 <UnwrittenBlockPanel
+                  action={unwrittenAction}
                   description={unwrittenDescription({
                     name: blockName(week.block),
                     start: week.blockStart,

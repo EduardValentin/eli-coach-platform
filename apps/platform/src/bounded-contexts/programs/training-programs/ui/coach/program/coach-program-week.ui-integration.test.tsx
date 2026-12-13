@@ -284,7 +284,7 @@ describe("the week card of the coach's program page", () => {
 });
 
 describe("a week whose block is not written", () => {
-  it("says so, names the block and when it starts, with the week, its dates and its block but no days and no action", async () => {
+  it("says so, names the block and when it starts, with the week, its dates and its block, no days, and New version", async () => {
     // arrange, act
     await renderPage(examplePublishedPage(), "/?week=11");
 
@@ -307,7 +307,7 @@ describe("a week whose block is not written", () => {
         .map(
           (button) => button.getAttribute("aria-label") ?? button.textContent,
         ),
-    ).toEqual(["This week", "Previous week", "Next week"]);
+    ).toEqual(["This week", "Previous week", "Next week", "New version"]);
   });
 
   it("says only that the block has no sessions once her coaching has ended", async () => {
@@ -570,12 +570,13 @@ describe("the week and day in the address", () => {
 });
 
 describe("the plan's timeline", () => {
-  it("is one toolbar named Plan weeks, one tab stop between the way back and the week card", async () => {
+  it("is one toolbar named Plan weeks, one tab stop between the header and the week card", async () => {
     // arrange
     const user = userEvent.setup();
     await renderPage(examplePublishedPage({ now: WEDNESDAY_16_DECEMBER }));
 
     // act
+    await user.tab();
     await user.tab();
     await user.tab();
     const onTimeline = document.activeElement;

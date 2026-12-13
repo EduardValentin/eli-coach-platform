@@ -21,10 +21,11 @@ import {
   programSetupPath,
 } from "~/bounded-contexts/programs/training-programs/public/paths";
 import type { ProgramCardView } from "~/bounded-contexts/programs/training-programs/public/program-card";
-import type { ProgramPlanView } from "~/bounded-contexts/programs/training-programs/public/program-page";
 import { possessivePronoun } from "~/bounded-contexts/scheduling/assessment-calls/ui/shared/visitor-profile-display";
 
 import { filledSessionsText } from "./block-parts";
+import { NextVersionAction } from "./next-version-action";
+import { UpcomingBlockWarnings } from "./upcoming-block-warnings";
 import { BlockNumber } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/block-number";
 import { weekSearch } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/week-selection";
 import { ProgramPlanSummary } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/program-plan-summary";
@@ -150,16 +151,24 @@ function DraftSummaryPanel({
   );
 }
 
-type PublishedSummaryProps = { plan: ProgramPlanView; clientId: string };
+type PublishedCard = Extract<ProgramCardView, { state: "published" }>;
 
-function PublishedSummary({ plan, clientId }: PublishedSummaryProps) {
+type PublishedSummaryProps = { card: PublishedCard; clientId: string };
+
+function PublishedSummary({ card, clientId }: PublishedSummaryProps) {
   const timeZone = useCalendarDayTimeZone();
+  const { plan } = card;
 
   return (
     <SettingsBody>
       <ProgramPlanSummary
         {...datedPlanOf(plan, timeZone)}
         plan={plan}
+        notice={
+          !card.coachingEnded && (
+            <UpcomingBlockWarnings plan={plan} timeZone={timeZone} />
+          )
+        }
         voice="coach"
         weekAction={{
           kind: "link",
@@ -236,7 +245,7 @@ function ProgramCardBody({ card, clientId }: ProgramCardProps) {
         />
       );
     case "published":
-      return <PublishedSummary clientId={clientId} plan={card.plan} />;
+      return <PublishedSummary card={card} clientId={clientId} />;
   }
 }
 
@@ -258,12 +267,19 @@ function footerOf({ card, clientId }: ProgramCardProps): ReactNode {
       return <ContinueDraft clientId={clientId} />;
     case "published":
       return (
-        <Link
-          className={buttonVariants({ size: "sm", variant: "outline" })}
-          to={programPagePath(clientId)}
-        >
-          View program
-        </Link>
+        <>
+          <Link
+            className={buttonVariants({ size: "sm", variant: "outline" })}
+            to={programPagePath(clientId)}
+          >
+            View program
+          </Link>
+          <NextVersionAction
+            clientId={clientId}
+            offer={card.nextVersion}
+            placement="card-footer"
+          />
+        </>
       );
     default:
       return null;
