@@ -16,7 +16,7 @@ import { useTraining } from '../../context/TrainingContext';
 import { canStartWork, workStartDate } from '../../domain/coachingSubscription';
 import type { ClientJourney } from '../../domain/journey';
 import { currentVersion } from '../../domain/program';
-import { showsLaterStories } from '../../services/programScope';
+import { showsDocuments } from '../../services/programScope';
 import { formatJourneyDate } from '../../utils/journeyLabels';
 
 const EMPTY_STATE_FALLBACK = 'Your coach is building it from your answers.';
@@ -90,7 +90,7 @@ export function ClientProgram() {
         title="Program"
         actionsPlacement="beside-title"
         actions={
-          showsLaterStories(programScope) && (
+          showsDocuments(programScope) && (
             <Button variant="ghost" asChild>
               <Link to="/portal/program/document">
                 <Download aria-hidden="true" />

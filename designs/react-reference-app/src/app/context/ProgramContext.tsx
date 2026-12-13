@@ -18,6 +18,7 @@ import { blockingProblems, ruleContextFor, type BlockingCode, type RuleFinding }
 import { inLibraryOrder } from '../domain/libraryOrder';
 import { initialContent } from '../domain/programSuggestions';
 import { seededPrograms, type ProgramSeed, type SeedClient } from '../services/programSamples';
+import { PROGRAM_WRITE_LATENCY_MS, serverLatency, writeProgramThroughServer } from '../services/programWriteService';
 
 export type PublishOutcome =
   | { status: 'published'; version: ProgramVersion }
@@ -31,7 +32,7 @@ export type ProgramContextType = {
   updateSetup(callId: string, patch: Partial<Pick<Program, 'goal' | 'level' | 'language'>>): void;
   updateDraft(callId: string, update: (content: ProgramContent) => ProgramContent): void;
   updateDraftVersion(callId: string, update: (version: ProgramVersion) => ProgramVersion): void;
-  startDraft(callId: string): void;
+  startDraft(callId: string): Promise<void>;
   discardDraft(callId: string): void;
   publishDraft(callId: string, now: Date): PublishOutcome;
   programs(): Program[];
@@ -39,6 +40,13 @@ export type ProgramContextType = {
 };
 
 const ProgramContext = createContext<ProgramContextType | null>(null);
+
+/** The server refuses to start a version once her coaching has ended and no draft exists, whatever the page showed. */
+export class CoachingEndedRefusal extends Error {
+  constructor() {
+    super('Her coaching has ended.');
+  }
+}
 
 function seedFacts(journey: ClientJourney): CoachingFacts {
   return journey.profile.coaching ?? coachingFactsFromAnswers(journey.onboarding, journey.profile.identity.gender);
@@ -78,6 +86,8 @@ export function ProgramProvider({ children }: { children: ReactNode }) {
   const programsRef = useRef(programsByCall);
   const exercisesRef = useRef(exercises);
   exercisesRef.current = exercises;
+  const journeyForCallRef = useRef(journeyForCall);
+  journeyForCallRef.current = journeyForCall;
   const [hydrated, setHydrated] = useState(false);
   const appliedSeed = useRef<ProgramSeed>('none');
   const readyAt = demoJourney?.programReadyAt ?? null;
@@ -150,20 +160,27 @@ export function ProgramProvider({ children }: { children: ReactNode }) {
   const updateDraftVersion = useCallback<ProgramContextType['updateDraftVersion']>((callId, update) => changeDraft(callId, update), [changeDraft]);
 
   const startDraft = useCallback<ProgramContextType['startDraft']>(
-    callId =>
-      change(callId, program => {
-        const current = currentVersion(program);
-        if (draftOf(program) || !current) return program;
-        const draft: ProgramVersion = {
-          number: current.number + 1,
-          state: 'draft',
-          publishedAt: null,
-          whatChanged: '',
-          content: contentWithFreshIds(current.content),
-        };
-        return { ...program, versions: [...program.versions, draft] };
-      }),
-    [change],
+    async callId => {
+      await serverLatency(PROGRAM_WRITE_LATENCY_MS);
+      writeProgramThroughServer(appState.programWrite, () => {
+        const stored = programsRef.current[callId];
+        const journey = journeyForCallRef.current(callId);
+        if (stored && !draftOf(stored) && journey && coachingHasEnded(journey, new Date())) throw new CoachingEndedRefusal();
+        change(callId, program => {
+          const current = currentVersion(program);
+          if (draftOf(program) || !current) return program;
+          const draft: ProgramVersion = {
+            number: current.number + 1,
+            state: 'draft',
+            publishedAt: null,
+            whatChanged: '',
+            content: contentWithFreshIds(current.content),
+          };
+          return { ...program, versions: [...program.versions, draft] };
+        });
+      });
+    },
+    [appState.programWrite, change],
   );
 
   const discardDraft = useCallback<ProgramContextType['discardDraft']>(

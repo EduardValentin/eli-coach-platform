@@ -62,6 +62,7 @@ import {
   PROTOTYPE_CARDS_ON_FILE,
   PROTOTYPE_DAYS_SINCE_PAYMENT,
   PROTOTYPE_PAID_THROUGH_STANDINGS,
+  PROTOTYPE_PROGRAM_READY_DAYS,
   PROTOTYPE_LIFE_STAGES,
   PROTOTYPE_MEASUREMENTS_DUE,
   PROTOTYPE_REFUNDS,
@@ -1548,6 +1549,35 @@ export function DevToggle() {
                       <SelectItem value="two-versions">Two versions and a draft</SelectItem>
                       <SelectItem value="draft-reading">Draft version 1 with texts and an unwritten block</SelectItem>
                       <SelectItem value="published-reading">Version 1 published (reading)</SelectItem>
+                      <SelectItem value="versions-and-draft">Versions 1 and 2 and a draft of 3</SelectItem>
+                      <SelectItem value="draft-off-place">Draft of 2 that would move her</SelectItem>
+                      <SelectItem value="draft-short-block">Draft of 2 with Hypertrophy held to 1 week</SelectItem>
+                      <SelectItem value="draft-after-plan">Draft of 2 with a block after the plan</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="dev-program-ready-day" className={DEV_LABEL_CLASS}>
+                    Plan day 1
+                  </Label>
+                  <Select
+                    value={appState.journeyProgramReadyDay}
+                    onValueChange={(value) =>
+                      setAppState({
+                        journeyProgramReadyDay: optionOrDefault(PROTOTYPE_PROGRAM_READY_DAYS, value, 'yesterday'),
+                      })
+                    }
+                  >
+                    <SelectTrigger id="dev-program-ready-day" className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent className={SELECT_CONTENT_CLASS}>
+                      <SelectItem value="yesterday">Yesterday</SelectItem>
+                      <SelectItem value="today">Today</SelectItem>
+                      <SelectItem value="two-weeks-ago">2 weeks ago (Hypertrophy starts in 14 days)</SelectItem>
+                      <SelectItem value="five-weeks-ago">5 weeks ago (Hypertrophy week 2)</SelectItem>
+                      <SelectItem value="after-plan">96 days ago (the plan has run out)</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -1661,6 +1691,7 @@ export function DevToggle() {
                     </SelectTrigger>
                     <SelectContent className={SELECT_CONTENT_CLASS}>
                       <SelectItem value="full">Full prototype</SelectItem>
+                      <SelectItem value="new-version">Starting a new version (as production will ship it)</SelectItem>
                       <SelectItem value="week-reading">Reading the program week by week (as production)</SelectItem>
                       <SelectItem value="version-one">Publishing version 1 (before the week view)</SelectItem>
                     </SelectContent>

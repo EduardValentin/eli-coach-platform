@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import type { ProgramVersion } from '../../domain/program';
 import { isWritten } from '../../domain/programTexts';
-import { showsLaterStories, type ProgramScope } from '../../services/programScope';
+import { showsDocuments, showsNewVersions, type ProgramScope } from '../../services/programScope';
 import { DismissibleNotice } from '../DismissibleNotice';
 import { ProgramViewer, type UnwrittenBlock } from '../program-view/ProgramViewer';
 import { WHAT_CHANGED_LEAD, type ProgramView } from '../program-view/programView';
@@ -58,28 +58,31 @@ function WhatChangedNotice({ version }: { version: ProgramVersion }) {
 type ClientProgramViewProps = { view: ProgramView; selection: WeekSelection; scope: ProgramScope };
 
 export function ClientProgramView({ view, selection, scope }: ClientProgramViewProps) {
-  const laterStories = showsLaterStories(scope);
+  const documents = showsDocuments(scope);
   const published = view.program.versions.filter(version => version.state !== 'draft');
   return (
     <div className="grid grid-cols-1 gap-6">
-      {laterStories && <WhatChangedNotice version={view.version} />}
+      {documents && <WhatChangedNotice version={view.version} />}
       <ProgramViewer
         view={view}
         selection={selection}
         planPlacement="after-week"
         planVoice="client"
-        versions={laterStories && published.length > 1 ? published : []}
+        versions={showsNewVersions(scope) && published.length > 1 ? published : []}
         versionStates="hidden"
+        changeNotes={documents ? 'shown' : 'hidden'}
         archivedMark="hidden"
-        versionAction={version => (
-          <Button asChild variant="outline" size="sm">
-            <Link to={clientDocumentPath(version.number)}>
-              <Download aria-hidden="true" />
-              Download PDF
-              <span className="sr-only">{`, version ${version.number}`}</span>
-            </Link>
-          </Button>
-        )}
+        versionAction={version =>
+          documents && (
+            <Button asChild variant="outline" size="sm">
+              <Link to={clientDocumentPath(version.number)}>
+                <Download aria-hidden="true" />
+                Download PDF
+                <span className="sr-only">{`, version ${version.number}`}</span>
+              </Link>
+            </Button>
+          )
+        }
         unwrittenDescription={unwrittenDescription}
       />
     </div>

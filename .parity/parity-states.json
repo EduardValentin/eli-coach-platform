@@ -9311,5 +9311,86 @@
         "use": "open-cancel-dialog"
       }
     ]
+  },
+  "program-new-version-starting": [
+    {
+      "click": "[data-parity-root=\"ClientProgramPage\"] header >> role=button[name=\"New version\"]"
+    }
+  ],
+  "program-new-version-failed": {
+    "prototype": [
+      {
+        "click": "[data-parity-root=\"ClientProgramPage\"] header >> role=button[name=\"New version\"]"
+      },
+      {
+        "waitFor": "[data-parity=\"next-version-problem\"]"
+      }
+    ],
+    "real": [
+      {
+        "route": {
+          "url": "**/api/coach/clients/*/program/versions*",
+          "status": 500,
+          "body": "Unexpected Server Error"
+        }
+      },
+      {
+        "click": "[data-parity-root=\"ClientProgramPage\"] header >> role=button[name=\"New version\"]"
+      },
+      {
+        "waitFor": "[data-parity=\"next-version-problem\"]"
+      }
+    ]
+  },
+  "program-new-version-unwritten-week": [
+    {
+      "click": "role=button[name=\"Next week\"]"
+    },
+    {
+      "click": "role=button[name=\"Next week\"]"
+    },
+    {
+      "click": "role=button[name=\"Next week\"]"
+    },
+    {
+      "click": "role=button[name=\"Next week\"]"
+    },
+    {
+      "click": "role=button[name=\"Next week\"]"
+    },
+    {
+      "click": "role=button[name=\"Next week\"]"
+    },
+    {
+      "click": "role=button[name=\"Next week\"]"
+    },
+    {
+      "click": "role=button[name=\"Next week\"]"
+    }
+  ],
+  "program-card-new-version-failed": {
+    "prototype": [
+      {
+        "click": "[data-parity-root=\"ProgramBlock\"] >> role=button[name=\"New version\"]"
+      },
+      {
+        "waitFor": "[data-parity=\"next-version-problem\"]"
+      }
+    ],
+    "real": [
+      {
+        "route": {
+          "url": "**/api/coach/clients/*/program/versions*",
+          "status": 500,
+          "body": "Unexpected Server Error"
+        }
+      },
+      {
+        "click": "[data-parity-root=\"ProgramBlock\"] >> role=button[name=\"New version\"]"
+      },
+      {
+        "waitFor": "[data-parity=\"next-version-problem\"]"
+      }
+    ]
   }
 }

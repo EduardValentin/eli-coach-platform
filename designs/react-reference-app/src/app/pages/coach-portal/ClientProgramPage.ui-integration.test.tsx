@@ -11,6 +11,8 @@ import { ProgramProvider, usePrograms, type ProgramContextType } from '../../con
 import type { ProgramContent, Session } from '../../domain/program';
 import { TrainingProvider, useTraining } from '../../context/TrainingContext';
 
+const SERVICE_TIMEOUT = { timeout: 4000 };
+
 beforeAll(() => {
   vi.stubGlobal(
     'matchMedia',
@@ -67,6 +69,7 @@ function renderPage(clientId: string, query: string) {
                 <TrainingProbe />
                 <Routes>
                   <Route path="/coach/clients/:id/program" element={<ClientProgramPage />} />
+                  <Route path="/coach/clients/:id/program/draft" element={<p>builder</p>} />
                 </Routes>
               </ProgramProvider>
             </ClientJourneyProvider>
@@ -636,5 +639,109 @@ describe('ClientProgramPage reading an archived exercise', () => {
     // assert
     expect(within(day()).getByText('Exercise removed')).toBeInTheDocument();
     expect(within(day()).queryByRole('button', { name })).not.toBeInTheDocument();
+  });
+});
+
+describe('ClientProgramPage as the new-version story ships it', () => {
+  const AT_SCOPE = '&pscope=new-version&jstage=program-ready';
+
+  it('heads the page with New version alone and warns about the unfilled block 14 days off', () => {
+    // act
+    renderPage('c1', `&pseed=published-reading&jready=two-weeks-ago${AT_SCOPE}`);
+
+    // assert
+    const header = screen.getByRole('banner');
+    expect(within(header).getByRole('button', { name: 'New version' })).toBeInTheDocument();
+    expect(within(header).queryByRole('link')).not.toBeInTheDocument();
+    expect(screen.getByText('Block 2 starts in 14 days, not filled')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Open document/ })).not.toBeInTheDocument();
+  });
+
+  it('shows New version as starting while the request runs, then opens the builder', async () => {
+    // arrange
+    const user = userEvent.setup();
+    renderPage('c1', `&pseed=published-reading${AT_SCOPE}`);
+
+    // act
+    await user.click(within(screen.getByRole('banner')).getByRole('button', { name: 'New version' }));
+
+    // assert
+    const starting = within(screen.getByRole('banner')).getByRole('button', { name: 'Starting…' });
+    expect(starting).toHaveAttribute('aria-busy', 'true');
+    expect(starting).toHaveFocus();
+    expect(await screen.findByText('builder', {}, SERVICE_TIMEOUT)).toBeInTheDocument();
+  });
+
+  it('gives New version back with the reason under it when the request fails', async () => {
+    // arrange
+    const user = userEvent.setup();
+    renderPage('c1', `&pseed=published-reading&pwrite=fails${AT_SCOPE}`);
+
+    // act
+    await user.click(within(screen.getByRole('banner')).getByRole('button', { name: 'New version' }));
+
+    // assert
+    const header = screen.getByRole('banner');
+    expect(await within(header).findByRole('alert', {}, SERVICE_TIMEOUT)).toHaveTextContent("The new version wasn't started. Try again.");
+    expect(within(header).getByRole('button', { name: 'New version' })).not.toHaveAttribute('aria-busy');
+    expect(screen.queryByText('builder')).not.toBeInTheDocument();
+  });
+
+  it('heads the page with Continue draft while a draft exists', () => {
+    // act
+    renderPage('c1', `&pseed=versions-and-draft&jready=five-weeks-ago${AT_SCOPE}`);
+
+    // assert
+    const header = screen.getByRole('banner');
+    expect(within(header).getByRole('link', { name: 'Continue draft' })).toHaveAttribute('href', '/coach/clients/c1/program/draft');
+    expect(within(header).queryByRole('button', { name: 'New version' })).not.toBeInTheDocument();
+  });
+
+  it('heads the page with no action once her coaching has ended and no draft exists', () => {
+    // act
+    renderPage('c1', `&pseed=published-reading&jsub=ended${AT_SCOPE}`);
+
+    // assert
+    const header = screen.getByRole('banner');
+    expect(within(header).queryByRole('button')).not.toBeInTheDocument();
+    expect(within(header).queryByRole('link')).not.toBeInTheDocument();
+    expect(screen.queryByText(/not filled/)).not.toBeInTheDocument();
+  });
+
+  it('lists the draft with its origin and Continue draft, then the published and the superseded version with their dates and nothing to press', () => {
+    // act
+    renderPage('c1', `&pseed=versions-and-draft&jready=five-weeks-ago${AT_SCOPE}`);
+
+    // assert
+    const versions = within(screen.getByRole('region', { name: 'Versions' })).getAllByRole('listitem');
+    expect(versions).toHaveLength(3);
+    expect(versions[0]).toHaveTextContent(/^Version 3Draftfrom version 2Continue draft$/);
+    expect(within(versions[0]).getByRole('link', { name: 'Continue draft' })).toHaveAttribute('href', '/coach/clients/c1/program/draft');
+    expect(versions[1]).toHaveTextContent(/^Version 2Published\d{1,2} \w+$/);
+    expect(versions[2]).toHaveTextContent(/^Version 1Superseded\d{1,2} \w+$/);
+    expect(within(versions[1]).queryByRole('link')).not.toBeInTheDocument();
+    expect(within(versions[2]).queryByRole('link')).not.toBeInTheDocument();
+  });
+
+  it('leaves the change note out of the versions list', () => {
+    // act
+    renderPage('c1', `&pseed=two-versions${AT_SCOPE}`);
+
+    // assert
+    expect(screen.queryByText(/^Added a second lower day/)).not.toBeInTheDocument();
+  });
+
+  it('offers New version in the panel of a week whose block is not written yet', () => {
+    // arrange
+    renderPage('c1', '&pseed=draft&jstage=approved&jsub=cancelled&week=5&pscope=new-version');
+    act(() => programs.updateDraft(DEMO_JOURNEY_CALL_ID, withoutExercisesInSecondBlock));
+    act(() => {
+      programs.publishDraft(DEMO_JOURNEY_CALL_ID, new Date());
+    });
+
+    // assert
+    const week = screen.getByRole('region', { name: /^Week 5 of 11/ });
+    const panel = within(week).getByText("This block isn't written yet").parentElement!.parentElement!;
+    expect(within(panel).getByRole('button', { name: 'New version' })).toBeInTheDocument();
   });
 });

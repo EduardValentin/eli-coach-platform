@@ -10,6 +10,8 @@ import { ProgramProvider, usePrograms, type ProgramContextType } from '../../../
 import type { ProgramContent } from '../../../domain/program';
 import { TrainingProvider } from '../../../context/TrainingContext';
 
+const SERVICE_TIMEOUT = { timeout: 4000 };
+
 beforeAll(() => {
   vi.stubGlobal(
     'matchMedia',
@@ -271,7 +273,7 @@ describe('ProgramBlock', () => {
     await user.click(within(programSection()).getByRole('button', { name: 'New version' }));
 
     // assert
-    expect(screen.getByTestId('location')).toHaveTextContent('/coach/clients/c1/program/draft');
+    expect(await screen.findByText('/coach/clients/c1/program/draft', {}, SERVICE_TIMEOUT)).toBeInTheDocument();
     const section = programSection();
     expect(within(section).getByRole('link', { name: 'Continue draft' })).toBeInTheDocument();
     expect(within(section).queryByRole('button', { name: 'New version' })).not.toBeInTheDocument();
@@ -356,6 +358,78 @@ describe('ProgramBlock at the scope of reading the program week by week', () => 
     expect(link).toHaveAttribute('href', '/coach/clients/c1/program?week=1');
     expect(within(section).queryByRole('button', { name: 'New version' })).not.toBeInTheDocument();
     expect(within(section).queryByText(/before it starts/)).not.toBeInTheDocument();
+    expect(within(section).getByRole('link', { name: 'View program' })).toBeInTheDocument();
+  });
+});
+
+describe('ProgramBlock as the new-version story ships it', () => {
+  const AT_SCOPE = '&pscope=new-version&jstage=program-ready';
+
+  function follows(earlier: HTMLElement, later: HTMLElement): boolean {
+    return Boolean(earlier.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING);
+  }
+
+  it('offers View program and then New version on the published card, with the unfilled-block warning and no document', () => {
+    // act
+    renderBlock(`&pseed=published-reading&jready=two-weeks-ago${AT_SCOPE}`);
+
+    // assert
+    const section = programSection();
+    const viewProgram = within(section).getByRole('link', { name: 'View program' });
+    const newVersion = within(section).getByRole('button', { name: 'New version' });
+    expect(follows(viewProgram, newVersion)).toBe(true);
+    expect(within(section).getByText('Block 2 starts in 14 days, not filled')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Open document/ })).not.toBeInTheDocument();
+  });
+
+  it('shows the pressed button as starting, then opens the builder', async () => {
+    // arrange
+    const user = renderBlock(`&pseed=published-reading${AT_SCOPE}`);
+
+    // act
+    await user.click(within(programSection()).getByRole('button', { name: 'New version' }));
+
+    // assert
+    const starting = within(programSection()).getByRole('button', { name: 'Starting…' });
+    expect(starting).toHaveAttribute('aria-busy', 'true');
+    expect(starting).toHaveAttribute('aria-disabled', 'true');
+    expect(await screen.findByText('/coach/clients/c1/program/draft', {}, SERVICE_TIMEOUT)).toBeInTheDocument();
+    expect(within(programSection()).getByRole('link', { name: 'Continue draft' })).toBeInTheDocument();
+  });
+
+  it('gives the button back and says the new version was not started when the program write fails', async () => {
+    // arrange
+    const user = renderBlock(`&pseed=published-reading&pwrite=fails${AT_SCOPE}`);
+
+    // act
+    await user.click(within(programSection()).getByRole('button', { name: 'New version' }));
+
+    // assert
+    const section = programSection();
+    expect(await within(section).findByRole('alert', {}, SERVICE_TIMEOUT)).toHaveTextContent("The new version wasn't started. Try again.");
+    expect(within(section).getByRole('button', { name: 'New version' })).not.toHaveAttribute('aria-busy');
+    expect(screen.getByTestId('location')).toHaveTextContent('/coach/clients/c1');
+    expect(screen.getByTestId('location')).not.toHaveTextContent('/draft');
+  });
+
+  it('offers Continue draft while a draft exists', () => {
+    // act
+    renderBlock(`&pseed=versions-and-draft&jready=five-weeks-ago${AT_SCOPE}`);
+
+    // assert
+    const section = programSection();
+    expect(within(section).getByRole('link', { name: 'Continue draft' })).toHaveAttribute('href', '/coach/clients/c1/program/draft');
+    expect(within(section).queryByRole('button', { name: 'New version' })).not.toBeInTheDocument();
+  });
+
+  it('offers neither once her coaching has ended and no draft exists', () => {
+    // act
+    renderBlock(`&pseed=published-reading&jsub=ended${AT_SCOPE}`);
+
+    // assert
+    const section = programSection();
+    expect(within(section).queryByRole('button', { name: 'New version' })).not.toBeInTheDocument();
+    expect(within(section).queryByRole('link', { name: 'Continue draft' })).not.toBeInTheDocument();
     expect(within(section).getByRole('link', { name: 'View program' })).toBeInTheDocument();
   });
 });

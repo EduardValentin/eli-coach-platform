@@ -23,7 +23,7 @@ type PublishRequest<Published> = { blocks: readonly Block[]; today: Date; publis
 
 const NO_ANSWER = 'The program server did not answer.';
 
-function serverLatency(ms: number): Promise<void> {
+export function serverLatency(ms: number): Promise<void> {
   return new Promise(resolve => setTimeout(resolve, ms));
 }
 

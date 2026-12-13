@@ -5,7 +5,7 @@ import { useAppState } from '../../../context/AppContext';
 import type { ClientJourney } from '../../../domain/journey';
 import type { ProgramVersion } from '../../../domain/program';
 import type { BlockingCode, RuleFinding, WarningCode } from '../../../domain/programRules';
-import { showsLaterStories } from '../../../services/programScope';
+import { showsDocuments } from '../../../services/programScope';
 import { counted } from '../../../utils/counted';
 import { clientDetailPathForJourney, formatJourneyDate, journeyClientName } from '../../../utils/journeyLabels';
 import { DisabledActionHint } from '../../DisabledActionHint';
@@ -295,7 +295,7 @@ export function EditorTopBar({
 }: EditorTopBarProps) {
   const [confirmingDiscard, setConfirmingDiscard] = useState(false);
   if (confirmingDiscard && saving.state === 'changed-elsewhere') setConfirmingDiscard(false);
-  const laterStories = showsLaterStories(useAppState().appState.programScope);
+  const showsPreview = showsDocuments(useAppState().appState.programScope);
   const discardFocusReturn = useFocusKeptWhenChangedElsewhere(saving.state);
   const [profileOpen, setProfileOpen] = useState(false);
   const profileReturnFocus = useRef<HTMLElement | null>(null);
@@ -304,7 +304,7 @@ export function EditorTopBar({
   const showsToolbarIcons = useIsDesktop();
   const name = journeyClientName(journey);
   const libraryAction: RowMenuAction[] = library ? [{ name: 'library', label: library.open ? 'Close exercise library' : 'Exercise library', icon: Library, onSelect: library.onToggle }] : [];
-  const previewAction: RowMenuAction[] = showsPreviewInMenu && laterStories ? [{ name: 'preview', label: 'Preview as client', icon: Eye, onSelect: onPreview }] : [];
+  const previewAction: RowMenuAction[] = showsPreviewInMenu && showsPreview ? [{ name: 'preview', label: 'Preview as client', icon: Eye, onSelect: onPreview }] : [];
   const profileAction: RowMenuAction = {
     name: 'profile',
     label: 'Client profile',
@@ -358,7 +358,7 @@ export function EditorTopBar({
                 <Library size={20} />
               </Button>
             )}
-            {laterStories && (
+            {showsPreview && (
               <Button variant="outline" aria-label="Preview as client" onClick={onPreview} className="max-sm:hidden">
                 <Eye aria-hidden="true" />
                 <span className="hidden lg:inline">Preview as client</span>
