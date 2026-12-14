@@ -12,7 +12,7 @@ export class CoachPromoSignupsPage {
   constructor(private readonly page: Page) {}
 
   private get searchField() {
-    return this.page.getByRole("searchbox", { name: "Search sign-ups" });
+    return this.page.getByRole("searchbox", { name: "Search by email" });
   }
 
   private get statusFilter() {

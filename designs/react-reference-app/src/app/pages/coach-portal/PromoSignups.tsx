@@ -129,7 +129,7 @@ function SignupsToolbar({
       search={
         <SearchField
           id={SEARCH_FIELD_ID}
-          aria-label="Search sign-ups"
+          aria-label="Search by email"
           data-parity="promo-search"
           placeholder="Search by email"
           className="w-full sm:w-72"

@@ -106,7 +106,7 @@ export function PromoSignupsSection({
         }
         search={
           <SearchField
-            aria-label="Search sign-ups"
+            aria-label="Search by email"
             className="w-full sm:w-72"
             data-parity="promo-search"
             id={SEARCH_FIELD_ID}

@@ -74,7 +74,7 @@ export function ClientsSection({ clients, avatarSrcs }: ClientsSectionProps) {
 
         <div className="grid w-full gap-3 sm:w-fit sm:max-w-full">
           <SearchField
-            aria-label="Search clients"
+            aria-label="Search by name or email"
             className="w-full sm:w-72"
             data-parity="clients-search"
             id={SEARCH_FIELD_ID}

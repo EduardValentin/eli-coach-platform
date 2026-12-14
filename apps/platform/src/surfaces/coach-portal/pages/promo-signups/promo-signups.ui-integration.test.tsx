@@ -179,7 +179,7 @@ describe("the coach's promo sign-ups page", () => {
 
     // act
     await user.type(
-      screen.getByRole("searchbox", { name: "Search sign-ups" }),
+      screen.getByRole("searchbox", { name: "Search by email" }),
       "ana",
     );
 
@@ -218,7 +218,7 @@ describe("the coach's promo sign-ups page", () => {
 
     // act
     await user.type(
-      screen.getByRole("searchbox", { name: "Search sign-ups" }),
+      screen.getByRole("searchbox", { name: "Search by email" }),
       "POPESCU",
     );
 
@@ -256,7 +256,7 @@ describe("the coach's promo sign-ups page", () => {
 
     // act
     await user.type(
-      screen.getByRole("searchbox", { name: "Search sign-ups" }),
+      screen.getByRole("searchbox", { name: "Search by email" }),
       "zzz",
     );
 

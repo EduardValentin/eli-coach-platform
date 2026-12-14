@@ -154,7 +154,7 @@ describe('Promo sign-ups page', () => {
     const { user } = await loadedPage('/coach/promos?session=coach');
 
     // act
-    await user.type(screen.getByRole('searchbox', { name: 'Search sign-ups' }), 'zzz');
+    await user.type(screen.getByRole('searchbox', { name: 'Search by email' }), 'zzz');
 
     // assert
     expect(await screen.findByText('No sign-ups match these filters', { exact: true })).toBeInTheDocument();
@@ -211,7 +211,7 @@ describe('Promo sign-ups page', () => {
     expect(status).not.toContainElement(heading);
     expect(screen.getByRole('combobox', { name: 'Promo' })).toBeDisabled();
     expect(screen.getByRole('combobox', { name: 'Status' })).toBeDisabled();
-    expect(screen.getByRole('searchbox', { name: 'Search sign-ups' })).toBeDisabled();
+    expect(screen.getByRole('searchbox', { name: 'Search by email' })).toBeDisabled();
     const table = within(status).getByRole('table', { hidden: true });
     expect(within(table).getAllByRole('columnheader', { hidden: true })).toHaveLength(4);
     expect(within(table).getAllByRole('row', { hidden: true }).slice(1)).toHaveLength(5);
@@ -262,7 +262,7 @@ describe('Promo sign-ups page', () => {
 
     // act
     const before = await promoCounts();
-    await user.type(screen.getByRole('searchbox', { name: 'Search sign-ups' }), 'ana');
+    await user.type(screen.getByRole('searchbox', { name: 'Search by email' }), 'ana');
     const afterSearch = await promoCounts();
 
     // assert
