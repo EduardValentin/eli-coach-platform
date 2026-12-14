@@ -28,6 +28,22 @@ describe('WaitlistOutcome', () => {
     expect(markup).not.toContain('CONFIRMED');
   });
 
+  it.each(['reduced', 'regular'] as const)('shows the plan line "Every coaching plan" in the hero of the %s variant', async (variant) => {
+    // arrange
+    await mountWaitlistOutcome(variant);
+
+    // act
+    const planLine = screen.getByText('Every coaching plan');
+
+    // assert
+    expect(planLine).toHaveStyle({
+      display: 'inline-block',
+      borderRadius: '999px',
+      padding: '7px 14px',
+      textTransform: 'uppercase',
+    });
+  });
+
   it('places the regular-pricing allocation before the confirmation, not at joining', async () => {
     // arrange
     // act

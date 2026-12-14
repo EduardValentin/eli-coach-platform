@@ -20,6 +20,7 @@ export type WaitlistOutcomeProps = {
 };
 
 const DEFAULT_CONTACT_EMAIL = 'contact@evoa.fit';
+const PLAN_LABEL = 'Every coaching plan';
 
 const BRAND = {
   pink: '#C81D6B',
@@ -127,6 +128,7 @@ export function WaitlistOutcome({
               </EmailHeading>
               <div style={heroAccentRuleStyle} />
               <EmailText style={heroSubheadStyle}>{content.subhead}</EmailText>
+              <EmailText style={heroPlanStyle}>{PLAN_LABEL}</EmailText>
             </EmailSection>
 
             <EmailSection style={letterSectionStyle}>
@@ -307,6 +309,21 @@ const heroSubheadStyle: React.CSSProperties = {
   maxWidth: '420px',
   marginLeft: 'auto',
   marginRight: 'auto',
+};
+
+const heroPlanStyle: React.CSSProperties = {
+  border: `1px solid ${BRAND.pinkBorder}`,
+  borderRadius: '999px',
+  color: BRAND.white,
+  display: 'inline-block',
+  fontFamily: FONT_SANS,
+  fontSize: '12px',
+  fontWeight: 600,
+  letterSpacing: '0.08em',
+  lineHeight: 1.4,
+  margin: '20px 0 0',
+  padding: '7px 14px',
+  textTransform: 'uppercase',
 };
 
 const letterSectionStyle: React.CSSProperties = {
