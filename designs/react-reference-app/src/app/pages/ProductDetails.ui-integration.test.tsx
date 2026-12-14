@@ -7,8 +7,8 @@ import { AssessmentCallProvider } from '../context/AssessmentCallContext';
 import { ClientJourneyProvider } from '../context/ClientJourneyContext';
 import { STORE_PRODUCTS, StoreProvider } from '../context/StoreContext';
 
-function renderProduct(productId: string) {
-  const url = `/store/${productId}`;
+function renderProduct(productId: string, search = '') {
+  const url = `/store/${productId}${search}`;
   window.history.replaceState({}, '', url);
 
   return render(
@@ -79,5 +79,30 @@ describe('ProductDetails included items', () => {
     } finally {
       product.includes = included;
     }
+  });
+});
+
+describe('ProductDetails paid products offering', () => {
+  beforeAll(() => {
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        observe = vi.fn();
+        unobserve = vi.fn();
+        disconnect = vi.fn();
+      },
+    );
+  });
+
+  it('shows the not-found page for a paid product when paid products are off', () => {
+    // arrange
+    renderProduct('fat-loss-30', '?paidproducts=0');
+
+    // act
+    const heading = screen.getByRole('heading', { name: 'Product Not Found' });
+
+    // assert
+    expect(heading).toBeInTheDocument();
+    expect(screen.queryByText('30-Day Fat Loss Plan')).toBeNull();
   });
 });

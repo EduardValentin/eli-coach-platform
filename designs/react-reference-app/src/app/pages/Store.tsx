@@ -1,7 +1,7 @@
 import { useEffect, useState, useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { Navbar } from '../components/Navbar';
-import { useStore, isPaid, STORE_PRODUCTS, PRODUCT_CATEGORIES, PRODUCT_GOALS, ProductCategory, ProductGoal, type Currency } from '../context/StoreContext';
+import { useStore, isPaid, offeredStoreProducts, PRODUCT_CATEGORIES, PRODUCT_GOALS, ProductCategory, ProductGoal, type Currency } from '../context/StoreContext';
 import { useAppState } from '../context/AppContext';
 import { Filter, Euro, DollarSign, Plus, ShoppingBag } from 'lucide-react';
 import { motion } from 'motion/react';
@@ -50,8 +50,9 @@ export function Store() {
   const categories: (ProductCategory | 'All')[] = ['All', ...PRODUCT_CATEGORIES];
   const goals: (ProductGoal | 'All')[] = ['All', ...PRODUCT_GOALS];
 
-  const catalogProducts = appState.isStoreCatalogEmpty ? [] : STORE_PRODUCTS;
+  const catalogProducts = appState.isStoreCatalogEmpty ? [] : offeredStoreProducts(appState);
   const isCatalogEmpty = catalogProducts.length === 0;
+  const { isStorePaidProductsOffered } = appState;
 
   const filteredProducts = useMemo(() => {
     return catalogProducts.filter(product => {
@@ -74,14 +75,16 @@ export function Store() {
         <header className="flex flex-col md:flex-row justify-between items-start md:items-end mb-12 gap-6">
           <div className="max-w-2xl">
             <h1 className="font-serif text-4xl md:text-5xl lg:text-6xl text-foreground mb-4 tracking-tight">
-              Find the right plan
+              {isStorePaidProductsOffered ? 'Find the right plan' : 'Free resources'}
             </h1>
             <p className="text-lg text-copy-muted">
-              Workout and nutrition plans, plus free guides to get you started.
+              {isStorePaidProductsOffered
+                ? 'Workout and nutrition plans, plus free guides to get you started.'
+                : 'Free workout and nutrition guides to get you started.'}
             </p>
           </div>
 
-          {!isCatalogEmpty && (
+          {isStorePaidProductsOffered && !isCatalogEmpty && (
             <ChoiceGroup
               aria-label="Currency"
               look="pill"
@@ -229,9 +232,11 @@ export function Store() {
             {/* Free Resources Section */}
             {freeProducts.length > 0 && (
               <section>
-                <h2 className="font-serif text-3xl text-foreground mb-8 pb-4 px-3 border-b border-control-border-soft">
-                  Free resources
-                </h2>
+                {isStorePaidProductsOffered && (
+                  <h2 className="font-serif text-3xl text-foreground mb-8 pb-4 px-3 border-b border-control-border-soft">
+                    Free resources
+                  </h2>
+                )}
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
                   {freeProducts.map(product => (
                     <motion.article

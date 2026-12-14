@@ -6,18 +6,20 @@ import { Store } from './Store';
 import { AppProvider } from '../context/AppContext';
 import { AssessmentCallProvider } from '../context/AssessmentCallContext';
 import { ClientJourneyProvider } from '../context/ClientJourneyContext';
+import { CartDrawer } from '../components/CartDrawer';
 import { StoreProvider } from '../context/StoreContext';
 
-function renderStore() {
-  window.history.replaceState({}, '', '/store');
+function renderStore(url = '/store') {
+  window.history.replaceState({}, '', url);
 
   return render(
-    <MemoryRouter initialEntries={['/store']}>
+    <MemoryRouter initialEntries={[url]}>
       <AppProvider>
         <StoreProvider>
           <AssessmentCallProvider>
             <ClientJourneyProvider>
               <Store />
+              <CartDrawer />
             </ClientJourneyProvider>
           </AssessmentCallProvider>
         </StoreProvider>
@@ -94,5 +96,67 @@ describe('Store currency', () => {
     // assert
     expect(screen.getByRole('radio', { name: 'EUR' })).toBeChecked();
     expect(screen.getByText('€39.00')).toBeInTheDocument();
+  });
+});
+
+describe('Store paid products offering', () => {
+  beforeAll(() => {
+    vi.stubGlobal('IntersectionObserver', IntersectionObserverStub);
+  });
+
+  afterAll(() => {
+    vi.unstubAllGlobals();
+  });
+
+  afterEach(() => {
+    localStorage.clear();
+  });
+
+  it('shows only free resources under the free-only heading when paid products are off', () => {
+    // arrange
+    renderStore('/store?paidproducts=0');
+
+    // act
+    const addActions = screen.getAllByRole('button', { name: /^Get .+ for free$/ });
+
+    // assert
+    expect(screen.getByRole('heading', { level: 1, name: 'Free resources' })).toBeInTheDocument();
+    expect(screen.getByText('Free workout and nutrition guides to get you started.')).toBeInTheDocument();
+    expect(screen.queryByRole('radiogroup', { name: 'Currency' })).toBeNull();
+    expect(screen.queryByRole('heading', { level: 2, name: 'Plans' })).toBeNull();
+    expect(screen.queryByRole('heading', { level: 2, name: 'Free resources' })).toBeNull();
+    expect(addActions).toHaveLength(3);
+    expect(screen.queryByRole('button', { name: /^Add .+ to cart$/ })).toBeNull();
+  });
+
+  it('drops paid items from a saved cart when paid products are off', async () => {
+    // arrange
+    const user = userEvent.setup();
+    localStorage.setItem(
+      'evoa.storeCart',
+      JSON.stringify({ productIds: ['fat-loss-30', 'hormone-harmony-ebook'], version: 1 }),
+    );
+    renderStore('/store?paidproducts=0');
+
+    // act
+    await user.click(screen.getAllByRole('button', { name: 'Open cart' })[0]);
+
+    // assert
+    const cart = screen.getByRole('dialog');
+    expect(within(cart).getByText('Hormone Harmony E-Book')).toBeInTheDocument();
+    expect(within(cart).queryByText('30-Day Fat Loss Plan')).toBeNull();
+    expect(localStorage.getItem('evoa.storeCart')).not.toContain('fat-loss-30');
+  });
+
+  it("keeps today's store when paid products are on", () => {
+    // arrange
+    renderStore('/store');
+
+    // act
+    const heading = screen.getByRole('heading', { level: 1, name: 'Find the right plan' });
+
+    // assert
+    expect(heading).toBeInTheDocument();
+    expect(screen.getByRole('radiogroup', { name: 'Currency' })).toBeInTheDocument();
   });
 });

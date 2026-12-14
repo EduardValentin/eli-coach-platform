@@ -1,3 +1,4 @@
+import { useAppState, type AppState } from './AppContext';
 import { createContext, useContext, useEffect, useState, ReactNode, useMemo } from 'react';
 
 export type ProductCategory = 'Workouts' | 'Nutrition Plans' | 'E-Books';
@@ -140,6 +141,10 @@ const STORE_PRODUCT_CONTENT: Product[] = [
 ];
 
 export const STORE_PRODUCTS: Product[] = STORE_PRODUCT_CONTENT.map(withDisplayOrder);
+
+export function offeredStoreProducts(state: Pick<AppState, 'isStorePaidProductsOffered'>): Product[] {
+  return state.isStorePaidProductsOffered ? STORE_PRODUCTS : STORE_PRODUCTS.filter((product) => !isPaid(product));
+}
 
 export type Currency = 'EUR' | 'USD';
 
@@ -292,8 +297,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [cartNotice, setCartNotice] = useState<CartNotice | null>(null);
   const [currency, setCurrencyState] = useState<Currency>(loadCurrency);
+  const { appState } = useAppState();
 
   useEffect(() => rememberCart(cart), [cart]);
+
+  useEffect(() => {
+    if (appState.isStorePaidProductsOffered) return;
+    setCart((prev) => (prev.some((item) => isPaid(item.product)) ? prev.filter((item) => !isPaid(item.product)) : prev));
+  }, [appState.isStorePaidProductsOffered]);
 
   const setCurrency = (next: Currency) => {
     setCurrencyState(next);
