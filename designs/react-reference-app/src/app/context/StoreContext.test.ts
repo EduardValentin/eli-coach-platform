@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { filterChoicesOf, formatStorePrice, listedValuesInDisplayOrder, PRODUCT_GOALS } from './StoreContext';
+import { filterChoicesOf, formatStorePrice, PRODUCT_GOALS } from './StoreContext';
 
 describe('formatStorePrice', () => {
   it.each([
@@ -16,19 +16,6 @@ describe('formatStorePrice', () => {
 
     // assert
     expect(formatted).toBe(expected);
-  });
-});
-
-describe('listedValuesInDisplayOrder', () => {
-  it('keeps only the listed values, in the display order', () => {
-    // arrange
-    const listed = ['Wellness', 'Muscle Building'] as const;
-
-    // act
-    const values = listedValuesInDisplayOrder(listed, PRODUCT_GOALS);
-
-    // assert
-    expect(values).toEqual(['Muscle Building', 'Wellness']);
   });
 });
 

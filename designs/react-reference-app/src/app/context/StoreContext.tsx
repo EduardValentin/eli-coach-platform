@@ -40,7 +40,7 @@ function withDisplayOrder(product: Product): Product {
 
 const MINIMUM_FILTER_CHOICES = 2;
 
-export function listedValuesInDisplayOrder<Value>(
+function listedValuesInDisplayOrder<Value>(
   listedValues: readonly Value[],
   displayOrder: readonly Value[],
 ): Value[] {
