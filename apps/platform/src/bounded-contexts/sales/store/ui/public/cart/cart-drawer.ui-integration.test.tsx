@@ -90,6 +90,32 @@ describe("StoreCartButton", () => {
     ).toBeInTheDocument();
   });
 
+  it("names each cover after its product, the way the prototype does", async () => {
+    // arrange
+    const user = userEvent.setup();
+    server.use(
+      http.get(storeCatalogApiUrl(), () =>
+        HttpResponse.json({
+          products: [createProduct()],
+          paidProductsOffered: true,
+          success: true,
+        }),
+      ),
+    );
+    renderCart();
+
+    // act
+    await user.click(screen.getByRole("button", { name: "Add test resource" }));
+    const drawer = await screen.findByRole("dialog", { name: "Your cart" });
+
+    // assert
+    expect(
+      within(drawer).getByRole("img", {
+        name: `Cover of ${createProduct().title}.`,
+      }),
+    ).toBeInTheDocument();
+  });
+
   it("leaves the bar again once the last product is removed", async () => {
     // arrange
     const user = userEvent.setup();
