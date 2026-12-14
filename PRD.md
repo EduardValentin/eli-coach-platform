@@ -54,7 +54,7 @@ The product is modelled first in a reference prototype application before it is 
 
 ## Access and Roles
 
-1. **Accounts exist only by invitation.** Nobody can sign up on her own. The coach's account is provisioned by the operator; a client's account is created from the invitation her payment triggers. Sign-in uses an email one-time code; creating an account from an invitation needs no code.
+1. **Accounts exist only by invitation.** Nobody can sign up on her own. The coach's account is provisioned by the operator; a client's account is created from the invitation her payment triggers. Sign-in uses an email one-time code; creating an account from an invitation needs no code. The unlinked `/sign-in` address opens the email-code sign-in and then the account's own portal, and ignores any return address.
 2. **Client accounts are invite-only.** A completed payment creates the client and sends her invitation. The invitation is valid for 30 days and can be used once. An expired, used, or unknown invitation link shows the same unavailable page, whichever the reason. Until the client's account exists, the coach can re-send the invitation from her client detail page; each re-send replaces the earlier link, which stops working at once, and restarts the 30 days. A re-send whose email cannot be sent is reported to the coach so she can send it again.
 3. **Client portal access requires invitation, a coaching subscription that has not ended, and submitted onboarding.** A client signing in before her onboarding is submitted is held on the welcome screen or her onboarding and cannot reach the rest of the portal until she submits it. A client whose coaching subscription has ended reaches only the page of Business Rule 67.
 4. **Coach portal access is restricted to the coach role.** Signed-in accounts without the required role see a clear denied-access page.
@@ -234,6 +234,7 @@ Per Business Rule 53.
 ### Account creation and sign-in
 
 1. The coach and invited clients sign in with an email one-time code from the public site. Visitors cannot create an account.
+   Typing `/sign-in` opens the email-code sign-in and then the account's own portal; no page links to it, and it ignores any return address.
 2. A failed sign-in lands on a dedicated page explaining what happened and offering one action to try again.
 3. Signed-in accounts without the required role who open a portal see a dedicated denied-access page with one action back to safety.
 

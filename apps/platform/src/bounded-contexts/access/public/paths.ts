@@ -1,5 +1,8 @@
 import type { AccountRole } from "./session";
 
+export const SIGN_IN_ROUTE_SEGMENT = "sign-in";
+export const SIGN_IN_PATH = `/${SIGN_IN_ROUTE_SEGMENT}`;
+
 export const SIGN_IN_FAILED_ROUTE_SEGMENT = "sign-in-failed";
 export const SIGN_IN_FAILED_PATH = `/${SIGN_IN_FAILED_ROUTE_SEGMENT}`;
 

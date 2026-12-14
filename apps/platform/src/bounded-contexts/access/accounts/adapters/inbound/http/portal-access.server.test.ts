@@ -177,6 +177,48 @@ describe("requirePortalAccess", () => {
   );
 });
 
+describe("redirectToOwnPortal", () => {
+  it("sends an anonymous visitor to Clerk returning to /sign-in without its query", () => {
+    // arrange
+    const access = createAccess({
+      publicAppUrl: "https://evoa.fit",
+      session: { kind: "anonymous" },
+      url: "http://internal:3000/sign-in?redirect_url=https://evil.example",
+    });
+
+    // act
+    const thrown = captureThrown(() => access.redirectToOwnPortal());
+
+    // assert
+    expect(thrown).toBeInstanceOf(Response);
+    expect((thrown as Response).status).toBe(302);
+    expect((thrown as Response).headers.get("location")).toBe(
+      `${SIGN_IN_URL}?redirect_url=${encodeURIComponent("https://evoa.fit/sign-in")}`,
+    );
+  });
+
+  it.each([
+    ["COACH", "/coach"],
+    ["CLIENT", "/client"],
+  ] as const)("sends the %s to %s", (role, portalPath) => {
+    // arrange
+    const access = createAccess({
+      session: {
+        account: buildAccount({ role }),
+        kind: "authenticated",
+      },
+      url: "https://eli.example/sign-in",
+    });
+
+    // act
+    const thrown = captureThrown(() => access.redirectToOwnPortal());
+
+    // assert
+    expect((thrown as Response).status).toBe(302);
+    expect((thrown as Response).headers.get("location")).toBe(portalPath);
+  });
+});
+
 function captureThrown(thunk: () => unknown): unknown {
   try {
     thunk();

@@ -2,6 +2,7 @@ import { index, relative } from "@react-router/dev/routes";
 
 import {
   INVITATION_ROUTE_SEGMENT,
+  SIGN_IN_ROUTE_SEGMENT,
   SIGN_IN_FAILED_ROUTE_SEGMENT,
 } from "../../bounded-contexts/access/public/paths";
 import { legalRoutes } from "../../bounded-contexts/legal/routes";
@@ -22,6 +23,7 @@ export const publicSiteRoutes = [
     ...schedulingRoutes.publicSiteShell,
     ...salesRoutes.publicSiteShell,
   ]),
+  route(SIGN_IN_ROUTE_SEGMENT, "./pages/sign-in/sign-in.tsx"),
   route(
     SIGN_IN_FAILED_ROUTE_SEGMENT,
     "./pages/sign-in-failed/sign-in-failed.tsx",
