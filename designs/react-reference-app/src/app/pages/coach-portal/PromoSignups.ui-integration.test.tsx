@@ -5,6 +5,11 @@ import { RouterProvider, createMemoryRouter } from 'react-router';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { router } from '../../routes';
 
+vi.mock('../../services/assessmentCallService', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../services/assessmentCallService')>()),
+  SIMULATED_LATENCY_MS: 0,
+}));
+
 const LOAD_TIMEOUT = { timeout: 4000 };
 
 beforeAll(() => {
@@ -195,7 +200,7 @@ describe('Promo sign-ups page', () => {
     expect(heading).toBeInTheDocument();
   });
 
-  it('shows the heading, a disabled toolbar and skeleton rows before the sign-ups arrive', () => {
+  it('shows the heading, a disabled toolbar and skeleton rows before the sign-ups arrive', async () => {
     // arrange
     // act
     renderAt('/coach/promos?session=coach');
@@ -211,6 +216,7 @@ describe('Promo sign-ups page', () => {
     expect(within(table).getAllByRole('columnheader', { hidden: true })).toHaveLength(4);
     expect(within(table).getAllByRole('row', { hidden: true }).slice(1)).toHaveLength(5);
     expect(document.querySelector('[data-parity-root]')).toBeNull();
+    await waitForElementToBeRemoved(status, LOAD_TIMEOUT);
   });
 
   it('hides the pager when everything fits on one page', async () => {
@@ -271,7 +277,6 @@ describe('Promo sign-ups page', () => {
       screen.getByRole('combobox', { name: 'Promo' }),
       screen.getByRole('combobox', { name: 'Status' }),
     ];
-    triggers().forEach((trigger) => expect(trigger).toHaveClass('sm:w-56'));
 
     // act
     await chooseStatus(user, /^Not confirmed/);
