@@ -2255,6 +2255,9 @@
   ],
   "coach-promos-active": [
     {
+      "use": "pending-checkins-empty"
+    },
+    {
       "click": "[data-parity=\"link-promos\"]"
     },
     {

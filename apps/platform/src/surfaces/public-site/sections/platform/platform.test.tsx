@@ -4,12 +4,14 @@ import "@testing-library/jest-dom/vitest";
 
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it } from "vitest";
+import { StrictMode } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { PublicPlatform } from "./platform";
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
 });
 
 function renderPlatform() {
@@ -97,6 +99,39 @@ describe("PublicPlatform", () => {
     expect(screen.getByText("Day 6–13")).toBeInTheDocument();
     expect(screen.getByText("Day 14–16")).toBeInTheDocument();
     expect(screen.getByText("Day 17–28")).toBeInTheDocument();
+  });
+
+  it("leaves the page where it is on first render, even when React replays its effects", () => {
+    // arrange
+    const scrollIntoView = vi.spyOn(Element.prototype, "scrollIntoView");
+
+    // act
+    render(
+      <StrictMode>
+        <PublicPlatform />
+      </StrictMode>,
+    );
+
+    // assert
+    expect(scrollIntoView).not.toHaveBeenCalled();
+  });
+
+  it("brings the chosen capability into view when one is selected", async () => {
+    // arrange
+    const user = userEvent.setup();
+    const scrollIntoView = vi.spyOn(Element.prototype, "scrollIntoView");
+
+    render(
+      <StrictMode>
+        <PublicPlatform />
+      </StrictMode>,
+    );
+
+    // act
+    await user.click(getCloudButtons("Nutrition planner")[0]);
+
+    // assert
+    expect(scrollIntoView).toHaveBeenCalled();
   });
 
   it("keeps phone proposal actions visual instead of interactive", async () => {
