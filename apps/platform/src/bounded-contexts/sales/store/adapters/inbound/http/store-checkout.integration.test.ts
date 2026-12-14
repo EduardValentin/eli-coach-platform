@@ -1045,6 +1045,9 @@ describe("Store checkout integration", () => {
         [FAT_LOSS.slug, HORMONE_HARMONY.slug, NUTRITIONAL_RESET.slug].sort(),
       );
       expect(before.app_store_orders).toHaveLength(1);
+      expect(before.app_acquisitions).not.toHaveLength(0);
+      expect(before.app_download_grants).not.toHaveLength(0);
+      expect(before.app_product_price_revisions).not.toHaveLength(0);
       expect(afterOff).toEqual(before);
       expect(afterOn).toEqual(before);
       expect(afterOffAgain).toEqual(before);

@@ -633,6 +633,9 @@ describe("Store integration", () => {
       // assert
       expect(response.status).toBe(200);
       expect(document).toContain("Free resources");
+      expect(document).toContain("Free Guide");
+      expect(document).not.toMatch(/39[.,]00/);
+      expect(document).not.toContain("€");
       expect(document).not.toContain("Find the right plan");
       expect(document).not.toContain("Currency");
       expect(document).not.toContain("Hormone Harmony");
