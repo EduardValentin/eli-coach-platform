@@ -137,7 +137,7 @@ async function captureRedirect(loading: Promise<unknown>) {
 function createLoaderArguments(url: string, products: readonly unknown[]) {
   return createLoaderArgumentsForResponse(
     url,
-    Response.json({ products, success: true }),
+    Response.json({ products, paidProductsOffered: true, success: true }),
   );
 }
 

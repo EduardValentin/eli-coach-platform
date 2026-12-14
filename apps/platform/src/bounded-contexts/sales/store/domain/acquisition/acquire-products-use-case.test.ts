@@ -5,8 +5,10 @@ import {
   type EmailSubaddressPolicy,
 } from "~/shared/submission-checks/email-address";
 import {
+  OfferedCatalog,
   ProductPricing,
   PublishedProduct,
+  type PaidProductsOfferPort,
   type StoreCatalogPort,
 } from "../product";
 
@@ -105,9 +107,34 @@ function createDelivery(): ProductDeliveryPort {
   };
 }
 
+const paidProduct = PublishedProduct.reconstitute({
+  ...product,
+  pricing: ProductPricing.reconstitute({
+    kind: "paid",
+    eurCents: 3900,
+    usdCents: 4500,
+  }),
+  slug: "glute-plan",
+});
+
+const offeringPaidProducts: PaidProductsOfferPort = {
+  areOffered: () => Promise.resolve(true),
+};
+const decliningPaidProducts: PaidProductsOfferPort = {
+  areOffered: () => Promise.resolve(false),
+};
+
+function offeringCatalog(storeCatalogPort: StoreCatalogPort): OfferedCatalog {
+  return new OfferedCatalog({
+    storeCatalogPort,
+    paidProductsOfferPort: offeringPaidProducts,
+  });
+}
+
 function createUseCase(options: {
   storeAcquisitionsPort?: StoreAcquisitionsPort;
   storeCatalogPort?: StoreCatalogPort;
+  paidProductsOfferPort?: PaidProductsOfferPort;
   productDeliveryPort?: ProductDeliveryPort;
   emailSubaddresses?: EmailSubaddressPolicy;
   incidents?: ReturnType<typeof createAcquisitionIncidents>;
@@ -158,7 +185,11 @@ function createUseCase(options: {
     payloadDigestGenerator,
     acquireProductsUseCase: new AcquireProductsUseCase({
       storeAcquisitionsPort,
-      storeCatalogPort: options.storeCatalogPort ?? createCatalog(),
+      offeredCatalog: new OfferedCatalog({
+        storeCatalogPort: options.storeCatalogPort ?? createCatalog(),
+        paidProductsOfferPort:
+          options.paidProductsOfferPort ?? offeringPaidProducts,
+      }),
       clockPort: { now: () => fixedNow },
       consentVersionsPort: {
         current: () => ({
@@ -270,19 +301,11 @@ describe("AcquireProductsUseCase", () => {
     // arrange
     const storeAcquisitionsPort = createAcquisitions();
     const productDeliveryPort = createDelivery();
-    const paidProduct = PublishedProduct.reconstitute({
-      ...product,
-      pricing: ProductPricing.reconstitute({
-        kind: "paid",
-        eurCents: 3900,
-        usdCents: 4500,
-      }),
-      slug: "glute-plan",
-    });
     const { acquireProductsUseCase } = createUseCase({
       storeAcquisitionsPort,
       storeCatalogPort: createCatalog([product, paidProduct]),
       productDeliveryPort,
+      paidProductsOfferPort: offeringPaidProducts,
     });
 
     // act
@@ -295,6 +318,32 @@ describe("AcquireProductsUseCase", () => {
     expect(result).toEqual({
       status: "paid_products",
       paidProductSlugs: ["glute-plan"],
+    });
+    expect(storeAcquisitionsPort.prepareAcquisition).not.toHaveBeenCalled();
+    expect(productDeliveryPort.deliver).not.toHaveBeenCalled();
+  });
+
+  it("refuses a paid product as unavailable while paid products are not offered", async () => {
+    // arrange
+    const storeAcquisitionsPort = createAcquisitions();
+    const productDeliveryPort = createDelivery();
+    const { acquireProductsUseCase } = createUseCase({
+      storeAcquisitionsPort,
+      storeCatalogPort: createCatalog([product, paidProduct]),
+      productDeliveryPort,
+      paidProductsOfferPort: decliningPaidProducts,
+    });
+
+    // act
+    const result = await acquireProductsUseCase.execute({
+      ...command,
+      productSlugs: ["hormone-harmony", "glute-plan"],
+    });
+
+    // assert
+    expect(result).toEqual({
+      status: "unavailable_products",
+      availableProductSlugs: ["hormone-harmony"],
     });
     expect(storeAcquisitionsPort.prepareAcquisition).not.toHaveBeenCalled();
     expect(productDeliveryPort.deliver).not.toHaveBeenCalled();
@@ -321,7 +370,7 @@ describe("AcquireProductsUseCase", () => {
     };
     const acquireProductsUseCase = new AcquireProductsUseCase({
       storeAcquisitionsPort,
-      storeCatalogPort,
+      offeredCatalog: offeringCatalog(storeCatalogPort),
       clockPort: { now: () => fixedNow },
       consentVersionsPort: {
         current: () => ({
@@ -523,7 +572,7 @@ describe("AcquireProductsUseCase", () => {
     };
     const acquireProductsUseCase = new AcquireProductsUseCase({
       storeAcquisitionsPort,
-      storeCatalogPort: createCatalog([]),
+      offeredCatalog: offeringCatalog(createCatalog([])),
       clockPort: { now: () => fixedNow },
       consentVersionsPort: {
         current: () => ({
@@ -582,7 +631,7 @@ describe("AcquireProductsUseCase", () => {
     const storeCatalogPort = createCatalog();
     const acquireProductsUseCase = new AcquireProductsUseCase({
       storeAcquisitionsPort,
-      storeCatalogPort,
+      offeredCatalog: offeringCatalog(storeCatalogPort),
       clockPort: { now: () => fixedNow },
       consentVersionsPort: {
         current: () => ({
@@ -621,7 +670,7 @@ describe("AcquireProductsUseCase", () => {
     const productDeliveryPort = createDelivery();
     const acquireProductsUseCase = new AcquireProductsUseCase({
       storeAcquisitionsPort,
-      storeCatalogPort: createCatalog(),
+      offeredCatalog: offeringCatalog(createCatalog()),
       clockPort: { now: () => fixedNow },
       consentVersionsPort: {
         current: () => ({

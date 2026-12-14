@@ -70,6 +70,7 @@ describe("StoreCartButton", () => {
       http.get(storeCatalogApiUrl(), () =>
         HttpResponse.json({
           products: [createProduct()],
+          paidProductsOffered: true,
           success: true,
         }),
       ),
@@ -97,6 +98,7 @@ describe("StoreCartButton", () => {
       http.get(storeCatalogApiUrl(), () =>
         HttpResponse.json({
           products: [createProduct()],
+          paidProductsOffered: true,
           success: true,
         }),
       ),
@@ -167,6 +169,7 @@ describe("StoreCartDrawer", () => {
       http.get(storeCatalogApiUrl(), () =>
         HttpResponse.json({
           products: [createProduct()],
+          paidProductsOffered: true,
           success: true,
         }),
       ),
@@ -194,6 +197,7 @@ describe("StoreCartDrawer", () => {
       http.get(storeCatalogApiUrl(), () =>
         HttpResponse.json({
           products: [createProduct()],
+          paidProductsOffered: true,
           success: true,
         }),
       ),
@@ -225,6 +229,7 @@ describe("StoreCartDrawer", () => {
       http.get(storeCatalogApiUrl(), () =>
         HttpResponse.json({
           products: [createProduct()],
+          paidProductsOffered: true,
           success: true,
         }),
       ),
@@ -259,6 +264,7 @@ describe("StoreCartDrawer", () => {
       http.get(storeCatalogApiUrl(), () =>
         HttpResponse.json({
           products: [createProduct()],
+          paidProductsOffered: true,
           success: true,
         }),
       ),
@@ -295,6 +301,7 @@ describe("StoreCartDrawer", () => {
       http.get(storeCatalogApiUrl(), () =>
         HttpResponse.json({
           products: [createProduct()],
+          paidProductsOffered: true,
           success: true,
         }),
       ),
@@ -326,6 +333,7 @@ describe("StoreCartDrawer", () => {
       http.get(storeCatalogApiUrl(), () =>
         HttpResponse.json({
           products: [createProduct()],
+          paidProductsOffered: true,
           success: true,
         }),
       ),
@@ -353,6 +361,7 @@ describe("StoreCartDrawer", () => {
       http.get(storeCatalogApiUrl(), () =>
         HttpResponse.json({
           products: [createProduct()],
+          paidProductsOffered: true,
           success: true,
         }),
       ),
@@ -416,6 +425,7 @@ describe("StoreCartDrawer", () => {
       http.get(storeCatalogApiUrl(), () =>
         HttpResponse.json({
           products: [createProduct()],
+          paidProductsOffered: true,
           success: true,
         }),
       ),
@@ -467,6 +477,7 @@ describe("StoreCartDrawer", () => {
       http.get(storeCatalogApiUrl(), () =>
         HttpResponse.json({
           products: [createProduct()],
+          paidProductsOffered: true,
           success: true,
         }),
       ),
@@ -515,6 +526,7 @@ describe("StoreCartDrawer", () => {
       http.get(storeCatalogApiUrl(), () =>
         HttpResponse.json({
           products: [createProduct()],
+          paidProductsOffered: true,
           success: true,
         }),
       ),
@@ -570,6 +582,7 @@ describe("StoreCartDrawer", () => {
       http.get(storeCatalogApiUrl(), () =>
         HttpResponse.json({
           products: [createProduct()],
+          paidProductsOffered: true,
           success: true,
         }),
       ),
@@ -605,6 +618,7 @@ describe("StoreCartDrawer", () => {
       http.get(storeCatalogApiUrl(), () =>
         HttpResponse.json({
           products: [createProduct()],
+          paidProductsOffered: true,
           success: true,
         }),
       ),
@@ -638,6 +652,7 @@ describe("StoreCartDrawer", () => {
       http.get(storeCatalogApiUrl(), () =>
         HttpResponse.json({
           products: [createProduct()],
+          paidProductsOffered: true,
           success: true,
         }),
       ),
@@ -709,6 +724,7 @@ describe("StoreCartDrawer", () => {
         http.get(storeCatalogApiUrl(), () =>
           HttpResponse.json({
             products: [createProduct()],
+            paidProductsOffered: true,
             success: true,
           }),
         ),
@@ -765,6 +781,7 @@ describe("StoreCartDrawer", () => {
       http.get(storeCatalogApiUrl(), () =>
         HttpResponse.json({
           products: [createProduct()],
+          paidProductsOffered: true,
           success: true,
         }),
       ),
@@ -825,6 +842,7 @@ describe("StoreCartDrawer", () => {
       http.get(storeCatalogApiUrl(), () =>
         HttpResponse.json({
           products: [createProduct()],
+          paidProductsOffered: true,
           success: true,
         }),
       ),
@@ -894,6 +912,7 @@ describe("StoreCartDrawer", () => {
       http.get(storeCatalogApiUrl(), () =>
         HttpResponse.json({
           products: [createProduct()],
+          paidProductsOffered: true,
           success: true,
         }),
       ),
@@ -952,6 +971,7 @@ describe("StoreCartDrawer", () => {
       http.get(storeCatalogApiUrl(), () =>
         HttpResponse.json({
           products: [createProduct()],
+          paidProductsOffered: true,
           success: true,
         }),
       ),
@@ -1018,6 +1038,7 @@ describe("StoreCartDrawer with plans", () => {
       http.get(storeCatalogApiUrl(), () =>
         HttpResponse.json({
           products: [...createPlans(), createProduct()],
+          paidProductsOffered: true,
           success: true,
         }),
       ),
@@ -1045,7 +1066,11 @@ describe("StoreCartDrawer with plans", () => {
     seedCart(["fat-loss-plan", "bigger-glutes-plan"]);
     server.use(
       http.get(storeCatalogApiUrl(), () =>
-        HttpResponse.json({ products: createPlans(), success: true }),
+        HttpResponse.json({
+          products: createPlans(),
+          paidProductsOffered: true,
+          success: true,
+        }),
       ),
     );
     renderCart({ initialCurrency: "USD" });
@@ -1068,7 +1093,11 @@ describe("StoreCartDrawer with plans", () => {
     const user = userEvent.setup();
     server.use(
       http.get(storeCatalogApiUrl(), () =>
-        HttpResponse.json({ products: [createProduct()], success: true }),
+        HttpResponse.json({
+          products: [createProduct()],
+          paidProductsOffered: true,
+          success: true,
+        }),
       ),
     );
     renderCart();

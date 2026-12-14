@@ -1,4 +1,4 @@
-import type { PublishedProduct, StoreCatalogPort } from "../product";
+import type { OfferedCatalog, PublishedProduct } from "../product";
 import type { ClockPort } from "../clock-port";
 import type { EmailAcceptancePort } from "../email-acceptance-port";
 
@@ -38,7 +38,7 @@ export type AcquireProductsResult =
 
 type AcquireProductsUseCaseOptions = {
   storeAcquisitionsPort: StoreAcquisitionsPort;
-  storeCatalogPort: StoreCatalogPort;
+  offeredCatalog: OfferedCatalog;
   clockPort: ClockPort;
   consentVersionsPort: ConsentVersionsPort;
   productDeliveryPort: ProductDeliveryPort;
@@ -260,7 +260,7 @@ export class AcquireProductsUseCase {
 
   private async loadCatalog(): Promise<readonly PublishedProduct[] | null> {
     try {
-      return await this.options.storeCatalogPort.getPublishedCatalog();
+      return (await this.options.offeredCatalog.list()).products;
     } catch {
       return null;
     }

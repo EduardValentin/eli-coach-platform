@@ -186,7 +186,11 @@ describe("store catalog", () => {
     const user = userEvent.setup();
     server.use(
       http.get(storeCatalogApiUrl(), () =>
-        HttpResponse.json({ products: [createPlan()], success: true }),
+        HttpResponse.json({
+          products: [createPlan()],
+          paidProductsOffered: true,
+          success: true,
+        }),
       ),
     );
     renderStore({ products: [createPlan()] });
@@ -265,7 +269,11 @@ describe("store catalog", () => {
     const user = userEvent.setup();
     server.use(
       http.get(storeCatalogApiUrl(), () =>
-        HttpResponse.json({ products: [createPlan()], success: true }),
+        HttpResponse.json({
+          products: [createPlan()],
+          paidProductsOffered: true,
+          success: true,
+        }),
       ),
     );
     renderStore({ products: [createPlan()] });
@@ -379,6 +387,7 @@ describe("store catalog", () => {
       http.get(storeCatalogApiUrl(), () =>
         HttpResponse.json({
           products: [createProduct()],
+          paidProductsOffered: true,
           success: true,
         }),
       ),
@@ -923,6 +932,7 @@ function seedCancelledCheckout() {
     http.get(storeCatalogApiUrl(), () =>
       HttpResponse.json({
         products: [createPlan(), createProduct()],
+        paidProductsOffered: true,
         success: true,
       }),
     ),

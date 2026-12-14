@@ -71,6 +71,7 @@ describe("Store management integration", () => {
 
   beforeEach(async () => {
     managementAuthorization = await rig.authorizeStorePublishing();
+    await rig.switchPaidProductsOn();
   });
 
   afterEach(async () => {

@@ -531,6 +531,7 @@ describe("Store integration", () => {
 
   it("refuses a free request for a paid product without recording, delivering or counting it", async () => {
     // arrange
+    await rig.switchPaidProductsOn();
     await seedPublishedProductVersion();
     const madePaid = await changeSeededProductPrice({
       idempotencyKey: "reprice-paid",

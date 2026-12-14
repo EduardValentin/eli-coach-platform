@@ -37,6 +37,7 @@ describe("store catalog API under an application base path", () => {
       http.get(storeApi.storeCatalogApiUrl(), () =>
         HttpResponse.json({
           products: [createProduct()],
+          paidProductsOffered: true,
           success: true,
         }),
       ),

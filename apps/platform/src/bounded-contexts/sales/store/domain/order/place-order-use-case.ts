@@ -4,7 +4,11 @@ import type {
 } from "../acquisition";
 import type { ClockPort } from "../clock-port";
 import type { EmailAcceptancePort } from "../email-acceptance-port";
-import type { PublishedProduct, StoreCatalogPort } from "../product";
+import type {
+  OfferedCatalog,
+  OfferedProducts,
+  PublishedProduct,
+} from "../product";
 
 import { Order } from "./order";
 import { OrderCheckout } from "./order-checkout";
@@ -30,9 +34,15 @@ type CheckoutReturnUrls = {
   cancelUrl: string;
 };
 
+type OrderSubmission = {
+  payloadDigest: string;
+  productSlugs: readonly string[];
+  urls: CheckoutReturnUrls;
+};
+
 type PlaceOrderUseCaseOptions = {
   storeOrdersPort: StoreOrdersPort;
-  storeCatalogPort: StoreCatalogPort;
+  offeredCatalog: OfferedCatalog;
   storeCheckoutPort: StoreCheckoutPort;
   clockPort: ClockPort;
   consentVersionsPort: ConsentVersionsPort;
@@ -59,24 +69,29 @@ export class PlaceOrderUseCase {
     const payloadDigest = this.options.payloadDigestGeneratorPort.digest(
       request.canonicalPayload(),
     );
+    const submission = {
+      payloadDigest,
+      productSlugs: request.productSlugs,
+      urls: command,
+    };
     const existing = await this.options.storeOrdersPort.findByIdempotencyKey(
       request.idempotencyKey,
     );
 
     if (existing) {
-      return this.resume(existing, { payloadDigest, urls: command });
+      return this.resume(existing, submission);
     }
 
-    const catalog = await this.loadCatalog();
+    const offered = await this.loadOffer();
 
-    if (catalog === null) {
+    if (offered === null) {
       return { status: "checkout_unavailable" };
     }
 
     const placement = Order.place({
       id: this.options.orderIdsPort.generate(),
       request,
-      catalog,
+      catalog: offered.products,
       consentVersions: this.options.consentVersionsPort.current(),
       payloadDigest,
       placedAt: this.options.clockPort.now(),
@@ -93,7 +108,7 @@ export class PlaceOrderUseCase {
     }
 
     if (recording.status === "exists") {
-      return this.resume(recording.order, { payloadDigest, urls: command });
+      return this.resume(recording.order, submission);
     }
 
     return this.openCheckout(placement.order, command);
@@ -101,7 +116,7 @@ export class PlaceOrderUseCase {
 
   private async resume(
     order: Order,
-    submission: { payloadDigest: string; urls: CheckoutReturnUrls },
+    submission: OrderSubmission,
   ): Promise<PlaceOrderResult> {
     if (!order.replays(submission.payloadDigest)) {
       return { status: "idempotency_conflict" };
@@ -111,6 +126,22 @@ export class PlaceOrderUseCase {
       return {
         status: "paid",
         checkoutSessionId: order.payment.checkoutSessionId,
+      };
+    }
+
+    const offered = await this.loadOffer();
+
+    if (offered === null) {
+      return { status: "checkout_unavailable" };
+    }
+
+    if (!offered.paidProductsOffered) {
+      return {
+        status: "unavailable_products",
+        availableProductSlugs: offeredSlugsAmong(
+          submission.productSlugs,
+          offered.products,
+        ),
       };
     }
 
@@ -151,11 +182,20 @@ export class PlaceOrderUseCase {
     return { status: "opened", checkoutUrl: checkout.url };
   }
 
-  private async loadCatalog(): Promise<readonly PublishedProduct[] | null> {
+  private async loadOffer(): Promise<OfferedProducts | null> {
     try {
-      return await this.options.storeCatalogPort.getPublishedCatalog();
+      return await this.options.offeredCatalog.list();
     } catch {
       return null;
     }
   }
+}
+
+function offeredSlugsAmong(
+  productSlugs: readonly string[],
+  products: readonly PublishedProduct[],
+): string[] {
+  const offeredSlugs = new Set(products.map((product) => product.slug));
+
+  return productSlugs.filter((slug) => offeredSlugs.has(slug));
 }
