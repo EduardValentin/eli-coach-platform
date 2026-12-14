@@ -174,7 +174,7 @@ Every e2e test carries exactly one tag in its options: `test("…", { tag: "@cri
 - Choose the run's rows with `parity_map.py manifest --rows <ids>`; the capture fails fast on a step that matches no element (`--step-timeout`).
 - Waitlist rows are written directly, because a signup is only confirmed from the link in its email, which the setup cannot read.
 - The setup logs the day it published the reading program. Run the capture with `TZ=UTC` in the same UTC day, so the prototype and the real side date the plan weeks alike.
-- Run the capture from `apps/platform`, where Playwright 1.64.1 is installed, or pass `--playwright-from apps/platform` (or set `PARITY_PLAYWRIGHT_FROM`); another Playwright on the path may not match the installed Chromium.
+- Run the capture from `apps/platform`, where Playwright 1.64.1 is installed, or run captures with `PARITY_PLAYWRIGHT_FROM=<repo>/apps/platform` (or pass `--playwright-from apps/platform`); another Playwright on the path may not match the installed Chromium.
 
 ## Checks
 
