@@ -51,10 +51,7 @@ export function PublicLayout(props: PublicLayoutProps) {
     storePath,
     waitlist,
   } = props;
-  // An anonymous visitor sees no Sign In during the waitlist — there is nothing
-  // yet for them to sign into — but a visitor who is already signed in keeps
-  // her portal link and Sign Out; the cart stays because the free Store is
-  // live in both modes.
+  // Signed-in visitors keep their portal link and Sign Out during the waitlist.
   const showsAuthControls =
     waitlist.offersSignIn || session.kind === "authenticated";
 

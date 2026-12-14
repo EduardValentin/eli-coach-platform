@@ -37,8 +37,8 @@ export function Navbar({ theme = 'transparent' }: { theme?: 'dark' | 'transparen
   // it stays out of the bar until the visitor has added a product.
   const hasCartItems = cart.length > 0;
   // The rule before the actions only earns its place when something follows it.
-  const showsAccountControls = !appState.isWaitlistMode || isSignedIn(appState.session);
-  const hasNavActions = hasCartItems || showsAccountControls;
+  const showsAuthControls = !appState.isWaitlistMode || isSignedIn(appState.session);
+  const hasNavActions = hasCartItems || showsAuthControls;
   const navigate = useNavigate();
   const { search } = useLocation();
   const [isSigningIn, setIsSigningIn] = useState(false);
@@ -127,7 +127,7 @@ export function Navbar({ theme = 'transparent' }: { theme?: 'dark' | 'transparen
 
       {hasNavActions && <div className="w-px h-4 bg-current opacity-20 mx-2"></div>}
 
-      {showsAccountControls && (
+      {showsAuthControls && (
         <>
           {appState.session === 'client' && (
             <Link
@@ -176,7 +176,7 @@ export function Navbar({ theme = 'transparent' }: { theme?: 'dark' | 'transparen
         </button>
       )}
 
-      {showsAccountControls && (
+      {showsAuthControls && (
         <button
           onClick={runAuthAction}
           aria-busy={isSigningIn}
@@ -294,7 +294,7 @@ export function Navbar({ theme = 'transparent' }: { theme?: 'dark' | 'transparen
               </motion.a>
             ))}
 
-            {showsAccountControls && (
+            {showsAuthControls && (
               <motion.div
                 initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.8 }}
                 animate={{ opacity: 1, scale: 1 }}
@@ -336,7 +336,7 @@ export function Navbar({ theme = 'transparent' }: { theme?: 'dark' | 'transparen
               </motion.div>
             )}
 
-            {showsAccountControls && (
+            {showsAuthControls && (
               <motion.button
                 initial={prefersReducedMotion ? false : { opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
