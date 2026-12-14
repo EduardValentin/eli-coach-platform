@@ -3,7 +3,9 @@ import { describe, expect, it, vi } from "vitest";
 import { ListPromoSignupsUseCase } from "./list-promo-signups-use-case";
 import type { PromoSignupRecord, PromoSignupsPort } from "./promo-signups-port";
 
-const PROMO_NAMES = { "all-bundles-launch-1": "Launch waitlist" };
+const PROMO_NAME_BY_CAMPAIGN_SLUG = {
+  "all-bundles-launch-1": "Launch waitlist",
+};
 
 function recordOf(overrides: Partial<PromoSignupRecord>): PromoSignupRecord {
   return {
@@ -20,7 +22,7 @@ function recordOf(overrides: Partial<PromoSignupRecord>): PromoSignupRecord {
 function createUseCase(promoSignupsPort: PromoSignupsPort) {
   const waitlistIncidentsPort = { promoSignupsReadFailed: vi.fn() };
   const useCase = new ListPromoSignupsUseCase({
-    promoNames: PROMO_NAMES,
+    promoNameByCampaignSlug: PROMO_NAME_BY_CAMPAIGN_SLUG,
     promoSignupsPort,
     waitlistIncidentsPort,
   });
@@ -55,7 +57,7 @@ describe("ListPromoSignupsUseCase", () => {
     });
   });
 
-  it("names a promo from PROMO_NAMES and falls back to its slug", async () => {
+  it("names a promo from PROMO_NAME_BY_CAMPAIGN_SLUG and falls back to its slug", async () => {
     // arrange
     const { useCase } = createUseCase({
       listPromoSignups: async () => [

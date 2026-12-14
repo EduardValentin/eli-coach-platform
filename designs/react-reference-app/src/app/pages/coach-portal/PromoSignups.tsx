@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { TicketPercent } from 'lucide-react';
-import { useLocation, useSearchParams } from 'react-router';
+import { useSearchParams } from 'react-router';
 import { CountedSelect } from '../../components/CountedSelect';
 import { EmptyState } from '../../components/EmptyState';
 import { ListPager } from '../../components/ListPager';
@@ -21,6 +21,7 @@ import {
   TableRow,
 } from '../../components/ui/table';
 import { useAppState } from '../../context/AppContext';
+import { useListingSearchParams } from '../../hooks/useListingSearchParams';
 import {
   PROMO_STATUS_LABELS,
   PROMO_STATUSES,
@@ -38,12 +39,11 @@ import {
 } from '../../domain/promoSignups';
 import { listPromoSignups } from '../../services/promoSignupService';
 import { browserTimeZone } from '../../utils/dateFormatters';
-import { pageOf, parsePage } from '../../utils/listPaging';
+import { pageOf } from '../../utils/listPaging';
 
 const PROMO_PARAM = 'promo';
 const STATUS_PARAM = 'status';
 const QUERY_PARAM = 'q';
-const PAGE_PARAM = 'page';
 const SIGNUPS_PER_PAGE = 10;
 const SEARCH_FIELD_ID = 'promo-search';
 const LOADING_ROWS = 5;
@@ -81,16 +81,16 @@ function useListing(): Listing {
   return listing;
 }
 
-type Choose = (param: string, value: string, fallback: string) => void;
+type WriteParams = (values: Record<string, string | null>) => void;
 
 function SignupsToolbar({
   signups,
   selection,
-  choose,
+  write,
 }: {
   signups: PromoSignup[];
   selection: PromoSelection;
-  choose: Choose;
+  write: WriteParams;
 }) {
   const promos = promoOptionsOf(signups);
   const promoLabels: Record<string, string> = {
@@ -108,7 +108,7 @@ function SignupsToolbar({
             options={[ALL, ...promos.map((promo) => promo.id)]}
             labels={promoLabels}
             counts={promoCountsOf(signups, selection)}
-            onChoose={(promo) => choose(PROMO_PARAM, promo, ALL)}
+            onChoose={(promo) => write({ [PROMO_PARAM]: promo === ALL ? null : promo })}
             parity="promo-filter"
             countParity={(option) => `promo-count-${option}`}
             width="fixed"
@@ -119,7 +119,7 @@ function SignupsToolbar({
             options={STATUS_OPTIONS}
             labels={STATUS_FILTER_LABELS}
             counts={statusCountsOf(signups, selection)}
-            onChoose={(status) => choose(STATUS_PARAM, status, ALL)}
+            onChoose={(status) => write({ [STATUS_PARAM]: status === ALL ? null : status })}
             parity="promo-status-filter"
             countParity={(option) => `promo-status-count-${option}`}
             width="fixed"
@@ -134,7 +134,7 @@ function SignupsToolbar({
           placeholder="Search by email"
           className="w-full sm:w-72"
           value={selection.query}
-          onChange={(event) => choose(QUERY_PARAM, event.target.value, '')}
+          onChange={(event) => write({ [QUERY_PARAM]: event.target.value })}
         />
       }
     />
@@ -162,31 +162,31 @@ function SignupRow({
   position: number;
   timeZone: string;
 }) {
-  const hook = (cell: string) => `row-${position}-${cell}`;
+  const cellParity = (cell: string) => `row-${position}-${cell}`;
   return (
     <TableRow data-parity={`row-${position}`}>
       <TableCell
         stackArea="primary"
-        data-parity={hook('email')}
+        data-parity={cellParity('email')}
         className="font-medium text-text-primary"
       >
         {signup.email}
       </TableCell>
       <TableCell
         stackArea="meta"
-        data-parity={hook('promo')}
+        data-parity={cellParity('promo')}
         className="text-sm text-text-secondary"
       >
         {signup.promo.name}
       </TableCell>
       <TableCell
         stackArea="meta"
-        data-parity={hook('date')}
+        data-parity={cellParity('date')}
         className="text-sm text-text-secondary"
       >
         {formatSignupDate(signup.signedUpAt, timeZone)}
       </TableCell>
-      <TableCell stackArea="aside" data-parity={hook('status')}>
+      <TableCell stackArea="aside" data-parity={cellParity('status')}>
         <PromoSignupStatusBadge status={signup.status} />
       </TableCell>
     </TableRow>
@@ -255,7 +255,7 @@ function LoadingSignups() {
         actions={<Skeleton className="h-6 w-20" />}
       />
       <fieldset disabled className="pointer-events-none m-0 min-w-0 border-0 p-0">
-        <SignupsToolbar signups={[]} selection={NO_SELECTION} choose={() => {}} />
+        <SignupsToolbar signups={[]} selection={NO_SELECTION} write={() => {}} />
       </fieldset>
       <div role="status" aria-label="Loading promo sign-ups">
         <TablePanel>
@@ -274,41 +274,20 @@ function LoadingSignups() {
 }
 
 function PromoSignupsSection({ signups }: { signups: PromoSignup[] }) {
-  const [searchParams, setSearchParams] = useSearchParams();
-  const { pathname, search } = useLocation();
+  const [searchParams] = useSearchParams();
+  const listing = useListingSearchParams();
   const timeZone = browserTimeZone();
 
   const selection = parsePromoSelection(searchParams, signups);
   const matching = signupsMatching(signups, selection);
   const view = pageOf(matching, {
-    page: parsePage(searchParams.get(PAGE_PARAM)),
+    page: listing.page,
     perPage: SIGNUPS_PER_PAGE,
   });
   const emptyCopy = emptySignupsCopy({ total: signups.length, selection });
 
-  const choose: Choose = (param, value, fallback) => {
-    const next = new URLSearchParams(searchParams);
-    if (value === fallback) next.delete(param);
-    else next.set(param, value);
-    next.delete(PAGE_PARAM);
-    setSearchParams(next, { replace: true });
-  };
-
-  const clearFilters = () => {
-    const next = new URLSearchParams(searchParams);
-    [PROMO_PARAM, STATUS_PARAM, QUERY_PARAM, PAGE_PARAM].forEach((param) =>
-      next.delete(param),
-    );
-    setSearchParams(next, { replace: true });
-  };
-
-  const pathForPage = (page: number) => {
-    const next = new URLSearchParams(search);
-    if (page === 1) next.delete(PAGE_PARAM);
-    else next.set(PAGE_PARAM, String(page));
-    const query = next.toString();
-    return query.length > 0 ? `${pathname}?${query}` : pathname;
-  };
+  const clearFilters = () =>
+    listing.write({ [PROMO_PARAM]: null, [STATUS_PARAM]: null, [QUERY_PARAM]: null });
 
   return (
     <div className="w-full" data-parity-root="PromoSignupsSection">
@@ -322,7 +301,7 @@ function PromoSignupsSection({ signups }: { signups: PromoSignup[] }) {
         }
       />
 
-      <SignupsToolbar signups={signups} selection={selection} choose={choose} />
+      <SignupsToolbar signups={signups} selection={selection} write={listing.write} />
 
       <TablePanel parity="signups-table">
         <SignupsTable
@@ -344,7 +323,7 @@ function PromoSignupsSection({ signups }: { signups: PromoSignup[] }) {
           }
         />
       </TablePanel>
-      {view.pageCount > 1 && <ListPager view={view} pathForPage={pathForPage} />}
+      {view.pageCount > 1 && <ListPager view={view} pathForPage={listing.pathForPage} />}
     </div>
   );
 }

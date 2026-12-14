@@ -28,7 +28,7 @@ afterEach(() => {
   cleanup();
 });
 
-function renderEquipmentFilter(width?: "fixed") {
+function renderEquipmentFilter(width?: "fluid" | "fixed") {
   const onChoose = vi.fn();
   render(
     <CountedSelect<Equipment>
@@ -105,7 +105,7 @@ describe("CountedSelect", () => {
     );
   });
 
-  it("leaves the trigger width alone by default", () => {
+  it("keeps its trigger fluid by default", () => {
     // arrange
     render(
       <Select>

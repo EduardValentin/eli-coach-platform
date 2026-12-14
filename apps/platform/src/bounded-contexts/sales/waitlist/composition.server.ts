@@ -1,6 +1,6 @@
 import type { DatabaseClient } from "~/shared/database";
 import {
-  PROMO_NAMES,
+  PROMO_NAME_BY_CAMPAIGN_SLUG,
   type WaitlistConfig,
 } from "~/bounded-contexts/sales/waitlist/config.server";
 import type { PricingEligibilitySourceFacade } from "~/bounded-contexts/sales/waitlist/public/pricing-eligibility-source-facade";
@@ -89,7 +89,7 @@ export function composeWaitlistFeature(
     feature: {
       coachPromoSignupsController: new CoachPromoSignupsController({
         listPromoSignupsUseCase: new ListPromoSignupsUseCase({
-          promoNames: PROMO_NAMES,
+          promoNameByCampaignSlug: PROMO_NAME_BY_CAMPAIGN_SLUG,
           promoSignupsPort: postgresWaitlistRepository,
           waitlistIncidentsPort: waitlistIncidentsAdapter,
         }),

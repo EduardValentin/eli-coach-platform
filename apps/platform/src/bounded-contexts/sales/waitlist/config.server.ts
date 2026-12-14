@@ -16,6 +16,6 @@ export const waitlistShape = {
 
 export type WaitlistConfig = z.infer<z.ZodObject<typeof waitlistShape>>;
 
-export const PROMO_NAMES: Readonly<Record<string, string>> = {
+export const PROMO_NAME_BY_CAMPAIGN_SLUG: Readonly<Record<string, string>> = {
   "all-bundles-launch-1": "Launch waitlist",
 };

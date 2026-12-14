@@ -144,8 +144,8 @@ export class WaitlistFixture {
     }
   }
 
-  // Leaves the table with exactly these sign-ups, so rows from elsewhere
-  // cannot change the list a capture reads.
+  // Inserts these sign-ups and fails the run when the table holds any other
+  // entry, so a capture reads only them.
   async holdExactlyPromoSignups(
     rows: readonly PromoSignupSeed[],
   ): Promise<void> {

@@ -8,7 +8,6 @@ import {
   formatSignupDate,
   haveOnlyPromoSignupParamsChanged,
   parsePromoSignupSelection,
-  PROMO_STATUS_BADGE_TONES,
   PROMO_STATUS_LABELS,
   promoCountsOf,
   promoFilterOf,
@@ -372,25 +371,15 @@ describe("emptySignupsCopy", () => {
 });
 
 describe("promo status presentation", () => {
-  it("names each status and gives it a badge tone", () => {
+  it("names each status", () => {
     // arrange, act
-    const presented = {
-      labels: PROMO_STATUS_LABELS,
-      tones: PROMO_STATUS_BADGE_TONES,
-    };
+    const labels = PROMO_STATUS_LABELS;
 
     // assert
-    expect(presented).toEqual({
-      labels: {
-        "not-confirmed": "Not confirmed",
-        "reduced-price": "Reduced price",
-        "regular-price": "Regular price",
-      },
-      tones: {
-        "not-confirmed": "muted",
-        "reduced-price": "success",
-        "regular-price": "secondary",
-      },
+    expect(labels).toEqual({
+      "not-confirmed": "Not confirmed",
+      "reduced-price": "Reduced price",
+      "regular-price": "Regular price",
     });
   });
 });

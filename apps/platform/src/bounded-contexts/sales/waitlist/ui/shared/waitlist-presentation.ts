@@ -8,7 +8,7 @@ type WaitlistMode = "closed" | "disabled" | "open" | "unavailable";
 type WaitlistPresentationFlags = {
   isClosed: boolean;
   isUnavailable: boolean;
-  showsAuthControls: boolean;
+  offersSignIn: boolean;
   showsBundleOffer: boolean;
 };
 
@@ -42,7 +42,7 @@ function flagsOf(mode: WaitlistMode): WaitlistPresentationFlags {
   return {
     isClosed: mode === "closed",
     isUnavailable: mode === "unavailable",
-    showsAuthControls: mode === "disabled",
+    offersSignIn: mode === "disabled",
     showsBundleOffer: mode === "open",
   };
 }

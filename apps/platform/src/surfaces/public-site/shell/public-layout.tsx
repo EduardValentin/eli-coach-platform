@@ -55,8 +55,8 @@ export function PublicLayout(props: PublicLayoutProps) {
   // yet for them to sign into — but a visitor who is already signed in keeps
   // her portal link and Sign Out; the cart stays because the free Store is
   // live in both modes.
-  const showsAccountControls =
-    waitlist.showsAuthControls || session.kind === "authenticated";
+  const showsAuthControls =
+    waitlist.offersSignIn || session.kind === "authenticated";
 
   return (
     <div
@@ -68,7 +68,7 @@ export function PublicLayout(props: PublicLayoutProps) {
       <SkipLink targetId={MAIN_CONTENT_ID} />
       <PublicNavigation
         actions={(appearance) =>
-          showsAccountControls ? (
+          showsAuthControls ? (
             <AuthNavActions
               placement={HEADER_PLACEMENT_BY_APPEARANCE[appearance]}
               session={session}
@@ -82,7 +82,7 @@ export function PublicLayout(props: PublicLayoutProps) {
         }
         links={publicNavigationLinks}
         mobileActions={
-          showsAccountControls ? (
+          showsAuthControls ? (
             <AuthNavActions
               placement="mobile-menu"
               session={session}

@@ -7,7 +7,7 @@ type Status = "active" | "archived";
 
 const LABELS: Record<Status, string> = { active: "Active", archived: "Archived" };
 
-function renderSelect(width?: "fixed") {
+function renderSelect(width?: "fluid" | "fixed") {
   const onChoose = vi.fn();
   render(
     <CountedSelect<Status>
@@ -66,7 +66,7 @@ describe("CountedSelect", () => {
     expect(screen.getByRole("combobox", { name: "Status" })).toHaveClass("w-full", "sm:w-56");
   });
 
-  it("leaves the trigger width alone by default", () => {
+  it("keeps its trigger fluid by default", () => {
     // arrange
     // act
     renderSelect();

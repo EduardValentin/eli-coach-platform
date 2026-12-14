@@ -17,7 +17,7 @@ export function CountedSelect<Value extends string>({
   onChoose,
   parity,
   countParity,
-  width,
+  width = "fluid",
 }: {
   label: string;
   value: Value;
@@ -27,7 +27,7 @@ export function CountedSelect<Value extends string>({
   onChoose: (value: Value) => void;
   parity?: string;
   countParity?: (option: Value) => string;
-  width?: "fixed";
+  width?: "fluid" | "fixed";
 }) {
   return (
     <Select value={value} onValueChange={(chosen) => onChoose(chosen as Value)}>

@@ -14,7 +14,7 @@ export type PromoSignupListing =
   { status: "listed"; signups: PromoSignup[] } | { status: "unavailable" };
 
 type ListPromoSignupsUseCaseOptions = {
-  promoNames: Readonly<Record<string, string>>;
+  promoNameByCampaignSlug: Readonly<Record<string, string>>;
   promoSignupsPort: PromoSignupsPort;
   waitlistIncidentsPort: Pick<WaitlistIncidentsPort, "promoSignupsReadFailed">;
 };
@@ -44,7 +44,8 @@ export class ListPromoSignupsUseCase {
       promo: {
         id: record.campaignSlug,
         name:
-          this.options.promoNames[record.campaignSlug] ?? record.campaignSlug,
+          this.options.promoNameByCampaignSlug[record.campaignSlug] ??
+          record.campaignSlug,
       },
       signedUpAt: record.createdAt,
       status: Waitlist.signupStatusOf(record),

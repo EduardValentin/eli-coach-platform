@@ -43,14 +43,6 @@ export const PROMO_STATUS_LABELS: Readonly<Record<PromoSignupStatus, string>> =
     "not-confirmed": "Not confirmed",
   };
 
-export const PROMO_STATUS_BADGE_TONES: Readonly<
-  Record<PromoSignupStatus, "success" | "secondary" | "muted">
-> = {
-  "reduced-price": "success",
-  "regular-price": "secondary",
-  "not-confirmed": "muted",
-};
-
 const PROMO_STATUS_OPTIONS: readonly PromoStatusOption[] = [
   ALL_OPTION,
   ...promoSignupStatusSchema.options,
