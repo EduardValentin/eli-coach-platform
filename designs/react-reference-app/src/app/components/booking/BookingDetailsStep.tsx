@@ -102,9 +102,12 @@ export function BookingDetailsStep({
             value={form.email}
             onChange={(e) => form.setEmail(e.target.value)}
             aria-invalid={Boolean(fieldErrors.email) || undefined}
-            aria-describedby={fieldErrors.email ? 'email-error' : undefined}
+            aria-describedby={fieldErrors.email ? 'email-hint email-error' : 'email-hint'}
           />
         </div>
+        <p id="email-hint" data-parity="email-hint" className="text-sm text-text-muted">
+          Signed up for a promo? Use the same email so it applies to you.
+        </p>
         <FieldError id="email-error" message={fieldErrors.email} />
       </div>
 

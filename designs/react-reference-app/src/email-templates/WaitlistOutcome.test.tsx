@@ -68,4 +68,25 @@ describe('WaitlistOutcome', () => {
     ).toBeInTheDocument();
     expect(screen.queryByText(/handful of women/)).not.toBeInTheDocument();
   });
+
+  it('asks a reduced-price sign-up to book with this email address', async () => {
+    // arrange
+    const line =
+      'When you book your free assessment call, use this email address so your reduced price applies.';
+
+    // act
+    const markup = await renderedMarkup('reduced');
+
+    // assert
+    expect(markup).toContain(line);
+  });
+
+  it('leaves the same-email line out of the regular outcome', async () => {
+    // arrange
+    // act
+    const markup = await renderedMarkup('regular');
+
+    // assert
+    expect(markup).not.toContain('use this email address so your reduced price applies');
+  });
 });
