@@ -48,14 +48,8 @@ export function Store() {
   const [selectedGoal, setSelectedGoal] = useState<ProductGoal | 'All'>('All');
 
   const catalogProducts = appState.isStoreCatalogEmpty ? [] : offeredStoreProducts(appState);
-  const categories: (ProductCategory | 'All')[] = [
-    'All',
-    ...listedValuesInDisplayOrder(catalogProducts.flatMap(product => product.categories), PRODUCT_CATEGORIES),
-  ];
-  const goals: (ProductGoal | 'All')[] = [
-    'All',
-    ...listedValuesInDisplayOrder(catalogProducts.flatMap(product => product.goals), PRODUCT_GOALS),
-  ];
+  const categories = listedValuesInDisplayOrder(catalogProducts.flatMap(product => product.categories), PRODUCT_CATEGORIES);
+  const goals = listedValuesInDisplayOrder(catalogProducts.flatMap(product => product.goals), PRODUCT_GOALS);
   const isCatalogEmpty = catalogProducts.length === 0;
   const { isStorePaidProductsOffered } = appState;
 
@@ -117,64 +111,70 @@ export function Store() {
         ) : (
           <>
             {/* Filters */}
-            <div className="mb-16">
-              <div className="flex items-center gap-2 mb-4 text-sm font-semibold text-copy-muted uppercase tracking-wider">
-                <Filter size={16} aria-hidden="true" /> Filters
-              </div>
-              <div className="flex flex-col gap-3">
-                <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
-                  <span className="w-12 shrink-0 text-xs font-semibold text-copy-muted uppercase tracking-wider">
-                    Type
-                  </span>
-                  <ToggleGroup
-                    type="single"
-                    value={selectedCategory}
-                    onValueChange={(value) => {
-                      setSelectedCategory((value || 'All') as ProductCategory | 'All');
-                    }}
-                    aria-label="Filter by Type"
-                    className="flex-wrap gap-2"
-                  >
-                    {categories.map(cat => (
-                      <ToggleGroupItem
-                        key={cat}
-                        value={cat}
-                        className={TYPE_CHIP_CLASS}
-                        data-parity={cat === 'All' ? 'filter-type-all' : undefined}
-                      >
-                        {cat}
-                      </ToggleGroupItem>
-                    ))}
-                  </ToggleGroup>
+            {(categories.length > 1 || goals.length > 1) && (
+              <div className="mb-16">
+                <div className="flex items-center gap-2 mb-4 text-sm font-semibold text-copy-muted uppercase tracking-wider">
+                  <Filter size={16} aria-hidden="true" /> Filters
                 </div>
+                <div className="flex flex-col gap-3">
+                {categories.length > 1 && (
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
+                    <span className="w-12 shrink-0 text-xs font-semibold text-copy-muted uppercase tracking-wider">
+                      Type
+                    </span>
+                    <ToggleGroup
+                      type="single"
+                      value={selectedCategory}
+                      onValueChange={(value) => {
+                        setSelectedCategory((value || 'All') as ProductCategory | 'All');
+                      }}
+                      aria-label="Filter by Type"
+                      className="flex-wrap gap-2"
+                    >
+                      {(['All', ...categories] as (ProductCategory | 'All')[]).map(cat => (
+                        <ToggleGroupItem
+                          key={cat}
+                          value={cat}
+                          className={TYPE_CHIP_CLASS}
+                          data-parity={cat === 'All' ? 'filter-type-all' : undefined}
+                        >
+                          {cat}
+                        </ToggleGroupItem>
+                      ))}
+                    </ToggleGroup>
+                  </div>
+                )}
 
-                <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
-                  <span className="w-12 shrink-0 text-xs font-semibold text-copy-muted uppercase tracking-wider">
-                    Goal
-                  </span>
-                  <ToggleGroup
-                    type="single"
-                    value={selectedGoal}
-                    onValueChange={(value) => {
-                      setSelectedGoal((value || 'All') as ProductGoal | 'All');
-                    }}
-                    aria-label="Filter by Goal"
-                    className="flex-wrap gap-2"
-                  >
-                    {goals.map(goal => (
-                      <ToggleGroupItem
-                        key={goal}
-                        value={goal}
-                        className={GOAL_CHIP_CLASS}
-                        data-parity={goal === 'All' ? 'filter-goal-all' : undefined}
-                      >
-                        {goal}
-                      </ToggleGroupItem>
-                    ))}
-                  </ToggleGroup>
+                {goals.length > 1 && (
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
+                    <span className="w-12 shrink-0 text-xs font-semibold text-copy-muted uppercase tracking-wider">
+                      Goal
+                    </span>
+                    <ToggleGroup
+                      type="single"
+                      value={selectedGoal}
+                      onValueChange={(value) => {
+                        setSelectedGoal((value || 'All') as ProductGoal | 'All');
+                      }}
+                      aria-label="Filter by Goal"
+                      className="flex-wrap gap-2"
+                    >
+                      {(['All', ...goals] as (ProductGoal | 'All')[]).map(goal => (
+                        <ToggleGroupItem
+                          key={goal}
+                          value={goal}
+                          className={GOAL_CHIP_CLASS}
+                          data-parity={goal === 'All' ? 'filter-goal-all' : undefined}
+                        >
+                          {goal}
+                        </ToggleGroupItem>
+                      ))}
+                    </ToggleGroup>
+                  </div>
+                )}
                 </div>
               </div>
-            </div>
+            )}
 
             {/* Premium Plans Section */}
             {paidProducts.length > 0 && (

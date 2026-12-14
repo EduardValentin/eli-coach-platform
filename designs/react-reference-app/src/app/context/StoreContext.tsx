@@ -38,11 +38,14 @@ function withDisplayOrder(product: Product): Product {
   };
 }
 
+const MINIMUM_OFFERED_VALUES = 2;
+
 export function listedValuesInDisplayOrder<Value>(
   listedValues: readonly Value[],
   displayOrder: readonly Value[],
 ): Value[] {
-  return displayOrder.filter((value) => listedValues.includes(value));
+  const offered = displayOrder.filter((value) => listedValues.includes(value));
+  return offered.length < MINIMUM_OFFERED_VALUES ? [] : offered;
 }
 
 const STORE_PRODUCT_CONTENT: Product[] = [

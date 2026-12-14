@@ -207,6 +207,17 @@ describe('Store filter chips', () => {
     expect(values).toEqual(['Muscle Building', 'Wellness']);
   });
 
+  it('offers no chips for a dimension with a single listed value', () => {
+    // arrange
+    const listed = ['Fat Loss', 'Fat Loss'] as const;
+
+    // act
+    const values = listedValuesInDisplayOrder(listed, PRODUCT_GOALS);
+
+    // assert
+    expect(values).toEqual([]);
+  });
+
   it('keeps every type and goal when paid products are on', () => {
     // arrange
     renderStore('/store');
