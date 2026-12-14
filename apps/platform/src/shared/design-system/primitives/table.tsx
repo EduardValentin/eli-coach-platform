@@ -5,6 +5,23 @@ import { cn } from "../lib/cn";
 
 export type TableSort = "ascending" | "descending" | "none";
 
+type TableLayout = "default" | "stack-below-md";
+
+export type TableStackArea = "primary" | "aside" | "meta" | "full";
+
+const TableLayoutContext = React.createContext<TableLayout>("default");
+
+function useStacked(): boolean {
+  return React.useContext(TableLayoutContext) === "stack-below-md";
+}
+
+const STACK_AREA_CLASSES: Record<TableStackArea, string> = {
+  primary: "max-md:order-1 max-md:min-w-0 max-md:flex-1 max-md:break-all",
+  aside: "max-md:order-1 max-md:ml-3 max-md:flex-none max-md:whitespace-nowrap",
+  meta: "max-md:order-3 max-md:mt-0.5 max-md:text-sm max-md:text-text-secondary",
+  full: "max-md:order-4 max-md:basis-full",
+};
+
 type SortableHeadProps = {
   onSort: () => void;
   sort: TableSort;
@@ -26,19 +43,30 @@ const SORT_ICONS = {
 
 export function Table({
   className,
+  layout = "default",
   ...props
-}: React.ComponentPropsWithoutRef<"table">) {
+}: React.ComponentPropsWithoutRef<"table"> & { layout?: TableLayout }) {
+  const stacked = layout === "stack-below-md";
+
   return (
-    <div
-      className="relative w-full overflow-x-auto"
-      data-slot="table-container"
-    >
-      <table
-        className={cn("w-full caption-bottom text-sm", className)}
-        data-slot="table"
-        {...props}
-      />
-    </div>
+    <TableLayoutContext.Provider value={layout}>
+      <div
+        className="relative w-full overflow-x-auto"
+        data-slot="table-container"
+      >
+        <table
+          className={cn(
+            "w-full caption-bottom text-sm",
+            { "max-md:block": stacked },
+            className,
+          )}
+          data-layout={stacked ? layout : undefined}
+          data-slot="table"
+          role={stacked ? "table" : undefined}
+          {...props}
+        />
+      </div>
+    </TableLayoutContext.Provider>
   );
 }
 
@@ -46,10 +74,17 @@ export function TableHeader({
   className,
   ...props
 }: React.ComponentPropsWithoutRef<"thead">) {
+  const stacked = useStacked();
+
   return (
     <thead
-      className={cn("[&_tr]:bg-surface-quiet/50", className)}
+      className={cn(
+        "[&_tr]:bg-surface-quiet/50",
+        { "max-md:sr-only": stacked },
+        className,
+      )}
       data-slot="table-header"
+      role={stacked ? "rowgroup" : undefined}
       {...props}
     />
   );
@@ -59,10 +94,20 @@ export function TableBody({
   className,
   ...props
 }: React.ComponentPropsWithoutRef<"tbody">) {
+  const stacked = useStacked();
+
   return (
     <tbody
-      className={cn("[&_tr:last-child]:border-0", className)}
+      className={cn(
+        "[&_tr:last-child]:border-0",
+        {
+          "max-md:block max-md:[&>tr]:flex max-md:[&>tr]:flex-wrap max-md:[&>tr]:items-start max-md:[&>tr]:px-4 max-md:[&>tr]:py-3 max-md:[&>tr]:after:order-2 max-md:[&>tr]:after:basis-full max-md:[&>tr]:after:content-['']":
+            stacked,
+        },
+        className,
+      )}
       data-slot="table-body"
+      role={stacked ? "rowgroup" : undefined}
       {...props}
     />
   );
@@ -72,6 +117,8 @@ export function TableRow({
   className,
   ...props
 }: React.ComponentPropsWithoutRef<"tr">) {
+  const stacked = useStacked();
+
   return (
     <tr
       className={cn(
@@ -79,6 +126,7 @@ export function TableRow({
         className,
       )}
       data-slot="table-row"
+      role={stacked ? "row" : undefined}
       {...props}
     />
   );
@@ -91,6 +139,8 @@ export function TableHead({
   sort,
   ...props
 }: TableHeadProps) {
+  const stacked = useStacked();
+
   return (
     <th
       aria-sort={sort}
@@ -99,6 +149,7 @@ export function TableHead({
         className,
       )}
       data-slot="table-head"
+      role={stacked ? "columnheader" : undefined}
       {...props}
     >
       {sort ? (
@@ -140,14 +191,38 @@ function SortButton({
 }
 
 export function TableCell({
+  children,
   className,
+  stackArea = "full",
   ...props
-}: React.ComponentPropsWithoutRef<"td">) {
+}: React.ComponentPropsWithoutRef<"td"> & { stackArea?: TableStackArea }) {
+  const stacked = useStacked();
+
   return (
     <td
-      className={cn("px-6 py-4 align-middle", className)}
+      className={cn(
+        "px-6 py-4 align-middle",
+        {
+          "max-md:block max-md:p-0": stacked,
+          [STACK_AREA_CLASSES[stackArea]]: stacked,
+        },
+        className,
+      )}
       data-slot="table-cell"
+      data-stack-area={stacked ? stackArea : undefined}
+      role={stacked ? "cell" : undefined}
       {...props}
-    />
+    >
+      {stacked && stackArea === "meta" && (
+        <span
+          aria-hidden="true"
+          className="hidden whitespace-pre max-md:[[data-stack-area=meta]~[data-stack-area=meta]>&]:inline"
+          data-slot="table-stack-separator"
+        >
+          {" · "}
+        </span>
+      )}
+      {children}
+    </td>
   );
 }

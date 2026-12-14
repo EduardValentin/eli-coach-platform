@@ -6,6 +6,12 @@ import {
   SelectValue,
 } from "../primitives/select";
 
+type TriggerWidth = "fixed";
+
+const TRIGGER_WIDTH_CLASSES: Record<TriggerWidth, string> = {
+  fixed: "w-full sm:w-56",
+};
+
 type CountedSelectProps<Value extends string> = {
   countParity?: (option: Value) => string;
   counts: Readonly<Record<Value, number>>;
@@ -15,6 +21,7 @@ type CountedSelectProps<Value extends string> = {
   options: readonly Value[];
   triggerParity?: string;
   value: Value;
+  width?: TriggerWidth;
 };
 
 export function CountedSelect<Value extends string>({
@@ -26,6 +33,7 @@ export function CountedSelect<Value extends string>({
   options,
   triggerParity,
   value,
+  width,
 }: CountedSelectProps<Value>) {
   const choose = (chosen: string) => {
     const option = options.find((candidate) => candidate === chosen);
@@ -37,7 +45,11 @@ export function CountedSelect<Value extends string>({
 
   return (
     <Select onValueChange={choose} value={value}>
-      <SelectTrigger aria-label={label} data-parity={triggerParity}>
+      <SelectTrigger
+        aria-label={label}
+        className={width && TRIGGER_WIDTH_CLASSES[width]}
+        data-parity={triggerParity}
+      >
         <SelectValue>{labels[value]}</SelectValue>
       </SelectTrigger>
       <SelectContent>
