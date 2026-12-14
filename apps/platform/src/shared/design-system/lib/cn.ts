@@ -67,6 +67,7 @@ const twMerge = extendTailwindMerge({
         "stage",
         "measure",
         "rail-wrap",
+        "set-line",
         "public-nutrition-columns",
       ],
       animate: ["heartbeat", "panel-enter", "progress-indeterminate"],

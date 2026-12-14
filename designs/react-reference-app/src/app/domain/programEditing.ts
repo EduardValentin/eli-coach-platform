@@ -1,9 +1,9 @@
 import type { Exercise } from '../context/TrainingContext';
-import { mapCalendar, type Block, type BlockType, type CardioSession, type Session, type Slot } from './program';
+import { mapCalendar, type Block, type BlockType, type CardioSession, type Row, type Session, type Slot } from './program';
 import { cardioEdits } from './programCardio';
 import { coolDownEdits, type CoolDownRefusal } from './coolDownEditing';
 import { blockSwitchedToDeload, reDefaultedBlock, type DeloadSwitch } from './programDefaults';
-import { sessionsCopiedFromFirstWeek } from './programProgression';
+import { restoredWeeks, sessionsCopiedFromFirstWeek } from './programProgression';
 import { spreadCalendar, type RowContext } from './programSuggestions';
 import { quickAddSlot, rowEdits, type SubstitutionRefusal } from './sessionEditing';
 import { warmUpEdits, type WarmUpRefusal } from './warmUpEditing';
@@ -86,6 +86,19 @@ export function blockWithSession(block: Block, session: Session): Block {
 
 export function blockWithType(block: Block, type: BlockType, deload: DeloadSwitch): Block {
   return type === 'deload' ? blockSwitchedToDeload(block, deload) : reDefaultedBlock(block, type);
+}
+
+function rowsOf(block: Block): Row[] {
+  return block.sessions.flatMap(session => session.rows);
+}
+
+/** The rows that have a restored week the block still shows after the change. */
+export function restoredRowCount(before: Block, after: Block): number {
+  const rowsBefore = new Map(rowsOf(before).map(row => [row.id, row]));
+  return rowsOf(after).filter(row => {
+    const previous = rowsBefore.get(row.id);
+    return previous !== undefined && restoredWeeks(previous, row).some(week => week <= after.weeks);
+  }).length;
 }
 
 function calendarByPosition(block: Block, sessions: Session[]): Block['calendar'] {

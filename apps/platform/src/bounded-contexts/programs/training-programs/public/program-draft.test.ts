@@ -71,6 +71,40 @@ function withCardio(segments: readonly Record<string, unknown>[]) {
   };
 }
 
+const ROW = {
+  id: "row-1",
+  exerciseId: "squat",
+  slot: "A",
+  startSets: [
+    {
+      id: "w-1",
+      kind: "warm-up",
+      start: { reps: { min: 8, max: 8 }, rir: 3, weightKg: 20 },
+    },
+    {
+      id: "set-1",
+      kind: "working",
+      start: { reps: { min: 6, max: 8 }, rir: 2, weightKg: 70 },
+    },
+    {
+      id: "set-2",
+      kind: "working",
+      start: { reps: { min: 6, max: 8 }, rir: 2, weightKg: 70 },
+    },
+  ],
+  restSeconds: 90,
+  lastSetTechnique: "none",
+  substitutions: [],
+  progression: { kind: "double" },
+  cues: "",
+  touched: [],
+};
+
+function withRow(row: Record<string, unknown>) {
+  const [session] = BLOCK.sessions;
+  return { ...BLOCK, sessions: [{ ...session, rows: [row] }] };
+}
+
 function saveRequest(block: Record<string, unknown> = BLOCK) {
   return {
     content: {
@@ -159,5 +193,70 @@ describe("programDraftSaveRequestSchema", () => {
 
     // assert
     expect(parsed.success).toBe(false);
+  });
+  it("reads a row's weekly changes", () => {
+    // arrange
+    const request = saveRequest(
+      withRow({
+        ...ROW,
+        weekChanges: {
+          "1": { typed: { "set-1": { weightKg: 60 } } },
+          "3": {
+            added: [
+              {
+                id: "added-1",
+                kind: "working",
+                start: { reps: { min: 6, max: 8 }, rir: 2 },
+              },
+            ],
+            removed: ["set-2"],
+            switched: ["w-1"],
+          },
+        },
+      }),
+    );
+
+    // act
+    const parsed = programDraftSaveRequestSchema.safeParse(request);
+
+    // assert
+    expect(parsed.success).toBe(true);
+  });
+
+  it.each([
+    ["a week 0", { "0": {} }],
+    ["a negative week", { "-1": {} }],
+    ["part of a week", { "1.5": {} }],
+    ["a week that is not a number", { abc: {} }],
+    ["a week with a leading zero", { "01": {} }],
+    ["an unknown field in a week's changes", { "2": { moved: [] } }],
+    [
+      "an unknown field in a typed entry",
+      { "2": { typed: { "set-1": { tempo: "3010" } } } },
+    ],
+    ["removed sets that are not a list of ids", { "2": { removed: "set-1" } }],
+  ])(
+    "refuses weekly changes that do not have the stored shape: %s",
+    (_problem, weekChanges) => {
+      // arrange
+      const request = saveRequest(withRow({ ...ROW, weekChanges }));
+
+      // act
+      const parsed = programDraftSaveRequestSchema.safeParse(request);
+
+      // assert
+      expect(parsed.success).toBe(false);
+    },
+  );
+
+  it("reads a row saved before weekly changes existed", () => {
+    // arrange
+    const request = saveRequest(withRow(ROW));
+
+    // act
+    const parsed = programDraftSaveRequestSchema.parse(request);
+
+    // assert
+    expect(parsed.content.plan.blocks[0].sessions[0].rows[0]).toEqual(ROW);
   });
 });

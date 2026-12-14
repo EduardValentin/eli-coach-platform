@@ -1,4 +1,4 @@
-import { cn, describedByOf } from "~/shared/design-system/lib";
+import { CAPTION_CLASS, cn, describedByOf } from "~/shared/design-system/lib";
 import { InlineProblem, Input } from "~/shared/design-system/primitives";
 import { useId, useState, type ChangeEvent } from "react";
 
@@ -149,7 +149,7 @@ export function WeeksFieldNotes({
   return (
     <div className={cn("grid gap-1.5", className)}>
       {field.hint && (
-        <p className="text-xs text-text-secondary" id={field.hint.id}>
+        <p className={CAPTION_CLASS} id={field.hint.id}>
           {field.hint.text}
         </p>
       )}

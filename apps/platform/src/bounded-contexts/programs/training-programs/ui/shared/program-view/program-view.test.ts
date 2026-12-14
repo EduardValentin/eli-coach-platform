@@ -13,9 +13,11 @@ import {
   musclesAndEquipmentText,
   nonEmptyLines,
   repsSuffix,
+  repsUnit,
   roundsItemAmount,
   rirSpan,
   setsBreakdown,
+  weekRunsText,
 } from "./program-view";
 
 const squat: LibraryExercise = {
@@ -213,6 +215,41 @@ describe("exercise wording", () => {
 
     // assert
     expect(suffixes).toEqual(["", " per side", " s"]);
+  });
+});
+
+describe("repsUnit", () => {
+  it("names the reps column for seconds for a timed exercise", () => {
+    // arrange
+    const plank = { ...squat, unit: "time" as const };
+    const sidePlank = { ...plank, perSide: true };
+
+    // act
+    const units = [squat, plank, sidePlank].map((exercise) => [
+      repsUnit(exercise, "implied"),
+      repsUnit(exercise, "spelled"),
+      repsUnit(exercise, "column"),
+    ]);
+
+    // assert
+    expect(units).toEqual([
+      ["", "reps", "Reps"],
+      ["s", "s", "Seconds"],
+      ["s per side", "s per side", "Seconds per side"],
+    ]);
+  });
+});
+
+describe("weekRunsText", () => {
+  it("writes week numbers with a run of three or more as a range", () => {
+    // arrange
+    const weeks = [2, 3, 5, 6, 7, 8];
+
+    // act
+    const text = weekRunsText(weeks);
+
+    // assert
+    expect(text).toBe("2, 3, 5–8");
   });
 });
 

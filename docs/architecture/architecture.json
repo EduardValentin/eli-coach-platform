@@ -162,6 +162,8 @@
         ["adapters/inbound/http/**", "controller"],
         ["adapters/inbound/facades/**", "controller"],
         ["adapters/outbound/persistence/**", "gateway"],
+        ["public/coach-time.ts", "barrel", { "ring": "entities", "reason": "only re-exports domain/coach-availability symbols" }],
+        ["public/meeting-room.ts", "barrel", { "ring": "entities", "reason": "only re-exports a domain/coach-meeting-room port type" }],
         ["public/**", "boundary-data"],
         ["ui/shared/**", "presenter"],
         ["ui/**", "ui", { "ring": "adapters" }],
@@ -177,6 +179,7 @@
         ["adapters/outbound/persistence/**", "gateway"],
         ["adapters/outbound/logging/**", "adapter"],
         ["adapters/outbound/*/**", "gateway"],
+        ["public/index.ts", "barrel", { "ring": "entities", "reason": "only re-exports domain/client and domain/client-journey port types" }],
         ["public/**", "boundary-data"],
         ["ui/shared/**", "presenter"],
         ["ui/**", "ui", { "ring": "adapters" }],
@@ -220,6 +223,7 @@
         ["adapters/outbound/persistence/**", "gateway"],
         ["adapters/outbound/logging/**", "adapter"],
         ["adapters/outbound/*/**", "gateway"],
+        ["public/index.ts", "barrel", { "ring": "entities", "reason": "only re-exports domain/notification types" }],
         ["public/**", "boundary-data"],
         ["ui/shared/**", "presenter"],
         ["composition.server.ts", "composition-root"],
@@ -325,6 +329,7 @@
         ["adapters/outbound/logging/**", "adapter"],
         ["adapters/outbound/email/**", "adapter"],
         ["adapters/outbound/*/**", "gateway"],
+        ["public/program-editing.ts", "barrel", { "ring": "entities", "reason": "only re-exports domain/program symbols and declares no fields or behavior of its own" }],
         ["public/**", "boundary-data"],
         ["ui/**", "ui", { "ring": "adapters" }],
         ["composition.server.ts", "composition-root"],
@@ -677,6 +682,7 @@
   },
   "exceptions": [
     { "from": "apps/platform/src/bounded-contexts/programs/training-programs", "to": "*", "rule": "R32", "reason": "Leaf component: nothing outside it depends on its builder modules except the programs composition, so no cost of its position can be named (owner, 2026-11-23, GEN-239)." },
-    { "from": "apps/platform/src/bounded-contexts/programs/training-programs", "to": "external:zod", "reason": "Component public/ wire contracts are Zod schemas, as decisions.md records under Intended exceptions (row dated 2026-10-16, Component public/ -> external zod, Eduard). No domain/ module imports zod (domain-imports-only-itself). Confirmed by the owner for R4 and R19 on 2026-12-04, GEN-252." }
+    { "from": "apps/platform/src/bounded-contexts/programs/training-programs", "to": "external:zod", "reason": "Component public/ wire contracts are Zod schemas, as decisions.md records under Intended exceptions (row dated 2026-10-16, Component public/ -> external zod, Eduard). No domain/ module imports zod (domain-imports-only-itself). Confirmed by the owner for R4 and R19 on 2026-12-04, GEN-252." },
+    { "from": "ring:adapters", "to": "ring:entities", "rule": "R39", "reason": "Interface adapters (controllers, the browser UI, outbound adapters and email builders) name entity types and run pure entity rules directly, as conventions.md lets a component public/ publish its domain; none can bypass a use case through an entity, because storage is reached only through ports a use case calls and inbound-never-imports-outbound, browser-half and route-thinness fail any import that would allow it. Risk accepted: an entity signature change reaches every adapter that names it." }
   ]
 }

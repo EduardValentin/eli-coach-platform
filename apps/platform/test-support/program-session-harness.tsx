@@ -278,8 +278,12 @@ function LibrarySource({ exercise: dragged }: { exercise: LibraryExercise }) {
   );
 }
 
+/** The blocks before the workspace's block in the plan, and the program's day 1 as an ISO instant. */
+type PlanAround = { before?: readonly Block[]; dayOne?: string };
+
 type WorkspaceProps = {
   block: Block;
+  plan: PlanAround;
   libraryTarget?: LibraryTarget | null;
   onBlockChange: (block: Block) => void;
   onOpenLibrary: (target: LibraryTarget) => void;
@@ -287,6 +291,7 @@ type WorkspaceProps = {
 
 function Workspace({
   block: initial,
+  plan: { before = [], dayOne },
   libraryTarget = null,
   onBlockChange,
   onOpenLibrary,
@@ -305,8 +310,9 @@ function Workspace({
         <ExerciseDetailProvider>
           <BlockWorkspace
             block={block}
-            blockIndex={0}
-            blocks={[block]}
+            blockIndex={before.length}
+            blocks={[...before, block]}
+            dayOne={dayOne ?? null}
             language="en"
             level="beginner"
             libraryEquipment={LIBRARY_EQUIPMENT}
@@ -333,9 +339,13 @@ function Workspace({
   );
 }
 
-type Arrangement = { block: Block; width?: number };
+type Arrangement = { block: Block; width?: number; plan?: PlanAround };
 
-export function renderWorkspace({ block, width = WIDE }: Arrangement) {
+export function renderWorkspace({
+  block,
+  width = WIDE,
+  plan = {},
+}: Arrangement) {
   containerWidth = width;
   const changes: Block[] = [];
   const onOpenLibrary = vi.fn();
@@ -344,6 +354,7 @@ export function renderWorkspace({ block, width = WIDE }: Arrangement) {
       block={block}
       onBlockChange={(next) => changes.push(next)}
       onOpenLibrary={onOpenLibrary}
+      plan={plan}
     />,
   );
 

@@ -16,7 +16,7 @@ import {
 } from './programDefaults';
 import { newId, type Block, type BlockType, type Range, type Row, type SetTargets, type WorkingTargets } from './program';
 import { exercise, startSets } from '../../test/programFixtures';
-import { resolvedWeek, withSetRemoved, withTypedTargets, workingSetsOf } from './programProgression';
+import { resolvedWeek, restoredWeeks, withSetRemoved, withTypedTargets, workingSetsOf, type ProgressionContext } from './programProgression';
 
 type RirStart = Pick<WorkingTargets, 'rir' | 'lastSetRir'>;
 const LOADING_RIR: RirStart = { rir: 3, lastSetRir: 2 };
@@ -115,6 +115,8 @@ describe('rowDefaults', () => {
   });
 });
 
+const FOUNDATION_CONTEXT: ProgressionContext = { level: 'intermediate', block: { type: 'foundation', weeks: 6, calibrationWeek: false } };
+
 describe('defaultedRow', () => {
   it('refills what the working sets start from and keeps what the coach typed', () => {
     // arrange
@@ -148,6 +150,30 @@ describe('defaultedRow', () => {
     // assert
     expect(startsOf(result)).toHaveLength(3);
     expect(result).not.toHaveProperty('weekChanges');
+  });
+
+  it('gives the first week back its removed sets when new defaults leave it without a working set', () => {
+    // arrange
+    const removed = ['set-1', 'set-2', 'set-3'].reduce((next, setId) => withSetRemoved(next, { week: 1, setId }), row(rowStarting(start(4, { min: 6, max: 10 }, LOADING_RIR))));
+
+    // act
+    const result = defaultedRow(removed, 'foundation');
+
+    // assert
+    expect(workingSetsOf(resolvedWeek(result, 1, FOUNDATION_CONTEXT))).toHaveLength(3);
+    expect(restoredWeeks(removed, result)).toEqual([1]);
+  });
+
+  it('gives a later week back its removed sets when new defaults leave it without a working set', () => {
+    // arrange
+    const removed = ['set-1', 'set-2', 'set-3'].reduce((next, setId) => withSetRemoved(next, { week: 3, setId }), row(rowStarting(start(4, { min: 6, max: 10 }, LOADING_RIR))));
+
+    // act
+    const result = defaultedRow(removed, 'foundation');
+
+    // assert
+    expect(workingSetsOf(resolvedWeek(result, 3, FOUNDATION_CONTEXT))).toHaveLength(3);
+    expect(restoredWeeks(removed, result)).toEqual([3]);
   });
 
   it('keeps a typed rest', () => {

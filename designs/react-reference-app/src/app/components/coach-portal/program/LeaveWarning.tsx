@@ -23,7 +23,7 @@ function leavingLinkOf(event: MouseEvent, draftPath: string): LeavingLink | null
   return { element, to: `${url.pathname}${url.search}${url.hash}` };
 }
 
-function warnBeforeUnload(event: BeforeUnloadEvent) {
+export function warnBeforeUnload(event: BeforeUnloadEvent) {
   event.preventDefault();
   event.returnValue = '';
 }

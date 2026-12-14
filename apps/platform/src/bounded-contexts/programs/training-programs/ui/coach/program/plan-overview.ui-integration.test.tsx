@@ -3,6 +3,7 @@
 import "@testing-library/jest-dom/vitest";
 
 import {
+  act,
   cleanup,
   render,
   screen,
@@ -109,12 +110,34 @@ function withoutCardio(block: Block): Block {
   return { ...block, cardioSessions: [] };
 }
 
+const SQUAT_SETS = ["squat-1", "squat-2", "squat-3", "squat-4"];
+
+/** A hypertrophy block whose squat has its first three working sets removed in one week. */
+function withSetsRemovedInWeek(weeks: number, week: number): Block {
+  const block = withoutCardio(blockOf("hypertrophy", weeks));
+  const [first, ...others] = block.sessions;
+  const squat: Session["rows"][number] = {
+    ...row("squat-row", "squat"),
+    slot: "A",
+    startSets: SQUAT_SETS.map((id) => ({
+      id,
+      kind: "working",
+      start: { reps: { min: 6, max: 10 }, rir: 2 },
+    })),
+    weekChanges: { [week]: { removed: SQUAT_SETS.slice(0, 3) } },
+  };
+
+  return { ...block, sessions: [{ ...first, rows: [squat] }, ...others] };
+}
+
 const FOUNDATION = withoutCardio(blockOf("foundation", 4));
 const HYPERTROPHY = withExercises(withoutCardio(blockOf("hypertrophy", 6)), 2);
 const DELOAD = withoutCardio(blockOf("deload", 1));
 
 type HarnessProps = {
   blocks: Block[];
+  /** When the list is shown a change: at once, unless a test holds it back to make two edits in one moment. */
+  show?: (apply: () => void) => void;
   standings?: PlanStandings;
   level?: ClientLevel;
   onOpenBlock?: (blockId: string) => void;
@@ -130,14 +153,17 @@ function Harness({
   onOpenBlock = () => {},
   onAddBlock = () => {},
   onUseSuggestion = () => {},
+  show = (apply) => apply(),
   onRestoreStartedBlocks = () => {},
 }: HarnessProps) {
   const [content, setContent] = useState(contentOf(blocks));
   const change = (update: BlocksUpdate) =>
-    setContent((current) => ({
-      ...current,
-      plan: { blocks: update(current.plan.blocks) },
-    }));
+    show(() =>
+      setContent((current) => ({
+        ...current,
+        plan: { blocks: update(current.plan.blocks) },
+      })),
+    );
 
   return (
     <DndProvider backend={TouchBackend} options={{ enableMouseEvents: true }}>
@@ -488,6 +514,63 @@ describe("the plan overview", () => {
       expect(weeks).toHaveValue(1);
       expect(weeks).toBeDisabled();
       expect(weeks).toHaveAccessibleDescription("A deload is always 1 week");
+    });
+
+    it("says how many exercises have weeks back to the sets they start from when a block's type changes in the plan", async () => {
+      // arrange
+      const user = userEvent.setup();
+      render(<Harness blocks={[withSetsRemovedInWeek(6, 3)]} />);
+
+      // act
+      await user.click(
+        screen.getByRole("combobox", { name: "Type of block 1" }),
+      );
+      await user.click(
+        await screen.findByRole("option", { name: "Foundation" }),
+      );
+
+      // assert
+      await waitFor(() =>
+        expect(screen.getByRole("status")).toHaveTextContent(
+          "1 exercise has weeks back to the sets it starts from",
+        ),
+      );
+    });
+
+    it("counts the weeks she gave the block in the same moment as its new type", async () => {
+      // arrange
+      const user = userEvent.setup();
+      const held: (() => void)[] = [];
+      render(
+        <Harness
+          blocks={[withSetsRemovedInWeek(4, 6)]}
+          show={(apply) => held.push(apply)}
+        />,
+      );
+      const weeks = screen.getByRole("spinbutton", {
+        name: "Weeks of block 1",
+      });
+
+      // act
+      await user.type(weeks, "{Backspace}6");
+      await user.click(
+        screen.getByRole("combobox", { name: "Type of block 1" }),
+      );
+      await user.click(
+        await screen.findByRole("option", { name: "Foundation" }),
+      );
+      act(() => held.forEach((apply) => apply()));
+
+      // assert
+      expect(weeks).toHaveValue(6);
+      expect(
+        screen.getByRole("combobox", { name: "Type of block 1" }),
+      ).toHaveTextContent("Foundation");
+      await waitFor(() =>
+        expect(screen.getByRole("status")).toHaveTextContent(
+          "1 exercise has weeks back to the sets it starts from",
+        ),
+      );
     });
 
     it("changes the weeks of a block to a whole number of at least one", async () => {

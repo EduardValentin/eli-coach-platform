@@ -2,9 +2,13 @@
 
 import "@testing-library/jest-dom/vitest";
 
-import { cleanup, screen, within } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type {
+  Block,
+  ExerciseRow,
+} from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import {
   dragOnto,
   emptyDropTarget,
@@ -58,40 +62,61 @@ function actionsOf(name: string): HTMLElement {
   );
 }
 
+function withSquat(
+  block: Block,
+  change: (row: ExerciseRow) => ExerciseRow,
+): Block {
+  const [first, ...others] = block.sessions;
+
+  return {
+    ...block,
+    sessions: [
+      {
+        ...first,
+        rows: first.rows.map((row) =>
+          row.exerciseId === "squat" ? change(row) : row,
+        ),
+      },
+      ...others,
+    ],
+  };
+}
+
+function squatOf(block: Block): ExerciseRow {
+  return block.sessions[0].rows.find((row) => row.exerciseId === "squat")!;
+}
+
+function workingSetsOf(row: ExerciseRow) {
+  return row.startSets.filter((set) => set.kind === "working");
+}
+
+async function resetSquat(user: ReturnType<typeof renderWorkspace>["user"]) {
+  await user.click(actionsOf("Back Squat"));
+  await user.click(
+    await screen.findByRole("menuitem", { name: "Reset to block defaults" }),
+  );
+}
+
 describe("an exercise card", () => {
-  it("offers Details only, with the first week's targets and no Sets disclosure or reset", async () => {
+  it("offers Sets and Details, with the first week's targets on the card", () => {
     // arrange
-    const { user } = renderWorkspace({ block: ACCESSORIES });
-    const main = exerciseCard(SESSION, /^A /);
+    renderWorkspace({ block: ACCESSORIES });
 
     // act
-    await user.click(within(main).getByRole("button", { name: /actions$/ }));
+    const main = exerciseCard(SESSION, /^A /);
 
     // assert
     expect(
-      within(main).getAllByRole("button", { name: /for Back Squat$/ }),
-    ).toHaveLength(1);
-    expect(
-      within(main).getByRole("button", { name: /^Details\s*for Back Squat$/ }),
-    ).toBeInTheDocument();
-    expect(
-      within(main).queryByRole("button", { name: /^Sets\s*for / }),
-    ).not.toBeInTheDocument();
-    expect(setStats(main)).toEqual([
+      within(main)
+        .getAllByRole("button", { name: /for Back Squat$/ })
+        .map((button) => button.textContent),
+    ).toEqual(["Sets for Back Squat", "Details for Back Squat"]);
+    expect(setStats(main).slice(0, 4)).toEqual([
       "Warm-up 2 sets",
       "Working 4 sets × 6–10",
       "RIR 2–3",
       "Rest 2:30",
     ]);
-    expect(
-      await screen.findByRole("menuitem", { name: "Remove" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByRole("menuitem", { name: "Reset to block defaults" }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole("menuitem", { name: /progression/i }),
-    ).not.toBeInTheDocument();
   });
 
   it("names its position and exercise, and sets two exercises of one group apart as a superset", async () => {
@@ -250,6 +275,86 @@ describe("an exercise card", () => {
         name: /^Add or drop an exercise\s*in C · Accessories$/,
       }),
     ).toHaveFocus();
+  });
+
+  it("resets an exercise to its block defaults from its menu, announces it and keeps focus on the card", async () => {
+    // arrange
+    const edited = withSquat(ACCESSORIES, (row) => {
+      const [first] = workingSetsOf(row);
+
+      return {
+        ...row,
+        restSeconds: 90,
+        touched: ["restSeconds"],
+        weekChanges: {
+          5: { typed: { [first.id]: { weightKg: 100 } } },
+          7: {
+            added: [
+              {
+                id: "added-set",
+                kind: "working",
+                start: { reps: { min: 6, max: 10 }, rir: 2 },
+              },
+            ],
+          },
+        },
+      };
+    });
+    const { user, changes } = renderWorkspace({ block: edited });
+
+    // act
+    await resetSquat(user);
+
+    // assert
+    const reset = squatOf(changes.at(-1)!);
+    expect(reset).not.toHaveProperty("weekChanges");
+    expect(reset.startSets.map((set) => set.kind)).toEqual([
+      "warm-up",
+      "warm-up",
+      "working",
+      "working",
+      "working",
+      "working",
+    ]);
+    expect(reset).toMatchObject({ restSeconds: 150, touched: [] });
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent(
+        "Back Squat reset to block defaults",
+      ),
+    );
+    await waitFor(() => expect(actionsOf("Back Squat")).toHaveFocus());
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  });
+
+  it("keeps a Deload's prefilled sets on reset, with RIR 4 and its rest", async () => {
+    // arrange
+    const deload = withSquat(
+      { ...ACCESSORIES, type: "deload", weeks: 1 },
+      (row) => ({
+        ...row,
+        startSets: workingSetsOf(row)
+          .slice(0, 3)
+          .map((set) => ({
+            ...set,
+            start: { reps: { min: 6, max: 8 }, rir: 2 },
+          })),
+        restSeconds: 120,
+        touched: ["restSeconds"],
+      }),
+    );
+    const { user, changes } = renderWorkspace({ block: deload });
+
+    // act
+    await resetSquat(user);
+
+    // assert
+    const reset = squatOf(changes.at(-1)!);
+    expect(reset.startSets.map((set) => set.start)).toEqual([
+      { reps: { min: 6, max: 8 }, rir: 4 },
+      { reps: { min: 6, max: 8 }, rir: 4 },
+      { reps: { min: 6, max: 8 }, rir: 4 },
+    ]);
+    expect(reset).toMatchObject({ restSeconds: 120, touched: [] });
   });
 });
 

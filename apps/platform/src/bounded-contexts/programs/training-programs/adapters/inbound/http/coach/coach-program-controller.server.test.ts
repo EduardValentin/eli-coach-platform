@@ -176,6 +176,7 @@ const DRAFT_READING: ProgramDraftReading = {
   libraryEquipment: ["Dumbbells", "Bench"],
   publishOpensAt: WORK_START,
   now: NOW,
+  dayOne: null,
   publishedPlan: null,
 };
 
@@ -1008,11 +1009,37 @@ describe("CoachProgramController loadDraft", () => {
       libraryEquipment: ["Dumbbells", "Bench"],
       now: "2026-11-22T08:00:00.000Z",
       publishOpensAt: "2026-12-04T08:00:00.000Z",
+      dayOne: null,
       publishedPlan: null,
     });
     expect(readProgramDraft).toHaveBeenCalledWith({
       clientId: CLIENT_ID,
       coachAccountId: COACH.id,
+    });
+  });
+
+  it("hands the builder the program's day 1", async () => {
+    // arrange
+    const firstDraft = createController({ draft: DRAFT_READING });
+    const laterDraft = createController({
+      draft: { ...DRAFT_READING, dayOne: WORK_START },
+    });
+
+    // act
+    const firstView = await firstDraft.coachProgramController.loadDraft(
+      coachArgs(),
+      CLIENT_ID,
+    );
+    const laterView = await laterDraft.coachProgramController.loadDraft(
+      coachArgs(),
+      CLIENT_ID,
+    );
+
+    // assert
+    expect(firstView).toMatchObject({ state: "draft", dayOne: null });
+    expect(laterView).toMatchObject({
+      state: "draft",
+      dayOne: "2026-12-04T08:00:00.000Z",
     });
   });
 

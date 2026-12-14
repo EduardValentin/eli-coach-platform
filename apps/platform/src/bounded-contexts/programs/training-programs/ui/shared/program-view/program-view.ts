@@ -9,6 +9,8 @@ export type Range = SetTargets["reps"];
 
 type WorkingSet = Extract<SetSpec, { kind: "working" }>;
 
+type SetKind = SetSpec["kind"];
+
 type SetsBreakdown = {
   warmUp: number;
   working: number;
@@ -53,11 +55,55 @@ export function perSideUnit(
   return [unit, exercise?.perSide ? "per side" : ""].filter(Boolean).join(" ");
 }
 
-/** The unit that follows a rep count, where reps go without saying. */
+/** How the reps unit reads: `implied` after a number where reps go without saying, `spelled` after a number, `column` as a column name. */
+type RepsWording = "implied" | "spelled" | "column";
+
+const REPS_WORDS: Record<RepsWording, { reps: string; time: string }> = {
+  implied: { reps: "", time: "s" },
+  spelled: { reps: "reps", time: "s" },
+  column: { reps: "Reps", time: "Seconds" },
+};
+
+export function repsUnit(
+  exercise: LibraryExercise | undefined,
+  wording: RepsWording = "implied",
+): string {
+  const words = REPS_WORDS[wording];
+
+  return perSideUnit(
+    exercise,
+    exercise?.unit === "time" ? words.time : words.reps,
+  );
+}
+
 export function repsSuffix(exercise: LibraryExercise | undefined): string {
-  const unit = perSideUnit(exercise, exercise?.unit === "time" ? "s" : "");
+  const unit = repsUnit(exercise);
 
   return unit && ` ${unit}`;
+}
+
+const SHORTEST_WEEK_RANGE = 3;
+
+/** Week numbers with a run of three or more neighbouring weeks as a range, ["2", "3", "5–8"], since a range of two saves nothing. */
+export function weekRuns(weeks: readonly number[]): string[] {
+  const runs = weeks.reduce<number[][]>((found, week) => {
+    const last = found.at(-1);
+    if (last && last.at(-1) === week - 1) {
+      return [...found.slice(0, -1), [...last, week]];
+    }
+
+    return [...found, [week]];
+  }, []);
+
+  return runs.flatMap((run) =>
+    run.length >= SHORTEST_WEEK_RANGE
+      ? [`${run[0]}–${run.at(-1)}`]
+      : run.map(String),
+  );
+}
+
+export function weekRunsText(weeks: readonly number[]): string {
+  return weekRuns(weeks).join(", ");
 }
 
 export function formatRange({ min, max }: Range): string {
@@ -74,6 +120,19 @@ export function formatRest(seconds: number): string {
   const rest = seconds % SECONDS_PER_MINUTE;
 
   return `${Math.floor(seconds / SECONDS_PER_MINUTE)}:${String(rest).padStart(2, "0")}`;
+}
+
+/** Each set with its number among the sets of its kind: warm-up sets and working sets count apart. */
+export function numberedSets<KindedSet extends { kind: SetKind }>(
+  sets: readonly KindedSet[],
+): { set: KindedSet; number: number }[] {
+  const counts: Record<SetKind, number> = { working: 0, "warm-up": 0 };
+
+  return sets.map((set) => {
+    counts[set.kind] += 1;
+
+    return { set, number: counts[set.kind] };
+  });
 }
 
 function isWorkingSet(set: SetSpec): set is WorkingSet {

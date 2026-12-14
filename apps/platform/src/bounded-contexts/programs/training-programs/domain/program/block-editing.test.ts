@@ -13,6 +13,7 @@ import type {
 } from "./program-content";
 import type { ProgramSetupValues } from "./program-setup";
 import { ProgramSuggestions } from "./program-suggestions";
+import { RowWeeks } from "./row-weeks";
 
 const SETUP: ProgramSetupValues = {
   goal: "Lose fat",
@@ -517,5 +518,70 @@ describe("BlockEditing blockWithType", () => {
       calendar: start.calendar,
     });
     expect(result.sessions[0].rows[0].restSeconds).toBe(150);
+  });
+});
+
+describe("BlockEditing restoredRowCount", () => {
+  function removing(id: string, week: number, setIds: string[]): ExerciseRow {
+    return {
+      ...squatRow(60),
+      id,
+      weekChanges: { [week]: { removed: setIds } },
+    };
+  }
+
+  it("counts the exercises whose weeks went back to the sets they start from", () => {
+    // arrange
+    const restoring = hypertrophyBlock(
+      [
+        removing("row-1", 3, ["set-1", "set-2", "set-3"]),
+        removing("row-2", 3, ["set-1"]),
+        { ...squatRow(60), id: "row-3" },
+      ],
+      6,
+    );
+    const keeping = hypertrophyBlock(
+      [
+        removing("row-1", 3, ["set-1"]),
+        removing("row-2", 4, ["set-2"]),
+        { ...squatRow(60), id: "row-3" },
+      ],
+      6,
+    );
+
+    // act
+    const counts = [restoring, keeping].map((before) =>
+      BlockEditing.restoredRowCount(
+        before,
+        blockEditing().blockWithType(before, "foundation", NO_PREVIOUS),
+      ),
+    );
+
+    // assert
+    expect(counts).toEqual([1, 0]);
+  });
+
+  it("does not count an exercise whose only restored week the block does not show", () => {
+    // arrange
+    const before = hypertrophyBlock(
+      [removing("row-1", 9, ["set-1", "set-2", "set-3"])],
+      6,
+    );
+
+    // act
+    const after = blockEditing().blockWithType(
+      before,
+      "foundation",
+      NO_PREVIOUS,
+    );
+
+    // assert
+    expect(
+      RowWeeks.restoredWeeks(
+        before.sessions[0].rows[0],
+        after.sessions[0].rows[0],
+      ),
+    ).toEqual([9]);
+    expect(BlockEditing.restoredRowCount(before, after)).toBe(0);
   });
 });

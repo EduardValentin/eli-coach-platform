@@ -1,6 +1,5 @@
 import { useReducedMotion } from 'motion/react';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { useAppState } from '../../../context/AppContext';
 import type { Exercise } from '../../../context/TrainingContext';
 import type { Equipment } from '../../../domain/exercises';
 import type { ClientJourney } from '../../../domain/journey';
@@ -8,8 +7,7 @@ import type { Block, LevelHint, Program, ProgramLanguage } from '../../../domain
 import type { PlanUnderWay } from '../../../domain/programCalendar';
 import { placeRefusals } from '../../../domain/programRules';
 import { blockWithSession, type LibraryTarget } from '../../../domain/programEditing';
-import { blockWithCardio } from '../../../domain/weekEditing';
-import { listedSessions } from '../../../services/builderSessions';
+import { blockWithCardio, plannedSessions } from '../../../domain/weekEditing';
 import { BlockHeader } from './BlockHeader';
 import { CardioSessionCard } from './CardioSessionCard';
 import { LibraryTargetContext } from './libraryTarget';
@@ -42,11 +40,10 @@ type BlockWorkspaceProps = {
 export function BlockWorkspace(props: BlockWorkspaceProps) {
   const { block, blockIndex, plan, clientName, pronouns, language, level, library, equipment, otherPrograms, journeys, openSessionId, onOpenSession, onChange, onRemove, onOpenLibrary, libraryTarget } = props;
   const header = useMeasuredHeight();
-  const { builderSessions } = useAppState().appState;
   const reducedMotion = useReducedMotion() === true;
   const articles = useRef(new Map<string, HTMLElement>());
   const [scrollTarget, setScrollTarget] = useState<string | null>(null);
-  const planned = listedSessions(block, builderSessions);
+  const planned = plannedSessions(block);
   const context = { blockType: block.type, library, equipment };
   const schedule = { blocks: plan.draftBlocks, blockIndex, dayOne: plan.dayOne, level };
 

@@ -52,6 +52,8 @@ const buttonClasses = cva(
         lg: "h-(--size-control-lg) px-8 text-base",
         "lg-tight": "h-(--size-control-lg) px-4 text-base",
         xl: "h-(--size-control-xl) px-12 text-lg",
+        inline:
+          "h-auto w-fit whitespace-normal px-0 text-left text-sm has-[>svg]:px-0",
         "icon-xs": "size-(--size-control-xs) rounded-full",
         "icon-sm": "size-(--size-control-sm) rounded-full",
         "icon-md":
@@ -93,7 +95,7 @@ const buttonClasses = cva(
       { variant: "disclosure", weight: "medium", class: "font-normal" },
       { variant: "drop", size: "md", class: "text-sm" },
       {
-        size: ["xs", "sm", "md", "icon-xs", "icon-sm"],
+        size: ["xs", "sm", "md", "inline", "icon-xs", "icon-sm"],
         class: "[&_svg:not([class*='size-'])]:size-4",
       },
     ],

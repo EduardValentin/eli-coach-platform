@@ -1032,6 +1032,159 @@ describe("a client's training program, from her profile", () => {
       expect(await programs.draftRowsOf(clientId)).toEqual([stored]);
     });
 
+    it("saves a draft with weekly changes as the coach sent it", async () => {
+      // arrange
+      const clientId = await programs.approvedClient(ANA_CLIENT);
+      await programs.start(clientId, PREFILLED_BEGINNER_SETUP);
+      const stored = await storedDraftOf(clientId);
+      const squat = await library.createAccepted(COACH_SESSION, BACK_SQUAT);
+      const content = planWithSession({
+        rows: [mainLiftWithWeekChanges(squat.id, WEEK_CHANGES)],
+      });
+
+      // act
+      const response = await programs.saveDraft(COACH_SESSION, clientId, {
+        content,
+        level: "beginner",
+        language: "en",
+        updatedAt: stored.updatedAt.toISOString(),
+      });
+
+      // assert
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual(
+        expect.objectContaining({ status: "saved" }),
+      );
+      expect(await programs.draftRowsOf(clientId)).toEqual([
+        { content, updatedAt: expect.any(Date) },
+      ]);
+    });
+
+    it("refuses weekly changes that leave a week without a working set, hold a value the fields refuse or do not have the stored shape, and keeps the stored draft", async () => {
+      // arrange
+      const clientId = await programs.approvedClient(ANA_CLIENT);
+      await programs.start(clientId, PREFILLED_BEGINNER_SETUP);
+      const stored = await storedDraftOf(clientId);
+      const squat = await library.createAccepted(COACH_SESSION, BACK_SQUAT);
+      const save = (weekChanges: Record<string, unknown>) =>
+        programs.saveDraft(COACH_SESSION, clientId, {
+          content: planWithSession({
+            rows: [mainLiftWithWeekChanges(squat.id, weekChanges)],
+          }),
+          level: "beginner",
+          language: "en",
+          updatedAt: stored.updatedAt.toISOString(),
+        });
+      const typedInWeek3 = (targets: Record<string, unknown>) => ({
+        3: { typed: { "row-1-set-1": targets } },
+      });
+      const atWeek = (week: string) => ({
+        [week]: { typed: { "row-1-set-1": { weightKg: 60 } } },
+      });
+
+      // act
+      const responses = [
+        await save({
+          3: { removed: ["row-1-set-1", "row-1-set-2", "row-1-set-3"] },
+        }),
+        await save(typedInWeek3({ weightKg: 0 })),
+        await save(typedInWeek3({ reps: { min: 10, max: 8 } })),
+        await save(atWeek("0")),
+        await save(atWeek("-1")),
+        await save(atWeek("1.5")),
+        await save(atWeek("abc")),
+        await save(atWeek("01")),
+        await save({ 3: { removed: ["row-1-set-1"], note: "lighter" } }),
+      ];
+
+      // assert
+      expect(responses.map((response) => response.status)).toEqual(
+        Array.from({ length: 9 }, () => 400),
+      );
+      expect(await programs.draftRowsOf(clientId)).toEqual([stored]);
+    });
+
+    it("refuses an RIR above 10 typed in a week, on an added set or in the first week's sets, and keeps the stored draft", async () => {
+      // arrange
+      const clientId = await programs.approvedClient(ANA_CLIENT);
+      await programs.start(clientId, PREFILLED_BEGINNER_SETUP);
+      const stored = await storedDraftOf(clientId);
+      const squat = await library.createAccepted(COACH_SESSION, BACK_SQUAT);
+      const plain = mainLiftWithWeekChanges(squat.id, {});
+      const save = (row: typeof plain) =>
+        programs.saveDraft(COACH_SESSION, clientId, {
+          content: planWithSession({ rows: [row] }),
+          level: "beginner",
+          language: "en",
+          updatedAt: stored.updatedAt.toISOString(),
+        });
+
+      // act
+      const responses = [
+        await save(
+          mainLiftWithWeekChanges(squat.id, {
+            3: { typed: { "row-1-set-1": { rir: 11 } } },
+          }),
+        ),
+        await save(
+          mainLiftWithWeekChanges(squat.id, {
+            3: {
+              added: [
+                {
+                  id: "row-1-added",
+                  kind: "working",
+                  start: { reps: { min: 8, max: 10 }, rir: 11 },
+                },
+              ],
+            },
+          }),
+        ),
+        await save({
+          ...plain,
+          startSets: plain.startSets.map((set) =>
+            set.id === "row-1-set-1"
+              ? { ...set, start: { ...set.start, rir: 11 } }
+              : set,
+          ),
+        }),
+      ];
+
+      // assert
+      expect(responses.map((response) => response.status)).toEqual([
+        400, 400, 400,
+      ]);
+      expect(await programs.draftRowsOf(clientId)).toEqual([stored]);
+    });
+
+    it("accepts a change in a week beyond the block's length that keeps a working set", async () => {
+      // arrange
+      const clientId = await programs.approvedClient(ANA_CLIENT);
+      await programs.start(clientId, PREFILLED_BEGINNER_SETUP);
+      const stored = await storedDraftOf(clientId);
+      const squat = await library.createAccepted(COACH_SESSION, BACK_SQUAT);
+      const content = planWithSession({
+        rows: [
+          mainLiftWithWeekChanges(squat.id, {
+            5: { removed: ["row-1-set-1", "row-1-set-2"] },
+          }),
+        ],
+      });
+
+      // act
+      const response = await programs.saveDraft(COACH_SESSION, clientId, {
+        content,
+        level: "beginner",
+        language: "en",
+        updatedAt: stored.updatedAt.toISOString(),
+      });
+
+      // assert
+      expect(response.status).toBe(200);
+      expect(await programs.draftRowsOf(clientId)).toEqual([
+        { content, updatedAt: expect.any(Date) },
+      ]);
+    });
+
     it("answers that she has no program yet", async () => {
       // arrange
       const clientId = await programs.approvedClient(ANA_CLIENT);
@@ -1377,6 +1530,48 @@ describe("a client's training program, from her profile", () => {
     });
   });
 });
+
+const WEEK_CHANGES = {
+  1: { typed: { "row-1-set-1": { weightKg: 60 } } },
+  3: {
+    typed: { "row-1-set-2": { weightKg: 62.5 } },
+    added: [
+      {
+        id: "row-1-added-1",
+        kind: "working",
+        start: { reps: { min: 6, max: 8 }, rir: 1 },
+      },
+    ],
+    removed: ["row-1-set-1"],
+    switched: ["row-1-set-3"],
+  },
+};
+
+function mainLiftWithWeekChanges(
+  exerciseId: string,
+  weekChanges: Record<string, unknown>,
+) {
+  const working = (id: string) => ({
+    id,
+    kind: "working",
+    start: { reps: { min: 8, max: 10 }, rir: 2 },
+  });
+
+  return exerciseRow("row-1", exerciseId, {
+    slot: "A",
+    startSets: [
+      {
+        id: "row-1-warm-up",
+        kind: "warm-up",
+        start: { reps: { min: 8, max: 8 }, rir: 5 },
+      },
+      working("row-1-set-1"),
+      working("row-1-set-2"),
+      working("row-1-set-3"),
+    ],
+    weekChanges,
+  });
+}
 
 async function filledSession() {
   const squat = await library.createAccepted(COACH_SESSION, BACK_SQUAT);

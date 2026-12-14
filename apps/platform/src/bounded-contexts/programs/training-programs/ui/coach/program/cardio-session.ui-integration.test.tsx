@@ -222,6 +222,7 @@ function draftView(content: ProgramContent): ProgramDraftView {
     libraryEquipment: [],
     now: OPENED_AT,
     publishOpensAt: null,
+    dayOne: null,
     publishedPlan: null,
   };
 }

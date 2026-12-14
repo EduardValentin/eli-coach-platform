@@ -82,7 +82,13 @@ function row(exerciseId: string, substitutions: string[]): ExerciseRow {
     id: `row-${exerciseId}`,
     exerciseId,
     slot: "C",
-    startSets: [],
+    startSets: [
+      {
+        id: `row-${exerciseId}-set-1`,
+        kind: "working",
+        start: { reps: { min: 8, max: 10 }, rir: 2 },
+      },
+    ],
     restSeconds: 60,
     lastSetTechnique: "none",
     substitutions,

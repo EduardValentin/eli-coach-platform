@@ -981,7 +981,13 @@ function filledRow(exerciseId: string): ExerciseRow {
     id: `row-${exerciseId}`,
     exerciseId,
     slot: "A",
-    startSets: [],
+    startSets: [
+      {
+        id: "set-1",
+        kind: "working",
+        start: { reps: { min: 6, max: 8 }, rir: 2 },
+      },
+    ],
     restSeconds: 60,
     lastSetTechnique: "none",
     substitutions: [],

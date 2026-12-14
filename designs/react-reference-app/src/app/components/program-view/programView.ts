@@ -88,14 +88,18 @@ export function repsSuffix(exercise: Exercise | undefined): string {
 
 const SHORTEST_WEEK_RANGE = 3;
 
-/** Week numbers with a run of three or more neighbouring weeks as a range, "2, 3, 5–8", since a range of two saves nothing. */
-export function weekRunsText(weeks: readonly number[]): string {
+/** Week numbers with a run of three or more neighbouring weeks as a range, ["2", "3", "5–8"], since a range of two saves nothing. */
+export function weekRuns(weeks: readonly number[]): string[] {
   const runs = weeks.reduce<number[][]>((found, week) => {
     const last = found.at(-1);
     if (last && last.at(-1) === week - 1) return [...found.slice(0, -1), [...last, week]];
     return [...found, [week]];
   }, []);
-  return runs.flatMap(run => (run.length >= SHORTEST_WEEK_RANGE ? [`${run[0]}–${run.at(-1)}`] : run.map(String))).join(', ');
+  return runs.flatMap(run => (run.length >= SHORTEST_WEEK_RANGE ? [`${run[0]}–${run.at(-1)}`] : run.map(String)));
+}
+
+export function weekRunsText(weeks: readonly number[]): string {
+  return weekRuns(weeks).join(', ');
 }
 
 export const WHAT_CHANGED_LEAD = 'What changed:';

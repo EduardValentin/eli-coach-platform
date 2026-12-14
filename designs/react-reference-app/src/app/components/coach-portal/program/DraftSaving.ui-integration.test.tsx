@@ -28,6 +28,14 @@ function StoredPlan() {
   return <p>Stored plan: {blocks.map(block => BLOCK_TYPE_LABELS[block.type]).join(', ')}</p>;
 }
 
+function StoredTypedWeights() {
+  const { programFor } = usePrograms();
+  const program = programFor(DEMO_JOURNEY_CALL_ID);
+  const rows = (program && draftOf(program)?.content.plan.blocks.flatMap(block => block.sessions.flatMap(session => session.rows))) ?? [];
+  const weights = rows.flatMap(row => Object.values(row.weekChanges ?? {}).flatMap(changes => Object.values(changes?.typed ?? {}).flatMap(typed => typed?.weightKg ?? [])));
+  return <p>Stored typed weights: {weights.join(', ')}</p>;
+}
+
 function ProgramWritesAnsweredAsChangedElsewhere() {
   const { setAppState } = useAppState();
   return (
@@ -65,6 +73,7 @@ function renderBuilder(draftSaves: 'works' | 'fails' | 'stale', user: UserEvent 
     beside: (
       <>
         <StoredPlan />
+        <StoredTypedWeights />
         <DraftSavesSwitch />
         <ProgramWritesAnsweredAsChangedElsewhere />
         <LeaveByHistory />
@@ -96,6 +105,14 @@ function announcer(): HTMLElement {
 
 async function failedSaveAlert(): Promise<HTMLElement> {
   return screen.findByRole('alert', undefined, SAVE_WAIT);
+}
+
+async function openSquatWeek(user: UserEvent, week: number): Promise<HTMLElement> {
+  await user.click(within(screen.getByRole('navigation', { name: 'Program sections' })).getByRole('button', { name: /^2 Hypertrophy\b/ }));
+  const squat = screen.getByRole('article', { name: /^A .*Barbell Back Squat$/ });
+  await user.click(within(squat).getByRole('button', { name: 'Sets for Barbell Back Squat' }));
+  await user.click(within(squat).getByRole('button', { name: new RegExp(`^Week ${week}\\b`) }));
+  return within(squat).getByRole('textbox', { name: `Week ${week} set 1 weight in kg` });
 }
 
 function closingTheTabIsWarned(): boolean {
@@ -498,6 +515,80 @@ describe('leaving the builder with unsaved changes', () => {
     // assert
     expect(screen.getByText('Client page')).toBeInTheDocument();
     await screen.findByText('Stored plan: Hypertrophy, Foundation, Deload', undefined, SAVE_WAIT);
+  });
+
+  it('warns before the page closes while a set field holds text she has not left', async () => {
+    // arrange
+    const user = renderBuilder('works');
+    const weight = await openSquatWeek(user, 6);
+
+    // act
+    await user.type(weight, '60');
+
+    // assert
+    expect(closingTheTabIsWarned()).toBe(true);
+
+    // act
+    await user.tab();
+
+    // assert
+    await screen.findByText('Stored typed weights: 60', undefined, SAVE_WAIT);
+    await waitFor(() => expect(draftLine()).toHaveTextContent(`${DRAFT_LINE} · Saved`), SAVE_WAIT);
+    expect(closingTheTabIsWarned()).toBe(false);
+  });
+
+  it('does not warn while a set field only shows text it refused', async () => {
+    // arrange
+    const user = renderBuilder('works');
+    const weight = await openSquatWeek(user, 6);
+
+    // act
+    await user.type(weight, 'abc');
+    await user.tab();
+
+    // assert
+    expect(screen.getByText('Use a weight in kg, or leave it empty')).toBeInTheDocument();
+    expect(closingTheTabIsWarned()).toBe(false);
+
+    // act
+    await user.type(weight, 'd');
+
+    // assert
+    expect(closingTheTabIsWarned()).toBe(true);
+  });
+
+  it('does not warn while a set field shows text it refused on Enter', async () => {
+    // arrange
+    const user = renderBuilder('works');
+    const weight = await openSquatWeek(user, 6);
+
+    // act
+    await user.type(weight, 'abc{Enter}');
+
+    // assert
+    expect(screen.getByText('Use a weight in kg, or leave it empty')).toBeInTheDocument();
+    expect(weight).toHaveFocus();
+    expect(closingTheTabIsWarned()).toBe(false);
+
+    // act
+    await user.type(weight, 'd');
+
+    // assert
+    expect(closingTheTabIsWarned()).toBe(true);
+  });
+
+  it('takes a weight she typed and saves it before leaving by a link she clicks without leaving the field first', async () => {
+    // arrange
+    const user = renderBuilder('works');
+    const weight = await openSquatWeek(user, 6);
+    await user.type(weight, '60');
+
+    // act
+    await user.click(screen.getByRole('link', { name: 'Back to Jane Doe' }));
+
+    // assert
+    await screen.findByText('Client page', undefined, SAVE_WAIT);
+    expect(screen.getByText('Stored typed weights: 60')).toBeInTheDocument();
   });
 
   it('leaves at once when every change is saved', async () => {

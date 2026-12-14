@@ -331,6 +331,7 @@ export class CoachProgramController {
           libraryEquipment: reading.libraryEquipment,
           now: reading.now.toISOString(),
           publishOpensAt: reading.publishOpensAt?.toISOString() ?? null,
+          dayOne: reading.dayOne?.toISOString() ?? null,
           publishedPlan: this.publishedPlanViewOf(reading.publishedPlan),
         };
       }

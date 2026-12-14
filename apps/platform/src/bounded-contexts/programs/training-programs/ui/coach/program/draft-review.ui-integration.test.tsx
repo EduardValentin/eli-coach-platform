@@ -96,7 +96,13 @@ function squatRow(id: string, supersetGroup?: string): ExerciseRow {
     id,
     exerciseId: BARBELL_SQUAT.id,
     slot: "A",
-    startSets: [],
+    startSets: [
+      {
+        id: `${id}-set`,
+        kind: "working",
+        start: { reps: { min: 8, max: 10 }, rir: 2 },
+      },
+    ],
     restSeconds: 90,
     lastSetTechnique: "none",
     substitutions: [],
@@ -207,6 +213,7 @@ function draftView(overrides: Partial<DraftView> = {}): DraftView {
     libraryEquipment: [],
     now: OPENED_AT,
     publishOpensAt: null,
+    dayOne: null,
     publishedPlan: null,
     ...overrides,
   };

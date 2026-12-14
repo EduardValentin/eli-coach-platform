@@ -85,7 +85,10 @@ const CONTENT: ProgramContent = {
   lifestyleNotes: "",
 };
 
-function anasProgram(versions: ProgramVersionSnapshot[]): Program {
+function anasProgram(
+  versions: ProgramVersionSnapshot[],
+  dayOne: Date | null = null,
+): Program {
   return Program.reconstitute({
     id: "program-1",
     clientId: CLIENT_ID,
@@ -94,7 +97,7 @@ function anasProgram(versions: ProgramVersionSnapshot[]): Program {
     language: "ro",
     createdAt: CREATED,
     updatedAt: SAVED,
-    dayOne: null,
+    dayOne,
     versions,
   });
 }
@@ -241,6 +244,7 @@ describe("ReadProgramDraftUseCase", () => {
       libraryEquipment: [...EQUIPMENT],
       publishOpensAt: null,
       now: NOW,
+      dayOne: null,
       publishedPlan: null,
     });
   });
@@ -268,6 +272,23 @@ describe("ReadProgramDraftUseCase", () => {
         checkInWeekday: "mon",
       },
     });
+  });
+
+  it("carries the program's day 1, which a first draft does not have", async () => {
+    // arrange
+    const firstDraft = readDraft({ programs: [anasProgram([DRAFT_VERSION])] });
+    const laterDraft = readDraft({
+      programs: [anasProgram([DRAFT_VERSION], WORK_START)],
+    });
+    const command = { clientId: CLIENT_ID, coachAccountId: COACH_ACCOUNT_ID };
+
+    // act
+    const firstReading = await firstDraft.execute(command);
+    const laterReading = await laterDraft.execute(command);
+
+    // assert
+    expect(firstReading).toMatchObject({ status: "draft", dayOne: null });
+    expect(laterReading).toMatchObject({ status: "draft", dayOne: WORK_START });
   });
 
   it("reads when publishing opens for a client who waits for her start date, with the clock's now", async () => {

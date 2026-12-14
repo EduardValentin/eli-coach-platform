@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { parseCount, parseRange, parseRest } from "./row-fields";
+import {
+  parseCount,
+  parseRange,
+  parseRest,
+  parseRir,
+  parseWeight,
+} from "./row-fields";
 
 describe("row fields", () => {
   it("parses a range typed with a hyphen, an en dash or a single number", () => {
@@ -61,5 +67,65 @@ describe("row fields", () => {
 
     // assert
     expect(seconds).toEqual([null, null, null, null, null, null]);
+  });
+
+  it("reads one whole number from 0 to 10 for RIR and refuses anything else", () => {
+    // arrange
+    const typed = [
+      "2",
+      "0",
+      "10",
+      "11",
+      "99999999999999999999",
+      "2.5",
+      "-1",
+      "two",
+      "",
+    ];
+
+    // act
+    const rirs = typed.map(parseRir);
+
+    // assert
+    expect(rirs).toEqual([2, 0, 10, null, null, null, null, null, null]);
+  });
+
+  it("reads a weight in kg with a comma or a point, gives an empty field back and refuses anything else", () => {
+    // arrange
+    const typed = [
+      "60,5",
+      "60.5",
+      " 60 ",
+      "",
+      "  ",
+      "0",
+      "-5",
+      "60kg",
+      "abc",
+      "1e3",
+      "0x10",
+      "1.2.3",
+      "60,5,5",
+    ];
+
+    // act
+    const weights = typed.map(parseWeight);
+
+    // assert
+    expect(weights).toEqual([
+      60.5,
+      60.5,
+      60,
+      undefined,
+      undefined,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+    ]);
   });
 });

@@ -104,24 +104,36 @@ const BACK_SQUAT: ExerciseFields = {
   cues: "",
 };
 
-/** `calibrated-hypertrophy` opens Hypertrophy with a calibration week; `unwritten-deload` leaves the Deload without an exercise. */
+/** `calibrated-hypertrophy` opens Hypertrophy with a calibration week; `unwritten-deload` leaves the Deload without an exercise; `weight-typed-in-week-3` types 60 kg for Foundation's set 1 in week 3. */
 type PlanVariant =
   | "written"
   | "calibrated-hypertrophy"
   | "unwritten-deload"
-  | "intervals-on-wednesday";
+  | "intervals-on-wednesday"
+  | "weight-typed-in-week-3";
 
 /** The beginner plan: Foundation for 4 weeks, Hypertrophy for 6, then a one-week Deload, 11 weeks in all. */
 function beginnerPlan(exerciseId: string, variant: PlanVariant = "written") {
   const planned = (id: string, type: string, weeks: number) => {
     const withIntervals =
       variant === "intervals-on-wednesday" && id === "block-1";
+    const withTypedWeight =
+      variant === "weight-typed-in-week-3" && id === "block-1";
 
     return planBlock({
       id,
       type,
       weeks,
-      rows: [exerciseRow(`${id}-row`, exerciseId, { slot: "A" })],
+      rows: [
+        exerciseRow(`${id}-row`, exerciseId, {
+          slot: "A",
+          ...(withTypedWeight && {
+            weekChanges: {
+              3: { typed: { [`${id}-row-set-1`]: { weightKg: 60 } } },
+            },
+          }),
+        }),
+      ],
       days: {
         tue: { kind: "session", sessionId: `${id}-a` },
         ...(withIntervals && { wed: { kind: "cardio", cardioId: "walk" } }),
@@ -352,6 +364,39 @@ describe("the coach's program page", () => {
       expect(openedDay[1]).toBe("Full Body A");
       expect(openedDay.join(" ")).toContain("A Back squat");
       expect(openedDay).toContain("8–10");
+    });
+
+    it("hands the published version's weekly changes to the program page", async () => {
+      // arrange
+      const clientId = await clientPublishedAt(FRIDAY_NOON, {
+        variant: "weight-typed-in-week-3",
+      });
+
+      // act
+      const week3 = await programPageTexts(clientId, "?week=3&day=tue");
+      const week2 = await programPageTexts(clientId, "?week=2&day=tue");
+
+      // assert
+      expect(openedDayOf(week3, "Tuesday 22 December").join(" ")).toContain(
+        "Set 1 10 2 60 kg",
+      );
+      const openedWeek2 = openedDayOf(week2, "Tuesday 15 December");
+      expect(openedWeek2).toContain("Sets for Back squat");
+      expect(openedWeek2).not.toContain("kg");
+    });
+
+    it("reads a version saved without weekly changes as before", async () => {
+      // arrange
+      const clientId = await clientPublishedAt(FRIDAY_NOON);
+
+      // act
+      const page = await programPageTexts(clientId, "?week=3&day=tue");
+
+      // assert
+      const openedDay = openedDayOf(page, "Tuesday 22 December");
+      expect(openedDay.join(" ")).toContain("A Back squat");
+      expect(openedDay.join(" ")).toContain("Set 1 10 2");
+      expect(openedDay).not.toContain("Weight");
     });
 
     it("keeps reading an exercise she archives, marked archived, and reads it as before once she restores it", async () => {
@@ -725,8 +770,11 @@ async function clientPublishedAt(
   return clientId;
 }
 
-function openedDayOf(page: readonly string[]): string[] {
-  return page.slice(page.lastIndexOf("Tuesday 8 December"));
+function openedDayOf(
+  page: readonly string[],
+  dayHeading = "Tuesday 8 December",
+): string[] {
+  return page.slice(page.lastIndexOf(dayHeading));
 }
 
 async function programPageTexts(

@@ -14,6 +14,7 @@ import {
 export const SINGLE_UNIT_SLOTS: readonly Slot[] = ["A", "B"];
 export const MAX_SUBSTITUTIONS = 2;
 export const MAX_WARM_UP_ITEMS = 4;
+export const MOST_RIR = 10;
 
 export type Range = { min: number; max: number };
 
@@ -31,7 +32,19 @@ export type CoolDown = { enabled: boolean; items: CoolDownItem[] };
 
 export type SetTargets = { reps: Range; rir: number; weightKg?: number };
 
+export type SetTarget = keyof SetTargets;
+
+export type TypedTargets = Partial<SetTargets>;
+
 export type PlannedSet = { id: string; kind: SetKind; start: SetTargets };
+
+export type WeekChanges = {
+  typed?: Partial<Record<string, TypedTargets>>;
+  added?: PlannedSet[];
+  removed?: string[];
+  /** In the order she switched them, which places them at the end of the warm-up sets or the start of the working sets. */
+  switched?: string[];
+};
 
 type Progression = { kind: "double" } | { kind: "custom"; text: string };
 
@@ -41,6 +54,8 @@ export type ExerciseRow = {
   slot: Slot;
   supersetGroup?: string;
   startSets: PlannedSet[];
+  /** Sparse, by week of the block from 1, so a week she never changed follows the first week. */
+  weekChanges?: Partial<Record<number, WeekChanges>>;
   restSeconds: number;
   tempo?: string;
   lastSetTechnique: LastSetTechnique;

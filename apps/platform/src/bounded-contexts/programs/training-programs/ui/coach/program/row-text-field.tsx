@@ -1,9 +1,32 @@
-import { useId, useState } from "react";
+import {
+  useEffect,
+  useId,
+  useState,
+  type FocusEvent,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 
 import { cn } from "~/shared/design-system/lib";
 import { InlineProblem, Input } from "~/shared/design-system/primitives";
 
+import { ChangedMark } from "./changed-mark";
+import { warnBeforeUnload } from "./leave-warning";
 import { COUNT_PROBLEM, parseCount } from "./row-fields";
+
+/** `compact` tightens the field below the set-line container width, for four figures across a phone. */
+type FieldDensity = "default" | "compact";
+
+const DENSITY_CLASS: Record<FieldDensity, string> = {
+  default: "",
+  compact: "@max-set-line:px-1 @max-set-line:text-center",
+};
+
+/** `changed` reads semibold with the changed mark; `none` reads as a plain value. A field given a mark keeps room for it either way. */
+type FieldMark = "changed" | "none";
+
+/** `all-on-focus` selects the value on focus, so typing replaces it. */
+type FieldSelection = "all-on-focus" | "none";
 
 type RowTextFieldProps<Value> = {
   label: string;
@@ -14,10 +37,21 @@ type RowTextFieldProps<Value> = {
   onCommit: (value: Value) => void;
   suffix?: string;
   type?: "number" | "text";
+  inputMode?: "numeric" | "decimal" | "text";
+  placeholder?: string;
   className?: string;
+  description?: string;
+  commitOn?: "change" | "blur";
+  mark?: FieldMark;
+  selection?: FieldSelection;
+  density?: FieldDensity;
 };
 
-export function RowTextField<Value>({
+function selectAll(event: FocusEvent<HTMLInputElement>) {
+  event.currentTarget.select();
+}
+
+export function useRowTextField<Value>({
   label,
   value,
   format,
@@ -26,57 +60,116 @@ export function RowTextField<Value>({
   onCommit,
   suffix,
   type = "text",
+  inputMode,
+  placeholder,
   className,
-}: RowTextFieldProps<Value>) {
+  description,
+  commitOn = "change",
+  mark,
+  selection = "none",
+  density = "default",
+}: RowTextFieldProps<Value>): { field: ReactNode; problem: ReactNode } {
   const formatted = format(value);
   const [text, setText] = useState(formatted);
   const [shown, setShown] = useState(formatted);
   const [invalid, setInvalid] = useState(false);
+  const [unsettled, setUnsettled] = useState(false);
+  useEffect(() => {
+    if (!unsettled) return;
+    window.addEventListener("beforeunload", warnBeforeUnload);
+
+    return () => window.removeEventListener("beforeunload", warnBeforeUnload);
+  }, [unsettled]);
   const problemId = useId();
   const suffixId = useId();
-  const describedBy = [suffix ? suffixId : "", invalid ? problemId : ""]
+  const descriptionId = useId();
+  const describedBy = [
+    suffix ? suffixId : "",
+    description ? descriptionId : "",
+    invalid ? problemId : "",
+  ]
     .filter((id) => id !== "")
     .join(" ");
   if (formatted !== shown) {
     setShown(formatted);
     setText(formatted);
     setInvalid(false);
+    setUnsettled(false);
   }
 
-  function change(raw: string) {
-    setText(raw);
-    const parsed = parse(raw);
-    if (parsed === null) return;
+  function commit(parsed: Value) {
     setInvalid(false);
     setShown(format(parsed));
     onCommit(parsed);
   }
 
+  function change(raw: string) {
+    setText(raw);
+    if (commitOn === "blur") {
+      setUnsettled(true);
+      return;
+    }
+    const parsed = parse(raw);
+    if (parsed !== null) commit(parsed);
+  }
+
   function settle(raw: string) {
     const parsed = parse(raw);
     setInvalid(parsed === null);
-    if (parsed !== null) setText(format(parsed));
+    setUnsettled(false);
+    if (parsed === null) return;
+    setText(format(parsed));
+    if (commitOn === "blur" && format(parsed) !== shown) commit(parsed);
   }
 
-  return (
-    <div className="grid gap-1">
+  function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (commitOn !== "blur") return;
+    if (event.key === "Enter") settle(text);
+    if (event.key === "Escape") {
+      setText(shown);
+      setInvalid(false);
+      setUnsettled(false);
+    }
+  }
+
+  const input = (
+    <Input
+      aria-describedby={describedBy || undefined}
+      aria-invalid={invalid ? true : undefined}
+      aria-label={label}
+      autoCapitalize="off"
+      autoComplete="off"
+      autoCorrect="off"
+      className={cn(
+        "tabular-nums",
+        DENSITY_CLASS[density],
+        { "font-semibold": mark === "changed" },
+        className,
+      )}
+      inputMode={inputMode ?? (type === "number" ? "numeric" : undefined)}
+      min={type === "number" ? 1 : undefined}
+      onBlur={() => settle(text)}
+      onChange={(event) => change(event.target.value)}
+      onFocus={selection === "all-on-focus" ? selectAll : undefined}
+      onKeyDown={onKeyDown}
+      placeholder={placeholder}
+      spellCheck={false}
+      type={type}
+      value={text}
+    />
+  );
+
+  return {
+    field: (
       <span className="flex items-center gap-1">
-        <Input
-          aria-describedby={describedBy || undefined}
-          aria-invalid={invalid ? true : undefined}
-          aria-label={label}
-          autoCapitalize="off"
-          autoComplete="off"
-          autoCorrect="off"
-          className={cn("tabular-nums", className)}
-          inputMode={type === "number" ? "numeric" : undefined}
-          min={type === "number" ? 1 : undefined}
-          onBlur={() => settle(text)}
-          onChange={(event) => change(event.target.value)}
-          spellCheck={false}
-          type={type}
-          value={text}
-        />
+        {mark ? (
+          <span className="relative flex min-w-0 grow">
+            {input}
+            {mark === "changed" && <ChangedMark placement="corner" />}
+          </span>
+        ) : (
+          input
+        )}
         {suffix && (
           <span
             className="min-w-8 text-xs whitespace-nowrap text-text-secondary"
@@ -85,8 +178,26 @@ export function RowTextField<Value>({
             {suffix.trim()}
           </span>
         )}
+        {description && (
+          <span className="sr-only" id={descriptionId}>
+            {description}
+          </span>
+        )}
       </span>
-      {invalid && <InlineProblem id={problemId}>{problem}</InlineProblem>}
+    ),
+    problem: invalid ? (
+      <InlineProblem id={problemId}>{problem}</InlineProblem>
+    ) : null,
+  };
+}
+
+export function RowTextField<Value>(props: RowTextFieldProps<Value>) {
+  const { field, problem } = useRowTextField(props);
+
+  return (
+    <div className="grid gap-1">
+      {field}
+      {problem}
     </div>
   );
 }

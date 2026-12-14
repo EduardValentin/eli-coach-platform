@@ -81,5 +81,6 @@ export type ProgramDraftView =
       libraryEquipment: Equipment[];
       now: string;
       publishOpensAt: string | null;
+      dayOne: string | null;
       publishedPlan: PublishedPlanView | null;
     };

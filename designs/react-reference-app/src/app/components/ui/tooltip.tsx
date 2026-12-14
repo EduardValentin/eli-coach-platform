@@ -19,12 +19,27 @@ function TooltipProvider({
   );
 }
 
+/**
+ * Radix leaves a closing tooltip's content mounted while it animates out, and that content closes the
+ * tooltip again when it reopens in that moment, as when focus leaves a button and comes straight back.
+ * Holding the open state here makes that stale close a no-op.
+ */
 function Tooltip({
+  open,
+  defaultOpen = false,
+  onOpenChange,
   ...props
 }: React.ComponentProps<typeof TooltipPrimitive.Root>) {
+  const [ownOpen, setOwnOpen] = React.useState(defaultOpen);
+
+  function changeOpen(next: boolean) {
+    setOwnOpen(next);
+    onOpenChange?.(next);
+  }
+
   return (
     <TooltipProvider>
-      <TooltipPrimitive.Root data-slot="tooltip" {...props} />
+      <TooltipPrimitive.Root data-slot="tooltip" open={open ?? ownOpen} onOpenChange={changeOpen} {...props} />
     </TooltipProvider>
   );
 }

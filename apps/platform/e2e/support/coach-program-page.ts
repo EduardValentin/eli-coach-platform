@@ -4,6 +4,7 @@ import { programPagePath } from "~/bounded-contexts/programs/training-programs/p
 
 import { clickUntil, escapedPattern } from "./locator-text";
 import { WEEKDAYS, type Weekday } from "./session-library";
+import { expectNoShownSetWeight, expectShownSetWeight } from "./shown-day-sets";
 
 export type PublishedPlanReading = {
   week: string;
@@ -154,6 +155,14 @@ export class CoachProgramPage {
     await expect(
       this.page.getByRole("heading", { name: day.session, exact: true }),
     ).toBeVisible();
+  }
+
+  async expectSetWeight(set: number, weight: string): Promise<void> {
+    await expectShownSetWeight(this.page, set, weight);
+  }
+
+  async expectNoSetWeight(weight: string): Promise<void> {
+    await expectNoShownSetWeight(this.page, weight);
   }
 
   async openDay(weekday: Weekday): Promise<void> {

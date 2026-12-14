@@ -18,7 +18,7 @@ import {
   workingStarts,
 } from './program';
 import { cardioPreset } from './programCardio';
-import { firstWeekSets, resolvedWeek, targetsOf, withLaterWeeksPruned, withoutWeekChanges, type ResolvedWeek } from './programProgression';
+import { firstWeekSets, resolvedWeek, targetsOf, withWeeksSettled, withoutWeekChanges, type ResolvedWeek } from './programProgression';
 import { PLATE_STEP, reachableLoadDown, weightStepOf, type WeightStep } from './weightSteps';
 
 export type RowDefaults = { start: WorkingTargets; restSeconds: number };
@@ -97,7 +97,7 @@ function workingStartsAt(sets: readonly PlannedSet[], defaults: WorkingTargets):
 export function defaultedRow(row: Row, type: BlockType): Row {
   const defaults = rowDefaults(type, roleForSlot(row.slot));
   const startSets = [...row.startSets.filter(set => set.kind === 'warm-up'), ...workingStartsAt(row.startSets, defaults.start)];
-  return withLaterWeeksPruned({
+  return withWeeksSettled({
     ...row,
     startSets,
     restSeconds: row.touched.includes('restSeconds') ? row.restSeconds : defaults.restSeconds,

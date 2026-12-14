@@ -122,7 +122,8 @@
   --color-text-inverted-secondary: oklch(0.928 0.006 264.531);
   --color-text-label: oklch(0.35 0 0);
   --color-copy-muted: oklch(0.439 0 0);
-  --color-placeholder-soft: oklch(0.552 0 0);
+  /* Placeholder text on a white field: APCA Lc 90 at 14px. */
+  --color-placeholder-soft: oklch(0.41 0 0);
   --color-icon-muted: oklch(0.708 0 0);
   --color-link-muted: oklch(0.46 0 0);
 
@@ -337,6 +338,8 @@
   --container-measure: var(--container-measure);
   /* Below this width the week rail's seven touching cells wrap into rows of four. A container query needs the literal width. */
   --container-rail-wrap: 19rem;
+  /* From this width a set in the builder's Sets panel reads as one table line; below it, its fields stack under its title. A container query needs the literal width. */
+  --container-set-line: 34rem;
   /* From this section width the nutrition section sets its heading, plate and list in two columns. A container query needs the literal width. */
   --container-public-nutrition-columns: 62rem;
 

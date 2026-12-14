@@ -129,6 +129,7 @@ function draftView(
     libraryEquipment: [],
     now: OPENED_AT,
     publishOpensAt: null,
+    dayOne: null,
     publishedPlan: null,
     ...overrides,
   };
@@ -219,7 +220,13 @@ function filledPlan() {
               id: `${session.id}-row`,
               exerciseId: BARBELL_SQUAT.id,
               slot: "A" as const,
-              startSets: [],
+              startSets: [
+                {
+                  id: `${session.id}-row-set`,
+                  kind: "working" as const,
+                  start: { reps: { min: 8, max: 10 }, rir: 2 },
+                },
+              ],
               restSeconds: 90,
               lastSetTechnique: "none" as const,
               substitutions: [],
@@ -969,6 +976,195 @@ describe("leaving with unsaved changes", () => {
 
     // assert
     expect([untouched, whileSaving, onceSaved]).toEqual([false, true, false]);
+  });
+});
+
+describe("the Sets panel in the builder", () => {
+  function draftWithSquats() {
+    return draftView({
+      content: filledPlan(),
+      libraryExercises: [BARBELL_SQUAT],
+      libraryEquipment: ["Barbell"],
+    });
+  }
+
+  async function openSquatWeek(
+    user: ReturnType<typeof userEvent.setup>,
+    week: number,
+  ): Promise<HTMLElement> {
+    await openHypertrophyBlock(user);
+    const [squat] = screen.getAllByRole("article", {
+      name: "A Barbell Back Squat",
+    });
+    await user.click(
+      within(squat).getByRole("button", {
+        name: /^Sets\s*for Barbell Back Squat$/,
+      }),
+    );
+    await user.click(
+      within(squat).getByRole("button", {
+        name: new RegExp(`^Week ${week}\\b`),
+      }),
+    );
+
+    return within(squat).getByRole("textbox", {
+      name: `Week ${week} set 1 weight in kg`,
+    });
+  }
+
+  function typedWeights(request: SaveRequestBody): number[] {
+    return savedBlocks(request)
+      .flatMap((block) => block.sessions)
+      .flatMap((session) => session.rows)
+      .flatMap((row) => Object.values(row.weekChanges ?? {}))
+      .flatMap((changes) => Object.values(changes?.typed ?? {}))
+      .flatMap((typed) =>
+        typed?.weightKg === undefined ? [] : [typed.weightKg],
+      );
+  }
+
+  it("saves a change made in the Sets panel as any other change of the draft", async () => {
+    // arrange
+    storedView = draftWithSquats();
+    answerSaves(savedAt(FIRST_SAVE_AT));
+    const user = await renderBuilder();
+    const weight = await openSquatWeek(user, 7);
+
+    // act
+    await user.type(weight, "60");
+    await user.tab();
+    const lineBeforeSave = draftLine().textContent;
+    await advance(SAVE_DELAY_MS);
+
+    // assert
+    expect(lineBeforeSave).toContain("· Saving…");
+    await waitFor(() => expect(draftLine()).toHaveTextContent("· Saved"));
+    const [hypertrophy] = savedBlocks(saveRequests.at(-1)!).slice(1);
+    const changed = hypertrophy.sessions
+      .flatMap((session) => session.rows)
+      .find((row) => row.weekChanges);
+    expect(changed?.weekChanges).toEqual({
+      3: { typed: { [changed!.startSets[0].id]: { weightKg: 60 } } },
+    });
+  });
+
+  it("opens the reload dialog when a change made in the Sets panel finds the draft changed elsewhere", async () => {
+    // arrange
+    storedView = draftWithSquats();
+    answerSaves(refused("changed-elsewhere"));
+    const user = await renderBuilder();
+    const weight = await openSquatWeek(user, 7);
+
+    // act
+    await user.type(weight, "60");
+    await user.tab();
+    await advance(SAVE_DELAY_MS);
+
+    // assert
+    expect(
+      await screen.findByRole("alertdialog", {
+        name: "This draft changed elsewhere",
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("keeps a value typed in the Sets panel in its field when its save fails", async () => {
+    // arrange
+    storedView = draftWithSquats();
+    answerSaves(failing);
+    const user = await renderBuilder();
+    const weight = await openSquatWeek(user, 7);
+
+    // act
+    await user.type(weight, "60");
+    await user.tab();
+    await advance(SAVE_DELAY_MS);
+
+    // assert
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      FAILED_SAVE_SENTENCE,
+    );
+    expect(weight).toHaveValue("60");
+  });
+
+  it("warns before the page closes while a set field holds text she has not left", async () => {
+    // arrange
+    storedView = draftWithSquats();
+    answerSaves(savedAt(FIRST_SAVE_AT));
+    const user = await renderBuilder();
+    const weight = await openSquatWeek(user, 6);
+
+    // act
+    await user.type(weight, "60");
+    const whileTyping = unloadIsHeld();
+    await user.tab();
+    await advance(SAVE_DELAY_MS);
+    await waitFor(() => expect(draftLine()).toHaveTextContent("· Saved"));
+
+    // assert
+    expect(whileTyping).toBe(true);
+    expect(typedWeights(saveRequests.at(-1)!)).toEqual([60]);
+    expect(unloadIsHeld()).toBe(false);
+  });
+
+  it("does not warn while a set field only shows text it refused", async () => {
+    // arrange
+    storedView = draftWithSquats();
+    const user = await renderBuilder();
+    const weight = await openSquatWeek(user, 6);
+
+    // act
+    await user.type(weight, "abc");
+    await user.tab();
+    const whileRefused = unloadIsHeld();
+    await user.type(weight, "d");
+
+    // assert
+    expect(
+      screen.getByText("Use a weight in kg, or leave it empty"),
+    ).toBeInTheDocument();
+    expect(whileRefused).toBe(false);
+    expect(unloadIsHeld()).toBe(true);
+  });
+
+  it("does not warn while a set field shows text it refused on Enter", async () => {
+    // arrange
+    storedView = draftWithSquats();
+    const user = await renderBuilder();
+    const weight = await openSquatWeek(user, 6);
+
+    // act
+    await user.type(weight, "abc{Enter}");
+    const whileRefused = unloadIsHeld();
+    const refusedProblem = screen.queryByText(
+      "Use a weight in kg, or leave it empty",
+    );
+    await user.type(weight, "d");
+
+    // assert
+    expect(refusedProblem).toBeInTheDocument();
+    expect(weight).toHaveFocus();
+    expect(whileRefused).toBe(false);
+    expect(unloadIsHeld()).toBe(true);
+  });
+
+  it("saves a value she typed before a link takes her out of the builder", async () => {
+    // arrange
+    storedView = draftWithSquats();
+    answerSaves(savedAt(FIRST_SAVE_AT));
+    const user = await renderBuilder();
+    const weight = await openSquatWeek(user, 7);
+    await user.type(weight, "60");
+
+    // act
+    await user.click(screen.getByRole("link", { name: "Back to Jane Doe" }));
+
+    // assert
+    expect(
+      await screen.findByRole("heading", { name: "Client page" }),
+    ).toBeInTheDocument();
+    expect(saveRequests).toHaveLength(1);
+    expect(typedWeights(saveRequests[0])).toEqual([60]);
   });
 });
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { RowWeeks } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import { examplePublishedPage } from "~test-support/published-program-page";
 
 import { programReadingOf } from "./program-reading";
@@ -96,6 +97,46 @@ describe("the days of a week of the plan", () => {
     // assert
     expect(calibration.calibration).toBe(true);
     expect(next.calibration).toBe(false);
+  });
+});
+
+describe("the sets of a week of the plan", () => {
+  it("shows a value she typed in one week in that week only", () => {
+    // arrange
+    const now = "2026-12-16T10:00:00.000Z";
+    const [foundation] = examplePublishedPage({ now }).reading.content.plan
+      .blocks;
+    const [monday, friday] = foundation.sessions;
+    const [squat] = monday.rows;
+    const typedInWeek3 = RowWeeks.withChanges(squat, 3, {
+      typed: { [squat.startSets[0].id]: { weightKg: 60 } },
+    });
+    const reading = programReadingOf(
+      examplePublishedPage({
+        now,
+        foundation: {
+          sessions: [{ ...monday, rows: [typedInWeek3] }, friday],
+        },
+      }),
+      TIME_ZONE,
+    );
+    const mondayFirstSetWeight = (weekOfPlan: number) => {
+      const plan = weekViewAt(reading, weekOfPlan).days.find(
+        (day) => day.weekday === "mon",
+      )?.plan;
+
+      if (plan?.kind !== "session") {
+        throw new Error(`No session on Monday of week ${weekOfPlan}`);
+      }
+
+      return plan.session.rows[0].sets[0].weightKg;
+    };
+
+    // act
+    const weights = [2, 3, 4].map(mondayFirstSetWeight);
+
+    // assert
+    expect(weights).toEqual([undefined, 60, undefined]);
   });
 });
 

@@ -9,6 +9,7 @@ import {
   type ProgramContent,
   type Session,
 } from "./program-content";
+import { RowWeeks } from "./row-weeks";
 import type { BlockType, VersionStatus } from "./vocabulary";
 
 export type ProgramVersionSnapshot = {
@@ -169,7 +170,8 @@ export class ProgramVersion {
     return (
       supersetInPlace &&
       row.substitutions.length <= MAX_SUBSTITUTIONS &&
-      !row.substitutions.includes(row.exerciseId)
+      !row.substitutions.includes(row.exerciseId) &&
+      RowWeeks.isWellFormed(row)
     );
   }
 

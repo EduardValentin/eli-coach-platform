@@ -27,12 +27,31 @@ const plannedSetSchema = z.strictObject({
   }),
 });
 
+const weekChangesSchema = z.strictObject({
+  typed: z
+    .record(
+      z.string(),
+      z.strictObject({
+        reps: rangeSchema.optional(),
+        rir: z.int().optional(),
+        weightKg: z.number().optional(),
+      }),
+    )
+    .optional(),
+  added: z.array(plannedSetSchema).optional(),
+  removed: z.array(z.string()).optional(),
+  switched: z.array(z.string()).optional(),
+});
+
 const exerciseRowSchema = z.strictObject({
   id: z.string(),
   exerciseId: z.string(),
   slot: z.enum(SLOTS),
   supersetGroup: z.string().optional(),
   startSets: z.array(plannedSetSchema),
+  weekChanges: z
+    .record(z.string().regex(/^[1-9]\d*$/), weekChangesSchema)
+    .optional(),
   restSeconds: z.number(),
   tempo: z.string().optional(),
   lastSetTechnique: z.enum(LAST_SET_TECHNIQUES),

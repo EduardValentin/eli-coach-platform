@@ -279,7 +279,7 @@ function nextChainWeek(rules: ProgressionRules, { week, range, opening, progress
 
 /** A working set of the first week, suggested week by week from what its chain starts from. */
 function chainOf(rules: ProgressionRules, row: Row, { set, blockWeeks }: { set: PlannedSet; blockWeeks: number }): SetChain {
-  const start = chainStartOf(rules, row, set);
+  const start = calibratedStartOf(rules, row, set);
   const range = start.reps;
   const opening: SuggestedWeek = { reps: range.min, rir: start.rir, weightKg: start.weightKg, shownReps: range };
   const weeks: SuggestedWeek[] = [];
@@ -300,19 +300,20 @@ function rirWeeks(rules: ProgressionRules, rir: number, blockWeeks: number): num
   return weeks.map(week => (week <= anchorWeek || rules.mode === 'held' ? rir : taperedRir(rules, taper, progressionIndexOf(rules, week))));
 }
 
-/** What a working set's chain starts from: its first week as typed, with the weight a calibration block takes from its second week. */
-function chainStartOf(rules: ProgressionRules, row: Row, set: PlannedSet): SetTargets {
+/** What a first-week set's later weeks start from: its first week as typed, with the weight a calibration block takes from its second week. */
+function calibratedStartOf(rules: ProgressionRules, row: Row, set: PlannedSet): SetTargets {
   const first = firstWeekTargets(row, set);
   const loadingWeek = firstLoadingWeek(rules);
   if (loadingWeek === FIRST_WEEK) return first;
-  return { ...first, ...weightOf(typedAt(row, { week: loadingWeek, setId: set.id }).weightKg ?? set.start.weightKg) };
+  const { weightKg: _calibrated, ...rest } = first;
+  return { ...rest, ...weightOf(typedAt(row, { week: loadingWeek, setId: set.id }).weightKg ?? set.start.weightKg) };
 }
 
 /** The first week's working sets of one kind, the first of them leading the group's reps and weight. */
 function setGroupsOf(rules: ProgressionRules, row: Row, working: readonly PlannedSet[]): PlannedSet[][] {
   return working.reduce<PlannedSet[][]>((groups, set) => {
-    const start = chainStartOf(rules, row, set);
-    const group = groups.find(([leader]) => isSameKindOfSet(chainStartOf(rules, row, leader), start));
+    const start = calibratedStartOf(rules, row, set);
+    const group = groups.find(([leader]) => isSameKindOfSet(calibratedStartOf(rules, row, leader), start));
     if (!group) return [...groups, [set]];
     group.push(set);
     return groups;
@@ -328,7 +329,7 @@ function groupChains(rules: ProgressionRules, row: Row, { group, blockWeeks }: {
   return [
     [leader.id, chain],
     ...followers.map((set): [string, SetChain] => {
-      const rirs = rirWeeks(rules, chainStartOf(rules, row, set).rir, blockWeeks);
+      const rirs = rirWeeks(rules, calibratedStartOf(rules, row, set).rir, blockWeeks);
       return [set.id, { range: chain.range, weeks: chain.weeks.map((state, index) => ({ ...state, rir: rirs[index] })) }];
     }),
   ];
@@ -386,7 +387,7 @@ function heaviestLoad(progression: RowProgression, week: number): number | undef
 }
 
 function warmUpSuggestion(progression: RowProgression, { set, week }: SetInWeek): Suggestion {
-  const first = firstWeekTargets(progression.row, set);
+  const first = calibratedStartOf(progression.rules, progression.row, set);
   if (isCalibrationWeek(progression.rules, week)) return { targets: { reps: first.reps, rir: first.rir } };
   const load = heaviestLoad(progression, week);
   const reference = heaviestLoad(progression, progression.referenceWeek);
@@ -508,22 +509,62 @@ function withTypedSet(changes: WeekChanges, setId: string, typed: TypedTargets):
   return { ...changes, typed: { ...changes.typed, [setId]: withoutEmptyTargets(typed) } };
 }
 
-/** Later weeks forget what they changed on sets the first week no longer has. */
-export function withLaterWeeksPruned(row: Row): Row {
+function hasWorkingSet(sets: readonly PlannedSet[]): boolean {
+  return sets.some(set => set.kind === 'working');
+}
+
+function withoutRemovedAndSwitched(row: Row, week: number): Row {
+  return changedWeek(row, week, changes => ({ ...changes, removed: undefined, switched: undefined }));
+}
+
+function withFirstWeekSettled(row: Row): Row {
+  return hasWorkingSet(firstWeekPlannedSets(row)) ? row : withoutRemovedAndSwitched(row, FIRST_WEEK);
+}
+
+function withLaterWeekPruned(row: Row, week: number): Row {
+  const changes = changesAt(row, week);
   const firstIds = new Set(firstWeekPlannedSets(row).map(set => set.id));
+  const known = new Set([...firstIds, ...(changes.added ?? []).map(set => set.id)]);
+  return withWeekChanges(row, week, {
+    ...changes,
+    typed: Object.fromEntries(Object.entries(changes.typed ?? {}).filter(([setId]) => known.has(setId))),
+    removed: changes.removed?.filter(setId => firstIds.has(setId)),
+    switched: changes.switched?.filter(setId => known.has(setId)),
+  });
+}
+
+function withLaterWeekSettled(row: Row, week: number): Row {
+  const pruned = withLaterWeekPruned(row, week);
+  return hasWorkingSet(plannedSetsAt(pruned, week)) ? pruned : withoutRemovedAndSwitched(pruned, week);
+}
+
+/** Every week keeps a working set: a week that would have none takes back the sets it removed or switched, and later weeks forget what they changed on sets the first week no longer has. */
+export function withWeeksSettled(row: Row): Row {
   return Object.keys(row.weekChanges ?? {})
     .map(Number)
     .filter(week => week !== FIRST_WEEK)
-    .reduce((next, week) => {
-      const changes = changesAt(next, week);
-      const known = new Set([...firstIds, ...(changes.added ?? []).map(set => set.id)]);
-      return withWeekChanges(next, week, {
-        ...changes,
-        typed: Object.fromEntries(Object.entries(changes.typed ?? {}).filter(([setId]) => known.has(setId))),
-        removed: changes.removed?.filter(setId => firstIds.has(setId)),
-        switched: changes.switched?.filter(setId => known.has(setId)),
-      });
-    }, row);
+    .reduce(withLaterWeekSettled, withFirstWeekSettled(row));
+}
+
+function heldIdsOf(row: Row, week: number): Set<string> {
+  const { removed = [], switched = [] } = changesAt(row, week);
+  return new Set([...removed, ...switched]);
+}
+
+function hasRestoredSets(before: Row, after: Row, week: number): boolean {
+  const kept = heldIdsOf(after, week);
+  const planned = new Set(plannedSetsAt(after, week).map(set => set.id));
+  return [...heldIdsOf(before, week)].some(setId => !kept.has(setId) && planned.has(setId));
+}
+
+/** The weeks whose removed or switched sets came back because of a change to the first week or to what the row starts from. */
+export function restoredWeeks(before: Row, after: Row): number[] {
+  const laterWeeks = Object.keys(before.weekChanges ?? {})
+    .map(Number)
+    .filter(week => week !== FIRST_WEEK);
+  const startChanged = JSON.stringify(before.startSets) !== JSON.stringify(after.startSets);
+  const weeks = startChanged ? [FIRST_WEEK, ...laterWeeks] : laterWeeks;
+  return weeks.filter(week => hasRestoredSets(before, after, week)).sort((left, right) => left - right);
 }
 
 export function withTypedTargets(row: Row, at: SetAt, typed: TypedTargets): Row {
@@ -555,8 +596,8 @@ export function isOnlyWorkingSet(row: Row, { week, setId }: SetAt): boolean {
   return working.length === 1 && working[0].id === setId;
 }
 
-function prunedAfterEditIn(row: Row, week: number): Row {
-  return week === FIRST_WEEK ? withLaterWeeksPruned(row) : row;
+function settledAfterEditIn(row: Row, week: number): Row {
+  return week === FIRST_WEEK ? withWeeksSettled(row) : row;
 }
 
 export function withSetRemoved(row: Row, at: SetAt): Row {
@@ -573,15 +614,27 @@ export function withSetRemoved(row: Row, at: SetAt): Row {
       removed: wasAdded ? changes.removed : [...(changes.removed ?? []), setId],
     };
   });
-  return prunedAfterEditIn(removed, week);
+  return settledAfterEditIn(removed, week);
 }
 
 export function withSetSwitched(row: Row, at: SetAt): Row {
   if (isOnlyWorkingSet(row, at)) return row;
-  return changedWeek(row, at.week, changes => {
-    const switched = changes.switched ?? [];
-    return { ...changes, switched: switched.includes(at.setId) ? switched.filter(id => id !== at.setId) : [...switched, at.setId] };
+  const switched = changedWeek(row, at.week, changes => {
+    const switchedIds = changes.switched ?? [];
+    return { ...changes, switched: switchedIds.includes(at.setId) ? switchedIds.filter(id => id !== at.setId) : [...switchedIds, at.setId] };
   });
+  return settledAfterEditIn(switched, at.week);
+}
+
+type MatchedSet = { week: number; set: ResolvedSet };
+
+function withSetMatched(row: Row, { week, set }: MatchedSet, model: SetTargets): Row {
+  const at = { week, setId: set.setId };
+  const differing = SET_KIND_TARGETS.filter(target => !hasSameTarget(target, model, targetsOf(set)));
+  return differing.reduce(
+    (matched, target) => (model[target] === undefined ? withoutTypedTarget(matched, at, target) : withTypedTargets(matched, at, { [target]: structuredClone(model[target]) })),
+    row,
+  );
 }
 
 /** Every working set of the week takes the first one's reps and weight; each keeps its own RIR. */
@@ -589,15 +642,20 @@ export function withWorkingSetsMatched(row: Row, week: number, context: Progress
   const [first, ...others] = workingSetsOf(resolvedWeek(row, week, context));
   if (!first) return row;
   const model = targetsOf(first);
-  return others.reduce((next, other) => {
-    const differing = SET_KIND_TARGETS.filter(target => model[target] !== undefined && !hasSameTarget(target, model, targetsOf(other)));
-    const typed: TypedTargets = Object.fromEntries(differing.map(target => [target, structuredClone(model[target])]));
-    return differing.length === 0 ? next : withTypedTargets(next, { week, setId: other.setId }, typed);
-  }, row);
+  return others.reduce((next, set) => withSetMatched(next, { week, set }, model), row);
+}
+
+function workingTargetsAt(row: Row, week: number, context: ProgressionContext): string {
+  return JSON.stringify(workingSetsOf(resolvedWeek(row, week, context)).map(targetsOf));
+}
+
+/** Matching is offered only while it would change the week: a weight set 1 lacks that is not typed in the week cannot be cleared there. */
+export function hasWorkingSetsToMatch(row: Row, week: number, context: ProgressionContext): boolean {
+  return workingTargetsAt(withWorkingSetsMatched(row, week, context), week, context) !== workingTargetsAt(row, week, context);
 }
 
 export function withWeekReset(row: Row, week: number): Row {
-  return prunedAfterEditIn(withWeekChanges(row, week, undefined), week);
+  return settledAfterEditIn(withWeekChanges(row, week, undefined), week);
 }
 
 export function withoutWeekChanges(row: Row): Row {

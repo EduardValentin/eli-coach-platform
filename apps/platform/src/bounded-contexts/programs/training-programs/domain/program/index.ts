@@ -85,6 +85,11 @@ export { PlanSequence, type SequenceProblem } from "./plan-sequence";
 export { Program, type PublishedPlan, type VersionListing } from "./program";
 export {
   ProgramProgression,
+  type ProgressionContext,
+  type ProgressionNote,
+  type ResolvedSet,
+  type ResolvedWeek,
+  type SetRun,
   type SetSpec,
   type WeekContext,
   type WeekRow,
@@ -92,6 +97,7 @@ export {
 } from "./program-progression";
 export {
   MAX_SUBSTITUTIONS,
+  MOST_RIR,
   SINGLE_UNIT_SLOTS,
   type Block,
   type CardioSegment,
@@ -102,8 +108,10 @@ export {
   type RoundsItem,
   type RoundsSegment,
   type Session,
+  type SetTarget,
   type SetTargets,
   type SteadySegment,
+  type TypedTargets,
   type WarmUpItem,
 } from "./program-content";
 export { type PaidCoachingPort } from "./paid-coaching-port";
@@ -170,6 +178,7 @@ export {
   type Placement,
   type SlotUnit,
 } from "./session-editing";
+export { RowWeeks } from "./row-weeks";
 export { SessionTiming } from "./session-timing";
 export {
   StartNextVersionUseCase,
@@ -218,6 +227,8 @@ export {
   type VersionStatus,
   type Weekday,
 } from "./vocabulary";
+export { WeekEditing } from "./week-editing";
+export { WeightSteps } from "./weight-steps";
 export { type ZonedDaysPort } from "./zoned-days-port";
 export type {
   ProgramNoticeDelivery,

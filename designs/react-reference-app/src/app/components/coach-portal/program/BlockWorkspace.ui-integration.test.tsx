@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import type userEvent from '@testing-library/user-event';
 import { addDays, format, startOfDay, subDays } from 'date-fns';
 import type { ReactNode } from 'react';
@@ -67,6 +67,11 @@ function library(): HTMLElement {
 async function chooseInDayMenu(user: User, weekday: string, item: string) {
   await user.click(within(week()).getByRole('button', { name: `${weekday} options` }));
   await user.click(await screen.findByRole('menuitem', { name: item }));
+}
+
+async function openCardioSession(user: User) {
+  await chooseInDayMenu(user, 'Saturday', 'Cardio');
+  await user.click(within(day('Saturday')).getByRole('button', { name: 'Cardio' }));
 }
 
 async function clearFirstSession(user: User) {
@@ -243,6 +248,23 @@ describe('BlockWorkspace', () => {
     expect(within(slotGroup('A · Main lift')).getByText('Add or drop an exercise')).toBeInTheDocument();
     expect(await screen.findByText('Romanian Deadlift added to Full Body A · B Secondary')).toBeInTheDocument();
     expect(within(library()).getByRole('searchbox', { name: 'Search exercises' })).toHaveAccessibleDescription('Adding to Full Body A · B Secondary');
+  });
+
+  it('heads the seconds column of a timed exercise with a seconds example', async () => {
+    // arrange
+    const user = await openFirstBlock();
+    await clearFirstSession(user);
+    await user.click(within(slotGroup('C · Accessories')).getByRole('button', { name: 'Add or drop an exercise in C · Accessories' }));
+    await addFromLibrary(user, 'Plank');
+    const plank = within(slotGroup('C · Accessories')).getByRole('article', { name: /Plank$/ });
+    await user.click(within(plank).getByRole('button', { name: /^Sets for / }));
+
+    // act
+    await openWeeks(user, plank, [1]);
+
+    // assert
+    const sets = within(plank).getByRole('table', { name: 'Week 1 sets' });
+    expect(within(sets).getByRole('columnheader', { name: /^Seconds/ })).toHaveTextContent('Seconds 20 or 20–30');
   });
 
   it('drags a library exercise into an empty group', async () => {
@@ -581,6 +603,27 @@ describe('BlockWorkspace', () => {
     expect(within(main).getByRole('button', { name: 'Add a set to week 2' })).toHaveFocus();
   });
 
+  it('clears text a field refused with the week reset', async () => {
+    // arrange
+    const user = await openFirstBlock();
+    const main = card(/^A /);
+    await user.click(within(main).getByRole('button', { name: /^Sets for / }));
+    await openWeeks(user, main, [3]);
+    const suggested = (weekField(main, 'Week 3 set 1 reps') as HTMLInputElement).value;
+    await retype(user, weekField(main, 'Week 3 set 2 RIR'), '1');
+    await retype(user, weekField(main, 'Week 3 set 1 reps'), 'many');
+    await user.tab();
+
+    // act
+    await user.click(within(main).getByRole('button', { name: 'Reset week 3' }));
+    await user.click(within(screen.getByRole('alertdialog', { name: 'Reset week 3 to what is suggested?' })).getByRole('button', { name: 'Reset week' }));
+
+    // assert
+    expect(weekField(main, 'Week 3 set 1 reps')).toHaveValue(suggested);
+    expect(weekField(main, 'Week 3 set 1 reps')).not.toBeInvalid();
+    expect(within(main).queryByText('Use a number or a range like 8–12')).not.toBeInTheDocument();
+  });
+
   it('gives a week back to its suggestions with one reset', async () => {
     // arrange
     const user = await openFirstBlock();
@@ -595,10 +638,36 @@ describe('BlockWorkspace', () => {
     await user.click(within(main).getByRole('button', { name: 'Reset week 3' }));
 
     // assert
+    const confirm = screen.getByRole('alertdialog', { name: 'Reset week 3 to what is suggested?' });
+    expect(within(confirm).getAllByRole('listitem').map(item => item.textContent)).toEqual(['1 typed value', '1 set added']);
+
+    // act
+    await user.click(within(confirm).getByRole('button', { name: 'Reset week' }));
+
+    // assert
     expect(within(main).queryByRole('textbox', { name: 'Week 3 set 4 reps' })).not.toBeInTheDocument();
     expect(weekField(main, 'Week 3 set 1 RIR')).toHaveValue('3');
-    expect(weekToggle(main, 3)).toHaveFocus();
+    await waitFor(() => expect(weekToggle(main, 3)).toHaveFocus());
     expect(await screen.findByText('Week 3 back to suggested.')).toBeInTheDocument();
+  });
+
+  it('keeps a week as it is when the coach cancels the reset', async () => {
+    // arrange
+    const user = await openFirstBlock();
+    const main = card(/^A /);
+    await user.click(within(main).getByRole('button', { name: /^Sets for / }));
+    await openWeeks(user, main, [3]);
+    await retype(user, weekField(main, 'Week 3 set 1 RIR'), '1');
+    await user.tab();
+    await user.click(within(main).getByRole('button', { name: 'Reset week 3' }));
+
+    // act
+    await user.click(within(screen.getByRole('alertdialog', { name: 'Reset week 3 to what is suggested?' })).getByRole('button', { name: 'Cancel' }));
+
+    // assert
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(weekField(main, 'Week 3 set 1 RIR')).toHaveValue('1');
+    await waitFor(() => expect(within(main).getByRole('button', { name: 'Reset week 3' })).toHaveFocus());
   });
 
   it('commits on blur, restores with Escape and flags text it cannot read', async () => {
@@ -1210,6 +1279,57 @@ describe('BlockWorkspace', () => {
     expect(screen.queryByRole('button', { name: 'Block settings' })).not.toBeInTheDocument();
     expect(screen.getByRole('spinbutton', { name: 'Weeks' })).toBeInTheDocument();
   });
+
+  it('announces an added segment and leaves focus on the add control', async () => {
+    // arrange
+    const user = await openFirstBlock();
+    await openCardioSession(user);
+
+    // act
+    await user.click(within(session('Cardio')).getByRole('button', { name: 'Add segment to Cardio' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Intervals' }));
+
+    // assert
+    expect(await screen.findByText('Intervals segment added')).toBeInTheDocument();
+    expect(within(session('Cardio')).getByRole('button', { name: 'Add segment to Cardio' })).toHaveFocus();
+  });
+
+  it('says No exercises yet for an intervals segment with no exercise until the first one is added', async () => {
+    // arrange
+    const user = await openFirstBlock();
+    await openCardioSession(user);
+    await user.click(within(session('Cardio')).getByRole('button', { name: 'Add segment to Cardio' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Intervals' }));
+    const rounds = () => within(session('Cardio')).getByRole('article', { name: /Intervals/ });
+
+    // assert
+    expect(within(rounds()).getByText('No exercises yet')).toBeInTheDocument();
+    expect(within(rounds()).queryByRole('list', { name: 'Interval exercises' })).not.toBeInTheDocument();
+
+    // act
+    await user.click(within(rounds()).getByRole('button', { name: 'Add exercise to the intervals' }));
+    await addFromLibrary(user, 'Burpee');
+
+    // assert
+    expect(within(rounds()).queryByText('No exercises yet')).not.toBeInTheDocument();
+    expect(within(within(rounds()).getByRole('list', { name: 'Interval exercises' })).getAllByRole('listitem')).toHaveLength(1);
+  });
+
+  it('shows no such row for a warm-up with no exercise', async () => {
+    // arrange
+    const user = await openFirstBlock();
+    const warmUp = () => within(session('Full Body A')).getByRole('region', { name: 'Warm-up' });
+    const removeButtons = () => within(warmUp()).queryAllByRole('button', { name: / actions$/ });
+
+    // act
+    while (removeButtons().length > 0) {
+      await user.click(removeButtons()[0]);
+      await user.click(await screen.findByRole('menuitem', { name: 'Remove' }));
+    }
+
+    // assert
+    expect(within(warmUp()).queryByText('No exercises yet')).not.toBeInTheDocument();
+  });
 });
 
 function stubMeasuredHeaders(height: number) {
@@ -1224,8 +1344,7 @@ async function addToAccessories(user: User, name: string) {
 }
 
 async function openCardioDay(user: User, preset: string) {
-  await chooseInDayMenu(user, 'Saturday', 'Cardio');
-  await user.click(within(day('Saturday')).getByRole('button', { name: 'Cardio' }));
+  await openCardioSession(user);
   await user.click(within(session('Cardio')).getByRole('button', { name: preset }));
 }
 
@@ -1483,7 +1602,7 @@ describe('BlockWorkspace weeks of a Hypertrophy block', () => {
     // assert
     expect(within(squat).queryByRole('textbox', { name: 'Week 5 set 1 weight in kg' })).not.toBeInTheDocument();
     expect(within(squat).getByText('Week 5 set 1 weight: none, the client finds it by RIR in the calibration week')).toBeInTheDocument();
-    expect(within(squat).getByText('Calibration')).toBeInTheDocument();
+    expect(weekItems(squat, 5)).toContain('Weight Calibration');
     expect(weekField(squat, 'Week 5 set 1 reps')).toBeInTheDocument();
     expect(weekField(squat, 'Week 6 set 1 weight in kg')).toHaveAttribute('placeholder', 'by RIR');
     expect(within(squat).getByText('Set by you. Later weeks follow week 5 (weights: week 6) and keep their own changes.')).toBeInTheDocument();
@@ -1507,6 +1626,99 @@ describe('BlockWorkspace weeks of a Hypertrophy block', () => {
     expect(within(squat).queryByRole('button', { name: /^Reset week/ })).not.toBeInTheDocument();
   });
 
+  it('offers no Apply to all working sets in a later week where matching would change nothing', async () => {
+    // arrange
+    const { user, squat } = await openHypertrophySquat();
+    await openWeeks(user, squat, [5]);
+    await retype(user, weekField(squat, 'Week 5 set 2 weight in kg'), '60');
+    await user.tab();
+
+    // act
+    await openWeeks(user, squat, [6]);
+
+    // assert
+    expect(weekField(squat, 'Week 6 set 1 weight in kg')).toHaveValue('');
+    expect(weekField(squat, 'Week 6 set 2 weight in kg')).not.toHaveValue('');
+    expect(within(squat).getByRole('button', { name: 'Apply to all working sets of week 5' })).toBeInTheDocument();
+    expect(within(squat).queryByRole('button', { name: 'Apply to all working sets of week 6' })).not.toBeInTheDocument();
+  });
+
+  it('clears text a field refused with Reset to block defaults', async () => {
+    // arrange
+    const { user, squat } = await openHypertrophySquat();
+    const rest = within(squat).getByRole('textbox', { name: 'Rest between sets' });
+    const defaultRest = (rest as HTMLInputElement).value;
+    await retype(user, rest, 'soon');
+    await user.tab();
+
+    // act
+    await user.click(within(squat).getByRole('button', { name: 'Barbell Back Squat actions' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Reset to block defaults' }));
+
+    // assert
+    expect(within(squat).getByRole('textbox', { name: 'Rest between sets' })).toHaveValue(defaultRest);
+    expect(within(squat).getByRole('textbox', { name: 'Rest between sets' })).not.toBeInvalid();
+    expect(within(squat).queryByText('Use seconds or m:ss like 1:30')).not.toBeInTheDocument();
+  });
+
+  it('announces Reset to block defaults and returns focus to the card', async () => {
+    // arrange
+    const { user, squat } = await openHypertrophySquat();
+    await openWeeks(user, squat, [7]);
+    await retype(user, weekField(squat, 'Week 7 set 1 reps'), '8');
+    await user.tab();
+
+    // act
+    await user.click(within(squat).getByRole('button', { name: 'Barbell Back Squat actions' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Reset to block defaults' }));
+
+    // assert
+    expect(await screen.findByText('Barbell Back Squat reset to block defaults')).toBeInTheDocument();
+    await waitFor(() => expect(within(squat).getByRole('button', { name: 'Barbell Back Squat actions' })).toHaveFocus());
+  });
+
+  it("says which weeks went back to the first week's sets", async () => {
+    // arrange
+    const { user, squat } = await openHypertrophySquat();
+    await openWeeks(user, squat, [5, 7]);
+    for (let removed = 0; removed < 3; removed += 1) await user.click(within(squat).getByRole('button', { name: 'Remove week 7 set 2' }));
+
+    // act
+    await user.click(within(squat).getByRole('button', { name: 'Remove week 5 set 1' }));
+
+    // assert
+    expect(await screen.findByText("Set 1 removed from week 5. Week 7 is back to week 5's sets.")).toBeInTheDocument();
+  });
+
+  it('says how many exercises have weeks back to the sets they start from when the block type changes', async () => {
+    // arrange
+    const { user, squat } = await openHypertrophySquat();
+    await openWeeks(user, squat, [7]);
+    for (let removed = 0; removed < 3; removed += 1) await user.click(within(squat).getByRole('button', { name: 'Remove week 7 set 1' }));
+
+    // act
+    await user.click(screen.getByRole('combobox', { name: 'Block type' }));
+    await user.click(screen.getByRole('option', { name: 'Foundation' }));
+
+    // assert
+    expect(await screen.findByText('1 exercise has weeks back to the sets it starts from')).toBeInTheDocument();
+  });
+
+  it('says the same when the week that went back is the first week itself', async () => {
+    // arrange
+    const { user, squat } = await openHypertrophySquat();
+    await openWeeks(user, squat, [5]);
+    for (let removed = 0; removed < 3; removed += 1) await user.click(within(squat).getByRole('button', { name: 'Remove week 5 set 1' }));
+
+    // act
+    await user.click(screen.getByRole('combobox', { name: 'Block type' }));
+    await user.click(screen.getByRole('option', { name: 'Foundation' }));
+
+    // assert
+    expect(await screen.findByText('1 exercise has weeks back to the sets it starts from')).toBeInTheDocument();
+    expect(weekToggle(card(/^A /), 5)).toHaveAccessibleName(/\b3 sets of/);
+  });
+
   it('shows a Deload block as the same list with its one week', async () => {
     // arrange
     const user = renderProgramEditor('&pseed=draft&jstage=approved');
@@ -1521,196 +1733,6 @@ describe('BlockWorkspace weeks of a Hypertrophy block', () => {
     expect(within(within(squat).getByRole('list', { name: 'Sets for Barbell Back Squat, week by week' })).getAllByRole('listitem')).toHaveLength(1);
     expect(weekField(squat, 'Week 11 set 1 RIR')).toHaveValue('4');
     expect(within(squat).getByText('Set by you.')).toBeInTheDocument();
-  });
-});
-
-describe('BlockWorkspace with the first week and cardio', () => {
-  async function openFirstWeekCardioBlock() {
-    const user = renderProgramEditor('&pseed=draft&jstage=approved&psessions=first-week-cardio');
-    await user.click(within(screen.getByRole('navigation', { name: 'Program sections' })).getByRole('button', { name: /^1 Foundation\b/ }));
-    return user;
-  }
-
-  async function openCardioSession(user: User) {
-    await chooseInDayMenu(user, 'Saturday', 'Cardio');
-    await user.click(within(day('Saturday')).getByRole('button', { name: 'Cardio' }));
-  }
-
-  it('offers an exercise only the first week, and opens a cardio day as a session', async () => {
-    // arrange
-    const user = await openFirstWeekCardioBlock();
-    const main = card(/^A /);
-
-    // act
-    await user.click(within(main).getByRole('button', { name: / actions$/ }));
-
-    // assert
-    expect(within(main).queryByRole('button', { name: /^Sets for / })).not.toBeInTheDocument();
-    expect(setStats(main)).toEqual(['Warm-up 2 sets', 'Working 3 sets × 12–15', 'RIR 3', 'Rest 1:15']);
-
-    // act
-    await user.keyboard('{Escape}');
-    await openCardioSession(user);
-
-    // assert
-    expect(session('Cardio')).toBeInTheDocument();
-  });
-
-  it.each([
-    ['Easy cardio', '1. Steady actions', 'Easy cardio added, 1 segment'],
-    ['Moderate cardio', '1. Steady actions', 'Moderate cardio added, 1 segment'],
-    ['Intervals', '1. Steady actions', 'Intervals added, 3 segments'],
-    ['Finisher', '1. Intervals actions', 'Finisher added, 1 segment'],
-  ])('hands focus to the first segment of the %s preset and announces it', async (preset, trigger, announcement) => {
-    // arrange
-    const user = await openFirstWeekCardioBlock();
-    await openCardioSession(user);
-
-    // act
-    await user.click(within(session('Cardio')).getByRole('button', { name: preset }));
-
-    // assert
-    expect(await screen.findByText(announcement)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: trigger })).toHaveFocus();
-  });
-
-  it('announces an added segment and leaves focus on the add control', async () => {
-    // arrange
-    const user = await openFirstWeekCardioBlock();
-    await openCardioSession(user);
-
-    // act
-    await user.click(within(session('Cardio')).getByRole('button', { name: 'Add segment to Cardio' }));
-    await user.click(await screen.findByRole('menuitem', { name: 'Intervals' }));
-
-    // assert
-    expect(await screen.findByText('Intervals segment added')).toBeInTheDocument();
-    expect(within(session('Cardio')).getByRole('button', { name: 'Add segment to Cardio' })).toHaveFocus();
-  });
-
-  it('says No exercises yet for an intervals segment with no exercise until the first one is added', async () => {
-    // arrange
-    const user = await openFirstWeekCardioBlock();
-    await openCardioSession(user);
-    await user.click(within(session('Cardio')).getByRole('button', { name: 'Add segment to Cardio' }));
-    await user.click(await screen.findByRole('menuitem', { name: 'Intervals' }));
-    const rounds = () => within(session('Cardio')).getByRole('article', { name: /Intervals/ });
-
-    // assert
-    expect(within(rounds()).getByText('No exercises yet')).toBeInTheDocument();
-    expect(within(rounds()).queryByRole('list', { name: 'Interval exercises' })).not.toBeInTheDocument();
-
-    // act
-    await user.click(within(rounds()).getByRole('button', { name: 'Add exercise to the intervals' }));
-    await addFromLibrary(user, 'Burpee');
-
-    // assert
-    expect(within(rounds()).queryByText('No exercises yet')).not.toBeInTheDocument();
-    expect(within(within(rounds()).getByRole('list', { name: 'Interval exercises' })).getAllByRole('listitem')).toHaveLength(1);
-  });
-
-  it('shows no such row for a warm-up with no exercise', async () => {
-    // arrange
-    const user = await openFirstWeekCardioBlock();
-    const warmUp = () => within(session('Full Body A')).getByRole('region', { name: 'Warm-up' });
-    const removeButtons = () => within(warmUp()).queryAllByRole('button', { name: / actions$/ });
-
-    // act
-    while (removeButtons().length > 0) {
-      await user.click(removeButtons()[0]);
-      await user.click(await screen.findByRole('menuitem', { name: 'Remove' }));
-    }
-
-    // assert
-    expect(within(warmUp()).queryByText('No exercises yet')).not.toBeInTheDocument();
-  });
-});
-
-describe('BlockWorkspace with the first week and no cardio', () => {
-  async function openFirstWeekBlock() {
-    const user = renderProgramEditor('&pseed=draft&jstage=approved&psessions=first-week');
-    await user.click(within(screen.getByRole('navigation', { name: 'Program sections' })).getByRole('button', { name: /^1 Foundation\b/ }));
-    return user;
-  }
-
-  function stubNarrowWeek() {
-    vi.stubGlobal(
-      'ResizeObserver',
-      class {
-        constructor(private readonly onResize: (entries: { contentRect: { width: number } }[]) => void) {}
-        observe() {
-          this.onResize([{ contentRect: { width: 320 } }]);
-        }
-        unobserve() {}
-        disconnect() {}
-      },
-    );
-  }
-
-  it('offers Details only on a card, with no Sets disclosure, no Progression item and no reset in its menu', async () => {
-    // arrange
-    const user = await openFirstWeekBlock();
-    const main = card(/^A /);
-
-    // act
-    await user.click(within(main).getByRole('button', { name: / actions$/ }));
-
-    // assert
-    expect(within(main).getByRole('button', { name: /^Details for / })).toBeInTheDocument();
-    expect(within(main).queryByRole('button', { name: /^Sets for / })).not.toBeInTheDocument();
-    expect(setStats(main)).toEqual(['Warm-up 2 sets', 'Working 3 sets × 12–15', 'RIR 3', 'Rest 1:15']);
-    expect(await screen.findByRole('menuitem', { name: 'Remove' })).toBeInTheDocument();
-    expect(screen.queryByRole('menuitem', { name: 'Reset to block defaults' })).not.toBeInTheDocument();
-  });
-
-  it('shows a cardio day as a face that is not a button, and lists no cardio card', async () => {
-    // arrange
-    const user = await openFirstWeekBlock();
-
-    // act
-    await chooseInDayMenu(user, 'Saturday', 'Cardio');
-
-    // assert
-    const saturday = day('Saturday');
-    expect(within(saturday).getByText('Cardio')).toBeInTheDocument();
-    expect(within(saturday).getAllByRole('button').map(button => button.getAttribute('aria-label'))).toEqual(['Saturday options']);
-    expect(screen.queryByRole('article', { name: 'Cardio' })).not.toBeInTheDocument();
-    expect(within(day('Monday')).getByRole('button', { name: /^Full Body A\s+about \d+ min$/ })).toBeInTheDocument();
-  });
-
-  it('gives a cardio day in the narrow week no Open session and starts the rail on the first strength day', async () => {
-    // arrange
-    stubNarrowWeek();
-    const user = await openFirstWeekBlock();
-
-    // act
-    const days = within(week()).getByRole('tablist', { name: 'Days' });
-    await user.click(within(days).getByRole('tab', { name: /^Saturday/ }));
-    await chooseInDayMenu(user, 'Saturday', 'Cardio');
-
-    // assert
-    expect(within(week()).getByRole('tab', { name: /^Saturday.*Cardio/, selected: true })).toBeInTheDocument();
-    expect(within(week()).queryByRole('button', { name: 'Open session' })).not.toBeInTheDocument();
-
-    // act
-    await user.click(within(days).getByRole('tab', { name: /^Monday/ }));
-
-    // assert
-    expect(within(week()).getByRole('button', { name: 'Open session' })).toBeInTheDocument();
-  });
-
-  it('opens the first strength session when a cardio day comes first in the week', async () => {
-    // arrange
-    const user = await openFirstWeekBlock();
-
-    // act
-    await chooseInDayMenu(user, 'Monday', 'Cardio');
-    const confirm = screen.queryByRole('alertdialog');
-    if (confirm) await user.click(within(confirm).getByRole('button', { name: 'Change day' }));
-
-    // assert
-    expect(within(week()).queryByRole('button', { name: 'Cardio' })).not.toBeInTheDocument();
-    expect(within(session('Full Body B')).getAllByRole('article').length).toBeGreaterThan(0);
   });
 });
 

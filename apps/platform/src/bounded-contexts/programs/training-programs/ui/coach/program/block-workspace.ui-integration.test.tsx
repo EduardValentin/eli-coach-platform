@@ -2,7 +2,13 @@
 
 import "@testing-library/jest-dom/vitest";
 
-import { cleanup, render, screen, within } from "@testing-library/react";
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { DndProvider } from "react-dnd";
@@ -21,11 +27,18 @@ import {
   CalendarDay,
   LibraryPicks,
   ProgramSuggestions,
+  WeekEditing,
   type Block,
   type BlockType,
+  type ExerciseRow,
   type ProgramLanguage,
   type Session,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
+import {
+  exerciseCard,
+  newBlock as blockWithExercises,
+  renderWorkspace as renderWithLibrary,
+} from "~test-support/program-session-harness";
 
 import { BlockWorkspace, openSessionIdOf } from "./block-workspace";
 import type { BlockUnderWay } from "./plan-standings";
@@ -88,7 +101,13 @@ function withExercises(block: Block, counts: readonly number[]): Block {
           id: `${session.id}-row-${row}`,
           exerciseId: `exercise-${row}`,
           slot: "C",
-          startSets: [],
+          startSets: [
+            {
+              id: `${session.id}-row-${row}-set`,
+              kind: "working",
+              start: { reps: { min: 8, max: 10 }, rir: 2 },
+            },
+          ],
           restSeconds: 60,
           lastSetTechnique: "none",
           substitutions: [],
@@ -142,6 +161,7 @@ function renderWorkspace({
             block={current}
             blockIndex={0}
             blocks={[current]}
+            dayOne={null}
             language={language}
             level="beginner"
             libraryEquipment={[]}
@@ -1263,5 +1283,114 @@ describe("changing a day from its menu", () => {
     // assert
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     expect(plan("Monday", "Rest")).toBeInTheDocument();
+  });
+});
+
+describe("changing the block type", () => {
+  const SQUAT_SETS = "Sets for Back Squat, week by week";
+
+  function withSquat(change: (row: ExerciseRow) => ExerciseRow): Block {
+    const block = blockWithExercises({ rows: [["squat", "A"]] });
+    const [first, ...others] = block.sessions;
+
+    return {
+      ...block,
+      sessions: [
+        { ...first, rows: first.rows.map((row) => change(row)) },
+        ...others,
+      ],
+    };
+  }
+
+  function workingSetIds(row: ExerciseRow): string[] {
+    return row.startSets
+      .filter((set) => set.kind === "working")
+      .map((set) => set.id);
+  }
+
+  function squatOf(block: Block): ExerciseRow {
+    return block.sessions[0].rows[0];
+  }
+
+  async function openSquatSets(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(
+      within(exerciseCard("Full Body A", /^A /)).getByRole("button", {
+        name: /^Sets\s*for Back Squat$/,
+      }),
+    );
+  }
+
+  function weekToggles(): HTMLElement[] {
+    return within(screen.getByRole("list", { name: SQUAT_SETS }))
+      .getAllByRole("listitem")
+      .map((line) => within(line).getByRole("button", { name: /^Week \d+/ }));
+  }
+
+  it("keeps what she typed when the block type changes and leaves every week with a working set", async () => {
+    // arrange
+    const block = withSquat((row) => {
+      const [first, second, third] = workingSetIds(row);
+      const typed = WeekEditing.withTypedTargets(
+        row,
+        { week: 1, setId: first },
+        { weightKg: 80 },
+      );
+
+      return {
+        ...typed,
+        weekChanges: {
+          ...typed.weekChanges,
+          3: { removed: [first, second, third] },
+        },
+      };
+    });
+    const { user, changes } = renderWithLibrary({ block });
+
+    // act
+    await chooseOption(user, "Block type", "Foundation");
+
+    // assert
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent(
+        "1 exercise has weeks back to the sets it starts from",
+      ),
+    );
+    const squat = squatOf(changes.at(-1)!);
+    expect(squat.weekChanges?.[1]).toEqual({
+      typed: { [workingSetIds(squat)[0]]: { weightKg: 80 } },
+    });
+    await openSquatSets(user);
+    for (const toggle of weekToggles())
+      expect(toggle).toHaveAccessibleName(/\bsets? of\b/);
+  });
+
+  it("drops her weekly changes when the block becomes a Deload", async () => {
+    // arrange
+    const block = withSquat((row) => {
+      const [first] = workingSetIds(row);
+
+      return WeekEditing.withTypedTargets(
+        WeekEditing.withTypedTargets(
+          row,
+          { week: 1, setId: first },
+          { weightKg: 80 },
+        ),
+        { week: 2, setId: first },
+        { rir: 1 },
+      );
+    });
+    const { user, changes } = renderWithLibrary({ block });
+
+    // act
+    await chooseOption(user, "Block type", "Deload");
+
+    // assert
+    expect(squatOf(changes.at(-1)!)).not.toHaveProperty("weekChanges");
+    await openSquatSets(user);
+    for (const toggle of weekToggles())
+      expect(toggle).not.toHaveAccessibleName(/Changed by you\./);
+    expect(screen.getByRole("status")).not.toHaveTextContent(
+      /back to the sets/,
+    );
   });
 });

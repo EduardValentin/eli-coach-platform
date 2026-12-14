@@ -1,9 +1,17 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
-import { escapedPattern, HYDRATION_RETRY_TIMEOUT_MS } from "./locator-text";
+import {
+  actUntil,
+  escapedPattern,
+  HYDRATION_RETRY_TIMEOUT_MS,
+} from "./locator-text";
 
 const SESSION_NAME = "Session name";
 const SESSION_SETTLE_MS = 5_000;
+
+type SetOfWeek = { exercise: string; planWeek: number; set: number };
+
+type SetWeight = SetOfWeek & { weight: string };
 
 export class SessionCard {
   constructor(private readonly page: Page) {}
@@ -48,6 +56,25 @@ export class SessionCard {
           name: new RegExp(`^Add or drop an exercise.* in ${slot}`),
         }),
       );
+  }
+
+  private setsOf(exercise: string): Locator {
+    return this.cardOf(exercise).getByRole("list", {
+      name: `Sets for ${exercise}, week by week`,
+    });
+  }
+
+  private weekSetsOf(exercise: string, planWeek: number): Locator {
+    return this.cardOf(exercise).getByRole("table", {
+      name: `Week ${planWeek} sets`,
+    });
+  }
+
+  private weightOf({ exercise, planWeek, set }: SetOfWeek): Locator {
+    return this.cardOf(exercise).getByRole("textbox", {
+      name: `Week ${planWeek} set ${set} weight in kg`,
+      exact: true,
+    });
   }
 
   cardOf(exercise: string): Locator {
@@ -205,5 +232,44 @@ export class SessionCard {
     await expect(this.coolDown.getByRole("listitem")).toHaveText(
       stretches.map((stretch) => new RegExp(stretch)),
     );
+  }
+
+  async openSets(exercise: string): Promise<void> {
+    const sets = this.setsOf(exercise);
+    const trigger = this.cardOf(exercise).getByRole("button", {
+      name: new RegExp(`^Sets\\s*for ${escapedPattern(exercise)}$`),
+    });
+
+    await actUntil(
+      async () => {
+        if (!(await sets.isVisible())) await trigger.click();
+      },
+      (within) => expect(sets).toBeVisible(within),
+    );
+  }
+
+  async openWeek(exercise: string, planWeek: number): Promise<void> {
+    const weekSets = this.weekSetsOf(exercise, planWeek);
+    const toggle = this.setsOf(exercise).getByRole("button", {
+      name: new RegExp(`^Week ${planWeek}\\b`),
+    });
+
+    await actUntil(
+      async () => {
+        if (!(await weekSets.isVisible())) await toggle.click();
+      },
+      (within) => expect(weekSets).toBeVisible(within),
+    );
+  }
+
+  async typeSetWeight({ weight, ...set }: SetWeight): Promise<void> {
+    const field = this.weightOf(set);
+
+    await field.fill(weight);
+    await field.press("Tab");
+  }
+
+  async expectSetWeight({ weight, ...set }: SetWeight): Promise<void> {
+    await expect(this.weightOf(set)).toHaveValue(weight);
   }
 }

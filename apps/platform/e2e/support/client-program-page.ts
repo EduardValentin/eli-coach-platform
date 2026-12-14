@@ -9,6 +9,7 @@ import { CLIENT_PROGRAM_PATH } from "~/bounded-contexts/programs/training-progra
 
 import { clickUntil, escapedPattern } from "./locator-text";
 import { WEEKDAYS, type Weekday } from "./session-library";
+import { expectNoShownSetWeight, expectShownSetWeight } from "./shown-day-sets";
 
 const OWN_EXERCISE_VIDEOS = "/api/client/program/exercises/";
 const SERVED = [200, 206];
@@ -50,13 +51,22 @@ export class ClientProgramPage {
     ).toBeVisible();
   }
 
+  private weekCard(week: number, weeks: number): Locator {
+    return this.page.getByRole("region", {
+      name: `Week ${week} of ${weeks}`,
+      exact: true,
+    });
+  }
+
   async expectWeekCard(week: number, weeks: number): Promise<void> {
-    await expect(
-      this.page.getByRole("region", {
-        name: `Week ${week} of ${weeks}`,
-        exact: true,
-      }),
-    ).toBeVisible();
+    await expect(this.weekCard(week, weeks)).toBeVisible();
+  }
+
+  async chooseNextWeek(next: number, weeks: number): Promise<void> {
+    await clickUntil(
+      this.page.getByRole("button", { name: "Next week" }),
+      (within) => expect(this.weekCard(next, weeks)).toBeVisible(within),
+    );
   }
 
   async chooseDay(day: { weekday: Weekday; session: string }): Promise<void> {
@@ -69,6 +79,14 @@ export class ClientProgramPage {
     await clickUntil(tab, (within) =>
       expect(tab).toHaveAttribute("aria-selected", "true", within),
     );
+  }
+
+  async expectSetWeight(set: number, weight: string): Promise<void> {
+    await expectShownSetWeight(this.page, set, weight);
+  }
+
+  async expectNoSetWeight(weight: string): Promise<void> {
+    await expectNoShownSetWeight(this.page, weight);
   }
 
   async openExerciseDetail(exercise: string): Promise<void> {

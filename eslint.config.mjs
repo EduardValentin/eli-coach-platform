@@ -129,4 +129,14 @@ export default [
       "jsx-a11y/media-has-caption": "off",
     },
   },
+  {
+    // The explicit roles keep table semantics on a grid-restyled table, matching the prototype.
+    files: [
+      "apps/platform/src/bounded-contexts/programs/training-programs/ui/coach/program/set-grid-line.tsx",
+    ],
+    rules: {
+      "jsx-a11y/no-interactive-element-to-noninteractive-role": "off",
+      "jsx-a11y/no-redundant-roles": "off",
+    },
+  },
 ];

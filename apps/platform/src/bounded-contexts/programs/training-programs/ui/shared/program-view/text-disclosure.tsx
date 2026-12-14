@@ -32,27 +32,43 @@ function useGroup(): GroupState {
   return group;
 }
 
-/** Keeps one panel of the group open at a time. */
+/** `single` keeps one panel of the group open at a time; `multiple` lets each open on its own. */
+type DisclosureType = "single" | "multiple";
+
 function toggled(
   open: ReadonlySet<string>,
   value: string,
+  type: DisclosureType,
 ): ReadonlySet<string> {
-  return open.has(value) ? new Set() : new Set([value]);
+  if (open.has(value)) {
+    return new Set([...open].filter((other) => other !== value));
+  }
+
+  return type === "single" ? new Set([value]) : new Set([...open, value]);
 }
 
-export function TextDisclosureGroup({ children }: { children: ReactNode }) {
+type TextDisclosureGroupProps = { type?: DisclosureType; children: ReactNode };
+
+export function TextDisclosureGroup({
+  type = "single",
+  children,
+}: TextDisclosureGroupProps) {
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   const baseId = useId();
 
   const group: GroupState = {
     isOpen: (value) => open.has(value),
     idOf: (value, part) => `${baseId}-${value}-${part}`,
-    toggle: (value) => setOpen((current) => toggled(current, value)),
+    toggle: (value) => setOpen((current) => toggled(current, value, type)),
   };
 
   return (
     <GroupContext.Provider value={group}>{children}</GroupContext.Provider>
   );
+}
+
+export function useDisclosureOpen(value: string): boolean {
+  return useGroup().isOpen(value);
 }
 
 type DisclosurePartProps = { value: string; children: ReactElement };

@@ -5,7 +5,6 @@ import { BLOCK_TYPE_LABELS, filledSessionCount, type Block } from '../../../doma
 import { blockStanding, hasStarted, type BlockStanding, type PlanUnderWay } from '../../../domain/programCalendar';
 import { blockingMessage, type BlockingCode, type RuleFinding } from '../../../domain/programRules';
 import type { DeloadSource } from '../../../domain/programDefaults';
-import { blockWithType } from '../../../domain/programEditing';
 import { splitLabel } from '../../../domain/splitTemplates';
 import { InlineProblem } from '../../ui/inline-problem';
 import { IconActionButton } from '../../IconActionButton';
@@ -15,7 +14,7 @@ import { Button } from '../../ui/button';
 import { cn } from '../../ui/utils';
 import { DragPreview, InsertionLine } from './dndParts';
 import { useEditorAnnouncer } from './editorAnnouncer';
-import { blockProgress, BlockTypeSelect, filledSessionsText, landingText, landingWeekOf, shortSpanText, STARTED_BLOCK_REASON, useBlockTypeChoice } from './blockParts';
+import { blockProgress, BlockTypeSelect, filledSessionsText, landingText, landingWeekOf, shortSpanText, STARTED_BLOCK_REASON, useBlockTypeChange, useBlockTypeChoice } from './blockParts';
 import { BlockNumber } from '../../program-view/BlockNumber';
 import { useDestructiveConfirm, removeBlockRequest } from './DestructiveConfirm';
 import { usePlaceHeading } from './placeHeading';
@@ -123,6 +122,7 @@ function BlockRow({ plan, clientName, pronouns, index, status, instructionsId, p
   const filled = filledSessionCount(block);
   const total = block.sessions.length;
   const removeLabel = `Remove block ${position}, ${typeLabel}`;
+  const changeType = useBlockTypeChange(deload);
   const lengthRefused = problems?.some(problem => problem.code === 'block-shorter-than-weeks-run');
   const weeks = useWeeksField({
     blocks,
@@ -132,9 +132,10 @@ function BlockRow({ plan, clientName, pronouns, index, status, instructionsId, p
     refusedBy: lengthRefused ? problemId : undefined,
     onCommit: value => onChange(current => replaceAt(current, index, { ...current[index], weeks: value })),
   });
-  const typeChoice = useBlockTypeChoice(plan, index, type =>
-    onChange(current => replaceAt(current, index, blockWithType(current[index], type, { ...deload, previous: current[index - 1] }))),
-  );
+  const typeChoice = useBlockTypeChoice(plan, index, type => {
+    const next = changeType(blocks, index, type);
+    onChange(current => replaceAt(current, index, next));
+  });
   const typeProblemId = typeChoice.problem?.id ?? (problems && !lengthRefused ? problemId : undefined);
   const [{ isDragging }, drag] = useDrag<DraggedBlock, void, { isDragging: boolean }>(
     () => ({

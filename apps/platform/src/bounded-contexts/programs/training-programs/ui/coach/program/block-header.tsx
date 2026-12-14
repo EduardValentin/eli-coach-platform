@@ -45,6 +45,7 @@ import {
   longSpanText,
   STARTED_BLOCK_REASON,
   startsText,
+  useBlockTypeChange,
   useBlockTypeChoice,
 } from "./block-parts";
 import { BlockSettings, PlainBlockSettings } from "./block-settings";
@@ -416,6 +417,7 @@ export function BlockHeader({
 }: BlockHeaderProps) {
   const block = blocks[index];
   const confirm = useDestructiveConfirm();
+  const changeType = useBlockTypeChange({ level, libraryExercises });
   const placeHeading = usePlaceHeading();
   const refusalsId = useId();
   const standing = underWay?.place.standing;
@@ -428,13 +430,7 @@ export function BlockHeader({
     onCommit: (value) => onChange({ ...block, weeks: value }),
   });
   const typeChoice = useBlockTypeChoice(underWay?.place, (type) =>
-    onChange(
-      blockEditing.blockWithType(block, type, {
-        previous: blocks[index - 1],
-        level,
-        libraryExercises,
-      }),
-    ),
+    onChange(changeType(blocks, index, type)),
   );
   const typeProblem = typeChoice.problem;
   const refusalMessages = placeRefusalMessages(placeRefusals, blocks);
