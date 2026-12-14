@@ -165,6 +165,39 @@ describe('Navbar portal link', () => {
   });
 });
 
+describe('Navbar in waiting list mode', () => {
+  it('keeps the coach portal link and Sign Out for a signed-in coach', () => {
+    // arrange
+    // act
+    renderNavbar('/?waitlist=1&session=coach');
+
+    // assert
+    const link = screen.getAllByRole('link', { name: 'Coach Portal' })[0];
+    expect(link).toHaveAttribute('href', '/coach');
+    expect(link).toHaveAttribute('data-parity', 'portal-link');
+    expect(screen.getAllByRole('button', { name: 'Sign Out' })[0]).toBeInTheDocument();
+  });
+
+  it('shows an anonymous visitor neither Sign In nor a portal link', () => {
+    // arrange
+    // act
+    renderNavbar('/?waitlist=1');
+
+    // assert
+    expect(screen.queryByRole('button', { name: 'Sign In' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /portal/i })).not.toBeInTheDocument();
+  });
+
+  it('still shows an anonymous visitor Sign In when the waiting list is off', () => {
+    // arrange
+    // act
+    renderNavbar('/?waitlist=0');
+
+    // assert
+    expect(screen.getAllByRole('button', { name: 'Sign In' })[0]).toBeInTheDocument();
+  });
+});
+
 describe('Navbar mobile navigation', () => {
   it('opens as a named modal dialog', async () => {
     // arrange

@@ -77,6 +77,7 @@ import { NotFound } from "./pages/NotFound";
 import { PromoSignups } from "./pages/coach-portal/PromoSignups";
 import { RequireSession } from "./components/RequireSession";
 import { AccessDenied } from "./pages/AccessDenied";
+import { SignInEntry } from "./pages/SignInEntry";
 import { SignInFailed } from "./pages/SignInFailed";
 
 function Root() {
@@ -216,6 +217,7 @@ export const router = createBrowserRouter(
           ]
         },
         { path: "403", Component: AccessDenied },
+        { path: "sign-in", Component: SignInEntry },
         { path: "sign-in-failed", Component: SignInFailed },
         // Both spellings render the same page. "404" is the address the owner
         // asked for by name; "*" is what an unknown URL actually lands on. They
