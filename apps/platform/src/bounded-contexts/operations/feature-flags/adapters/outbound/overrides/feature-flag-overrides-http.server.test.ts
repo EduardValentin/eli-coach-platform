@@ -150,6 +150,34 @@ describe("feature flag override middleware", () => {
     expect(response.headers.get("Set-Cookie")).toContain("Max-Age=0");
   });
 
+  it("accepts an override of the store's paid products", async () => {
+    // arrange
+    const { flagsSeenByApplication, next } = recordFlagsSeenByApplication();
+    const middleware = createFeatureFlagOverrideMiddleware({
+      appBasePath: "/",
+    });
+
+    // act
+    const response = requireResponse(
+      await middleware(
+        createRequestArgs({
+          request: new Request(
+            "http://localhost:3000/?ff.STORE_PAID_PRODUCTS=false",
+          ),
+        }),
+        next,
+      ),
+    );
+
+    // assert
+    expect(response.status).toBe(200);
+    expect(flagsSeenByApplication).toHaveBeenCalledWith({
+      WAITLIST_MODE: true,
+      STORE_PAID_PRODUCTS: false,
+    });
+    expect(response.headers.get("Set-Cookie")).toContain("STORE_PAID_PRODUCTS");
+  });
+
   it("rejects an unknown override without running the application", async () => {
     // arrange
     const next = vi.fn().mockResolvedValue(new Response("ok"));
