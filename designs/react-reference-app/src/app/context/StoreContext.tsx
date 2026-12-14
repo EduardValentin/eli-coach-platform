@@ -38,6 +38,13 @@ function withDisplayOrder(product: Product): Product {
   };
 }
 
+export function listedValuesInDisplayOrder<Value>(
+  listedValues: readonly Value[],
+  displayOrder: readonly Value[],
+): Value[] {
+  return displayOrder.filter((value) => listedValues.includes(value));
+}
+
 const STORE_PRODUCT_CONTENT: Product[] = [
   // Paid Products
   {

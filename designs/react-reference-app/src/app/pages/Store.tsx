@@ -1,7 +1,7 @@
 import { useEffect, useState, useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { Navbar } from '../components/Navbar';
-import { useStore, isPaid, offeredStoreProducts, PRODUCT_CATEGORIES, PRODUCT_GOALS, ProductCategory, ProductGoal, type Currency } from '../context/StoreContext';
+import { useStore, isPaid, offeredStoreProducts, listedValuesInDisplayOrder, PRODUCT_CATEGORIES, PRODUCT_GOALS, ProductCategory, ProductGoal, type Currency } from '../context/StoreContext';
 import { useAppState } from '../context/AppContext';
 import { Filter, Euro, DollarSign, Plus, ShoppingBag } from 'lucide-react';
 import { motion } from 'motion/react';
@@ -47,10 +47,15 @@ export function Store() {
   const [selectedCategory, setSelectedCategory] = useState<ProductCategory | 'All'>('All');
   const [selectedGoal, setSelectedGoal] = useState<ProductGoal | 'All'>('All');
 
-  const categories: (ProductCategory | 'All')[] = ['All', ...PRODUCT_CATEGORIES];
-  const goals: (ProductGoal | 'All')[] = ['All', ...PRODUCT_GOALS];
-
   const catalogProducts = appState.isStoreCatalogEmpty ? [] : offeredStoreProducts(appState);
+  const categories: (ProductCategory | 'All')[] = [
+    'All',
+    ...listedValuesInDisplayOrder(catalogProducts.flatMap(product => product.categories), PRODUCT_CATEGORIES),
+  ];
+  const goals: (ProductGoal | 'All')[] = [
+    'All',
+    ...listedValuesInDisplayOrder(catalogProducts.flatMap(product => product.goals), PRODUCT_GOALS),
+  ];
   const isCatalogEmpty = catalogProducts.length === 0;
   const { isStorePaidProductsOffered } = appState;
 
