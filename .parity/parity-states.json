@@ -4406,7 +4406,7 @@
       "click": "[data-parity=\"promo-filter\"]"
     },
     {
-      "waitFor": "role=option[name=\"All promos\"]"
+      "waitFor": "[data-parity=\"promo-count-all\"]"
     }
   ],
   "open-promo-status-filter": [

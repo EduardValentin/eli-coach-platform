@@ -70,9 +70,24 @@ export function statusCountsOf(
   return counts;
 }
 
+export function promoCountsOf(
+  signups: readonly PromoSignup[],
+  selection: PromoSelection,
+): Record<string, number> {
+  const counts: Record<string, number> = { all: 0 };
+  for (const { id } of promoOptionsOf(signups)) counts[id] = 0;
+
+  for (const signup of signupsMatching(signups, { ...selection, promo: 'all' })) {
+    counts.all += 1;
+    counts[signup.promo.id] += 1;
+  }
+
+  return counts;
+}
+
 export function promoOptionsOf(signups: readonly PromoSignup[]): PromoOption[] {
-  const newestFirst = [...signups].sort((a, b) =>
-    b.signedUpAt.localeCompare(a.signedUpAt),
+  const newestFirst = [...signups].sort(
+    (a, b) => Date.parse(b.signedUpAt) - Date.parse(a.signedUpAt),
   );
   const options = new Map<string, PromoOption>();
 
@@ -133,14 +148,14 @@ export function emptySignupsCopy({
 }): { title: string; description: string; offersClear: boolean } {
   if (total === 0 && !hasActiveFilters(selection)) {
     return {
-      title: 'No promo sign-ups yet.',
+      title: 'No promo sign-ups yet',
       description: 'Sign-ups appear here when someone joins a promo.',
       offersClear: false,
     };
   }
 
   return {
-    title: 'No sign-ups match these filters.',
+    title: 'No sign-ups match these filters',
     description: 'Try a different search, promo or status.',
     offersClear: true,
   };

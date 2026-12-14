@@ -4,6 +4,7 @@ import {
   emptySignupsCopy,
   formatSignupDate,
   parsePromoSelection,
+  promoCountsOf,
   promoOptionsOf,
   signupCountLabel,
   signupsMatching,
@@ -115,6 +116,60 @@ describe('statusCountsOf', () => {
   });
 });
 
+describe('promoCountsOf', () => {
+  it('counts every promo and their total', () => {
+    // arrange
+    // act
+    const counts = promoCountsOf(SAMPLES, NO_FILTERS);
+
+    // assert
+    expect(counts).toEqual({ all: 12, 'all-bundles-launch-1': 12 });
+  });
+
+  it('ignores the chosen promo', () => {
+    // arrange
+    const rows = [
+      signup({ id: 1, promo: { id: 'a', name: 'A' } }),
+      signup({ id: 2, promo: { id: 'a', name: 'A' } }),
+      signup({ id: 3, promo: { id: 'b', name: 'B' } }),
+    ];
+
+    // act
+    const counts = promoCountsOf(rows, { ...NO_FILTERS, promo: 'b' });
+
+    // assert
+    expect(counts).toEqual({ all: 3, a: 2, b: 1 });
+  });
+
+  it('respects the chosen status and the search', () => {
+    // arrange
+    const byStatus = { ...NO_FILTERS, status: 'not-confirmed' } as const;
+    const bySearch = { ...NO_FILTERS, query: 'ana' };
+
+    // act
+    const statusCounts = promoCountsOf(SAMPLES, byStatus);
+    const searchCounts = promoCountsOf(SAMPLES, bySearch);
+
+    // assert
+    expect(statusCounts).toEqual({ all: 4, 'all-bundles-launch-1': 4 });
+    expect(searchCounts).toEqual({ all: 4, 'all-bundles-launch-1': 4 });
+  });
+
+  it('keeps a promo that no sign-up matches at zero', () => {
+    // arrange
+    const rows = [
+      signup({ id: 1, email: 'x@example.com', promo: { id: 'a', name: 'A' } }),
+      signup({ id: 2, email: 'y@example.com', promo: { id: 'b', name: 'B' } }),
+    ];
+
+    // act
+    const counts = promoCountsOf(rows, { ...NO_FILTERS, query: 'x@' });
+
+    // assert
+    expect(counts).toEqual({ all: 1, a: 1, b: 0 });
+  });
+});
+
 describe('formatSignupDate', () => {
   it("dates a late-evening UTC sign-up by the coach's day", () => {
     // arrange
@@ -205,7 +260,7 @@ describe('emptySignupsCopy', () => {
 
     // assert
     expect(copy).toEqual({
-      title: 'No promo sign-ups yet.',
+      title: 'No promo sign-ups yet',
       description: 'Sign-ups appear here when someone joins a promo.',
       offersClear: false,
     });
@@ -222,7 +277,7 @@ describe('emptySignupsCopy', () => {
 
     // assert
     expect(copy).toEqual({
-      title: 'No sign-ups match these filters.',
+      title: 'No sign-ups match these filters',
       description: 'Try a different search, promo or status.',
       offersClear: true,
     });
@@ -234,6 +289,6 @@ describe('emptySignupsCopy', () => {
     const copy = emptySignupsCopy({ total: 12, selection: NO_FILTERS });
 
     // assert
-    expect(copy.title).toBe('No sign-ups match these filters.');
+    expect(copy.title).toBe('No sign-ups match these filters');
   });
 });

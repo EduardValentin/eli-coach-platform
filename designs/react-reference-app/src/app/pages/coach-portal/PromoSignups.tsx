@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { TicketPercent } from 'lucide-react';
 import { useLocation, useSearchParams } from 'react-router';
 import { CountedSelect } from '../../components/CountedSelect';
@@ -11,13 +11,6 @@ import { TablePanel } from '../../components/TablePanel';
 import { PromoSignupStatusBadge } from '../../components/coach-portal/PromoSignupStatusBadge';
 import { PromoSignupsUnavailable } from '../../components/coach-portal/PromoSignupsUnavailable';
 import { Button } from '../../components/ui/button';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '../../components/ui/select';
 import { Skeleton } from '../../components/ui/skeleton';
 import {
   Table,
@@ -34,10 +27,12 @@ import {
   emptySignupsCopy,
   formatSignupDate,
   parsePromoSelection,
+  promoCountsOf,
   promoOptionsOf,
   signupCountLabel,
   signupsMatching,
   statusCountsOf,
+  type PromoSelection,
   type PromoSignup,
   type PromoSignupStatus,
 } from '../../domain/promoSignups';
@@ -52,8 +47,11 @@ const PAGE_PARAM = 'page';
 const SIGNUPS_PER_PAGE = 10;
 const SEARCH_FIELD_ID = 'promo-search';
 const LOADING_ROWS = 5;
+const ALL = 'all';
+const COLUMNS = ['Email', 'Promo', 'Signed up', 'Status'];
+const NO_SELECTION: PromoSelection = { promo: ALL, status: ALL, query: '' };
 
-const STATUS_OPTIONS = ['all', ...PROMO_STATUSES] as const;
+const STATUS_OPTIONS = [ALL, ...PROMO_STATUSES] as const;
 const STATUS_FILTER_LABELS: Record<PromoSignupStatus | 'all', string> = {
   all: 'All statuses',
   ...PROMO_STATUS_LABELS,
@@ -83,31 +81,75 @@ function useListing(): Listing {
   return listing;
 }
 
-function PromoFilter({
-  promos,
-  value,
-  onChoose,
+type Choose = (param: string, value: string, fallback: string) => void;
+
+function SignupsToolbar({
+  signups,
+  selection,
+  choose,
 }: {
-  promos: { id: string; name: string }[];
-  value: string;
-  onChoose: (promo: string) => void;
+  signups: PromoSignup[];
+  selection: PromoSelection;
+  choose: Choose;
 }) {
-  const chosen = promos.find((promo) => promo.id === value);
+  const promos = promoOptionsOf(signups);
+  const promoLabels: Record<string, string> = {
+    [ALL]: 'All promos',
+    ...Object.fromEntries(promos.map((promo) => [promo.id, promo.name])),
+  };
 
   return (
-    <Select value={value} onValueChange={onChoose}>
-      <SelectTrigger aria-label="Promo" className="w-full" data-parity="promo-filter">
-        <SelectValue>{chosen?.name ?? 'All promos'}</SelectValue>
-      </SelectTrigger>
-      <SelectContent>
-        <SelectItem value="all">All promos</SelectItem>
-        {promos.map((promo) => (
-          <SelectItem key={promo.id} value={promo.id}>
-            {promo.name}
-          </SelectItem>
+    <ListingToolbar
+      filters={
+        <>
+          <CountedSelect
+            label="Promo"
+            value={selection.promo}
+            options={[ALL, ...promos.map((promo) => promo.id)]}
+            labels={promoLabels}
+            counts={promoCountsOf(signups, selection)}
+            onChoose={(promo) => choose(PROMO_PARAM, promo, ALL)}
+            parity="promo-filter"
+            countParity={(option) => `promo-count-${option}`}
+            width="fixed"
+          />
+          <CountedSelect
+            label="Status"
+            value={selection.status}
+            options={STATUS_OPTIONS}
+            labels={STATUS_FILTER_LABELS}
+            counts={statusCountsOf(signups, selection)}
+            onChoose={(status) => choose(STATUS_PARAM, status, ALL)}
+            parity="promo-status-filter"
+            countParity={(option) => `promo-status-count-${option}`}
+            width="fixed"
+          />
+        </>
+      }
+      search={
+        <SearchField
+          id={SEARCH_FIELD_ID}
+          aria-label="Search sign-ups"
+          data-parity="promo-search"
+          placeholder="Search by email"
+          className="w-full sm:w-72"
+          value={selection.query}
+          onChange={(event) => choose(QUERY_PARAM, event.target.value, '')}
+        />
+      }
+    />
+  );
+}
+
+function SignupsHeader() {
+  return (
+    <TableHeader>
+      <TableRow>
+        {COLUMNS.map((column) => (
+          <TableHead key={column}>{column}</TableHead>
         ))}
-      </SelectContent>
-    </Select>
+      </TableRow>
+    </TableHeader>
   );
 }
 
@@ -122,40 +164,29 @@ function SignupRow({
 }) {
   const hook = (cell: string) => `row-${position}-${cell}`;
   return (
-    <TableRow
-      role="row"
-      data-parity={`row-${position}`}
-      className="max-md:grid max-md:grid-cols-[auto_auto_1fr_auto] max-md:px-4 max-md:py-3"
-    >
+    <TableRow data-parity={`row-${position}`}>
       <TableCell
-        role="cell"
+        stackArea="primary"
         data-parity={hook('email')}
-        className="break-all font-medium text-text-primary max-md:col-span-3 max-md:row-start-1 max-md:p-0"
+        className="font-medium text-text-primary"
       >
         {signup.email}
       </TableCell>
       <TableCell
-        role="cell"
+        stackArea="meta"
         data-parity={hook('promo')}
-        className="text-sm text-text-secondary max-md:row-start-2 max-md:p-0"
+        className="text-sm text-text-secondary"
       >
         {signup.promo.name}
       </TableCell>
       <TableCell
-        role="cell"
+        stackArea="meta"
         data-parity={hook('date')}
-        className="text-sm text-text-secondary max-md:row-start-2 max-md:p-0"
+        className="text-sm text-text-secondary"
       >
-        <span aria-hidden="true" className="whitespace-pre md:hidden">
-          {' · '}
-        </span>
         {formatSignupDate(signup.signedUpAt, timeZone)}
       </TableCell>
-      <TableCell
-        role="cell"
-        data-parity={hook('status')}
-        className="max-md:col-start-4 max-md:row-start-1 max-md:justify-self-end max-md:p-0"
-      >
+      <TableCell stackArea="aside" data-parity={hook('status')}>
         <PromoSignupStatusBadge status={signup.status} />
       </TableCell>
     </TableRow>
@@ -165,49 +196,78 @@ function SignupRow({
 function SignupsTable({
   signups,
   timeZone,
+  emptyState,
 }: {
   signups: PromoSignup[];
   timeZone: string;
+  emptyState: ReactNode;
 }) {
   return (
-    <Table role="table">
-      <TableHeader role="rowgroup">
-        <TableRow role="row" className="max-md:sr-only">
-          <TableHead role="columnheader">Email</TableHead>
-          <TableHead role="columnheader">Promo</TableHead>
-          <TableHead role="columnheader">Signed up</TableHead>
-          <TableHead role="columnheader">Status</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody role="rowgroup">
-        {signups.map((signup, index) => (
-          <SignupRow
-            key={signup.id}
-            signup={signup}
-            position={index + 1}
-            timeZone={timeZone}
-          />
-        ))}
+    <Table layout="stack-below-md">
+      <SignupsHeader />
+      <TableBody>
+        {signups.length === 0 ? (
+          <TableRow>
+            <TableCell colSpan={COLUMNS.length} className="p-0" stackArea="full">
+              {emptyState}
+            </TableCell>
+          </TableRow>
+        ) : (
+          signups.map((signup, index) => (
+            <SignupRow
+              key={signup.id}
+              signup={signup}
+              position={index + 1}
+              timeZone={timeZone}
+            />
+          ))
+        )}
       </TableBody>
     </Table>
   );
 }
 
+function SkeletonRow() {
+  return (
+    <TableRow>
+      <TableCell stackArea="primary">
+        <Skeleton className="h-4 w-3/5" />
+      </TableCell>
+      <TableCell stackArea="meta">
+        <Skeleton className="inline-block h-4 w-24 align-middle" />
+      </TableCell>
+      <TableCell stackArea="meta">
+        <Skeleton className="inline-block h-4 w-24 align-middle" />
+      </TableCell>
+      <TableCell stackArea="aside">
+        <Skeleton className="h-5.5 w-24" />
+      </TableCell>
+    </TableRow>
+  );
+}
+
 function LoadingSignups() {
   return (
-    <div role="status" aria-label="Loading promo sign-ups">
+    <div className="w-full">
       <PortalPageHeader
         title="Promo sign-ups"
         subtitle="Everyone who signed up for a promo."
       />
-      <TablePanel>
-        <div className="grid gap-4 p-4" aria-hidden="true">
-          <Skeleton className="h-5 w-full" />
-          {Array.from({ length: LOADING_ROWS }, (_, index) => (
-            <Skeleton key={index} className="h-10 w-full" />
-          ))}
-        </div>
-      </TablePanel>
+      <fieldset disabled className="pointer-events-none m-0 min-w-0 border-0 p-0">
+        <SignupsToolbar signups={[]} selection={NO_SELECTION} choose={() => {}} />
+      </fieldset>
+      <div role="status" aria-label="Loading promo sign-ups">
+        <TablePanel>
+          <Table layout="stack-below-md" aria-hidden="true">
+            <SignupsHeader />
+            <TableBody>
+              {Array.from({ length: LOADING_ROWS }, (_, index) => (
+                <SkeletonRow key={index} />
+              ))}
+            </TableBody>
+          </Table>
+        </TablePanel>
+      </div>
     </div>
   );
 }
@@ -225,7 +285,7 @@ function PromoSignupsSection({ signups }: { signups: PromoSignup[] }) {
   });
   const emptyCopy = emptySignupsCopy({ total: signups.length, selection });
 
-  const choose = (param: string, value: string, fallback: string) => {
+  const choose: Choose = (param, value, fallback) => {
     const next = new URLSearchParams(searchParams);
     if (value === fallback) next.delete(param);
     else next.set(param, value);
@@ -261,62 +321,29 @@ function PromoSignupsSection({ signups }: { signups: PromoSignup[] }) {
         }
       />
 
-      <ListingToolbar
-        filters={
-          <>
-            <PromoFilter
-              promos={promoOptionsOf(signups)}
-              value={selection.promo}
-              onChoose={(promo) => choose(PROMO_PARAM, promo, 'all')}
-            />
-            <CountedSelect
-              label="Status"
-              value={selection.status}
-              options={STATUS_OPTIONS}
-              labels={STATUS_FILTER_LABELS}
-              counts={statusCountsOf(signups, selection)}
-              onChoose={(status) => choose(STATUS_PARAM, status, 'all')}
-              parity="promo-status-filter"
-              countParity={(option) => `promo-status-count-${option}`}
-            />
-          </>
-        }
-        search={
-          <SearchField
-            id={SEARCH_FIELD_ID}
-            aria-label="Search sign-ups"
-            data-parity="promo-search"
-            placeholder="Search by email"
-            className="w-full sm:w-72"
-            value={selection.query}
-            onChange={(event) => choose(QUERY_PARAM, event.target.value, '')}
-          />
-        }
-      />
+      <SignupsToolbar signups={signups} selection={selection} choose={choose} />
 
       <TablePanel parity="signups-table">
-        {matching.length === 0 ? (
-          <EmptyState
-            icon={TicketPercent}
-            title={emptyCopy.title}
-            description={emptyCopy.description}
-            action={
-              emptyCopy.offersClear ? (
-                <Button variant="secondary" size="sm" onClick={clearFilters}>
-                  Clear filters
-                </Button>
-              ) : undefined
-            }
-          />
-        ) : (
-          <>
-            <SignupsTable signups={view.items} timeZone={timeZone} />
-            <div className="px-4 pb-4">
-              <ListPager view={view} pathForPage={pathForPage} />
-            </div>
-          </>
-        )}
+        <SignupsTable
+          signups={view.items}
+          timeZone={timeZone}
+          emptyState={
+            <EmptyState
+              icon={TicketPercent}
+              title={emptyCopy.title}
+              description={emptyCopy.description}
+              action={
+                emptyCopy.offersClear ? (
+                  <Button variant="outline" onClick={clearFilters}>
+                    Clear filters
+                  </Button>
+                ) : undefined
+              }
+            />
+          }
+        />
       </TablePanel>
+      {view.pageCount > 1 && <ListPager view={view} pathForPage={pathForPage} />}
     </div>
   );
 }

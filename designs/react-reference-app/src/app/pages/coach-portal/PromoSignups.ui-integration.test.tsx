@@ -61,6 +61,17 @@ async function loadedPage(url: string) {
   return rendered;
 }
 
+const COLUMNS = ['Email', 'Promo', 'Signed up', 'Status'];
+
+function columnNames() {
+  return screen.getAllByRole('columnheader').map((head) => head.textContent);
+}
+
+async function chooseStatus(user: ReturnType<typeof userEvent.setup>, status: RegExp) {
+  await user.click(screen.getByRole('combobox', { name: 'Status' }));
+  await user.click(await screen.findByRole('option', { name: status }));
+}
+
 function shownEmails() {
   return screen
     .getAllByRole('row')
@@ -125,8 +136,7 @@ describe('Promo sign-ups page', () => {
     const { user, appRouter } = await loadedPage('/coach/promos?session=coach&page=2');
 
     // act
-    await user.click(screen.getByRole('combobox', { name: 'Status' }));
-    await user.click(await screen.findByRole('option', { name: /^Not confirmed/ }));
+    await chooseStatus(user, /^Not confirmed/);
 
     // assert
     await waitFor(() => expect(shownEmails()).toHaveLength(4));
@@ -142,9 +152,14 @@ describe('Promo sign-ups page', () => {
     await user.type(screen.getByRole('searchbox', { name: 'Search sign-ups' }), 'zzz');
 
     // assert
-    expect(await screen.findByText('No sign-ups match these filters.')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(await screen.findByText('No sign-ups match these filters', { exact: true })).toBeInTheDocument();
+    expect(columnNames()).toEqual(COLUMNS);
+    const clear = screen.getByRole('button', { name: 'Clear filters' });
+    expect(clear).not.toHaveClass('bg-brand-secondary');
+    expect(screen.queryByText(/^Showing/)).not.toBeInTheDocument();
+    await user.click(clear);
     await waitFor(() => expect(shownEmails()).toHaveLength(10));
+    expect(screen.getByText('12 sign-ups')).toBeInTheDocument();
   });
 
   it('says nobody signed up yet when there are no sign-ups', async () => {
@@ -153,8 +168,10 @@ describe('Promo sign-ups page', () => {
     await loadedPage('/coach/promos?session=coach&promos=empty');
 
     // assert
-    expect(screen.getByText('No promo sign-ups yet.')).toBeInTheDocument();
+    expect(screen.getByText('No promo sign-ups yet', { exact: true })).toBeInTheDocument();
+    expect(columnNames()).toEqual(COLUMNS);
     expect(screen.queryByRole('button', { name: 'Clear filters' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Showing/)).not.toBeInTheDocument();
   });
 
   it('offers to clear filters when a search leaves nothing in an empty list', async () => {
@@ -163,7 +180,7 @@ describe('Promo sign-ups page', () => {
     await loadedPage('/coach/promos?session=coach&promos=empty&q=x');
 
     // assert
-    expect(screen.getByText('No sign-ups match these filters.')).toBeInTheDocument();
+    expect(screen.getByText('No sign-ups match these filters', { exact: true })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Clear filters' })).toBeInTheDocument();
   });
 
@@ -178,14 +195,104 @@ describe('Promo sign-ups page', () => {
     expect(heading).toBeInTheDocument();
   });
 
-  it('shows a loading skeleton before the sign-ups arrive', () => {
+  it('shows the heading, a disabled toolbar and skeleton rows before the sign-ups arrive', () => {
     // arrange
     // act
     renderAt('/coach/promos?session=coach');
 
     // assert
-    expect(screen.getByRole('status', { name: 'Loading promo sign-ups' })).toBeInTheDocument();
-    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    const status = screen.getByRole('status', { name: 'Loading promo sign-ups' });
+    const heading = screen.getByRole('heading', { level: 1, name: 'Promo sign-ups' });
+    expect(status).not.toContainElement(heading);
+    expect(screen.getByRole('combobox', { name: 'Promo' })).toBeDisabled();
+    expect(screen.getByRole('combobox', { name: 'Status' })).toBeDisabled();
+    expect(screen.getByRole('searchbox', { name: 'Search sign-ups' })).toBeDisabled();
+    const table = within(status).getByRole('table', { hidden: true });
+    expect(within(table).getAllByRole('columnheader', { hidden: true })).toHaveLength(4);
+    expect(within(table).getAllByRole('row', { hidden: true }).slice(1)).toHaveLength(5);
+    expect(document.querySelector('[data-parity-root]')).toBeNull();
+  });
+
+  it('hides the pager when everything fits on one page', async () => {
+    // arrange
+    const { user } = await loadedPage('/coach/promos?session=coach');
+
+    // act
+    await chooseStatus(user, /^Not confirmed/);
+
+    // assert
+    await waitFor(() => expect(shownEmails()).toHaveLength(4));
+    expect(screen.queryByText(/^Showing/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Go to page 1' })).not.toBeInTheDocument();
+    expect(screen.getByText('4 sign-ups')).toBeInTheDocument();
+  });
+
+  it('counts each promo in the Promo filter', async () => {
+    // arrange
+    const { user } = await loadedPage('/coach/promos?session=coach');
+    const promoCounts = async () => {
+      await user.click(screen.getByRole('combobox', { name: 'Promo' }));
+      const counts = [
+        within(await screen.findByRole('option', { name: /^All promos/ })).getByText(/^\d+$/).textContent,
+        within(screen.getByRole('option', { name: /^Launch waitlist/ })).getByText(/^\d+$/).textContent,
+      ];
+      await user.keyboard('{Escape}');
+      return counts;
+    };
+
+    // act
+    const before = await promoCounts();
+    await user.type(screen.getByRole('searchbox', { name: 'Search sign-ups' }), 'ana');
+    const afterSearch = await promoCounts();
+
+    // assert
+    expect(before).toEqual(['12', '12']);
+    expect(afterSearch).toEqual(['4', '4']);
+  });
+
+  it('narrows by promo and drops the page', async () => {
+    // arrange
+    const { user, appRouter } = await loadedPage('/coach/promos?session=coach&page=2');
+
+    // act
+    await user.click(screen.getByRole('combobox', { name: 'Promo' }));
+    await user.click(await screen.findByRole('option', { name: /^Launch waitlist/ }));
+
+    // assert
+    await waitFor(() => expect(appRouter.state.location.search).toContain('promo=all-bundles-launch-1'));
+    expect(appRouter.state.location.search).not.toContain('page');
+    await waitFor(() => expect(shownEmails()).toHaveLength(10));
+  });
+
+  it('keeps both filters at the fixed width', async () => {
+    // arrange
+    const { user } = await loadedPage('/coach/promos?session=coach');
+    const triggers = () => [
+      screen.getByRole('combobox', { name: 'Promo' }),
+      screen.getByRole('combobox', { name: 'Status' }),
+    ];
+    triggers().forEach((trigger) => expect(trigger).toHaveClass('sm:w-56'));
+
+    // act
+    await chooseStatus(user, /^Not confirmed/);
+
+    // assert
+    await waitFor(() => expect(shownEmails()).toHaveLength(4));
+    triggers().forEach((trigger) => expect(trigger).toHaveClass('sm:w-56'));
+  });
+
+  it('places each cell in its stack area', async () => {
+    // arrange
+    await loadedPage('/coach/promos?session=coach');
+
+    // act
+    const [, first] = screen.getAllByRole('row');
+
+    // assert
+    expect(screen.getByRole('table')).toHaveAttribute('data-layout', 'stack-below-md');
+    expect(
+      within(first).getAllByRole('cell').map((cell) => cell.getAttribute('data-stack-area')),
+    ).toEqual(['primary', 'meta', 'meta', 'aside']);
   });
 
   it('marks Promos between Assessment calls and Settings in the sidebar as current', async () => {
