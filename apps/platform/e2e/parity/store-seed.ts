@@ -27,12 +27,13 @@ import {
   type PrototypeProduct,
 } from "./store-seed-products";
 
-type SeedExtra = { slugs: string[]; paidProductsWereOn: boolean | null };
+type SeedExtra = {
+  slugs: string[];
+  paidProductsWereOn: boolean | null;
+  realUrl: string | null;
+};
 type SeedRun = ParityRun<SeedExtra>;
 
-// The prototype's first plan and first free resource, which the Store rows
-// compare against.
-const SEEDED_PRODUCT_IDS = ["fat-loss-30", "hormone-harmony-ebook"];
 const PROTOTYPE_STORE_MODULE = "src/app/context/StoreContext.tsx";
 
 const SEED_FOLDER = "store-seed";
@@ -77,8 +78,9 @@ function beginRun(outDirectory: string): SeedRun {
   }
 
   return script.createRun(file, (runId) => ({
-    slugs: SEEDED_PRODUCT_IDS.map((id) => seededSlugOf(id, runId)),
+    slugs: [],
     paidProductsWereOn: null,
+    realUrl: null,
   }));
 }
 
@@ -101,29 +103,17 @@ async function readPrototypeProducts(
     const page = await browser.newPage();
     await page.goto(prototypeUrl);
     const moduleUrl = new URL(PROTOTYPE_STORE_MODULE, page.url()).href;
-    const found = await page.evaluate(
-      async ({ url, ids }) => {
-        const store = await import(url);
+    const products = await page.evaluate(async (url) => {
+      const store = await import(url);
 
-        return ids.map(
-          (id) =>
-            (store.STORE_PRODUCTS as { id: string }[]).find(
-              (product) => product.id === id,
-            ) ?? null,
-        );
-      },
-      { url: moduleUrl, ids: SEEDED_PRODUCT_IDS },
-    );
+      return store.STORE_PRODUCTS as PrototypeProduct[];
+    }, moduleUrl);
 
-    return found.map((product, index) => {
-      if (!product) {
-        throw new ParityFailure(
-          `The prototype's store holds no ${SEEDED_PRODUCT_IDS[index]}.`,
-        );
-      }
+    if (products.length === 0) {
+      throw new ParityFailure("The prototype's store holds no products.");
+    }
 
-      return product as PrototypeProduct;
-    });
+    return products;
   } finally {
     await browser.close();
   }
@@ -282,27 +272,31 @@ async function tearDown(
   run.removeFolder();
 }
 
-function seedContext(): { clerk: ClerkClient; pool: pg.Pool; realUrl: string } {
+function seedContext(): { clerk: ClerkClient; pool: pg.Pool } {
   loadE2eEnvironment();
   requireRealEnv("CLERK_SECRET_KEY");
 
   return {
     clerk: createClerkClient({ secretKey: requireEnv("CLERK_SECRET_KEY") }),
     pool: createE2eDatabasePool(requireEnv("DATABASE_NAME")),
-    realUrl: script.requireEnv("PARITY_REAL_URL"),
   };
 }
 
 async function publishWith(handOff: HandOff): Promise<void> {
   const outDirectory = script.requireEnv("PARITY_OUT");
+  const realUrl = script.requireEnv("PARITY_REAL_URL");
   const context = seedContext();
   const run = beginRun(outDirectory);
 
   try {
+    run.update({ realUrl });
     await offerPaidProducts(run, context.pool);
     const products = await readPrototypeProducts(
       script.requireEnv("PARITY_PROTOTYPE_URL"),
     );
+    run.update({
+      slugs: products.map(({ id }) => seededSlugOf(id, run.record.runId)),
+    });
     const { authSubjectId: coachAuthSubjectId } = await run.provisionCoach(
       context.clerk,
       context.pool,
@@ -310,7 +304,7 @@ async function publishWith(handOff: HandOff): Promise<void> {
     const published: PublishedProduct[] = [];
     await withManagementApi(
       context.clerk,
-      { realUrl: context.realUrl, coachAuthSubjectId },
+      { realUrl, coachAuthSubjectId },
       async (management) => {
         for (const product of products) {
           const slug = seededSlugOf(product.id, run.record.runId);
@@ -324,7 +318,7 @@ async function publishWith(handOff: HandOff): Promise<void> {
     );
   } catch (error) {
     script.log("publish failed; removing what it made");
-    await tearDown(run, context).catch((cleanup: unknown) => {
+    await tearDown(run, { ...context, realUrl }).catch((cleanup: unknown) => {
       script.log(
         `cleanup failed: ${String(cleanup)}; retry with clean-up fed the line on stdout`,
       );
@@ -336,11 +330,21 @@ async function publishWith(handOff: HandOff): Promise<void> {
   }
 }
 
+function realUrlOf(run: SeedRun): string {
+  const { realUrl } = run.record;
+
+  if (!realUrl) {
+    throw new ParityFailure(`${run.file} records no real app URL.`);
+  }
+
+  return realUrl;
+}
+
 async function cleanUpRunOf(run: SeedRun): Promise<void> {
   const context = seedContext();
 
   try {
-    await tearDown(run, context);
+    await tearDown(run, { ...context, realUrl: realUrlOf(run) });
   } finally {
     await context.pool.end();
   }
