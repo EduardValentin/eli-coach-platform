@@ -359,7 +359,7 @@ function CartProduct(props: {
   return (
     <li className="flex gap-4 py-4" data-parity="cart-item">
       <img
-        alt={`Cover of ${product.title}.`}
+        alt=""
         className="h-24 w-20 rounded-field object-cover shadow-card"
         src={product.cover.url}
       />

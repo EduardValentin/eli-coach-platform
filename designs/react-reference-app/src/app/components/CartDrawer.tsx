@@ -695,7 +695,7 @@ function CartReview(props: {
             key={item.product.id}
           >
             <img
-              alt={`Cover of ${item.product.title}.`}
+              alt=""
               className="h-24 w-20 rounded-field object-cover shadow-card"
               src={item.product.imageUrl}
             />

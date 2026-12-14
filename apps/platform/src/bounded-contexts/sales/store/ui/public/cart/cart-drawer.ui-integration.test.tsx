@@ -90,7 +90,7 @@ describe("StoreCartButton", () => {
     ).toBeInTheDocument();
   });
 
-  it("names each cover after its product, the way the prototype does", async () => {
+  it("keeps each cover out of the accessibility tree because the title is announced beside it", async () => {
     // arrange
     const user = userEvent.setup();
     server.use(
@@ -109,11 +109,8 @@ describe("StoreCartButton", () => {
     const drawer = await screen.findByRole("dialog", { name: "Your cart" });
 
     // assert
-    expect(
-      within(drawer).getByRole("img", {
-        name: `Cover of ${createProduct().title}.`,
-      }),
-    ).toBeInTheDocument();
+    expect(within(drawer).queryByRole("img")).not.toBeInTheDocument();
+    expect(within(drawer).getAllByText(createProduct().title)).toHaveLength(1);
   });
 
   it("leaves the bar again once the last product is removed", async () => {
