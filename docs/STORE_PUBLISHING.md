@@ -146,6 +146,9 @@ Until paid products can be bought, the Store refuses a free-resource request
 that includes a product that is paid at that moment; nothing is recorded or
 sent. Publish paid products on TEST only once checkout exists.
 
+Paid products publish and reprice normally, but they stay out of the public
+store while it is free-only (see Business Rule 21 in `PRD.md`).
+
 ## Idempotency
 
 Replaying a key with the same payload returns the original publication with

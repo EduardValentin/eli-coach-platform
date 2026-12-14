@@ -90,7 +90,10 @@ flags accept overrides; anything else answers 400.
 ```text
 http://localhost:3000/?ff.WAITLIST_MODE=false
 http://localhost:3000/?ff.WAITLIST_MODE=default
+http://localhost:3000/store?ff.STORE_PAID_PRODUCTS=true
 ```
+
+`STORE_PAID_PRODUCTS` is the operator-controlled paid-products flag. It is seeded off, so the digital store stays free-only until it is turned on and payments are configured.
 
 `FEATURE_FLAG_OVERRIDES` selects the behaviour: `browser` (the default when
 `ENVIRONMENT` is `local` or `test`) or `none` (the default everywhere else).
