@@ -63,6 +63,8 @@ const TIME_LABEL = /^\d{1,2}:\d{2}\s?(AM|PM)$/i;
 // Nine fields, four Radix selects and a calendar per flow: a loaded runner
 // needs more than vitest's 5s default for the booking flows.
 const BOOKING_FLOW = { timeout: 15000 };
+const EMAIL_HINT =
+  "Signed up for a promo? Use the same email so it applies to you.";
 
 const server = setupServer();
 
@@ -208,6 +210,37 @@ describe("booking an assessment call: the details", BOOKING_FLOW, () => {
     ).toBeInTheDocument();
   });
 
+  it("asks a visitor who signed up for a promo to use the same email", async () => {
+    // arrange
+    const user = renderBookingPage();
+
+    // act
+    await reachDetails(user);
+
+    // assert
+    expect(emailField()).toHaveAccessibleDescription(EMAIL_HINT);
+  });
+
+  it("places the email hint before the email error", async () => {
+    // arrange
+    const user = renderBookingPage();
+    await reachDetails(user);
+
+    // act
+    await user.type(emailField(), "not-an-address");
+    await user.click(screen.getByRole("button", { name: "Schedule Call" }));
+
+    // assert
+    const hint = await screen.findByText(EMAIL_HINT);
+    const error = screen.getAllByText("Enter a valid email address.")[0];
+    expect(
+      hint.compareDocumentPosition(error) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(emailField()).toHaveAccessibleDescription(
+      `${EMAIL_HINT} Enter a valid email address.`,
+    );
+  });
+
   it("explains every rejected detail under its field and keeps the chosen call", async () => {
     // arrange
     const user = renderBookingPage();
@@ -234,7 +267,7 @@ describe("booking an assessment call: the details", BOOKING_FLOW, () => {
       "Enter your last name, up to 60 characters.",
     );
     expect(emailField()).toHaveAccessibleDescription(
-      "Enter a valid email address.",
+      `${EMAIL_HINT} Enter a valid email address.`,
     );
     expect(dateOfBirthButton()).toHaveAccessibleDescription(
       "Choose your date of birth.",
@@ -353,7 +386,7 @@ describe("booking an assessment call: the details", BOOKING_FLOW, () => {
       await screen.findByText("Enter a valid email address."),
     ).toBeInTheDocument();
     expect(emailField()).toHaveAccessibleDescription(
-      "Enter a valid email address.",
+      `${EMAIL_HINT} Enter a valid email address.`,
     );
     expect(screen.getByRole("alert")).toHaveTextContent(
       "Enter a valid email address.",
@@ -578,7 +611,7 @@ describe("booking an assessment call: the outcome", BOOKING_FLOW, () => {
       expect(emailField()).toHaveFocus();
     });
     expect(emailField()).toHaveAccessibleDescription(
-      EMAIL_SUBADDRESS_REFUSED_MESSAGE,
+      `${EMAIL_HINT} ${EMAIL_SUBADDRESS_REFUSED_MESSAGE}`,
     );
     expect(emailField()).toHaveAttribute("aria-invalid", "true");
     expect(screen.getByRole("alert")).toHaveTextContent(

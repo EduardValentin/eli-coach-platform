@@ -5,6 +5,7 @@ import {
   Alert,
   Button,
   FieldError,
+  FieldHint,
   IconButton,
   Input,
   Label,
@@ -21,6 +22,8 @@ import {
   type SubmitHandler,
 } from "react-hook-form";
 import { z } from "zod";
+
+import { describedByOf } from "~/shared/design-system/lib";
 
 import { COUNTRIES, findCountry } from "~/shared/contact/countries";
 import {
@@ -282,12 +285,16 @@ export function BookingDetailsForm(props: BookingDetailsFormProps) {
         <BookingField
           error={errors.email?.message}
           htmlFor={fieldId("email")}
+          hint="Signed up for a promo? Use the same email so it applies to you."
           icon={Mail}
           label="Email Address"
           required
         >
           <Input
-            aria-describedby={describedBy(fieldId("email"), errors.email)}
+            aria-describedby={describedByOf(
+              `${fieldId("email")}-hint`,
+              errors.email ? `${fieldId("email")}-error` : undefined,
+            )}
             aria-invalid={errors.email ? true : undefined}
             autoComplete="email"
             className="pl-9"
@@ -437,12 +444,13 @@ function describedBy(
 function BookingField(props: {
   children: ReactNode;
   error: string | undefined;
+  hint?: string;
   htmlFor: string;
   icon?: LucideIcon;
   label: string;
   required?: boolean;
 }) {
-  const { children, error, htmlFor, icon: Icon, label, required } = props;
+  const { children, error, hint, htmlFor, icon: Icon, label, required } = props;
 
   return (
     <div className="space-y-2">
@@ -464,6 +472,11 @@ function BookingField(props: {
       ) : (
         children
       )}
+      {hint ? (
+        <FieldHint data-parity="email-hint" id={`${htmlFor}-hint`}>
+          {hint}
+        </FieldHint>
+      ) : null}
       <FieldError id={`${htmlFor}-error`} message={error} />
     </div>
   );

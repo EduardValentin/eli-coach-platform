@@ -34,6 +34,7 @@ const copy: Record<
       "Hi there,",
       "Thanks for jumping on the waitlist. I keep this round small on purpose — only a handful of people, so I can actually be there for each of you.",
       "Here's what happens next: when spots open, you'll hear from me with the link, reduced pricing on every plan, reserved only for early signups, and everything you need to decide if we're a fit. No pressure either way.",
+      "When you book your free assessment call, use this email address so your reduced price applies.",
       "If you've got questions in the meantime, hit reply. I read every message.",
       "— Eli",
     ],
