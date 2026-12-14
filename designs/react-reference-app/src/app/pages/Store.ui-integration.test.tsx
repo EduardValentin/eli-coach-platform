@@ -7,7 +7,7 @@ import { AppProvider } from '../context/AppContext';
 import { AssessmentCallProvider } from '../context/AssessmentCallContext';
 import { ClientJourneyProvider } from '../context/ClientJourneyContext';
 import { CartDrawer } from '../components/CartDrawer';
-import { StoreProvider, listedValuesInDisplayOrder, offeredStoreProducts, PRODUCT_CATEGORIES, PRODUCT_GOALS } from '../context/StoreContext';
+import { StoreProvider } from '../context/StoreContext';
 
 function renderStore(url = '/store') {
   window.history.replaceState({}, '', url);
@@ -182,9 +182,6 @@ describe('Store filter chips', () => {
 
   it('offers only the types and goals of the free products when paid products are off', () => {
     // arrange
-    const freeProducts = offeredStoreProducts({ isStorePaidProductsOffered: false });
-    const freeTypes = listedValuesInDisplayOrder(freeProducts.flatMap((product) => product.categories), PRODUCT_CATEGORIES);
-    const freeGoals = listedValuesInDisplayOrder(freeProducts.flatMap((product) => product.goals), PRODUCT_GOALS);
     renderStore('/store?paidproducts=0');
 
     // act
@@ -192,30 +189,8 @@ describe('Store filter chips', () => {
     const goals = chipNames('Filter by Goal');
 
     // assert
-    expect(types).toEqual(['All', ...freeTypes]);
-    expect(goals).toEqual(['All', ...freeGoals]);
-  });
-
-  it('keeps only the listed values, in the constants order', () => {
-    // arrange
-    const listed = ['Wellness', 'Muscle Building'] as const;
-
-    // act
-    const values = listedValuesInDisplayOrder(listed, PRODUCT_GOALS);
-
-    // assert
-    expect(values).toEqual(['Muscle Building', 'Wellness']);
-  });
-
-  it('offers no chips for a dimension with a single listed value', () => {
-    // arrange
-    const listed = ['Fat Loss', 'Fat Loss'] as const;
-
-    // act
-    const values = listedValuesInDisplayOrder(listed, PRODUCT_GOALS);
-
-    // assert
-    expect(values).toEqual([]);
+    expect(types).toEqual(['All', 'Workouts', 'Nutrition Plans', 'E-Books']);
+    expect(goals).toEqual(['All', 'Muscle Building', 'Fat Loss', 'Wellness', 'Hormonal Balance']);
   });
 
   it('keeps every type and goal when paid products are on', () => {
@@ -227,7 +202,7 @@ describe('Store filter chips', () => {
     const goals = chipNames('Filter by Goal');
 
     // assert
-    expect(types).toEqual(['All', ...PRODUCT_CATEGORIES]);
-    expect(goals).toEqual(['All', ...PRODUCT_GOALS]);
+    expect(types).toEqual(['All', 'Workouts', 'Nutrition Plans', 'E-Books']);
+    expect(goals).toEqual(['All', 'Muscle Building', 'Fat Loss', 'Wellness', 'Hormonal Balance']);
   });
 });
