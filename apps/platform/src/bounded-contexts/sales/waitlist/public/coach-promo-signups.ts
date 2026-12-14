@@ -6,7 +6,7 @@ export const promoSignupStatusSchema = z.enum([
   "not-confirmed",
 ]);
 
-export const promoSignupRowSchema = z.object({
+const promoSignupRowSchema = z.object({
   id: z.number().int(),
   email: z.string(),
   promo: z.object({ id: z.string(), name: z.string() }),

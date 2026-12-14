@@ -22,7 +22,6 @@ export {
 export {
   ListPromoSignupsUseCase,
   type PromoSignup,
-  type PromoSignupListing,
 } from "./list-promo-signups-use-case";
 export {
   type PromoSignupRecord,
@@ -30,7 +29,6 @@ export {
 } from "./promo-signups-port";
 export { ResolveConfirmationLinkUseCase } from "./resolve-confirmation-link-use-case";
 export {
-  type PromoSignupStatus,
   WAITLIST_REDUCED_PRICING_CAP,
   Waitlist,
   type WaitlistConsentVersions,

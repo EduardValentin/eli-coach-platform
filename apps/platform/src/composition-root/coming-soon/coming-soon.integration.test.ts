@@ -24,6 +24,7 @@ const BLOCKED_PAGES = [
   "/invitation",
   "/sign-in-failed",
   "/coach",
+  "/coach/promos",
   "/client",
   "/a-url-no-route-names",
 ];

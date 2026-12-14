@@ -59,6 +59,7 @@ function renderCoachLayout(
           Component: () => <h1>Assessment calls</h1>,
           path: "assessment-calls",
         },
+        { Component: () => <h1>Promo sign-ups</h1>, path: "promos" },
       ],
       Component: CoachLayoutRoute,
       loader: () => ({ ...counts, bell }),
@@ -133,6 +134,7 @@ describe("CoachLayoutRoute", () => {
       ["Clients", "/coach/clients"],
       ["Check-ins", "/coach/checkins"],
       ["Assessment calls", "/coach/assessment-calls"],
+      ["Promos", "/coach/promos"],
       ["Settings", "/coach/settings"],
     ]);
   });
@@ -279,6 +281,21 @@ describe("CoachLayoutRoute", () => {
 
     expect(
       within(navigation).getByRole("link", { name: "Assessment calls" }),
+    ).toHaveAttribute("aria-current", "page");
+    expect(
+      within(navigation).getByRole("link", { name: "Dashboard" }),
+    ).not.toHaveAttribute("aria-current");
+  });
+
+  it("marks the promos entry as the page being read", async () => {
+    // arrange, act
+    renderCoachLayout("/coach/promos");
+
+    // assert
+    const navigation = await findNavigation();
+
+    expect(
+      within(navigation).getByRole("link", { name: "Promos" }),
     ).toHaveAttribute("aria-current", "page");
     expect(
       within(navigation).getByRole("link", { name: "Dashboard" }),

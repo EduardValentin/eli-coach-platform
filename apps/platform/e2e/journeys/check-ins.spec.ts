@@ -45,6 +45,7 @@ const COACH_NAVIGATION_LINKS = [
   "Clients",
   "Check-ins",
   "Assessment calls",
+  "Promos",
   "Settings",
 ];
 const HOUR_MS = 60 * 60 * 1000;

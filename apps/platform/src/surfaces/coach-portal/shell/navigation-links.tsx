@@ -4,6 +4,7 @@ import {
   CalendarDays,
   LayoutDashboard,
   Settings,
+  TicketPercent,
   Users,
   Utensils,
   Video,
@@ -18,6 +19,7 @@ import { COACH_CHECK_INS_PATH } from "~/bounded-contexts/clients/check-ins/publi
 import { COACH_CLIENTS_PATH } from "~/bounded-contexts/clients/clients/public/paths";
 import { COACH_TRAINING_PATH } from "~/bounded-contexts/programs/exercise-library/public/paths";
 import { COACH_NUTRITION_PATH } from "~/bounded-contexts/programs/nutrition-library/public/paths";
+import { COACH_PROMO_SIGNUPS_PATH } from "~/bounded-contexts/sales/waitlist/public/paths";
 
 export type CoachNavigationCounts = {
   checkInsAwaiting: number;
@@ -42,6 +44,7 @@ export function coachSurfaceLinksOf(
       label: "Assessment calls",
       icon: Video,
     },
+    { href: COACH_PROMO_SIGNUPS_PATH, label: "Promos", icon: TicketPercent },
     { href: COACH_SETTINGS_PATH, label: "Settings", icon: Settings },
   ];
 }
