@@ -8,7 +8,6 @@ import {
   it,
 } from "vitest";
 
-import { SIGN_IN_PATH } from "~/bounded-contexts/access/public/paths";
 import { ApiIntegrationTestSuite } from "~integration-test-config/api-integration-test-suite";
 import {
   CLIENT_SESSION,
@@ -51,9 +50,7 @@ describe("sign-in entry point", () => {
 
     it("sends an anonymous visitor to Clerk, returning to /sign-in", async () => {
       // arrange, act
-      const response = await suite.request(
-        new Request(suite.url(SIGN_IN_PATH)),
-      );
+      const response = await suite.request(new Request(suite.url("/sign-in")));
 
       // assert
       expect(response.status).toBe(302);
@@ -65,7 +62,7 @@ describe("sign-in entry point", () => {
     it("ignores a return address in the query", async () => {
       // arrange, act
       const response = await suite.request(
-        new Request(suite.url(`${SIGN_IN_PATH}${EVIL_QUERY}`)),
+        new Request(suite.url(`/sign-in${EVIL_QUERY}`)),
       );
 
       // assert
@@ -79,7 +76,7 @@ describe("sign-in entry point", () => {
       // arrange, act
       const response = await rig.requestAs(
         COACH_SESSION,
-        `${SIGN_IN_PATH}${EVIL_QUERY}`,
+        `/sign-in${EVIL_QUERY}`,
       );
 
       // assert
@@ -89,7 +86,7 @@ describe("sign-in entry point", () => {
 
     it("sends a client to her portal", async () => {
       // arrange, act
-      const response = await rig.requestAs(CLIENT_SESSION, SIGN_IN_PATH);
+      const response = await rig.requestAs(CLIENT_SESSION, "/sign-in");
 
       // assert
       expect(response.status).toBe(302);
