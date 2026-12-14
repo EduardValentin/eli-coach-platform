@@ -39,6 +39,35 @@ describe("Waitlist confirmed outcome", () => {
   });
 });
 
+describe("Waitlist sign-up status", () => {
+  const confirmedAt = new Date("2026-12-09T10:00:00.000Z");
+
+  it("labels an unconfirmed entry not-confirmed even when its pricing reads reduced", () => {
+    // arrange
+    const entry = { confirmedAt: null, pricing: "reduced" } as const;
+
+    // act
+    const status = Waitlist.signupStatusOf(entry);
+
+    // assert
+    expect(status).toBe("not-confirmed");
+  });
+
+  it.each([
+    ["reduced", "reduced-price"],
+    ["regular", "regular-price"],
+  ] as const)("labels a confirmed %s entry %s", (pricing, expected) => {
+    // arrange
+    const entry = { confirmedAt, pricing };
+
+    // act
+    const status = Waitlist.signupStatusOf(entry);
+
+    // assert
+    expect(status).toBe(expected);
+  });
+});
+
 describe("Waitlist reduced pricing places", () => {
   it.each([
     [0, 10],

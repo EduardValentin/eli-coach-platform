@@ -56,6 +56,7 @@ function createWaitlistIncidents() {
     confirmationDeliveryFailed: vi.fn(),
     earlierLinksReplacementFailed: vi.fn(),
     outcomeDeliveryFailed: vi.fn(),
+    promoSignupsReadFailed: vi.fn(),
     waitlistModeReadFailed: vi.fn(),
   };
 }

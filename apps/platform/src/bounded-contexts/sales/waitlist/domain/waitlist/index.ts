@@ -19,8 +19,18 @@ export {
   JoinWaitlistUseCase,
   type JoinWaitlistResult,
 } from "./join-waitlist-use-case";
+export {
+  ListPromoSignupsUseCase,
+  type PromoSignup,
+  type PromoSignupListing,
+} from "./list-promo-signups-use-case";
+export {
+  type PromoSignupRecord,
+  type PromoSignupsPort,
+} from "./promo-signups-port";
 export { ResolveConfirmationLinkUseCase } from "./resolve-confirmation-link-use-case";
 export {
+  type PromoSignupStatus,
   WAITLIST_REDUCED_PRICING_CAP,
   Waitlist,
   type WaitlistConsentVersions,

@@ -1,5 +1,7 @@
 import {
   WAITLIST_REDUCED_PRICING_CAP,
+  type PromoSignupRecord,
+  type PromoSignupsPort,
   type WaitlistEntriesPort,
   type WaitlistEntryConfirmation,
   type WaitlistRegistration,
@@ -7,7 +9,7 @@ import {
 } from "~/bounded-contexts/sales/waitlist/domain/waitlist";
 import type { DatabaseClient } from "~/shared/database";
 import { executorOf, inSavepoint } from "~/shared/database/index.server";
-import { and, count, eq, inArray, sql } from "drizzle-orm";
+import { and, count, desc, eq, inArray, sql } from "drizzle-orm";
 import { waitlistEntriesTable } from "./schema.server";
 import {
   rejectsDuplicateSignup,
@@ -39,7 +41,9 @@ type FreeReducedSlotRow = {
   reducedSlot: number;
 };
 
-export class PostgresWaitlistRepository implements WaitlistEntriesPort {
+export class PostgresWaitlistRepository
+  implements WaitlistEntriesPort, PromoSignupsPort
+{
   constructor(private readonly database: DatabaseClient) {}
 
   private get executor() {
@@ -101,6 +105,28 @@ export class PostgresWaitlistRepository implements WaitlistEntriesPort {
       );
 
     return result?.entryCount ?? 0;
+  }
+
+  async listPromoSignups(): Promise<PromoSignupRecord[]> {
+    const rows = await this.executor
+      .select({
+        id: waitlistEntriesTable.id,
+        email: waitlistEntriesTable.email,
+        campaignSlug: waitlistEntriesTable.campaignSlug,
+        createdAt: waitlistEntriesTable.createdAt,
+        confirmedAt: waitlistEntriesTable.confirmedAt,
+        pricing: waitlistEntriesTable.pricingEligibility,
+      })
+      .from(waitlistEntriesTable)
+      .orderBy(
+        desc(waitlistEntriesTable.createdAt),
+        desc(waitlistEntriesTable.id),
+      );
+
+    return rows.map((row) => ({
+      ...row,
+      pricing: this.pricingOf(row.pricing),
+    }));
   }
 
   async register(options: RegisterOptions): Promise<WaitlistRegistration> {
