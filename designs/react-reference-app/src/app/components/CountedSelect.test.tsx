@@ -7,11 +7,12 @@ type Status = "active" | "archived";
 
 const LABELS: Record<Status, string> = { active: "Active", archived: "Archived" };
 
-function renderSelect() {
+function renderSelect(width?: "fixed") {
   const onChoose = vi.fn();
   render(
     <CountedSelect<Status>
       label="Status"
+      width={width}
       value="active"
       options={["active", "archived"]}
       labels={LABELS}
@@ -54,5 +55,25 @@ describe("CountedSelect", () => {
 
     // assert
     expect(onChoose).toHaveBeenCalledWith("archived");
+  });
+
+  it("keeps its trigger at the fixed filter width when asked", () => {
+    // arrange
+    // act
+    renderSelect("fixed");
+
+    // assert
+    expect(screen.getByRole("combobox", { name: "Status" })).toHaveClass("w-full", "sm:w-56");
+  });
+
+  it("leaves the trigger width alone by default", () => {
+    // arrange
+    // act
+    renderSelect();
+
+    // assert
+    const trigger = screen.getByRole("combobox", { name: "Status" });
+    expect(trigger).toHaveClass("w-full");
+    expect(trigger).not.toHaveClass("sm:w-56");
   });
 });

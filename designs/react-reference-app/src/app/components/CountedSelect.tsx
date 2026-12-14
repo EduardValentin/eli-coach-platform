@@ -1,4 +1,5 @@
 import { Badge } from "./ui/badge";
+import { cn } from "./ui/utils";
 import {
   Select,
   SelectContent,
@@ -16,6 +17,7 @@ export function CountedSelect<Value extends string>({
   onChoose,
   parity,
   countParity,
+  width,
 }: {
   label: string;
   value: Value;
@@ -25,10 +27,15 @@ export function CountedSelect<Value extends string>({
   onChoose: (value: Value) => void;
   parity?: string;
   countParity?: (option: Value) => string;
+  width?: "fixed";
 }) {
   return (
     <Select value={value} onValueChange={(chosen) => onChoose(chosen as Value)}>
-      <SelectTrigger aria-label={label} className="w-full" data-parity={parity}>
+      <SelectTrigger
+        aria-label={label}
+        className={cn("w-full", { "sm:w-56": width === "fixed" })}
+        data-parity={parity}
+      >
         <SelectValue>{labels[value]}</SelectValue>
       </SelectTrigger>
       <SelectContent>

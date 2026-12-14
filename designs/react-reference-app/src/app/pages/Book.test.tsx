@@ -295,6 +295,10 @@ describe('Book', BOOKING_FLOW, () => {
     expect(email).toHaveAccessibleDescription(
       'Signed up for a promo? Use the same email so it applies to you.',
     );
+    const hint = document.getElementById('email-hint');
+    expect(hint?.tagName).toBe('P');
+    expect(hint).toHaveClass('text-sm', 'text-text-muted');
+    expect(hint).toHaveAttribute('data-parity', 'email-hint');
   });
 
   it('moves focus to the times heading when the visitor goes back to them', async () => {
