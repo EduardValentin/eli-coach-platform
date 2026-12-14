@@ -361,6 +361,7 @@ function CartProduct(props: {
       <img
         alt=""
         className="h-24 w-20 rounded-field object-cover shadow-card"
+        data-parity="cart-item-cover"
         src={product.cover.url}
       />
       <div className="flex min-w-0 flex-1 flex-col">
