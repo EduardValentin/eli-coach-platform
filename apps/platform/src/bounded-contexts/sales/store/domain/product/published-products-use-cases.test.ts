@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { FindPublishedCoverUseCase } from "./find-published-cover-use-case";
 import { FindPublishedProductUseCase } from "./find-published-product-use-case";
 import { ListPublishedProductsUseCase } from "./list-published-products-use-case";
+import { OfferedCatalog } from "./offered-catalog";
 import { PublishedProduct } from "./product";
 import { ProductPricing } from "./product-pricing";
 import type { StoreCatalogPort } from "./store-catalog-port";
@@ -53,18 +54,70 @@ function createCatalog(
   };
 }
 
+const paidProduct = PublishedProduct.reconstitute({
+  ...product,
+  id: 8,
+  slug: "fat-loss-30",
+  pricing: ProductPricing.reconstitute({
+    kind: "paid",
+    eurCents: 3900,
+    usdCents: 4500,
+  }),
+});
+
+function offeringCatalog(storeCatalogPort: StoreCatalogPort) {
+  return new OfferedCatalog({
+    storeCatalogPort,
+    paidProductsOfferPort: { areOffered: vi.fn().mockResolvedValue(true) },
+  });
+}
+
+function decliningCatalog(storeCatalogPort: StoreCatalogPort) {
+  return new OfferedCatalog({
+    storeCatalogPort,
+    paidProductsOfferPort: { areOffered: vi.fn().mockResolvedValue(false) },
+  });
+}
+
 describe("ListPublishedProductsUseCase", () => {
   it("returns the database-authoritative published catalog", async () => {
     // arrange
     const listPublishedProductsUseCase = new ListPublishedProductsUseCase({
-      storeCatalogPort: createCatalog(),
+      offeredCatalog: offeringCatalog(createCatalog()),
     });
 
     // act
     const result = await listPublishedProductsUseCase.execute();
 
     // assert
-    expect(result).toEqual({ status: "available", products: [product] });
+    expect(result).toEqual({
+      status: "available",
+      products: [product],
+      paidProductsOffered: true,
+    });
+  });
+
+  it("says paid products are not offered and lists only the free ones", async () => {
+    // arrange
+    const listPublishedProductsUseCase = new ListPublishedProductsUseCase({
+      offeredCatalog: decliningCatalog(
+        createCatalog({
+          getPublishedCatalog: vi
+            .fn()
+            .mockResolvedValue([product, paidProduct]),
+        }),
+      ),
+    });
+
+    // act
+    const result = await listPublishedProductsUseCase.execute();
+
+    // assert
+    expect(result).toEqual({
+      status: "available",
+      products: [product],
+      paidProductsOffered: false,
+    });
   });
 
   it("keeps an infrastructure failure distinct from an empty catalog", async () => {
@@ -75,7 +128,7 @@ describe("ListPublishedProductsUseCase", () => {
         .mockRejectedValue(new Error("database unavailable")),
     });
     const listPublishedProductsUseCase = new ListPublishedProductsUseCase({
-      storeCatalogPort,
+      offeredCatalog: offeringCatalog(storeCatalogPort),
     });
 
     // act
@@ -90,7 +143,7 @@ describe("FindPublishedProductUseCase", () => {
   it("returns the published product for a known slug", async () => {
     // arrange
     const findPublishedProductUseCase = new FindPublishedProductUseCase({
-      storeCatalogPort: createCatalog(),
+      offeredCatalog: offeringCatalog(createCatalog()),
     });
 
     // act
@@ -106,11 +159,28 @@ describe("FindPublishedProductUseCase", () => {
       getPublishedProductBySlug: vi.fn().mockResolvedValue(null),
     });
     const findPublishedProductUseCase = new FindPublishedProductUseCase({
-      storeCatalogPort,
+      offeredCatalog: offeringCatalog(storeCatalogPort),
     });
 
     // act
     const result = await findPublishedProductUseCase.execute("unpublished");
+
+    // assert
+    expect(result).toEqual({ status: "not_found" });
+  });
+
+  it("answers not found for a paid product while paid products are not offered", async () => {
+    // arrange
+    const findPublishedProductUseCase = new FindPublishedProductUseCase({
+      offeredCatalog: decliningCatalog(
+        createCatalog({
+          getPublishedProductBySlug: vi.fn().mockResolvedValue(paidProduct),
+        }),
+      ),
+    });
+
+    // act
+    const result = await findPublishedProductUseCase.execute("fat-loss-30");
 
     // assert
     expect(result).toEqual({ status: "not_found" });
@@ -124,7 +194,7 @@ describe("FindPublishedProductUseCase", () => {
         .mockRejectedValue(new Error("database unavailable")),
     });
     const findPublishedProductUseCase = new FindPublishedProductUseCase({
-      storeCatalogPort,
+      offeredCatalog: offeringCatalog(storeCatalogPort),
     });
 
     // act

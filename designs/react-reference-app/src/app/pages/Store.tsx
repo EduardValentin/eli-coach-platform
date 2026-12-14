@@ -1,7 +1,7 @@
 import { useEffect, useState, useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { Navbar } from '../components/Navbar';
-import { useStore, isPaid, STORE_PRODUCTS, PRODUCT_CATEGORIES, PRODUCT_GOALS, ProductCategory, ProductGoal, type Currency } from '../context/StoreContext';
+import { useStore, isPaid, offeredStoreProducts, filterChoicesOf, PRODUCT_CATEGORIES, PRODUCT_GOALS, ProductCategory, ProductGoal, type Currency } from '../context/StoreContext';
 import { useAppState } from '../context/AppContext';
 import { Filter, Euro, DollarSign, Plus, ShoppingBag } from 'lucide-react';
 import { motion } from 'motion/react';
@@ -20,6 +20,46 @@ const CHIP_BASE_CLASS =
 const TYPE_CHIP_CLASS = `${CHIP_BASE_CLASS} border-control-border-soft hover:bg-card data-[state=off]:hover:border-brand data-[state=off]:hover:text-brand data-[state=on]:border-brand data-[state=on]:bg-brand data-[state=on]:text-brand-foreground data-[state=on]:hover:bg-brand data-[state=on]:hover:text-brand-foreground`;
 
 const GOAL_CHIP_CLASS = `${CHIP_BASE_CLASS} border-control-border-soft hover:bg-card data-[state=off]:hover:border-brand-secondary data-[state=off]:hover:text-brand-secondary data-[state=on]:border-brand-secondary data-[state=on]:bg-brand-secondary data-[state=on]:text-brand-secondary-foreground data-[state=on]:hover:bg-brand-secondary data-[state=on]:hover:text-brand-secondary-foreground`;
+
+interface StoreFilterRowProps<Choice extends string> {
+  label: string;
+  choices: readonly Choice[];
+  selected: Choice | 'All';
+  onSelect: (selected: Choice | 'All') => void;
+  chipClassName: string;
+}
+
+function StoreFilterRow<Choice extends string>({ label, choices, selected, onSelect, chipClassName }: StoreFilterRowProps<Choice>) {
+  const allMarker = `filter-${label.toLowerCase()}-all`;
+
+  return (
+    <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
+      <span className="w-12 shrink-0 text-xs font-semibold text-copy-muted uppercase tracking-wider">
+        {label}
+      </span>
+      <ToggleGroup
+        type="single"
+        value={selected}
+        onValueChange={(value) => {
+          onSelect((value || 'All') as Choice | 'All');
+        }}
+        aria-label={`Filter by ${label}`}
+        className="flex-wrap gap-2"
+      >
+        {(['All', ...choices] as (Choice | 'All')[]).map(choice => (
+          <ToggleGroupItem
+            key={choice}
+            value={choice}
+            className={chipClassName}
+            data-parity={choice === 'All' ? allMarker : undefined}
+          >
+            {choice}
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
+    </div>
+  );
+}
 
 function useCancelledPaymentReturn() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -47,11 +87,11 @@ export function Store() {
   const [selectedCategory, setSelectedCategory] = useState<ProductCategory | 'All'>('All');
   const [selectedGoal, setSelectedGoal] = useState<ProductGoal | 'All'>('All');
 
-  const categories: (ProductCategory | 'All')[] = ['All', ...PRODUCT_CATEGORIES];
-  const goals: (ProductGoal | 'All')[] = ['All', ...PRODUCT_GOALS];
-
-  const catalogProducts = appState.isStoreCatalogEmpty ? [] : STORE_PRODUCTS;
+  const catalogProducts = appState.isStoreCatalogEmpty ? [] : offeredStoreProducts(appState);
+  const categories = filterChoicesOf(catalogProducts.flatMap(product => product.categories), PRODUCT_CATEGORIES);
+  const goals = filterChoicesOf(catalogProducts.flatMap(product => product.goals), PRODUCT_GOALS);
   const isCatalogEmpty = catalogProducts.length === 0;
+  const { isStorePaidProductsOffered } = appState;
 
   const filteredProducts = useMemo(() => {
     return catalogProducts.filter(product => {
@@ -74,14 +114,16 @@ export function Store() {
         <header className="flex flex-col md:flex-row justify-between items-start md:items-end mb-12 gap-6">
           <div className="max-w-2xl">
             <h1 className="font-serif text-4xl md:text-5xl lg:text-6xl text-foreground mb-4 tracking-tight">
-              Find the right plan
+              {isStorePaidProductsOffered ? 'Find the right plan' : 'Free resources'}
             </h1>
             <p className="text-lg text-copy-muted">
-              Workout and nutrition plans, plus free guides to get you started.
+              {isStorePaidProductsOffered
+                ? 'Workout and nutrition plans, plus free guides to get you started.'
+                : 'Free workout and nutrition guides to get you started.'}
             </p>
           </div>
 
-          {!isCatalogEmpty && (
+          {isStorePaidProductsOffered && !isCatalogEmpty && (
             <ChoiceGroup
               aria-label="Currency"
               look="pill"
@@ -109,64 +151,34 @@ export function Store() {
         ) : (
           <>
             {/* Filters */}
-            <div className="mb-16">
-              <div className="flex items-center gap-2 mb-4 text-sm font-semibold text-copy-muted uppercase tracking-wider">
-                <Filter size={16} aria-hidden="true" /> Filters
-              </div>
-              <div className="flex flex-col gap-3">
-                <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
-                  <span className="w-12 shrink-0 text-xs font-semibold text-copy-muted uppercase tracking-wider">
-                    Type
-                  </span>
-                  <ToggleGroup
-                    type="single"
-                    value={selectedCategory}
-                    onValueChange={(value) => {
-                      setSelectedCategory((value || 'All') as ProductCategory | 'All');
-                    }}
-                    aria-label="Filter by Type"
-                    className="flex-wrap gap-2"
-                  >
-                    {categories.map(cat => (
-                      <ToggleGroupItem
-                        key={cat}
-                        value={cat}
-                        className={TYPE_CHIP_CLASS}
-                        data-parity={cat === 'All' ? 'filter-type-all' : undefined}
-                      >
-                        {cat}
-                      </ToggleGroupItem>
-                    ))}
-                  </ToggleGroup>
+            {(categories.length > 0 || goals.length > 0) && (
+              <div className="mb-16">
+                <div className="flex items-center gap-2 mb-4 text-sm font-semibold text-copy-muted uppercase tracking-wider">
+                  <Filter size={16} aria-hidden="true" /> Filters
                 </div>
+                <div className="flex flex-col gap-3">
+                {categories.length > 0 && (
+                  <StoreFilterRow
+                    label="Type"
+                    choices={categories}
+                    selected={selectedCategory}
+                    onSelect={setSelectedCategory}
+                    chipClassName={TYPE_CHIP_CLASS}
+                  />
+                )}
 
-                <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
-                  <span className="w-12 shrink-0 text-xs font-semibold text-copy-muted uppercase tracking-wider">
-                    Goal
-                  </span>
-                  <ToggleGroup
-                    type="single"
-                    value={selectedGoal}
-                    onValueChange={(value) => {
-                      setSelectedGoal((value || 'All') as ProductGoal | 'All');
-                    }}
-                    aria-label="Filter by Goal"
-                    className="flex-wrap gap-2"
-                  >
-                    {goals.map(goal => (
-                      <ToggleGroupItem
-                        key={goal}
-                        value={goal}
-                        className={GOAL_CHIP_CLASS}
-                        data-parity={goal === 'All' ? 'filter-goal-all' : undefined}
-                      >
-                        {goal}
-                      </ToggleGroupItem>
-                    ))}
-                  </ToggleGroup>
+                {goals.length > 0 && (
+                  <StoreFilterRow
+                    label="Goal"
+                    choices={goals}
+                    selected={selectedGoal}
+                    onSelect={setSelectedGoal}
+                    chipClassName={GOAL_CHIP_CLASS}
+                  />
+                )}
                 </div>
               </div>
-            </div>
+            )}
 
             {/* Premium Plans Section */}
             {paidProducts.length > 0 && (
@@ -229,9 +241,11 @@ export function Store() {
             {/* Free Resources Section */}
             {freeProducts.length > 0 && (
               <section>
-                <h2 className="font-serif text-3xl text-foreground mb-8 pb-4 px-3 border-b border-control-border-soft">
-                  Free resources
-                </h2>
+                {isStorePaidProductsOffered && (
+                  <h2 className="font-serif text-3xl text-foreground mb-8 pb-4 px-3 border-b border-control-border-soft">
+                    Free resources
+                  </h2>
+                )}
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
                   {freeProducts.map(product => (
                     <motion.article

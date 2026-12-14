@@ -11,6 +11,7 @@ const openRoutes = [
   "api/waitlist/confirmation",
   "api/store/catalog",
   "api/store/acquisitions",
+  "api/store/checkouts",
   "api/store/downloads",
   "api/store/downloads/contents",
   "api/store/covers/:assetKey",

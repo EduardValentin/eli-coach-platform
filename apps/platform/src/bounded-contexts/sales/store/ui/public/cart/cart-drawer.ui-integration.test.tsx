@@ -70,6 +70,7 @@ describe("StoreCartButton", () => {
       http.get(storeCatalogApiUrl(), () =>
         HttpResponse.json({
           products: [createProduct()],
+          paidProductsOffered: true,
           success: true,
         }),
       ),
@@ -89,6 +90,29 @@ describe("StoreCartButton", () => {
     ).toBeInTheDocument();
   });
 
+  it("keeps each cover out of the accessibility tree because the title is announced beside it", async () => {
+    // arrange
+    const user = userEvent.setup();
+    server.use(
+      http.get(storeCatalogApiUrl(), () =>
+        HttpResponse.json({
+          products: [createProduct()],
+          paidProductsOffered: true,
+          success: true,
+        }),
+      ),
+    );
+    renderCart();
+
+    // act
+    await user.click(screen.getByRole("button", { name: "Add test resource" }));
+    const drawer = await screen.findByRole("dialog", { name: "Your cart" });
+
+    // assert
+    expect(within(drawer).queryByRole("img")).not.toBeInTheDocument();
+    expect(within(drawer).getAllByText(createProduct().title)).toHaveLength(1);
+  });
+
   it("leaves the bar again once the last product is removed", async () => {
     // arrange
     const user = userEvent.setup();
@@ -97,6 +121,7 @@ describe("StoreCartButton", () => {
       http.get(storeCatalogApiUrl(), () =>
         HttpResponse.json({
           products: [createProduct()],
+          paidProductsOffered: true,
           success: true,
         }),
       ),
@@ -167,6 +192,7 @@ describe("StoreCartDrawer", () => {
       http.get(storeCatalogApiUrl(), () =>
         HttpResponse.json({
           products: [createProduct()],
+          paidProductsOffered: true,
           success: true,
         }),
       ),
@@ -194,6 +220,7 @@ describe("StoreCartDrawer", () => {
       http.get(storeCatalogApiUrl(), () =>
         HttpResponse.json({
           products: [createProduct()],
+          paidProductsOffered: true,
           success: true,
         }),
       ),
@@ -225,6 +252,7 @@ describe("StoreCartDrawer", () => {
       http.get(storeCatalogApiUrl(), () =>
         HttpResponse.json({
           products: [createProduct()],
+          paidProductsOffered: true,
           success: true,
         }),
       ),
@@ -259,6 +287,7 @@ describe("StoreCartDrawer", () => {
       http.get(storeCatalogApiUrl(), () =>
         HttpResponse.json({
           products: [createProduct()],
+          paidProductsOffered: true,
           success: true,
         }),
       ),
@@ -295,6 +324,7 @@ describe("StoreCartDrawer", () => {
       http.get(storeCatalogApiUrl(), () =>
         HttpResponse.json({
           products: [createProduct()],
+          paidProductsOffered: true,
           success: true,
         }),
       ),
@@ -326,6 +356,7 @@ describe("StoreCartDrawer", () => {
       http.get(storeCatalogApiUrl(), () =>
         HttpResponse.json({
           products: [createProduct()],
+          paidProductsOffered: true,
           success: true,
         }),
       ),
@@ -353,6 +384,7 @@ describe("StoreCartDrawer", () => {
       http.get(storeCatalogApiUrl(), () =>
         HttpResponse.json({
           products: [createProduct()],
+          paidProductsOffered: true,
           success: true,
         }),
       ),
@@ -416,6 +448,7 @@ describe("StoreCartDrawer", () => {
       http.get(storeCatalogApiUrl(), () =>
         HttpResponse.json({
           products: [createProduct()],
+          paidProductsOffered: true,
           success: true,
         }),
       ),
@@ -467,6 +500,7 @@ describe("StoreCartDrawer", () => {
       http.get(storeCatalogApiUrl(), () =>
         HttpResponse.json({
           products: [createProduct()],
+          paidProductsOffered: true,
           success: true,
         }),
       ),
@@ -515,6 +549,7 @@ describe("StoreCartDrawer", () => {
       http.get(storeCatalogApiUrl(), () =>
         HttpResponse.json({
           products: [createProduct()],
+          paidProductsOffered: true,
           success: true,
         }),
       ),
@@ -570,6 +605,7 @@ describe("StoreCartDrawer", () => {
       http.get(storeCatalogApiUrl(), () =>
         HttpResponse.json({
           products: [createProduct()],
+          paidProductsOffered: true,
           success: true,
         }),
       ),
@@ -605,6 +641,7 @@ describe("StoreCartDrawer", () => {
       http.get(storeCatalogApiUrl(), () =>
         HttpResponse.json({
           products: [createProduct()],
+          paidProductsOffered: true,
           success: true,
         }),
       ),
@@ -638,6 +675,7 @@ describe("StoreCartDrawer", () => {
       http.get(storeCatalogApiUrl(), () =>
         HttpResponse.json({
           products: [createProduct()],
+          paidProductsOffered: true,
           success: true,
         }),
       ),
@@ -709,6 +747,7 @@ describe("StoreCartDrawer", () => {
         http.get(storeCatalogApiUrl(), () =>
           HttpResponse.json({
             products: [createProduct()],
+            paidProductsOffered: true,
             success: true,
           }),
         ),
@@ -765,6 +804,7 @@ describe("StoreCartDrawer", () => {
       http.get(storeCatalogApiUrl(), () =>
         HttpResponse.json({
           products: [createProduct()],
+          paidProductsOffered: true,
           success: true,
         }),
       ),
@@ -825,6 +865,7 @@ describe("StoreCartDrawer", () => {
       http.get(storeCatalogApiUrl(), () =>
         HttpResponse.json({
           products: [createProduct()],
+          paidProductsOffered: true,
           success: true,
         }),
       ),
@@ -894,6 +935,7 @@ describe("StoreCartDrawer", () => {
       http.get(storeCatalogApiUrl(), () =>
         HttpResponse.json({
           products: [createProduct()],
+          paidProductsOffered: true,
           success: true,
         }),
       ),
@@ -952,6 +994,7 @@ describe("StoreCartDrawer", () => {
       http.get(storeCatalogApiUrl(), () =>
         HttpResponse.json({
           products: [createProduct()],
+          paidProductsOffered: true,
           success: true,
         }),
       ),
@@ -1018,6 +1061,7 @@ describe("StoreCartDrawer with plans", () => {
       http.get(storeCatalogApiUrl(), () =>
         HttpResponse.json({
           products: [...createPlans(), createProduct()],
+          paidProductsOffered: true,
           success: true,
         }),
       ),
@@ -1045,7 +1089,11 @@ describe("StoreCartDrawer with plans", () => {
     seedCart(["fat-loss-plan", "bigger-glutes-plan"]);
     server.use(
       http.get(storeCatalogApiUrl(), () =>
-        HttpResponse.json({ products: createPlans(), success: true }),
+        HttpResponse.json({
+          products: createPlans(),
+          paidProductsOffered: true,
+          success: true,
+        }),
       ),
     );
     renderCart({ initialCurrency: "USD" });
@@ -1068,7 +1116,11 @@ describe("StoreCartDrawer with plans", () => {
     const user = userEvent.setup();
     server.use(
       http.get(storeCatalogApiUrl(), () =>
-        HttpResponse.json({ products: [createProduct()], success: true }),
+        HttpResponse.json({
+          products: [createProduct()],
+          paidProductsOffered: true,
+          success: true,
+        }),
       ),
     );
     renderCart();
@@ -1088,6 +1140,39 @@ describe("StoreCartDrawer with plans", () => {
         "Add a plan or a free resource from the store to get started.",
       ),
     ).toBeInTheDocument();
+  });
+});
+
+describe("StoreCartDrawer while paid products are not offered", () => {
+  it("drops a saved paid item once the catalog no longer offers it", async () => {
+    // arrange
+    const user = userEvent.setup();
+    seedCart(["fat-loss-plan", "hormone-harmony"]);
+    server.use(
+      http.get(storeCatalogApiUrl(), () =>
+        HttpResponse.json({
+          paidProductsOffered: false,
+          products: [createProduct()],
+          success: true,
+        }),
+      ),
+    );
+    renderCart();
+
+    // act
+    await user.click(
+      await screen.findByRole("button", { name: /^Cart, \d items?$/ }),
+    );
+
+    // assert
+    const dialog = await screen.findByRole("dialog", { name: "Your cart" });
+    await waitFor(() =>
+      expect(within(dialog).getAllByRole("listitem")).toHaveLength(1),
+    );
+    expect(
+      within(dialog.querySelector("li")!).getByText("Hormone Harmony"),
+    ).toBeInTheDocument();
+    expect(within(dialog).queryByText(/[€$]/)).not.toBeInTheDocument();
   });
 });
 

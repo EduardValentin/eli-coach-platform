@@ -16,6 +16,7 @@ describe("StoreCatalogController", () => {
       execute: vi.fn().mockResolvedValue({
         status: "available",
         products: [createProduct()],
+        paidProductsOffered: false,
       }),
     } as unknown as ListPublishedProductsUseCase;
     const findPublishedProductUseCase = {
@@ -34,6 +35,7 @@ describe("StoreCatalogController", () => {
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toEqual({
       success: true,
+      paidProductsOffered: false,
       products: [
         expect.objectContaining({
           slug: "hormone-harmony",

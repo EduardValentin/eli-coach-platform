@@ -22,13 +22,14 @@ export const CLIENT_SESSION: AccountSession = {
 const COACH_API_KEY_SECRET = "ak_platformrigcoach";
 
 const WAITLIST_MODE_FLAG = "WAITLIST_MODE";
+const STORE_PAID_PRODUCTS_FLAG = "STORE_PAID_PRODUCTS";
 
 /**
  * The state a case sets on the running instance before it drives an entry
- * point: its clock, its waiting-list mode and the accounts it signs in as.
- * The mode, the client account and a second coach account are written
- * straight to Postgres, as an operator would set them; no entry point exists
- * for any of them.
+ * point: its clock, its waiting-list mode, its paid-products offer and the
+ * accounts it signs in as. The mode, the offer, the client account and a
+ * second coach account are written straight to Postgres, as an operator would
+ * set them; no entry point exists for any of them.
  */
 export class PlatformRig {
   private heldInstant: Date | null = null;
@@ -59,6 +60,20 @@ export class PlatformRig {
     await this.suite.postgres.executeSql({
       sql: "update app.feature_flags set enabled = true, updated_at = now() where name = $1",
       values: [WAITLIST_MODE_FLAG],
+    });
+  }
+
+  async switchPaidProductsOff(): Promise<void> {
+    await this.suite.postgres.executeSql({
+      sql: "update app.feature_flags set enabled = false, updated_at = now() where name = $1",
+      values: [STORE_PAID_PRODUCTS_FLAG],
+    });
+  }
+
+  async switchPaidProductsOn(): Promise<void> {
+    await this.suite.postgres.executeSql({
+      sql: "update app.feature_flags set enabled = true, updated_at = now() where name = $1",
+      values: [STORE_PAID_PRODUCTS_FLAG],
     });
   }
 

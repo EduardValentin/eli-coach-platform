@@ -17,6 +17,8 @@ export {
 } from "./product-asset-writer-port";
 export { type ProductAssetDigestPort } from "./product-asset-digest-port";
 export { type StoreCatalogPort } from "./store-catalog-port";
+export { type PaidProductsOfferPort } from "./paid-products-offer-port";
+export { OfferedCatalog, type OfferedProducts } from "./offered-catalog";
 export {
   MAX_PUBLICATION_BYTES,
   type PersistPublicationCommand,

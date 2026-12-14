@@ -90,7 +90,10 @@ flags accept overrides; anything else answers 400.
 ```text
 http://localhost:3000/?ff.WAITLIST_MODE=false
 http://localhost:3000/?ff.WAITLIST_MODE=default
+http://localhost:3000/store?ff.STORE_PAID_PRODUCTS=true
 ```
+
+`STORE_PAID_PRODUCTS` is the operator-controlled paid-products flag. It is seeded off, so the digital store stays free-only until it is turned on and payments are configured. The override shows paid products only when the payments provider is not `disabled`.
 
 `FEATURE_FLAG_OVERRIDES` selects the behaviour: `browser` (the default when
 `ENVIRONMENT` is `local` or `test`) or `none` (the default everywhere else).
@@ -155,7 +158,7 @@ Every e2e test carries exactly one tag in its options: `test("…", { tag: "@cri
 | promo-signups | `PARITY_WAITLIST_FIXTURE=promo-signups` | C440, C443 (fails unless the table holds exactly the 12 samples) |
 | promo-signups-empty | `PARITY_WAITLIST_FIXTURE=promo-signups-empty` | C441 |
 | archived | `PARITY_ARCHIVED_EXERCISES="Barbell Back Squat,Walking Lunges"` | C366, alone in its run |
-| store | `PARITY_SETUP=store` | C291 and C292: publishes the Store catalog, signed out |
+| store | `PARITY_SETUP=store` | C291, C292, C440 and C441: publishes all eight prototype products, signed out; the run switches paid products on for C291 and C292 and restores them when it stops |
 | reading client | `PARITY_CLIENT=reading` | signed in as the reading client, a Clerk test user whose program the coach publishes: C34 "program ready", C404, C405, C408 and C409, and C69 `subscription-active` |
 | reading client, archived | `PARITY_CLIENT=reading` with `PARITY_ARCHIVED_EXERCISES="Barbell Back Squat,Walking Lunges"` | C406 and C407, alone in their run |
 | awaiting clients | `PARITY_CLIENT=awaiting-submitted`, `awaiting-in-review`, `awaiting-approved`, `awaiting-needs-details` or `awaiting-waiting` | signed in as a client in that standing with nothing published: C398 (and C26, C28, C29), C399, C400, C401 and C402, C403 |
@@ -173,7 +176,7 @@ Every e2e test carries exactly one tag in its options: `test("…", { tag: "@cri
 - Choose the run's rows with `parity_map.py manifest --rows <ids>`; the capture fails fast on a step that matches no element (`--step-timeout`).
 - Waitlist rows are written directly, because a signup is only confirmed from the link in its email, which the setup cannot read.
 - The setup logs the day it published the reading program. Run the capture with `TZ=UTC` in the same UTC day, so the prototype and the real side date the plan weeks alike.
-- Run the capture from `apps/platform`, where Playwright 1.64.1 is installed, or pass `--playwright-from apps/platform` (or set `PARITY_PLAYWRIGHT_FROM`); another Playwright on the path may not match the installed Chromium.
+- Run the capture from `apps/platform`, where Playwright 1.64.1 is installed, or run captures with `PARITY_PLAYWRIGHT_FROM=<repo>/apps/platform` (or pass `--playwright-from apps/platform`); another Playwright on the path may not match the installed Chromium.
 
 ## Checks
 

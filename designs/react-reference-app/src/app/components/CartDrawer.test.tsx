@@ -441,6 +441,20 @@ describe('CartDrawer', () => {
     expect(screen.getByRole('definition')).toHaveTextContent('$100.00');
   });
 
+  it('leaves each cover out of the accessibility tree because the title sits beside it', async () => {
+    // arrange
+    const user = userEvent.setup();
+    renderCart([freeEbook]);
+
+    // act
+    await openCartWith(user, [freeEbook]);
+
+    // assert
+    const drawer = screen.getByRole('dialog');
+    expect(within(drawer).queryByRole('img')).not.toBeInTheDocument();
+    expect(within(drawer).getAllByText(freeEbook.title)).toHaveLength(1);
+  });
+
   it('shows no total for a cart of free resources', async () => {
     // arrange
     const user = userEvent.setup();

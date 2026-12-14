@@ -127,6 +127,7 @@ describe("Store checkout integration", () => {
 
   beforeEach(async () => {
     managementAuthorization = await rig.authorizeStorePublishing();
+    await rig.switchPaidProductsOn();
   });
 
   afterEach(async () => {
@@ -906,6 +907,176 @@ describe("Store checkout integration", () => {
     });
     expect(await suite.sentEmails()).toHaveLength(1);
   });
+
+  describe("checkout while paid products are off", () => {
+    beforeEach(async () => {
+      await rig.switchPaidProductsOff();
+    });
+
+    it("refuses a cart naming a paid product before writing an order", async () => {
+      // arrange
+      await seedCatalog();
+
+      // act
+      const response = await placeOrder({
+        productSlugs: [FAT_LOSS.slug, HORMONE_HARMONY.slug],
+      });
+
+      // assert
+      expect(response.status).toBe(409);
+      expect(await response.json()).toMatchObject({
+        error: {
+          code: "unavailable_products",
+          availableProductSlugs: [HORMONE_HARMONY.slug],
+        },
+      });
+      expect(await readOrders()).toEqual([]);
+      expect(await requestedStoreSessions()).toEqual([]);
+    });
+
+    it("keeps no_paid_items for a cart of free products", async () => {
+      // arrange
+      await seedCatalog();
+
+      // act
+      const response = await placeOrder({
+        productSlugs: [HORMONE_HARMONY.slug],
+      });
+
+      // assert
+      expect(response.status).toBe(409);
+      expect(await response.json()).toMatchObject({
+        error: { code: "no_paid_items" },
+      });
+      expect(await readOrders()).toEqual([]);
+    });
+
+    it("still sends a buyer who already paid to her order-complete page when she replays her checkout", async () => {
+      // arrange
+      await rig.switchPaidProductsOn();
+      await seedCatalog();
+      await placeAndPay();
+      await rig.switchPaidProductsOff();
+
+      // act
+      const replay = await placeOrder({});
+
+      // assert
+      expect(replay.status).toBe(201);
+      expect(await replay.json()).toEqual({
+        success: true,
+        checkoutUrl: `https://localhost:3000${CHECKOUT_COMPLETE_PAGE}?session_id=${STRIPE_STORE_CHECKOUT_SESSION_ID}`,
+      });
+    });
+
+    it("completes and emails an order whose payment lands after paid products were switched off", async () => {
+      // arrange
+      await rig.switchPaidProductsOn();
+      await seedCatalog();
+      await suite.wireMock.stub(stripeCreatesStoreCheckoutSession());
+      const placed = await placeOrder({});
+      await rig.switchPaidProductsOff();
+
+      // act
+      const webhook = await deliverPaidWebhook({});
+
+      // assert
+      expect(placed.status).toBe(201);
+      expect(webhook.status).toBe(200);
+      expect(await readOrders()).toEqual([
+        expect.objectContaining({ status: "paid" }),
+      ]);
+      expect(await suite.sentEmails()).toHaveLength(1);
+    });
+
+    it("keeps downloads, the order-complete page and the order email resend working after the switch", async () => {
+      // arrange
+      await rig.switchPaidProductsOn();
+      await rig.holdClock(placedAt);
+      await seedCatalog();
+      await placeAndPay();
+      const [orderEmail] = await suite.sentEmails();
+      await rig.switchPaidProductsOff();
+      await rig.holdClock(new Date(placedAt.getTime() + PAST_COOLDOWN_MS));
+
+      // act
+      const download = await requestDownload(downloadTokenFrom(orderEmail!));
+      const orderPage = await requestOrderPage(
+        STRIPE_STORE_CHECKOUT_SESSION_ID,
+      );
+      const resend = await requestResend(STRIPE_STORE_CHECKOUT_SESSION_ID);
+
+      // assert
+      expect(download.status).toBe(200);
+      expect(orderPage.status).toBe(200);
+      expect(await visibleDocument(orderPage)).toMatch(
+        /<h1[^>]*>Order confirmed<\/h1>/,
+      );
+      expect(resend.status).toBe(200);
+      expect(await resend.json()).toEqual({ success: true, outcome: "sent" });
+    });
+
+    it("serves the catalog again the moment the flag is switched on, with no stored product changed", async () => {
+      // arrange
+      await rig.switchPaidProductsOn();
+      await seedCatalog();
+      await placeAndPay();
+      const acquired = await requestFreeAcquisition();
+      const before = await snapshotStoreTables();
+
+      // act
+      await rig.switchPaidProductsOff();
+      const hidden = await requestCatalog();
+      const afterOff = await snapshotStoreTables();
+      await rig.switchPaidProductsOn();
+      const offered = await requestCatalog();
+      const afterOn = await snapshotStoreTables();
+      await rig.switchPaidProductsOff();
+      const afterOffAgain = await snapshotStoreTables();
+
+      // assert
+      expect(acquired.status).toBe(201);
+      expect(hidden).toMatchObject({ paidProductsOffered: false });
+      expect(hidden.products.map(({ slug }) => slug)).toEqual([
+        HORMONE_HARMONY.slug,
+      ]);
+      expect(offered).toMatchObject({ paidProductsOffered: true });
+      expect(offered.products.map(({ slug }) => slug).sort()).toEqual(
+        [FAT_LOSS.slug, HORMONE_HARMONY.slug, NUTRITIONAL_RESET.slug].sort(),
+      );
+      expect(before.app_store_orders).toHaveLength(1);
+      expect(before.app_acquisitions).not.toHaveLength(0);
+      expect(before.app_download_grants).not.toHaveLength(0);
+      expect(before.app_product_price_revisions).not.toHaveLength(0);
+      expect(afterOff).toEqual(before);
+      expect(afterOn).toEqual(before);
+      expect(afterOffAgain).toEqual(before);
+    });
+
+    it("publishes and reprices a paid product through the management API while paid products are off", async () => {
+      // arrange
+      await seedPublishedProduct(FAT_LOSS);
+
+      // act
+      const priced = await changePrice(FAT_LOSS.slug, {
+        idempotencyKey: "4e5f6071-8293-4eaf-8b01-3c4d5e6f7081",
+        pricing: { kind: "paid", eurCents: 3900, usdCents: 4500 },
+      });
+      const hidden = await requestCatalog();
+      await rig.switchPaidProductsOn();
+      const offered = await requestCatalog();
+
+      // assert
+      expect(priced.status).toBe(201);
+      expect(hidden.products).toEqual([]);
+      expect(offered.products).toEqual([
+        expect.objectContaining({
+          slug: FAT_LOSS.slug,
+          price: expect.objectContaining({ eurCents: 3900 }),
+        }),
+      ]);
+    });
+  });
 });
 
 describe("store checkout with payments disabled", () => {
@@ -913,6 +1084,7 @@ describe("store checkout with payments disabled", () => {
     environment: { PAYMENTS_PROVIDER: "disabled" },
   });
   beforeAll(() => launch.start());
+  beforeEach(() => launch.reset());
   afterAll(() => launch.stop());
 
   it("refuses a purchasable item before writing an order", async () => {
@@ -945,13 +1117,62 @@ describe("store checkout with payments disabled", () => {
     );
 
     // assert
-    expect(response.status).toBe(503);
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({
+      error: { code: "unavailable_products", availableProductSlugs: [] },
+    });
     expect(
       await launch.postgres.queryRows({
         sql: "select id from app.store_orders",
         values: [],
       }),
     ).toHaveLength(0);
+  });
+
+  it("refuses a paid checkout even with STORE_PAID_PRODUCTS on", async () => {
+    // arrange
+    await seedPublishedProduct(FAT_LOSS, launch);
+    const rigOfLaunch = new PlatformRig(launch);
+    const authorization = await rigOfLaunch.authorizeStorePublishing();
+    const id = await productIdOf(FAT_LOSS.slug, launch);
+    const priced = await launch.request(
+      new Request(launch.url(`/api/management/store/products/${id}/prices`), {
+        method: "POST",
+        headers: {
+          authorization,
+          "content-type": "application/json",
+          "x-forwarded-proto": "https",
+        },
+        body: JSON.stringify({
+          idempotencyKey: ORDER_KEY,
+          pricing: { kind: "paid", eurCents: 3900, usdCents: 4500 },
+        }),
+      }),
+    );
+    expect(priced.status).toBe(201);
+    await rigOfLaunch.switchPaidProductsOn();
+
+    // act
+    const response = await placeOrder(
+      { productSlugs: [FAT_LOSS.slug] },
+      launch,
+    );
+    const catalog = await launch.request(
+      new Request(launch.url("/api/store/catalog")),
+    );
+
+    // assert
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({
+      error: { code: "unavailable_products", availableProductSlugs: [] },
+    });
+    expect(
+      await launch.postgres.queryRows({
+        sql: "select id from app.store_orders",
+        values: [],
+      }),
+    ).toHaveLength(0);
+    expect(await catalog.json()).toMatchObject({ paidProductsOffered: false });
   });
 });
 
@@ -1096,6 +1317,41 @@ async function stripeSessionReads(sessionId: string): Promise<number> {
   );
 
   return requests.length;
+}
+
+async function requestCatalog(): Promise<{
+  paidProductsOffered: boolean;
+  products: { slug: string; price: unknown }[];
+}> {
+  const response = await suite.request(
+    new Request(suite.url("/api/store/catalog")),
+  );
+
+  return response.json();
+}
+
+const SNAPSHOT_TABLES = [
+  "products",
+  "product_price_revisions",
+  "store_orders",
+  "store_order_items",
+  "acquisitions",
+  "download_grants",
+  "download_grant_items",
+] as const;
+
+async function snapshotStoreTables(): Promise<Record<string, unknown[]>> {
+  const snapshot: Record<string, unknown[]> = {};
+
+  for (const table of SNAPSHOT_TABLES) {
+    const rows = await suite.postgres.queryRows<{ row: unknown }>({
+      sql: `select to_jsonb(t) as row from app.${table} t order by to_jsonb(t)::text`,
+      values: [],
+    });
+    snapshot[`app_${table}`] = rows.map(({ row }) => row);
+  }
+
+  return snapshot;
 }
 
 async function requestResend(sessionId: string): Promise<Response> {

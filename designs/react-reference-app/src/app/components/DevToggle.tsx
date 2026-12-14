@@ -742,6 +742,14 @@ export function DevToggle() {
 
               <TabsContent value="store" className={TAB_PANEL_CLASS}>
                 <DevCheckboxRow
+                  id="dev-store-paid-products"
+                  label="Paid products"
+                  checked={appState.isStorePaidProductsOffered}
+                  onCheckedChange={(checked) =>
+                    setAppState({ isStorePaidProductsOffered: checked })
+                  }
+                />
+                <DevCheckboxRow
                   id="dev-store-empty-catalog"
                   label="Empty catalog"
                   checked={appState.isStoreCatalogEmpty}

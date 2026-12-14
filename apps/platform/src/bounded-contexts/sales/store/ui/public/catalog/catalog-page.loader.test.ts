@@ -22,7 +22,56 @@ describe("store catalog loader", () => {
     );
 
     // assert
-    await expect(loaded).resolves.toEqual({ products: [product] });
+    await expect(loaded).resolves.toEqual({
+      paidProductsOffered: true,
+      products: [product],
+    });
+  });
+
+  it("passes paidProductsOffered through", async () => {
+    // arrange
+    const product = createProduct();
+
+    // act
+    const loaded = loader(
+      createLoaderArgumentsForResponse(
+        "https://eli.example/store",
+        Response.json({
+          paidProductsOffered: false,
+          products: [product],
+          success: true,
+        }),
+      ),
+    );
+
+    // assert
+    await expect(loaded).resolves.toEqual({
+      paidProductsOffered: false,
+      products: [product],
+    });
+  });
+
+  it("redirects a type filter only hidden paid products carry", async () => {
+    // arrange
+    const catalog = Response.json({
+      paidProductsOffered: false,
+      products: [createProduct()],
+      success: true,
+    });
+
+    // act
+    const loading = loader(
+      createLoaderArgumentsForResponse(
+        "https://eli.example/store?type=workouts",
+        catalog,
+      ),
+    );
+
+    // assert
+    await expect(captureRedirect(loading)).resolves.toEqual({
+      location: "/store",
+      status: 302,
+    });
   });
 
   it("preserves temporary unavailability as an HTTP 503", async () => {
@@ -60,7 +109,10 @@ describe("store catalog loader", () => {
     );
 
     // assert
-    await expect(loaded).resolves.toEqual({ products: createCatalog() });
+    await expect(loaded).resolves.toEqual({
+      paidProductsOffered: true,
+      products: createCatalog(),
+    });
   });
 
   it("redirects a filter value no published product carries out of the URL", async () => {
@@ -137,7 +189,7 @@ async function captureRedirect(loading: Promise<unknown>) {
 function createLoaderArguments(url: string, products: readonly unknown[]) {
   return createLoaderArgumentsForResponse(
     url,
-    Response.json({ products, success: true }),
+    Response.json({ products, paidProductsOffered: true, success: true }),
   );
 }
 

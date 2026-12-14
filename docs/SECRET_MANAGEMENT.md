@@ -193,6 +193,8 @@ Coaching bundles are paid on Stripe's hosted Checkout. The application runtime f
 
 For the coming-soon and waitlist launch, set `PAYMENTS_PROVIDER=disabled` and omit `STRIPE_PORTAL_CONFIGURATION_ID`. The app can run without Stripe credentials. Keep payments disabled when opening the waitlist. Enable the persisted `WAITLIST_MODE` flag in `app.feature_flags` before switching `COMING_SOON_MODE` off.
 
+With `PAYMENTS_PROVIDER=disabled` the store is free-only whatever the flag says. To sell paid products, configure Stripe first, then turn `STORE_PAID_PRODUCTS` on in `app.feature_flags`.
+
 With `PAYMENTS_PROVIDER=stripe` both secrets are required and the `replace-me` placeholder is rejected. Local defaults keep `PAYMENTS_PROVIDER=memory`; the README covers a local run against Stripe test mode.
 
 `STRIPE_API_BASE_URL` points the Stripe client at the integration suites' WireMock container. It is an integration-test rig override only and never belongs in a TEST or PROD env file: a production runtime refuses to start with it set.

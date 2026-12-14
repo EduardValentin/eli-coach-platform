@@ -6754,6 +6754,14 @@
     ],
     "real": []
   },
+  "store-eur-reveal": [
+    {
+      "hover": "text=\"30-Day Fat Loss Plan\""
+    },
+    {
+      "wait": 1000
+    }
+  ],
   "store-filter-no-match": [
     {
       "click": "[aria-label=\"Filter by Type\"] >> role=radio[name=\"E-Books\"]"
@@ -6763,6 +6771,14 @@
     },
     {
       "waitFor": "[data-parity-root=\"Store\"] p:text-is(\"No products found matching your filters.\")"
+    }
+  ],
+  "store-free-reveal": [
+    {
+      "hover": "text=\"Hormone Harmony E-Book\""
+    },
+    {
+      "wait": 1000
     }
   ],
   "store-usd": [

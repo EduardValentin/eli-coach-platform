@@ -15,7 +15,7 @@ import {
   ShoppingBag,
 } from "lucide-react";
 import { motion } from "motion/react";
-import type { ReactNode } from "react";
+import type { ComponentType, ReactNode } from "react";
 import { Link } from "react-router";
 import { storeProductPath } from "~/bounded-contexts/sales/store/public/paths";
 import type { StoreProduct } from "~/bounded-contexts/sales/store/public/store";
@@ -37,32 +37,60 @@ import {
 import { removeFilterParams, type StoreFilterParam } from "./catalog-filters";
 import { presentCatalog } from "./catalog-presenter";
 
+type CatalogCopy = { heading: string; subtitle: string };
+
+const FULL_CATALOG_COPY: CatalogCopy = {
+  heading: "Find the right plan",
+  subtitle: "Workout and nutrition plans, plus free guides to get you started.",
+};
+
+const FREE_ONLY_CATALOG_COPY: CatalogCopy = {
+  heading: "Free resources",
+  subtitle: "Free workout and nutrition guides to get you started.",
+};
+
 export function CatalogView(props: { products: readonly StoreProduct[] }) {
+  useReconcileCatalogCart(props.products);
+
+  return (
+    <CatalogShell
+      copy={FULL_CATALOG_COPY}
+      headerAction={
+        props.products.length > 0 ? <StoreCurrencySwitch /> : undefined
+      }
+    >
+      <CatalogContent products={props.products} Results={CatalogResults} />
+    </CatalogShell>
+  );
+}
+
+export function FreeOnlyCatalogView(props: {
+  products: readonly StoreProduct[];
+}) {
+  useReconcileCatalogCart(props.products);
+
+  return (
+    <CatalogShell copy={FREE_ONLY_CATALOG_COPY}>
+      <CatalogContent
+        products={props.products}
+        Results={FreeOnlyCatalogResults}
+      />
+    </CatalogShell>
+  );
+}
+
+function useReconcileCatalogCart(products: readonly StoreProduct[]) {
   const reconcileProducts = useStoreCart((cart) => cart.reconcileProducts);
   const isCartHydrated = useStoreCart((cart) => cart.isHydrated);
 
   // The cart is reconciled against the whole published catalog: a filtered-out
   // resource is still on sale, and must not be dropped from a saved cart.
-  useReconcileStoreCartCatalog(
-    props.products,
-    isCartHydrated,
-    reconcileProducts,
-  );
-
-  return (
-    <CatalogShell
-      headerAction={
-        props.products.length > 0 ? <StoreCurrencySwitch /> : undefined
-      }
-    >
-      <CatalogContent products={props.products} />
-    </CatalogShell>
-  );
+  useReconcileStoreCartCatalog(products, isCartHydrated, reconcileProducts);
 }
 
 export function CatalogUnavailableView() {
   return (
-    <CatalogShell>
+    <CatalogShell copy={FULL_CATALOG_COPY}>
       <Card className="p-10 text-center" role="alert" variant="panel">
         <ShoppingBag
           aria-hidden="true"
@@ -89,6 +117,7 @@ export function CatalogUnavailableView() {
 
 function CatalogShell(props: {
   children: ReactNode;
+  copy: CatalogCopy;
   headerAction?: ReactNode;
 }) {
   return (
@@ -100,11 +129,9 @@ function CatalogShell(props: {
         <header className="mb-12 flex flex-col items-start justify-between gap-6 md:flex-row md:items-end">
           <div className="max-w-2xl">
             <h1 className="mb-4 font-heading text-4xl tracking-tight text-text-primary md:text-5xl lg:text-6xl">
-              Find the right plan
+              {props.copy.heading}
             </h1>
-            <p className="text-lg text-copy-muted">
-              Workout and nutrition plans, plus free guides to get you started.
-            </p>
+            <p className="text-lg text-copy-muted">{props.copy.subtitle}</p>
           </div>
           {props.headerAction}
         </header>
@@ -147,7 +174,16 @@ function StoreCurrencySwitch() {
   );
 }
 
-function CatalogContent(props: { products: readonly StoreProduct[] }) {
+type CatalogResultsProps = {
+  freeResources: readonly StoreProduct[];
+  onClearFilters: () => void;
+  plans: readonly StoreProduct[];
+};
+
+function CatalogContent(props: {
+  products: readonly StoreProduct[];
+  Results: ComponentType<CatalogResultsProps>;
+}) {
   const { searchParams, writeSearchParams } = useSearchParamsWriter();
   const { chipsRef, focusSelection } = useStoreCatalogFilterFocus();
 
@@ -196,7 +232,7 @@ function CatalogContent(props: { products: readonly StoreProduct[] }) {
           </p>
         </>
       )}
-      <CatalogResults
+      <props.Results
         freeResources={freeResources}
         onClearFilters={clearFilters}
         plans={plans}
@@ -205,26 +241,34 @@ function CatalogContent(props: { products: readonly StoreProduct[] }) {
   );
 }
 
-function CatalogResults(props: {
-  freeResources: readonly StoreProduct[];
-  onClearFilters: () => void;
-  plans: readonly StoreProduct[];
-}) {
+function NoMatchingProducts(props: { onClearFilters: () => void }) {
+  return (
+    <div className="py-20 text-center">
+      <p className="text-xl font-medium text-copy-muted">
+        No products found matching your filters.
+      </p>
+      <button
+        className="mt-6 font-medium text-brand-primary hover:underline"
+        onClick={props.onClearFilters}
+        type="button"
+      >
+        Clear filters
+      </button>
+    </div>
+  );
+}
+
+function FreeOnlyCatalogResults(props: CatalogResultsProps) {
+  if (props.freeResources.length === 0) {
+    return <NoMatchingProducts onClearFilters={props.onClearFilters} />;
+  }
+
+  return <CatalogGrid products={props.freeResources} />;
+}
+
+function CatalogResults(props: CatalogResultsProps) {
   if (props.plans.length === 0 && props.freeResources.length === 0) {
-    return (
-      <div className="py-20 text-center">
-        <p className="text-xl font-medium text-copy-muted">
-          No products found matching your filters.
-        </p>
-        <button
-          className="mt-6 font-medium text-brand-primary hover:underline"
-          onClick={props.onClearFilters}
-          type="button"
-        >
-          Clear filters
-        </button>
-      </div>
-    );
+    return <NoMatchingProducts onClearFilters={props.onClearFilters} />;
   }
 
   return (
@@ -262,12 +306,18 @@ function CatalogSection(props: {
       >
         {props.title}
       </h2>
-      <div className="grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-3">
-        {props.products.map((product) => (
-          <CatalogProductCard key={product.slug} product={product} />
-        ))}
-      </div>
+      <CatalogGrid products={props.products} />
     </section>
+  );
+}
+
+function CatalogGrid(props: { products: readonly StoreProduct[] }) {
+  return (
+    <div className="grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-3">
+      {props.products.map((product) => (
+        <CatalogProductCard key={product.slug} product={product} />
+      ))}
+    </div>
   );
 }
 

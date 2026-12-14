@@ -359,8 +359,9 @@ function CartProduct(props: {
   return (
     <li className="flex gap-4 py-4" data-parity="cart-item">
       <img
-        alt={product.cover.alt}
+        alt=""
         className="h-24 w-20 rounded-field object-cover shadow-card"
+        data-parity="cart-item-cover"
         src={product.cover.url}
       />
       <div className="flex min-w-0 flex-1 flex-col">

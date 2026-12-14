@@ -44,6 +44,7 @@ describe("feature flag API integration", () => {
     expect(body).toEqual({
       flags: {
         CLIENT_PORTAL: true,
+        STORE_PAID_PRODUCTS: false,
         WAITLIST_MODE: true,
       },
     });
@@ -58,7 +59,9 @@ describe("feature flag API integration", () => {
     const body = featureFlagSnapshotSchema.parse(await response.json());
 
     expect(response.status).toBe(200);
-    expect(body).toEqual({ flags: { WAITLIST_MODE: true } });
+    expect(body).toEqual({
+      flags: { WAITLIST_MODE: true, STORE_PAID_PRODUCTS: false },
+    });
   });
 
   it("overrides a flag for one browser without changing the stored row", async () => {
@@ -75,8 +78,23 @@ describe("feature flag API integration", () => {
     });
 
     expect(response.status).toBe(200);
-    expect(body).toEqual({ flags: { WAITLIST_MODE: false } });
+    expect(body).toEqual({
+      flags: { WAITLIST_MODE: false, STORE_PAID_PRODUCTS: false },
+    });
     expect(storedFlag).toEqual({ enabled: true });
+  });
+
+  it("overrides the store's paid products for the browser session", async () => {
+    // arrange, act
+    const response = await requestFeatureFlags({
+      search: "?ff.STORE_PAID_PRODUCTS=true",
+    });
+
+    // assert
+    const body = featureFlagSnapshotSchema.parse(await response.json());
+
+    expect(response.status).toBe(200);
+    expect(body.flags.STORE_PAID_PRODUCTS).toBe(true);
   });
 
   it("keeps an override for later requests in the browser session", async () => {
@@ -94,7 +112,9 @@ describe("feature flag API integration", () => {
     const body = featureFlagSnapshotSchema.parse(await response.json());
 
     expect(response.status).toBe(200);
-    expect(body).toEqual({ flags: { WAITLIST_MODE: false } });
+    expect(body).toEqual({
+      flags: { WAITLIST_MODE: false, STORE_PAID_PRODUCTS: false },
+    });
   });
 });
 

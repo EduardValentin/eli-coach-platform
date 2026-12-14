@@ -2,13 +2,19 @@ import type { MiddlewareFunction } from "react-router";
 
 import { normalizeBasePath } from "~/shared/http/base-path";
 import type { FeatureFlagSet } from "~/bounded-contexts/operations/feature-flags/domain/feature-flag";
-import { WAITLIST_MODE_FEATURE_FLAG } from "~/bounded-contexts/operations/public/feature-flags";
+import {
+  STORE_PAID_PRODUCTS_FEATURE_FLAG,
+  WAITLIST_MODE_FEATURE_FLAG,
+} from "~/bounded-contexts/operations/public/feature-flags";
 
 import { runWithFeatureFlagOverrides } from "./feature-flag-override-store.server";
 
 const COOKIE_NAME = "__eli_feature_flags";
 const QUERY_PREFIX = "ff.";
-const OVERRIDABLE_FLAGS = new Set([WAITLIST_MODE_FEATURE_FLAG]);
+const OVERRIDABLE_FLAGS = new Set([
+  WAITLIST_MODE_FEATURE_FLAG,
+  STORE_PAID_PRODUCTS_FEATURE_FLAG,
+]);
 const UNCACHEABLE = "private, no-store";
 
 type RequestedOverrides = {
