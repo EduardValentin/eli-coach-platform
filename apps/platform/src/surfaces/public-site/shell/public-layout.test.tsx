@@ -122,7 +122,44 @@ describe("PublicLayout", () => {
     expect(legalHrefs).toEqual(["/privacy", "/terms"]);
   });
 
-  it("hides every auth control during the waitlist while keeping the cart", () => {
+  it("shows an anonymous visitor no auth control during the waitlist while keeping the cart", () => {
+    // arrange
+    const waitlist = presentWaitlist({
+      reducedPricingPlaces: { remaining: 10, total: 10 },
+      enabled: true,
+      offer: activeOffer,
+    });
+    const cart = <button type="button">Cart, 2 items</button>;
+
+    // act
+    render(
+      <MemoryRouter>
+        <PublicLayout
+          contentFrame="padded"
+          navigationActions={cart}
+          scrollBehavior="solid"
+          session={anonymousSession}
+          storePath={STORE_PATH}
+          waitlist={waitlist}
+        >
+          <h1>Public page</h1>
+        </PublicLayout>
+      </MemoryRouter>,
+    );
+
+    // assert
+    expect(
+      screen.getByRole("button", { name: "Cart, 2 items" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: /portal/i }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /sign (in|out)/i }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("keeps a signed-in visitor's portal link and Sign Out during the waitlist alongside the cart", () => {
     // arrange
     const waitlist = presentWaitlist({
       reducedPricingPlaces: { remaining: 10, total: 10 },
@@ -155,10 +192,13 @@ describe("PublicLayout", () => {
       screen.getByRole("button", { name: "Cart, 2 items" }),
     ).toBeInTheDocument();
     expect(
-      screen.queryByRole("link", { name: /portal/i }),
-    ).not.toBeInTheDocument();
+      screen.getAllByRole("link", { name: "Client Portal" }).length,
+    ).toBeGreaterThan(0);
     expect(
-      screen.queryByRole("button", { name: /sign (in|out)/i }),
+      screen.getAllByRole("button", { name: "Sign Out" }).length,
+    ).toBeGreaterThan(0);
+    expect(
+      screen.queryByRole("button", { name: "Sign In" }),
     ).not.toBeInTheDocument();
   });
 

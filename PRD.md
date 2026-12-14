@@ -192,7 +192,7 @@ Convert visitors into assessment calls and introduce the coaching philosophy, tr
 
 ### Waiting list mode
 
-While enabled, the navigation shows the brand logo, links to the home page, the store and the pricing page, and the free-resource cart; sign-in and portal links are hidden. The hero CTA becomes a waitlist email capture form, the About section's coaching CTA is hidden, and the footer CTA switches to waitlist messaging with the same capture behavior as the hero and pricing page. The hero alone shows how many reduced-price places remain, while any remain. All content sections stay visible. Email capture validates format before submission and behaves per Business Rules 16–20 and 54.
+While enabled, the navigation shows the brand logo, links to the home page, the store and the pricing page, and the free-resource cart; the sign-in link is hidden; a signed-in visitor still sees her portal link and sign-out. The hero CTA becomes a waitlist email capture form, the About section's coaching CTA is hidden, and the footer CTA switches to waitlist messaging with the same capture behavior as the hero and pricing page. The hero alone shows how many reduced-price places remain, while any remain. All content sections stay visible. Email capture validates format before submission and behaves per Business Rules 16–20 and 54.
 
 ### Coming-soon mode
 
