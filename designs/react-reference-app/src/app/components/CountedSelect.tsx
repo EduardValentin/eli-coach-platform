@@ -15,6 +15,7 @@ export function CountedSelect<Value extends string>({
   counts,
   onChoose,
   parity,
+  countParity,
 }: {
   label: string;
   value: Value;
@@ -23,6 +24,7 @@ export function CountedSelect<Value extends string>({
   counts: Record<Value, number>;
   onChoose: (value: Value) => void;
   parity?: string;
+  countParity?: (option: Value) => string;
 }) {
   return (
     <Select value={value} onValueChange={(chosen) => onChoose(chosen as Value)}>
@@ -33,7 +35,9 @@ export function CountedSelect<Value extends string>({
         {options.map((option) => (
           <SelectItem key={option} value={option}>
             <span className="flex items-center gap-2">
-              {labels[option]} <Badge tone="count">{counts[option]}</Badge>
+              {labels[option]} <Badge tone="count" data-parity={countParity?.(option)}>
+                {counts[option]}
+              </Badge>
             </span>
           </SelectItem>
         ))}

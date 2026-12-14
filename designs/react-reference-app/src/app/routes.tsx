@@ -74,6 +74,7 @@ import { DownloadPage } from "./pages/DownloadPage";
 import { Privacy } from "./pages/Privacy";
 import { Terms } from "./pages/Terms";
 import { NotFound } from "./pages/NotFound";
+import { PromoSignups } from "./pages/coach-portal/PromoSignups";
 import { RequireSession } from "./components/RequireSession";
 import { AccessDenied } from "./pages/AccessDenied";
 import { SignInFailed } from "./pages/SignInFailed";
@@ -184,6 +185,7 @@ export const router = createBrowserRouter(
           children: [
             { index: true, Component: CoachDashboard },
             { path: "assessment-calls", Component: CoachAssessmentCalls },
+            { path: "promos", Component: PromoSignups },
             { path: "messages", Component: CoachMessages },
             { path: "clients", Component: ClientsList },
             { path: "clients/:id", Component: ClientDetails },
