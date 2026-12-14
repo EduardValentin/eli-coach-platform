@@ -31,6 +31,7 @@ import {
   resendRejects,
 } from "~integration-test-config/wire-mock/expectations/resend-emails";
 import { PlatformRig } from "~integration-test-config/platform-rig";
+import { visibleDocument } from "~integration-test-config/rendered-page";
 import { turnstileTokenForAction } from "~integration-test-config/wire-mock/expectations/turnstile-siteverify";
 
 const suite = new ApiIntegrationTestSuite();
@@ -584,6 +585,93 @@ describe("Store integration", () => {
     ]);
     expect(sentEmails).toEqual([]);
     expect(laterFreeRequest.status).toBe(201);
+  });
+
+  describe("free-only store", () => {
+    const FREE_GUIDE_SLUG = "free-guide";
+
+    async function seedPaidAndFreeProducts(): Promise<void> {
+      await seedPublishedProductVersion();
+      await seedFreeGuide(FREE_GUIDE_SLUG);
+      const priced = await changeSeededProductPrice({
+        idempotencyKey: "reprice-paid",
+        pricing: { kind: "paid", eurCents: 3900, usdCents: 4500 },
+      });
+      expect(priced.status).toBe(201);
+    }
+
+    it("lists only free products and says paid products are not offered", async () => {
+      // arrange
+      await seedPaidAndFreeProducts();
+
+      // act
+      const response = await suite.request(
+        new Request(suite.url("/api/store/catalog")),
+      );
+      const catalog = (await response.json()) as {
+        paidProductsOffered: boolean;
+        products: { slug: string; price: unknown }[];
+      };
+
+      // assert
+      expect(response.status).toBe(200);
+      expect(catalog.paidProductsOffered).toBe(false);
+      expect(catalog.products.map(({ slug }) => slug)).toEqual([
+        FREE_GUIDE_SLUG,
+      ]);
+      expect(catalog.products.map(({ price }) => price)).toEqual([null]);
+    });
+
+    it("answers a paid product's page with not found and keeps the free one", async () => {
+      // arrange
+      await seedPaidAndFreeProducts();
+
+      // act
+      const paidPage = await suite.request(
+        new Request(suite.url("/store/hormone-harmony")),
+      );
+      const freePage = await suite.request(
+        new Request(suite.url(`/store/${FREE_GUIDE_SLUG}`)),
+      );
+
+      // assert
+      expect(paidPage.status).toBe(404);
+      expect(await visibleDocument(paidPage)).not.toContain("Hormone Harmony");
+      expect(freePage.status).toBe(200);
+    });
+
+    it("refuses a free request naming a paid product as unavailable and records nothing", async () => {
+      // arrange
+      await seedPaidAndFreeProducts();
+
+      // act
+      const response = await requestAcquisition({
+        idempotencyKey: "7d3a2e5c-0f6b-4a4c-9d8e-9f0a1b2c3d4e",
+        productSlugs: ["hormone-harmony", FREE_GUIDE_SLUG],
+      });
+      const [counts] = await suite.postgres.queryRows<{
+        acquisitions: number;
+        grants: number;
+      }>({
+        sql: `
+          select
+            (select count(*) from app.acquisitions)::int as acquisitions,
+            (select count(*) from app.download_grants)::int as grants
+        `,
+        values: [],
+      });
+
+      // assert
+      expect(response.status).toBe(409);
+      expect(await response.json()).toMatchObject({
+        error: {
+          code: "unavailable_products",
+          availableProductSlugs: [FREE_GUIDE_SLUG],
+        },
+      });
+      expect(counts).toEqual({ acquisitions: 0, grants: 0 });
+      expect(await suite.sentEmails()).toEqual([]);
+    });
   });
 
   it("does not retry delivery after a pending grant has expired", async () => {
@@ -1233,6 +1321,110 @@ async function seedPublishedProductVersion() {
   });
 
   return { coverAssetKey };
+}
+
+async function seedFreeGuide(slug: string): Promise<void> {
+  const coverAssetKey = `covers/${slug}-v1.webp`;
+  const cover = Buffer.from(`${slug}-cover`);
+  const asset = Buffer.from(`${slug}-guide`);
+
+  await mkdir(join(suite.assetRoot(), "covers"), { recursive: true });
+  await writeFile(join(suite.assetRoot(), coverAssetKey), cover);
+  await suite.postgres.executeSql({
+    sql: `
+      insert into app.products (slug, lifecycle_status, display_order)
+      values ($1, 'published', 2)
+    `,
+    values: [slug],
+  });
+  await suite.postgres.executeSql({
+    sql: `
+      insert into app.product_versions (
+        product_id,
+        sequence,
+        title,
+        creator_name,
+        card_summary,
+        detail_description,
+        included_items,
+        cover_asset_key,
+        cover_alt,
+        cover_mime_type,
+        cover_size_bytes,
+        cover_sha256
+      )
+      select
+        id,
+        1,
+        'Free Guide',
+        'Eli',
+        'A free guide.',
+        'Free guidance.',
+        '["Free guidance"]'::jsonb,
+        $2,
+        'Free guide cover',
+        'image/webp',
+        $3,
+        $4
+      from app.products
+      where slug = $1
+    `,
+    values: [slug, coverAssetKey, cover.byteLength, sha256(cover)],
+  });
+  await suite.postgres.executeSql({
+    sql: `
+      insert into app.product_version_assets (
+        product_version_id,
+        asset_key,
+        customer_filename,
+        mime_type,
+        size_bytes,
+        sha256
+      )
+      select version.id, $2, 'Free Guide.pdf', 'application/pdf', $3, $4
+      from app.product_versions version
+      join app.products product on product.id = version.product_id
+      where product.slug = $1
+    `,
+    values: [slug, `products/${slug}-v1.pdf`, asset.byteLength, sha256(asset)],
+  });
+  await suite.postgres.executeSql({
+    sql: `
+      insert into app.product_version_type_assignments (
+        product_version_id,
+        product_type_id
+      )
+      select version.id, type.id
+      from app.product_versions version
+      join app.products product on product.id = version.product_id
+      cross join app.product_types type
+      where product.slug = $1 and type.slug = 'e-books'
+    `,
+    values: [slug],
+  });
+  await suite.postgres.executeSql({
+    sql: `
+      insert into app.product_version_goal_assignments (
+        product_version_id,
+        product_goal_id
+      )
+      select version.id, goal.id
+      from app.product_versions version
+      join app.products product on product.id = version.product_id
+      cross join app.product_goals goal
+      where product.slug = $1 and goal.slug = 'wellness'
+    `,
+    values: [slug],
+  });
+  await suite.postgres.executeSql({
+    sql: `
+      update app.product_versions version
+      set published_at = $2
+      from app.products product
+      where product.id = version.product_id and product.slug = $1
+    `,
+    values: [slug, publishedAt],
+  });
 }
 
 async function seedNextPublishedVersion() {
