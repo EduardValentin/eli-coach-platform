@@ -21,13 +21,18 @@ import {
 } from "~/bounded-contexts/sales/store/public/store";
 
 import { useStoreCart } from "../cart/cart-provider";
-import { CatalogUnavailableView, CatalogView } from "./catalog-view";
+import {
+  CatalogUnavailableView,
+  CatalogView,
+  FreeOnlyCatalogView,
+} from "./catalog-view";
 import {
   haveOnlyFilterParamsChanged,
   resolveCanonicalFilterTarget,
 } from "./catalog-filters";
 
 export type StoreCatalogLoaderData = {
+  paidProductsOffered: boolean;
   products: readonly StoreProduct[];
 };
 
@@ -54,7 +59,10 @@ export async function loader(
     throw redirect(target);
   }
 
-  return { products: catalog.products };
+  return {
+    paidProductsOffered: catalog.paidProductsOffered,
+    products: catalog.products,
+  };
 }
 
 // Filtering runs in the browser over the catalog this route already loaded,
@@ -71,20 +79,34 @@ export function shouldRevalidate({
 
 export const handle = { publicContentFrame: "full-bleed" } as const;
 
-export const meta: MetaFunction = () => [
-  { title: "Store | Evoa" },
-  {
-    name: "description",
-    content:
-      "Workout and nutrition plans, plus free guides to get you started.",
-  },
-];
+export const meta: MetaFunction<typeof loader> = ({ loaderData }) =>
+  loaderData?.paidProductsOffered === false
+    ? [
+        { title: "Free resources | Evoa" },
+        {
+          name: "description",
+          content:
+            "Free workout and nutrition guides from Evoa to get you started.",
+        },
+      ]
+    : [
+        { title: "Store | Evoa" },
+        {
+          name: "description",
+          content:
+            "Workout and nutrition plans, plus free guides to get you started.",
+        },
+      ];
 
 export default function CatalogRoute() {
-  const { products } = useLoaderData<typeof loader>();
+  const { paidProductsOffered, products } = useLoaderData<typeof loader>();
   useCancelledPaymentReturn();
 
-  return <CatalogView products={products} />;
+  return paidProductsOffered ? (
+    <CatalogView products={products} />
+  ) : (
+    <FreeOnlyCatalogView products={products} />
+  );
 }
 
 function useCancelledPaymentReturn() {

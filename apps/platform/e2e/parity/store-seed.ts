@@ -27,7 +27,8 @@ import {
   type PrototypeProduct,
 } from "./store-seed-products";
 
-type SeedRun = ParityRun<{ slugs: string[] }>;
+type SeedExtra = { slugs: string[]; paidProductsWereOn: boolean | null };
+type SeedRun = ParityRun<SeedExtra>;
 
 // The prototype's first plan and first free resource, which the Store rows
 // compare against.
@@ -44,6 +45,13 @@ const script = new ParityScript({
 });
 
 const RETIRED = 200;
+
+const PAID_PRODUCTS_FLAG = "STORE_PAID_PRODUCTS";
+
+const READ_FLAG = "select enabled from app.feature_flags where name = $1";
+
+const WRITE_FLAG =
+  "update app.feature_flags set enabled = $2, updated_at = now() where name = $1";
 
 const UNRETIRED_PRODUCT_IDS = `
   select id from app.products
@@ -70,6 +78,7 @@ function beginRun(outDirectory: string): SeedRun {
 
   return script.createRun(file, (runId) => ({
     slugs: SEEDED_PRODUCT_IDS.map((id) => seededSlugOf(id, runId)),
+    paidProductsWereOn: null,
   }));
 }
 
@@ -80,7 +89,7 @@ function runFromPublishOutput(publishOutput: string): SeedRun {
     throw new ParityFailure("The publish output names no record.");
   }
 
-  return script.readRun<{ slugs: string[] }>(record);
+  return script.readRun<SeedExtra>(record);
 }
 
 async function readPrototypeProducts(
@@ -202,6 +211,26 @@ async function unretiredProductIds(
   return rows.map(({ id }) => id);
 }
 
+// The paid rows keep their routes, so the run offers paid products and puts
+// the flag back as it found it.
+async function offerPaidProducts(run: SeedRun, pool: pg.Pool): Promise<void> {
+  const { rows } = await pool.query<{ enabled: boolean }>(READ_FLAG, [
+    PAID_PRODUCTS_FLAG,
+  ]);
+  const wasOn = rows[0]?.enabled ?? null;
+
+  run.update({ paidProductsWereOn: wasOn });
+  await pool.query(WRITE_FLAG, [PAID_PRODUCTS_FLAG, true]);
+}
+
+async function restorePaidProducts(run: SeedRun, pool: pg.Pool): Promise<void> {
+  const { paidProductsWereOn } = run.record;
+
+  if (typeof paidProductsWereOn === "boolean") {
+    await pool.query(WRITE_FLAG, [PAID_PRODUCTS_FLAG, paidProductsWereOn]);
+  }
+}
+
 async function tearDown(
   run: SeedRun,
   {
@@ -211,6 +240,8 @@ async function tearDown(
   }: { clerk: ClerkClient; pool: pg.Pool; realUrl: string },
 ): Promise<void> {
   const { runId, slugs, coachAuthSubjectId } = run.record;
+
+  await restorePaidProducts(run, pool);
 
   if (coachAuthSubjectId) {
     const productIds = await unretiredProductIds(pool, slugs);
@@ -268,6 +299,7 @@ async function publishWith(handOff: HandOff): Promise<void> {
   const run = beginRun(outDirectory);
 
   try {
+    await offerPaidProducts(run, context.pool);
     const products = await readPrototypeProducts(
       script.requireEnv("PARITY_PROTOTYPE_URL"),
     );
@@ -322,7 +354,7 @@ await script.run(
     start: () => publishWith(SETUP_HAND_OFF),
     stop: () =>
       cleanUpRunOf(
-        script.readRun<{ slugs: string[] }>(
+        script.readRun<SeedExtra>(
           recordFileIn(script.requireEnv("PARITY_OUT")),
         ),
       ),

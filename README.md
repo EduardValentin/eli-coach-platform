@@ -153,7 +153,7 @@ Every e2e test carries exactly one tag in its options: `test("…", { tag: "@cri
 | reduced-entries:9 | `PARITY_WAITLIST_FIXTURE=reduced-entries:9` | C329 "1 spot left" |
 | reduced-entries:10 | `PARITY_WAITLIST_FIXTURE=reduced-entries:10` | C330 and C374: the cap is taken |
 | archived | `PARITY_ARCHIVED_EXERCISES="Barbell Back Squat,Walking Lunges"` | C366, alone in its run |
-| store | `PARITY_SETUP=store` | C291 and C292: publishes the Store catalog, signed out |
+| store | `PARITY_SETUP=store` | C291, C292, C440 and C441: publishes the Store catalog, signed out; the run switches paid products on for C291 and C292 and restores them when it stops |
 | reading client | `PARITY_CLIENT=reading` | signed in as the reading client, a Clerk test user whose program the coach publishes: C34 "program ready", C404, C405, C408 and C409, and C69 `subscription-active` |
 | reading client, archived | `PARITY_CLIENT=reading` with `PARITY_ARCHIVED_EXERCISES="Barbell Back Squat,Walking Lunges"` | C406 and C407, alone in their run |
 | awaiting clients | `PARITY_CLIENT=awaiting-submitted`, `awaiting-in-review`, `awaiting-approved`, `awaiting-needs-details` or `awaiting-waiting` | signed in as a client in that standing with nothing published: C398 (and C26, C28, C29), C399, C400, C401 and C402, C403 |

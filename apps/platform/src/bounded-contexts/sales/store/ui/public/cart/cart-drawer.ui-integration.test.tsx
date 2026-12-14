@@ -1120,6 +1120,39 @@ describe("StoreCartDrawer with plans", () => {
   });
 });
 
+describe("StoreCartDrawer while paid products are not offered", () => {
+  it("drops a saved paid item once the catalog no longer offers it", async () => {
+    // arrange
+    const user = userEvent.setup();
+    seedCart(["fat-loss-plan", "hormone-harmony"]);
+    server.use(
+      http.get(storeCatalogApiUrl(), () =>
+        HttpResponse.json({
+          paidProductsOffered: false,
+          products: [createProduct()],
+          success: true,
+        }),
+      ),
+    );
+    renderCart();
+
+    // act
+    await user.click(
+      await screen.findByRole("button", { name: /^Cart, \d items?$/ }),
+    );
+
+    // assert
+    const dialog = await screen.findByRole("dialog", { name: "Your cart" });
+    await waitFor(() =>
+      expect(within(dialog).getAllByRole("listitem")).toHaveLength(1),
+    );
+    expect(
+      within(dialog.querySelector("li")!).getByText("Hormone Harmony"),
+    ).toBeInTheDocument();
+    expect(within(dialog).queryByText(/[€$]/)).not.toBeInTheDocument();
+  });
+});
+
 function renderCart(options?: {
   botDetection?: BotDetectionConfig;
   initialCurrency?: StoreCurrency;

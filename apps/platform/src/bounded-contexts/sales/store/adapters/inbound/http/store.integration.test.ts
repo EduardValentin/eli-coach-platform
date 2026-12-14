@@ -622,6 +622,22 @@ describe("Store integration", () => {
       expect(catalog.products.map(({ price }) => price)).toEqual([null]);
     });
 
+    it("shows the free-only store page", async () => {
+      // arrange
+      await seedPaidAndFreeProducts();
+
+      // act
+      const response = await suite.request(new Request(suite.url("/store")));
+      const document = await visibleDocument(response);
+
+      // assert
+      expect(response.status).toBe(200);
+      expect(document).toContain("Free resources");
+      expect(document).not.toContain("Find the right plan");
+      expect(document).not.toContain("Currency");
+      expect(document).not.toContain("Hormone Harmony");
+    });
+
     it("answers a paid product's page with not found and keeps the free one", async () => {
       // arrange
       await seedPaidAndFreeProducts();

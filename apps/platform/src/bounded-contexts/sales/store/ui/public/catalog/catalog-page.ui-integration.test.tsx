@@ -840,6 +840,78 @@ describe("store catalog", () => {
   });
 });
 
+describe("free-only store", () => {
+  it("renders the free-only store without plans or a currency choice", async () => {
+    // arrange
+    const products = [createProduct()];
+
+    // act
+    renderStore({ paidProductsOffered: false, products });
+
+    // assert
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Free resources" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Free workout and nutrition guides to get you started."),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("radiogroup", { name: "Currency" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { level: 2, name: "Plans" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { level: 2, name: "Free resources" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Get Hormone Harmony for free" }),
+    ).toBeInTheDocument();
+  });
+
+  it("shows the getting-ready state under the free-only heading when no free product is published", async () => {
+    // arrange
+    const products: readonly StoreProduct[] = [];
+
+    // act
+    renderStore({ paidProductsOffered: false, products });
+
+    // assert
+    expect(
+      await screen.findByRole("heading", {
+        level: 2,
+        name: "The store is getting ready",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Free resources" }),
+    ).toBeInTheDocument();
+  });
+
+  it("keeps today's store when paid products are offered", async () => {
+    // arrange
+    const products = [createProduct(), createPlan()];
+
+    // act
+    renderStore({ paidProductsOffered: true, products });
+
+    // assert
+    expect(
+      await screen.findByRole("heading", {
+        level: 1,
+        name: "Find the right plan",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("radiogroup", { name: "Currency" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Plans" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("region", { name: "Free resources" }),
+    ).toBeInTheDocument();
+  });
+});
+
 describe("returning from a cancelled payment", () => {
   it("opens her saved cart with the payment notice and drops the return marker from the address", async () => {
     // arrange
@@ -941,6 +1013,7 @@ function seedCancelledCheckout() {
 
 function renderStore(options: {
   catalog?: { products: readonly StoreProduct[] };
+  paidProductsOffered?: boolean;
   catalogError?: Response;
   initialCurrency?: StoreCurrency;
   products?: readonly StoreProduct[];
@@ -951,7 +1024,10 @@ function renderStore(options: {
       throw options.catalogError;
     }
 
-    return { products: options.catalog?.products ?? options.products ?? [] };
+    return {
+      paidProductsOffered: options.paidProductsOffered ?? true,
+      products: options.catalog?.products ?? options.products ?? [],
+    };
   };
   const router = createMemoryRouter(
     [
