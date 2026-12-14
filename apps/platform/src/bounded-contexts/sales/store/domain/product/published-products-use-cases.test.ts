@@ -65,14 +65,14 @@ const paidProduct = PublishedProduct.reconstitute({
   }),
 });
 
-function offeringPaidProducts(storeCatalogPort: StoreCatalogPort) {
+function offeringCatalog(storeCatalogPort: StoreCatalogPort) {
   return new OfferedCatalog({
     storeCatalogPort,
     paidProductsOfferPort: { areOffered: vi.fn().mockResolvedValue(true) },
   });
 }
 
-function decliningPaidProducts(storeCatalogPort: StoreCatalogPort) {
+function decliningCatalog(storeCatalogPort: StoreCatalogPort) {
   return new OfferedCatalog({
     storeCatalogPort,
     paidProductsOfferPort: { areOffered: vi.fn().mockResolvedValue(false) },
@@ -83,7 +83,7 @@ describe("ListPublishedProductsUseCase", () => {
   it("returns the database-authoritative published catalog", async () => {
     // arrange
     const listPublishedProductsUseCase = new ListPublishedProductsUseCase({
-      offeredCatalog: offeringPaidProducts(createCatalog()),
+      offeredCatalog: offeringCatalog(createCatalog()),
     });
 
     // act
@@ -100,7 +100,7 @@ describe("ListPublishedProductsUseCase", () => {
   it("says paid products are not offered and lists only the free ones", async () => {
     // arrange
     const listPublishedProductsUseCase = new ListPublishedProductsUseCase({
-      offeredCatalog: decliningPaidProducts(
+      offeredCatalog: decliningCatalog(
         createCatalog({
           getPublishedCatalog: vi
             .fn()
@@ -128,7 +128,7 @@ describe("ListPublishedProductsUseCase", () => {
         .mockRejectedValue(new Error("database unavailable")),
     });
     const listPublishedProductsUseCase = new ListPublishedProductsUseCase({
-      offeredCatalog: offeringPaidProducts(storeCatalogPort),
+      offeredCatalog: offeringCatalog(storeCatalogPort),
     });
 
     // act
@@ -143,7 +143,7 @@ describe("FindPublishedProductUseCase", () => {
   it("returns the published product for a known slug", async () => {
     // arrange
     const findPublishedProductUseCase = new FindPublishedProductUseCase({
-      offeredCatalog: offeringPaidProducts(createCatalog()),
+      offeredCatalog: offeringCatalog(createCatalog()),
     });
 
     // act
@@ -159,7 +159,7 @@ describe("FindPublishedProductUseCase", () => {
       getPublishedProductBySlug: vi.fn().mockResolvedValue(null),
     });
     const findPublishedProductUseCase = new FindPublishedProductUseCase({
-      offeredCatalog: offeringPaidProducts(storeCatalogPort),
+      offeredCatalog: offeringCatalog(storeCatalogPort),
     });
 
     // act
@@ -172,7 +172,7 @@ describe("FindPublishedProductUseCase", () => {
   it("answers not found for a paid product while paid products are not offered", async () => {
     // arrange
     const findPublishedProductUseCase = new FindPublishedProductUseCase({
-      offeredCatalog: decliningPaidProducts(
+      offeredCatalog: decliningCatalog(
         createCatalog({
           getPublishedProductBySlug: vi.fn().mockResolvedValue(paidProduct),
         }),
@@ -194,7 +194,7 @@ describe("FindPublishedProductUseCase", () => {
         .mockRejectedValue(new Error("database unavailable")),
     });
     const findPublishedProductUseCase = new FindPublishedProductUseCase({
-      offeredCatalog: offeringPaidProducts(storeCatalogPort),
+      offeredCatalog: offeringCatalog(storeCatalogPort),
     });
 
     // act

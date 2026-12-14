@@ -82,16 +82,16 @@ export class PlaceOrderUseCase {
       return this.resume(existing, submission);
     }
 
-    const offered = await this.loadOffer();
+    const offeredProducts = await this.loadOfferedProducts();
 
-    if (offered === null) {
+    if (offeredProducts === null) {
       return { status: "checkout_unavailable" };
     }
 
     const placement = Order.place({
       id: this.options.orderIdsPort.generate(),
       request,
-      catalog: offered.products,
+      catalog: offeredProducts.products,
       consentVersions: this.options.consentVersionsPort.current(),
       payloadDigest,
       placedAt: this.options.clockPort.now(),
@@ -129,18 +129,18 @@ export class PlaceOrderUseCase {
       };
     }
 
-    const offered = await this.loadOffer();
+    const offeredProducts = await this.loadOfferedProducts();
 
-    if (offered === null) {
+    if (offeredProducts === null) {
       return { status: "checkout_unavailable" };
     }
 
-    if (!offered.paidProductsOffered) {
+    if (!offeredProducts.paidProductsOffered) {
       return {
         status: "unavailable_products",
-        availableProductSlugs: offeredSlugsAmong(
+        availableProductSlugs: this.offeredSlugsAmong(
           submission.productSlugs,
-          offered.products,
+          offeredProducts.products,
         ),
       };
     }
@@ -182,20 +182,20 @@ export class PlaceOrderUseCase {
     return { status: "opened", checkoutUrl: checkout.url };
   }
 
-  private async loadOffer(): Promise<OfferedProducts | null> {
+  private async loadOfferedProducts(): Promise<OfferedProducts | null> {
     try {
       return await this.options.offeredCatalog.list();
     } catch {
       return null;
     }
   }
-}
 
-function offeredSlugsAmong(
-  productSlugs: readonly string[],
-  products: readonly PublishedProduct[],
-): string[] {
-  const offeredSlugs = new Set(products.map((product) => product.slug));
+  private offeredSlugsAmong(
+    productSlugs: readonly string[],
+    products: readonly PublishedProduct[],
+  ): string[] {
+    const offeredSlugs = new Set(products.map((product) => product.slug));
 
-  return productSlugs.filter((slug) => offeredSlugs.has(slug));
+    return productSlugs.filter((slug) => offeredSlugs.has(slug));
+  }
 }
