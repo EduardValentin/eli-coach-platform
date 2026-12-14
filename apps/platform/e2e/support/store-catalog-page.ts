@@ -43,6 +43,31 @@ export class StoreCatalogPage {
     ).toBeVisible();
   }
 
+  async openFreeOnly(): Promise<void> {
+    await this.page.goto(`${STORE_PATH}?ff.STORE_PAID_PRODUCTS=false`);
+    await expect(
+      this.page.getByRole("heading", { name: "Free resources", exact: true }),
+    ).toBeVisible();
+  }
+
+  async expectNoCurrencyChoice(): Promise<void> {
+    await expect(
+      this.page.getByRole("radiogroup", { name: "Currency" }),
+    ).toHaveCount(0);
+  }
+
+  async expectFreeGetAction(title: string): Promise<void> {
+    await expect(
+      this.page.getByRole("button", { name: `Get ${title} for free` }),
+    ).toBeVisible();
+  }
+
+  async expectNoProductTitled(title: string): Promise<void> {
+    await expect(
+      this.page.getByRole("heading", { name: title, exact: true }),
+    ).toHaveCount(0);
+  }
+
   async chooseCurrency(currency: StoreCurrency): Promise<void> {
     const option = this.currencyOption(currency);
 

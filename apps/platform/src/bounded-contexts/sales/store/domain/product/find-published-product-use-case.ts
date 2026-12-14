@@ -1,5 +1,5 @@
+import type { OfferedCatalog } from "./offered-catalog";
 import type { PublishedProduct } from "./product";
-import type { StoreCatalogPort } from "./store-catalog-port";
 
 export type PublishedProductResult =
   | { status: "available"; product: PublishedProduct }
@@ -7,14 +7,11 @@ export type PublishedProductResult =
   | { status: "unavailable" };
 
 export class FindPublishedProductUseCase {
-  constructor(
-    private readonly options: { storeCatalogPort: StoreCatalogPort },
-  ) {}
+  constructor(private readonly options: { offeredCatalog: OfferedCatalog }) {}
 
   async execute(slug: string): Promise<PublishedProductResult> {
     try {
-      const product =
-        await this.options.storeCatalogPort.getPublishedProductBySlug(slug);
+      const product = await this.options.offeredCatalog.findBySlug(slug);
 
       return product
         ? { status: "available", product }

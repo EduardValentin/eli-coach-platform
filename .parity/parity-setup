@@ -4,8 +4,16 @@
 # PARITY_SETUP=store publishes the Store catalog instead, as a signed-out run
 # (apps/platform/e2e/parity/store-seed.ts).
 set -eu
+root="$(cd "$(dirname "$0")/.." && pwd)"
 platform="$(cd "$(dirname "$0")/../apps/platform" && pwd)"
 cd "$platform"
+
+if ! command -v node >/dev/null 2>&1; then
+  nvm_node="${NVM_DIR:-$(cd ~ && pwd)/.nvm}/versions/node/v$(tr -d '[:space:]' < "$root/.nvmrc")/bin"
+  if [ -d "$nvm_node" ]; then
+    PATH="$nvm_node:$PATH"
+  fi
+fi
 
 case "${PARITY_SETUP:-}" in
   "") script=parity-setup ;;
@@ -15,5 +23,9 @@ case "${PARITY_SETUP:-}" in
     exit 2
     ;;
 esac
+
+if [ -x ./node_modules/.bin/tsx ]; then
+  exec ./node_modules/.bin/tsx "e2e/parity/$script.ts" "$@"
+fi
 
 exec pnpm exec tsx "e2e/parity/$script.ts" "$@"

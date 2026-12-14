@@ -515,3 +515,35 @@ describe('DevToggle waitlist confirmation link', () => {
     );
   });
 });
+
+describe('DevToggle store tab', () => {
+  it('offers paid products by default, ahead of the empty catalog switch', async () => {
+    // arrange
+    renderDevToggle();
+
+    // act
+    await openDevSettings();
+    await userEvent.setup().click(screen.getByRole('tab', { name: 'Store' }));
+
+    // assert
+    const paidProducts = screen.getByRole('checkbox', { name: 'Paid products' });
+    const emptyCatalog = screen.getByRole('checkbox', { name: 'Empty catalog' });
+    expect(paidProducts).toBeChecked();
+    expect(paidProducts.compareDocumentPosition(emptyCatalog) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('keeps the paid products switch off in the address so the state can be shared', async () => {
+    // arrange
+    const user = userEvent.setup();
+    renderDevToggle();
+    await openDevSettings();
+    await user.click(screen.getByRole('tab', { name: 'Store' }));
+
+    // act
+    await user.click(screen.getByRole('checkbox', { name: 'Paid products' }));
+
+    // assert
+    expect(screen.getByRole('checkbox', { name: 'Paid products' })).not.toBeChecked();
+    expect(window.location.search).toContain('paidproducts=0');
+  });
+});

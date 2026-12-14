@@ -20,14 +20,17 @@ import {
   FindPublishedCoverUseCase,
   FindPublishedProductUseCase,
   ListPublishedProductsUseCase,
+  OfferedCatalog,
   PlanNewProductUseCase,
   PlanProductRevisionUseCase,
   PublishNewProductUseCase,
   PublishProductVersionUseCase,
   RetireProductUseCase,
+  type PaidProductsOfferPort,
 } from "~/bounded-contexts/sales/store/domain/product";
 import type { ClockPort } from "~/bounded-contexts/sales/store/domain/clock-port";
 import type { TermsFacade } from "~/bounded-contexts/legal/public";
+import type { FeatureFlagsFacade } from "~/bounded-contexts/operations/public/feature-flags-facade";
 import type { ApiKeyAccountsFacade } from "~/bounded-contexts/access/public/api-key-accounts-facade";
 import type { BotVerifierPort } from "~/shared/submission-checks/bot-detection/index.server";
 import type { ProductEmailPort } from "~/shared/email/index.server";
@@ -67,6 +70,7 @@ import { StoreIncidentsAdapter } from "~/bounded-contexts/sales/store/adapters/o
 import { LegalConsentVersionsAdapter } from "~/bounded-contexts/sales/store/adapters/outbound/legal/legal-consent-versions-adapter.server";
 import { createManagementAuthConfig } from "~/bounded-contexts/sales/store/adapters/inbound/http/management/management-auth/management-auth-config.server";
 import { ApiKeyManagementAuthenticatorAdapter } from "~/bounded-contexts/sales/store/adapters/outbound/access/api-key-management-authenticator-adapter.server";
+import { OperationsPaidProductsOfferAdapter } from "~/bounded-contexts/sales/store/adapters/outbound/operations/operations-paid-products-offer-adapter.server";
 
 type ManagementAuth = {
   managementAuthenticatorPort: ManagementAuthenticatorPort;
@@ -80,6 +84,7 @@ export type StoreFeatureHandles = {
   contactEmail: string;
   database: DatabaseClient;
   emailAcceptancePort: EmailAcceptancePort;
+  featureFlagsFacade: FeatureFlagsFacade;
   loggerPort: LoggerPort;
   managementAuth: ManagementAuth;
   paymentProvider: PaymentProvider;
@@ -88,6 +93,20 @@ export type StoreFeatureHandles = {
   storeAssetRoot: string;
   termsFacade: TermsFacade;
 };
+
+const NEVER_OFFERED: PaidProductsOfferPort = {
+  areOffered: () => Promise.resolve(false),
+};
+
+function createPaidProductsOfferPort(
+  handles: Pick<StoreFeatureHandles, "featureFlagsFacade" | "paymentProvider">,
+): PaidProductsOfferPort {
+  if (handles.paymentProvider.name === "disabled") {
+    return NEVER_OFFERED;
+  }
+
+  return new OperationsPaidProductsOfferAdapter(handles.featureFlagsFacade);
+}
 
 type StoreComposition = {
   feature: StoreFeature;
@@ -104,11 +123,15 @@ export function composeStoreFeature(
   const postgresStoreCatalogRepository = new PostgresStoreCatalogRepository(
     handles.database,
   );
-  const listPublishedProductsUseCase = new ListPublishedProductsUseCase({
+  const offeredCatalog = new OfferedCatalog({
     storeCatalogPort: postgresStoreCatalogRepository,
+    paidProductsOfferPort: createPaidProductsOfferPort(handles),
+  });
+  const listPublishedProductsUseCase = new ListPublishedProductsUseCase({
+    offeredCatalog,
   });
   const findPublishedProductUseCase = new FindPublishedProductUseCase({
-    storeCatalogPort: postgresStoreCatalogRepository,
+    offeredCatalog,
   });
   const findPublishedCoverUseCase = new FindPublishedCoverUseCase({
     storeCatalogPort: postgresStoreCatalogRepository,
@@ -120,7 +143,7 @@ export function composeStoreFeature(
     storeAcquisitionsPort: new PostgresStoreAcquisitionRepository(
       handles.database,
     ),
-    storeCatalogPort: postgresStoreCatalogRepository,
+    offeredCatalog,
     clockPort: handles.clockPort,
     consentVersionsPort: new LegalConsentVersionsAdapter(handles.termsFacade),
     productDeliveryPort: createProductDeliveryAdapter(
@@ -196,7 +219,7 @@ export function composeStoreFeature(
       botVerifierPort: handles.botVerifierPort,
       placeOrderUseCase: new PlaceOrderUseCase({
         storeOrdersPort: postgresStoreOrderRepository,
-        storeCatalogPort: postgresStoreCatalogRepository,
+        offeredCatalog,
         storeCheckoutPort,
         clockPort: handles.clockPort,
         consentVersionsPort: new LegalConsentVersionsAdapter(

@@ -1,6 +1,7 @@
 import { useParams, Link } from 'react-router';
+import { useAppState } from '../context/AppContext';
 import { Navbar } from '../components/Navbar';
-import { useStore, isPaid, STORE_PRODUCTS } from '../context/StoreContext';
+import { useStore, isPaid, offeredStoreProducts } from '../context/StoreContext';
 import { ArrowLeft, ShoppingBag, Download } from 'lucide-react';
 import { motion } from 'motion/react';
 import { Card, CardContent } from '../components/ui/card';
@@ -13,8 +14,9 @@ import { ProductTag } from '../components/ProductTag';
 export function ProductDetails() {
   const { productId } = useParams<{ productId: string }>();
   const { addToCart, formatPrice } = useStore();
+  const { appState } = useAppState();
 
-  const product = STORE_PRODUCTS.find(p => p.id === productId);
+  const product = offeredStoreProducts(appState).find(p => p.id === productId);
 
   if (!product) {
     return (

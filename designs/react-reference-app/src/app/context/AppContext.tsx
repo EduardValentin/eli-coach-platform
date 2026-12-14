@@ -174,7 +174,7 @@ export function isSignedIn(session: PrototypeSession): boolean {
   return session !== 'anonymous';
 }
 
-type AppState = {
+export type AppState = {
   prototypeMode: PrototypeMode;
   session: PrototypeSession;
   signInOutcome: PrototypeSignInOutcome;
@@ -186,6 +186,7 @@ type AppState = {
   waitlistReducedPricingPlacesRemaining: PrototypeReducedPricingPlacesRemaining;
   waitlistConfirmationLink: WaitlistConfirmationLinkState;
   waitlistConfirmationPress: WaitlistConfirmationPressOutcome;
+  isStorePaidProductsOffered: boolean;
   isStoreCatalogEmpty: boolean;
   storeCheckoutOutcome: PrototypeStoreCheckoutOutcome;
   storePaidCheckoutOutcome: PrototypeStorePaidCheckoutOutcome;
@@ -267,6 +268,7 @@ const defaultState: AppState = {
   waitlistReducedPricingPlacesRemaining: PROTOTYPE_REDUCED_PRICING_PLACES_TOTAL,
   waitlistConfirmationLink: 'fresh',
   waitlistConfirmationPress: 'follows-places',
+  isStorePaidProductsOffered: true,
   isStoreCatalogEmpty: false,
   storeCheckoutOutcome: 'success',
   storePaidCheckoutOutcome: 'paid-success',
@@ -425,6 +427,9 @@ function parseDevParamsFromURL(): AppState {
     params.get('confirmpress'),
     defaultState.waitlistConfirmationPress,
   );
+  if (params.has('paidproducts')) {
+    state.isStorePaidProductsOffered = params.get('paidproducts') !== '0';
+  }
   if (params.has('storeempty')) {
     state.isStoreCatalogEmpty = params.get('storeempty') === '1';
   }
@@ -810,6 +815,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     url.searchParams.delete('places');
     url.searchParams.delete('confirmlink');
     url.searchParams.delete('confirmpress');
+    url.searchParams.delete('paidproducts');
     url.searchParams.delete('storeempty');
     url.searchParams.delete('checkout');
     url.searchParams.delete('paidcheckout');
@@ -900,6 +906,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (appState.waitlistConfirmationPress !== defaultState.waitlistConfirmationPress) {
       url.searchParams.set('confirmpress', appState.waitlistConfirmationPress);
     }
+    if (!appState.isStorePaidProductsOffered) url.searchParams.set('paidproducts', '0');
     if (appState.isStoreCatalogEmpty) url.searchParams.set('storeempty', '1');
     if (appState.storeCheckoutOutcome !== 'success') {
       url.searchParams.set('checkout', appState.storeCheckoutOutcome);

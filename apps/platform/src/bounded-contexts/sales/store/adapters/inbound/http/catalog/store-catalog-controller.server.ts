@@ -39,6 +39,7 @@ export class StoreCatalogController {
 
     return Response.json(
       storeCatalogResponseSchema.parse({
+        paidProductsOffered: result.paidProductsOffered,
         products: result.products.map((product) =>
           this.toStoreProduct(product),
         ),

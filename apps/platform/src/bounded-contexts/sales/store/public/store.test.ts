@@ -42,6 +42,7 @@ describe("Store contracts", () => {
           price: null,
         },
       ],
+      paidProductsOffered: false,
     };
 
     // act
@@ -75,6 +76,7 @@ describe("Store contracts", () => {
           price: { eurCents: 3900, usdCents: 4500 },
         },
       ],
+      paidProductsOffered: true,
     };
 
     // act

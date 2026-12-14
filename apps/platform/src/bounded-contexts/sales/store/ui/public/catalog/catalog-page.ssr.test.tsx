@@ -19,7 +19,10 @@ describe("store catalog server rendering", () => {
             <CatalogRoute />
           </StoreCartProvider>
         ),
-        loader: () => ({ products: [createProduct()] }),
+        loader: () => ({
+          paidProductsOffered: true,
+          products: [createProduct()],
+        }),
         path: "/store",
       },
     ]);
@@ -54,6 +57,7 @@ describe("store catalog server rendering", () => {
           </StoreCartProvider>
         ),
         loader: () => ({
+          paidProductsOffered: true,
           products: [
             createProduct(),
             {
@@ -91,6 +95,43 @@ describe("store catalog server rendering", () => {
     expect(html).toContain('href="/store/lean-kitchen"');
     expect(html).not.toContain('href="/store/hormone-harmony"');
     expect(html).toContain("Filter by Goal");
+  });
+
+  it("renders the free-only heading while paid products are not offered", async () => {
+    // arrange
+    const handler = createStaticHandler([
+      {
+        Component: () => (
+          <StoreCartProvider initialCurrency="EUR">
+            <CatalogRoute />
+          </StoreCartProvider>
+        ),
+        loader: () => ({
+          paidProductsOffered: false,
+          products: [createProduct()],
+        }),
+        path: "/store",
+      },
+    ]);
+    const context = await handler.query(
+      new Request("https://eli.example/store"),
+    );
+
+    if (context instanceof Response) {
+      throw new Error(`Expected route context, received ${context.status}.`);
+    }
+
+    const router = createStaticRouter(handler.dataRoutes, context);
+
+    // act
+    const html = renderToString(
+      <StaticRouterProvider context={context} router={router} />,
+    );
+
+    // assert
+    expect(html).toContain("Free resources</h1>");
+    expect(html).not.toContain("Find the right plan");
+    expect(html).not.toContain("Currency");
   });
 });
 

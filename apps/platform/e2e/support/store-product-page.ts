@@ -16,6 +16,15 @@ export class StoreProductPage {
     ).toBeVisible();
   }
 
+  async expectNotFound(product: { slug: string }): Promise<void> {
+    const response = await this.page.goto(storeProductPath(product.slug));
+
+    expect(response?.status()).toBe(404);
+    await expect(
+      this.page.getByRole("heading", { name: "Page not found", exact: true }),
+    ).toBeVisible();
+  }
+
   async expectPrice(price: string): Promise<void> {
     await expect(
       this.page.getByRole("main").getByText(price, { exact: true }),

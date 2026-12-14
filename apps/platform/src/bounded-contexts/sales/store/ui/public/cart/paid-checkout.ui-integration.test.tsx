@@ -462,6 +462,7 @@ function serveCatalog() {
     http.get(storeCatalogApiUrl(), () =>
       HttpResponse.json({
         products: [createPlan(), createProduct()],
+        paidProductsOffered: true,
         success: true,
       }),
     ),

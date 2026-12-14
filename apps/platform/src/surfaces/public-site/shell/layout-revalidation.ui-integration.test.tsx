@@ -34,6 +34,7 @@ import { presentBundleCards } from "~/bounded-contexts/sales/subscriptions/publi
 import { presentWaitlist } from "~/bounded-contexts/sales/waitlist/ui/shared/waitlist-presentation";
 import CatalogRoute, {
   shouldRevalidate as catalogShouldRevalidate,
+  type StoreCatalogLoaderData,
 } from "~/bounded-contexts/sales/store/ui/public/catalog/catalog-page";
 import PricingRoute from "~/surfaces/public-site/pages/pricing/pricing";
 
@@ -167,7 +168,11 @@ function renderPublicSite() {
         children: [
           {
             Component: CatalogRoute,
-            loader: () => ({ products: createCatalog() }),
+            loader: () =>
+              ({
+                paidProductsOffered: true,
+                products: createCatalog(),
+              }) satisfies StoreCatalogLoaderData,
             path: "store",
             shouldRevalidate: catalogShouldRevalidate,
           },

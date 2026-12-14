@@ -142,9 +142,13 @@ publication record has the operation `reprice_product` and
 `productVersionId: null`. A retired product (`product_retired`) and a change
 to the same amounts or from free to free (`price_unchanged`) are rejected.
 
-Until paid products can be bought, the Store refuses a free-resource request
-that includes a product that is paid at that moment; nothing is recorded or
-sent. Publish paid products on TEST only once checkout exists.
+Paid products publish and reprice normally. While paid products are not offered
+(see Business Rule 21 in `PRD.md`: the store is free-only), they stay out of the
+public store, their pages are not found, and a free-resource request or checkout
+that names one is refused with `unavailable_products`; nothing is recorded or
+sent. Once paid products are offered, a product that is paid at that moment is
+bought through checkout, not requested as a free resource: a free-resource
+request that includes one is refused with `paid_products`.
 
 ## Idempotency
 

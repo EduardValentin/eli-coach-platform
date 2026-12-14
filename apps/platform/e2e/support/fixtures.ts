@@ -163,6 +163,7 @@ type PlatformFixtures = {
   cleanDatabase: void;
   emptyCoachMailbox: void;
   siteOutOfWaitlistMode: void;
+  storeSellsPaidProducts: void;
   publicNav: PublicNav;
   clientPortalShell: ClientPortalShell;
   clientOnboarding: ClientOnboarding;
@@ -533,6 +534,17 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
   siteOutOfWaitlistMode: [
     async ({ cleanDatabase, page }, use) => {
       await page.goto("/?ff.WAITLIST_MODE=false");
+      await use();
+    },
+    { auto: true },
+  ],
+
+  // Journeys exercise the paid store; the flag is seeded off, so each test
+  // switches it on for its session before the journey's own first page.
+  storeSellsPaidProducts: [
+    async ({ page, siteOutOfWaitlistMode }, use) => {
+      void siteOutOfWaitlistMode;
+      await page.goto("/?ff.STORE_PAID_PRODUCTS=true");
       await use();
     },
     { auto: true },

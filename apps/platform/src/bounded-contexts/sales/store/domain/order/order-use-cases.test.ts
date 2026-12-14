@@ -1,8 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 
 import {
+  OfferedCatalog,
   ProductPricing,
   PublishedProduct,
+  type PaidProductsOfferPort,
   type StoreCatalogPort,
 } from "../product";
 
@@ -267,14 +269,26 @@ const orderTerms = {
   },
 };
 
+const offeringPaidProducts: PaidProductsOfferPort = {
+  areOffered: () => Promise.resolve(true),
+};
+const decliningPaidProducts: PaidProductsOfferPort = {
+  areOffered: () => Promise.resolve(false),
+};
+
 function createPlaceOrderUseCase(options: {
   storeOrdersPort?: StoreOrdersPort;
   storeCheckoutPort?: StoreCheckoutPort;
   storeCatalogPort?: StoreCatalogPort;
+  paidProductsOfferPort?: PaidProductsOfferPort;
 }) {
   return new PlaceOrderUseCase({
     storeOrdersPort: options.storeOrdersPort ?? createStoreOrders(),
-    storeCatalogPort: options.storeCatalogPort ?? createCatalog(),
+    offeredCatalog: new OfferedCatalog({
+      storeCatalogPort: options.storeCatalogPort ?? createCatalog(),
+      paidProductsOfferPort:
+        options.paidProductsOfferPort ?? offeringPaidProducts,
+    }),
     storeCheckoutPort: options.storeCheckoutPort ?? createCheckout(),
     clockPort: { now: () => now },
     consentVersionsPort: { current: () => consentVersions },
@@ -461,6 +475,114 @@ describe("PlaceOrderUseCase", () => {
       status: "paid",
       checkoutSessionId: "cs_test_order",
     });
+  });
+
+  describe("while paid products are not offered", () => {
+    it("refuses a new order naming a paid product as unavailable, listing the free products still offered", async () => {
+      // arrange
+      const storeOrdersPort = createStoreOrders();
+      const storeCheckoutPort = createCheckout();
+      const useCase = createPlaceOrderUseCase({
+        storeOrdersPort,
+        storeCheckoutPort,
+        paidProductsOfferPort: decliningPaidProducts,
+      });
+
+      // act
+      const result = await useCase.execute(command);
+
+      // assert
+      expect(result).toEqual({
+        status: "unavailable_products",
+        availableProductSlugs: ["hormone-harmony"],
+      });
+      expect(storeOrdersPort.place).not.toHaveBeenCalled();
+      expect(storeCheckoutPort.open).not.toHaveBeenCalled();
+    });
+
+    it("keeps no_paid_items for an order naming only free products", async () => {
+      // arrange
+      const useCase = createPlaceOrderUseCase({
+        paidProductsOfferPort: decliningPaidProducts,
+      });
+
+      // act
+      const result = await useCase.execute({
+        ...command,
+        productSlugs: ["hormone-harmony"],
+      });
+
+      // assert
+      expect(result).toEqual({ status: "no_paid_items" });
+    });
+
+    it("answers paid for a replay of an order that already has a payment", async () => {
+      // arrange
+      const storeOrdersPort = createStoreOrders({
+        findByIdempotencyKey: vi.fn().mockResolvedValue(paidOrder()),
+      });
+      const useCase = createPlaceOrderUseCase({
+        storeOrdersPort,
+        paidProductsOfferPort: decliningPaidProducts,
+      });
+
+      // act
+      const result = await useCase.execute(command);
+
+      // assert
+      expect(result).toEqual({
+        status: "paid",
+        checkoutSessionId: "cs_test_order",
+      });
+    });
+
+    it("refuses a replay of an unpaid order instead of reopening its checkout", async () => {
+      // arrange
+      const storeOrdersPort = createStoreOrders({
+        findByIdempotencyKey: vi
+          .fn()
+          .mockResolvedValue(withCheckout(pendingOrder())),
+      });
+      const storeCheckoutPort = createCheckout();
+      const useCase = createPlaceOrderUseCase({
+        storeOrdersPort,
+        storeCheckoutPort,
+        paidProductsOfferPort: decliningPaidProducts,
+      });
+
+      // act
+      const result = await useCase.execute(command);
+
+      // assert
+      expect(result).toEqual({
+        status: "unavailable_products",
+        availableProductSlugs: ["hormone-harmony"],
+      });
+      expect(storeCheckoutPort.open).not.toHaveBeenCalled();
+    });
+  });
+
+  it("answers checkout unavailable for a replay when the catalog cannot be read", async () => {
+    // arrange
+    const storeCatalogPort = createCatalog();
+    vi.mocked(storeCatalogPort.getPublishedCatalog).mockRejectedValue(
+      new Error("database unavailable"),
+    );
+    const storeCheckoutPort = createCheckout();
+    const useCase = createPlaceOrderUseCase({
+      storeOrdersPort: createStoreOrders({
+        findByIdempotencyKey: vi.fn().mockResolvedValue(pendingOrder()),
+      }),
+      storeCatalogPort,
+      storeCheckoutPort,
+    });
+
+    // act
+    const result = await useCase.execute(command);
+
+    // assert
+    expect(result).toEqual({ status: "checkout_unavailable" });
+    expect(storeCheckoutPort.open).not.toHaveBeenCalled();
   });
 
   it("refuses a changed submission under the same key", async () => {

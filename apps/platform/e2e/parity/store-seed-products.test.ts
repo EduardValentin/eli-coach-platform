@@ -29,6 +29,18 @@ const hormoneEbook: PrototypeProduct = {
   includes: ["Cycle Syncing Overview"],
 };
 
+const nutritionTipsPdf: PrototypeProduct = {
+  id: "nutrition-tips-pdf",
+  title: "Nutrition Tips PDF",
+  description: "Simple habits for everyday eating.",
+  longDescription: "A short guide to building steady eating habits.",
+  priceEUR: null,
+  priceUSD: null,
+  categories: ["Nutrition Plans"],
+  goals: ["Wellness", "Fat Loss"],
+  includes: ["Habit Checklist"],
+};
+
 describe("publicationMetadataOf", () => {
   describe("visible fields", () => {
     it("carries the prototype product's card, detail and included copy", () => {
@@ -121,6 +133,21 @@ describe("publicationMetadataOf", () => {
 
       // assert
       expect(metadata.goalSlugs).toEqual(goalSlugs);
+    });
+
+    it("keeps a free nutrition plan's type and both goals in the prototype's order", () => {
+      // arrange
+      const product = nutritionTipsPdf;
+
+      // act
+      const metadata = publicationMetadataOf(product, "nutrition-tips-run1");
+
+      // assert
+      expect(metadata).toMatchObject({
+        typeSlugs: ["nutrition-plans"],
+        goalSlugs: ["wellness", "fat-loss"],
+        pricing: { kind: "free" },
+      });
     });
 
     it("refuses a label the Store taxonomy does not hold", () => {

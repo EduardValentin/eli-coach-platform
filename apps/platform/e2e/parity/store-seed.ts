@@ -27,11 +27,13 @@ import {
   type PrototypeProduct,
 } from "./store-seed-products";
 
-type SeedRun = ParityRun<{ slugs: string[] }>;
+type SeedExtra = {
+  slugs: string[];
+  paidProductsWereOn: boolean | null;
+  realUrl: string | null;
+};
+type SeedRun = ParityRun<SeedExtra>;
 
-// The prototype's first plan and first free resource, which the Store rows
-// compare against.
-const SEEDED_PRODUCT_IDS = ["fat-loss-30", "hormone-harmony-ebook"];
 const PROTOTYPE_STORE_MODULE = "src/app/context/StoreContext.tsx";
 
 const SEED_FOLDER = "store-seed";
@@ -44,6 +46,13 @@ const script = new ParityScript({
 });
 
 const RETIRED = 200;
+
+const PAID_PRODUCTS_FLAG = "STORE_PAID_PRODUCTS";
+
+const READ_FLAG = "select enabled from app.feature_flags where name = $1";
+
+const WRITE_FLAG =
+  "update app.feature_flags set enabled = $2, updated_at = now() where name = $1";
 
 const UNRETIRED_PRODUCT_IDS = `
   select id from app.products
@@ -69,7 +78,9 @@ function beginRun(outDirectory: string): SeedRun {
   }
 
   return script.createRun(file, (runId) => ({
-    slugs: SEEDED_PRODUCT_IDS.map((id) => seededSlugOf(id, runId)),
+    slugs: [],
+    paidProductsWereOn: null,
+    realUrl: null,
   }));
 }
 
@@ -80,7 +91,7 @@ function runFromPublishOutput(publishOutput: string): SeedRun {
     throw new ParityFailure("The publish output names no record.");
   }
 
-  return script.readRun<{ slugs: string[] }>(record);
+  return script.readRun<SeedExtra>(record);
 }
 
 async function readPrototypeProducts(
@@ -92,29 +103,17 @@ async function readPrototypeProducts(
     const page = await browser.newPage();
     await page.goto(prototypeUrl);
     const moduleUrl = new URL(PROTOTYPE_STORE_MODULE, page.url()).href;
-    const found = await page.evaluate(
-      async ({ url, ids }) => {
-        const store = await import(url);
+    const products = await page.evaluate(async (url) => {
+      const store = await import(url);
 
-        return ids.map(
-          (id) =>
-            (store.STORE_PRODUCTS as { id: string }[]).find(
-              (product) => product.id === id,
-            ) ?? null,
-        );
-      },
-      { url: moduleUrl, ids: SEEDED_PRODUCT_IDS },
-    );
+      return store.STORE_PRODUCTS as PrototypeProduct[];
+    }, moduleUrl);
 
-    return found.map((product, index) => {
-      if (!product) {
-        throw new ParityFailure(
-          `The prototype's store holds no ${SEEDED_PRODUCT_IDS[index]}.`,
-        );
-      }
+    if (products.length === 0) {
+      throw new ParityFailure("The prototype's store holds no products.");
+    }
 
-      return product as PrototypeProduct;
-    });
+    return products;
   } finally {
     await browser.close();
   }
@@ -202,15 +201,45 @@ async function unretiredProductIds(
   return rows.map(({ id }) => id);
 }
 
+// The paid rows keep their routes, so the run offers paid products and puts
+// the flag back as it found it.
+async function offerPaidProducts(run: SeedRun, pool: pg.Pool): Promise<void> {
+  const { rows } = await pool.query<{ enabled: boolean }>(READ_FLAG, [
+    PAID_PRODUCTS_FLAG,
+  ]);
+  const wasOn = rows[0]?.enabled ?? null;
+
+  run.update({ paidProductsWereOn: wasOn });
+  await pool.query(WRITE_FLAG, [PAID_PRODUCTS_FLAG, true]);
+}
+
+async function restorePaidProducts(run: SeedRun, pool: pg.Pool): Promise<void> {
+  const { paidProductsWereOn } = run.record;
+
+  if (typeof paidProductsWereOn === "boolean") {
+    await pool.query(WRITE_FLAG, [PAID_PRODUCTS_FLAG, paidProductsWereOn]);
+  }
+}
+
+function requiredRealUrl(run: SeedRun, realUrl: string | null): string {
+  if (!realUrl) {
+    throw new ParityFailure(`${run.file} records no real app URL.`);
+  }
+
+  return realUrl;
+}
+
 async function tearDown(
   run: SeedRun,
   {
     clerk,
     pool,
     realUrl,
-  }: { clerk: ClerkClient; pool: pg.Pool; realUrl: string },
+  }: { clerk: ClerkClient; pool: pg.Pool; realUrl: string | null },
 ): Promise<void> {
   const { runId, slugs, coachAuthSubjectId } = run.record;
+
+  await restorePaidProducts(run, pool);
 
   if (coachAuthSubjectId) {
     const productIds = await unretiredProductIds(pool, slugs);
@@ -218,7 +247,7 @@ async function tearDown(
     if (productIds.length > 0) {
       await withManagementApi(
         clerk,
-        { realUrl, coachAuthSubjectId },
+        { realUrl: requiredRealUrl(run, realUrl), coachAuthSubjectId },
         async (management) => {
           for (const productId of productIds) {
             await retireProduct(management, productId);
@@ -251,26 +280,33 @@ async function tearDown(
   run.removeFolder();
 }
 
-function seedContext(): { clerk: ClerkClient; pool: pg.Pool; realUrl: string } {
+function seedContext(): { clerk: ClerkClient; pool: pg.Pool } {
   loadE2eEnvironment();
   requireRealEnv("CLERK_SECRET_KEY");
 
   return {
     clerk: createClerkClient({ secretKey: requireEnv("CLERK_SECRET_KEY") }),
     pool: createE2eDatabasePool(requireEnv("DATABASE_NAME")),
-    realUrl: script.requireEnv("PARITY_REAL_URL"),
   };
 }
 
 async function publishWith(handOff: HandOff): Promise<void> {
   const outDirectory = script.requireEnv("PARITY_OUT");
+  const realUrl = script.requireEnv("PARITY_REAL_URL");
   const context = seedContext();
   const run = beginRun(outDirectory);
 
   try {
+    run.update({ realUrl });
+    await offerPaidProducts(run, context.pool);
     const products = await readPrototypeProducts(
       script.requireEnv("PARITY_PROTOTYPE_URL"),
     );
+    const seeded = products.map((product) => ({
+      product,
+      slug: seededSlugOf(product.id, run.record.runId),
+    }));
+    run.update({ slugs: seeded.map(({ slug }) => slug) });
     const { authSubjectId: coachAuthSubjectId } = await run.provisionCoach(
       context.clerk,
       context.pool,
@@ -278,10 +314,9 @@ async function publishWith(handOff: HandOff): Promise<void> {
     const published: PublishedProduct[] = [];
     await withManagementApi(
       context.clerk,
-      { realUrl: context.realUrl, coachAuthSubjectId },
+      { realUrl, coachAuthSubjectId },
       async (management) => {
-        for (const product of products) {
-          const slug = seededSlugOf(product.id, run.record.runId);
+        for (const { product, slug } of seeded) {
           await publishProduct(management, { product, slug });
           published.push({ title: product.title, slug });
         }
@@ -292,7 +327,7 @@ async function publishWith(handOff: HandOff): Promise<void> {
     );
   } catch (error) {
     script.log("publish failed; removing what it made");
-    await tearDown(run, context).catch((cleanup: unknown) => {
+    await tearDown(run, { ...context, realUrl }).catch((cleanup: unknown) => {
       script.log(
         `cleanup failed: ${String(cleanup)}; retry with clean-up fed the line on stdout`,
       );
@@ -308,7 +343,7 @@ async function cleanUpRunOf(run: SeedRun): Promise<void> {
   const context = seedContext();
 
   try {
-    await tearDown(run, context);
+    await tearDown(run, { ...context, realUrl: run.record.realUrl });
   } finally {
     await context.pool.end();
   }
@@ -322,7 +357,7 @@ await script.run(
     start: () => publishWith(SETUP_HAND_OFF),
     stop: () =>
       cleanUpRunOf(
-        script.readRun<{ slugs: string[] }>(
+        script.readRun<SeedExtra>(
           recordFileIn(script.requireEnv("PARITY_OUT")),
         ),
       ),

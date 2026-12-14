@@ -1,8 +1,5 @@
 import { STRIPE_WEBHOOKS_API_PATH } from "~/bounded-contexts/sales/public/paths";
-import {
-  STORE_API_PATHS,
-  STORE_CHECKOUT_COMPLETE_PATH,
-} from "~/bounded-contexts/sales/store/public/paths";
+import { STORE_CHECKOUT_COMPLETE_PATH } from "~/bounded-contexts/sales/store/public/paths";
 import {
   SELECT_BUNDLE_ROUTE_SEGMENT,
   SUBSCRIPTIONS_API_PATHS,
@@ -11,7 +8,6 @@ import {
 
 const billingApiRoutes = new Set<string>([
   ...Object.values(SUBSCRIPTIONS_API_PATHS),
-  STORE_API_PATHS.checkouts,
   STRIPE_WEBHOOKS_API_PATH,
 ]);
 

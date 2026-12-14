@@ -19,7 +19,9 @@ import {
 } from "~/bounded-contexts/sales/public/request-context";
 import type { StoreProduct } from "~/bounded-contexts/sales/store/public/store";
 import { STORE_CURRENCY_COOKIE_NAME } from "~/bounded-contexts/sales/store/public/store-currency";
-import CatalogRoute from "~/bounded-contexts/sales/store/ui/public/catalog/catalog-page";
+import CatalogRoute, {
+  type StoreCatalogLoaderData,
+} from "~/bounded-contexts/sales/store/ui/public/catalog/catalog-page";
 import { runtimeConfigContext } from "~/composition-root/guards/runtime-config-context.server";
 import {
   contextEntry,
@@ -62,7 +64,11 @@ async function renderStorePage(request: Request): Promise<string> {
       children: [
         {
           Component: CatalogRoute,
-          loader: () => ({ products: [createPlan()] }),
+          loader: () =>
+            ({
+              paidProductsOffered: true,
+              products: [createPlan()],
+            }) satisfies StoreCatalogLoaderData,
           path: "store",
         },
       ],

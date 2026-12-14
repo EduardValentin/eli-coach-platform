@@ -37,6 +37,7 @@ export const storeProductSchema = z.object({
 const storeCatalogSuccessSchema = z.object({
   success: z.literal(true),
   products: z.array(storeProductSchema),
+  paidProductsOffered: z.boolean(),
 });
 
 const storeCatalogErrorSchema = z.object({
