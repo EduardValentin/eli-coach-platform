@@ -219,6 +219,20 @@ describe('Promo sign-ups page', () => {
     await waitForElementToBeRemoved(status, LOAD_TIMEOUT);
   });
 
+  it('holds the place of the count in the header while loading', async () => {
+    // arrange
+    // act
+    renderAt('/coach/promos?session=coach');
+
+    // assert
+    const status = screen.getByRole('status', { name: 'Loading promo sign-ups' });
+    const header = screen.getByRole('heading', { level: 1, name: 'Promo sign-ups' }).closest('header');
+    expect(header?.querySelector('[data-slot="skeleton"]')).not.toBeNull();
+    await waitForElementToBeRemoved(status, LOAD_TIMEOUT);
+    expect(screen.getByText('12 sign-ups')).toBeInTheDocument();
+    expect(document.querySelector('header [data-slot="skeleton"]')).toBeNull();
+  });
+
   it('hides the pager when everything fits on one page', async () => {
     // arrange
     const { user } = await loadedPage('/coach/promos?session=coach');

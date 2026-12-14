@@ -231,7 +231,7 @@ function SkeletonRow() {
   return (
     <TableRow>
       <TableCell stackArea="primary">
-        <Skeleton className="h-4 w-3/5" />
+        <Skeleton className="h-4 w-52" />
       </TableCell>
       <TableCell stackArea="meta">
         <Skeleton className="inline-block h-4 w-24 align-middle" />
@@ -240,7 +240,7 @@ function SkeletonRow() {
         <Skeleton className="inline-block h-4 w-24 align-middle" />
       </TableCell>
       <TableCell stackArea="aside">
-        <Skeleton className="h-5.5 w-24" />
+        <Skeleton className="h-5.5 w-25" />
       </TableCell>
     </TableRow>
   );
@@ -252,6 +252,7 @@ function LoadingSignups() {
       <PortalPageHeader
         title="Promo sign-ups"
         subtitle="Everyone who signed up for a promo."
+        actions={<Skeleton className="h-6 w-20" />}
       />
       <fieldset disabled className="pointer-events-none m-0 min-w-0 border-0 p-0">
         <SignupsToolbar signups={[]} selection={NO_SELECTION} choose={() => {}} />
