@@ -86,3 +86,5 @@ pnpm test:lighthouse
 ## QA Testing
 
 If a QA agent performs manual testing on the application using playwright scripts. Then the QA agent must first inspect our e2e testing suite and configuration to understand the current shape, and integrate it's scripts cleanly into our e2e suite.
+
+QA and parity verifiers share the one local app and database and run one after another. A second local stack needs its own `LOCAL_POSTGRES_PORT`, and its own `LOCAL_POSTGRES_CONTAINER_NAME` when the container name is already in use, as the README describes; the per-worker databases belong to the end-to-end suite alone.

@@ -42,6 +42,11 @@ story at a time.
 Propose user stories as vertical slices. Vertical slices let a user story implementation
 go through multiple integration points so we fail fast if something is not working.
 
+Each story is one operation: one thing a user can now do, cut thin enough to
+ship without the others. Split a larger feature by operation, then by path (the
+main path before its variations and error cases), then by rule. Stories that
+change the same surface are ordered, not planned to run side by side.
+
 Stop and obtain explicit approval of the split. Do not draft final tickets or
 plan all stories in detail at this stage.
 
