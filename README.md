@@ -48,7 +48,7 @@ Alongside it lives a React reference prototype in [designs/react-reference-app](
 | [PRD.md](PRD.md) | Product requirements and canonical domain vocabulary |
 | [docs/](docs/) | [DATABASE.md](docs/DATABASE.md), [SECRET_MANAGEMENT.md](docs/SECRET_MANAGEMENT.md), [STORE_PUBLISHING.md](docs/STORE_PUBLISHING.md), [CLERK.md](docs/CLERK.md), [TERMS.md](docs/TERMS.md), [CLAUDE_WEB_SESSIONS.md](docs/CLAUDE_WEB_SESSIONS.md) |
 
-Boundary rules are stated in [tools/dependency-cruiser.config.cjs](tools/dependency-cruiser.config.cjs) and published surfaces in [knip.json](knip.json). `pnpm check:boundaries` runs dependency-cruiser and then `pnpm check:surfaces` (knip), directly inside `pnpm validate` and the Docker builder stage; both are proven in [tools/boundaries.test.mjs](tools/boundaries.test.mjs).
+Boundary rules are stated in [tools/dependency-cruiser.config.cjs](tools/dependency-cruiser.config.cjs) and published surfaces in [knip.json](knip.json). `pnpm check:boundaries` runs dependency-cruiser and then knip, directly inside `pnpm validate` and the Docker builder stage; both are proven in [tools/boundaries.test.mjs](tools/boundaries.test.mjs).
 
 ## Requirements
 
@@ -60,13 +60,9 @@ Boundary rules are stated in [tools/dependency-cruiser.config.cjs](tools/depende
 
 ```bash
 pnpm install
-pnpm secrets:local:prepare        # create gitignored /.env and /.env.postgres
-pnpm store:assets:local:prepare   # create the gitignored store asset root
-pnpm client:media:local:prepare   # create the gitignored progress photo root
-pnpm client:resources:local:prepare   # create the gitignored client resource root
-pnpm exercise:videos:local:prepare    # create the gitignored exercise video root
-pnpm recipe:photos:local:prepare      # create the gitignored recipe photo root
-pnpm db:bootstrap:local           # create the local database and roles
+pnpm local:prepare                # create the gitignored /.env, /.env.postgres and local storage roots
+pnpm docker:local:up              # start local Postgres
+pnpm db:setup:local               # create the local database and roles, then apply migrations
 ```
 
 `/.env` is loaded for local app startup and `/.env.postgres` by local Docker Postgres. TEST and PROD runtime secrets are not owned here — `terraform-infra` provisions them.
@@ -142,7 +138,7 @@ The suite starts one dev server per worker, on `localhost:3100` to `localhost:31
 
 Journeys that need a client who has already paid seed her with a real test-mode customer and subscription, held the way a recorded payment holds it, so cancelling, refunding and the payment-method page act on real Stripe objects; the subscription's product is one shared `e2e_coaching_subscription` product that stays in the test account. Each journey deletes the Clerk users it created and revokes their pending invitations as it ends; the suite then cancels the Stripe subscription and deletes the Stripe customer each purchase created, and deletes every seeded customer with its subscription. [docs/CLERK.md](docs/CLERK.md) describes the Clerk side.
 
-Every e2e test carries exactly one tag in its options: `test("…", { tag: "@critical" }, …)`. `@critical` marks the main path that must keep proving itself; `pnpm test:e2e:critical` runs only those. `@completeness` marks a check written to cover variants, refusals, layouts and edge states; it is not part of the critical run. `pnpm test:e2e` runs everything. `tools/e2e-tags.test.mjs` fails `pnpm validate` when a journey test has no tag, more than one, or a tag that is neither of the two, and `tools/e2e-fragile-patterns.test.mjs` fails it when anything under `apps/platform/e2e` finds a heading by its level, waits a fixed time or waits for a single file chooser. A browser check made during QA is a journey with page objects in `apps/platform/e2e`, never a scratch script.
+Every e2e test carries exactly one tag in its options: `test("…", { tag: "@critical" }, …)`. `@critical` marks the main path that must keep proving itself; `pnpm test:e2e --grep @critical` runs only those. `@completeness` marks a check written to cover variants, refusals, layouts and edge states; it is not part of the critical run. `pnpm test:e2e` runs everything. `tools/e2e-tags.test.mjs` fails `pnpm validate` when a journey test has no tag, more than one, or a tag that is neither of the two, and `tools/e2e-fragile-patterns.test.mjs` fails it when anything under `apps/platform/e2e` finds a heading by its level, waits a fixed time or waits for a single file chooser. A browser check made during QA is a journey with page objects in `apps/platform/e2e`, never a scratch script.
 
 ## Visual Parity Captures
 
@@ -187,10 +183,9 @@ pnpm typecheck       # TypeScript checks across every workspace package
 pnpm test            # typecheck, then run the unit and integration Vitest projects
 pnpm build           # build the platform app only
 pnpm validate        # lint, boundaries, unit and integration tests, and build: the workspace CI gate
-pnpm validate:quick  # the same without the integration suites
 pnpm test:lighthouse # Lighthouse CI over the built SSR server's public pages
 pnpm test:e2e        # Playwright: local-only, real Clerk and Stripe test mode (see End-to-End Journeys)
-pnpm test:e2e:critical # only the journeys tagged @critical
+pnpm test:e2e --grep @critical # only the journeys tagged @critical
 pnpm check:workflows # actionlint over .github/workflows (Docker)
 pnpm test:deploy-simulation # scripts/deploy/deploy.sh against a simulated host in a throwaway Docker daemon (see docs/RELEASE_AND_ROLLBACK.md)
 ```
@@ -202,7 +197,6 @@ CI runs the pieces of `pnpm validate` as parallel jobs in `.github/workflows/ci.
 ## Database
 
 ```bash
-pnpm db:bootstrap:local  # create the local database and roles
 pnpm db:setup:local      # re-run local setup
 pnpm db:generate         # generate a Drizzle migration from schema changes
 pnpm db:migrate          # apply migrations and seeds
