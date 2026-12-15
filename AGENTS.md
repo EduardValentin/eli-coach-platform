@@ -35,6 +35,8 @@ Live product on a production environment (PROD, `https://evoa.fit`).
 
 Run `pnpm check:static` before every commit; it is lint, type checking and the boundary checks without the tests. Keep `pnpm validate` as the gate before completion.
 
+Commits run the static check through a pre-commit hook in `tools/git-hooks` that `pnpm install` sets up; never bypass it with `--no-verify`. Every worktree of the repository shares the setting, and a branch without `tools/git-hooks` simply runs no hook.
+
 Before claiming completion or opening a PR:
 
 ```bash
