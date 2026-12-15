@@ -33,6 +33,8 @@ Live product on a production environment (PROD, `https://evoa.fit`).
 - Keep `docs/superpowers/` artifacts local and uncommitted unless asked.
 - Terms changes follow `docs/TERMS.md`. Store products are published only through the management API, per `docs/STORE_PUBLISHING.md`.
 
+Run `pnpm check:static` before every commit; it is lint, type checking and the boundary checks without the tests. Keep `pnpm validate` as the gate before completion.
+
 Before claiming completion or opening a PR:
 
 ```bash
