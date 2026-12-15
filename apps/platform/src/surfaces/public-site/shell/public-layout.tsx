@@ -51,10 +51,9 @@ export function PublicLayout(props: PublicLayoutProps) {
     storePath,
     waitlist,
   } = props;
-  // A visitor sees no auth controls at all during the waitlist — not even a
-  // Sign In — because there is nothing yet for them to sign into; the cart
-  // stays because the free Store is live in both modes.
-  const authControlsEnabled = waitlist.showsAuthControls;
+  // Signed-in visitors keep their portal link and Sign Out during the waitlist.
+  const showsAuthControls =
+    waitlist.offersSignIn || session.kind === "authenticated";
 
   return (
     <div
@@ -66,7 +65,7 @@ export function PublicLayout(props: PublicLayoutProps) {
       <SkipLink targetId={MAIN_CONTENT_ID} />
       <PublicNavigation
         actions={(appearance) =>
-          authControlsEnabled ? (
+          showsAuthControls ? (
             <AuthNavActions
               placement={HEADER_PLACEMENT_BY_APPEARANCE[appearance]}
               session={session}
@@ -80,7 +79,7 @@ export function PublicLayout(props: PublicLayoutProps) {
         }
         links={publicNavigationLinks}
         mobileActions={
-          authControlsEnabled ? (
+          showsAuthControls ? (
             <AuthNavActions
               placement="mobile-menu"
               session={session}

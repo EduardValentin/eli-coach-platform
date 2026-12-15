@@ -37,7 +37,8 @@ export function Navbar({ theme = 'transparent' }: { theme?: 'dark' | 'transparen
   // it stays out of the bar until the visitor has added a product.
   const hasCartItems = cart.length > 0;
   // The rule before the actions only earns its place when something follows it.
-  const hasNavActions = hasCartItems || !appState.isWaitlistMode;
+  const showsAuthControls = !appState.isWaitlistMode || isSignedIn(appState.session);
+  const hasNavActions = hasCartItems || showsAuthControls;
   const navigate = useNavigate();
   const { search } = useLocation();
   const [isSigningIn, setIsSigningIn] = useState(false);
@@ -126,7 +127,7 @@ export function Navbar({ theme = 'transparent' }: { theme?: 'dark' | 'transparen
 
       {hasNavActions && <div className="w-px h-4 bg-current opacity-20 mx-2"></div>}
 
-      {!appState.isWaitlistMode && (
+      {showsAuthControls && (
         <>
           {appState.session === 'client' && (
             <Link
@@ -146,6 +147,7 @@ export function Navbar({ theme = 'transparent' }: { theme?: 'dark' | 'transparen
           {appState.session === 'coach' && (
             <Link
               to="/coach"
+              data-parity="portal-link"
               className={buttonVariants({
                 lettering: 'wide',
                 size: 'xs',
@@ -174,7 +176,7 @@ export function Navbar({ theme = 'transparent' }: { theme?: 'dark' | 'transparen
         </button>
       )}
 
-      {!appState.isWaitlistMode && (
+      {showsAuthControls && (
         <button
           onClick={runAuthAction}
           aria-busy={isSigningIn}
@@ -292,7 +294,7 @@ export function Navbar({ theme = 'transparent' }: { theme?: 'dark' | 'transparen
               </motion.a>
             ))}
 
-            {!appState.isWaitlistMode && (
+            {showsAuthControls && (
               <motion.div
                 initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.8 }}
                 animate={{ opacity: 1, scale: 1 }}
@@ -325,6 +327,7 @@ export function Navbar({ theme = 'transparent' }: { theme?: 'dark' | 'transparen
               >
                 <Link
                   to="/coach"
+                  data-parity="portal-link"
                   onClick={menu.close}
                   className="text-2xl font-medium tracking-wide text-brand"
                 >
@@ -333,7 +336,7 @@ export function Navbar({ theme = 'transparent' }: { theme?: 'dark' | 'transparen
               </motion.div>
             )}
 
-            {!appState.isWaitlistMode && (
+            {showsAuthControls && (
               <motion.button
                 initial={prefersReducedMotion ? false : { opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}

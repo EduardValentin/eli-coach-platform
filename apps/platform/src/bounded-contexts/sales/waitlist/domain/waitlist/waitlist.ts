@@ -27,6 +27,9 @@ export type WaitlistConfirmedOutcome = "reserved" | "regular";
 
 export type WaitlistReducedPricing = "offered" | "not-offered";
 
+export type PromoSignupStatus =
+  "reduced-price" | "regular-price" | "not-confirmed";
+
 type WaitlistProps = {
   offer: WaitlistOffer;
 };
@@ -48,6 +51,19 @@ export class Waitlist {
     pricing: WaitlistSignupPricing,
   ): WaitlistConfirmedOutcome {
     return pricing === "reduced" ? "reserved" : "regular";
+  }
+
+  static signupStatusOf(entry: {
+    confirmedAt: Date | null;
+    pricing: WaitlistSignupPricing;
+  }): PromoSignupStatus {
+    if (entry.confirmedAt === null) {
+      return "not-confirmed";
+    }
+
+    return Waitlist.confirmedOutcomeOf(entry.pricing) === "reserved"
+      ? "reduced-price"
+      : "regular-price";
   }
 
   reducedPricingOffer(

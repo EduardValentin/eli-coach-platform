@@ -14,6 +14,10 @@ import {
   PROTOTYPE_REDUCED_PRICING_PLACES_TOTAL,
   reducedPricingPlacesRemainingFor,
 } from '../context/AppContext';
+import {
+  PROTOTYPE_PROMO_SIGNUPS,
+  type PrototypePromoSignups,
+} from '../services/promoSignupService';
 import type { PrototypeStoreCheckoutOutcome } from '../services/storeAcquisitionService';
 import {
   PROTOTYPE_STORE_ORDER_RESEND_OUTCOMES,
@@ -287,6 +291,14 @@ function parseClientsRosterControl(value: string): PrototypeClientsRoster {
   );
 
   return roster ?? 'seeded';
+}
+
+function parsePromoSignupsControl(value: string): PrototypePromoSignups {
+  const outcome = PROTOTYPE_PROMO_SIGNUPS.find(
+    (candidate) => candidate === value,
+  );
+
+  return outcome ?? 'seeded';
 }
 
 function parseBookingOutcomeControl(value: string): PrototypeBookingOutcome {
@@ -1350,6 +1362,33 @@ export function DevToggle() {
                       <SelectItem value="empty">Empty</SelectItem>
                       <SelectItem value="unavailable">
                         Clients unavailable
+                      </SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label
+                    htmlFor="dev-promo-signups"
+                    className="text-xs font-semibold text-copy-muted uppercase tracking-wider"
+                  >
+                    Promo sign-ups
+                  </Label>
+                  <Select
+                    value={appState.promoSignups}
+                    onValueChange={(value) =>
+                      setAppState({
+                        promoSignups: parsePromoSignupsControl(value),
+                      })
+                    }
+                  >
+                    <SelectTrigger id="dev-promo-signups" className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent className={SELECT_CONTENT_CLASS}>
+                      <SelectItem value="seeded">Seeded</SelectItem>
+                      <SelectItem value="empty">Empty</SelectItem>
+                      <SelectItem value="unavailable">
+                        Promo sign-ups unavailable
                       </SelectItem>
                     </SelectContent>
                   </Select>

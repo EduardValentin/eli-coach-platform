@@ -43,6 +43,7 @@ import { CoachClientsPage } from "./coach-clients-page";
 import { CoachDashboardPage } from "./coach-dashboard";
 import { CoachMeetingRoom } from "./coach-meeting-room";
 import { CoachProgramPage } from "./coach-program-page";
+import { CoachPromoSignupsPage } from "./coach-promo-signups-page";
 import { CoachSettingsPage } from "./coach-settings-page";
 import { ExerciseEditorPage } from "./exercise-editor-page";
 import { ExerciseLibraryPage } from "./exercise-library-page";
@@ -194,6 +195,7 @@ type PlatformFixtures = {
   bookingPage: BookingPage;
   coachAssessmentCalls: CoachAssessmentCallsPage;
   coachClients: CoachClientsPage;
+  coachPromoSignups: CoachPromoSignupsPage;
   coachClient: CoachClientPage;
   coachClientProfile: CoachClientProfilePage;
   coachClientResources: CoachClientResourcesPage;
@@ -696,6 +698,10 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
 
   coachClients: async ({ page }, use) => {
     await use(new CoachClientsPage(page));
+  },
+
+  coachPromoSignups: async ({ page }, use) => {
+    await use(new CoachPromoSignupsPage(page));
   },
 
   coachClient: async ({ page }, use) => {

@@ -94,7 +94,7 @@ export function PublicAbout(props: PublicAboutProps) {
             ))}
           </ul>
 
-          {props.waitlist.showsAuthControls ? (
+          {props.waitlist.offersSignIn ? (
             <div
               className="mt-10 flex flex-wrap items-center justify-center gap-6 lg:justify-start"
               data-parity="about-actions"

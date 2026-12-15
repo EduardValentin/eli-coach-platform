@@ -30,7 +30,9 @@ export class CoachClientsPage {
   }
 
   private get searchField() {
-    return this.page.getByRole("searchbox", { name: "Search clients" });
+    return this.page.getByRole("searchbox", {
+      name: "Search by name or email",
+    });
   }
 
   private get clientRows() {

@@ -19,6 +19,7 @@ export type PortalLinks = {
 
 export type AccessRequestContext = {
   portal: PortalLinks;
+  redirectToOwnPortal(): never;
   requireAccount(options?: { role?: AccountRole }): SessionAccount;
   requirePortalAccess(role: AccountRole): SessionAccount;
   session: ResolvedSession;
@@ -27,6 +28,7 @@ export type AccessRequestContext = {
 export const accessContext: RouterContext<AccessRequestContext> =
   createContext<AccessRequestContext>({
     portal: { appBasePath: "/", publicAppUrl: undefined, signInUrl: "" },
+    redirectToOwnPortal: refuseUnauthenticated,
     requireAccount: refuseUnauthenticated,
     requirePortalAccess: refuseUnauthenticated,
     session: { kind: "anonymous" },

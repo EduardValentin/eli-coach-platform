@@ -4,6 +4,7 @@ import type pg from "pg";
 import { createTokenHasherAdapter } from "~/shared/tokens/create-token-hasher-adapter.server";
 import { WAITLIST_REDUCED_PRICING_CAP } from "~/bounded-contexts/sales/waitlist/domain/waitlist";
 
+import type { PromoSignupSeed } from "../support/promo-signup-records";
 import { ParityFailure } from "./parity-run";
 import { waitlistFixtureOf, WaitlistFixture } from "./waitlist-fixture";
 
@@ -44,6 +45,15 @@ describe("waitlistFixtureOf", () => {
     expect(choice).toEqual({ kind: "reduced-entry" });
   });
 
+  it.each(["promo-signups", "promo-signups-empty"])("accepts %s", (name) => {
+    // arrange
+    // act
+    const choice = waitlistFixtureOf(name);
+
+    // assert
+    expect(choice).toEqual({ kind: name });
+  });
+
   it.each([1, 2, 9, WAITLIST_REDUCED_PRICING_CAP])(
     "accepts reduced-entries:%i",
     (count) => {
@@ -72,7 +82,9 @@ describe("waitlistFixtureOf", () => {
 
     // assert
     expect(choose).toThrow(ParityFailure);
-    expect(choose).toThrow(/default, reduced-entry or reduced-entries:<n>/);
+    expect(choose).toThrow(
+      /default, reduced-entry, promo-signups, promo-signups-empty or reduced-entries:<n>/,
+    );
   });
 });
 
@@ -155,6 +167,43 @@ describe("WaitlistFixture", () => {
 
       // assert
       await expect(hold).rejects.toThrow(/not the 10/);
+    });
+  });
+
+  describe("holdExactlyPromoSignups", () => {
+    const seeds = (count: number): PromoSignupSeed[] =>
+      Array.from({ length: count }, (_, index) => ({
+        email: `promo-${index}@evoa.fit`,
+        signedUpAt: new Date("2026-12-01T12:00:00Z"),
+        status: "not-confirmed",
+      }));
+
+    it("passes when the table holds exactly the rows it inserted", async () => {
+      // arrange
+      const query = vi.fn().mockImplementation(async (sql: string) => ({
+        rows: sql.includes("count(*)") ? [{ total: 3 }] : [],
+      }));
+      const pool = { query } as unknown as pg.Pool;
+
+      // act
+      const hold = new WaitlistFixture(pool).holdExactlyPromoSignups(seeds(3));
+
+      // assert
+      await expect(hold).resolves.toBeUndefined();
+    });
+
+    it("fails when rows from elsewhere sit in the table", async () => {
+      // arrange
+      const query = vi.fn().mockImplementation(async (sql: string) => ({
+        rows: sql.includes("count(*)") ? [{ total: 5 }] : [],
+      }));
+      const pool = { query } as unknown as pg.Pool;
+
+      // act
+      const hold = new WaitlistFixture(pool).holdExactlyPromoSignups(seeds(3));
+
+      // assert
+      await expect(hold).rejects.toThrow(/holds 5 entries, not the 3/);
     });
   });
 

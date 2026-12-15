@@ -366,7 +366,7 @@ export function PublicPlatform() {
   const headingId = useId();
   const tabsRef = useRef<HTMLDivElement>(null);
   const phoneRef = useRef<HTMLDivElement>(null);
-  const hasMountedRef = useRef(false);
+  const capabilityInViewRef = useRef(activeCapability);
 
   const cycleCapability = (direction: 1 | -1) => {
     setActiveCapability((current) => {
@@ -380,10 +380,8 @@ export function PublicPlatform() {
   };
 
   useEffect(() => {
-    if (!hasMountedRef.current) {
-      hasMountedRef.current = true;
-      return;
-    }
+    if (capabilityInViewRef.current === activeCapability) return;
+    capabilityInViewRef.current = activeCapability;
     const tabs = tabsRef.current;
     if (!tabs) return;
     const activeButton = tabs.querySelector<HTMLElement>(

@@ -150,11 +150,13 @@ Every e2e test carries exactly one tag in its options: `test("…", { tag: "@cri
 
 | Run | Environment | Rows |
 | --- | --- | --- |
-| default | none (checks that the campaign holds 0 reduced entries) | the coach screens (`{builderClientId}` and the other client ids), C15 to C17 (a regular-price link), C329 "waitlist available", C373, C392, C396, C397; C14 and C18 need spent, voided and unpaid link variants, which are a follow-up |
+| default | none (checks that the campaign holds 0 reduced entries) | the coach screens (`{builderClientId}` and the other client ids), C15 to C17 (a regular-price link), C329 "waitlist available", C373, C392, C396, C397, C446, C447 (the coach portal link in waiting list mode; C24 and C25 are unaffected); C14 and C18 need spent, voided and unpaid link variants, which are a follow-up |
 | reduced-entry | `PARITY_WAITLIST_FIXTURE=reduced-entry` | C390 (also prints `reducedPaymentLinkToken`) and C395 (also prints `waitlistReservedToken`) |
 | reduced-entries:2 | `PARITY_WAITLIST_FIXTURE=reduced-entries:2` | C329 "8 spots left" |
 | reduced-entries:9 | `PARITY_WAITLIST_FIXTURE=reduced-entries:9` | C329 "1 spot left" |
 | reduced-entries:10 | `PARITY_WAITLIST_FIXTURE=reduced-entries:10` | C330 and C374: the cap is taken |
+| promo-signups | `PARITY_WAITLIST_FIXTURE=promo-signups` | C442, C445 (fails unless the table holds exactly the 12 samples) |
+| promo-signups-empty | `PARITY_WAITLIST_FIXTURE=promo-signups-empty` | C443 |
 | archived | `PARITY_ARCHIVED_EXERCISES="Barbell Back Squat,Walking Lunges"` | C366, alone in its run |
 | store | `PARITY_SETUP=store` | C291, C292, C440 and C441: publishes all eight prototype products, signed out; the run switches paid products on for C291 and C292 and restores them when it stops |
 | reading client | `PARITY_CLIENT=reading` | signed in as the reading client, a Clerk test user whose program the coach publishes: C34 "program ready", C404, C405, C408 and C409, and C69 `subscription-active` |
@@ -169,7 +171,7 @@ Every e2e test carries exactly one tag in its options: `test("…", { tag: "@cri
 
 `PARITY_PROGRAM` is `under-way`, `block-due` or `after-plan` or unset, and anything else fails. Its runs publish version 1 with the real app's clock moved back, so the real app must read the same clock file as the setup: start it from the worktree's root with `E2E_APP_PORT=<port> E2E_SERVER_CLOCK_FILE=<file> pnpm dev:e2e`, and give the capture the same `E2E_SERVER_CLOCK_FILE`; the setup fails when `PARITY_PROGRAM` is set without it, and its stop resets the clock. Set `PARITY_PROGRAM` and `E2E_SERVER_CLOCK_FILE` on the command line: the setup reads both before it loads `.env.e2e`. `dev:e2e` reads `../../.env`, so a worktree's root needs the root `.env` copied into it.
 
-`PARITY_WAITLIST_FIXTURE` is `default`, `reduced-entry` or `reduced-entries:<n>` with n from 1 to 10, and anything else fails. A counter run fails unless the campaign holds exactly n reduced entries, so a local database with others cannot shift a counter unnoticed. `PARITY_CLIENT` is one of the values above or unset, and anything else fails; set, it hands the capture her session instead of the coach's.
+`PARITY_WAITLIST_FIXTURE` is `default`, `reduced-entry`, `promo-signups`, `promo-signups-empty` or `reduced-entries:<n>` with n from 1 to 10, and anything else fails. The two promo runs issue only the regular payment link, and C444 is captured by hand, as C53 is. A counter run fails unless the campaign holds exactly n reduced entries, so a local database with others cannot shift a counter unnoticed. `PARITY_CLIENT` is one of the values above or unset, and anything else fails; set, it hands the capture her session instead of the coach's.
 
 - Choose the run's rows with `parity_map.py manifest --rows <ids>`; the capture fails fast on a step that matches no element (`--step-timeout`).
 - Waitlist rows are written directly, because a signup is only confirmed from the link in its email, which the setup cannot read.

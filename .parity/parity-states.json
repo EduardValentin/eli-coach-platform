@@ -2253,6 +2253,20 @@
       "wait": 400
     }
   ],
+  "coach-promos-active": [
+    {
+      "use": "pending-checkins-empty"
+    },
+    {
+      "click": "[data-parity=\"link-promos\"]"
+    },
+    {
+      "waitFor": "[data-parity=\"link-promos\"][aria-current=\"page\"]"
+    },
+    {
+      "waitFor": "main h1:has-text(\"Promo sign-ups\")"
+    }
+  ],
   "coach-resources-search-no-matches": [
     {
       "fill": [
@@ -2879,6 +2893,20 @@
     },
     {
       "waitFor": "[data-parity=\"row-1-name\"]"
+    },
+    {
+      "hover": "h1"
+    }
+  ],
+  "filter-promo-not-confirmed": [
+    {
+      "use": "open-promo-status-filter"
+    },
+    {
+      "click": "role=option[name=/^Not confirmed/]"
+    },
+    {
+      "waitFor": "[data-parity=\"row-1-email\"]"
     },
     {
       "hover": "h1"
@@ -4376,6 +4404,22 @@
       "waitFor": "[data-radix-popper-content-wrapper] > [role=\"dialog\"][data-state=\"open\"] input:focus"
     }
   ],
+  "open-promo-filter": [
+    {
+      "click": "[data-parity=\"promo-filter\"]"
+    },
+    {
+      "waitFor": "[data-parity=\"promo-count-all\"]"
+    }
+  ],
+  "open-promo-status-filter": [
+    {
+      "click": "[data-parity=\"promo-status-filter\"]"
+    },
+    {
+      "waitFor": "[data-parity=\"promo-status-count-all\"]"
+    }
+  ],
   "open-recipe-actions": [
     {
       "click": "role=button[name=\"Actions for Greek yogurt & oats\" s]"
@@ -4983,6 +5027,14 @@
     },
     {
       "waitFor": "role=dialog[name=\"This updates Jane’s profile\"]"
+    }
+  ],
+  "promo-signups-page-2": [
+    {
+      "click": "role=link[name=\"Go to page 2\"]"
+    },
+    {
+      "waitFor": "[data-parity=\"row-1-email\"]"
     }
   ],
   "ratio-hidden": {
@@ -5715,6 +5767,28 @@
       "fill": [
         "[data-parity=\"clients-search\"]",
         "no such client"
+      ]
+    },
+    {
+      "waitFor": "role=button[name=\"Clear filters\"]"
+    }
+  ],
+  "search-promo-signups": [
+    {
+      "fill": [
+        "[data-parity=\"promo-search\"]",
+        "ana"
+      ]
+    },
+    {
+      "waitFor": "[data-parity=\"row-1-email\"]"
+    }
+  ],
+  "search-promo-signups-no-match": [
+    {
+      "fill": [
+        "[data-parity=\"promo-search\"]",
+        "no such email"
       ]
     },
     {

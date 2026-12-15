@@ -9,6 +9,7 @@ import {
   type VisitorPrimaryGoal,
 } from '../../services/visitorProfile';
 import { FieldError } from '../FieldError';
+import { FieldHint } from '../FieldHint';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
@@ -102,9 +103,12 @@ export function BookingDetailsStep({
             value={form.email}
             onChange={(e) => form.setEmail(e.target.value)}
             aria-invalid={Boolean(fieldErrors.email) || undefined}
-            aria-describedby={fieldErrors.email ? 'email-error' : undefined}
+            aria-describedby={fieldErrors.email ? 'email-hint email-error' : 'email-hint'}
           />
         </div>
+        <FieldHint id="email-hint" data-parity="email-hint">
+          Signed up for a promo? Use the same email so it applies to you.
+        </FieldHint>
         <FieldError id="email-error" message={fieldErrors.email} />
       </div>
 

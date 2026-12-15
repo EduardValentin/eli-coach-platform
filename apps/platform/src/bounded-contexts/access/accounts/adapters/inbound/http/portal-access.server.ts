@@ -1,6 +1,7 @@
 import { redirect } from "react-router";
 
 import { Account } from "~/bounded-contexts/access/accounts/domain/account";
+import { PORTAL_PATH_BY_ROLE } from "~/bounded-contexts/access/public/paths";
 import type {
   AccessRequestContext,
   AccountRole,
@@ -31,6 +32,16 @@ export function createAccessRequestContext(
 ): AccessRequestContext {
   return {
     portal,
+    redirectToOwnPortal: () => {
+      if (session.kind === "anonymous") {
+        const entryUrl = new URL(requestUrl);
+        entryUrl.search = "";
+        entryUrl.hash = "";
+        throw redirect(buildSignInRedirectTarget(entryUrl, portal));
+      }
+
+      throw redirect(PORTAL_PATH_BY_ROLE[session.account.role]);
+    },
     requireAccount: (options) => requireAccount(session, options?.role),
     requirePortalAccess: (role) => {
       if (session.kind === "anonymous") {

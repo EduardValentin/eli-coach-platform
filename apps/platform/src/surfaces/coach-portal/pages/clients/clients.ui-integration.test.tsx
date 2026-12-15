@@ -197,7 +197,7 @@ describe("the coach's clients page", () => {
 
     // act
     await user.type(
-      screen.getByRole("searchbox", { name: "Search clients" }),
+      screen.getByRole("searchbox", { name: "Search by name or email" }),
       "STUDIO",
     );
 
@@ -304,7 +304,7 @@ describe("the coach's clients page", () => {
 
     // act
     await user.type(
-      screen.getByRole("searchbox", { name: "Search clients" }),
+      screen.getByRole("searchbox", { name: "Search by name or email" }),
       "ana",
     );
     await user.click(
@@ -609,7 +609,7 @@ function rowCells(index: number): string[] {
 }
 
 function searchBox(): HTMLElement {
-  return screen.getByRole("searchbox", { name: "Search clients" });
+  return screen.getByRole("searchbox", { name: "Search by name or email" });
 }
 
 type LayoutLoader = () => Promise<null> | null;

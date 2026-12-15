@@ -20,6 +20,7 @@ export type WaitlistOutcomeProps = {
 };
 
 const DEFAULT_CONTACT_EMAIL = 'contact@evoa.fit';
+const PLAN_LABEL = 'Every coaching plan';
 
 const BRAND = {
   pink: '#C81D6B',
@@ -62,6 +63,7 @@ const copy: Record<
       'Hi there,',
       "Thanks for jumping on the waitlist. I keep this round small on purpose — only a handful of people, so I can actually be there for each of you.",
       "Here's what happens next: when spots open, you'll hear from me with the link, reduced pricing on every plan, reserved only for early signups, and everything you need to decide if we're a fit. No pressure either way.",
+      'When you book your free assessment call, use this email address so your reduced price applies.',
       "If you've got questions in the meantime, hit reply. I read every message.",
       '— Eli',
     ],
@@ -126,6 +128,7 @@ export function WaitlistOutcome({
               </EmailHeading>
               <div style={heroAccentRuleStyle} />
               <EmailText style={heroSubheadStyle}>{content.subhead}</EmailText>
+              <EmailText style={heroPlanStyle}>{PLAN_LABEL}</EmailText>
             </EmailSection>
 
             <EmailSection style={letterSectionStyle}>
@@ -306,6 +309,21 @@ const heroSubheadStyle: React.CSSProperties = {
   maxWidth: '420px',
   marginLeft: 'auto',
   marginRight: 'auto',
+};
+
+const heroPlanStyle: React.CSSProperties = {
+  border: `1px solid ${BRAND.pinkBorder}`,
+  borderRadius: '999px',
+  color: BRAND.white,
+  display: 'inline-block',
+  fontFamily: FONT_SANS,
+  fontSize: '12px',
+  fontWeight: 600,
+  letterSpacing: '0.08em',
+  lineHeight: 1.4,
+  margin: '20px 0 0',
+  padding: '7px 14px',
+  textTransform: 'uppercase',
 };
 
 const letterSectionStyle: React.CSSProperties = {

@@ -1,6 +1,8 @@
 import type { Browser } from "@playwright/test";
 import type pg from "pg";
 
+import { SAMPLE_PROMO_SIGNUPS } from "../../test-support/promo-signups";
+import type { PromoSignupSeed } from "../support/promo-signup-records";
 import { AssessmentCallFixture } from "./assessment-call-fixture";
 import type { ParityRun } from "./parity-run";
 import { PaymentLinkFixture } from "./payment-link-fixture";
@@ -23,6 +25,14 @@ export const NO_CHECKOUT_FIXTURES: CheckoutFixtureRecord = {
   openedAvailability: false,
 };
 
+const PROMO_SIGNUP_SEEDS: readonly PromoSignupSeed[] = SAMPLE_PROMO_SIGNUPS.map(
+  ({ email, signedUpAt, status }) => ({
+    email,
+    signedUpAt: new Date(signedUpAt),
+    status,
+  }),
+);
+
 const FIRST_CALL_HOURS_AGO = 2;
 const HOURS_BETWEEN_CALLS = 2;
 
@@ -36,10 +46,10 @@ type CheckoutFixturesOptions = {
 
 export type CheckoutParams = {
   paymentLinkToken: string;
-  waitlistConfirmationToken: string;
+  waitlistConfirmationToken?: string;
   waitlistReservedToken?: string;
-  waitlistRegularToken: string;
-  waitlistInvalidToken: string;
+  waitlistRegularToken?: string;
+  waitlistInvalidToken?: string;
   reducedPaymentLinkToken?: string;
 };
 
@@ -62,6 +72,18 @@ export class CheckoutFixtures {
     });
     const paymentLinkToken = await this.issueLinkForNewCall();
     log(`minted a payment link for a regular-price visitor`);
+
+    if (
+      fixture.kind === "promo-signups" ||
+      fixture.kind === "promo-signups-empty"
+    ) {
+      await this.holdExactlyPromoSignups(
+        fixture.kind === "promo-signups" ? PROMO_SIGNUP_SEEDS : [],
+      );
+
+      return { paymentLinkToken };
+    }
+
     const confirmationTokens = await this.issueConfirmationLinks();
 
     if (fixture.kind === "reduced-entry") {
@@ -133,6 +155,20 @@ export class CheckoutFixtures {
     const { run } = this.options;
     run.update({ waitlistEmails: [...run.record.waitlistEmails, email] });
     await this.waitlist.confirmReducedEntry(email);
+  }
+
+  private async holdExactlyPromoSignups(
+    rows: readonly PromoSignupSeed[],
+  ): Promise<void> {
+    const { run, log } = this.options;
+    run.update({
+      waitlistEmails: [
+        ...run.record.waitlistEmails,
+        ...rows.map(({ email }) => email),
+      ],
+    });
+    await this.waitlist.holdExactlyPromoSignups(rows);
+    log(`the waitlist table holds exactly ${rows.length} promo sign-ups`);
   }
 
   private async holdExactlyReducedEntries(count: number): Promise<void> {

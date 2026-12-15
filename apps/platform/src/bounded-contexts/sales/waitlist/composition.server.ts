@@ -1,5 +1,8 @@
 import type { DatabaseClient } from "~/shared/database";
-import type { WaitlistConfig } from "~/bounded-contexts/sales/waitlist/config.server";
+import {
+  PROMO_NAME_BY_CAMPAIGN_SLUG,
+  type WaitlistConfig,
+} from "~/bounded-contexts/sales/waitlist/config.server";
 import type { PricingEligibilitySourceFacade } from "~/bounded-contexts/sales/waitlist/public/pricing-eligibility-source-facade";
 import type { EmailAcceptancePort } from "~/bounded-contexts/sales/waitlist/domain/email-acceptance-port";
 import type { FeatureFlagsFacade } from "~/bounded-contexts/operations/public/feature-flags-facade";
@@ -7,6 +10,7 @@ import {
   ConfirmWaitlistEntryUseCase,
   GetWaitlistUseCase,
   JoinWaitlistUseCase,
+  ListPromoSignupsUseCase,
   ResolveConfirmationLinkUseCase,
   Waitlist,
   type ClockPort,
@@ -16,6 +20,7 @@ import {
 import type { BotVerifierPort } from "~/shared/submission-checks/bot-detection/index.server";
 import type { ProductEmailPort } from "~/shared/email/index.server";
 
+import { CoachPromoSignupsController } from "~/bounded-contexts/sales/waitlist/adapters/inbound/http/coach/coach-promo-signups-controller.server";
 import { WaitlistController } from "~/bounded-contexts/sales/waitlist/adapters/inbound/http/waitlist-controller.server";
 import { PostgresWaitlistRepository } from "~/bounded-contexts/sales/waitlist/adapters/outbound/persistence/postgres-waitlist-repository.server";
 import { PostgresConfirmationLinksRepository } from "~/bounded-contexts/sales/waitlist/adapters/outbound/persistence/postgres-confirmation-links-repository.server";
@@ -82,6 +87,13 @@ export function composeWaitlistFeature(
 
   return {
     feature: {
+      coachPromoSignupsController: new CoachPromoSignupsController({
+        listPromoSignupsUseCase: new ListPromoSignupsUseCase({
+          promoNameByCampaignSlug: PROMO_NAME_BY_CAMPAIGN_SLUG,
+          promoSignupsPort: postgresWaitlistRepository,
+          waitlistIncidentsPort: waitlistIncidentsAdapter,
+        }),
+      }),
       waitlistController: new WaitlistController({
         botVerifierPort: handles.botVerifierPort,
         confirmWaitlistEntryUseCase: new ConfirmWaitlistEntryUseCase({

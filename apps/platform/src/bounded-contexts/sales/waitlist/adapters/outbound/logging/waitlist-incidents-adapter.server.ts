@@ -25,6 +25,12 @@ export class WaitlistIncidentsAdapter implements WaitlistIncidentsPort {
     });
   }
 
+  promoSignupsReadFailed() {
+    this.loggerPort.error("Promo sign-ups read failed.", {
+      errorCategory: "promo_signups_read_failure",
+    });
+  }
+
   waitlistModeReadFailed() {
     this.loggerPort.error("Waitlist mode feature flag read failed.", {
       errorCategory: "waitlist_mode_read_failure",

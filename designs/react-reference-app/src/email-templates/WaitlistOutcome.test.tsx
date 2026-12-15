@@ -28,6 +28,22 @@ describe('WaitlistOutcome', () => {
     expect(markup).not.toContain('CONFIRMED');
   });
 
+  it.each(['reduced', 'regular'] as const)('shows the plan line "Every coaching plan" in the hero of the %s variant', async (variant) => {
+    // arrange
+    await mountWaitlistOutcome(variant);
+
+    // act
+    const planLine = screen.getByText('Every coaching plan');
+
+    // assert
+    expect(planLine).toHaveStyle({
+      display: 'inline-block',
+      borderRadius: '999px',
+      padding: '7px 14px',
+      textTransform: 'uppercase',
+    });
+  });
+
   it('places the regular-pricing allocation before the confirmation, not at joining', async () => {
     // arrange
     // act
@@ -67,5 +83,26 @@ describe('WaitlistOutcome', () => {
       ),
     ).toBeInTheDocument();
     expect(screen.queryByText(/handful of women/)).not.toBeInTheDocument();
+  });
+
+  it('asks a reduced-price sign-up to book with this email address', async () => {
+    // arrange
+    const line =
+      'When you book your free assessment call, use this email address so your reduced price applies.';
+
+    // act
+    const markup = await renderedMarkup('reduced');
+
+    // assert
+    expect(markup).toContain(line);
+  });
+
+  it('leaves the same-email line out of the regular outcome', async () => {
+    // arrange
+    // act
+    const markup = await renderedMarkup('regular');
+
+    // assert
+    expect(markup).not.toContain('use this email address so your reduced price applies');
   });
 });

@@ -135,9 +135,10 @@ describe('CoachSidebar navigation links', () => {
       .map((link) => link.getAttribute('href'));
 
     // assert
-    expect(destinations.slice(-3)).toEqual([
+    expect(destinations.slice(-4)).toEqual([
       '/coach/checkins',
       '/coach/assessment-calls',
+      '/coach/promos',
       '/coach/settings',
     ]);
   });

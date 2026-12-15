@@ -49,6 +49,10 @@ import {
   PROFILE_SAVE_OUTCOMES,
   type ProfileSave,
 } from '../services/clientProfileService';
+import {
+  PROTOTYPE_PROMO_SIGNUPS,
+  type PrototypePromoSignups,
+} from '../services/promoSignupService';
 import { EXERCISE_SEEDS, type ExerciseSeed } from '../services/exerciseSamples';
 import { PROGRAM_SEEDS, seedRequiresProgramReady, type ProgramSeed } from '../services/programSamples';
 import { FOOD_SEEDS, type FoodSeed } from '../services/foodSamples';
@@ -223,6 +227,7 @@ export type AppState = {
   paymentPortalOutcome: PrototypePaymentPortalOutcome;
   invitationResendOutcome: PrototypeInvitationResendOutcome;
   clientsRoster: PrototypeClientsRoster;
+  promoSignups: PrototypePromoSignups;
   paymentLinkOutcome: PrototypePaymentLinkOutcome;
   paymentLinkState: PrototypePaymentLinkState;
   invitationLinkState: PrototypeInvitationLinkState;
@@ -305,6 +310,7 @@ const defaultState: AppState = {
   paymentPortalOutcome: 'works',
   invitationResendOutcome: 'sent',
   clientsRoster: 'seeded',
+  promoSignups: 'seeded',
   paymentLinkOutcome: 'sent',
   paymentLinkState: 'valid',
   invitationLinkState: 'valid',
@@ -633,6 +639,13 @@ function parseDevParamsFromURL(): AppState {
     (PROTOTYPE_CLIENTS_ROSTERS as readonly string[]).includes(clientsRoster)
   ) {
     state.clientsRoster = clientsRoster as PrototypeClientsRoster;
+  }
+  const promoSignups = params.get('promos');
+  if (
+    promoSignups &&
+    (PROTOTYPE_PROMO_SIGNUPS as readonly string[]).includes(promoSignups)
+  ) {
+    state.promoSignups = promoSignups as PrototypePromoSignups;
   }
   const paymentLink = params.get('paylink');
   if (
@@ -1017,6 +1030,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
     if (appState.clientsRoster !== defaultState.clientsRoster) {
       url.searchParams.set('jroster', appState.clientsRoster);
+    }
+    if (appState.promoSignups !== defaultState.promoSignups) {
+      url.searchParams.set('promos', appState.promoSignups);
     }
     if (appState.paymentLinkOutcome !== defaultState.paymentLinkOutcome) {
       url.searchParams.set('paylink', appState.paymentLinkOutcome);

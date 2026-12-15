@@ -341,7 +341,7 @@ describe('the coach clients list', () => {
     const user = renderList('?jstage=held');
     await chooseStatusOption(user, 'Active 1');
     await user.type(
-      screen.getByRole('searchbox', { name: 'Search clients' }),
+      screen.getByRole('searchbox', { name: 'Search by name or email' }),
       'jenkins',
     );
 
@@ -366,7 +366,7 @@ describe('the coach clients list', () => {
     await user.click(headerButton('Client'));
     await chooseStatusOption(user, 'Active 1');
     await user.type(
-      screen.getByRole('searchbox', { name: 'Search clients' }),
+      screen.getByRole('searchbox', { name: 'Search by name or email' }),
       'zzz',
     );
     expect(screen.getByText('No clients found')).toBeInTheDocument();
@@ -377,7 +377,7 @@ describe('the coach clients list', () => {
     // assert
     expect(statusSelect()).toHaveTextContent('All statuses');
     expect(
-      screen.getByRole('searchbox', { name: 'Search clients' }),
+      screen.getByRole('searchbox', { name: 'Search by name or email' }),
     ).toHaveValue('');
     expect(currentSearch()).toContain('sort=name');
     expect(currentSearch()).not.toMatch(/[?&]status=/);

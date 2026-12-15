@@ -283,6 +283,24 @@ describe('Book', BOOKING_FLOW, () => {
     ).toBeInTheDocument();
   });
 
+  it('tells a promo sign-up to use the same email, before any email error', async () => {
+    // arrange
+    const user = renderBook();
+
+    // act
+    await reachDetails(user);
+
+    // assert
+    const email = screen.getByRole('textbox', { name: 'Email Address (required)' });
+    expect(email).toHaveAccessibleDescription(
+      'Signed up for a promo? Use the same email so it applies to you.',
+    );
+    const hint = document.getElementById('email-hint');
+    expect(hint?.tagName).toBe('P');
+    expect(hint).toHaveClass('text-sm', 'text-text-muted');
+    expect(hint).toHaveAttribute('data-parity', 'email-hint');
+  });
+
   it('moves focus to the times heading when the visitor goes back to them', async () => {
     // arrange
     const user = renderBook();
@@ -347,7 +365,7 @@ describe('Book', BOOKING_FLOW, () => {
       'Enter your last name, up to 60 characters.',
     );
     expect(screen.getByRole('textbox', { name: 'Email Address (required)' })).toHaveAccessibleDescription(
-      'Enter a valid email address.',
+      'Signed up for a promo? Use the same email so it applies to you. Enter a valid email address.',
     );
     expect(screen.getByRole('button', { name: 'Date of birth (required)' })).toHaveAccessibleDescription(
       'Choose your date of birth.',

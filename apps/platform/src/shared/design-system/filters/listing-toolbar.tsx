@@ -19,7 +19,7 @@ export function ListingToolbar({
 }: ListingToolbarProps) {
   return (
     <div
-      className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between sm:gap-6"
+      className="mb-6 flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between sm:gap-x-6"
       data-parity={parity}
     >
       <div className="grid w-full gap-3 sm:w-fit sm:max-w-full">

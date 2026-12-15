@@ -376,7 +376,7 @@ export function ClientsList() {
         search={
           <SearchField
             id={SEARCH_FIELD_ID}
-            aria-label="Search clients"
+            aria-label="Search by name or email"
             data-parity="clients-search"
             placeholder="Search by name or email"
             className="w-full sm:w-72"

@@ -6,6 +6,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
+import { Select, SelectTrigger } from "../primitives/select";
 import { CountedSelect } from "./counted-select";
 
 type Equipment = "any" | "none";
@@ -27,7 +28,7 @@ afterEach(() => {
   cleanup();
 });
 
-function renderEquipmentFilter() {
+function renderEquipmentFilter(width?: "fluid" | "fixed") {
   const onChoose = vi.fn();
   render(
     <CountedSelect<Equipment>
@@ -39,6 +40,7 @@ function renderEquipmentFilter() {
       options={OPTIONS}
       triggerParity="equipment-filter"
       value="any"
+      width={width}
     />,
   );
   return { onChoose, user: userEvent.setup() };
@@ -90,5 +92,36 @@ describe("CountedSelect", () => {
 
     // assert
     expect(onChoose).toHaveBeenCalledExactlyOnceWith("none");
+  });
+
+  it("keeps its trigger at the fixed filter width when asked", () => {
+    // arrange, act
+    renderEquipmentFilter("fixed");
+
+    // assert
+    expect(screen.getByRole("combobox", { name: "Equipment" })).toHaveClass(
+      "w-full",
+      "sm:w-56",
+    );
+  });
+
+  it("keeps its trigger fluid by default", () => {
+    // arrange
+    render(
+      <Select>
+        <SelectTrigger aria-label="Plain" />
+      </Select>,
+    );
+    const plainClass = screen
+      .getByRole("combobox", { name: "Plain" })
+      .getAttribute("class");
+
+    // act
+    renderEquipmentFilter();
+
+    // assert
+    const trigger = screen.getByRole("combobox", { name: "Equipment" });
+    expect(trigger).not.toHaveClass("sm:w-56");
+    expect(trigger.getAttribute("class")).toBe(plainClass);
   });
 });
