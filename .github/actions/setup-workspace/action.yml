@@ -1,0 +1,20 @@
+name: Setup workspace
+description: Installs pnpm and Node, then the locked dependencies; the caller checks out first.
+
+runs:
+  using: composite
+  steps:
+    - name: Setup pnpm
+      uses: pnpm/action-setup@v6.1.0
+      with:
+        run_install: false
+
+    - name: Setup Node
+      uses: actions/setup-node@v7.1.0
+      with:
+        node-version-file: .node-version
+        cache: pnpm
+
+    - name: Install dependencies
+      shell: bash
+      run: pnpm install --frozen-lockfile
