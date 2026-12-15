@@ -39,7 +39,7 @@ It must also expose the public origin the app is served on:
 The platform reads published store covers and download files from a private
 asset root configured by `STORE_ASSET_ROOT`. Local development uses
 the gitignored `local/store-assets/` directory, created by
-`pnpm store:assets:local:prepare`. TEST bind-mounts the persistent
+`pnpm local:prepare`. TEST bind-mounts the persistent
 host directory `/srv/store-assets/eli-coach-platform` at
 `/srv/store-assets` as read-write in both blue and green platform containers.
 The asset root must never be served directly by the edge proxy; public covers
@@ -54,7 +54,7 @@ delivered. See [STORE_PUBLISHING.md](STORE_PUBLISHING.md).
 Progress photos live in a second private root, configured by
 `CLIENT_MEDIA_ROOT` when `CLIENT_MEDIA_PROVIDER=filesystem`. Local development
 uses the gitignored `local/client-media/` directory, created by
-`pnpm client:media:local:prepare`. TEST sets both values in
+`pnpm local:prepare`. TEST sets both values in
 `deploy/docker-compose.application.yml` and bind-mounts the persistent
 host directory `/srv/client-media/eli-coach-platform`, which the deploy script
 creates, at `/srv/client-media` as read-write in both blue and green platform
@@ -68,7 +68,7 @@ config validation, and a production runtime rejects the `replace-me`
 placeholder. The root holds plain private files. Unlike progress photos they are
 not encrypted, so it needs no key. Local development uses the gitignored
 `local/client-resources/` directory, created by
-`pnpm client:resources:local:prepare`. TEST sets the value in
+`pnpm local:prepare`. TEST sets the value in
 `deploy/docker-compose.application.yml` and bind-mounts the persistent
 host directory `/srv/client-resources/eli-coach-platform`, which the deploy
 script creates, at `/srv/client-resources` as read-write in both blue and green
@@ -81,7 +81,7 @@ Like the resource root it is required in every runtime with no provider switch,
 a production runtime rejects the `replace-me` placeholder, and it holds plain
 private files: coaching content, not client data, so it is not encrypted. Local
 development uses the gitignored `local/exercise-videos/` directory, created by
-`pnpm exercise:videos:local:prepare`. TEST sets the value in
+`pnpm local:prepare`. TEST sets the value in
 `deploy/docker-compose.application.yml` and bind-mounts the persistent host
 directory `/srv/exercise-videos/eli-coach-platform`, which the deploy script
 creates, at `/srv/exercise-videos` as read-write in both blue and green platform
@@ -94,7 +94,7 @@ the exercise video root it is required in every runtime with no provider
 switch, a production runtime rejects the `replace-me` placeholder, and it holds
 plain private files: coaching content, not client data, so it is not encrypted.
 Local development uses the gitignored `local/recipe-photos/` directory, created
-by `pnpm recipe:photos:local:prepare`. TEST sets the value in
+by `pnpm local:prepare`. TEST sets the value in
 `deploy/docker-compose.application.yml` and bind-mounts the persistent host
 directory `/srv/recipe-photos/eli-coach-platform`, which the deploy script
 creates, at `/srv/recipe-photos` as read-write in both blue and green platform
@@ -253,7 +253,7 @@ Local development uses gitignored files in the repository root:
 Create them from the checked-in local templates with:
 
 ```bash
-pnpm secrets:local:prepare
+pnpm local:prepare
 ```
 
 The local templates default to:

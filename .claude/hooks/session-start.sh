@@ -143,11 +143,8 @@ fi
 # platform container checks at startup, so db scripts and the dev server boot
 # without manual steps.
 
-pnpm secrets:local:prepare >/dev/null
-pnpm store:assets:local:prepare >/dev/null
-pnpm client:media:local:prepare >/dev/null
-pnpm client:resources:local:prepare >/dev/null
-log "local env files, store asset root, client media root and client resource root ready"
+pnpm local:prepare >/dev/null
+log "local env files and every local storage root ready"
 
 # --- Session environment ----------------------------------------------------
 
