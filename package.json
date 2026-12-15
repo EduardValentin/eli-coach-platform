@@ -18,10 +18,9 @@
   },
   "scripts": {
     "build": "pnpm --filter @eli-coach-platform/platform build",
-    "check:boundaries": "depcruise --config tools/dependency-cruiser.config.cjs apps/platform/src && node tools/no-cycles.mjs && pnpm check:surfaces && node tools/domain-layout.mjs",
+    "check:boundaries": "depcruise --config tools/dependency-cruiser.config.cjs apps/platform/src && node tools/no-cycles.mjs && knip --no-config-hints && node tools/domain-layout.mjs",
     "check:deploy": "rm -rf /tmp/eli-coach-platform-deploy-check && pnpm --filter @eli-coach-platform/platform --prod deploy /tmp/eli-coach-platform-deploy-check && node tools/check-deploy-resolves.mjs /tmp/eli-coach-platform-deploy-check",
     "check:deploy-config": "node tools/check-deploy-config.mjs",
-    "check:surfaces": "knip --no-config-hints",
     "check:workflows": "docker run --rm --volume \"$PWD:/repo\" --workdir /repo rhysd/actionlint@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667",
     "db:bootstrap:local": "./apps/platform/db/scripts/bootstrap-local.sh",
     "db:generate": "pnpm --filter @eli-coach-platform/platform run db:generate",
