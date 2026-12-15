@@ -7,7 +7,7 @@ if [ -z "$staged" ] || ! printf '%s\n' "$staged" | grep -qv '\.md$'; then
 fi
 
 if ! command -v pnpm >/dev/null 2>&1; then
-  echo "pre-commit: pnpm is not on PATH" >&2
+  echo "pre-commit: pnpm is not on PATH; commit from a shell where pnpm is available" >&2
   exit 1
 fi
 

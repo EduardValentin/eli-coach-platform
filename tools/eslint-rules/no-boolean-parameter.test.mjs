@@ -27,6 +27,11 @@ ruleTester.run("no-boolean-parameter", rule, {
     "type Props = { onOpenChange: (open: boolean) => void };",
     "interface Props { onOpenChange(open: boolean): void }",
     "class Plan { set archived(value: boolean) {} }",
+    "const handlers = { onChange: (checked: boolean) => {} };",
+    "function publish(plan: Plan, flag: boolean | string) {}",
+    "items.forEach(function (open: boolean) { log(open); });",
+    "const plans = { set archived(value: boolean) {} };",
+    "interface Toggle { (open: boolean): void }",
   ],
   invalid: [
     "function publish(plan: Plan, draft: boolean) {}",
@@ -40,6 +45,9 @@ ruleTester.run("no-boolean-parameter", rule, {
     "declare function publish(draft: boolean): void;",
     "class Plans { constructor(private readonly enabled: boolean) {} }",
     "function handleOpenChange(isOpen: boolean) {}",
+    "function publish(plan: Plan, draft: boolean | null) {}",
+    "function publish(plan: Plan, draft: boolean = false) {}",
+    "class Plans { constructor(enabled: boolean) {} }",
   ].map((code) => ({ code, errors: [booleanParameter] })),
 });
 
@@ -48,6 +56,10 @@ ruleTester.run("no-boolean-parameter overloads", rule, {
   invalid: [
     {
       code: "declare function publish(draft: boolean): void; declare function publish(draft: boolean, plan: Plan): void;",
+      errors: [booleanParameter, booleanParameter],
+    },
+    {
+      code: "class Plans { publish(draft: boolean): void; publish(draft: boolean, plan: Plan): void {} }",
       errors: [booleanParameter, booleanParameter],
     },
   ],

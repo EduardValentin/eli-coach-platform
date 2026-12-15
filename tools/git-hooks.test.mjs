@@ -27,13 +27,39 @@ function temporaryDirectory() {
   return directory;
 }
 
-function repoWith(stagedFiles, { nodeModules }) {
+function environmentWithoutGit() {
+  return Object.fromEntries(
+    Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_")),
+  );
+}
+
+function git(repo, args) {
+  execFileSync("git", args, { cwd: repo, env: environmentWithoutGit() });
+}
+
+function repoWith(stagedFiles, { nodeModules, deleted = [] }) {
   const repo = temporaryDirectory();
-  execFileSync("git", ["init", "--quiet"], { cwd: repo });
-  for (const file of stagedFiles) {
+  git(repo, ["init", "--quiet"]);
+  for (const file of [...deleted, ...stagedFiles]) {
     writeFileSync(join(repo, file), "content\n");
   }
-  execFileSync("git", ["add", ...stagedFiles], { cwd: repo });
+  if (deleted.length > 0) {
+    git(repo, ["add", ...deleted]);
+    git(repo, [
+      "-c",
+      "user.name=test",
+      "-c",
+      "user.email=test@example.com",
+      "commit",
+      "--quiet",
+      "-m",
+      "seed",
+    ]);
+    git(repo, ["rm", "--quiet", ...deleted]);
+  }
+  if (stagedFiles.length > 0) {
+    git(repo, ["add", ...stagedFiles]);
+  }
   if (nodeModules) {
     mkdirSync(join(repo, "node_modules"));
   }
@@ -70,6 +96,41 @@ afterEach(() => {
   }
 });
 
+describe("the test repository helper", () => {
+  it("ignores git variables inherited from the running process", () => {
+    // arrange
+    const inherited = {
+      GIT_DIR: "/nonexistent/git-dir",
+      GIT_INDEX_FILE: "/nonexistent/index",
+    };
+    const previous = Object.fromEntries(
+      Object.keys(inherited).map((name) => [name, process.env[name]]),
+    );
+    Object.assign(process.env, inherited);
+
+    try {
+      // act
+      const repo = repoWith(["a.ts"], { nodeModules: false });
+
+      // assert
+      const staged = execFileSync("git", ["diff", "--cached", "--name-only"], {
+        cwd: repo,
+        encoding: "utf8",
+        env: environmentWithoutGit(),
+      });
+      expect(staged.trim()).toBe("a.ts");
+    } finally {
+      for (const [name, value] of Object.entries(previous)) {
+        if (value === undefined) {
+          delete process.env[name];
+        } else {
+          process.env[name] = value;
+        }
+      }
+    }
+  });
+});
+
 describe("the pre-commit hook", () => {
   it("is executable", () => {
     // assert
@@ -87,6 +148,30 @@ describe("the pre-commit hook", () => {
     expect(result.status).toBe(0);
   });
 
+  it("passes a commit with nothing staged", () => {
+    // arrange
+    const repo = repoWith([], { nodeModules: false });
+
+    // act
+    const result = runHook(repo, []);
+
+    // assert
+    expect(result.status).toBe(0);
+  });
+
+  it("runs the static check for a commit that only deletes a TypeScript file", () => {
+    // arrange
+    const repo = repoWith([], { nodeModules: true, deleted: ["a.ts"] });
+    const pnpm = fakePnpm(0);
+
+    // act
+    const result = runHook(repo, [pnpm.dir]);
+
+    // assert
+    expect(result.status).toBe(0);
+    expect(readFileSync(pnpm.calls, "utf8").trim()).toBe("check:static");
+  });
+
   it("explains a missing pnpm", () => {
     // arrange
     const repo = repoWith(["a.ts"], { nodeModules: true });
@@ -97,6 +182,19 @@ describe("the pre-commit hook", () => {
     // assert
     expect(result.status).toBe(1);
     expect(result.stderr).toContain("pnpm is not on PATH");
+  });
+
+  it("names pnpm first when pnpm and node_modules are both missing", () => {
+    // arrange
+    const repo = repoWith(["a.ts"], { nodeModules: false });
+
+    // act
+    const result = runHook(repo, []);
+
+    // assert
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("pnpm is not on PATH");
+    expect(result.stderr).not.toContain("pnpm install");
   });
 
   it("explains a missing install", () => {
