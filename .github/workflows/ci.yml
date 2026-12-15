@@ -532,9 +532,9 @@ jobs:
         id: target
         shell: bash
         env:
-          TEST_SSH_KNOWN_HOSTS: ${{ secrets.TEST_SSH_KNOWN_HOSTS }}
+          TEST_SSH_KNOWN_HOSTS: ${{ vars.TEST_SSH_KNOWN_HOSTS }}
           TEST_NODE_HOSTNAME: ${{ vars.TEST_NODE_HOSTNAME || 'susanoo-test.longhair-eagle.ts.net' }}
-          TEST_EDGE_HOSTNAME: ${{ vars.TEST_EDGE_HOSTNAME || secrets.TEST_EDGE_HOSTNAME }}
+          TEST_EDGE_HOSTNAME: ${{ vars.TEST_EDGE_HOSTNAME }}
         run: |
           set -euo pipefail
 
