@@ -278,11 +278,11 @@ These are not application runtime secrets.
 
 They do not replace the TEST or PROD `.env` files created by `terraform-infra`.
 
-- `TAILSCALE_OAUTH_CLIENT_ID`
-- `TAILSCALE_OAUTH_SECRET`
-- `TEST_SSH_KNOWN_HOSTS`
-- `TEST_NODE_HOSTNAME` as a GitHub repository variable
-- `TEST_EDGE_HOSTNAME` as a GitHub repository variable or secret
+- `TAILSCALE_OAUTH_CLIENT_ID` and `TAILSCALE_OAUTH_SECRET` as secrets
+- `TEST_SSH_KNOWN_HOSTS` and `TEST_EDGE_HOSTNAME` as repository variables, managed by the `terraform-infra` control plane
+- `TEST_NODE_HOSTNAME` as a repository variable, set by hand
+
+Host fingerprints and hostnames are public, so they are variables and stay readable.
 
 `TEST_EDGE_HOSTNAME` should be only the hostname Traefik uses on the TEST VM.
 
