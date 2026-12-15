@@ -9,9 +9,6 @@ on:
     branches:
       - main
 
-env:
-  TEST_PLATFORM_BASE_PATH: /eli-coach-platform
-
 permissions:
   contents: read
 
@@ -219,264 +216,135 @@ jobs:
       - name: Run the deploy script against a simulated host
         run: pnpm test:deploy-simulation
 
-  build_and_push:
-    name: Build and Push Images
+  images:
+    name: Image (${{ matrix.target }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 30
     needs:
-      - static
-      - unit
-      - build
-      - prototype
-      - integration
-    if: github.event_name == 'push'
+      - changes
+    if: needs.changes.outputs.images == 'true'
     permissions:
       contents: read
       packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: platform
+            output: platform_image
+            suffix: platform
+            dockerfile: docker/Dockerfile.react-router
+            vuln_type: os,library
+            trivyignores: .trivyignore.platform.yaml
+            build_args: |
+              APP_DIR=apps/platform
+              APP_PACKAGE=@eli-coach-platform/platform
+          - target: migration
+            output: migration_image
+            suffix: db-migrations
+            dockerfile: docker/Dockerfile.db-migrations
+            vuln_type: os,library
+          - target: design-reference
+            output: design_reference_image
+            suffix: design-reference
+            dockerfile: docker/Dockerfile.design-reference
+            vuln_type: os,library
+            build_args: VITE_BASE_PATH=/eli-coach-platform/design-reference/
+          - target: postgres-runtime
+            output: postgres_runtime_image
+            suffix: postgres-runtime
+            dockerfile: docker/Dockerfile.postgres-runtime
+            vuln_type: os
+            trivyignores: .trivyignore.postgres-runtime
+    # Each leg sets only its own output; an empty output does not overwrite another leg's.
     outputs:
-      platform_image: ${{ steps.image_refs.outputs.platform_image }}
-      migration_image: ${{ steps.image_refs.outputs.migration_image }}
-      design_reference_image: ${{ steps.image_refs.outputs.design_reference_image }}
-      postgres_runtime_image: ${{ steps.image_refs.outputs.postgres_runtime_image }}
+      platform_image: ${{ steps.push.outputs.platform_image }}
+      migration_image: ${{ steps.push.outputs.migration_image }}
+      design_reference_image: ${{ steps.push.outputs.design_reference_image }}
+      postgres_runtime_image: ${{ steps.push.outputs.postgres_runtime_image }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v7.0.1
 
-      - name: Resolve GHCR owner path
-        id: owner
-        shell: bash
+      - name: Name the image
+        id: image
+        env:
+          SUFFIX: ${{ matrix.suffix }}
         run: |
-          owner_lc="$(echo "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')"
-          echo "owner_lc=${owner_lc}" >> "$GITHUB_OUTPUT"
-          echo "image_prefix=ghcr.io/${owner_lc}/eli-coach-platform" >> "$GITHUB_OUTPUT"
+          owner="$(echo "${GITHUB_REPOSITORY_OWNER}" | tr '[:upper:]' '[:lower:]')"
+          echo "tag=ghcr.io/${owner}/eli-coach-platform-${SUFFIX}:${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
 
-      - name: Resolve Postgres runtime base image
-        id: postgres_runtime_base
-        shell: bash
-        run: |
-          set -euo pipefail
-          echo "image=$(cat docker/postgres-runtime-base-image.txt)" >> "$GITHUB_OUTPUT"
+      - name: Read the Postgres base image
+        id: postgres_base
+        if: matrix.target == 'postgres-runtime'
+        run: echo "build_arg=POSTGRES_IMAGE=$(cat docker/postgres-runtime-base-image.txt)" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4.4.1
+
+      - name: Build the image
+        uses: docker/build-push-action@v7.4.0
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          load: true
+          pull: true
+          provenance: false
+          sbom: false
+          platforms: linux/amd64
+          tags: ${{ steps.image.outputs.tag }}
+          build-args: |
+            ${{ matrix.build_args }}
+            ${{ steps.postgres_base.outputs.build_arg }}
+          cache-from: type=gha,scope=${{ matrix.suffix }}
+          # Pull requests only read the layer cache, which keeps it under the Actions cache limit.
+          cache-to: ${{ case(github.event_name == 'push', format('type=gha,mode=max,scope={0}', matrix.suffix), '') }}
+
+      - name: Vulnerability scan (Trivy)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: ${{ steps.image.outputs.tag }}
+          scanners: vuln
+          format: table
+          exit-code: "1"
+          ignore-unfixed: true
+          severity: HIGH,CRITICAL
+          vuln-type: ${{ matrix.vuln_type }}
+          trivyignores: ${{ matrix.trivyignores }}
+        env:
+          TRIVY_USERNAME: ${{ github.actor }}
+          TRIVY_PASSWORD: ${{ github.token }}
 
       - name: Login to GHCR
+        if: github.event_name == 'push'
         uses: docker/login-action@v4.7.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v4.4.1
-
-      - name: Build and push platform image
-        id: build_platform
-        uses: docker/build-push-action@v7.4.0
-        with:
-          context: .
-          file: docker/Dockerfile.react-router
-          pull: true
-          push: true
-          provenance: false
-          sbom: false
-          platforms: linux/amd64
-          tags: ${{ steps.owner.outputs.image_prefix }}-platform:${{ github.sha }}
-          build-args: |
-            APP_DIR=apps/platform
-            APP_PACKAGE=@eli-coach-platform/platform
-          cache-from: type=gha,scope=platform
-          cache-to: type=gha,mode=max,scope=platform
-
-      - name: Build and push migration image
-        id: build_migration
-        uses: docker/build-push-action@v7.4.0
-        with:
-          context: .
-          file: docker/Dockerfile.db-migrations
-          pull: true
-          push: true
-          provenance: false
-          sbom: false
-          platforms: linux/amd64
-          tags: ${{ steps.owner.outputs.image_prefix }}-db-migrations:${{ github.sha }}
-          cache-from: type=gha,scope=db-migrations
-          cache-to: type=gha,mode=max,scope=db-migrations
-
-      - name: Build and push design reference image
-        id: build_design_reference
-        uses: docker/build-push-action@v7.4.0
-        with:
-          context: .
-          file: docker/Dockerfile.design-reference
-          pull: true
-          push: true
-          provenance: false
-          sbom: false
-          platforms: linux/amd64
-          tags: ${{ steps.owner.outputs.image_prefix }}-design-reference:${{ github.sha }}
-          build-args: |
-            VITE_BASE_PATH=${{ env.TEST_PLATFORM_BASE_PATH }}/design-reference/
-          cache-from: type=gha,scope=design-reference
-          cache-to: type=gha,mode=max,scope=design-reference
-
-      - name: Build and push Postgres runtime image
-        id: build_postgres_runtime
-        uses: docker/build-push-action@v7.4.0
-        with:
-          context: .
-          file: docker/Dockerfile.postgres-runtime
-          pull: true
-          push: true
-          provenance: false
-          sbom: false
-          platforms: linux/amd64
-          tags: ${{ steps.owner.outputs.image_prefix }}-postgres-runtime:${{ github.sha }}
-          build-args: |
-            POSTGRES_IMAGE=${{ steps.postgres_runtime_base.outputs.image }}
-          cache-from: type=gha,scope=postgres-runtime
-          cache-to: type=gha,mode=max,scope=postgres-runtime
-
-      - name: Collect image refs
-        id: image_refs
-        shell: bash
+      - name: Push the scanned image
+        id: push
+        if: github.event_name == 'push'
         env:
-          IMAGE_PREFIX: ${{ steps.owner.outputs.image_prefix }}
+          TAG: ${{ steps.image.outputs.tag }}
+          OUTPUT: ${{ matrix.output }}
         run: |
-          set -euo pipefail
-
-          platform_image="${IMAGE_PREFIX}-platform@${{ steps.build_platform.outputs.digest }}"
-          migration_image="${IMAGE_PREFIX}-db-migrations@${{ steps.build_migration.outputs.digest }}"
-          design_reference_image="${IMAGE_PREFIX}-design-reference@${{ steps.build_design_reference.outputs.digest }}"
-          postgres_runtime_image="${IMAGE_PREFIX}-postgres-runtime@${{ steps.build_postgres_runtime.outputs.digest }}"
-
-          cat > image-refs.json <<EOF
-          {
-            "platform": "${platform_image}",
-            "migration": "${migration_image}",
-            "designReference": "${design_reference_image}",
-            "postgresRuntime": "${postgres_runtime_image}"
-          }
-          EOF
-
-          {
-            echo "platform_image=${platform_image}"
-            echo "migration_image=${migration_image}"
-            echo "design_reference_image=${design_reference_image}"
-            echo "postgres_runtime_image=${postgres_runtime_image}"
-          } >> "$GITHUB_OUTPUT"
-
-      - name: Upload image refs artifact
-        uses: actions/upload-artifact@v7.0.2
-        with:
-          name: image-refs-${{ github.sha }}
-          path: image-refs.json
-
-  security_gate:
-    name: Security Gate
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    needs:
-      - changes
-    if: needs.changes.outputs.code == 'true'
-    permissions:
-      contents: read
-      packages: read
-    strategy:
-      fail-fast: false
-      matrix:
-        image_target:
-          - platform
-          - migration
-          - design-reference
-          - postgres-runtime
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v7.0.1
-
-      - name: Resolve scan target
-        id: image
-        shell: bash
-        env:
-          GITHUB_WORKSPACE: ${{ github.workspace }}
-          GITHUB_SHA: ${{ github.sha }}
-          IMAGE_TARGET: ${{ matrix.image_target }}
-          TEST_PLATFORM_BASE_PATH: ${{ env.TEST_PLATFORM_BASE_PATH }}
-        run: |
-          set -euo pipefail
-
-          case "${IMAGE_TARGET}" in
-            platform)
-              image_ref="eli-coach-platform-security-gate-platform:${GITHUB_SHA}"
-              dockerfile="docker/Dockerfile.react-router"
-              vuln_type="os,library"
-              trivyignores="${GITHUB_WORKSPACE}/.trivyignore.platform.yaml"
-              printf 'build_args<<EOF\nAPP_DIR=apps/platform\nAPP_PACKAGE=@eli-coach-platform/platform\nEOF\n' >> "$GITHUB_OUTPUT"
-              ;;
-            migration)
-              image_ref="eli-coach-platform-security-gate-migration:${GITHUB_SHA}"
-              dockerfile="docker/Dockerfile.db-migrations"
-              vuln_type="os,library"
-              ;;
-            design-reference)
-              image_ref="eli-coach-platform-security-gate-design-reference:${GITHUB_SHA}"
-              dockerfile="docker/Dockerfile.design-reference"
-              vuln_type="os,library"
-              printf 'build_args<<EOF\nVITE_BASE_PATH=%s/design-reference/\nEOF\n' "${TEST_PLATFORM_BASE_PATH}" >> "$GITHUB_OUTPUT"
-              ;;
-            postgres-runtime)
-              image_ref="eli-coach-platform-security-gate-postgres-runtime:${GITHUB_SHA}"
-              dockerfile="docker/Dockerfile.postgres-runtime"
-              vuln_type="os"
-              trivyignores="${GITHUB_WORKSPACE}/.trivyignore.postgres-runtime"
-              postgres_runtime_base_image="$(cat "${GITHUB_WORKSPACE}/docker/postgres-runtime-base-image.txt")"
-              printf 'build_args<<EOF\nPOSTGRES_IMAGE=%s\nEOF\n' "${postgres_runtime_base_image}" >> "$GITHUB_OUTPUT"
-              ;;
-            *)
-              echo "unsupported image target: ${IMAGE_TARGET}"
-              exit 1
-              ;;
-          esac
-
-          {
-            echo "image_ref=${image_ref}"
-            echo "dockerfile=${dockerfile:-}"
-            echo "vuln_type=${vuln_type}"
-            echo "trivyignores=${trivyignores:-}"
-          } >> "$GITHUB_OUTPUT"
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v4.4.1
-
-      - name: Build image for scan
-        uses: docker/build-push-action@v7.4.0
-        with:
-          context: .
-          file: ${{ steps.image.outputs.dockerfile }}
-          load: true
-          pull: true
-          tags: ${{ steps.image.outputs.image_ref }}
-          build-args: ${{ steps.image.outputs.build_args }}
-
-      - name: Vulnerability scan (Trivy)
-        uses: aquasecurity/trivy-action@v0.36.0
-        with:
-          image-ref: ${{ steps.image.outputs.image_ref }}
-          scanners: vuln
-          format: table
-          exit-code: "1"
-          ignore-unfixed: true
-          severity: HIGH,CRITICAL
-          vuln-type: ${{ steps.image.outputs.vuln_type }}
-          trivyignores: ${{ steps.image.outputs.trivyignores }}
-        env:
-          TRIVY_USERNAME: ${{ github.actor }}
-          TRIVY_PASSWORD: ${{ github.token }}
+          docker push "${TAG}"
+          image="$(docker inspect --format '{{index .RepoDigests 0}}' "${TAG}")"
+          echo "${OUTPUT}=${image}" >> "$GITHUB_OUTPUT"
 
   deploy_test:
     name: Deploy to TEST
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     needs:
-      - build_and_push
-      - security_gate
+      - static
+      - unit
+      - build
+      - prototype
+      - integration
+      - images
       - deploy_checks
     if: github.event_name == 'push'
     permissions:
@@ -529,10 +397,10 @@ jobs:
           release-sha: ${{ github.sha }}
           ghcr-username: ${{ github.actor }}
           ghcr-token: ${{ github.token }}
-          platform-image: ${{ needs.build_and_push.outputs.platform_image }}
-          migration-image: ${{ needs.build_and_push.outputs.migration_image }}
-          design-reference-image: ${{ needs.build_and_push.outputs.design_reference_image }}
-          postgres-runtime-image: ${{ needs.build_and_push.outputs.postgres_runtime_image }}
+          platform-image: ${{ needs.images.outputs.platform_image }}
+          migration-image: ${{ needs.images.outputs.migration_image }}
+          design-reference-image: ${{ needs.images.outputs.design_reference_image }}
+          postgres-runtime-image: ${{ needs.images.outputs.postgres_runtime_image }}
 
       - name: Cleanup temporary SSH state
         if: always()
@@ -543,7 +411,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     needs:
-      - build_and_push
+      - images
       - deploy_test
     if: github.event_name == 'push'
     # `deployment: false` keeps the reviewers and the environment secrets but
@@ -614,9 +482,9 @@ jobs:
           sha: ${{ github.sha }}
           kind: release
           previous-sha: ${{ steps.verdict.outputs.live_sha }}
-          platform-image: ${{ needs.build_and_push.outputs.platform_image }}
-          migration-image: ${{ needs.build_and_push.outputs.migration_image }}
-          postgres-runtime-image: ${{ needs.build_and_push.outputs.postgres_runtime_image }}
+          platform-image: ${{ needs.images.outputs.platform_image }}
+          migration-image: ${{ needs.images.outputs.migration_image }}
+          postgres-runtime-image: ${{ needs.images.outputs.postgres_runtime_image }}
 
       - name: Deploy the image set to PROD
         id: deploy
@@ -629,9 +497,9 @@ jobs:
           expected-live-sha: ${{ steps.verdict.outputs.live_sha }}
           ghcr-username: ${{ github.actor }}
           ghcr-token: ${{ github.token }}
-          platform-image: ${{ needs.build_and_push.outputs.platform_image }}
-          migration-image: ${{ needs.build_and_push.outputs.migration_image }}
-          postgres-runtime-image: ${{ needs.build_and_push.outputs.postgres_runtime_image }}
+          platform-image: ${{ needs.images.outputs.platform_image }}
+          migration-image: ${{ needs.images.outputs.migration_image }}
+          postgres-runtime-image: ${{ needs.images.outputs.postgres_runtime_image }}
 
       - name: Record the PROD deployment result
         if: always() && steps.deployment.outputs.id != ''
