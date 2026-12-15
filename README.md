@@ -61,6 +61,7 @@ Boundary rules are stated in [tools/dependency-cruiser.config.cjs](tools/depende
 ```bash
 pnpm install
 pnpm local:prepare                # create the gitignored /.env, /.env.postgres and local storage roots
+pnpm docker:local:up              # start local Postgres
 pnpm db:setup:local               # create the local database and roles, then apply migrations
 ```
 
