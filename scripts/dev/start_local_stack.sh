@@ -75,7 +75,7 @@ pnpm --dir "$ROOT_DIR" client:resources:local:prepare >/dev/null
 LOCAL_POSTGRES_PORT="$LOCAL_POSTGRES_PORT" pnpm --dir "$ROOT_DIR" docker:local:up >/dev/null
 LOCAL_POSTGRES_PORT="$LOCAL_POSTGRES_PORT" pnpm --dir "$ROOT_DIR" db:setup:local >/dev/null
 
-start_service platform env DATABASE_PORT="$LOCAL_POSTGRES_PORT" pnpm dev:platform
+start_service platform env DATABASE_PORT="$LOCAL_POSTGRES_PORT" pnpm dev
 
 if [[ "$PAYMENTS_PROVIDER" == "stripe" ]]; then
   start_service stripe stripe listen --api-key "$STRIPE_SECRET_KEY" --forward-to "localhost:3000/api/stripe/webhooks"
