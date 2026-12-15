@@ -39,7 +39,6 @@
     "test": "pnpm typecheck && vitest run",
     "test:deploy-simulation": "bash scripts/deploy/simulation/run.sh",
     "test:e2e": "pnpm --filter @eli-coach-platform/platform test:e2e",
-    "test:e2e:critical": "pnpm --filter @eli-coach-platform/platform test:e2e:critical",
     "test:integration": "vitest run --project integration",
     "test:lighthouse": "lhci autorun --config=./lighthouserc.cjs",
     "test:unit": "pnpm typecheck && vitest run --project unit --project tools",

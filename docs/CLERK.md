@@ -257,7 +257,7 @@ the README's "End-to-End Journeys" section.
 
 Every test carries exactly one tag in its options: `@critical` for the main
 path that must keep proving itself, or `@completeness` for a check that covers
-variants, refusals, layouts and edge states. `pnpm test:e2e:critical` runs the
+variants, refusals, layouts and edge states. `pnpm test:e2e --grep @critical` runs the
 `@critical` tests; `pnpm test:e2e` runs everything. `tools/e2e-tags.test.mjs`
 fails `pnpm validate` when a journey test has no tag, more than one, or another
 tag, and `tools/e2e-fragile-patterns.test.mjs` fails it when anything under
