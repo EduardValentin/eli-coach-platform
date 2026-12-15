@@ -60,10 +60,9 @@ If you need to rerun the database setup manually against an existing local volum
 pnpm db:setup:local
 ```
 
-You can also run the steps individually:
+To apply migrations and seeds alone:
 
 ```bash
-pnpm db:bootstrap:local
 pnpm db:migrate
 ```
 

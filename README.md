@@ -61,7 +61,7 @@ Boundary rules are stated in [tools/dependency-cruiser.config.cjs](tools/depende
 ```bash
 pnpm install
 pnpm local:prepare                # create the gitignored /.env, /.env.postgres and local storage roots
-pnpm db:bootstrap:local           # create the local database and roles
+pnpm db:setup:local               # create the local database and roles, then apply migrations
 ```
 
 `/.env` is loaded for local app startup and `/.env.postgres` by local Docker Postgres. TEST and PROD runtime secrets are not owned here — `terraform-infra` provisions them.
@@ -182,7 +182,6 @@ pnpm typecheck       # TypeScript checks across every workspace package
 pnpm test            # typecheck, then run the unit and integration Vitest projects
 pnpm build           # build the platform app only
 pnpm validate        # lint, boundaries, unit and integration tests, and build: the workspace CI gate
-pnpm validate:quick  # the same without the integration suites
 pnpm test:lighthouse # Lighthouse CI over the built SSR server's public pages
 pnpm test:e2e        # Playwright: local-only, real Clerk and Stripe test mode (see End-to-End Journeys)
 pnpm test:e2e --grep @critical # only the journeys tagged @critical
@@ -197,7 +196,6 @@ CI runs the pieces of `pnpm validate` as parallel jobs in `.github/workflows/ci.
 ## Database
 
 ```bash
-pnpm db:bootstrap:local  # create the local database and roles
 pnpm db:setup:local      # re-run local setup
 pnpm db:generate         # generate a Drizzle migration from schema changes
 pnpm db:migrate          # apply migrations and seeds
