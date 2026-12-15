@@ -49,6 +49,8 @@ pnpm test:lighthouse
 - Comments explain non-obvious reasons, not what the code does.
 - Formatting belongs to Prettier (`pnpm format`); `pnpm lint` fails on unformatted files, so never hand-format or argue layout in review.
 - At most three parameters per function; an options object beyond that. No boolean parameters: expose separate named operations.
+- Lint enforces these, one level of nesting and no nested ternaries on new non-test code. Existing violations are recorded in `eslint-suppressions.json`; after fixing one, run `pnpm lint:prune` so lint stays green.
+- Names use the product's vocabulary: they state what a thing is or does, not how it is implemented.
 - Components live at `apps/platform/src/bounded-contexts/<bounded-context>/<component>/`, each with the anatomy `docs/architecture/conventions.md` describes (`domain/`, `adapters/`, `public/`, `ui/`, `composition.server.ts`, `config.server.ts`, `routes.ts`). A bounded context (from Domain-Driven Design) groups the components that share one model and language; a component doesn't need a page of its own.
 - A function created to serve one class is a private method of that class. A module exists only when it has two or more consumers. One factory per concern, not one per port.
 - No production code whose only purpose is to serve a test.

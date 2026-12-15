@@ -1,0 +1,519 @@
+{
+  "apps/platform/src/bounded-contexts/access/accounts/adapters/inbound/http/account-resolution-middleware.server.ts": {
+    "max-depth": {
+      "count": 2
+    }
+  },
+  "apps/platform/src/bounded-contexts/access/accounts/adapters/outbound/identity/clerk-api-key-verifier-adapter.server.ts": {
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "apps/platform/src/bounded-contexts/access/accounts/domain/account/provision-account-use-case.ts": {
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "apps/platform/src/bounded-contexts/clients/check-ins/adapters/outbound/persistence/series/postgres-check-in-series-repository.server.ts": {
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "apps/platform/src/bounded-contexts/clients/check-ins/domain/check-in/check-in-announcer.ts": {
+    "no-shadow": {
+      "count": 2
+    }
+  },
+  "apps/platform/src/bounded-contexts/clients/check-ins/domain/check-in/check-in-series-rule.ts": {
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "apps/platform/src/bounded-contexts/clients/client-profile/adapters/inbound/http/onboarding/client-onboarding-controller.server.ts": {
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "apps/platform/src/bounded-contexts/clients/client-profile/adapters/outbound/persistence/measurements/postgres-client-measurement-records-repository.server.ts": {
+    "max-depth": {
+      "count": 2
+    }
+  },
+  "apps/platform/src/bounded-contexts/clients/client-profile/adapters/outbound/persistence/onboarding/onboardings/postgres-client-onboardings-repository.server.ts": {
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "apps/platform/src/bounded-contexts/clients/client-profile/adapters/outbound/persistence/onboarding/reviews/postgres-onboarding-reviews-repository.server.ts": {
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "apps/platform/src/bounded-contexts/clients/client-profile/config.server.ts": {
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "apps/platform/src/bounded-contexts/clients/client-profile/domain/client-onboarding/onboarding-schema.ts": {
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "apps/platform/src/bounded-contexts/clients/client-profile/public/progress-photo-parts.ts": {
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "apps/platform/src/bounded-contexts/clients/client-profile/ui/client/onboarding/answer-request-card.tsx": {
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "apps/platform/src/bounded-contexts/clients/client-profile/ui/client/onboarding/onboarding-form-card.tsx": {
+    "max-depth": {
+      "count": 2
+    }
+  },
+  "apps/platform/src/bounded-contexts/clients/client-profile/ui/client/onboarding/onboarding-values.ts": {
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "apps/platform/src/bounded-contexts/clients/client-profile/ui/shared/photos/progress-photo-picks.ts": {
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "apps/platform/src/bounded-contexts/clients/client-resources/domain/client-resources/add-client-resource-use-case.ts": {
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "apps/platform/src/bounded-contexts/clients/client-resources/domain/client-resources/open-resource-preview-use-case.ts": {
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "apps/platform/src/bounded-contexts/clients/client-resources/domain/client-resources/resource-tags.ts": {
+    "max-depth": {
+      "count": 2
+    }
+  },
+  "apps/platform/src/bounded-contexts/clients/notifications/domain/notification/read-notification-bell-use-case.ts": {
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "apps/platform/src/bounded-contexts/clients/notifications/ui/shared/notification-bell.ts": {
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "apps/platform/src/bounded-contexts/operations/feature-flags/adapters/outbound/overrides/feature-flag-overrides-http.server.ts": {
+    "max-depth": {
+      "count": 5
+    }
+  },
+  "apps/platform/src/bounded-contexts/programs/exercise-library/adapters/outbound/persistence/filesystem-exercise-video-store-adapter.server.ts": {
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "apps/platform/src/bounded-contexts/programs/exercise-library/ui/coach/exercises/exercise-editor-page.tsx": {
+    "max-depth": {
+      "count": 1
+    },
+    "no-shadow": {
+      "count": 4
+    }
+  },
+  "apps/platform/src/bounded-contexts/programs/nutrition-library/adapters/inbound/http/coach/recipe-library-controller.server.ts": {
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "apps/platform/src/bounded-contexts/programs/nutrition-library/ui/coach/foods/food-editor-page.tsx": {
+    "no-shadow": {
+      "count": 2
+    }
+  },
+  "apps/platform/src/bounded-contexts/programs/nutrition-library/ui/coach/recipes/recipe-builder.tsx": {
+    "max-depth": {
+      "count": 2
+    },
+    "no-nested-ternary": {
+      "count": 1
+    }
+  },
+  "apps/platform/src/bounded-contexts/programs/training-programs/adapters/outbound/clock/wall-clock-zoned-days-adapter.ts": {
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "apps/platform/src/bounded-contexts/programs/training-programs/domain/program/announce-program-publication-use-case.ts": {
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "apps/platform/src/bounded-contexts/programs/training-programs/domain/program/library-selection.ts": {
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "apps/platform/src/bounded-contexts/programs/training-programs/domain/program/publish-warnings.ts": {
+    "max-depth": {
+      "count": 3
+    }
+  },
+  "apps/platform/src/bounded-contexts/programs/training-programs/domain/program/session-editing.ts": {
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "apps/platform/src/bounded-contexts/programs/training-programs/ui/coach/program/discard-draft-dialog.tsx": {
+    "local/no-boolean-parameter": {
+      "count": 1
+    }
+  },
+  "apps/platform/src/bounded-contexts/programs/training-programs/ui/coach/program/draft-review.tsx": {
+    "no-shadow": {
+      "count": 1
+    }
+  },
+  "apps/platform/src/bounded-contexts/programs/training-programs/ui/coach/program/exercise-item-list.tsx": {
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "apps/platform/src/bounded-contexts/programs/training-programs/ui/coach/program/plan-overview.tsx": {
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "apps/platform/src/bounded-contexts/programs/training-programs/ui/coach/program/program-builder.tsx": {
+    "no-shadow": {
+      "count": 1
+    }
+  },
+  "apps/platform/src/bounded-contexts/programs/training-programs/ui/coach/program/program-draft-save-requests.ts": {
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "apps/platform/src/bounded-contexts/programs/training-programs/ui/coach/program/program-setup-page.tsx": {
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "apps/platform/src/bounded-contexts/programs/training-programs/ui/coach/program/publish-dialog.tsx": {
+    "max-depth": {
+      "count": 1
+    },
+    "no-nested-ternary": {
+      "count": 1
+    }
+  },
+  "apps/platform/src/bounded-contexts/programs/training-programs/ui/coach/program/publish-refusal-list.tsx": {
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "apps/platform/src/bounded-contexts/programs/training-programs/ui/coach/program/use-autosaved-draft.ts": {
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "apps/platform/src/bounded-contexts/programs/training-programs/ui/shared/program-view/text-parts.tsx": {
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "apps/platform/src/bounded-contexts/sales/composition.server.ts": {
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "apps/platform/src/bounded-contexts/sales/shared/payments/adapters/inbound/http/stripe-webhook-controller.server.ts": {
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "apps/platform/src/bounded-contexts/sales/shared/payments/adapters/outbound/memory/in-memory-payment-events-adapter.server.ts": {
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "apps/platform/src/bounded-contexts/sales/shared/payments/adapters/outbound/persistence/postgres-payment-event-ledger-repository.server.ts": {
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "apps/platform/src/bounded-contexts/sales/shared/payments/adapters/outbound/stripe/stripe-payment-events-adapter.server.ts": {
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "apps/platform/src/bounded-contexts/sales/shared/payments/config.server.ts": {
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "apps/platform/src/bounded-contexts/sales/store/adapters/inbound/http/downloads/store-download-controller.server.ts": {
+    "max-depth": {
+      "count": 3
+    }
+  },
+  "apps/platform/src/bounded-contexts/sales/store/adapters/inbound/http/downloads/zip-stream.server.ts": {
+    "max-depth": {
+      "count": 6
+    }
+  },
+  "apps/platform/src/bounded-contexts/sales/store/adapters/inbound/http/management/store-product-management-controller.server.ts": {
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "apps/platform/src/bounded-contexts/sales/store/adapters/outbound/payments/stripe/stripe-store-checkout-adapter.server.ts": {
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "apps/platform/src/bounded-contexts/sales/store/adapters/outbound/persistence/acquisitions/postgres-store-acquisition-repository.server.ts": {
+    "max-depth": {
+      "count": 5
+    }
+  },
+  "apps/platform/src/bounded-contexts/sales/store/adapters/outbound/persistence/assets/filesystem-product-asset-store-adapter.server.ts": {
+    "max-depth": {
+      "count": 11
+    }
+  },
+  "apps/platform/src/bounded-contexts/sales/store/adapters/outbound/persistence/download-grants/postgres-download-grant-repository.server.ts": {
+    "max-depth": {
+      "count": 2
+    }
+  },
+  "apps/platform/src/bounded-contexts/sales/store/adapters/outbound/persistence/orders/postgres-store-order-repository.server.ts": {
+    "max-depth": {
+      "count": 2
+    }
+  },
+  "apps/platform/src/bounded-contexts/sales/store/adapters/outbound/persistence/publications/postgres-store-product-publication-repository.server.ts": {
+    "max-depth": {
+      "count": 2
+    }
+  },
+  "apps/platform/src/bounded-contexts/sales/store/domain/product/change-product-price-use-case.ts": {
+    "max-depth": {
+      "count": 2
+    }
+  },
+  "apps/platform/src/bounded-contexts/sales/store/domain/product/product-publication.ts": {
+    "max-depth": {
+      "count": 4
+    }
+  },
+  "apps/platform/src/bounded-contexts/sales/store/domain/product/publish-new-product-use-case.ts": {
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "apps/platform/src/bounded-contexts/sales/store/domain/product/publish-product-version-use-case.ts": {
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "apps/platform/src/bounded-contexts/sales/store/ui/public/cart/cart-drawer.tsx": {
+    "local/no-boolean-parameter": {
+      "count": 1
+    },
+    "no-shadow": {
+      "count": 1
+    }
+  },
+  "apps/platform/src/bounded-contexts/sales/store/ui/public/cart/cart-storage.ts": {
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "apps/platform/src/bounded-contexts/sales/store/ui/public/cart/cart.ts": {
+    "local/no-boolean-parameter": {
+      "count": 1
+    }
+  },
+  "apps/platform/src/bounded-contexts/sales/store/ui/public/catalog/catalog-filters.ts": {
+    "max-depth": {
+      "count": 2
+    }
+  },
+  "apps/platform/src/bounded-contexts/sales/subscriptions/adapters/inbound/http/payments/coaching-purchase-completion-handler.server.ts": {
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "apps/platform/src/bounded-contexts/sales/subscriptions/adapters/outbound/payments/stripe/stripe-payment-checkout-adapter.server.ts": {
+    "max-depth": {
+      "count": 2
+    }
+  },
+  "apps/platform/src/bounded-contexts/sales/subscriptions/adapters/outbound/persistence/purchases/postgres-coaching-purchases-repository.server.ts": {
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "apps/platform/src/bounded-contexts/sales/subscriptions/domain/coaching-subscription/cancel-subscription-use-case.ts": {
+    "max-depth": {
+      "count": 2
+    }
+  },
+  "apps/platform/src/bounded-contexts/sales/subscriptions/domain/coaching-subscription/coaching-period-propagation.ts": {
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "apps/platform/src/bounded-contexts/sales/subscriptions/public/paths.ts": {
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "apps/platform/src/bounded-contexts/sales/waitlist/adapters/outbound/persistence/postgres-waitlist-repository.server.ts": {
+    "max-depth": {
+      "count": 2
+    }
+  },
+  "apps/platform/src/bounded-contexts/sales/waitlist/domain/waitlist/confirm-waitlist-entry-use-case.ts": {
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "apps/platform/src/bounded-contexts/sales/waitlist/ui/coach/promo-signups/promo-signup-listing.ts": {
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "apps/platform/src/bounded-contexts/scheduling/assessment-calls/adapters/outbound/persistence/postgres-assessment-call-repository.server.ts": {
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "apps/platform/src/bounded-contexts/scheduling/assessment-calls/domain/assessment-call/book-assessment-call-use-case.ts": {
+    "max-depth": {
+      "count": 3
+    }
+  },
+  "apps/platform/src/bounded-contexts/scheduling/assessment-calls/ui/shared/slot-picker-props.ts": {
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "apps/platform/src/bounded-contexts/scheduling/coach-schedule/adapters/inbound/http/coach-schedule-settings-controller.server.ts": {
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "apps/platform/src/bounded-contexts/scheduling/coach-schedule/adapters/outbound/persistence/reservations/postgres-coach-time-reservations-repository.server.ts": {
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "apps/platform/src/composition-root/database.server.ts": {
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "apps/platform/src/shared/design-system/layout/use-close-mobile-navigation-on-desktop.ts": {
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "apps/platform/src/shared/design-system/lib/list-paging.ts": {
+    "max-depth": {
+      "count": 2
+    }
+  },
+  "apps/platform/src/shared/design-system/lib/use-confirmed-fetcher-dialog.ts": {
+    "local/no-boolean-parameter": {
+      "count": 1
+    }
+  },
+  "apps/platform/src/shared/design-system/primitives/tag-input.tsx": {
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "apps/platform/src/shared/design-system/primitives/tooltip.tsx": {
+    "local/no-boolean-parameter": {
+      "count": 1
+    }
+  },
+  "apps/platform/src/shared/documents/pdf-pages.server.ts": {
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "apps/platform/src/shared/email/calendar-invite.server.ts": {
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "apps/platform/src/shared/email/product-email-config.ts": {
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "apps/platform/src/shared/email/resend-product-email-adapter.server.ts": {
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "apps/platform/src/shared/http/http.server.ts": {
+    "max-depth": {
+      "count": 4
+    }
+  },
+  "apps/platform/src/shared/http/resolve-field-error-code.ts": {
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "apps/platform/src/shared/http/streaming-form-data.server.ts": {
+    "max-params": {
+      "count": 1
+    }
+  },
+  "apps/platform/src/shared/private-files/filesystem/media-files.server.ts": {
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "apps/platform/src/shared/private-files/filesystem/media-root-confinement.server.ts": {
+    "max-depth": {
+      "count": 3
+    }
+  },
+  "apps/platform/src/shared/submission-checks/bot-detection/submission/bot-detection-flow.ts": {
+    "max-depth": {
+      "count": 2
+    }
+  },
+  "apps/platform/src/shared/submission-checks/bot-detection/turnstile/turnstile-bot-verifier-adapter.server.ts": {
+    "max-depth": {
+      "count": 2
+    }
+  },
+  "apps/platform/src/surfaces/public-site/sections/footer-cta/footer-cta.tsx": {
+    "no-nested-ternary": {
+      "count": 2
+    }
+  },
+  "apps/platform/src/surfaces/public-site/sections/hero/hero.tsx": {
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "apps/platform/src/surfaces/public-site/sections/workouts/workouts.tsx": {
+    "max-depth": {
+      "count": 1
+    }
+  }
+}

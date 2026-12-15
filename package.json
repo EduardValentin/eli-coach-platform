@@ -37,6 +37,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "eslint apps --ext .ts,.tsx && pnpm format:check",
+    "lint:prune": "eslint apps --ext .ts,.tsx --prune-suppressions",
     "prepare": "git config core.hooksPath tools/git-hooks || true",
     "recipe:photos:local:prepare": "./scripts/dev/prepare_local_recipe_photos.sh",
     "secrets:local:prepare": "./scripts/secrets/prepare_local_secret_set.sh eli-coach-platform",
