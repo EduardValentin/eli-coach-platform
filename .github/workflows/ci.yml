@@ -191,12 +191,16 @@ jobs:
           npm run build
 
   integration:
-    name: Integration tests
+    name: Integration tests (${{ matrix.shard }}/2)
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 20
     needs:
       - changes
     if: needs.changes.outputs.code == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     steps:
       - name: Checkout code
         uses: actions/checkout@v7.0.1
@@ -206,8 +210,8 @@ jobs:
       - name: Setup workspace
         uses: ./.github/actions/setup-workspace
 
-      - name: Run the integration suites
-        run: pnpm test:integration
+      - name: Run one half of the integration suites
+        run: pnpm test:integration --shard=${{ matrix.shard }}/2
 
   deploy_checks:
     name: Deploy checks
