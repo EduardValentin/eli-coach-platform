@@ -24,51 +24,49 @@ jobs:
     name: Detect changes
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    permissions:
+      pull-requests: read
+    # A push to main is what gets deployed, so it runs everything. Markdown is
+    # read by no test or build; Prettier still checks it in the static job,
+    # which always runs.
     outputs:
-      code: ${{ steps.classify.outputs.code }}
-      prototype: ${{ steps.classify.outputs.prototype }}
-      images: ${{ steps.classify.outputs.images }}
-      deploy: ${{ steps.classify.outputs.deploy }}
+      code: ${{ github.event_name == 'push' || steps.filter.outputs.code == 'true' }}
+      prototype: ${{ github.event_name == 'push' || steps.filter.outputs.prototype == 'true' }}
+      images: ${{ github.event_name == 'push' || steps.filter.outputs.images == 'true' }}
+      deploy: ${{ github.event_name == 'push' || steps.filter.outputs.deploy == 'true' }}
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v7.0.1
-        with:
-          fetch-depth: 0
-
       - name: Classify changed files
-        id: classify
-        shell: bash
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: |
-          set -euo pipefail
-
-          # A push to main is what gets deployed, so it always runs everything.
-          # Only a pull request may skip the jobs its diff cannot affect.
-          code=true
-          prototype=true
-          images=true
-          deploy=true
-
-          if [[ "${GITHUB_EVENT_NAME}" == "pull_request" ]]; then
-            changed="$(git diff --name-only "${BASE_SHA}...HEAD")"
-
-            if [[ -n "${changed}" ]]; then
-              # Markdown is read by no test or build; Prettier still checks it
-              # in the static job, which always runs.
-              grep -qvE '\.md$' <<< "${changed}" || code=false
-              grep -qE '^(designs/|\.github/workflows/|\.node-version$)' <<< "${changed}" || prototype=false
-              grep -qE '^(docker/|\.github/|\.trivyignore|\.dockerignore$|\.node-version$|\.npmrc$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|(.*/)?package\.json$|designs/react-reference-app/package-lock\.json$)' <<< "${changed}" || images=false
-              grep -qE '^(scripts/deploy/|deploy/|docker/|\.github/|package\.json$|tools/check-deploy-config\.mjs$)' <<< "${changed}" || deploy=false
-            fi
-          fi
-
-          {
-            echo "code=${code}"
-            echo "prototype=${prototype}"
-            echo "images=${images}"
-            echo "deploy=${deploy}"
-          } >> "$GITHUB_OUTPUT"
+        id: filter
+        if: github.event_name == 'pull_request'
+        uses: dorny/paths-filter@v4.0.3
+        with:
+          predicate-quantifier: "some-with-excludes"
+          filters: |
+            code:
+              - '**'
+              - '!**/*.md'
+            prototype:
+              - 'designs/**'
+              - '.github/workflows/**'
+              - '.node-version'
+            images:
+              - 'docker/**'
+              - '.github/**'
+              - '.trivyignore*'
+              - '.dockerignore'
+              - '.node-version'
+              - '.npmrc'
+              - 'pnpm-lock.yaml'
+              - 'pnpm-workspace.yaml'
+              - '**/package.json'
+              - 'designs/react-reference-app/package-lock.json'
+            deploy:
+              - 'scripts/deploy/**'
+              - 'deploy/**'
+              - 'docker/**'
+              - '.github/**'
+              - 'package.json'
+              - 'tools/check-deploy-config.mjs'
 
   static:
     name: Lint, boundaries and types
