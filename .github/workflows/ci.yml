@@ -27,6 +27,8 @@ jobs:
     outputs:
       code: ${{ steps.classify.outputs.code }}
       prototype: ${{ steps.classify.outputs.prototype }}
+      images: ${{ steps.classify.outputs.images }}
+      deploy: ${{ steps.classify.outputs.deploy }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v7.0.1
@@ -46,6 +48,8 @@ jobs:
           # Only a pull request may skip the jobs its diff cannot affect.
           code=true
           prototype=true
+          images=true
+          deploy=true
 
           if [[ "${GITHUB_EVENT_NAME}" == "pull_request" ]]; then
             changed="$(git diff --name-only "${BASE_SHA}...HEAD")"
@@ -55,11 +59,17 @@ jobs:
               # in the static job, which always runs.
               grep -qvE '\.md$' <<< "${changed}" || code=false
               grep -qE '^(designs/|\.github/workflows/|\.node-version$)' <<< "${changed}" || prototype=false
+              grep -qE '^(docker/|\.github/|\.trivyignore|\.dockerignore$|\.node-version$|\.npmrc$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|(.*/)?package\.json$|designs/react-reference-app/package-lock\.json$)' <<< "${changed}" || images=false
+              grep -qE '^(scripts/deploy/|deploy/|docker/|\.github/|tools/check-deploy-config\.mjs$)' <<< "${changed}" || deploy=false
             fi
           fi
 
-          echo "code=${code}" >> "$GITHUB_OUTPUT"
-          echo "prototype=${prototype}" >> "$GITHUB_OUTPUT"
+          {
+            echo "code=${code}"
+            echo "prototype=${prototype}"
+            echo "images=${images}"
+            echo "deploy=${deploy}"
+          } >> "$GITHUB_OUTPUT"
 
   static:
     name: Lint, boundaries and types
@@ -91,6 +101,9 @@ jobs:
 
       - name: Lint and check formatting
         run: pnpm lint
+
+      - name: Lint the workflows
+        run: pnpm check:workflows
 
       - name: Check boundaries
         run: pnpm check:boundaries
@@ -196,19 +209,25 @@ jobs:
       - name: Run the integration suites
         run: pnpm test:integration
 
-  deploy_simulation:
-    name: Deploy simulation
+  deploy_checks:
+    name: Deploy checks
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    needs:
+      - changes
+    if: needs.changes.outputs.deploy == 'true'
     steps:
       - name: Checkout code
         uses: actions/checkout@v7.0.1
 
-      - name: Lint the workflows
-        run: npm run check:workflows
+      - name: Setup workspace
+        uses: ./.github/actions/setup-workspace
+
+      - name: Check the deploy configuration
+        run: pnpm check:deploy-config
 
       - name: Run the deploy script against a simulated host
-        run: npm run test:deploy-simulation
+        run: pnpm test:deploy-simulation
 
   build_and_push:
     name: Build and Push Images
@@ -468,6 +487,7 @@ jobs:
     needs:
       - build_and_push
       - security_gate
+      - deploy_checks
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     permissions:
       contents: read
