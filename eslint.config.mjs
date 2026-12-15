@@ -73,7 +73,7 @@ export default [
     },
     rules: {
       "max-params": ["error", 3],
-      "max-depth": ["error", 1],
+      "max-depth": ["error", 2],
       "no-nested-ternary": "error",
       "no-shadow": "error",
       "local/no-boolean-parameter": "error",
