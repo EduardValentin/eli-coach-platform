@@ -2,6 +2,7 @@ name: CI
 
 on:
   push:
+    # The deploy jobs test `github.event_name == 'push'`, so main must stay the only push branch.
     branches:
       - main
   pull_request:
@@ -58,7 +59,7 @@ jobs:
               grep -qvE '\.md$' <<< "${changed}" || code=false
               grep -qE '^(designs/|\.github/workflows/|\.node-version$)' <<< "${changed}" || prototype=false
               grep -qE '^(docker/|\.github/|\.trivyignore|\.dockerignore$|\.node-version$|\.npmrc$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|(.*/)?package\.json$|designs/react-reference-app/package-lock\.json$)' <<< "${changed}" || images=false
-              grep -qE '^(scripts/deploy/|deploy/|docker/|\.github/|tools/check-deploy-config\.mjs$)' <<< "${changed}" || deploy=false
+              grep -qE '^(scripts/deploy/|deploy/|docker/|\.github/|package\.json$|tools/check-deploy-config\.mjs$)' <<< "${changed}" || deploy=false
             fi
           fi
 
