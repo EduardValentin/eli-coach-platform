@@ -41,7 +41,7 @@ function DocumentPage({ backTo, backLabel, actions, frame, children }: DocumentP
   return (
     <div data-program-page className="min-h-screen bg-surface-page pb-12">
       <SkipLink targetId={MAIN_ID} />
-      <header data-print-hidden className={cn(COLUMN_CLASS, 'px-4 pt-6 sm:flex sm:flex-wrap sm:items-center sm:justify-between sm:gap-x-6')}>
+      <header data-parity-root="ProgramDocumentHeader" data-print-hidden className={cn(COLUMN_CLASS, 'px-4 pt-6 sm:flex sm:flex-wrap sm:items-center sm:justify-between sm:gap-x-6')}>
         <PortalBackLink to={backTo}>{backLabel}</PortalBackLink>
         {actions}
       </header>

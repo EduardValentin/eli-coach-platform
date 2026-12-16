@@ -23,7 +23,7 @@ import { StrengthDayPage } from "./strength-day-page";
 import { WeekOverviewPage } from "./week-overview-page";
 
 /** An A4 sheet's width; the printed page's own size and margins live in the print stylesheet's `@page`, which cannot read a variable. */
-const DOCUMENT_SHEET_WIDTH_CLASS = "max-w-[210mm]";
+export const DOCUMENT_SHEET_WIDTH_CLASS = "max-w-[210mm]";
 
 type Chapter = { blockIndex: number; weeks: WeekView[] };
 
