@@ -30,7 +30,7 @@ export function ledBy(lead: string, paragraphs: readonly TemplateParagraph[]): T
 
 export type TermRow = { term: string; paragraphs: TemplateParagraph[] };
 
-/** "Warm-up: five minutes" becomes the term "Warm-up" over a body led by "**Five minutes.**". */
+/** "Warm-up: five minutes" becomes the term "Warm-up" over a body led by "**five minutes.**". */
 export function termRowOf(lead: string, body: string): TermRow {
   const split = LEAD_WITH_PHRASE.exec(lead);
   if (!split) return { term: lead.replace(TRAILING_MARKS, ''), paragraphs: [{ body: body.charAt(0).toUpperCase() + body.slice(1) }] };

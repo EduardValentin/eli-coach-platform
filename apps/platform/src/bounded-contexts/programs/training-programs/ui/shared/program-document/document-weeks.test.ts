@@ -281,7 +281,7 @@ describe("a day that prints the same sets as an earlier week", () => {
 });
 
 describe("the anchors of a document", () => {
-  it("anchors a week as week-5 and a day as week-5-monday", () => {
+  it("anchors a week as week-5 and a day as week-5-mon", () => {
     // arrange
     const reading = readingPublishedAt("2026-12-04T12:00:00.000Z");
     const week = weekViewAt(reading, 5);
