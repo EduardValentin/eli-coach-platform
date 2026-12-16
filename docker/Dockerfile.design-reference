@@ -47,7 +47,9 @@ RUN set -eux; \
     libsystemd0 \
     libudev1 \
     libuuid1 \
+    login \
     mount \
+    passwd \
     perl-base \
     util-linux \
     util-linux-extra; \
