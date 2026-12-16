@@ -8,6 +8,7 @@ import type { Block, Program, ProgramVersion } from '../../../domain/program';
 import type { ClientJourney } from '../../../domain/journey';
 import { blockStanding } from '../../../domain/programCalendar';
 import type { LibraryTarget } from '../../../domain/programEditing';
+import { showsVersionTexts } from '../../../services/programScope';
 import { Button } from '../../ui/button';
 import { BlockWorkspace } from './BlockWorkspace';
 import { EndedBlock } from './EndedBlock';
@@ -124,6 +125,7 @@ function StructureOverview({ program, draft, editor, onAddBlock }: Pick<EditorSe
 
 export function EditorSectionContent(props: EditorSectionContentProps) {
   const { section, journey, program, draft, editor, openBlock, onAddBlock } = props;
+  const versionTexts = showsVersionTexts(useAppState().appState.programScope);
   if (editor.mode === 'texts') {
     return <TextsWorkspace section={section} journey={journey} program={program} draft={draft} today={editor.today} editing={editor.textEditing} />;
   }
@@ -133,7 +135,7 @@ export function EditorSectionContent(props: EditorSectionContentProps) {
   return (
     <div className="grid gap-6">
       <OpenBlockWorkspace program={program} draft={draft} editor={editor} openBlock={openBlock} />
-      {isLastBlock && <ContinueToTexts editor={editor} />}
+      {isLastBlock && versionTexts && <ContinueToTexts editor={editor} />}
     </div>
   );
 }

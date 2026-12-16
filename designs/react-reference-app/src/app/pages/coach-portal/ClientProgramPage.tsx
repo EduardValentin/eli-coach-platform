@@ -25,7 +25,7 @@ import { useTraining } from '../../context/TrainingContext';
 import { currentVersion, draftOf, type ProgramVersion } from '../../domain/program';
 import { coachingHasEnded, type ClientJourney } from '../../domain/journey';
 import { useJourneyClient } from '../../hooks/useJourneyClient';
-import { showsDocuments, showsNewVersions, showsWeekReading } from '../../services/programScope';
+import { showsDocuments, showsNewVersions, showsVersionTexts, showsWeekReading } from '../../services/programScope';
 import { clientDetailPathForJourney, clientPronouns, journeyClientName } from '../../utils/journeyLabels';
 
 function unwrittenDescription({ name, start }: UnwrittenBlock): string {
@@ -53,7 +53,7 @@ export function ClientProgramPage() {
   const { programScope } = useAppState().appState;
   const documents = showsDocuments(programScope);
   const newVersions = showsNewVersions(programScope);
-  const changeNotes = documents ? 'shown' : 'hidden';
+  const changeNotes = showsVersionTexts(programScope) ? 'shown' : 'hidden';
   const readsWeeks = showsWeekReading(programScope);
   const client = journey && { name: journeyClientName(journey), path: clientDetailPathForJourney(journey) };
   const heading = useRef<HTMLHeadingElement>(null);

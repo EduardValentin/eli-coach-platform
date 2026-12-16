@@ -1,20 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import { PROGRAM_SCOPES, showsDocuments, showsNewVersions, showsWeekReading } from './programScope';
+import { PROGRAM_SCOPES, showsDocuments, showsNewVersions, showsVersionTexts, showsWeekReading } from './programScope';
 
 describe('programScope', () => {
   it('lists the scopes the Dev Toggle offers', () => {
-    expect(PROGRAM_SCOPES).toEqual(['full', 'new-version', 'week-reading', 'version-one']);
+    expect(PROGRAM_SCOPES).toEqual(['full', 'documents', 'new-version', 'week-reading', 'version-one']);
   });
 
-  it('shows the week reading at every scope but publishing version 1', () => {
-    expect(PROGRAM_SCOPES.filter(showsWeekReading)).toEqual(['full', 'new-version', 'week-reading']);
-  });
-
-  it('shows new versions at the full scope and as the new-version story ships them', () => {
-    expect(PROGRAM_SCOPES.filter(showsNewVersions)).toEqual(['full', 'new-version']);
-  });
-
-  it('shows documents, the change note and the preview only at the full scope', () => {
-    expect(PROGRAM_SCOPES.filter(showsDocuments)).toEqual(['full']);
+  it.each([
+    ['full', { weeks: true, versions: true, documents: true, texts: true }],
+    ['documents', { weeks: true, versions: true, documents: true, texts: false }],
+    ['new-version', { weeks: true, versions: true, documents: false, texts: false }],
+    ['week-reading', { weeks: true, versions: false, documents: false, texts: false }],
+    ['version-one', { weeks: false, versions: false, documents: false, texts: false }],
+  ] as const)('the %s scope', (scope, shows) => {
+    expect({
+      weeks: showsWeekReading(scope),
+      versions: showsNewVersions(scope),
+      documents: showsDocuments(scope),
+      texts: showsVersionTexts(scope),
+    }).toEqual(shows);
   });
 });

@@ -12,6 +12,8 @@ import { EYEBROW_CLASS } from '../../typography';
 import { Button } from '../../ui/button';
 import { TabsList, TabsTrigger } from '../../ui/tabs';
 import { cn } from '../../ui/utils';
+import { useAppState } from '../../../context/AppContext';
+import { showsVersionTexts } from '../../../services/programScope';
 import { EDITOR_MODE_LABELS, isSameSection, type EditorMode, type EditorSection } from './editorSection';
 import { BlockNumber } from '../../program-view/BlockNumber';
 import { PlanStrip } from '../../program-view/PlanTimeline';
@@ -43,6 +45,7 @@ const railEntryVariants = cva('w-full rounded-card border text-left text-sm tran
   },
 });
 const MODES: readonly EditorMode[] = ['structure', 'texts'];
+const STRUCTURE_ONLY: readonly EditorMode[] = ['structure'];
 const OVERVIEW: EditorSection = { kind: 'plan' };
 
 function weekSpan(startWeek: number, endWeek: number): string {
@@ -163,9 +166,10 @@ function activateOnSpace(event: KeyboardEvent<HTMLAnchorElement>) {
 }
 
 function ModeSwitch({ selected, locationOf, onSwitchMode }: Pick<EditorRailProps, 'selected' | 'locationOf' | 'onSwitchMode'>) {
+  const modes = showsVersionTexts(useAppState().appState.programScope) ? MODES : STRUCTURE_ONLY;
   return (
     <TabsList aria-label="Editing mode" className="w-full">
-      {MODES.map(option => (
+      {modes.map(option => (
         <TabsTrigger key={option} value={option} asChild>
           <Link to={locationOf(option, selected)} onClick={onSwitchMode} onKeyDown={activateOnSpace}>
             {EDITOR_MODE_LABELS[option]}

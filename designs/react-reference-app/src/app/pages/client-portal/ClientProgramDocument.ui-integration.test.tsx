@@ -2,6 +2,9 @@ import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { awaitedProgramLine } from '../../components/client-portal/awaitedProgramLine';
+import { useClientJourneys } from '../../context/ClientJourneyContext';
+import type { ClientJourney } from '../../domain/journey';
 import { renderPortalRoute } from '../../../test/renderPortalRoute';
 import { ClientProgramDocument } from './ClientProgramDocument';
 
@@ -18,11 +21,26 @@ afterEach(() => {
   window.history.replaceState({}, '', '/');
 });
 
-function renderDocumentRoute(path: string, query = '&pseed=published') {
+let journey: ClientJourney;
+
+function JourneyProbe() {
+  journey = useClientJourneys().demoJourney;
+  return null;
+}
+
+function renderDocumentRoute(path: string, query = '&pseed=published', stage = 'program-ready') {
   renderPortalRoute(
-    `${path}?session=client&jstage=program-ready${query}`,
+    `${path}?session=client&jstage=${stage}${query}`,
     <>
-      <Route element={<ClientProgramDocument />} path="/portal/program/document" />
+      <Route
+        element={
+          <>
+            <JourneyProbe />
+            <ClientProgramDocument />
+          </>
+        }
+        path="/portal/program/document"
+      />
       <Route element={<ClientProgramDocument />} path="/portal/program/document/:version" />
       <Route element={<p>program page</p>} path="/portal/program" />
     </>,
@@ -119,5 +137,30 @@ describe('the client program document opened by direct link', () => {
     // assert
     expect(await screen.findByRole('button', { name: 'Print or save as PDF' })).toBeInTheDocument();
     expect(screen.queryByText("The program couldn't be loaded")).toBeNull();
+  });
+});
+
+describe('the client program document while her program is on its way', () => {
+  it.each(['needs-details', 'approved'])('says the same line as her Program page while her program is on its way, at stage %s', async stage => {
+    // arrange
+    renderDocumentRoute('/portal/program/document', '&pseed=none', stage);
+
+    // act
+    await screen.findByRole('heading', { level: 1, name: 'Your program is on its way' });
+
+    // assert
+    expect(screen.getByText(awaitedProgramLine(journey, new Date()))).toBeInTheDocument();
+  });
+
+  it.each(['01', '1.0', '1e0', '%201', '0', '-1', 'abc'])('cannot find the version %s', async requested => {
+    // arrange
+    renderDocumentRoute(`/portal/program/document/${requested}`);
+
+    // act
+    const title = await screen.findByRole('heading', { level: 1, name: "This version isn't available" });
+
+    // assert
+    expect(title).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Print or save as PDF' })).toBeNull();
   });
 });

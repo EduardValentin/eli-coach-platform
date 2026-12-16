@@ -14,6 +14,7 @@ import { useTraining } from '../../context/TrainingContext';
 import { coachingHasEnded, type ClientJourney } from '../../domain/journey';
 import type { ProgramVersion } from '../../domain/program';
 import { useJourneyClient } from '../../hooks/useJourneyClient';
+import { versionNumberOf } from '../../utils/versionInAddress';
 import '../../../styles/print.css';
 
 function draftDocumentDescription(journey: ClientJourney, version: ProgramVersion): string {
@@ -42,7 +43,7 @@ export function ClientProgramDocument() {
   }
 
   const program = lookup.status === 'found' ? lookup.program : undefined;
-  const version = program?.versions.find(candidate => candidate.number === Number(requested));
+  const version = program?.versions.find(candidate => candidate.number === versionNumberOf(requested));
   if (!program || !version) {
     return (
       <ProgramDocumentUnavailable

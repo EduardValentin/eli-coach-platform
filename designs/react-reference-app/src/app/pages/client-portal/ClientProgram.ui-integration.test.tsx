@@ -9,6 +9,7 @@ import { ProgramProvider } from '../../context/ProgramContext';
 import { TrainingProvider, useTraining } from '../../context/TrainingContext';
 import { UnitPreferencesProvider } from '../../context/UnitPreferencesContext';
 import { workStartDate } from '../../domain/coachingSubscription';
+import { TWO_VERSIONS_WHAT_CHANGED } from '../../services/programSamples';
 import { formatJourneyDate } from '../../utils/journeyLabels';
 import { ClientProgram } from './ClientProgram';
 
@@ -348,5 +349,21 @@ describe('her Program page as the new-version story ships it', () => {
     // assert
     expect(await screen.findByRole('heading', { level: 1, name: 'Program' })).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Versions' })).not.toBeInTheDocument();
+  });
+});
+
+describe('her Program page as the document story ships it', () => {
+  it('shows PDF and Download PDF and no what-changed notice in the documents scope', async () => {
+    // act
+    renderAt('?session=client&pseed=two-versions&jstage=program-ready&pscope=documents');
+
+    // assert
+    const region = await screen.findByRole('region', { name: 'Versions' });
+    expect(within(screen.getByRole('banner')).getByRole('link', { name: /PDF/ })).toHaveAttribute('href', '/portal/program/document');
+    const versions = within(region).getAllByRole('listitem');
+    expect(versions).toHaveLength(2);
+    for (const version of versions) expect(within(version).getByRole('link', { name: /Download PDF/ })).toBeInTheDocument();
+    expect(screen.queryByText(TWO_VERSIONS_WHAT_CHANGED)).toBeNull();
+    expect(screen.queryByText(/^What changed:/)).not.toBeInTheDocument();
   });
 });

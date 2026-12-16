@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import type { ProgramVersion } from '../../domain/program';
 import { isWritten } from '../../domain/programTexts';
-import { showsDocuments, showsNewVersions, type ProgramScope } from '../../services/programScope';
+import { showsDocuments, showsNewVersions, showsVersionTexts, type ProgramScope } from '../../services/programScope';
 import { DismissibleNotice } from '../DismissibleNotice';
 import { ProgramViewer, type UnwrittenBlock } from '../program-view/ProgramViewer';
 import { WHAT_CHANGED_LEAD, type ProgramView } from '../program-view/programView';
@@ -59,10 +59,11 @@ type ClientProgramViewProps = { view: ProgramView; selection: WeekSelection; sco
 
 export function ClientProgramView({ view, selection, scope }: ClientProgramViewProps) {
   const documents = showsDocuments(scope);
+  const versionTexts = showsVersionTexts(scope);
   const published = view.program.versions.filter(version => version.state !== 'draft');
   return (
     <div className="grid grid-cols-1 gap-6">
-      {documents && <WhatChangedNotice version={view.version} />}
+      {versionTexts && <WhatChangedNotice version={view.version} />}
       <ProgramViewer
         view={view}
         selection={selection}
@@ -70,7 +71,7 @@ export function ClientProgramView({ view, selection, scope }: ClientProgramViewP
         planVoice="client"
         versions={showsNewVersions(scope) && published.length > 1 ? published : []}
         versionStates="hidden"
-        changeNotes={documents ? 'shown' : 'hidden'}
+        changeNotes={versionTexts ? 'shown' : 'hidden'}
         archivedMark="hidden"
         versionAction={version =>
           documents && (

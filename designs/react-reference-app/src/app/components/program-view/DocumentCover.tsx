@@ -1,9 +1,12 @@
 import { format } from 'date-fns';
+import { Fragment } from 'react';
 import type { ProgramTextTarget } from '../../domain/programTexts';
-import { DOCUMENT_EYEBROW_CLASS, DOCUMENT_META_CLASS, DOCUMENT_TITLE_CLASS } from '../typography';
+import { DOCUMENT_META_CLASS, DOCUMENT_TITLE_CLASS } from '../typography';
 import { DocumentHeading } from './documentEditing';
 import { COACH_NAME, NoteFromCoach, Prose } from './documentProse';
 import { DocumentTextSlot, useShowsText, type SlotLabel } from './DocumentTextSlot';
+import { useAppState } from '../../context/AppContext';
+import { showsVersionTexts } from '../../services/programScope';
 import { ledBy } from './leadIns';
 import { parseTemplate } from './ProgramText';
 import { WHAT_CHANGED_LEAD, type ProgramView } from './programView';
@@ -45,14 +48,21 @@ export function DocumentCover({ view }: { view: ProgramView }) {
   const { version } = view;
   const published = version.publishedAt ? `published ${format(version.publishedAt, 'd MMMM yyyy')}` : 'draft';
   const showsNote = useShowsText(view, PERSONAL_NOTE);
-  const showsChange = useShowsText(view, WHAT_CHANGED) && version.number > 1;
+  const changeTextsShown = showsVersionTexts(useAppState().appState.programScope);
+  const showsChange = useShowsText(view, WHAT_CHANGED) && version.number > 1 && changeTextsShown;
   return (
     <header data-print-keep className="relative space-y-document-gap pt-[7mm] print:pt-[5mm]">
       <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[3px] bg-brand" />
       <div className="space-y-document-tight">
-        <p className={DOCUMENT_EYEBROW_CLASS}>{`Training program · Version ${version.number}`}</p>
         <CoverTitle view={view} />
-        <p className={DOCUMENT_META_CLASS}>{`From Coach ${COACH_NAME} · ${published}`}</p>
+        <p className={DOCUMENT_META_CLASS}>
+          {[`From Coach ${COACH_NAME}`, `Version ${version.number}`, published].map((part, index) => (
+            <Fragment key={part}>
+              {index > 0 && ' · '}
+              <span className="whitespace-nowrap">{part}</span>
+            </Fragment>
+          ))}
+        </p>
       </div>
       <DocumentTextSlot view={view} target={FOCUS} typography={{ body: FOCUS_CLASS }}>
         {value => <p className={FOCUS_CLASS}>{value}</p>}

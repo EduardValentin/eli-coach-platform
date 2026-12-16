@@ -10,6 +10,7 @@ import { ClientJourneyProvider, DEMO_JOURNEY_CALL_ID } from '../../context/Clien
 import { ProgramProvider, usePrograms, type ProgramContextType } from '../../context/ProgramContext';
 import type { ProgramContent, Session } from '../../domain/program';
 import { TrainingProvider, useTraining } from '../../context/TrainingContext';
+import { TWO_VERSIONS_WHAT_CHANGED } from '../../services/programSamples';
 
 const SERVICE_TIMEOUT = { timeout: 4000 };
 
@@ -743,5 +744,21 @@ describe('ClientProgramPage as the new-version story ships it', () => {
     const week = screen.getByRole('region', { name: /^Week 5 of 11/ });
     const panel = within(week).getByText("This block isn't written yet").parentElement!.parentElement!;
     expect(within(panel).getByRole('button', { name: 'New version' })).toBeInTheDocument();
+  });
+});
+
+describe('ClientProgramPage as the document story ships it', () => {
+  it('shows Open document on the header and on every published or superseded row, and no change note, in the documents scope', () => {
+    // act
+    renderPage('c1', '&pseed=two-versions&pscope=documents');
+
+    // assert
+    const header = screen.getByRole('banner');
+    expect(within(header).getByRole('link', { name: /Open document/ })).toBeInTheDocument();
+    const versions = within(screen.getByRole('region', { name: 'Versions' })).getAllByRole('listitem');
+    expect(within(versions[0]).queryByRole('link', { name: /Open document/ })).not.toBeInTheDocument();
+    expect(within(versions[1]).getByRole('link', { name: /Open document/ })).toBeInTheDocument();
+    expect(within(versions[2]).getByRole('link', { name: /Open document/ })).toBeInTheDocument();
+    expect(screen.queryByText(TWO_VERSIONS_WHAT_CHANGED)).toBeNull();
   });
 });

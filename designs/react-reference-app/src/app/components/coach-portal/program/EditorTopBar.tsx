@@ -6,7 +6,7 @@ import { useAppState } from '../../../context/AppContext';
 import type { ClientJourney } from '../../../domain/journey';
 import type { ProgramVersion } from '../../../domain/program';
 import type { BlockingCode, RuleFinding, WarningCode } from '../../../domain/programRules';
-import { showsDocuments } from '../../../services/programScope';
+import { showsVersionTexts } from '../../../services/programScope';
 import { counted } from '../../../utils/counted';
 import { clientDetailPathForJourney, formatJourneyDate, journeyClientName } from '../../../utils/journeyLabels';
 import { DisabledActionHint } from '../../DisabledActionHint';
@@ -307,7 +307,7 @@ export function EditorTopBar({
 }: EditorTopBarProps) {
   const [confirmingDiscard, setConfirmingDiscard] = useState(false);
   if (confirmingDiscard && saving.state === 'changed-elsewhere') setConfirmingDiscard(false);
-  const showsPreview = showsDocuments(useAppState().appState.programScope);
+  const showsPreview = showsVersionTexts(useAppState().appState.programScope);
   const discardFocusReturn = useFocusKeptWhenChangedElsewhere(saving.state);
   const [profileOpen, setProfileOpen] = useState(false);
   const profileReturnFocus = useRef<HTMLElement | null>(null);

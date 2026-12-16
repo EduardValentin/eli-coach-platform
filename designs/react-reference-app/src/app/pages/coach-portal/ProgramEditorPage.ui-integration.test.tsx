@@ -1147,3 +1147,33 @@ describe('ProgramEditorPage on a later draft', () => {
     expect(latest).toBe(seeded);
   });
 });
+
+describe('the program editor as the document story ships it', () => {
+  const OPEN_LAST_BLOCK = async (user: ReturnType<typeof renderProgramEditor>) => user.click(within(rail()).getByRole('button', { name: /^3 Deload/ }));
+
+  it('offers no Texts tab, no Continue to texts and no Preview as client in the documents scope', async () => {
+    // arrange
+    const user = renderProgramEditor('&pseed=draft&jstage=approved&pscope=documents');
+
+    // act
+    await OPEN_LAST_BLOCK(user);
+
+    // assert
+    expect(screen.queryByRole('tab', { name: 'Texts' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Continue to texts' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Preview as client' })).not.toBeInTheDocument();
+  });
+
+  it('offers all three at the full scope', async () => {
+    // arrange
+    const user = renderProgramEditor('&pseed=draft&jstage=approved');
+
+    // act
+    await OPEN_LAST_BLOCK(user);
+
+    // assert
+    expect(screen.getByRole('tab', { name: 'Texts' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Continue to texts' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Preview as client' })).toBeInTheDocument();
+  });
+});

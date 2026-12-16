@@ -1,6 +1,6 @@
 import { ClipboardList, FileX } from 'lucide-react';
 import { useParams } from 'react-router';
-import { SUPPORTING_LINES } from '../../components/client-portal/ProgramStatusCard';
+import { awaitedProgramLine } from '../../components/client-portal/awaitedProgramLine';
 import {
   ProgramDocumentLoadState,
   ProgramDocumentPage,
@@ -11,14 +11,15 @@ import { journeyProgramView } from '../../components/program-view/journeyProgram
 import { useClientJourneys } from '../../context/ClientJourneyContext';
 import { useTraining } from '../../context/TrainingContext';
 import { currentVersion, type Program } from '../../domain/program';
+import { versionNumberOf } from '../../utils/versionInAddress';
 import '../../../styles/print.css';
 
 const PROGRAM_PATH = '/portal/program';
 const BACK = { backTo: PROGRAM_PATH, backLabel: 'Back to your program' };
-const ON_ITS_WAY_FALLBACK = 'Your coach is building it from your answers.';
 
 function publishedVersion(program: Program, requested: string) {
-  return program.versions.find(candidate => candidate.number === Number(requested) && candidate.state !== 'draft');
+  const number = versionNumberOf(requested);
+  return program.versions.find(candidate => candidate.number === number && candidate.state !== 'draft');
 }
 
 export function ClientProgramDocument() {
@@ -38,7 +39,7 @@ export function ClientProgramDocument() {
         {...BACK}
         icon={ClipboardList}
         title="Your program is on its way"
-        description={SUPPORTING_LINES[demoJourney.stage] ?? ON_ITS_WAY_FALLBACK}
+        description={awaitedProgramLine(demoJourney, new Date())}
         way={{ to: PROGRAM_PATH, label: 'Back to your program' }}
       />
     );

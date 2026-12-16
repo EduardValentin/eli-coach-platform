@@ -1714,7 +1714,8 @@ export function DevToggle() {
                     </SelectTrigger>
                     <SelectContent className={SELECT_CONTENT_CLASS}>
                       <SelectItem value="full">Full prototype</SelectItem>
-                      <SelectItem value="new-version">Starting a new version (as production will ship it)</SelectItem>
+                      <SelectItem value="documents">The document to print or save (as production will ship it)</SelectItem>
+                      <SelectItem value="new-version">Starting a new version (as production)</SelectItem>
                       <SelectItem value="week-reading">Reading the program week by week (as production)</SelectItem>
                       <SelectItem value="version-one">Publishing version 1 (before the week view)</SelectItem>
                     </SelectContent>

@@ -1,8 +1,11 @@
-import { render, screen, within } from '@testing-library/react';
+import { render as renderUi, screen, within } from '@testing-library/react';
+import type { ReactElement, ReactNode } from 'react';
+import { MemoryRouter } from 'react-router';
 import { addDays, format } from 'date-fns';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { seededProgramView } from '../../../test/programFixtures';
+import { AppProvider } from '../../context/AppContext';
 import type { Exercise } from '../../context/TrainingContext';
 import { BLOCK_TYPE_LABELS, cardioOn, formatRest, positionLabel, sessionOn, WEEKDAYS, type Block, type PlannedSet, type Row, type Session, type Weekday } from '../../domain/program';
 import { archivedItem } from '../../domain/libraryLifecycle';
@@ -10,6 +13,18 @@ import { SAMPLE_EXERCISES } from '../../services/exerciseSamples';
 import { ProgramDocument } from './ProgramDocument';
 import { parseTemplate, programTemplate } from './ProgramText';
 import type { ProgramView } from './programView';
+
+function Providers({ children }: { children: ReactNode }) {
+  return (
+    <MemoryRouter>
+      <AppProvider>{children}</AppProvider>
+    </MemoryRouter>
+  );
+}
+
+function render(ui: ReactElement) {
+  return renderUi(ui, { wrapper: Providers });
+}
 
 const DAY_ONE = new Date(2026, 8, 14);
 const TODAY = new Date(2026, 8, 22);
@@ -96,7 +111,7 @@ function withCustomProgression(block: Block): void {
 }
 
 describe('ProgramDocument cover', () => {
-  it("titles the program with the coach's title, else with her first name, under a version eyebrow", () => {
+  it("titles the program with the coach's title, else with her first name, with nothing above the title and the version in the line under it", () => {
     // arrange
     const view = viewFor();
     view.version.content.header.title = '';
@@ -106,8 +121,8 @@ describe('ProgramDocument cover', () => {
 
     // assert
     expect(screen.getByRole('heading', { level: 1, name: "Ana's training program" })).toBeInTheDocument();
-    expect(screen.getByText('Training program · Version 1')).toBeInTheDocument();
-    expect(screen.getByText(/^From Coach Eli · published \d{1,2} \w+ 2026$/)).toBeInTheDocument();
+    expect(screen.queryByText(/^Training program · Version/)).toBeNull();
+    expect(screen.getByText(/^From Coach Eli/).parentElement).toHaveTextContent(/^From Coach Eli · Version 1 · published \d{1,2} \w+ 2026$/);
 
     // act
     unmount();
@@ -205,6 +220,22 @@ describe('ProgramDocument at a glance', () => {
     expect(screen.queryByRole('heading', { level: 2, name: 'Foundation' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /^Week 4 of 11,/ })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: /^Week 5 of 11,/ })).toHaveAttribute('href', '#week-5');
+  });
+
+  it("gives a version published after the plan's last day no block pages, and still its cover, glance, guide and closing", () => {
+    // arrange
+    const view = viewFor();
+    view.version.publishedAt = addDays(DAY_ONE, 12 * 7);
+
+    // act
+    const { container } = render(<ProgramDocument view={view} />);
+
+    // assert
+    const article = container.querySelector('article') ?? container;
+    expect(article.querySelectorAll('a[href^="#week-"]')).toHaveLength(0);
+    expect(article.querySelectorAll('[id^="week-"]')).toHaveLength(0);
+    expect(within(article as HTMLElement).getByRole('heading', { level: 1 })).toBeInTheDocument();
+    expect(within(article as HTMLElement).getByRole('heading', { name: 'Your program at a glance' })).toBeInTheDocument();
   });
 });
 
@@ -699,7 +730,11 @@ describe('ProgramDocument running header', () => {
     const view = { ...viewFor(), clientName: 'Ana </style><script>alert(1)</script> "Pop" \\ \n' };
 
     // act
-    const markup = renderToStaticMarkup(<ProgramDocument view={view} part="program-wide" />);
+    const markup = renderToStaticMarkup(
+      <Providers>
+        <ProgramDocument view={view} part="program-wide" />
+      </Providers>,
+    );
 
     // assert
     const style = /<style>(.*?)<\/style>/s.exec(markup)?.[1] ?? '';

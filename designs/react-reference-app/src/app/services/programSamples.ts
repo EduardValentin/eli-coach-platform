@@ -53,7 +53,7 @@ export function seedRequiresProgramReady(seed: ProgramSeed): boolean {
 const TWO_VERSIONS_FOCUS = 'Build a strong base you can keep for life: good technique first, then weight.';
 const TWO_VERSIONS_NOTE = "You've settled in well. This version adds a second lower day and more steps. Take the first week to find your weights.";
 
-const TWO_VERSIONS_WHAT_CHANGED =
+export const TWO_VERSIONS_WHAT_CHANGED =
   'Added a second lower day and raised steps to 8,000, because your technique is stable and energy is good.';
 
 function candidateFor(plan: SlotPlan, library: readonly Exercise[], used: ReadonlySet<string>): Exercise | undefined {
@@ -240,6 +240,8 @@ function withoutSegments(block: Block): Block {
 
 type HypertrophyCardio = 'one-day-empty' | 'filled';
 
+const READING_TITLE = 'Building your base';
+
 function withReadingTexts(content: ProgramContent, cardio: HypertrophyCardio = 'one-day-empty'): ProgramContent {
   const blocks = content.plan.blocks.map(block => {
     if (block.type === 'foundation') return { ...block, clientNote: READING_FOUNDATION_NOTE };
@@ -250,7 +252,7 @@ function withReadingTexts(content: ProgramContent, cardio: HypertrophyCardio = '
   });
   return {
     ...content,
-    header: { ...content.header, focus: READING_FOCUS, personalNote: READING_NOTE },
+    header: { ...content.header, title: READING_TITLE, focus: READING_FOCUS, personalNote: READING_NOTE },
     plan: { blocks },
     nutritionNotes: READING_NUTRITION,
     lifestyleNotes: READING_LIFESTYLE,

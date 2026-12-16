@@ -1,5 +1,5 @@
 import type { CardioSession, SetSpec, WeekRow, WeekSession } from '../../domain/program';
-import { blockSpan, currentPosition, shownWeekOfPlan } from '../../domain/programCalendar';
+import { blockSpan, currentPosition, planWeeks, shownWeekOfPlan } from '../../domain/programCalendar';
 import { blocksOf, type ProgramView } from './programView';
 import { weekViewAt, type WeekDay, type WeekView } from './weekView';
 
@@ -15,7 +15,8 @@ export function publicationWeek(view: ProgramView): number {
   const { publishedAt } = view.version;
   if (!dayOne || !publishedAt) return 1;
   const blocks = blocksOf(view);
-  return shownWeekOfPlan(blocks, currentPosition(blocks, dayOne, publishedAt));
+  const position = currentPosition(blocks, dayOne, publishedAt);
+  return position.status === 'ended' ? planWeeks(blocks) + 1 : shownWeekOfPlan(blocks, position);
 }
 
 export function weeksOfBlock(view: ProgramView, blockIndex: number, from: number): WeekView[] {

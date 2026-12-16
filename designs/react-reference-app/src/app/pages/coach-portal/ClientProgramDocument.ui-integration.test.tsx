@@ -2,6 +2,7 @@ import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route } from 'react-router';
 import { afterEach, describe, expect, it } from 'vitest';
+import { WHAT_CHANGED_LEAD } from '../../components/program-view/programView';
 import { renderPortalRoute } from '../../../test/renderPortalRoute';
 import { ClientProgramDocument } from './ClientProgramDocument';
 
@@ -108,5 +109,32 @@ describe("the coach's view of a client's program document", () => {
     // assert
     expect(screen.getByRole('heading', { level: 1, name: 'Client not found' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Back to clients' })).toHaveAttribute('href', '/coach/clients');
+  });
+});
+
+describe("the coach's document in the documents scope", () => {
+  it('leaves what changed off the cover in the documents scope', async () => {
+    // arrange
+    renderDocument('/coach/clients/c1/program/document/2', '&pscope=documents');
+
+    // act
+    await screen.findByRole('button', { name: 'Print or save as PDF' });
+
+    // assert
+    expect(screen.queryByText(WHAT_CHANGED_LEAD, { exact: false })).toBeNull();
+    expect(screen.getByText('Build a strong base you can keep for life: good technique first, then weight.')).toBeInTheDocument();
+    expect(screen.getByText('A note from Eli')).toBeInTheDocument();
+  });
+
+  it.each(['01', '1.0', '1e0', '%201', '0', '-1', 'abc'])('cannot find the version %s', async requested => {
+    // arrange
+    renderDocument(`/coach/clients/c1/program/document/${requested}`);
+
+    // act
+    const title = await screen.findByRole('heading', { level: 1, name: "This version isn't available" });
+
+    // assert
+    expect(title).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Print or save as PDF' })).toBeNull();
   });
 });
