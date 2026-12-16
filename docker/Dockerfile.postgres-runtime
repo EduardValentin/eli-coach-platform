@@ -33,7 +33,9 @@ RUN set -eux; \
     libudev1 \
     libuuid1 \
     locales \
+    login \
     mount \
+    passwd \
     openssl \
     perl \
     perl-base \
