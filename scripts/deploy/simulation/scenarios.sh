@@ -605,22 +605,18 @@ first_release_that_fails_at_the_edge() {
 }
 
 test_environment_sequence() {
-  section "TEST: prefix, design reference, no backup, old colour retired after the check"
+  section "TEST: prefix, no backup, old colour retired after the check"
   reset_host
-  local design_image=""
-  design_image="$(platform_image 1 good)"
 
-  deploy_release 1 good DEPLOY_ENV=test DESIGN_REFERENCE_IMAGE="${design_image}"
+  deploy_release 1 good DEPLOY_ENV=test
   check "first deploy exits 0" deploy_exit_is 0
-  deploy_release 2 good DEPLOY_ENV=test DESIGN_REFERENCE_IMAGE="${design_image}"
+  deploy_release 2 good DEPLOY_ENV=test
 
   check "second deploy exits 0" deploy_exit_is 0
   check "never called the backup" test "$(backup_calls)" = 0
   check "recorded both releases" ledger_has_length 2
   check "serves under the TEST prefix with the blue header" edge_serves_colour blue /eli-coach-platform
   check "retired the old colour" negated container_exists test-platform-green
-  check "retired the old design reference" negated container_exists test-design-reference-green
-  check "runs the new design reference" container_running test-design-reference-blue
 }
 
 postgres_container_id() {

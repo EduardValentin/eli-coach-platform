@@ -53,7 +53,7 @@ const ANA_SESSION: AccountSession = {
 
 const CLIENT_PORTAL = "/client";
 const ENDED_PAGE = "/client/ended";
-const NEXT_CHECK_IN_ROOT = 'data-parity-root="NextCheckinCard"';
+const NEXT_CHECK_IN_ROOT = ">Next check-in<";
 const REQUESTED_AT = CALL_ENDED_INSTANT;
 const THURSDAY_FIRST_HOUR = "2026-10-22T14:00:00.000Z";
 const THURSDAY_IN_THE_SHELL = "Thu, Oct 22";
@@ -154,7 +154,7 @@ describe("client shell at a glance integration", () => {
     expect(response.status).toBe(200);
     expect(await visibleDocument(response)).toMatch(
       new RegExp(
-        `<img alt="" class="[^"]*" data-parity="avatar" src="/api/client-profile/avatar/${clientId}\\?v=${avatar?.avatarId}"`,
+        `<img alt="" class="[^"]*" src="/api/client-profile/avatar/${clientId}\\?v=${avatar?.avatarId}"`,
       ),
     );
   });

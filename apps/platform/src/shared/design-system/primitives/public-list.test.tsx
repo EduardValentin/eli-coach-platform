@@ -20,7 +20,7 @@ const ITEMS = [
 function firstMarker() {
   return screen
     .getAllByRole("listitem")[0]
-    .querySelector('[data-parity="list-marker-1"]');
+    .querySelector('[data-testid="list-marker-1"]');
 }
 
 describe("PublicList", () => {

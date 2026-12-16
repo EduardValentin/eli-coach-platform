@@ -108,7 +108,7 @@ function DropLine({
     <div
       aria-hidden="true"
       className="py-1.5"
-      data-parity={`block-drop-line-${index}`}
+      data-testid={`block-drop-line-${index}`}
       ref={(node) => {
         drop(node);
       }}
@@ -240,12 +240,8 @@ function BlockRow({
         'grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-3 rounded-card border border-border-default bg-surface-base p-2.5 shadow-card transition-opacity [grid-template-areas:"lead_open_remove"_"fields_fields_fields"] motion-reduce:transition-none @3xl:grid-cols-[auto_auto_minmax(0,1fr)_auto] @3xl:[grid-template-areas:"lead_fields_open_remove"]',
         { "opacity-40": isDragging, "bg-surface-subtle": ended },
       )}
-      data-parity="block-row"
     >
-      <div
-        className="flex items-center gap-2 [grid-area:lead]"
-        data-parity="block-row-lead"
-      >
+      <div className="flex items-center gap-2 [grid-area:lead]">
         {movable ? (
           <button
             aria-describedby={instructionsId}
@@ -258,11 +254,7 @@ function BlockRow({
             }}
             type="button"
           >
-            <GripVertical
-              aria-hidden="true"
-              data-parity="block-handle-icon"
-              size={18}
-            />
+            <GripVertical aria-hidden="true" size={18} />
           </button>
         ) : (
           <span
@@ -272,19 +264,13 @@ function BlockRow({
         )}
         <BlockNumber block={block} index={index} size="sm" />
       </div>
-      <div
-        className="grid grid-cols-[minmax(0,16rem)_auto] items-center justify-start gap-x-3 [grid-area:fields] @3xl:flex @3xl:flex-wrap @3xl:gap-y-2"
-        data-parity="block-row-fields"
-      >
+      <div className="grid grid-cols-[minmax(0,16rem)_auto] items-center justify-start gap-x-3 [grid-area:fields] @3xl:flex @3xl:flex-wrap @3xl:gap-y-2">
         {ended ? (
           <>
             <span className="text-sm font-medium text-text-primary @3xl:min-w-40">
               {typeLabel}
             </span>
-            <span
-              className="flex min-h-(--size-control-md) items-center text-sm text-text-primary tabular-nums"
-              data-parity="block-row-weeks"
-            >
+            <span className="flex min-h-(--size-control-md) items-center text-sm text-text-primary tabular-nums">
               {weeksText(block.weeks)}
             </span>
           </>
@@ -310,14 +296,8 @@ function BlockRow({
         ref={openRef}
         type="button"
       >
-        <span
-          className="grid min-w-0 flex-1 justify-items-start gap-1 @3xl:flex @3xl:flex-wrap @3xl:items-center @3xl:gap-x-3"
-          data-parity="block-row-open-body"
-        >
-          <span
-            className="text-sm break-words text-text-label"
-            data-parity="block-row-split"
-          >
+        <span className="grid min-w-0 flex-1 justify-items-start gap-1 @3xl:flex @3xl:flex-wrap @3xl:items-center @3xl:gap-x-3">
+          <span className="text-sm break-words text-text-label">
             <span className="sr-only">{`Open block ${position}, ${typeLabel}: `}</span>
             {splitLabel(block)}
             <BlockStandingText block={block} underWay={underWay} />
@@ -325,7 +305,6 @@ function BlockRow({
           </span>
           <Badge
             className="tabular-nums"
-            data-parity="block-row-sessions"
             tone={filled < total && !ended ? "pending" : "muted"}
           >
             {filledSessionsText(filled, total)}
@@ -334,11 +313,10 @@ function BlockRow({
         <ArrowRight
           aria-hidden="true"
           className="shrink-0 text-text-secondary group-hover/open:text-text-primary"
-          data-parity="block-row-arrow"
           size={16}
         />
       </button>
-      <div className="ml-1 [grid-area:remove]" data-parity="block-row-remove">
+      <div className="ml-1 [grid-area:remove]">
         {movable ? (
           removeButton
         ) : (
@@ -350,7 +328,6 @@ function BlockRow({
       {typeChoice.problem && (
         <InlineProblem
           className="col-span-full -mt-2 @3xl:col-start-2"
-          data-parity="block-row-type-problem"
           id={typeChoice.problem.id}
           role="alert"
         >
@@ -362,11 +339,7 @@ function BlockRow({
         field={weeks}
       />
       {problems && (
-        <div
-          className="col-span-full grid gap-1"
-          data-parity="block-row-problems"
-          id={problemId}
-        >
+        <div className="col-span-full grid gap-1" id={problemId}>
           {problems.map((problem) => (
             <InlineProblem key={problem}>{problem}</InlineProblem>
           ))}
@@ -460,7 +433,7 @@ export function PlanBlockList({
   }
 
   return (
-    <div data-parity="block-list">
+    <div>
       <BlockDragLayer />
       <p className="sr-only" id={instructionsId}>
         Press arrow up or arrow down to move the block.

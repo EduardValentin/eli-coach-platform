@@ -33,11 +33,11 @@ export type StoreProductMetadata = {
 
 type PublishedProductAnswer = { publication: { productId: number } };
 
-export const PRODUCTS_PATH = "/api/management/store/products";
+const PRODUCTS_PATH = "/api/management/store/products";
 
-export const DOWNLOAD_FIELD = "file0";
+const DOWNLOAD_FIELD = "file0";
 
-export const CREATOR_NAME = "Eli Lungu";
+const CREATOR_NAME = "Eli Lungu";
 
 const PUBLISHED = 201;
 

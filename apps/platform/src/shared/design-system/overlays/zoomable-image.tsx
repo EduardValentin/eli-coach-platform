@@ -24,7 +24,6 @@ type ZoomableImageProps = {
   onSwipeRight: () => void;
   className?: string;
   imageClassName?: string;
-  parity: { stage: string; image: string };
 };
 
 export function ZoomableImage({
@@ -34,7 +33,6 @@ export function ZoomableImage({
   onSwipeRight,
   className,
   imageClassName,
-  parity,
 }: ZoomableImageProps) {
   const [zoom, setZoom] = useState<Zoom>(FITTED);
   const [image, setImage] = useState<HTMLImageElement | null>(null);
@@ -59,7 +57,6 @@ export function ZoomableImage({
         "flex min-w-0 touch-pinch-zoom items-center justify-center overflow-hidden select-none",
         className,
       )}
-      data-parity={parity.stage}
       {...gestures}
     >
       <img
@@ -72,7 +69,6 @@ export function ZoomableImage({
           },
           imageClassName,
         )}
-        data-parity={parity.image}
         draggable={false}
         ref={setImage}
         src={src}

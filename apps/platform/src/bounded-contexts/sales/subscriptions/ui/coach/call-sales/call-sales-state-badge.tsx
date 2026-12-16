@@ -12,8 +12,6 @@ const TONE_BY_STATE = {
 
 export function CallSalesStateBadge({ state }: { state: CallSalesState }) {
   return (
-    <Badge data-parity="sales-state" tone={TONE_BY_STATE[state]}>
-      {CALL_SALES_STATE_LABELS[state]}
-    </Badge>
+    <Badge tone={TONE_BY_STATE[state]}>{CALL_SALES_STATE_LABELS[state]}</Badge>
   );
 }

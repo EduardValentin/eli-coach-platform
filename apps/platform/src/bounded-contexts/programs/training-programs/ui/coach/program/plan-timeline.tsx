@@ -137,14 +137,12 @@ function WeekCorner({ week }: { week: TimelineWeek }) {
         <CheckInDot
           className="absolute top-2 right-1.5"
           ink={isThisWeek ? "current" : "marker"}
-          parity="plan-week-check-in"
         />
       )}
       {isThisWeek ? (
         <span
           aria-hidden="true"
           className="text-caption font-medium whitespace-nowrap"
-          data-parity="plan-week-now"
         >
           Now
         </span>
@@ -152,7 +150,6 @@ function WeekCorner({ week }: { week: TimelineWeek }) {
         <span
           aria-hidden="true"
           className="text-caption font-medium whitespace-nowrap"
-          data-parity="plan-week-date"
         >
           {dates ? dayMonthText(dates.firstDay) : NO_DATE}
         </span>
@@ -181,7 +178,6 @@ function WeekCell({ week, tabStop, cellRef, onFocus, onOpen }: WeekCellProps) {
             week.isThisWeek,
         },
       )}
-      data-parity="plan-week"
       data-week={week.weekOfPlan}
       onClick={onOpen}
       onFocus={onFocus}
@@ -192,7 +188,6 @@ function WeekCell({ week, tabStop, cellRef, onFocus, onOpen }: WeekCellProps) {
       <span
         aria-hidden="true"
         className="flex items-baseline gap-1.5 text-base font-medium"
-        data-parity="plan-week-number"
       >
         {week.weekOfPlan}
       </span>
@@ -207,7 +202,7 @@ function CheckInKey({ standings }: { standings: PlanStandings }) {
 
   return (
     <p className="flex items-center gap-2 text-sm text-text-secondary">
-      <CheckInDot parity="check-in-key-dot" />
+      <CheckInDot />
       {checkInWeekday
         ? `${cadence}, on ${WEEKDAY_LABELS[checkInWeekday]}s`
         : cadence}
@@ -259,7 +254,7 @@ export function PlanTimeline({
   }
 
   return (
-    <div className="grid gap-3" data-parity="plan-timeline" ref={ref}>
+    <div className="grid gap-3" ref={ref}>
       <div aria-label="Plan weeks" onKeyDown={toolbar.onKeyDown} role="toolbar">
         <TimelineBlocks
           blocks={blocks}
@@ -291,17 +286,12 @@ export function PlanStrip({
   standings?: PlanStandings;
 }) {
   return (
-    <span
-      aria-hidden="true"
-      className="flex h-1.5 gap-0.5"
-      data-parity="plan-strip"
-    >
+    <span aria-hidden="true" className="flex h-1.5 gap-0.5">
       {blocks.map((block, index) => (
         <span
           className={cn("rounded-full", BLOCK_SWATCH[block.type], {
             "opacity-40": standings?.places[index].standing.status === "ended",
           })}
-          data-parity={`plan-strip-segment-${index + 1}`}
           key={block.id}
           style={{ flexGrow: block.weeks, flexBasis: 0 }}
         />

@@ -116,25 +116,6 @@ describe("RowActionsMenu", () => {
     );
   });
 
-  it("hooks its trigger, its open menu and each action for parity", async () => {
-    // arrange
-    const { trigger, user } = renderMenu();
-
-    // act
-    await openMenu(user, trigger);
-
-    // assert
-    expect(trigger).toHaveAttribute("data-parity", "row-actions-trigger");
-    expect(screen.getByRole("menu")).toHaveAttribute(
-      "data-parity-root",
-      "RowActionsMenu",
-    );
-    expect(screen.getByRole("menuitem", { name: "Cancel" })).toHaveAttribute(
-      "data-parity",
-      "row-action-cancel",
-    );
-  });
-
   it("renders nothing when no action applies", () => {
     // arrange
     // act
@@ -414,8 +395,7 @@ describe("a row menu action held back with a hint", () => {
     await user.hover(screen.getByRole("menuitem", { name: "Delete" }));
 
     // assert
-    const hint = (await screen.findByText(HINT)).closest("[data-parity]");
-    expect(hint).toHaveAttribute("data-parity", "row-action-delete-hint");
+    const hint = (await screen.findByText(HINT)).closest("[data-side]");
     expect(hint).toHaveAttribute("data-side", "bottom");
     expect(hint).toHaveAttribute("data-align", "end");
   });
@@ -520,7 +500,6 @@ describe("a row menu with a submenu", () => {
     // assert
     const submenu = screen.getByRole("menuitem", { name: "Copy day to" });
     expect(submenu).toHaveAttribute("aria-haspopup", "menu");
-    expect(submenu).toHaveAttribute("data-parity", "row-action-copy-to");
     expect(screen.queryByRole("menuitem", { name: "Tuesday" })).toBeNull();
   });
 
@@ -535,10 +514,9 @@ describe("a row menu with a submenu", () => {
     expect(
       await screen.findByRole("menuitem", { name: "Tuesday" }),
     ).toBeInTheDocument();
-    expect(screen.getByRole("menuitem", { name: "Wednesday" })).toHaveAttribute(
-      "data-parity",
-      "row-action-copy-wednesday",
-    );
+    expect(
+      screen.getByRole("menuitem", { name: "Wednesday" }),
+    ).toBeInTheDocument();
   });
 
   it("runs the chosen submenu item once and hands focus back to the trigger", async () => {
@@ -558,34 +536,19 @@ describe("a row menu with a submenu", () => {
   });
 });
 
-describe("a row menu named for its place in the page", () => {
+describe("a row menu with an item that has no icon", () => {
   function renderResetMenu() {
     render(
       <main>
         <RowActionsMenu
           actions={[{ label: "Reset", name: "reset", onSelect: vi.fn() }]}
           label="Block actions"
-          parityRoot="BlockActionsMenu"
         />
       </main>,
     );
 
     return userEvent.setup();
   }
-
-  it("names its menu for the surface that asks", async () => {
-    // arrange
-    const user = renderResetMenu();
-
-    // act
-    await user.click(screen.getByRole("button", { name: "Block actions" }));
-
-    // assert
-    expect(await screen.findByRole("menu")).toHaveAttribute(
-      "data-parity-root",
-      "BlockActionsMenu",
-    );
-  });
 
   it("lets an item go without an icon", async () => {
     // arrange

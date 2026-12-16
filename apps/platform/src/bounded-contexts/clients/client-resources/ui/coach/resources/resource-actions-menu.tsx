@@ -50,7 +50,7 @@ export function ResourceDetailsActions({
   management,
 }: ResourceDetailsActionsProps) {
   return (
-    <div className="flex gap-2" data-parity="viewer-management">
+    <div className="flex gap-2">
       <Button
         className="flex-1"
         onClick={management.onEdit}

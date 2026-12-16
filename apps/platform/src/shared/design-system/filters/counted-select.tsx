@@ -14,25 +14,21 @@ const TRIGGER_WIDTH_CLASSES: Record<TriggerWidth, string> = {
 };
 
 type CountedSelectProps<Value extends string> = {
-  countParity?: (option: Value) => string;
   counts: Readonly<Record<Value, number>>;
   label: string;
   labels: Readonly<Record<Value, string>>;
   onChoose: (value: Value) => void;
   options: readonly Value[];
-  triggerParity?: string;
   value: Value;
   width?: TriggerWidth;
 };
 
 export function CountedSelect<Value extends string>({
-  countParity,
   counts,
   label,
   labels,
   onChoose,
   options,
-  triggerParity,
   value,
   width = "fluid",
 }: CountedSelectProps<Value>) {
@@ -49,18 +45,12 @@ export function CountedSelect<Value extends string>({
       <SelectTrigger
         aria-label={label}
         className={TRIGGER_WIDTH_CLASSES[width]}
-        data-parity={triggerParity}
       >
         <SelectValue>{labels[value]}</SelectValue>
       </SelectTrigger>
       <SelectContent>
         {options.map((option) => (
-          <SelectItem
-            count={counts[option]}
-            countParity={countParity?.(option)}
-            key={option}
-            value={option}
-          >
+          <SelectItem count={counts[option]} key={option} value={option}>
             {labels[option]}
           </SelectItem>
         ))}

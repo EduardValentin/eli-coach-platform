@@ -4,7 +4,7 @@ import { CloudOff } from "lucide-react";
 
 export function ResourcesUnavailable({ onRetry }: { onRetry: () => void }) {
   return (
-    <div className="w-full" data-parity-root="ResourcesUnavailable">
+    <div className="w-full">
       <DeadEndPanel
         action={
           <Button onClick={onRetry} size="md" type="button" variant="outline">

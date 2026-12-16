@@ -93,7 +93,7 @@ type ProfileFieldInputProps = {
   units: MeasureUnits;
 };
 
-type UnitSuffixEntry = { parity: string; text: string };
+type UnitSuffixEntry = { text: string };
 
 const WHOLE_STEP = "1";
 
@@ -139,13 +139,10 @@ function unitSuffixesOf(
   field: ProfileField,
   units: MeasureUnits,
 ): UnitSuffixEntry[] {
-  const parity = `field-${field.id}-suffix-unit`;
   const measureKind = measureKindOf(field);
   const suffixes: (UnitSuffixEntry | null)[] = [
-    measureKind
-      ? { parity, text: `(${measureUnitLabel(measureKind, units)})` }
-      : null,
-    field.unitSuffix ? { parity, text: `(${field.unitSuffix})` } : null,
+    measureKind ? { text: `(${measureUnitLabel(measureKind, units)})` } : null,
+    field.unitSuffix ? { text: `(${field.unitSuffix})` } : null,
   ];
 
   return suffixes.filter(
@@ -204,9 +201,7 @@ function LabelTrailing({
   return (
     <>
       {unitSuffixesOf(field, units).map((suffix) => (
-        <LabelSuffix data-parity={suffix.parity} key={suffix.text}>
-          {suffix.text}
-        </LabelSuffix>
+        <LabelSuffix key={suffix.text}>{suffix.text}</LabelSuffix>
       ))}
       {adornment}
     </>
@@ -251,7 +246,6 @@ function SelectInput({
       <SelectTrigger
         {...controlAttributes}
         className="w-full"
-        data-parity={`field-${field.id}-trigger`}
         ref={controller.ref}
       >
         <SelectValue placeholder={field.placeholder ?? SELECT_PLACEHOLDER} />
@@ -294,7 +288,6 @@ function ProfileFieldInput(props: ProfileFieldInputProps): ReactElement {
       <DateField
         {...controlAttributes}
         calendarLabel={field.label}
-        data-parity={`field-${field.id}-trigger`}
         disabledDays={{ after: new Date() }}
         onBlur={controller.onBlur}
         onChange={controller.onChange}
@@ -322,13 +315,10 @@ function CheckboxRow({ controller, error, field }: ProfileFieldRowProps) {
 
   return (
     <CheckboxField
-      checkboxParity={`field-${field.id}-checkbox`}
       checkboxRef={controller.ref}
       checked={textOf(controller.value) === TICKED}
       className={cn({ "-mt-2": !isAgreement })}
-      data-parity={`field-${field.id}`}
       error={error}
-      errorParity={`field-${field.id}-error`}
       frame={isAgreement ? "inset" : "none"}
       label={field.label}
       layout={isAgreement ? "statement" : "inline"}
@@ -354,7 +344,7 @@ function ChoiceFieldset({
   );
 
   return (
-    <div className="grid gap-2" data-parity={`field-${field.id}`}>
+    <div className="grid gap-2">
       <fieldset aria-describedby={describedBy}>
         <Legend
           id={ids.legend}
@@ -372,11 +362,7 @@ function ChoiceFieldset({
         {field.hint && <FieldHint id={ids.hint}>{field.hint}</FieldHint>}
         {children}
       </fieldset>
-      <FieldError
-        data-parity={`field-${field.id}-error`}
-        id={ids.message}
-        message={error}
-      />
+      <FieldError id={ids.message} message={error} />
     </div>
   );
 }
@@ -446,9 +432,7 @@ function LabelledProfileField({
 
   return (
     <FieldLayout
-      data-parity={`field-${field.id}`}
       error={error}
-      errorParity={`field-${field.id}-error`}
       hint={equivalent ?? field.hint}
       hintPlacement={equivalent ? "after-control" : "before-control"}
       label={<LabelLines field={field} />}

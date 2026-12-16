@@ -15,7 +15,6 @@ type ProfileFormSectionProps = {
     icon: LucideIcon;
     description: ReactNode;
   };
-  parityRoot: string;
   submission: {
     changed: boolean;
     saving: boolean;
@@ -26,7 +25,6 @@ type ProfileFormSectionProps = {
 
 export function ProfileFormSection({
   heading,
-  parityRoot,
   submission,
   children,
 }: ProfileFormSectionProps) {
@@ -34,12 +32,10 @@ export function ProfileFormSection({
 
   return (
     <SettingsSection
-      data-parity-root={parityRoot}
       description={heading.description}
       footer={
         <Button
           aria-busy={submission.saving || undefined}
-          data-parity="section-save"
           disabled={!submission.changed || submission.saving}
           form={formId}
           size="md"

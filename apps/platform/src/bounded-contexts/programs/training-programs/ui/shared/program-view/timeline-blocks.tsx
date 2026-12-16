@@ -59,7 +59,6 @@ function BlockHead({ block, index, layout, meta, span }: BlockHeadProps) {
         "border-t-3 pt-2": layout === "row",
         [BLOCK_RULE[block.type]]: layout === "row",
       })}
-      data-parity="plan-block-head"
     >
       <span className="flex min-w-0 items-center gap-2 whitespace-nowrap">
         <BlockNumber block={block} index={index} size="xs" />
@@ -78,7 +77,6 @@ function BlockHead({ block, index, layout, meta, span }: BlockHeadProps) {
             "basis-full": meta === "below",
             "ml-auto text-right": meta === "beside",
           })}
-          data-parity="plan-block-span"
         >
           {span.map((part, partIndex) => (
             <Fragment key={part}>
@@ -178,7 +176,6 @@ export function TimelineBlocks<Week extends { weekOfPlan: number }>({
               "min-w-0": meta === "beside",
               "flex flex-col": layout === "row",
             })}
-            data-parity="plan-block"
             key={block.id}
             style={
               layout === "row"
@@ -211,11 +208,7 @@ export function TimelineBlocks<Week extends { weekOfPlan: number }>({
               }
             >
               {weeks.map((week) => (
-                <li
-                  className="grid"
-                  data-parity="plan-week-item"
-                  key={week.weekOfPlan}
-                >
+                <li className="grid" key={week.weekOfPlan}>
                   {renderWeek(week)}
                 </li>
               ))}

@@ -1,10 +1,9 @@
 import { RefreshCw, X } from "lucide-react";
 import type { ComponentPropsWithoutRef, Ref } from "react";
 
-import type { DataAttributes } from "../lib/data-attributes";
 import { Button } from "./button";
 
-type MediaOverlayActionsProps = DataAttributes & {
+type MediaOverlayActionsProps = {
   subject: string;
   onReplace: () => void;
   onRemove: () => void;
@@ -23,12 +22,9 @@ export function MediaOverlayActions({
   disabled,
   replaceRef,
   replaceProps,
-  ...data
 }: MediaOverlayActionsProps) {
   return (
     <div
-      data-parity="media-overlay-actions"
-      {...data}
       className="absolute inset-x-0 top-0 flex justify-end gap-2 bg-gradient-to-b from-surface-inverted/80 via-surface-inverted/40 to-transparent px-2 pt-2 pb-12"
       data-surface="inverted"
     >

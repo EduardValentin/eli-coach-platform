@@ -153,10 +153,7 @@ export function CheckInPicker({
       title={wording.title}
       width="fit"
     >
-      <div
-        className="flex min-h-0 flex-1 flex-col"
-        data-parity-root="CheckinSchedulerSheet"
-      >
+      <div className="flex min-h-0 flex-1 flex-col">
         <SheetDialogHeader
           description={wording.description}
           rule="faint"
@@ -165,7 +162,7 @@ export function CheckInPicker({
         />
         <SheetDialogBody>
           {sending.problem && (
-            <Alert className="mb-6" data-parity="checkin-picker-problem">
+            <Alert className="mb-6">
               <p>{problemCopyOf(sending.problem, wording)}</p>
             </Alert>
           )}
@@ -217,7 +214,6 @@ export function PickerStepButton({
     <Button
       aria-busy={busy || undefined}
       corner="control"
-      data-parity="checkin-picker-step"
       disabled={disabled || busy}
       elevation="card"
       onClick={onSubmit}
@@ -385,7 +381,7 @@ function NoteField({
   const fieldId = useId();
 
   return (
-    <div className="mt-6" data-parity="checkin-note-field">
+    <div className="mt-6">
       <label
         className="mb-2 block text-sm font-medium text-text-primary"
         htmlFor={fieldId}

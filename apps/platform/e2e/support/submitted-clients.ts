@@ -110,7 +110,7 @@ export const BONE_OR_JOINT_PROBLEM_LIST =
 
 export const SLEEP_HOURS = "6–7 hours";
 
-export const PROTOTYPE_DETAIL_REQUEST: DetailRequestSeed = {
+export const SAMPLE_DETAIL_REQUEST: DetailRequestSeed = {
   questions: [
     { formId: "nutrition-lifestyle", fieldId: "sleepHours" },
     { formId: "safety-screening", fieldId: "boneOrJointProblemList" },
@@ -518,7 +518,7 @@ export async function insertReviewedClientRecords(
       await recordOpenDetailRequest(
         pool,
         client.clientId,
-        PROTOTYPE_DETAIL_REQUEST,
+        SAMPLE_DETAIL_REQUEST,
       );
       return client;
     case "approved":

@@ -19,8 +19,6 @@ const CLIENT_NOT_FOUND_STATUS = 404;
 
 const PAGE_CLASS = "w-full";
 
-const PAGE_PARITY_ROOT = "CoachResourceLibrary";
-
 export async function loader(args: LoaderFunctionArgs) {
   const { clientId } = args.params;
 
@@ -62,7 +60,7 @@ export default function CoachClientResourcesRoute() {
   const { client, listing } = useLoaderData<typeof loader>();
 
   return (
-    <div className={PAGE_CLASS} data-parity-root={PAGE_PARITY_ROOT}>
+    <div className={PAGE_CLASS}>
       <CoachResourceLibrary
         client={{
           clientId: client.clientId,

@@ -137,7 +137,7 @@ describe("the notification bell's trigger", () => {
     // assert
     expect(bellTrigger()).toHaveAccessibleName("Notifications, 2 unread");
     expect(
-      bellTrigger().querySelector('[data-parity="attention-dot"]'),
+      bellTrigger().querySelector('[data-testid="attention-dot"]'),
     ).toBeInTheDocument();
   });
 
@@ -148,7 +148,7 @@ describe("the notification bell's trigger", () => {
     // assert
     expect(bellTrigger()).toHaveAccessibleName("Notifications");
     expect(
-      bellTrigger().querySelector('[data-parity="attention-dot"]'),
+      bellTrigger().querySelector('[data-testid="attention-dot"]'),
     ).not.toBeInTheDocument();
   });
 });
@@ -177,10 +177,10 @@ describe("the notification bell's list", () => {
     );
     expect(rows[1]).not.toHaveTextContent(/Unread/);
     expect(
-      rows[0].querySelector('[data-parity="attention-dot"]'),
+      rows[0].querySelector('[data-testid="attention-dot"]'),
     ).toBeInTheDocument();
     expect(
-      rows[1].querySelector('[data-parity="attention-dot"]'),
+      rows[1].querySelector('[data-testid="attention-dot"]'),
     ).not.toBeInTheDocument();
   });
 

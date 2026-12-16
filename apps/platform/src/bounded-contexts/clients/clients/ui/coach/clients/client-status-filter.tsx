@@ -37,27 +37,19 @@ export function ClientStatusFilter({
 }: ClientStatusFilterProps) {
   return (
     <Select onValueChange={onChoose} value={status}>
-      <SelectTrigger
-        aria-label="Status"
-        className="w-full sm:w-56"
-        data-parity="status-filter"
-      >
+      <SelectTrigger aria-label="Status" className="w-full sm:w-56">
         <SelectValue>{statusOptionLabel(status)}</SelectValue>
       </SelectTrigger>
       <SelectContent>
         <SelectItem
           count={counts[ALL_STATUSES_OPTION]}
-          countParity="status-count-all"
           value={ALL_STATUSES_OPTION}
         >
           {ALL_STATUSES_LABEL}
         </SelectItem>
-        <SelectSeparator data-parity="status-separator" />
+        <SelectSeparator />
         {CLIENT_STATUS_GROUPS.map((group) => (
-          <SelectGroup
-            data-parity={`status-group-${group.label.toLowerCase()}`}
-            key={group.label}
-          >
+          <SelectGroup key={group.label}>
             <SelectLabel>{group.label}</SelectLabel>
             {group.statuses.map((option) => (
               <SelectItem count={counts[option]} key={option} value={option}>

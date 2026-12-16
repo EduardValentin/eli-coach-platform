@@ -2,8 +2,7 @@ import { cn } from "../lib/cn";
 import { Skeleton } from "../primitives/skeleton";
 
 export type TimeSlotDetail =
-  | { kind: "text"; parity: string; text: string }
-  | { kind: "loading"; parity: string };
+  { kind: "text"; text: string } | { kind: "loading" };
 
 type TimeSlotButtonProps = {
   detail?: TimeSlotDetail;
@@ -26,7 +25,6 @@ function TimeSlotDetailSlot({ detail, isSelected }: TimeSlotDetailSlotProps) {
       <Skeleton
         aria-hidden="true"
         className={cn(DETAIL_PLACEMENT_CLASS, "h-3 w-12")}
-        data-parity={detail.parity}
       />
     );
   }
@@ -38,7 +36,6 @@ function TimeSlotDetailSlot({ detail, isSelected }: TimeSlotDetailSlotProps) {
         className={cn(DETAIL_PLACEMENT_CLASS, "text-xs", {
           "text-status-pending": !isSelected,
         })}
-        data-parity={detail.parity}
       >
         {detail.text}
       </span>

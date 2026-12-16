@@ -446,7 +446,6 @@ export function PublicPlatform() {
       <div className="mx-auto max-w-stage px-6 md:px-12 lg:px-24">
         <motion.div
           className="mx-auto mb-12 max-w-2xl text-center motion-reduce:transform-none lg:mb-16"
-          data-parity="platform-heading"
           initial={{ opacity: 0, y: 16 }}
           transition={{ duration: 0.6, ease: publicEase }}
           viewport={publicSectionRevealViewport}

@@ -2,11 +2,10 @@ import type { LucideIcon } from "lucide-react";
 import { useState } from "react";
 
 import { cn } from "../lib/cn";
-import type { DataAttributes } from "../lib/data-attributes";
 
 type ItemPhoto = { src: string; alt: string };
 
-type ItemVisualProps = DataAttributes & {
+type ItemVisualProps = {
   icon: LucideIcon;
   name: string;
   photo?: ItemPhoto;
@@ -20,7 +19,6 @@ export function ItemVisual({
   photo,
   iconSize = 28,
   className,
-  ...data
 }: ItemVisualProps) {
   const [failedPhotoSrc, setFailedPhotoSrc] = useState<string>();
 
@@ -32,7 +30,6 @@ export function ItemVisual({
 
     return (
       <img
-        {...data}
         alt={photo.alt}
         className={cn("object-cover", className)}
         loading="lazy"
@@ -45,7 +42,6 @@ export function ItemVisual({
 
   return (
     <div
-      {...data}
       aria-label={name}
       className={cn(
         "flex items-center justify-center bg-surface-quiet",

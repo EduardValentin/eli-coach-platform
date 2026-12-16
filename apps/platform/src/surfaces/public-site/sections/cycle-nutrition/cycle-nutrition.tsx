@@ -69,7 +69,6 @@ export function PublicCycleNutrition() {
   return (
     <section
       aria-label="Your cycle is part of the plan."
-      data-parity-root="CycleSyncing"
       className="ui-public-cycle-nutrition relative h-[250vh] bg-surface-page"
       ref={sectionRef}
     >
@@ -86,10 +85,7 @@ export function PublicCycleNutrition() {
                 that into account, so you feel supported without having to
                 overthink it.
               </p>
-              <p
-                className="mt-4 max-w-md text-base text-copy-muted"
-                data-parity="cycle-no-active-cycle"
-              >
+              <p className="mt-4 max-w-md text-base text-copy-muted">
                 <span className="font-semibold text-text-primary">
                   No active cycle?
                 </span>{" "}
@@ -176,15 +172,11 @@ export function PublicCycleNutrition() {
                 </motion.div>
 
                 <div className="ui-public-cycle-nutrition-center pointer-events-none absolute shadow-(--cycle-nutrition-center-shadow) top-1/2 left-1/2 z-10 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center rounded-full bg-surface-base text-center">
-                  <span
-                    className="mb-1 text-xs leading-normal font-bold tracking-section-eyebrow text-text-muted uppercase md:mb-4"
-                    data-parity="cycle-day"
-                  >
+                  <span className="mb-1 text-xs leading-normal font-bold tracking-section-eyebrow text-text-muted uppercase md:mb-4">
                     DAY {viewState.activeDay}
                   </span>
                   <motion.h3
                     animate={{ opacity: 1, scale: 1 }}
-                    data-parity="cycle-phase-name"
                     className={cn(
                       "mb-1.5 font-heading text-2xl leading-tight font-medium motion-reduce:transform-none public-cycle-readout:text-3xl md:mb-3 md:text-public-cycle-phase md:leading-normal",
                       viewState.phase.tokenClassName.text,
@@ -204,16 +196,10 @@ export function PublicCycleNutrition() {
                     key={`${viewState.phase.id}-lines`}
                     transition={transition}
                   >
-                    <p data-parity="cycle-food-line">
-                      {viewState.phase.foodLine}
-                    </p>
-                    <p className="mt-0.5" data-parity="cycle-training-line">
-                      {viewState.phase.trainingLine}
-                    </p>
+                    <p>{viewState.phase.foodLine}</p>
+                    <p className="mt-0.5">{viewState.phase.trainingLine}</p>
                   </motion.div>
-                  <p className="ui-sr-only" data-parity="cycle-days-label">
-                    {viewState.phase.daysLabel}
-                  </p>
+                  <p className="ui-sr-only">{viewState.phase.daysLabel}</p>
                 </div>
               </div>
             </div>

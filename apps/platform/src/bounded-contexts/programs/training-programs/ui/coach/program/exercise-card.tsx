@@ -430,7 +430,6 @@ export function ExerciseCard({
 
   return (
     <article
-      data-parity-root="ExerciseCard"
       aria-label={`${position} ${name}`}
       className={cn(
         DRAGGABLE_CARD_CLASS,
@@ -440,15 +439,12 @@ export function ExerciseCard({
       ref={drop as unknown as Ref<HTMLElement>}
     >
       <TextDisclosureGroup>
-        <div className={CARD_GRID_CLASS} data-parity="exercise-card-grid">
+        <div className={CARD_GRID_CLASS}>
           <DragHandle
             className="mt-3.5 [grid-area:handle]"
             handleRef={drag as unknown as Ref<HTMLSpanElement>}
           />
-          <div
-            className="mt-3 grid min-w-0 gap-1 [grid-area:info]"
-            data-parity="exercise-card-info"
-          >
+          <div className="mt-3 grid min-w-0 gap-1 [grid-area:info]">
             <h5 className="flex items-center gap-2.5">
               <PositionBadge label={position} />{" "}
               <ExerciseNameButton
@@ -459,12 +455,7 @@ export function ExerciseCard({
               />
             </h5>
             {facts && (
-              <p
-                className="pl-9.5 text-sm text-text-secondary"
-                data-parity="exercise-card-facts"
-              >
-                {facts}
-              </p>
+              <p className="pl-9.5 text-sm text-text-secondary">{facts}</p>
             )}
           </div>
           <TargetsSummary
@@ -491,7 +482,6 @@ export function ExerciseCard({
                 onRowReset: () => setRowResets((resets) => resets + 1),
               })}
               label={`${name} actions`}
-              parityRoot="ExerciseActionsMenu"
               size="xs"
             />
           </div>

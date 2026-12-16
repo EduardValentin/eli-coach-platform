@@ -152,7 +152,6 @@ export function FoodAboutSection({
         >
           <IconChoiceGrid
             aria-labelledby={iconLabelId}
-            data-parity="food-icon-grid"
             onChange={(icon) => changeValue(form, "icon", icon)}
             options={FOOD_ICON_CHOICES}
             value={values.icon}
@@ -242,10 +241,7 @@ export function FoodTagsSection({
 }) {
   return (
     <SettingsSection headingId="food-tags-heading" icon={Tags} title="Tags">
-      <SettingsBody
-        className="grid gap-6 sm:grid-cols-2"
-        data-parity="food-tag-chips"
-      >
+      <SettingsBody className="grid gap-6 sm:grid-cols-2">
         {TAG_FAMILIES.map((family) => {
           const { icon: FamilyIcon } = TAG_FAMILY_APPEARANCE[family];
 

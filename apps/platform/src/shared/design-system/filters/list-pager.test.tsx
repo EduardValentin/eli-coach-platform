@@ -143,15 +143,4 @@ describe("ListPager", () => {
     expect(pageTwo).toHaveAttribute("aria-current", "page");
     expect(pageTwo).toHaveFocus();
   });
-
-  it("marks its root for the parity check", () => {
-    // arrange, act
-    const { container } = renderPager({ page: 1, total: 25 });
-
-    // assert
-    expect(container.firstElementChild).toHaveAttribute(
-      "data-parity-root",
-      "ListPager",
-    );
-  });
 });

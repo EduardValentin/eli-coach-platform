@@ -31,7 +31,7 @@ function sampleAt(path: string): SampleVideo {
   return { name: basename(path), path };
 }
 
-export function exerciseVideosDirectory(folder: string): string {
+function exerciseVideosDirectory(folder: string): string {
   return resolve(folder, "videos");
 }
 

@@ -254,7 +254,7 @@ describe("Select", () => {
           <SelectValue>Paid</SelectValue>
         </SelectTrigger>
         <SelectContent>
-          <SelectItem count={2} countParity="status-count-paid" value="paid">
+          <SelectItem count={2} value="paid">
             Paid
           </SelectItem>
         </SelectContent>
@@ -268,7 +268,6 @@ describe("Select", () => {
     const badge = within(option).getByText("2");
 
     // assert
-    expect(badge).toHaveAttribute("data-parity", "status-count-paid");
     expect(badge.parentElement).toHaveClass("flex", "items-center", "gap-2");
     expect(badge.parentElement).toHaveTextContent(/^Paid 2$/);
     expect(option.lastElementChild).toContainElement(badge);

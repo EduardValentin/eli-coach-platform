@@ -103,11 +103,11 @@ export function ProgramSettings({
       className="flex w-full flex-wrap items-center gap-4 sm:w-auto"
       role="group"
     >
-      <div className={FIELD_CLASS} data-parity="settings-level-field">
+      <div className={FIELD_CLASS}>
         <Label className="text-text-secondary" htmlFor={ids.level}>
           Level
         </Label>
-        <div className={SELECT_CLASS} data-parity="settings-level-control">
+        <div className={SELECT_CLASS}>
           <OptionSelect
             id={ids.level}
             onChange={(next) => onChange({ level: next })}
@@ -116,11 +116,11 @@ export function ProgramSettings({
           />
         </div>
       </div>
-      <div className={FIELD_CLASS} data-parity="settings-language-field">
+      <div className={FIELD_CLASS}>
         <Label className="text-text-secondary" htmlFor={ids.language}>
           Language
         </Label>
-        <div className={SELECT_CLASS} data-parity="settings-language-control">
+        <div className={SELECT_CLASS}>
           <OptionSelect
             id={ids.language}
             onChange={(next) => onChange({ language: next })}

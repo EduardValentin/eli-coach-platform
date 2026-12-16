@@ -113,7 +113,6 @@ function NotSavedAlert({
           {saving.retrying ? "Trying again…" : "Try again now"}
         </AlertAction>
       }
-      data-parity="publish-not-saved"
       id={id}
     >
       {NOT_SAVED_MESSAGE}
@@ -182,12 +181,10 @@ function PublishForm({
         <SheetDialogBody>
           <div className="grid gap-6">
             {attempt.kind === "failed" && (
-              <Alert data-parity="publish-failed">
-                {NOT_PUBLISHED_MESSAGE}
-              </Alert>
+              <Alert>{NOT_PUBLISHED_MESSAGE}</Alert>
             )}
             {attempt.kind === "refused" && (
-              <Alert data-parity="publish-refused">
+              <Alert>
                 {`Version ${draft.versionNumber} wasn’t published. Your draft is unchanged.`}
               </Alert>
             )}

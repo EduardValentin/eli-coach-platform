@@ -135,7 +135,7 @@ function SaveStateNote({ state }: { state: SaveState }) {
   return (
     <>
       {" "}
-      <span className="whitespace-nowrap" data-parity="save-state">
+      <span className="whitespace-nowrap">
         {"· "}
         <span
           className={cn({
@@ -191,7 +191,6 @@ function FailedSaveAlert({
         </AlertAction>
       }
       className="order-last basis-full"
-      data-parity="failed-save"
     >
       A connection or server problem is stopping your latest changes from
       saving. They’re still here, and saving keeps trying.
@@ -340,7 +339,6 @@ export function EditorTopBar({
         "@container flex min-h-16 shrink-0 flex-wrap items-center gap-x-2 gap-y-2 border-b border-border-default bg-surface-base px-3 py-2 lg:gap-x-4 lg:px-6",
         { "max-h-[50dvh] overflow-y-auto": saving.failing },
       )}
-      data-parity-root="EditorTopBar"
     >
       <nav aria-label="Editor" className="flex shrink-0 items-center gap-4">
         <Link
@@ -353,10 +351,7 @@ export function EditorTopBar({
         {railToggle}
       </nav>
       <div className="grid min-w-0 flex-1 gap-0.5 max-sm:order-last max-sm:basis-full max-sm:px-1">
-        <p
-          className="text-xs break-words text-text-secondary"
-          data-parity="draft-line"
-        >
+        <p className="text-xs break-words text-text-secondary">
           {draftLine(
             { client, versionNumber, basedOn, coachingEnded },
             timeZone,
@@ -412,7 +407,6 @@ export function EditorTopBar({
             <RowActionsMenu
               actions={[...narrowScreenActions, discardAction]}
               label="Draft actions"
-              parityRoot="DraftActionsMenu"
               triggerRef={discard.menuTrigger}
             />
           </span>

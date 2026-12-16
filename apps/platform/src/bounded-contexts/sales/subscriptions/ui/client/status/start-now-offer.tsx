@@ -8,10 +8,7 @@ import type { StartNow } from "./use-start-now";
 
 export function StartNowOfferNote() {
   return (
-    <p
-      className="mt-3 max-w-2xl text-sm text-text-secondary"
-      data-parity="start-sooner-note"
-    >
+    <p className="mt-3 max-w-2xl text-sm text-text-secondary">
       {START_SOONER_NOTE}
     </p>
   );
@@ -20,7 +17,6 @@ export function StartNowOfferNote() {
 export function StartNowOfferAction({ startNow }: { startNow: StartNow }) {
   return (
     <Button
-      data-parity="start-now"
       disabled={startNow.dialog.starting}
       onClick={startNow.askToConfirm}
       size="sm"

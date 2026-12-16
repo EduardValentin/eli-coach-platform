@@ -237,7 +237,7 @@ function ExerciseEditor({ editor }: { editor: ExerciseEditorView }) {
   });
 
   return (
-    <div className="w-full max-w-3xl" data-parity-root="ExerciseEditorPage">
+    <div className="w-full max-w-3xl">
       <PortalBackLink to={libraryPath}>Back to exercises</PortalBackLink>
       <PortalPageHeader title={exercise ? "Edit exercise" : "New exercise"} />
 
@@ -269,10 +269,7 @@ function ExerciseEditor({ editor }: { editor: ExerciseEditorView }) {
           />
         </div>
 
-        <div
-          className="mt-8 flex items-center justify-end gap-3"
-          data-parity="exercise-editor-actions"
-        >
+        <div className="mt-8 flex items-center justify-end gap-3">
           <Link
             className={buttonVariants({ size: "md", variant: "ghost" })}
             to={libraryPath}

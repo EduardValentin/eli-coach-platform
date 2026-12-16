@@ -573,7 +573,6 @@ export function CardioSegmentCard({
         draggableCardState({ targeted: cue !== null, dragging: isDragging }),
         { [LIBRARY_TARGET_CLASS]: filling },
       )}
-      data-parity-root="CardioSegmentCard"
       data-segment-id={segment.id}
       ref={dropRef}
     >

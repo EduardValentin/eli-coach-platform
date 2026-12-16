@@ -40,7 +40,7 @@ describe("cycle nutrition content model", () => {
     ).toEqual(Array(12).fill("luteal"));
   });
 
-  it("derives one full native-scroll rotation from the prototype start day", () => {
+  it("derives one full native-scroll rotation from its start day", () => {
     // arrange
     // act
     // assert
@@ -86,7 +86,7 @@ describe("cycle nutrition content model", () => {
     });
   });
 
-  it("keeps pill emphasis aligned with the prototype pattern", () => {
+  it("keeps pill emphasis aligned with the cycle pattern", () => {
     // arrange
     // act
     // assert

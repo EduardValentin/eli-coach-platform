@@ -3,7 +3,6 @@ import { Smile, X } from "lucide-react";
 import { useState } from "react";
 
 import { cn } from "../lib/cn";
-import type { DataAttributes } from "../lib/data-attributes";
 import { LABEL_CLASS } from "../lib/typography";
 import { Button } from "./button";
 import { iconChoiceClasses, type IconChoice } from "./icon-choice";
@@ -36,7 +35,7 @@ function IconOption({ icon: Icon, label, state, onChoose }: IconOptionProps) {
   );
 }
 
-type IconChoicePopoverProps<Key extends string> = DataAttributes & {
+type IconChoicePopoverProps<Key extends string> = {
   options: readonly IconChoice<Key>[];
   value: Key | null;
   onChange: (key: Key | null) => void;
@@ -52,7 +51,6 @@ export function IconChoicePopover<Key extends string>({
   label,
   noneLabel,
   triggerLabel,
-  ...data
 }: IconChoicePopoverProps<Key>) {
   const [open, setOpen] = useState(false);
 
@@ -72,7 +70,6 @@ export function IconChoicePopover<Key extends string>({
       <PopoverContent className="w-72">
         <p className={cn("mb-2", LABEL_CLASS)}>{label}</p>
         <div
-          {...data}
           aria-label={label}
           className="grid grid-cols-5 gap-1"
           role="listbox"

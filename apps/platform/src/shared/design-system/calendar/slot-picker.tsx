@@ -43,11 +43,7 @@ export function SlotPicker(props: SlotPickerProps) {
   });
 
   return (
-    <div
-      className="flex flex-col gap-8 lg:flex-row lg:justify-start"
-      data-parity="slot-picker"
-      data-parity-root="SlotPicker"
-    >
+    <div className="flex flex-col gap-8 lg:flex-row lg:justify-start">
       <div
         className="mx-auto w-full max-w-[340px] shrink-0 scroll-mt-24 lg:mx-0 lg:w-[320px] lg:max-w-none"
         ref={calendarRef}
@@ -91,10 +87,7 @@ export function SlotPicker(props: SlotPickerProps) {
             </button>
           </div>
 
-          <div
-            className="flex max-h-[300px] flex-col gap-2 overflow-y-auto pr-1"
-            data-parity="slot-picker-times"
-          >
+          <div className="flex max-h-[300px] flex-col gap-2 overflow-y-auto pr-1">
             {selectedDay.slots.map((slot) => (
               <TimeSlotButton
                 isSelected={selectedSlot === slot.startsAt}

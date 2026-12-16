@@ -63,11 +63,7 @@ function SetRows({ sets, weight, unit }: SetRowsProps) {
     const working = set.kind === "working";
 
     return (
-      <tr
-        className="border-t border-border-subtle"
-        data-parity="set-row"
-        key={index}
-      >
+      <tr className="border-t border-border-subtle" key={index}>
         <th
           className={cn(CELL_CLASS, SET_COLUMN_CLASS, "text-left font-normal")}
           scope="row"

@@ -19,7 +19,7 @@ afterEach(() => {
 });
 
 describe("launchWaitlistConfetti", () => {
-  it("uses the same burst configuration as the reference app", () => {
+  it("fires the burst with its configured particle settings", () => {
     // arrange
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(
       {} as CanvasRenderingContext2D,

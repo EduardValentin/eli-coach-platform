@@ -178,10 +178,7 @@ function WeekLine({ block, view, headingId, onStep }: WeekLineProps) {
   const { calibration } = view.week;
 
   return (
-    <div
-      className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3"
-      data-parity="ended-week-line"
-    >
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3">
       <div className="grid gap-0.5">
         <h3
           className={cn(WIDGET_TITLE_CLASS, "outline-none")}
@@ -192,7 +189,7 @@ function WeekLine({ block, view, headingId, onStep }: WeekLineProps) {
         </h3>
         {(range || calibration) && (
           <p className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-text-secondary tabular-nums">
-            {range && <span data-parity="ended-week-range">{range}</span>}
+            {range && <span>{range}</span>}
             {calibration && <Badge tone="muted">Calibration week</Badge>}
           </p>
         )}
@@ -259,7 +256,6 @@ function EndedWeek({ source, reading }: EndedWeekProps) {
     <section
       aria-labelledby={headingId}
       className="@container grid grid-cols-1 gap-6"
-      data-parity="ended-week"
     >
       <WeekLine block={block} headingId={headingId} onStep={step} view={view} />
       <Tabs
@@ -324,7 +320,6 @@ export function EndedBlock({
   return (
     <section
       className="grid grid-cols-[minmax(0,1fr)] gap-6"
-      data-parity-root="EndedBlock"
       style={
         { "--block-header-height": `${measured.height}px` } as CSSProperties
       }

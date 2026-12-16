@@ -23,11 +23,9 @@ export function WaitlistSpotsCounter(props: {
   return (
     <p
       className="text-center text-xs font-medium tracking-section-eyebrow text-text-inverted uppercase tabular-nums"
-      data-parity="hero-spots-counter"
       role="status"
     >
-      <span data-parity="hero-spots-count">{remaining}</span>{" "}
-      {remaining === 1 ? "spot left" : "spots left"}
+      <span>{remaining}</span> {remaining === 1 ? "spot left" : "spots left"}
     </p>
   );
 }

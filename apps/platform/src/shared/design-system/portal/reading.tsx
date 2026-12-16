@@ -27,9 +27,7 @@ type ReadingContent = {
   value: ReactNode;
   className?: string;
   as?: "dl-item" | "block";
-  valueParity?: string;
   detail?: ReactNode;
-  detailParity?: string;
 };
 
 type DefaultReading = ReadingContent & { size?: "default"; unit?: never };
@@ -46,9 +44,7 @@ export function Reading({
   unit,
   className,
   as = "block",
-  valueParity,
   detail,
-  detailParity,
 }: ReadingProps) {
   const LabelTag = as === "dl-item" ? "dt" : "p";
   const ValueTag = as === "dl-item" ? "dd" : "p";
@@ -63,10 +59,7 @@ export function Reading({
         {label}
         {labelAdornment}
       </LabelTag>
-      <ValueTag
-        className={cn("mt-1", VALUE_CLASS_BY_SIZE[size])}
-        data-parity={valueParity}
-      >
+      <ValueTag className={cn("mt-1", VALUE_CLASS_BY_SIZE[size])}>
         {value}
         {unit && size !== "default" && (
           <span className={UNIT_CLASS_BY_SIZE[size]}>{unit}</span>
@@ -78,7 +71,6 @@ export function Reading({
             "mt-1 text-xs": size !== "md",
             "mt-0.5 text-sm tabular-nums": size === "md",
           })}
-          data-parity={detailParity}
         >
           {detail}
         </ValueTag>

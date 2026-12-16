@@ -5,22 +5,7 @@ http:
         customResponseHeaders:
           X-Stack-Color: __STACK_COLOR__
 
-    eli-coach-platform-test-design-reference-strip:
-      stripPrefix:
-        prefixes:
-          - __APP_BASE_PATH__/design-reference
-
   routers:
-    eli-coach-platform-test-design-reference:
-      entryPoints:
-        - websecure
-      middlewares:
-        - eli-coach-platform-test-design-reference-strip
-      priority: 300
-      rule: Host(`__EDGE_HOSTNAME__`) && PathPrefix(`__APP_BASE_PATH__/design-reference`)
-      service: eli-coach-platform-test-design-reference
-      tls: {}
-
     eli-coach-platform-test-platform:
       entryPoints:
         - websecure
@@ -36,8 +21,3 @@ http:
       loadBalancer:
         servers:
           - url: http://eli-coach-platform-test-platform-__STACK_COLOR__:3000
-
-    eli-coach-platform-test-design-reference:
-      loadBalancer:
-        servers:
-          - url: http://eli-coach-platform-test-design-reference-__STACK_COLOR__:3000

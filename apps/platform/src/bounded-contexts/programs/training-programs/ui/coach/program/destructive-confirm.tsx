@@ -68,7 +68,6 @@ function DestructiveAlertDialog({
   return (
     <Dialog open={open}>
       <DialogContent
-        data-parity-root="ConfirmDialog"
         description={request?.consequence}
         details={
           <ul className="grid gap-1">
@@ -80,20 +79,10 @@ function DestructiveAlertDialog({
         dismissal="locked"
         footer={
           <>
-            <Button
-              data-parity="cancel"
-              onClick={onCancel}
-              size="sm"
-              variant="ghost"
-            >
+            <Button onClick={onCancel} size="sm" variant="ghost">
               Cancel
             </Button>
-            <Button
-              data-parity="confirm"
-              onClick={onConfirm}
-              size="sm"
-              variant="destructive"
-            >
+            <Button onClick={onConfirm} size="sm" variant="destructive">
               {request?.confirmLabel}
             </Button>
           </>

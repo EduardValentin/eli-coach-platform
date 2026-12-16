@@ -25,7 +25,7 @@ function renderMyMethod(
 }
 
 describe("PublicMyMethod", () => {
-  it("renders the prototype header and three pillars in order", () => {
+  it("renders the header and three pillars in order", () => {
     // arrange
     // act
     renderMyMethod();

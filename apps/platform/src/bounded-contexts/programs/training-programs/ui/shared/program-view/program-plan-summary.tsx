@@ -133,7 +133,7 @@ export function ProgramPlanSummary({
           })}
         >
           {shownLead && (
-            <dl className="grid gap-4" data-parity="plan-lead">
+            <dl className="grid gap-4">
               <LeadText
                 label={LEAD_LABELS[voice].focus}
                 paragraphs={shownLead.focus}
@@ -154,19 +154,12 @@ export function ProgramPlanSummary({
               },
             )}
           >
-            <Reading
-              as="dl-item"
-              size="md"
-              label="Plan"
-              valueParity="plan-week-reading"
-              {...weekReading}
-            />
+            <Reading as="dl-item" size="md" label="Plan" {...weekReading} />
             {formDayReading && (
               <Reading
                 as="dl-item"
                 size="md"
                 label="Next check-in form"
-                valueParity="plan-check-in-reading"
                 {...formDayReading}
               />
             )}

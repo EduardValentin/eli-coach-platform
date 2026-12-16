@@ -565,7 +565,7 @@ export class ProgramBuilderPage {
       name: `Reorder ${type} block`,
     });
     const dropLine = this.page.locator(
-      `[data-parity="block-drop-line-${targetPosition - 1}"]`,
+      `[data-testid="block-drop-line-${targetPosition - 1}"]`,
     );
     const from = await handle.boundingBox();
     const to = await dropLine.boundingBox();

@@ -82,7 +82,6 @@ function StartVersion({ clientId, placement, onRefused }: StartVersionProps) {
       {failed && (
         <InlineProblem
           className={stack ? undefined : "basis-full justify-end"}
-          data-parity="next-version-problem"
           role="alert"
         >
           The new version wasn’t started. Try again.

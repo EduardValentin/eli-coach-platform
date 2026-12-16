@@ -41,7 +41,7 @@ const ANA_SESSION: AccountSession = {
 };
 
 const DASHBOARD = "/coach/";
-const PENDING_CARD_ROOT = 'data-parity-root="PendingCheckIns"';
+const PENDING_CARD_ROOT = ">Pending Check-ins<";
 const REQUESTED_AT = CALL_ENDED_INSTANT;
 const THURSDAY_FIRST_HOUR = "2026-10-22T14:00:00.000Z";
 const FRIDAY_FIRST_HOUR = "2026-10-23T14:00:00.000Z";

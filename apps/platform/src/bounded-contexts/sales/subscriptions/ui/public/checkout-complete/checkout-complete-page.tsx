@@ -79,7 +79,7 @@ function PaymentConfirmation(props: { confirmation: PaidConfirmation }) {
       : waitingStartSummary(confirmation.waitingStartsOn, timeZone);
 
   return (
-    <ConfirmationPage data-parity-root="CheckoutComplete">
+    <ConfirmationPage>
       <ConfirmationHeading outcome="confirmed">
         {PAYMENT_CONFIRMED_HEADING}
       </ConfirmationHeading>

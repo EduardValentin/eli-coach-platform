@@ -80,7 +80,7 @@ export function DiscardDraftDialog({
       tone="destructive"
     >
       {failed && (
-        <Alert data-parity="discard-failed">
+        <Alert>
           The draft wasn’t discarded and nothing changed. Try again.
         </Alert>
       )}

@@ -158,16 +158,4 @@ describe("MediaOverlayActions", () => {
       screen.getByRole("button", { name: "Replace recipe photo" }),
     );
   });
-
-  it("passes data attributes to its bar", () => {
-    // arrange
-    // act
-    renderOverlay({ "data-parity": "recipe-photo-actions" });
-
-    // assert
-    expect(
-      screen.getByRole("button", { name: "Replace recipe photo" })
-        .parentElement,
-    ).toHaveAttribute("data-parity", "recipe-photo-actions");
-  });
 });

@@ -27,14 +27,12 @@ export function PublicAbout(props: PublicAboutProps) {
   return (
     <section
       className="mx-auto flex max-w-7xl flex-col items-center gap-16 px-6 py-24 lg:flex-row lg:gap-24"
-      data-parity-root="About"
       id="about"
     >
       <div className="flex max-w-full flex-1 flex-col items-center text-center lg:items-start lg:text-left">
         {/* --d is the disc's diameter. The figure is 1.2 of it tall so the head stands free above the disc; the cutout is drawn at 1.72 of it and nudged left so its shoulders fill the disc. */}
         <motion.figure
           className="group relative mb-8 h-[calc(var(--d)*1.2)] w-(--d) max-w-full [--d:13rem] md:[--d:16rem]"
-          data-parity="about-portrait"
           initial={{ opacity: 0, scale: 0.9 }}
           transition={{ duration: 0.6 }}
           viewport={ABOUT_VIEWPORT}
@@ -43,12 +41,10 @@ export function PublicAbout(props: PublicAboutProps) {
           <div
             aria-hidden="true"
             className="absolute inset-x-0 bottom-0 h-(--d) rounded-full bg-gradient-to-tr from-brand-primary to-brand-secondary opacity-70 blur-md transition-opacity group-hover:opacity-100"
-            data-parity="about-portrait-glow"
           />
           <div
             aria-hidden="true"
             className="absolute inset-x-[3px] bottom-[3px] h-[calc(var(--d)-6px)] rounded-full bg-brand-secondary-surface"
-            data-parity="about-portrait-disc"
           />
           <div className="absolute inset-x-[3px] top-0 bottom-[3px] overflow-hidden rounded-b-[calc(var(--d)/2)]">
             {isCutoutMissing ? null : (
@@ -95,10 +91,7 @@ export function PublicAbout(props: PublicAboutProps) {
           </ul>
 
           {props.waitlist.offersSignIn ? (
-            <div
-              className="mt-10 flex flex-wrap items-center justify-center gap-6 lg:justify-start"
-              data-parity="about-actions"
-            >
+            <div className="mt-10 flex flex-wrap items-center justify-center gap-6 lg:justify-start">
               <Link
                 className={buttonVariants({
                   className: "max-w-full px-6",
@@ -123,7 +116,6 @@ export function PublicAbout(props: PublicAboutProps) {
 
       <motion.div
         className="flex w-full flex-1 justify-center lg:justify-end"
-        data-parity="about-story-column"
         initial={{ opacity: 0, x: 20 }}
         transition={{ delay: 0.4, duration: 0.8 }}
         viewport={ABOUT_VIEWPORT}

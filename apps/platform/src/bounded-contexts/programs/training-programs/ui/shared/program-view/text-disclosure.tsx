@@ -144,7 +144,6 @@ export function DisclosurePanel({
           DAY_GUTTER_CLASS,
           PANEL_SURFACE_CLASS[host],
         )}
-        data-parity="text-panel"
       >
         {children}
       </section>

@@ -26,10 +26,7 @@ export default function CoachSettingsRoute() {
 
 function CoachSettingsPage(props: { settings: CoachScheduleSettings }) {
   return (
-    <div
-      className="w-full max-w-3xl space-y-6 sm:space-y-8"
-      data-parity-root="CoachSettings"
-    >
+    <div className="w-full max-w-3xl space-y-6 sm:space-y-8">
       <PortalPageHeader
         subtitle="Manage when you take calls and check-ins and how measurements are shown."
         title="Settings"

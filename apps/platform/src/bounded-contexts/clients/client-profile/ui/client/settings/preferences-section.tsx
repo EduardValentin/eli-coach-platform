@@ -17,7 +17,6 @@ export function PreferencesSection({
 }) {
   return (
     <SettingsSection
-      data-parity-root="ClientPreferences"
       headingId="check-ins-contact-heading"
       icon={CalendarCheck}
       title="Check-ins and contact"

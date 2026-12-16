@@ -1,5 +1,4 @@
 import { cn } from "../lib/cn";
-import type { DataAttributes } from "../lib/data-attributes";
 import { iconChoiceClasses, type IconChoice } from "./icon-choice";
 
 const BORDERS = {
@@ -7,7 +6,7 @@ const BORDERS = {
   resting: "border-border-default",
 } as const;
 
-type IconChoiceGridProps<Key extends string> = DataAttributes & {
+type IconChoiceGridProps<Key extends string> = {
   options: readonly IconChoice<Key>[];
   value: Key;
   onChange: (key: Key) => void;

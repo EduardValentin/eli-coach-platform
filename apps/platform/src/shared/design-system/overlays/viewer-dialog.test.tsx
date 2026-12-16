@@ -38,10 +38,7 @@ function MealPlan() {
         Open meal plan
       </button>
       <ViewerDialog onOpenChange={setOpen} open={open}>
-        <ViewerDialogContent
-          data-parity-root="ResourceViewer"
-          onKeyDown={turnWithArrowKeys}
-        >
+        <ViewerDialogContent onKeyDown={turnWithArrowKeys}>
           <div>
             <ViewerDialogClose asChild>
               <button type="button">Close</button>
@@ -125,7 +122,7 @@ describe("ViewerDialog", () => {
     ).toHaveLength(1);
   });
 
-  it("carries the content's parity root and hands it the keys pressed inside", async () => {
+  it("hands the content the keys pressed inside", async () => {
     // arrange
     const { user, viewer } = await openViewer();
 
@@ -133,7 +130,6 @@ describe("ViewerDialog", () => {
     await user.keyboard("{ArrowRight}");
 
     // assert
-    expect(viewer).toHaveAttribute("data-parity-root", "ResourceViewer");
     expect(within(viewer).getByText("Page 2")).toBeInTheDocument();
   });
 

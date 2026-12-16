@@ -89,10 +89,7 @@ export default function ProductDetailsRoute() {
     : FREE_PRODUCT_PRESENTATION;
 
   return (
-    <div
-      className="min-h-screen w-full bg-surface-page pb-24"
-      data-parity-root="ProductDetails"
-    >
+    <div className="min-h-screen w-full bg-surface-page pb-24">
       <article className="mx-auto max-w-6xl px-6 pt-32">
         <Link
           className="group mb-12 inline-flex items-center gap-2 text-sm font-medium text-copy-muted transition-colors hover:text-brand-primary"
@@ -106,10 +103,7 @@ export default function ProductDetailsRoute() {
           Back to Store
         </Link>
         <div className="grid grid-cols-1 gap-12 lg:grid-cols-2 lg:gap-20">
-          <div
-            className="aspect-[4/5] overflow-hidden rounded-card bg-surface-subtle shadow-raised sm:aspect-square lg:aspect-[4/5]"
-            data-parity="product-cover"
-          >
+          <div className="aspect-[4/5] overflow-hidden rounded-card bg-surface-subtle shadow-raised sm:aspect-square lg:aspect-[4/5]">
             <img
               alt={product.cover.alt}
               className="size-full object-cover"
@@ -137,14 +131,13 @@ export default function ProductDetailsRoute() {
               {product.title}
             </h1>
             {product.price && (
-              <Price className="mb-8" data-parity="product-price" size="lg">
+              <Price className="mb-8" size="lg">
                 {formatStorePrice(product.price, currency)}
               </Price>
             )}
             <div
               aria-hidden="true"
               className="mb-8 h-1 w-16 bg-control-border-soft"
-              data-parity="product-divider"
             />
             <p className="mb-10 text-lg leading-relaxed text-copy-muted">
               {product.detailDescription}

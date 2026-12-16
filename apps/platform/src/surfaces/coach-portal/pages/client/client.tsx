@@ -133,7 +133,7 @@ export default function CoachClientRoute() {
   );
 
   return (
-    <div className="w-full pb-12" data-parity-root="JourneyClientDetails">
+    <div className="w-full pb-12">
       <PortalBackLink to={COACH_CLIENTS_PATH}>Back to Clients</PortalBackLink>
 
       <header className="mb-10 flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
@@ -146,17 +146,12 @@ export default function CoachClientRoute() {
           <div className="min-w-0">
             <div className="mb-2 flex flex-wrap items-center gap-3">
               <h1 className={PORTAL_PAGE_TITLE_CLASS}>{name}</h1>
-              {client.needsRefund && <NeedsRefundBadge parity="needs-refund" />}
+              {client.needsRefund && <NeedsRefundBadge />}
             </div>
-            <p className="text-text-secondary" data-parity="client-email">
-              {client.email}
-            </p>
+            <p className="text-text-secondary">{client.email}</p>
           </div>
         </div>
-        <div
-          className="flex flex-wrap items-center gap-3 md:shrink-0"
-          data-parity="client-header-actions"
-        >
+        <div className="flex flex-wrap items-center gap-3 md:shrink-0">
           <Link
             className={buttonVariants({ size: "md", variant: "outline" })}
             to={coachClientResourcesPath(client.clientId)}
@@ -181,10 +176,7 @@ export default function CoachClientRoute() {
             gender={client.gender}
             subscription={subscription}
           />
-          <div
-            className="mb-8 grid grid-cols-1 gap-6 lg:grid-cols-2 lg:gap-8"
-            data-parity="record-widgets-row"
-          >
+          <div className="mb-8 grid grid-cols-1 gap-6 lg:grid-cols-2 lg:gap-8">
             <WeeklyCheckInPanel
               client={client}
               scheduling={scheduling}

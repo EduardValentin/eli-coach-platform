@@ -402,7 +402,7 @@ describe("button marked aria-invalid", () => {
 });
 
 describe("button disclosure variant", () => {
-  it("renders the prototype's disclosure look with regular weight", () => {
+  it("renders the disclosure look with regular weight", () => {
     // arrange
     // act
     const classes = buttonVariants({ size: "xs", variant: "disclosure" }).split(
@@ -440,7 +440,7 @@ describe("button disclosure variant", () => {
 });
 
 describe("button drop variant", () => {
-  it("renders the prototype's dashed drop target with its drag states", () => {
+  it("renders the dashed drop target with its drag states", () => {
     // arrange
     // act
     const classes = buttonVariants({ size: "sm", variant: "drop" }).split(" ");

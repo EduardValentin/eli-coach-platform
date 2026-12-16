@@ -103,13 +103,11 @@ export function SalesStatusFilter<Call>({
 
   return (
     <CountedSelect
-      countParity={(filter) => `status-count-${filter}`}
       counts={counts}
       label="Status"
       labels={SALES_FILTER_LABELS}
       onChoose={onChange}
       options={SALES_FILTERS}
-      triggerParity="status-filter"
       value={value}
     />
   );

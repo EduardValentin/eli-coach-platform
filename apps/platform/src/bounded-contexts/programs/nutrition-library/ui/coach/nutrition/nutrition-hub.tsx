@@ -89,7 +89,7 @@ export function NutritionHub({ foods, tags, recipes }: NutritionHubProps) {
   );
 
   return (
-    <div className="w-full" data-parity-root="NutritionHub">
+    <div className="w-full">
       <PortalPageHeader
         actions={
           <Link
@@ -111,11 +111,11 @@ export function NutritionHub({ foods, tags, recipes }: NutritionHubProps) {
         variant="segmented"
       >
         <TabsContent value="foods">
-          <ListingToolbar parity="nutrition-toolbar" view={tabsIn("foods")} />
+          <ListingToolbar view={tabsIn("foods")} />
           <FoodTable foods={foods} tags={tags} />
         </TabsContent>
         <TabsContent value="recipes">
-          <ListingToolbar parity="nutrition-toolbar" view={tabsIn("recipes")} />
+          <ListingToolbar view={tabsIn("recipes")} />
           <RecipeGrid recipes={recipes} tags={tags} />
         </TabsContent>
       </Tabs>

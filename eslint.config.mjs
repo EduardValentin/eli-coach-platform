@@ -22,7 +22,6 @@ export default [
       "**/.react-router/**",
       "**/.turbo/**",
       "apps/*/public/**",
-      "designs/**",
       "tools/boundary-fixtures/**",
     ],
   },
@@ -146,7 +145,7 @@ export default [
     },
   },
   {
-    // The explicit roles keep table semantics on a grid-restyled table, matching the prototype.
+    // The explicit roles keep table semantics on a grid-restyled table.
     files: [
       "apps/platform/src/bounded-contexts/programs/training-programs/ui/coach/program/set-grid-line.tsx",
     ],

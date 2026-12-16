@@ -32,7 +32,6 @@ export function PendingCheckInsWidget({
   return (
     <PortalWidget
       className="flex h-full flex-col"
-      data-parity-root="PendingCheckIns"
       footer={
         <WidgetLink to={COACH_CHECK_INS_PATH} trailing="arrow">
           View all check-ins

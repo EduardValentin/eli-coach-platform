@@ -43,7 +43,6 @@ export function IdentityFields({
       <SettingsRow description={email.description} title="Email">
         <ReadOnlyValue
           hint={{ label: "Why the email can't be changed", text: email.hint }}
-          parity="identity-email"
           value={email.address}
         />
       </SettingsRow>

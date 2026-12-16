@@ -46,7 +46,6 @@ export function BundleCard(props: BundleCardProps) {
           !isSelected && !card.isPopular,
       })}
       data-chip-control={choice ? "" : undefined}
-      data-parity={`bundle-${card.id}`}
       initial="hidden"
       variants={{
         hidden: { opacity: 0, y: 16 },
@@ -103,13 +102,9 @@ function BundleChoiceControl(props: {
             "border-control-border-soft": !choice.isSelected,
           },
         )}
-        data-parity={`bundle-indicator-${card.id}`}
       >
         {choice.isSelected ? (
-          <span
-            className="size-1.5 rounded-full bg-brand-primary-foreground"
-            data-parity={`bundle-dot-${card.id}`}
-          />
+          <span className="size-1.5 rounded-full bg-brand-primary-foreground" />
         ) : null}
       </span>
       <label className="absolute inset-0 rounded-card" htmlFor={inputId}>
@@ -145,10 +140,7 @@ function BundlePrice(props: { card: CoachingBundleCard; priceId: string }) {
 
   return (
     <div id={priceId}>
-      <div
-        className="mb-1 flex flex-wrap items-end justify-center gap-0.5"
-        data-parity={`price-${card.id}`}
-      >
+      <div className="mb-1 flex flex-wrap items-end justify-center gap-0.5">
         {card.originalPricePerMonth ? (
           <span
             aria-label={`Original ${titleLower} monthly price ${formatEuros(card.originalPricePerMonth)}`}
@@ -175,10 +167,7 @@ function BundlePrice(props: { card: CoachingBundleCard; priceId: string }) {
           aria-hidden="true"
         />
       ) : null}
-      <p
-        className="ui-public-bundle-muted text-xs font-medium leading-4 tracking-normal"
-        data-parity={`billed-${card.id}`}
-      >
+      <p className="ui-public-bundle-muted text-xs font-medium leading-4 tracking-normal">
         {card.originalTotal ? (
           <span
             aria-label={`Original ${titleLower} billing total ${formatEuros(card.originalTotal)}`}

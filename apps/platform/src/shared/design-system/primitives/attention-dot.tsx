@@ -14,7 +14,7 @@ export function AttentionDot(props: AttentionDotProps) {
         "block size-2 shrink-0 rounded-full bg-status-pending",
         className,
       )}
-      data-parity="attention-dot"
+      data-testid="attention-dot"
     />
   );
 }

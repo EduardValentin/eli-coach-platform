@@ -72,7 +72,6 @@ export function CollapsedCardioSessionCard({
     <article
       aria-labelledby={headingId}
       className={SESSION_ARTICLE_CLASS}
-      data-parity-root="CardioSessionCard"
       ref={articleRef}
     >
       <CollapsedSessionHeader
@@ -230,7 +229,6 @@ export function OpenCardioSessionCard({
     <article
       aria-labelledby={headingId}
       className={cn(SESSION_ARTICLE_CLASS, EXPANDED_SESSION_CLASS)}
-      data-parity-root="CardioSessionCard"
       ref={articleRef}
       style={sessionHeaderHeightStyle(header.height)}
     >

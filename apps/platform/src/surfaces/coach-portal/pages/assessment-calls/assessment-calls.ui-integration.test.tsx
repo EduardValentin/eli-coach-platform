@@ -178,7 +178,7 @@ describe("the coach's assessment calls page", () => {
     ]);
   });
 
-  it("offers the filters in the prototype's order", async () => {
+  it("offers the filters in a fixed order", async () => {
     // arrange, act
     await renderCallsPage();
 

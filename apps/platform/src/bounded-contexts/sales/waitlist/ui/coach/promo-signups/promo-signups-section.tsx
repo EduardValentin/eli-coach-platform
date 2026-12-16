@@ -32,7 +32,7 @@ const SEARCH_FIELD_ID = "promo-search";
 
 export function PromoSignupsUnavailable() {
   return (
-    <div className="w-full" data-parity-root="PromoSignupsUnavailable">
+    <div className="w-full">
       <DeadEndPanel
         description="Your promo sign-ups could not be loaded. Try again in a moment."
         icon={<TicketX aria-hidden="true" size={36} />}
@@ -66,10 +66,10 @@ export function PromoSignupsSection({
   const emptyCopy = emptySignupsCopy({ selection, total: signups.length });
 
   return (
-    <div className="w-full" data-parity-root="PromoSignupsSection">
+    <div className="w-full">
       <PortalPageHeader
         actions={
-          <p className="text-text-secondary" data-parity="signup-count">
+          <p className="text-text-secondary">
             {signupCountLabel(matching.length)}
           </p>
         }
@@ -81,24 +81,20 @@ export function PromoSignupsSection({
         filters={
           <>
             <CountedSelect
-              countParity={(option) => `promo-count-${option}`}
               counts={promoCountsOf(signups, selection)}
               label="Promo"
               labels={promoFilter.labels}
               onChoose={choosePromo}
               options={promoFilter.options}
-              triggerParity="promo-filter"
               value={promo}
               width="fixed"
             />
             <CountedSelect
-              countParity={(option) => `promo-status-count-${option}`}
               counts={statusCountsOf(signups, selection)}
               label="Status"
               labels={PROMO_STATUS_FILTER.labels}
               onChoose={chooseStatus}
               options={PROMO_STATUS_FILTER.options}
-              triggerParity="promo-status-filter"
               value={status}
               width="fixed"
             />
@@ -108,7 +104,6 @@ export function PromoSignupsSection({
           <SearchField
             aria-label="Search by email"
             className="w-full sm:w-72"
-            data-parity="promo-search"
             id={SEARCH_FIELD_ID}
             onChange={(event) => changeQuery(event.target.value)}
             placeholder="Search by email"
@@ -117,10 +112,7 @@ export function PromoSignupsSection({
         }
       />
 
-      <div
-        className={cardVariants({ variant: "table-panel" })}
-        data-parity="signups-table"
-      >
+      <div className={cardVariants({ variant: "table-panel" })}>
         <PromoSignupsTable
           emptyState={
             <EmptyState

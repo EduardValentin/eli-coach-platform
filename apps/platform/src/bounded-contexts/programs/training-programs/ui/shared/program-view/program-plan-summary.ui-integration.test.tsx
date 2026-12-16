@@ -176,7 +176,6 @@ describe("the plan summary", () => {
           detail="published 4 December"
           label="Version"
           value="Version 1"
-          valueParity="plan-version-reading"
         />
       ),
     });

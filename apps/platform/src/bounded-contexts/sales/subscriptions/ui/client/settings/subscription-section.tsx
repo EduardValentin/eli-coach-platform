@@ -115,7 +115,7 @@ function CancellationRow({
 
   return (
     <SettingsRow
-      data-parity="subscription-cancellation"
+      data-testid="subscription-cancellation"
       description={facts}
       descriptionId={CANCELLATION_IDS.description}
       labelId={CANCELLATION_IDS.title}
@@ -124,7 +124,6 @@ function CancellationRow({
       <Button
         aria-describedby={`${CANCELLATION_IDS.title} ${CANCELLATION_IDS.description}`}
         className={ROW_ACTION_CLASS}
-        data-parity="cancel-action"
         onClick={askToConfirm}
         size="sm"
         variant="destructive-outline"
@@ -163,7 +162,7 @@ function PaymentMethodRow({ subscription, card }: PaymentMethodRowProps) {
 
   return (
     <SettingsRow
-      data-parity="subscription-payment-method"
+      data-testid="subscription-payment-method"
       description={<PaymentCardReading card={card} />}
       descriptionId={PAYMENT_METHOD_IDS.card}
       labelId={PAYMENT_METHOD_IDS.title}
@@ -209,7 +208,6 @@ export function SubscriptionSection({
 
   return (
     <SettingsSection
-      data-parity-root="SubscriptionSection"
       headingId="subscription-heading"
       headingRef={subscriptionHeading}
       icon={CreditCard}
@@ -217,7 +215,7 @@ export function SubscriptionSection({
     >
       <SettingsRows>
         <SettingsRow
-          data-parity="subscription-plan"
+          data-testid="subscription-plan"
           description={planLine(subscription, dayOf)}
           labelId="subscription-plan-label"
           title={planTitle(subscription.months)}

@@ -11,7 +11,7 @@ export function EffortKey({
   if (intensities.length === 0) return null;
 
   return (
-    <dl className="grid gap-3" data-parity="effort-key">
+    <dl className="grid gap-3">
       {intensities.map((intensity) => (
         <div className="flex items-center gap-3" key={intensity}>
           <dt>

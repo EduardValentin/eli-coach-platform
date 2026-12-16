@@ -11,7 +11,6 @@ import {
   type ConfirmationPhase,
 } from "./confirmation-resolution";
 
-const PARITY_ROOT = "WaitlistConfirm";
 const LANDMARK_LABEL = "Waitlist confirmation";
 const EYEBROW = "Waitlist";
 const FADE_SECONDS = 0.2;
@@ -108,7 +107,6 @@ function CheckingLink() {
     <main
       aria-label={LANDMARK_LABEL}
       className="flex min-h-screen items-center justify-center bg-surface-page px-6"
-      data-parity-root={PARITY_ROOT}
     >
       <p
         aria-busy="true"
@@ -133,20 +131,16 @@ function ConfirmationBody(props: {
   if (phase.kind === "ready") {
     return (
       <DeadEndPage
-        data-parity-root={PARITY_ROOT}
         description="Press the button to confirm your email and finish joining the waitlist."
         eyebrow={EYEBROW}
         headingRef={headingRef}
         icon={<Mail aria-hidden="true" size={ICON_SIZE} />}
-        iconParity="confirm-icon"
         landmarkLabel={LANDMARK_LABEL}
         title="Confirm your email"
       >
         <div className="flex flex-col items-center gap-4">
           {phase.press === "failed" ? (
-            <InlineProblem data-parity="confirm-problem" role="alert">
-              {PRESS_FAILURE}
-            </InlineProblem>
+            <InlineProblem role="alert">{PRESS_FAILURE}</InlineProblem>
           ) : null}
           <ConfirmButton
             buttonRef={confirmButtonRef}
@@ -161,12 +155,10 @@ function ConfirmationBody(props: {
   if (phase.kind === "opening-failed") {
     return (
       <DeadEndPage
-        data-parity-root={PARITY_ROOT}
         description="Try again in a moment."
         eyebrow={EYEBROW}
         headingRef={headingRef}
         icon={<CloudOff aria-hidden="true" size={ICON_SIZE} />}
-        iconParity="confirm-icon"
         landmarkLabel={LANDMARK_LABEL}
         title="Something went wrong on our end."
       >
@@ -181,12 +173,10 @@ function ConfirmationBody(props: {
 
   return (
     <DeadEndPage
-      data-parity-root={PARITY_ROOT}
       description={outcome.description}
       eyebrow={EYEBROW}
       headingRef={headingRef}
       icon={outcome.icon}
-      iconParity="confirm-icon"
       iconTone={outcome.iconTone}
       landmarkLabel={LANDMARK_LABEL}
       title={outcome.title}

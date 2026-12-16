@@ -204,10 +204,7 @@ export function WeeklyCheckInDialog({
       title={title}
       width="fit"
     >
-      <div
-        className="flex min-h-0 flex-1 flex-col"
-        data-parity-root="WeeklyCheckinDialog"
-      >
+      <div className="flex min-h-0 flex-1 flex-col">
         <SheetDialogHeader
           description={description}
           rule="faint"
@@ -228,7 +225,6 @@ export function WeeklyCheckInDialog({
               </p>
               <ChoiceGroup
                 aria-labelledby={dayLabelId}
-                data-parity="series-weekday"
                 disabled={saving.submitting}
                 onValueChange={(value) => {
                   const chosen = preview.offered.find((day) => day === value);
@@ -424,14 +420,13 @@ function clashesDetailOf(
   counting: ClashCounting,
 ): TimeSlotDetail | undefined {
   if (counting === "counting") {
-    return { kind: "loading", parity: "hour-clashes-loading" };
+    return { kind: "loading" };
   }
 
   if (clashes === 0) return undefined;
 
   return {
     kind: "text",
-    parity: "hour-clashes",
     text: clashes === 1 ? "1 clash" : `${clashes} clashes`,
   };
 }
@@ -470,7 +465,6 @@ function HourChoice({
       aria-busy={listing.clashes === "counting" || undefined}
       aria-labelledby={labelledBy}
       className="grid gap-2"
-      data-parity="series-hours"
     >
       {listing.hours.map((offered) => (
         <li key={offered.hour}>

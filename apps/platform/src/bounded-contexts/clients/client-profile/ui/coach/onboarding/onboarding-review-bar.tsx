@@ -30,7 +30,6 @@ export function OnboardingReviewBar({
           {REVIEW_DIALOG.noteLabel}
         </Label>
         <Textarea
-          data-parity="review-note"
           id={noteId}
           onChange={(event) => setNote(event.target.value)}
           required
@@ -40,11 +39,7 @@ export function OnboardingReviewBar({
       </div>
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <p
-          className="text-sm text-text-secondary"
-          data-parity="flag-count"
-          role="status"
-        >
+        <p className="text-sm text-text-secondary" role="status">
           {flaggedCount(flagCount)}
         </p>
         <div className="flex flex-col gap-3 sm:flex-row">
@@ -52,7 +47,6 @@ export function OnboardingReviewBar({
             {REVIEW_DIALOG.cancel}
           </Button>
           <Button
-            data-parity="ask-details"
             disabled={!ready}
             onClick={() => onSend(note.trim())}
             size="sm"
@@ -61,12 +55,7 @@ export function OnboardingReviewBar({
             {REVIEW_DIALOG.askForDetails}
           </Button>
           {onApprove ? (
-            <Button
-              data-parity="dialog-approve"
-              onClick={onApprove}
-              size="sm"
-              variant="primary"
-            >
+            <Button onClick={onApprove} size="sm" variant="primary">
               {REVIEW_DIALOG.approve}
             </Button>
           ) : null}

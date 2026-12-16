@@ -21,10 +21,8 @@ const TONE_CLASS: Record<IconHintTone, string> = {
 type IconHintProps = {
   children: ReactNode;
   className?: string;
-  contentParityRoot?: string;
   icon: ReactNode;
   label: string;
-  parity?: string;
   size?: IconHintSize;
   tone?: IconHintTone;
 };
@@ -32,15 +30,13 @@ type IconHintProps = {
 export function IconHint({
   children,
   className,
-  contentParityRoot,
   icon,
   label,
-  parity,
   size = "default",
   tone = "neutral",
 }: IconHintProps) {
   return (
-    <HintPopover contentParityRoot={contentParityRoot} hint={children}>
+    <HintPopover hint={children}>
       <button
         aria-label={label}
         className={cn(
@@ -49,7 +45,6 @@ export function IconHint({
           TONE_CLASS[tone],
           className,
         )}
-        data-parity={parity}
         type="button"
       >
         {icon}

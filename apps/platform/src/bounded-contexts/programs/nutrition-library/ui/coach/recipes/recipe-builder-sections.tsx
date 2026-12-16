@@ -116,10 +116,7 @@ export function BuilderTopBar({
   const problemId = useId();
 
   return (
-    <header
-      className="flex min-h-14 shrink-0 items-start justify-between rounded-field border-b bg-surface-base px-4 py-1 lg:px-6"
-      data-parity="recipe-builder-top-bar"
-    >
+    <header className="flex min-h-14 shrink-0 items-start justify-between rounded-field border-b bg-surface-base px-4 py-1 lg:px-6">
       <div className="flex min-w-0 flex-1 items-start gap-3">
         <div className="flex h-(--size-control-md) shrink-0 items-center gap-3">
           <Link
@@ -211,7 +208,6 @@ export function FoodLibraryAside({
         <div
           aria-hidden="true"
           className="fixed inset-0 z-40 bg-overlay-medium lg:hidden"
-          data-parity="drawer-backdrop"
           onClick={onClose}
         />
       )}
@@ -225,7 +221,6 @@ export function FoodLibraryAside({
               !open,
           },
         )}
-        data-parity="recipe-builder-library"
         ref={drawerRef}
       >
         <div className="rounded-field border-b bg-surface-base p-4 px-3">
@@ -293,7 +288,6 @@ function DraggableFood({
       <span
         aria-hidden="true"
         className={cn("size-2.5 rounded-full", CATEGORY_DOT[food.category])}
-        data-parity="food-category-dot"
       />
       <span className="flex-1 text-sm font-medium text-text-primary">
         {food.name}
@@ -371,7 +365,6 @@ export function RecipeVisualChoice({
       upload={photoUpload}
     >
       <IconChoicePopover
-        data-parity="recipe-icon-popover"
         label="Meal icon"
         noneLabel="None"
         onChange={(icon) => form.setValue("icon", icon, { shouldDirty: true })}
@@ -426,7 +419,6 @@ export function IngredientZone({
           "border-border-default bg-surface-quiet": !canDrop,
         },
       )}
-      data-parity="recipe-ingredients"
       ref={(node) => {
         drop(node);
       }}
@@ -542,11 +534,7 @@ function IngredientRow({
 
 export function BuilderMacros({ macros }: { macros: RecipeMacrosSnapshot }) {
   return (
-    <section
-      aria-label="Macros"
-      className="mt-4 max-w-md"
-      data-parity="recipe-builder-macros"
-    >
+    <section aria-label="Macros" className="mt-4 max-w-md">
       <div className="mb-2 flex items-center justify-between">
         <p className="text-sm font-medium text-text-primary">
           Macros (whole recipe)
@@ -572,11 +560,7 @@ export function BuilderDetails({
   const instructionsProblemId = useId();
 
   return (
-    <section
-      aria-label="Recipe details"
-      className="mt-6 grid max-w-2xl gap-5"
-      data-parity="recipe-builder-details"
-    >
+    <section aria-label="Recipe details" className="mt-6 grid max-w-2xl gap-5">
       <div className="flex flex-wrap items-start gap-4">
         <MinutesField
           field="prepMinutes"

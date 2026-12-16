@@ -16,7 +16,6 @@ export function ChangedElsewhereDialog({
   return (
     <Dialog open={open}>
       <DialogContent
-        data-parity-root="ChangedElsewhereDialog"
         description="It was saved from another tab or device after you opened it here, so what you changed just now wasn’t saved. Reload to see the newer draft."
         dismissal="locked"
         footer={

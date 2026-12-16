@@ -1,6 +1,6 @@
 ---
 name: plan-user-stories
-description: Use when explicitly asked to plan a feature area into technically coherent vertical user stories from a reference prototype and an existing production codebase.
+description: Use when explicitly asked to plan a feature area into technically coherent vertical user stories from the requirements and an existing production codebase.
 disable-model-invocation: true
 ---
 
@@ -15,7 +15,6 @@ story at a time.
 ## Required skills
 
 - Use `feature-work-planning` throughout.
-- Use `prototype-backed-workflow` during prototype and production discovery.
 - Use `writing-in-owner-voice` and `ticket-writing` only after one story's
   technical plan is settled.
 
@@ -25,15 +24,11 @@ story at a time.
 
 1. Fetch the latest `origin/main`.
 2. Read the repository instructions, architecture, design, and documents.
-3. Inspect the mocked functionality we are planning in the prototype app first.
-   Pay attention at functionalities exposed, user flows and mocked interactions.
-   Those serve as guidance for planning our work and figuring out what we need 
-   to implement in the real app.
-4. Inspect referenced files and commits from that fresh
+3. Inspect referenced files and commits from that fresh
    remote state; do not rely on memory or a stale preview.
-5. Inspect the corresponding production code that might relate to our future 
+4. Inspect the corresponding production code that might relate to our future 
    implementation of this planned feature. Scope this inspection accordingly.
-6. Keep a durable artifact where you keep track of what you figured out during 
+5. Keep a durable artifact where you keep track of what you figured out during 
    the context gathering phase. You will use this file to also keep track of 
    the planned work as we go.
 
@@ -52,7 +47,7 @@ plan all stories in detail at this stage.
 
 ### 3. Plan one story
 
-For the next approved story, reconcile prototype behavior, requirements, and
+For the next approved story, reconcile requirements and
 current production architecture.
 
 Produce a high level spec of how the implementation would look like.

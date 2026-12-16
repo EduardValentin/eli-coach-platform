@@ -44,7 +44,7 @@ export const CHECK_IN_PROPOSE_PICKER: CheckInPickerKind = {
 const CLOCK_TIME = /^\d{1,2}:\d{2}/;
 const NOTE_FIELD = /^Add a note for .+$/;
 const TIME_TAKEN = "That time is no longer free. Pick another one.";
-const SHEET_HANDLE = '[data-parity="sheet-handle"]';
+const SHEET_HANDLE = '[data-testid="sheet-handle"]';
 
 type PickedCheckInBody = { startsAt: string };
 

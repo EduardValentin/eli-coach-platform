@@ -133,11 +133,8 @@ export function AvatarField({
         cardVariants({ variant: "panel" }),
         "flex flex-col items-center gap-6 p-6 sm:flex-row lg:p-8",
       )}
-      data-parity="avatar-field"
-      data-parity-root="AvatarField"
     >
       <Avatar
-        data-parity="avatar"
         imageAlt={`${clientName}'s profile picture`}
         imageUrl={clientAvatarSrc(avatarUrl)}
         name={clientName}
@@ -145,20 +142,12 @@ export function AvatarField({
       />
 
       <div className="min-w-0 flex-1 text-center sm:text-left">
-        <h2 className={VALUE_LG_CLASS} data-parity="avatar-name" id={headingId}>
+        <h2 className={VALUE_LG_CLASS} id={headingId}>
           {clientName}
         </h2>
-        <p
-          className="mt-1 mb-4 text-sm text-text-secondary"
-          data-parity="avatar-detail"
-        >
-          {email}
-        </p>
+        <p className="mt-1 mb-4 text-sm text-text-secondary">{email}</p>
 
-        <div
-          className="flex flex-wrap justify-center gap-3 sm:justify-start"
-          data-parity="avatar-actions"
-        >
+        <div className="flex flex-wrap justify-center gap-3 sm:justify-start">
           {avatarUrl && (
             <Button
               onClick={() => setConfirmingRemoval(true)}

@@ -29,16 +29,13 @@ describe("Skeleton", () => {
     );
   });
 
-  it("takes its size and attributes from the caller", () => {
+  it("takes its size from the caller", () => {
     // arrange
     // act
-    const { container } = render(
-      <Skeleton className="h-3 w-12" data-parity="hour-clashes-loading" />,
-    );
+    const { container } = render(<Skeleton className="h-3 w-12" />);
 
     // assert
     const placeholder = container.firstElementChild;
     expect(placeholder).toHaveClass("h-3", "w-12", "bg-surface-muted");
-    expect(placeholder).toHaveAttribute("data-parity", "hour-clashes-loading");
   });
 });

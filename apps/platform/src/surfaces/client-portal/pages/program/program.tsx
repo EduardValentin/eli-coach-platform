@@ -32,7 +32,7 @@ export default function ClientProgramRoute() {
 
   if (program.state === "published") {
     return (
-      <div data-parity-root="ClientProgram">
+      <div>
         <PortalPageHeader actionsPlacement="beside-title" title="Program" />
         <div className="grid grid-cols-1 gap-6">
           <ClientProgram view={program} />
@@ -42,7 +42,7 @@ export default function ClientProgramRoute() {
   }
 
   return (
-    <div data-parity-root="ClientProgram">
+    <div>
       <PortalPageHeader title="Program" />
       <ProgramOnItsWay
         dashboardHref={CLIENT_PORTAL_PATH}

@@ -162,7 +162,6 @@ export function BlockWorkspace({
   return (
     <section
       className="grid grid-cols-[minmax(0,1fr)] gap-6"
-      data-parity-root="BlockWorkspace"
       style={{ "--block-header-height": `${header.height}px` } as CSSProperties}
     >
       <BlockHeader

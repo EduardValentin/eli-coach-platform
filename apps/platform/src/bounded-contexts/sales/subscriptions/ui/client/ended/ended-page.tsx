@@ -32,7 +32,6 @@ export default function EndedRoute() {
 
   return (
     <DeadEndPage
-      data-parity-root="PortalEnded"
       description={COACHING_ENDED_LINE}
       detail={refundDue ? REFUND_ON_ITS_WAY_LINE : undefined}
       icon={<CalendarX aria-hidden="true" size={36} />}

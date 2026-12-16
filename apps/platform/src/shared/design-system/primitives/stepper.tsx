@@ -36,7 +36,6 @@ export function Stepper({
               "bg-primary": step === current,
               "bg-surface-muted": step > current,
             })}
-            data-parity={`step-bar-${step}`}
             key={step}
           />
         ))}

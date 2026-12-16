@@ -80,7 +80,7 @@ export default function CoachAssessmentCallsRoute() {
 
   return (
     <div className="w-full">
-      <div data-parity-root="CoachAssessmentCallsHeader">
+      <div>
         <PortalPageHeader
           subtitle="Everyone who booked a call with you."
           title="Assessment calls"

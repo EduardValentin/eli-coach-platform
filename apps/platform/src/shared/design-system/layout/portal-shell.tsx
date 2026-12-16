@@ -13,7 +13,6 @@ import { Link as RouterLink, useLocation } from "react-router";
 
 import { MAIN_CONTENT_ID } from "../lib/constants";
 import { cn } from "../lib/cn";
-import type { DataAttributes } from "../lib/data-attributes";
 import { focusMainContent } from "../lib/focus-main-content";
 import { useTriggerControls } from "../lib/open-state";
 import { AttentionDot } from "../primitives/attention-dot";
@@ -129,7 +128,7 @@ export function PortalShell(props: PortalShellProps) {
   };
 
   return (
-    <div className="min-h-dvh bg-surface-page" data-parity-root="PortalShell">
+    <div className="min-h-dvh bg-surface-page">
       <SkipLink targetId={MAIN_CONTENT_ID} />
       {mobileNavigation.kind === "drawer" ? (
         <PortalDrawerNavigation
@@ -150,10 +149,7 @@ export function PortalShell(props: PortalShellProps) {
         className="fixed inset-y-0 left-0 z-50 hidden w-64 bg-surface-base lg:block"
       >
         <PortalSidebarSurface>
-          <div
-            className="mb-4 flex items-center justify-between rounded-field border-b border-stroke-quiet px-3 py-6"
-            data-parity="sidebar-header"
-          >
+          <div className="mb-4 flex items-center justify-between rounded-field border-b border-stroke-quiet px-3 py-6">
             {brand}
             {sidebarActions}
           </div>
@@ -162,7 +158,7 @@ export function PortalShell(props: PortalShellProps) {
             navigationLabel={navigationLabel}
           />
           {sidebarWidget && (
-            <div className="mx-4 mb-6" data-parity="sidebar-widget">
+            <div className="mx-4 mb-6" data-testid="sidebar-widget">
               {sidebarWidget}
             </div>
           )}
@@ -237,7 +233,7 @@ function PortalDrawerNavigation(props: PortalDrawerNavigationProps) {
     >
       {(menu) => (
         <PortalMobileDrawer>
-          <PortalSidebarSurface data-parity="drawer-body">
+          <PortalSidebarSurface>
             <PortalSidebarNavigation
               firstLinkRef={menu.firstLinkRef}
               links={links}
@@ -360,7 +356,6 @@ function PortalTabBar(props: PortalTabBarProps) {
                   TAB_CLASS_NAME,
                   NAVIGATION_ITEM_CLASS_NAMES[state],
                 )}
-                data-parity={`tab-${parityHookSlug(tab.label)}`}
                 to={tab.href}
               >
                 <TabGlyph link={tab} state={state} />
@@ -378,7 +373,6 @@ function PortalTabBar(props: PortalTabBarProps) {
               TAB_CLASS_NAME,
               NAVIGATION_ITEM_CLASS_NAMES[more.state],
             )}
-            data-parity="tab-more"
             onClick={more.onOpen}
             ref={more.buttonRef}
             type="button"
@@ -417,10 +411,7 @@ function PortalMoreSheet(props: PortalMoreSheetProps) {
       title={content.title}
     >
       <div className="flex h-full flex-col">
-        <div
-          className="rounded-field border-b border-border-subtle px-5 pt-6 pb-4"
-          data-parity="sheet-name-block"
-        >
+        <div className="rounded-field border-b border-border-subtle px-5 pt-6 pb-4">
           {content.renderHeader(closeSheet)}
         </div>
         {links.length > 0 && (
@@ -432,7 +423,7 @@ function PortalMoreSheet(props: PortalMoreSheetProps) {
           />
         )}
         {content.widget && (
-          <div className="px-3 pb-4" data-parity="sheet-widget">
+          <div className="px-3 pb-4" data-testid="sheet-widget">
             {content.widget}
           </div>
         )}
@@ -457,7 +448,6 @@ function PortalSheetNavigation(props: PortalSheetNavigationProps) {
   return (
     <nav
       aria-label={navigationLabel}
-      data-parity="more-navigation"
       className="flex flex-1 flex-col gap-1 overflow-y-auto px-3 py-4"
     >
       {links.map((link) => {
@@ -472,7 +462,6 @@ function PortalSheetNavigation(props: PortalSheetNavigationProps) {
               "flex min-h-14 items-center gap-4 rounded-card px-4 transition-colors",
               SHEET_LINK_CLASS_NAMES[state],
             )}
-            data-parity={`sheet-link-${parityHookSlug(link.label)}`}
             key={link.href}
             onClick={onNavigate}
             to={link.href}
@@ -587,7 +576,7 @@ function NavigationCount(props: NavigationCountProps) {
         "flex size-5 items-center justify-center rounded-full bg-status-pending text-micro font-bold text-text-inverted",
         className,
       )}
-      data-parity="navigation-count"
+      data-testid="navigation-count"
     >
       {count}
     </span>
@@ -606,14 +595,6 @@ function WaitingCountLabel(props: WaitingCountLabelProps) {
 
 function NewMarkLabel() {
   return <span className="sr-only"> (new)</span>;
-}
-
-function parityHookSlug(label: string) {
-  return label
-    .toLowerCase()
-    .replace(/[^a-z0-9\s]/g, "")
-    .trim()
-    .replace(/\s+/g, "-");
 }
 
 function useActiveHref(links: readonly PortalNavigationLink[]) {
@@ -641,13 +622,10 @@ function PortalMobileDrawer(props: PropsWithChildren) {
     <>
       <motion.div
         className="pointer-events-none absolute inset-0 bg-overlay-soft backdrop-blur-sm"
-        data-parity="drawer-backdrop"
         variants={BACKDROP_VARIANTS}
       />
       <motion.div
         className="absolute bottom-0 left-0 top-16 w-64 shadow-floating"
-        data-parity="drawer-panel"
-        data-parity-root="PortalMobileDrawer"
         variants={DRAWER_VARIANTS}
       >
         {children}
@@ -656,14 +634,11 @@ function PortalMobileDrawer(props: PropsWithChildren) {
   );
 }
 
-function PortalSidebarSurface(props: PropsWithChildren<DataAttributes>) {
-  const { children, ...attributes } = props;
+function PortalSidebarSurface(props: PropsWithChildren) {
+  const { children } = props;
 
   return (
-    <div
-      className="flex h-full flex-col border-r border-stroke-faint bg-surface-base text-text-primary"
-      {...attributes}
-    >
+    <div className="flex h-full flex-col border-r border-stroke-faint bg-surface-base text-text-primary">
       {children}
     </div>
   );
@@ -697,7 +672,6 @@ function PortalSidebarNavigation(props: PortalSidebarNavigationProps) {
               "flex items-center gap-4 rounded-card px-4 py-3.5 transition-all",
               NAVIGATION_ITEM_CLASS_NAMES[state],
             )}
-            data-parity={`link-${parityHookSlug(link.label)}`}
             key={link.href}
             onClick={onNavigate}
             ref={linkIndex === 0 ? firstLinkRef : undefined}

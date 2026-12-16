@@ -32,7 +32,7 @@ export function UpcomingCallsWidget({
   const isEmpty = soonest.length === 0;
 
   return (
-    <div data-parity-root="UpcomingCallsWidget">
+    <div>
       <PortalWidget
         className="flex h-full flex-col"
         footer={
