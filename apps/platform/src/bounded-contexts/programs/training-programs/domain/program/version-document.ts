@@ -10,5 +10,4 @@ export type VersionDocument = {
   language: ProgramLanguage;
   libraryExercises: LibraryExercise[];
   checkInWeekday: Weekday | null;
-  now: Date;
 };

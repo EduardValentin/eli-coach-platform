@@ -40,7 +40,9 @@ function readingWith({
       plan: {
         ...plan,
         versionNumber,
-        ...(publishedAt ? { dayOne: DAY_ONE, publishedAt } : {}),
+        ...(publishedAt
+          ? { dayOne: DAY_ONE, publishedAt, now: publishedAt }
+          : {}),
       },
       reading: {
         ...reading,

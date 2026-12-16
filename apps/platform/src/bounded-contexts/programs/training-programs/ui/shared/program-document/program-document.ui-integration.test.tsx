@@ -41,7 +41,7 @@ function readingWith({
 
   return documentReadingOf(
     {
-      plan: { ...plan, dayOne: DAY_ONE, publishedAt },
+      plan: { ...plan, dayOne: DAY_ONE, publishedAt, now: publishedAt },
       reading: {
         ...reading,
         content: { ...reading.content, nutritionNotes, lifestyleNotes },

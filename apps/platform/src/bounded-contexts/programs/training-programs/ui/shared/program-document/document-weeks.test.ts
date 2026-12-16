@@ -29,7 +29,7 @@ function readingPublishedAt(
 
   return documentReadingOf(
     {
-      plan: { ...plan, dayOne: DAY_ONE, publishedAt },
+      plan: { ...plan, dayOne: DAY_ONE, publishedAt, now: publishedAt },
       reading,
       clientName: "Ana Pop",
       clientFirstName: "Ana",

@@ -16,7 +16,6 @@ import { ProgramExerciseIds } from "./program-exercise-ids";
 import { ReadProgramDocumentUseCase } from "./read-program-document-use-case";
 import type { VersionDocument } from "./version-document";
 
-const NOW = new Date("2026-12-16T08:00:00.000Z");
 const CLIENT_ID = "client-1";
 const COACH_ID = "coach-1";
 const ARCHIVED_ID = "lunge";
@@ -87,7 +86,6 @@ function readDocument(
       listFor: async (coachAccountId) =>
         coachAccountId === COACH_ID ? LIBRARY : [],
     },
-    clockPort: { now: () => NOW },
   });
 
   return readProgramDocumentUseCase.execute({
@@ -197,7 +195,6 @@ describe("ReadProgramDocumentUseCase", () => {
         level: "intermediate",
         language: "ro",
         checkInWeekday: "fri",
-        now: NOW,
       },
     });
   });

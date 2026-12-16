@@ -11,7 +11,7 @@ export function programDocumentContentOf(
   appAddress: string,
 ): ProgramDocumentContent {
   return {
-    plan: presentProgramPlan(plan),
+    plan: presentProgramPlan({ ...plan, now: plan.plan.publishedAt }),
     reading: { content, level, language, libraryExercises },
     clientName: `${client.firstName} ${client.lastName}`.trim(),
     clientFirstName: client.firstName,

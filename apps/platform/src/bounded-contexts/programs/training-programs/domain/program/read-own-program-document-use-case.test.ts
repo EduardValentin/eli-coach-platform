@@ -18,7 +18,6 @@ import {
   type RequestedVersion,
 } from "./read-own-program-document-use-case";
 
-const NOW = new Date("2026-12-16T08:00:00.000Z");
 const AUTH_SUBJECT_ID = "auth-subject-1";
 const CLIENT_ID = "client-1";
 const OTHER_CLIENT_ID = "client-2";
@@ -110,7 +109,6 @@ function readOwnDocument(
         );
       },
     },
-    clockPort: { now: () => NOW },
   });
 
   return {
@@ -214,7 +212,6 @@ describe("ReadOwnProgramDocumentUseCase", () => {
         level: "intermediate",
         language: "ro",
         checkInWeekday: "fri",
-        now: NOW,
       },
     });
   });

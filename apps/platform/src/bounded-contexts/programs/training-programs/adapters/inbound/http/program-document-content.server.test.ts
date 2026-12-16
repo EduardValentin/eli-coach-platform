@@ -1,0 +1,47 @@
+import { describe, expect, it } from "vitest";
+
+import type {
+  ClientIdentity,
+  ProgramContent,
+  VersionDocument,
+} from "~/bounded-contexts/programs/training-programs/domain/program";
+
+import { programDocumentContentOf } from "./program-document-content.server";
+
+const PUBLISHED_AT = new Date("2026-12-04T12:00:00.000Z");
+
+const ANA: ClientIdentity = {
+  clientId: "client-1",
+  firstName: "Ana",
+  lastName: "Pop",
+  gender: "female",
+};
+
+const DOCUMENT: VersionDocument = {
+  plan: {
+    versionNumber: 2,
+    publishedAt: PUBLISHED_AT,
+    dayOne: PUBLISHED_AT,
+    blocks: [],
+  },
+  content: {} as ProgramContent,
+  level: "beginner",
+  language: "ro",
+  libraryExercises: [],
+  checkInWeekday: "fri",
+};
+
+describe("programDocumentContentOf", () => {
+  it("reads the document as of its publication, so it reads the same whenever it is opened", () => {
+    // arrange
+    const appAddress = "https://evoa.example";
+
+    // act
+    const content = programDocumentContentOf(ANA, DOCUMENT, appAddress);
+
+    // assert
+    expect(content.plan.now).toBe(PUBLISHED_AT.toISOString());
+    expect(content.plan.publishedAt).toBe(PUBLISHED_AT.toISOString());
+    expect(content.clientName).toBe("Ana Pop");
+  });
+});
