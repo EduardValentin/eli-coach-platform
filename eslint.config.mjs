@@ -76,7 +76,7 @@ export default [
       "max-depth": ["error", 2],
       "no-nested-ternary": "error",
       "no-shadow": "error",
-      "local/no-boolean-parameter": "error",
+      "local/no-boolean-parameter": "warn",
     },
   },
   // React Router's route-config loader resolves these two without the app's

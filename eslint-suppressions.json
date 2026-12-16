@@ -19,11 +19,6 @@
       "count": 1
     }
   },
-  "apps/platform/src/bounded-contexts/programs/training-programs/ui/coach/program/discard-draft-dialog.tsx": {
-    "local/no-boolean-parameter": {
-      "count": 1
-    }
-  },
   "apps/platform/src/bounded-contexts/programs/training-programs/ui/coach/program/draft-review.tsx": {
     "no-shadow": {
       "count": 1
@@ -65,30 +60,12 @@
     }
   },
   "apps/platform/src/bounded-contexts/sales/store/ui/public/cart/cart-drawer.tsx": {
-    "local/no-boolean-parameter": {
-      "count": 1
-    },
     "no-shadow": {
-      "count": 1
-    }
-  },
-  "apps/platform/src/bounded-contexts/sales/store/ui/public/cart/cart.ts": {
-    "local/no-boolean-parameter": {
       "count": 1
     }
   },
   "apps/platform/src/bounded-contexts/scheduling/assessment-calls/domain/assessment-call/book-assessment-call-use-case.ts": {
     "max-depth": {
-      "count": 1
-    }
-  },
-  "apps/platform/src/shared/design-system/lib/use-confirmed-fetcher-dialog.ts": {
-    "local/no-boolean-parameter": {
-      "count": 1
-    }
-  },
-  "apps/platform/src/shared/design-system/primitives/tooltip.tsx": {
-    "local/no-boolean-parameter": {
       "count": 1
     }
   },
