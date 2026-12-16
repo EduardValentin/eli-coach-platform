@@ -4,8 +4,15 @@ import { ledBy, leadTerm, termRowOf, withLeadIn } from "./lead-ins";
 
 describe("a bold lead-in", () => {
   it("reads as a term without its closing colon or comma", () => {
-    expect(leadTerm({ lead: "RIR 2:", body: "Two reps left." })).toBe("RIR 2");
-    expect(leadTerm({ body: "No lead." })).toBe("");
+    // arrange
+    const led = { lead: "RIR 2:", body: "Two reps left." };
+    const plain = { body: "No lead." };
+
+    // act
+    const terms = [leadTerm(led), leadTerm(plain)];
+
+    // assert
+    expect(terms).toEqual(["RIR 2", ""]);
   });
 
   it("lifts a short opening clause of a paragraph, and leaves a paragraph that has a lead", () => {
@@ -41,9 +48,13 @@ describe("a bold lead-in", () => {
   });
 
   it("splits a lead with a phrase into a term over a body led by the phrase", () => {
+    // arrange
+    const withPhrase = ["Warm-up: five minutes", "easy cardio."] as const;
+    const withoutPhrase = ["Cool-down.", "stretch."] as const;
+
     // act
-    const split = termRowOf("Warm-up: five minutes", "easy cardio.");
-    const plain = termRowOf("Cool-down.", "stretch.");
+    const split = termRowOf(...withPhrase);
+    const plain = termRowOf(...withoutPhrase);
 
     // assert
     expect(split).toEqual({

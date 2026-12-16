@@ -17,14 +17,22 @@ describe("the reading guide", () => {
     ["RIR 0-1", { min: 0, max: 1 }],
     ["Warm-up set", null],
   ])("reads %s as an RIR range", (term, range) => {
-    expect(rirTermRange(term)).toEqual(range);
+    // arrange
+    const legendTerm = term;
+
+    // act
+    const read = rirTermRange(legendTerm);
+
+    // assert
+    expect(read).toEqual(range);
   });
 
   it("closes the RIR row with the no-weight text, when the legend has one", () => {
+    // arrange
+    const guide = readingGuide({ legend: LEGEND, noWeight: "Pick a weight." });
+
     // act
-    const rows = guideRows(
-      readingGuide({ legend: LEGEND, noWeight: "Pick a weight." }),
-    );
+    const rows = guideRows(guide);
 
     // assert
     expect(rows).toEqual([
@@ -34,10 +42,14 @@ describe("the reading guide", () => {
   });
 
   it("gives the no-weight text its own row, when the legend has no RIR row", () => {
+    // arrange
+    const guide = readingGuide({
+      legend: "**Legend**",
+      noWeight: "Pick a weight.",
+    });
+
     // act
-    const rows = guideRows(
-      readingGuide({ legend: "**Legend**", noWeight: "Pick a weight." }),
-    );
+    const rows = guideRows(guide);
 
     // assert
     expect(rows.map((row) => row.lead)).toEqual([
