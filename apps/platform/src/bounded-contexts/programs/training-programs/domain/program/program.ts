@@ -7,7 +7,7 @@ import type {
 import type { ClientIdentity } from "./client-identity-port";
 import type { VersionExerciseUsage } from "./exercise-usage-port";
 import { PlanUnderWay } from "./plan-under-way";
-import type { Block, ProgramContent } from "./program-content";
+import type { Block, ExerciseRow, ProgramContent } from "./program-content";
 import { ProgramExerciseIds } from "./program-exercise-ids";
 import type { ProgramSetup } from "./program-setup";
 import {
@@ -224,6 +224,25 @@ export class Program {
     return new Set(ids);
   }
 
+  /** The cues the coach wrote for the exercise in the published version's session rows, each once and trimmed; the library's cues when she wrote none; none when both are empty. */
+  publishedCuesOf(exerciseId: string, libraryCues: string): string[] {
+    const written = this.publishedRowsOf(exerciseId)
+      .map((row) => row.cues.trim())
+      .filter((cue) => cue !== "");
+    const cues = written.length > 0 ? written : [libraryCues.trim()];
+
+    return [...new Set(cues.filter((cue) => cue !== ""))];
+  }
+
+  /** The swaps the published version's session rows give the exercise, in stored order, each once, without the exercise itself. */
+  publishedSwapIdsOf(exerciseId: string): string[] {
+    const swapIds = this.publishedRowsOf(exerciseId)
+      .flatMap((row) => row.substitutions)
+      .filter((swapId) => swapId !== exerciseId);
+
+    return [...new Set(swapIds)];
+  }
+
   versionListing(): VersionListing[] {
     return this.versions
       .map((version) => {
@@ -262,6 +281,15 @@ export class Program {
 
   private publishedSnapshot(): ProgramVersionSnapshot | undefined {
     return this.publishedVersion()?.toSnapshot();
+  }
+
+  private publishedRowsOf(exerciseId: string): ExerciseRow[] {
+    const blocks = this.publishedSnapshot()?.content.plan.blocks ?? [];
+
+    return blocks
+      .flatMap((block) => block.sessions)
+      .flatMap((session) => session.rows)
+      .filter((row) => row.exerciseId === exerciseId);
   }
 
   draftUsage(coachAccountId: string): VersionExerciseUsage | null {
