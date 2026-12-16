@@ -24,13 +24,24 @@ export class ProgramDocumentPage {
     return this.page.getByRole("link", { name: label, exact: true });
   }
 
-  private setsTableOf(session: string): Locator {
-    return this.document
-      .getByRole("table", {
-        name: `${session}: sets and your log`,
-        exact: true,
-      })
+  private dayPagesOf(session: string): Locator {
+    return this.document.getByRole("article", {
+      name: new RegExp(`${DAY_PAGE_NAME.source}.* ${escapedPattern(session)}$`),
+    });
+  }
+
+  /** The first of the session's days whose sets repeat an earlier week's. */
+  private repeatedDayOf(session: string): Locator {
+    return this.dayPagesOf(session)
+      .filter({ has: this.page.getByText(SAME_SETS_LINE) })
       .first();
+  }
+
+  private setsTableIn(day: Locator, session: string): Locator {
+    return day.getByRole("table", {
+      name: `${session}: sets and your log`,
+      exact: true,
+    });
   }
 
   async expectOpenAt(path: string): Promise<void> {
@@ -56,9 +67,16 @@ export class ProgramDocumentPage {
     await expect(this.page.getByText(PHONE_LOG_LINE)).toBeHidden();
   }
 
-  async expectStrengthDayPrinted(session: string): Promise<void> {
-    const table = this.setsTableOf(session);
-    const day = this.document.getByRole("article").filter({ has: table });
+  async expectRepeatedDayPointsBack(session: string): Promise<void> {
+    const day = this.repeatedDayOf(session);
+
+    await expect(day.getByText(SAME_SETS_LINE)).toBeVisible();
+    await expect(this.setsTableIn(day, session)).toBeHidden();
+  }
+
+  async expectRepeatedDayPrintsItsSets(session: string): Promise<void> {
+    const day = this.repeatedDayOf(session);
+    const table = this.setsTableIn(day, session);
 
     await expect(table).toBeVisible();
     await expect(table.getByText(LOG_HEAD)).toBeVisible();

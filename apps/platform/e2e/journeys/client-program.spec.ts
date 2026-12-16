@@ -15,6 +15,7 @@ import {
 } from "../support/session-library";
 import {
   expectNoHorizontalScroll,
+  setA4PageViewport,
   setPhoneViewport,
 } from "../support/viewport";
 
@@ -72,7 +73,10 @@ test(
     await exerciseRequests.createManyAccepted(WARM_UP_LIBRARY);
 
     // act
-    await programSeed.publishedFor(client.clientId);
+    await programSeed.publishedWithSessionHeldFor(
+      client.clientId,
+      MONDAY_SESSION.name,
+    );
 
     // assert
     const email = await emailTo(testEmail, READY);
@@ -134,13 +138,19 @@ test(
 
     // assert
     await programDocument.expectOpenAt(ownProgramDocumentPath());
+    await programDocument.expectRepeatedDayPointsBack(MONDAY_SESSION.name);
 
     // act
     await page.emulateMedia({ media: "print" });
 
     // assert
     await programDocument.expectPrintHidesPageControls(BACK_TO_PROGRAM);
-    await programDocument.expectStrengthDayPrinted(MONDAY_SESSION.name);
+
+    // act
+    await setA4PageViewport(page);
+
+    // assert
+    await programDocument.expectRepeatedDayPrintsItsSets(MONDAY_SESSION.name);
     await programDocument.expectEveryDayPageStartsAPrintedPage();
 
     // act

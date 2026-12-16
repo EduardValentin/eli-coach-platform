@@ -25,6 +25,8 @@ import type { WallClock } from "./wall-clock";
 export type PublishedSeed = { publishingFrom: number; publishedBy: number };
 
 const MAIN_LIFT_SLOT = "A";
+const HELD_RULE =
+  "Same weight every week while you learn the lift; add 2.5 kg once all your sets move cleanly at the RIR shown.";
 const CARDIO_DAYS = ["tue", "thu"] as const;
 
 function firstBlockOf(content: ProgramContent): Block {
@@ -142,6 +144,33 @@ export function withEveryBlockFilled(
   };
 }
 
+/** The session's rows keep one custom rule, so its weeks print the same sets. */
+export function withSessionHeld(
+  content: ProgramContent,
+  sessionName: string,
+): ProgramContent {
+  const block = firstBlockOf(content);
+
+  if (!block.sessions.some(({ name }) => name === sessionName)) {
+    throw new Error(`The draft has no session named "${sessionName}".`);
+  }
+
+  return withFirstBlock(content, {
+    ...block,
+    sessions: block.sessions.map((session) =>
+      session.name === sessionName
+        ? {
+            ...session,
+            rows: session.rows.map((row) => ({
+              ...row,
+              progression: { kind: "custom", text: HELD_RULE },
+            })),
+          }
+        : session,
+    ),
+  });
+}
+
 export function withCardioDaysRested(content: ProgramContent): ProgramContent {
   const editing = new BlockEditing({ newId: randomUUID });
   const block = CARDIO_DAYS.reduce(
@@ -197,6 +226,20 @@ export class ProgramSeed {
   async publishedFor(clientId: string): Promise<PublishedSeed> {
     return this.publishedWith(clientId, (content, library) =>
       withCardioDaysRested(withFirstBlockFilled(content, library)),
+    );
+  }
+
+  // As publishedFor, with the session's weeks holding the same sets, so a
+  // later week's day reads as the same sets as an earlier one.
+  async publishedWithSessionHeldFor(
+    clientId: string,
+    sessionName: string,
+  ): Promise<PublishedSeed> {
+    return this.publishedWith(clientId, (content, library) =>
+      withSessionHeld(
+        withCardioDaysRested(withFirstBlockFilled(content, library)),
+        sessionName,
+      ),
     );
   }
 
