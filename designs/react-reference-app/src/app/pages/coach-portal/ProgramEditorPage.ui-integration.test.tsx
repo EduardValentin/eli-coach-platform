@@ -1176,4 +1176,26 @@ describe('the program editor as the document story ships it', () => {
     expect(screen.getByRole('link', { name: 'Continue to texts' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Preview as client' })).toBeInTheDocument();
   });
+
+  it('opens the structure from a direct address to the texts in the documents scope', () => {
+    // arrange
+    const texts = { path: '/coach/clients/c1/program/draft/texts' };
+
+    // act
+    renderProgramEditor('&pseed=draft&jstage=approved&pscope=documents', texts);
+
+    // assert
+    expect(document.title).toMatch(/^Structure · /);
+  });
+
+  it('opens the texts from a direct address to the texts at the full scope', () => {
+    // arrange
+    const texts = { path: '/coach/clients/c1/program/draft/texts' };
+
+    // act
+    renderProgramEditor('&pseed=draft&jstage=approved', texts);
+
+    // assert
+    expect(document.title).toMatch(/^Texts · /);
+  });
 });

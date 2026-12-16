@@ -1,12 +1,12 @@
 import { format } from 'date-fns';
 import { Fragment } from 'react';
+import { useAppState } from '../../context/AppContext';
 import type { ProgramTextTarget } from '../../domain/programTexts';
+import { showsVersionTexts } from '../../services/programScope';
 import { DOCUMENT_META_CLASS, DOCUMENT_TITLE_CLASS } from '../typography';
 import { DocumentHeading } from './documentEditing';
 import { COACH_NAME, NoteFromCoach, Prose } from './documentProse';
 import { DocumentTextSlot, useShowsText, type SlotLabel } from './DocumentTextSlot';
-import { useAppState } from '../../context/AppContext';
-import { showsVersionTexts } from '../../services/programScope';
 import { ledBy } from './leadIns';
 import { parseTemplate } from './ProgramText';
 import { WHAT_CHANGED_LEAD, type ProgramView } from './programView';

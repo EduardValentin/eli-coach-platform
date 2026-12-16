@@ -13,6 +13,7 @@ import { blockingProblems, restoredBlocks, ruleContextFor, warnings, type Blocki
 import { versionWithStandardText, versionWithText } from '../../../domain/programTexts';
 import { initialContent, newBlock } from '../../../domain/programSuggestions';
 import { inLibraryOrder } from '../../../domain/libraryOrder';
+import { showsVersionTexts } from '../../../services/programScope';
 import { discardThroughServer, publishThroughServer } from '../../../services/programWriteService';
 import { clientDetailPathForJourney } from '../../../utils/journeyLabels';
 import type { DocumentEditing } from '../../program-view/documentEditing';
@@ -53,7 +54,7 @@ export function useEditorState({ journey, program: stored, draft: storedDraft, p
   const { content } = draft;
   const plan: PlanUnderWay = { draftBlocks: content.plan.blocks, publishedBlocks: ruleContext.publishedBlocks, dayOne: ruleContext.dayOne, today };
   const draftPath = `${programPath}/draft`;
-  const mode = modeOfPath(location.pathname);
+  const mode = showsVersionTexts(appState.programScope) ? modeOfPath(location.pathname) : 'structure';
   // A builder that opened by default stays where it is when a restore brings back the block she is in.
   const [heldSection, setHeldSection] = useState<EditorSection | null>(null);
   const selected = sectionFromHash(location.hash, content.plan.blocks) ?? heldSection ?? defaultSection(plan);

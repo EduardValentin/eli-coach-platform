@@ -6,14 +6,14 @@ import { BLOCK_TYPE_LABELS, filledSessionCount, type Block, type ProgramLanguage
 import { blockSpan, blockStanding, type PlanUnderWay } from '../../../domain/programCalendar';
 import { placeRefusals, sequenceProblems } from '../../../domain/programRules';
 import { blockTexts, programWideTexts, textProgress, type ProgramTextTarget } from '../../../domain/programTexts';
+import { useAppState } from '../../../context/AppContext';
+import { showsVersionTexts } from '../../../services/programScope';
 import { counted } from '../../../utils/counted';
 import { formatJourneyDate } from '../../../utils/journeyLabels';
 import { EYEBROW_CLASS } from '../../typography';
 import { Button } from '../../ui/button';
 import { TabsList, TabsTrigger } from '../../ui/tabs';
 import { cn } from '../../ui/utils';
-import { useAppState } from '../../../context/AppContext';
-import { showsVersionTexts } from '../../../services/programScope';
 import { EDITOR_MODE_LABELS, isSameSection, type EditorMode, type EditorSection } from './editorSection';
 import { BlockNumber } from '../../program-view/BlockNumber';
 import { PlanStrip } from '../../program-view/PlanTimeline';

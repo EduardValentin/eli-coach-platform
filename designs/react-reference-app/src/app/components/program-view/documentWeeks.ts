@@ -9,7 +9,7 @@ export type SessionDay = WeekDay & { plan: { kind: 'session'; session: WeekSessi
 export type CardioDay = WeekDay & { plan: { kind: 'cardio'; cardio: CardioSession } };
 type TrainingDay = SessionDay | CardioDay;
 
-/** The week the version was published in: a document reprinted mid-plan starts there, not at week 1. */
+/** The week the version was published in: a document reprinted mid-plan starts there, not at week 1. A version published after the plan's last day answers the plan's week count plus 1, so no block has pages. */
 export function publicationWeek(view: ProgramView): number {
   const { dayOne } = view;
   const { publishedAt } = view.version;
