@@ -15,7 +15,6 @@ import {
 } from "../support/session-library";
 import {
   expectNoHorizontalScroll,
-  setA4PageViewport,
   setPhoneViewport,
 } from "../support/viewport";
 
@@ -138,6 +137,7 @@ test(
 
     // assert
     await programDocument.expectOpenAt(ownProgramDocumentPath());
+    await expectNoHorizontalScroll(page);
     await programDocument.expectRepeatedDayPointsBack(MONDAY_SESSION.name);
 
     // act
@@ -145,11 +145,6 @@ test(
 
     // assert
     await programDocument.expectPrintHidesPageControls(BACK_TO_PROGRAM);
-
-    // act
-    await setA4PageViewport(page);
-
-    // assert
     await programDocument.expectRepeatedDayPrintsItsSets(MONDAY_SESSION.name);
     await programDocument.expectEveryDayPageStartsAPrintedPage();
 
