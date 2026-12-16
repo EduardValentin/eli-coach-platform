@@ -1,17 +1,21 @@
 import { describe, expect, it } from "vitest";
 
+import {
+  CREATED_AT,
+  FIRST_PUBLISHED_AT,
+  SECOND_PUBLISHED_AT,
+  contentOf,
+  rowOf,
+  snapshotOf,
+} from "~test-support/version-documents";
+
 import type { ClientIdentity } from "./client-identity-port";
 import type { LibraryExercise } from "./library-exercise";
 import { Program } from "./program";
-import type { Block, ExerciseRow, ProgramContent } from "./program-content";
 import { ProgramExerciseIds } from "./program-exercise-ids";
-import type { ProgramVersionSnapshot } from "./program-version";
 import { ReadProgramDocumentUseCase } from "./read-program-document-use-case";
 import type { VersionDocument } from "./version-document";
 
-const CREATED_AT = new Date("2026-11-20T09:00:00.000Z");
-const FIRST_PUBLISHED_AT = new Date("2026-12-04T12:00:00.000Z");
-const SECOND_PUBLISHED_AT = new Date("2026-12-09T12:00:00.000Z");
 const NOW = new Date("2026-12-16T08:00:00.000Z");
 const CLIENT_ID = "client-1";
 const COACH_ID = "coach-1";
@@ -23,57 +27,6 @@ const ANA: ClientIdentity = {
   lastName: "Pop",
   gender: "female",
 };
-
-function rowOf(exerciseId: string, substitutions: string[] = []): ExerciseRow {
-  return {
-    id: `row-${exerciseId}`,
-    exerciseId,
-    slot: "A",
-    startSets: [],
-    restSeconds: 60,
-    lastSetTechnique: "none",
-    substitutions,
-    progression: { kind: "double" },
-    cues: "",
-    touched: [],
-  };
-}
-
-function contentOf(title: string, rows: ExerciseRow[]): ProgramContent {
-  const block = {
-    id: "block-1",
-    originId: "block-1",
-    type: "foundation",
-    weeks: 4,
-    calendar: {
-      mon: { kind: "session", sessionId: "session-1" },
-      tue: { kind: "rest" },
-      wed: { kind: "rest" },
-      thu: { kind: "rest" },
-      fri: { kind: "rest" },
-      sat: { kind: "rest" },
-      sun: { kind: "rest" },
-    },
-    sessions: [
-      {
-        id: "session-1",
-        originId: "session-1",
-        name: "Full body",
-        warmUp: { items: [] },
-        coolDown: { enabled: false, items: [] },
-        rows,
-      },
-    ],
-    cardioSessions: [],
-  } as unknown as Block;
-
-  return {
-    header: { title, focus: "", personalNote: "" },
-    plan: { blocks: [block] },
-    nutritionNotes: "",
-    lifestyleNotes: "",
-  };
-}
 
 const VERSION_ONE_CONTENT = contentOf("Version one", [
   rowOf("squat", [ARCHIVED_ID]),
@@ -88,26 +41,6 @@ const LIBRARY: LibraryExercise[] = [
   { id: "row", archived: false },
   { id: "squat", archived: false },
 ] as LibraryExercise[];
-
-function snapshotOf(
-  number: number,
-  status: ProgramVersionSnapshot["status"],
-  content: ProgramContent,
-): ProgramVersionSnapshot {
-  const publishedAt: Record<number, Date> = {
-    1: FIRST_PUBLISHED_AT,
-    2: SECOND_PUBLISHED_AT,
-  };
-
-  return {
-    number,
-    status,
-    content,
-    createdAt: CREATED_AT,
-    updatedAt: CREATED_AT,
-    publishedAt: status === "draft" ? null : publishedAt[number],
-  };
-}
 
 const PROGRAM = Program.reconstitute({
   id: "program-1",
@@ -191,10 +124,7 @@ describe("ReadProgramDocumentUseCase", () => {
 
   it.each([9, null])(
     "answers unavailable for the number %s",
-    async (number) => {
-      // arrange
-      const versionNumber = number;
-
+    async (versionNumber) => {
       // act
       const reading = await readDocument(versionNumber);
 
@@ -226,6 +156,22 @@ describe("ReadProgramDocumentUseCase", () => {
       status: "draft",
       client: ANA,
       coachingEnded: false,
+      versionNumber: 3,
+    });
+  });
+
+  it("answers draft with coaching ended for the draft's number once her coaching has ended", async () => {
+    // arrange
+    const arrangement = { coachingEnded: true };
+
+    // act
+    const reading = await readDocument(3, arrangement);
+
+    // assert
+    expect(reading).toEqual({
+      status: "draft",
+      client: ANA,
+      coachingEnded: true,
       versionNumber: 3,
     });
   });

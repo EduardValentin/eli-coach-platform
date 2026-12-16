@@ -1,19 +1,23 @@
 import { describe, expect, it } from "vitest";
 
+import {
+  CREATED_AT,
+  FIRST_PUBLISHED_AT,
+  SECOND_PUBLISHED_AT,
+  contentOf,
+  rowOf,
+  snapshotOf,
+} from "~test-support/version-documents";
+
 import type { ClientIdentity } from "./client-identity-port";
 import type { LibraryExercise } from "./library-exercise";
 import { Program } from "./program";
-import type { Block, ExerciseRow, ProgramContent } from "./program-content";
 import { ProgramExerciseIds } from "./program-exercise-ids";
-import type { ProgramVersionSnapshot } from "./program-version";
 import {
   ReadOwnProgramDocumentUseCase,
   type RequestedVersion,
 } from "./read-own-program-document-use-case";
 
-const CREATED_AT = new Date("2026-11-20T09:00:00.000Z");
-const FIRST_PUBLISHED_AT = new Date("2026-12-04T12:00:00.000Z");
-const SECOND_PUBLISHED_AT = new Date("2026-12-09T12:00:00.000Z");
 const NOW = new Date("2026-12-16T08:00:00.000Z");
 const AUTH_SUBJECT_ID = "auth-subject-1";
 const CLIENT_ID = "client-1";
@@ -33,57 +37,6 @@ const MARIA: ClientIdentity = {
   gender: "female",
 };
 
-function rowOf(exerciseId: string, substitutions: string[] = []): ExerciseRow {
-  return {
-    id: `row-${exerciseId}`,
-    exerciseId,
-    slot: "A",
-    startSets: [],
-    restSeconds: 60,
-    lastSetTechnique: "none",
-    substitutions,
-    progression: { kind: "double" },
-    cues: "",
-    touched: [],
-  };
-}
-
-function contentOf(title: string, rows: ExerciseRow[]): ProgramContent {
-  const block = {
-    id: "block-1",
-    originId: "block-1",
-    type: "foundation",
-    weeks: 4,
-    calendar: {
-      mon: { kind: "session", sessionId: "session-1" },
-      tue: { kind: "rest" },
-      wed: { kind: "rest" },
-      thu: { kind: "rest" },
-      fri: { kind: "rest" },
-      sat: { kind: "rest" },
-      sun: { kind: "rest" },
-    },
-    sessions: [
-      {
-        id: "session-1",
-        originId: "session-1",
-        name: "Full body",
-        warmUp: { items: [] },
-        coolDown: { enabled: false, items: [] },
-        rows,
-      },
-    ],
-    cardioSessions: [],
-  } as unknown as Block;
-
-  return {
-    header: { title, focus: "", personalNote: "" },
-    plan: { blocks: [block] },
-    nutritionNotes: "",
-    lifestyleNotes: "",
-  };
-}
-
 const VERSION_ONE_CONTENT = contentOf("Version one", [
   rowOf("squat", ["lunge"]),
 ]);
@@ -91,29 +44,9 @@ const VERSION_TWO_CONTENT = contentOf("Version two", [rowOf("bench")]);
 const DRAFT_CONTENT = contentOf("Draft", [rowOf("deadlift")]);
 const OTHER_CLIENT_CONTENT = contentOf("Maria's", [rowOf("press")]);
 
-function snapshotOf(
-  number: number,
-  status: ProgramVersionSnapshot["status"],
-  content: ProgramContent,
-): ProgramVersionSnapshot {
-  const publishedAt: Record<number, Date> = {
-    1: FIRST_PUBLISHED_AT,
-    2: SECOND_PUBLISHED_AT,
-  };
-
-  return {
-    number,
-    status,
-    content,
-    createdAt: CREATED_AT,
-    updatedAt: CREATED_AT,
-    publishedAt: status === "draft" ? null : publishedAt[number],
-  };
-}
-
 function programOf(
   clientId: string,
-  versions: ProgramVersionSnapshot[],
+  versions: ReturnType<typeof snapshotOf>[],
 ): Program {
   return Program.reconstitute({
     id: `program-${clientId}`,
@@ -255,14 +188,8 @@ describe("ReadOwnProgramDocumentUseCase", () => {
   ] as const)(
     "answers unavailable for a draft's number, an unknown number and a malformed address",
     async (requested) => {
-      // arrange
-      const arrangement = { programs: [PROGRAM] };
-
       // act
-      const { reading, libraryAskedFor } = readOwnDocument(
-        requested,
-        arrangement,
-      );
+      const { reading, libraryAskedFor } = readOwnDocument(requested);
 
       // assert
       expect(await reading).toEqual({ status: "unavailable" });
