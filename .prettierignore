@@ -14,3 +14,4 @@ designs
 *.md
 docs/architecture/architecture.json
 .architecture
+eslint-suppressions.json

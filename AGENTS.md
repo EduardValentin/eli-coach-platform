@@ -33,6 +33,10 @@ Live product on a production environment (PROD, `https://evoa.fit`).
 - Keep `docs/superpowers/` artifacts local and uncommitted unless asked.
 - Terms changes follow `docs/TERMS.md`. Store products are published only through the management API, per `docs/STORE_PUBLISHING.md`.
 
+Run `pnpm check:static` before every commit; it is lint, type checking and the boundary checks without the tests. Keep `pnpm validate` as the gate before completion.
+
+A pre-commit hook in `tools/git-hooks`, set up by `pnpm install`, runs it on every commit; never bypass it with `--no-verify`.
+
 Before claiming completion or opening a PR:
 
 ```bash
@@ -45,6 +49,8 @@ pnpm test:lighthouse
 - Comments explain non-obvious reasons, not what the code does.
 - Formatting belongs to Prettier (`pnpm format`); `pnpm lint` fails on unformatted files, so never hand-format or argue layout in review.
 - At most three parameters per function; an options object beyond that. No boolean parameters: expose separate named operations.
+- Lint enforces these, two levels of nesting, no nested ternaries and no shadowed names on new non-test code; a boolean parameter is a warning, the rest are errors. Existing violations are recorded in `eslint-suppressions.json`; after fixing one, run `pnpm lint:prune` and commit the pruned file with the fix, so lint stays green. When a file with recorded violations is moved or renamed, move its entry in `eslint-suppressions.json` to the new path by hand. One new violation of a rule in such a file makes lint report every old one for that rule in that file; fix the new one. Never regenerate the file with `--suppress-rule` or `--suppress-all`.
+- Names use the product's vocabulary: they state what a thing is or does, not how it is implemented.
 - Components live at `apps/platform/src/bounded-contexts/<bounded-context>/<component>/`, each with the anatomy `docs/architecture/conventions.md` describes (`domain/`, `adapters/`, `public/`, `ui/`, `composition.server.ts`, `config.server.ts`, `routes.ts`). A bounded context (from Domain-Driven Design) groups the components that share one model and language; a component doesn't need a page of its own.
 - A function created to serve one class is a private method of that class. A module exists only when it has two or more consumers. One factory per concern, not one per port.
 - No production code whose only purpose is to serve a test.
@@ -80,3 +86,5 @@ pnpm test:lighthouse
 ## QA Testing
 
 If a QA agent performs manual testing on the application using playwright scripts. Then the QA agent must first inspect our e2e testing suite and configuration to understand the current shape, and integrate it's scripts cleanly into our e2e suite.
+
+QA and parity verifiers share the one local app and database and run one after another. A second local stack needs its own `LOCAL_POSTGRES_PORT`, and its own `LOCAL_POSTGRES_CONTAINER_NAME` when the container name is already in use, as the README describes; the per-worker databases belong to the end-to-end suite alone.

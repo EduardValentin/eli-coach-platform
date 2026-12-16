@@ -1,0 +1,82 @@
+{
+  "apps/platform/src/bounded-contexts/clients/check-ins/domain/check-in/check-in-announcer.ts": {
+    "no-shadow": {
+      "count": 2
+    }
+  },
+  "apps/platform/src/bounded-contexts/programs/exercise-library/ui/coach/exercises/exercise-editor-page.tsx": {
+    "no-shadow": {
+      "count": 4
+    }
+  },
+  "apps/platform/src/bounded-contexts/programs/nutrition-library/ui/coach/foods/food-editor-page.tsx": {
+    "no-shadow": {
+      "count": 2
+    }
+  },
+  "apps/platform/src/bounded-contexts/programs/nutrition-library/ui/coach/recipes/recipe-builder.tsx": {
+    "no-nested-ternary": {
+      "count": 1
+    }
+  },
+  "apps/platform/src/bounded-contexts/programs/training-programs/ui/coach/program/draft-review.tsx": {
+    "no-shadow": {
+      "count": 1
+    }
+  },
+  "apps/platform/src/bounded-contexts/programs/training-programs/ui/coach/program/program-builder.tsx": {
+    "no-shadow": {
+      "count": 1
+    }
+  },
+  "apps/platform/src/bounded-contexts/programs/training-programs/ui/coach/program/publish-dialog.tsx": {
+    "no-nested-ternary": {
+      "count": 1
+    }
+  },
+  "apps/platform/src/bounded-contexts/sales/store/adapters/inbound/http/downloads/store-download-controller.server.ts": {
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "apps/platform/src/bounded-contexts/sales/store/adapters/inbound/http/downloads/zip-stream.server.ts": {
+    "max-depth": {
+      "count": 2
+    }
+  },
+  "apps/platform/src/bounded-contexts/sales/store/adapters/outbound/persistence/acquisitions/postgres-store-acquisition-repository.server.ts": {
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "apps/platform/src/bounded-contexts/sales/store/adapters/outbound/persistence/download-grants/postgres-download-grant-repository.server.ts": {
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "apps/platform/src/bounded-contexts/sales/store/adapters/outbound/persistence/publications/postgres-store-product-publication-repository.server.ts": {
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "apps/platform/src/bounded-contexts/sales/store/ui/public/cart/cart-drawer.tsx": {
+    "no-shadow": {
+      "count": 1
+    }
+  },
+  "apps/platform/src/bounded-contexts/scheduling/assessment-calls/domain/assessment-call/book-assessment-call-use-case.ts": {
+    "max-depth": {
+      "count": 1
+    }
+  },
+  "apps/platform/src/shared/http/streaming-form-data.server.ts": {
+    "max-params": {
+      "count": 1
+    }
+  },
+  "apps/platform/src/surfaces/public-site/sections/footer-cta/footer-cta.tsx": {
+    "no-nested-ternary": {
+      "count": 2
+    }
+  }
+}

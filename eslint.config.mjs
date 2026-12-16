@@ -3,6 +3,8 @@ import tsParser from "@typescript-eslint/parser";
 import jsxA11y from "eslint-plugin-jsx-a11y";
 import globals from "globals";
 
+import noBooleanParameter from "./tools/eslint-rules/no-boolean-parameter.mjs";
+
 const appAliasMessage =
   "Use the app root alias for app-local imports that cross multiple directories.";
 
@@ -61,6 +63,20 @@ export default [
           selector: "ImportExpression[source.value=/^\\.\\.\\/\\.\\.\\/.+/]",
         },
       ],
+    },
+  },
+  {
+    files: ["apps/platform/src/**/*.{ts,tsx}"],
+    ignores: ["**/*.test.{ts,tsx}"],
+    plugins: {
+      local: { rules: { "no-boolean-parameter": noBooleanParameter } },
+    },
+    rules: {
+      "max-params": ["error", 3],
+      "max-depth": ["error", 2],
+      "no-nested-ternary": "error",
+      "no-shadow": "error",
+      "local/no-boolean-parameter": "warn",
     },
   },
   // React Router's route-config loader resolves these two without the app's
