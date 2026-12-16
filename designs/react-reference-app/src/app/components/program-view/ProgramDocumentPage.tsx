@@ -3,7 +3,7 @@ import { Check, Printer, type LucideIcon } from 'lucide-react';
 import { Link } from 'react-router';
 import { useAppState } from '../../context/AppContext';
 import type { ProgramLoadOutcome } from '../../services/programLoadService';
-import { requestPrint, runsAsInstalledIosApp } from '../../utils/printRequest';
+import { requestPrint, runsAsInstalledIosApp, type PrintStart } from '../../utils/printRequest';
 import { DeadEndPanel } from '../ErrorPage';
 import { PortalBackLink } from '../PortalBackLink';
 import { Alert, AlertAction } from '../ui/alert';
@@ -75,36 +75,38 @@ function useCopyLink() {
   return { copied, byHand, copy };
 }
 
-function PrintNotice({ noticed }: { noticed: boolean }) {
+function PrintNotice() {
   const { copied, byHand, copy } = useCopyLink();
-  return noticed ? (
-    <Alert
-      className="sm:order-last sm:mb-8 sm:mt-3 sm:basis-full"
-      action={
-        <AlertAction onClick={copy}>
-          <span className="grid">
-            <span className={cn('col-start-1 row-start-1', copied && 'invisible')} aria-hidden={copied || undefined}>
-              {COPY_LINK_LABEL}
+  return (
+    <>
+      <Alert
+        className="sm:order-last sm:mb-8 sm:mt-3 sm:basis-full"
+        action={
+          <AlertAction onClick={copy}>
+            <span className="grid">
+              <span className={cn('col-start-1 row-start-1', copied && 'invisible')} aria-hidden={copied || undefined}>
+                {COPY_LINK_LABEL}
+              </span>
+              <span className={cn('col-start-1 row-start-1 inline-flex items-center gap-2', !copied && 'invisible')} aria-hidden={!copied || undefined}>
+                <Check className="size-4" aria-hidden="true" />
+                {COPIED_LABEL}
+              </span>
             </span>
-            <span className={cn('col-start-1 row-start-1 inline-flex items-center gap-2', !copied && 'invisible')} aria-hidden={!copied || undefined}>
-              <Check className="size-4" aria-hidden="true" />
-              {COPIED_LABEL}
-            </span>
-          </span>
-        </AlertAction>
-      }
-    >
-      <p>{PRINT_NOTICE}</p>
-      {byHand && (
-        <p className="mt-2">
-          {COPY_BY_HAND_LEAD} <span className="break-all font-normal text-text-primary select-text">{window.location.href}</span>
-        </p>
-      )}
+          </AlertAction>
+        }
+      >
+        <p>{PRINT_NOTICE}</p>
+        {byHand && (
+          <p className="mt-2">
+            {COPY_BY_HAND_LEAD} <span className="break-all font-normal text-text-primary select-text">{window.location.href}</span>
+          </p>
+        )}
+      </Alert>
       <span role="status" className="sr-only">
         {copied ? LINK_COPIED_ANNOUNCEMENT : ''}
       </span>
-    </Alert>
-  ) : null;
+    </>
+  );
 }
 
 function PrintAction() {
@@ -119,9 +121,12 @@ function PrintAction() {
       return;
     }
     requesting.current = true;
-    const start = await requestPrint();
-    requesting.current = false;
-    setNoticed(start === 'not-opened' && runsAsInstalledIosApp());
+    try {
+      const start = await requestPrint().catch((): PrintStart => 'not-opened');
+      setNoticed(start === 'not-opened' && runsAsInstalledIosApp());
+    } finally {
+      requesting.current = false;
+    }
   }
 
   return (
@@ -130,7 +135,7 @@ function PrintAction() {
         <Printer aria-hidden="true" />
         Print or save as PDF
       </Button>
-      <PrintNotice noticed={noticed} />
+      {noticed && <PrintNotice />}
       <p className="text-sm text-text-secondary sm:hidden">{PHONE_LOG_HINT}</p>
     </div>
   );
