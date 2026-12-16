@@ -9900,5 +9900,9 @@
   "document-client-reading": [],
   "document-client-superseded": [],
   "document-client-unavailable": [],
-  "document-on-its-way": []
+  "document-on-its-way": [],
+  "client-exercise-video": [],
+  "client-exercise-no-video": [],
+  "client-exercise-not-found": [],
+  "client-exercise-archived": []
 }

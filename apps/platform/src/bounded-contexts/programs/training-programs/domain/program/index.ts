@@ -55,6 +55,10 @@ export { type LibraryExercisesPort } from "./library-exercises-port";
 export { type OwnClientPort } from "./own-client-port";
 export { OpenOwnExerciseVideoUseCase } from "./open-own-exercise-video-use-case";
 export {
+  ReadOwnExerciseUseCase,
+  type OwnExerciseReading,
+} from "./read-own-exercise-use-case";
+export {
   ReadOwnProgramUseCase,
   type OwnProgramReading,
 } from "./read-own-program-use-case";

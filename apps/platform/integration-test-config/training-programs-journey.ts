@@ -405,6 +405,8 @@ export function planWithSession(session: Partial<FilledSession>) {
 
 const OWN_PROGRAM_PAGE = "/client/program";
 
+const OWN_EXERCISE_PAGE = "/client/exercises";
+
 const OWN_EXERCISE_VIDEO_ADDRESS = "/api/client/program/exercises";
 
 const PUBLISHING_TIME_ZONE = "Europe/London";
@@ -628,6 +630,11 @@ export class TrainingProgramsJourney {
       requester,
       version === undefined ? document : `${document}/${version}`,
     );
+  }
+
+  /** Her page of one exercise, at the id as the address writes it. */
+  openOwnExercise(requester: Requester, exerciseId: string): Promise<Response> {
+    return this.send(requester, `${OWN_EXERCISE_PAGE}/${exerciseId}`);
   }
 
   /** The request her portal's player sends for one exercise's video, answered as it comes. */

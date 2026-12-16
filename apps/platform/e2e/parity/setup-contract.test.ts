@@ -3,8 +3,11 @@ import { resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import type { ProgramContent } from "~/bounded-contexts/programs/training-programs/domain/program";
+
 import { repoRootDirectory } from "../support/repo-paths";
 
+import { readingExercisePicks, usedExerciseIdsOf } from "./reading-exercises";
 import { PUBLISH_HAND_OFF, SETUP_HAND_OFF } from "./store-hand-off";
 
 const SETUP_KEYS = ["prototype", "real", "params", "teardown"];
@@ -117,3 +120,82 @@ describe(".parity/parity-setup", () => {
     SCRIPT_TIMEOUT_MS,
   );
 });
+
+describe("the exercise pages the reading client's run captures", () => {
+  it("lists every exercise the plan uses once, in stored order", () => {
+    // arrange
+    const content = readingContent();
+
+    // act
+    const used = usedExerciseIdsOf(content);
+
+    // assert
+    expect(used).toEqual(["warm", "squat", "lunge", "cool", "walk", "bike"]);
+  });
+
+  it("picks the first used exercise with a video, the first other one without, and the first unused one not archived", () => {
+    // arrange
+    const library = [
+      { id: "warm" },
+      { id: "squat", videoUrl: "/clip.mp4" },
+      { id: "archived", archivedAt: "2026-09-28T10:00:00.000Z" },
+      { id: "press" },
+    ];
+
+    // act
+    const picks = readingExercisePicks(library, readingContent());
+
+    // assert
+    expect(picks).toEqual({ video: "squat", noVideo: "warm", unused: "press" });
+  });
+
+  it("picks the first used exercise for the video when none has one, and another for no video", () => {
+    // arrange
+    const library = [{ id: "warm" }, { id: "squat" }, { id: "press" }];
+
+    // act
+    const picks = readingExercisePicks(library, readingContent());
+
+    // assert
+    expect(picks).toEqual({ video: "warm", noVideo: "squat", unused: "press" });
+  });
+
+  it("refuses a library every exercise of which the plan uses", () => {
+    // arrange
+    const library = [{ id: "warm" }, { id: "squat" }];
+
+    // act
+    const picking = () => readingExercisePicks(library, readingContent());
+
+    // assert
+    expect(picking).toThrow(
+      "The reading seed needs two exercises it uses and one library exercise it does not.",
+    );
+  });
+});
+
+function readingContent(): ProgramContent {
+  const session = {
+    warmUp: { items: [{ exerciseId: "warm" }] },
+    rows: [
+      { exerciseId: "squat", substitutions: ["lunge", "warm"] },
+      { exerciseId: "lunge", substitutions: [] },
+    ],
+    coolDown: { items: [{ exerciseId: "cool" }] },
+  };
+  const cardioSessions = [
+    {
+      segments: [
+        { kind: "steady", exerciseId: "walk" },
+        {
+          kind: "rounds",
+          items: [{ exerciseId: "bike" }, { exerciseId: "walk" }],
+        },
+      ],
+    },
+  ];
+
+  return {
+    plan: { blocks: [{ sessions: [session], cardioSessions }] },
+  } as unknown as ProgramContent;
+}

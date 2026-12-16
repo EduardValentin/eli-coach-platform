@@ -47,7 +47,7 @@ function DetailSection({
   );
 }
 
-function ExerciseVideo({ exercise }: { exercise: LibraryExercise }) {
+export function ExerciseVideo({ exercise }: { exercise: LibraryExercise }) {
   const [aspectRatio, setAspectRatio] = useState<number | null>(null);
 
   if (!exercise.videoPath) {

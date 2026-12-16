@@ -1,4 +1,7 @@
-import type { ClientIdentity } from "~/bounded-contexts/programs/training-programs/domain/program";
+import type {
+  ClientIdentity,
+  LibraryExercise,
+} from "~/bounded-contexts/programs/training-programs/domain/program";
 import type {
   ProgramPlanView,
   ProgramReadingView,
@@ -31,6 +34,15 @@ export type OwnProgramDocumentView =
   | { state: "document"; document: ProgramDocumentContent }
   | { state: "awaiting" }
   | { state: "unavailable" };
+
+export type OwnExerciseView =
+  | { state: "not-found" }
+  | {
+      state: "exercise";
+      exercise: LibraryExercise;
+      cues: string[];
+      swaps: LibraryExercise[];
+    };
 
 const VERSION_IN_ADDRESS = /^[1-9]\d{0,5}$/;
 

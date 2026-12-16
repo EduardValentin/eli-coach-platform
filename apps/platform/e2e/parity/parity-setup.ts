@@ -56,6 +56,7 @@ import {
   type CheckoutParams,
 } from "./checkout-fixtures";
 import { ParityFailure, ParityScript, type ParityRun } from "./parity-run";
+import { readingExercisePicks } from "./reading-exercises";
 
 type PrototypeExercise = {
   id: string;
@@ -100,6 +101,9 @@ type SeededClients = CheckoutParams &
     noCardioClientId: string;
     warningsClientId: string;
     endedCoachingClientId: string;
+    videoExerciseId: string;
+    noVideoExerciseId: string;
+    unusedExerciseId: string;
   };
 
 type PlanFixtureClients = Partial<{
@@ -681,6 +685,29 @@ class SampleLibrary {
     return libraryId;
   }
 
+  /** Uploads the landscape sample to the exercise when its sample has no video. */
+  async withVideoOn(prototypeId: string, session: CoachSession): Promise<void> {
+    const sample = this.samples.find(({ id }) => id === prototypeId);
+
+    if (!sample || sample.videoUrl) return;
+
+    const videos = new ExerciseVideoSamples();
+
+    try {
+      requireSaved(
+        `Uploading a video to ${sample.name}`,
+        await session.answered(() =>
+          new ExerciseRequests(session.requests).editWithVideo(
+            this.libraryIdOf(prototypeId),
+            { fields: SampleLibrary.fieldsOf(sample), video: videos.landscape },
+          ),
+        ),
+      );
+    } finally {
+      videos.dispose();
+    }
+  }
+
   async archiveNamed(
     names: readonly string[],
     session: CoachSession,
@@ -1211,6 +1238,11 @@ async function seed(
       coachAuthSubjectId: coach.authSubjectId,
     });
     script.log("created the sample exercise library");
+    const exercisePages = readingExercisePicks(
+      readingSeed.library,
+      readingSeed.content,
+    );
+    await library.withVideoOn(exercisePages.video, session);
     const builderClientId = await clients.provisionWithProgram(session);
     // With a plan under way, the reading viewer is the under-way client.
     const signedInReader =
@@ -1308,6 +1340,9 @@ async function seed(
       noCardioClientId,
       warningsClientId,
       endedCoachingClientId,
+      videoExerciseId: library.libraryIdOf(exercisePages.video),
+      noVideoExerciseId: library.libraryIdOf(exercisePages.noVideo),
+      unusedExerciseId: library.libraryIdOf(exercisePages.unused),
     };
   } finally {
     await browser.close();

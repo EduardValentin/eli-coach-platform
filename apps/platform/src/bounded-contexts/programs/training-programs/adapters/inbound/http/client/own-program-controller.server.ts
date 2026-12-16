@@ -8,6 +8,7 @@ import {
 import { accessContext } from "~/bounded-contexts/access/public/session";
 import type {
   OpenOwnExerciseVideoUseCase,
+  ReadOwnExerciseUseCase,
   ReadOwnProgramDocumentUseCase,
   ReadOwnProgramUseCase,
   RequestedVersion,
@@ -19,6 +20,7 @@ import type {
 import { presentProgramPlan } from "~/bounded-contexts/programs/training-programs/public/program-page";
 import {
   versionNumberOf,
+  type OwnExerciseView,
   type OwnProgramDocumentView,
 } from "~/bounded-contexts/programs/training-programs/public/program-document";
 
@@ -29,12 +31,16 @@ type OwnProgramControllerOptions = {
   readOwnProgramUseCase: ReadOwnProgramUseCase;
   openOwnExerciseVideoUseCase: OpenOwnExerciseVideoUseCase;
   readOwnProgramDocumentUseCase: ReadOwnProgramDocumentUseCase;
+  readOwnExerciseUseCase: ReadOwnExerciseUseCase;
   publicAppUrl: string;
   appBasePath: string;
 };
 
 type OwnDocumentAnswer =
   OwnProgramDocumentView | ReturnType<typeof data<OwnProgramDocumentView>>;
+
+type OwnExerciseAnswer =
+  OwnExerciseView | ReturnType<typeof data<OwnExerciseView>>;
 
 type ExerciseVideoAddress = { exerciseId?: string; videoId?: string };
 
@@ -106,6 +112,33 @@ export class OwnProgramController {
           ),
         };
     }
+  }
+
+  async loadOwnExercise(
+    args: LoaderFunctionArgs,
+    exerciseId: string | undefined,
+  ): Promise<OwnExerciseAnswer> {
+    const client = args.context
+      .get(accessContext)
+      .requirePortalAccess("CLIENT");
+    const id = idSchema.safeParse(exerciseId);
+    const reading = id.success
+      ? await this.options.readOwnExerciseUseCase.execute({
+          authSubjectId: client.authSubjectId,
+          exerciseId: id.data,
+        })
+      : null;
+
+    if (reading?.status !== "exercise") {
+      return data({ state: "not-found" }, { status: 404 });
+    }
+
+    return {
+      state: "exercise",
+      exercise: reading.exercise,
+      cues: reading.cues,
+      swaps: reading.swaps,
+    };
   }
 
   async openExerciseVideo(
