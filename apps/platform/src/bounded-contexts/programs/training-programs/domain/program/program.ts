@@ -239,7 +239,7 @@ export class Program {
   ): VersionReading | null {
     const { dayOne } = this.fields;
 
-    if (!snapshot?.publishedAt || !dayOne || snapshot.status === "draft") {
+    if (!snapshot?.publishedAt || !dayOne) {
       return null;
     }
 

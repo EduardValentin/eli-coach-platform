@@ -1423,11 +1423,8 @@ describe("Program versionReading", () => {
   it.each([3, 4, 0, -1, 1.5, Number.NaN])(
     "reads nothing for %s, the draft's number included",
     (versionNumber) => {
-      // arrange
-      const unreadable = program;
-
       // act
-      const reading = unreadable.versionReading(versionNumber);
+      const reading = program.versionReading(versionNumber);
 
       // assert
       expect(reading).toBeNull();
