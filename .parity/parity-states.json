@@ -9892,5 +9892,9 @@
     {
       "waitFor": "[data-parity-root=\"PlanOverview\"]"
     }
-  ]
+  ],
+  "document-reading": [],
+  "document-mid-plan": [],
+  "document-draft": [],
+  "document-unavailable": []
 }

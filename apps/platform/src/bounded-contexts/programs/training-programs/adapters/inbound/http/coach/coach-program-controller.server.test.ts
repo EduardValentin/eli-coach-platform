@@ -14,6 +14,7 @@ import type {
   PublishProgramResult,
   PublishProgramUseCase,
   ReadProgramCardUseCase,
+  ReadProgramDocumentUseCase,
   ReadProgramDraftUseCase,
   ReadProgramPageUseCase,
   ReadProgramSetupUseCase,
@@ -1802,6 +1803,9 @@ function createController(
     readProgramPageUseCase: {
       execute: readProgramPage,
     } as unknown as ReadProgramPageUseCase,
+    readProgramDocumentUseCase: {
+      execute: vi.fn(),
+    } as unknown as ReadProgramDocumentUseCase,
     readProgramSetupUseCase: {
       execute: readProgramSetup,
     } as unknown as ReadProgramSetupUseCase,
@@ -1836,6 +1840,8 @@ function createController(
       programPublicationEmailFailed: vi.fn(),
       programPublicationBellFailed: vi.fn(),
     },
+    publicAppUrl: "https://evoa.example",
+    appBasePath: "/",
   });
 
   return {

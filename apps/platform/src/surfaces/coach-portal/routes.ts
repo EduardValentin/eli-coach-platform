@@ -9,7 +9,10 @@ import {
   COACH_CLIENTS_ROUTE_SEGMENT,
 } from "../../bounded-contexts/clients/clients/public/paths";
 import { programsRoutes } from "../../bounded-contexts/programs/routes";
-import { PROGRAM_PAGE_ROUTE_SEGMENT } from "../../bounded-contexts/programs/training-programs/public/paths";
+import {
+  PROGRAM_DOCUMENT_ROUTE_SEGMENT,
+  PROGRAM_PAGE_ROUTE_SEGMENT,
+} from "../../bounded-contexts/programs/training-programs/public/paths";
 import { COACH_PROMO_SIGNUPS_ROUTE_SEGMENT } from "../../bounded-contexts/sales/waitlist/public/paths";
 import { schedulingRoutes } from "../../bounded-contexts/scheduling/routes";
 
@@ -50,6 +53,10 @@ export const coachPortalRoutes = [
     ]),
     ...clientsRoutes.coachPortal,
     ...programsRoutes.coachPortal,
+    route(
+      PROGRAM_DOCUMENT_ROUTE_SEGMENT,
+      "./pages/client-program-document/client-program-document.tsx",
+    ),
   ]),
   route(`${COACH_PORTAL_ROUTE_SEGMENT}/readyz`, "./api/readyz.ts"),
 ];

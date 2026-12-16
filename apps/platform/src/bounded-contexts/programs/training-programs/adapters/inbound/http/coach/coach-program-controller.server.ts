@@ -1,6 +1,7 @@
 import type {
   AnnounceProgramPublicationUseCase,
   ClientCoachingFacts,
+  ClientIdentity,
   DiscardProgramDraftResult,
   DiscardProgramDraftUseCase,
   ProgramCardReading,
@@ -10,6 +11,7 @@ import type {
   PublishProgramResult,
   PublishProgramUseCase,
   ReadProgramCardUseCase,
+  ReadProgramDocumentUseCase,
   ReadProgramDraftUseCase,
   ReadProgramPageUseCase,
   ReadProgramSetupUseCase,
@@ -20,12 +22,14 @@ import type {
   StartNextVersionUseCase,
   StartProgramResult,
   StartProgramUseCase,
+  VersionDocument,
 } from "~/bounded-contexts/programs/training-programs/domain/program";
 import {
   createBadRequestResponse,
   readJsonRequestBody,
 } from "~/shared/http/index.server";
 import {
+  data,
   redirect,
   type ActionFunctionArgs,
   type LoaderFunctionArgs,
@@ -63,6 +67,11 @@ import {
   type ProgramPageView,
 } from "~/bounded-contexts/programs/training-programs/public/program-page";
 import {
+  versionNumberOf,
+  type CoachProgramDocumentView,
+  type ProgramDocumentContent,
+} from "~/bounded-contexts/programs/training-programs/public/program-document";
+import {
   PROGRAM_VERSION_START_ERRORS,
   programVersionStartedAnswerSchema,
   programVersionStartErrorSchema,
@@ -82,9 +91,12 @@ import {
 } from "~/bounded-contexts/programs/training-programs/public/paths";
 import { coachClientPath } from "~/bounded-contexts/clients/public/paths";
 
+import { appAddressOf } from "~/bounded-contexts/programs/training-programs/adapters/inbound/http/app-address";
+
 type CoachProgramControllerOptions = {
   readProgramCardUseCase: ReadProgramCardUseCase;
   readProgramPageUseCase: ReadProgramPageUseCase;
+  readProgramDocumentUseCase: ReadProgramDocumentUseCase;
   readProgramSetupUseCase: ReadProgramSetupUseCase;
   startProgramUseCase: StartProgramUseCase;
   readProgramDraftUseCase: ReadProgramDraftUseCase;
@@ -96,7 +108,14 @@ type CoachProgramControllerOptions = {
   settlePaidCoachingUseCase: SettlePaidCoachingUseCase;
   unitOfWork: UnitOfWork;
   programIncidentsPort: ProgramIncidentsPort;
+  publicAppUrl: string;
+  appBasePath: string;
 };
+
+type DocumentAddress = { clientId?: string; version?: string };
+
+type DocumentAnswer =
+  CoachProgramDocumentView | ReturnType<typeof data<CoachProgramDocumentView>>;
 
 type ProgramReading = Extract<ProgramCardReading, { status: "program" }>;
 
@@ -220,6 +239,42 @@ export class CoachProgramController {
           },
           versions: presentVersionRows(reading.versions),
           nextVersion: presentNextVersion(reading),
+        };
+    }
+  }
+
+  async loadDocument(
+    args: LoaderFunctionArgs,
+    { clientId, version }: DocumentAddress,
+  ): Promise<DocumentAnswer> {
+    const coach = args.context.get(accessContext).requirePortalAccess("COACH");
+    const target = this.requireClientId(clientId);
+    const reading = await this.options.readProgramDocumentUseCase.execute({
+      clientId: target,
+      coachAccountId: coach.id,
+      versionNumber: versionNumberOf(version),
+    });
+
+    switch (reading.status) {
+      case "unknown-client":
+        throw this.notFoundResponse();
+      case "unavailable":
+        return this.missingDocument({
+          state: "unavailable",
+          client: reading.client,
+        });
+      case "draft":
+        return this.missingDocument({
+          state: "draft",
+          client: reading.client,
+          coachingEnded: reading.coachingEnded,
+          versionNumber: reading.versionNumber,
+        });
+      case "document":
+        return {
+          state: "document",
+          client: reading.client,
+          document: this.documentContentOf(reading.client, reading.document),
         };
     }
   }
@@ -436,6 +491,23 @@ export class CoachProgramController {
     );
 
     return this.versionStartResponse(result, target);
+  }
+
+  private missingDocument(view: CoachProgramDocumentView): DocumentAnswer {
+    return data(view, { status: 404 });
+  }
+
+  private documentContentOf(
+    client: ClientIdentity,
+    { content, level, language, libraryExercises, ...plan }: VersionDocument,
+  ): ProgramDocumentContent {
+    return {
+      plan: presentProgramPlan(plan),
+      reading: { content, level, language, libraryExercises },
+      clientName: `${client.firstName} ${client.lastName}`.trim(),
+      clientFirstName: client.firstName,
+      appAddress: appAddressOf(this.options),
+    };
   }
 
   private publishedVersionOne(result: PublishProgramResult): boolean {

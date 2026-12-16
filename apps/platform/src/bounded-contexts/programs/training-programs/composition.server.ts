@@ -7,6 +7,7 @@ import {
   PublishProgramUseCase,
   ReadOwnProgramUseCase,
   ReadProgramCardUseCase,
+  ReadProgramDocumentUseCase,
   ReadProgramDraftUseCase,
   ReadProgramPageUseCase,
   ReadProgramSetupUseCase,
@@ -140,6 +141,11 @@ export function composeTrainingProgramsFeature(
         ...planReads,
         libraryExercisesPort: exerciseLibrary.libraryExercisesPort,
       }),
+      readProgramDocumentUseCase: new ReadProgramDocumentUseCase({
+        ...programReads,
+        ...planReads,
+        libraryExercisesPort: exerciseLibrary.libraryExercisesPort,
+      }),
       readProgramSetupUseCase: new ReadProgramSetupUseCase(programReads),
       startProgramUseCase: new StartProgramUseCase({
         ...programReads,
@@ -198,6 +204,8 @@ export function composeTrainingProgramsFeature(
       }),
       unitOfWork: createUnitOfWork(handles.database),
       programIncidentsPort,
+      publicAppUrl: handles.publicAppUrl,
+      appBasePath: handles.appBasePath,
     }),
   };
 }

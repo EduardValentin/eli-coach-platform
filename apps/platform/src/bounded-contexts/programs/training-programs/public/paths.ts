@@ -20,6 +20,8 @@ const PROGRAM_DRAFT_DISCARD_SEGMENT = `${PROGRAM_DRAFT_SEGMENT}/discard`;
 
 const PROGRAM_VERSIONS_SEGMENT = `${PROGRAM_SEGMENT}/versions`;
 
+const PROGRAM_DOCUMENT_SEGMENT = `${PROGRAM_SEGMENT}/document`;
+
 const COACH_CLIENTS_API = "/api/coach/clients";
 
 const CLIENT_PROGRAM_API = "/api/client/program";
@@ -33,6 +35,8 @@ export const PROGRAM_SETUP_ROUTE_SEGMENT = `${COACH_CLIENTS_ROUTE_SEGMENT}/:clie
 export const PROGRAM_PAGE_ROUTE_SEGMENT = `${COACH_CLIENTS_ROUTE_SEGMENT}/:clientId/${PROGRAM_SEGMENT}`;
 
 export const PROGRAM_BUILDER_ROUTE_SEGMENT = `${COACH_CLIENTS_ROUTE_SEGMENT}/:clientId/${PROGRAM_DRAFT_SEGMENT}`;
+
+export const PROGRAM_DOCUMENT_ROUTE_SEGMENT = `${COACH_CLIENTS_ROUTE_SEGMENT}/:clientId/${PROGRAM_DOCUMENT_SEGMENT}/:version`;
 
 export const COACH_PROGRAM_ROUTE_HANDLE = {
   portal: COACH_PORTAL_ROUTE_SEGMENT,
@@ -52,6 +56,13 @@ export function programSetupPath(clientId: string): string {
 
 export function programPagePath(clientId: string): string {
   return `${coachClientPath(clientId)}/${PROGRAM_SEGMENT}`;
+}
+
+export function programDocumentPath(
+  clientId: string,
+  versionNumber: number,
+): string {
+  return `${coachClientPath(clientId)}/${PROGRAM_DOCUMENT_SEGMENT}/${versionNumber}`;
 }
 
 export function programBuilderPath(clientId: string): string {

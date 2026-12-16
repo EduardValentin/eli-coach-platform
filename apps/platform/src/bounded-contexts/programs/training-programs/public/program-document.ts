@@ -1,3 +1,4 @@
+import type { ClientIdentity } from "~/bounded-contexts/programs/training-programs/domain/program";
 import type {
   ProgramPlanView,
   ProgramReadingView,
@@ -11,6 +12,29 @@ export type ProgramDocumentContent = {
   /** The app's public address with its base path and no trailing slash, e.g. "https://evoa.example/eli-coach-platform". */
   appAddress: string;
 };
+
+export type CoachProgramDocumentView =
+  | {
+      state: "document";
+      client: ClientIdentity;
+      document: ProgramDocumentContent;
+    }
+  | {
+      state: "draft";
+      client: ClientIdentity;
+      coachingEnded: boolean;
+      versionNumber: number;
+    }
+  | { state: "unavailable"; client: ClientIdentity };
+
+const VERSION_IN_ADDRESS = /^[1-9]\d{0,5}$/;
+
+/** A version in an address: digits only, no leading zero, at most six. Anything else is null. */
+export function versionNumberOf(text: string | undefined): number | null {
+  return text !== undefined && VERSION_IN_ADDRESS.test(text)
+    ? Number(text)
+    : null;
+}
 
 /** The coach's title for the version, else the client's first name on the standard title. */
 export function documentTitleOf(

@@ -648,6 +648,15 @@ export class TrainingProgramsJourney {
     return this.send(requester, programPage(clientId));
   }
 
+  /** The coach's document of one version, at the version as the address writes it. */
+  openCoachDocument(
+    requester: Requester,
+    clientId: string,
+    version: string,
+  ): Promise<Response> {
+    return this.send(requester, `${programPage(clientId)}/document/${version}`);
+  }
+
   create(
     requester: Requester,
     clientId: string,

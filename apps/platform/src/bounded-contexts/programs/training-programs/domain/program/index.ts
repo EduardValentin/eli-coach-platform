@@ -151,6 +151,7 @@ export {
   type DraftSummary,
   type ProgramVersionSnapshot,
 } from "./program-version";
+export { type VersionDocument } from "./version-document";
 export { type ProgramWorkStartPort } from "./program-work-start-port";
 export {
   ReadProgramCardUseCase,
@@ -160,6 +161,7 @@ export {
   ReadProgramPageUseCase,
   type ProgramPageReading,
 } from "./read-program-page-use-case";
+export { ReadProgramDocumentUseCase } from "./read-program-document-use-case";
 export {
   ReadProgramDraftUseCase,
   type ProgramDraftReading,

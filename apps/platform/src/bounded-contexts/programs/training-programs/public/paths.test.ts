@@ -5,11 +5,13 @@ import {
   CLIENT_PROGRAM_PATH,
   ownExerciseVideoPath,
   PROGRAM_BUILDER_ROUTE_SEGMENT,
+  PROGRAM_DOCUMENT_ROUTE_SEGMENT,
   PROGRAM_PAGE_ROUTE_SEGMENT,
   PROGRAM_SETUP_ROUTE_SEGMENT,
   programBuilderPath,
   programDraftDiscardPath,
   programDraftSavePath,
+  programDocumentPath,
   programPagePath,
   programPublicationPath,
   programSetupPath,
@@ -66,6 +68,18 @@ describe("training program paths", () => {
     // assert
     expect(link).toBe(`/coach/clients/${CLIENT_ID}/program`);
     expect(match?.params.clientId).toBe(CLIENT_ID);
+  });
+
+  it("links the coach to one version's document, under her program page", () => {
+    // arrange
+    const link = programDocumentPath(CLIENT_ID, 2);
+
+    // act
+    const match = matchPath(`/coach/${PROGRAM_DOCUMENT_ROUTE_SEGMENT}`, link);
+
+    // assert
+    expect(link).toBe(`/coach/clients/${CLIENT_ID}/program/document/2`);
+    expect(match?.params).toEqual({ clientId: CLIENT_ID, version: "2" });
   });
 
   it("addresses the publication of a client's draft", () => {
