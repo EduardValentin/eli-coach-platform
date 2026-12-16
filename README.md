@@ -146,7 +146,7 @@ Every e2e test carries exactly one tag in its options: `test("…", { tag: "@cri
 
 | Run | Environment | Rows |
 | --- | --- | --- |
-| default | none (checks that the campaign holds 0 reduced entries) | the coach screens (`{builderClientId}` and the other client ids), C15 to C17 (a regular-price link), C329 "waitlist available", C373, C392, C396, C397, C446, C447 (the coach portal link in waiting list mode; C24 and C25 are unaffected), C449 to C462 (the coach's document of the reading client's version 1); C14 and C18 need spent, voided and unpaid link variants, which are a follow-up |
+| default | none (checks that the campaign holds 0 reduced entries) | the coach screens (`{builderClientId}` and the other client ids), C15 to C17 (a regular-price link), C329 "waitlist available", C373, C392, C396, C397, C446, C447 (the coach portal link in waiting list mode; C24 and C25 are unaffected), C449 to C462 (the coach's document: the reading client's version 1, C457 on `{intervalsClientId}`, and C458 on `{weeklyTargetsClientId}`, the prototype's `published` seed with Foundation's last session held, which prints "Same sets as"); C14 and C18 need spent, voided and unpaid link variants, which are a follow-up |
 | reduced-entry | `PARITY_WAITLIST_FIXTURE=reduced-entry` | C390 (also prints `reducedPaymentLinkToken`) and C395 (also prints `waitlistReservedToken`) |
 | reduced-entries:2 | `PARITY_WAITLIST_FIXTURE=reduced-entries:2` | C329 "8 spots left" |
 | reduced-entries:9 | `PARITY_WAITLIST_FIXTURE=reduced-entries:9` | C329 "1 spot left" |

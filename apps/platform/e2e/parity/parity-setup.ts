@@ -96,6 +96,7 @@ type SeededClients = CheckoutParams &
     builderClientId: string;
     readingClientId: string;
     intervalsClientId: string;
+    weeklyTargetsClientId: string;
     noCardioClientId: string;
     warningsClientId: string;
     endedCoachingClientId: string;
@@ -1183,8 +1184,13 @@ async function seed(
       urls.prototype,
       "draft",
     );
+    const weeklyTargetsSeed = await readPrototypeSeed(
+      browser,
+      urls.prototype,
+      "published",
+    );
     script.log(
-      `read the prototype's draft-reading, two-versions and draft seeds and ${readingSeed.library.length} sample exercises`,
+      `read the prototype's draft-reading, two-versions, draft and published seeds and ${readingSeed.library.length} sample exercises`,
     );
     const coach = await run.provisionCoach(clerk, pool);
     const session = await CoachSession.signIn(browser, {
@@ -1221,10 +1227,11 @@ async function seed(
       readingIdentity,
     );
     const intervalsClientId = await clients.provisionWithProgram(session);
+    const weeklyTargetsClientId = await clients.provisionWithProgram(session);
     const warningsClientId = await clients.provisionWithProgram(session);
     const endedCoachingClientId = await clients.provisionWithProgram(session);
     await clients.endCoaching(endedCoachingClientId);
-    script.log("created the five clients' programs from the prefilled setup");
+    script.log("created the six clients' programs from the prefilled setup");
     await new SeededProgram({
       session,
       clients,
@@ -1250,6 +1257,14 @@ async function seed(
       clientId: intervalsClientId,
     }).publish(intervalsSeed, library);
     script.log("saved and published the intervals client's draft");
+    await new SeededProgram({
+      session,
+      clients,
+      clientId: weeklyTargetsClientId,
+    }).publish(weeklyTargetsSeed, library);
+    script.log(
+      "saved and published the weekly targets client's draft from the published seed",
+    );
     const planClients = planFixture
       ? await new PlanFixtures({
           session,
@@ -1289,6 +1304,7 @@ async function seed(
       builderClientId,
       readingClientId,
       intervalsClientId,
+      weeklyTargetsClientId,
       noCardioClientId,
       warningsClientId,
       endedCoachingClientId,
