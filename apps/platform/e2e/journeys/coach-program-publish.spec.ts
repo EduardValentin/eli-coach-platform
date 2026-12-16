@@ -1,5 +1,7 @@
 import { expect, type Browser, type Page } from "@playwright/test";
 
+import { programDocumentPath } from "~/bounded-contexts/programs/training-programs/public/paths";
+
 import { CoachProgramPage } from "../support/coach-program-page";
 import { test } from "../support/fixtures";
 import { escapedPattern } from "../support/locator-text";
@@ -143,7 +145,7 @@ async function viewFrom(
 }
 
 test(
-  "the coach is told what is missing, completes it, publishes version 1 and finds the plan on week 1",
+  "the coach is told what is missing, completes it, publishes version 1, finds the plan on week 1 and opens its document",
   { tag: "@critical" },
   async ({
     coachClient,
@@ -152,6 +154,7 @@ test(
     libraryPanel,
     page,
     programBuilder,
+    programDocument,
     programSetup,
     provisionCoach,
     provisionSubmittedClient,
@@ -249,6 +252,19 @@ test(
     });
     await coachProgramPage.expectVersionListed(1);
     await expectOneH1AndNoSkippedLevels(page);
+
+    // act
+    await coachProgramPage.openDocument();
+
+    // assert
+    await programDocument.expectOpenAt(programDocumentPath(client.clientId, 1));
+    await programDocument.expectCoverNames(1);
+
+    // act
+    await programDocument.goBackBy(`Back to ${client.firstName}'s program`);
+
+    // assert
+    await coachProgramPage.expectOpenFor(client.clientId);
 
     // act
     await coachClient.open(client.clientId);

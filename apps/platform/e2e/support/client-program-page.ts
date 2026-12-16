@@ -25,12 +25,16 @@ export class ClientProgramPage {
   }
 
   private videoOf(exercise: string): Locator {
-    return this.exerciseDetail.getByLabel(`${exercise} video`);
+    return this.page.getByLabel(`${exercise} video`, { exact: true });
   }
 
   async open(): Promise<void> {
     await this.page.goto(CLIENT_PROGRAM_PATH);
     await this.expectOpen();
+  }
+
+  async openDocument(): Promise<void> {
+    await this.page.getByRole("link", { name: /^PDF\b/ }).click();
   }
 
   /** Newest first, as the list reads. */
@@ -89,10 +93,22 @@ export class ClientProgramPage {
     await expectNoShownSetWeight(this.page, weight);
   }
 
-  async openExerciseDetail(exercise: string): Promise<void> {
+  private awaitVideoAnswer(): void {
     this.videoAnswer = this.page.waitForResponse((response) =>
       new URL(response.url()).pathname.startsWith(OWN_EXERCISE_VIDEOS),
     );
+  }
+
+  async openExercisePage(path: string, exercise: string): Promise<void> {
+    this.awaitVideoAnswer();
+    await this.page.goto(path);
+    await expect(
+      this.page.getByRole("heading", { name: exercise, exact: true }),
+    ).toBeVisible();
+  }
+
+  async openExerciseDetail(exercise: string): Promise<void> {
+    this.awaitVideoAnswer();
     await this.page
       .getByRole("button", { name: exercise, exact: true })
       .click();
