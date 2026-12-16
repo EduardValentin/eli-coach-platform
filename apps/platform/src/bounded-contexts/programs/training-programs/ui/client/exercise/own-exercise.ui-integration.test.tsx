@@ -135,40 +135,52 @@ describe("her exercise page", () => {
     expect(screen.queryByLabelText("Goblet squat video")).toBeNull();
   });
 
-  it("shows How to do it and Swaps only when there is something in them, each swap leading to its own page", () => {
+  it("shows How to do it and Swaps when there is something in them, each swap leading to its own page", () => {
     // arrange
-    const { unmount } = renderAt("squat");
+    const exerciseId = "squat";
+
+    // act
+    renderAt(exerciseId);
+
+    // assert
     const howTo = screen.getByRole("region", { name: "How to do it" });
-    const cues = [
+    expect(
       within(howTo).getByText("Brace, then sit between the hips."),
+    ).toBeInTheDocument();
+    expect(
       within(howTo).getByText("Drive up through the floor."),
-    ];
+    ).toBeInTheDocument();
     const swaps = screen.getByRole("region", { name: "Swaps" });
-    const swapLink = within(swaps).getByRole("link", {
-      name: /Goblet squat/,
-    });
     expect(
       within(swaps).getByText(
         "If you can't do this one today, do one of these instead.",
       ),
     ).toBeInTheDocument();
+    const swapLink = within(swaps).getByRole("link", { name: /Goblet squat/ });
     expect(within(swapLink).getByText("Dumbbells, Bench")).toBeInTheDocument();
-    unmount();
+    expect(swapLink).toHaveAttribute("href", ownExercisePath("goblet"));
+  });
+
+  it("leaves out How to do it and Swaps when there is nothing in them", () => {
+    // arrange
+    const exerciseId = "goblet";
 
     // act
-    renderAt("goblet");
+    renderAt(exerciseId);
 
     // assert
-    expect(cues).toHaveLength(2);
-    expect(swapLink).toHaveAttribute("href", ownExercisePath("goblet"));
     expect(screen.queryByRole("region", { name: "How to do it" })).toBeNull();
     expect(screen.queryByRole("region", { name: "Swaps" })).toBeNull();
   });
 
-  it("says We couldn't find this exercise with Go to your program", async () => {
+  it("says We couldn't find this exercise", () => {
     // arrange
-    const user = userEvent.setup();
-    renderAt("unknown");
+    const exerciseId = "unknown";
+
+    // act
+    renderAt(exerciseId);
+
+    // assert
     expect(
       screen.getByRole("heading", { level: 1, name: "Exercise" }),
     ).toBeInTheDocument();
@@ -180,6 +192,12 @@ describe("her exercise page", () => {
         "It may have changed since your program was shared. Your program always has the latest.",
       ),
     ).toBeInTheDocument();
+  });
+
+  it("leads from an exercise it couldn't find to her program by Go to your program", async () => {
+    // arrange
+    const user = userEvent.setup();
+    renderAt("unknown");
 
     // act
     await user.click(screen.getByRole("link", { name: "Go to your program" }));
