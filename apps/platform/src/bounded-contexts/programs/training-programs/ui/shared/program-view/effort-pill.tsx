@@ -23,23 +23,16 @@ const SIZE_CLASS: Record<EffortSize, string> = {
 type EffortPillProps = {
   tone: EffortTone;
   size: EffortSize;
-  className?: string;
   children: ReactNode;
 };
 
-export function EffortPill({
-  tone,
-  size,
-  className,
-  children,
-}: EffortPillProps) {
+export function EffortPill({ tone, size, children }: EffortPillProps) {
   return (
     <span
       className={cn(
         "inline-flex items-center justify-center rounded-full font-semibold whitespace-nowrap tabular-nums",
         TONE_CLASS[tone],
         SIZE_CLASS[size],
-        className,
       )}
     >
       {children}
