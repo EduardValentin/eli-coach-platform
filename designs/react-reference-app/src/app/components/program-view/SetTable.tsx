@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { formatRange, isWorkingSet, numberedSets, type SetSpec } from '../../domain/program';
+import { DOCUMENT_NOTE_CLASS } from '../typography';
 import { cn } from '../ui/utils';
 import { RirValue } from './RirValue';
 import { SetMark } from './SetMark';
@@ -58,7 +59,7 @@ const SIZE_CLASSES: Record<SetRowsSize, SizeClasses> = {
     rirCell: () => '',
     weightCell: '',
     quiet: 'font-normal text-text-secondary',
-    unit: 'ml-[0.3em] text-document-note font-normal text-text-secondary',
+    unit: cn(DOCUMENT_NOTE_CLASS, 'ml-[0.3em] font-normal'),
     warmUpNote: 'ml-1.5 text-document-note font-normal',
   },
 };

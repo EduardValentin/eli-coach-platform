@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 import type { SetSpec } from "~/bounded-contexts/programs/training-programs/public/program-editing";
-import { cn } from "~/shared/design-system/lib";
+import { cn, DOCUMENT_NOTE_CLASS } from "~/shared/design-system/lib";
 
 import {
   DOCUMENT_CELL_CLASS,
@@ -71,7 +71,7 @@ const SIZE_CLASSES: Record<SetRowsSize, SizeClasses> = {
     rirCell: () => "",
     weightCell: "",
     quiet: "font-normal text-text-secondary",
-    unit: "ml-[0.3em] text-document-note font-normal text-text-secondary",
+    unit: cn(DOCUMENT_NOTE_CLASS, "ml-[0.3em] font-normal"),
     warmUpNote: "ml-1.5 text-document-note font-normal",
   },
 };
