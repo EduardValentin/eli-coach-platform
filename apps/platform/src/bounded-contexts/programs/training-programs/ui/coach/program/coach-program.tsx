@@ -7,12 +7,15 @@ import {
   buttonVariants,
   cardVariants,
 } from "~/shared/design-system/primitives";
-import { Pencil } from "lucide-react";
+import { FileText, Pencil } from "lucide-react";
 import { useRef, type ReactNode } from "react";
 import { Link } from "react-router";
 
 import { ClientPageHeader } from "~/bounded-contexts/clients/clients/ui/shared/client-page-header";
-import { programBuilderPath } from "~/bounded-contexts/programs/training-programs/public/paths";
+import {
+  programBuilderPath,
+  programDocumentPath,
+} from "~/bounded-contexts/programs/training-programs/public/paths";
 import type { ProgramPageView } from "~/bounded-contexts/programs/training-programs/public/program-page";
 import { possessivePronoun } from "~/bounded-contexts/scheduling/assessment-calls/ui/shared/visitor-profile-display";
 
@@ -89,14 +92,23 @@ function PublishedProgram({
   nextVersion: NextVersionOf;
 }) {
   const selection = useUrlWeekSelection();
-  const draftAction = (version: ListedVersion) =>
-    version.status === "draft" && (
+  const versionAction = (version: ListedVersion) =>
+    version.status === "draft" ? (
       <Link
         className={buttonVariants({ size: "sm", variant: "outline" })}
         to={programBuilderPath(page.client.clientId)}
       >
         <Pencil aria-hidden="true" />
         Continue draft
+      </Link>
+    ) : (
+      <Link
+        className={buttonVariants({ size: "sm", variant: "outline" })}
+        to={programDocumentPath(page.client.clientId, version.number)}
+      >
+        <FileText aria-hidden="true" />
+        Open document
+        <span className="sr-only">{`, version ${version.number}`}</span>
       </Link>
     );
 
@@ -119,7 +131,7 @@ function PublishedProgram({
       }
       versions={
         <ProgramVersions
-          action={draftAction}
+          action={versionAction}
           publishedNumber={page.plan.versionNumber}
           states="shown"
           versions={page.versions}
@@ -156,7 +168,18 @@ export function CoachProgram({ view }: { view: ProgramPageView }) {
   return (
     <div className="w-full pb-12" data-parity-root="ClientProgramPage">
       <ClientPageHeader
-        actions={nextVersion("page-header")}
+        actions={
+          <>
+            <Link
+              className={buttonVariants({ size: "md", variant: "outline" })}
+              to={programDocumentPath(client.clientId, view.plan.versionNumber)}
+            >
+              <FileText aria-hidden="true" />
+              Open document
+            </Link>
+            {nextVersion("page-header")}
+          </>
+        }
         client={clientLinkOf(view)}
         headingRef={heading}
         subtitle={`Version ${view.plan.versionNumber} · published ${formatDayMonth(view.plan.publishedAt, timeZone)}`}

@@ -153,10 +153,13 @@ describe("the client's versions list", () => {
       within(versions)
         .getAllByRole("listitem")
         .map((row) => row.textContent),
-    ).toEqual(["Version 216 December", "Version 14 December"]);
+    ).toEqual([
+      "Version 216 DecemberDownload PDF, version 2",
+      "Version 14 DecemberDownload PDF, version 1",
+    ]);
   });
 
-  it("shows no state, link or button on a row", async () => {
+  it("shows no state or button on a row", async () => {
     // arrange, act
     await renderOwnProgram(withTwoVersions());
 
@@ -164,8 +167,26 @@ describe("the client's versions list", () => {
     const versions = screen.getByRole("region", { name: "Versions" });
     expect(within(versions).queryByText("Published")).toBeNull();
     expect(within(versions).queryByText("Superseded")).toBeNull();
-    expect(within(versions).queryByRole("link")).toBeNull();
     expect(within(versions).queryByRole("button")).toBeNull();
+  });
+
+  it("gives every row of her versions list Download PDF named with its version, leading to /client/program/document/<number>", async () => {
+    // arrange, act
+    await renderOwnProgram(withTwoVersions());
+
+    // assert
+    const versions = screen.getByRole("region", { name: "Versions" });
+    const links = within(versions).getAllByRole("link");
+    expect(links.map((link) => link.getAttribute("href"))).toEqual([
+      "/client/program/document/2",
+      "/client/program/document/1",
+    ]);
+    expect(
+      within(versions).getByRole("link", { name: "Download PDF, version 2" }),
+    ).toBeInTheDocument();
+    expect(
+      within(versions).getByRole("link", { name: "Download PDF, version 1" }),
+    ).toBeInTheDocument();
   });
 });
 

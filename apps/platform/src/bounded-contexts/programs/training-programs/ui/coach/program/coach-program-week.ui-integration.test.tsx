@@ -579,6 +579,7 @@ describe("the plan's timeline", () => {
     await user.tab();
     await user.tab();
     await user.tab();
+    await user.tab();
     const onTimeline = document.activeElement;
     await user.tab();
 

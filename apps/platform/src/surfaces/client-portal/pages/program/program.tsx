@@ -1,5 +1,8 @@
 import { PortalPageHeader } from "~/shared/design-system/portal";
+import { buttonVariants } from "~/shared/design-system/primitives";
+import { Download } from "lucide-react";
 import {
+  Link,
   useLoaderData,
   type LoaderFunctionArgs,
   type MetaFunction,
@@ -7,6 +10,7 @@ import {
 
 import { CLIENT_PORTAL_PATH } from "~/bounded-contexts/access/public/paths";
 import { trainingProgramsContext } from "~/bounded-contexts/programs/public/request-context";
+import { ownProgramDocumentPath } from "~/bounded-contexts/programs/training-programs/public/paths";
 import { ClientProgram } from "~/bounded-contexts/programs/training-programs/ui/client/program/client-program";
 import { subscriptionsContext } from "~/bounded-contexts/sales/public/request-context";
 import { ProgramOnItsWay } from "~/bounded-contexts/sales/subscriptions/ui/client/status/program-on-its-way";
@@ -33,7 +37,20 @@ export default function ClientProgramRoute() {
   if (program.state === "published") {
     return (
       <div data-parity-root="ClientProgram">
-        <PortalPageHeader actionsPlacement="beside-title" title="Program" />
+        <PortalPageHeader
+          actions={
+            <Link
+              className={buttonVariants({ variant: "ghost" })}
+              to={ownProgramDocumentPath()}
+            >
+              <Download aria-hidden="true" />
+              PDF
+              <span className="sr-only">{`: download version ${program.plan.versionNumber}`}</span>
+            </Link>
+          }
+          actionsPlacement="beside-title"
+          title="Program"
+        />
         <div className="grid grid-cols-1 gap-6">
           <ClientProgram view={program} />
         </div>
