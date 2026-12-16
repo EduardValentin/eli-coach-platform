@@ -62,6 +62,9 @@ function DocumentPage({
 }: DocumentPageProps) {
   return (
     <div className="min-h-screen bg-surface-page pb-12" data-program-page>
+      <div data-print-hidden>
+        <SkipLink targetId={MAIN_ID} />
+      </div>
       <header
         className={cn(
           COLUMN_CLASS,
@@ -70,7 +73,6 @@ function DocumentPage({
         data-parity-root="ProgramDocumentHeader"
         data-print-hidden
       >
-        <SkipLink targetId={MAIN_ID} />
         <PortalBackLink to={backTo}>{backLabel}</PortalBackLink>
         {actions}
       </header>
