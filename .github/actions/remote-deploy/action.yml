@@ -43,10 +43,6 @@ inputs:
     description: Migration image reference by digest; unused by a rollback
     required: false
     default: ""
-  design-reference-image:
-    description: Design reference image reference, TEST only
-    required: false
-    default: ""
   postgres-runtime-image:
     description: Postgres runtime image reference by digest; unused by a rollback
     required: false
@@ -120,7 +116,6 @@ runs:
         GHCR_PULL_TOKEN: ${{ inputs.ghcr-token }}
         PLATFORM_IMAGE: ${{ inputs.platform-image }}
         MIGRATION_IMAGE: ${{ inputs.migration-image }}
-        DESIGN_REFERENCE_IMAGE: ${{ inputs.design-reference-image }}
         POSTGRES_RUNTIME_IMAGE: ${{ inputs.postgres-runtime-image }}
       run: |
         set -euo pipefail
@@ -141,7 +136,6 @@ runs:
           "GHCR_USERNAME=${GHCR_PULL_USERNAME}"
           "PLATFORM_IMAGE=${PLATFORM_IMAGE}"
           "MIGRATION_IMAGE=${MIGRATION_IMAGE}"
-          "DESIGN_REFERENCE_IMAGE=${DESIGN_REFERENCE_IMAGE}"
           "POSTGRES_RUNTIME_IMAGE=${POSTGRES_RUNTIME_IMAGE}"
         )
         if [[ -n "${EXPECTED_LIVE_SHA}" ]]; then

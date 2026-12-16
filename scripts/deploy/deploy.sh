@@ -90,7 +90,6 @@ RECIPE_PHOTO_ROOT_HOST="${RECIPE_PHOTO_ROOT_HOST:-/srv/recipe-photos/${APP_NAME}
 
 PLATFORM_IMAGE="${PLATFORM_IMAGE:-}"
 MIGRATION_IMAGE="${MIGRATION_IMAGE:-}"
-DESIGN_REFERENCE_IMAGE="${DESIGN_REFERENCE_IMAGE:-}"
 POSTGRES_RUNTIME_IMAGE="${POSTGRES_RUNTIME_IMAGE:-}"
 
 ACTIVE_COLOR_FILE="${APP_DIR}/active-color"
@@ -178,10 +177,6 @@ ensure_file_exists() {
   [[ -f "${file_path}" ]] || fail "missing required file: ${file_path}"
 }
 
-has_design_reference() {
-  [[ "${DEPLOY_ENV}" == "test" ]]
-}
-
 is_rollback() {
   [[ "${DEPLOY_MODE}" == "rollback" ]]
 }
@@ -241,9 +236,6 @@ require_inputs() {
   if ! is_rollback; then
     require_env MIGRATION_IMAGE
     require_env POSTGRES_RUNTIME_IMAGE
-  fi
-  if has_design_reference; then
-    require_env DESIGN_REFERENCE_IMAGE
   fi
 
   [[ "${EDGE_HOSTNAME}" =~ ^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$ ]] \
@@ -361,7 +353,6 @@ STACK_COLOR=${stack_color}
 HOST_LABEL=${HOST_LABEL}
 PLATFORM_IMAGE=${PLATFORM_IMAGE}
 MIGRATION_IMAGE=${MIGRATION_IMAGE}
-DESIGN_REFERENCE_IMAGE=${DESIGN_REFERENCE_IMAGE}
 STORE_ASSET_ROOT_HOST=${STORE_ASSET_ROOT_HOST}
 CLIENT_MEDIA_ROOT_HOST=${CLIENT_MEDIA_ROOT_HOST}
 CLIENT_RESOURCE_ROOT_HOST=${CLIENT_RESOURCE_ROOT_HOST}
@@ -474,9 +465,6 @@ start_target_color() {
   compose_application_stack "${TARGET_ENV_FILE}" "${APP_NAME}-${DEPLOY_ENV}-${TARGET_COLOR}" up -d
 
   wait_for_health "${APP_NAME}-${DEPLOY_ENV}-platform-${TARGET_COLOR}"
-  if has_design_reference; then
-    wait_for_health "${APP_NAME}-${DEPLOY_ENV}-design-reference-${TARGET_COLOR}"
-  fi
 }
 
 render_traefik_file() {
@@ -555,7 +543,7 @@ require_release_identity() {
 require_plain_image_references() {
   local image=""
 
-  for image in "${PLATFORM_IMAGE}" "${MIGRATION_IMAGE}" "${POSTGRES_RUNTIME_IMAGE}" "${DESIGN_REFERENCE_IMAGE}"; do
+  for image in "${PLATFORM_IMAGE}" "${MIGRATION_IMAGE}" "${POSTGRES_RUNTIME_IMAGE}"; do
     [[ -z "${image}" || "${image}" =~ ^[A-Za-z0-9./:@_-]+$ ]] || fail "image reference has unexpected characters: ${image}"
   done
 }
