@@ -209,4 +209,15 @@ describe("Reading", () => {
       "text-text-secondary",
     );
   });
+
+  it("sets a document reading's label, value and unit", () => {
+    // arrange
+    // act
+    render(<Reading label="Rest" size="document" unit="min" value="90" />);
+
+    // assert
+    expect(screen.getByText("Rest")).toBeInTheDocument();
+    expect(screen.getByText("90")).toBeInTheDocument();
+    expect(screen.getByText("min").previousSibling).toHaveTextContent("90");
+  });
 });
