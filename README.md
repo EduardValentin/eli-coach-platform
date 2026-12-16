@@ -2,8 +2,6 @@
 
 One full-stack React Router v7 app serving three surfaces — the public site, the client portal, and the coach portal — backed by one PostgreSQL database and deployed as a single container. It is a modular monolith: the surfaces are boundaries in code, not separate deployables.
 
-Alongside it lives a React reference prototype in [designs/react-reference-app](designs/react-reference-app).
-
 ## The Tree
 
 ```text
@@ -35,7 +33,6 @@ Alongside it lives a React reference prototype in [designs/react-reference-app](
 /docs            database, secret, store-publishing, release, and web-session guides
 /scripts         local development and secret helpers, plus the deploy scripts CI ships to the app hosts
 /tools           boundary rules, their fixture self-tests, and the layout and deploy checks (`pnpm check:deploy-config` renders both environments' deploy files)
-/designs/react-reference-app
 ```
 
 ## Documentation
@@ -71,7 +68,7 @@ pnpm db:setup:local               # create the local database and roles, then ap
 
 ```bash
 pnpm dev             # platform only
-pnpm dev:all         # platform, local Postgres, the reference prototype, and the Stripe webhook relay when PAYMENTS_PROVIDER=stripe
+pnpm dev:all         # platform, local Postgres, and the Stripe webhook relay when PAYMENTS_PROVIDER=stripe
 pnpm start:platform  # serve the built app locally, after pnpm build
 ```
 
@@ -100,14 +97,6 @@ http://localhost:3000/store?ff.STORE_PAID_PRODUCTS=true
 Booking, store requests and the waitlist refuse a subaddressed email (`name+tag@domain`) when `ENVIRONMENT=production` and accept it on LOCAL and TEST.
 
 One build serves any URL prefix: the server reads `APP_BASE_PATH` (default `/`) when it starts. The integration suites and the dev server serve it at `/`.
-
-The reference prototype sits outside the pnpm workspace and uses npm on the same Node version:
-
-```bash
-cd designs/react-reference-app
-npm install
-npm run dev
-```
 
 ## Local Payments
 
@@ -140,40 +129,6 @@ Journeys that need a client who has already paid seed her with a real test-mode 
 
 Every e2e test carries exactly one tag in its options: `test("…", { tag: "@critical" }, …)`. `@critical` marks the main path that must keep proving itself; `pnpm test:e2e --grep @critical` runs only those. `@completeness` marks a check written to cover variants, refusals, layouts and edge states; it is not part of the critical run. `pnpm test:e2e` runs everything. `tools/e2e-tags.test.mjs` fails `pnpm validate` when a journey test has no tag, more than one, or a tag that is neither of the two, and `tools/e2e-fragile-patterns.test.mjs` fails it when anything under `apps/platform/e2e` finds a heading by its level, waits a fixed time or waits for a single file chooser. A browser check made during QA is a journey with page objects in `apps/platform/e2e`, never a scratch script.
 
-## Visual Parity Captures
-
-`.parity/parity-setup` prepares the real app for a capture run: a signed-in coach (or, with `PARITY_CLIENT`, a signed-in client), her clients and programs, and a payment link of an ended call and an unconfirmed waitlist confirmation link, as the `paymentLinkToken` and `waitlistConfirmationToken` route parameters (the map's placeholders). It needs the platform and the prototype running locally, and every capture run starts and stops one setup, which removes everything it created. A session is split into the fixture runs below, each chosen by environment variable on the capture command (the setup inherits it):
-
-| Run | Environment | Rows |
-| --- | --- | --- |
-| default | none (checks that the campaign holds 0 reduced entries) | the coach screens (`{builderClientId}` and the other client ids), C15 to C17 (a regular-price link), C329 "waitlist available", C373, C392, C396, C397, C446, C447 (the coach portal link in waiting list mode; C24 and C25 are unaffected); C14 and C18 need spent, voided and unpaid link variants, which are a follow-up |
-| reduced-entry | `PARITY_WAITLIST_FIXTURE=reduced-entry` | C390 (also prints `reducedPaymentLinkToken`) and C395 (also prints `waitlistReservedToken`) |
-| reduced-entries:2 | `PARITY_WAITLIST_FIXTURE=reduced-entries:2` | C329 "8 spots left" |
-| reduced-entries:9 | `PARITY_WAITLIST_FIXTURE=reduced-entries:9` | C329 "1 spot left" |
-| reduced-entries:10 | `PARITY_WAITLIST_FIXTURE=reduced-entries:10` | C330 and C374: the cap is taken |
-| promo-signups | `PARITY_WAITLIST_FIXTURE=promo-signups` | C442, C445 (fails unless the table holds exactly the 12 samples) |
-| promo-signups-empty | `PARITY_WAITLIST_FIXTURE=promo-signups-empty` | C443 |
-| archived | `PARITY_ARCHIVED_EXERCISES="Barbell Back Squat,Walking Lunges"` | C366, alone in its run |
-| store | `PARITY_SETUP=store` | C291, C292, C440 and C441: publishes all eight prototype products, signed out; the run switches paid products on for C291 and C292 and restores them when it stops |
-| reading client | `PARITY_CLIENT=reading` | signed in as the reading client, a Clerk test user whose program the coach publishes: C34 "program ready", C404, C405, C408 and C409, and C69 `subscription-active` |
-| reading client, archived | `PARITY_CLIENT=reading` with `PARITY_ARCHIVED_EXERCISES="Barbell Back Squat,Walking Lunges"` | C406 and C407, alone in their run |
-| awaiting clients | `PARITY_CLIENT=awaiting-submitted`, `awaiting-in-review`, `awaiting-approved`, `awaiting-needs-details` or `awaiting-waiting` | signed in as a client in that standing with nothing published: C398 (and C26, C28, C29), C399, C400, C401 and C402, C403 |
-| waiting past her bundle | `PARITY_CLIENT=waiting-past-bundle` | signed in as a client who chose to wait, paid 100 days ago on the 3-month bundle, submitted her onboarding and has nothing published: C69 `subscription-ends-now` and C70 `ends-now-dialog` |
-| active past her paid-through | `PARITY_CLIENT=active-past-paid-through` | signed in as an Active client the same seed gives a day 1 100 days ago and no renewal since, so her paid-through has passed: C69 `subscription-active-ends-now` |
-| plan under way | `PARITY_PROGRAM=under-way` | three clients whose day 1 was 35 days ago, each from version 1 of its prototype seed (Foundation ended, Hypertrophy week 2): `underWayClientId` (version 2 published, a draft of 3) for C412, C413, C417 and C420 to C427; `offPlaceClientId` (a draft of 2 without Hypertrophy and with Foundation at 6 weeks) for C428 to C430; `shortBlockClientId` (a draft of 2 with Hypertrophy at 1 week) for C431 and C432 |
-| plan under way, her side | `PARITY_PROGRAM=under-way` with `PARITY_CLIENT=reading` | signed in as the under-way client: C419 |
-| block due | `PARITY_PROGRAM=block-due` | `dueClientId`, the reading seed published with day 1 14 days ago and Hypertrophy's cardio day left empty: C414 to C416 and C418 |
-| plan run out | `PARITY_PROGRAM=after-plan` | `ranOutClientId`, day 1 96 days ago and a draft of version 2 with a 4-week block added last: C433 to C435 |
-
-`PARITY_PROGRAM` is `under-way`, `block-due` or `after-plan` or unset, and anything else fails. Its runs publish version 1 with the real app's clock moved back, so the real app must read the same clock file as the setup: start it from the worktree's root with `E2E_APP_PORT=<port> E2E_SERVER_CLOCK_FILE=<file> pnpm dev:e2e`, and give the capture the same `E2E_SERVER_CLOCK_FILE`; the setup fails when `PARITY_PROGRAM` is set without it, and its stop resets the clock. Set `PARITY_PROGRAM` and `E2E_SERVER_CLOCK_FILE` on the command line: the setup reads both before it loads `.env.e2e`. `dev:e2e` reads `../../.env`, so a worktree's root needs the root `.env` copied into it.
-
-`PARITY_WAITLIST_FIXTURE` is `default`, `reduced-entry`, `promo-signups`, `promo-signups-empty` or `reduced-entries:<n>` with n from 1 to 10, and anything else fails. The two promo runs issue only the regular payment link, and C444 is captured by hand, as C53 is. A counter run fails unless the campaign holds exactly n reduced entries, so a local database with others cannot shift a counter unnoticed. `PARITY_CLIENT` is one of the values above or unset, and anything else fails; set, it hands the capture her session instead of the coach's.
-
-- Choose the run's rows with `parity_map.py manifest --rows <ids>`; the capture fails fast on a step that matches no element (`--step-timeout`).
-- Waitlist rows are written directly, because a signup is only confirmed from the link in its email, which the setup cannot read.
-- The setup logs the day it published the reading program. Run the capture with `TZ=UTC` in the same UTC day, so the prototype and the real side date the plan weeks alike.
-- Run the capture from `apps/platform`, where Playwright 1.64.1 is installed, or run captures with `PARITY_PLAYWRIGHT_FROM=<repo>/apps/platform` (or pass `--playwright-from apps/platform`); another Playwright on the path may not match the installed Chromium.
-
 ## Checks
 
 ```bash
@@ -189,8 +144,6 @@ pnpm test:e2e --grep @critical # only the journeys tagged @critical
 pnpm check:workflows # actionlint over .github/workflows (Docker)
 pnpm test:deploy-simulation # scripts/deploy/deploy.sh against a simulated host in a throwaway Docker daemon (see docs/RELEASE_AND_ROLLBACK.md)
 ```
-
-The reference prototype is covered by its own `npm test` — which typechecks with `tsc --noEmit` before running vitest, as `pnpm test` does for the workspace — and `npm run build`; no workspace gate reaches it. CI typechecks and builds the prototype in its own job, only when `designs/` changed, and does not run its vitest suite, so run `npm test` locally before changing it.
 
 CI runs the pieces of `pnpm validate` as parallel jobs in `.github/workflows/ci.yml`: lint, workflow lint, boundaries and types; the unit suites in three shards; the build with Lighthouse; and the integration suites in two shards. A pull request that changes only Markdown runs the lint, boundaries and types job and skips the rest. The pnpm jobs share the `setup-workspace` composite action. Deploy checks (`pnpm check:deploy-config` and `pnpm test:deploy-simulation`) run on a pull request only when deploy files change. Alongside the tests, each of the four images is built once and scanned with Trivy; a pull request does this only when an image input changes, and a push to `main` then pushes the scanned image. A push to `main` always runs everything, and the TEST deploy waits for every job. The `All checks passed` job fails when any of them failed, so `main` can require that one check.
 

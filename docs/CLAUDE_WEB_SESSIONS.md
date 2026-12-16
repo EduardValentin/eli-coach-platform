@@ -5,7 +5,7 @@ Sessions on [claude.ai/code](https://claude.ai/code) run in an ephemeral, isolat
 ## What the hook provisions
 
 - Node from `.node-version` through the sandbox's nvm, and the pnpm pinned in `package.json`.
-- Workspace dependencies (`pnpm install --frozen-lockfile`) and the design reference app's npm dependencies.
+- Workspace dependencies (`pnpm install --frozen-lockfile`).
 - A running Docker daemon, configured for the sandbox's egress proxy — required by the testcontainers integration suites and `docker-compose.local.yml`.
 - The container images the suites start: the Postgres image from `docker/postgres-runtime-base-image.txt`, the compose Postgres image, WireMock from `wire-mock-container.ts`, and the testcontainers reaper. The hook re-reads those pins on every run, so bumping them needs no hook change.
 - `/.env`, `/.env.postgres` and every local storage root (store assets, client media, client resources, exercise videos, recipe photos) via `pnpm local:prepare`.

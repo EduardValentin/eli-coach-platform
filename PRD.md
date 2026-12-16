@@ -38,15 +38,9 @@ Post-MVP adds three capability groups:
 - Nutritional programs: the meal plan inside a program version, built from the food and recipe libraries, and the client's view of it.
 - In-app messaging: coach-client conversations and chat-specific system events. Check-in notifications and check-in notes remain available in the MVP without chat.
 
-The reference prototype defaults to MVP mode. Its Dev Toggle can switch to Post-MVP mode, which renders the complete MVP plus these three capability groups. Routes may remain directly reachable because the prototype models scope rather than production authorization.
-
 ## Product and Brand Principles
 
 Visual identity and brand voice are documented in `DESIGN.md`.
-
-## Reference Prototype
-
-The product is modelled first in a reference prototype application before it is built in production. The prototype mocks every backend, auth, email, and payment dependency and carries a global Dev Toggle for switching between MVP and Post-MVP scope and between app states such as signed out, client, coach, bundle purchased, waiting list mode, and client needs onboarding. MVP is the default; Post-MVP is a strict superset. Those mocks and the Dev Toggle are prototype conventions, not product requirements. Production uses real authentication, persistence, and email. URLs in this document are production URLs.
 
 ---
 

@@ -2,7 +2,7 @@ import { clientPronouns } from "../support/client-pronouns";
 import { expect, test } from "../support/fixtures";
 import { daysAfter } from "../support/paid-clients";
 import { paidThrough } from "../support/subscribed-clients";
-import { PROTOTYPE_DETAIL_REQUEST } from "../support/submitted-clients";
+import { SAMPLE_DETAIL_REQUEST } from "../support/submitted-clients";
 const JOURNEY_TIMEOUT_MS = 180_000;
 const WITHDRAWAL_DAYS = 14;
 const DATE_OF_BIRTH = new Date("1994-03-14T00:00:00Z");
@@ -445,7 +445,7 @@ test(
       await portalRequests.openReview(client.clientId),
       await portalRequests.requestDetails(
         client.clientId,
-        PROTOTYPE_DETAIL_REQUEST,
+        SAMPLE_DETAIL_REQUEST,
       ),
       await portalRequests.approveAnswers(client.clientId),
     ];
@@ -522,7 +522,7 @@ test(
       await portalRequests.openReview(client.clientId),
       await portalRequests.requestDetails(
         client.clientId,
-        PROTOTYPE_DETAIL_REQUEST,
+        SAMPLE_DETAIL_REQUEST,
       ),
       await portalRequests.approveAnswers(client.clientId),
     ];

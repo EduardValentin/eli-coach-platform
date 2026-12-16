@@ -2,13 +2,9 @@
 
 Repository operating rules. `docs/architecture/`, `DESIGN.md`, and `PRD.md` are binding companions. `README.md` owns setup and commands.
 
-## Prototype-Backed Application
+## Design Source of Truth
 
-This production app is backed by a reference prototype in `designs/react-reference-app`: a React single-page app with mocked backend, auth, email, and payments, and a global Dev Toggle for switching app states. The prototype is the source of truth for flows, design, domain objects, and business rules. Production must not contain features or design absent from the prototype; the prototype may run ahead of production.
-
-- Before any work that adds or changes user-visible UI, in production or in the prototype, load the `prototype-backed-workflow` skill and follow it, including its parity gate before a PR.
-- Parity artifacts live under `.parity/`: the map, pairings and states files are committed with the code, and per-session folders under the gitignored `.parity/sessions/` never are. `DESIGN.md` records current state, never parity or history. `README.md` lists the fixture runs a capture is split into.
-- The prototype sits outside the pnpm workspace: npm on the same Node version, verified by its own `npm test` and `npm run build`.
+`DESIGN.md` and the production design system are the source of truth for how the app looks.
 
 ## Sources of Truth
 
@@ -16,7 +12,7 @@ This production app is backed by a reference prototype in `designs/react-referen
 - `PRD.md`: product behavior, business rules, and canonical vocabulary. Rename vocabulary when the PRD changes; never create synonyms.
 - Boundary rules: `tools/dependency-cruiser.config.cjs`; published surfaces: `knip.json`. `pnpm check:boundaries` runs dependency-cruiser and then knip, directly inside `pnpm validate` and the Docker builder stage; both are proven by `tools/boundaries.test.mjs`.
 
-Before implementing from a ticket, prototype, PRD, or branch: fetch `origin/main`, inspect the referenced commit or file, and restart stale previews. Never rely on memory, screenshots, or stale servers.
+Before implementing from a ticket, PRD, or branch: fetch `origin/main`, inspect the referenced commit or file, and restart stale previews. Never rely on memory, screenshots, or stale servers.
 
 ## Project Stage
 
@@ -87,4 +83,4 @@ pnpm test:lighthouse
 
 If a QA agent performs manual testing on the application using playwright scripts. Then the QA agent must first inspect our e2e testing suite and configuration to understand the current shape, and integrate it's scripts cleanly into our e2e suite.
 
-QA and parity verifiers share the one local app and database and run one after another. A second local stack needs its own `LOCAL_POSTGRES_PORT`, and its own `LOCAL_POSTGRES_CONTAINER_NAME` when the container name is already in use, as the README describes; the per-worker databases belong to the end-to-end suite alone.
+QA verifiers share the one local app and database and run one after another. A second local stack needs its own `LOCAL_POSTGRES_PORT`, and its own `LOCAL_POSTGRES_CONTAINER_NAME` when the container name is already in use, as the README describes; the per-worker databases belong to the end-to-end suite alone.
