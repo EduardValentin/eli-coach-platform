@@ -204,7 +204,7 @@ function SessionLog({ view, session, log }: SessionLogProps) {
             </th>
           ))}
           <td aria-hidden="true" className="max-sm:hidden" />
-          <th scope="col" className={cn(LOG_HEAD_CLASS, LOG_SURFACE_CLASS, 'rounded-t-tile py-[0.8mm] pl-[0.6em]')}>
+          <th scope="col" aria-hidden="true" className={cn(LOG_HEAD_CLASS, LOG_SURFACE_CLASS, 'rounded-t-tile py-[0.8mm] pl-[0.6em]')}>
             {LOG_HEADS[log]}
           </th>
         </tr>

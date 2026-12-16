@@ -95,7 +95,7 @@ export function WeekOverviewPage({
       />
       <a
         className={cn(
-          linkVariants({ variant: "inline", reach: "touch" }),
+          linkVariants({ variant: "underlined", reach: "touch" }),
           "text-sm font-medium sm:hidden",
         )}
         href={`#${GLANCE_ANCHOR}`}

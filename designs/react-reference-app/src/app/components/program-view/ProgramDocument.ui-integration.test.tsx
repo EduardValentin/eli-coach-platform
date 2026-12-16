@@ -398,8 +398,8 @@ describe('ProgramDocument week overview', () => {
     // assert
     expect(within(weekPage(1)).getByRole('term')).toHaveTextContent('Week 1 — finding your weights');
     expect(within(weekPage(2)).queryByText('Week 1 — finding your weights')).not.toBeInTheDocument();
-    expect(within(dayTable(1, weekday)).getByRole('columnheader', { name: 'Your log · finding your weights' })).toBeInTheDocument();
-    expect(within(dayTable(2, weekday)).getByRole('columnheader', { name: 'Your log · weight × reps' })).toBeInTheDocument();
+    expect(within(dayTable(1, weekday)).getByText('Your log · finding your weights').closest("[aria-hidden='true']")).not.toBeNull();
+    expect(within(dayTable(2, weekday)).getByText('Your log · weight × reps').closest("[aria-hidden='true']")).not.toBeNull();
   });
 
   it('reads a block that is not written yet as sessions to come, with no day pages', () => {
@@ -450,7 +450,8 @@ describe('ProgramDocument strength days', () => {
 
     // assert
     const table = dayTable(1, firstSessionWeekday(block));
-    expect(within(table).getAllByRole('columnheader').map(head => head.textContent)).toEqual(['Set', 'Reps', 'RIR', 'Your log · weight × reps']);
+    expect(within(table).getAllByRole('columnheader').map(head => head.textContent)).toEqual(['Set', 'Reps', 'RIR']);
+    expect(within(table).getByText('Your log · weight × reps').closest("[aria-hidden='true']")).not.toBeNull();
     const [, ...body] = within(table).getAllByRole('row');
     expect(body).toHaveLength(sets + rows.length + supersets);
     expect(within(table).getByRole('rowheader', { name: `${nameOf(view, main.exerciseId)}, Warm-up set 1` })).toBeInTheDocument();
