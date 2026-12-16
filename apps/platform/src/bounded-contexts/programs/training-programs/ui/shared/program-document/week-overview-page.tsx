@@ -1,0 +1,122 @@
+import {
+  cn,
+  DOCUMENT_META_CLASS,
+  DOCUMENT_RULE_CLASS,
+  DOCUMENT_SECTION_TITLE_CLASS,
+} from "~/shared/design-system/lib";
+import { Reading } from "~/shared/design-system/portal";
+import { linkVariants } from "~/shared/design-system/primitives";
+
+import { templateText } from "~/bounded-contexts/programs/training-programs/public/program-editing";
+import {
+  BLOCK_RULE,
+  BlockNumber,
+} from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/block-number";
+import { longRangeText } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/calendar-days";
+import { CheckInDayNote } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/check-in-day-note";
+import { isWritten } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/program-text-placement";
+import type {
+  WeekDay,
+  WeekView,
+} from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/week-view";
+import { weekOfBlockText } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/week-wording";
+
+import { LedProse } from "./document-prose";
+import type { DocumentReading } from "./document-reading";
+import {
+  dayPageAnchor,
+  GLANCE_ANCHOR,
+  trainingDays,
+  weekAnchor,
+} from "./document-weeks";
+import { WeekAgenda } from "./week-agenda";
+
+function WeekHead({ week, headingId }: { week: WeekView; headingId: string }) {
+  const first = week.days[0].date;
+  const last = week.days[week.days.length - 1].date;
+
+  return (
+    <header
+      className={cn(
+        "grid items-baseline gap-x-6 gap-y-1 sm:grid-cols-[max-content_minmax(0,1fr)]",
+        DOCUMENT_RULE_CLASS,
+        BLOCK_RULE[week.block.type],
+      )}
+      data-print-heading
+    >
+      <h3
+        className={cn(DOCUMENT_SECTION_TITLE_CLASS, "sm:whitespace-nowrap")}
+        id={headingId}
+      >
+        {longRangeText(first, last)}
+      </h3>
+      <p
+        className={cn(
+          DOCUMENT_META_CLASS,
+          "flex items-center gap-2 sm:justify-self-end",
+        )}
+      >
+        <BlockNumber block={week.block} index={week.blockIndex} size="xs" />
+        {weekOfBlockText(week, "heading")}
+      </p>
+    </header>
+  );
+}
+
+export function WeekOverviewPage({
+  reading,
+  week,
+}: {
+  reading: DocumentReading;
+  week: WeekView;
+}) {
+  const anchor = weekAnchor(week.weekOfPlan);
+  const headingId = `${anchor}-heading`;
+  const withPages = new Set(trainingDays(week).map((day) => day.weekday));
+  const checkInWithoutPage =
+    week.isWritten &&
+    week.days.some((day) => day.checkIn && !withPages.has(day.weekday));
+  const calibration = templateText("calibration", reading.language);
+
+  return (
+    <article
+      aria-labelledby={headingId}
+      className="space-y-document-gap"
+      data-parity-root="WeekOverviewPage"
+      data-print-page
+      id={anchor}
+    >
+      <WeekHead headingId={headingId} week={week} />
+      <Reading
+        label="Daily steps"
+        size="document"
+        unit="every day"
+        value={week.block.dailySteps.toLocaleString("en-US")}
+      />
+      <a
+        className={cn(
+          linkVariants({ variant: "inline", reach: "touch" }),
+          "text-sm font-medium sm:hidden",
+        )}
+        href={`#${GLANCE_ANCHOR}`}
+      >
+        Back to your program at a glance
+      </a>
+      <WeekAgenda
+        days={week.days}
+        hrefOf={(day: WeekDay) =>
+          withPages.has(day.weekday)
+            ? `#${dayPageAnchor(week, day)}`
+            : undefined
+        }
+        state={week.isWritten ? "planned" : "to-come"}
+      />
+      {checkInWithoutPage && (
+        <CheckInDayNote size="document" weekOfPlan={week.weekOfPlan} />
+      )}
+      {week.calibration && isWritten(calibration) && (
+        <LedProse text={calibration} />
+      )}
+    </article>
+  );
+}

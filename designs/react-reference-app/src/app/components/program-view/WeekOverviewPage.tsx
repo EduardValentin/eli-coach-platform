@@ -38,7 +38,7 @@ export function WeekOverviewPage({ view, week }: { view: ProgramView; week: Week
   const withPages = new Set(trainingDays(week).map(day => day.weekday));
   const checkInWithoutPage = week.isWritten && week.days.some(day => day.checkIn && !withPages.has(day.weekday));
   return (
-    <article id={anchor} aria-labelledby={headingId} data-print-page className="space-y-document-gap">
+    <article id={anchor} aria-labelledby={headingId} data-parity-root="WeekOverviewPage" data-print-page className="space-y-document-gap">
       <WeekHead week={week} headingId={headingId} />
       <Reading label="Daily steps" value={dailyStepsText(week.block)} unit="every day" size="document" />
       <a href={`#${GLANCE_ANCHOR}`} className={cn(linkVariants({ variant: 'inline', reach: 'touch' }), 'text-sm font-medium sm:hidden')}>

@@ -17,7 +17,7 @@ export function DayTile({ day, className }: { day: WeekDay; className?: string }
   const { kind } = day.plan;
   const Glyph = KIND_ICON[kind];
   return (
-    <span aria-hidden="true" className={cn(dayCellVariants({ variant: 'tile', kind }), className)}>
+    <span aria-hidden="true" data-parity-root="DayTile" className={cn(dayCellVariants({ variant: 'tile', kind }), className)}>
       <span className="grid max-sm:col-start-1 max-sm:row-start-1 max-sm:leading-tight sm:contents">
         <span className={cn('col-span-full', DOCUMENT_EYEBROW_CLASS, 'max-sm:text-label', KIND_META_CLASS[kind])}>{weekdayAbbreviation(day.weekday)}</span>
         {day.date && <span className={cn('col-span-full', DOCUMENT_FIGURE_CLASS, 'max-sm:text-base', KIND_NAME_CLASS[kind])}>{format(day.date, 'd')}</span>}

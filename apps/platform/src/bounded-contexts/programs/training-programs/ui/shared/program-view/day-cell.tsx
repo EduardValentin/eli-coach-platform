@@ -13,7 +13,7 @@ import { CheckInDot } from "./check-in-dot";
 import { type DayPlan, type WeekDay } from "./week-view";
 import { dayDateText, dayLengthOf, dayPlanName } from "./week-wording";
 
-type DayKind = DayPlan["kind"];
+export type DayKind = DayPlan["kind"];
 
 export const dayCellVariants = cva(
   "group/day relative grid w-full min-w-0 border",
@@ -75,13 +75,13 @@ export const KIND_ICON: Record<DayKind, LucideIcon> = {
   rest: Moon,
 };
 
-const KIND_GLYPH_STROKE: Record<DayKind, number> = {
+export const KIND_GLYPH_STROKE: Record<DayKind, number> = {
   session: 2.5,
   cardio: 2,
   rest: 1.5,
 };
 
-const KIND_GLYPH_CLASS: Record<DayKind, string> = {
+export const KIND_GLYPH_CLASS: Record<DayKind, string> = {
   session: "text-text-primary",
   cardio: "text-training-recovery",
   rest: "text-text-secondary",
@@ -91,13 +91,13 @@ const WEEKDAY_CLASS = "text-xs font-medium";
 
 const SELECTED_INK = "group-data-[state=active]/day:text-text-primary";
 
-const KIND_META_CLASS: Record<DayKind, string> = {
+export const KIND_META_CLASS: Record<DayKind, string> = {
   session: "text-text-secondary",
   cardio: cn("text-training-recovery-ink", SELECTED_INK),
   rest: "text-neutral-ink",
 };
 
-const KIND_NAME_CLASS: Record<DayKind, string> = {
+export const KIND_NAME_CLASS: Record<DayKind, string> = {
   session: "text-text-primary",
   cardio: cn("text-training-recovery-ink", SELECTED_INK),
   rest: "text-neutral-ink",
@@ -192,9 +192,14 @@ const TODAY_DATE_INK: Record<DayKind, string> = {
   rest: "text-text-primary",
 };
 
-function CheckInLabel() {
+export function CheckInLabel({ className }: { className?: string }) {
   return (
-    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-text-primary">
+    <span
+      className={cn(
+        "inline-flex items-center gap-1.5 text-xs font-medium text-text-primary",
+        className,
+      )}
+    >
       <CheckInDot />
       {CHECK_IN_DAY_LABEL}
     </span>

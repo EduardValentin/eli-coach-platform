@@ -63,7 +63,7 @@ type WeekAgendaProps = {
 export function WeekAgenda({ days, exercisesById, state = 'planned', hrefOf }: WeekAgendaProps) {
   const toCome = state === 'to-come';
   return (
-    <ol data-parity="week-agenda" aria-label="Days of the week" className="grid gap-2 sm:grid-cols-7 sm:gap-x-(--week-column-gap) sm:gap-y-0">
+    <ol data-parity-root="WeekAgenda" data-parity="week-agenda" aria-label="Days of the week" className="grid gap-2 sm:grid-cols-7 sm:gap-x-(--week-column-gap) sm:gap-y-0">
       {days.map(day => (
         <li key={day.weekday} data-print-keep className="grid sm:row-span-3 sm:grid-rows-subgrid">
           <AgendaDay

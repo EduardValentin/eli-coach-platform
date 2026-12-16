@@ -53,7 +53,7 @@ export function BlockOpener({ view, index }: { view: ProgramView; index: number 
   const block = blocksOf(view)[index];
   const headingId = useId();
   return (
-    <section aria-labelledby={headingId} data-print-page className="space-y-document-gap">
+    <section aria-labelledby={headingId} data-parity-root="BlockOpener" data-print-page className="space-y-document-gap">
       <header data-print-heading>
         <div className={cn(DOCUMENT_CHAPTER_TITLE_CLASS, 'flex items-center gap-[0.35em]')}>
           <BlockNumber block={block} index={index} size="document" />
