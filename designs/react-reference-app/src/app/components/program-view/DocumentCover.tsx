@@ -51,7 +51,7 @@ export function DocumentCover({ view }: { view: ProgramView }) {
   const changeTextsShown = showsVersionTexts(useAppState().appState.programScope);
   const showsChange = useShowsText(view, WHAT_CHANGED) && version.number > 1 && changeTextsShown;
   return (
-    <header data-print-keep className="relative space-y-document-gap pt-[7mm] print:pt-[5mm]">
+    <header data-parity-root="DocumentCover" data-print-keep className="relative space-y-document-gap pt-[7mm] print:pt-[5mm]">
       <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[3px] bg-brand" />
       <div className="space-y-document-tight">
         <CoverTitle view={view} />

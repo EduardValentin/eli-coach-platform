@@ -124,7 +124,7 @@ export function DocumentReadingGuide({ view }: { view: ProgramView }) {
   const headingId = useId();
   const rows = readingGuide({ legend: viewText(view, LEGEND).value, noWeight: viewText(view, NO_WEIGHT).value }, editing ? 'editing' : 'reading');
   return (
-    <section aria-labelledby={headingId} data-print-page data-print-keep className={cn(cardVariants({ variant: 'quiet' }), 'space-y-document-gap p-5 sm:px-[6mm] sm:py-[5mm]')}>
+    <section aria-labelledby={headingId} data-parity-root="DocumentReadingGuide" data-print-page data-print-keep className={cn(cardVariants({ variant: 'quiet' }), 'space-y-document-gap p-5 sm:px-[6mm] sm:py-[5mm]')}>
       <DocumentHeading id={headingId} level={2} className={DOCUMENT_SECTION_TITLE_CLASS}>
         How to read your sessions
       </DocumentHeading>

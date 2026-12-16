@@ -9,8 +9,10 @@ import { Link } from "react-router";
 
 import {
   type BlockType,
+  WEEKDAY_LABELS,
   type CalendarDay,
   type PlanCalendar,
+  type Weekday,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
 import { BlockNumber } from "./block-number";
@@ -38,7 +40,12 @@ const PEEK_COLLISION_PADDING_PX = 16;
 export type TimelineWeekAction =
   | { kind: "select"; label: string; onSelect: (weekOfPlan: number) => void }
   | { kind: "link"; label: string; hrefOf: (weekOfPlan: number) => string }
-  | { kind: "anchor"; hrefOf: (weekOfPlan: number) => string | null };
+  | {
+      kind: "anchor";
+      hrefOf: (weekOfPlan: number) => string | null;
+      /** Names the weekday in the check-in key. */
+      checkInWeekday?: Weekday | null;
+    };
 
 type InteractiveWeekAction = Exclude<TimelineWeekAction, { kind: "anchor" }>;
 type StaticWeekAction = Extract<TimelineWeekAction, { kind: "anchor" }>;
@@ -292,11 +299,13 @@ function StaticWeekCell({ week, action }: StaticWeekCellProps) {
   );
 }
 
-function CheckInKey() {
+function CheckInKey({ weekday }: { weekday: Weekday | null }) {
+  const cadence = "Check-in form day, every two weeks";
+
   return (
     <p className="flex items-center gap-2 text-sm text-text-secondary">
       <CheckInDot ink="marker" parity="check-in-key-dot" />
-      Check-in form day, every two weeks
+      {weekday ? `${cadence}, on ${WEEKDAY_LABELS[weekday]}s` : cadence}
     </p>
   );
 }
@@ -414,7 +423,7 @@ export function DatedPlanTimeline(props: DatedPlanTimelineProps) {
           )}
           spanOf={shape.spanOf}
         />
-        <CheckInKey />
+        <CheckInKey weekday={weekAction.checkInWeekday ?? null} />
       </div>
     );
   }
@@ -510,7 +519,7 @@ function InteractiveTimeline({
           spanOf={spanOf}
         />
       </div>
-      <CheckInKey />
+      <CheckInKey weekday={null} />
     </div>
   );
 }

@@ -22,7 +22,7 @@ export type PlacedTexts = {
   lifestyle: TextPart[];
 };
 
-function isWritten(text: string): boolean {
+export function isWritten(text: string): boolean {
   return text.trim() !== "";
 }
 

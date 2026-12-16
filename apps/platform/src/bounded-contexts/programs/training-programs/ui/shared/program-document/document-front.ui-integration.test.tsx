@@ -1,0 +1,328 @@
+// @vitest-environment jsdom
+
+import "@testing-library/jest-dom/vitest";
+
+import { cleanup, render, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import type { Block } from "~/bounded-contexts/programs/training-programs/public/program-editing";
+import { examplePublishedPage } from "~test-support/published-program-page";
+import { viewerIsIn } from "~test-support/program-reader";
+
+import { DocumentCover } from "./document-cover";
+import { DocumentGlance } from "./document-glance";
+import { DocumentReadingGuide } from "./document-reading-guide";
+import { documentReadingOf, type DocumentReading } from "./document-reading";
+
+const TIME_ZONE = "Europe/Bucharest";
+const DAY_ONE = "2026-12-07T10:00:00.000Z";
+const PUBLISHED_IN_WEEK_5 = "2027-01-04T10:00:00.000Z";
+
+type ReadingChanges = {
+  publishedAt?: string;
+  versionNumber?: number;
+  header?: Partial<DocumentReading["content"]["header"]>;
+  language?: DocumentReading["language"];
+  example?: Parameters<typeof examplePublishedPage>[0];
+};
+
+function readingWith({
+  publishedAt,
+  versionNumber = 1,
+  header,
+  language = "en",
+  example,
+}: ReadingChanges = {}): DocumentReading {
+  const { plan, reading } = examplePublishedPage(example);
+
+  return documentReadingOf(
+    {
+      plan: {
+        ...plan,
+        versionNumber,
+        ...(publishedAt ? { dayOne: DAY_ONE, publishedAt } : {}),
+      },
+      reading: {
+        ...reading,
+        language,
+        content: {
+          ...reading.content,
+          header: { ...reading.content.header, ...header },
+        },
+      },
+      clientName: "Ana Pop",
+      clientFirstName: "Ana",
+      appAddress: "https://evoa.example/eli-coach-platform",
+    },
+    TIME_ZONE,
+  );
+}
+
+function withoutCardio(): Partial<Block> {
+  return { cardioSessions: [] };
+}
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+describe("the document's cover", () => {
+  it("heads the cover with the title as the page's h1 and nothing above it, then From Coach Eli · Version 1 · published 4 December 2026", () => {
+    // arrange
+    viewerIsIn(TIME_ZONE);
+
+    // act
+    const { container } = render(<DocumentCover reading={readingWith()} />);
+
+    // assert
+    const cover = container.firstElementChild as HTMLElement;
+    expect(cover.firstElementChild).toHaveAttribute("aria-hidden", "true");
+    expect(
+      within(cover).getByRole("heading", { level: 1 }),
+    ).toBeInTheDocument();
+    expect(
+      within(cover).getByText(/^From Coach Eli/).parentElement,
+    ).toHaveTextContent(
+      "From Coach Eli · Version 1 · published 4 December 2026",
+    );
+    expect(within(cover).queryByText(/^Training program · Version/)).toBeNull();
+  });
+
+  it("dates the publication on the viewer's calendar", () => {
+    // arrange
+    viewerIsIn(TIME_ZONE);
+    const reading = readingWith({ publishedAt: "2026-12-04T22:30:00.000Z" });
+
+    // act
+    render(<DocumentCover reading={reading} />);
+
+    // assert
+    expect(screen.getByText(/^From Coach Eli/).parentElement).toHaveTextContent(
+      "published 5 December 2026",
+    );
+  });
+
+  it("titles the program Ana's training program without a stored title, and with the stored title when there is one", () => {
+    // arrange
+    const stored = readingWith({ header: { title: "Your first program" } });
+
+    // act
+    const { unmount } = render(<DocumentCover reading={readingWith()} />);
+
+    // assert
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Ana's training program" }),
+    ).toBeInTheDocument();
+
+    // act
+    unmount();
+    render(<DocumentCover reading={stored} />);
+
+    // assert
+    expect(
+      screen.getAllByRole("heading", { level: 1 }).map((h) => h.textContent),
+    ).toEqual(["Your first program"]);
+  });
+
+  it("shows the focus line and A note from Eli when stored, and neither, label included, when not", () => {
+    // arrange
+    const written = readingWith({
+      header: {
+        focus: "Build a base you can keep.",
+        personalNote: "Start easy.",
+      },
+    });
+
+    // act
+    const { unmount } = render(<DocumentCover reading={written} />);
+
+    // assert
+    expect(screen.getByText("Build a base you can keep.")).toBeInTheDocument();
+    expect(
+      screen.getByText("A note from Eli").closest("figure"),
+    ).toHaveTextContent("Start easy.");
+
+    // act
+    unmount();
+    render(<DocumentCover reading={readingWith()} />);
+
+    // assert
+    expect(screen.queryByText(/A note from/)).toBeNull();
+    expect(screen.queryByText("Build a base you can keep.")).toBeNull();
+  });
+
+  it("shows no what changed, for a version 2 either", () => {
+    // arrange
+    const reading = readingWith({
+      versionNumber: 2,
+      header: { personalNote: "Start easy." },
+    });
+
+    // act
+    render(<DocumentCover reading={reading} />);
+
+    // assert
+    expect(screen.getByText(/^From Coach Eli/).parentElement).toHaveTextContent(
+      "Version 2",
+    );
+    expect(screen.queryByText(/What changed/i)).toBeNull();
+  });
+});
+
+describe("the document's plan at a glance", () => {
+  it("draws the whole plan with every week dated by its start and the key Check-in form day, every two weeks, on Mondays", () => {
+    // arrange
+    viewerIsIn(TIME_ZONE);
+
+    // act
+    render(<DocumentGlance reading={readingWith()} />);
+
+    // assert
+    const glance = screen.getByRole("region", {
+      name: "Your program at a glance",
+    });
+    expect(glance).toHaveAttribute("id", "program-at-a-glance");
+    const foundation = within(
+      within(glance).getByRole("list", { name: "Foundation weeks" }),
+    ).getAllByRole("listitem");
+    expect(foundation).toHaveLength(4);
+    expect(foundation[0]).toHaveTextContent(/1\s*4 Dec/);
+    expect(foundation[1]).toHaveTextContent(/2\s*11 Dec/);
+    expect(
+      within(glance).getByText(
+        "Check-in form day, every two weeks, on Mondays",
+      ),
+    ).toBeInTheDocument();
+    expect(within(glance).queryByText("Now")).toBeNull();
+    expect(within(glance).queryByRole("toolbar")).toBeNull();
+  });
+
+  it("links every week from the publication week to its overview and leaves earlier weeks plain", () => {
+    // arrange
+    viewerIsIn(TIME_ZONE);
+    const reading = readingWith({ publishedAt: PUBLISHED_IN_WEEK_5 });
+
+    // act
+    render(<DocumentGlance reading={reading} />);
+
+    // assert
+    const glance = screen.getByRole("region", {
+      name: "Your program at a glance",
+    });
+    expect(
+      within(glance)
+        .getAllByRole("link")
+        .map((link) => link.getAttribute("href")),
+    ).toEqual([
+      "#week-5",
+      "#week-6",
+      "#week-7",
+      "#week-8",
+      "#week-9",
+      "#week-10",
+      "#week-11",
+    ]);
+  });
+
+  it("links no week of a version published after the plan's last day", () => {
+    // arrange
+    viewerIsIn(TIME_ZONE);
+    const reading = readingWith({ publishedAt: "2027-04-05T10:00:00.000Z" });
+
+    // act
+    render(<DocumentGlance reading={reading} />);
+
+    // assert
+    expect(screen.queryAllByRole("link")).toHaveLength(0);
+  });
+});
+
+describe("the document's guide to reading a session", () => {
+  it("explains reps, RIR with what to lift when no weight is listed, the warm-up set, and the effort levels only when the plan has a cardio day", () => {
+    // arrange
+    const reading = readingWith();
+
+    // act
+    const { unmount } = render(<DocumentReadingGuide reading={reading} />);
+
+    // assert
+    const guide = screen.getByRole("region", {
+      name: "How to read your sessions",
+    });
+    const terms = within(guide).getAllByRole("term");
+    expect(terms.slice(0, 4).map((term) => term.textContent)).toEqual([
+      "Reps 8–10",
+      expect.stringMatching(/^RIR/),
+      expect.stringMatching(/^Warm-up set/),
+      "Effort",
+    ]);
+    expect(terms[1].nextElementSibling).toHaveTextContent(
+      "stop each set when you could do about 2 more. RIR 0 means to failure, with good form. No weight listed? Pick one that lets you finish the set at the RIR shown.",
+    );
+    expect(within(guide).getByText("Easy")).toBeInTheDocument();
+    expect(guide).not.toHaveTextContent(/Working set|Your log|A, B, C/);
+
+    // act
+    unmount();
+    render(
+      <DocumentReadingGuide
+        reading={readingWith({
+          example: {
+            foundation: withoutCardio(),
+            hypertrophy: withoutCardio(),
+          },
+        })}
+      />,
+    );
+
+    // assert
+    expect(screen.queryByRole("term", { name: "Effort" })).toBeNull();
+  });
+
+  it("gives the warm-up, how to progress and the low-energy session under Every session, and the cool-down only when a session has one", () => {
+    // arrange
+    const withCoolDown = readingWith();
+    const [block] = withCoolDown.content.plan.blocks;
+    block.sessions[0].coolDown = {
+      enabled: true,
+      items: [{ id: "cd-1", exerciseId: "squat", seconds: 30 }],
+    } as Block["sessions"][number]["coolDown"];
+
+    // act
+    const { unmount } = render(
+      <DocumentReadingGuide reading={readingWith()} />,
+    );
+
+    // assert
+    expect(screen.getByText("Every session")).toBeInTheDocument();
+    expect(screen.getByText("Warm-up")).toBeInTheDocument();
+    expect(screen.getByText("How to progress")).toBeInTheDocument();
+    expect(
+      screen.getByText("Low-energy session (20–30 min)"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/^Cool-down/)).toBeNull();
+
+    // act
+    unmount();
+    render(<DocumentReadingGuide reading={withCoolDown} />);
+
+    // assert
+    expect(screen.getByText(/^Cool-down/)).toBeInTheDocument();
+  });
+
+  it("reads the same English wording for a program whose language is Romanian", () => {
+    // arrange
+    const english = render(<DocumentReadingGuide reading={readingWith()} />);
+    const englishText = english.container.textContent;
+    english.unmount();
+
+    // act
+    const romanian = render(
+      <DocumentReadingGuide reading={readingWith({ language: "ro" })} />,
+    );
+
+    // assert
+    expect(romanian.container.textContent).toBe(englishText);
+  });
+});

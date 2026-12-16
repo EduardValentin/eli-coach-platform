@@ -313,7 +313,7 @@ describe("the dated plan timeline that links each week", () => {
 });
 
 describe("the dated plan timeline that anchors to the weeks that have pages", () => {
-  const anchorWeeks: TimelineWeekAction = {
+  const anchorWeeks: Extract<TimelineWeekAction, { kind: "anchor" }> = {
     kind: "anchor",
     hrefOf: (week) => (week >= 5 ? `#week-${week}` : null),
   };
@@ -354,6 +354,19 @@ describe("the dated plan timeline that anchors to the weeks that have pages", ()
     ).not.toBeNull();
     expect(
       screen.getByText("Check-in form day, every two weeks"),
+    ).toBeInTheDocument();
+  });
+
+  it("names the check-in weekday in the key when the action gives it", () => {
+    // arrange, act
+    renderTimeline({
+      today: IN_WEEK_2,
+      weekAction: { ...anchorWeeks, checkInWeekday: "mon" },
+    });
+
+    // assert
+    expect(
+      screen.getByText("Check-in form day, every two weeks, on Mondays"),
     ).toBeInTheDocument();
   });
 });

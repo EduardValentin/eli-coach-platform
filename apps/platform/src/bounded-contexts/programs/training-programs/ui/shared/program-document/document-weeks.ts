@@ -48,6 +48,8 @@ export function weeksOfBlock(
   );
 }
 
+export const GLANCE_ANCHOR = "program-at-a-glance";
+
 export function weekAnchor(weekOfPlan: number): string {
   return `week-${weekOfPlan}`;
 }

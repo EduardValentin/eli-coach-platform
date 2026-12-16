@@ -9,7 +9,7 @@ export type DocumentReading = ProgramReading & {
   clientFirstName: string;
 };
 
-/** A document is read as of its publication, so "today" is the day it was published. */
+/** A document is read as of its publication: the reading's "today" is the publication day. */
 export function documentReadingOf(
   { plan, reading, clientName, clientFirstName }: ProgramDocumentContent,
   timeZone: string,

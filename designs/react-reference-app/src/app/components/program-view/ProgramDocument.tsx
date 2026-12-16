@@ -106,7 +106,7 @@ function BlockChapter({ view, chapter }: { view: ProgramView; chapter: Chapter }
 function AtAGlance({ view, weekAction }: { view: ProgramView; weekAction: Extract<TimelineWeekAction, { kind: 'anchor' | 'none' }> }) {
   const headingId = `${GLANCE_ANCHOR}-heading`;
   return (
-    <section id={GLANCE_ANCHOR} aria-labelledby={headingId} data-print-keep className="space-y-document-gap">
+    <section id={GLANCE_ANCHOR} aria-labelledby={headingId} data-parity-root="DocumentGlance" data-print-keep className="space-y-document-gap">
       <DocumentHeading id={headingId} level={2} className={DOCUMENT_SECTION_TITLE_CLASS}>
         Your program at a glance
       </DocumentHeading>
