@@ -278,7 +278,7 @@ These are not application runtime secrets.
 
 They do not replace the TEST or PROD `.env` files created by `terraform-infra`.
 
-- `TAILSCALE_OAUTH_CLIENT_ID` and `TAILSCALE_OAUTH_SECRET` as secrets
+- `TAILSCALE_OAUTH_CLIENT_ID` and `TAILSCALE_OAUTH_SECRET` as secrets of the `test` environment, which only `main` may use; never as repository secrets, which every branch can read
 - `TEST_SSH_KNOWN_HOSTS` and `TEST_EDGE_HOSTNAME` as repository variables, managed by the `terraform-infra` control plane
 - `TEST_NODE_HOSTNAME` as a repository variable, set by hand
 
