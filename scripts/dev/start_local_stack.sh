@@ -3,8 +3,6 @@ set -euo pipefail
 
 ROOT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 LOCAL_POSTGRES_PORT="${LOCAL_POSTGRES_PORT:-55437}"
-DESIGN_REFERENCE_PORT="${DESIGN_REFERENCE_PORT:-4173}"
-INCLUDE_DESIGN_REFERENCE="${INCLUDE_DESIGN_REFERENCE:-1}"
 
 env_value() {
   awk -v key="$1" '
@@ -78,10 +76,6 @@ if [[ "$PAYMENTS_PROVIDER" == "stripe" ]]; then
   start_service stripe stripe listen --api-key "$STRIPE_SECRET_KEY" --forward-to "localhost:3000/api/stripe/webhooks"
 fi
 
-if [[ "$INCLUDE_DESIGN_REFERENCE" == "1" ]]; then
-  start_service design npm --prefix "$ROOT_DIR/designs/react-reference-app" run dev -- --host 0.0.0.0 --port "$DESIGN_REFERENCE_PORT"
-fi
-
 cat <<EOF
 Local stack is starting.
 
@@ -95,10 +89,6 @@ if [[ "$PAYMENTS_PROVIDER" == "stripe" ]]; then
   echo "- stripe webhooks: relayed to /api/stripe/webhooks"
 else
   echo "- stripe webhooks: relay skipped (PAYMENTS_PROVIDER=${PAYMENTS_PROVIDER:-memory})"
-fi
-
-if [[ "$INCLUDE_DESIGN_REFERENCE" == "1" ]]; then
-  echo "- design reference: http://localhost:${DESIGN_REFERENCE_PORT}"
 fi
 
 echo
