@@ -26,7 +26,6 @@ export function ValueTile({ label, value, tone, ...data }: ValueTileProps) {
         "rounded-compact px-1.5 py-2 text-center",
         TONE_FILLS[tone],
       )}
-      data-parity-root="ValueTile"
     >
       <dt className="text-label text-text-primary uppercase">{label}</dt>
       <dd className={cn(VALUE_CLASS, "leading-tight tabular-nums")}>{value}</dd>

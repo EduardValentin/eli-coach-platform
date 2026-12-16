@@ -24,7 +24,7 @@ const SEARCH_FIELD_ID = "clients-search";
 
 export function ClientsUnavailable() {
   return (
-    <div className="w-full" data-parity-root="ClientsUnavailable">
+    <div className="w-full">
       <DeadEndPanel
         description="Your clients could not be loaded. Try again in a moment."
         icon={<UserX aria-hidden="true" size={36} />}
@@ -57,7 +57,7 @@ export function ClientsSection({ clients, avatarSrcs }: ClientsSectionProps) {
   const emptyCopy = emptyRosterCopy({ rosterSize: clients.length, selection });
 
   return (
-    <div className="w-full" data-parity-root="ClientsSection">
+    <div className="w-full">
       <PortalPageHeader
         subtitle="Manage your active roster and past client records."
         title="Clients"
@@ -76,7 +76,6 @@ export function ClientsSection({ clients, avatarSrcs }: ClientsSectionProps) {
           <SearchField
             aria-label="Search by name or email"
             className="w-full sm:w-72"
-            data-parity="clients-search"
             id={SEARCH_FIELD_ID}
             onChange={(event) => changeQuery(event.target.value)}
             placeholder="Search by name or email"
@@ -85,10 +84,7 @@ export function ClientsSection({ clients, avatarSrcs }: ClientsSectionProps) {
         </div>
       </div>
 
-      <div
-        className={cardVariants({ variant: "table-panel" })}
-        data-parity="roster-table"
-      >
+      <div className={cardVariants({ variant: "table-panel" })}>
         <ClientsTable
           clients={shown}
           emptyState={

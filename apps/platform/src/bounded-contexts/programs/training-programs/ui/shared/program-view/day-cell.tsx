@@ -101,7 +101,6 @@ function DayGlyph({ day }: { day: WeekDay }) {
     <Glyph
       aria-hidden="true"
       className={cn("size-4 shrink-0", KIND_GLYPH_CLASS[kind])}
-      data-parity={`day-glyph-${day.weekday}`}
       strokeWidth={KIND_GLYPH_STROKE[kind]}
     />
   );
@@ -127,7 +126,6 @@ export function DayFace({ day, onOpen }: DayFaceProps) {
           "line-clamp-2 text-sm font-medium text-balance break-words",
           KIND_NAME_CLASS[kind],
         )}
-        data-parity={`day-name-${day.weekday}`}
       >
         {dayPlanName(day.plan)}
       </span>
@@ -138,7 +136,6 @@ export function DayFace({ day, onOpen }: DayFaceProps) {
             <span
               aria-hidden="true"
               className={cn("text-sm tabular-nums", KIND_META_CLASS[kind])}
-              data-parity={`day-length-${day.weekday}`}
             >
               {length.shown}
             </span>
@@ -148,19 +145,13 @@ export function DayFace({ day, onOpen }: DayFaceProps) {
       </span>
     </>
   );
-  const parity = `day-face-${day.weekday}`;
   if (!onOpen) {
-    return (
-      <div className={DAY_FACE_CLASS} data-parity={parity}>
-        {face}
-      </div>
-    );
+    return <div className={DAY_FACE_CLASS}>{face}</div>;
   }
 
   return (
     <button
       className={cn(DAY_FACE_CLASS, CARD_WIDE_BUTTON_CLASS)}
-      data-parity={parity}
       onClick={onOpen}
       type="button"
     >

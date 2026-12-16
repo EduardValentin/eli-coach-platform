@@ -10,7 +10,7 @@ export function MeasurementsNudge({ dueLine }: MeasurementsNudgeProps) {
   if (!dueLine) return null;
 
   return (
-    <p className="mb-8" data-parity-root="MeasurementsNudge">
+    <p className="mb-8">
       <WidgetLink to={CLIENT_PROFILE_PATH} trailing="arrow">
         {MEASUREMENTS_COPY.nudge[dueLine]}
       </WidgetLink>

@@ -12,7 +12,7 @@ afterEach(() => {
 });
 
 function markOf(container: HTMLElement): HTMLElement {
-  return container.querySelector('[data-parity="brand-mark"]') as HTMLElement;
+  return container.querySelector('[data-testid="brand-mark"]') as HTMLElement;
 }
 
 describe("brand mark", () => {

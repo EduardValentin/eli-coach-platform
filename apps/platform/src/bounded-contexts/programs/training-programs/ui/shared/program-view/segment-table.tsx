@@ -146,7 +146,7 @@ function InnerStep({ row, edge }: { row: InnerRow; edge: GroupEdge }) {
   const parts = innerPartsOf(row);
 
   return (
-    <tr data-parity="segment-row">
+    <tr>
       <th
         className={cn(
           TABLE_CELL_CLASS,
@@ -177,7 +177,7 @@ function RoundsRow({
   row: Extract<SegmentRow, { kind: "rounds" }>;
 }) {
   return (
-    <tr data-parity="segment-row">
+    <tr>
       <th
         className={cn(
           TABLE_CELL_CLASS,
@@ -208,7 +208,7 @@ type SteadyRowProps = {
 
 function SteadyRow({ row: { time, intensity }, columns }: SteadyRowProps) {
   return (
-    <tr data-parity="segment-row">
+    <tr>
       <th
         className={cn(
           TABLE_CELL_CLASS,

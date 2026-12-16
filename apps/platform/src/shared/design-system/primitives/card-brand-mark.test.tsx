@@ -63,13 +63,10 @@ describe("CardBrandMark", () => {
   it("takes the caller's data attributes on the tile", () => {
     // arrange, act
     const { container } = render(
-      <CardBrandMark brand="visa" data-parity="payment-card-mark" />,
+      <CardBrandMark brand="visa" data-row="payment" />,
     );
 
     // assert
-    expect(container.firstElementChild).toHaveAttribute(
-      "data-parity",
-      "payment-card-mark",
-    );
+    expect(container.firstElementChild).toHaveAttribute("data-row", "payment");
   });
 });

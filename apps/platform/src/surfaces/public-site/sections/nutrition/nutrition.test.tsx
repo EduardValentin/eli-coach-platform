@@ -22,7 +22,7 @@ const LEAD_INS = [
 
 function renderedPhone(container: HTMLElement) {
   return container.querySelector(
-    '[data-parity="nutrition-phone"]',
+    '[data-testid="nutrition-phone"]',
   ) as HTMLElement;
 }
 
@@ -90,9 +90,6 @@ describe("PublicNutrition", () => {
 
     // assert
     expect(renderedPhone(container)).toHaveAttribute("aria-hidden", "true");
-    expect(
-      container.querySelector('[data-parity="nutrition-plate"]'),
-    ).toBeNull();
     expect(screen.queryByRole("img")).toBeNull();
     expect(screen.getAllByRole("heading")).toHaveLength(2);
   });
@@ -111,7 +108,7 @@ describe("PublicNutrition", () => {
     expect(
       Array.from(
         renderedPhone(container).querySelectorAll(
-          '[data-parity^="nutrition-phone-swap-"]',
+          '[data-testid^="nutrition-phone-swap-"]',
         ),
       ).map((mark) => [mark.tagName, mark.textContent]),
     ).toEqual([
@@ -132,23 +129,23 @@ describe("PublicNutrition", () => {
     expect(phone).toHaveTextContent("Thursday, April 17");
     expect(
       Array.from(
-        phone.querySelectorAll('[data-parity^="nutrition-phone-day-"]'),
+        phone.querySelectorAll('[data-testid^="nutrition-phone-day-"]'),
       ).map((cell) => cell.textContent),
     ).toEqual(["M14", "T15", "W16", "T17", "F18", "S19", "S20"]);
     expect(
-      phone.querySelector('[data-parity="nutrition-phone-target"]'),
+      phone.querySelector('[data-testid="nutrition-phone-target"]'),
     ).toHaveTextContent("Daily target1,700kcal/day");
     expect(
       ["protein", "carbs", "fat"].map(
         (id) =>
-          phone.querySelector(`[data-parity="nutrition-phone-macro-${id}"]`)
+          phone.querySelector(`[data-testid="nutrition-phone-macro-${id}"]`)
             ?.textContent,
       ),
     ).toEqual(["Protein149 g", "Carbs170 g", "Fat47 g"]);
     expect(
       ["breakfast", "lunch", "dinner"].map(
         (id) =>
-          phone.querySelector(`[data-parity="nutrition-phone-meal-${id}"]`)
+          phone.querySelector(`[data-testid="nutrition-phone-meal-${id}"]`)
             ?.textContent,
       ),
     ).toEqual([
@@ -177,7 +174,7 @@ describe("PublicNutrition", () => {
     expect(reveal.style.opacity).toBe("1");
     expect(reveal.style.transform).not.toMatch(/translate/);
     expect(
-      container.querySelectorAll('[data-parity^="nutrition-phone-meal-"]'),
+      container.querySelectorAll('[data-testid^="nutrition-phone-meal-"]'),
     ).toHaveLength(3);
   });
 });

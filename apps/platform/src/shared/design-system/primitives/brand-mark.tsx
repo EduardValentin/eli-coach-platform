@@ -15,7 +15,7 @@ export function BrandMark({ appearance = "solid" }: BrandMarkProps) {
           "border-current": appearance === "transparent",
         },
       )}
-      data-parity="brand-mark"
+      data-testid="brand-mark"
     >
       <span
         className={cn("block size-3 -rotate-45 transition-colors", {

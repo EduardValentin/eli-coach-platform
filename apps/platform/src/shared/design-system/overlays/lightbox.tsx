@@ -63,7 +63,6 @@ function LightboxStepButton({
     <Button
       aria-label={label}
       className={cn("absolute top-1/2 -translate-y-1/2", side)}
-      data-parity={`lightbox-${step}`}
       onClick={onStep}
       size="icon-md"
       type="button"
@@ -89,7 +88,6 @@ function LightboxStage({ labels, photo, onNext, onPrevious }: StageProps) {
         className="flex-1 p-4 sm:px-20"
         onSwipeLeft={() => onNext?.()}
         onSwipeRight={() => onPrevious?.()}
-        parity={{ stage: "lightbox-stage", image: "lightbox-image" }}
         src={photo.src}
       />
 
@@ -140,18 +138,15 @@ function LightboxContent({
   return (
     <DialogFrame
       className="bg-surface-inverted text-text-inverted"
-      data-parity-root="PhotoLightbox"
       data-surface="inverted"
       onKeyDown={stepWithArrowKeys}
       placement="screen"
     >
       <div className="flex items-center justify-between gap-4 px-4 py-3 sm:px-6">
         <div className="grid min-w-0 gap-1">
-          <DialogFrameTitle data-parity="lightbox-title">
+          <DialogFrameTitle>
             {photo.label} ·{" "}
-            <span data-parity="lightbox-counter">
-              {labels.position(index + 1, photos.length)}
-            </span>
+            <span>{labels.position(index + 1, photos.length)}</span>
           </DialogFrameTitle>
           <DialogFrameDescription className="text-text-inverted-secondary">
             {description}
@@ -160,7 +155,6 @@ function LightboxContent({
         <DialogFrameClose asChild>
           <Button
             aria-label={labels.close}
-            data-parity="lightbox-close"
             size="icon-md"
             type="button"
             variant="outline"

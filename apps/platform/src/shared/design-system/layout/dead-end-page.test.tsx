@@ -44,7 +44,6 @@ describe("DeadEndPage", () => {
     // act
     render(
       <DeadEndPage
-        data-parity-root="PortalEnded"
         description="It was good to train together."
         icon={<svg aria-hidden="true" />}
         landmarkLabel="Your coaching has ended"
@@ -54,7 +53,6 @@ describe("DeadEndPage", () => {
 
     // assert
     const main = screen.getByRole("main", { name: "Your coaching has ended" });
-    expect(main).toHaveAttribute("data-parity-root", "PortalEnded");
     expect(main.querySelectorAll("p")).toHaveLength(1);
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
@@ -78,7 +76,6 @@ describe("DeadEndPage", () => {
 
     // assert
     const line = screen.getByText(detail);
-    expect(line).toHaveAttribute("data-parity", "dead-end-detail");
     expect(line).toHaveClass(
       "mt-3",
       "max-w-md",
@@ -93,7 +90,7 @@ describe("DeadEndPage", () => {
 });
 
 describe("DeadEndPage icon tone and heading focus", () => {
-  it("keeps the neutral subtle disc and its hook by default", () => {
+  it("keeps the neutral subtle disc by default", () => {
     // arrange
     // act
     render(
@@ -106,7 +103,7 @@ describe("DeadEndPage icon tone and heading focus", () => {
     );
 
     // assert
-    const disc = document.querySelector('[data-parity="dead-end-icon"]');
+    const disc = screen.getByTestId("dead-end-icon");
     expect(disc).toHaveClass("bg-surface-subtle", "text-text-muted");
     expect(disc).not.toHaveClass("bg-brand-secondary-surface");
   });
@@ -125,32 +122,12 @@ describe("DeadEndPage icon tone and heading focus", () => {
     );
 
     // assert
-    const disc = document.querySelector('[data-parity="dead-end-icon"]');
+    const disc = screen.getByTestId("dead-end-icon");
     expect(disc).toHaveClass(
       "bg-brand-secondary-surface",
       "text-brand-secondary",
     );
     expect(disc).not.toHaveClass("bg-surface-subtle");
-  });
-
-  it("names the disc's parity hook when the page needs its own", () => {
-    // arrange
-    // act
-    render(
-      <DeadEndPage
-        description="Press the button."
-        icon={<svg aria-hidden="true" />}
-        iconParity="confirm-icon"
-        landmarkLabel="Waitlist confirmation"
-        title="Confirm your email"
-      />,
-    );
-
-    // assert
-    expect(
-      document.querySelector('[data-parity="confirm-icon"]'),
-    ).not.toBeNull();
-    expect(document.querySelector('[data-parity="dead-end-icon"]')).toBeNull();
   });
 
   it("lets the page move focus to its heading only when it passes a ref", () => {
@@ -301,12 +278,12 @@ describe("DeadEndPanel", () => {
     ).toBeInTheDocument();
   });
 
-  it("carries a data attribute such as a parity hook on the panel", () => {
+  it("carries a data attribute on the panel", () => {
     // arrange
     // act
     render(
       <DeadEndPanel
-        data-parity="unavailable-panel"
+        data-row="unavailable"
         description="Try again in a moment."
         icon={<svg aria-hidden="true" />}
         title="Unavailable"
@@ -315,8 +292,8 @@ describe("DeadEndPanel", () => {
 
     // assert
     expect(screen.getByRole("alert")).toHaveAttribute(
-      "data-parity",
-      "unavailable-panel",
+      "data-row",
+      "unavailable",
     );
   });
 

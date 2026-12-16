@@ -190,7 +190,6 @@ function LibraryExerciseCard({ exercise, onAdd }: LibraryExerciseCardProps) {
           "border-border-default": !isDragging,
         },
       )}
-      data-parity="library-exercise-card"
       ref={drag as unknown as Ref<HTMLDivElement>}
     >
       <ExerciseNameButton
@@ -202,10 +201,7 @@ function LibraryExerciseCard({ exercise, onAdd }: LibraryExerciseCardProps) {
         size="compact"
         weight="medium"
       />
-      <span
-        className="flex items-center gap-6"
-        data-parity="library-exercise-card-actions"
-      >
+      <span className="flex items-center gap-6">
         <IconActionButton
           hint="Add exercise"
           icon={Plus}
@@ -219,10 +215,7 @@ function LibraryExerciseCard({ exercise, onAdd }: LibraryExerciseCardProps) {
         />
       </span>
       {facts && (
-        <p
-          className="col-span-2 text-sm break-words text-text-secondary"
-          data-parity="library-exercise-card-facts"
-        >
+        <p className="col-span-2 text-sm break-words text-text-secondary">
           {facts}
         </p>
       )}
@@ -407,7 +400,6 @@ function LibraryFrame({
   if (presentation === "pane") {
     return (
       <aside
-        data-parity-root="LibraryPanel"
         aria-labelledby={headingId}
         className="flex w-80 max-w-[40%] shrink-0 flex-col border-l border-border-default bg-surface-base"
       >
@@ -419,7 +411,6 @@ function LibraryFrame({
   return (
     <Sheet onOpenChange={(open) => !open && onClose()} open>
       <SheetContent
-        data-parity-root="LibraryPanel"
         aria-describedby={undefined}
         className="bg-surface-base p-0 sm:max-w-sm"
         onCloseAutoFocus={onDrawerCloseAutoFocus}
@@ -572,10 +563,7 @@ export function LibraryPanel({
             />
           </div>
         </div>
-        <div
-          className="min-h-0 flex-1 overflow-y-auto bg-surface-page p-3"
-          data-parity="library-results"
-        >
+        <div className="min-h-0 flex-1 overflow-y-auto bg-surface-page p-3">
           {shown.length === 0 ? (
             <NoMatches
               filters={selection.activeFilters()}

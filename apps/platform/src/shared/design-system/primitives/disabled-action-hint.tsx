@@ -12,12 +12,7 @@ export function DisabledActionHint({
   reason,
 }: DisabledActionHintProps) {
   return (
-    <HintPopover
-      align="center"
-      contentParity="disabled-action-hint"
-      hint={reason}
-      side="top"
-    >
+    <HintPopover align="center" hint={reason} side="top">
       {cloneElement(children, { "aria-disabled": true, onClick: undefined })}
     </HintPopover>
   );

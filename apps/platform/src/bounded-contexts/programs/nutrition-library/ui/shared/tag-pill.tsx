@@ -31,7 +31,7 @@ export function TagPill({ tag }: { tag: NutritionTagView }) {
   const { tone, icon: Icon } = TAG_FAMILY_APPEARANCE[tag.family];
 
   return (
-    <Badge data-parity-root="TagPill" tone={tone}>
+    <Badge tone={tone}>
       <Icon aria-hidden="true" />
       {tag.label}
     </Badge>

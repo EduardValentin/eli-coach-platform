@@ -94,7 +94,7 @@ function ViewPhotosCell({
   row: MeasurementRow;
 }) {
   return (
-    <TableCell className="text-right" data-parity="row-actions">
+    <TableCell className="text-right">
       {hasPhotos(row) && (
         <Button
           aria-label={MEASUREMENTS_COPY.photoView.openFrom(recordedOn)}
@@ -133,19 +133,13 @@ export function MeasurementsTable(props: MeasurementsTableProps) {
     <PortalWidget
       action={history.length > 0 ? action : undefined}
       className={className}
-      data-parity-root="MeasurementsTable"
       headingId={headingId}
       icon={Ruler}
       title={MEASUREMENTS_COPY.title}
     >
       {history.length === 0 ? (
         <>
-          <p
-            className="text-sm text-text-secondary"
-            data-parity="measurements-empty"
-          >
-            {emptyMessage}
-          </p>
+          <p className="text-sm text-text-secondary">{emptyMessage}</p>
           {emptyAction && <div className="mt-4">{emptyAction}</div>}
         </>
       ) : (
@@ -165,15 +159,12 @@ export function MeasurementsTable(props: MeasurementsTableProps) {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {history.map((row, index) => {
+              {history.map((row) => {
                 const recordedOn = formatDayMonth(row.recordedAt, timeZone);
 
                 return (
                   <TableRow key={row.id}>
-                    <TableCell
-                      className={VALUE_CELL_CLASS}
-                      data-parity={`recorded-on-${index + 1}`}
-                    >
+                    <TableCell className={VALUE_CELL_CLASS}>
                       {recordedOn}
                     </TableCell>
                     <TableCell className={VALUE_CELL_CLASS}>

@@ -25,8 +25,6 @@ export function WeekCard({ week, nav, rail, texts }: WeekCardProps) {
           cardVariants({ variant: "panel" }),
           "overflow-hidden @3xl:overflow-visible",
         )}
-        data-parity="week-card"
-        data-parity-root="WeekCard"
       >
         <div
           className={cn(DAY_GUTTER_CLASS, "pt-4 pb-5 @3xl:pt-5", {

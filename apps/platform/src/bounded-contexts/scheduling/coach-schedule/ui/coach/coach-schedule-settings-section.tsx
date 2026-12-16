@@ -141,7 +141,7 @@ export function CoachScheduleSettingsSection(
   };
 
   return (
-    <div data-parity-root="AssessmentCallSettingsSection">
+    <div>
       <SettingsSection
         description="Visitors book calls and clients pick check-in times inside the days and hours you set here."
         footer={

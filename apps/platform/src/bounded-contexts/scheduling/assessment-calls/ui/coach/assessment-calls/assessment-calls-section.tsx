@@ -170,7 +170,6 @@ export function AssessmentCallsSection({
   return (
     <div
       className={cn(cardVariants({ variant: "portal-panel" }), "p-5 sm:p-8")}
-      data-parity-root="AssessmentCallsSection"
     >
       <Tabs
         className="w-full"
@@ -281,7 +280,7 @@ function CallList(props: CallRowProps & { calls: readonly ClassifiedCall[] }) {
   return (
     <ul aria-label="Assessment calls" className="space-y-4">
       {calls.map((call) => (
-        <li data-parity-root="AppointmentCard" key={call.id}>
+        <li key={call.id}>
           <CallCard call={call} {...row} />
         </li>
       ))}

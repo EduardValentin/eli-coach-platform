@@ -257,7 +257,6 @@ function WorkoutDayCard({
               "mt-0.5 size-9": isOpen,
               "mt-1 size-5": !isOpen,
             })}
-            data-parity={`workout-day-icon-${day.id}`}
             layout
             transition={layoutTransition}
           >
@@ -291,7 +290,6 @@ function WorkoutDayCard({
           <motion.p
             animate={{ opacity: 1 }}
             className="mx-5 mt-1 mb-5 border-t border-[color:color-mix(in_srgb,var(--day-kind)_30%,var(--color-surface-base))] pt-3.5 font-heading text-public-workout-note font-normal lining-nums"
-            data-parity="workout-day-note"
             initial={timing.noteInitial}
             transition={timing.noteTransition}
           >
@@ -406,7 +404,6 @@ export function PublicWorkouts() {
     <section
       aria-label="Workouts that support your body"
       className="bg-surface-base pt-24 pb-20"
-      data-parity-root="WorkoutSchedule"
     >
       <div
         className="mx-auto w-full max-w-stage px-6 lg:px-24"

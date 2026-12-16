@@ -90,13 +90,12 @@ function PhotoSlot({
   view: ProgressPhotoView;
 }) {
   return (
-    <li data-parity={`photo-${view}`}>
+    <li>
       <figure className="grid gap-2">
         {photo ? (
           <button
             aria-label={LIGHTBOX_COPY.open(view)}
             className="block w-full cursor-zoom-in rounded-card transition-opacity hover:opacity-90"
-            data-parity={`open-${view}`}
             onClick={onOpen}
             type="button"
           >
@@ -123,7 +122,6 @@ function PhotoSlot({
           {photo && onRemove && (
             <Button
               aria-label={PHOTOS_COPY.removeView(view)}
-              data-parity={`remove-${view}`}
               onClick={onRemove}
               size="sm"
               type="button"
@@ -172,22 +170,13 @@ export function PhotoViewDialog({
     >
       {entry && (
         <DialogContent
-          data-parity-root="PhotoViewDialog"
           description={privacyLine(viewer)}
-          descriptionParity="photo-view-description"
           footer={
-            <Button
-              data-parity="photo-view-close"
-              onClick={onClose}
-              size="sm"
-              type="button"
-              variant="outline"
-            >
+            <Button onClick={onClose} size="sm" type="button" variant="outline">
               {PHOTO_VIEW_COPY.close}
             </Button>
           }
           footerAlignment="end"
-          footerParity="photo-view-footer"
           size="wide"
           title={PHOTO_VIEW_COPY.title(
             formatDayMonth(entry.recordedAt, timeZone),

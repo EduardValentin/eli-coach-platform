@@ -146,10 +146,7 @@ export function EmailLink({
   );
 }
 
-export function EmailDivider({
-  parity,
-  style,
-}: StyleProps & { parity?: string }) {
+export function EmailDivider({ style }: StyleProps) {
   const mergedStyle: CSSProperties = {
     border: "none",
     borderTop: "1px solid #eaeaea",
@@ -157,5 +154,5 @@ export function EmailDivider({
     ...style,
   };
 
-  return <hr data-parity={parity} style={mergedStyle} />;
+  return <hr style={mergedStyle} />;
 }

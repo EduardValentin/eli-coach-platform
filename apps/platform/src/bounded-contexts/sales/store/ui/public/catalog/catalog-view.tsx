@@ -121,10 +121,7 @@ function CatalogShell(props: {
   headerAction?: ReactNode;
 }) {
   return (
-    <div
-      className="min-h-screen w-full bg-surface-page pb-24"
-      data-parity-root="Store"
-    >
+    <div className="min-h-screen w-full bg-surface-page pb-24">
       <div className="mx-auto max-w-7xl px-6 pt-32">
         <header className="mb-12 flex flex-col items-start justify-between gap-6 md:flex-row md:items-end">
           <div className="max-w-2xl">
@@ -446,7 +443,6 @@ function CoverPriceTag(props: { children: ReactNode; className: string }) {
         "rounded-full bg-surface-base/90 px-3 py-1.5 text-sm font-bold text-text-primary backdrop-blur-sm",
         props.className,
       )}
-      data-parity="product-price"
     >
       {props.children}
     </span>

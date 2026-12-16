@@ -19,7 +19,6 @@ afterEach(() => {
 function renderHint() {
   render(
     <IconHint
-      contentParityRoot="RatioHint"
       icon={<Info aria-hidden="true" size={16} />}
       label="What the ratio means"
     >
@@ -126,19 +125,6 @@ describe("IconHint", () => {
 
     // assert
     expect(screen.queryByText(HINT)).not.toBeInTheDocument();
-  });
-
-  it("marks its content as the hint root", async () => {
-    // arrange
-    const { trigger, user } = renderHint();
-
-    // act
-    await user.hover(trigger);
-
-    // assert
-    expect(
-      (await screen.findByText(HINT)).closest('[data-parity-root="RatioHint"]'),
-    ).not.toBeNull();
   });
 });
 

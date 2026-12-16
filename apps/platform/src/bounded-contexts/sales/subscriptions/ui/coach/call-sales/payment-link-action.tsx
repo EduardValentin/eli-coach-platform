@@ -72,14 +72,10 @@ export function PaymentLinkAction({ call, state }: PaymentLinkActionProps) {
   const copy = sendingCopy(state, call);
 
   return (
-    <div
-      className="flex w-full flex-wrap items-center gap-2 md:w-auto"
-      data-parity-root="CallJourneyActions"
-    >
+    <div className="flex w-full flex-wrap items-center gap-2 md:w-auto">
       <RowActionButton
         busy={isSending}
         className="w-full md:w-auto"
-        data-parity="payment-link-action"
         icon={Send}
         onClick={askToConfirm}
       >

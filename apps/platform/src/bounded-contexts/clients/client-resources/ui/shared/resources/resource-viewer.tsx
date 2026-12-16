@@ -95,10 +95,7 @@ function PageStage({ resource, pageNumber, step, onTurn }: PageStageProps) {
   const controls = usePageControlsKeepingFocus(pageNumber, pageCount);
 
   return (
-    <div
-      className={cn(STAGE_CLASS, "h-[min(58dvh,34rem)]")}
-      data-parity="viewer-stage"
-    >
+    <div className={cn(STAGE_CLASS, "h-[min(58dvh,34rem)]")}>
       <motion.div
         animate={{ opacity: 1, x: 0 }}
         className="flex min-h-0 flex-1"
@@ -112,7 +109,6 @@ function PageStage({ resource, pageNumber, step, onTurn }: PageStageProps) {
           imageClassName="rounded-tile border border-border-subtle bg-surface-base shadow-card"
           onSwipeLeft={() => onTurn(1)}
           onSwipeRight={() => onTurn(-1)}
-          parity={{ stage: "viewer-page-stage", image: "viewer-page" }}
           src={resourcePageUrl(resource.id, pageNumber)}
         />
       </motion.div>
@@ -132,7 +128,6 @@ function PageStage({ resource, pageNumber, step, onTurn }: PageStageProps) {
           <span
             aria-hidden="true"
             className="min-w-14 text-center text-sm font-medium text-text-primary tabular-nums"
-            data-parity="viewer-counter"
           >
             {pageNumber} / {pageCount}
           </span>
@@ -154,7 +149,7 @@ function PageStage({ resource, pageNumber, step, onTurn }: PageStageProps) {
 
 function CoverStage({ resource }: { resource: ClientResourceView }) {
   return (
-    <div className={cn(STAGE_CLASS, "h-56")} data-parity="viewer-stage">
+    <div className={cn(STAGE_CLASS, "h-56")}>
       <ResourceFileCover
         fileName={resource.file.downloadName}
         kind={resource.file.kind}
@@ -177,21 +172,14 @@ function ResourceDetailsPanel({
   const { file } = resource;
 
   return (
-    <div
-      className="flex flex-col gap-5 px-4 py-5 sm:px-6 lg:col-start-2 lg:row-start-2 lg:min-h-0 lg:overflow-y-auto lg:border-l lg:border-border-subtle"
-      data-parity="viewer-details"
-    >
+    <div className="flex flex-col gap-5 px-4 py-5 sm:px-6 lg:col-start-2 lg:row-start-2 lg:min-h-0 lg:overflow-y-auto lg:border-l lg:border-border-subtle">
       {resource.description && (
         <p className="text-sm leading-relaxed whitespace-pre-line text-text-primary">
           {resource.description}
         </p>
       )}
       {resource.tags.length > 0 && (
-        <ul
-          aria-label="Tags"
-          className="flex flex-wrap gap-1.5"
-          data-parity="viewer-tags"
-        >
+        <ul aria-label="Tags" className="flex flex-wrap gap-1.5">
           {resource.tags.map((tag) => (
             <li key={tag}>
               <Badge tone="brand-secondary">{tag}</Badge>
@@ -260,7 +248,6 @@ function ViewerContent({
 
   return (
     <ViewerDialogContent
-      data-parity-root="ResourceViewer"
       onKeyDown={turnWithArrowKeys}
       returnFocusTo={returnFocusTo}
     >
@@ -303,7 +290,6 @@ function ViewerContent({
               size: isDesktop ? "sm" : "md",
               variant: "primary",
             })}
-            data-parity="viewer-download"
             download={resource.file.downloadName}
             href={resourceDownloadUrl(resource.id)}
           >

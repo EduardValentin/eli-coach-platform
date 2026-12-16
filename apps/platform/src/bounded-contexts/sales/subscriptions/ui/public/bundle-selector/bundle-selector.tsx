@@ -40,7 +40,7 @@ export function BundleSelector(props: BundleSelectorProps) {
     props.mode === "public" && props.pricing === "waitlist";
 
   return (
-    <div className="mx-auto w-full max-w-4xl" data-parity-root="BundleSelector">
+    <div className="mx-auto w-full max-w-4xl">
       <h2 className="ui-sr-only" id={headingId}>
         Coaching bundle options
       </h2>
@@ -116,7 +116,6 @@ function CheckoutAction(props: { checkout: CheckoutBundleSelectorProps }) {
           size: "xl",
           variant: "ink",
         })}
-        data-parity="continue"
         disabled={!selectedBundleId || busy}
         type="submit"
       >

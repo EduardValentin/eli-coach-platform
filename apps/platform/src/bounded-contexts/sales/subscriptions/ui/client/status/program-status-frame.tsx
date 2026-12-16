@@ -18,24 +18,15 @@ export function ProgramStatusFrame({
   afterWidget,
 }: ProgramStatusFrameProps) {
   return (
-    <div
-      className="mb-8"
-      data-parity="program-status"
-      data-parity-root="ProgramStatusCard"
-    >
+    <div className="mb-8">
       <PortalWidget
         headingId="program-status-heading"
         icon={ClipboardList}
-        title={<span data-parity="status-eyebrow">{eyebrow}</span>}
-        voice={<span data-parity="status-label">{label}</span>}
+        title={<span>{eyebrow}</span>}
+        voice={<span>{label}</span>}
       >
         {line !== null && (
-          <p
-            className="mt-1 max-w-2xl text-sm text-text-secondary"
-            data-parity="status-line"
-          >
-            {line}
-          </p>
+          <p className="mt-1 max-w-2xl text-sm text-text-secondary">{line}</p>
         )}
         {children}
       </PortalWidget>

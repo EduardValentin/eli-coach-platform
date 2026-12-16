@@ -181,7 +181,6 @@ export function SegmentBlock({
   return (
     <article
       className={cn("grid items-start gap-x-8 gap-y-2", TABLE_BESIDE_CLASS)}
-      data-parity="segment"
     >
       <SegmentHeading level="h4" number={several ? number : null}>
         {heading}

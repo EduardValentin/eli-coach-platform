@@ -81,10 +81,7 @@ describe("the program page before anything is published", () => {
       renderOnItsWay(statusOf(kind));
 
       // assert
-      expect(screen.getByText(line)).toHaveAttribute(
-        "data-parity",
-        "awaited-line",
-      );
+      expect(screen.getByText(line)).toBeInTheDocument();
       expect(
         screen.queryByRole("link", { name: DASHBOARD_LINK }),
       ).not.toBeInTheDocument();
@@ -116,7 +113,7 @@ describe("the program page before anything is published", () => {
       screen.getByText(
         "Eli starts working on your program on 19 December, once your 14-day right of withdrawal has passed.",
       ),
-    ).toHaveAttribute("data-parity", "awaited-line");
+    ).toBeInTheDocument();
     expect(
       screen.queryByRole("link", { name: DASHBOARD_LINK }),
     ).not.toBeInTheDocument();
@@ -132,13 +129,9 @@ describe("the program page before anything is published", () => {
       renderOnItsWay(statusOf("needs-details", workStartsOn));
 
       // assert
-      expect(screen.getByText(DETAILS_ASKED_LINE)).toHaveAttribute(
-        "data-parity",
-        "awaited-line",
-      );
+      expect(screen.getByText(DETAILS_ASKED_LINE)).toBeInTheDocument();
       const link = screen.getByRole("link", { name: DASHBOARD_LINK });
       expect(link).toHaveAttribute("href", CLIENT_PORTAL_PATH);
-      expect(link).toHaveAttribute("data-parity", "go-to-dashboard");
     },
   );
 });

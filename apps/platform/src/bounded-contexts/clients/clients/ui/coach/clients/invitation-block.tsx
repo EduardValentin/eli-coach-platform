@@ -44,12 +44,10 @@ export function InvitationBlock({ client, invitation }: InvitationBlockProps) {
 
   return (
     <PortalWidget
-      data-parity-root="InvitationBlock"
       action={
         client.coachingCancelledOrEnded ? null : (
           <Button
             aria-busy={isSending || undefined}
-            data-parity="resend-invitation"
             disabled={isSending}
             onClick={askToConfirm}
             size="sm"
@@ -74,7 +72,6 @@ export function InvitationBlock({ client, invitation }: InvitationBlockProps) {
           "text-feedback-danger": invitation.state === "email-failed",
           "text-text-secondary": invitation.state !== "email-failed",
         })}
-        data-parity="invitation-state"
       >
         {invitationStateLine(invitation, timeZone)}
       </p>

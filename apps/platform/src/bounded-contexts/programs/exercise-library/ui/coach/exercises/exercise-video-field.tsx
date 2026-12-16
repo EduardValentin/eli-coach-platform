@@ -65,11 +65,7 @@ function videoUploadMessage(upload: VideoUploadState): string {
 
 function VideoUploadProgress({ upload }: { upload: VideoUploadState }) {
   return (
-    <div
-      className="grid max-w-md gap-2 empty:hidden"
-      data-parity="exercise-video-progress"
-      role="status"
-    >
+    <div className="grid max-w-md gap-2 empty:hidden" role="status">
       {isVideoUploading(upload) && (
         <>
           <p className="text-sm text-text-secondary tabular-nums">
@@ -163,14 +159,8 @@ export function ExerciseVideoField({
             ref={replaceInput}
             type="file"
           />
-          <div
-            className="flex flex-wrap items-center gap-x-6 gap-y-3"
-            data-parity="exercise-video-row"
-          >
-            <div
-              className="relative flex aspect-video w-full max-w-md items-center justify-center overflow-hidden rounded-card bg-surface-inverted"
-              data-parity="exercise-video-frame"
-            >
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+            <div className="relative flex aspect-video w-full max-w-md items-center justify-center overflow-hidden rounded-card bg-surface-inverted">
               <video
                 aria-label="Demo video preview"
                 className="h-full w-full object-contain"

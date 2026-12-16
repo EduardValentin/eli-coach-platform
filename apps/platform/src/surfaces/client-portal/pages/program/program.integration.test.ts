@@ -262,7 +262,6 @@ describe("her Program page", () => {
         expect.arrayContaining(["Program", "Week 2 of 11", "Plan"]),
       );
       expect(page).not.toContain(ON_ITS_WAY);
-      expect(document).not.toContain('data-parity="go-to-dashboard"');
     });
 
     it("serves only the exercises her version uses", async () => {

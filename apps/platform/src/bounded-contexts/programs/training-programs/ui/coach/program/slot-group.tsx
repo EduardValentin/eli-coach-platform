@@ -166,7 +166,6 @@ export function SlotGroup({
 
   return (
     <section
-      data-parity-root="SlotGroup"
       className={cn("grid grid-cols-[minmax(0,1fr)] gap-2 rounded-control", {
         [LIBRARY_TARGET_CLASS]: filling,
       })}
@@ -201,10 +200,7 @@ export function SlotGroup({
             rules={rulesAt({ slot })}
           />
         ) : (
-          <div
-            className="grid grid-cols-[minmax(0,1fr)]"
-            data-parity="slot-unit-list"
-          >
+          <div className="grid grid-cols-[minmax(0,1fr)]">
             {holdsSeveralUnits && (
               <DropSeparator
                 rules={rulesAt({ slot, beforeRowId: units[0].rows[0].id })}
@@ -215,11 +211,7 @@ export function SlotGroup({
               const { group } = unit;
 
               return (
-                <div
-                  className="grid grid-cols-[minmax(0,1fr)]"
-                  data-parity="slot-unit"
-                  key={unit.key}
-                >
+                <div className="grid grid-cols-[minmax(0,1fr)]" key={unit.key}>
                   {group === undefined ? (
                     exerciseCardFor(unit.rows[0].id)
                   ) : (

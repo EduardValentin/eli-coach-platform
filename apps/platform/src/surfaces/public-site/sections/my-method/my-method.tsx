@@ -185,7 +185,6 @@ export function PublicMyMethod() {
   return (
     <section
       aria-label="Why progress is easier with support."
-      data-parity-root="MyMethod"
       className="overflow-hidden bg-surface-base pt-16 pb-20 lg:pt-20 lg:pb-28"
     >
       <div className="mx-auto max-w-stage px-6 md:px-12 lg:px-24">

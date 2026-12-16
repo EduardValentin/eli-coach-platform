@@ -17,10 +17,7 @@ const BADGE_TONES = {
 
 export function ClientStatusBadge({ status }: { status: ClientStatus }) {
   return (
-    <Badge
-      data-parity-root="ClientStatusBadge"
-      tone={BADGE_TONES[clientStatusTone(status)]}
-    >
+    <Badge tone={BADGE_TONES[clientStatusTone(status)]}>
       {CLIENT_STATUS_LABELS[status]}
     </Badge>
   );

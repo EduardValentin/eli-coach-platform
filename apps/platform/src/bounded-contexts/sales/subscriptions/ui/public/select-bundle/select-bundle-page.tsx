@@ -56,10 +56,7 @@ export default function SelectBundleRoute() {
   const asksForACallFirst = page.state === "call-first";
 
   return (
-    <div
-      className="min-h-screen w-full bg-surface-page pb-24"
-      data-parity-root="SelectBundle"
-    >
+    <div className="min-h-screen w-full bg-surface-page pb-24">
       {asksForACallFirst ? <CallFirstBanner heading="h2" /> : null}
       <div
         className={cn("mx-auto max-w-7xl px-6", {
@@ -149,11 +146,7 @@ function CancelledPaymentNotice(props: { onDismissed: () => void }) {
   };
 
   return (
-    <DismissibleNotice
-      className="mx-auto max-w-xl"
-      data-parity="cancelled-notice"
-      onDismiss={dismiss}
-    >
+    <DismissibleNotice className="mx-auto max-w-xl" onDismiss={dismiss}>
       {CANCELLED_NOTICE}
     </DismissibleNotice>
   );

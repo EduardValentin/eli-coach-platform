@@ -180,7 +180,6 @@ export function ExerciseListing({
             />
           </>
         }
-        parity="exercise-toolbar"
         search={
           <SearchField
             aria-label="Search exercises"
@@ -192,10 +191,10 @@ export function ExerciseListing({
         }
       />
 
-      <Card data-parity="exercise-table" variant="table-panel">
+      <Card variant="table-panel">
         <Table>
           <TableHeader>
-            <TableRow data-parity="exercise-header-row">
+            <TableRow>
               <TableHead
                 onSort={() => listing.chooseSortKey("name")}
                 sort={headSortOf(sort, "name")}
@@ -210,7 +209,7 @@ export function ExerciseListing({
               >
                 Difficulty
               </TableHead>
-              <TableHead data-parity="exercise-video">Video</TableHead>
+              <TableHead>Video</TableHead>
               <TableHead>Actions</TableHead>
             </TableRow>
           </TableHeader>
@@ -455,7 +454,6 @@ function ExerciseStatusFilter({
       labels={STATUS_LABELS}
       onChoose={onChoose}
       options={EXERCISE_STATUSES}
-      triggerParity="library-status-filter"
       value={status}
     />
   );
@@ -517,18 +515,12 @@ function ExerciseRow(props: ExerciseRowProps) {
   ].join(" · ");
 
   return (
-    <TableRow data-parity="exercise-row">
+    <TableRow>
       <TableCell>
-        <ItemIdentity
-          glyphAttributes={{ "data-parity": "exercise-glyph" }}
-          icon={Activity}
-          summary={summary}
-          summaryAttributes={{ "data-parity": "exercise-summary" }}
-          title={exercise.name}
-        />
+        <ItemIdentity icon={Activity} summary={summary} title={exercise.name} />
       </TableCell>
       <TableCell>
-        <div className="flex flex-wrap gap-1" data-parity="exercise-tags">
+        <div className="flex flex-wrap gap-1">
           {exercise.tags.map((tag) => (
             <Badge key={tag} tone="brand-secondary">
               {tag}
@@ -537,7 +529,7 @@ function ExerciseRow(props: ExerciseRowProps) {
         </div>
       </TableCell>
       <TableCell>
-        <div className="flex flex-wrap gap-1" data-parity="exercise-muscles">
+        <div className="flex flex-wrap gap-1">
           {exercise.primaryMuscles.map((muscle) => (
             <Badge key={muscle} tone="muted">
               {muscle}
@@ -546,21 +538,13 @@ function ExerciseRow(props: ExerciseRowProps) {
         </div>
       </TableCell>
       <TableCell>
-        <Badge data-parity="exercise-difficulty" tone="secondary">
-          {exercise.difficulty}
-        </Badge>
+        <Badge tone="secondary">{exercise.difficulty}</Badge>
       </TableCell>
-      <TableCell
-        className="text-sm text-text-secondary"
-        data-parity="exercise-video"
-      >
+      <TableCell className="text-sm text-text-secondary">
         {exercise.video ? "Attached" : "—"}
       </TableCell>
-      <TableCell data-parity="exercise-actions-cell">
-        <div
-          className="flex items-center justify-end"
-          data-parity="library-item-actions"
-        >
+      <TableCell>
+        <div className="flex items-center justify-end">
           <RowActionsMenu
             actions={rowActionsFor(props)}
             label={`Actions for ${exercise.name}`}

@@ -57,7 +57,6 @@ export function ConfirmationHeading(props: {
           "mx-auto flex size-14 items-center justify-center rounded-full",
           badge.className,
         )}
-        data-parity="confirmation-badge"
       >
         {badge.icon}
       </span>
@@ -110,10 +109,7 @@ export function ConfirmationReadings({
 
 export function ConfirmationReading(props: { term: string; value: string }) {
   return (
-    <div
-      className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-6"
-      data-parity={`reading-${props.term.toLowerCase().replace(/\s+/g, "-")}`}
-    >
+    <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-6">
       <dt className="text-text-secondary">{props.term}</dt>
       <dd className="font-medium text-text-primary sm:text-right">
         {props.value}

@@ -91,7 +91,7 @@ export default function CoachCheckInsRoute() {
   const menu = useCheckInMenu<CoachCheckIn>(decisions);
 
   return (
-    <div className="w-full" data-parity-root="CoachCheckins">
+    <div className="w-full">
       <PortalPageHeader
         subtitle="Manage all client check-ins in one place."
         title="Check-ins"

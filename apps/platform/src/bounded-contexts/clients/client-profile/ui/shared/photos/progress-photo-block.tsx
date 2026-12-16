@@ -184,14 +184,11 @@ export function ProgressPhotoBlock({
   };
 
   return (
-    <Card className="grid gap-4" data-parity="progress-photos" variant="inset">
-      <FieldCaption data-parity="progress-photos-caption">
-        {PHOTOS_COPY.caption}
-      </FieldCaption>
+    <Card className="grid gap-4" variant="inset">
+      <FieldCaption>{PHOTOS_COPY.caption}</FieldCaption>
 
       {consent.status !== "recorded" && (
         <CheckboxField
-          checkboxParity="progress-photos-checkbox"
           checked={consent.ticked}
           label={PROGRESS_PHOTO_CONSENT_COPY}
           layout="statement"
@@ -206,7 +203,6 @@ export function ProgressPhotoBlock({
         aria-describedby={locked ? noteId : undefined}
         aria-labelledby={groupId}
         className="grid grid-cols-3 gap-2 sm:gap-4"
-        data-parity="progress-photos-tiles"
         role="group"
       >
         <p className="sr-only" id={groupId}>
@@ -226,18 +222,13 @@ export function ProgressPhotoBlock({
       </div>
 
       <FieldError
-        data-parity="progress-photos-error"
         id={errorId}
         message={refused ? PHOTOS_COPY.refused : undefined}
         role="alert"
       />
 
       {locked && (
-        <p
-          className="text-xs text-text-secondary"
-          data-parity="progress-photos-note"
-          id={noteId}
-        >
+        <p className="text-xs text-text-secondary" id={noteId}>
           {PHOTOS_COPY.locked}
         </p>
       )}

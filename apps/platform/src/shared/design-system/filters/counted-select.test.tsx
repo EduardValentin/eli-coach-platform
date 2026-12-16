@@ -32,13 +32,11 @@ function renderEquipmentFilter(width?: "fluid" | "fixed") {
   const onChoose = vi.fn();
   render(
     <CountedSelect<Equipment>
-      countParity={(option) => `equipment-count-${option}`}
       counts={COUNTS}
       label="Equipment"
       labels={LABELS}
       onChoose={onChoose}
       options={OPTIONS}
-      triggerParity="equipment-filter"
       value="any"
       width={width}
     />,
@@ -59,7 +57,6 @@ describe("CountedSelect", () => {
     // assert
     const trigger = screen.getByRole("combobox", { name: "Equipment" });
     expect(trigger).toHaveTextContent(/^Any equipment$/);
-    expect(trigger).toHaveAttribute("data-parity", "equipment-filter");
   });
 
   it("lists every option with its count badge", async () => {
@@ -72,14 +69,8 @@ describe("CountedSelect", () => {
     // assert
     const anyOption = screen.getByRole("option", { name: "Any equipment 12" });
     const noneOption = screen.getByRole("option", { name: "No equipment 3" });
-    expect(within(anyOption).getByText("12")).toHaveAttribute(
-      "data-parity",
-      "equipment-count-any",
-    );
-    expect(within(noneOption).getByText("3")).toHaveAttribute(
-      "data-parity",
-      "equipment-count-none",
-    );
+    expect(within(anyOption).getByText("12")).toBeInTheDocument();
+    expect(within(noneOption).getByText("3")).toBeInTheDocument();
   });
 
   it("hands back the option that was chosen", async () => {

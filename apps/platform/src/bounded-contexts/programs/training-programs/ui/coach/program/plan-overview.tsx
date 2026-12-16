@@ -56,10 +56,7 @@ function SuggestionBanner({
     .join(" → ");
 
   return (
-    <div
-      className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-border-default bg-surface-base p-4"
-      data-parity="suggestion-banner"
-    >
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-border-default bg-surface-base p-4">
       <p className="text-sm text-text-primary">{`Suggested for ${CLIENT_OF_LEVEL[level]}: ${plan}`}</p>
       <Button
         onClick={() => {
@@ -120,7 +117,6 @@ function PlaceAlert({
           Restore started blocks
         </AlertAction>
       }
-      data-parity="place-alert"
     >
       <p>{`This draft would move ${firstName} from where ${pronoun.lower} ${pronoun.isVerb} in the plan.`}</p>
       {standings.placeRefusals.map((refusal) =>
@@ -150,11 +146,8 @@ export function PlanOverview({
   const placeRefusals = standings?.placeRefusals ?? [];
 
   return (
-    <section className="grid grid-cols-1 gap-6" data-parity-root="PlanOverview">
-      <div
-        className="flex flex-wrap items-center gap-x-6 gap-y-3"
-        data-parity="plan-overview-settings"
-      >
+    <section className="grid grid-cols-1 gap-6">
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
         <h2 className="sr-only">Plan overview</h2>
         {settings}
       </div>

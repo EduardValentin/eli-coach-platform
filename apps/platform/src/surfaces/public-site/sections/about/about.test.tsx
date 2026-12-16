@@ -105,11 +105,8 @@ describe("PublicAbout", () => {
     expect(portrait).toHaveAttribute("width", "467");
     expect(portrait).toHaveAttribute("height", "880");
     expect(
-      container.querySelector('[data-parity="about-portrait-disc"]'),
+      container.querySelector('[data-testid="about-portrait-disc"]'),
     ).toBeInTheDocument();
-    expect(
-      container.querySelector('[data-parity="about-portrait-ring"]'),
-    ).toBeNull();
   });
 
   it("renders normal-mode CTAs with internal routes", () => {

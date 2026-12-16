@@ -43,7 +43,6 @@ export function CoachFactsSection({
 
   return (
     <SettingsSection
-      data-parity-root="ClientCoachFacts"
       description="Mention a change at your next check-in."
       headingId="coach-facts-heading"
       icon={ShieldCheck}
@@ -51,42 +50,32 @@ export function CoachFactsSection({
     >
       <SettingsBody>
         <dl className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-          <Reading
-            as="dl-item"
-            label="Gender"
-            value={labelForGender(gender)}
-            valueParity="coach-fact-gender"
-          />
+          <Reading as="dl-item" label="Gender" value={labelForGender(gender)} />
           <Reading
             as="dl-item"
             label="Level"
             value={CLIENT_LEVEL_LABELS[coaching.level]}
-            valueParity="coach-fact-level"
           />
           <Reading
             as="dl-item"
             label="Primary goal"
             value={coaching.primaryGoal ?? ABSENT_VALUE}
-            valueParity="coach-fact-goal"
           />
           <Reading
             as="dl-item"
             label="Goal weight"
             value={goalWeightOf(coaching.goalWeightKg, units)}
-            valueParity="coach-fact-goal-weight"
           />
           <Reading
             as="dl-item"
             label="Lifestyle activity level"
             value={coaching.activityLevel ?? ABSENT_VALUE}
-            valueParity="coach-fact-activity"
           />
           {gender !== "male" && (
             <Reading
               as="dl-item"
               label="Cycle mode"
               value={CYCLE_MODE_LABELS[coaching.cycleMode]}
-              valueParity="coach-fact-cycle-mode"
             />
           )}
           <Reading
@@ -94,7 +83,6 @@ export function CoachFactsSection({
             className="sm:col-span-2"
             label="Dietary restrictions"
             value={coaching.dietaryRestrictions}
-            valueParity="coach-fact-restrictions"
           />
         </dl>
       </SettingsBody>

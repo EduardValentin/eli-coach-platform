@@ -171,7 +171,6 @@ function DayCard({ day, menu, onOpenSession }: DayCardProps) {
   return (
     <div
       className={dayCellVariants({ variant: "compact", kind: day.plan.kind })}
-      data-parity={`day-${day.weekday}`}
     >
       <h4 className={cn(EYEBROW_CLASS, "col-start-1 row-start-1")}>
         <span aria-hidden="true">{weekdayAbbreviation(day.weekday)}</span>
@@ -202,7 +201,7 @@ function BuilderWeekRow({
   onOpenSession,
 }: BuilderWeekProps) {
   return (
-    <ol className="grid grid-cols-7 gap-x-2" data-parity="week-row">
+    <ol className="grid grid-cols-7 gap-x-2">
       {days.map((day) => (
         <li className="grid" key={day.weekday}>
           <DayCard
@@ -264,13 +263,10 @@ function BuilderWeekTabs({
           />
         </div>
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-          <p className="text-sm text-text-primary" data-parity="day-panel-plan">
+          <p className="text-sm text-text-primary">
             {dayPlanName(day.plan)}
             {length && (
-              <span
-                className="text-text-secondary tabular-nums"
-                data-parity="day-panel-length"
-              >{` · ${length}`}</span>
+              <span className="text-text-secondary tabular-nums">{` · ${length}`}</span>
             )}
           </p>
           {sessionId !== null && (

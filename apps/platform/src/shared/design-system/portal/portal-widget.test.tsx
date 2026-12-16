@@ -182,12 +182,12 @@ describe("PortalWidget", () => {
     );
   });
 
-  it("carries a data attribute such as its parity root on its own section", () => {
+  it("carries a data attribute on its own section", () => {
     // arrange
     // act
     render(
       <PortalWidget
-        data-parity-root="ClientProfileBlock"
+        data-row="profile"
         headingId="profile-heading"
         title="Profile"
       />,
@@ -195,8 +195,8 @@ describe("PortalWidget", () => {
 
     // assert
     expect(screen.getByRole("region", { name: "Profile" })).toHaveAttribute(
-      "data-parity-root",
-      "ClientProfileBlock",
+      "data-row",
+      "profile",
     );
   });
 });

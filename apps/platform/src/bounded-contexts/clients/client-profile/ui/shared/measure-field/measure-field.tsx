@@ -72,7 +72,6 @@ function displayBound(
 
 function unitSuffixOf(field: MeasureFieldDefinition, units: MeasureUnits) {
   return {
-    parity: `field-${field.id}-suffix-unit`,
     text: `(${measureUnitLabel(field.kind, units)})`,
   };
 }
@@ -95,9 +94,7 @@ export function MeasureField<
 
   return (
     <FieldLayout
-      data-parity={`field-${field.id}`}
       error={fieldState.error?.message}
-      errorParity={`field-${field.id}-error`}
       hint={field.hint}
       label={<span>{field.label}</span>}
       required={field.requirement === "required"}

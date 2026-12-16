@@ -43,7 +43,6 @@ export function PublicNutrition() {
     <section
       aria-labelledby={headingId}
       className="@container bg-surface-page pt-16 pb-12 lg:pt-20 lg:pb-16"
-      data-parity-root="Nutrition"
     >
       <motion.div
         animate={prefersReducedMotion ? { opacity: 1, y: 0 } : undefined}

@@ -28,7 +28,6 @@ export function JoinMeetLink({
   return (
     <JoinLink
       className={className}
-      data-parity="join-meet"
       label="Join Meet"
       size={size}
       to={to}

@@ -48,13 +48,8 @@ export function PromoSignupsTable({
             </TableCell>
           </TableRow>
         ) : (
-          signups.map((signup, index) => (
-            <SignupRow
-              key={signup.id}
-              position={index + 1}
-              signup={signup}
-              timeZone={timeZone}
-            />
+          signups.map((signup) => (
+            <SignupRow key={signup.id} signup={signup} timeZone={timeZone} />
           ))
         )}
       </TableBody>
@@ -63,38 +58,23 @@ export function PromoSignupsTable({
 }
 
 type SignupRowProps = {
-  position: number;
   signup: PromoSignupRow;
   timeZone: string;
 };
 
-function SignupRow({ position, signup, timeZone }: SignupRowProps) {
-  const cellParity = (cell: string) => `row-${position}-${cell}`;
-
+function SignupRow({ signup, timeZone }: SignupRowProps) {
   return (
-    <TableRow data-parity={`row-${position}`}>
-      <TableCell
-        className="font-medium text-text-primary"
-        data-parity={cellParity("email")}
-        stackArea="primary"
-      >
+    <TableRow>
+      <TableCell className="font-medium text-text-primary" stackArea="primary">
         {signup.email}
       </TableCell>
-      <TableCell
-        className="text-sm text-text-secondary"
-        data-parity={cellParity("promo")}
-        stackArea="meta"
-      >
+      <TableCell className="text-sm text-text-secondary" stackArea="meta">
         {signup.promo.name}
       </TableCell>
-      <TableCell
-        className="text-sm text-text-secondary"
-        data-parity={cellParity("date")}
-        stackArea="meta"
-      >
+      <TableCell className="text-sm text-text-secondary" stackArea="meta">
         {formatSignupDate(signup.signedUpAt, timeZone)}
       </TableCell>
-      <TableCell data-parity={cellParity("status")} stackArea="aside">
+      <TableCell stackArea="aside">
         <PromoSignupStatusBadge status={signup.status} />
       </TableCell>
     </TableRow>

@@ -52,12 +52,8 @@ export default function WelcomeRoute() {
           cardVariants({ variant: "panel" }),
           "w-full max-w-reading px-6 py-10 sm:px-10 sm:py-12 lg:px-14 lg:py-16",
         )}
-        data-parity-root="ClientWelcome"
       >
-        <h1
-          className="font-heading text-display-sm tracking-tight text-text-primary lg:text-display-md"
-          data-parity="welcome-heading"
-        >
+        <h1 className="font-heading text-display-sm tracking-tight text-text-primary lg:text-display-md">
           {welcomeHeading(firstName)}
         </h1>
         <p className="mt-5 text-lg leading-relaxed text-text-primary">

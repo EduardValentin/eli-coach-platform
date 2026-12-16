@@ -34,7 +34,7 @@ export const meta: MetaFunction = () => [
 
 export default function AssessmentCallJoinRoute() {
   return (
-    <div data-parity-root="JoinCall">
+    <div>
       <DeadEndPage
         description="The meeting room for this call hasn't been set up yet. Check back before your call, or reply to your confirmation email and we'll send the link."
         icon={<VideoOff aria-hidden="true" size={36} />}

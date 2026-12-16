@@ -29,7 +29,6 @@ function PreferencesSection({ profile }: { profile: ClientProfileView }) {
 
   return (
     <SettingsSection
-      data-parity-root="ClientPreferences"
       headingId="client-profile-preferences-heading"
       icon={CalendarCheck}
       title="Preferences"
@@ -54,7 +53,7 @@ export function CoachClientProfile({
   const name = clientFullName(identity);
 
   return (
-    <div className="w-full max-w-3xl" data-parity-root="ClientProfilePage">
+    <div className="w-full max-w-3xl">
       <ClientPageHeader client={{ clientId, name }} title="Profile" />
       <div className="space-y-6 sm:space-y-8">
         <AvatarField

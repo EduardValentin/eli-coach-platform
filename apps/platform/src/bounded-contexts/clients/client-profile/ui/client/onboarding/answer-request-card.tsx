@@ -117,7 +117,6 @@ export function AnswerRequestCard({ page }: AnswerRequestCardProps) {
     <section
       aria-labelledby={headingId}
       className={cn(cardVariants({ variant: "panel" }), "p-6 sm:p-8 lg:p-10")}
-      data-parity-root="AnswerRequestCard"
     >
       <h2
         className="font-heading text-2xl tracking-tight text-text-primary focus:outline-none"
@@ -125,10 +124,7 @@ export function AnswerRequestCard({ page }: AnswerRequestCardProps) {
       >
         {ANSWER_REQUEST_COPY.heading}
       </h2>
-      <p
-        className="mt-3 rounded-card border border-primary/10 bg-primary/5 px-4 py-3 text-sm leading-relaxed text-text-primary"
-        data-parity="request-note"
-      >
+      <p className="mt-3 rounded-card border border-primary/10 bg-primary/5 px-4 py-3 text-sm leading-relaxed text-text-primary">
         {page.request.note}
       </p>
 
@@ -159,13 +155,11 @@ export function AnswerRequestCard({ page }: AnswerRequestCardProps) {
               variant: "ghost",
               width: "full-below-sm",
             })}
-            data-parity="not-now"
             to={CLIENT_PORTAL_PATH}
           >
             {ANSWER_REQUEST_COPY.notNow}
           </Link>
           <Button
-            data-parity="send-answers"
             disabled={sending}
             size="md"
             type="submit"

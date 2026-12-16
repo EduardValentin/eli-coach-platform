@@ -480,7 +480,7 @@ describe("root ErrorBoundary", () => {
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
     expect(
-      document.querySelector('[data-parity="brand-mark"]'),
+      document.querySelector('[data-testid="brand-mark"]'),
     ).toHaveAttribute("aria-hidden", "true");
   });
 

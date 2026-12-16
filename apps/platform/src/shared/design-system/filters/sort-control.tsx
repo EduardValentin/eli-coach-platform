@@ -66,10 +66,7 @@ export function SortControl<Key extends string>({
   };
 
   return (
-    <div
-      className={cn("flex w-full items-center gap-2", className)}
-      data-parity-root="SortControl"
-    >
+    <div className={cn("flex w-full items-center gap-2", className)}>
       <Select onValueChange={chooseKey} value={sort.key}>
         <SelectTrigger aria-label="Sort by" className="min-w-0 flex-1">
           <SelectValue>

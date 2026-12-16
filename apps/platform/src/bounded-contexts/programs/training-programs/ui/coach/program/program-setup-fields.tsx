@@ -80,9 +80,7 @@ function SetupSelect({
 
   return (
     <FieldLayout
-      data-parity={`field-${name}`}
       error={fieldState.error?.message}
-      errorParity={`field-${name}-error`}
       label={<span>{label}</span>}
       required={required}
     >
@@ -96,7 +94,6 @@ function SetupSelect({
           <SelectTrigger
             {...controlAttributes}
             className="w-full"
-            data-parity={`field-${name}-trigger`}
             ref={field.ref}
           >
             <SelectValue placeholder={SELECT_PLACEHOLDER} />
@@ -133,7 +130,7 @@ function SetupChoice<Option extends SetupOption>({
   }
 
   return (
-    <div className="grid gap-2" data-parity={`field-${name}`}>
+    <div className="grid gap-2">
       <fieldset>
         <Legend id={legendId}>
           <span>{label}</span>
@@ -180,7 +177,7 @@ function EquipmentField({ control, options }: EquipmentFieldProps) {
   const problem = fieldState.error?.message;
 
   return (
-    <div className="grid gap-2" data-parity="field-equipment">
+    <div className="grid gap-2">
       <fieldset aria-describedby={problem ? messageId : undefined}>
         <Legend required>
           <span>Equipment</span>
@@ -205,11 +202,7 @@ function EquipmentField({ control, options }: EquipmentFieldProps) {
           ))}
         </div>
       </fieldset>
-      <FieldError
-        data-parity="field-equipment-error"
-        id={messageId}
-        message={problem}
-      />
+      <FieldError id={messageId} message={problem} />
     </div>
   );
 }

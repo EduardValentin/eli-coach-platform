@@ -265,10 +265,10 @@ async function welcomeSeenAtOf(
 }
 
 function portalLinksIn(page: string): { href: string; label: string }[] {
-  return [
-    ...page.matchAll(/<a\b[^>]*data-parity="portal-link"[^>]*>([^<]*)<\/a>/g),
-  ].map(([anchor, label]) => ({
-    href: /href="([^"]*)"/.exec(anchor)?.[1] ?? "",
-    label,
-  }));
+  return [...page.matchAll(/<a\b[^>]*>([^<]*)<\/a>/g)].map(
+    ([anchor, label]) => ({
+      href: /href="([^"]*)"/.exec(anchor)?.[1] ?? "",
+      label,
+    }),
+  );
 }

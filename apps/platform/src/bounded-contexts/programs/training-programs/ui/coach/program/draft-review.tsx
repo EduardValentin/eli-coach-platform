@@ -107,7 +107,7 @@ function DraftReviewCount(props: DraftReviewProps) {
           size="sm"
           variant="ghost"
         >
-          <Icon aria-hidden="true" data-parity="checks-icon" size={16} />
+          <Icon aria-hidden="true" size={16} />
           {number}
         </Button>
       </PopoverTrigger>
@@ -116,7 +116,6 @@ function DraftReviewCount(props: DraftReviewProps) {
         aria-labelledby={headingId}
         className="grid w-80 max-w-[calc(100vw-2rem)] gap-4 rounded-card p-4"
         collisionPadding={16}
-        data-parity-root="DraftReview"
         onCloseAutoFocus={focusChosenPlace}
         sideOffset={8}
       >

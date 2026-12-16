@@ -67,26 +67,18 @@ describe("ItemIdentity", () => {
     expect(glyph).toHaveAttribute("aria-hidden", "true");
   });
 
-  it("carries the data attributes given for the whole, the glyph and the summary", () => {
-    // arrange
+  it("carries the data attributes given for the whole", () => {
+    // arrange, act
     const { container } = render(
       <ItemIdentity
         data-row="squat"
-        glyphAttributes={{ "data-parity": "exercise-glyph" }}
         icon={Activity}
         summary="Strength · Barbell"
-        summaryAttributes={{ "data-parity": "exercise-summary" }}
         title="Back squat"
       />,
     );
 
-    // act
-    const glyph = container.querySelector('[data-parity="exercise-glyph"]');
-    const summary = screen.getByText("Strength · Barbell");
-
     // assert
     expect(container.firstElementChild).toHaveAttribute("data-row", "squat");
-    expect(glyph).toContainElement(container.querySelector("svg"));
-    expect(summary).toHaveAttribute("data-parity", "exercise-summary");
   });
 });

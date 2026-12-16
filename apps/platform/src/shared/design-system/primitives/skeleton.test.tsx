@@ -33,12 +33,12 @@ describe("Skeleton", () => {
     // arrange
     // act
     const { container } = render(
-      <Skeleton className="h-3 w-12" data-parity="hour-clashes-loading" />,
+      <Skeleton className="h-3 w-12" data-row="clashes" />,
     );
 
     // assert
     const placeholder = container.firstElementChild;
     expect(placeholder).toHaveClass("h-3", "w-12", "bg-surface-muted");
-    expect(placeholder).toHaveAttribute("data-parity", "hour-clashes-loading");
+    expect(placeholder).toHaveAttribute("data-row", "clashes");
   });
 });

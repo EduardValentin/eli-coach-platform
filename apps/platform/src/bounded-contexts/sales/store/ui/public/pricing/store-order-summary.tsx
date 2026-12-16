@@ -24,40 +24,28 @@ export function StoreOrderSummary(props: {
   );
 
   return (
-    <ConfirmationReadings
-      className={props.className}
-      data-parity="order-summary"
-    >
+    <ConfirmationReadings className={props.className}>
       {props.lines.map((line, index) => (
         <div
           className="flex items-baseline justify-between gap-4"
-          data-parity="order-line"
           key={`${index}-${line.title}`}
         >
-          <dt
-            className="min-w-0 text-text-primary"
-            data-parity="order-line-title"
-          >
-            {line.title}
-          </dt>
+          <dt className="min-w-0 text-text-primary">{line.title}</dt>
           <dd className="shrink-0">
             {line.amountMinorUnits === null ? (
-              <FreeTag data-parity="order-line-free" size="sm" />
+              <FreeTag size="sm" />
             ) : (
-              <Price data-parity="order-line-price" size="sm">
+              <Price size="sm">
                 {formatStoreAmount(line.amountMinorUnits, props.currency)}
               </Price>
             )}
           </dd>
         </div>
       ))}
-      <div
-        className="flex items-baseline justify-between gap-4 border-t border-border-subtle pt-3"
-        data-parity="order-total-row"
-      >
+      <div className="flex items-baseline justify-between gap-4 border-t border-border-subtle pt-3">
         <dt className={LABEL_CLASS}>Total</dt>
         <dd>
-          <Price data-parity="order-total" size="md">
+          <Price size="md">
             {formatStoreAmount(totalMinorUnits, props.currency)}
           </Price>
         </dd>

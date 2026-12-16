@@ -149,7 +149,7 @@ function FoodEditor({ editor }: { editor: FoodEditorView }) {
   });
 
   return (
-    <div className="w-full max-w-3xl" data-parity-root="FoodEditorPage">
+    <div className="w-full max-w-3xl">
       <PortalBackLink to={COACH_NUTRITION_PATH}>Back to foods</PortalBackLink>
       <PortalPageHeader title={food ? "Edit food" : "New food"} />
 
@@ -160,10 +160,7 @@ function FoodEditor({ editor }: { editor: FoodEditorView }) {
           <FoodTagsSection form={form} tags={tags} values={values} />
         </div>
 
-        <div
-          className="mt-8 flex items-center justify-end gap-3"
-          data-parity="food-editor-actions"
-        >
+        <div className="mt-8 flex items-center justify-end gap-3">
           <Link
             className={buttonVariants({ size: "md", variant: "ghost" })}
             to={COACH_NUTRITION_PATH}

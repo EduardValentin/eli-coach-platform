@@ -13,25 +13,21 @@ import {
 
 export function PaymentCardReading({ card }: { card: ClientSettings["card"] }) {
   if (!card) {
-    return <span data-parity="payment-card">{NO_PAYMENT_METHOD_LINE}</span>;
+    return <span>{NO_PAYMENT_METHOD_LINE}</span>;
   }
 
   return (
-    <span className="mt-2 flex items-center gap-3" data-parity="payment-card">
-      <CardBrandMark brand={card.brand} data-parity="payment-card-mark" />
+    <span className="mt-2 flex items-center gap-3">
+      <CardBrandMark brand={card.brand} />
       <span className="grid min-w-0">
         <span className={cn("flex items-baseline gap-2", VALUE_CLASS)}>
-          <span className="font-semibold" data-parity="payment-card-brand">
-            {cardBrandLabel(card.brand)}
-          </span>{" "}
-          <span className="tabular-nums" data-parity="payment-card-number">
+          <span className="font-semibold">{cardBrandLabel(card.brand)}</span>{" "}
+          <span className="tabular-nums">
             <span aria-hidden="true">{maskedCardNumber(card.lastFour)}</span>
             <span className="sr-only">{cardNumberSpoken(card.lastFour)}</span>
           </span>
         </span>{" "}
-        <span className="tabular-nums" data-parity="payment-card-expiry">
-          {cardExpiryLine(card)}
-        </span>
+        <span className="tabular-nums">{cardExpiryLine(card)}</span>
       </span>
     </span>
   );

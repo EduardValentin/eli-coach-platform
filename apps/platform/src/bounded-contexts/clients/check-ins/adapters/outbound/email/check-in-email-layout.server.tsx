@@ -98,12 +98,12 @@ export function CheckInEmailLayout({
               <EmailHeading level="h1" style={heroHeadingStyle}>
                 {content.heading}
               </EmailHeading>
-              <div data-parity="email-hero-rule" style={heroAccentRuleStyle} />
+              <div style={heroAccentRuleStyle} />
               <EmailText style={heroSubheadStyle}>{content.subhead}</EmailText>
             </EmailSection>
 
             <EmailSection style={detailsOuterStyle}>
-              <div data-parity="email-details" style={detailsCardStyle}>
+              <div style={detailsCardStyle}>
                 {content.details.map((detail) => (
                   <div key={detail.label}>
                     <EmailText style={detailsEyebrowStyle}>
@@ -177,7 +177,7 @@ export function checkInEmailCalendarOfferLines(
 export function CheckInEmailClosingLine({ children }: { children: string }) {
   return (
     <>
-      <EmailDivider parity="email-divider" style={dividerStyle} />
+      <EmailDivider style={dividerStyle} />
       <EmailSection style={closingSectionStyle}>
         <EmailText style={closingTextStyle}>{children}</EmailText>
       </EmailSection>

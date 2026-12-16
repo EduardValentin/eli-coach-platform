@@ -58,16 +58,6 @@ type FieldItem =
 
 const MAIN_SECTION = "main";
 
-function sectionHookOf(section: string | null): string {
-  const slug = (section ?? MAIN_SECTION)
-    .toLowerCase()
-    .replace(/[^a-z0-9\s]/g, "")
-    .trim()
-    .replace(/\s+/g, "-");
-
-  return `section-${slug}`;
-}
-
 function groupFields(fields: readonly OnboardingField[]): FieldGroup[] {
   const groups: FieldGroup[] = [];
 
@@ -171,11 +161,7 @@ function OnboardingAnswerForm({
       }}
     >
       {groupFields(shown).map((group) => (
-        <div
-          className="grid gap-6"
-          data-parity={sectionHookOf(group.section)}
-          key={group.section ?? MAIN_SECTION}
-        >
+        <div className="grid gap-6" key={group.section ?? MAIN_SECTION}>
           {group.section && (
             <h3 className="font-heading text-lg text-text-primary">
               {group.section}
@@ -207,7 +193,6 @@ function OnboardingAnswerForm({
       <div className="mt-2 flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
         {onBack ? (
           <Button
-            data-parity="back"
             onClick={onBack}
             size="md"
             variant="outline"
@@ -219,7 +204,6 @@ function OnboardingAnswerForm({
           <span />
         )}
         <Button
-          data-parity="continue"
           disabled={continueAction.availability === "disabled"}
           size="md"
           type="submit"
@@ -252,24 +236,17 @@ export function OnboardingFormCard({
       <h2
         aria-describedby={stepCountId}
         className="font-heading text-2xl tracking-tight text-text-primary focus:outline-none"
-        data-parity="form-heading"
         id={headingId}
         ref={headingRef}
         tabIndex={-1}
       >
         {answerForm.definition.title}
       </h2>
-      <p className="mt-2 text-sm text-text-secondary" data-parity="form-intro">
-        {intro}
-      </p>
+      <p className="mt-2 text-sm text-text-secondary">{intro}</p>
 
       {consent && <div className="mt-5">{consent}</div>}
 
-      {unitsChoice && (
-        <div className="mt-7" data-parity="units-choice">
-          {unitsChoice}
-        </div>
-      )}
+      {unitsChoice && <div className="mt-7">{unitsChoice}</div>}
 
       <OnboardingAnswerForm
         {...answerForm}

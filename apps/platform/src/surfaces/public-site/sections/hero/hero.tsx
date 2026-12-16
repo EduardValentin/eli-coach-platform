@@ -115,25 +115,16 @@ export function PublicHero(props: PublicHeroProps) {
   return (
     <section
       className="relative flex min-h-[max(100vh,600px)] w-full items-center justify-center overflow-hidden bg-surface-inverted"
-      data-parity-root="Hero"
       data-surface="inverted"
     >
       <MotionConfig reducedMotion="user">
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 h-full w-full"
-          data-parity="hero-media"
-        >
-          <div
-            className="absolute inset-0 opacity-60"
-            data-parity="hero-footage"
-          >
+        <div aria-hidden="true" className="absolute inset-0 h-full w-full">
+          <div className="absolute inset-0 opacity-60">
             <HeroPosterPicture />
             <video
               ref={videoRef}
               autoPlay={shouldLoadVideo && isPlaying}
               className={heroFootageLayerClassName}
-              data-parity="hero-video"
               loop
               muted
               playsInline
@@ -151,14 +142,8 @@ export function PublicHero(props: PublicHeroProps) {
                 : null}
             </video>
           </div>
-          <div
-            className="absolute inset-0 bg-linear-to-t from-surface-inverted via-transparent to-transparent"
-            data-parity="hero-gradient"
-          />
-          <div
-            className="absolute inset-0 bg-surface-inverted/55"
-            data-parity="hero-dim"
-          />
+          <div className="absolute inset-0 bg-linear-to-t from-surface-inverted via-transparent to-transparent" />
+          <div className="absolute inset-0 bg-surface-inverted/55" />
         </div>
 
         <div className="relative z-10 flex w-full flex-col items-center justify-center px-[min(1.5rem,24px)] py-[calc(var(--size-control-md)+2rem)] text-center">
@@ -269,10 +254,7 @@ export function PublicHero(props: PublicHeroProps) {
           )}
         </div>
 
-        <div
-          className="absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-2 text-text-inverted/70"
-          data-parity="hero-controls"
-        >
+        <div className="absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-2 text-text-inverted/70">
           <button
             aria-label={isPlaying ? "Pause hero video" : "Play hero video"}
             className={heroVideoControlClassName}
@@ -325,7 +307,7 @@ function HeroLead({ waitlist }: { waitlist: WaitlistPresentation }) {
 
 function HeroPosterPicture() {
   return (
-    <picture data-parity="hero-poster">
+    <picture>
       <source
         height={HERO_PORTRAIT_POSTER.height}
         media={HERO_PORTRAIT_POSTER.media}
@@ -336,7 +318,6 @@ function HeroPosterPicture() {
       <img
         alt=""
         className={heroFootageLayerClassName}
-        data-parity="hero-poster-image"
         fetchPriority="high"
         height={HERO_LANDSCAPE_POSTER.height}
         src={appUrl(HERO_LANDSCAPE_POSTER.path)}

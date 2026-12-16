@@ -43,7 +43,7 @@ export function StartChoice(props: StartChoiceProps) {
   const timeZone = useCalendarDayTimeZone();
 
   return (
-    <fieldset className="text-left" data-parity-root="StartChoice">
+    <fieldset className="text-left">
       <legend
         className="mb-4 font-heading text-xl text-text-primary"
         id={legendId}
@@ -68,7 +68,6 @@ export function StartChoice(props: StartChoiceProps) {
           id={`${baseId}-immediate`}
           itemRef={props.firstOptionRef}
           lead={IMMEDIATE_START_LEAD}
-          parityHook="option-immediate"
           value="immediate"
         >
           {IMMEDIATE_START_BODY}
@@ -76,7 +75,6 @@ export function StartChoice(props: StartChoiceProps) {
         <StartOption
           id={`${baseId}-waiting`}
           lead={WAITING_START_LEAD}
-          parityHook="option-waiting"
           value="waiting"
         >
           {WAITING_START_BODY}{" "}
@@ -88,12 +86,7 @@ export function StartChoice(props: StartChoiceProps) {
       </RadioGroup>
 
       {props.error ? (
-        <InlineProblem
-          className="mt-3"
-          data-parity="error"
-          id={errorId}
-          role="alert"
-        >
+        <InlineProblem className="mt-3" id={errorId} role="alert">
           {props.error}
         </InlineProblem>
       ) : null}
@@ -113,18 +106,15 @@ function StartOption(props: {
   id: string;
   itemRef?: Ref<HTMLButtonElement>;
   lead: string;
-  parityHook: string;
   value: StartChoiceValue;
 }) {
   return (
     <label
       className="flex cursor-pointer items-start gap-3 rounded-card border border-stroke-faint bg-surface-base px-5 py-4 text-left shadow-card transition-[border-color,box-shadow] has-[[data-state=checked]]:border-brand-primary"
-      data-parity={props.parityHook}
       htmlFor={props.id}
     >
       <RadioGroupItem
         className="mt-0.5"
-        data-parity={`start-radio-${props.value}`}
         id={props.id}
         ref={props.itemRef}
         value={props.value}

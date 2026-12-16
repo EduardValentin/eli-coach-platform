@@ -31,14 +31,6 @@ describe("ValueTile", () => {
     expect(within(tile).getByText("42g").tagName).toBe("DD");
   });
 
-  it("is a parity root", () => {
-    // arrange, act
-    const tile = renderTile("base");
-
-    // assert
-    expect(tile).toHaveAttribute("data-parity-root", "ValueTile");
-  });
-
   it("passes data attributes to its root", () => {
     // arrange, act
     render(

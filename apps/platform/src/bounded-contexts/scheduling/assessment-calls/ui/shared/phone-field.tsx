@@ -32,7 +32,7 @@ export function PhoneField(props: PhoneFieldProps) {
   const describedBy = error ? errorId : undefined;
 
   return (
-    <fieldset className="space-y-2" data-parity-root="PhoneField">
+    <fieldset className="space-y-2">
       <legend className="mb-2 text-sm leading-none font-medium text-text-label">
         {PHONE_FIELD_LABEL}
       </legend>

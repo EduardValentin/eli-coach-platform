@@ -77,13 +77,10 @@ export const meta: MetaFunction = () => [
 function CoachBrand() {
   return (
     <div className="flex min-w-0 items-center gap-3">
-      <div
-        className="flex size-10 shrink-0 items-center justify-center rounded-compact bg-text-primary text-text-inverted shadow-action"
-        data-parity="sidebar-brand-mark"
-      >
+      <div className="flex size-10 shrink-0 items-center justify-center rounded-compact bg-text-primary text-text-inverted shadow-action">
         <Dumbbell aria-hidden="true" className="-rotate-45" size={20} />
       </div>
-      <div className="min-w-0" data-parity="sidebar-brand-name">
+      <div className="min-w-0">
         <p className="font-heading text-lg font-semibold text-text-primary">
           Evoa
         </p>
@@ -98,10 +95,7 @@ function CoachBrand() {
 function CoachTopBarBrand() {
   return (
     <div className="flex min-w-0 items-center gap-3">
-      <div
-        className="flex size-8 shrink-0 items-center justify-center rounded-compact bg-text-primary text-text-inverted"
-        data-parity="top-bar-brand-mark"
-      >
+      <div className="flex size-8 shrink-0 items-center justify-center rounded-compact bg-text-primary text-text-inverted">
         <Dumbbell aria-hidden="true" className="-rotate-45" size={16} />
       </div>
       <span className="text-sm font-medium text-text-primary">
@@ -131,12 +125,12 @@ export default function CoachLayoutRoute() {
       }}
       navigationLabel="Coach portal navigation"
       sidebarActions={
-        <div className="contents" data-parity="notification-bell">
+        <div className="contents">
           <NotificationBell {...notificationBell} align="start" />
         </div>
       }
       topBarActions={
-        <div className="contents" data-parity="notification-bell">
+        <div className="contents">
           <NotificationBell
             {...notificationBell}
             onOpenChange={setIsTopBarBellOpen}

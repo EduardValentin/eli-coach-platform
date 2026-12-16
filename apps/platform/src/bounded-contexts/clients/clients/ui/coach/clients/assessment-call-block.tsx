@@ -39,7 +39,6 @@ export function AssessmentCallBlock({ client }: AssessmentCallBlockProps) {
 
   return (
     <CollapsiblePortalWidget
-      data-parity-root="AssessmentCallBlock"
       className="mb-8"
       headingId="assessment-call-panel-heading"
       icon={Video}
@@ -51,20 +50,13 @@ export function AssessmentCallBlock({ client }: AssessmentCallBlockProps) {
           className="col-span-full sm:col-span-1"
           label="Call"
           value={shortCallMoment(assessmentCall.startsAt, timeZone)}
-          valueParity="call-date"
         />
         <Reading
           as="dl-item"
           label="Name"
           value={`${assessmentCall.firstName} ${assessmentCall.lastName}`.trim()}
-          valueParity="call-name"
         />
-        <Reading
-          as="dl-item"
-          label="Email"
-          value={assessmentCall.email}
-          valueParity="call-email"
-        />
+        <Reading as="dl-item" label="Email" value={assessmentCall.email} />
         <Reading
           as="dl-item"
           label="Date of birth"
@@ -72,13 +64,11 @@ export function AssessmentCallBlock({ client }: AssessmentCallBlockProps) {
             assessmentCall.dateOfBirth,
             CALENDAR_DATE_TIME_ZONE,
           )}
-          valueParity="call-dob"
         />
         <Reading
           as="dl-item"
           label="Gender"
           value={labelForGender(assessmentCall.gender)}
-          valueParity="call-gender"
         />
         <Reading
           as="dl-item"
@@ -86,26 +76,22 @@ export function AssessmentCallBlock({ client }: AssessmentCallBlockProps) {
           value={
             findCountry(assessmentCall.country)?.name ?? assessmentCall.country
           }
-          valueParity="call-country"
         />
         <Reading
           as="dl-item"
           label="Phone"
           value={<PhoneLink phone={assessmentCall.phone} />}
-          valueParity="call-phone"
         />
         <Reading
           as="dl-item"
           label="Primary goal"
           value={labelForPrimaryGoal(assessmentCall.primaryGoal)}
-          valueParity="call-goal"
         />
         <Reading
           as="dl-item"
           className="col-span-full"
           label="Booking notes"
           value={assessmentCall.notes ?? ABSENT_VALUE}
-          valueParity="call-notes"
         />
       </dl>
     </CollapsiblePortalWidget>

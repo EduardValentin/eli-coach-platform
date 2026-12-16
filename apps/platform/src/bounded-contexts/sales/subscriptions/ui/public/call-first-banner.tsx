@@ -14,10 +14,7 @@ export function CallFirstBanner(props: CallFirstBannerProps) {
   const Heading = props.heading;
 
   return (
-    <div
-      className="relative z-10 w-full bg-brand-primary px-6 pt-24 pb-8 text-brand-primary-foreground shadow-md"
-      data-parity="call-first-banner"
-    >
+    <div className="relative z-10 w-full bg-brand-primary px-6 pt-24 pb-8 text-brand-primary-foreground shadow-md">
       <div className="mx-auto flex max-w-3xl flex-col items-center justify-between gap-6 text-center md:flex-row md:text-left">
         <div className="flex items-start gap-4 md:items-center">
           <AlertCircle

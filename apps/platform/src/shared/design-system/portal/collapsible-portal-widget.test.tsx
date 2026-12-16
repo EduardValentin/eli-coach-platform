@@ -17,7 +17,6 @@ function AssessmentCallWidget() {
   return (
     <CollapsiblePortalWidget
       className="mb-8"
-      data-parity-root="AssessmentCallBlock"
       headingId="assessment-call-heading"
       icon={Video}
       title="Assessment call"
@@ -107,7 +106,6 @@ describe("CollapsiblePortalWidget", () => {
       "shadow-soft",
       "mb-8",
     );
-    expect(region).toHaveAttribute("data-parity-root", "AssessmentCallBlock");
   });
 
   it("sets its title in the widget title type beside the icon", () => {

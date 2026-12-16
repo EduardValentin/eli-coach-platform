@@ -139,7 +139,6 @@ function WeekFace({ week, face, marks }: WeekFaceProps) {
           "gap-1.5 text-base": face === "row",
           "flex-col items-center text-sm leading-none": face === "stacked",
         })}
-        data-parity="plan-week-number"
       >
         {week.weekOfPlan}
         {marks.has("now") && (
@@ -150,22 +149,17 @@ function WeekFace({ week, face, marks }: WeekFaceProps) {
       </span>
       {week.formDay && face === "stacked" && (
         <span aria-hidden="true" className="flex items-center">
-          <CheckInDot ink={dotInk} parity="plan-week-check-in" />
+          <CheckInDot ink={dotInk} />
         </span>
       )}
       {face === "row" && (
         <>
           {week.formDay && (
-            <CheckInDot
-              className="absolute top-2 right-1.5"
-              ink={dotInk}
-              parity="plan-week-check-in"
-            />
+            <CheckInDot className="absolute top-2 right-1.5" ink={dotInk} />
           )}
           <span
             aria-hidden="true"
             className="text-caption font-medium whitespace-nowrap"
-            data-parity="plan-week-date"
           >
             {week.formDay ? dayMonthText(week.formDay) : NO_DATE}
           </span>
@@ -205,7 +199,6 @@ function WeekCell({
     "aria-current": marks.has("shown") ? ("true" as const) : undefined,
     "aria-label": `${action.label}: ${spokenWeek(week, marks)}`,
     className: weekCellClass(week, face, marks),
-    "data-parity": "plan-week",
     "data-week": week.weekOfPlan,
     onFocus,
     onPointerEnter,
@@ -241,7 +234,7 @@ function WeekCell({
 function CheckInKey() {
   return (
     <p className="flex items-center gap-2 text-sm text-text-secondary">
-      <CheckInDot ink="marker" parity="check-in-key-dot" />
+      <CheckInDot ink="marker" />
       Check-in form day, every two weeks
     </p>
   );
@@ -375,7 +368,6 @@ export function DatedPlanTimeline({
           aria-hidden="true"
           className="w-62"
           collisionPadding={PEEK_COLLISION_PADDING_PX}
-          data-parity="plan-week-peek"
           side="bottom"
         >
           <TimelineWeekPeek marks={marks} week={week} />
@@ -385,7 +377,7 @@ export function DatedPlanTimeline({
   }
 
   return (
-    <div className="grid gap-3" data-parity="plan-timeline" ref={ref}>
+    <div className="grid gap-3" ref={ref}>
       <div aria-label="Plan weeks" onKeyDown={toolbar.onKeyDown} role="toolbar">
         <TimelineBlocks
           blocks={blocks}

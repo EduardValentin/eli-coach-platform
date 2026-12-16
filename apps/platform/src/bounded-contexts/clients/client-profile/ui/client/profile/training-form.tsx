@@ -75,7 +75,6 @@ export function TrainingForm({ coaching, unitPreference }: TrainingFormProps) {
         id: "your-training-heading",
         title: "Your training",
       }}
-      parityRoot="ClientProfileTraining"
       submission={{ changed: form.formState.isDirty, onSubmit: submit, saving }}
     >
       <ProfileFieldRows

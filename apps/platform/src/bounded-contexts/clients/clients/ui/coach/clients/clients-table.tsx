@@ -73,7 +73,6 @@ export function ClientsTable({
         <TableRow>
           {SORTABLE_COLUMNS.map((column) => (
             <TableHead
-              data-parity={`sort-${column.key}`}
               key={column.key}
               onSort={() => onSort(column.key)}
               sort={tableSortFor(sort, column.key)}
@@ -92,11 +91,10 @@ export function ClientsTable({
             </TableCell>
           </TableRow>
         ) : (
-          clients.map((client, index) => (
+          clients.map((client) => (
             <ClientRow
               client={client}
               key={client.clientId}
-              position={index + 1}
               timeZone={timeZone}
             />
           ))
@@ -108,65 +106,44 @@ export function ClientsTable({
 
 type ClientRowProps = {
   client: ClientsTableRow;
-  position: number;
   timeZone: string;
 };
 
-function ClientRow({ client, position, timeZone }: ClientRowProps) {
+function ClientRow({ client, timeZone }: ClientRowProps) {
   const navigate = useNavigate();
   const name = clientFullName(client);
   const detailPath = coachClientPath(client.clientId);
   const linkLabel = rowLinkLabel(client);
-  const cellParity = (cell: string) => `row-${position}-${cell}`;
 
   return (
     <TableRow
       className="group cursor-pointer"
-      data-parity={`row-${position}`}
       onClick={() => void navigate(detailPath)}
     >
       <TableCell>
         <div className="flex items-center gap-3">
           <Avatar imageUrl={client.avatarSrc} name={name} tone="heading" />
           <div>
-            <p
-              className="text-sm font-semibold text-text-primary"
-              data-parity={cellParity("name")}
-            >
-              {name}
-            </p>
-            <p
-              className="mt-0.5 text-xs text-text-secondary"
-              data-parity={cellParity("email")}
-            >
-              {client.email}
-            </p>
+            <p className="text-sm font-semibold text-text-primary">{name}</p>
+            <p className="mt-0.5 text-xs text-text-secondary">{client.email}</p>
           </div>
         </div>
       </TableCell>
-      <TableCell data-parity={cellParity("status")}>
+      <TableCell>
         <div className="flex flex-wrap items-center gap-2">
           <ClientStatusBadge status={client.status} />
-          {client.needsRefund && (
-            <NeedsRefundBadge parity={cellParity("needs-refund")} />
-          )}
+          {client.needsRefund && <NeedsRefundBadge />}
         </div>
       </TableCell>
-      <TableCell
-        className="text-sm font-medium text-text-secondary"
-        data-parity={cellParity("bundle")}
-      >
+      <TableCell className="text-sm font-medium text-text-secondary">
         {client.bundleMonths === null
           ? ABSENT_VALUE
           : bundleLengthLabel(client.bundleMonths)}
       </TableCell>
-      <TableCell
-        className="text-sm text-text-secondary"
-        data-parity={cellParity("joined")}
-      >
+      <TableCell className="text-sm text-text-secondary">
         {formatJoinDate(client.joinedAt, timeZone)}
       </TableCell>
-      <TableCell data-parity={cellParity("actions")}>
+      <TableCell>
         <div className="flex items-center justify-end">
           <Link
             aria-label={linkLabel}
@@ -176,7 +153,6 @@ function ClientRow({ client, position, timeZone }: ClientRowProps) {
               size: "icon-xs",
               variant: "ghost-ink",
             })}
-            data-parity="row-link"
             onClick={(event) => event.stopPropagation()}
             title={linkLabel}
             to={detailPath}

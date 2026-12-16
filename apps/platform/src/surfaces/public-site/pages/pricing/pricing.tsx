@@ -94,10 +94,7 @@ export default function PricingRoute() {
   const { headerLine, waitlistCta } = PRICING_COPY[waitlist.mode];
 
   return (
-    <section
-      className="mx-auto max-w-7xl px-6 pt-32 pb-24"
-      data-parity-root="Pricing"
-    >
+    <section className="mx-auto max-w-7xl px-6 pt-32 pb-24">
       <header className="mx-auto mb-16 max-w-3xl text-center">
         <h1 className="mb-6 font-heading text-4xl font-medium tracking-tight text-text-primary md:text-5xl lg:text-6xl">
           Coaching Plans

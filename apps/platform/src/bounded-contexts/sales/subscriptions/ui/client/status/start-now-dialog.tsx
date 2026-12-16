@@ -23,9 +23,7 @@ export function StartNowDialog({ dialog }: { dialog: StartNowDialogWiring }) {
       title={START_NOW_TITLE}
     >
       {dialog.problem && (
-        <InlineProblem data-parity="start-now-problem" role="alert">
-          {dialog.problem}
-        </InlineProblem>
+        <InlineProblem role="alert">{dialog.problem}</InlineProblem>
       )}
     </ConfirmDialog>
   );

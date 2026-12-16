@@ -201,8 +201,6 @@ export function DayPanel({ day, context }: DayPanelProps) {
       <section
         aria-labelledby={dayHeadingId(day.weekday)}
         className={cn(cardVariants({ variant: "panel" }), "overflow-hidden")}
-        data-parity="day"
-        data-parity-root="DayPanel"
       >
         <DayHeader aids={aids} day={day} weekOfPlan={context.week.weekOfPlan} />
         <DayAidPanels aids={aids} sources={sources} />

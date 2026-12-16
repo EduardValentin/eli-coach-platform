@@ -44,13 +44,11 @@ export function ConfirmDialog({
   return (
     <Dialog onOpenChange={onOpenChange} open={open}>
       <DialogContent
-        data-parity-root="ConfirmDialog"
         description={description}
         details={details}
         footer={
           <>
             <Button
-              data-parity="cancel"
               onClick={() => onOpenChange(false)}
               size="sm"
               variant="ghost"
@@ -59,7 +57,6 @@ export function ConfirmDialog({
             </Button>
             <Button
               aria-busy={confirmPendingLabel ? true : undefined}
-              data-parity="confirm"
               disabled={confirmDisabled || confirmPendingLabel !== undefined}
               onClick={onConfirm}
               size="sm"

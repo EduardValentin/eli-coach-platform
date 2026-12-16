@@ -48,15 +48,11 @@ export default function ClientHomeRoute() {
     useLoaderData<typeof loader>();
 
   return (
-    <div className="w-full" data-parity="dashboard-page">
-      <div data-parity-root="ClientGreeting">
+    <div className="w-full">
+      <div>
         <PortalPageHeader
-          subtitle={
-            <span data-parity="subtitle">
-              Here is your daily snapshot and current focus.
-            </span>
-          }
-          title={<span data-parity="greeting">{greeting}</span>}
+          subtitle={<span>Here is your daily snapshot and current focus.</span>}
+          title={<span>{greeting}</span>}
         />
       </div>
       {programState === "published" ? (

@@ -22,10 +22,7 @@ export function ListPager<Item>({
   view: ListPage<Item>;
 }) {
   return (
-    <div
-      className="mt-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"
-      data-parity-root="ListPager"
-    >
+    <div className="mt-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
       <p className="text-xs text-text-muted">
         Showing {view.firstShown}–{view.lastShown} of {view.total}
       </p>

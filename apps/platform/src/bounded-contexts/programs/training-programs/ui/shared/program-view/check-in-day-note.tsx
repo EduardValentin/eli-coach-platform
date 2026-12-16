@@ -15,10 +15,7 @@ function checkInInstruction(weekOfPlan: number): string {
 
 export function CheckInDayNote({ weekOfPlan }: { weekOfPlan: number }) {
   return (
-    <p
-      className="flex max-w-measure items-baseline gap-2 text-sm text-text-primary"
-      data-parity="check-in-day"
-    >
+    <p className="flex max-w-measure items-baseline gap-2 text-sm text-text-primary">
       <CheckInDot className="translate-y-[-0.05em]" size="md" />
       <span>
         <strong className="font-semibold">{`${CHECK_IN_DAY_LABEL}.`}</strong>{" "}

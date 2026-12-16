@@ -27,7 +27,6 @@ export type ListedRefusal = PublishRefusal | PublishHold;
 type PublishRefusalListProps = {
   refusals: readonly ListedRefusal[];
   heading?: string;
-  hook?: string;
   blocks: readonly Block[];
   gender: ClientGender;
   onOpenBlock: (blockId: string) => void;
@@ -125,32 +124,19 @@ function rowContentOf(
   }
 }
 
-function RefusalText({
-  content,
-  hook,
-}: {
-  content: RefusalRowContent;
-  hook: string;
-}) {
+function RefusalText({ content }: { content: RefusalRowContent }) {
   return (
     <span className="flex min-w-0 flex-1 items-start gap-1.5 text-sm leading-snug">
       <CircleAlert
         aria-hidden="true"
         className="mt-0.5 size-4 shrink-0 text-feedback-danger"
-        data-parity={`${hook}-icon`}
       />
       <span className="grid min-w-0 gap-0.5">
-        <span
-          className="font-medium text-feedback-danger underline-offset-4 group-hover/finding:underline"
-          data-parity={`${hook}-message`}
-        >
+        <span className="font-medium text-feedback-danger underline-offset-4 group-hover/finding:underline">
           {content.message}
         </span>
         {content.secondLine && (
-          <span
-            className="text-text-secondary"
-            data-parity={`${hook}-second-line`}
-          >{` ${content.secondLine}`}</span>
+          <span className="text-text-secondary">{` ${content.secondLine}`}</span>
         )}
       </span>
     </span>
@@ -160,7 +146,6 @@ function RefusalText({
 export function PublishRefusalList({
   refusals,
   heading = "Before you can publish",
-  hook = "refusal",
   blocks,
   gender,
   onOpenBlock,
@@ -174,18 +159,15 @@ export function PublishRefusalList({
 
   return (
     <FindingSection footer={footer} heading={heading}>
-      {rows.map((content, index) => {
-        const rowHook = `${hook}-${index + 1}`;
+      {rows.map((content) => {
         const { blockId } = content;
 
         return (
           <li key={`${content.message}:${content.blockId ?? ""}`}>
             <FindingRow
-              arrowHook={`${rowHook}-arrow`}
               onOpen={blockId === null ? undefined : () => onOpenBlock(blockId)}
-              rowHook={rowHook}
             >
-              <RefusalText content={content} hook={rowHook} />
+              <RefusalText content={content} />
             </FindingRow>
           </li>
         );

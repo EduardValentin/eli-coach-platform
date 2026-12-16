@@ -209,7 +209,7 @@ describe("the waitlist confirmation page", () => {
     ).toBeInTheDocument();
     expect(
       screen.getByRole("main", { name: "Waitlist confirmation" }),
-    ).toHaveAttribute("data-parity-root", "WaitlistConfirm");
+    ).toBeInTheDocument();
     expect(screen.getByText("Waitlist")).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Confirm my email" }),

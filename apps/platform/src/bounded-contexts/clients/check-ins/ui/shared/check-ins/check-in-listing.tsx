@@ -210,7 +210,6 @@ export function CheckInListing<CheckIn extends ListedCheckIn>({
             )}
           </>
         }
-        filtersParity="checkin-filters"
         search={
           <>
             {search && (
@@ -230,11 +229,10 @@ export function CheckInListing<CheckIn extends ListedCheckIn>({
             />
           </>
         }
-        searchParity="checkin-search-sort"
         view={<CheckInTabsList awaitingViewerCount={awaitingViewerCount} />}
       />
 
-      <TabsContent data-parity="checkins-tab-panel" value={tab}>
+      <TabsContent value={tab}>
         {listPage.items.length === 0 ? (
           <EmptyState
             action={
@@ -249,7 +247,6 @@ export function CheckInListing<CheckIn extends ListedCheckIn>({
               )
             }
             description={emptyStateCopy.description}
-            descriptionParity="checkins-empty-description"
             icon={emptyStateCopy.icon}
             title={emptyStateCopy.title}
           />
@@ -260,7 +257,7 @@ export function CheckInListing<CheckIn extends ListedCheckIn>({
               className="space-y-3"
             >
               {listPage.items.map((checkIn) => (
-                <li data-parity="checkin-row" key={checkIn.id}>
+                <li key={checkIn.id}>
                   <div
                     className="rounded-card"
                     id={anchorIdOf(checkIn.id)}
@@ -293,14 +290,10 @@ function CheckInTabsList({
           {TAB_LABELS[value]}
           {value === "requests" && awaitingViewerCount > 0 && (
             <>
-              <Badge
-                aria-hidden="true"
-                data-parity="requests-count"
-                tone="count"
-              >
+              <Badge aria-hidden="true" tone="count">
                 {awaitingViewerCount}
               </Badge>
-              <span className="sr-only" data-parity="requests-count-sr">
+              <span className="sr-only">
                 {awaitingViewerCount} waiting on you
               </span>
             </>

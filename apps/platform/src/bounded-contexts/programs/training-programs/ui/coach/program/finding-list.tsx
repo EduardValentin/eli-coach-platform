@@ -7,29 +7,17 @@ const FINDING_ROW_CLASS =
 
 type FindingRowProps = {
   children: ReactNode;
-  arrowHook: string;
-  rowHook?: string;
   onOpen?: () => void;
 };
 
-export function FindingRow({
-  children,
-  arrowHook,
-  rowHook,
-  onOpen,
-}: FindingRowProps) {
+export function FindingRow({ children, onOpen }: FindingRowProps) {
   if (!onOpen) {
-    return (
-      <div className={FINDING_ROW_CLASS} data-parity={rowHook}>
-        {children}
-      </div>
-    );
+    return <div className={FINDING_ROW_CLASS}>{children}</div>;
   }
 
   return (
     <button
       className={cn("group/finding rounded-field", FINDING_ROW_CLASS)}
-      data-parity={rowHook}
       onClick={onOpen}
       type="button"
     >
@@ -37,7 +25,6 @@ export function FindingRow({
       <ArrowRight
         aria-hidden="true"
         className="shrink-0 text-text-secondary group-hover/finding:text-text-primary"
-        data-parity={arrowHook}
         size={16}
       />
     </button>
