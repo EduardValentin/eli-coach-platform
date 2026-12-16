@@ -4,7 +4,7 @@ Repository operating rules. `docs/architecture/`, `DESIGN.md`, and `PRD.md` are 
 
 ## Design Source of Truth
 
-`DESIGN.md` and the production design system are the source of truth for how the app looks.
+`DESIGN.md` and the production design system are the source of truth for how the app looks. `DESIGN.md` records current state, never history.
 
 ## Sources of Truth
 

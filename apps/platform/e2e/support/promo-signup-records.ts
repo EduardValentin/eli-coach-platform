@@ -2,7 +2,7 @@ import type pg from "pg";
 
 import type { PromoSignupStatus } from "~/bounded-contexts/sales/waitlist/public/coach-promo-signups";
 
-export type PromoSignupSeed = {
+type PromoSignupSeed = {
   email: string;
   signedUpAt: Date;
   status: PromoSignupStatus;
