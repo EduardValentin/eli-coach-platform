@@ -131,7 +131,7 @@ function Closing({ view }: { view: ProgramView }) {
   const showsLifestyle = useShowsText(view, LIFESTYLE);
   if (!showsNutrition && !showsLifestyle) return null;
   return (
-    <div data-print-page className="space-y-document-section">
+    <div data-parity-root="DocumentClosing" data-print-page className="space-y-document-section">
       <ClosingSection view={view} target={NUTRITION} title="Nutrition" />
       <ClosingSection view={view} target={LIFESTYLE} title="Lifestyle" />
     </div>
