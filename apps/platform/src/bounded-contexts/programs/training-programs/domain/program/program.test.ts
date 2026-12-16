@@ -1366,3 +1366,84 @@ describe("Program versionListing", () => {
     ]);
   });
 });
+
+describe("Program versionReading", () => {
+  const VERSION_ONE_PUBLISHED_AT = new Date("2026-12-04T12:00:00.000Z");
+  const VERSION_TWO_PUBLISHED_AT = new Date("2026-12-16T12:00:00.000Z");
+  const versionOneContent: ProgramContent = {
+    ...suggestedContent(),
+    header: { title: "Version one", focus: "", personalNote: "" },
+  };
+  const versionTwoContent: ProgramContent = {
+    ...suggestedContent(),
+    header: { title: "Version two", focus: "", personalNote: "" },
+  };
+  const program = programWith(
+    [
+      {
+        ...version(1, "superseded"),
+        content: versionOneContent,
+        publishedAt: VERSION_ONE_PUBLISHED_AT,
+      },
+      {
+        ...version(2, "published"),
+        content: versionTwoContent,
+        publishedAt: VERSION_TWO_PUBLISHED_AT,
+      },
+      version(3, "draft"),
+    ],
+    VERSION_ONE_PUBLISHED_AT,
+  );
+
+  it("reads a superseded version by its number, with its own content and publication time", () => {
+    // arrange
+    const versionNumber = 1;
+
+    // act
+    const reading = program.versionReading(versionNumber);
+
+    // assert
+    expect(reading?.plan.versionNumber).toBe(1);
+    expect(reading?.plan.publishedAt).toEqual(VERSION_ONE_PUBLISHED_AT);
+    expect(reading?.content).toEqual(versionOneContent);
+  });
+
+  it("reads the published version by its number as publishedReading does", () => {
+    // arrange
+    const versionNumber = 2;
+
+    // act
+    const reading = program.versionReading(versionNumber);
+
+    // assert
+    expect(reading).toEqual(program.publishedReading());
+    expect(reading?.content).toEqual(versionTwoContent);
+  });
+
+  it.each([3, 4, 0, -1, 1.5, Number.NaN])(
+    "reads nothing for %s, the draft's number included",
+    (versionNumber) => {
+      // arrange
+      const unreadable = program;
+
+      // act
+      const reading = unreadable.versionReading(versionNumber);
+
+      // assert
+      expect(reading).toBeNull();
+    },
+  );
+
+  it("reads nothing for a program without day 1", () => {
+    // arrange
+    const withoutDayOne = programWith([
+      { ...version(1, "published"), publishedAt: VERSION_ONE_PUBLISHED_AT },
+    ]);
+
+    // act
+    const reading = withoutDayOne.versionReading(1);
+
+    // assert
+    expect(reading).toBeNull();
+  });
+});

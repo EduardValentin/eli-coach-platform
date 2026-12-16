@@ -81,6 +81,8 @@ type ProgramPublishing =
   | { status: "refused"; refusals: PublishRefusal[] }
   | { status: "not-a-draft" };
 
+export type VersionReading = { plan: PublishedPlan; content: ProgramContent };
+
 export type PublishedPlan = {
   versionNumber: number;
   publishedAt: Date;
@@ -196,29 +198,17 @@ export class Program {
     return this.draftVersion()?.draftReading() ?? null;
   }
 
-  publishedReading(): { plan: PublishedPlan; content: ProgramContent } | null {
-    const published = this.publishedSnapshot();
-    const { dayOne } = this.fields;
+  publishedReading(): VersionReading | null {
+    return this.readingOf(this.publishedSnapshot());
+  }
 
-    if (!published?.publishedAt || !dayOne) {
-      return null;
-    }
+  /** A published or superseded version's own plan, publication time and content. Null for a draft, a number the program does not have, or a program without day 1. */
+  versionReading(versionNumber: number): VersionReading | null {
+    const snapshot = this.versions
+      .map((version) => version.toSnapshot())
+      .find((candidate) => candidate.number === versionNumber);
 
-    return {
-      plan: {
-        versionNumber: published.number,
-        publishedAt: published.publishedAt,
-        dayOne,
-        blocks: published.content.plan.blocks.map((block) => ({
-          id: block.id,
-          type: block.type,
-          weeks: block.weeks,
-          written: BlockFilling.isWritten(block),
-          filled: BlockFilling.isFilled(block),
-        })),
-      },
-      content: published.content,
-    };
+    return this.readingOf(snapshot);
   }
 
   publishedPlan(): PublishedPlan | null {
@@ -242,6 +232,32 @@ export class Program {
         return { number, status, publishedAt };
       })
       .sort((first, second) => first.number - second.number);
+  }
+
+  private readingOf(
+    snapshot: ProgramVersionSnapshot | undefined,
+  ): VersionReading | null {
+    const { dayOne } = this.fields;
+
+    if (!snapshot?.publishedAt || !dayOne || snapshot.status === "draft") {
+      return null;
+    }
+
+    return {
+      plan: {
+        versionNumber: snapshot.number,
+        publishedAt: snapshot.publishedAt,
+        dayOne,
+        blocks: snapshot.content.plan.blocks.map((block) => ({
+          id: block.id,
+          type: block.type,
+          weeks: block.weeks,
+          written: BlockFilling.isWritten(block),
+          filled: BlockFilling.isFilled(block),
+        })),
+      },
+      content: snapshot.content,
+    };
   }
 
   private publishedSnapshot(): ProgramVersionSnapshot | undefined {
