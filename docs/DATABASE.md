@@ -31,13 +31,10 @@ The application schema is `app`. Bootstrap owns role creation and schema/grant r
 
 ## Local Development
 
-Prepare the local env files and store asset root once:
+Prepare the local env files and storage roots once:
 
 ```bash
-pnpm secrets:local:prepare
-pnpm store:assets:local:prepare
-pnpm client:media:local:prepare
-pnpm client:resources:local:prepare
+pnpm local:prepare
 ```
 
 Start the full local stack:
@@ -63,10 +60,9 @@ If you need to rerun the database setup manually against an existing local volum
 pnpm db:setup:local
 ```
 
-You can also run the steps individually:
+To apply migrations and seeds alone:
 
 ```bash
-pnpm db:bootstrap:local
 pnpm db:migrate
 ```
 
