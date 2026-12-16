@@ -351,6 +351,29 @@ jobs:
           [[ "${image}" == "${TAG%:*}@sha256:"* ]] || { echo "unexpected image reference: ${image}"; exit 1; }
           echo "${OUTPUT}=${image}" >> "$GITHUB_OUTPUT"
 
+  # The one check the default-branch ruleset requires. A job skipped because its
+  # files did not change counts as passed. A pull-request job missing from
+  # `needs` is not required, so add every new one here.
+  all_checks:
+    name: All checks passed
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    needs:
+      - changes
+      - static
+      - unit
+      - build
+      - prototype
+      - integration
+      - images
+      - deploy_checks
+    if: always()
+    steps:
+      - name: Fail when a job failed or was cancelled
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1
+
   deploy_test:
     name: Deploy to TEST
     runs-on: ubuntu-24.04
@@ -364,6 +387,8 @@ jobs:
       - images
       - deploy_checks
     if: github.event_name == 'push'
+    # Only runs on main may use this environment, which holds the TEST deploy credentials.
+    environment: test
     permissions:
       contents: read
       packages: read
