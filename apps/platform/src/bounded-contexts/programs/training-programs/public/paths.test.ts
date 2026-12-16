@@ -2,7 +2,11 @@ import { matchPath } from "react-router";
 import { describe, expect, it } from "vitest";
 
 import {
+  CLIENT_EXERCISE_ROUTE_SEGMENT,
+  CLIENT_PROGRAM_DOCUMENT_ROUTE_SEGMENT,
   CLIENT_PROGRAM_PATH,
+  ownExercisePath,
+  ownProgramDocumentPath,
   ownExerciseVideoPath,
   PROGRAM_BUILDER_ROUTE_SEGMENT,
   PROGRAM_DOCUMENT_ROUTE_SEGMENT,
@@ -80,6 +84,48 @@ describe("training program paths", () => {
     // assert
     expect(link).toBe(`/coach/clients/${CLIENT_ID}/program/document/2`);
     expect(match?.params).toEqual({ clientId: CLIENT_ID, version: "2" });
+  });
+
+  it("links her to the document of her published version, under her program", () => {
+    // arrange
+    const link = ownProgramDocumentPath();
+
+    // act
+    const match = matchPath(
+      `/client/${CLIENT_PROGRAM_DOCUMENT_ROUTE_SEGMENT}`,
+      link,
+    );
+
+    // assert
+    expect(link).toBe("/client/program/document");
+    expect(match?.params.version).toBeUndefined();
+  });
+
+  it("links her to the document of one of her versions by its number", () => {
+    // arrange
+    const link = ownProgramDocumentPath(2);
+
+    // act
+    const match = matchPath(
+      `/client/${CLIENT_PROGRAM_DOCUMENT_ROUTE_SEGMENT}`,
+      link,
+    );
+
+    // assert
+    expect(link).toBe("/client/program/document/2");
+    expect(match?.params.version).toBe("2");
+  });
+
+  it("links her to one exercise's page in her portal", () => {
+    // arrange
+    const link = ownExercisePath("squat");
+
+    // act
+    const match = matchPath(`/client/${CLIENT_EXERCISE_ROUTE_SEGMENT}`, link);
+
+    // assert
+    expect(link).toBe("/client/exercises/squat");
+    expect(match?.params.exerciseId).toBe("squat");
   });
 
   it("addresses the publication of a client's draft", () => {

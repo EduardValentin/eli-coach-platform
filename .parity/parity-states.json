@@ -9896,5 +9896,9 @@
   "document-reading": [],
   "document-mid-plan": [],
   "document-draft": [],
-  "document-unavailable": []
+  "document-unavailable": [],
+  "document-client-reading": [],
+  "document-client-superseded": [],
+  "document-client-unavailable": [],
+  "document-on-its-way": []
 }

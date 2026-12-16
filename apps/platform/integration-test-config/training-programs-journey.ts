@@ -620,6 +620,16 @@ export class TrainingProgramsJourney {
     return this.send(requester, `${OWN_PROGRAM_PAGE}${search}`);
   }
 
+  /** Her document, of her published version without a version, else of the version as the address writes it. */
+  openOwnDocument(requester: Requester, version?: string): Promise<Response> {
+    const document = `${OWN_PROGRAM_PAGE}/document`;
+
+    return this.send(
+      requester,
+      version === undefined ? document : `${document}/${version}`,
+    );
+  }
+
   /** The request her portal's player sends for one exercise's video, answered as it comes. */
   openOwnExerciseVideo(
     requester: Requester,

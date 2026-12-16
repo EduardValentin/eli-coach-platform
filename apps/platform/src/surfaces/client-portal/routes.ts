@@ -1,7 +1,10 @@
 import { index, prefix, relative } from "@react-router/dev/routes";
 
 import { CLIENT_PORTAL_ROUTE_SEGMENT } from "../../bounded-contexts/access/public/paths";
-import { CLIENT_PROGRAM_ROUTE_SEGMENT } from "../../bounded-contexts/programs/training-programs/public/paths";
+import {
+  CLIENT_PROGRAM_DOCUMENT_ROUTE_SEGMENT,
+  CLIENT_PROGRAM_ROUTE_SEGMENT,
+} from "../../bounded-contexts/programs/training-programs/public/paths";
 import { clientsRoutes } from "../../bounded-contexts/clients/routes";
 import { CLIENT_SETTINGS_ROUTE_SEGMENT } from "../../bounded-contexts/sales/subscriptions/public/paths";
 import { salesRoutes } from "../../bounded-contexts/sales/routes";
@@ -19,6 +22,10 @@ export const clientPortalRoutes = [
       ]),
       ...clientsRoutes.clientPortal,
       ...salesRoutes.clientPortal,
+      route(
+        CLIENT_PROGRAM_DOCUMENT_ROUTE_SEGMENT,
+        "./pages/program-document/program-document.tsx",
+      ),
     ]),
   ]),
   // Deploy healthchecks and PWA installs read these without a session, so

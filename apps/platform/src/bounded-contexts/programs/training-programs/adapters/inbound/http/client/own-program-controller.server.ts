@@ -1,4 +1,4 @@
-import type { LoaderFunctionArgs } from "react-router";
+import { data, type LoaderFunctionArgs } from "react-router";
 import { z } from "zod";
 
 import {
@@ -8,18 +8,33 @@ import {
 import { accessContext } from "~/bounded-contexts/access/public/session";
 import type {
   OpenOwnExerciseVideoUseCase,
+  ReadOwnProgramDocumentUseCase,
   ReadOwnProgramUseCase,
+  RequestedVersion,
 } from "~/bounded-contexts/programs/training-programs/domain/program";
 import type {
   OwnProgramState,
   OwnProgramView,
 } from "~/bounded-contexts/programs/training-programs/public/own-program";
 import { presentProgramPlan } from "~/bounded-contexts/programs/training-programs/public/program-page";
+import {
+  versionNumberOf,
+  type OwnProgramDocumentView,
+} from "~/bounded-contexts/programs/training-programs/public/program-document";
+
+import { appAddressOf } from "~/bounded-contexts/programs/training-programs/adapters/inbound/http/app-address";
+import { programDocumentContentOf } from "~/bounded-contexts/programs/training-programs/adapters/inbound/http/program-document-content.server";
 
 type OwnProgramControllerOptions = {
   readOwnProgramUseCase: ReadOwnProgramUseCase;
   openOwnExerciseVideoUseCase: OpenOwnExerciseVideoUseCase;
+  readOwnProgramDocumentUseCase: ReadOwnProgramDocumentUseCase;
+  publicAppUrl: string;
+  appBasePath: string;
 };
+
+type OwnDocumentAnswer =
+  OwnProgramDocumentView | ReturnType<typeof data<OwnProgramDocumentView>>;
 
 type ExerciseVideoAddress = { exerciseId?: string; videoId?: string };
 
@@ -64,6 +79,35 @@ export class OwnProgramController {
     return state;
   }
 
+  async loadOwnDocument(
+    args: LoaderFunctionArgs,
+    version: string | undefined,
+  ): Promise<OwnDocumentAnswer> {
+    const client = args.context
+      .get(accessContext)
+      .requirePortalAccess("CLIENT");
+    const reading = await this.options.readOwnProgramDocumentUseCase.execute({
+      authSubjectId: client.authSubjectId,
+      requested: this.requestedVersionOf(version),
+    });
+
+    switch (reading.status) {
+      case "awaiting":
+        return { state: "awaiting" };
+      case "unavailable":
+        return data({ state: "unavailable" }, { status: 404 });
+      case "document":
+        return {
+          state: "document",
+          document: programDocumentContentOf(
+            reading.client,
+            reading.document,
+            appAddressOf(this.options),
+          ),
+        };
+    }
+  }
+
   async openExerciseVideo(
     args: LoaderFunctionArgs,
     address: ExerciseVideoAddress,
@@ -93,6 +137,16 @@ export class OwnProgramController {
     }
 
     return createPrivateMediaResponse(opening);
+  }
+
+  private requestedVersionOf(version: string | undefined): RequestedVersion {
+    if (version === undefined) return { kind: "published" };
+
+    const versionNumber = versionNumberOf(version);
+
+    return versionNumber === null
+      ? { kind: "malformed" }
+      : { kind: "numbered", versionNumber };
   }
 
   private notFoundResponse(): Response {

@@ -5,6 +5,7 @@ import {
   DiscardProgramDraftUseCase,
   OpenOwnExerciseVideoUseCase,
   PublishProgramUseCase,
+  ReadOwnProgramDocumentUseCase,
   ReadOwnProgramUseCase,
   ReadProgramCardUseCase,
   ReadProgramDocumentUseCase,
@@ -130,6 +131,15 @@ export function composeTrainingProgramsFeature(
           handles.exerciseVideosFacade,
         ),
       }),
+      readOwnProgramDocumentUseCase: new ReadOwnProgramDocumentUseCase({
+        ...planReads,
+        ownClientPort,
+        clientIdentityPort: programReads.clientIdentityPort,
+        programStorePort: postgresProgramStoreRepository,
+        libraryExercisesPort: exerciseLibrary.libraryExercisesPort,
+      }),
+      publicAppUrl: handles.publicAppUrl,
+      appBasePath: handles.appBasePath,
     }),
     coachProgramController: new CoachProgramController({
       readProgramCardUseCase: new ReadProgramCardUseCase({

@@ -27,6 +27,11 @@ export type CoachProgramDocumentView =
     }
   | { state: "unavailable"; client: ClientIdentity };
 
+export type OwnProgramDocumentView =
+  | { state: "document"; document: ProgramDocumentContent }
+  | { state: "awaiting" }
+  | { state: "unavailable" };
+
 const VERSION_IN_ADDRESS = /^[1-9]\d{0,5}$/;
 
 /** A version in an address: digits only, no leading zero, at most six. Anything else is null. */

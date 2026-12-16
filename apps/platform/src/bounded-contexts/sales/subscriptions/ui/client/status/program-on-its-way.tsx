@@ -36,12 +36,19 @@ function awaitedTextOf(line: AwaitedProgramLine, timeZone: string): string {
   }
 }
 
+/** The line that says where her program stands while nothing is published. */
+export function useAwaitedProgramText(status: ProgramStatus | null): string {
+  const timeZone = useCalendarDayTimeZone();
+
+  return awaitedTextOf(awaitedProgramLineOf(status), timeZone);
+}
+
 export function ProgramOnItsWay({
   status,
   dashboardHref,
 }: ProgramOnItsWayProps) {
-  const timeZone = useCalendarDayTimeZone();
   const line = awaitedProgramLineOf(status);
+  const awaitedText = useAwaitedProgramText(status);
 
   return (
     <div className={cardVariants({ variant: "panel" })}>
@@ -57,7 +64,7 @@ export function ProgramOnItsWay({
             </Link>
           )
         }
-        description={awaitedTextOf(line, timeZone)}
+        description={awaitedText}
         descriptionParity="awaited-line"
         icon={ClipboardList}
         title="Your program is on its way"

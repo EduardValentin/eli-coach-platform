@@ -163,6 +163,11 @@ export {
 } from "./read-program-page-use-case";
 export { ReadProgramDocumentUseCase } from "./read-program-document-use-case";
 export {
+  ReadOwnProgramDocumentUseCase,
+  type OwnProgramDocumentReading,
+  type RequestedVersion,
+} from "./read-own-program-document-use-case";
+export {
   ReadProgramDraftUseCase,
   type ProgramDraftReading,
 } from "./read-program-draft-use-case";

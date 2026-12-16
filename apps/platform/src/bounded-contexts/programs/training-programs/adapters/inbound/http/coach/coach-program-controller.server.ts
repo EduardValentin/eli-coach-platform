@@ -1,7 +1,6 @@
 import type {
   AnnounceProgramPublicationUseCase,
   ClientCoachingFacts,
-  ClientIdentity,
   DiscardProgramDraftResult,
   DiscardProgramDraftUseCase,
   ProgramCardReading,
@@ -22,7 +21,6 @@ import type {
   StartNextVersionUseCase,
   StartProgramResult,
   StartProgramUseCase,
-  VersionDocument,
 } from "~/bounded-contexts/programs/training-programs/domain/program";
 import {
   createBadRequestResponse,
@@ -69,7 +67,6 @@ import {
 import {
   versionNumberOf,
   type CoachProgramDocumentView,
-  type ProgramDocumentContent,
 } from "~/bounded-contexts/programs/training-programs/public/program-document";
 import {
   PROGRAM_VERSION_START_ERRORS,
@@ -92,6 +89,7 @@ import {
 import { coachClientPath } from "~/bounded-contexts/clients/public/paths";
 
 import { appAddressOf } from "~/bounded-contexts/programs/training-programs/adapters/inbound/http/app-address";
+import { programDocumentContentOf } from "~/bounded-contexts/programs/training-programs/adapters/inbound/http/program-document-content.server";
 
 type CoachProgramControllerOptions = {
   readProgramCardUseCase: ReadProgramCardUseCase;
@@ -274,7 +272,11 @@ export class CoachProgramController {
         return {
           state: "document",
           client: reading.client,
-          document: this.documentContentOf(reading.client, reading.document),
+          document: programDocumentContentOf(
+            reading.client,
+            reading.document,
+            appAddressOf(this.options),
+          ),
         };
     }
   }
@@ -495,19 +497,6 @@ export class CoachProgramController {
 
   private missingDocument(view: CoachProgramDocumentView): DocumentAnswer {
     return data(view, { status: 404 });
-  }
-
-  private documentContentOf(
-    client: ClientIdentity,
-    { content, level, language, libraryExercises, ...plan }: VersionDocument,
-  ): ProgramDocumentContent {
-    return {
-      plan: presentProgramPlan(plan),
-      reading: { content, level, language, libraryExercises },
-      clientName: `${client.firstName} ${client.lastName}`.trim(),
-      clientFirstName: client.firstName,
-      appAddress: appAddressOf(this.options),
-    };
   }
 
   private publishedVersionOne(result: PublishProgramResult): boolean {
