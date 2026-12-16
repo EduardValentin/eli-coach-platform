@@ -42,7 +42,7 @@ export function DayPage({ week, day, rhythm, children }: DayPageProps) {
   const anchor = dayPageAnchor(week, day);
   const ids: HeadIds = { date: `${anchor}-date`, heading: `${anchor}-heading` };
   return (
-    <article id={anchor} aria-labelledby={`${ids.date} ${ids.heading}`} data-print-page className={RHYTHM_CLASS[rhythm]}>
+    <article id={anchor} aria-labelledby={`${ids.date} ${ids.heading}`} data-parity-root="DayPage" data-print-page className={RHYTHM_CLASS[rhythm]}>
       <DayPageHead week={week} day={day} ids={ids} />
       {children}
     </article>

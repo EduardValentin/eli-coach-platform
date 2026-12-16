@@ -264,12 +264,13 @@ export function SegmentBlock({
 
 type SegmentListProps = {
   segments: readonly CardioSegment[];
+  size?: SegmentSize;
   children: (segment: CardioSegment, index: number) => ReactNode;
 };
 
-export function SegmentList({ segments, children }: SegmentListProps) {
+export function SegmentList({ segments, size, children }: SegmentListProps) {
   return (
-    <UnitList items={segments} keyOf={(segment) => segment.id}>
+    <UnitList items={segments} keyOf={(segment) => segment.id} size={size}>
       {children}
     </UnitList>
   );

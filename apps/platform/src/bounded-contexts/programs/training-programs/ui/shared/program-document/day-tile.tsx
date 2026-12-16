@@ -17,6 +17,10 @@ import {
 } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/day-cell";
 import type { WeekDay } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/week-view";
 
+/** One seventh of the sheet less the week row's gaps, so a day page's tile matches its tile in the week row. */
+export const DAY_TILE_COLUMNS_CLASS =
+  "sm:grid-cols-[calc((100%-6*var(--week-column-gap))/7)_minmax(0,1fr)] sm:gap-x-[4.5mm]";
+
 /**
  * The printed day's square tile: weekday, date and glyph, read aloud by whatever names the day beside it.
  * In the week agenda on a phone it is `max-sm:contents`, and its parts take their places in the agenda row.

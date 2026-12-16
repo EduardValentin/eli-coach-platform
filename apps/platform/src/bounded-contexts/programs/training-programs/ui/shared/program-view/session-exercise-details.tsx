@@ -68,7 +68,7 @@ export function coolDownAmount(
   return { value: String(item.seconds), unit: perSideUnit(exercise, "s") };
 }
 
-function shownSwapsOf(
+export function shownSwapsOf(
   row: WeekRow,
   findExercise: FindExercise,
 ): LibraryExercise[] {
