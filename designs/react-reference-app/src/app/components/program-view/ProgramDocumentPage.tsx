@@ -80,7 +80,7 @@ function PrintNotice() {
   return (
     <>
       <Alert
-        className="sm:order-last sm:mb-8 sm:mt-3 sm:basis-full"
+        className="sm:order-last sm:-mt-5 sm:mb-8 sm:basis-full"
         action={
           <AlertAction onClick={copy}>
             <span className="grid">
@@ -131,7 +131,7 @@ function PrintAction() {
 
   return (
     <div className="mb-8 grid gap-2 sm:contents">
-      <Button size="md" className={cn('w-full sm:w-auto', !noticed && 'sm:mb-8')} onClick={print}>
+      <Button size="md" className={'w-full sm:mb-8 sm:w-auto'} onClick={print}>
         <Printer aria-hidden="true" />
         Print or save as PDF
       </Button>

@@ -167,6 +167,7 @@ function activateOnSpace(event: KeyboardEvent<HTMLAnchorElement>) {
 
 function ModeSwitch({ selected, locationOf, onSwitchMode }: Pick<EditorRailProps, 'selected' | 'locationOf' | 'onSwitchMode'>) {
   const modes = showsVersionTexts(useAppState().appState.programScope) ? MODES : STRUCTURE_ONLY;
+  if (modes.length < 2) return null;
   return (
     <TabsList aria-label="Editing mode" className="w-full">
       {modes.map(option => (

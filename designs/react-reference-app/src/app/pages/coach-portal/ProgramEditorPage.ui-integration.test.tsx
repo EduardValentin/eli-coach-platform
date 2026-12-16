@@ -1160,6 +1160,8 @@ describe('the program editor as the document story ships it', () => {
 
     // assert
     expect(screen.queryByRole('tab', { name: 'Texts' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('tablist', { name: 'Editing mode' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: 'Structure' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Continue to texts' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Preview as client' })).not.toBeInTheDocument();
   });
@@ -1172,7 +1174,9 @@ describe('the program editor as the document story ships it', () => {
     await OPEN_LAST_BLOCK(user);
 
     // assert
-    expect(screen.getByRole('tab', { name: 'Texts' })).toBeInTheDocument();
+    const modes = screen.getByRole('tablist', { name: 'Editing mode' });
+    expect(within(modes).getByRole('tab', { name: 'Structure' })).toBeInTheDocument();
+    expect(within(modes).getByRole('tab', { name: 'Texts' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Continue to texts' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Preview as client' })).toBeInTheDocument();
   });
