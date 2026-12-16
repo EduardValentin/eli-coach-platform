@@ -20,7 +20,7 @@ type ReadOwnExerciseUseCaseOptions = {
   libraryExercisesPort: Pick<LibraryExercisesPort, "listUsedByProgram">;
 };
 
-const NOT_FOUND: OwnExerciseReading = { status: "not-found" };
+const NOT_FOUND: OwnExerciseReading = Object.freeze({ status: "not-found" });
 
 export class ReadOwnExerciseUseCase {
   constructor(private readonly options: ReadOwnExerciseUseCaseOptions) {}

@@ -1518,24 +1518,33 @@ describe("Program published cues and swaps", () => {
   ]);
 
   it("gives the cues the coach wrote for an exercise in the published version's rows, each once and trimmed", () => {
+    // arrange
+    const libraryCues = "Library cue.";
+
     // act
-    const cues = program.publishedCuesOf(SQUAT_ID, "Library cue.");
+    const cues = program.publishedCuesOf(SQUAT_ID, libraryCues);
 
     // assert
     expect(cues).toEqual(["Brace first.", "Slow down."]);
   });
 
   it("gives the library's cues when no row of the published version has any", () => {
+    // arrange
+    const libraryCues = " Step long. ";
+
     // act
-    const cues = program.publishedCuesOf(LUNGE_ID, " Step long. ");
+    const cues = program.publishedCuesOf(LUNGE_ID, libraryCues);
 
     // assert
     expect(cues).toEqual(["Step long."]);
   });
 
   it("gives no cues when neither the rows nor the library has any", () => {
+    // arrange
+    const libraryCues = "  ";
+
     // act
-    const cues = program.publishedCuesOf(LUNGE_ID, "  ");
+    const cues = program.publishedCuesOf(LUNGE_ID, libraryCues);
 
     // assert
     expect(cues).toEqual([]);
@@ -1545,8 +1554,11 @@ describe("Program published cues and swaps", () => {
     ["only the draft's rows", ROW_ID],
     ["only a superseded version's rows", LUNGE_ID],
   ])("leaves cues written in %s out", (_case, exerciseId) => {
+    // arrange
+    const libraryCues = "Library cue.";
+
     // act
-    const cues = program.publishedCuesOf(exerciseId, "Library cue.");
+    const cues = program.publishedCuesOf(exerciseId, libraryCues);
 
     // assert
     expect(cues).toEqual(["Library cue."]);

@@ -11,7 +11,10 @@ import {
 import type { LibraryExercise } from "./library-exercise";
 import { Program } from "./program";
 import type { ExerciseRow, ProgramContent } from "./program-content";
-import { ReadOwnExerciseUseCase } from "./read-own-exercise-use-case";
+import {
+  ReadOwnExerciseUseCase,
+  type OwnExerciseReading,
+} from "./read-own-exercise-use-case";
 
 const AUTH_SUBJECT_ID = "auth-subject-1";
 const CLIENT_ID = "client-1";
@@ -42,7 +45,7 @@ const LIBRARY_NAMES: Record<string, string> = {
   [UNUSED_ID]: "Hip thrust",
 };
 
-function libraryExerciseOf(id: string, archived: boolean): LibraryExercise {
+function libraryExerciseOf(id: string): LibraryExercise {
   return {
     id,
     name: LIBRARY_NAMES[id],
@@ -57,8 +60,12 @@ function libraryExerciseOf(id: string, archived: boolean): LibraryExercise {
     tags: [],
     cues: `${LIBRARY_NAMES[id]} library cue.`,
     videoPath: null,
-    archived,
+    archived: false,
   };
+}
+
+function archivedLibraryExerciseOf(id: string): LibraryExercise {
+  return { ...libraryExerciseOf(id), archived: true };
 }
 
 function cuedRow(
@@ -179,14 +186,11 @@ type Arrangement = {
   archivedIds?: string[];
 };
 
-function readOwnExercise(
-  exerciseId: string,
-  {
-    clientId = CLIENT_ID,
-    programs = [PROGRAM, OTHER_CLIENT_PROGRAM],
-    archivedIds = [],
-  }: Arrangement = {},
-) {
+function arrangeUseCase({
+  clientId = CLIENT_ID,
+  programs = [PROGRAM, OTHER_CLIENT_PROGRAM],
+  archivedIds = [],
+}: Arrangement = {}) {
   const libraryAskedFor: (readonly string[])[] = [];
   const readOwnExerciseUseCase = new ReadOwnExerciseUseCase({
     ownClientPort: {
@@ -203,7 +207,11 @@ function readOwnExercise(
 
         return exerciseIds
           .filter((id) => id in LIBRARY_NAMES)
-          .map((id) => libraryExerciseOf(id, archivedIds.includes(id)))
+          .map((id) =>
+            archivedIds.includes(id)
+              ? archivedLibraryExerciseOf(id)
+              : libraryExerciseOf(id),
+          )
           .sort((first, second) => first.name.localeCompare(second.name));
       },
     },
@@ -211,19 +219,15 @@ function readOwnExercise(
 
   return {
     libraryAskedFor,
-    reading: readOwnExerciseUseCase.execute({
-      authSubjectId: AUTH_SUBJECT_ID,
-      exerciseId,
-    }),
+    read: (exerciseId: string) =>
+      readOwnExerciseUseCase.execute({
+        authSubjectId: AUTH_SUBJECT_ID,
+        exerciseId,
+      }),
   };
 }
 
-async function exerciseReadingOf(
-  exerciseId: string,
-  arrangement?: Arrangement,
-) {
-  const reading = await readOwnExercise(exerciseId, arrangement).reading;
-
+function exerciseOf(reading: OwnExerciseReading) {
   if (reading.status !== "exercise") throw new Error("expected an exercise");
 
   return reading;
@@ -239,20 +243,25 @@ describe("ReadOwnExerciseUseCase", () => {
   ])(
     "opens for an exercise her published version uses as %s",
     async (_place, exerciseId) => {
+      // arrange
+      const { read } = arrangeUseCase();
+
       // act
-      const reading = await readOwnExercise(exerciseId).reading;
+      const reading = await read(exerciseId);
 
       // assert
-      expect(reading.status).toBe("exercise");
-      expect(reading.status === "exercise" && reading.exercise).toEqual(
-        libraryExerciseOf(exerciseId, false),
+      expect(exerciseOf(reading).exercise).toEqual(
+        libraryExerciseOf(exerciseId),
       );
     },
   );
 
   it("opens for an exercise only a superseded version uses, with the library's cues and no swaps", async () => {
+    // arrange
+    const { read } = arrangeUseCase();
+
     // act
-    const reading = await exerciseReadingOf(LUNGE_ID);
+    const reading = exerciseOf(await read(LUNGE_ID));
 
     // assert
     expect(reading.exercise.id).toBe(LUNGE_ID);
@@ -261,16 +270,22 @@ describe("ReadOwnExerciseUseCase", () => {
   });
 
   it("gives her the cues of her published version", async () => {
+    // arrange
+    const { read } = arrangeUseCase();
+
     // act
-    const reading = await exerciseReadingOf(SQUAT_ID);
+    const reading = exerciseOf(await read(SQUAT_ID));
 
     // assert
     expect(reading.cues).toEqual(["Brace first.", "Slow down."]);
   });
 
   it("lists her swaps in the order the coach stored them, not the library's", async () => {
+    // arrange
+    const { read } = arrangeUseCase();
+
     // act
-    const reading = await exerciseReadingOf(SQUAT_ID);
+    const reading = exerciseOf(await read(SQUAT_ID));
 
     // assert
     expect(reading.swaps.map(({ id }) => id)).toEqual([
@@ -289,22 +304,39 @@ describe("ReadOwnExerciseUseCase", () => {
     ["that does not exist", "not-an-exercise"],
     ["her version uses but the library no longer returns", DROPPED_ID],
   ])("answers not-found for an exercise %s", async (_case, exerciseId) => {
+    // arrange
+    const { read } = arrangeUseCase();
+
     // act
-    const reading = await readOwnExercise(exerciseId).reading;
+    const reading = await read(exerciseId);
 
     // assert
     expect(reading).toEqual({ status: "not-found" });
   });
 
-  it("answers not-found for an account that is no client", async () => {
+  it("answers not-found for a client with no program", async () => {
     // arrange
-    const arrangement = { clientId: null };
+    const { read, libraryAskedFor } = arrangeUseCase({
+      programs: [OTHER_CLIENT_PROGRAM],
+    });
 
     // act
-    const { reading, libraryAskedFor } = readOwnExercise(SQUAT_ID, arrangement);
+    const reading = await read(SQUAT_ID);
 
     // assert
-    expect(await reading).toEqual({ status: "not-found" });
+    expect(reading).toEqual({ status: "not-found" });
+    expect(libraryAskedFor).toEqual([]);
+  });
+
+  it("answers not-found for an account that is no client", async () => {
+    // arrange
+    const { read, libraryAskedFor } = arrangeUseCase({ clientId: null });
+
+    // act
+    const reading = await read(SQUAT_ID);
+
+    // assert
+    expect(reading).toEqual({ status: "not-found" });
     expect(libraryAskedFor).toEqual([]);
   });
 
@@ -319,9 +351,10 @@ describe("ReadOwnExerciseUseCase", () => {
         ]),
       ),
     ]);
+    const { read } = arrangeUseCase({ programs: [program] });
 
     // act
-    const reading = await exerciseReadingOf(SQUAT_ID, { programs: [program] });
+    const reading = exerciseOf(await read(SQUAT_ID));
 
     // assert
     expect(reading.swaps.map(({ id }) => id)).toEqual([
@@ -332,23 +365,27 @@ describe("ReadOwnExerciseUseCase", () => {
 
   it("reads an archived exercise and its archived swaps as any other", async () => {
     // arrange
-    const arrangement = { archivedIds: [SQUAT_ID, LEG_PRESS_ID, GOBLET_ID] };
+    const { read } = arrangeUseCase({
+      archivedIds: [SQUAT_ID, LEG_PRESS_ID, GOBLET_ID],
+    });
 
     // act
-    const reading = await exerciseReadingOf(SQUAT_ID, arrangement);
+    const reading = exerciseOf(await read(SQUAT_ID));
 
     // assert
-    expect(reading.exercise).toEqual(libraryExerciseOf(SQUAT_ID, false));
+    expect(reading.exercise).toEqual(libraryExerciseOf(SQUAT_ID));
     expect(reading.swaps).toEqual([
-      libraryExerciseOf(LEG_PRESS_ID, false),
-      libraryExerciseOf(GOBLET_ID, false),
+      libraryExerciseOf(LEG_PRESS_ID),
+      libraryExerciseOf(GOBLET_ID),
     ]);
   });
 
   it("asks the library for the exercise and its swaps only", async () => {
+    // arrange
+    const { read, libraryAskedFor } = arrangeUseCase();
+
     // act
-    const { reading, libraryAskedFor } = readOwnExercise(SQUAT_ID);
-    await reading;
+    await read(SQUAT_ID);
 
     // assert
     expect(libraryAskedFor).toEqual([[SQUAT_ID, LEG_PRESS_ID, GOBLET_ID]]);
