@@ -37,6 +37,8 @@ const linkClasses = cva(
 
 type LinkVariantProps = VariantProps<typeof linkClasses>;
 
+export type LinkReach = NonNullable<LinkVariantProps["reach"]>;
+
 export function linkVariants(options?: LinkVariantProps): string {
   return cn(linkClasses(options));
 }

@@ -44,7 +44,7 @@ export {
   RequiredMark,
 } from "./label";
 export { HoverCard, HoverCardContent, HoverCardTrigger } from "./hover-card";
-export { Link, linkVariants } from "./link";
+export { Link, linkVariants, type LinkReach } from "./link";
 export { MediaOverlayActions } from "./media-overlay-actions";
 export { MediaRemoveButton } from "./media-remove-button";
 export { MultiSelect } from "./multi-select";

@@ -12,6 +12,9 @@ export const TABLE_HEAD_CLASS = cn(LABEL_CLASS, "py-1.5");
 
 export const TABLE_CELL_CLASS = "h-11 p-0 align-middle @3xl:h-12";
 
+/** A printed table row: the viewer's row on screen, a handwriting line on paper. */
+export const DOCUMENT_CELL_CLASS = "h-document-row align-middle";
+
 export function UnitList<Item>({
   items,
   keyOf,

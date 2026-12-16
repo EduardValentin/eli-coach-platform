@@ -4,6 +4,7 @@ import type { SetSpec } from "~/bounded-contexts/programs/training-programs/publ
 import { cn } from "~/shared/design-system/lib";
 
 import {
+  DOCUMENT_CELL_CLASS,
   QUIET_INK_CLASS,
   TABLE_CELL_CLASS,
   TABLE_HEAD_CLASS,
@@ -17,8 +18,6 @@ export const WARM_UP_RIR_MARK = "–";
 
 const HEAD_CLASS = cn(TABLE_HEAD_CLASS, "text-left");
 const CELL_CLASS = cn(TABLE_CELL_CLASS, "text-base");
-/** A printed table row: the viewer's row on screen, a handwriting line on paper. */
-const DOCUMENT_CELL_CLASS = "h-document-row align-middle";
 const SET_COLUMN_CLASS = "w-12";
 const WEIGHT_COLUMN_CLASS = "w-22 text-right";
 const QUIET_CLASS = cn(QUIET_INK_CLASS, "font-normal");
@@ -131,7 +130,7 @@ export function SetRows({
 
   return numberedSets(sets).map(({ set, number }, index) => {
     const working = set.kind === "working";
-    const cell = cn(classes.cell, { [classes.laterCell]: index > 0 });
+    const cell = cn(classes.cell, index > 0 && classes.laterCell);
 
     return (
       <tr className={classes.row} data-parity="set-row" key={index}>

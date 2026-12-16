@@ -7,6 +7,7 @@ import {
   type RoundsSegment,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import { cn } from "~/shared/design-system/lib";
+import type { LinkReach } from "~/shared/design-system/primitives";
 
 import { ExerciseNameButton } from "./exercise-name-button";
 import { PositionBadge } from "./position-badge";
@@ -17,6 +18,7 @@ import {
   type EffortColumn,
   type SegmentHeads,
   type SegmentRow,
+  type SegmentSize,
 } from "./segment-table";
 import {
   roundsItemExerciseDetail,
@@ -26,8 +28,21 @@ import { TABLE_BESIDE_CLASS, UnitList } from "./day-layout";
 
 type SegmentHeadingLevel = "h4" | "h5";
 
+const HEADING_CLASSES: Record<
+  SegmentSize,
+  { frame: string; text: string; badge: SegmentSize }
+> = {
+  viewer: { frame: "", text: "text-base", badge: "viewer" },
+  document: {
+    frame: "min-h-document-row",
+    text: "text-document-table",
+    badge: "document",
+  },
+};
+
 type SegmentHeadingProps = {
   level: SegmentHeadingLevel;
+  size?: SegmentSize;
   number: number | null;
   id?: string;
   action?: ReactNode;
@@ -36,16 +51,29 @@ type SegmentHeadingProps = {
 
 export function SegmentHeading({
   level: Heading,
+  size = "viewer",
   number,
   id,
   action,
   children,
 }: SegmentHeadingProps) {
+  const classes = HEADING_CLASSES[size];
+
   return (
-    <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-1">
-      {number !== null && <PositionBadge label={String(number)} />}
+    <div
+      className={cn(
+        "flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-1",
+        classes.frame,
+      )}
+    >
+      {number !== null && (
+        <PositionBadge label={String(number)} size={classes.badge} />
+      )}
       <Heading
-        className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 text-base font-semibold text-text-primary"
+        className={cn(
+          "flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 font-semibold text-text-primary",
+          classes.text,
+        )}
         id={id}
       >
         {children}
@@ -57,11 +85,25 @@ export function SegmentHeading({
 
 type SegmentPlace = { number: number; count: number };
 
+/** How a printed session names an exercise, such as a link the first time it appears and plain text after. */
+export type SegmentExerciseName = (
+  exerciseId: string,
+  reach: LinkReach,
+) => ReactNode;
+
+type SegmentBlockLayout =
+  | { size: "viewer"; heads: SegmentHeads; effort: EffortColumn }
+  | { size: "document"; exerciseName: SegmentExerciseName };
+
+function namesOf(layout: SegmentBlockLayout): SegmentExerciseName | null {
+  return layout.size === "document" ? layout.exerciseName : null;
+}
+
 type SegmentBlockProps = {
   segment: CardioSegment;
   place: SegmentPlace;
   exercisesById: ReadonlyMap<string, LibraryExercise>;
-  layout: { heads: SegmentHeads; effort: EffortColumn };
+  layout: SegmentBlockLayout;
 };
 
 type SegmentParts = { title: string; heading: ReactNode; rows: SegmentRow[] };
@@ -69,11 +111,12 @@ type SegmentParts = { title: string; heading: ReactNode; rows: SegmentRow[] };
 type NameSource = {
   exercisesById: ReadonlyMap<string, LibraryExercise>;
   place: string | undefined;
+  exerciseName: SegmentExerciseName | null;
 };
 
 function roundsRows(
   segment: RoundsSegment,
-  { exercisesById, place }: NameSource,
+  { exercisesById, place, exerciseName }: NameSource,
 ): SegmentRow[] {
   const steps: SegmentRow[] =
     segment.items.length === 0
@@ -83,7 +126,9 @@ function roundsRows(
           const work: SegmentRow = {
             kind: "work",
             key: item.id,
-            name: (
+            name: exerciseName ? (
+              exerciseName(item.exerciseId, "line")
+            ) : (
               <ExerciseNameButton
                 detail={roundsItemExerciseDetail(segment, item, exercise)}
                 exercise={exercise}
@@ -137,7 +182,9 @@ function partsOf(segment: CardioSegment, names: NameSource): SegmentParts {
 
     return {
       title,
-      heading: (
+      heading: names.exerciseName ? (
+        title
+      ) : (
         <span className="inline-flex min-h-12 items-center">{title}</span>
       ),
       rows: roundsRows(segment, names),
@@ -147,7 +194,9 @@ function partsOf(segment: CardioSegment, names: NameSource): SegmentParts {
 
   return {
     title: exerciseNameOf(exercise),
-    heading: (
+    heading: names.exerciseName ? (
+      names.exerciseName(segment.exerciseId, "touch")
+    ) : (
       <ExerciseNameButton
         detail={steadyExerciseDetail(segment, exercise)}
         exercise={exercise}
@@ -165,6 +214,18 @@ function partsOf(segment: CardioSegment, names: NameSource): SegmentParts {
   };
 }
 
+const HEADING_LEVEL: Record<SegmentSize, SegmentHeadingLevel> = {
+  viewer: "h4",
+  document: "h5",
+};
+
+/** In the document a segment's name stands in the term column beside its table from `sm`, and above it on a phone. */
+const SIZE_CLASS: Record<SegmentSize, string> = {
+  viewer: cn("gap-x-8", TABLE_BESIDE_CLASS),
+  document:
+    "sm:grid-cols-[minmax(0,var(--document-term-column))_minmax(0,22em)] sm:gap-x-(--document-term-gap)",
+};
+
 /** One segment of a cardio day; numbered, and its name says where it sits, only when the day has several. */
 export function SegmentBlock({
   segment,
@@ -172,23 +233,29 @@ export function SegmentBlock({
   exercisesById,
   layout,
 }: SegmentBlockProps) {
+  const { size } = layout;
   const several = count > 1;
   const { title, heading, rows } = partsOf(segment, {
     exercisesById,
     place: several ? `segment ${number}` : undefined,
+    exerciseName: namesOf(layout),
   });
 
   return (
     <article
-      className={cn("grid items-start gap-x-8 gap-y-2", TABLE_BESIDE_CLASS)}
+      className={cn("grid items-start gap-y-2", SIZE_CLASS[size])}
       data-parity="segment"
     >
-      <SegmentHeading level="h4" number={several ? number : null}>
+      <SegmentHeading
+        level={HEADING_LEVEL[size]}
+        number={several ? number : null}
+        size={size}
+      >
         {heading}
       </SegmentHeading>
       <SegmentTable
         caption={`Segment ${number}, ${title}`}
-        layout={layout}
+        layout={layout.size === "document" ? { size: "document" } : layout}
         rows={rows}
       />
     </article>
