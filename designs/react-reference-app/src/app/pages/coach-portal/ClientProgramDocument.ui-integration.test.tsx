@@ -1,9 +1,11 @@
-import { screen } from '@testing-library/react';
+import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route } from 'react-router';
 import { afterEach, describe, expect, it } from 'vitest';
 import { WHAT_CHANGED_LEAD } from '../../components/program-view/programView';
 import { renderPortalRoute } from '../../../test/renderPortalRoute';
+import { useTraining } from '../../context/TrainingContext';
+import { coachExercisePath } from '../../utils/exerciseLinks';
 import { ClientProgramDocument } from './ClientProgramDocument';
 
 afterEach(() => {
@@ -11,11 +13,30 @@ afterEach(() => {
   window.history.replaceState({}, '', '/');
 });
 
+let archiveExercise: (id: string) => void = () => undefined;
+
+function LibraryProbe() {
+  archiveExercise = useTraining().archiveExercise;
+  return null;
+}
+
+function libraryLinks(): HTMLAnchorElement[] {
+  return screen.getAllByRole('link').filter((link): link is HTMLAnchorElement => link.getAttribute('href')?.includes('/coach/training/exercises/') ?? false);
+}
+
 function renderDocument(path: string, query = '') {
   renderPortalRoute(
     `${path}?session=coach&pseed=two-versions${query}`,
     <>
-      <Route element={<ClientProgramDocument />} path="/coach/clients/:id/program/document/:version" />
+      <Route
+        element={
+          <>
+            <ClientProgramDocument />
+            <LibraryProbe />
+          </>
+        }
+        path="/coach/clients/:id/program/document/:version"
+      />
       <Route element={<p>program page</p>} path="/coach/clients/:id/program" />
     </>,
   );
@@ -109,6 +130,26 @@ describe("the coach's view of a client's program document", () => {
     // assert
     expect(screen.getByRole('heading', { level: 1, name: 'Client not found' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Back to clients' })).toHaveAttribute('href', '/coach/clients');
+  });
+});
+
+describe("the coach's document exercise names", () => {
+  it('leads an exercise name to that exercise in her library, and leaves an archived one as plain text', async () => {
+    // arrange
+    renderDocument('/coach/clients/c1/program/document/2');
+    await screen.findByRole('button', { name: 'Print or save as PDF' });
+    const link = libraryLinks()[0];
+    const name = link.textContent ?? '';
+    const exerciseId = decodeURIComponent(link.getAttribute('href')?.split('/').pop() ?? '');
+
+    expect(link.getAttribute('href')?.endsWith(coachExercisePath(exerciseId))).toBe(true);
+
+    // act
+    act(() => archiveExercise(exerciseId));
+
+    // assert
+    expect(screen.getAllByText(name).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('link', { name })).toBeNull();
   });
 });
 

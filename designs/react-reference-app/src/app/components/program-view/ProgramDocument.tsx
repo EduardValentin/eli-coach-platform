@@ -9,6 +9,7 @@ import { DocumentEditingProvider, DocumentHeading, useDocumentEditing, type Docu
 import { TitledProse } from './documentProse';
 import { DocumentReadingGuide } from './DocumentReadingGuide';
 import { DocumentTextSlot, useShowsText } from './DocumentTextSlot';
+import { ExerciseLinksProvider, type ExerciseHrefOf } from './exerciseLinks';
 import { firstWeekOfBlock, GLANCE_ANCHOR, isCardioDay, printsSamePages, publicationWeek, samePrintedDay, trainingDays, weekAnchor, weeksOfBlock } from './documentWeeks';
 import { PlanTimeline, type TimelineWeekAction } from './PlanTimeline';
 import { parseTemplate } from './ProgramText';
@@ -147,12 +148,13 @@ function runningHeaderCss(view: ProgramView): string {
   return `@media print { @page { @top-left { content: ${cssString(view.clientName)}; } } @page :first { @top-left { content: none; } } }`;
 }
 
-type ProgramDocumentProps = { view: ProgramView; editing?: DocumentEditing; part?: DocumentPart };
+type ProgramDocumentProps = { view: ProgramView; editing?: DocumentEditing; part?: DocumentPart; exerciseHrefOf?: ExerciseHrefOf };
 
-export function ProgramDocument({ view, editing, part = 'whole' }: ProgramDocumentProps) {
+export function ProgramDocument({ view, editing, part = 'whole', exerciseHrefOf }: ProgramDocumentProps) {
+  const pages = <DocumentPages view={view} part={part} />;
   return (
     <DocumentEditingProvider editing={editing ?? null} typography={EDITED_TEXT_TYPOGRAPHY} topLevel={editing && part !== 'block' ? 2 : 1}>
-      <DocumentPages view={view} part={part} />
+      {exerciseHrefOf ? <ExerciseLinksProvider hrefOf={exerciseHrefOf}>{pages}</ExerciseLinksProvider> : pages}
     </DocumentEditingProvider>
   );
 }

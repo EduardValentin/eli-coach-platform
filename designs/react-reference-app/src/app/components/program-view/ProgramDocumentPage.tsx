@@ -7,6 +7,7 @@ import { PortalBackLink } from '../PortalBackLink';
 import { Button } from '../ui/button';
 import { SkipLink } from '../ui/skip-link';
 import { cn } from '../ui/utils';
+import type { ExerciseHrefOf } from './exerciseLinks';
 import { DOCUMENT_SHEET_WIDTH_CLASS, ProgramDocument } from './ProgramDocument';
 import { ProgramLoadState } from './ProgramLoadState';
 import type { ProgramView } from './programView';
@@ -53,10 +54,10 @@ function PrintAction() {
   );
 }
 
-export function ProgramDocumentPage({ view, backTo, backLabel }: BackTo & { view: ProgramView }) {
+export function ProgramDocumentPage({ view, backTo, backLabel, exerciseHrefOf }: BackTo & { view: ProgramView; exerciseHrefOf?: ExerciseHrefOf }) {
   return (
     <DocumentPage backTo={backTo} backLabel={backLabel} actions={<PrintAction />} frame="paper">
-      <ProgramDocument view={view} />
+      <ProgramDocument view={view} exerciseHrefOf={exerciseHrefOf} />
     </DocumentPage>
   );
 }

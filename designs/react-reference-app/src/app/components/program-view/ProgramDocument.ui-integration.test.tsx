@@ -526,14 +526,14 @@ describe('ProgramDocument strength days', () => {
     expect(screen.queryByRole('heading', { name: 'Swaps' })).not.toBeInTheDocument();
   });
 
-  it('leaves an archived swap off the note line and keeps the others', () => {
+  it('keeps an archived swap on the note line, linked like the others', () => {
     // arrange
     const view = viewFor();
     const [block] = blocksOf(view);
     const session = firstSession(block);
     const row = session.rows.find(candidate => candidate.substitutions.length > 1 && positionLabel(session, candidate) === candidate.slot);
     if (!row) throw new Error('row with swaps missing');
-    const [archivedSwap, keptSwap] = row.substitutions;
+    const [archivedSwap] = row.substitutions;
     const exercisesById = new Map(view.exercisesById);
     exercisesById.set(archivedSwap, archivedItem(view.exercisesById.get(archivedSwap) as Exercise, TODAY));
 
@@ -542,9 +542,26 @@ describe('ProgramDocument strength days', () => {
 
     // assert
     const header = within(dayTable(1, firstSessionWeekday(block))).getByRole('rowheader', { name: new RegExp(`^${row.slot} ${nameOf(view, row.exerciseId)}`) });
-    expect(within(header).getByRole('link', { name: nameOf(view, keptSwap) })).toBeInTheDocument();
-    expect(within(header).queryByRole('link', { name: nameOf(view, archivedSwap) })).not.toBeInTheDocument();
-    expect(header).not.toHaveTextContent(nameOf(view, archivedSwap));
+    const swaps = within(header).getAllByRole('link').filter(link => row.substitutions.some(id => link.getAttribute('href')?.endsWith(`/portal/exercises/${id}`)));
+    expect(swaps.map(link => link.textContent)).toEqual(row.substitutions.map(id => nameOf(view, id)));
+    expect(screen.queryByText(/archived/i)).toBeNull();
+  });
+
+  it('makes an exercise name plain text where the viewer has no page for it', () => {
+    // arrange
+    const view = viewFor();
+    const [block] = blocksOf(view);
+    const session = firstSession(block);
+    const row = session.rows[0];
+
+    // act
+    render(<ProgramDocument view={view} part="block" exerciseHrefOf={() => null} />);
+
+    // assert
+    const header = within(dayTable(1, firstSessionWeekday(block))).getByRole('rowheader', { name: new RegExp(`^${row.slot} ${nameOf(view, row.exerciseId)}`) });
+    expect(header).toHaveTextContent(nameOf(view, row.exerciseId));
+    expect(within(header).queryAllByRole('link')).toHaveLength(0);
+    expect(screen.queryByText(/archived/i)).toBeNull();
   });
 
   it('prints a superset rest once, on its eyebrow line, and leaves it off the exercises', () => {

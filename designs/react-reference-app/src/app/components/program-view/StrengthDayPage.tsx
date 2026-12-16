@@ -59,7 +59,6 @@ function tailoredCue(row: WeekRow): string {
 
 function ExerciseNote({ view, row, place }: { view: ProgramView; row: WeekRow; place: RowPlace }) {
   const swaps = shownSwapsOf(row, id => view.exercisesById.get(id))
-    .filter(swap => swap.archivedAt === undefined)
     .map(swap => swap.id);
   const parts: ReactNode[] = [
     ...rowRestAndTechnique(row, place).map(target => (

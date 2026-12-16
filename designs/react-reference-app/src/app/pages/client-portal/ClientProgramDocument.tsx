@@ -6,15 +6,18 @@ import {
   ProgramDocumentPage,
   ProgramDocumentUnavailable,
 } from '../../components/program-view/ProgramDocumentPage';
+import type { ExerciseHrefOf } from '../../components/program-view/exerciseLinks';
 import { useProgramLookup } from '../../components/program-view/useProgramLookup';
 import { journeyProgramView } from '../../components/program-view/journeyProgramView';
 import { useClientJourneys } from '../../context/ClientJourneyContext';
 import { useTraining } from '../../context/TrainingContext';
 import { currentVersion, type Program } from '../../domain/program';
+import { clientExerciseUrl } from '../../utils/exerciseLinks';
 import { versionNumberOf } from '../../utils/versionInAddress';
 import '../../../styles/print.css';
 
 const PROGRAM_PATH = '/portal/program';
+const clientsExerciseHref: ExerciseHrefOf = exercise => clientExerciseUrl(exercise.id, window.location.origin);
 const BACK = { backTo: PROGRAM_PATH, backLabel: 'Back to your program' };
 
 function publishedVersion(program: Program, requested: string) {
@@ -58,5 +61,5 @@ export function ClientProgramDocument() {
   }
 
   const view = journeyProgramView({ journey: demoJourney, program, version, exercises, today: new Date() });
-  return <ProgramDocumentPage {...BACK} view={view} />;
+  return <ProgramDocumentPage {...BACK} view={view} exerciseHrefOf={clientsExerciseHref} />;
 }

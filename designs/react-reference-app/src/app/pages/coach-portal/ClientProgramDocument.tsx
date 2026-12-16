@@ -8,14 +8,19 @@ import {
   ProgramDocumentPage,
   ProgramDocumentUnavailable,
 } from '../../components/program-view/ProgramDocumentPage';
+import type { ExerciseHrefOf } from '../../components/program-view/exerciseLinks';
 import { useProgramLookup } from '../../components/program-view/useProgramLookup';
 import { journeyProgramView } from '../../components/program-view/journeyProgramView';
 import { useTraining } from '../../context/TrainingContext';
 import { coachingHasEnded, type ClientJourney } from '../../domain/journey';
 import type { ProgramVersion } from '../../domain/program';
 import { useJourneyClient } from '../../hooks/useJourneyClient';
+import { coachExerciseUrl } from '../../utils/exerciseLinks';
 import { versionNumberOf } from '../../utils/versionInAddress';
 import '../../../styles/print.css';
+
+const libraryExerciseHref: ExerciseHrefOf = exercise =>
+  exercise.archivedAt === undefined ? coachExerciseUrl(exercise.id, window.location.origin) : null;
 
 function draftDocumentDescription(journey: ClientJourney, version: ProgramVersion): string {
   const draft = `Version ${version.number} is still a draft.`;
@@ -69,5 +74,5 @@ export function ClientProgramDocument() {
   }
 
   const view = journeyProgramView({ journey, program, version, exercises, today: new Date() });
-  return <ProgramDocumentPage {...back} view={view} />;
+  return <ProgramDocumentPage {...back} view={view} exerciseHrefOf={libraryExerciseHref} />;
 }

@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -9,7 +9,7 @@ import { AssessmentCallProvider } from '../../context/AssessmentCallContext';
 import { ClientJourneyProvider } from '../../context/ClientJourneyContext';
 import { ProgramProvider } from '../../context/ProgramContext';
 import { StoreProvider } from '../../context/StoreContext';
-import { TrainingProvider } from '../../context/TrainingContext';
+import { TrainingProvider, useTraining } from '../../context/TrainingContext';
 import { ClientExercise } from './ClientExercise';
 
 const completeSignIn = vi.hoisted(() => vi.fn());
@@ -47,6 +47,13 @@ afterEach(() => {
   window.history.replaceState({}, '', '/');
 });
 
+let archiveExercise: (id: string) => void = () => undefined;
+
+function LibraryProbe() {
+  archiveExercise = useTraining().archiveExercise;
+  return null;
+}
+
 function renderAt(url: string) {
   window.history.replaceState({}, '', url);
   render(
@@ -59,7 +66,15 @@ function renderAt(url: string) {
                 <ProgramProvider>
                   <Routes>
                     <Route element={<RequireSession session="client" />}>
-                      <Route path="/portal/exercises/:exerciseId" element={<ClientExercise />} />
+                      <Route
+                        path="/portal/exercises/:exerciseId"
+                        element={
+                          <>
+                            <ClientExercise />
+                            <LibraryProbe />
+                          </>
+                        }
+                      />
                       <Route path="/portal/program" element={<h1>Program page</h1>} />
                     </Route>
                     <Route
@@ -118,6 +133,23 @@ describe('the client exercise page', () => {
     expect(heading).toHaveFocus();
   });
 
+  it('shows an archived exercise as any other, with its archived swaps', async () => {
+    // arrange
+    renderSignedIn('e1');
+    const swaps = within(await screen.findByRole('region', { name: 'Swaps' })).getAllByRole('link');
+    const swapNames = swaps.map(swap => swap.textContent);
+    const swapIds = swaps.map(swap => swap.getAttribute('href')?.split('/').pop() ?? '');
+
+    // act
+    act(() => ['e1', ...swapIds].forEach(archiveExercise));
+
+    // assert
+    expect(screen.getByRole('heading', { level: 1, name: 'Barbell Back Squat' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Barbell Back Squat video')).toBeInTheDocument();
+    expect(within(screen.getByRole('region', { name: 'Swaps' })).getAllByRole('link').map(swap => swap.textContent)).toEqual(swapNames);
+    expect(screen.queryByText(/archived/i)).toBeNull();
+  });
+
   it('still works for an exercise without a video', () => {
     // arrange
     // act
@@ -132,8 +164,8 @@ describe('the client exercise page', () => {
 
   it.each([
     ['an unknown', 'not-an-exercise'],
-    ['an archived', 'e13'],
-  ])('answers %s exercise with a friendly not-found and a way to her program', async (_, exerciseId) => {
+    ['a library', 'e31'],
+  ])('cannot find %s exercise none of her published versions uses, and points her to her program', async (_, exerciseId) => {
     // arrange
     const user = userEvent.setup();
     renderSignedIn(exerciseId);
