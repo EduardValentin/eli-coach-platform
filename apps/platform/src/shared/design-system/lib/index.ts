@@ -29,6 +29,7 @@ export { useSaveFetcher, type SaveOutcome } from "./use-save-fetcher";
 export { PhoneLink } from "./phone-link";
 export {
   CAPTION_CLASS,
+  DOCUMENT_MARK_CLASS,
   EYEBROW_CLASS,
   LABEL_CLASS,
   PORTAL_PAGE_TITLE_CLASS,

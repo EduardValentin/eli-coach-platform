@@ -15,13 +15,17 @@ function spanOf(rir: number | Range): Range {
   return typeof rir === "number" ? { min: rir, max: rir } : rir;
 }
 
-type RirValueProps = { rir: number | Range; size?: "inline" | "numeral" };
+type RirValueProps = {
+  rir: number | Range;
+  size?: "inline" | "numeral";
+  className?: string;
+};
 
-export function RirValue({ rir, size = "inline" }: RirValueProps) {
+export function RirValue({ rir, size = "inline", className }: RirValueProps) {
   const span = spanOf(rir);
 
   return (
-    <EffortPill size={size} tone={effortOf(span.min)}>
+    <EffortPill className={className} size={size} tone={effortOf(span.min)}>
       {formatRange(span)}
     </EffortPill>
   );

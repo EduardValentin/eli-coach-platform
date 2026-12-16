@@ -61,12 +61,34 @@ function RoutineSection({
 
 export type RoutineItem = { key: string; name: ReactNode; amount: ReactNode };
 
-function RoutineAmount({ amount }: { amount: RoutineAmountText }) {
+type RoutineSize = "viewer" | "document";
+
+const AMOUNT_CLASSES: Record<RoutineSize, { value: string; unit: string }> = {
+  viewer: { value: "text-base", unit: "text-sm" },
+  document: { value: "", unit: "text-document-note" },
+};
+
+function RoutineAmount({
+  amount,
+  size,
+}: {
+  amount: RoutineAmountText;
+  size: RoutineSize;
+}) {
+  const classes = AMOUNT_CLASSES[size];
+
   return (
-    <span className="text-base font-semibold whitespace-nowrap text-text-primary tabular-nums">
+    <span
+      className={cn(
+        "font-semibold whitespace-nowrap text-text-primary tabular-nums",
+        classes.value,
+      )}
+    >
       {amount.value}
       {amount.unit && (
-        <span className="text-sm font-normal text-text-secondary">{` ${amount.unit}`}</span>
+        <span
+          className={cn("font-normal text-text-secondary", classes.unit)}
+        >{` ${amount.unit}`}</span>
       )}
     </span>
   );
@@ -79,6 +101,7 @@ type RoutineSource<Item> = {
     item: Item,
     exercise: LibraryExercise | undefined,
   ) => RoutineAmountText;
+  size?: RoutineSize;
 };
 
 /** A warm-up's or cool-down's rows: each exercise's name as the caller renders it, beside its amount. */
@@ -92,7 +115,12 @@ export function routineItems<Item extends { id: string; exerciseId: string }>(
     return {
       key: item.id,
       name: source.nameOf(item, exercise),
-      amount: <RoutineAmount amount={source.amountOf(item, exercise)} />,
+      amount: (
+        <RoutineAmount
+          amount={source.amountOf(item, exercise)}
+          size={source.size ?? "viewer"}
+        />
+      ),
     };
   });
 }

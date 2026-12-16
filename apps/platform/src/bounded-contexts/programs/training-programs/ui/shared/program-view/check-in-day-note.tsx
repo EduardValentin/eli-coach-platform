@@ -1,5 +1,7 @@
 import { PlanCalendar } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
+import { cn } from "~/shared/design-system/lib";
+
 import { CheckInDot } from "./check-in-dot";
 
 export const CHECK_IN_DAY_LABEL = "Check-in form day";
@@ -13,10 +15,25 @@ function checkInInstruction(weekOfPlan: number): string {
   return `Send your form with photos of your log pages from ${logWeeks}.`;
 }
 
-export function CheckInDayNote({ weekOfPlan }: { weekOfPlan: number }) {
+type CheckInDayNoteSize = "viewer" | "document";
+
+const SIZE_CLASS: Record<CheckInDayNoteSize, string> = {
+  viewer: "text-sm",
+  document: "text-document-table",
+};
+
+type CheckInDayNoteProps = { weekOfPlan: number; size?: CheckInDayNoteSize };
+
+export function CheckInDayNote({
+  weekOfPlan,
+  size = "viewer",
+}: CheckInDayNoteProps) {
   return (
     <p
-      className="flex max-w-measure items-baseline gap-2 text-sm text-text-primary"
+      className={cn(
+        "flex max-w-measure items-baseline gap-2 text-text-primary",
+        SIZE_CLASS[size],
+      )}
       data-parity="check-in-day"
     >
       <CheckInDot className="translate-y-[-0.05em]" size="md" />

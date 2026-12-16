@@ -26,4 +26,19 @@ describe("the check-in form day note", () => {
     expect(note).toHaveTextContent(`Check-in form day. ${sentence}`);
     if (weekOfPlan === 1) expect(note).not.toHaveTextContent("log pages");
   });
+
+  it("says the check-in form day in the document's size with the same words", () => {
+    // arrange
+    const weekOfPlan = 3;
+
+    // act
+    render(<CheckInDayNote size="document" weekOfPlan={weekOfPlan} />);
+
+    // assert
+    const note = screen.getByText(/Check-in form day\./).closest("p");
+    expect(note).toHaveTextContent(
+      "Check-in form day. Send your form with photos of your log pages from weeks 1 and 2.",
+    );
+    expect(note).toHaveClass("text-document-table");
+  });
 });

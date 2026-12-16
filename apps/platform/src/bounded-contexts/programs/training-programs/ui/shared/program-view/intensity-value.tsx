@@ -18,11 +18,23 @@ export const CARDIO_INTENSITY_WORDING: Record<
   hard: { word: "Hard", talkTest: "Only a few words at a time.", tone: "high" },
 };
 
-export function IntensityValue({ intensity }: { intensity: CardioIntensity }) {
+type IntensitySize = "viewer" | "document";
+
+const PILL_SIZE = { viewer: "word", document: "document" } as const;
+
+type IntensityValueProps = {
+  intensity: CardioIntensity;
+  size?: IntensitySize;
+};
+
+export function IntensityValue({
+  intensity,
+  size = "viewer",
+}: IntensityValueProps) {
   const { word, tone } = CARDIO_INTENSITY_WORDING[intensity];
 
   return (
-    <EffortPill size="word" tone={tone}>
+    <EffortPill size={PILL_SIZE[size]} tone={tone}>
       {word}
     </EffortPill>
   );
