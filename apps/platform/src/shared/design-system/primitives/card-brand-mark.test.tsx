@@ -59,14 +59,4 @@ describe("CardBrandMark", () => {
     expect(mark).toHaveAttribute("viewBox", "0 0 46 30");
     expect(mark).toHaveClass("size-full");
   });
-
-  it("takes the caller's data attributes on the tile", () => {
-    // arrange, act
-    const { container } = render(
-      <CardBrandMark brand="visa" data-row="payment" />,
-    );
-
-    // assert
-    expect(container.firstElementChild).toHaveAttribute("data-row", "payment");
-  });
 });

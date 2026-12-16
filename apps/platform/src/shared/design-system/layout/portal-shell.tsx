@@ -13,7 +13,6 @@ import { Link as RouterLink, useLocation } from "react-router";
 
 import { MAIN_CONTENT_ID } from "../lib/constants";
 import { cn } from "../lib/cn";
-import type { DataAttributes } from "../lib/data-attributes";
 import { focusMainContent } from "../lib/focus-main-content";
 import { useTriggerControls } from "../lib/open-state";
 import { AttentionDot } from "../primitives/attention-dot";
@@ -635,14 +634,11 @@ function PortalMobileDrawer(props: PropsWithChildren) {
   );
 }
 
-function PortalSidebarSurface(props: PropsWithChildren<DataAttributes>) {
-  const { children, ...attributes } = props;
+function PortalSidebarSurface(props: PropsWithChildren) {
+  const { children } = props;
 
   return (
-    <div
-      className="flex h-full flex-col border-r border-stroke-faint bg-surface-base text-text-primary"
-      {...attributes}
-    >
+    <div className="flex h-full flex-col border-r border-stroke-faint bg-surface-base text-text-primary">
       {children}
     </div>
   );

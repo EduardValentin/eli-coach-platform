@@ -72,8 +72,7 @@ export const meta: MetaFunction = () => [
   },
 ];
 
-// Non-navigating: the prototype links this block to a coach profile page
-// that is out of MVP scope.
+// Non-navigating: the coach profile page it would link to is out of MVP scope.
 function CoachBrand() {
   return (
     <div className="flex min-w-0 items-center gap-3">

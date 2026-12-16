@@ -81,7 +81,7 @@ describe("checkResourceUpload", () => {
     ]);
   });
 
-  it("offers the picker the accepted extensions in the prototype's order", () => {
+  it("offers the picker the accepted extensions in a fixed order", () => {
     // arrange, act
     const accept = RESOURCE_UPLOAD_ACCEPT;
 

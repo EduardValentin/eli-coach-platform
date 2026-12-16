@@ -278,25 +278,6 @@ describe("DeadEndPanel", () => {
     ).toBeInTheDocument();
   });
 
-  it("carries a data attribute on the panel", () => {
-    // arrange
-    // act
-    render(
-      <DeadEndPanel
-        data-row="unavailable"
-        description="Try again in a moment."
-        icon={<svg aria-hidden="true" />}
-        title="Unavailable"
-      />,
-    );
-
-    // assert
-    expect(screen.getByRole("alert")).toHaveAttribute(
-      "data-row",
-      "unavailable",
-    );
-  });
-
   it("offers its one way on, such as a retry, centred below the description", () => {
     // arrange
     // act

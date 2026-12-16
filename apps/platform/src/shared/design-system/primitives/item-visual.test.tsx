@@ -103,14 +103,6 @@ describe("ItemVisual", () => {
     expect(screen.getByRole("img")).toHaveClass("h-32", "w-full");
   });
 
-  it("passes data attributes to its root", () => {
-    // arrange, act
-    render(<ItemVisual data-row="soup" icon={Soup} name="Lentil soup" />);
-
-    // assert
-    expect(screen.getByRole("img")).toHaveAttribute("data-row", "soup");
-  });
-
   it("shows the photo it is given, cover-fitted and named by its alt text, loading lazily", () => {
     // arrange, act
     render(
@@ -196,29 +188,10 @@ describe("ItemVisual", () => {
     );
   });
 
-  it("passes data attributes to the photo", () => {
-    // arrange, act
-    render(
-      <ItemVisual
-        data-row="soup"
-        icon={Soup}
-        name="Lentil soup"
-        photo={{ alt: "Lentil soup", src: "/media/lentil-soup.webp" }}
-      />,
-    );
-
-    // assert
-    expect(screen.getByRole("img", { name: "Lentil soup" })).toHaveAttribute(
-      "data-row",
-      "soup",
-    );
-  });
-
-  it("passes data attributes to the icon that stands in for a photo that failed", () => {
+  it("stands an icon in for a photo that failed", () => {
     // arrange
     render(
       <ItemVisual
-        data-row="soup"
         icon={Soup}
         name="Lentil soup"
         photo={{ alt: "Lentil soup", src: "/media/missing.webp" }}
@@ -231,6 +204,5 @@ describe("ItemVisual", () => {
     // assert
     const visual = screen.getByRole("img", { name: "Lentil soup" });
     expect(visual.tagName).toBe("DIV");
-    expect(visual).toHaveAttribute("data-row", "soup");
   });
 });

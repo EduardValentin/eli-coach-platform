@@ -45,7 +45,6 @@ export function PublicAbout(props: PublicAboutProps) {
           <div
             aria-hidden="true"
             className="absolute inset-x-[3px] bottom-[3px] h-[calc(var(--d)-6px)] rounded-full bg-brand-secondary-surface"
-            data-testid="about-portrait-disc"
           />
           <div className="absolute inset-x-[3px] top-0 bottom-[3px] overflow-hidden rounded-b-[calc(var(--d)/2)]">
             {isCutoutMissing ? null : (

@@ -96,7 +96,7 @@ describe("PublicAbout", () => {
   it("shows the coach cut-out with its alt text and intrinsic size, standing out of a disc", () => {
     // arrange
     // act
-    const { container } = renderWaitlistAbout();
+    renderWaitlistAbout();
 
     // assert
     const portrait = screen.getByRole("img", {
@@ -104,9 +104,6 @@ describe("PublicAbout", () => {
     });
     expect(portrait).toHaveAttribute("width", "467");
     expect(portrait).toHaveAttribute("height", "880");
-    expect(
-      container.querySelector('[data-testid="about-portrait-disc"]'),
-    ).toBeInTheDocument();
   });
 
   it("renders normal-mode CTAs with internal routes", () => {

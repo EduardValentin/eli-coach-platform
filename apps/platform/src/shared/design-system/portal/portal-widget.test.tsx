@@ -181,22 +181,4 @@ describe("PortalWidget", () => {
       "text-text-secondary",
     );
   });
-
-  it("carries a data attribute on its own section", () => {
-    // arrange
-    // act
-    render(
-      <PortalWidget
-        data-row="profile"
-        headingId="profile-heading"
-        title="Profile"
-      />,
-    );
-
-    // assert
-    expect(screen.getByRole("region", { name: "Profile" })).toHaveAttribute(
-      "data-row",
-      "profile",
-    );
-  });
 });

@@ -2,7 +2,6 @@ import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { cn } from "../lib/cn";
-import type { DataAttributes } from "../lib/data-attributes";
 import { WIDGET_TITLE_CLASS } from "../lib/typography";
 import {
   Accordion,
@@ -14,7 +13,7 @@ import {
 import { PanelTitleIcon } from "./panel-title-icon";
 import { PortalWidgetPanel } from "./portal-widget";
 
-type CollapsiblePortalWidgetProps = DataAttributes & {
+type CollapsiblePortalWidgetProps = {
   title: ReactNode;
   icon?: LucideIcon;
   titleAdornment?: ReactNode;
@@ -32,14 +31,9 @@ export function CollapsiblePortalWidget({
   headingId,
   className,
   children,
-  ...dataAttributes
 }: CollapsiblePortalWidgetProps) {
   return (
-    <PortalWidgetPanel
-      {...dataAttributes}
-      className={className}
-      headingId={headingId}
-    >
+    <PortalWidgetPanel className={className} headingId={headingId}>
       <Accordion collapsible type="single">
         <AccordionItem className="group/collapsible" value={headingId}>
           <div className="relative flex items-center justify-between gap-4">

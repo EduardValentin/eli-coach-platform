@@ -409,7 +409,7 @@ describe("client subscription integration", () => {
       expect(textOfId(settings, CANCELLATION_DESCRIPTION_ID)).toBe(
         ENDS_RIGHT_AWAY_LINE,
       );
-      expect(settings).toMatch(
+      expect(cancelActionOf(settings)).toMatch(
         new RegExp(`aria-describedby="[^"]*${CANCELLATION_DESCRIPTION_ID}`),
       );
       expect(settings).not.toContain("access stays until");
@@ -1204,6 +1204,10 @@ async function expectEndedAtOnce(ending: {
   expect(coachPage).toContain("Ended on");
   expect(coachPage).toContain(ending.endedDay);
   expect(coachPage).not.toContain("Refund due");
+}
+
+function cancelActionOf(page: string): string | undefined {
+  return /<button(?:(?!<\/button>)[\s\S])*Cancel/.exec(page)?.[0];
 }
 
 function textOfId(page: string, id: string): string | undefined {

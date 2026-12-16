@@ -390,11 +390,11 @@ describe("SettingsBody", () => {
     );
   });
 
-  it("lays its content out with the classes and data attributes it is given", () => {
+  it("lays its content out with the classes it is given", () => {
     // arrange
     // act
     render(
-      <SettingsBody className="grid gap-6" data-row="tags">
+      <SettingsBody className="grid gap-6">
         <p>Tag groups</p>
       </SettingsBody>,
     );
@@ -402,6 +402,5 @@ describe("SettingsBody", () => {
     // assert
     const body = screen.getByText("Tag groups").parentElement;
     expect(body).toHaveClass("grid", "gap-6", "px-5", "py-5", "sm:px-6");
-    expect(body).toHaveAttribute("data-row", "tags");
   });
 });

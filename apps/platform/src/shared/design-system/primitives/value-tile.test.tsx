@@ -31,18 +31,6 @@ describe("ValueTile", () => {
     expect(within(tile).getByText("42g").tagName).toBe("DD");
   });
 
-  it("passes data attributes to its root", () => {
-    // arrange, act
-    render(
-      <dl>
-        <ValueTile data-testid="tile" label="C" tone="quiet" value="8g" />
-      </dl>,
-    );
-
-    // assert
-    expect(screen.getByTestId("tile")).toHaveTextContent("C8g");
-  });
-
   it("centres its content on the compact corner", () => {
     // arrange, act
     const tile = renderTile("base");

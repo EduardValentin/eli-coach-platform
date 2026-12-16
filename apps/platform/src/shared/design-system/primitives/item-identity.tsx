@@ -1,23 +1,17 @@
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
-import type { DataAttributes } from "../lib/data-attributes";
 import { ItemGlyph } from "./item-glyph";
 
-type ItemIdentityProps = DataAttributes & {
+type ItemIdentityProps = {
   icon: LucideIcon;
   title: ReactNode;
   summary?: ReactNode;
 };
 
-export function ItemIdentity({
-  icon,
-  title,
-  summary,
-  ...dataAttributes
-}: ItemIdentityProps) {
+export function ItemIdentity({ icon, title, summary }: ItemIdentityProps) {
   return (
-    <div {...dataAttributes} className="flex items-center gap-3">
+    <div className="flex items-center gap-3">
       <ItemGlyph icon={icon} />
       <div>
         <p className="text-sm font-semibold text-text-primary">{title}</p>

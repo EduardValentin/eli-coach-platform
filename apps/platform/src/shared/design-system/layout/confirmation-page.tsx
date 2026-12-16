@@ -2,7 +2,6 @@ import { Check, ShoppingBag } from "lucide-react";
 import type { ComponentPropsWithoutRef, ReactNode } from "react";
 
 import { cn } from "../lib/cn";
-import type { DataAttributes } from "../lib/data-attributes";
 import { cardVariants } from "../primitives";
 
 type ConfirmationOutcome = "confirmed" | "not-completed";
@@ -21,17 +20,11 @@ const OUTCOME_BADGES: Record<
   },
 };
 
-type ConfirmationPageProps = DataAttributes & { children: ReactNode };
+type ConfirmationPageProps = { children: ReactNode };
 
-export function ConfirmationPage({
-  children,
-  ...dataAttributes
-}: ConfirmationPageProps) {
+export function ConfirmationPage({ children }: ConfirmationPageProps) {
   return (
-    <div
-      {...dataAttributes}
-      className="min-h-screen bg-surface-page px-4 pt-32 pb-16 sm:px-6"
-    >
+    <div className="min-h-screen bg-surface-page px-4 pt-32 pb-16 sm:px-6">
       <div
         className={cn(
           cardVariants({ variant: "panel" }),

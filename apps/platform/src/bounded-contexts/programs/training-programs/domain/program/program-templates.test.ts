@@ -102,16 +102,19 @@ Walking is one of the most underrated tools for health and fat loss. Spread your
 ];
 
 describe("the standard guide texts", () => {
-  it.each(GUIDE_TEXTS)("words %s as the prototype does", (key, wording) => {
-    // arrange
-    const language = "en";
+  it.each(GUIDE_TEXTS)(
+    "words %s in the standard guide wording",
+    (key, wording) => {
+      // arrange
+      const language = "en";
 
-    // act
-    const text = templateText(key, language);
+      // act
+      const text = templateText(key, language);
 
-    // assert
-    expect(text).toBe(wording);
-  });
+      // assert
+      expect(text).toBe(wording);
+    },
+  );
 
   it.each(GUIDE_TEXTS)(
     "reads %s in the same English wording for a Romanian program",

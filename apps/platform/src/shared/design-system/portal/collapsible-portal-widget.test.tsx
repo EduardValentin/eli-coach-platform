@@ -91,7 +91,7 @@ describe("CollapsiblePortalWidget", () => {
     expect(screen.queryByText("Booked for Monday.")).not.toBeInTheDocument();
   });
 
-  it("frames itself as the default portal widget panel with its data attributes", () => {
+  it("frames itself as the default portal widget panel", () => {
     // arrange, act
     render(<AssessmentCallWidget />);
 

@@ -4,7 +4,7 @@
 
 Evoa is a premium, women-focused fitness and nutrition platform for a personal trainer who offers 1-on-1 online coaching, tailored workout plans, menstrual-cycle-aware nutrition guidance, educational content, and digital products. It supports public discovery and private coaching workflows.
 
-This document is the source of product behavior, business rules, and vocabulary. It is decomposed into epics and user stories in Linear, which owns delivery scope and sequencing.
+This document is the source of product behavior, business rules, and vocabulary. It is decomposed into epics and user stories in Linear, which owns delivery scope and sequencing. URLs in this document are production URLs.
 
 ## Goals
 

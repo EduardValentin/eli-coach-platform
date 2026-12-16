@@ -3,7 +3,6 @@ import type { ReactNode, Ref } from "react";
 import { Link, type LinkProps } from "react-router";
 
 import { cn } from "../lib/cn";
-import type { DataAttributes } from "../lib/data-attributes";
 import { buttonVariants, cardVariants, SectionEyebrow } from "../primitives";
 
 const DEAD_END_BODY_CLASS_NAME =
@@ -27,10 +26,9 @@ type DeadEndContentProps = {
   title: string;
 };
 
-type DeadEndPageProps = DataAttributes &
-  DeadEndContentProps & {
-    landmarkLabel: string;
-  };
+type DeadEndPageProps = DeadEndContentProps & {
+  landmarkLabel: string;
+};
 
 function DeadEndContent(props: DeadEndContentProps) {
   const {
@@ -90,11 +88,9 @@ export function DeadEndPage({
   iconTone,
   landmarkLabel,
   title,
-  ...dataAttributes
 }: DeadEndPageProps) {
   return (
     <main
-      {...dataAttributes}
       aria-label={landmarkLabel}
       className={cn(
         DEAD_END_BODY_CLASS_NAME,
@@ -151,7 +147,7 @@ const ANNOUNCEMENT_ROLE: Record<DeadEndAnnouncement, "alert" | undefined> = {
   none: undefined,
 };
 
-type DeadEndPanelProps = DataAttributes & {
+type DeadEndPanelProps = {
   action?: ReactNode;
   announcement?: DeadEndAnnouncement;
   description: ReactNode;
@@ -165,11 +161,9 @@ export function DeadEndPanel({
   description,
   icon,
   title,
-  ...dataAttributes
 }: DeadEndPanelProps) {
   return (
     <div
-      {...dataAttributes}
       className={cn(
         cardVariants({ variant: "portal-panel" }),
         DEAD_END_BODY_CLASS_NAME,

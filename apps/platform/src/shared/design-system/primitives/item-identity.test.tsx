@@ -66,19 +66,4 @@ describe("ItemIdentity", () => {
     // assert
     expect(glyph).toHaveAttribute("aria-hidden", "true");
   });
-
-  it("carries the data attributes given for the whole", () => {
-    // arrange, act
-    const { container } = render(
-      <ItemIdentity
-        data-row="squat"
-        icon={Activity}
-        summary="Strength · Barbell"
-        title="Back squat"
-      />,
-    );
-
-    // assert
-    expect(container.firstElementChild).toHaveAttribute("data-row", "squat");
-  });
 });
