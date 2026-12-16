@@ -90,6 +90,7 @@ import { EXERCISE_VIDEO_UPLOAD_OUTCOMES } from '../services/exerciseVideoService
 import { FOOD_SEEDS } from '../services/foodSamples';
 import { FOOD_SAVE_OUTCOMES } from '../services/foodService';
 import { RECIPE_SAVE_OUTCOMES } from '../services/recipeService';
+import { PRINT_DIALOG_OUTCOMES } from '../services/printDialogService';
 import { PROGRAM_LOAD_OUTCOMES } from '../services/programLoadService';
 import { PROGRAM_SCOPES } from '../services/programScope';
 import { BUILDER_WEEK_DATES } from '../services/builderWeekDates';
@@ -1718,6 +1719,28 @@ export function DevToggle() {
                       <SelectItem value="new-version">Starting a new version (as production)</SelectItem>
                       <SelectItem value="week-reading">Reading the program week by week (as production)</SelectItem>
                       <SelectItem value="version-one">Publishing version 1 (before the week view)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="dev-print-dialog" className={DEV_LABEL_CLASS}>
+                    Print dialog
+                  </Label>
+                  <Select
+                    value={appState.printDialog}
+                    onValueChange={(value) =>
+                      setAppState({
+                        printDialog: optionOrDefault(PRINT_DIALOG_OUTCOMES, value, 'opens'),
+                      })
+                    }
+                  >
+                    <SelectTrigger id="dev-print-dialog" className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent className={SELECT_CONTENT_CLASS}>
+                      <SelectItem value="opens">Opens</SelectItem>
+                      <SelectItem value="does-not-open">Does not open (installed iPhone or iPad app)</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>

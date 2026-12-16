@@ -58,6 +58,7 @@ import { PROGRAM_SEEDS, seedRequiresProgramReady, type ProgramSeed } from '../se
 import { FOOD_SEEDS, type FoodSeed } from '../services/foodSamples';
 import { FOOD_SAVE_OUTCOMES, type FoodSaveOutcome } from '../services/foodService';
 import { RECIPE_SAVE_OUTCOMES, type RecipeSaveOutcome } from '../services/recipeService';
+import { PRINT_DIALOG_OUTCOMES, type PrintDialogOutcome } from '../services/printDialogService';
 import { PROGRAM_LOAD_OUTCOMES, type ProgramLoadOutcome } from '../services/programLoadService';
 import { PROGRAM_SCOPES, type ProgramScope } from '../services/programScope';
 import { BUILDER_WEEK_DATES, type BuilderWeekDates } from '../services/builderWeekDates';
@@ -238,6 +239,7 @@ export type AppState = {
   builderWeekDates: BuilderWeekDates;
   programScope: ProgramScope;
   programLoad: ProgramLoadOutcome;
+  printDialog: PrintDialogOutcome;
   exerciseVideoUpload: ExerciseVideoUpload;
   foodSeed: FoodSeed;
   foodSave: FoodSaveOutcome;
@@ -321,6 +323,7 @@ const defaultState: AppState = {
   builderWeekDates: 'from-today',
   programScope: 'full',
   programLoad: 'ready',
+  printDialog: 'opens',
   exerciseVideoUpload: 'works',
   foodSeed: 'seeded',
   foodSave: 'ok',
@@ -704,6 +707,11 @@ function parseDevParamsFromURL(): AppState {
     params.get('pload'),
     defaultState.programLoad,
   );
+  state.printDialog = optionOrDefault(
+    PRINT_DIALOG_OUTCOMES,
+    params.get('pprint'),
+    defaultState.printDialog,
+  );
   if (
     seedRequiresProgramReady(state.programSeed) &&
     isBeforeStage(state.journeyStage, 'program-ready')
@@ -875,6 +883,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     url.searchParams.delete('pweekdates');
     url.searchParams.delete('pscope');
     url.searchParams.delete('pload');
+    url.searchParams.delete('pprint');
     url.searchParams.delete('exupload');
     url.searchParams.delete('nutseed');
     url.searchParams.delete('fsave');
@@ -1063,6 +1072,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
     if (appState.programLoad !== defaultState.programLoad) {
       url.searchParams.set('pload', appState.programLoad);
+    }
+    if (appState.printDialog !== defaultState.printDialog) {
+      url.searchParams.set('pprint', appState.printDialog);
     }
     if (appState.exerciseVideoUpload !== defaultState.exerciseVideoUpload) {
       url.searchParams.set('exupload', appState.exerciseVideoUpload);
