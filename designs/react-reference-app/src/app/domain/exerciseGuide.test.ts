@@ -6,10 +6,9 @@ import { exerciseGuide } from './exerciseGuide';
 import type { Program, ProgramVersion, VersionState } from './program';
 
 const ARCHIVED = SAMPLE_EXERCISES.find(exercise => exercise.archivedAt !== undefined) as Exercise;
-const [SESSION_EXERCISE, ARCHIVED_SWAP, OTHER_SWAP, WARM_UP, COOL_DOWN, CARDIO, DROPPED, UNUSED] = SAMPLE_EXERCISES.filter(
+const [SESSION_EXERCISE, OTHER_SWAP, WARM_UP, COOL_DOWN, CARDIO, DROPPED, UNUSED] = SAMPLE_EXERCISES.filter(
   exercise => exercise.archivedAt === undefined,
-).slice(0, 8);
-const ARCHIVED_SWAP_ID = ARCHIVED.id;
+).slice(0, 7);
 
 function baseVersion(): ProgramVersion {
   const program = programForSeed('published', { callId: 'call', dayOne: new Date(2026, 8, 16), equipment: [] }, SAMPLE_EXERCISES);
@@ -43,7 +42,7 @@ function programOf(...versions: ProgramVersion[]): Program {
   return { ...program, versions };
 }
 
-const PUBLISHED = versionUsing(2, 'published', { sessionExercise: SESSION_EXERCISE.id, swaps: [ARCHIVED_SWAP_ID, OTHER_SWAP.id] });
+const PUBLISHED = versionUsing(2, 'published', { sessionExercise: SESSION_EXERCISE.id, swaps: [ARCHIVED.id, OTHER_SWAP.id] });
 
 describe('exerciseGuide', () => {
   it('uses the coach cues and swaps from her program, each swap once', () => {
@@ -67,7 +66,7 @@ describe('exerciseGuide', () => {
     const guide = exerciseGuide({ exerciseId: SESSION_EXERCISE.id, library: SAMPLE_EXERCISES, program });
 
     // assert
-    expect(guide?.swaps.map(swap => swap.id)).toEqual([ARCHIVED_SWAP_ID, OTHER_SWAP.id]);
+    expect(guide?.swaps.map(swap => swap.id)).toEqual([ARCHIVED.id, OTHER_SWAP.id]);
   });
 
   it('gives an archived exercise its guide', () => {

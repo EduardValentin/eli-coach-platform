@@ -10,6 +10,9 @@ import { ClientJourneyProvider } from '../../context/ClientJourneyContext';
 import { ProgramProvider } from '../../context/ProgramContext';
 import { StoreProvider } from '../../context/StoreContext';
 import { TrainingProvider, useTraining } from '../../context/TrainingContext';
+import { exerciseGuide } from '../../domain/exerciseGuide';
+import { SAMPLE_EXERCISES } from '../../services/exerciseSamples';
+import { programForSeed } from '../../services/programSamples';
 import { ClientExercise } from './ClientExercise';
 
 const completeSignIn = vi.hoisted(() => vi.fn());
@@ -20,6 +23,15 @@ vi.mock('../../services/authService', async importOriginal => {
 });
 
 const SEEDS = 'pseed=published&jstage=program-ready';
+
+function unusedLibraryExerciseId(): string {
+  const program = programForSeed('published', { callId: 'call', dayOne: new Date(2026, 8, 16), equipment: [] }, SAMPLE_EXERCISES) ?? undefined;
+  const unused = SAMPLE_EXERCISES.find(exercise => exerciseGuide({ exerciseId: exercise.id, library: SAMPLE_EXERCISES, program }) === null);
+  if (!unused) throw new Error('every library exercise is used');
+  return unused.id;
+}
+
+const UNUSED_LIBRARY_EXERCISE_ID = unusedLibraryExerciseId();
 
 beforeAll(() => {
   vi.stubGlobal(
@@ -164,7 +176,7 @@ describe('the client exercise page', () => {
 
   it.each([
     ['an unknown', 'not-an-exercise'],
-    ['a library', 'e31'],
+    ['a library', UNUSED_LIBRARY_EXERCISE_ID],
   ])('cannot find %s exercise none of her published versions uses, and points her to her program', async (_, exerciseId) => {
     // arrange
     const user = userEvent.setup();

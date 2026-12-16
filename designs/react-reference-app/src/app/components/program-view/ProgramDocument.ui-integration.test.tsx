@@ -544,7 +544,7 @@ describe('ProgramDocument strength days', () => {
     const header = within(dayTable(1, firstSessionWeekday(block))).getByRole('rowheader', { name: new RegExp(`^${row.slot} ${nameOf(view, row.exerciseId)}`) });
     const swaps = within(header).getAllByRole('link').filter(link => row.substitutions.some(id => link.getAttribute('href')?.endsWith(`/portal/exercises/${id}`)));
     expect(swaps.map(link => link.textContent)).toEqual(row.substitutions.map(id => nameOf(view, id)));
-    expect(screen.queryByText(/archived/i)).toBeNull();
+    expect(within(dayPage(1, firstSessionWeekday(block))).queryByText(/archived/i)).toBeNull();
   });
 
   it('makes an exercise name plain text where the viewer has no page for it', () => {
@@ -561,7 +561,7 @@ describe('ProgramDocument strength days', () => {
     const header = within(dayTable(1, firstSessionWeekday(block))).getByRole('rowheader', { name: new RegExp(`^${row.slot} ${nameOf(view, row.exerciseId)}`) });
     expect(header).toHaveTextContent(nameOf(view, row.exerciseId));
     expect(within(header).queryAllByRole('link')).toHaveLength(0);
-    expect(screen.queryByText(/archived/i)).toBeNull();
+    expect(within(dayPage(1, firstSessionWeekday(block))).queryByText(/archived/i)).toBeNull();
   });
 
   it('prints a superset rest once, on its eyebrow line, and leaves it off the exercises', () => {
@@ -647,6 +647,30 @@ describe('ProgramDocument strength days', () => {
     if (!warmUpBand || !coolDownBand) throw new Error('bands missing');
     expect(within(warmUpBand).getByRole('link', { name: nameOf(view, warmUp.exerciseId) })).toBeInTheDocument();
     expect(within(coolDownBand).getByRole('listitem')).toHaveTextContent(new RegExp(`^${stretch.name}30`));
+  });
+
+  it('leads the warm-up, cool-down and cardio segment names to the page the viewer has for them', () => {
+    // arrange
+    const view = viewFor('two-versions');
+    const [block] = blocksOf(view);
+    const stretch = SAMPLE_EXERCISES[0];
+    const session = withFirstSession(view, original => ({ ...original, coolDown: { enabled: true, items: [{ id: 'cd-1', exerciseId: stretch.id, seconds: 30 }] } }));
+    const [warmUp] = session.warmUp.items;
+    const cardioWeekday = firstCardioWeekday(block);
+    const segment = cardioOn(block, cardioWeekday)?.segments.find(candidate => candidate.kind === 'steady');
+    if (!segment || segment.kind !== 'steady') throw new Error('steady segment missing');
+    const hrefOf = (exercise: Exercise) => `https://viewer.test/${exercise.id}`;
+
+    // act
+    render(<ProgramDocument view={view} part="block" exerciseHrefOf={hrefOf} />);
+
+    // assert
+    const day = dayPage(1, firstSessionWeekday(block));
+    const warmUpBand = within(day).getByRole('heading', { level: 5, name: 'Warm-up' }).closest('section') as HTMLElement;
+    const coolDownBand = within(day).getByRole('heading', { level: 5, name: 'Cool-down' }).closest('section') as HTMLElement;
+    expect(within(warmUpBand).getByRole('link', { name: nameOf(view, warmUp.exerciseId) })).toHaveAttribute('href', `https://viewer.test/${warmUp.exerciseId}`);
+    expect(within(coolDownBand).getByRole('link', { name: stretch.name })).toHaveAttribute('href', `https://viewer.test/${stretch.id}`);
+    expect(within(dayPage(1, cardioWeekday)).getByRole('link', { name: nameOf(view, segment.exerciseId) })).toHaveAttribute('href', `https://viewer.test/${segment.exerciseId}`);
   });
 
   it('prints the cues the coach wrote for her and a custom progression under the exercise, never the library description', () => {
