@@ -170,9 +170,9 @@ function DocumentPages({ view, part }: { view: ProgramView; part: DocumentPart }
       data-program-document
       aria-label={`${view.clientName} program`}
       className={cn(
-        'mx-auto w-full space-y-document-section bg-surface-base px-4 pb-10 text-document-body text-text-primary sm:px-[16mm] sm:pb-[18mm]',
+        'mx-auto w-full space-y-document-section bg-surface-base px-4 pb-10 text-document-body text-text-primary sheet:px-[16mm] sheet:pb-[18mm]',
         DOCUMENT_SHEET_WIDTH_CLASS,
-        { 'pt-10 sm:pt-[18mm]': !showsProgramWide, 'pt-6 sm:pt-[12mm]': showsProgramWide, relative: editing !== null },
+        { 'pt-10 sheet:pt-[18mm]': !showsProgramWide, 'pt-6 sheet:pt-[12mm]': showsProgramWide, relative: editing !== null },
       )}
     >
       {/* Set as markup because React escapes a style's text when rendered on a server, which would turn the string's quotes into &quot;. */}

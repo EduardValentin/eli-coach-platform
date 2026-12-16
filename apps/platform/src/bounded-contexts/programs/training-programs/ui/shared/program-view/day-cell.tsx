@@ -34,7 +34,7 @@ export const dayCellVariants = cva(
           "h-full grid-cols-[minmax(0,1fr)_auto] grid-rows-[auto_1fr] justify-items-start gap-x-1.5 gap-y-5 rounded-control px-2.5 py-2 text-left",
         agenda: cn(
           "min-h-13 grid-cols-[2.75rem_1.25rem_minmax(0,1fr)_auto] items-center gap-x-2.5 rounded-control px-3 py-1.5 text-left",
-          "sm:row-span-3 sm:min-h-0 sm:grid-cols-1 sm:grid-rows-subgrid sm:items-start sm:gap-x-0 sm:border-0 sm:bg-transparent sm:p-0",
+          "sheet:row-span-3 sheet:min-h-0 sheet:grid-cols-1 sheet:grid-rows-subgrid sheet:items-start sheet:gap-x-0 sheet:border-0 sheet:bg-transparent sheet:p-0",
         ),
         tile: "aspect-square grid-cols-[minmax(0,1fr)_auto] content-between items-end rounded-control p-(--tile-inset) text-left [--tile-inset:1.8mm]",
       },

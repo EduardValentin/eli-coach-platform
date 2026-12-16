@@ -31,7 +31,7 @@ type BackTo = { backTo: string; backLabel: string };
 type MainFrame = 'paper' | 'gutter';
 
 const MAIN_FRAME_CLASS: Record<MainFrame, string> = {
-  paper: 'sm:overflow-hidden sm:border sm:border-border sm:shadow-card',
+  paper: 'sheet:overflow-hidden sheet:border sheet:border-border sheet:shadow-card',
   gutter: 'px-4',
 };
 
@@ -41,7 +41,7 @@ function DocumentPage({ backTo, backLabel, actions, frame, children }: DocumentP
   return (
     <div data-program-page className="min-h-screen bg-surface-page pb-12">
       <SkipLink targetId={MAIN_ID} />
-      <header data-parity-root="ProgramDocumentHeader" data-print-hidden className={cn(COLUMN_CLASS, 'px-4 pt-6 sm:flex sm:flex-wrap sm:items-center sm:justify-between sm:gap-x-6')}>
+      <header data-parity-root="ProgramDocumentHeader" data-print-hidden className={cn(COLUMN_CLASS, 'px-4 pt-6 sheet:flex sheet:flex-wrap sheet:items-center sheet:justify-between sheet:gap-x-6')}>
         <PortalBackLink to={backTo}>{backLabel}</PortalBackLink>
         {actions}
       </header>
@@ -80,7 +80,7 @@ function PrintNotice() {
   return (
     <>
       <Alert
-        className="sm:order-last sm:-mt-5 sm:mb-8 sm:basis-full"
+        className="sheet:order-last sheet:-mt-5 sheet:mb-8 sheet:basis-full"
         action={
           <AlertAction onClick={copy}>
             <span className="grid">
@@ -130,13 +130,13 @@ function PrintAction() {
   }
 
   return (
-    <div className="mb-8 grid gap-2 sm:contents">
-      <Button size="md" className={'w-full sm:mb-8 sm:w-auto'} onClick={print}>
+    <div className="mb-8 grid gap-2 sheet:contents">
+      <Button size="md" className={'w-full sheet:mb-8 sheet:w-auto'} onClick={print}>
         <Printer aria-hidden="true" />
         Print or save as PDF
       </Button>
       {noticed && <PrintNotice />}
-      <p className="text-sm text-text-secondary sm:hidden">{PHONE_LOG_HINT}</p>
+      <p className="text-sm text-text-secondary sheet:hidden">{PHONE_LOG_HINT}</p>
     </div>
   );
 }

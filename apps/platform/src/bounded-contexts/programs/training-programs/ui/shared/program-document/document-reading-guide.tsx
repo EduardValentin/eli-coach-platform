@@ -152,7 +152,7 @@ export function DocumentReadingGuide({
       aria-labelledby={HEADING_ID}
       className={cn(
         cardVariants({ variant: "quiet" }),
-        "space-y-document-gap p-5 sm:px-[6mm] sm:py-[5mm]",
+        "space-y-document-gap p-5 sheet:px-[6mm] sheet:py-[5mm]",
       )}
       data-parity-root="DocumentReadingGuide"
       data-print-keep

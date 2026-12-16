@@ -94,8 +94,8 @@ type SegmentTableProps = {
 type Columns = { time: string; effort: string | null };
 
 const DOCUMENT_COLUMNS: Columns = {
-  time: "pr-[0.6em] text-right sm:w-[5em] sm:pr-[0.9em]",
-  effort: "sm:w-[7em]",
+  time: "pr-[0.6em] text-right sheet:w-[5em] sheet:pr-[0.9em]",
+  effort: "sheet:w-[7em]",
 };
 
 type RowProps = { columns: Columns; size: SegmentSize };

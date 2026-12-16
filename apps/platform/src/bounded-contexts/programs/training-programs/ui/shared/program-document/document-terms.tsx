@@ -15,7 +15,7 @@ import { TemplateBody } from "~/bounded-contexts/programs/training-programs/ui/s
 
 export function TermList({ children }: { children: ReactNode }) {
   return (
-    <dl className="grid items-baseline text-document-body leading-document-prose sm:grid-cols-[var(--document-term-column)_minmax(0,1fr)] sm:gap-x-(--document-term-gap) sm:gap-y-document-gap">
+    <dl className="grid items-baseline text-document-body leading-document-prose sheet:grid-cols-[var(--document-term-column)_minmax(0,1fr)] sheet:gap-x-(--document-term-gap) sheet:gap-y-document-gap">
       {children}
     </dl>
   );
@@ -33,7 +33,7 @@ export function Term({
       <dt
         className={cn(
           DOCUMENT_TERM_CLASS,
-          "leading-document-prose max-sm:mt-document-gap max-sm:first:mt-0",
+          "leading-document-prose phone:mt-document-gap phone:first:mt-0",
         )}
       >
         {term}

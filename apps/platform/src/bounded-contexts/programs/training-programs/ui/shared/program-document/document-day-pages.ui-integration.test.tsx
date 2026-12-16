@@ -374,14 +374,14 @@ describe("strength days", () => {
     const page = dayPage("Monday 14 December");
     const line = within(page).getByText(/^Same sets as/);
     expect(line).toHaveTextContent("Same sets as Monday 7 December.");
-    expect(line).toHaveClass("sm:hidden");
+    expect(line).toHaveClass("sheet:hidden");
     expect(
       within(line).getByRole("link", { name: "Monday 7 December" }),
     ).toHaveAttribute("href", "#week-1-mon");
     const table = within(page).getByRole("table", {
       name: "Full Body A: sets and your log",
     });
-    expect(table.parentElement).toHaveClass("max-sm:hidden");
+    expect(table.parentElement).toHaveClass("phone:hidden");
   });
 
   it("prints a later week at its own targets in full, with no pointer back to the first week", () => {
@@ -403,7 +403,7 @@ describe("strength days", () => {
 
     // assert
     expect(screen.queryByText(/^Same sets as/)).not.toBeInTheDocument();
-    expect(dayTable().parentElement).not.toHaveClass("max-sm:hidden");
+    expect(dayTable().parentElement).not.toHaveClass("phone:hidden");
   });
 
   it("names the exercise, its rest and every swap as a link on its note line, with no swaps section", () => {

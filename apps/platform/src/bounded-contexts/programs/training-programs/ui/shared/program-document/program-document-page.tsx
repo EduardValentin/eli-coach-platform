@@ -43,7 +43,8 @@ export type BackTo = { backTo: string; backLabel: string };
 type MainFrame = "paper" | "gutter";
 
 const MAIN_FRAME_CLASS: Record<MainFrame, string> = {
-  paper: "sm:overflow-hidden sm:border sm:border-border-default sm:shadow-card",
+  paper:
+    "sheet:overflow-hidden sheet:border sheet:border-border-default sheet:shadow-card",
   gutter: "px-4",
 };
 
@@ -68,7 +69,7 @@ function DocumentPage({
       <header
         className={cn(
           COLUMN_CLASS,
-          "px-4 pt-6 sm:flex sm:flex-wrap sm:items-center sm:justify-between sm:gap-x-6",
+          "px-4 pt-6 sheet:flex sheet:flex-wrap sheet:items-center sheet:justify-between sheet:gap-x-6",
         )}
         data-parity-root="ProgramDocumentHeader"
         data-print-hidden
@@ -139,7 +140,7 @@ function PrintNotice() {
             </span>
           </AlertAction>
         }
-        className="sm:order-last sm:-mt-5 sm:mb-8 sm:basis-full"
+        className="sheet:order-last sheet:-mt-5 sheet:mb-8 sheet:basis-full"
       >
         <p>{PRINT_NOTICE}</p>
         {byHand && (
@@ -174,13 +175,19 @@ function PrintAction() {
   }
 
   return (
-    <div className="mb-8 grid gap-2 sm:contents">
-      <Button className="w-full sm:mb-8 sm:w-auto" onClick={print} size="md">
+    <div className="mb-8 grid gap-2 sheet:contents">
+      <Button
+        className="w-full sheet:mb-8 sheet:w-auto"
+        onClick={print}
+        size="md"
+      >
         <Printer aria-hidden="true" />
         Print or save as PDF
       </Button>
       {noticed && <PrintNotice />}
-      <p className="text-sm text-text-secondary sm:hidden">{PHONE_LOG_HINT}</p>
+      <p className="text-sm text-text-secondary sheet:hidden">
+        {PHONE_LOG_HINT}
+      </p>
     </div>
   );
 }

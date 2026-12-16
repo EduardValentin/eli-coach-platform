@@ -21,9 +21,9 @@ type HeadIds = { date: string; heading: string };
 function DayPageHead({ week, day, ids }: { week: WeekView; day: WeekDay; ids: HeadIds }) {
   return (
     <header data-print-heading className={cn('grid items-center', DAY_TILE_COLUMNS_CLASS, DOCUMENT_RULE_CLASS, ruleOf(week, day))}>
-      <DayTile day={day} className="max-sm:hidden" />
+      <DayTile day={day} className="phone:hidden" />
       <div className="grid min-w-0 gap-0.5">
-        <p id={ids.date} className={cn(DOCUMENT_EYEBROW_CLASS, 'sm:sr-only')}>
+        <p id={ids.date} className={cn(DOCUMENT_EYEBROW_CLASS, 'sheet:sr-only')}>
           {dayDateText(day)}
         </p>
         <DocumentHeading id={ids.heading} level={4} className={DOCUMENT_SECTION_TITLE_CLASS}>

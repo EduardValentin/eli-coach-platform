@@ -38,14 +38,14 @@ function WeekHead({ week, headingId }: { week: WeekView; headingId: string }) {
   return (
     <header
       className={cn(
-        "grid items-baseline gap-x-6 gap-y-1 sm:grid-cols-[max-content_minmax(0,1fr)]",
+        "grid items-baseline gap-x-6 gap-y-1 sheet:grid-cols-[max-content_minmax(0,1fr)]",
         DOCUMENT_RULE_CLASS,
         BLOCK_RULE[week.block.type],
       )}
       data-print-heading
     >
       <h3
-        className={cn(DOCUMENT_SECTION_TITLE_CLASS, "sm:whitespace-nowrap")}
+        className={cn(DOCUMENT_SECTION_TITLE_CLASS, "sheet:whitespace-nowrap")}
         id={headingId}
       >
         {longRangeText(first, last)}
@@ -53,7 +53,7 @@ function WeekHead({ week, headingId }: { week: WeekView; headingId: string }) {
       <p
         className={cn(
           DOCUMENT_META_CLASS,
-          "flex items-center gap-2 sm:justify-self-end",
+          "flex items-center gap-2 sheet:justify-self-end",
         )}
       >
         <BlockNumber block={week.block} index={week.blockIndex} size="xs" />
@@ -96,7 +96,7 @@ export function WeekOverviewPage({
       <a
         className={cn(
           linkVariants({ variant: "underlined", reach: "touch" }),
-          "text-sm font-medium sm:hidden",
+          "text-sm font-medium sheet:hidden",
         )}
         href={`#${GLANCE_ANCHOR}`}
       >

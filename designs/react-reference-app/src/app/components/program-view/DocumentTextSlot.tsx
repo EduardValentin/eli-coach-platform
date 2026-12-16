@@ -30,7 +30,7 @@ type TextSlotProps = {
 };
 
 const SLOT_TOOLS_CLASS =
-  'float-right ml-2 flex items-center gap-7 sm:absolute sm:right-[calc(8mm-1rem)] sm:ml-0 sm:flex-col';
+  'float-right ml-2 flex items-center gap-7 sheet:absolute sheet:right-[calc(8mm-1rem)] sheet:ml-0 sheet:flex-col';
 const PENDING_TEXT = 'Romanian text pending';
 const PENDING_HINT = 'Romanian text pending: this text still prints the English standard.';
 const TOOLS: Record<TextFormatting, readonly RichTextTool[]> = {
@@ -223,7 +223,7 @@ function EditableSlot({ editing, target, text, label, labelledBy, className, typ
           <>
             {isCustomised(text) && (
               <Button type="button" variant="ghost" size="xs" onClick={reset}>
-                Reset<span className="max-sm:sr-only"> to standard text</span>
+                Reset<span className="phone:sr-only"> to standard text</span>
               </Button>
             )}
             <Button type="button" variant="outline" size="xs" onClick={finish}>

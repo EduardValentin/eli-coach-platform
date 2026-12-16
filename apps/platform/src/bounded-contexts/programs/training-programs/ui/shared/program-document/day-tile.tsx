@@ -19,11 +19,11 @@ import type { WeekDay } from "~/bounded-contexts/programs/training-programs/ui/s
 
 /** One seventh of the sheet less the week row's gaps, so a day page's tile matches its tile in the week row. */
 export const DAY_TILE_COLUMNS_CLASS =
-  "sm:grid-cols-[calc((100%-6*var(--week-column-gap))/7)_minmax(0,1fr)] sm:gap-x-[4.5mm]";
+  "sheet:grid-cols-[calc((100%-6*var(--week-column-gap))/7)_minmax(0,1fr)] sheet:gap-x-[4.5mm]";
 
 /**
  * The printed day's square tile: weekday, date and glyph, read aloud by whatever names the day beside it.
- * In the week agenda on a phone it is `max-sm:contents`, and its parts take their places in the agenda row.
+ * In the week agenda on a phone it is `phone:contents`, and its parts take their places in the agenda row.
  */
 export function DayTile({
   day,
@@ -42,12 +42,12 @@ export function DayTile({
       className={cn(dayCellVariants({ variant: "tile", kind }), className)}
       data-parity-root="DayTile"
     >
-      <span className="grid max-sm:col-start-1 max-sm:row-start-1 max-sm:leading-tight sm:contents">
+      <span className="grid phone:col-start-1 phone:row-start-1 phone:leading-tight sheet:contents">
         <span
           className={cn(
             "col-span-full",
             DOCUMENT_EYEBROW_CLASS,
-            "max-sm:text-label",
+            "phone:text-label",
             KIND_META_CLASS[kind],
           )}
         >
@@ -58,7 +58,7 @@ export function DayTile({
             className={cn(
               "col-span-full",
               DOCUMENT_FIGURE_CLASS,
-              "max-sm:text-base",
+              "phone:text-base",
               KIND_NAME_CLASS[kind],
             )}
           >
@@ -69,7 +69,7 @@ export function DayTile({
       {day.date && (
         <span
           className={cn(
-            "text-document-note max-sm:hidden",
+            "text-document-note phone:hidden",
             KIND_META_CLASS[kind],
           )}
         >
@@ -78,14 +78,14 @@ export function DayTile({
       )}
       <Glyph
         className={cn(
-          "col-start-2 shrink-0 max-sm:row-start-1 max-sm:size-4.5 sm:mb-[0.15em] sm:size-4",
+          "col-start-2 shrink-0 phone:row-start-1 phone:size-4.5 sheet:mb-[0.15em] sheet:size-4",
           KIND_GLYPH_CLASS[kind],
         )}
         strokeWidth={KIND_GLYPH_STROKE[kind]}
       />
       {day.checkIn && (
         <CheckInDot
-          className="absolute top-(--tile-inset) right-(--tile-inset) max-sm:hidden"
+          className="absolute top-(--tile-inset) right-(--tile-inset) phone:hidden"
           size="md"
         />
       )}

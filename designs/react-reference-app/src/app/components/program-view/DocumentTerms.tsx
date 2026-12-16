@@ -5,8 +5,8 @@ import { termRowOf, type TermRow } from './leadIns';
 import { TemplateBody, type TemplateParagraph } from './ProgramText';
 
 const EDITED_ROWS_CLASS = cn(
-  'max-sm:[&>p>strong:first-child]:block sm:[&>p:has(>strong:first-child)]:grid sm:[&>p>:not(:first-child)]:col-start-2',
-  'sm:[&>p]:grid-cols-[var(--document-term-column)_minmax(0,1fr)] sm:[&>p]:gap-x-(--document-term-gap)',
+  'phone:[&>p>strong:first-child]:block sheet:[&>p:has(>strong:first-child)]:grid sheet:[&>p>:not(:first-child)]:col-start-2',
+  'sheet:[&>p]:grid-cols-[var(--document-term-column)_minmax(0,1fr)] sheet:[&>p]:gap-x-(--document-term-gap)',
 );
 
 /** The coach edits these texts as paragraphs, so a bold lead-in takes the term column while she types, as it will in print. */
@@ -14,7 +14,7 @@ export const EDITED_TERM_ROWS_CLASS = cn(DOCUMENT_PROSE_CLASS, EDITED_ROWS_CLASS
 
 export function TermList({ children }: { children: ReactNode }) {
   return (
-    <dl className="grid items-baseline text-document-body leading-document-prose sm:grid-cols-[var(--document-term-column)_minmax(0,1fr)] sm:gap-x-(--document-term-gap) sm:gap-y-document-gap">
+    <dl className="grid items-baseline text-document-body leading-document-prose sheet:grid-cols-[var(--document-term-column)_minmax(0,1fr)] sheet:gap-x-(--document-term-gap) sheet:gap-y-document-gap">
       {children}
     </dl>
   );
@@ -23,7 +23,7 @@ export function TermList({ children }: { children: ReactNode }) {
 export function Term({ term, children }: { term: ReactNode; children: ReactNode }) {
   return (
     <>
-      <dt className={cn(DOCUMENT_TERM_CLASS, 'leading-document-prose max-sm:mt-document-gap max-sm:first:mt-0')}>{term}</dt>
+      <dt className={cn(DOCUMENT_TERM_CLASS, 'leading-document-prose phone:mt-document-gap phone:first:mt-0')}>{term}</dt>
       <dd className="max-w-prose-measure text-text-primary">{children}</dd>
     </>
   );

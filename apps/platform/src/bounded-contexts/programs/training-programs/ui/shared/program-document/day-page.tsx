@@ -55,9 +55,12 @@ function DayPageHead({
       )}
       data-print-heading
     >
-      <DayTile className="max-sm:hidden" day={day} />
+      <DayTile className="phone:hidden" day={day} />
       <div className="grid min-w-0 gap-0.5">
-        <p className={cn(DOCUMENT_EYEBROW_CLASS, "sm:sr-only")} id={ids.date}>
+        <p
+          className={cn(DOCUMENT_EYEBROW_CLASS, "sheet:sr-only")}
+          id={ids.date}
+        >
           {dayDateText(day)}
         </p>
         <h4 className={DOCUMENT_SECTION_TITLE_CLASS} id={ids.heading}>

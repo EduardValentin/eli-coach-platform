@@ -140,7 +140,7 @@ export function ProgramDocument({
       <article
         aria-label={`${reading.clientName} program`}
         className={cn(
-          "mx-auto w-full space-y-document-section bg-surface-base px-4 pt-6 pb-10 text-document-body text-text-primary sm:px-[16mm] sm:pt-[12mm] sm:pb-[18mm]",
+          "mx-auto w-full space-y-document-section bg-surface-base px-4 pt-6 pb-10 text-document-body text-text-primary sheet:px-[16mm] sheet:pt-[12mm] sheet:pb-[18mm]",
           DOCUMENT_SHEET_WIDTH_CLASS,
         )}
         data-parity-root="ProgramDocument"

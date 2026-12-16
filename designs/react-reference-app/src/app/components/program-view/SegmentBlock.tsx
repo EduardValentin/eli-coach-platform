@@ -84,10 +84,10 @@ function partsOf(segment: CardioSegment, names: NameSource): SegmentParts {
 
 const HEADING_LEVEL: Record<SegmentSize, SegmentHeadingLevel> = { viewer: 'h4', document: 'h5' };
 
-/** In the document a segment's name stands in the term column beside its table from `sm`, and above it on a phone. */
+/** In the document a segment's name stands in the term column beside its table on the sheet, and above it on a phone. */
 const SIZE_CLASS: Record<SegmentSize, string> = {
   viewer: cn('gap-x-8', TABLE_BESIDE_CLASS),
-  document: 'sm:grid-cols-[minmax(0,var(--document-term-column))_minmax(0,22em)] sm:gap-x-(--document-term-gap)',
+  document: 'sheet:grid-cols-[minmax(0,var(--document-term-column))_minmax(0,22em)] sheet:gap-x-(--document-term-gap)',
 };
 
 type SegmentBlockProps = { segment: CardioSegment; number: number; count: number; exercisesById: ExerciseLibrary; layout: SegmentBlockLayout };

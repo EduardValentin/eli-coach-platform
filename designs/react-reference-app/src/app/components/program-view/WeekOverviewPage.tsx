@@ -19,12 +19,12 @@ function WeekHead({ week, headingId }: { week: WeekView; headingId: string }) {
   return (
     <header
       data-print-heading
-      className={cn('grid items-baseline gap-x-6 gap-y-1 sm:grid-cols-[max-content_minmax(0,1fr)]', DOCUMENT_RULE_CLASS, BLOCK_RULE[week.block.type])}
+      className={cn('grid items-baseline gap-x-6 gap-y-1 sheet:grid-cols-[max-content_minmax(0,1fr)]', DOCUMENT_RULE_CLASS, BLOCK_RULE[week.block.type])}
     >
-      <DocumentHeading id={headingId} level={3} className={cn(DOCUMENT_SECTION_TITLE_CLASS, 'sm:whitespace-nowrap')}>
+      <DocumentHeading id={headingId} level={3} className={cn(DOCUMENT_SECTION_TITLE_CLASS, 'sheet:whitespace-nowrap')}>
         {range ? longRangeText(range) : `Week ${week.weekOfPlan}`}
       </DocumentHeading>
-      <p className={cn(DOCUMENT_META_CLASS, 'flex items-center gap-2 sm:justify-self-end')}>
+      <p className={cn(DOCUMENT_META_CLASS, 'flex items-center gap-2 sheet:justify-self-end')}>
         <BlockNumber block={week.block} index={week.blockIndex} size="xs" />
         {weekOfBlockText(week, 'heading')}
       </p>
@@ -41,7 +41,7 @@ export function WeekOverviewPage({ view, week }: { view: ProgramView; week: Week
     <article id={anchor} aria-labelledby={headingId} data-parity-root="WeekOverviewPage" data-print-page className="space-y-document-gap">
       <WeekHead week={week} headingId={headingId} />
       <Reading label="Daily steps" value={dailyStepsText(week.block)} unit="every day" size="document" />
-      <a href={`#${GLANCE_ANCHOR}`} className={cn(linkVariants({ variant: 'inline', reach: 'touch' }), 'text-sm font-medium sm:hidden')}>
+      <a href={`#${GLANCE_ANCHOR}`} className={cn(linkVariants({ variant: 'inline', reach: 'touch' }), 'text-sm font-medium sheet:hidden')}>
         Back to your program at a glance
       </a>
       <WeekAgenda

@@ -132,7 +132,7 @@ function ExerciseRow({ view, session, row, place, span }: ExerciseRowProps) {
 
 const LOG_CELLS = (
   <>
-    <td aria-hidden="true" className="max-sm:hidden" />
+    <td aria-hidden="true" className="phone:hidden" />
     <WriteInCell kind="entry" as="td" />
   </>
 );
@@ -187,14 +187,14 @@ function SessionLog({ view, session, log }: SessionLogProps) {
   const heads = ['Set', 'Reps', 'RIR', ...(weight === 'shown' ? ['Weight'] : [])];
   const columns: LogColumns = { weight, span: heads.length + 2 };
   return (
-    <table aria-label={`${session.name}: sets and your log`} className="w-full border-separate border-spacing-0 text-document-table text-text-primary sm:table-fixed">
+    <table aria-label={`${session.name}: sets and your log`} className="w-full border-separate border-spacing-0 text-document-table text-text-primary sheet:table-fixed">
       <colgroup>
         <col className={DOCUMENT_SET_COLUMNS.set} />
         <col className={DOCUMENT_SET_COLUMNS.reps} />
         <col className={DOCUMENT_SET_COLUMNS.rir} />
         {weight === 'shown' && <col className={DOCUMENT_SET_COLUMNS.weight} />}
-        <col className="w-[5mm] max-sm:hidden" />
-        <col className="max-sm:hidden" />
+        <col className="w-[5mm] phone:hidden" />
+        <col className="phone:hidden" />
       </colgroup>
       <thead>
         <tr>
@@ -203,7 +203,7 @@ function SessionLog({ view, session, log }: SessionLogProps) {
               {head}
             </th>
           ))}
-          <td aria-hidden="true" className="max-sm:hidden" />
+          <td aria-hidden="true" className="phone:hidden" />
           <th scope="col" aria-hidden="true" className={cn(LOG_HEAD_CLASS, LOG_SURFACE_CLASS, 'rounded-t-tile py-[0.8mm] pl-[0.6em]')}>
             {LOG_HEADS[log]}
           </th>
@@ -227,13 +227,13 @@ export function StrengthDayPage({ view, week, day, sameSetsAs }: StrengthDayPage
   const { session } = day.plan;
   return (
     <DayPage week={week} day={day} rhythm="tight">
-      <div className={cn('space-y-document-tight', { 'max-sm:hidden': sameSetsAs !== null })}>
+      <div className={cn('space-y-document-tight', { 'phone:hidden': sameSetsAs !== null })}>
         <DocumentRoutine title="Warm-up" items={warmUpItems(view, session)} />
         <SessionLog view={view} session={session} log={week.calibration ? 'finding-weights' : 'weight-reps'} />
         <DocumentRoutine title="Cool-down" items={coolDownItems(view, session)} />
       </div>
       {sameSetsAs && (
-        <p className="text-base text-text-primary sm:hidden">
+        <p className="text-base text-text-primary sheet:hidden">
           {'Same sets as '}
           <a href={`#${dayPageAnchor(sameSetsAs.week, sameSetsAs.day)}`} className={cn(linkVariants({ variant: 'inline', reach: 'touch' }), 'font-medium')}>
             {dayDateText(sameSetsAs.day)}

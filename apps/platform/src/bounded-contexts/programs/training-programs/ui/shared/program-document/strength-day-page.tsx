@@ -227,7 +227,7 @@ function ExerciseRow({
 
 const LOG_CELLS = (
   <>
-    <td aria-hidden="true" className="max-sm:hidden" />
+    <td aria-hidden="true" className="phone:hidden" />
     <WriteInCell as="td" kind="entry" />
   </>
 );
@@ -330,15 +330,15 @@ function SessionLog({ exercisesById, session, log }: SessionLogProps) {
   return (
     <table
       aria-label={`${session.name}: sets and your log`}
-      className="w-full border-separate border-spacing-0 text-document-table text-text-primary sm:table-fixed"
+      className="w-full border-separate border-spacing-0 text-document-table text-text-primary sheet:table-fixed"
     >
       <colgroup>
         <col className={DOCUMENT_SET_COLUMNS.set} />
         <col className={DOCUMENT_SET_COLUMNS.reps} />
         <col className={DOCUMENT_SET_COLUMNS.rir} />
         {weight === "shown" && <col className={DOCUMENT_SET_COLUMNS.weight} />}
-        <col className="w-[5mm] max-sm:hidden" />
-        <col className="max-sm:hidden" />
+        <col className="w-[5mm] phone:hidden" />
+        <col className="phone:hidden" />
       </colgroup>
       <thead>
         <tr>
@@ -347,7 +347,7 @@ function SessionLog({ exercisesById, session, log }: SessionLogProps) {
               {head}
             </th>
           ))}
-          <td aria-hidden="true" className="max-sm:hidden" />
+          <td aria-hidden="true" className="phone:hidden" />
           <th
             aria-hidden="true"
             className={cn(
@@ -395,7 +395,7 @@ export function StrengthDayPage({
     <DayPage day={day} rhythm="tight" week={week}>
       <div
         className={cn("space-y-document-tight", {
-          "max-sm:hidden": sameSetsAs !== null,
+          "phone:hidden": sameSetsAs !== null,
         })}
       >
         <DocumentRoutine
@@ -413,7 +413,7 @@ export function StrengthDayPage({
         />
       </div>
       {sameSetsAs && (
-        <p className="text-base text-text-primary sm:hidden">
+        <p className="text-base text-text-primary sheet:hidden">
           {"Same sets as "}
           <a
             className={cn(

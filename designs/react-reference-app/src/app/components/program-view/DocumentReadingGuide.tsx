@@ -29,7 +29,7 @@ const EDITED_LEGEND_TYPOGRAPHY = { body: cn(EDITED_TERM_ROWS_CLASS, '[&>h3]:mb-d
 const EDITED_TERM_ROW_TYPOGRAPHY = {
   body: cn(
     EDITED_TERM_ROWS_CLASS,
-    'sm:[&:has(>h3)]:grid sm:[&:has(>h3)]:grid-cols-[var(--document-term-column)_minmax(0,1fr)] sm:[&:has(>h3)]:gap-x-(--document-term-gap) sm:[&>h3]:row-start-1 sm:[&:has(>h3)>:not(h3)]:col-start-2',
+    'sheet:[&:has(>h3)]:grid sheet:[&:has(>h3)]:grid-cols-[var(--document-term-column)_minmax(0,1fr)] sheet:[&:has(>h3)]:gap-x-(--document-term-gap) sheet:[&>h3]:row-start-1 sheet:[&:has(>h3)>:not(h3)]:col-start-2',
   ),
   heading: DOCUMENT_TERM_CLASS,
 };
@@ -124,7 +124,7 @@ export function DocumentReadingGuide({ view }: { view: ProgramView }) {
   const headingId = useId();
   const rows = readingGuide({ legend: viewText(view, LEGEND).value, noWeight: viewText(view, NO_WEIGHT).value }, editing ? 'editing' : 'reading');
   return (
-    <section aria-labelledby={headingId} data-parity-root="DocumentReadingGuide" data-print-page data-print-keep className={cn(cardVariants({ variant: 'quiet' }), 'space-y-document-gap p-5 sm:px-[6mm] sm:py-[5mm]')}>
+    <section aria-labelledby={headingId} data-parity-root="DocumentReadingGuide" data-print-page data-print-keep className={cn(cardVariants({ variant: 'quiet' }), 'space-y-document-gap p-5 sheet:px-[6mm] sheet:py-[5mm]')}>
       <DocumentHeading id={headingId} level={2} className={DOCUMENT_SECTION_TITLE_CLASS}>
         How to read your sessions
       </DocumentHeading>

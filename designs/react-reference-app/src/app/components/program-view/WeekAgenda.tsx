@@ -11,14 +11,14 @@ const TO_COME = 'Sessions to come';
 const REST: WeekDay['plan'] = { kind: 'rest' };
 
 const NAME_CLASS: Record<DayKind, string> = {
-  session: 'font-semibold text-text-primary sm:group-hover/day:underline',
-  cardio: 'max-sm:font-medium max-sm:text-training-recovery-ink sm:font-semibold sm:text-text-primary sm:group-hover/day:underline',
-  rest: 'text-text-secondary sm:font-medium',
+  session: 'font-semibold text-text-primary sheet:group-hover/day:underline',
+  cardio: 'phone:font-medium phone:text-training-recovery-ink sheet:font-semibold sheet:text-text-primary sheet:group-hover/day:underline',
+  rest: 'text-text-secondary sheet:font-medium',
 };
 
 const LENGTH_INK: Record<DayKind, string> = {
   session: 'text-text-secondary',
-  cardio: 'max-sm:text-training-recovery-ink sm:text-text-secondary',
+  cardio: 'phone:text-training-recovery-ink sheet:text-text-secondary',
   rest: 'text-text-secondary',
 };
 
@@ -28,22 +28,22 @@ function spokenDay(day: WeekDay, name: string, length: string | undefined): stri
 
 type AgendaDayProps = { day: WeekDay; name: string; exercisesById: ExerciseLibrary; href: string | undefined };
 
-/** One element per day: a row on a phone, and from `sm` a tile over a caption whose name and length line up across the week. */
+/** One element per day: a row on a phone, and on the sheet a tile over a caption whose name and length line up across the week. */
 function AgendaDay({ day, name, exercisesById, href }: AgendaDayProps) {
   const { kind } = day.plan;
   const length = dayLengthOf(day.plan, exercisesById);
   const Entry = href ? 'a' : 'div';
   return (
     <Entry href={href} className={dayCellVariants({ variant: 'agenda', kind })}>
-      <DayTile day={day} className="max-sm:contents" />
-      <span aria-hidden="true" className="grid min-w-0 content-start gap-0.5 break-words max-sm:col-start-3 max-sm:row-start-1 max-sm:text-base max-sm:leading-snug sm:mt-[1.8mm]">
-        <span className={cn('sm:line-clamp-2 sm:text-document-note', NAME_CLASS[kind])}>{name}</span>
-        {day.checkIn && <CheckInLabel className="sm:hidden" />}
+      <DayTile day={day} className="phone:contents" />
+      <span aria-hidden="true" className="grid min-w-0 content-start gap-0.5 break-words phone:col-start-3 phone:row-start-1 phone:text-base phone:leading-snug sheet:mt-[1.8mm]">
+        <span className={cn('sheet:line-clamp-2 sheet:text-document-note', NAME_CLASS[kind])}>{name}</span>
+        {day.checkIn && <CheckInLabel className="sheet:hidden" />}
       </span>
       {length && (
         <span
           aria-hidden="true"
-          className={cn('tabular-nums max-sm:col-start-4 max-sm:row-start-1 max-sm:text-sm max-sm:whitespace-nowrap sm:mt-[0.4mm] sm:text-document-note', LENGTH_INK[kind])}
+          className={cn('tabular-nums phone:col-start-4 phone:row-start-1 phone:text-sm phone:whitespace-nowrap sheet:mt-[0.4mm] sheet:text-document-note', LENGTH_INK[kind])}
         >
           {length.shown}
         </span>
@@ -63,9 +63,9 @@ type WeekAgendaProps = {
 export function WeekAgenda({ days, exercisesById, state = 'planned', hrefOf }: WeekAgendaProps) {
   const toCome = state === 'to-come';
   return (
-    <ol data-parity-root="WeekAgenda" data-parity="week-agenda" aria-label="Days of the week" className="grid gap-2 sm:grid-cols-7 sm:gap-x-(--week-column-gap) sm:gap-y-0">
+    <ol data-parity-root="WeekAgenda" data-parity="week-agenda" aria-label="Days of the week" className="grid gap-2 sheet:grid-cols-7 sheet:gap-x-(--week-column-gap) sheet:gap-y-0">
       {days.map(day => (
-        <li key={day.weekday} data-print-keep className="grid sm:row-span-3 sm:grid-rows-subgrid">
+        <li key={day.weekday} data-print-keep className="grid sheet:row-span-3 sheet:grid-rows-subgrid">
           <AgendaDay
             day={toCome ? { ...day, plan: REST } : day}
             name={toCome ? TO_COME : dayPlanName(day.plan)}

@@ -219,11 +219,11 @@ const HEADING_LEVEL: Record<SegmentSize, SegmentHeadingLevel> = {
   document: "h5",
 };
 
-/** In the document a segment's name stands in the term column beside its table from `sm`, and above it on a phone. */
+/** In the document a segment's name stands in the term column beside its table on the sheet, and above it on a phone. */
 const SIZE_CLASS: Record<SegmentSize, string> = {
   viewer: cn("gap-x-8", TABLE_BESIDE_CLASS),
   document:
-    "sm:grid-cols-[minmax(0,var(--document-term-column))_minmax(0,22em)] sm:gap-x-(--document-term-gap)",
+    "sheet:grid-cols-[minmax(0,var(--document-term-column))_minmax(0,22em)] sheet:gap-x-(--document-term-gap)",
 };
 
 /** One segment of a cardio day; numbered, and its name says where it sits, only when the day has several. */

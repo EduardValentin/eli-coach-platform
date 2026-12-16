@@ -2,8 +2,8 @@ import type { ReactNode } from "react";
 
 import { cn, DOCUMENT_HEAD_CLASS } from "~/shared/design-system/lib";
 
-/** The pink write-in surface of the printed log; a phone reads the PDF, so the log shows only from `sm` and in print. */
-export const LOG_SURFACE_CLASS = "bg-log-surface max-sm:hidden";
+/** The pink write-in surface of the printed log; a phone reads the PDF, so the log shows only on the sheet: in print and on a wider screen. */
+export const LOG_SURFACE_CLASS = "bg-log-surface phone:hidden";
 
 type WriteInKind = "entry" | "tick";
 

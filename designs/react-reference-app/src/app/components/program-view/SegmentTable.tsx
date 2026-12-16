@@ -47,7 +47,7 @@ const SIZE_CLASSES: Record<SegmentSize, SizeClasses> = {
 /** Only a steady segment carries an effort of its own; an interval block states its one effort in the rounds line. */
 type Columns = { time: string; effort: string | null };
 
-const DOCUMENT_COLUMNS: Columns = { time: 'pr-[0.6em] text-right sm:w-[5em] sm:pr-[0.9em]', effort: 'sm:w-[7em]' };
+const DOCUMENT_COLUMNS: Columns = { time: 'pr-[0.6em] text-right sheet:w-[5em] sheet:pr-[0.9em]', effort: 'sheet:w-[7em]' };
 
 const TIME_CLASS = 'font-semibold whitespace-nowrap text-text-primary tabular-nums';
 const QUIET_INK = 'text-text-secondary';

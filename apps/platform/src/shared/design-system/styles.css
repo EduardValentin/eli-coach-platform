@@ -1,3 +1,16 @@
+/* The printed program's two layouts: the sheet prints at any page width and shows on a screen from 40rem; the phone layout is screen only. */
+@custom-variant sheet {
+  @media print, (width >= 40rem) {
+    @slot;
+  }
+}
+
+@custom-variant phone {
+  @media screen and (width < 40rem) {
+    @slot;
+  }
+}
+
 :root {
   --font-family-body: "DM Sans", sans-serif;
   --font-family-heading: "Playfair Display", serif;

@@ -1,0 +1,43 @@
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { compile } from "tailwindcss";
+import { describe, expect, it } from "vitest";
+
+const currentDirectory = dirname(fileURLToPath(import.meta.url));
+
+async function cssFor(candidate: string): Promise<string> {
+  const styles = readFileSync(resolve(currentDirectory, "styles.css"), "utf8");
+  const compiler = await compile(`@tailwind utilities;\n${styles}`);
+
+  return compiler.build([candidate]);
+}
+
+describe("the printed program's layout variants", () => {
+  it("applies the sheet layout in print at any page width and on a screen from 40rem", async () => {
+    // arrange
+    const candidate = "sheet:hidden";
+
+    // act
+    const css = await cssFor(candidate);
+
+    // assert
+    expect(css).toMatch(
+      /@media print, \(width >= 40rem\)\s*\{[^}]*display: none/,
+    );
+  });
+
+  it("applies the phone layout only on a screen narrower than 40rem", async () => {
+    // arrange
+    const candidate = "phone:hidden";
+
+    // act
+    const css = await cssFor(candidate);
+
+    // assert
+    expect(css).toMatch(
+      /@media screen and \(width < 40rem\)\s*\{[^}]*display: none/,
+    );
+  });
+});
