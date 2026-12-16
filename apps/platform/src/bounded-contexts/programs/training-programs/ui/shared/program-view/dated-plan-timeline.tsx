@@ -34,10 +34,7 @@ import { weekOfBlockText, weekOfPlanText } from "./week-wording";
 
 const PEEK_COLLISION_PADDING_PX = 16;
 
-/**
- * What choosing a week does: show it on this page, or follow a link to the page that shows it.
- * `anchor` is a printed program's static timeline, which links the weeks that have an address and leaves the others plain.
- */
+/** What choosing a week does: show it here, follow a link, or, for `anchor`, link only the weeks that have an address. */
 export type TimelineWeekAction =
   | { kind: "select"; label: string; onSelect: (weekOfPlan: number) => void }
   | { kind: "link"; label: string; hrefOf: (weekOfPlan: number) => string }
