@@ -312,6 +312,8 @@ jobs:
           vuln-type: ${{ matrix.vuln_type }}
           trivyignores: ${{ matrix.trivyignores }}
         env:
+          # Scan the build in the local daemon, never a same-named image in the registry.
+          TRIVY_IMAGE_SRC: docker
           TRIVY_USERNAME: ${{ github.actor }}
           TRIVY_PASSWORD: ${{ github.token }}
 
@@ -332,6 +334,7 @@ jobs:
         run: |
           docker push "${TAG}"
           image="$(docker inspect --format '{{index .RepoDigests 0}}' "${TAG}")"
+          [[ "${image}" == "${TAG%:*}@sha256:"* ]] || { echo "unexpected image reference: ${image}"; exit 1; }
           echo "${OUTPUT}=${image}" >> "$GITHUB_OUTPUT"
 
   deploy_test:
