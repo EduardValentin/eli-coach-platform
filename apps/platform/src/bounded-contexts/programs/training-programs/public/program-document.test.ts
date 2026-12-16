@@ -1,6 +1,30 @@
 import { describe, expect, it } from "vitest";
 
-import { versionNumberOf } from "./program-document";
+import { examplePublishedPage } from "~test-support/published-program-page";
+
+import {
+  documentPageTitleOf,
+  versionNumberOf,
+  type ProgramDocumentContent,
+} from "./program-document";
+
+function documentTitled(title: string): ProgramDocumentContent {
+  const { plan, reading } = examplePublishedPage();
+
+  return {
+    plan: { ...plan, versionNumber: 2 },
+    reading: {
+      ...reading,
+      content: {
+        ...reading.content,
+        header: { ...reading.content.header, title },
+      },
+    },
+    clientName: "Ana Pop",
+    clientFirstName: "Ana",
+    appAddress: "https://evoa.example",
+  };
+}
 
 describe("versionNumberOf", () => {
   it("reads a plain positive whole number", () => {
@@ -38,5 +62,40 @@ describe("versionNumberOf", () => {
 
     // assert
     expect(version).toBeNull();
+  });
+});
+
+describe("documentPageTitleOf", () => {
+  it("names the version's title and number", () => {
+    // arrange
+    const document = documentTitled("Building your base");
+
+    // act
+    const title = documentPageTitleOf(document);
+
+    // assert
+    expect(title).toBe("Building your base · Version 2 | Evoa");
+  });
+
+  it("names her standard title when the version has none", () => {
+    // arrange
+    const document = documentTitled("");
+
+    // act
+    const title = documentPageTitleOf(document);
+
+    // assert
+    expect(title).toBe("Ana's training program · Version 2 | Evoa");
+  });
+
+  it("names the page when there is no document", () => {
+    // arrange
+    const document = null;
+
+    // act
+    const title = documentPageTitleOf(document);
+
+    // assert
+    expect(title).toBe("Program document | Evoa");
   });
 });

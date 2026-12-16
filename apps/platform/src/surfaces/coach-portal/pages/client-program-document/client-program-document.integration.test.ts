@@ -110,7 +110,11 @@ describe("the coach's program document", () => {
 
     // assert
     expect(response.status).toBe(200);
-    const page = textNodesOf(await visibleDocument(response));
+    const visible = await visibleDocument(response);
+    expect(/<title>([^<]*)<\/title>/.exec(visible)?.[1]).toBe(
+      "Ana&#x27;s training program · Version 2 | Evoa",
+    );
+    const page = textNodesOf(visible);
     expect(page).toEqual(
       expect.arrayContaining([
         "Version 2",

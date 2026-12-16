@@ -53,3 +53,17 @@ export function documentTitleOf(
     ? "Your training program"
     : `${clientFirstName.trim()}'s training program`;
 }
+
+const DOCUMENT_PAGE_FALLBACK_TITLE = "Program document | Evoa";
+
+/** The document page's title: the version's title and number, else the page's name when there is no document. */
+export function documentPageTitleOf(
+  document: ProgramDocumentContent | null,
+): string {
+  if (!document) return DOCUMENT_PAGE_FALLBACK_TITLE;
+
+  return `${documentTitleOf(
+    document.reading.content.header.title,
+    document.clientFirstName,
+  )} · Version ${document.plan.versionNumber} | Evoa`;
+}

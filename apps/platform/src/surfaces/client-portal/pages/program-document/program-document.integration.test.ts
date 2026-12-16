@@ -137,7 +137,9 @@ describe("her program document", () => {
 
     // assert
     expect(response.status).toBe(200);
-    const page = pageText(await visibleDocument(response));
+    const visible = await visibleDocument(response);
+    expect(titleOf(visible)).toBe("Ana's training program · Version 2 | Evoa");
+    const page = pageText(visible);
     expect(page).toContain("Version 2 ·");
     expect(page).toContain("Print or save as PDF");
     expect(page).toContain("Back to your program");
@@ -350,6 +352,13 @@ async function anaWithThreeVersions(): Promise<{ squatId: string }> {
   await programs.saveOverStoredDraft(clientId, beginnerPlan(draftOnly.id));
 
   return { squatId: squat.id };
+}
+
+function titleOf(page: string): string {
+  return (/<title>([^<]*)<\/title>/.exec(page)?.[1] ?? "").replaceAll(
+    "&#x27;",
+    "'",
+  );
 }
 
 function pageText(page: string): string {
