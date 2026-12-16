@@ -51,7 +51,6 @@ import {
   type SessionDay,
 } from "./document-weeks";
 import { ExerciseLink } from "./exercise-links";
-import { DOCUMENT_SET_COLUMNS } from "./table-layout";
 import { LOG_SURFACE_CLASS, WriteInCell } from "./write-in-cell";
 
 const LOG_HEAD_CLASS = cn(
@@ -60,6 +59,13 @@ const LOG_HEAD_CLASS = cn(
 );
 
 type ExerciseLibrary = DocumentReading["exercisesById"];
+
+const DOCUMENT_SET_COLUMNS = {
+  set: "w-[3.2em]",
+  reps: "w-[8em]",
+  rir: "w-[4.4em]",
+  weight: "w-[5em]",
+} as const;
 
 function DocumentRoutine({
   title,
