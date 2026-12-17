@@ -250,6 +250,28 @@ describe("a version's guide texts and change note", () => {
     expect(await programs.versionRowsOf(clientId)).toEqual(before);
   });
 
+  it("refuses a save carrying texts when no draft exists and changes nothing", async () => {
+    // arrange
+    const clientId = await publishedOnFriday();
+    const [published] = await programs.versionRowsOf(clientId);
+    const before = await programs.versionRowsOf(clientId);
+
+    // act
+    const refused = await programs.saveDraft(COACH_SESSION, clientId, {
+      content: published?.content,
+      guideTexts: { warmUp: "Mine" },
+      changeNote: "Why",
+      level: "beginner",
+      language: "en",
+      updatedAt: VERSION_ONE_PUBLISHED_AT.toISOString(),
+    });
+
+    // assert
+    expect(refused.status).toBe(409);
+    expect(await refused.json()).toEqual({ error: "not-a-draft" });
+    expect(await programs.versionRowsOf(clientId)).toEqual(before);
+  });
+
   it.each([
     ["a client account", CLIENT_SESSION, 403],
     ["a signed-out visitor", SIGNED_OUT, 302],
