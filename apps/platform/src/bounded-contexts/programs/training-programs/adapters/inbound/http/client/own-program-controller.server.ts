@@ -24,7 +24,7 @@ import {
   type OwnProgramDocumentView,
 } from "~/bounded-contexts/programs/training-programs/public/program-document";
 
-import { appAddressOf } from "~/bounded-contexts/programs/training-programs/adapters/inbound/http/app-address";
+import { appAddressOf } from "~/shared/http/base-path";
 import { programDocumentContentOf } from "~/bounded-contexts/programs/training-programs/adapters/inbound/http/program-document-content.server";
 
 type OwnProgramControllerOptions = {

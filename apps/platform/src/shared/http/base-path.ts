@@ -68,3 +68,14 @@ export function appBasePathDocumentAttribute(): Record<string, string> {
 export function appUrl(targetPath: string): string {
   return joinBasePath(appBasePath(), targetPath);
 }
+
+/** The app's public address with its base path and no trailing slash. */
+export function appAddressOf(options: {
+  publicAppUrl: string;
+  appBasePath: string;
+}): string {
+  return new URL(
+    joinBasePath(options.appBasePath, "/"),
+    options.publicAppUrl,
+  ).href.replace(/\/$/, "");
+}

@@ -47,3 +47,35 @@ describe("the prefix the server builds URLs under", () => {
     });
   });
 });
+
+describe("the app's public address", () => {
+  it("carries the base path and ends without a slash", async () => {
+    // arrange
+    const { appAddressOf } = await import("./base-path");
+    const options = {
+      publicAppUrl: "https://evoa.example",
+      appBasePath: "/eli-coach-platform",
+    };
+
+    // act
+    const address = appAddressOf(options);
+
+    // assert
+    expect(address).toBe("https://evoa.example/eli-coach-platform");
+  });
+
+  it.each(["/", ""])(
+    "is the public address alone under the base path %j",
+    async (appBasePath) => {
+      // arrange
+      const { appAddressOf } = await import("./base-path");
+      const options = { publicAppUrl: "https://evoa.example/", appBasePath };
+
+      // act
+      const address = appAddressOf(options);
+
+      // assert
+      expect(address).toBe("https://evoa.example");
+    },
+  );
+});
