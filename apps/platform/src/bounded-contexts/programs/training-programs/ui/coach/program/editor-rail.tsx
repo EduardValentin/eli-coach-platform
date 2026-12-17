@@ -273,17 +273,26 @@ function followOnSpace(event: KeyboardEvent<HTMLAnchorElement>) {
   event.currentTarget.click();
 }
 
+/** Only the open mode's panel is rendered, so the other tab names none. */
+const NO_PANEL = { "aria-controls": undefined };
+
 function ModeSwitch({
   clientId,
+  open,
   selected,
-}: Pick<EditorRailProps, "clientId" | "selected">) {
+}: Pick<EditorRailProps, "clientId" | "selected"> & { open: EditorMode }) {
   const { search } = useLocation();
   const hash = sectionHash(selected);
 
   return (
     <TabsList aria-label="Editing mode" className="w-full">
       {MODES.map((mode) => (
-        <TabsTrigger asChild key={mode} value={mode}>
+        <TabsTrigger
+          asChild
+          key={mode}
+          value={mode}
+          {...(mode === open ? {} : NO_PANEL)}
+        >
           <Link
             onKeyDown={followOnSpace}
             to={modeLocation(mode, { clientId, search, hash })}
@@ -317,7 +326,7 @@ export function EditorRail({
 
   return (
     <Tabs className="gap-6 p-3" value={view.mode} variant="segmented">
-      <ModeSwitch clientId={clientId} selected={selected} />
+      <ModeSwitch clientId={clientId} open={view.mode} selected={selected} />
       <TabsContent tabIndex={-1} value={view.mode}>
         <nav aria-label="Program sections" className="grid content-start gap-6">
           <button

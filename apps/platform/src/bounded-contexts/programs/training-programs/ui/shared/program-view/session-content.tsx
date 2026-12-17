@@ -272,7 +272,7 @@ export function SessionContent({ session, context }: SessionPart) {
             aria-hidden="true"
             className="mt-0.5 size-4 shrink-0 text-text-secondary"
           />
-          <TemplateBody paragraphs={calibration} />
+          <TemplateBody className="max-w-none" paragraphs={calibration} />
         </div>
       )}
       <WarmUp context={context} session={session} />

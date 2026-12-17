@@ -79,11 +79,7 @@ export function DocumentCover({ reading }: { reading: DocumentReading }) {
   const showsChange = useShowsText(reading, CHANGE_NOTE) && carriesChangeNote;
 
   return (
-    <header className="relative space-y-document-gap pt-[7mm] print:break-inside-avoid print:pt-[5mm]">
-      <span
-        aria-hidden="true"
-        className="absolute inset-x-0 top-0 h-[3px] bg-brand-primary"
-      />
+    <header className="space-y-document-gap border-t-3 border-brand-primary pt-[calc(7mm-3px)] print:break-inside-avoid print:pt-[calc(5mm-3px)]">
       <div className="space-y-document-tight">
         <CoverTitle reading={reading} />
         <p className={DOCUMENT_META_CLASS}>

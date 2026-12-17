@@ -505,6 +505,26 @@ describe("the Texts tab", () => {
     },
   );
 
+  it.each([
+    ["Structure", programBuilderPath(CLIENT_ID)],
+    ["Texts", programTextsPath(CLIENT_ID)],
+  ] as const)(
+    "every panel a tab names is on the page, on the %s address",
+    async (_open, address) => {
+      // arrange, act
+      await renderBuilder(address);
+
+      // assert
+      const named = Array.from(
+        document.querySelectorAll("[aria-controls]"),
+        (element) => element.getAttribute("aria-controls") ?? "",
+      );
+      expect(named.length).toBeGreaterThan(0);
+      for (const id of named)
+        expect(document.getElementById(id)).toBeInTheDocument();
+    },
+  );
+
   it("the switch moves with the arrow keys and opens the focused tab with Enter or Space", async () => {
     // arrange
     const user = await renderBuilder(programBuilderPath(CLIENT_ID));

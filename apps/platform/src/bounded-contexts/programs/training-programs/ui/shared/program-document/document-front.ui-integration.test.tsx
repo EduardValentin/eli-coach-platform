@@ -85,10 +85,9 @@ describe("the document's cover", () => {
 
     // assert
     const cover = container.firstElementChild as HTMLElement;
-    expect(cover.firstElementChild).toHaveAttribute("aria-hidden", "true");
-    expect(
+    expect(cover.firstElementChild).toContainElement(
       within(cover).getByRole("heading", { level: 1 }),
-    ).toBeInTheDocument();
+    );
     expect(
       within(cover).getByText(/^From Coach Eli/).parentElement,
     ).toHaveTextContent(
