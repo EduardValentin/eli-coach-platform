@@ -9894,6 +9894,7 @@
     }
   ],
   "document-reading": [],
+  "document-same-sets-day": [],
   "document-mid-plan": [],
   "document-draft": [],
   "document-unavailable": [],
@@ -9904,5 +9905,35 @@
   "client-exercise-video": [],
   "client-exercise-no-video": [],
   "client-exercise-not-found": [],
-  "client-exercise-archived": []
+  "client-exercise-archived": [],
+  "document-print-notice": [
+    {
+      "click": "[data-parity-root=\"ProgramDocumentHeader\"] >> role=button[name=\"Print or save as PDF\"]"
+    },
+    {
+      "waitFor": "[data-parity-root=\"ProgramDocumentHeader\"] >> role=alert"
+    }
+  ],
+  "document-print-notice-copied": [
+    {
+      "use": "document-print-notice"
+    },
+    {
+      "click": "[data-parity-root=\"ProgramDocumentHeader\"] >> role=button[name=\"Copy link\"]"
+    },
+    {
+      "waitFor": "[data-parity-root=\"ProgramDocumentHeader\"] >> role=button[name=\"Copied\"]"
+    }
+  ],
+  "document-print-notice-by-hand": [
+    {
+      "use": "document-print-notice"
+    },
+    {
+      "click": "[data-parity-root=\"ProgramDocumentHeader\"] >> role=button[name=\"Copy link\"]"
+    },
+    {
+      "waitFor": "[data-parity-root=\"ProgramDocumentHeader\"] >> text=Copy this address:"
+    }
+  ]
 }
