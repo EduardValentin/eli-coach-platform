@@ -567,8 +567,8 @@ describe("the coach's versions list", () => {
     const versions = screen.getByRole("region", { name: "Versions" });
     const rows = within(versions).getAllByRole("listitem");
     expect(rows.map((row) => row.textContent)).toEqual([
-      "Version 3Draftfrom version 2Continue draft",
-      "Version 2Published16 DecemberOpen document, version 2",
+      "Version 3Draftfrom version 2Deload moved a week earlier.Continue draft",
+      "Version 2Published16 DecemberSquats moved to Friday.Open document, version 2",
       "Version 1Superseded4 DecemberOpen document, version 1",
     ]);
     expect(
@@ -576,6 +576,15 @@ describe("the coach's versions list", () => {
         name: "Continue draft",
       }),
     ).toHaveAttribute("href", programBuilderPath(CLIENT_ID));
+  });
+
+  it("shows no what-changed notice and no Dismiss control on the coach's page", async () => {
+    // arrange, act
+    await renderPage(withVersionThreeDrafted(PUBLISHED));
+
+    // assert
+    expect(screen.queryByText(/What changed/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Dismiss" })).toBeNull();
   });
 
   it("names the draft's source by the published version's number, not by counting back from the draft", async () => {
@@ -717,9 +726,14 @@ function withVersionThreeDrafted(page: PublishedPage): PublishedPage {
         number: 2,
         status: "published",
         publishedAt: "2026-12-16T12:00:00.000Z",
-        changeNote: "",
+        changeNote: "Squats moved to Friday.",
       },
-      { number: 3, status: "draft", publishedAt: null, changeNote: "" },
+      {
+        number: 3,
+        status: "draft",
+        publishedAt: null,
+        changeNote: "Deload moved a week earlier.",
+      },
     ],
     nextVersion: "continue-draft",
   };

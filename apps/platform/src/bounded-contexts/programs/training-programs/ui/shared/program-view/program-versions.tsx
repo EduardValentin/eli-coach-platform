@@ -10,6 +10,8 @@ import type { ReactNode } from "react";
 
 import type { ProgramVersionRow } from "~/bounded-contexts/programs/training-programs/public/program-page";
 
+import { VersionChangeNote } from "./version-change-note";
+
 type VersionStatus = ProgramVersionRow["status"];
 
 /** A row of the list; the client's list knows no status, since it shows none. */
@@ -80,6 +82,7 @@ export function ProgramVersions({
                   <span className="text-text-secondary">{`from version ${publishedNumber}`}</span>
                 )}
               </p>
+              <VersionChangeNote changeNote={version.changeNote} />
             </div>
             {action(version)}
           </li>
