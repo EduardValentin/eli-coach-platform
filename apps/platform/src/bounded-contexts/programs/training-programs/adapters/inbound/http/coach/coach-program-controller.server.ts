@@ -381,6 +381,8 @@ export class CoachProgramController {
           language,
           versionNumber: draft.versionNumber,
           content: draft.content,
+          guideTexts: draft.guideTexts,
+          changeNote: draft.changeNote,
           updatedAt: draft.updatedAt.toISOString(),
           startingBlockSetup: reading.startingBlockSetup,
           libraryExercises: reading.libraryExercises,
@@ -389,6 +391,7 @@ export class CoachProgramController {
           now: reading.now.toISOString(),
           publishOpensAt: reading.publishOpensAt?.toISOString() ?? null,
           dayOne: reading.dayOne?.toISOString() ?? null,
+          checkInWeekday: reading.checkInWeekday,
           publishedPlan: this.publishedPlanViewOf(reading.publishedPlan),
         };
       }

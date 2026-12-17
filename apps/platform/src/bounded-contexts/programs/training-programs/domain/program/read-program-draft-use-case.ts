@@ -47,6 +47,7 @@ export type ProgramDraftReading =
       publishOpensAt: Date | null;
       now: Date;
       dayOne: Date | null;
+      checkInWeekday: Weekday | null;
       publishedPlan: PublishedPlanReading | null;
     };
 
@@ -125,6 +126,8 @@ export class ReadProgramDraftUseCase {
       publishOpensAt: await programWorkStartPort.workStartOf(clientId),
       now: clockPort.now(),
       dayOne: program.dayOne,
+      checkInWeekday:
+        await this.options.checkInWeekdayPort.preferredWeekdayOf(clientId),
       publishedPlan: await this.publishedPlanOf(program),
     };
   }

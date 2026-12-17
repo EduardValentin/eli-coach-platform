@@ -6,12 +6,15 @@ import {
 } from "~/bounded-contexts/programs/training-programs/public/program-draft";
 import type {
   ClientLevel,
+  GuideTexts,
   ProgramContent,
   ProgramLanguage,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
 export type ProgramDraftSaveRequest = {
   content: ProgramContent;
+  guideTexts: GuideTexts;
+  changeNote: string;
   level: ClientLevel;
   language: ProgramLanguage;
   updatedAt: string;

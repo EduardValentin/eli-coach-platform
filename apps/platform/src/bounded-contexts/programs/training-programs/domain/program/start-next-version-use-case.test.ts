@@ -37,6 +37,8 @@ function version(
     number,
     status,
     content: CONTENT,
+    guideTexts: {},
+    changeNote: "",
     createdAt: PUBLISHED_AT,
     updatedAt: PUBLISHED_AT,
     publishedAt: status === "draft" ? null : PUBLISHED_AT,
@@ -116,7 +118,13 @@ describe("StartNextVersionUseCase", () => {
     // assert
     expect(result).toEqual({ status: "started" });
     expect(added.map((program) => program.draft())).toEqual([
-      { versionNumber: 2, content: CONTENT, updatedAt: NOW },
+      {
+        versionNumber: 2,
+        content: CONTENT,
+        guideTexts: {},
+        changeNote: "",
+        updatedAt: NOW,
+      },
     ]);
     expect(inMemoryExerciseUsageAdapter.recorded).toEqual([
       {

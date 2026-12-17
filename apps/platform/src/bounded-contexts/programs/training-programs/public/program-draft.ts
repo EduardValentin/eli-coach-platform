@@ -5,6 +5,7 @@ import {
   PROGRAM_LANGUAGES,
   type ClientGender,
   type ClientLevel,
+  type GuideTexts,
   type Equipment,
   type LibraryExercise,
   type ProgramContent,
@@ -15,10 +16,15 @@ import {
 } from "~/bounded-contexts/programs/training-programs/domain/program";
 import { z } from "zod";
 
-import { programContentSchema } from "~/bounded-contexts/programs/training-programs/public/program-content-schema";
+import {
+  guideTextsSchema,
+  programContentSchema,
+} from "~/bounded-contexts/programs/training-programs/public/program-content-schema";
 
 export const programDraftSaveRequestSchema = z.strictObject({
   content: programContentSchema,
+  guideTexts: guideTextsSchema,
+  changeNote: z.string(),
   level: z.enum(CLIENT_LEVELS),
   language: z.enum(PROGRAM_LANGUAGES),
   updatedAt: z.iso.datetime(),
@@ -74,6 +80,8 @@ export type ProgramDraftView =
       language: ProgramLanguage;
       versionNumber: number;
       content: ProgramContent;
+      guideTexts: GuideTexts;
+      changeNote: string;
       updatedAt: string;
       startingBlockSetup: BlockSetup;
       libraryExercises: LibraryExercise[];
@@ -82,5 +90,6 @@ export type ProgramDraftView =
       now: string;
       publishOpensAt: string | null;
       dayOne: string | null;
+      checkInWeekday: Weekday | null;
       publishedPlan: PublishedPlanView | null;
     };

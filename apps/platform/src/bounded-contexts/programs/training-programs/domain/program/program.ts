@@ -9,6 +9,8 @@ import type { VersionExerciseUsage } from "./exercise-usage-port";
 import { PlanUnderWay } from "./plan-under-way";
 import type { Block, ExerciseRow, ProgramContent } from "./program-content";
 import { ProgramExerciseIds } from "./program-exercise-ids";
+import { hasChangeNote, standardGuideTexts } from "./program-texts";
+import type { GuideTexts } from "./program-texts";
 import type { ProgramSetup } from "./program-setup";
 import {
   ProgramVersion,
@@ -65,6 +67,8 @@ export type ProgramEligibility =
 
 type DraftChanges = {
   content: ProgramContent;
+  guideTexts: GuideTexts;
+  changeNote: string;
   level: ClientLevel;
   language: ProgramLanguage;
   at: Date;
@@ -81,7 +85,12 @@ type ProgramPublishing =
   | { status: "refused"; refusals: PublishRefusal[] }
   | { status: "not-a-draft" };
 
-export type VersionReading = { plan: PublishedPlan; content: ProgramContent };
+export type VersionReading = {
+  plan: PublishedPlan;
+  content: ProgramContent;
+  guideTexts: GuideTexts;
+  changeNote: string;
+};
 
 export type PublishedPlan = {
   versionNumber: number;
@@ -140,7 +149,13 @@ export class Program {
         updatedAt: at,
         dayOne: null,
       },
-      [ProgramVersion.firstDraft({ content, at })],
+      [
+        ProgramVersion.firstDraft({
+          content,
+          guideTexts: standardGuideTexts(language),
+          at,
+        }),
+      ],
     );
   }
 
@@ -276,6 +291,8 @@ export class Program {
         })),
       },
       content: snapshot.content,
+      guideTexts: snapshot.guideTexts,
+      changeNote: snapshot.changeNote,
     };
   }
 
@@ -305,7 +322,14 @@ export class Program {
     );
   }
 
-  saveDraft({ content, level, language, at }: DraftChanges): DraftSaving {
+  saveDraft({
+    content,
+    guideTexts,
+    changeNote,
+    level,
+    language,
+    at,
+  }: DraftChanges): DraftSaving {
     const draft = this.draftVersion();
     const levelOrLanguageChanged =
       level !== this.fields.level || language !== this.fields.language;
@@ -325,7 +349,16 @@ export class Program {
       program: new Program(
         { ...this.fields, level, language, updatedAt: at },
         this.versions.map((version) =>
-          version === draft ? draft.withContent(content, at) : version,
+          version === draft
+            ? draft.withChanges(
+                {
+                  content,
+                  guideTexts,
+                  changeNote: hasChangeNote(draft.number) ? changeNote : "",
+                },
+                at,
+              )
+            : version,
         ),
       ),
     };
@@ -345,6 +378,7 @@ export class Program {
     const draft = ProgramVersion.nextDraft({
       number: Math.max(...this.versions.map((version) => version.number)) + 1,
       content: structuredClone(published.content),
+      guideTexts: structuredClone(published.guideTexts),
       at,
     });
 

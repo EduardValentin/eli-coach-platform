@@ -122,6 +122,8 @@ export function useBuilderState(view: DraftView) {
   const { draft, change, saving } = useAutosavedDraft({
     clientId: view.client.clientId,
     content: view.content,
+    guideTexts: view.guideTexts,
+    changeNote: view.changeNote,
     level: view.level,
     language: view.language,
     updatedAt: view.updatedAt,

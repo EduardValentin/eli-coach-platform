@@ -73,6 +73,8 @@ function versionOf(
     number,
     status,
     content,
+    guideTexts: {},
+    changeNote: "",
     createdAt: CREATED_AT,
     updatedAt: CREATED_AT,
     publishedAt: status === "draft" ? null : PUBLISHED_AT,

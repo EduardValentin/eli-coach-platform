@@ -62,7 +62,12 @@ export type ProgramVersionRow = {
   number: number;
   status: string;
   content: { plan: { blocks: StoredBlock[] } };
+  guideTexts: Record<string, string>;
+  changeNote: string;
 };
+
+/** The texts of a save request that is not about texts. */
+export const NO_TEXTS = { guideTexts: {}, changeNote: "" };
 
 export type DraftRow = {
   content: unknown;
@@ -747,6 +752,7 @@ export class TrainingProgramsJourney {
 
     const response = await this.saveDraft(COACH_SESSION, clientId, {
       content,
+      ...NO_TEXTS,
       level: program.level,
       language: program.language,
       updatedAt: draft.updatedAt.toISOString(),
@@ -759,6 +765,17 @@ export class TrainingProgramsJourney {
     }
   }
 
+  /** Stores her draft as one saved before guide texts were kept: its guide texts empty. */
+  async storeDraftWithoutGuideTexts(clientId: string): Promise<void> {
+    const [draft] = await this.draftRowsOf(clientId);
+
+    if (!draft) {
+      throw new Error("Her program holds no draft to store.");
+    }
+
+    await this.saveOverStoredDraft(clientId, draft.content);
+  }
+
   programRowsOf(clientId: string): Promise<ProgramRow[]> {
     return this.rig.suite.postgres.queryRows<ProgramRow>({
       sql: "select id, goal, level, language from app.programs where client_id = $1",
@@ -768,7 +785,9 @@ export class TrainingProgramsJourney {
 
   versionRowsOf(clientId: string): Promise<ProgramVersionRow[]> {
     return this.rig.suite.postgres.queryRows<ProgramVersionRow>({
-      sql: `select versions.number, versions.status, versions.content
+      sql: `select versions.number, versions.status, versions.content,
+          versions.guide_texts as "guideTexts",
+          versions.change_note as "changeNote"
         from app.program_versions versions
         join app.programs programs on programs.id = versions.program_id
         where programs.client_id = $1

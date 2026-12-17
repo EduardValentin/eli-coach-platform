@@ -76,6 +76,8 @@ function versionOf(
     number,
     status,
     content: contentUsing(exerciseId),
+    guideTexts: {},
+    changeNote: "",
     createdAt: AT,
     updatedAt: AT,
     publishedAt: status === "draft" ? null : AT,

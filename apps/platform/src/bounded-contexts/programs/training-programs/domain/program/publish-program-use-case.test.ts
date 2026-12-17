@@ -103,6 +103,8 @@ function draftOf(content: ProgramContent): ProgramVersionSnapshot {
     number: 1,
     status: "draft",
     content,
+    guideTexts: {},
+    changeNote: "",
     createdAt: CREATED,
     updatedAt: SAVED,
     publishedAt: null,

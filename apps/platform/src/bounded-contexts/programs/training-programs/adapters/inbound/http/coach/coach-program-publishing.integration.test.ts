@@ -53,6 +53,7 @@ import {
   exerciseRow,
   filledPlan,
   intervalsSegment,
+  NO_TEXTS,
   planBlock,
   PREFILLED_BEGINNER_SETUP,
   programBuilderPage,
@@ -610,6 +611,7 @@ describe("publishing a client's program, and discarding its draft", () => {
 
       // act
       const response = await programs.saveDraft(COACH_SESSION, clientId, {
+        ...NO_TEXTS,
         content: programPlan(),
         level: "beginner",
         language: "en",
@@ -1398,6 +1400,7 @@ describe("publishing a client's program, and discarding its draft", () => {
 
         // act
         const response = await programs.saveDraft(COACH_SESSION, clientId, {
+          ...NO_TEXTS,
           content: draft(squatId),
           level: "beginner",
           language: "en",
@@ -1778,6 +1781,7 @@ describe("publishing a client's program, and discarding its draft", () => {
 
       // act
       const save = await programs.saveDraft(COACH_SESSION, clientId, {
+        ...NO_TEXTS,
         content: beginnerPlan(squatId),
         level: "beginner",
         language: "en",

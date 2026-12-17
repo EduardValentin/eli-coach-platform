@@ -22,6 +22,7 @@ import type {
   Session,
 } from "./program-content";
 import { ProgramSetup } from "./program-setup";
+import { standardGuideTexts } from "./program-texts";
 import { ProgramSuggestions } from "./program-suggestions";
 import type { ProgramVersionSnapshot } from "./program-version";
 import type { VersionStatus } from "./vocabulary";
@@ -71,6 +72,8 @@ function version(
     number,
     status,
     content: EMPTY_CONTENT,
+    guideTexts: {},
+    changeNote: "",
     createdAt: NOW,
     updatedAt: NOW,
     publishedAt: null,
@@ -133,7 +136,9 @@ describe("Program.started", () => {
       createdAt: NOW,
       updatedAt: NOW,
       dayOne: null,
-      versions: [version(1, "draft")],
+      versions: [
+        { ...version(1, "draft"), guideTexts: standardGuideTexts("ro") },
+      ],
     });
   });
 });
@@ -287,6 +292,8 @@ describe("Program saveDraft", () => {
     // act
     const saving = program.saveDraft({
       content,
+      guideTexts: {},
+      changeNote: "",
       level: "advanced",
       language: "ro",
       at: LATER,
@@ -312,6 +319,8 @@ describe("Program saveDraft", () => {
     expect(saving.program.draft()).toEqual({
       versionNumber: 1,
       content,
+      guideTexts: {},
+      changeNote: "",
       updatedAt: LATER,
     });
   });
@@ -328,6 +337,8 @@ describe("Program saveDraft", () => {
     // act
     const saving = program.saveDraft({
       content: deloadFirst,
+      guideTexts: {},
+      changeNote: "",
       level: "beginner",
       language: "en",
       at: LATER,
@@ -345,6 +356,8 @@ describe("Program saveDraft", () => {
     // act
     const saving = program.saveDraft({
       content,
+      guideTexts: {},
+      changeNote: "",
       level: "beginner",
       language: "en",
       at: LATER,
@@ -365,6 +378,8 @@ describe("Program saveDraft", () => {
     // act
     const saving = program.saveDraft({
       content: suggestedContent(),
+      guideTexts: {},
+      changeNote: "",
       level: "beginner",
       language: "en",
       at: LATER,
@@ -382,12 +397,16 @@ describe("Program saveDraft", () => {
     const savings = [
       program.saveDraft({
         content: suggestedContent(),
+        guideTexts: {},
+        changeNote: "",
         level: "advanced",
         language: "en",
         at: LATER,
       }),
       program.saveDraft({
         content: suggestedContent(),
+        guideTexts: {},
+        changeNote: "",
         level: "beginner",
         language: "ro",
         at: LATER,
@@ -417,6 +436,8 @@ describe("Program saveDraft", () => {
     // act
     const saving = program.saveDraft({
       content: longDeload,
+      guideTexts: {},
+      changeNote: "",
       level: "beginner",
       language: "en",
       at: LATER,
@@ -454,6 +475,8 @@ describe("Program saveDraft", () => {
       (changed) =>
         program.saveDraft({
           content: changed,
+          guideTexts: {},
+          changeNote: "",
           level: "beginner",
           language: "en",
           at: LATER,
@@ -480,6 +503,8 @@ describe("Program draft", () => {
     expect(draft).toEqual({
       versionNumber: 2,
       content: EMPTY_CONTENT,
+      guideTexts: {},
+      changeNote: "",
       updatedAt: LATER,
     });
   });
@@ -602,6 +627,8 @@ describe("Program publish", () => {
     );
     const saving = publishing.program.saveDraft({
       content: publishableContent(),
+      guideTexts: {},
+      changeNote: "",
       level: "beginner",
       language: "en",
       at: LATER,
@@ -787,7 +814,12 @@ describe("Program publishedPlan", () => {
 
     // assert
     expect(readings).toEqual([
-      { plan: published.publishedPlan(), content },
+      {
+        plan: published.publishedPlan(),
+        content,
+        guideTexts: {},
+        changeNote: "",
+      },
       null,
     ]);
   });
@@ -1097,6 +1129,8 @@ describe("Program startNextVersion", () => {
       number: 2,
       status: "draft",
       content: versionOnePublished().content,
+      guideTexts: {},
+      changeNote: "",
       createdAt: STARTED_AT,
       updatedAt: STARTED_AT,
       publishedAt: null,
@@ -1162,12 +1196,16 @@ describe("Program startNextVersion", () => {
     // act
     const saving = start.program.saveDraft({
       content: changed,
+      guideTexts: {},
+      changeNote: "",
       level: "beginner",
       language: "en",
       at: LATER,
     });
     const levelChange = start.program.saveDraft({
       content: changed,
+      guideTexts: {},
+      changeNote: "",
       level: "advanced",
       language: "en",
       at: LATER,
@@ -1601,5 +1639,162 @@ describe("Program published cues and swaps", () => {
     // assert
     expect(cues).toEqual(["Library cue."]);
     expect(swapIds).toEqual([]);
+  });
+});
+
+describe("Program guide texts and change note", () => {
+  const publishedTwo: ProgramVersionSnapshot = {
+    ...version(2, "published"),
+    content: beginnerPlan(),
+    guideTexts: { warmUp: "Version two's", noWeight: "" },
+    changeNote: "Why",
+    publishedAt: LATER,
+  };
+
+  function versionTwoDraftProgram(): Program {
+    const supersededOne: ProgramVersionSnapshot = {
+      ...version(1, "superseded"),
+      content: beginnerPlan("press"),
+      guideTexts: standardGuideTexts("en"),
+      publishedAt: NOW,
+    };
+    const start = programWith(
+      [supersededOne, publishedTwo],
+      NOW,
+    ).startNextVersion(STARTED_AT);
+    if (start.status !== "started") throw new Error("expected a started draft");
+
+    return start.program;
+  }
+
+  it("starts a program's draft with the eight standard guide texts in its language and no change note", () => {
+    // arrange
+    const result = ProgramSetup.from(
+      {
+        goal: "Lose fat",
+        level: "beginner",
+        trainingDays: 3,
+        sessionMinutes: 45,
+        language: "en",
+        dailySteps: 6000,
+        splitShape: "full-body",
+        equipment: ["Dumbbells"],
+      },
+      CLIENT_COACHING,
+    );
+    if (result.status === "invalid") throw new Error("expected a valid setup");
+
+    // act
+    const program = Program.started({
+      id: "program-1",
+      clientId: "client-1",
+      setup: result.setup,
+      content: EMPTY_CONTENT,
+      at: NOW,
+    });
+
+    // assert
+    expect(program.draft()).toMatchObject({
+      guideTexts: standardGuideTexts("en"),
+      changeNote: "",
+    });
+  });
+
+  it("stores the guide texts as sent and drops the change note of a version 1 draft", () => {
+    // arrange
+    const program = programWith([version(1, "draft")]);
+
+    // act
+    const saving = program.saveDraft({
+      content: EMPTY_CONTENT,
+      guideTexts: { warmUp: "Mine" },
+      changeNote: "Why",
+      level: "beginner",
+      language: "en",
+      at: LATER,
+    });
+
+    // assert
+    if (saving.status !== "saved") throw new Error("expected a saved draft");
+    expect(saving.program.draft()).toMatchObject({
+      guideTexts: { warmUp: "Mine" },
+      changeNote: "",
+    });
+  });
+
+  it("stores the change note of a version 2 draft", () => {
+    // arrange
+    const program = versionTwoDraftProgram();
+
+    // act
+    const saving = program.saveDraft({
+      content: EMPTY_CONTENT,
+      guideTexts: { warmUp: "Mine" },
+      changeNote: "Why",
+      level: "beginner",
+      language: "en",
+      at: LATER,
+    });
+
+    // assert
+    if (saving.status !== "saved") throw new Error("expected a saved draft");
+    expect(saving.program.draft()).toMatchObject({
+      guideTexts: { warmUp: "Mine" },
+      changeNote: "Why",
+    });
+  });
+
+  it("starts a version from the published one's content and guide texts, as a copy, without its change note", () => {
+    // arrange
+    const program = versionTwoDraftProgram();
+
+    // act
+    const draft = program.draft();
+
+    // assert
+    expect(draft).toMatchObject({
+      versionNumber: 3,
+      content: publishedTwo.content,
+      guideTexts: publishedTwo.guideTexts,
+      changeNote: "",
+    });
+    expect(draft?.guideTexts).not.toBe(publishedTwo.guideTexts);
+  });
+
+  it("starts a draft with no guide texts from a published version that has none", () => {
+    // arrange
+    const published: ProgramVersionSnapshot = {
+      ...versionOnePublished(),
+      guideTexts: {},
+    };
+
+    // act
+    const start = programWith([published], V1_PUBLISHED_AT).startNextVersion(
+      STARTED_AT,
+    );
+
+    // assert
+    if (start.status !== "started") throw new Error("expected a started draft");
+    expect(start.program.draft()?.guideTexts).toEqual({});
+  });
+
+  it("leaves an earlier version's reading as it was when the draft is saved", () => {
+    // arrange
+    const program = versionTwoDraftProgram();
+    const before = program.versionReading(1);
+
+    // act
+    const saving = program.saveDraft({
+      content: EMPTY_CONTENT,
+      guideTexts: { warmUp: "Mine" },
+      changeNote: "Why",
+      level: "beginner",
+      language: "en",
+      at: LATER,
+    });
+
+    // assert
+    if (saving.status !== "saved") throw new Error("expected a saved draft");
+    expect(saving.program.versionReading(1)).toEqual(before);
   });
 });

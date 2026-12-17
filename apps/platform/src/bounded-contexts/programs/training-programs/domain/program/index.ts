@@ -151,6 +151,7 @@ export {
   type ProgramPublishRefusal,
   type PublishProgramResult,
 } from "./publish-program-use-case";
+export { GUIDE_TEXT_KEYS, type GuideTexts } from "./program-texts";
 export {
   type DraftSummary,
   type ProgramVersionSnapshot,

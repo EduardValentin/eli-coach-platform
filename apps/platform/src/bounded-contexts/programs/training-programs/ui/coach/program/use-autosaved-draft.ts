@@ -3,6 +3,7 @@ import { useRevalidator } from "react-router";
 
 import type {
   ClientLevel,
+  GuideTexts,
   ProgramContent,
   ProgramLanguage,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
@@ -18,6 +19,8 @@ const SAVE_RETRY_INTERVAL_MS = 15_000;
 
 export type BuilderDraft = {
   content: ProgramContent;
+  guideTexts: GuideTexts;
+  changeNote: string;
   level: ClientLevel;
   language: ProgramLanguage;
 };
@@ -50,8 +53,14 @@ export function hasUnsentChanges(state: SaveState): boolean {
   return state === "saving" || state === "not-saved";
 }
 
-function draftOf({ content, level, language }: StoredDraft): BuilderDraft {
-  return { content, level, language };
+function draftOf({
+  content,
+  guideTexts,
+  changeNote,
+  level,
+  language,
+}: StoredDraft): BuilderDraft {
+  return { content, guideTexts, changeNote, level, language };
 }
 
 export function useAutosavedDraft(stored: StoredDraft) {

@@ -206,6 +206,8 @@ function draftView(overrides: Partial<DraftView> = {}): DraftView {
     language: "en",
     versionNumber: 1,
     content: filledPlan(),
+    guideTexts: {},
+    changeNote: "",
     updatedAt: OPENED_AT,
     startingBlockSetup: BLOCK_SETUP,
     libraryExercises: [],
@@ -214,6 +216,7 @@ function draftView(overrides: Partial<DraftView> = {}): DraftView {
     now: OPENED_AT,
     publishOpensAt: null,
     dayOne: null,
+    checkInWeekday: null,
     publishedPlan: null,
     ...overrides,
   };

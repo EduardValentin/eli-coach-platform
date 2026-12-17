@@ -8,6 +8,7 @@ import {
   SET_KINDS,
   SLOTS,
   SPLIT_SHAPES,
+  GUIDE_TEXT_KEYS,
   TRAINING_DAY_OPTIONS,
   WEEKDAYS,
   type ProgramContent,
@@ -169,3 +170,9 @@ export const programContentSchema = z.strictObject({
   nutritionNotes: z.string(),
   lifestyleNotes: z.string(),
 }) satisfies z.ZodType<ProgramContent>;
+
+export const guideTextsSchema = z.strictObject(
+  Object.fromEntries(
+    GUIDE_TEXT_KEYS.map((key) => [key, z.string().optional()]),
+  ) as Record<(typeof GUIDE_TEXT_KEYS)[number], z.ZodOptional<z.ZodString>>,
+);

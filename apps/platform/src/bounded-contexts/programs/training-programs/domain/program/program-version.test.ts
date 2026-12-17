@@ -74,6 +74,7 @@ describe("ProgramVersion summary", () => {
     // arrange
     const version = ProgramVersion.firstDraft({
       content: suggestedContent(),
+      guideTexts: {},
       at: NOW,
     });
 
@@ -100,7 +101,11 @@ describe("ProgramVersion summary", () => {
     );
 
     // act
-    const summary = ProgramVersion.firstDraft({ content, at: NOW }).summary();
+    const summary = ProgramVersion.firstDraft({
+      content,
+      guideTexts: {},
+      at: NOW,
+    }).summary();
 
     // assert
     expect(summary.blocks[0].filledSessions).toBe(1);
@@ -121,7 +126,11 @@ describe("ProgramVersion summary", () => {
     );
 
     // act
-    const summary = ProgramVersion.firstDraft({ content, at: NOW }).summary();
+    const summary = ProgramVersion.firstDraft({
+      content,
+      guideTexts: {},
+      at: NOW,
+    }).summary();
 
     // assert
     expect(summary.blocks[0].filledSessions).toBe(1);
@@ -143,7 +152,11 @@ describe("ProgramVersion summary", () => {
     };
 
     // act
-    const summary = ProgramVersion.firstDraft({ content, at: NOW }).summary();
+    const summary = ProgramVersion.firstDraft({
+      content,
+      guideTexts: {},
+      at: NOW,
+    }).summary();
 
     // assert
     expect(summary.stillMissing).toEqual([]);
@@ -156,13 +169,19 @@ describe("ProgramVersion.firstDraft", () => {
     const content = suggestedContent();
 
     // act
-    const version = ProgramVersion.firstDraft({ content, at: NOW });
+    const version = ProgramVersion.firstDraft({
+      content,
+      guideTexts: {},
+      at: NOW,
+    });
 
     // assert
     expect(version.toSnapshot()).toEqual({
       number: 1,
       status: "draft",
       content,
+      guideTexts: {},
+      changeNote: "",
       createdAt: NOW,
       updatedAt: NOW,
       publishedAt: null,
@@ -176,13 +195,20 @@ describe("ProgramVersion.nextDraft", () => {
     const content = suggestedContent();
 
     // act
-    const version = ProgramVersion.nextDraft({ number: 2, content, at: NOW });
+    const version = ProgramVersion.nextDraft({
+      number: 2,
+      content,
+      guideTexts: {},
+      at: NOW,
+    });
 
     // assert
     expect(version.toSnapshot()).toEqual({
       number: 2,
       status: "draft",
       content,
+      guideTexts: {},
+      changeNote: "",
       createdAt: NOW,
       updatedAt: NOW,
       publishedAt: null,
@@ -198,6 +224,8 @@ describe("ProgramVersion asSuperseded", () => {
       number: 1,
       status: "published",
       content: suggestedContent(),
+      guideTexts: {},
+      changeNote: "",
       createdAt: NOW,
       updatedAt: NOW,
       publishedAt: NOW,
@@ -414,5 +442,57 @@ describe("ProgramVersion.isWellFormed", () => {
 
     // assert
     expect(wellFormed).toBe(true);
+  });
+});
+
+describe("ProgramVersion.nextDraft change note", () => {
+  it("starts with an empty change note whatever the version number", () => {
+    // arrange
+    const content = suggestedContent();
+
+    // act
+    const version = ProgramVersion.nextDraft({
+      number: 3,
+      content,
+      guideTexts: { warmUp: "Mine" },
+      at: NOW,
+    });
+
+    // assert
+    expect(version.toSnapshot()).toMatchObject({
+      guideTexts: { warmUp: "Mine" },
+      changeNote: "",
+    });
+  });
+});
+
+describe("ProgramVersion.withChanges", () => {
+  it("replaces the content, the guide texts, the change note and when it was last saved", () => {
+    // arrange
+    const first = ProgramVersion.firstDraft({
+      content: suggestedContent(),
+      guideTexts: {},
+      at: NOW,
+    });
+    const content = { ...suggestedContent(), nutritionNotes: "Eat well" };
+    const later = new Date("2026-11-21T10:30:00.000Z");
+
+    // act
+    const changed = first.withChanges(
+      { content, guideTexts: { warmUp: "Mine" }, changeNote: "Why" },
+      later,
+    );
+
+    // assert
+    expect(changed.toSnapshot()).toEqual({
+      number: 1,
+      status: "draft",
+      content,
+      guideTexts: { warmUp: "Mine" },
+      changeNote: "Why",
+      createdAt: NOW,
+      updatedAt: later,
+      publishedAt: null,
+    });
   });
 });

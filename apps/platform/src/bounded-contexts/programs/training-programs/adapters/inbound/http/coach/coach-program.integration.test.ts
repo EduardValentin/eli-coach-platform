@@ -37,6 +37,7 @@ import { SubscriptionsJourney } from "~integration-test-config/subscriptions-jou
 import {
   coachClientPage,
   exerciseRow,
+  NO_TEXTS,
   planWithSession,
   programBuilderPage,
   programSetupPage,
@@ -911,6 +912,7 @@ describe("a client's training program, from her profile", () => {
 
       // act
       const response = await programs.saveDraft(COACH_SESSION, clientId, {
+        ...NO_TEXTS,
         content: RESHAPED_PLAN,
         level: "beginner",
         language: "en",
@@ -943,6 +945,7 @@ describe("a client's training program, from her profile", () => {
 
       // act
       const response = await programs.saveDraft(COACH_SESSION, clientId, {
+        ...NO_TEXTS,
         content: RESHAPED_PLAN,
         level: "advanced",
         language: "ro",
@@ -964,6 +967,7 @@ describe("a client's training program, from her profile", () => {
       const savedAt = await holdClockAfter(createdAt);
       await expectSaved(
         programs.saveDraft(COACH_SESSION, clientId, {
+          ...NO_TEXTS,
           content: RESHAPED_PLAN,
           level: "beginner",
           language: "en",
@@ -974,6 +978,7 @@ describe("a client's training program, from her profile", () => {
 
       // act
       const response = await programs.saveDraft(COACH_SESSION, clientId, {
+        ...NO_TEXTS,
         content: reshapedPlan(block("block-9", "hypertrophy", 8)),
         level: "advanced",
         language: "ro",
@@ -999,6 +1004,7 @@ describe("a client's training program, from her profile", () => {
       const stored = await storedDraftOf(clientId);
       const save = (content: unknown) =>
         programs.saveDraft(COACH_SESSION, clientId, {
+          ...NO_TEXTS,
           content,
           level: "beginner",
           language: "en",
@@ -1044,6 +1050,7 @@ describe("a client's training program, from her profile", () => {
 
       // act
       const response = await programs.saveDraft(COACH_SESSION, clientId, {
+        ...NO_TEXTS,
         content,
         level: "beginner",
         language: "en",
@@ -1113,6 +1120,7 @@ describe("a client's training program, from her profile", () => {
       const plain = mainLiftWithWeekChanges(squat.id, {});
       const save = (row: typeof plain) =>
         programs.saveDraft(COACH_SESSION, clientId, {
+          ...NO_TEXTS,
           content: planWithSession({ rows: [row] }),
           level: "beginner",
           language: "en",
@@ -1172,6 +1180,7 @@ describe("a client's training program, from her profile", () => {
 
       // act
       const response = await programs.saveDraft(COACH_SESSION, clientId, {
+        ...NO_TEXTS,
         content,
         level: "beginner",
         language: "en",
@@ -1191,6 +1200,7 @@ describe("a client's training program, from her profile", () => {
 
       // act
       const response = await programs.saveDraft(COACH_SESSION, clientId, {
+        ...NO_TEXTS,
         content: RESHAPED_PLAN,
         level: "beginner",
         language: "en",
@@ -1205,6 +1215,7 @@ describe("a client's training program, from her profile", () => {
     it("answers 404 for a client no one paid for and for an id that is not one", async () => {
       // arrange
       const request = {
+        ...NO_TEXTS,
         content: RESHAPED_PLAN,
         level: "beginner",
         language: "en",
@@ -1239,6 +1250,7 @@ describe("a client's training program, from her profile", () => {
 
       // act
       const response = await programs.saveDraft(COACH_SESSION, clientId, {
+        ...NO_TEXTS,
         content,
         level: "beginner",
         language: "en",
@@ -1293,6 +1305,7 @@ describe("a client's training program, from her profile", () => {
       );
       const save = (session: Parameters<typeof planWithSession>[0]) =>
         programs.saveDraft(COACH_SESSION, clientId, {
+          ...NO_TEXTS,
           content: planWithSession(session),
           level: "beginner",
           language: "en",
@@ -1328,6 +1341,7 @@ describe("a client's training program, from her profile", () => {
       const [draft] = await programs.draftRowsOf(clientId);
       const save = (segments: unknown[], updatedAt: string | undefined) =>
         programs.saveDraft(COACH_SESSION, clientId, {
+          ...NO_TEXTS,
           content: planWithCardioSegments(segments),
           level: "beginner",
           language: "en",
@@ -1368,6 +1382,7 @@ describe("a client's training program, from her profile", () => {
 
       // act
       const response = await programs.saveDraft(COACH_SESSION, clientId, {
+        ...NO_TEXTS,
         content: planWithCardioSegments([roundsSegment(others.id)]),
         level: "beginner",
         language: "en",
@@ -1460,6 +1475,7 @@ describe("a client's training program, from her profile", () => {
 
       // act
       const response = await programs.saveDraft(CLIENT_SESSION, clientId, {
+        ...NO_TEXTS,
         content: RESHAPED_PLAN,
         level: "beginner",
         language: "en",
@@ -1479,6 +1495,7 @@ describe("a client's training program, from her profile", () => {
 
       // act
       const response = await programs.saveDraft(SIGNED_OUT, clientId, {
+        ...NO_TEXTS,
         content: RESHAPED_PLAN,
         level: "beginner",
         language: "en",

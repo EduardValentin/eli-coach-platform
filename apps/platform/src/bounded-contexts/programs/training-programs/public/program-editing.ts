@@ -77,6 +77,7 @@ export {
   type Placement,
   type PlaceRefusal,
   type PlannedTraining,
+  type GuideTexts,
   type ProgramContent,
   type ProgramLanguage,
   type ProgressionContext,

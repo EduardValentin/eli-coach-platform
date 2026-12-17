@@ -156,7 +156,13 @@ const DRAFT_READING: ProgramDraftReading = {
   coachingEnded: true,
   level: "intermediate",
   language: "ro",
-  draft: { versionNumber: 1, content: CONTENT, updatedAt: SAVED_AT },
+  draft: {
+    versionNumber: 1,
+    content: CONTENT,
+    guideTexts: {},
+    changeNote: "",
+    updatedAt: SAVED_AT,
+  },
   startingBlockSetup: {
     splitShape: "upper-lower",
     trainingDays: 4,
@@ -178,6 +184,7 @@ const DRAFT_READING: ProgramDraftReading = {
   publishOpensAt: WORK_START,
   now: NOW,
   dayOne: null,
+  checkInWeekday: null,
   publishedPlan: null,
 };
 
@@ -290,6 +297,8 @@ const PUBLISHED_CARD_READING = {
 
 const SAVE_REQUEST = {
   content: CONTENT,
+  guideTexts: { warmUp: "Mine" },
+  changeNote: "Why",
   level: "advanced",
   language: "en",
   updatedAt: SAVED_AT.toISOString(),
@@ -990,6 +999,8 @@ describe("CoachProgramController loadDraft", () => {
       language: "ro",
       versionNumber: 1,
       content: CONTENT,
+      guideTexts: {},
+      changeNote: "",
       updatedAt: "2026-11-21T10:30:00.000Z",
       startingBlockSetup: {
         splitShape: "upper-lower",
@@ -1011,6 +1022,7 @@ describe("CoachProgramController loadDraft", () => {
       now: "2026-11-22T08:00:00.000Z",
       publishOpensAt: "2026-12-04T08:00:00.000Z",
       dayOne: null,
+      checkInWeekday: null,
       publishedPlan: null,
     });
     expect(readProgramDraft).toHaveBeenCalledWith({
@@ -1049,7 +1061,13 @@ describe("CoachProgramController loadDraft", () => {
     const { coachProgramController } = createController({
       draft: {
         ...DRAFT_READING,
-        draft: { versionNumber: 2, content: CONTENT, updatedAt: SAVED_AT },
+        draft: {
+          versionNumber: 2,
+          content: CONTENT,
+          guideTexts: {},
+          changeNote: "",
+          updatedAt: SAVED_AT,
+        },
         publishedPlan: {
           plan: PUBLISHED_PLAN,
           blocks: [PUBLISHED_BLOCK],
@@ -1193,6 +1211,8 @@ describe("CoachProgramController saveDraft", () => {
       coachAccountId: COACH.id,
       clientId: CLIENT_ID,
       content: CONTENT,
+      guideTexts: { warmUp: "Mine" },
+      changeNote: "Why",
       level: "advanced",
       language: "en",
       expectedUpdatedAt: SAVED_AT,

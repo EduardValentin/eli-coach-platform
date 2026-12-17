@@ -289,6 +289,8 @@ export class ProgramSeed {
 
     return requests.saveDraftAccepted(clientId, {
       content: fill(draft.content, library),
+      guideTexts: {},
+      changeNote: "",
       level: PREFILLED_PROGRAM_SETUP.level,
       language: PREFILLED_PROGRAM_SETUP.language,
       updatedAt: draft.updatedAt,

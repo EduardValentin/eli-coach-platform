@@ -112,8 +112,14 @@ describe("starting a new version of a client's published program", () => {
         redirectTo: programBuilderPage(clientId),
       });
       expect(await programs.versionRowsOf(clientId)).toEqual([
-        { number: 1, status: "published", content: versionOne?.content },
-        { number: 2, status: "draft", content: versionOne?.content },
+        { ...versionOne, number: 1, status: "published" },
+        {
+          number: 2,
+          status: "draft",
+          content: versionOne?.content,
+          guideTexts: versionOne?.guideTexts,
+          changeNote: "",
+        },
       ]);
       expect((await programs.openBuilder(COACH_SESSION, clientId)).status).toBe(
         200,
