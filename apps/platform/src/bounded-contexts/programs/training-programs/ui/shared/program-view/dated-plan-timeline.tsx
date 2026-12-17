@@ -36,7 +36,7 @@ import { weekOfBlockText, weekOfPlanText } from "./week-wording";
 
 const PEEK_COLLISION_PADDING_PX = 16;
 
-/** What choosing a week does: show it here, follow a link, or, for `anchor`, link only the weeks that have an address. */
+/** What choosing a week does: show it here, follow a link, for `anchor` link only the weeks that have an address, or for `none` nothing. */
 export type TimelineWeekAction =
   | { kind: "select"; label: string; onSelect: (weekOfPlan: number) => void }
   | { kind: "link"; label: string; hrefOf: (weekOfPlan: number) => string }
@@ -45,13 +45,17 @@ export type TimelineWeekAction =
       hrefOf: (weekOfPlan: number) => string | null;
       /** Names the weekday in the check-in key. */
       checkInWeekday?: Weekday | null;
-    };
+    }
+  | { kind: "none"; checkInWeekday?: Weekday | null };
 
 export type InteractiveWeekAction = Exclude<
   TimelineWeekAction,
-  { kind: "anchor" }
+  { kind: "anchor" | "none" }
 >;
-type StaticWeekAction = Extract<TimelineWeekAction, { kind: "anchor" }>;
+export type StaticWeekAction = Extract<
+  TimelineWeekAction,
+  { kind: "anchor" | "none" }
+>;
 
 type DatedBlock = {
   id: string;
@@ -264,7 +268,7 @@ type StaticWeekCellProps = {
 const NO_MARKS: WeekMarks = new Set();
 
 function StaticWeekCell({ week, action }: StaticWeekCellProps) {
-  const href = action.hrefOf(week.weekOfPlan);
+  const href = action.kind === "anchor" ? action.hrefOf(week.weekOfPlan) : null;
   const content = (
     <>
       <WeekFace dating="start" face="row" marks={NO_MARKS} week={week} />
@@ -285,7 +289,11 @@ function StaticWeekCell({ week, action }: StaticWeekCellProps) {
   }
 
   return (
-    <div className={cn(className, "bg-surface-subtle text-text-secondary")}>
+    <div
+      className={cn(className, {
+        "bg-surface-subtle text-text-secondary": action.kind === "anchor",
+      })}
+    >
       {content}
     </div>
   );
@@ -376,7 +384,7 @@ type ViewerTimelineProps = DatedPlan & {
 type DatedPlanTimelineProps = StaticTimelineProps | ViewerTimelineProps;
 
 function isStatic(props: DatedPlanTimelineProps): props is StaticTimelineProps {
-  return props.weekAction.kind === "anchor";
+  return props.weekAction.kind === "anchor" || props.weekAction.kind === "none";
 }
 
 type TimelineShape = {

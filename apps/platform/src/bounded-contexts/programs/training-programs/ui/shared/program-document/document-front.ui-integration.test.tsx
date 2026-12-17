@@ -21,6 +21,8 @@ const PUBLISHED_IN_WEEK_5 = "2027-01-04T10:00:00.000Z";
 type ReadingChanges = {
   publishedAt?: string;
   versionNumber?: number;
+  changeNote?: string;
+  guideTexts?: DocumentReading["guideTexts"];
   header?: Partial<DocumentReading["content"]["header"]>;
   language?: DocumentReading["language"];
   example?: Parameters<typeof exampleDocumentPlan>[0];
@@ -29,6 +31,8 @@ type ReadingChanges = {
 function readingWith({
   publishedAt,
   versionNumber = 1,
+  changeNote = "",
+  guideTexts = {},
   header,
   language = "en",
   example,
@@ -43,15 +47,16 @@ function readingWith({
     },
     reading: {
       ...reading,
+      guideTexts,
       language,
       content: {
         ...reading.content,
         header: { ...reading.content.header, ...header },
       },
     },
+    changeNote,
     clientName: "Ana Pop",
     clientFirstName: "Ana",
-    appAddress: "https://evoa.example/eli-coach-platform",
   });
 }
 
@@ -74,10 +79,9 @@ describe("the document's cover", () => {
 
     // assert
     const cover = container.firstElementChild as HTMLElement;
-    expect(cover.firstElementChild).toHaveAttribute("aria-hidden", "true");
-    expect(
+    expect(cover.firstElementChild).toContainElement(
       within(cover).getByRole("heading", { level: 1 }),
-    ).toBeInTheDocument();
+    );
     expect(
       within(cover).getByText(/^From Coach Eli/).parentElement,
     ).toHaveTextContent(
@@ -164,6 +168,103 @@ describe("the document's cover", () => {
       "Version 2",
     );
     expect(screen.queryByText(/What changed/i)).toBeNull();
+  });
+});
+
+describe("the document's change note", () => {
+  it("prints what changed inside the note block, under the coach's note, on a version 2", () => {
+    // arrange
+    const reading = readingWith({
+      versionNumber: 2,
+      header: { personalNote: "Start easy." },
+      changeNote: "Squats moved to Friday.",
+    });
+
+    // act
+    render(<DocumentCover reading={reading} />);
+
+    // assert
+    const block = screen.getByText("A note from Eli").closest("figure");
+    const note = within(block as HTMLElement);
+    expect(note.getByText("What changed:")).toBeInTheDocument();
+    expect(block).toHaveTextContent("Start easy.");
+    expect(block).toHaveTextContent("Squats moved to Friday.");
+    expect(
+      note
+        .getByText("Start easy.")
+        .compareDocumentPosition(note.getByText("Squats moved to Friday.")) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("holds the change note alone in the note block when the coach's note is not written", () => {
+    // arrange
+    const reading = readingWith({
+      versionNumber: 2,
+      changeNote: "Squats moved to Friday.",
+    });
+
+    // act
+    render(<DocumentCover reading={reading} />);
+
+    // assert
+    const block = screen.getByText("What changed:").closest("figure");
+    expect(block).toHaveTextContent("Squats moved to Friday.");
+    expect(block?.querySelectorAll("p")).toHaveLength(1);
+  });
+
+  it("prints nothing in its place for a version 2 whose change note is not written, and no note block when the coach's note is not written either", () => {
+    // arrange
+    const reading = readingWith({ versionNumber: 2, changeNote: "  \n" });
+
+    // act
+    const { container } = render(<DocumentCover reading={reading} />);
+
+    // assert
+    expect(screen.queryByText(/What changed/)).toBeNull();
+    expect(container.querySelector("figure")).toBeNull();
+  });
+
+  it("prints no change note on a version 1, whatever is stored", () => {
+    // arrange
+    const reading = readingWith({
+      versionNumber: 1,
+      header: { personalNote: "Start easy." },
+      changeNote: "Squats moved to Friday.",
+    });
+
+    // act
+    render(<DocumentCover reading={reading} />);
+
+    // assert
+    expect(screen.queryByText(/What changed/)).toBeNull();
+    expect(screen.queryByText(/Squats moved/)).toBeNull();
+    expect(screen.getByText("Start easy.")).toBeInTheDocument();
+  });
+});
+
+describe("the document's texts are text", () => {
+  it("prints a title and a guide text as written, never as markup", () => {
+    // arrange
+    const reading = readingWith({
+      header: { title: "<script>alert(1)</script>" },
+      guideTexts: { warmUp: "<img src=x onerror=alert(1)>" },
+    });
+
+    // act
+    const { container } = render(
+      <>
+        <DocumentCover reading={reading} />
+        <DocumentReadingGuide reading={reading} />
+      </>,
+    );
+
+    // assert
+    expect(screen.getByText("<script>alert(1)</script>")).toBeInTheDocument();
+    expect(
+      screen.getByText("<img src=x onerror=alert(1)>", { exact: false }),
+    ).toBeInTheDocument();
+    expect(container.querySelector("script, img")).toBeNull();
   });
 });
 

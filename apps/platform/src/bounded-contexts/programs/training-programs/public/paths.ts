@@ -42,7 +42,9 @@ export const PROGRAM_SETUP_ROUTE_SEGMENT = `${COACH_CLIENTS_ROUTE_SEGMENT}/:clie
 
 export const PROGRAM_PAGE_ROUTE_SEGMENT = `${COACH_CLIENTS_ROUTE_SEGMENT}/:clientId/${PROGRAM_SEGMENT}`;
 
-export const PROGRAM_BUILDER_ROUTE_SEGMENT = `${COACH_CLIENTS_ROUTE_SEGMENT}/:clientId/${PROGRAM_DRAFT_SEGMENT}`;
+const PROGRAM_TEXTS_SEGMENT = "texts";
+
+export const PROGRAM_BUILDER_ROUTE_SEGMENT = `${COACH_CLIENTS_ROUTE_SEGMENT}/:clientId/${PROGRAM_DRAFT_SEGMENT}/${PROGRAM_TEXTS_SEGMENT}?`;
 
 export const PROGRAM_DOCUMENT_ROUTE_SEGMENT = `${COACH_CLIENTS_ROUTE_SEGMENT}/:clientId/${PROGRAM_DOCUMENT_SEGMENT}/:version`;
 
@@ -75,6 +77,10 @@ export function programDocumentPath(
 
 export function programBuilderPath(clientId: string): string {
   return `${coachClientPath(clientId)}/${PROGRAM_DRAFT_SEGMENT}`;
+}
+
+export function programTextsPath(clientId: string): string {
+  return `${programBuilderPath(clientId)}/${PROGRAM_TEXTS_SEGMENT}`;
 }
 
 export function programDraftSavePath(clientId: string): string {

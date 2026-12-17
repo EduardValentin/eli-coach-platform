@@ -37,6 +37,8 @@ function version(
     number,
     status,
     content: CONTENT,
+    guideTexts: {},
+    changeNote: "",
     createdAt: CREATED,
     updatedAt: CREATED,
     publishedAt: status === "draft" ? null : CREATED,

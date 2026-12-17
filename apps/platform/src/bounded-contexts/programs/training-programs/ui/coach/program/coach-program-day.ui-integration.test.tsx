@@ -12,6 +12,7 @@ import type {
   CardioSession,
   ClientLevel,
   ExerciseRow,
+  GuideTexts,
   LibraryExercise,
   Session,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
@@ -282,6 +283,7 @@ type DayChanges = {
   level?: ClientLevel;
   hypertrophyRows?: ExerciseRow[];
   hypertrophy?: Partial<Block>;
+  guideTexts?: GuideTexts;
 };
 
 /** The example plan with a full Monday session and a two-segment Wednesday cardio day in Foundation. */
@@ -314,6 +316,7 @@ function programWithDays(changes: DayChanges = {}): PublishedProgramPage {
     ...page,
     reading: {
       ...page.reading,
+      guideTexts: changes.guideTexts ?? page.reading.guideTexts,
       level: changes.level ?? page.reading.level,
       libraryExercises: LIBRARY.map((exercise) =>
         changes.archived?.includes(exercise)
@@ -852,6 +855,123 @@ describe("the sets of a week", () => {
   });
 });
 
+describe("an opened session day's own texts", () => {
+  it("reads the version's own calibration text and progression guide in place of the standard", async () => {
+    // arrange
+    const hypertrophyRows = [
+      row("press", BENCH.id, {
+        startSets: [working("press-1", [8, 12], 3, 60)],
+      }),
+    ];
+
+    // act
+    await renderPage(
+      programWithDays({
+        hypertrophyRows,
+        hypertrophy: { calibrationWeek: true },
+        guideTexts: {
+          calibration: "**Week one.** Start light and write it all down.",
+        },
+      }),
+      "/?week=5&day=mon",
+    );
+
+    // assert
+    expect(openedDay()).toHaveTextContent(
+      "Week one. Start light and write it all down.",
+    );
+    expect(within(openedDay()).queryByText(/finding your weights/)).toBeNull();
+  });
+
+  it("reads an edited calibration text as its paragraphs and its list", async () => {
+    // arrange
+    const hypertrophyRows = [
+      row("press", BENCH.id, {
+        startSets: [working("press-1", [8, 12], 3, 60)],
+      }),
+    ];
+
+    // act
+    await renderPage(
+      programWithDays({
+        hypertrophyRows,
+        hypertrophy: { calibrationWeek: true },
+        guideTexts: {
+          calibration:
+            "**Week one.** Start light.\nWrite it *all* down.\n— Weight\n— Reps",
+        },
+      }),
+      "/?week=5&day=mon",
+    );
+
+    // assert
+    const paragraphs = within(openedDay())
+      .getAllByRole("paragraph")
+      .map((paragraph) => paragraph.textContent);
+    expect(paragraphs).toContain("Week one. Start light.");
+    expect(paragraphs).toContain("Write it all down.");
+    expect(within(openedDay()).getByText("all")).toHaveRole("emphasis");
+    expect(
+      within(openedDay())
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual(expect.arrayContaining(["Weight", "Reps"]));
+  });
+
+  it("reads an edited progression guide in an exercise's detail with its lead-ins, its emphasis and its list", async () => {
+    // arrange
+    const user = userEvent.setup();
+    await renderPage(
+      programWithDays({
+        guideTexts: {
+          progression:
+            "**How to progress:** Follow the week's targets.\n**Add weight** when you reach the top of the range.\nGo *slowly*.\n— One rep\n— Then weight",
+        },
+      }),
+      MONDAY_OF_WEEK_1,
+    );
+
+    // act
+    await user.click(
+      within(openedDay()).getByRole("button", { name: "Back squat" }),
+    );
+
+    // assert
+    const detail = await screen.findByRole("dialog", { name: "Back squat" });
+    const section = progressionSection(detail);
+    expect(
+      within(section)
+        .getAllByRole("paragraph")
+        .map((paragraph) => paragraph.textContent),
+    ).toEqual([
+      "Follow the week's targets.",
+      "Add weight when you reach the top of the range.",
+      "Go slowly.",
+    ]);
+    expect(within(section).getByText("slowly")).toHaveRole("emphasis");
+    expect(
+      within(section)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual(["One rep", "Then weight"]);
+    expect(section).not.toHaveTextContent("*");
+  });
+
+  it("shows no calibration note in a calibration week when she cleared the text", async () => {
+    // arrange, act
+    await renderPage(
+      programWithDays({
+        hypertrophy: { calibrationWeek: true },
+        guideTexts: { calibration: "" },
+      }),
+      "/?week=5&day=mon",
+    );
+
+    // assert
+    expect(within(openedDay()).queryByText(/finding your weights/)).toBeNull();
+  });
+});
+
 describe("an opened cardio day", () => {
   it("numbers several segments and reads each exercise, its minutes and its intensity", async () => {
     // arrange, act
@@ -1315,12 +1435,16 @@ function readingOf(names: readonly string[]) {
   });
 }
 
-function progressionOf(detail: HTMLElement): string {
+function progressionSection(detail: HTMLElement): HTMLElement {
   const heading = within(detail).getByRole("heading", {
     name: "How to progress",
   });
 
-  return heading.nextElementSibling?.textContent ?? "";
+  return heading.nextElementSibling as HTMLElement;
+}
+
+function progressionOf(detail: HTMLElement): string {
+  return progressionSection(detail).textContent ?? "";
 }
 
 async function renderPage(view: PublishedProgramPage, address: string) {

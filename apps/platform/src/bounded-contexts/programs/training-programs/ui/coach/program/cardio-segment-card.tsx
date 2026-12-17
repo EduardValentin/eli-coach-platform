@@ -6,6 +6,7 @@ import {
   Button,
   ChoiceGroup,
   ChoiceOption,
+  IconActionButton,
   RowActionsMenu,
 } from "~/shared/design-system/primitives";
 
@@ -53,7 +54,6 @@ import {
 } from "./dnd-parts";
 import { useEditorAnnouncer } from "./editor-announcer";
 import { ExerciseItemList } from "./exercise-item-list";
-import { IconActionButton } from "./icon-action-button";
 import { LIBRARY_TARGET_CLASS, useIsLibraryTarget } from "./library-target";
 import { REST_PROBLEM, parseRest } from "./row-fields";
 import { CountField, RowTextField } from "./row-text-field";

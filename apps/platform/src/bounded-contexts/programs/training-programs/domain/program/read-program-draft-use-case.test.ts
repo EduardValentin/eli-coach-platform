@@ -106,6 +106,8 @@ const DRAFT_VERSION: ProgramVersionSnapshot = {
   number: 1,
   status: "draft",
   content: CONTENT,
+  guideTexts: {},
+  changeNote: "",
   createdAt: CREATED,
   updatedAt: SAVED,
   publishedAt: null,
@@ -149,6 +151,8 @@ const SECOND_DRAFT_PROGRAM = Program.reconstitute({
       number: 1,
       status: "published",
       content: { ...CONTENT, plan: { blocks: [PUBLISHED_BLOCK] } },
+      guideTexts: {},
+      changeNote: "",
       createdAt: CREATED,
       updatedAt: PUBLISHED_AT,
       publishedAt: PUBLISHED_AT,
@@ -223,7 +227,13 @@ describe("ReadProgramDraftUseCase", () => {
       coachingEnded: false,
       level: "intermediate",
       language: "ro",
-      draft: { versionNumber: 1, content: CONTENT, updatedAt: SAVED },
+      draft: {
+        versionNumber: 1,
+        content: CONTENT,
+        guideTexts: {},
+        changeNote: "",
+        updatedAt: SAVED,
+      },
       startingBlockSetup: {
         splitShape: "upper-lower",
         trainingDays: 4,
@@ -245,6 +255,7 @@ describe("ReadProgramDraftUseCase", () => {
       publishOpensAt: null,
       now: NOW,
       dayOne: null,
+      checkInWeekday: null,
       publishedPlan: null,
     });
   });
@@ -453,4 +464,27 @@ describe("ReadProgramDraftUseCase", () => {
     // assert
     expect(reading).toEqual({ status: "unknown-client" });
   });
+
+  it.each([
+    ["Monday", "mon"],
+    ["no preference", null],
+  ] as const)(
+    "reads the client's preferred check-in weekday for a version 1 draft: %s",
+    async (_case, checkInWeekday) => {
+      // arrange
+      const readProgramDraftUseCase = readDraft({
+        programs: [anasProgram([DRAFT_VERSION])],
+        checkInWeekday,
+      });
+
+      // act
+      const reading = await readProgramDraftUseCase.execute({
+        clientId: CLIENT_ID,
+        coachAccountId: COACH_ACCOUNT_ID,
+      });
+
+      // assert
+      expect(reading).toMatchObject({ status: "draft", checkInWeekday });
+    },
+  );
 });

@@ -14,6 +14,23 @@ export type PlanRow = { type: string; weeks: string };
 
 const ANY_REQUEST = "**/*";
 const OVERVIEW = "Overview";
+// Where the caret goes to add a new last paragraph; the browser reads the host's key for it.
+const END_OF_TEXT =
+  process.platform === "darwin" ? "Meta+ArrowDown" : "Control+End";
+
+/** The field's accessible name where it differs from the text's own name: the note is labelled by its caption, and an unwritten optional text says so. */
+const FIELD_NAMES: Record<string, { empty: string; open: string }> = {
+  "Focus until the next check-in": {
+    empty: "Focus until the next check-in (optional)",
+    open: "Focus until the next check-in",
+  },
+  "Note from Eli": {
+    empty: "A note from Eli (optional)",
+    open: "A note from Eli",
+  },
+};
+const BOLD_MARKS = /(\*\*[^*]+\*\*)/;
+const BOLD_SHORTCUT = "ControlOrMeta+B";
 
 const SAVE_REQUEST = /\/api\/coach\/clients\/[^/]+\/program\/draft$/;
 
@@ -280,6 +297,86 @@ export class ProgramBuilderPage {
 
   async expectLevel(level: string): Promise<void> {
     await expect(this.select("Level")).toHaveText(level);
+  }
+
+  private get editingModes(): Locator {
+    return this.page.getByRole("tablist", { name: "Editing mode" });
+  }
+
+  private pencilOf(name: string): Locator {
+    return this.page.getByRole("button", {
+      name: `Edit ${name}`,
+      exact: true,
+    });
+  }
+
+  private textField(accessibleName: string): Locator {
+    return this.page.getByRole("textbox", {
+      name: accessibleName,
+      exact: true,
+    });
+  }
+
+  async openTexts(): Promise<void> {
+    const texts = this.editingModes.getByRole("tab", {
+      name: "Texts",
+      exact: true,
+    });
+
+    await clickUntil(texts, (within) =>
+      expect(texts).toHaveAttribute("aria-selected", "true", within),
+    );
+    await expect(this.page).toHaveURL(/\/program\/draft\/texts(#.*)?$/);
+  }
+
+  /** Opens the written text's pencil and starts a new last paragraph, or goes straight to the empty field, then types into it as the coach does: `**bold**` marks a bold word, a new line starts a paragraph. */
+  async writeText(name: string, text: string): Promise<void> {
+    const pencil = this.pencilOf(name);
+    const names = FIELD_NAMES[name] ?? { empty: name, open: name };
+
+    if (await pencil.isVisible()) {
+      await clickUntil(pencil, (within) =>
+        expect(this.textField(names.open)).toBeFocused(within),
+      );
+      await this.page.keyboard.press(END_OF_TEXT);
+      await this.page.keyboard.press("Enter");
+    } else {
+      await this.textField(names.empty).click();
+    }
+    for (const part of text.split(BOLD_MARKS).filter(Boolean)) {
+      const bold = part.startsWith("**");
+
+      if (bold) await this.page.keyboard.press(BOLD_SHORTCUT);
+      await this.page.keyboard.type(bold ? part.slice(2, -2) : part);
+      if (bold) await this.page.keyboard.press(BOLD_SHORTCUT);
+    }
+  }
+
+  async finishText(name: string): Promise<void> {
+    await this.page
+      .getByRole("button", { name: `Done editing ${name}`, exact: true })
+      .click();
+    await expect(this.pencilOf(name)).toBeVisible();
+  }
+
+  async expectText(name: string, text: string): Promise<void> {
+    await expect(this.pencilOf(name)).toBeVisible();
+    await expect(this.page.getByRole("main").getByText(text)).toBeVisible();
+  }
+
+  async expectBoldWord(text: string, word: string): Promise<void> {
+    await expect(
+      this.page.getByRole("main").getByText(text).getByRole("strong"),
+    ).toHaveText(word);
+  }
+
+  async expectTextsProgress(entry: string, line: string): Promise<void> {
+    await expect(
+      this.sectionList
+        .getByRole("button")
+        .filter({ hasText: entry })
+        .filter({ hasText: line }),
+    ).toBeVisible();
   }
 
   async expectSaved(): Promise<void> {

@@ -9,6 +9,7 @@ import {
   type ProgramContent,
   type Session,
 } from "./program-content";
+import type { GuideTexts } from "./program-texts";
 import { RowWeeks } from "./row-weeks";
 import type { BlockType, VersionStatus } from "./vocabulary";
 
@@ -16,6 +17,8 @@ export type ProgramVersionSnapshot = {
   number: number;
   status: VersionStatus;
   content: ProgramContent;
+  guideTexts: GuideTexts;
+  changeNote: string;
   createdAt: Date;
   updatedAt: Date;
   publishedAt: Date | null;
@@ -39,25 +42,47 @@ export type DraftSummary = {
 export type DraftReading = {
   versionNumber: number;
   content: ProgramContent;
+  guideTexts: GuideTexts;
+  changeNote: string;
   updatedAt: Date;
 };
 
-type FirstDraftInput = { content: ProgramContent; at: Date };
+type FirstDraftInput = {
+  content: ProgramContent;
+  guideTexts: GuideTexts;
+  at: Date;
+};
+
+type VersionChanges = Pick<
+  ProgramVersionSnapshot,
+  "content" | "guideTexts" | "changeNote"
+>;
 
 type NextDraftInput = FirstDraftInput & { number: number };
 
 export class ProgramVersion {
   private constructor(private readonly snapshot: ProgramVersionSnapshot) {}
 
-  static firstDraft({ content, at }: FirstDraftInput): ProgramVersion {
-    return ProgramVersion.nextDraft({ number: 1, content, at });
+  static firstDraft({
+    content,
+    guideTexts,
+    at,
+  }: FirstDraftInput): ProgramVersion {
+    return ProgramVersion.nextDraft({ number: 1, content, guideTexts, at });
   }
 
-  static nextDraft({ number, content, at }: NextDraftInput): ProgramVersion {
+  static nextDraft({
+    number,
+    content,
+    guideTexts,
+    at,
+  }: NextDraftInput): ProgramVersion {
     return new ProgramVersion({
       number,
       status: "draft",
       content,
+      guideTexts,
+      changeNote: "",
       createdAt: at,
       updatedAt: at,
       publishedAt: null,
@@ -94,13 +119,20 @@ export class ProgramVersion {
   }
 
   draftReading(): DraftReading {
-    const { number, content, updatedAt } = this.snapshot;
+    const { number, content, guideTexts, changeNote, updatedAt } =
+      this.snapshot;
 
-    return { versionNumber: number, content, updatedAt };
+    return {
+      versionNumber: number,
+      content,
+      guideTexts,
+      changeNote,
+      updatedAt,
+    };
   }
 
-  withContent(content: ProgramContent, at: Date): ProgramVersion {
-    return new ProgramVersion({ ...this.snapshot, content, updatedAt: at });
+  withChanges(changes: VersionChanges, at: Date): ProgramVersion {
+    return new ProgramVersion({ ...this.snapshot, ...changes, updatedAt: at });
   }
 
   asPublishedAt(at: Date): ProgramVersion {

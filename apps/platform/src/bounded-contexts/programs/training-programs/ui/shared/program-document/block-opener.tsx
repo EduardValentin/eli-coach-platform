@@ -1,31 +1,101 @@
-import { useId, type ReactNode } from "react";
+import { useId } from "react";
 
 import {
   cn,
+  DOCUMENT_CARD_TITLE_CLASS,
   DOCUMENT_CHAPTER_TITLE_CLASS,
   DOCUMENT_META_CLASS,
 } from "~/shared/design-system/lib";
 
-import { templateText } from "~/bounded-contexts/programs/training-programs/public/program-editing";
+import type {
+  Block,
+  ProgramTextTarget,
+} from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import {
   BLOCK_RULE,
   BlockNumber,
 } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/block-number";
 import { dayRangeText } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/calendar-days";
-import { isWritten } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/program-text-placement";
 import { blockName } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/week-wording";
 
+import { DocumentHeading } from "./document-editing";
 import { LedProse, NoteFromCoach, TitledProse } from "./document-prose";
 import type { DocumentReading } from "./document-reading";
+import { EDITED_TERM_ROWS_CLASS } from "./document-terms";
+import {
+  DocumentTextSlot,
+  useShowsAnyText,
+  useShowsText,
+} from "./document-text-slot";
 
-function WrittenText({
-  text,
-  children,
+const EDITED_INTRO_TYPOGRAPHY = {
+  body: EDITED_TERM_ROWS_CLASS,
+  heading: DOCUMENT_CARD_TITLE_CLASS,
+};
+const EDITED_ROW_TYPOGRAPHY = { body: EDITED_TERM_ROWS_CLASS };
+const STEPS: ProgramTextTarget = { kind: "guide", key: "steps" };
+
+function blockText(
+  block: Block,
+  key: "intro" | "note" | "split" | "missedDay",
+): ProgramTextTarget {
+  return { kind: "block", blockId: block.id, key };
+}
+
+function BlockTexts({
+  reading,
+  block,
 }: {
-  text: string;
-  children: (text: string) => ReactNode;
+  reading: DocumentReading;
+  block: Block;
 }) {
-  return isWritten(text) ? children(text) : null;
+  const note = blockText(block, "note");
+  const rows = [
+    blockText(block, "split"),
+    blockText(block, "missedDay"),
+    STEPS,
+  ];
+  const showsNote = useShowsText(reading, note);
+  const showsAny = useShowsAnyText(reading, [
+    blockText(block, "intro"),
+    note,
+    ...rows,
+  ]);
+  if (!showsAny) return null;
+
+  return (
+    <div
+      className={cn(
+        "space-y-document-gap border-t-2 pt-document-gap",
+        BLOCK_RULE[block.type],
+      )}
+    >
+      <DocumentTextSlot
+        className="space-y-[0.5em]"
+        label={{
+          text: `${blockName(block)} block`,
+          level: 3,
+          className: DOCUMENT_CARD_TITLE_CLASS,
+        }}
+        reading={reading}
+        target={blockText(block, "intro")}
+        typography={EDITED_INTRO_TYPOGRAPHY}
+      >
+        {(text) => <TitledProse level={3} text={text} />}
+      </DocumentTextSlot>
+      {showsNote && <NoteFromCoach reading={reading} target={note} />}
+      {rows.map((target) => (
+        <DocumentTextSlot
+          key={target.key}
+          reading={reading}
+          target={target}
+          typography={EDITED_ROW_TYPOGRAPHY}
+        >
+          {(text) => <LedProse text={text} />}
+        </DocumentTextSlot>
+      ))}
+    </div>
+  );
 }
 
 export function BlockOpener({
@@ -52,38 +122,19 @@ export function BlockOpener({
           )}
         >
           <BlockNumber block={block} index={blockIndex} size="document" />
-          <h2 className={DOCUMENT_CHAPTER_TITLE_CLASS} id={headingId}>
+          <DocumentHeading
+            className={DOCUMENT_CHAPTER_TITLE_CLASS}
+            id={headingId}
+            level={2}
+          >
             {blockName(block)}
-          </h2>
+          </DocumentHeading>
         </div>
         <p className={cn(DOCUMENT_META_CLASS, "mt-[0.4em]")}>
           {dayRangeText(firstDay, lastDay)}
         </p>
       </header>
-      <div
-        className={cn(
-          "space-y-document-gap border-t-2 pt-document-gap",
-          BLOCK_RULE[block.type],
-        )}
-      >
-        <WrittenText text={block.introText}>
-          {(text) => (
-            <div className="space-y-[0.5em]">
-              <TitledProse level={3} text={text} />
-            </div>
-          )}
-        </WrittenText>
-        <NoteFromCoach text={block.clientNote} />
-        <WrittenText text={block.split.text}>
-          {(text) => <LedProse text={text} />}
-        </WrittenText>
-        <WrittenText text={block.missedDayNote}>
-          {(text) => <LedProse text={text} />}
-        </WrittenText>
-        <WrittenText text={templateText("steps", reading.language)}>
-          {(text) => <LedProse text={text} />}
-        </WrittenText>
-      </div>
+      <BlockTexts block={block} reading={reading} />
     </section>
   );
 }

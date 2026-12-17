@@ -16,6 +16,8 @@ export type ProgramSetup = z.infer<typeof programSetupRequestSchema>;
 
 export type ProgramDraftSave = {
   content: ProgramContent;
+  guideTexts: Record<string, string>;
+  changeNote: string;
   level: string;
   language: string;
   updatedAt: string;

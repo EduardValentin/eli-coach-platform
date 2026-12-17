@@ -17,7 +17,10 @@ import {
 } from "~/bounded-contexts/programs/training-programs/domain/program";
 import { and, asc, eq, inArray, TransactionRollbackError } from "drizzle-orm";
 
-import { programContentSchema } from "~/bounded-contexts/programs/training-programs/public/program-content-schema";
+import {
+  guideTextsSchema,
+  programContentSchema,
+} from "~/bounded-contexts/programs/training-programs/public/program-content-schema";
 import {
   programsConstraints,
   programsTable,
@@ -125,7 +128,12 @@ export class PostgresProgramStoreRepository implements ProgramStorePort {
     const { id, level, language, updatedAt } = program.toSnapshot();
     const savedVersions = await this.executor
       .update(programVersionsTable)
-      .set({ content: draft.content, updatedAt: draft.updatedAt })
+      .set({
+        content: draft.content,
+        guideTexts: draft.guideTexts,
+        changeNote: draft.changeNote,
+        updatedAt: draft.updatedAt,
+      })
       .where(
         and(
           eq(programVersionsTable.programId, id),
@@ -258,9 +266,14 @@ export class PostgresProgramStoreRepository implements ProgramStorePort {
   private versionOf({
     programId: _programId,
     content,
+    guideTexts,
     ...version
   }: ProgramVersionRow): ProgramVersionSnapshot {
-    return { ...version, content: programContentSchema.parse(content) };
+    return {
+      ...version,
+      content: programContentSchema.parse(content),
+      guideTexts: guideTextsSchema.parse(guideTexts),
+    };
   }
 
   private clientHasProgramOrRethrow(error: unknown): "client-has-program" {

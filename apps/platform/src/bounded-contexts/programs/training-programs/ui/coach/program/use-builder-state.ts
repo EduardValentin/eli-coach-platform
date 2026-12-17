@@ -11,10 +11,12 @@ import {
   PlanCalendar,
   PlanUnderWay,
   ProgramSuggestions,
+  withText,
   type Block,
   type BlockSetup,
   type BlockType,
   type PlaceRefusal,
+  type ProgramTextTarget,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
 import { calendarDayOf } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/calendar-days";
@@ -26,6 +28,7 @@ import {
   type EditorSection,
 } from "./editor-section";
 import { useEditorAnnouncer } from "./editor-announcer";
+import { modeLocation, modeOfPath } from "./editor-mode";
 import type { BlocksUpdate } from "./plan-block-list";
 import { blockIdOf } from "./place-refusals";
 import type { SettingsPatch } from "./program-settings";
@@ -122,11 +125,14 @@ export function useBuilderState(view: DraftView) {
   const { draft, change, saving } = useAutosavedDraft({
     clientId: view.client.clientId,
     content: view.content,
+    guideTexts: view.guideTexts,
+    changeNote: view.changeNote,
     level: view.level,
     language: view.language,
     updatedAt: view.updatedAt,
   });
   const location = useLocation();
+  const mode = modeOfPath(location.pathname);
   const hydrated = useHydrated();
   const [now, replaceNow] = useState(view.now);
   const announce = useEditorAnnouncer();
@@ -168,6 +174,21 @@ export function useBuilderState(view: DraftView) {
       { search: location.search, hash: sectionHash(section) },
       { replace: true },
     );
+  }
+
+  function openInStructure(section: EditorSection) {
+    navigate(
+      modeLocation("structure", {
+        clientId: view.client.clientId,
+        search: location.search,
+        hash: sectionHash(section),
+      }),
+      { replace: mode === "structure" },
+    );
+  }
+
+  function writeText(target: ProgramTextTarget, text: string) {
+    change((current) => withText(current, target, text));
   }
 
   function updateBlocks(update: BlocksUpdate) {
@@ -225,12 +246,15 @@ export function useBuilderState(view: DraftView) {
     libraryEquipment: view.libraryEquipment,
     libraryExercises: view.libraryExercises,
     saving,
+    mode,
     selected,
     now,
     replaceNow,
     standings,
     datedPlan,
     select,
+    openInStructure,
+    writeText,
     updateBlocks,
     changeSettings,
     replaceBlock,

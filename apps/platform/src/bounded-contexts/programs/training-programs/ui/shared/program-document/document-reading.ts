@@ -13,18 +13,23 @@ export type DocumentReading = PlanReading & {
   publishedOn: CalendarDay;
   clientName: string;
   clientFirstName: string;
+  changeNote: string;
+  issue: "published" | "draft";
 };
 
 export function documentReadingOf({
   plan,
   reading,
+  changeNote,
   clientName,
   clientFirstName,
-}: ProgramDocumentContent): DocumentReading {
+}: Omit<ProgramDocumentContent, "appAddress">): DocumentReading {
   return {
     ...planReadingOf({ plan, reading }, DOCUMENT_TIME_ZONE),
     publishedOn: calendarDayOf(plan.publishedAt, DOCUMENT_TIME_ZONE),
     clientName,
     clientFirstName,
+    changeNote,
+    issue: "published",
   };
 }

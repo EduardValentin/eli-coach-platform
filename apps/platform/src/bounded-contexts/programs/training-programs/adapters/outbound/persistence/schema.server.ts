@@ -3,6 +3,7 @@ import {
   CLIENT_LEVELS,
   PROGRAM_LANGUAGES,
   VERSION_STATUSES,
+  type GuideTexts,
 } from "~/bounded-contexts/programs/training-programs/domain/program";
 import { sql, type SQL } from "drizzle-orm";
 import {
@@ -69,6 +70,8 @@ export const programVersionsTable = appSchema.table(
     number: integer("number").notNull(),
     status: varchar("status", { enum: VERSION_STATUSES, length: 16 }).notNull(),
     content: jsonb("content").notNull(),
+    guideTexts: jsonb("guide_texts").$type<GuideTexts>().notNull().default({}),
+    changeNote: text("change_note").notNull().default(""),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
     publishedAt: timestamp("published_at", { withTimezone: true }),

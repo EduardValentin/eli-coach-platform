@@ -2,7 +2,11 @@ import { ChevronDown, Info, RotateCcw } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { CAPTION_CLASS, cn } from "~/shared/design-system/lib";
-import { Badge, Button } from "~/shared/design-system/primitives";
+import {
+  Badge,
+  Button,
+  IconActionButton,
+} from "~/shared/design-system/primitives";
 
 import {
   ProgramProgression,
@@ -28,7 +32,6 @@ import {
 import { DisclosureTrigger } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/text-disclosure";
 
 import { ChangedMark } from "./changed-mark";
-import { IconActionButton } from "./icon-action-button";
 import {
   NO_WEIGHT,
   planWeekOf,

@@ -1,3 +1,4 @@
+import { IconActionButton } from "~/shared/design-system/primitives";
 import { Plus } from "lucide-react";
 import { useRef } from "react";
 
@@ -15,7 +16,6 @@ import { formatRange } from "~/bounded-contexts/programs/training-programs/ui/sh
 import { EditableRoutine } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/routine-list";
 
 import { ExerciseItemList } from "./exercise-item-list";
-import { IconActionButton } from "./icon-action-button";
 import { LIBRARY_TARGET_CLASS, useIsLibraryTarget } from "./library-target";
 import { RANGE_PROBLEM, parseRange } from "./row-fields";
 import { CountField, RowTextField } from "./row-text-field";

@@ -225,7 +225,10 @@ describe("exercise detail", () => {
     const user = userEvent.setup();
     renderDetail(
       detailOf(squat, {
-        progression: "Add 2.5 kg once every set moves cleanly.",
+        progression: {
+          kind: "rule",
+          text: "Add 2.5 kg once every set moves cleanly.",
+        },
       }),
     );
 

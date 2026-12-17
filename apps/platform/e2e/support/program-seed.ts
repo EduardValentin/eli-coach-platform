@@ -181,6 +181,27 @@ export function withCardioDaysRested(content: ProgramContent): ProgramContent {
   return withFirstBlock(content, block);
 }
 
+export function withWarmUpOnEverySession(
+  content: ProgramContent,
+  library: readonly LibraryExercise[],
+): ProgramContent {
+  const [{ name }] = WARM_UP_LIBRARY;
+  const exercise = mainLiftNamed(name, library);
+  const block = firstBlockOf(content);
+
+  return withFirstBlock(content, {
+    ...block,
+    sessions: block.sessions.map((session) => ({
+      ...session,
+      warmUp: {
+        items: [
+          { id: randomUUID(), exerciseId: exercise.id, sets: 1, seconds: 30 },
+        ],
+      },
+    })),
+  });
+}
+
 function libraryExerciseOf(
   fields: ExerciseFields,
   id: string,
@@ -220,6 +241,16 @@ export class ProgramSeed {
   async filledDraftFor(clientId: string): Promise<void> {
     await this.savedDraftFrom(clientId, (content, library) =>
       withFirstBlockFilled(content, library),
+    );
+  }
+
+  // A draft with nothing left to refuse publishing, its texts as a new program has them.
+  async readyDraftFor(clientId: string): Promise<void> {
+    await this.savedDraftFrom(clientId, (content, library) =>
+      withWarmUpOnEverySession(
+        withCardioDaysRested(withFirstBlockFilled(content, library)),
+        library,
+      ),
     );
   }
 
@@ -289,6 +320,8 @@ export class ProgramSeed {
 
     return requests.saveDraftAccepted(clientId, {
       content: fill(draft.content, library),
+      guideTexts: draft.guideTexts,
+      changeNote: draft.changeNote,
       level: PREFILLED_PROGRAM_SETUP.level,
       language: PREFILLED_PROGRAM_SETUP.language,
       updatedAt: draft.updatedAt,

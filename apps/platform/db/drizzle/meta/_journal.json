@@ -498,6 +498,13 @@
       "when": 1797131442570,
       "tag": "0074_one_published_version_per_program",
       "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1797517716501,
+      "tag": "0075_program_version_guide_texts_and_change_note",
+      "breakpoints": true
     }
   ]
 }

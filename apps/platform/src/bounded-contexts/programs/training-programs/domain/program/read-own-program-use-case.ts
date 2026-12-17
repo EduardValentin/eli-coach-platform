@@ -5,6 +5,7 @@ import type { LibraryExercisesPort } from "./library-exercises-port";
 import type { OwnClientPort } from "./own-client-port";
 import type { PublishedPlan } from "./program";
 import type { ProgramContent } from "./program-content";
+import type { GuideTexts } from "./program-texts";
 import { ProgramExerciseIds } from "./program-exercise-ids";
 import type { ProgramStorePort } from "./program-store-port";
 import type { ClientLevel, ProgramLanguage, Weekday } from "./vocabulary";
@@ -17,6 +18,7 @@ export type OwnProgramReading =
       status: "published";
       plan: PublishedPlan;
       content: ProgramContent;
+      guideTexts: GuideTexts;
       level: ClientLevel;
       language: ProgramLanguage;
       libraryExercises: LibraryExercise[];
@@ -67,6 +69,7 @@ export class ReadOwnProgramUseCase {
       status: "published",
       plan: reading.plan,
       content: reading.content,
+      guideTexts: reading.guideTexts,
       level: program.level,
       language: program.language,
       libraryExercises: exercises.map((exercise) => ({

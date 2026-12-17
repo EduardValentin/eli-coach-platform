@@ -20,10 +20,13 @@ import {
 } from "~/bounded-contexts/programs/training-programs/public/paths";
 import {
   BLOCK_TYPE_LABELS,
+  blockTexts,
   isCardioTarget,
   LibraryPicks,
   PublishRefusals,
   PublishWarnings,
+  programWideTexts,
+  textsToWrite,
   type LibraryPickRefusal,
   type Block,
   type BlockType,
@@ -49,12 +52,15 @@ import {
   EditorSectionContent,
   type SessionOpening,
 } from "./editor-section-content";
+import type { EditorMode } from "./editor-mode";
+import type { EditorRailView } from "./editor-rail";
 import {
   OVERVIEW,
   sectionAnchorId,
   sectionFromHash,
   sectionHash,
   sectionTitle,
+  type EditorSection,
 } from "./editor-section";
 import { clientName, EditorTopBar, type BuilderClient } from "./editor-top-bar";
 import { LeaveWarning } from "./leave-warning";
@@ -87,8 +93,11 @@ const DEAD_END_PAGE_CLASS =
 export function builderDocumentTitle(
   placeTitle: string,
   client: BuilderClient,
+  mode: EditorMode,
 ): string {
-  return `${placeTitle} · ${clientName(client)} | Evoa`;
+  const place = mode === "texts" ? `Texts · ${placeTitle}` : placeTitle;
+
+  return `${place} · ${clientName(client)} | Evoa`;
 }
 
 export function builderPlaceTitle(view: ProgramDraftView, hash: string) {
@@ -166,6 +175,26 @@ function useDraftFindings({
   }, [blocks, draft.level, exercisesById, standings, datedPlan, now, timeZone]);
 }
 
+function railViewOf(
+  { mode, draft }: BuilderState,
+  versionNumber: number,
+): EditorRailView {
+  if (mode === "structure") return { mode };
+  const { blocks } = draft.content.plan;
+
+  return {
+    mode,
+    toWrite: (section: EditorSection) => {
+      if (section.kind === "plan") {
+        return textsToWrite(draft, programWideTexts(draft, versionNumber));
+      }
+      const block = blocks.find((other) => other.id === section.blockId);
+
+      return block ? textsToWrite(draft, blockTexts(block)) : 0;
+    },
+  };
+}
+
 function ProgramBuilder({ view }: { view: DraftView }) {
   const builder = useBuilderState(view);
   const { draft, saving, selected } = builder;
@@ -227,7 +256,9 @@ function ProgramBuilder({ view }: { view: DraftView }) {
       : undefined;
   const openSessionId = block && openSessionIdOf(block, openSessions[block.id]);
   const editsBlock =
-    block !== undefined && !hasEnded(builder.standings, blocks.indexOf(block));
+    builder.mode === "structure" &&
+    block !== undefined &&
+    !hasEnded(builder.standings, blocks.indexOf(block));
   const sessionOpening: SessionOpening = {
     openSessionId,
     onOpenSession: (sessionId) =>
@@ -242,8 +273,12 @@ function ProgramBuilder({ view }: { view: DraftView }) {
   }, [placeKey]);
 
   useEffect(() => {
-    document.title = builderDocumentTitle(placeTitle, view.client);
-  }, [placeTitle, view.client]);
+    document.title = builderDocumentTitle(
+      placeTitle,
+      view.client,
+      builder.mode,
+    );
+  }, [placeTitle, view.client, builder.mode]);
 
   function addFromLibrary(
     exercise: LibraryExercise,
@@ -289,7 +324,7 @@ function ProgramBuilder({ view }: { view: DraftView }) {
     if (sessionId !== undefined) {
       setOpenSessions((current) => ({ ...current, [blockId]: sessionId }));
     }
-    builder.select({ kind: "block", blockId });
+    builder.openInStructure({ kind: "block", blockId });
   }
 
   function startAddingBlock() {
@@ -366,6 +401,7 @@ function ProgramBuilder({ view }: { view: DraftView }) {
           <div className="flex min-h-0 flex-1 flex-row gap-0">
             <ProgramOutline
               blocks={blocks}
+              clientId={view.client.clientId}
               onAddBlock={startAddingBlock}
               onSelect={(section) => {
                 builder.select(section);
@@ -373,6 +409,7 @@ function ProgramBuilder({ view }: { view: DraftView }) {
               }}
               selected={selected}
               standings={builder.standings}
+              view={railViewOf(builder, view.versionNumber)}
             />
             <main
               aria-label="Program editor"
@@ -387,6 +424,7 @@ function ProgramBuilder({ view }: { view: DraftView }) {
                   libraryPicks={libraryPicks}
                   onAddBlock={startAddingBlock}
                   sessionOpening={sessionOpening}
+                  view={view}
                 />
               </div>
             </main>

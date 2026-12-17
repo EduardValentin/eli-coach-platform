@@ -122,6 +122,8 @@ function draftView(
     language: "en",
     versionNumber: 1,
     content: beginnerPlan(),
+    guideTexts: {},
+    changeNote: "",
     updatedAt: OPENED_AT,
     startingBlockSetup: BLOCK_SETUP,
     libraryExercises: [],
@@ -130,6 +132,7 @@ function draftView(
     now: OPENED_AT,
     publishOpensAt: null,
     dayOne: null,
+    checkInWeekday: null,
     publishedPlan: null,
     ...overrides,
   };
@@ -201,6 +204,8 @@ type SaveRequestBody = {
   language: string;
   updatedAt: string;
   content: { plan: { blocks: Block[] } };
+  guideTexts: unknown;
+  changeNote: string;
 };
 
 // The beginner plan with every session holding an exercise and every cardio
@@ -576,6 +581,27 @@ describe("saving the draft as she works", () => {
     ]);
   });
 
+  it("sends the draft's guide texts and change note as they were with a Structure edit", async () => {
+    // arrange
+    storedView = draftView({
+      guideTexts: { warmUp: "Mine", noWeight: "" },
+      changeNote: "Why",
+    });
+    answerSaves(savedAt(FIRST_SAVE_AT));
+    const user = await renderBuilder();
+
+    // act
+    await chooseLevel(user, "Intermediate");
+    await advance(SAVE_DELAY_MS);
+
+    // assert
+    await waitFor(() => expect(saveRequests).toHaveLength(1));
+    expect(saveRequests[0]).toMatchObject({
+      guideTexts: { warmUp: "Mine", noWeight: "" },
+      changeNote: "Why",
+    });
+  });
+
   it("says saved once the change is sent when strict mode replays the builder's effects, as in development", async () => {
     // arrange
     answerSaves(savedAt(FIRST_SAVE_AT));
@@ -634,7 +660,11 @@ describe("saving the draft as she works", () => {
       expect(screen.queryByRole("alert")).not.toBeInTheDocument(),
     );
     expect(draftLine()).toHaveTextContent("· Saved");
-    expect(screen.getByRole("status")).toHaveTextContent("All changes saved.");
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent(
+        "All changes saved.",
+      ),
+    );
   });
 
   it("tries again at once on Try again now, and says when it is still not saved", async () => {
@@ -676,7 +706,11 @@ describe("saving the draft as she works", () => {
       expect(screen.queryByRole("alert")).not.toBeInTheDocument(),
     );
     expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
-    expect(screen.getByRole("status")).toHaveTextContent("All changes saved.");
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent(
+        "All changes saved.",
+      ),
+    );
   });
 
   it("treats a save sent back to sign in as not saved", async () => {

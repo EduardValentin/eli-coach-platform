@@ -215,6 +215,8 @@ function draftView(content: ProgramContent): ProgramDraftView {
     language: "en",
     versionNumber: 1,
     content,
+    guideTexts: {},
+    changeNote: "",
     updatedAt: OPENED_AT,
     startingBlockSetup: BLOCK_SETUP,
     libraryExercises: LIBRARY,
@@ -223,6 +225,7 @@ function draftView(content: ProgramContent): ProgramDraftView {
     now: OPENED_AT,
     publishOpensAt: null,
     dayOne: null,
+    checkInWeekday: null,
     publishedPlan: null,
   };
 }

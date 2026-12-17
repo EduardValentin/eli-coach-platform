@@ -12,6 +12,7 @@ import {
 import {
   exerciseDetailOf,
   type ExerciseDetailContent,
+  type ProgressionReading,
 } from "./exercise-detail-content";
 import {
   counted,
@@ -30,7 +31,7 @@ type FindExercise = (exerciseId: string) => LibraryExercise | undefined;
 type RowExerciseDetailInput = {
   session: { rows: readonly Pick<WeekRow, "id" | "slot" | "supersetGroup">[] };
   row: WeekRow;
-  progression: string;
+  progression: ProgressionReading | null;
   findExercise: FindExercise;
 };
 

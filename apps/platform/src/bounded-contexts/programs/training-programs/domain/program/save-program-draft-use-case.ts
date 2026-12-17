@@ -3,6 +3,7 @@ import type { ClientIdentityPort } from "./client-identity-port";
 import type { ExerciseUsagePort } from "./exercise-usage-port";
 import type { LibraryExercisesPort } from "./library-exercises-port";
 import type { ProgramContent } from "./program-content";
+import type { GuideTexts } from "./program-texts";
 import { ProgramExerciseIds } from "./program-exercise-ids";
 import type { ProgramStorePort } from "./program-store-port";
 import type { ClientLevel, ProgramLanguage } from "./vocabulary";
@@ -11,6 +12,8 @@ type SaveProgramDraftCommand = {
   coachAccountId: string;
   clientId: string;
   content: ProgramContent;
+  guideTexts: GuideTexts;
+  changeNote: string;
   level: ClientLevel;
   language: ProgramLanguage;
   expectedUpdatedAt: Date;

@@ -22,9 +22,9 @@ function readingWith(example?: ExampleChanges): DocumentReading {
   return documentReadingOf({
     plan,
     reading,
+    changeNote: "",
     clientName: "Ana Pop",
     clientFirstName: "Ana",
-    appAddress: "https://evoa.example/eli-coach-platform",
   });
 }
 

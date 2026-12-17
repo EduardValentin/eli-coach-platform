@@ -219,6 +219,7 @@ export function examplePublishedPage(
         nutritionNotes: "",
         lifestyleNotes: "",
       },
+      guideTexts: {},
       level: "beginner",
       language: "en",
       libraryExercises: [SQUAT, WALK],

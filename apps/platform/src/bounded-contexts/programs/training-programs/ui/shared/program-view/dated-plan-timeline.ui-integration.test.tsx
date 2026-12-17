@@ -23,6 +23,7 @@ import type { ProgramPlanView } from "~/bounded-contexts/programs/training-progr
 import {
   DatedPlanTimeline,
   type InteractiveWeekAction,
+  type StaticWeekAction,
   type TimelineWeekAction,
 } from "./dated-plan-timeline";
 import {
@@ -321,7 +322,7 @@ describe("the dated plan timeline that anchors to the weeks that have pages", ()
 
   it("links only the weeks that have pages", () => {
     // arrange, act
-    renderAnchorTimeline(anchorWeeks);
+    renderStaticTimeline(anchorWeeks);
 
     // assert
     const links = screen.getAllByRole("link");
@@ -331,7 +332,7 @@ describe("the dated plan timeline that anchors to the weeks that have pages", ()
 
   it("marks no current week and offers no week control", () => {
     // arrange, act
-    renderAnchorTimeline(anchorWeeks);
+    renderStaticTimeline(anchorWeeks);
 
     // assert
     expect(document.querySelector("[aria-current]")).toBeNull();
@@ -344,7 +345,7 @@ describe("the dated plan timeline that anchors to the weeks that have pages", ()
     timelineIsWide();
 
     // act
-    renderAnchorTimeline(anchorWeeks);
+    renderStaticTimeline(anchorWeeks);
 
     // assert
     const weeks = foundationWeeks();
@@ -359,9 +360,24 @@ describe("the dated plan timeline that anchors to the weeks that have pages", ()
 
   it("names the check-in weekday in the key when the action gives it", () => {
     // arrange, act
-    renderAnchorTimeline({ ...anchorWeeks, checkInWeekday: "mon" });
+    renderStaticTimeline({ ...anchorWeeks, checkInWeekday: "mon" });
 
     // assert
+    expect(
+      screen.getByText("Check-in form day, every two weeks, on Mondays"),
+    ).toBeInTheDocument();
+  });
+});
+
+describe("the dated plan timeline whose weeks lead nowhere", () => {
+  it("links no week and shows every week as an ordinary week", () => {
+    // arrange, act
+    renderStaticTimeline({ kind: "none", checkInWeekday: "mon" });
+
+    // assert
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    expect(foundationWeeks()[0].querySelector(".bg-surface-subtle")).toBeNull();
     expect(
       screen.getByText("Check-in form day, every two weeks, on Mondays"),
     ).toBeInTheDocument();
@@ -404,7 +420,7 @@ function renderTimeline({
   );
 }
 
-function renderAnchorTimeline(weekAction: AnchorWeeks) {
+function renderStaticTimeline(weekAction: StaticWeekAction) {
   render(
     <DatedPlanTimeline
       blocks={BLOCKS}

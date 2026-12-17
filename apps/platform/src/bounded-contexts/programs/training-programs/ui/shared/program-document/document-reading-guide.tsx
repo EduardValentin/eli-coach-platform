@@ -2,15 +2,18 @@ import { Fragment } from "react";
 
 import {
   cn,
+  DOCUMENT_CARD_TITLE_CLASS,
   DOCUMENT_EYEBROW_CLASS,
   DOCUMENT_SECTION_TITLE_CLASS,
+  DOCUMENT_TERM_CLASS,
 } from "~/shared/design-system/lib";
 import { cardVariants } from "~/shared/design-system/primitives";
 
 import {
   CardioEffort,
-  templateText,
-  type Block,
+  guideText,
+  hasCoolDown,
+  type ProgramTextTarget,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import { EffortKey } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/effort-key";
 import { leadTerm } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/lead-ins";
@@ -27,16 +30,37 @@ import { RirValue } from "~/bounded-contexts/programs/training-programs/ui/share
 import { SetMark } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/set-mark";
 import { Emphasised } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/text-parts";
 
+import {
+  DocumentHeading,
+  useDocumentEditing,
+  type DocumentEditing,
+} from "./document-editing";
 import { LedProse } from "./document-prose";
 import type { DocumentReading } from "./document-reading";
-import { Term, TermList } from "./document-terms";
+import { EDITED_TERM_ROWS_CLASS, Term, TermList } from "./document-terms";
+import { DocumentTextSlot, useShowsAnyText } from "./document-text-slot";
 
+const TERM_SEPARATOR_MARK = "—";
 const LIST_DASH = /^—\s*/;
 const TERM_SEPARATOR = /\s*[,/]\s*/;
 const MARK_TERM = /^[A-D]\d?$/;
 const WARM_UP_SET_LOG_TEXT = "Log it like the others.";
 const HEADING_ID = "reading-guide-heading";
 const TERM_MARK_CLASS = "ml-[0.45em] inline-flex align-middle";
+const EDITED_LEGEND_TYPOGRAPHY = {
+  body: cn(EDITED_TERM_ROWS_CLASS, "[&>h3]:mb-document-tight"),
+  heading: DOCUMENT_CARD_TITLE_CLASS,
+};
+const EDITED_TERM_ROW_TYPOGRAPHY = {
+  body: cn(
+    EDITED_TERM_ROWS_CLASS,
+    "sheet:[&:has(>h3)]:grid sheet:[&:has(>h3)]:grid-cols-[var(--document-term-column)_minmax(0,1fr)] sheet:[&:has(>h3)]:gap-x-(--document-term-gap) sheet:[&>h3]:row-start-1 sheet:[&:has(>h3)>:not(h3)]:col-start-2",
+  ),
+  heading: DOCUMENT_TERM_CLASS,
+};
+
+const LEGEND: ProgramTextTarget = { kind: "guide", key: "legend" };
+const NO_WEIGHT: ProgramTextTarget = { kind: "guide", key: "noWeight" };
 
 function LegendTerm({ term }: { term: string }) {
   const rir = rirTermRange(term);
@@ -83,12 +107,13 @@ function LegendTerms({ rows }: { rows: readonly TemplateParagraph[] }) {
 }
 
 function MarkTerms({
-  blocks,
+  reading,
   guide,
 }: {
-  blocks: readonly Block[];
+  reading: DocumentReading;
   guide: ReadingGuide;
 }) {
+  const { blocks } = reading.content.plan;
   const intensities = CardioEffort.intensitiesOf(
     blocks.flatMap((block) => block.cardioSessions),
   );
@@ -97,7 +122,9 @@ function MarkTerms({
     <TermList>
       {guide.noWeight.row === "own-row" && (
         <Term term={NO_WEIGHT_TERM}>
-          <p>{guide.noWeight.text}</p>
+          <DocumentTextSlot reading={reading} target={NO_WEIGHT}>
+            {(text) => <p>{text.trim()}</p>}
+          </DocumentTextSlot>
         </Term>
       )}
       <Term
@@ -121,12 +148,39 @@ function MarkTerms({
   );
 }
 
-function hasCoolDown(blocks: readonly Block[]): boolean {
-  return blocks.some((block) =>
-    block.sessions.some(
-      ({ coolDown }) => coolDown.enabled && coolDown.items.length > 0,
-    ),
+function EverySessionRow({
+  reading,
+  target,
+}: {
+  reading: DocumentReading;
+  target: ProgramTextTarget;
+}) {
+  return (
+    <DocumentTextSlot
+      leadSeparator={TERM_SEPARATOR_MARK}
+      reading={reading}
+      target={target}
+      typography={EDITED_TERM_ROW_TYPOGRAPHY}
+    >
+      {(text) => <LedProse text={text} />}
+    </DocumentTextSlot>
   );
+}
+
+/** While she edits, the no-weight text keeps a row of its own, so it can be edited where it stands. */
+function guideOf(
+  reading: DocumentReading,
+  editing: DocumentEditing | null,
+): ReadingGuide {
+  const legend = guideText(reading, "legend");
+  if (!editing) {
+    return readingGuide({ legend, noWeight: guideText(reading, "noWeight") });
+  }
+
+  return {
+    ...readingGuide({ legend, noWeight: "" }),
+    noWeight: { row: "own-row", text: guideText(reading, "noWeight").trim() },
+  };
 }
 
 export function DocumentReadingGuide({
@@ -134,18 +188,17 @@ export function DocumentReadingGuide({
 }: {
   reading: DocumentReading;
 }) {
-  const { language } = reading;
-  const { blocks } = reading.content.plan;
-  const guide = readingGuide({
-    legend: templateText("legend", language),
-    noWeight: templateText("noWeight", language),
-  });
-  const everySession = [
-    templateText("warmUp", language),
-    templateText("progression", language),
-    ...(hasCoolDown(blocks) ? [templateText("coolDown", language)] : []),
-    templateText("lowEnergy", language),
+  const guide = guideOf(reading, useDocumentEditing());
+  const everySession: ProgramTextTarget[] = [
+    { kind: "guide", key: "warmUp" },
+    { kind: "guide", key: "progression" },
+    ...(hasCoolDown(reading.content)
+      ? [{ kind: "guide", key: "coolDown" } as const]
+      : []),
+    { kind: "guide", key: "lowEnergy" },
   ];
+
+  const showsEverySession = useShowsAnyText(reading, everySession);
 
   return (
     <section
@@ -155,19 +208,36 @@ export function DocumentReadingGuide({
         "space-y-document-gap p-5 sheet:px-[6mm] sheet:py-[5mm] print:break-before-page print:break-inside-avoid",
       )}
     >
-      <h2 className={DOCUMENT_SECTION_TITLE_CLASS} id={HEADING_ID}>
+      <DocumentHeading
+        className={DOCUMENT_SECTION_TITLE_CLASS}
+        id={HEADING_ID}
+        level={2}
+      >
         How to read your sessions
-      </h2>
+      </DocumentHeading>
       <div className="space-y-document-gap">
-        <LegendTerms rows={guide.legend} />
-        <MarkTerms blocks={blocks} guide={guide} />
+        <DocumentTextSlot
+          leadSeparator={TERM_SEPARATOR_MARK}
+          reading={reading}
+          target={LEGEND}
+          typography={EDITED_LEGEND_TYPOGRAPHY}
+        >
+          {() => <LegendTerms rows={guide.legend} />}
+        </DocumentTextSlot>
+        <MarkTerms guide={guide} reading={reading} />
       </div>
-      <div className="space-y-document-gap border-t border-border-subtle pt-document-gap">
-        <p className={DOCUMENT_EYEBROW_CLASS}>Every session</p>
-        {everySession.map((text) => (
-          <LedProse key={text} text={text} />
-        ))}
-      </div>
+      {showsEverySession && (
+        <div className="space-y-document-gap border-t border-border-subtle pt-document-gap">
+          <p className={DOCUMENT_EYEBROW_CLASS}>Every session</p>
+          {everySession.map((target) => (
+            <EverySessionRow
+              key={target.key}
+              reading={reading}
+              target={target}
+            />
+          ))}
+        </div>
+      )}
     </section>
   );
 }

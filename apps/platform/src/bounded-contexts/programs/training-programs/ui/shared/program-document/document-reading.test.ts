@@ -12,6 +12,7 @@ function contentPublishedAt(instant: string): ProgramDocumentContent {
   return {
     plan: { ...plan, dayOne: instant, publishedAt: instant },
     reading,
+    changeNote: "",
     clientName: "Ana Pop",
     clientFirstName: "Ana",
     appAddress: "https://evoa.example/eli-coach-platform",

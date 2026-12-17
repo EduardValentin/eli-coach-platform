@@ -7,20 +7,20 @@ import {
 import { Reading } from "~/shared/design-system/portal";
 import { linkVariants } from "~/shared/design-system/primitives";
 
-import { templateText } from "~/bounded-contexts/programs/training-programs/public/program-editing";
+import type { ProgramTextTarget } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import {
   BLOCK_RULE,
   BlockNumber,
 } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/block-number";
 import { longRangeText } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/calendar-days";
 import { CheckInDayNote } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/check-in-day-note";
-import { isWritten } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/program-text-placement";
 import type {
   WeekDay,
   WeekView,
 } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/week-view";
 import { weekOfBlockText } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/week-wording";
 
+import { DocumentHeading } from "./document-editing";
 import { LedProse } from "./document-prose";
 import type { DocumentReading } from "./document-reading";
 import {
@@ -29,7 +29,10 @@ import {
   trainingDays,
   weekAnchor,
 } from "./document-weeks";
+import { DocumentTextSlot } from "./document-text-slot";
 import { WeekAgenda } from "./week-agenda";
+
+const CALIBRATION: ProgramTextTarget = { kind: "guide", key: "calibration" };
 
 function WeekHead({ week, headingId }: { week: WeekView; headingId: string }) {
   const first = week.days[0].date;
@@ -44,12 +47,13 @@ function WeekHead({ week, headingId }: { week: WeekView; headingId: string }) {
         "print:break-after-avoid",
       )}
     >
-      <h3
+      <DocumentHeading
         className={cn(DOCUMENT_SECTION_TITLE_CLASS, "sheet:whitespace-nowrap")}
         id={headingId}
+        level={3}
       >
         {longRangeText(first, last)}
-      </h3>
+      </DocumentHeading>
       <p
         className={cn(
           DOCUMENT_META_CLASS,
@@ -76,7 +80,6 @@ export function WeekOverviewPage({
   const checkInWithoutPage = week.days.some(
     (day) => day.checkIn && !withPages.has(day.weekday),
   );
-  const calibration = templateText("calibration", reading.language);
 
   return (
     <article
@@ -112,8 +115,10 @@ export function WeekOverviewPage({
       {checkInWithoutPage && (
         <CheckInDayNote size="document" weekOfPlan={week.weekOfPlan} />
       )}
-      {week.calibration && isWritten(calibration) && (
-        <LedProse text={calibration} />
+      {week.calibration && (
+        <DocumentTextSlot reading={reading} target={CALIBRATION}>
+          {(text) => <LedProse text={text} />}
+        </DocumentTextSlot>
       )}
     </article>
   );

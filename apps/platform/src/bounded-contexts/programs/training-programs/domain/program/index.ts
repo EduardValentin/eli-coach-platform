@@ -87,6 +87,7 @@ export {
 } from "./plan-under-way";
 export { PlanSequence, type SequenceProblem } from "./plan-sequence";
 export {
+  planPublishedAt,
   Program,
   type NoProgramStanding,
   type PublishedPlan,
@@ -144,7 +145,6 @@ export {
   type BlockSetup,
   type ProposedBlock,
 } from "./program-suggestions";
-export { templateText } from "./program-templates";
 export {
   PublishRefusals,
   type PublishRefusal,
@@ -156,6 +156,24 @@ export {
   type ProgramPublishRefusal,
   type PublishProgramResult,
 } from "./publish-program-use-case";
+export {
+  blockTexts,
+  GUIDE_TEXT_KEYS,
+  guideText,
+  hasChangeNote,
+  hasCoolDown,
+  isOptionalText,
+  isWritten,
+  programWideTexts,
+  textKindOf,
+  textOf,
+  textsToWrite,
+  withText,
+  type GuideTexts,
+  type ProgramTexts,
+  type ProgramTextTarget,
+  type TextKind,
+} from "./program-texts";
 export {
   type DraftSummary,
   type ProgramVersionSnapshot,

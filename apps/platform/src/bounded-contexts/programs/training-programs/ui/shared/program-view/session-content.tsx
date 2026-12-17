@@ -2,7 +2,8 @@ import { Info } from "lucide-react";
 
 import {
   SessionEditing,
-  templateText,
+  guideText,
+  isWritten,
   type SlotUnit,
   type WeekRow,
   type WeekSession,
@@ -10,11 +11,14 @@ import {
 import { cn } from "~/shared/design-system/lib";
 
 import { DAY_GUTTER_CLASS, TABLE_BESIDE_CLASS, UnitList } from "./day-layout";
-import { useOpenExerciseDetail } from "./exercise-detail-content";
+import {
+  useOpenExerciseDetail,
+  type ProgressionReading,
+} from "./exercise-detail-content";
 import { ExerciseNameButton } from "./exercise-name-button";
 import { PositionBadge } from "./position-badge";
 import { repsSuffix } from "./program-view";
-import { CUSTOM_PROGRESSION_LEAD } from "./lead-ins";
+import { CUSTOM_PROGRESSION_LEAD, ledBy, PROGRESSION_TITLE } from "./lead-ins";
 import { RoutineList, routineItems, type RoutineItem } from "./routine-list";
 import {
   coolDownAmount,
@@ -33,19 +37,51 @@ import {
   TextDisclosurePanel,
   TextDisclosureTrigger,
 } from "./text-disclosure";
-import { parseTemplate, plainText } from "./program-text";
-import { Emphasised, TemplateBody } from "./text-parts";
+import { parseTemplate, type TemplateParagraph } from "./program-text";
+import { TemplateBody } from "./text-parts";
 import type { DayContext } from "./day-context";
 
 const WARM_UP_TEXT = "warm-up";
 
 type SessionPart = { session: WeekSession; context: DayContext };
 
-/** The standard progression guide as one plain paragraph, for the detail of a row on the standard rule. */
-function progressionGuide({ reading }: DayContext): string {
-  return parseTemplate(templateText("progression", reading.language))
-    .paragraphs.map((paragraph) => plainText(paragraph.body))
-    .join(" ");
+const TRAILING_MARKS = /[\s:.,]+$/;
+
+/** A guide text's paragraphs, its title kept as the opening lead-in, as the document prints it. */
+function guideParagraphs(text: string): TemplateParagraph[] {
+  if (!isWritten(text)) return [];
+  const { title, paragraphs } = parseTemplate(text);
+
+  return title ? ledBy(title, paragraphs) : paragraphs;
+}
+
+function repeatsProgressionTitle({ lead }: TemplateParagraph): boolean {
+  return (
+    lead?.replace(TRAILING_MARKS, "").toLowerCase() ===
+    PROGRESSION_TITLE.toLowerCase()
+  );
+}
+
+/** The progression guide for the detail of a row on the standard rule, without a lead-in that repeats the detail's own heading. */
+function progressionGuide({ reading }: DayContext): ProgressionReading | null {
+  const paragraphs = guideParagraphs(guideText(reading, "progression"))
+    .map((paragraph) =>
+      repeatsProgressionTitle(paragraph) ? { body: paragraph.body } : paragraph,
+    )
+    .filter((paragraph) => paragraph.lead || paragraph.body);
+
+  return paragraphs.length > 0 ? { kind: "guide", paragraphs } : null;
+}
+
+function progressionOf(
+  row: WeekRow,
+  context: DayContext,
+): ProgressionReading | null {
+  if (row.progression.kind !== "custom") return progressionGuide(context);
+
+  return row.progression.text
+    ? { kind: "rule", text: row.progression.text }
+    : null;
 }
 
 function WarmUp({ session, context }: SessionPart) {
@@ -115,10 +151,7 @@ function ExerciseBlock({ session, row, context, place }: ExerciseBlockProps) {
   const detail = rowExerciseDetail({
     session,
     row,
-    progression:
-      row.progression.kind === "custom"
-        ? row.progression.text
-        : progressionGuide(context),
+    progression: progressionOf(row, context),
     findExercise: (id) => exercisesById.get(id),
   });
   const name = exercise?.name ?? "Exercise removed";
@@ -221,17 +254,17 @@ function SessionUnit({
 /** A session at the week being read: the calibration note, the warm-up, its exercises in units and the cool-down. */
 export function SessionContent({ session, context }: SessionPart) {
   const units = SessionEditing.sessionUnits(session);
-  const calibrationText = context.week.calibration
-    ? templateText("calibration", context.reading.language)
-    : "";
+  const calibration = context.week.calibration
+    ? guideParagraphs(guideText(context.reading, "calibration"))
+    : [];
   const coolDownNote = context.texts.coolDown;
 
   return (
     <>
-      {calibrationText && (
-        <p
+      {calibration.length > 0 && (
+        <div
           className={cn(
-            "flex items-start gap-3 border-b border-border-subtle bg-surface-subtle py-3 text-sm leading-relaxed text-text-primary",
+            "flex items-start gap-3 border-b border-border-subtle bg-surface-subtle py-3",
             DAY_GUTTER_CLASS,
           )}
         >
@@ -239,10 +272,8 @@ export function SessionContent({ session, context }: SessionPart) {
             aria-hidden="true"
             className="mt-0.5 size-4 shrink-0 text-text-secondary"
           />
-          <span>
-            <Emphasised text={calibrationText} />
-          </span>
-        </p>
+          <TemplateBody className="max-w-none" paragraphs={calibration} />
+        </div>
       )}
       <WarmUp context={context} session={session} />
       {units.length > 0 && (

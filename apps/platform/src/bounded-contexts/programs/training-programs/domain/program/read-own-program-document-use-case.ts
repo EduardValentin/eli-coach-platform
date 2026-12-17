@@ -73,7 +73,7 @@ export class ReadOwnProgramDocumentUseCase {
       return { status: requestedReading.status };
     }
 
-    const { plan, content } = requestedReading.reading;
+    const { plan, content, guideTexts, changeNote } = requestedReading.reading;
     const exercises = await libraryExercisesPort.listUsedByProgram(
       ProgramExerciseIds.usedBy(content),
     );
@@ -84,6 +84,8 @@ export class ReadOwnProgramDocumentUseCase {
       document: {
         plan,
         content,
+        guideTexts,
+        changeNote,
         level: program.level,
         language: program.language,
         libraryExercises: exercises.map((exercise) => ({

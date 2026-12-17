@@ -1,0 +1,2 @@
+ALTER TABLE "app"."program_versions" ADD COLUMN "guide_texts" jsonb DEFAULT '{}'::jsonb NOT NULL;--> statement-breakpoint
+ALTER TABLE "app"."program_versions" ADD COLUMN "change_note" text DEFAULT '' NOT NULL;

@@ -9,6 +9,8 @@ import type { VersionExerciseUsage } from "./exercise-usage-port";
 import { PlanUnderWay } from "./plan-under-way";
 import type { Block, ExerciseRow, ProgramContent } from "./program-content";
 import { ProgramExerciseIds } from "./program-exercise-ids";
+import { hasChangeNote, standardGuideTexts } from "./program-texts";
+import type { GuideTexts } from "./program-texts";
 import type { ProgramSetup } from "./program-setup";
 import {
   ProgramVersion,
@@ -67,6 +69,8 @@ export type NoProgramStanding = "waiting" | "ready-to-build" | "coaching-ended";
 
 type DraftChanges = {
   content: ProgramContent;
+  guideTexts: GuideTexts;
+  changeNote: string;
   level: ClientLevel;
   language: ProgramLanguage;
   at: Date;
@@ -83,7 +87,12 @@ type ProgramPublishing =
   | { status: "refused"; refusals: PublishRefusal[] }
   | { status: "not-a-draft" };
 
-export type VersionReading = { plan: PublishedPlan; content: ProgramContent };
+export type VersionReading = {
+  plan: PublishedPlan;
+  content: ProgramContent;
+  guideTexts: GuideTexts;
+  changeNote: string;
+};
 
 export type PublishedPlan = {
   versionNumber: number;
@@ -97,6 +106,29 @@ export type PublishedPlan = {
     filled: boolean;
   }[];
 };
+
+/** A version's plan as if it were published at `at`: a program without day 1 starts on that day. */
+export function planPublishedAt(
+  version: {
+    versionNumber: number;
+    content: ProgramContent;
+    dayOne: Date | null;
+  },
+  at: Date,
+): PublishedPlan {
+  return {
+    versionNumber: version.versionNumber,
+    publishedAt: at,
+    dayOne: version.dayOne ?? at,
+    blocks: version.content.plan.blocks.map((block) => ({
+      id: block.id,
+      type: block.type,
+      weeks: block.weeks,
+      written: BlockFilling.isWritten(block),
+      filled: BlockFilling.isFilled(block),
+    })),
+  };
+}
 
 export type VersionListing = {
   number: number;
@@ -142,7 +174,13 @@ export class Program {
         updatedAt: at,
         dayOne: null,
       },
-      [ProgramVersion.firstDraft({ content, at })],
+      [
+        ProgramVersion.firstDraft({
+          content,
+          guideTexts: standardGuideTexts(language),
+          at,
+        }),
+      ],
     );
   }
 
@@ -278,19 +316,13 @@ export class Program {
     }
 
     return {
-      plan: {
-        versionNumber: snapshot.number,
-        publishedAt: snapshot.publishedAt,
-        dayOne,
-        blocks: snapshot.content.plan.blocks.map((block) => ({
-          id: block.id,
-          type: block.type,
-          weeks: block.weeks,
-          written: BlockFilling.isWritten(block),
-          filled: BlockFilling.isFilled(block),
-        })),
-      },
+      plan: planPublishedAt(
+        { versionNumber: snapshot.number, content: snapshot.content, dayOne },
+        snapshot.publishedAt,
+      ),
       content: snapshot.content,
+      guideTexts: snapshot.guideTexts,
+      changeNote: snapshot.changeNote,
     };
   }
 
@@ -320,7 +352,14 @@ export class Program {
     );
   }
 
-  saveDraft({ content, level, language, at }: DraftChanges): DraftSaving {
+  saveDraft({
+    content,
+    guideTexts,
+    changeNote,
+    level,
+    language,
+    at,
+  }: DraftChanges): DraftSaving {
     const draft = this.draftVersion();
     const levelOrLanguageChanged =
       level !== this.fields.level || language !== this.fields.language;
@@ -340,7 +379,16 @@ export class Program {
       program: new Program(
         { ...this.fields, level, language, updatedAt: at },
         this.versions.map((version) =>
-          version === draft ? draft.withContent(content, at) : version,
+          version === draft
+            ? draft.withChanges(
+                {
+                  content,
+                  guideTexts,
+                  changeNote: hasChangeNote(draft.number) ? changeNote : "",
+                },
+                at,
+              )
+            : version,
         ),
       ),
     };
@@ -360,6 +408,7 @@ export class Program {
     const draft = ProgramVersion.nextDraft({
       number: Math.max(...this.versions.map((version) => version.number)) + 1,
       content: structuredClone(published.content),
+      guideTexts: structuredClone(published.guideTexts),
       at,
     });
 
