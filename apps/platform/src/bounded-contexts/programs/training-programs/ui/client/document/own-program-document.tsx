@@ -1,7 +1,5 @@
 import { ClipboardList, FileX } from "lucide-react";
 
-import { useCalendarDayTimeZone } from "~/shared/design-system/lib";
-
 import {
   CLIENT_PROGRAM_PATH,
   ownExercisePath,
@@ -32,15 +30,13 @@ export function OwnProgramDocument({
   view: OwnProgramDocumentView;
   awaitedText: string;
 }) {
-  const timeZone = useCalendarDayTimeZone();
-
   switch (view.state) {
     case "document":
       return (
         <ProgramDocumentPage
           {...BACK}
           exerciseHrefOf={ownExerciseHrefOf(view.document.appAddress)}
-          reading={documentReadingOf(view.document, timeZone)}
+          reading={documentReadingOf(view.document)}
         />
       );
     case "awaiting":

@@ -17,12 +17,12 @@ const FOCUS_CLASS =
   "max-w-measure font-heading text-document-card italic lining-nums text-text-primary";
 
 function metaPartsOf(reading: DocumentReading): string[] {
-  const { year } = reading.today.parts();
+  const { year } = reading.publishedOn.parts();
 
   return [
     `From Coach ${COACH_DISPLAY_NAME}`,
     `Version ${reading.plan.versionNumber}`,
-    `published ${longDayMonthText(reading.today)} ${year}`,
+    `published ${longDayMonthText(reading.publishedOn)} ${year}`,
   ];
 }
 

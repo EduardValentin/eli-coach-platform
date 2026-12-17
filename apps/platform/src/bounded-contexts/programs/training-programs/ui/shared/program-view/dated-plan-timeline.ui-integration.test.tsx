@@ -22,6 +22,7 @@ import type { ProgramPlanView } from "~/bounded-contexts/programs/training-progr
 
 import {
   DatedPlanTimeline,
+  type InteractiveWeekAction,
   type TimelineWeekAction,
 } from "./dated-plan-timeline";
 import {
@@ -313,14 +314,14 @@ describe("the dated plan timeline that links each week", () => {
 });
 
 describe("the dated plan timeline that anchors to the weeks that have pages", () => {
-  const anchorWeeks: Extract<TimelineWeekAction, { kind: "anchor" }> = {
+  const anchorWeeks: AnchorWeeks = {
     kind: "anchor",
     hrefOf: (week) => (week >= 5 ? `#week-${week}` : null),
   };
 
   it("links only the weeks that have pages", () => {
     // arrange, act
-    renderTimeline({ today: IN_WEEK_2, weekAction: anchorWeeks });
+    renderAnchorTimeline(anchorWeeks);
 
     // assert
     const links = screen.getAllByRole("link");
@@ -330,7 +331,7 @@ describe("the dated plan timeline that anchors to the weeks that have pages", ()
 
   it("marks no current week and offers no week control", () => {
     // arrange, act
-    renderTimeline({ today: IN_WEEK_2, weekAction: anchorWeeks });
+    renderAnchorTimeline(anchorWeeks);
 
     // assert
     expect(document.querySelector("[aria-current]")).toBeNull();
@@ -343,7 +344,7 @@ describe("the dated plan timeline that anchors to the weeks that have pages", ()
     timelineIsWide();
 
     // act
-    renderTimeline({ today: IN_WEEK_2, weekAction: anchorWeeks });
+    renderAnchorTimeline(anchorWeeks);
 
     // assert
     const weeks = foundationWeeks();
@@ -358,10 +359,7 @@ describe("the dated plan timeline that anchors to the weeks that have pages", ()
 
   it("names the check-in weekday in the key when the action gives it", () => {
     // arrange, act
-    renderTimeline({
-      today: IN_WEEK_2,
-      weekAction: { ...anchorWeeks, checkInWeekday: "mon" },
-    });
+    renderAnchorTimeline({ ...anchorWeeks, checkInWeekday: "mon" });
 
     // assert
     expect(
@@ -374,8 +372,18 @@ type TimelineSetup = {
   today: CalendarDay;
   shownWeek?: number;
   onSelect?: (weekOfPlan: number) => void;
-  weekAction?: TimelineWeekAction;
+  weekAction?: InteractiveWeekAction;
 };
+
+type AnchorWeeks = Extract<TimelineWeekAction, { kind: "anchor" }>;
+
+function planCalendar(): PlanCalendar {
+  return PlanCalendar.of(
+    DAY_ONE,
+    BLOCKS.map((block) => block.weeks),
+    null,
+  );
+}
 
 function renderTimeline({
   today,
@@ -383,22 +391,26 @@ function renderTimeline({
   onSelect = () => {},
   weekAction = { kind: "select", label: "Show in the week card", onSelect },
 }: TimelineSetup) {
-  const calendar = PlanCalendar.of(
-    DAY_ONE,
-    BLOCKS.map((block) => block.weeks),
-    null,
-  );
-
   render(
     <MemoryRouter>
       <DatedPlanTimeline
         blocks={BLOCKS}
-        calendar={calendar}
+        calendar={planCalendar()}
         shownWeek={shownWeek}
         today={today}
         weekAction={weekAction}
       />
     </MemoryRouter>,
+  );
+}
+
+function renderAnchorTimeline(weekAction: AnchorWeeks) {
+  render(
+    <DatedPlanTimeline
+      blocks={BLOCKS}
+      calendar={planCalendar()}
+      weekAction={weekAction}
+    />,
   );
 }
 

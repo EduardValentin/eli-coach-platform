@@ -300,6 +300,50 @@ describe("OwnProgramController.loadOwnDocument", () => {
     });
   });
 
+  it("answers her document with the version's plan and no now", async () => {
+    // arrange
+    const { ownProgramController } = createController({
+      document: {
+        status: "document",
+        client: {
+          clientId: "client-ana",
+          firstName: "Ana",
+          lastName: "Pop",
+          gender: "female",
+        },
+        document: {
+          plan: PLAN,
+          content: CONTENT,
+          level: "beginner",
+          language: "ro",
+          libraryExercises: [SQUAT],
+          checkInWeekday: "fri",
+        },
+      },
+    });
+
+    // act
+    const answer = await ownProgramController.loadOwnDocument(
+      pageArgs(CLIENT_SESSION),
+      "2",
+    );
+
+    // assert
+    expect(answer).toMatchObject({
+      state: "document",
+      document: {
+        plan: {
+          versionNumber: 2,
+          publishedAt: "2026-12-04T12:00:00.000Z",
+          dayOne: "2026-12-04T12:00:00.000Z",
+          checkInWeekday: "fri",
+        },
+        clientName: "Ana Pop",
+      },
+    });
+    expect(answer).not.toHaveProperty("document.plan.now");
+  });
+
   it("answers awaiting while nothing is published", async () => {
     // arrange
     const { ownProgramController } = createController({

@@ -6,7 +6,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { configureAxe } from "vitest-axe";
 
-import { examplePublishedPage } from "~test-support/published-program-page";
+import { exampleDocumentPlan } from "~test-support/published-program-page";
 import { viewerIsIn } from "~test-support/program-reader";
 
 import { documentReadingOf, type DocumentReading } from "./document-reading";
@@ -37,21 +37,18 @@ function readingWith({
   nutritionNotes = "",
   lifestyleNotes = "",
 }: ReadingChanges = {}): DocumentReading {
-  const { plan, reading } = examplePublishedPage();
+  const { plan, reading } = exampleDocumentPlan();
 
-  return documentReadingOf(
-    {
-      plan: { ...plan, dayOne: DAY_ONE, publishedAt, now: publishedAt },
-      reading: {
-        ...reading,
-        content: { ...reading.content, nutritionNotes, lifestyleNotes },
-      },
-      clientName: "Ana Pop",
-      clientFirstName: "Ana",
-      appAddress: "https://evoa.example/eli-coach-platform",
+  return documentReadingOf({
+    plan: { ...plan, dayOne: DAY_ONE, publishedAt },
+    reading: {
+      ...reading,
+      content: { ...reading.content, nutritionNotes, lifestyleNotes },
     },
-    TIME_ZONE,
-  );
+    clientName: "Ana Pop",
+    clientFirstName: "Ana",
+    appAddress: "https://evoa.example/eli-coach-platform",
+  });
 }
 
 function renderDocument(reading: DocumentReading) {

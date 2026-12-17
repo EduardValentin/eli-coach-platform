@@ -9,41 +9,52 @@ import {
 import type {
   ProgramPlanView,
   ProgramReadingView,
+  PublishedPlanView,
 } from "~/bounded-contexts/programs/training-programs/public/program-page";
 
 import { calendarDayOf, longDayMonthText } from "./calendar-days";
 
-/** A published version as one viewer reads it: its plan on her calendar, from her own today. */
-export type ProgramReading = {
-  plan: ProgramPlanView;
+/** A published version's plan on the calendar of one time zone, with no today. */
+export type PlanReading = {
+  plan: PublishedPlanView;
   content: ProgramContent;
   level: ClientLevel;
   language: ProgramLanguage;
   exercisesById: ReadonlyMap<string, LibraryExercise>;
   calendar: PlanCalendar;
+};
+
+/** A published version as one viewer reads it: its plan on her calendar, from her own today. */
+export type ProgramReading = PlanReading & {
+  plan: ProgramPlanView;
   today: CalendarDay;
 };
 
-type PublishedReading = { plan: ProgramPlanView; reading: ProgramReadingView };
+function planCalendarOf(
+  plan: PublishedPlanView,
+  timeZone: string,
+): PlanCalendar {
+  return PlanCalendar.of(
+    calendarDayOf(plan.dayOne, timeZone),
+    plan.blocks.map((block) => block.weeks),
+    plan.checkInWeekday,
+  );
+}
 
 export function datedPlanOf(
   plan: ProgramPlanView,
   timeZone: string,
 ): { calendar: PlanCalendar; today: CalendarDay } {
   return {
-    calendar: PlanCalendar.of(
-      calendarDayOf(plan.dayOne, timeZone),
-      plan.blocks.map((block) => block.weeks),
-      plan.checkInWeekday,
-    ),
+    calendar: planCalendarOf(plan, timeZone),
     today: calendarDayOf(plan.now, timeZone),
   };
 }
 
-export function programReadingOf(
-  { plan, reading }: PublishedReading,
+export function planReadingOf(
+  { plan, reading }: { plan: PublishedPlanView; reading: ProgramReadingView },
   timeZone: string,
-): ProgramReading {
+): PlanReading {
   return {
     plan,
     content: reading.content,
@@ -52,7 +63,18 @@ export function programReadingOf(
     exercisesById: new Map(
       reading.libraryExercises.map((exercise) => [exercise.id, exercise]),
     ),
-    ...datedPlanOf(plan, timeZone),
+    calendar: planCalendarOf(plan, timeZone),
+  };
+}
+
+export function programReadingOf(
+  { plan, reading }: { plan: ProgramPlanView; reading: ProgramReadingView },
+  timeZone: string,
+): ProgramReading {
+  return {
+    ...planReadingOf({ plan, reading }, timeZone),
+    plan,
+    today: calendarDayOf(plan.now, timeZone),
   };
 }
 

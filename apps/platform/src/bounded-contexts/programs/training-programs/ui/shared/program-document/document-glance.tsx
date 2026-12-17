@@ -22,7 +22,6 @@ export function DocumentGlance({ reading }: { reading: DocumentReading }) {
       <DatedPlanTimeline
         blocks={reading.plan.blocks}
         calendar={reading.calendar}
-        today={reading.today}
         weekAction={{
           kind: "anchor",
           hrefOf: (week) => (week >= from ? `#${weekAnchor(week)}` : null),

@@ -3,12 +3,12 @@ import type {
   LibraryExercise,
 } from "~/bounded-contexts/programs/training-programs/domain/program";
 import type {
-  ProgramPlanView,
   ProgramReadingView,
+  PublishedPlanView,
 } from "~/bounded-contexts/programs/training-programs/public/program-page";
 
 export type ProgramDocumentContent = {
-  plan: ProgramPlanView;
+  plan: PublishedPlanView;
   reading: ProgramReadingView;
   clientName: string;
   clientFirstName: string;

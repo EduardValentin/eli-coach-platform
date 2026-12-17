@@ -15,7 +15,7 @@ import type { ReactElement } from "react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { examplePublishedPage } from "~test-support/published-program-page";
+import { exampleDocumentPlan } from "~test-support/published-program-page";
 import { viewerIsIn } from "~test-support/program-reader";
 
 import { documentReadingOf } from "./document-reading";
@@ -43,17 +43,14 @@ function renderInRouter(ui: ReactElement) {
 
 function renderPage() {
   viewerIsIn(TIME_ZONE);
-  const { plan, reading } = examplePublishedPage();
-  const documentReading = documentReadingOf(
-    {
-      plan,
-      reading,
-      clientName: "Ana Pop",
-      clientFirstName: "Ana",
-      appAddress: "https://evoa.example/eli-coach-platform",
-    },
-    TIME_ZONE,
-  );
+  const { plan, reading } = exampleDocumentPlan();
+  const documentReading = documentReadingOf({
+    plan,
+    reading,
+    clientName: "Ana Pop",
+    clientFirstName: "Ana",
+    appAddress: "https://evoa.example/eli-coach-platform",
+  });
 
   return renderInRouter(
     <ProgramDocumentPage
