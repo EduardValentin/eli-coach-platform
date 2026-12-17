@@ -53,6 +53,12 @@ export class ProgramDocumentPage {
     await expect(this.page.getByRole("main").getByText(text)).toBeVisible();
   }
 
+  async expectBoldWord(text: string, word: string): Promise<void> {
+    await expect(
+      this.page.getByRole("main").getByText(text).getByRole("strong"),
+    ).toHaveText(word);
+  }
+
   async expectCoverNames(version: number): Promise<void> {
     await expect(
       this.document.getByText(

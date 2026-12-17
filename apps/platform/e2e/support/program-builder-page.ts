@@ -14,9 +14,9 @@ export type PlanRow = { type: string; weeks: string };
 
 const ANY_REQUEST = "**/*";
 const OVERVIEW = "Overview";
-// Where the caret goes to type a new first line; the browser reads the host's key for it.
-const START_OF_TEXT =
-  process.platform === "darwin" ? "Meta+ArrowUp" : "Control+Home";
+// Where the caret goes to add a new last paragraph; the browser reads the host's key for it.
+const END_OF_TEXT =
+  process.platform === "darwin" ? "Meta+ArrowDown" : "Control+End";
 
 /** The field's accessible name where it differs from the text's own name: the note is labelled by its caption, and an unwritten optional text says so. */
 const FIELD_NAMES: Record<string, { empty: string; open: string }> = {
@@ -329,7 +329,7 @@ export class ProgramBuilderPage {
     await expect(this.page).toHaveURL(/\/program\/draft\/texts(#.*)?$/);
   }
 
-  /** Opens the written text's pencil, or goes straight to the empty field, then types into it as the coach does: `**bold**` marks a bold word, a new line starts a paragraph. */
+  /** Opens the written text's pencil and starts a new last paragraph, or goes straight to the empty field, then types into it as the coach does: `**bold**` marks a bold word, a new line starts a paragraph. */
   async writeText(name: string, text: string): Promise<void> {
     const pencil = this.pencilOf(name);
     const names = FIELD_NAMES[name] ?? { empty: name, open: name };
@@ -338,7 +338,8 @@ export class ProgramBuilderPage {
       await clickUntil(pencil, (within) =>
         expect(this.textField(names.open)).toBeFocused(within),
       );
-      await this.page.keyboard.press(START_OF_TEXT);
+      await this.page.keyboard.press(END_OF_TEXT);
+      await this.page.keyboard.press("Enter");
     } else {
       await this.textField(names.empty).click();
     }
@@ -361,6 +362,12 @@ export class ProgramBuilderPage {
   async expectText(name: string, text: string): Promise<void> {
     await expect(this.pencilOf(name)).toBeVisible();
     await expect(this.page.getByRole("main").getByText(text)).toBeVisible();
+  }
+
+  async expectBoldWord(text: string, word: string): Promise<void> {
+    await expect(
+      this.page.getByRole("main").getByText(text).getByRole("strong"),
+    ).toHaveText(word);
   }
 
   async expectTextsProgress(entry: string, line: string): Promise<void> {

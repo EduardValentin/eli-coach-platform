@@ -10,8 +10,9 @@ const WARM_UP = "Warm-up";
 
 const FOCUS_TEXT = "Squat depth and steady sleep";
 const NOTE_TEXT = "Welcome aboard, we start slowly and build from there.";
-const WARM_UP_FIRST_LINE = "Start with **five** easy minutes.";
-const WARM_UP_FIRST_LINE_READ = "Start with five easy minutes.";
+const WARM_UP_LINE = "Then walk for **five** easy minutes.";
+const WARM_UP_LINE_READ = "Then walk for five easy minutes.";
+const WARM_UP_BOLD_WORD = "five";
 
 test(
   "the coach writes a focus, a note and a warm-up line in the Texts tab, finds them after a reload, publishes, and the client reads them on her program and in her document",
@@ -52,13 +53,14 @@ test(
     await programBuilder.finishText(FOCUS);
     await programBuilder.writeText(PERSONAL_NOTE, NOTE_TEXT);
     await programBuilder.finishText(PERSONAL_NOTE);
-    await programBuilder.writeText(WARM_UP, `${WARM_UP_FIRST_LINE}\n`);
+    await programBuilder.writeText(WARM_UP, WARM_UP_LINE);
     await programBuilder.finishText(WARM_UP);
 
     // assert
     await programBuilder.expectText(FOCUS, FOCUS_TEXT);
     await programBuilder.expectText(PERSONAL_NOTE, NOTE_TEXT);
-    await programBuilder.expectText(WARM_UP, WARM_UP_FIRST_LINE_READ);
+    await programBuilder.expectText(WARM_UP, WARM_UP_LINE_READ);
+    await programBuilder.expectBoldWord(WARM_UP_LINE_READ, WARM_UP_BOLD_WORD);
     await programBuilder.expectTextsProgress("Overview", "All texts ready");
     await programBuilder.expectSaved();
 
@@ -68,7 +70,8 @@ test(
     // assert
     await programBuilder.expectText(FOCUS, FOCUS_TEXT);
     await programBuilder.expectText(PERSONAL_NOTE, NOTE_TEXT);
-    await programBuilder.expectText(WARM_UP, WARM_UP_FIRST_LINE_READ);
+    await programBuilder.expectText(WARM_UP, WARM_UP_LINE_READ);
+    await programBuilder.expectBoldWord(WARM_UP_LINE_READ, WARM_UP_BOLD_WORD);
 
     // act
     await programBuilder.openPublishDialog();
@@ -81,7 +84,8 @@ test(
     await clientProgram.open();
 
     // assert
-    await clientProgram.expectText(WARM_UP_FIRST_LINE_READ);
+    await clientProgram.expectText(WARM_UP_LINE_READ);
+    await clientProgram.expectBoldWord(WARM_UP_LINE_READ, WARM_UP_BOLD_WORD);
 
     // act
     await clientProgram.openDocument();
@@ -89,6 +93,7 @@ test(
     // assert
     await programDocument.expectText(FOCUS_TEXT);
     await programDocument.expectText(NOTE_TEXT);
-    await programDocument.expectText(WARM_UP_FIRST_LINE_READ);
+    await programDocument.expectText(WARM_UP_LINE_READ);
+    await programDocument.expectBoldWord(WARM_UP_LINE_READ, WARM_UP_BOLD_WORD);
   },
 );
