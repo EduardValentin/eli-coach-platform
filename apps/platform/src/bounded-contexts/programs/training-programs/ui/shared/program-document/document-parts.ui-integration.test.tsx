@@ -521,7 +521,7 @@ describe("without an editing context", () => {
     const terms = within(guide)
       .queryAllByRole("term")
       .map((term) => term.textContent);
-    const everySession = within(guide).getByText("Every session");
+    const everySession = within(guide).queryByText("Every session");
     const hasClosing =
       within(article).queryByRole("region", {
         name: /^(Nutrition|Lifestyle)$/,
@@ -541,10 +541,11 @@ describe("without an editing context", () => {
     expect(
       terms.filter((term) => /No weight listed|RIR/.test(term ?? "")),
     ).toEqual([]);
-    expect(everySession.parentElement?.children).toHaveLength(1);
+    expect(everySession).toBeNull();
     expect(opener.querySelector("figure")).toBeNull();
     expect(opener).not.toHaveTextContent(/Foundation block/);
-    expect(opener.lastElementChild?.childElementCount).toBe(0);
+    expect(opener.querySelector('[class~="border-t-2"]')).toBeNull();
+    expect(opener.children).toHaveLength(1);
     expect(weekOne).not.toHaveTextContent(/Week one/);
   });
 });

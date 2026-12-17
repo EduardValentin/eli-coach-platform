@@ -38,7 +38,7 @@ import {
 import { LedProse } from "./document-prose";
 import type { DocumentReading } from "./document-reading";
 import { EDITED_TERM_ROWS_CLASS, Term, TermList } from "./document-terms";
-import { DocumentTextSlot } from "./document-text-slot";
+import { DocumentTextSlot, useShowsAnyText } from "./document-text-slot";
 
 const TERM_SEPARATOR_MARK = "—";
 const LIST_DASH = /^—\s*/;
@@ -198,6 +198,8 @@ export function DocumentReadingGuide({
     { kind: "guide", key: "lowEnergy" },
   ];
 
+  const showsEverySession = useShowsAnyText(reading, everySession);
+
   return (
     <section
       aria-labelledby={HEADING_ID}
@@ -224,12 +226,18 @@ export function DocumentReadingGuide({
         </DocumentTextSlot>
         <MarkTerms guide={guide} reading={reading} />
       </div>
-      <div className="space-y-document-gap border-t border-border-subtle pt-document-gap">
-        <p className={DOCUMENT_EYEBROW_CLASS}>Every session</p>
-        {everySession.map((target) => (
-          <EverySessionRow key={target.key} reading={reading} target={target} />
-        ))}
-      </div>
+      {showsEverySession && (
+        <div className="space-y-document-gap border-t border-border-subtle pt-document-gap">
+          <p className={DOCUMENT_EYEBROW_CLASS}>Every session</p>
+          {everySession.map((target) => (
+            <EverySessionRow
+              key={target.key}
+              reading={reading}
+              target={target}
+            />
+          ))}
+        </div>
+      )}
     </section>
   );
 }

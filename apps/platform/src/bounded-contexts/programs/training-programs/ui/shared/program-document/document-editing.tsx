@@ -61,24 +61,27 @@ export function useDocumentEditing(): DocumentEditing | null {
 }
 
 const HEADING_TAGS = ["h1", "h2", "h3", "h4", "h5", "h6"] as const;
+const DEEPEST_HEADING = HEADING_TAGS.length - 1;
 
 /** A heading at the document's own `level`, moved down so the document's top sits at `topLevel`. */
 export function DocumentHeading({
   level,
   id,
+  tabIndex,
   className,
   children,
 }: {
   level: HeadingLevel;
   id?: string;
+  tabIndex?: number;
   className?: string;
   children: ReactNode;
 }) {
   const { topLevel } = useContext(DocumentEditingContext);
-  const Tag = HEADING_TAGS[level + topLevel - 2];
+  const Tag = HEADING_TAGS[Math.min(level + topLevel - 2, DEEPEST_HEADING)];
 
   return (
-    <Tag className={className} id={id}>
+    <Tag className={className} id={id} tabIndex={tabIndex}>
       {children}
     </Tag>
   );

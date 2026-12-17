@@ -12,9 +12,20 @@ export function useShowsText(
   reading: DocumentReading,
   target: ProgramTextTarget,
 ): boolean {
+  return useShowsAnyText(reading, [target]);
+}
+
+/** A container that holds only these texts stands only while one of them shows. */
+export function useShowsAnyText(
+  reading: DocumentReading,
+  targets: readonly ProgramTextTarget[],
+): boolean {
   const editing = useDocumentEditing();
 
-  return editing !== null || isWritten(textOf(reading, target));
+  return (
+    editing !== null ||
+    targets.some((target) => isWritten(textOf(reading, target)))
+  );
 }
 
 export function DocumentTextSlot({

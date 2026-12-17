@@ -22,7 +22,11 @@ import { DocumentHeading } from "./document-editing";
 import { LedProse, NoteFromCoach, TitledProse } from "./document-prose";
 import type { DocumentReading } from "./document-reading";
 import { EDITED_TERM_ROWS_CLASS } from "./document-terms";
-import { DocumentTextSlot, useShowsText } from "./document-text-slot";
+import {
+  DocumentTextSlot,
+  useShowsAnyText,
+  useShowsText,
+} from "./document-text-slot";
 
 const EDITED_INTRO_TYPOGRAPHY = {
   body: EDITED_TERM_ROWS_CLASS,
@@ -46,7 +50,18 @@ function BlockTexts({
   block: Block;
 }) {
   const note = blockText(block, "note");
+  const rows = [
+    blockText(block, "split"),
+    blockText(block, "missedDay"),
+    STEPS,
+  ];
   const showsNote = useShowsText(reading, note);
+  const showsAny = useShowsAnyText(reading, [
+    blockText(block, "intro"),
+    note,
+    ...rows,
+  ]);
+  if (!showsAny) return null;
 
   return (
     <div
@@ -69,18 +84,16 @@ function BlockTexts({
         {(text) => <TitledProse level={3} text={text} />}
       </DocumentTextSlot>
       {showsNote && <NoteFromCoach reading={reading} target={note} />}
-      {[blockText(block, "split"), blockText(block, "missedDay"), STEPS].map(
-        (target) => (
-          <DocumentTextSlot
-            key={target.key}
-            reading={reading}
-            target={target}
-            typography={EDITED_ROW_TYPOGRAPHY}
-          >
-            {(text) => <LedProse text={text} />}
-          </DocumentTextSlot>
-        ),
-      )}
+      {rows.map((target) => (
+        <DocumentTextSlot
+          key={target.key}
+          reading={reading}
+          target={target}
+          typography={EDITED_ROW_TYPOGRAPHY}
+        >
+          {(text) => <LedProse text={text} />}
+        </DocumentTextSlot>
+      ))}
     </div>
   );
 }
