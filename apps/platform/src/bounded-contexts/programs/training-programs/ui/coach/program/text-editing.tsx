@@ -33,6 +33,7 @@ import {
   DocumentEditingProvider,
   DOCUMENT_TYPOGRAPHY,
   DocumentHeading,
+  OptionalMark,
   type DocumentEditing,
   type DocumentTypography,
   type HeadingLevel,
@@ -101,12 +102,7 @@ function EmptyLabel({
   const content = (
     <>
       {label.text}
-      {optional && (
-        <>
-          {" "}
-          <span className="font-normal">(optional)</span>
-        </>
-      )}
+      {optional && <OptionalMark />}
     </>
   );
   const className = label.className ?? DOCUMENT_TERM_CLASS;

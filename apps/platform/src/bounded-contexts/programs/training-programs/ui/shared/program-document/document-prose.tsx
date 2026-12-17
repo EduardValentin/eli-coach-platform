@@ -24,7 +24,11 @@ import {
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import { TemplateBody } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/text-parts";
 
-import { DocumentHeading, useDocumentEditing } from "./document-editing";
+import {
+  DocumentHeading,
+  OptionalMark,
+  useDocumentEditing,
+} from "./document-editing";
 import type { DocumentReading } from "./document-reading";
 import { TermProse } from "./document-terms";
 import { DocumentTextSlot } from "./document-text-slot";
@@ -101,12 +105,7 @@ export function NoteFromCoach({
         tabIndex={editing ? -1 : undefined}
       >
         {`A note from ${COACH_DISPLAY_NAME}`}
-        {marksOptional && (
-          <>
-            {" "}
-            <span className="font-normal">(optional)</span>
-          </>
-        )}
+        {marksOptional && <OptionalMark />}
       </figcaption>
       <DocumentTextSlot
         labelledBy={captionId}

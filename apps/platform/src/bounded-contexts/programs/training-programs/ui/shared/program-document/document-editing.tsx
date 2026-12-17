@@ -97,3 +97,13 @@ export function DocumentHeading({
     </Tag>
   );
 }
+
+/** Follows the name of an unwritten text she may leave out. */
+export function OptionalMark() {
+  return (
+    <>
+      {" "}
+      <span className="font-normal">(optional)</span>
+    </>
+  );
+}
