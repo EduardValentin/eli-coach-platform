@@ -17,7 +17,7 @@ describe("attention dot", () => {
     const { container } = render(<AttentionDot />);
 
     // assert
-    const dot = container.querySelector('[data-parity="attention-dot"]');
+    const dot = container.querySelector('[data-testid="attention-dot"]');
     expect(dot).toHaveAttribute("aria-hidden", "true");
     expect(dot).toHaveClass("size-2", "rounded-full", "bg-status-pending");
   });
@@ -30,7 +30,7 @@ describe("attention dot", () => {
 
     // assert
     expect(
-      container.querySelector('[data-parity="attention-dot"]'),
+      container.querySelector('[data-testid="attention-dot"]'),
     ).toHaveClass("absolute", "top-2", "right-2");
   });
 });

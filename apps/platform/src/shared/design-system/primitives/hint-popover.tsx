@@ -18,8 +18,6 @@ type HintAlign = "start" | "center" | "end";
 type HintPopoverProps = {
   align?: HintAlign;
   children: ReactElement;
-  contentParity?: string;
-  contentParityRoot?: string;
   hint: ReactNode;
   side?: HintSide;
 };
@@ -27,8 +25,6 @@ type HintPopoverProps = {
 export function HintPopover({
   align = "start",
   children,
-  contentParity,
-  contentParityRoot,
   hint,
   side = "bottom",
 }: HintPopoverProps) {
@@ -44,8 +40,6 @@ export function HintPopover({
         aria-labelledby={hintId}
         className="z-floating-over-sheet w-fit max-w-sm rounded-field border-0 bg-surface-inverted px-3 py-1.5 text-xs text-pretty text-text-inverted shadow-none"
         collisionPadding={16}
-        data-parity={contentParity}
-        data-parity-root={contentParityRoot}
         onCloseAutoFocus={(event) => event.preventDefault()}
         onOpenAutoFocus={(event) => event.preventDefault()}
         side={side}

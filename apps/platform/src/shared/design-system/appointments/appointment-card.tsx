@@ -101,10 +101,7 @@ function AppointmentTimeRow({
       <DateTimeLabel size="sm" when={when} />
       {rescheduledFrom && <RescheduledMarker from={rescheduledFrom} />}
       {label && (
-        <span
-          data-parity="appointment-when-label"
-          className="basis-full text-sm text-text-secondary sm:basis-auto"
-        >
+        <span className="basis-full text-sm text-text-secondary sm:basis-auto">
           <span className="hidden sm:inline">· </span>
           {label}
         </span>
@@ -124,15 +121,10 @@ function AppointmentDetails({
 
   return (
     <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
-      {details.map((detail, index) => (
+      {details.map((detail) => (
         <div key={detail.label}>
           <dt className={LABEL_CLASS}>{detail.label}</dt>
-          <dd
-            className="mt-0.5 text-sm text-text-secondary"
-            data-parity={`detail-${index + 1}`}
-          >
-            {detail.value}
-          </dd>
+          <dd className="mt-0.5 text-sm text-text-secondary">{detail.value}</dd>
         </div>
       ))}
     </dl>
@@ -144,11 +136,8 @@ type AppointmentCardProps = {
   attendee: AppointmentAttendee;
   badges?: ReactNode;
   details?: ReadonlyArray<AppointmentDetail>;
-  parity?: string;
-  parityRoot?: string;
   quote?: string;
   quoteAuthor?: string;
-  quoteParity?: string;
   rescheduledFrom?: AppointmentTime;
   status?: AppointmentStatus;
   supersededWhen?: AppointmentTime;
@@ -162,11 +151,8 @@ export function AppointmentCard({
   attendee,
   badges,
   details = [],
-  parity,
-  parityRoot,
   quote,
   quoteAuthor,
-  quoteParity,
   rescheduledFrom,
   status = "scheduled",
   supersededWhen,
@@ -180,8 +166,6 @@ export function AppointmentCard({
         "flex flex-col gap-4 rounded-card border border-border-subtle bg-surface-base p-5 md:flex-row md:items-start",
         CARD_TONE[status],
       )}
-      data-parity={parity}
-      data-parity-root={parityRoot}
     >
       <div className="flex min-w-0 flex-1 items-start gap-4">
         <Avatar
@@ -193,9 +177,7 @@ export function AppointmentCard({
 
         <div className="min-w-0 flex-1">
           <div className="mb-1 flex flex-wrap items-center gap-2">
-            <Title className="text-sm font-medium" data-parity="attendee-name">
-              {attendee.name}
-            </Title>
+            <Title className="text-sm font-medium">{attendee.name}</Title>
             {badges}
           </div>
 
@@ -216,10 +198,7 @@ export function AppointmentCard({
           <AppointmentDetails details={details} />
 
           {quote && (
-            <p
-              className="mt-2 text-xs text-text-secondary italic whitespace-pre-line"
-              data-parity={quoteParity}
-            >
+            <p className="mt-2 text-xs text-text-secondary italic whitespace-pre-line">
               {quoteAuthor && (
                 <span className="font-medium not-italic">{quoteAuthor}: </span>
               )}

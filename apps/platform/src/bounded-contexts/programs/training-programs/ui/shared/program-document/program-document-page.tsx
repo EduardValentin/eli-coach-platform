@@ -71,7 +71,6 @@ function DocumentPage({
           COLUMN_CLASS,
           "px-4 pt-6 sheet:flex sheet:flex-wrap sheet:items-center sheet:justify-between sheet:gap-x-6",
         )}
-        data-parity-root="ProgramDocumentHeader"
         data-print-hidden
       >
         <PortalBackLink to={backTo}>{backLabel}</PortalBackLink>

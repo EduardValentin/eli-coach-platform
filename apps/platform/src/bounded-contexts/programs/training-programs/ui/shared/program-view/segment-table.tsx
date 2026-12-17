@@ -223,7 +223,7 @@ function InnerStep({
   const parts = innerPartsOf(row, size);
 
   return (
-    <tr data-parity="segment-row">
+    <tr>
       <th
         className={cn(
           classes.cell,
@@ -259,7 +259,7 @@ function RoundsRow({
   const classes = SIZE_CLASSES[size];
 
   return (
-    <tr data-parity="segment-row">
+    <tr>
       <th
         className={cn(
           classes.cell,
@@ -292,7 +292,7 @@ function SteadyRow({
   const classes = SIZE_CLASSES[size];
 
   return (
-    <tr data-parity="segment-row">
+    <tr>
       <th
         className={cn(
           classes.cell,

@@ -40,7 +40,6 @@ export function DayTile({
     <span
       aria-hidden="true"
       className={cn(dayCellVariants({ variant: "tile", kind }), className)}
-      data-parity-root="DayTile"
     >
       <span className="grid phone:col-start-1 phone:row-start-1 phone:leading-tight sheet:contents">
         <span

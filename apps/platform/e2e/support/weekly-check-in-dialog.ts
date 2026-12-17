@@ -22,10 +22,10 @@ export const WEEKLY_DIALOG_TITLE = new RegExp(
     .join("|"),
 );
 const SAVE_BUTTON = /^(Set up|Change)$/;
-const SHEET_HANDLE = '[data-parity="sheet-handle"]';
-const SHEET_FOOTER = '[data-parity="sheet-footer"]';
-const CLASHES_COUNTING = '[data-parity="hour-clashes-loading"]';
-const CLASHES_COUNTED = '[data-parity="hour-clashes"]';
+const SHEET_HANDLE = '[data-testid="sheet-handle"]';
+const SHEET_FOOTER = '[data-testid="sheet-footer"]';
+const CLASHES_COUNTED = /^\d+ clash(es)?$/;
+const CLASHES_COUNTING = '[data-slot="skeleton"]';
 const PREVIEW_PATH = "/api/check-ins/series/preview";
 
 type DialogGeometry = { height: number; footerY: number };
@@ -122,7 +122,7 @@ export class WeeklyCheckInDialog {
       "aria-hidden",
       "true",
     );
-    await expect(this.hours.locator(CLASHES_COUNTED)).toHaveCount(0);
+    await expect(this.hours.getByText(CLASHES_COUNTED)).toHaveCount(0);
     await this.expectHourHeld(hour, mounted!);
     const counting = await this.geometry();
 

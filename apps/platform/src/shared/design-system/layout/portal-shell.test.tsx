@@ -763,7 +763,7 @@ function markedName(label: string) {
 }
 
 function queryAttentionDot(container: ParentNode) {
-  return container.querySelector<HTMLElement>('[data-parity="attention-dot"]');
+  return container.querySelector<HTMLElement>('[data-testid="attention-dot"]');
 }
 
 function getSidebarLink(name: RegExp) {
@@ -938,7 +938,7 @@ function countedName(label: string, count: number) {
 
 function queryNavigationCount(container: ParentNode) {
   return container.querySelector<HTMLElement>(
-    '[data-parity="navigation-count"]',
+    '[data-testid="navigation-count"]',
   );
 }
 
@@ -1077,7 +1077,7 @@ describe("PortalShell widget slots", () => {
     expect(navigation).not.toContainElement(widget);
     expect(follows(widget, navigation)).toBe(true);
     expect(widget.parentElement).toHaveAttribute(
-      "data-parity",
+      "data-testid",
       "sidebar-widget",
     );
   });
@@ -1102,7 +1102,7 @@ describe("PortalShell widget slots", () => {
     expect(navigation).not.toContainElement(widget);
     expect(follows(widget, navigation)).toBe(true);
     expect(follows(signOut, widget)).toBe(true);
-    expect(widget.parentElement).toHaveAttribute("data-parity", "sheet-widget");
+    expect(widget.parentElement).toHaveAttribute("data-testid", "sheet-widget");
   });
 
   it("leaves no widget space in the sidebar or the sheet when none is given", async () => {
@@ -1115,10 +1115,10 @@ describe("PortalShell widget slots", () => {
 
     // assert
     expect(
-      baseElement.querySelector('[data-parity="sidebar-widget"]'),
+      baseElement.querySelector('[data-testid="sidebar-widget"]'),
     ).toBeNull();
     expect(
-      baseElement.querySelector('[data-parity="sheet-widget"]'),
+      baseElement.querySelector('[data-testid="sheet-widget"]'),
     ).toBeNull();
   });
 

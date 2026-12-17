@@ -82,7 +82,6 @@ export function WeekOverviewPage({
     <article
       aria-labelledby={headingId}
       className="space-y-document-gap"
-      data-parity-root="WeekOverviewPage"
       data-print-page
       id={anchor}
     >

@@ -13,8 +13,6 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const PARITY = { stage: "viewer-page-stage", image: "viewer-page" };
-
 function renderImage() {
   const onSwipeLeft = vi.fn();
   const onSwipeRight = vi.fn();
@@ -25,7 +23,6 @@ function renderImage() {
       imageClassName="rounded-tile border"
       onSwipeLeft={onSwipeLeft}
       onSwipeRight={onSwipeRight}
-      parity={PARITY}
       src="/pages/2.webp"
     />,
   );
@@ -51,7 +48,7 @@ async function swipe(
 }
 
 describe("ZoomableImage", () => {
-  it("fits the image inside its stage and carries the caller's classes and parity hooks", () => {
+  it("fits the image inside its stage and carries the caller's classes", () => {
     // arrange
     // act
     const { image } = renderImage();
@@ -69,7 +66,6 @@ describe("ZoomableImage", () => {
       "flex-1",
       "p-4",
     );
-    expect(stage).toHaveAttribute("data-parity", "viewer-page-stage");
     expect(image).toHaveClass(
       "max-h-full",
       "max-w-full",
@@ -81,7 +77,6 @@ describe("ZoomableImage", () => {
       "rounded-tile",
       "border",
     );
-    expect(image).toHaveAttribute("data-parity", "viewer-page");
     expect(image).toHaveAttribute("draggable", "false");
     expect(image.style.transform).toBe("scale(1)");
     expect(image.style.transformOrigin).toBe("center");

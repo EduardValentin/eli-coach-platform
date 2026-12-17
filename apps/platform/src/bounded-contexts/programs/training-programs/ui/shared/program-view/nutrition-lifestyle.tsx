@@ -33,12 +33,7 @@ export function NutritionLifestyle({ texts }: NutritionLifestyleProps) {
     const [topic] = topics;
 
     return (
-      <SettingsSection
-        data-parity-root="NutritionLifestyle"
-        headingId={HEADING_ID}
-        icon={Leaf}
-        title={topic.title}
-      >
+      <SettingsSection headingId={HEADING_ID} icon={Leaf} title={topic.title}>
         <SettingsBody>
           <TextParts headingLevel="h3" parts={topic.parts} />
         </SettingsBody>
@@ -48,18 +43,13 @@ export function NutritionLifestyle({ texts }: NutritionLifestyleProps) {
 
   return (
     <SettingsSection
-      data-parity-root="NutritionLifestyle"
       headingId={HEADING_ID}
       icon={Leaf}
       title="Nutrition and lifestyle"
     >
       <Accordion collapsible type="single">
         {topics.map((topic) => (
-          <AccordionItem
-            data-parity="text-topic"
-            key={topic.id}
-            value={topic.id}
-          >
+          <AccordionItem key={topic.id} value={topic.id}>
             <AccordionTrigger
               className={cn(
                 WIDGET_TITLE_CLASS,

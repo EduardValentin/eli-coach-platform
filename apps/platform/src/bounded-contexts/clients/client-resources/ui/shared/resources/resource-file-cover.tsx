@@ -40,7 +40,6 @@ export function ResourceFileCover({
         "flex size-full flex-col items-center justify-center gap-3 bg-surface-quiet px-4 text-center",
         { "py-8": placement === "stage" },
       )}
-      data-parity="resource-cover"
     >
       <Glyph
         aria-hidden="true"

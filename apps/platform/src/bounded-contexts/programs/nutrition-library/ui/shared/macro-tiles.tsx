@@ -6,12 +6,11 @@ import { MACRO_TILE_TONE } from "~/bounded-contexts/programs/nutrition-library/u
 type MacroTilesProps = {
   macros: RecipeMacrosSnapshot;
   kcalTone: "quiet" | "base";
-  parity?: string;
 };
 
-export function MacroTiles({ macros, kcalTone, parity }: MacroTilesProps) {
+export function MacroTiles({ macros, kcalTone }: MacroTilesProps) {
   return (
-    <dl className="grid grid-cols-4 gap-2" data-parity={parity}>
+    <dl className="grid grid-cols-4 gap-2">
       <ValueTile label="kcal" tone={kcalTone} value={macros.kcal} />
       <ValueTile
         label="P"

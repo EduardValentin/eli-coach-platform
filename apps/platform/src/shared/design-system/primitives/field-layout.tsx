@@ -6,7 +6,7 @@ import { FieldError } from "./field-error";
 import { FieldHint } from "./field-hint";
 import { Label, LabelSuffix, type LabelLayout } from "./label";
 
-type FieldLabelSuffix = { parity?: string; text: string };
+type FieldLabelSuffix = { text: string };
 
 type FieldHintPlacement = "before-control" | "after-control";
 
@@ -22,7 +22,6 @@ type FieldLayoutProps = Omit<
 > & {
   children: (controlAttributes: FieldControlAttributes) => React.ReactNode;
   error?: string;
-  errorParity?: string;
   hint?: string;
   hintPlacement?: FieldHintPlacement;
   label: React.ReactNode;
@@ -36,7 +35,6 @@ export function FieldLayout({
   children,
   className,
   error,
-  errorParity,
   hint,
   hintPlacement = "before-control",
   label,
@@ -62,9 +60,7 @@ export function FieldLayout({
         trailing={
           <>
             {suffixes.map((suffix) => (
-              <LabelSuffix data-parity={suffix.parity} key={suffix.text}>
-                {suffix.text}
-              </LabelSuffix>
+              <LabelSuffix key={suffix.text}>{suffix.text}</LabelSuffix>
             ))}
             {labelAdornment}
           </>
@@ -82,7 +78,7 @@ export function FieldLayout({
         id: controlId,
       })}
       {hintPlacement === "after-control" && hintLine}
-      <FieldError data-parity={errorParity} id={messageId} message={error} />
+      <FieldError id={messageId} message={error} />
     </div>
   );
 }

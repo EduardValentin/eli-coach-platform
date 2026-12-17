@@ -54,7 +54,6 @@
   "ignore": [
     "tools/boundary-fixtures/**",
     "tools/domain-layout-fixtures/**",
-    "tools/no-cycles-fixtures/**",
-    "designs/**"
+    "tools/no-cycles-fixtures/**"
   ]
 }

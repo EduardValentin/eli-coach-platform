@@ -307,7 +307,6 @@ function ProgramBuilder({ view }: { view: DraftView }) {
             HIDDEN_UNTIL_BLOCK_OPENS_CLASS,
           )}
           data-hydrated={hydrated ? "" : undefined}
-          data-parity-root="ProgramEditorPage"
         >
           {blocks.map((block) => (
             <span

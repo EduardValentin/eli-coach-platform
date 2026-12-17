@@ -66,7 +66,6 @@ export function ProgramStatusCard({
               variant: "primary",
               width: "full-below-sm",
             })}
-            data-parity="answer-now"
             to={ANSWER_PATH}
           >
             {ANSWER_NOW_LABEL}

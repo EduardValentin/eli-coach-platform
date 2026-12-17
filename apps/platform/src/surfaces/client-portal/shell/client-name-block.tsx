@@ -31,7 +31,6 @@ export function ClientNameBlock(props: ClientNameBlockProps) {
   return (
     <Link
       className="flex min-w-0 items-center gap-3 rounded-control transition-opacity hover:opacity-80"
-      data-parity="name-block"
       onClick={onNavigate}
       to={CLIENT_PROFILE_PATH}
     >
@@ -42,7 +41,6 @@ export function ClientNameBlock(props: ClientNameBlockProps) {
             avatar.className,
             "shrink-0 rounded-full border border-border-subtle object-cover",
           )}
-          data-parity="avatar"
           src={avatarSrc}
         />
       ) : (
@@ -51,16 +49,12 @@ export function ClientNameBlock(props: ClientNameBlockProps) {
             avatar.className,
             "flex shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary",
           )}
-          data-parity="avatar"
         >
           <User aria-hidden="true" size={avatar.iconSize} />
         </div>
       )}
       <div className="min-w-0">
-        <p
-          className="truncate text-sm font-medium text-text-primary"
-          data-parity="name"
-        >
+        <p className="truncate text-sm font-medium text-text-primary">
           {displayName}
         </p>
       </div>

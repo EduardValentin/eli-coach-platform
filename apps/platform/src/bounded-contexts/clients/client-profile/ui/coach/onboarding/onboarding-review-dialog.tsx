@@ -47,7 +47,6 @@ export function OnboardingReviewDialog({
       open={flagged !== null}
     >
       <DialogContent
-        data-parity-root="OnboardingReviewDialog"
         description={REVIEW_DIALOG.description(gender)}
         footer={
           <OnboardingReviewBar

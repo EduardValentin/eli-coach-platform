@@ -117,11 +117,7 @@ function DocumentClosing({ reading }: { reading: DocumentReading }) {
   if (!isWritten(nutritionNotes) && !isWritten(lifestyleNotes)) return null;
 
   return (
-    <div
-      className="space-y-document-section"
-      data-parity-root="DocumentClosing"
-      data-print-page
-    >
+    <div className="space-y-document-section" data-print-page>
       <ClosingSection text={nutritionNotes} title="Nutrition" />
       <ClosingSection text={lifestyleNotes} title="Lifestyle" />
     </div>
@@ -143,7 +139,6 @@ export function ProgramDocument({
           "mx-auto w-full space-y-document-section bg-surface-base px-4 pt-6 pb-10 text-document-body text-text-primary sheet:px-[16mm] sheet:pt-[12mm] sheet:pb-[18mm]",
           DOCUMENT_SHEET_WIDTH_CLASS,
         )}
-        data-parity-root="ProgramDocument"
         data-program-document
       >
         <DocumentCover reading={reading} />

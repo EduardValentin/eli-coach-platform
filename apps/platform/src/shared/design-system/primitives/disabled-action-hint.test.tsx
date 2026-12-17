@@ -175,21 +175,6 @@ describe("DisabledActionHint", () => {
     expect(onRequest).not.toHaveBeenCalled();
   });
 
-  it("marks its reason for parity", async () => {
-    // arrange
-    const { action, user } = renderDisabledAction();
-
-    // act
-    await user.hover(action);
-
-    // assert
-    expect(
-      (await screen.findByText(REASON)).closest(
-        '[data-parity="disabled-action-hint"]',
-      ),
-    ).not.toBeNull();
-  });
-
   it("opens centred above the action", async () => {
     // arrange
     const { action, user } = renderDisabledAction();

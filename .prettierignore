@@ -8,8 +8,6 @@ pnpm-lock.yaml
 apps/platform/db/drizzle
 apps/platform/e2e/test-results
 apps/platform/e2e/playwright-report
-designs
-.parity
 .claude
 *.md
 docs/architecture/architecture.json

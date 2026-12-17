@@ -1,7 +1,6 @@
 import { cva, type VariantProps } from "class-variance-authority";
 
 import { cn } from "../lib/cn";
-import type { DataAttributes } from "../lib/data-attributes";
 
 const avatarClasses = cva(
   "relative flex shrink-0 overflow-hidden rounded-full",
@@ -26,12 +25,11 @@ const avatarClasses = cva(
   },
 );
 
-type AvatarProps = VariantProps<typeof avatarClasses> &
-  DataAttributes & {
-    imageUrl?: string;
-    imageAlt?: string;
-    name: string;
-  };
+type AvatarProps = VariantProps<typeof avatarClasses> & {
+  imageUrl?: string;
+  imageAlt?: string;
+  name: string;
+};
 
 function initialsOf(name: string): string {
   return name
@@ -48,10 +46,9 @@ export function Avatar({
   name,
   size,
   tone,
-  ...dataAttributes
 }: AvatarProps) {
   return (
-    <span {...dataAttributes} className={cn(avatarClasses({ size, tone }))}>
+    <span className={cn(avatarClasses({ size, tone }))}>
       {imageUrl ? (
         <img
           alt={imageAlt}

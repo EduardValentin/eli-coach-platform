@@ -2,7 +2,6 @@ import { Check, ShoppingBag } from "lucide-react";
 import type { ComponentPropsWithoutRef, ReactNode } from "react";
 
 import { cn } from "../lib/cn";
-import type { DataAttributes } from "../lib/data-attributes";
 import { cardVariants } from "../primitives";
 
 type ConfirmationOutcome = "confirmed" | "not-completed";
@@ -21,17 +20,11 @@ const OUTCOME_BADGES: Record<
   },
 };
 
-type ConfirmationPageProps = DataAttributes & { children: ReactNode };
+type ConfirmationPageProps = { children: ReactNode };
 
-export function ConfirmationPage({
-  children,
-  ...dataAttributes
-}: ConfirmationPageProps) {
+export function ConfirmationPage({ children }: ConfirmationPageProps) {
   return (
-    <div
-      {...dataAttributes}
-      className="min-h-screen bg-surface-page px-4 pt-32 pb-16 sm:px-6"
-    >
+    <div className="min-h-screen bg-surface-page px-4 pt-32 pb-16 sm:px-6">
       <div
         className={cn(
           cardVariants({ variant: "panel" }),
@@ -57,7 +50,6 @@ export function ConfirmationHeading(props: {
           "mx-auto flex size-14 items-center justify-center rounded-full",
           badge.className,
         )}
-        data-parity="confirmation-badge"
       >
         {badge.icon}
       </span>
@@ -110,10 +102,7 @@ export function ConfirmationReadings({
 
 export function ConfirmationReading(props: { term: string; value: string }) {
   return (
-    <div
-      className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-6"
-      data-parity={`reading-${props.term.toLowerCase().replace(/\s+/g, "-")}`}
-    >
+    <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-6">
       <dt className="text-text-secondary">{props.term}</dt>
       <dd className="font-medium text-text-primary sm:text-right">
         {props.value}

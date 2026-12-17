@@ -46,16 +46,13 @@ export default function ClientSettingsRoute() {
     useLoaderData<typeof loader>();
 
   return (
-    <div
-      className="w-full max-w-3xl space-y-6 sm:space-y-8"
-      data-parity-root="ClientSettings"
-    >
+    <div className="w-full max-w-3xl space-y-6 sm:space-y-8">
       <PortalPageHeader
         subtitle="Your coaching, and how your measurements are shown across the app."
         title="Settings"
       />
       <SubscriptionSection settings={subscription} />
-      <div data-parity="unit-preferences">
+      <div>
         <UnitsSection
           sample={{
             heightCm: profile.coaching?.heightCm ?? null,

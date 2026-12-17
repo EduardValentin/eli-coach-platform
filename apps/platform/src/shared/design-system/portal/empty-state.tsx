@@ -9,7 +9,6 @@ type EmptyStateProps = {
   icon?: LucideIcon;
   title: string;
   description: string;
-  descriptionParity?: string;
   action?: ReactNode;
   density?: EmptyStateDensity;
 };
@@ -18,7 +17,6 @@ export function EmptyState({
   icon: Icon,
   title,
   description,
-  descriptionParity,
   action,
   density = "default",
 }: EmptyStateProps) {
@@ -32,10 +30,7 @@ export function EmptyState({
       })}
     >
       {Icon && (
-        <div
-          className="flex size-12 items-center justify-center rounded-full bg-surface-muted text-text-secondary"
-          data-parity="empty-icon"
-        >
+        <div className="flex size-12 items-center justify-center rounded-full bg-surface-muted text-text-secondary">
           <Icon className="size-5" aria-hidden="true" />
         </div>
       )}
@@ -53,12 +48,7 @@ export function EmptyState({
         >
           {title}
         </p>
-        <p
-          className="max-w-sm text-sm text-text-secondary"
-          data-parity={descriptionParity}
-        >
-          {description}
-        </p>
+        <p className="max-w-sm text-sm text-text-secondary">{description}</p>
       </div>
       {action && <div className={cn({ "mt-1": !compact })}>{action}</div>}
     </div>

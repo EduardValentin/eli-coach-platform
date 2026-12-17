@@ -236,21 +236,16 @@ export function OnboardingWizard({ page }: OnboardingWizardProps) {
   const offset = reduceMotion ? 0 : STEP_OFFSET_PX;
 
   return (
-    <div data-parity-root="OnboardingWizard">
-      <div
-        className="mb-6 grid gap-2 px-6 sm:px-8 lg:px-10"
-        data-parity="wizard-progress"
-      >
+    <div>
+      <div className="mb-6 grid gap-2 px-6 sm:px-8 lg:px-10">
         <Stepper
           className="w-full"
           countId={stepCountId}
           current={stepIndex + 1}
-          data-parity="stepper"
           status={
             <p
               aria-live="polite"
               className="text-caption font-medium text-text-secondary"
-              data-parity="save-status"
               role="status"
             >
               {SAVE_LABELS[saveState]}
@@ -259,11 +254,7 @@ export function OnboardingWizard({ page }: OnboardingWizardProps) {
           total={steps.length}
         />
         {resumed && (
-          <p
-            className="text-sm text-text-secondary"
-            data-parity="resume-note"
-            role="status"
-          >
+          <p className="text-sm text-text-secondary" role="status">
             {RESUME_NOTE}
           </p>
         )}

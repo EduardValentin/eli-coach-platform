@@ -134,7 +134,7 @@ describe("coach assessment calls page sales integration", () => {
 
 function pricingOnCardOf(page: string, fullName: string): string | undefined {
   const card = page
-    .split('data-parity-root="AppointmentCard"')
+    .split("<li")
     .find((chunk) => chunk.includes(`>${fullName}<`));
   const texts = textNodesOf(card ?? "");
 

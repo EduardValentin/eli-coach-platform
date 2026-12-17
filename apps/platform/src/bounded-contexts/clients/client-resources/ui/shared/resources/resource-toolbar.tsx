@@ -72,10 +72,7 @@ export function ResourceToolbar({
   const toggleSize = useIsMobileViewport() ? "md" : "sm";
 
   return (
-    <div
-      className="mb-6 grid grid-cols-2 gap-3 md:flex md:items-center"
-      data-parity="resource-toolbar"
-    >
+    <div className="mb-6 grid grid-cols-2 gap-3 md:flex md:items-center">
       <div className="min-w-0 md:mr-auto">
         <TagFilter
           chosen={browse.tag}

@@ -90,7 +90,6 @@ export function DayPage({ week, day, rhythm, children }: DayPageProps) {
     <article
       aria-labelledby={`${ids.date} ${ids.heading}`}
       className={RHYTHM_CLASS[rhythm]}
-      data-parity-root="DayPage"
       data-print-page
       id={anchor}
     >

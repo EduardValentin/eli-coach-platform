@@ -14,7 +14,6 @@ export function DocumentGlance({ reading }: { reading: DocumentReading }) {
     <section
       aria-labelledby={HEADING_ID}
       className="space-y-document-gap"
-      data-parity-root="DocumentGlance"
       data-print-keep
       id={GLANCE_ANCHOR}
     >

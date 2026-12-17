@@ -32,7 +32,6 @@ export function PublicList({
       className={cn("grid grid-cols-1 gap-x-10", {
         "md:grid-cols-2": columns === "two",
       })}
-      data-parity="public-list"
       role="list"
     >
       {items.map(({ leadIn, text }, index) => (
@@ -52,7 +51,7 @@ export function PublicList({
                   tone === "secondary",
               },
             )}
-            data-parity={`list-marker-${index + 1}`}
+            data-testid={`list-marker-${index + 1}`}
           >
             {marker === "number" ? (
               index + 1

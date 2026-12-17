@@ -3,7 +3,6 @@ import type { ReactNode, Ref } from "react";
 import { Link, type LinkProps } from "react-router";
 
 import { cn } from "../lib/cn";
-import type { DataAttributes } from "../lib/data-attributes";
 import { buttonVariants, cardVariants, SectionEyebrow } from "../primitives";
 
 const DEAD_END_BODY_CLASS_NAME =
@@ -23,15 +22,13 @@ type DeadEndContentProps = {
   eyebrow?: string;
   headingRef?: Ref<HTMLHeadingElement>;
   icon: ReactNode;
-  iconParity?: string;
   iconTone?: DeadEndIconTone;
   title: string;
 };
 
-type DeadEndPageProps = DataAttributes &
-  DeadEndContentProps & {
-    landmarkLabel: string;
-  };
+type DeadEndPageProps = DeadEndContentProps & {
+  landmarkLabel: string;
+};
 
 function DeadEndContent(props: DeadEndContentProps) {
   const {
@@ -41,7 +38,6 @@ function DeadEndContent(props: DeadEndContentProps) {
     eyebrow,
     headingRef,
     icon,
-    iconParity = "dead-end-icon",
     iconTone = "neutral",
     title,
   } = props;
@@ -53,7 +49,7 @@ function DeadEndContent(props: DeadEndContentProps) {
           "mb-6 flex size-20 items-center justify-center rounded-full",
           ICON_TONE_CLASS_NAME[iconTone],
         )}
-        data-parity={iconParity}
+        data-testid="dead-end-icon"
       >
         {icon}
       </div>
@@ -71,10 +67,7 @@ function DeadEndContent(props: DeadEndContentProps) {
         {description}
       </p>
       {detail ? (
-        <p
-          className="mt-3 max-w-md text-base leading-relaxed text-text-secondary"
-          data-parity="dead-end-detail"
-        >
+        <p className="mt-3 max-w-md text-base leading-relaxed text-text-secondary">
           {detail}
         </p>
       ) : null}
@@ -92,15 +85,12 @@ export function DeadEndPage({
   eyebrow,
   headingRef,
   icon,
-  iconParity,
   iconTone,
   landmarkLabel,
   title,
-  ...dataAttributes
 }: DeadEndPageProps) {
   return (
     <main
-      {...dataAttributes}
       aria-label={landmarkLabel}
       className={cn(
         DEAD_END_BODY_CLASS_NAME,
@@ -113,7 +103,6 @@ export function DeadEndPage({
         eyebrow={eyebrow}
         headingRef={headingRef}
         icon={icon}
-        iconParity={iconParity}
         iconTone={iconTone}
         title={title}
       >
@@ -158,7 +147,7 @@ const ANNOUNCEMENT_ROLE: Record<DeadEndAnnouncement, "alert" | undefined> = {
   none: undefined,
 };
 
-type DeadEndPanelProps = DataAttributes & {
+type DeadEndPanelProps = {
   action?: ReactNode;
   announcement?: DeadEndAnnouncement;
   description: ReactNode;
@@ -172,11 +161,9 @@ export function DeadEndPanel({
   description,
   icon,
   title,
-  ...dataAttributes
 }: DeadEndPanelProps) {
   return (
     <div
-      {...dataAttributes}
       className={cn(
         cardVariants({ variant: "portal-panel" }),
         DEAD_END_BODY_CLASS_NAME,

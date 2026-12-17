@@ -47,10 +47,7 @@ function BlockChip({
   number: number;
 }) {
   return (
-    <span
-      className="inline-flex items-center gap-2 text-sm font-medium text-text-primary"
-      data-parity={`block-${number}-chip`}
-    >
+    <span className="inline-flex items-center gap-2 text-sm font-medium text-text-primary">
       <BlockNumber block={block} index={number - 1} size="xs" />
       {`${block.typeLabel} · ${block.weeks} wk`}
     </span>
@@ -67,7 +64,6 @@ function DraftBlocks({ blocks }: { blocks: ProgramCardDraft["blocks"] }) {
         return (
           <li
             className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5 first:pt-0 last:pb-0"
-            data-parity={`block-${number}`}
             key={number}
           >
             <BlockChip block={block} number={number} />
@@ -76,7 +72,6 @@ function DraftBlocks({ blocks }: { blocks: ProgramCardDraft["blocks"] }) {
                 "text-feedback-warning": unfilled,
                 "text-text-secondary": !unfilled,
               })}
-              data-parity={`block-${number}-sessions`}
             >
               {filledSessionsText(block.filledSessions, block.sessions)}
             </span>
@@ -131,19 +126,13 @@ function DraftSummaryPanel({
   readiness: ReactNode;
 }) {
   return (
-    <SettingsBody className="grid gap-4" data-parity="draft-summary">
+    <SettingsBody className="grid gap-4">
       <p
         className={EYEBROW_CLASS}
       >{`Version ${draft.versionNumber} · draft`}</p>
-      <div
-        className="grid gap-5 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] md:gap-8"
-        data-parity="draft-columns"
-      >
+      <div className="grid gap-5 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] md:gap-8">
         <DraftBlocks blocks={draft.blocks} />
-        <div
-          className="self-start rounded-field bg-surface-quiet p-4"
-          data-parity="draft-readiness"
-        >
+        <div className="self-start rounded-field bg-surface-quiet p-4">
           {readiness}
         </div>
       </div>
@@ -182,7 +171,6 @@ function PublishedSummary({ card, clientId }: PublishedSummaryProps) {
             detail={`published ${formatDayMonth(plan.publishedAt, timeZone)}`}
             label="Version"
             value={`Version ${plan.versionNumber}`}
-            valueParity="plan-version-reading"
           />
         }
       />
@@ -296,7 +284,6 @@ export function ProgramCard(props: ProgramCardProps) {
   return (
     <SettingsSection
       className="mb-8"
-      data-parity-root="ProgramBlock"
       footer={footerOf(props, () => heading.current?.focus())}
       headingId="client-program"
       headingRef={heading}

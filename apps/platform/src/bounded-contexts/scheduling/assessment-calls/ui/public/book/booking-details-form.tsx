@@ -230,7 +230,6 @@ export function BookingDetailsForm(props: BookingDetailsFormProps) {
 
       <form
         className="flex-1 space-y-5"
-        data-parity-root="BookingDetailsForm"
         noValidate
         onSubmit={handleSubmit(submitDetails)}
       >
@@ -286,7 +285,6 @@ export function BookingDetailsForm(props: BookingDetailsFormProps) {
           error={errors.email?.message}
           htmlFor={fieldId("email")}
           hint="Signed up for a promo? Use the same email so it applies to you."
-          hintParity="email-hint"
           icon={Mail}
           label="Email Address"
           required
@@ -450,22 +448,12 @@ function BookingField(props: {
   children: ReactNode;
   error: string | undefined;
   hint?: string;
-  hintParity?: string;
   htmlFor: string;
   icon?: LucideIcon;
   label: string;
   required?: boolean;
 }) {
-  const {
-    children,
-    error,
-    hint,
-    hintParity,
-    htmlFor,
-    icon: Icon,
-    label,
-    required,
-  } = props;
+  const { children, error, hint, htmlFor, icon: Icon, label, required } = props;
 
   return (
     <div className="space-y-2">
@@ -487,11 +475,7 @@ function BookingField(props: {
       ) : (
         children
       )}
-      {hint ? (
-        <FieldHint data-parity={hintParity} id={hintIdOf(htmlFor)}>
-          {hint}
-        </FieldHint>
-      ) : null}
+      {hint ? <FieldHint id={hintIdOf(htmlFor)}>{hint}</FieldHint> : null}
       <FieldError id={`${htmlFor}-error`} message={error} />
     </div>
   );

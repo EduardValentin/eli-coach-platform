@@ -68,7 +68,7 @@ describe("the client status vocabulary", () => {
     ]);
   });
 
-  it("tones each status as the prototype does", () => {
+  it("tones each status in its display order", () => {
     // arrange, act
     const tones = CLIENT_STATUS_ORDER.map(clientStatusTone);
 

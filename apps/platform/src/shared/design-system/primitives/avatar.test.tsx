@@ -117,7 +117,6 @@ describe("avatar", () => {
     // arrange, act
     const { root } = renderAvatar(
       <Avatar
-        data-parity="avatar"
         imageAlt="Ana Popescu's profile picture"
         imageUrl="/api/client-profile/avatar/ana"
         name="Ana Popescu"
@@ -126,7 +125,6 @@ describe("avatar", () => {
     );
 
     // assert
-    expect(root).toHaveAttribute("data-parity", "avatar");
     expect(root?.querySelector("img")).toHaveAttribute(
       "alt",
       "Ana Popescu's profile picture",

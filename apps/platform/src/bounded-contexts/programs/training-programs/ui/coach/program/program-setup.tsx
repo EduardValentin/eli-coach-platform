@@ -49,8 +49,6 @@ type SetupProblems = Extract<
   { status: "invalid" }
 >["problems"];
 
-type SetupParityRoot = "ProgramSetupSheet" | "ProgramSetupNotReady";
-
 const NOT_READY_TITLE = "Program not ready yet";
 
 const NOT_CREATED_MESSAGE =
@@ -85,19 +83,13 @@ export function ProgramSetup({ view }: { view: ProgramSetupView }) {
 
 type SetupFrameProps = {
   client: SetupClient;
-  parityRoot: SetupParityRoot;
   onLeave?: (event: MouseEvent<HTMLAnchorElement>) => void;
   children: ReactNode;
 };
 
-function SetupFrame({
-  client,
-  parityRoot,
-  onLeave,
-  children,
-}: SetupFrameProps) {
+function SetupFrame({ client, onLeave, children }: SetupFrameProps) {
   return (
-    <div className="mx-auto w-full max-w-xl" data-parity-root={parityRoot}>
+    <div className="mx-auto w-full max-w-xl">
       <PortalBackLink
         navigationLabel="Back to the client"
         onClick={onLeave}
@@ -114,7 +106,7 @@ function ProgramSetupNotReady({ client }: { client: SetupClient }) {
   const her = possessivePronoun(client.gender).lower;
 
   return (
-    <SetupFrame client={client} parityRoot="ProgramSetupNotReady">
+    <SetupFrame client={client}>
       <DeadEndPanel
         announcement="none"
         description={`The program opens once ${her} answers are approved.`}
@@ -197,11 +189,7 @@ function ProgramSetupSheet({ setup }: { setup: ReadySetup }) {
   }
 
   return (
-    <SetupFrame
-      client={setup.client}
-      onLeave={leave}
-      parityRoot="ProgramSetupSheet"
-    >
+    <SetupFrame client={setup.client} onLeave={leave}>
       <PortalPageHeader
         headingId={headingId}
         title={programSetupTitle(setup)}
@@ -230,15 +218,12 @@ function ProgramSetupSheet({ setup }: { setup: ReadySetup }) {
           }
           headingId={headingId}
         >
-          <div
-            className="grid gap-6 px-5 py-6 sm:px-6"
-            data-parity="setup-fields"
-          >
+          <div className="grid gap-6 px-5 py-6 sm:px-6">
             <ProgramSetupFields choices={setup.choices} form={form} />
             {failed && <Alert>{NOT_CREATED_MESSAGE}</Alert>}
           </div>
         </SettingsSection>
-        <p className="sr-only" data-parity="saving-status" role="status">
+        <p className="sr-only" role="status">
           {isSubmitting ? SAVING_MESSAGE : ""}
         </p>
       </form>

@@ -2,13 +2,12 @@ import type { LucideIcon } from "lucide-react";
 import type { HTMLAttributes, ReactNode, Ref } from "react";
 
 import { cn } from "../lib/cn";
-import type { DataAttributes } from "../lib/data-attributes";
 import { WIDGET_TITLE_CLASS } from "../lib/typography";
 import { cardVariants } from "../primitives/card";
 import { Label, RequiredMark } from "../primitives/label";
 import { PanelTitleIcon } from "./panel-title-icon";
 
-type SettingsSectionProps = DataAttributes & {
+type SettingsSectionProps = {
   headingId: string;
   headingRef?: Ref<HTMLHeadingElement>;
   title?: ReactNode;
@@ -28,11 +27,9 @@ export function SettingsSection({
   footer,
   className,
   children,
-  ...dataAttributes
 }: SettingsSectionProps) {
   return (
     <section
-      {...dataAttributes}
       aria-labelledby={headingId}
       className={cn(
         cardVariants({ variant: "panel" }),
@@ -77,21 +74,13 @@ export function SettingsRows({ children }: { children: ReactNode }) {
 
 const ROW_PADDING_CLASS = "px-5 py-5 sm:px-6";
 
-type SettingsBodyProps = DataAttributes & {
+type SettingsBodyProps = {
   className?: string;
   children: ReactNode;
 };
 
-export function SettingsBody({
-  className,
-  children,
-  ...dataAttributes
-}: SettingsBodyProps) {
-  return (
-    <div {...dataAttributes} className={cn(ROW_PADDING_CLASS, className)}>
-      {children}
-    </div>
-  );
+export function SettingsBody({ className, children }: SettingsBodyProps) {
+  return <div className={cn(ROW_PADDING_CLASS, className)}>{children}</div>;
 }
 
 type SettingsRowContainer = "div" | "fieldset";

@@ -155,7 +155,6 @@ export function StoreCartDrawer(props: { botDetection: BotDetectionConfig }) {
       <SheetContent
         className="p-0 sm:max-w-md"
         closeButtonRef={closeButtonRef}
-        data-parity-root="CartDrawer"
         onOpenAutoFocus={(event) => {
           if (notice !== "payment-not-completed") {
             return;
@@ -175,10 +174,7 @@ export function StoreCartDrawer(props: { botDetection: BotDetectionConfig }) {
           focusTarget?.focus();
         }}
       >
-        <div
-          className="border-b border-border-subtle bg-surface-page px-6 py-6"
-          data-parity="cart-header"
-        >
+        <div className="border-b border-border-subtle bg-surface-page px-6 py-6">
           <SheetTitle className="flex items-center gap-2 !text-display-sm leading-8">
             <ShoppingBag aria-hidden="true" className="text-brand-primary" />
             Your cart
@@ -187,10 +183,7 @@ export function StoreCartDrawer(props: { botDetection: BotDetectionConfig }) {
             Review your cart and tell us which email to use.
           </SheetDescription>
         </div>
-        <div
-          className="flex min-h-0 flex-1 flex-col overflow-y-auto p-6"
-          data-parity="cart-body"
-        >
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-6">
           {checkout.step === "cart" ? (
             <CartReview
               catalogFailed={catalogQuery.isError}
@@ -198,11 +191,7 @@ export function StoreCartDrawer(props: { botDetection: BotDetectionConfig }) {
               currency={currency}
               notice={
                 notice === "payment-not-completed" ? (
-                  <DismissibleNotice
-                    className="mb-2"
-                    data-parity="payment-not-completed-notice"
-                    onDismiss={dismissNotice}
-                  >
+                  <DismissibleNotice className="mb-2" onDismiss={dismissNotice}>
                     {PAYMENT_NOT_COMPLETED_NOTICE}
                   </DismissibleNotice>
                 ) : null
@@ -302,10 +291,7 @@ function CartReview(props: {
           />
         ))}
       </ul>
-      <div
-        className="mt-auto border-t border-border-subtle pt-6"
-        data-parity="cart-summary"
-      >
+      <div className="mt-auto border-t border-border-subtle pt-6">
         <CartTotal currency={props.currency} products={props.products} />
         <Button
           onClick={props.onContinue}
@@ -341,9 +327,7 @@ function CartTotal(props: {
     <dl className="mb-6 flex items-baseline justify-between gap-4">
       <dt className={LABEL_CLASS}>Total</dt>
       <dd>
-        <Price data-parity="cart-total" size="md">
-          {formatStorePrice(total, props.currency)}
-        </Price>
+        <Price size="md">{formatStorePrice(total, props.currency)}</Price>
       </dd>
     </dl>
   );
@@ -357,30 +341,22 @@ function CartProduct(props: {
   const removeProduct = useStoreCart((cart) => cart.removeProduct);
 
   return (
-    <li className="flex gap-4 py-4" data-parity="cart-item">
+    <li className="flex gap-4 py-4">
       <img
         alt=""
         className="h-24 w-20 rounded-field object-cover shadow-card"
-        data-parity="cart-item-cover"
         src={product.cover.url}
       />
       <div className="flex min-w-0 flex-1 flex-col">
-        <p
-          className="font-heading text-base font-medium leading-tight text-text-primary"
-          data-parity="cart-item-title"
-        >
+        <p className="font-heading text-base font-medium leading-tight text-text-primary">
           {product.title}
         </p>
         {product.price ? (
-          <Price className="mt-1" data-parity="cart-line-price" size="sm">
+          <Price className="mt-1" size="sm">
             {formatStorePrice(product.price, props.currency)}
           </Price>
         ) : (
-          <FreeTag
-            className="mt-1 self-start"
-            data-parity="cart-item-type"
-            size="sm"
-          />
+          <FreeTag className="mt-1 self-start" size="sm" />
         )}
         <button
           aria-label={`Remove ${product.title} from cart`}
@@ -475,8 +451,6 @@ function PaidCheckoutDetails(
               <CheckboxField
                 checkboxRef={field.ref}
                 checked={field.value}
-                checkboxParity="delivery-consent-checkbox"
-                data-parity="delivery-consent"
                 disabled={props.isSubmitting}
                 label={
                   <>
@@ -524,12 +498,7 @@ function CartDetailsForm(
         <h2 className="font-heading text-display-sm leading-8 text-text-primary">
           Almost there
         </h2>
-        <p
-          className="mt-2 text-sm text-text-secondary"
-          data-parity="details-intro"
-        >
-          {props.intro}
-        </p>
+        <p className="mt-2 text-sm text-text-secondary">{props.intro}</p>
         {props.children}
         <div className="absolute size-0 overflow-hidden">
           <BotDetectionWidget {...props.botDetectionWidgetProps} />
@@ -543,10 +512,7 @@ function CartDetailsForm(
           </div>
         ) : null}
       </div>
-      <div
-        className="mt-auto flex gap-4 border-t border-border-subtle pt-6"
-        data-parity="details-actions"
-      >
+      <div className="mt-auto flex gap-4 border-t border-border-subtle pt-6">
         <Button
           disabled={props.isSubmitting}
           onClick={props.onBack}
@@ -576,7 +542,7 @@ function CartDetailsFields(props: {
 
   return (
     <>
-      <div className="mt-7" data-parity="email-field">
+      <div className="mt-7">
         <Label className="mb-2" htmlFor="store-acquisition-email" required>
           Email address
         </Label>
@@ -605,8 +571,6 @@ function CartDetailsFields(props: {
             <CheckboxField
               checkboxRef={field.ref}
               checked={field.value}
-              checkboxParity="terms-checkbox"
-              data-parity="terms-consent"
               disabled={props.isSubmitting}
               error={fieldState.error?.message}
               label={
@@ -633,8 +597,6 @@ function CartDetailsFields(props: {
             <CheckboxField
               checkboxRef={field.ref}
               checked={field.value}
-              checkboxParity="marketing-checkbox"
-              data-parity="marketing-consent"
               disabled={props.isSubmitting}
               label={STORE_MARKETING_CONSENT}
               layout="statement"
@@ -643,10 +605,7 @@ function CartDetailsFields(props: {
             />
           )}
         />
-        <p
-          className="text-sm leading-relaxed text-text-secondary"
-          data-parity="privacy-note"
-        >
+        <p className="text-sm leading-relaxed text-text-secondary">
           {props.privacyPurpose} Read our{" "}
           <Link reloadDocument to="/privacy" variant="in-text">
             Privacy Policy
@@ -663,7 +622,7 @@ function PaidOrderSummary(props: {
   products: readonly StoreProduct[];
 }) {
   return (
-    <div className="mt-6" data-parity="order-summary-block">
+    <div className="mt-6">
       <h3 className={EYEBROW_CLASS}>Your order</h3>
       <StoreOrderSummary
         className="mt-2"
@@ -743,10 +702,7 @@ function StoreAcquisitionError(props: { id?: string; message: string }) {
 function AcquisitionSuccess() {
   return (
     <div className="m-auto text-center">
-      <span
-        className="mx-auto mb-5 flex size-16 items-center justify-center rounded-full bg-feedback-success-soft text-feedback-success"
-        data-parity="sent-icon"
-      >
+      <span className="mx-auto mb-5 flex size-16 items-center justify-center rounded-full bg-feedback-success-soft text-feedback-success">
         <CheckCircle2 aria-hidden="true" size={32} />
       </span>
       <h2 className="font-heading text-display-md text-text-primary">

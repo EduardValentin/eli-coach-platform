@@ -16,7 +16,6 @@ type JoinCallLinkProps = {
 export function JoinCallLink({ joinPath, tone }: JoinCallLinkProps) {
   return (
     <RowActionLink
-      data-parity-root="JoinCallLink"
       icon={Video}
       reloadDocument
       to={joinPath}

@@ -34,7 +34,6 @@ export function CheckInDayNote({
         "flex max-w-measure items-baseline gap-2 text-text-primary",
         SIZE_CLASS[size],
       )}
-      data-parity="check-in-day"
     >
       <CheckInDot className="translate-y-[-0.05em]" size="md" />
       <span>

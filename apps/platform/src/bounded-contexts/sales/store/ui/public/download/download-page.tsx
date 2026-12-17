@@ -28,10 +28,7 @@ export default function DownloadRoute() {
   const contents = useStoreDownloadContentsFetcher(token);
 
   return (
-    <div
-      className="min-h-screen w-full bg-surface-page pb-24"
-      data-parity-root="DownloadPage"
-    >
+    <div className="min-h-screen w-full bg-surface-page pb-24">
       <div className="mx-auto max-w-2xl px-6 pt-32">
         <DownloadState contents={contents} token={token} />
       </div>
@@ -129,31 +126,21 @@ function DownloadResources({
   resources: readonly StoreDownloadResource[];
 }) {
   return (
-    <ul
-      className={cn(cardVariants(), "mb-10 divide-y divide-stroke-faint")}
-      data-parity="download-resources"
-    >
+    <ul className={cn(cardVariants(), "mb-10 divide-y divide-stroke-faint")}>
       {resources.map((resource, position) => (
         <li
           className="flex items-center gap-4 p-5"
-          data-parity="download-resource"
           key={`${position}-${resource.title}`}
         >
           <span className="flex size-11 shrink-0 items-center justify-center rounded-compact bg-brand-primary-soft text-brand-primary">
             <FileText aria-hidden="true" size={20} />
           </span>
           <span className="flex flex-col">
-            <span
-              className="font-medium text-text-primary"
-              data-parity="download-resource-title"
-            >
+            <span className="font-medium text-text-primary">
               {resource.title}
             </span>
             {resource.typeLabels.length > 0 && (
-              <span
-                className="text-xs uppercase tracking-wider text-copy-muted"
-                data-parity="download-resource-type"
-              >
+              <span className="text-xs uppercase tracking-wider text-copy-muted">
                 {resource.typeLabels.join(", ")}
               </span>
             )}

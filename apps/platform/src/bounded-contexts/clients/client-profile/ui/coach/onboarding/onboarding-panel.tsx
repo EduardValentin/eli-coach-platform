@@ -66,10 +66,7 @@ function RequestStatus({ request }: { request: OpenDetailRequest }) {
   const timeZone = useCalendarDayTimeZone();
 
   return (
-    <div
-      className="space-y-1 text-sm text-text-secondary"
-      data-parity="request-status"
-    >
+    <div className="space-y-1 text-sm text-text-secondary">
       <p className="flex items-center gap-2">
         <MessageSquareText aria-hidden="true" size={16} />
         {waitingLine(
@@ -92,20 +89,10 @@ function StageActions({ onApprove, onReview, stage }: StageActionsProps) {
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-col gap-3 sm:flex-row">
-        <Button
-          data-parity="review-action"
-          onClick={onReview}
-          size="sm"
-          variant="outline"
-        >
+        <Button onClick={onReview} size="sm" variant="outline">
           {REVIEW_ACTIONS[stage]}
         </Button>
-        <Button
-          data-parity="approve-action"
-          onClick={onApprove}
-          size="sm"
-          variant="primary"
-        >
+        <Button onClick={onApprove} size="sm" variant="primary">
           {APPROVE_ACTION}
         </Button>
       </div>
@@ -150,7 +137,7 @@ function SubmittedOnboarding({
 
   return (
     <div className="space-y-6">
-      <div className="space-y-3" data-parity="answers-section">
+      <div className="space-y-3">
         <h3 className="text-sm font-medium text-text-primary">
           {ANSWERS_HEADING}
         </h3>
@@ -210,7 +197,6 @@ export function OnboardingPanel({
   const frame = {
     action: statusBadge,
     className: "mb-8",
-    "data-parity-root": "OnboardingPanel",
     headingId: "onboarding-panel-heading",
     icon: ClipboardList,
     title: PANEL_TITLE,

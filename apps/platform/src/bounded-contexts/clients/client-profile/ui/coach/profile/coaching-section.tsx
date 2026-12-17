@@ -70,8 +70,6 @@ type CoachingProblems = Parameters<typeof sharedFactProblemMessages>[0];
 
 const HEADING_ID = "client-profile-coaching-heading";
 
-const PARITY_ROOT = "ClientProfileCoaching";
-
 const COACH_ONLY_FIELDS = [
   COACHING_FIELDS.level,
   COACHING_FIELDS.primaryGoal,
@@ -210,7 +208,6 @@ function CoachingForm({ clientId, profile }: CoachingFormProps) {
         id: HEADING_ID,
         title: "Coaching",
       }}
-      parityRoot={PARITY_ROOT}
       submission={{ changed: form.formState.isDirty, onSubmit: submit, saving }}
     >
       <ProfileFieldRows
@@ -235,17 +232,9 @@ export function CoachingSection({ clientId, profile }: CoachingSectionProps) {
   const possessive = possessivePronoun(profile.identity.gender);
 
   return (
-    <SettingsSection
-      data-parity-root={PARITY_ROOT}
-      headingId={HEADING_ID}
-      icon={Dumbbell}
-      title="Coaching"
-    >
+    <SettingsSection headingId={HEADING_ID} icon={Dumbbell} title="Coaching">
       <SettingsBody>
-        <p
-          className="text-sm text-text-secondary"
-          data-parity="coaching-pending"
-        >
+        <p className="text-sm text-text-secondary">
           These fill in once {possessive.lower} answers are approved.
         </p>
       </SettingsBody>

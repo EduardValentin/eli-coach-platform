@@ -104,7 +104,6 @@ export function WeekAgenda({
     <ol
       aria-label="Days of the week"
       className="grid gap-2 sheet:grid-cols-7 sheet:gap-x-(--week-column-gap) sheet:gap-y-0"
-      data-parity-root="WeekAgenda"
     >
       {days.map((day) => (
         <li

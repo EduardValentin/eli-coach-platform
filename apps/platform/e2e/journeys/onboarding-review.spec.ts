@@ -5,7 +5,7 @@ import { daysAfter } from "../support/paid-clients";
 import {
   BONE_OR_JOINT_PROBLEM_LIST,
   BOOKING_CONTACT,
-  PROTOTYPE_DETAIL_REQUEST,
+  SAMPLE_DETAIL_REQUEST,
   SEEDED_PREFERENCE_READINGS,
   SLEEP_HOURS,
 } from "../support/submitted-clients";
@@ -23,7 +23,7 @@ const NUTRITION_FORM = "Food and daily life";
 const SAFETY_FORM = "A few safety questions";
 const GOAL_FORM = "Your goal and your week";
 const CYCLE_FORM = "Your cycle and hormonal health";
-const NOTE = PROTOTYPE_DETAIL_REQUEST.note;
+const NOTE = SAMPLE_DETAIL_REQUEST.note;
 
 const dayMonthFormatter = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
@@ -135,7 +135,7 @@ test(
     }
     const [request] = await onboardingRecords.detailRequests();
     expect(request).toMatchObject({
-      questionIds: PROTOTYPE_DETAIL_REQUEST.questions,
+      questionIds: SAMPLE_DETAIL_REQUEST.questions,
       note: NOTE,
       answeredAt: null,
     });
@@ -387,7 +387,7 @@ test(
     // act
     const earlyRequest = await portalRequests.requestDetails(
       client.clientId,
-      PROTOTYPE_DETAIL_REQUEST,
+      SAMPLE_DETAIL_REQUEST,
     );
 
     // assert
@@ -411,7 +411,7 @@ test(
       await portalRequests.openReview(client.clientId),
       await portalRequests.requestDetails(
         client.clientId,
-        PROTOTYPE_DETAIL_REQUEST,
+        SAMPLE_DETAIL_REQUEST,
       ),
       await portalRequests.approveAnswers(client.clientId),
     ];
@@ -432,7 +432,7 @@ test(
     const whileWaiting = [
       await portalRequests.requestDetails(
         needsDetails.clientId,
-        PROTOTYPE_DETAIL_REQUEST,
+        SAMPLE_DETAIL_REQUEST,
       ),
       await portalRequests.approveAnswers(needsDetails.clientId),
     ];

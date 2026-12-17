@@ -2,13 +2,12 @@ import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { cn } from "../lib/cn";
-import type { DataAttributes } from "../lib/data-attributes";
 import { cardVariants } from "../primitives/card";
 import { VALUE_LG_CLASS, WIDGET_TITLE_CLASS } from "../lib/typography";
 import { PanelTitleIcon } from "./panel-title-icon";
 import type { WidgetDensity } from "./widget-density";
 
-type PortalWidgetProps = DataAttributes & {
+type PortalWidgetProps = {
   title: ReactNode;
   icon?: LucideIcon;
   titleAdornment?: ReactNode;
@@ -52,7 +51,7 @@ const FOOTER_CLASS: Record<WidgetDensity, string> = {
 
 const VOICE_CLASS = "font-heading text-2xl tracking-tight text-text-primary";
 
-type PortalWidgetPanelProps = DataAttributes & {
+type PortalWidgetPanelProps = {
   headingId: string;
   density?: WidgetDensity;
   className?: string;
@@ -64,11 +63,9 @@ export function PortalWidgetPanel({
   density = "default",
   className,
   children,
-  ...dataAttributes
 }: PortalWidgetPanelProps) {
   return (
     <section
-      {...dataAttributes}
       aria-labelledby={headingId}
       className={cn(PANEL_CLASS[density], className)}
     >
@@ -91,11 +88,9 @@ export function PortalWidget({
   footer,
   className,
   children,
-  ...dataAttributes
 }: PortalWidgetProps) {
   return (
     <PortalWidgetPanel
-      {...dataAttributes}
       className={className}
       density={density}
       headingId={headingId}

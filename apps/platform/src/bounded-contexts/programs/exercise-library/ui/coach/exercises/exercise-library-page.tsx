@@ -47,7 +47,7 @@ export default function ExerciseLibraryRoute() {
   const heading = useRef<HTMLHeadingElement>(null);
 
   return (
-    <div className="w-full" data-parity-root="TrainingHub">
+    <div className="w-full">
       <PortalPageHeader
         actions={
           <Link

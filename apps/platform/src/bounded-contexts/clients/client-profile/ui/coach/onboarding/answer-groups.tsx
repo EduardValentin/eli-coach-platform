@@ -61,7 +61,6 @@ function AnswerQuestion({ answer, question, review }: AnswerQuestionProps) {
       <Checkbox
         checked={includesQuestion(review.flagged, question)}
         className="mt-0.5"
-        data-parity={`flag-${answer.fieldId}`}
         onCheckedChange={() => review.onToggleFlag(question)}
       />
       <span>
@@ -86,9 +85,7 @@ function AnswerRow({ answer, asked, question, review }: AnswerRowProps) {
       >
         <ReviewAnswerValue answer={answer} />
         {includesQuestion(asked, question) ? (
-          <Badge data-parity="asked-again" tone="pending">
-            {ASKED_AGAIN}
-          </Badge>
+          <Badge tone="pending">{ASKED_AGAIN}</Badge>
         ) : null}
       </dd>
     </div>
@@ -105,7 +102,6 @@ export function AnswerGroups({ forms, view }: AnswerGroupsProps) {
   return (
     <Accordion
       className={cn(cardVariants({ variant: "inset" }), "px-4 py-0 sm:px-5")}
-      data-parity="answers"
       onValueChange={view.onOpenForms}
       type="multiple"
       value={view.openForms}
@@ -114,18 +110,11 @@ export function AnswerGroups({ forms, view }: AnswerGroupsProps) {
         const askedCount = askedInForm(form, view.asked);
 
         return (
-          <AccordionItem
-            data-parity={`answer-group-${form.formId}`}
-            key={form.formId}
-            value={form.formId}
-          >
-            <AccordionTrigger data-parity={`form-${form.formId}`}>
+          <AccordionItem key={form.formId} value={form.formId}>
+            <AccordionTrigger>
               <span className="flex flex-1 flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                 <span className="text-base font-medium">{form.title}</span>
-                <span
-                  className="flex items-center gap-2 text-xs font-normal text-text-secondary"
-                  data-parity="answered-count"
-                >
+                <span className="flex items-center gap-2 text-xs font-normal text-text-secondary">
                   {askedCount > 0 ? (
                     <Badge tone="pending">{askedAgainCount(askedCount)}</Badge>
                   ) : null}

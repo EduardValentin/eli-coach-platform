@@ -89,7 +89,7 @@ function ExerciseNotFound({
   heading: RefObject<HTMLHeadingElement | null>;
 }) {
   return (
-    <div data-parity-root="ClientExercise">
+    <div>
       <PortalPageHeader title="Exercise" headingRef={heading} />
       <EmptyState
         icon={SearchX}
@@ -120,7 +120,7 @@ export function OwnExercise({ view }: { view: OwnExerciseView }) {
   const hasVideo = exercise.videoPath !== null;
 
   return (
-    <div data-parity-root="ClientExercise">
+    <div>
       <PortalBackLink to={CLIENT_PROGRAM_PATH}>Back to program</PortalBackLink>
       <PortalPageHeader
         eyebrow="Exercise"

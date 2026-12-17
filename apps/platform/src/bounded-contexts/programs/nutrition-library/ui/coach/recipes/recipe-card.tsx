@@ -33,11 +33,9 @@ export function RecipeCard({ recipe, tags }: RecipeCardProps) {
         cardVariants({ variant: "item" }),
         "flex flex-col overflow-hidden",
       )}
-      data-parity-root="RecipeCard"
     >
       <ItemVisual
         className="h-32 w-full"
-        data-parity="recipe-visual"
         icon={recipeGlyphOf(recipe.icon)}
         name={recipe.name}
         photo={
@@ -59,10 +57,7 @@ export function RecipeCard({ recipe, tags }: RecipeCardProps) {
               <Clock aria-hidden="true" size={12} /> {recipe.totalMinutes} min
             </span>
           </div>
-          <div
-            className="flex items-center justify-end"
-            data-parity="library-item-actions"
-          >
+          <div className="flex items-center justify-end">
             <RowActionsMenu
               actions={[
                 {
@@ -79,11 +74,7 @@ export function RecipeCard({ recipe, tags }: RecipeCardProps) {
 
         <div>
           <p className={cn("mb-1.5", EYEBROW_CLASS)}>Per recipe</p>
-          <MacroTiles
-            kcalTone="quiet"
-            macros={recipe.macros}
-            parity="recipe-macro-tiles"
-          />
+          <MacroTiles kcalTone="quiet" macros={recipe.macros} />
         </div>
 
         {recipeTags.length > 0 && (

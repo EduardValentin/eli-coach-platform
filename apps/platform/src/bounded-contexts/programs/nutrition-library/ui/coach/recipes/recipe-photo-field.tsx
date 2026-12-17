@@ -134,7 +134,6 @@ export function RecipePhotoField({
       <div className="relative overflow-hidden rounded-card">
         <ItemVisual
           className="h-40 w-full rounded-card"
-          data-parity="recipe-visual"
           icon={recipeGlyphOf(icon)}
           iconSize={48}
           name={shownName}
@@ -157,7 +156,6 @@ export function RecipePhotoField({
         {shownSrc === null && (
           <Button
             aria-label="Upload recipe photo"
-            data-parity="recipe-photo-upload"
             onClick={chooseFile}
             ref={uploadButton}
             size="sm"
@@ -170,19 +168,11 @@ export function RecipePhotoField({
         )}
         {children}
       </div>
-      <div
-        className="empty:hidden"
-        data-parity="recipe-photo-problem"
-        id={problemId}
-        role="alert"
-      >
+      <div className="empty:hidden" id={problemId} role="alert">
         {photo.problem && <InlineProblem>{photo.problem}</InlineProblem>}
       </div>
       {upload === "failed" && (
-        <Alert
-          action={<AlertAction onClick={onRetry}>Try again</AlertAction>}
-          data-parity="recipe-photo-upload-failed"
-        >
+        <Alert action={<AlertAction onClick={onRetry}>Try again</AlertAction>}>
           {UPLOAD_FAILED}
         </Alert>
       )}

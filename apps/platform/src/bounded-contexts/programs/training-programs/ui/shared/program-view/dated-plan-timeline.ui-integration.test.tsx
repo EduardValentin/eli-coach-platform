@@ -349,9 +349,8 @@ describe("the dated plan timeline that anchors to the weeks that have pages", ()
     const weeks = foundationWeeks();
     expect(visibleFace(weeks[0])).toEqual(["1", "4 Dec"]);
     expect(visibleFace(weeks[1])).toEqual(["2", "11 Dec"]);
-    expect(
-      weeks[2].querySelector("[data-parity='plan-week-check-in']"),
-    ).not.toBeNull();
+    expect(weeks[2]).toHaveTextContent(/check-in form/);
+    expect(weeks[1]).not.toHaveTextContent(/check-in form/);
     expect(
       screen.getByText("Check-in form day, every two weeks"),
     ).toBeInTheDocument();

@@ -56,7 +56,6 @@ function PortalPillLink(props: {
       <div>
         <Link
           className="text-2xl font-medium tracking-wide text-brand-primary"
-          data-parity="portal-link"
           to={destination.href}
         >
           {destination.label}
@@ -76,7 +75,6 @@ function PortalPillLink(props: {
         }),
         "hidden md:inline-flex",
       )}
-      data-parity="portal-link"
       to={destination.href}
     >
       {destination.label}

@@ -155,8 +155,6 @@ const BellTrigger = forwardRef<HTMLButtonElement, BellTriggerProps>(
           unreadCount > 0 ? `${BELL_TITLE}, ${unreadCount} unread` : BELL_TITLE
         }
         className={cn("relative", className)}
-        data-parity-root="NotificationBell"
-        data-parity="notification-bell-trigger"
         ref={ref}
         variant="filled"
         {...buttonProps}
@@ -201,7 +199,6 @@ function BellHeader(props: BellHeaderProps) {
             "flex items-center gap-1 text-xs font-semibold text-primary transition-colors hover:text-primary-hover",
             styles.markAll,
           )}
-          data-parity="notification-mark-all"
           onClick={onMarkAllRead}
           type="button"
         >
@@ -227,21 +224,15 @@ function BellList(props: BellListProps) {
   const { className, items, onOpenItem } = props;
 
   return (
-    <div
-      className={cn("overflow-y-auto bg-surface-base", className)}
-      data-parity="notification-scroll"
-    >
+    <div className={cn("overflow-y-auto bg-surface-base", className)}>
       {items.length === 0 ? (
-        <p
-          className="p-8 text-center text-sm text-text-secondary"
-          data-parity="notification-empty"
-        >
+        <p className="p-8 text-center text-sm text-text-secondary">
           No notifications yet.
         </p>
       ) : (
-        <ul className="flex flex-col" data-parity="notification-list">
+        <ul className="flex flex-col">
           {items.map((item) => (
-            <li data-parity="notification-row" key={item.id}>
+            <li key={item.id}>
               <BellRow item={item} onOpen={() => onOpenItem(item.id)} />
             </li>
           ))}
@@ -266,7 +257,6 @@ function BellRow(props: BellRowProps) {
         { "bg-surface-quiet/50": item.unread },
       )}
       data-focus-inset
-      data-parity="notification-link"
       onClick={onOpen}
       to={item.href}
     >
@@ -292,10 +282,7 @@ function BellRow(props: BellRowProps) {
         <span className="mt-1 line-clamp-2 block text-xs text-text-secondary">
           {item.line}
         </span>
-        <span
-          className="mt-2 block text-micro font-semibold tracking-widest text-text-secondary uppercase"
-          data-parity="notification-age"
-        >
+        <span className="mt-2 block text-micro font-semibold tracking-widest text-text-secondary uppercase">
           {item.ago}
         </span>
       </span>

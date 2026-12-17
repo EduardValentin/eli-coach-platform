@@ -68,16 +68,13 @@ export function NutritionDayPhone() {
     <div
       aria-hidden="true"
       className="-mx-6 mb-10 flex h-[340px] items-start justify-center overflow-hidden [mask-image:linear-gradient(to_bottom,black_calc(100%-24px),transparent)] lg:-mx-24 lg:@public-nutrition-columns:col-span-5 lg:@public-nutrition-columns:mx-0 lg:@public-nutrition-columns:mt-12 lg:@public-nutrition-columns:mb-0 lg:@public-nutrition-columns:h-auto lg:@public-nutrition-columns:justify-start lg:@public-nutrition-columns:overflow-visible lg:@public-nutrition-columns:[mask-image:none]"
-      data-parity="nutrition-phone"
+      data-testid="nutrition-phone"
     >
       <PhoneFrame
         className="aspect-9/16 w-(--size-public-platform-phone-base) shrink-0 sm:w-(--size-public-platform-phone-sm)"
         statusBarVariant="dark"
       >
-        <div
-          className="absolute inset-0 flex flex-col gap-2.5 overflow-hidden bg-gradient-to-b from-brand-primary-soft via-surface-base to-surface-base px-4 pt-12 text-left"
-          data-parity="nutrition-phone-screen"
-        >
+        <div className="absolute inset-0 flex flex-col gap-2.5 overflow-hidden bg-gradient-to-b from-brand-primary-soft via-surface-base to-surface-base px-4 pt-12 text-left">
           <div>
             <p className={EYEBROW_CLASS_NAME}>My nutrition</p>
             <p className="mt-0.5 text-phone-title leading-snug font-semibold text-text-primary">
@@ -95,7 +92,7 @@ export function NutritionDayPhone() {
                     "rounded-compact bg-brand-primary text-brand-primary-foreground":
                       isToday,
                   })}
-                  data-parity={`nutrition-phone-day-${index + 1}`}
+                  data-testid={`nutrition-phone-day-${index + 1}`}
                   key={date}
                 >
                   <span
@@ -120,7 +117,7 @@ export function NutritionDayPhone() {
 
           <div
             className={cn(CARD_CLASS_NAME, "p-3")}
-            data-parity="nutrition-phone-target"
+            data-testid="nutrition-phone-target"
           >
             <p className={EYEBROW_CLASS_NAME}>Daily target</p>
             <div className="mt-1 mb-2 flex items-baseline gap-1.5">
@@ -131,7 +128,7 @@ export function NutritionDayPhone() {
             </div>
             <div className="grid grid-cols-3 gap-2.5">
               {MACROS.map(({ id, name, target, fillClassName }) => (
-                <div data-parity={`nutrition-phone-macro-${id}`} key={id}>
+                <div data-testid={`nutrition-phone-macro-${id}`} key={id}>
                   <div className="flex items-baseline justify-between text-phone-caption">
                     <span className="font-medium text-text-primary">
                       {name}
@@ -140,14 +137,8 @@ export function NutritionDayPhone() {
                       {target}
                     </span>
                   </div>
-                  <div
-                    className="mt-0.75 h-1 rounded-full bg-border-default"
-                    data-parity={`nutrition-phone-macro-track-${id}`}
-                  >
-                    <div
-                      className={cn("h-full rounded-full", fillClassName)}
-                      data-parity={`nutrition-phone-macro-fill-${id}`}
-                    />
+                  <div className="mt-0.75 h-1 rounded-full bg-border-default">
+                    <div className={cn("h-full rounded-full", fillClassName)} />
                   </div>
                 </div>
               ))}
@@ -158,24 +149,21 @@ export function NutritionDayPhone() {
             {MEALS.map(({ id, name, dish, caloriesAndPrepTime, DishIcon }) => (
               <div
                 className={cn(CARD_CLASS_NAME, "px-3 py-2.5")}
-                data-parity={`nutrition-phone-meal-${id}`}
+                data-testid={`nutrition-phone-meal-${id}`}
                 key={id}
               >
                 <div className="flex items-center justify-between">
                   <p className={EYEBROW_CLASS_NAME}>{name}</p>
                   <span
                     className="inline-flex items-center gap-0.75 rounded-full border px-1.5 py-px text-phone-caption leading-tight font-medium text-text-primary"
-                    data-parity={`nutrition-phone-swap-${id}`}
+                    data-testid={`nutrition-phone-swap-${id}`}
                   >
                     <ArrowLeftRight aria-hidden="true" size={8} />
                     Swap
                   </span>
                 </div>
                 <div className="mt-1.5 flex items-center gap-2">
-                  <span
-                    className="flex size-7 shrink-0 items-center justify-center rounded-field bg-brand-primary-soft text-brand-primary"
-                    data-parity={`nutrition-phone-dish-icon-${id}`}
-                  >
+                  <span className="flex size-7 shrink-0 items-center justify-center rounded-field bg-brand-primary-soft text-brand-primary">
                     <DishIcon aria-hidden="true" size={14} />
                   </span>
                   <div className="min-w-0">

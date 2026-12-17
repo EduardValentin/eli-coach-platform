@@ -25,14 +25,13 @@ type ProfileReadingId = "age" | "gender" | "country" | "phone";
 type ProfileReading = {
   id: ProfileReadingId;
   label: string;
-  parity: string;
 };
 
 const PROFILE_READINGS: readonly ProfileReading[] = [
-  { id: "age", label: "Age", parity: "profile-age" },
-  { id: "gender", label: "Gender", parity: "profile-gender" },
-  { id: "country", label: "Country", parity: "profile-country" },
-  { id: "phone", label: "Phone", parity: "profile-phone" },
+  { id: "age", label: "Age" },
+  { id: "gender", label: "Gender" },
+  { id: "country", label: "Country" },
+  { id: "phone", label: "Phone" },
 ];
 
 export function ClientProfileBlock({
@@ -55,14 +54,9 @@ export function ClientProfileBlock({
 
   return (
     <PortalWidget
-      data-parity-root="ClientProfileBlock"
       className="mb-8"
       footer={
-        <WidgetLink
-          data-parity="view-profile"
-          to={coachClientProfilePath(clientId)}
-          trailing="arrow"
-        >
+        <WidgetLink to={coachClientProfilePath(clientId)} trailing="arrow">
           View profile
         </WidgetLink>
       }
@@ -77,7 +71,6 @@ export function ClientProfileBlock({
             as="dl-item"
             label={reading.label}
             value={values[reading.id]}
-            valueParity={reading.parity}
           />
         ))}
         <Reading
@@ -85,7 +78,6 @@ export function ClientProfileBlock({
           className="col-span-full"
           label="Email"
           value={identity.email}
-          valueParity="profile-email"
         />
       </dl>
     </PortalWidget>

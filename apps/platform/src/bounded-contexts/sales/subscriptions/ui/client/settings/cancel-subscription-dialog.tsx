@@ -36,9 +36,7 @@ export function CancelSubscriptionDialog({
       tone="destructive"
     >
       {dialog.problem && (
-        <InlineProblem data-parity="cancel-problem" role="alert">
-          {dialog.problem}
-        </InlineProblem>
+        <InlineProblem role="alert">{dialog.problem}</InlineProblem>
       )}
     </ConfirmDialog>
   );

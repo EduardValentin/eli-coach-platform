@@ -20,12 +20,10 @@ type DialogContentProps = Omit<
   "onCloseAutoFocus" | "onOpenAutoFocus" | "title"
 > & {
   description?: React.ReactNode;
-  descriptionParity?: string;
   details?: React.ReactNode;
   dismissal?: DialogDismissal;
   footer: React.ReactNode;
   footerAlignment?: DialogFooterAlignment;
-  footerParity?: string;
   returnFocusTo?: React.RefObject<HTMLElement | null>;
   size?: DialogSize;
   title: React.ReactNode;
@@ -55,12 +53,10 @@ export function DialogContent({
   children,
   className,
   description,
-  descriptionParity,
   details,
   dismissal,
   footer,
   footerAlignment = "content",
-  footerParity,
   size = "compact",
   title,
   ...props
@@ -79,7 +75,6 @@ export function DialogContent({
           className={sizeClasses.description}
           description={description}
           details={details}
-          parity={descriptionParity}
         />
       </div>
       <DialogBody size={size}>{children}</DialogBody>
@@ -87,7 +82,6 @@ export function DialogContent({
         className={cn(sizeClasses.footer, {
           "flex justify-end": footerAlignment === "end",
         })}
-        data-parity={footerParity}
       >
         {footer}
       </div>
@@ -99,27 +93,21 @@ function DialogDescription({
   className,
   description,
   details,
-  parity,
 }: {
   className: string | undefined;
   description: React.ReactNode;
   details: React.ReactNode;
-  parity: string | undefined;
 }) {
   if (details === undefined) {
     return (
-      <DialogFrameDescription className={className} data-parity={parity}>
+      <DialogFrameDescription className={className}>
         {description}
       </DialogFrameDescription>
     );
   }
 
   return (
-    <DialogFrameDescription
-      asChild
-      className={cn("grid gap-2", className)}
-      data-parity={parity}
-    >
+    <DialogFrameDescription asChild className={cn("grid gap-2", className)}>
       <div>
         {description ? <p>{description}</p> : null}
         {details}

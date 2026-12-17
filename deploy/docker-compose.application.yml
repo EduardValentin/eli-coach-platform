@@ -54,21 +54,6 @@ services:
       - edge
       - internal
 
-  design-reference:
-    image: ${DESIGN_REFERENCE_IMAGE}
-    container_name: eli-coach-platform-${DEPLOY_ENV}-design-reference-${STACK_COLOR}
-    profiles: ["test"]
-    restart: unless-stopped
-    logging: *logging
-    labels:
-      logging: promtail
-      env: ${DEPLOY_ENV}
-      app: eli-coach-platform
-      service: design-reference
-      host: ${HOST_LABEL}
-    networks:
-      - edge
-
 networks:
   edge:
     external: true

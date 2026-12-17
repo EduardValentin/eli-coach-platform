@@ -131,7 +131,6 @@ function ExerciseBlock({ session, row, context, place }: ExerciseBlockProps) {
           "grid grid-cols-1 gap-x-8 gap-y-1 @3xl:grid-rows-[auto_1fr]",
           TABLE_BESIDE_CLASS,
         )}
-        data-parity="exercise"
       >
         <div className="@3xl:col-start-1 @3xl:row-start-1">
           <div className="flex items-center gap-2.5">

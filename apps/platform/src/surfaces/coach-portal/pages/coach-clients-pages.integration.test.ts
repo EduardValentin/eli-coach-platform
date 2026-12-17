@@ -276,20 +276,15 @@ describe("coach clients pages integration", () => {
       expect(texts).toContain("Ana Popescu");
       expect(texts).toContain("Back to Clients");
       expect(
-        ["profile-age", "profile-gender", "profile-country"].map((parity) =>
-          readingOf(page, parity),
-        ),
+        ["Age", "Gender", "Country"].map((label) => readingOf(page, label)),
       ).toEqual(["32 (14 Mar 1994)", "Female", "Romania"]);
-      expect(page).toMatch(
-        /data-parity="profile-phone"[^>]*><a[^>]*href="tel:\+40712345678"/,
-      );
-      expect(readingOf(page, "profile-height")).toBeUndefined();
+      expect(page).toMatch(/<a[^>]*href="tel:\+40712345678"/);
       expect(texts).toContain("Assessment call");
       expect(page).toMatch(
         /<button[^>]*aria-expanded="false"[^>]*>(?:(?!<\/button>)[\s\S])*Assessment call/,
       );
-      expect(readingOf(page, "call-date")).toBeUndefined();
-      expect(readingOf(page, "subscription-reduced-price")).toBe("No");
+      expect(readingOf(page, "Call")).toBeUndefined();
+      expect(readingOf(page, "Reduced price")).toBe("No");
       expect(texts).toContain("Invited 21 October · expires 20 November");
       expect(texts).toContain("Re-send invitation");
       expect(texts).toContain("Invited");
@@ -318,9 +313,8 @@ describe("coach clients pages integration", () => {
       const texts = textNodesOf(page);
 
       expect(response.status).toBe(200);
-      expect(readingOf(page, "profile-gender")).toBe("Female");
-      expect(readingOf(page, "profile-country")).toBe("Romania");
-      expect(readingOf(page, "profile-goal")).toBeUndefined();
+      expect(readingOf(page, "Gender")).toBe("Female");
+      expect(readingOf(page, "Country")).toBe("Romania");
       expect(texts).toContain("Awaiting review");
       expect(texts).toContain("Review answers");
       expect(texts).toContain("Approve answers");
@@ -520,7 +514,7 @@ describe("coach clients pages integration", () => {
       expect(texts).toContain("Coaching");
       expect(texts).toContain("Preferences");
       expect(texts).toContain("Upload picture");
-      expect(readingOf(page, "identity-email")).toBe(ANA.email);
+      expect(texts).toContain(ANA.email);
       expect(texts).not.toContain(
         "These fill in once her answers are approved.",
       );
@@ -577,6 +571,9 @@ function scheduleActionOf(page: string): string | undefined {
   return /<button(?:(?!<\/button>)[\s\S])*Schedule check-in/.exec(page)?.[0];
 }
 
-function readingOf(page: string, parity: string): string | undefined {
-  return new RegExp(`data-parity="${parity}"[^>]*>([^<]*)<`).exec(page)?.[1];
+function readingOf(page: string, label: string): string | undefined {
+  const texts = textNodesOf(page);
+  const at = texts.indexOf(label);
+
+  return at === -1 ? undefined : texts[at + 1];
 }

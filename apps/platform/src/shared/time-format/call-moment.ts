@@ -58,7 +58,7 @@ export function formatWeekday(instant: Date, timeZone: string): string {
 }
 
 // Joined from parts because Node and Chromium disagree on the comma after the
-// weekday in en-GB, which broke hydration and prototype parity.
+// weekday in en-GB, which broke hydration.
 export function formatDayFirstDate(instant: Date, timeZone: string): string {
   const part = partReader(formatterFor("dayFirstDate", timeZone), instant);
 

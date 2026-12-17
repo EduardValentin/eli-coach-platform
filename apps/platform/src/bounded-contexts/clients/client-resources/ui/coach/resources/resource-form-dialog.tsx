@@ -189,14 +189,10 @@ function ResourceFileRow({
   const Glyph = RESOURCE_KIND_GLYPHS[kind];
 
   return (
-    <div
-      className="flex items-center gap-3 rounded-field border border-control-border-soft bg-surface-base p-3"
-      data-parity="resource-file-row"
-    >
+    <div className="flex items-center gap-3 rounded-field border border-control-border-soft bg-surface-base p-3">
       <span
         aria-hidden="true"
         className="flex size-10 shrink-0 items-center justify-center rounded-field bg-surface-quiet text-text-secondary"
-        data-parity="resource-file-glyph"
       >
         <Glyph className="size-5" />
       </span>
@@ -251,11 +247,7 @@ function ResourceDetailsFields({
         )}
       </FieldLayout>
 
-      <FieldLayout
-        data-parity="resource-tags-field"
-        error={form.formState.errors.tags?.message}
-        label="Tags"
-      >
+      <FieldLayout error={form.formState.errors.tags?.message} label="Tags">
         {(controlAttributes) => (
           <Controller
             control={form.control}

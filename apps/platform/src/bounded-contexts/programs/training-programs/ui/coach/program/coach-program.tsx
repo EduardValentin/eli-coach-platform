@@ -148,7 +148,7 @@ export function CoachProgram({ view }: { view: ProgramPageView }) {
 
   if (view.state === "draft") {
     return (
-      <div className="w-full pb-12" data-parity-root="ClientProgramPage">
+      <div className="w-full pb-12">
         <ClientPageHeader client={clientLinkOf(view)} title="Program" />
         <NoPublishedVersion page={view} />
       </div>
@@ -166,7 +166,7 @@ export function CoachProgram({ view }: { view: ProgramPageView }) {
     );
 
   return (
-    <div className="w-full pb-12" data-parity-root="ClientProgramPage">
+    <div className="w-full pb-12">
       <ClientPageHeader
         actions={
           <>

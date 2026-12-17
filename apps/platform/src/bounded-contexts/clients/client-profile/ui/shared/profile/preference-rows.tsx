@@ -34,7 +34,6 @@ export function PreferenceRows({ preferences, copy }: PreferenceRowsProps) {
             label: "Why the check-in day can't be changed",
             text: copy.hint,
           }}
-          parity="preference-checkin-day"
           value={
             preferredCheckInWeekday
               ? WEEKDAY_LABELS[preferredCheckInWeekday].full
@@ -45,7 +44,6 @@ export function PreferenceRows({ preferences, copy }: PreferenceRowsProps) {
       <SettingsRow description={copy.channel} title="Channel">
         <ReadOnlyValue
           hint={{ label: "Why the channel can't be changed", text: copy.hint }}
-          parity="preference-channel"
           value={
             preferredChannel
               ? PREFERRED_CHANNEL_LABELS[preferredChannel]

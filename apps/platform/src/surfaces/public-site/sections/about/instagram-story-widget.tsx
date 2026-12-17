@@ -65,7 +65,6 @@ function StoryVideo(props: StoryVideoProps) {
       animate={{ opacity: 1 }}
       aria-label={props.label}
       className="absolute inset-0 size-full object-cover"
-      data-parity="story-media"
       exit={{ opacity: 0 }}
       initial={shouldReduceMotion ? false : { opacity: 0 }}
       muted
@@ -208,7 +207,6 @@ export function InstagramStoryWidget() {
       clock="hidden"
       aria-label="Instagram story preview"
       className="mx-auto aspect-[9/16] w-full max-w-[280px] shrink-0 lg:mx-0 lg:max-w-[340px]"
-      data-parity-root="InstagramWidget"
       statusBarVariant="light"
     >
       <div
@@ -238,24 +236,20 @@ export function InstagramStoryWidget() {
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 bg-gradient-to-b from-surface-inverted/90 via-transparent to-surface-inverted/60"
-          data-parity="story-overlay"
         />
       </div>
 
       <div
         aria-hidden="true"
         className="pointer-events-none absolute left-0 right-0 top-12 z-40 flex gap-1 px-4"
-        data-parity="story-progress"
       >
         {ABOUT_STORIES.map((story, storyIndex) => (
           <div
             key={story.alt}
             className="h-[3px] flex-1 overflow-hidden rounded-full bg-surface-base/30"
-            data-parity={`story-progress-track-${storyIndex + 1}`}
           >
             <div
               className="h-full bg-surface-base transition-all duration-75 ease-linear"
-              data-parity={`story-progress-fill-${storyIndex + 1}`}
               style={{
                 width: `${getStoryProgress({ currentIndex, currentProgress, storyIndex })}%`,
               }}
@@ -266,10 +260,7 @@ export function InstagramStoryWidget() {
 
       <div className="pointer-events-none absolute left-0 right-0 top-[70px] z-40 flex items-center px-4">
         <div className="flex items-center gap-2">
-          <div
-            className="size-8 overflow-hidden rounded-full border border-surface-base"
-            data-parity="story-avatar"
-          >
+          <div className="size-8 overflow-hidden rounded-full border border-surface-base">
             <img
               alt=""
               className="size-full object-cover"
@@ -295,7 +286,6 @@ export function InstagramStoryWidget() {
             className="pointer-events-auto ml-auto -my-2 -mr-3.5 inline-flex size-(--size-control-md) items-center justify-center rounded-full text-text-inverted transition-colors hover:bg-surface-base/10 active:bg-surface-base/20"
             data-focus-inset
             data-focus-on-media
-            data-parity="story-playback"
             onClick={() => setPlayRequested(!playRequested)}
             type="button"
           >

@@ -153,7 +153,6 @@ function WaitlistJoinedMessage(props: { variant: WaitlistFormVariant }) {
     <motion.div
       animate={{ opacity: 1, scale: 1 }}
       className="flex flex-col items-center py-2 outline-none"
-      data-parity="waitlist-success"
       initial={{ opacity: 0, scale: 0.95 }}
       ref={messageRef}
       tabIndex={-1}

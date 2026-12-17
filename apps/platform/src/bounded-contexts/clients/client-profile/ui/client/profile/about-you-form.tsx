@@ -75,7 +75,6 @@ export function AboutYouForm({ identity }: AboutYouFormProps) {
         id: "about-you-heading",
         title: "About you",
       }}
-      parityRoot="ClientProfileAbout"
       submission={{ changed: form.formState.isDirty, onSubmit: submit, saving }}
     >
       <IdentityFields

@@ -20,7 +20,6 @@ export function ChangePaymentMethodButton(
       {({ opening }) => (
         <Button
           aria-busy={opening}
-          data-parity="manage-payment-method"
           disabled={opening}
           size="sm"
           type="submit"

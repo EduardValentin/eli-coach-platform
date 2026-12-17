@@ -1054,7 +1054,7 @@ function recordUnitSaves(answer: () => Response): unknown[] {
 function paymentMethodRow(): HTMLElement {
   const row = within(screen.getByRole("region", { name: "Subscription" }))
     .getByText("Payment method")
-    .closest("[data-parity='subscription-payment-method']");
+    .closest("[data-testid='subscription-payment-method']");
 
   if (!(row instanceof HTMLElement)) {
     throw new Error("No payment method row");
@@ -1090,7 +1090,7 @@ function cancelledWith(rule: OfferedCancellation) {
 function planRow(): HTMLElement {
   const row = within(screen.getByRole("region", { name: "Subscription" }))
     .getByText("3 months of coaching")
-    .closest("[data-parity='subscription-plan']");
+    .closest("[data-testid='subscription-plan']");
 
   if (!(row instanceof HTMLElement)) {
     throw new Error("No plan row");
@@ -1102,7 +1102,7 @@ function planRow(): HTMLElement {
 function cancellationRow(): HTMLElement {
   const row = within(screen.getByRole("region", { name: "Subscription" }))
     .getByText("Cancellation")
-    .closest("[data-parity='subscription-cancellation']");
+    .closest("[data-testid='subscription-cancellation']");
 
   if (!(row instanceof HTMLElement)) {
     throw new Error("No cancellation row");

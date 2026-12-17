@@ -25,7 +25,7 @@ function renderCycleNutrition(
 }
 
 describe("PublicCycleNutrition", () => {
-  it("renders the prototype narrative and initial wheel label", () => {
+  it("renders the narrative and initial wheel label", () => {
     // arrange
     // act
     renderCycleNutrition();

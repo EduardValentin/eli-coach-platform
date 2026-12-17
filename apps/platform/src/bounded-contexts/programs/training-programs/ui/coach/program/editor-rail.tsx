@@ -140,7 +140,7 @@ function DetailLine({ detail }: { detail: Detail }) {
 
 function ProblemMark() {
   return (
-    <span className="text-feedback-danger" data-parity="problem-mark">
+    <span className="text-feedback-danger">
       <AlertCircle aria-hidden="true" size={16} />
       <span className="sr-only"> has a problem</span>
     </span>
@@ -195,7 +195,6 @@ function BlockEntry({
           railEntryVariants({ state: current ? "current" : "idle" }),
           "grid gap-0.5 px-3 py-2",
         )}
-        data-parity={`rail-block-${index + 1}`}
         onClick={onClick}
         type="button"
       >
@@ -204,16 +203,8 @@ function BlockEntry({
             "font-medium": current,
           })}
         >
-          <BlockNumber
-            block={block}
-            index={index}
-            parity={`rail-block-${index + 1}-number`}
-            size="xs"
-          />
-          <span
-            className="sr-only"
-            data-parity={`rail-block-${index + 1}-spoken-number`}
-          >{`${index + 1} `}</span>
+          <BlockNumber block={block} index={index} size="xs" />
+          <span className="sr-only">{`${index + 1} `}</span>
           {BLOCK_TYPE_LABELS[block.type]}
           {problem && <ProblemMark />}
         </span>
@@ -236,7 +227,7 @@ export function EditorRail({
   const flagged = blocksWithProblems(blocks, standings);
 
   return (
-    <div className="grid content-start gap-6 p-3" data-parity-root="EditorRail">
+    <div className="grid content-start gap-6 p-3">
       <nav aria-label="Program sections" className="grid content-start gap-6">
         <button
           aria-current={overviewCurrent ? "true" : undefined}
@@ -244,7 +235,6 @@ export function EditorRail({
             railEntryVariants({ state: overviewCurrent ? "current" : "idle" }),
             "grid gap-2.5 p-3",
           )}
-          data-parity="rail-overview"
           onClick={() => onSelect(OVERVIEW)}
           type="button"
         >

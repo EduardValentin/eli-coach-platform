@@ -48,7 +48,7 @@ export default function ClientProfileRoute() {
 
   return (
     <div className="w-full max-w-3xl">
-      <div data-parity-root="ClientProfileHeader">
+      <div>
         <PortalPageHeader
           subtitle={CLIENT_PROFILE_PAGE_COPY.subtitle}
           title={CLIENT_PROFILE_PAGE_COPY.title}

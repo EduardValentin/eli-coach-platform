@@ -29,7 +29,6 @@ export function RootErrorPage(props: RootErrorPageProps) {
 export function ComingSoonPage() {
   return (
     <DeadEndPage
-      data-parity-root="ComingSoon"
       description="Strength, nutrition, and cycle-aware coaching. The full site opens soon."
       eyebrow="Coming soon"
       icon={<BrandMark />}

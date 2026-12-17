@@ -68,9 +68,9 @@ function renderProgramPage(loaded: ProgramPageLoad, search = "") {
 }
 
 describe("her Program page", () => {
-  it("has one Program heading with nothing beside it, and carries the prototype's page root", async () => {
+  it("has one Program heading with nothing beside it", async () => {
     // arrange, act
-    const { container } = renderProgramPage({
+    renderProgramPage({
       program: { state: "awaiting" },
       programStatus: null,
     });
@@ -80,9 +80,6 @@ describe("her Program page", () => {
     expect(headings).toHaveLength(1);
     expect(headings[0]).toHaveTextContent("Program");
     expect(screen.queryByRole("link", { name: /PDF/ })).not.toBeInTheDocument();
-    expect(
-      container.querySelector('[data-parity-root="ClientProgram"]'),
-    ).toContainElement(headings[0] ?? null);
   });
 
   it("shows PDF beside the title, named with the version, leading to /client/program/document", async () => {

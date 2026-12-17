@@ -34,7 +34,6 @@ export function InsertionLine({ isOver, canDrop }: DropReadiness) {
           "bg-transparent": !canDrop,
         },
       )}
-      data-parity="insertion-line"
     />
   );
 }

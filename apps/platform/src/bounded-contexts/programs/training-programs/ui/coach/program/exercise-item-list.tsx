@@ -100,7 +100,6 @@ export function ExerciseItemList<Item extends ListedExercise>({
               ROW_CLASS[frame],
             )}
             data-item-id={item.id}
-            data-parity="exercise-item"
             key={item.id}
           >
             <ExerciseNameButton

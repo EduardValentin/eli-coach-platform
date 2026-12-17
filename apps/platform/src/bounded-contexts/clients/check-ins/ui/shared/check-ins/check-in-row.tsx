@@ -76,11 +76,8 @@ export function CheckInRow({
       }
       attendee={attendee}
       badges={statusBadgeOf(checkIn)}
-      parity="checkin-card-body"
-      parityRoot="CheckinCard"
       quote={shownNote?.text}
       quoteAuthor={shownNote && capitalized(nameFor(shownNote.by, viewer))}
-      quoteParity="checkin-note"
       rescheduledFrom={newTimeWaits ? undefined : earlierWhen}
       status={isOver ? "past" : "scheduled"}
       supersededWhen={newTimeWaits ? earlierWhen : undefined}
@@ -117,11 +114,7 @@ function statusBadgeOf(checkIn: ListedCheckIn): ReactNode {
   }
 
   if (checkIn.status === "clash") {
-    return (
-      <Badge data-parity="clash-badge" tone="pending">
-        Clash
-      </Badge>
-    );
+    return <Badge tone="pending">Clash</Badge>;
   }
 
   return undefined;

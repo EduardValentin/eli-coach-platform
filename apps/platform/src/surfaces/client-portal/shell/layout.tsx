@@ -143,12 +143,7 @@ export default function ClientLayoutRoute() {
           sheet: {
             footer: (
               <SignOutControl redirectUrl="/">
-                <Button
-                  data-parity="sheet-sign-out"
-                  size="sm"
-                  variant="ghost-muted"
-                  className="w-full"
-                >
+                <Button size="sm" variant="ghost-muted" className="w-full">
                   <LogOut aria-hidden="true" size={16} />
                   Sign out
                 </Button>
@@ -171,13 +166,13 @@ export default function ClientLayoutRoute() {
         }}
         navigationLabel="Client portal navigation"
         sidebarActions={
-          <div className="contents" data-parity="notification-bell">
+          <div className="contents">
             <NotificationBell {...notificationBell} align="start" />
           </div>
         }
         sidebarWidget={nextCheckInWidget}
         topBarActions={
-          <div className="contents" data-parity="notification-bell">
+          <div className="contents">
             <NotificationBell {...notificationBell} />
           </div>
         }

@@ -51,7 +51,6 @@ export function ProgramVersions({
 
   return (
     <SettingsSection
-      data-parity-root="ProgramVersions"
       headingId="program-versions"
       icon={History}
       title="Versions"
@@ -60,7 +59,6 @@ export function ProgramVersions({
         {[...versions].reverse().map((version) => (
           <li
             className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3 px-5 py-4 sm:px-6"
-            data-parity="version"
             key={version.number}
           >
             <div className="grid min-w-0 gap-1">

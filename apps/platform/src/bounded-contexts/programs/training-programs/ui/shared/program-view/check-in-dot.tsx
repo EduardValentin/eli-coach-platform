@@ -16,14 +16,12 @@ const INK_CLASS: Record<CheckInDotInk, string> = {
 type CheckInDotProps = {
   size?: CheckInDotSize;
   ink?: CheckInDotInk;
-  parity?: string;
   className?: string;
 };
 
 export function CheckInDot({
   size = "sm",
   ink = "marker",
-  parity,
   className,
 }: CheckInDotProps) {
   return (
@@ -35,7 +33,6 @@ export function CheckInDot({
         SIZE_CLASS[size],
         className,
       )}
-      data-parity={parity}
     />
   );
 }

@@ -71,25 +71,19 @@ function findingTargetOf(warning: PublishWarning): FindingTarget | null {
   };
 }
 
-type WarningTextProps = { message: string; hook: string };
+type WarningTextProps = { message: string };
 
-function OpeningWarningText({ message, hook }: WarningTextProps) {
+function OpeningWarningText({ message }: WarningTextProps) {
   return (
-    <span
-      className="min-w-0 flex-1 text-sm leading-snug font-medium text-text-primary underline-offset-4 group-hover/finding:underline"
-      data-parity={`${hook}-message`}
-    >
+    <span className="min-w-0 flex-1 text-sm leading-snug font-medium text-text-primary underline-offset-4 group-hover/finding:underline">
       {message}
     </span>
   );
 }
 
-function WarningText({ message, hook }: WarningTextProps) {
+function WarningText({ message }: WarningTextProps) {
   return (
-    <span
-      className="min-w-0 flex-1 text-sm leading-snug text-text-secondary"
-      data-parity={`${hook}-message`}
-    >
+    <span className="min-w-0 flex-1 text-sm leading-snug text-text-secondary">
       {message}
     </span>
   );
@@ -101,21 +95,17 @@ function WorthALook({
 }: Pick<DraftFindingsProps, "warnings" | "onOpen">) {
   return (
     <FindingSection heading="Worth a look">
-      {warnings.map((warning, index) => {
-        const hook = `warning-${index + 1}`;
+      {warnings.map((warning) => {
         const target = findingTargetOf(warning);
         const message = publishWarningText(warning);
 
         return (
-          <li data-parity={hook} key={PublishWarnings.identityOf(warning)}>
-            <FindingRow
-              arrowHook={`${hook}-arrow`}
-              onOpen={target ? () => onOpen(target) : undefined}
-            >
+          <li key={PublishWarnings.identityOf(warning)}>
+            <FindingRow onOpen={target ? () => onOpen(target) : undefined}>
               {target ? (
-                <OpeningWarningText hook={hook} message={message} />
+                <OpeningWarningText message={message} />
               ) : (
-                <WarningText hook={hook} message={message} />
+                <WarningText message={message} />
               )}
             </FindingRow>
           </li>
@@ -136,7 +126,6 @@ function RestoreAction({
     <div className="mt-3 grid gap-1.5">
       <Button
         className={cn("w-full", { "sm:w-fit": layout === "content-from-sm" })}
-        data-parity="restore-started-blocks"
         onClick={placeRepair.onRestore}
         size="sm"
         type="button"
@@ -175,7 +164,6 @@ export function DraftFindings({
           }
           gender={gender}
           heading={`${placeRepair.firstName}’s place in the plan`}
-          hook="place-refusal"
           onOpenBlock={openBlock}
           refusals={placeRefusals}
         />

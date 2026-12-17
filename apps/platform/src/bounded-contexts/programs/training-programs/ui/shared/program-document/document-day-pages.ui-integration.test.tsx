@@ -287,7 +287,7 @@ describe("strength days", () => {
     // assert
     const page = dayPage("Monday 7 December");
     expect(page).toHaveAttribute("id", "week-1-mon");
-    expect(page).toHaveAttribute("data-parity-root", "DayPage");
+    expect(page).toHaveAttribute("data-print-page");
     const head = within(page).getByRole("banner");
     expect(within(head).getByRole("heading", { level: 4 })).toHaveTextContent(
       "Full Body A",
@@ -745,7 +745,7 @@ describe("cardio days", () => {
 
     // assert
     const page = dayPage("Wednesday 9 December");
-    expect(page).toHaveAttribute("data-parity-root", "DayPage");
+    expect(page).toHaveAttribute("data-print-page");
     expect(within(page).getByRole("heading", { level: 4 })).toHaveTextContent(
       "Walk and intervals",
     );

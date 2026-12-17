@@ -57,7 +57,6 @@ export function ProgramOnItsWay({
           line.kind === "details-asked" && (
             <Link
               className={buttonVariants({ variant: "primary" })}
-              data-parity="go-to-dashboard"
               to={dashboardHref}
             >
               Go to your dashboard
@@ -65,7 +64,6 @@ export function ProgramOnItsWay({
           )
         }
         description={awaitedText}
-        descriptionParity="awaited-line"
         icon={ClipboardList}
         title="Your program is on its way"
       />

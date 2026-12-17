@@ -9,7 +9,7 @@ import {
 
 function AssessmentCallsUnavailable() {
   return (
-    <div className="w-full" data-parity-root="AssessmentCallsUnavailable">
+    <div className="w-full">
       <DeadEndPanel
         description={COACH_ASSESSMENT_CALLS_UNAVAILABLE_MESSAGE}
         icon={<VideoOff aria-hidden="true" size={36} />}

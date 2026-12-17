@@ -45,7 +45,6 @@ const TRIGGER_SIZE: Record<RowActionsMenuSize, "icon-xs" | "icon-sm"> = {
 type RowActionsMenuProps = {
   actions: ReadonlyArray<RowMenuEntry>;
   label: string;
-  parityRoot?: string;
   size?: RowActionsMenuSize;
   triggerRef?: Ref<HTMLButtonElement>;
 };
@@ -65,14 +64,7 @@ function RowMenuItem(props: {
   chooseAction: ChooseAction;
 }) {
   const { action, chooseAction } = props;
-  const {
-    disabled,
-    disabledHint,
-    disabledReason,
-    icon: Icon,
-    name,
-    tone,
-  } = action;
+  const { disabled, disabledHint, disabledReason, icon: Icon, tone } = action;
   const flagged = disabledHint !== undefined;
   const heldBack = isHeldBack(action);
   const item = (
@@ -82,7 +74,6 @@ function RowMenuItem(props: {
         "aria-disabled:opacity-100": heldBack,
         "data-[variant=destructive]:focus:bg-primary-soft": flagged,
       })}
-      data-parity={`row-action-${name}`}
       disabled={disabled}
       onSelect={chooseAction(action)}
       variant={tone}
@@ -106,11 +97,7 @@ function RowMenuItem(props: {
   }
 
   return flagged ? (
-    <HintPopover
-      align="end"
-      contentParity={`row-action-${name}-hint`}
-      hint={disabledHint}
-    >
+    <HintPopover align="end" hint={disabledHint}>
       {item}
     </HintPopover>
   ) : (
@@ -123,11 +110,11 @@ function RowMenuSub(props: {
   submenu: RowMenuSubmenu;
 }) {
   const { chooseAction, submenu } = props;
-  const { actions, icon: Icon, label, name } = submenu;
+  const { actions, icon: Icon, label } = submenu;
 
   return (
     <DropdownMenuSub>
-      <DropdownMenuSubTrigger data-parity={`row-action-${name}`}>
+      <DropdownMenuSubTrigger>
         <Icon aria-hidden="true" />
         {label}
       </DropdownMenuSubTrigger>
@@ -147,7 +134,6 @@ function RowMenuSub(props: {
 export function RowActionsMenu({
   actions,
   label,
-  parityRoot = "RowActionsMenu",
   size = "sm",
   triggerRef,
 }: RowActionsMenuProps) {
@@ -180,7 +166,6 @@ export function RowActionsMenu({
       <DropdownMenuTrigger asChild>
         <Button
           aria-label={label}
-          data-parity="row-actions-trigger"
           ref={triggerRef}
           size={TRIGGER_SIZE[size]}
           variant="ghost"
@@ -191,7 +176,6 @@ export function RowActionsMenu({
       <DropdownMenuContent
         align="end"
         className="min-w-40"
-        data-parity-root={parityRoot}
         onCloseAutoFocus={runChosenAction}
       >
         {actions.map((entry) =>

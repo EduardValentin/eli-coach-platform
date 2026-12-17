@@ -159,7 +159,6 @@ function WeekFace({ week, face, dating, marks }: WeekFaceProps) {
           "gap-1.5 text-base": face === "row",
           "flex-col items-center text-sm leading-none": face === "stacked",
         })}
-        data-parity="plan-week-number"
       >
         {week.weekOfPlan}
         {marks.has("now") && (
@@ -170,22 +169,17 @@ function WeekFace({ week, face, dating, marks }: WeekFaceProps) {
       </span>
       {week.formDay && face === "stacked" && (
         <span aria-hidden="true" className="flex items-center">
-          <CheckInDot ink={dotInk} parity="plan-week-check-in" />
+          <CheckInDot ink={dotInk} />
         </span>
       )}
       {face === "row" && (
         <>
           {week.formDay && (
-            <CheckInDot
-              className="absolute top-2 right-1.5"
-              ink={dotInk}
-              parity="plan-week-check-in"
-            />
+            <CheckInDot className="absolute top-2 right-1.5" ink={dotInk} />
           )}
           <span
             aria-hidden="true"
             className="text-caption font-medium whitespace-nowrap"
-            data-parity="plan-week-date"
           >
             {dated ? dayMonthText(dated) : NO_DATE}
           </span>
@@ -225,7 +219,6 @@ function WeekCell({
     "aria-current": marks.has("shown") ? ("true" as const) : undefined,
     "aria-label": `${action.label}: ${spokenWeek(week, marks)}`,
     className: cn("hit-area", weekCellClass(week, face, marks)),
-    "data-parity": "plan-week",
     "data-week": week.weekOfPlan,
     onFocus,
     onPointerEnter,
@@ -281,7 +274,6 @@ function StaticWeekCell({ week, action }: StaticWeekCellProps) {
     return (
       <a
         className={cn("hit-area hover:border-text-primary", className)}
-        data-parity="plan-week"
         href={href}
       >
         {content}
@@ -290,10 +282,7 @@ function StaticWeekCell({ week, action }: StaticWeekCellProps) {
   }
 
   return (
-    <div
-      className={cn(className, "bg-surface-subtle text-text-secondary")}
-      data-parity="plan-week"
-    >
+    <div className={cn(className, "bg-surface-subtle text-text-secondary")}>
       {content}
     </div>
   );
@@ -304,7 +293,7 @@ function CheckInKey({ weekday }: { weekday: Weekday | null }) {
 
   return (
     <p className="flex items-center gap-2 text-sm text-text-secondary">
-      <CheckInDot ink="marker" parity="check-in-key-dot" />
+      <CheckInDot ink="marker" />
       {weekday ? `${cadence}, on ${WEEKDAY_LABELS[weekday]}s` : cadence}
     </p>
   );
@@ -411,7 +400,7 @@ export function DatedPlanTimeline(props: DatedPlanTimelineProps) {
 
   if (weekAction.kind === "anchor") {
     return (
-      <div className="grid gap-3" data-parity="plan-timeline" ref={ref}>
+      <div className="grid gap-3" ref={ref}>
         <TimelineBlocks
           blocks={blocks}
           byBlock={shape.byBlock}
@@ -497,7 +486,6 @@ function InteractiveTimeline({
           aria-hidden="true"
           className="w-62"
           collisionPadding={PEEK_COLLISION_PADDING_PX}
-          data-parity="plan-week-peek"
           side="bottom"
         >
           <TimelineWeekPeek marks={marks} week={week} />
@@ -507,7 +495,7 @@ function InteractiveTimeline({
   }
 
   return (
-    <div className="grid gap-3" data-parity="plan-timeline" ref={ref}>
+    <div className="grid gap-3" ref={ref}>
       <div aria-label="Plan weeks" onKeyDown={toolbar.onKeyDown} role="toolbar">
         <TimelineBlocks
           blocks={blocks}

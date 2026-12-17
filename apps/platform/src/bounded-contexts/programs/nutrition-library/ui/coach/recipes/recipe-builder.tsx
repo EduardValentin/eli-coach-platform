@@ -322,7 +322,6 @@ function RecipeWorkspace({ view }: RecipeBuilderProps) {
       className={cn("fixed inset-0 z-50 flex flex-col bg-surface-subtle", {
         "select-none": isDragging,
       })}
-      data-parity-root="RecipeBuilderPage"
     >
       <BuilderTopBar
         form={form}

@@ -43,7 +43,6 @@ export function BlockOpener({
     <section
       aria-labelledby={headingId}
       className="space-y-document-gap"
-      data-parity-root="BlockOpener"
       data-print-page
     >
       <header data-print-heading>

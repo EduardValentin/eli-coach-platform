@@ -24,7 +24,6 @@ export function NextCheckInWidget({
 
   return (
     <PortalWidget
-      data-parity-root="NextCheckinCard"
       density="compact"
       footer={
         <WidgetLink

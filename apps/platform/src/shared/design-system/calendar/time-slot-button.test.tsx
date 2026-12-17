@@ -36,7 +36,7 @@ describe("a time slot button", () => {
     // arrange, act
     render(
       <TimeSlotButton
-        detail={{ kind: "text", parity: "hour-clashes", text: "2 clashes" }}
+        detail={{ kind: "text", text: "2 clashes" }}
         isSelected={false}
         label="18:00"
         onSelect={() => {}}
@@ -48,17 +48,13 @@ describe("a time slot button", () => {
       screen.getByRole("button", { name: "18:00 2 clashes" }),
     ).toHaveTextContent(/^18:00 2 clashes$/);
     expect(screen.getByText("2 clashes")).toHaveClass("text-status-pending");
-    expect(screen.getByText("2 clashes")).toHaveAttribute(
-      "data-parity",
-      "hour-clashes",
-    );
   });
 
   it("drops the pending tone from its detail once chosen", () => {
     // arrange, act
     render(
       <TimeSlotButton
-        detail={{ kind: "text", parity: "hour-clashes", text: "1 clash" }}
+        detail={{ kind: "text", text: "1 clash" }}
         isSelected
         label="18:00"
         onSelect={() => {}}
@@ -76,7 +72,7 @@ describe("a time slot button", () => {
     // arrange, act
     render(
       <TimeSlotButton
-        detail={{ kind: "text", parity: "hour-clashes", text: "1 clash" }}
+        detail={{ kind: "text", text: "1 clash" }}
         isSelected={false}
         label="18:00"
         onSelect={() => {}}
@@ -97,7 +93,7 @@ describe("a time slot button", () => {
     // arrange, act
     render(
       <TimeSlotButton
-        detail={{ kind: "loading", parity: "hour-clashes-loading" }}
+        detail={{ kind: "loading" }}
         isSelected
         label="18:00"
         onSelect={() => {}}
@@ -109,7 +105,6 @@ describe("a time slot button", () => {
     const placeholder = button.querySelector('[data-slot="skeleton"]');
     expect(button).toHaveAttribute("aria-pressed", "true");
     expect(placeholder).toHaveAttribute("aria-hidden", "true");
-    expect(placeholder).toHaveAttribute("data-parity", "hour-clashes-loading");
     expect(placeholder).toHaveClass("absolute", "left-full", "h-3", "w-12");
   });
 });

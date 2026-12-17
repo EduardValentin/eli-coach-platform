@@ -26,7 +26,6 @@ function ChosenIcon({ initial }: { initial: Choice | null }) {
 
   return (
     <IconChoicePopover
-      data-parity="icon-list"
       label="Meal icons"
       noneLabel="None"
       onChange={setValue}
@@ -181,21 +180,6 @@ describe("IconChoicePopover", () => {
     // assert
     expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Icon: apple" })).toHaveFocus();
-  });
-
-  it("passes data attributes to the listbox", async () => {
-    // arrange
-    const user = userEvent.setup();
-    render(<ChosenIcon initial={null} />);
-
-    // act
-    await openPopover(user);
-
-    // assert
-    expect(screen.getByRole("listbox")).toHaveAttribute(
-      "data-parity",
-      "icon-list",
-    );
   });
 
   it("gives the chosen option the primary tint and the others the resting ink", async () => {

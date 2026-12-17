@@ -34,7 +34,7 @@ const FORBIDDEN_SERVICE_KEYS = [
 ];
 const SERVICES_BY_ENV = {
   test: {
-    application: ["design-reference", "platform"],
+    application: ["platform"],
     infrastructure: ["postgres", "postgres-exporter", "stripe-webhook-relay"],
   },
   prod: {
@@ -95,7 +95,6 @@ function writeSampleComposeEnvironment(deployEnv, directory) {
       `HOST_LABEL=${SAMPLE_EDGE_HOSTNAME}`,
       "PLATFORM_IMAGE=registry.example.com/platform@sha256:0",
       "MIGRATION_IMAGE=registry.example.com/migrations@sha256:0",
-      "DESIGN_REFERENCE_IMAGE=registry.example.com/design-reference@sha256:0",
       "POSTGRES_RUNTIME_IMAGE=registry.example.com/postgres@sha256:0",
       "STORE_ASSET_ROOT_HOST=/srv/store-assets/sample",
       "CLIENT_MEDIA_ROOT_HOST=/srv/client-media/sample",
@@ -425,19 +424,10 @@ function testTraefikProblems(rendered) {
       key: `${APP_NAME}-test-platform`,
       expectedLines: [`${host} && PathPrefix(\`/${APP_NAME}\`)`],
     }),
-    ...missingFromBlock({
+    ...missingText({
       rendered,
-      key: `${APP_NAME}-test-design-reference`,
-      expectedLines: [
-        `${host} && PathPrefix(\`/${APP_NAME}/design-reference\`)`,
-      ],
+      expected: `url: http://${APP_NAME}-test-platform-${SAMPLE_STACK_COLOR}:3000`,
     }),
-    ...["platform", "design-reference"].flatMap((service) =>
-      missingText({
-        rendered,
-        expected: `url: http://${APP_NAME}-test-${service}-${SAMPLE_STACK_COLOR}:3000`,
-      }),
-    ),
   ];
 }
 

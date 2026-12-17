@@ -64,10 +64,6 @@ log "pnpm $(pnpm --version)"
 pnpm install --frozen-lockfile
 log "workspace dependencies installed"
 
-# The design reference app sits outside the pnpm workspace and uses npm.
-npm install --prefix designs/react-reference-app --no-audit --no-fund
-log "design reference dependencies installed"
-
 # --- Docker daemon ----------------------------------------------------------
 # Integration tests drive real Postgres/WireMock containers via testcontainers,
 # and `pnpm dev:all` starts Postgres through docker-compose.local.yml.

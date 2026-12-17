@@ -238,18 +238,16 @@ describe("the document's closing", () => {
     const unwritten = readingWith();
 
     // act
-    const { container, unmount } = renderDocument(written);
-    const closing = container.querySelector(
-      '[data-parity-root="DocumentClosing"]',
-    );
+    const { unmount } = renderDocument(written);
     const nutrition = screen.getByRole("region", { name: "Nutrition" });
     const lifestyle = screen.getByRole("region", { name: "Lifestyle" });
+    const closing = nutrition.parentElement;
     const closingHeadings = [
       screen.getByRole("heading", { level: 2, name: "Nutrition" }),
       screen.getByRole("heading", { level: 2, name: "Lifestyle" }),
     ];
     unmount();
-    const { container: withoutClosing } = renderDocument(unwritten);
+    renderDocument(unwritten);
 
     // assert
     expect(nutrition).toHaveTextContent("Protein at every meal");
@@ -258,11 +256,9 @@ describe("the document's closing", () => {
       "Protein at every meal",
     );
     expect(follows(nutrition, lifestyle)).toBe(true);
-    expect(closing).toContainElement(nutrition);
+    expect(closing).toContainElement(lifestyle);
     expect(closing).toHaveAttribute("data-print-page");
-    expect(
-      withoutClosing.querySelector('[data-parity-root="DocumentClosing"]'),
-    ).toBeNull();
+    expect(screen.queryByRole("region", { name: "Nutrition" })).toBeNull();
     expect(
       screen.queryByRole("heading", { name: /^(Nutrition|Lifestyle)$/ }),
     ).toBeNull();
@@ -342,10 +338,6 @@ describe("the document as a whole", () => {
 
     // assert
     expect(container.querySelector("style")).toBeNull();
-    expect(theDocument()).toHaveAttribute(
-      "data-parity-root",
-      "ProgramDocument",
-    );
     expect(theDocument()).toHaveAttribute("data-program-document");
   });
 });

@@ -54,13 +54,12 @@ function AddBlockForm({ lastBlock, onAdd, onCancel }: AddBlockFormProps) {
   return (
     <form
       className="grid gap-5"
-      data-parity-root="AddBlockDialog"
       onSubmit={(event) => {
         event.preventDefault();
         if (valid) onAdd(type, chosenWeeks);
       }}
     >
-      <div className="grid gap-2" data-parity="add-block-type-field">
+      <div className="grid gap-2">
         <Label htmlFor={typeId}>Type</Label>
         <OptionSelect
           id={typeId}
@@ -69,7 +68,7 @@ function AddBlockForm({ lastBlock, onAdd, onCancel }: AddBlockFormProps) {
           value={type}
         />
       </div>
-      <div className="grid gap-2" data-parity="add-block-weeks-field">
+      <div className="grid gap-2">
         <Label htmlFor={weeksId}>Weeks</Label>
         <Input
           aria-describedby={isDeload ? weeksHintId : undefined}

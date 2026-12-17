@@ -38,7 +38,7 @@ export function EffortKey({ intensities, layout = "panel" }: EffortKeyProps) {
   const classes = LAYOUT_CLASSES[layout];
 
   return (
-    <dl className={classes.list} data-parity="effort-key">
+    <dl className={classes.list}>
       {intensities.map((intensity) => (
         <div className={classes.item} key={intensity}>
           <dt>

@@ -13,7 +13,7 @@ import {
   type StripeTestCard,
 } from "../support/stripe-subscriptions";
 import { paidThrough } from "../support/subscribed-clients";
-import { PROTOTYPE_DETAIL_REQUEST } from "../support/submitted-clients";
+import { SAMPLE_DETAIL_REQUEST } from "../support/submitted-clients";
 
 const JOURNEY_TIMEOUT_MS = 180_000;
 const PLAN_TITLE = "3 months of coaching";
@@ -107,7 +107,7 @@ test(
       await portalRequests.openReview(client.clientId),
       await portalRequests.requestDetails(
         client.clientId,
-        PROTOTYPE_DETAIL_REQUEST,
+        SAMPLE_DETAIL_REQUEST,
       ),
       await portalRequests.approveAnswers(client.clientId),
     ];

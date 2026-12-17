@@ -151,10 +151,7 @@ export function ExerciseAboutSection({
               {unitsFor(values.type).map((unit) => (
                 <SelectItem key={unit} value={unit}>
                   {UNIT_LABELS[unit]}{" "}
-                  <span
-                    className="text-xs text-text-secondary in-data-[state=checked]:text-current"
-                    data-parity="unit-example"
-                  >
+                  <span className="text-xs text-text-secondary in-data-[state=checked]:text-current">
                     {UNIT_EXAMPLES[unit]}
                   </span>
                 </SelectItem>
@@ -373,7 +370,7 @@ export function ExerciseWorkSection({
           layout="stacked"
           title="Tags"
         >
-          <ul className="flex flex-wrap gap-2" data-parity="exercise-tag-chips">
+          <ul className="flex flex-wrap gap-2">
             {EXERCISE_TAGS.map((tag) => (
               <li key={tag}>
                 <CheckboxChip
@@ -416,7 +413,6 @@ export function ExerciseCoachingSection({
     >
       <SettingsRows>
         <SettingsRow
-          data-parity="exercise-cues-row"
           htmlFor={cuesId}
           layout="stacked"
           problem={shownProblem(cuesProblemId, problems.cues)}
@@ -433,7 +429,6 @@ export function ExerciseCoachingSection({
         </SettingsRow>
         <SettingsRow
           as="fieldset"
-          data-parity="exercise-video-field"
           labelId={videoLabelId}
           layout="stacked"
           title="Demo video"

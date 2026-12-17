@@ -32,7 +32,6 @@ export function DocumentCover({ reading }: { reading: DocumentReading }) {
   return (
     <header
       className="relative space-y-document-gap pt-[7mm] print:pt-[5mm]"
-      data-parity-root="DocumentCover"
       data-print-keep
     >
       <span

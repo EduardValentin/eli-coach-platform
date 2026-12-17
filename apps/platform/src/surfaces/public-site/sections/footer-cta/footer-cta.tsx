@@ -70,13 +70,11 @@ export function PublicFooterCta(props: PublicFooterCtaProps) {
     <section
       aria-label="Start your next step"
       className="relative z-10 -mt-10 text-text-primary"
-      data-parity-root="FooterCTA"
       ref={sectionRef}
     >
       <MotionConfig reducedMotion="user">
         <motion.div
           className="rounded-t-phone-frame bg-surface-brand-soft px-6 pb-10 pt-28 text-center shadow-public-footer-cta-sheet"
-          data-parity="footer-sheet"
           style={
             shouldReduceMotion ? undefined : { scale: sheetScale, y: sheetY }
           }
@@ -120,7 +118,6 @@ function FooterActionsReveal(props: PropsWithChildren<{ className: string }>) {
   return (
     <motion.div
       className={props.className}
-      data-parity="footer-actions"
       variants={FOOTER_CTA_ACTIONS_REVEAL}
     >
       {props.children}

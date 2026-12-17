@@ -68,7 +68,6 @@ export function ClientIdentitySection({
         id: "client-profile-about-heading",
         title: `About ${object}`,
       }}
-      parityRoot="ClientProfileAbout"
       submission={{ changed: form.formState.isDirty, onSubmit: submit, saving }}
     >
       <IdentityFields

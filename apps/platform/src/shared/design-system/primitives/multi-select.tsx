@@ -91,10 +91,7 @@ function OptionList<Value extends string>({
         >
           {shown.map((option) => (
             <li key={option}>
-              <label
-                className="flex min-h-12 cursor-default items-center gap-2 rounded-tile px-2 py-1.5 text-sm hover:bg-primary-soft hover:text-primary"
-                data-parity="multi-select-option"
-              >
+              <label className="flex min-h-12 cursor-default items-center gap-2 rounded-tile px-2 py-1.5 text-sm hover:bg-primary-soft hover:text-primary">
                 <Checkbox
                   checked={selected.includes(option)}
                   onCheckedChange={() => onToggle(option)}

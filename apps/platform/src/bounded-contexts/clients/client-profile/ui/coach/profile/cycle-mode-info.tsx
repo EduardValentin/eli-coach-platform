@@ -19,10 +19,8 @@ const CYCLE_MODE_DEFINITIONS = [
 export function CycleModeInfo() {
   return (
     <IconHint
-      contentParityRoot="CycleModeTooltip"
       icon={<Info aria-hidden="true" size={14} />}
       label="What cycle mode means"
-      parity="cycle-mode-info"
       size="compact"
       tone="muted"
     >

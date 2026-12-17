@@ -18,7 +18,6 @@ export const meta: MetaFunction = () => [
 export default function ClientCheckInJoinRoute() {
   return (
     <DeadEndPage
-      data-parity-root="CheckinJoinNotReady"
       description="The meeting room for this check-in hasn't been set up yet. Check back closer to the time."
       icon={<VideoOff aria-hidden="true" size={36} />}
       landmarkLabel="Your check-in"

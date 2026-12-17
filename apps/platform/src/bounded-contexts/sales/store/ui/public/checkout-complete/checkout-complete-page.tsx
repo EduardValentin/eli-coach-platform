@@ -68,11 +68,11 @@ export default function StoreCheckoutCompleteRoute() {
   }
 
   return (
-    <ConfirmationPage data-parity-root="StoreOrderComplete">
+    <ConfirmationPage>
       <ConfirmationHeading outcome="not-completed">
         {PAYMENT_NOT_COMPLETED_HEADING}
       </ConfirmationHeading>
-      <ConfirmationLead data-parity="order-lead">
+      <ConfirmationLead>
         We couldn&apos;t confirm a payment for this checkout. Head back to the
         store to try again.
       </ConfirmationLead>
@@ -101,20 +101,15 @@ function ConfirmedOrderView(props: { order: ConfirmedOrder }) {
   }, [clearCart, isCartHydrated]);
 
   return (
-    <ConfirmationPage data-parity-root="StoreOrderComplete">
+    <ConfirmationPage>
       <ConfirmationHeading outcome="confirmed">
         {ORDER_CONFIRMED_HEADING}
       </ConfirmationHeading>
 
-      <ConfirmationLead data-parity="order-lead">
+      <ConfirmationLead>
         Your order email is on its way to{" "}
-        <span
-          className="font-medium text-text-primary"
-          data-parity="order-email"
-        >
-          {order.email}
-        </span>
-        . Your download link is in that email and works for seven days.
+        <span className="font-medium text-text-primary">{order.email}</span>.
+        Your download link is in that email and works for seven days.
       </ConfirmationLead>
 
       <h2 className={cn("mt-8", EYEBROW_CLASS)}>Your order</h2>
@@ -123,17 +118,11 @@ function ConfirmedOrderView(props: { order: ConfirmedOrder }) {
         currency={order.currency}
         lines={order.lines}
       />
-      <p
-        className="mt-3 text-sm text-text-secondary"
-        data-parity="receipt-note"
-      >
+      <p className="mt-3 text-sm text-text-secondary">
         Stripe sends your payment receipt in a separate email.
       </p>
 
-      <div
-        className="mt-8 border-t border-border-subtle pt-6 text-center"
-        data-parity="resend-block"
-      >
+      <div className="mt-8 border-t border-border-subtle pt-6 text-center">
         <p className="text-sm text-text-secondary">
           Nothing in your inbox? Check your spam folder or send it again.
         </p>
@@ -155,11 +144,7 @@ function ConfirmedOrderView(props: { order: ConfirmedOrder }) {
           )}
           Send my order email again
         </Button>
-        <div
-          className="mt-3 empty:hidden"
-          data-parity="resend-feedback"
-          role="status"
-        >
+        <div className="mt-3 empty:hidden" role="status">
           {orderEmail.outcome ? (
             <ResendFeedback email={order.email} outcome={orderEmail.outcome} />
           ) : null}

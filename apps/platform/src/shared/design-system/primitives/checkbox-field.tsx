@@ -14,12 +14,10 @@ type CheckboxFieldProps = Omit<
   React.ComponentPropsWithoutRef<"div">,
   "onChange"
 > & {
-  checkboxParity?: string;
   checkboxRef?: React.Ref<HTMLButtonElement>;
   checked: boolean;
   disabled?: boolean;
   error?: string;
-  errorParity?: string;
   frame?: CheckboxFieldFrame;
   label: React.ReactNode;
   layout?: CheckboxFieldLayout;
@@ -33,14 +31,12 @@ export const CheckboxField = React.forwardRef<
 >(
   (
     {
-      checkboxParity,
       checkboxRef,
       checked,
       children,
       className,
       disabled,
       error,
-      errorParity,
       frame = "none",
       label,
       layout = "inline",
@@ -69,7 +65,6 @@ export const CheckboxField = React.forwardRef<
             aria-invalid={invalid}
             checked={checked}
             className={cn({ "mt-0.5": isStatement })}
-            data-parity={checkboxParity}
             disabled={disabled}
             id={checkboxId}
             onCheckedChange={(next) => onCheckedChange(next === true)}
@@ -86,7 +81,7 @@ export const CheckboxField = React.forwardRef<
           </label>
         </div>
         {children}
-        <FieldError data-parity={errorParity} id={errorId} message={error} />
+        <FieldError id={errorId} message={error} />
       </div>
     );
   },

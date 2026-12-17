@@ -22,12 +22,7 @@ describe("Reading", () => {
     // act
     render(
       <dl>
-        <Reading
-          as="dl-item"
-          label="Bundle"
-          value="3 months"
-          valueParity="subscription-bundle"
-        />
+        <Reading as="dl-item" label="Bundle" value="3 months" />
       </dl>,
     );
 
@@ -43,7 +38,6 @@ describe("Reading", () => {
       "font-medium",
       "text-text-primary",
     );
-    expect(definition).toHaveAttribute("data-parity", "subscription-bundle");
   });
 
   it("reads as a label paragraph above a value paragraph by default", () => {
@@ -132,10 +126,8 @@ describe("Reading", () => {
         <Reading
           as="dl-item"
           detail="Full refund: cancelled within the 14-day withdrawal period."
-          detailParity="subscription-refund-reason"
           label="Refund due"
           value="€447 by 16 October"
-          valueParity="subscription-refund-due"
         />
       </dl>,
     );
@@ -147,7 +139,6 @@ describe("Reading", () => {
       "Full refund: cancelled within the 14-day withdrawal period.",
     );
     expect(detail).toHaveClass("mt-1", "text-xs", "text-text-secondary");
-    expect(detail).toHaveAttribute("data-parity", "subscription-refund-reason");
   });
 
   it("sets the detail as a paragraph outside a description list", () => {

@@ -60,7 +60,7 @@ export function DateOfBirthField(props: DateOfBirthFieldProps) {
   };
 
   return (
-    <div className="space-y-2" data-parity-root="DateOfBirthField">
+    <div className="space-y-2">
       <Label className="font-medium text-text-label" htmlFor={id} required>
         {label}
       </Label>

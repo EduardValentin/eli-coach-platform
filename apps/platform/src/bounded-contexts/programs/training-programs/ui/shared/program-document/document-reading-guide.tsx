@@ -154,7 +154,6 @@ export function DocumentReadingGuide({
         cardVariants({ variant: "quiet" }),
         "space-y-document-gap p-5 sheet:px-[6mm] sheet:py-[5mm]",
       )}
-      data-parity-root="DocumentReadingGuide"
       data-print-keep
       data-print-page
     >

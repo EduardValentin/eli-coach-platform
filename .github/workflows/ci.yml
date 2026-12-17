@@ -28,7 +28,6 @@ jobs:
     # which always runs.
     outputs:
       code: ${{ github.event_name == 'push' || steps.filter.outputs.code == 'true' }}
-      prototype: ${{ github.event_name == 'push' || steps.filter.outputs.prototype == 'true' }}
       images: ${{ github.event_name == 'push' || steps.filter.outputs.images == 'true' }}
       deploy: ${{ github.event_name == 'push' || steps.filter.outputs.deploy == 'true' }}
     steps:
@@ -42,10 +41,6 @@ jobs:
             code:
               - '**'
               - '!**/*.md'
-            prototype:
-              - 'designs/**'
-              - '.github/workflows/**'
-              - '.node-version'
             images:
               - 'docker/**'
               - '.github/**'
@@ -56,7 +51,6 @@ jobs:
               - 'pnpm-lock.yaml'
               - 'pnpm-workspace.yaml'
               - '**/package.json'
-              - 'designs/react-reference-app/package-lock.json'
             deploy:
               - 'scripts/deploy/**'
               - 'deploy/**'
@@ -158,31 +152,6 @@ jobs:
         # still render, with availability reported as unavailable.
         run: pnpm test:lighthouse
 
-  prototype:
-    name: Design reference app
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    needs:
-      - changes
-    if: needs.changes.outputs.prototype == 'true'
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Setup Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: .node-version
-
-      - name: Typecheck and build
-        working-directory: designs/react-reference-app
-        run: |
-          npm ci
-          npm run typecheck
-          npm run build
-
   integration:
     name: Integration tests (${{ matrix.shard }}/2)
     runs-on: ubuntu-24.04
@@ -256,12 +225,6 @@ jobs:
             suffix: db-migrations
             dockerfile: docker/Dockerfile.db-migrations
             vuln_type: os,library
-          - target: design-reference
-            output: design_reference_image
-            suffix: design-reference
-            dockerfile: docker/Dockerfile.design-reference
-            vuln_type: os,library
-            build_args: VITE_BASE_PATH=/eli-coach-platform/design-reference/
           - target: postgres-runtime
             output: postgres_runtime_image
             suffix: postgres-runtime
@@ -272,7 +235,6 @@ jobs:
     outputs:
       platform_image: ${{ steps.push.outputs.platform_image }}
       migration_image: ${{ steps.push.outputs.migration_image }}
-      design_reference_image: ${{ steps.push.outputs.design_reference_image }}
       postgres_runtime_image: ${{ steps.push.outputs.postgres_runtime_image }}
     steps:
       - name: Checkout code
@@ -351,6 +313,28 @@ jobs:
           [[ "${image}" == "${TAG%:*}@sha256:"* ]] || { echo "unexpected image reference: ${image}"; exit 1; }
           echo "${OUTPUT}=${image}" >> "$GITHUB_OUTPUT"
 
+  # The one check the default-branch ruleset requires. A job skipped because its
+  # files did not change counts as passed. A pull-request job missing from
+  # `needs` is not required, so add every new one here.
+  all_checks:
+    name: All checks passed
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    needs:
+      - changes
+      - static
+      - unit
+      - build
+      - integration
+      - images
+      - deploy_checks
+    if: always()
+    steps:
+      - name: Fail when a job failed or was cancelled
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1
+
   deploy_test:
     name: Deploy to TEST
     runs-on: ubuntu-24.04
@@ -359,11 +343,12 @@ jobs:
       - static
       - unit
       - build
-      - prototype
       - integration
       - images
       - deploy_checks
     if: github.event_name == 'push'
+    # Only runs on main may use this environment, which holds the TEST deploy credentials.
+    environment: test
     permissions:
       contents: read
       packages: read
@@ -418,7 +403,6 @@ jobs:
           ghcr-token: ${{ github.token }}
           platform-image: ${{ needs.images.outputs.platform_image }}
           migration-image: ${{ needs.images.outputs.migration_image }}
-          design-reference-image: ${{ needs.images.outputs.design_reference_image }}
           postgres-runtime-image: ${{ needs.images.outputs.postgres_runtime_image }}
 
       - name: Cleanup temporary SSH state

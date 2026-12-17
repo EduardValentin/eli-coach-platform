@@ -231,10 +231,7 @@ function CollapsedBlockBar({
   toggle,
 }: BarProps & { toggle: SettingsToggleProps }) {
   return (
-    <div
-      className="flex items-center gap-3 py-2 pr-2 pl-4"
-      data-parity="block-collapsed-bar"
-    >
+    <div className="flex items-center gap-3 py-2 pr-2 pl-4">
       <BlockNumber block={block} index={index} size="md" />
       <p className={cn(WIDGET_TITLE_CLASS, "truncate")}>
         {`${BLOCK_TYPE_LABELS[block.type]} · ${block.weeks} wk`}
@@ -268,10 +265,7 @@ function BlockTitleBar({
   actions,
 }: BlockTitleBarProps) {
   return (
-    <div
-      className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border-subtle py-2.5 pr-2 pl-4"
-      data-parity="block-title-bar"
-    >
+    <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border-subtle py-2.5 pr-2 pl-4">
       <BlockNumber block={block} index={index} size="md" />
       {title}
       <div className="ml-auto flex items-center gap-1 sm:order-last">
@@ -293,15 +287,11 @@ function BlockTitleBar({
             },
           ]}
           label="Block actions"
-          parityRoot="BlockActionsMenu"
           size="xs"
         />
       </div>
       {status && (
-        <p
-          className="min-w-0 basis-full pl-11 text-sm text-pretty text-text-secondary sm:flex-1 sm:basis-0 sm:pl-0"
-          data-parity="block-status"
-        >
+        <p className="min-w-0 basis-full pl-11 text-sm text-pretty text-text-secondary sm:flex-1 sm:basis-0 sm:pl-0">
           {status}
         </p>
       )}
@@ -323,7 +313,6 @@ function EndedReasonStrip({
   return (
     <p
       className="flex items-start gap-2 border-b border-border-subtle bg-surface-quiet px-4 py-2.5 text-sm text-text-secondary"
-      data-parity="block-ended-reason"
       id={id}
     >
       <Lock aria-hidden="true" className="mt-0.5 shrink-0" size={16} />
@@ -346,7 +335,6 @@ function BlockRefusals({
   return (
     <div
       className="grid gap-1 border-b border-border-subtle px-4 py-2.5"
-      data-parity="block-refusals"
       id={id}
     >
       {typeProblem && (
@@ -383,7 +371,6 @@ function BlockHeaderFrame({
         "z-10 rounded-card border border-border-default bg-surface-base shadow-card lg:sticky lg:-top-6",
         { "lg:rounded-t-none lg:border-t-0": shell.collapsed },
       )}
-      data-parity="block-header"
       ref={shell.headerRef}
     >
       <h2 aria-describedby={describedBy} className="sr-only">

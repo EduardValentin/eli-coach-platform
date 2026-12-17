@@ -242,10 +242,7 @@ export function SegmentBlock({
   });
 
   return (
-    <article
-      className={cn("grid items-start gap-y-2", SIZE_CLASS[size])}
-      data-parity="segment"
-    >
+    <article className={cn("grid items-start gap-y-2", SIZE_CLASS[size])}>
       <SegmentHeading
         level={HEADING_LEVEL[size]}
         number={several ? number : null}

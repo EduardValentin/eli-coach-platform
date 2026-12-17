@@ -41,15 +41,15 @@ export default function CoachHomeRoute() {
 
   return (
     <div className="w-full">
-      <div data-parity-root="CoachGreeting">
+      <div>
         <PortalPageHeader
           subtitle={
             <>
-              <span data-parity="today-count">
+              <span>
                 You have {callsLeftToday} assessment call
                 {callsLeftToday === 1 ? "" : "s"} today.
               </span>
-              <span data-parity="review-count">
+              <span>
                 {" "}
                 {checkInsToReview} check-in
                 {checkInsToReview === 1 ? "" : "s"} to review.

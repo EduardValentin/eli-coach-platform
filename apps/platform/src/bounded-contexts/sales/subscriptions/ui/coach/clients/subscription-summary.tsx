@@ -98,7 +98,6 @@ function RefundReading({
         as="dl-item"
         label="Refunded"
         value={formatDayMonth(refund.refundedOn, timeZone)}
-        valueParity="subscription-refunded"
       />
     );
   }
@@ -108,10 +107,8 @@ function RefundReading({
       as="dl-item"
       className="col-span-2 sm:col-span-3"
       detail={refundDetail(refund)}
-      detailParity="subscription-refund-reason"
       label="Refund due"
       value={refundDueValue(refund, timeZone)}
-      valueParity="subscription-refund-due"
     />
   );
 }
@@ -132,7 +129,6 @@ export function SubscriptionSummary({
 
   return (
     <PortalWidget
-      data-parity-root="SubscriptionSummary"
       className={className}
       headingId="subscription-panel-heading"
       icon={CreditCard}
@@ -143,32 +139,15 @@ export function SubscriptionSummary({
           as="dl-item"
           label="Bundle"
           value={bundleLengthLabel(subscription.months)}
-          valueParity="subscription-bundle"
         />
         <Reading
           as="dl-item"
           label="Payment date"
           value={formatDayMonth(subscription.paidAt, timeZone)}
-          valueParity="subscription-paid"
         />
-        <Reading
-          as="dl-item"
-          label="Start"
-          value={startLabel(workStartDay)}
-          valueParity="subscription-start"
-        />
-        <Reading
-          as="dl-item"
-          label="Start program"
-          value={dayOneValue}
-          valueParity="subscription-program-start"
-        />
-        <Reading
-          as="dl-item"
-          label={period.label}
-          value={period.value}
-          valueParity="subscription-renews"
-        />
+        <Reading as="dl-item" label="Start" value={startLabel(workStartDay)} />
+        <Reading as="dl-item" label="Start program" value={dayOneValue} />
+        <Reading as="dl-item" label={period.label} value={period.value} />
         <Reading
           as="dl-item"
           label="Reduced price"
@@ -177,7 +156,6 @@ export function SubscriptionSummary({
               ? REDUCED_PRICE_ANSWER
               : REGULAR_PRICE_ANSWER
           }
-          valueParity="subscription-reduced-price"
         />
         {subscription.refund && (
           <RefundReading refund={subscription.refund} timeZone={timeZone} />

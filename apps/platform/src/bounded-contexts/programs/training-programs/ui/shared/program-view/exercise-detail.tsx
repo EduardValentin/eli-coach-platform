@@ -1,12 +1,5 @@
 import { ArrowLeft, VideoOff } from "lucide-react";
-import {
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  type ReactNode,
-  type RefObject,
-} from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 import type { LibraryExercise } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import {
@@ -303,7 +296,7 @@ export function ExerciseDetailProvider({
             titleRef={title}
           />
           <SheetDialogBody>
-            <div data-parity-root="ExerciseDetail" ref={body}>
+            <div ref={body}>
               <DetailBody
                 shown={shown}
                 onOpenSwap={openSwap}

@@ -106,7 +106,6 @@ export function WeeklyCheckInPanel({
         )
       }
       className="h-full"
-      data-parity-root="WeeklyCheckinPanel"
       footer={
         !coachingEnds && (
           <SeriesFooter
@@ -126,7 +125,7 @@ export function WeeklyCheckInPanel({
       icon={CalendarRange}
       title="Weekly check-in"
     >
-      <div data-parity="series-summary">
+      <div>
         <SeriesSummary
           coachingEnds={coachingEnds}
           gender={client.gender}
@@ -173,10 +172,7 @@ function SeriesSummary({
 }: SeriesSummaryProps) {
   if (coachingEnds) {
     return (
-      <p
-        className="text-sm text-text-secondary"
-        data-parity="series-coaching-ends"
-      >
+      <p className="text-sm text-text-secondary">
         {coachingEndsLineOf(gender, scheduling)}
       </p>
     );
@@ -184,17 +180,11 @@ function SeriesSummary({
 
   if (!series) {
     return (
-      <p className="text-sm text-text-secondary" data-parity="series-empty">
-        No weekly check-in yet.
-      </p>
+      <p className="text-sm text-text-secondary">No weekly check-in yet.</p>
     );
   }
 
-  return (
-    <p className={VALUE_CLASS} data-parity="series-rule">
-      {ruleLineOf(series)}
-    </p>
-  );
+  return <p className={VALUE_CLASS}>{ruleLineOf(series)}</p>;
 }
 
 function SeriesFooter({
@@ -206,23 +196,14 @@ function SeriesFooter({
 }: SeriesFooterProps) {
   if (series) {
     return (
-      <WidgetLink
-        data-parity="series-view-all"
-        to={COACH_CHECK_INS_PATH}
-        trailing="arrow"
-      >
+      <WidgetLink to={COACH_CHECK_INS_PATH} trailing="arrow">
         View all check-ins
       </WidgetLink>
     );
   }
 
   const setUp = (
-    <WidgetAction
-      data-parity="series-set-up"
-      onClick={onSetUp}
-      ref={actionRef}
-      trailing="arrow"
-    >
+    <WidgetAction onClick={onSetUp} ref={actionRef} trailing="arrow">
       Set up a weekly check-in
     </WidgetAction>
   );

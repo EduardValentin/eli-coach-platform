@@ -65,14 +65,13 @@ function shapeOf(value: string): SplitShape | undefined {
 type SettingProps = {
   children: (labelId: string) => ReactNode;
   label: string;
-  name: string;
 };
 
-function Setting({ children, label, name }: SettingProps) {
+function Setting({ children, label }: SettingProps) {
   const labelId = useId();
 
   return (
-    <div className="grid content-start gap-1.5" data-parity={`setting-${name}`}>
+    <div className="grid content-start gap-1.5">
       <span className={LABEL_CLASS} id={labelId}>
         {label}
       </span>
@@ -90,7 +89,7 @@ function LengthSettings({
 
   return (
     <>
-      <Setting label="Weeks" name="weeks">
+      <Setting label="Weeks">
         {(labelId) => (
           <>
             <WeeksField field={weeks} name={{ labelledBy: labelId }} />
@@ -102,7 +101,7 @@ function LengthSettings({
         )}
       </Setting>
       {block.type !== "deload" && (
-        <Setting label="Calibration" name="calibration">
+        <Setting label="Calibration">
           {(labelId) => (
             <span
               aria-labelledby={labelId}
@@ -115,7 +114,6 @@ function LengthSettings({
               >
                 <Switch
                   checked={block.calibrationWeek}
-                  data-parity="setting-calibration-switch"
                   id={switchId}
                   onCheckedChange={(checked) =>
                     onChange({ ...block, calibrationWeek: checked })
@@ -150,7 +148,7 @@ function ScheduleSettings({
 
   return (
     <>
-      <Setting label="Split" name="split">
+      <Setting label="Split">
         {(labelId) => (
           <Select
             onValueChange={(value) => {
@@ -176,7 +174,7 @@ function ScheduleSettings({
           </Select>
         )}
       </Setting>
-      <Setting label="Training days" name="training-days">
+      <Setting label="Training days">
         {(labelId) => (
           <OptionSelect
             labelledBy={labelId}
@@ -187,7 +185,7 @@ function ScheduleSettings({
           />
         )}
       </Setting>
-      <Setting label="Split name" name="split-name">
+      <Setting label="Split name">
         {(labelId) => (
           <Input
             aria-labelledby={labelId}
@@ -203,7 +201,7 @@ function ScheduleSettings({
           />
         )}
       </Setting>
-      <Setting label="Target" name="target">
+      <Setting label="Target">
         {(labelId) => (
           <Select
             onValueChange={(value) =>
@@ -224,7 +222,7 @@ function ScheduleSettings({
           </Select>
         )}
       </Setting>
-      <Setting label="Daily steps" name="daily-steps">
+      <Setting label="Daily steps">
         {(labelId) => (
           <OptionSelect
             labelledBy={labelId}
@@ -276,7 +274,6 @@ function PlainSetting({ label, name, value }: PlainSettingProps) {
   return (
     <div
       className={cn("grid content-start gap-1.5", LIVE_CONTROL_WIDTHS[name])}
-      data-parity={`setting-${name}`}
     >
       <dt className={LABEL_CLASS}>{label}</dt>
       <dd className="flex min-h-(--size-control-md) items-center text-sm text-text-primary tabular-nums">
@@ -291,8 +288,8 @@ export function PlainBlockSettings({ block }: { block: Block }) {
   const splitName = SplitTemplate.of(block.split.shape).label;
 
   return (
-    <div className="@container px-4 py-3" data-parity="block-settings">
-      <dl className={SETTINGS_LAYOUT_CLASS} data-parity="settings-fields">
+    <div className="@container px-4 py-3">
+      <dl className={SETTINGS_LAYOUT_CLASS}>
         <PlainSetting
           label="Weeks"
           name="weeks"
@@ -333,8 +330,8 @@ export function PlainBlockSettings({ block }: { block: Block }) {
 
 export function BlockSettings(props: BlockSettingsProps) {
   return (
-    <div className="@container px-4 py-3" data-parity="block-settings">
-      <div className={SETTINGS_LAYOUT_CLASS} data-parity="settings-fields">
+    <div className="@container px-4 py-3">
+      <div className={SETTINGS_LAYOUT_CLASS}>
         <LengthSettings
           block={props.block}
           onChange={props.onChange}

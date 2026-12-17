@@ -28,7 +28,7 @@ export default function ClientResourcesRoute() {
   const listing = useLoaderData<typeof loader>();
 
   return (
-    <div className="w-full" data-parity-root="ClientResources">
+    <div className="w-full">
       <ClientResourceLibrary listing={listing} />
     </div>
   );

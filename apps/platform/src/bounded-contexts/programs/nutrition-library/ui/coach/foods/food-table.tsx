@@ -34,10 +34,10 @@ type FoodTableProps = {
 
 export function FoodTable({ foods, tags }: FoodTableProps) {
   return (
-    <Card data-parity="food-table" variant="table-panel">
+    <Card variant="table-panel">
       <Table>
         <TableHeader>
-          <TableRow data-parity="food-header-row">
+          <TableRow>
             {COLUMNS.map((column) => (
               <TableHead key={column}>{column}</TableHead>
             ))}
@@ -76,13 +76,11 @@ function FoodRow({
   const foodTags = tags.filter((tag) => food.tagIds.includes(tag.id));
 
   return (
-    <TableRow data-parity="food-row">
+    <TableRow>
       <TableCell>
         <ItemIdentity
-          glyphAttributes={{ "data-parity": "food-glyph" }}
           icon={FOOD_ICON_APPEARANCE[food.icon].glyph}
           summary={CATEGORY_LABELS[food.category]}
-          summaryAttributes={{ "data-parity": "food-category" }}
           title={food.name}
         />
       </TableCell>
@@ -91,7 +89,7 @@ function FoodRow({
       <TableCell className={VALUE_CELL}>{`${food.carb}g`}</TableCell>
       <TableCell className={VALUE_CELL}>{`${food.fat}g`}</TableCell>
       <TableCell>
-        <ul className="flex flex-wrap gap-1" data-parity="food-tags">
+        <ul className="flex flex-wrap gap-1">
           {foodTags.map((tag) => (
             <li key={tag.id}>
               <TagPill tag={tag} />
@@ -99,11 +97,8 @@ function FoodRow({
           ))}
         </ul>
       </TableCell>
-      <TableCell data-parity="food-actions-cell">
-        <div
-          className="flex items-center justify-end"
-          data-parity="library-item-actions"
-        >
+      <TableCell>
+        <div className="flex items-center justify-end">
           <RowActionsMenu
             actions={[
               {

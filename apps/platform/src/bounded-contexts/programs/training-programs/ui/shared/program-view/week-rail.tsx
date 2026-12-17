@@ -53,7 +53,6 @@ export function WeekRailTabs({
                 "disabled:opacity-100": inert,
               },
             )}
-            data-parity="rail-day"
             disabled={inert}
             key={day.weekday}
             value={day.weekday}

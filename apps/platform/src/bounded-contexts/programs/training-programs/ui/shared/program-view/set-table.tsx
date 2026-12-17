@@ -133,7 +133,7 @@ export function SetRows({
     const cell = cn(classes.cell, index > 0 && classes.laterCell);
 
     return (
-      <tr className={classes.row} data-parity="set-row" key={index}>
+      <tr className={classes.row} key={index}>
         <th
           className={cn(cell, classes.setCell, "text-left font-normal", {
             [GROUP_BRACKET_CLASS]: group === "superset",
