@@ -318,7 +318,7 @@ export function EditorRail({
   return (
     <Tabs className="gap-6 p-3" value={view.mode} variant="segmented">
       <ModeSwitch clientId={clientId} selected={selected} />
-      <TabsContent value={view.mode}>
+      <TabsContent tabIndex={-1} value={view.mode}>
         <nav aria-label="Program sections" className="grid content-start gap-6">
           <button
             aria-current={overviewCurrent ? "true" : undefined}

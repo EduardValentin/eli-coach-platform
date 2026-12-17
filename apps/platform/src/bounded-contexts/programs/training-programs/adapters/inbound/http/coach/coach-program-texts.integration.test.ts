@@ -314,7 +314,10 @@ describe("a version's guide texts and change note", () => {
       expect(page).toContain(
         "<title>Texts · Overview · Ana Popescu | Evoa</title>",
       );
-      expect(textNodesOf(page)).toContain("Nutrition");
+      const texts = textNodesOf(page);
+      expect(
+        texts.slice(texts.indexOf("Nutrition"), texts.indexOf("Nutrition") + 2),
+      ).toEqual(["Nutrition", "(optional)"]);
       expect(page).toContain(
         "e.g. protein at every meal, two litres of water a day",
       );

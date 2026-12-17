@@ -537,6 +537,18 @@ describe("the Texts tab", () => {
     expect(router.state.location.pathname).toBe(programBuilderPath(CLIENT_ID));
   });
 
+  it("Tab from the selected switch item goes straight to Overview", async () => {
+    // arrange
+    const user = await renderBuilder();
+    modeTab("Texts").focus();
+
+    // act
+    await user.tab();
+
+    // assert
+    expect(railEntry(/^Overview/)).toHaveFocus();
+  });
+
   it("the sections drawer has its own switch, marking the open tab", async () => {
     // arrange
     stubScreen("phone");
