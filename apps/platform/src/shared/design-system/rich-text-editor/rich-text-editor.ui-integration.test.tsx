@@ -1,0 +1,541 @@
+// @vitest-environment jsdom
+
+import "@testing-library/jest-dom/vitest";
+
+import { act, cleanup, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import {
+  $createParagraphNode,
+  $createTextNode,
+  $getRoot,
+  type LexicalNode,
+} from "lexical";
+import { createRef, useState, type ReactNode, type RefObject } from "react";
+import { renderToString } from "react-dom/server";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { Button } from "../primitives";
+import {
+  RichTextEditor,
+  type RichTextEditorHandle,
+  type RichTextFormat,
+  type RichTextTheme,
+  type RichTextTool,
+} from "./rich-text-editor";
+
+const THEME: RichTextTheme = {
+  root: "",
+  heading: "printed-title",
+  list: "printed-list",
+  bold: "",
+  italic: "",
+};
+const ALL_TOOLS: readonly RichTextTool[] = [
+  "heading",
+  "bold",
+  "italic",
+  "list",
+];
+
+const LINES_FORMAT: RichTextFormat = {
+  read: (text) => {
+    const root = $getRoot();
+    root.clear();
+    for (const line of text.split("\n")) {
+      root.append($createParagraphNode().append($createTextNode(line)));
+    }
+  },
+  write: () =>
+    $getRoot()
+      .getChildren()
+      .map((line: LexicalNode) => line.getTextContent())
+      .join("\n"),
+};
+
+const BOLD_LEAD_FORMAT: RichTextFormat = {
+  read: (text) => {
+    const [lead, rest] = text.split("|");
+    const root = $getRoot();
+    root.clear();
+    root.append(
+      $createParagraphNode().append(
+        $createTextNode(lead).toggleFormat("bold"),
+        $createTextNode(rest),
+      ),
+    );
+  },
+  write: () => {
+    const [lead, ...rest] = $getRoot().getAllTextNodes();
+    return `${lead.getTextContent()}|${rest.map((text) => text.getTextContent()).join("")}`;
+  },
+};
+
+type EditorOptions = {
+  value: string;
+  label?: string;
+  format?: RichTextFormat;
+  tools?: readonly RichTextTool[];
+  lines?: "one" | "many";
+  controls?: "shown" | "hidden";
+  actions?: ReactNode;
+  leadSeparator?: string;
+  onEscape?: () => void;
+};
+
+function renderEditor(options: EditorOptions) {
+  const handle = createRef<RichTextEditorHandle>();
+  const saved: string[] = [];
+  const onEscape = options.onEscape ?? vi.fn();
+  function Harness() {
+    const [value, setValue] = useState(options.value);
+    return (
+      <>
+        <button type="button">Before</button>
+        <RichTextEditor
+          actions={options.actions}
+          controls={options.controls}
+          format={options.format ?? LINES_FORMAT}
+          label={options.label ?? "Split text"}
+          leadSeparator={options.leadSeparator}
+          lines={options.lines}
+          onChange={(text) => {
+            saved.push(text);
+            setValue(text);
+          }}
+          onEscape={onEscape}
+          placeholder="How her week is split"
+          ref={handle}
+          theme={THEME}
+          tools={options.tools ?? ALL_TOOLS}
+          value={value}
+        />
+      </>
+    );
+  }
+  render(<Harness />);
+  return { user: userEvent.setup(), handle, saved, onEscape };
+}
+
+async function focusAtEnd(handle: RefObject<RichTextEditorHandle | null>) {
+  await act(async () => handle.current?.focus());
+}
+
+async function placeCaret(text: string, offset: number) {
+  await act(async () => {
+    document
+      .getSelection()
+      ?.collapse(screen.getByText(text).firstChild, offset);
+    document.dispatchEvent(new Event("selectionchange"));
+  });
+}
+
+function htmlClipboard(html: string): DataTransfer {
+  return {
+    types: ["text/html"],
+    files: [],
+    items: [],
+    getData: (type: string) => (type === "text/html" ? html : ""),
+  } as unknown as DataTransfer;
+}
+
+const PASTED_PAGE =
+  '<h1>Plan</h1><p>See <a href="https://x.test">this</a> <img src="x.png" alt="pic"></p><table><tr><td>A</td><td>B</td></tr></table>';
+
+beforeEach(() => {
+  Range.prototype.getBoundingClientRect = () => new DOMRect();
+  Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      disconnect() {}
+      observe() {}
+      unobserve() {}
+    },
+  );
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe("RichTextEditor", () => {
+  it("is a labelled text box that shows the stored text without markup", () => {
+    // arrange, act
+    renderEditor({ value: "Your split\nTwice a week" });
+
+    // assert
+    const box = screen.getByRole("textbox", { name: "Split text" });
+    expect(box).toHaveTextContent("Your splitTwice a week");
+    expect(box.querySelectorAll("p")).toHaveLength(2);
+  });
+
+  it("turns the first line into the heading and the current line into a list from the toolbar", async () => {
+    // arrange
+    const { user, handle } = renderEditor({
+      value: "Your split\nTwice a week",
+    });
+    await focusAtEnd(handle);
+    await placeCaret("Your split", 0);
+
+    // act
+    await user.click(screen.getByRole("button", { name: "Title" }));
+
+    // assert
+    const box = screen.getByRole("textbox", { name: "Split text" });
+    expect(box.querySelector("h3")).toHaveTextContent("Your split");
+    expect(screen.getByRole("button", { name: "Title" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+
+    // act
+    await placeCaret("Twice a week", "Twice a week".length);
+    await user.click(screen.getByRole("button", { name: "Bulleted list" }));
+
+    // assert
+    expect(box.querySelector("ul li")).toHaveTextContent("Twice a week");
+    expect(
+      screen.getByRole("button", { name: "Bulleted list" }),
+    ).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("formats with the keyboard shortcuts, keeping bold and italic apart", async () => {
+    // arrange
+    const { user, handle } = renderEditor({ value: "Twice a week" });
+    await focusAtEnd(handle);
+
+    // act
+    await user.keyboard("{Control>}b{/Control}");
+
+    // assert
+    expect(screen.getByRole("button", { name: "Bold" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+
+    // act
+    await user.keyboard("{Control>}i{/Control}");
+
+    // assert
+    expect(screen.getByRole("button", { name: "Italic" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(screen.getByRole("button", { name: "Bold" })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+
+    // act
+    await user.keyboard("{Control>}{Shift>}8{/Shift}{/Control}");
+
+    // assert
+    const box = screen.getByRole("textbox", { name: "Split text" });
+    expect(box.querySelector("ul li")).toHaveTextContent("Twice a week");
+
+    // act
+    await user.keyboard("{Control>}{Alt>}1{/Alt}{/Control}");
+
+    // assert
+    expect(screen.getByRole("button", { name: "Title" })).toBeDisabled();
+    expect(box.querySelector("h3")).toBeNull();
+  });
+
+  it("finishes on Escape", async () => {
+    // arrange
+    const { user, handle, onEscape } = renderEditor({ value: "Twice a week" });
+    await focusAtEnd(handle);
+
+    // act
+    await user.keyboard("{Escape}");
+
+    // assert
+    expect(onEscape).toHaveBeenCalledOnce();
+  });
+
+  it("saves nothing just by opening a stored text", async () => {
+    // arrange
+    const { handle, saved } = renderEditor({
+      value:
+        "Your split: Full Body, 3x per week\nEvery session trains your whole body.\nTip: leave at least one rest day.",
+    });
+
+    // act
+    await focusAtEnd(handle);
+
+    // assert
+    expect(saved).toEqual([]);
+  });
+
+  it("hides the separator after a bold lead-in without changing the stored text", async () => {
+    // arrange
+    const { handle, saved } = renderEditor({
+      value: "RIR 2| — Stop with 2 reps left.",
+      format: BOLD_LEAD_FORMAT,
+      leadSeparator: "—",
+    });
+
+    // act
+    await focusAtEnd(handle);
+
+    // assert
+    expect(screen.getByText(/^\s*—\s*$/)).not.toBeVisible();
+    expect(screen.getByText("RIR 2")).toBeVisible();
+    expect(screen.getByText("Stop with 2 reps left.")).toBeVisible();
+    expect(saved).toEqual([]);
+  });
+
+  it("it is a text box named by its label, and its toolbar and buttons say what they are", () => {
+    // arrange, act
+    renderEditor({ value: "", label: "Warm-up" });
+
+    // assert
+    expect(
+      screen.getByRole("textbox", { name: "Warm-up" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("toolbar", { name: "Formatting for Warm-up" }),
+    ).toBeInTheDocument();
+    for (const name of ["Title", "Bold", "Italic", "Bulleted list"]) {
+      expect(screen.getByRole("button", { name })).toHaveAttribute(
+        "aria-pressed",
+      );
+    }
+  });
+
+  it("the tools decide what is offered", () => {
+    // arrange, act
+    renderEditor({
+      value: "Twice a week",
+      label: "Focus",
+      tools: [],
+      actions: <Button>Done</Button>,
+    });
+    renderEditor({
+      value: "Twice a week",
+      label: "Warm-up",
+      tools: ["bold", "italic", "list"],
+    });
+
+    // assert
+    expect(
+      screen.queryByRole("toolbar", { name: "Formatting for Focus" }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Done" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("toolbar", { name: "Formatting for Warm-up" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Title" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("a single line takes no line break", async () => {
+    // arrange
+    const { user, handle, saved } = renderEditor({
+      value: "Twice a week",
+      tools: [],
+      lines: "one",
+    });
+    await focusAtEnd(handle);
+
+    // act
+    await user.keyboard("{Enter}{Shift>}{Enter}{/Shift}");
+    await user.paste("and\nmore");
+
+    // assert
+    expect(saved.at(-1)).toBe("Twice a weekand more");
+    expect(saved.at(-1)).not.toContain("\n");
+  });
+
+  it("a title is offered on the first line only", async () => {
+    // arrange
+    const { user, handle } = renderEditor({
+      value: "Your split\nTwice a week",
+    });
+    await focusAtEnd(handle);
+
+    // assert
+    expect(screen.getByRole("button", { name: "Title" })).toBeDisabled();
+
+    // act
+    await placeCaret("Your split", 0);
+    await user.click(screen.getByRole("button", { name: "Title" }));
+
+    // assert
+    const title = screen
+      .getByRole("textbox", { name: "Split text" })
+      .querySelector("h3");
+    expect(title).toHaveTextContent("Your split");
+    expect(title).toHaveClass("printed-title");
+  });
+
+  it("each tool has its shortcut", () => {
+    // arrange, act
+    renderEditor({ value: "" });
+
+    // assert
+    expect(screen.getByRole("button", { name: "Bold" })).toHaveAttribute(
+      "aria-keyshortcuts",
+      "Control+B Meta+B",
+    );
+    expect(screen.getByRole("button", { name: "Italic" })).toHaveAttribute(
+      "aria-keyshortcuts",
+      "Control+I Meta+I",
+    );
+    expect(
+      screen.getByRole("button", { name: "Bulleted list" }),
+    ).toHaveAttribute("aria-keyshortcuts", "Control+Shift+8 Meta+Shift+8");
+    expect(screen.getByRole("button", { name: "Title" })).toHaveAttribute(
+      "aria-keyshortcuts",
+      "Control+Alt+1 Meta+Alt+1",
+    );
+  });
+
+  it("undo and redo step through what she typed", async () => {
+    // arrange
+    const { user, handle, saved } = renderEditor({ value: "Twice a week" });
+    await focusAtEnd(handle);
+    await user.keyboard(" or more");
+    const box = screen.getByRole("textbox", { name: "Split text" });
+
+    // act
+    await user.keyboard("{Control>}z{/Control}");
+
+    // assert
+    expect(box).toHaveTextContent(/^Twice a week$/);
+    expect(saved.at(-1)).toBe("Twice a week");
+
+    // act
+    await user.keyboard("{Control>}{Shift>}z{/Shift}{/Control}");
+
+    // assert
+    expect(box).toHaveTextContent(/^Twice a week or more$/);
+    expect(saved.at(-1)).toBe("Twice a week or more");
+  });
+
+  it("Escape calls onEscape and keeps the text", async () => {
+    // arrange
+    const { user, handle, saved, onEscape } = renderEditor({
+      value: "Twice a week",
+    });
+    await focusAtEnd(handle);
+
+    // act
+    await user.keyboard("{Escape}");
+
+    // assert
+    expect(onEscape).toHaveBeenCalledOnce();
+    expect(
+      screen.getByRole("textbox", { name: "Split text" }),
+    ).toHaveTextContent("Twice a week");
+    expect(saved).toEqual([]);
+  });
+
+  it("from the text, Tab reaches the toolbar, the arrows move in it, and the next Tab reaches the actions", async () => {
+    // arrange
+    const { user, handle } = renderEditor({
+      value: "Twice a week",
+      actions: <Button>Done</Button>,
+    });
+    await focusAtEnd(handle);
+
+    // act
+    await user.tab();
+
+    // assert
+    expect(screen.getByRole("button", { name: "Title" })).toHaveFocus();
+
+    // act
+    await user.keyboard("{ArrowRight}");
+
+    // assert
+    expect(screen.getByRole("button", { name: "Bold" })).toHaveFocus();
+
+    // act
+    await user.tab();
+
+    // assert
+    expect(screen.getByRole("button", { name: "Done" })).toHaveFocus();
+  });
+
+  it("hidden controls appear when she enters the field", async () => {
+    // arrange
+    const { user } = renderEditor({
+      value: "",
+      controls: "hidden",
+      actions: <Button>Done</Button>,
+    });
+    expect(screen.queryByRole("toolbar")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Done" }),
+    ).not.toBeInTheDocument();
+    screen.getByRole("button", { name: "Before" }).focus();
+
+    // act
+    await user.tab();
+
+    // assert
+    expect(screen.getByRole("textbox", { name: "Split text" })).toHaveFocus();
+    expect(
+      screen.getByRole("toolbar", { name: "Formatting for Split text" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Done" })).toBeInTheDocument();
+  });
+
+  it("a paste keeps the words and drops the rest", async () => {
+    // arrange
+    const line = renderEditor({
+      value: "",
+      label: "Focus",
+      tools: [],
+      lines: "one",
+    });
+    const paragraphs = renderEditor({
+      value: "",
+      label: "Warm-up",
+      tools: ["bold", "italic", "list"],
+    });
+
+    // act
+    await focusAtEnd(line.handle);
+    await line.user.paste(htmlClipboard(PASTED_PAGE));
+    await focusAtEnd(paragraphs.handle);
+    await paragraphs.user.paste(htmlClipboard(PASTED_PAGE));
+
+    // assert
+    expect(line.saved.at(-1)).toBe("Plan See this A B");
+    expect(paragraphs.saved.at(-1)).toBe("Plan\nSee this\nA B");
+    for (const name of ["Focus", "Warm-up"]) {
+      const box = screen.getByRole("textbox", { name });
+      expect(box.querySelector("h1, h2, h3, a, img, table")).toBeNull();
+    }
+    expect(
+      screen.getByRole("textbox", { name: "Warm-up" }).querySelectorAll("p"),
+    ).toHaveLength(3);
+  });
+
+  it("the server renders the field, its name and its hint", () => {
+    // arrange
+    const element = (
+      <RichTextEditor
+        format={LINES_FORMAT}
+        label="Warm-up"
+        onChange={() => {}}
+        placeholder="How she warms up"
+        theme={THEME}
+        tools={ALL_TOOLS}
+        value=""
+      />
+    );
+
+    // act
+    const html = renderToString(element);
+
+    // assert
+    expect(html).toContain('role="textbox"');
+    expect(html).toContain('aria-label="Warm-up"');
+    expect(html).toContain("How she warms up");
+  });
+});

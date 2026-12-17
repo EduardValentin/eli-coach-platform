@@ -142,7 +142,7 @@ Each vendor stays behind one folder: Clerk behind the accounts component and the
 
 ## The design system
 
-`shared/design-system/` has no root barrel and is imported by concern folder (appointments, calendar, filters, layout, lib, motion, overlays, portal, primitives, tabs, toast). `lib/` is the base and imports nothing else of the design system, `primitives/` imports only `lib/`, and the other concern folders never import each other (rules: ui-lib-is-the-base, ui-primitives-import-only-lib, ui-subpaths). A composite over a third-party widget takes its own concern folder, so a consumer that does not render the widget does not carry the vendor. An actor-agnostic helper two components read belongs in `lib/`.
+`shared/design-system/` has no root barrel and is imported by concern folder (appointments, calendar, filters, layout, lib, motion, overlays, portal, primitives, rich-text-editor, tabs, toast). `lib/` is the base and imports nothing else of the design system, `primitives/` imports only `lib/`, and the other concern folders never import each other (rules: ui-lib-is-the-base, ui-primitives-import-only-lib, ui-subpaths). A composite over a third-party widget takes its own concern folder, so a consumer that does not render the widget does not carry the vendor. An actor-agnostic helper two components read belongs in `lib/`.
 
 ## Domain code
 
