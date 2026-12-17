@@ -37,6 +37,7 @@ import {
   PASTE_COMMAND,
   PASTE_TAG,
   ParagraphNode,
+  SELECTION_INSERT_CLIPBOARD_NODES_COMMAND,
   TabNode,
   TEXT_TYPE_TO_FORMAT,
   TextNode,
@@ -218,11 +219,15 @@ function $toPlainText(text: TextNode, keptStyle: string) {
   if (text.getDetail() !== 0) text.setDetail(0);
 }
 
-function plainLineWithin(formats: readonly TextFormatType[]) {
-  const allowedTextFormat = formats.reduce(
+function formatMaskOf(formats: readonly TextFormatType[]): number {
+  return formats.reduce(
     (mask, format) => mask | TEXT_TYPE_TO_FORMAT[format],
     0,
   );
+}
+
+function plainLineWithin(formats: readonly TextFormatType[]) {
+  const allowedTextFormat = formatMaskOf(formats);
   return (element: ElementNode) => {
     if (element.getFormatType() !== "") element.setFormat("");
     if (element.getIndent() !== 0) element.setIndent(0);
@@ -232,6 +237,28 @@ function plainLineWithin(formats: readonly TextFormatType[]) {
     if (element.getTextFormat() !== textFormat)
       element.setTextFormat(textFormat);
   };
+}
+
+/** Lexical's own insert copies the pasted text's style and format onto the caret, which no transform reaches. */
+function registerPlainCaretAfterPaste(
+  editor: LexicalEditor,
+  formats: readonly TextFormatType[],
+): () => void {
+  const allowedFormat = formatMaskOf(formats);
+  return editor.registerCommand(
+    SELECTION_INSERT_CLIPBOARD_NODES_COMMAND,
+    ({ nodes, selection }) => {
+      selection.insertNodes(nodes);
+      if (!$isRangeSelection(selection)) return true;
+      const before = selection.anchor.getNode();
+      const format = $isTextNode(before) ? before.getFormat() : 0;
+      selection.format = format & allowedFormat;
+      selection.style = "";
+      selection.dirty = true;
+      return true;
+    },
+    COMMAND_PRIORITY_HIGH,
+  );
 }
 
 /** `keptStyle` is the one style the editor sets itself: the hidden lead separator's. */
@@ -244,6 +271,7 @@ function registerAllowedContent(
   const headingEmphasis = formats.includes("bold") ? "bold" : null;
   const $toPlainLine = plainLineWithin(formats);
   return registerAll(
+    registerPlainCaretAfterPaste(editor, formats),
     editor.registerNodeTransform(TextNode, (text) => {
       TEXT_FORMATS.filter(
         (format) => !formats.includes(format) && text.hasFormat(format),

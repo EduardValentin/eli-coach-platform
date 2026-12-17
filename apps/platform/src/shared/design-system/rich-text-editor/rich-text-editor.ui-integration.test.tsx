@@ -19,8 +19,11 @@ import {
   $createParagraphNode,
   $createTextNode,
   $getRoot,
+  $getSelection,
   $isElementNode,
+  $isRangeSelection,
   getNearestEditorFromDOMNode,
+  PASTE_COMMAND,
   type ElementNode,
   type LexicalNode,
 } from "lexical";
@@ -248,6 +251,50 @@ function lineFormatsOf(box: HTMLElement): { style: string; format: number }[] {
         format: line.getTextFormat(),
       })),
   );
+}
+
+/** jsdom stamps the page's selection events with another clock, so the first one resets the caret; the caret is read before any. */
+function caretAfterPaste(
+  box: HTMLElement,
+  clipboard: DataTransfer,
+): { style: string; format: number } {
+  const editor = getNearestEditorFromDOMNode(box);
+  if (!editor) throw new Error("The text box holds no editor");
+  const event = new Event("paste", { cancelable: true });
+  Object.assign(event, { clipboardData: clipboard });
+  editor.update(
+    () => {
+      editor.dispatchCommand(PASTE_COMMAND, event as ClipboardEvent);
+    },
+    { discrete: true },
+  );
+  return editor.read(() => {
+    const selection = $getSelection();
+    if (!$isRangeSelection(selection)) throw new Error("No caret in the box");
+    return { style: selection.style, format: selection.format };
+  });
+}
+
+function pastedLine(text: { format: number; style: string }) {
+  return {
+    type: "paragraph",
+    version: 1,
+    direction: null,
+    format: "",
+    indent: 0,
+    textFormat: 0,
+    textStyle: "",
+    children: [
+      {
+        type: "text",
+        version: 1,
+        text: "Red words",
+        mode: "normal",
+        detail: 0,
+        ...text,
+      },
+    ],
+  };
 }
 
 const FORGED_NODES = [
@@ -810,6 +857,51 @@ describe("RichTextEditor", () => {
       expect(line.style).toBe("");
       expect(line.format & ~(1 | 2)).toBe(0);
     }
+  });
+
+  it("a forged copy leaves the caret with no style and only the formats the field allows", async () => {
+    // arrange
+    const { handle } = renderEditor({
+      value: "Rest",
+      tools: ["bold", "italic", "list"],
+    });
+    await focusAtEnd(handle);
+
+    // act
+    const caret = caretAfterPaste(
+      screen.getByRole("textbox", { name: "Split text" }),
+      lexicalClipboard([
+        pastedLine({
+          format: 1 | 16,
+          style: "position: fixed; inset: 0; background-image: url(x.png)",
+        }),
+      ]),
+    );
+
+    // assert
+    expect(caret.style).toBe("");
+    expect(caret.format).toBe(1);
+  });
+
+  it("a copy of bold words pasted back keeps them and the caret bold", async () => {
+    // arrange
+    const { handle } = renderEditor({
+      value: "Rest",
+      tools: ["bold", "italic", "list"],
+    });
+    await focusAtEnd(handle);
+
+    const box = screen.getByRole("textbox", { name: "Split text" });
+
+    // act
+    const caret = caretAfterPaste(
+      box,
+      lexicalClipboard([pastedLine({ format: 1, style: "" })]),
+    );
+
+    // assert
+    expect(box.querySelector("strong")).toHaveTextContent("Red words");
+    expect(caret).toEqual({ style: "", format: 1 });
   });
 
   it("a drop carrying files brings only its words", async () => {
