@@ -82,8 +82,13 @@ describe("PostgresProgramStoreRepository", () => {
       first: "added",
       second: "draft-exists",
       versions: [
-        { number: 1, status: "published", publishedAt: VERSION_ONE_AT },
-        { number: 2, status: "draft", publishedAt: null },
+        {
+          number: 1,
+          status: "published",
+          publishedAt: VERSION_ONE_AT,
+          changeNote: "",
+        },
+        { number: 2, status: "draft", publishedAt: null, changeNote: "" },
       ],
     });
     expect(
@@ -118,8 +123,13 @@ describe("PostgresProgramStoreRepository", () => {
     expect(outcome).toEqual({
       added: "draft-exists",
       versions: [
-        { number: 1, status: "published", publishedAt: VERSION_ONE_AT },
-        { number: 2, status: "draft", publishedAt: null },
+        {
+          number: 1,
+          status: "published",
+          publishedAt: VERSION_ONE_AT,
+          changeNote: "",
+        },
+        { number: 2, status: "draft", publishedAt: null, changeNote: "" },
       ],
     });
   });
@@ -191,8 +201,13 @@ describe("PostgresProgramStoreRepository", () => {
     expect(outcome).toEqual({
       publish: "changed-elsewhere",
       versions: [
-        { number: 1, status: "published", publishedAt: VERSION_ONE_AT },
-        { number: 2, status: "draft", publishedAt: null },
+        {
+          number: 1,
+          status: "published",
+          publishedAt: VERSION_ONE_AT,
+          changeNote: "",
+        },
+        { number: 2, status: "draft", publishedAt: null, changeNote: "" },
       ],
     });
     expect(await programs.publicationRowsOf(clientId)).toEqual([

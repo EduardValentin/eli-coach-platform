@@ -3,12 +3,13 @@ import type { CheckInWeekdayPort } from "./check-in-weekday-port";
 import type { LibraryExercise } from "./library-exercise";
 import type { LibraryExercisesPort } from "./library-exercises-port";
 import type { OwnClientPort } from "./own-client-port";
-import type { PublishedPlan } from "./program";
+import type { Program, PublishedPlan, WhatChanged } from "./program";
 import type { ProgramContent } from "./program-content";
 import type { GuideTexts } from "./program-texts";
 import { ProgramExerciseIds } from "./program-exercise-ids";
 import type { ProgramStorePort } from "./program-store-port";
 import type { ClientLevel, ProgramLanguage, Weekday } from "./vocabulary";
+import type { WhatChangedDismissalsPort } from "./what-changed-dismissals-port";
 
 type ReadOwnProgramCommand = { authSubjectId: string };
 
@@ -25,6 +26,7 @@ export type OwnProgramReading =
       checkInWeekday: Weekday | null;
       now: Date;
       versions: { number: number; publishedAt: Date; changeNote: string }[];
+      whatChanged: WhatChanged | null;
     };
 
 type ReadOwnProgramUseCaseOptions = {
@@ -32,6 +34,7 @@ type ReadOwnProgramUseCaseOptions = {
   programStorePort: Pick<ProgramStorePort, "findByClientId">;
   libraryExercisesPort: Pick<LibraryExercisesPort, "listUsedByProgram">;
   checkInWeekdayPort: CheckInWeekdayPort;
+  whatChangedDismissalsPort: Pick<WhatChangedDismissalsPort, "isDismissed">;
   clockPort: ClockPort;
 };
 
@@ -46,6 +49,7 @@ export class ReadOwnProgramUseCase {
       programStorePort,
       libraryExercisesPort,
       checkInWeekdayPort,
+      whatChangedDismissalsPort,
       clockPort,
     } = this.options;
     const clientId = await ownClientPort.clientIdOf(authSubjectId);
@@ -83,6 +87,24 @@ export class ReadOwnProgramUseCase {
         .flatMap(({ number, publishedAt, changeNote }) =>
           publishedAt ? [{ number, publishedAt, changeNote }] : [],
         ),
+      whatChanged: await this.undismissedWhatChanged(program),
     };
+  }
+
+  private async undismissedWhatChanged(
+    program: Program,
+  ): Promise<WhatChanged | null> {
+    const whatChanged = program.whatChanged();
+
+    if (!whatChanged) {
+      return null;
+    }
+
+    const dismissed = await this.options.whatChangedDismissalsPort.isDismissed({
+      programId: program.id,
+      versionNumber: whatChanged.versionNumber,
+    });
+
+    return dismissed ? null : whatChanged;
   }
 }

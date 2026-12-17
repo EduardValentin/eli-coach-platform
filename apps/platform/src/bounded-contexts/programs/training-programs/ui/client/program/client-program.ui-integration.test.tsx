@@ -58,6 +58,7 @@ function ownProgramOf(page: PublishedProgramPage): PublishedOwnProgram {
     versions: [
       { number: 1, publishedAt: page.plan.publishedAt, changeNote: "" },
     ],
+    whatChanged: null,
   };
 }
 

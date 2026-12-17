@@ -6,6 +6,7 @@ import type { Block, ExerciseRow, ProgramContent } from "./program-content";
 import type { ProgramVersionSnapshot } from "./program-version";
 import { ReadOwnProgramUseCase } from "./read-own-program-use-case";
 import type { Weekday } from "./vocabulary";
+import type { VersionOfProgram } from "./what-changed-dismissals-port";
 
 const CREATED_AT = new Date("2026-11-20T09:00:00.000Z");
 const PUBLISHED_AT = new Date("2026-12-04T12:00:00.000Z");
@@ -106,6 +107,7 @@ type Arrangement = {
   program?: Program | null;
   library?: LibraryExercise[];
   checkInWeekday?: Weekday | null;
+  dismissed?: number[];
 };
 
 function readOwnProgram({
@@ -113,8 +115,10 @@ function readOwnProgram({
   program = null,
   library = [],
   checkInWeekday = null,
+  dismissed = [],
 }: Arrangement = {}) {
   const libraryAskedFor: (readonly string[])[] = [];
+  const dismissalsAskedFor: VersionOfProgram[] = [];
   const readOwnProgramUseCase = new ReadOwnProgramUseCase({
     ownClientPort: { clientIdOf: async () => clientId },
     programStorePort: { findByClientId: async () => program },
@@ -126,11 +130,19 @@ function readOwnProgram({
       },
     },
     checkInWeekdayPort: { preferredWeekdayOf: async () => checkInWeekday },
+    whatChangedDismissalsPort: {
+      isDismissed: async (version) => {
+        dismissalsAskedFor.push(version);
+
+        return dismissed.includes(version.versionNumber);
+      },
+    },
     clockPort: { now: () => NOW },
   });
 
   return {
     libraryAskedFor,
+    dismissalsAskedFor,
     reading: readOwnProgramUseCase.execute({ authSubjectId: AUTH_SUBJECT_ID }),
   };
 }
@@ -252,5 +264,92 @@ describe("ReadOwnProgramUseCase", () => {
     expect(JSON.stringify(result)).not.toContain(
       "Deload moved a week earlier.",
     );
+  });
+
+  describe("what changed", () => {
+    function versionTwoPublished(): Program {
+      return programWith([
+        versionOf(1, "superseded", contentUsing("old")),
+        {
+          ...versionOf(2, "published", contentUsing("squat")),
+          changeNote: "Squats moved to Friday.",
+        },
+      ]);
+    }
+
+    it("shows her what changed in her published version until she dismisses it", async () => {
+      // arrange
+      const { reading, dismissalsAskedFor } = readOwnProgram({
+        program: versionTwoPublished(),
+      });
+
+      // act
+      const result = await reading;
+
+      // assert
+      expect(result).toMatchObject({
+        whatChanged: {
+          versionNumber: 2,
+          changeNote: "Squats moved to Friday.",
+        },
+      });
+      expect(dismissalsAskedFor).toEqual([
+        { programId: "program-1", versionNumber: 2 },
+      ]);
+    });
+
+    it("shows her nothing once she dismissed that version", async () => {
+      // arrange
+      const { reading } = readOwnProgram({
+        program: versionTwoPublished(),
+        dismissed: [2],
+      });
+
+      // act
+      const result = await reading;
+
+      // assert
+      expect(result).toMatchObject({ whatChanged: null });
+    });
+
+    it("does not ask about a dismissal when there is nothing to show", async () => {
+      // arrange
+      const { reading, dismissalsAskedFor } = readOwnProgram({
+        program: programWith([
+          versionOf(1, "published", contentUsing("squat")),
+        ]),
+      });
+
+      // act
+      const result = await reading;
+
+      // assert
+      expect(result).toMatchObject({ whatChanged: null });
+      expect(dismissalsAskedFor).toEqual([]);
+    });
+
+    it("shows a newer version's note after she dismissed an older one", async () => {
+      // arrange
+      const program = programWith([
+        versionOf(1, "superseded", contentUsing("old")),
+        versionOf(2, "superseded", contentUsing("old")),
+        {
+          ...versionOf(3, "published", contentUsing("squat")),
+          changeNote: "Deload moved a week earlier.",
+        },
+      ]);
+      const { reading } = readOwnProgram({ program, dismissed: [2] });
+
+      // act
+      const result = await reading;
+
+      // assert
+      expect(result).toMatchObject({
+        whatChanged: {
+          versionNumber: 3,
+          changeNote: "Deload moved a week earlier.",
+        },
+      });
+    });
   });
 });

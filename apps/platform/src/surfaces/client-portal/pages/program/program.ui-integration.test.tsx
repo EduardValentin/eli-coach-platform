@@ -41,6 +41,7 @@ const PUBLISHED = (() => {
     versions: [
       { number: 1, publishedAt: page.plan.publishedAt, changeNote: "" },
     ],
+    whatChanged: null,
   };
 })();
 
@@ -226,6 +227,7 @@ function publishedWithWeightTypedInWeek3() {
     versions: [
       { number: 1, publishedAt: page.plan.publishedAt, changeNote: "" },
     ],
+    whatChanged: null,
   };
 }
 

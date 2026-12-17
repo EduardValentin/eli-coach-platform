@@ -106,6 +106,7 @@ const PUBLISHED: OwnProgramReading = {
       changeNote: "Squats moved to Friday.",
     },
   ],
+  whatChanged: { versionNumber: 2, changeNote: "Squats moved to Friday." },
 };
 
 const OPENED: ExerciseVideoOpening = {
@@ -162,7 +163,23 @@ describe("OwnProgramController.loadOwnProgram", () => {
           changeNote: "Squats moved to Friday.",
         },
       ],
+      whatChanged: { versionNumber: 2, changeNote: "Squats moved to Friday." },
     });
+  });
+
+  it("answers no what-changed notice when the read has none", async () => {
+    // arrange
+    const { ownProgramController } = createController({
+      reading: { ...PUBLISHED, whatChanged: null },
+    });
+
+    // act
+    const view = await ownProgramController.loadOwnProgram(
+      pageArgs(CLIENT_SESSION),
+    );
+
+    // assert
+    expect(view).toMatchObject({ state: "published", whatChanged: null });
   });
 
   it("lists her one version when only version 1 was published", async () => {

@@ -9,7 +9,7 @@ import type { VersionExerciseUsage } from "./exercise-usage-port";
 import { PlanUnderWay } from "./plan-under-way";
 import type { Block, ExerciseRow, ProgramContent } from "./program-content";
 import { ProgramExerciseIds } from "./program-exercise-ids";
-import { hasChangeNote, standardGuideTexts } from "./program-texts";
+import { hasChangeNote, isWritten, standardGuideTexts } from "./program-texts";
 import type { GuideTexts } from "./program-texts";
 import type { ProgramSetup } from "./program-setup";
 import {
@@ -93,6 +93,8 @@ export type VersionReading = {
   guideTexts: GuideTexts;
   changeNote: string;
 };
+
+export type WhatChanged = { versionNumber: number; changeNote: string };
 
 export type PublishedPlan = {
   versionNumber: number;
@@ -263,6 +265,24 @@ export class Program {
       .find((candidate) => candidate.number === versionNumber);
 
     return this.readingOf(snapshot);
+  }
+
+  /** The published version's change note when the client is shown it: from version 2 and written. */
+  whatChanged(): WhatChanged | null {
+    const published = this.publishedSnapshot();
+
+    if (
+      !published ||
+      !hasChangeNote(published.number) ||
+      !isWritten(published.changeNote)
+    ) {
+      return null;
+    }
+
+    return {
+      versionNumber: published.number,
+      changeNote: published.changeNote,
+    };
   }
 
   publishedPlan(): PublishedPlan | null {

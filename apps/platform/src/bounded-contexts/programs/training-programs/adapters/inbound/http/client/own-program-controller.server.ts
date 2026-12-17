@@ -76,6 +76,7 @@ export class OwnProgramController {
         publishedAt: publishedAt.toISOString(),
         changeNote,
       })),
+      whatChanged: reading.whatChanged,
     };
   }
 

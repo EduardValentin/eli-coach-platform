@@ -1879,3 +1879,115 @@ describe("Program guide texts and change note", () => {
     expect(saving.program.versionReading(1)).toEqual(before);
   });
 });
+
+describe("Program whatChanged", () => {
+  const PUBLISHED_AT = new Date("2026-12-16T12:00:00.000Z");
+
+  function publishedVersion(
+    number: number,
+    status: VersionStatus,
+    changeNote: string,
+  ): ProgramVersionSnapshot {
+    return {
+      ...version(number, status),
+      publishedAt: PUBLISHED_AT,
+      changeNote,
+    };
+  }
+
+  it("is the published version's change note from version 2", () => {
+    // arrange
+    const program = programWith(
+      [
+        publishedVersion(1, "superseded", ""),
+        publishedVersion(2, "published", "Squats moved to Friday."),
+      ],
+      PUBLISHED_AT,
+    );
+
+    // act
+    const whatChanged = program.whatChanged();
+
+    // assert
+    expect(whatChanged).toEqual({
+      versionNumber: 2,
+      changeNote: "Squats moved to Friday.",
+    });
+  });
+
+  it("is nothing for version 1", () => {
+    // arrange
+    const program = programWith(
+      [publishedVersion(1, "published", "Written anyway.")],
+      PUBLISHED_AT,
+    );
+
+    // act
+    const whatChanged = program.whatChanged();
+
+    // assert
+    expect(whatChanged).toBeNull();
+  });
+
+  it.each([
+    ["empty", ""],
+    ["only white space", " \n\t "],
+  ])("is nothing when the note is %s", (_case, changeNote) => {
+    // arrange
+    const program = programWith(
+      [
+        publishedVersion(1, "superseded", ""),
+        publishedVersion(2, "published", changeNote),
+      ],
+      PUBLISHED_AT,
+    );
+
+    // act
+    const whatChanged = program.whatChanged();
+
+    // assert
+    expect(whatChanged).toBeNull();
+  });
+
+  it("is nothing when a later published version has no note", () => {
+    // arrange
+    const program = programWith(
+      [
+        publishedVersion(1, "superseded", ""),
+        publishedVersion(2, "superseded", "Squats moved to Friday."),
+        publishedVersion(3, "published", ""),
+      ],
+      PUBLISHED_AT,
+    );
+
+    // act
+    const whatChanged = program.whatChanged();
+
+    // assert
+    expect(whatChanged).toBeNull();
+  });
+
+  it("never reads a draft's note", () => {
+    // arrange
+    const program = programWith(
+      [
+        publishedVersion(1, "superseded", ""),
+        publishedVersion(2, "published", "Squats moved to Friday."),
+        {
+          ...version(3, "draft"),
+          changeNote: "Deload moved a week earlier.",
+        },
+      ],
+      PUBLISHED_AT,
+    );
+
+    // act
+    const whatChanged = program.whatChanged();
+
+    // assert
+    expect(whatChanged).toEqual({
+      versionNumber: 2,
+      changeNote: "Squats moved to Friday.",
+    });
+  });
+});
