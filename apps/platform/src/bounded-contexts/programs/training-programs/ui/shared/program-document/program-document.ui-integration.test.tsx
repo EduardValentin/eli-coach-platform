@@ -10,7 +10,7 @@ import type {
   Block,
   GuideTexts,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
-import { examplePublishedPage } from "~test-support/published-program-page";
+import { exampleDocumentPlan } from "~test-support/published-program-page";
 import { viewerIsIn } from "~test-support/program-reader";
 
 import { documentReadingOf, type DocumentReading } from "./document-reading";
@@ -57,31 +57,27 @@ function readingWith({
   foundation = {},
   withCoolDown = false,
 }: ReadingChanges = {}): DocumentReading {
-  const { plan, reading } = examplePublishedPage({ foundation });
+  const { plan, reading } = exampleDocumentPlan({ foundation });
   const [first, ...later] = reading.content.plan.blocks;
 
-  return documentReadingOf(
-    {
-      plan: { ...plan, dayOne: DAY_ONE, publishedAt, now: publishedAt },
-      reading: {
-        ...reading,
-        guideTexts,
-        content: {
-          ...reading.content,
-          nutritionNotes,
-          lifestyleNotes,
-          plan: {
-            blocks: [withCoolDown ? withCoolDownIn(first) : first, ...later],
-          },
+  return documentReadingOf({
+    plan: { ...plan, dayOne: DAY_ONE, publishedAt },
+    reading: {
+      ...reading,
+      guideTexts,
+      content: {
+        ...reading.content,
+        nutritionNotes,
+        lifestyleNotes,
+        plan: {
+          blocks: [withCoolDown ? withCoolDownIn(first) : first, ...later],
         },
       },
-      changeNote: "",
-      clientName: "Ana Pop",
-      clientFirstName: "Ana",
-      appAddress: "https://evoa.example/eli-coach-platform",
     },
-    TIME_ZONE,
-  );
+    changeNote: "",
+    clientName: "Ana Pop",
+    clientFirstName: "Ana",
+  });
 }
 
 function renderDocument(reading: DocumentReading) {

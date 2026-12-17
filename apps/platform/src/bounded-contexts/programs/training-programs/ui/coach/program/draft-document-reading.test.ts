@@ -9,7 +9,6 @@ import { draftDocumentReadingOf } from "./draft-document-reading";
 import type { BuilderDraft } from "./use-autosaved-draft";
 import type { DraftView } from "./use-builder-state";
 
-const TIME_ZONE = "Europe/Bucharest";
 const SIXTEENTH_DECEMBER = "2026-12-16T12:00:00.000Z";
 const FOURTH_DECEMBER = "2026-12-04T12:00:00.000Z";
 
@@ -61,7 +60,7 @@ function viewOf(overrides: Partial<ReadView> = {}): ReadView {
 }
 
 describe("the draft read as the client's document", () => {
-  it("dates a version 1 draft with no day 1 from today", () => {
+  it("dates a version 1 draft with no day 1 from the day it would be published", () => {
     // arrange
     const draft = beginnerDraft();
 
@@ -69,14 +68,13 @@ describe("the draft read as the client's document", () => {
     const reading = draftDocumentReadingOf(
       { draft, now: SIXTEENTH_DECEMBER },
       viewOf(),
-      TIME_ZONE,
     );
 
     // assert
     expect(reading.calendar.blockSpan(0).firstDay).toEqual(
       CalendarDay.of(2026, 12, 16),
     );
-    expect(reading.today).toEqual(CalendarDay.of(2026, 12, 16));
+    expect(reading.publishedOn).toEqual(CalendarDay.of(2026, 12, 16));
   });
 
   it("dates a version 2 draft on the program's day 1", () => {
@@ -87,7 +85,6 @@ describe("the draft read as the client's document", () => {
     const reading = draftDocumentReadingOf(
       { draft, now: SIXTEENTH_DECEMBER },
       viewOf({ versionNumber: 2, dayOne: FOURTH_DECEMBER }),
-      TIME_ZONE,
     );
 
     // assert
@@ -105,12 +102,10 @@ describe("the draft read as the client's document", () => {
     const monday = draftDocumentReadingOf(
       { draft, now: SIXTEENTH_DECEMBER },
       viewOf({ checkInWeekday: "mon" }),
-      TIME_ZONE,
     );
     const none = draftDocumentReadingOf(
       { draft, now: SIXTEENTH_DECEMBER },
       viewOf(),
-      TIME_ZONE,
     );
 
     // assert
@@ -127,7 +122,6 @@ describe("the draft read as the client's document", () => {
     const reading = draftDocumentReadingOf(
       { draft, now: SIXTEENTH_DECEMBER },
       viewOf({ versionNumber: 2, dayOne: FOURTH_DECEMBER }),
-      TIME_ZONE,
     );
 
     // assert

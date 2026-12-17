@@ -607,23 +607,40 @@ describe("CoachProgramController loadProgramPage", () => {
     },
   );
 
-  it.each(["unknown-client", "no-program"] as const)(
-    "answers not found for a %s",
-    async (status) => {
-      // arrange
-      const { coachProgramController } = createController({
-        page: { status },
-      });
+  it("answers not found for an unknown client", async () => {
+    // arrange
+    const { coachProgramController } = createController({
+      page: { status: "unknown-client" },
+    });
 
-      // act
-      const thrown = await captureThrown(() =>
-        coachProgramController.loadProgramPage(coachArgs(), CLIENT_ID),
-      );
+    // act
+    const thrown = await captureThrown(() =>
+      coachProgramController.loadProgramPage(coachArgs(), CLIENT_ID),
+    );
 
-      // assert
-      expect((thrown as Response).status).toBe(404);
-    },
-  );
+    // assert
+    expect((thrown as Response).status).toBe(404);
+  });
+
+  it("answers who she is and why she has no program for a client without one", async () => {
+    // arrange
+    const { coachProgramController } = createController({
+      page: { status: "no-program", client: ANA, standing: "waiting" },
+    });
+
+    // act
+    const view = await coachProgramController.loadProgramPage(
+      coachArgs(),
+      CLIENT_ID,
+    );
+
+    // assert
+    expect(view).toEqual({
+      state: "no-program",
+      client: ANA,
+      standing: "waiting",
+    });
+  });
 
   it("answers not found for an address that holds no client id, without reading", async () => {
     // arrange

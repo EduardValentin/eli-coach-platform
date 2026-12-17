@@ -32,20 +32,30 @@ export function PortalPageHeader({
 }: PortalPageHeaderProps) {
   const focusable = headingRef !== undefined;
 
+  const heading = (
+    <h1
+      id={headingId}
+      className={cn(PORTAL_PAGE_TITLE_CLASS, { "outline-none": focusable })}
+      ref={headingRef}
+      tabIndex={focusable ? -1 : undefined}
+    >
+      {title}
+    </h1>
+  );
+
   return (
     <header
       className={cn("mb-8 flex gap-4", PLACEMENT_CLASS[actionsPlacement])}
     >
       <div className="space-y-2">
-        {eyebrow && <p className={EYEBROW_CLASS}>{eyebrow}</p>}
-        <h1
-          id={headingId}
-          className={cn(PORTAL_PAGE_TITLE_CLASS, { "outline-none": focusable })}
-          ref={headingRef}
-          tabIndex={focusable ? -1 : undefined}
-        >
-          {title}
-        </h1>
+        {eyebrow ? (
+          <hgroup className="space-y-1">
+            <p className={EYEBROW_CLASS}>{eyebrow}</p>
+            {heading}
+          </hgroup>
+        ) : (
+          heading
+        )}
         {subtitle && <p className="text-text-secondary">{subtitle}</p>}
       </div>
       {actions && (

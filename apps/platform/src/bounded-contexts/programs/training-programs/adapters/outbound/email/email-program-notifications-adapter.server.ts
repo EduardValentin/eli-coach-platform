@@ -1,4 +1,4 @@
-import { joinBasePath } from "~/shared/http/base-path";
+import { appAddressAt } from "~/shared/http/base-path";
 import type { ProductEmailPort } from "~/shared/email/index.server";
 
 import type {
@@ -45,9 +45,6 @@ export class EmailProgramNotificationsAdapter implements ProgramNotificationsPor
   }
 
   private programUrl(): string {
-    return new URL(
-      joinBasePath(this.options.appBasePath, CLIENT_PROGRAM_PATH),
-      this.options.publicAppUrl,
-    ).toString();
+    return appAddressAt(this.options, CLIENT_PROGRAM_PATH);
   }
 }

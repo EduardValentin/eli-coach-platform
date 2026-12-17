@@ -13,9 +13,12 @@ import type {
   Session,
   Weekday,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
-import { weekViewAt } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/week-view";
+import { planWeekAt } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/week-view";
 import { DOCUMENT_TERM_CLASS } from "~/shared/design-system/lib";
-import { examplePublishedPage } from "~test-support/published-program-page";
+import {
+  exampleDocumentPlan,
+  examplePublishedPage,
+} from "~test-support/published-program-page";
 
 import { CardioDayPage } from "./cardio-day-page";
 import { documentReadingOf, type DocumentReading } from "./document-reading";
@@ -28,8 +31,6 @@ import {
 } from "./document-weeks";
 import { ExerciseLinksProvider, type ExerciseHrefOf } from "./exercise-links";
 import { StrengthDayPage } from "./strength-day-page";
-
-const TIME_ZONE = "Europe/Bucharest";
 
 const VIEWER_ADDRESS = "https://app.example/client/exercises";
 
@@ -170,7 +171,7 @@ function readingWith({
   calibrationWeek = false,
   library = LIBRARY,
 }: FoundationChanges = {}): DocumentReading {
-  const { plan, reading } = examplePublishedPage({
+  const { plan, reading } = exampleDocumentPlan({
     foundation: {
       calibrationWeek,
       sessions: [fullBodyA(rows), FULL_BODY_B],
@@ -178,17 +179,13 @@ function readingWith({
     },
   });
 
-  return documentReadingOf(
-    {
-      plan,
-      reading: { ...reading, libraryExercises: library },
-      changeNote: "",
-      clientName: "Ana Pop",
-      clientFirstName: "Ana",
-      appAddress: "https://evoa.example/eli-coach-platform",
-    },
-    TIME_ZONE,
-  );
+  return documentReadingOf({
+    plan,
+    reading: { ...reading, libraryExercises: library },
+    changeNote: "",
+    clientName: "Ana Pop",
+    clientFirstName: "Ana",
+  });
 }
 
 function trainingDayOf(
@@ -196,7 +193,7 @@ function trainingDayOf(
   weekOfPlan: number,
   weekday: Weekday,
 ) {
-  const week = weekViewAt(reading, weekOfPlan);
+  const week = planWeekAt(reading, weekOfPlan);
   const day = trainingDays(week).find(
     (candidate) => candidate.weekday === weekday,
   );

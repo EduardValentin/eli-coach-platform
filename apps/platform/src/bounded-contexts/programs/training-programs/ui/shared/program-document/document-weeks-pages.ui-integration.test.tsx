@@ -5,40 +5,34 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { weekViewAt } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/week-view";
+import { planWeekAt } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/week-view";
 import { dayPlanName } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/week-wording";
-import { examplePublishedPage } from "~test-support/published-program-page";
+import { exampleDocumentPlan } from "~test-support/published-program-page";
 
 import { BlockOpener } from "./block-opener";
 import { documentReadingOf, type DocumentReading } from "./document-reading";
 import { WeekAgenda } from "./week-agenda";
 import { WeekOverviewPage } from "./week-overview-page";
 
-const TIME_ZONE = "Europe/Bucharest";
-
-type ExampleChanges = Parameters<typeof examplePublishedPage>[0];
+type ExampleChanges = Parameters<typeof exampleDocumentPlan>[0];
 
 function readingWith(example?: ExampleChanges): DocumentReading {
-  const { plan, reading } = examplePublishedPage(example);
+  const { plan, reading } = exampleDocumentPlan(example);
 
-  return documentReadingOf(
-    {
-      plan,
-      reading,
-      changeNote: "",
-      clientName: "Ana Pop",
-      clientFirstName: "Ana",
-      appAddress: "https://evoa.example/eli-coach-platform",
-    },
-    TIME_ZONE,
-  );
+  return documentReadingOf({
+    plan,
+    reading,
+    changeNote: "",
+    clientName: "Ana Pop",
+    clientFirstName: "Ana",
+  });
 }
 
 function renderWeek(reading: DocumentReading, weekOfPlan: number) {
   return render(
     <WeekOverviewPage
       reading={reading}
-      week={weekViewAt(reading, weekOfPlan)}
+      week={planWeekAt(reading, weekOfPlan)}
     />,
   );
 }
@@ -62,7 +56,7 @@ function weekWithCheckIn(reading: DocumentReading): number {
     (_, index) => index + 1,
   );
   const found = weeks.find((week) =>
-    weekViewAt(reading, week).days.some((day) => day.checkIn),
+    planWeekAt(reading, week).days.some((day) => day.checkIn),
   );
   if (!found) throw new Error("no check-in week");
 
@@ -333,7 +327,7 @@ describe("a week's overview", () => {
 describe("a week's agenda", () => {
   it("dates each of the seven days over its name and length, a training day linking to its page where there is one", () => {
     // arrange
-    const week = weekViewAt(readingWith(), 1);
+    const week = planWeekAt(readingWith(), 1);
     const session = week.days.find((day) => day.plan.kind === "session");
     if (!session) throw new Error("session missing");
 
@@ -371,7 +365,7 @@ describe("a week's agenda", () => {
 
   it("reads every day as sessions to come while the block is not written, without links", () => {
     // arrange
-    const week = weekViewAt(readingWith(), 1);
+    const week = planWeekAt(readingWith(), 1);
 
     // act
     render(

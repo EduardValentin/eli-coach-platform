@@ -1,4 +1,4 @@
-import { cn, useCalendarDayTimeZone } from "~/shared/design-system/lib";
+import { cn } from "~/shared/design-system/lib";
 import { appUrl } from "~/shared/http/base-path";
 
 import { DocumentEditingProvider } from "~/bounded-contexts/programs/training-programs/ui/shared/program-document/document-editing";
@@ -38,8 +38,7 @@ type TextsWorkspaceProps = {
 
 /** The selected section as the client's document prints it, with each of its texts written in place. */
 export function TextsWorkspace({ builder, view }: TextsWorkspaceProps) {
-  const timeZone = useCalendarDayTimeZone();
-  const reading = draftDocumentReadingOf(builder, view, timeZone);
+  const reading = draftDocumentReadingOf(builder, view);
   const { draft, selected, standings } = builder;
 
   if (selected.kind === "plan") {

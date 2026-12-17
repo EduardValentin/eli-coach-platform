@@ -6,7 +6,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { Block } from "~/bounded-contexts/programs/training-programs/public/program-editing";
-import { examplePublishedPage } from "~test-support/published-program-page";
+import { exampleDocumentPlan } from "~test-support/published-program-page";
 import { viewerIsIn } from "~test-support/program-reader";
 
 import { DocumentCover } from "./document-cover";
@@ -25,7 +25,7 @@ type ReadingChanges = {
   guideTexts?: DocumentReading["guideTexts"];
   header?: Partial<DocumentReading["content"]["header"]>;
   language?: DocumentReading["language"];
-  example?: Parameters<typeof examplePublishedPage>[0];
+  example?: Parameters<typeof exampleDocumentPlan>[0];
 };
 
 function readingWith({
@@ -37,33 +37,27 @@ function readingWith({
   language = "en",
   example,
 }: ReadingChanges = {}): DocumentReading {
-  const { plan, reading } = examplePublishedPage(example);
+  const { plan, reading } = exampleDocumentPlan(example);
 
-  return documentReadingOf(
-    {
-      plan: {
-        ...plan,
-        versionNumber,
-        ...(publishedAt
-          ? { dayOne: DAY_ONE, publishedAt, now: publishedAt }
-          : {}),
-      },
-      reading: {
-        ...reading,
-        guideTexts,
-        language,
-        content: {
-          ...reading.content,
-          header: { ...reading.content.header, ...header },
-        },
-      },
-      changeNote,
-      clientName: "Ana Pop",
-      clientFirstName: "Ana",
-      appAddress: "https://evoa.example/eli-coach-platform",
+  return documentReadingOf({
+    plan: {
+      ...plan,
+      versionNumber,
+      ...(publishedAt ? { dayOne: DAY_ONE, publishedAt } : {}),
     },
-    TIME_ZONE,
-  );
+    reading: {
+      ...reading,
+      guideTexts,
+      language,
+      content: {
+        ...reading.content,
+        header: { ...reading.content.header, ...header },
+      },
+    },
+    changeNote,
+    clientName: "Ana Pop",
+    clientFirstName: "Ana",
+  });
 }
 
 function withoutCardio(): Partial<Block> {
@@ -96,7 +90,7 @@ describe("the document's cover", () => {
     expect(within(cover).queryByText(/^Training program · Version/)).toBeNull();
   });
 
-  it("dates the publication on the viewer's calendar", () => {
+  it("dates the publication in UTC, not on the viewer's calendar", () => {
     // arrange
     viewerIsIn(TIME_ZONE);
     const reading = readingWith({ publishedAt: "2026-12-04T22:30:00.000Z" });
@@ -106,7 +100,7 @@ describe("the document's cover", () => {
 
     // assert
     expect(screen.getByText(/^From Coach Eli/).parentElement).toHaveTextContent(
-      "published 5 December 2026",
+      "published 4 December 2026",
     );
   });
 

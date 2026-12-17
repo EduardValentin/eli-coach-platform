@@ -2,7 +2,7 @@ import { DOCUMENT_SECTION_TITLE_CLASS } from "~/shared/design-system/lib";
 
 import {
   DatedPlanTimeline,
-  type TimelineWeekAction,
+  type StaticWeekAction,
 } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/dated-plan-timeline";
 
 import { DocumentHeading } from "./document-editing";
@@ -17,7 +17,7 @@ type GlanceWeeks = "anchored" | "plain";
 function weekActionOf(
   reading: DocumentReading,
   weeks: GlanceWeeks,
-): TimelineWeekAction {
+): StaticWeekAction {
   const { checkInWeekday } = reading.plan;
   if (weeks === "plain") return { kind: "none", checkInWeekday };
   const from = publicationWeek(reading);
@@ -52,7 +52,6 @@ export function DocumentGlance({
       <DatedPlanTimeline
         blocks={reading.plan.blocks}
         calendar={reading.calendar}
-        today={reading.today}
         weekAction={weekActionOf(reading, weeks)}
       />
     </section>

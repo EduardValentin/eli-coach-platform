@@ -138,7 +138,7 @@ describe("button ladder", () => {
     // assert
     expect(screen.getByRole("button", { name: "Clear filters" })).toHaveClass(
       "h-(--size-control-sm)",
-      "text-sm",
+      "text-md/5",
     );
   });
 
@@ -161,7 +161,7 @@ describe("button ladder", () => {
 
     // assert
     expect(classes).toContain("text-base");
-    expect(classes).not.toContain("text-sm");
+    expect(classes).not.toContain("text-md/5");
   });
 
   it("merges a caller's classes into a button-styled link", () => {
@@ -472,8 +472,43 @@ describe("button drop variant", () => {
     const classes = buttonVariants({ size: "md", variant: "drop" }).split(" ");
 
     // assert
-    expect(classes).toContain("text-sm");
+    expect(classes).toContain("text-md/5");
     expect(classes).not.toContain("text-base");
+  });
+
+  it.each(["xs", "sm", "inline"] as const)(
+    "sets the %s size's label on the 15px step",
+    (size) => {
+      // arrange
+      // act
+      const classes = buttonVariants({ size }).split(" ");
+
+      // assert
+      expect(classes).toContain("text-md/5");
+      expect(classes).not.toContain("text-sm");
+    },
+  );
+
+  it("sets the small text size option on the 15px step", () => {
+    // arrange
+    // act
+    const classes = buttonVariants({ size: "md", textSize: "sm" }).split(" ");
+
+    // assert
+    expect(classes).toContain("text-md/5");
+    expect(classes).not.toContain("text-base");
+  });
+
+  it("lets a caller's own text class replace the small label step", () => {
+    // arrange
+    // act
+    const classes = buttonVariants({ size: "sm", className: "text-lg" }).split(
+      " ",
+    );
+
+    // assert
+    expect(classes).toContain("text-lg");
+    expect(classes).not.toContain("text-md/5");
   });
 });
 

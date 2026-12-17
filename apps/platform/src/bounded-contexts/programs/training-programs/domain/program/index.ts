@@ -89,6 +89,7 @@ export { PlanSequence, type SequenceProblem } from "./plan-sequence";
 export {
   planPublishedAt,
   Program,
+  type NoProgramStanding,
   type PublishedPlan,
   type VersionListing,
 } from "./program";

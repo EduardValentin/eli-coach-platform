@@ -65,6 +65,8 @@ export type ProgramEligibility =
       coachingFacts: ClientCoachingFacts;
     } & EligibilitySources);
 
+export type NoProgramStanding = "waiting" | "ready-to-build" | "coaching-ended";
+
 type DraftChanges = {
   content: ProgramContent;
   guideTexts: GuideTexts;
@@ -206,6 +208,19 @@ export class Program {
       ...sources,
       coachingFacts: clientCoaching.answers.coachingFacts,
     };
+  }
+
+  static noProgramStandingOf(
+    eligibility: Exclude<ProgramEligibility, { status: "has-program" }>,
+  ): NoProgramStanding {
+    switch (eligibility.status) {
+      case "not-approved":
+        return "waiting";
+      case "eligible":
+        return "ready-to-build";
+      case "coaching-ended":
+        return "coaching-ended";
+    }
   }
 
   get id(): string {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import type { ClientCoaching } from "./client-coaching-port";
 import type { ClientIdentity } from "./client-identity-port";
 import type { LibraryExercise } from "./library-exercise";
 import { Program } from "./program";
@@ -19,6 +20,28 @@ const JANE: ClientIdentity = {
   firstName: "Jane",
   lastName: "Doe",
   gender: "female",
+};
+
+const JANES_COACHING: ClientCoaching = {
+  answers: {
+    status: "approved",
+    coachingFacts: {
+      goal: "Build muscle",
+      level: "beginner",
+      trainingDays: 3,
+      sessionMinutes: 60,
+      equipment: ["Dumbbells"],
+      trainingPlace: "Gym",
+      limitations: "",
+    },
+  },
+  equipmentOptions: [{ value: "Dumbbells", exclusive: false }],
+  goalOptions: ["Build muscle"],
+};
+
+const UNAPPROVED_COACHING: ClientCoaching = {
+  ...JANES_COACHING,
+  answers: { status: "not-approved" },
 };
 
 const CONTENT: ProgramContent = {
@@ -219,6 +242,7 @@ const FILLED_HYPERTROPHY = hypertrophyWith([FILLED_ROW]);
 type Arrangement = {
   clients?: ClientIdentity[];
   coachingEnded?: boolean;
+  clientCoaching?: ClientCoaching;
   programs?: Program[];
   checkInWeekday?: Weekday | null;
   library?: Record<string, LibraryExercise[]>;
@@ -227,6 +251,7 @@ type Arrangement = {
 function readPage({
   clients = [JANE],
   coachingEnded = false,
+  clientCoaching = JANES_COACHING,
   programs = [],
   checkInWeekday = null,
   library = { [COACH_ID]: [LIBRARY_EXERCISE] },
@@ -239,6 +264,7 @@ function readPage({
         clients.find((client) => client.clientId === clientId) ?? null,
     },
     coachingEndedPort: { hasEnded: async () => coachingEnded },
+    clientCoachingPort: { find: async () => clientCoaching },
     programStorePort: {
       findByClientId: async (clientId) =>
         programs.find((program) => program.clientId === clientId) ?? null,
@@ -279,7 +305,27 @@ describe("ReadProgramPageUseCase", () => {
     expect(reading).toEqual({ status: "unknown-client" });
   });
 
-  it("answers no program for a known client who has none", async () => {
+  it("answers she has no program and waits for her answers to be approved", async () => {
+    // arrange
+    const { readProgramPageUseCase } = readPage({
+      clientCoaching: UNAPPROVED_COACHING,
+    });
+
+    // act
+    const reading = await readProgramPageUseCase.execute({
+      clientId: CLIENT_ID,
+      coachAccountId: COACH_ID,
+    });
+
+    // assert
+    expect(reading).toEqual({
+      status: "no-program",
+      client: JANE,
+      standing: "waiting",
+    });
+  });
+
+  it("answers she has no program and one can be built once her answers are approved", async () => {
     // arrange
     const { readProgramPageUseCase } = readPage();
 
@@ -290,7 +336,50 @@ describe("ReadProgramPageUseCase", () => {
     });
 
     // assert
-    expect(reading).toEqual({ status: "no-program" });
+    expect(reading).toEqual({
+      status: "no-program",
+      client: JANE,
+      standing: "ready-to-build",
+    });
+  });
+
+  it("answers she has no program and her coaching has ended once it has", async () => {
+    // arrange
+    const { readProgramPageUseCase } = readPage({ coachingEnded: true });
+
+    // act
+    const reading = await readProgramPageUseCase.execute({
+      clientId: CLIENT_ID,
+      coachAccountId: COACH_ID,
+    });
+
+    // assert
+    expect(reading).toEqual({
+      status: "no-program",
+      client: JANE,
+      standing: "coaching-ended",
+    });
+  });
+
+  it("answers her coaching has ended, not that she waits, when it ended before her answers were approved", async () => {
+    // arrange
+    const { readProgramPageUseCase } = readPage({
+      coachingEnded: true,
+      clientCoaching: UNAPPROVED_COACHING,
+    });
+
+    // act
+    const reading = await readProgramPageUseCase.execute({
+      clientId: CLIENT_ID,
+      coachAccountId: COACH_ID,
+    });
+
+    // assert
+    expect(reading).toEqual({
+      status: "no-program",
+      client: JANE,
+      standing: "coaching-ended",
+    });
   });
 
   it("answers who she is and her draft's number before the first publication", async () => {

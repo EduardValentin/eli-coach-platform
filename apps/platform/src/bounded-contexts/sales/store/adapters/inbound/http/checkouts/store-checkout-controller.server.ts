@@ -14,7 +14,7 @@ import {
   type StoreCheckoutErrorCode,
 } from "~/bounded-contexts/sales/store/public/store-orders";
 import { STORE_PATH } from "~/bounded-contexts/sales/public/paths";
-import { joinBasePath } from "~/shared/http/base-path";
+import { appAddressAt } from "~/shared/http/base-path";
 import { readFormDataRequestBody } from "~/shared/http/index.server";
 import {
   STORE_ACQUISITION_TURNSTILE_ACTION,
@@ -147,21 +147,14 @@ export class StoreCheckoutController {
   }
 
   private successUrl(): string {
-    return `${this.publicUrl(STORE_CHECKOUT_COMPLETE_PATH)}?${STORE_CHECKOUT_SESSION_PARAM}=${CHECKOUT_SESSION_ID_PLACEHOLDER}`;
+    return `${appAddressAt(this.options, STORE_CHECKOUT_COMPLETE_PATH)}?${STORE_CHECKOUT_SESSION_PARAM}=${CHECKOUT_SESSION_ID_PLACEHOLDER}`;
   }
 
   private cancelUrl(): string {
-    return `${this.publicUrl(STORE_PATH)}?${new URLSearchParams({ [STORE_PAYMENT_PARAM]: STORE_PAYMENT_CANCELLED })}`;
+    return `${appAddressAt(this.options, STORE_PATH)}?${new URLSearchParams({ [STORE_PAYMENT_PARAM]: STORE_PAYMENT_CANCELLED })}`;
   }
 
   private completeUrlFor(checkoutSessionId: string): string {
-    return `${this.publicUrl(STORE_CHECKOUT_COMPLETE_PATH)}?${new URLSearchParams({ [STORE_CHECKOUT_SESSION_PARAM]: checkoutSessionId })}`;
-  }
-
-  private publicUrl(path: string): string {
-    return new URL(
-      joinBasePath(this.options.appBasePath, path),
-      this.options.publicAppUrl,
-    ).toString();
+    return `${appAddressAt(this.options, STORE_CHECKOUT_COMPLETE_PATH)}?${new URLSearchParams({ [STORE_CHECKOUT_SESSION_PARAM]: checkoutSessionId })}`;
   }
 }

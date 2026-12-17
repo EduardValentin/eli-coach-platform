@@ -1,4 +1,4 @@
-import { joinBasePath } from "~/shared/http/base-path";
+import { appAddressAt } from "~/shared/http/base-path";
 import type {
   ProductEmailCommand,
   ProductEmailPort,
@@ -33,7 +33,8 @@ export class EmailWaitlistEmailsAdapter implements WaitlistEmailsPort {
     message: WaitlistConfirmationEmail,
   ): Promise<WaitlistEmailDelivery> {
     const content = createWaitlistConfirmationEmailContent({
-      confirmationUrl: this.buildUrl(
+      confirmationUrl: appAddressAt(
+        this.options,
         waitlistConfirmationPath(message.rawToken),
       ),
       contactEmail: this.options.contactEmail,
@@ -84,12 +85,5 @@ export class EmailWaitlistEmailsAdapter implements WaitlistEmailsPort {
 
   private currentYear(): number {
     return this.options.clockPort.now().getUTCFullYear();
-  }
-
-  private buildUrl(path: string): string {
-    return new URL(
-      joinBasePath(this.options.appBasePath, path),
-      this.options.publicAppUrl,
-    ).toString();
   }
 }

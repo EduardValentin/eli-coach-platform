@@ -4,8 +4,11 @@ import type {
   Block,
   SetSpec,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
-import { weekViewAt } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/week-view";
-import { examplePublishedPage } from "~test-support/published-program-page";
+import { planWeekAt } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/week-view";
+import {
+  exampleDocumentPlan,
+  examplePublishedPage,
+} from "~test-support/published-program-page";
 
 import { documentReadingOf } from "./document-reading";
 import {
@@ -23,29 +26,24 @@ import {
   type SessionDay,
 } from "./document-weeks";
 
-const TIME_ZONE = "Europe/Bucharest";
 const DAY_ONE = "2026-12-07T10:00:00.000Z";
 
 function readingPublishedAt(
   publishedAt: string,
-  changes: Parameters<typeof examplePublishedPage>[0] = {},
+  changes: Parameters<typeof exampleDocumentPlan>[0] = {},
 ) {
-  const { plan, reading } = examplePublishedPage(changes);
+  const { plan, reading } = exampleDocumentPlan(changes);
 
-  return documentReadingOf(
-    {
-      plan: { ...plan, dayOne: DAY_ONE, publishedAt, now: publishedAt },
-      reading,
-      changeNote: "",
-      clientName: "Ana Pop",
-      clientFirstName: "Ana",
-      appAddress: "https://evoa.example/eli-coach-platform",
-    },
-    TIME_ZONE,
-  );
+  return documentReadingOf({
+    plan: { ...plan, dayOne: DAY_ONE, publishedAt },
+    reading,
+    changeNote: "",
+    clientName: "Ana Pop",
+    clientFirstName: "Ana",
+  });
 }
 
-function mondayOf(week: ReturnType<typeof weekViewAt>): SessionDay {
+function mondayOf(week: ReturnType<typeof planWeekAt>): SessionDay {
   const day = trainingDays(week).find(
     (candidate): candidate is SessionDay =>
       candidate.weekday === "mon" && candidate.plan.kind === "session",
@@ -132,7 +130,7 @@ describe("the days of a week that get a page", () => {
     const reading = readingPublishedAt("2026-12-04T12:00:00.000Z");
 
     // act
-    const days = trainingDays(weekViewAt(reading, 1));
+    const days = trainingDays(planWeekAt(reading, 1));
 
     // assert
     expect(days.map((day) => [day.weekday, day.plan.kind])).toEqual([
@@ -147,7 +145,7 @@ describe("the days of a week that get a page", () => {
     const reading = readingPublishedAt("2026-12-04T12:00:00.000Z");
 
     // act
-    const days = trainingDays(weekViewAt(reading, 1));
+    const days = trainingDays(planWeekAt(reading, 1));
 
     // assert
     expect(days.map(isCardioDay)).toEqual([false, true, false]);
@@ -156,7 +154,7 @@ describe("the days of a week that get a page", () => {
   it("logs only the rows of a session that have an exercise and a set", () => {
     // arrange
     const reading = readingPublishedAt("2026-12-04T12:00:00.000Z");
-    const { plan } = mondayOf(weekViewAt(reading, 1));
+    const { plan } = mondayOf(planWeekAt(reading, 1));
     const [squat] = plan.session.rows;
     const rows = [squat, { ...squat, exerciseId: "" }, { ...squat, sets: [] }];
 
@@ -185,7 +183,7 @@ describe("the days of a week that get a page", () => {
     });
 
     // act
-    const days = trainingDays(weekViewAt(reading, 1));
+    const days = trainingDays(planWeekAt(reading, 1));
 
     // assert
     expect(days.map((day) => day.weekday)).toEqual(["fri"]);
@@ -196,7 +194,7 @@ describe("the days of a week that get a page", () => {
     const reading = readingPublishedAt("2026-12-04T12:00:00.000Z");
 
     // act
-    const days = trainingDays(weekViewAt(reading, 11));
+    const days = trainingDays(planWeekAt(reading, 11));
 
     // assert
     expect(days).toEqual([]);
@@ -208,7 +206,7 @@ describe("a day that prints the same sets as an earlier week", () => {
     // arrange
     const reading = readingPublishedAt("2026-12-04T12:00:00.000Z");
     const [first, second, third, fourth] = [1, 2, 3, 4].map((week) =>
-      weekViewAt(reading, week),
+      planWeekAt(reading, week),
     );
     const printed = { week: fourth, day: mondayOf(fourth) };
 
@@ -223,7 +221,7 @@ describe("a day that prints the same sets as an earlier week", () => {
   it("finds none when no earlier week prints the same sets", () => {
     // arrange
     const reading = readingPublishedAt("2026-12-04T12:00:00.000Z");
-    const [first, second] = [1, 2].map((week) => weekViewAt(reading, week));
+    const [first, second] = [1, 2].map((week) => planWeekAt(reading, week));
     const printed = { week: second, day: mondayOf(second) };
 
     // act
@@ -258,7 +256,7 @@ describe("a day that prints the same sets as an earlier week", () => {
   ])("finds none when a set's %s differs", (_case, change) => {
     // arrange
     const reading = readingPublishedAt("2026-12-04T12:00:00.000Z");
-    const first = weekViewAt(reading, 1);
+    const first = planWeekAt(reading, 1);
     const printed = { week: first, day: mondayOf(first) };
     const differing = withSets(printed, (set, index) =>
       index === 0 ? change(set) : set,
@@ -274,7 +272,7 @@ describe("a day that prints the same sets as an earlier week", () => {
   it("finds none when one of the weeks is a calibration week", () => {
     // arrange
     const reading = readingPublishedAt("2026-12-04T12:00:00.000Z");
-    const first = weekViewAt(reading, 1);
+    const first = planWeekAt(reading, 1);
     const calibration = { ...first, calibration: true };
     const printed = { week: first, day: mondayOf(first) };
 
@@ -290,7 +288,7 @@ describe("the anchors of a document", () => {
   it("anchors a week as week-5 and a day as week-5-mon", () => {
     // arrange
     const reading = readingPublishedAt("2026-12-04T12:00:00.000Z");
-    const week = weekViewAt(reading, 5);
+    const week = planWeekAt(reading, 5);
 
     // act
     const anchors = [weekAnchor(5), dayPageAnchor(week, { weekday: "mon" })];
@@ -335,8 +333,8 @@ describe("a later week that prints the same pages", () => {
 
     // act
     const same = printsSamePages(
-      weekViewAt(reading, 2),
-      weekViewAt(reading, 1),
+      planWeekAt(reading, 2),
+      planWeekAt(reading, 1),
     );
 
     // assert
@@ -349,8 +347,8 @@ describe("a later week that prints the same pages", () => {
 
     // act
     const same = printsSamePages(
-      weekViewAt(reading, 2),
-      weekViewAt(reading, 1),
+      planWeekAt(reading, 2),
+      planWeekAt(reading, 1),
     );
 
     // assert

@@ -29,11 +29,15 @@ import {
   stripeSubscriptionObject,
   SubscriptionLifecycleJourney,
 } from "~integration-test-config/subscription-lifecycle-journey";
-import { SubscriptionsJourney } from "~integration-test-config/subscriptions-journey";
+import {
+  ANA,
+  SubscriptionsJourney,
+} from "~integration-test-config/subscriptions-journey";
 import {
   BACK_SQUAT,
   beginnerPlan,
   beginnerPlanWith,
+  clientSessionOf,
   PREFILLED_BEGINNER_SETUP,
   SIGNED_OUT,
   TrainingProgramsJourney,
@@ -235,6 +239,33 @@ describe("the coach's program document", () => {
       );
     },
   );
+
+  it("answers 404 for a client without a program, while her program page says she has none yet", async () => {
+    // arrange
+    const clientId = await programs.approvedClient(clientSessionOf(ANA));
+
+    // act
+    const response = await programs.openCoachDocument(
+      COACH_SESSION,
+      clientId,
+      "1",
+    );
+    const programPage = await programs.openProgramPage(COACH_SESSION, clientId);
+
+    // assert
+    expect(response.status).toBe(404);
+    expect(textNodesOf(await visibleDocument(response))).toEqual(
+      expect.arrayContaining([
+        "This version isn&#x27;t available",
+        "Back to Ana&#x27;s program",
+        "Go to Ana&#x27;s program",
+      ]),
+    );
+    const page = textNodesOf(await visibleDocument(programPage));
+    expect(programPage.status).toBe(200);
+    expect(page).toContain("No program yet");
+    expect(page).not.toContain("Client not found");
+  });
 
   it("answers as the program page does for a client that does not exist", async () => {
     // arrange

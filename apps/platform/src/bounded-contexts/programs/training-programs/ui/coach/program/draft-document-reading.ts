@@ -1,8 +1,10 @@
 import { planPublishedAt } from "~/bounded-contexts/programs/training-programs/public/program-editing";
-import { presentProgramPlan } from "~/bounded-contexts/programs/training-programs/public/program-page";
+import { presentPublishedPlan } from "~/bounded-contexts/programs/training-programs/public/program-page";
 
-import type { DocumentReading } from "~/bounded-contexts/programs/training-programs/ui/shared/program-document/document-reading";
-import { programReadingOf } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/program-reading";
+import {
+  documentReadingOf,
+  type DocumentReading,
+} from "~/bounded-contexts/programs/training-programs/ui/shared/program-document/document-reading";
 
 import { clientName } from "./editor-top-bar";
 import type { BuilderState, DraftView } from "./use-builder-state";
@@ -16,34 +18,33 @@ type DraftReadView = Pick<
 export function draftDocumentReadingOf(
   { draft, now }: Pick<BuilderState, "draft" | "now">,
   view: DraftReadView,
-  timeZone: string,
 ): DocumentReading {
-  const at = new Date(now);
-  const plan = presentProgramPlan({
+  const plan = presentPublishedPlan({
     plan: planPublishedAt(
       {
         versionNumber: view.versionNumber,
         content: draft.content,
         dayOne: view.dayOne === null ? null : new Date(view.dayOne),
       },
-      at,
+      new Date(now),
     ),
     checkInWeekday: view.checkInWeekday,
-    now: at,
   });
-  const reading = {
-    content: draft.content,
-    guideTexts: draft.guideTexts,
-    level: draft.level,
-    language: draft.language,
-    libraryExercises: view.libraryExercises,
-  };
 
   return {
-    ...programReadingOf({ plan, reading }, timeZone),
-    clientName: clientName(view.client),
-    clientFirstName: view.client.firstName,
-    changeNote: draft.changeNote,
+    ...documentReadingOf({
+      plan,
+      reading: {
+        content: draft.content,
+        guideTexts: draft.guideTexts,
+        level: draft.level,
+        language: draft.language,
+        libraryExercises: view.libraryExercises,
+      },
+      changeNote: draft.changeNote,
+      clientName: clientName(view.client),
+      clientFirstName: view.client.firstName,
+    }),
     issue: "draft",
   };
 }

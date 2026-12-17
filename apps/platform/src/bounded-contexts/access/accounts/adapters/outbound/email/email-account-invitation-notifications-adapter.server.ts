@@ -1,4 +1,4 @@
-import { joinBasePath } from "~/shared/http/base-path";
+import { appAddressAt } from "~/shared/http/base-path";
 import type {
   AccountInvitationMessage,
   AccountInvitationNotificationsPort,
@@ -45,12 +45,6 @@ export class EmailAccountInvitationNotificationsAdapter implements AccountInvita
   }
 
   private invitationUrl(rawToken: string): string {
-    return new URL(
-      joinBasePath(
-        this.options.appBasePath,
-        invitationPath({ token: rawToken }),
-      ),
-      this.options.publicAppUrl,
-    ).toString();
+    return appAddressAt(this.options, invitationPath({ token: rawToken }));
   }
 }

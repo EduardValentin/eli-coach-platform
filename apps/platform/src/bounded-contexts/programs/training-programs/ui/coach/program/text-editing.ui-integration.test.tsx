@@ -24,7 +24,7 @@ import {
   ProgramDocument,
   type DocumentPart,
 } from "~/bounded-contexts/programs/training-programs/ui/shared/program-document/program-document";
-import { examplePublishedPage } from "~test-support/published-program-page";
+import { exampleDocumentPlan } from "~test-support/published-program-page";
 import { viewerIsIn } from "~test-support/program-reader";
 
 import { TextEditingProvider } from "./text-editing";
@@ -49,7 +49,7 @@ const STEPS: ProgramTextTarget = { kind: "guide", key: "steps" };
 type Written = (target: ProgramTextTarget, text: string) => void;
 
 function baseReading(versionNumber: number): DocumentReading {
-  const { plan, reading } = examplePublishedPage({
+  const { plan, reading } = exampleDocumentPlan({
     foundation: {
       introText: templateText("block.foundation", "en"),
       missedDayNote: templateText("missedDay", "en"),
@@ -58,23 +58,18 @@ function baseReading(versionNumber: number): DocumentReading {
   });
 
   return {
-    ...documentReadingOf(
-      {
-        plan: {
-          ...plan,
-          versionNumber,
-          dayOne: DAY_ONE,
-          publishedAt: TODAY,
-          now: TODAY,
-        },
-        reading,
-        changeNote: "",
-        clientName: "Ana Pop",
-        clientFirstName: CLIENT.firstName,
-        appAddress: "https://evoa.example/eli-coach-platform",
+    ...documentReadingOf({
+      plan: {
+        ...plan,
+        versionNumber,
+        dayOne: DAY_ONE,
+        publishedAt: TODAY,
       },
-      TIME_ZONE,
-    ),
+      reading,
+      changeNote: "",
+      clientName: "Ana Pop",
+      clientFirstName: CLIENT.firstName,
+    }),
     issue: "draft",
   };
 }

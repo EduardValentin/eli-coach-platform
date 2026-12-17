@@ -9,7 +9,7 @@ import type {
 import { STORE_DOWNLOAD_PATH } from "~/bounded-contexts/sales/store/public/paths";
 import { formatStoreAmount } from "~/bounded-contexts/sales/store/public/store-currency";
 import type { ProductEmailPort } from "~/shared/email/index.server";
-import { joinBasePath } from "~/shared/http/base-path";
+import { appAddressAt } from "~/shared/http/base-path";
 
 import {
   STORE_ORDER_EMAIL_COPY,
@@ -62,7 +62,9 @@ export class EmailOrderDeliveryAdapter implements OrderDeliveryPort {
   }
 
   private viewModel(orderEmail: OrderEmail): StoreOrderEmailViewModel {
-    const downloadUrl = new URL(this.publicUrl(STORE_DOWNLOAD_PATH));
+    const downloadUrl = new URL(
+      appAddressAt(this.options, STORE_DOWNLOAD_PATH),
+    );
     downloadUrl.hash = orderEmail.rawToken;
 
     return {
@@ -104,12 +106,5 @@ export class EmailOrderDeliveryAdapter implements OrderDeliveryPort {
       copy.footer,
       `© ${viewModel.currentYear} Evoa Fitness`,
     ].join("\n");
-  }
-
-  private publicUrl(path: string): string {
-    return new URL(
-      joinBasePath(this.options.appBasePath, path),
-      this.options.publicAppUrl,
-    ).toString();
   }
 }

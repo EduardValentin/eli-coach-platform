@@ -34,14 +34,14 @@ const PERSONAL_NOTE: ProgramTextTarget = {
 const CHANGE_NOTE: ProgramTextTarget = { kind: "version", key: "changeNote" };
 
 function metaPartsOf(reading: DocumentReading): string[] {
-  const { year } = reading.today.parts();
+  const { year } = reading.publishedOn.parts();
 
   return [
     `From Coach ${COACH_DISPLAY_NAME}`,
     `Version ${reading.plan.versionNumber}`,
     reading.issue === "draft"
       ? "draft"
-      : `published ${longDayMonthText(reading.today)} ${year}`,
+      : `published ${longDayMonthText(reading.publishedOn)} ${year}`,
   ];
 }
 

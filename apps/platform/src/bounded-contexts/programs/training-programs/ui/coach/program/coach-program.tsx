@@ -24,6 +24,7 @@ import {
   NextVersionAction,
   type NextVersionPlacement,
 } from "./next-version-action";
+import { NoProgramState } from "./no-program-state";
 import { UpcomingBlockWarnings } from "./upcoming-block-warnings";
 
 import { longDayMonthText } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/calendar-days";
@@ -145,6 +146,21 @@ export function CoachProgram({ view }: { view: ProgramPageView }) {
   const timeZone = useCalendarDayTimeZone();
   const heading = useRef<HTMLHeadingElement>(null);
   const { client } = view;
+
+  if (view.state === "no-program") {
+    return (
+      <div className="w-full pb-12">
+        <ClientPageHeader client={clientLinkOf(view)} title="Program" />
+        <div className={cardVariants({ variant: "panel" })}>
+          <NoProgramState
+            standing={view.standing}
+            gender={client.gender}
+            clientId={client.clientId}
+          />
+        </div>
+      </div>
+    );
+  }
 
   if (view.state === "draft") {
     return (

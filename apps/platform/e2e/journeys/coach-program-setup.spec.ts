@@ -19,6 +19,7 @@ test(
   { tag: "@critical" },
   async ({
     coachClient,
+    coachProgramPage,
     page,
     programBuilder,
     programSetup,
@@ -33,9 +34,19 @@ test(
     const client = await provisionClientInState("approved");
     await page.goto("/store");
     await signInAsCoach();
-    await coachClient.open(client.clientId);
+    await coachProgramPage.open(client.clientId);
+
+    // assert
+    await coachProgramPage.expectNoProgramYet();
 
     // act
+    await coachProgramPage.buildProgram();
+
+    // assert
+    await programSetup.expectOpenFor(client.firstName, client.clientId);
+
+    // act
+    await coachClient.open(client.clientId);
     await coachClient.buildProgram();
 
     // assert

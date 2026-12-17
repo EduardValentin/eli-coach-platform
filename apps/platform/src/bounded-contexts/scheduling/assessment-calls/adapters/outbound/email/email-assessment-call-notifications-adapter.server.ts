@@ -1,4 +1,4 @@
-import { joinBasePath } from "~/shared/http/base-path";
+import { appAddressAt } from "~/shared/http/base-path";
 import {
   type AssessmentCallNotificationResult,
   type AssessmentCallNotificationsPort,
@@ -106,10 +106,7 @@ export class EmailAssessmentCallNotificationsAdapter implements AssessmentCallNo
   }
 
   private buildJoinUrl(bookingId: string): string {
-    return new URL(
-      joinBasePath(this.options.appBasePath, assessmentCallJoinPath(bookingId)),
-      this.options.publicAppUrl,
-    ).toString();
+    return appAddressAt(this.options, assessmentCallJoinPath(bookingId));
   }
 
   private uidHost(): string {

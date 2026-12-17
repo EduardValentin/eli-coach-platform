@@ -214,8 +214,13 @@ export class CoachProgramController {
 
     switch (reading.status) {
       case "unknown-client":
-      case "no-program":
         throw this.notFoundResponse();
+      case "no-program":
+        return {
+          state: "no-program",
+          client: reading.client,
+          standing: reading.standing,
+        };
       case "draft":
         return {
           state: "draft",

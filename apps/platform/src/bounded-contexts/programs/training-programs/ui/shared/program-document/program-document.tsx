@@ -8,7 +8,7 @@ import { parseTemplate } from "~/bounded-contexts/programs/training-programs/ui/
 import type { ProgramTextTarget } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import { blockSpan } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/plan-weeks";
 import {
-  weekViewAt,
+  planWeekAt,
   type WeekView,
 } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/week-view";
 
@@ -62,7 +62,7 @@ function chaptersOf(reading: DocumentReading, part: DocumentPart): Chapter[] {
     return [
       {
         blockIndex,
-        weeks: [weekViewAt(reading, firstWeekOfBlock(reading, blockIndex))],
+        weeks: [planWeekAt(reading, firstWeekOfBlock(reading, blockIndex))],
       },
     ];
   }
@@ -162,7 +162,7 @@ function RepeatedWeeksNote({
     blockIndex,
   );
   if (endWeek === startWeek) return null;
-  const first = weekViewAt(reading, startWeek);
+  const first = planWeekAt(reading, startWeek);
   const later = weeksOfBlock(reading, blockIndex, startWeek + 1);
   const same = later
     .filter((week) => printsSamePages(week, first))

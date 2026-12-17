@@ -71,20 +71,15 @@ export class ReadProgramCardUseCase {
 
     const { gender } = eligibility.client;
 
-    switch (eligibility.status) {
-      case "has-program":
-        return this.programReading(eligibility.program, {
-          clientId,
-          gender,
-          coachingEnded: eligibility.coachingEnded,
-        });
-      case "coaching-ended":
-        return { status: "coaching-ended", gender };
-      case "not-approved":
-        return { status: "waiting", gender };
-      case "eligible":
-        return { status: "ready-to-build", gender };
+    if (eligibility.status !== "has-program") {
+      return { status: Program.noProgramStandingOf(eligibility), gender };
     }
+
+    return this.programReading(eligibility.program, {
+      clientId,
+      gender,
+      coachingEnded: eligibility.coachingEnded,
+    });
   }
 
   private async programReading(

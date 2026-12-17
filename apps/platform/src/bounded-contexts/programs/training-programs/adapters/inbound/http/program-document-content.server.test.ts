@@ -6,6 +6,8 @@ import type {
   VersionDocument,
 } from "~/bounded-contexts/programs/training-programs/domain/program";
 
+import { presentPublishedPlan } from "~/bounded-contexts/programs/training-programs/public/program-page";
+
 import { programDocumentContentOf } from "./program-document-content.server";
 
 const PUBLISHED_AT = new Date("2026-12-04T12:00:00.000Z");
@@ -34,7 +36,7 @@ const DOCUMENT: VersionDocument = {
 };
 
 describe("programDocumentContentOf", () => {
-  it("reads the document as of its publication, so it reads the same whenever it is opened", () => {
+  it("holds the version's plan with no now, so it reads the same whenever it is opened", () => {
     // arrange
     const appAddress = "https://evoa.example";
 
@@ -42,8 +44,10 @@ describe("programDocumentContentOf", () => {
     const content = programDocumentContentOf(ANA, DOCUMENT, appAddress);
 
     // assert
-    expect(content.plan.now).toBe(PUBLISHED_AT.toISOString());
-    expect(content.plan.publishedAt).toBe(PUBLISHED_AT.toISOString());
+    expect(content.plan).toEqual(
+      presentPublishedPlan({ plan: DOCUMENT.plan, checkInWeekday: "fri" }),
+    );
+    expect(content.plan).not.toHaveProperty("now");
     expect(content.clientName).toBe("Ana Pop");
   });
 

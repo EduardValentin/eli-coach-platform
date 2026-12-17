@@ -78,6 +78,8 @@ const VERSION_TWO_STARTED_AT = new Date("2026-12-16T12:00:00.000Z");
 
 const VERSION_THREE_STARTED_AT = new Date("2026-12-18T12:00:00.000Z");
 
+const LATE_ON_3_JANUARY = new Date("2027-01-03T22:30:00.000Z");
+
 const UTC = "UTC";
 
 const ON_ITS_WAY = "Your program is on its way";
@@ -158,6 +160,22 @@ describe("her program document", () => {
     // assert
     expect(response.status).toBe(200);
     expect(pageText(await visibleDocument(response))).toContain("Version 1 ·");
+  });
+
+  it("dates a version published late in the evening on its UTC day, with no word for today", async () => {
+    // arrange
+    await programs.beginnerPlanPublishedOn(LATE_ON_3_JANUARY);
+
+    // act
+    const response = await programs.openOwnDocument(ANA_OWN);
+
+    // assert
+    expect(response.status).toBe(200);
+    const visible = await visibleDocument(response);
+    expect(pageText(visible)).toContain("published 3 January 2027");
+    expect(
+      textNodesOf(visible).filter((text) => text.toLowerCase() === "today"),
+    ).toEqual([]);
   });
 
   it("shows each of two clients only her own document", async () => {

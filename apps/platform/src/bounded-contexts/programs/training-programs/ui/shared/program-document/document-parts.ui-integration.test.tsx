@@ -13,7 +13,7 @@ import {
   type GuideTexts,
   type ProgramTextTarget,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
-import { examplePublishedPage } from "~test-support/published-program-page";
+import { exampleDocumentPlan } from "~test-support/published-program-page";
 import { viewerIsIn } from "~test-support/program-reader";
 
 import {
@@ -77,7 +77,7 @@ type ReadingChanges = {
 
 /** Every Foundation exercise keeps its first week's targets, so its later weeks print the same pages. */
 function heldTargets(): Partial<Block> {
-  const [foundation] = examplePublishedPage().reading.content.plan.blocks;
+  const [foundation] = exampleDocumentPlan().reading.content.plan.blocks;
 
   return {
     sessions: foundation.sessions.map((session) => ({
@@ -107,46 +107,41 @@ function readingWith({
   coolDown = true,
   foundation = {},
 }: ReadingChanges): DocumentReading {
-  const { plan, reading } = examplePublishedPage({
+  const { plan, reading } = exampleDocumentPlan({
     foundation: { ...(written ? WRITTEN_FOUNDATION : {}), ...foundation },
   });
   const [first, ...later] = reading.content.plan.blocks;
 
-  return documentReadingOf(
-    {
-      plan: {
-        ...plan,
-        versionNumber,
-        dayOne: DAY_ONE,
-        publishedAt,
-        now: publishedAt,
-      },
-      reading: {
-        ...reading,
-        guideTexts: written ? ALL_GUIDE_TEXTS : NO_GUIDE_TEXTS,
-        content: {
-          ...reading.content,
-          header: written
-            ? {
-                title: "Your first program",
-                focus: "Learn the squat.",
-                personalNote: "So glad to start this with you.",
-              }
-            : { title: "", focus: "", personalNote: "" },
-          nutritionNotes: written ? "Protein at every meal" : "",
-          lifestyleNotes: written ? "Lights out by 23:00" : "",
-          plan: {
-            blocks: [coolDown ? withCoolDownIn(first) : first, ...later],
-          },
+  return documentReadingOf({
+    plan: {
+      ...plan,
+      versionNumber,
+      dayOne: DAY_ONE,
+      publishedAt,
+    },
+    reading: {
+      ...reading,
+      guideTexts: written ? ALL_GUIDE_TEXTS : NO_GUIDE_TEXTS,
+      content: {
+        ...reading.content,
+        header: written
+          ? {
+              title: "Your first program",
+              focus: "Learn the squat.",
+              personalNote: "So glad to start this with you.",
+            }
+          : { title: "", focus: "", personalNote: "" },
+        nutritionNotes: written ? "Protein at every meal" : "",
+        lifestyleNotes: written ? "Lights out by 23:00" : "",
+        plan: {
+          blocks: [coolDown ? withCoolDownIn(first) : first, ...later],
         },
       },
-      changeNote: written ? "Moved the squat to Mondays." : "",
-      clientName: "Ana Pop",
-      clientFirstName: "Ana",
-      appAddress: "https://evoa.example/eli-coach-platform",
     },
-    TIME_ZONE,
-  );
+    changeNote: written ? "Moved the squat to Mondays." : "",
+    clientName: "Ana Pop",
+    clientFirstName: "Ana",
+  });
 }
 
 function slotName(target: ProgramTextTarget): string {

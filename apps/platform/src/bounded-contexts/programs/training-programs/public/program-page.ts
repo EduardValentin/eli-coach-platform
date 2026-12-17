@@ -4,6 +4,7 @@ import type {
   ClientLevel,
   GuideTexts,
   LibraryExercise,
+  NoProgramStanding,
   ProgramContent,
   ProgramLanguage,
   PublishedPlan,
@@ -12,7 +13,9 @@ import type {
   Weekday,
 } from "~/bounded-contexts/programs/training-programs/domain/program";
 
-export type ProgramPlanView = {
+export type { NoProgramStanding };
+
+export type PublishedPlanView = {
   versionNumber: number;
   publishedAt: string;
   dayOne: string;
@@ -24,8 +27,9 @@ export type ProgramPlanView = {
     filled: boolean;
   }[];
   checkInWeekday: Weekday | null;
-  now: string;
 };
+
+export type ProgramPlanView = PublishedPlanView & { now: string };
 
 export type ProgramReadingView = {
   content: ProgramContent;
@@ -45,6 +49,11 @@ export type ProgramVersionRow = {
 
 export type ProgramPageView =
   | {
+      state: "no-program";
+      client: ClientIdentity;
+      standing: NoProgramStanding;
+    }
+  | {
       state: "draft";
       client: ClientIdentity;
       coachingEnded: boolean;
@@ -60,17 +69,15 @@ export type ProgramPageView =
       nextVersion: NextVersionOffer;
     };
 
-type PlanReading = {
+type PublishedPlanFacts = {
   plan: PublishedPlan;
   checkInWeekday: Weekday | null;
-  now: Date;
 };
 
-export function presentProgramPlan({
+export function presentPublishedPlan({
   plan,
   checkInWeekday,
-  now,
-}: PlanReading): ProgramPlanView {
+}: PublishedPlanFacts): PublishedPlanView {
   return {
     versionNumber: plan.versionNumber,
     publishedAt: plan.publishedAt.toISOString(),
@@ -83,8 +90,14 @@ export function presentProgramPlan({
       filled,
     })),
     checkInWeekday,
-    now: now.toISOString(),
   };
+}
+
+export function presentProgramPlan({
+  now,
+  ...facts
+}: PublishedPlanFacts & { now: Date }): ProgramPlanView {
+  return { ...presentPublishedPlan(facts), now: now.toISOString() };
 }
 
 export function presentNextVersion({

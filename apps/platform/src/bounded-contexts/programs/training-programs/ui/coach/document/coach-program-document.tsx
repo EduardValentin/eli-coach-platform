@@ -1,7 +1,5 @@
 import { FilePen, FileX } from "lucide-react";
 
-import { useCalendarDayTimeZone } from "~/shared/design-system/lib";
-
 import { programPagePath } from "~/bounded-contexts/programs/training-programs/public/paths";
 import type { CoachProgramDocumentView } from "~/bounded-contexts/programs/training-programs/public/program-document";
 
@@ -31,7 +29,6 @@ export function CoachProgramDocument({
 }: {
   view: CoachProgramDocumentView;
 }) {
-  const timeZone = useCalendarDayTimeZone();
   const programPath = programPagePath(view.client.clientId);
   const programLabel = `${view.client.firstName}'s program`;
   const back: BackTo = {
@@ -47,7 +44,7 @@ export function CoachProgramDocument({
           exerciseHrefOf={libraryHrefOf(
             (path) => view.document.appAddress + path,
           )}
-          reading={documentReadingOf(view.document, timeZone)}
+          reading={documentReadingOf(view.document)}
         />
       );
     case "draft":

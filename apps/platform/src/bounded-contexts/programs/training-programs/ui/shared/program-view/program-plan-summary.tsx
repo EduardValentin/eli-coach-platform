@@ -11,7 +11,7 @@ import type { ProgramPlanView } from "~/bounded-contexts/programs/training-progr
 import { longDayMonthText, weekdayDayMonthText } from "./calendar-days";
 import {
   DatedPlanTimeline,
-  type TimelineWeekAction,
+  type InteractiveWeekAction,
 } from "./dated-plan-timeline";
 import type { PlacedTexts } from "./program-text-placement";
 import type { TemplateParagraph } from "./program-text";
@@ -104,7 +104,7 @@ type ProgramPlanSummaryProps = {
   reading?: ReactNode;
   notice?: ReactNode;
   shownWeek?: number;
-  weekAction: TimelineWeekAction;
+  weekAction: InteractiveWeekAction;
 };
 
 export function ProgramPlanSummary({
