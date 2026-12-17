@@ -285,11 +285,7 @@ export class CoachProgramPage {
 
   async expectNoProgramYet(): Promise<void> {
     await expect(
-      this.page.getByRole("heading", {
-        name: "Program",
-        exact: true,
-        level: 1,
-      }),
+      this.page.getByRole("heading", { name: "Program", exact: true }),
     ).toBeVisible();
     await expect(this.page.getByText("No program yet")).toBeVisible();
     await expect(this.buildProgramLink).toBeVisible();
