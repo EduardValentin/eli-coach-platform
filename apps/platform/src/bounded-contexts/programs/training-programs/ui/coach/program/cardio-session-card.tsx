@@ -9,6 +9,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  IconActionButton,
   RowActionsMenu,
 } from "~/shared/design-system/primitives";
 
@@ -31,7 +32,6 @@ import { newBuilderId } from "./builder-editing";
 import { CardioSegmentCard, type SegmentFocus } from "./cardio-segment-card";
 import { useDestructiveConfirm } from "./destructive-confirm";
 import { useEditorAnnouncer } from "./editor-announcer";
-import { IconActionButton } from "./icon-action-button";
 import {
   CollapsedSessionHeader,
   EXPANDED_SESSION_CLASS,

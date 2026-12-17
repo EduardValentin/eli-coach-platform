@@ -21,6 +21,7 @@ import {
   Badge,
   Button,
   FieldTrigger,
+  IconActionButton,
   MultiSelect,
   Popover,
   PopoverContent,
@@ -54,7 +55,6 @@ import {
   useAnnouncement,
   useEditorAnnouncer,
 } from "./editor-announcer";
-import { IconActionButton } from "./icon-action-button";
 import { MOVEMENT_PATTERN_LABELS } from "./movement-pattern-labels";
 import { OptionSelect } from "./option-select";
 import { LIBRARY_EXERCISE, type LibraryItem } from "./session-dnd";

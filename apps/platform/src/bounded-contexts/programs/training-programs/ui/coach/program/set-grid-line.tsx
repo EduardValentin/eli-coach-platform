@@ -5,6 +5,7 @@ import { cn, LABEL_CLASS } from "~/shared/design-system/lib";
 import {
   Button,
   Checkbox,
+  IconActionButton,
   LabelSuffix,
 } from "~/shared/design-system/primitives";
 
@@ -24,7 +25,6 @@ import { SetMark } from "~/bounded-contexts/programs/training-programs/ui/shared
 import { WARM_UP_RIR_MARK } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/set-table";
 
 import { useEditorAnnouncer } from "./editor-announcer";
-import { IconActionButton } from "./icon-action-button";
 import {
   parseOptional,
   parseRange,

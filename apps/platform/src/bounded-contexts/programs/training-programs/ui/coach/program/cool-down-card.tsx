@@ -2,7 +2,7 @@ import { Plus } from "lucide-react";
 import { useRef } from "react";
 
 import { cn } from "~/shared/design-system/lib";
-import { Switch } from "~/shared/design-system/primitives";
+import { IconActionButton, Switch } from "~/shared/design-system/primitives";
 
 import type {
   CoolDownEditing,
@@ -13,7 +13,6 @@ import { EditableRoutine } from "~/bounded-contexts/programs/training-programs/u
 
 import { coolDownExerciseDetail } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/session-exercise-details";
 import { ExerciseItemList } from "./exercise-item-list";
-import { IconActionButton } from "./icon-action-button";
 import { LIBRARY_TARGET_CLASS, useIsLibraryTarget } from "./library-target";
 import { CountField } from "./row-text-field";
 import { DropZone, LIBRARY_EXERCISE, type DraggedItem } from "./session-dnd";

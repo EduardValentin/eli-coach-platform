@@ -31,6 +31,7 @@ export { FieldLayout, type FieldControlAttributes } from "./field-layout";
 export { IconChoiceGrid } from "./icon-choice-grid";
 export { IconChoicePopover } from "./icon-choice-popover";
 export { IconHint } from "./icon-hint";
+export { IconActionButton } from "./icon-action-button";
 export { IconButton } from "./icon-button";
 export { InlineProblem } from "./inline-problem";
 export { Input } from "./input";
@@ -86,5 +87,4 @@ export {
 } from "./table";
 export { TagInput } from "./tag-input";
 export { Textarea } from "./textarea";
-export { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip";
 export { ValueTile } from "./value-tile";

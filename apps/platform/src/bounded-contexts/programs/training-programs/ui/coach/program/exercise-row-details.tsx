@@ -4,6 +4,7 @@ import { useId, type ReactNode } from "react";
 import { cn, LABEL_CLASS } from "~/shared/design-system/lib";
 import {
   Button,
+  IconActionButton,
   Input,
   Select,
   SelectContent,
@@ -29,7 +30,6 @@ import {
 import { exerciseNameOf } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/program-view";
 import { SwapRows } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/swap-list";
 
-import { IconActionButton } from "./icon-action-button";
 import { LIBRARY_TARGET_CLASS, useIsLibraryTarget } from "./library-target";
 import {
   DropZone,

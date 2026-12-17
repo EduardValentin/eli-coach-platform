@@ -2,7 +2,7 @@ import { Plus } from "lucide-react";
 import { useRef, type ReactNode } from "react";
 
 import { cn, EYEBROW_CLASS } from "~/shared/design-system/lib";
-import { Button } from "~/shared/design-system/primitives";
+import { Button, IconActionButton } from "~/shared/design-system/primitives";
 
 import {
   SessionEditing,
@@ -19,7 +19,6 @@ import { SupersetGroup } from "~/bounded-contexts/programs/training-programs/ui/
 import type { BlockSchedule } from "./block-schedule";
 import { useEditorAnnouncer } from "./editor-announcer";
 import { ExerciseCard, type RowFocus, type SlotTarget } from "./exercise-card";
-import { IconActionButton } from "./icon-action-button";
 import { LIBRARY_TARGET_CLASS, useIsLibraryTarget } from "./library-target";
 import { MOVEMENT_PATTERN_LABELS } from "./movement-pattern-labels";
 import {
