@@ -6,11 +6,9 @@ import { describe, expect, it } from "vitest";
 
 import { programDocumentLinks } from "./program-document-links";
 
-const DOCUMENT_HOOKS = [
-  "data-program-page",
-  "data-program-sheet",
-  "data-program-document",
-  "data-print-hidden",
+const PAGE_WIDE_SELECTORS = [
+  "html:has([data-program-document])",
+  "body:has([data-program-page])",
 ];
 
 function readStylesheet(): string {
@@ -30,7 +28,7 @@ function selectorsOf(css: string): string[] {
 }
 
 describe("the document's print stylesheet", () => {
-  it("asks for A4 with the prototype's margins and prints nothing in the page margins", () => {
+  it("asks for A4 with its margins and prints nothing in the page margins", () => {
     // arrange
     const css = readStylesheet();
 
@@ -44,7 +42,7 @@ describe("the document's print stylesheet", () => {
     expect(pageRules).toHaveLength(2);
   });
 
-  it("scopes every rule to the document page", () => {
+  it("holds only the paper and the page-wide rules, leaving the document's own elements to its classes", () => {
     // arrange
     const css = readStylesheet();
 
@@ -52,13 +50,7 @@ describe("the document's print stylesheet", () => {
     const selectors = selectorsOf(css);
 
     // assert
-    expect(selectors.length).toBeGreaterThan(0);
-    for (const selector of selectors) {
-      expect(
-        DOCUMENT_HOOKS.some((hook) => selector.includes(hook)),
-        selector,
-      ).toBe(true);
-    }
+    expect(selectors).toEqual(PAGE_WIDE_SELECTORS);
   });
 
   it("gives the document routes one stylesheet link, to the print rules", () => {

@@ -13,8 +13,7 @@ export function DocumentGlance({ reading }: { reading: DocumentReading }) {
   return (
     <section
       aria-labelledby={HEADING_ID}
-      className="space-y-document-gap"
-      data-print-keep
+      className="space-y-document-gap print:break-inside-avoid"
       id={GLANCE_ANCHOR}
     >
       <h2 className={DOCUMENT_SECTION_TITLE_CLASS} id={HEADING_ID}>

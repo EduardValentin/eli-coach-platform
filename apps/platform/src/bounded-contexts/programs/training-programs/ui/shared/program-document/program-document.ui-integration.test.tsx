@@ -257,7 +257,7 @@ describe("the document's closing", () => {
     );
     expect(follows(nutrition, lifestyle)).toBe(true);
     expect(closing).toContainElement(lifestyle);
-    expect(closing).toHaveAttribute("data-print-page");
+    expect(closing).toHaveClass("print:break-before-page");
     expect(screen.queryByRole("region", { name: "Nutrition" })).toBeNull();
     expect(
       screen.queryByRole("heading", { name: /^(Nutrition|Lifestyle)$/ }),
@@ -321,7 +321,7 @@ describe("the document as a whole", () => {
     // assert
     const sheets = Array.from(
       container.querySelectorAll<HTMLElement>(
-        ":is(section, article):is([data-print-page], [data-print-keep])",
+        ':is(section, article):is([class~="print:break-before-page"], [class~="print:break-inside-avoid"])',
       ),
     );
     expect(sheets.length).toBeGreaterThan(0);
@@ -339,5 +339,26 @@ describe("the document as a whole", () => {
     // assert
     expect(container.querySelector("style")).toBeNull();
     expect(theDocument()).toHaveAttribute("data-program-document");
+  });
+
+  it("prints in black across the page box, keeping headings with their content, sets whole and column heads on every page", () => {
+    // arrange
+    const reading = readingWith();
+
+    // act
+    renderDocument(reading);
+
+    // assert
+    expect(theDocument()).toHaveClass(
+      "print:max-w-none",
+      "print:p-0!",
+      "print:text-black",
+      "print:[print-color-adjust:exact]",
+      "print:[&_:is(h2,h3,h4)]:break-after-avoid",
+      "print:[&_p]:[orphans:3]",
+      "print:[&_p]:[widows:3]",
+      "print:[&_tbody]:break-inside-avoid",
+      "print:[&_thead]:table-header-group",
+    );
   });
 });

@@ -122,7 +122,10 @@ function pageHeader(): HTMLElement {
 }
 
 function isPrintHidden(element: HTMLElement): boolean {
-  return element.closest("[data-print-hidden]") !== null;
+  return (
+    element.closest('[class~="print:hidden"], [class~="print:hidden!"]') !==
+    null
+  );
 }
 
 beforeEach(() => {

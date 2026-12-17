@@ -42,10 +42,9 @@ export function BlockOpener({
   return (
     <section
       aria-labelledby={headingId}
-      className="space-y-document-gap"
-      data-print-page
+      className="space-y-document-gap print:break-before-page"
     >
-      <header data-print-heading>
+      <header className="print:break-after-avoid">
         <div
           className={cn(
             DOCUMENT_CHAPTER_TITLE_CLASS,

@@ -41,8 +41,8 @@ function WeekHead({ week, headingId }: { week: WeekView; headingId: string }) {
         "grid items-baseline gap-x-6 gap-y-1 sheet:grid-cols-[max-content_minmax(0,1fr)]",
         DOCUMENT_RULE_CLASS,
         BLOCK_RULE[week.block.type],
+        "print:break-after-avoid",
       )}
-      data-print-heading
     >
       <h3
         className={cn(DOCUMENT_SECTION_TITLE_CLASS, "sheet:whitespace-nowrap")}
@@ -81,8 +81,7 @@ export function WeekOverviewPage({
   return (
     <article
       aria-labelledby={headingId}
-      className="space-y-document-gap"
-      data-print-page
+      className="space-y-document-gap print:break-before-page"
       id={anchor}
     >
       <WeekHead headingId={headingId} week={week} />

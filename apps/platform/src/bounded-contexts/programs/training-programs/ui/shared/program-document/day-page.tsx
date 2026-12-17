@@ -52,8 +52,8 @@ function DayPageHead({
         DAY_TILE_COLUMNS_CLASS,
         DOCUMENT_RULE_CLASS,
         ruleOf(week, day),
+        "print:break-after-avoid",
       )}
-      data-print-heading
     >
       <DayTile className="phone:hidden" day={day} />
       <div className="grid min-w-0 gap-0.5">
@@ -89,8 +89,7 @@ export function DayPage({ week, day, rhythm, children }: DayPageProps) {
   return (
     <article
       aria-labelledby={`${ids.date} ${ids.heading}`}
-      className={RHYTHM_CLASS[rhythm]}
-      data-print-page
+      className={cn(RHYTHM_CLASS[rhythm], "print:break-before-page")}
       id={anchor}
     >
       <DayPageHead day={day} ids={ids} week={week} />

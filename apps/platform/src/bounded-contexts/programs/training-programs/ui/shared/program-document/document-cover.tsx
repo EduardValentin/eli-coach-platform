@@ -30,10 +30,7 @@ export function DocumentCover({ reading }: { reading: DocumentReading }) {
   const { title, focus, personalNote } = reading.content.header;
 
   return (
-    <header
-      className="relative space-y-document-gap pt-[7mm] print:pt-[5mm]"
-      data-print-keep
-    >
+    <header className="relative space-y-document-gap pt-[7mm] print:break-inside-avoid print:pt-[5mm]">
       <span
         aria-hidden="true"
         className="absolute inset-x-0 top-0 h-[3px] bg-brand-primary"

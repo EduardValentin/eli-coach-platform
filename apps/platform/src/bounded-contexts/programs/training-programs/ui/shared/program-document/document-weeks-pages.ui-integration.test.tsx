@@ -80,7 +80,7 @@ describe("a block's opener", () => {
 
     // assert
     const opener = screen.getByRole("region", { name: "Hypertrophy" });
-    expect(opener).toHaveAttribute("data-print-page");
+    expect(opener).toHaveClass("print:break-before-page");
     expect(within(opener).getByText("2")).toBeInTheDocument();
     expect(within(opener).getByText("1 Jan–11 Feb")).toBeInTheDocument();
     expect(opener).not.toHaveTextContent(/Weeks 5–10|steps a day/);
@@ -157,7 +157,7 @@ describe("a week's overview", () => {
       name: rangeName("4–10 December"),
     });
     expect(week).toHaveAttribute("id", "week-1");
-    expect(week).toHaveAttribute("data-print-page");
+    expect(week).toHaveClass("print:break-before-page");
     expect(within(week).getByRole("heading", { level: 3 })).toBeInTheDocument();
     expect(
       within(within(week).getByRole("banner")).getByText(

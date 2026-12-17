@@ -8,10 +8,6 @@
     margin-top: 12mm;
   }
 
-  [data-print-hidden] {
-    display: none !important;
-  }
-
   html:has([data-program-document]) {
     font-size: 10.5pt;
   }
@@ -19,51 +15,5 @@
   body:has([data-program-page]) {
     background: white;
     color: black;
-  }
-
-  [data-program-page],
-  [data-program-sheet] {
-    min-height: 0;
-    padding: 0;
-    border: 0;
-    box-shadow: none;
-    background: white;
-  }
-
-  [data-program-sheet] {
-    overflow: visible;
-  }
-
-  [data-program-document] {
-    max-width: none;
-    padding: 0;
-    color: black;
-    print-color-adjust: exact;
-    -webkit-print-color-adjust: exact;
-  }
-
-  [data-program-document] [data-print-page] {
-    break-before: page;
-  }
-
-  [data-program-document] [data-print-keep],
-  [data-program-document] tbody {
-    break-inside: avoid;
-  }
-
-  [data-program-document] h2,
-  [data-program-document] h3,
-  [data-program-document] h4,
-  [data-program-document] [data-print-heading] {
-    break-after: avoid;
-  }
-
-  [data-program-document] p {
-    orphans: 3;
-    widows: 3;
-  }
-
-  [data-program-document] thead {
-    display: table-header-group;
   }
 }

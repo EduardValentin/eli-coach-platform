@@ -107,8 +107,7 @@ export function WeekAgenda({
     >
       {days.map((day) => (
         <li
-          className="grid sheet:row-span-3 sheet:grid-rows-subgrid"
-          data-print-keep
+          className="grid sheet:row-span-3 sheet:grid-rows-subgrid print:break-inside-avoid"
           key={day.weekday}
         >
           <AgendaDay

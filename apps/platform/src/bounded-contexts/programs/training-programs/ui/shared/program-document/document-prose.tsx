@@ -65,10 +65,7 @@ export function NoteFromCoach({ text }: { text: string }) {
   if (!isWritten(text)) return null;
 
   return (
-    <figure
-      className="max-w-measure space-y-document-tight border-l-2 border-brand-primary pl-4"
-      data-print-keep
-    >
+    <figure className="max-w-measure space-y-document-tight border-l-2 border-brand-primary pl-4 print:break-inside-avoid">
       <figcaption className={DOCUMENT_HEAD_CLASS}>
         {`A note from ${COACH_DISPLAY_NAME}`}
       </figcaption>

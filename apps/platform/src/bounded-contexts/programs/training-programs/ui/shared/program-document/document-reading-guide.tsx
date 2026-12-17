@@ -152,10 +152,8 @@ export function DocumentReadingGuide({
       aria-labelledby={HEADING_ID}
       className={cn(
         cardVariants({ variant: "quiet" }),
-        "space-y-document-gap p-5 sheet:px-[6mm] sheet:py-[5mm]",
+        "space-y-document-gap p-5 sheet:px-[6mm] sheet:py-[5mm] print:break-before-page print:break-inside-avoid",
       )}
-      data-print-keep
-      data-print-page
     >
       <h2 className={DOCUMENT_SECTION_TITLE_CLASS} id={HEADING_ID}>
         How to read your sessions

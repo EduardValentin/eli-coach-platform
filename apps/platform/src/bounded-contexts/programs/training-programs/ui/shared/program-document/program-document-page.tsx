@@ -44,7 +44,7 @@ type MainFrame = "paper" | "gutter";
 
 const MAIN_FRAME_CLASS: Record<MainFrame, string> = {
   paper:
-    "sheet:overflow-hidden sheet:border sheet:border-border-default sheet:shadow-card",
+    "sheet:overflow-hidden sheet:border sheet:border-border-default sheet:shadow-card print:overflow-visible! print:border-0! print:shadow-none!",
   gutter: "px-4",
 };
 
@@ -62,23 +62,24 @@ function DocumentPage({
   children,
 }: DocumentPageProps) {
   return (
-    <div className="min-h-screen bg-surface-page pb-12" data-program-page>
-      <div data-print-hidden>
+    <div
+      className="min-h-screen bg-surface-page pb-12 print:min-h-0 print:bg-white print:p-0"
+      data-program-page
+    >
+      <div className="print:hidden">
         <SkipLink targetId={MAIN_ID} />
       </div>
       <header
         className={cn(
           COLUMN_CLASS,
-          "px-4 pt-6 sheet:flex sheet:flex-wrap sheet:items-center sheet:justify-between sheet:gap-x-6",
+          "px-4 pt-6 sheet:flex sheet:flex-wrap sheet:items-center sheet:justify-between sheet:gap-x-6 print:hidden!",
         )}
-        data-print-hidden
       >
         <PortalBackLink to={backTo}>{backLabel}</PortalBackLink>
         {actions}
       </header>
       <main
         className={cn(COLUMN_CLASS, MAIN_FRAME_CLASS[frame])}
-        data-program-sheet={frame === "paper" || undefined}
         id={MAIN_ID}
         tabIndex={-1}
       >
