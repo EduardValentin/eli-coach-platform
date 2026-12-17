@@ -16,7 +16,7 @@ const SIZE_CLASS: Record<BlockNumberSize, string> = {
   xs: "size-5.5 text-xs leading-none",
   sm: "size-7 text-xs",
   md: "size-8 text-sm",
-  document: "size-[1.6em] font-sans text-document-note leading-none",
+  document: "size-[1.6em] font-body text-document-note leading-none",
 };
 
 export const BLOCK_RULE: Record<BlockType, string> = {
