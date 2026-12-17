@@ -6,6 +6,7 @@ import {
 } from "~/bounded-contexts/programs/training-programs/domain/program";
 import type {
   NextVersionOffer,
+  NoProgramStanding,
   ProgramPlanView,
 } from "~/bounded-contexts/programs/training-programs/public/program-page";
 
@@ -24,7 +25,7 @@ type ProgramCardDraft = {
 
 export type ProgramCardView =
   | {
-      state: "waiting" | "ready-to-build" | "coaching-ended";
+      state: NoProgramStanding;
       gender: ClientGender;
     }
   | {

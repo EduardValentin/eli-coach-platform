@@ -32,6 +32,7 @@ import { clientAction as startVersion } from "~/bounded-contexts/programs/traini
 import {
   programBuilderPath,
   programDocumentPath,
+  programSetupPath,
   programVersionStartPath,
   TRAINING_PROGRAMS_API_PATHS,
 } from "~/bounded-contexts/programs/training-programs/public/paths";
@@ -395,6 +396,79 @@ describe("the coach's program page before the first publication", () => {
       ).toBeInTheDocument();
     },
   );
+});
+
+describe("the coach's program page for a client with no program", () => {
+  it.each([
+    [
+      "waiting",
+      "No program yet",
+      "The program opens once her answers are approved.",
+    ],
+    ["ready-to-build", "No program yet", "Build it from her profile."],
+    ["coaching-ended", "No program", "Her coaching has ended."],
+  ] as const)(
+    "says %s as the Program card does",
+    async (standing, title, description) => {
+      // arrange, act
+      await renderPage({ state: "no-program", client: JANE, standing });
+
+      // assert
+      expect(
+        screen.getByRole("heading", { level: 1, name: "Program" }),
+      ).toBeInTheDocument();
+      expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+      expect(screen.getByText(title)).toBeInTheDocument();
+      expect(screen.getByText(description)).toBeInTheDocument();
+    },
+  );
+
+  it("offers Build program, to the set-up page, only once her answers are approved", async () => {
+    // arrange, act
+    await renderPage({
+      state: "no-program",
+      client: JANE,
+      standing: "ready-to-build",
+    });
+
+    // assert
+    expect(screen.getByRole("link", { name: "Build program" })).toHaveAttribute(
+      "href",
+      programSetupPath(CLIENT_ID),
+    );
+  });
+
+  it.each(["waiting", "coaching-ended"] as const)(
+    "offers no Build program while she is %s",
+    async (standing) => {
+      // arrange, act
+      await renderPage({ state: "no-program", client: JANE, standing });
+
+      // assert
+      expect(
+        screen.queryByRole("link", { name: "Build program" }),
+      ).not.toBeInTheDocument();
+    },
+  );
+
+  it("stops the keyboard on the way back to her page, then on Build program", async () => {
+    // arrange
+    const user = userEvent.setup();
+    await renderPage({
+      state: "no-program",
+      client: JANE,
+      standing: "ready-to-build",
+    });
+
+    // act
+    await user.tab();
+    const first = document.activeElement;
+    await user.tab();
+
+    // assert
+    expect(first).toBe(screen.getByRole("link", { name: /Jane Doe/ }));
+    expect(screen.getByRole("link", { name: "Build program" })).toHaveFocus();
+  });
 });
 
 describe("the coach's program page offering the next version", () => {

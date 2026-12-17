@@ -3,6 +3,7 @@ import type {
   ClientIdentity,
   ClientLevel,
   LibraryExercise,
+  NoProgramStanding,
   ProgramContent,
   ProgramLanguage,
   PublishedPlan,
@@ -10,6 +11,8 @@ import type {
   VersionStatus,
   Weekday,
 } from "~/bounded-contexts/programs/training-programs/domain/program";
+
+export type { NoProgramStanding };
 
 export type ProgramPlanView = {
   versionNumber: number;
@@ -42,6 +45,11 @@ export type ProgramVersionRow = {
 };
 
 export type ProgramPageView =
+  | {
+      state: "no-program";
+      client: ClientIdentity;
+      standing: NoProgramStanding;
+    }
   | {
       state: "draft";
       client: ClientIdentity;
