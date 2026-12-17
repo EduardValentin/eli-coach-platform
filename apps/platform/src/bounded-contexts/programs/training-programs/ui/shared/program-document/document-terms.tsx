@@ -13,6 +13,13 @@ import {
 import type { TemplateParagraph } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/program-text";
 import { TemplateBody } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/text-parts";
 
+/** The coach edits these texts as paragraphs, so a bold lead-in takes the term column while she types, as it will in print. */
+export const EDITED_TERM_ROWS_CLASS = cn(
+  DOCUMENT_PROSE_CLASS,
+  "phone:[&>p>strong:first-child]:block sheet:[&>p:has(>strong:first-child)]:grid sheet:[&>p>:not(:first-child)]:col-start-2",
+  "sheet:[&>p]:grid-cols-[var(--document-term-column)_minmax(0,1fr)] sheet:[&>p]:gap-x-(--document-term-gap)",
+);
+
 export function TermList({ children }: { children: ReactNode }) {
   return (
     <dl className="grid items-baseline text-document-body leading-document-prose sheet:grid-cols-[var(--document-term-column)_minmax(0,1fr)] sheet:gap-x-(--document-term-gap) sheet:gap-y-document-gap">

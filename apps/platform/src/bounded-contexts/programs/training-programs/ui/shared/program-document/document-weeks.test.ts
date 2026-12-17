@@ -1,14 +1,19 @@
 import { describe, expect, it } from "vitest";
 
-import type { SetSpec } from "~/bounded-contexts/programs/training-programs/public/program-editing";
+import type {
+  Block,
+  SetSpec,
+} from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import { weekViewAt } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/week-view";
 import { examplePublishedPage } from "~test-support/published-program-page";
 
 import { documentReadingOf } from "./document-reading";
 import {
   dayPageAnchor,
+  firstWeekOfBlock,
   isCardioDay,
   loggedRows,
+  printsSamePages,
   samePrintedDay,
   trainingDays,
   weekAnchor,
@@ -292,5 +297,63 @@ describe("the anchors of a document", () => {
 
     // assert
     expect(anchors).toEqual(["week-5", "week-5-mon"]);
+  });
+});
+
+describe("the first week of a block", () => {
+  it("answers the plan week each block starts in, whatever the date", () => {
+    // arrange
+    const reading = readingPublishedAt("2027-01-06T12:00:00.000Z");
+
+    // act
+    const weeks = [0, 1, 2].map((block) => firstWeekOfBlock(reading, block));
+
+    // assert
+    expect(weeks).toEqual([1, 5, 11]);
+  });
+});
+
+function heldTargets(block: Block): Partial<Block> {
+  return {
+    sessions: block.sessions.map((session) => ({
+      ...session,
+      rows: session.rows.map((row) => ({
+        ...row,
+        progression: { kind: "custom", text: "Hold the weight." },
+      })),
+    })),
+  };
+}
+
+describe("a later week that prints the same pages", () => {
+  it("prints the same pages as the first week when its sessions print the same sets", () => {
+    // arrange
+    const [foundation] = examplePublishedPage().reading.content.plan.blocks;
+    const reading = readingPublishedAt("2026-12-04T12:00:00.000Z", {
+      foundation: heldTargets(foundation),
+    });
+
+    // act
+    const same = printsSamePages(
+      weekViewAt(reading, 2),
+      weekViewAt(reading, 1),
+    );
+
+    // assert
+    expect(same).toBe(true);
+  });
+
+  it("prints other pages when its sessions progress to their own targets", () => {
+    // arrange
+    const reading = readingPublishedAt("2026-12-04T12:00:00.000Z");
+
+    // act
+    const same = printsSamePages(
+      weekViewAt(reading, 2),
+      weekViewAt(reading, 1),
+    );
+
+    // assert
+    expect(same).toBe(false);
   });
 });

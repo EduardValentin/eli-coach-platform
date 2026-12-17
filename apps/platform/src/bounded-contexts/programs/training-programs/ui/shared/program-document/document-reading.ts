@@ -8,6 +8,7 @@ export type DocumentReading = ProgramReading & {
   clientName: string;
   clientFirstName: string;
   changeNote: string;
+  issue: "published" | "draft";
 };
 
 export function documentReadingOf(
@@ -25,5 +26,6 @@ export function documentReadingOf(
     clientName,
     clientFirstName,
     changeNote,
+    issue: "published",
   };
 }

@@ -48,6 +48,13 @@ export function weeksOfBlock(
   );
 }
 
+export function firstWeekOfBlock(
+  reading: DocumentReading,
+  blockIndex: number,
+): number {
+  return blockSpan(reading.content.plan.blocks, blockIndex).startWeek;
+}
+
 export const GLANCE_ANCHOR = "program-at-a-glance";
 
 export function weekAnchor(weekOfPlan: number): string {
@@ -143,4 +150,11 @@ export function samePrintedDay(
   }
 
   return null;
+}
+
+export function printsSamePages(week: WeekView, first: WeekView): boolean {
+  return trainingDays(week).every(
+    (day) =>
+      isCardioDay(day) || samePrintedDay([first], { week, day }) !== null,
+  );
 }

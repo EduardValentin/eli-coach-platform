@@ -151,12 +151,17 @@ export {
   type PublishProgramResult,
 } from "./publish-program-use-case";
 export {
+  blockTexts,
   GUIDE_TEXT_KEYS,
   guideText,
   hasChangeNote,
   hasCoolDown,
+  isOptionalText,
   isWritten,
+  programWideTexts,
+  textOf,
   type GuideTexts,
+  type ProgramTextTarget,
 } from "./program-texts";
 export {
   type DraftSummary,

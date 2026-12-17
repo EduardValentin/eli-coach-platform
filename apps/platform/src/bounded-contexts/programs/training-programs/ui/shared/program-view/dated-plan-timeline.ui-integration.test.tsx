@@ -370,6 +370,24 @@ describe("the dated plan timeline that anchors to the weeks that have pages", ()
   });
 });
 
+describe("the dated plan timeline whose weeks lead nowhere", () => {
+  it("links no week and shows every week as an ordinary week", () => {
+    // arrange, act
+    renderTimeline({
+      today: IN_WEEK_2,
+      weekAction: { kind: "none", checkInWeekday: "mon" },
+    });
+
+    // assert
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    expect(foundationWeeks()[0].querySelector(".bg-surface-subtle")).toBeNull();
+    expect(
+      screen.getByText("Check-in form day, every two weeks, on Mondays"),
+    ).toBeInTheDocument();
+  });
+});
+
 type TimelineSetup = {
   today: CalendarDay;
   shownWeek?: number;
