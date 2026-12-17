@@ -201,7 +201,7 @@ function ExerciseRow({
               size="document"
             />
             <ExerciseLink
-              className={DOCUMENT_TERM_CLASS}
+              className={cn(DOCUMENT_TERM_CLASS, "relative hit-area-above")}
               exerciseId={row.exerciseId}
               exercisesById={exercisesById}
             />

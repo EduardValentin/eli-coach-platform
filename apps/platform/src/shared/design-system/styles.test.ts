@@ -41,3 +41,19 @@ describe("the printed program's layout variants", () => {
     );
   });
 });
+
+describe("the hit-area-above utility", () => {
+  it("grows the pointer target above the control only, never below it", async () => {
+    // arrange
+    const candidate = "hit-area-above";
+
+    // act
+    const css = await cssFor(candidate);
+
+    // assert
+    expect(css).toMatch(
+      /\.hit-area-above::before\s*\{[^}]*inset-block-start: min\(0px, calc\(100% - var\(--size-hit-target\)\)\)/,
+    );
+    expect(css).toMatch(/\.hit-area-above::before\s*\{[^}]*inset-block-end: 0/);
+  });
+});

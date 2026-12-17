@@ -432,6 +432,25 @@ describe("strength days", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("grows the target of the exercise name in its heading upward only, leaving the swap links at the height of their line", () => {
+    // arrange
+    const reading = readingWith();
+
+    // act
+    renderStrengthDay(reading);
+
+    // assert
+    const header = exerciseHeader("A", "Barbell Back Squat");
+    expect(
+      within(header).getByRole("link", { name: "Barbell Back Squat" }),
+    ).toHaveClass("hit-area-above");
+    for (const name of ["Goblet Squat", "Leg Press"]) {
+      const swap = within(header).getByRole("link", { name });
+      expect(swap).not.toHaveClass("hit-area-above");
+      expect(swap).not.toHaveClass("hit-area");
+    }
+  });
+
   it("keeps an archived swap on the note line, linked like the others", () => {
     // arrange
     const reading = readingWith({ library: archived("goblet") });
