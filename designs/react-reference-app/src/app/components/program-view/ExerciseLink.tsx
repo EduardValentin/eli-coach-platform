@@ -11,7 +11,7 @@ export function ExerciseLink({ exerciseId, exercisesById, reach, className }: Ex
   const href = exercise && hrefOf(exercise);
   if (!exercise || href === null) return <span className={className}>{exerciseNameOf(exercise)}</span>;
   return (
-    <a href={href} className={cn(linkVariants({ variant: 'inline', reach }), 'relative hit-area', className)}>
+    <a href={href} className={cn(linkVariants({ variant: 'inline', reach }), className)}>
       {exercise.name}
     </a>
   );

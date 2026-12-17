@@ -846,6 +846,16 @@
   }
 }
 
+@utility hit-area-above {
+  &::before {
+    content: "";
+    position: absolute;
+    inset-block-start: min(0px, calc(100% - var(--size-hit-target)));
+    inset-block-end: 0;
+    inset-inline: min(0px, calc((100% - var(--size-hit-target)) / 2));
+  }
+}
+
 /* The chosen cell of a row of cells: the week rail's selected day and the plan timeline's shown week. */
 @utility selected-cell {
   border-color: var(--color-primary);

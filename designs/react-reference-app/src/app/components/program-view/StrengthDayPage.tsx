@@ -111,7 +111,7 @@ function ExerciseRow({ view, session, row, place, span }: ExerciseRowProps) {
         <span className="flex flex-wrap items-baseline gap-x-[0.9em] gap-y-0.5">
           <span className="inline-flex items-baseline gap-2">
             <PositionBadge label={positionLabel(session, row)} size="document" />
-            <ExerciseLink exerciseId={row.exerciseId} exercisesById={view.exercisesById} className={DOCUMENT_TERM_CLASS} />
+            <ExerciseLink exerciseId={row.exerciseId} exercisesById={view.exercisesById} className={cn(DOCUMENT_TERM_CLASS, 'relative hit-area-above')} />
           </span>
           <ExerciseNote view={view} row={row} place={place} />
         </span>

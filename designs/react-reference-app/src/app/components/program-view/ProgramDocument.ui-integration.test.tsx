@@ -541,6 +541,27 @@ describe('ProgramDocument strength days', () => {
     expect(screen.queryByRole('heading', { name: 'Swaps' })).not.toBeInTheDocument();
   });
 
+  it('grows the target of the exercise name in its heading upward only, leaving the swap links at the height of their line', () => {
+    // arrange
+    const view = viewFor();
+    const [block] = blocksOf(view);
+    const session = firstSession(block);
+    const row = session.rows.find(candidate => candidate.substitutions.length > 1 && positionLabel(session, candidate) === candidate.slot);
+    if (!row) throw new Error('row with swaps missing');
+
+    // act
+    renderFirstWeek(view);
+
+    // assert
+    const header = within(dayTable(1, firstSessionWeekday(block))).getByRole('rowheader', { name: new RegExp(`^${row.slot} ${nameOf(view, row.exerciseId)}`) });
+    expect(within(header).getByRole('link', { name: nameOf(view, row.exerciseId) })).toHaveClass('hit-area-above');
+    for (const id of row.substitutions) {
+      const swap = within(header).getByRole('link', { name: nameOf(view, id) });
+      expect(swap).not.toHaveClass('hit-area-above');
+      expect(swap).not.toHaveClass('hit-area');
+    }
+  });
+
   it('keeps an archived swap on the note line, linked like the others', () => {
     // arrange
     const view = viewFor();
