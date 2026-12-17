@@ -40,9 +40,11 @@ export function DocumentCover({ reading }: { reading: DocumentReading }) {
         className="absolute inset-x-0 top-0 h-[3px] bg-brand-primary"
       />
       <div className="space-y-document-tight">
-        <h1 className={DOCUMENT_TITLE_CLASS}>
-          {documentTitleOf(title, reading.clientFirstName)}
-        </h1>
+        <div>
+          <h1 className={DOCUMENT_TITLE_CLASS}>
+            {documentTitleOf(title, reading.clientFirstName)}
+          </h1>
+        </div>
         <p className={DOCUMENT_META_CLASS}>
           {metaPartsOf(reading).map((part, index) => (
             <Fragment key={part}>
@@ -52,7 +54,11 @@ export function DocumentCover({ reading }: { reading: DocumentReading }) {
           ))}
         </p>
       </div>
-      {isWritten(focus) && <p className={FOCUS_CLASS}>{focus}</p>}
+      {isWritten(focus) && (
+        <div>
+          <p className={FOCUS_CLASS}>{focus}</p>
+        </div>
+      )}
       <NoteFromCoach text={personalNote} />
     </header>
   );
