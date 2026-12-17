@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 
 import type {
+  DismissWhatChangedResult,
+  DismissWhatChangedUseCase,
   ExerciseVideoOpening,
   LibraryExercise,
   OpenOwnExerciseVideoUseCase,
@@ -469,6 +471,81 @@ describe("OwnProgramController.loadOwnExercise", () => {
   );
 });
 
+describe("OwnProgramController.dismissWhatChanged", () => {
+  it("answers a dismissal with its status, asking for her subject and the version", async () => {
+    // arrange
+    const { ownProgramController, dismissWhatChanged } = createController({
+      dismissal: "dismissed",
+    });
+
+    // act
+    const response = await ownProgramController.dismissWhatChanged(
+      dismissalArgs(CLIENT_SESSION),
+      "2",
+    );
+
+    // assert
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ status: "dismissed" });
+    expect(dismissWhatChanged).toHaveBeenCalledWith({
+      authSubjectId: "user_ana",
+      versionNumber: 2,
+    });
+  });
+
+  it("answers 404 for an unknown version", async () => {
+    // arrange
+    const { ownProgramController } = createController({
+      dismissal: "unknown-version",
+    });
+
+    // act
+    const response = await ownProgramController.dismissWhatChanged(
+      dismissalArgs(CLIENT_SESSION),
+      "3",
+    );
+
+    // assert
+    expect(response.status).toBe(404);
+    expect(await response.json()).toEqual({ error: "unknown_version" });
+  });
+
+  it("answers 404 without asking for a version that is not a number", async () => {
+    // arrange
+    const { ownProgramController, dismissWhatChanged } = createController({
+      dismissal: "dismissed",
+    });
+
+    // act
+    const response = await ownProgramController.dismissWhatChanged(
+      dismissalArgs(CLIENT_SESSION),
+      "abc",
+    );
+
+    // assert
+    expect(response.status).toBe(404);
+    expect(await response.json()).toEqual({ error: "unknown_version" });
+    expect(dismissWhatChanged).not.toHaveBeenCalled();
+  });
+
+  it("refuses a coach account", async () => {
+    // arrange
+    const { ownProgramController, dismissWhatChanged } = createController({
+      dismissal: "dismissed",
+    });
+
+    // act
+    const dismissing = ownProgramController.dismissWhatChanged(
+      dismissalArgs(COACH_SESSION),
+      "2",
+    );
+
+    // assert
+    await expect(dismissing).rejects.toBeDefined();
+    expect(dismissWhatChanged).not.toHaveBeenCalled();
+  });
+});
+
 describe("OwnProgramController.openExerciseVideo", () => {
   it("plays the video the use case opened for her subject, with the bytes asked for", async () => {
     // arrange
@@ -607,6 +684,7 @@ function createController(options: {
   opening?: ExerciseVideoOpening;
   document?: OwnProgramDocumentReading;
   exercise?: OwnExerciseReading;
+  dismissal?: DismissWhatChangedResult;
 }) {
   const readOwnExercise = vi
     .fn()
@@ -620,6 +698,9 @@ function createController(options: {
   const openOwnExerciseVideo = vi
     .fn()
     .mockResolvedValue(options.opening ?? { status: "not-found" });
+  const dismissWhatChanged = vi
+    .fn()
+    .mockResolvedValue(options.dismissal ?? "unknown-version");
   const ownProgramController = new OwnProgramController({
     readOwnProgramUseCase: {
       execute: readOwnProgram,
@@ -627,6 +708,9 @@ function createController(options: {
     openOwnExerciseVideoUseCase: {
       execute: openOwnExerciseVideo,
     } as unknown as OpenOwnExerciseVideoUseCase,
+    dismissWhatChangedUseCase: {
+      execute: dismissWhatChanged,
+    } as unknown as DismissWhatChangedUseCase,
     readOwnProgramDocumentUseCase: {
       execute: readOwnDocument,
     } as unknown as ReadOwnProgramDocumentUseCase,
@@ -643,6 +727,7 @@ function createController(options: {
     readOwnDocument,
     readOwnExercise,
     openOwnExerciseVideo,
+    dismissWhatChanged,
   };
 }
 
@@ -659,6 +744,16 @@ function videoArgs(session: ResolvedSession, range?: string) {
     request: new Request(
       `https://evoa.fit/api/client/program/exercises/${EXERCISE_ID}/video/${VIDEO_ID}`,
       { headers: range ? { Range: range } : {} },
+    ),
+  });
+}
+
+function dismissalArgs(session: ResolvedSession) {
+  return createRequestArgs({
+    session,
+    request: new Request(
+      "https://evoa.fit/api/client/program/versions/2/what-changed-dismissal",
+      { method: "POST" },
     ),
   });
 }

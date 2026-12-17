@@ -3,6 +3,7 @@ import { createUnitOfWork } from "~/shared/database/index.server";
 import {
   AnnounceProgramPublicationUseCase,
   DiscardProgramDraftUseCase,
+  DismissWhatChangedUseCase,
   OpenOwnExerciseVideoUseCase,
   PublishProgramUseCase,
   ReadOwnExerciseUseCase,
@@ -135,6 +136,12 @@ export function composeTrainingProgramsFeature(
         exerciseVideosPort: new ExerciseLibraryExerciseVideosAdapter(
           handles.exerciseVideosFacade,
         ),
+      }),
+      dismissWhatChangedUseCase: new DismissWhatChangedUseCase({
+        ownClientPort,
+        programStorePort: postgresProgramStoreRepository,
+        whatChangedDismissalsPort: postgresWhatChangedDismissalsRepository,
+        clockPort: handles.clockPort,
       }),
       readOwnProgramDocumentUseCase: new ReadOwnProgramDocumentUseCase({
         ...planReads,

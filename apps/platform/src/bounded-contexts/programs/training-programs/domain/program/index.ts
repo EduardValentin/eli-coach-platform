@@ -12,6 +12,10 @@ export { AnnounceProgramPublicationUseCase } from "./announce-program-publicatio
 export { type CheckInWeekdayPort } from "./check-in-weekday-port";
 export { CoolDownEditing } from "./cool-down-editing";
 export {
+  DismissWhatChangedUseCase,
+  type DismissWhatChangedResult,
+} from "./dismiss-what-changed-use-case";
+export {
   DiscardProgramDraftUseCase,
   type DiscardProgramDraftResult,
 } from "./discard-program-draft-use-case";

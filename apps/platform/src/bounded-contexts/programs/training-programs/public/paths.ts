@@ -58,6 +58,7 @@ export const TRAINING_PROGRAMS_API_PATHS = {
   programDraftDiscard: `${COACH_CLIENTS_API}/:clientId/${PROGRAM_DRAFT_DISCARD_SEGMENT}`,
   programVersionStart: `${COACH_CLIENTS_API}/:clientId/${PROGRAM_VERSIONS_SEGMENT}`,
   ownExerciseVideo: `${CLIENT_PROGRAM_API}/exercises/:exerciseId/video/:videoId`,
+  ownWhatChangedDismissal: `${CLIENT_PROGRAM_API}/versions/:version/what-changed-dismissal`,
 } as const;
 
 export function programSetupPath(clientId: string): string {

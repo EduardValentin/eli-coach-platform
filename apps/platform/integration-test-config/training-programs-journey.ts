@@ -471,6 +471,7 @@ const OWN_PROGRAM_PAGE = "/client/program";
 
 const OWN_EXERCISE_PAGE = "/client/exercises";
 
+const OWN_VERSIONS_ADDRESS = "/api/client/program/versions";
 const OWN_EXERCISE_VIDEO_ADDRESS = "/api/client/program/exercises";
 
 const PUBLISHING_TIME_ZONE = "Europe/London";
@@ -697,6 +698,15 @@ export class TrainingProgramsJourney {
     );
   }
 
+  /** The request her what-changed notice sends to dismiss one version's change note, at the version as the address writes it. */
+  dismissWhatChanged(requester: Requester, version: string): Promise<Response> {
+    return this.send(
+      requester,
+      `${OWN_VERSIONS_ADDRESS}/${version}/what-changed-dismissal`,
+      { method: "POST" },
+    );
+  }
+
   /** Her page of one exercise, at the id as the address writes it. */
   openOwnExercise(requester: Requester, exerciseId: string): Promise<Response> {
     return this.send(requester, `${OWN_EXERCISE_PAGE}/${exerciseId}`);
@@ -857,6 +867,41 @@ export class TrainingProgramsJourney {
       sql: `select versions.number, versions.status, versions.content,
           versions.guide_texts as "guideTexts",
           versions.change_note as "changeNote"
+        from app.program_versions versions
+        join app.programs programs on programs.id = versions.program_id
+        where programs.client_id = $1
+        order by versions.number`,
+      values: [clientId],
+    });
+  }
+
+  whatChangedDismissalRowsOf(
+    clientId: string,
+  ): Promise<{ versionNumber: number; dismissedAt: Date }[]> {
+    return this.rig.suite.postgres.queryRows({
+      sql: `select dismissals.version_number as "versionNumber",
+          dismissals.dismissed_at as "dismissedAt"
+        from app.program_what_changed_dismissals dismissals
+        join app.programs programs on programs.id = dismissals.program_id
+        where programs.client_id = $1
+        order by dismissals.version_number`,
+      values: [clientId],
+    });
+  }
+
+  /** Each version's status and moments, to show a request left the versions as they were. */
+  versionStampsOf(clientId: string): Promise<
+    {
+      number: number;
+      status: string;
+      updatedAt: Date;
+      publishedAt: Date | null;
+    }[]
+  > {
+    return this.rig.suite.postgres.queryRows({
+      sql: `select versions.number, versions.status,
+          versions.updated_at as "updatedAt",
+          versions.published_at as "publishedAt"
         from app.program_versions versions
         join app.programs programs on programs.id = versions.program_id
         where programs.client_id = $1
