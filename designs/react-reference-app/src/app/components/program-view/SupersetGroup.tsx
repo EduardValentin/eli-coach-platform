@@ -3,7 +3,7 @@ import { formatRest } from '../../domain/program';
 import { EYEBROW_CLASS } from '../typography';
 import { cn } from '../ui/utils';
 
-export const GROUP_BRACKET_CLASS = 'border-l-2 border-text-primary';
+export const GROUP_BRACKET_CLASS = 'border-l-2 border-l-text-primary';
 
 export function SupersetDescription({ labels, restSeconds }: { labels: readonly string[]; restSeconds: number }) {
   return (
