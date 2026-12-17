@@ -32,4 +32,42 @@ describe("DismissibleNotice", () => {
     );
     expect(onDismiss).toHaveBeenCalledOnce();
   });
+
+  it("keeps a single paragraph around its children by default", () => {
+    // arrange
+    render(
+      <DismissibleNotice onDismiss={vi.fn()}>
+        Payment not completed
+      </DismissibleNotice>,
+    );
+
+    // act
+    const message = screen.getByText("Payment not completed");
+
+    // assert
+    expect(message.tagName).toBe("P");
+  });
+
+  it("holds the caller's paragraphs when its body is paragraphs", () => {
+    // arrange
+    render(
+      <DismissibleNotice body="paragraphs" onDismiss={vi.fn()}>
+        <p>One</p>
+        <p>Two</p>
+      </DismissibleNotice>,
+    );
+
+    // act
+    const notice = screen.getByRole("status");
+
+    // assert
+    expect(notice.querySelectorAll("p")).toHaveLength(2);
+    expect(notice.querySelector("p p")).toBeNull();
+    expect(screen.getByText("One").parentElement).toHaveClass(
+      "flex-1",
+      "space-y-2",
+      "text-sm",
+      "text-text-secondary",
+    );
+  });
 });
