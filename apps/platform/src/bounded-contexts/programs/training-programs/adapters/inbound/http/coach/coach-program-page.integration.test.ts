@@ -47,6 +47,7 @@ import {
   programBuilderPage,
   programPage,
   programPlan,
+  programSetupPage,
   SIGNED_OUT,
   TrainingProgramsJourney,
   type ProgramSetupRequest,
@@ -558,6 +559,83 @@ describe("the coach's program page", () => {
     });
   });
 
+  describe("for a client with no program", () => {
+    it("says her program waits for her answers to be approved, with no way to build it", async () => {
+      // arrange
+      const clientId = await programs.submittedClient(ANA_CLIENT);
+
+      // act
+      const response = await programs.openProgramPage(COACH_SESSION, clientId);
+
+      // assert
+      const page = await visibleDocument(response);
+      const texts = textNodesOf(page);
+      expect(response.status).toBe(200);
+      expect(page).toContain("<title>Ana’s program | Evoa</title>");
+      expect(texts).toEqual(
+        expect.arrayContaining([
+          "No program yet",
+          "The program opens once her answers are approved.",
+        ]),
+      );
+      expect(texts).not.toContain("Build program");
+      expect(await clientPageTexts(clientId)).toEqual(
+        expect.arrayContaining([
+          "No program yet",
+          "The program opens once her answers are approved.",
+        ]),
+      );
+    });
+
+    it("offers to build her program once her answers are approved", async () => {
+      // arrange
+      const clientId = await programs.approvedClient(ANA_CLIENT);
+
+      // act
+      const response = await programs.openProgramPage(COACH_SESSION, clientId);
+
+      // assert
+      const page = await visibleDocument(response);
+      expect(response.status).toBe(200);
+      expect(textNodesOf(page)).toEqual(
+        expect.arrayContaining([
+          "No program yet",
+          "Build it from her profile.",
+          "Build program",
+        ]),
+      );
+      expect(page).toMatch(
+        new RegExp(`href="[^"]*${programSetupPage(clientId)}"`),
+      );
+      expect(await clientPageTexts(clientId)).toEqual(
+        expect.arrayContaining([
+          "No program yet",
+          "Build it from her profile.",
+        ]),
+      );
+    });
+
+    it("says her coaching has ended, with no way to build a program, once it has", async () => {
+      // arrange
+      const clientId = await programs.approvedClient(ANA_CLIENT);
+      await endHerCoaching();
+
+      // act
+      const response = await programs.openProgramPage(COACH_SESSION, clientId);
+
+      // assert
+      const texts = textNodesOf(await visibleDocument(response));
+      expect(response.status).toBe(200);
+      expect(texts).toEqual(
+        expect.arrayContaining(["No program", "Her coaching has ended."]),
+      );
+      expect(texts).not.toContain("Build program");
+      expect(await clientPageTexts(clientId)).toEqual(
+        expect.arrayContaining(["No program", "Her coaching has ended."]),
+      );
+    });
+  });
+
   describe("the next version", () => {
     it("reads version 2 in the same week once it is started and published unchanged, lists it published and version 1 superseded, and her own page lists both in the same week", async () => {
       // arrange
@@ -669,20 +747,6 @@ describe("the coach's program page", () => {
   });
 
   describe("access", () => {
-    it("answers client not found for a known client who has no program", async () => {
-      // arrange
-      const clientId = await programs.approvedClient(ANA_CLIENT);
-
-      // act
-      const response = await programs.openProgramPage(COACH_SESSION, clientId);
-
-      // assert
-      expect(response.status).toBe(404);
-      expect(textNodesOf(await visibleDocument(response))).toContain(
-        "Client not found",
-      );
-    });
-
     it.each([
       ["a client no one paid for", UNKNOWN_CLIENT_ID],
       ["an id that is not one", "not-a-client-id"],
@@ -791,6 +855,14 @@ async function programPageTexts(
   }
 
   return textNodesOf(await visibleDocument(response));
+}
+
+async function clientPageTexts(clientId: string): Promise<string[]> {
+  return textNodesOf(
+    await visibleDocument(
+      await programs.openClientPage(COACH_SESSION, clientId),
+    ),
+  );
 }
 
 function publishedOnFriday(): Promise<string> {

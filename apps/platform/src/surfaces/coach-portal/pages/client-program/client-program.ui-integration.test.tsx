@@ -79,7 +79,7 @@ describe("the coach's client program page", () => {
     expect(load).toHaveBeenCalledTimes(1);
   });
 
-  it("answers a client the coach does not have, or one without a program, with client not found", async () => {
+  it("answers a client the coach does not have with client not found", async () => {
     // arrange, act
     renderProgramRoute(() => {
       throw new Response("Not Found", { status: 404 });
@@ -87,6 +87,19 @@ describe("the coach's client program page", () => {
 
     // assert
     expect(await screen.findByText("Client not found")).toBeInTheDocument();
+  });
+
+  it("says a client of hers without a program has none yet, not that she is not found", async () => {
+    // arrange, act
+    renderProgramRoute(() => ({
+      state: "no-program",
+      client: DRAFT_PAGE.client,
+      standing: "ready-to-build",
+    }));
+
+    // assert
+    expect(await screen.findByText("No program yet")).toBeInTheDocument();
+    expect(screen.queryByText("Client not found")).not.toBeInTheDocument();
   });
 });
 

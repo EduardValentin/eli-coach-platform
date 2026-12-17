@@ -7,6 +7,7 @@ const PRINT_ACTION = "Print or save as PDF";
 const PHONE_LOG_LINE = /^Your log prints with the PDF/;
 const LOG_HEAD = /^Your log · /;
 const SAME_SETS_LINE = /^Same sets as /;
+const COVER_LINE = /· Version \d+ · published /;
 const DAY_PAGE_NAME = new RegExp(`^(?:${Object.values(WEEKDAYS).join("|")}) `);
 
 export class ProgramDocumentPage {
@@ -14,6 +15,10 @@ export class ProgramDocumentPage {
 
   private get document(): Locator {
     return this.page.getByRole("main");
+  }
+
+  private get cover(): Locator {
+    return this.document.getByText(COVER_LINE);
   }
 
   private get printAction(): Locator {
@@ -47,6 +52,27 @@ export class ProgramDocumentPage {
   async expectOpenAt(path: string): Promise<void> {
     await expect(this.page).toHaveURL((url) => url.pathname === path);
     await expect(this.printAction).toBeVisible();
+  }
+
+  async expectSameDatesIn(timeZone: string): Promise<void> {
+    await expect(this.cover).toBeVisible();
+    const reading = await this.document.innerText();
+    const session = await this.page.context().newCDPSession(this.page);
+
+    try {
+      await session.send("Emulation.setTimezoneOverride", {
+        timezoneId: timeZone,
+      });
+      await this.page.reload();
+      await expect(this.cover).toBeVisible();
+      await expect.poll(() => this.document.innerText()).toBe(reading);
+    } finally {
+      await session.send("Emulation.setTimezoneOverride", { timezoneId: "" });
+      await session.detach();
+    }
+
+    await this.page.reload();
+    await expect(this.cover).toBeVisible();
   }
 
   async expectCoverNames(version: number): Promise<void> {

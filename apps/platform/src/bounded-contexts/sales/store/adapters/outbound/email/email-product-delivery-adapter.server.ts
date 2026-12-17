@@ -1,4 +1,4 @@
-import { joinBasePath } from "~/shared/http/base-path";
+import { appAddressAt } from "~/shared/http/base-path";
 import type {
   ProductDeliveryPort,
   ProductDeliveryResult,
@@ -33,8 +33,7 @@ export class EmailProductDeliveryAdapter implements ProductDeliveryPort {
     command: Parameters<ProductDeliveryPort["deliver"]>[0],
   ): Promise<ProductDeliveryResult> {
     const downloadUrl = new URL(
-      joinBasePath(this.options.appBasePath, STORE_DOWNLOAD_PATH),
-      this.options.publicAppUrl,
+      appAddressAt(this.options, STORE_DOWNLOAD_PATH),
     );
     downloadUrl.hash = command.rawToken;
     const content = createStoreDeliveryEmailContent({

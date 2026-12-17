@@ -69,13 +69,21 @@ export function appUrl(targetPath: string): string {
   return joinBasePath(appBasePath(), targetPath);
 }
 
+/** The public address of one path of the app, under its base path. */
+export function appAddressAt(
+  options: { publicAppUrl: string; appBasePath: string },
+  targetPath: string,
+): string {
+  return new URL(
+    joinBasePath(options.appBasePath, targetPath),
+    options.publicAppUrl,
+  ).toString();
+}
+
 /** The app's public address with its base path and no trailing slash. */
 export function appAddressOf(options: {
   publicAppUrl: string;
   appBasePath: string;
 }): string {
-  return new URL(
-    joinBasePath(options.appBasePath, "/"),
-    options.publicAppUrl,
-  ).href.replace(/\/$/, "");
+  return appAddressAt(options, "/").replace(/\/$/, "");
 }

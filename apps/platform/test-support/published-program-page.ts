@@ -11,6 +11,8 @@ import {
 import {
   presentNextVersion,
   type ProgramPageView,
+  type ProgramReadingView,
+  type PublishedPlanView,
 } from "~/bounded-contexts/programs/training-programs/public/program-page";
 
 export type PublishedProgramPage = Extract<
@@ -229,4 +231,17 @@ export function examplePublishedPage(
       coachingEnded,
     }),
   };
+}
+
+/** The example as a version's document holds it: its plan has no now. */
+export function exampleDocumentPlan(changes: ExampleChanges = {}): {
+  plan: PublishedPlanView;
+  reading: ProgramReadingView;
+} {
+  const {
+    plan: { now: _now, ...plan },
+    reading,
+  } = examplePublishedPage(changes);
+
+  return { plan, reading };
 }

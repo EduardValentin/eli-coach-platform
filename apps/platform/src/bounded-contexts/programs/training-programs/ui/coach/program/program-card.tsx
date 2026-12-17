@@ -5,7 +5,6 @@ import {
   useCalendarDayTimeZone,
 } from "~/shared/design-system/lib";
 import {
-  EmptyState,
   Reading,
   SettingsBody,
   SettingsSection,
@@ -18,13 +17,13 @@ import { Link } from "react-router";
 import {
   programBuilderPath,
   programPagePath,
-  programSetupPath,
 } from "~/bounded-contexts/programs/training-programs/public/paths";
 import type { ProgramCardView } from "~/bounded-contexts/programs/training-programs/public/program-card";
 import { possessivePronoun } from "~/bounded-contexts/scheduling/assessment-calls/ui/shared/visitor-profile-display";
 
 import { filledSessionsText } from "./block-parts";
 import { NextVersionAction } from "./next-version-action";
+import { NoProgramState } from "./no-program-state";
 import { UpcomingBlockWarnings } from "./upcoming-block-warnings";
 import { BlockNumber } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/block-number";
 import { weekSearch } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/week-selection";
@@ -183,35 +182,13 @@ function ProgramCardBody({ card, clientId }: ProgramCardProps) {
 
   switch (card.state) {
     case "waiting":
-      return (
-        <EmptyState
-          description={`The program opens once ${her.lower} answers are approved.`}
-          icon={ClipboardList}
-          title="No program yet"
-        />
-      );
     case "ready-to-build":
-      return (
-        <EmptyState
-          action={
-            <Link
-              className={buttonVariants({ size: "sm", variant: "primary" })}
-              to={programSetupPath(clientId)}
-            >
-              Build program
-            </Link>
-          }
-          description={`Build it from ${her.lower} profile.`}
-          icon={ClipboardList}
-          title="No program yet"
-        />
-      );
     case "coaching-ended":
       return (
-        <EmptyState
-          description={`${her.capitalised} coaching has ended.`}
-          icon={ClipboardList}
-          title="No program"
+        <NoProgramState
+          standing={card.state}
+          gender={card.gender}
+          clientId={clientId}
         />
       );
     case "draft":

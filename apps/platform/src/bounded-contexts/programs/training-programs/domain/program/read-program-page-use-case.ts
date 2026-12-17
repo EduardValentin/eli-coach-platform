@@ -1,5 +1,6 @@
 import type { ClockPort } from "../clock-port";
 import type { CheckInWeekdayPort } from "./check-in-weekday-port";
+import type { ClientCoachingPort } from "./client-coaching-port";
 import type {
   ClientIdentity,
   ClientIdentityPort,
@@ -7,7 +8,12 @@ import type {
 import type { CoachingEndedPort } from "./coaching-ended-port";
 import type { LibraryExercise } from "./library-exercise";
 import type { LibraryExercisesPort } from "./library-exercises-port";
-import type { PublishedPlan, VersionListing } from "./program";
+import {
+  Program,
+  type NoProgramStanding,
+  type PublishedPlan,
+  type VersionListing,
+} from "./program";
 import type { ProgramContent } from "./program-content";
 import type { ProgramStorePort } from "./program-store-port";
 import type { ClientLevel, ProgramLanguage, Weekday } from "./vocabulary";
@@ -15,7 +21,12 @@ import type { ClientLevel, ProgramLanguage, Weekday } from "./vocabulary";
 type ReadProgramPageCommand = { clientId: string; coachAccountId: string };
 
 export type ProgramPageReading =
-  | { status: "unknown-client" | "no-program" }
+  | { status: "unknown-client" }
+  | {
+      status: "no-program";
+      client: ClientIdentity;
+      standing: NoProgramStanding;
+    }
   | {
       status: "draft";
       client: ClientIdentity;
@@ -40,6 +51,7 @@ export type ProgramPageReading =
 type ReadProgramPageUseCaseOptions = {
   clientIdentityPort: ClientIdentityPort;
   coachingEndedPort: CoachingEndedPort;
+  clientCoachingPort: Pick<ClientCoachingPort, "find">;
   programStorePort: Pick<ProgramStorePort, "findByClientId">;
   checkInWeekdayPort: CheckInWeekdayPort;
   libraryExercisesPort: LibraryExercisesPort;
@@ -56,10 +68,8 @@ export class ReadProgramPageUseCase {
     const {
       clientIdentityPort,
       coachingEndedPort,
+      clientCoachingPort,
       programStorePort,
-      checkInWeekdayPort,
-      libraryExercisesPort,
-      clockPort,
     } = this.options;
     const client = await clientIdentityPort.find(clientId);
 
@@ -67,36 +77,70 @@ export class ReadProgramPageUseCase {
       return { status: "unknown-client" };
     }
 
-    const program = await programStorePort.findByClientId(clientId);
-    const reading = program?.publishedReading();
+    const eligibility = Program.eligibilityFor({
+      client,
+      coachingEnded: await coachingEndedPort.hasEnded(clientId),
+      clientCoaching: await clientCoachingPort.find(clientId),
+      program: await programStorePort.findByClientId(clientId),
+    });
 
-    if (program && reading) {
+    if (eligibility.status !== "has-program") {
+      return {
+        status: "no-program",
+        client,
+        standing: Program.noProgramStandingOf(eligibility),
+      };
+    }
+
+    return this.programReading(eligibility.program, {
+      client,
+      coachingEnded: eligibility.coachingEnded,
+      coachAccountId,
+    });
+  }
+
+  private async programReading(
+    program: Program,
+    her: {
+      client: ClientIdentity;
+      coachingEnded: boolean;
+      coachAccountId: string;
+    },
+  ): Promise<ProgramPageReading> {
+    const { checkInWeekdayPort, libraryExercisesPort, clockPort } =
+      this.options;
+    const { client, coachingEnded, coachAccountId } = her;
+    const reading = program.publishedReading();
+
+    if (reading) {
       return {
         status: "published",
         client,
-        coachingEnded: await coachingEndedPort.hasEnded(clientId),
+        coachingEnded,
         plan: reading.plan,
         content: reading.content,
         level: program.level,
         language: program.language,
         libraryExercises: await libraryExercisesPort.listFor(coachAccountId),
-        checkInWeekday: await checkInWeekdayPort.preferredWeekdayOf(clientId),
+        checkInWeekday: await checkInWeekdayPort.preferredWeekdayOf(
+          client.clientId,
+        ),
         now: clockPort.now(),
         versions: program.versionListing(),
         draftVersionNumber: program.draft()?.versionNumber ?? null,
       };
     }
 
-    const draft = program?.draft();
+    const draft = program.draft();
 
     if (!draft) {
-      return { status: "no-program" };
+      throw new Error("A program holds a draft or a published version.");
     }
 
     return {
       status: "draft",
       client,
-      coachingEnded: await coachingEndedPort.hasEnded(clientId),
+      coachingEnded,
       versionNumber: draft.versionNumber,
     };
   }

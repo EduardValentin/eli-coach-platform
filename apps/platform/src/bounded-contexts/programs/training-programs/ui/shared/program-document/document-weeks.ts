@@ -5,7 +5,7 @@ import type {
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import { blockSpan } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/plan-weeks";
 import {
-  weekViewAt,
+  planWeekAt,
   type DayPlan,
   type WeekDay,
   type WeekView,
@@ -23,8 +23,11 @@ export type CardioDay = DatedDay & {
 export type PrintedDay = { week: WeekView; day: SessionDay };
 
 /** The week the version was published in: a document reprinted mid-plan starts there, not at week 1. A version published after the plan's last day answers the plan's week count plus 1, so no block has pages. */
-export function publicationWeek({ calendar, today }: DocumentReading): number {
-  const position = calendar.positionOn(today);
+export function publicationWeek({
+  calendar,
+  publishedOn,
+}: DocumentReading): number {
+  const position = calendar.positionOn(publishedOn);
   if (position.status === "before") return 1;
 
   return position.status === "ended"
@@ -44,7 +47,7 @@ export function weeksOfBlock(
   const first = Math.max(startWeek, from);
 
   return Array.from({ length: Math.max(endWeek - first + 1, 0) }, (_, offset) =>
-    weekViewAt(reading, first + offset),
+    planWeekAt(reading, first + offset),
   );
 }
 

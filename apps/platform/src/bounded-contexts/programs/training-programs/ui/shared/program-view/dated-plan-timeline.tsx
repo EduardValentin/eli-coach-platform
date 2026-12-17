@@ -47,7 +47,10 @@ export type TimelineWeekAction =
       checkInWeekday?: Weekday | null;
     };
 
-type InteractiveWeekAction = Exclude<TimelineWeekAction, { kind: "anchor" }>;
+export type InteractiveWeekAction = Exclude<
+  TimelineWeekAction,
+  { kind: "anchor" }
+>;
 type StaticWeekAction = Extract<TimelineWeekAction, { kind: "anchor" }>;
 
 type DatedBlock = {
@@ -352,13 +355,29 @@ function useWeekPeek(cellOf: (weekOfPlan: number) => HTMLElement | undefined) {
   };
 }
 
-type DatedPlanTimelineProps = {
+type DatedPlan = {
   blocks: readonly DatedBlock[];
   calendar: PlanCalendar;
+};
+
+/** A static timeline has no today: it is the same whenever it is read. */
+type StaticTimelineProps = DatedPlan & {
+  today?: never;
+  shownWeek?: never;
+  weekAction: StaticWeekAction;
+};
+
+type ViewerTimelineProps = DatedPlan & {
   today: CalendarDay;
   shownWeek?: number;
-  weekAction: TimelineWeekAction;
+  weekAction: InteractiveWeekAction;
 };
+
+type DatedPlanTimelineProps = StaticTimelineProps | ViewerTimelineProps;
+
+function isStatic(props: DatedPlanTimelineProps): props is StaticTimelineProps {
+  return props.weekAction.kind === "anchor";
+}
 
 type TimelineShape = {
   byBlock: DatedWeek[][];
@@ -392,13 +411,15 @@ function shapeOf(
   };
 }
 
-/** The plan's weeks on the viewer's calendar; resting on a week, by pointer or focus, peeks it. */
+/** The plan's weeks on its calendar; resting on a week of a timeline with a today, by pointer or focus, peeks it. */
 export function DatedPlanTimeline(props: DatedPlanTimelineProps) {
-  const { blocks, calendar, weekAction } = props;
+  const { blocks, calendar } = props;
   const shape = shapeOf(blocks, calendar);
   const { ref, layout } = useTimelineLayout(calendar.totalWeeks());
 
-  if (weekAction.kind === "anchor") {
+  if (isStatic(props)) {
+    const { weekAction } = props;
+
     return (
       <div className="grid gap-3" ref={ref}>
         <TimelineBlocks
@@ -423,13 +444,11 @@ export function DatedPlanTimeline(props: DatedPlanTimelineProps) {
       shape={shape}
       timelineRef={ref}
       timelineLayout={layout}
-      weekAction={weekAction}
     />
   );
 }
 
-type InteractiveTimelineProps = DatedPlanTimelineProps & {
-  weekAction: InteractiveWeekAction;
+type InteractiveTimelineProps = ViewerTimelineProps & {
   shape: TimelineShape;
   timelineRef: RefObject<HTMLDivElement | null>;
   timelineLayout: TimelineLayout;

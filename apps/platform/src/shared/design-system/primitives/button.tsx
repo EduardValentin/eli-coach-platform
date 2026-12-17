@@ -43,8 +43,8 @@ const buttonClasses = cva(
         pill: "rounded-full",
       },
       size: {
-        xs: "h-(--size-control-xs) px-3 text-sm has-[>svg]:px-2.5",
-        sm: "h-(--size-control-sm) px-4 text-sm has-[>svg]:px-3",
+        xs: "h-(--size-control-xs) px-3 text-md/5 has-[>svg]:px-2.5",
+        sm: "h-(--size-control-sm) px-4 text-md/5 has-[>svg]:px-3",
         md: "h-(--size-control-md) px-6 text-base has-[>svg]:px-5",
         "md-wide": "h-(--size-control-md) px-6 text-base",
         "md-grow":
@@ -53,7 +53,7 @@ const buttonClasses = cva(
         "lg-tight": "h-(--size-control-lg) px-4 text-base",
         xl: "h-(--size-control-xl) px-12 text-lg",
         inline:
-          "h-auto w-fit whitespace-normal px-0 text-left text-sm has-[>svg]:px-0",
+          "h-auto w-fit whitespace-normal px-0 text-left text-md/5 has-[>svg]:px-0",
         "icon-xs": "size-(--size-control-xs) rounded-full",
         "icon-sm": "size-(--size-control-sm) rounded-full",
         "icon-md":
@@ -70,7 +70,7 @@ const buttonClasses = cva(
         semibold: "font-semibold",
       },
       textSize: {
-        sm: "text-sm",
+        sm: "text-md/5",
         base: "text-base",
         lg: "text-lg",
       },
@@ -93,7 +93,7 @@ const buttonClasses = cva(
     },
     compoundVariants: [
       { variant: "disclosure", weight: "medium", class: "font-normal" },
-      { variant: "drop", size: "md", class: "text-sm" },
+      { variant: "drop", size: "md", class: "text-md/5" },
       {
         size: ["xs", "sm", "md", "inline", "icon-xs", "icon-sm"],
         class: "[&_svg:not([class*='size-'])]:size-4",

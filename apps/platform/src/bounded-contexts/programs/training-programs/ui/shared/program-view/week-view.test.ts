@@ -3,12 +3,13 @@ import { describe, expect, it } from "vitest";
 import { RowWeeks } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import { examplePublishedPage } from "~test-support/published-program-page";
 
-import { programReadingOf } from "./program-reading";
+import { planReadingOf, programReadingOf } from "./program-reading";
 import {
   clampedWeekOfPlan,
   currentWeekOfPlan,
   defaultWeekday,
   planOn,
+  planWeekAt,
   weekViewAt,
 } from "./week-view";
 
@@ -97,6 +98,31 @@ describe("the days of a week of the plan", () => {
     // assert
     expect(calibration.calibration).toBe(true);
     expect(next.calibration).toBe(false);
+  });
+});
+
+describe("a week of the plan read without a today", () => {
+  it("is the week a viewer reads, with no day that is or is not today", () => {
+    // arrange
+    const page = examplePublishedPage({ now: "2026-12-21T10:00:00.000Z" });
+    const {
+      plan: { now: _now, ...plan },
+      reading,
+    } = page;
+    const viewed = weekViewAt(programReadingOf(page, TIME_ZONE), 3);
+
+    // act
+    const week = planWeekAt(planReadingOf({ plan, reading }, TIME_ZONE), 3);
+
+    // assert
+    expect(viewed.days.some((day) => day.isToday)).toBe(true);
+    expect(week).toEqual({
+      ...viewed,
+      days: viewed.days.map(({ isToday: _isToday, ...day }) => day),
+    });
+    week.days.forEach((day) => {
+      expect(day).not.toHaveProperty("isToday");
+    });
   });
 });
 

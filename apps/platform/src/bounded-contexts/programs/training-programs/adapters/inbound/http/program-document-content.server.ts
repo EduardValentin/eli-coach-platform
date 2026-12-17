@@ -3,7 +3,7 @@ import type {
   VersionDocument,
 } from "~/bounded-contexts/programs/training-programs/domain/program";
 import type { ProgramDocumentContent } from "~/bounded-contexts/programs/training-programs/public/program-document";
-import { presentProgramPlan } from "~/bounded-contexts/programs/training-programs/public/program-page";
+import { presentPublishedPlan } from "~/bounded-contexts/programs/training-programs/public/program-page";
 
 export function programDocumentContentOf(
   client: ClientIdentity,
@@ -11,7 +11,7 @@ export function programDocumentContentOf(
   appAddress: string,
 ): ProgramDocumentContent {
   return {
-    plan: presentProgramPlan({ ...plan, now: plan.plan.publishedAt }),
+    plan: presentPublishedPlan(plan),
     reading: { content, level, language, libraryExercises },
     clientName: `${client.firstName} ${client.lastName}`.trim(),
     clientFirstName: client.firstName,
