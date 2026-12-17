@@ -16,6 +16,10 @@ import {
   PlatformRig,
 } from "~integration-test-config/platform-rig";
 import {
+  textNodesOf,
+  visibleDocument,
+} from "~integration-test-config/rendered-page";
+import {
   ANA,
   SubscriptionsJourney,
 } from "~integration-test-config/subscriptions-journey";
@@ -295,7 +299,73 @@ describe("a version's guide texts and change note", () => {
       expect(await programs.versionRowsOf(clientId)).toEqual(before);
     },
   );
+
+  describe("the Texts address", () => {
+    it("serves the draft with its texts written in place", async () => {
+      // arrange
+      const clientId = await startedClient();
+
+      // act
+      const response = await programs.openTexts(COACH_SESSION, clientId);
+
+      // assert
+      const page = await visibleDocument(response);
+      expect(response.status).toBe(200);
+      expect(page).toContain(
+        "<title>Texts · Overview · Ana Popescu | Evoa</title>",
+      );
+      expect(textNodesOf(page)).toContain("Nutrition");
+      expect(page).toContain(
+        "e.g. protein at every meal, two litres of water a day",
+      );
+    });
+
+    it.each([
+      ["with no program", "no-program", COACH_SESSION],
+      ["with no draft", "published", COACH_SESSION],
+      ["for a client account", "draft", CLIENT_SESSION],
+      ["signed out", "draft", SIGNED_OUT],
+    ] as const)(
+      "behaves as the builder's address %s",
+      async (_case, state, requester) => {
+        // arrange
+        const clientId = await clientWhoseProgramIs(state);
+        if (requester === CLIENT_SESSION) await rig.provisionClient();
+        const builder = await programs.openBuilder(requester, clientId);
+
+        // act
+        const texts = await programs.openTexts(requester, clientId);
+
+        // assert
+        expect(texts.status).toBe(builder.status);
+        expect(destinationOf(texts)).toBe(destinationOf(builder));
+        if (state === "no-program") {
+          expect(textNodesOf(await visibleDocument(texts))).toContain(
+            "No program yet",
+          );
+        }
+      },
+    );
+  });
 });
+
+/** Where a redirect leads, without the way back it carries. */
+function destinationOf(response: Response): string | null {
+  const location = response.headers.get("location");
+  if (location === null) return null;
+  const url = new URL(location, "http://localhost");
+
+  return url.origin + url.pathname;
+}
+
+async function clientWhoseProgramIs(
+  state: "no-program" | "published" | "draft",
+): Promise<string> {
+  if (state === "published") return publishedOnFriday();
+  if (state === "draft") return startedClient();
+
+  return programs.approvedClient(ANA_CLIENT);
+}
 
 async function startedClient(): Promise<string> {
   const clientId = await programs.approvedClient(ANA_CLIENT);

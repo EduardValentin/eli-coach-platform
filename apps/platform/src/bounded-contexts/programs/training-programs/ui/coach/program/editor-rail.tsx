@@ -1,8 +1,15 @@
 import { cn, EYEBROW_CLASS } from "~/shared/design-system/lib";
 import { Button } from "~/shared/design-system/primitives";
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "~/shared/design-system/tabs";
 import { cva } from "class-variance-authority";
 import { AlertCircle, GanttChart, Plus } from "lucide-react";
-import { useId, type ReactNode } from "react";
+import { useId, type KeyboardEvent, type ReactNode } from "react";
+import { Link, useLocation } from "react-router";
 
 import {
   BLOCK_TYPE_LABELS,
@@ -21,12 +28,24 @@ import {
   landingWeekOf,
   startsText,
 } from "./block-parts";
-import { isSameSection, OVERVIEW, type EditorSection } from "./editor-section";
+import { modeLocation, type EditorMode } from "./editor-mode";
+import {
+  isSameSection,
+  OVERVIEW,
+  sectionHash,
+  type EditorSection,
+} from "./editor-section";
 import { blockIdOf } from "./place-refusals";
 import { PlanStrip } from "./plan-timeline";
 import type { PlanStandings } from "./plan-standings";
 
+export type EditorRailView =
+  | { mode: "structure" }
+  | { mode: "texts"; toWrite: (section: EditorSection) => number };
+
 type EditorRailProps = {
+  clientId: string;
+  view: EditorRailView;
   blocks: readonly Block[];
   standings?: PlanStandings;
   selected: EditorSection;
@@ -35,6 +54,13 @@ type EditorRailProps = {
 };
 
 type Detail = { text: string; tone: "muted" | "warning" | "default" };
+
+const MODES: readonly EditorMode[] = ["structure", "texts"];
+
+const MODE_LABELS: Record<EditorMode, string> = {
+  structure: "Structure",
+  texts: "Texts",
+};
 
 const railEntryVariants = cva(
   "w-full rounded-card border text-left text-sm transition-colors",
@@ -110,6 +136,30 @@ function detailsOf(
     : dates;
 }
 
+function textsDetail(toWrite: number): Detail {
+  return toWrite === 0
+    ? { text: "All texts ready", tone: "muted" }
+    : { text: `${toWrite} to write`, tone: "warning" };
+}
+
+function textsDetailsOf(
+  blocks: readonly Block[],
+  index: number,
+  {
+    standings,
+    toWrite,
+  }: {
+    standings: PlanStandings | undefined;
+    toWrite: (section: EditorSection) => number;
+  },
+): Detail[] {
+  if (standings?.places[index].standing.status === "ended") {
+    return standingDetails(blocks, index, standings);
+  }
+
+  return [textsDetail(toWrite({ kind: "block", blockId: blocks[index].id }))];
+}
+
 function blocksWithProblems(
   blocks: readonly Block[],
   standings: PlanStandings | undefined,
@@ -170,8 +220,8 @@ function RailGroup({
 
 type BlockEntryProps = {
   blocks: readonly Block[];
-  standings: PlanStandings | undefined;
   index: number;
+  details: readonly Detail[];
   problem: boolean;
   current: boolean;
   onClick: () => void;
@@ -179,8 +229,8 @@ type BlockEntryProps = {
 
 function BlockEntry({
   blocks,
-  standings,
   index,
+  details,
   problem,
   current,
   onClick,
@@ -208,7 +258,7 @@ function BlockEntry({
           {BLOCK_TYPE_LABELS[block.type]}
           {problem && <ProblemMark />}
         </span>
-        {detailsOf(blocks, index, standings).map((detail) => (
+        {details.map((detail) => (
           <DetailLine detail={detail} key={detail.text} />
         ))}
       </button>
@@ -216,7 +266,39 @@ function BlockEntry({
   );
 }
 
+/** Space follows a link as Enter does, since a tab is pressed with either. */
+function followOnSpace(event: KeyboardEvent<HTMLAnchorElement>) {
+  if (event.key !== " ") return;
+  event.preventDefault();
+  event.currentTarget.click();
+}
+
+function ModeSwitch({
+  clientId,
+  selected,
+}: Pick<EditorRailProps, "clientId" | "selected">) {
+  const { search } = useLocation();
+  const hash = sectionHash(selected);
+
+  return (
+    <TabsList aria-label="Editing mode" className="w-full">
+      {MODES.map((mode) => (
+        <TabsTrigger asChild key={mode} value={mode}>
+          <Link
+            onKeyDown={followOnSpace}
+            to={modeLocation(mode, { clientId, search, hash })}
+          >
+            {MODE_LABELS[mode]}
+          </Link>
+        </TabsTrigger>
+      ))}
+    </TabsList>
+  );
+}
+
 export function EditorRail({
+  clientId,
+  view,
   blocks,
   standings,
   selected,
@@ -224,60 +306,80 @@ export function EditorRail({
   onAddBlock,
 }: EditorRailProps) {
   const overviewCurrent = isSameSection(OVERVIEW, selected);
-  const flagged = blocksWithProblems(blocks, standings);
+  const structure = view.mode === "structure";
+  const flagged = structure
+    ? blocksWithProblems(blocks, standings)
+    : new Set<string>();
+  const detailsAt = (index: number) =>
+    view.mode === "structure"
+      ? detailsOf(blocks, index, standings)
+      : textsDetailsOf(blocks, index, { standings, toWrite: view.toWrite });
 
   return (
-    <div className="grid content-start gap-6 p-3">
-      <nav aria-label="Program sections" className="grid content-start gap-6">
-        <button
-          aria-current={overviewCurrent ? "true" : undefined}
-          className={cn(
-            railEntryVariants({ state: overviewCurrent ? "current" : "idle" }),
-            "grid gap-2.5 p-3",
-          )}
-          onClick={() => onSelect(OVERVIEW)}
-          type="button"
-        >
-          <span
-            className={cn("flex items-center gap-2 text-text-primary", {
-              "font-semibold": overviewCurrent,
-              "font-medium": !overviewCurrent,
-            })}
+    <Tabs className="gap-6 p-3" value={view.mode} variant="segmented">
+      <ModeSwitch clientId={clientId} selected={selected} />
+      <TabsContent value={view.mode}>
+        <nav aria-label="Program sections" className="grid content-start gap-6">
+          <button
+            aria-current={overviewCurrent ? "true" : undefined}
+            className={cn(
+              railEntryVariants({
+                state: overviewCurrent ? "current" : "idle",
+              }),
+              "grid gap-2.5 p-3",
+            )}
+            onClick={() => onSelect(OVERVIEW)}
+            type="button"
           >
-            <GanttChart aria-hidden="true" size={18} />
-            Overview
-          </span>
-          <PlanStrip blocks={blocks} standings={standings} />
-        </button>
-        <RailGroup title="Blocks">
-          {blocks.map((block, index) => {
-            const section: EditorSection = { kind: "block", blockId: block.id };
-
-            return (
-              <BlockEntry
-                blocks={blocks}
-                current={isSameSection(section, selected)}
-                index={index}
-                key={block.id}
-                onClick={() => onSelect(section)}
-                problem={flagged.has(block.id)}
-                standings={standings}
-              />
-            );
-          })}
-          <li>
-            <Button
-              className="w-full justify-start has-[>svg]:px-4"
-              onClick={onAddBlock}
-              size="sm"
-              variant="ghost"
+            <span
+              className={cn("flex items-center gap-2 text-text-primary", {
+                "font-semibold": overviewCurrent,
+                "font-medium": !overviewCurrent,
+              })}
             >
-              <Plus aria-hidden="true" size={16} />
-              Add block
-            </Button>
-          </li>
-        </RailGroup>
-      </nav>
-    </div>
+              <GanttChart aria-hidden="true" size={18} />
+              Overview
+            </span>
+            <PlanStrip blocks={blocks} standings={standings} />
+            {view.mode === "texts" && (
+              <DetailLine detail={textsDetail(view.toWrite(OVERVIEW))} />
+            )}
+          </button>
+          <RailGroup title="Blocks">
+            {blocks.map((block, index) => {
+              const section: EditorSection = {
+                kind: "block",
+                blockId: block.id,
+              };
+
+              return (
+                <BlockEntry
+                  blocks={blocks}
+                  current={isSameSection(section, selected)}
+                  details={detailsAt(index)}
+                  index={index}
+                  key={block.id}
+                  onClick={() => onSelect(section)}
+                  problem={flagged.has(block.id)}
+                />
+              );
+            })}
+            {structure && (
+              <li>
+                <Button
+                  className="w-full justify-start has-[>svg]:px-4"
+                  onClick={onAddBlock}
+                  size="sm"
+                  variant="ghost"
+                >
+                  <Plus aria-hidden="true" size={16} />
+                  Add block
+                </Button>
+              </li>
+            )}
+          </RailGroup>
+        </nav>
+      </TabsContent>
+    </Tabs>
   );
 }

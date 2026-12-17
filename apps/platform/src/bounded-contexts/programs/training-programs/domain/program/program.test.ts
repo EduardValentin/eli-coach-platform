@@ -8,13 +8,19 @@ import {
   snapshotOf,
 } from "~test-support/version-documents";
 
+import { BlockFilling } from "./block-filling";
 import { CalendarDay } from "./calendar-day";
 import type {
   ClientCoaching,
   ClientCoachingFacts,
 } from "./client-coaching-port";
 import type { ClientIdentity } from "./client-identity-port";
-import { Program, type ProgramSnapshot, type PublishDay } from "./program";
+import {
+  planPublishedAt,
+  Program,
+  type ProgramSnapshot,
+  type PublishDay,
+} from "./program";
 import type {
   Block,
   ExerciseRow,
@@ -850,6 +856,62 @@ describe("Program publishedPlan", () => {
 
     // assert
     expect(plan).toBeNull();
+  });
+});
+
+describe("planPublishedAt", () => {
+  it("dates a version without day 1 from the instant it is read at", () => {
+    // arrange
+    const content = suggestedContent();
+
+    // act
+    const plan = planPublishedAt(
+      { versionNumber: 1, content, dayOne: null },
+      LATER,
+    );
+
+    // assert
+    expect(plan.versionNumber).toBe(1);
+    expect(plan.publishedAt).toEqual(LATER);
+    expect(plan.dayOne).toEqual(LATER);
+  });
+
+  it("keeps the program's day 1", () => {
+    // arrange
+    const content = suggestedContent();
+
+    // act
+    const plan = planPublishedAt(
+      { versionNumber: 2, content, dayOne: NOW },
+      LATER,
+    );
+
+    // assert
+    expect(plan.dayOne).toEqual(NOW);
+    expect(plan.publishedAt).toEqual(LATER);
+  });
+
+  it("reads each block of the plan with its id, type, weeks and whether it is written and filled", () => {
+    // arrange
+    const content = suggestedContent();
+
+    // act
+    const plan = planPublishedAt(
+      { versionNumber: 1, content, dayOne: null },
+      LATER,
+    );
+
+    // assert
+    expect(plan.blocks).toEqual(
+      content.plan.blocks.map((block) => ({
+        id: block.id,
+        type: block.type,
+        weeks: block.weeks,
+        written: BlockFilling.isWritten(block),
+        filled: BlockFilling.isFilled(block),
+      })),
+    );
+    expect(plan.blocks.length).toBeGreaterThan(0);
   });
 });
 

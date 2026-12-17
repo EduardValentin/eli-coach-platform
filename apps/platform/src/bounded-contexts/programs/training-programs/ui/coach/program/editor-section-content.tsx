@@ -1,14 +1,21 @@
+import { buttonVariants } from "~/shared/design-system/primitives";
+import { ArrowRight } from "lucide-react";
+import { Link, useLocation } from "react-router";
+
 import type {
   LibraryPicks,
   LibraryTarget,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
 import { BlockWorkspace } from "./block-workspace";
+import { modeLocation } from "./editor-mode";
+import { OVERVIEW, sectionHash } from "./editor-section";
 import { EndedBlock } from "./ended-block";
 import { PlanOverview } from "./plan-overview";
 import { ProgramSettings, PublishedProgramSettings } from "./program-settings";
 import { hasEnded } from "./plan-standings";
-import { type BuilderState } from "./use-builder-state";
+import { TextsWorkspace } from "./texts-workspace";
+import { type BuilderState, type DraftView } from "./use-builder-state";
 
 export type SessionOpening = {
   openSessionId: string | undefined;
@@ -19,12 +26,52 @@ export type SessionOpening = {
 
 type EditorSectionContentProps = {
   builder: BuilderState;
+  view: DraftView;
   libraryPicks: LibraryPicks;
   sessionOpening: SessionOpening;
   onAddBlock: () => void;
 };
 
-export function EditorSectionContent({
+function ContinueToTexts({ clientId }: { clientId: string }) {
+  const { search } = useLocation();
+
+  return (
+    <div className="flex justify-end">
+      <Link
+        className={buttonVariants({ size: "sm", variant: "outline" })}
+        to={modeLocation("texts", {
+          clientId,
+          search,
+          hash: sectionHash(OVERVIEW),
+        })}
+      >
+        Continue to texts
+        <ArrowRight aria-hidden="true" size={16} />
+      </Link>
+    </div>
+  );
+}
+
+export function EditorSectionContent(props: EditorSectionContentProps) {
+  const { builder, view } = props;
+  const { selected } = builder;
+
+  if (builder.mode === "texts") {
+    return <TextsWorkspace builder={builder} view={view} />;
+  }
+  if (selected.kind === "plan") return <StructureSection {...props} />;
+  const isLastBlock =
+    builder.draft.content.plan.blocks.at(-1)?.id === selected.blockId;
+
+  return (
+    <div className="grid gap-6">
+      <StructureSection {...props} />
+      {isLastBlock && <ContinueToTexts clientId={view.client.clientId} />}
+    </div>
+  );
+}
+
+function StructureSection({
   builder,
   libraryPicks,
   sessionOpening,

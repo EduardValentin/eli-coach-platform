@@ -722,6 +722,11 @@ export class TrainingProgramsJourney {
     return this.send(requester, programBuilderPage(clientId));
   }
 
+  /** The builder's Texts tab, at its own address. */
+  openTexts(requester: Requester, clientId: string): Promise<Response> {
+    return this.send(requester, `${programBuilderPage(clientId)}/texts`);
+  }
+
   openClientPage(requester: Requester, clientId: string): Promise<Response> {
     return this.send(requester, coachClientPage(clientId));
   }

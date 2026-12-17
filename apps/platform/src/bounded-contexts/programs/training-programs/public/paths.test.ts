@@ -13,6 +13,7 @@ import {
   PROGRAM_PAGE_ROUTE_SEGMENT,
   PROGRAM_SETUP_ROUTE_SEGMENT,
   programBuilderPath,
+  programTextsPath,
   programDraftDiscardPath,
   programDraftSavePath,
   programDocumentPath,
@@ -47,6 +48,18 @@ describe("training program paths", () => {
 
     // assert
     expect(link).toBe(`/coach/clients/${CLIENT_ID}/program/draft`);
+    expect(match?.params.clientId).toBe(CLIENT_ID);
+  });
+
+  it("links the coach to the texts of a client's draft, on the builder's route", () => {
+    // arrange
+    const link = programTextsPath(CLIENT_ID);
+
+    // act
+    const match = matchPath(`/coach/${PROGRAM_BUILDER_ROUTE_SEGMENT}`, link);
+
+    // assert
+    expect(link).toBe(`/coach/clients/${CLIENT_ID}/program/draft/texts`);
     expect(match?.params.clientId).toBe(CLIENT_ID);
   });
 

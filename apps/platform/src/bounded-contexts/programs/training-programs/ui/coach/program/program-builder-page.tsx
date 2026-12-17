@@ -3,11 +3,13 @@ import {
   type ClientLoaderFunctionArgs,
   type LoaderFunctionArgs,
   type MetaFunction,
+  type ShouldRevalidateFunctionArgs,
 } from "react-router";
 
 import { COACH_PROGRAM_ROUTE_HANDLE } from "~/bounded-contexts/programs/training-programs/public/paths";
 import { trainingProgramsContext } from "~/bounded-contexts/programs/training-programs/adapters/inbound/http/context.server";
 
+import { modeOfPath } from "./editor-mode";
 import { draftSaveLanded } from "./program-draft-save-requests";
 import {
   builderPlaceTitle,
@@ -30,6 +32,23 @@ export async function clientLoader({
   return serverLoader<typeof loader>();
 }
 
+// Moving between Structure and Texts keeps the builder and its unsaved draft.
+export function shouldRevalidate({
+  currentUrl,
+  nextUrl,
+  currentParams,
+  nextParams,
+  formMethod,
+  defaultShouldRevalidate,
+}: ShouldRevalidateFunctionArgs) {
+  const switchesMode =
+    formMethod === undefined &&
+    currentParams.clientId === nextParams.clientId &&
+    modeOfPath(currentUrl.pathname) !== modeOfPath(nextUrl.pathname);
+
+  return switchesMode ? false : defaultShouldRevalidate;
+}
+
 export const handle = COACH_PROGRAM_ROUTE_HANDLE;
 
 export const meta: MetaFunction<typeof loader> = ({ loaderData, location }) => [
@@ -38,6 +57,7 @@ export const meta: MetaFunction<typeof loader> = ({ loaderData, location }) => [
       ? builderDocumentTitle(
           builderPlaceTitle(loaderData, location.hash),
           loaderData.client,
+          modeOfPath(location.pathname),
         )
       : "Program | Evoa",
   },

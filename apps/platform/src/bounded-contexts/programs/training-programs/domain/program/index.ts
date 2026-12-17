@@ -86,7 +86,12 @@ export {
   type PublishedSpan,
 } from "./plan-under-way";
 export { PlanSequence, type SequenceProblem } from "./plan-sequence";
-export { Program, type PublishedPlan, type VersionListing } from "./program";
+export {
+  planPublishedAt,
+  Program,
+  type PublishedPlan,
+  type VersionListing,
+} from "./program";
 export {
   ProgramProgression,
   type ProgressionContext,
@@ -161,6 +166,8 @@ export {
   programWideTexts,
   textKindOf,
   textOf,
+  textsToWrite,
+  withText,
   type GuideTexts,
   type ProgramTexts,
   type ProgramTextTarget,

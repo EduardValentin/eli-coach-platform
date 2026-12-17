@@ -1,4 +1,4 @@
-import { ChevronDown, Lock, RotateCcw, Trash2 } from "lucide-react";
+import { ChevronDown, RotateCcw, Trash2 } from "lucide-react";
 import {
   useCallback,
   useEffect,
@@ -25,7 +25,6 @@ import {
   BLOCK_TYPE_LABELS,
   BlockLoss,
   type Block,
-  type BlockStanding,
   type ClientLevel,
   type LibraryExercise,
   type ProgramLanguage,
@@ -38,7 +37,6 @@ import {
   blockProgress,
   BlockTypeSelect,
   ENDED_BLOCK_REASON,
-  endedReason,
   hasStarted,
   landingText,
   landingWeekOf,
@@ -50,6 +48,7 @@ import {
 } from "./block-parts";
 import { BlockSettings, PlainBlockSettings } from "./block-settings";
 import { blockEditing } from "./builder-editing";
+import { EndedReasonStrip } from "./ended-reason-strip";
 import {
   removeBlockRequest,
   useDestructiveConfirm,
@@ -296,28 +295,6 @@ function BlockTitleBar({
         </p>
       )}
     </div>
-  );
-}
-
-type Ended = Extract<BlockStanding, { status: "ended" }>;
-
-function EndedReasonStrip({
-  id,
-  firstName,
-  standing,
-}: {
-  id: string;
-  firstName: string;
-  standing: Ended;
-}) {
-  return (
-    <p
-      className="flex items-start gap-2 border-b border-border-subtle bg-surface-quiet px-4 py-2.5 text-sm text-text-secondary"
-      id={id}
-    >
-      <Lock aria-hidden="true" className="mt-0.5 shrink-0" size={16} />
-      {endedReason(firstName, standing)}
-    </p>
   );
 }
 

@@ -105,6 +105,29 @@ export type PublishedPlan = {
   }[];
 };
 
+/** A version's plan as if it were published at `at`: a program without day 1 starts on that day. */
+export function planPublishedAt(
+  version: {
+    versionNumber: number;
+    content: ProgramContent;
+    dayOne: Date | null;
+  },
+  at: Date,
+): PublishedPlan {
+  return {
+    versionNumber: version.versionNumber,
+    publishedAt: at,
+    dayOne: version.dayOne ?? at,
+    blocks: version.content.plan.blocks.map((block) => ({
+      id: block.id,
+      type: block.type,
+      weeks: block.weeks,
+      written: BlockFilling.isWritten(block),
+      filled: BlockFilling.isFilled(block),
+    })),
+  };
+}
+
 export type VersionListing = {
   number: number;
   status: VersionStatus;
@@ -278,18 +301,10 @@ export class Program {
     }
 
     return {
-      plan: {
-        versionNumber: snapshot.number,
-        publishedAt: snapshot.publishedAt,
-        dayOne,
-        blocks: snapshot.content.plan.blocks.map((block) => ({
-          id: block.id,
-          type: block.type,
-          weeks: block.weeks,
-          written: BlockFilling.isWritten(block),
-          filled: BlockFilling.isFilled(block),
-        })),
-      },
+      plan: planPublishedAt(
+        { versionNumber: snapshot.number, content: snapshot.content, dayOne },
+        snapshot.publishedAt,
+      ),
       content: snapshot.content,
       guideTexts: snapshot.guideTexts,
       changeNote: snapshot.changeNote,

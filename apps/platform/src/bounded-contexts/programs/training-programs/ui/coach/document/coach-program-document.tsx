@@ -2,17 +2,16 @@ import { FilePen, FileX } from "lucide-react";
 
 import { useCalendarDayTimeZone } from "~/shared/design-system/lib";
 
-import { exerciseEditorPath } from "~/bounded-contexts/programs/exercise-library/public/paths";
 import { programPagePath } from "~/bounded-contexts/programs/training-programs/public/paths";
 import type { CoachProgramDocumentView } from "~/bounded-contexts/programs/training-programs/public/program-document";
 
 import { documentReadingOf } from "~/bounded-contexts/programs/training-programs/ui/shared/program-document/document-reading";
-import type { ExerciseHrefOf } from "~/bounded-contexts/programs/training-programs/ui/shared/program-document/exercise-links";
 import {
   ProgramDocumentPage,
   ProgramDocumentUnavailable,
   type BackTo,
 } from "~/bounded-contexts/programs/training-programs/ui/shared/program-document/program-document-page";
+import { libraryHrefOf } from "~/bounded-contexts/programs/training-programs/ui/coach/program/exercise-library-link";
 
 type DraftDocument = Extract<CoachProgramDocumentView, { state: "draft" }>;
 
@@ -25,11 +24,6 @@ function draftDescription({
   return coachingEnded
     ? draft
     : `${draft} Publish it and its document is ready to print.`;
-}
-
-function libraryHrefOf(appAddress: string): ExerciseHrefOf {
-  return (exercise) =>
-    exercise.archived ? null : appAddress + exerciseEditorPath(exercise.id);
 }
 
 export function CoachProgramDocument({
@@ -50,7 +44,9 @@ export function CoachProgramDocument({
       return (
         <ProgramDocumentPage
           {...back}
-          exerciseHrefOf={libraryHrefOf(view.document.appAddress)}
+          exerciseHrefOf={libraryHrefOf(
+            (path) => view.document.appAddress + path,
+          )}
           reading={documentReadingOf(view.document, timeZone)}
         />
       );

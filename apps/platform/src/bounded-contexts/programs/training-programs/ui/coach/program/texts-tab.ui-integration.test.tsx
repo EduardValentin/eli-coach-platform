@@ -1,0 +1,1216 @@
+// @vitest-environment jsdom
+
+import "@testing-library/jest-dom/vitest";
+
+import {
+  act,
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { http, HttpResponse } from "msw";
+import { setupServer } from "msw/node";
+import {
+  createMemoryRouter,
+  RouterProvider,
+  type ClientLoaderFunctionArgs,
+  type LoaderFunctionArgs,
+} from "react-router";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
+
+import { clientAction as publishProgram } from "~/bounded-contexts/programs/training-programs/adapters/inbound/http/coach/program-publication";
+import {
+  PROGRAM_BUILDER_ROUTE_SEGMENT,
+  programBuilderPath,
+  programDraftSavePath,
+  programPagePath,
+  programPublicationPath,
+  programTextsPath,
+  TRAINING_PROGRAMS_API_PATHS,
+} from "~/bounded-contexts/programs/training-programs/public/paths";
+import type { ProgramDraftView } from "~/bounded-contexts/programs/training-programs/public/program-draft";
+import {
+  ProgramSuggestions,
+  type Block,
+  type BlockSetup,
+  type ExerciseRow,
+  type LibraryExercise,
+  type ProgramContent,
+} from "~/bounded-contexts/programs/training-programs/public/program-editing";
+import { frameworkModeAction } from "~/composition-root/test-support/framework-mode-action";
+import { Toaster } from "~/shared/design-system/toast";
+import { viewerIsIn } from "~test-support/program-reader";
+
+import ProgramBuilderRoute, {
+  clientLoader as openBuilder,
+  shouldRevalidate,
+} from "./program-builder-page";
+
+type DraftView = Extract<ProgramDraftView, { state: "draft" }>;
+type User = ReturnType<typeof userEvent.setup>;
+
+const CLIENT_ID = "c1";
+const SAVE_DELAY_MS = 800;
+const TIME_ZONE = "Europe/Bucharest";
+const OPENED_AT = "2026-12-16T12:00:00.000Z";
+const FIRST_SAVE_AT = "2026-12-16T12:01:00.000Z";
+const SAVED_ELSEWHERE_AT = "2026-12-16T12:05:00.000Z";
+const PUBLISHED_AT = "2026-12-04T12:00:00.000Z";
+const SIXTEENTH_DECEMBER = "2026-12-16T12:00:00.000Z";
+const FOURTH_JANUARY = "2027-01-04T12:00:00.000Z";
+const TENTH_MARCH = "2027-03-10T12:00:00.000Z";
+const FOCUS = "Focus until the next check-in";
+const FULL_BODY_B_SUPERSET =
+  "Full Body B supersets two exercises on the same muscle";
+
+const CLIENT = {
+  clientId: CLIENT_ID,
+  firstName: "Ana",
+  lastName: "Popescu",
+  gender: "female",
+} as const;
+
+const BLOCK_SETUP: BlockSetup = {
+  splitShape: "full-body",
+  trainingDays: 3,
+  sessionMinutes: 60,
+  dailySteps: 6000,
+  language: "en",
+};
+
+const BARBELL_SQUAT: LibraryExercise = {
+  id: "barbell-squat",
+  name: "Barbell Back Squat",
+  type: "resistance",
+  unit: "reps",
+  perSide: false,
+  pattern: "squat",
+  role: "main-compound",
+  primaryMuscles: ["Quadriceps"],
+  secondaryMuscles: ["Glutes"],
+  equipment: ["Barbell"],
+  tags: [],
+  cues: "",
+  videoPath: null,
+  archived: false,
+};
+
+function beginnerPlan(): ProgramContent {
+  let next = 0;
+
+  return new ProgramSuggestions({
+    libraryExercises: [],
+    newId: () => `id-${(next += 1)}`,
+  }).initialContent({ ...BLOCK_SETUP, level: "beginner" });
+}
+
+const [FOUNDATION_ID, HYPERTROPHY_ID] = beginnerPlan().plan.blocks.map(
+  (block) => block.id,
+);
+
+function squatRow(id: string, supersetGroup?: string): ExerciseRow {
+  return {
+    id,
+    exerciseId: BARBELL_SQUAT.id,
+    slot: "A",
+    startSets: [
+      {
+        id: `${id}-set`,
+        kind: "working",
+        start: { reps: { min: 8, max: 10 }, rir: 2 },
+      },
+    ],
+    restSeconds: 90,
+    lastSetTechnique: "none",
+    substitutions: [],
+    progression: { kind: "double" },
+    cues: "",
+    touched: [],
+    supersetGroup,
+  };
+}
+
+function filledBlock(block: Block): Block {
+  return {
+    ...block,
+    sessions: block.sessions.map((session) => ({
+      ...session,
+      rows: [squatRow(`${session.id}-row`)],
+    })),
+    cardioSessions: block.cardioSessions.map((cardio) => ({
+      ...cardio,
+      segments: cardio.segments.map((segment) => ({
+        ...segment,
+        exerciseId: "treadmill",
+      })),
+    })),
+  };
+}
+
+function filledPlan(): ProgramContent {
+  const plan = beginnerPlan();
+
+  return { ...plan, plan: { blocks: plan.plan.blocks.map(filledBlock) } };
+}
+
+function supersetInFullBodyB(content: ProgramContent): ProgramContent {
+  const blocks = content.plan.blocks.map((block, index) => {
+    if (index !== 1) return block;
+    const [a, b, ...rest] = block.sessions;
+
+    return {
+      ...block,
+      sessions: [
+        a,
+        {
+          ...b,
+          rows: [
+            squatRow(`${b.id}-first`, "s1"),
+            squatRow(`${b.id}-second`, "s1"),
+          ],
+        },
+        ...rest,
+      ],
+    };
+  });
+
+  return { ...content, plan: { blocks } };
+}
+
+function draftView(overrides: Partial<DraftView> = {}): DraftView {
+  return {
+    state: "draft",
+    client: CLIENT,
+    coachingEnded: false,
+    level: "beginner",
+    language: "en",
+    versionNumber: 1,
+    content: beginnerPlan(),
+    guideTexts: {},
+    changeNote: "",
+    updatedAt: OPENED_AT,
+    startingBlockSetup: BLOCK_SETUP,
+    libraryExercises: [],
+    clientProfile: null,
+    libraryEquipment: [],
+    now: OPENED_AT,
+    publishOpensAt: null,
+    dayOne: null,
+    checkInWeekday: null,
+    publishedPlan: null,
+    ...overrides,
+  };
+}
+
+// Version 2 started from the beginner plan published on 4 December 2026.
+function laterDraft(now: string, overrides: Partial<DraftView> = {}) {
+  return draftView({
+    versionNumber: 2,
+    now,
+    dayOne: PUBLISHED_AT,
+    checkInWeekday: "mon",
+    publishedPlan: {
+      versionNumber: 1,
+      publishedAt: PUBLISHED_AT,
+      dayOne: PUBLISHED_AT,
+      checkInWeekday: "mon",
+      blocks: beginnerPlan().plan.blocks,
+    },
+    ...overrides,
+  });
+}
+
+type SaveRequestBody = {
+  content: ProgramContent;
+  guideTexts: Record<string, string>;
+  changeNote: string;
+};
+
+const server = setupServer();
+let router: ReturnType<typeof createMemoryRouter>;
+const saveRequests: SaveRequestBody[] = [];
+const requestLog: string[] = [];
+let storedView: ProgramDraftView = draftView();
+let draftReads = 0;
+
+function answerSaves(answer: () => Response | Promise<Response>) {
+  server.use(
+    http.put(`*${programDraftSavePath(CLIENT_ID)}`, async ({ request }) => {
+      saveRequests.push((await request.json()) as SaveRequestBody);
+      requestLog.push("save");
+
+      return answer();
+    }),
+  );
+}
+
+function answerPublish(answer: () => Response) {
+  server.use(
+    http.post(`*${programPublicationPath(CLIENT_ID)}`, () => {
+      requestLog.push("publish");
+
+      return answer();
+    }),
+  );
+}
+
+function savedAt(updatedAt: string) {
+  return () => HttpResponse.json({ status: "saved", updatedAt });
+}
+
+function changedElsewhere() {
+  return HttpResponse.json({ error: "changed-elsewhere" }, { status: 409 });
+}
+
+function failing() {
+  return new HttpResponse(null, { status: 500 });
+}
+
+function stubScreen(shown: "desktop" | "phone") {
+  vi.stubGlobal("matchMedia", (media: string) => ({
+    matches: shown === "desktop" && media.includes("min-width"),
+    media,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
+}
+
+beforeAll(() => {
+  server.listen({ onUnhandledRequest: "error" });
+  Element.prototype.scrollIntoView = () => {};
+  Element.prototype.hasPointerCapture = () => false;
+  Element.prototype.releasePointerCapture = () => {};
+});
+
+beforeEach(() => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  viewerIsIn(TIME_ZONE);
+  stubScreen("desktop");
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      disconnect() {}
+      observe() {}
+      unobserve() {}
+    },
+  );
+  vi.stubGlobal("ClipboardEvent", class ClipboardEvent extends Event {});
+  vi.stubGlobal("DragEvent", class DragEvent extends Event {});
+  Range.prototype.getBoundingClientRect = () => new DOMRect();
+  Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
+  saveRequests.length = 0;
+  requestLog.length = 0;
+  storedView = draftView();
+  draftReads = 0;
+});
+
+afterEach(() => {
+  cleanup();
+  server.resetHandlers();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+afterAll(() => {
+  server.close();
+});
+
+async function renderBuilder(at = programTextsPath(CLIENT_ID)) {
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+  router = createMemoryRouter(
+    [
+      {
+        Component: ProgramBuilderRoute,
+        loader: (args: LoaderFunctionArgs) => {
+          draftReads += 1;
+
+          return openBuilder({
+            ...args,
+            serverLoader: (async () =>
+              storedView) as ClientLoaderFunctionArgs["serverLoader"],
+          });
+        },
+        shouldRevalidate,
+        path: `/coach/${PROGRAM_BUILDER_ROUTE_SEGMENT}`,
+      },
+      {
+        Component: () => <h1>Client page</h1>,
+        path: "/coach/clients/:clientId",
+      },
+      {
+        Component: () => <h1>Program page</h1>,
+        path: "/coach/clients/:clientId/program",
+      },
+      {
+        action: frameworkModeAction(publishProgram),
+        path: TRAINING_PROGRAMS_API_PATHS.programPublication,
+      },
+    ],
+    { initialEntries: [at] },
+  );
+  render(
+    <>
+      <RouterProvider router={router} />
+      <Toaster />
+    </>,
+  );
+  await screen.findAllByRole("heading", { level: 1 });
+
+  return user;
+}
+
+function textsAt(section: string): string {
+  return `${programTextsPath(CLIENT_ID)}#${section}`;
+}
+
+function structureAt(section: string): string {
+  return `${programBuilderPath(CLIENT_ID)}#${section}`;
+}
+
+async function advance(milliseconds: number) {
+  await act(() => vi.advanceTimersByTimeAsync(milliseconds));
+}
+
+function rail(): HTMLElement {
+  return screen.getByRole("complementary", { name: "Program outline" });
+}
+
+function railEntry(name: RegExp): HTMLElement {
+  return within(rail()).getByRole("button", { name });
+}
+
+function modeTab(name: "Structure" | "Texts", scope = rail()): HTMLElement {
+  return within(scope).getByRole("tab", { name });
+}
+
+function topBar(): HTMLElement {
+  const [banner] = screen.getAllByRole("banner", { hidden: true });
+
+  return banner;
+}
+
+function sheet(): HTMLElement {
+  return screen.getByRole("article", { name: "Ana Popescu program" });
+}
+
+function placeTitle(): HTMLElement {
+  return screen.getByRole("heading", { level: 1 });
+}
+
+function draftLine(): HTMLElement {
+  return screen.getByText(/^Ana Popescu · v\d draft/);
+}
+
+function headingLevels(): number[] {
+  return screen
+    .getAllByRole("heading")
+    .map((heading) => Number(heading.tagName.slice(1)));
+}
+
+function unloadIsHeld(): boolean {
+  const event = new Event("beforeunload", { cancelable: true });
+  window.dispatchEvent(event);
+
+  return event.defaultPrevented;
+}
+
+async function openSection(user: User, entry: RegExp, title: string) {
+  await user.click(railEntry(entry));
+  await screen.findByRole("heading", { level: 1, name: title });
+}
+
+async function switchTo(user: User, mode: "Structure" | "Texts") {
+  await user.click(modeTab(mode));
+  await waitFor(() =>
+    expect(modeTab(mode)).toHaveAttribute("aria-selected", "true"),
+  );
+}
+
+/** jsdom has no native text insertion into an empty line, so the editor takes the typed words from the input event. */
+async function typeOnEmptyLine(textbox: HTMLElement, text: string) {
+  await act(async () => {
+    textbox.dispatchEvent(
+      new InputEvent("input", {
+        data: text,
+        inputType: "insertText",
+        bubbles: true,
+      }),
+    );
+  });
+}
+
+async function selectAllIn(textbox: HTMLElement) {
+  await act(async () => {
+    document.getSelection()?.selectAllChildren(textbox);
+    document.dispatchEvent(new Event("selectionchange"));
+  });
+}
+
+async function writeInto(user: User, name: string | RegExp, text: string) {
+  const field = screen.getByRole("textbox", { name });
+  await user.click(field);
+  await typeOnEmptyLine(field, text);
+}
+
+async function rewrite(user: User, name: string, text: string) {
+  await user.click(screen.getByRole("button", { name: `Edit ${name}` }));
+  const field = screen.getByRole("textbox", { name });
+  await selectAllIn(field);
+  await user.keyboard("{Backspace}");
+  if (text !== "") await typeOnEmptyLine(field, text);
+  await user.click(
+    screen.getByRole("button", { name: `Done editing ${name}` }),
+  );
+}
+
+describe("the Texts tab", () => {
+  it.each([
+    ["Structure", programBuilderPath(CLIENT_ID)],
+    ["Texts", programTextsPath(CLIENT_ID)],
+  ] as const)(
+    "the switch has two tabs and marks the open one, on the %s address",
+    async (open, address) => {
+      // arrange, act
+      await renderBuilder(address);
+
+      // assert
+      const list = within(rail()).getByRole("tablist", {
+        name: "Editing mode",
+      });
+      const tabs = within(list).getAllByRole("tab");
+      expect(tabs.map((tab) => tab.textContent)).toEqual([
+        "Structure",
+        "Texts",
+      ]);
+      const selected = modeTab(open);
+      expect(selected).toHaveAttribute("aria-selected", "true");
+      expect(
+        tabs.filter((tab) => tab.getAttribute("aria-selected") === "true"),
+      ).toHaveLength(1);
+      const panel = selected.getAttribute("aria-controls") ?? "";
+      expect(document.getElementById(panel)).toBeInTheDocument();
+    },
+  );
+
+  it("the switch moves with the arrow keys and opens the focused tab with Enter or Space", async () => {
+    // arrange
+    const user = await renderBuilder(programBuilderPath(CLIENT_ID));
+    modeTab("Structure").focus();
+
+    // act
+    await user.keyboard("{ArrowRight}");
+
+    // assert
+    expect(modeTab("Texts")).toHaveFocus();
+
+    // act
+    await user.keyboard("{Enter}");
+
+    // assert
+    await waitFor(() =>
+      expect(modeTab("Texts")).toHaveAttribute("aria-selected", "true"),
+    );
+    expect(router.state.location.pathname).toBe(programTextsPath(CLIENT_ID));
+
+    // act
+    modeTab("Texts").focus();
+    await user.keyboard("{ArrowLeft}");
+    await user.keyboard(" ");
+
+    // assert
+    await waitFor(() =>
+      expect(modeTab("Structure")).toHaveAttribute("aria-selected", "true"),
+    );
+    expect(router.state.location.pathname).toBe(programBuilderPath(CLIENT_ID));
+  });
+
+  it("the sections drawer has its own switch, marking the open tab", async () => {
+    // arrange
+    stubScreen("phone");
+    const user = await renderBuilder();
+
+    // act
+    await user.click(screen.getByRole("button", { name: "Program sections" }));
+
+    // assert
+    const drawer = await screen.findByRole("dialog", {
+      name: "Program outline",
+    });
+    expect(
+      within(drawer).getByRole("tablist", { name: "Editing mode" }),
+    ).toBeInTheDocument();
+    expect(modeTab("Texts", drawer)).toHaveAttribute("aria-selected", "true");
+    expect(modeTab("Structure", drawer)).toHaveAttribute(
+      "aria-selected",
+      "false",
+    );
+    const panel = modeTab("Texts", drawer).getAttribute("aria-controls") ?? "";
+    expect(document.getElementById(panel)).toBeInTheDocument();
+  });
+
+  it("switching keeps the place and reads the draft no more", async () => {
+    // arrange
+    const user = await renderBuilder(programBuilderPath(CLIENT_ID));
+    await openSection(user, /^2\s?Hypertrophy/, "Block 2 · Hypertrophy");
+    const hash = router.state.location.hash;
+
+    // act
+    await switchTo(user, "Texts");
+
+    // assert
+    expect(router.state.location.hash).toBe(hash);
+    expect(placeTitle()).toHaveTextContent("Block 2 · Hypertrophy");
+
+    // act
+    await switchTo(user, "Structure");
+
+    // assert
+    expect(router.state.location.hash).toBe(`#block-${HYPERTROPHY_ID}`);
+    expect(placeTitle()).toHaveTextContent("Block 2 · Hypertrophy");
+    expect(draftReads).toBe(1);
+  });
+
+  it("opening on a Texts address with a block keeps both", async () => {
+    // arrange, act
+    await renderBuilder(textsAt(`block-${HYPERTROPHY_ID}`));
+
+    // assert
+    expect(modeTab("Texts")).toHaveAttribute("aria-selected", "true");
+    await waitFor(() =>
+      expect(placeTitle()).toHaveTextContent("Block 2 · Hypertrophy"),
+    );
+    expect(
+      within(sheet()).getByRole("region", { name: "Hypertrophy" }),
+    ).toBeInTheDocument();
+    expect(within(sheet()).getByText(/^Building muscle/)).toBeInTheDocument();
+  });
+
+  it("Texts has no Add block, no problem marks and no library, and keeps the top bar's draft controls", async () => {
+    // arrange
+    storedView = draftView({ content: supersetInFullBodyB(filledPlan()) });
+    const user = await renderBuilder(programBuilderPath(CLIENT_ID));
+    await openSection(user, /^2\s?Hypertrophy/, "Block 2 · Hypertrophy");
+    expect(
+      within(rail()).getByRole("button", { name: "Add block" }),
+    ).toBeInTheDocument();
+
+    // act
+    await switchTo(user, "Texts");
+
+    // assert
+    expect(
+      within(rail()).queryByRole("button", { name: "Add block" }),
+    ).not.toBeInTheDocument();
+    expect(within(rail()).queryByText(/has a problem/)).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Exercise library" }),
+    ).not.toBeInTheDocument();
+    const banner = topBar();
+    expect(draftLine()).toHaveTextContent("Ana Popescu · v1 draft");
+    expect(
+      within(banner).getByRole("button", { name: / worth a look$/ }),
+    ).toBeInTheDocument();
+    expect(
+      within(banner).getByRole("button", { name: "Publish" }),
+    ).toBeInTheDocument();
+    expect(
+      within(banner).getByRole("button", { name: "Draft actions" }),
+    ).toBeInTheDocument();
+  });
+
+  it("a library left open in Structure is gone in Texts", async () => {
+    // arrange
+    const user = await renderBuilder(programBuilderPath(CLIENT_ID));
+    await openSection(user, /^2\s?Hypertrophy/, "Block 2 · Hypertrophy");
+    expect(
+      screen.getByRole("complementary", { name: "Exercise library" }),
+    ).toBeInTheDocument();
+
+    // act
+    await switchTo(user, "Texts");
+
+    // assert
+    expect(
+      screen.queryByRole("complementary", { name: "Exercise library" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Exercise library" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("Continue to texts shows under the last block only and opens Texts on Overview", async () => {
+    // arrange
+    const user = await renderBuilder(programBuilderPath(CLIENT_ID));
+    expect(
+      screen.queryByRole("link", { name: "Continue to texts" }),
+    ).not.toBeInTheDocument();
+    await openSection(user, /^2\s?Hypertrophy/, "Block 2 · Hypertrophy");
+    expect(
+      screen.queryByRole("link", { name: "Continue to texts" }),
+    ).not.toBeInTheDocument();
+    await openSection(user, /^3\s?Deload/, "Block 3 · Deload");
+
+    // act
+    await user.click(screen.getByRole("link", { name: "Continue to texts" }));
+
+    // assert
+    await waitFor(() =>
+      expect(modeTab("Texts")).toHaveAttribute("aria-selected", "true"),
+    );
+    expect(placeTitle()).toHaveTextContent("Overview");
+    expect(router.state.location.hash).toBe("#plan");
+  });
+
+  it("Continue to texts shows under an ended last block too", async () => {
+    // arrange
+    storedView = laterDraft(TENTH_MARCH);
+
+    // act
+    const user = await renderBuilder(programBuilderPath(CLIENT_ID));
+    await openSection(user, /^3\s?Deload/, "Block 3 · Deload");
+
+    // assert
+    expect(
+      screen.getByRole("link", { name: "Continue to texts" }),
+    ).toBeInTheDocument();
+  });
+
+  it("the tab title names Texts and the place", async () => {
+    // arrange, act
+    await renderBuilder();
+
+    // assert
+    await waitFor(() =>
+      expect(document.title).toBe("Texts · Overview · Ana Popescu | Evoa"),
+    );
+  });
+});
+
+describe("what the Texts tab shows", () => {
+  it("Overview holds the cover with draft, the glance, the reading guide and the closing fields", async () => {
+    // arrange, act
+    await renderBuilder(textsAt("plan"));
+
+    // assert
+    const document = within(sheet());
+    expect(document.getByText(/^From Coach/).parentElement).toHaveTextContent(
+      /· Version 1 · draft$/,
+    );
+    expect(
+      document.getByRole("region", { name: "Your program at a glance" }),
+    ).toBeInTheDocument();
+    expect(
+      document.getByRole("region", { name: "How to read your sessions" }),
+    ).toBeInTheDocument();
+    expect(
+      document.getByRole("textbox", { name: "Nutrition (optional)" }),
+    ).toBeInTheDocument();
+    expect(
+      document.getByRole("textbox", { name: "Lifestyle (optional)" }),
+    ).toBeInTheDocument();
+  });
+
+  it("a block holds its opener, its first week and the line naming the later weeks", async () => {
+    // arrange, act
+    await renderBuilder(textsAt(`block-${FOUNDATION_ID}`));
+
+    // assert
+    const document = within(sheet());
+    await waitFor(() =>
+      expect(document.getByText(/^Building your base/)).toBeInTheDocument(),
+    );
+    expect(
+      document.getByRole("heading", { name: /^16–22\sDecember$/ }),
+    ).toBeInTheDocument();
+    expect(document.getByText(/^Weeks 2–4 print the same/)).toBeInTheDocument();
+  });
+
+  it.each([
+    ["Overview", "plan"],
+    ["a block", `block-${FOUNDATION_ID}`],
+  ])(
+    "%s has one h1, the place, and no heading skips a level",
+    async (_, section) => {
+      // arrange, act
+      await renderBuilder(textsAt(section));
+      await waitFor(() => expect(sheet()).toBeInTheDocument());
+
+      // assert
+      const levels = headingLevels();
+      expect(levels.filter((level) => level === 1)).toHaveLength(1);
+      expect(levels[0]).toBe(1);
+      levels.forEach((level, index) => {
+        if (index > 0) expect(level - levels[index - 1]).toBeLessThanOrEqual(1);
+      });
+    },
+  );
+});
+
+describe("what is left to write", () => {
+  it("a new program has every text ready", async () => {
+    // arrange, act
+    await renderBuilder();
+
+    // assert
+    for (const entry of [
+      /^Overview/,
+      /^1\s?Foundation/,
+      /^2\s?Hypertrophy/,
+      /^3\s?Deload/,
+    ]) {
+      expect(railEntry(entry)).toHaveTextContent("All texts ready");
+    }
+  });
+
+  it("clearing a block's split text leaves one to write there, and writing it again readies it", async () => {
+    // arrange
+    answerSaves(savedAt(FIRST_SAVE_AT));
+    const user = await renderBuilder(textsAt(`block-${HYPERTROPHY_ID}`));
+    await waitFor(() =>
+      expect(placeTitle()).toHaveTextContent("Block 2 · Hypertrophy"),
+    );
+
+    // act
+    await rewrite(user, "Split text", "");
+
+    // assert
+    expect(railEntry(/^2\s?Hypertrophy/)).toHaveTextContent("1 to write");
+    expect(railEntry(/^1\s?Foundation/)).toHaveTextContent("All texts ready");
+
+    // act
+    await writeInto(user, "Split text", "Three full-body days.");
+
+    // assert
+    await waitFor(() =>
+      expect(railEntry(/^2\s?Hypertrophy/)).toHaveTextContent(
+        "All texts ready",
+      ),
+    );
+  });
+
+  it("a version 2 draft has one to write on Overview until the change note is written", async () => {
+    // arrange
+    answerSaves(savedAt(FIRST_SAVE_AT));
+    storedView = laterDraft(SIXTEENTH_DECEMBER);
+    const user = await renderBuilder(textsAt("plan"));
+    expect(railEntry(/^Overview/)).toHaveTextContent("1 to write");
+
+    // act
+    await writeInto(user, "What changed and why", "Fewer sets.");
+
+    // assert
+    await waitFor(() =>
+      expect(railEntry(/^Overview/)).toHaveTextContent("All texts ready"),
+    );
+  });
+
+  it("clearing Daily steps leaves one to write on every block that has not ended, and an ended block keeps its ended line", async () => {
+    // arrange
+    answerSaves(savedAt(FIRST_SAVE_AT));
+    storedView = laterDraft(FOURTH_JANUARY);
+    const user = await renderBuilder(textsAt(`block-${HYPERTROPHY_ID}`));
+    await waitFor(() =>
+      expect(placeTitle()).toHaveTextContent("Block 2 · Hypertrophy"),
+    );
+
+    // act
+    await rewrite(user, "Daily steps", "");
+
+    // assert
+    expect(railEntry(/^2\s?Hypertrophy/)).toHaveTextContent("1 to write");
+    expect(railEntry(/^3\s?Deload/)).toHaveTextContent("1 to write");
+    const foundation = railEntry(/^1\s?Foundation/);
+    expect(foundation).toHaveTextContent("ended 31 December");
+    expect(foundation).not.toHaveTextContent(/to write|All texts ready/);
+  });
+});
+
+describe("saving what she writes", () => {
+  it("a text she writes is saved by the draft's save", async () => {
+    // arrange
+    answerSaves(savedAt(FIRST_SAVE_AT));
+    const user = await renderBuilder(textsAt("plan"));
+
+    // act
+    await writeInto(user, `${FOCUS} (optional)`, "Learn the squat.");
+
+    // assert
+    expect(draftLine()).toHaveTextContent("· Saving…");
+
+    // act
+    await advance(SAVE_DELAY_MS);
+
+    // assert
+    await waitFor(() => expect(draftLine()).toHaveTextContent("· Saved"));
+    expect(saveRequests).toHaveLength(1);
+    expect(saveRequests[0].content.header.focus).toBe("Learn the squat.");
+    expect(requestLog).toEqual(["save"]);
+  });
+
+  it("a text survives the switch with its save pending", async () => {
+    // arrange
+    answerSaves(savedAt(FIRST_SAVE_AT));
+    const user = await renderBuilder(textsAt("plan"));
+    await writeInto(user, `${FOCUS} (optional)`, "Learn the squat.");
+
+    // act
+    await switchTo(user, "Structure");
+    await switchTo(user, "Texts");
+
+    // assert
+    expect(within(sheet()).getByText("Learn the squat.")).toBeInTheDocument();
+
+    // act
+    await advance(SAVE_DELAY_MS);
+
+    // assert
+    await waitFor(() => expect(saveRequests).toHaveLength(1));
+    expect(saveRequests[0].content.header.focus).toBe("Learn the squat.");
+    expect(draftReads).toBe(1);
+  });
+
+  it("a failed save keeps her text, says so with its retry, and leaving warns first", async () => {
+    // arrange
+    answerSaves(failing);
+    const user = await renderBuilder(textsAt("plan"));
+    await writeInto(user, `${FOCUS} (optional)`, "Learn the squat.");
+
+    // act
+    await advance(SAVE_DELAY_MS);
+
+    // assert
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /stopping your latest changes from saving/,
+    );
+    expect(
+      screen.getByRole("button", { name: "Try again now" }),
+    ).toBeInTheDocument();
+    expect(within(sheet()).getByText("Learn the squat.")).toBeInTheDocument();
+    expect(unloadIsHeld()).toBe(true);
+  });
+
+  it("a draft changed elsewhere closes the field and locks editing", async () => {
+    // arrange
+    answerSaves(changedElsewhere);
+    const user = await renderBuilder(textsAt("plan"));
+    await writeInto(user, `${FOCUS} (optional)`, "Learn the squat.");
+
+    // act
+    await advance(SAVE_DELAY_MS);
+
+    // assert
+    expect(
+      await screen.findByRole("alertdialog", {
+        name: "This draft changed elsewhere",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", {
+        name: `Done editing ${FOCUS}`,
+        hidden: true,
+      }),
+    ).not.toBeInTheDocument();
+
+    // act
+    await typeOnEmptyLine(
+      screen.getByRole("textbox", {
+        name: "Nutrition (optional)",
+        hidden: true,
+      }),
+      "Eat well.",
+    );
+    await advance(SAVE_DELAY_MS);
+
+    // assert
+    expect(saveRequests).toHaveLength(1);
+  });
+
+  it("Reload after changed elsewhere loads the stored draft", async () => {
+    // arrange
+    answerSaves(changedElsewhere);
+    const user = await renderBuilder(textsAt("plan"));
+    await writeInto(user, `${FOCUS} (optional)`, "Learn the squat.");
+    await advance(SAVE_DELAY_MS);
+    const dialog = await screen.findByRole("alertdialog", {
+      name: "This draft changed elsewhere",
+    });
+    const stored = beginnerPlan();
+    storedView = draftView({
+      content: {
+        ...stored,
+        header: { ...stored.header, focus: "Stored focus." },
+      },
+      updatedAt: SAVED_ELSEWHERE_AT,
+    });
+
+    // act
+    await user.click(within(dialog).getByRole("button", { name: "Reload" }));
+
+    // assert
+    await waitFor(() =>
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument(),
+    );
+    expect(draftReads).toBe(2);
+    expect(within(sheet()).getByText("Stored focus.")).toBeInTheDocument();
+    expect(
+      within(sheet()).getByRole("button", { name: `Edit ${FOCUS}` }),
+    ).toBeInTheDocument();
+  });
+
+  it("opening Publish closes the field and keeps the text, and the publication waits for the save", async () => {
+    // arrange
+    storedView = draftView({ content: filledPlan() });
+    answerSaves(savedAt(FIRST_SAVE_AT));
+    answerPublish(() =>
+      HttpResponse.json({
+        status: "published",
+        redirectTo: programPagePath(CLIENT_ID),
+      }),
+    );
+    const user = await renderBuilder(textsAt("plan"));
+    await writeInto(user, `${FOCUS} (optional)`, "Learn the squat.");
+
+    // act
+    await user.click(
+      within(topBar()).getByRole("button", {
+        name: "Publish",
+      }),
+    );
+
+    // assert
+    const dialog = await screen.findByRole("dialog", {
+      name: "Publish version 1",
+    });
+    expect(
+      screen.queryByRole("button", {
+        name: `Done editing ${FOCUS}`,
+        hidden: true,
+      }),
+    ).not.toBeInTheDocument();
+    expect(
+      within(screen.getByRole("article", { hidden: true })).getByText(
+        "Learn the squat.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByRole("button", { name: "Saving…" }),
+    ).toBeDisabled();
+
+    // act
+    await advance(SAVE_DELAY_MS);
+    const publish = await within(dialog).findByRole("button", {
+      name: "Publish anyway",
+    });
+    await waitFor(() => expect(publish).toBeEnabled());
+    await user.click(publish);
+
+    // assert
+    expect(
+      await screen.findByRole("heading", { name: "Program page" }),
+    ).toBeInTheDocument();
+    expect(requestLog).toEqual(["save", "publish"]);
+    expect(saveRequests[0].content.header.focus).toBe("Learn the squat.");
+  });
+});
+
+describe("the review from Texts", () => {
+  it("a finding opened from Texts opens in Structure, on its block with its session open", async () => {
+    // arrange
+    storedView = draftView({
+      content: supersetInFullBodyB(filledPlan()),
+      libraryExercises: [BARBELL_SQUAT],
+    });
+    const user = await renderBuilder(textsAt("plan"));
+    await user.click(
+      within(topBar()).getByRole("button", {
+        name: / worth a look$/,
+      }),
+    );
+    const review = await screen.findByRole("dialog", {
+      name: "Review the draft",
+    });
+
+    // act
+    await user.click(
+      within(review).getByRole("button", { name: FULL_BODY_B_SUPERSET }),
+    );
+
+    // assert
+    await waitFor(() =>
+      expect(modeTab("Structure")).toHaveAttribute("aria-selected", "true"),
+    );
+    expect(router.state.location.pathname).toBe(programBuilderPath(CLIENT_ID));
+    expect(router.state.location.hash).toBe(`#block-${HYPERTROPHY_ID}`);
+    expect(placeTitle()).toHaveTextContent("Block 2 · Hypertrophy");
+    expect(
+      within(screen.getByRole("article", { name: "Full Body B" })).getByRole(
+        "textbox",
+        { name: "Session name" },
+      ),
+    ).toBeInTheDocument();
+  });
+});
+
+describe("ended blocks in Texts", () => {
+  it("an ended block reads as printed under its ended line, and the block she is in can be written", async () => {
+    // arrange
+    storedView = laterDraft(FOURTH_JANUARY);
+
+    // act
+    const user = await renderBuilder(textsAt(`block-${FOUNDATION_ID}`));
+
+    // assert
+    await waitFor(() =>
+      expect(placeTitle()).toHaveTextContent("Block 1 · Foundation"),
+    );
+    expect(
+      screen.getByText(
+        "This block ended 31 December. Ana has trained it, so it can’t be changed.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(sheet()).getByText(/^Building your base/),
+    ).toBeInTheDocument();
+    expect(
+      within(sheet()).queryAllByRole("button", { name: /^Edit / }),
+    ).toHaveLength(0);
+    expect(within(sheet()).queryAllByRole("textbox")).toHaveLength(0);
+
+    // act
+    await openSection(user, /^2\s?Hypertrophy/, "Block 2 · Hypertrophy");
+
+    // assert
+    expect(
+      within(sheet()).getByRole("button", { name: "Edit Block intro" }),
+    ).toBeInTheDocument();
+    expect(
+      within(sheet()).getByRole("textbox", {
+        name: "A note from Eli (optional)",
+      }),
+    ).toBeInTheDocument();
+  });
+});
+
+describe("Structure and Texts together", () => {
+  it("a split chosen in Structure prints its standard text in Texts", async () => {
+    // arrange
+    answerSaves(savedAt(FIRST_SAVE_AT));
+    const user = await renderBuilder(structureAt(`block-${FOUNDATION_ID}`));
+    await waitFor(() =>
+      expect(placeTitle()).toHaveTextContent("Block 1 · Foundation"),
+    );
+    await user.click(screen.getByRole("combobox", { name: "Split" }));
+    await user.click(
+      await screen.findByRole("option", { name: "Upper / Lower" }),
+    );
+    const confirm = screen.queryByRole("button", { name: "Rebuild sessions" });
+    if (confirm) await user.click(confirm);
+
+    // act
+    await switchTo(user, "Texts");
+
+    // assert
+    expect(sheet()).toHaveTextContent(/Your split\s?Upper \/ Lower, 4x/);
+  });
+
+  it("the calibration text follows the block's calibration week and keeps what she wrote", async () => {
+    // arrange
+    answerSaves(savedAt(FIRST_SAVE_AT));
+    const user = await renderBuilder(structureAt(`block-${FOUNDATION_ID}`));
+    await waitFor(() =>
+      expect(placeTitle()).toHaveTextContent("Block 1 · Foundation"),
+    );
+    const calibration = () =>
+      screen.getByRole("switch", { name: "Calibration week" });
+    await user.click(calibration());
+    await switchTo(user, "Texts");
+    await rewrite(user, "Calibration week", "Find your weights.");
+
+    // act
+    await switchTo(user, "Structure");
+    await user.click(calibration());
+    await switchTo(user, "Texts");
+
+    // assert
+    expect(
+      within(sheet()).queryByRole("button", { name: "Edit Calibration week" }),
+    ).not.toBeInTheDocument();
+
+    // act
+    await switchTo(user, "Structure");
+    await user.click(calibration());
+    await switchTo(user, "Texts");
+
+    // assert
+    expect(
+      within(sheet()).getByRole("button", { name: "Edit Calibration week" }),
+    ).toBeInTheDocument();
+    expect(within(sheet()).getByText("Find your weights.")).toBeInTheDocument();
+  });
+});
+
+describe("a Texts address naming a block the draft does not have", () => {
+  it("opens Overview for a version 1 draft", async () => {
+    // arrange, act
+    await renderBuilder(textsAt("block-gone"));
+
+    // assert
+    await waitFor(() => expect(placeTitle()).toHaveTextContent("Overview"));
+    expect(modeTab("Texts")).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("opens the block she is in for a version 2 draft", async () => {
+    // arrange
+    storedView = laterDraft(SIXTEENTH_DECEMBER);
+
+    // act
+    await renderBuilder(textsAt("block-gone"));
+
+    // assert
+    await waitFor(() =>
+      expect(placeTitle()).toHaveTextContent("Block 1 · Foundation"),
+    );
+  });
+});
+
+describe("a draft stored without guide texts", () => {
+  it("shows each guide text as the standard, and editing one sends that key only", async () => {
+    // arrange
+    answerSaves(savedAt(FIRST_SAVE_AT));
+    const user = await renderBuilder(textsAt("plan"));
+    for (const guide of [
+      "How to read your session",
+      "No weight listed",
+      "Warm-up",
+      "How to progress",
+      "Low-energy session",
+    ]) {
+      expect(
+        within(sheet()).getByRole("button", { name: `Edit ${guide}` }),
+      ).toBeInTheDocument();
+    }
+
+    // act
+    await rewrite(user, "How to progress", "Add weight each week.");
+    await advance(SAVE_DELAY_MS);
+
+    // assert
+    await waitFor(() => expect(saveRequests).toHaveLength(1));
+    expect(saveRequests[0].guideTexts).toEqual({
+      progression: "Add weight each week.",
+    });
+  });
+});

@@ -31,8 +31,8 @@ import {
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import {
   DocumentEditingProvider,
+  DOCUMENT_TYPOGRAPHY,
   DocumentHeading,
-  useDocumentTypography,
   type DocumentEditing,
   type DocumentTypography,
   type HeadingLevel,
@@ -75,7 +75,7 @@ function useTextEditing(): TextEditingValue {
 function useEditorTheme(
   override: Partial<DocumentTypography> | undefined,
 ): RichTextTheme {
-  const { body, heading } = { ...useDocumentTypography(), ...override };
+  const { body, heading } = { ...DOCUMENT_TYPOGRAPHY, ...override };
 
   return useMemo(
     () => ({

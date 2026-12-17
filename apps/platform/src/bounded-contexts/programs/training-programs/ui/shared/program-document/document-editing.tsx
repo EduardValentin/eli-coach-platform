@@ -17,7 +17,7 @@ export type HeadingLevel = 1 | 2 | 3 | 4;
 /** The type an open text takes: its body and its title line, as the document prints them. */
 export type DocumentTypography = { body: string; heading: string };
 
-const DOCUMENT_TYPOGRAPHY: DocumentTypography = {
+export const DOCUMENT_TYPOGRAPHY: DocumentTypography = {
   body: DOCUMENT_PROSE_CLASS,
   heading: DOCUMENT_SECTION_TITLE_CLASS,
 };
@@ -44,28 +44,24 @@ export type DocumentEditing = { Slot: ComponentType<TextSlotProps> };
 type DocumentEditingValue = {
   editing: DocumentEditing | null;
   topLevel: HeadingLevel;
-  typography: DocumentTypography;
 };
 
 const DocumentEditingContext = createContext<DocumentEditingValue>({
   editing: null,
   topLevel: 1,
-  typography: DOCUMENT_TYPOGRAPHY,
 });
 
 export function DocumentEditingProvider({
   editing,
   topLevel = 1,
-  typography = DOCUMENT_TYPOGRAPHY,
   children,
 }: {
   editing: DocumentEditing | null;
   topLevel?: HeadingLevel;
-  typography?: DocumentTypography;
   children: ReactNode;
 }) {
   return (
-    <DocumentEditingContext.Provider value={{ editing, topLevel, typography }}>
+    <DocumentEditingContext.Provider value={{ editing, topLevel }}>
       {children}
     </DocumentEditingContext.Provider>
   );
@@ -73,10 +69,6 @@ export function DocumentEditingProvider({
 
 export function useDocumentEditing(): DocumentEditing | null {
   return useContext(DocumentEditingContext).editing;
-}
-
-export function useDocumentTypography(): DocumentTypography {
-  return useContext(DocumentEditingContext).typography;
 }
 
 const HEADING_TAGS = ["h1", "h2", "h3", "h4", "h5", "h6"] as const;
