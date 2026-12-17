@@ -154,4 +154,50 @@ describe("PortalPageHeader", () => {
       screen.getByRole("heading", { level: 1, name: "Profile" }),
     );
   });
+
+  it("binds a label to its title in one heading group, 4px apart", () => {
+    // arrange, act
+    render(
+      <PortalPageHeader
+        eyebrow="Exercise"
+        subtitle="Quads"
+        title="Back squat"
+      />,
+    );
+
+    // assert
+    const group = screen.getByText("Exercise").parentElement;
+    const heading = screen.getByRole("heading", {
+      level: 1,
+      name: "Back squat",
+    });
+    expect(group?.tagName).toBe("HGROUP");
+    expect(group).toHaveClass("space-y-1");
+    expect(heading.parentElement).toBe(group);
+    expect(group?.nextElementSibling).toBe(screen.getByText("Quads"));
+    expect(group?.parentElement).toHaveClass("space-y-2");
+  });
+
+  it.each([undefined, ""])(
+    "renders no heading group for the label %j",
+    (eyebrow) => {
+      // arrange, act
+      render(
+        <PortalPageHeader
+          eyebrow={eyebrow}
+          subtitle="Quads"
+          title="Back squat"
+        />,
+      );
+
+      // assert
+      const heading = screen.getByRole("heading", {
+        level: 1,
+        name: "Back squat",
+      });
+      expect(screen.getByRole("banner").querySelector("hgroup")).toBeNull();
+      expect(heading.parentElement).toHaveClass("space-y-2");
+      expect(heading.nextElementSibling).toBe(screen.getByText("Quads"));
+    },
+  );
 });
