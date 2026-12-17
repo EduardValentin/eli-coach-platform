@@ -18,6 +18,7 @@ import {
   WEEKDAYS,
   type Block,
   type ClientLevel,
+  type GuideTexts,
   type LibraryExercise,
   type PlanCalendar,
   type ProgramContent,
@@ -47,6 +48,7 @@ const DAYS_PER_WEEK = 7;
 /** What the builder holds of the draft that the ended block's week is read from. */
 type DraftReading = {
   content: ProgramContent;
+  guideTexts: GuideTexts;
   language: ProgramLanguage;
   level: ClientLevel;
   libraryExercises: readonly LibraryExercise[];
@@ -305,7 +307,7 @@ export function EndedBlock({
   onRemove,
 }: EndedBlockProps) {
   const measured = useMeasuredHeight();
-  const { content, language, level, libraryExercises } = reading;
+  const { content, guideTexts, language, level, libraryExercises } = reading;
   const exercisesById = useMemo(
     () => new Map(libraryExercises.map((exercise) => [exercise.id, exercise])),
     [libraryExercises],
@@ -332,7 +334,7 @@ export function EndedBlock({
         underWay={underWay}
       />
       <EndedWeek
-        reading={{ content, language, exercisesById }}
+        reading={{ content, guideTexts, language, exercisesById }}
         source={source}
       />
     </section>

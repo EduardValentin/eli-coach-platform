@@ -9,6 +9,7 @@ import type { LibraryExercise } from "./library-exercise";
 import type { LibraryExercisesPort } from "./library-exercises-port";
 import type { PublishedPlan, VersionListing } from "./program";
 import type { ProgramContent } from "./program-content";
+import type { GuideTexts } from "./program-texts";
 import type { ProgramStorePort } from "./program-store-port";
 import type { ClientLevel, ProgramLanguage, Weekday } from "./vocabulary";
 
@@ -28,6 +29,7 @@ export type ProgramPageReading =
       coachingEnded: boolean;
       plan: PublishedPlan;
       content: ProgramContent;
+      guideTexts: GuideTexts;
       level: ClientLevel;
       language: ProgramLanguage;
       libraryExercises: LibraryExercise[];
@@ -77,6 +79,7 @@ export class ReadProgramPageUseCase {
         coachingEnded: await coachingEndedPort.hasEnded(clientId),
         plan: reading.plan,
         content: reading.content,
+        guideTexts: reading.guideTexts,
         level: program.level,
         language: program.language,
         libraryExercises: await libraryExercisesPort.listFor(coachAccountId),

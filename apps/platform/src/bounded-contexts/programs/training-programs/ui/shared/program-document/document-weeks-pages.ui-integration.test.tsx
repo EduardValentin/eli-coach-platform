@@ -25,6 +25,7 @@ function readingWith(example?: ExampleChanges): DocumentReading {
     {
       plan,
       reading,
+      changeNote: "",
       clientName: "Ana Pop",
       clientFirstName: "Ana",
       appAddress: "https://evoa.example/eli-coach-platform",

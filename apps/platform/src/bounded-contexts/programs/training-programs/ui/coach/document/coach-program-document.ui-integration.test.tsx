@@ -38,6 +38,7 @@ function documentView(): CoachProgramDocumentView {
           exercise.id === "walk" ? { ...exercise, archived: true } : exercise,
         ),
       },
+      changeNote: "",
       clientName: "Ana Pop",
       clientFirstName: "Ana",
       appAddress: APP_ADDRESS,

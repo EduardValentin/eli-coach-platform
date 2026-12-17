@@ -92,6 +92,7 @@ const PUBLISHED: OwnProgramReading = {
   status: "published",
   plan: PLAN,
   content: CONTENT,
+  guideTexts: { warmUp: "Mine" },
   level: "beginner",
   language: "ro",
   libraryExercises: [SQUAT],
@@ -144,6 +145,7 @@ describe("OwnProgramController.loadOwnProgram", () => {
       },
       reading: {
         content: CONTENT,
+        guideTexts: { warmUp: "Mine" },
         level: "beginner",
         language: "ro",
         libraryExercises: [SQUAT],

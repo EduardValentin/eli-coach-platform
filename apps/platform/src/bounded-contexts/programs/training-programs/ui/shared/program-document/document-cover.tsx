@@ -6,9 +6,12 @@ import {
   DOCUMENT_TITLE_CLASS,
 } from "~/shared/design-system/lib";
 
+import {
+  hasChangeNote,
+  isWritten,
+} from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import { documentTitleOf } from "~/bounded-contexts/programs/training-programs/public/program-document";
 import { longDayMonthText } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/calendar-days";
-import { isWritten } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/program-text-placement";
 
 import { NoteFromCoach } from "./document-prose";
 import type { DocumentReading } from "./document-reading";
@@ -55,7 +58,12 @@ export function DocumentCover({ reading }: { reading: DocumentReading }) {
           <p className={FOCUS_CLASS}>{focus}</p>
         </div>
       )}
-      <NoteFromCoach text={personalNote} />
+      <NoteFromCoach
+        changeNote={
+          hasChangeNote(reading.plan.versionNumber) ? reading.changeNote : ""
+        }
+        text={personalNote}
+      />
     </header>
   );
 }

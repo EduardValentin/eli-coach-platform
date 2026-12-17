@@ -276,6 +276,7 @@ const PUBLISHED_PAGE_READING = {
   coachingEnded: true,
   plan: PUBLISHED_PLAN,
   content: CONTENT,
+  guideTexts: { warmUp: "Mine" },
   level: "intermediate",
   language: "ro",
   libraryExercises: [WALKING],
@@ -553,6 +554,7 @@ describe("CoachProgramController loadProgramPage", () => {
       plan: PUBLISHED_PLAN_VIEW,
       reading: {
         content: CONTENT,
+        guideTexts: { warmUp: "Mine" },
         level: "intermediate",
         language: "ro",
         libraryExercises: [WALKING],

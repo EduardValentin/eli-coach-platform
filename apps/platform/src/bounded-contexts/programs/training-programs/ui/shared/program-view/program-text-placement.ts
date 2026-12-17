@@ -1,5 +1,6 @@
 import {
-  templateText,
+  guideText,
+  isWritten,
   type Block,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
@@ -22,10 +23,6 @@ export type PlacedTexts = {
   lifestyle: TextPart[];
 };
 
-export function isWritten(text: string): boolean {
-  return text.trim() !== "";
-}
-
 function part(text: string, fallbackHeading: string | null): TextPart[] {
   if (!isWritten(text)) return [];
   const { title, paragraphs } = parseTemplate(text);
@@ -43,10 +40,11 @@ function paragraphsOf(text: string): TemplateParagraph[] {
   return isWritten(text) ? parseTemplate(text).paragraphs : [];
 }
 
-function legendParts(reading: Pick<ProgramReading, "language">): TextPart[] {
-  // A program holds no guide texts of its own yet, so each reads the standard wording.
-  const legend = templateText("legend", reading.language);
-  const noWeight = templateText("noWeight", reading.language);
+function legendParts(
+  reading: Pick<ProgramReading, "language" | "guideTexts">,
+): TextPart[] {
+  const legend = guideText(reading, "legend");
+  const noWeight = guideText(reading, "noWeight");
   if (!isWritten(legend) && !isWritten(noWeight)) return [];
   const guide = readingGuide({ legend, noWeight });
 
@@ -54,7 +52,10 @@ function legendParts(reading: Pick<ProgramReading, "language">): TextPart[] {
 }
 
 export function programTextPlacement(
-  reading: Pick<ProgramReading, "language" | "exercisesById" | "content">,
+  reading: Pick<
+    ProgramReading,
+    "language" | "guideTexts" | "exercisesById" | "content"
+  >,
   block: Block,
 ): PlacedTexts {
   const { header, nutritionNotes, lifestyleNotes } = reading.content;
@@ -69,12 +70,12 @@ export function programTextPlacement(
       ...part(block.clientNote, "A note from your coach"),
       ...part(block.split.text, "Your split"),
       ...part(block.missedDayNote, "If you miss a session"),
-      ...part(templateText("steps", reading.language), "Daily steps"),
+      ...part(guideText(reading, "steps"), "Daily steps"),
     ],
     legend: legendParts(reading),
-    lowEnergy: part(templateText("lowEnergy", reading.language), null),
-    warmUp: part(templateText("warmUp", reading.language), null),
-    coolDown: paragraphsOf(templateText("coolDown", reading.language)),
+    lowEnergy: part(guideText(reading, "lowEnergy"), null),
+    warmUp: part(guideText(reading, "warmUp"), null),
+    coolDown: paragraphsOf(guideText(reading, "coolDown")),
     nutrition: part(nutritionNotes, null),
     lifestyle: part(lifestyleNotes, null),
   };

@@ -6,6 +6,10 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { configureAxe } from "vitest-axe";
 
+import type {
+  Block,
+  GuideTexts,
+} from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import { examplePublishedPage } from "~test-support/published-program-page";
 import { viewerIsIn } from "~test-support/program-reader";
 
@@ -30,22 +34,48 @@ type ReadingChanges = {
   publishedAt?: string;
   nutritionNotes?: string;
   lifestyleNotes?: string;
+  guideTexts?: GuideTexts;
+  foundation?: Partial<Block>;
+  withCoolDown?: boolean;
 };
+
+function withCoolDownIn(block: Block): Block {
+  return {
+    ...block,
+    sessions: block.sessions.map((session) => ({
+      ...session,
+      coolDown: { enabled: true, items: [] },
+    })),
+  };
+}
 
 function readingWith({
   publishedAt = PUBLISHED_BEFORE_DAY_ONE,
   nutritionNotes = "",
   lifestyleNotes = "",
+  guideTexts = {},
+  foundation = {},
+  withCoolDown = false,
 }: ReadingChanges = {}): DocumentReading {
-  const { plan, reading } = examplePublishedPage();
+  const { plan, reading } = examplePublishedPage({ foundation });
+  const [first, ...later] = reading.content.plan.blocks;
 
   return documentReadingOf(
     {
       plan: { ...plan, dayOne: DAY_ONE, publishedAt, now: publishedAt },
       reading: {
         ...reading,
-        content: { ...reading.content, nutritionNotes, lifestyleNotes },
+        guideTexts,
+        content: {
+          ...reading.content,
+          nutritionNotes,
+          lifestyleNotes,
+          plan: {
+            blocks: [withCoolDown ? withCoolDownIn(first) : first, ...later],
+          },
+        },
       },
+      changeNote: "",
       clientName: "Ana Pop",
       clientFirstName: "Ana",
       appAddress: "https://evoa.example/eli-coach-platform",
@@ -225,6 +255,130 @@ describe("the document's day pages", () => {
       within(cardioDay).getAllByRole("table", { name: /^Segment / }),
     ).toHaveLength(1);
     expect(within(cardioDay).queryByText(/^Same sets as/)).toBeNull();
+  });
+});
+
+describe("the document's guide texts", () => {
+  it("prints her own warm-up, low-energy, daily-steps and calibration texts where the standard ones printed", () => {
+    // arrange
+    const reading = readingWith({
+      foundation: { calibrationWeek: true },
+      guideTexts: {
+        warmUp: "**Warm-up**\nTen minutes on the bike.",
+        lowEnergy: "A slow walk is enough today.",
+        steps: "**Steps**\nAim for ten thousand.",
+        calibration: "**Week one.** Start light and write it all down.",
+      },
+    });
+
+    // act
+    renderDocument(reading);
+
+    // assert
+    const guide = screen.getByRole("region", {
+      name: "How to read your sessions",
+    });
+    expect(guide).toHaveTextContent("Ten minutes on the bike.");
+    expect(guide).toHaveTextContent("A slow walk is enough today.");
+    expect(
+      screen.getByRole("region", { name: "Foundation" }),
+    ).toHaveTextContent("Aim for ten thousand.");
+    expect(pageOf(theDocument(), "week-1")).toHaveTextContent(
+      "Start light and write it all down.",
+    );
+    expect(theDocument()).not.toHaveTextContent(/3–5 min of light cardio/);
+    expect(theDocument()).not.toHaveTextContent(/Low-energy session/);
+    expect(theDocument()).not.toHaveTextContent(/underrated tools/);
+    expect(theDocument()).not.toHaveTextContent(
+      /getting to know the exercises/,
+    );
+  });
+
+  it("prints the standard guide texts for a version that holds none of its own", () => {
+    // arrange
+    const reading = readingWith({ foundation: { calibrationWeek: true } });
+
+    // act
+    renderDocument(reading);
+
+    // assert
+    const guide = screen.getByRole("region", {
+      name: "How to read your sessions",
+    });
+    expect(guide).toHaveTextContent(/3–5 min of light cardio/);
+    expect(guide).toHaveTextContent(/Low-energy session/);
+    expect(
+      screen.getByRole("region", { name: "Foundation" }),
+    ).toHaveTextContent(/underrated tools/);
+    expect(pageOf(theDocument(), "week-1")).toHaveTextContent(
+      /getting to know the exercises/,
+    );
+  });
+
+  it("leaves a cleared warm-up out of the reading guide and a cleared steps text out of every opener", () => {
+    // arrange
+    const reading = readingWith({ guideTexts: { warmUp: "", steps: "" } });
+
+    // act
+    renderDocument(reading);
+
+    // assert
+    const guide = screen.getByRole("region", {
+      name: "How to read your sessions",
+    });
+    expect(guide).not.toHaveTextContent(/3–5 min of light cardio/);
+    expect(within(guide).queryByText("Warm-up.")).toBeNull();
+    expect(theDocument()).not.toHaveTextContent(/underrated tools/);
+  });
+
+  it("prints the missed-day note in an opener only when the block has one", () => {
+    // arrange
+    const written = readingWith({
+      foundation: { missedDayNote: "**If you miss a day:** Carry on." },
+    });
+    const cleared = readingWith({ foundation: { missedDayNote: "" } });
+
+    // act
+    const { unmount } = renderDocument(written);
+    const shown = within(
+      screen.getByRole("region", { name: "Foundation" }),
+    ).queryByText(/Carry on\./);
+    unmount();
+    renderDocument(cleared);
+
+    // assert
+    expect(shown).not.toBeNull();
+    expect(
+      within(screen.getByRole("region", { name: "Foundation" })).queryByText(
+        /If you miss a day/,
+      ),
+    ).toBeNull();
+  });
+
+  it("prints the cool-down row only when a session has a cool-down and the text is not cleared", () => {
+    // arrange
+    const standard = readingWith({ withCoolDown: true });
+    const cleared = readingWith({
+      withCoolDown: true,
+      guideTexts: { coolDown: "" },
+    });
+    const without = readingWith();
+
+    // act
+    const first = renderDocument(standard);
+    const standardShown = theDocument().textContent;
+    first.unmount();
+    const second = renderDocument(cleared);
+    const clearedShown = theDocument().textContent;
+    second.unmount();
+    renderDocument(without);
+
+    // assert
+    expect(standardShown).toContain("Cool-down (optional, 5 min)");
+    expect(clearedShown).not.toContain("Cool-down (optional, 5 min)");
+    expect(theDocument().textContent).not.toContain(
+      "Cool-down (optional, 5 min)",
+    );
   });
 });
 

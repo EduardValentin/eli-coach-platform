@@ -14,7 +14,7 @@ import {
   parseTemplate,
   type TemplateParagraph,
 } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/program-text";
-import { isWritten } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/program-text-placement";
+import { isWritten } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import { TemplateBody } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/text-parts";
 
 import { TermProse } from "./document-terms";
@@ -61,15 +61,32 @@ export function LedProse({ text }: { text: string }) {
   );
 }
 
-export function NoteFromCoach({ text }: { text: string }) {
-  if (!isWritten(text)) return null;
+const CHANGE_NOTE_LEAD = "What changed:";
+
+/** The coach's note to open a document or a block; on a cover it carries the version's change note under it. */
+export function NoteFromCoach({
+  text,
+  changeNote = "",
+}: {
+  text: string;
+  changeNote?: string;
+}) {
+  if (!isWritten(text) && !isWritten(changeNote)) return null;
 
   return (
     <figure className="max-w-measure space-y-document-tight border-l-2 border-brand-primary pl-4 print:break-inside-avoid">
       <figcaption className={DOCUMENT_HEAD_CLASS}>
         {`A note from ${COACH_DISPLAY_NAME}`}
       </figcaption>
-      <Prose paragraphs={parseTemplate(text).paragraphs} />
+      {isWritten(text) && <Prose paragraphs={parseTemplate(text).paragraphs} />}
+      {isWritten(changeNote) && (
+        <Prose
+          paragraphs={ledBy(
+            CHANGE_NOTE_LEAD,
+            parseTemplate(changeNote).paragraphs,
+          )}
+        />
+      )}
     </figure>
   );
 }

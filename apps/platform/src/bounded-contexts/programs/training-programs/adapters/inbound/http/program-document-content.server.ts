@@ -7,12 +7,21 @@ import { presentProgramPlan } from "~/bounded-contexts/programs/training-program
 
 export function programDocumentContentOf(
   client: ClientIdentity,
-  { content, level, language, libraryExercises, ...plan }: VersionDocument,
+  {
+    content,
+    guideTexts,
+    changeNote,
+    level,
+    language,
+    libraryExercises,
+    ...plan
+  }: VersionDocument,
   appAddress: string,
 ): ProgramDocumentContent {
   return {
     plan: presentProgramPlan({ ...plan, now: plan.plan.publishedAt }),
-    reading: { content, level, language, libraryExercises },
+    reading: { content, guideTexts, level, language, libraryExercises },
+    changeNote,
     clientName: `${client.firstName} ${client.lastName}`.trim(),
     clientFirstName: client.firstName,
     appAddress,

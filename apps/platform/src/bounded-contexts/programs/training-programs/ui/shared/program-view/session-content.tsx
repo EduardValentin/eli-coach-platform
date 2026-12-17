@@ -2,7 +2,7 @@ import { Info } from "lucide-react";
 
 import {
   SessionEditing,
-  templateText,
+  guideText,
   type SlotUnit,
   type WeekRow,
   type WeekSession,
@@ -43,7 +43,7 @@ type SessionPart = { session: WeekSession; context: DayContext };
 
 /** The standard progression guide as one plain paragraph, for the detail of a row on the standard rule. */
 function progressionGuide({ reading }: DayContext): string {
-  return parseTemplate(templateText("progression", reading.language))
+  return parseTemplate(guideText(reading, "progression"))
     .paragraphs.map((paragraph) => plainText(paragraph.body))
     .join(" ");
 }
@@ -222,7 +222,7 @@ function SessionUnit({
 export function SessionContent({ session, context }: SessionPart) {
   const units = SessionEditing.sessionUnits(session);
   const calibrationText = context.week.calibration
-    ? templateText("calibration", context.reading.language)
+    ? guideText(context.reading, "calibration")
     : "";
   const coolDownNote = context.texts.coolDown;
 

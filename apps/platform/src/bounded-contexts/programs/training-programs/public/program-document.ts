@@ -10,6 +10,7 @@ import type {
 export type ProgramDocumentContent = {
   plan: ProgramPlanView;
   reading: ProgramReadingView;
+  changeNote: string;
   clientName: string;
   clientFirstName: string;
   /** The app's public address with its base path and no trailing slash, e.g. "https://evoa.example/eli-coach-platform". */

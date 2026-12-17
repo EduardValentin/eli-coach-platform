@@ -66,6 +66,7 @@ export class OwnProgramController {
       plan: presentProgramPlan(reading),
       reading: {
         content: reading.content,
+        guideTexts: reading.guideTexts,
         level: reading.level,
         language: reading.language,
         libraryExercises: reading.libraryExercises,

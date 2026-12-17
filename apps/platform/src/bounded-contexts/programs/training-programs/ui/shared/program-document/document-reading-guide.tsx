@@ -9,7 +9,9 @@ import { cardVariants } from "~/shared/design-system/primitives";
 
 import {
   CardioEffort,
-  templateText,
+  guideText,
+  hasCoolDown,
+  isWritten,
   type Block,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import { EffortKey } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/effort-key";
@@ -121,31 +123,22 @@ function MarkTerms({
   );
 }
 
-function hasCoolDown(blocks: readonly Block[]): boolean {
-  return blocks.some((block) =>
-    block.sessions.some(
-      ({ coolDown }) => coolDown.enabled && coolDown.items.length > 0,
-    ),
-  );
-}
-
 export function DocumentReadingGuide({
   reading,
 }: {
   reading: DocumentReading;
 }) {
-  const { language } = reading;
   const { blocks } = reading.content.plan;
   const guide = readingGuide({
-    legend: templateText("legend", language),
-    noWeight: templateText("noWeight", language),
+    legend: guideText(reading, "legend"),
+    noWeight: guideText(reading, "noWeight"),
   });
   const everySession = [
-    templateText("warmUp", language),
-    templateText("progression", language),
-    ...(hasCoolDown(blocks) ? [templateText("coolDown", language)] : []),
-    templateText("lowEnergy", language),
-  ];
+    guideText(reading, "warmUp"),
+    guideText(reading, "progression"),
+    ...(hasCoolDown(reading.content) ? [guideText(reading, "coolDown")] : []),
+    guideText(reading, "lowEnergy"),
+  ].filter(isWritten);
 
   return (
     <section

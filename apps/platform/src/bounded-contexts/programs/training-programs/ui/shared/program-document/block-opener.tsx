@@ -6,13 +6,15 @@ import {
   DOCUMENT_META_CLASS,
 } from "~/shared/design-system/lib";
 
-import { templateText } from "~/bounded-contexts/programs/training-programs/public/program-editing";
+import {
+  guideText,
+  isWritten,
+} from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import {
   BLOCK_RULE,
   BlockNumber,
 } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/block-number";
 import { dayRangeText } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/calendar-days";
-import { isWritten } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/program-text-placement";
 import { blockName } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/week-wording";
 
 import { LedProse, NoteFromCoach, TitledProse } from "./document-prose";
@@ -80,7 +82,7 @@ export function BlockOpener({
         <WrittenText text={block.missedDayNote}>
           {(text) => <LedProse text={text} />}
         </WrittenText>
-        <WrittenText text={templateText("steps", reading.language)}>
+        <WrittenText text={guideText(reading, "steps")}>
           {(text) => <LedProse text={text} />}
         </WrittenText>
       </div>

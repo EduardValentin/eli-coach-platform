@@ -12,6 +12,7 @@ import type {
   CardioSession,
   ClientLevel,
   ExerciseRow,
+  GuideTexts,
   LibraryExercise,
   Session,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
@@ -282,6 +283,7 @@ type DayChanges = {
   level?: ClientLevel;
   hypertrophyRows?: ExerciseRow[];
   hypertrophy?: Partial<Block>;
+  guideTexts?: GuideTexts;
 };
 
 /** The example plan with a full Monday session and a two-segment Wednesday cardio day in Foundation. */
@@ -314,6 +316,7 @@ function programWithDays(changes: DayChanges = {}): PublishedProgramPage {
     ...page,
     reading: {
       ...page.reading,
+      guideTexts: changes.guideTexts ?? page.reading.guideTexts,
       level: changes.level ?? page.reading.level,
       libraryExercises: LIBRARY.map((exercise) =>
         changes.archived?.includes(exercise)
@@ -848,6 +851,49 @@ describe("the sets of a week", () => {
     // assert
     expect(calibrationShown).toBe(1);
     expect(columns).toEqual(["Set", "Reps", "RIR"]);
+    expect(within(openedDay()).queryByText(/finding your weights/)).toBeNull();
+  });
+});
+
+describe("an opened session day's own texts", () => {
+  it("reads the version's own calibration text and progression guide in place of the standard", async () => {
+    // arrange
+    const hypertrophyRows = [
+      row("press", BENCH.id, {
+        startSets: [working("press-1", [8, 12], 3, 60)],
+      }),
+    ];
+
+    // act
+    await renderPage(
+      programWithDays({
+        hypertrophyRows,
+        hypertrophy: { calibrationWeek: true },
+        guideTexts: {
+          calibration: "**Week one.** Start light and write it all down.",
+        },
+      }),
+      "/?week=5&day=mon",
+    );
+
+    // assert
+    expect(openedDay()).toHaveTextContent(
+      "Week one. Start light and write it all down.",
+    );
+    expect(within(openedDay()).queryByText(/finding your weights/)).toBeNull();
+  });
+
+  it("shows no calibration note in a calibration week when she cleared the text", async () => {
+    // arrange, act
+    await renderPage(
+      programWithDays({
+        hypertrophy: { calibrationWeek: true },
+        guideTexts: { calibration: "" },
+      }),
+      "/?week=5&day=mon",
+    );
+
+    // assert
     expect(within(openedDay()).queryByText(/finding your weights/)).toBeNull();
   });
 });

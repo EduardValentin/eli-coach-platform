@@ -85,6 +85,8 @@ export class ReadProgramDocumentUseCase {
       document: {
         plan: reading.plan,
         content: reading.content,
+        guideTexts: reading.guideTexts,
+        changeNote: reading.changeNote,
         level: program.level,
         language: program.language,
         libraryExercises: library.filter(({ id }) => usedIds.has(id)),

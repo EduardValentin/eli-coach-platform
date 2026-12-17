@@ -113,6 +113,8 @@ function saveRequest(block: Record<string, unknown> = BLOCK) {
       nutritionNotes: "",
       lifestyleNotes: "",
     },
+    guideTexts: {},
+    changeNote: "",
     level: "beginner",
     language: "en",
     updatedAt: "2026-11-21T10:30:00.000Z",

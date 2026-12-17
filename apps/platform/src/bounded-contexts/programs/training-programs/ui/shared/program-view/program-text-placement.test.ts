@@ -16,13 +16,14 @@ const BLOCK_TEXTS = {
   missedDayNote: "**If you miss a session:** Just continue with the next one.",
 };
 
-function placedTexts(foundation = {}, content = {}) {
+function placedTexts(foundation = {}, content = {}, guideTexts = {}) {
   const page = examplePublishedPage({ foundation });
   const reading = programReadingOf(
     {
       ...page,
       reading: {
         ...page.reading,
+        guideTexts,
         content: { ...page.reading.content, ...content },
       },
     },
@@ -141,6 +142,55 @@ describe("where the program's texts are placed", () => {
         body: "Easy walking and a few stretches for the muscles you trained. Hold each stretch 20–30 seconds and breathe slowly.",
       },
     ]);
+  });
+
+  it("reads the version's own guide texts, an empty one leaving its part out", () => {
+    // act
+    const texts = placedTexts(
+      {},
+      {},
+      {
+        legend: "**Reading it**\n**Sets** how many",
+        noWeight: "",
+        warmUp: "",
+        lowEnergy: "Take a walk.",
+        coolDown: "Stretch.",
+        steps: "**Steps**\nAim for 8000.",
+      },
+    );
+
+    // assert
+    expect(texts.legend).toEqual([
+      {
+        heading: "Reading it",
+        paragraphs: [
+          { lead: "Sets", body: "how many" },
+          {
+            lead: "Warm-up set",
+            body: "Lighter, to build up to your working weight.",
+          },
+        ],
+      },
+    ]);
+    expect(texts.warmUp).toEqual([]);
+    expect(texts.lowEnergy).toEqual([
+      { heading: null, paragraphs: [{ body: "Take a walk." }] },
+    ]);
+    expect(texts.coolDown).toEqual([{ body: "Stretch." }]);
+    expect(texts.blockAndSplit.at(-1)).toEqual({
+      heading: "Steps",
+      paragraphs: [{ body: "Aim for 8000." }],
+    });
+  });
+
+  it("reads the standard wording for every guide text a version holds none of", () => {
+    // act
+    const texts = placedTexts({}, {}, {});
+
+    // assert
+    expect(texts.warmUp[0]?.heading).toBe("Warm-up");
+    expect(texts.legend[0]?.heading).toBe("How to read your session");
+    expect(texts.blockAndSplit.at(-1)?.heading).toBe("Daily steps");
   });
 
   it("places the focus, the personal note, nutrition and lifestyle when they are written", () => {

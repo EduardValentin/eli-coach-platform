@@ -7,14 +7,16 @@ import {
 import { Reading } from "~/shared/design-system/portal";
 import { linkVariants } from "~/shared/design-system/primitives";
 
-import { templateText } from "~/bounded-contexts/programs/training-programs/public/program-editing";
+import {
+  guideText,
+  isWritten,
+} from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import {
   BLOCK_RULE,
   BlockNumber,
 } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/block-number";
 import { longRangeText } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/calendar-days";
 import { CheckInDayNote } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/check-in-day-note";
-import { isWritten } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/program-text-placement";
 import type {
   WeekDay,
   WeekView,
@@ -76,7 +78,7 @@ export function WeekOverviewPage({
   const checkInWithoutPage = week.days.some(
     (day) => day.checkIn && !withPages.has(day.weekday),
   );
-  const calibration = templateText("calibration", reading.language);
+  const calibration = guideText(reading, "calibration");
 
   return (
     <article

@@ -20,6 +20,7 @@ function documentTitled(title: string): ProgramDocumentContent {
         header: { ...reading.content.header, title },
       },
     },
+    changeNote: "",
     clientName: "Ana Pop",
     clientFirstName: "Ana",
     appAddress: "https://evoa.example",

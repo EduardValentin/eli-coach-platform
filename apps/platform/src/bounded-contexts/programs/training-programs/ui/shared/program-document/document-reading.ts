@@ -7,15 +7,23 @@ import {
 export type DocumentReading = ProgramReading & {
   clientName: string;
   clientFirstName: string;
+  changeNote: string;
 };
 
 export function documentReadingOf(
-  { plan, reading, clientName, clientFirstName }: ProgramDocumentContent,
+  {
+    plan,
+    reading,
+    changeNote,
+    clientName,
+    clientFirstName,
+  }: ProgramDocumentContent,
   timeZone: string,
 ): DocumentReading {
   return {
     ...programReadingOf({ plan, reading }, timeZone),
     clientName,
     clientFirstName,
+    changeNote,
   };
 }

@@ -25,6 +25,8 @@ const DOCUMENT: VersionDocument = {
     blocks: [],
   },
   content: {} as ProgramContent,
+  guideTexts: { warmUp: "Mine" },
+  changeNote: "Squats moved to Friday.",
   level: "beginner",
   language: "ro",
   libraryExercises: [],
@@ -43,5 +45,17 @@ describe("programDocumentContentOf", () => {
     expect(content.plan.now).toBe(PUBLISHED_AT.toISOString());
     expect(content.plan.publishedAt).toBe(PUBLISHED_AT.toISOString());
     expect(content.clientName).toBe("Ana Pop");
+  });
+
+  it("carries the version's guide texts on the reading and its change note beside it", () => {
+    // arrange
+    const appAddress = "https://evoa.example";
+
+    // act
+    const content = programDocumentContentOf(ANA, DOCUMENT, appAddress);
+
+    // assert
+    expect(content.reading.guideTexts).toEqual({ warmUp: "Mine" });
+    expect(content.changeNote).toBe("Squats moved to Friday.");
   });
 });

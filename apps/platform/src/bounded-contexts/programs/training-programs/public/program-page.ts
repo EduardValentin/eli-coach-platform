@@ -2,6 +2,7 @@ import type {
   BlockType,
   ClientIdentity,
   ClientLevel,
+  GuideTexts,
   LibraryExercise,
   ProgramContent,
   ProgramLanguage,
@@ -28,6 +29,7 @@ export type ProgramPlanView = {
 
 export type ProgramReadingView = {
   content: ProgramContent;
+  guideTexts: GuideTexts;
   level: ClientLevel;
   language: ProgramLanguage;
   libraryExercises: LibraryExercise[];

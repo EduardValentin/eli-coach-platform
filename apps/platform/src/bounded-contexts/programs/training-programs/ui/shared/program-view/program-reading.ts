@@ -2,6 +2,7 @@ import {
   PlanCalendar,
   type CalendarDay,
   type ClientLevel,
+  type GuideTexts,
   type LibraryExercise,
   type ProgramContent,
   type ProgramLanguage,
@@ -17,6 +18,7 @@ import { calendarDayOf, longDayMonthText } from "./calendar-days";
 export type ProgramReading = {
   plan: ProgramPlanView;
   content: ProgramContent;
+  guideTexts: GuideTexts;
   level: ClientLevel;
   language: ProgramLanguage;
   exercisesById: ReadonlyMap<string, LibraryExercise>;
@@ -47,6 +49,7 @@ export function programReadingOf(
   return {
     plan,
     content: reading.content,
+    guideTexts: reading.guideTexts,
     level: reading.level,
     language: reading.language,
     exercisesById: new Map(

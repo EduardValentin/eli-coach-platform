@@ -1,7 +1,7 @@
 import { cn } from "~/shared/design-system/lib";
 
 import { parseTemplate } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/program-text";
-import { isWritten } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/program-text-placement";
+import { isWritten } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import type { WeekView } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/week-view";
 
 import { BlockOpener } from "./block-opener";

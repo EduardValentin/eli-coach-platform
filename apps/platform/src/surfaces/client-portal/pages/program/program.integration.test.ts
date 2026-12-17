@@ -41,6 +41,7 @@ import {
 } from "~integration-test-config/subscriptions-journey";
 import {
   beginnerPlan,
+  beginnerPlanWith,
   clientSessionOf,
   exerciseRow,
   planBlock,
@@ -48,6 +49,8 @@ import {
   sessionOnTuesday,
   SIGNED_OUT,
   TrainingProgramsJourney,
+  VERSION_ONE_WORDS,
+  VERSION_TWO_WORDS,
   type ProgramSetupRequest,
 } from "~integration-test-config/training-programs-journey";
 import { toUnixSeconds } from "~integration-test-config/wire-mock/expectations/stripe-api";
@@ -377,6 +380,96 @@ describe("her Program page", () => {
     });
   });
 
+  describe("the texts of her version", () => {
+    it("holds the version's own focus and note, and sends its block intro and guide texts", async () => {
+      // arrange
+      await anaWithWrittenVersionOne();
+
+      // act
+      const response = await programs.openOwnProgram(
+        ANA_OWN,
+        "?week=1&day=tue",
+      );
+
+      // assert
+      expect(response.status).toBe(200);
+      const body = await response.text();
+      const page = textNodesOf(body.split("<script")[0]).join(" ");
+      expect(page).toContain("Squat your bodyweight by spring.");
+      expect(page).toContain("Welcome aboard, we start gently.");
+      expect(body).toContain("Technique comes before load.");
+      expect(body).toContain("Ten minutes on the rower first.");
+      expect(body).toContain("Add one rep a week.");
+    });
+
+    it("holds nothing of the texts in a later version's draft", async () => {
+      // arrange
+      const { clientId, squatId } = await anaWithWrittenVersionOne();
+      await startVersionTwoWith(clientId, squatId);
+
+      // act
+      const response = await programs.openOwnProgram(
+        ANA_OWN,
+        "?week=1&day=tue",
+      );
+
+      // assert
+      expect(response.status).toBe(200);
+      const body = await response.text();
+      expect(body).toContain("Squat your bodyweight by spring.");
+      expect(body).toContain("Ten minutes on the rower first.");
+      expect(body).not.toContain("Hold your form under heavier load.");
+      expect(body).not.toContain("Fifteen minutes on the bike first.");
+      expect(body).not.toContain("Squats moved to Friday.");
+    });
+
+    it("holds a published version 2's own texts and not its change note", async () => {
+      // arrange
+      const { clientId, squatId } = await anaWithWrittenVersionOne();
+      await startVersionTwoWith(clientId, squatId);
+      await expectStatus(programs.publishStoredDraft(clientId, UTC), 200);
+
+      // act
+      const response = await programs.openOwnProgram(
+        ANA_OWN,
+        "?week=1&day=tue",
+      );
+
+      // assert
+      const body = await response.text();
+      expect(body).toContain("Hold your form under heavier load.");
+      expect(body).toContain("Fifteen minutes on the bike first.");
+      expect(body).not.toContain("Squats moved to Friday.");
+      expect(body).not.toContain("What changed");
+    });
+
+    it("sends no guide texts of her own for a version made without them", async () => {
+      // arrange
+      const squat = await library.createAccepted(COACH_SESSION, BACK_SQUAT);
+      const clientId = await programs.approvedClient(ANA_OWN);
+      await programs.start(clientId, SETUP);
+      await programs.saveOverStoredDraft(
+        clientId,
+        beginnerPlanWith(squat.id, VERSION_ONE_WORDS),
+        VERSION_ONE_WORDS.texts,
+      );
+      await programs.storeDraftWithoutGuideTexts(clientId);
+      await expectStatus(programs.publishStoredDraft(clientId, UTC), 200);
+
+      // act
+      const response = await programs.openOwnProgram(
+        ANA_OWN,
+        "?week=1&day=tue",
+      );
+
+      // assert
+      expect(response.status).toBe(200);
+      const body = await response.text();
+      expect(body).toContain("Squat your bodyweight by spring.");
+      expect(body).not.toContain("Ten minutes on the rower first.");
+    });
+  });
+
   describe("her versions", () => {
     it("lists no versions while one version is published", async () => {
       // arrange
@@ -487,6 +580,35 @@ describe("her Program page", () => {
 });
 
 /** The dated beginner plan with a filled four-week block added last. */
+/** Ana's version 1 published with her own words and texts. */
+async function anaWithWrittenVersionOne(): Promise<{
+  clientId: string;
+  squatId: string;
+}> {
+  const squat = await library.createAccepted(COACH_SESSION, BACK_SQUAT);
+  const clientId = await programs.beginnerPlanPublishedOn(
+    VERSION_ONE_PUBLISHED_AT,
+    beginnerPlanWith(squat.id, VERSION_ONE_WORDS),
+    VERSION_ONE_WORDS.texts,
+  );
+
+  return { clientId, squatId: squat.id };
+}
+
+/** A version 2 draft that holds other texts than version 1's. */
+async function startVersionTwoWith(
+  clientId: string,
+  squatId: string,
+): Promise<void> {
+  await rig.holdClock(VERSION_TWO_STARTED_AT);
+  await expectStatus(programs.startVersion(clientId, COACH_SESSION), 200);
+  await programs.saveOverStoredDraft(
+    clientId,
+    beginnerPlanWith(squatId, VERSION_TWO_WORDS),
+    VERSION_TWO_WORDS.texts,
+  );
+}
+
 function withBlockAdded(exerciseId: string, blockId: string) {
   return programPlan(
     ...beginnerPlan(exerciseId).plan.blocks,

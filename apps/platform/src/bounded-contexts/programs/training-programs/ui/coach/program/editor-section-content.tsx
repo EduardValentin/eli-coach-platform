@@ -77,6 +77,7 @@ export function EditorSectionContent({
         onRemove={() => builder.removeBlock(block.id)}
         reading={{
           content: draft.content,
+          guideTexts: draft.guideTexts,
           language: draft.language,
           level: draft.level,
           libraryExercises: builder.libraryExercises,

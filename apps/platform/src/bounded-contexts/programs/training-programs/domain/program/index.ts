@@ -139,7 +139,6 @@ export {
   type BlockSetup,
   type ProposedBlock,
 } from "./program-suggestions";
-export { templateText } from "./program-templates";
 export {
   PublishRefusals,
   type PublishRefusal,
@@ -151,7 +150,14 @@ export {
   type ProgramPublishRefusal,
   type PublishProgramResult,
 } from "./publish-program-use-case";
-export { GUIDE_TEXT_KEYS, type GuideTexts } from "./program-texts";
+export {
+  GUIDE_TEXT_KEYS,
+  guideText,
+  hasChangeNote,
+  hasCoolDown,
+  isWritten,
+  type GuideTexts,
+} from "./program-texts";
 export {
   type DraftSummary,
   type ProgramVersionSnapshot,

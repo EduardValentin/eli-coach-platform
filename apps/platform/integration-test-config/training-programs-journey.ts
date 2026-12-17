@@ -67,7 +67,66 @@ export type ProgramVersionRow = {
 };
 
 /** The texts of a save request that is not about texts. */
-export const NO_TEXTS = { guideTexts: {}, changeNote: "" };
+export const NO_TEXTS: DraftTexts = { guideTexts: {}, changeNote: "" };
+
+export type DraftTexts = {
+  guideTexts: Record<string, string>;
+  changeNote: string;
+};
+
+/** Her own words on a version: what a client and the coach's documents print in place of the standards. */
+export type VersionWords = {
+  focus: string;
+  personalNote: string;
+  foundationIntro: string;
+  texts: DraftTexts;
+};
+
+export const VERSION_ONE_WORDS: VersionWords = {
+  focus: "Squat your bodyweight by spring.",
+  personalNote: "Welcome aboard, we start gently.",
+  foundationIntro: "**Laying the groundwork**\nTechnique comes before load.",
+  texts: {
+    guideTexts: {
+      legend: "**Reading version one**\n**Reps** — how many to do.",
+      warmUp: "**Warm-up**\nTen minutes on the rower first.",
+      progression: "**How to progress:** Add one rep a week.",
+    },
+    changeNote: "",
+  },
+};
+
+export const VERSION_TWO_WORDS: VersionWords = {
+  focus: "Hold your form under heavier load.",
+  personalNote: "Now we build on that base.",
+  foundationIntro: "**Heavier groundwork**\nLoad starts to climb.",
+  texts: {
+    guideTexts: {
+      legend: "**Reading version two**\n**Reps** — now counted slowly.",
+      warmUp: "**Warm-up**\nFifteen minutes on the bike first.",
+      progression: "**How to progress:** Add a little weight each week.",
+    },
+    changeNote: "Squats moved to Friday.",
+  },
+};
+
+/** The beginner plan with her words in the header and on the Foundation block. */
+export function beginnerPlanWith(exerciseId: string, words: VersionWords) {
+  const { plan } = beginnerPlan(exerciseId);
+  const [foundation, ...later] = plan.blocks;
+
+  return {
+    ...programPlan(
+      { ...foundation, introText: words.foundationIntro },
+      ...later,
+    ),
+    header: {
+      title: "",
+      focus: words.focus,
+      personalNote: words.personalNote,
+    },
+  };
+}
 
 export type DraftRow = {
   content: unknown;
@@ -595,6 +654,7 @@ export class TrainingProgramsJourney {
   async beginnerPlanPublishedOn(
     instant: Date,
     content?: unknown,
+    texts: DraftTexts = NO_TEXTS,
   ): Promise<string> {
     const clientId = await this.approvedClient(
       clientSessionOf(ANA),
@@ -603,7 +663,7 @@ export class TrainingProgramsJourney {
     await this.rig.holdClock(instant);
     const versionOne = content ?? (await this.beginnerPlanContent());
     await this.start(clientId, PREFILLED_BEGINNER_SETUP);
-    await this.saveOverStoredDraft(clientId, versionOne);
+    await this.saveOverStoredDraft(clientId, versionOne, texts);
     const response = await this.publishStoredDraft(clientId, UTC);
 
     if (response.status !== 200) {
@@ -742,7 +802,11 @@ export class TrainingProgramsJourney {
   }
 
   /** Saves the content over her stored draft, as the builder does from the copy it read. */
-  async saveOverStoredDraft(clientId: string, content: unknown): Promise<void> {
+  async saveOverStoredDraft(
+    clientId: string,
+    content: unknown,
+    texts: DraftTexts = NO_TEXTS,
+  ): Promise<void> {
     const [program] = await this.programRowsOf(clientId);
     const [draft] = await this.draftRowsOf(clientId);
 
@@ -752,7 +816,7 @@ export class TrainingProgramsJourney {
 
     const response = await this.saveDraft(COACH_SESSION, clientId, {
       content,
-      ...NO_TEXTS,
+      ...texts,
       level: program.level,
       language: program.language,
       updatedAt: draft.updatedAt.toISOString(),
