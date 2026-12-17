@@ -1,4 +1,4 @@
-import { joinBasePath } from "~/shared/http/base-path";
+import { appAddressAt } from "~/shared/http/base-path";
 import { COACH_DISPLAY_NAME } from "~/shared/brand";
 import {
   CHECK_IN_RULES,
@@ -202,7 +202,7 @@ export class EmailCheckInNotificationsAdapter implements CheckInNotificationsPor
       ),
       when: formatCallMoment(checkIn.startsAt, audience.timeZone),
       note: checkIn.newTimeNote,
-      checkInsUrl: this.publicUrlOf(audience.checkInsPath),
+      checkInsUrl: appAddressAt(this.options, audience.checkInsPath),
       currentYear: this.currentYear(),
     };
 
@@ -219,7 +219,7 @@ export class EmailCheckInNotificationsAdapter implements CheckInNotificationsPor
 
   newTimeAccepted(notice: CheckInNotice): Promise<CheckInDelivery> {
     const audience = this.audienceOf(notice);
-    const joinUrl = this.publicUrlOf(audience.joinPath);
+    const joinUrl = appAddressAt(this.options, audience.joinPath);
     const event = this.toCalendarEvent({
       checkIn: notice.checkIn,
       joinUrl,
@@ -335,7 +335,7 @@ export class EmailCheckInNotificationsAdapter implements CheckInNotificationsPor
       clientName: this.fullNameOf(notice.client),
       note: notice.checkIn.note,
       when: this.coachMomentOf(notice),
-      reviewUrl: this.publicUrlOf(COACH_CHECK_INS_PATH),
+      reviewUrl: appAddressAt(this.options, COACH_CHECK_INS_PATH),
       currentYear: this.currentYear(),
     };
 
@@ -356,7 +356,7 @@ export class EmailCheckInNotificationsAdapter implements CheckInNotificationsPor
     const props = {
       note: notice.checkIn.note,
       when: this.clientMomentOf(notice),
-      checkInsUrl: this.publicUrlOf(CLIENT_CHECK_INS_PATH),
+      checkInsUrl: appAddressAt(this.options, CLIENT_CHECK_INS_PATH),
       currentYear: this.currentYear(),
     };
 
@@ -411,7 +411,10 @@ export class EmailCheckInNotificationsAdapter implements CheckInNotificationsPor
   private sendCoachApprovalToClient(
     notice: CheckInNotice,
   ): Promise<CheckInDelivery> {
-    const joinUrl = this.publicUrlOf(clientCheckInJoinPath(notice.checkIn.id));
+    const joinUrl = appAddressAt(
+      this.options,
+      clientCheckInJoinPath(notice.checkIn.id),
+    );
     const event = this.toCalendarEvent({
       checkIn: notice.checkIn,
       joinUrl,
@@ -442,7 +445,10 @@ export class EmailCheckInNotificationsAdapter implements CheckInNotificationsPor
     notice: CheckInNotice,
   ): Promise<CheckInDelivery> {
     const clientName = this.fullNameOf(notice.client);
-    const joinUrl = this.publicUrlOf(coachCheckInJoinPath(notice.checkIn.id));
+    const joinUrl = appAddressAt(
+      this.options,
+      coachCheckInJoinPath(notice.checkIn.id),
+    );
     const event = this.toCalendarEvent({
       checkIn: notice.checkIn,
       joinUrl,
@@ -476,7 +482,7 @@ export class EmailCheckInNotificationsAdapter implements CheckInNotificationsPor
   ): Promise<CheckInDelivery> {
     const props = {
       when: this.clientMomentOf(notice),
-      checkInsUrl: this.publicUrlOf(CLIENT_CHECK_INS_PATH),
+      checkInsUrl: appAddressAt(this.options, CLIENT_CHECK_INS_PATH),
       currentYear: this.currentYear(),
     };
 
@@ -555,7 +561,7 @@ export class EmailCheckInNotificationsAdapter implements CheckInNotificationsPor
     return {
       coachName: COACH_DISPLAY_NAME,
       when: this.weeklyMomentOf(notice),
-      checkInsUrl: this.publicUrlOf(CLIENT_CHECK_INS_PATH),
+      checkInsUrl: appAddressAt(this.options, CLIENT_CHECK_INS_PATH),
       currentYear: this.currentYear(),
     };
   }
@@ -588,13 +594,6 @@ export class EmailCheckInNotificationsAdapter implements CheckInNotificationsPor
       productName: INVITE_PRODUCT_NAME,
       uidHost: new URL(this.options.publicAppUrl).host,
     });
-  }
-
-  private publicUrlOf(path: string): string {
-    return new URL(
-      joinBasePath(this.options.appBasePath, path),
-      this.options.publicAppUrl,
-    ).toString();
   }
 
   private currentYear(): number {

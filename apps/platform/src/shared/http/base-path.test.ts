@@ -79,3 +79,47 @@ describe("the app's public address", () => {
     },
   );
 });
+
+describe("the public address of one of the app's paths", () => {
+  it("joins the origin, the base path and the path", async () => {
+    // arrange
+    const { appAddressAt } = await import("./base-path");
+    const options = {
+      publicAppUrl: "https://evoa.example",
+      appBasePath: "/eli-coach-platform",
+    };
+
+    // act
+    const address = appAddressAt(options, "/client/settings");
+
+    // assert
+    expect(address).toBe(
+      "https://evoa.example/eli-coach-platform/client/settings",
+    );
+  });
+
+  it.each([
+    ["client/settings", "https://evoa.example/client/settings"],
+    [
+      "/store?payment=cancelled",
+      "https://evoa.example/store?payment=cancelled",
+    ],
+    ["/", "https://evoa.example/"],
+  ])(
+    "reads %j under the root base path as %j",
+    async (targetPath, expected) => {
+      // arrange
+      const { appAddressAt } = await import("./base-path");
+      const options = {
+        publicAppUrl: "https://evoa.example/",
+        appBasePath: "/",
+      };
+
+      // act
+      const address = appAddressAt(options, targetPath);
+
+      // assert
+      expect(address).toBe(expected);
+    },
+  );
+});

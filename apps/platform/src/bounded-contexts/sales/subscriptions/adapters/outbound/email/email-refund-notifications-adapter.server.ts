@@ -1,4 +1,4 @@
-import { joinBasePath } from "~/shared/http/base-path";
+import { appAddressAt } from "~/shared/http/base-path";
 import type {
   RefundDueNotice,
   RefundNotificationsPort,
@@ -26,13 +26,10 @@ export class EmailRefundNotificationsAdapter implements RefundNotificationsPort 
   async notifyRefundDue(notice: RefundDueNotice): Promise<"sent" | "failed"> {
     const content = createRefundDueEmailContent({
       notice,
-      clientPageUrl: new URL(
-        joinBasePath(
-          this.options.appBasePath,
-          coachClientPath(notice.client.clientId),
-        ),
-        this.options.publicAppUrl,
-      ).toString(),
+      clientPageUrl: appAddressAt(
+        this.options,
+        coachClientPath(notice.client.clientId),
+      ),
       currentYear: this.options.clockPort.now().getUTCFullYear(),
     });
     const result = await this.productEmailPort.send({

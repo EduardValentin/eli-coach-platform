@@ -1,4 +1,4 @@
-import { joinBasePath } from "~/shared/http/base-path";
+import { appAddressAt } from "~/shared/http/base-path";
 import type {
   CancelSubscriptionUseCase,
   OpenPaymentMethodSessionUseCase,
@@ -172,7 +172,7 @@ export class SubscriptionController {
       .requireAccount({ role: "CLIENT" });
     const result = await this.options.openPaymentMethodSessionUseCase.execute({
       authSubjectId: account.authSubjectId,
-      returnUrl: this.publicUrl(CLIENT_SETTINGS_PATH),
+      returnUrl: appAddressAt(this.options, CLIENT_SETTINGS_PATH),
     });
 
     switch (result.status) {
@@ -185,13 +185,6 @@ export class SubscriptionController {
       case "not_found":
         throw createNotFoundResponse();
     }
-  }
-
-  private publicUrl(path: string): string {
-    return new URL(
-      joinBasePath(this.options.appBasePath, path),
-      this.options.publicAppUrl,
-    ).toString();
   }
 }
 

@@ -1,4 +1,4 @@
-import { joinBasePath } from "~/shared/http/base-path";
+import { appAddressAt } from "~/shared/http/base-path";
 import {
   COACHING_BUNDLES,
   type PriceTier,
@@ -147,8 +147,9 @@ export class CheckoutsController {
         rawToken: token,
         bundleId,
         startChoice,
-        successUrl: `${this.publicUrl(CHECKOUT_COMPLETE_PATH)}?session=${CHECKOUT_SESSION_ID_PLACEHOLDER}`,
-        cancelUrl: this.publicUrl(
+        successUrl: `${appAddressAt(this.options, CHECKOUT_COMPLETE_PATH)}?session=${CHECKOUT_SESSION_ID_PLACEHOLDER}`,
+        cancelUrl: appAddressAt(
+          this.options,
           selectBundlePath({
             payment: "cancelled",
             bundle: bundleId,
@@ -226,13 +227,6 @@ export class CheckoutsController {
 
   private redirectInApp(path: string): Response {
     return redirect(path, SEE_OTHER);
-  }
-
-  private publicUrl(path: string): string {
-    return new URL(
-      joinBasePath(this.options.appBasePath, path),
-      this.options.publicAppUrl,
-    ).toString();
   }
 }
 

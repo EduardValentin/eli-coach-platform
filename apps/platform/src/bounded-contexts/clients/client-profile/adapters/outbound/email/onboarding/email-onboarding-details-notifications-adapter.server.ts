@@ -1,4 +1,4 @@
-import { joinBasePath } from "~/shared/http/base-path";
+import { appAddressAt } from "~/shared/http/base-path";
 import type { OnboardingDetailsNotificationsPort } from "~/bounded-contexts/clients/client-profile/domain/client-onboarding";
 import type { ClockPort } from "~/bounded-contexts/clients/client-profile/domain/clock-port";
 import type { ProductEmailPort } from "~/shared/email/index.server";
@@ -46,9 +46,6 @@ export class EmailOnboardingDetailsNotificationsAdapter implements OnboardingDet
   }
 
   private clientPortalUrl(): string {
-    return new URL(
-      joinBasePath(this.options.appBasePath, CLIENT_PORTAL_PATH),
-      this.options.publicAppUrl,
-    ).toString();
+    return appAddressAt(this.options, CLIENT_PORTAL_PATH);
   }
 }
