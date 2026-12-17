@@ -17,14 +17,20 @@ import {
 import {
   $addUpdateTag,
   $createParagraphNode,
+  $createRangeSelection,
+  $getNearestNodeFromDOMNode,
   $getRoot,
   $getSelection,
   $isElementNode,
   $isRangeSelection,
   $isRootNode,
   $isTextNode,
+  $setSelection,
   COMMAND_PRIORITY_HIGH,
   createEditor,
+  DRAGEND_COMMAND,
+  DRAGSTART_COMMAND,
+  DROP_COMMAND,
   FORMAT_TEXT_COMMAND,
   INSERT_LINE_BREAK_COMMAND,
   INSERT_PARAGRAPH_COMMAND,
@@ -32,6 +38,8 @@ import {
   KEY_ESCAPE_COMMAND,
   PASTE_COMMAND,
   PASTE_TAG,
+  ParagraphNode,
+  TabNode,
   TextNode,
   type EditorThemeClasses,
   type ElementNode,
@@ -45,6 +53,7 @@ import { Bold, Heading, Italic, List } from "lucide-react";
 
 import { cn } from "../lib/cn";
 import { ToggleGroup, ToggleGroupItem } from "../primitives";
+import { FIELD_FRAME_CLASS } from "../primitives/field-frame";
 import {
   caretMargin,
   caretScrollDistance,
@@ -201,9 +210,26 @@ function $paragraphFrom(
   return paragraph;
 }
 
+const HIDDEN_STYLE = "display: none";
+
+function $toPlainText(text: TextNode, keptStyle: string) {
+  if (text.getStyle() !== "" && text.getStyle() !== keptStyle)
+    text.setStyle("");
+  if (text.getMode() !== "normal") text.setMode("normal");
+  if (text.getDetail() !== 0) text.setDetail(0);
+}
+
+function $toPlainLine(element: ElementNode) {
+  if (element.getFormatType() !== "") element.setFormat("");
+  if (element.getIndent() !== 0) element.setIndent(0);
+  if (element.getDirection() !== null) element.setDirection(null);
+}
+
+/** `keptStyle` is the one style the editor sets itself: the hidden lead separator's. */
 function registerAllowedContent(
   editor: LexicalEditor,
   tools: readonly RichTextTool[],
+  keptStyle: string,
 ): () => void {
   const formats = allowedFormats(tools);
   const headingEmphasis = formats.includes("bold") ? "bold" : null;
@@ -212,8 +238,15 @@ function registerAllowedContent(
       TEXT_FORMATS.filter(
         (format) => !formats.includes(format) && text.hasFormat(format),
       ).forEach((format) => text.toggleFormat(format));
+      $toPlainText(text, keptStyle);
     }),
+    editor.registerNodeTransform(TabNode, (tab) => {
+      if (tab.getStyle() !== "") tab.setStyle("");
+    }),
+    editor.registerNodeTransform(ParagraphNode, $toPlainLine),
+    editor.registerNodeTransform(ListItemNode, $toPlainLine),
     editor.registerNodeTransform(HeadingNode, (heading) => {
+      $toPlainLine(heading);
       const firstLine =
         $isRootNode(heading.getParent()) &&
         heading.getIndexWithinParent() === 0;
@@ -221,6 +254,7 @@ function registerAllowedContent(
       heading.replace($paragraphFrom(heading, headingEmphasis));
     }),
     editor.registerNodeTransform(ListNode, (list) => {
+      $toPlainLine(list);
       if (tools.includes("list")) return;
       list
         .getChildren()
@@ -329,28 +363,95 @@ function $insertLines(lines: readonly string[]) {
 
 const LEXICAL_CLIPBOARD_TYPE = "application/x-lexical-editor";
 
+function $insertWords(transfer: DataTransfer, lines: "one" | "many") {
+  $addUpdateTag(PASTE_TAG);
+  const pasted = pastedLines(transfer);
+  $insertLines(lines === "one" ? [pasted.join(" ")] : pasted);
+}
+
+function domPointAt(event: DragEvent): { node: Node; offset: number } | null {
+  const position = document.caretPositionFromPoint?.(
+    event.clientX,
+    event.clientY,
+  );
+  if (position) return { node: position.offsetNode, offset: position.offset };
+  const range = document.caretRangeFromPoint?.(event.clientX, event.clientY);
+  return range
+    ? { node: range.startContainer, offset: range.startOffset }
+    : null;
+}
+
+function $selectDropPoint(event: DragEvent) {
+  const point = domPointAt(event);
+  const node = point && $getNearestNodeFromDOMNode(point.node);
+  if (!point || !node) return;
+  const selection = $createRangeSelection();
+  if ($isTextNode(node)) {
+    selection.anchor.set(node.getKey(), point.offset, "text");
+    selection.focus.set(node.getKey(), point.offset, "text");
+  } else {
+    const parentKey = node.getParentOrThrow().getKey();
+    const offset = node.getIndexWithinParent() + 1;
+    selection.anchor.set(parentKey, offset, "element");
+    selection.focus.set(parentKey, offset, "element");
+  }
+  $setSelection(selection);
+}
+
 function registerPastedWords(
   editor: LexicalEditor,
   lines: "one" | "many",
 ): () => void {
-  return editor.registerCommand(
-    PASTE_COMMAND,
-    (event) => {
-      const clipboard = clipboardOf(event);
-      if (!clipboard || !$rangeSelection()) return false;
-      if (lines === "many" && clipboard.types.includes(LEXICAL_CLIPBOARD_TYPE))
+  let draggedFromHere = false;
+  return registerAll(
+    editor.registerCommand(
+      PASTE_COMMAND,
+      (event) => {
+        const clipboard = clipboardOf(event);
+        if (!clipboard || !$rangeSelection()) return false;
+        if (
+          lines === "many" &&
+          clipboard.types.includes(LEXICAL_CLIPBOARD_TYPE)
+        )
+          return false;
+        event.preventDefault();
+        $insertWords(clipboard, lines);
+        return true;
+      },
+      COMMAND_PRIORITY_HIGH,
+    ),
+    editor.registerCommand(
+      DRAGSTART_COMMAND,
+      () => {
+        draggedFromHere = true;
         return false;
-      event.preventDefault();
-      $addUpdateTag(PASTE_TAG);
-      const pasted = pastedLines(clipboard);
-      $insertLines(lines === "one" ? [pasted.join(" ")] : pasted);
-      return true;
-    },
-    COMMAND_PRIORITY_HIGH,
+      },
+      COMMAND_PRIORITY_HIGH,
+    ),
+    editor.registerCommand(
+      DRAGEND_COMMAND,
+      () => {
+        draggedFromHere = false;
+        return false;
+      },
+      COMMAND_PRIORITY_HIGH,
+    ),
+    editor.registerCommand(
+      DROP_COMMAND,
+      (event) => {
+        const transfer = event.dataTransfer;
+        if (!transfer || transfer.files.length > 0) return false;
+        if (lines === "many" && draggedFromHere) return false;
+        event.preventDefault();
+        $selectDropPoint(event);
+        if (!$rangeSelection()) return true;
+        $insertWords(transfer, lines);
+        return true;
+      },
+      COMMAND_PRIORITY_HIGH,
+    ),
   );
 }
-
-const HIDDEN_STYLE = "display: none";
 
 function escapedPattern(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -458,7 +559,7 @@ function registerEditor(editor: LexicalEditor, setup: EditorSetup) {
     registerRichText(editor),
     registerList(editor),
     registerHistory(editor, createEmptyHistoryState(), 300),
-    registerAllowedContent(editor, tools),
+    registerAllowedContent(editor, tools, leadSeparator ? HIDDEN_STYLE : ""),
     registerShortcuts(editor, tools),
     registerPastedWords(editor, lines),
     lines === "one" ? registerSingleLine(editor) : () => {},
@@ -577,8 +678,7 @@ const TOOL_SPECS: Record<RichTextTool, ToolSpec> = {
 };
 
 const FRAME_CLASS = {
-  field:
-    "box-content min-w-0 rounded-field border border-control-border-soft bg-surface-base px-3 py-2",
+  field: cn(FIELD_FRAME_CLASS, "box-content w-auto min-w-0 px-3 py-2"),
   outline:
     "min-w-0 rounded-field outline-1 outline-offset-8 outline-control-border-soft [--focus-ring-halo:0_0_#0000] [--focus-ring-offset:8px]",
 } as const;

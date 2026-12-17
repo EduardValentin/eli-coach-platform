@@ -2,7 +2,13 @@
 
 import "@testing-library/jest-dom/vitest";
 
-import { act, cleanup, render, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
   $createParagraphNode,
@@ -146,6 +152,52 @@ function htmlClipboard(html: string): DataTransfer {
     getData: (type: string) => (type === "text/html" ? html : ""),
   } as unknown as DataTransfer;
 }
+
+function lexicalClipboard(nodes: readonly object[]): DataTransfer {
+  const payload = JSON.stringify({ namespace: "rich-text", nodes });
+  const types = ["application/x-lexical-editor", "text/plain"];
+  return {
+    types,
+    files: [],
+    items: [],
+    getData: (type: string) => {
+      if (type === "application/x-lexical-editor") return payload;
+      return type === "text/plain" ? "Red words" : "";
+    },
+  } as unknown as DataTransfer;
+}
+
+function plainTransfer(text: string): DataTransfer {
+  return {
+    types: ["text/plain"],
+    files: [],
+    items: [],
+    getData: (type: string) => (type === "text/plain" ? text : ""),
+  } as unknown as DataTransfer;
+}
+
+const FORGED_NODES = [
+  {
+    type: "paragraph",
+    version: 1,
+    direction: "rtl",
+    format: "center",
+    indent: 3,
+    textFormat: 0,
+    textStyle: "",
+    children: [
+      {
+        type: "text",
+        version: 1,
+        text: "Red words",
+        format: 0,
+        mode: "token",
+        detail: 1,
+        style: "color: red; font-size: 40px",
+      },
+    ],
+  },
+];
 
 const PASTED_PAGE =
   '<h1>Plan</h1><p>See <a href="https://x.test">this</a> <img src="x.png" alt="pic"></p><table><tr><td>A</td><td>B</td></tr></table>';
@@ -591,6 +643,64 @@ describe("RichTextEditor", () => {
     expect(
       screen.getByRole("textbox", { name: "Warm-up" }).querySelectorAll("p"),
     ).toHaveLength(3);
+  });
+
+  it("a forged copy from another editor brings its words with no style of its own", async () => {
+    // arrange
+    const { user, handle, saved } = renderEditor({
+      value: "Rest",
+      tools: ["bold", "italic", "list"],
+    });
+    await focusAtEnd(handle);
+
+    // act
+    await user.paste(lexicalClipboard(FORGED_NODES));
+
+    // assert
+    const box = screen.getByRole("textbox", { name: "Split text" });
+    expect(box).toHaveTextContent("Red words");
+    expect(box.querySelector("[style]")).toBeNull();
+    expect(box.querySelector('[dir="rtl"]')).toBeNull();
+    expect(saved.at(-1)).toContain("Red words");
+  });
+
+  it("a drop into a single line field leaves one line", async () => {
+    // arrange
+    const { handle, saved } = renderEditor({
+      value: "Twice a week",
+      tools: [],
+      lines: "one",
+    });
+    await focusAtEnd(handle);
+    const box = screen.getByRole("textbox", { name: "Split text" });
+
+    // act
+    await act(async () => {
+      fireEvent.drop(box, { dataTransfer: plainTransfer("and\nmore\nrest") });
+    });
+
+    // assert
+    expect(saved.at(-1)).toBe("Twice a weekand more rest");
+    expect(box.querySelectorAll("p")).toHaveLength(1);
+  });
+
+  it("a drop brings plain words, never a copy's own nodes", async () => {
+    // arrange
+    const { handle, saved } = renderEditor({
+      value: "Rest",
+      tools: ["bold", "italic", "list"],
+    });
+    await focusAtEnd(handle);
+    const box = screen.getByRole("textbox", { name: "Split text" });
+
+    // act
+    await act(async () => {
+      fireEvent.drop(box, { dataTransfer: lexicalClipboard(FORGED_NODES) });
+    });
+
+    // assert
+    expect(saved.at(-1)).toBe("RestRed words");
+    expect(box.querySelector("[style]")).toBeNull();
   });
 
   it("the server renders the field, its name and its hint", () => {
