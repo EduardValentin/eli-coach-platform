@@ -14,12 +14,15 @@ import { BACK_LINK_CLASS } from "~/shared/design-system/portal";
 import {
   ExerciseDetailContext,
   type ExerciseDetailContent,
+  type ProgressionReading,
 } from "./exercise-detail-content";
 import { useShowsArchivedMark } from "./archived-mark";
 import { ArchivedBadge } from "./exercise-name-button";
+import { PROGRESSION_TITLE } from "./lead-ins";
 import { nonEmptyLines } from "./program-view";
 import { SwapRows } from "./swap-list";
 import { TargetsSummary } from "./targets-summary";
+import { TemplateBody } from "./text-parts";
 
 type Shown = { detail: ExerciseDetailContent; swap: LibraryExercise | null };
 
@@ -37,6 +40,23 @@ function DetailSection({
       <h3 className={EYEBROW_CLASS}>{title}</h3>
       {children}
     </section>
+  );
+}
+
+function Progression({ progression }: { progression: ProgressionReading }) {
+  return (
+    <DetailSection title={PROGRESSION_TITLE}>
+      {progression.kind === "rule" ? (
+        <p className="text-sm leading-relaxed text-text-secondary">
+          {progression.text}
+        </p>
+      ) : (
+        <TemplateBody
+          className="text-text-secondary"
+          paragraphs={progression.paragraphs}
+        />
+      )}
+    </DetailSection>
   );
 }
 
@@ -201,11 +221,7 @@ function DetailBody({ shown, onOpenSwap, onBack }: DetailBodyProps) {
           </DetailSection>
         )}
         {!swap && detail.progression && (
-          <DetailSection title="How to progress">
-            <p className="text-sm leading-relaxed text-text-secondary">
-              {detail.progression}
-            </p>
-          </DetailSection>
+          <Progression progression={detail.progression} />
         )}
       </div>
     </div>

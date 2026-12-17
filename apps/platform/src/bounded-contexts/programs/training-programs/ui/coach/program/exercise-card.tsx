@@ -335,7 +335,10 @@ export function ExerciseCard({
   const detail = rowExerciseDetail({
     session,
     row: firstWeek,
-    progression: row.progression.kind === "custom" ? row.progression.text : "",
+    progression:
+      row.progression.kind === "custom" && row.progression.text
+        ? { kind: "rule", text: row.progression.text }
+        : null,
     findExercise: (id) => libraryExercises.find((item) => item.id === id),
   });
 

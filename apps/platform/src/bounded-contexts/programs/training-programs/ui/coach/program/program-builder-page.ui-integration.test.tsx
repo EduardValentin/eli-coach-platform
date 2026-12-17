@@ -660,7 +660,11 @@ describe("saving the draft as she works", () => {
       expect(screen.queryByRole("alert")).not.toBeInTheDocument(),
     );
     expect(draftLine()).toHaveTextContent("· Saved");
-    expect(screen.getByRole("status")).toHaveTextContent("All changes saved.");
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent(
+        "All changes saved.",
+      ),
+    );
   });
 
   it("tries again at once on Try again now, and says when it is still not saved", async () => {
@@ -702,7 +706,11 @@ describe("saving the draft as she works", () => {
       expect(screen.queryByRole("alert")).not.toBeInTheDocument(),
     );
     expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
-    expect(screen.getByRole("status")).toHaveTextContent("All changes saved.");
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent(
+        "All changes saved.",
+      ),
+    );
   });
 
   it("treats a save sent back to sign in as not saved", async () => {

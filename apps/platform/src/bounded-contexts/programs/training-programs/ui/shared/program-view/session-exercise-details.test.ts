@@ -129,7 +129,7 @@ describe("row details", () => {
     const input = {
       session: SESSION,
       row: WEEK_ROW,
-      progression: "Add a rep each week",
+      progression: { kind: "rule", text: "Add a rep each week" } as const,
       findExercise,
     };
 
@@ -138,7 +138,10 @@ describe("row details", () => {
 
     // assert
     expect(detail?.cues).toBe("Brace");
-    expect(detail?.progression).toBe("Add a rep each week");
+    expect(detail?.progression).toEqual({
+      kind: "rule",
+      text: "Add a rep each week",
+    });
     expect(detail?.swaps.map((swap) => swap.id)).toEqual(["lunge", "press"]);
     expect(detail?.swapContext).toBe("Swap for A · Squat");
     expect(detail?.targets.map((target) => target.term)).toEqual([

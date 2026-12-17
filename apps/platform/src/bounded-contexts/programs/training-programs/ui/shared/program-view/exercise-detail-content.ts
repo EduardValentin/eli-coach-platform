@@ -2,7 +2,13 @@ import { createContext, useContext } from "react";
 
 import type { LibraryExercise } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
+import type { TemplateParagraph } from "./program-text";
 import type { Target } from "./targets";
+
+/** How a row progresses: the coach's own rule as she wrote it, or the program's guide text. */
+export type ProgressionReading =
+  | { kind: "rule"; text: string }
+  | { kind: "guide"; paragraphs: readonly TemplateParagraph[] };
 
 export type ExerciseDetailContent = {
   exercise: LibraryExercise;
@@ -10,7 +16,7 @@ export type ExerciseDetailContent = {
   cues: string;
   swaps: readonly LibraryExercise[];
   swapContext: string;
-  progression: string;
+  progression: ProgressionReading | null;
 };
 
 type ExerciseDetailInput = Pick<ExerciseDetailContent, "targets"> &
@@ -31,7 +37,7 @@ export function exerciseDetailOf(
     cues: "",
     swaps: [],
     swapContext: "",
-    progression: "",
+    progression: null,
     ...input,
     exercise,
   };

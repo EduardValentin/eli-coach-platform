@@ -1,7 +1,9 @@
 import type { TemplateParagraph } from "./program-text";
 
+export const PROGRESSION_TITLE = "How to progress";
+
 /** The lead-in of a coach's own progression rule, wherever the rule is printed. */
-export const CUSTOM_PROGRESSION_LEAD = "How to progress.";
+export const CUSTOM_PROGRESSION_LEAD = `${PROGRESSION_TITLE}.`;
 
 const OPENING_LEAD_IN = /^([^:?,.]{3,40}[:?,])\s+(.+)$/;
 const SENTENCE_END = /[.:?!]$/;

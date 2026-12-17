@@ -883,6 +883,81 @@ describe("an opened session day's own texts", () => {
     expect(within(openedDay()).queryByText(/finding your weights/)).toBeNull();
   });
 
+  it("reads an edited calibration text as its paragraphs and its list", async () => {
+    // arrange
+    const hypertrophyRows = [
+      row("press", BENCH.id, {
+        startSets: [working("press-1", [8, 12], 3, 60)],
+      }),
+    ];
+
+    // act
+    await renderPage(
+      programWithDays({
+        hypertrophyRows,
+        hypertrophy: { calibrationWeek: true },
+        guideTexts: {
+          calibration:
+            "**Week one.** Start light.\nWrite it *all* down.\n— Weight\n— Reps",
+        },
+      }),
+      "/?week=5&day=mon",
+    );
+
+    // assert
+    const opening = within(openedDay()).getByText("Week one.");
+    expect(opening.closest("p")).toHaveTextContent("Week one. Start light.");
+    expect(within(openedDay()).getByText("all").tagName).toBe("EM");
+    expect(within(openedDay()).getByText("all").closest("p")).toHaveTextContent(
+      /^Write it all down\.$/,
+    );
+    expect(
+      within(opening.closest("div") as HTMLElement)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual(["Weight", "Reps"]);
+  });
+
+  it("reads an edited progression guide in an exercise's detail with its lead-ins, its emphasis and its list", async () => {
+    // arrange
+    const user = userEvent.setup();
+    await renderPage(
+      programWithDays({
+        guideTexts: {
+          progression:
+            "**How to progress:** Follow the week's targets.\n**Add weight** when you reach the top of the range.\nGo *slowly*.\n— One rep\n— Then weight",
+        },
+      }),
+      MONDAY_OF_WEEK_1,
+    );
+
+    // act
+    await user.click(
+      within(openedDay()).getByRole("button", { name: "Back squat" }),
+    );
+
+    // assert
+    const detail = await screen.findByRole("dialog", { name: "Back squat" });
+    const section = progressionSection(detail);
+    expect(
+      Array.from(section.querySelectorAll("p")).map((p) => p.textContent),
+    ).toEqual([
+      "Follow the week's targets.",
+      "Add weight when you reach the top of the range.",
+      "Go slowly.",
+    ]);
+    expect(within(section).getByText("Add weight")).toHaveClass(
+      "font-semibold",
+    );
+    expect(within(section).getByText("slowly").tagName).toBe("EM");
+    expect(
+      within(section)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual(["One rep", "Then weight"]);
+    expect(section).not.toHaveTextContent("*");
+  });
+
   it("shows no calibration note in a calibration week when she cleared the text", async () => {
     // arrange, act
     await renderPage(
@@ -1361,12 +1436,16 @@ function readingOf(names: readonly string[]) {
   });
 }
 
-function progressionOf(detail: HTMLElement): string {
+function progressionSection(detail: HTMLElement): HTMLElement {
   const heading = within(detail).getByRole("heading", {
     name: "How to progress",
   });
 
-  return heading.nextElementSibling?.textContent ?? "";
+  return heading.nextElementSibling as HTMLElement;
+}
+
+function progressionOf(detail: HTMLElement): string {
+  return progressionSection(detail).textContent ?? "";
 }
 
 async function renderPage(view: PublishedProgramPage, address: string) {
