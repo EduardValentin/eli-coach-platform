@@ -26,9 +26,11 @@ export function calendarDayOf(instant: string, timeZone: string): CalendarDay {
 }
 
 export function dayMonthText(day: CalendarDay): string {
-  const { day: date, month } = day.parts();
+  return `${day.parts().day} ${shortMonthText(day)}`;
+}
 
-  return `${date} ${shortMonthName(month)}`;
+export function shortMonthText(day: CalendarDay): string {
+  return shortMonthName(day.parts().month);
 }
 
 export function longDayMonthText(day: CalendarDay): string {
@@ -49,6 +51,25 @@ export function dayRangeText(first: CalendarDay, last: CalendarDay): string {
   return sameMonth
     ? `${start.day}–${dayMonthText(last)}`
     : `${dayMonthText(first)}–${dayMonthText(last)}`;
+}
+
+const NO_BREAK = "\u00a0";
+
+function longDayMonthJoined(day: CalendarDay): string {
+  const { day: date, month } = day.parts();
+
+  return `${date}${NO_BREAK}${MONTH_NAMES[month - 1]}`;
+}
+
+/** Breaks, if at all, only after the dash, so no line starts with "–". */
+export function longRangeText(first: CalendarDay, last: CalendarDay): string {
+  const start = first.parts();
+  const end = last.parts();
+  if (start.year === end.year && start.month === end.month) {
+    return `${start.day}–${longDayMonthJoined(last)}`;
+  }
+
+  return `${longDayMonthJoined(first)}${NO_BREAK}– ${longDayMonthJoined(last)}`;
 }
 
 export function spokenRangeText(first: CalendarDay, last: CalendarDay): string {

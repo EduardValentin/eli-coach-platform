@@ -20,6 +20,8 @@ const PROGRAM_DRAFT_DISCARD_SEGMENT = `${PROGRAM_DRAFT_SEGMENT}/discard`;
 
 const PROGRAM_VERSIONS_SEGMENT = `${PROGRAM_SEGMENT}/versions`;
 
+const PROGRAM_DOCUMENT_SEGMENT = `${PROGRAM_SEGMENT}/document`;
+
 const COACH_CLIENTS_API = "/api/coach/clients";
 
 const CLIENT_PROGRAM_API = "/api/client/program";
@@ -28,11 +30,21 @@ export const CLIENT_PROGRAM_ROUTE_SEGMENT = PROGRAM_SEGMENT;
 
 export const CLIENT_PROGRAM_PATH = `${CLIENT_PORTAL_PATH}/${CLIENT_PROGRAM_ROUTE_SEGMENT}`;
 
+export const CLIENT_PROGRAM_DOCUMENT_ROUTE_SEGMENT = `${PROGRAM_DOCUMENT_SEGMENT}/:version?`;
+
+const CLIENT_EXERCISES_SEGMENT = "exercises";
+
+export const CLIENT_EXERCISES_PATH = `${CLIENT_PORTAL_PATH}/${CLIENT_EXERCISES_SEGMENT}`;
+
+export const CLIENT_EXERCISE_ROUTE_SEGMENT = `${CLIENT_EXERCISES_SEGMENT}/:exerciseId`;
+
 export const PROGRAM_SETUP_ROUTE_SEGMENT = `${COACH_CLIENTS_ROUTE_SEGMENT}/:clientId/${PROGRAM_SETUP_SEGMENT}`;
 
 export const PROGRAM_PAGE_ROUTE_SEGMENT = `${COACH_CLIENTS_ROUTE_SEGMENT}/:clientId/${PROGRAM_SEGMENT}`;
 
 export const PROGRAM_BUILDER_ROUTE_SEGMENT = `${COACH_CLIENTS_ROUTE_SEGMENT}/:clientId/${PROGRAM_DRAFT_SEGMENT}`;
+
+export const PROGRAM_DOCUMENT_ROUTE_SEGMENT = `${COACH_CLIENTS_ROUTE_SEGMENT}/:clientId/${PROGRAM_DOCUMENT_SEGMENT}/:version`;
 
 export const COACH_PROGRAM_ROUTE_HANDLE = {
   portal: COACH_PORTAL_ROUTE_SEGMENT,
@@ -54,6 +66,13 @@ export function programPagePath(clientId: string): string {
   return `${coachClientPath(clientId)}/${PROGRAM_SEGMENT}`;
 }
 
+export function programDocumentPath(
+  clientId: string,
+  versionNumber: number,
+): string {
+  return `${coachClientPath(clientId)}/${PROGRAM_DOCUMENT_SEGMENT}/${versionNumber}`;
+}
+
 export function programBuilderPath(clientId: string): string {
   return `${coachClientPath(clientId)}/${PROGRAM_DRAFT_SEGMENT}`;
 }
@@ -72,6 +91,18 @@ export function programDraftDiscardPath(clientId: string): string {
 
 export function programVersionStartPath(clientId: string): string {
   return `${COACH_CLIENTS_API}/${encodeURIComponent(clientId)}/${PROGRAM_VERSIONS_SEGMENT}`;
+}
+
+export function ownProgramDocumentPath(versionNumber?: number): string {
+  const document = `${CLIENT_PORTAL_PATH}/${PROGRAM_DOCUMENT_SEGMENT}`;
+
+  return versionNumber === undefined
+    ? document
+    : `${document}/${versionNumber}`;
+}
+
+export function ownExercisePath(exerciseId: string): string {
+  return `${CLIENT_PORTAL_PATH}/${CLIENT_EXERCISES_SEGMENT}/${encodeURIComponent(exerciseId)}`;
 }
 
 export function ownExerciseVideoPath(

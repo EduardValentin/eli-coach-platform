@@ -11,6 +11,7 @@ import {
   withCardioDaysRested,
   withEveryBlockFilled,
   withFirstBlockFilled,
+  withSessionHeld,
 } from "./program-seed";
 
 function emptySession(name: string): Session {
@@ -117,6 +118,37 @@ describe("withFirstBlockFilled", () => {
 
     // assert
     expect(filling).toThrow('The draft has no session named "Full Body C".');
+  });
+});
+
+describe("withSessionHeld", () => {
+  it("holds the named session's rows on one custom rule and leaves the others on the double progression", () => {
+    // arrange
+    const filled = withFirstBlockFilled(content, library);
+
+    // act
+    const held = withSessionHeld(filled, "Full Body A");
+
+    // assert
+    const [block] = held.plan.blocks;
+    expect(
+      block!.sessions.map(({ name, rows }) => [
+        name,
+        rows.map((row) => row.progression.kind),
+      ]),
+    ).toEqual([
+      ["Full Body A", ["custom"]],
+      ["Full Body B", ["double"]],
+      ["Full Body C", ["double"]],
+    ]);
+  });
+
+  it("names the session a draft does not hold", () => {
+    // act
+    const holding = () => withSessionHeld(content, "Full Body D");
+
+    // assert
+    expect(holding).toThrow('The draft has no session named "Full Body D".');
   });
 });
 

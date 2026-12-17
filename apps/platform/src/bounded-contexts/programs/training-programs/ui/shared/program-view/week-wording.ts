@@ -32,8 +32,8 @@ type WeekOfBlock = {
   weekOfBlock: number;
 };
 
-/** `long` "Foundation block, week 1 of 4"; `short` "Foundation, week 1 of 4". A one-week block drops the week of block: "Deload block", "Deload". */
-type WeekOfBlockStyle = "long" | "short";
+/** `long` "Foundation block, week 1 of 4"; `short` "Foundation, week 1 of 4"; `heading` "Foundation · week 1 of 4". A one-week block drops the week of block: "Deload block", "Deload", "Deload week". */
+type WeekOfBlockStyle = "long" | "short" | "heading";
 
 export function weekOfPlanText(week: WeekOfPlan): string {
   return `Week ${week.weekOfPlan} of ${week.totalWeeks}`;
@@ -45,11 +45,14 @@ export function weekOfBlockText(
 ): string {
   const name = blockName(week.block);
   if (week.block.weeks === 1) {
-    return style === "long" ? `${name} block` : name;
+    return { long: `${name} block`, short: name, heading: `${name} week` }[
+      style
+    ];
   }
   const part = `week ${week.weekOfBlock} of ${week.block.weeks}`;
+  if (style === "long") return `${name} block, ${part}`;
 
-  return style === "long" ? `${name} block, ${part}` : `${name}, ${part}`;
+  return style === "short" ? `${name}, ${part}` : `${name} · ${part}`;
 }
 
 type DayLength = { shown: string; spoken: string };

@@ -82,6 +82,37 @@ describe("her Program page", () => {
     expect(screen.queryByRole("link", { name: /PDF/ })).not.toBeInTheDocument();
   });
 
+  it("shows PDF beside the title, named with the version, leading to /client/program/document", async () => {
+    // arrange, act
+    const { container } = renderProgramPage({
+      program: PUBLISHED,
+      programStatus: null,
+    });
+
+    // assert
+    await screen.findByRole("heading", { level: 2, name: "Plan" });
+    const header = container.querySelector("header") as HTMLElement;
+    const pdf = within(header).getByRole("link", {
+      name: "PDF: download version 1",
+    });
+    expect(pdf).toHaveAttribute("href", "/client/program/document");
+    expect(pdf).toHaveTextContent("PDF");
+  });
+
+  it("shows no versions list and still the PDF link with a single published version", async () => {
+    // arrange, act
+    renderProgramPage({ program: PUBLISHED, programStatus: null });
+
+    // assert
+    await screen.findByRole("heading", { level: 2, name: "Plan" });
+    expect(
+      screen.queryByRole("heading", { name: "Versions" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "PDF: download version 1" }),
+    ).toBeInTheDocument();
+  });
+
   it("keeps the title and any action on one row once her program is published", async () => {
     // arrange, act
     const { container } = renderProgramPage({

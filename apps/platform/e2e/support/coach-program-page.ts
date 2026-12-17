@@ -279,6 +279,12 @@ export class CoachProgramPage {
     ).toBeVisible();
   }
 
+  async openDocument(): Promise<void> {
+    await this.page
+      .getByRole("link", { name: "Open document", exact: true })
+      .click();
+  }
+
   async expectPublishedToast(version: number): Promise<void> {
     await expect(
       this.page.getByText(`Version ${version} published`, { exact: true }),

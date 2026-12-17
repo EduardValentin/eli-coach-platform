@@ -243,6 +243,31 @@ describe("PortalShell active link", () => {
   });
 });
 
+describe("PortalShell covered paths", () => {
+  it("marks the link that covers a page outside its own address as the current page", () => {
+    // arrange, act
+    renderShell({
+      initialPath: "/coach/library/7",
+      links: [
+        ...portalLinks.slice(0, 1),
+        { ...portalLinks[1], covers: ["/coach/library"] },
+      ],
+    });
+
+    // assert
+    const sidebar = screen.getByRole("complementary", {
+      name: "Coach portal sidebar",
+    });
+
+    expect(
+      within(sidebar).getByRole("link", { name: "Clients" }),
+    ).toHaveAttribute("aria-current", "page");
+    expect(
+      within(sidebar).getByRole("link", { name: "Dashboard" }),
+    ).not.toHaveAttribute("aria-current");
+  });
+});
+
 describe("PortalShell navigation link styling", () => {
   it("leaves the link's own typography to the label it wraps", () => {
     // arrange, act

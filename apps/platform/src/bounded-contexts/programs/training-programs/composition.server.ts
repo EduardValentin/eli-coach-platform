@@ -5,8 +5,11 @@ import {
   DiscardProgramDraftUseCase,
   OpenOwnExerciseVideoUseCase,
   PublishProgramUseCase,
+  ReadOwnExerciseUseCase,
+  ReadOwnProgramDocumentUseCase,
   ReadOwnProgramUseCase,
   ReadProgramCardUseCase,
+  ReadProgramDocumentUseCase,
   ReadProgramDraftUseCase,
   ReadProgramPageUseCase,
   ReadProgramSetupUseCase,
@@ -129,6 +132,20 @@ export function composeTrainingProgramsFeature(
           handles.exerciseVideosFacade,
         ),
       }),
+      readOwnProgramDocumentUseCase: new ReadOwnProgramDocumentUseCase({
+        ...planReads,
+        ownClientPort,
+        clientIdentityPort: programReads.clientIdentityPort,
+        programStorePort: postgresProgramStoreRepository,
+        libraryExercisesPort: exerciseLibrary.libraryExercisesPort,
+      }),
+      readOwnExerciseUseCase: new ReadOwnExerciseUseCase({
+        ownClientPort,
+        programStorePort: postgresProgramStoreRepository,
+        libraryExercisesPort: exerciseLibrary.libraryExercisesPort,
+      }),
+      publicAppUrl: handles.publicAppUrl,
+      appBasePath: handles.appBasePath,
     }),
     coachProgramController: new CoachProgramController({
       readProgramCardUseCase: new ReadProgramCardUseCase({
@@ -136,6 +153,11 @@ export function composeTrainingProgramsFeature(
         ...planReads,
       }),
       readProgramPageUseCase: new ReadProgramPageUseCase({
+        ...programReads,
+        ...planReads,
+        libraryExercisesPort: exerciseLibrary.libraryExercisesPort,
+      }),
+      readProgramDocumentUseCase: new ReadProgramDocumentUseCase({
         ...programReads,
         ...planReads,
         libraryExercisesPort: exerciseLibrary.libraryExercisesPort,
@@ -198,6 +220,8 @@ export function composeTrainingProgramsFeature(
       }),
       unitOfWork: createUnitOfWork(handles.database),
       programIncidentsPort,
+      publicAppUrl: handles.publicAppUrl,
+      appBasePath: handles.appBasePath,
     }),
   };
 }

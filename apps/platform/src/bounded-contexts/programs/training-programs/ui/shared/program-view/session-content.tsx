@@ -14,6 +14,7 @@ import { useOpenExerciseDetail } from "./exercise-detail-content";
 import { ExerciseNameButton } from "./exercise-name-button";
 import { PositionBadge } from "./position-badge";
 import { repsSuffix } from "./program-view";
+import { CUSTOM_PROGRESSION_LEAD } from "./lead-ins";
 import { RoutineList, routineItems, type RoutineItem } from "./routine-list";
 import {
   coolDownAmount,
@@ -35,9 +36,6 @@ import {
 import { parseTemplate, plainText } from "./program-text";
 import { Emphasised, TemplateBody } from "./text-parts";
 import type { DayContext } from "./day-context";
-
-/** The lead-in of a coach's own progression rule. */
-const CUSTOM_PROGRESSION_LEAD = "How to progress.";
 
 const WARM_UP_TEXT = "warm-up";
 

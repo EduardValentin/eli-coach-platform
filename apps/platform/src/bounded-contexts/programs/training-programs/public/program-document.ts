@@ -1,0 +1,81 @@
+import type {
+  ClientIdentity,
+  LibraryExercise,
+} from "~/bounded-contexts/programs/training-programs/domain/program";
+import type {
+  ProgramPlanView,
+  ProgramReadingView,
+} from "~/bounded-contexts/programs/training-programs/public/program-page";
+
+export type ProgramDocumentContent = {
+  plan: ProgramPlanView;
+  reading: ProgramReadingView;
+  clientName: string;
+  clientFirstName: string;
+  /** The app's public address with its base path and no trailing slash, e.g. "https://evoa.example/eli-coach-platform". */
+  appAddress: string;
+};
+
+export type CoachProgramDocumentView =
+  | {
+      state: "document";
+      client: ClientIdentity;
+      document: ProgramDocumentContent;
+    }
+  | {
+      state: "draft";
+      client: ClientIdentity;
+      coachingEnded: boolean;
+      versionNumber: number;
+    }
+  | { state: "unavailable"; client: ClientIdentity };
+
+export type OwnProgramDocumentView =
+  | { state: "document"; document: ProgramDocumentContent }
+  | { state: "awaiting" }
+  | { state: "unavailable" };
+
+export type OwnExerciseView =
+  | { state: "not-found" }
+  | {
+      state: "exercise";
+      exercise: LibraryExercise;
+      cues: string[];
+      swaps: LibraryExercise[];
+    };
+
+const VERSION_IN_ADDRESS = /^[1-9]\d{0,5}$/;
+
+/** A version in an address: digits only, no leading zero, at most six. Anything else is null. */
+export function versionNumberOf(text: string | undefined): number | null {
+  return text !== undefined && VERSION_IN_ADDRESS.test(text)
+    ? Number(text)
+    : null;
+}
+
+/** The coach's title for the version, else the client's first name on the standard title. */
+export function documentTitleOf(
+  storedTitle: string,
+  clientFirstName: string,
+): string {
+  const title = storedTitle.trim();
+  if (title !== "") return title;
+
+  return clientFirstName.trim() === ""
+    ? "Your training program"
+    : `${clientFirstName.trim()}'s training program`;
+}
+
+const DOCUMENT_PAGE_FALLBACK_TITLE = "Program document | Evoa";
+
+/** The document page's title: the version's title and number, else the page's name when there is no document. */
+export function documentPageTitleOf(
+  document: ProgramDocumentContent | null,
+): string {
+  if (!document) return DOCUMENT_PAGE_FALLBACK_TITLE;
+
+  return `${documentTitleOf(
+    document.reading.content.header.title,
+    document.clientFirstName,
+  )} · Version ${document.plan.versionNumber} | Evoa`;
+}

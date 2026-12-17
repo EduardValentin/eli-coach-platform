@@ -4,9 +4,13 @@ import type {
   ExerciseVideoOpening,
   LibraryExercise,
   OpenOwnExerciseVideoUseCase,
+  OwnExerciseReading,
+  OwnProgramDocumentReading,
   OwnProgramReading,
   ProgramContent,
   PublishedPlan,
+  ReadOwnExerciseUseCase,
+  ReadOwnProgramDocumentUseCase,
   ReadOwnProgramUseCase,
 } from "~/bounded-contexts/programs/training-programs/domain/program";
 import type {
@@ -251,6 +255,145 @@ describe("OwnProgramController.loadOwnProgramState", () => {
   });
 });
 
+describe("OwnProgramController.loadOwnDocument", () => {
+  it.each([
+    { version: undefined, requested: { kind: "published" } },
+    { version: "2", requested: { kind: "numbered", versionNumber: 2 } },
+    { version: "01", requested: { kind: "malformed" } },
+    { version: "1e1", requested: { kind: "malformed" } },
+  ])(
+    "asks for the version the address $version names",
+    async ({ version, requested }) => {
+      // arrange
+      const { ownProgramController, readOwnDocument } = createController({});
+
+      // act
+      await ownProgramController.loadOwnDocument(
+        pageArgs(CLIENT_SESSION),
+        version,
+      );
+
+      // assert
+      expect(readOwnDocument).toHaveBeenCalledExactlyOnceWith({
+        authSubjectId: "user_ana",
+        requested,
+      });
+    },
+  );
+
+  it("answers 404 for a version she cannot read", async () => {
+    // arrange
+    const { ownProgramController } = createController({
+      document: { status: "unavailable" },
+    });
+
+    // act
+    const answer = await ownProgramController.loadOwnDocument(
+      pageArgs(CLIENT_SESSION),
+      "9",
+    );
+
+    // assert
+    expect(answer).toMatchObject({
+      data: { state: "unavailable" },
+      init: { status: 404 },
+    });
+  });
+
+  it("answers awaiting while nothing is published", async () => {
+    // arrange
+    const { ownProgramController } = createController({
+      document: { status: "awaiting" },
+    });
+
+    // act
+    const answer = await ownProgramController.loadOwnDocument(
+      pageArgs(CLIENT_SESSION),
+      undefined,
+    );
+
+    // assert
+    expect(answer).toEqual({ state: "awaiting" });
+  });
+});
+
+describe("OwnProgramController.loadOwnExercise", () => {
+  it("shows the exercise her versions use, with its cues and swaps, read for her own subject", async () => {
+    // arrange
+    const swap: LibraryExercise = {
+      ...SQUAT,
+      id: VIDEO_ID,
+      name: "Goblet squat",
+    };
+    const { ownProgramController, readOwnExercise } = createController({
+      exercise: {
+        status: "exercise",
+        exercise: SQUAT,
+        cues: ["Brace."],
+        swaps: [swap],
+      },
+    });
+
+    // act
+    const answer = await ownProgramController.loadOwnExercise(
+      pageArgs(CLIENT_SESSION),
+      EXERCISE_ID,
+    );
+
+    // assert
+    expect(answer).toEqual({
+      state: "exercise",
+      exercise: SQUAT,
+      cues: ["Brace."],
+      swaps: [swap],
+    });
+    expect(readOwnExercise).toHaveBeenCalledExactlyOnceWith({
+      authSubjectId: "user_ana",
+      exerciseId: EXERCISE_ID,
+    });
+  });
+
+  it("answers 404 for an exercise none of her versions uses", async () => {
+    // arrange
+    const { ownProgramController } = createController({
+      exercise: { status: "not-found" },
+    });
+
+    // act
+    const answer = await ownProgramController.loadOwnExercise(
+      pageArgs(CLIENT_SESSION),
+      EXERCISE_ID,
+    );
+
+    // assert
+    expect(answer).toMatchObject({
+      data: { state: "not-found" },
+      init: { status: 404 },
+    });
+  });
+
+  it.each([["abc"], ["1"], [undefined]])(
+    "answers 404 for the exercise id %s without asking the use case",
+    async (exerciseId) => {
+      // arrange
+      const { ownProgramController, readOwnExercise } = createController({});
+
+      // act
+      const answer = await ownProgramController.loadOwnExercise(
+        pageArgs(CLIENT_SESSION),
+        exerciseId,
+      );
+
+      // assert
+      expect(answer).toMatchObject({
+        data: { state: "not-found" },
+        init: { status: 404 },
+      });
+      expect(readOwnExercise).not.toHaveBeenCalled();
+    },
+  );
+});
+
 describe("OwnProgramController.openExerciseVideo", () => {
   it("plays the video the use case opened for her subject, with the bytes asked for", async () => {
     // arrange
@@ -387,7 +530,15 @@ describe("OwnProgramController.openExerciseVideo", () => {
 function createController(options: {
   reading?: OwnProgramReading;
   opening?: ExerciseVideoOpening;
+  document?: OwnProgramDocumentReading;
+  exercise?: OwnExerciseReading;
 }) {
+  const readOwnExercise = vi
+    .fn()
+    .mockResolvedValue(options.exercise ?? { status: "not-found" });
+  const readOwnDocument = vi
+    .fn()
+    .mockResolvedValue(options.document ?? { status: "awaiting" });
   const readOwnProgram = vi
     .fn()
     .mockResolvedValue(options.reading ?? { status: "awaiting" });
@@ -401,9 +552,23 @@ function createController(options: {
     openOwnExerciseVideoUseCase: {
       execute: openOwnExerciseVideo,
     } as unknown as OpenOwnExerciseVideoUseCase,
+    readOwnProgramDocumentUseCase: {
+      execute: readOwnDocument,
+    } as unknown as ReadOwnProgramDocumentUseCase,
+    readOwnExerciseUseCase: {
+      execute: readOwnExercise,
+    } as unknown as ReadOwnExerciseUseCase,
+    publicAppUrl: "https://evoa.example",
+    appBasePath: "/",
   });
 
-  return { ownProgramController, readOwnProgram, openOwnExerciseVideo };
+  return {
+    ownProgramController,
+    readOwnProgram,
+    readOwnDocument,
+    readOwnExercise,
+    openOwnExerciseVideo,
+  };
 }
 
 function pageArgs(session: ResolvedSession) {

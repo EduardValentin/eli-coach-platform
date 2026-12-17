@@ -5,6 +5,11 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
+import {
+  DOCUMENT_EYEBROW_CLASS,
+  DOCUMENT_FIGURE_CLASS,
+  DOCUMENT_META_CLASS,
+} from "../lib/typography";
 import { Reading } from "./reading";
 
 afterEach(() => {
@@ -199,5 +204,22 @@ describe("Reading", () => {
       "font-normal",
       "text-text-secondary",
     );
+  });
+
+  it("sets a document reading's label, value and unit", () => {
+    // arrange
+    // act
+    render(<Reading label="Rest" size="document" unit="min" value="90" />);
+
+    // assert
+    expect(screen.getByText("Rest")).toHaveClass(
+      ...DOCUMENT_EYEBROW_CLASS.split(" "),
+    );
+    expect(screen.getByText("90")).toHaveClass(
+      ...DOCUMENT_FIGURE_CLASS.split(" "),
+    );
+    const unit = screen.getByText("min");
+    expect(unit).toHaveClass(...DOCUMENT_META_CLASS.split(" "), "font-normal");
+    expect(unit.previousSibling).toHaveTextContent("90");
   });
 });

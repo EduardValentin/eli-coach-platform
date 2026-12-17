@@ -31,6 +31,7 @@ import {
 import { clientAction as startVersion } from "~/bounded-contexts/programs/training-programs/adapters/inbound/http/coach/program-version-start";
 import {
   programBuilderPath,
+  programDocumentPath,
   programVersionStartPath,
   TRAINING_PROGRAMS_API_PATHS,
 } from "~/bounded-contexts/programs/training-programs/public/paths";
@@ -105,7 +106,18 @@ describe("the coach's program page once version 1 is published", () => {
     ).toHaveLength(5);
   });
 
-  it("lists version 1 as published on the day it was, with nothing to press", async () => {
+  it("shows Open document beside the title, leading to the published version's document", async () => {
+    // arrange, act
+    await renderPage(examplePublishedPage());
+
+    // assert
+    const header = screen.getByRole("banner");
+    expect(
+      within(header).getByRole("link", { name: "Open document" }),
+    ).toHaveAttribute("href", programDocumentPath(CLIENT_ID, 1));
+  });
+
+  it("lists version 1 as published on the day it was, with only its document to open", async () => {
     // arrange, act
     await renderPage(PUBLISHED);
 
@@ -113,10 +125,9 @@ describe("the coach's program page once version 1 is published", () => {
     const versions = screen.getByRole("region", { name: "Versions" });
     const rows = within(versions).getAllByRole("listitem");
     expect(rows.map((row) => row.textContent)).toEqual([
-      "Version 1Published4 December",
+      "Version 1Published4 DecemberOpen document, version 1",
     ]);
     expect(within(versions).queryByRole("button")).not.toBeInTheDocument();
-    expect(within(versions).queryByRole("link")).not.toBeInTheDocument();
   });
 
   it("orders its headings without skipping a level", async () => {
@@ -138,7 +149,7 @@ describe("the coach's program page once version 1 is published", () => {
     ]);
   });
 
-  it("stops the keyboard on the way back, then on New version, then on the timeline's week she is in, then on the week's actions", async () => {
+  it("stops the keyboard on the way back, then on Open document, then on New version, then on the timeline's week she is in, then on the week's actions", async () => {
     // arrange
     const user = userEvent.setup();
     await renderPage(PUBLISHED);
@@ -151,11 +162,16 @@ describe("the coach's program page once version 1 is published", () => {
     await user.tab();
     const third = document.activeElement;
     await user.tab();
+    const fourth = document.activeElement;
+    await user.tab();
 
     // assert
     expect(first).toHaveTextContent("Back to Jane Doe");
-    expect(second).toHaveAccessibleName("New version");
-    expect(third).toHaveAccessibleName(/^Show in the week card: Week 1 of 11,/);
+    expect(second).toHaveAccessibleName("Open document");
+    expect(third).toHaveAccessibleName("New version");
+    expect(fourth).toHaveAccessibleName(
+      /^Show in the week card: Week 1 of 11,/,
+    );
     expect(document.activeElement).toHaveAccessibleName("Next week");
   });
 
@@ -478,8 +494,8 @@ describe("the coach's versions list", () => {
     const rows = within(versions).getAllByRole("listitem");
     expect(rows.map((row) => row.textContent)).toEqual([
       "Version 3Draftfrom version 2Continue draft",
-      "Version 2Published16 December",
-      "Version 1Superseded4 December",
+      "Version 2Published16 DecemberOpen document, version 2",
+      "Version 1Superseded4 DecemberOpen document, version 1",
     ]);
     expect(
       within(rows[0] as HTMLElement).getByRole("link", {
@@ -507,18 +523,34 @@ describe("the coach's versions list", () => {
     expect(draft).toHaveTextContent(/from version 2/);
   });
 
-  it("offers nothing on the published and the superseded rows", async () => {
+  it("gives every published and superseded row Open document named with its version, and the draft row Continue draft alone", async () => {
     // arrange, act
     await renderPage(withVersionThreeDrafted(PUBLISHED));
 
     // assert
-    const [, published, superseded] = within(
+    const [draft, published, superseded] = within(
       screen.getByRole("region", { name: "Versions" }),
-    ).getAllByRole("listitem");
-    for (const row of [published, superseded] as HTMLElement[]) {
-      expect(within(row).queryByRole("link")).not.toBeInTheDocument();
-      expect(within(row).queryByRole("button")).not.toBeInTheDocument();
-    }
+    ).getAllByRole("listitem") as [HTMLElement, HTMLElement, HTMLElement];
+    expect(
+      within(draft)
+        .getAllByRole("link")
+        .map((link) => link.textContent),
+    ).toEqual(["Continue draft"]);
+    expect(
+      within(published).getByRole("link", {
+        name: "Open document, version 2",
+      }),
+    ).toHaveAttribute("href", programDocumentPath(CLIENT_ID, 2));
+    expect(
+      within(superseded).getByRole("link", {
+        name: "Open document, version 1",
+      }),
+    ).toHaveAttribute("href", programDocumentPath(CLIENT_ID, 1));
+    expect(
+      within(screen.getByRole("region", { name: "Versions" })).queryByRole(
+        "button",
+      ),
+    ).not.toBeInTheDocument();
   });
 });
 

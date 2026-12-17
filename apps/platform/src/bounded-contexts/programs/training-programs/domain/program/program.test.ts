@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
 
+import {
+  CREATED_AT,
+  FIRST_PUBLISHED_AT,
+  contentOf,
+  rowOf as usedRowOf,
+  snapshotOf,
+} from "~test-support/version-documents";
+
 import { CalendarDay } from "./calendar-day";
 import type {
   ClientCoaching,
@@ -1364,5 +1372,234 @@ describe("Program versionListing", () => {
       { number: 2, status: "published", publishedAt: secondPublishedAt },
       { number: 3, status: "draft", publishedAt: null },
     ]);
+  });
+});
+
+describe("Program versionReading", () => {
+  const VERSION_ONE_PUBLISHED_AT = new Date("2026-12-04T12:00:00.000Z");
+  const VERSION_TWO_PUBLISHED_AT = new Date("2026-12-16T12:00:00.000Z");
+  const versionOneContent: ProgramContent = {
+    ...suggestedContent(),
+    header: { title: "Version one", focus: "", personalNote: "" },
+  };
+  const versionTwoContent: ProgramContent = {
+    ...suggestedContent(),
+    header: { title: "Version two", focus: "", personalNote: "" },
+  };
+  const program = programWith(
+    [
+      {
+        ...version(1, "superseded"),
+        content: versionOneContent,
+        publishedAt: VERSION_ONE_PUBLISHED_AT,
+      },
+      {
+        ...version(2, "published"),
+        content: versionTwoContent,
+        publishedAt: VERSION_TWO_PUBLISHED_AT,
+      },
+      version(3, "draft"),
+    ],
+    VERSION_ONE_PUBLISHED_AT,
+  );
+
+  it("reads a superseded version by its number, with its own content and publication time", () => {
+    // arrange
+    const versionNumber = 1;
+
+    // act
+    const reading = program.versionReading(versionNumber);
+
+    // assert
+    expect(reading?.plan.versionNumber).toBe(1);
+    expect(reading?.plan.publishedAt).toEqual(VERSION_ONE_PUBLISHED_AT);
+    expect(reading?.content).toEqual(versionOneContent);
+  });
+
+  it("reads the published version by its number as publishedReading does", () => {
+    // arrange
+    const versionNumber = 2;
+
+    // act
+    const reading = program.versionReading(versionNumber);
+
+    // assert
+    expect(reading).toEqual(program.publishedReading());
+    expect(reading?.content).toEqual(versionTwoContent);
+  });
+
+  it.each([3, 4, 0, -1, 1.5, Number.NaN])(
+    "reads nothing for %s, the draft's number included",
+    (versionNumber) => {
+      // act
+      const reading = program.versionReading(versionNumber);
+
+      // assert
+      expect(reading).toBeNull();
+    },
+  );
+
+  it("reads nothing for a program without day 1", () => {
+    // arrange
+    const withoutDayOne = programWith([
+      { ...version(1, "published"), publishedAt: VERSION_ONE_PUBLISHED_AT },
+    ]);
+
+    // act
+    const reading = withoutDayOne.versionReading(1);
+
+    // assert
+    expect(reading).toBeNull();
+  });
+});
+
+describe("Program published cues and swaps", () => {
+  const SQUAT_ID = "squat";
+  const LUNGE_ID = "lunge";
+  const LEG_PRESS_ID = "leg-press";
+  const GOBLET_ID = "goblet-squat";
+  const DEADLIFT_ID = "deadlift";
+  const ROW_ID = "seated-row";
+
+  function cuedRow(
+    exerciseId: string,
+    cues: string,
+    substitutions: string[] = [],
+  ): ExerciseRow {
+    return { ...usedRowOf(exerciseId, substitutions), cues };
+  }
+
+  function programOf(versions: ReturnType<typeof snapshotOf>[]): Program {
+    return Program.reconstitute({
+      id: "program-1",
+      clientId: "client-1",
+      goal: "Build muscle",
+      level: "beginner",
+      language: "en",
+      createdAt: CREATED_AT,
+      updatedAt: CREATED_AT,
+      dayOne: versions.some(({ status }) => status !== "draft")
+        ? FIRST_PUBLISHED_AT
+        : null,
+      versions,
+    });
+  }
+
+  const program = programOf([
+    snapshotOf(
+      1,
+      "superseded",
+      contentOf("Version one", [
+        cuedRow(LUNGE_ID, "Superseded cue.", [GOBLET_ID]),
+        usedRowOf(DEADLIFT_ID),
+      ]),
+    ),
+    snapshotOf(
+      2,
+      "published",
+      contentOf("Version two", [
+        cuedRow(SQUAT_ID, " Brace first. ", [
+          LEG_PRESS_ID,
+          SQUAT_ID,
+          GOBLET_ID,
+        ]),
+        cuedRow(SQUAT_ID, "Slow down.", [GOBLET_ID, LEG_PRESS_ID]),
+        cuedRow(SQUAT_ID, "Brace first."),
+        cuedRow(SQUAT_ID, ""),
+        usedRowOf(LUNGE_ID),
+        usedRowOf(ROW_ID),
+      ]),
+    ),
+    snapshotOf(
+      3,
+      "draft",
+      contentOf("Draft", [cuedRow(ROW_ID, "Draft cue.", [GOBLET_ID])]),
+    ),
+  ]);
+
+  it("gives the cues the coach wrote for an exercise in the published version's rows, each once and trimmed", () => {
+    // arrange
+    const libraryCues = "Library cue.";
+
+    // act
+    const cues = program.publishedCuesOf(SQUAT_ID, libraryCues);
+
+    // assert
+    expect(cues).toEqual(["Brace first.", "Slow down."]);
+  });
+
+  it("gives the library's cues when no row of the published version has any", () => {
+    // arrange
+    const libraryCues = " Step long. ";
+
+    // act
+    const cues = program.publishedCuesOf(LUNGE_ID, libraryCues);
+
+    // assert
+    expect(cues).toEqual(["Step long."]);
+  });
+
+  it("gives no cues when neither the rows nor the library has any", () => {
+    // arrange
+    const libraryCues = "  ";
+
+    // act
+    const cues = program.publishedCuesOf(LUNGE_ID, libraryCues);
+
+    // assert
+    expect(cues).toEqual([]);
+  });
+
+  it.each([
+    ["only the draft's rows", ROW_ID],
+    ["only a superseded version's rows", LUNGE_ID],
+  ])("leaves cues written in %s out", (_case, exerciseId) => {
+    // arrange
+    const libraryCues = "Library cue.";
+
+    // act
+    const cues = program.publishedCuesOf(exerciseId, libraryCues);
+
+    // assert
+    expect(cues).toEqual(["Library cue."]);
+  });
+
+  it("lists an exercise's swaps in stored order, each once, without the exercise itself", () => {
+    // act
+    const swapIds = program.publishedSwapIdsOf(SQUAT_ID);
+
+    // assert
+    expect(swapIds).toEqual([LEG_PRESS_ID, GOBLET_ID]);
+  });
+
+  it.each([
+    ["the published version does not use", DEADLIFT_ID],
+    ["only the draft gives swaps to", ROW_ID],
+    ["only a superseded version gives swaps to", LUNGE_ID],
+  ])("lists no swaps for an exercise %s", (_case, exerciseId) => {
+    // act
+    const swapIds = program.publishedSwapIdsOf(exerciseId);
+
+    // assert
+    expect(swapIds).toEqual([]);
+  });
+
+  it("gives the library's cues and no swaps while nothing is published", () => {
+    // arrange
+    const draftOnly = programOf([
+      snapshotOf(
+        1,
+        "draft",
+        contentOf("Draft", [cuedRow(SQUAT_ID, "Draft cue.", [GOBLET_ID])]),
+      ),
+    ]);
+
+    // act
+    const cues = draftOnly.publishedCuesOf(SQUAT_ID, "Library cue.");
+    const swapIds = draftOnly.publishedSwapIdsOf(SQUAT_ID);
+
+    // assert
+    expect(cues).toEqual(["Library cue."]);
+    expect(swapIds).toEqual([]);
   });
 });

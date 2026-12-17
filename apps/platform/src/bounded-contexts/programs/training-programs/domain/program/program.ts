@@ -7,7 +7,7 @@ import type {
 import type { ClientIdentity } from "./client-identity-port";
 import type { VersionExerciseUsage } from "./exercise-usage-port";
 import { PlanUnderWay } from "./plan-under-way";
-import type { Block, ProgramContent } from "./program-content";
+import type { Block, ExerciseRow, ProgramContent } from "./program-content";
 import { ProgramExerciseIds } from "./program-exercise-ids";
 import type { ProgramSetup } from "./program-setup";
 import {
@@ -80,6 +80,8 @@ type ProgramPublishing =
   | { status: "published"; program: Program }
   | { status: "refused"; refusals: PublishRefusal[] }
   | { status: "not-a-draft" };
+
+export type VersionReading = { plan: PublishedPlan; content: ProgramContent };
 
 export type PublishedPlan = {
   versionNumber: number;
@@ -196,29 +198,17 @@ export class Program {
     return this.draftVersion()?.draftReading() ?? null;
   }
 
-  publishedReading(): { plan: PublishedPlan; content: ProgramContent } | null {
-    const published = this.publishedSnapshot();
-    const { dayOne } = this.fields;
+  publishedReading(): VersionReading | null {
+    return this.readingOf(this.publishedSnapshot());
+  }
 
-    if (!published?.publishedAt || !dayOne) {
-      return null;
-    }
+  /** A published or superseded version's own plan, publication time and content. Null for a draft, a number the program does not have, or a program without day 1. */
+  versionReading(versionNumber: number): VersionReading | null {
+    const snapshot = this.versions
+      .map((version) => version.toSnapshot())
+      .find((candidate) => candidate.number === versionNumber);
 
-    return {
-      plan: {
-        versionNumber: published.number,
-        publishedAt: published.publishedAt,
-        dayOne,
-        blocks: published.content.plan.blocks.map((block) => ({
-          id: block.id,
-          type: block.type,
-          weeks: block.weeks,
-          written: BlockFilling.isWritten(block),
-          filled: BlockFilling.isFilled(block),
-        })),
-      },
-      content: published.content,
-    };
+    return this.readingOf(snapshot);
   }
 
   publishedPlan(): PublishedPlan | null {
@@ -234,6 +224,25 @@ export class Program {
     return new Set(ids);
   }
 
+  /** The cues the coach wrote for the exercise in the published version's session rows, each once and trimmed; the library's cues when she wrote none; none when both are empty. */
+  publishedCuesOf(exerciseId: string, libraryCues: string): string[] {
+    const written = this.publishedRowsOf(exerciseId)
+      .map((row) => row.cues.trim())
+      .filter((cue) => cue !== "");
+    const cues = written.length > 0 ? written : [libraryCues.trim()];
+
+    return [...new Set(cues.filter((cue) => cue !== ""))];
+  }
+
+  /** The swaps the published version's session rows give the exercise, in stored order, each once, without the exercise itself. */
+  publishedSwapIdsOf(exerciseId: string): string[] {
+    const swapIds = this.publishedRowsOf(exerciseId)
+      .flatMap((row) => row.substitutions)
+      .filter((swapId) => swapId !== exerciseId);
+
+    return [...new Set(swapIds)];
+  }
+
   versionListing(): VersionListing[] {
     return this.versions
       .map((version) => {
@@ -244,8 +253,43 @@ export class Program {
       .sort((first, second) => first.number - second.number);
   }
 
+  private readingOf(
+    snapshot: ProgramVersionSnapshot | undefined,
+  ): VersionReading | null {
+    const { dayOne } = this.fields;
+
+    if (!snapshot?.publishedAt || !dayOne) {
+      return null;
+    }
+
+    return {
+      plan: {
+        versionNumber: snapshot.number,
+        publishedAt: snapshot.publishedAt,
+        dayOne,
+        blocks: snapshot.content.plan.blocks.map((block) => ({
+          id: block.id,
+          type: block.type,
+          weeks: block.weeks,
+          written: BlockFilling.isWritten(block),
+          filled: BlockFilling.isFilled(block),
+        })),
+      },
+      content: snapshot.content,
+    };
+  }
+
   private publishedSnapshot(): ProgramVersionSnapshot | undefined {
     return this.publishedVersion()?.toSnapshot();
+  }
+
+  private publishedRowsOf(exerciseId: string): ExerciseRow[] {
+    const blocks = this.publishedSnapshot()?.content.plan.blocks ?? [];
+
+    return blocks
+      .flatMap((block) => block.sessions)
+      .flatMap((session) => session.rows)
+      .filter((row) => row.exerciseId === exerciseId);
   }
 
   draftUsage(coachAccountId: string): VersionExerciseUsage | null {

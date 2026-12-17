@@ -4,13 +4,15 @@ import {
   HoverCardContent,
   HoverCardTrigger,
 } from "~/shared/design-system/primitives";
-import { useRef, useState } from "react";
+import { useRef, useState, type RefObject } from "react";
 import { Link } from "react-router";
 
 import {
   type BlockType,
+  WEEKDAY_LABELS,
   type CalendarDay,
   type PlanCalendar,
+  type Weekday,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
 import { BlockNumber } from "./block-number";
@@ -34,10 +36,19 @@ import { weekOfBlockText, weekOfPlanText } from "./week-wording";
 
 const PEEK_COLLISION_PADDING_PX = 16;
 
-/** What choosing a week does: show it on this page, or follow a link to the page that shows it. */
+/** What choosing a week does: show it here, follow a link, or, for `anchor`, link only the weeks that have an address. */
 export type TimelineWeekAction =
   | { kind: "select"; label: string; onSelect: (weekOfPlan: number) => void }
-  | { kind: "link"; label: string; hrefOf: (weekOfPlan: number) => string };
+  | { kind: "link"; label: string; hrefOf: (weekOfPlan: number) => string }
+  | {
+      kind: "anchor";
+      hrefOf: (weekOfPlan: number) => string | null;
+      /** Names the weekday in the check-in key. */
+      checkInWeekday?: Weekday | null;
+    };
+
+type InteractiveWeekAction = Exclude<TimelineWeekAction, { kind: "anchor" }>;
+type StaticWeekAction = Extract<TimelineWeekAction, { kind: "anchor" }>;
 
 type DatedBlock = {
   id: string;
@@ -109,7 +120,7 @@ function weekCellClass(
   const now = marks.has("now");
 
   return cn(
-    "relative hit-area flex w-full rounded-field border border-control-border-soft text-text-primary tabular-nums",
+    "relative flex w-full rounded-field border border-control-border-soft text-text-primary tabular-nums",
     BLOCK_SOFT[week.block.type],
     {
       "min-h-13 flex-col justify-between px-1.5 py-2 text-left": face === "row",
@@ -121,14 +132,23 @@ function weekCellClass(
   );
 }
 
+/** A calendar dates every week by its start; a timeline that chooses weeks dates only its check-in weeks. */
+type WeekDating = "start" | "check-in";
+
 type WeekFaceProps = {
   week: DatedWeek;
   face: TimelineLayout;
+  dating: WeekDating;
   marks: WeekMarks;
 };
 
+function datedOn(week: DatedWeek, dating: WeekDating): CalendarDay | null {
+  return dating === "start" ? week.firstDay : week.formDay;
+}
+
 /** A row cell keeps its date line, blank or not, so the cells of a row stay one height. */
-function WeekFace({ week, face, marks }: WeekFaceProps) {
+function WeekFace({ week, face, dating, marks }: WeekFaceProps) {
+  const dated = datedOn(week, dating);
   const dotInk = marks.has("now") ? "current" : "marker";
 
   return (
@@ -161,7 +181,7 @@ function WeekFace({ week, face, marks }: WeekFaceProps) {
             aria-hidden="true"
             className="text-caption font-medium whitespace-nowrap"
           >
-            {week.formDay ? dayMonthText(week.formDay) : NO_DATE}
+            {dated ? dayMonthText(dated) : NO_DATE}
           </span>
         </>
       )}
@@ -174,7 +194,7 @@ type WeekCellProps = {
   face: TimelineLayout;
   marks: WeekMarks;
   focus: CellFocus;
-  action: TimelineWeekAction;
+  action: InteractiveWeekAction;
   cellRef: (element: HTMLElement | null) => void;
   onFocus: () => void;
   onPointerEnter: () => void;
@@ -198,14 +218,16 @@ function WeekCell({
   const cellProps = {
     "aria-current": marks.has("shown") ? ("true" as const) : undefined,
     "aria-label": `${action.label}: ${spokenWeek(week, marks)}`,
-    className: weekCellClass(week, face, marks),
+    className: cn("hit-area", weekCellClass(week, face, marks)),
     "data-week": week.weekOfPlan,
     onFocus,
     onPointerEnter,
     onPointerLeave,
     tabIndex: focus === "tab-stop" ? 0 : -1,
   };
-  const content = <WeekFace face={face} marks={marks} week={week} />;
+  const content = (
+    <WeekFace dating="check-in" face={face} marks={marks} week={week} />
+  );
 
   if (action.kind === "link") {
     return (
@@ -231,11 +253,48 @@ function WeekCell({
   );
 }
 
-function CheckInKey() {
+type StaticWeekCellProps = {
+  week: DatedWeek;
+  action: StaticWeekAction;
+};
+
+const NO_MARKS: WeekMarks = new Set();
+
+function StaticWeekCell({ week, action }: StaticWeekCellProps) {
+  const href = action.hrefOf(week.weekOfPlan);
+  const content = (
+    <>
+      <WeekFace dating="start" face="row" marks={NO_MARKS} week={week} />
+      <span className="sr-only">{spokenWeek(week, NO_MARKS)}</span>
+    </>
+  );
+  const className = weekCellClass(week, "row", NO_MARKS);
+
+  if (href) {
+    return (
+      <a
+        className={cn("hit-area hover:border-text-primary", className)}
+        href={href}
+      >
+        {content}
+      </a>
+    );
+  }
+
+  return (
+    <div className={cn(className, "bg-surface-subtle text-text-secondary")}>
+      {content}
+    </div>
+  );
+}
+
+function CheckInKey({ weekday }: { weekday: Weekday | null }) {
+  const cadence = "Check-in form day, every two weeks";
+
   return (
     <p className="flex items-center gap-2 text-sm text-text-secondary">
       <CheckInDot ink="marker" />
-      Check-in form day, every two weeks
+      {weekday ? `${cadence}, on ${WEEKDAY_LABELS[weekday]}s` : cadence}
     </p>
   );
 }
@@ -301,28 +360,97 @@ type DatedPlanTimelineProps = {
   weekAction: TimelineWeekAction;
 };
 
-/** The plan's weeks on the viewer's calendar as one toolbar; resting on a week, by pointer or focus, peeks it. */
-export function DatedPlanTimeline({
-  blocks,
-  calendar,
-  today,
-  shownWeek,
-  weekAction,
-}: DatedPlanTimelineProps) {
+type TimelineShape = {
+  byBlock: DatedWeek[][];
+  spanOf: (blockIndex: number) => string[];
+};
+
+function shapeOf(
+  blocks: readonly DatedBlock[],
+  calendar: PlanCalendar,
+): TimelineShape {
   const totalWeeks = calendar.totalWeeks();
-  const position = calendar.positionOn(today);
-  const nowWeek = position.status === "in-plan" ? position.weekOfPlan : null;
-  const currentBlock =
-    position.status === "in-plan" ? position.blockIndex : null;
   const weeks = calendar.weeks().map((week): DatedWeek => ({
     ...week,
     totalWeeks,
     block: blocks[week.blockIndex],
   }));
-  const byBlock = blocks.map((_, blockIndex) =>
-    weeks.filter((week) => week.blockIndex === blockIndex),
+
+  return {
+    byBlock: blocks.map((_, blockIndex) =>
+      weeks.filter((week) => week.blockIndex === blockIndex),
+    ),
+    spanOf: (blockIndex) => {
+      const { firstDay, lastDay } = calendar.blockSpan(blockIndex);
+      const { weeks: blockWeeks } = blocks[blockIndex];
+
+      return [
+        ...(blockWeeks > 1 ? [weeksText(blockWeeks)] : []),
+        dayRangeText(firstDay, lastDay),
+      ];
+    },
+  };
+}
+
+/** The plan's weeks on the viewer's calendar; resting on a week, by pointer or focus, peeks it. */
+export function DatedPlanTimeline(props: DatedPlanTimelineProps) {
+  const { blocks, calendar, weekAction } = props;
+  const shape = shapeOf(blocks, calendar);
+  const { ref, layout } = useTimelineLayout(calendar.totalWeeks());
+
+  if (weekAction.kind === "anchor") {
+    return (
+      <div className="grid gap-3" ref={ref}>
+        <TimelineBlocks
+          blocks={blocks}
+          byBlock={shape.byBlock}
+          currentBlock={null}
+          dating="start"
+          layout={layout}
+          renderWeek={(week) => (
+            <StaticWeekCell action={weekAction} week={week} />
+          )}
+          spanOf={shape.spanOf}
+        />
+        <CheckInKey weekday={weekAction.checkInWeekday ?? null} />
+      </div>
+    );
+  }
+
+  return (
+    <InteractiveTimeline
+      {...props}
+      shape={shape}
+      timelineRef={ref}
+      timelineLayout={layout}
+      weekAction={weekAction}
+    />
   );
-  const { ref, layout } = useTimelineLayout(totalWeeks);
+}
+
+type InteractiveTimelineProps = DatedPlanTimelineProps & {
+  weekAction: InteractiveWeekAction;
+  shape: TimelineShape;
+  timelineRef: RefObject<HTMLDivElement | null>;
+  timelineLayout: TimelineLayout;
+};
+
+function InteractiveTimeline({
+  blocks,
+  calendar,
+  today,
+  shownWeek,
+  weekAction,
+  shape,
+  timelineRef: ref,
+  timelineLayout: layout,
+}: InteractiveTimelineProps) {
+  const totalWeeks = calendar.totalWeeks();
+  const position = calendar.positionOn(today);
+  const nowWeek = position.status === "in-plan" ? position.weekOfPlan : null;
+  const currentBlock =
+    position.status === "in-plan" ? position.blockIndex : null;
+  const { byBlock, spanOf } = shape;
   const toolbar = useWeekToolbar<HTMLElement>(
     totalWeeks,
     shownWeek ?? nowWeek ?? 1,
@@ -330,16 +458,6 @@ export function DatedPlanTimeline({
   const { peekedWeek, pointerHandlers, onOpenChange } = useWeekPeek(
     toolbar.cellOf,
   );
-
-  function spanOf(blockIndex: number): string[] {
-    const { firstDay, lastDay } = calendar.blockSpan(blockIndex);
-    const { weeks: blockWeeks } = blocks[blockIndex];
-
-    return [
-      ...(blockWeeks > 1 ? [weeksText(blockWeeks)] : []),
-      dayRangeText(firstDay, lastDay),
-    ];
-  }
 
   function renderWeek(week: DatedWeek) {
     const marks = marksOf(week.weekOfPlan, {
@@ -389,7 +507,7 @@ export function DatedPlanTimeline({
           spanOf={spanOf}
         />
       </div>
-      <CheckInKey />
+      <CheckInKey weekday={null} />
     </div>
   );
 }

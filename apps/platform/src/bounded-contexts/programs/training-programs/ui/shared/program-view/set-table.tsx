@@ -1,7 +1,10 @@
+import type { ReactNode } from "react";
+
 import type { SetSpec } from "~/bounded-contexts/programs/training-programs/public/program-editing";
-import { cn } from "~/shared/design-system/lib";
+import { cn, DOCUMENT_NOTE_CLASS } from "~/shared/design-system/lib";
 
 import {
+  DOCUMENT_CELL_CLASS,
   QUIET_INK_CLASS,
   TABLE_CELL_CLASS,
   TABLE_HEAD_CLASS,
@@ -9,6 +12,7 @@ import {
 import { formatRange, numberedSets } from "./program-view";
 import { RirValue } from "./rir-value";
 import { SetMark } from "./set-mark";
+import { GROUP_BRACKET_CLASS } from "./superset-group";
 
 export const WARM_UP_RIR_MARK = "–";
 
@@ -26,21 +30,71 @@ const RIR_COLUMN_CLASS: Record<WeightColumn, string> = {
 
 type WeightColumn = "shown" | "none";
 
-function Weight({ set }: { set: SetSpec }) {
+type SetRowsSize = "viewer" | "document";
+type SetGroup = "single" | "superset";
+
+type SizeClasses = {
+  row: string | undefined;
+  cell: string;
+  laterCell: string;
+  setCell: string;
+  repsCell: string;
+  rirCell: (weight: WeightColumn) => string;
+  weightCell: string;
+  quiet: string;
+  unit: string;
+  warmUpNote: string;
+};
+
+const SIZE_CLASSES: Record<SetRowsSize, SizeClasses> = {
+  viewer: {
+    row: "border-t border-border-subtle",
+    cell: CELL_CLASS,
+    laterCell: "",
+    setCell: SET_COLUMN_CLASS,
+    repsCell: "pr-3 whitespace-nowrap",
+    rirCell: (weight) => RIR_COLUMN_CLASS[weight],
+    weightCell: WEIGHT_COLUMN_CLASS,
+    quiet: QUIET_CLASS,
+    unit: "ml-1 text-sm font-normal text-text-secondary",
+    warmUpNote: "ml-2 text-sm font-normal",
+  },
+  document: {
+    row: undefined,
+    cell: cn(
+      DOCUMENT_CELL_CLASS,
+      "px-1.5 py-0 text-document-table whitespace-nowrap tabular-nums",
+    ),
+    laterCell: "border-t border-t-border-subtle",
+    setCell: "",
+    repsCell: "",
+    rirCell: () => "",
+    weightCell: "",
+    quiet: "font-normal text-text-secondary",
+    unit: cn(DOCUMENT_NOTE_CLASS, "ml-[0.3em] font-normal"),
+    warmUpNote: "ml-1.5 text-document-note font-normal",
+  },
+};
+
+const RIR_SIZE = { viewer: "numeral", document: "inline" } as const;
+
+function Weight({ set, classes }: { set: SetSpec; classes: SizeClasses }) {
   if (set.weightKg !== undefined) {
     return (
       <>
-        {set.weightKg} <span className={QUIET_CLASS}>kg</span>
+        {set.weightKg} <span className={classes.quiet}>kg</span>
       </>
     );
   }
   if (set.kind === "working") return null;
 
-  return <span className={QUIET_CLASS}>lighter</span>;
+  return <span className={classes.quiet}>lighter</span>;
 }
 
-function Rir({ set }: { set: SetSpec }) {
-  if (set.kind === "working") return <RirValue rir={set.rir} size="numeral" />;
+function Rir({ set, size }: { set: SetSpec; size: SetRowsSize }) {
+  if (set.kind === "working") {
+    return <RirValue rir={set.rir} size={RIR_SIZE[size]} />;
+  }
 
   return (
     <>
@@ -55,54 +109,72 @@ function Rir({ set }: { set: SetSpec }) {
 type SetRowsProps = {
   sets: readonly SetSpec[];
   weight: WeightColumn;
-  unit: string;
+  size?: SetRowsSize;
+  group?: SetGroup;
+  exerciseName?: string;
+  unit?: string;
+  trailing?: ReactNode;
 };
 
-function SetRows({ sets, weight, unit }: SetRowsProps) {
+/** A set per row; `trailing` is a cell appended to each, warm-up sets included. */
+export function SetRows({
+  sets,
+  weight,
+  size = "viewer",
+  group = "single",
+  exerciseName,
+  unit,
+  trailing,
+}: SetRowsProps) {
+  const classes = SIZE_CLASSES[size];
+
   return numberedSets(sets).map(({ set, number }, index) => {
     const working = set.kind === "working";
+    const cell = cn(classes.cell, index > 0 && classes.laterCell);
 
     return (
-      <tr className="border-t border-border-subtle" key={index}>
+      <tr className={classes.row} key={index}>
         <th
-          className={cn(CELL_CLASS, SET_COLUMN_CLASS, "text-left font-normal")}
+          className={cn(cell, classes.setCell, "text-left font-normal", {
+            [GROUP_BRACKET_CLASS]: group === "superset",
+          })}
           scope="row"
         >
-          <SetMark kind={set.kind} number={number} />
+          {exerciseName && (
+            <span className="sr-only">{`${exerciseName}, `}</span>
+          )}
+          <SetMark kind={set.kind} number={number} size={size} />
         </th>
         <td
-          className={cn(CELL_CLASS, "pr-3 whitespace-nowrap", {
+          className={cn(cell, classes.repsCell, {
             "font-semibold text-text-primary": working,
             "font-medium text-set-warm-up": !working,
           })}
         >
           {formatRange(set.reps)}
-          {unit && (
-            <span className="ml-1 text-sm font-normal text-text-secondary">
-              {unit}
-            </span>
-          )}
+          {unit && <span className={classes.unit}>{unit}</span>}
           {!working && (
             <>
               <span className="sr-only">, </span>
-              <span className="ml-2 text-sm font-normal">warm-up</span>
+              <span className={classes.warmUpNote}>warm-up</span>
             </>
           )}
         </td>
-        <td className={cn(CELL_CLASS, RIR_COLUMN_CLASS[weight])}>
-          <Rir set={set} />
+        <td className={cn(cell, classes.rirCell(weight))}>
+          <Rir set={set} size={size} />
         </td>
         {weight === "shown" && (
           <td
             className={cn(
-              CELL_CLASS,
-              WEIGHT_COLUMN_CLASS,
+              cell,
+              classes.weightCell,
               "font-semibold text-text-primary",
             )}
           >
-            <Weight set={set} />
+            <Weight classes={classes} set={set} />
           </td>
         )}
+        {trailing}
       </tr>
     );
   });

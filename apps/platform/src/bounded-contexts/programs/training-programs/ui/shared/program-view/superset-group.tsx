@@ -4,7 +4,7 @@ import { cn, EYEBROW_CLASS } from "~/shared/design-system/lib";
 
 import { formatRest } from "./program-view";
 
-const GROUP_BRACKET_CLASS = "border-l-2 border-text-primary";
+export const GROUP_BRACKET_CLASS = "border-l-2 border-l-text-primary";
 
 /** "Alternate C1 and C2. **Rest 1:15** after C2." */
 export function SupersetDescription({

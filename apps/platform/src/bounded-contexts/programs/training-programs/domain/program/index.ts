@@ -55,6 +55,10 @@ export { type LibraryExercisesPort } from "./library-exercises-port";
 export { type OwnClientPort } from "./own-client-port";
 export { OpenOwnExerciseVideoUseCase } from "./open-own-exercise-video-use-case";
 export {
+  ReadOwnExerciseUseCase,
+  type OwnExerciseReading,
+} from "./read-own-exercise-use-case";
+export {
   ReadOwnProgramUseCase,
   type OwnProgramReading,
 } from "./read-own-program-use-case";
@@ -151,6 +155,7 @@ export {
   type DraftSummary,
   type ProgramVersionSnapshot,
 } from "./program-version";
+export { type VersionDocument } from "./version-document";
 export { type ProgramWorkStartPort } from "./program-work-start-port";
 export {
   ReadProgramCardUseCase,
@@ -160,6 +165,12 @@ export {
   ReadProgramPageUseCase,
   type ProgramPageReading,
 } from "./read-program-page-use-case";
+export { ReadProgramDocumentUseCase } from "./read-program-document-use-case";
+export {
+  ReadOwnProgramDocumentUseCase,
+  type OwnProgramDocumentReading,
+  type RequestedVersion,
+} from "./read-own-program-document-use-case";
 export {
   ReadProgramDraftUseCase,
   type ProgramDraftReading,

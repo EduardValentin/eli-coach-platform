@@ -1,6 +1,11 @@
 import { useCalendarDayTimeZone } from "~/shared/design-system/lib";
+import { buttonVariants } from "~/shared/design-system/primitives";
+import { Download } from "lucide-react";
+import { Link } from "react-router";
 
 import type { OwnProgramView } from "~/bounded-contexts/programs/training-programs/public/own-program";
+
+import { ownProgramDocumentPath } from "~/bounded-contexts/programs/training-programs/public/paths";
 
 import { longDayMonthText } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/calendar-days";
 import { programReadingOf } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/program-reading";
@@ -33,7 +38,16 @@ export function ClientProgram({ view }: ClientProgramProps) {
       unwrittenDescription={unwrittenDescription}
       versions={
         <ProgramVersions
-          action={() => null}
+          action={(version) => (
+            <Link
+              className={buttonVariants({ size: "sm", variant: "outline" })}
+              to={ownProgramDocumentPath(version.number)}
+            >
+              <Download aria-hidden="true" />
+              Download PDF
+              <span className="sr-only">{`, version ${version.number}`}</span>
+            </Link>
+          )}
           publishedNumber={view.plan.versionNumber}
           states="hidden"
           versions={view.versions.length > 1 ? view.versions : []}

@@ -95,7 +95,11 @@ function CardioContent({ cardio, intensities, context }: CardioContentProps) {
       {(segment, index) => (
         <SegmentBlock
           exercisesById={context.reading.exercisesById}
-          layout={{ heads: index === 0 ? "shown" : "hidden", effort }}
+          layout={{
+            size: "viewer",
+            heads: index === 0 ? "shown" : "hidden",
+            effort,
+          }}
           place={{ number: index + 1, count: cardio.segments.length }}
           segment={segment}
         />

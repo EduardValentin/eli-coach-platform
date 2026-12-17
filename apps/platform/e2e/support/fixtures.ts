@@ -72,6 +72,7 @@ import { PhotoView } from "./photo-view";
 import { PortalRequests } from "./portal-requests";
 import { PrivacyPolicyPage } from "./privacy-policy-page";
 import { ProgramBuilderPage } from "./program-builder-page";
+import { ProgramDocumentPage } from "./program-document-page";
 import { ProgramRecords } from "./program-records";
 import { ProgramRequests } from "./program-requests";
 import { ProgramSeed } from "./program-seed";
@@ -204,6 +205,7 @@ type PlatformFixtures = {
   sessionCard: SessionCard;
   libraryPanel: LibraryPanel;
   coachProgramPage: CoachProgramPage;
+  programDocument: ProgramDocumentPage;
   programRequests: ProgramRequests;
   programSeed: ProgramSeed;
   invitationPage: InvitationPage;
@@ -734,6 +736,10 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
 
   coachProgramPage: async ({ page }, use) => {
     await use(new CoachProgramPage(page));
+  },
+
+  programDocument: async ({ page }, use) => {
+    await use(new ProgramDocumentPage(page));
   },
 
   programRequests: async ({ page }, use) => {

@@ -28,6 +28,7 @@ export type PortalNavigationLink = {
   icon: LucideIcon;
   marked?: boolean;
   count?: number;
+  covers?: readonly string[];
 };
 
 type PortalMoreSheetContent = {
@@ -600,19 +601,23 @@ function NewMarkLabel() {
 function useActiveHref(links: readonly PortalNavigationLink[]) {
   const { pathname } = useLocation();
 
-  const matches = (href: string) =>
-    pathname === href || pathname.startsWith(`${href}/`);
-  // The longest matching href wins, so a portal-root link stays inactive on
+  const matches = (path: string) =>
+    pathname === path || pathname.startsWith(`${path}/`);
+  // The longest matching path wins, so a portal-root link stays inactive on
   // nested paths without special-casing the root.
-  return links
-    .filter((link) => matches(link.href))
-    .reduce<string | null>(
-      (longest, link) =>
-        longest === null || link.href.length > longest.length
-          ? link.href
-          : longest,
+  const best = links
+    .flatMap((link) =>
+      [link.href, ...(link.covers ?? [])]
+        .filter(matches)
+        .map((path) => ({ href: link.href, length: path.length })),
+    )
+    .reduce<{ href: string; length: number } | null>(
+      (longest, match) =>
+        longest === null || match.length > longest.length ? match : longest,
       null,
     );
+
+  return best?.href ?? null;
 }
 
 function PortalMobileDrawer(props: PropsWithChildren) {

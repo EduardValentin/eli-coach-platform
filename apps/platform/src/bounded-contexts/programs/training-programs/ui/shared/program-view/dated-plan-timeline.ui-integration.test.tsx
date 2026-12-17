@@ -312,6 +312,64 @@ describe("the dated plan timeline that links each week", () => {
   });
 });
 
+describe("the dated plan timeline that anchors to the weeks that have pages", () => {
+  const anchorWeeks: Extract<TimelineWeekAction, { kind: "anchor" }> = {
+    kind: "anchor",
+    hrefOf: (week) => (week >= 5 ? `#week-${week}` : null),
+  };
+
+  it("links only the weeks that have pages", () => {
+    // arrange, act
+    renderTimeline({ today: IN_WEEK_2, weekAction: anchorWeeks });
+
+    // assert
+    const links = screen.getAllByRole("link");
+    expect(links).toHaveLength(7);
+    expect(links[0]).toHaveAttribute("href", "#week-5");
+  });
+
+  it("marks no current week and offers no week control", () => {
+    // arrange, act
+    renderTimeline({ today: IN_WEEK_2, weekAction: anchorWeeks });
+
+    // assert
+    expect(document.querySelector("[aria-current]")).toBeNull();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    expect(screen.queryByRole("toolbar")).not.toBeInTheDocument();
+  });
+
+  it("dates every week by its start and keeps the check-in form days and their key", () => {
+    // arrange
+    timelineIsWide();
+
+    // act
+    renderTimeline({ today: IN_WEEK_2, weekAction: anchorWeeks });
+
+    // assert
+    const weeks = foundationWeeks();
+    expect(visibleFace(weeks[0])).toEqual(["1", "4 Dec"]);
+    expect(visibleFace(weeks[1])).toEqual(["2", "11 Dec"]);
+    expect(weeks[2]).toHaveTextContent(/check-in form/);
+    expect(weeks[1]).not.toHaveTextContent(/check-in form/);
+    expect(
+      screen.getByText("Check-in form day, every two weeks"),
+    ).toBeInTheDocument();
+  });
+
+  it("names the check-in weekday in the key when the action gives it", () => {
+    // arrange, act
+    renderTimeline({
+      today: IN_WEEK_2,
+      weekAction: { ...anchorWeeks, checkInWeekday: "mon" },
+    });
+
+    // assert
+    expect(
+      screen.getByText("Check-in form day, every two weeks, on Mondays"),
+    ).toBeInTheDocument();
+  });
+});
+
 type TimelineSetup = {
   today: CalendarDay;
   shownWeek?: number;

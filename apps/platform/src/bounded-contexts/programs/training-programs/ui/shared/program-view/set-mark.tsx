@@ -1,12 +1,24 @@
 import type { SetSpec } from "~/bounded-contexts/programs/training-programs/public/program-editing";
-import { cn } from "~/shared/design-system/lib";
+import { cn, DOCUMENT_MARK_CLASS } from "~/shared/design-system/lib";
 
 type SetKind = SetSpec["kind"];
 
 /** `spoken` names the set for assistive technology only; `written` also shows its name beside the mark. */
 type SetMarkCaption = "spoken" | "written";
 
-type SetMarkProps = { kind: SetKind; number: number; caption?: SetMarkCaption };
+type SetMarkSize = "viewer" | "document";
+
+const SIZE_CLASS: Record<SetMarkSize, string> = {
+  viewer: "size-7 text-sm",
+  document: DOCUMENT_MARK_CLASS,
+};
+
+type SetMarkProps = {
+  kind: SetKind;
+  number: number;
+  size?: SetMarkSize;
+  caption?: SetMarkCaption;
+};
 
 function WrittenCaption({ kind, number }: { kind: SetKind; number: number }) {
   if (kind === "working") {
@@ -22,7 +34,12 @@ function WrittenCaption({ kind, number }: { kind: SetKind; number: number }) {
   );
 }
 
-export function SetMark({ kind, number, caption = "spoken" }: SetMarkProps) {
+export function SetMark({
+  kind,
+  number,
+  size = "viewer",
+  caption = "spoken",
+}: SetMarkProps) {
   const warmUp = kind === "warm-up";
 
   return (
@@ -30,7 +47,8 @@ export function SetMark({ kind, number, caption = "spoken" }: SetMarkProps) {
       <span
         aria-hidden="true"
         className={cn(
-          "inline-flex size-7 shrink-0 items-center justify-center rounded-full border border-control-border-soft text-sm font-semibold tabular-nums",
+          "inline-flex shrink-0 items-center justify-center rounded-full border border-control-border-soft font-semibold tabular-nums",
+          SIZE_CLASS[size],
           {
             "border-dashed text-set-warm-up": warmUp,
             "text-text-primary": !warmUp,
