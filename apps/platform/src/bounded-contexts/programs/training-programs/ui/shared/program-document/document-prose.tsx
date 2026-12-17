@@ -101,7 +101,12 @@ export function NoteFromCoach({
         tabIndex={editing ? -1 : undefined}
       >
         {`A note from ${COACH_DISPLAY_NAME}`}
-        {marksOptional && <span className="font-normal"> (optional)</span>}
+        {marksOptional && (
+          <>
+            {" "}
+            <span className="font-normal">(optional)</span>
+          </>
+        )}
       </figcaption>
       <DocumentTextSlot
         labelledBy={captionId}

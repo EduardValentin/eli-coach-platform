@@ -159,9 +159,12 @@ export {
   isOptionalText,
   isWritten,
   programWideTexts,
+  textKindOf,
   textOf,
   type GuideTexts,
+  type ProgramTexts,
   type ProgramTextTarget,
+  type TextKind,
 } from "./program-texts";
 export {
   type DraftSummary,

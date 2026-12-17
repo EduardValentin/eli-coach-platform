@@ -29,6 +29,7 @@
     "@hookform/resolvers": "catalog:",
     "@lexical/history": "catalog:",
     "@lexical/list": "catalog:",
+    "@lexical/markdown": "catalog:",
     "@lexical/rich-text": "catalog:",
     "@napi-rs/canvas": "catalog:",
     "@react-router/express": "catalog:",

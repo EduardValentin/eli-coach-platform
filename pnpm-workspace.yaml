@@ -17,6 +17,7 @@ catalog:
   "@hookform/resolvers": 6.0.2
   "@lexical/history": 0.54.0
   "@lexical/list": 0.54.0
+  "@lexical/markdown": 0.54.0
   "@lexical/rich-text": 0.54.0
   "@lhci/cli": 0.15.1
   "@napi-rs/canvas": 1.0.13

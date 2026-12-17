@@ -56,7 +56,7 @@ function runsOf(paragraphs: readonly TemplateParagraph[]): TextRun[] {
   return runs;
 }
 
-const TEMPLATE_TEXT_CLASSES = {
+export const TEMPLATE_TEXT_CLASSES = {
   body: "max-w-prose space-y-3 text-sm leading-relaxed text-text-primary",
   list: "list-disc space-y-1.5 pl-5 marker:text-text-label",
   ordered:
