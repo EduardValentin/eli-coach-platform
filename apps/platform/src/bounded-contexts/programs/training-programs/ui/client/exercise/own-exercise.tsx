@@ -96,7 +96,10 @@ function ExerciseNotFound({
         title="We couldn't find this exercise"
         description="It may have changed since your program was shared. Your program always has the latest."
         action={
-          <Link to={CLIENT_PROGRAM_PATH} className={buttonVariants()}>
+          <Link
+            to={CLIENT_PROGRAM_PATH}
+            className={buttonVariants({ size: "sm" })}
+          >
             Go to your program
           </Link>
         }

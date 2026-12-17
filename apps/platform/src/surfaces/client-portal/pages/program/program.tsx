@@ -40,7 +40,7 @@ export default function ClientProgramRoute() {
         <PortalPageHeader
           actions={
             <Link
-              className={buttonVariants({ variant: "ghost" })}
+              className={buttonVariants({ size: "sm", variant: "ghost" })}
               to={ownProgramDocumentPath()}
             >
               <Download aria-hidden="true" />
