@@ -27,7 +27,7 @@ const THEME: RichTextTheme = {
   root: "",
   heading: "printed-title",
   list: "printed-list",
-  bold: "",
+  bold: "printed-bold",
   italic: "",
 };
 const ALL_TOOLS: readonly RichTextTool[] = [
@@ -129,6 +129,15 @@ async function placeCaret(text: string, offset: number) {
   });
 }
 
+async function selectText(text: string) {
+  await act(async () => {
+    const node = screen.getByText(text).firstChild;
+    if (node)
+      document.getSelection()?.setBaseAndExtent(node, 0, node, text.length);
+    document.dispatchEvent(new Event("selectionchange"));
+  });
+}
+
 function htmlClipboard(html: string): DataTransfer {
   return {
     types: ["text/html"],
@@ -144,6 +153,8 @@ const PASTED_PAGE =
 beforeEach(() => {
   Range.prototype.getBoundingClientRect = () => new DOMRect();
   Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
+  vi.stubGlobal("ClipboardEvent", class ClipboardEvent extends Event {});
+  vi.stubGlobal("DragEvent", class DragEvent extends Event {});
   vi.stubGlobal(
     "ResizeObserver",
     class {
@@ -369,6 +380,72 @@ describe("RichTextEditor", () => {
       .querySelector("h3");
     expect(title).toHaveTextContent("Your split");
     expect(title).toHaveClass("printed-title");
+  });
+
+  it("the title shows as on only while the caret is on it", async () => {
+    // arrange
+    const { user, handle } = renderEditor({
+      value: "Your split\nTwice a week",
+    });
+    await focusAtEnd(handle);
+    await placeCaret("Your split", 0);
+    await user.click(screen.getByRole("button", { name: "Title" }));
+
+    // act
+    await placeCaret("Twice a week", "Twice a week".length);
+
+    // assert
+    const title = screen.getByRole("button", { name: "Title" });
+    expect(title).toBeDisabled();
+    expect(title).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("the title shortcut turns the first line into a title", async () => {
+    // arrange
+    const { user, handle } = renderEditor({
+      value: "Your split\nTwice a week",
+    });
+    await focusAtEnd(handle);
+    await placeCaret("Your split", 0);
+
+    // act
+    await user.keyboard("{Control>}{Alt>}1{/Alt}{/Control}");
+
+    // assert
+    const box = screen.getByRole("textbox", { name: "Split text" });
+    expect(box.querySelector("h3")).toHaveTextContent("Your split");
+  });
+
+  it("a copy inside the field keeps the formatting its tools allow", async () => {
+    // arrange
+    const { user, handle } = renderEditor({
+      value: "Twice\nRest a day",
+      tools: ["bold", "italic", "list"],
+    });
+    const plain = renderEditor({
+      value: "Rest a week",
+      label: "Focus",
+      tools: [],
+    });
+    await focusAtEnd(handle);
+    await selectText("Twice");
+    await user.keyboard("{Control>}b{/Control}");
+    await selectText("Twice");
+    const copied = await user.copy();
+    const box = screen.getByRole("textbox", { name: "Split text" });
+    const plainBox = screen.getByRole("textbox", { name: "Focus" });
+
+    // act
+    await placeCaret("Rest a day", "Rest a day".length);
+    await user.paste(copied);
+    await focusAtEnd(plain.handle);
+    await plain.user.paste(copied);
+
+    // assert
+    expect(box.querySelectorAll(".printed-bold")).toHaveLength(2);
+    expect(box).toHaveTextContent("Rest a dayTwice");
+    expect(plainBox).toHaveTextContent("Rest a weekTwice");
+    expect(plainBox.querySelector(".printed-bold")).toBeNull();
   });
 
   it("each tool has its shortcut", () => {

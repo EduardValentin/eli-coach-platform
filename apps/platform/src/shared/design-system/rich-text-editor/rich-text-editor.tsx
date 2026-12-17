@@ -161,7 +161,7 @@ function $readToolbar(): ToolbarState {
     bold: selection.hasFormat("bold"),
     italic: selection.hasFormat("italic"),
     list: $isListNode(line),
-    heading,
+    heading: heading && line.is(first),
     headingAvailable: titleLine && line.is(first),
   };
 }
@@ -327,6 +327,8 @@ function $insertLines(lines: readonly string[]) {
   });
 }
 
+const LEXICAL_CLIPBOARD_TYPE = "application/x-lexical-editor";
+
 function registerPastedWords(
   editor: LexicalEditor,
   lines: "one" | "many",
@@ -335,7 +337,9 @@ function registerPastedWords(
     PASTE_COMMAND,
     (event) => {
       const clipboard = clipboardOf(event);
-      if (!clipboard) return false;
+      if (!clipboard || !$rangeSelection()) return false;
+      if (lines === "many" && clipboard.types.includes(LEXICAL_CLIPBOARD_TYPE))
+        return false;
       event.preventDefault();
       $addUpdateTag(PASTE_TAG);
       const pasted = pastedLines(clipboard);
