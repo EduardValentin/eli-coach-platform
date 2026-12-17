@@ -9,7 +9,10 @@ import {
 } from "lucide-react";
 
 import { CLIENT_PORTAL_PATH } from "~/bounded-contexts/access/public/paths";
-import { CLIENT_PROGRAM_PATH } from "~/bounded-contexts/programs/training-programs/public/paths";
+import {
+  CLIENT_EXERCISES_PATH,
+  CLIENT_PROGRAM_PATH,
+} from "~/bounded-contexts/programs/training-programs/public/paths";
 import { CLIENT_CHECK_INS_PATH } from "~/bounded-contexts/clients/check-ins/public/paths";
 import { CLIENT_PROFILE_PATH } from "~/bounded-contexts/clients/client-profile/public/paths";
 import { CLIENT_RESOURCES_PATH } from "~/bounded-contexts/clients/client-resources/public/paths";
@@ -25,6 +28,7 @@ const PROGRAM_LINK: PortalNavigationLink = {
   href: CLIENT_PROGRAM_PATH,
   label: "Program",
   icon: Calendar,
+  covers: [CLIENT_EXERCISES_PATH],
 };
 
 const CHECK_INS_LINK: PortalNavigationLink = {

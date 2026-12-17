@@ -44,6 +44,7 @@ type RenderSidebarOptions = {
   markedHrefs?: readonly string[];
   countByHref?: Readonly<Record<string, number>>;
   checkins?: 'seeded' | 'none';
+  pathname?: string;
 };
 
 function ClearCheckins() {
@@ -63,11 +64,12 @@ function renderSidebar(options: RenderSidebarOptions = {}) {
     markedHrefs = [],
     countByHref = {},
     checkins = 'seeded',
+    pathname = '/',
   } = options;
   window.history.replaceState(null, '', `/${search}`);
 
   render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[pathname]}>
       <AppProvider>
           <AssessmentCallProvider>
             <ClientJourneyProvider>
@@ -192,6 +194,22 @@ describe('PortalSidebar waiting count', () => {
     expect(within(sidebar).getByRole('link', { name: 'Check-ins' })).toHaveTextContent(
       /^Check-ins$/,
     );
+  });
+});
+
+describe('PortalSidebar current page', () => {
+  it('marks Program as the current page on an exercise page reached from her program', () => {
+    // arrange
+    renderSidebar({ pathname: '/portal/exercises/ex-1' });
+
+    // act
+    const sidebar = screen.getByRole('navigation', { name: 'Client portal navigation' });
+    const bar = screen.getByRole('navigation', { name: 'Client portal tabs' });
+
+    // assert
+    expect(within(sidebar).getByRole('link', { name: 'Program' })).toHaveAttribute('aria-current', 'page');
+    expect(within(sidebar).getByRole('link', { name: 'Dashboard' })).not.toHaveAttribute('aria-current');
+    expect(within(bar).getByRole('link', { name: 'Program' })).toHaveAttribute('aria-current', 'page');
   });
 });
 

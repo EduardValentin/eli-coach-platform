@@ -101,10 +101,10 @@ const AVATAR_BY_SIZE: Record<NameBlockSize, { className: string; iconSize: numbe
   sm: { className: 'w-9 h-9', iconSize: 18 },
 };
 
-function isRouteActive(pathname: string, href: string): boolean {
-  if (href === '#') return false;
-  if (href === '/portal') return pathname === '/portal';
-  return pathname === href || pathname.startsWith(`${href}/`);
+function isRouteActive(pathname: string, link: ClientPortalLink): boolean {
+  if (link.href === '#') return false;
+  if (link.href === '/portal') return pathname === '/portal';
+  return [link.href, ...(link.covers ?? [])].some(href => pathname === href || pathname.startsWith(`${href}/`));
 }
 
 function ClientNameBlock({
@@ -192,7 +192,7 @@ function DesktopSidebar({
         >
           {links.map((link) => {
             const Icon = link.icon;
-            const isActive = isRouteActive(location.pathname, link.href);
+            const isActive = isRouteActive(location.pathname, link);
             return (
               <Link
                 key={link.name}
@@ -295,7 +295,7 @@ function MobileTabBar({
   );
   const moreActive =
     moreOpen ||
-    moreLinks.some((link) => isRouteActive(location.pathname, link.href));
+    moreLinks.some((link) => isRouteActive(location.pathname, link));
   const moreControls = useTriggerControls({ open: moreOpen, contentId: MORE_SHEET_ID });
 
   return (
@@ -306,7 +306,7 @@ function MobileTabBar({
       <ul className="flex items-stretch h-16">
         {links.map((link) => {
           const Icon = link.icon;
-          const isActive = isRouteActive(location.pathname, link.href);
+          const isActive = isRouteActive(location.pathname, link);
           return (
             <li key={link.name} className="flex-1">
               <Link
@@ -390,7 +390,7 @@ function MoreSheetNavigation({
     >
       {links.map((link) => {
         const Icon = link.icon;
-        const isActive = isRouteActive(location.pathname, link.href);
+        const isActive = isRouteActive(location.pathname, link);
         const isPlaceholder = link.href === '#';
 
         if (isPlaceholder) {

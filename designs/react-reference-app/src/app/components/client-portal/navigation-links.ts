@@ -16,6 +16,7 @@ export type ClientPortalLink = {
   icon: typeof Activity;
   postMvp?: boolean;
   tab?: boolean;
+  covers?: readonly string[];
 };
 
 export const CLIENT_PORTAL_LINKS: readonly ClientPortalLink[] = [
@@ -30,6 +31,7 @@ export const CLIENT_PORTAL_LINKS: readonly ClientPortalLink[] = [
     href: '/portal/program',
     icon: Calendar,
     tab: true,
+    covers: ['/portal/exercises'],
   },
   {
     name: 'Messages',

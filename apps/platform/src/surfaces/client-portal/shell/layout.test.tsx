@@ -119,6 +119,10 @@ function renderClientLayout(
       children: [
         { Component: () => <p>Dashboard page</p>, index: true },
         { Component: () => <h1>Her program</h1>, path: "program" },
+        {
+          Component: () => <h1>An exercise</h1>,
+          path: "exercises/:exerciseId",
+        },
         { Component: () => <h1>Her check-ins</h1>, path: "checkins" },
         { Component: ProfilePage, path: "profile" },
         { Component: () => <h1>Her resources</h1>, path: "resources" },
@@ -333,6 +337,28 @@ describe("ClientLayoutRoute", () => {
   it("marks her program as the page being read on the program page", async () => {
     // arrange, act
     renderClientLayout(ANA, "/client/program");
+
+    // assert
+    const navigation = await screen.findByRole("navigation", {
+      name: "Client portal navigation",
+    });
+    const tabs = screen.getByRole("navigation", { name: "Client portal tabs" });
+
+    expect(
+      within(navigation).getByRole("link", { name: "Program" }),
+    ).toHaveAttribute("aria-current", "page");
+    expect(within(tabs).getByRole("link", { name: "Program" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(
+      within(navigation).getByRole("link", { name: "Dashboard" }),
+    ).not.toHaveAttribute("aria-current");
+  });
+
+  it("marks her program as the page being read on an exercise page", async () => {
+    // arrange, act
+    renderClientLayout(ANA, "/client/exercises/ex-1");
 
     // assert
     const navigation = await screen.findByRole("navigation", {
