@@ -1,5 +1,6 @@
 import type { Block, ProgramContent } from "./program-content";
 import { templateText } from "./program-templates";
+import { SplitTemplate } from "./split-template";
 import type { ProgramLanguage } from "./vocabulary";
 
 export const GUIDE_TEXT_KEYS = [
@@ -38,6 +39,10 @@ type Placement<Subject> = {
   optional: boolean;
   read: (subject: Subject) => string;
   write: (subject: Subject, text: string) => Subject;
+};
+
+type BlockPlacement = Placement<Block> & {
+  standard: (block: Block, language: ProgramLanguage) => string | null;
 };
 
 function headerPlacement(
@@ -86,30 +91,36 @@ const VERSION_PLACEMENTS: Record<VersionTextKey, Placement<ProgramTexts>> = {
   lifestyle: contentPlacement("lifestyleNotes"),
 };
 
-const BLOCK_PLACEMENTS: Record<BlockTextKey, Placement<Block>> = {
+const BLOCK_PLACEMENTS: Record<BlockTextKey, BlockPlacement> = {
   intro: {
     kind: "titled",
     optional: false,
     read: (block) => block.introText,
     write: (block, introText) => ({ ...block, introText }),
+    standard: (block, language) =>
+      templateText(`block.${block.type}`, language),
   },
   note: {
     kind: "paragraphs",
     optional: true,
     read: (block) => block.clientNote,
     write: (block, clientNote) => ({ ...block, clientNote }),
+    standard: () => null,
   },
   split: {
     kind: "titled",
     optional: false,
     read: (block) => block.split.text,
     write: (block, text) => ({ ...block, split: { ...block.split, text } }),
+    standard: (block, language) =>
+      SplitTemplate.of(block.split.shape).text(block.trainingDays, language),
   },
   missedDay: {
     kind: "paragraphs",
     optional: false,
     read: (block) => block.missedDayNote,
     write: (block, missedDayNote) => ({ ...block, missedDayNote }),
+    standard: (_block, language) => templateText("missedDay", language),
   },
 };
 
@@ -212,16 +223,42 @@ export function blockTexts(block: Block): ProgramTextTarget[] {
   ];
 }
 
+function blockOf(texts: ProgramTexts, blockId: string): Block | undefined {
+  return texts.content.plan.blocks.find(
+    (candidate) => candidate.id === blockId,
+  );
+}
+
 export function textOf(texts: ProgramTexts, target: ProgramTextTarget): string {
   if (target.kind === "version") {
     return VERSION_PLACEMENTS[target.key].read(texts);
   }
   if (target.kind === "guide") return guideText(texts, target.key);
-  const block = texts.content.plan.blocks.find(
-    (candidate) => candidate.id === target.blockId,
-  );
+  const block = blockOf(texts, target.blockId);
 
   return block ? BLOCK_PLACEMENTS[target.key].read(block) : "";
+}
+
+export function standardTextOf(
+  texts: ProgramTexts,
+  target: ProgramTextTarget,
+): string | null {
+  if (target.kind === "version") return null;
+  if (target.kind === "guide") return templateText(target.key, texts.language);
+  const block = blockOf(texts, target.blockId);
+
+  return block
+    ? BLOCK_PLACEMENTS[target.key].standard(block, texts.language)
+    : null;
+}
+
+export function isChangedFromStandard(
+  texts: ProgramTexts,
+  target: ProgramTextTarget,
+): boolean {
+  const standard = standardTextOf(texts, target);
+
+  return standard !== null && textOf(texts, target) !== standard;
 }
 
 export function withText<T extends ProgramTexts>(
@@ -263,4 +300,13 @@ export function textsToWrite(
   return targets.filter(
     (target) => !isOptionalText(target) && !isWritten(textOf(texts, target)),
   ).length;
+}
+
+export function withStandardText<T extends ProgramTexts>(
+  texts: T,
+  target: ProgramTextTarget,
+): T {
+  const standard = standardTextOf(texts, target);
+
+  return standard === null ? texts : withText(texts, target, standard);
 }
