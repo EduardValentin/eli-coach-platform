@@ -197,6 +197,27 @@ describe('ProgramDocumentPage print action', () => {
     expect(screen.getByRole('button', { name: 'Copy link' })).toBeInTheDocument();
   });
 
+  it('goes back to Copy link when a later copy is refused, showing the address to copy by hand', async () => {
+    // arrange
+    installedIosApp();
+    printDoesNothing();
+    stubClipboard(async () => {});
+    renderPage();
+    await pressPrint();
+    await pressCopyLink();
+    stubClipboard(() => Promise.reject(new Error('refused')));
+
+    // act
+    await act(async () => {
+      press('Copied');
+    });
+
+    // assert
+    expect(screen.getByRole('button', { name: 'Copy link' })).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('');
+    expect(screen.getByText('Copy this address:', { exact: false })).toHaveTextContent(`Copy this address: ${window.location.href}`);
+  });
+
   it('starts at Copy link when the notice comes back after being copied and removed', async () => {
     // arrange
     installedIosApp();

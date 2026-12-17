@@ -63,6 +63,8 @@ function useCopyLink() {
     try {
       await navigator.clipboard.writeText(window.location.href);
     } catch {
+      clearTimeout(copiedTimer.current);
+      setCopied(false);
       setByHand(true);
       return;
     }
