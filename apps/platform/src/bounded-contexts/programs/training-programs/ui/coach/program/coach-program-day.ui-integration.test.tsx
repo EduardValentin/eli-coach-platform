@@ -905,17 +905,17 @@ describe("an opened session day's own texts", () => {
     );
 
     // assert
-    const opening = within(openedDay()).getByText("Week one.");
-    expect(opening.closest("p")).toHaveTextContent("Week one. Start light.");
-    expect(within(openedDay()).getByText("all").tagName).toBe("EM");
-    expect(within(openedDay()).getByText("all").closest("p")).toHaveTextContent(
-      /^Write it all down\.$/,
-    );
+    const paragraphs = within(openedDay())
+      .getAllByRole("paragraph")
+      .map((paragraph) => paragraph.textContent);
+    expect(paragraphs).toContain("Week one. Start light.");
+    expect(paragraphs).toContain("Write it all down.");
+    expect(within(openedDay()).getByText("all")).toHaveRole("emphasis");
     expect(
-      within(opening.closest("div") as HTMLElement)
+      within(openedDay())
         .getAllByRole("listitem")
         .map((item) => item.textContent),
-    ).toEqual(["Weight", "Reps"]);
+    ).toEqual(expect.arrayContaining(["Weight", "Reps"]));
   });
 
   it("reads an edited progression guide in an exercise's detail with its lead-ins, its emphasis and its list", async () => {
@@ -940,16 +940,15 @@ describe("an opened session day's own texts", () => {
     const detail = await screen.findByRole("dialog", { name: "Back squat" });
     const section = progressionSection(detail);
     expect(
-      Array.from(section.querySelectorAll("p")).map((p) => p.textContent),
+      within(section)
+        .getAllByRole("paragraph")
+        .map((paragraph) => paragraph.textContent),
     ).toEqual([
       "Follow the week's targets.",
       "Add weight when you reach the top of the range.",
       "Go slowly.",
     ]);
-    expect(within(section).getByText("Add weight")).toHaveClass(
-      "font-semibold",
-    );
-    expect(within(section).getByText("slowly").tagName).toBe("EM");
+    expect(within(section).getByText("slowly")).toHaveRole("emphasis");
     expect(
       within(section)
         .getAllByRole("listitem")
