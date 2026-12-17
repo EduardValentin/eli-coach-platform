@@ -21,6 +21,7 @@ import {
 } from "~/shared/design-system/rich-text-editor";
 
 import {
+  isChangedFromStandard,
   isOptionalText,
   isWritten,
   textKindOf,
@@ -43,12 +44,14 @@ import {
 import { TEMPLATE_TEXT_CLASSES } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/text-parts";
 
 import { PROGRAM_TEXT_FORMAT } from "./program-text-format";
+import { ChangedMark } from "./changed-mark";
 import { textHint, textName } from "./text-copy";
 
 type TextEditingValue = {
   texts: ProgramTexts;
   client: { firstName: string };
   onWrite: (target: ProgramTextTarget, text: string) => void;
+  onReset: (target: ProgramTextTarget, onUndone: () => void) => void;
 };
 
 const TextEditingContext = createContext<TextEditingValue | null>(null);
@@ -60,9 +63,11 @@ const TOOLS: Record<TextKind, readonly RichTextTool[]> = {
 };
 
 const EDIT_ACTION_CLASS =
-  "float-right ml-2 sheet:absolute sheet:right-[calc(8mm-1rem)] sheet:ml-0";
+  "float-right ml-2 flex flex-row-reverse items-center gap-2 sheet:absolute sheet:right-[calc(8mm-1rem)] sheet:ml-0 sheet:flex-col";
 
-type FocusTarget = "editor" | "edit" | "label" | null;
+const CHANGED_TEXT = "Changed from the standard text";
+
+type FocusTarget = "editor" | "edit" | "label" | "restore" | null;
 
 function useTextEditing(): TextEditingValue {
   const value = useContext(TextEditingContext);
@@ -126,6 +131,13 @@ function EmptyLabel({
   );
 }
 
+/** After Undo the text may be open, closed or emptied, so focus goes to whichever of its controls is there now. */
+function restoredFocus(slot: { open: boolean; written: boolean }): FocusTarget {
+  if (slot.open) return "editor";
+
+  return slot.written ? "edit" : "label";
+}
+
 /** Focus that moves to another place on the page, not inside the slot and not away from the window. */
 function crossesSlotEdge(event: FocusEvent<HTMLElement>): boolean {
   const other = event.relatedTarget;
@@ -144,7 +156,7 @@ function EditableTextSlot({
   leadSeparator,
   children,
 }: TextSlotProps) {
-  const { texts, client, onWrite } = useTextEditing();
+  const { texts, client, onWrite, onReset } = useTextEditing();
   const [open, setOpen] = useState(false);
   const [focusRequest, setFocusRequest] = useState(0);
   const editor = useRef<RichTextEditorHandle>(null);
@@ -153,21 +165,27 @@ function EditableTextSlot({
   const restoringFocus = useRef(false);
   const theme = useEditorTheme(typography);
   const ownLabelId = useId();
+  const changedId = useId();
   const text = textOf(texts, target);
   const name = textName(target);
   const kind = textKindOf(target);
   const written = isWritten(text);
+  const changed = isChangedFromStandard(texts, target);
+  const describedBy = changed ? changedId : undefined;
   const labelId = labelledBy ?? (written ? undefined : ownLabelId);
 
   useEffect(() => {
-    const next = focusNext.current;
+    const next =
+      focusNext.current === "restore"
+        ? restoredFocus({ open, written })
+        : focusNext.current;
     restoringFocus.current = true;
     if (next === "editor") editor.current?.focus();
     if (next === "edit") editButton.current?.focus();
     if (next === "label" && labelId) document.getElementById(labelId)?.focus();
     restoringFocus.current = false;
     focusNext.current = null;
-  }, [open, focusRequest, labelId]);
+  }, [open, focusRequest, labelId, written]);
 
   function start() {
     focusNext.current = "editor";
@@ -180,6 +198,22 @@ function EditableTextSlot({
     setFocusRequest((request) => request + 1);
   }
 
+  function restoreFocus() {
+    focusNext.current = "restore";
+    setFocusRequest((request) => request + 1);
+  }
+
+  function reset() {
+    editor.current?.focus();
+    onReset(target, restoreFocus);
+  }
+
+  const changedText = changed && (
+    <span className="sr-only" id={changedId}>
+      {CHANGED_TEXT}
+    </span>
+  );
+
   if (!open && written) {
     return (
       // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- pressing the printed text is a shortcut for the pointer; the edit button is the keyboard's way in
@@ -190,8 +224,10 @@ function EditableTextSlot({
         )}
         onClick={start}
       >
+        {changedText}
         <div className={EDIT_ACTION_CLASS}>
           <IconActionButton
+            aria-describedby={describedBy}
             hint="Edit"
             icon={Pencil}
             label={`Edit ${name}`}
@@ -202,6 +238,7 @@ function EditableTextSlot({
             ref={editButton}
             tone="muted"
           />
+          {changed && <ChangedMark placement="inline" />}
         </div>
         {children(text)}
       </div>
@@ -227,6 +264,7 @@ function EditableTextSlot({
       }}
       onPointerDown={() => setOpen(true)}
     >
+      {changedText}
       {!written && !labelledBy && (
         <EmptyLabel
           id={ownLabelId}
@@ -234,30 +272,46 @@ function EditableTextSlot({
           optional={isOptionalText(target)}
         />
       )}
-      <RichTextEditor
-        actions={
-          <Button onClick={finish} size="xs" type="button" variant="outline">
-            Done <span className="sr-only">{`editing ${name}`}</span>
-          </Button>
-        }
-        controls={open ? "shown" : "hidden"}
-        format={PROGRAM_TEXT_FORMAT}
-        frame={written ? "outline" : "field"}
-        label={name}
-        labelledBy={labelId}
-        leadSeparator={leadSeparator}
-        lines={kind === "plain" ? "one" : "many"}
-        onChange={(value) => {
-          onWrite(target, value);
-          setOpen(true);
-        }}
-        onEscape={finish}
-        placeholder={textHint(target, client)}
-        ref={editor}
-        theme={theme}
-        tools={TOOLS[kind]}
-        value={text}
-      />
+      <div className="relative min-w-0">
+        <RichTextEditor
+          actions={
+            <>
+              {changed && (
+                <Button onClick={reset} size="xs" type="button" variant="ghost">
+                  Reset <span className="max-sm:sr-only">to standard text</span>
+                </Button>
+              )}
+              <Button
+                onClick={finish}
+                size="xs"
+                type="button"
+                variant="outline"
+              >
+                Done <span className="sr-only">{`editing ${name}`}</span>
+              </Button>
+            </>
+          }
+          controls={open ? "shown" : "hidden"}
+          describedBy={describedBy}
+          format={PROGRAM_TEXT_FORMAT}
+          frame={written ? "outline" : "field"}
+          label={name}
+          labelledBy={labelId}
+          leadSeparator={leadSeparator}
+          lines={kind === "plain" ? "one" : "many"}
+          onChange={(value) => {
+            onWrite(target, value);
+            setOpen(true);
+          }}
+          onEscape={finish}
+          placeholder={textHint(target, client)}
+          ref={editor}
+          theme={theme}
+          tools={TOOLS[kind]}
+          value={text}
+        />
+        {changed && <ChangedMark placement="corner" />}
+      </div>
     </div>
   );
 }
@@ -270,11 +324,12 @@ export function TextEditingProvider({
   client,
   topLevel,
   onWrite,
+  onReset,
   children,
 }: TextEditingValue & { topLevel: HeadingLevel; children: ReactNode }) {
   const value = useMemo(
-    () => ({ texts, client, onWrite }),
-    [texts, client, onWrite],
+    () => ({ texts, client, onWrite, onReset }),
+    [texts, client, onWrite, onReset],
   );
 
   return (

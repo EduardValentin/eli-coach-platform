@@ -11,6 +11,7 @@ import {
   PlanCalendar,
   PlanUnderWay,
   ProgramSuggestions,
+  withStandardText,
   withText,
   type Block,
   type BlockSetup,
@@ -191,6 +192,10 @@ export function useBuilderState(view: DraftView) {
     change((current) => withText(current, target, text));
   }
 
+  function resetText(target: ProgramTextTarget) {
+    change((current) => withStandardText(current, target));
+  }
+
   function updateBlocks(update: BlocksUpdate) {
     change((current) => ({
       ...current,
@@ -255,6 +260,7 @@ export function useBuilderState(view: DraftView) {
     select,
     openInStructure,
     writeText,
+    resetText,
     updateBlocks,
     changeSettings,
     replaceBlock,
