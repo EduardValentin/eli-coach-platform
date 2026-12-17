@@ -46,6 +46,10 @@ export class ClientProgramPage {
     ).toContainText(versions.map((version) => `Version ${version}`));
   }
 
+  async expectText(text: string): Promise<void> {
+    await expect(this.page.getByRole("main").getByText(text)).toBeVisible();
+  }
+
   async expectOpen(): Promise<void> {
     await expect(this.page).toHaveURL(
       (url) => url.pathname === CLIENT_PROGRAM_PATH,

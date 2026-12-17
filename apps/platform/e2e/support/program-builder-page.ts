@@ -14,6 +14,12 @@ export type PlanRow = { type: string; weeks: string };
 
 const ANY_REQUEST = "**/*";
 const OVERVIEW = "Overview";
+// Where the caret goes to type a new first line; the browser reads the host's key for it.
+const START_OF_TEXT =
+  process.platform === "darwin" ? "Meta+ArrowUp" : "Control+Home";
+
+const BOLD_MARKS = /(\*\*[^*]+\*\*)/;
+const BOLD_SHORTCUT = "ControlOrMeta+B";
 
 const SAVE_REQUEST = /\/api\/coach\/clients\/[^/]+\/program\/draft$/;
 
@@ -280,6 +286,77 @@ export class ProgramBuilderPage {
 
   async expectLevel(level: string): Promise<void> {
     await expect(this.select("Level")).toHaveText(level);
+  }
+
+  private get editingModes(): Locator {
+    return this.page.getByRole("tablist", { name: "Editing mode" });
+  }
+
+  private textField(name: string): Locator {
+    return this.page.getByRole("textbox", {
+      name: new RegExp(`^${escapedPattern(name)}`),
+    });
+  }
+
+  private writtenText(name: string): Locator {
+    return this.page
+      .getByRole("button", { name: `Edit ${name}`, exact: true })
+      .locator("xpath=../..");
+  }
+
+  async openTexts(): Promise<void> {
+    const texts = this.editingModes.getByRole("tab", {
+      name: "Texts",
+      exact: true,
+    });
+
+    await clickUntil(texts, (within) =>
+      expect(texts).toHaveAttribute("aria-selected", "true", within),
+    );
+    await expect(this.page).toHaveURL(/\/program\/draft\/texts(#.*)?$/);
+  }
+
+  /** Opens the written text's pencil, or goes straight to the empty field, then types into it as the coach does: `**bold**` marks a bold word, a new line starts a paragraph. */
+  async writeText(name: string, text: string): Promise<void> {
+    const pencil = this.page.getByRole("button", {
+      name: `Edit ${name}`,
+      exact: true,
+    });
+    const field = this.textField(name);
+
+    if (await pencil.isVisible()) {
+      await clickUntil(pencil, (within) => expect(field).toBeFocused(within));
+      await this.page.keyboard.press(START_OF_TEXT);
+    } else {
+      await field.click();
+    }
+    for (const part of text.split(BOLD_MARKS).filter(Boolean)) {
+      const bold = part.startsWith("**");
+
+      if (bold) await this.page.keyboard.press(BOLD_SHORTCUT);
+      await field.pressSequentially(bold ? part.slice(2, -2) : part);
+      if (bold) await this.page.keyboard.press(BOLD_SHORTCUT);
+    }
+  }
+
+  async finishText(name: string): Promise<void> {
+    await this.page
+      .getByRole("button", { name: `Done editing ${name}`, exact: true })
+      .click();
+    await expect(this.writtenText(name)).toBeVisible();
+  }
+
+  async expectText(name: string, text: string): Promise<void> {
+    await expect(this.writtenText(name)).toContainText(text);
+  }
+
+  async expectTextsProgress(entry: string, line: string): Promise<void> {
+    await expect(
+      this.sectionList
+        .getByRole("button")
+        .filter({ hasText: entry })
+        .filter({ hasText: line }),
+    ).toBeVisible();
   }
 
   async expectSaved(): Promise<void> {

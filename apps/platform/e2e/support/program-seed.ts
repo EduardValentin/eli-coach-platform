@@ -223,6 +223,13 @@ export class ProgramSeed {
     );
   }
 
+  // A draft with nothing left to refuse publishing, its texts as a new program has them.
+  async readyDraftFor(clientId: string): Promise<void> {
+    await this.savedDraftFrom(clientId, (content, library) =>
+      withCardioDaysRested(withFirstBlockFilled(content, library)),
+    );
+  }
+
   async publishedFor(clientId: string): Promise<PublishedSeed> {
     return this.publishedWith(clientId, (content, library) =>
       withCardioDaysRested(withFirstBlockFilled(content, library)),

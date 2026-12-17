@@ -49,6 +49,10 @@ export class ProgramDocumentPage {
     await expect(this.printAction).toBeVisible();
   }
 
+  async expectText(text: string): Promise<void> {
+    await expect(this.page.getByRole("main").getByText(text)).toBeVisible();
+  }
+
   async expectCoverNames(version: number): Promise<void> {
     await expect(
       this.document.getByText(
