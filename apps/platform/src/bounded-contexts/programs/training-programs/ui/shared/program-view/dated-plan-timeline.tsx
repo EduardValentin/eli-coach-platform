@@ -361,7 +361,11 @@ type DatedPlan = {
 };
 
 /** A static timeline has no today: it is the same whenever it is read. */
-type StaticTimelineProps = DatedPlan & { weekAction: StaticWeekAction };
+type StaticTimelineProps = DatedPlan & {
+  today?: never;
+  shownWeek?: never;
+  weekAction: StaticWeekAction;
+};
 
 type ViewerTimelineProps = DatedPlan & {
   today: CalendarDay;

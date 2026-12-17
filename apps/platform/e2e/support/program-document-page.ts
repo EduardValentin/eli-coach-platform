@@ -55,6 +55,7 @@ export class ProgramDocumentPage {
   }
 
   async expectSameDatesIn(timeZone: string): Promise<void> {
+    await expect(this.cover).toBeVisible();
     const reading = await this.document.innerText();
     const session = await this.page.context().newCDPSession(this.page);
 
