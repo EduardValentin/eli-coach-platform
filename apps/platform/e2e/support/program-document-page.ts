@@ -65,7 +65,7 @@ export class ProgramDocumentPage {
       });
       await this.page.reload();
       await expect(this.cover).toBeVisible();
-      await expect(this.document).toHaveText(reading);
+      await expect.poll(() => this.document.innerText()).toBe(reading);
     } finally {
       await session.send("Emulation.setTimezoneOverride", { timezoneId: "" });
       await session.detach();
