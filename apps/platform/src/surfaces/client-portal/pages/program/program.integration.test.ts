@@ -87,6 +87,11 @@ const ONE_WEEK = 7 * 24 * 60 * 60 * 1000;
 
 const ANA_OWN = clientSessionOf(ANA);
 
+const ANA_SECOND: AccountSession = {
+  sessionId: "sess_own_program_page_ana_second",
+  subjectId: ANA_OWN.subjectId,
+};
+
 const VERSION_ONE_PUBLISHED_AT = new Date("2026-12-04T12:00:00.000Z");
 
 const VERSION_TWO_STARTED_AT = new Date("2026-12-16T12:00:00.000Z");
@@ -532,6 +537,109 @@ describe("her Program page", () => {
     });
   });
 
+  describe("what changed", () => {
+    it("shows what changed in a published version 2, first on her page", async () => {
+      // arrange
+      await anaWithVersionTwoPublished();
+
+      // act
+      const response = await programs.openOwnProgram(ANA_OWN);
+
+      // assert
+      expect(response.status).toBe(200);
+      const page = await shown(response);
+      expect(page).toContain("What changed:");
+      expect(page).toContain("Squats moved to Friday.");
+      expect(page.indexOf("What changed:")).toBeLessThan(
+        page.search(/Week \d+ of \d+/),
+      );
+    });
+
+    it("shows nothing for version 1", async () => {
+      // arrange
+      await anaWithWrittenVersionOne();
+
+      // act
+      const response = await programs.openOwnProgram(ANA_OWN);
+
+      // assert
+      expect(response.status).toBe(200);
+      expect(await response.text()).not.toContain("What changed");
+    });
+
+    it("shows nothing when the coach wrote only white space", async () => {
+      // arrange
+      await anaWithVersionTwoPublished(" \n ");
+
+      // act
+      const page = await shown(await programs.openOwnProgram(ANA_OWN));
+
+      // assert
+      expect(page).not.toContain("What changed:");
+    });
+
+    it("shows nothing when a later version was published without a note", async () => {
+      // arrange
+      const clientId = await anaWithVersionTwoPublished();
+      await rig.holdClock(VERSION_THREE_STARTED_AT);
+      await expectStatus(programs.startVersion(clientId, COACH_SESSION), 200);
+      await expectStatus(programs.publishStoredDraft(clientId, UTC), 200);
+
+      // act
+      const page = await shown(await programs.openOwnProgram(ANA_OWN));
+
+      // assert
+      expect(page).toContain("Version 3");
+      expect(page).not.toContain("What changed:");
+    });
+
+    it("shows nothing of a draft's note while version 2 is published", async () => {
+      // arrange
+      const clientId = await anaWithVersionTwoPublished();
+      await startVersionThreeWith(clientId, "Deload moved a week earlier.");
+
+      // act
+      const response = await programs.openOwnProgram(ANA_OWN);
+
+      // assert
+      const body = await response.text();
+      expect(body).not.toContain("Deload moved a week earlier.");
+      const page = textNodesOf(body.split("<script")[0]).join(" ");
+      expect(page).toContain("What changed:");
+      expect(page).toContain("Squats moved to Friday.");
+    });
+
+    it("stays dismissed on a reload and on her other device, and keeps the note in her versions list", async () => {
+      // arrange
+      await anaWithVersionTwoPublished();
+
+      // act
+      await expectStatus(programs.dismissWhatChanged(ANA_OWN, "2"), 200);
+
+      // assert
+      for (const session of [ANA_OWN, ANA_SECOND]) {
+        const page = await shown(await programs.openOwnProgram(session));
+        expect(page).not.toContain("What changed:");
+        expect(page).toContain("Squats moved to Friday.");
+      }
+    });
+
+    it("shows a newer version's own notice after she dismissed the older one", async () => {
+      // arrange
+      const clientId = await anaWithVersionTwoPublished();
+      await expectStatus(programs.dismissWhatChanged(ANA_OWN, "2"), 200);
+      await startVersionThreeWith(clientId, "Deload moved a week earlier.");
+      await expectStatus(programs.publishStoredDraft(clientId, UTC), 200);
+
+      // act
+      const page = await shown(await programs.openOwnProgram(ANA_OWN));
+
+      // assert
+      expect(page).toContain("What changed:");
+      expect(page).toContain("Deload moved a week earlier.");
+    });
+  });
+
   describe("access", () => {
     it("sends a signed-out visitor to sign in", async () => {
       // act
@@ -606,6 +714,51 @@ async function startVersionTwoWith(
     beginnerPlanWith(squatId, VERSION_TWO_WORDS),
     VERSION_TWO_WORDS.texts,
   );
+}
+
+/** Ana's version 2 published over her written version 1, with the change note given. */
+async function anaWithVersionTwoPublished(
+  changeNote = VERSION_TWO_WORDS.texts.changeNote,
+): Promise<string> {
+  const { clientId, squatId } = await anaWithWrittenVersionOne();
+  await rig.holdClock(VERSION_TWO_STARTED_AT);
+  await expectStatus(programs.startVersion(clientId, COACH_SESSION), 200);
+  await programs.saveOverStoredDraft(
+    clientId,
+    beginnerPlanWith(squatId, VERSION_TWO_WORDS),
+    { ...VERSION_TWO_WORDS.texts, changeNote },
+  );
+  await expectStatus(programs.publishStoredDraft(clientId, UTC), 200);
+
+  return clientId;
+}
+
+/** A version 3 draft over her published version 2, holding the change note given. */
+async function startVersionThreeWith(
+  clientId: string,
+  changeNote: string,
+): Promise<void> {
+  await rig.holdClock(VERSION_THREE_STARTED_AT);
+  await expectStatus(programs.startVersion(clientId, COACH_SESSION), 200);
+  const [draft] = (await programs.versionRowsOf(clientId)).filter(
+    ({ status }) => status === "draft",
+  );
+
+  if (!draft) {
+    throw new Error("Her program holds no version 3 draft.");
+  }
+
+  await programs.saveOverStoredDraft(clientId, draft.content, {
+    guideTexts: draft.guideTexts,
+    changeNote,
+  });
+}
+
+/** The visible text of her page, without the data its scripts carry. */
+async function shown(response: Response): Promise<string> {
+  const body = await response.text();
+
+  return textNodesOf(body.split("<script")[0]).join(" ");
 }
 
 function withBlockAdded(exerciseId: string, blockId: string) {

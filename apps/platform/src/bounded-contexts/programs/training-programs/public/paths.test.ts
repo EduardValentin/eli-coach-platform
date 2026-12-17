@@ -5,9 +5,11 @@ import {
   CLIENT_EXERCISE_ROUTE_SEGMENT,
   CLIENT_PROGRAM_DOCUMENT_ROUTE_SEGMENT,
   CLIENT_PROGRAM_PATH,
+  isOwnWhatChangedDismissalPath,
   ownExercisePath,
   ownProgramDocumentPath,
   ownExerciseVideoPath,
+  ownWhatChangedDismissalPath,
   PROGRAM_BUILDER_ROUTE_SEGMENT,
   PROGRAM_DOCUMENT_ROUTE_SEGMENT,
   PROGRAM_PAGE_ROUTE_SEGMENT,
@@ -210,5 +212,38 @@ describe("training program paths", () => {
     // assert
     expect(plain).toBe("/api/client/program/exercises/e1/video/v1");
     expect(encoded).toBe("/api/client/program/exercises/a%2Fb/video/c%20d");
+  });
+
+  it("addresses the dismissal of what changed in one of her versions by its number", () => {
+    // arrange
+    const versionNumber = 2;
+
+    // act
+    const address = ownWhatChangedDismissalPath(versionNumber);
+
+    // assert
+    expect(address).toBe(
+      "/api/client/program/versions/2/what-changed-dismissal",
+    );
+    expect(
+      matchPath(TRAINING_PROGRAMS_API_PATHS.ownWhatChangedDismissal, address)
+        ?.params.version,
+    ).toBe("2");
+  });
+
+  it("knows the dismissal of any version, whatever stands in front of it, and nothing else", () => {
+    // arrange
+    const paths = [
+      "/api/client/program/versions/12/what-changed-dismissal",
+      "/base/api/client/program/versions/2/what-changed-dismissal",
+      "/api/client/program/exercises/e1/video/v1",
+      undefined,
+    ];
+
+    // act
+    const known = paths.map(isOwnWhatChangedDismissalPath);
+
+    // assert
+    expect(known).toEqual([true, true, false, false]);
   });
 });

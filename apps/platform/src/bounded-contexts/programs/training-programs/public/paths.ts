@@ -26,6 +26,12 @@ const COACH_CLIENTS_API = "/api/coach/clients";
 
 const CLIENT_PROGRAM_API = "/api/client/program";
 
+const WHAT_CHANGED_DISMISSAL_SEGMENT = "what-changed-dismissal";
+
+const OWN_WHAT_CHANGED_DISMISSAL = new RegExp(
+  `${CLIENT_PROGRAM_API}/versions/[^/]+/${WHAT_CHANGED_DISMISSAL_SEGMENT}$`,
+);
+
 export const CLIENT_PROGRAM_ROUTE_SEGMENT = PROGRAM_SEGMENT;
 
 export const CLIENT_PROGRAM_PATH = `${CLIENT_PORTAL_PATH}/${CLIENT_PROGRAM_ROUTE_SEGMENT}`;
@@ -58,7 +64,7 @@ export const TRAINING_PROGRAMS_API_PATHS = {
   programDraftDiscard: `${COACH_CLIENTS_API}/:clientId/${PROGRAM_DRAFT_DISCARD_SEGMENT}`,
   programVersionStart: `${COACH_CLIENTS_API}/:clientId/${PROGRAM_VERSIONS_SEGMENT}`,
   ownExerciseVideo: `${CLIENT_PROGRAM_API}/exercises/:exerciseId/video/:videoId`,
-  ownWhatChangedDismissal: `${CLIENT_PROGRAM_API}/versions/:version/what-changed-dismissal`,
+  ownWhatChangedDismissal: `${CLIENT_PROGRAM_API}/versions/:version/${WHAT_CHANGED_DISMISSAL_SEGMENT}`,
 } as const;
 
 export function programSetupPath(clientId: string): string {
@@ -117,4 +123,15 @@ export function ownExerciseVideoPath(
   videoId: string,
 ): string {
   return `${CLIENT_PROGRAM_API}/exercises/${encodeURIComponent(exerciseId)}/video/${encodeURIComponent(videoId)}`;
+}
+
+export function ownWhatChangedDismissalPath(versionNumber: number): string {
+  return `${CLIENT_PROGRAM_API}/versions/${versionNumber}/${WHAT_CHANGED_DISMISSAL_SEGMENT}`;
+}
+
+/** True for the dismissal path of any version, whatever stands in front of it. */
+export function isOwnWhatChangedDismissalPath(
+  path: string | undefined,
+): boolean {
+  return path !== undefined && OWN_WHAT_CHANGED_DISMISSAL.test(path);
 }
