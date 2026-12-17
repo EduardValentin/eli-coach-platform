@@ -84,8 +84,7 @@ test(
     await clientProgram.open();
 
     // assert
-    await clientProgram.expectText(WARM_UP_LINE_READ);
-    await clientProgram.expectBoldWord(WARM_UP_LINE_READ, WARM_UP_BOLD_WORD);
+    await clientProgram.expectWarmUpGuide(WARM_UP_LINE_READ, WARM_UP_BOLD_WORD);
 
     // act
     await clientProgram.openDocument();
