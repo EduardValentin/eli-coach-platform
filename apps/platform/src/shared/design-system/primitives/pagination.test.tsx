@@ -93,7 +93,7 @@ describe("pagination", () => {
       "h-(--size-control-xs)",
       "gap-1",
       "px-2.5",
-      "text-sm",
+      "text-md/5",
     );
     expect(previous).not.toHaveClass("rounded-full", "px-3", "gap-2");
   });
