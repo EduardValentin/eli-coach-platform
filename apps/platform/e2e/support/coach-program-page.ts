@@ -31,6 +31,10 @@ export class CoachProgramPage {
     return this.page.getByRole("region", { name: "Versions", exact: true });
   }
 
+  private get buildProgramLink(): Locator {
+    return this.page.getByRole("link", { name: "Build program", exact: true });
+  }
+
   private get newVersionButton(): Locator {
     return this.page.getByRole("button", { name: "New version", exact: true });
   }
@@ -277,6 +281,22 @@ export class CoachProgramPage {
     await expect(
       this.page.getByRole("heading", { name: "Program", exact: true }),
     ).toBeVisible();
+  }
+
+  async expectNoProgramYet(): Promise<void> {
+    await expect(
+      this.page.getByRole("heading", {
+        name: "Program",
+        exact: true,
+        level: 1,
+      }),
+    ).toBeVisible();
+    await expect(this.page.getByText("No program yet")).toBeVisible();
+    await expect(this.buildProgramLink).toBeVisible();
+  }
+
+  async buildProgram(): Promise<void> {
+    await this.buildProgramLink.click();
   }
 
   async openDocument(): Promise<void> {

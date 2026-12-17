@@ -137,6 +137,7 @@ test(
 
     // assert
     await programDocument.expectOpenAt(ownProgramDocumentPath());
+    await programDocument.expectSameDatesIn("Pacific/Auckland");
     await expectNoHorizontalScroll(page);
     await programDocument.expectRepeatedDayPointsBack(MONDAY_SESSION.name);
 
