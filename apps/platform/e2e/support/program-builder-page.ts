@@ -18,6 +18,17 @@ const OVERVIEW = "Overview";
 const START_OF_TEXT =
   process.platform === "darwin" ? "Meta+ArrowUp" : "Control+Home";
 
+/** The field's accessible name where it differs from the text's own name: the note is labelled by its caption, and an unwritten optional text says so. */
+const FIELD_NAMES: Record<string, { empty: string; open: string }> = {
+  "Focus until the next check-in": {
+    empty: "Focus until the next check-in (optional)",
+    open: "Focus until the next check-in",
+  },
+  "Note from Eli": {
+    empty: "A note from Eli (optional)",
+    open: "A note from Eli",
+  },
+};
 const BOLD_MARKS = /(\*\*[^*]+\*\*)/;
 const BOLD_SHORTCUT = "ControlOrMeta+B";
 
@@ -292,16 +303,18 @@ export class ProgramBuilderPage {
     return this.page.getByRole("tablist", { name: "Editing mode" });
   }
 
-  private textField(name: string): Locator {
-    return this.page.getByRole("textbox", {
-      name: new RegExp(`^${escapedPattern(name)}`),
+  private pencilOf(name: string): Locator {
+    return this.page.getByRole("button", {
+      name: `Edit ${name}`,
+      exact: true,
     });
   }
 
-  private writtenText(name: string): Locator {
-    return this.page
-      .getByRole("button", { name: `Edit ${name}`, exact: true })
-      .locator("xpath=../..");
+  private textField(accessibleName: string): Locator {
+    return this.page.getByRole("textbox", {
+      name: accessibleName,
+      exact: true,
+    });
   }
 
   async openTexts(): Promise<void> {
@@ -318,23 +331,22 @@ export class ProgramBuilderPage {
 
   /** Opens the written text's pencil, or goes straight to the empty field, then types into it as the coach does: `**bold**` marks a bold word, a new line starts a paragraph. */
   async writeText(name: string, text: string): Promise<void> {
-    const pencil = this.page.getByRole("button", {
-      name: `Edit ${name}`,
-      exact: true,
-    });
-    const field = this.textField(name);
+    const pencil = this.pencilOf(name);
+    const names = FIELD_NAMES[name] ?? { empty: name, open: name };
 
     if (await pencil.isVisible()) {
-      await clickUntil(pencil, (within) => expect(field).toBeFocused(within));
+      await clickUntil(pencil, (within) =>
+        expect(this.textField(names.open)).toBeFocused(within),
+      );
       await this.page.keyboard.press(START_OF_TEXT);
     } else {
-      await field.click();
+      await this.textField(names.empty).click();
     }
     for (const part of text.split(BOLD_MARKS).filter(Boolean)) {
       const bold = part.startsWith("**");
 
       if (bold) await this.page.keyboard.press(BOLD_SHORTCUT);
-      await field.pressSequentially(bold ? part.slice(2, -2) : part);
+      await this.page.keyboard.type(bold ? part.slice(2, -2) : part);
       if (bold) await this.page.keyboard.press(BOLD_SHORTCUT);
     }
   }
@@ -343,11 +355,12 @@ export class ProgramBuilderPage {
     await this.page
       .getByRole("button", { name: `Done editing ${name}`, exact: true })
       .click();
-    await expect(this.writtenText(name)).toBeVisible();
+    await expect(this.pencilOf(name)).toBeVisible();
   }
 
   async expectText(name: string, text: string): Promise<void> {
-    await expect(this.writtenText(name)).toContainText(text);
+    await expect(this.pencilOf(name)).toBeVisible();
+    await expect(this.page.getByRole("main").getByText(text)).toBeVisible();
   }
 
   async expectTextsProgress(entry: string, line: string): Promise<void> {
