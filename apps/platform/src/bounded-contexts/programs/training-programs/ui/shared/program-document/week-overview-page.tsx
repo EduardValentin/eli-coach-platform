@@ -73,9 +73,9 @@ export function WeekOverviewPage({
   const anchor = weekAnchor(week.weekOfPlan);
   const headingId = `${anchor}-heading`;
   const withPages = new Set(trainingDays(week).map((day) => day.weekday));
-  const checkInWithoutPage =
-    week.isWritten &&
-    week.days.some((day) => day.checkIn && !withPages.has(day.weekday));
+  const checkInWithoutPage = week.days.some(
+    (day) => day.checkIn && !withPages.has(day.weekday),
+  );
   const calibration = templateText("calibration", reading.language);
 
   return (

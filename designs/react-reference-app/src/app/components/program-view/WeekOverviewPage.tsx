@@ -36,7 +36,7 @@ export function WeekOverviewPage({ view, week }: { view: ProgramView; week: Week
   const anchor = weekAnchor(week.weekOfPlan);
   const headingId = `${anchor}-heading`;
   const withPages = new Set(trainingDays(week).map(day => day.weekday));
-  const checkInWithoutPage = week.isWritten && week.days.some(day => day.checkIn && !withPages.has(day.weekday));
+  const checkInWithoutPage = week.days.some(day => day.checkIn && !withPages.has(day.weekday));
   return (
     <article id={anchor} aria-labelledby={headingId} data-parity-root="WeekOverviewPage" data-print-page className="space-y-document-gap">
       <WeekHead week={week} headingId={headingId} />

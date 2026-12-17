@@ -277,6 +277,22 @@ describe("a week's overview", () => {
     ).toHaveTextContent(/^Check-in form day\. Send your form/);
   });
 
+  it("asks for the check-in form once on the overview of an unwritten block's week", () => {
+    // arrange
+    const reading = readingWith();
+
+    // act
+    renderWeek(reading, 11);
+
+    // assert
+    expect(screen.getAllByText("Check-in form day.")).toHaveLength(1);
+    expect(
+      screen.getByText("Check-in form day.").parentElement,
+    ).toHaveTextContent(
+      "Check-in form day. Send your form with photos of your log pages from weeks 9 and 10.",
+    );
+  });
+
   it("prints the calibration text on the overview of a calibration week only", () => {
     // arrange
     const reading = readingWith({ foundation: { calibrationWeek: true } });

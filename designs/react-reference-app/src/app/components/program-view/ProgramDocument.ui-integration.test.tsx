@@ -385,6 +385,20 @@ describe('ProgramDocument week overview', () => {
     expect(within(weekPage(3)).getByText('Check-in form day.').parentElement).toHaveTextContent('Check-in form day. Send your form with photos of your log pages from weeks 1 and 2.');
   });
 
+  it('asks for the check-in form on the week overview of a block that is not written yet', () => {
+    // arrange
+    const view = viewFor();
+    const deload = blocksOf(view)[2];
+    deload.sessions = deload.sessions.map(session => ({ ...session, rows: [] }));
+
+    // act
+    render(<ProgramDocument view={view} />);
+
+    // assert
+    expect(within(weekPage(11)).getAllByText('Check-in form day.')).toHaveLength(1);
+    expect(within(weekPage(11)).getByText('Check-in form day.').parentElement).toHaveTextContent('Check-in form day. Send your form with photos of your log pages from weeks 9 and 10.');
+  });
+
   it('prints the calibration text on the week overview of a calibration week and logs that week as finding her weights', () => {
     // arrange
     const view = viewFor();
