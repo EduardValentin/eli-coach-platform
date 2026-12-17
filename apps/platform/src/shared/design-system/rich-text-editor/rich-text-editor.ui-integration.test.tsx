@@ -11,9 +11,17 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
+  $createListItemNode,
+  $createListNode,
+  $isListNode,
+} from "@lexical/list";
+import {
   $createParagraphNode,
   $createTextNode,
   $getRoot,
+  $isElementNode,
+  getNearestEditorFromDOMNode,
+  type ElementNode,
   type LexicalNode,
 } from "lexical";
 import { createRef, useState, type ReactNode, type RefObject } from "react";
@@ -55,6 +63,37 @@ const LINES_FORMAT: RichTextFormat = {
     $getRoot()
       .getChildren()
       .map((line: LexicalNode) => line.getTextContent())
+      .join("\n"),
+};
+
+const LIST_ITEM_MARK = "- ";
+
+const LIST_LINES_FORMAT: RichTextFormat = {
+  read: (text) => {
+    const root = $getRoot();
+    root.clear();
+    const list = $createListNode("bullet");
+    for (const line of text.split("\n")) {
+      if (line.startsWith(LIST_ITEM_MARK))
+        list.append(
+          $createListItemNode().append(
+            $createTextNode(line.slice(LIST_ITEM_MARK.length)),
+          ),
+        );
+      else root.append($createParagraphNode().append($createTextNode(line)));
+    }
+    root.append(list);
+  },
+  write: () =>
+    $getRoot()
+      .getChildren()
+      .flatMap((line: LexicalNode) =>
+        $isListNode(line)
+          ? line
+              .getChildren()
+              .map((item) => `${LIST_ITEM_MARK}${item.getTextContent()}`)
+          : [line.getTextContent()],
+      )
       .join("\n"),
 };
 
@@ -176,6 +215,41 @@ function plainTransfer(text: string): DataTransfer {
   } as unknown as DataTransfer;
 }
 
+function fileTransfer(text: string): DataTransfer {
+  const file = new File([text], "dragged.txt", { type: "text/plain" });
+  const types = text ? ["Files", "text/plain"] : ["Files"];
+  return {
+    types,
+    files: [file],
+    items: [],
+    getData: (type: string) => (type === "text/plain" ? text : ""),
+  } as unknown as DataTransfer;
+}
+
+/** jsdom has no caret lookup at a point, so a drop point is given as the place the browser would report. */
+function dropPointAt(node: Node, offset: number) {
+  const range = document.createRange();
+  range.setStart(node, offset);
+  Object.defineProperty(document, "caretRangeFromPoint", {
+    configurable: true,
+    value: () => range,
+  });
+}
+
+function lineFormatsOf(box: HTMLElement): { style: string; format: number }[] {
+  const editor = getNearestEditorFromDOMNode(box);
+  if (!editor) throw new Error("The text box holds no editor");
+  return editor.getEditorState().read(() =>
+    $getRoot()
+      .getChildren()
+      .filter($isElementNode)
+      .map((line: ElementNode) => ({
+        style: line.getTextStyle(),
+        format: line.getTextFormat(),
+      })),
+  );
+}
+
 const FORGED_NODES = [
   {
     type: "paragraph",
@@ -220,6 +294,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  Reflect.deleteProperty(document, "caretRangeFromPoint");
 });
 
 describe("RichTextEditor", () => {
@@ -692,6 +767,159 @@ describe("RichTextEditor", () => {
     });
     await focusAtEnd(handle);
     const box = screen.getByRole("textbox", { name: "Split text" });
+
+    // act
+    await act(async () => {
+      fireEvent.drop(box, { dataTransfer: lexicalClipboard(FORGED_NODES) });
+    });
+
+    // assert
+    expect(saved.at(-1)).toBe("RestRed words");
+    expect(box.querySelector("[style]")).toBeNull();
+  });
+
+  it("a forged empty line brings no style and only the formats the field allows", async () => {
+    // arrange
+    const forgedEmptyLine = {
+      type: "paragraph",
+      version: 1,
+      direction: null,
+      format: "",
+      indent: 0,
+      textFormat: 1 | 16,
+      textStyle: "position: fixed; inset: 0; background-image: url(x.png)",
+      children: [],
+    };
+    const { user, handle } = renderEditor({
+      value: "Rest",
+      tools: ["bold", "italic", "list"],
+    });
+    await focusAtEnd(handle);
+
+    // act
+    await user.paste(
+      lexicalClipboard([FORGED_NODES[0], forgedEmptyLine, FORGED_NODES[0]]),
+    );
+
+    // assert
+    const lines = lineFormatsOf(
+      screen.getByRole("textbox", { name: "Split text" }),
+    );
+    expect(lines.length).toBeGreaterThan(2);
+    for (const line of lines) {
+      expect(line.style).toBe("");
+      expect(line.format & ~(1 | 2)).toBe(0);
+    }
+  });
+
+  it("a drop carrying files brings only its words", async () => {
+    // arrange
+    const { handle, saved } = renderEditor({
+      value: "Rest",
+      tools: [],
+      lines: "one",
+    });
+    await focusAtEnd(handle);
+    const box = screen.getByRole("textbox", { name: "Split text" });
+
+    // act
+    await act(async () => {
+      fireEvent.drop(box, { dataTransfer: fileTransfer("a day\nor two") });
+    });
+
+    // assert
+    expect(saved.at(-1)).toBe("Resta day or two");
+    expect(box.querySelectorAll("p")).toHaveLength(1);
+  });
+
+  it("a drop of files with no words is refused", async () => {
+    // arrange
+    const { handle, saved } = renderEditor({ value: "Rest" });
+    await focusAtEnd(handle);
+    const box = screen.getByRole("textbox", { name: "Split text" });
+
+    // act
+    let accepted = true;
+    await act(async () => {
+      accepted = fireEvent.drop(box, { dataTransfer: fileTransfer("") });
+    });
+
+    // assert
+    expect(accepted).toBe(false);
+    expect(box).toHaveTextContent(/^Rest$/);
+    expect(saved).toEqual([]);
+  });
+
+  it("a drop on an empty line lands on that line", async () => {
+    // arrange
+    const { handle, saved } = renderEditor({
+      value: "Top line\n\nBottom line",
+    });
+    await focusAtEnd(handle);
+    const box = screen.getByRole("textbox", { name: "Split text" });
+    dropPointAt(box.querySelectorAll("p")[1], 0);
+
+    // act
+    await act(async () => {
+      fireEvent.drop(box, { dataTransfer: plainTransfer("Middle line") });
+    });
+
+    // assert
+    expect(saved.at(-1)).toBe("Top line\nMiddle line\nBottom line");
+  });
+
+  it("a drop on the field around the lines lands at the nearest line", async () => {
+    // arrange
+    const { handle, saved } = renderEditor({ value: "Rest\nWalk" });
+    await focusAtEnd(handle);
+    const box = screen.getByRole("textbox", { name: "Split text" });
+
+    // act
+    dropPointAt(box, box.childNodes.length);
+    await act(async () => {
+      fireEvent.drop(box, { dataTransfer: plainTransfer("Daily") });
+    });
+    dropPointAt(box, 0);
+    await act(async () => {
+      fireEvent.drop(box, { dataTransfer: plainTransfer("Then") });
+    });
+
+    // assert
+    expect(saved.at(-1)).toBe("ThenRest\nWalkDaily");
+  });
+
+  it("a drop on an empty list item lands inside that item", async () => {
+    // arrange
+    const { handle, saved } = renderEditor({
+      value: "- one\n- \n- three",
+      format: LIST_LINES_FORMAT,
+    });
+    await focusAtEnd(handle);
+    const box = screen.getByRole("textbox", { name: "Split text" });
+    dropPointAt(box.querySelectorAll("li")[1], 0);
+
+    // act
+    await act(async () => {
+      fireEvent.drop(box, { dataTransfer: plainTransfer("two") });
+    });
+
+    // assert
+    expect(saved.at(-1)).toBe("- one\n- two\n- three");
+    expect(box.querySelectorAll("ul > li")).toHaveLength(3);
+  });
+
+  it("a drop inside the field ends its own drag, so the next drop from outside brings plain words", async () => {
+    // arrange
+    const { handle, saved } = renderEditor({
+      value: "Rest",
+      tools: ["bold", "italic", "list"],
+    });
+    await focusAtEnd(handle);
+    const box = screen.getByRole("textbox", { name: "Split text" });
+    await act(async () => {
+      fireEvent.dragStart(box, { dataTransfer: plainTransfer("Rest") });
+      fireEvent.drop(box, { dataTransfer: plainTransfer("Rest") });
+    });
 
     // act
     await act(async () => {

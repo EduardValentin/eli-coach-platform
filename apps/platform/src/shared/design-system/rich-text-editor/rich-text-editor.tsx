@@ -17,7 +17,6 @@ import {
 import {
   $addUpdateTag,
   $createParagraphNode,
-  $createRangeSelection,
   $getNearestNodeFromDOMNode,
   $getRoot,
   $getSelection,
@@ -25,7 +24,6 @@ import {
   $isRangeSelection,
   $isRootNode,
   $isTextNode,
-  $setSelection,
   COMMAND_PRIORITY_HIGH,
   createEditor,
   DRAGEND_COMMAND,
@@ -40,6 +38,7 @@ import {
   PASTE_TAG,
   ParagraphNode,
   TabNode,
+  TEXT_TYPE_TO_FORMAT,
   TextNode,
   type EditorThemeClasses,
   type ElementNode,
@@ -219,10 +218,20 @@ function $toPlainText(text: TextNode, keptStyle: string) {
   if (text.getDetail() !== 0) text.setDetail(0);
 }
 
-function $toPlainLine(element: ElementNode) {
-  if (element.getFormatType() !== "") element.setFormat("");
-  if (element.getIndent() !== 0) element.setIndent(0);
-  if (element.getDirection() !== null) element.setDirection(null);
+function plainLineWithin(formats: readonly TextFormatType[]) {
+  const allowedTextFormat = formats.reduce(
+    (mask, format) => mask | TEXT_TYPE_TO_FORMAT[format],
+    0,
+  );
+  return (element: ElementNode) => {
+    if (element.getFormatType() !== "") element.setFormat("");
+    if (element.getIndent() !== 0) element.setIndent(0);
+    if (element.getDirection() !== null) element.setDirection(null);
+    if (element.getTextStyle() !== "") element.setTextStyle("");
+    const textFormat = element.getTextFormat() & allowedTextFormat;
+    if (element.getTextFormat() !== textFormat)
+      element.setTextFormat(textFormat);
+  };
 }
 
 /** `keptStyle` is the one style the editor sets itself: the hidden lead separator's. */
@@ -233,6 +242,7 @@ function registerAllowedContent(
 ): () => void {
   const formats = allowedFormats(tools);
   const headingEmphasis = formats.includes("bold") ? "bold" : null;
+  const $toPlainLine = plainLineWithin(formats);
   return registerAll(
     editor.registerNodeTransform(TextNode, (text) => {
       TEXT_FORMATS.filter(
@@ -381,21 +391,24 @@ function domPointAt(event: DragEvent): { node: Node; offset: number } | null {
     : null;
 }
 
+/** An empty line's only DOM child is a placeholder break, so its offset names no node and the line itself is chosen. */
+function $selectWithin(element: ElementNode, offset: number) {
+  const child = element.getChildAtIndex(offset);
+  if ($isElementNode(child)) child.selectStart();
+  else if ($isTextNode(child)) child.select(0, 0);
+  else element.selectEnd();
+}
+
 function $selectDropPoint(event: DragEvent) {
   const point = domPointAt(event);
   const node = point && $getNearestNodeFromDOMNode(point.node);
   if (!point || !node) return;
-  const selection = $createRangeSelection();
   if ($isTextNode(node)) {
-    selection.anchor.set(node.getKey(), point.offset, "text");
-    selection.focus.set(node.getKey(), point.offset, "text");
-  } else {
-    const parentKey = node.getParentOrThrow().getKey();
-    const offset = node.getIndexWithinParent() + 1;
-    selection.anchor.set(parentKey, offset, "element");
-    selection.focus.set(parentKey, offset, "element");
+    const offset = Math.min(point.offset, node.getTextContentSize());
+    node.select(offset, offset);
+  } else if ($isElementNode(node)) {
+    $selectWithin(node, point.offset);
   }
-  $setSelection(selection);
 }
 
 function registerPastedWords(
@@ -439,10 +452,14 @@ function registerPastedWords(
     editor.registerCommand(
       DROP_COMMAND,
       (event) => {
+        const movedWithin = lines === "many" && draggedFromHere;
+        draggedFromHere = false;
         const transfer = event.dataTransfer;
-        if (!transfer || transfer.files.length > 0) return false;
-        if (lines === "many" && draggedFromHere) return false;
+        if (!transfer) return false;
+        const carriesFiles = transfer.files.length > 0;
+        if (movedWithin && !carriesFiles) return false;
         event.preventDefault();
+        if (pastedLines(transfer).length === 0) return true;
         $selectDropPoint(event);
         if (!$rangeSelection()) return true;
         $insertWords(transfer, lines);
@@ -684,7 +701,7 @@ const FRAME_CLASS = {
 } as const;
 const LINES_CLASS = { one: "min-h-8", many: "min-h-12" } as const;
 const CONTROLS_ROW_CLASS =
-  "sticky bottom-0 z-10 mt-3 flex flex-wrap items-center justify-end gap-x-8 gap-y-2 rounded-field border border-border-default bg-surface-base p-1";
+  "sticky bottom-0 z-10 mt-3 flex flex-wrap items-center justify-end gap-x-8 gap-y-6 rounded-field border border-border-default bg-surface-base p-1";
 
 function runTool(editor: LexicalEditor, tool: RichTextTool) {
   if (tool === "heading") editor.update($toggleHeadingLine);
