@@ -24,7 +24,7 @@ export type OwnProgramReading =
       libraryExercises: LibraryExercise[];
       checkInWeekday: Weekday | null;
       now: Date;
-      versions: { number: number; publishedAt: Date }[];
+      versions: { number: number; publishedAt: Date; changeNote: string }[];
     };
 
 type ReadOwnProgramUseCaseOptions = {
@@ -80,8 +80,8 @@ export class ReadOwnProgramUseCase {
       now: clockPort.now(),
       versions: program
         .versionListing()
-        .flatMap(({ number, publishedAt }) =>
-          publishedAt ? [{ number, publishedAt }] : [],
+        .flatMap(({ number, publishedAt, changeNote }) =>
+          publishedAt ? [{ number, publishedAt, changeNote }] : [],
         ),
     };
   }

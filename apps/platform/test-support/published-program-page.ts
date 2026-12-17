@@ -225,7 +225,12 @@ export function examplePublishedPage(
       libraryExercises: [SQUAT, WALK],
     },
     versions: [
-      { number: 1, status: "published", publishedAt: EXAMPLE_PUBLISHED_AT },
+      {
+        number: 1,
+        status: "published",
+        publishedAt: EXAMPLE_PUBLISHED_AT,
+        changeNote: "",
+      },
     ],
     nextVersion: presentNextVersion({
       draftVersionNumber: null,

@@ -1450,15 +1450,19 @@ describe("Program publishedPlan filled", () => {
 });
 
 describe("Program versionListing", () => {
-  it("lists every version in ascending order with its state and publish time, without content", () => {
+  it("lists every version in ascending order with its state, publish time and change note, without content", () => {
     // arrange
     const firstPublishedAt = new Date("2026-12-04T12:00:00.000Z");
     const secondPublishedAt = new Date("2026-12-16T12:00:00.000Z");
     const program = programWith(
       [
-        version(3, "draft"),
+        { ...version(3, "draft"), changeNote: "Deload moved a week earlier." },
         { ...version(1, "superseded"), publishedAt: firstPublishedAt },
-        { ...version(2, "published"), publishedAt: secondPublishedAt },
+        {
+          ...version(2, "published"),
+          publishedAt: secondPublishedAt,
+          changeNote: "Squats moved to Friday.",
+        },
       ],
       firstPublishedAt,
     );
@@ -1468,9 +1472,24 @@ describe("Program versionListing", () => {
 
     // assert
     expect(listing).toEqual([
-      { number: 1, status: "superseded", publishedAt: firstPublishedAt },
-      { number: 2, status: "published", publishedAt: secondPublishedAt },
-      { number: 3, status: "draft", publishedAt: null },
+      {
+        number: 1,
+        status: "superseded",
+        publishedAt: firstPublishedAt,
+        changeNote: "",
+      },
+      {
+        number: 2,
+        status: "published",
+        publishedAt: secondPublishedAt,
+        changeNote: "Squats moved to Friday.",
+      },
+      {
+        number: 3,
+        status: "draft",
+        publishedAt: null,
+        changeNote: "Deload moved a week earlier.",
+      },
     ]);
   });
 });

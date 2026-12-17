@@ -134,6 +134,7 @@ export type VersionListing = {
   number: number;
   status: VersionStatus;
   publishedAt: Date | null;
+  changeNote: string;
 };
 
 type NextVersionStart =
@@ -299,9 +300,10 @@ export class Program {
   versionListing(): VersionListing[] {
     return this.versions
       .map((version) => {
-        const { number, status, publishedAt } = version.toSnapshot();
+        const { number, status, publishedAt, changeNote } =
+          version.toSnapshot();
 
-        return { number, status, publishedAt };
+        return { number, status, publishedAt, changeNote };
       })
       .sort((first, second) => first.number - second.number);
   }

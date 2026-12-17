@@ -99,8 +99,12 @@ const PUBLISHED: OwnProgramReading = {
   checkInWeekday: "fri",
   now: NOW,
   versions: [
-    { number: 1, publishedAt: PUBLISHED_AT },
-    { number: 2, publishedAt: SECOND_PUBLISHED_AT },
+    { number: 1, publishedAt: PUBLISHED_AT, changeNote: "" },
+    {
+      number: 2,
+      publishedAt: SECOND_PUBLISHED_AT,
+      changeNote: "Squats moved to Friday.",
+    },
   ],
 };
 
@@ -151,8 +155,12 @@ describe("OwnProgramController.loadOwnProgram", () => {
         libraryExercises: [SQUAT],
       },
       versions: [
-        { number: 1, publishedAt: "2026-12-04T12:00:00.000Z" },
-        { number: 2, publishedAt: "2026-12-18T12:00:00.000Z" },
+        { number: 1, publishedAt: "2026-12-04T12:00:00.000Z", changeNote: "" },
+        {
+          number: 2,
+          publishedAt: "2026-12-18T12:00:00.000Z",
+          changeNote: "Squats moved to Friday.",
+        },
       ],
     });
   });
@@ -162,7 +170,7 @@ describe("OwnProgramController.loadOwnProgram", () => {
     const { ownProgramController } = createController({
       reading: {
         ...PUBLISHED,
-        versions: [{ number: 1, publishedAt: PUBLISHED_AT }],
+        versions: [{ number: 1, publishedAt: PUBLISHED_AT, changeNote: "" }],
       },
     });
 
@@ -174,7 +182,9 @@ describe("OwnProgramController.loadOwnProgram", () => {
     // assert
     expect(view).toMatchObject({
       state: "published",
-      versions: [{ number: 1, publishedAt: "2026-12-04T12:00:00.000Z" }],
+      versions: [
+        { number: 1, publishedAt: "2026-12-04T12:00:00.000Z", changeNote: "" },
+      ],
     });
   });
 

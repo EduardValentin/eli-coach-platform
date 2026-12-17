@@ -265,9 +265,19 @@ const PUBLISHED_BLOCK: Block = {
 };
 
 const VERSIONS: VersionListing[] = [
-  { number: 1, status: "superseded", publishedAt: PUBLISHED_AT },
-  { number: 2, status: "published", publishedAt: SECOND_PUBLISHED_AT },
-  { number: 3, status: "draft", publishedAt: null },
+  {
+    number: 1,
+    status: "superseded",
+    publishedAt: PUBLISHED_AT,
+    changeNote: "",
+  },
+  {
+    number: 2,
+    status: "published",
+    publishedAt: SECOND_PUBLISHED_AT,
+    changeNote: "",
+  },
+  { number: 3, status: "draft", publishedAt: null, changeNote: "" },
 ];
 
 const PUBLISHED_PAGE_READING = {
@@ -564,13 +574,15 @@ describe("CoachProgramController loadProgramPage", () => {
           number: 1,
           status: "superseded",
           publishedAt: "2026-12-04T12:00:00.000Z",
+          changeNote: "",
         },
         {
           number: 2,
           status: "published",
           publishedAt: "2026-12-18T12:00:00.000Z",
+          changeNote: "",
         },
-        { number: 3, status: "draft", publishedAt: null },
+        { number: 3, status: "draft", publishedAt: null, changeNote: "" },
       ],
       nextVersion: "continue-draft",
     });

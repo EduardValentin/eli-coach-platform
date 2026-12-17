@@ -423,7 +423,7 @@ describe("her Program page", () => {
       expect(body).not.toContain("Squats moved to Friday.");
     });
 
-    it("holds a published version 2's own texts and not its change note", async () => {
+    it("holds a published version 2's own texts and sends its change note", async () => {
       // arrange
       const { clientId, squatId } = await anaWithWrittenVersionOne();
       await startVersionTwoWith(clientId, squatId);
@@ -439,8 +439,7 @@ describe("her Program page", () => {
       const body = await response.text();
       expect(body).toContain("Hold your form under heavier load.");
       expect(body).toContain("Fifteen minutes on the bike first.");
-      expect(body).not.toContain("Squats moved to Friday.");
-      expect(body).not.toContain("What changed");
+      expect(body).toContain("Squats moved to Friday.");
     });
 
     it("sends no guide texts of her own for a version made without them", async () => {

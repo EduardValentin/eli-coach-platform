@@ -222,8 +222,14 @@ describe("ReadOwnProgramUseCase", () => {
   it("lists the versions she was given in ascending order and never the draft", async () => {
     // arrange
     const program = programWith([
-      versionOf(3, "draft", contentUsing("drafted")),
-      versionOf(2, "published", contentUsing("squat")),
+      {
+        ...versionOf(3, "draft", contentUsing("drafted")),
+        changeNote: "Deload moved a week earlier.",
+      },
+      {
+        ...versionOf(2, "published", contentUsing("squat")),
+        changeNote: "Squats moved to Friday.",
+      },
       versionOf(1, "superseded", contentUsing("old")),
     ]);
     const { reading } = readOwnProgram({ program });
@@ -235,9 +241,16 @@ describe("ReadOwnProgramUseCase", () => {
     expect(result).toMatchObject({
       status: "published",
       versions: [
-        { number: 1, publishedAt: PUBLISHED_AT },
-        { number: 2, publishedAt: PUBLISHED_AT },
+        { number: 1, publishedAt: PUBLISHED_AT, changeNote: "" },
+        {
+          number: 2,
+          publishedAt: PUBLISHED_AT,
+          changeNote: "Squats moved to Friday.",
+        },
       ],
     });
+    expect(JSON.stringify(result)).not.toContain(
+      "Deload moved a week earlier.",
+    );
   });
 });

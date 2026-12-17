@@ -38,7 +38,9 @@ const PUBLISHED = (() => {
     state: "published" as const,
     plan: page.plan,
     reading: page.reading,
-    versions: [{ number: 1, publishedAt: page.plan.publishedAt }],
+    versions: [
+      { number: 1, publishedAt: page.plan.publishedAt, changeNote: "" },
+    ],
   };
 })();
 
@@ -221,7 +223,9 @@ function publishedWithWeightTypedInWeek3() {
     state: "published" as const,
     plan: page.plan,
     reading: page.reading,
-    versions: [{ number: 1, publishedAt: page.plan.publishedAt }],
+    versions: [
+      { number: 1, publishedAt: page.plan.publishedAt, changeNote: "" },
+    ],
   };
 }
 

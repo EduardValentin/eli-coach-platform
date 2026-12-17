@@ -45,6 +45,7 @@ export type ProgramVersionRow = {
   number: number;
   status: VersionStatus;
   publishedAt: string | null;
+  changeNote: string;
 };
 
 export type ProgramPageView =
@@ -116,9 +117,10 @@ export function presentNextVersion({
 export function presentVersionRows(
   versions: readonly VersionListing[],
 ): ProgramVersionRow[] {
-  return versions.map(({ number, status, publishedAt }) => ({
+  return versions.map(({ number, status, publishedAt, changeNote }) => ({
     number,
     status,
     publishedAt: publishedAt?.toISOString() ?? null,
+    changeNote,
   }));
 }

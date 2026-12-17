@@ -55,7 +55,9 @@ function ownProgramOf(page: PublishedProgramPage): PublishedOwnProgram {
     state: "published",
     plan: page.plan,
     reading: page.reading,
-    versions: [{ number: 1, publishedAt: page.plan.publishedAt }],
+    versions: [
+      { number: 1, publishedAt: page.plan.publishedAt, changeNote: "" },
+    ],
   };
 }
 
@@ -125,8 +127,8 @@ describe("the client's versions list", () => {
     return {
       ...ownProgramOf(page),
       versions: [
-        { number: 1, publishedAt: page.plan.publishedAt },
-        { number: 2, publishedAt: VERSION_TWO_PUBLISHED_AT },
+        { number: 1, publishedAt: page.plan.publishedAt, changeNote: "" },
+        { number: 2, publishedAt: VERSION_TWO_PUBLISHED_AT, changeNote: "" },
       ],
     };
   }

@@ -707,13 +707,19 @@ function withVersionThreeDrafted(page: PublishedPage): PublishedPage {
       publishedAt: "2026-12-16T12:00:00.000Z",
     },
     versions: [
-      { number: 1, status: "superseded", publishedAt: page.plan.publishedAt },
+      {
+        number: 1,
+        status: "superseded",
+        publishedAt: page.plan.publishedAt,
+        changeNote: "",
+      },
       {
         number: 2,
         status: "published",
         publishedAt: "2026-12-16T12:00:00.000Z",
+        changeNote: "",
       },
-      { number: 3, status: "draft", publishedAt: null },
+      { number: 3, status: "draft", publishedAt: null, changeNote: "" },
     ],
     nextVersion: "continue-draft",
   };

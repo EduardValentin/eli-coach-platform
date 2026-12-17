@@ -471,7 +471,14 @@ describe("ReadProgramPageUseCase", () => {
       libraryExercises: [LIBRARY_EXERCISE],
       checkInWeekday: "fri",
       now: NOW,
-      versions: [{ number: 1, status: "published", publishedAt: PUBLISHED_AT }],
+      versions: [
+        {
+          number: 1,
+          status: "published",
+          publishedAt: PUBLISHED_AT,
+          changeNote: "",
+        },
+      ],
       draftVersionNumber: null,
     });
     expect(weekdaysAskedFor).toEqual([CLIENT_ID]);
@@ -560,7 +567,10 @@ describe("ReadProgramPageUseCase", () => {
       programs: [
         programWith(
           [
-            versionOf(3, "draft", READABLE_CONTENT),
+            {
+              ...versionOf(3, "draft", READABLE_CONTENT),
+              changeNote: "Deload moved a week earlier.",
+            },
             versionOf(1, "superseded", READABLE_CONTENT),
             versionOf(2, "published", READABLE_CONTENT),
           ],
@@ -579,9 +589,24 @@ describe("ReadProgramPageUseCase", () => {
     expect(reading).toMatchObject({
       status: "published",
       versions: [
-        { number: 1, status: "superseded", publishedAt: PUBLISHED_AT },
-        { number: 2, status: "published", publishedAt: SECOND_PUBLISHED_AT },
-        { number: 3, status: "draft", publishedAt: null },
+        {
+          number: 1,
+          status: "superseded",
+          publishedAt: PUBLISHED_AT,
+          changeNote: "",
+        },
+        {
+          number: 2,
+          status: "published",
+          publishedAt: SECOND_PUBLISHED_AT,
+          changeNote: "",
+        },
+        {
+          number: 3,
+          status: "draft",
+          publishedAt: null,
+          changeNote: "Deload moved a week earlier.",
+        },
       ],
       draftVersionNumber: 3,
     });
