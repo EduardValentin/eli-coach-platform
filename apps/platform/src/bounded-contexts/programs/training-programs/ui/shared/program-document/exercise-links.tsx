@@ -50,7 +50,11 @@ export function ExerciseLink({
 
   return (
     <a
-      className={cn(linkVariants({ variant: "underlined", reach }), className)}
+      className={cn(
+        linkVariants({ variant: "underlined", reach }),
+        "relative hit-area",
+        className,
+      )}
       href={href}
     >
       {exercise.name}
