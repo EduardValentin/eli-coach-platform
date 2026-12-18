@@ -14,6 +14,7 @@ import type {
 import type { ProgramSetupValues } from "./program-setup";
 import { ProgramSuggestions } from "./program-suggestions";
 import { RowWeeks } from "./row-weeks";
+import { SplitTemplate } from "./split-template";
 
 const SETUP: ProgramSetupValues = {
   goal: "Lose fat",
@@ -390,7 +391,9 @@ describe("BlockEditing blockWithSplit", () => {
       shape: "upper-lower",
       name: "My split",
     });
-    expect(next.split.text).toMatch(/^\*\*Your split: Upper \/ Lower/);
+    expect(next.split.text).toBe(
+      SplitTemplate.of("upper-lower").text(start.trainingDays, "en"),
+    );
     expect(next.sessions.map((session) => session.name)).toEqual([
       "Lower A",
       "Upper A",

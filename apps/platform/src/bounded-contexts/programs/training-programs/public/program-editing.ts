@@ -90,6 +90,7 @@ export {
   type Placement,
   type PlaceRefusal,
   type PlannedTraining,
+  type GuideTextKey,
   type GuideTexts,
   type ProgramContent,
   type ProgramLanguage,

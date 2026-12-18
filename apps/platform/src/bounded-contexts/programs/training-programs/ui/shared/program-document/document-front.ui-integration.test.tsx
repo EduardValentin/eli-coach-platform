@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Block } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import { exampleDocumentPlan } from "~test-support/published-program-page";
 import { viewerIsIn } from "~test-support/program-reader";
+import { SAMPLE_GUIDE_TEXTS } from "~test-support/sample-program-texts";
 
 import { DocumentCover } from "./document-cover";
 import { DocumentGlance } from "./document-glance";
@@ -32,7 +33,7 @@ function readingWith({
   publishedAt,
   versionNumber = 1,
   changeNote = "",
-  guideTexts = {},
+  guideTexts = SAMPLE_GUIDE_TEXTS,
   header,
   language = "en",
   example,

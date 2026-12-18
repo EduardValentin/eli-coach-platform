@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ProgramPageView } from "~/bounded-contexts/programs/training-programs/public/program-page";
 import { examplePublishedPage } from "~test-support/published-program-page";
+import { SAMPLE_GUIDE_TEXTS } from "~test-support/sample-program-texts";
 
 import { CoachProgram } from "./coach-program";
 import {
@@ -440,7 +441,12 @@ describe("the days of the week", () => {
   it("opens how to read the session and the low-energy session one at a time", async () => {
     // arrange
     const user = userEvent.setup();
-    await renderPage(examplePublishedPage({ now: MONDAY_21_DECEMBER }));
+    await renderPage(
+      examplePublishedPage({
+        now: MONDAY_21_DECEMBER,
+        guideTexts: SAMPLE_GUIDE_TEXTS,
+      }),
+    );
     const howToRead = screen.getByRole("button", { name: "How to read this" });
     const lowEnergy = screen.getByRole("button", { name: "Low energy today?" });
 

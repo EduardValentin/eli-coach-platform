@@ -175,6 +175,7 @@ export {
   textsToWrite,
   withStandardText,
   withText,
+  type GuideTextKey,
   type GuideTexts,
   type ProgramTexts,
   type ProgramTextTarget,

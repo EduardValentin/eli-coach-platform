@@ -25,6 +25,7 @@ import {
   ProgramDocument,
   type DocumentPart,
 } from "~/bounded-contexts/programs/training-programs/ui/shared/program-document/program-document";
+import { parseTemplate } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/program-text";
 import { exampleDocumentPlan } from "~test-support/published-program-page";
 import { viewerIsIn } from "~test-support/program-reader";
 
@@ -49,6 +50,9 @@ const STEPS: ProgramTextTarget = { kind: "guide", key: "steps" };
 const WARM_UP: ProgramTextTarget = { kind: "guide", key: "warmUp" };
 const NO_WEIGHT: ProgramTextTarget = { kind: "guide", key: "noWeight" };
 
+const FOUNDATION_TITLE = parseTemplate(
+  templateText("block.foundation", "en"),
+).title;
 const CHANGED = "Changed from the standard text";
 const RESET = "Reset to standard text";
 
@@ -240,7 +244,7 @@ describe("writing a text in place", () => {
 
     // assert
     expect(
-      foundation.getByRole("heading", { level: 3, name: "Building your base" }),
+      foundation.getByRole("heading", { level: 3, name: FOUNDATION_TITLE }),
     ).toBeInTheDocument();
     expect(
       foundation.queryByRole("textbox", { name: "Block intro" }),
@@ -254,13 +258,15 @@ describe("writing a text in place", () => {
     // assert
     const intro = foundation.getByRole("textbox", { name: "Block intro" });
     expect(intro).toHaveFocus();
-    expect(intro).toHaveTextContent(/^Building your base/);
+    expect(intro.textContent?.slice(0, FOUNDATION_TITLE.length)).toBe(
+      FOUNDATION_TITLE,
+    );
 
     // act
     await user.click(
       foundation.getByRole("button", { name: "Done editing Block intro" }),
     );
-    await user.click(foundation.getByText("Building your base"));
+    await user.click(foundation.getByText(FOUNDATION_TITLE));
 
     // assert
     expect(

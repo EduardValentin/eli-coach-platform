@@ -8,10 +8,13 @@ import { configureAxe } from "vitest-axe";
 
 import type {
   Block,
+  GuideTextKey,
   GuideTexts,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import { exampleDocumentPlan } from "~test-support/published-program-page";
 import { viewerIsIn } from "~test-support/program-reader";
+import { SAMPLE_GUIDE_TEXTS } from "~test-support/sample-program-texts";
+import { standardGuideLines } from "~test-support/standard-texts";
 
 import { documentReadingOf, type DocumentReading } from "./document-reading";
 import type { ExerciseHrefOf } from "./exercise-links";
@@ -39,6 +42,14 @@ type ReadingChanges = {
   withCoolDown?: boolean;
 };
 
+/** The document sets a text's bold lead apart, so a standard text is found by its closing sentence. */
+function standardClosingSentence(key: GuideTextKey): string {
+  const [lastLine] = standardGuideLines(key, "en").slice(-1);
+  const [closing] = lastLine.split(". ").slice(-1);
+
+  return closing;
+}
+
 function withCoolDownIn(block: Block): Block {
   return {
     ...block,
@@ -53,7 +64,7 @@ function readingWith({
   publishedAt = PUBLISHED_BEFORE_DAY_ONE,
   nutritionNotes = "",
   lifestyleNotes = "",
-  guideTexts = {},
+  guideTexts = SAMPLE_GUIDE_TEXTS,
   foundation = {},
   withCoolDown = false,
 }: ReadingChanges = {}): DocumentReading {
@@ -282,17 +293,26 @@ describe("the document's guide texts", () => {
     expect(pageOf(theDocument(), "week-1")).toHaveTextContent(
       "Start light and write it all down.",
     );
-    expect(theDocument()).not.toHaveTextContent(/3–5 min of light cardio/);
-    expect(theDocument()).not.toHaveTextContent(/Low-energy session/);
-    expect(theDocument()).not.toHaveTextContent(/underrated tools/);
     expect(theDocument()).not.toHaveTextContent(
-      /getting to know the exercises/,
+      standardClosingSentence("warmUp"),
+    );
+    expect(theDocument()).not.toHaveTextContent(
+      standardClosingSentence("lowEnergy"),
+    );
+    expect(theDocument()).not.toHaveTextContent(
+      standardClosingSentence("steps"),
+    );
+    expect(theDocument()).not.toHaveTextContent(
+      standardClosingSentence("calibration"),
     );
   });
 
   it("prints the standard guide texts for a version that holds none of its own", () => {
     // arrange
-    const reading = readingWith({ foundation: { calibrationWeek: true } });
+    const reading = readingWith({
+      foundation: { calibrationWeek: true },
+      guideTexts: {},
+    });
 
     // act
     renderDocument(reading);
@@ -301,19 +321,21 @@ describe("the document's guide texts", () => {
     const guide = screen.getByRole("region", {
       name: "How to read your sessions",
     });
-    expect(guide).toHaveTextContent(/3–5 min of light cardio/);
-    expect(guide).toHaveTextContent(/Low-energy session/);
+    expect(guide).toHaveTextContent(standardClosingSentence("warmUp"));
+    expect(guide).toHaveTextContent(standardClosingSentence("lowEnergy"));
     expect(
       screen.getByRole("region", { name: "Foundation" }),
-    ).toHaveTextContent(/underrated tools/);
+    ).toHaveTextContent(standardClosingSentence("steps"));
     expect(pageOf(theDocument(), "week-1")).toHaveTextContent(
-      /getting to know the exercises/,
+      standardClosingSentence("calibration"),
     );
   });
 
   it("leaves a cleared warm-up out of the reading guide and a cleared steps text out of every opener", () => {
     // arrange
-    const reading = readingWith({ guideTexts: { warmUp: "", steps: "" } });
+    const reading = readingWith({
+      guideTexts: { ...SAMPLE_GUIDE_TEXTS, warmUp: "", steps: "" },
+    });
 
     // act
     renderDocument(reading);
@@ -353,16 +375,16 @@ describe("the document's guide texts", () => {
 
   it("prints the cool-down row only when a session has a cool-down and the text is not cleared", () => {
     // arrange
-    const standard = readingWith({ withCoolDown: true });
+    const written = readingWith({ withCoolDown: true });
     const cleared = readingWith({
       withCoolDown: true,
-      guideTexts: { coolDown: "" },
+      guideTexts: { ...SAMPLE_GUIDE_TEXTS, coolDown: "" },
     });
     const without = readingWith();
 
     // act
-    const first = renderDocument(standard);
-    const standardShown = theDocument().textContent;
+    const first = renderDocument(written);
+    const writtenShown = theDocument().textContent;
     first.unmount();
     const second = renderDocument(cleared);
     const clearedShown = theDocument().textContent;
@@ -370,7 +392,7 @@ describe("the document's guide texts", () => {
     renderDocument(without);
 
     // assert
-    expect(standardShown).toContain("Cool-down (optional, 5 min)");
+    expect(writtenShown).toContain("Cool-down (optional, 5 min)");
     expect(clearedShown).not.toContain("Cool-down (optional, 5 min)");
     expect(theDocument().textContent).not.toContain(
       "Cool-down (optional, 5 min)",

@@ -48,7 +48,9 @@ import {
   type ExerciseRow,
   type LibraryExercise,
   type ProgramContent,
+  SplitTemplate,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
+import { parseTemplate } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/program-text";
 import { templateText } from "~/bounded-contexts/programs/training-programs/domain/program/program-templates";
 import { frameworkModeAction } from "~/composition-root/test-support/framework-mode-action";
 import { Toaster } from "~/shared/design-system/toast";
@@ -78,6 +80,12 @@ const RESET = "Reset to standard text";
 const NOTICE = "Standard text restored";
 const OWN_WARM_UP = "Ten minutes on the bike.";
 const WARM_UP_STANDARD = templateText("warmUp", "en");
+const FOUNDATION_TITLE = parseTemplate(
+  templateText("block.foundation", "en"),
+).title;
+const HYPERTROPHY_TITLE = parseTemplate(
+  templateText("block.hypertrophy", "en"),
+).title;
 const FULL_BODY_B_SUPERSET =
   "Full Body B supersets two exercises on the same muscle";
 
@@ -651,7 +659,7 @@ describe("the Texts tab", () => {
     expect(
       within(sheet()).getByRole("region", { name: "Hypertrophy" }),
     ).toBeInTheDocument();
-    expect(within(sheet()).getByText(/^Building muscle/)).toBeInTheDocument();
+    expect(within(sheet()).getByText(HYPERTROPHY_TITLE)).toBeInTheDocument();
   });
 
   it("Texts has no Add block, no problem marks and no library, and keeps the top bar's draft controls", async () => {
@@ -786,7 +794,7 @@ describe("what the Texts tab shows", () => {
     // assert
     const document = within(sheet());
     await waitFor(() =>
-      expect(document.getByText(/^Building your base/)).toBeInTheDocument(),
+      expect(document.getByText(FOUNDATION_TITLE)).toBeInTheDocument(),
     );
     expect(
       document.getByRole("heading", { name: /^16–22\sDecember$/ }),
@@ -1137,9 +1145,7 @@ describe("ended blocks in Texts", () => {
         "This block ended 31 December. Ana has trained it, so it can’t be changed.",
       ),
     ).toBeInTheDocument();
-    expect(
-      within(sheet()).getByText(/^Building your base/),
-    ).toBeInTheDocument();
+    expect(within(sheet()).getByText(FOUNDATION_TITLE)).toBeInTheDocument();
     expect(
       within(sheet()).queryAllByRole("button", { name: /^Edit / }),
     ).toHaveLength(0);
@@ -1179,7 +1185,9 @@ describe("Structure and Texts together", () => {
     await switchTo(user, "Texts");
 
     // assert
-    expect(sheet()).toHaveTextContent(/Your split\s?Upper \/ Lower, 4x/);
+    expect(sheet()).toHaveTextContent(
+      SplitTemplate.of("upper-lower").text(4, "en").split("\n")[1],
+    );
   });
 
   it("the calibration text follows the block's calibration week and keeps what she wrote", async () => {

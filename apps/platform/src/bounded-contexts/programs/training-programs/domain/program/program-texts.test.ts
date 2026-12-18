@@ -488,7 +488,6 @@ describe("standardTextOf", () => {
     expect(intro).toBe(templateText("block.foundation", "en"));
     expect(missedDay).toBe(templateText("missedDay", "en"));
     expect(split).toBe(SplitTemplate.of("full-body").text(3, "en"));
-    expect(split).toContain("Full Body, 3x per week");
   });
 
   it("follows the block as it is now", () => {
@@ -512,8 +511,8 @@ describe("standardTextOf", () => {
 
     // assert
     expect(intro).toBe(templateText("block.strength", "en"));
-    expect(twoDaySplit).toContain("Full Body, 2x per week");
-    expect(upperLowerSplit).toContain("Upper / Lower, 4x per week");
+    expect(twoDaySplit).toBe(SplitTemplate.of("full-body").text(2, "en"));
+    expect(upperLowerSplit).toBe(SplitTemplate.of("upper-lower").text(4, "en"));
   });
 
   it("is the English text in a Romanian program", () => {

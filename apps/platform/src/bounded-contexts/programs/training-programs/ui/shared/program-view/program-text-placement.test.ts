@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
+import type { GuideTexts } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import { examplePublishedPage } from "~test-support/published-program-page";
+import { SAMPLE_GUIDE_TEXTS } from "~test-support/sample-program-texts";
+import { standardGuideLines } from "~test-support/standard-texts";
 
 import { programReadingOf } from "./program-reading";
 import { programTextPlacement } from "./program-text-placement";
@@ -16,7 +19,11 @@ const BLOCK_TEXTS = {
   missedDayNote: "**If you miss a session:** Just continue with the next one.",
 };
 
-function placedTexts(foundation = {}, content = {}, guideTexts = {}) {
+function placedTexts(
+  foundation = {},
+  content = {},
+  guideTexts: GuideTexts = SAMPLE_GUIDE_TEXTS,
+) {
   const page = examplePublishedPage({ foundation });
   const reading = programReadingOf(
     {
@@ -188,9 +195,15 @@ describe("where the program's texts are placed", () => {
     const texts = placedTexts({}, {}, {});
 
     // assert
-    expect(texts.warmUp[0]?.heading).toBe("Warm-up");
-    expect(texts.legend[0]?.heading).toBe("How to read your session");
-    expect(texts.blockAndSplit.at(-1)?.heading).toBe("Daily steps");
+    expect(texts.warmUp[0]?.heading).toBe(
+      standardGuideLines("warmUp", "en")[0],
+    );
+    expect(texts.legend[0]?.heading).toBe(
+      standardGuideLines("legend", "en")[0],
+    );
+    expect(texts.blockAndSplit.at(-1)?.heading).toBe(
+      standardGuideLines("steps", "en")[0],
+    );
   });
 
   it("places the focus, the personal note, nutrition and lifestyle when they are written", () => {

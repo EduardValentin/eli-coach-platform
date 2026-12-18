@@ -4,6 +4,8 @@ import type { LibraryExercise } from "./library-exercise";
 import type { Block, ExerciseRow, PlannedSet } from "./program-content";
 import type { ProgramSetupValues } from "./program-setup";
 import { ProgramSuggestions } from "./program-suggestions";
+import { templateText } from "./program-templates";
+import { SplitTemplate } from "./split-template";
 import { WeekEditing } from "./week-editing";
 
 const SETUP: ProgramSetupValues = {
@@ -195,8 +197,8 @@ describe("ProgramSuggestions", () => {
     });
     expect(block.split.shape).toBe("full-body");
     expect(block.split.name).toBe("");
-    expect(block.split.text).toContain("3x per week");
-    expect(block.introText).toContain("Building your base");
+    expect(block.split.text).toBe(SplitTemplate.of("full-body").text(3, "en"));
+    expect(block.introText).toBe(templateText("block.foundation", "en"));
     expect(block.missedDayNote).not.toBe("");
   });
 
@@ -289,7 +291,7 @@ describe("ProgramSuggestions", () => {
     }).plan.blocks;
 
     // assert
-    expect(deload.introText).toContain("Recovery on purpose");
+    expect(deload.introText).toBe(templateText("block.deload", "en"));
     expect(deload).toMatchObject({
       weeks: 1,
       calibrationWeek: false,
@@ -314,7 +316,7 @@ describe("ProgramSuggestions", () => {
     expect(next.sessions[0].id).not.toBe(deload.sessions[0].id);
     expect(next.split).toEqual(deload.split);
     expect(next.trainingDays).toBe(deload.trainingDays);
-    expect(next.introText).toContain("Building muscle");
+    expect(next.introText).toBe(templateText("block.hypertrophy", "en"));
     expect(next.cardioSessions.map((cardio) => cardio.name)).toEqual([
       "Easy cardio",
       "Easy cardio",
@@ -355,7 +357,7 @@ describe("ProgramSuggestions newBlock", () => {
     expect(block.sessions.map((session) => session.originId)).toEqual(
       previous.sessions.map((session) => session.originId),
     );
-    expect(block.introText).toContain("Getting stronger");
+    expect(block.introText).toBe(templateText("block.strength", "en"));
   });
 
   it("prefills a Deload from the block before it, one week long", () => {

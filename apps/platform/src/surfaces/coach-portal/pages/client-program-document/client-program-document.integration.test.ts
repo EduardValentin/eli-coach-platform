@@ -45,7 +45,9 @@ import {
   VERSION_TWO_WORDS,
 } from "~integration-test-config/training-programs-journey";
 import { toUnixSeconds } from "~integration-test-config/wire-mock/expectations/stripe-api";
+import { standardGuideLines } from "~test-support/standard-texts";
 
+const STANDARD_WARM_UP_LINE = standardGuideLines("warmUp", "en").at(-1);
 const suite = new ApiIntegrationTestSuite();
 const rig = new PlatformRig(suite);
 const sales = new SubscriptionsJourney(rig);
@@ -312,7 +314,7 @@ describe("the coach's program document", () => {
     expect(page).toContain("Technique comes before load.");
     expect(page).toContain("Ten minutes on the rower first.");
     expect(page).toContain("Add one rep a week.");
-    expect(page).not.toContain("3–5 min of light cardio");
+    expect(page).not.toContain(STANDARD_WARM_UP_LINE);
   });
 
   it("holds nothing of the texts in a later version's draft", async () => {
@@ -390,7 +392,7 @@ describe("the coach's program document", () => {
     // assert
     expect(response.status).toBe(200);
     const page = pageText(await visibleDocument(response));
-    expect(page).toContain("3–5 min of light cardio");
+    expect(page).toContain(STANDARD_WARM_UP_LINE);
     expect(page).not.toContain("Ten minutes on the rower first.");
   });
 
