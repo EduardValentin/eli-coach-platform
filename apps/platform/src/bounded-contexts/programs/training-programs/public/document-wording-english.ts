@@ -1,17 +1,18 @@
-/** Checked against `DocumentWording` where `document-wording.ts` lists the sheets; importing the type here would close an import cycle. */
-export const ENGLISH_DOCUMENT_WORDING = {
-  language: "en" as const,
+import type { DocumentWording } from "~/bounded-contexts/programs/training-programs/public/document-wording-sheet";
+
+export const ENGLISH_DOCUMENT_WORDING: DocumentWording = {
+  language: "en",
   title: {
     standard: "Your training program",
-    standardFor: (firstName: string) => `${firstName}'s training program`,
-    version: (versionNumber: number) => `Version ${versionNumber}`,
+    standardFor: (firstName) => `${firstName}'s training program`,
+    version: (versionNumber) => `Version ${versionNumber}`,
   },
   cover: {
-    documentLabel: (clientName: string) => `${clientName} program`,
-    fromCoach: (coachName: string) => `From Coach ${coachName}`,
+    documentLabel: (clientName) => `${clientName} program`,
+    fromCoach: (coachName) => `From Coach ${coachName}`,
     draft: "draft",
-    published: (date: string) => `published ${date}`,
-    noteFrom: (coachName: string) => `A note from ${coachName}`,
+    published: (date) => `published ${date}`,
+    noteFrom: (coachName) => `A note from ${coachName}`,
     whatChangedLead: "What changed:",
   },
   glance: {

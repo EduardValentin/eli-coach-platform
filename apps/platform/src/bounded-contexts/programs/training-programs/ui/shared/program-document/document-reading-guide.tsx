@@ -19,7 +19,7 @@ import { EffortKey } from "~/bounded-contexts/programs/training-programs/ui/shar
 import { leadTerm } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/lead-ins";
 import { PositionBadge } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/position-badge";
 import type { TemplateParagraph } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/program-text";
-import type { DocumentWording } from "~/bounded-contexts/programs/training-programs/public/document-wording";
+import type { DocumentWording } from "~/bounded-contexts/programs/training-programs/public/document-wording-sheet";
 import { useDocumentWording } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/document-wording";
 import {
   readingGuide,

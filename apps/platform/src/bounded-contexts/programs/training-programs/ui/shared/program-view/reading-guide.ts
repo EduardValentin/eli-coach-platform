@@ -1,4 +1,4 @@
-import type { DocumentWording } from "~/bounded-contexts/programs/training-programs/public/document-wording";
+import type { DocumentWording } from "~/bounded-contexts/programs/training-programs/public/document-wording-sheet";
 import { ENGLISH_DOCUMENT_WORDING } from "~/bounded-contexts/programs/training-programs/public/document-wording-english";
 
 import { leadTerm } from "./lead-ins";

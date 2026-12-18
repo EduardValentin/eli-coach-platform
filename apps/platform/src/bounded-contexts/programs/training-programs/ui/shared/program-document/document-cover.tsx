@@ -11,7 +11,7 @@ import {
   type ProgramTextTarget,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import { documentTitleOf } from "~/bounded-contexts/programs/training-programs/public/program-document";
-import type { DocumentWording } from "~/bounded-contexts/programs/training-programs/public/document-wording";
+import type { DocumentWording } from "~/bounded-contexts/programs/training-programs/public/document-wording-sheet";
 import { useDocumentWording } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/document-wording";
 import { ledBy } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/lead-ins";
 import { parseTemplate } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/program-text";
