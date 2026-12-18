@@ -235,6 +235,28 @@ export class ClientProgramPage {
     await expect(this.weekCard(week, weeks)).toBeVisible();
   }
 
+  /** `day` as the tab names it, such as "Monday 21 December". */
+  async expectToday(day: string, session: string): Promise<void> {
+    await expect(
+      this.page.getByRole("tab", {
+        name: `${day}, ${session}, today`,
+        exact: true,
+      }),
+    ).toBeVisible();
+  }
+
+  /** No day, week note or summary line speaks of a check-in form day. */
+  async expectNoCheckInFormDay(): Promise<void> {
+    const main = this.page.getByRole("main");
+
+    await expect(
+      main.getByRole("tab", { name: /check-in form day/i }),
+    ).toHaveCount(0);
+    await expect(main).not.toContainText(
+      /check-in form day|next check-in form|send your form/i,
+    );
+  }
+
   async chooseNextWeek(next: number, weeks: number): Promise<void> {
     await clickUntil(
       this.page.getByRole("button", { name: "Next week" }),

@@ -506,11 +506,28 @@ export class ProgramBuilderPage {
     await expect(this.select("Language")).toHaveText(language);
   }
 
+  private get timeline(): Locator {
+    return this.page.getByRole("toolbar", { name: "Plan weeks" });
+  }
+
+  async expectTimelineWeek(name: string): Promise<void> {
+    await expect(
+      this.timeline.getByRole("button", { name, exact: true }),
+    ).toBeVisible();
+  }
+
+  /** No week, key or summary line of the overview speaks of a check-in form day. */
+  async expectNoCheckInFormDay(): Promise<void> {
+    await expect(
+      this.timeline.getByRole("button", { name: /check-in form/i }),
+    ).toHaveCount(0);
+    await expect(this.page.getByRole("main")).not.toContainText(
+      /check-in form|every two weeks/i,
+    );
+  }
+
   async openTimelineWeek(name: string): Promise<void> {
-    await this.page
-      .getByRole("toolbar", { name: "Plan weeks" })
-      .getByRole("button", { name, exact: true })
-      .click();
+    await this.timeline.getByRole("button", { name, exact: true }).click();
   }
 
   async typeBlockWeeks(position: number, weeks: string): Promise<void> {
