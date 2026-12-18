@@ -30,6 +30,7 @@ describe("PostgresStoreCatalogRepository", () => {
             coverSizeBytes: 96,
             coverSha256: "c".repeat(64),
             publishedAt: "2026-07-30T10:00:00.000Z",
+            ronCents: null,
             eurCents: null,
             usdCents: null,
           },

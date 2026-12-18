@@ -1,5 +1,0 @@
-ALTER TABLE "app"."product_price_revisions" DROP CONSTRAINT "product_price_revisions_amounts_check";--> statement-breakpoint
-ALTER TABLE "app"."store_orders" DROP CONSTRAINT "store_orders_currency_check";--> statement-breakpoint
-ALTER TABLE "app"."product_price_revisions" ADD COLUMN "ron_cents" integer;--> statement-breakpoint
-ALTER TABLE "app"."product_price_revisions" ADD CONSTRAINT "product_price_revisions_amounts_check" CHECK (("app"."product_price_revisions"."eur_cents" is null and "app"."product_price_revisions"."usd_cents" is null and "app"."product_price_revisions"."ron_cents" is null) or ("app"."product_price_revisions"."eur_cents" between 1 and 99999999 and "app"."product_price_revisions"."usd_cents" between 1 and 99999999 and ("app"."product_price_revisions"."ron_cents" is null or "app"."product_price_revisions"."ron_cents" between 1 and 99999999)));--> statement-breakpoint
-ALTER TABLE "app"."store_orders" ADD CONSTRAINT "store_orders_currency_check" CHECK ("app"."store_orders"."currency" in ('EUR', 'USD', 'RON'));

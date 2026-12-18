@@ -39,11 +39,11 @@ export class StoredProductPricing {
   toPricing(): ProductPricing | null {
     const { ronCents, eurCents, usdCents } = this.columns;
 
-    if (eurCents === null || usdCents === null) {
+    if (ronCents === null && eurCents === null && usdCents === null) {
       return ProductPricing.free();
     }
 
-    if (ronCents === null) {
+    if (ronCents === null || eurCents === null || usdCents === null) {
       return null;
     }
 

@@ -333,7 +333,7 @@ export const productPriceRevisionsTable = appSchema.table(
     check("product_price_revisions_sequence_check", sql`${table.sequence} > 0`),
     check(
       "product_price_revisions_amounts_check",
-      sql`(${table.eurCents} is null and ${table.usdCents} is null and ${table.ronCents} is null) or (${table.eurCents} between 1 and 99999999 and ${table.usdCents} between 1 and 99999999 and (${table.ronCents} is null or ${table.ronCents} between 1 and 99999999))`,
+      sql`(${table.eurCents} is null and ${table.usdCents} is null and ${table.ronCents} is null) or (${table.eurCents} is not null and ${table.usdCents} is not null and ${table.eurCents} between 1 and 99999999 and ${table.usdCents} between 1 and 99999999 and (${table.ronCents} is null or ${table.ronCents} between 1 and 99999999))`,
     ),
   ],
 );

@@ -58,6 +58,7 @@ describe("PostgresStoreProductPublicationRepository", () => {
           id: 7,
           latestVersionSequence: "3",
           lifecycleStatus: "published",
+          ronCents: null,
           slug: "glute-growth-guide",
           usdCents: null,
         },

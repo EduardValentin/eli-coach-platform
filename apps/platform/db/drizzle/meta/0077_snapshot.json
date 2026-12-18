@@ -1,5 +1,5 @@
 {
-  "id": "6af346db-08d6-40e1-b0d1-6b0dfeabb2b5",
+  "id": "c7420e30-6e69-4492-9cf5-d002ca98f62e",
   "prevId": "6e22aa41-2874-41de-8e02-e85e27441de0",
   "version": "7",
   "dialect": "postgresql",
@@ -4096,7 +4096,7 @@
         },
         "product_price_revisions_amounts_check": {
           "name": "product_price_revisions_amounts_check",
-          "value": "(\"app\".\"product_price_revisions\".\"eur_cents\" is null and \"app\".\"product_price_revisions\".\"usd_cents\" is null and \"app\".\"product_price_revisions\".\"ron_cents\" is null) or (\"app\".\"product_price_revisions\".\"eur_cents\" between 1 and 99999999 and \"app\".\"product_price_revisions\".\"usd_cents\" between 1 and 99999999 and (\"app\".\"product_price_revisions\".\"ron_cents\" is null or \"app\".\"product_price_revisions\".\"ron_cents\" between 1 and 99999999))"
+          "value": "(\"app\".\"product_price_revisions\".\"eur_cents\" is null and \"app\".\"product_price_revisions\".\"usd_cents\" is null and \"app\".\"product_price_revisions\".\"ron_cents\" is null) or (\"app\".\"product_price_revisions\".\"eur_cents\" is not null and \"app\".\"product_price_revisions\".\"usd_cents\" is not null and \"app\".\"product_price_revisions\".\"eur_cents\" between 1 and 99999999 and \"app\".\"product_price_revisions\".\"usd_cents\" between 1 and 99999999 and (\"app\".\"product_price_revisions\".\"ron_cents\" is null or \"app\".\"product_price_revisions\".\"ron_cents\" between 1 and 99999999))"
         }
       },
       "isRLSEnabled": false

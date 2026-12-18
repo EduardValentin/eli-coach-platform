@@ -43,6 +43,32 @@ describe("StoredProductPricing.fromColumns without a lei amount", () => {
   });
 });
 
+describe("StoredProductPricing.fromColumns with a partial set of amounts", () => {
+  it.each([
+    ["a lei amount only", { ronCents: 100, eurCents: null, usdCents: null }],
+    [
+      "a lei and euro amount",
+      { ronCents: 100, eurCents: 3900, usdCents: null },
+    ],
+    [
+      "a lei and dollar amount",
+      { ronCents: 100, eurCents: null, usdCents: 4500 },
+    ],
+    ["a euro amount only", { ronCents: null, eurCents: 3900, usdCents: null }],
+    [
+      "a dollar amount only",
+      { ronCents: null, eurCents: null, usdCents: 4500 },
+    ],
+  ])("does not read %s as free", (_label, columns) => {
+    // arrange
+    // act
+    const pricing = StoredProductPricing.fromColumns(columns).toPricing();
+
+    // assert
+    expect(pricing).toBeNull();
+  });
+});
+
 describe("StoredProductPricing.fromPricing", () => {
   it.each([
     [
