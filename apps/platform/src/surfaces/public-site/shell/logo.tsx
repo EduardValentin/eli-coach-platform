@@ -19,7 +19,7 @@ export function Logo(props: LogoProps) {
       to="/"
     >
       <BrandWordmark
-        className="text-2xl"
+        className="text-xl sm:text-2xl"
         tone={appearance === "solid" ? "primary" : "inverted"}
       />
     </Link>
