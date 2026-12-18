@@ -129,6 +129,7 @@
   --color-switch-background: #8e9095;
 
   --color-text-primary: #121212;
+  /* Three separate inks, never synonyms: text-secondary for secondary copy and labels, text-muted for quiet interface glyphs such as a placeholder or a chevron, copy-muted for long-form public-site copy and prices. */
   --color-text-secondary: #3d3d3d;
   --color-text-muted: #3c3c47;
   --color-text-inverted: #ffffff;
@@ -622,6 +623,7 @@
   --color-overlay-soft: var(--color-overlay-soft);
   --color-overlay-modal: var(--color-overlay-modal);
 
+  /* Everything that floats (popover, hover card, select list, menu, tooltip, hint) sits on floating-over-sheet and nowhere else, so it stays visible when opened inside a sheet. */
   --z-index-sheet-overlay: 70;
   --z-index-sheet: 71;
   --z-index-floating-over-sheet: 72;
@@ -750,6 +752,7 @@
   --color-focus-ring: var(--color-text-inverted);
 }
 
+/* For a control at the edge of a clipping container, such as a row in a scrolling list. */
 [data-focus-inset] {
   --focus-ring-offset: -2px;
   --focus-ring-halo: inset 0 0 0 6px
@@ -878,6 +881,7 @@
   }
 }
 
+/* The ::before is invisible and a later sibling's paints over an earlier one's, so neighbouring hit areas must not overlap. */
 @utility hit-area {
   &::before {
     content: "";
