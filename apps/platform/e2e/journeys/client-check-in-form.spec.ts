@@ -27,7 +27,17 @@ const ENTRIES: CheckInFormEntries = {
   anythingElse: "Travelling next week.",
 };
 
-let publishedAt = 0;
+const MIDDAY_UTC_HOUR = 12;
+
+let publishedAt = new Date(0);
+
+function nextMiddayUtcFrom(instant: Date): Date {
+  const midday = new Date(instant);
+  midday.setUTCHours(MIDDAY_UTC_HOUR, 0, 0, 0);
+  if (midday < instant) midday.setUTCDate(midday.getUTCDate() + 1);
+
+  return midday;
+}
 
 test.beforeEach(
   async ({
@@ -37,8 +47,10 @@ test.beforeEach(
     provisionCoach,
     provisionSubmittedClient,
     publicNav,
+    serverClock,
     signIn,
     signInAsCoach,
+    wallClock,
   }) => {
     test.setTimeout(JOURNEY_TIMEOUT_MS);
     await provisionCoach();
@@ -49,9 +61,9 @@ test.beforeEach(
       ...SESSION_LIBRARY,
       ...WARM_UP_LIBRARY,
     ]);
-    ({ publishedBy: publishedAt } = await programSeed.publishedFor(
-      client.clientId,
-    ));
+    publishedAt = nextMiddayUtcFrom(wallClock.read());
+    serverClock.moveTo(publishedAt);
+    await programSeed.publishedFor(client.clientId);
     await page.goto("/");
     await publicNav.signOut();
     await page.goto("/store");

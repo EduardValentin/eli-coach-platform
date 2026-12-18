@@ -337,13 +337,10 @@
         ["routes.ts", "entry-point"] ] },
     { "name": "apps/platform/src/bounded-contexts/programs/check-in-forms", "paths": ["apps/platform/src/bounded-contexts/programs/check-in-forms/**"], "enforcement": "bounded-context-imports-published-only, no cycle between bounded contexts or components (tools/no-cycles.mjs), sibling-imports-published-only, outbound-provider-adapter-only-importer, component-roots-read-provider-paths, component-composition-reads-provider-public, component-public-reads-own-domain-only, ui-reads-published-only, inbound-reads-request-keys-only-from-public, inbound-never-imports-outbound, browser-half, route-thinness, route-thinness-domain, keys-construct-nothing, inbound-never-imports-ui, shared-ui-never-imports-actor-ui, no-database-types-outside-persistence, domain-imports-only-itself, no-cross-context-domain-import, composition-only-from-above, component-key-consumers, schema-foreign-keys-point-at-providers", "release": "no", "classify": [
         ["domain/**/*-use-case.ts", "use-case"],
-        ["domain/**/*-incidents-port.ts", "port"],
         ["domain/*/index.ts", "barrel", { "ring": "entities" }],
         ["domain/**", "entity"],
         ["adapters/inbound/http/**", "controller"],
         ["adapters/outbound/persistence/**", "gateway"],
-        ["adapters/outbound/logging/**", "adapter"],
-        ["adapters/outbound/email/**", "adapter"],
         ["adapters/outbound/*/**", "gateway"],
         ["public/**", "boundary-data"],
         ["ui/**", "ui", { "ring": "adapters" }],

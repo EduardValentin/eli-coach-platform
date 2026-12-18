@@ -193,8 +193,13 @@ export function CheckInFormFields({
     <form
       aria-label={CHECK_IN_FORM_COPY.title}
       className="grid gap-6"
+      method="post"
       noValidate
       onSubmit={(event) => {
+        if (sending) {
+          event.preventDefault();
+          return;
+        }
         void sendAnswers(event);
       }}
     >
@@ -264,7 +269,7 @@ export function CheckInFormFields({
 
       <div className="mt-2">
         <Button
-          disabled={sending}
+          aria-disabled={sending || undefined}
           size="md"
           type="submit"
           variant="primary"

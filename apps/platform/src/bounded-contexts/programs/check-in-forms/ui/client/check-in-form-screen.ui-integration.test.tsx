@@ -693,14 +693,68 @@ describe("the check-in form", () => {
     // act
     await user.dblClick(screen.getByRole("button", { name: SEND }));
     const whileSending = await screen.findByRole("button", { name: SENDING });
-    const disabledWhileSending = whileSending.matches(":disabled");
+    const disabledWhileSending = whileSending.getAttribute("aria-disabled");
     await user.click(whileSending);
+    await user.keyboard("{Enter}");
     answer(sent());
 
     // assert
-    expect(disabledWhileSending).toBe(true);
+    expect(disabledWhileSending).toBe("true");
     await screen.findByText(CONFIRMED);
     expect(sentRequests).toHaveLength(1);
+  });
+
+  it.each([
+    ["the send fails", serverFailure],
+    [
+      "her turn's form is already sent",
+      () =>
+        HttpResponse.json(
+          {
+            status: "already-sent",
+            nextSend: { kind: "plan-week", day: "2026-12-11" },
+          },
+          { status: 409 },
+        ),
+    ],
+  ])(
+    "keeps keyboard focus on the send control while sending and after %s",
+    async (_case, refusal) => {
+      // arrange
+      const user = userEvent.setup();
+      let answer: (response: Response) => void = () => {};
+      answerSends(
+        () =>
+          new Promise<Response>((resolve) => {
+            answer = resolve;
+          }),
+      );
+      renderScreen(OPEN);
+      await fillValidForm(user);
+      sendButton()?.focus();
+
+      // act
+      await user.keyboard("{Enter}");
+      const whileSending = await screen.findByRole("button", { name: SENDING });
+      const focusedWhileSending = whileSending.matches(":focus:enabled");
+      answer(await refusal());
+      await screen.findByRole("alert");
+
+      // assert
+      expect(focusedWhileSending).toBe(true);
+      expect(screen.getByRole("button", { name: SEND })).toHaveFocus();
+    },
+  );
+
+  it("posts rather than gets, so a send before the page is ready puts no answer in an address", () => {
+    // arrange
+    renderScreen(OPEN);
+
+    // act
+    const form = screen.getByRole("form", { name: "Check-in form" });
+
+    // assert
+    expect(form).toHaveAttribute("method", "post");
   });
 
   it("writes nothing to the browser's local or session storage", async () => {

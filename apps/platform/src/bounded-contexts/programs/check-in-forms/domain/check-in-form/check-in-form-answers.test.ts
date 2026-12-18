@@ -228,6 +228,31 @@ describe("CheckInFormAnswers", () => {
     ]);
   });
 
+  it("refuses a text holding a null character at its own field", () => {
+    // arrange
+    const draft = draftWith({
+      wentWell: "Hit every\u0000 squat.",
+      wasHard: "Early mornings.",
+      pain: true,
+      painWhere: "Left\u0000 knee",
+      painWhen: "On stairs",
+      nutritionComment: "\u0000",
+      anythingElse: "Travelling\u0000 next week.",
+    });
+    const unreadable = "Remove the unreadable character from this answer.";
+
+    // act
+    const problems = problemsOf(draft);
+
+    // assert
+    expect(problems).toEqual([
+      { field: "wentWell", message: unreadable },
+      { field: "painWhere", message: unreadable },
+      { field: "nutritionComment", message: unreadable },
+      { field: "anythingElse", message: unreadable },
+    ]);
+  });
+
   it("lists every problem at once, in the form's order", () => {
     // arrange
     const empty: CheckInFormDraft = {

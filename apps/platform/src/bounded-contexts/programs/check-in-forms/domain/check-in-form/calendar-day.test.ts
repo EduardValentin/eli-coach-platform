@@ -27,8 +27,16 @@ describe("CalendarDay", () => {
   });
 
   it("refuses a date that does not exist", () => {
+    // arrange
+    const thirtiethOfFebruary = { year: 2026, month: 2, day: 30 };
+
     // act
-    const build = () => CalendarDay.of(2026, 2, 30);
+    const build = () =>
+      CalendarDay.of(
+        thirtiethOfFebruary.year,
+        thirtiethOfFebruary.month,
+        thirtiethOfFebruary.day,
+      );
 
     // assert
     expect(build).toThrow(RangeError);

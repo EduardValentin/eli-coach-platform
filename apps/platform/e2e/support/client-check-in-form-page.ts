@@ -49,27 +49,14 @@ const QUESTIONS = {
   anythingElse: "Anything else for your coach?",
 } as const;
 
-/** The day her next plan week starts, as the reason names it, when the program was published at `publishedAt` in her zone. */
-export function nextPlanWeekDayOf(publishedAt: number): string {
-  const { year, month, day } = Object.fromEntries(
-    new Intl.DateTimeFormat("en-GB", {
-      day: "numeric",
-      month: "numeric",
-      year: "numeric",
-    })
-      .formatToParts(new Date(publishedAt))
-      .map(({ type, value }) => [type, Number(value)]),
-  ) as Record<"year" | "month" | "day", number>;
-
+/** The day her next plan week starts, as the reason names it, when her program was published at `publishedAt`, a midday UTC that is the same day in her zone. */
+export function nextPlanWeekDayOf(publishedAt: Date): string {
   return new Intl.DateTimeFormat("en-GB", {
     day: "numeric",
     month: "long",
     timeZone: "UTC",
   }).format(
-    new Date(
-      Date.UTC(year, month - 1, day) +
-        DAYS_PER_PLAN_WEEK * MILLISECONDS_PER_DAY,
-    ),
+    new Date(publishedAt.getTime() + DAYS_PER_PLAN_WEEK * MILLISECONDS_PER_DAY),
   );
 }
 

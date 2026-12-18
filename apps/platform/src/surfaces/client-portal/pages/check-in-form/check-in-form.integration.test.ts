@@ -95,6 +95,32 @@ describe("her check-in form page", () => {
     );
   });
 
+  it("serves a form that posts, and refuses a post of her answers to the page without storing or echoing them", async () => {
+    // arrange
+    await programs.beginnerPlanPublishedOn(PUBLISHED_AT);
+    await rig.holdClock(DECEMBER_8);
+    const page = await (await openCheckInForm(ANA_OWN)).text();
+    const answers = new URLSearchParams({
+      wentWell: "Kept every session.",
+      anythingElse: "My knee hurts on stairs.",
+    });
+
+    // act
+    const posted = await rig.requestAs(ANA_OWN, CLIENT_CHECK_IN_FORM_PATH, {
+      body: answers,
+      method: "POST",
+    });
+
+    // assert
+    expect(page).toMatch(/<form aria-label="Check-in form"[^>]* method="post"/);
+    expect(posted.status).toBe(405);
+    expect(posted.headers.get("location")).toBeNull();
+    expect(await posted.text()).not.toContain("knee");
+    expect(
+      await forms.sentRowsOf(await onboarding.clientIdOf(ANA_OWN)),
+    ).toEqual([]);
+  });
+
   it("shows that there is no form yet to a client whose program is not published", async () => {
     // arrange
     await programs.clientWithPublishableDraft({

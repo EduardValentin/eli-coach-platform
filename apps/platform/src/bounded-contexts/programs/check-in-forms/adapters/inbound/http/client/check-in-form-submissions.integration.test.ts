@@ -272,6 +272,11 @@ describe("check-in form submissions integration", () => {
       ],
       ["a missing required answer", { sleep: undefined }, ["sleep"]],
       [
+        "a text holding a null character",
+        { anythingElse: "Knee\u0000 sore." },
+        ["anythingElse"],
+      ],
+      [
         "pain yes without where and when",
         { pain: true, painWhere: "", painWhen: "" },
         ["painWhere", "painWhen"],

@@ -65,6 +65,7 @@ const LONG_TEXT = {
 const SHORT_TEXT = { maxLength: 500, message: "Use 500 characters or fewer." };
 const MISSING_TEXT = "Write a few words.";
 const MISSING_PAIN = "Choose yes or no.";
+const UNREADABLE_TEXT = "Remove the unreadable character from this answer.";
 
 function numberProblem(
   value: number | null,
@@ -84,6 +85,8 @@ function textProblem(
   limit: { maxLength: number; message: string },
   rule: { required: "yes" | "no" },
 ): string | null {
+  if (text.includes("\u0000")) return UNREADABLE_TEXT;
+
   const trimmed = text.trim();
   if (trimmed === "") {
     return rule.required === "yes" ? MISSING_TEXT : null;
