@@ -21,8 +21,8 @@ const DAYS_ON = 35;
 const UPDATED = "Eli updated your program";
 const DELOAD_SESSION = "Full Body A";
 const DELOAD_LIFT = "Back squat";
-const CHANGE_NOTE =
-  "Squats moved to Friday, see https://example.com/a-long-address-with-no-break-in-it-to-prove-the-note-wraps-on-a-phone";
+const UNBROKEN_TOKEN = "Squats".repeat(25);
+const CHANGE_NOTE = `Squats moved to Friday, see ${UNBROKEN_TOKEN}`;
 const CHANGE_NOTE_FIELD = "What changed and why";
 const OTHER_DEVICE_TIME_ZONE = "UTC";
 
@@ -92,6 +92,7 @@ test(
     await programBuilder.chooseOption("Last set", "Drop set");
     await programBuilder.expectSaved();
     await programBuilder.openTexts();
+    await programBuilder.openTextsSection("Overview");
     await programBuilder.writeText(CHANGE_NOTE_FIELD, CHANGE_NOTE);
     await programBuilder.finishText(CHANGE_NOTE_FIELD);
     await programBuilder.expectSaved();
@@ -136,6 +137,7 @@ test(
 
     // assert
     await expectNoHorizontalScroll(page);
+    await clientProgram.expectWhatChangedFits();
 
     // act
     await setTallDesktopViewport(page);
@@ -178,5 +180,6 @@ test(
 
     // assert
     await expectNoHorizontalScroll(page);
+    await clientProgram.expectVersionNoteFits(2);
   },
 );
