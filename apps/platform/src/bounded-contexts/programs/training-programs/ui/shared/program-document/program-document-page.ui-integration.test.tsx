@@ -163,6 +163,17 @@ describe("ProgramDocumentPage", () => {
     ).toEqual([PRINT_NAME]);
   });
 
+  it("prints no form-day marker, note or key in the document of a published version", () => {
+    // arrange, act
+    const { container } = renderPage();
+
+    // assert
+    const printed = screen.getByRole("article", { name: "Ana Pop program" });
+    expect(printed).not.toHaveTextContent(/check-in form day/i);
+    expect(printed).not.toHaveTextContent(/every two weeks/i);
+    expect(container.querySelector(".bg-check-in-marker")).toBeNull();
+  });
+
   it("tells a phone that her log prints with the PDF", () => {
     // arrange
     renderPage();

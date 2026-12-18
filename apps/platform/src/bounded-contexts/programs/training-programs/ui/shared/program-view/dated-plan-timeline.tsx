@@ -16,18 +16,11 @@ import type {
 import type { DocumentWording } from "~/bounded-contexts/programs/training-programs/public/document-wording-sheet";
 
 import { BlockNumber } from "./block-number";
-import {
-  dayMonthText,
-  dayRangeText,
-  spokenRangeText,
-  weekdayDayMonthText,
-} from "./calendar-days";
-import { CheckInDot } from "./check-in-dot";
+import { dayMonthText, dayRangeText, spokenRangeText } from "./calendar-days";
 import { useDocumentWording } from "./document-wording";
 import { weeksText } from "./plan-weeks";
 import {
   BLOCK_SOFT,
-  NO_DATE,
   TimelineBlocks,
   useTimelineLayout,
   useWeekToolbar,
@@ -44,7 +37,6 @@ export type TimelineWeekAction =
   | {
       kind: "anchor";
       hrefOf: (weekOfPlan: number) => string | null;
-      /** Names the weekday in the check-in key. */
       checkInWeekday?: Weekday | null;
     }
   | { kind: "none"; checkInWeekday?: Weekday | null };
@@ -82,13 +74,6 @@ function spokenWeek(
     weekOfPlanText(week, sheet),
     spokenRangeText(week.firstDay, week.lastDay, sheet.dates),
     weekOfBlockText(week, "long", sheet),
-    ...(week.formDay
-      ? [
-          sheet.glance.checkInFormOn(
-            weekdayDayMonthText(week.formDay, sheet.dates),
-          ),
-        ]
-      : []),
     ...(marks.has("now") ? ["this week"] : []),
   ].join(", ");
 }
@@ -112,12 +97,6 @@ function TimelineWeekPeek({
         <BlockNumber block={week.block} index={week.blockIndex} size="xs" />
         {weekOfBlockText(week, "short")}
       </p>
-      {week.formDay && (
-        <p className="flex items-center gap-2">
-          <CheckInDot />
-          {`Check-in form ${weekdayDayMonthText(week.formDay)}`}
-        </p>
-      )}
       {!week.block.written && (
         <p className="text-text-secondary">Not written yet</p>
       )}
@@ -148,8 +127,8 @@ function weekCellClass(
   );
 }
 
-/** A calendar dates every week by its start; a timeline that chooses weeks dates only its check-in weeks. */
-type WeekDating = "start" | "check-in";
+/** A calendar dates every week by its start; a timeline that chooses weeks leaves them undated. */
+type WeekDating = "start" | "undated";
 
 type WeekFaceProps = {
   week: DatedWeek;
@@ -158,14 +137,7 @@ type WeekFaceProps = {
   marks: WeekMarks;
 };
 
-function datedOn(week: DatedWeek, dating: WeekDating): CalendarDay | null {
-  return dating === "start" ? week.firstDay : week.formDay;
-}
-
-/** A row cell keeps its date line, blank or not, so the cells of a row stay one height. */
 function WeekFace({ week, face, dating, marks }: WeekFaceProps) {
-  const dated = datedOn(week, dating);
-  const dotInk = marks.has("now") ? "current" : "marker";
   const { dates } = useDocumentWording();
 
   return (
@@ -184,23 +156,13 @@ function WeekFace({ week, face, dating, marks }: WeekFaceProps) {
           </span>
         )}
       </span>
-      {week.formDay && face === "stacked" && (
-        <span aria-hidden="true" className="flex items-center">
-          <CheckInDot ink={dotInk} />
+      {dating === "start" && (
+        <span
+          aria-hidden="true"
+          className="text-caption font-medium whitespace-nowrap"
+        >
+          {dayMonthText(week.firstDay, dates)}
         </span>
-      )}
-      {face === "row" && (
-        <>
-          {week.formDay && (
-            <CheckInDot className="absolute top-2 right-1.5" ink={dotInk} />
-          )}
-          <span
-            aria-hidden="true"
-            className="text-caption font-medium whitespace-nowrap"
-          >
-            {dated ? dayMonthText(dated, dates) : NO_DATE}
-          </span>
-        </>
       )}
     </>
   );
@@ -244,7 +206,7 @@ function WeekCell({
     tabIndex: focus === "tab-stop" ? 0 : -1,
   };
   const content = (
-    <WeekFace dating="check-in" face={face} marks={marks} week={week} />
+    <WeekFace dating="undated" face={face} marks={marks} week={week} />
   );
 
   if (action.kind === "link") {
@@ -308,17 +270,6 @@ function StaticWeekCell({ week, action }: StaticWeekCellProps) {
     >
       {content}
     </div>
-  );
-}
-
-function CheckInKey({ weekday }: { weekday: Weekday | null }) {
-  const { glance } = useDocumentWording();
-
-  return (
-    <p className="flex items-center gap-2 text-sm text-text-secondary">
-      <CheckInDot ink="marker" />
-      {weekday ? glance.checkInKeyOn(weekday) : glance.checkInKey}
-    </p>
   );
 }
 
@@ -454,7 +405,6 @@ export function DatedPlanTimeline(props: DatedPlanTimelineProps) {
           )}
           spanOf={shape.spanOf}
         />
-        <CheckInKey weekday={weekAction.checkInWeekday ?? null} />
       </div>
     );
   }
@@ -541,13 +491,12 @@ function InteractiveTimeline({
           blocks={blocks}
           byBlock={byBlock}
           currentBlock={currentBlock}
-          dating="check-in"
+          dating="undated"
           layout={layout}
           renderWeek={renderWeek}
           spanOf={spanOf}
         />
       </div>
-      <CheckInKey weekday={null} />
     </div>
   );
 }

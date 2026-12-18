@@ -13,8 +13,6 @@ function values(...given: readonly unknown[]): ExampleValues {
   return () => given;
 }
 
-const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
-
 const COUNTS = [values(1), values(2), values(20)];
 
 const EXAMPLES: Record<string, readonly ExampleValues[]> = {
@@ -26,12 +24,6 @@ const EXAMPLES: Record<string, readonly ExampleValues[]> = {
   "cover.noteFrom": [values("Eli")],
   "glance.blockWeeksLabel": [({ blocks }) => [blocks.names.foundation]],
   "glance.weekOfPlan": [values(3, 12)],
-  "glance.checkInFormOn": [
-    ({ dates }) => [
-      `${dates.weekdayAbbreviations.mon} 14 ${dates.shortMonths[11]}`,
-    ],
-  ],
-  "glance.checkInKeyOn": WEEKDAYS.map((weekday) => values(weekday)),
   "dates.spokenRange": [
     ({ dates }) => [
       `7 ${dates.shortMonths[11]}`,
@@ -57,7 +49,6 @@ const EXAMPLES: Record<string, readonly ExampleValues[]> = {
     values([2, 4, 5, 6]),
   ],
   "weeks.aboutMinutes": [...COUNTS, values(45)],
-  "checkIn.sendFormWithLog": [values([1]), values([2, 3])],
   "counted.reps": COUNTS,
   "counted.weeks": COUNTS,
   "strengthDay.tableLabel": [values("Upper body A")],

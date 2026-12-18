@@ -103,7 +103,6 @@ function datedWeek(
       return {
         weekday: date.weekday(),
         date,
-        checkIn: week.formDay?.compareTo(date) === 0,
       };
     }),
   };

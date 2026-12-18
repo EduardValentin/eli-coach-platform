@@ -36,13 +36,6 @@ export function longDayMonthText(
   return `${date} ${dates.months[month - 1]}`;
 }
 
-export function weekdayDayMonthText(
-  day: CalendarDay,
-  dates: DateWording = ENGLISH_DATES,
-): string {
-  return `${dates.weekdayAbbreviations[day.weekday()]} ${dayMonthText(day, dates)}`;
-}
-
 export function dayRangeText(
   first: CalendarDay,
   last: CalendarDay,

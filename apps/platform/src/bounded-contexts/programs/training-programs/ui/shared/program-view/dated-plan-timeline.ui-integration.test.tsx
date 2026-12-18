@@ -82,14 +82,13 @@ describe("the dated plan timeline", () => {
     );
   });
 
-  it("keys the form-day dot without a weekday, since each form week carries its own date", () => {
+  it("never says 'Check-in form day' or 'every two weeks'", () => {
     // arrange, act
     renderTimeline({ today: IN_WEEK_2 });
 
     // assert
-    expect(
-      screen.getByText("Check-in form day, every two weeks"),
-    ).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(/check-in form day/i);
+    expect(document.body).not.toHaveTextContent(/every two weeks/i);
   });
 });
 
@@ -104,14 +103,14 @@ describe("the dated plan timeline that shows a week in the week card", () => {
     expect(names.slice(0, 3)).toEqual([
       "Show in the week card: Week 1 of 11, 4 Dec to 10 Dec, Foundation block, week 1 of 4",
       "Show in the week card: Week 2 of 11, 11 Dec to 17 Dec, Foundation block, week 2 of 4, this week",
-      "Show in the week card: Week 3 of 11, 18 Dec to 24 Dec, Foundation block, week 3 of 4, check-in form Mon 21 Dec",
+      "Show in the week card: Week 3 of 11, 18 Dec to 24 Dec, Foundation block, week 3 of 4",
     ]);
     expect(names[10]).toBe(
-      "Show in the week card: Week 11 of 11, 12 Feb to 18 Feb, Deload block, check-in form Mon 15 Feb",
+      "Show in the week card: Week 11 of 11, 12 Feb to 18 Feb, Deload block",
     );
   });
 
-  it("dates only the check-in weeks on a row and reads Now beside the number of the week she is in", () => {
+  it("leaves the weeks of a row undated and reads Now beside the number of the week she is in", () => {
     // arrange
     timelineIsWide();
 
@@ -120,9 +119,9 @@ describe("the dated plan timeline that shows a week in the week card", () => {
 
     // assert
     const weeks = foundationWeeks();
-    expect(visibleFace(weeks[0])).toEqual(["1", " "]);
-    expect(visibleFace(weeks[1])).toEqual(["2Now", " "]);
-    expect(visibleFace(weeks[2])).toEqual(["3", "21 Dec"]);
+    expect(visibleFace(weeks[0])).toEqual(["1"]);
+    expect(visibleFace(weeks[1])).toEqual(["2Now"]);
+    expect(visibleFace(weeks[2])).toEqual(["3"]);
   });
 
   it("stacks Now under the number and drops the dates when the weeks wrap", () => {
@@ -199,7 +198,7 @@ describe("the dated plan timeline that shows a week in the week card", () => {
     ]);
   });
 
-  it("peeks a week's form day", async () => {
+  it("peeks the week of 21 December with no check-in form day", async () => {
     // arrange
     const user = userEvent.setup();
     renderTimeline({ today: IN_WEEK_2, shownWeek: 2 });
@@ -208,7 +207,10 @@ describe("the dated plan timeline that shows a week in the week card", () => {
     await user.hover(screen.getByRole("button", { name: /Week 3 of 11,/ }));
 
     // assert
-    expect(peekLines(await findPeek())).toContain("Check-in form Mon 21 Dec");
+    expect(peekLines(await findPeek())).toEqual([
+      "Week 3 of 1118–24 Dec",
+      "1Foundation, week 3 of 4",
+    ]);
   });
 
   it("peeks a week of a block not written yet as such", async () => {
@@ -223,7 +225,6 @@ describe("the dated plan timeline that shows a week in the week card", () => {
     expect(peekLines(await findPeek())).toEqual([
       "Week 11 of 1112–18 Feb",
       "3Deload",
-      "Check-in form Mon 15 Feb",
       "Not written yet",
     ]);
   });
@@ -340,7 +341,7 @@ describe("the dated plan timeline that anchors to the weeks that have pages", ()
     expect(screen.queryByRole("toolbar")).not.toBeInTheDocument();
   });
 
-  it("dates every week by its start and keeps the check-in form days and their key", () => {
+  it("dates every week by its start and marks no check-in form day and no key", () => {
     // arrange
     timelineIsWide();
 
@@ -351,21 +352,18 @@ describe("the dated plan timeline that anchors to the weeks that have pages", ()
     const weeks = foundationWeeks();
     expect(visibleFace(weeks[0])).toEqual(["1", "4 Dec"]);
     expect(visibleFace(weeks[1])).toEqual(["2", "11 Dec"]);
-    expect(weeks[2]).toHaveTextContent(/check-in form/);
-    expect(weeks[1]).not.toHaveTextContent(/check-in form/);
-    expect(
-      screen.getByText("Check-in form day, every two weeks"),
-    ).toBeInTheDocument();
+    expect(visibleFace(weeks[2])).toEqual(["3", "18 Dec"]);
+    expect(weeks[2]).not.toHaveTextContent(/check-in form/);
+    expect(document.body).not.toHaveTextContent(/every two weeks/i);
   });
 
-  it("names the check-in weekday in the key when the action gives it", () => {
+  it("shows no form-day key when the action names her check-in weekday", () => {
     // arrange, act
     renderStaticTimeline({ ...anchorWeeks, checkInWeekday: "mon" });
 
     // assert
-    expect(
-      screen.getByText("Check-in form day, every two weeks, on Mondays"),
-    ).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(/check-in form day/i);
+    expect(document.body).not.toHaveTextContent(/every two weeks/i);
   });
 });
 
@@ -378,9 +376,7 @@ describe("the dated plan timeline whose weeks lead nowhere", () => {
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
     expect(foundationWeeks()[0].querySelector(".bg-surface-subtle")).toBeNull();
-    expect(
-      screen.getByText("Check-in form day, every two weeks, on Mondays"),
-    ).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(/every two weeks/i);
   });
 });
 

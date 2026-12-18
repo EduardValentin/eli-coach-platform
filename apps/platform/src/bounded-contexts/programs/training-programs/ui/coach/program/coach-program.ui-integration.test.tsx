@@ -83,7 +83,7 @@ describe("the coach's program page once version 1 is published", () => {
     ).toBeInTheDocument();
   });
 
-  it("reads her plan in a labelled Plan panel, its timeline marking the week she is in and her form days", async () => {
+  it("reads her plan in a labelled Plan panel, its timeline marking the week she is in and no form day", async () => {
     // arrange, act
     await renderPage(PUBLISHED);
 
@@ -93,18 +93,16 @@ describe("the coach's program page once version 1 is published", () => {
       within(plan)
         .getAllByRole("term")
         .map((term) => term.parentElement?.textContent),
-    ).toEqual([
-      "PlanWeek 1 of 11ends 18 February",
-      "Next check-in formMon 21 Decin 17 days",
-    ]);
+    ).toEqual(["PlanWeek 1 of 11ends 18 February"]);
     expect(
       within(plan).getByRole("button", { name: /, this week$/ }),
     ).toHaveAccessibleName(
       "Show in the week card: Week 1 of 11, 4 Dec to 10 Dec, Foundation block, week 1 of 4, this week",
     );
     expect(
-      within(plan).getAllByRole("button", { name: /check-in form Mon/ }),
-    ).toHaveLength(5);
+      within(plan).queryAllByRole("button", { name: /check-in form/ }),
+    ).toEqual([]);
+    expect(plan).not.toHaveTextContent(/every two weeks/i);
   });
 
   it("shows Open document beside the title, leading to the published version's document", async () => {
@@ -176,7 +174,7 @@ describe("the coach's program page once version 1 is published", () => {
     expect(document.activeElement).toHaveAccessibleName("Next week");
   });
 
-  it("reads the plan as ended, with no next form day, once it has", async () => {
+  it("reads the plan as ended once it has", async () => {
     // arrange, act
     await renderPage(examplePublishedPage({ now: "2027-02-19T12:00:00.000Z" }));
 
@@ -213,7 +211,6 @@ describe("the Plan section's lead", () => {
       "FocusBuild the habit of three sessions a week.",
       "Personal noteMessage me after your first week.",
       "PlanWeek 1 of 11ends 18 February",
-      "Next check-in formMon 21 Decin 17 days",
     ]);
   });
 
@@ -232,7 +229,7 @@ describe("the Plan section's lead", () => {
     const terms = within(screen.getByRole("region", { name: "Plan" }))
       .getAllByRole("term")
       .map((term) => term.textContent);
-    expect(terms).toEqual([label, "Plan", "Next check-in form"]);
+    expect(terms).toEqual([label, "Plan"]);
   });
 
   it("has no lead when neither is written", async () => {

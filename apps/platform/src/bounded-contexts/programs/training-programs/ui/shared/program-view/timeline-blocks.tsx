@@ -26,8 +26,8 @@ export const BLOCK_SOFT: Record<BlockType, string> = {
 
 export type TimelineLayout = "row" | "stacked";
 
-/** A calendar dates every week by its start; a timeline that chooses weeks dates only its check-in weeks, so its cells can stack. */
-type WeekDating = "start" | "check-in";
+/** A calendar dates every week by its start; a timeline that chooses weeks leaves them undated, so its cells can stack. */
+type WeekDating = "start" | "undated";
 
 /** Where a block's span sits against its name. */
 type HeadMeta = "beside" | "below";

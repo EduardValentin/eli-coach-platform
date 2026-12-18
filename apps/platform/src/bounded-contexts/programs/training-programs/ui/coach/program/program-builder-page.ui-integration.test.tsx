@@ -1776,7 +1776,7 @@ describe("a later draft of a plan under way", () => {
     vi.restoreAllMocks();
   });
 
-  it("reads where each block stands in the rail and dates the overview's weeks", async () => {
+  it("reads where each block stands in the rail and dates the overview's weeks, with no form-day key", async () => {
     // arrange
     storedView = laterDraft(SIXTEENTH_DECEMBER);
     const user = await renderBuilder();
@@ -1799,9 +1799,8 @@ describe("a later draft of a plan under way", () => {
         name: "Week 2 of 11, 11 Dec to 17 Dec, Foundation week 2 of 4, this week, open block",
       }),
     ).toHaveTextContent("Now");
-    expect(
-      screen.getByText("Check-in form day, every two weeks, on Mondays"),
-    ).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(/check-in form day/i);
+    expect(document.body).not.toHaveTextContent(/every two weeks/i);
   });
 
   it("opens on the block she is in without a hash", async () => {

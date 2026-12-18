@@ -3,7 +3,6 @@ import { cn } from "~/shared/design-system/lib";
 import {
   BLOCK_TYPE_LABELS,
   PlanCalendar,
-  WEEKDAY_LABELS,
   type Block,
   type BlockType,
   type CalendarDay,
@@ -13,9 +12,7 @@ import {
   dayMonthText,
   dayRangeText,
   spokenRangeText,
-  weekdayDayMonthText,
 } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/calendar-days";
-import { CheckInDot } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/check-in-dot";
 import {
   blockSpan,
   weeksText,
@@ -40,7 +37,6 @@ const BLOCK_SWATCH: Record<BlockType, string> = {
 type WeekDates = {
   firstDay: CalendarDay;
   lastDay: CalendarDay;
-  formDay: CalendarDay | null;
 };
 
 type TimelineWeek = {
@@ -81,11 +77,11 @@ function datedWeeks(
   const nowWeek = position.status === "in-plan" ? position.weekOfPlan : null;
   const weeks = calendar
     .weeks()
-    .map(({ firstDay, lastDay, formDay, ...week }): TimelineWeek => ({
+    .map(({ firstDay, lastDay, ...week }): TimelineWeek => ({
       ...week,
       totalWeeks,
       block: blocks[week.blockIndex],
-      dates: { firstDay, lastDay, formDay },
+      dates: { firstDay, lastDay },
       isThisWeek: week.weekOfPlan === nowWeek,
     }));
 
@@ -119,26 +115,16 @@ function weekCellName(week: TimelineWeek): string {
     `Week ${week.weekOfPlan} of ${week.totalWeeks}`,
     ...(dates ? [spokenRangeText(dates.firstDay, dates.lastDay)] : []),
     ofBlock,
-    ...(dates?.formDay
-      ? [`check-in form ${weekdayDayMonthText(dates.formDay)}`]
-      : []),
     ...(week.isThisWeek ? ["this week"] : []),
     "open block",
   ].join(", ");
 }
 
-/** On a dated cell the week of today reads Now on its date line, since beside the number it would run under the check-in dot. */
 function WeekCorner({ week }: { week: TimelineWeek }) {
   const { dates, isThisWeek } = week;
 
   return (
     <>
-      {dates?.formDay && (
-        <CheckInDot
-          className="absolute top-2 right-1.5"
-          ink={isThisWeek ? "current" : "marker"}
-        />
-      )}
       {isThisWeek ? (
         <span
           aria-hidden="true"
@@ -193,20 +179,6 @@ function WeekCell({ week, tabStop, cellRef, onFocus, onOpen }: WeekCellProps) {
       </span>
       <WeekCorner week={week} />
     </button>
-  );
-}
-
-function CheckInKey({ standings }: { standings: PlanStandings }) {
-  const { checkInWeekday } = standings.dating;
-  const cadence = "Check-in form day, every two weeks";
-
-  return (
-    <p className="flex items-center gap-2 text-sm text-text-secondary">
-      <CheckInDot />
-      {checkInWeekday
-        ? `${cadence}, on ${WEEKDAY_LABELS[checkInWeekday]}s`
-        : cadence}
-    </p>
   );
 }
 
@@ -273,7 +245,6 @@ export function PlanTimeline({
           spanOf={spanOf}
         />
       </div>
-      {standings && <CheckInKey standings={standings} />}
     </div>
   );
 }

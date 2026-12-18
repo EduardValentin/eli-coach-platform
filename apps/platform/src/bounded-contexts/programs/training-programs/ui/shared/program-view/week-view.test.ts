@@ -42,7 +42,7 @@ describe("the days of a week of the plan", () => {
     ]);
   });
 
-  it("marks today and the check-in form day, Monday 21 December in week 3", () => {
+  it("marks today, Monday 21 December in week 3, and no day as a check-in form day", () => {
     // arrange
     const reading = readingAt("2026-12-21T10:00:00.000Z");
 
@@ -51,9 +51,8 @@ describe("the days of a week of the plan", () => {
 
     // assert
     const today = week.days.filter((day) => day.isToday);
-    const formDays = week.days.filter((day) => day.checkIn);
     expect(today.map((day) => day.weekday)).toEqual(["mon"]);
-    expect(formDays.map((day) => day.weekday)).toEqual(["mon"]);
+    expect(week.days.filter((day) => "checkIn" in day)).toEqual([]);
   });
 
   it("reads the block's week, its start and whether it is written", () => {

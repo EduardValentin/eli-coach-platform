@@ -14,8 +14,6 @@ const WEEK_NAMES: WeekNames = {
   many: (weeks) => `Weeks ${weeks}`,
 };
 
-const CHECK_IN_KEY = "Check-in form day, every two weeks";
-
 export const ENGLISH_DOCUMENT_WORDING: DocumentWording = {
   language: "en",
   title: {
@@ -37,10 +35,6 @@ export const ENGLISH_DOCUMENT_WORDING: DocumentWording = {
     blocksLabel: "Plan blocks",
     blockWeeksLabel: (blockName) => `${blockName} weeks`,
     weekOfPlan: (week, totalWeeks) => `Week ${week} of ${totalWeeks}`,
-    checkInFormOn: (date) => `check-in form ${date}`,
-    checkInKey: CHECK_IN_KEY,
-    checkInKeyOn: (weekday) =>
-      `${CHECK_IN_KEY}, on ${WEEKDAY_LABELS[weekday]}s`,
   },
   readingGuide: {
     heading: "How to read your sessions",
@@ -123,15 +117,6 @@ export const ENGLISH_DOCUMENT_WORDING: DocumentWording = {
     daysOfTheWeek: "Days of the week",
     restDay: "Rest",
     aboutMinutes: (minutes) => `about ${minutes} min`,
-  },
-  checkIn: {
-    dayLabel: "Check-in form day",
-    spokenDayLabel: "check-in form day",
-    sendForm: "Send your form.",
-    sendFormWithLog: (weeks) =>
-      weeks.length === 1
-        ? `Send your form with photos of your log pages from week ${weeks[0]}.`
-        : `Send your form with photos of your log pages from weeks ${weeks.join(" and ")}.`,
   },
   counted: {
     reps: (count) => countedInEnglish(count, "rep"),

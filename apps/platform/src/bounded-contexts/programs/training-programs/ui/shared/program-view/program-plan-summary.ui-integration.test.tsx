@@ -48,7 +48,7 @@ afterEach(() => {
 });
 
 describe("the plan summary", () => {
-  it("reads the week she is in, when the plan ends and her next form day on the day she is published", () => {
+  it("reads the week she is in and when the plan ends on the day she is published", () => {
     // arrange
     viewerIsIn("Europe/Bucharest");
 
@@ -56,57 +56,26 @@ describe("the plan summary", () => {
     renderSummary(PLAN);
 
     // assert
-    expect(readings()).toEqual([
-      ["Plan", "Week 1 of 11", "ends 18 February"],
-      ["Next check-in form", "Mon 21 Dec", "in 17 days"],
-    ]);
+    expect(readings()).toEqual([["Plan", "Week 1 of 11", "ends 18 February"]]);
   });
 
-  it.each([
-    ["2026-12-20T12:00:00.000Z", "in 1 day"],
-    ["2026-12-21T12:00:00.000Z", "today"],
-  ])("counts the days to her next form day on %s as %s", (now, inDays) => {
+  it("names no next check-in form day in the program's summary", () => {
     // arrange
     viewerIsIn("Europe/Bucharest");
 
     // act
-    renderSummary({ ...PLAN, now });
+    renderSummary({
+      ...PLAN,
+      checkInWeekday: "mon",
+      now: "2026-12-21T12:00:00.000Z",
+    });
 
     // assert
-    expect(readings()[1]).toEqual(["Next check-in form", "Mon 21 Dec", inDays]);
+    expect(readings()).toEqual([["Plan", "Week 3 of 11", "ends 18 February"]]);
+    expect(screen.queryByText("Next check-in form")).not.toBeInTheDocument();
   });
 
-  it("names her form day by the weekday she prefers", () => {
-    // arrange
-    viewerIsIn("Europe/Bucharest");
-
-    // act
-    renderSummary({ ...PLAN, checkInWeekday: "thu" });
-
-    // assert
-    expect(readings()[1]).toEqual([
-      "Next check-in form",
-      "Thu 24 Dec",
-      "in 20 days",
-    ]);
-  });
-
-  it("names her form day on a Monday when she has no preferred weekday", () => {
-    // arrange
-    viewerIsIn("Europe/Bucharest");
-
-    // act
-    renderSummary({ ...PLAN, checkInWeekday: null });
-
-    // assert
-    expect(readings()[1]).toEqual([
-      "Next check-in form",
-      "Mon 21 Dec",
-      "in 17 days",
-    ]);
-  });
-
-  it("says when the plan ended, with no next form day and no week marked, once it has", () => {
+  it("says when the plan ended, with no week marked, once it has", () => {
     // arrange
     viewerIsIn("Europe/Bucharest");
 
@@ -181,7 +150,7 @@ describe("the plan summary", () => {
     });
 
     // assert
-    expect(readings()[2]).toEqual([
+    expect(readings()[1]).toEqual([
       "Version",
       "Version 1",
       "published 4 December",

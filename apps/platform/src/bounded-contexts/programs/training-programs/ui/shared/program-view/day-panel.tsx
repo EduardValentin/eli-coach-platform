@@ -10,7 +10,6 @@ import {
   type Weekday,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
-import { CheckInDayNote } from "./check-in-day-note";
 import { DAY_GUTTER_CLASS } from "./day-layout";
 import { EffortKey } from "./effort-key";
 import type { PlacedTexts } from "./program-text-placement";
@@ -146,11 +145,10 @@ function DayAidTriggers({ aids }: { aids: readonly DayAid[] }) {
 
 type DayHeaderProps = {
   day: WeekDay;
-  weekOfPlan: number;
   aids: readonly DayAid[];
 };
 
-function DayHeader({ day, weekOfPlan, aids }: DayHeaderProps) {
+function DayHeader({ day, aids }: DayHeaderProps) {
   const length = dayLengthOf(day.plan)?.shown;
 
   return (
@@ -180,11 +178,6 @@ function DayHeader({ day, weekOfPlan, aids }: DayHeaderProps) {
           <p className="text-sm text-text-secondary tabular-nums">{length}</p>
         )}
       </div>
-      {day.checkIn && (
-        <div className="pb-1">
-          <CheckInDayNote weekOfPlan={weekOfPlan} />
-        </div>
-      )}
       <DayAidTriggers aids={aids} />
     </div>
   );
@@ -206,7 +199,7 @@ export function DayPanel({ day, context }: DayPanelProps) {
         aria-labelledby={dayHeadingId(day.weekday)}
         className={cn(cardVariants({ variant: "panel" }), "overflow-hidden")}
       >
-        <DayHeader aids={aids} day={day} weekOfPlan={context.week.weekOfPlan} />
+        <DayHeader aids={aids} day={day} />
         <DayAidPanels aids={aids} sources={sources} />
         {content && (
           <div className="border-t border-border-subtle">{content}</div>

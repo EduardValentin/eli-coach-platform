@@ -89,7 +89,7 @@ describe("the document's wording", () => {
     expect(screen.getByText("Moderate")).toBeInTheDocument();
   });
 
-  it("keys the glance's check-in weekday and names its blocks in English inside an English document", () => {
+  it("names the glance's blocks in English inside an English document", () => {
     // arrange
     const reading = englishReading();
 
@@ -106,9 +106,6 @@ describe("the document's wording", () => {
     ).toBeInTheDocument();
     expect(
       screen.getByRole("list", { name: "Foundation weeks" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(/^Check-in form day, every two weeks, on /),
     ).toBeInTheDocument();
   });
 });

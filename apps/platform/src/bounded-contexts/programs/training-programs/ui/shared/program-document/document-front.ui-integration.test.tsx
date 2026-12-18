@@ -273,7 +273,7 @@ describe("the document's texts are text", () => {
 });
 
 describe("the document's plan at a glance", () => {
-  it("draws the whole plan with every week dated by its start and the key Check-in form day, every two weeks, on Mondays", () => {
+  it("draws the whole plan with every week dated by its start and no form-day marker or key", () => {
     // arrange
     viewerIsIn(TIME_ZONE);
 
@@ -291,11 +291,8 @@ describe("the document's plan at a glance", () => {
     expect(foundation).toHaveLength(4);
     expect(foundation[0]).toHaveTextContent(/1\s*4 Dec/);
     expect(foundation[1]).toHaveTextContent(/2\s*11 Dec/);
-    expect(
-      within(glance).getByText(
-        "Check-in form day, every two weeks, on Mondays",
-      ),
-    ).toBeInTheDocument();
+    expect(glance).not.toHaveTextContent(/check-in form/i);
+    expect(glance).not.toHaveTextContent(/every two weeks/i);
     expect(within(glance).queryByText("Now")).toBeNull();
     expect(within(glance).queryByRole("toolbar")).toBeNull();
   });

@@ -32,6 +32,14 @@ function readingWith(example?: ExampleChanges): DocumentReading {
   });
 }
 
+function readingWithRestMonday(): DocumentReading {
+  const { calendar } = readingWith().content.plan.blocks[0];
+
+  return readingWith({
+    foundation: { calendar: { ...calendar, mon: { kind: "rest" } } },
+  });
+}
+
 function renderWeek(reading: DocumentReading, weekOfPlan: number) {
   return render(
     <WeekOverviewPage
@@ -52,19 +60,6 @@ function definitionOf(term: string): HTMLElement {
   if (!(definition instanceof HTMLElement)) throw new Error(`${term} missing`);
 
   return definition;
-}
-
-function weekWithCheckIn(reading: DocumentReading): number {
-  const weeks = Array.from(
-    { length: reading.calendar.totalWeeks() },
-    (_, index) => index + 1,
-  );
-  const found = weeks.find((week) =>
-    planWeekAt(reading, week).days.some((day) => day.checkIn),
-  );
-  if (!found) throw new Error("no check-in week");
-
-  return found;
 }
 
 afterEach(cleanup);
@@ -249,48 +244,25 @@ describe("a week's overview", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("asks for the check-in form on the day's own page, not on the overview, when the check-in day has a page", () => {
-    // arrange
-    const reading = readingWith();
+  it.each([
+    ["a written week whose Monday has a page", () => readingWith(), 3],
+    ["a written week whose Monday is a rest day", readingWithRestMonday, 3],
+    ["an unwritten block's week", () => readingWith(), 11],
+  ])(
+    "prints no form-day marker, note or key on the overview of %s",
+    (_, readingOf, weekOfPlan) => {
+      // arrange
+      const reading = readingOf();
 
-    // act
-    renderWeek(reading, weekWithCheckIn(reading));
+      // act
+      const { container } = renderWeek(reading, weekOfPlan);
 
-    // assert
-    expect(screen.queryByText("Check-in form day.")).not.toBeInTheDocument();
-  });
-
-  it("asks for the check-in form on the overview when the check-in day has no page of its own", () => {
-    // arrange
-    const { calendar } = readingWith().content.plan.blocks[0];
-    const reading = readingWith({
-      foundation: { calendar: { ...calendar, mon: { kind: "rest" } } },
-    });
-
-    // act
-    renderWeek(reading, weekWithCheckIn(reading));
-
-    // assert
-    expect(
-      screen.getByText("Check-in form day.").parentElement,
-    ).toHaveTextContent(/^Check-in form day\. Send your form/);
-  });
-
-  it("asks for the check-in form once on the overview of an unwritten block's week", () => {
-    // arrange
-    const reading = readingWith();
-
-    // act
-    renderWeek(reading, 11);
-
-    // assert
-    expect(screen.getAllByText("Check-in form day.")).toHaveLength(1);
-    expect(
-      screen.getByText("Check-in form day.").parentElement,
-    ).toHaveTextContent(
-      "Check-in form day. Send your form with photos of your log pages from weeks 9 and 10.",
-    );
-  });
+      // assert
+      expect(container).not.toHaveTextContent(/check-in form day/i);
+      expect(container).not.toHaveTextContent(/send your form/i);
+      expect(container.querySelector(".bg-check-in-marker")).toBeNull();
+    },
+  );
 
   it("prints the calibration text on the overview of a calibration week only", () => {
     // arrange

@@ -811,6 +811,23 @@ describe("what the Texts tab shows", () => {
     ).toBeInTheDocument();
   });
 
+  it.each([
+    ["Overview", "plan", /Your program at a glance/],
+    ["a block", `block-${FOUNDATION_ID}`, /Building your base/],
+  ])(
+    "%s of a draft's document prints no form-day marker, note or key",
+    async (_, place, shown) => {
+      // arrange, act
+      await renderBuilder(textsAt(place));
+
+      // assert
+      await waitFor(() => expect(sheet()).toHaveTextContent(shown));
+      expect(sheet()).not.toHaveTextContent(/check-in form day/i);
+      expect(sheet()).not.toHaveTextContent(/every two weeks/i);
+      expect(sheet().querySelector(".bg-check-in-marker")).toBeNull();
+    },
+  );
+
   it("a block holds its opener, its first week and the line naming the later weeks", async () => {
     // arrange, act
     await renderBuilder(textsAt(`block-${FOUNDATION_ID}`));

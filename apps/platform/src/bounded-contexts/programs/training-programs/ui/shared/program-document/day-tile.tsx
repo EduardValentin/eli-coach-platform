@@ -6,7 +6,6 @@ import {
 
 import { shortMonthText } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/calendar-days";
 import { useDocumentWording } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/document-wording";
-import { CheckInDot } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/check-in-dot";
 import {
   dayCellVariants,
   KIND_GLYPH_CLASS,
@@ -83,12 +82,6 @@ export function DayTile({
         )}
         strokeWidth={KIND_GLYPH_STROKE[kind]}
       />
-      {day.checkIn && (
-        <CheckInDot
-          className="absolute top-(--tile-inset) right-(--tile-inset) phone:hidden"
-          size="md"
-        />
-      )}
     </span>
   );
 }

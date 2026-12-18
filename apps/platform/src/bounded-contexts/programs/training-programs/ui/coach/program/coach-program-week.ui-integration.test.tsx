@@ -377,7 +377,7 @@ describe("the days of the week", () => {
     expect(within(day).getByText(/^~\d+ min$/)).toBeInTheDocument();
   });
 
-  it("marks her check-in form day in the list and tells her what to send on it", async () => {
+  it("marks no day and shows no check-in form note in the week of 21 December", async () => {
     // arrange
     const user = userEvent.setup();
     await renderPage(
@@ -391,12 +391,9 @@ describe("the days of the week", () => {
     // assert
     expect(
       screen.getByRole("tab", { name: /^Monday 21 December/ }),
-    ).toHaveAccessibleName(
-      "Monday 21 December, Full Body A, check-in form day",
-    );
-    expect(openedDay()).toHaveTextContent(
-      "Check-in form day. Send your form with photos of your log pages from weeks 1 and 2.",
-    );
+    ).toHaveAccessibleName("Monday 21 December, Full Body A");
+    expect(openedDay()).not.toHaveTextContent(/check-in form day/i);
+    expect(openedDay()).not.toHaveTextContent(/send your form/i);
   });
 
   it("keeps a rest day in the list as unavailable, which a click does not open", async () => {
@@ -662,20 +659,20 @@ describe("the plan's timeline", () => {
     expect(weekHeading()).toHaveTextContent("Week 2 of 11");
   });
 
-  it("peeks the week it would show, its block and its form day, and the week already shown", async () => {
+  it("peeks the week it would show and its block, and the week already shown", async () => {
     // arrange
     const user = userEvent.setup();
     await renderPage(examplePublishedPage({ now: WEDNESDAY_16_DECEMBER }));
 
     // act
     await user.hover(timelineWeek(3));
-    const peeked = await screen.findByText("Check-in form Mon 21 Dec");
+    const peeked = await screen.findByText("Foundation, week 3 of 4");
     await user.unhover(timelineWeek(3));
     await user.hover(timelineWeek(2));
 
     // assert
     expect(peeked.closest("[aria-hidden='true']")).toHaveTextContent(
-      "Week 3 of 1118–24 Dec1Foundation, week 3 of 4Check-in form Mon 21 Dec",
+      "Week 3 of 1118–24 Dec1Foundation, week 3 of 4",
     );
     expect(
       await screen.findByText("Shown in the week card"),

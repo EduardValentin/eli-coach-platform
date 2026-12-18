@@ -337,7 +337,7 @@ describe("the Program card once version 1 is published", () => {
     coachingEnded: false,
   };
 
-  it("reads her plan, her next form day and the published version over the dated timeline", async () => {
+  it("reads her plan and the published version over the dated timeline, and names no next check-in form day", async () => {
     // arrange
     viewerIsIn("Europe/Bucharest");
 
@@ -352,7 +352,6 @@ describe("the Program card once version 1 is published", () => {
         .map((term) => term.parentElement?.textContent),
     ).toEqual([
       "PlanWeek 1 of 11ends 18 February",
-      "Next check-in formMon 21 Decin 17 days",
       "VersionVersion 1published 4 December",
     ]);
     expect(
@@ -360,7 +359,7 @@ describe("the Program card once version 1 is published", () => {
     ).toBeInTheDocument();
   });
 
-  it("drops the next form day once her plan has ended", async () => {
+  it("reads her plan as ended once it has", async () => {
     // arrange
     viewerIsIn("Europe/Bucharest");
 
@@ -409,7 +408,7 @@ describe("the Program card once version 1 is published", () => {
       name: /^Open in the program: Week 3 of 11,/,
     });
     expect(week3).toHaveAccessibleName(
-      "Open in the program: Week 3 of 11, 18 Dec to 24 Dec, Foundation block, week 3 of 4, check-in form Mon 21 Dec",
+      "Open in the program: Week 3 of 11, 18 Dec to 24 Dec, Foundation block, week 3 of 4",
     );
     expect(week3).toHaveAttribute(
       "href",
