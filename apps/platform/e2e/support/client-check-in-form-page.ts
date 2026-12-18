@@ -1,0 +1,240 @@
+import { expect, type Locator, type Page } from "@playwright/test";
+
+import { CLIENT_CHECK_INS_PATH } from "~/bounded-contexts/clients/check-ins/public/paths";
+import {
+  CHECK_IN_FORMS_API_PATHS,
+  CLIENT_CHECK_IN_FORM_PATH,
+} from "~/bounded-contexts/programs/check-in-forms/public/paths";
+
+import { tabTo } from "./keyboard";
+
+const SUBMISSIONS_PATH = new RegExp(
+  `^${CHECK_IN_FORMS_API_PATHS.submissions}(?:\\.data)?$`,
+);
+const TITLE = "Check-in form";
+const SEND = "Send to my coach";
+const CONFIRMATION = "Your coach has your check-in form";
+const CHECK_IN_CALLS_LINK = "Go to check-in calls";
+const RATING_STEPS = 5;
+const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000;
+const DAYS_PER_PLAN_WEEK = 7;
+
+type Rating = 2 | 3 | 4 | 5;
+
+export type CheckInFormEntries = {
+  overallFeeling: Rating;
+  energy: Rating;
+  sleep: Rating;
+  sessionsDone: string;
+  wentWell: string;
+  wasHard: string;
+  pain: { where: string; when: string };
+  nutritionEase: Rating;
+  nutritionComment: string;
+  anythingElse: string;
+};
+
+const QUESTIONS = {
+  overallFeeling: "How did you feel overall?",
+  energy: "How was your energy?",
+  sleep: "How did you sleep?",
+  sessionsDone: "Sessions done",
+  wentWell: "What went well?",
+  wasHard: "What was hard or did not work?",
+  pain: "Any pain or discomfort?",
+  painWhere: "Where do you feel it?",
+  painWhen: "When do you feel it?",
+  nutritionEase: "How easy was the nutrition guidance to follow?",
+  nutritionComment: "Comment on nutrition",
+  anythingElse: "Anything else for your coach?",
+} as const;
+
+/** The day her next plan week starts, as the reason names it, when the program was published at `publishedAt` in her zone. */
+export function nextPlanWeekDayOf(publishedAt: number): string {
+  const { year, month, day } = Object.fromEntries(
+    new Intl.DateTimeFormat("en-GB", {
+      day: "numeric",
+      month: "numeric",
+      year: "numeric",
+    })
+      .formatToParts(new Date(publishedAt))
+      .map(({ type, value }) => [type, Number(value)]),
+  ) as Record<"year" | "month" | "day", number>;
+
+  return new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    month: "long",
+    timeZone: "UTC",
+  }).format(
+    new Date(
+      Date.UTC(year, month - 1, day) +
+        DAYS_PER_PLAN_WEEK * MILLISECONDS_PER_DAY,
+    ),
+  );
+}
+
+export function sentReasonUntil(day: string): string {
+  return `You sent your check-in form. You can send the next one from ${day}.`;
+}
+
+export class ClientCheckInFormPage {
+  constructor(private readonly page: Page) {}
+
+  get form(): Locator {
+    return this.page.getByRole("form", { name: TITLE, exact: true });
+  }
+
+  private get heading(): Locator {
+    return this.page.getByRole("heading", { name: TITLE, exact: true });
+  }
+
+  private get sendButton(): Locator {
+    return this.form.getByRole("button", { name: SEND, exact: true });
+  }
+
+  private choiceGroup(question: string): Locator {
+    return this.form.getByRole("radiogroup", { name: question, exact: true });
+  }
+
+  private textAnswer(question: string): Locator {
+    return this.form.getByRole("textbox", { name: question });
+  }
+
+  async expectOpen(): Promise<void> {
+    await expect(this.page).toHaveURL(
+      (url) => url.pathname === CLIENT_CHECK_IN_FORM_PATH,
+    );
+    await expect(this.heading).toBeVisible();
+    await expect(this.form).toBeVisible();
+  }
+
+  private async rateByKeyboard(
+    question: string,
+    rating: Rating,
+  ): Promise<void> {
+    const group = this.choiceGroup(question);
+
+    await tabTo(this.page, group);
+    for (let step = 1; step < rating; step += 1) {
+      await this.page.keyboard.press("ArrowRight");
+    }
+    await expect(
+      group.getByRole("radio", { name: String(rating), exact: true }),
+    ).toBeChecked();
+    await expect(group.getByRole("radio")).toHaveCount(RATING_STEPS);
+  }
+
+  private async typeByKeyboard(target: Locator, text: string): Promise<void> {
+    await tabTo(this.page, target);
+    await this.page.keyboard.type(text);
+    await expect(target).toHaveValue(text);
+  }
+
+  private async answerPainByKeyboard(
+    pain: CheckInFormEntries["pain"],
+  ): Promise<void> {
+    const group = this.choiceGroup(QUESTIONS.pain);
+
+    await tabTo(this.page, group);
+    await this.page.keyboard.press("ArrowRight");
+    await expect(group.getByRole("radio", { name: "Yes" })).toBeChecked();
+    await this.typeByKeyboard(this.textAnswer(QUESTIONS.painWhere), pain.where);
+    await this.typeByKeyboard(this.textAnswer(QUESTIONS.painWhen), pain.when);
+  }
+
+  async fillInByKeyboard(entries: CheckInFormEntries): Promise<void> {
+    await this.rateByKeyboard(QUESTIONS.overallFeeling, entries.overallFeeling);
+    await this.rateByKeyboard(QUESTIONS.energy, entries.energy);
+    await this.rateByKeyboard(QUESTIONS.sleep, entries.sleep);
+    await this.typeByKeyboard(
+      this.form.getByRole("spinbutton", { name: QUESTIONS.sessionsDone }),
+      entries.sessionsDone,
+    );
+    await this.typeByKeyboard(
+      this.textAnswer(QUESTIONS.wentWell),
+      entries.wentWell,
+    );
+    await this.typeByKeyboard(
+      this.textAnswer(QUESTIONS.wasHard),
+      entries.wasHard,
+    );
+    await this.answerPainByKeyboard(entries.pain);
+    await this.rateByKeyboard(QUESTIONS.nutritionEase, entries.nutritionEase);
+    await this.typeByKeyboard(
+      this.textAnswer(QUESTIONS.nutritionComment),
+      entries.nutritionComment,
+    );
+    await this.typeByKeyboard(
+      this.textAnswer(QUESTIONS.anythingElse),
+      entries.anythingElse,
+    );
+  }
+
+  async sendByKeyboard(): Promise<void> {
+    const sent = this.page.waitForResponse(
+      (response) =>
+        response.request().method() === "POST" &&
+        SUBMISSIONS_PATH.test(new URL(response.url()).pathname),
+    );
+
+    await tabTo(this.page, this.sendButton);
+    await this.page.keyboard.press("Enter");
+    expect((await sent).ok()).toBe(true);
+  }
+
+  async expectConfirmation(): Promise<void> {
+    const confirmation = this.page
+      .getByRole("status")
+      .filter({ hasText: CONFIRMATION });
+
+    await expect(
+      confirmation.getByRole("heading", { name: CONFIRMATION, exact: true }),
+    ).toBeVisible();
+    await expect(
+      confirmation.getByRole("link", {
+        name: CHECK_IN_CALLS_LINK,
+        exact: true,
+      }),
+    ).toHaveAttribute("href", CLIENT_CHECK_INS_PATH);
+    await expect(this.form).toHaveCount(0);
+    await expect(this.heading).toBeFocused();
+  }
+
+  async goBackToProgram(): Promise<void> {
+    await this.page
+      .getByRole("main")
+      .getByRole("link", { name: "Program", exact: true })
+      .click();
+  }
+
+  /** On a desktop width the whole form sits in one card and the send control keeps its own width. */
+  async expectOneCardWithAutoWidthSend(): Promise<void> {
+    const layout = await this.form.evaluate((form, send) => {
+      const card = form.parentElement;
+      const button = [...form.querySelectorAll("button")].find(
+        (element) => element.textContent?.trim() === send,
+      );
+      if (!card || !button) return null;
+
+      const cardBox = card.getBoundingClientRect();
+      const formBox = form.getBoundingClientRect();
+      const buttonBox = button.getBoundingClientRect();
+
+      return {
+        cardFramed: getComputedStyle(card).boxShadow !== "none",
+        formInsideCard:
+          formBox.top >= cardBox.top &&
+          formBox.bottom <= cardBox.bottom &&
+          formBox.left >= cardBox.left &&
+          formBox.right <= cardBox.right,
+        sendAutoWidth: buttonBox.width < formBox.width / 2,
+      };
+    }, SEND);
+
+    expect(layout).toEqual({
+      cardFramed: true,
+      formInsideCard: true,
+      sendAutoWidth: true,
+    });
+  }
+}

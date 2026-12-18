@@ -7,6 +7,8 @@ import {
 
 import { CLIENT_PROGRAM_PATH } from "~/bounded-contexts/programs/training-programs/public/paths";
 
+import { DisabledAction } from "./disabled-action";
+import { tabTo } from "./keyboard";
 import { clickUntil, escapedPattern } from "./locator-text";
 import { WEEKDAYS, type Weekday } from "./session-library";
 import { expectNoShownSetWeight, expectShownSetWeight } from "./shown-day-sets";
@@ -14,6 +16,7 @@ import { expectNoShownSetWeight, expectShownSetWeight } from "./shown-day-sets";
 const OWN_EXERCISE_VIDEOS = "/api/client/program/exercises/";
 const SERVED = [200, 206];
 const HAVE_CURRENT_DATA = 2;
+const CHECK_IN_FORM = "Check-in form";
 
 export class ClientProgramPage {
   private videoAnswer: Promise<Response> | null = null;
@@ -31,6 +34,51 @@ export class ClientProgramPage {
   async open(): Promise<void> {
     await this.page.goto(CLIENT_PROGRAM_PATH);
     await this.expectOpen();
+  }
+
+  private get programHeading(): Locator {
+    return this.page.getByRole("heading", { name: "Program", exact: true });
+  }
+
+  private get checkInFormLink(): Locator {
+    return this.page
+      .getByRole("main")
+      .getByRole("link", { name: CHECK_IN_FORM, exact: true });
+  }
+
+  async openCheckInFormByKeyboard(): Promise<void> {
+    await tabTo(this.page, this.checkInFormLink);
+    await this.page.keyboard.press("Enter");
+  }
+
+  /** The control that opens the form, switched off while her turn's form is sent. */
+  sentCheckInFormAction(reason: string, opens: Locator): DisabledAction {
+    return new DisabledAction(this.page, {
+      button: this.page
+        .getByRole("main")
+        .getByRole("button", { name: CHECK_IN_FORM, exact: true }),
+      opens,
+      reason,
+    });
+  }
+
+  async expectCheckInFormControlBesideTitle(): Promise<void> {
+    const [title, control] = await Promise.all([
+      this.programHeading.boundingBox(),
+      this.checkInFormLink.boundingBox(),
+    ]);
+    if (!title || !control) {
+      throw new Error(
+        "The Program title or its check-in form control is not laid out.",
+      );
+    }
+    const controlMiddle = control.y + control.height / 2;
+
+    expect({
+      onTitleRow:
+        controlMiddle >= title.y && controlMiddle <= title.y + title.height,
+      afterTitle: control.x >= title.x + title.width,
+    }).toEqual({ onTitleRow: true, afterTitle: true });
   }
 
   async openDocument(): Promise<void> {
@@ -173,9 +221,7 @@ export class ClientProgramPage {
     await expect(this.page).toHaveURL(
       (url) => url.pathname === CLIENT_PROGRAM_PATH,
     );
-    await expect(
-      this.page.getByRole("heading", { name: "Program", exact: true }),
-    ).toBeVisible();
+    await expect(this.programHeading).toBeVisible();
   }
 
   private weekCard(week: number, weeks: number): Locator {
