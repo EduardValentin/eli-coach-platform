@@ -5,6 +5,7 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup, render, within } from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
 
+import { templateText } from "~/bounded-contexts/programs/training-programs/domain/program/program-templates";
 import { documentWordingOf } from "~/bounded-contexts/programs/training-programs/public/document-wording";
 import type { ProgramLanguage } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import {
@@ -13,6 +14,7 @@ import {
 } from "~test-support/reference-program";
 import { stringLeavesOf } from "~test-support/wording-leaves";
 
+import type { DocumentReading } from "./document-reading";
 import { ProgramDocument } from "./program-document";
 
 const KEY_TERMS = [
@@ -30,15 +32,16 @@ afterEach(() => {
   cleanup();
 });
 
-function renderDocument(language: ProgramLanguage): HTMLElement {
+function renderReading(reading: DocumentReading): HTMLElement {
   const { container } = render(
-    <ProgramDocument
-      exerciseHrefOf={() => null}
-      reading={referenceDocumentReading(language)}
-    />,
+    <ProgramDocument exerciseHrefOf={() => null} reading={reading} />,
   );
 
   return container;
+}
+
+function renderDocument(language: ProgramLanguage): HTMLElement {
+  return renderReading(referenceDocumentReading(language));
 }
 
 /** Every text the page shows, in document order. */
@@ -73,9 +76,42 @@ function spelledTheSame(): Set<string> {
   );
 }
 
+function stringsIn(value: unknown): string[] {
+  if (typeof value === "string") return [value];
+  if (value instanceof Map) return [...value.values()].flatMap(stringsIn);
+  if (typeof value !== "object" || value === null) return [];
+
+  return Object.values(value).flatMap(stringsIn);
+}
+
+/** Each run of the coach's words in the reference program, longest first, such as "◆ Full Body A". */
+function coachRuns(): string[] {
+  const runs = stringsIn(referenceDocumentReading("en"))
+    .flatMap((text) => text.split(/\*\*|\n/))
+    .filter((piece) => piece.includes(COACH_MARK))
+    .map((piece) => piece.slice(piece.indexOf(COACH_MARK)).trim());
+
+  return [...new Set(runs)].sort((one, other) => other.length - one.length);
+}
+
+/** What the document itself says around the coach's words, piece by piece. */
+function fixedPiecesOf(words: string[], runs: string[]): string[] {
+  return words.flatMap((text) =>
+    runs
+      .reduce((rest, run) => rest.replaceAll(run, COACH_MARK), text)
+      .split(COACH_MARK)
+      .map((piece) => piece.trim())
+      .filter((piece) => piece !== ""),
+  );
+}
+
+/** The document sets a text's lead-in apart from the rest, so only the spacing between them moves. */
+function withoutSpaces(text: string): string {
+  return text.replace(/\s+/g, "");
+}
+
 function staysTheSame(text: string, alike: Set<string>): boolean {
   return (
-    text.includes(COACH_MARK) ||
     MARKS.test(text) ||
     POSITION.test(text) ||
     KEY_TERMS.includes(text) ||
@@ -85,8 +121,9 @@ function staysTheSame(text: string, alike: Set<string>): boolean {
 
 it("changes every fixed word between the English and the Romanian document", () => {
   // arrange
-  const english = wordsOf(renderDocument("en"));
-  const romanian = wordsOf(renderDocument("ro"));
+  const runs = coachRuns();
+  const english = fixedPiecesOf(wordsOf(renderDocument("en")), runs);
+  const romanian = fixedPiecesOf(wordsOf(renderDocument("ro")), runs);
   const alike = spelledTheSame();
 
   // act
@@ -185,4 +222,41 @@ it("names its tables, lists and marks in Romanian for a screen reader", () => {
   expect(
     page.getAllByText(wording.sets.warmUpSetNumber(1)).length,
   ).toBeGreaterThan(0);
+});
+
+it("names each sets table and each cardio segment in Romanian around the coach's own names", () => {
+  // arrange
+  const wording = documentWordingOf("ro");
+  const container = renderDocument("ro");
+
+  // act
+  const page = within(container);
+
+  // assert
+  expect(
+    page.getAllByRole("table", {
+      name: wording.strengthDay.tableLabel(`${COACH_MARK} Full Body A`),
+    }).length,
+  ).toBeGreaterThan(0);
+  expect(
+    page.getAllByRole("table", {
+      name: wording.cardio.segmentCaption(1, `${COACH_MARK} Treadmill walk`),
+    }).length,
+  ).toBeGreaterThan(0);
+});
+
+it("prints a guide text still on the English standard in English", () => {
+  // arrange
+  const standard = templateText("noWeight", "en");
+  const reference = referenceDocumentReading("ro");
+  const reading = {
+    ...reference,
+    guideTexts: { ...reference.guideTexts, noWeight: standard },
+  };
+
+  // act
+  const printed = renderReading(reading).textContent ?? "";
+
+  // assert
+  expect(withoutSpaces(printed)).toContain(withoutSpaces(standard));
 });
