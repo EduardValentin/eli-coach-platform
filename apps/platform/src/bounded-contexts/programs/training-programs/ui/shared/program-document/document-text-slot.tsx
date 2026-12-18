@@ -1,4 +1,5 @@
 import {
+  isOnEnglishStandard,
   isWritten,
   textOf,
   type ProgramTextTarget,
@@ -36,10 +37,16 @@ export function DocumentTextSlot({
   if (editing) return <editing.Slot {...slot} />;
   const text = textOf(reading, slot.target);
   if (!isWritten(text)) return null;
+  const lang =
+    reading.language !== "en" && isOnEnglishStandard(reading, slot.target)
+      ? "en"
+      : undefined;
 
   return slot.className ? (
-    <div className={slot.className}>{slot.children(text)}</div>
+    <div className={slot.className} lang={lang}>
+      {slot.children(text, lang)}
+    </div>
   ) : (
-    slot.children(text)
+    slot.children(text, lang)
   );
 }

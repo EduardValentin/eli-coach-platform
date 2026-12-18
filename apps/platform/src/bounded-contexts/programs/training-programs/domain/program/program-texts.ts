@@ -261,6 +261,17 @@ export function isChangedFromStandard(
   return standard !== null && textOf(texts, target) !== standard;
 }
 
+/** A text still on its English standard is English, whatever the program's language. */
+export function isOnEnglishStandard(
+  texts: ProgramTexts,
+  target: ProgramTextTarget,
+): boolean {
+  return (
+    textOf(texts, target) ===
+    standardTextOf({ ...texts, language: "en" }, target)
+  );
+}
+
 export function withText<T extends ProgramTexts>(
   texts: T,
   target: ProgramTextTarget,

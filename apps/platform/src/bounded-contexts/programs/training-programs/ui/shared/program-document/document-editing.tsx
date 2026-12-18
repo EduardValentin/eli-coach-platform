@@ -37,7 +37,8 @@ export type TextSlotProps = {
   className?: string;
   typography?: Partial<DocumentTypography>;
   leadSeparator?: string;
-  children: (text: string) => ReactNode;
+  /** `lang` is set while a non-English document prints a text still on its English standard. */
+  children: (text: string, lang?: "en") => ReactNode;
 };
 
 /** What the document asks of an editor: a slot that stands where a text prints. */

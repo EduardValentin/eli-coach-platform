@@ -71,11 +71,12 @@ export function TitledProse({
 }
 
 /** A coach text with no heading of its own still stands as a labelled row, so its title or opening clause becomes the label. */
-export function LedProse({ text }: { text: string }) {
+export function LedProse({ text, lang }: { text: string; lang?: "en" }) {
   const { title, paragraphs } = parseTemplate(text);
 
   return (
     <TermProse
+      lang={lang}
       paragraphs={title ? ledBy(title, paragraphs) : withLeadIn(paragraphs)}
     />
   );

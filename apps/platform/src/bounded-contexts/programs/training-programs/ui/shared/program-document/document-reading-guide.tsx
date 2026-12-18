@@ -88,9 +88,15 @@ function LegendTerm({ term }: { term: string }) {
   );
 }
 
-function LegendTerms({ rows }: { rows: readonly TemplateParagraph[] }) {
+function LegendTerms({
+  rows,
+  lang,
+}: {
+  rows: readonly TemplateParagraph[];
+  lang?: "en";
+}) {
   return (
-    <TermList>
+    <TermList lang={lang}>
       {rows.map((paragraph) => {
         const term = leadTerm(paragraph);
         const description = paragraph.body.replace(LIST_DASH, "");
@@ -123,7 +129,7 @@ function MarkTerms({
       {guide.noWeight.row === "own-row" && (
         <Term term={wording.noWeightTerm}>
           <DocumentTextSlot reading={reading} target={NO_WEIGHT}>
-            {(text) => <p>{text.trim()}</p>}
+            {(text, lang) => <p lang={lang}>{text.trim()}</p>}
           </DocumentTextSlot>
         </Term>
       )}
@@ -162,7 +168,7 @@ function EverySessionRow({
       target={target}
       typography={EDITED_TERM_ROW_TYPOGRAPHY}
     >
-      {(text) => <LedProse text={text} />}
+      {(text, lang) => <LedProse lang={lang} text={text} />}
     </DocumentTextSlot>
   );
 }
@@ -227,7 +233,7 @@ export function DocumentReadingGuide({
           target={LEGEND}
           typography={EDITED_LEGEND_TYPOGRAPHY}
         >
-          {() => <LegendTerms rows={guide.legend} />}
+          {(_, lang) => <LegendTerms lang={lang} rows={guide.legend} />}
         </DocumentTextSlot>
         <MarkTerms guide={guide} reading={reading} />
       </div>

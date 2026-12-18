@@ -110,6 +110,7 @@ function fullBodyA(blockId: string): Session {
         tempo: "3-1-1-0",
         substitutions: ["goblet"],
         cues: `${COACH_MARK} Brace before each rep.`,
+        touched: ["cues"],
       }),
       row(`${blockId}-bench`, "bench", {
         slot: "B",

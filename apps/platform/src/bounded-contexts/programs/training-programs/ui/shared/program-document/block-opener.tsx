@@ -93,7 +93,7 @@ function BlockTexts({
           target={target}
           typography={EDITED_ROW_TYPOGRAPHY}
         >
-          {(text) => <LedProse text={text} />}
+          {(text, lang) => <LedProse lang={lang} text={text} />}
         </DocumentTextSlot>
       ))}
     </div>

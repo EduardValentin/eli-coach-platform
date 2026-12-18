@@ -19,6 +19,7 @@ export {
   hasChangeNote,
   hasCoolDown,
   isChangedFromStandard,
+  isOnEnglishStandard,
   isWritten,
   isCardioTarget,
   isOptionalText,

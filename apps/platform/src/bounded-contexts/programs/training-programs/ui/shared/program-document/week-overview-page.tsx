@@ -120,7 +120,7 @@ export function WeekOverviewPage({
       )}
       {week.calibration && (
         <DocumentTextSlot reading={reading} target={CALIBRATION}>
-          {(text) => <LedProse text={text} />}
+          {(text, lang) => <LedProse lang={lang} text={text} />}
         </DocumentTextSlot>
       )}
     </article>

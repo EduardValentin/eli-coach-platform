@@ -260,3 +260,28 @@ it("prints a guide text still on the English standard in English", () => {
   // assert
   expect(withoutSpaces(printed)).toContain(withoutSpaces(standard));
 });
+
+it("marks a guide text still on the English standard as English, and a rewritten one stays Romanian", () => {
+  // arrange
+  const reference = referenceDocumentReading("ro");
+  const reading = {
+    ...reference,
+    guideTexts: {
+      ...reference.guideTexts,
+      progression: templateText("progression", "en"),
+    },
+  };
+
+  // act
+  const page = within(renderReading(reading));
+
+  // assert
+  expect(
+    page
+      .getByText("Each week has its own targets", { exact: false })
+      .closest("[lang]"),
+  ).toHaveAttribute("lang", "en");
+  expect(
+    page.getByText(`${COACH_MARK} Walk and stretch.`).closest("[lang]"),
+  ).toHaveAttribute("lang", "ro");
+});
