@@ -51,6 +51,9 @@ import { toUnixSeconds } from "~integration-test-config/wire-mock/expectations/s
 import { standardGuideLines } from "~test-support/standard-texts";
 
 const STANDARD_WARM_UP_LINE = standardGuideLines("warmUp", "en").at(-1);
+const ROMANIAN_RIR_TERM = standardGuideLines("legend", "ro")
+  .map((line) => /^RIR \d/.exec(line)?.[0])
+  .find((term) => term !== undefined);
 const suite = new ApiIntegrationTestSuite();
 const rig = new PlatformRig(suite);
 const sales = new SubscriptionsJourney(rig);
@@ -403,6 +406,8 @@ describe("her program document", () => {
     const page = pageText(await visibleDocument(response));
     expect(page).toContain(standardGuideLines("warmUp", "ro").at(-1));
     expect(page).not.toContain(STANDARD_WARM_UP_LINE);
+    expect(ROMANIAN_RIR_TERM).toBeDefined();
+    expect(page).toContain(ROMANIAN_RIR_TERM);
   });
 
   it("sends a signed-out visitor to sign in", async () => {

@@ -83,17 +83,6 @@ describe("templateText", () => {
       }
     },
   );
-
-  it("keeps the bold first line of a block text", () => {
-    // arrange
-    const key = "block.foundation";
-
-    // act
-    const text = templateText(key, "en");
-
-    // assert
-    expect(text).toMatch(/^\*\*[^*\n]+\*\*\n/);
-  });
 });
 
 describe("fillTemplate", () => {

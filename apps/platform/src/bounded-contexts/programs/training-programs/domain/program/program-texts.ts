@@ -124,6 +124,8 @@ const BLOCK_PLACEMENTS: Record<BlockTextKey, BlockPlacement> = {
   },
 };
 
+const BLOCK_TEXT_KEYS = Object.keys(BLOCK_PLACEMENTS) as BlockTextKey[];
+
 const GUIDE_KINDS: Record<GuideTextKey, TextKind> = {
   legend: "titled",
   noWeight: "plain",
@@ -317,7 +319,7 @@ function untouchedTargets(texts: ProgramTexts): ProgramTextTarget[] {
   ).map(guideTarget);
   const inBlocks = texts.content.plan.blocks.flatMap(
     (block): ProgramTextTarget[] =>
-      (["intro", "split", "missedDay"] as const).map((key) => ({
+      BLOCK_TEXT_KEYS.map((key) => ({
         kind: "block",
         blockId: block.id,
         key,

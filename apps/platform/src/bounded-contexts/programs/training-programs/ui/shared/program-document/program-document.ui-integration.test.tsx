@@ -334,20 +334,31 @@ describe("the document's guide texts", () => {
 
   it("leaves a cleared warm-up out of the reading guide and a cleared steps text out of every opener", () => {
     // arrange
-    const reading = readingWith({
+    const written = readingWith({ guideTexts: SAMPLE_GUIDE_TEXTS });
+    const cleared = readingWith({
       guideTexts: { ...SAMPLE_GUIDE_TEXTS, warmUp: "", steps: "" },
     });
+    const warmUpLine = SAMPLE_GUIDE_TEXTS.warmUp.split("\n").at(-1) ?? "";
+    const stepsLine = SAMPLE_GUIDE_TEXTS.steps.split("\n").at(-1) ?? "";
 
     // act
-    renderDocument(reading);
+    const { unmount } = renderDocument(written);
+    const shownGuide = screen.getByRole("region", {
+      name: "How to read your sessions",
+    });
+    const shownText = theDocument().textContent;
+    unmount();
+    renderDocument(cleared);
 
     // assert
     const guide = screen.getByRole("region", {
       name: "How to read your sessions",
     });
-    expect(guide).not.toHaveTextContent(/3–5 min of light cardio/);
+    expect(shownGuide).toHaveTextContent(warmUpLine);
+    expect(shownText).toContain(stepsLine);
+    expect(guide).not.toHaveTextContent(warmUpLine);
     expect(within(guide).queryByText("Warm-up.")).toBeNull();
-    expect(theDocument()).not.toHaveTextContent(/underrated tools/);
+    expect(theDocument()).not.toHaveTextContent(stepsLine);
   });
 
   it("prints the missed-day note in an opener only when the block has one", () => {
