@@ -8,6 +8,7 @@ import {
   it,
 } from "vitest";
 
+import { documentWordingOf } from "~/bounded-contexts/programs/training-programs/public/document-wording";
 import { exerciseEditorPath } from "~/bounded-contexts/programs/exercise-library/public/paths";
 
 import { ApiIntegrationTestSuite } from "~integration-test-config/api-integration-test-suite";
@@ -130,6 +131,42 @@ describe("the coach's program document", () => {
         "Back to Ana&#x27;s program",
       ]),
     );
+  });
+
+  it("serves a Romanian program's document to the coach in Romanian, and keeps version 1 in Romanian once version 2 is published", async () => {
+    // arrange
+    const clientId = await romanianClientWithVersionOne();
+    await rig.holdClock(VERSION_TWO_STARTED_AT);
+    await expectStatus(programs.startVersion(clientId, COACH_SESSION), 200);
+    await expectStatus(programs.publishStoredDraft(clientId, UTC), 200);
+
+    // act
+    const versionOne = await programs.openCoachDocument(
+      COACH_SESSION,
+      clientId,
+      "1",
+    );
+    const versionTwo = await programs.openCoachDocument(
+      COACH_SESSION,
+      clientId,
+      "2",
+    );
+
+    // assert
+    const wording = documentWordingOf("ro");
+    const english = documentWordingOf("en");
+    const first = await visibleDocument(versionOne);
+    const second = await visibleDocument(versionTwo);
+    expect(versionOne.status).toBe(200);
+    expect(first).toMatch(/<article[^>]*lang="ro"/);
+    expect(pageText(first)).toContain(wording.glance.heading);
+    expect(pageText(first)).toContain(wording.readingGuide.heading);
+    expect(pageText(first)).toContain(wording.dates.months[11]);
+    expect(pageText(first)).toContain("RIR");
+    expect(pageText(first)).not.toContain(english.glance.heading);
+    expect(pageText(first)).not.toContain(english.glance.backLink);
+    expect(textNodesOf(first)).toContain("Back to Ana&#x27;s program");
+    expect(pageText(second)).toContain(wording.glance.heading);
   });
 
   it("links the print stylesheet at an address the server serves", async () => {
@@ -489,6 +526,21 @@ async function clientWithThreeVersions(): Promise<VersionedClient> {
   await programs.saveOverStoredDraft(clientId, beginnerPlan(draftOnly.id));
 
   return { clientId, squatId: squat.id };
+}
+
+/** A Romanian program for Ana, published as version 1 at Friday noon with the standard guide texts. */
+async function romanianClientWithVersionOne(): Promise<string> {
+  const squat = await library.createAccepted(COACH_SESSION, BACK_SQUAT);
+  const clientId = await programs.approvedClient(CLIENT_SESSION);
+  await rig.holdClock(FRIDAY_NOON);
+  await programs.start(clientId, {
+    ...PREFILLED_BEGINNER_SETUP,
+    language: "ro",
+  });
+  await programs.saveOverStoredDraft(clientId, beginnerPlan(squat.id));
+  await expectStatus(programs.publishStoredDraft(clientId, UTC), 200);
+
+  return clientId;
 }
 
 /** Version 1 published with her own words and texts. */

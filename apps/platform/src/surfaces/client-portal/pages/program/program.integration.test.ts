@@ -11,6 +11,8 @@ import {
   it,
 } from "vitest";
 
+import { documentWordingOf } from "~/bounded-contexts/programs/training-programs/public/document-wording";
+
 import { ApiIntegrationTestSuite } from "~integration-test-config/api-integration-test-suite";
 import { ClientOnboardingJourney } from "~integration-test-config/client-onboarding-journey";
 import {
@@ -270,6 +272,21 @@ describe("her Program page", () => {
         expect.arrayContaining(["Program", "Week 2 of 11", "Plan"]),
       );
       expect(page).not.toContain(ON_ITS_WAY);
+    });
+
+    it("serves her Program page in English for a Romanian program", async () => {
+      // arrange
+      const squat = await library.createAccepted(COACH_SESSION, BACK_SQUAT);
+      await romanianPublishedClient(ANA_CLIENT, planWith("block", squat.id));
+
+      // act
+      const response = await programs.openOwnProgram(ANA_CLIENT);
+
+      // assert
+      const page = await shown(response);
+      expect(response.status).toBe(200);
+      expect(page).not.toContain(documentWordingOf("ro").glance.heading);
+      expect(page).toContain("Week 2 of 11");
     });
 
     it("serves only the exercises her version uses", async () => {
@@ -839,6 +856,25 @@ async function publishedClient(
     content,
     admission,
   );
+  const [version] = await programs.publicationRowsOf(clientId);
+
+  if (!version?.dayOne) {
+    throw new Error("Her published program has no first day.");
+  }
+
+  await rig.holdClock(new Date(version.dayOne.getTime() + ONE_WEEK));
+
+  return clientId;
+}
+
+async function romanianPublishedClient(
+  session: AccountSession,
+  content: unknown,
+): Promise<string> {
+  const clientId = await programs.approvedClient(session);
+  await programs.start(clientId, { ...SETUP, language: "ro" });
+  await programs.saveOverStoredDraft(clientId, content);
+  await expectStatus(programs.publishStoredDraft(clientId, UTC), 200);
   const [version] = await programs.publicationRowsOf(clientId);
 
   if (!version?.dayOne) {
