@@ -93,7 +93,10 @@ export class ClientCheckInFormPage {
   }
 
   private choiceGroup(question: string): Locator {
-    return this.form.getByRole("radiogroup", { name: question, exact: true });
+    return this.form.getByRole("radiogroup", {
+      name: `${question} (required)`,
+      exact: true,
+    });
   }
 
   private textAnswer(question: string): Locator {
@@ -188,7 +191,7 @@ export class ClientCheckInFormPage {
       .filter({ hasText: CONFIRMATION });
 
     await expect(
-      confirmation.getByRole("heading", { name: CONFIRMATION, exact: true }),
+      confirmation.getByText(CONFIRMATION, { exact: true }),
     ).toBeVisible();
     await expect(
       confirmation.getByRole("link", {
