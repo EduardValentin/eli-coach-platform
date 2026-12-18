@@ -1,10 +1,10 @@
 # Agent Instructions
 
-Repository operating rules. `docs/architecture/`, `DESIGN.md`, and `PRD.md` are binding companions. `README.md` owns setup and commands.
+Repository operating rules. `docs/architecture/` and `PRD.md` are binding companions; `DESIGN.md` states the brand's identity and audience. `README.md` owns setup and commands.
 
 ## Design Source of Truth
 
-`DESIGN.md` and the production design system are the source of truth for how the app looks. `DESIGN.md` records current state, never history.
+The production design system in `apps/platform/src/shared/design-system/` is the source of truth for how the app looks.
 
 ## Sources of Truth
 

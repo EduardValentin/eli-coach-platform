@@ -1,6 +1,7 @@
 export const PORTAL_PAGE_TITLE_CLASS =
   "font-heading text-3xl tracking-tight text-text-primary lg:text-4xl";
 export const WIDGET_TITLE_CLASS = "text-base font-semibold text-text-primary";
+// LABEL names a value or field; EYEBROW heads a section; CAPTION supports a value without naming it.
 export const LABEL_CLASS = "text-xs font-medium text-text-secondary";
 export const CAPTION_CLASS = "text-xs text-text-secondary";
 export const EYEBROW_CLASS = "text-label uppercase text-text-secondary";

@@ -41,7 +41,7 @@ One full-stack React Router v7 app serving three surfaces — the public site, t
 | --- | --- |
 | [docs/architecture/](docs/architecture/conventions.md) | The architecture record; [conventions.md](docs/architecture/conventions.md) says where a file goes and what it may import |
 | [AGENTS.md](AGENTS.md) | Repository operating rules for contributors and agents |
-| [DESIGN.md](DESIGN.md) | Visual identity and where the design system lives |
+| [DESIGN.md](DESIGN.md) | Visual identity and audience |
 | [PRD.md](PRD.md) | Product requirements and canonical domain vocabulary |
 | [docs/](docs/) | [DATABASE.md](docs/DATABASE.md), [SECRET_MANAGEMENT.md](docs/SECRET_MANAGEMENT.md), [STORE_PUBLISHING.md](docs/STORE_PUBLISHING.md), [CLERK.md](docs/CLERK.md), [TERMS.md](docs/TERMS.md), [CLAUDE_WEB_SESSIONS.md](docs/CLAUDE_WEB_SESSIONS.md) |
 
