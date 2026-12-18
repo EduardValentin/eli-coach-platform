@@ -30,34 +30,23 @@ export function PublicAbout(props: PublicAboutProps) {
       id="about"
     >
       <div className="flex max-w-full flex-1 flex-col items-center text-center lg:items-start lg:text-left">
-        {/* --d is the disc's diameter. The figure is 1.2 of it tall so the head stands free above the disc; the cutout is drawn at 1.72 of it and nudged left so its shoulders fill the disc. */}
         <motion.figure
-          className="group relative mb-8 h-[calc(var(--d)*1.2)] w-(--d) max-w-full [--d:13rem] md:[--d:16rem]"
+          className="relative mb-8 aspect-square w-(--d) max-w-full overflow-hidden rounded-full bg-brand-secondary-surface shadow-soft [--d:13rem] md:[--d:16rem]"
           initial={{ opacity: 0, scale: 0.9 }}
           transition={{ duration: 0.6 }}
           viewport={ABOUT_VIEWPORT}
           whileInView={{ opacity: 1, scale: 1 }}
         >
-          <div
-            aria-hidden="true"
-            className="absolute inset-x-0 bottom-0 h-(--d) rounded-full bg-gradient-to-tr from-brand-primary to-brand-secondary opacity-70 blur-md transition-opacity group-hover:opacity-100"
-          />
-          <div
-            aria-hidden="true"
-            className="absolute inset-x-[3px] bottom-[3px] h-[calc(var(--d)-6px)] rounded-full bg-brand-secondary-surface"
-          />
-          <div className="absolute inset-x-[3px] top-0 bottom-[3px] overflow-hidden rounded-b-[calc(var(--d)/2)]">
-            {isCutoutMissing ? null : (
-              <img
-                alt="Eli, personal trainer and nutritionist for women"
-                className="absolute top-0 left-1/2 h-[calc(var(--d)*1.72)] w-auto max-w-none -translate-x-[51%]"
-                height={880}
-                onError={() => setIsCutoutMissing(true)}
-                src={appUrl(ABOUT_MEDIA.eliCoachCutout)}
-                width={467}
-              />
-            )}
-          </div>
+          {isCutoutMissing ? null : (
+            <img
+              alt="Eli, personal trainer and nutritionist for women"
+              className="absolute top-[6%] left-1/2 h-[calc(var(--d)*1.6)] w-auto max-w-none -translate-x-[51%]"
+              height={880}
+              onError={() => setIsCutoutMissing(true)}
+              src={appUrl(ABOUT_MEDIA.eliCoachCutout)}
+              width={467}
+            />
+          )}
         </motion.figure>
 
         <motion.div
