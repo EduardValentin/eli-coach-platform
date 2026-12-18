@@ -1,7 +1,6 @@
 import { Link } from "react-router";
 
-import { cn } from "~/shared/design-system/lib";
-import { BrandMark } from "~/shared/design-system/primitives";
+import { BrandWordmark } from "~/shared/design-system/primitives";
 
 import type { PublicHeaderAppearance } from "./header-appearance";
 
@@ -15,22 +14,14 @@ export function Logo(props: LogoProps) {
 
   return (
     <Link
-      className="relative z-[60] inline-flex min-w-0 items-center gap-2 rounded-tile outline-none"
+      className="relative z-[60] inline-flex min-w-0 items-center rounded-tile outline-none"
       onClick={onNavigate}
       to="/"
     >
-      <BrandMark appearance={appearance} />
-      <span
-        className={cn(
-          "ml-2 font-heading text-xl font-semibold tracking-wide transition-colors",
-          {
-            "text-text-primary": appearance === "solid",
-            "text-text-inverted": appearance === "transparent",
-          },
-        )}
-      >
-        Evoa
-      </span>
+      <BrandWordmark
+        className="text-2xl"
+        tone={appearance === "solid" ? "primary" : "inverted"}
+      />
     </Link>
   );
 }
