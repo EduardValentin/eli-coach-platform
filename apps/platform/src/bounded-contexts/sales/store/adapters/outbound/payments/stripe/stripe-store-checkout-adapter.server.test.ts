@@ -60,6 +60,7 @@ describe("StripeStoreCheckoutAdapter", () => {
     expect(client.checkout.sessions.create).toHaveBeenCalledWith(
       {
         mode: "payment",
+        adaptive_pricing: { enabled: false },
         customer_email: "woman@example.com",
         payment_method_types: ["card"],
         line_items: [
