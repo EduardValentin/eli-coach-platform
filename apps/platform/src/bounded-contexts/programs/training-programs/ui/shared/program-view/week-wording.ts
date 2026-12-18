@@ -1,5 +1,4 @@
 import {
-  BLOCK_TYPE_LABELS,
   CardioTiming,
   SessionTiming,
   type Block,
@@ -11,10 +10,13 @@ import type { DocumentWording } from "~/bounded-contexts/programs/training-progr
 import { longDayMonthText } from "./calendar-days";
 import type { DayPlan, WeekDay, WeekView } from "./week-view";
 
-export function dayPlanName(plan: DayPlan): string {
+export function dayPlanName(
+  plan: DayPlan,
+  sheet: DocumentWording = ENGLISH_DOCUMENT_WORDING,
+): string {
   if (plan.kind === "session") return plan.session.name;
 
-  return plan.kind === "cardio" ? plan.cardio.name : "Rest";
+  return plan.kind === "cardio" ? plan.cardio.name : sheet.weeks.restDay;
 }
 
 /** "Monday 21 December" on a dated day, the weekday alone on an undated one. */
@@ -27,8 +29,11 @@ export function dayDateText(
   return date ? `${label} ${longDayMonthText(date, dates)}` : label;
 }
 
-export function blockName(block: Pick<Block, "type">): string {
-  return BLOCK_TYPE_LABELS[block.type];
+export function blockName(
+  block: Pick<Block, "type">,
+  sheet: DocumentWording = ENGLISH_DOCUMENT_WORDING,
+): string {
+  return sheet.blocks.names[block.type];
 }
 
 type WeekOfPlan = Pick<WeekView, "weekOfPlan" | "totalWeeks">;
@@ -37,7 +42,7 @@ type WeekOfBlock = {
   weekOfBlock: number;
 };
 
-/** `long` "Foundation block, week 1 of 4"; `short` "Foundation, week 1 of 4"; `heading` "Foundation · week 1 of 4". A one-week block drops the week of block: "Deload block", "Deload", "Deload week". */
+/** `long` "Foundation block, week 1 of 4"; `short` "Foundation, week 1 of 4"; `heading` "Foundation · week 1 of 4". A one-week block drops the week of block: "Deload block", "Deload", "Deload week". Only the viewer shows `short`, so it reads English alone. */
 type WeekOfBlockStyle = "long" | "short" | "heading";
 
 export function weekOfPlanText(week: WeekOfPlan): string {
@@ -47,26 +52,32 @@ export function weekOfPlanText(week: WeekOfPlan): string {
 export function weekOfBlockText(
   week: WeekOfBlock,
   style: WeekOfBlockStyle,
+  sheet: DocumentWording = ENGLISH_DOCUMENT_WORDING,
 ): string {
+  const blockWeek = {
+    blockType: week.block.type,
+    blockWeeks: week.block.weeks,
+    weekOfBlock: week.weekOfBlock,
+  };
+  if (style === "long") return sheet.blocks.weekOfBlockLong(blockWeek);
+  if (style === "heading") return sheet.blocks.weekOfBlockHeading(blockWeek);
   const name = blockName(week.block);
-  if (week.block.weeks === 1) {
-    return { long: `${name} block`, short: name, heading: `${name} week` }[
-      style
-    ];
-  }
-  const part = `week ${week.weekOfBlock} of ${week.block.weeks}`;
-  if (style === "long") return `${name} block, ${part}`;
 
-  return style === "short" ? `${name}, ${part}` : `${name} · ${part}`;
+  return week.block.weeks === 1
+    ? name
+    : `${name}, week ${week.weekOfBlock} of ${week.block.weeks}`;
 }
 
 type DayLength = { shown: string; spoken: string };
 
-export function dayLengthOf(plan: DayPlan): DayLength | null {
+export function dayLengthOf(
+  plan: DayPlan,
+  sheet: DocumentWording = ENGLISH_DOCUMENT_WORDING,
+): DayLength | null {
   if (plan.kind === "session") {
     return {
       shown: SessionTiming.estimatedDuration(plan.minutes),
-      spoken: `about ${plan.minutes} min`,
+      spoken: sheet.weeks.aboutMinutes(plan.minutes),
     };
   }
   if (plan.kind === "rest" || plan.cardio.segments.length === 0) return null;

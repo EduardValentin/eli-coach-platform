@@ -38,7 +38,7 @@ const CALIBRATION: ProgramTextTarget = { kind: "guide", key: "calibration" };
 function WeekHead({ week, headingId }: { week: WeekView; headingId: string }) {
   const first = week.days[0].date;
   const last = week.days[week.days.length - 1].date;
-  const { dates } = useDocumentWording();
+  const wording = useDocumentWording();
 
   return (
     <header
@@ -54,7 +54,7 @@ function WeekHead({ week, headingId }: { week: WeekView; headingId: string }) {
         id={headingId}
         level={3}
       >
-        {longRangeText(first, last, dates)}
+        {longRangeText(first, last, wording.dates)}
       </DocumentHeading>
       <p
         className={cn(
@@ -63,7 +63,7 @@ function WeekHead({ week, headingId }: { week: WeekView; headingId: string }) {
         )}
       >
         <BlockNumber block={week.block} index={week.blockIndex} size="xs" />
-        {weekOfBlockText(week, "heading")}
+        {weekOfBlockText(week, "heading", wording)}
       </p>
     </header>
   );
@@ -82,7 +82,7 @@ export function WeekOverviewPage({
   const checkInWithoutPage = week.days.some(
     (day) => day.checkIn && !withPages.has(day.weekday),
   );
-  const { glance, numbers } = useDocumentWording();
+  const { glance, numbers, weeks } = useDocumentWording();
 
   return (
     <article
@@ -92,9 +92,9 @@ export function WeekOverviewPage({
     >
       <WeekHead headingId={headingId} week={week} />
       <Reading
-        label="Daily steps"
+        label={weeks.dailySteps}
         size="document"
-        unit="every day"
+        unit={weeks.everyDay}
         value={numbers.whole(week.block.dailySteps)}
       />
       <a

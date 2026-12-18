@@ -115,45 +115,6 @@ function WeekPages({
   );
 }
 
-function weekSpanText(startWeek: number, endWeek: number): string {
-  return startWeek === endWeek
-    ? `Week ${startWeek}`
-    : `Weeks ${startWeek}–${endWeek}`;
-}
-
-function weekListText(weeks: readonly number[]): string {
-  const runs: { start: number; end: number }[] = [];
-  for (const week of weeks) {
-    const last = runs.at(-1);
-    if (last && last.end === week - 1) last.end = week;
-    else runs.push({ start: week, end: week });
-  }
-  if (runs.length === 1) return weekSpanText(runs[0].start, runs[0].end);
-
-  return `Weeks ${runs.map(({ start, end }) => (start === end ? String(start) : `${start}–${end}`)).join(", ")}`;
-}
-
-const REPEATED_WEEKS = {
-  pages: {
-    one: "prints the same pages with its own dates.",
-    many: "print the same pages with their own dates.",
-  },
-  sessions: {
-    one: "prints the same sessions with its own dates and targets.",
-    many: "print the same sessions with their own dates and targets.",
-  },
-} as const;
-
-function repeatedWeeksSentence(
-  weeks: readonly number[],
-  repeats: keyof typeof REPEATED_WEEKS,
-): string {
-  if (weeks.length === 0) return "";
-  const verb = REPEATED_WEEKS[repeats][weeks.length === 1 ? "one" : "many"];
-
-  return `${weekListText(weeks)} ${verb}`;
-}
-
 /** A block's part prints its first week only, so a line names the later weeks and what they repeat of it. */
 function RepeatedWeeksNote({
   reading,
@@ -162,6 +123,7 @@ function RepeatedWeeksNote({
   reading: DocumentReading;
   blockIndex: number;
 }) {
+  const { weeks } = useDocumentWording();
   const { startWeek, endWeek } = blockSpan(
     reading.content.plan.blocks,
     blockIndex,
@@ -176,11 +138,9 @@ function RepeatedWeeksNote({
     .map((week) => week.weekOfPlan)
     .filter((week) => !same.includes(week));
   const text = [
-    repeatedWeeksSentence(same, "pages"),
-    repeatedWeeksSentence(own, "sessions"),
-  ]
-    .filter(Boolean)
-    .join(" ");
+    ...(same.length > 0 ? [weeks.repeatPages(same)] : []),
+    ...(own.length > 0 ? [weeks.repeatSessions(own)] : []),
+  ].join(" ");
 
   return (
     <p

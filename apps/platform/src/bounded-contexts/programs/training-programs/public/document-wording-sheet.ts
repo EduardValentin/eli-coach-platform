@@ -1,4 +1,5 @@
 import type {
+  BlockType,
   ProgramLanguage,
   Weekday,
 } from "~/bounded-contexts/programs/training-programs/domain/program";
@@ -45,4 +46,60 @@ export type DocumentWording = {
     whole: (value: number) => string;
     decimal: (value: number) => string;
   };
+  blocks: {
+    names: Record<BlockType, string>;
+    weekOfBlockLong: (week: BlockWeek) => string;
+    weekOfBlockHeading: (week: BlockWeek) => string;
+  };
+  weeks: {
+    span: (startWeek: number, endWeek: number) => string;
+    list: (weeks: readonly number[]) => string;
+    repeatPages: (weeks: readonly number[]) => string;
+    repeatSessions: (weeks: readonly number[]) => string;
+    dailySteps: string;
+    everyDay: string;
+    sessionsToCome: string;
+    daysOfTheWeek: string;
+    restDay: string;
+    aboutMinutes: (minutes: number) => string;
+  };
+  checkIn: {
+    dayLabel: string;
+    sendForm: string;
+    sendFormWithLog: (weeks: readonly number[]) => string;
+  };
+  counted: {
+    reps: (count: number) => string;
+    rounds: (count: number) => string;
+    weeks: (count: number) => string;
+  };
+  strengthDay: {
+    warmUp: string;
+    coolDown: string;
+    swapsLead: string;
+    heads: { set: string; reps: string; weight: string };
+    logFindingWeights: string;
+    logWeightReps: string;
+    tableLabel: (sessionName: string) => string;
+    /** One sentence whose `linked` part, the day, the page shows as a link. */
+    sameSetsAs: (day: string) => {
+      before: string;
+      linked: string;
+      after: string;
+    };
+    progressionLead: string;
+    rest: string;
+    lastSet: string;
+    sets: string;
+    noneYet: string;
+    perSide: string;
+    exerciseRemoved: string;
+  };
+  cardioDay: { done: string; minutesDone: string; howDidItFeel: string };
+};
+
+type BlockWeek = {
+  blockType: BlockType;
+  blockWeeks: number;
+  weekOfBlock: number;
 };

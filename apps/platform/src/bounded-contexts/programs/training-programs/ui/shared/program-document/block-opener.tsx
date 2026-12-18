@@ -106,7 +106,7 @@ export function BlockOpener({
   reading: DocumentReading;
   blockIndex: number;
 }) {
-  const { dates } = useDocumentWording();
+  const wording = useDocumentWording();
   const headingId = useId();
   const block = reading.content.plan.blocks[blockIndex];
   const { firstDay, lastDay } = reading.calendar.blockSpan(blockIndex);
@@ -129,11 +129,11 @@ export function BlockOpener({
             id={headingId}
             level={2}
           >
-            {blockName(block)}
+            {blockName(block, wording)}
           </DocumentHeading>
         </div>
         <p className={cn(DOCUMENT_META_CLASS, "mt-[0.4em]")}>
-          {dayRangeText(firstDay, lastDay, dates)}
+          {dayRangeText(firstDay, lastDay, wording.dates)}
         </p>
       </header>
       <BlockTexts block={block} reading={reading} />

@@ -52,4 +52,134 @@ describe("the English wording sheet", () => {
     expect(numbers.decimal(42.5)).toBe("42.5");
     expect(numbers.decimal(40)).toBe("40");
   });
+
+  it("words a week of its block, and a one-week block without a week number", () => {
+    // arrange
+    const { blocks } = documentWordingOf("en");
+    const foundation = {
+      blockType: "foundation",
+      blockWeeks: 4,
+      weekOfBlock: 1,
+    } as const;
+    const deload = {
+      blockType: "deload",
+      blockWeeks: 1,
+      weekOfBlock: 1,
+    } as const;
+
+    // act
+    const texts = [
+      blocks.weekOfBlockLong(foundation),
+      blocks.weekOfBlockHeading(foundation),
+      blocks.weekOfBlockLong(deload),
+      blocks.weekOfBlockHeading(deload),
+    ];
+
+    // assert
+    expect(texts).toEqual([
+      "Foundation block, week 1 of 4",
+      "Foundation · week 1 of 4",
+      "Deload block",
+      "Deload week",
+    ]);
+  });
+
+  it("names the weeks a block's part does not print", () => {
+    // arrange
+    const { weeks } = documentWordingOf("en");
+
+    // act
+    const texts = [
+      weeks.span(2, 2),
+      weeks.span(2, 4),
+      weeks.list([2, 4, 5, 6]),
+      weeks.list([3, 4]),
+      weeks.repeatPages([2, 3, 4]),
+      weeks.repeatPages([2]),
+      weeks.repeatSessions([3]),
+      weeks.repeatSessions([3, 5]),
+    ];
+
+    // assert
+    expect(texts).toEqual([
+      "Week 2",
+      "Weeks 2–4",
+      "Weeks 2, 4–6",
+      "Weeks 3–4",
+      "Weeks 2–4 print the same pages with their own dates.",
+      "Week 2 prints the same pages with its own dates.",
+      "Week 3 prints the same sessions with its own dates and targets.",
+      "Weeks 3, 5 print the same sessions with their own dates and targets.",
+    ]);
+  });
+
+  it("says about how long a session takes", () => {
+    // arrange
+    const minutes = 45;
+
+    // act
+    const text = documentWordingOf("en").weeks.aboutMinutes(minutes);
+
+    // assert
+    expect(text).toBe("about 45 min");
+  });
+
+  it("tells her which log pages to send with her form", () => {
+    // arrange
+    const { checkIn } = documentWordingOf("en");
+
+    // act
+    const texts = [
+      checkIn.sendFormWithLog([2]),
+      checkIn.sendFormWithLog([1, 2]),
+    ];
+
+    // assert
+    expect(texts).toEqual([
+      "Send your form with photos of your log pages from week 2.",
+      "Send your form with photos of your log pages from weeks 1 and 2.",
+    ]);
+  });
+
+  it("counts reps, rounds and weeks", () => {
+    // arrange
+    const { counted } = documentWordingOf("en");
+
+    // act
+    const texts = [
+      counted.reps(1),
+      counted.reps(8),
+      counted.rounds(1),
+      counted.rounds(4),
+      counted.weeks(1),
+      counted.weeks(6),
+    ];
+
+    // assert
+    expect(texts).toEqual([
+      "1 rep",
+      "8 reps",
+      "1 round",
+      "4 rounds",
+      "1 week",
+      "6 weeks",
+    ]);
+  });
+
+  it("names a session's table and points to the day with the same sets in one sentence", () => {
+    // arrange
+    const { strengthDay } = documentWordingOf("en");
+    const day = "Monday 21 December";
+
+    // act
+    const label = strengthDay.tableLabel("Lower A");
+    const { before, linked, after } = strengthDay.sameSetsAs(day);
+
+    // assert
+    expect(label).toBe("Lower A: sets and your log");
+    expect(linked).toBe(day);
+    expect(`${before}${linked}${after}`).toBe(
+      "Same sets as Monday 21 December.",
+    );
+  });
 });

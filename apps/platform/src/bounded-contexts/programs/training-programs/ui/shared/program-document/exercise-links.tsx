@@ -7,6 +7,7 @@ import {
   type LinkReach,
 } from "~/shared/design-system/primitives";
 
+import { useDocumentWording } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/document-wording";
 import { exerciseNameOf } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/program-view";
 
 /** The address of the page an exercise's name leads to, or null when the viewer has none and the name is plain text. */
@@ -42,10 +43,13 @@ export function ExerciseLink({
   className,
 }: ExerciseLinkProps) {
   const hrefOf = useContext(ExerciseLinksContext);
+  const wording = useDocumentWording();
   const exercise = exercisesById.get(exerciseId);
   const href = exercise ? hrefOf(exercise) : null;
   if (!exercise || href === null) {
-    return <span className={className}>{exerciseNameOf(exercise)}</span>;
+    return (
+      <span className={className}>{exerciseNameOf(exercise, wording)}</span>
+    );
   }
 
   return (
