@@ -314,6 +314,7 @@ export const productPriceRevisionsTable = appSchema.table(
     sequence: integer("sequence").notNull(),
     eurCents: integer("eur_cents"),
     usdCents: integer("usd_cents"),
+    ronCents: integer("ron_cents"),
     publicationId: integer("publication_id")
       .notNull()
       .references(() => productPublicationsTable.id),
@@ -332,7 +333,7 @@ export const productPriceRevisionsTable = appSchema.table(
     check("product_price_revisions_sequence_check", sql`${table.sequence} > 0`),
     check(
       "product_price_revisions_amounts_check",
-      sql`(${table.eurCents} is null and ${table.usdCents} is null) or (${table.eurCents} between 1 and 99999999 and ${table.usdCents} between 1 and 99999999)`,
+      sql`(${table.eurCents} is null and ${table.usdCents} is null and ${table.ronCents} is null) or (${table.eurCents} between 1 and 99999999 and ${table.usdCents} between 1 and 99999999 and (${table.ronCents} is null or ${table.ronCents} between 1 and 99999999))`,
     ),
   ],
 );
@@ -506,7 +507,7 @@ export const storeOrdersTable = appSchema.table(
     ),
     check(
       "store_orders_currency_check",
-      sql`${table.currency} in ('EUR', 'USD')`,
+      sql`${table.currency} in ('EUR', 'USD', 'RON')`,
     ),
     check(
       "store_orders_status_check",
