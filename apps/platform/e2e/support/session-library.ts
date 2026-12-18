@@ -126,6 +126,10 @@ export const FIRST_BLOCK_SESSIONS = [
   { name: "Full Body C", mainLift: "Goblet squat", weekday: "fri" },
 ] as const;
 
+export const [SUPERSET_SESSION] = FIRST_BLOCK_SESSIONS;
+
+export const CARDIO_SESSION = "Intervals";
+
 export const WEEKDAYS = {
   mon: "Monday",
   tue: "Tuesday",

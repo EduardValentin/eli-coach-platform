@@ -4,7 +4,7 @@ import type { ProgramLanguage } from "~/bounded-contexts/programs/training-progr
 import { documentWordingOf } from "~/bounded-contexts/programs/training-programs/public/document-wording";
 
 import { escapedPattern } from "./locator-text";
-import { WEEKDAYS } from "./session-library";
+import { CARDIO_SESSION, SUPERSET_SESSION, WEEKDAYS } from "./session-library";
 
 const PRINT_ACTION = "Print or save as PDF";
 const PHONE_LOG_LINE = /^Your log prints with the PDF/;
@@ -97,7 +97,10 @@ export class ProgramDocumentPage {
           "h1, h2, h3, h4, h5, th, dt, figcaption, p",
         ),
       ]
-        .filter((element) => element.getClientRects().length > 0)
+        .filter(
+          (element) =>
+            element.getClientRects().length > 0 && element.clientWidth > 1,
+        )
         .filter(
           (element) =>
             element.scrollWidth > element.clientWidth + 1 ||
@@ -186,11 +189,9 @@ export class ProgramDocumentPage {
       case "week-page":
         return this.article.locator(WEEK_ONE_PAGE);
       case "strength-day-with-superset":
-        return dayPages.filter({ has: this.page.getByRole("table") }).first();
+        return dayPages.filter({ hasText: SUPERSET_SESSION.name }).first();
       case "cardio-day":
-        return dayPages
-          .filter({ hasNot: this.page.getByRole("table") })
-          .first();
+        return dayPages.filter({ hasText: CARDIO_SESSION }).first();
       case "closing":
         return this.article.locator(":scope > *").last();
     }

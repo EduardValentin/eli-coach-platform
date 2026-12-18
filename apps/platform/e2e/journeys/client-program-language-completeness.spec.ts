@@ -5,8 +5,10 @@ import { test } from "../support/fixtures";
 import { EVIDENCE_PARTS } from "../support/program-document-page";
 import {
   CARDIO_EXERCISE,
+  CARDIO_SESSION,
   FIRST_BLOCK_SESSIONS,
   SESSION_LIBRARY,
+  SUPERSET_SESSION,
   WARM_UP_LIBRARY,
 } from "../support/session-library";
 import {
@@ -22,8 +24,6 @@ const NARROW_PHONE_WIDTH = 360;
 const NARROW_SCREEN_WIDTH = 640;
 const A4_VIEWPORT = { height: 1123, width: 794 };
 
-const CARDIO_SESSION = "Intervals";
-const [SUPERSET_SESSION] = FIRST_BLOCK_SESSIONS;
 const SESSIONS_THAT_FIT_A_PRINTED_PAGE = [
   ...FIRST_BLOCK_SESSIONS.map(({ name }) => name),
   CARDIO_SESSION,
