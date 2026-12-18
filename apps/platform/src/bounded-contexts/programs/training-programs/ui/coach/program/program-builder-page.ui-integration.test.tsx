@@ -132,7 +132,6 @@ function draftView(
     now: OPENED_AT,
     publishOpensAt: null,
     dayOne: null,
-    checkInWeekday: null,
     publishedPlan: null,
     ...overrides,
   };
@@ -164,7 +163,6 @@ function laterDraft(
       versionNumber: 1,
       publishedAt: PUBLISHED_AT,
       dayOne,
-      checkInWeekday: "mon",
       blocks: beginnerPlan().plan.blocks,
     },
     ...overrides,

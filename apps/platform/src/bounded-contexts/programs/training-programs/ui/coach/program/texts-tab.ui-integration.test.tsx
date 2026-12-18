@@ -226,7 +226,6 @@ function draftView(overrides: Partial<DraftView> = {}): DraftView {
     now: OPENED_AT,
     publishOpensAt: null,
     dayOne: null,
-    checkInWeekday: null,
     publishedPlan: null,
     ...overrides,
   };
@@ -238,12 +237,10 @@ function laterDraft(now: string, overrides: Partial<DraftView> = {}) {
     versionNumber: 2,
     now,
     dayOne: PUBLISHED_AT,
-    checkInWeekday: "mon",
     publishedPlan: {
       versionNumber: 1,
       publishedAt: PUBLISHED_AT,
       dayOne: PUBLISHED_AT,
-      checkInWeekday: "mon",
       blocks: beginnerPlan().plan.blocks,
     },
     ...overrides,

@@ -487,7 +487,6 @@ describe("the coach's client page", () => {
               filled: true,
             },
           ],
-          checkInWeekday: "mon",
           now: "2026-12-21T12:00:00.000Z",
         },
         nextVersion: "new-version",

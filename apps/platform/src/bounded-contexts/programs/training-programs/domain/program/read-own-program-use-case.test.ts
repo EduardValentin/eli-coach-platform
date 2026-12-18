@@ -5,7 +5,6 @@ import { Program } from "./program";
 import type { Block, ExerciseRow, ProgramContent } from "./program-content";
 import type { ProgramVersionSnapshot } from "./program-version";
 import { ReadOwnProgramUseCase } from "./read-own-program-use-case";
-import type { Weekday } from "./vocabulary";
 import type { VersionOfProgram } from "./what-changed-dismissals-port";
 
 const CREATED_AT = new Date("2026-11-20T09:00:00.000Z");
@@ -106,7 +105,6 @@ type Arrangement = {
   clientId?: string | null;
   program?: Program | null;
   library?: LibraryExercise[];
-  checkInWeekday?: Weekday | null;
   dismissed?: number[];
 };
 
@@ -114,7 +112,6 @@ function readOwnProgram({
   clientId = CLIENT_ID,
   program = null,
   library = [],
-  checkInWeekday = null,
   dismissed = [],
 }: Arrangement = {}) {
   const libraryAskedFor: (readonly string[])[] = [];
@@ -129,7 +126,6 @@ function readOwnProgram({
         return library;
       },
     },
-    checkInWeekdayPort: { preferredWeekdayOf: async () => checkInWeekday },
     whatChangedDismissalsPort: {
       isDismissed: async (version) => {
         dismissalsAskedFor.push(version);
@@ -210,11 +206,11 @@ describe("ReadOwnProgramUseCase", () => {
     });
   });
 
-  it("carries the published plan, the check-in weekday and the clock's now", async () => {
+  it("carries the published plan and the clock's now, and no check-in weekday", async () => {
     // arrange
     const content = contentUsing("squat");
     const program = programWith([versionOf(1, "published", content)]);
-    const { reading } = readOwnProgram({ program, checkInWeekday: "wed" });
+    const { reading } = readOwnProgram({ program });
 
     // act
     const result = await reading;
@@ -226,9 +222,9 @@ describe("ReadOwnProgramUseCase", () => {
       content,
       level: "beginner",
       language: "ro",
-      checkInWeekday: "wed",
       now: NOW,
     });
+    expect(result).not.toHaveProperty("checkInWeekday");
   });
 
   it("lists the versions she was given in ascending order and never the draft", async () => {

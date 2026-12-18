@@ -253,12 +253,6 @@ function createHandles() {
     exerciseVideosFacade: {
       openVideo: vi.fn().mockResolvedValue({ status: "not-found" }),
     },
-    checkInWeekdayFacade: {
-      checkInWeekdayOf: vi.fn().mockResolvedValue({
-        clientId: CLIENT_ID,
-        preferredCheckInWeekday: null,
-      }),
-    },
     clientCoachingFacade: {
       coachingOf: vi.fn().mockResolvedValue(ANA),
       saveEquipment: vi.fn().mockResolvedValue({ status: "saved" }),

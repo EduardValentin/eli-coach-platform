@@ -37,7 +37,6 @@ const DECEMBER_16 = new Date("2026-12-16T12:00:00.000Z");
 const PUBLISH_DAY = {
   today: CalendarDay.of(2026, 12, 16),
   dayOne: CalendarDay.of(2026, 12, 4),
-  checkInWeekday: "mon",
 } as const;
 
 describe("PostgresProgramStoreRepository", () => {

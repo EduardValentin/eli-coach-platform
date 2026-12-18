@@ -356,21 +356,12 @@ describe("the dated plan timeline that anchors to the weeks that have pages", ()
     expect(weeks[2]).not.toHaveTextContent(/check-in form/);
     expect(document.body).not.toHaveTextContent(/every two weeks/i);
   });
-
-  it("shows no form-day key when the action names her check-in weekday", () => {
-    // arrange, act
-    renderStaticTimeline({ ...anchorWeeks, checkInWeekday: "mon" });
-
-    // assert
-    expect(document.body).not.toHaveTextContent(/check-in form day/i);
-    expect(document.body).not.toHaveTextContent(/every two weeks/i);
-  });
 });
 
 describe("the dated plan timeline whose weeks lead nowhere", () => {
   it("links no week and shows every week as an ordinary week", () => {
     // arrange, act
-    renderStaticTimeline({ kind: "none", checkInWeekday: "mon" });
+    renderStaticTimeline({ kind: "none" });
 
     // assert
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
@@ -393,7 +384,6 @@ function planCalendar(): PlanCalendar {
   return PlanCalendar.of(
     DAY_ONE,
     BLOCKS.map((block) => block.weeks),
-    null,
   );
 }
 

@@ -12,7 +12,6 @@ import {
   type ProgramLanguage,
   type SessionMinutes,
   type TrainingDays,
-  type Weekday,
 } from "~/bounded-contexts/programs/training-programs/domain/program";
 import { z } from "zod";
 
@@ -66,7 +65,6 @@ export type PublishedPlanView = {
   versionNumber: number;
   publishedAt: string;
   dayOne: string;
-  checkInWeekday: Weekday | null;
   blocks: Block[];
 };
 
@@ -90,6 +88,5 @@ export type ProgramDraftView =
       now: string;
       publishOpensAt: string | null;
       dayOne: string | null;
-      checkInWeekday: Weekday | null;
       publishedPlan: PublishedPlanView | null;
     };

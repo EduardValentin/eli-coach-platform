@@ -32,7 +32,6 @@ const DOCUMENT: VersionDocument = {
   level: "beginner",
   language: "ro",
   libraryExercises: [],
-  checkInWeekday: "fri",
 };
 
 describe("programDocumentContentOf", () => {
@@ -44,9 +43,7 @@ describe("programDocumentContentOf", () => {
     const content = programDocumentContentOf(ANA, DOCUMENT, appAddress);
 
     // assert
-    expect(content.plan).toEqual(
-      presentPublishedPlan({ plan: DOCUMENT.plan, checkInWeekday: "fri" }),
-    );
+    expect(content.plan).toEqual(presentPublishedPlan({ plan: DOCUMENT.plan }));
     expect(content.plan).not.toHaveProperty("now");
     expect(content.clientName).toBe("Ana Pop");
   });

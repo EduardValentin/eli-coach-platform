@@ -38,7 +38,6 @@ const PLAN: ProgramPlanView = {
     },
     { id: "block-3", type: "deload", weeks: 1, written: false, filled: false },
   ],
-  checkInWeekday: null,
   now: PUBLISHED_AT,
 };
 
@@ -66,7 +65,6 @@ describe("the plan summary", () => {
     // act
     renderSummary({
       ...PLAN,
-      checkInWeekday: "mon",
       now: "2026-12-21T12:00:00.000Z",
     });
 

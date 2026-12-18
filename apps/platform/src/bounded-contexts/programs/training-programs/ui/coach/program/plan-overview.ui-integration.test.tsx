@@ -803,7 +803,6 @@ describe("the plan overview", () => {
         placeRefusals: [],
         dating: {
           dayOne: DAY_ONE,
-          checkInWeekday: "mon",
           today: CalendarDay.of(2027, 3, 10),
         },
         client: { firstName: "Jane", gender: "female" },
@@ -918,7 +917,6 @@ describe("the plan overview", () => {
             firstFreePlace: 2,
             dating: {
               dayOne: DAY_ONE,
-              checkInWeekday: "mon",
               today: CalendarDay.of(2027, 1, 8),
             },
           }}
@@ -975,7 +973,6 @@ describe("the plan overview", () => {
             firstFreePlace: 1,
             dating: {
               dayOne: DAY_ONE,
-              checkInWeekday: "mon",
               today: CalendarDay.of(2026, 12, 21),
             },
           }}
@@ -1099,7 +1096,6 @@ describe("the plan overview", () => {
         placeRefusals: [MISSING_HYPERTROPHY],
         dating: {
           dayOne: DAY_ONE,
-          checkInWeekday: "mon",
           today: CalendarDay.of(2027, 1, 4),
         },
         client: { firstName: "Jane", gender },

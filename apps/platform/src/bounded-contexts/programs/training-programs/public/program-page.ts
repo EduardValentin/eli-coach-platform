@@ -10,7 +10,6 @@ import type {
   PublishedPlan,
   VersionListing,
   VersionStatus,
-  Weekday,
 } from "~/bounded-contexts/programs/training-programs/domain/program";
 
 export type { NoProgramStanding };
@@ -26,7 +25,6 @@ export type PublishedPlanView = {
     written: boolean;
     filled: boolean;
   }[];
-  checkInWeekday: Weekday | null;
 };
 
 export type ProgramPlanView = PublishedPlanView & { now: string };
@@ -72,12 +70,10 @@ export type ProgramPageView =
 
 type PublishedPlanFacts = {
   plan: PublishedPlan;
-  checkInWeekday: Weekday | null;
 };
 
 export function presentPublishedPlan({
   plan,
-  checkInWeekday,
 }: PublishedPlanFacts): PublishedPlanView {
   return {
     versionNumber: plan.versionNumber,
@@ -90,7 +86,6 @@ export function presentPublishedPlan({
       written,
       filled,
     })),
-    checkInWeekday,
   };
 }
 

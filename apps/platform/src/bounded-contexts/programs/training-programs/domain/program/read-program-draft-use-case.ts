@@ -1,5 +1,4 @@
 import type { ClockPort } from "../clock-port";
-import type { CheckInWeekdayPort } from "./check-in-weekday-port";
 import type {
   ClientCoaching,
   ClientCoachingFacts,
@@ -20,12 +19,11 @@ import type { ProgramStorePort } from "./program-store-port";
 import type { ProgramWorkStartPort } from "./program-work-start-port";
 import type { BlockSetup } from "./program-suggestions";
 import type { DraftReading } from "./program-version";
-import type { ClientLevel, ProgramLanguage, Weekday } from "./vocabulary";
+import type { ClientLevel, ProgramLanguage } from "./vocabulary";
 
 type PublishedPlanReading = {
   plan: PublishedPlan;
   blocks: Block[];
-  checkInWeekday: Weekday | null;
 };
 
 type ReadProgramDraftCommand = { clientId: string; coachAccountId: string };
@@ -47,7 +45,6 @@ export type ProgramDraftReading =
       publishOpensAt: Date | null;
       now: Date;
       dayOne: Date | null;
-      checkInWeekday: Weekday | null;
       publishedPlan: PublishedPlanReading | null;
     };
 
@@ -58,7 +55,6 @@ type ReadProgramDraftUseCaseOptions = {
   libraryExercisesPort: LibraryExercisesPort;
   programStorePort: Pick<ProgramStorePort, "findByClientId">;
   programWorkStartPort: ProgramWorkStartPort;
-  checkInWeekdayPort: CheckInWeekdayPort;
   clockPort: ClockPort;
 };
 
@@ -126,8 +122,6 @@ export class ReadProgramDraftUseCase {
       publishOpensAt: await programWorkStartPort.workStartOf(clientId),
       now: clockPort.now(),
       dayOne: program.dayOne,
-      checkInWeekday:
-        await this.options.checkInWeekdayPort.preferredWeekdayOf(clientId),
       publishedPlan: await this.publishedPlanOf(program),
     };
   }
@@ -144,9 +138,6 @@ export class ReadProgramDraftUseCase {
     return {
       plan: published.plan,
       blocks: published.content.plan.blocks,
-      checkInWeekday: await this.options.checkInWeekdayPort.preferredWeekdayOf(
-        program.clientId,
-      ),
     };
   }
 

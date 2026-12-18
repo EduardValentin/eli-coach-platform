@@ -211,7 +211,6 @@ export function examplePublishedPage(
         written: BlockFilling.isWritten(block),
         filled: BlockFilling.isFilled(block),
       })),
-      checkInWeekday: "mon",
       now: changes.now ?? EXAMPLE_PUBLISHED_AT,
     },
     reading: {

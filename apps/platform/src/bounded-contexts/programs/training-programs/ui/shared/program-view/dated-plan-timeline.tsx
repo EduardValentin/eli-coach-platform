@@ -11,7 +11,6 @@ import type {
   BlockType,
   CalendarDay,
   PlanCalendar,
-  Weekday,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import type { DocumentWording } from "~/bounded-contexts/programs/training-programs/public/document-wording-sheet";
 
@@ -37,9 +36,8 @@ export type TimelineWeekAction =
   | {
       kind: "anchor";
       hrefOf: (weekOfPlan: number) => string | null;
-      checkInWeekday?: Weekday | null;
     }
-  | { kind: "none"; checkInWeekday?: Weekday | null };
+  | { kind: "none" };
 
 export type InteractiveWeekAction = Exclude<
   TimelineWeekAction,

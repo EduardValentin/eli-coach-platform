@@ -1,11 +1,6 @@
 import { CalendarDay } from "./calendar-day";
-import { WEEKDAYS, type Weekday } from "./vocabulary";
 
 const DAYS_PER_WEEK = 7;
-/** A form covers the two weeks before it, as form days fall every 14 days. */
-const FORM_INTERVAL_WEEKS = 2;
-const FORM_INTERVAL_DAYS = FORM_INTERVAL_WEEKS * DAYS_PER_WEEK;
-const DEFAULT_FORM_WEEKDAY: Weekday = "mon";
 
 type PlanPosition =
   | { status: "before" }
@@ -31,33 +26,16 @@ type PlanWeek = {
   lastDay: CalendarDay;
   blockIndex: number;
   weekOfBlock: number;
-  formDay: CalendarDay | null;
 };
 
 export class PlanCalendar {
-  static weeksCoveredByFormIn(weekOfPlan: number): number[] {
-    return Array.from(
-      { length: FORM_INTERVAL_WEEKS },
-      (_, offset) => weekOfPlan - FORM_INTERVAL_WEEKS + offset,
-    ).filter((week) => week >= 1);
-  }
-
   private constructor(
     private readonly dayOne: CalendarDay,
     private readonly blockWeeks: readonly number[],
-    private readonly formWeekday: Weekday,
   ) {}
 
-  static of(
-    dayOne: CalendarDay,
-    blockWeeks: readonly number[],
-    preferredWeekday: Weekday | null,
-  ): PlanCalendar {
-    return new PlanCalendar(
-      dayOne,
-      [...blockWeeks],
-      preferredWeekday ?? DEFAULT_FORM_WEEKDAY,
-    );
+  static of(dayOne: CalendarDay, blockWeeks: readonly number[]): PlanCalendar {
+    return new PlanCalendar(dayOne, [...blockWeeks]);
   }
 
   totalWeeks(): number {
@@ -102,54 +80,16 @@ export class PlanCalendar {
     return this.dayOne.addDays(this.totalWeeks() * DAYS_PER_WEEK - 1);
   }
 
-  formDay(n: number): CalendarDay {
-    const earliest = this.dayOne.addDays(FORM_INTERVAL_DAYS * n);
-    const wait =
-      (WEEKDAYS.indexOf(this.formWeekday) -
-        WEEKDAYS.indexOf(earliest.weekday()) +
-        DAYS_PER_WEEK) %
-      DAYS_PER_WEEK;
-
-    return earliest.addDays(wait);
-  }
-
-  nextFormDayOnOrAfter(day: CalendarDay): CalendarDay {
-    let n = 1;
-    while (this.formDay(n).compareTo(day) < 0) {
-      n += 1;
-    }
-
-    return this.formDay(n);
-  }
-
-  formDaysUpTo(day: CalendarDay): CalendarDay[] {
-    const formDays: CalendarDay[] = [];
-    for (let n = 1; this.formDay(n).compareTo(day) <= 0; n += 1) {
-      formDays.push(this.formDay(n));
-    }
-
-    return formDays;
-  }
-
   weeks(): PlanWeek[] {
-    const formDays = this.formDaysUpTo(this.lastDay());
-
     return Array.from({ length: this.totalWeeks() }, (_, index) => {
       const weekOfPlan = index + 1;
       const firstDay = this.dayOne.addDays(index * DAYS_PER_WEEK);
-      const lastDay = firstDay.addDays(DAYS_PER_WEEK - 1);
-      const formDay = formDays.find(
-        (candidate) =>
-          candidate.compareTo(firstDay) >= 0 &&
-          candidate.compareTo(lastDay) <= 0,
-      );
 
       return {
         weekOfPlan,
         firstDay,
-        lastDay,
+        lastDay: firstDay.addDays(DAYS_PER_WEEK - 1),
         ...this.blockOfWeek(weekOfPlan),
-        formDay: formDay ?? null,
       };
     });
   }

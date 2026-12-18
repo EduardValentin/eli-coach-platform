@@ -216,7 +216,6 @@ function draftView(overrides: Partial<DraftView> = {}): DraftView {
     now: OPENED_AT,
     publishOpensAt: null,
     dayOne: null,
-    checkInWeekday: null,
     publishedPlan: null,
     ...overrides,
   };
@@ -710,7 +709,6 @@ describe("the review of a later draft", () => {
         versionNumber: 1,
         publishedAt: PUBLISHED_AT,
         dayOne: PUBLISHED_AT,
-        checkInWeekday: "mon",
         blocks: quietPlan().plan.blocks,
       },
     });

@@ -7,7 +7,6 @@ import { Program } from "./program";
 import type { Block, ProgramContent } from "./program-content";
 import type { ProgramVersionSnapshot } from "./program-version";
 import { ReadProgramDraftUseCase } from "./read-program-draft-use-case";
-import type { Weekday } from "./vocabulary";
 
 const CREATED = new Date("2026-11-20T09:00:00.000Z");
 const SAVED = new Date("2026-11-21T10:30:00.000Z");
@@ -171,7 +170,6 @@ type Arrangement = {
   clientCoaching?: ClientCoaching;
   programs?: Program[];
   workStart?: Date | null;
-  checkInWeekday?: Weekday | null;
 };
 
 function readDraft({
@@ -180,7 +178,6 @@ function readDraft({
   clientCoaching = APPROVED,
   programs = [],
   workStart = null,
-  checkInWeekday = null,
 }: Arrangement = {}) {
   return new ReadProgramDraftUseCase({
     clientIdentityPort: {
@@ -202,7 +199,6 @@ function readDraft({
       workStartOf: async (clientId) =>
         clientId === CLIENT_ID ? workStart : null,
     },
-    checkInWeekdayPort: { preferredWeekdayOf: async () => checkInWeekday },
     clockPort: { now: () => NOW },
   });
 }
@@ -255,16 +251,14 @@ describe("ReadProgramDraftUseCase", () => {
       publishOpensAt: null,
       now: NOW,
       dayOne: null,
-      checkInWeekday: null,
       publishedPlan: null,
     });
   });
 
-  it("carries the published plan, its blocks and her check-in weekday for a draft of version 2", async () => {
+  it("carries the published plan and its blocks for a draft of version 2, and no check-in weekday", async () => {
     // arrange
     const readProgramDraftUseCase = readDraft({
       programs: [SECOND_DRAFT_PROGRAM],
-      checkInWeekday: "mon",
     });
 
     // act
@@ -280,9 +274,10 @@ describe("ReadProgramDraftUseCase", () => {
       publishedPlan: {
         plan: SECOND_DRAFT_PROGRAM.publishedPlan(),
         blocks: [PUBLISHED_BLOCK],
-        checkInWeekday: "mon",
       },
     });
+    expect(reading).not.toHaveProperty("checkInWeekday");
+    expect(reading).not.toHaveProperty("publishedPlan.checkInWeekday");
   });
 
   it("carries the program's day 1, which a first draft does not have", async () => {
@@ -464,27 +459,4 @@ describe("ReadProgramDraftUseCase", () => {
     // assert
     expect(reading).toEqual({ status: "unknown-client" });
   });
-
-  it.each([
-    ["Monday", "mon"],
-    ["no preference", null],
-  ] as const)(
-    "reads the client's preferred check-in weekday for a version 1 draft: %s",
-    async (_case, checkInWeekday) => {
-      // arrange
-      const readProgramDraftUseCase = readDraft({
-        programs: [anasProgram([DRAFT_VERSION])],
-        checkInWeekday,
-      });
-
-      // act
-      const reading = await readProgramDraftUseCase.execute({
-        clientId: CLIENT_ID,
-        coachAccountId: COACH_ACCOUNT_ID,
-      });
-
-      // assert
-      expect(reading).toMatchObject({ status: "draft", checkInWeekday });
-    },
-  );
 });

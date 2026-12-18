@@ -1,5 +1,4 @@
 import type { ClockPort } from "../clock-port";
-import type { CheckInWeekdayPort } from "./check-in-weekday-port";
 import type { ClientCoachingPort } from "./client-coaching-port";
 import type {
   ClientIdentity,
@@ -17,7 +16,7 @@ import {
 import type { ProgramContent } from "./program-content";
 import type { GuideTexts } from "./program-texts";
 import type { ProgramStorePort } from "./program-store-port";
-import type { ClientLevel, ProgramLanguage, Weekday } from "./vocabulary";
+import type { ClientLevel, ProgramLanguage } from "./vocabulary";
 
 type ReadProgramPageCommand = { clientId: string; coachAccountId: string };
 
@@ -44,7 +43,6 @@ export type ProgramPageReading =
       level: ClientLevel;
       language: ProgramLanguage;
       libraryExercises: LibraryExercise[];
-      checkInWeekday: Weekday | null;
       now: Date;
       versions: VersionListing[];
       draftVersionNumber: number | null;
@@ -55,7 +53,6 @@ type ReadProgramPageUseCaseOptions = {
   coachingEndedPort: CoachingEndedPort;
   clientCoachingPort: Pick<ClientCoachingPort, "find">;
   programStorePort: Pick<ProgramStorePort, "findByClientId">;
-  checkInWeekdayPort: CheckInWeekdayPort;
   libraryExercisesPort: LibraryExercisesPort;
   clockPort: ClockPort;
 };
@@ -109,8 +106,7 @@ export class ReadProgramPageUseCase {
       coachAccountId: string;
     },
   ): Promise<ProgramPageReading> {
-    const { checkInWeekdayPort, libraryExercisesPort, clockPort } =
-      this.options;
+    const { libraryExercisesPort, clockPort } = this.options;
     const { client, coachingEnded, coachAccountId } = her;
     const reading = program.publishedReading();
 
@@ -125,9 +121,6 @@ export class ReadProgramPageUseCase {
         level: program.level,
         language: program.language,
         libraryExercises: await libraryExercisesPort.listFor(coachAccountId),
-        checkInWeekday: await checkInWeekdayPort.preferredWeekdayOf(
-          client.clientId,
-        ),
         now: clockPort.now(),
         versions: program.versionListing(),
         draftVersionNumber: program.draft()?.versionNumber ?? null,

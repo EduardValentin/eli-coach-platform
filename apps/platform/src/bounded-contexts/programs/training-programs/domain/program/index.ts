@@ -9,7 +9,6 @@ export { CardioEffort } from "./cardio-effort";
 export { CardioPresets, type CardioPresetKind } from "./cardio-presets";
 export { CardioTiming } from "./cardio-timing";
 export { AnnounceProgramPublicationUseCase } from "./announce-program-publication-use-case";
-export { type CheckInWeekdayPort } from "./check-in-weekday-port";
 export { CoolDownEditing } from "./cool-down-editing";
 export {
   DismissWhatChangedUseCase,

@@ -83,19 +83,12 @@ describe("the builder's editing rules, as the browser reaches them", () => {
 });
 
 describe("the plan calendar, as the browser reaches it", () => {
-  it("reads the beginner plan from Friday 4 December 2026: the week she is in, the plan's last day and her next form day", () => {
+  it("reads the beginner plan from Friday 4 December 2026: the week she is in and the plan's last day", () => {
     // arrange
-    const calendar = PlanCalendar.of(
-      CalendarDay.of(2026, 12, 4),
-      [4, 6, 1],
-      null,
-    );
+    const calendar = PlanCalendar.of(CalendarDay.of(2026, 12, 4), [4, 6, 1]);
 
     // act
     const position = calendar.positionOn(CalendarDay.of(2026, 12, 11));
-    const nextFormDay = calendar.nextFormDayOnOrAfter(
-      CalendarDay.of(2026, 12, 11),
-    );
 
     // assert
     expect(position).toEqual({
@@ -110,7 +103,6 @@ describe("the plan calendar, as the browser reaches it", () => {
       month: 2,
       day: 18,
     });
-    expect(nextFormDay.parts()).toEqual({ year: 2026, month: 12, day: 21 });
   });
 });
 

@@ -53,7 +53,6 @@ function planDatingOf(
 ): PlanDating {
   return {
     dayOne: calendarDayOf(published.dayOne, timeZone),
-    checkInWeekday: published.checkInWeekday,
     today: calendarDayOf(now, timeZone),
   };
 }
@@ -74,7 +73,6 @@ function useDatedPlan(view: DraftView, now: string): DatedPlan | null {
     const calendar = PlanCalendar.of(
       dating.dayOne,
       publishedPlan.blocks.map((block) => block.weeks),
-      dating.checkInWeekday,
     );
 
     return { plan, dating, calendar };

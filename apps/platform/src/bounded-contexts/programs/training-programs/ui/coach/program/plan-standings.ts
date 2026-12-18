@@ -5,7 +5,6 @@ import type {
   PlaceRefusal,
   PlanCalendar,
   PlanUnderWay,
-  Weekday,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
 /** What the builder shows and allows for one block of a plan under way; `refusals` are the place refusals naming it. */
@@ -18,7 +17,6 @@ export type BlockPlace = {
 
 export type PlanDating = {
   dayOne: CalendarDay;
-  checkInWeekday: Weekday | null;
   today: CalendarDay;
 };
 

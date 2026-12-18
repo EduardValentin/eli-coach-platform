@@ -1,5 +1,4 @@
 import type { ClockPort } from "../clock-port";
-import type { CheckInWeekdayPort } from "./check-in-weekday-port";
 import type { LibraryExercise } from "./library-exercise";
 import type { LibraryExercisesPort } from "./library-exercises-port";
 import type { OwnClientPort } from "./own-client-port";
@@ -8,7 +7,7 @@ import type { ProgramContent } from "./program-content";
 import type { GuideTexts } from "./program-texts";
 import { ProgramExerciseIds } from "./program-exercise-ids";
 import type { ProgramStorePort } from "./program-store-port";
-import type { ClientLevel, ProgramLanguage, Weekday } from "./vocabulary";
+import type { ClientLevel, ProgramLanguage } from "./vocabulary";
 import type { WhatChangedDismissalsPort } from "./what-changed-dismissals-port";
 
 type ReadOwnProgramCommand = { authSubjectId: string };
@@ -23,7 +22,6 @@ export type OwnProgramReading =
       level: ClientLevel;
       language: ProgramLanguage;
       libraryExercises: LibraryExercise[];
-      checkInWeekday: Weekday | null;
       now: Date;
       versions: { number: number; publishedAt: Date; changeNote: string }[];
       whatChanged: WhatChanged | null;
@@ -33,7 +31,6 @@ type ReadOwnProgramUseCaseOptions = {
   ownClientPort: OwnClientPort;
   programStorePort: Pick<ProgramStorePort, "findByClientId">;
   libraryExercisesPort: Pick<LibraryExercisesPort, "listUsedByProgram">;
-  checkInWeekdayPort: CheckInWeekdayPort;
   whatChangedDismissalsPort: Pick<WhatChangedDismissalsPort, "isDismissed">;
   clockPort: ClockPort;
 };
@@ -48,7 +45,6 @@ export class ReadOwnProgramUseCase {
       ownClientPort,
       programStorePort,
       libraryExercisesPort,
-      checkInWeekdayPort,
       whatChangedDismissalsPort,
       clockPort,
     } = this.options;
@@ -80,7 +76,6 @@ export class ReadOwnProgramUseCase {
         ...exercise,
         archived: false,
       })),
-      checkInWeekday: await checkInWeekdayPort.preferredWeekdayOf(clientId),
       now: clockPort.now(),
       versions: program
         .versionListing()

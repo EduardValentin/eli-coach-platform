@@ -239,7 +239,6 @@ export class PlanUnderWay {
     return PlanCalendar.of(
       dayOne,
       blocks.map((block) => block.weeks),
-      null,
     );
   }
 

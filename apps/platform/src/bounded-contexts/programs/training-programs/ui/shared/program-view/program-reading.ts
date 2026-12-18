@@ -39,7 +39,6 @@ function planCalendarOf(
   return PlanCalendar.of(
     calendarDayOf(plan.dayOne, timeZone),
     plan.blocks.map((block) => block.weeks),
-    plan.checkInWeekday,
   );
 }
 

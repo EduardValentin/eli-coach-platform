@@ -2,7 +2,7 @@ import type { LibraryExercise } from "./library-exercise";
 import type { PublishedPlan } from "./program";
 import type { ProgramContent } from "./program-content";
 import type { GuideTexts } from "./program-texts";
-import type { ClientLevel, ProgramLanguage, Weekday } from "./vocabulary";
+import type { ClientLevel, ProgramLanguage } from "./vocabulary";
 
 export type VersionDocument = {
   plan: PublishedPlan;
@@ -12,5 +12,4 @@ export type VersionDocument = {
   level: ClientLevel;
   language: ProgramLanguage;
   libraryExercises: LibraryExercise[];
-  checkInWeekday: Weekday | null;
 };

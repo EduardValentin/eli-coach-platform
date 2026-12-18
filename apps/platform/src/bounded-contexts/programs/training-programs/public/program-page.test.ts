@@ -25,7 +25,7 @@ describe("presentNextVersion", () => {
 });
 
 describe("presentPublishedPlan", () => {
-  it("presents the plan's moments as ISO text with her check-in weekday, and no now", () => {
+  it("presents the plan's moments as ISO text, with no check-in weekday and no now", () => {
     // arrange
     const plan = {
       versionNumber: 2,
@@ -43,7 +43,7 @@ describe("presentPublishedPlan", () => {
     };
 
     // act
-    const view = presentPublishedPlan({ plan, checkInWeekday: "fri" });
+    const view = presentPublishedPlan({ plan });
 
     // assert
     expect(view).toEqual({
@@ -59,7 +59,6 @@ describe("presentPublishedPlan", () => {
           filled: false,
         },
       ],
-      checkInWeekday: "fri",
     });
     expect(view).not.toHaveProperty("now");
   });

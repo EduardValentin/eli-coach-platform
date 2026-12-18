@@ -60,7 +60,6 @@ export class PublishRefusals {
     const calendar = PlanCalendar.of(
       dayOne,
       blocks.map((block) => block.weeks),
-      null,
     );
     const lastNeededDay = today.addDays(COMING_SESSIONS_DAYS);
 

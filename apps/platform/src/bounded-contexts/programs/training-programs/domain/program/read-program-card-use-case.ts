@@ -1,12 +1,10 @@
 import type { ClockPort } from "../clock-port";
-import type { CheckInWeekdayPort } from "./check-in-weekday-port";
 import type { ClientCoachingPort } from "./client-coaching-port";
 import type { ClientGender, ClientIdentityPort } from "./client-identity-port";
 import type { CoachingEndedPort } from "./coaching-ended-port";
 import { Program, type PublishedPlan } from "./program";
 import type { ProgramStorePort } from "./program-store-port";
 import type { DraftSummary } from "./program-version";
-import type { Weekday } from "./vocabulary";
 
 type ReadProgramCardCommand = { clientId: string };
 
@@ -26,7 +24,6 @@ export type ProgramCardReading =
       status: "published";
       gender: ClientGender;
       plan: PublishedPlan;
-      checkInWeekday: Weekday | null;
       now: Date;
       coachingEnded: boolean;
       draftVersionNumber: number | null;
@@ -37,7 +34,6 @@ type ReadProgramCardUseCaseOptions = {
   coachingEndedPort: CoachingEndedPort;
   clientCoachingPort: Pick<ClientCoachingPort, "find">;
   programStorePort: Pick<ProgramStorePort, "findByClientId">;
-  checkInWeekdayPort: CheckInWeekdayPort;
   clockPort: ClockPort;
 };
 
@@ -93,10 +89,6 @@ export class ReadProgramCardUseCase {
         status: "published",
         gender: her.gender,
         plan,
-        checkInWeekday:
-          await this.options.checkInWeekdayPort.preferredWeekdayOf(
-            her.clientId,
-          ),
         now: this.options.clockPort.now(),
         coachingEnded: her.coachingEnded,
         draftVersionNumber: program.draft()?.versionNumber ?? null,

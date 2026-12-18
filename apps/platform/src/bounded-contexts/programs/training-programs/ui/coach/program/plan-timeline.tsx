@@ -94,12 +94,9 @@ function calendarOf(
   blocks: readonly Block[],
   standings: PlanStandings,
 ): PlanCalendar {
-  const { dayOne, checkInWeekday } = standings.dating;
-
   return PlanCalendar.of(
-    dayOne,
+    standings.dating.dayOne,
     blocks.map((block) => block.weeks),
-    checkInWeekday,
   );
 }
 

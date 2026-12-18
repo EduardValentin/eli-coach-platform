@@ -397,7 +397,6 @@ export class CoachProgramController {
           now: reading.now.toISOString(),
           publishOpensAt: reading.publishOpensAt?.toISOString() ?? null,
           dayOne: reading.dayOne?.toISOString() ?? null,
-          checkInWeekday: reading.checkInWeekday,
           publishedPlan: this.publishedPlanViewOf(reading.publishedPlan),
         };
       }
@@ -611,13 +610,12 @@ export class CoachProgramController {
       return null;
     }
 
-    const { plan, blocks, checkInWeekday } = publishedPlan;
+    const { plan, blocks } = publishedPlan;
 
     return {
       versionNumber: plan.versionNumber,
       publishedAt: plan.publishedAt.toISOString(),
       dayOne: plan.dayOne.toISOString(),
-      checkInWeekday,
       blocks,
     };
   }

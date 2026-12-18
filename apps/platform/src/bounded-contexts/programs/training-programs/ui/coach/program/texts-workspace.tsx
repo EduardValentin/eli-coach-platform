@@ -28,11 +28,7 @@ type TextsWorkspaceProps = {
   >;
   view: Pick<
     DraftView,
-    | "versionNumber"
-    | "dayOne"
-    | "checkInWeekday"
-    | "client"
-    | "libraryExercises"
+    "versionNumber" | "dayOne" | "client" | "libraryExercises"
   >;
 };
 

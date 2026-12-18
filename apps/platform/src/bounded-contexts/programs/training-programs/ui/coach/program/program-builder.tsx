@@ -142,7 +142,7 @@ function publishScheduleOf(
   datedPlan: DatedPlan | null,
   today: CalendarDay,
 ): PublishSchedule {
-  return datedPlan?.dating ?? { dayOne: today, today, checkInWeekday: null };
+  return datedPlan?.dating ?? { dayOne: today, today };
 }
 
 function useDraftFindings({
