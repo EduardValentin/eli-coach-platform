@@ -24,8 +24,12 @@ export class DismissWhatChangedUseCase {
     authSubjectId,
     versionNumber,
   }: DismissWhatChangedCommand): Promise<DismissWhatChangedResult> {
-    const { ownClientPort, programStorePort, whatChangedDismissalsPort } =
-      this.options;
+    const {
+      ownClientPort,
+      programStorePort,
+      whatChangedDismissalsPort,
+      clockPort,
+    } = this.options;
     const clientId = await ownClientPort.clientIdOf(authSubjectId);
     const program = clientId
       ? await programStorePort.findByClientId(clientId)
@@ -38,7 +42,7 @@ export class DismissWhatChangedUseCase {
     await whatChangedDismissalsPort.record({
       programId: program.id,
       versionNumber,
-      dismissedAt: this.options.clockPort.now(),
+      dismissedAt: clockPort.now(),
     });
 
     return "dismissed";

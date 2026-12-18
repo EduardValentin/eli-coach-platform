@@ -226,6 +226,31 @@ describe("dismissing what changed in a published version", () => {
     expect(await programs.whatChangedDismissalRowsOf(anasClientId)).toEqual([]);
   });
 
+  it.each([
+    ["a cross-site page", { "Sec-Fetch-Site": "cross-site" }],
+    ["a same-site page on another origin", { "Sec-Fetch-Site": "same-site" }],
+    [
+      "a foreign origin with no fetch metadata",
+      { Origin: "https://evil.example" },
+    ],
+  ])(
+    "refuses a dismissal sent from %s and stores nothing",
+    async (_sender, headers) => {
+      // arrange
+      const { clientId } = await anaWithVersionTwo();
+
+      // act
+      const response = await rig.requestAs(ANA_OWN, DISMISSAL_ADDRESS, {
+        method: "POST",
+        headers,
+      });
+
+      // assert
+      expect(response.status).toBe(403);
+      expect(await programs.whatChangedDismissalRowsOf(clientId)).toEqual([]);
+    },
+  );
+
   it.each(["GET", "PUT", "PATCH", "DELETE"])(
     "answers a %s with 405 and stores nothing",
     async (method) => {

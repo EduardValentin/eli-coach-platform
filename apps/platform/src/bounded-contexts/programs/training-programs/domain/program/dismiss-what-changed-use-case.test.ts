@@ -76,7 +76,8 @@ function dismissWhatChanged({
 
   return {
     recorded,
-    result: useCase.execute({ authSubjectId: AUTH_SUBJECT_ID, versionNumber }),
+    dismiss: () =>
+      useCase.execute({ authSubjectId: AUTH_SUBJECT_ID, versionNumber }),
   };
 }
 
@@ -87,10 +88,10 @@ describe("DismissWhatChangedUseCase", () => {
       versionOf(1, "superseded"),
       versionOf(2, "published"),
     ]);
-    const { result, recorded } = dismissWhatChanged({ program });
+    const { dismiss, recorded } = dismissWhatChanged({ program });
 
     // act
-    const answer = await result;
+    const answer = await dismiss();
 
     // assert
     expect(answer).toBe("dismissed");
@@ -105,13 +106,13 @@ describe("DismissWhatChangedUseCase", () => {
       versionOf(1, "superseded"),
       versionOf(2, "published"),
     ]);
-    const { result, recorded } = dismissWhatChanged({
+    const { dismiss, recorded } = dismissWhatChanged({
       program,
       versionNumber: 1,
     });
 
     // act
-    const answer = await result;
+    const answer = await dismiss();
 
     // assert
     expect(answer).toBe("dismissed");
@@ -127,13 +128,13 @@ describe("DismissWhatChangedUseCase", () => {
       versionOf(2, "published"),
       versionOf(3, "draft"),
     ]);
-    const { result, recorded } = dismissWhatChanged({
+    const { dismiss, recorded } = dismissWhatChanged({
       program,
       versionNumber: 3,
     });
 
     // act
-    const answer = await result;
+    const answer = await dismiss();
 
     // assert
     expect(answer).toBe("unknown-version");
@@ -143,13 +144,13 @@ describe("DismissWhatChangedUseCase", () => {
   it("answers an unknown version for a number her program does not have and records nothing", async () => {
     // arrange
     const program = programWith([versionOf(1, "published")]);
-    const { result, recorded } = dismissWhatChanged({
+    const { dismiss, recorded } = dismissWhatChanged({
       program,
       versionNumber: 9,
     });
 
     // act
-    const answer = await result;
+    const answer = await dismiss();
 
     // assert
     expect(answer).toBe("unknown-version");
@@ -163,10 +164,10 @@ describe("DismissWhatChangedUseCase", () => {
     "answers an unknown version for an account with %s and records nothing",
     async (_case, arrangement) => {
       // arrange
-      const { result, recorded } = dismissWhatChanged(arrangement);
+      const { dismiss, recorded } = dismissWhatChanged(arrangement);
 
       // act
-      const answer = await result;
+      const answer = await dismiss();
 
       // assert
       expect(answer).toBe("unknown-version");

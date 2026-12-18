@@ -535,13 +535,12 @@ describe("OwnProgramController.dismissWhatChanged", () => {
     });
 
     // act
-    const dismissing = ownProgramController.dismissWhatChanged(
-      dismissalArgs(COACH_SESSION),
-      "2",
-    );
+    const refusal = await ownProgramController
+      .dismissWhatChanged(dismissalArgs(COACH_SESSION), "2")
+      .catch((thrown: unknown) => thrown);
 
     // assert
-    await expect(dismissing).rejects.toBeDefined();
+    expect((refusal as Response).status).toBe(403);
     expect(dismissWhatChanged).not.toHaveBeenCalled();
   });
 });
