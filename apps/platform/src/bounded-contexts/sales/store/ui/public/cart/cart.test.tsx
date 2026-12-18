@@ -253,6 +253,24 @@ describe("StoreCartProvider", () => {
     expect(result.current.currency).toBe("RON");
   });
 
+  it("keeps lei when the browser cannot report its timezone", () => {
+    // arrange
+    vi.spyOn(
+      Intl.DateTimeFormat.prototype,
+      "resolvedOptions",
+    ).mockImplementation(() => {
+      throw new Error("timezone unavailable");
+    });
+
+    // act
+    const { result } = renderHook(useWholeStoreCart, {
+      wrapper: firstVisitWrapper,
+    });
+
+    // assert
+    expect(result.current.currency).toBe("RON");
+  });
+
   it("leaves a saved choice alone", () => {
     // arrange
     mockBrowserTimeZone("America/New_York");

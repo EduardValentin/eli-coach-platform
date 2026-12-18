@@ -155,11 +155,17 @@ export function useHydrateStoreCart(store: StoreCartStore): void {
   }, [store]);
 }
 
+function browserTimeZone(): string | null {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || null;
+  } catch {
+    return null;
+  }
+}
+
 export function useFirstSeenStoreCurrency(store: StoreCartStore): void {
   useEffect(() => {
-    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-
-    store.getState().showFirstSeenCurrency(timeZone || null);
+    store.getState().showFirstSeenCurrency(browserTimeZone());
   }, [store]);
 }
 
