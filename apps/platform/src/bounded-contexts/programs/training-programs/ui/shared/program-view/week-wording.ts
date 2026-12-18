@@ -45,8 +45,11 @@ type WeekOfBlock = {
 /** `long` "Foundation block, week 1 of 4"; `short` "Foundation, week 1 of 4"; `heading` "Foundation · week 1 of 4". A one-week block drops the week of block: "Deload block", "Deload", "Deload week". Only the viewer shows `short`, so it reads English alone. */
 type WeekOfBlockStyle = "long" | "short" | "heading";
 
-export function weekOfPlanText(week: WeekOfPlan): string {
-  return `Week ${week.weekOfPlan} of ${week.totalWeeks}`;
+export function weekOfPlanText(
+  week: WeekOfPlan,
+  sheet: DocumentWording = ENGLISH_DOCUMENT_WORDING,
+): string {
+  return sheet.glance.weekOfPlan(week.weekOfPlan, week.totalWeeks);
 }
 
 export function weekOfBlockText(

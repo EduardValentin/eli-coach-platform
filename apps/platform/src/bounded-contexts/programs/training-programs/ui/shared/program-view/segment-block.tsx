@@ -12,7 +12,7 @@ import type { LinkReach } from "~/shared/design-system/primitives";
 import { ExerciseNameButton } from "./exercise-name-button";
 import { PositionBadge } from "./position-badge";
 import { exerciseNameOf, formatRest, roundsItemAmount } from "./program-view";
-import { SEGMENT_KIND_LABELS } from "./segment-wording";
+import { useDocumentWording } from "./document-wording";
 import {
   SegmentTable,
   type EffortColumn,
@@ -112,6 +112,7 @@ type NameSource = {
   exercisesById: ReadonlyMap<string, LibraryExercise>;
   place: string | undefined;
   exerciseName: SegmentExerciseName | null;
+  roundsTitle: string;
 };
 
 function roundsRows(
@@ -178,7 +179,7 @@ function roundsRows(
 
 function partsOf(segment: CardioSegment, names: NameSource): SegmentParts {
   if (segment.kind === "rounds") {
-    const title = SEGMENT_KIND_LABELS.rounds;
+    const title = names.roundsTitle;
 
     return {
       title,
@@ -234,11 +235,13 @@ export function SegmentBlock({
   layout,
 }: SegmentBlockProps) {
   const { size } = layout;
+  const { cardio } = useDocumentWording();
   const several = count > 1;
   const { title, heading, rows } = partsOf(segment, {
     exercisesById,
     place: several ? `segment ${number}` : undefined,
     exerciseName: namesOf(layout),
+    roundsTitle: cardio.kinds.rounds,
   });
 
   return (
@@ -251,7 +254,7 @@ export function SegmentBlock({
         {heading}
       </SegmentHeading>
       <SegmentTable
-        caption={`Segment ${number}, ${title}`}
+        caption={cardio.segmentCaption(number, title)}
         layout={layout.size === "document" ? { size: "document" } : layout}
         rows={rows}
       />

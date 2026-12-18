@@ -90,10 +90,6 @@ describe("the English wording sheet", () => {
 
     // act
     const texts = [
-      weeks.span(2, 2),
-      weeks.span(2, 4),
-      weeks.list([2, 4, 5, 6]),
-      weeks.list([3, 4]),
       weeks.repeatPages([2, 3, 4]),
       weeks.repeatPages([2]),
       weeks.repeatSessions([3]),
@@ -102,10 +98,6 @@ describe("the English wording sheet", () => {
 
     // assert
     expect(texts).toEqual([
-      "Week 2",
-      "Weeks 2–4",
-      "Weeks 2, 4–6",
-      "Weeks 3–4",
       "Weeks 2–4 print the same pages with their own dates.",
       "Week 2 prints the same pages with its own dates.",
       "Week 3 prints the same sessions with its own dates and targets.",
@@ -141,7 +133,7 @@ describe("the English wording sheet", () => {
     ]);
   });
 
-  it("counts reps, rounds and weeks", () => {
+  it("counts reps and weeks", () => {
     // arrange
     const { counted } = documentWordingOf("en");
 
@@ -149,21 +141,12 @@ describe("the English wording sheet", () => {
     const texts = [
       counted.reps(1),
       counted.reps(8),
-      counted.rounds(1),
-      counted.rounds(4),
       counted.weeks(1),
       counted.weeks(6),
     ];
 
     // assert
-    expect(texts).toEqual([
-      "1 rep",
-      "8 reps",
-      "1 round",
-      "4 rounds",
-      "1 week",
-      "6 weeks",
-    ]);
+    expect(texts).toEqual(["1 rep", "8 reps", "1 week", "6 weeks"]);
   });
 
   it("names a session's table and points to the day with the same sets in one sentence", () => {
@@ -181,5 +164,122 @@ describe("the English wording sheet", () => {
     expect(`${before}${linked}${after}`).toBe(
       "Same sets as Monday 21 December.",
     );
+  });
+
+  it("words a superset's alternation and its rest as one sentence", () => {
+    // arrange
+    const { superset } = documentWordingOf("en");
+
+    // act
+    const { before, rest, after } = superset.line(["C1", "C2"], "1:15");
+
+    // assert
+    expect(rest).toBe("Rest 1:15");
+    expect(`${before}${rest}${after}`).toBe(
+      "Alternate C1 and C2. Rest 1:15 after C2.",
+    );
+  });
+
+  it("names a set by its number and a warm-up set by its own", () => {
+    // arrange
+    const { sets } = documentWordingOf("en");
+
+    // act
+    const texts = [
+      sets.setNumber(2),
+      sets.warmUpSetNumber(1),
+      sets.warmUpMark,
+      sets.warmUp,
+      sets.lighter,
+      sets.noRir,
+    ];
+
+    // assert
+    expect(texts).toEqual([
+      "Set 2",
+      "Warm-up set 1",
+      "W",
+      "warm-up",
+      "lighter",
+      "none",
+    ]);
+  });
+
+  it("words an interval block's rounds, length and intensity as one line", () => {
+    // arrange
+    const { cardio } = documentWordingOf("en");
+
+    // act
+    const one = cardio.roundsLine(1, "6 min");
+    const several = cardio.roundsLine(4, "24 min");
+
+    // assert
+    expect(`${one.rounds}${one.total}${one.intensity}Hard`).toBe(
+      "1 round · 6 min, intensity Hard",
+    );
+    expect(several.rounds).toBe("4 rounds");
+    expect(`${several.rounds}${several.total}${several.intensity}Easy`).toBe(
+      "4 rounds · 24 min, intensity Easy",
+    );
+  });
+
+  it("names a cardio segment, its steps and each intensity by its talk test", () => {
+    // arrange
+    const { cardio } = documentWordingOf("en");
+
+    // act
+    const caption = cardio.segmentCaption(1, cardio.kinds.rounds);
+
+    // assert
+    expect(caption).toBe("Segment 1, Intervals");
+    expect(cardio.kinds.steady).toBe("Steady");
+    expect([cardio.then, cardio.easy]).toEqual(["then", "easy"]);
+    expect(cardio.restBetweenRounds).toBe("Rest between rounds");
+    expect(cardio.noExercises).toBe("No exercises yet");
+    expect(cardio.heads).toEqual({
+      step: "Step",
+      time: "Time",
+      effort: "Effort",
+    });
+    expect(cardio.intensities.moderate).toEqual({
+      word: "Moderate",
+      talkTest: "You can talk, but not sing.",
+    });
+  });
+
+  it("names the plan's weeks and the check-in weekday in the at-a-glance timeline", () => {
+    // arrange
+    const { glance } = documentWordingOf("en");
+
+    // act
+    const texts = [
+      glance.blocksLabel,
+      glance.blockWeeksLabel("Foundation"),
+      glance.weekOfPlan(3, 11),
+      glance.checkInFormOn("Mon 21 Dec"),
+      glance.checkInKey,
+      glance.checkInKeyOn("mon"),
+    ];
+
+    // assert
+    expect(texts).toEqual([
+      "Plan blocks",
+      "Foundation weeks",
+      "Week 3 of 11",
+      "check-in form Mon 21 Dec",
+      "Check-in form day, every two weeks",
+      "Check-in form day, every two weeks, on Mondays",
+    ]);
+  });
+
+  it("speaks a check-in day in a day's summary", () => {
+    // arrange
+    const { checkIn } = documentWordingOf("en");
+
+    // act
+    const spoken = checkIn.spokenDayLabel;
+
+    // assert
+    expect(spoken).toBe("check-in form day");
   });
 });

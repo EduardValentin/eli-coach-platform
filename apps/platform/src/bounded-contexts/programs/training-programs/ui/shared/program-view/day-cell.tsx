@@ -10,6 +10,7 @@ import {
 
 import { CHECK_IN_DAY_LABEL } from "./check-in-day-note";
 import { CheckInDot } from "./check-in-dot";
+import { useDocumentWording } from "./document-wording";
 import { type DayPlan, type WeekDay } from "./week-view";
 import { dayDateText, dayLengthOf, dayPlanName } from "./week-wording";
 
@@ -184,6 +185,8 @@ const TODAY_DATE_INK: Record<DayKind, string> = {
 };
 
 export function CheckInLabel({ className }: { className?: string }) {
+  const { checkIn } = useDocumentWording();
+
   return (
     <span
       className={cn(
@@ -192,7 +195,7 @@ export function CheckInLabel({ className }: { className?: string }) {
       )}
     >
       <CheckInDot />
-      {CHECK_IN_DAY_LABEL}
+      {checkIn.dayLabel}
     </span>
   );
 }

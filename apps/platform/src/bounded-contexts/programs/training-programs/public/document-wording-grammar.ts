@@ -26,7 +26,7 @@ function runText({ start, end }: WeekRun): string {
   return start === end ? String(start) : `${start}–${end}`;
 }
 
-export function weekSpanIn(
+function weekSpanIn(
   names: WeekNames,
   startWeek: number,
   endWeek: number,

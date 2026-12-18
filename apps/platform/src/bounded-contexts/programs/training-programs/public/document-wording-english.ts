@@ -5,7 +5,6 @@ import {
 import {
   countedInEnglish,
   weekListIn,
-  weekSpanIn,
   type WeekNames,
 } from "~/bounded-contexts/programs/training-programs/public/document-wording-grammar";
 import type { DocumentWording } from "~/bounded-contexts/programs/training-programs/public/document-wording-sheet";
@@ -14,6 +13,8 @@ const WEEK_NAMES: WeekNames = {
   one: (week) => `Week ${week}`,
   many: (weeks) => `Weeks ${weeks}`,
 };
+
+const CHECK_IN_KEY = "Check-in form day, every two weeks";
 
 export const ENGLISH_DOCUMENT_WORDING: DocumentWording = {
   language: "en",
@@ -33,6 +34,13 @@ export const ENGLISH_DOCUMENT_WORDING: DocumentWording = {
   glance: {
     heading: "Your program at a glance",
     backLink: "Back to your program at a glance",
+    blocksLabel: "Plan blocks",
+    blockWeeksLabel: (blockName) => `${blockName} weeks`,
+    weekOfPlan: (week, totalWeeks) => `Week ${week} of ${totalWeeks}`,
+    checkInFormOn: (date) => `check-in form ${date}`,
+    checkInKey: CHECK_IN_KEY,
+    checkInKeyOn: (weekday) =>
+      `${CHECK_IN_KEY}, on ${WEEKDAY_LABELS[weekday]}s`,
   },
   readingGuide: {
     heading: "How to read your sessions",
@@ -102,8 +110,6 @@ export const ENGLISH_DOCUMENT_WORDING: DocumentWording = {
         : `${BLOCK_TYPE_LABELS[blockType]} · week ${weekOfBlock} of ${blockWeeks}`,
   },
   weeks: {
-    span: (startWeek, endWeek) => weekSpanIn(WEEK_NAMES, startWeek, endWeek),
-    list: (weeks) => weekListIn(WEEK_NAMES, weeks),
     repeatPages: (weeks) =>
       weeks.length === 1
         ? `${weekListIn(WEEK_NAMES, weeks)} prints the same pages with its own dates.`
@@ -121,6 +127,7 @@ export const ENGLISH_DOCUMENT_WORDING: DocumentWording = {
   },
   checkIn: {
     dayLabel: "Check-in form day",
+    spokenDayLabel: "check-in form day",
     sendForm: "Send your form.",
     sendFormWithLog: (weeks) =>
       weeks.length === 1
@@ -129,7 +136,6 @@ export const ENGLISH_DOCUMENT_WORDING: DocumentWording = {
   },
   counted: {
     reps: (count) => countedInEnglish(count, "rep"),
-    rounds: (count) => countedInEnglish(count, "round"),
     weeks: (count) => countedInEnglish(count, "week"),
   },
   strengthDay: {
@@ -148,6 +154,40 @@ export const ENGLISH_DOCUMENT_WORDING: DocumentWording = {
     noneYet: "None yet",
     perSide: "per side",
     exerciseRemoved: "Exercise removed",
+  },
+  sets: {
+    setNumber: (number) => `Set ${number}`,
+    warmUpSetNumber: (number) => `Warm-up set ${number}`,
+    warmUpMark: "W",
+    warmUp: "warm-up",
+    lighter: "lighter",
+    noRir: "none",
+  },
+  superset: {
+    line: (labels, rest) => ({
+      before: `Alternate ${labels.join(" and ")}. `,
+      rest: `Rest ${rest}`,
+      after: ` after ${labels.at(-1)}.`,
+    }),
+  },
+  cardio: {
+    segmentCaption: (number, title) => `Segment ${number}, ${title}`,
+    kinds: { steady: "Steady", rounds: "Intervals" },
+    roundsLine: (rounds, total) => ({
+      rounds: countedInEnglish(rounds, "round"),
+      total: ` · ${total}`,
+      intensity: ", intensity ",
+    }),
+    then: "then",
+    easy: "easy",
+    restBetweenRounds: "Rest between rounds",
+    noExercises: "No exercises yet",
+    heads: { step: "Step", time: "Time", effort: "Effort" },
+    intensities: {
+      easy: { word: "Easy", talkTest: "You can hold a conversation." },
+      moderate: { word: "Moderate", talkTest: "You can talk, but not sing." },
+      hard: { word: "Hard", talkTest: "Only a few words at a time." },
+    },
   },
   cardioDay: {
     done: "Done",

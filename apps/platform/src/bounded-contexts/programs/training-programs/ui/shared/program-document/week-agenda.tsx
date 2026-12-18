@@ -43,7 +43,7 @@ function spokenDay(
   return [
     dayDateText(day, sheet.dates),
     name,
-    ...(day.checkIn ? [sheet.checkIn.dayLabel.toLowerCase()] : []),
+    ...(day.checkIn ? [sheet.checkIn.spokenDayLabel] : []),
     ...(length ? [length] : []),
   ].join(", ");
 }

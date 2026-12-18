@@ -1,6 +1,8 @@
 import type {
   BlockType,
+  CardioIntensity,
   ProgramLanguage,
+  SegmentKind,
   Weekday,
 } from "~/bounded-contexts/programs/training-programs/domain/program";
 
@@ -23,6 +25,12 @@ export type DocumentWording = {
   glance: {
     heading: string;
     backLink: string;
+    blocksLabel: string;
+    blockWeeksLabel: (blockName: string) => string;
+    weekOfPlan: (week: number, totalWeeks: number) => string;
+    checkInFormOn: (date: string) => string;
+    checkInKey: string;
+    checkInKeyOn: (weekday: Weekday) => string;
   };
   readingGuide: {
     heading: string;
@@ -52,8 +60,6 @@ export type DocumentWording = {
     weekOfBlockHeading: (week: BlockWeek) => string;
   };
   weeks: {
-    span: (startWeek: number, endWeek: number) => string;
-    list: (weeks: readonly number[]) => string;
     repeatPages: (weeks: readonly number[]) => string;
     repeatSessions: (weeks: readonly number[]) => string;
     dailySteps: string;
@@ -65,12 +71,12 @@ export type DocumentWording = {
   };
   checkIn: {
     dayLabel: string;
+    spokenDayLabel: string;
     sendForm: string;
     sendFormWithLog: (weeks: readonly number[]) => string;
   };
   counted: {
     reps: (count: number) => string;
-    rounds: (count: number) => string;
     weeks: (count: number) => string;
   };
   strengthDay: {
@@ -94,6 +100,36 @@ export type DocumentWording = {
     noneYet: string;
     perSide: string;
     exerciseRemoved: string;
+  };
+  sets: {
+    setNumber: (number: number) => string;
+    warmUpSetNumber: (number: number) => string;
+    warmUpMark: string;
+    warmUp: string;
+    lighter: string;
+    noRir: string;
+  };
+  superset: {
+    /** One sentence whose `rest` part the line sets in bold. */
+    line: (
+      labels: readonly string[],
+      rest: string,
+    ) => { before: string; rest: string; after: string };
+  };
+  cardio: {
+    segmentCaption: (number: number, title: string) => string;
+    kinds: Record<SegmentKind, string>;
+    /** One line: the rounds in bold, the total, then the spoken lead to the intensity its pill names. */
+    roundsLine: (
+      rounds: number,
+      total: string,
+    ) => { rounds: string; total: string; intensity: string };
+    then: string;
+    easy: string;
+    restBetweenRounds: string;
+    noExercises: string;
+    heads: { step: string; time: string; effort: string };
+    intensities: Record<CardioIntensity, { word: string; talkTest: string }>;
   };
   cardioDay: { done: string; minutesDone: string; howDidItFeel: string };
 };

@@ -7,13 +7,13 @@ import {
 import { useRef, useState, type RefObject } from "react";
 import { Link } from "react-router";
 
-import {
-  type BlockType,
-  WEEKDAY_LABELS,
-  type CalendarDay,
-  type PlanCalendar,
-  type Weekday,
+import type {
+  BlockType,
+  CalendarDay,
+  PlanCalendar,
+  Weekday,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
+import type { DocumentWording } from "~/bounded-contexts/programs/training-programs/public/document-wording-sheet";
 
 import { BlockNumber } from "./block-number";
 import {
@@ -23,6 +23,7 @@ import {
   weekdayDayMonthText,
 } from "./calendar-days";
 import { CheckInDot } from "./check-in-dot";
+import { useDocumentWording } from "./document-wording";
 import { weeksText } from "./plan-weeks";
 import {
   BLOCK_SOFT,
@@ -72,13 +73,21 @@ type WeekMark = "now" | "shown" | "peeked";
 
 type WeekMarks = ReadonlySet<WeekMark>;
 
-function spokenWeek(week: DatedWeek, marks: WeekMarks): string {
+function spokenWeek(
+  week: DatedWeek,
+  marks: WeekMarks,
+  sheet: DocumentWording,
+): string {
   return [
-    weekOfPlanText(week),
-    spokenRangeText(week.firstDay, week.lastDay),
-    weekOfBlockText(week, "long"),
+    weekOfPlanText(week, sheet),
+    spokenRangeText(week.firstDay, week.lastDay, sheet.dates),
+    weekOfBlockText(week, "long", sheet),
     ...(week.formDay
-      ? [`check-in form ${weekdayDayMonthText(week.formDay)}`]
+      ? [
+          sheet.glance.checkInFormOn(
+            weekdayDayMonthText(week.formDay, sheet.dates),
+          ),
+        ]
       : []),
     ...(marks.has("now") ? ["this week"] : []),
   ].join(", ");
@@ -157,6 +166,7 @@ function datedOn(week: DatedWeek, dating: WeekDating): CalendarDay | null {
 function WeekFace({ week, face, dating, marks }: WeekFaceProps) {
   const dated = datedOn(week, dating);
   const dotInk = marks.has("now") ? "current" : "marker";
+  const { dates } = useDocumentWording();
 
   return (
     <>
@@ -188,7 +198,7 @@ function WeekFace({ week, face, dating, marks }: WeekFaceProps) {
             aria-hidden="true"
             className="text-caption font-medium whitespace-nowrap"
           >
-            {dated ? dayMonthText(dated) : NO_DATE}
+            {dated ? dayMonthText(dated, dates) : NO_DATE}
           </span>
         </>
       )}
@@ -222,9 +232,10 @@ function WeekCell({
   onPointerEnter,
   onPointerLeave,
 }: WeekCellProps) {
+  const sheet = useDocumentWording();
   const cellProps = {
     "aria-current": marks.has("shown") ? ("true" as const) : undefined,
-    "aria-label": `${action.label}: ${spokenWeek(week, marks)}`,
+    "aria-label": `${action.label}: ${spokenWeek(week, marks, sheet)}`,
     className: cn("hit-area", weekCellClass(week, face, marks)),
     "data-week": week.weekOfPlan,
     onFocus,
@@ -269,10 +280,11 @@ const NO_MARKS: WeekMarks = new Set();
 
 function StaticWeekCell({ week, action }: StaticWeekCellProps) {
   const href = action.kind === "anchor" ? action.hrefOf(week.weekOfPlan) : null;
+  const sheet = useDocumentWording();
   const content = (
     <>
       <WeekFace dating="start" face="row" marks={NO_MARKS} week={week} />
-      <span className="sr-only">{spokenWeek(week, NO_MARKS)}</span>
+      <span className="sr-only">{spokenWeek(week, NO_MARKS, sheet)}</span>
     </>
   );
   const className = weekCellClass(week, "row", NO_MARKS);
@@ -300,12 +312,12 @@ function StaticWeekCell({ week, action }: StaticWeekCellProps) {
 }
 
 function CheckInKey({ weekday }: { weekday: Weekday | null }) {
-  const cadence = "Check-in form day, every two weeks";
+  const { glance } = useDocumentWording();
 
   return (
     <p className="flex items-center gap-2 text-sm text-text-secondary">
       <CheckInDot ink="marker" />
-      {weekday ? `${cadence}, on ${WEEKDAY_LABELS[weekday]}s` : cadence}
+      {weekday ? glance.checkInKeyOn(weekday) : glance.checkInKey}
     </p>
   );
 }
@@ -393,8 +405,8 @@ type TimelineShape = {
 };
 
 function shapeOf(
-  blocks: readonly DatedBlock[],
-  calendar: PlanCalendar,
+  { blocks, calendar }: DatedPlan,
+  sheet: DocumentWording,
 ): TimelineShape {
   const totalWeeks = calendar.totalWeeks();
   const weeks = calendar.weeks().map((week): DatedWeek => ({
@@ -412,8 +424,8 @@ function shapeOf(
       const { weeks: blockWeeks } = blocks[blockIndex];
 
       return [
-        ...(blockWeeks > 1 ? [weeksText(blockWeeks)] : []),
-        dayRangeText(firstDay, lastDay),
+        ...(blockWeeks > 1 ? [weeksText(blockWeeks, sheet)] : []),
+        dayRangeText(firstDay, lastDay, sheet.dates),
       ];
     },
   };
@@ -422,7 +434,8 @@ function shapeOf(
 /** The plan's weeks on its calendar; resting on a week of a timeline with a today, by pointer or focus, peeks it. */
 export function DatedPlanTimeline(props: DatedPlanTimelineProps) {
   const { blocks, calendar } = props;
-  const shape = shapeOf(blocks, calendar);
+  const sheet = useDocumentWording();
+  const shape = shapeOf(props, sheet);
   const { ref, layout } = useTimelineLayout(calendar.totalWeeks());
 
   if (isStatic(props)) {

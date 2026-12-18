@@ -1,21 +1,17 @@
 import type { CardioIntensity } from "~/bounded-contexts/programs/training-programs/public/program-editing";
+import { ENGLISH_DOCUMENT_WORDING } from "~/bounded-contexts/programs/training-programs/public/document-wording-english";
 
+import { useDocumentWording } from "./document-wording";
 import { EffortPill, type EffortTone } from "./effort-pill";
 
-type IntensityWording = { word: string; talkTest: string; tone: EffortTone };
-
 /** How each cardio intensity reads, on the same effort scale as RIR. */
-export const CARDIO_INTENSITY_WORDING: Record<
-  CardioIntensity,
-  IntensityWording
-> = {
-  easy: { word: "Easy", talkTest: "You can hold a conversation.", tone: "low" },
-  moderate: {
-    word: "Moderate",
-    talkTest: "You can talk, but not sing.",
-    tone: "mid",
-  },
-  hard: { word: "Hard", talkTest: "Only a few words at a time.", tone: "high" },
+export const CARDIO_INTENSITY_WORDING =
+  ENGLISH_DOCUMENT_WORDING.cardio.intensities;
+
+const INTENSITY_TONE: Record<CardioIntensity, EffortTone> = {
+  easy: "low",
+  moderate: "mid",
+  hard: "high",
 };
 
 type IntensitySize = "viewer" | "document";
@@ -31,11 +27,11 @@ export function IntensityValue({
   intensity,
   size = "viewer",
 }: IntensityValueProps) {
-  const { word, tone } = CARDIO_INTENSITY_WORDING[intensity];
+  const { cardio } = useDocumentWording();
 
   return (
-    <EffortPill size={PILL_SIZE[size]} tone={tone}>
-      {word}
+    <EffortPill size={PILL_SIZE[size]} tone={INTENSITY_TONE[intensity]}>
+      {cardio.intensities[intensity].word}
     </EffortPill>
   );
 }
