@@ -81,6 +81,8 @@ describe("EmailOrderDeliveryAdapter", () => {
       'href="https://eli.example/eli/store/download#opaque-token"',
     );
     expect(sent.html).toContain("Download your order");
+    expect(sent.html).toContain("letter-spacing:0.24em");
+    expect(sent.html).not.toContain("letter-spacing:0.32em");
     expect(sent.html).toContain("30-Day Fat Loss Plan");
     expect(sent.html).toContain("€39.00");
     expect(sent.html).toContain("FREE");
