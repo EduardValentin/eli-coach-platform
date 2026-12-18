@@ -26,7 +26,11 @@ const FOCUS_CLASS =
   "max-w-measure font-heading text-document-card italic lining-nums text-text-primary";
 
 const TITLE: ProgramTextTarget = { kind: "version", key: "title" };
-const TITLE_LABEL: TextSlotLabel = { text: "Program title", level: 1 };
+const TITLE_LABEL: TextSlotLabel = {
+  text: "Program title",
+  level: 1,
+  lang: "en",
+};
 const FOCUS: ProgramTextTarget = { kind: "version", key: "focus" };
 const PERSONAL_NOTE: ProgramTextTarget = {
   kind: "version",

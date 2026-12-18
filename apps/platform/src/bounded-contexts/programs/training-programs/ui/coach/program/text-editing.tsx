@@ -105,12 +105,7 @@ function EmptyLabel({
   label: TextSlotLabel;
   optional: boolean;
 }) {
-  const content = (
-    <>
-      {label.text}
-      {optional && <OptionalMark />}
-    </>
-  );
+  const optionalMark = optional && <OptionalMark />;
   const className = label.className ?? DOCUMENT_TERM_CLASS;
   if (label.level) {
     return (
@@ -120,14 +115,16 @@ function EmptyLabel({
         level={label.level}
         tabIndex={-1}
       >
-        {content}
+        {label.lang ? <span lang={label.lang}>{label.text}</span> : label.text}
+        {optionalMark}
       </DocumentHeading>
     );
   }
 
   return (
-    <p className={className} id={id} tabIndex={-1}>
-      {content}
+    <p className={className} id={id} lang={label.lang} tabIndex={-1}>
+      {label.text}
+      {optionalMark}
     </p>
   );
 }
@@ -211,7 +208,7 @@ function EditableTextSlot({
   }
 
   const changedText = changed && (
-    <span className="sr-only" id={changedId}>
+    <span className="sr-only" id={changedId} lang="en">
       {CHANGED_TEXT}
     </span>
   );
@@ -227,7 +224,7 @@ function EditableTextSlot({
         onClick={start}
       >
         {changedText}
-        <div className={EDIT_ACTION_CLASS}>
+        <div className={EDIT_ACTION_CLASS} lang="en">
           <IconActionButton
             aria-describedby={describedBy}
             hint="Edit"
@@ -270,7 +267,7 @@ function EditableTextSlot({
       {!written && !labelledBy && (
         <EmptyLabel
           id={ownLabelId}
-          label={label ?? { text: name }}
+          label={label ?? { text: name, lang: "en" }}
           optional={isOptionalText(target)}
         />
       )}
@@ -279,11 +276,18 @@ function EditableTextSlot({
           actions={
             <>
               {changed && (
-                <Button onClick={reset} size="xs" type="button" variant="ghost">
+                <Button
+                  lang="en"
+                  onClick={reset}
+                  size="xs"
+                  type="button"
+                  variant="ghost"
+                >
                   Reset <span className="max-sm:sr-only">to standard text</span>
                 </Button>
               )}
               <Button
+                lang="en"
                 onClick={finish}
                 size="xs"
                 type="button"

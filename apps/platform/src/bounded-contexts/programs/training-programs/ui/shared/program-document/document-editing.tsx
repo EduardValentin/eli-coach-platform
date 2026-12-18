@@ -22,10 +22,12 @@ export const DOCUMENT_TYPOGRAPHY: DocumentTypography = {
   heading: DOCUMENT_SECTION_TITLE_CLASS,
 };
 
+/** `lang` marks a label that names a field for the coach and never prints, so it stays English inside any document. */
 export type TextSlotLabel = {
   text: string;
   level?: HeadingLevel;
   className?: string;
+  lang?: "en";
 };
 
 export type TextSlotProps = {
@@ -103,7 +105,9 @@ export function OptionalMark() {
   return (
     <>
       {" "}
-      <span className="font-normal">(optional)</span>
+      <span className="font-normal" lang="en">
+        (optional)
+      </span>
     </>
   );
 }

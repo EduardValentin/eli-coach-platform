@@ -77,6 +77,7 @@ function BlockTexts({
           text: `${blockName(block)} block`,
           level: 3,
           className: DOCUMENT_CARD_TITLE_CLASS,
+          lang: "en",
         }}
         reading={reading}
         target={blockText(block, "intro")}
