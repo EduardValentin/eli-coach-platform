@@ -55,7 +55,10 @@ function ownProgramOf(page: PublishedProgramPage): PublishedOwnProgram {
     state: "published",
     plan: page.plan,
     reading: page.reading,
-    versions: [{ number: 1, publishedAt: page.plan.publishedAt }],
+    versions: [
+      { number: 1, publishedAt: page.plan.publishedAt, changeNote: "" },
+    ],
+    whatChanged: null,
   };
 }
 
@@ -119,14 +122,14 @@ function headingLevels(): number[] {
 describe("the client's versions list", () => {
   const VERSION_TWO_PUBLISHED_AT = "2026-12-16T12:00:00.000Z";
 
-  function withTwoVersions(): PublishedOwnProgram {
+  function withTwoVersions(changeNote = ""): PublishedOwnProgram {
     const page = examplePublishedPage({ now: WEDNESDAY_16_DECEMBER });
 
     return {
       ...ownProgramOf(page),
       versions: [
-        { number: 1, publishedAt: page.plan.publishedAt },
-        { number: 2, publishedAt: VERSION_TWO_PUBLISHED_AT },
+        { number: 1, publishedAt: page.plan.publishedAt, changeNote: "" },
+        { number: 2, publishedAt: VERSION_TWO_PUBLISHED_AT, changeNote },
       ],
     };
   }
@@ -168,6 +171,71 @@ describe("the client's versions list", () => {
     expect(within(versions).queryByText("Published")).toBeNull();
     expect(within(versions).queryByText("Superseded")).toBeNull();
     expect(within(versions).queryByRole("button")).toBeNull();
+  });
+
+  function versionRows(): HTMLElement[] {
+    return within(
+      screen.getByRole("region", { name: "Versions" }),
+    ).getAllByRole("listitem");
+  }
+
+  it("prints a version's change note under its line and none where none was written", async () => {
+    // arrange, act
+    await renderOwnProgram(withTwoVersions("Squats moved to Friday."));
+
+    // assert
+    const rows = versionRows();
+    expect(rows.map((row) => row.textContent)).toEqual([
+      "Version 216 DecemberSquats moved to Friday.Download PDF, version 2",
+      "Version 14 DecemberDownload PDF, version 1",
+    ]);
+    expect(rows[1]?.querySelectorAll("p")).toHaveLength(1);
+  });
+
+  it("keeps a two-line note as two paragraphs and never shows asterisks", async () => {
+    // arrange, act
+    await renderOwnProgram(
+      withTwoVersions("**Squats moved to Friday.**\nSteps raised to 8,000."),
+    );
+
+    // assert
+    const [row] = versionRows() as [HTMLElement];
+    expect(within(row).getByText("Squats moved to Friday.").tagName).toBe(
+      "STRONG",
+    );
+    expect(row.querySelectorAll("p")).toHaveLength(3);
+    expect(row.textContent).not.toContain("*");
+  });
+
+  it("prints no paragraph for a note of only white space", async () => {
+    // arrange, act
+    await renderOwnProgram(withTwoVersions(" \n "));
+
+    // assert
+    const [row] = versionRows() as [HTMLElement];
+    expect(row.querySelectorAll("p")).toHaveLength(1);
+  });
+
+  it("prints markup-like text as text", async () => {
+    // arrange, act
+    await renderOwnProgram(withTwoVersions("<b>heavy</b> squats"));
+
+    // assert
+    const [row] = versionRows() as [HTMLElement];
+    expect(within(row).getByText("<b>heavy</b> squats")).toBeInTheDocument();
+    expect(row.querySelector("b")).toBeNull();
+  });
+
+  it("shows a note with no break in it whole, as one unbroken word", async () => {
+    // arrange
+    const unbroken = "Squats".repeat(40);
+
+    // act
+    await renderOwnProgram(withTwoVersions(unbroken));
+
+    // assert
+    const [row] = versionRows() as [HTMLElement];
+    expect(within(row).getByText(unbroken)).toBeInTheDocument();
   });
 
   it("gives every row of her versions list Download PDF named with its version, leading to /client/program/document/<number>", async () => {

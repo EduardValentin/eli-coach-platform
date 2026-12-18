@@ -2,20 +2,33 @@
 
 import "@testing-library/jest-dom/vitest";
 
-import { cleanup, render, screen, within } from "@testing-library/react";
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { CLIENT_PORTAL_PATH } from "~/bounded-contexts/access/public/paths";
-import { CLIENT_PROGRAM_PATH } from "~/bounded-contexts/programs/training-programs/public/paths";
+import {
+  CLIENT_PROGRAM_PATH,
+  TRAINING_PROGRAMS_API_PATHS,
+} from "~/bounded-contexts/programs/training-programs/public/paths";
 import type { ExerciseRow } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import type { ProgramStatus } from "~/bounded-contexts/sales/subscriptions/public/program-status";
 import { examplePublishedPage } from "~test-support/published-program-page";
-import { spokenText, viewerIsIn } from "~test-support/program-reader";
+import {
+  spokenText,
+  viewerIsIn,
+  weekHeading,
+} from "~test-support/program-reader";
 import { stubMatchMedia } from "~test-support/viewport";
 
-import ClientProgramRoute, { type loader } from "./program";
+import ClientProgramRoute, { shouldRevalidate, type loader } from "./program";
 
 type ProgramPageLoad = Awaited<ReturnType<typeof loader>>;
 
@@ -38,11 +51,19 @@ const PUBLISHED = (() => {
     state: "published" as const,
     plan: page.plan,
     reading: page.reading,
-    versions: [{ number: 1, publishedAt: page.plan.publishedAt }],
+    versions: [
+      { number: 1, publishedAt: page.plan.publishedAt, changeNote: "" },
+    ],
+    whatChanged: null,
   };
 })();
 
+const PUBLISHED_WITH_NOTE = publishedVersion(2, "Squats moved to Friday.");
+
+let dismissals: number;
+
 beforeEach(() => {
+  dismissals = 0;
   viewerIsIn("Europe/Bucharest");
   Element.prototype.scrollIntoView = () => {};
   stubMatchMedia(() => false);
@@ -52,13 +73,24 @@ afterEach(() => {
   cleanup();
 });
 
-function renderProgramPage(loaded: ProgramPageLoad, search = "") {
+function renderProgramPage(
+  loaded: ProgramPageLoad | (() => ProgramPageLoad),
+  search = "",
+) {
   const router = createMemoryRouter(
     [
       {
         Component: ClientProgramRoute,
-        loader: () => loaded,
+        loader: typeof loaded === "function" ? loaded : () => loaded,
         path: CLIENT_PROGRAM_PATH,
+        shouldRevalidate,
+      },
+      {
+        action: () => {
+          dismissals += 1;
+          return { status: "dismissed" };
+        },
+        path: TRAINING_PROGRAMS_API_PATHS.ownWhatChangedDismissal,
       },
     ],
     { initialEntries: [`${CLIENT_PROGRAM_PATH}${search}`] },
@@ -160,6 +192,102 @@ describe("her Program page", () => {
   });
 });
 
+describe("what changed in her version", () => {
+  it("shows what changed first under the Program heading, above the week", async () => {
+    // arrange, act
+    renderProgramPage({ program: PUBLISHED_WITH_NOTE, programStatus: null });
+
+    // assert
+    const heading = await screen.findByRole("heading", {
+      level: 1,
+      name: "Program",
+    });
+    const notice = whatChangedNotice();
+    expect(notice).toHaveTextContent("What changed: Squats moved to Friday.");
+    expect(inDocumentOrder([heading, notice, weekHeading()])).toBe(true);
+  });
+
+  it("moves focus to the Program heading after she dismisses with the keyboard", async () => {
+    // arrange
+    const user = userEvent.setup();
+    renderProgramPage({ program: PUBLISHED_WITH_NOTE, programStatus: null });
+    await screen.findByRole("heading", { level: 1, name: "Program" });
+    within(whatChangedNotice())
+      .getByRole("button", { name: "Dismiss" })
+      .focus();
+
+    // act
+    await user.keyboard("{Enter}");
+
+    // assert
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Program" }),
+    ).toHaveFocus();
+    expect(queryWhatChangedNotice()).toBeNull();
+  });
+
+  it("keeps one h1 with the notice shown", async () => {
+    // arrange, act
+    renderProgramPage({ program: PUBLISHED_WITH_NOTE, programStatus: null });
+
+    // assert
+    await screen.findByRole("heading", { level: 2, name: "Plan" });
+    expect(whatChangedNotice()).toBeInTheDocument();
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+  });
+
+  it("stays on the version it showed when she dismisses on an out-of-date page", async () => {
+    // arrange
+    const user = userEvent.setup();
+    let loads = 0;
+    renderProgramPage(() => {
+      loads += 1;
+      return {
+        program:
+          loads === 1
+            ? PUBLISHED_WITH_NOTE
+            : publishedVersion(3, "Deload moved a week earlier."),
+        programStatus: null,
+      };
+    });
+    await screen.findByRole("heading", { level: 2, name: "Plan" });
+
+    // act
+    await user.click(
+      within(whatChangedNotice()).getByRole("button", { name: "Dismiss" }),
+    );
+
+    // assert
+    await waitFor(() => expect(dismissals).toBe(1));
+    expect(loads).toBe(1);
+    expect(
+      screen.getByRole("link", { name: "PDF: download version 2" }),
+    ).toBeInTheDocument();
+    expect(queryWhatChangedNotice()).toBeNull();
+  });
+
+  it("keeps the notice hidden while she moves to another week after dismissing", async () => {
+    // arrange
+    const user = userEvent.setup();
+    renderProgramPage(() => ({
+      program: PUBLISHED_WITH_NOTE,
+      programStatus: null,
+    }));
+    await screen.findByRole("heading", { level: 2, name: "Plan" });
+    await user.click(
+      within(whatChangedNotice()).getByRole("button", { name: "Dismiss" }),
+    );
+    await waitFor(() => expect(dismissals).toBe(1));
+
+    // act
+    await user.click(screen.getByRole("button", { name: "Next week" }));
+
+    // assert
+    expect(weekHeading()).toBeInTheDocument();
+    expect(queryWhatChangedNotice()).toBeNull();
+  });
+});
+
 describe("her published sets", () => {
   it("shows week 3 with the weight the coach typed for it and the weeks beside it without it", async () => {
     // arrange
@@ -221,7 +349,10 @@ function publishedWithWeightTypedInWeek3() {
     state: "published" as const,
     plan: page.plan,
     reading: page.reading,
-    versions: [{ number: 1, publishedAt: page.plan.publishedAt }],
+    versions: [
+      { number: 1, publishedAt: page.plan.publishedAt, changeNote: "" },
+    ],
+    whatChanged: null,
   };
 }
 
@@ -234,4 +365,52 @@ async function squatSets(): Promise<string[][]> {
     .getAllByRole("row")
     .slice(1)
     .map((tableRow) => Array.from(tableRow.children).map(spokenText));
+}
+
+function publishedVersion(versionNumber: number, changeNote: string) {
+  const earlier = Array.from({ length: versionNumber - 1 }, (_, index) => ({
+    number: versionNumber - 1 - index,
+    publishedAt: PUBLISHED.plan.publishedAt,
+    changeNote: "",
+  }));
+
+  return {
+    ...PUBLISHED,
+    plan: { ...PUBLISHED.plan, versionNumber },
+    versions: [
+      {
+        number: versionNumber,
+        publishedAt: PUBLISHED.plan.publishedAt,
+        changeNote,
+      },
+      ...earlier,
+    ],
+    whatChanged: { versionNumber, changeNote },
+  };
+}
+
+function queryWhatChangedNotice(): HTMLElement | null {
+  return (
+    screen
+      .queryAllByRole("status")
+      .find((status) => status.textContent?.startsWith("What changed:")) ?? null
+  );
+}
+
+function whatChangedNotice(): HTMLElement {
+  const notice = queryWhatChangedNotice();
+  if (notice === null) throw new Error("No what-changed notice is shown.");
+
+  return notice;
+}
+
+function inDocumentOrder(elements: HTMLElement[]): boolean {
+  return elements.every(
+    (element, index) =>
+      index === 0 ||
+      Boolean(
+        elements[index - 1].compareDocumentPosition(element) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      ),
+  );
 }

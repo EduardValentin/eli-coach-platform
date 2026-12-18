@@ -8,6 +8,7 @@ import {
 import { sql, type SQL } from "drizzle-orm";
 import {
   check,
+  foreignKey,
   integer,
   jsonb,
   primaryKey,
@@ -97,6 +98,26 @@ export const programVersionsTable = appSchema.table(
       "program_versions_published_at_check",
       sql`(${table.status} = 'draft') = (${table.publishedAt} is null)`,
     ),
+  ],
+);
+
+export const whatChangedDismissalsTable = appSchema.table(
+  "program_what_changed_dismissals",
+  {
+    programId: uuid("program_id").notNull(),
+    versionNumber: integer("version_number").notNull(),
+    dismissedAt: timestamp("dismissed_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.programId, table.versionNumber] }),
+    foreignKey({
+      name: "program_what_changed_dismissals_version_fk",
+      columns: [table.programId, table.versionNumber],
+      foreignColumns: [
+        programVersionsTable.programId,
+        programVersionsTable.number,
+      ],
+    }),
   ],
 );
 

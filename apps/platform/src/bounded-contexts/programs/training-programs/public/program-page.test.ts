@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { presentNextVersion, presentPublishedPlan } from "./program-page";
+import {
+  presentNextVersion,
+  presentPublishedPlan,
+  presentVersionRows,
+} from "./program-page";
 
 describe("presentNextVersion", () => {
   it.each([
@@ -58,5 +62,44 @@ describe("presentPublishedPlan", () => {
       checkInWeekday: "fri",
     });
     expect(view).not.toHaveProperty("now");
+  });
+});
+
+describe("presentVersionRows", () => {
+  it("keeps every version's change note and presents its publish time as ISO text", () => {
+    // arrange
+    const versions = [
+      {
+        number: 1,
+        status: "superseded",
+        publishedAt: new Date("2026-12-04T12:00:00.000Z"),
+        changeNote: "",
+      },
+      {
+        number: 2,
+        status: "draft",
+        publishedAt: null,
+        changeNote: "Deload moved a week earlier.",
+      },
+    ] as const;
+
+    // act
+    const rows = presentVersionRows(versions);
+
+    // assert
+    expect(rows).toEqual([
+      {
+        number: 1,
+        status: "superseded",
+        publishedAt: "2026-12-04T12:00:00.000Z",
+        changeNote: "",
+      },
+      {
+        number: 2,
+        status: "draft",
+        publishedAt: null,
+        changeNote: "Deload moved a week earlier.",
+      },
+    ]);
   });
 });

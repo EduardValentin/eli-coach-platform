@@ -317,6 +317,15 @@ export class ProgramBuilderPage {
     });
   }
 
+  /** Goes to a section of the Texts outline, such as the Overview where the coach writes what changed. */
+  async openTextsSection(section: string): Promise<void> {
+    await this.sectionList
+      .getByRole("button", { name: section })
+      .first()
+      .click();
+    await expect(this.placeHeading(section)).toBeVisible();
+  }
+
   async openTexts(): Promise<void> {
     const texts = this.editingModes.getByRole("tab", {
       name: "Texts",

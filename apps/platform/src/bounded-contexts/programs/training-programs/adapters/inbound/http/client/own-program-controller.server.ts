@@ -1,4 +1,8 @@
-import { data, type LoaderFunctionArgs } from "react-router";
+import {
+  data,
+  type ActionFunctionArgs,
+  type LoaderFunctionArgs,
+} from "react-router";
 import { z } from "zod";
 
 import {
@@ -7,6 +11,7 @@ import {
 } from "~/shared/http/index.server";
 import { accessContext } from "~/bounded-contexts/access/public/session";
 import type {
+  DismissWhatChangedUseCase,
   OpenOwnExerciseVideoUseCase,
   ReadOwnExerciseUseCase,
   ReadOwnProgramDocumentUseCase,
@@ -30,6 +35,7 @@ import { programDocumentContentOf } from "~/bounded-contexts/programs/training-p
 type OwnProgramControllerOptions = {
   readOwnProgramUseCase: ReadOwnProgramUseCase;
   openOwnExerciseVideoUseCase: OpenOwnExerciseVideoUseCase;
+  dismissWhatChangedUseCase: DismissWhatChangedUseCase;
   readOwnProgramDocumentUseCase: ReadOwnProgramDocumentUseCase;
   readOwnExerciseUseCase: ReadOwnExerciseUseCase;
   publicAppUrl: string;
@@ -71,10 +77,12 @@ export class OwnProgramController {
         language: reading.language,
         libraryExercises: reading.libraryExercises,
       },
-      versions: reading.versions.map(({ number, publishedAt }) => ({
+      versions: reading.versions.map(({ number, publishedAt, changeNote }) => ({
         number,
         publishedAt: publishedAt.toISOString(),
+        changeNote,
       })),
+      whatChanged: reading.whatChanged,
     };
   }
 
@@ -140,6 +148,27 @@ export class OwnProgramController {
       cues: reading.cues,
       swaps: reading.swaps,
     };
+  }
+
+  async dismissWhatChanged(
+    args: ActionFunctionArgs,
+    version: string | undefined,
+  ): Promise<Response> {
+    const client = args.context
+      .get(accessContext)
+      .requirePortalAccess("CLIENT");
+    const versionNumber = versionNumberOf(version);
+    const result =
+      versionNumber === null
+        ? "unknown-version"
+        : await this.options.dismissWhatChangedUseCase.execute({
+            authSubjectId: client.authSubjectId,
+            versionNumber,
+          });
+
+    return result === "dismissed"
+      ? Response.json({ status: "dismissed" })
+      : Response.json({ error: "unknown_version" }, { status: 404 });
   }
 
   async openExerciseVideo(

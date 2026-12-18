@@ -2,9 +2,11 @@ import { expect } from "@playwright/test";
 
 import { CLIENT_PROGRAM_PATH } from "~/bounded-contexts/programs/training-programs/public/paths";
 
+import { ClientProgramPage } from "../support/client-program-page";
 import { emailTo, linkIn } from "../support/email-capture";
 import { test } from "../support/fixtures";
 import { daysAfter } from "../support/paid-clients";
+import { viewFrom } from "../support/second-view";
 import { SESSION_LIBRARY, WARM_UP_LIBRARY } from "../support/session-library";
 import {
   expectNoHorizontalScroll,
@@ -19,11 +21,17 @@ const DAYS_ON = 35;
 const UPDATED = "Eli updated your program";
 const DELOAD_SESSION = "Full Body A";
 const DELOAD_LIFT = "Back squat";
+const UNBROKEN_TOKEN = "Squats".repeat(25);
+const CHANGE_NOTE = `Squats moved to Friday, see ${UNBROKEN_TOKEN}`;
+const CHANGE_NOTE_FIELD = "What changed and why";
+const OTHER_DEVICE_TIME_ZONE = "UTC";
 
 test(
   "the coach starts version 2 of a plan under way, changes the block ahead and publishes it, and the client reads both versions",
   { tag: "@critical" },
   async ({
+    appUrl,
+    browser,
     clientProgram,
     coachProgramPage,
     exerciseRequests,
@@ -83,6 +91,11 @@ test(
     await sessionCard.openDetails(DELOAD_LIFT);
     await programBuilder.chooseOption("Last set", "Drop set");
     await programBuilder.expectSaved();
+    await programBuilder.openTexts();
+    await programBuilder.openTextsSection("Overview");
+    await programBuilder.writeText(CHANGE_NOTE_FIELD, CHANGE_NOTE);
+    await programBuilder.finishText(CHANGE_NOTE_FIELD);
+    await programBuilder.expectSaved();
     await programBuilder.openPublishDialog();
     await programBuilder.publishAsOffered();
 
@@ -95,6 +108,8 @@ test(
       { version: 1, status: "Superseded" },
     ]);
     await coachProgramPage.expectNewVersionOffered();
+    await coachProgramPage.expectVersionNote(2, CHANGE_NOTE);
+    await coachProgramPage.expectNoWhatChangedNotice();
     const email = await emailTo(testEmail, UPDATED);
     expect(new URL(linkIn(email, /\/client\/program/)).pathname).toBe(
       CLIENT_PROGRAM_PATH,
@@ -115,12 +130,56 @@ test(
     await clientProgram.open();
 
     // assert
-    await clientProgram.expectVersionsListed([2, 1]);
+    await clientProgram.expectWhatChanged(CHANGE_NOTE);
 
     // act
     await setPhoneViewport(page);
 
     // assert
     await expectNoHorizontalScroll(page);
+    await clientProgram.expectWhatChangedFits();
+
+    // act
+    await setTallDesktopViewport(page);
+    const other = await viewFrom(page, {
+      browser,
+      appUrl,
+      timeZone: OTHER_DEVICE_TIME_ZONE,
+      path: CLIENT_PROGRAM_PATH,
+    });
+    const otherProgram = new ClientProgramPage(other);
+
+    // assert
+    await otherProgram.expectWhatChanged(CHANGE_NOTE);
+
+    // act
+    await clientProgram.dismissWhatChangedByKeyboard();
+
+    // assert
+    await clientProgram.expectNoWhatChanged();
+    await clientProgram.expectProgramHeadingFocused();
+    await otherProgram.expectWhatChanged(CHANGE_NOTE);
+
+    // act
+    await other.reload();
+
+    // assert
+    await otherProgram.expectNoWhatChanged();
+
+    // act
+    await page.reload();
+
+    // assert
+    await clientProgram.expectNoWhatChanged();
+    await clientProgram.expectVersionNote(2, CHANGE_NOTE);
+    await clientProgram.expectVersionsListed([2, 1]);
+
+    // act
+    await other.context().close();
+    await setPhoneViewport(page);
+
+    // assert
+    await expectNoHorizontalScroll(page);
+    await clientProgram.expectVersionNoteFits(2);
   },
 );

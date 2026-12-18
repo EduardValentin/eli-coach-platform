@@ -3,6 +3,7 @@ import { createUnitOfWork } from "~/shared/database/index.server";
 import {
   AnnounceProgramPublicationUseCase,
   DiscardProgramDraftUseCase,
+  DismissWhatChangedUseCase,
   OpenOwnExerciseVideoUseCase,
   PublishProgramUseCase,
   ReadOwnExerciseUseCase,
@@ -50,6 +51,7 @@ import { SalesCoachingEndedAdapter } from "~/bounded-contexts/programs/training-
 import { SalesPaidCoachingAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/sales/sales-paid-coaching-adapter.server";
 import { SalesProgramWorkStartAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/sales/sales-program-work-start-adapter.server";
 import { WallClockZonedDaysAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/clock/wall-clock-zoned-days-adapter";
+import { PostgresWhatChangedDismissalsRepository } from "~/bounded-contexts/programs/training-programs/adapters/outbound/persistence/programs/postgres-what-changed-dismissals-repository.server";
 import { PostgresProgramStoreRepository } from "~/bounded-contexts/programs/training-programs/adapters/outbound/persistence/programs/postgres-program-store-repository.server";
 import { RandomProgramIdsAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/persistence/programs/random-program-ids-adapter.server";
 
@@ -79,6 +81,8 @@ export function composeTrainingProgramsFeature(
   const postgresProgramStoreRepository = new PostgresProgramStoreRepository(
     handles.database,
   );
+  const postgresWhatChangedDismissalsRepository =
+    new PostgresWhatChangedDismissalsRepository(handles.database);
   const exerciseLibrary = {
     libraryExercisesPort: new ExerciseLibraryLibraryExercisesAdapter(
       handles.libraryExercisesFacade,
@@ -123,6 +127,7 @@ export function composeTrainingProgramsFeature(
         ownClientPort,
         programStorePort: postgresProgramStoreRepository,
         libraryExercisesPort: exerciseLibrary.libraryExercisesPort,
+        whatChangedDismissalsPort: postgresWhatChangedDismissalsRepository,
       }),
       openOwnExerciseVideoUseCase: new OpenOwnExerciseVideoUseCase({
         ownClientPort,
@@ -131,6 +136,12 @@ export function composeTrainingProgramsFeature(
         exerciseVideosPort: new ExerciseLibraryExerciseVideosAdapter(
           handles.exerciseVideosFacade,
         ),
+      }),
+      dismissWhatChangedUseCase: new DismissWhatChangedUseCase({
+        ownClientPort,
+        programStorePort: postgresProgramStoreRepository,
+        whatChangedDismissalsPort: postgresWhatChangedDismissalsRepository,
+        clockPort: handles.clockPort,
       }),
       readOwnProgramDocumentUseCase: new ReadOwnProgramDocumentUseCase({
         ...planReads,

@@ -35,6 +35,7 @@ import {
   BACK_SQUAT,
   beginnerPlan,
   clientSessionOf,
+  beginnerPlanWith,
   coachClientPage,
   exerciseRow,
   programBuilderPage,
@@ -42,6 +43,8 @@ import {
   programPlan,
   SIGNED_OUT,
   TrainingProgramsJourney,
+  VERSION_ONE_WORDS,
+  VERSION_TWO_WORDS,
 } from "~integration-test-config/training-programs-journey";
 import { toUnixSeconds } from "~integration-test-config/wire-mock/expectations/stripe-api";
 
@@ -456,6 +459,40 @@ describe("starting a new version of a client's published program", () => {
       expect(response.status).toBe(409);
       expect(await response.json()).toEqual({ error: "not-a-draft" });
       expect(await programs.publicationRowsOf(clientId)).toEqual(publications);
+    });
+  });
+
+  describe("the coach's program page", () => {
+    it("lists every version's change note on her program page, the draft's included, and no notice", async () => {
+      // arrange
+      const clientId = await publishedOnFriday();
+      const squat = await storedSquat();
+      await rig.holdClock(VERSION_TWO_STARTED_AT);
+      await expectStatus(programs.startVersion(clientId, COACH_SESSION), 200);
+      await programs.saveOverStoredDraft(
+        clientId,
+        beginnerPlanWith(squat.id, VERSION_TWO_WORDS),
+        VERSION_TWO_WORDS.texts,
+      );
+      await expectStatus(programs.publishStoredDraft(clientId, UTC), 200);
+      await rig.holdClock(VERSION_THREE_STARTED_AT);
+      await expectStatus(programs.startVersion(clientId, COACH_SESSION), 200);
+      await programs.saveOverStoredDraft(
+        clientId,
+        beginnerPlanWith(squat.id, VERSION_ONE_WORDS),
+        { guideTexts: {}, changeNote: "Deload moved a week earlier." },
+      );
+
+      // act
+      const response = await programs.openProgramPage(COACH_SESSION, clientId);
+
+      // assert
+      expect(response.status).toBe(200);
+      const body = await response.text();
+      const page = textNodesOf(body.split("<script")[0] ?? "").join(" ");
+      expect(page).toContain("Squats moved to Friday.");
+      expect(page).toContain("Deload moved a week earlier.");
+      expect(page).not.toContain("What changed");
     });
   });
 

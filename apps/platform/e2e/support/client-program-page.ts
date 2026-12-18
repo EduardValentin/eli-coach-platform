@@ -46,6 +46,106 @@ export class ClientProgramPage {
     ).toContainText(versions.map((version) => `Version ${version}`));
   }
 
+  async expectVersionNote(version: number, text: string): Promise<void> {
+    await expect(
+      this.page
+        .getByRole("region", { name: "Versions", exact: true })
+        .getByRole("listitem")
+        .filter({
+          has: this.page.getByText(`Version ${version}`, { exact: true }),
+        })
+        .getByText(text),
+    ).toBeVisible();
+  }
+
+  private get whatChangedNotice(): Locator {
+    return this.page.getByRole("status").filter({ hasText: "What changed:" });
+  }
+
+  async expectWhatChanged(text: string): Promise<void> {
+    await expect(this.whatChangedNotice).toContainText(`What changed: ${text}`);
+  }
+
+  /** The notice and its text stay within the viewport and its own box, so no word pushes past it. */
+  async expectWhatChangedFits(): Promise<void> {
+    await expect
+      .poll(() =>
+        this.whatChangedNotice.evaluate((notice) => {
+          const box = notice.getBoundingClientRect();
+          const widest = Math.max(
+            ...[...notice.querySelectorAll("p")].map(
+              (line) => line.getBoundingClientRect().right,
+            ),
+          );
+
+          return {
+            insideViewport: box.left >= 0 && box.right <= window.innerWidth,
+            textInsideNotice: widest <= box.right,
+            noOverflow: notice.scrollWidth <= notice.clientWidth,
+          };
+        }),
+      )
+      .toEqual({
+        insideViewport: true,
+        textInsideNotice: true,
+        noOverflow: true,
+      });
+  }
+
+  /** A version's note stays within its row. */
+  async expectVersionNoteFits(version: number): Promise<void> {
+    const row = this.page
+      .getByRole("region", { name: "Versions", exact: true })
+      .getByRole("listitem")
+      .filter({
+        has: this.page.getByText(`Version ${version}`, { exact: true }),
+      });
+
+    await expect
+      .poll(() =>
+        row.evaluate((item) => {
+          const box = item.getBoundingClientRect();
+          const widest = Math.max(
+            ...[...item.querySelectorAll("p")].map(
+              (line) => line.getBoundingClientRect().right,
+            ),
+          );
+
+          return widest <= box.right && item.scrollWidth <= item.clientWidth;
+        }),
+      )
+      .toBe(true);
+  }
+
+  async expectNoWhatChanged(): Promise<void> {
+    await expect(this.whatChangedNotice).toHaveCount(0);
+  }
+
+  async dismissWhatChangedByKeyboard(): Promise<void> {
+    const dismiss = this.whatChangedNotice.getByRole("button", {
+      name: "Dismiss",
+      exact: true,
+    });
+
+    const stored = this.page.waitForResponse(
+      (response) =>
+        response.request().method() === "POST" &&
+        /\/what-changed-dismissal(?:\.data)?$/.test(
+          new URL(response.url()).pathname,
+        ),
+    );
+
+    await dismiss.focus();
+    await this.page.keyboard.press("Enter");
+    expect((await stored).ok()).toBe(true);
+  }
+
+  async expectProgramHeadingFocused(): Promise<void> {
+    await expect(
+      this.page.getByRole("heading", { name: "Program", exact: true }),
+    ).toBeFocused();
+  }
+
   async expectText(text: string): Promise<void> {
     await expect(this.page.getByRole("main").getByText(text)).toBeVisible();
   }

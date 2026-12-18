@@ -9,7 +9,8 @@ export type OwnProgramView =
       state: "published";
       plan: ProgramPlanView;
       reading: ProgramReadingView;
-      versions: { number: number; publishedAt: string }[];
+      versions: { number: number; publishedAt: string; changeNote: string }[];
+      whatChanged: { versionNumber: number; changeNote: string } | null;
     };
 
 export type OwnProgramState = OwnProgramView["state"];

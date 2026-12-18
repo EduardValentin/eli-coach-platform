@@ -11,6 +11,7 @@ import {
   type ProgramTextTarget,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import { documentTitleOf } from "~/bounded-contexts/programs/training-programs/public/program-document";
+import { WHAT_CHANGED_LEAD } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/change-note-lines";
 import { ledBy } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/lead-ins";
 import { parseTemplate } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/program-text";
 import { longDayMonthText } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/calendar-days";
@@ -22,7 +23,6 @@ import { DocumentTextSlot, useShowsText } from "./document-text-slot";
 
 const FOCUS_CLASS =
   "max-w-measure font-heading text-document-card italic lining-nums text-text-primary";
-const CHANGE_NOTE_LEAD = "What changed:";
 
 const TITLE: ProgramTextTarget = { kind: "version", key: "title" };
 const TITLE_LABEL: TextSlotLabel = { text: "Program title", level: 1 };
@@ -109,7 +109,7 @@ export function DocumentCover({ reading }: { reading: DocumentReading }) {
               {(text) => (
                 <Prose
                   paragraphs={ledBy(
-                    CHANGE_NOTE_LEAD,
+                    WHAT_CHANGED_LEAD,
                     parseTemplate(text).paragraphs,
                   )}
                 />
