@@ -226,16 +226,16 @@ describe("the client's versions list", () => {
     expect(row.querySelector("b")).toBeNull();
   });
 
-  it("wraps a note with no break in it", async () => {
-    // arrange, act
-    await renderOwnProgram(withTwoVersions("Squats".repeat(40)));
+  it("shows a note with no break in it whole, as one unbroken word", async () => {
+    // arrange
+    const unbroken = "Squats".repeat(40);
+
+    // act
+    await renderOwnProgram(withTwoVersions(unbroken));
 
     // assert
     const [row] = versionRows() as [HTMLElement];
-    expect(row.querySelector("p + div")).toHaveClass(
-      "break-words",
-      "max-w-prose",
-    );
+    expect(within(row).getByText(unbroken)).toBeInTheDocument();
   });
 
   it("gives every row of her versions list Download PDF named with its version, leading to /client/program/document/<number>", async () => {

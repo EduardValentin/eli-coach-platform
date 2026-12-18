@@ -13,7 +13,7 @@ export function VersionChangeNote({
   if (lines.length === 0) return null;
 
   return (
-    <div className="max-w-prose space-y-2 text-sm leading-relaxed break-words text-text-secondary">
+    <div className="max-w-prose min-w-0 space-y-2 text-sm leading-relaxed wrap-anywhere text-text-secondary">
       {lines.map((line, index) => (
         <p key={index}>
           <Emphasised text={line} />

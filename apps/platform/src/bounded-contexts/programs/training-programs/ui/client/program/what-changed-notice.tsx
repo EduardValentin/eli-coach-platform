@@ -42,11 +42,7 @@ export function WhatChangedNotice({
   };
 
   return (
-    <DismissibleNotice
-      body="paragraphs"
-      className="break-words"
-      onDismiss={dismiss}
-    >
+    <DismissibleNotice body="paragraphs" onDismiss={dismiss}>
       <p>
         <strong className="font-semibold text-text-primary">
           {WHAT_CHANGED_LEAD}

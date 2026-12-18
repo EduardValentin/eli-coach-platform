@@ -265,11 +265,16 @@ describe("the what-changed notice", () => {
     );
   });
 
-  it("wraps a note with no break in it", async () => {
-    // arrange, act
-    await renderNotice({ versionNumber: 2, changeNote: "S".repeat(400) });
+  it("shows a note with no break in it whole, as one unbroken word", async () => {
+    // arrange
+    const unbroken = "S".repeat(400);
+
+    // act
+    await renderNotice({ versionNumber: 2, changeNote: unbroken });
 
     // assert
-    expect(screen.getByRole("status")).toHaveClass("break-words");
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      `What changed: ${unbroken}`,
+    );
   });
 });

@@ -28,7 +28,7 @@ export function DismissibleNotice({
       {body === "paragraph" ? (
         <p className="flex-1 text-sm text-text-secondary">{children}</p>
       ) : (
-        <div className="flex-1 space-y-2 text-sm text-text-secondary">
+        <div className="min-w-0 flex-1 space-y-2 text-sm wrap-anywhere text-text-secondary">
           {children}
         </div>
       )}
