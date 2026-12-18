@@ -46,6 +46,44 @@ export class ClientProgramPage {
     ).toContainText(versions.map((version) => `Version ${version}`));
   }
 
+  async expectVersionNote(version: number, text: string): Promise<void> {
+    await expect(
+      this.page
+        .getByRole("region", { name: "Versions", exact: true })
+        .getByRole("listitem")
+        .filter({ hasText: new RegExp(`Version ${version}\\b`) })
+        .getByText(text),
+    ).toBeVisible();
+  }
+
+  private get whatChangedNotice(): Locator {
+    return this.page.getByRole("status").filter({ hasText: "What changed:" });
+  }
+
+  async expectWhatChanged(text: string): Promise<void> {
+    await expect(this.whatChangedNotice).toContainText(`What changed: ${text}`);
+  }
+
+  async expectNoWhatChanged(): Promise<void> {
+    await expect(this.whatChangedNotice).toHaveCount(0);
+  }
+
+  async dismissWhatChangedByKeyboard(): Promise<void> {
+    const dismiss = this.whatChangedNotice.getByRole("button", {
+      name: "Dismiss",
+      exact: true,
+    });
+
+    await dismiss.focus();
+    await this.page.keyboard.press("Enter");
+  }
+
+  async expectProgramHeadingFocused(): Promise<void> {
+    await expect(
+      this.page.getByRole("heading", { name: "Program", exact: true }),
+    ).toBeFocused();
+  }
+
   async expectText(text: string): Promise<void> {
     await expect(this.page.getByRole("main").getByText(text)).toBeVisible();
   }

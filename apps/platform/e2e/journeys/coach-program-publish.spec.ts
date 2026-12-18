@@ -1,4 +1,4 @@
-import { expect, type Browser, type Page } from "@playwright/test";
+import { expect } from "@playwright/test";
 
 import { programDocumentPath } from "~/bounded-contexts/programs/training-programs/public/paths";
 
@@ -18,6 +18,7 @@ import {
   WARM_UP_LIBRARY,
   type Weekday,
 } from "../support/session-library";
+import { viewFrom } from "../support/second-view";
 import { recordAnswersApproved } from "../support/submitted-clients";
 import { paidThrough } from "../support/subscribed-clients";
 import { readStripeSubscription } from "../support/stripe-subscriptions";
@@ -126,22 +127,6 @@ function dayMonthOfPlanDayIn(
     timeZone,
     (planDay.week - 1) * DAYS_PER_WEEK + daysIntoWeek,
   );
-}
-
-async function viewFrom(
-  signedIn: Page,
-  view: { browser: Browser; appUrl: string; timeZone: string; path: string },
-): Promise<Page> {
-  const context = await view.browser.newContext({
-    baseURL: view.appUrl,
-    storageState: await signedIn.context().storageState(),
-    timezoneId: view.timeZone,
-  });
-  const page = await context.newPage();
-
-  await page.goto(view.path);
-
-  return page;
 }
 
 test(

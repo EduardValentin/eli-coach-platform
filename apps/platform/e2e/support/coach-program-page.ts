@@ -347,6 +347,24 @@ export class CoachProgramPage {
     }
   }
 
+  async expectVersionNote(version: number, text: string): Promise<void> {
+    await expect(
+      this.versions
+        .getByRole("listitem")
+        .filter({ hasText: new RegExp(`Version ${version}\\b`) })
+        .getByText(text),
+    ).toBeVisible();
+  }
+
+  async expectNoWhatChangedNotice(): Promise<void> {
+    await expect(
+      this.page.getByText("What changed:", { exact: true }),
+    ).toHaveCount(0);
+    await expect(
+      this.page.getByRole("button", { name: "Dismiss", exact: true }),
+    ).toHaveCount(0);
+  }
+
   async expectVersionListed(version: number): Promise<void> {
     const listed = this.versions
       .getByRole("listitem")
