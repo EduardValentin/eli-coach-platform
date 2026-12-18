@@ -4,6 +4,7 @@ import {
   AnnounceProgramPublicationUseCase,
   DiscardProgramDraftUseCase,
   DismissWhatChangedUseCase,
+  FindPublishedProgramUseCase,
   OpenOwnExerciseVideoUseCase,
   PublishProgramUseCase,
   ReadOwnExerciseUseCase,
@@ -30,12 +31,14 @@ import type { ClientLookupFacade } from "~/bounded-contexts/clients/public/clien
 import type { CoachingEndedFacade } from "~/bounded-contexts/sales/public/coaching-ended-facade";
 import type { PaidPeriodFacade } from "~/bounded-contexts/sales/public/paid-period-facade";
 import type { ProgramWorkStartFacade } from "~/bounded-contexts/sales/public/program-work-start-facade";
+import type { PublishedProgramFacade } from "~/bounded-contexts/programs/training-programs/public/published-program-facade";
 import type { ProductEmailPort } from "~/shared/email/index.server";
 import type { LoggerPort } from "~/shared/logging/logger-port.server";
 
 import { OwnProgramController } from "~/bounded-contexts/programs/training-programs/adapters/inbound/http/client/own-program-controller.server";
 import { CoachProgramController } from "~/bounded-contexts/programs/training-programs/adapters/inbound/http/coach/coach-program-controller.server";
 import type { TrainingProgramsFeature } from "~/bounded-contexts/programs/training-programs/adapters/inbound/http/context.server";
+import { PublishedProgramFacadeAdapter } from "~/bounded-contexts/programs/training-programs/adapters/inbound/facades/published-program-facade-adapter.server";
 import { ClientsCheckInWeekdayAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/clients/clients-check-in-weekday-adapter.server";
 import { ClientsClientContactAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/clients/clients-client-contact-adapter.server";
 import { ClientsProgramBellAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/clients/clients-program-bell-adapter.server";
@@ -74,6 +77,27 @@ type TrainingProgramsFeatureHandles = {
   appBasePath: string;
   contactEmail: string;
 };
+
+type TrainingProgramsFacadesComposition = {
+  handles: { publishedProgramFacade: PublishedProgramFacade };
+};
+
+export function composeTrainingProgramsFacades(handles: {
+  database: DatabaseClient;
+}): TrainingProgramsFacadesComposition {
+  return {
+    handles: {
+      publishedProgramFacade: new PublishedProgramFacadeAdapter({
+        findPublishedProgramUseCase: new FindPublishedProgramUseCase({
+          programStorePort: new PostgresProgramStoreRepository(
+            handles.database,
+          ),
+        }),
+        unitOfWork: createUnitOfWork(handles.database),
+      }),
+    },
+  };
+}
 
 export function composeTrainingProgramsFeature(
   handles: TrainingProgramsFeatureHandles,

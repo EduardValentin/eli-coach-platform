@@ -186,6 +186,7 @@ export {
   type ProgramVersionSnapshot,
 } from "./program-version";
 export { type VersionDocument } from "./version-document";
+export { FindPublishedProgramUseCase } from "./find-published-program-use-case";
 export { type ProgramWorkStartPort } from "./program-work-start-port";
 export {
   ReadProgramCardUseCase,

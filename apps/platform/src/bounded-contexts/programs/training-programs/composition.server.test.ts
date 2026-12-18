@@ -3,9 +3,19 @@ import { describe, expect, it, vi } from "vitest";
 import type { SessionAccount } from "~/bounded-contexts/access/public/session";
 import type { ClientCoachingDto } from "~/bounded-contexts/clients/public/client-coaching-facade";
 
+import { programsTable } from "~/bounded-contexts/programs/training-programs/adapters/outbound/persistence/schema.server";
 import { createRequestArgs } from "~/composition-root/test-support/request-args";
 
-import { composeTrainingProgramsFeature } from "./composition.server";
+import {
+  CREATED_AT,
+  FIRST_PUBLISHED_AT,
+  snapshotOf,
+} from "~test-support/version-documents";
+
+import {
+  composeTrainingProgramsFacades,
+  composeTrainingProgramsFeature,
+} from "./composition.server";
 
 const COACH: SessionAccount = {
   authSubjectId: "user_coach",
@@ -18,6 +28,8 @@ const ANA_ACCOUNT: SessionAccount = {
   id: "acct_ana",
   role: "CLIENT",
 };
+
+const PROGRAM_ID = "5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a";
 
 const EXERCISE_ID = "0b8d2f7e-2f55-4d3e-9d7c-7d7a3f1c2b10";
 
@@ -203,6 +215,25 @@ describe("composeTrainingProgramsFeature", () => {
   });
 });
 
+describe("composeTrainingProgramsFacades", () => {
+  it("answers a client's published program from the programs table through the facade it composes", async () => {
+    // arrange
+    const { handles } = composeTrainingProgramsFacades({
+      database: databaseHoldingPublishedProgram(),
+    });
+
+    // act
+    const published =
+      await handles.publishedProgramFacade.publishedProgramOf(CLIENT_ID);
+
+    // assert
+    expect(published).toEqual({
+      programId: PROGRAM_ID,
+      dayOne: FIRST_PUBLISHED_AT.toISOString(),
+    });
+  });
+});
+
 function clientArgs(request: Request) {
   return createRequestArgs({
     session: { account: ANA_ACCOUNT, kind: "authenticated" },
@@ -264,6 +295,43 @@ function createHandles() {
     appBasePath: "",
     contactEmail: "hello@evoa.fit",
   };
+}
+
+function databaseHoldingPublishedProgram(): DatabaseClient {
+  const [version] = [
+    snapshotOf(1, "published", {
+      header: { title: "Plan", focus: "", personalNote: "" },
+      plan: { blocks: [] },
+      nutritionNotes: "",
+      lifestyleNotes: "",
+    }),
+  ];
+  const programRow = {
+    id: PROGRAM_ID,
+    clientId: CLIENT_ID,
+    goal: "Build muscle",
+    level: "beginner",
+    language: "en",
+    createdAt: CREATED_AT,
+    updatedAt: CREATED_AT,
+    dayOne: FIRST_PUBLISHED_AT,
+  };
+  const executor = {
+    select: () => ({
+      from: (table: unknown) => ({
+        where: () =>
+          table === programsTable
+            ? { limit: async () => [programRow] }
+            : { orderBy: async () => [{ programId: PROGRAM_ID, ...version }] },
+      }),
+    }),
+  };
+
+  return {
+    ...executor,
+    transaction: (work: (transaction: unknown) => Promise<unknown>) =>
+      work(executor),
+  } as unknown as DatabaseClient;
 }
 
 function createDatabaseWithoutProgramsThatRefusesWrites(): DatabaseClient {
