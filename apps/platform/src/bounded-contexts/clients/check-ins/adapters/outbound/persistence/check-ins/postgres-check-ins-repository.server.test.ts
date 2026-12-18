@@ -211,6 +211,62 @@ describe("PostgresCheckInsRepository#listAll", () => {
   });
 });
 
+describe("PostgresCheckInsRepository#findNextWeekly", () => {
+  const after = new Date("2026-10-19T08:00:00.000Z");
+
+  it("finds her earliest weekly check-in after an instant, whatever its status", async () => {
+    // arrange
+    const database = createDatabaseFiltering([CLASH_ROW]);
+    const postgresCheckInsRepository = new PostgresCheckInsRepository(
+      database.client,
+    );
+
+    // act
+    const next = await postgresCheckInsRepository.findNextWeekly({
+      clientId: CLASH_ROW.clientId,
+      after,
+    });
+
+    // assert
+    expect(next?.toSnapshot()).toMatchObject({
+      id: CLASH_ROW.id,
+      kind: "recurring",
+      recordedStatus: "clash",
+    });
+    const filter = dialect.sqlToQuery(database.filterOf());
+    expect(filter.sql).toBe(
+      `("app"."check_ins"."client_id" = $1 and "app"."check_ins"."kind" = $2 and "app"."check_ins"."starts_at" > $3 and "app"."check_ins"."withdrawn_with_series_at" is null)`,
+    );
+    expect(filter.params).toEqual([
+      CLASH_ROW.clientId,
+      "recurring",
+      after.toISOString(),
+    ]);
+    expect(
+      database
+        .orderingsOf()
+        .map((ordering) => dialect.sqlToQuery(ordering).sql),
+    ).toEqual([`"app"."check_ins"."starts_at" asc`]);
+    expect(database.limitOf()).toBe(1);
+  });
+
+  it("finds no weekly check-in when none is ahead", async () => {
+    // arrange
+    const postgresCheckInsRepository = new PostgresCheckInsRepository(
+      createDatabaseFiltering([]).client,
+    );
+
+    // act
+    const next = await postgresCheckInsRepository.findNextWeekly({
+      clientId: CLASH_ROW.clientId,
+      after,
+    });
+
+    // assert
+    expect(next).toBeNull();
+  });
+});
+
 function createDatabaseReturning(rows: readonly unknown[]): DatabaseClient {
   return {
     select: vi.fn().mockReturnValue(createQueryChain(rows)),
@@ -232,13 +288,23 @@ function createQueryChain(rows: readonly unknown[]) {
 
 function createDatabaseFiltering(rows: readonly unknown[]) {
   const where = vi.fn<(condition: SQL) => unknown>();
-  const chain = Object.assign(createQueryChain(rows), { where });
+  const orderBy = vi.fn<(...orderings: SQL[]) => unknown>();
+  const limit = vi.fn<(count: number) => unknown>();
+  const chain = Object.assign(createQueryChain(rows), {
+    where,
+    orderBy,
+    limit,
+  });
   where.mockReturnValue(chain);
+  orderBy.mockReturnValue(chain);
+  limit.mockReturnValue(chain);
 
   return {
     client: {
       select: vi.fn().mockReturnValue(chain),
     } as unknown as DatabaseClient,
     filterOf: () => where.mock.calls[0][0],
+    orderingsOf: () => orderBy.mock.calls[0],
+    limitOf: () => limit.mock.calls[0][0],
   };
 }

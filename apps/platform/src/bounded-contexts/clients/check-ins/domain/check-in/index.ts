@@ -70,6 +70,7 @@ export {
 } from "./decline-check-in-use-case";
 export { ExtendCheckInSeriesUseCase } from "./extend-check-in-series-use-case";
 export { FindNextClientCheckInUseCase } from "./find-next-client-check-in-use-case";
+export { FindNextWeeklyCheckInUseCase } from "./find-next-weekly-check-in-use-case";
 export { ListClientCheckInsUseCase } from "./list-client-check-ins-use-case";
 export { ListCoachCheckInsUseCase } from "./list-coach-check-ins-use-case";
 export { ListCoachCheckInsAwaitingUseCase } from "./list-coach-check-ins-awaiting-use-case";

@@ -56,6 +56,7 @@ function createResolveJoin(options?: {
     settle: vi.fn(),
     move: vi.fn(),
     endCoaching: vi.fn(),
+    findNextWeekly: vi.fn(),
   } satisfies CheckInsPort;
   const clients = {
     findByAuthSubjectId: vi.fn().mockResolvedValue(

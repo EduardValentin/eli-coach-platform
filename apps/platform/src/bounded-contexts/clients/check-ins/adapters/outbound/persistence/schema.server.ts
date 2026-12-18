@@ -95,6 +95,9 @@ export const checkInsTable = appSchema.table(
       .references(() => coachTimeReservationsTable.id, {
         onDelete: "restrict",
       }),
+    withdrawnWithSeriesAt: timestamp("withdrawn_with_series_at", {
+      withTimezone: true,
+    }),
   },
   (table) => [
     index("check_ins_client_id_starts_at_idx").on(

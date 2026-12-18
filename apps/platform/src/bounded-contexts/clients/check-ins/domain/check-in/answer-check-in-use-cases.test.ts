@@ -85,6 +85,7 @@ function createPorts(options?: {
         options?.found === undefined ? checkIn() : options.found,
       ),
     listForClient: vi.fn().mockResolvedValue([]),
+    findNextWeekly: vi.fn(),
     listAll: vi.fn().mockResolvedValue([]),
     settle: vi
       .fn()

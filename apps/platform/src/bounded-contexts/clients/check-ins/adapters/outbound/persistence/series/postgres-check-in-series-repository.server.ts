@@ -252,6 +252,17 @@ export class PostgresCheckInSeriesRepository implements CheckInSeriesRecordsPort
         );
     }
 
+    await this.executor
+      .update(checkInsTable)
+      .set({ withdrawnWithSeriesAt: at })
+      .where(
+        and(
+          eq(checkInsTable.seriesId, seriesId),
+          gte(checkInsTable.startsAt, startsFrom),
+          isNull(checkInsTable.withdrawnWithSeriesAt),
+        ),
+      );
+
     return {
       cancelledIds: cancelled.map(({ id }) => id),
       freedReservationIds: heldReservationIdsOf(cancelled),

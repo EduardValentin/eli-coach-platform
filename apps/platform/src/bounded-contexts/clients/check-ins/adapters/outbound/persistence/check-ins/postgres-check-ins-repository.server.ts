@@ -82,6 +82,30 @@ export class PostgresCheckInsRepository implements CheckInsPort {
     return rows.map((row) => checkInOf(row));
   }
 
+  async findNextWeekly({
+    clientId,
+    after,
+  }: {
+    clientId: string;
+    after: Date;
+  }): Promise<CheckIn | null> {
+    const [row] = await this.executor
+      .select()
+      .from(checkInsTable)
+      .where(
+        and(
+          eq(checkInsTable.clientId, clientId),
+          eq(checkInsTable.kind, "recurring"),
+          gt(checkInsTable.startsAt, after),
+          isNull(checkInsTable.withdrawnWithSeriesAt),
+        ),
+      )
+      .orderBy(asc(checkInsTable.startsAt))
+      .limit(1);
+
+    return row ? checkInOf(row) : null;
+  }
+
   async listAll(): Promise<CheckIn[]> {
     const rows = await this.executor
       .select()

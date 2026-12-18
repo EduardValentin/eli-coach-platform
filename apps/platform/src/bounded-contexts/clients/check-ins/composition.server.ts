@@ -10,6 +10,7 @@ import {
   DeclineCheckInUseCase,
   ExtendCheckInSeriesUseCase,
   FindNextClientCheckInUseCase,
+  FindNextWeeklyCheckInUseCase,
   ListClientCheckInsUseCase,
   ListCoachCheckInsAwaitingUseCase,
   ListCoachCheckInsUseCase,
@@ -31,6 +32,7 @@ import type {
 } from "~/bounded-contexts/clients/clients/public";
 import type { NotificationInboxPort } from "~/bounded-contexts/clients/notifications/public";
 import type { CoachingPeriodsFacade } from "~/bounded-contexts/clients/public/coaching-periods-facade";
+import type { WeeklyCheckInCallsFacade } from "~/bounded-contexts/clients/public/weekly-check-in-calls-facade";
 import type { CoachTimeFacade } from "~/bounded-contexts/scheduling/public/coach-time-facade";
 import type { MeetingRoomFacade } from "~/bounded-contexts/scheduling/public/meeting-room-facade";
 import type { OpenSlotsFacade } from "~/bounded-contexts/scheduling/public/open-slots-facade";
@@ -51,6 +53,7 @@ import { InboxCheckInNoticesAdapter } from "~/bounded-contexts/clients/check-ins
 import { ClientsClientIdentitiesAdapter } from "~/bounded-contexts/clients/check-ins/adapters/outbound/clients/clients-client-identities-adapter.server";
 import { ClientsClientReachAdapter } from "~/bounded-contexts/clients/check-ins/adapters/outbound/clients/clients-client-reach-adapter.server";
 import { CoachingPeriodsFacadeAdapter } from "~/bounded-contexts/clients/check-ins/adapters/inbound/facades/coaching-periods-facade-adapter.server";
+import { WeeklyCheckInCallsFacadeAdapter } from "~/bounded-contexts/clients/check-ins/adapters/inbound/facades/weekly-check-in-calls-facade-adapter.server";
 import { PostgresCheckInSeriesRepository } from "~/bounded-contexts/clients/check-ins/adapters/outbound/persistence/series/postgres-check-in-series-repository.server";
 import { EmailCheckInNotificationsAdapter } from "~/bounded-contexts/clients/check-ins/adapters/outbound/email/email-check-in-notifications-adapter.server";
 import type { CheckInsFeature } from "~/bounded-contexts/clients/check-ins/adapters/inbound/http/context.server";
@@ -75,7 +78,10 @@ type CheckInsFeatureHandles = {
 };
 
 type CheckInsComposition = {
-  facades: { coachingPeriodsFacade: CoachingPeriodsFacade };
+  facades: {
+    coachingPeriodsFacade: CoachingPeriodsFacade;
+    weeklyCheckInCallsFacade: WeeklyCheckInCallsFacade;
+  };
   feature: CheckInsFeature;
 };
 
@@ -164,6 +170,12 @@ export function composeCheckInsFeature(
         cancelCheckInsAfterCoachingEndUseCase,
         extendCheckInSeriesUseCase,
         checkInIncidentsPort: checkInsIncidentsAdapter,
+        unitOfWork,
+      }),
+      weeklyCheckInCallsFacade: new WeeklyCheckInCallsFacadeAdapter({
+        findNextWeeklyCheckInUseCase: new FindNextWeeklyCheckInUseCase({
+          checkInsPort: postgresCheckInsRepository,
+        }),
         unitOfWork,
       }),
     },

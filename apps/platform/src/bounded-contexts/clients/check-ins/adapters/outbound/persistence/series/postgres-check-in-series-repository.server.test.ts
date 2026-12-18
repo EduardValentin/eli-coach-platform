@@ -3,9 +3,14 @@ import {
   CheckInSeries,
   type CheckInSeriesSnapshot,
 } from "~/bounded-contexts/clients/check-ins/domain/check-in";
+import type { SQL } from "drizzle-orm";
+import { PgDialect } from "drizzle-orm/pg-core";
 import { describe, expect, it, vi } from "vitest";
 
-import { checkInConstraints } from "~/bounded-contexts/clients/check-ins/adapters/outbound/persistence/schema.server";
+import {
+  checkInConstraints,
+  checkInsTable,
+} from "~/bounded-contexts/clients/check-ins/adapters/outbound/persistence/schema.server";
 
 import { PostgresCheckInSeriesRepository } from "./postgres-check-in-series-repository.server";
 
@@ -24,6 +29,8 @@ const SERIES_ROW: CheckInSeriesSnapshot = {
   changedAt: null,
   stoppedAt: null,
 };
+
+const dialect = new PgDialect();
 
 const WEEK_ROW = {
   id: "6f2b9c1e-4d3a-4e8b-9a7c-1d2e3f4a5b6c",
@@ -153,6 +160,76 @@ describe("PostgresCheckInSeriesRepository#start", () => {
   });
 });
 
+describe("PostgresCheckInSeriesRepository#stop", () => {
+  it("stamps every week of the series from the stop on as withdrawn with its series, cancelled ones included", async () => {
+    // arrange
+    const at = new Date("2026-10-20T09:00:00.000Z");
+    const database = createDatabaseRecordingUpdates([
+      [{ clientId: CLIENT_ID }],
+      [{ id: WEEK_ROW.id, reservationId: null }],
+    ]);
+    const postgresCheckInSeriesRepository = seriesOver(database.client);
+
+    // act
+    const result = await postgresCheckInSeriesRepository.stop({
+      seriesId: SERIES_ROW.id,
+      expected: { changedAt: null },
+      at,
+    });
+
+    // assert
+    expect(result).toEqual({
+      status: "stopped",
+      cancelledIds: [WEEK_ROW.id],
+      freedReservationIds: [],
+    });
+    const stamp = database.stampsOfWithdrawnWeeks();
+    expect(stamp).toHaveLength(1);
+    expect(stamp[0]?.values).toEqual({ withdrawnWithSeriesAt: at });
+    const filter = dialect.sqlToQuery(stamp[0]?.condition as SQL);
+    expect(filter.sql).toBe(
+      `("app"."check_ins"."series_id" = $1 and "app"."check_ins"."starts_at" >= $2 and "app"."check_ins"."withdrawn_with_series_at" is null)`,
+    );
+    expect(filter.params).toEqual([SERIES_ROW.id, at.toISOString()]);
+  });
+});
+
+describe("PostgresCheckInSeriesRepository#change", () => {
+  it("stamps the replaced weeks when the series is changed, from the change on", async () => {
+    // arrange
+    const at = new Date("2026-10-20T09:00:00.000Z");
+    const startsFrom = new Date("2026-10-21T00:00:00.000Z");
+    const database = createDatabaseRecordingUpdates([[]]);
+    const postgresCheckInSeriesRepository = seriesOver(database.client);
+
+    // act
+    const result = await postgresCheckInSeriesRepository.change({
+      series: CheckInSeries.reconstitute({
+        ...SERIES_ROW,
+        weekday: "friday",
+        changedAt: at,
+      }),
+      expected: { weekday: "wednesday", hour: 18, changedAt: null },
+      startsFrom,
+      at,
+    });
+
+    // assert
+    expect(result).toEqual({
+      status: "changed",
+      cancelledIds: [],
+      freedReservationIds: [],
+    });
+    const stamp = database.stampsOfWithdrawnWeeks();
+    expect(stamp).toHaveLength(1);
+    expect(stamp[0]?.values).toEqual({ withdrawnWithSeriesAt: at });
+    expect(dialect.sqlToQuery(stamp[0]?.condition as SQL).params).toEqual([
+      SERIES_ROW.id,
+      startsFrom.toISOString(),
+    ]);
+  });
+});
+
 function seriesOver(database: DatabaseClient) {
   return new PostgresCheckInSeriesRepository(database);
 }
@@ -177,4 +254,71 @@ function createDatabaseFailingTransactions(failure: Error): DatabaseClient {
     execute: vi.fn().mockResolvedValue(undefined),
     transaction: vi.fn().mockRejectedValue(failure),
   } as unknown as DatabaseClient;
+}
+
+type RecordedUpdate = {
+  table: unknown;
+  values: Record<string, unknown>;
+  condition: SQL | undefined;
+};
+
+function createDatabaseRecordingUpdates(selections: readonly unknown[][]) {
+  const updates: RecordedUpdate[] = [];
+  const select = vi.fn();
+
+  for (const rows of selections) {
+    select.mockReturnValueOnce(createLockingQueryChain(rows));
+  }
+
+  const update = vi.fn((table: unknown) => {
+    const recorded: RecordedUpdate = {
+      table,
+      values: {},
+      condition: undefined,
+    };
+    updates.push(recorded);
+    const chain = {
+      set: (values: Record<string, unknown>) => {
+        recorded.values = values;
+
+        return chain;
+      },
+      where: (condition: SQL) => {
+        recorded.condition = condition;
+
+        return chain;
+      },
+      returning: () => Promise.resolve([{ id: SERIES_ROW.id }]),
+      then: (onFulfilled: (value: readonly unknown[]) => unknown) =>
+        Promise.resolve([]).then(onFulfilled),
+    };
+
+    return chain;
+  });
+
+  return {
+    client: {
+      execute: vi.fn().mockResolvedValue(undefined),
+      select,
+      update,
+    } as unknown as DatabaseClient,
+    stampsOfWithdrawnWeeks: () =>
+      updates.filter(
+        ({ table, values }) =>
+          table === checkInsTable && "withdrawnWithSeriesAt" in values,
+      ),
+  };
+}
+
+function createLockingQueryChain(rows: readonly unknown[]) {
+  const chain = {
+    from: () => chain,
+    where: () => chain,
+    limit: () => chain,
+    for: () => chain,
+    then: (onFulfilled: (value: readonly unknown[]) => unknown) =>
+      Promise.resolve(rows).then(onFulfilled),
+  };
+
+  return chain;
 }

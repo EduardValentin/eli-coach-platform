@@ -305,6 +305,25 @@ describe("check-in series integration", () => {
       );
     });
 
+    it("leaves a week the coach cancels on its own unstamped", async () => {
+      // arrange
+      const clientId = await submittedAna();
+      const seriesId = await checkIns.seriesSetUp({
+        clientId,
+        ...THURSDAY_EVENINGS,
+      });
+      const [first] = await checkIns.seriesWeekRowsOf(seriesId);
+
+      // act
+      await checkIns.cancel(COACH_SESSION, first?.id ?? "");
+
+      // assert
+      expect((await checkIns.seriesWeekRowsOf(seriesId)).at(0)).toMatchObject({
+        status: "cancelled",
+        withdrawnWithSeriesAt: null,
+      });
+    });
+
     it("moves a clash to a new time that waits for her, spending no move and holding the new hour", async () => {
       // arrange
       const clientId = await submittedAna();
@@ -421,6 +440,35 @@ describe("check-in series integration", () => {
       ]);
     });
 
+    it("stamps the replaced weeks when the coach changes the series, and leaves the new weeks unstamped", async () => {
+      // arrange
+      const clientId = await submittedAna();
+      const seriesId = await checkIns.seriesSetUp({
+        clientId,
+        ...THURSDAY_EVENINGS,
+      });
+
+      // act
+      await checkIns.changeSeries(COACH_SESSION, seriesId, FRIDAY_EVENINGS);
+
+      // assert
+      const weeks = await checkIns.seriesWeekRowsOf(seriesId);
+      const thursdays = weeks.filter(
+        ({ startsAt }) => startsAt.getUTCDay() === 4,
+      );
+      const fridays = weeks.filter(
+        ({ startsAt }) => startsAt.getUTCDay() === 5,
+      );
+      expect(thursdays).toHaveLength(WEEKS_IN_HER_PERIOD);
+      expect(
+        thursdays.map(({ withdrawnWithSeriesAt }) => withdrawnWithSeriesAt),
+      ).toEqual(thursdays.map(() => NOW));
+      expect(fridays).toHaveLength(WEEKS_IN_HER_PERIOD);
+      expect(
+        fridays.map(({ withdrawnWithSeriesAt }) => withdrawnWithSeriesAt),
+      ).toEqual(fridays.map(() => null));
+    });
+
     it("emails her the new weekday and time and the first new week", async () => {
       // arrange
       const clientId = await submittedAna();
@@ -495,6 +543,30 @@ describe("check-in series integration", () => {
       expect(emails[0]?.text).toContain(
         "Your coach will arrange any next check-in with you.",
       );
+    });
+
+    it("stamps the future weeks as withdrawn with their series when the coach stops it", async () => {
+      // arrange
+      const clientId = await submittedAna();
+      const seriesId = await checkIns.seriesSetUp({
+        clientId,
+        ...THURSDAY_EVENINGS,
+      });
+      const [first] = await checkIns.seriesWeekRowsOf(seriesId);
+      await checkIns.cancel(COACH_SESSION, first?.id ?? "");
+
+      // act
+      await checkIns.stopSeries(COACH_SESSION, seriesId);
+
+      // assert
+      const weeks = await checkIns.seriesWeekRowsOf(seriesId);
+      expect(weeks).toHaveLength(WEEKS_IN_HER_PERIOD);
+      expect(weeks.filter(({ startsAt }) => startsAt > NOW)).toHaveLength(
+        WEEKS_IN_HER_PERIOD,
+      );
+      expect(
+        weeks.map(({ withdrawnWithSeriesAt }) => withdrawnWithSeriesAt),
+      ).toEqual(weeks.map(() => NOW));
     });
 
     it("lets the coach set up a new weekly check-in once the last one stopped", async () => {
