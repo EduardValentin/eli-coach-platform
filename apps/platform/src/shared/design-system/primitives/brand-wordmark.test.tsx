@@ -52,4 +52,27 @@ describe("BrandWordmark", () => {
     expect(wordmark).toHaveClass("text-4xl");
     expect(wordmark).toHaveAttribute("aria-hidden", "true");
   });
+
+  it("cancels the spacing after its last letter so a centred logo sits on centre", () => {
+    // arrange
+    // act
+    render(<BrandWordmark />);
+
+    // assert
+    expect(screen.getByTestId("brand-wordmark")).toHaveClass(
+      "-mr-(--tracking-wordmark)",
+    );
+  });
+
+  it("draws only its initial in the compact form and is still announced as Evoa", () => {
+    // arrange
+    // act
+    render(<BrandWordmark form="initial" />);
+
+    // assert
+    const initial = screen.getByRole("img", { name: "Evoa" });
+    expect(initial).toHaveTextContent(/^E$/);
+    expect(initial).toHaveAttribute("data-testid", "brand-initial");
+    expect(initial).toHaveClass("font-heading", "font-medium", "leading-none");
+  });
 });

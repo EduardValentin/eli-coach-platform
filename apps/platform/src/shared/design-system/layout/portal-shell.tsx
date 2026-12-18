@@ -197,8 +197,12 @@ function PortalTopBar(props: PortalTopBarProps) {
       aria-label={label}
       className="fixed inset-x-0 top-0 z-50 flex h-[calc(env(safe-area-inset-top)+4rem)] items-center justify-between rounded-field border-b border-border-subtle bg-surface-base px-6 pt-[env(safe-area-inset-top)] text-text-primary shadow-card lg:hidden"
     >
-      <div className="flex min-w-0 items-center gap-3">{brand}</div>
-      {children && <div className="flex items-center gap-4">{children}</div>}
+      <div className="@container flex min-w-0 flex-1 items-center gap-3">
+        {brand}
+      </div>
+      {children && (
+        <div className="flex shrink-0 items-center gap-4">{children}</div>
+      )}
     </header>
   );
 }

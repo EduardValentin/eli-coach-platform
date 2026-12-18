@@ -87,8 +87,9 @@ function CoachBrand() {
 function CoachTopBarBrand() {
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-      <BrandWordmark className="text-lg" />
-      <span className="text-sm font-medium text-text-primary">
+      <BrandWordmark className="hidden text-lg @min-[4.5rem]:inline" />
+      <BrandWordmark className="text-lg @min-[4.5rem]:hidden" form="initial" />
+      <span className="hidden text-sm font-medium text-text-primary @min-[6rem]:inline">
         Coach Portal
       </span>
     </div>

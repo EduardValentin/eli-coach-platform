@@ -318,6 +318,20 @@ describe("CoachLayoutRoute", () => {
     expect(screen.getAllByText("Coach Portal")).toHaveLength(2);
   });
 
+  it("keeps a compact initial in the top bar for when enlarged text leaves no room for the full logo", async () => {
+    // arrange, act
+    renderCoachLayout();
+
+    // assert
+    const topBar = await screen.findByRole("banner", {
+      name: "Coach portal top bar",
+    });
+    expect(within(topBar).getByTestId("brand-initial")).toHaveAccessibleName(
+      "Evoa",
+    );
+    expect(within(topBar).getByTestId("brand-wordmark")).toBeInTheDocument();
+  });
+
   it("carries her notification bell in the sidebar and the top bar, named for what waits unread", async () => {
     // arrange, act
     renderCoachLayout("/coach", { checkInsAwaiting: 0 }, REQUEST_BELL);
