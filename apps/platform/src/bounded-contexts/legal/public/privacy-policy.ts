@@ -195,7 +195,7 @@ export const PRIVACY_POLICY = {
             {
               term: "Coaching and training data",
               description: [
-                "For clients: the onboarding profile (name, age, gender), unit preferences, calorie and macro targets, training goals, assigned plans, logged workouts (weights, repetitions, rest times, exercise swaps, personal records), check-in schedules, and messages exchanged with the coach.",
+                "For clients: the onboarding profile (name, age, gender), unit preferences, calorie and macro targets, training goals, assigned plans, logged workouts (weights, repetitions, rest times, exercise swaps, personal records), check-in schedules, the answers in the check-in forms you send your coach (how you felt, your energy and sleep, the sessions you did, what went well and what was hard, how easy the nutrition guidance was to follow, and your comments), and messages exchanged with the coach.",
               ],
             },
             {
@@ -213,7 +213,7 @@ export const PRIVACY_POLICY = {
             {
               term: "Menstrual cycle and health data",
               description: [
-                "Only with your explicit consent: cycle regularity, average cycle and period lengths, health conditions, common symptoms, and period log entries with dates, flow intensity, symptoms, and optional notes.",
+                "Only with your explicit consent: cycle regularity, average cycle and period lengths, health conditions, common symptoms, period log entries with dates, flow intensity, symptoms, and optional notes, and any pain or discomfort you report in a check-in form, with where and when you feel it.",
               ],
             },
             {
@@ -408,6 +408,12 @@ export const PRIVACY_POLICY = {
             "Cycle and health information — cycle regularity, average cycle and period lengths, conditions, symptoms, and period log entries — is special-category data. Evoa Fitness processes it only with your explicit consent under ",
             gdprExplicitConsentLink,
             ", collected as a separate, dedicated step during client onboarding, and uses it only to adapt your training and nutrition guidance.",
+          ],
+        },
+        {
+          kind: "paragraph",
+          content: [
+            "Pain or discomfort you report in a check-in form, with where and when you feel it, is special-category data too. Evoa Fitness processes it only under the explicit consent collected during client onboarding, and it is visible only to you and your coach.",
           ],
         },
         {
