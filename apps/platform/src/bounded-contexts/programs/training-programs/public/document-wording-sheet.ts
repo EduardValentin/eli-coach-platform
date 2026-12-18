@@ -40,7 +40,6 @@ export type DocumentWording = {
     warmUpSetTerm: string;
     warmUpSetText: string;
     warmUpSetLogText: string;
-    progressionTitle: string;
   };
   closing: { nutrition: string; lifestyle: string };
   dates: {

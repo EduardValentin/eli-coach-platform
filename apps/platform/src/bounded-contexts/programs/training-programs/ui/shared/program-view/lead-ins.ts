@@ -1,9 +1,6 @@
-import { ENGLISH_DOCUMENT_WORDING } from "~/bounded-contexts/programs/training-programs/public/document-wording-english";
-
 import type { TemplateParagraph } from "./program-text";
 
-export const PROGRESSION_TITLE =
-  ENGLISH_DOCUMENT_WORDING.readingGuide.progressionTitle;
+export const PROGRESSION_TITLE = "How to progress";
 
 /** The lead-in of a coach's own progression rule, wherever the rule is printed. */
 export const CUSTOM_PROGRESSION_LEAD = `${PROGRESSION_TITLE}.`;

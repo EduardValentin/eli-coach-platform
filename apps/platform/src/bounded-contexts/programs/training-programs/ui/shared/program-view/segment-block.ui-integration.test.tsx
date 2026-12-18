@@ -3,14 +3,39 @@
 import "@testing-library/jest-dom/vitest";
 
 import { cleanup, render, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type {
   CardioSegment,
   LibraryExercise,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
+import { ENGLISH_DOCUMENT_WORDING } from "~/bounded-contexts/programs/training-programs/public/document-wording-english";
+import type { DocumentWording } from "~/bounded-contexts/programs/training-programs/public/document-wording-sheet";
 
+import { DocumentWordingProvider } from "./document-wording";
 import { SegmentBlock, type SegmentExerciseName } from "./segment-block";
+
+/** A second sheet that differs from English where a segment reads it, standing in for the Romanian one. */
+const OTHER_SHEET: DocumentWording = {
+  ...ENGLISH_DOCUMENT_WORDING,
+  language: "ro",
+  counted: {
+    ...ENGLISH_DOCUMENT_WORDING.counted,
+    reps: (count) => `${count} other-reps`,
+  },
+  strengthDay: {
+    ...ENGLISH_DOCUMENT_WORDING.strengthDay,
+    exerciseRemoved: "Other removed",
+  },
+};
+
+vi.mock(
+  "~/bounded-contexts/programs/training-programs/public/document-wording",
+  () => ({
+    documentWordingOf: (language: string) =>
+      language === "ro" ? OTHER_SHEET : ENGLISH_DOCUMENT_WORDING,
+  }),
+);
 
 afterEach(cleanup);
 
@@ -123,5 +148,85 @@ describe("SegmentBlock in the document size", () => {
     // assert
     const table = screen.getByRole("table");
     expect(table.querySelector("thead")).toHaveClass("sr-only");
+  });
+});
+
+const REP_INTERVALS: CardioSegment = {
+  ...INTERVALS,
+  items: [{ id: "item-1", exerciseId: "walk", reps: 12 }],
+};
+
+const REMOVED_STEADY: CardioSegment = { ...STEADY, exerciseId: "removed" };
+
+function renderSegmentWithin(language: "ro" | null, segment: CardioSegment) {
+  const block = (
+    <SegmentBlock
+      exercisesById={EXERCISES}
+      layout={{ size: "document", exerciseName: plainName() }}
+      place={{ number: 1, count: 1 }}
+      segment={segment}
+    />
+  );
+  render(
+    language ? (
+      <DocumentWordingProvider language={language}>
+        {block}
+      </DocumentWordingProvider>
+    ) : (
+      block
+    ),
+  );
+}
+
+describe("SegmentBlock's wording", () => {
+  it("counts an interval step's reps from the document's sheet", () => {
+    // arrange
+    const segment = REP_INTERVALS;
+
+    // act
+    renderSegmentWithin("ro", segment);
+
+    // assert
+    expect(
+      screen.getByRole("cell", { name: "12 other-reps" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("12 reps")).not.toBeInTheDocument();
+  });
+
+  it("counts an interval step's reps in English outside a document", () => {
+    // arrange
+    const segment = REP_INTERVALS;
+
+    // act
+    renderSegmentWithin(null, segment);
+
+    // assert
+    expect(screen.getByRole("cell", { name: "12 reps" })).toBeInTheDocument();
+  });
+
+  it("names a removed steady exercise in its table's caption from the document's sheet", () => {
+    // arrange
+    const segment = REMOVED_STEADY;
+
+    // act
+    renderSegmentWithin("ro", segment);
+
+    // assert
+    expect(
+      screen.getByRole("table", { name: "Segment 1, Other removed" }),
+    ).toBeInTheDocument();
+  });
+
+  it("names a removed steady exercise in English outside a document", () => {
+    // arrange
+    const segment = REMOVED_STEADY;
+
+    // act
+    renderSegmentWithin(null, segment);
+
+    // assert
+    expect(
+      screen.getByRole("table", { name: "Segment 1, Exercise removed" }),
+    ).toBeInTheDocument();
   });
 });

@@ -6,6 +6,7 @@ import {
   type LibraryExercise,
   type RoundsSegment,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
+import type { DocumentWording } from "~/bounded-contexts/programs/training-programs/public/document-wording-sheet";
 import { cn } from "~/shared/design-system/lib";
 import type { LinkReach } from "~/shared/design-system/primitives";
 
@@ -112,12 +113,12 @@ type NameSource = {
   exercisesById: ReadonlyMap<string, LibraryExercise>;
   place: string | undefined;
   exerciseName: SegmentExerciseName | null;
-  roundsTitle: string;
+  sheet: DocumentWording;
 };
 
 function roundsRows(
   segment: RoundsSegment,
-  { exercisesById, place, exerciseName }: NameSource,
+  { exercisesById, place, exerciseName, sheet }: NameSource,
 ): SegmentRow[] {
   const steps: SegmentRow[] =
     segment.items.length === 0
@@ -138,7 +139,7 @@ function roundsRows(
                 weight="medium"
               />
             ),
-            time: roundsItemAmount(item),
+            time: roundsItemAmount(item, sheet),
           };
           const easy: SegmentRow[] =
             segment.easySeconds > 0
@@ -179,7 +180,7 @@ function roundsRows(
 
 function partsOf(segment: CardioSegment, names: NameSource): SegmentParts {
   if (segment.kind === "rounds") {
-    const title = names.roundsTitle;
+    const title = names.sheet.cardio.kinds.rounds;
 
     return {
       title,
@@ -194,7 +195,7 @@ function partsOf(segment: CardioSegment, names: NameSource): SegmentParts {
   const exercise = names.exercisesById.get(segment.exerciseId);
 
   return {
-    title: exerciseNameOf(exercise),
+    title: exerciseNameOf(exercise, names.sheet),
     heading: names.exerciseName ? (
       names.exerciseName(segment.exerciseId, "touch")
     ) : (
@@ -235,13 +236,13 @@ export function SegmentBlock({
   layout,
 }: SegmentBlockProps) {
   const { size } = layout;
-  const { cardio } = useDocumentWording();
+  const sheet = useDocumentWording();
   const several = count > 1;
   const { title, heading, rows } = partsOf(segment, {
     exercisesById,
     place: several ? `segment ${number}` : undefined,
     exerciseName: namesOf(layout),
-    roundsTitle: cardio.kinds.rounds,
+    sheet,
   });
 
   return (
@@ -254,7 +255,7 @@ export function SegmentBlock({
         {heading}
       </SegmentHeading>
       <SegmentTable
-        caption={cardio.segmentCaption(number, title)}
+        caption={sheet.cardio.segmentCaption(number, title)}
         layout={layout.size === "document" ? { size: "document" } : layout}
         rows={rows}
       />

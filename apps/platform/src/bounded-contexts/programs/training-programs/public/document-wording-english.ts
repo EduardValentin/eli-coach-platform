@@ -50,7 +50,6 @@ export const ENGLISH_DOCUMENT_WORDING: DocumentWording = {
     warmUpSetTerm: "Warm-up set",
     warmUpSetText: "Lighter, to build up to your working weight.",
     warmUpSetLogText: "Log it like the others.",
-    progressionTitle: "How to progress",
   },
   closing: { nutrition: "Nutrition", lifestyle: "Lifestyle" },
   dates: {
