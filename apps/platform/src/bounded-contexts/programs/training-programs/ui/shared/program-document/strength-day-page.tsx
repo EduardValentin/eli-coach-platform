@@ -1,5 +1,6 @@
 import { Fragment, type ReactNode } from "react";
 
+import { useDocumentWording } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/document-wording";
 import {
   SessionEditing,
   type WeekRow,
@@ -396,6 +397,7 @@ export function StrengthDayPage({
 }: StrengthDayPageProps) {
   const { session } = day.plan;
   const { exercisesById } = reading;
+  const { dates } = useDocumentWording();
 
   return (
     <DayPage day={day} rhythm="tight" week={week}>
@@ -428,7 +430,7 @@ export function StrengthDayPage({
             )}
             href={`#${dayPageAnchor(sameSetsAs.week, sameSetsAs.day)}`}
           >
-            {dayDateText(sameSetsAs.day)}
+            {dayDateText(sameSetsAs.day, dates)}
           </a>
           .
         </p>

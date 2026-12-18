@@ -1,3 +1,4 @@
+import { WEEKDAY_LABELS } from "~/bounded-contexts/programs/training-programs/domain/program";
 import type { DocumentWording } from "~/bounded-contexts/programs/training-programs/public/document-wording-sheet";
 
 export const ENGLISH_DOCUMENT_WORDING: DocumentWording = {
@@ -30,4 +31,49 @@ export const ENGLISH_DOCUMENT_WORDING: DocumentWording = {
     progressionTitle: "How to progress",
   },
   closing: { nutrition: "Nutrition", lifestyle: "Lifestyle" },
+  dates: {
+    weekdays: WEEKDAY_LABELS,
+    weekdayAbbreviations: {
+      mon: "Mon",
+      tue: "Tue",
+      wed: "Wed",
+      thu: "Thu",
+      fri: "Fri",
+      sat: "Sat",
+      sun: "Sun",
+    },
+    months: [
+      "January",
+      "February",
+      "March",
+      "April",
+      "May",
+      "June",
+      "July",
+      "August",
+      "September",
+      "October",
+      "November",
+      "December",
+    ],
+    shortMonths: [
+      "Jan",
+      "Feb",
+      "Mar",
+      "Apr",
+      "May",
+      "Jun",
+      "Jul",
+      "Aug",
+      "Sep",
+      "Oct",
+      "Nov",
+      "Dec",
+    ],
+    spokenRange: (first, last) => `${first} to ${last}`,
+  },
+  numbers: {
+    whole: (value) => value.toLocaleString("en-US"),
+    decimal: (value) => String(value),
+  },
 };

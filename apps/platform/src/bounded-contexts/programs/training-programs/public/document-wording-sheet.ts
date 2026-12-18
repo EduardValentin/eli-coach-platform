@@ -1,4 +1,7 @@
-import type { ProgramLanguage } from "~/bounded-contexts/programs/training-programs/domain/program";
+import type {
+  ProgramLanguage,
+  Weekday,
+} from "~/bounded-contexts/programs/training-programs/domain/program";
 
 /** Every word the document supplies itself, in one language; the coach's texts are not in it. */
 export type DocumentWording = {
@@ -31,4 +34,15 @@ export type DocumentWording = {
     progressionTitle: string;
   };
   closing: { nutrition: string; lifestyle: string };
+  dates: {
+    weekdays: Record<Weekday, string>;
+    weekdayAbbreviations: Record<Weekday, string>;
+    months: readonly string[];
+    shortMonths: readonly string[];
+    spokenRange: (first: string, last: string) => string;
+  };
+  numbers: {
+    whole: (value: number) => string;
+    decimal: (value: number) => string;
+  };
 };

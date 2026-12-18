@@ -9,6 +9,7 @@ import {
   TABLE_CELL_CLASS,
   TABLE_HEAD_CLASS,
 } from "./day-layout";
+import { useDocumentWording } from "./document-wording";
 import { formatRange, numberedSets } from "./program-view";
 import { RirValue } from "./rir-value";
 import { SetMark } from "./set-mark";
@@ -79,10 +80,12 @@ const SIZE_CLASSES: Record<SetRowsSize, SizeClasses> = {
 const RIR_SIZE = { viewer: "numeral", document: "inline" } as const;
 
 function Weight({ set, classes }: { set: SetSpec; classes: SizeClasses }) {
+  const { numbers } = useDocumentWording();
   if (set.weightKg !== undefined) {
     return (
       <>
-        {set.weightKg} <span className={classes.quiet}>kg</span>
+        {numbers.decimal(set.weightKg)}{" "}
+        <span className={classes.quiet}>kg</span>
       </>
     );
   }

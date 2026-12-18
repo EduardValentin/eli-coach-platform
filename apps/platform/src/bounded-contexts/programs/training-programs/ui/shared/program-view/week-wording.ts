@@ -2,9 +2,11 @@ import {
   BLOCK_TYPE_LABELS,
   CardioTiming,
   SessionTiming,
-  WEEKDAY_LABELS,
   type Block,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
+
+import { ENGLISH_DOCUMENT_WORDING } from "~/bounded-contexts/programs/training-programs/public/document-wording-english";
+import type { DocumentWording } from "~/bounded-contexts/programs/training-programs/public/document-wording-sheet";
 
 import { longDayMonthText } from "./calendar-days";
 import type { DayPlan, WeekDay, WeekView } from "./week-view";
@@ -16,10 +18,13 @@ export function dayPlanName(plan: DayPlan): string {
 }
 
 /** "Monday 21 December" on a dated day, the weekday alone on an undated one. */
-export function dayDateText({ weekday, date }: WeekDay): string {
-  const label = WEEKDAY_LABELS[weekday];
+export function dayDateText(
+  { weekday, date }: WeekDay,
+  dates: DocumentWording["dates"] = ENGLISH_DOCUMENT_WORDING.dates,
+): string {
+  const label = dates.weekdays[weekday];
 
-  return date ? `${label} ${longDayMonthText(date)}` : label;
+  return date ? `${label} ${longDayMonthText(date, dates)}` : label;
 }
 
 export function blockName(block: Pick<Block, "type">): string {

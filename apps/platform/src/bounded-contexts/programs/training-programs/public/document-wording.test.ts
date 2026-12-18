@@ -22,4 +22,34 @@ describe("the English wording sheet", () => {
     );
     expect(wording.cover.noteFrom("Eli")).toBe("A note from Eli");
   });
+
+  it("holds today's month and weekday names, long and short", () => {
+    // arrange
+    const language = "en";
+
+    // act
+    const { dates } = documentWordingOf(language);
+
+    // assert
+    expect(dates.months).toHaveLength(12);
+    expect(dates.months[11]).toBe("December");
+    expect(dates.shortMonths[11]).toBe("Dec");
+    expect(dates.weekdays.mon).toBe("Monday");
+    expect(dates.weekdayAbbreviations.sat).toBe("Sat");
+    expect(dates.spokenRange("4 Dec", "31 Dec")).toBe("4 Dec to 31 Dec");
+  });
+
+  it("groups thousands with a comma and leaves a weight as it is written", () => {
+    // arrange
+    const language = "en";
+
+    // act
+    const { numbers } = documentWordingOf(language);
+
+    // assert
+    expect(numbers.whole(8000)).toBe("8,000");
+    expect(numbers.whole(950)).toBe("950");
+    expect(numbers.decimal(42.5)).toBe("42.5");
+    expect(numbers.decimal(40)).toBe("40");
+  });
 });

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { ENGLISH_DOCUMENT_WORDING } from "~/bounded-contexts/programs/training-programs/public/document-wording-english";
 import { CalendarDay } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
 import {
@@ -7,6 +8,7 @@ import {
   dayMonthText,
   dayRangeText,
   longDayMonthText,
+  longRangeText,
   spokenRangeText,
   weekdayDayMonthText,
 } from "./calendar-days";
@@ -26,7 +28,33 @@ describe("the calendar day of an instant", () => {
   });
 });
 
+const SHOUTED = {
+  ...ENGLISH_DOCUMENT_WORDING.dates,
+  months: ENGLISH_DOCUMENT_WORDING.dates.months.map((name) =>
+    name.toUpperCase(),
+  ),
+  shortMonths: ENGLISH_DOCUMENT_WORDING.dates.shortMonths.map((name) =>
+    name.toUpperCase(),
+  ),
+};
+
 describe("the wording of a calendar day", () => {
+  it("names both months of a range that crosses the year, from the names it is given", () => {
+    // arrange
+    const first = CalendarDay.of(2026, 12, 28);
+    const last = CalendarDay.of(2027, 1, 3);
+
+    // act
+    const english = longRangeText(first, last);
+    const shouted = longRangeText(first, last, SHOUTED);
+    const shortShouted = dayRangeText(first, last, SHOUTED);
+
+    // assert
+    expect(english).toBe("28\u00a0December\u00a0– 3\u00a0January");
+    expect(shouted).toBe("28\u00a0DECEMBER\u00a0– 3\u00a0JANUARY");
+    expect(shortShouted).toBe("28 DEC–3 JAN");
+  });
+
   it("words a week cell's date as day and short month", () => {
     // act
     const text = dayMonthText(CalendarDay.of(2026, 12, 4));

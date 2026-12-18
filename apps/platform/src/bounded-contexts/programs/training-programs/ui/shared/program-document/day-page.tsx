@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { useDocumentWording } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/document-wording";
 import {
   cn,
   DOCUMENT_EYEBROW_CLASS,
@@ -45,6 +46,8 @@ function DayPageHead({
   day: WeekDay;
   ids: HeadIds;
 }) {
+  const { dates } = useDocumentWording();
+
   return (
     <header
       className={cn(
@@ -61,7 +64,7 @@ function DayPageHead({
           className={cn(DOCUMENT_EYEBROW_CLASS, "mb-1 sheet:sr-only")}
           id={ids.date}
         >
-          {dayDateText(day)}
+          {dayDateText(day, dates)}
         </p>
         <h4 className={DOCUMENT_SECTION_TITLE_CLASS} id={ids.heading}>
           {dayPlanName(day.plan)}

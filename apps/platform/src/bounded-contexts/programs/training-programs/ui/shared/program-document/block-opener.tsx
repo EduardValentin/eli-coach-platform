@@ -15,6 +15,7 @@ import {
   BLOCK_RULE,
   BlockNumber,
 } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/block-number";
+import { useDocumentWording } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/document-wording";
 import { dayRangeText } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/calendar-days";
 import { blockName } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/week-wording";
 
@@ -105,6 +106,7 @@ export function BlockOpener({
   reading: DocumentReading;
   blockIndex: number;
 }) {
+  const { dates } = useDocumentWording();
   const headingId = useId();
   const block = reading.content.plan.blocks[blockIndex];
   const { firstDay, lastDay } = reading.calendar.blockSpan(blockIndex);
@@ -131,7 +133,7 @@ export function BlockOpener({
           </DocumentHeading>
         </div>
         <p className={cn(DOCUMENT_META_CLASS, "mt-[0.4em]")}>
-          {dayRangeText(firstDay, lastDay)}
+          {dayRangeText(firstDay, lastDay, dates)}
         </p>
       </header>
       <BlockTexts block={block} reading={reading} />

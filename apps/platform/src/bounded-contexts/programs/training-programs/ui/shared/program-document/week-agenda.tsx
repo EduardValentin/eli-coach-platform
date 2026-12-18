@@ -1,5 +1,7 @@
 import { cn } from "~/shared/design-system/lib";
 
+import type { DocumentWording } from "~/bounded-contexts/programs/training-programs/public/document-wording-sheet";
+import { useDocumentWording } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/document-wording";
 import { CHECK_IN_DAY_LABEL } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/check-in-day-note";
 import {
   CheckInLabel,
@@ -33,13 +35,15 @@ const LENGTH_INK: Record<DayKind, string> = {
   rest: "text-text-secondary",
 };
 
+type SpokenParts = { name: string; length: string | undefined };
+
 function spokenDay(
   day: WeekDay,
-  name: string,
-  length: string | undefined,
+  { name, length }: SpokenParts,
+  dates: DocumentWording["dates"],
 ): string {
   return [
-    dayDateText(day),
+    dayDateText(day, dates),
     name,
     ...(day.checkIn ? [CHECK_IN_DAY_LABEL.toLowerCase()] : []),
     ...(length ? [length] : []),
@@ -50,6 +54,7 @@ type AgendaDayProps = { day: WeekDay; name: string; href: string | undefined };
 
 /** One element per day: a row on a phone, and on the sheet a tile over a caption whose name and length line up across the week. */
 function AgendaDay({ day, name, href }: AgendaDayProps) {
+  const { dates } = useDocumentWording();
   const { kind } = day.plan;
   const length = dayLengthOf(day.plan);
   const Entry = href ? "a" : "div";
@@ -82,7 +87,9 @@ function AgendaDay({ day, name, href }: AgendaDayProps) {
           {length.shown}
         </span>
       )}
-      <span className="sr-only">{spokenDay(day, name, length?.spoken)}</span>
+      <span className="sr-only">
+        {spokenDay(day, { name, length: length?.spoken }, dates)}
+      </span>
     </Entry>
   );
 }

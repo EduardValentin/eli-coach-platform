@@ -46,7 +46,7 @@ function metaPartsOf(
     reading.issue === "draft"
       ? wording.cover.draft
       : wording.cover.published(
-          `${longDayMonthText(reading.publishedOn)} ${year}`,
+          `${longDayMonthText(reading.publishedOn, wording.dates)} ${year}`,
         ),
   ];
 }
