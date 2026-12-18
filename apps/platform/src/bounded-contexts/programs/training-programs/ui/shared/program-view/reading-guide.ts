@@ -8,8 +8,6 @@ const RIR_TERM = /^RIR\s+(\d+)(?:\s*[–-]\s*(\d+))?$/;
 
 export const NO_WEIGHT_TERM =
   ENGLISH_DOCUMENT_WORDING.readingGuide.noWeightTerm;
-export const WARM_UP_SET_TERM =
-  ENGLISH_DOCUMENT_WORDING.readingGuide.warmUpSetTerm;
 
 export function rirTermRange(
   term: string,
