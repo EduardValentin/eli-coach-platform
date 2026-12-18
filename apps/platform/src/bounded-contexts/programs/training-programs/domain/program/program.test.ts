@@ -261,7 +261,6 @@ const LATER = new Date("2026-11-21T10:30:00.000Z");
 const FIRST_PUBLISH_DAY: PublishDay = {
   today: CalendarDay.of(2026, 11, 21),
   dayOne: null,
-  checkInWeekday: null,
 };
 
 function suggestedContent(): ProgramContent {
@@ -1171,7 +1170,6 @@ function publishDayOn(year: number, month: number, day: number): PublishDay {
   return {
     today: CalendarDay.of(year, month, day),
     dayOne: CalendarDay.of(2026, 12, 4),
-    checkInWeekday: "mon",
   };
 }
 

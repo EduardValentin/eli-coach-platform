@@ -24,7 +24,6 @@ import type {
   ClientLevel,
   ProgramLanguage,
   VersionStatus,
-  Weekday,
 } from "./vocabulary";
 
 export type ProgramSnapshot = {
@@ -79,7 +78,6 @@ type DraftChanges = {
 export type PublishDay = {
   today: CalendarDay;
   dayOne: CalendarDay | null;
-  checkInWeekday: Weekday | null;
 };
 
 type ProgramPublishing =
@@ -500,7 +498,7 @@ export class Program {
 
   private publishRefusalsOf(
     draftBlocks: readonly Block[],
-    { today, dayOne, checkInWeekday }: PublishDay,
+    { today, dayOne }: PublishDay,
   ): PublishRefusal[] {
     const published = this.publishedSnapshot();
     const placeRefusals =
@@ -516,7 +514,6 @@ export class Program {
       ...PublishRefusals.contentOf(draftBlocks, {
         dayOne: dayOne ?? today,
         today,
-        checkInWeekday,
       }),
     ];
   }

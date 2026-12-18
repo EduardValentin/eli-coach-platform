@@ -4,14 +4,12 @@ import { PlanCalendar } from "./plan-calendar";
 import { PlanSequence } from "./plan-sequence";
 import type { PlaceRefusal } from "./plan-under-way";
 import type { Block } from "./program-content";
-import type { Weekday } from "./vocabulary";
 
-const COMING_SESSIONS_MIN_DAYS = 14;
+const COMING_SESSIONS_DAYS = 14;
 
 export type PublishSchedule = {
   dayOne: CalendarDay;
   today: CalendarDay;
-  checkInWeekday: Weekday | null;
 };
 
 export type PublishRefusal =
@@ -57,17 +55,14 @@ export class PublishRefusals {
 
   private static neededBlocks(
     blocks: readonly Block[],
-    { dayOne, today, checkInWeekday }: PublishSchedule,
+    { dayOne, today }: PublishSchedule,
   ): Block[] {
     const calendar = PlanCalendar.of(
       dayOne,
       blocks.map((block) => block.weeks),
-      checkInWeekday,
+      null,
     );
-    const nextCheckIn = calendar.nextFormDayOnOrAfter(today.addDays(1));
-    const floor = today.addDays(COMING_SESSIONS_MIN_DAYS);
-    const lastNeededDay =
-      nextCheckIn.compareTo(floor) > 0 ? nextCheckIn : floor;
+    const lastNeededDay = today.addDays(COMING_SESSIONS_DAYS);
 
     return blocks.filter((_, index) => {
       const span = calendar.blockSpan(index);

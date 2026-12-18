@@ -122,11 +122,7 @@ describe("what refuses a publish, as the browser reaches it", () => {
     const today = CalendarDay.of(2026, 12, 13);
 
     // act
-    const content = PublishRefusals.contentOf(blocks, {
-      dayOne,
-      today,
-      checkInWeekday: "mon",
-    });
+    const content = PublishRefusals.contentOf(blocks, { dayOne, today });
     const startDate = PublishRefusals.startDateOf(dayOne, today);
 
     // assert

@@ -94,13 +94,13 @@ function rowContentOf(
 
       return refusal.code === "empty-cardio-day"
         ? {
-            message: `${place} has an empty cardio day before the next check-in form`,
+            message: `${place} has an empty cardio day in the next 14 days`,
             secondLine:
               "Build that cardio day, or make it a session or a rest day.",
             blockId: refusal.blockId,
           }
         : {
-            message: `${place} has sessions without exercises before the next check-in form`,
+            message: `${place} has sessions without exercises in the next 14 days`,
             secondLine: null,
             blockId: refusal.blockId,
           };

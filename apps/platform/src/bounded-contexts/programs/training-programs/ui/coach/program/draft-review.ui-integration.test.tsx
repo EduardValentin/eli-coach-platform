@@ -690,7 +690,7 @@ describe("the Review the draft list", () => {
 describe("the review of a later draft", () => {
   const PUBLISHED_AT = "2026-12-04T12:00:00.000Z";
   const HYPERTROPHY_UNFILLED =
-    "Hypertrophy block 2 has sessions without exercises before the next check-in form";
+    "Hypertrophy block 2 has sessions without exercises in the next 14 days";
 
   function withHypertrophyUnfilled(content: ProgramContent): ProgramContent {
     return withBlock(content, 1, (block) => ({

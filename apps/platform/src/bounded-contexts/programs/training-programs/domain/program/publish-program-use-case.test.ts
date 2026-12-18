@@ -8,7 +8,6 @@ import type { DraftPublishOutcome, DraftWrite } from "./program-store-port";
 import { ProgramSuggestions } from "./program-suggestions";
 import type { ProgramVersionSnapshot } from "./program-version";
 import { PublishProgramUseCase } from "./publish-program-use-case";
-import type { Weekday } from "./vocabulary";
 import type { ZonedDaysPort } from "./zoned-days-port";
 
 const CREATED = new Date("2026-11-20T09:00:00.000Z");
@@ -165,7 +164,6 @@ type Arrangement = {
   workStart?: Date | null;
   coachingEnded?: boolean;
   paidPeriodFailure?: Error;
-  checkInWeekday?: Weekday | null;
   now?: Date;
 };
 
@@ -176,7 +174,6 @@ function publish({
   workStart = null,
   coachingEnded = false,
   paidPeriodFailure,
-  checkInWeekday = "mon",
   now = NOW,
 }: Arrangement = {}) {
   const writes: DraftWrite[] = [];
@@ -211,10 +208,6 @@ function publish({
           throw paidPeriodFailure;
         }
       },
-    },
-    checkInWeekdayPort: {
-      preferredWeekdayOf: async (clientId) =>
-        clientId === CLIENT_ID ? checkInWeekday : null,
     },
     zonedDaysPort: zonedDaysAdapter,
     clockPort: { now: () => now },
@@ -572,10 +565,22 @@ describe("PublishProgramUseCase", () => {
     await expect(publishing).rejects.toBe(failure);
   });
 
-  it("hands the aggregate today in the coach's time zone, no day 1 before the first publication, and her preferred check-in weekday", async () => {
+  it("publishes without asking for her preferred check-in day", async () => {
+    // arrange
+    const { publishProgramUseCase, writes } = publish();
+
+    // act
+    const result = await publishProgramUseCase.execute(COMMAND);
+
+    // assert
+    expect(result.status).toBe("published");
+    expect(writes).toHaveLength(1);
+  });
+
+  it("hands the aggregate today in the coach's time zone and no day 1 before the first publication", async () => {
     // arrange
     const publishing = vi.spyOn(Program.prototype, "publish");
-    const { publishProgramUseCase } = publish({ checkInWeekday: "wed" });
+    const { publishProgramUseCase } = publish();
 
     // act
     await publishProgramUseCase.execute({
@@ -587,7 +592,6 @@ describe("PublishProgramUseCase", () => {
     expect(publishing).toHaveBeenCalledWith(NOW, {
       today: CalendarDay.of(2026, 12, 5),
       dayOne: null,
-      checkInWeekday: "wed",
     });
   });
 
@@ -609,7 +613,6 @@ describe("PublishProgramUseCase", () => {
     expect(publishing).toHaveBeenCalledWith(IN_HYPERTROPHY, {
       today: CalendarDay.of(2027, 1, 5),
       dayOne: CalendarDay.of(2026, 12, 5),
-      checkInWeekday: "mon",
     });
     expect(zonedDaysAdapter.asked).toEqual(
       expect.arrayContaining([

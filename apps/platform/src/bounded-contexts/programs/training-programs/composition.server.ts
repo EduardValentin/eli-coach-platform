@@ -219,7 +219,6 @@ export function composeTrainingProgramsFeature(
         ...programReads,
         programWorkStartPort,
         paidCoachingPort,
-        checkInWeekdayPort: planReads.checkInWeekdayPort,
         zonedDaysPort: new WallClockZonedDaysAdapter(),
         clockPort: handles.clockPort,
       }),
