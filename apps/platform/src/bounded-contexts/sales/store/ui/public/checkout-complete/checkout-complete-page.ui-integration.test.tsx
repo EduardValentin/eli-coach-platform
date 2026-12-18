@@ -17,6 +17,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { clientAction as resendOrderEmail } from "~/bounded-contexts/sales/store/adapters/inbound/http/orders/order-emails";
 import { frameworkModeAction } from "~/composition-root/test-support/framework-mode-action";
+import type { StoreCurrency } from "~/bounded-contexts/sales/store/public/store-currency";
 import { STORE_API_PATHS } from "~/bounded-contexts/sales/store/public/paths";
 import type { StoreOrderConfirmation } from "~/bounded-contexts/sales/store/public/store-orders";
 
@@ -96,6 +97,32 @@ describe("StoreCheckoutCompleteRoute", () => {
     expect(
       screen.getByRole("link", { name: "Back to the store" }),
     ).toHaveAttribute("href", "/store");
+  });
+
+  it("shows an order paid in lei with its lines and total in lei", async () => {
+    // arrange
+    const order: StoreOrderConfirmation = {
+      ...confirmedOrder,
+      currency: "RON",
+      lines: [
+        { amountMinorUnits: 19900, title: "30-Day Fat Loss Plan" },
+        { amountMinorUnits: null, title: "Hormone Harmony" },
+      ],
+      totalMinorUnits: 19900,
+    };
+
+    // act
+    renderOrderPage(order);
+
+    // assert
+    const summary = (
+      await screen.findByRole("heading", { level: 2, name: "Your order" })
+    ).nextElementSibling as HTMLElement;
+    expect(
+      within(summary)
+        .getAllByRole("definition")
+        .map((value) => value.textContent),
+    ).toEqual(["199.00 lei", "Free", "199.00 lei"]);
   });
 
   it("empties her cart and forgets her checkout details once the order is confirmed", async () => {
@@ -266,12 +293,15 @@ describe("StoreCheckoutCompleteRoute", () => {
   });
 });
 
-function renderOrderPage(order: StoreOrderConfirmation) {
+function renderOrderPage(
+  order: StoreOrderConfirmation,
+  currency: StoreCurrency = "EUR",
+) {
   const router = createMemoryRouter(
     [
       {
         Component: () => (
-          <StoreCartProvider initialCurrency="EUR">
+          <StoreCartProvider initialCurrency={currency}>
             <StoreCheckoutCompleteRoute />
           </StoreCartProvider>
         ),

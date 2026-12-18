@@ -161,6 +161,7 @@ describe("Store checkout integration", () => {
     const orderId = sessionRequest!.form.get("metadata[orderId]");
     expect(Object.fromEntries(sessionRequest!.form)).toEqual({
       mode: "payment",
+      "adaptive_pricing[enabled]": "false",
       customer_email: BUYER,
       "payment_method_types[0]": "card",
       "line_items[0][quantity]": "1",
@@ -233,6 +234,63 @@ describe("Store checkout integration", () => {
     expect(emails[0]!.text).toContain(`- ${HORMONE_HARMONY.title} — FREE`);
     expect(emails[0]!.text).not.toContain("right to withdraw");
     expect(await readAttemptStatuses()).toEqual(["accepted"]);
+  });
+
+  it("opens Stripe in lei and fulfils the order from the webhook", async () => {
+    // arrange
+    await seedCatalog();
+    await suite.wireMock.stub(stripeCreatesStoreCheckoutSession());
+
+    // act
+    const placed = await placeOrder({
+      currency: "RON",
+      productSlugs: [FAT_LOSS.slug],
+    });
+    const [sessionRequest] = await requestedStoreSessions();
+    const webhook = await deliverPaidWebhook({
+      amountTotal: 19900,
+      currency: "ron",
+    });
+    const orderPage = await requestOrderPage(STRIPE_STORE_CHECKOUT_SESSION_ID);
+
+    // assert
+    expect(placed.status).toBe(201);
+    expect(webhook.status).toBe(200);
+    expect(sessionRequest!.form.get("adaptive_pricing[enabled]")).toBe("false");
+    expect(
+      sessionRequest!.form.get("line_items[0][price_data][currency]"),
+    ).toBe("ron");
+    expect(
+      sessionRequest!.form.get("line_items[0][price_data][unit_amount]"),
+    ).toBe("19900");
+    expect(await readOrders()).toEqual([
+      expect.objectContaining({
+        currency: "RON",
+        chargedCurrency: "RON",
+        chargedMinorUnits: 19900,
+        status: "paid",
+      }),
+    ]);
+    const [email] = await suite.sentEmails();
+    expect(email!.text).toContain(`${FAT_LOSS.title} — 199.00 lei`);
+    expect(email!.text).toContain("TOTAL (RON): 199.00 lei");
+    expect(orderPage.status).toBe(200);
+    expect(await visibleDocument(orderPage)).toContain("199.00 lei");
+  });
+
+  it("rejects a currency the store does not offer and records no order", async () => {
+    // arrange
+    await seedCatalog();
+
+    // act
+    const response = await placeOrder({ currency: "GBP" });
+
+    // assert
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({
+      error: { code: "invalid_request" },
+    });
+    expect(await readOrders()).toEqual([]);
   });
 
   it("downloads every item of the paid order, free ones included, from the emailed link", async () => {
@@ -1199,7 +1257,7 @@ describe("store checkout with payments disabled", () => {
 async function placeOrder(
   options: {
     idempotencyKey?: string;
-    currency?: "EUR" | "USD";
+    currency?: string;
     productSlugs?: readonly string[];
     turnstileToken?: string;
   },
@@ -1244,6 +1302,7 @@ async function placeAndPay(): Promise<void> {
 async function deliverPaidWebhook(options: {
   eventId?: string;
   amountTotal?: number;
+  currency?: "eur" | "usd" | "ron";
   metadata?: Record<string, string>;
   sessionId?: string;
 }): Promise<Response> {
@@ -1262,11 +1321,7 @@ async function deliverPaidWebhook(options: {
           object: paidStoreCheckoutSession({
             amountTotal: options.amountTotal ?? CART_TOTAL_MINOR_UNITS,
             createdAt: signedAt,
-            currency:
-              sessionRequest.form.get("line_items[0][price_data][currency]") ===
-              "usd"
-                ? "usd"
-                : "eur",
+            currency: options.currency ?? storeSessionCurrency(sessionRequest),
             customerEmail: BUYER,
             id: options.sessionId ?? STRIPE_STORE_CHECKOUT_SESSION_ID,
             metadata: options.metadata ?? {
@@ -1282,6 +1337,16 @@ async function deliverPaidWebhook(options: {
       url: suite.url("/api/stripe/webhooks"),
     }),
   );
+}
+
+function storeSessionCurrency(sessionRequest: {
+  form: URLSearchParams;
+}): "eur" | "usd" | "ron" {
+  const currency = sessionRequest.form.get(
+    "line_items[0][price_data][currency]",
+  );
+
+  return currency === "usd" || currency === "ron" ? currency : "eur";
 }
 
 async function deliverRefundWebhook(refund: {

@@ -106,6 +106,22 @@ describe("StoreCheckoutController", () => {
     });
   });
 
+  it("passes a lei submission to the place-order command", async () => {
+    // arrange
+    const { storeCheckoutController, execute } = createController({});
+
+    // act
+    const response = await storeCheckoutController.placeOrder(
+      createRequest({ currency: "RON" }),
+    );
+
+    // assert
+    expect(response.status).toBe(201);
+    expect(execute).toHaveBeenCalledWith(
+      expect.objectContaining({ currency: "RON" }),
+    );
+  });
+
   it("answers a replay after payment with the order-complete page", async () => {
     // arrange
     const { storeCheckoutController } = createController({

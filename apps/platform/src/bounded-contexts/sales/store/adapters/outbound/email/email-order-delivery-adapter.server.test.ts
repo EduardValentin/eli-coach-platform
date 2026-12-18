@@ -99,6 +99,30 @@ describe("EmailOrderDeliveryAdapter", () => {
     expect(sent.text).not.toContain("right to withdraw");
   });
 
+  it("renders an order in lei", async () => {
+    // arrange
+    const productEmailPort = createProductEmail();
+    const adapter = createAdapter(productEmailPort);
+
+    // act
+    await adapter.deliver({
+      ...orderEmail,
+      currency: "RON",
+      lines: [
+        { title: "30-Day Fat Loss Plan", amountMinorUnits: 19900 },
+        { title: "Nutritional Reset Plan", amountMinorUnits: 24900 },
+      ],
+      totalMinorUnits: 44800,
+    });
+
+    // assert
+    const sent = productEmailPort.send.mock.calls[0]![0];
+    expect(sent.text).toContain("199.00 lei");
+    expect(sent.text).toContain("249.00 lei");
+    expect(sent.text).toContain("TOTAL (RON): 448.00 lei");
+    expect(sent.html).toContain("448.00 lei");
+  });
+
   it("names the provider's key after the order attempt", () => {
     // arrange
     const adapter = createAdapter(createProductEmail());

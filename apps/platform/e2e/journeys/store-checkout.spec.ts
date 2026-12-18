@@ -142,6 +142,48 @@ test(
 );
 
 test(
+  "a visitor pays for a plan in lei",
+  { tag: "@completeness" },
+  async ({
+    appUrl,
+    registerCheckoutSessionForCleanup,
+    scenarioTag,
+    storeCartDrawer,
+    storeCatalog,
+    storeOrderComplete,
+    storeProductRequests,
+    stripeCheckout,
+    visitorEmail,
+  }) => {
+    test.setTimeout(JOURNEY_TIMEOUT_MS);
+
+    // arrange
+    const plan = storeProductFieldsOf("Lei Plan", scenarioTag, PLAN_PRICING);
+    await storeProductRequests.publishAccepted(plan);
+    await storeCatalog.open();
+    await storeCatalog.chooseCurrency("RON");
+    await storeCatalog.addToCart(plan.title);
+
+    // act
+    await storeCartDrawer.continueToPayment(visitorEmail);
+    const sessionId = await stripeCheckout.waitForOpenedSessionId();
+    registerCheckoutSessionForCleanup(sessionId);
+    await stripeCheckout.payStoreOrderWithTestCard(CARDHOLDER_NAME);
+
+    // assert
+    await storeOrderComplete.expectPaidLine(plan.title, "199.00 lei");
+    await storeOrderComplete.expectTotal("199.00 lei");
+
+    // act
+    await deliverCheckoutCompleted({ baseURL: appUrl, sessionId });
+    const orderEmail = await emailTo(visitorEmail, ORDER_SUBJECT);
+
+    // assert
+    expect(orderEmail.text).toContain(`${plan.title} — 199.00 lei`);
+  },
+);
+
+test(
   "a visitor who leaves the payment page returns to her saved cart",
   { tag: "@critical" },
   async ({

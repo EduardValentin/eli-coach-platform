@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 
+import type { StoreCurrency } from "~/bounded-contexts/sales/store/public/store-currency";
 import "@testing-library/jest-dom/vitest";
 
 import {
@@ -192,6 +193,38 @@ describe("StoreCartDrawer with a plan in the cart", () => {
     });
   });
 
+  it("submits her order in lei when her cart is in lei", async () => {
+    // arrange
+    const user = userEvent.setup();
+    const submissions: FormData[] = [];
+    seedCart(["fat-loss-plan"]);
+    serveCatalog();
+    server.use(
+      http.post(storeCheckoutsApiUrl(), async ({ request }) => {
+        submissions.push(await request.formData());
+
+        return HttpResponse.json(
+          { checkoutUrl: HOSTED_PAGE_URL, success: true },
+          { status: 201 },
+        );
+      }),
+    );
+    renderCart("RON");
+    const dialog = await openDetails(user, "Cart, 1 item");
+    await completeRequiredDetails(dialog, user);
+
+    // act
+    await user.click(
+      within(dialog).getByRole("button", { name: "Continue to payment" }),
+    );
+
+    // assert
+    await waitFor(() => {
+      expect(openHostedPage).toHaveBeenCalledWith(HOSTED_PAGE_URL);
+    });
+    expect(submissions[0]!.get("currency")).toBe("RON");
+  });
+
   it("names the refused subaddress under her email", async () => {
     // arrange
     const user = userEvent.setup();
@@ -382,11 +415,11 @@ describe("StoreCartDrawer with only free resources", () => {
   });
 });
 
-function renderCart() {
+function renderCart(currency: StoreCurrency = "EUR") {
   const router = createMemoryRouter([
     {
       Component: () => (
-        <StoreCartProvider initialCurrency="EUR">
+        <StoreCartProvider initialCurrency={currency}>
           <StoreCartButton />
           <main aria-label="Store" tabIndex={-1} />
           <StoreCartDrawer
