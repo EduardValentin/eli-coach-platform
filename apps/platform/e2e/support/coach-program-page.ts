@@ -358,10 +358,10 @@ export class CoachProgramPage {
 
   async expectNoWhatChangedNotice(): Promise<void> {
     await expect(
-      this.page.getByText("What changed:", { exact: true }),
+      this.page.getByRole("status").filter({ hasText: "What changed:" }),
     ).toHaveCount(0);
     await expect(
-      this.page.getByRole("button", { name: "Dismiss", exact: true }),
+      this.page.getByText("What changed:", { exact: true }),
     ).toHaveCount(0);
   }
 

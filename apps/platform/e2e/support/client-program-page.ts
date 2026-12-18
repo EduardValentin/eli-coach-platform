@@ -74,8 +74,15 @@ export class ClientProgramPage {
       exact: true,
     });
 
+    const stored = this.page.waitForResponse(
+      (response) =>
+        response.request().method() === "POST" &&
+        new URL(response.url()).pathname.endsWith("/what-changed-dismissal"),
+    );
+
     await dismiss.focus();
     await this.page.keyboard.press("Enter");
+    expect((await stored).ok()).toBe(true);
   }
 
   async expectProgramHeadingFocused(): Promise<void> {
