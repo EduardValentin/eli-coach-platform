@@ -44,6 +44,7 @@ export const CHECK_IN_FORM_COPY = {
     "Your check-in form was not sent. Check your connection and try again.",
   alreadySent: "You already sent your check-in form, so this one was not sent.",
   sentTitle: "Your check-in form is sent",
+  sentReason: "You sent your check-in form.",
   noForm: {
     title: "No check-in form yet",
     description:

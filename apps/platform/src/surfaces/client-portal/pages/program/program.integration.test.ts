@@ -11,9 +11,11 @@ import {
   it,
 } from "vitest";
 
+import { CLIENT_CHECK_IN_FORM_PATH } from "~/bounded-contexts/programs/check-in-forms/public/paths";
 import { documentWordingOf } from "~/bounded-contexts/programs/training-programs/public/document-wording";
 
 import { ApiIntegrationTestSuite } from "~integration-test-config/api-integration-test-suite";
+import { CheckInFormsJourney } from "~integration-test-config/check-in-forms-journey";
 import { ClientOnboardingJourney } from "~integration-test-config/client-onboarding-journey";
 import {
   ExerciseLibraryJourney,
@@ -64,6 +66,7 @@ const onboarding = new ClientOnboardingJourney(rig, sales);
 const lifecycle = new SubscriptionLifecycleJourney(rig);
 const library = new ExerciseLibraryJourney(rig);
 const programs = new TrainingProgramsJourney(rig, onboarding);
+const forms = new CheckInFormsJourney(rig);
 
 const ANA_CLIENT: AccountSession = {
   sessionId: "sess_own_program_page_ana",
@@ -654,6 +657,60 @@ describe("her Program page", () => {
       // assert
       expect(page).toContain("What changed:");
       expect(page).toContain("Deload moved a week earlier.");
+    });
+  });
+
+  describe("her check-in form", () => {
+    const CHECK_IN_FORM_LINK = `href="${CLIENT_CHECK_IN_FORM_PATH}"`;
+    const CHECK_IN_FORM_BUTTON =
+      /<button[^>]*aria-disabled="true"[^>]*>\s*Check-in form/;
+
+    it("is offered on her Program page from publication, also after her plan's last week", async () => {
+      // arrange
+      await programs.beginnerPlanPublishedOn(VERSION_ONE_PUBLISHED_AT);
+      await rig.holdClock(VERSION_ONE_PUBLISHED_AT);
+
+      // act
+      const onPublication = await (
+        await programs.openOwnProgram(ANA_OWN)
+      ).text();
+      await rig.holdClock(AFTER_THE_PLAN);
+      const afterThePlan = await (
+        await programs.openOwnProgram(ANA_OWN)
+      ).text();
+
+      // assert
+      expect(onPublication).toContain(CHECK_IN_FORM_LINK);
+      expect(afterThePlan).toContain(CHECK_IN_FORM_LINK);
+    });
+
+    it("switches the control off with its reason once she has sent her turn's form", async () => {
+      // arrange
+      await programs.beginnerPlanPublishedOn(VERSION_ONE_PUBLISHED_AT);
+      await rig.holdClock(new Date("2026-12-08T12:00:00.000Z"));
+      await expectStatus(forms.send(ANA_OWN, forms.validSend()), 200);
+
+      // act
+      const body = await (await programs.openOwnProgram(ANA_OWN)).text();
+
+      // assert
+      expect(body).not.toContain(CHECK_IN_FORM_LINK);
+      expect(body).toMatch(CHECK_IN_FORM_BUTTON);
+    });
+
+    it("offers no check-in form before publication", async () => {
+      // arrange
+      await programs.clientWithPublishableDraft({
+        visitor: ANA,
+        purchase: FIRST_PURCHASE,
+      });
+
+      // act
+      const page = await shown(await programs.openOwnProgram(ANA_OWN));
+
+      // assert
+      expect(page).toContain(ON_ITS_WAY);
+      expect(page).not.toContain("Check-in form");
     });
   });
 

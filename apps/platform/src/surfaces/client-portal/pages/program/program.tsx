@@ -11,7 +11,13 @@ import {
 } from "react-router";
 
 import { CLIENT_PORTAL_PATH } from "~/bounded-contexts/access/public/paths";
-import { trainingProgramsContext } from "~/bounded-contexts/programs/public/request-context";
+import type { OwnCheckInFormView } from "~/bounded-contexts/programs/check-in-forms/public/own-check-in-form";
+import { CheckInFormEntry } from "~/bounded-contexts/programs/check-in-forms/ui/client/check-in-form-entry";
+import { CLIENT_CHECK_IN_FORM_PATH } from "~/bounded-contexts/programs/check-in-forms/public/paths";
+import {
+  checkInFormsContext,
+  trainingProgramsContext,
+} from "~/bounded-contexts/programs/public/request-context";
 import {
   isOwnWhatChangedDismissalPath,
   ownProgramDocumentPath,
@@ -22,17 +28,25 @@ import { subscriptionsContext } from "~/bounded-contexts/sales/public/request-co
 import { ProgramOnItsWay } from "~/bounded-contexts/sales/subscriptions/ui/client/status/program-on-its-way";
 import { clientPortalPageMeta } from "~/surfaces/client-portal/shell/client-portal-meta";
 
+const NO_CHECK_IN_FORM: OwnCheckInFormView = { state: "no-form" };
+
 export async function loader(args: LoaderFunctionArgs) {
   const program = await args.context
     .get(trainingProgramsContext)
     .ownProgramController.loadOwnProgram(args);
-  if (program.state === "published") return { program, programStatus: null };
+  if (program.state === "published") {
+    const checkInForm = await args.context
+      .get(checkInFormsContext)
+      .ownCheckInFormController.loadOwnCheckInForm(args);
+
+    return { program, programStatus: null, checkInForm };
+  }
 
   const programStatus = await args.context
     .get(subscriptionsContext)
     .subscriptionController.loadProgramStatus(args);
 
-  return { program, programStatus };
+  return { program, programStatus, checkInForm: NO_CHECK_IN_FORM };
 }
 
 export const shouldRevalidate: ShouldRevalidateFunction = ({
@@ -44,7 +58,8 @@ export const shouldRevalidate: ShouldRevalidateFunction = ({
 export const meta: MetaFunction = () => clientPortalPageMeta("Program | Evoa");
 
 export default function ClientProgramRoute() {
-  const { program, programStatus } = useLoaderData<typeof loader>();
+  const { program, programStatus, checkInForm } =
+    useLoaderData<typeof loader>();
   const heading = useRef<HTMLHeadingElement>(null);
 
   if (program.state === "published") {
@@ -52,16 +67,22 @@ export default function ClientProgramRoute() {
       <div>
         <PortalPageHeader
           actions={
-            <Link
-              className={buttonVariants({ size: "sm", variant: "ghost" })}
-              to={ownProgramDocumentPath()}
-            >
-              <Download aria-hidden="true" />
-              PDF
-              <span className="sr-only">{`: download version ${program.plan.versionNumber}`}</span>
-            </Link>
+            <>
+              <CheckInFormEntry
+                href={CLIENT_CHECK_IN_FORM_PATH}
+                view={checkInForm}
+              />
+              <Link
+                className={buttonVariants({ size: "sm", variant: "ghost" })}
+                to={ownProgramDocumentPath()}
+              >
+                <Download aria-hidden="true" />
+                PDF
+                <span className="sr-only">{`: download version ${program.plan.versionNumber}`}</span>
+              </Link>
+            </>
           }
-          actionsPlacement="beside-title"
+          actionsPlacement="below-title-on-phone"
           headingRef={heading}
           title="Program"
         />

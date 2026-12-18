@@ -5,6 +5,10 @@ import {
   type TrainingProgramsFeature,
 } from "~/bounded-contexts/programs/public/request-context";
 import {
+  checkInFormsContext,
+  type CheckInFormsFeature,
+} from "~/bounded-contexts/programs/public/request-context";
+import {
   subscriptionsContext,
   type SubscriptionsFeature,
 } from "~/bounded-contexts/sales/public/request-context";
@@ -25,7 +29,11 @@ describe("client program loader", () => {
     const loaded = await loader(args);
 
     // assert
-    expect(loaded).toEqual({ program, programStatus });
+    expect(loaded).toEqual({
+      program,
+      programStatus,
+      checkInForm: { state: "no-form" },
+    });
     expect(ownProgram.loadOwnProgram).toHaveBeenCalledWith(args);
     expect(subscription.loadProgramStatus).toHaveBeenCalledWith(args);
   });
@@ -39,7 +47,35 @@ describe("client program loader", () => {
     const loaded = await loader(args);
 
     // assert
-    expect(loaded).toEqual({ program, programStatus: null });
+    expect(loaded).toEqual({
+      program,
+      programStatus: null,
+      checkInForm: { state: "no-form" },
+    });
+  });
+
+  it("reads her check-in form's facts only when her program is published", async () => {
+    // arrange
+    const { args, ownProgram, checkInForm, formView } = routeArguments();
+    ownProgram.loadOwnProgram.mockResolvedValue({ state: "published" });
+
+    // act
+    const loaded = await loader(args);
+
+    // assert
+    expect(loaded).toMatchObject({ checkInForm: formView });
+    expect(checkInForm.loadOwnCheckInForm).toHaveBeenCalledWith(args);
+  });
+
+  it("does not read her check-in form while her program is not published", async () => {
+    // arrange
+    const { args, checkInForm } = routeArguments();
+
+    // act
+    await loader(args);
+
+    // assert
+    expect(checkInForm.loadOwnCheckInForm).not.toHaveBeenCalled();
   });
 });
 
@@ -57,11 +93,24 @@ function routeArguments() {
   const subscription = {
     loadProgramStatus: vi.fn().mockResolvedValue(programStatus),
   };
+  const formView = {
+    state: "form" as const,
+    now: "2026-12-08T12:00:00.000Z",
+    dayOne: "2026-12-04T12:00:00.000Z",
+    nextWeeklyCall: null,
+    sentForms: [],
+  };
+  const checkInForm = {
+    loadOwnCheckInForm: vi.fn().mockResolvedValue(formView),
+  };
   const args = createRequestArgs({
     contexts: [
       contextEntry(trainingProgramsContext, {
         ownProgramController: ownProgram,
       } as unknown as TrainingProgramsFeature),
+      contextEntry(checkInFormsContext, {
+        ownCheckInFormController: checkInForm,
+      } as unknown as CheckInFormsFeature),
       contextEntry(subscriptionsContext, {
         subscriptionController: subscription,
       } as unknown as SubscriptionsFeature),
@@ -69,5 +118,13 @@ function routeArguments() {
     request: new Request("https://evoa.fit/client/program"),
   });
 
-  return { args, ownProgram, subscription, program, programStatus };
+  return {
+    args,
+    ownProgram,
+    subscription,
+    checkInForm,
+    formView,
+    program,
+    programStatus,
+  };
 }
