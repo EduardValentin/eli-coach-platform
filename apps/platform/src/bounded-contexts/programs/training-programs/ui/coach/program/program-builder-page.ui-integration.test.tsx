@@ -151,7 +151,7 @@ type LaterDraft = Partial<
 > & { dayOne?: string };
 
 // Version 2 started from the beginner plan published at noon UTC on Friday
-// 4 December 2026, her check-in day Monday.
+// 4 December 2026.
 function laterDraft(
   now: string,
   { dayOne = PUBLISHED_AT, ...overrides }: LaterDraft = {},

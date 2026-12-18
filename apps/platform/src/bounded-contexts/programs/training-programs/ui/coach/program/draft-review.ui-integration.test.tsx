@@ -699,7 +699,7 @@ describe("the review of a later draft", () => {
   }
 
   // Version 2 started from the filled beginner plan published at noon UTC
-  // on Friday 4 December 2026, her check-in day Monday.
+  // on Friday 4 December 2026.
   function laterDraft(now: string): DraftView {
     return draftView({
       versionNumber: 2,

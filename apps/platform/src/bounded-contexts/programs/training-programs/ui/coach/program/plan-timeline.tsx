@@ -223,25 +223,28 @@ export function PlanTimeline({
   }
 
   return (
-    <div className="grid gap-3" ref={ref}>
-      <div aria-label="Plan weeks" onKeyDown={toolbar.onKeyDown} role="toolbar">
-        <TimelineBlocks
-          blocks={blocks}
-          byBlock={byBlock}
-          currentBlock={currentBlockIndexOf(standings)}
-          layout={layout}
-          renderWeek={(week) => (
-            <WeekCell
-              cellRef={toolbar.cellRef(week.weekOfPlan)}
-              onFocus={() => toolbar.holdTabStop(week.weekOfPlan)}
-              onOpen={() => onOpenBlock(week.blockIndex)}
-              tabStop={toolbar.isTabStop(week.weekOfPlan)}
-              week={week}
-            />
-          )}
-          spanOf={spanOf}
-        />
-      </div>
+    <div
+      aria-label="Plan weeks"
+      onKeyDown={toolbar.onKeyDown}
+      ref={ref}
+      role="toolbar"
+    >
+      <TimelineBlocks
+        blocks={blocks}
+        byBlock={byBlock}
+        currentBlock={currentBlockIndexOf(standings)}
+        layout={layout}
+        renderWeek={(week) => (
+          <WeekCell
+            cellRef={toolbar.cellRef(week.weekOfPlan)}
+            onFocus={() => toolbar.holdTabStop(week.weekOfPlan)}
+            onOpen={() => onOpenBlock(week.blockIndex)}
+            tabStop={toolbar.isTabStop(week.weekOfPlan)}
+            week={week}
+          />
+        )}
+        spanOf={spanOf}
+      />
     </div>
   );
 }

@@ -95,7 +95,7 @@ describe("PublishRefusals contentOf on day 1, 4 December 2026", () => {
     ]);
   });
 
-  it("refuses an empty session in a block that starts on 18 December, day 14", () => {
+  it("refuses an empty session in a block that starts on 18 December, 14 days after the publish day", () => {
     // arrange
     const plan = blocks(filledFoundation(2), { weeks: 1, ...empty });
 
