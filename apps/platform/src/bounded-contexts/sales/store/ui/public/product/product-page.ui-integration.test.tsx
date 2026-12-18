@@ -68,7 +68,7 @@ describe("store product details", () => {
     const product = createPlan();
 
     // act
-    renderProductPage({ initialCurrency: "USD", product });
+    renderProductPage({ savedCurrency: "USD", product });
 
     // assert
     expect(await screen.findByText("$45.00")).toBeInTheDocument();
@@ -111,14 +111,14 @@ describe("store product details", () => {
 });
 
 function renderProductPage(options: {
-  initialCurrency?: StoreCurrency;
+  savedCurrency?: StoreCurrency;
   product: StoreProduct;
 }) {
   const router = createMemoryRouter(
     [
       {
         Component: () => (
-          <StoreCartProvider initialCurrency={options.initialCurrency ?? "EUR"}>
+          <StoreCartProvider savedCurrency={options.savedCurrency ?? "EUR"}>
             <ProductDetailsRoute />
           </StoreCartProvider>
         ),

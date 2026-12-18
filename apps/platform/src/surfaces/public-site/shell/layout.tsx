@@ -64,7 +64,7 @@ export default function PublicLayoutRoute() {
   const {
     botDetection,
     session,
-    storeCurrency,
+    savedStoreCurrency,
     storePath,
     waitlist: shellWaitlist,
   } = useLoaderData<typeof loader>();
@@ -80,7 +80,7 @@ export default function PublicLayoutRoute() {
     ) : undefined;
 
   return (
-    <StoreCartProvider initialCurrency={storeCurrency}>
+    <StoreCartProvider savedCurrency={savedStoreCurrency}>
       <PublicLayout
         contentFrame={contentFrame}
         homepageFooterCta={homepageFooterCta}

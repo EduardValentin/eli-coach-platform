@@ -80,6 +80,7 @@ afterEach(() => {
   sessionStorage.clear();
   document.cookie = `${STORE_CURRENCY_COOKIE_NAME}=; Path=/; Max-Age=0`;
   server.resetHandlers();
+  vi.restoreAllMocks();
 });
 
 afterAll(() => {
@@ -308,13 +309,28 @@ describe("store catalog", () => {
     const products = [createPlan()];
 
     // act
-    renderStore({ initialCurrency: "USD", products });
+    renderStore({ savedCurrency: "USD", products });
 
     // assert
     expect(await screen.findByText("$45.00")).toBeInTheDocument();
     expect(
       screen.getByRole("combobox", { name: "Currency" }),
     ).toHaveTextContent("USD");
+  });
+
+  it("shows euros to a first-time visitor whose timezone is in Europe outside Romania", async () => {
+    // arrange
+    const products = [createPlan()];
+    mockBrowserTimeZone("Europe/Berlin");
+
+    // act
+    renderStore({ savedCurrency: null, products });
+
+    // assert
+    expect(await screen.findByText("€39.00")).toBeInTheDocument();
+    expect(
+      screen.getByRole("combobox", { name: "Currency" }),
+    ).toHaveTextContent("EUR");
   });
 
   it("offers no currency switch while the catalog is empty", async () => {
@@ -1115,11 +1131,21 @@ async function chooseCurrency(
   await user.click(screen.getByRole("option", { name: option }));
 }
 
+function mockBrowserTimeZone(timeZone: string) {
+  const resolvedOptions = Intl.DateTimeFormat.prototype.resolvedOptions;
+
+  vi.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions").mockImplementation(
+    function (this: Intl.DateTimeFormat) {
+      return { ...resolvedOptions.call(this), timeZone };
+    },
+  );
+}
+
 function renderStore(options: {
   catalog?: { products: readonly StoreProduct[] };
   paidProductsOffered?: boolean;
   catalogError?: Response;
-  initialCurrency?: StoreCurrency;
+  savedCurrency?: StoreCurrency | null;
   products?: readonly StoreProduct[];
   url?: string;
 }) {
@@ -1137,7 +1163,13 @@ function renderStore(options: {
     [
       {
         Component: () => (
-          <StoreCartProvider initialCurrency={options.initialCurrency ?? "EUR"}>
+          <StoreCartProvider
+            savedCurrency={
+              options.savedCurrency === undefined
+                ? "EUR"
+                : options.savedCurrency
+            }
+          >
             <StoreCartButton />
             {/* The public layout renders every route inside this landmark, so
                 the harness does too and axe judges the real page structure. */}

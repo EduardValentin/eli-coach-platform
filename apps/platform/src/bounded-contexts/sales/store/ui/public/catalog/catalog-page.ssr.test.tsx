@@ -15,7 +15,7 @@ describe("store catalog server rendering", () => {
     const handler = createStaticHandler([
       {
         Component: () => (
-          <StoreCartProvider initialCurrency="EUR">
+          <StoreCartProvider savedCurrency="EUR">
             <CatalogRoute />
           </StoreCartProvider>
         ),
@@ -52,7 +52,7 @@ describe("store catalog server rendering", () => {
     const handler = createStaticHandler([
       {
         Component: () => (
-          <StoreCartProvider initialCurrency="EUR">
+          <StoreCartProvider savedCurrency="EUR">
             <CatalogRoute />
           </StoreCartProvider>
         ),
@@ -102,7 +102,7 @@ describe("store catalog server rendering", () => {
     const handler = createStaticHandler([
       {
         Component: () => (
-          <StoreCartProvider initialCurrency="EUR">
+          <StoreCartProvider savedCurrency="EUR">
             <CatalogRoute />
           </StoreCartProvider>
         ),

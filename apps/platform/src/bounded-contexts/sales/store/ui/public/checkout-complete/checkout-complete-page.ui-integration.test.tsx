@@ -301,7 +301,7 @@ function renderOrderPage(
     [
       {
         Component: () => (
-          <StoreCartProvider initialCurrency={currency}>
+          <StoreCartProvider savedCurrency={currency}>
             <StoreCheckoutCompleteRoute />
           </StoreCartProvider>
         ),

@@ -419,7 +419,7 @@ function renderCart(currency: StoreCurrency = "EUR") {
   const router = createMemoryRouter([
     {
       Component: () => (
-        <StoreCartProvider initialCurrency={currency}>
+        <StoreCartProvider savedCurrency={currency}>
           <StoreCartButton />
           <main aria-label="Store" tabIndex={-1} />
           <StoreCartDrawer

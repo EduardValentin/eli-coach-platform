@@ -31,7 +31,7 @@ import {
 import PublicLayoutRoute, { loader } from "./layout";
 
 describe("public layout server rendering", () => {
-  it("renders the store's prices in euros when no currency was chosen", async () => {
+  it("renders the store's prices in lei when no currency was chosen", async () => {
     // arrange
     const request = new Request("https://eli.example/store");
 
@@ -39,7 +39,8 @@ describe("public layout server rendering", () => {
     const html = await renderStorePage(request);
 
     // assert
-    expect(html).toContain("€39.00");
+    expect(html).toContain("199.00 lei");
+    expect(html).not.toContain("€39.00");
     expect(html).not.toContain("$45.00");
   });
 

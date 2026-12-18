@@ -19,16 +19,28 @@ import { createStoreCartStore, STORE_CART_STORAGE_KEY } from "./cart";
 import { StoreCartProvider, useStoreCart } from "./cart-provider";
 
 function wrapper({ children }: PropsWithChildren) {
-  return (
-    <StoreCartProvider initialCurrency="EUR">{children}</StoreCartProvider>
-  );
+  return <StoreCartProvider savedCurrency="EUR">{children}</StoreCartProvider>;
+}
+
+function firstVisitWrapper({ children }: PropsWithChildren) {
+  return <StoreCartProvider savedCurrency={null}>{children}</StoreCartProvider>;
 }
 
 function strictModeWrapper({ children }: PropsWithChildren) {
   return (
     <StrictMode>
-      <StoreCartProvider initialCurrency="EUR">{children}</StoreCartProvider>
+      <StoreCartProvider savedCurrency="EUR">{children}</StoreCartProvider>
     </StrictMode>
+  );
+}
+
+function mockBrowserTimeZone(timeZone: string | undefined) {
+  const resolvedOptions = Intl.DateTimeFormat.prototype.resolvedOptions;
+
+  vi.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions").mockImplementation(
+    function (this: Intl.DateTimeFormat) {
+      return { ...resolvedOptions.call(this), timeZone: timeZone as string };
+    },
   );
 }
 
@@ -72,7 +84,7 @@ describe("StoreCartProvider", () => {
     const user = userEvent.setup();
     const recordCartContentsRender = vi.fn();
     render(
-      <StoreCartProvider initialCurrency="EUR">
+      <StoreCartProvider savedCurrency="EUR">
         <CartContentsConsumer onRender={recordCartContentsRender} />
         <AlternateCartOpener />
       </StoreCartProvider>,
@@ -193,7 +205,7 @@ describe("StoreCartProvider", () => {
     // arrange
     const { result } = renderHook(useWholeStoreCart, {
       wrapper: ({ children }: PropsWithChildren) => (
-        <StoreCartProvider initialCurrency="USD">{children}</StoreCartProvider>
+        <StoreCartProvider savedCurrency="USD">{children}</StoreCartProvider>
       ),
     });
 
@@ -208,6 +220,48 @@ describe("StoreCartProvider", () => {
       productSlugs: ["hormone-harmony"],
       version: 1,
     });
+  });
+
+  it("switches a visitor in New York to dollars after mount and saves nothing", () => {
+    // arrange
+    mockBrowserTimeZone("America/New_York");
+    const writeCookie = vi.spyOn(document, "cookie", "set");
+
+    // act
+    const { result } = renderHook(useWholeStoreCart, {
+      wrapper: firstVisitWrapper,
+    });
+
+    // assert
+    expect(result.current.currency).toBe("USD");
+    expect(writeCookie).not.toHaveBeenCalled();
+    expect(
+      JSON.stringify({ ...localStorage, ...sessionStorage }),
+    ).not.toContain("USD");
+  });
+
+  it("keeps lei when the browser gives no timezone", () => {
+    // arrange
+    mockBrowserTimeZone(undefined);
+
+    // act
+    const { result } = renderHook(useWholeStoreCart, {
+      wrapper: firstVisitWrapper,
+    });
+
+    // assert
+    expect(result.current.currency).toBe("RON");
+  });
+
+  it("leaves a saved choice alone", () => {
+    // arrange
+    mockBrowserTimeZone("America/New_York");
+
+    // act
+    const { result } = renderHook(useWholeStoreCart, { wrapper });
+
+    // assert
+    expect(result.current.currency).toBe("EUR");
   });
 
   it("scopes the currency cookie to the prefix the app is served under", () => {

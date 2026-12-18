@@ -58,6 +58,8 @@ function downloadLinkIn(email: CapturedEmail): string {
   return link;
 }
 
+test.use({ timezoneId: "Europe/Berlin" });
+
 test(
   "a visitor pays for a plan, gets the free guide with it and downloads both from her order email",
   { tag: "@critical" },

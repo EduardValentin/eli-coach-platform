@@ -1,6 +1,8 @@
+import { STORE_PATH } from "~/bounded-contexts/sales/public/paths";
+import { STORE_CURRENCY_COOKIE_NAME } from "~/bounded-contexts/sales/store/public/store-currency";
 import type { ProductPricingRequest } from "~/bounded-contexts/sales/store/public/store-management";
 
-import { test } from "../support/fixtures";
+import { expect, test } from "../support/fixtures";
 import { resolveRunId } from "../support/run-id";
 import type { StoreProductFields } from "../support/store-product-requests";
 
@@ -31,97 +33,156 @@ function storeProductFieldsOf(
   };
 }
 
-test(
-  "a visitor sees a paid plan in her chosen currency across the store, the product page and the cart",
-  { tag: "@critical" },
-  async ({
-    page,
-    scenarioTag,
-    storeCartDrawer,
-    storeCatalog,
-    storeProduct,
-    storeProductRequests,
-  }) => {
-    // arrange
-    const plan = storeProductFieldsOf("Glute Plan", scenarioTag, PLAN_PRICING);
-    const guide = storeProductFieldsOf(
-      "Mobility Guide",
+test.describe("a visitor in Romania", () => {
+  test.use({ timezoneId: "Europe/Bucharest" });
+
+  test(
+    "a visitor sees a paid plan in her chosen currency across the store, the product page and the cart",
+    { tag: "@critical" },
+    async ({
+      page,
       scenarioTag,
-      FREE_PRICING,
-    );
-    await storeProductRequests.publishAccepted(plan);
-    await storeProductRequests.publishAccepted(guide);
+      storeCartDrawer,
+      storeCatalog,
+      storeProduct,
+      storeProductRequests,
+    }) => {
+      // arrange
+      const plan = storeProductFieldsOf(
+        "Glute Plan",
+        scenarioTag,
+        PLAN_PRICING,
+      );
+      const guide = storeProductFieldsOf(
+        "Mobility Guide",
+        scenarioTag,
+        FREE_PRICING,
+      );
+      await storeProductRequests.publishAccepted(plan);
+      await storeProductRequests.publishAccepted(guide);
 
-    // act
-    await storeCatalog.open();
+      // act
+      await storeCatalog.open();
 
-    // assert
-    await storeCatalog.expectPlanAt(plan.title, "€39.00");
+      // assert
+      await storeCatalog.expectPlanAt(plan.title, "199.00 lei");
+      await storeCatalog.expectCurrency("RON");
 
-    // act
-    await storeCatalog.chooseCurrency("USD");
+      // act
+      await storeCatalog.chooseCurrency("USD");
 
-    // assert
-    await storeCatalog.expectPlanAt(plan.title, "$45.00");
+      // assert
+      await storeCatalog.expectPlanAt(plan.title, "$45.00");
 
-    // act
-    await page.reload();
+      // act
+      await page.reload();
 
-    // assert
-    await storeCatalog.expectPlanAt(plan.title, "$45.00");
+      // assert
+      await storeCatalog.expectPlanAt(plan.title, "$45.00");
 
-    // act
-    await storeProduct.open(plan);
+      // act
+      await storeProduct.open(plan);
 
-    // assert
-    await storeProduct.expectPrice("$45.00");
+      // assert
+      await storeProduct.expectPrice("$45.00");
 
-    // act
-    await storeProduct.addToCart(plan.title);
-    await storeCartDrawer.close();
-    await storeCatalog.open();
-    await storeCatalog.getForFree(guide.title);
+      // act
+      await storeProduct.addToCart(plan.title);
+      await storeCartDrawer.close();
+      await storeCatalog.open();
+      await storeCatalog.getForFree(guide.title);
 
-    // assert
-    await storeCartDrawer.expectLinePrice(plan.title, "$45.00");
-    await storeCartDrawer.expectFreeLine(guide.title);
-    await storeCartDrawer.expectTotal("$45.00");
-  },
-);
+      // assert
+      await storeCartDrawer.expectLinePrice(plan.title, "$45.00");
+      await storeCartDrawer.expectFreeLine(guide.title);
+      await storeCartDrawer.expectTotal("$45.00");
+    },
+  );
 
-test(
-  "a price change moves a product from the plans to the free resources and back",
-  { tag: "@completeness" },
-  async ({ page, scenarioTag, storeCatalog, storeProductRequests }) => {
-    // arrange
-    const plan = storeProductFieldsOf(
-      "Hormone Plan",
+  test(
+    "a price change moves a product from the plans to the free resources and back",
+    { tag: "@completeness" },
+    async ({ page, scenarioTag, storeCatalog, storeProductRequests }) => {
+      // arrange
+      const plan = storeProductFieldsOf(
+        "Hormone Plan",
+        scenarioTag,
+        PLAN_PRICING,
+      );
+      const productId = await storeProductRequests.publishAccepted(plan);
+
+      // act
+      await storeCatalog.open();
+
+      // assert
+      await storeCatalog.expectPlanAt(plan.title, "199.00 lei");
+
+      // act
+      await storeProductRequests.changePricingAccepted(productId, FREE_PRICING);
+      await page.reload();
+
+      // assert
+      await storeCatalog.expectFreeResource(plan.title);
+
+      // act
+      await storeProductRequests.changePricingAccepted(
+        productId,
+        RAISED_PLAN_PRICING,
+      );
+      await page.reload();
+
+      // assert
+      await storeCatalog.expectPlanAt(plan.title, "249.00 lei");
+    },
+  );
+});
+
+test.describe("a visitor elsewhere in Europe", () => {
+  test.use({ timezoneId: "Europe/Berlin" });
+
+  test(
+    "a visitor elsewhere in Europe sees euros without choosing, and nothing is saved",
+    { tag: "@completeness" },
+    async ({
+      page,
       scenarioTag,
-      PLAN_PRICING,
-    );
-    const productId = await storeProductRequests.publishAccepted(plan);
+      storeCatalog,
+      storeProduct,
+      storeProductRequests,
+    }) => {
+      // arrange
+      const plan = storeProductFieldsOf(
+        "Mobility Plan",
+        scenarioTag,
+        PLAN_PRICING,
+      );
+      await storeProductRequests.publishAccepted(plan);
+      const consoleErrors: string[] = [];
+      page.on("console", (message) => {
+        if (message.type() === "error") {
+          consoleErrors.push(message.text());
+        }
+      });
 
-    // act
-    await storeCatalog.open();
+      // act
+      await storeCatalog.open();
 
-    // assert
-    await storeCatalog.expectPlanAt(plan.title, "€39.00");
+      // assert
+      await storeCatalog.expectPlanAt(plan.title, "€39.00");
+      await storeCatalog.expectCurrency("EUR");
 
-    // act
-    await storeProductRequests.changePricingAccepted(productId, FREE_PRICING);
-    await page.reload();
+      // act
+      await storeProduct.open(plan);
 
-    // assert
-    await storeCatalog.expectFreeResource(plan.title);
-
-    // act
-    await storeProductRequests.changePricingAccepted(
-      productId,
-      RAISED_PLAN_PRICING,
-    );
-    await page.reload();
-
-    // assert
-    await storeCatalog.expectPlanAt(plan.title, "€49.00");
-  },
-);
+      // assert
+      await storeProduct.expectPrice("€39.00");
+      const cookies = await page.context().cookies();
+      expect(
+        cookies.some((cookie) => cookie.name === STORE_CURRENCY_COOKIE_NAME),
+      ).toBe(false);
+      expect(consoleErrors.filter((text) => /hydrat/i.test(text))).toEqual([]);
+      const firstHtml = await (await page.request.get(STORE_PATH)).text();
+      expect(firstHtml).toContain("199.00 lei");
+    },
+  );
+});

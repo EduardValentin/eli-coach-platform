@@ -1096,7 +1096,7 @@ describe("StoreCartDrawer with plans", () => {
         }),
       ),
     );
-    renderCart({ initialCurrency: "USD" });
+    renderCart({ savedCurrency: "USD" });
 
     // act
     await user.click(
@@ -1178,12 +1178,12 @@ describe("StoreCartDrawer while paid products are not offered", () => {
 
 function renderCart(options?: {
   botDetection?: BotDetectionConfig;
-  initialCurrency?: StoreCurrency;
+  savedCurrency?: StoreCurrency;
 }) {
   const router = createMemoryRouter([
     {
       Component: () => (
-        <StoreCartProvider initialCurrency={options?.initialCurrency ?? "EUR"}>
+        <StoreCartProvider savedCurrency={options?.savedCurrency ?? "EUR"}>
           <StoreCartButton />
           <StoreCartTestControls />
           <CancelledPaymentReturnTestControl />
