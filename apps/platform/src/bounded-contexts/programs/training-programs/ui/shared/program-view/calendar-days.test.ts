@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { documentWordingOf } from "~/bounded-contexts/programs/training-programs/public/document-wording";
 import { ENGLISH_DOCUMENT_WORDING } from "~/bounded-contexts/programs/training-programs/public/document-wording-english";
 import { CalendarDay } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
@@ -49,6 +50,19 @@ describe("the wording of a calendar day", () => {
     expect(english).toBe("28\u00a0December\u00a0– 3\u00a0January");
     expect(shouted).toBe("28\u00a0DECEMBER\u00a0– 3\u00a0JANUARY");
     expect(shortShouted).toBe("28 DEC–3 JAN");
+  });
+
+  it("names both months of a range that crosses the year in Romanian, from the Romanian sheet", () => {
+    // arrange
+    const first = CalendarDay.of(2026, 12, 28);
+    const last = CalendarDay.of(2027, 1, 3);
+    const { dates } = documentWordingOf("ro");
+
+    // act
+    const text = longRangeText(first, last, dates);
+
+    // assert
+    expect(text).toBe("28\u00a0decembrie\u00a0– 3\u00a0ianuarie");
   });
 
   it("words a week cell's date as day and short month", () => {

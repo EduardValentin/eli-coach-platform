@@ -3,39 +3,16 @@
 import "@testing-library/jest-dom/vitest";
 
 import { cleanup, render, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
 import type {
   CardioSegment,
   LibraryExercise,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
-import { ENGLISH_DOCUMENT_WORDING } from "~/bounded-contexts/programs/training-programs/public/document-wording-english";
-import type { DocumentWording } from "~/bounded-contexts/programs/training-programs/public/document-wording-sheet";
+import { documentWordingOf } from "~/bounded-contexts/programs/training-programs/public/document-wording";
 
 import { DocumentWordingProvider } from "./document-wording";
 import { SegmentBlock, type SegmentExerciseName } from "./segment-block";
-
-/** A second sheet that differs from English where a segment reads it, standing in for the Romanian one. */
-const OTHER_SHEET: DocumentWording = {
-  ...ENGLISH_DOCUMENT_WORDING,
-  language: "ro",
-  counted: {
-    ...ENGLISH_DOCUMENT_WORDING.counted,
-    reps: (count) => `${count} other-reps`,
-  },
-  strengthDay: {
-    ...ENGLISH_DOCUMENT_WORDING.strengthDay,
-    exerciseRemoved: "Other removed",
-  },
-};
-
-vi.mock(
-  "~/bounded-contexts/programs/training-programs/public/document-wording",
-  () => ({
-    documentWordingOf: (language: string) =>
-      language === "ro" ? OTHER_SHEET : ENGLISH_DOCUMENT_WORDING,
-  }),
-);
 
 afterEach(cleanup);
 
@@ -182,13 +159,14 @@ describe("SegmentBlock's wording", () => {
   it("counts an interval step's reps from the document's sheet", () => {
     // arrange
     const segment = REP_INTERVALS;
+    const romanian = documentWordingOf("ro");
 
     // act
     renderSegmentWithin("ro", segment);
 
     // assert
     expect(
-      screen.getByRole("cell", { name: "12 other-reps" }),
+      screen.getByRole("cell", { name: romanian.counted.reps(12) }),
     ).toBeInTheDocument();
     expect(screen.queryByText("12 reps")).not.toBeInTheDocument();
   });
@@ -207,13 +185,16 @@ describe("SegmentBlock's wording", () => {
   it("names a removed steady exercise in its table's caption from the document's sheet", () => {
     // arrange
     const segment = REMOVED_STEADY;
+    const { cardio, strengthDay } = documentWordingOf("ro");
 
     // act
     renderSegmentWithin("ro", segment);
 
     // assert
     expect(
-      screen.getByRole("table", { name: "Segment 1, Other removed" }),
+      screen.getByRole("table", {
+        name: cardio.segmentCaption(1, strengthDay.exerciseRemoved),
+      }),
     ).toBeInTheDocument();
   });
 

@@ -283,3 +283,119 @@ describe("the English wording sheet", () => {
     expect(spoken).toBe("check-in form day");
   });
 });
+
+describe("the Romanian wording sheet", () => {
+  it("is its own sheet", () => {
+    // arrange
+    const english = documentWordingOf("en");
+
+    // act
+    const wording = documentWordingOf("ro");
+
+    // assert
+    expect(wording.language).toBe("ro");
+    expect(wording.glance.heading).not.toBe(english.glance.heading);
+  });
+
+  it.each([0, 2, 19, 101, 119])("counts %i without de", (count) => {
+    // arrange
+    const { counted } = documentWordingOf("ro");
+
+    // act
+    const text = counted.weeks(count);
+
+    // assert
+    expect(text).toMatch(new RegExp(`^${count} (?!de )\\S`));
+  });
+
+  it.each([20, 21, 100, 120])("counts %i with de", (count) => {
+    // arrange
+    const { counted } = documentWordingOf("ro");
+
+    // act
+    const text = counted.weeks(count);
+
+    // assert
+    expect(text).toMatch(new RegExp(`^${count} de \\S`));
+  });
+
+  it("counts one in the singular, unlike two", () => {
+    // arrange
+    const { counted } = documentWordingOf("ro");
+
+    // act
+    const one = counted.reps(1);
+    const two = counted.reps(2);
+
+    // assert
+    expect(one).not.toBe(two.replace("2", "1"));
+  });
+
+  it("counts the minutes a session takes like any other count", () => {
+    // arrange
+    const { weeks } = documentWordingOf("ro");
+
+    // act
+    const texts = [1, 2, 19, 20, 45].map(weeks.aboutMinutes);
+
+    // assert
+    expect(texts[0]).not.toBe(texts[1].replace("2", "1"));
+    expect(texts[2]).not.toMatch(/ 19 de /);
+    expect(texts[3]).toMatch(/ 20 de \S/);
+    expect(texts[4]).toMatch(/ 45 de \S/);
+  });
+
+  it("joins three superset labels with commas and și before the last", () => {
+    // arrange
+    const { superset } = documentWordingOf("ro");
+
+    // act
+    const two = superset.line(["C1", "C2"], "1:15");
+    const three = superset.line(["B1", "B2", "B3"], "1:30");
+
+    // assert
+    expect(two.before).toContain("C1 și C2");
+    expect(three.before).toContain("B1, B2 și B3");
+    expect(three.after).toContain("B3");
+  });
+
+  it("groups thousands with a point and writes a decimal comma", () => {
+    // arrange
+    const { numbers } = documentWordingOf("ro");
+
+    // act
+    const wholes = [8000, 12500, 950, 1250000].map(numbers.whole);
+    const decimals = [42.5, 42.25, 40].map(numbers.decimal);
+
+    // assert
+    expect(wholes).toEqual(["8.000", "12.500", "950", "1.250.000"]);
+    expect(decimals).toEqual(["42,5", "42,25", "40"]);
+  });
+
+  it("keeps the key terms in English", () => {
+    // arrange
+    const language = "ro";
+
+    // act
+    const wording = documentWordingOf(language);
+
+    // assert
+    expect(wording.blocks.names.deload).toBe("Deload");
+    expect(wording.checkIn.dayLabel).toMatch(/check-in/i);
+    expect(wording.glance.checkInKey).toMatch(/check-in/i);
+  });
+
+  it("names twelve months and seven weekdays in lower case", () => {
+    // arrange
+    const language = "ro";
+
+    // act
+    const { dates } = documentWordingOf(language);
+
+    // assert
+    expect(dates.months).toHaveLength(12);
+    expect(dates.shortMonths).toHaveLength(12);
+    expect(dates.months[11]).toBe("decembrie");
+    expect(dates.weekdays.mon).toBe("luni");
+  });
+});

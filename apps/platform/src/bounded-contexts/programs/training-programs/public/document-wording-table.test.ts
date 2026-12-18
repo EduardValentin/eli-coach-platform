@@ -54,7 +54,7 @@ const EXAMPLES: Record<string, readonly ExampleValues[]> = {
     values([2, 3, 4]),
     values([2, 4, 5, 6]),
   ],
-  "weeks.aboutMinutes": [values(45)],
+  "weeks.aboutMinutes": [...COUNTS, values(45)],
   "checkIn.sendFormWithLog": [values([1]), values([2, 3])],
   "counted.reps": COUNTS,
   "counted.weeks": COUNTS,
@@ -164,6 +164,17 @@ function entriesWithoutExample(sheet: DocumentWording): string[] {
     .filter(([path, value]) => typeof value === "function" && !EXAMPLES[path])
     .map(([path]) => path);
 }
+
+it("holds the wording table: every entry in English and in Romanian", async () => {
+  // arrange
+  const rows = wordingRows(documentWordingOf("en"), documentWordingOf("ro"));
+
+  // act
+  const table = tableOf(rows);
+
+  // assert
+  await expect(table).toMatchFileSnapshot("./document-wording-table.md");
+});
 
 it("gives every entry that takes values an example", () => {
   // arrange
