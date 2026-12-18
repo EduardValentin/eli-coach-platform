@@ -133,7 +133,7 @@ export type PriceChangeDecision =
   | { status: "refused"; issue: PriceChangeRefusal };
 
 type ProductProps = {
-  currentPricing: ProductPricing;
+  currentPricing: ProductPricing | null;
   id: number;
   slug: string;
   displayOrder: number;
@@ -142,7 +142,7 @@ type ProductProps = {
 };
 
 export class Product {
-  readonly currentPricing: ProductPricing;
+  readonly currentPricing: ProductPricing | null;
   readonly id: number;
   readonly slug: string;
   readonly displayOrder: number;
@@ -199,7 +199,7 @@ export class Product {
       return { status: "refused", issue: { code: "product_retired" } };
     }
 
-    if (this.currentPricing.equals(next)) {
+    if (this.currentPricing?.equals(next)) {
       return { status: "refused", issue: { code: "price_unchanged" } };
     }
 

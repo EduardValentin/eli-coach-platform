@@ -30,6 +30,7 @@ type ProductRow = {
   id: number;
   latestVersionSequence: number | string;
   lifecycleStatus: "archived" | "draft" | "published";
+  ronCents: number | null;
   slug: string;
   usdCents: number | null;
 };
@@ -334,6 +335,7 @@ export class PostgresStoreProductPublicationRepository implements StoreProductPu
       insert into app.product_price_revisions (
         product_id,
         sequence,
+        ron_cents,
         eur_cents,
         usd_cents,
         publication_id
@@ -341,6 +343,7 @@ export class PostgresStoreProductPublicationRepository implements StoreProductPu
       select
         ${input.productId},
         coalesce(max(price_revision.sequence), 0) + 1,
+        ${amounts.ronCents}::integer,
         ${amounts.eurCents}::integer,
         ${amounts.usdCents}::integer,
         ${input.publicationId}
@@ -366,11 +369,15 @@ export class PostgresStoreProductPublicationRepository implements StoreProductPu
           ),
           0
         ) as "latestVersionSequence",
+        current_price.ron_cents as "ronCents",
         current_price.eur_cents as "eurCents",
         current_price.usd_cents as "usdCents"
       from app.products product
       left join lateral (
-        select price_revision.eur_cents, price_revision.usd_cents
+        select
+          price_revision.ron_cents,
+          price_revision.eur_cents,
+          price_revision.usd_cents
         from app.product_price_revisions price_revision
         where price_revision.product_id = product.id
         order by price_revision.sequence desc

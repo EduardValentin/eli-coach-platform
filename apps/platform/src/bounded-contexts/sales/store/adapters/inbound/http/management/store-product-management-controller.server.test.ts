@@ -37,7 +37,12 @@ const metadata = {
   typeSlugs: ["e-books"],
 };
 
-const PAID_PRICING = { kind: "paid", eurCents: 3900, usdCents: 4500 };
+const PAID_PRICING = {
+  kind: "paid",
+  ronCents: 19900,
+  eurCents: 3900,
+  usdCents: 4500,
+};
 
 const publication = {
   id: 41,
@@ -606,7 +611,14 @@ describe("StoreProductManagementController strict publication schemas", () => {
     ["sends an unknown kind", { pricing: { kind: "discounted" } }],
     [
       "sends amounts on a free pricing",
-      { pricing: { kind: "free", eurCents: 3900, usdCents: 4500 } },
+      {
+        pricing: {
+          kind: "free",
+          ronCents: 19900,
+          eurCents: 3900,
+          usdCents: 4500,
+        },
+      },
     ],
     [
       "sends an unknown field inside a paid pricing",
@@ -688,7 +700,7 @@ describe("StoreProductManagementController strict publication schemas", () => {
   it.each([
     ["free", { kind: "free" }],
     ["paid", PAID_PRICING],
-    ["unvalidated paid", { kind: "paid", eurCents: 39.5 }],
+    ["unvalidated paid", { kind: "paid", ronCents: 19900, eurCents: 39.5 }],
   ])(
     "passes a new product's %s pricing to the publication as submitted",
     async (_label, pricing) => {
@@ -860,12 +872,20 @@ describe("StoreProductManagementController price changes", () => {
       "sends amounts on a free pricing",
       {
         idempotencyKey: "reprice-1",
-        pricing: { kind: "free", eurCents: 3900, usdCents: 4500 },
+        pricing: {
+          kind: "free",
+          ronCents: 19900,
+          eurCents: 3900,
+          usdCents: 4500,
+        },
       },
     ],
     [
       "sends the retired prices field",
-      { idempotencyKey: "reprice-1", prices: { eurCents: 1, usdCents: 1 } },
+      {
+        idempotencyKey: "reprice-1",
+        prices: { ronCents: 5, eurCents: 1, usdCents: 1 },
+      },
     ],
     ["omits the idempotency key", { pricing: { kind: "free" } }],
     [
@@ -880,7 +900,7 @@ describe("StoreProductManagementController price changes", () => {
       "carries an unknown field inside a paid pricing",
       {
         idempotencyKey: "reprice-1",
-        pricing: { kind: "paid", eurCents: 1, usdCents: 1, x: 1 },
+        pricing: { kind: "paid", ronCents: 5, eurCents: 1, usdCents: 1, x: 1 },
       },
     ],
     ["is not JSON", "{not json"],

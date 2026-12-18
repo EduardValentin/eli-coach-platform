@@ -135,7 +135,7 @@ function renderProductPage(options: {
 function createPlan(): StoreProduct {
   return {
     ...createProduct(),
-    price: { eurCents: 3900, usdCents: 4500 },
+    price: { ronCents: 19900, eurCents: 3900, usdCents: 4500 },
     slug: "fat-loss-plan",
     title: "30-Day Fat Loss Plan",
   };

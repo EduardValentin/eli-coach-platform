@@ -91,6 +91,7 @@ describe("PostgresStoreProductPublicationRepository", () => {
       rows: [
         {
           displayOrder: 2,
+          ronCents: 19900,
           eurCents: 3900,
           id: 7,
           latestVersionSequence: 1,
@@ -111,10 +112,38 @@ describe("PostgresStoreProductPublicationRepository", () => {
     expect(product?.currentPricing).toEqual(
       ProductPricing.reconstitute({
         kind: "paid",
+        ronCents: 19900,
         eurCents: 3900,
         usdCents: 4500,
       }),
     );
+  });
+
+  it("loads a product with euro and dollar amounts and no lei amount as one whose price cannot be offered", async () => {
+    // arrange
+    const execute = vi.fn().mockResolvedValue({
+      rows: [
+        {
+          displayOrder: 2,
+          ronCents: null,
+          eurCents: 3900,
+          id: 7,
+          latestVersionSequence: 1,
+          lifecycleStatus: "published",
+          slug: "glute-growth-guide",
+          usdCents: 4500,
+        },
+      ],
+    });
+    const postgresStoreProductPublicationRepository =
+      new PostgresStoreProductPublicationRepository(createDatabase(execute));
+
+    // act
+    const product =
+      await postgresStoreProductPublicationRepository.findProductById(7);
+
+    // assert
+    expect(product?.currentPricing).toBeNull();
   });
 
   it("reports an unknown product as null", async () => {
@@ -470,7 +499,7 @@ function priceChangeCommand(): PersistPriceChangeCommand {
   return {
     idempotencyKey: "reprice-1",
     payloadDigest: "c".repeat(64),
-    pricing: { kind: "paid", eurCents: 3900, usdCents: 4500 },
+    pricing: { kind: "paid", ronCents: 19900, eurCents: 3900, usdCents: 4500 },
     productId: 7,
     productSlug: "glute-growth-guide",
     publishedBy: { kind: "user", id: "account-coach" },

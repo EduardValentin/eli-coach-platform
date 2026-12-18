@@ -1304,13 +1304,13 @@ function createPlans(): readonly StoreProduct[] {
   return [
     {
       ...createProduct(),
-      price: { eurCents: 3900, usdCents: 4500 },
+      price: { ronCents: 19900, eurCents: 3900, usdCents: 4500 },
       slug: "fat-loss-plan",
       title: "30-Day Fat Loss Plan",
     },
     {
       ...createProduct(),
-      price: { eurCents: 4900, usdCents: 5500 },
+      price: { ronCents: 24900, eurCents: 4900, usdCents: 5500 },
       slug: "bigger-glutes-plan",
       title: "30-Day Bigger Glutes Plan",
     },

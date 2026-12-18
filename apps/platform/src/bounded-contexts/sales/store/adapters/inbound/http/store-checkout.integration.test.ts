@@ -674,7 +674,12 @@ describe("Store checkout integration", () => {
     // act
     const repriced = await changePrice(FAT_LOSS.slug, {
       idempotencyKey: "2c3d4e5f-6071-4c8d-8e9f-1a2b3c4d5e6f",
-      pricing: { kind: "paid", eurCents: 9900, usdCents: 9900 },
+      pricing: {
+        kind: "paid",
+        ronCents: 49900,
+        eurCents: 9900,
+        usdCents: 9900,
+      },
     });
     const retired = await retireProduct(NUTRITIONAL_RESET.slug);
     const download = await requestDownload(downloadTokenFrom(orderEmail!));
@@ -1060,7 +1065,12 @@ describe("Store checkout integration", () => {
       // act
       const priced = await changePrice(FAT_LOSS.slug, {
         idempotencyKey: "4e5f6071-8293-4eaf-8b01-3c4d5e6f7081",
-        pricing: { kind: "paid", eurCents: 3900, usdCents: 4500 },
+        pricing: {
+          kind: "paid",
+          ronCents: 19900,
+          eurCents: 3900,
+          usdCents: 4500,
+        },
       });
       const hidden = await requestCatalog();
       await rig.switchPaidProductsOn();
@@ -1072,7 +1082,7 @@ describe("Store checkout integration", () => {
       expect(offered.products).toEqual([
         expect.objectContaining({
           slug: FAT_LOSS.slug,
-          price: expect.objectContaining({ eurCents: 3900 }),
+          price: expect.objectContaining({ ronCents: 19900, eurCents: 3900 }),
         }),
       ]);
     });
@@ -1104,7 +1114,12 @@ describe("store checkout with payments disabled", () => {
         },
         body: JSON.stringify({
           idempotencyKey: ORDER_KEY,
-          pricing: { kind: "paid", eurCents: 3900, usdCents: 4500 },
+          pricing: {
+            kind: "paid",
+            ronCents: 19900,
+            eurCents: 3900,
+            usdCents: 4500,
+          },
         }),
       }),
     );
@@ -1145,7 +1160,12 @@ describe("store checkout with payments disabled", () => {
         },
         body: JSON.stringify({
           idempotencyKey: ORDER_KEY,
-          pricing: { kind: "paid", eurCents: 3900, usdCents: 4500 },
+          pricing: {
+            kind: "paid",
+            ronCents: 19900,
+            eurCents: 3900,
+            usdCents: 4500,
+          },
         }),
       }),
     );
@@ -1576,12 +1596,22 @@ async function seedCatalog(): Promise<void> {
     {
       slug: FAT_LOSS.slug,
       idempotencyKey: "4e5f6071-8293-4eaf-8b01-3c4d5e6f7081",
-      pricing: { kind: "paid", eurCents: 3900, usdCents: 4500 },
+      pricing: {
+        kind: "paid",
+        ronCents: 19900,
+        eurCents: 3900,
+        usdCents: 4500,
+      },
     },
     {
       slug: NUTRITIONAL_RESET.slug,
       idempotencyKey: "5f607182-93a4-4fb0-9c12-4d5e6f708192",
-      pricing: { kind: "paid", eurCents: 2900, usdCents: 3300 },
+      pricing: {
+        kind: "paid",
+        ronCents: 14500,
+        eurCents: 2900,
+        usdCents: 3300,
+      },
     },
   ];
 

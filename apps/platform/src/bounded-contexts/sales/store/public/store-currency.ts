@@ -14,7 +14,14 @@ export const DEFAULT_STORE_CURRENCY: StoreCurrency = "EUR";
 export const STORE_CURRENCY_COOKIE_NAME = "eli_store_currency";
 const MINOR_UNITS_PER_MAJOR = 100;
 
-const PRICE_FORMATS: Readonly<Record<StoreCurrency, Intl.NumberFormat>> = {
+const LEI_AMOUNT_FORMAT = new Intl.NumberFormat("en-US", {
+  maximumFractionDigits: 2,
+  minimumFractionDigits: 2,
+});
+
+const PRICE_FORMATS: Readonly<
+  Record<Exclude<StoreCurrency, "RON">, Intl.NumberFormat>
+> = {
   EUR: new Intl.NumberFormat("en-IE", {
     currency: "EUR",
     minimumFractionDigits: 2,
@@ -58,7 +65,9 @@ export function formatStoreAmount(
   amountMinorUnits: number,
   currency: StoreCurrency,
 ): string {
-  return PRICE_FORMATS[currency].format(
-    amountMinorUnits / MINOR_UNITS_PER_MAJOR,
-  );
+  const amount = amountMinorUnits / MINOR_UNITS_PER_MAJOR;
+
+  return currency === "RON"
+    ? `${LEI_AMOUNT_FORMAT.format(amount)} lei`
+    : PRICE_FORMATS[currency].format(amount);
 }

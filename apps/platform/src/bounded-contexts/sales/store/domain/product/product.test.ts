@@ -269,11 +269,15 @@ describe("PublishedProduct#deliveryResource", () => {
 });
 
 const paidPricing = ProductPricing.paid(
-  ProductPrice.reconstitute({ eurCents: 3900, usdCents: 4500 }),
+  ProductPrice.reconstitute({
+    ronCents: 19900,
+    eurCents: 3900,
+    usdCents: 4500,
+  }),
 );
 
 function productPriced(
-  currentPricing: ProductPricing,
+  currentPricing: ProductPricing | null,
   lifecycleStatus: "archived" | "published" = "published",
 ): Product {
   return Product.reconstitute({
@@ -287,6 +291,24 @@ function productPriced(
 }
 
 describe("Product.planPriceChange", () => {
+  it("plans a price change for a product whose stored price cannot be offered", () => {
+    // arrange
+    const product = productPriced(null);
+
+    // act
+    const decisions = [
+      product.planPriceChange(paidPricing),
+      product.planPriceChange(ProductPricing.free()),
+    ];
+
+    // assert
+    expect(decisions.map((decision) => decision.status)).toEqual([
+      "planned",
+      "planned",
+    ]);
+    expect(product.canBeRevised()).toBe(true);
+  });
+
   it("plans a free product turning paid", () => {
     // arrange
     const product = productPriced(ProductPricing.free());
@@ -328,6 +350,7 @@ describe("Product.planPriceChange", () => {
     const product = productPriced(paidPricing);
     const next = ProductPricing.reconstitute({
       kind: "paid",
+      ronCents: 24900,
       eurCents: 4900,
       usdCents: 5500,
     });
@@ -348,6 +371,7 @@ describe("Product.planPriceChange", () => {
       paidPricing,
       ProductPricing.reconstitute({
         kind: "paid",
+        ronCents: 19900,
         eurCents: 3900,
         usdCents: 4500,
       }),

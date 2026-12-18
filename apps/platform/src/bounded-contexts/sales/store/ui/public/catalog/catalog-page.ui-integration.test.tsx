@@ -166,7 +166,7 @@ describe("store catalog", () => {
     expect(currency).toHaveTextContent("EUR");
     expect(
       screen.getAllByRole("option").map((option) => option.textContent),
-    ).toEqual(["EUR · €", "USD · $"]);
+    ).toEqual(["RON · lei", "EUR · €", "USD · $"]);
     expect(
       screen.queryByRole("radiogroup", { name: "Currency" }),
     ).not.toBeInTheDocument();
@@ -198,7 +198,7 @@ describe("store catalog", () => {
       createPlan(),
       {
         ...createPlan(),
-        price: { eurCents: 4900, usdCents: 5500 },
+        price: { ronCents: 24900, eurCents: 4900, usdCents: 5500 },
         slug: "bigger-glutes-plan",
         title: "30-Day Bigger Glutes Plan",
       },
@@ -216,6 +216,63 @@ describe("store catalog", () => {
       screen.getByRole("combobox", { name: "Currency" }),
     ).toHaveTextContent("USD");
     expect(document.cookie).toContain(`${STORE_CURRENCY_COOKIE_NAME}=USD`);
+  });
+
+  it("shows a plan's lei price once lei is chosen", async () => {
+    // arrange
+    const user = userEvent.setup();
+    renderStore({ products: [createPlan()] });
+
+    // act
+    await chooseCurrency(user, "RON · lei");
+
+    // assert
+    expect(screen.getByText("199.00 lei")).toBeInTheDocument();
+    expect(screen.queryByText(/[€$]/)).not.toBeInTheDocument();
+  });
+
+  it("totals the cart in lei", async () => {
+    // arrange
+    const user = userEvent.setup();
+    const products = [
+      createPlan(),
+      {
+        ...createPlan(),
+        price: { ronCents: 24900, eurCents: 4900, usdCents: 5500 },
+        slug: "bigger-glutes-plan",
+        title: "30-Day Bigger Glutes Plan",
+      },
+    ];
+    server.use(
+      http.get(storeCatalogApiUrl(), () =>
+        HttpResponse.json({
+          products,
+          paidProductsOffered: true,
+          success: true,
+        }),
+      ),
+    );
+    localStorage.setItem(
+      STORE_CART_STORAGE_KEY,
+      JSON.stringify({
+        productSlugs: ["fat-loss-plan", "bigger-glutes-plan"],
+        version: 1,
+      }),
+    );
+    renderStore({ products });
+    await chooseCurrency(user, "RON · lei");
+
+    // act
+    await user.click(
+      await screen.findByRole("button", { name: "Cart, 2 items" }),
+    );
+
+    // assert
+    const dialog = await screen.findByRole("dialog", { name: "Your cart" });
+    expect(await within(dialog).findByRole("definition")).toHaveTextContent(
+      "448.00 lei",
+    );
+    expect(within(dialog).queryByText(/[€$]/)).not.toBeInTheDocument();
   });
 
   it("reprices the open cart when the visitor switches currency", async () => {
@@ -283,7 +340,10 @@ describe("store catalog", () => {
     const { router } = renderStore({ catalog });
     await screen.findByRole("region", { name: "Free resources" });
     catalog.products = [
-      { ...createProduct(), price: { eurCents: 1900, usdCents: 2200 } },
+      {
+        ...createProduct(),
+        price: { ronCents: 9500, eurCents: 1900, usdCents: 2200 },
+      },
     ];
 
     // act
@@ -1156,7 +1216,7 @@ function createPlan(): StoreProduct {
       url: "/api/store/covers/fat-loss-plan.webp",
     },
     goals: [GOAL_FAT_LOSS],
-    price: { eurCents: 3900, usdCents: 4500 },
+    price: { ronCents: 19900, eurCents: 3900, usdCents: 4500 },
     slug: "fat-loss-plan",
     title: "30-Day Fat Loss Plan",
     types: [TYPE_WORKOUTS],

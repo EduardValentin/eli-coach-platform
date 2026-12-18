@@ -136,6 +136,7 @@ function CatalogShell(props: {
 }
 
 const STORE_CURRENCY_SYMBOLS: Readonly<Record<StoreCurrency, string>> = {
+  RON: "lei",
   EUR: "€",
   USD: "$",
 };

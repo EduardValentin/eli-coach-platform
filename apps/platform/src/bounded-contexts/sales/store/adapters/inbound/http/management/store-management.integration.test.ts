@@ -60,7 +60,7 @@ type PublicationBody = {
   };
 };
 
-const PAID_PRICE = { eurCents: 3900, usdCents: 4500 };
+const PAID_PRICE = { ronCents: 19900, eurCents: 3900, usdCents: 4500 };
 const PAID_PRICING = { kind: "paid", ...PAID_PRICE };
 const FREE_PRICING = { kind: "free" };
 
@@ -514,6 +514,7 @@ describe("Store management integration", () => {
     ]);
     expect(priceRevisions).toEqual([
       {
+        ronCents: 19900,
         eurCents: 3900,
         publicationId: body.publication.id,
         sequence: 1,
@@ -613,13 +614,43 @@ describe("Store management integration", () => {
 
   it.each([
     [
+      "a lei amount missing",
+      { eurCents: 3900, usdCents: 4500 },
+      { code: "missing_price", currency: "RON" },
+    ],
+    [
+      "a fractional lei amount",
+      { ronCents: 199.5, eurCents: 3900, usdCents: 4500 },
+      { code: "price_not_whole_minor_units", currency: "RON" },
+    ],
+    [
+      "a lei amount of zero",
+      { ronCents: 0, eurCents: 3900, usdCents: 4500 },
+      {
+        code: "price_out_of_range",
+        currency: "RON",
+        minimum: 1,
+        maximum: 99_999_999,
+      },
+    ],
+    [
+      "a lei amount above the ceiling",
+      { ronCents: 100_000_000, eurCents: 3900, usdCents: 4500 },
+      {
+        code: "price_out_of_range",
+        currency: "RON",
+        minimum: 1,
+        maximum: 99_999_999,
+      },
+    ],
+    [
       "one amount without the other",
-      { eurCents: 3900 },
+      { ronCents: 19900, eurCents: 3900 },
       { code: "missing_price", currency: "USD" },
     ],
     [
       "zero",
-      { eurCents: 0, usdCents: 4500 },
+      { ronCents: 19900, eurCents: 0, usdCents: 4500 },
       {
         code: "price_out_of_range",
         currency: "EUR",
@@ -629,12 +660,12 @@ describe("Store management integration", () => {
     ],
     [
       "a fractional amount",
-      { eurCents: 3900, usdCents: 45.5 },
+      { ronCents: 19900, eurCents: 3900, usdCents: 45.5 },
       { code: "price_not_whole_minor_units", currency: "USD" },
     ],
     [
       "an amount above the ceiling",
-      { eurCents: 100_000_000, usdCents: 4500 },
+      { ronCents: 19900, eurCents: 100_000_000, usdCents: 4500 },
       {
         code: "price_out_of_range",
         currency: "EUR",
@@ -775,12 +806,14 @@ describe("Store management integration", () => {
     expect(product).toEqual({ displayOrder: 1, versions: 1 });
     await expect(readPriceRevisions()).resolves.toEqual([
       {
+        ronCents: 19900,
         eurCents: 3900,
         publicationId: madePaidBody.publication.id,
         sequence: 1,
         usdCents: 4500,
       },
       {
+        ronCents: null,
         eurCents: null,
         publicationId: madeFreeBody.publication.id,
         sequence: 2,
@@ -838,7 +871,12 @@ describe("Store management integration", () => {
     const response = await suite.request(
       priceChangeRequest(publication.productId, {
         idempotencyKey: "reprice-1",
-        pricing: { kind: "paid", eurCents: 4900, usdCents: 5500 },
+        pricing: {
+          kind: "paid",
+          ronCents: 24900,
+          eurCents: 4900,
+          usdCents: 5500,
+        },
       }),
     );
     const catalog = await readCatalog();
@@ -1077,7 +1115,7 @@ function oversizedPublicationRequest(authorization: string): Request {
 
 type CatalogBody = {
   products: {
-    price: { eurCents: number; usdCents: number } | null;
+    price: { ronCents: number; eurCents: number; usdCents: number } | null;
     slug: string;
     title: string;
   }[];
@@ -1114,6 +1152,7 @@ async function readPriceRevisions(): Promise<
   {
     eurCents: number | null;
     publicationId: number;
+    ronCents: number | null;
     sequence: number;
     usdCents: number | null;
   }[]
@@ -1122,6 +1161,7 @@ async function readPriceRevisions(): Promise<
     sql: `
       select
         sequence,
+        ron_cents as "ronCents",
         eur_cents as "eurCents",
         usd_cents as "usdCents",
         publication_id as "publicationId"

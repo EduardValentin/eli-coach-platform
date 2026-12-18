@@ -21,6 +21,7 @@ import {
 const RUN_ID = resolveRunId();
 const PLAN_PRICING: ProductPricingRequest = {
   kind: "paid",
+  ronCents: 19900,
   eurCents: 3900,
   usdCents: 4500,
 };

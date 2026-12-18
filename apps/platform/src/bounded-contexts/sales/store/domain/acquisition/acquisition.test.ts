@@ -187,6 +187,7 @@ describe("AcquisitionRequest.selectProducts with paid products", () => {
     );
     const pricing = ProductPricing.reconstitute({
       kind: "paid",
+      ronCents: 19900,
       eurCents: 3900,
       usdCents: 4500,
     });
@@ -219,6 +220,7 @@ describe("AcquisitionRequest.selectProducts with paid products", () => {
         "glute-plan",
         ProductPricing.reconstitute({
           kind: "paid",
+          ronCents: 19900,
           eurCents: 3900,
           usdCents: 4500,
         }),

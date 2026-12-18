@@ -156,7 +156,12 @@ describe("ProductPublicationDraft.plan", () => {
   it("resolves the pricing of a paid product into the plan", () => {
     // arrange
     const draft = draftOf({
-      pricing: { kind: "paid", eurCents: 3900, usdCents: 4500 },
+      pricing: {
+        kind: "paid",
+        ronCents: 19900,
+        eurCents: 3900,
+        usdCents: 4500,
+      },
     });
 
     // act
@@ -165,7 +170,14 @@ describe("ProductPublicationDraft.plan", () => {
     // assert
     expect(result).toMatchObject({
       status: "valid",
-      plan: { pricing: { kind: "paid", eurCents: 3900, usdCents: 4500 } },
+      plan: {
+        pricing: {
+          kind: "paid",
+          ronCents: 19900,
+          eurCents: 3900,
+          usdCents: 4500,
+        },
+      },
     });
   });
 
@@ -454,17 +466,22 @@ describe("ProductPublicationDraft.requestDigest", () => {
     [
       "a free product turns paid",
       { kind: "free" },
-      { kind: "paid", eurCents: 3900, usdCents: 4500 },
+      { kind: "paid", ronCents: 19900, eurCents: 3900, usdCents: 4500 },
     ],
     [
       "one amount changes",
-      { kind: "paid", eurCents: 3900, usdCents: 4500 },
-      { kind: "paid", eurCents: 3900, usdCents: 4600 },
+      { kind: "paid", ronCents: 19900, eurCents: 3900, usdCents: 4500 },
+      { kind: "paid", ronCents: 19900, eurCents: 3900, usdCents: 4600 },
     ],
     [
       "the amounts swap currencies",
       { kind: "paid", eurCents: 3900 },
       { kind: "paid", usdCents: 3900 },
+    ],
+    [
+      "only the lei amount changes",
+      { kind: "paid", ronCents: 19900, eurCents: 3900, usdCents: 4500 },
+      { kind: "paid", ronCents: 24900, eurCents: 3900, usdCents: 4500 },
     ],
     [
       "a paid pricing without amounts replaces free",
@@ -705,7 +722,12 @@ describe("ProductPublicationDraft.persistCommand", () => {
   it("carries the plan and the request identity into the port command", () => {
     // arrange
     const draft = draftOf({
-      pricing: { kind: "paid", eurCents: 3900, usdCents: 4500 },
+      pricing: {
+        kind: "paid",
+        ronCents: 19900,
+        eurCents: 3900,
+        usdCents: 4500,
+      },
     });
     const result = draft.plan(placement, taxonomy, productAssetDigestPort);
     const plan = result.status === "valid" ? result.plan : null;
@@ -727,7 +749,12 @@ describe("ProductPublicationDraft.persistCommand", () => {
       metadata,
       operation: "create_product",
       payloadDigest: "digest-1",
-      pricing: { kind: "paid", eurCents: 3900, usdCents: 4500 },
+      pricing: {
+        kind: "paid",
+        ronCents: 19900,
+        eurCents: 3900,
+        usdCents: 4500,
+      },
       productId: null,
       productSlug: "glute-growth-guide",
       publishedBy: { kind: "machine", id: "management-agent" },

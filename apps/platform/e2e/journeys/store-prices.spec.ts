@@ -7,11 +7,13 @@ import type { StoreProductFields } from "../support/store-product-requests";
 const RUN_ID = resolveRunId();
 const PLAN_PRICING: ProductPricingRequest = {
   kind: "paid",
+  ronCents: 19900,
   eurCents: 3900,
   usdCents: 4500,
 };
 const RAISED_PLAN_PRICING: ProductPricingRequest = {
   kind: "paid",
+  ronCents: 24900,
   eurCents: 4900,
   usdCents: 5500,
 };

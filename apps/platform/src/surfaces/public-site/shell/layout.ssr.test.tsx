@@ -121,7 +121,7 @@ function createPlan(): StoreProduct {
     detailDescription: "Day-by-day workouts.",
     goals: [{ displayOrder: 2, label: "Fat Loss", slug: "fat-loss" }],
     includedItems: ["4-week calendar"],
-    price: { eurCents: 3900, usdCents: 4500 },
+    price: { ronCents: 19900, eurCents: 3900, usdCents: 4500 },
     slug: "fat-loss-plan",
     title: "30-Day Fat Loss Plan",
     types: [{ displayOrder: 1, label: "Workouts", slug: "workouts" }],

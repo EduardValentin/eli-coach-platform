@@ -3,7 +3,11 @@ import { describe, expect, it } from "vitest";
 import { ProductPrice } from "./product-price";
 import { ProductPricing } from "./product-pricing";
 
-const paidPrice = ProductPrice.reconstitute({ eurCents: 3900, usdCents: 4500 });
+const paidPrice = ProductPrice.reconstitute({
+  ronCents: 19900,
+  eurCents: 3900,
+  usdCents: 4500,
+});
 
 describe("ProductPricing.parse", () => {
   it("accepts a free pricing", () => {
@@ -21,7 +25,12 @@ describe("ProductPricing.parse", () => {
 
   it("accepts a paid pricing with both amounts", () => {
     // arrange
-    const input = { kind: "paid", eurCents: 3900, usdCents: 4500 } as const;
+    const input = {
+      kind: "paid",
+      ronCents: 19900,
+      eurCents: 3900,
+      usdCents: 4500,
+    } as const;
 
     // act
     const result = ProductPricing.parse(input);
@@ -29,12 +38,17 @@ describe("ProductPricing.parse", () => {
     // assert
     expect(
       result.status === "valid" ? result.pricing.toSnapshot() : null,
-    ).toEqual({ kind: "paid", eurCents: 3900, usdCents: 4500 });
+    ).toEqual({
+      kind: "paid",
+      ronCents: 19900,
+      eurCents: 3900,
+      usdCents: 4500,
+    });
   });
 
   it("names the price rules a paid pricing breaks", () => {
     // arrange
-    const input = { kind: "paid", eurCents: 0 } as const;
+    const input = { kind: "paid", ronCents: 19900, eurCents: 0 } as const;
 
     // act
     const result = ProductPricing.parse(input);
@@ -74,6 +88,7 @@ describe("ProductPricing.amountIn", () => {
     // arrange
     const pricing = ProductPricing.reconstitute({
       kind: "paid",
+      ronCents: 19900,
       eurCents: 3900,
       usdCents: 4500,
     });
@@ -105,6 +120,7 @@ describe("ProductPricing.equals", () => {
       ProductPricing.paid(paidPrice),
       ProductPricing.reconstitute({
         kind: "paid",
+        ronCents: 19900,
         eurCents: 3900,
         usdCents: 4500,
       }),
@@ -115,6 +131,7 @@ describe("ProductPricing.equals", () => {
       ProductPricing.paid(paidPrice),
       ProductPricing.reconstitute({
         kind: "paid",
+        ronCents: 19900,
         eurCents: 3900,
         usdCents: 4600,
       }),
@@ -145,7 +162,14 @@ describe("ProductPricing.equals", () => {
 describe("ProductPricing.reconstitute", () => {
   it.each([
     [{ kind: "free" } as const],
-    [{ kind: "paid", eurCents: 3900, usdCents: 4500 } as const],
+    [
+      {
+        kind: "paid",
+        ronCents: 19900,
+        eurCents: 3900,
+        usdCents: 4500,
+      } as const,
+    ],
   ])("round-trips the snapshot %o", (snapshot) => {
     // arrange
     // act
