@@ -172,6 +172,7 @@ export {
   programWideTexts,
   textKindOf,
   textOf,
+  textsInLanguage,
   textsToWrite,
   withStandardText,
   withText,

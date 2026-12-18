@@ -13,6 +13,7 @@ import {
   PlanUnderWay,
   ProgramSuggestions,
   textOf,
+  textsInLanguage,
   withStandardText,
   withText,
   type Block,
@@ -126,6 +127,12 @@ function defaultSection(
 
 function blockSetupOf(view: DraftView, draft: BuilderDraft): BlockSetup {
   return { ...view.startingBlockSetup, language: draft.language };
+}
+
+function withSettings(draft: BuilderDraft, patch: SettingsPatch): BuilderDraft {
+  const texts = patch.language ? textsInLanguage(draft, patch.language) : draft;
+
+  return { ...texts, ...patch };
 }
 
 const RESET_NOTICE_MS = 6000;
@@ -255,7 +262,7 @@ export function useBuilderState(view: DraftView) {
   }
 
   function changeSettings(patch: SettingsPatch) {
-    change((current) => ({ ...current, ...patch }));
+    change((current) => withSettings(current, patch));
   }
 
   function replaceBlock(block: Block) {

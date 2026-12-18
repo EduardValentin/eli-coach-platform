@@ -52,6 +52,7 @@ import {
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import { parseTemplate } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/program-text";
 import { templateText } from "~/bounded-contexts/programs/training-programs/domain/program/program-templates";
+import { standardGuideTexts } from "~/bounded-contexts/programs/training-programs/domain/program/program-texts";
 import { frameworkModeAction } from "~/composition-root/test-support/framework-mode-action";
 import { Toaster } from "~/shared/design-system/toast";
 import { viewerIsIn } from "~test-support/program-reader";
@@ -66,6 +67,7 @@ type User = ReturnType<typeof userEvent.setup>;
 
 const CLIENT_ID = "c1";
 const SAVE_DELAY_MS = 800;
+const RETRY_INTERVAL_MS = 15_000;
 const TIME_ZONE = "Europe/Bucharest";
 const OPENED_AT = "2026-12-16T12:00:00.000Z";
 const FIRST_SAVE_AT = "2026-12-16T12:01:00.000Z";
@@ -247,6 +249,7 @@ function laterDraft(now: string, overrides: Partial<DraftView> = {}) {
 }
 
 type SaveRequestBody = {
+  language: string;
   content: ProgramContent;
   guideTexts: Record<string, string>;
   changeNote: string;
@@ -500,6 +503,19 @@ async function letNoticesClose() {
 async function resetText(user: User, name: string) {
   await user.click(screen.getByRole("button", { name: `Edit ${name}` }));
   await user.click(screen.getByRole("button", { name: RESET }));
+}
+
+async function chooseOption(user: User, field: string, option: string) {
+  await user.click(screen.getByRole("combobox", { name: field }));
+  await user.click(await screen.findByRole("option", { name: option }));
+}
+
+function chooseLevel(user: User, level: string) {
+  return chooseOption(user, "Level", level);
+}
+
+function chooseLanguage(user: User, language: string) {
+  return chooseOption(user, "Language", language);
 }
 
 async function resetOwnWarmUp(user: User) {
@@ -1611,5 +1627,152 @@ describe("resetting a text to its standard", () => {
     expect(
       within(sheet()).queryByRole("button", { name: RESET }),
     ).not.toBeInTheDocument();
+  });
+});
+
+describe("changing the program's language", () => {
+  const ROMANIAN_WARM_UP_TITLE = parseTemplate(
+    templateText("warmUp", "ro"),
+  ).title;
+
+  beforeEach(() => {
+    storedView = draftView({ guideTexts: standardGuideTexts("en") });
+  });
+
+  it("turns every untouched text to the new language and saves the language with the texts in one save", async () => {
+    // arrange
+    answerSaves(savedAt(FIRST_SAVE_AT));
+    const user = await renderBuilder(structureAt("plan"));
+
+    // act
+    await chooseLanguage(user, "Romanian");
+    await advance(SAVE_DELAY_MS);
+
+    // assert
+    await waitFor(() => expect(saveRequests).toHaveLength(1));
+    const [save] = saveRequests;
+    expect(save.language).toBe("ro");
+    expect(save.guideTexts).toEqual(standardGuideTexts("ro"));
+    for (const block of save.content.plan.blocks) {
+      expect(block.introText).toBe(templateText(`block.${block.type}`, "ro"));
+    }
+
+    // act
+    await switchTo(user, "Texts");
+
+    // assert
+    expect(
+      within(sheet()).getByText(ROMANIAN_WARM_UP_TITLE),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(CHANGED)).not.toBeInTheDocument();
+  });
+
+  it("keeps a text she rewrote, marked as changed, and resets it to the new language", async () => {
+    // arrange
+    answerSaves(savedAt(FIRST_SAVE_AT));
+    const user = await renderBuilder(textsAt("plan"));
+    await rewrite(user, "Warm-up", OWN_WARM_UP);
+    await switchTo(user, "Structure");
+
+    // act
+    await chooseLanguage(user, "Romanian");
+    await switchTo(user, "Texts");
+
+    // assert
+    expect(within(sheet()).getByText(OWN_WARM_UP)).toBeInTheDocument();
+    expect(
+      within(sheet()).getByRole("button", { name: "Edit Warm-up" }),
+    ).toHaveAccessibleDescription(CHANGED);
+
+    // act
+    await resetText(user, "Warm-up");
+    await advance(SAVE_DELAY_MS);
+
+    // assert
+    await waitFor(() =>
+      expect(saveRequests.at(-1)?.guideTexts.warmUp).toBe(
+        templateText("warmUp", "ro"),
+      ),
+    );
+  });
+
+  it("turns the texts back when she chooses the first language again", async () => {
+    // arrange
+    answerSaves(savedAt(FIRST_SAVE_AT));
+    const user = await renderBuilder(structureAt("plan"));
+
+    // act
+    await chooseLanguage(user, "Romanian");
+    await chooseLanguage(user, "English");
+    await advance(SAVE_DELAY_MS);
+
+    // assert
+    await waitFor(() => expect(saveRequests.length).toBeGreaterThan(0));
+    const last = saveRequests.at(-1);
+    expect(last?.language).toBe("en");
+    expect(last?.guideTexts).toEqual(standardGuideTexts("en"));
+  });
+
+  it("changes no text when only the level changes", async () => {
+    // arrange
+    answerSaves(savedAt(FIRST_SAVE_AT));
+    const user = await renderBuilder(structureAt("plan"));
+
+    // act
+    await chooseLevel(user, "Intermediate");
+    await advance(SAVE_DELAY_MS);
+
+    // assert
+    await waitFor(() => expect(saveRequests).toHaveLength(1));
+    const [save] = saveRequests;
+    expect(save.guideTexts).toEqual(standardGuideTexts("en"));
+    expect(save.content.plan.blocks[0].introText).toBe(
+      beginnerPlan().plan.blocks[0].introText,
+    );
+  });
+
+  it("a switch that could not be saved is retried whole", async () => {
+    // arrange
+    answerSaves(failing);
+    const user = await renderBuilder(structureAt("plan"));
+    await chooseLanguage(user, "Romanian");
+    await advance(SAVE_DELAY_MS);
+    await screen.findByRole("alert");
+    answerSaves(savedAt(FIRST_SAVE_AT));
+
+    // act
+    await advance(RETRY_INTERVAL_MS);
+
+    // assert
+    await waitFor(() =>
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument(),
+    );
+    expect(saveRequests.at(-1)).toMatchObject({
+      language: "ro",
+      guideTexts: standardGuideTexts("ro"),
+    });
+  });
+
+  it("leaves a draft that stores no guide texts without any", async () => {
+    // arrange
+    storedView = draftView();
+    answerSaves(savedAt(FIRST_SAVE_AT));
+    const user = await renderBuilder(structureAt("plan"));
+
+    // act
+    await chooseLanguage(user, "Romanian");
+    await advance(SAVE_DELAY_MS);
+
+    // assert
+    await waitFor(() => expect(saveRequests).toHaveLength(1));
+    expect(saveRequests[0].guideTexts).toEqual({});
+
+    // act
+    await switchTo(user, "Texts");
+
+    // assert
+    expect(
+      within(sheet()).getByText(ROMANIAN_WARM_UP_TITLE),
+    ).toBeInTheDocument();
   });
 });

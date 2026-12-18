@@ -50,6 +50,7 @@ export {
   SplitTemplate,
   textKindOf,
   textOf,
+  textsInLanguage,
   textsToWrite,
   TRAINING_DAY_OPTIONS,
   WEEKDAY_LABELS,
