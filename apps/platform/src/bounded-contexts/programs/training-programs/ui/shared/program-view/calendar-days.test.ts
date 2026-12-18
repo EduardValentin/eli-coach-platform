@@ -28,26 +28,22 @@ describe("the calendar day of an instant", () => {
   });
 });
 
-const SHOUTED = {
-  ...ENGLISH_DOCUMENT_WORDING.dates,
-  months: ENGLISH_DOCUMENT_WORDING.dates.months.map((name) =>
-    name.toUpperCase(),
-  ),
-  shortMonths: ENGLISH_DOCUMENT_WORDING.dates.shortMonths.map((name) =>
-    name.toUpperCase(),
-  ),
-};
-
 describe("the wording of a calendar day", () => {
   it("names both months of a range that crosses the year, from the names it is given", () => {
     // arrange
     const first = CalendarDay.of(2026, 12, 28);
     const last = CalendarDay.of(2027, 1, 3);
+    const { dates } = ENGLISH_DOCUMENT_WORDING;
+    const upperCaseDates = {
+      ...dates,
+      months: dates.months.map((name) => name.toUpperCase()),
+      shortMonths: dates.shortMonths.map((name) => name.toUpperCase()),
+    };
 
     // act
     const english = longRangeText(first, last);
-    const shouted = longRangeText(first, last, SHOUTED);
-    const shortShouted = dayRangeText(first, last, SHOUTED);
+    const shouted = longRangeText(first, last, upperCaseDates);
+    const shortShouted = dayRangeText(first, last, upperCaseDates);
 
     // assert
     expect(english).toBe("28\u00a0December\u00a0– 3\u00a0January");
