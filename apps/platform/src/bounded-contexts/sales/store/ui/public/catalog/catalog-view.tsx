@@ -4,16 +4,13 @@ import {
   buttonVariants,
   Card,
   cardVariants,
-  ChoiceGroup,
-  ChoiceOption,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
 } from "~/shared/design-system/primitives";
-import {
-  DollarSign,
-  Euro,
-  type LucideIcon,
-  Plus,
-  ShoppingBag,
-} from "lucide-react";
+import { Plus, ShoppingBag } from "lucide-react";
 import { motion } from "motion/react";
 import type { ComponentType, ReactNode } from "react";
 import { Link } from "react-router";
@@ -56,7 +53,7 @@ export function CatalogView(props: { products: readonly StoreProduct[] }) {
     <CatalogShell
       copy={FULL_CATALOG_COPY}
       headerAction={
-        props.products.length > 0 ? <StoreCurrencySwitch /> : undefined
+        props.products.length > 0 ? <StoreCurrencySelect /> : undefined
       }
     >
       <CatalogContent products={props.products} Results={CatalogResults} />
@@ -138,19 +135,17 @@ function CatalogShell(props: {
   );
 }
 
-const CURRENCY_ICONS: Readonly<Record<StoreCurrency, LucideIcon>> = {
-  EUR: Euro,
-  USD: DollarSign,
+const STORE_CURRENCY_SYMBOLS: Readonly<Record<StoreCurrency, string>> = {
+  EUR: "€",
+  USD: "$",
 };
 
-function StoreCurrencySwitch() {
+function StoreCurrencySelect() {
   const currency = useStoreCart((cart) => cart.currency);
   const setCurrency = useStoreCart((cart) => cart.setCurrency);
 
   return (
-    <ChoiceGroup
-      aria-label="Currency"
-      look="pill"
+    <Select
       onValueChange={(value) => {
         if (isStoreCurrency(value)) {
           setCurrency(value);
@@ -158,16 +153,25 @@ function StoreCurrencySwitch() {
       }}
       value={currency}
     >
-      {STORE_CURRENCIES.map((option) => {
-        const CurrencyIcon = CURRENCY_ICONS[option];
-
-        return (
-          <ChoiceOption key={option} value={option}>
-            <CurrencyIcon aria-hidden="true" size={16} /> {option}
-          </ChoiceOption>
-        );
-      })}
-    </ChoiceGroup>
+      <SelectTrigger aria-label="Currency" className="w-full sm:w-48">
+        <SelectValue>
+          <span className="text-copy-muted">
+            {STORE_CURRENCY_SYMBOLS[currency]}
+          </span>{" "}
+          {currency}
+        </SelectValue>
+      </SelectTrigger>
+      <SelectContent>
+        {STORE_CURRENCIES.map((option) => (
+          <SelectItem className="group" key={option} value={option}>
+            {option}{" "}
+            <span className="font-normal text-copy-muted group-data-[state=checked]:text-primary-foreground">
+              · {STORE_CURRENCY_SYMBOLS[option]}
+            </span>
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   );
 }
 

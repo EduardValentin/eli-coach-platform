@@ -27,10 +27,8 @@ export class StoreCatalogPage {
       });
   }
 
-  private currencyOption(currency: StoreCurrency): Locator {
-    return this.page
-      .getByRole("radiogroup", { name: "Currency" })
-      .getByRole("radio", { name: currency, exact: true });
+  private currencyControl(): Locator {
+    return this.page.getByRole("combobox", { name: "Currency" });
   }
 
   async open(): Promise<void> {
@@ -51,9 +49,7 @@ export class StoreCatalogPage {
   }
 
   async expectNoCurrencyChoice(): Promise<void> {
-    await expect(
-      this.page.getByRole("radiogroup", { name: "Currency" }),
-    ).toHaveCount(0);
+    await expect(this.currencyControl()).toHaveCount(0);
   }
 
   async expectFreeGetAction(title: string): Promise<void> {
@@ -69,12 +65,21 @@ export class StoreCatalogPage {
   }
 
   async chooseCurrency(currency: StoreCurrency): Promise<void> {
-    const option = this.currencyOption(currency);
+    const control = this.currencyControl();
 
     await expect(async () => {
-      await option.click();
-      await expect(option).toBeChecked({ timeout: HYDRATION_RETRY_TIMEOUT_MS });
+      await control.click();
+      await this.page
+        .getByRole("option", { name: new RegExp(`^${currency} `) })
+        .click();
+      await expect(control).toContainText(currency, {
+        timeout: HYDRATION_RETRY_TIMEOUT_MS,
+      });
     }).toPass();
+  }
+
+  async expectCurrency(currency: StoreCurrency): Promise<void> {
+    await expect(this.currencyControl()).toContainText(currency);
   }
 
   async addToCart(title: string): Promise<void> {

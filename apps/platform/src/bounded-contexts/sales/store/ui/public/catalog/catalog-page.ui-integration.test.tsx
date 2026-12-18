@@ -65,6 +65,9 @@ beforeAll(() => {
     unobserve() {}
   }
 
+  Element.prototype.hasPointerCapture = () => false;
+  Element.prototype.releasePointerCapture = () => {};
+  Element.prototype.scrollIntoView = () => {};
   globalThis.ResizeObserver = ResizeObserverStub;
   globalThis.IntersectionObserver =
     IntersectionObserverStub as unknown as typeof IntersectionObserver;
@@ -107,7 +110,7 @@ describe("store catalog", () => {
       }),
     ).toBeInTheDocument();
     expect(within(freeResources).getByText("Free")).toBeInTheDocument();
-    expect(screen.queryByText(/[€$]/)).not.toBeInTheDocument();
+    expect(within(freeResources).queryByText(/[€$]/)).not.toBeInTheDocument();
     expect(
       screen.queryByRole("radiogroup", { name: /filter by/i }),
     ).not.toBeInTheDocument();
@@ -146,11 +149,46 @@ describe("store catalog", () => {
     ).toBeInTheDocument();
     expect(within(freeResources).queryByText(/[€$]/)).not.toBeInTheDocument();
     expect(
-      within(screen.getByRole("radiogroup", { name: "Currency" })).getByRole(
-        "radio",
-        { name: "EUR" },
-      ),
-    ).toHaveAttribute("aria-checked", "true");
+      screen.getByRole("combobox", { name: "Currency" }),
+    ).toHaveTextContent("EUR");
+  });
+
+  it("offers the store's currencies in a dropdown named Currency", async () => {
+    // arrange
+    const user = userEvent.setup();
+    renderStore({ products: [createPlan()] });
+
+    // act
+    const currency = await screen.findByRole("combobox", { name: "Currency" });
+    await user.click(currency);
+
+    // assert
+    expect(currency).toHaveTextContent("EUR");
+    expect(
+      screen.getAllByRole("option").map((option) => option.textContent),
+    ).toEqual(["EUR · €", "USD · $"]);
+    expect(
+      screen.queryByRole("radiogroup", { name: "Currency" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("changes every price when a currency is chosen from the keyboard", async () => {
+    // arrange
+    const user = userEvent.setup();
+    renderStore({ products: [createPlan()] });
+    const currency = await screen.findByRole("combobox", { name: "Currency" });
+    while (document.activeElement !== currency) {
+      await user.tab();
+    }
+
+    // act
+    await user.keyboard("{Enter}");
+    await user.keyboard("{ArrowDown}");
+    await user.keyboard("{Enter}");
+
+    // assert
+    expect(await screen.findByText("$45.00")).toBeInTheDocument();
+    expect(screen.queryByText("€39.00")).not.toBeInTheDocument();
   });
 
   it("switches every plan to dollars and remembers the choice in a cookie", async () => {
@@ -168,16 +206,15 @@ describe("store catalog", () => {
     renderStore({ products });
 
     // act
-    await user.click(await screen.findByRole("radio", { name: "USD" }));
+    await chooseCurrency(user, "USD · $");
 
     // assert
     expect(screen.getByText("$45.00")).toBeInTheDocument();
     expect(screen.getByText("$55.00")).toBeInTheDocument();
     expect(screen.queryByText(/€/)).not.toBeInTheDocument();
-    expect(screen.getByRole("radio", { name: "USD" })).toHaveAttribute(
-      "aria-checked",
-      "true",
-    );
+    expect(
+      screen.getByRole("combobox", { name: "Currency" }),
+    ).toHaveTextContent("USD");
     expect(document.cookie).toContain(`${STORE_CURRENCY_COOKIE_NAME}=USD`);
   });
 
@@ -194,7 +231,7 @@ describe("store catalog", () => {
       ),
     );
     renderStore({ products: [createPlan()] });
-    await user.click(await screen.findByRole("radio", { name: "USD" }));
+    await chooseCurrency(user, "USD · $");
 
     // act
     await user.click(
@@ -218,10 +255,9 @@ describe("store catalog", () => {
 
     // assert
     expect(await screen.findByText("$45.00")).toBeInTheDocument();
-    expect(screen.getByRole("radio", { name: "USD" })).toHaveAttribute(
-      "aria-checked",
-      "true",
-    );
+    expect(
+      screen.getByRole("combobox", { name: "Currency" }),
+    ).toHaveTextContent("USD");
   });
 
   it("offers no currency switch while the catalog is empty", async () => {
@@ -237,7 +273,7 @@ describe("store catalog", () => {
       name: "The store is getting ready",
     });
     expect(
-      screen.queryByRole("radiogroup", { name: "Currency" }),
+      screen.queryByRole("combobox", { name: "Currency" }),
     ).not.toBeInTheDocument();
   });
 
@@ -856,7 +892,7 @@ describe("free-only store", () => {
       screen.getByText("Free workout and nutrition guides to get you started."),
     ).toBeInTheDocument();
     expect(
-      screen.queryByRole("radiogroup", { name: "Currency" }),
+      screen.queryByRole("combobox", { name: "Currency" }),
     ).not.toBeInTheDocument();
     expect(
       screen.queryByRole("heading", { level: 2, name: "Plans" }),
@@ -903,7 +939,7 @@ describe("free-only store", () => {
       }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("radiogroup", { name: "Currency" }),
+      screen.getByRole("combobox", { name: "Currency" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Plans" })).toBeInTheDocument();
     expect(
@@ -1009,6 +1045,14 @@ function seedCancelledCheckout() {
       }),
     ),
   );
+}
+
+async function chooseCurrency(
+  user: ReturnType<typeof userEvent.setup>,
+  option: string,
+) {
+  await user.click(await screen.findByRole("combobox", { name: "Currency" }));
+  await user.click(screen.getByRole("option", { name: option }));
 }
 
 function renderStore(options: {
