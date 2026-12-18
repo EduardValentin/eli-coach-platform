@@ -1185,9 +1185,11 @@ describe("Structure and Texts together", () => {
     await switchTo(user, "Texts");
 
     // assert
-    expect(sheet()).toHaveTextContent(
-      SplitTemplate.of("upper-lower").text(4, "en").split("\n")[1],
-    );
+    const [, description] = SplitTemplate.of("upper-lower")
+      .text(4, "en")
+      .split("\n");
+    expect(description).toBeTruthy();
+    expect(sheet()).toHaveTextContent(description);
   });
 
   it("the calibration text follows the block's calibration week and keeps what she wrote", async () => {

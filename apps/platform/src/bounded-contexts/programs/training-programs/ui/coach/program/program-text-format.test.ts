@@ -11,6 +11,10 @@ import {
   templateText,
   type TemplateKey,
 } from "~/bounded-contexts/programs/training-programs/domain/program/program-templates";
+import {
+  PROGRAM_LANGUAGES,
+  type ProgramLanguage,
+} from "~/bounded-contexts/programs/training-programs/domain/program/vocabulary";
 
 import { PROGRAM_TEXT_FORMAT } from "./program-text-format";
 
@@ -32,6 +36,10 @@ const EVERY_TEMPLATE_KEY: Record<TemplateKey, true> = {
   "split.upper-lower": true,
 };
 const TEMPLATE_KEYS = Object.keys(EVERY_TEMPLATE_KEY) as TemplateKey[];
+const EVERY_STANDARD_TEXT: [ProgramLanguage, TemplateKey][] =
+  PROGRAM_LANGUAGES.flatMap((language) =>
+    TEMPLATE_KEYS.map((key): [ProgramLanguage, TemplateKey] => [language, key]),
+  );
 
 const SETUP: BlockSetup = {
   splitShape: "full-body",
@@ -89,11 +97,11 @@ function beginnerBlockTexts(): string[] {
 }
 
 describe("PROGRAM_TEXT_FORMAT", () => {
-  it.each(TEMPLATE_KEYS)(
-    "opens and saves the %s standard text unchanged",
-    (key) => {
+  it.each(EVERY_STANDARD_TEXT)(
+    "opens and saves the %s %s standard text unchanged",
+    (language, key) => {
       // arrange
-      const text = templateText(key, "en");
+      const text = templateText(key, language);
 
       // act
       const saved = roundTrip(text);

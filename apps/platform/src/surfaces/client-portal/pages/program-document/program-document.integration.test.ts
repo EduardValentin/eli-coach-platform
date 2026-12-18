@@ -31,6 +31,7 @@ import {
 } from "~integration-test-config/subscription-lifecycle-journey";
 import {
   ANA,
+  FIRST_PURCHASE,
   SECOND_PURCHASE,
   SubscriptionsJourney,
   type Visitor,
@@ -385,6 +386,23 @@ describe("her program document", () => {
     const page = pageText(await visibleDocument(response));
     expect(page).toContain(STANDARD_WARM_UP_LINE);
     expect(page).not.toContain("Ten minutes on the rower first.");
+  });
+
+  it("prints a Romanian program's standard texts in Romanian", async () => {
+    // arrange
+    const clientId = await programs.clientWithPublishableDraft(
+      { visitor: ANA, purchase: FIRST_PURCHASE },
+      { ...PREFILLED_BEGINNER_SETUP, language: "ro" },
+    );
+    await expectStatus(programs.publishStoredDraft(clientId, UTC), 200);
+
+    // act
+    const response = await programs.openOwnDocument(ANA_OWN);
+
+    // assert
+    const page = pageText(await visibleDocument(response));
+    expect(page).toContain(standardGuideLines("warmUp", "ro").at(-1));
+    expect(page).not.toContain(STANDARD_WARM_UP_LINE);
   });
 
   it("sends a signed-out visitor to sign in", async () => {

@@ -202,18 +202,38 @@ describe("ProgramSuggestions", () => {
     expect(block.missedDayNote).not.toBe("");
   });
 
-  it("starts a Romanian program from the English texts", () => {
+  it("starts a Romanian program from the Romanian texts", () => {
     // act
-    const [romanian] = suggestionsOver([]).initialContent({
+    const [block] = suggestionsOver([]).initialContent({
       ...SETUP,
       language: "ro",
     }).plan.blocks;
-    const [english] = suggestionsOver([]).initialContent(SETUP).plan.blocks;
 
     // assert
-    expect(romanian.introText).toBe(english.introText);
-    expect(romanian.split.text).toBe(english.split.text);
+    expect(block.introText).toBe(templateText(`block.${block.type}`, "ro"));
+    expect(block.missedDayNote).toBe(templateText("missedDay", "ro"));
+    expect(block.split.text).toBe(
+      SplitTemplate.of(block.split.shape).text(SETUP.trainingDays, "ro"),
+    );
   });
+
+  it.each(["hypertrophy", "deload"] as const)(
+    "gives a %s block added to a Romanian program a Romanian intro and missed-day note, and the earlier block's split text",
+    (type) => {
+      // arrange
+      const setup: ProgramSetupValues = { ...SETUP, language: "ro" };
+      const suggestions = suggestionsOver([]);
+      const [previous] = suggestions.initialContent(setup).plan.blocks;
+
+      // act
+      const block = suggestions.newBlock(type, 4, { setup, previous });
+
+      // assert
+      expect(block.introText).toBe(templateText(`block.${type}`, "ro"));
+      expect(block.missedDayNote).toBe(templateText("missedDay", "ro"));
+      expect(block.split.text).toBe(previous.split.text);
+    },
+  );
 
   it("places default cardio from the library in a fresh block", () => {
     // act

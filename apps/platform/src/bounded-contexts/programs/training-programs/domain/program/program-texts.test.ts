@@ -515,7 +515,7 @@ describe("standardTextOf", () => {
     expect(upperLowerSplit).toBe(SplitTemplate.of("upper-lower").text(4, "en"));
   });
 
-  it("is the English text in a Romanian program", () => {
+  it("is the Romanian text in a Romanian program", () => {
     // arrange
     const texts: ProgramTexts = { ...newTexts(), language: "ro" };
 
@@ -523,7 +523,7 @@ describe("standardTextOf", () => {
     const standard = standardTextOf(texts, guide("warmUp"));
 
     // assert
-    expect(standard).toBe(templateText("warmUp", "en"));
+    expect(standard).toBe(templateText("warmUp", "ro"));
   });
 });
 

@@ -268,6 +268,9 @@ describe("the document's day pages", () => {
 describe("the document's guide texts", () => {
   it("prints her own warm-up, low-energy, daily-steps and calibration texts where the standard ones printed", () => {
     // arrange
+    const standard = renderDocument(
+      readingWith({ foundation: { calibrationWeek: true }, guideTexts: {} }),
+    ).container;
     const reading = readingWith({
       foundation: { calibrationWeek: true },
       guideTexts: {
@@ -279,32 +282,30 @@ describe("the document's guide texts", () => {
     });
 
     // act
-    renderDocument(reading);
+    const own = renderDocument(reading).container;
 
     // assert
-    const guide = screen.getByRole("region", {
+    const guide = within(own).getByRole("region", {
       name: "How to read your sessions",
     });
     expect(guide).toHaveTextContent("Ten minutes on the bike.");
     expect(guide).toHaveTextContent("A slow walk is enough today.");
     expect(
-      screen.getByRole("region", { name: "Foundation" }),
+      within(own).getByRole("region", { name: "Foundation" }),
     ).toHaveTextContent("Aim for ten thousand.");
-    expect(pageOf(theDocument(), "week-1")).toHaveTextContent(
+    expect(pageOf(own, "week-1")).toHaveTextContent(
       "Start light and write it all down.",
     );
-    expect(theDocument()).not.toHaveTextContent(
-      standardClosingSentence("warmUp"),
-    );
-    expect(theDocument()).not.toHaveTextContent(
-      standardClosingSentence("lowEnergy"),
-    );
-    expect(theDocument()).not.toHaveTextContent(
-      standardClosingSentence("steps"),
-    );
-    expect(theDocument()).not.toHaveTextContent(
-      standardClosingSentence("calibration"),
-    );
+    for (const key of [
+      "warmUp",
+      "lowEnergy",
+      "steps",
+      "calibration",
+    ] as const) {
+      const closing = standardClosingSentence(key);
+      expect(standard).toHaveTextContent(closing);
+      expect(own).not.toHaveTextContent(closing);
+    }
   });
 
   it("prints the standard guide texts for a version that holds none of its own", () => {
