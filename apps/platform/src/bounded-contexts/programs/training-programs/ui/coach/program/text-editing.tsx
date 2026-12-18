@@ -41,6 +41,7 @@ import {
   type TextSlotLabel,
   type TextSlotProps,
 } from "~/bounded-contexts/programs/training-programs/ui/shared/program-document/document-editing";
+import { useDocumentWording } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/document-wording";
 import { TEMPLATE_TEXT_CLASSES } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/text-parts";
 
 import { PROGRAM_TEXT_FORMAT } from "./program-text-format";
@@ -157,6 +158,7 @@ function EditableTextSlot({
   children,
 }: TextSlotProps) {
   const { texts, client, onWrite, onReset } = useTextEditing();
+  const { language } = useDocumentWording();
   const [open, setOpen] = useState(false);
   const [focusRequest, setFocusRequest] = useState(0);
   const editor = useRef<RichTextEditorHandle>(null);
@@ -304,7 +306,7 @@ function EditableTextSlot({
             setOpen(true);
           }}
           onEscape={finish}
-          placeholder={textHint(target, client)}
+          placeholder={textHint(target, client, language)}
           ref={editor}
           theme={theme}
           tools={TOOLS[kind]}

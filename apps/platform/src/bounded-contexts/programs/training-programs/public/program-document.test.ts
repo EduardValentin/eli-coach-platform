@@ -4,6 +4,7 @@ import { examplePublishedPage } from "~test-support/published-program-page";
 
 import {
   documentPageTitleOf,
+  documentTitleOf,
   versionNumberOf,
   type ProgramDocumentContent,
 } from "./program-document";
@@ -63,6 +64,19 @@ describe("versionNumberOf", () => {
 
     // assert
     expect(version).toBeNull();
+  });
+});
+
+describe("documentTitleOf", () => {
+  it("titles a document with no written title and no first name Your training program", () => {
+    // arrange
+    const storedTitle = "  ";
+
+    // act
+    const title = documentTitleOf(storedTitle, " ", "en");
+
+    // assert
+    expect(title).toBe("Your training program");
   });
 });
 

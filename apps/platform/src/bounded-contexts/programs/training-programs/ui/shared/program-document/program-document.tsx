@@ -4,8 +4,13 @@ import {
   DOCUMENT_SECTION_TITLE_CLASS,
 } from "~/shared/design-system/lib";
 
+import { documentWordingOf } from "~/bounded-contexts/programs/training-programs/public/document-wording";
 import { parseTemplate } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/program-text";
 import type { ProgramTextTarget } from "~/bounded-contexts/programs/training-programs/public/program-editing";
+import {
+  DocumentWordingProvider,
+  useDocumentWording,
+} from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/document-wording";
 import { blockSpan } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/plan-weeks";
 import {
   planWeekAt,
@@ -254,12 +259,21 @@ function ClosingSection({
 function DocumentClosing({ reading }: { reading: DocumentReading }) {
   const showsNutrition = useShowsText(reading, NUTRITION);
   const showsLifestyle = useShowsText(reading, LIFESTYLE);
+  const { closing } = useDocumentWording();
   if (!showsNutrition && !showsLifestyle) return null;
 
   return (
     <div className="space-y-document-section print:break-before-page">
-      <ClosingSection reading={reading} target={NUTRITION} title="Nutrition" />
-      <ClosingSection reading={reading} target={LIFESTYLE} title="Lifestyle" />
+      <ClosingSection
+        reading={reading}
+        target={NUTRITION}
+        title={closing.nutrition}
+      />
+      <ClosingSection
+        reading={reading}
+        target={LIFESTYLE}
+        title={closing.lifestyle}
+      />
     </div>
   );
 }
@@ -275,40 +289,44 @@ export function ProgramDocument({
 }) {
   const editing = useDocumentEditing();
   const showsProgramWide = part.kind !== "block";
+  const wording = documentWordingOf(reading.language);
 
   return (
     <ExerciseLinksProvider hrefOf={exerciseHrefOf}>
-      <article
-        aria-label={`${reading.clientName} program`}
-        className={cn(
-          "mx-auto w-full space-y-document-section bg-surface-base px-4 pb-10 text-document-body text-text-primary sheet:px-[16mm] sheet:pb-[18mm]",
-          showsProgramWide ? "pt-6 sheet:pt-[12mm]" : "pt-10 sheet:pt-[18mm]",
-          { relative: editing !== null },
-          DOCUMENT_SHEET_WIDTH_CLASS,
-          DOCUMENT_PRINT_CLASS,
-        )}
-        data-program-document
-      >
-        {showsProgramWide && (
-          <>
-            <DocumentCover reading={reading} />
-            <DocumentGlance
+      <DocumentWordingProvider language={wording.language}>
+        <article
+          aria-label={wording.cover.documentLabel(reading.clientName)}
+          className={cn(
+            "mx-auto w-full space-y-document-section bg-surface-base px-4 pb-10 text-document-body text-text-primary sheet:px-[16mm] sheet:pb-[18mm]",
+            showsProgramWide ? "pt-6 sheet:pt-[12mm]" : "pt-10 sheet:pt-[18mm]",
+            { relative: editing !== null },
+            DOCUMENT_SHEET_WIDTH_CLASS,
+            DOCUMENT_PRINT_CLASS,
+          )}
+          data-program-document
+          lang={wording.language}
+        >
+          {showsProgramWide && (
+            <>
+              <DocumentCover reading={reading} />
+              <DocumentGlance
+                reading={reading}
+                weeks={part.kind === "whole" ? "anchored" : "plain"}
+              />
+              <DocumentReadingGuide reading={reading} />
+            </>
+          )}
+          {chaptersOf(reading, part).map((chapter) => (
+            <BlockChapter
+              chapter={chapter}
+              key={chapter.blockIndex}
+              part={part}
               reading={reading}
-              weeks={part.kind === "whole" ? "anchored" : "plain"}
             />
-            <DocumentReadingGuide reading={reading} />
-          </>
-        )}
-        {chaptersOf(reading, part).map((chapter) => (
-          <BlockChapter
-            chapter={chapter}
-            key={chapter.blockIndex}
-            part={part}
-            reading={reading}
-          />
-        ))}
-        {showsProgramWide && <DocumentClosing reading={reading} />}
-      </article>
+          ))}
+          {showsProgramWide && <DocumentClosing reading={reading} />}
+        </article>
+      </DocumentWordingProvider>
     </ExerciseLinksProvider>
   );
 }

@@ -4,6 +4,7 @@ import {
   DatedPlanTimeline,
   type StaticWeekAction,
 } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/dated-plan-timeline";
+import { useDocumentWording } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/document-wording";
 
 import { DocumentHeading } from "./document-editing";
 import type { DocumentReading } from "./document-reading";
@@ -36,6 +37,8 @@ export function DocumentGlance({
   reading: DocumentReading;
   weeks?: GlanceWeeks;
 }) {
+  const { glance } = useDocumentWording();
+
   return (
     <section
       aria-labelledby={HEADING_ID}
@@ -47,7 +50,7 @@ export function DocumentGlance({
         id={HEADING_ID}
         level={2}
       >
-        Your program at a glance
+        {glance.heading}
       </DocumentHeading>
       <DatedPlanTimeline
         blocks={reading.plan.blocks}

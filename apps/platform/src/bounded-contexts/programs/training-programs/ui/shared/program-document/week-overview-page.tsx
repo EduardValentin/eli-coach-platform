@@ -14,6 +14,7 @@ import {
 } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/block-number";
 import { longRangeText } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/calendar-days";
 import { CheckInDayNote } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/check-in-day-note";
+import { useDocumentWording } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/document-wording";
 import type {
   WeekDay,
   WeekView,
@@ -80,6 +81,7 @@ export function WeekOverviewPage({
   const checkInWithoutPage = week.days.some(
     (day) => day.checkIn && !withPages.has(day.weekday),
   );
+  const { glance } = useDocumentWording();
 
   return (
     <article
@@ -101,7 +103,7 @@ export function WeekOverviewPage({
         )}
         href={`#${GLANCE_ANCHOR}`}
       >
-        Back to your program at a glance
+        {glance.backLink}
       </a>
       <WeekAgenda
         days={week.days}

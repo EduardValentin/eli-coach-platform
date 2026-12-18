@@ -1,11 +1,15 @@
+import type { DocumentWording } from "~/bounded-contexts/programs/training-programs/public/document-wording";
+import { ENGLISH_DOCUMENT_WORDING } from "~/bounded-contexts/programs/training-programs/public/document-wording-english";
+
 import { leadTerm } from "./lead-ins";
 import { parseTemplate, type TemplateParagraph } from "./program-text";
 
 const RIR_TERM = /^RIR\s+(\d+)(?:\s*[–-]\s*(\d+))?$/;
 
-export const NO_WEIGHT_TERM = "No weight listed";
-export const WARM_UP_SET_TERM = "Warm-up set";
-const WARM_UP_SET_TEXT = "Lighter, to build up to your working weight.";
+export const NO_WEIGHT_TERM =
+  ENGLISH_DOCUMENT_WORDING.readingGuide.noWeightTerm;
+export const WARM_UP_SET_TERM =
+  ENGLISH_DOCUMENT_WORDING.readingGuide.warmUpSetTerm;
 
 export function rirTermRange(
   term: string,
@@ -41,10 +45,10 @@ function noWeightRowOf(
 }
 
 /** The rows that explain how to read a session, behind the day's "How to read this". */
-export function readingGuide(texts: {
-  legend: string;
-  noWeight: string;
-}): ReadingGuide {
+export function readingGuide(
+  texts: { legend: string; noWeight: string },
+  wording: DocumentWording["readingGuide"] = ENGLISH_DOCUMENT_WORDING.readingGuide,
+): ReadingGuide {
   const { title, paragraphs } = parseTemplate(texts.legend);
   const note = texts.noWeight.trim();
   const row = noWeightRowOf(paragraphs, note);
@@ -60,7 +64,7 @@ export function readingGuide(texts: {
           )
         : paragraphs,
     noWeight: { row, text: note },
-    warmUpSet: { lead: WARM_UP_SET_TERM, body: WARM_UP_SET_TEXT },
+    warmUpSet: { lead: wording.warmUpSetTerm, body: wording.warmUpSetText },
   };
 }
 

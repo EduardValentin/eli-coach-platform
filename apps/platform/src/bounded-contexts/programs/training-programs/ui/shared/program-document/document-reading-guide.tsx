@@ -19,11 +19,11 @@ import { EffortKey } from "~/bounded-contexts/programs/training-programs/ui/shar
 import { leadTerm } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/lead-ins";
 import { PositionBadge } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/position-badge";
 import type { TemplateParagraph } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/program-text";
+import type { DocumentWording } from "~/bounded-contexts/programs/training-programs/public/document-wording";
+import { useDocumentWording } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/document-wording";
 import {
-  NO_WEIGHT_TERM,
   readingGuide,
   rirTermRange,
-  WARM_UP_SET_TERM,
   type ReadingGuide,
 } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/reading-guide";
 import { RirValue } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/rir-value";
@@ -44,7 +44,6 @@ const TERM_SEPARATOR_MARK = "—";
 const LIST_DASH = /^—\s*/;
 const TERM_SEPARATOR = /\s*[,/]\s*/;
 const MARK_TERM = /^[A-D]\d?$/;
-const WARM_UP_SET_LOG_TEXT = "Log it like the others.";
 const HEADING_ID = "reading-guide-heading";
 const TERM_MARK_CLASS = "ml-[0.45em] inline-flex align-middle";
 const EDITED_LEGEND_TYPOGRAPHY = {
@@ -113,6 +112,7 @@ function MarkTerms({
   reading: DocumentReading;
   guide: ReadingGuide;
 }) {
+  const wording = useDocumentWording().readingGuide;
   const { blocks } = reading.content.plan;
   const intensities = CardioEffort.intensitiesOf(
     blocks.flatMap((block) => block.cardioSessions),
@@ -121,7 +121,7 @@ function MarkTerms({
   return (
     <TermList>
       {guide.noWeight.row === "own-row" && (
-        <Term term={NO_WEIGHT_TERM}>
+        <Term term={wording.noWeightTerm}>
           <DocumentTextSlot reading={reading} target={NO_WEIGHT}>
             {(text) => <p>{text.trim()}</p>}
           </DocumentTextSlot>
@@ -130,17 +130,17 @@ function MarkTerms({
       <Term
         term={
           <>
-            {WARM_UP_SET_TERM}
+            {wording.warmUpSetTerm}
             <span aria-hidden="true" className={TERM_MARK_CLASS}>
               <SetMark kind="warm-up" number={1} size="document" />
             </span>
           </>
         }
       >
-        {`${guide.warmUpSet.body} ${WARM_UP_SET_LOG_TEXT}`}
+        {`${guide.warmUpSet.body} ${wording.warmUpSetLogText}`}
       </Term>
       {intensities.length > 0 && (
-        <Term term="Effort">
+        <Term term={wording.effortTerm}>
           <EffortKey intensities={intensities} layout="term" />
         </Term>
       )}
@@ -171,14 +171,18 @@ function EverySessionRow({
 function guideOf(
   reading: DocumentReading,
   editing: DocumentEditing | null,
+  wording: DocumentWording["readingGuide"],
 ): ReadingGuide {
   const legend = guideText(reading, "legend");
   if (!editing) {
-    return readingGuide({ legend, noWeight: guideText(reading, "noWeight") });
+    return readingGuide(
+      { legend, noWeight: guideText(reading, "noWeight") },
+      wording,
+    );
   }
 
   return {
-    ...readingGuide({ legend, noWeight: "" }),
+    ...readingGuide({ legend, noWeight: "" }, wording),
     noWeight: { row: "own-row", text: guideText(reading, "noWeight").trim() },
   };
 }
@@ -188,7 +192,8 @@ export function DocumentReadingGuide({
 }: {
   reading: DocumentReading;
 }) {
-  const guide = guideOf(reading, useDocumentEditing());
+  const wording = useDocumentWording().readingGuide;
+  const guide = guideOf(reading, useDocumentEditing(), wording);
   const everySession: ProgramTextTarget[] = [
     { kind: "guide", key: "warmUp" },
     { kind: "guide", key: "progression" },
@@ -213,7 +218,7 @@ export function DocumentReadingGuide({
         id={HEADING_ID}
         level={2}
       >
-        How to read your sessions
+        {wording.heading}
       </DocumentHeading>
       <div className="space-y-document-gap">
         <DocumentTextSlot
@@ -228,7 +233,7 @@ export function DocumentReadingGuide({
       </div>
       {showsEverySession && (
         <div className="space-y-document-gap border-t border-border-subtle pt-document-gap">
-          <p className={DOCUMENT_EYEBROW_CLASS}>Every session</p>
+          <p className={DOCUMENT_EYEBROW_CLASS}>{wording.everySession}</p>
           {everySession.map((target) => (
             <EverySessionRow
               key={target.key}
