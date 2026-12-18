@@ -1,5 +1,5 @@
 import { NotificationBell, PortalShell } from "~/shared/design-system/layout";
-import { Dumbbell } from "lucide-react";
+import { BrandWordmark } from "~/shared/design-system/primitives";
 import { useState } from "react";
 import {
   Outlet,
@@ -75,18 +75,11 @@ export const meta: MetaFunction = () => [
 // Non-navigating: the coach profile page it would link to is out of MVP scope.
 function CoachBrand() {
   return (
-    <div className="flex min-w-0 items-center gap-3">
-      <div className="flex size-10 shrink-0 items-center justify-center rounded-compact bg-text-primary text-text-inverted shadow-action">
-        <Dumbbell aria-hidden="true" className="-rotate-45" size={20} />
-      </div>
-      <div className="min-w-0">
-        <p className="font-heading text-lg font-semibold text-text-primary">
-          Evoa
-        </p>
-        <p className="text-micro font-bold uppercase tracking-widest text-primary">
-          Coach Portal
-        </p>
-      </div>
+    <div className="min-w-0">
+      <BrandWordmark className="block text-xl" />
+      <p className="mt-1.5 text-micro font-bold uppercase tracking-widest text-primary">
+        Coach Portal
+      </p>
     </div>
   );
 }
@@ -94,9 +87,7 @@ function CoachBrand() {
 function CoachTopBarBrand() {
   return (
     <div className="flex min-w-0 items-center gap-3">
-      <div className="flex size-8 shrink-0 items-center justify-center rounded-compact bg-text-primary text-text-inverted">
-        <Dumbbell aria-hidden="true" className="-rotate-45" size={16} />
-      </div>
+      <BrandWordmark className="text-lg" />
       <span className="text-sm font-medium text-text-primary">
         Coach Portal
       </span>
