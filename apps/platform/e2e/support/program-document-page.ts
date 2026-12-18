@@ -1,4 +1,7 @@
-import { expect, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
+
+import type { ProgramLanguage } from "~/bounded-contexts/programs/training-programs/domain/program";
+import { documentWordingOf } from "~/bounded-contexts/programs/training-programs/public/document-wording";
 
 import { escapedPattern } from "./locator-text";
 import { WEEKDAYS } from "./session-library";
@@ -8,6 +11,23 @@ const PHONE_LOG_LINE = /^Your log prints with the PDF/;
 const LOG_HEAD = /^Your log · /;
 const SAME_SETS_LINE = /^Same sets as /;
 const COVER_LINE = /· Version \d+ · published /;
+const PRINTABLE_HEIGHT_PX = (261 / 25.4) * 96;
+const DAY_PAGES = Object.keys(WEEKDAYS)
+  .map((weekday) => `article[id^="week-"][id$="-${weekday}"]`)
+  .join(", ");
+const WEEK_ONE_PAGE = 'article[id="week-1"]';
+
+export const EVIDENCE_PARTS = [
+  "cover-and-reading-guide",
+  "block-opener",
+  "week-page",
+  "strength-day-with-superset",
+  "cardio-day",
+  "closing",
+] as const;
+
+export type EvidencePart = (typeof EVIDENCE_PARTS)[number];
+
 const DAY_PAGE_NAME = new RegExp(`^(?:${Object.values(WEEKDAYS).join("|")}) `);
 
 export class ProgramDocumentPage {
@@ -15,6 +35,10 @@ export class ProgramDocumentPage {
 
   private get document(): Locator {
     return this.page.getByRole("main");
+  }
+
+  private get article(): Locator {
+    return this.page.locator("[data-program-document]");
   }
 
   private get cover(): Locator {
@@ -52,6 +76,124 @@ export class ProgramDocumentPage {
   async expectOpenAt(path: string): Promise<void> {
     await expect(this.page).toHaveURL((url) => url.pathname === path);
     await expect(this.printAction).toBeVisible();
+  }
+
+  async expectLanguage(language: ProgramLanguage): Promise<void> {
+    await expect(this.article).toHaveAttribute("lang", language);
+  }
+
+  async expectColumnHeading(name: string): Promise<void> {
+    await expect(
+      this.article.getByRole("columnheader", { name, exact: true }).first(),
+    ).toBeVisible();
+  }
+
+  async expectNothingClipped(): Promise<void> {
+    const clipped = await this.article.evaluate((article) => {
+      const edge = article.getBoundingClientRect().right;
+
+      return [
+        ...article.querySelectorAll(
+          "h1, h2, h3, h4, h5, th, dt, figcaption, p",
+        ),
+      ]
+        .filter((element) => element.getClientRects().length > 0)
+        .filter(
+          (element) =>
+            element.scrollWidth > element.clientWidth + 1 ||
+            element.getBoundingClientRect().right > edge + 1,
+        )
+        .map((element) => element.textContent?.trim().slice(0, 60));
+    });
+
+    expect(clipped).toEqual([]);
+  }
+
+  /** Under print emulation, each named session's day pages are no taller than A4 less its margins. */
+  async expectDayPagesFitAPrintedPage(
+    sessions: readonly string[],
+  ): Promise<void> {
+    for (const session of sessions) {
+      const heights = await this.article
+        .locator(DAY_PAGES)
+        .filter({ hasText: session })
+        .evaluateAll((dayPages) =>
+          dayPages.map((dayPage) => dayPage.getBoundingClientRect().height),
+        );
+
+      expect(heights.length, `${session} has day pages`).toBeGreaterThan(0);
+      expect(
+        heights.filter((height) => height > PRINTABLE_HEIGHT_PX),
+        `${session} day pages taller than a printed page`,
+      ).toEqual([]);
+    }
+  }
+
+  async captureEvidence(part: EvidencePart, name: string): Promise<void> {
+    const shot =
+      part === "cover-and-reading-guide"
+        ? await this.coverAndReadingGuideShot()
+        : await (await this.partOf(part)).screenshot();
+
+    await test.info().attach(name, { body: shot, contentType: "image/png" });
+  }
+
+  private async wording() {
+    const language = await this.article.getAttribute("lang");
+
+    return documentWordingOf(language === "ro" ? "ro" : "en");
+  }
+
+  private async coverAndReadingGuideShot(): Promise<Buffer> {
+    const { readingGuide } = await this.wording();
+    const guide = this.article.getByRole("region", {
+      name: readingGuide.heading,
+      exact: true,
+    });
+
+    await guide.scrollIntoViewIfNeeded();
+    const [top, bottom] = await Promise.all([
+      this.article.boundingBox(),
+      guide.boundingBox(),
+    ]);
+
+    if (!top || !bottom) {
+      throw new Error("The cover and the reading guide have no box to shoot");
+    }
+
+    const height = bottom.y + bottom.height - top.y;
+    const scrolled = await this.page.evaluate(() => window.scrollY);
+
+    return this.page.screenshot({
+      fullPage: true,
+      clip: { x: top.x, y: top.y + scrolled, width: top.width, height },
+    });
+  }
+
+  private async partOf(
+    part: Exclude<EvidencePart, "cover-and-reading-guide">,
+  ): Promise<Locator> {
+    const dayPages = this.article.locator(DAY_PAGES);
+
+    switch (part) {
+      case "block-opener": {
+        const { blocks } = await this.wording();
+
+        return this.article
+          .getByRole("region", { name: blocks.names.foundation })
+          .first();
+      }
+      case "week-page":
+        return this.article.locator(WEEK_ONE_PAGE);
+      case "strength-day-with-superset":
+        return dayPages.filter({ has: this.page.getByRole("table") }).first();
+      case "cardio-day":
+        return dayPages
+          .filter({ hasNot: this.page.getByRole("table") })
+          .first();
+      case "closing":
+        return this.article.locator(":scope > *").last();
+    }
   }
 
   async expectText(text: string): Promise<void> {
