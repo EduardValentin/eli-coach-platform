@@ -154,7 +154,7 @@ function StoreCurrencySelect() {
       }}
       value={currency}
     >
-      <SelectTrigger aria-label="Currency" className="w-full sm:w-48">
+      <SelectTrigger aria-label="Currency" className="w-full shrink-0 sm:w-48">
         <SelectValue>
           <span className="text-copy-muted">
             {STORE_CURRENCY_SYMBOLS[currency]}
