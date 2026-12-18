@@ -44,6 +44,7 @@ for (const { code, chosenAs, title } of LANGUAGES) {
     { tag: "@completeness" },
     async ({
       clientProgram,
+      coachProgramPage,
       exerciseRequests,
       libraryPanel,
       page,
@@ -93,12 +94,15 @@ for (const { code, chosenAs, title } of LANGUAGES) {
         "Lateral raise",
         "Superset with next",
       );
+      await sessionCard.expectSuperset("C1 and C2");
+      await sessionCard.expectActionsFocused("Lateral raise");
       await programBuilder.chooseDayKind("Saturday", "Cardio");
       await programBuilder.openCardioDay("Saturday");
       await programBuilder.chooseCardioPreset(CARDIO_SESSION);
       await programBuilder.expectSaved();
       await programBuilder.openPublishDialog();
       await programBuilder.publishAsOffered();
+      await coachProgramPage.expectPublishedToast(1);
       await page.goto("/");
       await publicNav.signOut();
       await page.goto("/store");
@@ -110,7 +114,7 @@ for (const { code, chosenAs, title } of LANGUAGES) {
 
       // assert
       await programDocument.expectLanguage(code);
-      await programDocument.expectText(wording.glance.heading);
+      await programDocument.expectHeading(wording.glance.heading);
       await programDocument.expectColumnHeading("RIR");
 
       // act

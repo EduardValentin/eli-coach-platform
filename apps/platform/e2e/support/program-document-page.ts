@@ -82,6 +82,12 @@ export class ProgramDocumentPage {
     await expect(this.article).toHaveAttribute("lang", language);
   }
 
+  async expectHeading(name: string): Promise<void> {
+    await expect(
+      this.article.getByRole("heading", { name, exact: true }),
+    ).toBeVisible();
+  }
+
   async expectColumnHeading(name: string): Promise<void> {
     await expect(
       this.article.getByRole("columnheader", { name, exact: true }).first(),
