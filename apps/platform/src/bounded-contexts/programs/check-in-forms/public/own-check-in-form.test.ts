@@ -85,6 +85,17 @@ describe("checkInFormStandingOf", () => {
     expect(standing).toEqual(checkInFormStandingOf(facts, "UTC"));
   });
 
+  it("reads a zone written in another letter case as the zone itself", () => {
+    // arrange
+    const facts = LATE_ON_10_DECEMBER;
+
+    // act
+    const standing = checkInFormStandingOf(facts, "europe/bucharest");
+
+    // assert
+    expect(standing).toEqual({ status: "open" });
+  });
+
   it("counts plan weeks across the daylight-saving change in her zone by her calendar days", () => {
     // arrange
     const facts: CheckInFormFactsView = {

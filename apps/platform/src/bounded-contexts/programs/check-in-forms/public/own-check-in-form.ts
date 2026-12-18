@@ -33,7 +33,7 @@ export function checkInFormStandingOf(
   facts: CheckInFormFactsView,
   timeZone: string,
 ): CheckInFormStandingView {
-  const zone = isKnownZone(timeZone) ? timeZone : UTC;
+  const zone = canonicalZoneOf(timeZone);
   const turn = FormTurn.at({
     nextWeeklyCall: facts.nextWeeklyCall && {
       id: facts.nextWeeklyCall.id,
@@ -55,14 +55,13 @@ function calendarDayOf(instant: string, timeZone: string): CalendarDay {
   return CalendarDay.of(year, month, day);
 }
 
-function isKnownZone(timeZone: string): boolean {
+function canonicalZoneOf(timeZone: string): string {
   try {
-    instantToWallClock(new Date(0), timeZone);
-
-    return true;
+    return new Intl.DateTimeFormat("en-US", { timeZone }).resolvedOptions()
+      .timeZone;
   } catch (error) {
     if (error instanceof RangeError) {
-      return false;
+      return UTC;
     }
 
     throw error;

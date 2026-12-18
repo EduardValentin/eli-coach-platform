@@ -60,6 +60,25 @@ describe("WallClockZonedDaysAdapter.dayOf", () => {
     expect(firstMinutesOfWeekTwo.toIsoDate()).toBe("2027-04-02");
   });
 
+  it("reads a zone written in another letter case as the zone itself", () => {
+    // arrange
+    const wallClockZonedDaysAdapter = new WallClockZonedDaysAdapter();
+
+    // act
+    const [lowerCase, mixedCase, canonical] = [
+      "europe/bucharest",
+      "eUrOpE/bUcHaReSt",
+      "Europe/Bucharest",
+    ].map((timeZone) =>
+      wallClockZonedDaysAdapter.dayOf(LATE_EVENING_IN_LONDON, timeZone),
+    );
+
+    // assert
+    expect(canonical?.toIsoDate()).toBe("2026-12-11");
+    expect(lowerCase?.toIsoDate()).toBe("2026-12-11");
+    expect(mixedCase?.toIsoDate()).toBe("2026-12-11");
+  });
+
   it("answers nothing for a time zone the runtime does not know", () => {
     // arrange
     const wallClockZonedDaysAdapter = new WallClockZonedDaysAdapter();
