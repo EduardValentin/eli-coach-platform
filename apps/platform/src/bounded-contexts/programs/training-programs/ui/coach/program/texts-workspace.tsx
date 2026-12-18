@@ -24,7 +24,7 @@ const EXERCISE_HREF_OF = libraryHrefOf(appUrl);
 type TextsWorkspaceProps = {
   builder: Pick<
     BuilderState,
-    "draft" | "now" | "selected" | "standings" | "writeText"
+    "draft" | "now" | "selected" | "standings" | "writeText" | "resetText"
   >;
   view: Pick<
     DraftView,
@@ -46,6 +46,7 @@ export function TextsWorkspace({ builder, view }: TextsWorkspaceProps) {
       <div className={SHEET_CLASS} key={sectionHash(selected)}>
         <TextEditingProvider
           client={view.client}
+          onReset={builder.resetText}
           onWrite={builder.writeText}
           texts={draft}
           topLevel={2}
@@ -90,6 +91,7 @@ export function TextsWorkspace({ builder, view }: TextsWorkspaceProps) {
     <div className={SHEET_CLASS} key={sectionHash(selected)}>
       <TextEditingProvider
         client={view.client}
+        onReset={builder.resetText}
         onWrite={builder.writeText}
         texts={draft}
         topLevel={1}

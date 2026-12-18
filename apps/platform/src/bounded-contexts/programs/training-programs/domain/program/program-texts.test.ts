@@ -3,19 +3,23 @@ import { describe, expect, it } from "vitest";
 import type { Block, ProgramContent } from "./program-content";
 import { ProgramSuggestions } from "./program-suggestions";
 import { templateText } from "./program-templates";
+import { SplitTemplate } from "./split-template";
 import {
   GUIDE_TEXT_KEYS,
   blockTexts,
   guideText,
   hasChangeNote,
   hasCoolDown,
+  isChangedFromStandard,
   isOptionalText,
   isWritten,
   programWideTexts,
   standardGuideTexts,
+  standardTextOf,
   textKindOf,
   textOf,
   textsToWrite,
+  withStandardText,
   withText,
   type BlockTextKey,
   type GuideTextKey,
@@ -26,20 +30,26 @@ import {
   type VersionTextKey,
 } from "./program-texts";
 
-function suggestedContent(): ProgramContent {
+const SETUP = {
+  level: "beginner",
+  trainingDays: 3,
+  sessionMinutes: 60,
+  language: "en",
+  dailySteps: 6000,
+  splitShape: "full-body",
+} as const;
+
+function suggestions(): ProgramSuggestions {
   let next = 0;
 
   return new ProgramSuggestions({
     libraryExercises: [],
     newId: () => `id-${(next += 1)}`,
-  }).initialContent({
-    level: "beginner",
-    trainingDays: 3,
-    sessionMinutes: 60,
-    language: "en",
-    dailySteps: 6000,
-    splitShape: "full-body",
   });
+}
+
+function suggestedContent(): ProgramContent {
+  return suggestions().initialContent(SETUP);
 }
 
 function newTexts(): ProgramTexts {
@@ -397,5 +407,376 @@ describe("textsToWrite", () => {
 
     // assert
     expect(count).toBe(1);
+  });
+});
+
+function everyTarget(texts: ProgramTexts): ProgramTextTarget[] {
+  return [
+    ...programWideTexts(texts, 2),
+    ...texts.content.plan.blocks.flatMap((each) => blockTexts(each)),
+  ];
+}
+
+function withBlocks(texts: ProgramTexts, blocks: Block[]): ProgramTexts {
+  return { ...texts, content: { ...texts.content, plan: { blocks } } };
+}
+
+function withFirstBlock(
+  texts: ProgramTexts,
+  change: Partial<Block>,
+): ProgramTexts {
+  const [first, ...others] = texts.content.plan.blocks;
+
+  return withBlocks(texts, [{ ...first, ...change }, ...others]);
+}
+
+describe("standardTextOf", () => {
+  it.each([
+    "title",
+    "focus",
+    "personalNote",
+    "changeNote",
+    "nutrition",
+    "lifestyle",
+  ] as const)("is nothing for the version's %s", (key) => {
+    // arrange
+    const texts = newTexts();
+
+    // act
+    const standard = standardTextOf(texts, version(key));
+
+    // assert
+    expect(standard).toBeNull();
+  });
+
+  it("is nothing for a block's note and for a block the content lacks", () => {
+    // arrange
+    const texts = newTexts();
+    const first = texts.content.plan.blocks[0];
+
+    // act
+    const note = standardTextOf(texts, block(first.id, "note"));
+    const missing = standardTextOf(texts, block("no-such-block", "intro"));
+
+    // assert
+    expect(note).toBeNull();
+    expect(missing).toBeNull();
+  });
+
+  it.each(GUIDE_TEXT_KEYS)("is the template of the %s guide text", (key) => {
+    // arrange
+    const texts = newTexts();
+
+    // act
+    const standard = standardTextOf(texts, guide(key));
+
+    // assert
+    expect(standard).toBe(templateText(key, "en"));
+  });
+
+  it("is the intro of the block's type, the missed-day template and the split text for its training days", () => {
+    // arrange
+    const texts = newTexts();
+    const first = texts.content.plan.blocks[0];
+
+    // act
+    const intro = standardTextOf(texts, block(first.id, "intro"));
+    const missedDay = standardTextOf(texts, block(first.id, "missedDay"));
+    const split = standardTextOf(texts, block(first.id, "split"));
+
+    // assert
+    expect(intro).toBe(templateText("block.foundation", "en"));
+    expect(missedDay).toBe(templateText("missedDay", "en"));
+    expect(split).toBe(SplitTemplate.of("full-body").text(3, "en"));
+    expect(split).toContain("Full Body, 3x per week");
+  });
+
+  it("follows the block as it is now", () => {
+    // arrange
+    const texts = newTexts();
+    const first = texts.content.plan.blocks[0];
+    const strength = withFirstBlock(texts, { type: "strength" });
+    const twoDays = withFirstBlock(texts, { trainingDays: 2 });
+    const upperLower = withFirstBlock(texts, {
+      trainingDays: 4,
+      split: { ...first.split, shape: "upper-lower" },
+    });
+
+    // act
+    const intro = standardTextOf(strength, block(first.id, "intro"));
+    const twoDaySplit = standardTextOf(twoDays, block(first.id, "split"));
+    const upperLowerSplit = standardTextOf(
+      upperLower,
+      block(first.id, "split"),
+    );
+
+    // assert
+    expect(intro).toBe(templateText("block.strength", "en"));
+    expect(twoDaySplit).toContain("Full Body, 2x per week");
+    expect(upperLowerSplit).toContain("Upper / Lower, 4x per week");
+  });
+
+  it("is the English text in a Romanian program", () => {
+    // arrange
+    const texts: ProgramTexts = { ...newTexts(), language: "ro" };
+
+    // act
+    const standard = standardTextOf(texts, guide("warmUp"));
+
+    // assert
+    expect(standard).toBe(templateText("warmUp", "en"));
+  });
+});
+
+describe("isChangedFromStandard", () => {
+  it("finds nothing changed in a new program", () => {
+    // arrange
+    const texts = newTexts();
+
+    // act
+    const changed = everyTarget(texts).filter((target) =>
+      isChangedFromStandard(texts, target),
+    );
+
+    // assert
+    expect(changed).toEqual([]);
+  });
+
+  it("finds nothing changed in a new Romanian program", () => {
+    // arrange
+    const romanian: ProgramTexts = {
+      content: suggestions().initialContent({ ...SETUP, language: "ro" }),
+      guideTexts: standardGuideTexts("ro"),
+      changeNote: "",
+      language: "ro",
+    };
+
+    // act
+    const changed = everyTarget(romanian).filter((target) =>
+      isChangedFromStandard(romanian, target),
+    );
+
+    // assert
+    expect(changed).toEqual([]);
+  });
+
+  it("finds nothing changed in a draft stored without guide texts", () => {
+    // arrange
+    const stored: ProgramTexts = { ...newTexts(), guideTexts: {} };
+
+    // act
+    const changed = GUIDE_TEXT_KEYS.filter((key) =>
+      isChangedFromStandard(stored, guide(key)),
+    );
+
+    // assert
+    expect(changed).toEqual([]);
+  });
+
+  it("finds nothing changed in a block or a deload added to an untouched plan", () => {
+    // arrange
+    const texts = newTexts();
+    const { blocks } = texts.content.plan;
+    const adding = suggestions();
+    const added = adding.newBlock("hypertrophy", 4, {
+      setup: SETUP,
+      previous: blocks.at(-1),
+    });
+    const deload = adding.newBlock("deload", 1, {
+      setup: SETUP,
+      previous: added,
+    });
+    const grown = withBlocks(texts, [...blocks, added, deload]);
+
+    // act
+    const changed = [...blockTexts(added), ...blockTexts(deload)].filter(
+      (target) => isChangedFromStandard(grown, target),
+    );
+
+    // assert
+    expect(changed).toEqual([]);
+  });
+
+  it("is true once she edits a text and false again when it is exactly the standard", () => {
+    // arrange
+    const edited = withText(
+      newTexts(),
+      guide("warmUp"),
+      "Ten minutes on the bike.",
+    );
+    const typedBack = withText(
+      edited,
+      guide("warmUp"),
+      templateText("warmUp", "en"),
+    );
+
+    // act
+    const whileEdited = isChangedFromStandard(edited, guide("warmUp"));
+    const afterTypingBack = isChangedFromStandard(typedBack, guide("warmUp"));
+
+    // assert
+    expect(whileEdited).toBe(true);
+    expect(afterTypingBack).toBe(false);
+  });
+
+  it("counts a trailing space as a change", () => {
+    // arrange
+    const texts = withText(
+      newTexts(),
+      guide("warmUp"),
+      `${templateText("warmUp", "en")} `,
+    );
+
+    // act
+    const changed = isChangedFromStandard(texts, guide("warmUp"));
+
+    // assert
+    expect(changed).toBe(true);
+  });
+
+  it("is true for an emptied text that has a standard and false for any text that has none", () => {
+    // arrange
+    const texts = newTexts();
+    const first = texts.content.plan.blocks[0];
+    const emptied = withText(texts, block(first.id, "split"), "");
+    const focus = withText(texts, version("focus"), "Learn the squat.");
+    const note = withText(texts, block(first.id, "note"), "Go easy.");
+
+    // act and assert
+    expect(isChangedFromStandard(emptied, block(first.id, "split"))).toBe(true);
+    expect(isChangedFromStandard(texts, version("focus"))).toBe(false);
+    expect(isChangedFromStandard(focus, version("focus"))).toBe(false);
+    expect(isChangedFromStandard(note, block(first.id, "note"))).toBe(false);
+  });
+
+  it("is true for the intro after the block's type changes and for the split text after its training days change", () => {
+    // arrange
+    const texts = newTexts();
+    const first = texts.content.plan.blocks[0];
+    const strength = withFirstBlock(texts, { type: "strength" });
+    const twoDays = withFirstBlock(texts, { trainingDays: 2 });
+
+    // act and assert
+    expect(isChangedFromStandard(strength, block(first.id, "intro"))).toBe(
+      true,
+    );
+    expect(isChangedFromStandard(strength, block(first.id, "missedDay"))).toBe(
+      false,
+    );
+    expect(isChangedFromStandard(twoDays, block(first.id, "split"))).toBe(true);
+  });
+
+  it("is true from the start for the split text a new block copies from an edited one", () => {
+    // arrange
+    const texts = newTexts();
+    const { blocks } = texts.content.plan;
+    const last = blocks.at(-1) as Block;
+    const previous: Block = {
+      ...last,
+      split: { ...last.split, text: "My own split." },
+    };
+    const added = suggestions().newBlock("hypertrophy", 4, {
+      setup: SETUP,
+      previous,
+    });
+    const grown = withBlocks(texts, [...blocks.slice(0, -1), previous, added]);
+
+    // act
+    const split = isChangedFromStandard(grown, block(added.id, "split"));
+    const intro = isChangedFromStandard(grown, block(added.id, "intro"));
+
+    // assert
+    expect(split).toBe(true);
+    expect(intro).toBe(false);
+  });
+});
+
+describe("withStandardText", () => {
+  it("writes the standard of a guide text under its key", () => {
+    // arrange
+    const walked = withText(
+      { ...newTexts(), guideTexts: {} },
+      guide("steps"),
+      "Walk.",
+    );
+
+    // act
+    const reset = withStandardText(walked, guide("steps"));
+
+    // assert
+    expect(reset.guideTexts).toEqual({ steps: templateText("steps", "en") });
+  });
+
+  it.each(["intro", "split", "missedDay"] as const)(
+    "puts a block's %s back to its standard",
+    (key) => {
+      // arrange
+      const texts = newTexts();
+      const target = block(texts.content.plan.blocks[0].id, key);
+      const edited = withText(texts, target, "Her own words.");
+
+      // act
+      const reset = withStandardText(edited, target);
+
+      // assert
+      expect(textOf(reset, target)).toBe(standardTextOf(texts, target));
+      expect(isChangedFromStandard(reset, target)).toBe(false);
+      expect(reset.content.plan.blocks[1]).toBe(texts.content.plan.blocks[1]);
+    },
+  );
+
+  it("gives the intro of the block's new type", () => {
+    // arrange
+    const strength = withFirstBlock(newTexts(), { type: "strength" });
+    const intro = block(strength.content.plan.blocks[0].id, "intro");
+
+    // act
+    const reset = withStandardText(strength, intro);
+
+    // assert
+    expect(textOf(reset, intro)).toBe(templateText("block.strength", "en"));
+  });
+
+  it("fills an emptied text again", () => {
+    // arrange
+    const texts = newTexts();
+    const first = texts.content.plan.blocks[0];
+    const emptied = withText(texts, block(first.id, "split"), "");
+
+    // act
+    const reset = withStandardText(emptied, block(first.id, "split"));
+
+    // assert
+    expect(textsToWrite(reset, blockTexts(first))).toBe(0);
+  });
+
+  it("returns the texts it was given for a target with no standard", () => {
+    // arrange
+    const texts = newTexts();
+    const first = texts.content.plan.blocks[0];
+    const written = withText(texts, version("focus"), "Learn the squat.");
+
+    // act and assert
+    expect(withStandardText(written, version("focus"))).toBe(written);
+    expect(withStandardText(texts, block(first.id, "note"))).toBe(texts);
+    expect(withStandardText(texts, block("no-such-block", "intro"))).toBe(
+      texts,
+    );
+  });
+
+  it("does not change the texts it was given", () => {
+    // arrange
+    const edited = withText(
+      newTexts(),
+      guide("warmUp"),
+      "Ten minutes on the bike.",
+    );
+    const before = structuredClone(edited);
+
+    // act
+    withStandardText(edited, guide("warmUp"));
+
+    // assert
+    expect(edited).toEqual(before);
   });
 });

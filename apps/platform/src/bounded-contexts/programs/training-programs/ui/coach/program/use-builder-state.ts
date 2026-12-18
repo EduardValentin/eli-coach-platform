@@ -1,7 +1,8 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 
 import { useCalendarDayTimeZone } from "~/shared/design-system/lib";
+import { pageFocusAction, toast } from "~/shared/design-system/toast";
 
 import type {
   ProgramDraftView,
@@ -11,6 +12,8 @@ import {
   PlanCalendar,
   PlanUnderWay,
   ProgramSuggestions,
+  textOf,
+  withStandardText,
   withText,
   type Block,
   type BlockSetup,
@@ -32,7 +35,11 @@ import { modeLocation, modeOfPath } from "./editor-mode";
 import type { BlocksUpdate } from "./plan-block-list";
 import { blockIdOf } from "./place-refusals";
 import type { SettingsPatch } from "./program-settings";
-import { useAutosavedDraft, type BuilderDraft } from "./use-autosaved-draft";
+import {
+  useAutosavedDraft,
+  type BuilderDraft,
+  type SaveState,
+} from "./use-autosaved-draft";
 import type { DatedPlan, PlanDating, PlanStandings } from "./plan-standings";
 import { useHydrated } from "./use-hydrated";
 
@@ -121,6 +128,40 @@ function blockSetupOf(view: DraftView, draft: BuilderDraft): BlockSetup {
   return { ...view.startingBlockSetup, language: draft.language };
 }
 
+const RESET_NOTICE_MS = 6000;
+
+type ResetNotice = { undo: () => void };
+
+function dismissAll(notices: Set<string | number>) {
+  for (const id of notices) toast.dismiss(id);
+  notices.clear();
+}
+
+/** Undo is offered only while the draft can still take it: the notices close when the builder goes and when the draft has changed elsewhere. */
+function useResetNotices(saveState: SaveState) {
+  const opened = useRef(new Set<string | number>());
+
+  useEffect(() => {
+    if (saveState === "changed-elsewhere") dismissAll(opened.current);
+  }, [saveState]);
+
+  useEffect(() => {
+    const notices = opened.current;
+
+    return () => dismissAll(notices);
+  }, []);
+
+  return function show({ undo }: ResetNotice) {
+    const id = toast.success("Standard text restored", {
+      duration: RESET_NOTICE_MS,
+      action: pageFocusAction({ label: "Undo", onSelect: undo }),
+      onDismiss: () => opened.current.delete(id),
+      onAutoClose: () => opened.current.delete(id),
+    });
+    opened.current.add(id);
+  };
+}
+
 export function useBuilderState(view: DraftView) {
   const { draft, change, saving } = useAutosavedDraft({
     clientId: view.client.clientId,
@@ -131,6 +172,7 @@ export function useBuilderState(view: DraftView) {
     language: view.language,
     updatedAt: view.updatedAt,
   });
+  const showResetNotice = useResetNotices(saving.state);
   const location = useLocation();
   const mode = modeOfPath(location.pathname);
   const hydrated = useHydrated();
@@ -189,6 +231,17 @@ export function useBuilderState(view: DraftView) {
 
   function writeText(target: ProgramTextTarget, text: string) {
     change((current) => withText(current, target, text));
+  }
+
+  function resetText(target: ProgramTextTarget, onUndone: () => void) {
+    const kept = textOf(draft, target);
+    change((current) => withStandardText(current, target));
+    showResetNotice({
+      undo: () => {
+        writeText(target, kept);
+        onUndone();
+      },
+    });
   }
 
   function updateBlocks(update: BlocksUpdate) {
@@ -255,6 +308,7 @@ export function useBuilderState(view: DraftView) {
     select,
     openInStructure,
     writeText,
+    resetText,
     updateBlocks,
     changeSettings,
     replaceBlock,

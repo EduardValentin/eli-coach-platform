@@ -13,6 +13,7 @@ import type {
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import {
   standardGuideTexts,
+  withStandardText,
   withText,
 } from "~/bounded-contexts/programs/training-programs/domain/program/program-texts";
 import { templateText } from "~/bounded-contexts/programs/training-programs/domain/program/program-templates";
@@ -45,8 +46,18 @@ const PERSONAL_NOTE: ProgramTextTarget = {
   key: "personalNote",
 };
 const STEPS: ProgramTextTarget = { kind: "guide", key: "steps" };
+const WARM_UP: ProgramTextTarget = { kind: "guide", key: "warmUp" };
+const NO_WEIGHT: ProgramTextTarget = { kind: "guide", key: "noWeight" };
+
+const CHANGED = "Changed from the standard text";
+const RESET = "Reset to standard text";
 
 type Written = (target: ProgramTextTarget, text: string) => void;
+type Reset = (target: ProgramTextTarget, onUndone: () => void) => void;
+
+function ownWarmUp(texts: ProgramTexts): ProgramTexts {
+  return withText(texts, WARM_UP, "Ten minutes on the bike.");
+}
 
 function baseReading(versionNumber: number): DocumentReading {
   const { plan, reading } = exampleDocumentPlan({
@@ -107,6 +118,7 @@ function renderDocument({
   viewerIsIn(TIME_ZONE);
   const base = baseReading(versionNumber);
   const onWrite = vi.fn<Written>();
+  const onReset = vi.fn<Reset>();
 
   function Harness() {
     const [texts, setTexts] = useState(() => written(newProgramTexts(base)));
@@ -118,6 +130,10 @@ function renderDocument({
         onWrite={(target, text) => {
           onWrite(target, text);
           setTexts((current) => withText(current, target, text));
+        }}
+        onReset={(target, onUndone) => {
+          onReset(target, onUndone);
+          setTexts((current) => withStandardText(current, target));
         }}
         texts={texts}
         topLevel={parts[0].kind === "block" ? 1 : 2}
@@ -136,7 +152,7 @@ function renderDocument({
   }
   render(<Harness />);
 
-  return { user: userEvent.setup(), onWrite };
+  return { user: userEvent.setup(), onWrite, onReset };
 }
 
 function part(name: string) {
@@ -679,5 +695,214 @@ describe("writing a text in place", () => {
     expect(
       part("block-1").getByText(/Walk after every meal\./),
     ).toBeInTheDocument();
+  });
+});
+
+describe("a text changed from its standard", () => {
+  it("a text that matches its standard has no mark and no reset", async () => {
+    // arrange
+    const { user } = renderDocument();
+    const document = part("program-wide");
+
+    // assert
+    expect(
+      document.getByRole("button", { name: "Edit Warm-up" }),
+    ).toHaveAccessibleDescription("");
+
+    // act
+    await user.click(document.getByRole("button", { name: "Edit Warm-up" }));
+
+    // assert
+    expect(
+      document.getByRole("textbox", { name: "Warm-up" }),
+    ).toHaveAccessibleDescription("");
+    expect(
+      document.queryByRole("button", { name: RESET }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("a changed text is marked while it reads as printed and while it is open, and its open state offers the reset before Done", async () => {
+    // arrange
+    const { user } = renderDocument({ written: ownWarmUp });
+    const document = part("program-wide");
+
+    // assert
+    expect(
+      document.getByRole("button", { name: "Edit Warm-up" }),
+    ).toHaveAccessibleDescription(CHANGED);
+
+    // act
+    await user.click(document.getByRole("button", { name: "Edit Warm-up" }));
+
+    // assert
+    expect(
+      document.getByRole("textbox", { name: "Warm-up" }),
+    ).toHaveAccessibleDescription(CHANGED);
+    const reset = document.getByRole("button", { name: RESET });
+    const done = document.getByRole("button", { name: "Done editing Warm-up" });
+    expect(
+      reset.compareDocumentPosition(done) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("a text with no standard shows no mark and no reset, written or empty", async () => {
+    // arrange
+    const { user } = renderDocument({
+      written: (texts) => withText(texts, FOCUS, "Learn the squat."),
+    });
+    const document = part("program-wide");
+    const editFocus = document.getByRole("button", {
+      name: "Edit Focus until the next check-in",
+    });
+
+    // assert
+    expect(editFocus).toHaveAccessibleDescription("");
+
+    // act
+    await user.click(editFocus);
+
+    // assert
+    expect(
+      document.queryByRole("button", { name: RESET }),
+    ).not.toBeInTheDocument();
+
+    // act
+    await user.click(
+      document.getByRole("textbox", { name: "Nutrition (optional)" }),
+    );
+
+    // assert
+    expect(
+      document.getByRole("textbox", { name: "Nutrition (optional)" }),
+    ).toHaveAccessibleDescription("");
+    expect(
+      document.queryByRole("button", { name: RESET }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("reset puts the standard in the open text box, keeps focus there, removes the mark and the action, and leaves the text unmarked once closed", async () => {
+    // arrange
+    const { user, onReset, onWrite } = renderDocument({ written: ownWarmUp });
+    const document = part("program-wide");
+    await user.click(document.getByRole("button", { name: "Edit Warm-up" }));
+
+    // act
+    await user.click(document.getByRole("button", { name: RESET }));
+
+    // assert
+    expect(onReset).toHaveBeenCalledExactlyOnceWith(
+      WARM_UP,
+      expect.any(Function),
+    );
+    const warmUp = document.getByRole("textbox", { name: "Warm-up" });
+    expect(warmUp).toHaveTextContent(/^Warm-up/);
+    expect(warmUp).toHaveTextContent(
+      templateText("warmUp", "en").split("\n")[1],
+    );
+    expect(warmUp).not.toHaveTextContent("**");
+    expect(warmUp).toHaveFocus();
+    expect(warmUp).toHaveAccessibleDescription("");
+    expect(
+      document.queryByRole("button", { name: RESET }),
+    ).not.toBeInTheDocument();
+
+    // act
+    await user.click(
+      document.getByRole("button", { name: "Done editing Warm-up" }),
+    );
+
+    // assert
+    expect(
+      document.getByRole("button", { name: "Edit Warm-up" }),
+    ).not.toHaveAccessibleDescription(CHANGED);
+    expect(
+      onWrite.mock.calls.filter(
+        ([, text]) => text !== templateText("warmUp", "en"),
+      ),
+    ).toEqual([]);
+  });
+
+  it("the reset action is a button in the tab order and answers Enter", async () => {
+    // arrange
+    const { user, onReset } = renderDocument({ written: ownWarmUp });
+    const document = part("program-wide");
+    await user.click(document.getByRole("button", { name: "Edit Warm-up" }));
+    const reset = document.getByRole("button", { name: RESET });
+
+    // act
+    act(() => reset.focus());
+    await user.keyboard("{Enter}");
+
+    // assert
+    expect(reset).not.toHaveAttribute("tabindex", "-1");
+    expect(onReset).toHaveBeenCalledExactlyOnceWith(
+      WARM_UP,
+      expect.any(Function),
+    );
+  });
+
+  it("an emptied text with a standard is marked and resets from its empty field", async () => {
+    // arrange
+    const { user } = renderDocument({
+      written: (texts) => withText(texts, WARM_UP, ""),
+    });
+    const document = part("program-wide");
+    const field = document.getByRole("textbox", { name: /^Warm-up/ });
+
+    // assert
+    expect(field).toHaveAccessibleDescription(CHANGED);
+
+    // act
+    await user.click(field);
+    await user.click(document.getByRole("button", { name: RESET }));
+
+    // assert
+    const warmUp = document.getByRole("textbox", { name: /^Warm-up/ });
+    expect(warmUp).toHaveTextContent(/^Warm-up/);
+    expect(warmUp).toHaveFocus();
+  });
+
+  it("typing a text back to exactly its standard removes the mark and the reset", async () => {
+    // arrange
+    const { user } = renderDocument({
+      written: (texts) => withText(texts, NO_WEIGHT, ""),
+    });
+    const document = part("program-wide");
+    const field = document.getByRole("textbox", { name: /^No weight listed/ });
+
+    // act
+    await user.click(field);
+    await typeOnEmptyLine(field, templateText("noWeight", "en"));
+
+    // assert
+    expect(
+      document.getByRole("textbox", { name: /^No weight listed/ }),
+    ).toHaveAccessibleDescription("");
+    expect(
+      document.queryByRole("button", { name: RESET }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("after Undo, focus goes to the edit action of a text that has been closed", async () => {
+    // arrange
+    const { user, onReset } = renderDocument({ written: ownWarmUp });
+    const document = part("program-wide");
+    await user.click(document.getByRole("button", { name: "Edit Warm-up" }));
+    await user.click(document.getByRole("button", { name: RESET }));
+    await user.click(
+      document.getByRole("button", { name: "Done editing Warm-up" }),
+    );
+    await user.click(
+      document.getByRole("textbox", { name: "Nutrition (optional)" }),
+    );
+    const [, onUndone] = onReset.mock.calls[0];
+
+    // act
+    act(() => onUndone());
+
+    // assert
+    expect(
+      document.getByRole("button", { name: "Edit Warm-up" }),
+    ).toHaveFocus();
   });
 });

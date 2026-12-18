@@ -10,7 +10,7 @@ const PLACEMENT_CLASS: Record<MarkPlacement, string> = {
 
 type ChangedMarkProps = { placement: MarkPlacement; className?: string };
 
-/** What the coach changed: one dot in the fields, on the week rows and in their legend, larger below md where a 6px dot is hard to see on a phone. */
+/** What the coach changed: one dot in the fields, on the week rows and in their legend, and on a text that differs from its standard; larger below md where a 6px dot is hard to see on a phone. */
 export function ChangedMark({ placement, className }: ChangedMarkProps) {
   return (
     <span

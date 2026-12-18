@@ -84,3 +84,5 @@ pnpm test:lighthouse
 If a QA agent performs manual testing on the application using playwright scripts. Then the QA agent must first inspect our e2e testing suite and configuration to understand the current shape, and integrate it's scripts cleanly into our e2e suite.
 
 QA verifiers share the one local app and database and run one after another. A second local stack needs its own `LOCAL_POSTGRES_PORT`, and its own `LOCAL_POSTGRES_CONTAINER_NAME` when the container name is already in use, as the README describes; the per-worker databases belong to the end-to-end suite alone.
+
+To sign in to the local app through Clerk, do what `apps/platform/e2e/support/fixtures.ts` does: call `setupClerkTestingToken({ page })` from `@clerk/testing/playwright` before navigating, and use a `<name>+clerk_test@evoa.fit` address with the one-time code `424242`. Delete the Clerk users you create when done (`apps/platform/e2e/support/clerk-users.ts`).

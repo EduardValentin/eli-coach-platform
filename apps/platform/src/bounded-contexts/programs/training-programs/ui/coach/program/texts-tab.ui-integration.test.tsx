@@ -49,6 +49,7 @@ import {
   type LibraryExercise,
   type ProgramContent,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
+import { templateText } from "~/bounded-contexts/programs/training-programs/domain/program/program-templates";
 import { frameworkModeAction } from "~/composition-root/test-support/framework-mode-action";
 import { Toaster } from "~/shared/design-system/toast";
 import { viewerIsIn } from "~test-support/program-reader";
@@ -72,6 +73,11 @@ const SIXTEENTH_DECEMBER = "2026-12-16T12:00:00.000Z";
 const FOURTH_JANUARY = "2027-01-04T12:00:00.000Z";
 const TENTH_MARCH = "2027-03-10T12:00:00.000Z";
 const FOCUS = "Focus until the next check-in";
+const CHANGED = "Changed from the standard text";
+const RESET = "Reset to standard text";
+const NOTICE = "Standard text restored";
+const OWN_WARM_UP = "Ten minutes on the bike.";
+const WARM_UP_STANDARD = templateText("warmUp", "en");
 const FULL_BODY_B_SUPERSET =
   "Full Body B supersets two exercises on the same muscle";
 
@@ -292,6 +298,7 @@ beforeAll(() => {
   Element.prototype.scrollIntoView = () => {};
   Element.prototype.hasPointerCapture = () => false;
   Element.prototype.releasePointerCapture = () => {};
+  Element.prototype.setPointerCapture = () => {};
 });
 
 beforeEach(() => {
@@ -474,6 +481,23 @@ async function rewrite(user: User, name: string, text: string) {
   await user.click(
     screen.getByRole("button", { name: `Done editing ${name}` }),
   );
+}
+
+/** Sonner closes a notice on the next frame and unmounts it after its exit, which is timed only once that frame's render has run. */
+async function letNoticesClose() {
+  await advance(300);
+  await advance(300);
+}
+
+async function resetText(user: User, name: string) {
+  await user.click(screen.getByRole("button", { name: `Edit ${name}` }));
+  await user.click(screen.getByRole("button", { name: RESET }));
+}
+
+async function resetOwnWarmUp(user: User) {
+  await rewrite(user, "Warm-up", OWN_WARM_UP);
+  await advance(SAVE_DELAY_MS);
+  await resetText(user, "Warm-up");
 }
 
 describe("the Texts tab", () => {
@@ -1244,5 +1268,338 @@ describe("a draft stored without guide texts", () => {
     expect(saveRequests[0].guideTexts).toEqual({
       progression: "Add weight each week.",
     });
+  });
+});
+
+describe("resetting a text to its standard", () => {
+  it("a new program marks no text as changed, on Overview and in a block", async () => {
+    // arrange
+    const user = await renderBuilder(textsAt("plan"));
+
+    // assert
+    for (const edit of within(sheet()).getAllByRole("button", {
+      name: /^Edit /,
+    })) {
+      expect(edit).toHaveAccessibleDescription("");
+    }
+    expect(within(sheet()).queryByText(CHANGED)).not.toBeInTheDocument();
+
+    // act
+    await openSection(user, /^1\s?Foundation/, "Block 1 · Foundation");
+
+    // assert
+    for (const edit of within(sheet()).getAllByRole("button", {
+      name: /^Edit /,
+    })) {
+      expect(edit).toHaveAccessibleDescription("");
+    }
+    expect(within(sheet()).queryByText(CHANGED)).not.toBeInTheDocument();
+  });
+
+  it("a reset is saved by the draft's save, says so and offers Undo", async () => {
+    // arrange
+    answerSaves(savedAt(FIRST_SAVE_AT));
+    const user = await renderBuilder(textsAt("plan"));
+    await rewrite(user, "Warm-up", OWN_WARM_UP);
+    await advance(SAVE_DELAY_MS);
+
+    // assert
+    expect(saveRequests[0].guideTexts).toEqual({ warmUp: OWN_WARM_UP });
+
+    // act
+    await resetText(user, "Warm-up");
+
+    // assert
+    expect(draftLine()).toHaveTextContent("· Saving…");
+    expect(await screen.findByText(NOTICE)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Undo" })).toBeInTheDocument();
+
+    // act
+    await advance(SAVE_DELAY_MS);
+
+    // assert
+    await waitFor(() => expect(draftLine()).toHaveTextContent("· Saved"));
+    expect(saveRequests[1].guideTexts).toEqual({ warmUp: WARM_UP_STANDARD });
+    expect(requestLog).toEqual(["save", "save"]);
+  });
+
+  it("Undo puts her wording back, marks it again, returns focus to its edit action and is saved", async () => {
+    // arrange
+    answerSaves(savedAt(FIRST_SAVE_AT));
+    const user = await renderBuilder(textsAt("plan"));
+    await resetOwnWarmUp(user);
+
+    // act
+    await user.click(await screen.findByRole("button", { name: "Undo" }));
+
+    // assert
+    expect(within(sheet()).getByText(OWN_WARM_UP)).toBeInTheDocument();
+    const edit = within(sheet()).getByRole("button", { name: "Edit Warm-up" });
+    expect(edit).toHaveFocus();
+    expect(edit).toHaveAccessibleDescription(expect.stringContaining(CHANGED));
+
+    // act
+    await advance(SAVE_DELAY_MS);
+
+    // assert
+    await waitFor(() =>
+      expect(saveRequests.at(-1)?.guideTexts).toEqual({ warmUp: OWN_WARM_UP }),
+    );
+  });
+
+  it("Undo restores the wording she had before the reset, even after she typed in the reset text", async () => {
+    // arrange
+    answerSaves(savedAt(FIRST_SAVE_AT));
+    const user = await renderBuilder(textsAt("plan"));
+    await resetOwnWarmUp(user);
+    const field = screen.getByRole("textbox", { name: "Warm-up" });
+    await selectAllIn(field);
+    await user.keyboard("{Backspace}");
+    await typeOnEmptyLine(field, "Something else.");
+
+    // act
+    await user.click(await screen.findByRole("button", { name: "Undo" }));
+
+    // assert
+    expect(within(sheet()).getByText(OWN_WARM_UP)).toBeInTheDocument();
+    expect(
+      within(sheet()).queryByText("Something else."),
+    ).not.toBeInTheDocument();
+  });
+
+  it("two resets each keep their own Undo", async () => {
+    // arrange
+    answerSaves(savedAt(FIRST_SAVE_AT));
+    const user = await renderBuilder(textsAt("plan"));
+    await rewrite(user, "Warm-up", OWN_WARM_UP);
+    await rewrite(user, "How to progress", "Add a rep each week.");
+    await resetText(user, "Warm-up");
+    await resetText(user, "How to progress");
+
+    // assert
+    expect(await screen.findAllByRole("button", { name: "Undo" })).toHaveLength(
+      2,
+    );
+
+    // act
+    const [firstUndo, secondUndo] = screen.getAllByRole("button", {
+      name: "Undo",
+    });
+    await user.click(firstUndo);
+    await user.click(secondUndo);
+
+    // assert
+    expect(within(sheet()).getByText(OWN_WARM_UP)).toBeInTheDocument();
+    expect(
+      within(sheet()).getByText("Add a rep each week."),
+    ).toBeInTheDocument();
+  });
+
+  it("Undo still restores the text after she moves to Structure", async () => {
+    // arrange
+    answerSaves(savedAt(FIRST_SAVE_AT));
+    const user = await renderBuilder(textsAt("plan"));
+    await resetOwnWarmUp(user);
+    await switchTo(user, "Structure");
+
+    // act
+    await user.click(await screen.findByRole("button", { name: "Undo" }));
+    await switchTo(user, "Texts");
+
+    // assert
+    expect(within(sheet()).getByText(OWN_WARM_UP)).toBeInTheDocument();
+  });
+
+  it("Undo is reached by keyboard", async () => {
+    // arrange
+    answerSaves(savedAt(FIRST_SAVE_AT));
+    const user = await renderBuilder(textsAt("plan"));
+    await resetOwnWarmUp(user);
+    const undo = await screen.findByRole("button", { name: "Undo" });
+
+    // act
+    await user.keyboard("{Alt>}[KeyT]{/Alt}");
+    for (let press = 0; press < 3 && document.activeElement !== undo; press++) {
+      await user.tab();
+    }
+
+    // assert
+    expect(undo).toHaveFocus();
+
+    // act
+    await user.keyboard("{Enter}");
+
+    // assert
+    expect(
+      within(sheet()).getByRole("button", { name: "Edit Warm-up" }),
+    ).toHaveFocus();
+    expect(within(sheet()).getByText(OWN_WARM_UP)).toBeInTheDocument();
+  });
+
+  it("a reset that cannot be saved keeps the standard on screen, says not saved and is retried", async () => {
+    // arrange
+    answerSaves(savedAt(FIRST_SAVE_AT));
+    const user = await renderBuilder(textsAt("plan"));
+    await rewrite(user, "Warm-up", OWN_WARM_UP);
+    await advance(SAVE_DELAY_MS);
+    answerSaves(failing);
+
+    // act
+    await resetText(user, "Warm-up");
+    await advance(SAVE_DELAY_MS);
+
+    // assert
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /stopping your latest changes from saving/,
+    );
+    expect(
+      screen.getByRole("button", { name: "Try again now" }),
+    ).toBeInTheDocument();
+    expect(
+      within(sheet()).getByText(WARM_UP_STANDARD.split("\n")[1]),
+    ).toBeInTheDocument();
+    expect(unloadIsHeld()).toBe(true);
+  });
+
+  it("the notice closes when the draft has changed elsewhere", async () => {
+    // arrange
+    answerSaves(changedElsewhere);
+    const user = await renderBuilder(textsAt("plan"));
+    await rewrite(user, "Warm-up", OWN_WARM_UP);
+    await resetText(user, "Warm-up");
+
+    // act
+    await advance(SAVE_DELAY_MS);
+
+    // assert
+    expect(
+      await screen.findByRole("alertdialog", {
+        name: "This draft changed elsewhere",
+      }),
+    ).toBeInTheDocument();
+
+    // act
+    await letNoticesClose();
+
+    // assert
+    expect(
+      screen.queryByRole("button", { name: "Undo", hidden: true }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("the notice closes when she leaves the builder", async () => {
+    // arrange
+    answerSaves(savedAt(FIRST_SAVE_AT));
+    const user = await renderBuilder(textsAt("plan"));
+    await resetOwnWarmUp(user);
+    await advance(SAVE_DELAY_MS);
+    expect(
+      await screen.findByRole("button", { name: "Undo" }),
+    ).toBeInTheDocument();
+
+    // act
+    await act(() => router.navigate(`/coach/clients/${CLIENT_ID}`));
+    await screen.findByRole("heading", { name: "Client page" });
+    await letNoticesClose();
+
+    // assert
+    expect(
+      screen.queryByRole("button", { name: "Undo" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("a guide text reset in one block is reset in every block", async () => {
+    // arrange
+    answerSaves(savedAt(FIRST_SAVE_AT));
+    const user = await renderBuilder(textsAt(`block-${FOUNDATION_ID}`));
+    await rewrite(user, "Daily steps", "Walk more.");
+
+    // act
+    await resetText(user, "Daily steps");
+    await openSection(user, /^2\s?Hypertrophy/, "Block 2 · Hypertrophy");
+
+    // assert
+    expect(
+      within(sheet()).getByRole("button", { name: "Edit Daily steps" }),
+    ).not.toHaveAccessibleDescription(CHANGED);
+    expect(within(sheet()).queryByText(CHANGED)).not.toBeInTheDocument();
+    expect(within(sheet()).queryByText("Walk more.")).not.toBeInTheDocument();
+  });
+
+  it("the intro of a block whose type changed reads as changed, and a reset gives the new type's intro", async () => {
+    // arrange
+    answerSaves(savedAt(FIRST_SAVE_AT));
+    const content = beginnerPlan();
+    const [first, second, ...others] = content.plan.blocks;
+    storedView = draftView({
+      content: {
+        ...content,
+        plan: { blocks: [first, { ...second, type: "strength" }, ...others] },
+      },
+    });
+    const user = await renderBuilder(textsAt(`block-${HYPERTROPHY_ID}`));
+
+    // assert
+    expect(
+      within(sheet()).getByRole("button", { name: "Edit Block intro" }),
+    ).toHaveAccessibleDescription(CHANGED);
+
+    // act
+    await resetText(user, "Block intro");
+
+    // assert
+    expect(
+      within(sheet()).getByRole("textbox", { name: "Block intro" }),
+    ).toHaveTextContent(
+      templateText("block.strength", "en").split("\n")[0].replaceAll("*", ""),
+    );
+
+    // act
+    await advance(SAVE_DELAY_MS);
+
+    // assert
+    await waitFor(() => expect(saveRequests).toHaveLength(1));
+    expect(saveRequests[0].content.plan.blocks[1].introText).toBe(
+      templateText("block.strength", "en"),
+    );
+  });
+
+  it("an emptied split text resets from its empty field and stops counting as a text to write", async () => {
+    // arrange
+    answerSaves(savedAt(FIRST_SAVE_AT));
+    const user = await renderBuilder(textsAt(`block-${HYPERTROPHY_ID}`));
+    await rewrite(user, "Split text", "");
+
+    // assert
+    expect(railEntry(/^2\s?Hypertrophy/)).toHaveTextContent("1 to write");
+
+    // act
+    await user.click(screen.getByRole("textbox", { name: /^Split text/ }));
+    await user.click(screen.getByRole("button", { name: RESET }));
+
+    // assert
+    await waitFor(() =>
+      expect(railEntry(/^2\s?Hypertrophy/)).toHaveTextContent(
+        "All texts ready",
+      ),
+    );
+    expect(sheet()).toHaveTextContent(/Full Body, 3x/);
+  });
+
+  it("an ended block shows no mark and no reset for a text that differs from its standard", async () => {
+    // arrange
+    storedView = laterDraft(FOURTH_JANUARY, {
+      guideTexts: { steps: "Walk more." },
+    });
+
+    // act
+    await renderBuilder(textsAt(`block-${FOUNDATION_ID}`));
+
+    // assert
+    expect(within(sheet()).getByText("Walk more.")).toBeInTheDocument();
+    expect(within(sheet()).queryByText(CHANGED)).not.toBeInTheDocument();
+    expect(
+      within(sheet()).queryByRole("button", { name: RESET }),
+    ).not.toBeInTheDocument();
   });
 });
