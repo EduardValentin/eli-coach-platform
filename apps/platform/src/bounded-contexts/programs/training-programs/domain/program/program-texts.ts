@@ -310,3 +310,33 @@ export function withStandardText<T extends ProgramTexts>(
 
   return standard === null ? texts : withText(texts, target, standard);
 }
+
+function untouchedTargets(texts: ProgramTexts): ProgramTextTarget[] {
+  const stored = GUIDE_TEXT_KEYS.filter(
+    (key) => texts.guideTexts[key] !== undefined,
+  ).map(guideTarget);
+  const inBlocks = texts.content.plan.blocks.flatMap(
+    (block): ProgramTextTarget[] =>
+      (["intro", "split", "missedDay"] as const).map((key) => ({
+        kind: "block",
+        blockId: block.id,
+        key,
+      })),
+  );
+
+  return [...stored, ...inBlocks].filter(
+    (target) => !isChangedFromStandard(texts, target),
+  );
+}
+
+export function textsInLanguage<T extends ProgramTexts>(
+  texts: T,
+  language: ProgramLanguage,
+): T {
+  if (language === texts.language) return texts;
+
+  return untouchedTargets(texts).reduce(
+    (switched, target) => withStandardText(switched, target),
+    { ...texts, language },
+  );
+}
