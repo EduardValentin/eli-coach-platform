@@ -2,7 +2,13 @@
 
 import "@testing-library/jest-dom/vitest";
 
-import { cleanup, render, screen, within } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { StrictMode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -162,5 +168,20 @@ describe("PublicPlatform", () => {
     expect(
       within(proposal as HTMLElement).getByText("Reschedule"),
     ).toBeInTheDocument();
+  });
+
+  it("moves to the next capability when the phone is swiped left", () => {
+    // arrange
+    renderPlatform();
+    const phone = screen.getByTestId("app-preview-phone");
+
+    // act
+    fireEvent.touchStart(phone, { touches: [{ clientX: 200, clientY: 100 }] });
+    fireEvent.touchEnd(phone, {
+      changedTouches: [{ clientX: 120, clientY: 104 }],
+    });
+
+    // assert
+    expectCloudPressed("Nutrition planner", true);
   });
 });

@@ -1,4 +1,3 @@
-import { PhoneFrame } from "~/shared/design-system/layout";
 import { cn } from "~/shared/design-system/lib";
 import {
   publicEase,
@@ -9,6 +8,7 @@ import { AnimatePresence, motion } from "motion/react";
 import type { ComponentType } from "react";
 import { useEffect, useId, useRef, useState } from "react";
 
+import { AppPreviewPhone } from "../app-preview/app-preview-phone";
 import { NutritionDayScreen } from "../app-preview/nutrition-day-screen";
 import {
   CAPABILITIES,
@@ -386,53 +386,43 @@ export function PublicPlatform() {
         </div>
 
         <div className="flex items-center justify-center lg:min-h-[600px]">
-          <motion.div
-            className="relative motion-reduce:transform-none"
-            initial={{ opacity: 0, y: 24 }}
+          <AppPreviewPhone
+            around={
+              <div
+                aria-label="App capabilities"
+                className="hidden lg:block"
+                role="group"
+              >
+                {CAPABILITIES.map((capability, capabilityIndex) => (
+                  <motion.div
+                    className={cn(
+                      "absolute z-20 motion-reduce:transform-none",
+                      capability.desktopPositionClassName,
+                    )}
+                    initial={{ opacity: 0, y: 16 }}
+                    key={capability.id}
+                    transition={{
+                      delay: 0.15 + capabilityIndex * 0.08,
+                      duration: 0.5,
+                      ease: publicEase,
+                    }}
+                    viewport={publicSectionRevealViewport}
+                    whileInView={{ opacity: 1, y: 0 }}
+                  >
+                    <CloudCard
+                      capability={capability}
+                      className="w-max"
+                      isActive={activeCapability === capability.id}
+                      onSelect={setActiveCapability}
+                    />
+                  </motion.div>
+                ))}
+              </div>
+            }
             ref={phoneRef}
-            transition={{ duration: 0.6, ease: publicEase }}
-            viewport={publicSectionRevealViewport}
-            whileInView={{ opacity: 1, y: 0 }}
           >
-            <PhoneFrame
-              aria-hidden="true"
-              className="aspect-9/16 w-(--size-public-platform-phone-base) sm:w-(--size-public-platform-phone-sm)"
-              statusBarVariant="dark"
-            >
-              <PhoneView activeCapability={activeCapability} />
-            </PhoneFrame>
-
-            <div
-              aria-label="App capabilities"
-              className="hidden lg:block"
-              role="group"
-            >
-              {CAPABILITIES.map((capability, capabilityIndex) => (
-                <motion.div
-                  className={cn(
-                    "absolute z-20 motion-reduce:transform-none",
-                    capability.desktopPositionClassName,
-                  )}
-                  initial={{ opacity: 0, y: 16 }}
-                  key={capability.id}
-                  transition={{
-                    delay: 0.15 + capabilityIndex * 0.08,
-                    duration: 0.5,
-                    ease: publicEase,
-                  }}
-                  viewport={publicSectionRevealViewport}
-                  whileInView={{ opacity: 1, y: 0 }}
-                >
-                  <CloudCard
-                    capability={capability}
-                    className="w-max"
-                    isActive={activeCapability === capability.id}
-                    onSelect={setActiveCapability}
-                  />
-                </motion.div>
-              ))}
-            </div>
-          </motion.div>
+            <PhoneView activeCapability={activeCapability} />
+          </AppPreviewPhone>
         </div>
       </div>
     </section>
