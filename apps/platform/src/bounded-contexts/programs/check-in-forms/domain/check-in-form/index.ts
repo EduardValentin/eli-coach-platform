@@ -4,6 +4,8 @@ export {
   CHECK_IN_FORM_FIELDS,
   CheckInFormAnswers,
   type CheckInFormDraft,
+  type CheckInFormField,
+  type CheckInFormProblem,
 } from "./check-in-form-answers";
 export { FormTurn } from "./form-turn";
 export {

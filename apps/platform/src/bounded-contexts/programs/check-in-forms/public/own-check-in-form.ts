@@ -55,7 +55,7 @@ function calendarDayOf(instant: string, timeZone: string): CalendarDay {
   return CalendarDay.of(year, month, day);
 }
 
-function canonicalZoneOf(timeZone: string): string {
+export function canonicalZoneOf(timeZone: string): string {
   try {
     return new Intl.DateTimeFormat("en-US", { timeZone }).resolvedOptions()
       .timeZone;

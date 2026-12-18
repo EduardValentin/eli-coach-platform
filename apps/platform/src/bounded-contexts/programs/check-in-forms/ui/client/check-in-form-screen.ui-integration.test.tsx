@@ -1,0 +1,868 @@
+// @vitest-environment jsdom
+
+import "@testing-library/jest-dom/vitest";
+
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { http, HttpResponse } from "msw";
+import { setupServer } from "msw/node";
+import { createMemoryRouter, RouterProvider } from "react-router";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
+
+import { clientAction } from "~/bounded-contexts/programs/check-in-forms/adapters/inbound/http/client/own-check-in-form-submission";
+import type { OwnCheckInFormView } from "~/bounded-contexts/programs/check-in-forms/public/own-check-in-form";
+import {
+  CHECK_IN_FORMS_API_PATHS,
+  CLIENT_CHECK_IN_FORM_PATH,
+} from "~/bounded-contexts/programs/check-in-forms/public/paths";
+import { frameworkModeAction } from "~/composition-root/test-support/framework-mode-action";
+
+import { CheckInFormScreen } from "./check-in-form-screen";
+
+type User = ReturnType<typeof userEvent.setup>;
+
+type SentRequest = {
+  url: URL;
+  contentType: string | null;
+  body: {
+    sendId: string;
+    timeZone: string;
+    answers: Record<string, unknown>;
+  };
+};
+
+const PROGRAM_PATH = "/client/program";
+const CHECK_INS_PATH = "/client/checkins";
+const HER_TIME_ZONE = "Europe/Bucharest";
+
+const OPEN: OwnCheckInFormView = {
+  state: "form",
+  now: "2026-12-08T12:00:00.000Z",
+  dayOne: "2026-12-04T12:00:00.000Z",
+  nextWeeklyCall: null,
+  sentForms: [],
+};
+
+const SENT_FOR_THIS_PLAN_WEEK: OwnCheckInFormView = {
+  ...OPEN,
+  sentForms: [{ weeklyCallId: null, planWeek: 1 }],
+};
+
+const SENT_FOR_THE_14_DECEMBER_CALL: OwnCheckInFormView = {
+  ...OPEN,
+  nextWeeklyCall: {
+    id: "call-14-december",
+    startsAt: "2026-12-14T08:00:00.000Z",
+  },
+  sentForms: [{ weeklyCallId: "call-14-december", planWeek: 1 }],
+};
+
+const OVERALL = /^How did you feel overall\?/;
+const ENERGY = /^How was your energy\?/;
+const SLEEP = /^How did you sleep\?/;
+const SESSIONS = /^Sessions done/;
+const WENT_WELL = /^What went well\?/;
+const WAS_HARD = /^What was hard or did not work\?/;
+const PAIN = /^Any pain or discomfort\?/;
+const WHERE = /^Where do you feel it\?/;
+const WHEN = /^When do you feel it\?/;
+const NUTRITION = /^How easy was the nutrition guidance to follow\?/;
+const NUTRITION_COMMENT = /^Comment on nutrition/;
+const ANYTHING_ELSE = /^Anything else for your coach\?/;
+
+const SEND = "Send to my coach";
+const SENDING = "Sending…";
+const NOT_SENT =
+  "Your check-in form was not sent. Check your connection and try again.";
+const CONFIRMED = "Your coach has your check-in form";
+const RATING_PROBLEM = "Choose a number from 1 to 5.";
+const SESSIONS_PROBLEM = "Enter a whole number from 0 to 99.";
+const MISSING_TEXT = "Write a few words.";
+const MISSING_PAIN = "Choose yes or no.";
+
+const VALID_ANSWERS = {
+  overallFeeling: 4,
+  energy: 3,
+  sleep: 5,
+  sessionsDone: 3,
+  wentWell: "Kept every session.",
+  wasHard: "Sleep on Tuesday.",
+  pain: false,
+  painWhere: "",
+  painWhen: "",
+  nutritionEase: 4,
+  nutritionComment: "",
+  anythingElse: "",
+};
+
+const server = setupServer();
+
+let sentRequests: SentRequest[] = [];
+
+function answerSends(...responses: (() => Response | Promise<Response>)[]) {
+  let index = 0;
+
+  server.use(
+    http.post(
+      `*${CHECK_IN_FORMS_API_PATHS.submissions}`,
+      async ({ request }) => {
+        sentRequests.push({
+          url: new URL(request.url),
+          contentType: request.headers.get("Content-Type"),
+          body: (await request.json()) as SentRequest["body"],
+        });
+        const respond = responses[Math.min(index, responses.length - 1)];
+        index += 1;
+
+        return respond ? respond() : HttpResponse.json({ status: "sent" });
+      },
+    ),
+  );
+}
+
+function sent() {
+  return HttpResponse.json({ status: "sent" });
+}
+
+function serverFailure() {
+  return new HttpResponse("Internal Server Error", { status: 500 });
+}
+
+function renderScreen(view: OwnCheckInFormView) {
+  const router = createMemoryRouter(
+    [
+      {
+        Component: () => (
+          <CheckInFormScreen
+            checkInCallsHref={CHECK_INS_PATH}
+            programHref={PROGRAM_PATH}
+            view={view}
+          />
+        ),
+        path: CLIENT_CHECK_IN_FORM_PATH,
+      },
+      {
+        action: frameworkModeAction(clientAction),
+        path: CHECK_IN_FORMS_API_PATHS.submissions,
+      },
+    ],
+    { initialEntries: [CLIENT_CHECK_IN_FORM_PATH] },
+  );
+
+  render(<RouterProvider router={router} />);
+
+  return router;
+}
+
+function herTimeZoneIs(timeZone: string) {
+  const actual = new Intl.DateTimeFormat().resolvedOptions();
+
+  vi.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions").mockReturnValue({
+    ...actual,
+    timeZone,
+  });
+}
+
+function question(name: RegExp): HTMLElement {
+  return screen.getByRole("group", { name });
+}
+
+async function choose(user: User, name: RegExp, option: string) {
+  await user.click(within(question(name)).getByRole("radio", { name: option }));
+}
+
+async function typeInto(user: User, name: RegExp, text: string) {
+  const field = screen.getByRole("textbox", { name });
+  await user.clear(field);
+  await user.type(field, text);
+}
+
+async function typeSessions(user: User, text: string) {
+  const field = screen.getByRole("spinbutton", { name: SESSIONS });
+  await user.clear(field);
+  if (text !== "") await user.type(field, text);
+}
+
+async function fillValidForm(user: User) {
+  await choose(user, OVERALL, "4");
+  await choose(user, ENERGY, "3");
+  await choose(user, SLEEP, "5");
+  await typeSessions(user, "3");
+  await typeInto(user, WENT_WELL, "Kept every session.");
+  await typeInto(user, WAS_HARD, "Sleep on Tuesday.");
+  await choose(user, PAIN, "No");
+  await choose(user, NUTRITION, "4");
+}
+
+async function send(user: User) {
+  await user.click(screen.getByRole("button", { name: SEND }));
+}
+
+function sendButton(): HTMLElement | null {
+  return screen.queryByRole("button", { name: SEND });
+}
+
+function expectEntriesKept() {
+  expect(
+    within(question(OVERALL)).getByRole("radio", { name: "4" }),
+  ).toBeChecked();
+  expect(screen.getByRole("spinbutton", { name: SESSIONS })).toHaveValue(3);
+  expect(screen.getByRole("textbox", { name: WENT_WELL })).toHaveValue(
+    "Kept every session.",
+  );
+  expect(
+    within(question(PAIN)).getByRole("radio", { name: "No" }),
+  ).toBeChecked();
+}
+
+function descriptionOf(element: HTMLElement): string {
+  return (element.getAttribute("aria-describedby") ?? "")
+    .split(" ")
+    .filter((id) => id !== "")
+    .map((id) => document.getElementById(id)?.textContent ?? "")
+    .join(" ");
+}
+
+function precedes(first: HTMLElement, second: HTMLElement): boolean {
+  return Boolean(
+    first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING,
+  );
+}
+
+beforeAll(() => {
+  server.listen({ onUnhandledRequest: "error" });
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      disconnect() {}
+      observe() {}
+      unobserve() {}
+    },
+  );
+});
+
+beforeEach(() => {
+  herTimeZoneIs(HER_TIME_ZONE);
+});
+
+afterEach(() => {
+  cleanup();
+  server.resetHandlers();
+  sentRequests = [];
+  localStorage.clear();
+  sessionStorage.clear();
+  vi.restoreAllMocks();
+});
+
+afterAll(() => {
+  server.close();
+  vi.unstubAllGlobals();
+});
+
+describe("the check-in form", () => {
+  it("asks the twelve answers and nothing about her cycle, body weight, measurements or attachments", async () => {
+    // arrange
+    const user = userEvent.setup();
+    renderScreen(OPEN);
+
+    // act
+    await choose(user, PAIN, "Yes");
+
+    // assert
+    const form = screen.getByRole("form", { name: "Check-in form" });
+    expect(within(form).getAllByRole("radiogroup")).toHaveLength(5);
+    expect(within(form).getAllByRole("spinbutton")).toHaveLength(1);
+    expect(within(form).getAllByRole("textbox")).toHaveLength(6);
+    expect(form).not.toHaveTextContent(
+      /cycle|period|weight|measurement|photo|attach/i,
+    );
+    expect(form.querySelector('input[type="file"]')).toBeNull();
+  });
+
+  it("names every question, groups each 1-to-5 answer and the pain answer, and marks the required ones", async () => {
+    // arrange
+    const user = userEvent.setup();
+    renderScreen(OPEN);
+
+    // act
+    await choose(user, PAIN, "Yes");
+
+    // assert
+    for (const [name, ends] of [
+      [OVERALL, "Very low Great"],
+      [ENERGY, "Very low Very high"],
+      [SLEEP, "Very badly Very well"],
+      [NUTRITION, "Very hard Very easy"],
+    ] as const) {
+      expect(question(name)).toHaveAccessibleDescription(ends);
+      expect(
+        within(question(name)).getByRole("radiogroup", { name }),
+      ).toBeRequired();
+      expect(
+        within(question(name))
+          .getAllByRole("radio")
+          .map((option) => option.textContent),
+      ).toEqual(["1", "2", "3", "4", "5"]);
+    }
+    expect(
+      within(question(PAIN))
+        .getAllByRole("radio")
+        .map((option) => option.textContent),
+    ).toEqual(["No", "Yes"]);
+    expect(within(question(PAIN)).getByRole("radiogroup")).toBeRequired();
+    expect(screen.getByRole("spinbutton", { name: SESSIONS })).toBeRequired();
+    for (const name of [WENT_WELL, WAS_HARD, WHERE, WHEN]) {
+      expect(screen.getByRole("textbox", { name })).toBeRequired();
+    }
+    for (const name of [NUTRITION_COMMENT, ANYTHING_ELSE]) {
+      expect(screen.getByRole("textbox", { name })).not.toBeRequired();
+    }
+  });
+
+  it("shows no planned number of sessions", () => {
+    // arrange
+    renderScreen(OPEN);
+
+    // act
+    const sessions = screen.getByRole("spinbutton", { name: SESSIONS });
+
+    // assert
+    expect(sessions).toHaveValue(null);
+    expect(sessions).toHaveAccessibleDescription(
+      "The number of training sessions you did since your last check-in form.",
+    );
+    expect(document.body).not.toHaveTextContent(/planned|\bof \d+\b/i);
+  });
+
+  it("brings in where and when right after the pain answer on yes and takes them away on no", async () => {
+    // arrange
+    const user = userEvent.setup();
+    renderScreen(OPEN);
+    expect(screen.queryByRole("textbox", { name: WHERE })).toBeNull();
+
+    // act
+    await choose(user, PAIN, "Yes");
+    const where = screen.getByRole("textbox", { name: WHERE });
+    const when = screen.getByRole("textbox", { name: WHEN });
+    const shownInOrder =
+      precedes(question(PAIN), where) &&
+      precedes(where, when) &&
+      precedes(when, question(NUTRITION));
+    await choose(user, PAIN, "No");
+
+    // assert
+    expect(shownInOrder).toBe(true);
+    expect(screen.queryByRole("textbox", { name: WHERE })).toBeNull();
+    expect(screen.queryByRole("textbox", { name: WHEN })).toBeNull();
+  });
+
+  it("explains every problem at its own field at once, keeps every entry and moves focus to the first field with a problem", async () => {
+    // arrange
+    const user = userEvent.setup();
+    answerSends(sent);
+    renderScreen(OPEN);
+    await choose(user, ENERGY, "3");
+    await typeInto(user, WENT_WELL, "Kept every session.");
+
+    // act
+    await send(user);
+
+    // assert
+    expect(question(OVERALL)).toHaveAccessibleDescription(
+      `Very low Great ${RATING_PROBLEM}`,
+    );
+    expect(question(SLEEP)).toHaveAccessibleDescription(
+      `Very badly Very well ${RATING_PROBLEM}`,
+    );
+    expect(question(NUTRITION)).toHaveAccessibleDescription(
+      `Very hard Very easy ${RATING_PROBLEM}`,
+    );
+    expect(question(PAIN)).toHaveAccessibleDescription(MISSING_PAIN);
+    expect(
+      screen.getByRole("spinbutton", { name: SESSIONS }),
+    ).toHaveAccessibleDescription(
+      `The number of training sessions you did since your last check-in form. ${SESSIONS_PROBLEM}`,
+    );
+    expect(
+      screen.getByRole("textbox", { name: WAS_HARD }),
+    ).toHaveAccessibleDescription(MISSING_TEXT);
+    expect(screen.getByRole("textbox", { name: WAS_HARD })).toBeInvalid();
+    expect(question(ENERGY)).toHaveAccessibleDescription("Very low Very high");
+    expect(
+      screen.getByRole("textbox", { name: WENT_WELL }),
+    ).not.toHaveAccessibleDescription();
+    expect(
+      within(question(ENERGY)).getByRole("radio", { name: "3" }),
+    ).toBeChecked();
+    expect(screen.getByRole("textbox", { name: WENT_WELL })).toHaveValue(
+      "Kept every session.",
+    );
+    expect(
+      within(question(OVERALL)).getByRole("radio", { name: "1" }),
+    ).toHaveFocus();
+    expect(sentRequests).toEqual([]);
+  });
+
+  it("asks for where and when at the empty one when pain is yes, and for neither when pain is no", async () => {
+    // arrange
+    const user = userEvent.setup();
+    answerSends(sent);
+    renderScreen(OPEN);
+    await fillValidForm(user);
+    await choose(user, PAIN, "Yes");
+    await typeInto(user, WHERE, "Left knee");
+
+    // act
+    await send(user);
+    const askedForWhen = screen.getByRole("textbox", { name: WHEN });
+    const whenDescription = descriptionOf(askedForWhen);
+    const whereDescription = descriptionOf(
+      screen.getByRole("textbox", { name: WHERE }),
+    );
+    const focusedAfterRefusal = document.activeElement;
+    await choose(user, PAIN, "No");
+    await send(user);
+
+    // assert
+    expect(whenDescription).toBe(MISSING_TEXT);
+    expect(whereDescription).toBe("");
+    expect(focusedAfterRefusal).toBe(askedForWhen);
+    await screen.findByText(CONFIRMED);
+    expect(sentRequests.map(({ body }) => body.answers)).toEqual([
+      { ...VALID_ANSWERS, pain: false, painWhere: "", painWhen: "" },
+    ]);
+  });
+
+  it("explains 2.5 sessions at the field and sends 1e1 as 10 and 007 as 7", async () => {
+    // arrange
+    const user = userEvent.setup();
+    answerSends(serverFailure, sent);
+    renderScreen(OPEN);
+    await fillValidForm(user);
+    await typeSessions(user, "2.5");
+
+    // act
+    await send(user);
+    const sessions = screen.getByRole("spinbutton", { name: SESSIONS });
+    const refusedDescription = descriptionOf(sessions);
+    const focusedAfterRefusal = document.activeElement;
+    await typeSessions(user, "1e1");
+    await send(user);
+    await screen.findByText(NOT_SENT);
+    await typeSessions(user, "007");
+    await send(user);
+
+    // assert
+    expect(refusedDescription).toBe(
+      `The number of training sessions you did since your last check-in form. ${SESSIONS_PROBLEM}`,
+    );
+    expect(focusedAfterRefusal).toBe(sessions);
+    await screen.findByText(CONFIRMED);
+    expect(sentRequests.map(({ body }) => body.answers.sessionsDone)).toEqual([
+      10, 7,
+    ]);
+  });
+
+  it("sends -0 sessions as 0 and asks for sessions done when the field is empty", async () => {
+    // arrange
+    const user = userEvent.setup();
+    answerSends(sent);
+    renderScreen(OPEN);
+    await fillValidForm(user);
+    await typeSessions(user, "");
+
+    // act
+    await send(user);
+    const emptyDescription = descriptionOf(
+      screen.getByRole("spinbutton", { name: SESSIONS }),
+    );
+    await typeSessions(user, "-0");
+    await send(user);
+
+    // assert
+    expect(emptyDescription).toBe(
+      `The number of training sessions you did since your last check-in form. ${SESSIONS_PROBLEM}`,
+    );
+    await screen.findByText(CONFIRMED);
+    expect(sentRequests.map(({ body }) => body.answers.sessionsDone)).toEqual([
+      0,
+    ]);
+  });
+
+  it("sends her answers, her time zone and one send identity as JSON to the submissions address, with no answer in any address", async () => {
+    // arrange
+    const user = userEvent.setup();
+    answerSends(sent);
+    const router = renderScreen(OPEN);
+    await fillValidForm(user);
+
+    // act
+    await send(user);
+
+    // assert
+    await screen.findByText(CONFIRMED);
+    expect(sentRequests).toHaveLength(1);
+    const [request] = sentRequests;
+    expect(request?.url.pathname).toBe(CHECK_IN_FORMS_API_PATHS.submissions);
+    expect(request?.url.search).toBe("");
+    expect(request?.contentType).toContain("application/json");
+    expect(request?.body).toEqual({
+      sendId: expect.stringMatching(
+        /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+      ),
+      timeZone: HER_TIME_ZONE,
+      answers: VALID_ANSWERS,
+    });
+    expect(router.state.location.pathname).toBe(CLIENT_CHECK_IN_FORM_PATH);
+    expect(router.state.location.search).toBe("");
+    expect(router.state.location.hash).toBe("");
+  });
+
+  it("shows that her coach has her form, with a link to /client/checkins and no way to start another form", async () => {
+    // arrange
+    const user = userEvent.setup();
+    answerSends(sent);
+    renderScreen(OPEN);
+    await fillValidForm(user);
+
+    // act
+    await send(user);
+
+    // assert
+    const confirmation = await screen.findByRole("status");
+    await within(confirmation).findByText(CONFIRMED);
+    expect(confirmation).toHaveTextContent(
+      "Want to talk it through? Ask for a check-in call.",
+    );
+    expect(
+      within(confirmation).getByRole("link", { name: "Go to check-in calls" }),
+    ).toHaveAttribute("href", CHECK_INS_PATH);
+    expect(
+      screen.getAllByRole("link").map((link) => link.textContent?.trim()),
+    ).toEqual(["Program", "Go to check-in calls"]);
+    expect(screen.queryByRole("radiogroup")).toBeNull();
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("shows the server's problems at their fields and keeps every entry", async () => {
+    // arrange
+    const user = userEvent.setup();
+    answerSends(() =>
+      HttpResponse.json(
+        {
+          status: "invalid",
+          problems: [
+            { field: "sleep", message: RATING_PROBLEM },
+            { field: "wentWell", message: "Use 2,000 characters or fewer." },
+          ],
+        },
+        { status: 422 },
+      ),
+    );
+    renderScreen(OPEN);
+    await fillValidForm(user);
+
+    // act
+    await send(user);
+
+    // assert
+    await waitFor(() =>
+      expect(
+        screen.getByRole("textbox", { name: WENT_WELL }),
+      ).toHaveAccessibleDescription("Use 2,000 characters or fewer."),
+    );
+    expect(question(SLEEP)).toHaveAccessibleDescription(
+      `Very badly Very well ${RATING_PROBLEM}`,
+    );
+    expect(
+      within(question(SLEEP)).getByRole("radio", { name: "1" }),
+    ).toHaveFocus();
+    expectEntriesKept();
+    expect(screen.queryByText(CONFIRMED)).toBeNull();
+  });
+
+  it.each([
+    ["the server fails", serverFailure],
+    ["the connection drops", () => HttpResponse.error()],
+    [
+      "the answer is a refusal of the request",
+      () => HttpResponse.json({ status: "malformed" }, { status: 400 }),
+    ],
+    [
+      "the answer is unreadable",
+      () =>
+        new HttpResponse("<html>not json</html>", {
+          headers: { "Content-Type": "application/json" },
+          status: 200,
+        }),
+    ],
+  ])(
+    "tells her the form was not sent and keeps every entry when %s",
+    async (_case, failure) => {
+      // arrange
+      const user = userEvent.setup();
+      answerSends(failure);
+      renderScreen(OPEN);
+      await fillValidForm(user);
+
+      // act
+      await send(user);
+
+      // assert
+      expect(await screen.findByRole("alert")).toHaveTextContent(NOT_SENT);
+      expectEntriesKept();
+      expect(sendButton()).toBeEnabled();
+      expect(screen.queryByText(CONFIRMED)).toBeNull();
+    },
+  );
+
+  it("stores the form once when she sends again after a failure, with the same send identity", async () => {
+    // arrange
+    const user = userEvent.setup();
+    answerSends(serverFailure, sent);
+    renderScreen(OPEN);
+    await fillValidForm(user);
+    await send(user);
+    await screen.findByText(NOT_SENT);
+
+    // act
+    await send(user);
+
+    // assert
+    await screen.findByText(CONFIRMED);
+    const [first, second] = sentRequests;
+    expect(sentRequests).toHaveLength(2);
+    expect(second?.body.sendId).toBe(first?.body.sendId);
+  });
+
+  it("tells her this turn's form is already sent, with when she can send next, and keeps every entry", async () => {
+    // arrange
+    const user = userEvent.setup();
+    answerSends(() =>
+      HttpResponse.json(
+        {
+          status: "already-sent",
+          nextSend: { kind: "plan-week", day: "2026-12-11" },
+        },
+        { status: 409 },
+      ),
+    );
+    renderScreen(OPEN);
+    await fillValidForm(user);
+
+    // act
+    await send(user);
+
+    // assert
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "You already sent your check-in form, so this one was not sent. You can send the next one from 11 December.",
+    );
+    expectEntriesKept();
+    expect(sendButton()).toBeInTheDocument();
+  });
+
+  it("sends once when she activates the send control twice", async () => {
+    // arrange
+    const user = userEvent.setup();
+    let answer: (response: Response) => void = () => {};
+    answerSends(
+      () =>
+        new Promise<Response>((resolve) => {
+          answer = resolve;
+        }),
+    );
+    renderScreen(OPEN);
+    await fillValidForm(user);
+
+    // act
+    await user.dblClick(screen.getByRole("button", { name: SEND }));
+    const whileSending = await screen.findByRole("button", { name: SENDING });
+    const disabledWhileSending = whileSending.matches(":disabled");
+    await user.click(whileSending);
+    answer(sent());
+
+    // assert
+    expect(disabledWhileSending).toBe(true);
+    await screen.findByText(CONFIRMED);
+    expect(sentRequests).toHaveLength(1);
+  });
+
+  it("writes nothing to the browser's local or session storage", async () => {
+    // arrange
+    const user = userEvent.setup();
+    const written = vi.spyOn(Storage.prototype, "setItem");
+    answerSends(serverFailure, sent);
+    renderScreen(OPEN);
+    await fillValidForm(user);
+
+    // act
+    await send(user);
+    await screen.findByText(NOT_SENT);
+    await send(user);
+    await screen.findByText(CONFIRMED);
+
+    // assert
+    expect(written).not.toHaveBeenCalled();
+    expect(localStorage).toHaveLength(0);
+    expect(sessionStorage).toHaveLength(0);
+  });
+
+  it.each([
+    [
+      "her weekly check-in call",
+      SENT_FOR_THE_14_DECEMBER_CALL,
+      "You can send the next one after your check-in call on Monday, 14 December 2026 at 10:00 AM — Europe/Bucharest (GMT+2).",
+    ],
+    [
+      "her plan week",
+      SENT_FOR_THIS_PLAN_WEEK,
+      "You can send the next one from 11 December.",
+    ],
+  ])(
+    "shows no fields and no send control, and when she can send next, while her turn's form is sent for %s",
+    async (_case, view, nextSend) => {
+      // arrange
+      renderScreen(view);
+
+      // act
+      const title = await screen.findByText("Your check-in form is sent");
+
+      // assert
+      expect(title).toBeInTheDocument();
+      expect(screen.getByText(nextSend)).toBeInTheDocument();
+      expect(screen.queryByRole("radiogroup")).toBeNull();
+      expect(screen.queryByRole("textbox")).toBeNull();
+      expect(screen.queryByRole("button")).toBeNull();
+      expect(
+        screen.getAllByRole("link").map((link) => link.textContent?.trim()),
+      ).toEqual(["Program"]);
+    },
+  );
+
+  it("shows that there is no form yet, without fields or a send control, before publication", () => {
+    // arrange
+    renderScreen({ state: "no-form" });
+
+    // act
+    const title = screen.getByText("No check-in form yet");
+
+    // assert
+    expect(title).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "You can send your first check-in form once your coach publishes your program.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("radiogroup")).toBeNull();
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(
+      screen.getAllByRole("link").map((link) => link.textContent?.trim()),
+    ).toEqual(["Program"]);
+  });
+
+  it("is operated by keyboard alone in reading order", async () => {
+    // arrange
+    const user = userEvent.setup();
+    answerSends(sent);
+    renderScreen(OPEN);
+    const focused: string[] = [];
+    const note = () =>
+      focused.push(
+        `${document.activeElement?.getAttribute("role") ?? document.activeElement?.tagName.toLowerCase()}:${document.activeElement?.textContent?.trim() ?? ""}`,
+      );
+
+    // act
+    await user.tab();
+    note();
+    await user.tab();
+    note();
+    await user.keyboard("{ArrowRight}{ArrowRight}{ArrowRight} ");
+    await user.tab();
+    note();
+    await user.keyboard("{ArrowRight}{ArrowRight} ");
+    await user.tab();
+    note();
+    await user.keyboard("{ArrowRight}{ArrowRight}{ArrowRight}{ArrowRight} ");
+    await user.tab();
+    note();
+    await user.keyboard("3");
+    await user.tab();
+    note();
+    await user.keyboard("Kept every session.");
+    await user.tab();
+    note();
+    await user.keyboard("Sleep on Tuesday.");
+    await user.tab();
+    note();
+    await user.keyboard(" ");
+    await user.tab();
+    note();
+    await user.keyboard("{ArrowRight}{ArrowRight}{ArrowRight} ");
+    await user.tab();
+    note();
+    await user.tab();
+    note();
+    await user.tab();
+    note();
+    await user.keyboard("{Enter}");
+
+    // assert
+    expect(focused).toEqual([
+      "a:Program",
+      "radio:1",
+      "radio:1",
+      "radio:1",
+      "input:",
+      "textarea:",
+      "textarea:",
+      "radio:No",
+      "radio:1",
+      "textarea:",
+      "textarea:",
+      `button:${SEND}`,
+    ]);
+    await screen.findByText(CONFIRMED);
+    expect(sentRequests.map(({ body }) => body.answers)).toEqual([
+      VALID_ANSWERS,
+    ]);
+  });
+
+  it("has one h1 and announces the confirmation", async () => {
+    // arrange
+    const user = userEvent.setup();
+    answerSends(sent);
+    renderScreen(OPEN);
+    const status = screen.getByRole("status");
+    const emptyBeforeSending = status.textContent;
+    await fillValidForm(user);
+
+    // act
+    await send(user);
+
+    // assert
+    expect(emptyBeforeSending).toBe("");
+    await within(status).findByText(CONFIRMED);
+    const headings = screen.getAllByRole("heading", { level: 1 });
+    expect(headings.map((heading) => heading.textContent)).toEqual([
+      "Check-in form",
+    ]);
+    expect(headings[0]).toHaveFocus();
+  });
+});
