@@ -321,6 +321,54 @@ describe("her published sets", () => {
   });
 });
 
+describe("her Program page for a Romanian program", () => {
+  it("reads in English for a program whose language is Romanian", async () => {
+    // arrange
+    const user = userEvent.setup();
+    const english = publishedIn("en");
+    const romanian = publishedIn("ro");
+
+    // act
+    const englishPageText = await pageTextWithHowToRead(user, english);
+    cleanup();
+    const romanianPageText = await pageTextWithHowToRead(user, romanian);
+
+    // assert
+    expect(romanianPageText).toContain("How to read this");
+    expect(romanianPageText).toBe(englishPageText);
+  });
+});
+
+function publishedIn(language: "en" | "ro") {
+  const page = examplePublishedPage({ now: "2026-12-16T10:00:00.000Z" });
+
+  return {
+    state: "published" as const,
+    plan: page.plan,
+    reading: { ...page.reading, language },
+    versions: [
+      { number: 1, publishedAt: page.plan.publishedAt, changeNote: "" },
+    ],
+    whatChanged: null,
+  };
+}
+
+async function pageTextWithHowToRead(
+  user: ReturnType<typeof userEvent.setup>,
+  program: ReturnType<typeof publishedIn>,
+): Promise<string> {
+  const { container } = renderProgramPage(
+    { program, programStatus: null },
+    "?week=3&day=mon",
+  );
+  await user.click(
+    await screen.findByRole("button", { name: "How to read this" }),
+  );
+  await screen.findByRole("region", { name: "How to read this" });
+
+  return container.textContent ?? "";
+}
+
 function plannedSet(id: string, kind: PlannedSet["kind"]): PlannedSet {
   return { id, kind, start: { reps: { min: 8, max: 10 }, rir: 2 } };
 }

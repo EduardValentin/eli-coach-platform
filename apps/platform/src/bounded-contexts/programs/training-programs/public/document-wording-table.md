@@ -119,8 +119,10 @@
 | blocks.names.deload | Deload | Deload |
 | blocks.weekOfBlockLong({"blockType":"foundation","blockWeeks":4,"weekOfBlock":2}) | Foundation block, week 2 of 4 | Blocul Bază, săptămâna 2 din 4 |
 | blocks.weekOfBlockLong({"blockType":"deload","blockWeeks":1,"weekOfBlock":1}) | Deload block | Blocul Deload |
+| blocks.weekOfBlockLong({"blockType":"foundation","blockWeeks":1,"weekOfBlock":1}) | Foundation block | Blocul Bază |
 | blocks.weekOfBlockHeading({"blockType":"foundation","blockWeeks":4,"weekOfBlock":2}) | Foundation · week 2 of 4 | Bază · săptămâna 2 din 4 |
 | blocks.weekOfBlockHeading({"blockType":"deload","blockWeeks":1,"weekOfBlock":1}) | Deload week | Săptămâna de Deload |
+| blocks.weekOfBlockHeading({"blockType":"foundation","blockWeeks":1,"weekOfBlock":1}) | Foundation week | Săptămâna de Bază |
 
 ## weeks
 

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { examplePublishedPage } from "~test-support/published-program-page";
 
+import { documentWordingOf } from "./document-wording";
 import {
   documentPageTitleOf,
   documentTitleOf,
@@ -78,6 +79,21 @@ describe("documentTitleOf", () => {
     // assert
     expect(title).toBe("Your training program");
   });
+
+  it("titles a Romanian document with the Romanian standard title, with and without her first name", () => {
+    // arrange
+    const { title } = documentWordingOf("ro");
+
+    // act
+    const withName = documentTitleOf("", "Ana", "ro");
+    const withoutName = documentTitleOf("", " ", "ro");
+    const stored = documentTitleOf("Planul Anei", "Ana", "ro");
+
+    // assert
+    expect(withName).toBe(title.standardFor("Ana"));
+    expect(withoutName).toBe(title.standard);
+    expect(stored).toBe("Planul Anei");
+  });
 });
 
 describe("documentPageTitleOf", () => {
@@ -101,6 +117,41 @@ describe("documentPageTitleOf", () => {
 
     // assert
     expect(title).toBe("Ana's training program · Version 2 | Evoa");
+  });
+
+  it("names a Romanian document with the Romanian standard title and version", () => {
+    // arrange
+    const english = documentTitled("");
+    const romanian = {
+      ...english,
+      reading: { ...english.reading, language: "ro" as const },
+    };
+    const { title } = documentWordingOf("ro");
+
+    // act
+    const pageTitle = documentPageTitleOf(romanian);
+
+    // assert
+    expect(pageTitle).toBe(
+      `${title.standardFor("Ana")} · ${title.version(2)} | Evoa`,
+    );
+  });
+
+  it("names a Romanian document for a client with no first name with the Romanian standard title", () => {
+    // arrange
+    const english = documentTitled("");
+    const romanian = {
+      ...english,
+      reading: { ...english.reading, language: "ro" as const },
+      clientFirstName: " ",
+    };
+    const { title } = documentWordingOf("ro");
+
+    // act
+    const pageTitle = documentPageTitleOf(romanian);
+
+    // assert
+    expect(pageTitle).toBe(`${title.standard} · ${title.version(2)} | Evoa`);
   });
 
   it("names the page when there is no document", () => {

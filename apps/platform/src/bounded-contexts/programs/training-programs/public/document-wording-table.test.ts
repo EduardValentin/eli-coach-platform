@@ -43,10 +43,12 @@ const EXAMPLES: Record<string, readonly ExampleValues[]> = {
   "blocks.weekOfBlockLong": [
     values({ blockType: "foundation", blockWeeks: 4, weekOfBlock: 2 }),
     values({ blockType: "deload", blockWeeks: 1, weekOfBlock: 1 }),
+    values({ blockType: "foundation", blockWeeks: 1, weekOfBlock: 1 }),
   ],
   "blocks.weekOfBlockHeading": [
     values({ blockType: "foundation", blockWeeks: 4, weekOfBlock: 2 }),
     values({ blockType: "deload", blockWeeks: 1, weekOfBlock: 1 }),
+    values({ blockType: "foundation", blockWeeks: 1, weekOfBlock: 1 }),
   ],
   "weeks.repeatPages": [values([2]), values([2, 3, 4]), values([2, 4, 5, 6])],
   "weeks.repeatSessions": [
