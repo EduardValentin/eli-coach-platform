@@ -51,7 +51,9 @@ export class ClientProgramPage {
       this.page
         .getByRole("region", { name: "Versions", exact: true })
         .getByRole("listitem")
-        .filter({ hasText: new RegExp(`Version ${version}\\b`) })
+        .filter({
+          has: this.page.getByText(`Version ${version}`, { exact: true }),
+        })
         .getByText(text),
     ).toBeVisible();
   }
@@ -95,7 +97,9 @@ export class ClientProgramPage {
     const row = this.page
       .getByRole("region", { name: "Versions", exact: true })
       .getByRole("listitem")
-      .filter({ hasText: new RegExp(`Version ${version}\\b`) });
+      .filter({
+        has: this.page.getByText(`Version ${version}`, { exact: true }),
+      });
 
     await expect
       .poll(() =>
@@ -126,7 +130,9 @@ export class ClientProgramPage {
     const stored = this.page.waitForResponse(
       (response) =>
         response.request().method() === "POST" &&
-        new URL(response.url()).pathname.endsWith("/what-changed-dismissal"),
+        /\/what-changed-dismissal(?:\.data)?$/.test(
+          new URL(response.url()).pathname,
+        ),
     );
 
     await dismiss.focus();

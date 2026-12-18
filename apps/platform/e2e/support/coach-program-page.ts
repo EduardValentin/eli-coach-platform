@@ -351,7 +351,9 @@ export class CoachProgramPage {
     await expect(
       this.versions
         .getByRole("listitem")
-        .filter({ hasText: new RegExp(`Version ${version}\\b`) })
+        .filter({
+          has: this.page.getByText(`Version ${version}`, { exact: true }),
+        })
         .getByText(text),
     ).toBeVisible();
   }
