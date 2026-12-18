@@ -73,8 +73,10 @@ describe("PublicPlatform", () => {
 
     // assert
     expectCloudPressed("Nutrition planner", true);
-    expect(await screen.findByText("Today · April 17")).toBeInTheDocument();
-    expect(screen.getByText("Your nutrition")).toBeInTheDocument();
+    expect(await screen.findByText("My nutrition")).toBeInTheDocument();
+    expect(screen.getByText("1,800")).toBeInTheDocument();
+    expect(screen.queryByText("BMR 1,420")).not.toBeInTheDocument();
+    expect(screen.queryByText("Recipes this week")).not.toBeInTheDocument();
     expect(screen.queryByText("Lower Strength")).not.toBeInTheDocument();
 
     // act

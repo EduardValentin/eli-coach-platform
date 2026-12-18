@@ -43,19 +43,6 @@ export const WORKOUT_EXERCISES = [
   { detail: "4 sets · 12 reps", name: "Hip Thrust", number: "03" },
 ];
 
-export const MACRO_SPLIT = [
-  { label: "Protein 35%", widthClassName: "w-[35%] bg-brand-primary" },
-  { label: "Carbs 40%", widthClassName: "w-[40%] bg-brand-primary/60" },
-  { label: "Fat 25%", widthClassName: "w-[25%] bg-brand-primary/30" },
-];
-
-export const RECIPE_ROWS = [
-  { duration: "25 min", name: "Lemon ginger salmon" },
-  { duration: "20 min", name: "Warm quinoa bowl" },
-];
-
-export const SHOPPING_ITEMS = ["Wild salmon", "Baby spinach", "Sweet potato"];
-
 export const CYCLE_DAYS = Array.from({ length: 28 }, (_, index) => index + 1);
 
 export const PERIOD_DAYS = [1, 2, 3, 4];
