@@ -1,4 +1,4 @@
-const CHECK_IN_FORM_FIELDS = [
+export const CHECK_IN_FORM_FIELDS = [
   "overallFeeling",
   "energy",
   "sleep",

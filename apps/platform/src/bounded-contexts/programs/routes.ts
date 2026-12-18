@@ -1,3 +1,4 @@
+import { checkInFormsApiRoutes } from "./check-in-forms/routes";
 import {
   exerciseLibraryApiRoutes,
   exerciseLibraryCoachRoutes,
@@ -14,6 +15,7 @@ import {
 
 export const programsRoutes = {
   api: [
+    ...checkInFormsApiRoutes,
     ...exerciseLibraryApiRoutes,
     ...nutritionLibraryApiRoutes,
     ...trainingProgramsApiRoutes,
