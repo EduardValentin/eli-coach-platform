@@ -1,12 +1,12 @@
 import { type CalendarDay } from "./calendar-day";
 
 export type WeeklyCall = { id: string; startsAt: Date };
-type SentForm = {
+export type SentForm = {
   sendId: string;
   weeklyCallId: string | null;
   planWeek: number;
 };
-type NextSend =
+export type NextSend =
   { kind: "weekly-call"; at: Date } | { kind: "plan-week"; day: CalendarDay };
 export type FormStanding =
   { status: "open" } | { status: "sent"; nextSend: NextSend };
