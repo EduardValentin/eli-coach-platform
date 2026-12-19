@@ -1,9 +1,11 @@
 import type { DatabaseClient } from "~/shared/database";
 import { createUnitOfWork } from "~/shared/database/index.server";
 import {
-  AddCheckInFormAttachmentUseCase,
+  DiscardCheckInFormAttachmentFilesUseCase,
   ReadOwnCheckInFormUseCase,
+  RecordCheckInFormAttachmentUseCase,
   SendCheckInFormUseCase,
+  StoreCheckInFormAttachmentFileUseCase,
 } from "~/bounded-contexts/programs/check-in-forms/domain/check-in-form";
 import type { ClockPort } from "~/bounded-contexts/programs/check-in-forms/domain/clock-port";
 import type { ClientLookupFacade } from "~/bounded-contexts/clients/public/client-lookup-facade";
@@ -62,22 +64,32 @@ export function composeCheckInFormsFeature(
     checkInFormIdsPort: new RandomCheckInFormIdsAdapter(),
   };
   const unitOfWork = createUnitOfWork(handles.database);
+  const checkInFormAttachmentStorePort =
+    createCheckInFormAttachmentStoreAdapter(handles.clientMediaConfig);
 
   return {
     checkInFormAttachmentsController: new CheckInFormAttachmentsController({
-      addCheckInFormAttachmentUseCase: new AddCheckInFormAttachmentUseCase({
-        ...formReads,
-        ...formWrites,
-        checkInFormAttachmentsPort:
-          new PostgresCheckInFormAttachmentsRepository(handles.database),
-        checkInFormAttachmentStorePort: createCheckInFormAttachmentStoreAdapter(
-          handles.clientMediaConfig,
-        ),
-        attachmentContentsPort: new SharpAttachmentContentsAdapter(
-          createFileTypeReaderAdapter(),
-        ),
-        unitOfWorkPort: { run: unitOfWork },
-      }),
+      storeCheckInFormAttachmentFileUseCase:
+        new StoreCheckInFormAttachmentFileUseCase({
+          ownClientPort: formReads.ownClientPort,
+          attachmentContentsPort: new SharpAttachmentContentsAdapter(
+            createFileTypeReaderAdapter(),
+          ),
+          checkInFormAttachmentStorePort,
+          checkInFormIdsPort: formWrites.checkInFormIdsPort,
+        }),
+      recordCheckInFormAttachmentUseCase:
+        new RecordCheckInFormAttachmentUseCase({
+          ...formReads,
+          ...formWrites,
+          checkInFormAttachmentsPort:
+            new PostgresCheckInFormAttachmentsRepository(handles.database),
+        }),
+      discardCheckInFormAttachmentFilesUseCase:
+        new DiscardCheckInFormAttachmentFilesUseCase({
+          checkInFormAttachmentStorePort,
+        }),
+      unitOfWork,
     }),
     ownCheckInFormController: new OwnCheckInFormController({
       readOwnCheckInFormUseCase: new ReadOwnCheckInFormUseCase({

@@ -1,12 +1,8 @@
-export {
-  AddCheckInFormAttachmentUseCase,
-  type AddCheckInFormAttachmentResult,
-  type AttachmentRefusal,
-} from "./add-check-in-form-attachment-use-case";
 export { CalendarDay } from "./calendar-day";
 export { CheckInForm } from "./check-in-form";
 export {
   type AttachmentKind,
+  type AttachmentRefusal,
   CheckInFormAttachment,
   MAX_ATTACHMENT_BYTES,
 } from "./check-in-form-attachment";
@@ -17,15 +13,24 @@ export {
   type CheckInFormField,
   type CheckInFormProblem,
 } from "./check-in-form-answers";
+export { DiscardCheckInFormAttachmentFilesUseCase } from "./discard-check-in-form-attachment-files-use-case";
 export { FormTurn } from "./form-turn";
 export {
   ReadOwnCheckInFormUseCase,
   type OwnCheckInFormReading,
 } from "./read-own-check-in-form-use-case";
 export {
+  RecordCheckInFormAttachmentUseCase,
+  type RecordCheckInFormAttachmentResult,
+} from "./record-check-in-form-attachment-use-case";
+export {
   SendCheckInFormUseCase,
   type SendCheckInFormResult,
 } from "./send-check-in-form-use-case";
+export {
+  StoreCheckInFormAttachmentFileUseCase,
+  type StoreCheckInFormAttachmentFileResult,
+} from "./store-check-in-form-attachment-file-use-case";
 export type { CheckInFormAttachmentStorePort } from "./check-in-form-attachment-store-port";
 export type { CheckInFormAttachmentsPort } from "./check-in-form-attachments-port";
 export type { CheckInFormIdsPort } from "./check-in-form-ids-port";

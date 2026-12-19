@@ -3,10 +3,13 @@ import { z } from "zod";
 
 import { accessContext } from "~/bounded-contexts/access/public/session";
 import {
-  type AddCheckInFormAttachmentResult,
-  type AddCheckInFormAttachmentUseCase,
   type AttachmentRefusal,
+  type DiscardCheckInFormAttachmentFilesUseCase,
   MAX_ATTACHMENT_BYTES,
+  type RecordCheckInFormAttachmentResult,
+  type RecordCheckInFormAttachmentUseCase,
+  type StoreCheckInFormAttachmentFileResult,
+  type StoreCheckInFormAttachmentFileUseCase,
 } from "~/bounded-contexts/programs/check-in-forms/domain/check-in-form";
 import {
   ATTACHMENT_UPLOAD_PARTS,
@@ -14,12 +17,21 @@ import {
   attachmentRefusedSchema,
 } from "~/bounded-contexts/programs/check-in-forms/public/check-in-form-attachments";
 import { readFormDataRequestBody } from "~/shared/http/index.server";
+import type { UnitOfWork } from "~/shared/http/unit-of-work";
 
 type CheckInFormAttachmentsControllerOptions = {
-  addCheckInFormAttachmentUseCase: AddCheckInFormAttachmentUseCase;
+  storeCheckInFormAttachmentFileUseCase: StoreCheckInFormAttachmentFileUseCase;
+  recordCheckInFormAttachmentUseCase: RecordCheckInFormAttachmentUseCase;
+  discardCheckInFormAttachmentFilesUseCase: DiscardCheckInFormAttachmentFilesUseCase;
+  unitOfWork: UnitOfWork;
 };
 
 type ReceivedAttachment = { sendId: string; file: File };
+
+type StoredFile = Extract<
+  StoreCheckInFormAttachmentFileResult,
+  { status: "stored" }
+>["file"];
 
 const MULTIPART_ALLOWANCE_BYTES = 64 * 1024;
 
@@ -59,14 +71,54 @@ export class CheckInFormAttachmentsController {
       return Response.json({ status: "malformed" }, { status: 400 });
     }
 
-    const bytes = new Uint8Array(await received.file.arrayBuffer());
-    const result = await this.options.addCheckInFormAttachmentUseCase.execute({
-      authSubjectId: client.authSubjectId,
-      sendId: received.sendId,
-      file: { name: received.file.name, bytes },
-    });
+    const stored =
+      await this.options.storeCheckInFormAttachmentFileUseCase.execute({
+        authSubjectId: client.authSubjectId,
+        bytes: new Uint8Array(await received.file.arrayBuffer()),
+      });
 
-    return answerTo(result);
+    if (stored.status !== "stored") {
+      return answerTo(stored);
+    }
+
+    const recorded = await this.recordedOrDiscarded(stored.file, received);
+
+    if (recorded.status === "added") {
+      await this.options.discardCheckInFormAttachmentFilesUseCase.execute(
+        recorded.droppedFiles,
+      );
+    }
+
+    return answerTo(recorded);
+  }
+
+  /** The stored file goes again unless its record commits. */
+  private async recordedOrDiscarded(
+    file: StoredFile,
+    received: ReceivedAttachment,
+  ): Promise<RecordCheckInFormAttachmentResult> {
+    const discardStoredFile = () =>
+      this.options.discardCheckInFormAttachmentFilesUseCase.execute([
+        file.reference,
+      ]);
+
+    try {
+      const recorded = await this.options.unitOfWork(() =>
+        this.options.recordCheckInFormAttachmentUseCase.execute({
+          sendId: received.sendId,
+          givenName: received.file.name,
+          file,
+        }),
+      );
+      if (recorded.status === "refused") {
+        await discardStoredFile();
+      }
+
+      return recorded;
+    } catch (error) {
+      await discardStoredFile();
+      throw error;
+    }
   }
 }
 
@@ -81,12 +133,20 @@ function receivedAttachmentOf(formData: FormData): ReceivedAttachment | null {
     : null;
 }
 
-function answerTo(result: AddCheckInFormAttachmentResult): Response {
+function answerTo(
+  result:
+    | Exclude<StoreCheckInFormAttachmentFileResult, { status: "stored" }>
+    | RecordCheckInFormAttachmentResult,
+): Response {
   switch (result.status) {
     case "added":
-      return Response.json(attachmentAddedSchema.parse(result), {
-        status: 201,
-      });
+      return Response.json(
+        attachmentAddedSchema.parse({
+          status: "added",
+          attachment: result.attachment,
+        }),
+        { status: 201 },
+      );
     case "refused":
       return refusedResponse(result.refusal);
     case "no-client":

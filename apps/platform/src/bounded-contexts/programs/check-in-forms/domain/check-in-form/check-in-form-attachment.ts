@@ -12,6 +12,15 @@ const UNSENT_ATTACHMENT_LIFETIME_MS = 24 * 60 * 60 * 1000;
 
 export type AttachmentKind = "image" | "pdf";
 
+export type AttachmentRefusal =
+  | "wrong-kind"
+  | "too-large"
+  | "unreadable"
+  | "too-many"
+  | "already-sent"
+  | "no-program"
+  | "coaching-ended";
+
 type AttachmentsProblem =
   | { reason: "too-many" }
   | { reason: "repeated" }
