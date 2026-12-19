@@ -28,7 +28,7 @@ export class RemoveExpiredAttachmentsUseCase {
   async execute(): Promise<void> {
     const expired =
       await this.options.checkInFormAttachmentsPort.listUnsentStoredUntil(
-        CheckInFormAttachment.lastStoredAtGoneAt(this.options.clockPort.now()),
+        CheckInFormAttachment.expiryCutoffAt(this.options.clockPort.now()),
       );
     const failures: unknown[] = [];
 

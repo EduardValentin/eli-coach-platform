@@ -62,8 +62,7 @@ export class CheckInFormAttachment {
     return new CheckInFormAttachment(snapshot);
   }
 
-  /** The latest moment an unsent attachment can have been stored and be gone now. */
-  static lastStoredAtGoneAt(now: Date): Date {
+  static expiryCutoffAt(now: Date): Date {
     return new Date(now.getTime() - UNSENT_ATTACHMENT_LIFETIME_MS);
   }
 

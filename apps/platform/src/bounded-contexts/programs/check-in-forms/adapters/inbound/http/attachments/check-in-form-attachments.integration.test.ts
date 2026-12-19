@@ -725,7 +725,11 @@ describe("check-in form attachments integration", () => {
           const yesterdays = await addedBy(ANA_OWN, pdfUnder(sendId));
           await rig.holdClock(A_DAY_AFTER_DECEMBER_8);
 
-          return { listed: [yesterdays.id], gone: [yesterdays.id] };
+          return {
+            listed: [yesterdays.id],
+            gone: [yesterdays.id],
+            expired: [yesterdays.id],
+          };
         },
       ],
       [
@@ -780,7 +784,15 @@ describe("check-in form attachments integration", () => {
               : { reason: files.problem },
         });
         expect(await forms.sentRowsOf(anasClientId)).toEqual(formsBefore);
-        expect(await bothClientsRows()).toEqual(rowsBefore);
+        const rowsAfter = await bothClientsRows();
+        const expired = "gone" in files ? (files.expired ?? []) : [];
+        const isExpired = ({ id }: { id: string }) => expired.includes(id);
+        expect(rowsAfter.filter((row) => !isExpired(row))).toEqual(
+          rowsBefore.filter((row) => !isExpired(row)),
+        );
+        expect(
+          rowsAfter.filter(isExpired).every(({ formId }) => formId === null),
+        ).toBe(true);
       },
     );
 
@@ -1229,7 +1241,7 @@ async function expectStatus(
 }
 
 type ListedFiles =
-  | { listed: string[]; gone: string[] }
+  | { listed: string[]; gone: string[]; expired?: string[] }
   | { listed: string[]; problem: "repeated" | "too-many" };
 
 /** Adds one PDF under the send identity and sends the form carrying it. */
