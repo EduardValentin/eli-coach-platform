@@ -228,13 +228,19 @@ describe("FileDropzone", () => {
     expect(onFilesChosen).toHaveBeenCalledExactlyOnceWith(files);
   });
 
-  it("still hands over one file when it takes one", () => {
+  it("hands over only the first dropped file and takes one pick when it takes one", () => {
     // arrange
+    const { input, onFileChosen, zone } = renderDropzone();
+    const first = pdfNamed("first.pdf");
+
     // act
-    const { input } = renderDropzone();
+    fireEvent.drop(zone, {
+      dataTransfer: { files: [first, pdfNamed("second.pdf")] },
+    });
 
     // assert
     expect(input).not.toHaveAttribute("multiple");
+    expect(onFileChosen).toHaveBeenCalledExactlyOnceWith(first);
   });
 
   it("takes nothing while disabled", () => {
@@ -244,9 +250,12 @@ describe("FileDropzone", () => {
     // act
     fireEvent.dragEnter(zone);
     const draggingOver = zone.hasAttribute("data-dragging");
-    fireEvent.drop(zone, { dataTransfer: { files: [pdfNamed("a.pdf")] } });
+    const dropAllowed = fireEvent.drop(zone, {
+      dataTransfer: { files: [pdfNamed("a.pdf")] },
+    });
 
     // assert
+    expect(dropAllowed).toBe(false);
     expect(input).toBeDisabled();
     expect(draggingOver).toBe(false);
     expect(onFileChosen).not.toHaveBeenCalled();

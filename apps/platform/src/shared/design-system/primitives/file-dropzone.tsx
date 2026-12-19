@@ -77,7 +77,8 @@ export function FileDropzone({
 }: FileDropzoneProps) {
   const promptId = useId();
   const hintId = useId();
-  const [dragging, setDragging] = useState(false);
+  const [draggingOver, setDragging] = useState(false);
+  const dragging = draggingOver && !disabled;
   const invalid = picker["aria-invalid"] === true;
 
   const hand = (files: File[]) => {
@@ -90,8 +91,11 @@ export function FileDropzone({
   };
 
   const allowDrop = (event: DragEvent<HTMLLabelElement>) => {
-    if (disabled) return;
     event.preventDefault();
+    if (disabled) {
+      event.dataTransfer.dropEffect = "none";
+      return;
+    }
     setDragging(true);
   };
 
@@ -103,8 +107,8 @@ export function FileDropzone({
   };
 
   const drop = (event: DragEvent<HTMLLabelElement>) => {
-    if (disabled) return;
     event.preventDefault();
+    if (disabled) return;
     setDragging(false);
     const files = Array.from(event.dataTransfer.files);
     if (files.length > 0) hand(files);
@@ -115,10 +119,9 @@ export function FileDropzone({
     <label
       className={cn(
         "flex flex-col items-center gap-2 rounded-field border border-dashed bg-surface-quiet px-4 py-8 text-center transition-colors",
-        disabled
-          ? "cursor-not-allowed opacity-60"
-          : "cursor-pointer hover:bg-surface-muted",
         {
+          "cursor-not-allowed opacity-60": disabled,
+          "cursor-pointer hover:bg-surface-muted": !disabled,
           "border-control-border-soft": !dragging && !invalid,
           "border-feedback-danger": !dragging && invalid,
           "border-primary bg-primary-soft hover:bg-primary-soft": dragging,
