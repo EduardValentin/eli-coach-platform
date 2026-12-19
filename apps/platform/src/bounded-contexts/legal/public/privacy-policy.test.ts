@@ -161,8 +161,8 @@ describe("privacy policy content", () => {
     // arrange
     const expectedStatements = [
       "The cart's contents do not reach Evoa Fitness, Resend, or another server until the visitor submits a resource request or starts checkout.",
-      "When a visitor switches the Store's currency between euros (EUR) and US dollars (USD), Evoa Fitness sets a currency preference cookie that holds only that choice. The browser sends it with each request so that prices are shown in the chosen currency, and it is used for nothing else.",
-      "No currency cookie is set until the visitor switches currency, and prices are shown in euros without it. The cookie is strictly necessary to provide the currency choice the visitor requested, so no consent is asked. It expires after one year, or earlier when the visitor clears browser cookies.",
+      "When a visitor switches the Store's currency between Romanian lei (RON), euros (EUR) and US dollars (USD), Evoa Fitness sets a currency preference cookie that holds only that choice. The browser sends it with each request so that prices are shown in the chosen currency, and it is used for nothing else.",
+      "No currency cookie is set until the visitor switches currency. Until then the Store reads the browser's timezone, in the browser only, to show prices in Romanian lei, euros or US dollars; the timezone is not sent to Evoa Fitness and is not stored. The cookie is strictly necessary to provide the currency choice the visitor requested, so no consent is asked. It expires after one year, or earlier when the visitor clears browser cookies.",
     ];
 
     // act

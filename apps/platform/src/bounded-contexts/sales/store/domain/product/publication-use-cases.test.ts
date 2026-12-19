@@ -155,7 +155,7 @@ describe("PlanNewProductUseCase", () => {
 
   it.each<[string, ProductPricingInput]>([
     ["free", { kind: "free" }],
-    ["paid", { kind: "paid", eurCents: 3900, usdCents: 4500 }],
+    ["paid", { kind: "paid", ronCents: 19900, eurCents: 3900, usdCents: 4500 }],
   ])(
     "reports the resolved pricing of a %s product",
     async (_label, pricing) => {
@@ -183,7 +183,7 @@ describe("PlanNewProductUseCase", () => {
     // act
     const result = await new PlanNewProductUseCase(planOptions).execute({
       ...newProductCommand,
-      pricing: { kind: "paid", eurCents: 3900 },
+      pricing: { kind: "paid", ronCents: 19900, eurCents: 3900 },
     });
 
     // assert
@@ -345,7 +345,7 @@ describe("PublishNewProductUseCase", () => {
 
   it.each<[string, ProductPricingInput]>([
     ["free", { kind: "free" }],
-    ["paid", { kind: "paid", eurCents: 3900, usdCents: 4500 }],
+    ["paid", { kind: "paid", ronCents: 19900, eurCents: 3900, usdCents: 4500 }],
   ])(
     "records the pricing of a %s product with its publication",
     async (_label, pricing) => {
@@ -373,7 +373,12 @@ describe("PublishNewProductUseCase", () => {
     // act
     const result = await new PublishNewProductUseCase(options).execute({
       ...publishNewProductCommand,
-      pricing: { kind: "paid", eurCents: 3900, usdCents: 100_000_000 },
+      pricing: {
+        kind: "paid",
+        ronCents: 19900,
+        eurCents: 3900,
+        usdCents: 100_000_000,
+      },
     });
 
     // assert

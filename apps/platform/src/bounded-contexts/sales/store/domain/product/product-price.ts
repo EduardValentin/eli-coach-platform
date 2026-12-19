@@ -1,20 +1,23 @@
-export type StoreCurrency = "EUR" | "USD";
+export type StoreCurrency = "RON" | "EUR" | "USD";
 
-export const STORE_CURRENCIES: readonly StoreCurrency[] = ["EUR", "USD"];
+export const STORE_CURRENCIES: readonly StoreCurrency[] = ["RON", "EUR", "USD"];
 const MINIMUM_PRICE_MINOR_UNITS = 1;
 const MAXIMUM_PRICE_MINOR_UNITS = 99_999_999;
 
 export type ProductPriceSnapshot = {
+  ronCents: number;
   eurCents: number;
   usdCents: number;
 };
 
 export const STORE_CURRENCY_AMOUNT_FIELDS = {
+  RON: "ronCents",
   EUR: "eurCents",
   USD: "usdCents",
 } as const satisfies Record<StoreCurrency, keyof ProductPriceSnapshot>;
 
 export type ProductPriceInput = {
+  ronCents?: number;
   eurCents?: number;
   usdCents?: number;
 };
@@ -34,10 +37,12 @@ export type ProductPriceParseResult =
   | { status: "invalid"; issues: readonly ProductPriceIssue[] };
 
 export class ProductPrice {
+  readonly ronCents: number;
   readonly eurCents: number;
   readonly usdCents: number;
 
   private constructor(snapshot: ProductPriceSnapshot) {
+    this.ronCents = snapshot.ronCents;
     this.eurCents = snapshot.eurCents;
     this.usdCents = snapshot.usdCents;
   }
@@ -50,13 +55,21 @@ export class ProductPrice {
           input[STORE_CURRENCY_AMOUNT_FIELDS[currency]],
         ) ?? [],
     );
-    const { eurCents, usdCents } = input;
+    const { ronCents, eurCents, usdCents } = input;
 
-    if (eurCents === undefined || usdCents === undefined || issues.length > 0) {
+    if (
+      ronCents === undefined ||
+      eurCents === undefined ||
+      usdCents === undefined ||
+      issues.length > 0
+    ) {
       return { status: "invalid", issues };
     }
 
-    return { status: "valid", price: new ProductPrice({ eurCents, usdCents }) };
+    return {
+      status: "valid",
+      price: new ProductPrice({ ronCents, eurCents, usdCents }),
+    };
   }
 
   static amountIssue(
@@ -101,6 +114,10 @@ export class ProductPrice {
   }
 
   toSnapshot(): ProductPriceSnapshot {
-    return { eurCents: this.eurCents, usdCents: this.usdCents };
+    return {
+      ronCents: this.ronCents,
+      eurCents: this.eurCents,
+      usdCents: this.usdCents,
+    };
   }
 }

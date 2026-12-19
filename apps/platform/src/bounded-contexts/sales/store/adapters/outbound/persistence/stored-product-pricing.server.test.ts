@@ -5,9 +5,9 @@ import { ProductPricing } from "~/bounded-contexts/sales/store/domain/product";
 import { StoredProductPricing } from "./stored-product-pricing.server";
 
 describe("StoredProductPricing.fromColumns", () => {
-  it("reads two stored amounts as a paid pricing", () => {
+  it("reads three stored amounts as a paid pricing", () => {
     // arrange
-    const columns = { eurCents: 3900, usdCents: 4500 };
+    const columns = { ronCents: 19900, eurCents: 3900, usdCents: 4500 };
 
     // act
     const pricing = StoredProductPricing.fromColumns(columns).toPricing();
@@ -20,7 +20,7 @@ describe("StoredProductPricing.fromColumns", () => {
 
   it("reads empty stored amounts as free", () => {
     // arrange
-    const columns = { eurCents: null, usdCents: null };
+    const columns = { ronCents: null, eurCents: null, usdCents: null };
 
     // act
     const pricing = StoredProductPricing.fromColumns(columns).toPricing();
@@ -30,17 +30,61 @@ describe("StoredProductPricing.fromColumns", () => {
   });
 });
 
+describe("StoredProductPricing.fromColumns without a lei amount", () => {
+  it("reads euro and dollar amounts without a lei amount as a price the store cannot offer", () => {
+    // arrange
+    const columns = { ronCents: null, eurCents: 3900, usdCents: 4500 };
+
+    // act
+    const pricing = StoredProductPricing.fromColumns(columns).toPricing();
+
+    // assert
+    expect(pricing).toBeNull();
+  });
+});
+
+describe("StoredProductPricing.fromColumns with a partial set of amounts", () => {
+  it.each([
+    ["a lei amount only", { ronCents: 100, eurCents: null, usdCents: null }],
+    [
+      "a lei and euro amount",
+      { ronCents: 100, eurCents: 3900, usdCents: null },
+    ],
+    [
+      "a lei and dollar amount",
+      { ronCents: 100, eurCents: null, usdCents: 4500 },
+    ],
+    ["a euro amount only", { ronCents: null, eurCents: 3900, usdCents: null }],
+    [
+      "a dollar amount only",
+      { ronCents: null, eurCents: null, usdCents: 4500 },
+    ],
+  ])("does not read %s as free", (_label, columns) => {
+    // arrange
+    // act
+    const pricing = StoredProductPricing.fromColumns(columns).toPricing();
+
+    // assert
+    expect(pricing).toBeNull();
+  });
+});
+
 describe("StoredProductPricing.fromPricing", () => {
   it.each([
     [
       "a paid pricing as its amounts",
-      { kind: "paid", eurCents: 3900, usdCents: 4500 } as const,
-      { eurCents: 3900, usdCents: 4500 },
+      {
+        kind: "paid",
+        ronCents: 19900,
+        eurCents: 3900,
+        usdCents: 4500,
+      } as const,
+      { ronCents: 19900, eurCents: 3900, usdCents: 4500 },
     ],
     [
       "a free pricing as empty amounts",
       { kind: "free" } as const,
-      { eurCents: null, usdCents: null },
+      { ronCents: null, eurCents: null, usdCents: null },
     ],
   ])("stores %s", (_label, pricing, columns) => {
     // arrange
@@ -53,7 +97,14 @@ describe("StoredProductPricing.fromPricing", () => {
 
   it.each([
     [{ kind: "free" } as const],
-    [{ kind: "paid", eurCents: 3900, usdCents: 4500 } as const],
+    [
+      {
+        kind: "paid",
+        ronCents: 19900,
+        eurCents: 3900,
+        usdCents: 4500,
+      } as const,
+    ],
   ])("reads back the pricing it stored for %o", (pricing) => {
     // arrange
     const columns = StoredProductPricing.fromPricing(pricing).toSnapshot();
@@ -62,6 +113,6 @@ describe("StoredProductPricing.fromPricing", () => {
     const readBack = StoredProductPricing.fromColumns(columns).toPricing();
 
     // assert
-    expect(readBack.toSnapshot()).toEqual(pricing);
+    expect(readBack?.toSnapshot()).toEqual(pricing);
   });
 });

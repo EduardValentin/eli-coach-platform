@@ -58,6 +58,7 @@ describe("StoreCatalogController", () => {
         product: createProduct(
           ProductPricing.reconstitute({
             kind: "paid",
+            ronCents: 19900,
             eurCents: 3900,
             usdCents: 4500,
           }),
@@ -78,7 +79,7 @@ describe("StoreCatalogController", () => {
 
     // assert
     await expect(response.json()).resolves.toMatchObject({
-      price: { eurCents: 3900, usdCents: 4500 },
+      price: { ronCents: 19900, eurCents: 3900, usdCents: 4500 },
     });
   });
 

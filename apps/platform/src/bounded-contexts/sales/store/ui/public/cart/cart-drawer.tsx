@@ -44,6 +44,7 @@ import {
 } from "~/shared/submission-checks/bot-detection";
 import type { StoreProduct } from "~/bounded-contexts/sales/store/public/store";
 import {
+  formatStoreAmount,
   formatStorePrice,
   storePriceAmount,
   type StoreCurrency,
@@ -318,16 +319,16 @@ function CartTotal(props: {
     return null;
   }
 
-  const total = {
-    eurCents: prices.reduce((sum, price) => sum + price.eurCents, 0),
-    usdCents: prices.reduce((sum, price) => sum + price.usdCents, 0),
-  };
+  const total = prices.reduce(
+    (sum, price) => sum + storePriceAmount(price, props.currency),
+    0,
+  );
 
   return (
     <dl className="mb-6 flex items-baseline justify-between gap-4">
       <dt className={LABEL_CLASS}>Total</dt>
       <dd>
-        <Price size="md">{formatStorePrice(total, props.currency)}</Price>
+        <Price size="md">{formatStoreAmount(total, props.currency)}</Price>
       </dd>
     </dl>
   );

@@ -49,6 +49,7 @@ export class ProductPricing {
 
     return ProductPricing.paid(
       ProductPrice.reconstitute({
+        ronCents: snapshot.ronCents,
         eurCents: snapshot.eurCents,
         usdCents: snapshot.usdCents,
       }),

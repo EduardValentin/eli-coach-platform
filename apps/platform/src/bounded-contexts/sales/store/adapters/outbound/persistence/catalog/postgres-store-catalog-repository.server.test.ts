@@ -30,6 +30,7 @@ describe("PostgresStoreCatalogRepository", () => {
             coverSizeBytes: 96,
             coverSha256: "c".repeat(64),
             publishedAt: "2026-07-30T10:00:00.000Z",
+            ronCents: null,
             eurCents: null,
             usdCents: null,
           },
@@ -137,6 +138,7 @@ describe("PostgresStoreCatalogRepository", () => {
             coverSizeBytes: 96,
             coverSha256: "c".repeat(64),
             publishedAt: "2026-11-08T10:00:00.000Z",
+            ronCents: 19900,
             eurCents: 3900,
             usdCents: 4500,
           },
@@ -157,9 +159,53 @@ describe("PostgresStoreCatalogRepository", () => {
     expect(product?.pricing).toEqual(
       ProductPricing.reconstitute({
         kind: "paid",
+        ronCents: 19900,
         eurCents: 3900,
         usdCents: 4500,
       }),
     );
+  });
+
+  it("leaves a paid product without a lei price out of the published catalog", async () => {
+    // arrange
+    const execute = vi.fn().mockResolvedValue({
+      rows: [
+        {
+          productId: 8,
+          slug: "hormone-harmony",
+          displayOrder: 2,
+          versionId: 12,
+          versionSequence: 1,
+          title: "Hormone Harmony",
+          creatorName: "Eli Lungu",
+          cardSummary: "A practical guide.",
+          detailDescription: "Cycle-aware training.",
+          includedItems: [],
+          coverAssetKey: "covers/hormone-harmony.webp",
+          coverAlt: "Hormone Harmony cover",
+          coverMimeType: "image/webp",
+          coverSizeBytes: 96,
+          coverSha256: "c".repeat(64),
+          publishedAt: "2026-11-08T10:00:00.000Z",
+          ronCents: null,
+          eurCents: 3900,
+          usdCents: 4500,
+        },
+      ],
+    });
+    const postgresStoreCatalogRepository = new PostgresStoreCatalogRepository({
+      execute,
+    } as unknown as DatabaseClient);
+
+    // act
+    const catalog = await postgresStoreCatalogRepository.getPublishedCatalog();
+    const product =
+      await postgresStoreCatalogRepository.getPublishedProductBySlug(
+        "hormone-harmony",
+      );
+
+    // assert
+    expect(catalog).toEqual([]);
+    expect(product).toBeNull();
   });
 });

@@ -3,6 +3,7 @@ import {
   type PublishedProductCover,
   type StoreCatalogPort,
   type StoreTaxonomyValue,
+  ProductPricing,
   PublishedProduct,
 } from "~/bounded-contexts/sales/store/domain/product";
 import { sql } from "drizzle-orm";
@@ -29,6 +30,7 @@ type PublishedProductRow = {
   coverSizeBytes: number;
   coverSha256: string;
   publishedAt: Date | string;
+  ronCents: number | null;
   eurCents: number | null;
   usdCents: number | null;
 };
@@ -124,6 +126,7 @@ export class PostgresStoreCatalogRepository implements StoreCatalogPort {
           current_version.cover_size_bytes as "coverSizeBytes",
           current_version.cover_sha256 as "coverSha256",
           current_version.published_at as "publishedAt",
+          current_price.ron_cents as "ronCents",
           current_price.eur_cents as "eurCents",
           current_price.usd_cents as "usdCents"
         from app.products product
@@ -136,7 +139,10 @@ export class PostgresStoreCatalogRepository implements StoreCatalogPort {
           limit 1
         ) current_version on true
         left join lateral (
-          select price_revision.eur_cents, price_revision.usd_cents
+          select
+            price_revision.ron_cents,
+            price_revision.eur_cents,
+            price_revision.usd_cents
           from app.product_price_revisions price_revision
           where price_revision.product_id = product.id
           order by price_revision.sequence desc
@@ -147,13 +153,17 @@ export class PostgresStoreCatalogRepository implements StoreCatalogPort {
         order by product.display_order, product.id
       `);
 
-    if (productResult.rows.length === 0) {
+    const offeredProducts = productResult.rows.flatMap((row) => {
+      const pricing = StoredProductPricing.fromColumns(row).toPricing();
+
+      return pricing ? [{ row, pricing }] : [];
+    });
+
+    if (offeredProducts.length === 0) {
       return [];
     }
 
-    const productVersionIds = productResult.rows.map(
-      (product) => product.versionId,
-    );
+    const productVersionIds = offeredProducts.map(({ row }) => row.versionId);
     const productVersionParameters = sql.join(
       productVersionIds.map((productVersionId) => sql`${productVersionId}`),
       sql`, `,
@@ -209,11 +219,11 @@ export class PostgresStoreCatalogRepository implements StoreCatalogPort {
       mapTaxonomyValue,
     );
 
-    return productResult.rows.map((product) =>
-      mapPublishedProduct(product, {
-        assets: assetsByProductVersion.get(product.versionId) ?? [],
-        goals: goalsByProductVersion.get(product.versionId) ?? [],
-        types: typesByProductVersion.get(product.versionId) ?? [],
+    return offeredProducts.map(({ row, pricing }) =>
+      mapPublishedProduct(row, pricing, {
+        assets: assetsByProductVersion.get(row.versionId) ?? [],
+        goals: goalsByProductVersion.get(row.versionId) ?? [],
+        types: typesByProductVersion.get(row.versionId) ?? [],
       }),
     );
   }
@@ -221,13 +231,14 @@ export class PostgresStoreCatalogRepository implements StoreCatalogPort {
 
 function mapPublishedProduct(
   row: PublishedProductRow,
+  pricing: ProductPricing,
   relations: PublishedProductRelations,
 ): PublishedProduct {
   return PublishedProduct.reconstitute({
     id: row.productId,
     slug: row.slug,
     displayOrder: row.displayOrder,
-    pricing: StoredProductPricing.fromColumns(row).toPricing(),
+    pricing,
     version: {
       id: row.versionId,
       sequence: row.versionSequence,

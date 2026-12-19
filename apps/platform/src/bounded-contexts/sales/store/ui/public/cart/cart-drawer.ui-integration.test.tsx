@@ -1096,7 +1096,7 @@ describe("StoreCartDrawer with plans", () => {
         }),
       ),
     );
-    renderCart({ initialCurrency: "USD" });
+    renderCart({ savedCurrency: "USD" });
 
     // act
     await user.click(
@@ -1178,12 +1178,12 @@ describe("StoreCartDrawer while paid products are not offered", () => {
 
 function renderCart(options?: {
   botDetection?: BotDetectionConfig;
-  initialCurrency?: StoreCurrency;
+  savedCurrency?: StoreCurrency;
 }) {
   const router = createMemoryRouter([
     {
       Component: () => (
-        <StoreCartProvider initialCurrency={options?.initialCurrency ?? "EUR"}>
+        <StoreCartProvider savedCurrency={options?.savedCurrency ?? "EUR"}>
           <StoreCartButton />
           <StoreCartTestControls />
           <CancelledPaymentReturnTestControl />
@@ -1304,13 +1304,13 @@ function createPlans(): readonly StoreProduct[] {
   return [
     {
       ...createProduct(),
-      price: { eurCents: 3900, usdCents: 4500 },
+      price: { ronCents: 19900, eurCents: 3900, usdCents: 4500 },
       slug: "fat-loss-plan",
       title: "30-Day Fat Loss Plan",
     },
     {
       ...createProduct(),
-      price: { eurCents: 4900, usdCents: 5500 },
+      price: { ronCents: 24900, eurCents: 4900, usdCents: 5500 },
       slug: "bigger-glutes-plan",
       title: "30-Day Bigger Glutes Plan",
     },

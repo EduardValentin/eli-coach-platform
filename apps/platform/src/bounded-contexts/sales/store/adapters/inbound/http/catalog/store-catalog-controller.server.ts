@@ -89,7 +89,11 @@ export class StoreCatalogController {
     const pricing = product.pricing.toSnapshot();
 
     return pricing.kind === "paid"
-      ? { eurCents: pricing.eurCents, usdCents: pricing.usdCents }
+      ? {
+          ronCents: pricing.ronCents,
+          eurCents: pricing.eurCents,
+          usdCents: pricing.usdCents,
+        }
       : null;
   }
 }

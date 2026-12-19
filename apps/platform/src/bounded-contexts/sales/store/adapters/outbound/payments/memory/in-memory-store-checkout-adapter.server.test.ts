@@ -41,4 +41,19 @@ describe("InMemoryStoreCheckoutAdapter", () => {
     // assert
     expect(answers).toEqual([true, false]);
   });
+
+  it("opens a checkout for an order in lei", async () => {
+    // arrange
+    const adapter = new InMemoryStoreCheckoutAdapter();
+
+    // act
+    const opened = await adapter.open({
+      ...command,
+      currency: "RON",
+      lines: [{ title: "30-Day Fat Loss Plan", amountMinorUnits: 19900 }],
+    });
+
+    // assert
+    expect(opened.sessionId).toMatch(/^cs_memory_/);
+  });
 });

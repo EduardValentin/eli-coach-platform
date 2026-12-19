@@ -72,6 +72,7 @@ const fatLoss = publishedProduct({
   title: "30-Day Fat Loss Plan",
   pricing: ProductPricing.reconstitute({
     kind: "paid",
+    ronCents: 19900,
     eurCents: 3900,
     usdCents: 4500,
   }),

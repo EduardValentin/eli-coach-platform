@@ -46,12 +46,18 @@ function changeOf(
 describe("ProductPriceChange.requestDigest", () => {
   it("is stable for equal input", () => {
     // arrange
-    const change = changeOf({ kind: "paid", eurCents: 3900, usdCents: 4500 });
+    const change = changeOf({
+      kind: "paid",
+      ronCents: 19900,
+      eurCents: 3900,
+      usdCents: 4500,
+    });
 
     // act
     const first = change.requestDigest(contentDigestPort);
     const second = changeOf({
       kind: "paid",
+      ronCents: 19900,
       eurCents: 3900,
       usdCents: 4500,
     }).requestDigest(contentDigestPort);
@@ -63,7 +69,7 @@ describe("ProductPriceChange.requestDigest", () => {
   it.each<[string, ProductPricingInput, ProductPricingInput]>([
     [
       "the product turns free",
-      { kind: "paid", eurCents: 3900, usdCents: 4500 },
+      { kind: "paid", ronCents: 19900, eurCents: 3900, usdCents: 4500 },
       FREE,
     ],
     ["a paid pricing without amounts replaces free", FREE, { kind: "paid" }],
@@ -71,6 +77,11 @@ describe("ProductPriceChange.requestDigest", () => {
       "the amounts swap currencies",
       { kind: "paid", eurCents: 3900 },
       { kind: "paid", usdCents: 3900 },
+    ],
+    [
+      "only the lei amount changes",
+      { kind: "paid", ronCents: 19900, eurCents: 3900, usdCents: 4500 },
+      { kind: "paid", ronCents: 24900, eurCents: 3900, usdCents: 4500 },
     ],
   ])("changes when %s", (_label, before, after) => {
     // arrange
@@ -143,7 +154,12 @@ describe("ProductPriceChange.settle", () => {
 describe("ProductPriceChange.plan", () => {
   it("plans a free product turning paid", () => {
     // arrange
-    const change = changeOf({ kind: "paid", eurCents: 3900, usdCents: 4500 });
+    const change = changeOf({
+      kind: "paid",
+      ronCents: 19900,
+      eurCents: 3900,
+      usdCents: 4500,
+    });
 
     // act
     const result = change.plan(product());
@@ -154,6 +170,7 @@ describe("ProductPriceChange.plan", () => {
       plan: {
         pricing: ProductPricing.reconstitute({
           kind: "paid",
+          ronCents: 19900,
           eurCents: 3900,
           usdCents: 4500,
         }),
@@ -172,6 +189,7 @@ describe("ProductPriceChange.plan", () => {
       product({
         currentPricing: ProductPricing.reconstitute({
           kind: "paid",
+          ronCents: 19900,
           eurCents: 3900,
           usdCents: 4500,
         }),
@@ -191,7 +209,12 @@ describe("ProductPriceChange.plan", () => {
 
   it("reports an unknown product", () => {
     // arrange
-    const change = changeOf({ kind: "paid", eurCents: 3900, usdCents: 4500 });
+    const change = changeOf({
+      kind: "paid",
+      ronCents: 19900,
+      eurCents: 3900,
+      usdCents: 4500,
+    });
 
     // act
     const result = change.plan(null);
@@ -205,7 +228,12 @@ describe("ProductPriceChange.plan", () => {
 
   it("names the price rule an amount breaks", () => {
     // arrange
-    const change = changeOf({ kind: "paid", eurCents: 39.5, usdCents: 4500 });
+    const change = changeOf({
+      kind: "paid",
+      ronCents: 19900,
+      eurCents: 39.5,
+      usdCents: 4500,
+    });
 
     // act
     const result = change.plan(product());
@@ -239,7 +267,12 @@ describe("ProductPriceChange.plan", () => {
 describe("ProductPriceChange.persistCommand", () => {
   it("carries the planned price and the request identity into the port command", () => {
     // arrange
-    const change = changeOf({ kind: "paid", eurCents: 3900, usdCents: 4500 });
+    const change = changeOf({
+      kind: "paid",
+      ronCents: 19900,
+      eurCents: 3900,
+      usdCents: 4500,
+    });
     const result = change.plan(product());
     const plan = result.status === "valid" ? result.plan : null;
 
@@ -254,7 +287,12 @@ describe("ProductPriceChange.persistCommand", () => {
     expect(command).toEqual({
       idempotencyKey: "reprice-1",
       payloadDigest: "digest-1",
-      pricing: { kind: "paid", eurCents: 3900, usdCents: 4500 },
+      pricing: {
+        kind: "paid",
+        ronCents: 19900,
+        eurCents: 3900,
+        usdCents: 4500,
+      },
       productId: 7,
       productSlug: "glute-growth-guide",
       publishedBy: { kind: "machine", id: "management-agent" },

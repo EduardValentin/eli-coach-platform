@@ -28,6 +28,7 @@ export const storeProductSchema = z.object({
   goals: z.array(taxonomyValueSchema),
   price: z
     .object({
+      ronCents: z.number().int().positive(),
       eurCents: z.number().int().positive(),
       usdCents: z.number().int().positive(),
     })

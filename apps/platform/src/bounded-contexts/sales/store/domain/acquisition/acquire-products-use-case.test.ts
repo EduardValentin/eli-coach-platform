@@ -111,6 +111,7 @@ const paidProduct = PublishedProduct.reconstitute({
   ...product,
   pricing: ProductPricing.reconstitute({
     kind: "paid",
+    ronCents: 19900,
     eurCents: 3900,
     usdCents: 4500,
   }),

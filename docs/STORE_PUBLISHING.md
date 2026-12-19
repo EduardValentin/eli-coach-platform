@@ -46,7 +46,7 @@ one file per `metadata.downloads` entry, named by its `field`.
   "typeSlugs": ["e-books"],
   "goalSlugs": ["muscle-building"],
   "downloads": [{ "field": "file0", "customerFilename": "GluteGrowthGuide.pdf" }],
-  "pricing": { "kind": "paid", "eurCents": 3900, "usdCents": 4500 } // new products only; required
+  "pricing": { "kind": "paid", "ronCents": 19900, "eurCents": 3900, "usdCents": 4500 } // new products only; required
 }
 ```
 
@@ -58,16 +58,17 @@ pricing changes only through the price-change route.
 
 - Pricing is always explicit. Every request that sets it carries `pricing`,
   either `{ "kind": "free" }` or
-  `{ "kind": "paid", "eurCents": 3900, "usdCents": 4500 }`. Nothing is free by
+  `{ "kind": "paid", "ronCents": 19900, "eurCents": 3900, "usdCents": 4500 }`. Nothing is free by
   omission: a missing or `null` `pricing`, an unknown `kind`, amounts on
   `free`, or any extra field is rejected with `400`.
-- Amounts are whole minor units: `3900` is €39.00, `4500` is $45.00.
-- A paid product carries both currencies; each amount is 1 … 99 999 999.
-- One currency without the other (`missing_price`), a fraction
+- Amounts are whole minor units: `19900` is 199.00 lei, `3900` is €39.00, `4500` is $45.00.
+- A paid product carries all three currencies; each amount is 1 … 99 999 999.
+- One currency without the others (`missing_price`), a fraction
   (`price_not_whole_minor_units`), zero, a negative amount or one above the
   ceiling (`price_out_of_range`) is rejected, naming the currency.
-- The Store shows every price in the visitor's chosen currency, euros by
-  default.
+- The Store shows every price in the visitor's chosen currency. Until she
+  chooses, it shows lei in Romania, euros elsewhere in Europe and US dollars
+  anywhere else, by her browser's timezone.
 
 The dry run drops `idempotencyKey`. It needs either `slug`, to validate a new
 product, or `targetProductSlug`, to validate a revision of an existing one; the
@@ -126,7 +127,7 @@ the rules above, so making a product free is always explicit:
 curl -sS -X POST "$APP_URL/api/management/store/products/42/prices" \
   -H "Authorization: Bearer $STORE_API_KEY" \
   -H "Content-Type: application/json" \
-  -d '{"idempotencyKey":"5c0e6a3e-1f0b-4d8e-a3f4-0a7b2c9d6e11","pricing":{"kind":"paid","eurCents":3900,"usdCents":4500}}'
+  -d '{"idempotencyKey":"5c0e6a3e-1f0b-4d8e-a3f4-0a7b2c9d6e11","pricing":{"kind":"paid","ronCents":19900,"eurCents":3900,"usdCents":4500}}'
 
 curl -sS -X POST "$APP_URL/api/management/store/products/42/prices" \
   -H "Authorization: Bearer $STORE_API_KEY" \

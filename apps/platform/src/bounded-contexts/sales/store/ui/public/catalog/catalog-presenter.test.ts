@@ -107,7 +107,7 @@ function createCatalog(): readonly StoreProduct[] {
         slug: "fat-loss-plan",
         types: [TYPE_WORKOUTS],
       }),
-      price: { eurCents: 3900, usdCents: 4500 },
+      price: { ronCents: 19900, eurCents: 3900, usdCents: 4500 },
     },
   ];
 }

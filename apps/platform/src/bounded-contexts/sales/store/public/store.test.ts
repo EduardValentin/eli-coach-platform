@@ -73,7 +73,7 @@ describe("Store contracts", () => {
               displayOrder: 1,
             },
           ],
-          price: { eurCents: 3900, usdCents: 4500 },
+          price: { ronCents: 19900, eurCents: 3900, usdCents: 4500 },
         },
       ],
       paidProductsOffered: true,
@@ -84,6 +84,34 @@ describe("Store contracts", () => {
 
     // assert
     expect(result).toEqual(response);
+  });
+
+  it("rejects a paid product whose price has no lei amount", () => {
+    // arrange
+    const response = {
+      success: true,
+      products: [
+        {
+          slug: "glute-plan",
+          title: "Glute Plan",
+          creatorName: "Eli Lungu",
+          cardSummary: "A twelve-week plan.",
+          detailDescription: "Progressive glute training.",
+          includedItems: [],
+          cover: { url: "/api/store/covers/covers%2Fglute.webp", alt: "Cover" },
+          types: [],
+          goals: [],
+          price: { eurCents: 3900, usdCents: 4500 },
+        },
+      ],
+      paidProductsOffered: true,
+    };
+
+    // act
+    const result = storeCatalogResponseSchema.safeParse(response);
+
+    // assert
+    expect(result.success).toBe(false);
   });
 
   it("names the paid products a free request was refused for", () => {
