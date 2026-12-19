@@ -2,11 +2,14 @@ import type { DatabaseClient } from "~/shared/database";
 import { createUnitOfWork } from "~/shared/database/index.server";
 import {
   DiscardCheckInFormAttachmentFilesUseCase,
+  OpenCheckInFormAttachmentUseCase,
   ReadOwnCheckInFormUseCase,
   RecordCheckInFormAttachmentUseCase,
+  RemoveCheckInFormAttachmentUseCase,
   SendCheckInFormUseCase,
   StoreCheckInFormAttachmentFileUseCase,
 } from "~/bounded-contexts/programs/check-in-forms/domain/check-in-form";
+import type { LoggerPort } from "~/shared/logging/logger-port.server";
 import type { ClockPort } from "~/bounded-contexts/programs/check-in-forms/domain/clock-port";
 import type { ClientLookupFacade } from "~/bounded-contexts/clients/public/client-lookup-facade";
 import type { WeeklyCheckInCallsFacade } from "~/bounded-contexts/clients/public/weekly-check-in-calls-facade";
@@ -21,6 +24,7 @@ import { OwnCheckInFormController } from "~/bounded-contexts/programs/check-in-f
 import type { CheckInFormsFeature } from "~/bounded-contexts/programs/check-in-forms/adapters/inbound/http/context.server";
 import { ClientsOwnClientAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/clients/clients-own-client-adapter.server";
 import { ClientsWeeklyCallsAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/clients/clients-weekly-calls-adapter.server";
+import { CheckInFormsIncidentsAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/logging/check-in-forms-incidents-adapter.server";
 import { SharpAttachmentContentsAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/files/sharp-attachment-contents-adapter.server";
 import { WallClockZonedDaysAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/clock/wall-clock-zoned-days-adapter";
 import { createCheckInFormAttachmentStoreAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/persistence/check-in-form-attachments/create-check-in-form-attachment-store-adapter.server";
@@ -36,6 +40,7 @@ type CheckInFormsFeatureHandles = {
   clockPort: ClockPort;
   coachingEndedFacade: CoachingEndedFacade;
   database: DatabaseClient;
+  loggerPort: LoggerPort;
   publishedProgramFacade: PublishedProgramFacade;
   weeklyCheckInCallsFacade: WeeklyCheckInCallsFacade;
 };
@@ -64,6 +69,11 @@ export function composeCheckInFormsFeature(
     checkInFormIdsPort: new RandomCheckInFormIdsAdapter(),
   };
   const unitOfWork = createUnitOfWork(handles.database);
+  const checkInFormAttachmentsPort =
+    new PostgresCheckInFormAttachmentsRepository(handles.database);
+  const attachmentIncidentsPort = new CheckInFormsIncidentsAdapter(
+    handles.loggerPort,
+  );
   const checkInFormAttachmentStorePort =
     createCheckInFormAttachmentStoreAdapter(handles.clientMediaConfig);
 
@@ -82,8 +92,22 @@ export function composeCheckInFormsFeature(
         new RecordCheckInFormAttachmentUseCase({
           ...formReads,
           ...formWrites,
-          checkInFormAttachmentsPort:
-            new PostgresCheckInFormAttachmentsRepository(handles.database),
+          checkInFormAttachmentsPort,
+        }),
+      openCheckInFormAttachmentUseCase: new OpenCheckInFormAttachmentUseCase({
+        ownClientPort: formReads.ownClientPort,
+        checkInFormAttachmentsPort,
+        checkInFormAttachmentStorePort,
+        attachmentIncidentsPort,
+        clockPort: handles.clockPort,
+      }),
+      removeCheckInFormAttachmentUseCase:
+        new RemoveCheckInFormAttachmentUseCase({
+          ownClientPort: formReads.ownClientPort,
+          checkInFormsPort: formWrites.checkInFormsPort,
+          checkInFormAttachmentsPort,
+          attachmentIncidentsPort,
+          clockPort: handles.clockPort,
         }),
       discardCheckInFormAttachmentFilesUseCase:
         new DiscardCheckInFormAttachmentFilesUseCase({

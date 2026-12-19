@@ -13,6 +13,8 @@ export {
   type CheckInFormField,
   type CheckInFormProblem,
 } from "./check-in-form-answers";
+export { OpenCheckInFormAttachmentUseCase } from "./open-check-in-form-attachment-use-case";
+export { RemoveCheckInFormAttachmentUseCase } from "./remove-check-in-form-attachment-use-case";
 export { DiscardCheckInFormAttachmentFilesUseCase } from "./discard-check-in-form-attachment-files-use-case";
 export { FormTurn } from "./form-turn";
 export {
@@ -31,6 +33,7 @@ export {
   StoreCheckInFormAttachmentFileUseCase,
   type StoreCheckInFormAttachmentFileResult,
 } from "./store-check-in-form-attachment-file-use-case";
+export type { AttachmentIncidentsPort } from "./attachment-incidents-port";
 export type { CheckInFormAttachmentStorePort } from "./check-in-form-attachment-store-port";
 export type { CheckInFormAttachmentsPort } from "./check-in-form-attachments-port";
 export type { CheckInFormIdsPort } from "./check-in-form-ids-port";

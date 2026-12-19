@@ -8,3 +8,7 @@ export const CHECK_IN_FORMS_API_PATHS = {
 export const CLIENT_CHECK_IN_FORM_ROUTE_SEGMENT = "program/check-in-form";
 
 export const CLIENT_CHECK_IN_FORM_PATH = `${CLIENT_PORTAL_PATH}/${CLIENT_CHECK_IN_FORM_ROUTE_SEGMENT}`;
+
+export function checkInFormAttachmentPath(attachmentId: string): string {
+  return `${CHECK_IN_FORMS_API_PATHS.attachments}/${encodeURIComponent(attachmentId)}`;
+}

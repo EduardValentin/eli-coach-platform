@@ -2,7 +2,10 @@ import { randomUUID } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import { CHECK_IN_FORMS_API_PATHS } from "~/bounded-contexts/programs/check-in-forms/public/paths";
+import {
+  CHECK_IN_FORMS_API_PATHS,
+  checkInFormAttachmentPath,
+} from "~/bounded-contexts/programs/check-in-forms/public/paths";
 
 import type { AccountSession, PlatformRig } from "./platform-rig";
 import { SIGNED_OUT } from "./training-programs-journey";
@@ -123,6 +126,26 @@ export class CheckInFormsJourney {
     );
 
     return this.postToAttachments(requester, { body: form });
+  }
+
+  /** The request that opens one file, as her form's link makes it. */
+  openAttachment(
+    requester: Requester,
+    attachmentId: string,
+  ): Promise<Response> {
+    return this.post(requester, checkInFormAttachmentPath(attachmentId), {
+      method: "GET",
+    });
+  }
+
+  /** The request her form makes when she removes one file. */
+  removeAttachment(
+    requester: Requester,
+    attachmentId: string,
+  ): Promise<Response> {
+    return this.post(requester, checkInFormAttachmentPath(attachmentId), {
+      method: "DELETE",
+    });
   }
 
   /** A request to the add address with a body written as given. */

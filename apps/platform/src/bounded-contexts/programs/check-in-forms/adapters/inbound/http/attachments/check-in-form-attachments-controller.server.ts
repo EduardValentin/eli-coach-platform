@@ -1,4 +1,4 @@
-import type { ActionFunctionArgs } from "react-router";
+import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { z } from "zod";
 
 import { accessContext } from "~/bounded-contexts/access/public/session";
@@ -6,8 +6,10 @@ import {
   type AttachmentRefusal,
   type DiscardCheckInFormAttachmentFilesUseCase,
   MAX_ATTACHMENT_BYTES,
+  type OpenCheckInFormAttachmentUseCase,
   type RecordCheckInFormAttachmentResult,
   type RecordCheckInFormAttachmentUseCase,
+  type RemoveCheckInFormAttachmentUseCase,
   type StoreCheckInFormAttachmentFileResult,
   type StoreCheckInFormAttachmentFileUseCase,
 } from "~/bounded-contexts/programs/check-in-forms/domain/check-in-form";
@@ -16,13 +18,19 @@ import {
   attachmentAddedSchema,
   attachmentRefusedSchema,
 } from "~/bounded-contexts/programs/check-in-forms/public/check-in-form-attachments";
-import { readFormDataRequestBody } from "~/shared/http/index.server";
+import {
+  createPrivateInlineFileResponse,
+  createSandboxedAttachmentResponse,
+  readFormDataRequestBody,
+} from "~/shared/http/index.server";
 import type { UnitOfWork } from "~/shared/http/unit-of-work";
 
 type CheckInFormAttachmentsControllerOptions = {
   storeCheckInFormAttachmentFileUseCase: StoreCheckInFormAttachmentFileUseCase;
   recordCheckInFormAttachmentUseCase: RecordCheckInFormAttachmentUseCase;
   discardCheckInFormAttachmentFilesUseCase: DiscardCheckInFormAttachmentFilesUseCase;
+  openCheckInFormAttachmentUseCase: OpenCheckInFormAttachmentUseCase;
+  removeCheckInFormAttachmentUseCase: RemoveCheckInFormAttachmentUseCase;
   unitOfWork: UnitOfWork;
 };
 
@@ -46,6 +54,7 @@ const REFUSAL_STATUSES: Record<AttachmentRefusal, number> = {
 };
 
 const sendIdSchema = z.uuid();
+const attachmentIdSchema = z.uuid();
 
 export class CheckInFormAttachmentsController {
   constructor(
@@ -90,6 +99,67 @@ export class CheckInFormAttachmentsController {
     }
 
     return answerTo(recorded);
+  }
+
+  async open(
+    args: LoaderFunctionArgs,
+    attachmentId: string | undefined,
+  ): Promise<Response> {
+    const account = args.context.get(accessContext).requireAccount();
+    const id = attachmentIdSchema.safeParse(attachmentId);
+
+    if (!id.success) {
+      return notFoundResponse();
+    }
+
+    const opened = await this.options.openCheckInFormAttachmentUseCase.execute({
+      attachmentId: id.data,
+      requester: { role: account.role, authSubjectId: account.authSubjectId },
+    });
+
+    if (opened.status === "not-found") {
+      return notFoundResponse();
+    }
+
+    return opened.kind === "image"
+      ? createPrivateInlineFileResponse(opened.bytes, "image/jpeg")
+      : createSandboxedAttachmentResponse([opened.bytes], {
+          filename: opened.fileName,
+          mimeType: "application/pdf",
+          sizeBytes: opened.bytes.byteLength,
+        });
+  }
+
+  async remove(
+    args: ActionFunctionArgs,
+    attachmentId: string | undefined,
+  ): Promise<Response> {
+    const account = args.context.get(accessContext).requireAccount();
+    const id = attachmentIdSchema.safeParse(attachmentId);
+
+    if (!id.success) {
+      return notFoundResponse();
+    }
+
+    const removal = await this.options.unitOfWork(() =>
+      this.options.removeCheckInFormAttachmentUseCase.execute({
+        attachmentId: id.data,
+        requester: { role: account.role, authSubjectId: account.authSubjectId },
+      }),
+    );
+
+    switch (removal.status) {
+      case "removed":
+        await this.options.discardCheckInFormAttachmentFilesUseCase.execute([
+          removal.file,
+        ]);
+
+        return new Response(null, { status: 204 });
+      case "sent":
+        return Response.json({ status: "sent" }, { status: 409 });
+      case "not-found":
+        return notFoundResponse();
+    }
   }
 
   /** The stored file goes again unless its record commits. */
@@ -159,4 +229,8 @@ function refusedResponse(refusal: AttachmentRefusal): Response {
     attachmentRefusedSchema.parse({ status: "refused", refusal }),
     { status: REFUSAL_STATUSES[refusal] },
   );
+}
+
+function notFoundResponse(): Response {
+  return new Response("Not Found", { status: 404 });
 }

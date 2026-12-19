@@ -21,11 +21,13 @@ import {
 import { ClientOnboardingJourney } from "~integration-test-config/client-onboarding-journey";
 import { ExerciseLibraryJourney } from "~integration-test-config/exercise-library-journey";
 import {
+  type AccountSession,
   COACH_SESSION,
   PlatformRig,
 } from "~integration-test-config/platform-rig";
 import {
   cameraJpegWithOrientationAndLocation,
+  imageFactsOf,
   landscapePng,
   smallWebp,
 } from "~integration-test-config/sample-images";
@@ -540,11 +542,184 @@ describe("check-in form attachments integration", () => {
       expect(await forms.storedAttachmentFileCountOf(anasClientId)).toBe(0);
     });
   });
+
+  describe("opening and removing a file", () => {
+    it("serves her photo as a private JPEG that is never cached, sniffed or used across origins", async () => {
+      // arrange
+      await anaPublished();
+      await rig.holdClock(DECEMBER_8);
+      const added = await addedBy(ANA_OWN, {
+        sendId: randomUUID(),
+        name: "page-1.jpg",
+        type: "image/jpeg",
+        bytes: await cameraJpegWithOrientationAndLocation(),
+      });
+
+      // act
+      const response = await forms.openAttachment(ANA_OWN, added.id);
+
+      // assert
+      expect(response.status).toBe(200);
+      expect(response.headers.get("content-type")).toBe("image/jpeg");
+      expect(response.headers.get("cache-control")).toBe("private, no-store");
+      expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+      expect(response.headers.get("cross-origin-resource-policy")).toBe(
+        "same-origin",
+      );
+      expect(response.headers.get("content-security-policy")).toBe(
+        "sandbox; default-src 'none'",
+      );
+      expect(
+        await imageFactsOf(new Uint8Array(await response.arrayBuffer())),
+      ).toEqual({ format: "jpeg", width: 1800, height: 2400, hasExif: false });
+    });
+
+    it("serves her PDF as a sandboxed download under the name she gave it, also a name with ă and spaces", async () => {
+      // arrange
+      await anaPublished();
+      await rig.holdClock(DECEMBER_8);
+      const added = await addedBy(ANA_OWN, {
+        sendId: randomUUID(),
+        name: "săptămâna 3.pdf",
+        type: "application/pdf",
+        bytes: SMALL_PDF,
+      });
+
+      // act
+      const response = await forms.openAttachment(ANA_OWN, added.id);
+
+      // assert
+      expect(response.status).toBe(200);
+      expect(response.headers.get("content-type")).toBe("application/pdf");
+      const disposition = response.headers.get("content-disposition") ?? "";
+      expect(
+        disposition.startsWith('attachment; filename="s_pt_m_na 3.pdf"'),
+      ).toBe(true);
+      expect(disposition).toContain(
+        "filename*=UTF-8''s%C4%83pt%C4%83m%C3%A2na%203.pdf",
+      );
+      expect(response.headers.get("content-security-policy")).toBe(
+        "sandbox; default-src 'none'",
+      );
+      expect(Buffer.from(await response.arrayBuffer())).toEqual(SMALL_PDF);
+    });
+
+    it("answers another client, the coach and an unknown id with the same 404 for opening and for removing", async () => {
+      // arrange
+      const { anasClientId } = await anaAndMariaPublished();
+      await rig.holdClock(DECEMBER_8);
+      const added = await addedBy(ANA_OWN, pdfUnder(randomUUID()));
+      const unknownId = randomUUID();
+
+      // act
+      const answers = await Promise.all(
+        [
+          [MARIA_OWN, added.id],
+          [COACH_SESSION, added.id],
+          [ANA_OWN, unknownId],
+        ].flatMap(([requester, id]) => [
+          forms.openAttachment(requester as AccountSession, id as string),
+          forms.removeAttachment(requester as AccountSession, id as string),
+        ]),
+      );
+
+      // assert
+      expect(answers.map(({ status }) => status)).toEqual([
+        404, 404, 404, 404, 404, 404,
+      ]);
+      expect(await Promise.all(answers.map((answer) => answer.text()))).toEqual(
+        Array(6).fill("Not Found"),
+      );
+      expect(await forms.attachmentRowsOf(anasClientId)).toHaveLength(1);
+      expect(await forms.storedAttachmentFileCountOf(anasClientId)).toBe(1);
+    });
+
+    it("refuses a signed-out visitor for opening and removing the way her other requests do, with no file in the answer", async () => {
+      // arrange
+      await anaPublished();
+      await rig.holdClock(DECEMBER_8);
+      const added = await addedBy(ANA_OWN, pdfUnder(randomUUID()));
+
+      // act
+      const opened = await forms.openAttachment(SIGNED_OUT, added.id);
+      const removed = await forms.removeAttachment(SIGNED_OUT, added.id);
+
+      // assert
+      for (const answer of [opened, removed]) {
+        expect(answer.status).toBe(401);
+        expect(await answer.text()).not.toContain("%PDF");
+      }
+    });
+
+    it("removes her unsent file at once, record and bytes, and answers 404 for it afterwards", async () => {
+      // arrange
+      const clientId = await anaPublished();
+      await rig.holdClock(DECEMBER_8);
+      const added = await addedBy(ANA_OWN, pdfUnder(randomUUID()));
+
+      // act
+      const removed = await forms.removeAttachment(ANA_OWN, added.id);
+
+      // assert
+      expect(removed.status).toBe(204);
+      expect(await forms.attachmentRowsOf(clientId)).toEqual([]);
+      expect(await forms.storedAttachmentFileCountOf(clientId)).toBe(0);
+      expect((await forms.openAttachment(ANA_OWN, added.id)).status).toBe(404);
+      expect((await forms.removeAttachment(ANA_OWN, added.id)).status).toBe(
+        404,
+      );
+    });
+
+    it("still opens her file at 23:59 after she added it and answers 404 from 24:00", async () => {
+      // arrange
+      await anaPublished();
+      await rig.holdClock(new Date("2026-12-07T10:00:00.000Z"));
+      const added = await addedBy(ANA_OWN, pdfUnder(randomUUID()));
+
+      // act
+      await rig.holdClock(new Date("2026-12-08T09:59:00.000Z"));
+      const before = await forms.openAttachment(ANA_OWN, added.id);
+      await rig.holdClock(new Date("2026-12-08T10:00:00.000Z"));
+      const opened = await forms.openAttachment(ANA_OWN, added.id);
+      const removed = await forms.removeAttachment(ANA_OWN, added.id);
+
+      // assert
+      expect(before.status).toBe(200);
+      expect([opened.status, removed.status]).toEqual([404, 404]);
+    });
+  });
 });
 
 /** Ana's beginner plan published at 12:00 UTC on 4 December 2026, the clock held there. */
 function anaPublished(): Promise<string> {
   return programs.beginnerPlanPublishedOn(PUBLISHED_AT);
+}
+
+async function addedBy(
+  requester: AccountSession,
+  upload: AttachmentUpload,
+): Promise<{ id: string }> {
+  const response = await forms.addAttachment(requester, upload);
+
+  if (response.status !== 201) {
+    throw new Error(`Adding answered ${response.status}.`);
+  }
+
+  return (await response.json()).attachment;
+}
+
+async function anaAndMariaPublished(): Promise<{ anasClientId: string }> {
+  const squat = await library.createAccepted(COACH_SESSION, BACK_SQUAT);
+  const anasClientId = await programs.beginnerPlanPublishedOn(
+    PUBLISHED_AT,
+    beginnerPlan(squat.id),
+  );
+  await programs.publishedReadingClient(MARIA_OWN, beginnerPlan(squat.id), {
+    visitor: MARIA,
+    purchase: SECOND_PURCHASE,
+  });
+
+  return { anasClientId };
 }
 
 function pdfUnder(sendId: string): AttachmentUpload {

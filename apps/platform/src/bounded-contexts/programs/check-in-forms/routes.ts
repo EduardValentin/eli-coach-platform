@@ -13,4 +13,8 @@ export const checkInFormsApiRoutes = [
     CHECK_IN_FORMS_API_PATHS.attachments.slice(1),
     "./adapters/inbound/http/attachments/check-in-form-attachments.ts",
   ),
+  route(
+    `${CHECK_IN_FORMS_API_PATHS.attachments.slice(1)}/:attachmentId`,
+    "./adapters/inbound/http/attachments/check-in-form-attachment.ts",
+  ),
 ];

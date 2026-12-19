@@ -3,8 +3,10 @@ import { describe, expect, it } from "vitest";
 import type { ResolvedSession } from "~/bounded-contexts/access/public/session";
 import {
   DiscardCheckInFormAttachmentFilesUseCase,
+  type OpenCheckInFormAttachmentUseCase,
   type RecordCheckInFormAttachmentResult,
   type RecordCheckInFormAttachmentUseCase,
+  type RemoveCheckInFormAttachmentUseCase,
   StoreCheckInFormAttachmentFileUseCase,
 } from "~/bounded-contexts/programs/check-in-forms/domain/check-in-form";
 import { createRequestArgs } from "~/composition-root/test-support/request-args";
@@ -103,6 +105,12 @@ function createController(
         new DiscardCheckInFormAttachmentFilesUseCase({
           checkInFormAttachmentStorePort: store,
         }),
+      openCheckInFormAttachmentUseCase: {
+        execute: async () => ({ status: "not-found" }),
+      } as unknown as OpenCheckInFormAttachmentUseCase,
+      removeCheckInFormAttachmentUseCase: {
+        execute: async () => ({ status: "not-found" }),
+      } as unknown as RemoveCheckInFormAttachmentUseCase,
       unitOfWork: unitOfWork.run,
     },
   );
