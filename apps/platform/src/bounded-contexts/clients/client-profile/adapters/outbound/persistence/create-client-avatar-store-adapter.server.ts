@@ -2,7 +2,7 @@ import type { ClientFilesConfig } from "~/bounded-contexts/clients/client-profil
 import type { ClientAvatarStorePort } from "~/bounded-contexts/clients/client-profile/domain/client-profile";
 
 import { clientAvatarStorageKey } from "./client-media-layout.server";
-import { createClientMediaStore } from "./client-media-stores.server";
+import { createClientMediaStore } from "~/shared/private-files/client-media-stores.server";
 
 export function createClientAvatarStoreAdapter(
   config: ClientFilesConfig,

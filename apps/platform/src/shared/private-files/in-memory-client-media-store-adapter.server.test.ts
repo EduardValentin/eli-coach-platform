@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { progressPhotoStorageKey } from "./client-media-layout.server";
 import { InMemoryClientMediaStoreAdapter } from "./in-memory-client-media-store-adapter.server";
+
+function progressPhotoStorageKey(owner: typeof OWNER): string {
+  return `${owner.clientId}/${owner.entryId}/${owner.photoId}.bin`;
+}
 
 const OWNER = { clientId: "client-1", entryId: "entry-1", photoId: "photo-1" };
 const PHOTO = new Uint8Array([1, 2, 3, 4]);

@@ -1,7 +1,10 @@
 import { rm } from "node:fs/promises";
 import { dirname, isAbsolute, resolve } from "node:path";
 
-import { MEDIA_ALREADY_STORED_MESSAGE } from "./client-media-layout.server";
+import {
+  type ClientMediaReference,
+  MEDIA_ALREADY_STORED_MESSAGE,
+} from "./client-media-reference.server";
 import {
   readThenClose,
   writeNewFile,
@@ -20,8 +23,6 @@ import {
 const INVALID_REFERENCE_MESSAGE = "Invalid client media reference.";
 const LOCATION_LEAVES_ROOT_MESSAGE =
   "Client media location leaves the media root.";
-
-type ClientMediaReference = { storageKey: string; keyId: string };
 
 export type EncryptedFilesystemSettings = {
   root: string;

@@ -13,13 +13,35 @@ import { join } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import {
-  clientAvatarStorageKey,
-  progressPhotoStorageKey,
-} from "./client-media-layout.server";
+import { isStorageKeySegment } from "./storage-key-segment.server";
 import { EncryptedFilesystemClientMediaStoreAdapter } from "./encrypted-filesystem-client-media-store-adapter.server";
 
 const KEY_ID = "unit-1";
+
+function progressPhotoStorageKey(owner: typeof OWNER): string {
+  const segments = [owner.clientId, owner.entryId, owner.photoId];
+
+  if (!segments.every(isStorageKeySegment)) {
+    throw new Error("Invalid progress photo owner.");
+  }
+
+  return `${segments.join("/")}.bin`;
+}
+
+function clientAvatarStorageKey(owner: {
+  clientId: string;
+  avatarId: string;
+}): string {
+  if (
+    !isStorageKeySegment(owner.clientId) ||
+    !isStorageKeySegment(owner.avatarId)
+  ) {
+    throw new Error("Invalid client avatar owner.");
+  }
+
+  return `${owner.clientId}/avatar/${owner.avatarId}.bin`;
+}
+
 const OWNER = { clientId: "client-1", entryId: "entry-1", photoId: "photo-1" };
 const PHOTO = new TextEncoder().encode("rendered progress photo bytes");
 const IV_BYTES = 12;

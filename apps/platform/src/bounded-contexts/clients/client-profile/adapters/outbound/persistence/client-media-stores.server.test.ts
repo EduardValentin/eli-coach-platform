@@ -7,8 +7,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { createClientAvatarStoreAdapter } from "./create-client-avatar-store-adapter.server";
 import { createProgressPhotoStoreAdapter } from "./create-progress-photo-store-adapter.server";
-import { EncryptedFilesystemClientMediaStoreAdapter } from "./encrypted-filesystem-client-media-store-adapter.server";
-import { InMemoryClientMediaStoreAdapter } from "./in-memory-client-media-store-adapter.server";
+import { EncryptedFilesystemClientMediaStoreAdapter } from "~/shared/private-files/encrypted-filesystem-client-media-store-adapter.server";
+import { InMemoryClientMediaStoreAdapter } from "~/shared/private-files/in-memory-client-media-store-adapter.server";
 
 const KEY = "q83vEjRWeJCrze8SNFZ4kKvN7xI0VniQq83vEjRWeJA=";
 const RESOURCE_ROOT = "/srv/client-resources";

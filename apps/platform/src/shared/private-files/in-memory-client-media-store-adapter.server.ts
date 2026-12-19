@@ -1,8 +1,9 @@
-import { MEDIA_ALREADY_STORED_MESSAGE } from "./client-media-layout.server";
+import {
+  type ClientMediaReference,
+  MEDIA_ALREADY_STORED_MESSAGE,
+} from "./client-media-reference.server";
 
 const MEMORY_KEY_ID = "memory";
-
-type ClientMediaReference = { storageKey: string; keyId: string };
 
 export class InMemoryClientMediaStoreAdapter<Owner> {
   private readonly files = new Map<string, Uint8Array>();
