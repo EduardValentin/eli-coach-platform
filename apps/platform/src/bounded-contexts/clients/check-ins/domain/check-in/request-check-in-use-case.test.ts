@@ -73,6 +73,7 @@ function createCheckIns(clientCheckIns: CheckIn[] = []) {
     add: vi.fn().mockResolvedValue(undefined),
     find: vi.fn().mockResolvedValue(null),
     listForClient: vi.fn().mockResolvedValue([]),
+    findNextWeekly: vi.fn(),
     listAll: vi.fn().mockResolvedValue([]),
     settle: vi
       .fn()

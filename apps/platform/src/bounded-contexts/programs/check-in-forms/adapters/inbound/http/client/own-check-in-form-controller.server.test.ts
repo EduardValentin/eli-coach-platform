@@ -1,0 +1,377 @@
+import { describe, expect, it, vi } from "vitest";
+
+import type {
+  OwnCheckInFormReading,
+  ReadOwnCheckInFormUseCase,
+  SendCheckInFormResult,
+  SendCheckInFormUseCase,
+} from "~/bounded-contexts/programs/check-in-forms/domain/check-in-form";
+import { CalendarDay } from "~/bounded-contexts/programs/check-in-forms/domain/check-in-form";
+import type {
+  ResolvedSession,
+  SessionAccount,
+} from "~/bounded-contexts/access/public/session";
+import type { UnitOfWork } from "~/shared/http/unit-of-work";
+
+import { createRequestArgs } from "~/composition-root/test-support/request-args";
+
+import { OwnCheckInFormController } from "./own-check-in-form-controller.server";
+
+const ANA: SessionAccount = {
+  authSubjectId: "user_ana",
+  id: "acct_ana",
+  role: "CLIENT",
+};
+
+const CLIENT_SESSION: ResolvedSession = {
+  account: ANA,
+  kind: "authenticated",
+};
+
+const COACH_SESSION: ResolvedSession = {
+  account: { ...ANA, role: "COACH" },
+  kind: "authenticated",
+};
+
+const ANONYMOUS_SESSION: ResolvedSession = { kind: "anonymous" };
+
+const SEND_ID = "5f1c3a8e-7b2d-4e6f-9a0b-1c2d3e4f5a6b";
+
+const SUBMISSIONS_ADDRESS = "http://localhost/api/client/check-in-forms";
+
+const ANSWERS = {
+  overallFeeling: 4,
+  energy: 3,
+  sleep: 5,
+  sessionsDone: 3,
+  wentWell: "Kept every session.",
+  wasHard: "Sleep on Tuesday.",
+  pain: true,
+  painWhere: "Left knee",
+  painWhen: "On the stairs",
+  nutritionEase: 4,
+  nutritionComment: "",
+  anythingElse: "",
+};
+
+describe("OwnCheckInFormController.send", () => {
+  it("refuses a signed-out visitor and a coach before reading anything", async () => {
+    // arrange
+    const { ownCheckInFormController, sendCheckInForm, unitOfWork } =
+      createController({ result: { status: "sent" } });
+
+    // act
+    const signedOut = await ownCheckInFormController
+      .send(sendArgs(ANONYMOUS_SESSION, validBody()))
+      .catch((thrown: unknown) => thrown);
+    const coach = await ownCheckInFormController
+      .send(sendArgs(COACH_SESSION, validBody()))
+      .catch((thrown: unknown) => thrown);
+
+    // assert
+    expect((signedOut as Response).status).toBe(302);
+    expect((coach as Response).status).toBe(403);
+    expect(unitOfWork).not.toHaveBeenCalled();
+    expect(sendCheckInForm).not.toHaveBeenCalled();
+  });
+
+  it("answers 400 for a body that is not JSON, for one over 64 kB and for one without a send identity", async () => {
+    // arrange
+    const { ownCheckInFormController, sendCheckInForm } = createController({
+      result: { status: "sent" },
+    });
+    const { sendId: _sendId, ...withoutSendId } = JSON.parse(validBody()) as {
+      sendId: string;
+    };
+    const bodies = [
+      "{ not json",
+      JSON.stringify({
+        ...JSON.parse(validBody()),
+        answers: { ...ANSWERS, anythingElse: "a".repeat(64 * 1024) },
+      }),
+      JSON.stringify(withoutSendId),
+    ];
+
+    // act
+    const responses = await Promise.all(
+      bodies.map((body) =>
+        ownCheckInFormController.send(sendArgs(CLIENT_SESSION, body)),
+      ),
+    );
+
+    // assert
+    expect(responses.map(({ status }) => status)).toEqual([400, 400, 400]);
+    expect(
+      await Promise.all(responses.map((response) => response.json())),
+    ).toEqual(bodies.map(() => ({ status: "malformed" })));
+    expect(sendCheckInForm).not.toHaveBeenCalled();
+  });
+
+  it("turns a wrong type into a missing answer so the problem lands at its field", async () => {
+    // arrange
+    const { ownCheckInFormController, sendCheckInForm } = createController({
+      result: {
+        status: "invalid",
+        problems: [
+          {
+            field: "sessionsDone",
+            message: "Enter a whole number from 0 to 99.",
+          },
+        ],
+      },
+    });
+    const body = validBody({
+      answers: { ...ANSWERS, sessionsDone: "abc", wentWell: 7, pain: "yes" },
+    });
+
+    // act
+    const response = await ownCheckInFormController.send(
+      sendArgs(CLIENT_SESSION, body),
+    );
+
+    // assert
+    expect(response.status).toBe(422);
+    expect(await response.json()).toEqual({
+      status: "invalid",
+      problems: [
+        {
+          field: "sessionsDone",
+          message: "Enter a whole number from 0 to 99.",
+        },
+      ],
+    });
+    expect(sendCheckInForm).toHaveBeenCalledWith(
+      expect.objectContaining({
+        draft: {
+          ...ANSWERS,
+          sessionsDone: null,
+          wentWell: "",
+          pain: null,
+        },
+      }),
+    );
+  });
+
+  it("hands the use case the session's subject, never anything the body names", async () => {
+    // arrange
+    const { ownCheckInFormController, sendCheckInForm, unitOfWork } =
+      createController({ result: { status: "sent" } });
+    const body = validBody({
+      clientId: "client-of-someone-else",
+      authSubjectId: "user_maria",
+      sentAt: "2026-12-01T00:00:00.000Z",
+      planWeek: 9,
+      weeklyCallId: "call-of-her-choice",
+      answers: { ...ANSWERS, programId: "program-of-her-choice" },
+    });
+
+    // act
+    await ownCheckInFormController.send(sendArgs(CLIENT_SESSION, body));
+
+    // assert
+    expect(unitOfWork).toHaveBeenCalledOnce();
+    expect(sendCheckInForm).toHaveBeenCalledExactlyOnceWith({
+      authSubjectId: "user_ana",
+      sendId: SEND_ID,
+      timeZone: "Europe/Bucharest",
+      draft: ANSWERS,
+    });
+  });
+
+  it.each([
+    ["missing", undefined],
+    ["not a string", 120],
+    ["longer than any zone", "Europe/".padEnd(65, "x")],
+  ])(
+    "counts a time zone that is %s as none and still sends",
+    async (_case, timeZone) => {
+      // arrange
+      const { ownCheckInFormController, sendCheckInForm } = createController({
+        result: { status: "sent" },
+      });
+      const body = validBody({ timeZone });
+
+      // act
+      const response = await ownCheckInFormController.send(
+        sendArgs(CLIENT_SESSION, body),
+      );
+
+      // assert
+      expect(response.status).toBe(200);
+      expect(sendCheckInForm).toHaveBeenCalledWith(
+        expect.objectContaining({ timeZone: null }),
+      );
+    },
+  );
+
+  it("answers each result with its status and a body that holds no answer", async () => {
+    // arrange
+    const results: [SendCheckInFormResult, number, unknown][] = [
+      [{ status: "sent" }, 200, { status: "sent" }],
+      [
+        {
+          status: "invalid",
+          problems: [{ field: "painWhere", message: "Write a few words." }],
+        },
+        422,
+        {
+          status: "invalid",
+          problems: [{ field: "painWhere", message: "Write a few words." }],
+        },
+      ],
+      [
+        {
+          status: "already-sent",
+          nextSend: {
+            kind: "weekly-call",
+            at: new Date("2026-12-14T08:00:00.000Z"),
+          },
+        },
+        409,
+        {
+          status: "already-sent",
+          nextSend: { kind: "weekly-call", at: "2026-12-14T08:00:00.000Z" },
+        },
+      ],
+      [
+        {
+          status: "already-sent",
+          nextSend: { kind: "plan-week", day: CalendarDay.of(2026, 12, 11) },
+        },
+        409,
+        {
+          status: "already-sent",
+          nextSend: { kind: "plan-week", day: "2026-12-11" },
+        },
+      ],
+      [{ status: "no-form" }, 409, { status: "no-form" }],
+      [{ status: "coaching-ended" }, 403, { status: "refused" }],
+      [{ status: "no-client" }, 403, { status: "refused" }],
+    ];
+
+    // act
+    const answers = await Promise.all(
+      results.map(async ([result]) => {
+        const { ownCheckInFormController } = createController({ result });
+        const response = await ownCheckInFormController.send(
+          sendArgs(CLIENT_SESSION, validBody()),
+        );
+
+        return { status: response.status, text: await response.text() };
+      }),
+    );
+
+    // assert
+    expect(
+      answers.map(({ status, text }) => [status, JSON.parse(text)]),
+    ).toEqual(results.map(([, status, body]) => [status, body]));
+    for (const { text } of answers) {
+      expect(text).not.toContain("Left knee");
+      expect(text).not.toContain("Kept every session.");
+    }
+  });
+});
+
+describe("OwnCheckInFormController.loadOwnCheckInForm", () => {
+  it("presents the facts her pages read", async () => {
+    // arrange
+    const { ownCheckInFormController, readOwnCheckInForm } = createController({
+      reading: {
+        status: "form",
+        now: new Date("2026-12-10T22:30:00.000Z"),
+        dayOne: new Date("2026-12-04T12:00:00.000Z"),
+        nextWeeklyCall: {
+          id: "call-14-december",
+          startsAt: new Date("2026-12-14T08:00:00.000Z"),
+        },
+        sentForms: [
+          { sendId: SEND_ID, weeklyCallId: "call-7-december", planWeek: 1 },
+        ],
+      },
+    });
+
+    // act
+    const view = await ownCheckInFormController.loadOwnCheckInForm(
+      createRequestArgs({ session: CLIENT_SESSION }),
+    );
+
+    // assert
+    expect(view).toEqual({
+      state: "form",
+      now: "2026-12-10T22:30:00.000Z",
+      dayOne: "2026-12-04T12:00:00.000Z",
+      nextWeeklyCall: {
+        id: "call-14-december",
+        startsAt: "2026-12-14T08:00:00.000Z",
+      },
+      sentForms: [{ weeklyCallId: "call-7-december", planWeek: 1 }],
+    });
+    expect(readOwnCheckInForm).toHaveBeenCalledExactlyOnceWith({
+      authSubjectId: "user_ana",
+    });
+  });
+
+  it("presents no form when she has none", async () => {
+    // arrange
+    const { ownCheckInFormController } = createController({
+      reading: { status: "no-form" },
+    });
+
+    // act
+    const view = await ownCheckInFormController.loadOwnCheckInForm(
+      createRequestArgs({ session: CLIENT_SESSION }),
+    );
+
+    // assert
+    expect(view).toEqual({ state: "no-form" });
+  });
+});
+
+function validBody(overrides: Record<string, unknown> = {}): string {
+  return JSON.stringify({
+    sendId: SEND_ID,
+    timeZone: "Europe/Bucharest",
+    answers: ANSWERS,
+    ...overrides,
+  });
+}
+
+function sendArgs(session: ResolvedSession, body: string) {
+  return createRequestArgs({
+    session,
+    request: new Request(SUBMISSIONS_ADDRESS, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body,
+    }),
+  });
+}
+
+function createController(options: {
+  result?: SendCheckInFormResult;
+  reading?: OwnCheckInFormReading;
+}) {
+  const sendCheckInForm = vi
+    .fn()
+    .mockResolvedValue(options.result ?? { status: "sent" });
+  const readOwnCheckInForm = vi
+    .fn()
+    .mockResolvedValue(options.reading ?? { status: "no-form" });
+  const unitOfWork = vi.fn((work: () => Promise<unknown>) => work());
+  const ownCheckInFormController = new OwnCheckInFormController({
+    readOwnCheckInFormUseCase: {
+      execute: readOwnCheckInForm,
+    } as unknown as ReadOwnCheckInFormUseCase,
+    sendCheckInFormUseCase: {
+      execute: sendCheckInForm,
+    } as unknown as SendCheckInFormUseCase,
+    unitOfWork: unitOfWork as UnitOfWork,
+  });
+
+  return {
+    ownCheckInFormController,
+    sendCheckInForm,
+    readOwnCheckInForm,
+    unitOfWork,
+  };
+}

@@ -1,0 +1,42 @@
+import {
+  useLoaderData,
+  type LoaderFunctionArgs,
+  type MetaFunction,
+  type ShouldRevalidateFunction,
+} from "react-router";
+
+import { CHECK_IN_FORMS_API_PATHS } from "~/bounded-contexts/programs/check-in-forms/public/paths";
+import { CheckInFormScreen } from "~/bounded-contexts/programs/check-in-forms/ui/client/check-in-form-screen";
+import { CLIENT_CHECK_INS_PATH } from "~/bounded-contexts/clients/check-ins/public/paths";
+import { checkInFormsContext } from "~/bounded-contexts/programs/public/request-context";
+import { CLIENT_PROGRAM_PATH } from "~/bounded-contexts/programs/training-programs/public/paths";
+import { clientPortalPageMeta } from "~/surfaces/client-portal/shell/client-portal-meta";
+
+export function loader(args: LoaderFunctionArgs) {
+  return args.context
+    .get(checkInFormsContext)
+    .ownCheckInFormController.loadOwnCheckInForm(args);
+}
+
+export const shouldRevalidate: ShouldRevalidateFunction = ({
+  defaultShouldRevalidate,
+  formAction,
+}) =>
+  formAction === CHECK_IN_FORMS_API_PATHS.submissions
+    ? false
+    : defaultShouldRevalidate;
+
+export const meta: MetaFunction = () =>
+  clientPortalPageMeta("Check-in form | Evoa");
+
+export default function ClientCheckInFormRoute() {
+  const view = useLoaderData<typeof loader>();
+
+  return (
+    <CheckInFormScreen
+      checkInCallsHref={CLIENT_CHECK_INS_PATH}
+      programHref={CLIENT_PROGRAM_PATH}
+      view={view}
+    />
+  );
+}

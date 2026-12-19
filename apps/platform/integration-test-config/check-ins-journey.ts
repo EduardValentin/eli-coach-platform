@@ -88,6 +88,7 @@ export type SeriesWeekRow = {
   kind: string;
   status: string;
   moves: number;
+  withdrawnWithSeriesAt: Date | null;
 };
 
 export type HeldCheckInHour = {
@@ -326,7 +327,7 @@ export class CheckInsJourney {
 
   seriesWeekRowsOf(seriesId: string): Promise<SeriesWeekRow[]> {
     return this.rig.suite.postgres.queryRows<SeriesWeekRow>({
-      sql: 'select id, starts_at as "startsAt", kind, status, moves from app.check_ins where series_id = $1 order by starts_at',
+      sql: 'select id, starts_at as "startsAt", kind, status, moves, withdrawn_with_series_at as "withdrawnWithSeriesAt" from app.check_ins where series_id = $1 order by starts_at',
       values: [seriesId],
     });
   }

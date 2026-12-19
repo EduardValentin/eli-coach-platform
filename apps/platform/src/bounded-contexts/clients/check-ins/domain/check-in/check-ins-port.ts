@@ -37,6 +37,10 @@ export interface CheckInsPort {
   add(held: HeldCheckIn): Promise<void>;
   find(id: string): Promise<CheckIn | null>;
   listForClient(clientId: string): Promise<CheckIn[]>;
+  findNextWeekly(query: {
+    clientId: string;
+    after: Date;
+  }): Promise<CheckIn | null>;
   listAll(): Promise<CheckIn[]>;
   settle(command: {
     id: string;

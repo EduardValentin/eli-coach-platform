@@ -1,0 +1,67 @@
+import type { DatabaseClient } from "~/shared/database";
+import { createUnitOfWork } from "~/shared/database/index.server";
+import {
+  ReadOwnCheckInFormUseCase,
+  SendCheckInFormUseCase,
+} from "~/bounded-contexts/programs/check-in-forms/domain/check-in-form";
+import type { ClockPort } from "~/bounded-contexts/programs/check-in-forms/domain/clock-port";
+import type { ClientLookupFacade } from "~/bounded-contexts/clients/public/client-lookup-facade";
+import type { WeeklyCheckInCallsFacade } from "~/bounded-contexts/clients/public/weekly-check-in-calls-facade";
+import type { CoachingEndedFacade } from "~/bounded-contexts/sales/public/coaching-ended-facade";
+import type { PublishedProgramFacade } from "~/bounded-contexts/programs/training-programs/public/published-program-facade";
+
+import { OwnCheckInFormController } from "~/bounded-contexts/programs/check-in-forms/adapters/inbound/http/client/own-check-in-form-controller.server";
+import type { CheckInFormsFeature } from "~/bounded-contexts/programs/check-in-forms/adapters/inbound/http/context.server";
+import { ClientsOwnClientAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/clients/clients-own-client-adapter.server";
+import { ClientsWeeklyCallsAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/clients/clients-weekly-calls-adapter.server";
+import { WallClockZonedDaysAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/clock/wall-clock-zoned-days-adapter";
+import { PostgresCheckInFormsRepository } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/persistence/check-in-forms/postgres-check-in-forms-repository.server";
+import { RandomCheckInFormIdsAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/persistence/check-in-forms/random-check-in-form-ids-adapter.server";
+import { SalesCoachingEndedAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/sales/sales-coaching-ended-adapter.server";
+import { TrainingProgramsPublishedProgramAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/training-programs/training-programs-published-program-adapter.server";
+
+type CheckInFormsFeatureHandles = {
+  clientLookupFacade: Pick<ClientLookupFacade, "reachOfSubject">;
+  clockPort: ClockPort;
+  coachingEndedFacade: CoachingEndedFacade;
+  database: DatabaseClient;
+  publishedProgramFacade: PublishedProgramFacade;
+  weeklyCheckInCallsFacade: WeeklyCheckInCallsFacade;
+};
+
+export function composeCheckInFormsFeature(
+  handles: CheckInFormsFeatureHandles,
+): CheckInFormsFeature {
+  const postgresCheckInFormsRepository = new PostgresCheckInFormsRepository(
+    handles.database,
+  );
+  const formReads = {
+    ownClientPort: new ClientsOwnClientAdapter(handles.clientLookupFacade),
+    publishedProgramPort: new TrainingProgramsPublishedProgramAdapter(
+      handles.publishedProgramFacade,
+    ),
+    weeklyCallsPort: new ClientsWeeklyCallsAdapter(
+      handles.weeklyCheckInCallsFacade,
+    ),
+    clockPort: handles.clockPort,
+  };
+
+  return {
+    ownCheckInFormController: new OwnCheckInFormController({
+      readOwnCheckInFormUseCase: new ReadOwnCheckInFormUseCase({
+        ...formReads,
+        checkInFormsPort: postgresCheckInFormsRepository,
+      }),
+      sendCheckInFormUseCase: new SendCheckInFormUseCase({
+        ...formReads,
+        coachingEndedPort: new SalesCoachingEndedAdapter(
+          handles.coachingEndedFacade,
+        ),
+        zonedDaysPort: new WallClockZonedDaysAdapter(),
+        checkInFormsPort: postgresCheckInFormsRepository,
+        checkInFormIdsPort: new RandomCheckInFormIdsAdapter(),
+      }),
+      unitOfWork: createUnitOfWork(handles.database),
+    }),
+  };
+}

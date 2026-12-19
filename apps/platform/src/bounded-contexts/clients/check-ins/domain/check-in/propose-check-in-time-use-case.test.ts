@@ -101,6 +101,7 @@ function createProposeCheckInTime(options?: {
         options?.moved ?? { status: "moved", freedReservationId: null },
       ),
     endCoaching: vi.fn(),
+    findNextWeekly: vi.fn(),
   } satisfies CheckInsPort;
   const clients = {
     findByAuthSubjectId: vi

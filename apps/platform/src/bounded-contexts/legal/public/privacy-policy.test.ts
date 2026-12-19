@@ -157,6 +157,48 @@ describe("privacy policy content", () => {
     );
   });
 
+  test("names the check-in form's answers among what is collected from clients", () => {
+    // arrange
+    const checkInAnswers =
+      "Coaching and training data: For clients: the onboarding profile (name, age, gender), unit preferences, calorie and macro targets, training goals, assigned plans, logged workouts (weights, repetitions, rest times, exercise swaps, personal records), check-in schedules, the answers in the check-in forms you send your coach (how you felt, your energy and sleep, the sessions you did, what went well and what was hard, how easy the nutrition guidance was to follow, and your comments), and messages exchanged with the coach.";
+
+    // act
+    const storedData = sectionText("personal-data-and-purposes");
+
+    // assert
+    expect(storedData).toContain(checkInAnswers);
+  });
+
+  test("names pain or discomfort she reports, with where and when, as health data under the explicit consent of onboarding, visible only to her and her coach", () => {
+    // arrange
+    const collected =
+      "Menstrual cycle and health data: Only with your explicit consent: cycle regularity, average cycle and period lengths, health conditions, common symptoms, period log entries with dates, flow intensity, symptoms, and optional notes, and any pain or discomfort you report in a check-in form, with where and when you feel it.";
+    const explained =
+      "Pain or discomfort you report in a check-in form, with where and when you feel it, is special-category data too. Evoa Fitness processes it only under the explicit consent collected during client onboarding, and it is visible only to you and your coach.";
+
+    // act
+    const storedData = sectionText("personal-data-and-purposes");
+    const healthSection = sectionText("cycle-and-health-data");
+
+    // assert
+    expect(storedData).toContain(collected);
+    expect(healthSection).toContain(explained);
+  });
+
+  test("keeps version 2.3 and its effective date", () => {
+    // arrange
+    const expected = { version: "2.3", effectiveDate: "2026-11-09" };
+
+    // act
+    const actual = {
+      version: PRIVACY_POLICY.version,
+      effectiveDate: PRIVACY_POLICY.effectiveDate,
+    };
+
+    // assert
+    expect(actual).toEqual(expected);
+  });
+
   test("describes the currency preference cookie beside the cart and limits the cart's server promise to the cart", () => {
     // arrange
     const expectedStatements = [

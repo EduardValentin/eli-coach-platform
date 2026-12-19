@@ -1,5 +1,7 @@
 import type { MiddlewareFunction } from "react-router";
 
+import { checkInFormsContext } from "~/bounded-contexts/programs/check-in-forms/adapters/inbound/http/context.server";
+import { composeCheckInFormsFeature } from "~/bounded-contexts/programs/check-in-forms/composition.server";
 import { exerciseLibraryContext } from "~/bounded-contexts/programs/exercise-library/adapters/inbound/http/context.server";
 import {
   composeExerciseLibraryFacades,
@@ -14,11 +16,15 @@ import {
 } from "~/bounded-contexts/programs/nutrition-library/composition.server";
 import type { RecipePhotosConfig } from "~/bounded-contexts/programs/nutrition-library/config.server";
 import { trainingProgramsContext } from "~/bounded-contexts/programs/training-programs/adapters/inbound/http/context.server";
-import { composeTrainingProgramsFeature } from "~/bounded-contexts/programs/training-programs/composition.server";
+import {
+  composeTrainingProgramsFacades,
+  composeTrainingProgramsFeature,
+} from "~/bounded-contexts/programs/training-programs/composition.server";
 import type { ClientBellFacade } from "~/bounded-contexts/clients/public/client-bell-facade";
 import type { CheckInWeekdayFacade } from "~/bounded-contexts/clients/public/check-in-weekday-facade";
 import type { ClientCoachingFacade } from "~/bounded-contexts/clients/public/client-coaching-facade";
 import type { ClientLookupFacade } from "~/bounded-contexts/clients/public/client-lookup-facade";
+import type { WeeklyCheckInCallsFacade } from "~/bounded-contexts/clients/public/weekly-check-in-calls-facade";
 import type { CoachingEndedFacade } from "~/bounded-contexts/sales/public/coaching-ended-facade";
 import type { PaidPeriodFacade } from "~/bounded-contexts/sales/public/paid-period-facade";
 import type { ProductEmailPort } from "~/shared/email/index.server";
@@ -43,6 +49,7 @@ type ProgramsHandles = Omit<
   programWorkStartFacade: ProgramWorkStartFacade;
   publicAppUrl: string;
   recipePhotosConfig: RecipePhotosConfig;
+  weeklyCheckInCallsFacade: WeeklyCheckInCallsFacade;
 };
 
 export type ProgramsComposition = {
@@ -68,12 +75,17 @@ export function composePrograms(handles: ProgramsHandles): ProgramsComposition {
       ...exerciseVideoFiles,
     }).handles,
   });
+  const checkInForms = composeCheckInFormsFeature({
+    ...handles,
+    ...composeTrainingProgramsFacades({ database: handles.database }).handles,
+  });
 
   return {
     middleware: ({ context }, next) => {
       context.set(exerciseLibraryContext, exerciseLibrary);
       context.set(nutritionLibraryContext, nutritionLibrary);
       context.set(trainingProgramsContext, trainingPrograms);
+      context.set(checkInFormsContext, checkInForms);
       return next();
     },
   };

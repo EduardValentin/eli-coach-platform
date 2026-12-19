@@ -1,0 +1,1 @@
+ALTER TABLE "app"."check_ins" ADD COLUMN "withdrawn_with_series_at" timestamp with time zone;

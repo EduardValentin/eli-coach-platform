@@ -179,6 +179,7 @@ export function createPlatformContainer(options: {
     programWorkStartFacade: sales.facades.programWorkStartFacade,
     publicAppUrl: environment.PUBLIC_APP_URL,
     recipePhotosConfig: environment,
+    weeklyCheckInCallsFacade: clients.facades.weeklyCheckInCallsFacade,
   });
   const platform = composePlatformFeature({
     app: environment,

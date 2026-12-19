@@ -13,6 +13,8 @@ import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import type { OwnCheckInFormView } from "~/bounded-contexts/programs/check-in-forms/public/own-check-in-form";
+import { CLIENT_CHECK_IN_FORM_PATH } from "~/bounded-contexts/programs/check-in-forms/public/paths";
 import { CLIENT_PORTAL_PATH } from "~/bounded-contexts/access/public/paths";
 import {
   CLIENT_PROGRAM_PATH,
@@ -62,6 +64,14 @@ const PUBLISHED = (() => {
   };
 })();
 
+const OPEN_FORM: OwnCheckInFormView = {
+  state: "form",
+  now: "2026-12-16T10:00:00.000Z",
+  dayOne: "2026-12-04T12:00:00.000Z",
+  nextWeeklyCall: null,
+  sentForms: [],
+};
+
 const PUBLISHED_WITH_NOTE = publishedVersion(2, "Squats moved to Friday.");
 
 let dismissals: number;
@@ -77,10 +87,25 @@ afterEach(() => {
   cleanup();
 });
 
+type ProgramPageLoadOf = ProgramPageLoad extends infer Load
+  ? Load extends ProgramPageLoad
+    ? Omit<Load, "checkInForm"> & { checkInForm?: OwnCheckInFormView }
+    : never
+  : never;
+
 function renderProgramPage(
-  loaded: ProgramPageLoad | (() => ProgramPageLoad),
+  loadedProgram: ProgramPageLoadOf | (() => ProgramPageLoadOf),
   search = "",
 ) {
+  const withForm = (load: ProgramPageLoadOf) => ({
+    checkInForm: { state: "no-form" },
+    ...load,
+  });
+  const loaded =
+    typeof loadedProgram === "function"
+      ? () => withForm(loadedProgram())
+      : withForm(loadedProgram);
+
   const router = createMemoryRouter(
     [
       {
@@ -123,6 +148,7 @@ describe("her Program page", () => {
     const { container } = renderProgramPage({
       program: PUBLISHED,
       programStatus: null,
+      checkInForm: OPEN_FORM,
     });
 
     // assert
@@ -137,7 +163,11 @@ describe("her Program page", () => {
 
   it("shows no versions list and still the PDF link with a single published version", async () => {
     // arrange, act
-    renderProgramPage({ program: PUBLISHED, programStatus: null });
+    renderProgramPage({
+      program: PUBLISHED,
+      programStatus: null,
+      checkInForm: OPEN_FORM,
+    });
 
     // assert
     await screen.findByRole("heading", { level: 2, name: "Plan" });
@@ -149,18 +179,54 @@ describe("her Program page", () => {
     ).toBeInTheDocument();
   });
 
-  it("keeps the title and any action on one row once her program is published", async () => {
+  it("puts the actions below the title on a phone and beside it from a tablet up once her program is published", async () => {
     // arrange, act
     const { container } = renderProgramPage({
       program: PUBLISHED,
       programStatus: null,
+      checkInForm: OPEN_FORM,
     });
 
     // assert
     await screen.findByRole("heading", { level: 2, name: "Plan" });
     const header = container.querySelector("header");
-    expect(header).toHaveClass("flex-row", "flex-wrap", "justify-between");
-    expect(header).not.toHaveClass("flex-col");
+    expect(header).toHaveClass("flex-col", "md:flex-row", "md:justify-between");
+  });
+
+  it("shows the check-in form control beside the PDF link in the header of a published program", async () => {
+    // arrange, act
+    const { container } = renderProgramPage({
+      program: PUBLISHED,
+      programStatus: null,
+      checkInForm: OPEN_FORM,
+    });
+
+    // assert
+    await screen.findByRole("heading", { level: 2, name: "Plan" });
+    const header = container.querySelector("header") as HTMLElement;
+    const control = within(header).getByRole("link", { name: "Check-in form" });
+    const pdf = within(header).getByRole("link", { name: /^PDF/ });
+    expect(control).toHaveAttribute("href", CLIENT_CHECK_IN_FORM_PATH);
+    expect(
+      control.compareDocumentPosition(pdf) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("offers no check-in form while her program is on its way", async () => {
+    // arrange, act
+    renderProgramPage({
+      program: { state: "awaiting" },
+      programStatus: NEEDS_DETAILS,
+    });
+
+    // assert
+    expect(await screen.findByText(ON_ITS_WAY)).toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "Check-in form" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Check-in form" }),
+    ).not.toBeInTheDocument();
   });
 
   it("says her program is on its way and shows nothing of the reading view while nothing is published", async () => {
@@ -183,7 +249,11 @@ describe("her Program page", () => {
 
   it("shows her published reading and not the on-its-way panel", async () => {
     // arrange, act
-    renderProgramPage({ program: PUBLISHED, programStatus: null });
+    renderProgramPage({
+      program: PUBLISHED,
+      programStatus: null,
+      checkInForm: OPEN_FORM,
+    });
 
     // assert
     expect(
