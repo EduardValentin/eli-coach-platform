@@ -5,128 +5,82 @@ import {
   templateText,
   type TemplateKey,
 } from "./program-templates";
+import { PROGRAM_LANGUAGES, type ProgramLanguage } from "./vocabulary";
 
-const KEYS: TemplateKey[] = [
-  "missedDay",
-  "block.foundation",
-  "block.hypertrophy",
-  "block.strength",
-  "block.deload",
-  "split.full-body",
-  "split.upper-lower",
-];
+const EVERY_TEMPLATE_KEY: Record<TemplateKey, true> = {
+  legend: true,
+  noWeight: true,
+  warmUp: true,
+  coolDown: true,
+  progression: true,
+  lowEnergy: true,
+  calibration: true,
+  steps: true,
+  missedDay: true,
+  "block.foundation": true,
+  "block.hypertrophy": true,
+  "block.strength": true,
+  "block.deload": true,
+  "split.full-body": true,
+  "split.upper-lower": true,
+};
+const KEYS = Object.keys(EVERY_TEMPLATE_KEY) as TemplateKey[];
+const EVERY_TEXT: [ProgramLanguage, TemplateKey][] = PROGRAM_LANGUAGES.flatMap(
+  (language) =>
+    KEYS.map((key): [ProgramLanguage, TemplateKey] => [language, key]),
+);
 
 describe("templateText", () => {
-  it("returns the English text", () => {
-    // arrange
-    const key = "block.hypertrophy";
-
-    // act
-    const text = templateText(key, "en");
-
-    // assert
-    expect(text).toMatch(/^\*\*Building muscle/);
-  });
-
-  it("falls back to English for Romanian", () => {
-    // arrange
-    const key = "missedDay";
-
-    // act
-    const text = templateText(key, "ro");
-
-    // assert
-    expect(text).toBe(templateText("missedDay", "en"));
-  });
-
-  it.each(KEYS)("has a non-empty English text for %s", (key) => {
-    // arrange
-    const language = "en";
-
+  it.each(EVERY_TEXT)("holds a written %s text for %s", (language, key) => {
     // act
     const text = templateText(key, language);
 
     // assert
-    expect(text.length).toBeGreaterThan(0);
+    expect(text.trim()).not.toBe("");
   });
 
-  it("keeps the bold first line of a block text", () => {
-    // arrange
-    const key = "block.foundation";
-
+  it.each(KEYS)("words %s differently in Romanian and in English", (key) => {
     // act
-    const text = templateText(key, "en");
+    const romanian = templateText(key, "ro");
+    const english = templateText(key, "en");
 
     // assert
-    expect(text).toMatch(/^\*\*Building your base/);
+    expect(romanian).not.toBe(english);
   });
-});
 
-const GUIDE_TEXTS: [TemplateKey, string][] = [
-  [
-    "legend",
-    `**How to read your session**
-**Reps 8–10** — Pick a weight that lets you reach this range with good form.
-**RIR 2** — Reps in reserve: stop each set when you could do about 2 more. RIR 0 means to failure, with good form.`,
-  ],
-  [
-    "noWeight",
-    "No weight listed? Pick one that lets you finish the set at the RIR shown.",
-  ],
-  [
-    "warmUp",
-    `**Warm-up**
-3–5 min of light cardio until you feel warm, then the warm-up on your session page.`,
-  ],
-  [
-    "coolDown",
-    "**Cool-down (optional, 5 min):** Easy walking and a few stretches for the muscles you trained. Hold each stretch 20–30 seconds and breathe slowly.",
-  ],
-  [
-    "progression",
-    "**How to progress:** Each week has its own targets: follow the reps, RIR and weight for the week you're in. If a weight feels too easy or too heavy for the RIR shown, adjust it and write down what you used, so I can set your next weeks from it.",
-  ],
-  [
-    "lowEnergy",
-    "Low-energy session (20–30 min): mobility, an easy walk or light exercises. It still counts.",
-  ],
-  [
-    "calibration",
-    "**Week 1 — finding your weights.** This week is about getting to know the exercises and finding the right weight for each one. Stop every set when you feel you could do about 2-3 more reps. From week 2, we'll push a bit harder.",
-  ],
-  [
-    "steps",
-    `**Daily steps**
-Walking is one of the most underrated tools for health and fat loss. Spread your steps through the day: a short walk after meals counts.`,
-  ],
-];
-
-describe("the standard guide texts", () => {
-  it.each(GUIDE_TEXTS)(
-    "words %s in the standard guide wording",
-    (key, wording) => {
-      // arrange
-      const language = "en";
-
+  it.each(PROGRAM_LANGUAGES)(
+    "holds the weekly-sessions placeholder once, in the Full Body split text only (%s)",
+    (language) => {
       // act
-      const text = templateText(key, language);
+      const bracketed = KEYS.filter((key) =>
+        /[[\]]/.test(templateText(key, language)),
+      );
+      const parts = templateText("split.full-body", language).split("[2–3]");
 
       // assert
-      expect(text).toBe(wording);
+      expect(bracketed).toEqual(["split.full-body"]);
+      expect(parts).toHaveLength(2);
+      expect(parts.join("")).not.toMatch(/[[\]]/);
     },
   );
 
-  it.each(GUIDE_TEXTS)(
-    "reads %s in the same English wording for a Romanian program",
-    (key, wording) => {
+  it.each(PROGRAM_LANGUAGES)(
+    "names the block's training days and leaves no bracket (%s)",
+    (language) => {
       // arrange
-      const language = "ro";
+      const template = templateText("split.full-body", language);
 
       // act
-      const text = templateText(key, language);
+      const filled = [2, 3, 5].map((days) => ({
+        days,
+        text: fillTemplate(template, { days }),
+      }));
 
       // assert
-      expect(text).toBe(wording);
+      for (const { days, text } of filled) {
+        expect(text).toContain(String(days));
+        expect(text).not.toMatch(/[[\]]/);
+      }
     },
   );
 });

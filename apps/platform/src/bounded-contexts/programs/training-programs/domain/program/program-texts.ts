@@ -124,6 +124,8 @@ const BLOCK_PLACEMENTS: Record<BlockTextKey, BlockPlacement> = {
   },
 };
 
+const BLOCK_TEXT_KEYS = Object.keys(BLOCK_PLACEMENTS) as BlockTextKey[];
+
 const GUIDE_KINDS: Record<GuideTextKey, TextKind> = {
   legend: "titled",
   noWeight: "plain",
@@ -320,4 +322,34 @@ export function withStandardText<T extends ProgramTexts>(
   const standard = standardTextOf(texts, target);
 
   return standard === null ? texts : withText(texts, target, standard);
+}
+
+function untouchedTargets(texts: ProgramTexts): ProgramTextTarget[] {
+  const stored = GUIDE_TEXT_KEYS.filter(
+    (key) => texts.guideTexts[key] !== undefined,
+  ).map(guideTarget);
+  const inBlocks = texts.content.plan.blocks.flatMap(
+    (block): ProgramTextTarget[] =>
+      BLOCK_TEXT_KEYS.map((key) => ({
+        kind: "block",
+        blockId: block.id,
+        key,
+      })),
+  );
+
+  return [...stored, ...inBlocks].filter(
+    (target) => !isChangedFromStandard(texts, target),
+  );
+}
+
+export function textsInLanguage<T extends ProgramTexts>(
+  texts: T,
+  language: ProgramLanguage,
+): T {
+  if (language === texts.language) return texts;
+
+  return untouchedTargets(texts).reduce(
+    (switched, target) => withStandardText(switched, target),
+    { ...texts, language },
+  );
 }

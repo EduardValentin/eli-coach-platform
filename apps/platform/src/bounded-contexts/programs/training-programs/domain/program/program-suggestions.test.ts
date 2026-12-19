@@ -4,6 +4,8 @@ import type { LibraryExercise } from "./library-exercise";
 import type { Block, ExerciseRow, PlannedSet } from "./program-content";
 import type { ProgramSetupValues } from "./program-setup";
 import { ProgramSuggestions } from "./program-suggestions";
+import { templateText } from "./program-templates";
+import { SplitTemplate } from "./split-template";
 import { WeekEditing } from "./week-editing";
 
 const SETUP: ProgramSetupValues = {
@@ -195,23 +197,43 @@ describe("ProgramSuggestions", () => {
     });
     expect(block.split.shape).toBe("full-body");
     expect(block.split.name).toBe("");
-    expect(block.split.text).toContain("3x per week");
-    expect(block.introText).toContain("Building your base");
+    expect(block.split.text).toBe(SplitTemplate.of("full-body").text(3, "en"));
+    expect(block.introText).toBe(templateText("block.foundation", "en"));
     expect(block.missedDayNote).not.toBe("");
   });
 
-  it("starts a Romanian program from the English texts", () => {
+  it("starts a Romanian program from the Romanian texts", () => {
     // act
-    const [romanian] = suggestionsOver([]).initialContent({
+    const [block] = suggestionsOver([]).initialContent({
       ...SETUP,
       language: "ro",
     }).plan.blocks;
-    const [english] = suggestionsOver([]).initialContent(SETUP).plan.blocks;
 
     // assert
-    expect(romanian.introText).toBe(english.introText);
-    expect(romanian.split.text).toBe(english.split.text);
+    expect(block.introText).toBe(templateText(`block.${block.type}`, "ro"));
+    expect(block.missedDayNote).toBe(templateText("missedDay", "ro"));
+    expect(block.split.text).toBe(
+      SplitTemplate.of(block.split.shape).text(SETUP.trainingDays, "ro"),
+    );
   });
+
+  it.each(["hypertrophy", "deload"] as const)(
+    "gives a %s block added to a Romanian program a Romanian intro and missed-day note, and the earlier block's split text",
+    (type) => {
+      // arrange
+      const setup: ProgramSetupValues = { ...SETUP, language: "ro" };
+      const suggestions = suggestionsOver([]);
+      const [previous] = suggestions.initialContent(setup).plan.blocks;
+
+      // act
+      const block = suggestions.newBlock(type, 4, { setup, previous });
+
+      // assert
+      expect(block.introText).toBe(templateText(`block.${type}`, "ro"));
+      expect(block.missedDayNote).toBe(templateText("missedDay", "ro"));
+      expect(block.split.text).toBe(previous.split.text);
+    },
+  );
 
   it("places default cardio from the library in a fresh block", () => {
     // act
@@ -289,7 +311,7 @@ describe("ProgramSuggestions", () => {
     }).plan.blocks;
 
     // assert
-    expect(deload.introText).toContain("Recovery on purpose");
+    expect(deload.introText).toBe(templateText("block.deload", "en"));
     expect(deload).toMatchObject({
       weeks: 1,
       calibrationWeek: false,
@@ -314,7 +336,7 @@ describe("ProgramSuggestions", () => {
     expect(next.sessions[0].id).not.toBe(deload.sessions[0].id);
     expect(next.split).toEqual(deload.split);
     expect(next.trainingDays).toBe(deload.trainingDays);
-    expect(next.introText).toContain("Building muscle");
+    expect(next.introText).toBe(templateText("block.hypertrophy", "en"));
     expect(next.cardioSessions.map((cardio) => cardio.name)).toEqual([
       "Easy cardio",
       "Easy cardio",
@@ -355,7 +377,7 @@ describe("ProgramSuggestions newBlock", () => {
     expect(block.sessions.map((session) => session.originId)).toEqual(
       previous.sessions.map((session) => session.originId),
     );
-    expect(block.introText).toContain("Getting stronger");
+    expect(block.introText).toBe(templateText("block.strength", "en"));
   });
 
   it("prefills a Deload from the block before it, one week long", () => {

@@ -8,6 +8,7 @@ import { afterEach, expect, it } from "vitest";
 import { templateText } from "~/bounded-contexts/programs/training-programs/domain/program/program-templates";
 import { documentWordingOf } from "~/bounded-contexts/programs/training-programs/public/document-wording";
 import type { ProgramLanguage } from "~/bounded-contexts/programs/training-programs/public/program-editing";
+import { parseTemplate } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/program-text";
 import {
   COACH_MARK,
   referenceDocumentReading,
@@ -264,23 +265,21 @@ it("prints a guide text still on the English standard in English", () => {
 it("marks a guide text still on the English standard as English, and a rewritten one stays Romanian", () => {
   // arrange
   const reference = referenceDocumentReading("ro");
+  const englishProgression = templateText("progression", "en");
   const reading = {
     ...reference,
-    guideTexts: {
-      ...reference.guideTexts,
-      progression: templateText("progression", "en"),
-    },
+    guideTexts: { ...reference.guideTexts, progression: englishProgression },
   };
+  const [englishBody] = parseTemplate(englishProgression).paragraphs;
 
   // act
   const page = within(renderReading(reading));
 
   // assert
-  expect(
-    page
-      .getByText("Each week has its own targets", { exact: false })
-      .closest("[lang]"),
-  ).toHaveAttribute("lang", "en");
+  expect(page.getByText(englishBody.body).closest("[lang]")).toHaveAttribute(
+    "lang",
+    "en",
+  );
   expect(
     page.getByText(`${COACH_MARK} Walk and stretch.`).closest("[lang]"),
   ).toHaveAttribute("lang", "ro");

@@ -10,6 +10,8 @@ import type { Block } from "~/bounded-contexts/programs/training-programs/public
 import { DocumentWordingProvider } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/document-wording";
 import { exampleDocumentPlan } from "~test-support/published-program-page";
 import { viewerIsIn } from "~test-support/program-reader";
+import { SAMPLE_GUIDE_TEXTS } from "~test-support/sample-program-texts";
+import { standardGuideLines } from "~test-support/standard-texts";
 
 import { DocumentCover } from "./document-cover";
 import { DocumentGlance } from "./document-glance";
@@ -34,7 +36,7 @@ function readingWith({
   publishedAt,
   versionNumber = 1,
   changeNote = "",
-  guideTexts = {},
+  guideTexts = SAMPLE_GUIDE_TEXTS,
   header,
   language = "en",
   example,
@@ -409,6 +411,29 @@ describe("the document's guide to reading a session", () => {
 
     // assert
     expect(screen.getByText(/^Cool-down/)).toBeInTheDocument();
+  });
+
+  it("reads an unstored guide text from the standards in the program's language", () => {
+    // arrange
+    const english = render(
+      <DocumentReadingGuide reading={readingWith({ guideTexts: {} })} />,
+    );
+    const englishText = english.container.textContent;
+    english.unmount();
+
+    // act
+    const romanian = render(
+      <DocumentReadingGuide
+        reading={readingWith({ guideTexts: {}, language: "ro" })}
+      />,
+    );
+
+    // assert
+    const romanianWarmUp = standardGuideLines("warmUp", "ro").at(-1);
+    const englishWarmUp = standardGuideLines("warmUp", "en").at(-1);
+    expect(englishText).toContain(englishWarmUp);
+    expect(romanian.container.textContent).toContain(romanianWarmUp);
+    expect(romanian.container.textContent).not.toContain(englishWarmUp);
   });
 
   it("reads the guide's own wording in Romanian for a Romanian program, inside the document", () => {

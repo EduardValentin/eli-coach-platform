@@ -50,8 +50,11 @@ import {
   type ExerciseRow,
   type LibraryExercise,
   type ProgramContent,
+  SplitTemplate,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
+import { parseTemplate } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/program-text";
 import { templateText } from "~/bounded-contexts/programs/training-programs/domain/program/program-templates";
+import { standardGuideTexts } from "~/bounded-contexts/programs/training-programs/domain/program/program-texts";
 import { frameworkModeAction } from "~/composition-root/test-support/framework-mode-action";
 import { Toaster } from "~/shared/design-system/toast";
 import { viewerIsIn } from "~test-support/program-reader";
@@ -66,6 +69,7 @@ type User = ReturnType<typeof userEvent.setup>;
 
 const CLIENT_ID = "c1";
 const SAVE_DELAY_MS = 800;
+const RETRY_INTERVAL_MS = 15_000;
 const TIME_ZONE = "Europe/Bucharest";
 const OPENED_AT = "2026-12-16T12:00:00.000Z";
 const FIRST_SAVE_AT = "2026-12-16T12:01:00.000Z";
@@ -80,6 +84,12 @@ const RESET = "Reset to standard text";
 const NOTICE = "Standard text restored";
 const OWN_WARM_UP = "Ten minutes on the bike.";
 const WARM_UP_STANDARD = templateText("warmUp", "en");
+const FOUNDATION_TITLE = parseTemplate(
+  templateText("block.foundation", "en"),
+).title;
+const HYPERTROPHY_TITLE = parseTemplate(
+  templateText("block.hypertrophy", "en"),
+).title;
 const FULL_BODY_B_SUPERSET =
   "Full Body B supersets two exercises on the same muscle";
 
@@ -241,6 +251,7 @@ function laterDraft(now: string, overrides: Partial<DraftView> = {}) {
 }
 
 type SaveRequestBody = {
+  language: string;
   content: ProgramContent;
   guideTexts: Record<string, string>;
   changeNote: string;
@@ -411,8 +422,14 @@ function topBar(): HTMLElement {
   return banner;
 }
 
+const SHEET_NAMES = (["en", "ro"] as const).map((language) =>
+  documentWordingOf(language).cover.documentLabel("Ana Popescu"),
+);
+
 function sheet(): HTMLElement {
-  return screen.getByRole("article", { name: "Ana Popescu program" });
+  return screen.getByRole("article", {
+    name: (name) => SHEET_NAMES.includes(name),
+  });
 }
 
 function placeTitle(): HTMLElement {
@@ -494,6 +511,19 @@ async function letNoticesClose() {
 async function resetText(user: User, name: string) {
   await user.click(screen.getByRole("button", { name: `Edit ${name}` }));
   await user.click(screen.getByRole("button", { name: RESET }));
+}
+
+async function chooseOption(user: User, field: string, option: string) {
+  await user.click(screen.getByRole("combobox", { name: field }));
+  await user.click(await screen.findByRole("option", { name: option }));
+}
+
+function chooseLevel(user: User, level: string) {
+  return chooseOption(user, "Level", level);
+}
+
+function chooseLanguage(user: User, language: string) {
+  return chooseOption(user, "Language", language);
 }
 
 async function resetOwnWarmUp(user: User) {
@@ -653,7 +683,7 @@ describe("the Texts tab", () => {
     expect(
       within(sheet()).getByRole("region", { name: "Hypertrophy" }),
     ).toBeInTheDocument();
-    expect(within(sheet()).getByText(/^Building muscle/)).toBeInTheDocument();
+    expect(within(sheet()).getByText(HYPERTROPHY_TITLE)).toBeInTheDocument();
   });
 
   it("Texts has no Add block, no problem marks and no library, and keeps the top bar's draft controls", async () => {
@@ -788,7 +818,7 @@ describe("what the Texts tab shows", () => {
     // assert
     const document = within(sheet());
     await waitFor(() =>
-      expect(document.getByText(/^Building your base/)).toBeInTheDocument(),
+      expect(document.getByText(FOUNDATION_TITLE)).toBeInTheDocument(),
     );
     expect(
       document.getByRole("heading", { name: /^16–22\sDecember$/ }),
@@ -1139,9 +1169,7 @@ describe("ended blocks in Texts", () => {
         "This block ended 31 December. Ana has trained it, so it can’t be changed.",
       ),
     ).toBeInTheDocument();
-    expect(
-      within(sheet()).getByText(/^Building your base/),
-    ).toBeInTheDocument();
+    expect(within(sheet()).getByText(FOUNDATION_TITLE)).toBeInTheDocument();
     expect(
       within(sheet()).queryAllByRole("button", { name: /^Edit / }),
     ).toHaveLength(0);
@@ -1181,7 +1209,11 @@ describe("Structure and Texts together", () => {
     await switchTo(user, "Texts");
 
     // assert
-    expect(sheet()).toHaveTextContent(/Your split\s?Upper \/ Lower, 4x/);
+    const [, description] = SplitTemplate.of("upper-lower")
+      .text(4, "en")
+      .split("\n");
+    expect(description).toBeTruthy();
+    expect(sheet()).toHaveTextContent(description);
   });
 
   it("the calibration text follows the block's calibration week and keeps what she wrote", async () => {
@@ -1606,6 +1638,153 @@ describe("resetting a text to its standard", () => {
   });
 });
 
+describe("changing the program's language", () => {
+  const ROMANIAN_WARM_UP_TITLE = parseTemplate(
+    templateText("warmUp", "ro"),
+  ).title;
+
+  beforeEach(() => {
+    storedView = draftView({ guideTexts: standardGuideTexts("en") });
+  });
+
+  it("turns every untouched text to the new language and saves the language with the texts in one save", async () => {
+    // arrange
+    answerSaves(savedAt(FIRST_SAVE_AT));
+    const user = await renderBuilder(structureAt("plan"));
+
+    // act
+    await chooseLanguage(user, "Romanian");
+    await advance(SAVE_DELAY_MS);
+
+    // assert
+    await waitFor(() => expect(saveRequests).toHaveLength(1));
+    const [save] = saveRequests;
+    expect(save.language).toBe("ro");
+    expect(save.guideTexts).toEqual(standardGuideTexts("ro"));
+    for (const block of save.content.plan.blocks) {
+      expect(block.introText).toBe(templateText(`block.${block.type}`, "ro"));
+    }
+
+    // act
+    await switchTo(user, "Texts");
+
+    // assert
+    expect(
+      within(sheet()).getByText(ROMANIAN_WARM_UP_TITLE),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(CHANGED)).not.toBeInTheDocument();
+  });
+
+  it("keeps a text she rewrote, marked as changed, and resets it to the new language", async () => {
+    // arrange
+    answerSaves(savedAt(FIRST_SAVE_AT));
+    const user = await renderBuilder(textsAt("plan"));
+    await rewrite(user, "Warm-up", OWN_WARM_UP);
+    await switchTo(user, "Structure");
+
+    // act
+    await chooseLanguage(user, "Romanian");
+    await switchTo(user, "Texts");
+
+    // assert
+    expect(within(sheet()).getByText(OWN_WARM_UP)).toBeInTheDocument();
+    expect(
+      within(sheet()).getByRole("button", { name: "Edit Warm-up" }),
+    ).toHaveAccessibleDescription(CHANGED);
+
+    // act
+    await resetText(user, "Warm-up");
+    await advance(SAVE_DELAY_MS);
+
+    // assert
+    await waitFor(() =>
+      expect(saveRequests.at(-1)?.guideTexts.warmUp).toBe(
+        templateText("warmUp", "ro"),
+      ),
+    );
+  });
+
+  it("turns the texts back when she chooses the first language again", async () => {
+    // arrange
+    answerSaves(savedAt(FIRST_SAVE_AT));
+    const user = await renderBuilder(structureAt("plan"));
+
+    // act
+    await chooseLanguage(user, "Romanian");
+    await chooseLanguage(user, "English");
+    await advance(SAVE_DELAY_MS);
+
+    // assert
+    await waitFor(() => expect(saveRequests.length).toBeGreaterThan(0));
+    const last = saveRequests.at(-1);
+    expect(last?.language).toBe("en");
+    expect(last?.guideTexts).toEqual(standardGuideTexts("en"));
+  });
+
+  it("changes no text when only the level changes", async () => {
+    // arrange
+    answerSaves(savedAt(FIRST_SAVE_AT));
+    const user = await renderBuilder(structureAt("plan"));
+
+    // act
+    await chooseLevel(user, "Intermediate");
+    await advance(SAVE_DELAY_MS);
+
+    // assert
+    await waitFor(() => expect(saveRequests).toHaveLength(1));
+    const [save] = saveRequests;
+    expect(save.guideTexts).toEqual(standardGuideTexts("en"));
+    expect(save.content.plan.blocks[0].introText).toBe(
+      beginnerPlan().plan.blocks[0].introText,
+    );
+  });
+
+  it("a switch that could not be saved is retried whole", async () => {
+    // arrange
+    answerSaves(failing);
+    const user = await renderBuilder(structureAt("plan"));
+    await chooseLanguage(user, "Romanian");
+    await advance(SAVE_DELAY_MS);
+    await screen.findByRole("alert");
+    answerSaves(savedAt(FIRST_SAVE_AT));
+
+    // act
+    await advance(RETRY_INTERVAL_MS);
+
+    // assert
+    await waitFor(() =>
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument(),
+    );
+    expect(saveRequests.at(-1)).toMatchObject({
+      language: "ro",
+      guideTexts: standardGuideTexts("ro"),
+    });
+  });
+
+  it("leaves a draft that stores no guide texts without any", async () => {
+    // arrange
+    storedView = draftView();
+    answerSaves(savedAt(FIRST_SAVE_AT));
+    const user = await renderBuilder(structureAt("plan"));
+
+    // act
+    await chooseLanguage(user, "Romanian");
+    await advance(SAVE_DELAY_MS);
+
+    // assert
+    await waitFor(() => expect(saveRequests).toHaveLength(1));
+    expect(saveRequests[0].guideTexts).toEqual({});
+
+    // act
+    await switchTo(user, "Texts");
+
+    // assert
+    expect(
+      within(sheet()).getByText(ROMANIAN_WARM_UP_TITLE),
+    ).toBeInTheDocument();
+  });
+});
+
 describe("a Romanian draft", () => {
   it("shows the program-wide part in Romanian with its editing controls in English", async () => {
     // arrange
@@ -1720,15 +1899,14 @@ describe("a Romanian draft", () => {
     answerSaves(savedAt(FIRST_SAVE_AT));
     const user = await renderBuilder(textsAt("plan"));
     await writeInto(user, `${FOCUS} (optional)`, "◆ accent pe tehnică");
-    const chooseLanguage = async (name: "English" | "Romanian") => {
+    const chooseLanguageFromTexts = async (name: "English" | "Romanian") => {
       await switchTo(user, "Structure");
-      await user.click(screen.getByRole("combobox", { name: "Language" }));
-      await user.click(await screen.findByRole("option", { name }));
+      await chooseLanguage(user, name);
       await switchTo(user, "Texts");
     };
 
     // act
-    await chooseLanguage("Romanian");
+    await chooseLanguageFromTexts("Romanian");
 
     // assert
     expect(
@@ -1739,7 +1917,7 @@ describe("a Romanian draft", () => {
     expect(screen.getByText("◆ accent pe tehnică")).toBeInTheDocument();
 
     // act
-    await chooseLanguage("English");
+    await chooseLanguageFromTexts("English");
 
     // assert
     expect(

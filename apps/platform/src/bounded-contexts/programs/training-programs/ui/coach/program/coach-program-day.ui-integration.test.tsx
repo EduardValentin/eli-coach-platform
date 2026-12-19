@@ -23,6 +23,7 @@ import {
 
 import { CoachProgram } from "./coach-program";
 import { spokenText, viewerIsIn } from "~test-support/program-reader";
+import { SAMPLE_GUIDE_TEXTS } from "~test-support/sample-program-texts";
 import { stubMatchMedia } from "~test-support/viewport";
 
 const MONDAY_OF_WEEK_1 = "/?week=1&day=mon";
@@ -316,7 +317,7 @@ function programWithDays(changes: DayChanges = {}): PublishedProgramPage {
     ...page,
     reading: {
       ...page.reading,
-      guideTexts: changes.guideTexts ?? page.reading.guideTexts,
+      guideTexts: changes.guideTexts ?? SAMPLE_GUIDE_TEXTS,
       level: changes.level ?? page.reading.level,
       libraryExercises: LIBRARY.map((exercise) =>
         changes.archived?.includes(exercise)
@@ -870,6 +871,7 @@ describe("an opened session day's own texts", () => {
         hypertrophyRows,
         hypertrophy: { calibrationWeek: true },
         guideTexts: {
+          ...SAMPLE_GUIDE_TEXTS,
           calibration: "**Week one.** Start light and write it all down.",
         },
       }),
@@ -962,7 +964,7 @@ describe("an opened session day's own texts", () => {
     await renderPage(
       programWithDays({
         hypertrophy: { calibrationWeek: true },
-        guideTexts: { calibration: "" },
+        guideTexts: { ...SAMPLE_GUIDE_TEXTS, calibration: "" },
       }),
       "/?week=5&day=mon",
     );
@@ -1324,7 +1326,7 @@ describe("the exercise detail", () => {
     ).toHaveAttribute("href", `/coach/training/exercises/${SQUAT.id}`);
   });
 
-  it("reads the standard how to progress for a row on the default rule and the row's own words for a custom rule", async () => {
+  it("reads the program's how to progress for a row on the default rule and the row's own words for a custom rule", async () => {
     // arrange
     const user = userEvent.setup();
     await renderPage(programWithDays(), MONDAY_OF_WEEK_1);
@@ -1333,7 +1335,7 @@ describe("the exercise detail", () => {
     await user.click(
       within(openedDay()).getByRole("button", { name: "Back squat" }),
     );
-    const standard = progressionOf(
+    const byDefault = progressionOf(
       await screen.findByRole("dialog", { name: "Back squat" }),
     );
     await user.keyboard("{Escape}");
@@ -1345,8 +1347,10 @@ describe("the exercise detail", () => {
     );
 
     // assert
-    expect(standard).toMatch(/^Each week has its own targets: follow the reps/);
-    expect(standard).not.toContain("*");
+    expect(byDefault).toMatch(
+      /^Each week has its own targets: follow the reps/,
+    );
+    expect(byDefault).not.toContain("*");
     expect(custom).toBe("Add two reps each week.");
   });
 });

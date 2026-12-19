@@ -544,6 +544,7 @@ export class TrainingProgramsJourney {
   /** Her client id: approved, purchase made, a draft version 1 that passes every publish rule, nothing published. */
   async clientWithPublishableDraft(
     admission: ClientAdmission,
+    setup: ProgramSetupRequest = PREFILLED_BEGINNER_SETUP,
   ): Promise<string> {
     const squat = await this.library.createAccepted(COACH_SESSION, BACK_SQUAT);
     const clientId = await this.approvedClient(
@@ -551,7 +552,7 @@ export class TrainingProgramsJourney {
       regularSubmission(),
       admission,
     );
-    await this.start(clientId, PREFILLED_BEGINNER_SETUP);
+    await this.start(clientId, setup);
     await this.saveOverStoredDraft(clientId, filledPlan(squat.id));
 
     return clientId;

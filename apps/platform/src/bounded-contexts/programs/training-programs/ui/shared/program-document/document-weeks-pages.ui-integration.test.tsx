@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { planWeekAt } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/week-view";
 import { dayPlanName } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/week-wording";
 import { exampleDocumentPlan } from "~test-support/published-program-page";
+import { SAMPLE_GUIDE_TEXTS } from "~test-support/sample-program-texts";
 
 import { BlockOpener } from "./block-opener";
 import { documentReadingOf, type DocumentReading } from "./document-reading";
@@ -17,7 +18,10 @@ import { WeekOverviewPage } from "./week-overview-page";
 type ExampleChanges = Parameters<typeof exampleDocumentPlan>[0];
 
 function readingWith(example?: ExampleChanges): DocumentReading {
-  const { plan, reading } = exampleDocumentPlan(example);
+  const { plan, reading } = exampleDocumentPlan({
+    guideTexts: SAMPLE_GUIDE_TEXTS,
+    ...example,
+  });
 
   return documentReadingOf({
     plan,

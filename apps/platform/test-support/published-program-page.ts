@@ -4,6 +4,7 @@ import {
   type BlockType,
   type CardioSession,
   type ExerciseRow,
+  type GuideTexts,
   type LibraryExercise,
   type Session,
   type Weekday,
@@ -165,6 +166,7 @@ type ExampleChanges = {
   coachingEnded?: boolean;
   foundation?: Partial<Block>;
   hypertrophy?: Partial<Block>;
+  guideTexts?: GuideTexts;
 };
 
 /**
@@ -219,7 +221,7 @@ export function examplePublishedPage(
         nutritionNotes: "",
         lifestyleNotes: "",
       },
-      guideTexts: {},
+      guideTexts: changes.guideTexts ?? {},
       level: "beginner",
       language: "en",
       libraryExercises: [SQUAT, WALK],

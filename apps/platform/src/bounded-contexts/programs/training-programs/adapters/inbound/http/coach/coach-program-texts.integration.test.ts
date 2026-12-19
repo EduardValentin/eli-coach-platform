@@ -29,6 +29,7 @@ import {
   SIGNED_OUT,
   TrainingProgramsJourney,
 } from "~integration-test-config/training-programs-journey";
+import { templateText } from "~/bounded-contexts/programs/training-programs/domain/program/program-templates";
 import { standardGuideTexts } from "~/bounded-contexts/programs/training-programs/domain/program/program-texts";
 import type {
   GuideTexts,
@@ -89,6 +90,28 @@ describe("a version's guide texts and change note", () => {
     const [draft] = await programs.versionRowsOf(clientId);
     expect(draft?.guideTexts).toEqual(standardGuideTexts("en"));
     expect(draft?.changeNote).toBe("");
+  });
+
+  it("stores the Romanian standards in a new Romanian program's draft", async () => {
+    // arrange
+    const clientId = await programs.approvedClient(ANA_CLIENT);
+
+    // act
+    await programs.start(clientId, {
+      ...PREFILLED_BEGINNER_SETUP,
+      language: "ro",
+    });
+
+    // assert
+    const [draft] = await programs.versionRowsOf(clientId);
+    expect(draft?.guideTexts).toEqual(standardGuideTexts("ro"));
+    expect(draft?.guideTexts).not.toEqual(standardGuideTexts("en"));
+    const { blocks } = (await draftContentOf(clientId)).plan;
+    expect(blocks.length).toBeGreaterThan(0);
+    for (const block of blocks) {
+      expect(block.introText).toBe(templateText(`block.${block.type}`, "ro"));
+      expect(block.missedDayNote).toBe(templateText("missedDay", "ro"));
+    }
   });
 
   it("stores a draft saved with every kind of text as sent", async () => {

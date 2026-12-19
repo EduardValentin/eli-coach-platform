@@ -18,6 +18,7 @@ import {
   standardTextOf,
   textKindOf,
   textOf,
+  textsInLanguage,
   textsToWrite,
   withStandardText,
   withText,
@@ -488,7 +489,6 @@ describe("standardTextOf", () => {
     expect(intro).toBe(templateText("block.foundation", "en"));
     expect(missedDay).toBe(templateText("missedDay", "en"));
     expect(split).toBe(SplitTemplate.of("full-body").text(3, "en"));
-    expect(split).toContain("Full Body, 3x per week");
   });
 
   it("follows the block as it is now", () => {
@@ -512,11 +512,11 @@ describe("standardTextOf", () => {
 
     // assert
     expect(intro).toBe(templateText("block.strength", "en"));
-    expect(twoDaySplit).toContain("Full Body, 2x per week");
-    expect(upperLowerSplit).toContain("Upper / Lower, 4x per week");
+    expect(twoDaySplit).toBe(SplitTemplate.of("full-body").text(2, "en"));
+    expect(upperLowerSplit).toBe(SplitTemplate.of("upper-lower").text(4, "en"));
   });
 
-  it("is the English text in a Romanian program", () => {
+  it("is the Romanian text in a Romanian program", () => {
     // arrange
     const texts: ProgramTexts = { ...newTexts(), language: "ro" };
 
@@ -524,7 +524,7 @@ describe("standardTextOf", () => {
     const standard = standardTextOf(texts, guide("warmUp"));
 
     // assert
-    expect(standard).toBe(templateText("warmUp", "en"));
+    expect(standard).toBe(templateText("warmUp", "ro"));
   });
 });
 
@@ -778,5 +778,205 @@ describe("withStandardText", () => {
 
     // assert
     expect(edited).toEqual(before);
+  });
+});
+
+describe("textsInLanguage", () => {
+  it("turns every text of an untouched program to the new language's standards, none of them changed", () => {
+    // arrange
+    const texts = newTexts();
+
+    // act
+    const switched = textsInLanguage(texts, "ro");
+
+    // assert
+    expect(switched.language).toBe("ro");
+    expect(switched.guideTexts).toEqual(standardGuideTexts("ro"));
+    for (const each of switched.content.plan.blocks) {
+      expect(each.introText).toBe(templateText(`block.${each.type}`, "ro"));
+      expect(each.missedDayNote).toBe(templateText("missedDay", "ro"));
+      expect(each.split.text).toBe(
+        SplitTemplate.of(each.split.shape).text(each.trainingDays, "ro"),
+      );
+    }
+    expect(
+      everyTarget(switched).filter((target) =>
+        isChangedFromStandard(switched, target),
+      ),
+    ).toEqual([]);
+  });
+
+  it("gives the first language's texts back when she switches back", () => {
+    // arrange
+    const texts = newTexts();
+
+    // act
+    const back = textsInLanguage(textsInLanguage(texts, "ro"), "en");
+
+    // assert
+    expect(back).toEqual(texts);
+  });
+
+  it("returns the texts it was given for the language they are in", () => {
+    // arrange
+    const texts = newTexts();
+
+    // act
+    const same = textsInLanguage(texts, "en");
+
+    // assert
+    expect(same).toBe(texts);
+  });
+
+  it("keeps a text she rewrote, which then reads as changed and resets to the new language", () => {
+    // arrange
+    const first = newTexts().content.plan.blocks[0];
+    const arranged = withText(
+      withText(newTexts(), guide("warmUp"), "Ten minutes on the bike."),
+      block(first.id, "intro"),
+      "**Mine**\nMy own intro.",
+    );
+
+    // act
+    const switched = textsInLanguage(arranged, "ro");
+
+    // assert
+    expect(textOf(switched, guide("warmUp"))).toBe("Ten minutes on the bike.");
+    expect(textOf(switched, block(first.id, "intro"))).toBe(
+      "**Mine**\nMy own intro.",
+    );
+    expect(isChangedFromStandard(switched, guide("warmUp"))).toBe(true);
+    expect(isChangedFromStandard(switched, block(first.id, "intro"))).toBe(
+      true,
+    );
+    expect(
+      textOf(withStandardText(switched, guide("warmUp")), guide("warmUp")),
+    ).toBe(templateText("warmUp", "ro"));
+    expect(textOf(switched, guide("steps"))).toBe(templateText("steps", "ro"));
+  });
+
+  it("keeps an emptied text empty", () => {
+    // arrange
+    const arranged = withText(newTexts(), guide("warmUp"), "");
+
+    // act
+    const switched = textsInLanguage(arranged, "ro");
+
+    // assert
+    expect(textOf(switched, guide("warmUp"))).toBe("");
+    expect(textsToWrite(switched, [guide("warmUp")])).toBe(1);
+  });
+
+  it("keeps texts that hold an earlier wording", () => {
+    // arrange
+    const base = newTexts();
+    const arranged: ProgramTexts = {
+      ...base,
+      guideTexts: Object.fromEntries(
+        GUIDE_TEXT_KEYS.map((key) => [key, `Earlier wording of ${key}.`]),
+      ),
+      content: {
+        ...base.content,
+        plan: {
+          blocks: base.content.plan.blocks.map((each) => ({
+            ...each,
+            introText: "Earlier wording.",
+            missedDayNote: "Earlier wording.",
+            split: { ...each.split, text: "Earlier wording." },
+          })),
+        },
+      },
+    };
+
+    // act
+    const switched = textsInLanguage(arranged, "ro");
+
+    // assert
+    expect(switched.guideTexts).toEqual(arranged.guideTexts);
+    expect(switched.content).toEqual(arranged.content);
+    expect(switched.language).toBe("ro");
+  });
+
+  it("keeps an intro left from another block type and a split text left from other training days", () => {
+    // arrange
+    const arranged = withFirstBlock(newTexts(), {
+      type: "strength",
+      trainingDays: 2,
+    });
+
+    // act
+    const switched = textsInLanguage(arranged, "ro");
+
+    // assert
+    const [before] = arranged.content.plan.blocks;
+    const [after] = switched.content.plan.blocks;
+    expect(after.introText).toBe(before.introText);
+    expect(after.split.text).toBe(before.split.text);
+    expect(after.missedDayNote).toBe(templateText("missedDay", "ro"));
+  });
+
+  it("leaves an unstored guide text unstored", () => {
+    // arrange
+    const arranged: ProgramTexts = { ...newTexts(), guideTexts: {} };
+
+    // act
+    const switched = textsInLanguage(arranged, "ro");
+
+    // assert
+    expect(switched.guideTexts).toEqual({});
+    expect(guideText(switched, "warmUp")).toBe(templateText("warmUp", "ro"));
+  });
+
+  it("switches only the guide texts the draft stores", () => {
+    // arrange
+    const arranged: ProgramTexts = {
+      ...newTexts(),
+      guideTexts: { warmUp: templateText("warmUp", "en"), steps: "Mine." },
+    };
+
+    // act
+    const switched = textsInLanguage(arranged, "ro");
+
+    // assert
+    expect(switched.guideTexts).toEqual({
+      warmUp: templateText("warmUp", "ro"),
+      steps: "Mine.",
+    });
+  });
+
+  it("leaves the version texts, a block's note and the change note as they are", () => {
+    // arrange
+    const first = newTexts().content.plan.blocks[0];
+    const written: [ProgramTextTarget, string][] = [
+      [version("focus"), "Learn the squat."],
+      [version("personalNote"), "A note for you."],
+      [version("nutrition"), "**Eat**\nWell."],
+      [block(first.id, "note"), "A block note."],
+      [version("changeNote"), "What changed."],
+    ];
+    const arranged = written.reduce(
+      (texts, [target, text]) => withText(texts, target, text),
+      newTexts(),
+    );
+
+    // act
+    const switched = textsInLanguage(arranged, "ro");
+
+    // assert
+    for (const [target, text] of written) {
+      expect(textOf(switched, target)).toBe(text);
+    }
+  });
+
+  it("does not change the texts it was given", () => {
+    // arrange
+    const texts = newTexts();
+    const before = structuredClone(texts);
+
+    // act
+    textsInLanguage(texts, "ro");
+
+    // assert
+    expect(texts).toEqual(before);
   });
 });

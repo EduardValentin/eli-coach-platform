@@ -14,6 +14,7 @@ import type {
 import type { ProgramSetupValues } from "./program-setup";
 import { ProgramSuggestions } from "./program-suggestions";
 import { RowWeeks } from "./row-weeks";
+import { SplitTemplate } from "./split-template";
 
 const SETUP: ProgramSetupValues = {
   goal: "Lose fat",
@@ -390,7 +391,9 @@ describe("BlockEditing blockWithSplit", () => {
       shape: "upper-lower",
       name: "My split",
     });
-    expect(next.split.text).toMatch(/^\*\*Your split: Upper \/ Lower/);
+    expect(next.split.text).toBe(
+      SplitTemplate.of("upper-lower").text(start.trainingDays, "en"),
+    );
     expect(next.sessions.map((session) => session.name)).toEqual([
       "Lower A",
       "Upper A",
@@ -403,6 +406,22 @@ describe("BlockEditing blockWithSplit", () => {
     expect(
       Object.values(next.calendar).filter((entry) => entry.kind === "session"),
     ).toHaveLength(3);
+  });
+
+  it("writes the new split's text in Romanian for a Romanian program", () => {
+    // arrange
+    const start = filledBlock(2, 2, 2);
+
+    // act
+    const next = blockEditing().blockWithSplit(start, "upper-lower", "ro");
+
+    // assert
+    expect(next.split.text).toBe(
+      SplitTemplate.of("upper-lower").text(start.trainingDays, "ro"),
+    );
+    expect(next.split.text).not.toBe(
+      SplitTemplate.of("upper-lower").text(start.trainingDays, "en"),
+    );
   });
 });
 
