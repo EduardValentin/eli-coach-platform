@@ -76,8 +76,8 @@ export function composeCheckInFormsFeature(
         attachmentContentsPort: new SharpAttachmentContentsAdapter(
           createFileTypeReaderAdapter(),
         ),
+        unitOfWorkPort: { run: unitOfWork },
       }),
-      unitOfWork,
     }),
     ownCheckInFormController: new OwnCheckInFormController({
       readOwnCheckInFormUseCase: new ReadOwnCheckInFormUseCase({

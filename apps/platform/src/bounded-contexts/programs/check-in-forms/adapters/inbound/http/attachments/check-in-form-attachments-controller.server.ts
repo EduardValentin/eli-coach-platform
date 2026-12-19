@@ -14,11 +14,9 @@ import {
   attachmentRefusedSchema,
 } from "~/bounded-contexts/programs/check-in-forms/public/check-in-form-attachments";
 import { readFormDataRequestBody } from "~/shared/http/index.server";
-import type { UnitOfWork } from "~/shared/http/unit-of-work";
 
 type CheckInFormAttachmentsControllerOptions = {
   addCheckInFormAttachmentUseCase: AddCheckInFormAttachmentUseCase;
-  unitOfWork: UnitOfWork;
 };
 
 type ReceivedAttachment = { sendId: string; file: File };
@@ -62,13 +60,11 @@ export class CheckInFormAttachmentsController {
     }
 
     const bytes = new Uint8Array(await received.file.arrayBuffer());
-    const result = await this.options.unitOfWork(() =>
-      this.options.addCheckInFormAttachmentUseCase.execute({
-        authSubjectId: client.authSubjectId,
-        sendId: received.sendId,
-        file: { name: received.file.name, bytes },
-      }),
-    );
+    const result = await this.options.addCheckInFormAttachmentUseCase.execute({
+      authSubjectId: client.authSubjectId,
+      sendId: received.sendId,
+      file: { name: received.file.name, bytes },
+    });
 
     return answerTo(result);
   }

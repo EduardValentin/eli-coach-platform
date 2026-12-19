@@ -3,6 +3,7 @@ import type { ClockPort } from "../clock-port";
 import type { AttachmentContentsPort } from "./attachment-contents-port";
 import {
   type AttachmentKind,
+  type AttachmentReference,
   CheckInFormAttachment,
   MAX_ATTACHMENT_BYTES,
   MAX_ATTACHMENTS_PER_FORM,
@@ -15,6 +16,7 @@ import type { CheckInFormsPort } from "./check-in-forms-port";
 import type { CoachingEndedPort } from "./coaching-ended-port";
 import type { OwnClientPort } from "./own-client-port";
 import type { PublishedProgramPort } from "./published-program-port";
+import type { UnitOfWorkPort } from "./unit-of-work-port";
 
 export type AttachmentRefusal =
   | "wrong-kind"
@@ -56,6 +58,7 @@ type AddCheckInFormAttachmentUseCaseOptions = {
   attachmentContentsPort: AttachmentContentsPort;
   checkInFormIdsPort: CheckInFormIdsPort;
   clockPort: ClockPort;
+  unitOfWorkPort: UnitOfWorkPort;
 };
 
 type Adder =
@@ -63,11 +66,26 @@ type Adder =
   | { status: "refused"; refusal: AttachmentRefusal }
   | { status: "found"; clientId: string };
 
-type Prepared = { kind: AttachmentKind; bytes: Uint8Array };
+type Adding = {
+  clientId: string;
+  sendId: string;
+  fileName: string;
+  prepared: { kind: AttachmentKind; bytes: Uint8Array };
+};
+
+type Recorded =
+  | { status: "refused"; refusal: AttachmentRefusal }
+  | {
+      status: "added";
+      attachment: AddedAttachment;
+      dropped: CheckInFormAttachment[];
+    };
 
 type Room =
   | { status: "refused"; refusal: AttachmentRefusal }
   | { status: "room"; droppable: CheckInFormAttachment[] };
+
+type NewFile = { reference: AttachmentReference | null };
 
 export class AddCheckInFormAttachmentUseCase {
   constructor(
@@ -93,27 +111,19 @@ export class AddCheckInFormAttachmentUseCase {
       return contents;
     }
 
-    const storedAt = this.options.clockPort.now();
-    const room = await this.roomFor({
-      clientId: adder.clientId,
-      sendId: command.sendId,
-      now: storedAt,
-    });
-    if (room.status === "refused") {
-      return room;
-    }
-
-    const dropped = await this.dropOldest(room.droppable);
-    const attachment = await this.stored({
+    const recorded = await this.recordedTogether({
       clientId: adder.clientId,
       sendId: command.sendId,
       fileName: CheckInFormAttachment.fileNameOf(command.file.name),
       prepared: contents,
-      storedAt,
     });
-    await this.deleteFilesOf(dropped);
+    if (recorded.status === "refused") {
+      return recorded;
+    }
 
-    return { status: "added", attachment };
+    await this.deleteFilesOf(recorded.dropped);
+
+    return { status: "added", attachment: recorded.attachment };
   }
 
   private async adderOf(authSubjectId: string): Promise<Adder> {
@@ -131,6 +141,57 @@ export class AddCheckInFormAttachmentUseCase {
     return program === null
       ? { status: "refused", refusal: "no-program" }
       : { status: "found", clientId };
+  }
+
+  /** A file stored for a unit of work that does not commit is deleted again. */
+  private async recordedTogether(adding: Adding): Promise<Recorded> {
+    const newFile: NewFile = { reference: null };
+
+    try {
+      return await this.options.unitOfWorkPort.run(() =>
+        this.recorded(adding, newFile),
+      );
+    } catch (error) {
+      if (newFile.reference !== null) {
+        await this.deleteQuietly(newFile.reference);
+      }
+      throw error;
+    }
+  }
+
+  private async recorded(adding: Adding, newFile: NewFile): Promise<Recorded> {
+    const storedAt = this.options.clockPort.now();
+    const room = await this.roomFor({ ...adding, now: storedAt });
+    if (room.status === "refused") {
+      return room;
+    }
+
+    const dropped = await this.dropOldest(room.droppable);
+    const id = this.options.checkInFormIdsPort.generate();
+    newFile.reference = await this.options.checkInFormAttachmentStorePort.store(
+      { clientId: adding.clientId, attachmentId: id },
+      adding.prepared.bytes,
+    );
+    const attachment = {
+      id,
+      kind: adding.prepared.kind,
+      name: adding.fileName,
+      sizeBytes: adding.prepared.bytes.byteLength,
+    };
+    await this.options.checkInFormAttachmentsPort.add(
+      CheckInFormAttachment.added({
+        id,
+        clientId: adding.clientId,
+        sendId: adding.sendId,
+        kind: attachment.kind,
+        fileName: attachment.name,
+        sizeBytes: attachment.sizeBytes,
+        storedAt,
+        reference: newFile.reference,
+      }),
+    );
+
+    return { status: "added", attachment, dropped };
   }
 
   private async roomFor(adding: {
@@ -165,7 +226,7 @@ export class AddCheckInFormAttachmentUseCase {
     };
   }
 
-  /** Removes the records only; their files go once the new record exists. */
+  /** Removes the records only; their files go once the new record is committed. */
   private async dropOldest(
     droppable: readonly CheckInFormAttachment[],
   ): Promise<CheckInFormAttachment[]> {
@@ -184,53 +245,18 @@ export class AddCheckInFormAttachmentUseCase {
     return dropped;
   }
 
-  private async stored(adding: {
-    clientId: string;
-    sendId: string;
-    fileName: string;
-    prepared: Prepared;
-    storedAt: Date;
-  }): Promise<AddedAttachment> {
-    const id = this.options.checkInFormIdsPort.generate();
-    const reference = await this.options.checkInFormAttachmentStorePort.store(
-      { clientId: adding.clientId, attachmentId: id },
-      adding.prepared.bytes,
-    );
-    const attachment = {
-      id,
-      kind: adding.prepared.kind,
-      name: adding.fileName,
-      sizeBytes: adding.prepared.bytes.byteLength,
-    };
-
-    try {
-      await this.options.checkInFormAttachmentsPort.add(
-        CheckInFormAttachment.added({
-          id,
-          clientId: adding.clientId,
-          sendId: adding.sendId,
-          kind: attachment.kind,
-          fileName: attachment.name,
-          sizeBytes: attachment.sizeBytes,
-          storedAt: adding.storedAt,
-          reference,
-        }),
-      );
-    } catch (error) {
-      await this.options.checkInFormAttachmentStorePort.delete(reference);
-      throw error;
-    }
-
-    return attachment;
-  }
-
+  /** A dropped file has no record any more, so a failed delete only leaves bytes nobody reaches. */
   private async deleteFilesOf(
     dropped: readonly CheckInFormAttachment[],
   ): Promise<void> {
     for (const attachment of dropped) {
-      await this.options.checkInFormAttachmentStorePort.delete(
-        attachment.toSnapshot().reference,
-      );
+      await this.deleteQuietly(attachment.toSnapshot().reference);
     }
+  }
+
+  private async deleteQuietly(reference: AttachmentReference): Promise<void> {
+    await this.options.checkInFormAttachmentStorePort
+      .delete(reference)
+      .catch(() => undefined);
   }
 }

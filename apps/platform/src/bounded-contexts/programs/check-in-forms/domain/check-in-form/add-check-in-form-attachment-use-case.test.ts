@@ -80,6 +80,7 @@ class InMemoryAttachments implements Pick<
 class InMemoryAttachmentStore implements CheckInFormAttachmentStorePort {
   readonly files = new Map<string, Uint8Array>();
   failing: Error | null = null;
+  deleteFailing: Error | null = null;
 
   async store(
     owner: { clientId: string; attachmentId: string },
@@ -99,7 +100,23 @@ class InMemoryAttachmentStore implements CheckInFormAttachmentStorePort {
   }
 
   async delete(reference: AttachmentReference): Promise<void> {
+    if (this.deleteFailing) {
+      throw this.deleteFailing;
+    }
     this.files.delete(reference.storageKey);
+  }
+}
+
+class CommittingUnitOfWork {
+  failing: Error | null = null;
+
+  async run<T>(work: () => Promise<T>): Promise<T> {
+    const done = await work();
+    if (this.failing) {
+      throw this.failing;
+    }
+
+    return done;
   }
 }
 
@@ -131,6 +148,7 @@ function createAddAttachment(
   const sentForms = new InMemorySentForms(herSendsLock);
   const attachments = new InMemoryAttachments(herSendsLock);
   const store = new InMemoryAttachmentStore();
+  const unitOfWork = new CommittingUnitOfWork();
   const contents = new CountingContents(
     facts.contents ?? {
       status: "accepted",
@@ -144,6 +162,7 @@ function createAddAttachment(
     sentForms,
     attachments,
     store,
+    unitOfWork,
     contents,
     addCheckInFormAttachmentUseCase: new AddCheckInFormAttachmentUseCase({
       ownClientPort: {
@@ -163,6 +182,7 @@ function createAddAttachment(
       attachmentContentsPort: contents,
       checkInFormIdsPort: { generate: () => `att-${++nextId}` },
       clockPort: { now: () => NOW },
+      unitOfWorkPort: unitOfWork,
     }),
   };
 }
@@ -496,6 +516,76 @@ describe("AddCheckInFormAttachmentUseCase", () => {
     await expect(adding30th).rejects.toThrow("down");
     expect(setup.store.files.has(keyOf("other-1"))).toBe(true);
     expect(setup.store.files.has(keyOf("att-1"))).toBe(false);
+  });
+
+  it("adds the file when a dropped file's bytes cannot be deleted", async () => {
+    // arrange
+    const setup = createAddAttachment();
+    await holding(setup, [
+      ...heldAt(20, {
+        sendId: "send-other",
+        from: THIS_MORNING,
+        prefix: "other",
+      }),
+      ...heldAt(10, {
+        sendId: SEND_ID,
+        from: new Date("2026-12-14T08:00:00.000Z"),
+        prefix: "this",
+      }),
+    ]);
+    setup.store.deleteFailing = new Error("disk busy");
+
+    // act
+    const result = await setup.addCheckInFormAttachmentUseCase.execute(
+      adding({ sendId: "send-third" }),
+    );
+
+    // assert
+    expect(result.status).toBe("added");
+    expect(setup.attachments.idsUnder("send-third")).toEqual(["att-1"]);
+    expect(setup.attachments.idsUnder("send-other")).not.toContain("other-1");
+    expect(setup.store.files.has(keyOf("att-1"))).toBe(true);
+  });
+
+  it("deletes the new file and keeps the dropped file's bytes when the unit of work does not commit", async () => {
+    // arrange
+    const setup = createAddAttachment();
+    await holding(setup, [
+      ...heldAt(20, {
+        sendId: "send-other",
+        from: THIS_MORNING,
+        prefix: "other",
+      }),
+      ...heldAt(10, {
+        sendId: SEND_ID,
+        from: new Date("2026-12-14T08:00:00.000Z"),
+        prefix: "this",
+      }),
+    ]);
+    setup.unitOfWork.failing = new Error("commit failed");
+
+    // act
+    const result = setup.addCheckInFormAttachmentUseCase.execute(
+      adding({ sendId: "send-third" }),
+    );
+
+    // assert
+    await expect(result).rejects.toThrow("commit failed");
+    expect(setup.store.files.has(keyOf("att-1"))).toBe(false);
+    expect(setup.store.files.has(keyOf("other-1"))).toBe(true);
+  });
+
+  it("answers with the record's failure when the new file cannot be deleted either", async () => {
+    // arrange
+    const setup = createAddAttachment();
+    setup.attachments.add = () => Promise.reject(new Error("down"));
+    setup.store.deleteFailing = new Error("disk gone");
+
+    // act
+    const result = setup.addCheckInFormAttachmentUseCase.execute(adding());
+
+    // assert
+    await expect(result).rejects.toThrow("down");
   });
 
   it("leaves no file when the record cannot be written", async () => {
