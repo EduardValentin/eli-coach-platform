@@ -19,6 +19,8 @@ import {
   FieldLayout,
   FileDropzone,
   FilePickerButton,
+  FileRow,
+  FileSize,
   Input,
   Progress,
   TagInput,
@@ -42,7 +44,6 @@ import {
 
 import type { ClientResourceView } from "~/bounded-contexts/clients/client-resources/public/client-resources";
 import {
-  formatFileSize,
   RESOURCE_UPLOAD_HINT,
   UPLOAD_REFUSAL_MESSAGES,
 } from "~/bounded-contexts/clients/client-resources/ui/shared/resources/resource-copy";
@@ -167,19 +168,9 @@ function ResourceFormFrame({
   );
 }
 
-function FileSize({ sizeBytes }: { sizeBytes: number }) {
-  return (
-    <p className="text-sm text-text-secondary tabular-nums">
-      {formatFileSize(sizeBytes)}
-    </p>
-  );
-}
-
-function ResourceFileRow({
+function KindFileRow({
   kind,
-  name,
-  status,
-  action,
+  ...row
 }: {
   kind: ResourceFileKind;
   name: string;
@@ -188,21 +179,7 @@ function ResourceFileRow({
 }) {
   const Glyph = RESOURCE_KIND_GLYPHS[kind];
 
-  return (
-    <div className="flex items-center gap-3 rounded-field border border-control-border-soft bg-surface-base p-3">
-      <span
-        aria-hidden="true"
-        className="flex size-10 shrink-0 items-center justify-center rounded-field bg-surface-quiet text-text-secondary"
-      >
-        <Glyph className="size-5" />
-      </span>
-      <div className="grid min-w-0 flex-1 gap-1">
-        <p className="truncate text-sm font-medium text-text-primary">{name}</p>
-        {status}
-      </div>
-      {action}
-    </div>
-  );
+  return <FileRow {...row} preview={<Glyph className="size-5" />} />;
 }
 
 function ResourceDetailsFields({
@@ -424,7 +401,7 @@ function AddResourceForm({
     <ResourceFormFrame onSubmit={submit} title={COPY.add.title}>
       <div className="grid gap-2">
         {chosen ? (
-          <ResourceFileRow
+          <KindFileRow
             action={
               state === "ready" && (
                 <FilePickerButton {...picker}>
@@ -535,7 +512,7 @@ function EditResourceDetailsForm({
   return (
     <ResourceFormFrame onSubmit={save} title={COPY.edit.title}>
       <div className="grid gap-2">
-        <ResourceFileRow
+        <KindFileRow
           kind={resource.file.kind}
           name={resource.file.downloadName}
           status={<FileSize sizeBytes={resource.file.sizeBytes} />}

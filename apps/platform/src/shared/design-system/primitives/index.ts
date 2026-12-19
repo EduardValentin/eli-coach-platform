@@ -26,6 +26,7 @@ export { DisabledActionHint } from "./disabled-action-hint";
 export { DismissibleNotice } from "./dismissible-notice";
 export { FieldError } from "./field-error";
 export { FileDropzone, FilePickerButton } from "./file-dropzone";
+export { FileRow, FileSize } from "./file-row";
 export { FieldHint } from "./field-hint";
 export { FieldLayout, type FieldControlAttributes } from "./field-layout";
 export { IconChoiceGrid } from "./icon-choice-grid";

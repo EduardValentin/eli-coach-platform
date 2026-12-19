@@ -9,6 +9,7 @@ import {
 import {
   cn,
   formatDayMonth,
+  formatFileSize,
   useCalendarDayTimeZone,
   useIsDesktopViewport,
 } from "~/shared/design-system/lib";
@@ -37,7 +38,7 @@ import {
 
 import type { ClientResourceView } from "~/bounded-contexts/clients/client-resources/public/client-resources";
 
-import { formatFileSize, RESOURCE_KIND_LABELS } from "./resource-copy";
+import { RESOURCE_KIND_LABELS } from "./resource-copy";
 import { ResourceFileCover } from "./resource-file-cover";
 import { resourceDownloadUrl, resourcePageUrl } from "./resource-urls";
 

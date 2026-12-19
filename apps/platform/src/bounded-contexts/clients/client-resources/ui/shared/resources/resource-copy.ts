@@ -29,13 +29,6 @@ export const UPLOAD_REFUSAL_MESSAGES: Record<ResourceRefusal, string> = {
 
 export const RESOURCE_UPLOAD_HINT = `PDF, Word, Excel or image · up to ${MAX_UPLOAD_MEGABYTES} MB`;
 
-export function formatFileSize(bytes: number): string {
-  if (bytes >= MEGABYTE) return `${(bytes / MEGABYTE).toFixed(1)} MB`;
-  if (bytes >= KILOBYTE) return `${Math.round(bytes / KILOBYTE)} KB`;
-
-  return `${bytes} B`;
-}
-
 export function pageCountLabel(pageCount: number): string {
   return pageCount === 1 ? "1 page" : `${pageCount} pages`;
 }
