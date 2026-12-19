@@ -9,7 +9,7 @@ const MAX_ATTACHMENTS_PER_FORM = 10;
 const MAX_FILE_NAME_LENGTH = 255;
 const UNSENT_ATTACHMENT_LIFETIME_MS = 24 * 60 * 60 * 1000;
 
-type AttachmentKind = "image" | "pdf";
+export type AttachmentKind = "image" | "pdf";
 
 type AttachmentsProblem =
   | { reason: "too-many" }
