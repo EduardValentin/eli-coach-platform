@@ -4,8 +4,9 @@ const ACCEPTED_ATTACHMENT_TYPES: readonly string[] = [
   "image/webp",
   "application/pdf",
 ];
-const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
-const MAX_ATTACHMENTS_PER_FORM = 10;
+export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
+export const MAX_ATTACHMENTS_PER_FORM = 10;
+export const MAX_UNSENT_ATTACHMENTS_PER_CLIENT = 30;
 const MAX_FILE_NAME_LENGTH = 255;
 const UNSENT_ATTACHMENT_LIFETIME_MS = 24 * 60 * 60 * 1000;
 
@@ -16,7 +17,7 @@ type AttachmentsProblem =
   | { reason: "repeated" }
   | { reason: "gone"; attachmentIds: string[] };
 
-type AttachmentReference = { storageKey: string; keyId: string };
+export type AttachmentReference = { storageKey: string; keyId: string };
 
 type CheckInFormAttachmentSnapshot = {
   id: string;

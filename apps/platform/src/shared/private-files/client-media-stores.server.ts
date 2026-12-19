@@ -5,7 +5,7 @@ import {
 import { isReadyMediaRoot } from "~/shared/private-files/filesystem/media-root.server";
 import { InMemoryClientMediaStoreAdapter } from "./in-memory-client-media-store-adapter.server";
 
-type ClientMediaStoreConfig = {
+export type ClientMediaStoreConfig = {
   CLIENT_MEDIA_PROVIDER: "memory" | "filesystem";
   CLIENT_MEDIA_ROOT?: string;
   CLIENT_MEDIA_KEY?: string;

@@ -27,6 +27,7 @@ import type { WeeklyCheckInCallsFacade } from "~/bounded-contexts/clients/public
 import type { CoachingEndedFacade } from "~/bounded-contexts/sales/public/coaching-ended-facade";
 import type { PaidPeriodFacade } from "~/bounded-contexts/sales/public/paid-period-facade";
 import type { ProductEmailPort } from "~/shared/email/index.server";
+import type { ClientMediaStoreConfig } from "~/shared/private-files/client-media-stores.server";
 import type { ProgramWorkStartFacade } from "~/bounded-contexts/sales/public/program-work-start-facade";
 
 type ProgramsHandles = Omit<
@@ -39,6 +40,7 @@ type ProgramsHandles = Omit<
   clientBellFacade: ClientBellFacade;
   clientCoachingFacade: ClientCoachingFacade;
   clientLookupFacade: Pick<ClientLookupFacade, "identityOf" | "reachOfSubject">;
+  clientMediaConfig: ClientMediaStoreConfig;
   coachingEndedFacade: CoachingEndedFacade;
   contactEmail: string;
   exerciseVideosConfig: ExerciseVideosConfig;

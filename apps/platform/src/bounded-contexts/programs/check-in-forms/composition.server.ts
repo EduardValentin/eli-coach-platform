@@ -1,6 +1,7 @@
 import type { DatabaseClient } from "~/shared/database";
 import { createUnitOfWork } from "~/shared/database/index.server";
 import {
+  AddCheckInFormAttachmentUseCase,
   ReadOwnCheckInFormUseCase,
   SendCheckInFormUseCase,
 } from "~/bounded-contexts/programs/check-in-forms/domain/check-in-form";
@@ -9,18 +10,26 @@ import type { ClientLookupFacade } from "~/bounded-contexts/clients/public/clien
 import type { WeeklyCheckInCallsFacade } from "~/bounded-contexts/clients/public/weekly-check-in-calls-facade";
 import type { CoachingEndedFacade } from "~/bounded-contexts/sales/public/coaching-ended-facade";
 import type { PublishedProgramFacade } from "~/bounded-contexts/programs/training-programs/public/published-program-facade";
+import { createFileTypeReaderAdapter } from "~/shared/documents/create-file-type-reader-adapter.server";
+import type { ClientMediaStoreConfig } from "~/shared/private-files/client-media-stores.server";
+
+import { CheckInFormAttachmentsController } from "~/bounded-contexts/programs/check-in-forms/adapters/inbound/http/attachments/check-in-form-attachments-controller.server";
 
 import { OwnCheckInFormController } from "~/bounded-contexts/programs/check-in-forms/adapters/inbound/http/client/own-check-in-form-controller.server";
 import type { CheckInFormsFeature } from "~/bounded-contexts/programs/check-in-forms/adapters/inbound/http/context.server";
 import { ClientsOwnClientAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/clients/clients-own-client-adapter.server";
 import { ClientsWeeklyCallsAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/clients/clients-weekly-calls-adapter.server";
+import { SharpAttachmentContentsAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/files/sharp-attachment-contents-adapter.server";
 import { WallClockZonedDaysAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/clock/wall-clock-zoned-days-adapter";
+import { createCheckInFormAttachmentStoreAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/persistence/check-in-form-attachments/create-check-in-form-attachment-store-adapter.server";
+import { PostgresCheckInFormAttachmentsRepository } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/persistence/check-in-form-attachments/postgres-check-in-form-attachments-repository.server";
 import { PostgresCheckInFormsRepository } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/persistence/check-in-forms/postgres-check-in-forms-repository.server";
 import { RandomCheckInFormIdsAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/persistence/check-in-forms/random-check-in-form-ids-adapter.server";
 import { SalesCoachingEndedAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/sales/sales-coaching-ended-adapter.server";
 import { TrainingProgramsPublishedProgramAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/training-programs/training-programs-published-program-adapter.server";
 
 type CheckInFormsFeatureHandles = {
+  clientMediaConfig: ClientMediaStoreConfig;
   clientLookupFacade: Pick<ClientLookupFacade, "reachOfSubject">;
   clockPort: ClockPort;
   coachingEndedFacade: CoachingEndedFacade;
@@ -45,8 +54,31 @@ export function composeCheckInFormsFeature(
     ),
     clockPort: handles.clockPort,
   };
+  const formWrites = {
+    coachingEndedPort: new SalesCoachingEndedAdapter(
+      handles.coachingEndedFacade,
+    ),
+    checkInFormsPort: postgresCheckInFormsRepository,
+    checkInFormIdsPort: new RandomCheckInFormIdsAdapter(),
+  };
+  const unitOfWork = createUnitOfWork(handles.database);
 
   return {
+    checkInFormAttachmentsController: new CheckInFormAttachmentsController({
+      addCheckInFormAttachmentUseCase: new AddCheckInFormAttachmentUseCase({
+        ...formReads,
+        ...formWrites,
+        checkInFormAttachmentsPort:
+          new PostgresCheckInFormAttachmentsRepository(handles.database),
+        checkInFormAttachmentStorePort: createCheckInFormAttachmentStoreAdapter(
+          handles.clientMediaConfig,
+        ),
+        attachmentContentsPort: new SharpAttachmentContentsAdapter(
+          createFileTypeReaderAdapter(),
+        ),
+      }),
+      unitOfWork,
+    }),
     ownCheckInFormController: new OwnCheckInFormController({
       readOwnCheckInFormUseCase: new ReadOwnCheckInFormUseCase({
         ...formReads,
@@ -54,14 +86,10 @@ export function composeCheckInFormsFeature(
       }),
       sendCheckInFormUseCase: new SendCheckInFormUseCase({
         ...formReads,
-        coachingEndedPort: new SalesCoachingEndedAdapter(
-          handles.coachingEndedFacade,
-        ),
+        ...formWrites,
         zonedDaysPort: new WallClockZonedDaysAdapter(),
-        checkInFormsPort: postgresCheckInFormsRepository,
-        checkInFormIdsPort: new RandomCheckInFormIdsAdapter(),
       }),
-      unitOfWork: createUnitOfWork(handles.database),
+      unitOfWork,
     }),
   };
 }

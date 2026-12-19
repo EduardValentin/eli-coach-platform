@@ -167,6 +167,7 @@ export function createPlatformContainer(options: {
     clientBellFacade: clients.facades.clientBellFacade,
     clientCoachingFacade: clients.facades.clientCoachingFacade,
     clientLookupFacade: clients.facades.clientLookupFacade,
+    clientMediaConfig: environment,
     clockPort: systemClockAdapter,
     coachingEndedFacade: sales.facades.coachingEndedFacade,
     contactEmail: environment.PRODUCT_EMAIL_REPLY_TO,
