@@ -422,8 +422,14 @@ function topBar(): HTMLElement {
   return banner;
 }
 
+const SHEET_NAMES = (["en", "ro"] as const).map((language) =>
+  documentWordingOf(language).cover.documentLabel("Ana Popescu"),
+);
+
 function sheet(): HTMLElement {
-  return screen.getByRole("article", { name: "Ana Popescu program" });
+  return screen.getByRole("article", {
+    name: (name) => SHEET_NAMES.includes(name),
+  });
 }
 
 function placeTitle(): HTMLElement {

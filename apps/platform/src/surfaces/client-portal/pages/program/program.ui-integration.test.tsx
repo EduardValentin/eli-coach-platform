@@ -21,6 +21,7 @@ import {
 import type { ExerciseRow } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import type { ProgramStatus } from "~/bounded-contexts/sales/subscriptions/public/program-status";
 import { examplePublishedPage } from "~test-support/published-program-page";
+import { SAMPLE_GUIDE_TEXTS } from "~test-support/sample-program-texts";
 import {
   spokenText,
   viewerIsIn,
@@ -45,7 +46,10 @@ const NEEDS_DETAILS: ProgramStatus = {
 };
 
 const PUBLISHED = (() => {
-  const page = examplePublishedPage({ now: "2026-12-16T10:00:00.000Z" });
+  const page = examplePublishedPage({
+    now: "2026-12-16T10:00:00.000Z",
+    guideTexts: SAMPLE_GUIDE_TEXTS,
+  });
 
   return {
     state: "published" as const,
@@ -340,7 +344,10 @@ describe("her Program page for a Romanian program", () => {
 });
 
 function publishedIn(language: "en" | "ro") {
-  const page = examplePublishedPage({ now: "2026-12-16T10:00:00.000Z" });
+  const page = examplePublishedPage({
+    now: "2026-12-16T10:00:00.000Z",
+    guideTexts: SAMPLE_GUIDE_TEXTS,
+  });
 
   return {
     state: "published" as const,

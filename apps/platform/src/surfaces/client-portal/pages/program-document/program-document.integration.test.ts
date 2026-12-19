@@ -10,6 +10,7 @@ import {
 
 import { documentWordingOf } from "~/bounded-contexts/programs/training-programs/public/document-wording";
 import { ownExercisePath } from "~/bounded-contexts/programs/training-programs/public/paths";
+import { guideText } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
 import { ApiIntegrationTestSuite } from "~integration-test-config/api-integration-test-suite";
 import { ClientOnboardingJourney } from "~integration-test-config/client-onboarding-journey";
@@ -42,6 +43,8 @@ import {
   beginnerPlan,
   beginnerPlanWith,
   clientSessionOf,
+  type DraftTexts,
+  NO_TEXTS,
   PREFILLED_BEGINNER_SETUP,
   SIGNED_OUT,
   TrainingProgramsJourney,
@@ -187,7 +190,12 @@ describe("her program document", () => {
 
   it("prints a Romanian program's English standard texts as they are", async () => {
     // arrange
-    await anaWithRomanianVersionOne();
+    await anaWithRomanianVersionOne({
+      guideTexts: {
+        warmUp: guideText({ guideTexts: {}, language: "en" }, "warmUp"),
+      },
+      changeNote: "",
+    });
 
     // act
     const response = await programs.openOwnDocument(ANA_OWN);
@@ -195,7 +203,7 @@ describe("her program document", () => {
     // assert
     expect(response.status).toBe(200);
     expect(pageText(await visibleDocument(response))).toContain(
-      "3–5 min of light cardio until you feel warm",
+      STANDARD_WARM_UP_LINE,
     );
   });
 
@@ -525,8 +533,10 @@ async function anaWithThreeVersions(): Promise<{ squatId: string }> {
   return { squatId: squat.id };
 }
 
-/** Ana's Romanian program, published as version 1 at Friday noon with the standard guide texts. */
-async function anaWithRomanianVersionOne(): Promise<void> {
+/** Ana's Romanian program, published as version 1 at Friday noon with the standard guide texts or the given ones. */
+async function anaWithRomanianVersionOne(
+  texts: DraftTexts = NO_TEXTS,
+): Promise<void> {
   const squat = await library.createAccepted(COACH_SESSION, BACK_SQUAT);
   const clientId = await programs.approvedClient(ANA_OWN);
   await rig.holdClock(FRIDAY_NOON);
@@ -534,7 +544,7 @@ async function anaWithRomanianVersionOne(): Promise<void> {
     ...PREFILLED_BEGINNER_SETUP,
     language: "ro",
   });
-  await programs.saveOverStoredDraft(clientId, beginnerPlan(squat.id));
+  await programs.saveOverStoredDraft(clientId, beginnerPlan(squat.id), texts);
   await expectStatus(programs.publishStoredDraft(clientId, UTC), 200);
 }
 
