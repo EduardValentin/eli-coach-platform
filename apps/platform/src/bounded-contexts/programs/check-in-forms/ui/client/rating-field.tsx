@@ -5,6 +5,7 @@ import {
   FieldError,
   FieldHint,
   Legend,
+  RequiredMark,
 } from "~/shared/design-system/primitives";
 import { useId, type ReactNode } from "react";
 import {
@@ -28,7 +29,7 @@ type RatingFieldProps<TValues extends FieldValues> =
   ChoiceAnswerProps<TValues> & { ends: { start: string; end: string } };
 
 type YesNoFieldProps<TValues extends FieldValues> =
-  ChoiceAnswerProps<TValues> & { labels: { no: string; yes: string } };
+  ChoiceAnswerProps<TValues> & { labels: { yes: string; no: string } };
 
 type ChoiceFieldsetProps<TValues extends FieldValues> =
   ChoiceAnswerProps<TValues> & {
@@ -78,8 +79,11 @@ function ChoiceFieldset<TValues extends FieldValues>({
           error ? ids.message : undefined,
         )}
       >
-        <Legend id={ids.legend} required>
-          {question}
+        <Legend id={ids.legend}>
+          <span>
+            {question}
+            <RequiredMark />
+          </span>
         </Legend>
         <ChoiceGroup
           aria-invalid={error !== undefined}
@@ -126,8 +130,8 @@ export function YesNoField<TValues extends FieldValues>({
     <ChoiceFieldset
       {...props}
       options={[
-        { value: NO, label: labels.no },
         { value: YES, label: labels.yes },
+        { value: NO, label: labels.no },
       ]}
     />
   );

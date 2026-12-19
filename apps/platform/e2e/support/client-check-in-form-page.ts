@@ -16,6 +16,7 @@ const SEND = "Send to my coach";
 const CONFIRMATION = "Your coach has your check-in form";
 const CHECK_IN_CALLS_LINK = "Go to check-in calls";
 const RATING_STEPS = 5;
+const KEY_HOLD_MS = 50;
 const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000;
 const DAYS_PER_PLAN_WEEK = 7;
 
@@ -98,20 +99,29 @@ export class ClientCheckInFormPage {
     await expect(this.form).toBeVisible();
   }
 
+  // The radio group selects on an arrow key only while the key is held down, as a person's key is.
+  private async pressKey(key: "ArrowRight" | "Space"): Promise<void> {
+    await this.page.keyboard.press(key, { delay: KEY_HOLD_MS });
+  }
+
   private async rateByKeyboard(
     question: string,
     rating: Rating,
   ): Promise<void> {
     const group = this.choiceGroup(question);
+    const radios = group.getByRole("radio");
 
+    await expect(radios).toHaveCount(RATING_STEPS);
     await tabTo(this.page, group);
+    await expect(radios.first()).toBeFocused();
     for (let step = 1; step < rating; step += 1) {
-      await this.page.keyboard.press("ArrowRight");
+      await this.pressKey("ArrowRight");
+      await expect(radios.nth(step)).toBeFocused();
+      await expect(radios.nth(step)).toBeChecked();
     }
     await expect(
       group.getByRole("radio", { name: String(rating), exact: true }),
     ).toBeChecked();
-    await expect(group.getByRole("radio")).toHaveCount(RATING_STEPS);
   }
 
   private async typeByKeyboard(target: Locator, text: string): Promise<void> {
@@ -124,10 +134,12 @@ export class ClientCheckInFormPage {
     pain: CheckInFormEntries["pain"],
   ): Promise<void> {
     const group = this.choiceGroup(QUESTIONS.pain);
+    const yes = group.getByRole("radio", { name: "Yes", exact: true });
 
     await tabTo(this.page, group);
-    await this.page.keyboard.press("ArrowRight");
-    await expect(group.getByRole("radio", { name: "Yes" })).toBeChecked();
+    await expect(yes).toBeFocused();
+    await this.pressKey("Space");
+    await expect(yes).toBeChecked();
     await this.typeByKeyboard(this.textAnswer(QUESTIONS.painWhere), pain.where);
     await this.typeByKeyboard(this.textAnswer(QUESTIONS.painWhen), pain.when);
   }

@@ -28,7 +28,7 @@ export const CHECK_IN_FORM_COPY = {
   },
   wentWell: "What went well?",
   wasHard: "What was hard or did not work?",
-  pain: { question: "Any pain or discomfort?", no: "No", yes: "Yes" },
+  pain: { question: "Any pain or discomfort?", yes: "Yes", no: "No" },
   painWhere: "Where do you feel it?",
   painWhen: "When do you feel it?",
   nutritionEase: {

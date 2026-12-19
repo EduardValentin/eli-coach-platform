@@ -323,7 +323,7 @@ describe("the check-in form", () => {
       within(question(PAIN))
         .getAllByRole("radio")
         .map((option) => option.textContent),
-    ).toEqual(["No", "Yes"]);
+    ).toEqual(["Yes", "No"]);
     expect(within(question(PAIN)).getByRole("radiogroup")).toBeRequired();
     expect(screen.getByRole("spinbutton", { name: SESSIONS })).toBeRequired();
     for (const name of [WENT_WELL, WAS_HARD, WHERE, WHEN]) {
@@ -865,7 +865,7 @@ describe("the check-in form", () => {
     await user.keyboard("Sleep on Tuesday.");
     await user.tab();
     note();
-    await user.keyboard(" ");
+    await user.keyboard("{ArrowRight} ");
     await user.tab();
     note();
     await user.keyboard("{ArrowRight}{ArrowRight}{ArrowRight} ");
@@ -886,7 +886,7 @@ describe("the check-in form", () => {
       "input:",
       "textarea:",
       "textarea:",
-      "radio:No",
+      "radio:Yes",
       "radio:1",
       "textarea:",
       "textarea:",
