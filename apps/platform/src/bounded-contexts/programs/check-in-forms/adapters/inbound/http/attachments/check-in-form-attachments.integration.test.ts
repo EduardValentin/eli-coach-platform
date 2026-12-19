@@ -8,6 +8,7 @@ import {
   describe,
   expect,
   it,
+  vi,
 } from "vitest";
 
 import {
@@ -17,6 +18,7 @@ import {
 import {
   type AttachmentUpload,
   CheckInFormsJourney,
+  VALID_ANSWERS,
 } from "~integration-test-config/check-in-forms-journey";
 import { ClientOnboardingJourney } from "~integration-test-config/client-onboarding-journey";
 import { ExerciseLibraryJourney } from "~integration-test-config/exercise-library-journey";
@@ -74,11 +76,18 @@ const MARIA_OWN = clientSessionOf(MARIA);
 const PUBLISHED_AT = new Date("2026-12-04T12:00:00.000Z");
 const DECEMBER_8 = new Date("2026-12-08T12:00:00.000Z");
 
+const A_DAY_AFTER_DECEMBER_8 = new Date("2026-12-09T12:00:00.000Z");
+const A_YEAR_AFTER_DECEMBER_8 = new Date("2027-12-08T12:00:00.000Z");
+
 const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
 const JPEG_SIGNATURE = Buffer.from([0xff, 0xd8, 0xff]);
 const PDF_SIGNATURE = Buffer.from("%PDF");
 const SMALL_PDF = Buffer.from(
   "%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n",
+);
+const LOG_PAGE_TEXT = "Week 3 log: squats felt heavy on Tuesday";
+const LOG_PAGE_PDF = Buffer.from(
+  `%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\n% ${LOG_PAGE_TEXT}\ntrailer << /Root 1 0 R >>\n%%EOF\n`,
 );
 const WORD_TYPE =
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
@@ -543,6 +552,437 @@ describe("check-in form attachments integration", () => {
     });
   });
 
+  describe("sending a check-in form with files", () => {
+    it("stores the form and ties exactly the listed files, in the order listed", async () => {
+      // arrange
+      const clientId = await anaPublished();
+      const sendId = randomUUID();
+      await rig.holdClock(DECEMBER_8);
+      const jpg = await addedBy(ANA_OWN, {
+        sendId,
+        name: "page-1.jpg",
+        type: "image/jpeg",
+        bytes: await cameraJpegWithOrientationAndLocation(),
+      });
+      const png = await addedBy(ANA_OWN, {
+        sendId,
+        name: "page-2.png",
+        type: "image/png",
+        bytes: await landscapePng(),
+      });
+      const pdf = await addedBy(ANA_OWN, pdfUnder(sendId));
+
+      // act
+      const response = await forms.send(
+        ANA_OWN,
+        forms.validSend({ sendId, attachments: [pdf.id, jpg.id, png.id] }),
+      );
+
+      // assert
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ status: "sent" });
+      expect(await forms.sentRowsOf(clientId)).toHaveLength(1);
+      expect(
+        (await forms.attachmentsOfForm(sendId)).map(({ id, position }) => ({
+          id,
+          position,
+        })),
+      ).toEqual([
+        { id: pdf.id, position: 0 },
+        { id: jpg.id, position: 1 },
+        { id: png.id, position: 2 },
+      ]);
+    });
+
+    it("stores a form with no attachments when the request names none or has no attachments field", async () => {
+      // arrange
+      const { anasClientId, mariasClientId } = await anaAndMariaPublished();
+      const anasSendId = randomUUID();
+      const mariasSendId = randomUUID();
+      await rig.holdClock(DECEMBER_8);
+      const unlisted = await addedBy(ANA_OWN, pdfUnder(anasSendId));
+
+      // act
+      const anas = await forms.send(
+        ANA_OWN,
+        forms.validSend({ sendId: anasSendId, attachments: [] }),
+      );
+      const marias = await forms.send(
+        MARIA_OWN,
+        forms.validSend({ sendId: mariasSendId }),
+      );
+
+      // assert
+      expect([anas.status, marias.status]).toEqual([200, 200]);
+      expect(await forms.sentRowsOf(anasClientId)).toHaveLength(1);
+      expect(await forms.sentRowsOf(mariasClientId)).toHaveLength(1);
+      expect(await forms.attachmentsOfForm(anasSendId)).toEqual([]);
+      expect(await forms.attachmentsOfForm(mariasSendId)).toEqual([]);
+      expect(await forms.attachmentRowsOf(anasClientId)).toEqual([
+        expect.objectContaining({ id: unlisted.id, formId: null }),
+      ]);
+    });
+
+    it("keeps her files untouched when an answer is missing, and sends them once it is fixed", async () => {
+      // arrange
+      const clientId = await anaPublished();
+      const sendId = randomUUID();
+      await rig.holdClock(DECEMBER_8);
+      await addPdfs({ sendId, count: 3 });
+      const added = (await forms.attachmentRowsOf(clientId)).map(
+        ({ id }) => id,
+      );
+      const { wasHard: _missing, ...withoutWasHard } = VALID_ANSWERS;
+
+      // act
+      const refused = await forms.send(
+        ANA_OWN,
+        forms.validSend({
+          sendId,
+          answers: withoutWasHard,
+          attachments: added,
+        }),
+      );
+      const heldAfterRefusal = await forms.attachmentRowsOf(clientId);
+      const fixed = await forms.send(
+        ANA_OWN,
+        forms.validSend({ sendId, attachments: added }),
+      );
+
+      // assert
+      expect(refused.status).toBe(422);
+      expect(await refused.json()).toEqual({
+        status: "invalid",
+        problems: [{ field: "wasHard", message: expect.any(String) }],
+        attachmentsProblem: null,
+      });
+      expect(heldAfterRefusal.map(({ formId }) => formId)).toEqual([
+        null,
+        null,
+        null,
+      ]);
+      expect(fixed.status).toBe(200);
+      expect(
+        (await forms.attachmentsOfForm(sendId)).map(({ id }) => id),
+      ).toEqual(added);
+    });
+
+    it.each<
+      [
+        string,
+        (arranging: {
+          sendId: string;
+          anasClientId: string;
+        }) => Promise<ListedFiles>,
+      ]
+    >([
+      [
+        "a file that does not exist",
+        async () => {
+          const unknownId = randomUUID();
+
+          return { listed: [unknownId], gone: [unknownId] };
+        },
+      ],
+      [
+        "another client's file",
+        async () => {
+          const marias = await addedBy(MARIA_OWN, pdfUnder(randomUUID()));
+
+          return { listed: [marias.id], gone: [marias.id] };
+        },
+      ],
+      [
+        "a file she added under another send identity",
+        async () => {
+          const otherTab = await addedBy(ANA_OWN, pdfUnder(randomUUID()));
+
+          return { listed: [otherTab.id], gone: [otherTab.id] };
+        },
+      ],
+      [
+        "a file a stored form already carries",
+        async () => {
+          const storedSendId = randomUUID();
+          const carried = await addedBy(ANA_OWN, pdfUnder(storedSendId));
+          await expectStatus(
+            forms.send(
+              ANA_OWN,
+              forms.validSend({
+                sendId: storedSendId,
+                attachments: [carried.id],
+              }),
+            ),
+            200,
+          );
+
+          return { listed: [carried.id], gone: [carried.id] };
+        },
+      ],
+      [
+        "a file she added more than 24 hours ago",
+        async ({ sendId }) => {
+          const yesterdays = await addedBy(ANA_OWN, pdfUnder(sendId));
+          await rig.holdClock(A_DAY_AFTER_DECEMBER_8);
+
+          return { listed: [yesterdays.id], gone: [yesterdays.id] };
+        },
+      ],
+      [
+        "one file twice",
+        async ({ sendId }) => {
+          const twice = await addedBy(ANA_OWN, pdfUnder(sendId));
+
+          return { listed: [twice.id, twice.id], problem: "repeated" };
+        },
+      ],
+      [
+        "eleven files",
+        async ({ sendId, anasClientId }) => {
+          await addPdfs({ sendId, count: 10 });
+          const ten = (await forms.attachmentRowsOf(anasClientId)).map(
+            ({ id }) => id,
+          );
+          await rig.holdClock(minutesAfterDecember8(10));
+
+          return { listed: [...ten, randomUUID()], problem: "too-many" };
+        },
+      ],
+    ])(
+      "refuses a send listing %s, stores no form and ties nothing",
+      async (_case, arrangeFiles) => {
+        // arrange
+        const { anasClientId, mariasClientId } = await anaAndMariaPublished();
+        const sendId = randomUUID();
+        await rig.holdClock(DECEMBER_8);
+        const files = await arrangeFiles({ sendId, anasClientId });
+        const bothClientsRows = async () => [
+          ...(await forms.attachmentRowsOf(anasClientId)),
+          ...(await forms.attachmentRowsOf(mariasClientId)),
+        ];
+        const formsBefore = await forms.sentRowsOf(anasClientId);
+        const rowsBefore = await bothClientsRows();
+
+        // act
+        const response = await forms.send(
+          ANA_OWN,
+          forms.validSend({ sendId, attachments: files.listed }),
+        );
+
+        // assert
+        expect(response.status).toBe(422);
+        expect(await response.json()).toEqual({
+          status: "invalid",
+          problems: [],
+          attachmentsProblem:
+            "gone" in files
+              ? { reason: "gone", attachmentIds: files.gone }
+              : { reason: files.problem },
+        });
+        expect(await forms.sentRowsOf(anasClientId)).toEqual(formsBefore);
+        expect(await bothClientsRows()).toEqual(rowsBefore);
+      },
+    );
+
+    it("answers the same send again as sent, with another list too, and leaves the form's files as they were", async () => {
+      // arrange
+      const clientId = await anaPublished();
+      const sendId = randomUUID();
+      await rig.holdClock(DECEMBER_8);
+      const first = await addedBy(ANA_OWN, pdfUnder(sendId));
+      const second = await addedBy(ANA_OWN, pdfUnder(sendId));
+      await expectStatus(
+        forms.send(
+          ANA_OWN,
+          forms.validSend({ sendId, attachments: [first.id] }),
+        ),
+        200,
+      );
+
+      // act
+      const again = await forms.send(
+        ANA_OWN,
+        forms.validSend({ sendId, attachments: [first.id] }),
+      );
+      const otherList = await forms.send(
+        ANA_OWN,
+        forms.validSend({ sendId, attachments: [second.id, randomUUID()] }),
+      );
+
+      // assert
+      expect([again.status, otherList.status]).toEqual([200, 200]);
+      expect([await again.json(), await otherList.json()]).toEqual([
+        { status: "sent" },
+        { status: "sent" },
+      ]);
+      expect(await forms.sentRowsOf(clientId)).toHaveLength(1);
+      expect(
+        (await forms.attachmentsOfForm(sendId)).map(({ id }) => id),
+      ).toEqual([first.id]);
+      expect(await forms.attachmentRowsOf(clientId)).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ id: second.id, formId: null }),
+        ]),
+      );
+    });
+
+    it("refuses removing a sent file and adding under a stored form's send identity", async () => {
+      // arrange
+      const clientId = await anaPublished();
+      const sendId = randomUUID();
+      await rig.holdClock(DECEMBER_8);
+      const sent = await sentWithOnePdf(sendId);
+
+      // act
+      const removed = await forms.removeAttachment(ANA_OWN, sent.id);
+      const addedAfter = await forms.addAttachment(ANA_OWN, pdfUnder(sendId));
+
+      // assert
+      expect([removed.status, addedAfter.status]).toEqual([409, 409]);
+      expect([await removed.json(), await addedAfter.json()]).toEqual([
+        { status: "sent" },
+        { status: "refused", refusal: "already-sent" },
+      ]);
+      expect(
+        (await forms.attachmentsOfForm(sendId)).map(({ id }) => id),
+      ).toEqual([sent.id]);
+      expect(await forms.storedAttachmentFileCountOf(clientId)).toBe(1);
+    });
+
+    it("still serves her a sent file a year later", async () => {
+      // arrange
+      await anaPublished();
+      await rig.holdClock(DECEMBER_8);
+      const sent = await sentWithOnePdf(randomUUID());
+      await rig.holdClock(A_YEAR_AFTER_DECEMBER_8);
+
+      // act
+      const response = await forms.openAttachment(ANA_OWN, sent.id);
+
+      // assert
+      expect(response.status).toBe(200);
+      expect(Buffer.from(await response.arrayBuffer())).toEqual(SMALL_PDF);
+    });
+
+    it("answers another client and the coach 404 for a sent file, for opening and for removing", async () => {
+      // arrange
+      const { anasClientId } = await anaAndMariaPublished();
+      const sendId = randomUUID();
+      await rig.holdClock(DECEMBER_8);
+      const sent = await sentWithOnePdf(sendId);
+
+      // act
+      const answers = await Promise.all(
+        [MARIA_OWN, COACH_SESSION].flatMap((requester) => [
+          forms.openAttachment(requester, sent.id),
+          forms.removeAttachment(requester, sent.id),
+        ]),
+      );
+
+      // assert
+      expect(answers.map(({ status }) => status)).toEqual([404, 404, 404, 404]);
+      expect(await Promise.all(answers.map((answer) => answer.text()))).toEqual(
+        Array(4).fill("Not Found"),
+      );
+      expect(
+        (await forms.attachmentsOfForm(sendId)).map(({ id }) => id),
+      ).toEqual([sent.id]);
+      expect(await forms.storedAttachmentFileCountOf(anasClientId)).toBe(1);
+    });
+
+    it("ties nothing for a second open form: its send is refused as already sent and its file is gone a day after she added it", async () => {
+      // arrange
+      const clientId = await anaPublished();
+      const secondTab = randomUUID();
+      await rig.holdClock(DECEMBER_8);
+      await expectStatus(forms.send(ANA_OWN, forms.validSend()), 200);
+      const added = await addedBy(ANA_OWN, pdfUnder(secondTab));
+
+      // act
+      const sent = await forms.send(
+        ANA_OWN,
+        forms.validSend({ sendId: secondTab, attachments: [added.id] }),
+      );
+      const heldAfterSend = await forms.attachmentRowsOf(clientId);
+      await rig.holdClock(A_DAY_AFTER_DECEMBER_8);
+      const opened = await forms.openAttachment(ANA_OWN, added.id);
+
+      // assert
+      expect(sent.status).toBe(409);
+      expect(await sent.json()).toEqual(
+        expect.objectContaining({ status: "already-sent" }),
+      );
+      expect(await forms.sentRowsOf(clientId)).toHaveLength(1);
+      expect(heldAfterSend).toEqual([
+        expect.objectContaining({ id: added.id, formId: null }),
+      ]);
+      expect(opened.status).toBe(404);
+    });
+
+    it("holds no file name and no file content in the application's output, and records a refused access by role and attachment id", async () => {
+      // arrange
+      await anaPublished();
+      const sendId = randomUUID();
+      await rig.holdClock(DECEMBER_8);
+      const page = await addedBy(ANA_OWN, {
+        sendId,
+        name: "page-1.jpg",
+        type: "image/jpeg",
+        bytes: await cameraJpegWithOrientationAndLocation(),
+      });
+      const log = await addedBy(ANA_OWN, {
+        sendId,
+        name: "week-3-log.pdf",
+        type: "application/pdf",
+        bytes: LOG_PAGE_PDF,
+      });
+      await expectStatus(
+        forms.addAttachment(ANA_OWN, {
+          sendId,
+          name: "notes.docx",
+          type: WORD_TYPE,
+          bytes: WORD_DOCUMENT,
+        }),
+        422,
+      );
+      await expectStatus(
+        forms.send(
+          ANA_OWN,
+          forms.validSend({ sendId, attachments: [log.id, randomUUID()] }),
+        ),
+        422,
+      );
+      await expectStatus(
+        forms.send(
+          ANA_OWN,
+          forms.validSend({ sendId, attachments: [page.id, log.id] }),
+        ),
+        200,
+      );
+
+      // act
+      await expectStatus(forms.openAttachment(COACH_SESSION, log.id), 404);
+
+      // assert
+      const refusedAccess = new RegExp(
+        `check_in_form_attachment_access_refused',\\s+attachmentId: '${log.id}',\\s+requesterRole: 'COACH'`,
+      );
+      await vi.waitFor(() =>
+        expect(suite.serverOutput()).toMatch(refusedAccess),
+      );
+      const output = suite.serverOutput();
+      for (const leaked of [
+        "page-1.jpg",
+        "week-3-log.pdf",
+        "notes.docx",
+        LOG_PAGE_TEXT,
+        "word/document.xml",
+      ]) {
+        expect(output).not.toContain(leaked);
+      }
+    });
+  });
+
   describe("opening and removing a file", () => {
     it("serves her photo as a private JPEG that is never cached, sniffed or used across origins", async () => {
       // arrange
@@ -710,18 +1150,22 @@ async function addedBy(
   return (await response.json()).attachment;
 }
 
-async function anaAndMariaPublished(): Promise<{ anasClientId: string }> {
+async function anaAndMariaPublished(): Promise<{
+  anasClientId: string;
+  mariasClientId: string;
+}> {
   const squat = await library.createAccepted(COACH_SESSION, BACK_SQUAT);
   const anasClientId = await programs.beginnerPlanPublishedOn(
     PUBLISHED_AT,
     beginnerPlan(squat.id),
   );
-  await programs.publishedReadingClient(MARIA_OWN, beginnerPlan(squat.id), {
-    visitor: MARIA,
-    purchase: SECOND_PURCHASE,
-  });
+  const mariasClientId = await programs.publishedReadingClient(
+    MARIA_OWN,
+    beginnerPlan(squat.id),
+    { visitor: MARIA, purchase: SECOND_PURCHASE },
+  );
 
-  return { anasClientId };
+  return { anasClientId, mariasClientId };
 }
 
 function pdfUnder(sendId: string): AttachmentUpload {
@@ -782,4 +1226,19 @@ async function expectStatus(
       `Expected ${status}, answered ${response.status}: ${await response.text()}`,
     );
   }
+}
+
+type ListedFiles =
+  | { listed: string[]; gone: string[] }
+  | { listed: string[]; problem: "repeated" | "too-many" };
+
+/** Adds one PDF under the send identity and sends the form carrying it. */
+async function sentWithOnePdf(sendId: string): Promise<{ id: string }> {
+  const added = await addedBy(ANA_OWN, pdfUnder(sendId));
+  await expectStatus(
+    forms.send(ANA_OWN, forms.validSend({ sendId, attachments: [added.id] })),
+    200,
+  );
+
+  return added;
 }

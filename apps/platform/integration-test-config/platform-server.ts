@@ -72,6 +72,7 @@ export class PlatformServer {
   private listening = false;
   private startupOutput = "";
   private readonly retainedOutput: string[] = [];
+  private wholeOutput = "";
   private readonly exitGuard = (): void => this.forceCleanupOnProcessExit();
   /** Correlates each clock instruction with the acknowledgement it awaits. */
   private lastClockCommandId = 0;
@@ -153,6 +154,15 @@ export class PlatformServer {
     await this.instructClock({ iso: instant.toISOString(), type: "set-clock" });
   }
 
+  /**
+   * Everything the application has written to stdout and stderr since it
+   * started, as far as it has reached this process: what an operator's log
+   * collector would hold.
+   */
+  output(): string {
+    return this.wholeOutput;
+  }
+
   /** Hands the application back the real wall clock. */
   async resetClock(): Promise<void> {
     await this.instructClock({ type: "reset-clock" });
@@ -192,6 +202,7 @@ export class PlatformServer {
     this.exit = null;
     this.spawnError = null;
     this.retainedOutput.length = 0;
+    this.wholeOutput = "";
     this.listening = false;
     this.startupOutput = "";
     this.logFilePath = join(
@@ -411,6 +422,7 @@ export class PlatformServer {
     const output = chunk.toString();
 
     this.logStream?.write(output);
+    this.wholeOutput += output;
     this.retainedOutput.push(...output.split("\n"));
     this.retainedOutput.splice(
       0,

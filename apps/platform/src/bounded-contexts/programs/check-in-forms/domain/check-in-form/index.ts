@@ -3,6 +3,7 @@ export { CheckInForm } from "./check-in-form";
 export {
   type AttachmentKind,
   type AttachmentRefusal,
+  type AttachmentsProblem,
   CheckInFormAttachment,
   MAX_ATTACHMENT_BYTES,
 } from "./check-in-form-attachment";

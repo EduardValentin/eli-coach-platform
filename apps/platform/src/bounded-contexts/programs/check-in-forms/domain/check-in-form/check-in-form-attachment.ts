@@ -21,7 +21,7 @@ export type AttachmentRefusal =
   | "no-program"
   | "coaching-ended";
 
-type AttachmentsProblem =
+export type AttachmentsProblem =
   | { reason: "too-many" }
   | { reason: "repeated" }
   | { reason: "gone"; attachmentIds: string[] };

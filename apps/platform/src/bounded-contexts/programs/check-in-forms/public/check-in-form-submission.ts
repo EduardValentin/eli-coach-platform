@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import type { AttachmentsProblem } from "~/bounded-contexts/programs/check-in-forms/domain/check-in-form";
+
 import {
   CHECK_IN_FORM_FIELDS,
   type CheckInFormDraft,
@@ -7,6 +9,7 @@ import {
 import type { NextSendView } from "./own-check-in-form";
 
 const TIME_ZONE_MAX_LENGTH = 64;
+const LISTED_ATTACHMENTS_MAX = 64;
 
 const numberAnswerSchema = z.number().nullable().catch(null);
 const textAnswerSchema = z.string().catch("");
@@ -35,6 +38,7 @@ export const sendCheckInFormRequestSchema = z.object({
     .catch(null)
     .transform((timeZone) => timeZone ?? null),
   answers: answersSchema,
+  attachments: z.array(z.uuid()).max(LISTED_ATTACHMENTS_MAX).default([]),
 });
 
 const nextSendViewSchema = z.discriminatedUnion("kind", [
@@ -44,11 +48,18 @@ const nextSendViewSchema = z.discriminatedUnion("kind", [
 
 export const checkInFormSentSchema = z.object({ status: z.literal("sent") });
 
+const attachmentsProblemSchema = z.discriminatedUnion("reason", [
+  z.object({ reason: z.literal("too-many") }),
+  z.object({ reason: z.literal("repeated") }),
+  z.object({ reason: z.literal("gone"), attachmentIds: z.array(z.uuid()) }),
+]) satisfies z.ZodType<AttachmentsProblem>;
+
 export const checkInFormProblemsSchema = z.object({
   status: z.literal("invalid"),
   problems: z.array(
     z.object({ field: z.enum(CHECK_IN_FORM_FIELDS), message: z.string() }),
   ),
+  attachmentsProblem: attachmentsProblemSchema.nullable().default(null),
 });
 
 export const checkInFormAlreadySentSchema = z.object({

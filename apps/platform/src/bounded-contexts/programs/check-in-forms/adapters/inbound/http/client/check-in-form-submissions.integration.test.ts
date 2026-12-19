@@ -299,6 +299,7 @@ describe("check-in form submissions integration", () => {
             field,
             message: expect.any(String),
           })),
+          attachmentsProblem: null,
         });
         expect(await forms.sentRowsOf(clientId)).toEqual([]);
       },

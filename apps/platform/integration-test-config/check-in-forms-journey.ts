@@ -31,6 +31,7 @@ export type CheckInFormSendBody = {
   sendId: string;
   timeZone: unknown;
   answers: Partial<CheckInFormAnswersBody>;
+  attachments?: unknown;
 } & Record<string, unknown>;
 
 export type CheckInFormRow = {
@@ -197,6 +198,24 @@ export class CheckInFormsJourney {
     ).catch(whenMissing([]));
 
     return files.filter((file) => file.isFile()).length;
+  }
+
+  /** The files tied to the form stored under this send identity, in their order. */
+  attachmentsOfForm(sendId: string): Promise<CheckInFormAttachmentRow[]> {
+    return this.rig.suite.postgres.queryRows<CheckInFormAttachmentRow>({
+      sql: `select attachment.id, attachment.client_id as "clientId",
+          attachment.send_id as "sendId", attachment.form_id as "formId",
+          attachment.position, attachment.kind,
+          attachment.file_name as "fileName",
+          attachment.size_bytes as "sizeBytes",
+          attachment.stored_at as "storedAt",
+          attachment.storage_key as "storageKey", attachment.key_id as "keyId"
+        from app.check_in_form_attachments attachment
+        join app.check_in_forms form on form.id = attachment.form_id
+        where form.send_id = $1
+        order by attachment.position`,
+      values: [sendId],
+    });
   }
 
   sentRowsOf(clientId: string): Promise<CheckInFormRow[]> {

@@ -124,6 +124,7 @@ export function composeCheckInFormsFeature(
         ...formReads,
         ...formWrites,
         zonedDaysPort: new WallClockZonedDaysAdapter(),
+        checkInFormAttachmentsPort,
       }),
       unitOfWork,
     }),
