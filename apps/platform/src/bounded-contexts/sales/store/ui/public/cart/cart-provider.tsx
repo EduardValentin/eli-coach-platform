@@ -11,21 +11,23 @@ import {
   createStoreCartStore,
   type StoreCartState,
   type StoreCartStore,
+  useFirstSeenStoreCurrency,
   useHydrateStoreCart,
 } from "./cart";
 
 const StoreCartContext = createContext<StoreCartStore | null>(null);
 
 export function StoreCartProvider(
-  props: PropsWithChildren<{ initialCurrency: StoreCurrency }>,
+  props: PropsWithChildren<{ savedCurrency: StoreCurrency | null }>,
 ) {
   const storeRef = useRef<StoreCartStore | null>(null);
 
   if (!storeRef.current) {
-    storeRef.current = createStoreCartStore(props.initialCurrency);
+    storeRef.current = createStoreCartStore(props.savedCurrency);
   }
 
   useHydrateStoreCart(storeRef.current);
+  useFirstSeenStoreCurrency(storeRef.current);
 
   return (
     <StoreCartContext.Provider value={storeRef.current}>

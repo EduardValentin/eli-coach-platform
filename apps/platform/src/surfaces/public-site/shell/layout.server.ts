@@ -6,7 +6,7 @@ import type { PublicSessionState } from "~/bounded-contexts/access/accounts/publ
 import { clientPortalStandingContext } from "~/bounded-contexts/clients/public/request-context";
 import { STORE_PATH } from "~/bounded-contexts/sales/public/paths";
 import {
-  readStoreCurrency,
+  readSavedStoreCurrency,
   type StoreCurrency,
 } from "~/bounded-contexts/sales/store/public/store-currency";
 import {
@@ -23,7 +23,7 @@ import { accessContext } from "~/bounded-contexts/access/public/session";
 export type PublicLayoutLoaderData = {
   botDetection: BotDetectionConfig;
   session: PublicSessionState;
-  storeCurrency: StoreCurrency;
+  savedStoreCurrency: StoreCurrency | null;
   storePath: string;
   waitlist: WaitlistPresentation;
 };
@@ -37,7 +37,9 @@ export async function loader(
   return {
     botDetection: runtimeConfig.botDetection,
     session: await readPublicSessionState(args),
-    storeCurrency: readStoreCurrency(args.request.headers.get("Cookie")),
+    savedStoreCurrency: readSavedStoreCurrency(
+      args.request.headers.get("Cookie"),
+    ),
     storePath: buildRedirectPath(runtimeConfig.appBasePath, STORE_PATH),
     waitlist: presentWaitlist(await waitlistController.getWaitlist()),
   };

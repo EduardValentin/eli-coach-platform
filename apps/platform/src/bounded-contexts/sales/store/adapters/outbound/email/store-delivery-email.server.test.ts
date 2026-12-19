@@ -27,6 +27,8 @@ describe("createStoreDeliveryEmailContent", () => {
     expect(content.text).toContain(downloadUrl);
     expect(content.html.match(/Download your guide/g)).toHaveLength(1);
     expect(content.html).toContain("EVOA");
+    expect(content.html).toContain("letter-spacing:0.24em");
+    expect(content.html).not.toContain("letter-spacing:0.32em");
     expect(content.html).toContain("Coaching for women");
     expect(content.html).toContain("Hormone Harmony");
     expect(content.html).toContain("E-Books");

@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
 
+import { ENGLISH_DOCUMENT_WORDING } from "~/bounded-contexts/programs/training-programs/public/document-wording-english";
+
 import {
   guideRows,
   NO_WEIGHT_TERM,
   readingGuide,
   rirTermRange,
-  WARM_UP_SET_TERM,
 } from "./reading-guide";
+
+const WARM_UP_SET_TERM = ENGLISH_DOCUMENT_WORDING.readingGuide.warmUpSetTerm;
 
 const LEGEND = "**How to read this**\n**RIR 2:** Two reps left.";
 

@@ -85,6 +85,9 @@ describe("CoachLayoutRoute", () => {
     });
 
     expect(within(sidebar).getByText("Evoa")).toBeInTheDocument();
+    expect(within(sidebar).getByTestId("brand-wordmark")).toHaveTextContent(
+      /^Evoa$/,
+    );
     expect(within(sidebar).getByText("Coach Portal")).toBeInTheDocument();
     expect(
       screen.getByRole("navigation", { name: "Coach portal navigation" }),
@@ -307,11 +310,26 @@ describe("CoachLayoutRoute", () => {
     renderCoachLayout();
 
     // assert
-    const sidebar = await screen.findByRole("complementary", {
-      name: "Coach portal sidebar",
-    });
+    await screen.findByRole("complementary", { name: "Coach portal sidebar" });
+    const wordmarks = screen.getAllByTestId("brand-wordmark");
 
-    expect(within(sidebar).getByText("Evoa").closest("a")).toBeNull();
+    expect(wordmarks).toHaveLength(2);
+    wordmarks.forEach((wordmark) => expect(wordmark.closest("a")).toBeNull());
+    expect(screen.getAllByText("Coach Portal")).toHaveLength(2);
+  });
+
+  it("keeps a compact initial in the top bar for when enlarged text leaves no room for the full logo", async () => {
+    // arrange, act
+    renderCoachLayout();
+
+    // assert
+    const topBar = await screen.findByRole("banner", {
+      name: "Coach portal top bar",
+    });
+    expect(within(topBar).getByTestId("brand-initial")).toHaveAccessibleName(
+      "Evoa",
+    );
+    expect(within(topBar).getByTestId("brand-wordmark")).toBeInTheDocument();
   });
 
   it("carries her notification bell in the sidebar and the top bar, named for what waits unread", async () => {

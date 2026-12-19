@@ -1,18 +1,21 @@
 import { PlanCalendar } from "~/bounded-contexts/programs/training-programs/public/program-editing";
+import { ENGLISH_DOCUMENT_WORDING } from "~/bounded-contexts/programs/training-programs/public/document-wording-english";
+import type { DocumentWording } from "~/bounded-contexts/programs/training-programs/public/document-wording-sheet";
 
 import { cn } from "~/shared/design-system/lib";
 
 import { CheckInDot } from "./check-in-dot";
+import { useDocumentWording } from "./document-wording";
 
-export const CHECK_IN_DAY_LABEL = "Check-in form day";
+export const CHECK_IN_DAY_LABEL = ENGLISH_DOCUMENT_WORDING.checkIn.dayLabel;
 
-function checkInInstruction(weekOfPlan: number): string {
+function checkInInstruction(
+  weekOfPlan: number,
+  checkIn: DocumentWording["checkIn"],
+): string {
   const weeks = PlanCalendar.weeksCoveredByFormIn(weekOfPlan);
-  if (weeks.length === 0) return "Send your form.";
-  const logWeeks =
-    weeks.length === 1 ? `week ${weeks[0]}` : `weeks ${weeks.join(" and ")}`;
 
-  return `Send your form with photos of your log pages from ${logWeeks}.`;
+  return weeks.length === 0 ? checkIn.sendForm : checkIn.sendFormWithLog(weeks);
 }
 
 type CheckInDayNoteSize = "viewer" | "document";
@@ -28,6 +31,8 @@ export function CheckInDayNote({
   weekOfPlan,
   size = "viewer",
 }: CheckInDayNoteProps) {
+  const { checkIn } = useDocumentWording();
+
   return (
     <p
       className={cn(
@@ -37,8 +42,8 @@ export function CheckInDayNote({
     >
       <CheckInDot className="translate-y-[-0.05em]" size="md" />
       <span>
-        <strong className="font-semibold">{`${CHECK_IN_DAY_LABEL}.`}</strong>{" "}
-        {checkInInstruction(weekOfPlan)}
+        <strong className="font-semibold">{`${checkIn.dayLabel}.`}</strong>{" "}
+        {checkInInstruction(weekOfPlan, checkIn)}
       </span>
     </p>
   );

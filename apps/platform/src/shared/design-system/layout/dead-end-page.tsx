@@ -10,6 +10,8 @@ const DEAD_END_BODY_CLASS_NAME =
 
 type DeadEndIconTone = "neutral" | "secondary";
 
+type DeadEndIconFrame = "disc" | "none";
+
 const ICON_TONE_CLASS_NAME: Record<DeadEndIconTone, string> = {
   neutral: "bg-surface-subtle text-text-muted",
   secondary: "bg-brand-secondary-surface text-brand-secondary",
@@ -22,6 +24,7 @@ type DeadEndContentProps = {
   eyebrow?: string;
   headingRef?: Ref<HTMLHeadingElement>;
   icon: ReactNode;
+  iconFrame?: DeadEndIconFrame;
   iconTone?: DeadEndIconTone;
   title: string;
 };
@@ -38,6 +41,7 @@ function DeadEndContent(props: DeadEndContentProps) {
     eyebrow,
     headingRef,
     icon,
+    iconFrame = "disc",
     iconTone = "neutral",
     title,
   } = props;
@@ -46,8 +50,11 @@ function DeadEndContent(props: DeadEndContentProps) {
     <>
       <div
         className={cn(
-          "mb-6 flex size-20 items-center justify-center rounded-full",
-          ICON_TONE_CLASS_NAME[iconTone],
+          "mb-6 flex items-center justify-center",
+          iconFrame === "disc" && [
+            "size-20 rounded-full",
+            ICON_TONE_CLASS_NAME[iconTone],
+          ],
         )}
         data-testid="dead-end-icon"
       >
@@ -85,6 +92,7 @@ export function DeadEndPage({
   eyebrow,
   headingRef,
   icon,
+  iconFrame,
   iconTone,
   landmarkLabel,
   title,
@@ -103,6 +111,7 @@ export function DeadEndPage({
         eyebrow={eyebrow}
         headingRef={headingRef}
         icon={icon}
+        iconFrame={iconFrame}
         iconTone={iconTone}
         title={title}
       >

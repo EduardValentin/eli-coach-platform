@@ -2,7 +2,13 @@
 
 import "@testing-library/jest-dom/vitest";
 
-import { cleanup, render, screen, within } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { StrictMode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -73,8 +79,10 @@ describe("PublicPlatform", () => {
 
     // assert
     expectCloudPressed("Nutrition planner", true);
-    expect(await screen.findByText("Today · April 17")).toBeInTheDocument();
-    expect(screen.getByText("Your nutrition")).toBeInTheDocument();
+    expect(await screen.findByText("My nutrition")).toBeInTheDocument();
+    expect(screen.getByText("1,800")).toBeInTheDocument();
+    expect(screen.queryByText("BMR 1,420")).not.toBeInTheDocument();
+    expect(screen.queryByText("Recipes this week")).not.toBeInTheDocument();
     expect(screen.queryByText("Lower Strength")).not.toBeInTheDocument();
 
     // act
@@ -160,5 +168,20 @@ describe("PublicPlatform", () => {
     expect(
       within(proposal as HTMLElement).getByText("Reschedule"),
     ).toBeInTheDocument();
+  });
+
+  it("moves to the next capability when the phone is swiped left", () => {
+    // arrange
+    renderPlatform();
+    const phone = screen.getByTestId("app-preview-phone");
+
+    // act
+    fireEvent.touchStart(phone, { touches: [{ clientX: 200, clientY: 100 }] });
+    fireEvent.touchEnd(phone, {
+      changedTouches: [{ clientX: 120, clientY: 104 }],
+    });
+
+    // assert
+    expectCloudPressed("Nutrition planner", true);
   });
 });

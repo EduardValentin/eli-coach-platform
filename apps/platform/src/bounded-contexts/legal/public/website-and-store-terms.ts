@@ -364,7 +364,7 @@ export const WEBSITE_AND_STORE_TERMS_DOCUMENT: LegalDocument = {
         {
           kind: "paragraph",
           content: [
-            "For a paid Store product you purchase, the product page and checkout show its fixed United States dollar (USD) price and fixed euro (EUR) price. The displayed price for the currency you select includes applicable tax. Your card issuer or payment provider may apply its own currency-conversion or account charges; those charges are not imposed by Evoa Fitness.",
+            "For a paid Store product you purchase, the product page and checkout show its fixed Romanian leu (RON) price, fixed euro (EUR) price and fixed United States dollar (USD) price. The displayed price for the currency you select includes applicable tax. Your card issuer or payment provider may apply its own currency-conversion or account charges; those charges are not imposed by Evoa Fitness.",
           ],
         },
         {

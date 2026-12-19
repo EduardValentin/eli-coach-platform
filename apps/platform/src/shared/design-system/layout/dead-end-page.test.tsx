@@ -14,6 +14,27 @@ afterEach(() => {
 });
 
 describe("DeadEndPage", () => {
+  it("draws no disc around the icon when the frame is none", () => {
+    // arrange
+    // act
+    render(
+      <DeadEndPage
+        description="The full site opens soon."
+        icon={<span>mark</span>}
+        iconFrame="none"
+        landmarkLabel="Coming soon"
+        title="Almost here"
+      />,
+    );
+
+    // assert
+    const slot = screen.getByTestId("dead-end-icon");
+    expect(slot).toHaveTextContent("mark");
+    expect(slot).not.toHaveClass("size-20");
+    expect(slot).not.toHaveClass("rounded-full");
+    expect(slot).not.toHaveClass("bg-surface-subtle");
+  });
+
   it("fills the page with a labelled main landmark holding the eyebrow, heading, description and its one way out", () => {
     // arrange
     // act

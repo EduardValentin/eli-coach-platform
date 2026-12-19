@@ -26,7 +26,7 @@ describe("store product details", () => {
     // arrange
     const product = {
       ...createProduct(),
-      price: { eurCents: 3900, usdCents: 4500 },
+      price: { ronCents: 19900, eurCents: 3900, usdCents: 4500 },
       title: "30-Day Fat Loss Plan",
     };
 

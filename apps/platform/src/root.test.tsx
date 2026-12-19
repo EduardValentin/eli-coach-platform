@@ -479,9 +479,10 @@ describe("root ErrorBoundary", () => {
     ).toBeInTheDocument();
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
-    expect(
-      document.querySelector('[data-testid="brand-mark"]'),
-    ).toHaveAttribute("aria-hidden", "true");
+    const wordmark = document.querySelector('[data-testid="brand-wordmark"]');
+    expect(wordmark).toHaveAttribute("aria-hidden", "true");
+    expect(wordmark).toHaveTextContent(/^Evoa$/);
+    expect(document.querySelector('[data-testid="brand-mark"]')).toBeNull();
   });
 
   it("passes the placeholder an accessibility check", async () => {

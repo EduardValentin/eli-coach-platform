@@ -1,11 +1,14 @@
 import type {
   ClientIdentity,
   LibraryExercise,
+  ProgramLanguage,
 } from "~/bounded-contexts/programs/training-programs/domain/program";
 import type {
   ProgramReadingView,
   PublishedPlanView,
 } from "~/bounded-contexts/programs/training-programs/public/program-page";
+
+import { documentWordingOf } from "~/bounded-contexts/programs/training-programs/public/document-wording";
 
 export type ProgramDocumentContent = {
   plan: PublishedPlanView;
@@ -58,13 +61,15 @@ export function versionNumberOf(text: string | undefined): number | null {
 export function documentTitleOf(
   storedTitle: string,
   clientFirstName: string,
+  language: ProgramLanguage,
 ): string {
   const title = storedTitle.trim();
   if (title !== "") return title;
+  const wording = documentWordingOf(language).title;
 
   return clientFirstName.trim() === ""
-    ? "Your training program"
-    : `${clientFirstName.trim()}'s training program`;
+    ? wording.standard
+    : wording.standardFor(clientFirstName.trim());
 }
 
 const DOCUMENT_PAGE_FALLBACK_TITLE = "Program document | Evoa";
@@ -74,9 +79,15 @@ export function documentPageTitleOf(
   document: ProgramDocumentContent | null,
 ): string {
   if (!document) return DOCUMENT_PAGE_FALLBACK_TITLE;
-
-  return `${documentTitleOf(
+  const { language } = document.reading;
+  const title = documentTitleOf(
     document.reading.content.header.title,
     document.clientFirstName,
-  )} · Version ${document.plan.versionNumber} | Evoa`;
+    language,
+  );
+  const version = documentWordingOf(language).title.version(
+    document.plan.versionNumber,
+  );
+
+  return `${title} · ${version} | Evoa`;
 }

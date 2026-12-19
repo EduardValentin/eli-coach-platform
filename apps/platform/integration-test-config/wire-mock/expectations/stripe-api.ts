@@ -458,7 +458,7 @@ export function stripeRefusesStoreCheckoutSessions(): WireMockStub {
 export type PaidStoreCheckoutSession = {
   amount_total: number;
   created: number;
-  currency: "eur" | "usd";
+  currency: "eur" | "usd" | "ron";
   customer: null;
   customer_details: { email: string };
   id: string;
@@ -474,7 +474,7 @@ export type PaidStoreCheckoutSession = {
 export function paidStoreCheckoutSession(content: {
   amountTotal: number;
   createdAt: Date;
-  currency: "eur" | "usd";
+  currency: "eur" | "usd" | "ron";
   customerEmail: string;
   id: string;
   metadata: Record<string, string>;

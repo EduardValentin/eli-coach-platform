@@ -28,7 +28,7 @@ const FREE: ProductPricingInput = { kind: "free" };
 
 const changePriceCommand: ChangeProductPriceCommand = {
   idempotencyKey: "reprice-1",
-  pricing: { kind: "paid", eurCents: 3900, usdCents: 4500 },
+  pricing: { kind: "paid", ronCents: 19900, eurCents: 3900, usdCents: 4500 },
   productId: 7,
   publishedBy: AGENT,
 };
@@ -96,7 +96,12 @@ describe("ChangeProductPriceUseCase", () => {
     ).toHaveBeenCalledWith(
       expect.objectContaining({
         idempotencyKey: "reprice-1",
-        pricing: { kind: "paid", eurCents: 3900, usdCents: 4500 },
+        pricing: {
+          kind: "paid",
+          ronCents: 19900,
+          eurCents: 3900,
+          usdCents: 4500,
+        },
         productId: 7,
         productSlug: "glute-growth-guide",
         publishedBy: AGENT,
@@ -112,6 +117,7 @@ describe("ChangeProductPriceUseCase", () => {
           productPriced(
             ProductPricing.reconstitute({
               kind: "paid",
+              ronCents: 19900,
               eurCents: 3900,
               usdCents: 4500,
             }),
@@ -228,7 +234,7 @@ describe("ChangeProductPriceUseCase", () => {
     // act
     const result = await changeProductPriceUseCase.execute({
       ...changePriceCommand,
-      pricing: { kind: "paid", eurCents: 0, usdCents: 4500 },
+      pricing: { kind: "paid", ronCents: 19900, eurCents: 0, usdCents: 4500 },
     });
 
     // assert

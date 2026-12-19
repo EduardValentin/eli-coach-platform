@@ -66,7 +66,7 @@ const twMerge = extendTailwindMerge({
         "public-platform-cloud-active",
         "drawer",
       ],
-      tracking: ["label", "section-eyebrow"],
+      tracking: ["label", "section-eyebrow", "wordmark"],
       leading: ["display-snug", "document-prose"],
       container: [
         "reading",

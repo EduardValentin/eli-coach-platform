@@ -2,7 +2,14 @@
 
 import "@testing-library/jest-dom/vitest";
 
-import { cleanup, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
 import { createMemoryRouter, Outlet, RouterProvider } from "react-router";
 
@@ -67,5 +74,43 @@ describe("home route", () => {
       "Meet Eli, your coach",
       "Why progress is easier with support.",
     ]);
+  });
+
+  it("shows one nutrition day in both phones, and leaves the nutrition section's phone alone when another capability is chosen", async () => {
+    // arrange
+    const user = userEvent.setup();
+    renderHomeRoute();
+    const nutritionSection = screen.getByRole("region", {
+      name: "Eating in tune with your body.",
+    });
+
+    // act
+    await user.click(
+      screen.getAllByRole("button", { name: "Nutrition planner" })[0],
+    );
+
+    // assert
+    const days = await waitFor(() => {
+      const found = screen.getAllByTestId("nutrition-day-screen");
+      expect(found).toHaveLength(2);
+      return found;
+    });
+    expect(days[0].innerHTML).toBe(days[1].innerHTML);
+
+    // act
+    await user.click(
+      screen.getAllByRole("button", { name: "Chat with your coach" })[0],
+    );
+
+    // assert
+    expect(
+      await screen.findByText("How did Tuesday's session feel?"),
+    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getAllByTestId("nutrition-day-screen")).toHaveLength(1),
+    );
+    expect(
+      within(nutritionSection).getByTestId("nutrition-day-screen"),
+    ).toHaveTextContent("My nutrition");
   });
 });

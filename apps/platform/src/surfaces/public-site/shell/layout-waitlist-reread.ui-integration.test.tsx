@@ -591,7 +591,7 @@ function readShell(): PublicLayoutLoaderData {
   return {
     botDetection: { provider: "static", token: "XXXX.DUMMY.TOKEN.XXXX" },
     session: { kind: "anonymous" },
-    storeCurrency: "EUR",
+    savedStoreCurrency: null,
     storePath: "/store",
     waitlist: presentWaitlist(snapshotOf(waitlistState.remaining)),
   };

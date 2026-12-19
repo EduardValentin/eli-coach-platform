@@ -106,7 +106,7 @@ function renderPublicShell(
           return {
             botDetection: STATIC_BOT_DETECTION,
             session: { kind: "anonymous" },
-            storeCurrency: "EUR",
+            savedStoreCurrency: null,
             storePath: "/store",
             waitlist: presentWaitlist(waitlist),
           };

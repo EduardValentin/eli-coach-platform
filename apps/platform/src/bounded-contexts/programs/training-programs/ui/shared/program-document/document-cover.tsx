@@ -11,7 +11,8 @@ import {
   type ProgramTextTarget,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import { documentTitleOf } from "~/bounded-contexts/programs/training-programs/public/program-document";
-import { WHAT_CHANGED_LEAD } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/change-note-lines";
+import type { DocumentWording } from "~/bounded-contexts/programs/training-programs/public/document-wording-sheet";
+import { useDocumentWording } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/document-wording";
 import { ledBy } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/lead-ins";
 import { parseTemplate } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/program-text";
 import { longDayMonthText } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/calendar-days";
@@ -25,7 +26,11 @@ const FOCUS_CLASS =
   "max-w-measure font-heading text-document-card italic lining-nums text-text-primary";
 
 const TITLE: ProgramTextTarget = { kind: "version", key: "title" };
-const TITLE_LABEL: TextSlotLabel = { text: "Program title", level: 1 };
+const TITLE_LABEL: TextSlotLabel = {
+  text: "Program title",
+  level: 1,
+  lang: "en",
+};
 const FOCUS: ProgramTextTarget = { kind: "version", key: "focus" };
 const PERSONAL_NOTE: ProgramTextTarget = {
   kind: "version",
@@ -33,15 +38,20 @@ const PERSONAL_NOTE: ProgramTextTarget = {
 };
 const CHANGE_NOTE: ProgramTextTarget = { kind: "version", key: "changeNote" };
 
-function metaPartsOf(reading: DocumentReading): string[] {
+function metaPartsOf(
+  reading: DocumentReading,
+  wording: DocumentWording,
+): string[] {
   const { year } = reading.publishedOn.parts();
 
   return [
-    `From Coach ${COACH_DISPLAY_NAME}`,
-    `Version ${reading.plan.versionNumber}`,
+    wording.cover.fromCoach(COACH_DISPLAY_NAME),
+    wording.title.version(reading.plan.versionNumber),
     reading.issue === "draft"
-      ? "draft"
-      : `published ${longDayMonthText(reading.publishedOn)} ${year}`,
+      ? wording.cover.draft
+      : wording.cover.published(
+          `${longDayMonthText(reading.publishedOn, wording.dates)} ${year}`,
+        ),
   ];
 }
 
@@ -49,7 +59,7 @@ function metaPartsOf(reading: DocumentReading): string[] {
 function CoverTitle({ reading }: { reading: DocumentReading }) {
   const heading = (title: string) => (
     <DocumentHeading className={DOCUMENT_TITLE_CLASS} level={1}>
-      {documentTitleOf(title, reading.clientFirstName)}
+      {documentTitleOf(title, reading.clientFirstName, reading.language)}
     </DocumentHeading>
   );
   const showsSlot = useShowsText(reading, TITLE);
@@ -77,13 +87,14 @@ export function DocumentCover({ reading }: { reading: DocumentReading }) {
   const showsFocus = useShowsText(reading, FOCUS);
   const showsNote = useShowsText(reading, PERSONAL_NOTE);
   const showsChange = useShowsText(reading, CHANGE_NOTE) && carriesChangeNote;
+  const wording = useDocumentWording();
 
   return (
     <header className="space-y-document-gap border-t-3 border-brand-primary pt-[calc(7mm-3px)] print:break-inside-avoid print:pt-[calc(5mm-3px)]">
       <div className="space-y-document-tight">
         <CoverTitle reading={reading} />
         <p className={DOCUMENT_META_CLASS}>
-          {metaPartsOf(reading).map((part, index) => (
+          {metaPartsOf(reading, wording).map((part, index) => (
             <Fragment key={part}>
               {index > 0 && " · "}
               <span className="whitespace-nowrap">{part}</span>
@@ -109,7 +120,7 @@ export function DocumentCover({ reading }: { reading: DocumentReading }) {
               {(text) => (
                 <Prose
                   paragraphs={ledBy(
-                    WHAT_CHANGED_LEAD,
+                    wording.cover.whatChangedLead,
                     parseTemplate(text).paragraphs,
                   )}
                 />

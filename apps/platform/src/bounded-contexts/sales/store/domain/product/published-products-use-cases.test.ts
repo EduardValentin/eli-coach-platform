@@ -60,6 +60,7 @@ const paidProduct = PublishedProduct.reconstitute({
   slug: "fat-loss-30",
   pricing: ProductPricing.reconstitute({
     kind: "paid",
+    ronCents: 19900,
     eurCents: 3900,
     usdCents: 4500,
   }),

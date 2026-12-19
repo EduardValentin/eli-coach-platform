@@ -10,7 +10,8 @@ import {
 import { motion } from "motion/react";
 import { useId } from "react";
 
-import { NutritionDayPhone } from "./nutrition-day-phone";
+import { AppPreviewPhone } from "../app-preview/app-preview-phone";
+import { NutritionDayScreen } from "../app-preview/nutrition-day-screen";
 
 const WHAT_YOU_GET = [
   {
@@ -38,34 +39,40 @@ const WHAT_YOU_GET = [
 export function PublicNutrition() {
   const headingId = useId();
   const prefersReducedMotion = useClientReducedMotionPreference();
+  const reveal = {
+    animate: prefersReducedMotion ? { opacity: 1, y: 0 } : undefined,
+    initial: prefersReducedMotion ? false : { opacity: 0, y: 24 },
+    transition: { duration: 0.6, ease: publicEase },
+    viewport: publicSectionRevealViewport,
+    whileInView: prefersReducedMotion ? undefined : { opacity: 1, y: 0 },
+  } as const;
 
   return (
     <section
       aria-labelledby={headingId}
       className="@container bg-surface-page pt-16 pb-12 lg:pt-20 lg:pb-16"
     >
-      <motion.div
-        animate={prefersReducedMotion ? { opacity: 1, y: 0 } : undefined}
-        className="mx-auto grid max-w-stage px-6 motion-reduce:transform-none lg:@public-nutrition-columns:grid-cols-12 lg:items-start lg:@public-nutrition-columns:gap-x-16 lg:px-24"
-        initial={prefersReducedMotion ? false : { opacity: 0, y: 24 }}
-        transition={{ duration: 0.6, ease: publicEase }}
-        viewport={publicSectionRevealViewport}
-        whileInView={prefersReducedMotion ? undefined : { opacity: 1, y: 0 }}
-      >
-        <h2
-          className="mb-8 text-center font-heading text-3xl leading-display-snug font-medium text-text-primary md:text-4xl lg:@public-nutrition-columns:col-span-5 lg:mb-0 lg:text-left lg:text-5xl"
+      <div className="mx-auto grid max-w-stage px-6 lg:@public-nutrition-columns:grid-cols-12 lg:items-start lg:@public-nutrition-columns:gap-x-16 lg:px-24">
+        <motion.h2
+          {...reveal}
+          className="mb-8 text-center font-heading text-3xl leading-display-snug font-medium text-text-primary md:text-4xl lg:@public-nutrition-columns:col-span-5 lg:mb-0 lg:text-left lg:text-5xl motion-reduce:transform-none"
           id={headingId}
         >
           Eating in tune with your body.
-        </h2>
+        </motion.h2>
 
-        <NutritionDayPhone />
+        <AppPreviewPhone className="mx-auto mb-10 lg:@public-nutrition-columns:col-span-5 lg:@public-nutrition-columns:mx-0 lg:@public-nutrition-columns:mt-12 lg:@public-nutrition-columns:mb-0">
+          <NutritionDayScreen />
+        </AppPreviewPhone>
 
-        <div className="mx-auto w-full max-w-xl lg:@public-nutrition-columns:col-span-6 lg:@public-nutrition-columns:col-start-7 lg:@public-nutrition-columns:row-span-2 lg:@public-nutrition-columns:row-start-1 lg:mx-0 lg:max-w-none">
+        <motion.div
+          {...reveal}
+          className="mx-auto w-full max-w-xl lg:@public-nutrition-columns:col-span-6 lg:@public-nutrition-columns:col-start-7 lg:@public-nutrition-columns:row-span-2 lg:@public-nutrition-columns:row-start-1 lg:mx-0 lg:max-w-none motion-reduce:transform-none"
+        >
           <PublicListHeading level="h3">What you get</PublicListHeading>
           <PublicList items={WHAT_YOU_GET} marker="tick" />
-        </div>
-      </motion.div>
+        </motion.div>
+      </div>
     </section>
   );
 }

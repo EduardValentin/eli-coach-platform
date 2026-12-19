@@ -78,6 +78,7 @@ export class StripeStoreCheckoutAdapter implements StoreCheckoutPort {
 
     return {
       mode: "payment",
+      adaptive_pricing: { enabled: false },
       customer_email: command.email,
       payment_method_types: ["card"],
       line_items: command.lines.map((line) => ({

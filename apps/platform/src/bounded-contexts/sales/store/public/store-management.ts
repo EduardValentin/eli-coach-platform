@@ -36,6 +36,7 @@ const productPricingSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("free") }),
   z.strictObject({
     kind: z.literal("paid"),
+    ronCents: z.number().optional(),
     eurCents: z.number().optional(),
     usdCents: z.number().optional(),
   }),

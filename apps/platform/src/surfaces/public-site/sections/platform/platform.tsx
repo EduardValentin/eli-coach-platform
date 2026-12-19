@@ -1,22 +1,20 @@
-import { PhoneFrame } from "~/shared/design-system/layout";
 import { cn } from "~/shared/design-system/lib";
 import {
   publicEase,
   publicSectionRevealViewport,
 } from "~/shared/design-system/motion";
-import { Calendar, Check, Utensils } from "lucide-react";
+import { Calendar } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import type { ComponentType } from "react";
 import { useEffect, useId, useRef, useState } from "react";
 
+import { AppPreviewPhone } from "../app-preview/app-preview-phone";
+import { NutritionDayScreen } from "../app-preview/nutrition-day-screen";
 import {
   CAPABILITIES,
   CYCLE_DAYS,
   CYCLE_PHASES,
-  MACRO_SPLIT,
   PERIOD_DAYS,
-  RECIPE_ROWS,
-  SHOPPING_ITEMS,
   WORKOUT_EXERCISES,
   type Capability,
   type CapabilityId,
@@ -26,7 +24,7 @@ const TODAY_CYCLE_DAY = 14;
 
 const PHONE_VIEW_BY_CAPABILITY = {
   workouts: PhoneWorkoutView,
-  nutrition: PhoneNutritionView,
+  nutrition: NutritionDayScreen,
   chat: PhoneMessagingView,
   cycle: PhoneCycleView,
 } satisfies Record<CapabilityId, ComponentType>;
@@ -133,95 +131,6 @@ function PhoneWorkoutView() {
         <p className="text-micro font-semibold tracking-widest text-brand-primary uppercase">
           3 more exercises
         </p>
-      </div>
-    </div>
-  );
-}
-
-function PhoneNutritionView() {
-  return (
-    <div className="absolute inset-0 flex flex-col gap-3 overflow-hidden bg-gradient-to-b from-brand-primary/10 via-surface-base to-surface-base px-4 pt-12 pb-5">
-      <div>
-        <p className="text-phone-caption font-bold tracking-section-eyebrow text-text-muted uppercase">
-          Today · April 17
-        </p>
-        <h4 className="mt-0.5 text-phone-title font-semibold text-text-primary">
-          Your nutrition
-        </h4>
-      </div>
-
-      <div className="rounded-card border bg-surface-base p-3 shadow-card">
-        <div className="mb-1.5 flex items-baseline justify-between">
-          <p className="text-phone-caption font-bold tracking-section-eyebrow text-text-muted uppercase">
-            Daily target
-          </p>
-          <span className="text-phone-caption text-text-muted tabular-nums">
-            BMR 1,420
-          </span>
-        </div>
-        <div className="mb-2 flex items-baseline gap-1.5">
-          <span className="font-heading text-phone-value font-medium text-text-primary tabular-nums">
-            1,700
-          </span>
-          <span className="text-micro text-text-muted">kcal</span>
-        </div>
-        <div className="flex h-1 overflow-hidden rounded-full">
-          {MACRO_SPLIT.map((macro) => (
-            <div className={macro.widthClassName} key={macro.label} />
-          ))}
-        </div>
-        <div className="mt-1.5 flex items-center justify-between text-phone-caption text-text-muted">
-          {MACRO_SPLIT.map((macro) => (
-            <span key={macro.label}>{macro.label}</span>
-          ))}
-        </div>
-      </div>
-
-      <div className="rounded-card border bg-surface-base p-3 shadow-card">
-        <p className="mb-2 text-phone-caption font-bold tracking-section-eyebrow text-text-muted uppercase">
-          Recipes this week
-        </p>
-        <div className="space-y-1.5">
-          {RECIPE_ROWS.map((recipe) => (
-            <div className="flex items-center gap-2" key={recipe.name}>
-              <div className="flex size-6 shrink-0 items-center justify-center rounded-field bg-brand-primary-soft">
-                <Utensils className="text-brand-primary" size={11} />
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="text-caption leading-tight font-medium text-text-primary">
-                  {recipe.name}
-                </p>
-                <p className="text-phone-caption text-text-muted">
-                  {recipe.duration}
-                </p>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      <div className="rounded-card border bg-surface-base p-3 shadow-card">
-        <div className="mb-1.5 flex items-baseline justify-between">
-          <p className="text-phone-caption font-bold tracking-section-eyebrow text-text-muted uppercase">
-            Shopping list
-          </p>
-          <span className="text-phone-caption text-text-muted tabular-nums">
-            17 items
-          </span>
-        </div>
-        <ul className="space-y-1">
-          {SHOPPING_ITEMS.map((item) => (
-            <li
-              className="flex items-center gap-1.5 text-caption text-text-primary"
-              key={item}
-            >
-              <span className="flex size-3 shrink-0 items-center justify-center rounded-full bg-brand-primary-soft text-brand-primary">
-                <Check size={8} strokeWidth={3} />
-              </span>
-              <span>{item}</span>
-            </li>
-          ))}
-        </ul>
       </div>
     </div>
   );
@@ -477,53 +386,43 @@ export function PublicPlatform() {
         </div>
 
         <div className="flex items-center justify-center lg:min-h-[600px]">
-          <motion.div
-            className="relative motion-reduce:transform-none"
-            initial={{ opacity: 0, y: 24 }}
+          <AppPreviewPhone
+            around={
+              <div
+                aria-label="App capabilities"
+                className="hidden lg:block"
+                role="group"
+              >
+                {CAPABILITIES.map((capability, capabilityIndex) => (
+                  <motion.div
+                    className={cn(
+                      "absolute z-20 motion-reduce:transform-none",
+                      capability.desktopPositionClassName,
+                    )}
+                    initial={{ opacity: 0, y: 16 }}
+                    key={capability.id}
+                    transition={{
+                      delay: 0.15 + capabilityIndex * 0.08,
+                      duration: 0.5,
+                      ease: publicEase,
+                    }}
+                    viewport={publicSectionRevealViewport}
+                    whileInView={{ opacity: 1, y: 0 }}
+                  >
+                    <CloudCard
+                      capability={capability}
+                      className="w-max"
+                      isActive={activeCapability === capability.id}
+                      onSelect={setActiveCapability}
+                    />
+                  </motion.div>
+                ))}
+              </div>
+            }
             ref={phoneRef}
-            transition={{ duration: 0.6, ease: publicEase }}
-            viewport={publicSectionRevealViewport}
-            whileInView={{ opacity: 1, y: 0 }}
           >
-            <PhoneFrame
-              aria-hidden="true"
-              className="aspect-9/16 w-(--size-public-platform-phone-base) sm:w-(--size-public-platform-phone-sm)"
-              statusBarVariant="dark"
-            >
-              <PhoneView activeCapability={activeCapability} />
-            </PhoneFrame>
-
-            <div
-              aria-label="App capabilities"
-              className="hidden lg:block"
-              role="group"
-            >
-              {CAPABILITIES.map((capability, capabilityIndex) => (
-                <motion.div
-                  className={cn(
-                    "absolute z-20 motion-reduce:transform-none",
-                    capability.desktopPositionClassName,
-                  )}
-                  initial={{ opacity: 0, y: 16 }}
-                  key={capability.id}
-                  transition={{
-                    delay: 0.15 + capabilityIndex * 0.08,
-                    duration: 0.5,
-                    ease: publicEase,
-                  }}
-                  viewport={publicSectionRevealViewport}
-                  whileInView={{ opacity: 1, y: 0 }}
-                >
-                  <CloudCard
-                    capability={capability}
-                    className="w-max"
-                    isActive={activeCapability === capability.id}
-                    onSelect={setActiveCapability}
-                  />
-                </motion.div>
-              ))}
-            </div>
-          </motion.div>
+            <PhoneView activeCapability={activeCapability} />
+          </AppPreviewPhone>
         </div>
       </div>
     </section>

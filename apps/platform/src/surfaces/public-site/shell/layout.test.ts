@@ -47,7 +47,7 @@ describe("public layout loader", () => {
     expect(loaderData).toEqual({
       botDetection: botDetectionConfig,
       session: { kind: "anonymous" },
-      storeCurrency: "EUR",
+      savedStoreCurrency: null,
       storePath: "/store",
       waitlist: presentWaitlist(liveWaitlist),
     });
@@ -64,7 +64,21 @@ describe("public layout loader", () => {
     const loaderData = await loader(args);
 
     // assert
-    expect(loaderData.storeCurrency).toBe("USD");
+    expect(loaderData.savedStoreCurrency).toBe("USD");
+  });
+
+  it("hands the shell no saved currency for a cookie naming one the store does not offer", async () => {
+    // arrange
+    const args = createLoaderArgs({
+      cookie: `${STORE_CURRENCY_COOKIE_NAME}=GBP`,
+      session: { kind: "anonymous" },
+    });
+
+    // act
+    const loaderData = await loader(args);
+
+    // assert
+    expect(loaderData.savedStoreCurrency).toBeNull();
   });
 
   it("points the coach's nav at her portal and never carries the account id", async () => {

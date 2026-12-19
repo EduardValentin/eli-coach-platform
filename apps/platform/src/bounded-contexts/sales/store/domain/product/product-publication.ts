@@ -422,7 +422,11 @@ export class ProductPublicationDraft {
     const { pricing } = this.intent;
     const amounts =
       pricing.kind === "paid"
-        ? [pricing.eurCents ?? "", pricing.usdCents ?? ""]
+        ? [
+            pricing.ronCents ?? "",
+            pricing.eurCents ?? "",
+            pricing.usdCents ?? "",
+          ]
         : [];
 
     return [pricing.kind, ...amounts].join(CANONICAL_LIST_SEPARATOR);

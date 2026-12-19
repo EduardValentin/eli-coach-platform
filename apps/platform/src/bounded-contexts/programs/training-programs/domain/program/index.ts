@@ -167,6 +167,7 @@ export {
   hasChangeNote,
   hasCoolDown,
   isChangedFromStandard,
+  isOnEnglishStandard,
   isOptionalText,
   isWritten,
   programWideTexts,

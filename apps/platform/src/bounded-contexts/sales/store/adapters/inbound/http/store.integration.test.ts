@@ -536,7 +536,12 @@ describe("Store integration", () => {
     await seedPublishedProductVersion();
     const madePaid = await changeSeededProductPrice({
       idempotencyKey: "reprice-paid",
-      pricing: { kind: "paid", eurCents: 3900, usdCents: 4500 },
+      pricing: {
+        kind: "paid",
+        ronCents: 19900,
+        eurCents: 3900,
+        usdCents: 4500,
+      },
     });
 
     // act
@@ -595,7 +600,12 @@ describe("Store integration", () => {
       await seedFreeGuide(FREE_GUIDE_SLUG);
       const priced = await changeSeededProductPrice({
         idempotencyKey: "reprice-paid",
-        pricing: { kind: "paid", eurCents: 3900, usdCents: 4500 },
+        pricing: {
+          kind: "paid",
+          ronCents: 19900,
+          eurCents: 3900,
+          usdCents: 4500,
+        },
       });
       expect(priced.status).toBe(201);
     }

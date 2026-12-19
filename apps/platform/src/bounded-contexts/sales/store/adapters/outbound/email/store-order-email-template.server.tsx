@@ -1,5 +1,6 @@
 import {
   EMAIL_COLORS,
+  EMAIL_FRAME_STYLES,
   EMAIL_FONTS,
   EmailBody,
   EmailContainer,
@@ -61,9 +62,11 @@ export function StoreOrderEmailTemplate(options: StoreOrderEmailViewModel) {
       <EmailBody style={bodyStyle}>
         <EmailPreviewText>{COPY.previewText}</EmailPreviewText>
         <EmailContainer maxWidth={600} style={outerContainerStyle}>
-          <EmailSection style={wordmarkSectionStyle}>
-            <EmailText style={wordmarkStyle}>EVOA</EmailText>
-            <EmailText style={wordmarkSubStyle}>Coaching for women</EmailText>
+          <EmailSection style={EMAIL_FRAME_STYLES.wordmarkSection}>
+            <EmailText style={EMAIL_FRAME_STYLES.wordmark}>EVOA</EmailText>
+            <EmailText style={EMAIL_FRAME_STYLES.wordmarkSub}>
+              Coaching for women
+            </EmailText>
           </EmailSection>
           <EmailContainer maxWidth={568} style={cardStyle}>
             <EmailSection style={heroSectionStyle}>
@@ -181,28 +184,6 @@ const outerContainerStyle: CSSProperties = {
   maxWidth: "600px",
   margin: "0 auto",
   padding: "32px 16px 48px",
-};
-const wordmarkSectionStyle: CSSProperties = {
-  textAlign: "center",
-  padding: "4px 0 24px",
-};
-const wordmarkStyle: CSSProperties = {
-  margin: 0,
-  fontFamily: EMAIL_FONTS.serif,
-  fontSize: "22px",
-  fontWeight: 500,
-  letterSpacing: "0.32em",
-  color: EMAIL_COLORS.ink,
-  lineHeight: 1.1,
-};
-const wordmarkSubStyle: CSSProperties = {
-  margin: "6px 0 0",
-  fontFamily: EMAIL_FONTS.sans,
-  fontSize: "11px",
-  letterSpacing: "0.22em",
-  textTransform: "uppercase",
-  color: EMAIL_COLORS.muted,
-  lineHeight: 1.4,
 };
 const cardStyle: CSSProperties = {
   width: "100%",

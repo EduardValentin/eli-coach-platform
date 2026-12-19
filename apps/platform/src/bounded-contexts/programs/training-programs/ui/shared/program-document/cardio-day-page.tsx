@@ -1,6 +1,7 @@
 import type { CardioSession } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import { cn } from "~/shared/design-system/lib";
 
+import { useDocumentWording } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/document-wording";
 import { exerciseNameOf } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/program-view";
 import {
   SegmentBlock,
@@ -36,6 +37,7 @@ type CardioPart = { reading: DocumentReading; cardio: CardioSession };
 function CardioSegments({ reading, cardio }: CardioPart) {
   const { exercisesById } = reading;
   const firstSegment = firstSegmentIndexOf(cardio);
+  const wording = useDocumentWording();
   const linkedOnceIn =
     (segmentIndex: number): SegmentExerciseName =>
     (exerciseId, reach) =>
@@ -46,7 +48,7 @@ function CardioSegments({ reading, cardio }: CardioPart) {
           reach={reach}
         />
       ) : (
-        exerciseNameOf(exercisesById.get(exerciseId))
+        exerciseNameOf(exercisesById.get(exerciseId), wording)
       );
 
   return (
@@ -64,6 +66,8 @@ function CardioSegments({ reading, cardio }: CardioPart) {
 }
 
 function CardioLog() {
+  const { cardioDay } = useDocumentWording();
+
   return (
     <div
       className={cn(
@@ -71,9 +75,9 @@ function CardioLog() {
         LOG_SURFACE_CLASS,
       )}
     >
-      <WriteInCell kind="tick">Done</WriteInCell>
-      <WriteInCell kind="entry">Minutes done</WriteInCell>
-      <WriteInCell kind="entry">How did it feel?</WriteInCell>
+      <WriteInCell kind="tick">{cardioDay.done}</WriteInCell>
+      <WriteInCell kind="entry">{cardioDay.minutesDone}</WriteInCell>
+      <WriteInCell kind="entry">{cardioDay.howDidItFeel}</WriteInCell>
     </div>
   );
 }

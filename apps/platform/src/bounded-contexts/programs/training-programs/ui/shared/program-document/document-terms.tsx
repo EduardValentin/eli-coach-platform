@@ -20,9 +20,18 @@ export const EDITED_TERM_ROWS_CLASS = cn(
   "sheet:[&>p]:grid-cols-[var(--document-term-column)_minmax(0,1fr)] sheet:[&>p]:gap-x-(--document-term-gap)",
 );
 
-export function TermList({ children }: { children: ReactNode }) {
+export function TermList({
+  lang,
+  children,
+}: {
+  lang?: "en";
+  children: ReactNode;
+}) {
   return (
-    <dl className="grid items-baseline text-document-body leading-document-prose sheet:grid-cols-[var(--document-term-column)_minmax(0,1fr)] sheet:gap-x-(--document-term-gap) sheet:gap-y-document-gap">
+    <dl
+      lang={lang}
+      className="grid items-baseline text-document-body leading-document-prose sheet:grid-cols-[var(--document-term-column)_minmax(0,1fr)] sheet:gap-x-(--document-term-gap) sheet:gap-y-document-gap"
+    >
       {children}
     </dl>
   );
@@ -70,13 +79,15 @@ function termRowsOf(paragraphs: readonly TemplateParagraph[]): {
 /** Paragraphs before the first lead-in have no term to stand beside, so they stay prose above the rows. */
 export function TermProse({
   paragraphs,
+  lang,
 }: {
   paragraphs: readonly TemplateParagraph[];
+  lang?: "en";
 }) {
   const { opening, rows } = termRowsOf(paragraphs);
 
   return (
-    <div className="space-y-document-gap">
+    <div className="space-y-document-gap" lang={lang}>
       {opening.length > 0 && (
         <TemplateBody className={DOCUMENT_PROSE_CLASS} paragraphs={opening} />
       )}

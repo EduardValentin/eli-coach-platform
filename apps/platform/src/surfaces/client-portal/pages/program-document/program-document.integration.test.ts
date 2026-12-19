@@ -8,6 +8,7 @@ import {
   it,
 } from "vitest";
 
+import { documentWordingOf } from "~/bounded-contexts/programs/training-programs/public/document-wording";
 import { ownExercisePath } from "~/bounded-contexts/programs/training-programs/public/paths";
 
 import { ApiIntegrationTestSuite } from "~integration-test-config/api-integration-test-suite";
@@ -154,6 +155,48 @@ describe("her program document", () => {
     expect(page).toContain("Version 2 ·");
     expect(page).toContain("Print or save as PDF");
     expect(page).toContain("Back to your program");
+  });
+
+  it("serves a Romanian program's document in Romanian, with its key terms and the portal's controls in English", async () => {
+    // arrange
+    await anaWithRomanianVersionOne();
+
+    // act
+    const response = await programs.openOwnDocument(ANA_OWN);
+
+    // assert
+    const wording = documentWordingOf("ro");
+    const english = documentWordingOf("en");
+    const visible = await visibleDocument(response);
+    const page = pageText(visible);
+    expect(response.status).toBe(200);
+    expect(visible).toMatch(/<article[^>]*lang="ro"/);
+    expect(titleOf(visible)).toBe(
+      `${wording.title.standardFor("Ana")} · ${wording.title.version(1)} | Evoa`,
+    );
+    expect(page).toContain(wording.glance.heading);
+    expect(page).toContain(wording.readingGuide.heading);
+    expect(page).toContain(wording.dates.months[11]);
+    expect(page).toContain("RIR");
+    expect(page).not.toContain(english.glance.heading);
+    expect(page).not.toContain(english.readingGuide.heading);
+    expect(page).not.toContain(english.glance.backLink);
+    expect(page).toContain("Print or save as PDF");
+    expect(textNodesOf(visible)).toContain("Back to your program");
+  });
+
+  it("prints a Romanian program's English standard texts as they are", async () => {
+    // arrange
+    await anaWithRomanianVersionOne();
+
+    // act
+    const response = await programs.openOwnDocument(ANA_OWN);
+
+    // assert
+    expect(response.status).toBe(200);
+    expect(pageText(await visibleDocument(response))).toContain(
+      "3–5 min of light cardio until you feel warm",
+    );
   });
 
   it("serves a superseded version by its number", async () => {
@@ -480,6 +523,19 @@ async function anaWithThreeVersions(): Promise<{ squatId: string }> {
   await programs.saveOverStoredDraft(clientId, beginnerPlan(draftOnly.id));
 
   return { squatId: squat.id };
+}
+
+/** Ana's Romanian program, published as version 1 at Friday noon with the standard guide texts. */
+async function anaWithRomanianVersionOne(): Promise<void> {
+  const squat = await library.createAccepted(COACH_SESSION, BACK_SQUAT);
+  const clientId = await programs.approvedClient(ANA_OWN);
+  await rig.holdClock(FRIDAY_NOON);
+  await programs.start(clientId, {
+    ...PREFILLED_BEGINNER_SETUP,
+    language: "ro",
+  });
+  await programs.saveOverStoredDraft(clientId, beginnerPlan(squat.id));
+  await expectStatus(programs.publishStoredDraft(clientId, UTC), 200);
 }
 
 /** Ana's version 1 published with her own words and texts. */

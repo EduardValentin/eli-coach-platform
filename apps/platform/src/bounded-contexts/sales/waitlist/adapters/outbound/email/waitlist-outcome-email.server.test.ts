@@ -23,6 +23,8 @@ describe("createWaitlistOutcomeEmailContent", () => {
 
     // assert
     expect(html).toContain(">EVOA<");
+    expect(html).toContain("letter-spacing:0.24em");
+    expect(html).not.toContain("letter-spacing:0.32em");
     expect(html).not.toContain(">ELI<");
   });
 

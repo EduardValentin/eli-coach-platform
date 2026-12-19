@@ -16,7 +16,7 @@ export const storeCheckoutSessionIdSchema = z
   .string()
   .regex(/^cs_[A-Za-z0-9_-]{1,250}$/);
 
-const storeOrderCurrencySchema = z.enum(["EUR", "USD"]);
+const storeOrderCurrencySchema = z.enum(["RON", "EUR", "USD"]);
 
 export const storeCheckoutRequestSchema = z.strictObject({
   [TURNSTILE_RESPONSE_FIELD]: z.string().max(4096).optional(),

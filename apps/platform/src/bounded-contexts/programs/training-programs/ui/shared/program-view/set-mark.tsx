@@ -1,6 +1,8 @@
 import type { SetSpec } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import { cn, DOCUMENT_MARK_CLASS } from "~/shared/design-system/lib";
 
+import { useDocumentWording } from "./document-wording";
+
 type SetKind = SetSpec["kind"];
 
 /** `spoken` names the set for assistive technology only; `written` also shows its name beside the mark. */
@@ -40,6 +42,7 @@ export function SetMark({
   size = "viewer",
   caption = "spoken",
 }: SetMarkProps) {
+  const { sets } = useDocumentWording();
   const warmUp = kind === "warm-up";
 
   return (
@@ -55,13 +58,13 @@ export function SetMark({
           },
         )}
       >
-        {warmUp ? "W" : number}
+        {warmUp ? sets.warmUpMark : number}
       </span>
       {caption === "written" ? (
         <WrittenCaption kind={kind} number={number} />
       ) : (
         <span className="sr-only">
-          {warmUp ? `Warm-up set ${number}` : `Set ${number}`}
+          {warmUp ? sets.warmUpSetNumber(number) : sets.setNumber(number)}
         </span>
       )}
     </>

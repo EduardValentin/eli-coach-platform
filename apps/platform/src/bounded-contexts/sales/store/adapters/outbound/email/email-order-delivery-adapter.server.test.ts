@@ -81,6 +81,8 @@ describe("EmailOrderDeliveryAdapter", () => {
       'href="https://eli.example/eli/store/download#opaque-token"',
     );
     expect(sent.html).toContain("Download your order");
+    expect(sent.html).toContain("letter-spacing:0.24em");
+    expect(sent.html).not.toContain("letter-spacing:0.32em");
     expect(sent.html).toContain("30-Day Fat Loss Plan");
     expect(sent.html).toContain("€39.00");
     expect(sent.html).toContain("FREE");
@@ -97,6 +99,30 @@ describe("EmailOrderDeliveryAdapter", () => {
     expect(sent.text).toContain("- Hormone Harmony E-Book — FREE");
     expect(sent.text).toContain("TOTAL (EUR): €68.00");
     expect(sent.text).not.toContain("right to withdraw");
+  });
+
+  it("renders an order in lei", async () => {
+    // arrange
+    const productEmailPort = createProductEmail();
+    const adapter = createAdapter(productEmailPort);
+
+    // act
+    await adapter.deliver({
+      ...orderEmail,
+      currency: "RON",
+      lines: [
+        { title: "30-Day Fat Loss Plan", amountMinorUnits: 19900 },
+        { title: "Nutritional Reset Plan", amountMinorUnits: 24900 },
+      ],
+      totalMinorUnits: 44800,
+    });
+
+    // assert
+    const sent = productEmailPort.send.mock.calls[0]![0];
+    expect(sent.text).toContain("199.00 lei");
+    expect(sent.text).toContain("249.00 lei");
+    expect(sent.text).toContain("TOTAL (RON): 448.00 lei");
+    expect(sent.html).toContain("448.00 lei");
   });
 
   it("names the provider's key after the order attempt", () => {

@@ -1,4 +1,3 @@
-import { weekdayAbbreviation } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import {
   cn,
   DOCUMENT_EYEBROW_CLASS,
@@ -6,6 +5,7 @@ import {
 } from "~/shared/design-system/lib";
 
 import { shortMonthText } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/calendar-days";
+import { useDocumentWording } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/document-wording";
 import { CheckInDot } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/check-in-dot";
 import {
   dayCellVariants,
@@ -32,6 +32,7 @@ export function DayTile({
   day: WeekDay;
   className?: string;
 }) {
+  const { dates } = useDocumentWording();
   const { kind } = day.plan;
   const Glyph = KIND_ICON[kind];
   const parts = day.date?.parts();
@@ -50,7 +51,7 @@ export function DayTile({
             KIND_META_CLASS[kind],
           )}
         >
-          {weekdayAbbreviation(day.weekday)}
+          {dates.weekdayAbbreviations[day.weekday]}
         </span>
         {parts && (
           <span
@@ -72,7 +73,7 @@ export function DayTile({
             KIND_META_CLASS[kind],
           )}
         >
-          {shortMonthText(day.date)}
+          {shortMonthText(day.date, dates)}
         </span>
       )}
       <Glyph

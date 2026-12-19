@@ -107,6 +107,7 @@ export class ProductPriceChange {
       ? [this.pricing.kind]
       : [
           this.pricing.kind,
+          this.pricing.ronCents ?? null,
           this.pricing.eurCents ?? null,
           this.pricing.usdCents ?? null,
         ];

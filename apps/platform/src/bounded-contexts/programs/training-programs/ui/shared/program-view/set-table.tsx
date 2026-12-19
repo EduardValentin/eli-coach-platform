@@ -9,6 +9,7 @@ import {
   TABLE_CELL_CLASS,
   TABLE_HEAD_CLASS,
 } from "./day-layout";
+import { useDocumentWording } from "./document-wording";
 import { formatRange, numberedSets } from "./program-view";
 import { RirValue } from "./rir-value";
 import { SetMark } from "./set-mark";
@@ -79,19 +80,22 @@ const SIZE_CLASSES: Record<SetRowsSize, SizeClasses> = {
 const RIR_SIZE = { viewer: "numeral", document: "inline" } as const;
 
 function Weight({ set, classes }: { set: SetSpec; classes: SizeClasses }) {
+  const { numbers, sets } = useDocumentWording();
   if (set.weightKg !== undefined) {
     return (
       <>
-        {set.weightKg} <span className={classes.quiet}>kg</span>
+        {numbers.decimal(set.weightKg)}{" "}
+        <span className={classes.quiet}>kg</span>
       </>
     );
   }
   if (set.kind === "working") return null;
 
-  return <span className={classes.quiet}>lighter</span>;
+  return <span className={classes.quiet}>{sets.lighter}</span>;
 }
 
 function Rir({ set, size }: { set: SetSpec; size: SetRowsSize }) {
+  const { sets } = useDocumentWording();
   if (set.kind === "working") {
     return <RirValue rir={set.rir} size={RIR_SIZE[size]} />;
   }
@@ -101,7 +105,7 @@ function Rir({ set, size }: { set: SetSpec; size: SetRowsSize }) {
       <span aria-hidden="true" className="text-text-secondary">
         {WARM_UP_RIR_MARK}
       </span>
-      <span className="sr-only">none</span>
+      <span className="sr-only">{sets.noRir}</span>
     </>
   );
 }
@@ -127,6 +131,7 @@ export function SetRows({
   trailing,
 }: SetRowsProps) {
   const classes = SIZE_CLASSES[size];
+  const wording = useDocumentWording();
 
   return numberedSets(sets).map(({ set, number }, index) => {
     const working = set.kind === "working";
@@ -156,7 +161,7 @@ export function SetRows({
           {!working && (
             <>
               <span className="sr-only">, </span>
-              <span className={classes.warmUpNote}>warm-up</span>
+              <span className={classes.warmUpNote}>{wording.sets.warmUp}</span>
             </>
           )}
         </td>

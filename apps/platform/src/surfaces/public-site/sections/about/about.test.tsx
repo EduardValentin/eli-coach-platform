@@ -2,7 +2,13 @@
 
 import "@testing-library/jest-dom/vitest";
 
-import { cleanup, render, screen, within } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { createMemoryRouter, RouterProvider } from "react-router";
 
@@ -93,7 +99,7 @@ describe("PublicAbout", () => {
     ).toHaveLength(0);
   });
 
-  it("shows the coach cut-out with its alt text and intrinsic size, standing out of a disc", () => {
+  it("shows the coach cut-out with its alt text and intrinsic size, alone inside its circle", () => {
     // arrange
     // act
     renderWaitlistAbout();
@@ -104,6 +110,24 @@ describe("PublicAbout", () => {
     });
     expect(portrait).toHaveAttribute("width", "467");
     expect(portrait).toHaveAttribute("height", "880");
+    expect(portrait.parentElement?.tagName).toBe("FIGURE");
+    expect(portrait.parentElement?.children).toHaveLength(1);
+  });
+
+  it("leaves the picture out, with no broken image, when the file fails to load", () => {
+    // arrange
+    renderWaitlistAbout();
+    const portrait = screen.getByRole("img", {
+      name: "Eli, personal trainer and nutritionist for women",
+    });
+    const figure = portrait.parentElement as HTMLElement;
+
+    // act
+    fireEvent.error(portrait);
+
+    // assert
+    expect(screen.queryByRole("img", { name: /\S/ })).not.toBeInTheDocument();
+    expect(figure).toBeInTheDocument();
   });
 
   it("renders normal-mode CTAs with internal routes", () => {

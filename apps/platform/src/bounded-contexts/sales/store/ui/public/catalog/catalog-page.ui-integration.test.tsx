@@ -65,6 +65,9 @@ beforeAll(() => {
     unobserve() {}
   }
 
+  Element.prototype.hasPointerCapture = () => false;
+  Element.prototype.releasePointerCapture = () => {};
+  Element.prototype.scrollIntoView = () => {};
   globalThis.ResizeObserver = ResizeObserverStub;
   globalThis.IntersectionObserver =
     IntersectionObserverStub as unknown as typeof IntersectionObserver;
@@ -77,6 +80,7 @@ afterEach(() => {
   sessionStorage.clear();
   document.cookie = `${STORE_CURRENCY_COOKIE_NAME}=; Path=/; Max-Age=0`;
   server.resetHandlers();
+  vi.restoreAllMocks();
 });
 
 afterAll(() => {
@@ -107,7 +111,7 @@ describe("store catalog", () => {
       }),
     ).toBeInTheDocument();
     expect(within(freeResources).getByText("Free")).toBeInTheDocument();
-    expect(screen.queryByText(/[€$]/)).not.toBeInTheDocument();
+    expect(within(freeResources).queryByText(/[€$]/)).not.toBeInTheDocument();
     expect(
       screen.queryByRole("radiogroup", { name: /filter by/i }),
     ).not.toBeInTheDocument();
@@ -146,11 +150,46 @@ describe("store catalog", () => {
     ).toBeInTheDocument();
     expect(within(freeResources).queryByText(/[€$]/)).not.toBeInTheDocument();
     expect(
-      within(screen.getByRole("radiogroup", { name: "Currency" })).getByRole(
-        "radio",
-        { name: "EUR" },
-      ),
-    ).toHaveAttribute("aria-checked", "true");
+      screen.getByRole("combobox", { name: "Currency" }),
+    ).toHaveTextContent("EUR");
+  });
+
+  it("offers the store's currencies in a dropdown named Currency", async () => {
+    // arrange
+    const user = userEvent.setup();
+    renderStore({ products: [createPlan()] });
+
+    // act
+    const currency = await screen.findByRole("combobox", { name: "Currency" });
+    await user.click(currency);
+
+    // assert
+    expect(currency).toHaveTextContent("EUR");
+    expect(
+      screen.getAllByRole("option").map((option) => option.textContent),
+    ).toEqual(["RON · lei", "EUR · €", "USD · $"]);
+    expect(
+      screen.queryByRole("radiogroup", { name: "Currency" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("changes every price when a currency is chosen from the keyboard", async () => {
+    // arrange
+    const user = userEvent.setup();
+    renderStore({ products: [createPlan()] });
+    const currency = await screen.findByRole("combobox", { name: "Currency" });
+    while (document.activeElement !== currency) {
+      await user.tab();
+    }
+
+    // act
+    await user.keyboard("{Enter}");
+    await user.keyboard("{ArrowDown}");
+    await user.keyboard("{Enter}");
+
+    // assert
+    expect(await screen.findByText("$45.00")).toBeInTheDocument();
+    expect(screen.queryByText("€39.00")).not.toBeInTheDocument();
   });
 
   it("switches every plan to dollars and remembers the choice in a cookie", async () => {
@@ -160,7 +199,7 @@ describe("store catalog", () => {
       createPlan(),
       {
         ...createPlan(),
-        price: { eurCents: 4900, usdCents: 5500 },
+        price: { ronCents: 24900, eurCents: 4900, usdCents: 5500 },
         slug: "bigger-glutes-plan",
         title: "30-Day Bigger Glutes Plan",
       },
@@ -168,17 +207,73 @@ describe("store catalog", () => {
     renderStore({ products });
 
     // act
-    await user.click(await screen.findByRole("radio", { name: "USD" }));
+    await chooseCurrency(user, "USD · $");
 
     // assert
     expect(screen.getByText("$45.00")).toBeInTheDocument();
     expect(screen.getByText("$55.00")).toBeInTheDocument();
     expect(screen.queryByText(/€/)).not.toBeInTheDocument();
-    expect(screen.getByRole("radio", { name: "USD" })).toHaveAttribute(
-      "aria-checked",
-      "true",
-    );
+    expect(
+      screen.getByRole("combobox", { name: "Currency" }),
+    ).toHaveTextContent("USD");
     expect(document.cookie).toContain(`${STORE_CURRENCY_COOKIE_NAME}=USD`);
+  });
+
+  it("shows a plan's lei price once lei is chosen", async () => {
+    // arrange
+    const user = userEvent.setup();
+    renderStore({ products: [createPlan()] });
+
+    // act
+    await chooseCurrency(user, "RON · lei");
+
+    // assert
+    expect(screen.getByText("199.00 lei")).toBeInTheDocument();
+    expect(screen.queryByText(/[€$]/)).not.toBeInTheDocument();
+  });
+
+  it("totals the cart in lei", async () => {
+    // arrange
+    const user = userEvent.setup();
+    const products = [
+      createPlan(),
+      {
+        ...createPlan(),
+        price: { ronCents: 24900, eurCents: 4900, usdCents: 5500 },
+        slug: "bigger-glutes-plan",
+        title: "30-Day Bigger Glutes Plan",
+      },
+    ];
+    server.use(
+      http.get(storeCatalogApiUrl(), () =>
+        HttpResponse.json({
+          products,
+          paidProductsOffered: true,
+          success: true,
+        }),
+      ),
+    );
+    localStorage.setItem(
+      STORE_CART_STORAGE_KEY,
+      JSON.stringify({
+        productSlugs: ["fat-loss-plan", "bigger-glutes-plan"],
+        version: 1,
+      }),
+    );
+    renderStore({ products });
+    await chooseCurrency(user, "RON · lei");
+
+    // act
+    await user.click(
+      await screen.findByRole("button", { name: "Cart, 2 items" }),
+    );
+
+    // assert
+    const dialog = await screen.findByRole("dialog", { name: "Your cart" });
+    expect(await within(dialog).findByRole("definition")).toHaveTextContent(
+      "448.00 lei",
+    );
+    expect(within(dialog).queryByText(/[€$]/)).not.toBeInTheDocument();
   });
 
   it("reprices the open cart when the visitor switches currency", async () => {
@@ -194,7 +289,7 @@ describe("store catalog", () => {
       ),
     );
     renderStore({ products: [createPlan()] });
-    await user.click(await screen.findByRole("radio", { name: "USD" }));
+    await chooseCurrency(user, "USD · $");
 
     // act
     await user.click(
@@ -214,14 +309,28 @@ describe("store catalog", () => {
     const products = [createPlan()];
 
     // act
-    renderStore({ initialCurrency: "USD", products });
+    renderStore({ savedCurrency: "USD", products });
 
     // assert
     expect(await screen.findByText("$45.00")).toBeInTheDocument();
-    expect(screen.getByRole("radio", { name: "USD" })).toHaveAttribute(
-      "aria-checked",
-      "true",
-    );
+    expect(
+      screen.getByRole("combobox", { name: "Currency" }),
+    ).toHaveTextContent("USD");
+  });
+
+  it("shows euros to a first-time visitor whose timezone is in Europe outside Romania", async () => {
+    // arrange
+    const products = [createPlan()];
+    mockBrowserTimeZone("Europe/Berlin");
+
+    // act
+    renderStore({ savedCurrency: null, products });
+
+    // assert
+    expect(await screen.findByText("€39.00")).toBeInTheDocument();
+    expect(
+      screen.getByRole("combobox", { name: "Currency" }),
+    ).toHaveTextContent("EUR");
   });
 
   it("offers no currency switch while the catalog is empty", async () => {
@@ -237,7 +346,7 @@ describe("store catalog", () => {
       name: "The store is getting ready",
     });
     expect(
-      screen.queryByRole("radiogroup", { name: "Currency" }),
+      screen.queryByRole("combobox", { name: "Currency" }),
     ).not.toBeInTheDocument();
   });
 
@@ -247,7 +356,10 @@ describe("store catalog", () => {
     const { router } = renderStore({ catalog });
     await screen.findByRole("region", { name: "Free resources" });
     catalog.products = [
-      { ...createProduct(), price: { eurCents: 1900, usdCents: 2200 } },
+      {
+        ...createProduct(),
+        price: { ronCents: 9500, eurCents: 1900, usdCents: 2200 },
+      },
     ];
 
     // act
@@ -856,7 +968,7 @@ describe("free-only store", () => {
       screen.getByText("Free workout and nutrition guides to get you started."),
     ).toBeInTheDocument();
     expect(
-      screen.queryByRole("radiogroup", { name: "Currency" }),
+      screen.queryByRole("combobox", { name: "Currency" }),
     ).not.toBeInTheDocument();
     expect(
       screen.queryByRole("heading", { level: 2, name: "Plans" }),
@@ -903,7 +1015,7 @@ describe("free-only store", () => {
       }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("radiogroup", { name: "Currency" }),
+      screen.getByRole("combobox", { name: "Currency" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Plans" })).toBeInTheDocument();
     expect(
@@ -1011,11 +1123,29 @@ function seedCancelledCheckout() {
   );
 }
 
+async function chooseCurrency(
+  user: ReturnType<typeof userEvent.setup>,
+  option: string,
+) {
+  await user.click(await screen.findByRole("combobox", { name: "Currency" }));
+  await user.click(screen.getByRole("option", { name: option }));
+}
+
+function mockBrowserTimeZone(timeZone: string) {
+  const resolvedOptions = Intl.DateTimeFormat.prototype.resolvedOptions;
+
+  vi.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions").mockImplementation(
+    function (this: Intl.DateTimeFormat) {
+      return { ...resolvedOptions.call(this), timeZone };
+    },
+  );
+}
+
 function renderStore(options: {
   catalog?: { products: readonly StoreProduct[] };
   paidProductsOffered?: boolean;
   catalogError?: Response;
-  initialCurrency?: StoreCurrency;
+  savedCurrency?: StoreCurrency | null;
   products?: readonly StoreProduct[];
   url?: string;
 }) {
@@ -1033,7 +1163,13 @@ function renderStore(options: {
     [
       {
         Component: () => (
-          <StoreCartProvider initialCurrency={options.initialCurrency ?? "EUR"}>
+          <StoreCartProvider
+            savedCurrency={
+              options.savedCurrency === undefined
+                ? "EUR"
+                : options.savedCurrency
+            }
+          >
             <StoreCartButton />
             {/* The public layout renders every route inside this landmark, so
                 the harness does too and axe judges the real page structure. */}
@@ -1112,7 +1248,7 @@ function createPlan(): StoreProduct {
       url: "/api/store/covers/fat-loss-plan.webp",
     },
     goals: [GOAL_FAT_LOSS],
-    price: { eurCents: 3900, usdCents: 4500 },
+    price: { ronCents: 19900, eurCents: 3900, usdCents: 4500 },
     slug: "fat-loss-plan",
     title: "30-Day Fat Loss Plan",
     types: [TYPE_WORKOUTS],

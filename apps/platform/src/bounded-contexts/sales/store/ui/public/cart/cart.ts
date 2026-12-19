@@ -5,6 +5,7 @@ import { persist } from "zustand/middleware";
 import { createStore } from "zustand/vanilla";
 import type { StoreProduct } from "~/bounded-contexts/sales/store/public/store";
 import {
+  firstSeenStoreCurrency,
   STORE_CURRENCY_COOKIE_NAME,
   type StoreCurrency,
 } from "~/bounded-contexts/sales/store/public/store-currency";
@@ -38,6 +39,7 @@ export type StoreCartState = {
   rememberCheckoutDetails: (details: StoreCheckoutDetails) => void;
   removeProduct: (productSlug: string) => void;
   setCurrency: (currency: StoreCurrency) => void;
+  showFirstSeenCurrency: (timeZone: string | null) => void;
   takeCheckoutDetails: () => StoreCheckoutDetails | null;
   takeFocusRestoreTarget: () => HTMLElement | null;
   setPersistentCartControl: (control: HTMLButtonElement | null) => void;
@@ -45,8 +47,9 @@ export type StoreCartState = {
 
 export type StoreCartStore = ReturnType<typeof createStoreCartStore>;
 
-export function createStoreCartStore(initialCurrency: StoreCurrency) {
+export function createStoreCartStore(savedCurrency: StoreCurrency | null) {
   const focusRestoreTracker = createFocusRestoreTracker();
+  let hasChosenCurrency = savedCurrency !== null;
 
   return createStore<StoreCartState>()(
     persist<StoreCartState, [], [], PersistedStoreCart>(
@@ -65,7 +68,7 @@ export function createStoreCartStore(initialCurrency: StoreCurrency) {
         closeCart: () => {
           set({ isOpen: false, notice: null });
         },
-        currency: initialCurrency,
+        currency: savedCurrency ?? firstSeenStoreCurrency(null),
         dismissNotice: () => {
           set({ notice: null });
         },
@@ -104,8 +107,14 @@ export function createStoreCartStore(initialCurrency: StoreCurrency) {
           }));
         },
         setCurrency: (currency) => {
+          hasChosenCurrency = true;
           rememberStoreCurrency(currency);
           set({ currency });
+        },
+        showFirstSeenCurrency: (timeZone) => {
+          if (!hasChosenCurrency) {
+            set({ currency: firstSeenStoreCurrency(timeZone) });
+          }
         },
         takeCheckoutDetails: () => {
           const { checkoutDetails } = get();
@@ -143,6 +152,20 @@ export function useHydrateStoreCart(store: StoreCartStore): void {
     void Promise.resolve(store.persist.rehydrate()).then(() => {
       store.getState().markHydrated();
     });
+  }, [store]);
+}
+
+function browserTimeZone(): string | null {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || null;
+  } catch {
+    return null;
+  }
+}
+
+export function useFirstSeenStoreCurrency(store: StoreCartStore): void {
+  useEffect(() => {
+    store.getState().showFirstSeenCurrency(browserTimeZone());
   }, [store]);
 }
 

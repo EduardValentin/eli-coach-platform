@@ -7,12 +7,10 @@ import {
   type ReactNode,
 } from "react";
 
-import {
-  BLOCK_TYPE_LABELS,
-  type BlockType,
-} from "~/bounded-contexts/programs/training-programs/public/program-editing";
+import type { BlockType } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
 import { BLOCK_RULE, BlockNumber } from "./block-number";
+import { useDocumentWording } from "./document-wording";
 import { useContainerWidthRem } from "./use-container-width-rem";
 
 const ROW_CELL_MIN_REM = 3.5;
@@ -53,6 +51,8 @@ type BlockHeadProps = {
 };
 
 function BlockHead({ block, index, layout, meta, span }: BlockHeadProps) {
+  const { blocks } = useDocumentWording();
+
   return (
     <div
       className={cn("flex flex-wrap items-center gap-x-2 gap-y-0.5 pb-2", {
@@ -68,7 +68,7 @@ function BlockHead({ block, index, layout, meta, span }: BlockHeadProps) {
             "text-base": layout === "stacked",
           })}
         >
-          {BLOCK_TYPE_LABELS[block.type]}
+          {blocks.names[block.type]}
         </span>
       </span>
       {span.length > 0 && (
@@ -157,10 +157,11 @@ export function TimelineBlocks<Week extends { weekOfPlan: number }>({
   const face: TimelineLayout = dating === "start" ? "row" : layout;
   const meta: HeadMeta =
     layout === "row" || dating === "start" ? "below" : "beside";
+  const wording = useDocumentWording();
 
   return (
     <ol
-      aria-label="Plan blocks"
+      aria-label={wording.glance.blocksLabel}
       className={cn({
         "flex gap-1": layout === "row",
         "grid gap-4": layout === "stacked",
@@ -191,7 +192,9 @@ export function TimelineBlocks<Week extends { weekOfPlan: number }>({
               span={spanOf(index)}
             />
             <ol
-              aria-label={`${BLOCK_TYPE_LABELS[block.type]} weeks`}
+              aria-label={wording.glance.blockWeeksLabel(
+                wording.blocks.names[block.type],
+              )}
               className={cn("grid gap-1", {
                 "grid-cols-[repeat(auto-fill,minmax(3rem,1fr))]":
                   layout === "stacked" && face === "stacked",

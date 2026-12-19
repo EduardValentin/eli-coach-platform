@@ -1,64 +1,110 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  DEFAULT_STORE_CURRENCY,
+  firstSeenStoreCurrency,
   formatStoreAmount,
   formatStorePrice,
-  readStoreCurrency,
+  readSavedStoreCurrency,
   STORE_CURRENCY_COOKIE_NAME,
 } from "./store-currency";
 
-describe("reading the store currency", () => {
-  it("shows euros when the request carries no cookies", () => {
+describe("reading the saved store currency", () => {
+  it.each([
+    [null, null],
+    [`theme=dark; ${STORE_CURRENCY_COOKIE_NAME}=USD; other=1`, "USD"],
+    [`${STORE_CURRENCY_COOKIE_NAME}=RON`, "RON"],
+    [`${STORE_CURRENCY_COOKIE_NAME}=GBP`, null],
+    [`${STORE_CURRENCY_COOKIE_NAME}=ron`, null],
+    [`${STORE_CURRENCY_COOKIE_NAME}=`, null],
+    [`x${STORE_CURRENCY_COOKIE_NAME}=USD`, null],
+  ])("reads %o as %o", (cookieHeader, saved) => {
     // arrange
-    const cookieHeader = null;
-
     // act
-    const currency = readStoreCurrency(cookieHeader);
+    const currency = readSavedStoreCurrency(cookieHeader);
+
+    // assert
+    expect(currency).toBe(saved);
+  });
+});
+
+describe("the first-seen store currency", () => {
+  it.each(["Europe/Bucharest"])("shows lei in %s", (timeZone) => {
+    // arrange
+    // act
+    const currency = firstSeenStoreCurrency(timeZone);
+
+    // assert
+    expect(currency).toBe("RON");
+  });
+
+  it.each([
+    "Europe/Berlin",
+    "Europe/London",
+    "Europe/Zurich",
+    "Europe/Oslo",
+    "Europe/Chisinau",
+    "Europe/Istanbul",
+    "Europe/Moscow",
+    "Europe/Kiev",
+    "Europe/Kyiv",
+    "Asia/Nicosia",
+    "Asia/Famagusta",
+    "Asia/Istanbul",
+    "Atlantic/Canary",
+    "Atlantic/Madeira",
+    "Atlantic/Azores",
+    "Atlantic/Faroe",
+    "Atlantic/Faeroe",
+    "Atlantic/Reykjavik",
+    "Arctic/Longyearbyen",
+    "Atlantic/Jan_Mayen",
+  ])("shows euros in %s", (timeZone) => {
+    // arrange
+    // act
+    const currency = firstSeenStoreCurrency(timeZone);
 
     // assert
     expect(currency).toBe("EUR");
-    expect(DEFAULT_STORE_CURRENCY).toBe("EUR");
   });
 
-  it("takes the currency the visitor chose from among other cookies", () => {
+  it.each([
+    "America/New_York",
+    "Asia/Tokyo",
+    "Africa/Cairo",
+    "Australia/Sydney",
+    "Atlantic/Bermuda",
+  ])("shows dollars in %s", (timeZone) => {
     // arrange
-    const cookieHeader = `theme=dark; ${STORE_CURRENCY_COOKIE_NAME}=USD; other=1`;
-
     // act
-    const currency = readStoreCurrency(cookieHeader);
+    const currency = firstSeenStoreCurrency(timeZone);
 
     // assert
     expect(currency).toBe("USD");
   });
 
-  it("falls back to euros for a currency the store does not offer", () => {
+  it.each([
+    null,
+    "",
+    "UTC",
+    "GMT",
+    "Etc/UTC",
+    "Etc/GMT+2",
+    "Etc/Unknown",
+    "CET",
+  ])("keeps lei when the timezone %o names no place", (timeZone) => {
     // arrange
-    const cookieHeader = `${STORE_CURRENCY_COOKIE_NAME}=GBP`;
-
     // act
-    const currency = readStoreCurrency(cookieHeader);
+    const currency = firstSeenStoreCurrency(timeZone);
 
     // assert
-    expect(currency).toBe("EUR");
-  });
-
-  it("ignores a cookie whose name only ends like the currency cookie", () => {
-    // arrange
-    const cookieHeader = `x${STORE_CURRENCY_COOKIE_NAME}=USD`;
-
-    // act
-    const currency = readStoreCurrency(cookieHeader);
-
-    // assert
-    expect(currency).toBe("EUR");
+    expect(currency).toBe("RON");
   });
 });
 
 describe("formatting a store price", () => {
   it("writes the euro amount with the symbol first and two decimals", () => {
     // arrange
-    const price = { eurCents: 3900, usdCents: 4500 };
+    const price = { ronCents: 19900, eurCents: 3900, usdCents: 4500 };
 
     // act
     const formatted = formatStorePrice(price, "EUR");
@@ -69,7 +115,7 @@ describe("formatting a store price", () => {
 
   it("writes the dollar amount with the symbol first and two decimals", () => {
     // arrange
-    const price = { eurCents: 3900, usdCents: 4500 };
+    const price = { ronCents: 19900, eurCents: 3900, usdCents: 4500 };
 
     // act
     const formatted = formatStorePrice(price, "USD");
@@ -80,7 +126,7 @@ describe("formatting a store price", () => {
 
   it("keeps the cents and groups the thousands", () => {
     // arrange
-    const price = { eurCents: 1234567, usdCents: 99 };
+    const price = { ronCents: 6172835, eurCents: 1234567, usdCents: 99 };
 
     // act
     const euros = formatStorePrice(price, "EUR");
@@ -89,6 +135,33 @@ describe("formatting a store price", () => {
     // assert
     expect(euros).toBe("€12,345.67");
     expect(dollars).toBe("$0.99");
+  });
+});
+
+describe("formatting a lei amount", () => {
+  it.each([
+    [19900, "199.00 lei"],
+    [123456, "1,234.56 lei"],
+    [100, "1.00 lei"],
+    [99_999_999, "999,999.99 lei"],
+  ])("writes %i minor units as %s", (amountMinorUnits, expected) => {
+    // arrange
+    // act
+    const formatted = formatStoreAmount(amountMinorUnits, "RON");
+
+    // assert
+    expect(formatted).toBe(expected);
+  });
+
+  it("writes a price in lei with the amount first and the unit after", () => {
+    // arrange
+    const price = { ronCents: 19900, eurCents: 3900, usdCents: 4500 };
+
+    // act
+    const formatted = formatStorePrice(price, "RON");
+
+    // assert
+    expect(formatted).toBe("199.00 lei");
   });
 });
 
