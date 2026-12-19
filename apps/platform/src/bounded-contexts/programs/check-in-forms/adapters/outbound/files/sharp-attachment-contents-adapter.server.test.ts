@@ -125,6 +125,35 @@ describe("SharpAttachmentContentsAdapter", () => {
     });
   });
 
+  it("saves a transparent PNG on a white background and without colour profile, XMP or orientation", async () => {
+    // arrange
+    const transparentPage = await sharp({
+      create: {
+        width: 40,
+        height: 30,
+        channels: 4,
+        background: { r: 0, g: 0, b: 0, alpha: 0 },
+      },
+    })
+      .png()
+      .toBuffer();
+
+    // act
+    const contents = await adapter().prepare(transparentPage);
+
+    // assert
+    if (contents.status !== "accepted") {
+      throw new Error("Expected the file to be accepted.");
+    }
+    const saved = sharp(contents.bytes);
+    const { data } = await saved.raw().toBuffer({ resolveWithObject: true });
+    const metadata = await sharp(contents.bytes).metadata();
+    expect([...data.subarray(0, 3)]).toEqual([255, 255, 255]);
+    expect(metadata.icc).toBeUndefined();
+    expect(metadata.xmp).toBeUndefined();
+    expect(metadata.orientation).toBeUndefined();
+  });
+
   it("keeps a PDF byte for byte", async () => {
     // arrange
     const pdf = Buffer.from(

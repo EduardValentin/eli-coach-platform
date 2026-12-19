@@ -8,6 +8,7 @@ import { openAcceptedImage } from "~/shared/images/sharp-renditions.server";
 
 const LONGEST_EDGE_PIXELS = 2400;
 const JPEG_QUALITY = 82;
+const PAGE_BACKGROUND = "#ffffff";
 const IMAGE_EXTENSIONS: readonly string[] = ["jpg", "png", "webp"];
 const WRONG_KIND: AttachmentContents = {
   status: "refused",
@@ -50,6 +51,7 @@ async function savedAgain(bytes: Uint8Array): Promise<AttachmentContents> {
       bytes: await photo.fitInside(LONGEST_EDGE_PIXELS, {
         format: "jpeg",
         quality: JPEG_QUALITY,
+        flattenOn: PAGE_BACKGROUND,
       }),
     };
   } catch {
