@@ -636,7 +636,7 @@ describe("check-in form attachments integration", () => {
 
     it("refuses a signed-out visitor for opening and removing the way her other requests do, with no file in the answer", async () => {
       // arrange
-      await anaPublished();
+      const clientId = await anaPublished();
       await rig.holdClock(DECEMBER_8);
       const added = await addedBy(ANA_OWN, pdfUnder(randomUUID()));
 
@@ -649,6 +649,8 @@ describe("check-in form attachments integration", () => {
         expect(answer.status).toBe(401);
         expect(await answer.text()).not.toContain("%PDF");
       }
+      expect(await forms.attachmentRowsOf(clientId)).toHaveLength(1);
+      expect(await forms.storedAttachmentFileCountOf(clientId)).toBe(1);
     });
 
     it("removes her unsent file at once, record and bytes, and answers 404 for it afterwards", async () => {

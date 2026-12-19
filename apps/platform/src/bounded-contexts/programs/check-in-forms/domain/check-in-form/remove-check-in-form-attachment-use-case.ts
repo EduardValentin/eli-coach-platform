@@ -7,7 +7,6 @@ import type { CheckInFormAttachmentsPort } from "./check-in-form-attachments-por
 import type { CheckInFormsPort } from "./check-in-forms-port";
 import type { ClockPort } from "../clock-port";
 import type { OwnClientPort } from "./own-client-port";
-import { visibleCheckInFormAttachment } from "./visible-check-in-form-attachment";
 
 export type RemoveCheckInFormAttachmentResult =
   /** The file is for the caller to delete once the unit of work commits. */
@@ -49,16 +48,24 @@ export class RemoveCheckInFormAttachmentUseCase {
       await this.options.checkInFormsPort.listSentLocked(clientId);
     }
 
-    const attachment = await visibleCheckInFormAttachment(
-      {
-        attachmentId: command.attachmentId,
-        requesterRole: command.requester.role,
-        clientId,
-        now: this.options.clockPort.now(),
-      },
-      this.options,
+    const attachment = await this.options.checkInFormAttachmentsPort.findById(
+      command.attachmentId,
     );
     if (attachment === null) {
+      return { status: "not-found" };
+    }
+
+    const standing = attachment.standingFor({
+      clientId,
+      now: this.options.clockPort.now(),
+    });
+    if (standing === "refused") {
+      this.options.attachmentIncidentsPort.attachmentAccessRefused({
+        requesterRole: command.requester.role,
+        attachmentId: command.attachmentId,
+      });
+    }
+    if (standing !== "visible") {
       return { status: "not-found" };
     }
     if (attachment.isSent()) {

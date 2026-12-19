@@ -66,6 +66,32 @@ describe("CheckInFormAttachment", () => {
     expect(answers).toEqual([false, true]);
   });
 
+  it("stands visible to her, refused to anyone else, and gone to everyone after 24 hours", () => {
+    // arrange
+    const attachment = added();
+    const owner = attachment.toSnapshot().clientId;
+    const during = new Date("2026-12-08T09:59:59.000Z");
+    const after = new Date("2026-12-08T10:00:00.000Z");
+
+    // act
+    const standings = [
+      attachment.standingFor({ clientId: owner, now: during }),
+      attachment.standingFor({ clientId: "someone-else", now: during }),
+      attachment.standingFor({ clientId: null, now: during }),
+      attachment.standingFor({ clientId: owner, now: after }),
+      attachment.standingFor({ clientId: null, now: after }),
+    ];
+
+    // assert
+    expect(standings).toEqual([
+      "visible",
+      "refused",
+      "refused",
+      "gone",
+      "gone",
+    ]);
+  });
+
   it("is never gone once a form carries it", () => {
     // arrange
     const sent = CheckInFormAttachment.reconstitute({

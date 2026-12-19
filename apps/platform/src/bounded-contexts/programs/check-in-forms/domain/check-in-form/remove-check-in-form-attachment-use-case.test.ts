@@ -40,7 +40,10 @@ function attachment(
     : CheckInFormAttachment.added(added);
 }
 
-function createRemove(records: CheckInFormAttachment[]) {
+function createRemove(
+  records: CheckInFormAttachment[],
+  options: { removedMeanwhile?: boolean } = {},
+) {
   const locksHeld = new Set<string>();
   const incidents: { requesterRole: string; attachmentId: string }[] = [];
 
@@ -70,6 +73,9 @@ function createRemove(records: CheckInFormAttachment[]) {
           );
         },
         removeUnsent: async (id) => {
+          if (options.removedMeanwhile) {
+            return "missing";
+          }
           const index = records.findIndex(
             (record) => record.toSnapshot().id === id,
           );
@@ -163,6 +169,21 @@ describe("RemoveCheckInFormAttachmentUseCase", () => {
       { requesterRole: "COACH", attachmentId: "page" },
     ]);
     expect(setup.records).toHaveLength(1);
+  });
+
+  it("answers not found when the file was removed after it was read", async () => {
+    // arrange
+    const setup = createRemove([attachment("page")], {
+      removedMeanwhile: true,
+    });
+
+    // act
+    const result = await setup.removeCheckInFormAttachmentUseCase.execute(
+      asking("page", HER),
+    );
+
+    // assert
+    expect(result).toEqual({ status: "not-found" });
   });
 
   it("answers not found for a file already removed or gone after 24 hours, without an incident", async () => {

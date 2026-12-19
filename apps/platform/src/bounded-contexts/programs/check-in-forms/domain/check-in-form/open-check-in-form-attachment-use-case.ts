@@ -7,7 +7,6 @@ import type { CheckInFormAttachmentStorePort } from "./check-in-form-attachment-
 import type { CheckInFormAttachmentsPort } from "./check-in-form-attachments-port";
 import type { ClockPort } from "../clock-port";
 import type { OwnClientPort } from "./own-client-port";
-import { visibleCheckInFormAttachment } from "./visible-check-in-form-attachment";
 
 export type OpenCheckInFormAttachmentResult =
   | {
@@ -45,16 +44,24 @@ export class OpenCheckInFormAttachmentUseCase {
             query.requester.authSubjectId,
           )
         : null;
-    const attachment = await visibleCheckInFormAttachment(
-      {
-        attachmentId: query.attachmentId,
-        requesterRole: query.requester.role,
-        clientId,
-        now: this.options.clockPort.now(),
-      },
-      this.options,
+    const attachment = await this.options.checkInFormAttachmentsPort.findById(
+      query.attachmentId,
     );
     if (attachment === null) {
+      return { status: "not-found" };
+    }
+
+    const standing = attachment.standingFor({
+      clientId,
+      now: this.options.clockPort.now(),
+    });
+    if (standing === "refused") {
+      this.options.attachmentIncidentsPort.attachmentAccessRefused({
+        requesterRole: query.requester.role,
+        attachmentId: query.attachmentId,
+      });
+    }
+    if (standing !== "visible") {
       return { status: "not-found" };
     }
 

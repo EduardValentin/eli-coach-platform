@@ -98,6 +98,20 @@ export class CheckInFormAttachment {
     return gone.length > 0 ? { reason: "gone", attachmentIds: gone } : null;
   }
 
+  /** What it is to someone asking for it: a gone file is nobody's, one that is not hers is refused. */
+  standingFor(asker: {
+    clientId: string | null;
+    now: Date;
+  }): "visible" | "gone" | "refused" {
+    if (this.isGoneAt(asker.now)) {
+      return "gone";
+    }
+
+    return asker.clientId !== null && this.isOwnedBy(asker.clientId)
+      ? "visible"
+      : "refused";
+  }
+
   isOwnedBy(clientId: string): boolean {
     return this.snapshot.clientId === clientId;
   }
