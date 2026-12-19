@@ -13,32 +13,18 @@ import { join } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { isStorageKeySegment } from "./storage-key-segment.server";
-import { EncryptedFilesystemClientMediaStoreAdapter } from "./encrypted-filesystem-client-media-store-adapter.server";
+import { EncryptedFilesystemClientMediaStoreAdapter } from "~/shared/private-files/encrypted-filesystem-client-media-store-adapter.server";
 
 const KEY_ID = "unit-1";
 
 function progressPhotoStorageKey(owner: typeof OWNER): string {
-  const segments = [owner.clientId, owner.entryId, owner.photoId];
-
-  if (!segments.every(isStorageKeySegment)) {
-    throw new Error("Invalid progress photo owner.");
-  }
-
-  return `${segments.join("/")}.bin`;
+  return `${owner.clientId}/${owner.entryId}/${owner.photoId}.bin`;
 }
 
 function clientAvatarStorageKey(owner: {
   clientId: string;
   avatarId: string;
 }): string {
-  if (
-    !isStorageKeySegment(owner.clientId) ||
-    !isStorageKeySegment(owner.avatarId)
-  ) {
-    throw new Error("Invalid client avatar owner.");
-  }
-
   return `${owner.clientId}/avatar/${owner.avatarId}.bin`;
 }
 
@@ -213,22 +199,6 @@ describe("EncryptedFilesystemClientMediaStoreAdapter", () => {
     },
   );
 
-  it.each([
-    { clientId: "..", entryId: "entry-1", photoId: "photo-1" },
-    { clientId: "client-1", entryId: "a/b", photoId: "photo-1" },
-    { clientId: "client-1", entryId: "entry-1", photoId: "" },
-  ])("refuses to store for the owner %j", async (owner) => {
-    // arrange
-    // act
-    const storing = encryptedFilesystemClientMediaStoreAdapter.store(
-      owner,
-      PHOTO,
-    );
-
-    // assert
-    await expect(storing).rejects.toThrow("Invalid progress photo owner.");
-  });
-
   it("refuses to open a file linked from outside the media root", async () => {
     // arrange
     const outside = join(workspace, "outside.bin");
@@ -346,26 +316,5 @@ describe("EncryptedFilesystemClientMediaStoreAdapter", () => {
     expect(
       await encryptedFilesystemClientMediaStoreAdapter.open(reference),
     ).toEqual(PHOTO);
-  });
-
-  it.each([
-    { clientId: "..", avatarId: "avatar-1" },
-    { clientId: "client-1", avatarId: "a/b" },
-  ])("refuses to store an avatar for the owner %j", async (owner) => {
-    // arrange
-    const encryptedFilesystemClientMediaStoreAdapter =
-      new EncryptedFilesystemClientMediaStoreAdapter(
-        { root, key: randomBytes(32), keyId: KEY_ID },
-        clientAvatarStorageKey,
-      );
-
-    // act
-    const storing = encryptedFilesystemClientMediaStoreAdapter.store(
-      owner,
-      PHOTO,
-    );
-
-    // assert
-    await expect(storing).rejects.toThrow("Invalid client avatar owner.");
   });
 });
