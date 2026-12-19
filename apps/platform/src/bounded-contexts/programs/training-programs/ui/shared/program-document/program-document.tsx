@@ -4,8 +4,13 @@ import {
   DOCUMENT_SECTION_TITLE_CLASS,
 } from "~/shared/design-system/lib";
 
+import { documentWordingOf } from "~/bounded-contexts/programs/training-programs/public/document-wording";
 import { parseTemplate } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/program-text";
 import type { ProgramTextTarget } from "~/bounded-contexts/programs/training-programs/public/program-editing";
+import {
+  DocumentWordingProvider,
+  useDocumentWording,
+} from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/document-wording";
 import { blockSpan } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/plan-weeks";
 import {
   planWeekAt,
@@ -110,45 +115,6 @@ function WeekPages({
   );
 }
 
-function weekSpanText(startWeek: number, endWeek: number): string {
-  return startWeek === endWeek
-    ? `Week ${startWeek}`
-    : `Weeks ${startWeek}–${endWeek}`;
-}
-
-function weekListText(weeks: readonly number[]): string {
-  const runs: { start: number; end: number }[] = [];
-  for (const week of weeks) {
-    const last = runs.at(-1);
-    if (last && last.end === week - 1) last.end = week;
-    else runs.push({ start: week, end: week });
-  }
-  if (runs.length === 1) return weekSpanText(runs[0].start, runs[0].end);
-
-  return `Weeks ${runs.map(({ start, end }) => (start === end ? String(start) : `${start}–${end}`)).join(", ")}`;
-}
-
-const REPEATED_WEEKS = {
-  pages: {
-    one: "prints the same pages with its own dates.",
-    many: "print the same pages with their own dates.",
-  },
-  sessions: {
-    one: "prints the same sessions with its own dates and targets.",
-    many: "print the same sessions with their own dates and targets.",
-  },
-} as const;
-
-function repeatedWeeksSentence(
-  weeks: readonly number[],
-  repeats: keyof typeof REPEATED_WEEKS,
-): string {
-  if (weeks.length === 0) return "";
-  const verb = REPEATED_WEEKS[repeats][weeks.length === 1 ? "one" : "many"];
-
-  return `${weekListText(weeks)} ${verb}`;
-}
-
 /** A block's part prints its first week only, so a line names the later weeks and what they repeat of it. */
 function RepeatedWeeksNote({
   reading,
@@ -157,6 +123,7 @@ function RepeatedWeeksNote({
   reading: DocumentReading;
   blockIndex: number;
 }) {
+  const { weeks } = useDocumentWording();
   const { startWeek, endWeek } = blockSpan(
     reading.content.plan.blocks,
     blockIndex,
@@ -171,11 +138,9 @@ function RepeatedWeeksNote({
     .map((week) => week.weekOfPlan)
     .filter((week) => !same.includes(week));
   const text = [
-    repeatedWeeksSentence(same, "pages"),
-    repeatedWeeksSentence(own, "sessions"),
-  ]
-    .filter(Boolean)
-    .join(" ");
+    ...(same.length > 0 ? [weeks.repeatPages(same)] : []),
+    ...(own.length > 0 ? [weeks.repeatSessions(own)] : []),
+  ].join(" ");
 
   return (
     <p
@@ -254,12 +219,21 @@ function ClosingSection({
 function DocumentClosing({ reading }: { reading: DocumentReading }) {
   const showsNutrition = useShowsText(reading, NUTRITION);
   const showsLifestyle = useShowsText(reading, LIFESTYLE);
+  const { closing } = useDocumentWording();
   if (!showsNutrition && !showsLifestyle) return null;
 
   return (
     <div className="space-y-document-section print:break-before-page">
-      <ClosingSection reading={reading} target={NUTRITION} title="Nutrition" />
-      <ClosingSection reading={reading} target={LIFESTYLE} title="Lifestyle" />
+      <ClosingSection
+        reading={reading}
+        target={NUTRITION}
+        title={closing.nutrition}
+      />
+      <ClosingSection
+        reading={reading}
+        target={LIFESTYLE}
+        title={closing.lifestyle}
+      />
     </div>
   );
 }
@@ -275,40 +249,44 @@ export function ProgramDocument({
 }) {
   const editing = useDocumentEditing();
   const showsProgramWide = part.kind !== "block";
+  const wording = documentWordingOf(reading.language);
 
   return (
     <ExerciseLinksProvider hrefOf={exerciseHrefOf}>
-      <article
-        aria-label={`${reading.clientName} program`}
-        className={cn(
-          "mx-auto w-full space-y-document-section bg-surface-base px-4 pb-10 text-document-body text-text-primary sheet:px-[16mm] sheet:pb-[18mm]",
-          showsProgramWide ? "pt-6 sheet:pt-[12mm]" : "pt-10 sheet:pt-[18mm]",
-          { relative: editing !== null },
-          DOCUMENT_SHEET_WIDTH_CLASS,
-          DOCUMENT_PRINT_CLASS,
-        )}
-        data-program-document
-      >
-        {showsProgramWide && (
-          <>
-            <DocumentCover reading={reading} />
-            <DocumentGlance
+      <DocumentWordingProvider language={wording.language}>
+        <article
+          aria-label={wording.cover.documentLabel(reading.clientName)}
+          className={cn(
+            "mx-auto w-full space-y-document-section bg-surface-base px-4 pb-10 text-document-body text-text-primary sheet:px-[16mm] sheet:pb-[18mm]",
+            showsProgramWide ? "pt-6 sheet:pt-[12mm]" : "pt-10 sheet:pt-[18mm]",
+            { relative: editing !== null },
+            DOCUMENT_SHEET_WIDTH_CLASS,
+            DOCUMENT_PRINT_CLASS,
+          )}
+          data-program-document
+          lang={wording.language}
+        >
+          {showsProgramWide && (
+            <>
+              <DocumentCover reading={reading} />
+              <DocumentGlance
+                reading={reading}
+                weeks={part.kind === "whole" ? "anchored" : "plain"}
+              />
+              <DocumentReadingGuide reading={reading} />
+            </>
+          )}
+          {chaptersOf(reading, part).map((chapter) => (
+            <BlockChapter
+              chapter={chapter}
+              key={chapter.blockIndex}
+              part={part}
               reading={reading}
-              weeks={part.kind === "whole" ? "anchored" : "plain"}
             />
-            <DocumentReadingGuide reading={reading} />
-          </>
-        )}
-        {chaptersOf(reading, part).map((chapter) => (
-          <BlockChapter
-            chapter={chapter}
-            key={chapter.blockIndex}
-            part={part}
-            reading={reading}
-          />
-        ))}
-        {showsProgramWide && <DocumentClosing reading={reading} />}
-      </article>
+          ))}
+          {showsProgramWide && <DocumentClosing reading={reading} />}
+        </article>
+      </DocumentWordingProvider>
     </ExerciseLinksProvider>
   );
 }

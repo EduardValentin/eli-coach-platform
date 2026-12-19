@@ -5,7 +5,9 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { documentWordingOf } from "~/bounded-contexts/programs/training-programs/public/document-wording";
 import type { Block } from "~/bounded-contexts/programs/training-programs/public/program-editing";
+import { DocumentWordingProvider } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/document-wording";
 import { exampleDocumentPlan } from "~test-support/published-program-page";
 import { viewerIsIn } from "~test-support/program-reader";
 
@@ -409,18 +411,23 @@ describe("the document's guide to reading a session", () => {
     expect(screen.getByText(/^Cool-down/)).toBeInTheDocument();
   });
 
-  it("reads the same English wording for a program whose language is Romanian", () => {
+  it("reads the guide's own wording in Romanian for a Romanian program, inside the document", () => {
     // arrange
-    const english = render(<DocumentReadingGuide reading={readingWith()} />);
-    const englishText = english.container.textContent;
-    english.unmount();
+    const reading = readingWith({ language: "ro" });
+    const romanian = documentWordingOf("ro").readingGuide;
 
     // act
-    const romanian = render(
-      <DocumentReadingGuide reading={readingWith({ language: "ro" })} />,
+    render(
+      <DocumentWordingProvider language="ro">
+        <DocumentReadingGuide reading={reading} />
+      </DocumentWordingProvider>,
     );
 
     // assert
-    expect(romanian.container.textContent).toBe(englishText);
+    expect(
+      screen.getByRole("heading", { name: romanian.heading }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("How to read your sessions")).toBeNull();
+    expect(screen.getByText("RIR")).toBeInTheDocument();
   });
 });

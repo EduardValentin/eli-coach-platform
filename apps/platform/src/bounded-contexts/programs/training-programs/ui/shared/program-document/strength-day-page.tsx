@@ -1,5 +1,7 @@
 import { Fragment, type ReactNode } from "react";
 
+import type { DocumentWording } from "~/bounded-contexts/programs/training-programs/public/document-wording-sheet";
+import { useDocumentWording } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/document-wording";
 import {
   SessionEditing,
   type WeekRow,
@@ -15,7 +17,6 @@ import {
 } from "~/shared/design-system/lib";
 import { linkVariants } from "~/shared/design-system/primitives";
 
-import { CUSTOM_PROGRESSION_LEAD } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/lead-ins";
 import { PositionBadge } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/position-badge";
 import {
   exerciseNameOf,
@@ -62,7 +63,7 @@ type ExerciseLibrary = DocumentReading["exercisesById"];
 
 const DOCUMENT_SET_COLUMNS = {
   set: "w-[3.2em]",
-  reps: "w-[8em]",
+  reps: "w-[9em]",
   rir: "w-[4.4em]",
   weight: "w-[5em]",
 } as const;
@@ -97,28 +98,36 @@ function linkedName(exercisesById: ExerciseLibrary) {
   );
 }
 
-function warmUpItems(
-  exercisesById: ExerciseLibrary,
-  session: WeekSession,
-): RoutineItem[] {
+type RoutineSource = {
+  exercisesById: ExerciseLibrary;
+  session: WeekSession;
+  wording: DocumentWording;
+};
+
+function warmUpItems({
+  exercisesById,
+  session,
+  wording,
+}: RoutineSource): RoutineItem[] {
   return routineItems(session.warmUp.items, {
     exercisesById,
     nameOf: linkedName(exercisesById),
-    amountOf: warmUpAmount,
+    amountOf: (item, exercise) => warmUpAmount(item, exercise, wording),
     size: "document",
   });
 }
 
-function coolDownItems(
-  exercisesById: ExerciseLibrary,
-  session: WeekSession,
-): RoutineItem[] {
+function coolDownItems({
+  exercisesById,
+  session,
+  wording,
+}: RoutineSource): RoutineItem[] {
   if (!session.coolDown.enabled) return [];
 
   return routineItems(session.coolDown.items, {
     exercisesById,
     nameOf: linkedName(exercisesById),
-    amountOf: coolDownAmount,
+    amountOf: (item, exercise) => coolDownAmount(item, exercise, wording),
     size: "document",
   });
 }
@@ -134,20 +143,23 @@ type RowPart = {
 };
 
 function ExerciseNote({ exercisesById, row, place }: RowPart) {
+  const wording = useDocumentWording();
   const swaps = shownSwapsOf(row, (id) => exercisesById.get(id)).map(
     (swap) => swap.id,
   );
-  const targets: ReactNode[] = rowRestAndTechnique(row, place).map((target) => (
-    <>
-      {`${target.term} `}
-      <span className={DOCUMENT_VALUE_CLASS}>{target.value}</span>
-    </>
-  ));
+  const targets: ReactNode[] = rowRestAndTechnique(row, place, wording).map(
+    (target) => (
+      <>
+        {`${target.term} `}
+        <span className={DOCUMENT_VALUE_CLASS}>{target.value}</span>
+      </>
+    ),
+  );
   const swapList: ReactNode[] =
     swaps.length > 0
       ? [
           <>
-            {"Swaps: "}
+            {wording.strengthDay.swapsLead}
             {swaps.map((id, index) => (
               <Fragment key={id}>
                 {index > 0 && ", "}
@@ -183,6 +195,7 @@ function ExerciseRow({
 }: ExerciseRowProps) {
   const cue = tailoredCue(row);
   const custom = row.progression.kind === "custom" ? row.progression.text : "";
+  const { strengthDay } = useDocumentWording();
 
   return (
     <tr>
@@ -219,7 +232,7 @@ function ExerciseRow({
             {custom && (
               <span className="block">
                 <strong className="font-semibold">
-                  {CUSTOM_PROGRESSION_LEAD}
+                  {strengthDay.progressionLead}
                 </strong>{" "}
                 {custom}
               </span>
@@ -254,6 +267,7 @@ function ExerciseUnit({
   columns,
 }: ExerciseUnitProps) {
   const place: RowPlace = rows.length > 1 ? "in-superset" : "alone";
+  const wording = useDocumentWording();
 
   return (
     <tbody>
@@ -290,12 +304,12 @@ function ExerciseUnit({
               span={columns.span}
             />
             <SetRows
-              exerciseName={exerciseNameOf(exercise)}
+              exerciseName={exerciseNameOf(exercise, wording)}
               group={place === "in-superset" ? "superset" : "single"}
               sets={row.sets}
               size="document"
               trailing={LOG_CELLS}
-              unit={repsUnit(exercise)}
+              unit={repsUnit(exercise, "implied", wording)}
               weight={columns.weight}
             />
           </Fragment>
@@ -307,10 +321,14 @@ function ExerciseUnit({
 
 type LogKind = "finding-weights" | "weight-reps";
 
-const LOG_HEADS: Record<LogKind, string> = {
-  "finding-weights": "Your log · finding your weights",
-  "weight-reps": "Your log · weight × reps",
-};
+function logHeadOf(
+  log: LogKind,
+  strengthDay: DocumentWording["strengthDay"],
+): string {
+  return log === "finding-weights"
+    ? strengthDay.logFindingWeights
+    : strengthDay.logWeightReps;
+}
 
 type SessionLogProps = {
   exercisesById: ExerciseLibrary;
@@ -320,22 +338,23 @@ type SessionLogProps = {
 
 function SessionLog({ exercisesById, session, log }: SessionLogProps) {
   const rows = loggedRows(session);
+  const { strengthDay } = useDocumentWording();
   const weight = rows.some((row) =>
     row.sets.some((set) => set.weightKg !== undefined),
   )
     ? "shown"
     : "none";
   const heads = [
-    "Set",
-    "Reps",
+    strengthDay.heads.set,
+    strengthDay.heads.reps,
     "RIR",
-    ...(weight === "shown" ? ["Weight"] : []),
+    ...(weight === "shown" ? [strengthDay.heads.weight] : []),
   ];
   const columns: LogColumns = { weight, span: heads.length + 2 };
 
   return (
     <table
-      aria-label={`${session.name}: sets and your log`}
+      aria-label={strengthDay.tableLabel(session.name)}
       className="w-full border-separate border-spacing-0 text-document-table text-text-primary sheet:table-fixed"
     >
       <colgroup>
@@ -363,7 +382,7 @@ function SessionLog({ exercisesById, session, log }: SessionLogProps) {
             )}
             scope="col"
           >
-            {LOG_HEADS[log]}
+            {logHeadOf(log, strengthDay)}
           </th>
         </tr>
       </thead>
@@ -377,6 +396,29 @@ function SessionLog({ exercisesById, session, log }: SessionLogProps) {
         />
       ))}
     </table>
+  );
+}
+
+function SameSetsLine({ day }: { day: PrintedDay }) {
+  const { dates, strengthDay } = useDocumentWording();
+  const { before, linked, after } = strengthDay.sameSetsAs(
+    dayDateText(day.day, dates),
+  );
+
+  return (
+    <p className="text-base text-text-primary sheet:hidden">
+      {before}
+      <a
+        className={cn(
+          linkVariants({ variant: "underlined", reach: "touch" }),
+          "font-medium",
+        )}
+        href={`#${dayPageAnchor(day.week, day.day)}`}
+      >
+        {linked}
+      </a>
+      {after}
+    </p>
   );
 }
 
@@ -396,6 +438,8 @@ export function StrengthDayPage({
 }: StrengthDayPageProps) {
   const { session } = day.plan;
   const { exercisesById } = reading;
+  const wording = useDocumentWording();
+  const { strengthDay } = wording;
 
   return (
     <DayPage day={day} rhythm="tight" week={week}>
@@ -405,8 +449,8 @@ export function StrengthDayPage({
         })}
       >
         <DocumentRoutine
-          items={warmUpItems(exercisesById, session)}
-          title="Warm-up"
+          items={warmUpItems({ exercisesById, session, wording })}
+          title={strengthDay.warmUp}
         />
         <SessionLog
           exercisesById={exercisesById}
@@ -414,25 +458,11 @@ export function StrengthDayPage({
           session={session}
         />
         <DocumentRoutine
-          items={coolDownItems(exercisesById, session)}
-          title="Cool-down"
+          items={coolDownItems({ exercisesById, session, wording })}
+          title={strengthDay.coolDown}
         />
       </div>
-      {sameSetsAs && (
-        <p className="text-base text-text-primary sheet:hidden">
-          {"Same sets as "}
-          <a
-            className={cn(
-              linkVariants({ variant: "underlined", reach: "touch" }),
-              "font-medium",
-            )}
-            href={`#${dayPageAnchor(sameSetsAs.week, sameSetsAs.day)}`}
-          >
-            {dayDateText(sameSetsAs.day)}
-          </a>
-          .
-        </p>
-      )}
+      {sameSetsAs && <SameSetsLine day={sameSetsAs} />}
     </DayPage>
   );
 }

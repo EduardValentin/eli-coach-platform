@@ -1,6 +1,7 @@
 import type { CardioIntensity } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
-import { CARDIO_INTENSITY_WORDING, IntensityValue } from "./intensity-value";
+import { useDocumentWording } from "./document-wording";
+import { IntensityValue } from "./intensity-value";
 
 /** `panel` is the reading view's list; `term` sets the intensity as a term beside its talk test in the document. */
 type EffortKeyLayout = "panel" | "term";
@@ -34,6 +35,7 @@ type EffortKeyProps = {
 
 /** What each of the day's intensities means, by the talk test. */
 export function EffortKey({ intensities, layout = "panel" }: EffortKeyProps) {
+  const { cardio } = useDocumentWording();
   if (intensities.length === 0) return null;
   const classes = LAYOUT_CLASSES[layout];
 
@@ -45,7 +47,7 @@ export function EffortKey({ intensities, layout = "panel" }: EffortKeyProps) {
             <IntensityValue intensity={intensity} size={classes.pill} />
           </dt>
           <dd className={classes.talkTest}>
-            {CARDIO_INTENSITY_WORDING[intensity].talkTest}
+            {cardio.intensities[intensity].talkTest}
           </dd>
         </div>
       ))}

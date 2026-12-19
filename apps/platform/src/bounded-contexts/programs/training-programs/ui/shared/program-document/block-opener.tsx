@@ -15,6 +15,7 @@ import {
   BLOCK_RULE,
   BlockNumber,
 } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/block-number";
+import { useDocumentWording } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/document-wording";
 import { dayRangeText } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/calendar-days";
 import { blockName } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/week-wording";
 
@@ -76,6 +77,7 @@ function BlockTexts({
           text: `${blockName(block)} block`,
           level: 3,
           className: DOCUMENT_CARD_TITLE_CLASS,
+          lang: "en",
         }}
         reading={reading}
         target={blockText(block, "intro")}
@@ -91,7 +93,7 @@ function BlockTexts({
           target={target}
           typography={EDITED_ROW_TYPOGRAPHY}
         >
-          {(text) => <LedProse text={text} />}
+          {(text, lang) => <LedProse lang={lang} text={text} />}
         </DocumentTextSlot>
       ))}
     </div>
@@ -105,6 +107,7 @@ export function BlockOpener({
   reading: DocumentReading;
   blockIndex: number;
 }) {
+  const wording = useDocumentWording();
   const headingId = useId();
   const block = reading.content.plan.blocks[blockIndex];
   const { firstDay, lastDay } = reading.calendar.blockSpan(blockIndex);
@@ -127,11 +130,11 @@ export function BlockOpener({
             id={headingId}
             level={2}
           >
-            {blockName(block)}
+            {blockName(block, wording)}
           </DocumentHeading>
         </div>
         <p className={cn(DOCUMENT_META_CLASS, "mt-[0.4em]")}>
-          {dayRangeText(firstDay, lastDay)}
+          {dayRangeText(firstDay, lastDay, wording.dates)}
         </p>
       </header>
       <BlockTexts block={block} reading={reading} />

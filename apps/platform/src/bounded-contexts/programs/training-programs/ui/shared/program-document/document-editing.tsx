@@ -22,10 +22,12 @@ export const DOCUMENT_TYPOGRAPHY: DocumentTypography = {
   heading: DOCUMENT_SECTION_TITLE_CLASS,
 };
 
+/** `lang` marks a label that names a field for the coach and never prints, so it stays English inside any document. */
 export type TextSlotLabel = {
   text: string;
   level?: HeadingLevel;
   className?: string;
+  lang?: "en";
 };
 
 export type TextSlotProps = {
@@ -35,7 +37,8 @@ export type TextSlotProps = {
   className?: string;
   typography?: Partial<DocumentTypography>;
   leadSeparator?: string;
-  children: (text: string) => ReactNode;
+  /** `lang` is set while a non-English document prints a text still on its English standard. */
+  children: (text: string, lang?: "en") => ReactNode;
 };
 
 /** What the document asks of an editor: a slot that stands where a text prints. */
@@ -103,7 +106,9 @@ export function OptionalMark() {
   return (
     <>
       {" "}
-      <span className="font-normal">(optional)</span>
+      <span className="font-normal" lang="en">
+        (optional)
+      </span>
     </>
   );
 }

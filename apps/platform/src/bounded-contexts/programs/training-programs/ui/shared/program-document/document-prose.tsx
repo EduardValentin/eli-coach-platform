@@ -8,6 +8,7 @@ import {
 } from "~/shared/design-system/lib";
 import { COACH_DISPLAY_NAME } from "~/shared/brand";
 
+import { useDocumentWording } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/document-wording";
 import {
   ledBy,
   withLeadIn,
@@ -70,11 +71,12 @@ export function TitledProse({
 }
 
 /** A coach text with no heading of its own still stands as a labelled row, so its title or opening clause becomes the label. */
-export function LedProse({ text }: { text: string }) {
+export function LedProse({ text, lang }: { text: string; lang?: "en" }) {
   const { title, paragraphs } = parseTemplate(text);
 
   return (
     <TermProse
+      lang={lang}
       paragraphs={title ? ledBy(title, paragraphs) : withLeadIn(paragraphs)}
     />
   );
@@ -92,6 +94,7 @@ export function NoteFromCoach({
 }) {
   const captionId = useId();
   const editing = useDocumentEditing();
+  const { cover } = useDocumentWording();
   const marksOptional =
     editing !== null &&
     isOptionalText(target) &&
@@ -104,7 +107,7 @@ export function NoteFromCoach({
         id={editing ? captionId : undefined}
         tabIndex={editing ? -1 : undefined}
       >
-        {`A note from ${COACH_DISPLAY_NAME}`}
+        {cover.noteFrom(COACH_DISPLAY_NAME)}
         {marksOptional && <OptionalMark />}
       </figcaption>
       <DocumentTextSlot

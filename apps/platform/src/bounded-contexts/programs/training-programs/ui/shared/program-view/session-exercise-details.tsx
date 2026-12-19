@@ -9,6 +9,8 @@ import {
   type WarmUpItem,
   type WeekRow,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
+import { ENGLISH_DOCUMENT_WORDING } from "~/bounded-contexts/programs/training-programs/public/document-wording-english";
+import type { DocumentWording } from "~/bounded-contexts/programs/training-programs/public/document-wording-sheet";
 import {
   exerciseDetailOf,
   type ExerciseDetailContent,
@@ -38,17 +40,18 @@ type RowExerciseDetailInput = {
 function warmUpEach(
   item: WarmUpItem,
   exercise: LibraryExercise | undefined,
+  sheet: DocumentWording,
 ): RoutineAmountText {
   if (item.seconds !== undefined) {
     return {
       value: String(item.seconds),
-      unit: perSideUnit(exercise, "s"),
+      unit: perSideUnit(exercise, "s", sheet),
     };
   }
 
   return {
     value: formatRange(item.reps ?? { min: 0, max: 0 }),
-    unit: perSideUnit(exercise, ""),
+    unit: perSideUnit(exercise, "", sheet),
   };
 }
 
@@ -56,8 +59,9 @@ function warmUpEach(
 export function warmUpAmount(
   item: WarmUpItem,
   exercise: LibraryExercise | undefined,
+  sheet: DocumentWording = ENGLISH_DOCUMENT_WORDING,
 ): RoutineAmountText {
-  const each = warmUpEach(item, exercise);
+  const each = warmUpEach(item, exercise, sheet);
 
   return { value: `${item.sets} × ${each.value}`, unit: each.unit };
 }
@@ -65,8 +69,12 @@ export function warmUpAmount(
 export function coolDownAmount(
   item: CoolDownItem,
   exercise: LibraryExercise | undefined,
+  sheet: DocumentWording = ENGLISH_DOCUMENT_WORDING,
 ): RoutineAmountText {
-  return { value: String(item.seconds), unit: perSideUnit(exercise, "s") };
+  return {
+    value: String(item.seconds),
+    unit: perSideUnit(exercise, "s", sheet),
+  };
 }
 
 export function shownSwapsOf(
@@ -97,7 +105,7 @@ export function warmUpExerciseDetail(
   item: WarmUpItem,
   exercise: LibraryExercise | undefined,
 ): ExerciseDetailContent | null {
-  const each = warmUpEach(item, exercise);
+  const each = warmUpEach(item, exercise, ENGLISH_DOCUMENT_WORDING);
 
   return exerciseDetailOf(exercise, {
     targets: [

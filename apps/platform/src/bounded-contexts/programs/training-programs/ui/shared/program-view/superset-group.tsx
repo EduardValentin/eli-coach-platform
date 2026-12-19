@@ -2,6 +2,7 @@ import { useId, type ReactNode } from "react";
 
 import { cn, EYEBROW_CLASS } from "~/shared/design-system/lib";
 
+import { useDocumentWording } from "./document-wording";
 import { formatRest } from "./program-view";
 
 export const GROUP_BRACKET_CLASS = "border-l-2 border-l-text-primary";
@@ -14,11 +15,17 @@ export function SupersetDescription({
   labels: readonly string[];
   restSeconds: number;
 }) {
+  const { superset } = useDocumentWording();
+  const { before, rest, after } = superset.line(
+    labels,
+    formatRest(restSeconds),
+  );
+
   return (
     <>
-      {`Alternate ${labels.join(" and ")}. `}
-      <strong className="font-semibold text-text-primary">{`Rest ${formatRest(restSeconds)}`}</strong>
-      {` after ${labels.at(-1)}.`}
+      {before}
+      <strong className="font-semibold text-text-primary">{rest}</strong>
+      {after}
     </>
   );
 }

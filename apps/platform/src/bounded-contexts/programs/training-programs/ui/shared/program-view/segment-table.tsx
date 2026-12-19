@@ -2,6 +2,7 @@ import { CornerDownRight } from "lucide-react";
 import type { ReactNode } from "react";
 
 import type { CardioIntensity } from "~/bounded-contexts/programs/training-programs/public/program-editing";
+import type { DocumentWording } from "~/bounded-contexts/programs/training-programs/public/document-wording-sheet";
 import { cn } from "~/shared/design-system/lib";
 
 import {
@@ -9,13 +10,8 @@ import {
   TABLE_CELL_CLASS,
   TABLE_HEAD_CLASS,
 } from "./day-layout";
+import { useDocumentWording } from "./document-wording";
 import { IntensityValue } from "./intensity-value";
-import { counted } from "./program-view";
-import {
-  NO_EXERCISES_TEXT,
-  REST_BETWEEN_ROUNDS_LABEL,
-  SEGMENT_KIND_LABELS,
-} from "./segment-wording";
 
 export type SegmentRow =
   | { kind: "steady"; key: string; time: ReactNode; intensity: CardioIntensity }
@@ -117,6 +113,8 @@ function isInner(row: SegmentRow): row is InnerRow {
 }
 
 export function ThenLabel({ size = "viewer" }: { size?: SegmentSize }) {
+  const { cardio } = useDocumentWording();
+
   return (
     <span
       className={cn(
@@ -126,7 +124,7 @@ export function ThenLabel({ size = "viewer" }: { size?: SegmentSize }) {
       )}
     >
       <CornerDownRight aria-hidden="true" className="size-4" />
-      then
+      {cardio.then}
     </span>
   );
 }
@@ -139,11 +137,13 @@ export function EasyTime({
   time: ReactNode;
   size?: SegmentSize;
 }) {
+  const { cardio } = useDocumentWording();
+
   return (
     <>
       {time}{" "}
       <span className={cn("font-normal", QUIET_INK, SIZE_CLASSES[size].quiet)}>
-        easy
+        {cardio.easy}
       </span>
     </>
   );
@@ -172,6 +172,7 @@ type InnerParts = { head: ReactNode; headClass: string; time: ReactNode };
 function innerPartsOf(
   row: Exclude<InnerRow, { kind: "empty" }>,
   size: SegmentSize,
+  cardio: DocumentWording["cardio"],
 ): InnerParts {
   switch (row.kind) {
     case "work":
@@ -186,7 +187,7 @@ function innerPartsOf(
       return {
         head: (
           <span className={cn(QUIET_INK, SIZE_CLASSES[size].quiet)}>
-            {REST_BETWEEN_ROUNDS_LABEL}
+            {cardio.restBetweenRounds}
           </span>
         ),
         headClass: "text-left font-normal",
@@ -202,6 +203,7 @@ function InnerStep({
   size,
 }: RowProps & { row: InnerRow; edge: GroupEdge }) {
   const classes = SIZE_CLASSES[size];
+  const { cardio } = useDocumentWording();
   if (row.kind === "empty") {
     return (
       <tr>
@@ -214,13 +216,13 @@ function InnerStep({
           colSpan={2}
         >
           <span className={cn(QUIET_INK, classes.quiet)}>
-            {NO_EXERCISES_TEXT}
+            {cardio.noExercises}
           </span>
         </td>
       </tr>
     );
   }
-  const parts = innerPartsOf(row, size);
+  const parts = innerPartsOf(row, size, cardio);
 
   return (
     <tr>
@@ -257,6 +259,7 @@ function RoundsRow({
   size: SegmentSize;
 }) {
   const classes = SIZE_CLASSES[size];
+  const line = useDocumentWording().cardio.roundsLine(rounds, total);
 
   return (
     <tr>
@@ -272,11 +275,11 @@ function RoundsRow({
         <span className="inline-flex flex-wrap items-center gap-x-2.5 gap-y-1">
           <span>
             <span className="font-semibold text-text-primary">
-              {counted(rounds, "round")}
+              {line.rounds}
             </span>
-            {` · ${total}`}
+            {line.total}
           </span>
-          <span className="sr-only">, intensity </span>
+          <span className="sr-only">{line.intensity}</span>
           <IntensityValue intensity={intensity} size={size} />
         </span>
       </th>
@@ -290,6 +293,7 @@ function SteadyRow({
   size,
 }: RowProps & { row: Extract<SegmentRow, { kind: "steady" }> }) {
   const classes = SIZE_CLASSES[size];
+  const { cardio } = useDocumentWording();
 
   return (
     <tr>
@@ -302,7 +306,7 @@ function SteadyRow({
         )}
         scope="row"
       >
-        {SEGMENT_KIND_LABELS.steady}
+        {cardio.kinds.steady}
       </th>
       <td className={cn(classes.cell, columns.time, TIME_CLASS, classes.time)}>
         {time}
@@ -335,6 +339,7 @@ export function SegmentTable({ caption, rows, layout }: SegmentTableProps) {
   const columns = columnsOf(layout, rows);
   const headsHidden = layout.size === "document" || layout.heads === "hidden";
   const inner = rows.filter(isInner);
+  const { cardio } = useDocumentWording();
 
   return (
     <table
@@ -353,7 +358,7 @@ export function SegmentTable({ caption, rows, layout }: SegmentTableProps) {
             )}
             scope="col"
           >
-            <span className="sr-only">Step</span>
+            <span className="sr-only">{cardio.heads.step}</span>
           </th>
           <th
             className={cn(
@@ -363,7 +368,7 @@ export function SegmentTable({ caption, rows, layout }: SegmentTableProps) {
             )}
             scope="col"
           >
-            Time
+            {cardio.heads.time}
           </th>
           {columns.effort !== null && (
             <th
@@ -374,7 +379,7 @@ export function SegmentTable({ caption, rows, layout }: SegmentTableProps) {
               )}
               scope="col"
             >
-              Effort
+              {cardio.heads.effort}
             </th>
           )}
         </tr>

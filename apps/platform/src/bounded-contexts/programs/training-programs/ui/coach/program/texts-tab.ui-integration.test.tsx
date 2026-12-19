@@ -40,6 +40,8 @@ import {
   programTextsPath,
   TRAINING_PROGRAMS_API_PATHS,
 } from "~/bounded-contexts/programs/training-programs/public/paths";
+import { documentWordingOf } from "~/bounded-contexts/programs/training-programs/public/document-wording";
+import { documentTitleOf } from "~/bounded-contexts/programs/training-programs/public/program-document";
 import type { ProgramDraftView } from "~/bounded-contexts/programs/training-programs/public/program-draft";
 import {
   ProgramSuggestions,
@@ -1601,5 +1603,150 @@ describe("resetting a text to its standard", () => {
     expect(
       within(sheet()).queryByRole("button", { name: RESET }),
     ).not.toBeInTheDocument();
+  });
+});
+
+describe("a Romanian draft", () => {
+  it("shows the program-wide part in Romanian with its editing controls in English", async () => {
+    // arrange
+    storedView = draftView({
+      language: "ro",
+      guideTexts: { warmUp: OWN_WARM_UP },
+    });
+    const wording = documentWordingOf("ro");
+
+    // act
+    const user = await renderBuilder(textsAt("plan"));
+
+    // assert
+    expect(screen.getByRole("article")).toHaveAttribute("lang", "ro");
+    expect(
+      screen.getByRole("heading", { name: wording.glance.heading }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: wording.readingGuide.heading }),
+    ).toBeInTheDocument();
+    const edits = screen.getAllByRole("button", { name: /^Edit / });
+    expect(edits.length).toBeGreaterThan(0);
+    for (const edit of edits)
+      expect(edit.closest("[lang]")).toHaveAttribute("lang", "en");
+    expect(screen.getByText("Program title")).toHaveAttribute("lang", "en");
+    const optionalMarks = screen.getAllByText("(optional)");
+    expect(optionalMarks.length).toBeGreaterThan(0);
+    for (const mark of optionalMarks)
+      expect(mark.closest("[lang]")).toHaveAttribute("lang", "en");
+    expect(screen.getByText(CHANGED).closest("[lang]")).toHaveAttribute(
+      "lang",
+      "en",
+    );
+    expect(
+      screen.getByRole("textbox", { name: /^Program title/ }),
+    ).toHaveAttribute("aria-placeholder", documentTitleOf("", "Ana", "ro"));
+    expect(
+      screen.getByRole("textbox", { name: `${FOCUS} (optional)` }),
+    ).toHaveAttribute(
+      "aria-placeholder",
+      "What she concentrates on until her next check-in form",
+    );
+    expect(screen.getByText(`${FOCUS}`).closest("[lang]")).toHaveAttribute(
+      "lang",
+      "en",
+    );
+
+    // act
+    await user.click(screen.getByRole("button", { name: "Edit Warm-up" }));
+
+    // assert
+    expect(
+      screen.getByRole("button", { name: RESET }).closest("[lang]"),
+    ).toHaveAttribute("lang", "en");
+    expect(
+      screen
+        .getByRole("button", { name: "Done editing Warm-up" })
+        .closest("[lang]"),
+    ).toHaveAttribute("lang", "en");
+  });
+
+  it("names the block and its repeated weeks in Romanian in a block's part", async () => {
+    // arrange
+    const plan = beginnerPlan();
+    const [foundation, ...later] = plan.plan.blocks;
+    storedView = draftView({
+      language: "ro",
+      content: {
+        ...plan,
+        plan: { blocks: [{ ...foundation, introText: "" }, ...later] },
+      },
+    });
+    const { weeks } = documentWordingOf("ro");
+
+    // act
+    await renderBuilder(textsAt(`block-${FOUNDATION_ID}`));
+
+    // assert
+    expect(
+      await screen.findByText(weeks.repeatPages([2, 3, 4])),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/prints? the same/)).toBeNull();
+    expect(screen.getByText("Foundation block")).toHaveAttribute("lang", "en");
+  });
+
+  it.each([["plan"], [`block-${FOUNDATION_ID}`]])(
+    "keeps the Structure tab in English, on %s",
+    async (section) => {
+      // arrange
+      const structureText = async (language: "en" | "ro") => {
+        storedView = draftView({ language });
+        await renderBuilder(structureAt(section));
+        const text = screen.getByRole("main").textContent ?? "";
+        const control = screen.queryByRole("combobox", { name: "Language" });
+        const ownValue = control?.textContent ?? "";
+        cleanup();
+
+        return text.replace(ownValue, "");
+      };
+
+      // act
+      const englishText = await structureText("en");
+      const romanianText = await structureText("ro");
+
+      // assert
+      expect(romanianText).toBe(englishText);
+    },
+  );
+
+  it("follows a change of the draft's language and keeps what she wrote", async () => {
+    // arrange
+    answerSaves(savedAt(FIRST_SAVE_AT));
+    const user = await renderBuilder(textsAt("plan"));
+    await writeInto(user, `${FOCUS} (optional)`, "◆ accent pe tehnică");
+    const chooseLanguage = async (name: "English" | "Romanian") => {
+      await switchTo(user, "Structure");
+      await user.click(screen.getByRole("combobox", { name: "Language" }));
+      await user.click(await screen.findByRole("option", { name }));
+      await switchTo(user, "Texts");
+    };
+
+    // act
+    await chooseLanguage("Romanian");
+
+    // assert
+    expect(
+      screen.getByRole("heading", {
+        name: documentWordingOf("ro").glance.heading,
+      }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("◆ accent pe tehnică")).toBeInTheDocument();
+
+    // act
+    await chooseLanguage("English");
+
+    // assert
+    expect(
+      screen.getByRole("heading", {
+        name: documentWordingOf("en").glance.heading,
+      }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("◆ accent pe tehnică")).toBeInTheDocument();
   });
 });

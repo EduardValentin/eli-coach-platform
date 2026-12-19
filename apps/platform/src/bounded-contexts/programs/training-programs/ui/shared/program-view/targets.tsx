@@ -8,6 +8,8 @@ import {
   type ResolvedWeek,
   type WeekRow,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
+import { ENGLISH_DOCUMENT_WORDING } from "~/bounded-contexts/programs/training-programs/public/document-wording-english";
+import type { DocumentWording } from "~/bounded-contexts/programs/training-programs/public/document-wording-sheet";
 
 import {
   counted,
@@ -33,10 +35,12 @@ export const TARGET_TERMS = {
   progression: "Progression",
 } as const;
 
-const NO_SETS: Target = { term: "Sets", value: "None yet" };
+function noSets(sheet: DocumentWording): Target {
+  return { term: sheet.strengthDay.sets, value: sheet.strengthDay.noneYet };
+}
 
-function restOf(row: WeekRow): Target {
-  return { term: "Rest", value: formatRest(row.restSeconds) };
+function restOf(row: WeekRow, sheet: DocumentWording): Target {
+  return { term: sheet.strengthDay.rest, value: formatRest(row.restSeconds) };
 }
 
 /** "4 sets × 6–10 s", breaking only around the ×, so a unit never ends up alone on a line. */
@@ -68,7 +72,7 @@ function workingTarget(working: number, reps: string | null): Target {
 
 export function rowTargets(row: WeekRow, repsSuffix: string): Target[] {
   const { warmUp, working, reps, rir } = setsBreakdown(row.sets, repsSuffix);
-  if (warmUp + working === 0) return [NO_SETS];
+  if (warmUp + working === 0) return [noSets(ENGLISH_DOCUMENT_WORDING)];
 
   return [
     ...(warmUp > 0
@@ -76,22 +80,26 @@ export function rowTargets(row: WeekRow, repsSuffix: string): Target[] {
       : []),
     ...(working > 0 ? [workingTarget(working, reps)] : []),
     ...(rir ? [{ term: TARGET_TERMS.rir, value: <RirValue rir={rir} /> }] : []),
-    restOf(row),
+    restOf(row, ENGLISH_DOCUMENT_WORDING),
   ];
 }
 
 /** What reads beside a row's set table: its rest, unless a superset states it, its tempo and its last-set technique. */
-export function rowRestAndTechnique(row: WeekRow, place: RowPlace): Target[] {
-  if (row.sets.length === 0) return [NO_SETS];
+export function rowRestAndTechnique(
+  row: WeekRow,
+  place: RowPlace,
+  sheet: DocumentWording = ENGLISH_DOCUMENT_WORDING,
+): Target[] {
+  if (row.sets.length === 0) return [noSets(sheet)];
 
   return [
-    ...(place === "in-superset" ? [] : [restOf(row)]),
+    ...(place === "in-superset" ? [] : [restOf(row, sheet)]),
     ...(row.tempo ? [{ term: "Tempo", value: row.tempo }] : []),
     ...(row.lastSetTechnique === "none"
       ? []
       : [
           {
-            term: "Last set",
+            term: sheet.strengthDay.lastSet,
             value: LAST_SET_TECHNIQUE_LABELS[row.lastSetTechnique],
           },
         ]),

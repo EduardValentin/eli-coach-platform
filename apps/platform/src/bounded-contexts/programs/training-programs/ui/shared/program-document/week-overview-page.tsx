@@ -14,6 +14,7 @@ import {
 } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/block-number";
 import { longRangeText } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/calendar-days";
 import { CheckInDayNote } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/check-in-day-note";
+import { useDocumentWording } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/document-wording";
 import type {
   WeekDay,
   WeekView,
@@ -37,6 +38,7 @@ const CALIBRATION: ProgramTextTarget = { kind: "guide", key: "calibration" };
 function WeekHead({ week, headingId }: { week: WeekView; headingId: string }) {
   const first = week.days[0].date;
   const last = week.days[week.days.length - 1].date;
+  const wording = useDocumentWording();
 
   return (
     <header
@@ -52,7 +54,7 @@ function WeekHead({ week, headingId }: { week: WeekView; headingId: string }) {
         id={headingId}
         level={3}
       >
-        {longRangeText(first, last)}
+        {longRangeText(first, last, wording.dates)}
       </DocumentHeading>
       <p
         className={cn(
@@ -61,7 +63,7 @@ function WeekHead({ week, headingId }: { week: WeekView; headingId: string }) {
         )}
       >
         <BlockNumber block={week.block} index={week.blockIndex} size="xs" />
-        {weekOfBlockText(week, "heading")}
+        {weekOfBlockText(week, "heading", wording)}
       </p>
     </header>
   );
@@ -80,6 +82,7 @@ export function WeekOverviewPage({
   const checkInWithoutPage = week.days.some(
     (day) => day.checkIn && !withPages.has(day.weekday),
   );
+  const { glance, numbers, weeks } = useDocumentWording();
 
   return (
     <article
@@ -89,10 +92,10 @@ export function WeekOverviewPage({
     >
       <WeekHead headingId={headingId} week={week} />
       <Reading
-        label="Daily steps"
+        label={weeks.dailySteps}
         size="document"
-        unit="every day"
-        value={week.block.dailySteps.toLocaleString("en-US")}
+        unit={weeks.everyDay}
+        value={numbers.whole(week.block.dailySteps)}
       />
       <a
         className={cn(
@@ -101,7 +104,7 @@ export function WeekOverviewPage({
         )}
         href={`#${GLANCE_ANCHOR}`}
       >
-        Back to your program at a glance
+        {glance.backLink}
       </a>
       <WeekAgenda
         days={week.days}
@@ -117,7 +120,7 @@ export function WeekOverviewPage({
       )}
       {week.calibration && (
         <DocumentTextSlot reading={reading} target={CALIBRATION}>
-          {(text) => <LedProse text={text} />}
+          {(text, lang) => <LedProse lang={lang} text={text} />}
         </DocumentTextSlot>
       )}
     </article>

@@ -1,6 +1,7 @@
 import { cn } from "~/shared/design-system/lib";
 
-import { CHECK_IN_DAY_LABEL } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/check-in-day-note";
+import type { DocumentWording } from "~/bounded-contexts/programs/training-programs/public/document-wording-sheet";
+import { useDocumentWording } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/document-wording";
 import {
   CheckInLabel,
   dayCellVariants,
@@ -17,7 +18,6 @@ import { DayTile } from "./day-tile";
 
 type AgendaState = "planned" | "to-come";
 
-const TO_COME = "Sessions to come";
 const REST: WeekDay["plan"] = { kind: "rest" };
 
 const NAME_CLASS: Record<DayKind, string> = {
@@ -33,15 +33,17 @@ const LENGTH_INK: Record<DayKind, string> = {
   rest: "text-text-secondary",
 };
 
+type SpokenParts = { name: string; length: string | undefined };
+
 function spokenDay(
   day: WeekDay,
-  name: string,
-  length: string | undefined,
+  { name, length }: SpokenParts,
+  sheet: DocumentWording,
 ): string {
   return [
-    dayDateText(day),
+    dayDateText(day, sheet.dates),
     name,
-    ...(day.checkIn ? [CHECK_IN_DAY_LABEL.toLowerCase()] : []),
+    ...(day.checkIn ? [sheet.checkIn.spokenDayLabel] : []),
     ...(length ? [length] : []),
   ].join(", ");
 }
@@ -50,8 +52,9 @@ type AgendaDayProps = { day: WeekDay; name: string; href: string | undefined };
 
 /** One element per day: a row on a phone, and on the sheet a tile over a caption whose name and length line up across the week. */
 function AgendaDay({ day, name, href }: AgendaDayProps) {
+  const wording = useDocumentWording();
   const { kind } = day.plan;
-  const length = dayLengthOf(day.plan);
+  const length = dayLengthOf(day.plan, wording);
   const Entry = href ? "a" : "div";
 
   return (
@@ -82,7 +85,9 @@ function AgendaDay({ day, name, href }: AgendaDayProps) {
           {length.shown}
         </span>
       )}
-      <span className="sr-only">{spokenDay(day, name, length?.spoken)}</span>
+      <span className="sr-only">
+        {spokenDay(day, { name, length: length?.spoken }, wording)}
+      </span>
     </Entry>
   );
 }
@@ -99,10 +104,11 @@ export function WeekAgenda({
   hrefOf,
 }: WeekAgendaProps) {
   const toCome = state === "to-come";
+  const wording = useDocumentWording();
 
   return (
     <ol
-      aria-label="Days of the week"
+      aria-label={wording.weeks.daysOfTheWeek}
       className="grid gap-2 sheet:grid-cols-7 sheet:gap-x-(--week-column-gap) sheet:gap-y-0"
     >
       {days.map((day) => (
@@ -113,7 +119,11 @@ export function WeekAgenda({
           <AgendaDay
             day={toCome ? { ...day, plan: REST } : day}
             href={toCome ? undefined : hrefOf?.(day)}
-            name={toCome ? TO_COME : dayPlanName(day.plan)}
+            name={
+              toCome
+                ? wording.weeks.sessionsToCome
+                : dayPlanName(day.plan, wording)
+            }
           />
         </li>
       ))}

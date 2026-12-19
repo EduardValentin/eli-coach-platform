@@ -57,7 +57,7 @@ describe("roundsItemAmount", () => {
     const counted = { id: "i2", exerciseId: "x", reps: 12 };
 
     // act
-    const texts = [timed, counted].map(roundsItemAmount);
+    const texts = [timed, counted].map((item) => roundsItemAmount(item));
 
     // assert
     expect(texts).toEqual(["30 s", "12 reps"]);
@@ -69,7 +69,7 @@ describe("roundsItemAmount", () => {
     const none = { id: "i4", exerciseId: "x" };
 
     // act
-    const texts = [one, none].map(roundsItemAmount);
+    const texts = [one, none].map((item) => roundsItemAmount(item));
 
     // assert
     expect(texts).toEqual(["1 rep", "0 reps"]);

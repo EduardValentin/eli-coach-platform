@@ -4,6 +4,9 @@ import type {
   SetSpec,
   SetTargets,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
+import { countedInEnglish } from "~/bounded-contexts/programs/training-programs/public/document-wording-grammar";
+import { ENGLISH_DOCUMENT_WORDING } from "~/bounded-contexts/programs/training-programs/public/document-wording-english";
+import type { DocumentWording } from "~/bounded-contexts/programs/training-programs/public/document-wording-sheet";
 
 export type Range = SetTargets["reps"];
 
@@ -20,13 +23,14 @@ type SetsBreakdown = {
 
 const SECONDS_PER_MINUTE = 60;
 
-export function counted(count: number, noun: string): string {
-  return `${count} ${noun}${count === 1 ? "" : "s"}`;
-}
+export const counted = countedInEnglish;
 
-export function roundsItemAmount(item: RoundsItem): string {
+export function roundsItemAmount(
+  item: RoundsItem,
+  sheet: DocumentWording = ENGLISH_DOCUMENT_WORDING,
+): string {
   return item.workSeconds === undefined
-    ? counted(item.reps ?? 0, "rep")
+    ? sheet.counted.reps(item.reps ?? 0)
     : `${item.workSeconds} s`;
 }
 
@@ -34,8 +38,11 @@ export function nonEmptyLines(text: string): string[] {
   return text.split("\n").filter((line) => line.trim() !== "");
 }
 
-export function exerciseNameOf(exercise: LibraryExercise | undefined): string {
-  return exercise?.name ?? "Exercise removed";
+export function exerciseNameOf(
+  exercise: LibraryExercise | undefined,
+  sheet: DocumentWording = ENGLISH_DOCUMENT_WORDING,
+): string {
+  return exercise?.name ?? sheet.strengthDay.exerciseRemoved;
 }
 
 export function musclesAndEquipmentText(
@@ -51,8 +58,11 @@ export function musclesAndEquipmentText(
 export function perSideUnit(
   exercise: LibraryExercise | undefined,
   unit: string,
+  sheet: DocumentWording = ENGLISH_DOCUMENT_WORDING,
 ): string {
-  return [unit, exercise?.perSide ? "per side" : ""].filter(Boolean).join(" ");
+  return [unit, exercise?.perSide ? sheet.strengthDay.perSide : ""]
+    .filter(Boolean)
+    .join(" ");
 }
 
 /** How the reps unit reads: `implied` after a number where reps go without saying, `spelled` after a number, `column` as a column name. */
@@ -67,12 +77,14 @@ const REPS_WORDS: Record<RepsWording, { reps: string; time: string }> = {
 export function repsUnit(
   exercise: LibraryExercise | undefined,
   wording: RepsWording = "implied",
+  sheet: DocumentWording = ENGLISH_DOCUMENT_WORDING,
 ): string {
   const words = REPS_WORDS[wording];
 
   return perSideUnit(
     exercise,
     exercise?.unit === "time" ? words.time : words.reps,
+    sheet,
   );
 }
 

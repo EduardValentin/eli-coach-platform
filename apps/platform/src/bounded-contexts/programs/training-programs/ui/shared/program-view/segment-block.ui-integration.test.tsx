@@ -9,7 +9,9 @@ import type {
   CardioSegment,
   LibraryExercise,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
+import { documentWordingOf } from "~/bounded-contexts/programs/training-programs/public/document-wording";
 
+import { DocumentWordingProvider } from "./document-wording";
 import { SegmentBlock, type SegmentExerciseName } from "./segment-block";
 
 afterEach(cleanup);
@@ -123,5 +125,89 @@ describe("SegmentBlock in the document size", () => {
     // assert
     const table = screen.getByRole("table");
     expect(table.querySelector("thead")).toHaveClass("sr-only");
+  });
+});
+
+const REP_INTERVALS: CardioSegment = {
+  ...INTERVALS,
+  items: [{ id: "item-1", exerciseId: "walk", reps: 12 }],
+};
+
+const REMOVED_STEADY: CardioSegment = { ...STEADY, exerciseId: "removed" };
+
+function renderSegmentWithin(language: "ro" | null, segment: CardioSegment) {
+  const block = (
+    <SegmentBlock
+      exercisesById={EXERCISES}
+      layout={{ size: "document", exerciseName: plainName() }}
+      place={{ number: 1, count: 1 }}
+      segment={segment}
+    />
+  );
+  render(
+    language ? (
+      <DocumentWordingProvider language={language}>
+        {block}
+      </DocumentWordingProvider>
+    ) : (
+      block
+    ),
+  );
+}
+
+describe("SegmentBlock's wording", () => {
+  it("counts an interval step's reps from the document's sheet", () => {
+    // arrange
+    const segment = REP_INTERVALS;
+    const romanian = documentWordingOf("ro");
+
+    // act
+    renderSegmentWithin("ro", segment);
+
+    // assert
+    expect(
+      screen.getByRole("cell", { name: romanian.counted.reps(12) }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("12 reps")).not.toBeInTheDocument();
+  });
+
+  it("counts an interval step's reps in English outside a document", () => {
+    // arrange
+    const segment = REP_INTERVALS;
+
+    // act
+    renderSegmentWithin(null, segment);
+
+    // assert
+    expect(screen.getByRole("cell", { name: "12 reps" })).toBeInTheDocument();
+  });
+
+  it("names a removed steady exercise in its table's caption from the document's sheet", () => {
+    // arrange
+    const segment = REMOVED_STEADY;
+    const { cardio, strengthDay } = documentWordingOf("ro");
+
+    // act
+    renderSegmentWithin("ro", segment);
+
+    // assert
+    expect(
+      screen.getByRole("table", {
+        name: cardio.segmentCaption(1, strengthDay.exerciseRemoved),
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("names a removed steady exercise in English outside a document", () => {
+    // arrange
+    const segment = REMOVED_STEADY;
+
+    // act
+    renderSegmentWithin(null, segment);
+
+    // assert
+    expect(
+      screen.getByRole("table", { name: "Segment 1, Exercise removed" }),
+    ).toBeInTheDocument();
   });
 });

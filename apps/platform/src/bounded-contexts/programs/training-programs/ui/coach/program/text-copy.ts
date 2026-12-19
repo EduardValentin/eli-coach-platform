@@ -1,7 +1,10 @@
 import { COACH_DISPLAY_NAME } from "~/shared/brand";
 
 import { documentTitleOf } from "~/bounded-contexts/programs/training-programs/public/program-document";
-import type { ProgramTextTarget } from "~/bounded-contexts/programs/training-programs/public/program-editing";
+import type {
+  ProgramLanguage,
+  ProgramTextTarget,
+} from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
 type TextKey = ProgramTextTarget["key"];
 
@@ -50,12 +53,13 @@ export function textName(target: ProgramTextTarget): string {
   return NAMES[target.key];
 }
 
-/** An unwritten title hints at what the cover prints in its place, the client's name. */
+/** An unwritten title hints at what the cover prints in its place, the client's name, in the program's language. */
 export function textHint(
   target: ProgramTextTarget,
   client: { firstName: string },
+  language: ProgramLanguage,
 ): string {
   return target.key === "title"
-    ? documentTitleOf("", client.firstName)
+    ? documentTitleOf("", client.firstName, language)
     : HINTS[target.key];
 }
