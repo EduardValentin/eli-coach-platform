@@ -116,23 +116,6 @@ describe("the English wording sheet", () => {
     expect(text).toBe("about 45 min");
   });
 
-  it("tells her which log pages to send with her form", () => {
-    // arrange
-    const { checkIn } = documentWordingOf("en");
-
-    // act
-    const texts = [
-      checkIn.sendFormWithLog([2]),
-      checkIn.sendFormWithLog([1, 2]),
-    ];
-
-    // assert
-    expect(texts).toEqual([
-      "Send your form with photos of your log pages from week 2.",
-      "Send your form with photos of your log pages from weeks 1 and 2.",
-    ]);
-  });
-
   it("counts reps and weeks", () => {
     // arrange
     const { counted } = documentWordingOf("en");
@@ -247,7 +230,7 @@ describe("the English wording sheet", () => {
     });
   });
 
-  it("names the plan's weeks and the check-in weekday in the at-a-glance timeline", () => {
+  it("names the plan's weeks in the at-a-glance timeline", () => {
     // arrange
     const { glance } = documentWordingOf("en");
 
@@ -256,31 +239,10 @@ describe("the English wording sheet", () => {
       glance.blocksLabel,
       glance.blockWeeksLabel("Foundation"),
       glance.weekOfPlan(3, 11),
-      glance.checkInFormOn("Mon 21 Dec"),
-      glance.checkInKey,
-      glance.checkInKeyOn("mon"),
     ];
 
     // assert
-    expect(texts).toEqual([
-      "Plan blocks",
-      "Foundation weeks",
-      "Week 3 of 11",
-      "check-in form Mon 21 Dec",
-      "Check-in form day, every two weeks",
-      "Check-in form day, every two weeks, on Mondays",
-    ]);
-  });
-
-  it("speaks a check-in day in a day's summary", () => {
-    // arrange
-    const { checkIn } = documentWordingOf("en");
-
-    // act
-    const spoken = checkIn.spokenDayLabel;
-
-    // assert
-    expect(spoken).toBe("check-in form day");
+    expect(texts).toEqual(["Plan blocks", "Foundation weeks", "Week 3 of 11"]);
   });
 });
 
@@ -381,8 +343,6 @@ describe("the Romanian wording sheet", () => {
 
     // assert
     expect(wording.blocks.names.deload).toBe("Deload");
-    expect(wording.checkIn.dayLabel).toMatch(/check-in/i);
-    expect(wording.glance.checkInKey).toMatch(/check-in/i);
   });
 
   it("names twelve months and seven weekdays in lower case", () => {

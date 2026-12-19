@@ -132,7 +132,6 @@ function draftView(
     now: OPENED_AT,
     publishOpensAt: null,
     dayOne: null,
-    checkInWeekday: null,
     publishedPlan: null,
     ...overrides,
   };
@@ -152,7 +151,7 @@ type LaterDraft = Partial<
 > & { dayOne?: string };
 
 // Version 2 started from the beginner plan published at noon UTC on Friday
-// 4 December 2026, her check-in day Monday.
+// 4 December 2026.
 function laterDraft(
   now: string,
   { dayOne = PUBLISHED_AT, ...overrides }: LaterDraft = {},
@@ -164,7 +163,6 @@ function laterDraft(
       versionNumber: 1,
       publishedAt: PUBLISHED_AT,
       dayOne,
-      checkInWeekday: "mon",
       blocks: beginnerPlan().plan.blocks,
     },
     ...overrides,
@@ -1776,7 +1774,7 @@ describe("a later draft of a plan under way", () => {
     vi.restoreAllMocks();
   });
 
-  it("reads where each block stands in the rail and dates the overview's weeks", async () => {
+  it("reads where each block stands in the rail and dates the overview's weeks, with no form-day key", async () => {
     // arrange
     storedView = laterDraft(SIXTEENTH_DECEMBER);
     const user = await renderBuilder();
@@ -1799,9 +1797,8 @@ describe("a later draft of a plan under way", () => {
         name: "Week 2 of 11, 11 Dec to 17 Dec, Foundation week 2 of 4, this week, open block",
       }),
     ).toHaveTextContent("Now");
-    expect(
-      screen.getByText("Check-in form day, every two weeks, on Mondays"),
-    ).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(/check-in form day/i);
+    expect(document.body).not.toHaveTextContent(/every two weeks/i);
   });
 
   it("opens on the block she is in without a hash", async () => {
@@ -2841,8 +2838,8 @@ describe("publishing version 1 from the top bar", () => {
         .getAllByRole("listitem")
         .map((row) => row.textContent),
     ).toEqual([
-      "Foundation block 1 has sessions without exercises before the next check-in form",
-      "Foundation block 1 has an empty cardio day before the next check-in form Build that cardio day, or make it a session or a rest day.",
+      "Foundation block 1 has sessions without exercises in the next 14 days",
+      "Foundation block 1 has an empty cardio day in the next 14 days Build that cardio day, or make it a session or a rest day.",
     ]);
 
     // act
@@ -3192,7 +3189,7 @@ describe("publishing version 1 from the top bar", () => {
         .getAllByRole("listitem")
         .map((row) => row.textContent),
     ).toEqual([
-      "Foundation block 1 has an empty cardio day before the next check-in form Build that cardio day, or make it a session or a rest day.",
+      "Foundation block 1 has an empty cardio day in the next 14 days Build that cardio day, or make it a session or a rest day.",
       "Publishing opens on 13 December",
       "Her coaching has ended, so this draft can’t be published.",
     ]);

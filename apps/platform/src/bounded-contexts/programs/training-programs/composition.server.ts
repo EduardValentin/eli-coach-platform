@@ -25,7 +25,6 @@ import type { ExerciseUsageFacade } from "~/bounded-contexts/programs/exercise-l
 import type { ExerciseVideosFacade } from "~/bounded-contexts/programs/exercise-library/public/exercise-videos-facade";
 import type { LibraryExercisesFacade } from "~/bounded-contexts/programs/exercise-library/public/library-exercises-facade";
 import type { ClientBellFacade } from "~/bounded-contexts/clients/public/client-bell-facade";
-import type { CheckInWeekdayFacade } from "~/bounded-contexts/clients/public/check-in-weekday-facade";
 import type { ClientCoachingFacade } from "~/bounded-contexts/clients/public/client-coaching-facade";
 import type { ClientLookupFacade } from "~/bounded-contexts/clients/public/client-lookup-facade";
 import type { CoachingEndedFacade } from "~/bounded-contexts/sales/public/coaching-ended-facade";
@@ -39,7 +38,6 @@ import { OwnProgramController } from "~/bounded-contexts/programs/training-progr
 import { CoachProgramController } from "~/bounded-contexts/programs/training-programs/adapters/inbound/http/coach/coach-program-controller.server";
 import type { TrainingProgramsFeature } from "~/bounded-contexts/programs/training-programs/adapters/inbound/http/context.server";
 import { PublishedProgramFacadeAdapter } from "~/bounded-contexts/programs/training-programs/adapters/inbound/facades/published-program-facade-adapter.server";
-import { ClientsCheckInWeekdayAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/clients/clients-check-in-weekday-adapter.server";
 import { ClientsClientContactAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/clients/clients-client-contact-adapter.server";
 import { ClientsProgramBellAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/clients/clients-program-bell-adapter.server";
 import { EmailProgramNotificationsAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/email/email-program-notifications-adapter.server";
@@ -62,7 +60,6 @@ type TrainingProgramsFeatureHandles = {
   libraryExercisesFacade: LibraryExercisesFacade;
   exerciseUsageFacade: ExerciseUsageFacade;
   exerciseVideosFacade: ExerciseVideosFacade;
-  checkInWeekdayFacade: CheckInWeekdayFacade;
   clientCoachingFacade: ClientCoachingFacade;
   clientBellFacade: ClientBellFacade;
   clientLookupFacade: Pick<ClientLookupFacade, "identityOf" | "reachOfSubject">;
@@ -134,9 +131,6 @@ export function composeTrainingProgramsFeature(
     handles.paidPeriodFacade,
   );
   const planReads = {
-    checkInWeekdayPort: new ClientsCheckInWeekdayAdapter(
-      handles.checkInWeekdayFacade,
-    ),
     clockPort: handles.clockPort,
   };
 
@@ -219,7 +213,6 @@ export function composeTrainingProgramsFeature(
         ...programReads,
         programWorkStartPort,
         paidCoachingPort,
-        checkInWeekdayPort: planReads.checkInWeekdayPort,
         zonedDaysPort: new WallClockZonedDaysAdapter(),
         clockPort: handles.clockPort,
       }),

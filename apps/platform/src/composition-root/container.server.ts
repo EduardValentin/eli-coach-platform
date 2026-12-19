@@ -164,7 +164,6 @@ export function createPlatformContainer(options: {
   });
   const programs = composePrograms({
     appBasePath: environment.APP_BASE_PATH,
-    checkInWeekdayFacade: clients.facades.checkInWeekdayFacade,
     clientBellFacade: clients.facades.clientBellFacade,
     clientCoachingFacade: clients.facades.clientCoachingFacade,
     clientLookupFacade: clients.facades.clientLookupFacade,

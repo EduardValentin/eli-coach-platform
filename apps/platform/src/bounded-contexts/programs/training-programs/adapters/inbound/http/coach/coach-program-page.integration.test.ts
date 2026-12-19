@@ -201,7 +201,7 @@ describe("the coach's program page", () => {
   });
 
   describe("once version 1 is published", () => {
-    it("reads week 1 of 11 ending 18 February, her next form day and the version, on the day of a publish at noon UTC on Friday 4 December 2026", async () => {
+    it("reads week 1 of 11 ending 18 February and the version, on the day of a publish at noon UTC on Friday 4 December 2026", async () => {
       // arrange
       const clientId = await clientPublishedAt(FRIDAY_NOON);
 
@@ -216,9 +216,6 @@ describe("the coach's program page", () => {
           "Plan",
           "Week 1 of 11",
           "ends 18 February",
-          "Next check-in form",
-          "Mon 21 Dec",
-          "in 17 days",
           "Versions",
           "Published",
           "4 December",
@@ -244,7 +241,7 @@ describe("the coach's program page", () => {
       },
     );
 
-    it("says the plan ended on its last day, with no next form day, after it", async () => {
+    it("says the plan ended on its last day after it", async () => {
       // arrange
       const clientId = await clientPublishedAt(FRIDAY_NOON);
       await rig.holdClock(new Date("2027-02-19T12:00:00.000Z"));
@@ -258,51 +255,20 @@ describe("the coach's program page", () => {
       expect(page).not.toContain("Next check-in form");
     });
 
-    it.each([
-      {
-        checkInDay: "Monday",
-        formDay: "Mon 21 Dec",
-        inDays: "in 17 days",
-      },
-      {
-        checkInDay: "Friday",
-        formDay: "Fri 18 Dec",
-        inDays: "in 14 days",
-      },
-      {
-        checkInDay: "Thursday",
-        formDay: "Thu 24 Dec",
-        inDays: "in 20 days",
-      },
-    ])(
-      "dates her form days by her preferred $checkInDay",
-      async ({ checkInDay, formDay, inDays }) => {
-        // arrange
-        const clientId = await clientPublishedAt(FRIDAY_NOON, {
-          submission: submissionWithCheckInDay(checkInDay),
-        });
-
-        // act
-        const page = await programPageTexts(clientId);
-
-        // assert
-        expect(page).toEqual(expect.arrayContaining([formDay, inDays]));
-        expect(page).toContain("Check-in form day, every two weeks");
-      },
-    );
-
-    it("says today on her form day", async () => {
+    it("names no next check-in form day and no form-day key in the week of 21 December for a client whose preferred check-in day is Monday", async () => {
       // arrange
-      const clientId = await clientPublishedAt(FRIDAY_NOON);
+      const clientId = await clientPublishedAt(FRIDAY_NOON, {
+        submission: submissionWithCheckInDay("Monday"),
+      });
       await rig.holdClock(new Date("2026-12-21T09:00:00.000Z"));
 
       // act
       const page = await programPageTexts(clientId);
 
       // assert
-      expect(page).toEqual(
-        expect.arrayContaining(["Week 3 of 11", "Mon 21 Dec", "today"]),
-      );
+      expect(page).toContain("Week 3 of 11");
+      expect(page).not.toContain("Next check-in form");
+      expect(page.join(" ")).not.toMatch(/check-in form day|every two weeks/i);
     });
 
     it("reads the week card of the week she is in, with its dates", async () => {
@@ -466,7 +432,7 @@ describe("the coach's program page", () => {
       ]);
       const nutrition = page.indexOf("Eat protein at every meal.");
       expect(page[nutrition - 1]).toBe("Nutrition");
-      expect(nutrition).toBeGreaterThan(page.indexOf("Next check-in form"));
+      expect(nutrition).toBeGreaterThan(page.indexOf("ends 18 February"));
       expect(nutrition).toBeLessThan(page.lastIndexOf("Week 1 of 11"));
       expect(page).not.toContain("Personal note");
     });
@@ -499,14 +465,13 @@ describe("the coach's program page", () => {
         expect.arrayContaining([
           "Week 1 of 11",
           "ends 18 February",
-          "Mon 21 Dec",
-          "in 17 days",
           "Version 1",
           "published 4 December",
           "View program",
         ]),
       );
       expect(page).toContain(`href="${programPage(clientId)}"`);
+      expect(page).not.toContain("Next check-in form");
     });
 
     it("leads the builder's and the setup's addresses to the program page", async () => {

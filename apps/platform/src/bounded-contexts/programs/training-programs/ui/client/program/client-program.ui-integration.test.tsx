@@ -488,7 +488,7 @@ describe("the client's program reading", () => {
     });
   });
 
-  it("says where she is in the plan and when her next check-in form is", async () => {
+  it("says where she is in the plan and names no next check-in form day in the program's summary", async () => {
     // arrange, act
     await renderProgram(examplePublishedPage({ now: WEDNESDAY_16_DECEMBER }));
 
@@ -498,9 +498,26 @@ describe("the client's program reading", () => {
       .closest("section");
     expect(plan).toHaveTextContent("Week 2 of 11");
     expect(plan).toHaveTextContent("ends 18 February");
-    expect(plan).toHaveTextContent("Next check-in form");
-    expect(plan).toHaveTextContent("Mon 21 Dec");
-    expect(plan).toHaveTextContent("in 5 days");
+    expect(plan).not.toHaveTextContent(/next check-in form/i);
+    expect(plan).not.toHaveTextContent(/Mon 21 Dec/);
+  });
+
+  it("marks no day and shows no check-in form note in the week of 21 December", async () => {
+    // arrange
+    const user = userEvent.setup();
+    await renderProgram(
+      examplePublishedPage({ now: "2026-12-21T10:00:00.000Z" }),
+    );
+
+    // act
+    await user.click(screen.getByRole("tab", { name: /^Monday 21 December/ }));
+
+    // assert
+    expect(
+      screen.getByRole("tab", { name: /^Monday 21 December/ }),
+    ).toHaveAccessibleName("Monday 21 December, Full Body A, today");
+    expect(weekSection()).not.toHaveTextContent(/check-in form day/i);
+    expect(weekSection()).not.toHaveTextContent(/send your form/i);
   });
 
   it("moves between weeks and days and writes the choice to the address", async () => {

@@ -216,7 +216,6 @@ function draftView(overrides: Partial<DraftView> = {}): DraftView {
     now: OPENED_AT,
     publishOpensAt: null,
     dayOne: null,
-    checkInWeekday: null,
     publishedPlan: null,
     ...overrides,
   };
@@ -690,7 +689,7 @@ describe("the Review the draft list", () => {
 describe("the review of a later draft", () => {
   const PUBLISHED_AT = "2026-12-04T12:00:00.000Z";
   const HYPERTROPHY_UNFILLED =
-    "Hypertrophy block 2 has sessions without exercises before the next check-in form";
+    "Hypertrophy block 2 has sessions without exercises in the next 14 days";
 
   function withHypertrophyUnfilled(content: ProgramContent): ProgramContent {
     return withBlock(content, 1, (block) => ({
@@ -700,7 +699,7 @@ describe("the review of a later draft", () => {
   }
 
   // Version 2 started from the filled beginner plan published at noon UTC
-  // on Friday 4 December 2026, her check-in day Monday.
+  // on Friday 4 December 2026.
   function laterDraft(now: string): DraftView {
     return draftView({
       versionNumber: 2,
@@ -710,7 +709,6 @@ describe("the review of a later draft", () => {
         versionNumber: 1,
         publishedAt: PUBLISHED_AT,
         dayOne: PUBLISHED_AT,
-        checkInWeekday: "mon",
         blocks: quietPlan().plan.blocks,
       },
     });

@@ -26,15 +26,6 @@
 | glance.blocksLabel | Plan blocks | Blocurile programului |
 | glance.blockWeeksLabel("Foundation") | Foundation weeks | Săptămânile blocului Bază |
 | glance.weekOfPlan(3, 12) | Week 3 of 12 | Săptămâna 3 din 12 |
-| glance.checkInFormOn("Mon 14 Dec") | check-in form Mon 14 Dec | check-in Lun 14 dec |
-| glance.checkInKey | Check-in form day, every two weeks | Zi de check-in, o dată la două săptămâni |
-| glance.checkInKeyOn("mon") | Check-in form day, every two weeks, on Mondays | Zi de check-in, o dată la două săptămâni, lunea |
-| glance.checkInKeyOn("tue") | Check-in form day, every two weeks, on Tuesdays | Zi de check-in, o dată la două săptămâni, marțea |
-| glance.checkInKeyOn("wed") | Check-in form day, every two weeks, on Wednesdays | Zi de check-in, o dată la două săptămâni, miercurea |
-| glance.checkInKeyOn("thu") | Check-in form day, every two weeks, on Thursdays | Zi de check-in, o dată la două săptămâni, joia |
-| glance.checkInKeyOn("fri") | Check-in form day, every two weeks, on Fridays | Zi de check-in, o dată la două săptămâni, vinerea |
-| glance.checkInKeyOn("sat") | Check-in form day, every two weeks, on Saturdays | Zi de check-in, o dată la două săptămâni, sâmbăta |
-| glance.checkInKeyOn("sun") | Check-in form day, every two weeks, on Sundays | Zi de check-in, o dată la două săptămâni, duminica |
 
 ## readingGuide
 
@@ -143,16 +134,6 @@
 | weeks.aboutMinutes(2) | about 2 min | aproximativ 2 minute |
 | weeks.aboutMinutes(20) | about 20 min | aproximativ 20 de minute |
 | weeks.aboutMinutes(45) | about 45 min | aproximativ 45 de minute |
-
-## checkIn
-
-| entry | English | Romanian |
-| --- | --- | --- |
-| checkIn.dayLabel | Check-in form day | Zi de check-in |
-| checkIn.spokenDayLabel | check-in form day | zi de check-in |
-| checkIn.sendForm | Send your form. | Trimite formularul. |
-| checkIn.sendFormWithLog([1]) | Send your form with photos of your log pages from week 1. | Trimite formularul și pozele paginilor de jurnal din săptămâna 1. |
-| checkIn.sendFormWithLog([2,3]) | Send your form with photos of your log pages from weeks 2 and 3. | Trimite formularul și pozele paginilor de jurnal din săptămânile 2 și 3. |
 
 ## counted
 

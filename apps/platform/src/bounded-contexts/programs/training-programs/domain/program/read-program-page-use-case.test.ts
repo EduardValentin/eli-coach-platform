@@ -7,7 +7,7 @@ import { Program } from "./program";
 import type { Block, ExerciseRow, ProgramContent } from "./program-content";
 import type { ProgramVersionSnapshot } from "./program-version";
 import { ReadProgramPageUseCase } from "./read-program-page-use-case";
-import type { BlockType, Weekday } from "./vocabulary";
+import type { BlockType } from "./vocabulary";
 
 const CREATED_AT = new Date("2026-11-20T09:00:00.000Z");
 const PUBLISHED_AT = new Date("2026-12-04T12:00:00.000Z");
@@ -244,7 +244,6 @@ type Arrangement = {
   coachingEnded?: boolean;
   clientCoaching?: ClientCoaching;
   programs?: Program[];
-  checkInWeekday?: Weekday | null;
   library?: Record<string, LibraryExercise[]>;
 };
 
@@ -253,10 +252,8 @@ function readPage({
   coachingEnded = false,
   clientCoaching = JANES_COACHING,
   programs = [],
-  checkInWeekday = null,
   library = { [COACH_ID]: [LIBRARY_EXERCISE] },
 }: Arrangement = {}) {
-  const weekdaysAskedFor: string[] = [];
   const libraryAskedFor: string[] = [];
   const readProgramPageUseCase = new ReadProgramPageUseCase({
     clientIdentityPort: {
@@ -269,13 +266,6 @@ function readPage({
       findByClientId: async (clientId) =>
         programs.find((program) => program.clientId === clientId) ?? null,
     },
-    checkInWeekdayPort: {
-      preferredWeekdayOf: async (clientId) => {
-        weekdaysAskedFor.push(clientId);
-
-        return checkInWeekday;
-      },
-    },
     libraryExercisesPort: {
       listFor: async (coachAccountId) => {
         libraryAskedFor.push(coachAccountId);
@@ -287,7 +277,7 @@ function readPage({
     clockPort: { now: () => NOW },
   });
 
-  return { readProgramPageUseCase, weekdaysAskedFor, libraryAskedFor };
+  return { readProgramPageUseCase, libraryAskedFor };
 }
 
 describe("ReadProgramPageUseCase", () => {
@@ -418,11 +408,10 @@ describe("ReadProgramPageUseCase", () => {
     expect(reading).toMatchObject({ status: "draft", coachingEnded: true });
   });
 
-  it("answers the published version, day 1, the blocks in plan order, her check-in weekday and the clock's now once published", async () => {
+  it("answers the published version, day 1, the blocks in plan order and the clock's now once published", async () => {
     // arrange
-    const { readProgramPageUseCase, weekdaysAskedFor } = readPage({
+    const { readProgramPageUseCase } = readPage({
       programs: [PUBLISHED_PROGRAM],
-      checkInWeekday: "fri",
     });
 
     // act
@@ -469,7 +458,6 @@ describe("ReadProgramPageUseCase", () => {
       level: "beginner",
       language: "en",
       libraryExercises: [LIBRARY_EXERCISE],
-      checkInWeekday: "fri",
       now: NOW,
       versions: [
         {
@@ -480,26 +468,6 @@ describe("ReadProgramPageUseCase", () => {
         },
       ],
       draftVersionNumber: null,
-    });
-    expect(weekdaysAskedFor).toEqual([CLIENT_ID]);
-  });
-
-  it("answers no check-in weekday when she prefers none, leaving the default to the calendar", async () => {
-    // arrange
-    const { readProgramPageUseCase } = readPage({
-      programs: [PUBLISHED_PROGRAM],
-    });
-
-    // act
-    const reading = await readProgramPageUseCase.execute({
-      clientId: CLIENT_ID,
-      coachAccountId: COACH_ID,
-    });
-
-    // assert
-    expect(reading).toMatchObject({
-      status: "published",
-      checkInWeekday: null,
     });
   });
 

@@ -184,7 +184,6 @@ const DRAFT_READING: ProgramDraftReading = {
   publishOpensAt: WORK_START,
   now: NOW,
   dayOne: null,
-  checkInWeekday: null,
   publishedPlan: null,
 };
 
@@ -232,7 +231,6 @@ const PUBLISHED_PLAN_VIEW = {
       filled: false,
     },
   ],
-  checkInWeekday: "fri",
   now: NOW.toISOString(),
 };
 
@@ -290,7 +288,6 @@ const PUBLISHED_PAGE_READING = {
   level: "intermediate",
   language: "ro",
   libraryExercises: [WALKING],
-  checkInWeekday: "fri",
   now: NOW,
   versions: VERSIONS,
   draftVersionNumber: 3,
@@ -300,7 +297,6 @@ const PUBLISHED_CARD_READING = {
   status: "published",
   gender: "female",
   plan: PUBLISHED_PLAN,
-  checkInWeekday: "fri",
   now: NOW,
   coachingEnded: false,
   draftVersionNumber: null,
@@ -413,7 +409,7 @@ describe("CoachProgramController loadCard", () => {
     });
   });
 
-  it("summarises her published plan with its publish time, day 1, blocks, her check-in weekday and the server's now", async () => {
+  it("summarises her published plan with its publish time, day 1, blocks and the server's now", async () => {
     // arrange
     const { coachProgramController } = createController({
       card: PUBLISHED_CARD_READING,
@@ -1053,7 +1049,6 @@ describe("CoachProgramController loadDraft", () => {
       now: "2026-11-22T08:00:00.000Z",
       publishOpensAt: "2026-12-04T08:00:00.000Z",
       dayOne: null,
-      checkInWeekday: null,
       publishedPlan: null,
     });
     expect(readProgramDraft).toHaveBeenCalledWith({
@@ -1102,7 +1097,6 @@ describe("CoachProgramController loadDraft", () => {
         publishedPlan: {
           plan: PUBLISHED_PLAN,
           blocks: [PUBLISHED_BLOCK],
-          checkInWeekday: "mon",
         },
       },
     });
@@ -1118,7 +1112,6 @@ describe("CoachProgramController loadDraft", () => {
         versionNumber: 1,
         publishedAt: "2026-12-04T12:00:00.000Z",
         dayOne: "2026-12-04T12:00:00.000Z",
-        checkInWeekday: "mon",
         blocks: [PUBLISHED_BLOCK],
       },
     });

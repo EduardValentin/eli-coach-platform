@@ -5,6 +5,7 @@ import {
   type CheckInFormEntries,
 } from "../support/client-check-in-form-page";
 import { test } from "../support/fixtures";
+import { nextMiddayUtcFrom } from "../support/pinned-days";
 import { SESSION_LIBRARY, WARM_UP_LIBRARY } from "../support/session-library";
 import {
   expectNoHorizontalScroll,
@@ -27,17 +28,7 @@ const ENTRIES: CheckInFormEntries = {
   anythingElse: "Travelling next week.",
 };
 
-const MIDDAY_UTC_HOUR = 12;
-
 let publishedAt = new Date(0);
-
-function nextMiddayUtcFrom(instant: Date): Date {
-  const midday = new Date(instant);
-  midday.setUTCHours(MIDDAY_UTC_HOUR, 0, 0, 0);
-  if (midday < instant) midday.setUTCDate(midday.getUTCDate() + 1);
-
-  return midday;
-}
 
 test.beforeEach(
   async ({

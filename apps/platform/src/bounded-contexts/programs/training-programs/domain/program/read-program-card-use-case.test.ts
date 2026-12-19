@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-import type { CheckInWeekdayPort } from "./check-in-weekday-port";
 import type { ClientCoaching } from "./client-coaching-port";
 import type { ClientIdentity } from "./client-identity-port";
 import { Program } from "./program";
@@ -163,10 +162,6 @@ function versionOf(
 
 const clockPort = { now: () => READ_AT };
 
-const checkInWeekdayPort: CheckInWeekdayPort = {
-  preferredWeekdayOf: async () => "thu",
-};
-
 type Arrangement = {
   clients?: ClientIdentity[];
   coachingEnded?: boolean;
@@ -191,7 +186,6 @@ function readCard({
       findByClientId: async (clientId) =>
         programs.find((program) => program.clientId === clientId) ?? null,
     },
-    checkInWeekdayPort,
     clockPort,
   });
 }
@@ -215,7 +209,7 @@ describe("ReadProgramCardUseCase", () => {
     });
   });
 
-  it("answers the published version, day 1, the blocks, her check-in weekday and the clock's now once version 1 is published", async () => {
+  it("answers the published version, day 1, the blocks and the clock's now once version 1 is published", async () => {
     // arrange
     const readProgramCardUseCase = readCard({
       programs: [ANAS_PUBLISHED_PROGRAM],
@@ -236,7 +230,6 @@ describe("ReadProgramCardUseCase", () => {
         dayOne: PUBLISHED_AT,
         blocks: [],
       },
-      checkInWeekday: "thu",
       now: READ_AT,
       coachingEnded: false,
       draftVersionNumber: null,
@@ -340,7 +333,6 @@ describe("ReadProgramCardUseCase", () => {
         },
       },
       programStorePort: { findByClientId: async () => null },
-      checkInWeekdayPort,
       clockPort,
     });
 
@@ -373,7 +365,6 @@ describe("ReadProgramCardUseCase", () => {
         programStorePort: {
           findByClientId: () => answerOf("programs", null),
         },
-        checkInWeekdayPort,
         clockPort,
       });
 

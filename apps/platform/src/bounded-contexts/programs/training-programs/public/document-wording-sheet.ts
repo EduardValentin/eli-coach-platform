@@ -28,9 +28,6 @@ export type DocumentWording = {
     blocksLabel: string;
     blockWeeksLabel: (blockName: string) => string;
     weekOfPlan: (week: number, totalWeeks: number) => string;
-    checkInFormOn: (date: string) => string;
-    checkInKey: string;
-    checkInKeyOn: (weekday: Weekday) => string;
   };
   readingGuide: {
     heading: string;
@@ -67,12 +64,6 @@ export type DocumentWording = {
     daysOfTheWeek: string;
     restDay: string;
     aboutMinutes: (minutes: number) => string;
-  };
-  checkIn: {
-    dayLabel: string;
-    spokenDayLabel: string;
-    sendForm: string;
-    sendFormWithLog: (weeks: readonly number[]) => string;
   };
   counted: {
     reps: (count: number) => string;

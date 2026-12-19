@@ -6,8 +6,14 @@ import {
   ownProgramDocumentPath,
 } from "~/bounded-contexts/programs/training-programs/public/paths";
 
+import { ClientCheckInFormPage } from "../support/client-check-in-form-page";
 import { emailTo, linkIn } from "../support/email-capture";
 import { test } from "../support/fixtures";
+import {
+  nextMiddayUtcFrom,
+  oldFirstFormMondayOf,
+  weekdayDayMonthOf,
+} from "../support/pinned-days";
 import {
   FIRST_BLOCK_SESSIONS,
   SESSION_LIBRARY,
@@ -15,11 +21,13 @@ import {
 } from "../support/session-library";
 import {
   expectNoHorizontalScroll,
+  setDesktopViewport,
   setPhoneViewport,
 } from "../support/viewport";
 
 const JOURNEY_TIMEOUT_MS = 300_000;
 const WEEKS_IN_PLAN = 11;
+const OLD_FIRST_FORM_WEEK = 3;
 
 const READY = "Your program is ready";
 const READY_LINE = "Eli published your program.";
@@ -175,5 +183,74 @@ test(
 
     // assert
     await clientProgram.expectVideoPlays(MONDAY_SESSION.mainLift);
+  },
+);
+
+test(
+  "in the week the old rule gave her first check-in form day, her program marks no day and names no form day on a phone and a desktop, and her check-in form still opens",
+  { tag: "@completeness" },
+  async ({
+    clientProgram,
+    exerciseRequests,
+    page,
+    programSeed,
+    provisionCoach,
+    provisionSubmittedClient,
+    publicNav,
+    serverClock,
+    signIn,
+    signInAsCoach,
+    wallClock,
+  }) => {
+    test.setTimeout(JOURNEY_TIMEOUT_MS);
+
+    // arrange
+    const checkInForm = new ClientCheckInFormPage(page);
+    await provisionCoach();
+    const client = await provisionSubmittedClient("immediate", "approved");
+    await page.goto("/store");
+    await signInAsCoach();
+    await exerciseRequests.createManyAccepted([
+      ...SESSION_LIBRARY,
+      ...WARM_UP_LIBRARY,
+    ]);
+    const publishedAt = nextMiddayUtcFrom(wallClock.read());
+    serverClock.moveTo(publishedAt);
+    await programSeed.publishedFor(client.clientId);
+    const oldFormMonday = oldFirstFormMondayOf(publishedAt);
+    serverClock.moveTo(oldFormMonday);
+    await page.goto("/");
+    await publicNav.signOut();
+    await page.goto("/store");
+    await signIn();
+    await setPhoneViewport(page);
+
+    // act
+    await clientProgram.open();
+
+    // assert
+    await clientProgram.expectWeekCard(OLD_FIRST_FORM_WEEK, WEEKS_IN_PLAN);
+    await clientProgram.expectToday(
+      weekdayDayMonthOf(oldFormMonday),
+      MONDAY_SESSION.name,
+    );
+    await clientProgram.expectNoCheckInFormDay();
+    await expectNoHorizontalScroll(page);
+
+    // act
+    await setDesktopViewport(page);
+
+    // assert
+    await clientProgram.expectToday(
+      weekdayDayMonthOf(oldFormMonday),
+      MONDAY_SESSION.name,
+    );
+    await clientProgram.expectNoCheckInFormDay();
+
+    // act
+    await clientProgram.openCheckInFormByKeyboard();
+
+    // assert
+    await checkInForm.expectOpen();
   },
 );

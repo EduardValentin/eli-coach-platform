@@ -1,4 +1,3 @@
-import type { CheckInWeekdayPort } from "./check-in-weekday-port";
 import type {
   ClientIdentity,
   ClientIdentityPort,
@@ -29,7 +28,6 @@ type ReadOwnProgramDocumentUseCaseOptions = {
   ownClientPort: OwnClientPort;
   clientIdentityPort: ClientIdentityPort;
   programStorePort: Pick<ProgramStorePort, "findByClientId">;
-  checkInWeekdayPort: CheckInWeekdayPort;
   libraryExercisesPort: Pick<LibraryExercisesPort, "listUsedByProgram">;
 };
 
@@ -48,7 +46,6 @@ export class ReadOwnProgramDocumentUseCase {
       ownClientPort,
       clientIdentityPort,
       programStorePort,
-      checkInWeekdayPort,
       libraryExercisesPort,
     } = this.options;
     const clientId = await ownClientPort.clientIdOf(authSubjectId);
@@ -92,9 +89,6 @@ export class ReadOwnProgramDocumentUseCase {
           ...exercise,
           archived: false,
         })),
-        checkInWeekday: await checkInWeekdayPort.preferredWeekdayOf(
-          client.clientId,
-        ),
       },
     };
   }

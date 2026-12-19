@@ -803,7 +803,6 @@ describe("the plan overview", () => {
         placeRefusals: [],
         dating: {
           dayOne: DAY_ONE,
-          checkInWeekday: "mon",
           today: CalendarDay.of(2027, 3, 10),
         },
         client: { firstName: "Jane", gender: "female" },
@@ -918,7 +917,6 @@ describe("the plan overview", () => {
             firstFreePlace: 2,
             dating: {
               dayOne: DAY_ONE,
-              checkInWeekday: "mon",
               today: CalendarDay.of(2027, 1, 8),
             },
           }}
@@ -934,6 +932,76 @@ describe("the plan overview", () => {
           name: "Week 6 of 11, 8 Jan to 14 Jan, Hypertrophy week 2 of 6, this week, open block",
         }),
       ).toHaveTextContent("Now");
+    });
+
+    it("shows the blocks with their dates, the numbered weeks, the plan's length and its start, and no form-day marker, key or next form day", () => {
+      // arrange, act
+      const { container } = render(
+        <Harness
+          blocks={[FOUNDATION, HYPERTROPHY, DELOAD]}
+          standings={{
+            ...ranOut([
+              {
+                standing: { status: "current", weeksRun: 3 },
+                weeksFloor: 3,
+                refusesDeload: false,
+                refusals: [],
+              },
+              {
+                standing: {
+                  status: "upcoming",
+                  firstDay: CalendarDay.of(2027, 1, 1),
+                  lastDay: CalendarDay.of(2027, 2, 11),
+                  landingWeek: null,
+                },
+                weeksFloor: null,
+                refusesDeload: false,
+                refusals: [],
+              },
+              {
+                standing: {
+                  status: "upcoming",
+                  firstDay: CalendarDay.of(2027, 2, 12),
+                  lastDay: CalendarDay.of(2027, 2, 18),
+                  landingWeek: null,
+                },
+                weeksFloor: null,
+                refusesDeload: false,
+                refusals: [],
+              },
+            ]),
+            firstFreePlace: 1,
+            dating: {
+              dayOne: DAY_ONE,
+              today: CalendarDay.of(2026, 12, 21),
+            },
+          }}
+        />,
+      );
+
+      // assert
+      expect(
+        screen.getByRole("list", { name: "Foundation weeks" }).parentElement,
+      ).toHaveTextContent("4–31 Dec");
+      expect(
+        screen.getByRole("list", { name: "Hypertrophy weeks" }).parentElement,
+      ).toHaveTextContent("1 Jan–11 Feb");
+      expect(
+        screen.getByRole("button", {
+          name: "Week 1 of 11, 4 Dec to 10 Dec, Foundation week 1 of 4, open block",
+        }),
+      ).toHaveTextContent(/^1\s*4 Dec$/);
+      expect(
+        screen.getByRole("button", {
+          name: "Week 3 of 11, 18 Dec to 24 Dec, Foundation week 3 of 4, this week, open block",
+        }),
+      ).toHaveTextContent(/^3\s*Now$/);
+      expect(
+        screen.getAllByRole("button", { name: /^Week \d+ of 11,/ }),
+      ).toHaveLength(11);
+      expect(container).not.toHaveTextContent(/check-in form/i);
+      expect(container).not.toHaveTextContent(/every two weeks/i);
+      expect(container.querySelector(".bg-check-in-marker")).toBeNull();
     });
   });
 
@@ -1028,7 +1096,6 @@ describe("the plan overview", () => {
         placeRefusals: [MISSING_HYPERTROPHY],
         dating: {
           dayOne: DAY_ONE,
-          checkInWeekday: "mon",
           today: CalendarDay.of(2027, 1, 4),
         },
         client: { firstName: "Jane", gender },

@@ -9,7 +9,6 @@ import {
 } from "~/shared/design-system/lib";
 
 import { BLOCK_RULE } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/block-number";
-import { CheckInDayNote } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/check-in-day-note";
 import type {
   WeekDay,
   WeekView,
@@ -69,9 +68,6 @@ function DayPageHead({
         <h4 className={DOCUMENT_SECTION_TITLE_CLASS} id={ids.heading}>
           {dayPlanName(day.plan)}
         </h4>
-        {day.checkIn && (
-          <CheckInDayNote size="document" weekOfPlan={week.weekOfPlan} />
-        )}
       </div>
     </header>
   );

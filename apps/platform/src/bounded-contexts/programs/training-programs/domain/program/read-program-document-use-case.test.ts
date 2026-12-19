@@ -81,7 +81,6 @@ function readDocument(
       findByClientId: async (clientId) =>
         programs.find((program) => program.clientId === clientId) ?? null,
     },
-    checkInWeekdayPort: { preferredWeekdayOf: async () => "fri" },
     libraryExercisesPort: {
       listFor: async (coachAccountId) =>
         coachAccountId === COACH_ID ? LIBRARY : [],
@@ -194,7 +193,6 @@ describe("ReadProgramDocumentUseCase", () => {
         content: VERSION_ONE_CONTENT,
         level: "intermediate",
         language: "ro",
-        checkInWeekday: "fri",
       },
     });
   });

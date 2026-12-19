@@ -444,6 +444,50 @@ describe("publishing a client's program, and discarding its draft", () => {
       },
     );
 
+    it("refuses a publish on 4 December while a session of the first block is empty, and allows it with only a block starting 25 December empty", async () => {
+      // arrange
+      const squat = await library.createAccepted(COACH_SESSION, BACK_SQUAT);
+      const firstBlockEmpty = programPlan(
+        planBlock({
+          id: "b1",
+          type: "foundation",
+          weeks: 3,
+          days: sessionOnTuesday("b1"),
+        }),
+      );
+      const blockOfTwentyFifthEmpty = programPlan(
+        planBlock({
+          id: "b1",
+          type: "foundation",
+          weeks: 3,
+          days: sessionOnTuesday("b1"),
+          rows: [exerciseRow("b1-row-1", squat.id, { slot: "A" })],
+        }),
+        planBlock({
+          id: "b2",
+          type: "hypertrophy",
+          weeks: 4,
+          days: sessionOnTuesday("b2"),
+        }),
+      );
+      const clientId = await clientWithDraft(firstBlockEmpty);
+      await rig.holdClock(VERSION_ONE_AT);
+
+      // act
+      const refused = await programs.publishStoredDraft(clientId, UTC);
+      await programs.saveOverStoredDraft(clientId, blockOfTwentyFifthEmpty);
+      const allowed = await programs.publishStoredDraft(clientId, UTC);
+
+      // assert
+      expect(refused.status).toBe(409);
+      expect(await refused.json()).toEqual({
+        error: "refused",
+        refusals: [{ code: "sessions-without-exercises", blockId: "b1" }],
+        now: VERSION_ONE_AT.toISOString(),
+      });
+      expect(allowed.status).toBe(200);
+    });
+
     it("refuses the day before her start date, naming when publishing opens", async () => {
       // arrange
       const clientId =

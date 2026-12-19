@@ -226,7 +226,6 @@ function draftView(overrides: Partial<DraftView> = {}): DraftView {
     now: OPENED_AT,
     publishOpensAt: null,
     dayOne: null,
-    checkInWeekday: null,
     publishedPlan: null,
     ...overrides,
   };
@@ -238,12 +237,10 @@ function laterDraft(now: string, overrides: Partial<DraftView> = {}) {
     versionNumber: 2,
     now,
     dayOne: PUBLISHED_AT,
-    checkInWeekday: "mon",
     publishedPlan: {
       versionNumber: 1,
       publishedAt: PUBLISHED_AT,
       dayOne: PUBLISHED_AT,
-      checkInWeekday: "mon",
       blocks: beginnerPlan().plan.blocks,
     },
     ...overrides,
@@ -810,6 +807,23 @@ describe("what the Texts tab shows", () => {
       document.getByRole("textbox", { name: "Lifestyle (optional)" }),
     ).toBeInTheDocument();
   });
+
+  it.each([
+    ["Overview", "plan", /Your program at a glance/],
+    ["a block", `block-${FOUNDATION_ID}`, /Building your base/],
+  ])(
+    "%s of a draft's document prints no form-day marker, note or key",
+    async (_, place, shown) => {
+      // arrange, act
+      await renderBuilder(textsAt(place));
+
+      // assert
+      await waitFor(() => expect(sheet()).toHaveTextContent(shown));
+      expect(sheet()).not.toHaveTextContent(/check-in form day/i);
+      expect(sheet()).not.toHaveTextContent(/every two weeks/i);
+      expect(sheet().querySelector(".bg-check-in-marker")).toBeNull();
+    },
+  );
 
   it("a block holds its opener, its first week and the line naming the later weeks", async () => {
     // arrange, act

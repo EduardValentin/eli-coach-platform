@@ -11,7 +11,6 @@ import {
   longDayMonthText,
   longRangeText,
   spokenRangeText,
-  weekdayDayMonthText,
 } from "./calendar-days";
 
 describe("the calendar day of an instant", () => {
@@ -79,14 +78,6 @@ describe("the wording of a calendar day", () => {
 
     // assert
     expect(text).toBe("18 February");
-  });
-
-  it("words a form day with its short weekday", () => {
-    // act
-    const text = weekdayDayMonthText(CalendarDay.of(2026, 12, 21));
-
-    // assert
-    expect(text).toBe("Mon 21 Dec");
   });
 
   it("words a block's span inside one month with the month once", () => {

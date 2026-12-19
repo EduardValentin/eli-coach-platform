@@ -21,7 +21,6 @@ import {
   composeTrainingProgramsFeature,
 } from "~/bounded-contexts/programs/training-programs/composition.server";
 import type { ClientBellFacade } from "~/bounded-contexts/clients/public/client-bell-facade";
-import type { CheckInWeekdayFacade } from "~/bounded-contexts/clients/public/check-in-weekday-facade";
 import type { ClientCoachingFacade } from "~/bounded-contexts/clients/public/client-coaching-facade";
 import type { ClientLookupFacade } from "~/bounded-contexts/clients/public/client-lookup-facade";
 import type { WeeklyCheckInCallsFacade } from "~/bounded-contexts/clients/public/weekly-check-in-calls-facade";
@@ -37,7 +36,6 @@ type ProgramsHandles = Omit<
   | keyof ReturnType<typeof composeRecipePhotoFiles>
 > & {
   appBasePath: string;
-  checkInWeekdayFacade: CheckInWeekdayFacade;
   clientBellFacade: ClientBellFacade;
   clientCoachingFacade: ClientCoachingFacade;
   clientLookupFacade: Pick<ClientLookupFacade, "identityOf" | "reachOfSubject">;

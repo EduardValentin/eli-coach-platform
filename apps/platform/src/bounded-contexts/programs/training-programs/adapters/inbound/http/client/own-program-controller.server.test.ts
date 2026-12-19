@@ -98,7 +98,6 @@ const PUBLISHED: OwnProgramReading = {
   level: "beginner",
   language: "ro",
   libraryExercises: [SQUAT],
-  checkInWeekday: "fri",
   now: NOW,
   versions: [
     { number: 1, publishedAt: PUBLISHED_AT, changeNote: "" },
@@ -147,7 +146,6 @@ describe("OwnProgramController.loadOwnProgram", () => {
             filled: true,
           },
         ],
-        checkInWeekday: "fri",
         now: NOW.toISOString(),
       },
       reading: {
@@ -350,7 +348,6 @@ describe("OwnProgramController.loadOwnDocument", () => {
           level: "beginner",
           language: "ro",
           libraryExercises: [SQUAT],
-          checkInWeekday: "fri",
         },
       },
     });
@@ -369,7 +366,6 @@ describe("OwnProgramController.loadOwnDocument", () => {
           versionNumber: 2,
           publishedAt: "2026-12-04T12:00:00.000Z",
           dayOne: "2026-12-04T12:00:00.000Z",
-          checkInWeekday: "fri",
         },
         clientName: "Ana Pop",
       },

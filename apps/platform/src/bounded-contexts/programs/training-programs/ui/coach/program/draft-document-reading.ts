@@ -11,7 +11,7 @@ import type { BuilderState, DraftView } from "./use-builder-state";
 
 type DraftReadView = Pick<
   DraftView,
-  "versionNumber" | "dayOne" | "checkInWeekday" | "client" | "libraryExercises"
+  "versionNumber" | "dayOne" | "client" | "libraryExercises"
 >;
 
 /** The draft as the client's document would print if it were published now. */
@@ -28,7 +28,6 @@ export function draftDocumentReadingOf(
       },
       new Date(now),
     ),
-    checkInWeekday: view.checkInWeekday,
   });
 
   return {

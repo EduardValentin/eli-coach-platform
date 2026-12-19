@@ -19,14 +19,12 @@ function weekActionOf(
   reading: DocumentReading,
   weeks: GlanceWeeks,
 ): StaticWeekAction {
-  const { checkInWeekday } = reading.plan;
-  if (weeks === "plain") return { kind: "none", checkInWeekday };
+  if (weeks === "plain") return { kind: "none" };
   const from = publicationWeek(reading);
 
   return {
     kind: "anchor",
     hrefOf: (week) => (week >= from ? `#${weekAnchor(week)}` : null),
-    checkInWeekday,
   };
 }
 

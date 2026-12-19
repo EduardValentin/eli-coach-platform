@@ -468,6 +468,39 @@ describe("the coach's client page", () => {
     ).toBeInTheDocument();
   });
 
+  it("names no next check-in form day on her Program card in the week of 21 December", async () => {
+    // arrange, act
+    await renderClientPage({
+      program: {
+        state: "published",
+        gender: "female",
+        plan: {
+          versionNumber: 1,
+          publishedAt: "2026-12-04T12:00:00.000Z",
+          dayOne: "2026-12-04T12:00:00.000Z",
+          blocks: [
+            {
+              id: "block-1",
+              type: "foundation",
+              weeks: 4,
+              written: true,
+              filled: true,
+            },
+          ],
+          now: "2026-12-21T12:00:00.000Z",
+        },
+        nextVersion: "new-version",
+        coachingEnded: false,
+      },
+    });
+
+    // assert
+    const program = screen.getByRole("region", { name: "Program" });
+    expect(program).toHaveTextContent("Week 3 of 4");
+    expect(program).not.toHaveTextContent(/next check-in form/i);
+    expect(program).not.toHaveTextContent(/check-in form day/i);
+  });
+
   it("shows her picture in the header when her profile has one", async () => {
     // arrange
     const pictureUrl = `/api/client-profile/avatar/${CLIENT_ID}`;

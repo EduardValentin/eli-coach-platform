@@ -24,11 +24,10 @@ export type WeekDay = {
   weekday: Weekday;
   plan: DayPlan;
   date?: CalendarDay;
-  checkIn?: boolean;
   isToday?: boolean;
 };
 
-type DatedWeekDay = WeekDay & { date: CalendarDay; checkIn: boolean };
+type DatedWeekDay = WeekDay & { date: CalendarDay };
 
 export type WeekView = {
   weekOfPlan: number;
@@ -131,7 +130,6 @@ export function planWeekAt(reading: PlanReading, weekOfPlan: number): WeekView {
       return {
         weekday,
         date,
-        checkIn: week.formDay?.compareTo(date) === 0,
         plan: planAtWeek(BlockCalendar.planOn(block, weekday), place, reading),
       };
     }),

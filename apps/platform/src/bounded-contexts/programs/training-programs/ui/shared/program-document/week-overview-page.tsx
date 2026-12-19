@@ -13,7 +13,6 @@ import {
   BlockNumber,
 } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/block-number";
 import { longRangeText } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/calendar-days";
-import { CheckInDayNote } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/check-in-day-note";
 import { useDocumentWording } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/document-wording";
 import type {
   WeekDay,
@@ -79,9 +78,6 @@ export function WeekOverviewPage({
   const anchor = weekAnchor(week.weekOfPlan);
   const headingId = `${anchor}-heading`;
   const withPages = new Set(trainingDays(week).map((day) => day.weekday));
-  const checkInWithoutPage = week.days.some(
-    (day) => day.checkIn && !withPages.has(day.weekday),
-  );
   const { glance, numbers, weeks } = useDocumentWording();
 
   return (
@@ -115,9 +111,6 @@ export function WeekOverviewPage({
         }
         state={week.isWritten ? "planned" : "to-come"}
       />
-      {checkInWithoutPage && (
-        <CheckInDayNote size="document" weekOfPlan={week.weekOfPlan} />
-      )}
       {week.calibration && (
         <DocumentTextSlot reading={reading} target={CALIBRATION}>
           {(text, lang) => <LedProse lang={lang} text={text} />}

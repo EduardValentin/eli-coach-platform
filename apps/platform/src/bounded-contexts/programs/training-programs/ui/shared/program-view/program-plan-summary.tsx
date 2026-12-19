@@ -8,7 +8,7 @@ import type {
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import type { ProgramPlanView } from "~/bounded-contexts/programs/training-programs/public/program-page";
 
-import { longDayMonthText, weekdayDayMonthText } from "./calendar-days";
+import { longDayMonthText } from "./calendar-days";
 import {
   DatedPlanTimeline,
   type InteractiveWeekAction,
@@ -49,25 +49,6 @@ function planReading(calendar: PlanCalendar, today: CalendarDay): PlanReading {
         detail: ends,
       };
   }
-}
-
-function inDaysText(days: number): string {
-  if (days === 0) return "today";
-
-  return days === 1 ? "in 1 day" : `in ${days} days`;
-}
-
-function checkInReading(
-  calendar: PlanCalendar,
-  today: CalendarDay,
-): PlanReading | null {
-  if (calendar.positionOn(today).status !== "in-plan") return null;
-  const formDay = calendar.nextFormDayOnOrAfter(today);
-
-  return {
-    value: weekdayDayMonthText(formDay),
-    detail: inDaysText(today.daysUntil(formDay)),
-  };
 }
 
 type LeadTextProps = {
@@ -119,7 +100,6 @@ export function ProgramPlanSummary({
   weekAction,
 }: ProgramPlanSummaryProps) {
   const weekReading = planReading(calendar, today);
-  const formDayReading = checkInReading(calendar, today);
   const shownLead =
     lead && (lead.focus.length > 0 || lead.note.length > 0) ? lead : null;
   const hasLead = shownLead !== null;
@@ -155,14 +135,6 @@ export function ProgramPlanSummary({
             )}
           >
             <Reading as="dl-item" size="md" label="Plan" {...weekReading} />
-            {formDayReading && (
-              <Reading
-                as="dl-item"
-                size="md"
-                label="Next check-in form"
-                {...formDayReading}
-              />
-            )}
             {reading}
           </dl>
         </div>

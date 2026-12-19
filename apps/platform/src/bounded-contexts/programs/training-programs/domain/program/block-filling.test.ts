@@ -273,7 +273,6 @@ describe("BlockFilling.unfilledWithin14Days", () => {
   const calendar = PlanCalendar.of(
     CalendarDay.of(2026, 12, 4),
     blocks.map((block) => block.weeks),
-    "mon",
   );
 
   it("names the unfilled blocks that start in 1 to 14 days, after the one she is in", () => {

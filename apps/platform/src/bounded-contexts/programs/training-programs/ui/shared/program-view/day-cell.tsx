@@ -8,9 +8,6 @@ import {
   type CalendarDay,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
-import { CHECK_IN_DAY_LABEL } from "./check-in-day-note";
-import { CheckInDot } from "./check-in-dot";
-import { useDocumentWording } from "./document-wording";
 import { type DayPlan, type WeekDay } from "./week-view";
 import { dayDateText, dayLengthOf, dayPlanName } from "./week-wording";
 
@@ -184,28 +181,11 @@ const TODAY_DATE_INK: Record<DayKind, string> = {
   rest: "text-text-primary",
 };
 
-export function CheckInLabel({ className }: { className?: string }) {
-  const { checkIn } = useDocumentWording();
-
-  return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-1.5 text-xs font-medium text-text-primary",
-        className,
-      )}
-    >
-      <CheckInDot />
-      {checkIn.dayLabel}
-    </span>
-  );
-}
-
 function spokenRailDay(day: WeekDay): string {
   return [
     dayDateText(day),
     dayPlanName(day.plan),
     ...(day.isToday ? ["today"] : []),
-    ...(day.checkIn ? [CHECK_IN_DAY_LABEL.toLowerCase()] : []),
   ].join(", ");
 }
 
@@ -268,14 +248,10 @@ export function DayCell({ day }: { day: WeekDay }) {
           >
             {dayPlanName(day.plan)}
           </span>
-          {day.checkIn && <CheckInLabel />}
         </span>
         <span className="flex items-center gap-1.5 self-end">
           <DayGlyph day={day} />
         </span>
-        {day.checkIn && (
-          <CheckInDot className="absolute top-1.5 right-1.5 @3xl:hidden" />
-        )}
       </span>
       <span className="sr-only">{spokenRailDay(day)}</span>
     </>

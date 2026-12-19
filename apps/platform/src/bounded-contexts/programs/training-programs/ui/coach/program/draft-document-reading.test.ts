@@ -14,7 +14,7 @@ const FOURTH_DECEMBER = "2026-12-04T12:00:00.000Z";
 
 type ReadView = Pick<
   DraftView,
-  "versionNumber" | "dayOne" | "checkInWeekday" | "client" | "libraryExercises"
+  "versionNumber" | "dayOne" | "client" | "libraryExercises"
 >;
 
 function beginnerDraft(): BuilderDraft {
@@ -47,7 +47,6 @@ function viewOf(overrides: Partial<ReadView> = {}): ReadView {
   return {
     versionNumber: 1,
     dayOne: null,
-    checkInWeekday: null,
     client: {
       clientId: "c1",
       firstName: "Ana",
@@ -94,24 +93,18 @@ describe("the draft read as the client's document", () => {
     expect(reading.plan.versionNumber).toBe(2);
   });
 
-  it("marks her check-in weekday, and none when she has none", () => {
+  it("carries no check-in weekday on its plan", () => {
     // arrange
     const draft = beginnerDraft();
 
     // act
-    const monday = draftDocumentReadingOf(
-      { draft, now: SIXTEENTH_DECEMBER },
-      viewOf({ checkInWeekday: "mon" }),
-    );
-    const none = draftDocumentReadingOf(
+    const reading = draftDocumentReadingOf(
       { draft, now: SIXTEENTH_DECEMBER },
       viewOf(),
     );
 
     // assert
-    expect(monday.plan.checkInWeekday).toBe("mon");
-    expect(monday.calendar.formDay(1).weekday()).toBe("mon");
-    expect(none.plan.checkInWeekday).toBeNull();
+    expect(reading.plan).not.toHaveProperty("checkInWeekday");
   });
 
   it("is the draft's issue, with the draft's texts and her names", () => {

@@ -1,7 +1,4 @@
-import type {
-  BlockType,
-  Weekday,
-} from "~/bounded-contexts/programs/training-programs/domain/program";
+import type { BlockType } from "~/bounded-contexts/programs/training-programs/domain/program";
 import {
   romanianCounted,
   weekListIn,
@@ -12,18 +9,6 @@ import type { DocumentWording } from "~/bounded-contexts/programs/training-progr
 const WEEK_NAMES: WeekNames = {
   one: (week) => `Săptămâna ${week}`,
   many: (weeks) => `Săptămânile ${weeks}`,
-};
-
-const CHECK_IN_KEY = "Zi de check-in, o dată la două săptămâni";
-
-const ON_WEEKDAYS: Record<Weekday, string> = {
-  mon: "lunea",
-  tue: "marțea",
-  wed: "miercurea",
-  thu: "joia",
-  fri: "vinerea",
-  sat: "sâmbăta",
-  sun: "duminica",
 };
 
 const BLOCK_NAMES: Record<BlockType, string> = {
@@ -69,9 +54,6 @@ export const ROMANIAN_DOCUMENT_WORDING: DocumentWording = {
     blocksLabel: "Blocurile programului",
     blockWeeksLabel: (blockName) => `Săptămânile blocului ${blockName}`,
     weekOfPlan: (week, totalWeeks) => `Săptămâna ${week} din ${totalWeeks}`,
-    checkInFormOn: (date) => `check-in ${date}`,
-    checkInKey: CHECK_IN_KEY,
-    checkInKeyOn: (weekday) => `${CHECK_IN_KEY}, ${ON_WEEKDAYS[weekday]}`,
   },
   readingGuide: {
     heading: "Cum îți citești antrenamentele",
@@ -162,15 +144,6 @@ export const ROMANIAN_DOCUMENT_WORDING: DocumentWording = {
     daysOfTheWeek: "Zilele săptămânii",
     restDay: "Odihnă",
     aboutMinutes: (count) => `aproximativ ${minutes(count)}`,
-  },
-  checkIn: {
-    dayLabel: "Zi de check-in",
-    spokenDayLabel: "zi de check-in",
-    sendForm: "Trimite formularul.",
-    sendFormWithLog: (weeks) =>
-      weeks.length === 1
-        ? `Trimite formularul și pozele paginilor de jurnal din săptămâna ${weeks[0]}.`
-        : `Trimite formularul și pozele paginilor de jurnal din săptămânile ${weeks.join(" și ")}.`,
   },
   counted: {
     reps: romanianCounted({

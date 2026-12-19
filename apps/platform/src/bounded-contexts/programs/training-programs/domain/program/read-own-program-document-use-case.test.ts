@@ -99,7 +99,6 @@ function readOwnDocument(
       findByClientId: async (id) =>
         programs.find((program) => program.clientId === id) ?? null,
     },
-    checkInWeekdayPort: { preferredWeekdayOf: async () => "fri" },
     libraryExercisesPort: {
       listUsedByProgram: async (exerciseIds) => {
         libraryAskedFor.push(exerciseIds);
@@ -211,7 +210,6 @@ describe("ReadOwnProgramDocumentUseCase", () => {
         content: VERSION_TWO_CONTENT,
         level: "intermediate",
         language: "ro",
-        checkInWeekday: "fri",
       },
     });
   });

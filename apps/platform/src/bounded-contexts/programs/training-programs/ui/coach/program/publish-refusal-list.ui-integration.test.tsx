@@ -82,8 +82,20 @@ describe("the refusal list", () => {
     expect(rowTexts()).toEqual([
       "Foundation must be the first block",
       "Two Deloads cannot follow each other",
-      "Foundation block 1 has sessions without exercises before the next check-in form",
-      "Foundation block 1 has an empty cardio day before the next check-in form Build that cardio day, or make it a session or a rest day.",
+      "Foundation block 1 has sessions without exercises in the next 14 days",
+      "Foundation block 1 has an empty cardio day in the next 14 days Build that cardio day, or make it a session or a rest day.",
+    ]);
+  });
+
+  it("says an empty block's sessions are needed in the next 14 days", () => {
+    // arrange, act
+    renderList([
+      { code: "sessions-without-exercises", blockId: HYPERTROPHY.id },
+    ]);
+
+    // assert
+    expect(rowTexts()).toEqual([
+      "Hypertrophy block 2 has sessions without exercises in the next 14 days",
     ]);
   });
 

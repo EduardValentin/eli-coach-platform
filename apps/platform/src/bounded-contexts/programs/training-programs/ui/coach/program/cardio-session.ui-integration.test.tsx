@@ -225,7 +225,6 @@ function draftView(content: ProgramContent): ProgramDraftView {
     now: OPENED_AT,
     publishOpensAt: null,
     dayOne: null,
-    checkInWeekday: null,
     publishedPlan: null,
   };
 }

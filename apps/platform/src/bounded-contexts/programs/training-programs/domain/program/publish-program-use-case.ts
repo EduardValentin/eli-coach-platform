@@ -1,6 +1,5 @@
 import type { ClockPort } from "../clock-port";
 import type { CalendarDay } from "./calendar-day";
-import type { CheckInWeekdayPort } from "./check-in-weekday-port";
 import type { ClientIdentityPort } from "./client-identity-port";
 import type { CoachingEndedPort } from "./coaching-ended-port";
 import type { PaidCoachingPort } from "./paid-coaching-port";
@@ -46,7 +45,6 @@ type PublishProgramUseCaseOptions = {
   programWorkStartPort: ProgramWorkStartPort;
   coachingEndedPort: CoachingEndedPort;
   paidCoachingPort: Pick<PaidCoachingPort, "startPaidPeriod">;
-  checkInWeekdayPort: CheckInWeekdayPort;
   zonedDaysPort: ZonedDaysPort;
   clockPort: ClockPort;
 };
@@ -61,13 +59,8 @@ export class PublishProgramUseCase {
     expectedUpdatedAt,
     timeZone,
   }: PublishProgramCommand): Promise<PublishProgramResult> {
-    const {
-      clientIdentityPort,
-      programStorePort,
-      checkInWeekdayPort,
-      zonedDaysPort,
-      clockPort,
-    } = this.options;
+    const { clientIdentityPort, programStorePort, zonedDaysPort, clockPort } =
+      this.options;
 
     if (!(await clientIdentityPort.find(clientId))) {
       return { status: "unknown-client" };
@@ -101,7 +94,6 @@ export class PublishProgramUseCase {
       dayOne: publishedDayOne
         ? zonedDaysPort.dayOf(publishedDayOne, timeZone)
         : null,
-      checkInWeekday: await checkInWeekdayPort.preferredWeekdayOf(clientId),
     });
 
     if (publishing.status === "not-a-draft") {

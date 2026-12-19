@@ -3,7 +3,6 @@ import { cn } from "~/shared/design-system/lib";
 import type { DocumentWording } from "~/bounded-contexts/programs/training-programs/public/document-wording-sheet";
 import { useDocumentWording } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/document-wording";
 import {
-  CheckInLabel,
   dayCellVariants,
   type DayKind,
 } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/day-cell";
@@ -43,7 +42,6 @@ function spokenDay(
   return [
     dayDateText(day, sheet.dates),
     name,
-    ...(day.checkIn ? [sheet.checkIn.spokenDayLabel] : []),
     ...(length ? [length] : []),
   ].join(", ");
 }
@@ -72,7 +70,6 @@ function AgendaDay({ day, name, href }: AgendaDayProps) {
         >
           {name}
         </span>
-        {day.checkIn && <CheckInLabel className="sheet:hidden" />}
       </span>
       {length && (
         <span

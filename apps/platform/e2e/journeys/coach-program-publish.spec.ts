@@ -30,9 +30,9 @@ const FAR_EAST = "Pacific/Kiritimati";
 const FAR_WEST = "Pacific/Pago_Pago";
 
 const SESSIONS_WITHOUT_EXERCISES =
-  "Foundation block 1 has sessions without exercises before the next check-in form";
+  "Foundation block 1 has sessions without exercises in the next 14 days";
 const EMPTY_CARDIO_DAY =
-  "Foundation block 1 has an empty cardio day before the next check-in form";
+  "Foundation block 1 has an empty cardio day in the next 14 days";
 const DRAFT_PROBLEMS_LABEL = "2 problems to fix before publishing";
 const FIRST_BLOCK = "Block 1 · Foundation";
 const SECOND_BLOCK = "Block 2 · Hypertrophy";
