@@ -62,20 +62,20 @@ Spread your steps through the day. A short walk after a meal counts.`,
     "block.deload": `**Recuperare planificată**
 Săptămâna asta e mai ușoară, ca să se refacă corpul și să revii cu forțe noi. Face parte din plan, nu e un pas înapoi.
 **Focusul tău:** mișcă-te bine și odihnește-te.`,
-    "split.full-body": `**Împărțirea ta: Corp întreg, [2–3]x pe săptămână**
+    "split.full-body": `**Împărțirea ta: Full Body, [2–3]x pe săptămână**
 Fiecare antrenament lucrează tot corpul: picioare, fesieri, spate, piept și abdomen.`,
-    "split.upper-lower": `**Împărțirea ta: Sus / Jos, 4x pe săptămână**
-Alternăm zilele pentru picioare și fesieri cu zilele pentru spate, piept, umeri și brațe.`,
-    legend: `**Cum îți citești antrenamentul**
+    "split.upper-lower": `**Împărțirea ta: Upper / Lower, 4x pe săptămână**
+Alternăm zilele Lower (picioare și fesieri) cu zilele Upper (spate, piept, umeri și brațe).`,
+    legend: `**Cum îți citești antrenamentele**
 **Repetări 8–10** — Alege o greutate cu care ajungi în acest interval cu tehnică bună.
-**RIR 2** — Repetări în rezervă: oprește fiecare serie când ai mai putea face cam încă 2. RIR 0 înseamnă până la cedare, cu tehnică bună.`,
-    noWeight: `Nu ai o greutate trecută? Alege una cu care termini seria la RIR-ul indicat.`,
+**RIR 2** — Repetări în rezervă: oprește fiecare serie când ai mai putea face încă vreo 2. RIR 0 înseamnă până la cedare, cu tehnică bună.`,
+    noWeight: `Fără greutate trecută? Alege una cu care termini seria la RIR-ul indicat.`,
     warmUp: `**Încălzire**
 3–5 min de cardio ușor, apoi încălzirea din pagina antrenamentului.`,
-    coolDown: `**Revenire (opțional, 5 min):** Mers ușor, apoi întinderi pentru mușchii lucrați. Ține fiecare întindere 20–30 de secunde.`,
+    coolDown: `**Revenire (opțională, 5 min):** Mers ușor, apoi întinderi pentru mușchii lucrați. Ține fiecare întindere 20–30 de secunde.`,
     progression: `**Cum progresezi:** Urmează repetările, RIR-ul și greutatea din săptămâna în care ești. Dacă o greutate e prea ușoară sau prea grea pentru RIR, ajustează-o și notează ce ai folosit, ca să-ți pot planifica următoarele săptămâni.`,
     lowEnergy: `Zi cu energie scăzută (20–30 min): mobilitate, o plimbare ușoară sau exerciții ușoare. Contează și asta.`,
-    calibration: `**Săptămâna 1 — îți găsești greutățile.** Oprește fiecare serie când ai mai putea face cam 2–3 repetări. Din săptămâna 2 tragem puțin mai tare.`,
+    calibration: `**Săptămâna 1 — găsește-ți greutatea.** Oprește fiecare serie când ai mai putea face vreo 2–3 repetări. Din săptămâna 2 tragem puțin mai tare.`,
     steps: `**Pași zilnici**
 Împarte-ți pașii pe parcursul zilei. O plimbare scurtă după masă contează.`,
     missedDay: `**Dacă ratezi un antrenament:** Continuă cu următorul, în ordine. Nu face două într-o zi.`,
