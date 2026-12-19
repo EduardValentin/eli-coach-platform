@@ -6,6 +6,7 @@ export {
   type AttachmentsProblem,
   CheckInFormAttachment,
   MAX_ATTACHMENT_BYTES,
+  MAX_ATTACHMENTS_PER_FORM,
 } from "./check-in-form-attachment";
 export {
   CHECK_IN_FORM_FIELDS,

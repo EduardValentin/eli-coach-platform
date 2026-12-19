@@ -5,6 +5,13 @@ import type {
   AttachmentRefusal,
 } from "~/bounded-contexts/programs/check-in-forms/domain/check-in-form";
 
+export {
+  type AttachmentKind,
+  type AttachmentRefusal,
+  CheckInFormAttachment,
+  MAX_ATTACHMENTS_PER_FORM,
+} from "~/bounded-contexts/programs/check-in-forms/domain/check-in-form";
+
 export const ATTACHMENT_UPLOAD_PARTS = {
   file: "file",
   sendId: "sendId",
