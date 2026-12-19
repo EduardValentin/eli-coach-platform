@@ -1,7 +1,10 @@
 import { clerkMiddleware, rootAuthLoader } from "@clerk/react-router/server";
 import type { LoaderFunctionArgs, MiddlewareFunction } from "react-router";
 
-import { getPlatformContainer } from "~/composition-root/container.server";
+import {
+  getPlatformContainer,
+  startedPlatformContainer,
+} from "~/composition-root/container.server";
 import { refuseCrossSiteMutations } from "~/composition-root/cross-site-requests.server";
 import { createBoundedContextMiddleware } from "~/composition-root/bounded-context-middleware.server";
 
@@ -32,7 +35,7 @@ export const middleware = [
   refuseCrossSiteMutations,
   clerkMiddleware(),
   featureFlagOverrideMiddleware,
-  createBoundedContextMiddleware(getPlatformContainer),
+  createBoundedContextMiddleware(startedPlatformContainer),
   sessionMiddleware,
   clientPortalStandingMiddleware,
 ];

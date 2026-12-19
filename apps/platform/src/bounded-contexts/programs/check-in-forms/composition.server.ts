@@ -6,10 +6,12 @@ import {
   ReadOwnCheckInFormUseCase,
   RecordCheckInFormAttachmentUseCase,
   RemoveCheckInFormAttachmentUseCase,
+  RemoveExpiredAttachmentsUseCase,
   SendCheckInFormUseCase,
   StoreCheckInFormAttachmentFileUseCase,
 } from "~/bounded-contexts/programs/check-in-forms/domain/check-in-form";
 import type { LoggerPort } from "~/shared/logging/logger-port.server";
+import type { ScheduledWork } from "~/shared/runtime/scheduled-work.server";
 import type { ClockPort } from "~/bounded-contexts/programs/check-in-forms/domain/clock-port";
 import type { ClientLookupFacade } from "~/bounded-contexts/clients/public/client-lookup-facade";
 import type { WeeklyCheckInCallsFacade } from "~/bounded-contexts/clients/public/weekly-check-in-calls-facade";
@@ -45,9 +47,14 @@ type CheckInFormsFeatureHandles = {
   weeklyCheckInCallsFacade: WeeklyCheckInCallsFacade;
 };
 
+export type CheckInFormsComposition = {
+  feature: CheckInFormsFeature;
+  attachmentsCleanUp: ScheduledWork;
+};
+
 export function composeCheckInFormsFeature(
   handles: CheckInFormsFeatureHandles,
-): CheckInFormsFeature {
+): CheckInFormsComposition {
   const postgresCheckInFormsRepository = new PostgresCheckInFormsRepository(
     handles.database,
   );
@@ -76,8 +83,13 @@ export function composeCheckInFormsFeature(
   );
   const checkInFormAttachmentStorePort =
     createCheckInFormAttachmentStoreAdapter(handles.clientMediaConfig);
+  const removeExpiredAttachmentsUseCase = new RemoveExpiredAttachmentsUseCase({
+    checkInFormAttachmentsPort,
+    checkInFormAttachmentStorePort,
+    clockPort: handles.clockPort,
+  });
 
-  return {
+  const feature: CheckInFormsFeature = {
     checkInFormAttachmentsController: new CheckInFormAttachmentsController({
       storeCheckInFormAttachmentFileUseCase:
         new StoreCheckInFormAttachmentFileUseCase({
@@ -128,5 +140,15 @@ export function composeCheckInFormsFeature(
       }),
       unitOfWork,
     }),
+  };
+
+  return {
+    feature,
+    attachmentsCleanUp: {
+      name: "check-in-form-attachments-clean-up",
+      firstRunAfterMs: 30_000,
+      everyMs: 30 * 60 * 1000,
+      run: () => removeExpiredAttachmentsUseCase.execute(),
+    },
   };
 }

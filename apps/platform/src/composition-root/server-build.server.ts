@@ -1,6 +1,7 @@
 import type { ServerBuild } from "react-router";
 import * as build from "virtual:react-router/server-build";
 
+import { startedPlatformContainer } from "~/composition-root/container.server";
 import { getRuntimeEnvironment } from "~/composition-root/runtime-environment";
 import {
   joinBasePath,
@@ -25,6 +26,10 @@ registerAppBasePath(servedBasePath);
 export const basename = servedBasePath;
 export const publicPath = joinBasePath(servedBasePath, "/");
 export const assets = servedAssetsManifest(build.assets);
+
+export function startScheduledWork(): void {
+  startedPlatformContainer();
+}
 
 function servedAssetsManifest(manifest: AssetsManifest): AssetsManifest {
   return {
