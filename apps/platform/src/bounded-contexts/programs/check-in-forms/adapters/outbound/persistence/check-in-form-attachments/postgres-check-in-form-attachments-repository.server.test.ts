@@ -1,0 +1,296 @@
+import type { DatabaseClient } from "~/shared/database";
+import { CheckInFormAttachment } from "~/bounded-contexts/programs/check-in-forms/domain/check-in-form";
+import type { SQL } from "drizzle-orm";
+import { PgDialect } from "drizzle-orm/pg-core";
+import { describe, expect, it, vi } from "vitest";
+
+import { PostgresCheckInFormAttachmentsRepository } from "./postgres-check-in-form-attachments-repository.server";
+
+const dialect = new PgDialect();
+
+const CLIENT_ID = "8f9a2c41-3b7e-4d55-9c1a-6e2f0b7d4c02";
+const FORM_ID = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
+
+const UNSENT_ROW = {
+  id: "5b6c7d8e-9f0a-4b1c-8d2e-3f4a5b6c7d8e",
+  clientId: CLIENT_ID,
+  sendId: "1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f",
+  formId: null,
+  position: null,
+  kind: "pdf" as const,
+  fileName: "log.pdf",
+  sizeBytes: 2048,
+  storedAt: new Date("2026-12-11T09:30:00.000Z"),
+  storageKey: "private/abc",
+  keyId: "key-1",
+};
+
+function unsentAttachment(): CheckInFormAttachment {
+  return CheckInFormAttachment.added({
+    id: UNSENT_ROW.id,
+    clientId: UNSENT_ROW.clientId,
+    sendId: UNSENT_ROW.sendId,
+    kind: UNSENT_ROW.kind,
+    fileName: UNSENT_ROW.fileName,
+    sizeBytes: UNSENT_ROW.sizeBytes,
+    storedAt: UNSENT_ROW.storedAt,
+    reference: { storageKey: UNSENT_ROW.storageKey, keyId: UNSENT_ROW.keyId },
+  });
+}
+
+describe("PostgresCheckInFormAttachmentsRepository#add", () => {
+  it("inserts the eleven columns with no form and no place yet", async () => {
+    // arrange
+    const database = createDatabase();
+    const repository = new PostgresCheckInFormAttachmentsRepository(
+      database.client,
+    );
+
+    // act
+    await repository.add(unsentAttachment());
+
+    // assert
+    expect(database.insertedRow()).toEqual(UNSENT_ROW);
+  });
+});
+
+describe("PostgresCheckInFormAttachmentsRepository#findById", () => {
+  it("selects by id and restores the attachment with its stored reference", async () => {
+    // arrange
+    const database = createDatabase({ rows: [UNSENT_ROW] });
+    const repository = new PostgresCheckInFormAttachmentsRepository(
+      database.client,
+    );
+
+    // act
+    const attachment = await repository.findById(UNSENT_ROW.id);
+
+    // assert
+    expect(attachment?.toSnapshot()).toEqual({
+      id: UNSENT_ROW.id,
+      clientId: CLIENT_ID,
+      sendId: UNSENT_ROW.sendId,
+      formId: null,
+      position: null,
+      kind: "pdf",
+      fileName: "log.pdf",
+      sizeBytes: 2048,
+      storedAt: UNSENT_ROW.storedAt,
+      reference: { storageKey: "private/abc", keyId: "key-1" },
+    });
+    expect(dialect.sqlToQuery(database.filterOf())).toMatchObject({
+      sql: '"app"."check_in_form_attachments"."id" = $1',
+      params: [UNSENT_ROW.id],
+    });
+  });
+
+  it("answers null when no attachment has that id", async () => {
+    // arrange
+    const database = createDatabase({ rows: [] });
+    const repository = new PostgresCheckInFormAttachmentsRepository(
+      database.client,
+    );
+
+    // act
+    const attachment = await repository.findById(UNSENT_ROW.id);
+
+    // assert
+    expect(attachment).toBeNull();
+  });
+});
+
+describe("PostgresCheckInFormAttachmentsRepository#listUnsentOf", () => {
+  it("lists her unsent attachments, oldest first", async () => {
+    // arrange
+    const database = createDatabase({ rows: [UNSENT_ROW] });
+    const repository = new PostgresCheckInFormAttachmentsRepository(
+      database.client,
+    );
+
+    // act
+    const attachments = await repository.listUnsentOf(CLIENT_ID);
+
+    // assert
+    expect(attachments.map((attachment) => attachment.toSnapshot().id)).toEqual(
+      [UNSENT_ROW.id],
+    );
+    expect(dialect.sqlToQuery(database.filterOf())).toMatchObject({
+      sql: '("app"."check_in_form_attachments"."client_id" = $1 and "app"."check_in_form_attachments"."form_id" is null)',
+      params: [CLIENT_ID],
+    });
+    expect(
+      database.orderingOf().map((order) => dialect.sqlToQuery(order).sql),
+    ).toEqual([
+      '"app"."check_in_form_attachments"."stored_at" asc',
+      '"app"."check_in_form_attachments"."id" asc',
+    ]);
+  });
+});
+
+describe("PostgresCheckInFormAttachmentsRepository#listUnsentStoredUntil", () => {
+  it("lists every client's unsent attachments stored at or before the moment", async () => {
+    // arrange
+    const moment = new Date("2026-12-12T09:30:00.000Z");
+    const database = createDatabase({ rows: [UNSENT_ROW] });
+    const repository = new PostgresCheckInFormAttachmentsRepository(
+      database.client,
+    );
+
+    // act
+    const attachments = await repository.listUnsentStoredUntil(moment);
+
+    // assert
+    expect(attachments).toHaveLength(1);
+    expect(dialect.sqlToQuery(database.filterOf())).toMatchObject({
+      sql: '("app"."check_in_form_attachments"."form_id" is null and "app"."check_in_form_attachments"."stored_at" <= $1)',
+      params: [moment.toISOString()],
+    });
+  });
+});
+
+describe("PostgresCheckInFormAttachmentsRepository#tie", () => {
+  it("ties each listed attachment to the form at its index and answers how many it tied", async () => {
+    // arrange
+    const ids = ["id-a", "id-b", "id-c"];
+    const database = createDatabase({ rows: [{ id: "tied" }] });
+    const repository = new PostgresCheckInFormAttachmentsRepository(
+      database.client,
+    );
+
+    // act
+    const tied = await repository.tie({ formId: FORM_ID, attachmentIds: ids });
+
+    // assert
+    expect(tied).toBe(3);
+    expect(database.updates()).toEqual([
+      { set: { formId: FORM_ID, position: 0 } },
+      { set: { formId: FORM_ID, position: 1 } },
+      { set: { formId: FORM_ID, position: 2 } },
+    ]);
+    expect(
+      database
+        .updateFilters()
+        .map((filter) => dialect.sqlToQuery(filter).params),
+    ).toEqual([["id-a"], ["id-b"], ["id-c"]]);
+    expect(dialect.sqlToQuery(database.updateFilters()[0]).sql).toBe(
+      '("app"."check_in_form_attachments"."id" = $1 and "app"."check_in_form_attachments"."form_id" is null)',
+    );
+  });
+
+  it("reports one fewer when a listed attachment is no longer unsent", async () => {
+    // arrange
+    const database = createDatabase({
+      updateRowsPerCall: [[{ id: "a" }], [], [{ id: "c" }]],
+    });
+    const repository = new PostgresCheckInFormAttachmentsRepository(
+      database.client,
+    );
+
+    // act
+    const tied = await repository.tie({
+      formId: FORM_ID,
+      attachmentIds: ["id-a", "id-b", "id-c"],
+    });
+
+    // assert
+    expect(tied).toBe(2);
+  });
+});
+
+describe("PostgresCheckInFormAttachmentsRepository#removeUnsent", () => {
+  it("answers removed when the unsent attachment was deleted", async () => {
+    // arrange
+    const database = createDatabase({ rows: [{ id: UNSENT_ROW.id }] });
+    const repository = new PostgresCheckInFormAttachmentsRepository(
+      database.client,
+    );
+
+    // act
+    const outcome = await repository.removeUnsent(UNSENT_ROW.id);
+
+    // assert
+    expect(outcome).toBe("removed");
+    expect(dialect.sqlToQuery(database.deleteFilterOf())).toMatchObject({
+      sql: '("app"."check_in_form_attachments"."id" = $1 and "app"."check_in_form_attachments"."form_id" is null)',
+      params: [UNSENT_ROW.id],
+    });
+  });
+
+  it("answers missing when no unsent attachment matched", async () => {
+    // arrange
+    const database = createDatabase({ rows: [] });
+    const repository = new PostgresCheckInFormAttachmentsRepository(
+      database.client,
+    );
+
+    // act
+    const outcome = await repository.removeUnsent(UNSENT_ROW.id);
+
+    // assert
+    expect(outcome).toBe("missing");
+  });
+});
+
+function createDatabase(
+  options: {
+    rows?: readonly unknown[];
+    updateRowsPerCall?: readonly (readonly unknown[])[];
+  } = {},
+) {
+  const rows = options.rows ?? [];
+  const where = vi.fn<(condition: SQL) => unknown>();
+  const orderBy = vi.fn<(...orders: SQL[]) => unknown>();
+  const settled = (value: readonly unknown[]) => ({
+    then: (onFulfilled: (rows: readonly unknown[]) => unknown) =>
+      Promise.resolve(value).then(onFulfilled),
+  });
+  const selectChain = {
+    from: () => selectChain,
+    where,
+    orderBy,
+    ...settled(rows),
+  };
+  where.mockReturnValue(selectChain);
+  orderBy.mockReturnValue(selectChain);
+  const select = vi.fn().mockReturnValue(selectChain);
+
+  const values = vi.fn<(row: Record<string, unknown>) => Promise<void>>();
+  values.mockResolvedValue(undefined);
+  const insert = vi.fn().mockReturnValue({ values });
+
+  const updateSets: Record<string, unknown>[] = [];
+  const updateWheres: SQL[] = [];
+  let updateCalls = 0;
+  const update = vi.fn().mockImplementation(() => ({
+    set: (set: Record<string, unknown>) => {
+      updateSets.push(set);
+      return {
+        where: (condition: SQL) => {
+          updateWheres.push(condition);
+          const result = options.updateRowsPerCall?.[updateCalls] ?? rows;
+          updateCalls += 1;
+          return { returning: () => Promise.resolve(result) };
+        },
+      };
+    },
+  }));
+
+  const deleteWhere = vi.fn<(condition: SQL) => unknown>();
+  deleteWhere.mockReturnValue({ returning: () => Promise.resolve(rows) });
+  const deleteFrom = vi.fn().mockReturnValue({ where: deleteWhere });
+
+  return {
+    client: {
+      select,
+      insert,
+      update,
+      delete: deleteFrom,
+    } as unknown as DatabaseClient,
+    insertedRow: () => values.mock.calls[0][0],
+    filterOf: () => where.mock.calls[0][0],
+    orderingOf: () => orderBy.mock.calls[0],
+    updates: () => updateSets.map((set) => ({ set })),
+    updateFilters: () => updateWheres,
+    deleteFilterOf: () => deleteWhere.mock.calls[0][0],
+  };
+}

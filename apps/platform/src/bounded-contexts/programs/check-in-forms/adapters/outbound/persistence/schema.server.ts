@@ -3,6 +3,7 @@ import { sql, type SQL } from "drizzle-orm";
 import {
   boolean,
   check,
+  index,
   integer,
   smallint,
   text,
@@ -115,3 +116,44 @@ function lengthBetween(column: PgColumn, maxLength: number): SQL {
 function optionalLengthBetween(column: PgColumn, maxLength: number): SQL {
   return sql`${column} is null or ${lengthBetween(column, maxLength)}`;
 }
+
+export const checkInFormAttachmentsTable = appSchema.table(
+  "check_in_form_attachments",
+  {
+    id: uuid("id").primaryKey(),
+    clientId: uuid("client_id")
+      .notNull()
+      .references(() => clientsTable.id),
+    sendId: uuid("send_id").notNull(),
+    formId: uuid("form_id").references(() => checkInFormsTable.id),
+    position: smallint("position"),
+    kind: text("kind", { enum: ["image", "pdf"] }).notNull(),
+    fileName: text("file_name").notNull(),
+    sizeBytes: integer("size_bytes").notNull(),
+    storedAt: timestamp("stored_at", { withTimezone: true }).notNull(),
+    storageKey: text("storage_key").notNull(),
+    keyId: text("key_id").notNull(),
+  },
+  (table) => [
+    index("check_in_form_attachments_client_id_send_id_index").on(
+      table.clientId,
+      table.sendId,
+    ),
+    index("check_in_form_attachments_form_id_index").on(table.formId),
+    index("check_in_form_attachments_unsent_stored_at_index")
+      .on(table.storedAt)
+      .where(sql`${table.formId} is null`),
+    check(
+      "check_in_form_attachments_kind_check",
+      sql`${table.kind} in ('image', 'pdf')`,
+    ),
+    check(
+      "check_in_form_attachments_size_bytes_check",
+      sql`${table.sizeBytes} > 0`,
+    ),
+    check(
+      "check_in_form_attachments_form_with_position_check",
+      sql`(${table.formId} is null) = (${table.position} is null)`,
+    ),
+  ],
+);

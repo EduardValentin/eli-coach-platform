@@ -1,5 +1,6 @@
 export { CalendarDay } from "./calendar-day";
 export { CheckInForm } from "./check-in-form";
+export { CheckInFormAttachment } from "./check-in-form-attachment";
 export {
   CHECK_IN_FORM_FIELDS,
   CheckInFormAnswers,
@@ -16,6 +17,7 @@ export {
   SendCheckInFormUseCase,
   type SendCheckInFormResult,
 } from "./send-check-in-form-use-case";
+export type { CheckInFormAttachmentsPort } from "./check-in-form-attachments-port";
 export type { CheckInFormIdsPort } from "./check-in-form-ids-port";
 export type { CheckInFormsPort } from "./check-in-forms-port";
 export type { CoachingEndedPort } from "./coaching-ended-port";
