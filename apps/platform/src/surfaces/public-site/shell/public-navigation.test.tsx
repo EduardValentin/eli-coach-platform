@@ -159,6 +159,12 @@ describe("PublicNavigation", () => {
       "href",
       "/",
     );
+    expect(
+      within(screen.getByRole("link", { name: "Evoa" })).getByTestId(
+        "brand-wordmark",
+      ),
+    ).toBeInTheDocument();
+    expect(document.querySelector('[data-testid="brand-mark"]')).toBeNull();
     expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute(
       "href",
       "/",

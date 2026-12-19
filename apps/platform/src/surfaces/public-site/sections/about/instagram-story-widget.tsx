@@ -278,7 +278,6 @@ export function InstagramStoryWidget() {
           >
             elilungu_
           </a>
-          <span className="ml-1 text-xs text-text-inverted">4h</span>
         </div>
         {shouldReduceMotion ? null : (
           <button

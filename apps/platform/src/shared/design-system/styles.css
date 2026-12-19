@@ -44,6 +44,7 @@
 
   --tracking-label: 0.12em;
   --tracking-section-eyebrow: 0.2em;
+  --tracking-wordmark: 0.24em;
 
   --space-0: 0rem;
   --space-1: 0.25rem;
@@ -392,6 +393,7 @@
 
   --tracking-label: var(--tracking-label);
   --tracking-section-eyebrow: var(--tracking-section-eyebrow);
+  --tracking-wordmark: var(--tracking-wordmark);
   --leading-display-snug: var(--line-height-display-snug);
 
   --container-reading: var(--container-reading);

@@ -1,5 +1,5 @@
 import { DeadEndLink, DeadEndPage } from "~/shared/design-system/layout";
-import { BrandMark } from "~/shared/design-system/primitives";
+import { BrandWordmark } from "~/shared/design-system/primitives";
 import { Compass } from "lucide-react";
 
 type RootErrorPageProps = {
@@ -31,7 +31,10 @@ export function ComingSoonPage() {
     <DeadEndPage
       description="Strength, nutrition, and cycle-aware coaching. The full site opens soon."
       eyebrow="Coming soon"
-      icon={<BrandMark />}
+      icon={
+        <BrandWordmark aria-hidden="true" className="text-4xl" tone="brand" />
+      }
+      iconFrame="none"
       landmarkLabel="Coming soon"
       title="Evoa is almost here."
     />

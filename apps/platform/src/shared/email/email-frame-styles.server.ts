@@ -27,7 +27,7 @@ export const EMAIL_FRAME_STYLES = {
     fontFamily: EMAIL_FONTS.serif,
     fontSize: "22px",
     fontWeight: 500,
-    letterSpacing: "0.32em",
+    letterSpacing: "0.24em",
     lineHeight: 1.1,
     margin: 0,
   },
