@@ -17,6 +17,7 @@ const TITLE = "Check-in form";
 const SEND = "Send to my coach";
 const CONFIRMATION = "Your coach has your check-in form";
 const CHECK_IN_CALLS_LINK = "Go to check-in calls";
+const SENT_FORMS_LINK = "See your sent check-in forms";
 const LOG_PAGES_CAPTION = /^Photos of your log pages/;
 const LOG_PAGES_PICKER = "Add photos or a PDF";
 const RATING_STEPS = 5;
@@ -257,6 +258,14 @@ export class ClientCheckInFormPage {
     ).toHaveAttribute("href", CLIENT_CHECK_INS_PATH);
     await expect(this.form).toHaveCount(0);
     await expect(this.heading).toBeFocused();
+  }
+
+  async followSentFormsLink(): Promise<void> {
+    await this.page
+      .getByRole("status")
+      .filter({ hasText: CONFIRMATION })
+      .getByRole("link", { name: SENT_FORMS_LINK, exact: true })
+      .click();
   }
 
   async goBackToProgram(): Promise<void> {

@@ -42,7 +42,7 @@ function TextAnswer({ label, value }: { label: string; value: string }) {
     <Reading
       as="dl-item"
       label={label}
-      value={<span className="whitespace-pre-line break-words">{value}</span>}
+      value={<span className="whitespace-pre-line wrap-anywhere">{value}</span>}
     />
   );
 }
