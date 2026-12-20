@@ -23,6 +23,7 @@ const LIGHTBOX_COPY = CHECK_IN_FORM_COPY.logPages.lightbox;
 const NAME_CLASS = cn(
   linkVariants({ variant: "underlined" }),
   FILE_NAME_CONTROL_CLASS,
+  "after:absolute after:inset-0",
 );
 
 function addressOf(file: SentCheckInFormFileView): string {
@@ -86,7 +87,7 @@ export function SentFormFiles({
           <>
             <ul aria-labelledby={headingId} className="space-y-2">
               {files.map((file) => (
-                <li key={file.id}>
+                <li key={file.id} className="relative">
                   <FileRow
                     name={<SentFileName file={file} onOpen={setOpenPhoto} />}
                     preview={
