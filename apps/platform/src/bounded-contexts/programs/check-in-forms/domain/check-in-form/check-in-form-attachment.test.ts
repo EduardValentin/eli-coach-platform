@@ -108,7 +108,7 @@ describe("CheckInFormAttachment", () => {
     expect(gone).toBe(false);
   });
 
-  it("is the same file when she adds it again under its own id and send identity, and nothing she can reach otherwise", () => {
+  it("is the same file when she adds it again under its own id and send identity, refused to another client, and nothing she can reach otherwise", () => {
     // arrange
     const attachment = added();
     const sent = CheckInFormAttachment.reconstitute({
@@ -133,7 +133,7 @@ describe("CheckInFormAttachment", () => {
     expect(answers).toEqual([
       "added",
       "sent",
-      "unavailable",
+      "refused",
       "unavailable",
       "unavailable",
     ]);

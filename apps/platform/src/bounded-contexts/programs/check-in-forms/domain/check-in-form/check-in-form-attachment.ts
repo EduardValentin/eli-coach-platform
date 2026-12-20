@@ -131,17 +131,19 @@ export class CheckInFormAttachment {
       : "refused";
   }
 
-  /** What adding it again under its own id is: her same file, a sent form, or nothing she can reach. */
+  /** What adding it again under its own id is: her same file, a sent form, another client's file, or nothing she can reach. */
   addedAgainBy(adder: {
     clientId: string;
     sendId: string;
     now: Date;
-  }): "added" | "sent" | "unavailable" {
-    if (
-      !this.isOwnedBy(adder.clientId) ||
-      !this.wasAddedUnder(adder.sendId) ||
-      this.isGoneAt(adder.now)
-    ) {
+  }): "added" | "sent" | "refused" | "unavailable" {
+    if (this.isGoneAt(adder.now)) {
+      return "unavailable";
+    }
+    if (!this.isOwnedBy(adder.clientId)) {
+      return "refused";
+    }
+    if (!this.wasAddedUnder(adder.sendId)) {
       return "unavailable";
     }
 

@@ -622,6 +622,38 @@ describe("check-in form attachments integration", () => {
       expect(await forms.storedAttachmentFileCountOf(anasClientId)).toBe(1);
     });
 
+    it("records a refused access by role and id when another client adds under her id, with no file name in the output", async () => {
+      // arrange
+      await anaAndMariaPublished();
+      await rig.holdClock(DECEMBER_8);
+      const attachmentId = randomUUID();
+      await expectStatus(
+        forms.addAttachment(ANA_OWN, {
+          ...pdfUnder(randomUUID()),
+          attachmentId,
+        }),
+        201,
+      );
+
+      // act
+      const answer = await forms.addAttachment(MARIA_OWN, {
+        ...pdfUnder(randomUUID()),
+        name: "marias-probe-log.pdf",
+        attachmentId,
+      });
+
+      // assert
+      expect(answer.status).toBe(404);
+      expect(await answer.json()).toEqual({ status: "not-found" });
+      const refusedAccess = new RegExp(
+        `check_in_form_attachment_access_refused',\\s+attachmentId: '${attachmentId}',\\s+requesterRole: 'CLIENT'`,
+      );
+      await vi.waitFor(() =>
+        expect(suite.serverOutput()).toMatch(refusedAccess),
+      );
+      expect(suite.serverOutput()).not.toContain("marias-probe-log.pdf");
+    });
+
     it("takes any spelling of her ids when she adds, retries, sends and adds to the sent form", async () => {
       // arrange
       const clientId = await anaPublished();

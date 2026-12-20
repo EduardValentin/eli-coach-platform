@@ -138,6 +138,7 @@ function createController(
           },
           checkInFormAttachmentStorePort: store,
           checkInFormAttachmentsPort: records,
+          attachmentIncidentsPort: { attachmentAccessRefused: () => undefined },
           clockPort: { now: () => new Date("2026-12-08T11:00:00.000Z") },
         }),
       recordCheckInFormAttachmentUseCase: {

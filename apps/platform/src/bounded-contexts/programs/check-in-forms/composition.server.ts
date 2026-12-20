@@ -100,6 +100,7 @@ export function composeCheckInFormsFeature(
           ),
           checkInFormAttachmentStorePort,
           checkInFormAttachmentsPort,
+          attachmentIncidentsPort,
           clockPort: handles.clockPort,
         }),
       recordCheckInFormAttachmentUseCase:

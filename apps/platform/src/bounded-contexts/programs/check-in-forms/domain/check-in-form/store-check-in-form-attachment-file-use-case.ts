@@ -1,6 +1,7 @@
 import type { ClockPort } from "../clock-port";
 
 import type { AttachmentContentsPort } from "./attachment-contents-port";
+import type { AttachmentIncidentsPort } from "./attachment-incidents-port";
 import {
   type AddedAttachment,
   type AttachmentKind,
@@ -42,6 +43,7 @@ type StoreCheckInFormAttachmentFileUseCaseOptions = {
   attachmentContentsPort: AttachmentContentsPort;
   checkInFormAttachmentStorePort: Pick<CheckInFormAttachmentStorePort, "store">;
   checkInFormAttachmentsPort: Pick<CheckInFormAttachmentsPort, "findById">;
+  attachmentIncidentsPort: AttachmentIncidentsPort;
   clockPort: ClockPort;
 };
 
@@ -106,6 +108,12 @@ export class StoreCheckInFormAttachmentFileUseCase {
         return { status: "already-added", attachment: earlier.asAdded() };
       case "sent":
         return { status: "refused", refusal: "already-sent" };
+      case "refused":
+        this.options.attachmentIncidentsPort.attachmentAccessRefused({
+          requesterRole: "CLIENT",
+          attachmentId: earlier.toSnapshot().id,
+        });
+        return { status: "not-found" };
       case "unavailable":
         return { status: "not-found" };
     }

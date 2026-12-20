@@ -75,6 +75,7 @@ function createStoreFile(
   } = {},
 ) {
   const store = new InMemoryAttachmentStore();
+  const incidents: { requesterRole: string; attachmentId: string }[] = [];
   const contents = new CountingContents(
     facts.contents ?? {
       status: "accepted",
@@ -86,6 +87,7 @@ function createStoreFile(
   return {
     store,
     contents,
+    incidents,
     storeCheckInFormAttachmentFileUseCase:
       new StoreCheckInFormAttachmentFileUseCase({
         ownClientPort: {
@@ -96,6 +98,9 @@ function createStoreFile(
         checkInFormAttachmentStorePort: store,
         checkInFormAttachmentsPort: {
           findById: async () => facts.earlier ?? null,
+        },
+        attachmentIncidentsPort: {
+          attachmentAccessRefused: (incident) => incidents.push(incident),
         },
         clockPort: { now: () => NOW },
       }),
@@ -270,23 +275,39 @@ describe("StoreCheckInFormAttachmentFileUseCase", () => {
     expect(setup.store.files.size).toBe(0);
   });
 
-  it.each([
-    ["someone else's", { clientId: "client-2" }],
-    ["another send identity's", { sendId: "send-2" }],
-  ])(
-    "answers not found for an id that is %s, storing nothing",
-    async (_case, owner) => {
-      // arrange
-      const setup = createStoreFile({ earlier: earlierAdd(owner) });
+  it("answers not found for someone else's id, storing nothing, and records a refused access by role and id", async () => {
+    // arrange
+    const setup = createStoreFile({
+      earlier: earlierAdd({ clientId: "client-2" }),
+    });
 
-      // act
-      const result =
-        await setup.storeCheckInFormAttachmentFileUseCase.execute(storing());
+    // act
+    const result =
+      await setup.storeCheckInFormAttachmentFileUseCase.execute(storing());
 
-      // assert
-      expect(result).toEqual({ status: "not-found" });
-      expect(setup.contents.prepared).toEqual([]);
-      expect(setup.store.files.size).toBe(0);
-    },
-  );
+    // assert
+    expect(result).toEqual({ status: "not-found" });
+    expect(setup.contents.prepared).toEqual([]);
+    expect(setup.store.files.size).toBe(0);
+    expect(setup.incidents).toEqual([
+      { requesterRole: "CLIENT", attachmentId: "att-1" },
+    ]);
+  });
+
+  it("answers not found for an id another of her send identities added, storing nothing and recording no incident", async () => {
+    // arrange
+    const setup = createStoreFile({
+      earlier: earlierAdd({ sendId: "send-2" }),
+    });
+
+    // act
+    const result =
+      await setup.storeCheckInFormAttachmentFileUseCase.execute(storing());
+
+    // assert
+    expect(result).toEqual({ status: "not-found" });
+    expect(setup.contents.prepared).toEqual([]);
+    expect(setup.store.files.size).toBe(0);
+    expect(setup.incidents).toEqual([]);
+  });
 });
