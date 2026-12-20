@@ -226,29 +226,6 @@ describe("a check-in form she sent", () => {
     expect(opener).toHaveFocus();
   });
 
-  it("stretches each file's control over its whole card so a tap anywhere on the card opens or downloads it", () => {
-    // arrange
-    const view = SENT;
-
-    // act
-    renderScreen(view);
-
-    // assert
-    const files = screen.getByRole("list", { name: "Log pages" });
-    const controls = [
-      within(files).getByRole("button", {
-        name: "IMG_2041.jpg, opens in the photo viewer",
-      }),
-      within(files).getByRole("link", {
-        name: "log-week-50.pdf, downloads the PDF",
-      }),
-    ];
-    for (const control of controls) {
-      expect(control).toHaveClass("after:absolute", "after:inset-0");
-      expect(control.closest("li")).toHaveClass("relative");
-    }
-  });
-
   it("says no log pages were attached", () => {
     // arrange
     const view: SentForm = { ...SENT, files: [] };

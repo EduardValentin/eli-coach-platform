@@ -12,7 +12,7 @@ const LIST_TITLE = "Sent check-in forms";
 const SENT_FORM_TITLE = "Check-in form";
 const BACK_TO_LIST = "Sent check-in forms";
 const DAY_LOCALE = "en-GB";
-const PHOTO_ACTION = ", opens in the photo viewer";
+const EDGE_INSET_PX = 8;
 
 export type SentFormExpectation = {
   subtitle: string;
@@ -119,10 +119,24 @@ export class ClientSentCheckInFormsPage {
     await expect(this.page.getByRole("textbox")).toHaveCount(0);
   }
 
-  async openPhoto(name: string): Promise<void> {
-    await this.main
-      .getByRole("button", { name: `${name}${PHOTO_ACTION}`, exact: true })
-      .click();
+  /** Taps the file's card at its far edge, away from its name. */
+  async tapFileCard(name: string): Promise<void> {
+    const card = this.main
+      .getByRole("listitem")
+      .filter({ has: this.page.getByText(name, { exact: true }) });
+    const box = await card.boundingBox();
+    if (!box) throw new Error(`The card of ${name} is not on the page.`);
+
+    await card.click({
+      position: { x: box.width - EDGE_INSET_PX, y: box.height / 2 },
+    });
+  }
+
+  async expectDownloadByTappingItsCard(name: string): Promise<void> {
+    const download = this.page.waitForEvent("download");
+    await this.tapFileCard(name);
+
+    expect((await download).suggestedFilename()).toBe(name);
   }
 
   async expectViewerShows(name: string): Promise<void> {

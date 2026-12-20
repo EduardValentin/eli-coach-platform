@@ -132,13 +132,18 @@ test(
     await sentForms.expectNothingStoredInBrowser(TYPED_ANSWERS);
 
     // act
-    await sentForms.openPhoto(photo.name);
+    await sentForms.tapFileCard(photo.name);
 
     // assert
     await sentForms.expectViewerShows(photo.name);
 
     // act
     await sentForms.closeViewer();
+
+    // assert
+    await sentForms.expectDownloadByTappingItsCard(pdf.name);
+
+    // act
     await sentForms.goBackToList();
 
     // assert
