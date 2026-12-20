@@ -59,7 +59,7 @@ export function PortalPageHeader({
         {subtitle && <p className="text-text-secondary">{subtitle}</p>}
       </div>
       {actions && (
-        <div className="flex flex-wrap items-center gap-3 md:shrink-0">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-4 md:shrink-0">
           {actions}
         </div>
       )}
