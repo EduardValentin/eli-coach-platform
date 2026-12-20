@@ -6,6 +6,7 @@ import {
   readFile,
   rm,
   symlink,
+  utimes,
   writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -13,13 +14,21 @@ import { join } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import {
-  clientAvatarStorageKey,
-  progressPhotoStorageKey,
-} from "./client-media-layout.server";
-import { EncryptedFilesystemClientMediaStoreAdapter } from "./encrypted-filesystem-client-media-store-adapter.server";
+import { EncryptedFilesystemClientMediaStoreAdapter } from "~/shared/private-files/encrypted-filesystem-client-media-store-adapter.server";
 
 const KEY_ID = "unit-1";
+
+function progressPhotoStorageKey(owner: typeof OWNER): string {
+  return `${owner.clientId}/${owner.entryId}/${owner.photoId}.bin`;
+}
+
+function clientAvatarStorageKey(owner: {
+  clientId: string;
+  avatarId: string;
+}): string {
+  return `${owner.clientId}/avatar/${owner.avatarId}.bin`;
+}
+
 const OWNER = { clientId: "client-1", entryId: "entry-1", photoId: "photo-1" };
 const PHOTO = new TextEncoder().encode("rendered progress photo bytes");
 const IV_BYTES = 12;
@@ -191,22 +200,6 @@ describe("EncryptedFilesystemClientMediaStoreAdapter", () => {
     },
   );
 
-  it.each([
-    { clientId: "..", entryId: "entry-1", photoId: "photo-1" },
-    { clientId: "client-1", entryId: "a/b", photoId: "photo-1" },
-    { clientId: "client-1", entryId: "entry-1", photoId: "" },
-  ])("refuses to store for the owner %j", async (owner) => {
-    // arrange
-    // act
-    const storing = encryptedFilesystemClientMediaStoreAdapter.store(
-      owner,
-      PHOTO,
-    );
-
-    // assert
-    await expect(storing).rejects.toThrow("Invalid progress photo owner.");
-  });
-
   it("refuses to open a file linked from outside the media root", async () => {
     // arrange
     const outside = join(workspace, "outside.bin");
@@ -326,24 +319,69 @@ describe("EncryptedFilesystemClientMediaStoreAdapter", () => {
     ).toEqual(PHOTO);
   });
 
-  it.each([
-    { clientId: "..", avatarId: "avatar-1" },
-    { clientId: "client-1", avatarId: "a/b" },
-  ])("refuses to store an avatar for the owner %j", async (owner) => {
+  it("tells whether a stored file is still there", async () => {
     // arrange
-    const encryptedFilesystemClientMediaStoreAdapter =
-      new EncryptedFilesystemClientMediaStoreAdapter(
-        { root, key: randomBytes(32), keyId: KEY_ID },
-        clientAvatarStorageKey,
-      );
-
-    // act
-    const storing = encryptedFilesystemClientMediaStoreAdapter.store(
-      owner,
+    const reference = await encryptedFilesystemClientMediaStoreAdapter.store(
+      OWNER,
       PHOTO,
     );
+    const kept =
+      await encryptedFilesystemClientMediaStoreAdapter.exists(reference);
+
+    // act
+    await rm(join(root, reference.storageKey));
+    const deleted =
+      await encryptedFilesystemClientMediaStoreAdapter.exists(reference);
 
     // assert
-    await expect(storing).rejects.toThrow("Invalid client avatar owner.");
+    expect([kept, deleted]).toEqual([true, false]);
+  });
+
+  it("lists the files of one folder kind stored before the moment, and nothing else", async () => {
+    // arrange
+    const moment = new Date("2026-12-10T12:00:00.000Z");
+    const before = new Date("2026-12-10T11:00:00.000Z");
+    const after = new Date("2026-12-10T13:00:00.000Z");
+    const files = [
+      { key: "client-1/check-in-forms/old.bin", at: before },
+      { key: "client-2/check-in-forms/old.bin", at: before },
+      { key: "client-1/check-in-forms/new.bin", at: after },
+      { key: "client-1/avatar/old.bin", at: before },
+      { key: "client-1/entry-1/old.bin", at: before },
+    ];
+    for (const file of files) {
+      await mkdir(join(root, file.key, ".."), { recursive: true });
+      await writeFile(join(root, file.key), "sealed");
+      await utimes(join(root, file.key), file.at, file.at);
+    }
+
+    // act
+    const listed =
+      await encryptedFilesystemClientMediaStoreAdapter.listStoredBefore({
+        folder: "check-in-forms",
+        moment,
+      });
+
+    // assert
+    expect(listed.map((reference) => reference.storageKey).sort()).toEqual([
+      "client-1/check-in-forms/old.bin",
+      "client-2/check-in-forms/old.bin",
+    ]);
+    expect(listed.every((reference) => reference.keyId === KEY_ID)).toBe(true);
+  });
+
+  it("lists nothing when no client has stored a file yet", async () => {
+    // arrange
+    const moment = new Date("2026-12-10T12:00:00.000Z");
+
+    // act
+    const listed =
+      await encryptedFilesystemClientMediaStoreAdapter.listStoredBefore({
+        folder: "check-in-forms",
+        moment,
+      });
+
+    // assert
+    expect(listed).toEqual([]);
   });
 });

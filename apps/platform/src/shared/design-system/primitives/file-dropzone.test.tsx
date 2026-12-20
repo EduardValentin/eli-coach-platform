@@ -5,7 +5,7 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Camera } from "lucide-react";
-import { createRef } from "react";
+import { createRef, type ComponentProps } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { FileDropzone, FilePickerButton } from "./file-dropzone";
@@ -31,9 +31,12 @@ function dragOut(zone: HTMLElement, { towards }: { towards: Element }) {
   );
 }
 
-function renderDropzone(
-  overrides: Partial<Parameters<typeof FileDropzone>[0]> = {},
-) {
+type SingleFileDropzoneProps = Extract<
+  ComponentProps<typeof FileDropzone>,
+  { multiple?: false }
+>;
+
+function renderDropzone(overrides: Partial<SingleFileDropzoneProps> = {}) {
   const onFileChosen = vi.fn();
   render(
     <>
@@ -177,6 +180,87 @@ describe("FileDropzone", () => {
     // assert
     expect(onFileChosen).toHaveBeenCalledExactlyOnceWith(first);
     expect(zone).not.toHaveAttribute("data-dragging");
+  });
+
+  it("hands over every file picked at once, in order, when it takes several", async () => {
+    // arrange
+    const user = userEvent.setup();
+    const onFilesChosen = vi.fn();
+    render(
+      <FileDropzone
+        accept={ACCEPT}
+        hint={HINT}
+        multiple
+        onFilesChosen={onFilesChosen}
+        prompt={PROMPT}
+      />,
+    );
+    const input = screen.getByLabelText(PROMPT);
+    const files = [pdfNamed("a.pdf"), pdfNamed("b.pdf"), pdfNamed("c.pdf")];
+
+    // act
+    await user.upload(input, files);
+
+    // assert
+    expect(input).toHaveAttribute("multiple");
+    expect(onFilesChosen).toHaveBeenCalledExactlyOnceWith(files);
+  });
+
+  it("hands over every dropped file when it takes several", () => {
+    // arrange
+    const onFilesChosen = vi.fn();
+    render(
+      <FileDropzone
+        accept={ACCEPT}
+        hint={HINT}
+        multiple
+        onFilesChosen={onFilesChosen}
+        prompt={PROMPT}
+      />,
+    );
+    const zone = screen.getByText(PROMPT).closest("label") as HTMLLabelElement;
+    const files = [pdfNamed("a.pdf"), pdfNamed("b.pdf")];
+
+    // act
+    fireEvent.drop(zone, { dataTransfer: { files } });
+
+    // assert
+    expect(onFilesChosen).toHaveBeenCalledExactlyOnceWith(files);
+  });
+
+  it("hands over only the first dropped file and takes one pick when it takes one", () => {
+    // arrange
+    const { input, onFileChosen, zone } = renderDropzone();
+    const first = pdfNamed("first.pdf");
+
+    // act
+    fireEvent.drop(zone, {
+      dataTransfer: { files: [first, pdfNamed("second.pdf")] },
+    });
+
+    // assert
+    expect(input).not.toHaveAttribute("multiple");
+    expect(onFileChosen).toHaveBeenCalledExactlyOnceWith(first);
+  });
+
+  it("takes nothing while disabled", () => {
+    // arrange
+    const { input, onFileChosen, zone } = renderDropzone({ disabled: true });
+
+    // act
+    fireEvent.dragEnter(zone);
+    const draggingOver = zone.hasAttribute("data-dragging");
+    const dropAllowed = fireEvent.drop(zone, {
+      dataTransfer: { files: [pdfNamed("a.pdf")] },
+    });
+
+    // assert
+    expect(dropAllowed).toBe(false);
+    expect(input).toBeDisabled();
+    expect(draggingOver).toBe(false);
+    expect(onFileChosen).not.toHaveBeenCalled();
+    expect(zone).toHaveClass("cursor-not-allowed", "opacity-60");
+    expect(zone).not.toHaveClass("cursor-pointer", "hover:bg-surface-muted");
   });
 
   it("frames the zone in the quiet dashed field look at rest", () => {

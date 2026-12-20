@@ -1,3 +1,5 @@
+import { expect } from "@playwright/test";
+
 import {
   ClientCheckInFormPage,
   nextPlanWeekDayOf,
@@ -6,6 +8,11 @@ import {
 } from "../support/client-check-in-form-page";
 import { test } from "../support/fixtures";
 import { nextMiddayUtcFrom } from "../support/pinned-days";
+import {
+  samplePhotoOf,
+  UNSUPPORTED_TYPE_PHOTO,
+} from "../support/sample-photos";
+import { mealPlanPdf } from "../support/sample-resources";
 import { SESSION_LIBRARY, WARM_UP_LIBRARY } from "../support/session-library";
 import {
   expectNoHorizontalScroll,
@@ -122,5 +129,56 @@ test(
     // assert
     await checkInForm.expectOpen();
     await checkInForm.expectOneCardWithAutoWidthSend();
+  },
+);
+
+test(
+  "a client adds her log pages to her check-in form, sees a wrong file refused, removes one and sends",
+  { tag: "@completeness" },
+  async ({ clientProgram, page }) => {
+    // arrange
+    const checkInForm = new ClientCheckInFormPage(page);
+    const photo = samplePhotoOf("front");
+    const pdf = await mealPlanPdf();
+    await setPhoneViewport(page);
+    await clientProgram.open();
+    await clientProgram.openCheckInFormByKeyboard();
+    await checkInForm.expectOpen();
+    await checkInForm.fillInByKeyboard(ENTRIES);
+
+    // act
+    await checkInForm.addLogPages([photo, pdf]);
+
+    // assert
+    await expect(checkInForm.logPage(photo.name)).toContainText("Added");
+    await expect(checkInForm.logPage(pdf.name)).toContainText("Added");
+
+    // act
+    await checkInForm.addLogPages([UNSUPPORTED_TYPE_PHOTO]);
+
+    // assert
+    await expect(
+      checkInForm.logPage(UNSUPPORTED_TYPE_PHOTO.name),
+    ).toContainText("Not a photo or a PDF.");
+    await expect(checkInForm.logPagesProblem()).toContainText(
+      `${UNSUPPORTED_TYPE_PHOTO.name} was not added.`,
+    );
+    await expect(checkInForm.logPage(photo.name)).toContainText("Added");
+    await expect(checkInForm.logPage(pdf.name)).toContainText("Added");
+    const pdfId = await checkInForm.attachmentIdOf(pdf.name);
+
+    // act
+    await checkInForm.removeLogPage(photo.name);
+
+    // assert
+    await expect(checkInForm.logPage(photo.name)).toHaveCount(0);
+    await checkInForm.expectFocusInLogPages();
+
+    // act
+    const sentBody = await checkInForm.sendByKeyboard();
+
+    // assert
+    await checkInForm.expectConfirmation();
+    expect(sentBody.attachments).toEqual([pdfId]);
   },
 );

@@ -1,4 +1,4 @@
-import { open as openFile, type FileHandle } from "node:fs/promises";
+import { open as openFile, rm, type FileHandle } from "node:fs/promises";
 
 import { hasErrorCode } from "./media-root-confinement.server";
 
@@ -21,13 +21,25 @@ export async function writeNewFile(
   }
 
   try {
+    await writeThenClose(file, bytes);
+  } catch (error) {
+    await rm(path, { force: true });
+    throw error;
+  }
+
+  return "written";
+}
+
+async function writeThenClose(
+  file: FileHandle,
+  bytes: Uint8Array,
+): Promise<void> {
+  try {
     await file.writeFile(bytes);
     await file.sync();
   } finally {
     await file.close();
   }
-
-  return "written";
 }
 
 export async function readThenClose(file: FileHandle): Promise<Buffer> {

@@ -4,9 +4,6 @@ type ProgressPhotoKeyOwner = Record<"clientId" | "entryId" | "photoId", string>;
 
 type ClientAvatarKeyOwner = Record<"clientId" | "avatarId", string>;
 
-export const MEDIA_ALREADY_STORED_MESSAGE =
-  "A client media file is already stored under this key.";
-
 const AVATAR_FOLDER = "avatar";
 
 export function progressPhotoStorageKey(owner: ProgressPhotoKeyOwner): string {

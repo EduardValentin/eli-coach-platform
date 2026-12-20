@@ -64,6 +64,7 @@ export type PlatformContainer = {
 };
 
 let platformContainer: PlatformContainer | null = null;
+let scheduledWorkStarted = false;
 
 export function createPlatformContainer(options: {
   runtimeEnvironment: RuntimeEnvironment;
@@ -167,6 +168,7 @@ export function createPlatformContainer(options: {
     clientBellFacade: clients.facades.clientBellFacade,
     clientCoachingFacade: clients.facades.clientCoachingFacade,
     clientLookupFacade: clients.facades.clientLookupFacade,
+    clientMediaConfig: environment,
     clockPort: systemClockAdapter,
     coachingEndedFacade: sales.facades.coachingEndedFacade,
     contactEmail: environment.PRODUCT_EMAIL_REPLY_TO,
@@ -206,6 +208,17 @@ export function getPlatformContainer(): PlatformContainer {
   });
 
   return platformContainer;
+}
+
+export function startedPlatformContainer(): PlatformContainer {
+  const container = getPlatformContainer();
+
+  if (!scheduledWorkStarted) {
+    scheduledWorkStarted = true;
+    container.programs.startScheduledWork();
+  }
+
+  return container;
 }
 
 function pdfPagesWorkerUrl(): URL {

@@ -6,6 +6,7 @@ export {
 export { cn } from "./cn";
 export { ABSENT_VALUE, MAIN_CONTENT_ID } from "./constants";
 export { describedByOf } from "./described-by";
+export { formatFileSize } from "./format-file-size";
 export { pageOf, parsePage, type ListPage } from "./list-paging";
 export {
   haveOnlyListingParamsChanged,
@@ -62,4 +63,5 @@ export {
   useIsMobileViewport,
   useIsWideViewport,
 } from "./viewport";
+export { usePreviewUrl } from "./use-preview-url";
 export { useReturnFocusToOpener } from "./use-return-focus-to-opener";

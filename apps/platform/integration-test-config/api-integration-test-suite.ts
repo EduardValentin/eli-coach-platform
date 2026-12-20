@@ -159,6 +159,11 @@ export class ApiIntegrationTestSuite extends IntegrationTestSuite {
     await this.requireServer().setClock(instant);
   }
 
+  /** What the running instance has written to its output so far. */
+  serverOutput(): string {
+    return this.requireServer().output();
+  }
+
   url(target: string): string {
     return `http://localhost${target}`;
   }

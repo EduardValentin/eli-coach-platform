@@ -1,37 +1,61 @@
 import type { DatabaseClient } from "~/shared/database";
 import { createUnitOfWork } from "~/shared/database/index.server";
 import {
+  DiscardCheckInFormAttachmentFilesUseCase,
+  DiscardUnrecordedCheckInFormAttachmentFileUseCase,
+  OpenCheckInFormAttachmentUseCase,
   ReadOwnCheckInFormUseCase,
+  RecordCheckInFormAttachmentUseCase,
+  RemoveCheckInFormAttachmentUseCase,
+  RemoveExpiredAttachmentsUseCase,
   SendCheckInFormUseCase,
+  StoreCheckInFormAttachmentFileUseCase,
 } from "~/bounded-contexts/programs/check-in-forms/domain/check-in-form";
+import type { LoggerPort } from "~/shared/logging/logger-port.server";
+import type { ScheduledWork } from "~/shared/runtime/scheduled-work.server";
 import type { ClockPort } from "~/bounded-contexts/programs/check-in-forms/domain/clock-port";
 import type { ClientLookupFacade } from "~/bounded-contexts/clients/public/client-lookup-facade";
 import type { WeeklyCheckInCallsFacade } from "~/bounded-contexts/clients/public/weekly-check-in-calls-facade";
 import type { CoachingEndedFacade } from "~/bounded-contexts/sales/public/coaching-ended-facade";
 import type { PublishedProgramFacade } from "~/bounded-contexts/programs/training-programs/public/published-program-facade";
+import { createFileTypeReaderAdapter } from "~/shared/documents/create-file-type-reader-adapter.server";
+import type { ClientMediaStoreConfig } from "~/shared/private-files/client-media-stores.server";
+
+import { CheckInFormAttachmentsController } from "~/bounded-contexts/programs/check-in-forms/adapters/inbound/http/attachments/check-in-form-attachments-controller.server";
 
 import { OwnCheckInFormController } from "~/bounded-contexts/programs/check-in-forms/adapters/inbound/http/client/own-check-in-form-controller.server";
 import type { CheckInFormsFeature } from "~/bounded-contexts/programs/check-in-forms/adapters/inbound/http/context.server";
 import { ClientsOwnClientAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/clients/clients-own-client-adapter.server";
 import { ClientsWeeklyCallsAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/clients/clients-weekly-calls-adapter.server";
+import { CheckInFormsIncidentsAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/logging/check-in-forms-incidents-adapter.server";
+import { SharpAttachmentContentsAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/files/sharp-attachment-contents-adapter.server";
 import { WallClockZonedDaysAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/clock/wall-clock-zoned-days-adapter";
+import { createCheckInFormAttachmentStoreAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/persistence/check-in-form-attachments/create-check-in-form-attachment-store-adapter.server";
+import { PostgresCheckInFormAttachmentsRepository } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/persistence/check-in-form-attachments/postgres-check-in-form-attachments-repository.server";
 import { PostgresCheckInFormsRepository } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/persistence/check-in-forms/postgres-check-in-forms-repository.server";
 import { RandomCheckInFormIdsAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/persistence/check-in-forms/random-check-in-form-ids-adapter.server";
 import { SalesCoachingEndedAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/sales/sales-coaching-ended-adapter.server";
 import { TrainingProgramsPublishedProgramAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/training-programs/training-programs-published-program-adapter.server";
 
 type CheckInFormsFeatureHandles = {
+  clientMediaConfig: ClientMediaStoreConfig;
   clientLookupFacade: Pick<ClientLookupFacade, "reachOfSubject">;
   clockPort: ClockPort;
   coachingEndedFacade: CoachingEndedFacade;
   database: DatabaseClient;
+  loggerPort: LoggerPort;
   publishedProgramFacade: PublishedProgramFacade;
   weeklyCheckInCallsFacade: WeeklyCheckInCallsFacade;
 };
 
+export type CheckInFormsComposition = {
+  feature: CheckInFormsFeature;
+  attachmentsCleanUp: ScheduledWork;
+};
+
 export function composeCheckInFormsFeature(
   handles: CheckInFormsFeatureHandles,
-): CheckInFormsFeature {
+): CheckInFormsComposition {
   const postgresCheckInFormsRepository = new PostgresCheckInFormsRepository(
     handles.database,
   );
@@ -45,8 +69,72 @@ export function composeCheckInFormsFeature(
     ),
     clockPort: handles.clockPort,
   };
+  const formWrites = {
+    coachingEndedPort: new SalesCoachingEndedAdapter(
+      handles.coachingEndedFacade,
+    ),
+    checkInFormsPort: postgresCheckInFormsRepository,
+    checkInFormIdsPort: new RandomCheckInFormIdsAdapter(),
+  };
+  const unitOfWork = createUnitOfWork(handles.database);
+  const checkInFormAttachmentsPort =
+    new PostgresCheckInFormAttachmentsRepository(handles.database);
+  const attachmentIncidentsPort = new CheckInFormsIncidentsAdapter(
+    handles.loggerPort,
+  );
+  const checkInFormAttachmentStorePort =
+    createCheckInFormAttachmentStoreAdapter(handles.clientMediaConfig);
+  const removeExpiredAttachmentsUseCase = new RemoveExpiredAttachmentsUseCase({
+    checkInFormAttachmentsPort,
+    checkInFormAttachmentStorePort,
+    clockPort: handles.clockPort,
+  });
 
-  return {
+  const feature: CheckInFormsFeature = {
+    checkInFormAttachmentsController: new CheckInFormAttachmentsController({
+      storeCheckInFormAttachmentFileUseCase:
+        new StoreCheckInFormAttachmentFileUseCase({
+          ownClientPort: formReads.ownClientPort,
+          attachmentContentsPort: new SharpAttachmentContentsAdapter(
+            createFileTypeReaderAdapter(),
+          ),
+          checkInFormAttachmentStorePort,
+          checkInFormAttachmentsPort,
+          attachmentIncidentsPort,
+          clockPort: handles.clockPort,
+        }),
+      recordCheckInFormAttachmentUseCase:
+        new RecordCheckInFormAttachmentUseCase({
+          ...formReads,
+          ...formWrites,
+          checkInFormAttachmentsPort,
+        }),
+      openCheckInFormAttachmentUseCase: new OpenCheckInFormAttachmentUseCase({
+        ownClientPort: formReads.ownClientPort,
+        checkInFormAttachmentsPort,
+        checkInFormAttachmentStorePort,
+        attachmentIncidentsPort,
+        clockPort: handles.clockPort,
+      }),
+      removeCheckInFormAttachmentUseCase:
+        new RemoveCheckInFormAttachmentUseCase({
+          ownClientPort: formReads.ownClientPort,
+          checkInFormsPort: formWrites.checkInFormsPort,
+          checkInFormAttachmentsPort,
+          attachmentIncidentsPort,
+          clockPort: handles.clockPort,
+        }),
+      discardCheckInFormAttachmentFilesUseCase:
+        new DiscardCheckInFormAttachmentFilesUseCase({
+          checkInFormAttachmentStorePort,
+        }),
+      discardUnrecordedCheckInFormAttachmentFileUseCase:
+        new DiscardUnrecordedCheckInFormAttachmentFileUseCase({
+          checkInFormAttachmentsPort,
+          checkInFormAttachmentStorePort,
+        }),
+      unitOfWork,
+    }),
     ownCheckInFormController: new OwnCheckInFormController({
       readOwnCheckInFormUseCase: new ReadOwnCheckInFormUseCase({
         ...formReads,
@@ -54,14 +142,22 @@ export function composeCheckInFormsFeature(
       }),
       sendCheckInFormUseCase: new SendCheckInFormUseCase({
         ...formReads,
-        coachingEndedPort: new SalesCoachingEndedAdapter(
-          handles.coachingEndedFacade,
-        ),
+        ...formWrites,
         zonedDaysPort: new WallClockZonedDaysAdapter(),
-        checkInFormsPort: postgresCheckInFormsRepository,
-        checkInFormIdsPort: new RandomCheckInFormIdsAdapter(),
+        checkInFormAttachmentsPort,
+        checkInFormAttachmentStorePort,
       }),
-      unitOfWork: createUnitOfWork(handles.database),
+      unitOfWork,
     }),
+  };
+
+  return {
+    feature,
+    attachmentsCleanUp: {
+      name: "check-in-form-attachments-clean-up",
+      firstRunAfterMs: 30_000,
+      everyMs: 30 * 60 * 1000,
+      run: () => removeExpiredAttachmentsUseCase.execute(),
+    },
   };
 }

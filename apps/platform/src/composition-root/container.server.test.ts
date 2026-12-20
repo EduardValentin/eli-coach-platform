@@ -45,6 +45,23 @@ function createRuntimeEnvironmentWithoutDatabase() {
   });
 }
 
+function stubProcessEnvironmentWithoutDatabase() {
+  for (const [name, value] of Object.entries({
+    APP_NAME: "eli-coach-platform",
+    ...CLERK_TEST_ENVIRONMENT,
+    ENVIRONMENT: "local",
+    NODE_ENV: "development",
+    PUBLIC_APP_URL: "https://eli.example",
+    STORE_ASSET_ROOT: storeAssetRoot,
+    CLIENT_RESOURCE_ROOT: clientResourceRoot,
+    EXERCISE_VIDEO_ROOT: exerciseVideoRoot,
+    RECIPE_PHOTO_ROOT: recipePhotoRoot,
+  })) {
+    vi.stubEnv(name, value);
+  }
+  vi.resetModules();
+}
+
 async function salesContextOf(
   container: PlatformContainer,
 ): Promise<RouterContextProvider> {
@@ -69,6 +86,7 @@ describe("platform container", () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllEnvs();
     vi.restoreAllMocks();
   });
@@ -103,22 +121,7 @@ describe("platform container", () => {
 
   it("creates the request-scoped container once", async () => {
     // arrange
-    vi.stubEnv("APP_NAME", "eli-coach-platform");
-    vi.stubEnv(
-      "CLERK_PUBLISHABLE_KEY",
-      CLERK_TEST_ENVIRONMENT.CLERK_PUBLISHABLE_KEY,
-    );
-    vi.stubEnv("CLERK_SECRET_KEY", CLERK_TEST_ENVIRONMENT.CLERK_SECRET_KEY);
-    vi.stubEnv("CLERK_SIGN_IN_URL", CLERK_TEST_ENVIRONMENT.CLERK_SIGN_IN_URL);
-    vi.stubEnv("CLERK_SIGN_UP_URL", CLERK_TEST_ENVIRONMENT.CLERK_SIGN_UP_URL);
-    vi.stubEnv("ENVIRONMENT", "local");
-    vi.stubEnv("NODE_ENV", "development");
-    vi.stubEnv("PUBLIC_APP_URL", "https://eli.example");
-    vi.stubEnv("STORE_ASSET_ROOT", storeAssetRoot);
-    vi.stubEnv("CLIENT_RESOURCE_ROOT", clientResourceRoot);
-    vi.stubEnv("EXERCISE_VIDEO_ROOT", exerciseVideoRoot);
-    vi.stubEnv("RECIPE_PHOTO_ROOT", recipePhotoRoot);
-    vi.resetModules();
+    stubProcessEnvironmentWithoutDatabase();
     const { getPlatformContainer } = await import("./container.server");
 
     // act
@@ -127,6 +130,24 @@ describe("platform container", () => {
 
     // assert
     expect(sameContainer).toBe(container);
+  });
+
+  it("starts scheduled work once, however often the started container is asked for", async () => {
+    // arrange
+    vi.useFakeTimers();
+    stubProcessEnvironmentWithoutDatabase();
+    const { startedPlatformContainer } = await import("./container.server");
+    const timersBefore = vi.getTimerCount();
+
+    // act
+    startedPlatformContainer();
+    const timersAfterTheFirstCall = vi.getTimerCount();
+    startedPlatformContainer();
+    startedPlatformContainer();
+
+    // assert
+    expect(timersAfterTheFirstCall).toBe(timersBefore + 1);
+    expect(vi.getTimerCount()).toBe(timersAfterTheFirstCall);
   });
 
   it("answers the waitlist snapshot without a database", async () => {

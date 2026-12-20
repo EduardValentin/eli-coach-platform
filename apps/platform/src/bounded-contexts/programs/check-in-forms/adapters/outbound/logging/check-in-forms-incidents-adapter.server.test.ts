@@ -1,0 +1,37 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { ConsoleLoggerAdapter } from "~/shared/logging/console-logger-adapter.server";
+
+import { CheckInFormsIncidentsAdapter } from "./check-in-forms-incidents-adapter.server";
+
+describe("CheckInFormsIncidentsAdapter", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("warns with the role and the attachment id and nothing else", () => {
+    // arrange
+    const consoleWarn = vi
+      .spyOn(console, "warn")
+      .mockImplementation(() => undefined);
+    const checkInFormsIncidentsAdapter = new CheckInFormsIncidentsAdapter(
+      new ConsoleLoggerAdapter(),
+    );
+
+    // act
+    checkInFormsIncidentsAdapter.attachmentAccessRefused({
+      requesterRole: "COACH",
+      attachmentId: "7c6c5a52-8f4f-4e5a-a2b7-5c3f6a9c1d22",
+    });
+
+    // assert
+    expect(consoleWarn).toHaveBeenCalledWith(
+      "Check-in form attachment access refused.",
+      {
+        eventCategory: "check_in_form_attachment_access_refused",
+        attachmentId: "7c6c5a52-8f4f-4e5a-a2b7-5c3f6a9c1d22",
+        requesterRole: "COACH",
+      },
+    );
+  });
+});

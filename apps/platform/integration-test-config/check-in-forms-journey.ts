@@ -1,6 +1,11 @@
 import { randomUUID } from "node:crypto";
+import { readdir, readFile, rm } from "node:fs/promises";
+import { join } from "node:path";
 
-import { CHECK_IN_FORMS_API_PATHS } from "~/bounded-contexts/programs/check-in-forms/public/paths";
+import {
+  CHECK_IN_FORMS_API_PATHS,
+  checkInFormAttachmentPath,
+} from "~/bounded-contexts/programs/check-in-forms/public/paths";
 
 import type { AccountSession, PlatformRig } from "./platform-rig";
 import { SIGNED_OUT } from "./training-programs-journey";
@@ -26,6 +31,7 @@ export type CheckInFormSendBody = {
   sendId: string;
   timeZone: unknown;
   answers: Partial<CheckInFormAnswersBody>;
+  attachments?: unknown;
 } & Record<string, unknown>;
 
 export type CheckInFormRow = {
@@ -48,6 +54,31 @@ export type CheckInFormRow = {
   nutritionComment: string | null;
   anythingElse: string | null;
 };
+
+export type AttachmentUpload = {
+  /** The id her browser made for this pick; a new one when not given. */
+  attachmentId?: string;
+  sendId: string;
+  name: string;
+  type: string;
+  bytes: Uint8Array;
+};
+
+export type CheckInFormAttachmentRow = {
+  id: string;
+  clientId: string;
+  sendId: string;
+  formId: string | null;
+  position: number | null;
+  kind: string;
+  fileName: string;
+  sizeBytes: number;
+  storedAt: Date;
+  storageKey: string;
+  keyId: string;
+};
+
+const ATTACHMENTS_FOLDER = "check-in-forms";
 
 export const VALID_ANSWERS: CheckInFormAnswersBody = {
   overallFeeling: 4,
@@ -76,26 +107,60 @@ export class CheckInFormsJourney {
     requester: Requester,
     body: CheckInFormSendBody | string,
   ): Promise<Response> {
-    const init: RequestInit = {
+    return this.post(requester, CHECK_IN_FORMS_API_PATHS.submissions, {
       body: typeof body === "string" ? body : JSON.stringify(body),
       headers: { "Content-Type": "application/json" },
       method: "POST",
-    };
+    });
+  }
 
-    if (requester === SIGNED_OUT) {
-      return this.rig.suite.request(
-        new Request(
-          this.rig.suite.url(CHECK_IN_FORMS_API_PATHS.submissions),
-          init,
-        ),
-      );
-    }
-
-    return this.rig.requestAs(
-      requester,
-      CHECK_IN_FORMS_API_PATHS.submissions,
-      init,
+  /** The request her form makes when she adds one file. */
+  addAttachment(
+    requester: Requester,
+    upload: AttachmentUpload,
+  ): Promise<Response> {
+    const form = new FormData();
+    form.set("attachmentId", upload.attachmentId ?? randomUUID());
+    form.set("sendId", upload.sendId);
+    form.set(
+      "file",
+      new File([new Uint8Array(upload.bytes)], upload.name, {
+        type: upload.type,
+      }),
     );
+
+    return this.postToAttachments(requester, { body: form });
+  }
+
+  /** The request that opens one file, as her form's link makes it. */
+  openAttachment(
+    requester: Requester,
+    attachmentId: string,
+  ): Promise<Response> {
+    return this.post(requester, checkInFormAttachmentPath(attachmentId), {
+      method: "GET",
+    });
+  }
+
+  /** The request her form makes when she removes one file. */
+  removeAttachment(
+    requester: Requester,
+    attachmentId: string,
+  ): Promise<Response> {
+    return this.post(requester, checkInFormAttachmentPath(attachmentId), {
+      method: "DELETE",
+    });
+  }
+
+  /** A request to the add address with a body written as given. */
+  postToAttachments(
+    requester: Requester,
+    init: Omit<RequestInit, "method">,
+  ): Promise<Response> {
+    return this.post(requester, CHECK_IN_FORMS_API_PATHS.attachments, {
+      ...init,
+      method: "POST",
+    });
   }
 
   /** A send of twelve valid answers in UTC, with a send identity of its own. */
@@ -106,6 +171,59 @@ export class CheckInFormsJourney {
       answers: VALID_ANSWERS,
       ...overrides,
     };
+  }
+
+  attachmentRowsOf(clientId: string): Promise<CheckInFormAttachmentRow[]> {
+    return this.rig.suite.postgres.queryRows<CheckInFormAttachmentRow>({
+      sql: `select id, client_id as "clientId", send_id as "sendId",
+          form_id as "formId", position, kind, file_name as "fileName",
+          size_bytes as "sizeBytes", stored_at as "storedAt",
+          storage_key as "storageKey", key_id as "keyId"
+        from app.check_in_form_attachments
+        where client_id = $1
+        order by stored_at, id`,
+      values: [clientId],
+    });
+  }
+
+  async storedAttachmentFileOf(
+    row: CheckInFormAttachmentRow,
+  ): Promise<Buffer | null> {
+    return readFile(join(this.rig.suite.mediaRoot(), row.storageKey)).catch(
+      whenMissing(null),
+    );
+  }
+
+  /** The file behind a record goes, as the in-memory store loses it on a restart. */
+  async loseStoredAttachmentFile(row: CheckInFormAttachmentRow): Promise<void> {
+    await rm(join(this.rig.suite.mediaRoot(), row.storageKey));
+  }
+
+  async storedAttachmentFileCountOf(clientId: string): Promise<number> {
+    const files = await readdir(
+      join(this.rig.suite.mediaRoot(), clientId, ATTACHMENTS_FOLDER),
+      { withFileTypes: true },
+    ).catch(whenMissing([]));
+
+    return files.filter((file) => file.isFile()).length;
+  }
+
+  /** The files tied to the form stored under this send identity, in their order. */
+  attachmentsOfForm(sendId: string): Promise<CheckInFormAttachmentRow[]> {
+    return this.rig.suite.postgres.queryRows<CheckInFormAttachmentRow>({
+      sql: `select attachment.id, attachment.client_id as "clientId",
+          attachment.send_id as "sendId", attachment.form_id as "formId",
+          attachment.position, attachment.kind,
+          attachment.file_name as "fileName",
+          attachment.size_bytes as "sizeBytes",
+          attachment.stored_at as "storedAt",
+          attachment.storage_key as "storageKey", attachment.key_id as "keyId"
+        from app.check_in_form_attachments attachment
+        join app.check_in_forms form on form.id = attachment.form_id
+        where form.send_id = $1
+        order by attachment.position`,
+      values: [sendId],
+    });
   }
 
   sentRowsOf(clientId: string): Promise<CheckInFormRow[]> {
@@ -125,4 +243,28 @@ export class CheckInFormsJourney {
       values: [clientId],
     });
   }
+
+  private post(
+    requester: Requester,
+    path: string,
+    init: RequestInit,
+  ): Promise<Response> {
+    if (requester === SIGNED_OUT) {
+      return this.rig.suite.request(
+        new Request(this.rig.suite.url(path), init),
+      );
+    }
+
+    return this.rig.requestAs(requester, path, init);
+  }
+}
+
+function whenMissing<T>(fallback: T): (error: unknown) => T {
+  return (error) => {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
+      throw error;
+    }
+
+    return fallback;
+  };
 }

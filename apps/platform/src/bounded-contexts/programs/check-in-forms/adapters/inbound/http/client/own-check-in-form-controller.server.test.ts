@@ -37,6 +37,12 @@ const ANONYMOUS_SESSION: ResolvedSession = { kind: "anonymous" };
 
 const SEND_ID = "5f1c3a8e-7b2d-4e6f-9a0b-1c2d3e4f5a6b";
 
+const LISTED_ATTACHMENT_IDS = [
+  "0b7e2f4c-1d3a-4c5b-8e6f-7a8b9c0d1e2f",
+  "9a8b7c6d-5e4f-4a3b-9c2d-1e0f2a3b4c5d",
+];
+const GONE_ATTACHMENT_ID = "3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f";
+
 const SUBMISSIONS_ADDRESS = "http://localhost/api/client/check-in-forms";
 
 const ANSWERS = {
@@ -118,6 +124,7 @@ describe("OwnCheckInFormController.send", () => {
             message: "Enter a whole number from 0 to 99.",
           },
         ],
+        attachmentsProblem: null,
       },
     });
     const body = validBody({
@@ -139,6 +146,7 @@ describe("OwnCheckInFormController.send", () => {
           message: "Enter a whole number from 0 to 99.",
         },
       ],
+      attachmentsProblem: null,
     });
     expect(sendCheckInForm).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -175,7 +183,73 @@ describe("OwnCheckInFormController.send", () => {
       sendId: SEND_ID,
       timeZone: "Europe/Bucharest",
       draft: ANSWERS,
+      attachmentIds: [],
     });
+  });
+
+  it("hands the use case her list of files in the order she sent it", async () => {
+    // arrange
+    const { ownCheckInFormController, sendCheckInForm } = createController({
+      result: { status: "sent" },
+    });
+    const body = validBody({ attachments: LISTED_ATTACHMENT_IDS });
+
+    // act
+    const response = await ownCheckInFormController.send(
+      sendArgs(CLIENT_SESSION, body),
+    );
+
+    // assert
+    expect(response.status).toBe(200);
+    expect(sendCheckInForm).toHaveBeenCalledWith(
+      expect.objectContaining({ attachmentIds: LISTED_ATTACHMENT_IDS }),
+    );
+  });
+
+  it("answers 400 for a list of files that names something other than an attachment id or names more than 64", async () => {
+    // arrange
+    const { ownCheckInFormController, sendCheckInForm } = createController({
+      result: { status: "sent" },
+    });
+    const bodies = [
+      validBody({ attachments: ["page-1.jpg"] }),
+      validBody({ attachments: LISTED_ATTACHMENT_IDS[0] }),
+      validBody({ attachments: Array(65).fill(LISTED_ATTACHMENT_IDS[0]) }),
+    ];
+
+    // act
+    const responses = await Promise.all(
+      bodies.map((body) =>
+        ownCheckInFormController.send(sendArgs(CLIENT_SESSION, body)),
+      ),
+    );
+
+    // assert
+    expect(responses.map(({ status }) => status)).toEqual([400, 400, 400]);
+    expect(sendCheckInForm).not.toHaveBeenCalled();
+  });
+
+  it("lets a send that fails inside its unit of work fail the request", async () => {
+    // arrange
+    const { ownCheckInFormController, sendCheckInForm, unitOfWork } =
+      createController({ result: { status: "sent" } });
+    sendCheckInForm.mockRejectedValue(
+      new Error("A listed check-in form attachment was no longer unsent."),
+    );
+
+    // act
+    const sent = ownCheckInFormController.send(
+      sendArgs(
+        CLIENT_SESSION,
+        validBody({ attachments: LISTED_ATTACHMENT_IDS }),
+      ),
+    );
+
+    // assert
+    await expect(sent).rejects.toThrow(
+      "A listed check-in form attachment was no longer unsent.",
+    );
+    expect(unitOfWork).toHaveBeenCalledOnce();
   });
 
   it.each([
@@ -212,11 +286,32 @@ describe("OwnCheckInFormController.send", () => {
         {
           status: "invalid",
           problems: [{ field: "painWhere", message: "Write a few words." }],
+          attachmentsProblem: null,
         },
         422,
         {
           status: "invalid",
           problems: [{ field: "painWhere", message: "Write a few words." }],
+          attachmentsProblem: null,
+        },
+      ],
+      [
+        {
+          status: "invalid",
+          problems: [],
+          attachmentsProblem: {
+            reason: "gone",
+            attachmentIds: [GONE_ATTACHMENT_ID],
+          },
+        },
+        422,
+        {
+          status: "invalid",
+          problems: [],
+          attachmentsProblem: {
+            reason: "gone",
+            attachmentIds: [GONE_ATTACHMENT_ID],
+          },
         },
       ],
       [

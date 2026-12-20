@@ -21,6 +21,7 @@ import {
 
 import { CHECK_IN_FORM_COPY, nextSendSentence } from "./check-in-form-copy";
 import { CheckInFormFields } from "./check-in-form-fields";
+import { useLogPages, type LogPages } from "./log-pages/use-log-pages";
 import {
   useSendCheckInForm,
   type CheckInFormSendOutcome,
@@ -43,6 +44,7 @@ type CheckInFormBodyProps = {
   view: OwnCheckInFormView;
   timeZone: string;
   sending: ReturnType<typeof useSendCheckInForm>;
+  logPages: LogPages;
 };
 
 const NO_PROBLEMS: readonly CheckInFormProblem[] = [];
@@ -70,7 +72,12 @@ function sendProblemOf(
   return `${CHECK_IN_FORM_COPY.alreadySent} ${nextSendSentence(outcome.nextSend, timeZone)}`;
 }
 
-function CheckInFormBody({ view, timeZone, sending }: CheckInFormBodyProps) {
+function CheckInFormBody({
+  view,
+  timeZone,
+  sending,
+  logPages,
+}: CheckInFormBodyProps) {
   if (view.state === "no-form") {
     return (
       <NoticeCard
@@ -92,9 +99,8 @@ function CheckInFormBody({ view, timeZone, sending }: CheckInFormBodyProps) {
     );
   }
 
-  const sendProblem = sending.sending
-    ? null
-    : sendProblemOf(sending.outcome, timeZone);
+  const outcome = sending.outcome;
+  const sendProblem = sending.sending ? null : sendProblemOf(outcome, timeZone);
 
   return (
     <div className="grid gap-6">
@@ -103,11 +109,13 @@ function CheckInFormBody({ view, timeZone, sending }: CheckInFormBodyProps) {
         className={cn(cardVariants({ variant: "panel" }), "p-6 sm:p-8 lg:p-10")}
       >
         <CheckInFormFields
+          attachmentsProblem={
+            outcome?.kind === "invalid" ? outcome.attachmentsProblem : null
+          }
+          logPages={logPages}
           onSend={sending.send}
           problems={
-            sending.outcome?.kind === "invalid"
-              ? sending.outcome.problems
-              : NO_PROBLEMS
+            outcome?.kind === "invalid" ? outcome.problems : NO_PROBLEMS
           }
           sending={sending.sending}
         />
@@ -124,6 +132,7 @@ export function CheckInFormScreen({
   const timeZone = useCalendarDayTimeZone();
   const heading = useRef<HTMLHeadingElement>(null);
   const sending = useSendCheckInForm();
+  const logPages = useLogPages(sending.sendId);
   const confirmed = sending.outcome?.kind === "sent";
 
   useEffect(() => {
@@ -158,7 +167,12 @@ export function CheckInFormScreen({
         )}
       </div>
       {!confirmed && (
-        <CheckInFormBody sending={sending} timeZone={timeZone} view={view} />
+        <CheckInFormBody
+          logPages={logPages}
+          sending={sending}
+          timeZone={timeZone}
+          view={view}
+        />
       )}
     </div>
   );

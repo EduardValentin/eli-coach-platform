@@ -3,7 +3,11 @@ import sharp, { type Sharp } from "sharp";
 const INPUT_PIXEL_LIMIT = 60_000_000;
 const ACCEPTED_FORMATS: ReadonlySet<string> = new Set(["jpeg", "png", "webp"]);
 
-export type ImageEncoding = { format: "jpeg" | "webp"; quality: number };
+export type ImageEncoding = {
+  format: "jpeg" | "webp";
+  quality: number;
+  flattenOn?: string;
+};
 
 type ImageSize = { width: number; height: number };
 
@@ -54,13 +58,18 @@ function fittedInside(
   longEdge: number,
   encoding: ImageEncoding,
 ): Promise<Uint8Array> {
-  return image
-    .resize({
-      width: longEdge,
-      height: longEdge,
-      fit: "inside",
-      withoutEnlargement: true,
-    })
+  const fitted = image.resize({
+    width: longEdge,
+    height: longEdge,
+    fit: "inside",
+    withoutEnlargement: true,
+  });
+  const opaque =
+    encoding.flattenOn === undefined
+      ? fitted
+      : fitted.flatten({ background: encoding.flattenOn });
+
+  return opaque
     .toFormat(encoding.format, { quality: encoding.quality })
     .toBuffer();
 }

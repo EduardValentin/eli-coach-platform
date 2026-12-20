@@ -7,8 +7,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { createClientAvatarStoreAdapter } from "./create-client-avatar-store-adapter.server";
 import { createProgressPhotoStoreAdapter } from "./create-progress-photo-store-adapter.server";
-import { EncryptedFilesystemClientMediaStoreAdapter } from "./encrypted-filesystem-client-media-store-adapter.server";
-import { InMemoryClientMediaStoreAdapter } from "./in-memory-client-media-store-adapter.server";
+import { EncryptedFilesystemClientMediaStoreAdapter } from "~/shared/private-files/encrypted-filesystem-client-media-store-adapter.server";
+import { InMemoryClientMediaStoreAdapter } from "~/shared/private-files/in-memory-client-media-store-adapter.server";
 
 const KEY = "q83vEjRWeJCrze8SNFZ4kKvN7xI0VniQq83vEjRWeJA=";
 const RESOURCE_ROOT = "/srv/client-resources";
@@ -36,6 +36,44 @@ describe("client media stores", () => {
       CLIENT_RESOURCE_ROOT: RESOURCE_ROOT,
     };
   }
+
+  function memoryConfig(): ClientFilesConfig {
+    return {
+      CLIENT_MEDIA_PROVIDER: "memory",
+      CLIENT_RESOURCE_ROOT: RESOURCE_ROOT,
+    };
+  }
+
+  it.each([
+    { clientId: "..", entryId: "entry-1", photoId: "photo-1" },
+    { clientId: "client-1", entryId: "a/b", photoId: "photo-1" },
+    { clientId: "client-1", entryId: "entry-1", photoId: "" },
+  ])("refuses to store for the owner %j", async (owner) => {
+    // arrange
+    const progressPhotoStorePort =
+      createProgressPhotoStoreAdapter(memoryConfig());
+
+    // act
+    const storing = progressPhotoStorePort.store(owner, new Uint8Array([1]));
+
+    // assert
+    await expect(storing).rejects.toThrow("Invalid progress photo owner.");
+  });
+
+  it.each([
+    { clientId: "..", avatarId: "avatar-1" },
+    { clientId: "client-1", avatarId: "a/b" },
+  ])("refuses to store an avatar for the owner %j", async (owner) => {
+    // arrange
+    const clientAvatarStorePort =
+      createClientAvatarStoreAdapter(memoryConfig());
+
+    // act
+    const storing = clientAvatarStorePort.store(owner, new Uint8Array([1]));
+
+    // assert
+    await expect(storing).rejects.toThrow("Invalid client avatar owner.");
+  });
 
   it("returns the in-memory double for the memory provider", () => {
     // arrange

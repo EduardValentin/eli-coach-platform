@@ -47,6 +47,12 @@ const server = app.listen(port, (error) => {
   }
 
   console.log(`[platform] http://localhost:${port}`);
+
+  try {
+    build.startScheduledWork();
+  } catch (startError) {
+    console.error("[platform] Scheduled work did not start.", startError);
+  }
 });
 
 for (const signal of ["SIGTERM", "SIGINT"]) {

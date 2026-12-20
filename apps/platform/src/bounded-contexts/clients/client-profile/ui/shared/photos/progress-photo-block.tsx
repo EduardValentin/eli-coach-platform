@@ -4,7 +4,7 @@ import {
   ProgressPhoto,
   type ProgressPhotoView,
 } from "~/bounded-contexts/clients/client-profile/domain/client-profile";
-import { cn } from "~/shared/design-system/lib";
+import { cn, usePreviewUrl } from "~/shared/design-system/lib";
 import {
   Card,
   CheckboxField,
@@ -13,7 +13,7 @@ import {
   MediaRemoveButton,
 } from "~/shared/design-system/primitives";
 import { Image as ImageIcon } from "lucide-react";
-import { useEffect, useId, useState, type ChangeEvent } from "react";
+import { useId, useState, type ChangeEvent } from "react";
 
 import { MEASUREMENTS_COPY } from "~/bounded-contexts/clients/client-profile/public/measurements";
 import { PROGRESS_PHOTO_CONSENT_COPY } from "~/bounded-contexts/clients/client-profile/public/progress-photo-consent";
@@ -59,19 +59,6 @@ function locksPhotos(consent: ProgressPhotoConsent): boolean {
 
 function acceptsPhoto(file: File): boolean {
   return ProgressPhoto.accepts({ mimeType: file.type, sizeBytes: file.size });
-}
-
-function usePreviewUrl(photo: File): string | undefined {
-  const [previewUrl, setPreviewUrl] = useState<string>();
-
-  useEffect(() => {
-    const url = URL.createObjectURL(photo);
-    setPreviewUrl(url);
-
-    return () => URL.revokeObjectURL(url);
-  }, [photo]);
-
-  return previewUrl;
 }
 
 function PhotoPreview({

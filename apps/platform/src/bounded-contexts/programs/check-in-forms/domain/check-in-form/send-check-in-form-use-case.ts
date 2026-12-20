@@ -3,6 +3,12 @@ import type { ClockPort } from "../clock-port";
 import { CalendarDay } from "./calendar-day";
 import { CheckInForm } from "./check-in-form";
 import {
+  type AttachmentsProblem,
+  CheckInFormAttachment,
+} from "./check-in-form-attachment";
+import type { CheckInFormAttachmentStorePort } from "./check-in-form-attachment-store-port";
+import type { CheckInFormAttachmentsPort } from "./check-in-form-attachments-port";
+import {
   CheckInFormAnswers,
   type CheckInFormDraft,
   type CheckInFormProblem,
@@ -22,7 +28,11 @@ import type { ZonedDaysPort } from "./zoned-days-port";
 export type SendCheckInFormResult =
   | { status: "sent" }
   | { status: "no-client" | "coaching-ended" | "no-form" }
-  | { status: "invalid"; problems: CheckInFormProblem[] }
+  | {
+      status: "invalid";
+      problems: CheckInFormProblem[];
+      attachmentsProblem: AttachmentsProblem | null;
+    }
   | { status: "already-sent"; nextSend: NextSend };
 
 type SendCheckInFormCommand = {
@@ -30,6 +40,7 @@ type SendCheckInFormCommand = {
   sendId: string;
   timeZone: string | null;
   draft: CheckInFormDraft;
+  attachmentIds: readonly string[];
 };
 
 type SendCheckInFormUseCaseOptions = {
@@ -40,6 +51,14 @@ type SendCheckInFormUseCaseOptions = {
   zonedDaysPort: ZonedDaysPort;
   checkInFormsPort: Pick<CheckInFormsPort, "listSentLocked" | "add">;
   checkInFormIdsPort: CheckInFormIdsPort;
+  checkInFormAttachmentsPort: Pick<
+    CheckInFormAttachmentsPort,
+    "listUnsentOf" | "tie"
+  >;
+  checkInFormAttachmentStorePort: Pick<
+    CheckInFormAttachmentStorePort,
+    "exists"
+  >;
   clockPort: ClockPort;
 };
 
@@ -65,12 +84,21 @@ export class SendCheckInFormUseCase {
       return { status: "sent" };
     }
 
+    const sentAt = this.options.clockPort.now();
     const validated = CheckInFormAnswers.from(command.draft);
-    if (validated.status === "invalid") {
-      return { status: "invalid", problems: validated.problems };
+    const attachmentsProblem = await this.attachmentsProblemOf({
+      command,
+      clientId: sender.clientId,
+      sentAt,
+    });
+    if (validated.status === "invalid" || attachmentsProblem !== null) {
+      return {
+        status: "invalid",
+        problems: validated.status === "invalid" ? validated.problems : [],
+        attachmentsProblem,
+      };
     }
 
-    const sentAt = this.options.clockPort.now();
     const turn = await this.turnAt({
       sender,
       sentAt,
@@ -81,9 +109,10 @@ export class SendCheckInFormUseCase {
       return { status: "already-sent", nextSend: standing.nextSend };
     }
 
+    const formId = this.options.checkInFormIdsPort.generate();
     await this.options.checkInFormsPort.add(
       CheckInForm.sent({
-        id: this.options.checkInFormIdsPort.generate(),
+        id: formId,
         clientId: sender.clientId,
         programId: sender.program.programId,
         sendId: command.sendId,
@@ -92,8 +121,59 @@ export class SendCheckInFormUseCase {
         answers: validated.answers,
       }),
     );
+    await this.tieListed({ formId, attachmentIds: command.attachmentIds });
 
     return { status: "sent" };
+  }
+
+  private async attachmentsProblemOf(sending: {
+    command: SendCheckInFormCommand;
+    clientId: string;
+    sentAt: Date;
+  }): Promise<AttachmentsProblem | null> {
+    const { attachmentIds, sendId } = sending.command;
+    if (attachmentIds.length === 0) {
+      return null;
+    }
+
+    const unsent = await this.options.checkInFormAttachmentsPort.listUnsentOf(
+      sending.clientId,
+    );
+    const listed = unsent.filter(
+      (attachment) =>
+        attachmentIds.includes(attachment.toSnapshot().id) &&
+        attachment.wasAddedUnder(sendId) &&
+        !attachment.isGoneAt(sending.sentAt),
+    );
+    const sendable: string[] = [];
+    for (const attachment of listed) {
+      const { id, reference } = attachment.toSnapshot();
+      if (await this.options.checkInFormAttachmentStorePort.exists(reference)) {
+        sendable.push(id);
+      }
+    }
+
+    return CheckInFormAttachment.listedProblemOf({
+      listed: attachmentIds,
+      sendable,
+    });
+  }
+
+  private async tieListed(tying: {
+    formId: string;
+    attachmentIds: readonly string[];
+  }): Promise<void> {
+    if (tying.attachmentIds.length === 0) {
+      return;
+    }
+
+    const tied = await this.options.checkInFormAttachmentsPort.tie(tying);
+    // Throwing fails her unit of work, so neither the form nor any tie is kept.
+    if (tied !== tying.attachmentIds.length) {
+      throw new Error(
+        "A listed check-in form attachment was no longer unsent when the form was stored.",
+      );
+    }
   }
 
   private async senderOf(authSubjectId: string): Promise<Sender> {

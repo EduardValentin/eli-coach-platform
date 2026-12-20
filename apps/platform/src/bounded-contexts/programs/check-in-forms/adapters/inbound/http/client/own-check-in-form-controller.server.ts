@@ -66,6 +66,7 @@ export class OwnCheckInFormController {
         sendId: request.data.sendId,
         timeZone: request.data.timeZone,
         draft: request.data.answers,
+        attachmentIds: request.data.attachments,
       }),
     );
 
@@ -100,6 +101,7 @@ function answerTo(result: SendCheckInFormResult): Response {
         checkInFormProblemsSchema.parse({
           status: "invalid",
           problems: result.problems,
+          attachmentsProblem: result.attachmentsProblem,
         }),
         { status: 422 },
       );

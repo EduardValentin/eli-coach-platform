@@ -195,7 +195,7 @@ export const PRIVACY_POLICY = {
             {
               term: "Coaching and training data",
               description: [
-                "For clients: the onboarding profile (name, age, gender), unit preferences, calorie and macro targets, training goals, assigned plans, logged workouts (weights, repetitions, rest times, exercise swaps, personal records), check-in schedules, the answers in the check-in forms you send your coach (how you felt, your energy and sleep, the sessions you did, what went well and what was hard, how easy the nutrition guidance was to follow, and your comments), and messages exchanged with the coach.",
+                "For clients: the onboarding profile (name, age, gender), unit preferences, calorie and macro targets, training goals, assigned plans, logged workouts (weights, repetitions, rest times, exercise swaps, personal records), check-in schedules, the answers in the check-in forms you send your coach (how you felt, your energy and sleep, the sessions you did, what went well and what was hard, how easy the nutrition guidance was to follow, and your comments), the photos or PDF of your log pages that you attach to a check-in form, with each file's name, type, size and the time you added it, and messages exchanged with the coach.",
               ],
             },
             {
@@ -393,7 +393,15 @@ export const PRIVACY_POLICY = {
         {
           kind: "paragraph",
           content: [
-            "Measurements, progress photos, and shared files are stored on the same Hetzner infrastructure in Germany that hosts the application and database. No additional provider stores or processes them.",
+            "The photos or PDF of your log pages that you attach to a check-in form are processed so that your coach sees what you did, as part of the coaching service you purchased under ",
+            gdprContractLink,
+            ". They are visible only to you and your coach. A photo is saved without the location your phone adds to it. Anything about your health that you wrote on a page is handled under the explicit consent you gave during onboarding.",
+          ],
+        },
+        {
+          kind: "paragraph",
+          content: [
+            "Measurements, progress photos, check-in form files, and shared files are stored on the same Hetzner infrastructure in Germany that hosts the application and database. No additional provider stores or processes them.",
           ],
         },
       ],
@@ -588,7 +596,7 @@ export const PRIVACY_POLICY = {
             {
               term: "Hetzner",
               description: [
-                "The application, the PostgreSQL database, and the files stored on the platform (progress photos and files shared by your coach) are hosted on Hetzner infrastructure in Germany.",
+                "The application, the PostgreSQL database, and the files stored on the platform (progress photos, check-in form files and files shared by your coach) are hosted on Hetzner infrastructure in Germany.",
               ],
             },
             {
@@ -669,6 +677,9 @@ export const PRIVACY_POLICY = {
             ],
             [
               "A progress photo is deleted when you remove it in the app, when you withdraw your consent, or when your account data is erased, and at the latest with the rest of your coaching data.",
+            ],
+            [
+              "A file you add to a check-in form and do not send is deleted within a day of adding it, and one you remove before sending is deleted at once. Files you sent are kept with your check-in form and removed with the rest of your coaching data.",
             ],
             [
               "A file shared by your coach is deleted when your coach removes it or when your account data is erased, and at the latest with the rest of your coaching data. After your coaching ends you can no longer open shared files in the app, and they stay on your coach's record of you until they are deleted.",

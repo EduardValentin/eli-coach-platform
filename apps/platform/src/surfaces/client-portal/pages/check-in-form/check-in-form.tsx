@@ -22,7 +22,8 @@ export const shouldRevalidate: ShouldRevalidateFunction = ({
   defaultShouldRevalidate,
   formAction,
 }) =>
-  formAction === CHECK_IN_FORMS_API_PATHS.submissions
+  formAction === CHECK_IN_FORMS_API_PATHS.submissions ||
+  formAction?.startsWith(CHECK_IN_FORMS_API_PATHS.attachments)
     ? false
     : defaultShouldRevalidate;
 

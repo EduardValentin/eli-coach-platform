@@ -43,6 +43,7 @@ type SentRequest = {
     sendId: string;
     timeZone: string;
     answers: Record<string, unknown>;
+    attachments: string[];
   };
 };
 
@@ -275,7 +276,7 @@ afterAll(() => {
 });
 
 describe("the check-in form", () => {
-  it("asks the twelve answers and nothing about her cycle, body weight, measurements or attachments", async () => {
+  it("asks the twelve answers and nothing about her cycle, body weight or measurements", async () => {
     // arrange
     const user = userEvent.setup();
     renderScreen(OPEN);
@@ -288,10 +289,8 @@ describe("the check-in form", () => {
     expect(within(form).getAllByRole("radiogroup")).toHaveLength(5);
     expect(within(form).getAllByRole("spinbutton")).toHaveLength(1);
     expect(within(form).getAllByRole("textbox")).toHaveLength(6);
-    expect(form).not.toHaveTextContent(
-      /cycle|period|weight|measurement|photo|attach/i,
-    );
-    expect(form.querySelector('input[type="file"]')).toBeNull();
+    expect(form).not.toHaveTextContent(/cycle|period|\bweight\b|measurement/i);
+    expect(form.querySelectorAll('input[type="file"]')).toHaveLength(1);
   });
 
   it("names every question, groups each 1-to-5 answer and the pain answer, and marks the required ones", async () => {
@@ -527,6 +526,7 @@ describe("the check-in form", () => {
       ),
       timeZone: HER_TIME_ZONE,
       answers: VALID_ANSWERS,
+      attachments: [],
     });
     expect(router.state.location.pathname).toBe(CLIENT_CHECK_IN_FORM_PATH);
     expect(router.state.location.search).toBe("");
@@ -875,6 +875,8 @@ describe("the check-in form", () => {
     note();
     await user.tab();
     note();
+    await user.tab();
+    note();
     await user.keyboard("{Enter}");
 
     // assert
@@ -890,6 +892,7 @@ describe("the check-in form", () => {
       "radio:1",
       "textarea:",
       "textarea:",
+      "input:",
       `button:${SEND}`,
     ]);
     await screen.findByText(CONFIRMED);
@@ -903,7 +906,7 @@ describe("the check-in form", () => {
     const user = userEvent.setup();
     answerSends(sent);
     renderScreen(OPEN);
-    const status = screen.getByRole("status");
+    const [status] = screen.getAllByRole("status");
     const emptyBeforeSending = status.textContent;
     await fillValidForm(user);
 
