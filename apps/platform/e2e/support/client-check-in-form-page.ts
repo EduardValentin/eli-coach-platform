@@ -7,6 +7,7 @@ import {
 } from "~/bounded-contexts/programs/check-in-forms/public/paths";
 
 import { tabTo } from "./keyboard";
+import type { SampleResource } from "./sample-resources";
 
 const SUBMISSIONS_PATH = new RegExp(
   `^${CHECK_IN_FORMS_API_PATHS.submissions}(?:\\.data)?$`,
@@ -15,6 +16,8 @@ const TITLE = "Check-in form";
 const SEND = "Send to my coach";
 const CONFIRMATION = "Your coach has your check-in form";
 const CHECK_IN_CALLS_LINK = "Go to check-in calls";
+const LOG_PAGES_CAPTION = /^Photos of your log pages/;
+const LOG_PAGES_PICKER = "Add photos or a PDF";
 const RATING_STEPS = 5;
 const KEY_HOLD_MS = 50;
 const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000;
@@ -172,7 +175,49 @@ export class ClientCheckInFormPage {
     );
   }
 
-  async sendByKeyboard(): Promise<void> {
+  private get logPages(): Locator {
+    return this.form.getByRole("group", { name: LOG_PAGES_CAPTION });
+  }
+
+  logPage(name: string): Locator {
+    return this.logPages.getByRole("listitem", { name, exact: true });
+  }
+
+  async addLogPages(files: readonly SampleResource[]): Promise<void> {
+    await this.logPages
+      .getByLabel(LOG_PAGES_PICKER, { exact: true })
+      .setInputFiles([...files]);
+  }
+
+  async removeLogPage(name: string): Promise<void> {
+    const remove = this.logPage(name).getByRole("button", {
+      name: `Remove ${name}`,
+      exact: true,
+    });
+
+    await tabTo(this.page, remove);
+    await this.page.keyboard.press("Enter");
+  }
+
+  logPagesProblem(): Locator {
+    return this.logPages.getByRole("status");
+  }
+
+  async expectFocusInLogPages(): Promise<void> {
+    await expect(this.logPages.locator(":focus")).toHaveCount(1);
+  }
+
+  async attachmentIdOf(name: string): Promise<string> {
+    const href = await this.logPage(name)
+      .getByRole("link", { name, exact: true })
+      .getAttribute("href");
+    const id = href?.split("/").at(-1);
+    if (!id) throw new Error(`The log page ${name} has no attachment address.`);
+
+    return id;
+  }
+
+  async sendByKeyboard(): Promise<{ attachments: string[] }> {
     const sent = this.page.waitForResponse(
       (response) =>
         response.request().method() === "POST" &&
@@ -181,7 +226,10 @@ export class ClientCheckInFormPage {
 
     await tabTo(this.page, this.sendButton);
     await this.page.keyboard.press("Enter");
-    expect((await sent).ok()).toBe(true);
+    const response = await sent;
+    expect(response.ok()).toBe(true);
+
+    return response.request().postDataJSON() as { attachments: string[] };
   }
 
   async expectConfirmation(): Promise<void> {
