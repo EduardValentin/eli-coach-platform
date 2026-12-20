@@ -55,7 +55,7 @@ export class PostgresCheckInFormsRepository implements CheckInFormsPort {
       .from(checkInFormsTable)
       .where(eq(checkInFormsTable.id, formId));
 
-    return rows.length === 0 ? null : checkInFormOf(rows[0]);
+    return rows.length === 0 ? null : this.checkInFormOf(rows[0]);
   }
 
   async add(checkInForm: CheckInForm): Promise<void> {
@@ -69,30 +69,30 @@ export class PostgresCheckInFormsRepository implements CheckInFormsPort {
       throw new Error("The check-in form could not be stored.");
     }
   }
-}
 
-function checkInFormOf(
-  row: typeof checkInFormsTable.$inferSelect,
-): CheckInForm {
-  const {
-    id,
-    clientId,
-    programId,
-    sendId,
-    sentAt,
-    planWeek,
-    weeklyCallId,
-    ...answers
-  } = row;
+  private checkInFormOf(
+    row: typeof checkInFormsTable.$inferSelect,
+  ): CheckInForm {
+    const {
+      id,
+      clientId,
+      programId,
+      sendId,
+      sentAt,
+      planWeek,
+      weeklyCallId,
+      ...answers
+    } = row;
 
-  return CheckInForm.reconstitute({
-    id,
-    clientId,
-    programId,
-    sendId,
-    sentAt,
-    planWeek,
-    weeklyCallId,
-    answers,
-  });
+    return CheckInForm.reconstitute({
+      id,
+      clientId,
+      programId,
+      sendId,
+      sentAt,
+      planWeek,
+      weeklyCallId,
+      answers,
+    });
+  }
 }
