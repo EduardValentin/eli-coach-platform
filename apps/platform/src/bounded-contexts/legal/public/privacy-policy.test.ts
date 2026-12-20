@@ -160,7 +160,7 @@ describe("privacy policy content", () => {
   test("names the check-in form's answers among what is collected from clients", () => {
     // arrange
     const checkInAnswers =
-      "Coaching and training data: For clients: the onboarding profile (name, age, gender), unit preferences, calorie and macro targets, training goals, assigned plans, logged workouts (weights, repetitions, rest times, exercise swaps, personal records), check-in schedules, the answers in the check-in forms you send your coach (how you felt, your energy and sleep, the sessions you did, what went well and what was hard, how easy the nutrition guidance was to follow, and your comments), and messages exchanged with the coach.";
+      "Coaching and training data: For clients: the onboarding profile (name, age, gender), unit preferences, calorie and macro targets, training goals, assigned plans, logged workouts (weights, repetitions, rest times, exercise swaps, personal records), check-in schedules, the answers in the check-in forms you send your coach (how you felt, your energy and sleep, the sessions you did, what went well and what was hard, how easy the nutrition guidance was to follow, and your comments), the photos or PDF of your log pages that you attach to a check-in form, with each file's name, type, size and the time you added it, and messages exchanged with the coach.";
 
     // act
     const storedData = sectionText("personal-data-and-purposes");
@@ -183,6 +183,42 @@ describe("privacy policy content", () => {
     // assert
     expect(storedData).toContain(collected);
     expect(healthSection).toContain(explained);
+  });
+
+  test("names the log page files she attaches to a check-in form among the data it stores", () => {
+    // arrange
+    const attachments =
+      "the photos or PDF of your log pages that you attach to a check-in form, with each file's name, type, size and the time you added it";
+
+    // act
+    const storedData = sectionText("personal-data-and-purposes");
+
+    // assert
+    expect(storedData).toContain(attachments);
+  });
+
+  test("says how her log page files are used, who sees them and where they are stored", () => {
+    // arrange
+    const use =
+      "The photos or PDF of your log pages that you attach to a check-in form are processed so that your coach sees what you did, as part of the coaching service you purchased under Article 6(1)(b) GDPR. They are visible only to you and your coach. A photo is saved without the location your phone adds to it. Anything about your health that you wrote on a page is handled under the explicit consent you gave during onboarding.";
+
+    // act
+    const section = sectionText("measurements-photos-and-shared-files");
+
+    // assert
+    expect(section).toContain(use);
+  });
+
+  test("says when her log page files are deleted", () => {
+    // arrange
+    const deletion =
+      "A file you add to a check-in form and do not send is deleted within a day of adding it, and one you remove before sending is deleted at once. Files you sent are kept with your check-in form and removed with the rest of your coaching data.";
+
+    // act
+    const retention = sectionText("retention");
+
+    // assert
+    expect(retention).toContain(deletion);
   });
 
   test("keeps version 2.3 and its effective date", () => {
@@ -257,9 +293,9 @@ describe("privacy policy content", () => {
   test("keeps measurements, photos and shared files with the host of the application and database, adding no provider", () => {
     // arrange
     const sameHost =
-      "Measurements, progress photos, and shared files are stored on the same Hetzner infrastructure in Germany that hosts the application and database. No additional provider stores or processes them.";
+      "Measurements, progress photos, check-in form files, and shared files are stored on the same Hetzner infrastructure in Germany that hosts the application and database. No additional provider stores or processes them.";
     const hetzner =
-      "Hetzner: The application, the PostgreSQL database, and the files stored on the platform (progress photos and files shared by your coach) are hosted on Hetzner infrastructure in Germany.";
+      "Hetzner: The application, the PostgreSQL database, and the files stored on the platform (progress photos, check-in form files and files shared by your coach) are hosted on Hetzner infrastructure in Germany.";
 
     // act
     const section = sectionText("measurements-photos-and-shared-files");
