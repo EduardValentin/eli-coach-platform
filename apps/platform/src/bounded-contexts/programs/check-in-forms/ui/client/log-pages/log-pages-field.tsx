@@ -1,11 +1,12 @@
 import {
-  Card,
-  FieldCaption,
+  cardVariants,
   FieldError,
   FieldHint,
   FileDropzone,
   LabelSuffix,
+  Legend,
 } from "~/shared/design-system/primitives";
+import { cn, describedByOf } from "~/shared/design-system/lib";
 import {
   useEffect,
   useId,
@@ -83,6 +84,7 @@ export function LogPagesField({
   ref,
 }: LogPagesFieldProps) {
   const captionId = useId();
+  const hintId = useId();
   const problemId = useId();
   const { list, uploadFraction } = logPages;
   const picker = useRef<HTMLInputElement>(null);
@@ -126,6 +128,10 @@ export function LogPagesField({
     logPages.leave(key);
   };
 
+  const notRemoved = (name: string) => {
+    setAnnouncement(COPY.announce.notRemoved(name));
+  };
+
   const retry = (key: string) => {
     logPages.retry(key);
     removeButtons.current.get(key)?.focus();
@@ -140,54 +146,52 @@ export function LogPagesField({
   };
 
   return (
-    <Card
-      aria-describedby={problem ? problemId : undefined}
-      aria-labelledby={captionId}
-      className="grid gap-4"
-      role="group"
-      variant="inset"
+    <fieldset
+      aria-describedby={describedByOf(hintId, problem ? problemId : undefined)}
+      className={cn(cardVariants({ variant: "inset" }), "min-w-0")}
     >
-      <div className="grid gap-2">
-        <FieldCaption
-          className="flex flex-wrap items-baseline gap-1.5"
-          id={captionId}
-        >
-          {COPY.caption} <LabelSuffix>{COPY.optional}</LabelSuffix>
-        </FieldCaption>
-        <FieldHint id={`${captionId}-hint`}>{COPY.hint}</FieldHint>
+      <Legend
+        className="float-left mb-2 flex w-full flex-wrap items-baseline gap-1.5"
+        id={captionId}
+      >
+        {COPY.caption} <LabelSuffix>{COPY.optional}</LabelSuffix>
+      </Legend>
+      <div className="clear-both grid gap-4">
+        <FieldHint id={hintId}>{COPY.hint}</FieldHint>
+
+        <FileDropzone
+          accept={ACCEPTED_TYPES}
+          disabled={disabled || full || formIsClosed(list)}
+          hint={full ? COPY.full : COPY.limits}
+          multiple
+          onFilesChosen={logPages.add}
+          prompt={COPY.prompt}
+          ref={picker}
+        />
+
+        {list.pages.length > 0 && (
+          <ul aria-labelledby={captionId} className="grid gap-4">
+            {list.pages.map((page) => (
+              <LogPageRow
+                key={page.key}
+                disabled={disabled}
+                onLeave={leave}
+                onNotRemoved={notRemoved}
+                onRetry={retry}
+                page={page}
+                removeRef={removeRefFor(page.key)}
+                uploadFraction={uploadFraction}
+              />
+            ))}
+          </ul>
+        )}
+
+        <FieldError id={problemId} message={problem} tabIndex={-1} />
+
+        <p className="sr-only" role="status">
+          {announcement}
+        </p>
       </div>
-
-      <FileDropzone
-        accept={ACCEPTED_TYPES}
-        disabled={disabled || full || formIsClosed(list)}
-        hint={full ? COPY.full : COPY.limits}
-        multiple
-        onFilesChosen={logPages.add}
-        prompt={COPY.prompt}
-        ref={picker}
-      />
-
-      {list.pages.length > 0 && (
-        <ul aria-labelledby={captionId} className="grid gap-4">
-          {list.pages.map((page) => (
-            <LogPageRow
-              key={page.key}
-              disabled={disabled}
-              onLeave={leave}
-              onRetry={retry}
-              page={page}
-              removeRef={removeRefFor(page.key)}
-              uploadFraction={uploadFraction}
-            />
-          ))}
-        </ul>
-      )}
-
-      <FieldError id={problemId} message={problem} tabIndex={-1} />
-
-      <p className="sr-only" role="status">
-        {announcement}
-      </p>
-    </Card>
+    </fieldset>
   );
 }

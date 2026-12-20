@@ -621,7 +621,59 @@ describe("the log pages part of the check-in form", () => {
     // assert
     expect(await within(row("a.jpg")).findByText(NOT_REMOVED)).toBeVisible();
     expect(row("a.jpg")).toHaveTextContent(ADDED);
+    expect(within(part()).getByRole("status")).toHaveTextContent(
+      "a.jpg was not removed. Try again.",
+    );
   });
+
+  it("takes the file's row away when the server says it is already gone", async () => {
+    // arrange
+    const user = setUp();
+    answerAdds(added);
+    answerRemovals(() => new HttpResponse(null, { status: 404 }));
+    renderScreen();
+    await addFiles(user, photo("a.jpg"));
+    await untilAdded("a.jpg");
+
+    // act
+    await remove(user, "a.jpg");
+
+    // assert
+    await waitFor(() => expect(queryRow("a.jpg")).toBeNull());
+  });
+
+  it.each([
+    [
+      "she is signed out",
+      () =>
+        new HttpResponse("<html>Sign in</html>", {
+          status: 401,
+          headers: { "Content-Type": "text/html" },
+        }),
+    ],
+    ["the check-in form is already sent", () => refused("already-sent", 409)],
+  ])(
+    "keeps the file and says it was not removed when %s",
+    async (_case, answer) => {
+      // arrange
+      const user = setUp();
+      answerAdds(added);
+      answerRemovals(answer);
+      renderScreen();
+      await addFiles(user, photo("a.jpg"));
+      await untilAdded("a.jpg");
+
+      // act
+      await remove(user, "a.jpg");
+
+      // assert
+      expect(await within(row("a.jpg")).findByText(NOT_REMOVED)).toBeVisible();
+      expect(row("a.jpg")).toHaveTextContent(ADDED);
+      expect(within(part()).getByRole("status")).toHaveTextContent(
+        "a.jpg was not removed. Try again.",
+      );
+    },
+  );
 
   it("stops an upload when she removes the file, and does not send it", async () => {
     // arrange
@@ -743,10 +795,33 @@ describe("the log pages part of the check-in form", () => {
     );
     expect(screen.getByRole("alert")).toHaveFocus();
     expect(part()).toHaveAccessibleDescription(
-      "a.jpg is not up yet. Wait, try again or remove it.",
+      "Your coach sees the weights and reps you actually did. a.jpg is not up yet. Wait, try again or remove it.",
     );
     expect(sentRequests).toHaveLength(0);
     expectEntriesKept();
+  });
+
+  it("says nothing about files not up yet when her send was refused for an answer, not held back for a file", async () => {
+    // arrange
+    const user = setUp();
+    const held = deferred();
+    answerAdds(async (file) => {
+      await held.released;
+
+      return added(file);
+    });
+    renderScreen();
+
+    // act
+    await send(user);
+    await addFiles(user, photo("a.jpg"), photo("b.jpg"), photo("c.jpg"));
+
+    // assert
+    expect(screen.queryByText(/not up yet/)).toBeNull();
+    expect(part()).not.toHaveAccessibleDescription(/not up yet/);
+    held.release();
+    await untilAdded("a.jpg", "b.jpg", "c.jpg");
+    expect(part()).not.toHaveAccessibleDescription(/not up yet/);
   });
 
   it("sends once the upload finishes, with the added files' ids in list order", async () => {

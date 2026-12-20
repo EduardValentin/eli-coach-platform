@@ -159,12 +159,12 @@ function firstOf(
 }
 
 function logPagesProblemOf(part: {
-  sendTried: boolean;
+  sendHeldBack: boolean;
   notUp: readonly LogPage[];
   attachmentsProblem: AttachmentsProblem | null;
 }): string | null {
   const [first] = part.notUp;
-  if (part.sendTried && first) {
+  if (part.sendHeldBack && first) {
     return CHECK_IN_FORM_COPY.logPages.heldBack(
       first.name,
       part.notUp.length - 1,
@@ -192,9 +192,11 @@ export function CheckInFormFields({
   const errors = form.formState.errors;
   const painIsYes = form.watch("pain") === YES;
   const logPagesField = useRef<LogPagesFieldHandle>(null);
-  const [sendTried, setSendTried] = useState(false);
+  const [sendHeldBack, setSendHeldBack] = useState(false);
   const { list, markGone } = logPages;
   const notUp = notUpIn(list);
+
+  if (sendHeldBack && notUp.length === 0) setSendHeldBack(false);
 
   useEffect(() => {
     for (const problem of problems) {
@@ -216,9 +218,11 @@ export function CheckInFormFields({
   const sendAnswers = form.handleSubmit(
     (values) => {
       if (notUp.length > 0) {
+        setSendHeldBack(true);
         logPagesField.current?.focusProblem();
         return;
       }
+      setSendHeldBack(false);
       onSend(draftOf(values), addedAttachmentIdsOf(list));
     },
     (refused: FieldErrors<CheckInFormValues>) => {
@@ -252,7 +256,6 @@ export function CheckInFormFields({
           event.preventDefault();
           return;
         }
-        setSendTried(true);
         void sendAnswers(event);
       }}
     >
@@ -322,7 +325,7 @@ export function CheckInFormFields({
       <LogPagesField
         disabled={sending}
         logPages={logPages}
-        problem={logPagesProblemOf({ sendTried, notUp, attachmentsProblem })}
+        problem={logPagesProblemOf({ sendHeldBack, notUp, attachmentsProblem })}
         ref={logPagesField}
       />
 

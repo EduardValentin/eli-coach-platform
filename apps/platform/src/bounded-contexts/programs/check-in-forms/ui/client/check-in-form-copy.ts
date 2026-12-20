@@ -79,6 +79,7 @@ export const CHECK_IN_FORM_COPY = {
       added: (name: string) => `${name} added.`,
       failed: (name: string) => `${name} was not uploaded.`,
       refused: (name: string) => `${name} was not added.`,
+      notRemoved: (name: string) => `${name} was not removed. Try again.`,
     },
     lightbox: {
       close: "Close",

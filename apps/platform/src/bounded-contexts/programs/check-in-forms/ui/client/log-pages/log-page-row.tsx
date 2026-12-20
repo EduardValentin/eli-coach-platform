@@ -27,6 +27,7 @@ type LogPageRowProps = {
   disabled: boolean;
   onLeave: (key: string) => void;
   onRetry: (key: string) => void;
+  onNotRemoved: (name: string) => void;
   removeRef: (button: HTMLButtonElement | null) => void;
 };
 
@@ -192,7 +193,11 @@ function LogPageStatus({
   }
 }
 
-function useLogPageRemoval(page: LogPage, onLeave: (key: string) => void) {
+function useLogPageRemoval(
+  page: LogPage,
+  onLeave: (key: string) => void,
+  onNotRemoved: (name: string) => void,
+) {
   const { data, state, submit } = useFetcher<unknown>();
   const asked = useRef<{ dataBefore: unknown; answering: boolean } | null>(
     null,
@@ -208,6 +213,7 @@ function useLogPageRemoval(page: LogPage, onLeave: (key: string) => void) {
       return;
     }
     setNotRemoved(true);
+    onNotRemoved(page.name);
   });
 
   useEffect(() => {
@@ -244,13 +250,14 @@ function useLogPageRemoval(page: LogPage, onLeave: (key: string) => void) {
 export function LogPageRow({
   disabled,
   onLeave,
+  onNotRemoved,
   onRetry,
   page,
   removeRef,
   uploadFraction,
 }: LogPageRowProps) {
   const nameId = useId();
-  const removal = useLogPageRemoval(page, onLeave);
+  const removal = useLogPageRemoval(page, onLeave, onNotRemoved);
   const blocked = disabled || removal.removing;
 
   return (
