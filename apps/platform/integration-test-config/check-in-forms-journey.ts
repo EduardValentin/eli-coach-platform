@@ -160,6 +160,19 @@ export class CheckInFormsJourney {
     return this.postToAttachments(requester, { body: form });
   }
 
+  /** Adds one file and answers its id, failing unless it was added. */
+  async addedAttachmentId(
+    requester: Requester,
+    upload: AttachmentUpload,
+  ): Promise<string> {
+    const response = await this.addAttachment(requester, upload);
+    if (response.status !== 201) {
+      throw new Error(`Adding answered ${response.status}.`);
+    }
+
+    return (await response.json()).attachment.id;
+  }
+
   /** The request that opens one file, as her form's link makes it. */
   openAttachment(
     requester: Requester,
@@ -367,6 +380,20 @@ export async function endAnasCoaching(
   if (response.status !== 200) {
     throw new Error(
       `Ending her coaching answered ${response.status}: ${await response.text()}`,
+    );
+  }
+}
+
+/** Fails the arrangement, with the answer's body, unless it has this status. */
+export async function expectStatus(
+  pending: Promise<Response>,
+  status: number,
+): Promise<void> {
+  const response = await pending;
+
+  if (response.status !== status) {
+    throw new Error(
+      `Expected ${status}, answered ${response.status}: ${await response.text()}`,
     );
   }
 }

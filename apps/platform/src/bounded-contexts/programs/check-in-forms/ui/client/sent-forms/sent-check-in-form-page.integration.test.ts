@@ -20,6 +20,7 @@ import {
   type CheckInFormAttachmentRow,
   CheckInFormsJourney,
   endAnasCoaching,
+  expectStatus,
   MARIA_OWN,
   VALID_ANSWERS,
 } from "~integration-test-config/check-in-forms-journey";
@@ -105,7 +106,7 @@ describe("a check-in form she sent", () => {
   it("shows what she sent: every answer, where and when, and her files in her order", async () => {
     // arrange
     const { formId, files } = await anaSentPainfulWithFiles();
-    const week1 = files.find(({ fileName }) => fileName === "week-1.pdf");
+    const week1 = fileNamed(files, "week-1.pdf");
 
     // act
     const response = await forms.openSentForm(ANA_OWN, formId);
@@ -135,7 +136,7 @@ describe("a check-in form she sent", () => {
     expect(page).not.toContain("<input");
     expect(page).not.toContain("<textarea");
     expect(page).not.toContain("Remove");
-    expect(page).toContain(checkInFormAttachmentPath(week1?.id ?? ""));
+    expect(page).toContain(checkInFormAttachmentPath(week1.id));
   });
 
   it("leaves out where and when without pain and says no log pages were attached", async () => {
@@ -173,6 +174,7 @@ describe("a check-in form she sent", () => {
     // arrange
     const { formId } = await anaSentPainfulWithFiles();
     const unknownId = randomUUID();
+    const outputBefore = suite.serverOutput().length;
 
     // act
     const answers = await Promise.all(
@@ -197,8 +199,10 @@ describe("a check-in form she sent", () => {
     const refusedAccess = new RegExp(
       `check_in_form_access_refused',\\s+formId: '${formId}',\\s+requesterRole: 'CLIENT'`,
     );
-    await vi.waitFor(() => expect(suite.serverOutput()).toMatch(refusedAccess));
-    const output = suite.serverOutput();
+    await vi.waitFor(() =>
+      expect(suite.serverOutput().slice(outputBefore)).toMatch(refusedAccess),
+    );
+    const output = suite.serverOutput().slice(outputBefore);
     expect(output.match(/check_in_form_access_refused/g)).toHaveLength(1);
     expect(output).not.toContain(`formId: '${unknownId}'`);
     expect(output).not.toContain("Left knee");
@@ -225,11 +229,11 @@ describe("a check-in form she sent", () => {
     // arrange
     await expectStatus(forms.send(ANA_OWN, forms.validSend()), 200);
     const formId = await anasNewestFormId();
+
+    // act
     const signedOut = await forms.openSentForm(SIGNED_OUT, formId);
     const coach = await forms.openSentForm(COACH_SESSION, formId);
     await endAnasCoaching(rig, lifecycle);
-
-    // act
     const ended = await forms.openSentForm(ANA_OWN, formId);
 
     // assert
@@ -273,14 +277,20 @@ describe("a check-in form she sent", () => {
 
 async function anaSentPainfulWithFiles(): Promise<SentWithFiles> {
   const sendId = randomUUID();
-  const photo = await addedBy({
+  const photo = await forms.addedAttachmentId(ANA_OWN, {
     sendId,
     name: "page-1.jpg",
     type: "image/jpeg",
     bytes: await cameraJpegWithOrientationAndLocation(),
   });
-  const dropped = await addedBy(pdfUnder(sendId, "dropped.pdf"));
-  const week1 = await addedBy(pdfUnder(sendId, "week-1.pdf"));
+  const dropped = await forms.addedAttachmentId(
+    ANA_OWN,
+    pdfUnder(sendId, "dropped.pdf"),
+  );
+  const week1 = await forms.addedAttachmentId(
+    ANA_OWN,
+    pdfUnder(sendId, "week-1.pdf"),
+  );
   await expectStatus(forms.removeAttachment(ANA_OWN, dropped), 204);
   await expectStatus(
     forms.send(
@@ -308,15 +318,6 @@ async function anasNewestFormId(): Promise<string> {
   return newest;
 }
 
-async function addedBy(upload: AttachmentUpload): Promise<string> {
-  const response = await forms.addAttachment(ANA_OWN, upload);
-  if (response.status !== 201) {
-    throw new Error(`Adding answered ${response.status}.`);
-  }
-
-  return (await response.json()).attachment.id;
-}
-
 function pdfUnder(sendId: string, name: string): AttachmentUpload {
   return { sendId, name, type: "application/pdf", bytes: SMALL_PDF };
 }
@@ -329,17 +330,4 @@ function fileNamed(
   if (!file) throw new Error(`No sent file named ${name}.`);
 
   return file;
-}
-
-async function expectStatus(
-  pending: Promise<Response>,
-  status: number,
-): Promise<void> {
-  const response = await pending;
-
-  if (response.status !== status) {
-    throw new Error(
-      `Expected ${status}, answered ${response.status}: ${await response.text()}`,
-    );
-  }
 }
