@@ -77,7 +77,7 @@ function sendProblemOf(
 
 function SeeSentFormsLink({ href }: { href: string }) {
   return (
-    <TextLink to={href} variant="underlined">
+    <TextLink reach="touch" to={href} variant="underlined">
       {CHECK_IN_FORM_COPY.sentForms.seeLink}
     </TextLink>
   );
