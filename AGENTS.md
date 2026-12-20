@@ -14,6 +14,8 @@ The production design system in `apps/platform/src/shared/design-system/` is the
 
 Before implementing from a ticket, PRD, or branch: fetch `origin/main`, inspect the referenced commit or file, and restart stale previews. Never rely on memory, screenshots, or stale servers.
 
+In a git worktree, copy `.env`, `.env.e2e` and `.env.postgres` from the main checkout before running anything; `.env.example` placeholders fail at startup.
+
 ## Project Stage
 
 Live product on a production environment (PROD, `https://evoa.fit`).
