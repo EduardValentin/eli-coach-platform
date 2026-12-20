@@ -1,0 +1,130 @@
+import { useUploadState, type UploadState } from "~/shared/http";
+import { useCallback, useEffect, useReducer, useRef } from "react";
+import { useFetcher } from "react-router";
+
+import { attachmentUploadProgress } from "~/bounded-contexts/programs/check-in-forms/public/attachment-upload-progress";
+import {
+  ATTACHMENT_UPLOAD_PARTS,
+  attachmentAddedSchema,
+  attachmentRefusedSchema,
+} from "~/bounded-contexts/programs/check-in-forms/public/check-in-form-attachments";
+import { CHECK_IN_FORMS_API_PATHS } from "~/bounded-contexts/programs/check-in-forms/public/paths";
+
+import {
+  EMPTY_LOG_PAGE_LIST,
+  logPageListReducer,
+  nextToUpload,
+  type LogPage,
+  type LogPageList,
+  type LogPageUploadOutcome,
+} from "./log-page-list";
+
+export type LogPages = {
+  list: LogPageList;
+  uploadFraction: number;
+  add: (files: File[]) => void;
+  retry: (key: string) => void;
+  leave: (key: string) => void;
+  markGone: (attachmentIds: readonly string[]) => void;
+};
+
+const UPLOAD_FAILED: LogPageUploadOutcome = { status: "failed" };
+
+function uploadOutcomeOf(answer: unknown): LogPageUploadOutcome {
+  const added = attachmentAddedSchema.safeParse(answer);
+  if (added.success) {
+    const { id, kind, sizeBytes } = added.data.attachment;
+
+    return { status: "added", attachment: { id, kind, sizeBytes } };
+  }
+
+  const refused = attachmentRefusedSchema.safeParse(answer);
+
+  return refused.success
+    ? { status: "refused", refusal: refused.data.refusal }
+    : UPLOAD_FAILED;
+}
+
+function fractionOf(upload: UploadState): number {
+  if (upload.state === "sending") return upload.fraction;
+
+  return upload.state === "preparing" ? 1 : 0;
+}
+
+function uploadBodyOf(page: LogPage, sendId: string): FormData {
+  const body = new FormData();
+  body.append(ATTACHMENT_UPLOAD_PARTS.file, page.file);
+  body.append(ATTACHMENT_UPLOAD_PARTS.sendId, sendId);
+
+  return body;
+}
+
+export function useLogPages(sendId: string): LogPages {
+  const [list, dispatch] = useReducer(logPageListReducer, EMPTY_LOG_PAGE_LIST);
+  const { data, reset, state, submit } = useFetcher<unknown>();
+  const upload = useUploadState(attachmentUploadProgress, state);
+  const uploading = useRef<{ key: string; dataBefore: unknown } | null>(null);
+  const next = nextToUpload(list);
+
+  useEffect(() => {
+    if (state !== "idle") return;
+
+    const current = uploading.current;
+    if (current !== null) {
+      if (data === current.dataBefore) return;
+
+      uploading.current = null;
+      dispatch({
+        type: "upload-settled",
+        key: current.key,
+        outcome: uploadOutcomeOf(data),
+      });
+      return;
+    }
+    if (!next) return;
+
+    uploading.current = { key: next.key, dataBefore: data };
+    dispatch({ type: "upload-started", key: next.key });
+    void submit(uploadBodyOf(next, sendId), {
+      action: CHECK_IN_FORMS_API_PATHS.attachments,
+      defaultShouldRevalidate: false,
+      encType: "multipart/form-data",
+      method: "post",
+    });
+  }, [data, next, sendId, state, submit]);
+
+  const add = useCallback((files: File[]) => {
+    dispatch({
+      type: "picked",
+      picks: files.map((file) => ({ key: crypto.randomUUID(), file })),
+    });
+  }, []);
+
+  const retry = useCallback((key: string) => {
+    dispatch({ type: "retried", key });
+  }, []);
+
+  const leave = useCallback(
+    (key: string) => {
+      if (uploading.current?.key === key) {
+        reset();
+        uploading.current = null;
+      }
+      dispatch({ type: "left", key });
+    },
+    [reset],
+  );
+
+  const markGone = useCallback((attachmentIds: readonly string[]) => {
+    dispatch({ type: "gone", attachmentIds });
+  }, []);
+
+  return {
+    list,
+    uploadFraction: fractionOf(upload),
+    add,
+    retry,
+    leave,
+    markGone,
+  };
+}

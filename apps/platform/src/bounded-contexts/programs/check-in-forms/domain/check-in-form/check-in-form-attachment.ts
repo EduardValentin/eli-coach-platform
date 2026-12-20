@@ -1,4 +1,4 @@
-const ACCEPTED_ATTACHMENT_TYPES: readonly string[] = [
+export const ACCEPTED_ATTACHMENT_TYPES: readonly string[] = [
   "image/jpeg",
   "image/png",
   "image/webp",

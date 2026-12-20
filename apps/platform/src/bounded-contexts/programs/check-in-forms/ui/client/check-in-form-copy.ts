@@ -1,6 +1,10 @@
 import { formatDayMonth } from "~/shared/design-system/lib";
 import { formatCallMoment } from "~/shared/time-format/call-moment";
 
+import type {
+  AttachmentRefusal,
+  AttachmentsProblem,
+} from "~/bounded-contexts/programs/check-in-forms/public/check-in-form-attachments";
 import {
   canonicalZoneOf,
   type NextSendView,
@@ -37,6 +41,53 @@ export const CHECK_IN_FORM_COPY = {
   },
   nutritionComment: "Comment on nutrition",
   anythingElse: "Anything else for your coach?",
+  logPages: {
+    caption: "Photos of your log pages",
+    optional: "(optional)",
+    hint: "Your coach sees the weights and reps you actually did.",
+    prompt: "Add photos or a PDF",
+    limits: "JPEG, PNG, WebP or PDF, up to 10 MB each, 10 files at most",
+    full: "10 files added. Remove one to add another.",
+    added: "Added",
+    waiting: "Waiting to upload",
+    uploadProgress: (name: string) => `Upload progress, ${name}`,
+    failed: "Upload failed.",
+    retry: "Try again",
+    refusals: {
+      "wrong-kind": "Not a photo or a PDF.",
+      "too-large": "Larger than 10 MB.",
+      unreadable: "This file cannot be read.",
+      "too-many": "A check-in form takes 10 files at most.",
+      "already-sent": "This check-in form is already sent.",
+      "no-program": "This check-in form is not available.",
+      "coaching-ended": "This check-in form is not available.",
+    } satisfies Record<AttachmentRefusal, string>,
+    notRemoved: "Not removed. Check your connection and try again.",
+    gone: "No longer there. Add it again.",
+    remove: (name: string) => `Remove ${name}`,
+    removeHint: "Remove",
+    heldBack: (name: string, more: number) =>
+      more === 0
+        ? `${name} is not up yet. Wait, try again or remove it.`
+        : `${name} and ${more} more are not up yet. Wait, try again or remove them.`,
+    sendProblems: {
+      gone: "Some files are no longer there. Add them again or remove them.",
+      "too-many": "A check-in form takes 10 files at most.",
+      repeated: "A file is listed twice. Remove it and add it again.",
+    } satisfies Record<AttachmentsProblem["reason"], string>,
+    announce: {
+      added: (name: string) => `${name} added.`,
+      failed: (name: string) => `${name} was not uploaded.`,
+      refused: (name: string) => `${name} was not added.`,
+    },
+    lightbox: {
+      close: "Close",
+      previous: "Previous",
+      next: "Next",
+      position: (position: number, count: number) => `${position} of ${count}`,
+      description: "Only you and your coach can see your log pages.",
+    },
+  },
   send: "Send to my coach",
   sending: "Sending…",
   footnote: "A check-in form cannot be changed once it is sent.",

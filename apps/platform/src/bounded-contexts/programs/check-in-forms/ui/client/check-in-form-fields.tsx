@@ -5,7 +5,7 @@ import {
   Input,
   Textarea,
 } from "~/shared/design-system/primitives";
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   useForm,
   type FieldErrors,
@@ -20,8 +20,19 @@ import {
   type CheckInFormField,
   type CheckInFormProblem,
 } from "~/bounded-contexts/programs/check-in-forms/public/check-in-form-answers";
+import type { AttachmentsProblem } from "~/bounded-contexts/programs/check-in-forms/public/check-in-form-attachments";
 
 import { CHECK_IN_FORM_COPY } from "./check-in-form-copy";
+import {
+  addedAttachmentIdsOf,
+  notUpIn,
+  type LogPage,
+} from "./log-pages/log-page-list";
+import {
+  LogPagesField,
+  type LogPagesFieldHandle,
+} from "./log-pages/log-pages-field";
+import type { LogPages } from "./log-pages/use-log-pages";
 import { NO, RatingField, YES, YesNoField } from "./rating-field";
 
 type CheckInFormValues = {
@@ -40,9 +51,11 @@ type CheckInFormValues = {
 };
 
 type CheckInFormFieldsProps = {
-  onSend: (draft: CheckInFormDraft) => void;
+  onSend: (draft: CheckInFormDraft, attachmentIds: readonly string[]) => void;
   problems: readonly CheckInFormProblem[];
   sending: boolean;
+  logPages: LogPages;
+  attachmentsProblem: AttachmentsProblem | null;
 };
 
 type TextAnswerProps = {
@@ -145,7 +158,27 @@ function firstOf(
   return CHECK_IN_FORM_FIELDS.find((field) => problemFields.includes(field));
 }
 
+function logPagesProblemOf(part: {
+  sendTried: boolean;
+  notUp: readonly LogPage[];
+  attachmentsProblem: AttachmentsProblem | null;
+}): string | null {
+  const [first] = part.notUp;
+  if (part.sendTried && first) {
+    return CHECK_IN_FORM_COPY.logPages.heldBack(
+      first.name,
+      part.notUp.length - 1,
+    );
+  }
+
+  return part.attachmentsProblem
+    ? CHECK_IN_FORM_COPY.logPages.sendProblems[part.attachmentsProblem.reason]
+    : null;
+}
+
 export function CheckInFormFields({
+  attachmentsProblem,
+  logPages,
   onSend,
   problems,
   sending,
@@ -158,6 +191,10 @@ export function CheckInFormFields({
   const { control, register, setError, setFocus } = form;
   const errors = form.formState.errors;
   const painIsYes = form.watch("pain") === YES;
+  const logPagesField = useRef<LogPagesFieldHandle>(null);
+  const [sendTried, setSendTried] = useState(false);
+  const { list, markGone } = logPages;
+  const notUp = notUpIn(list);
 
   useEffect(() => {
     for (const problem of problems) {
@@ -167,8 +204,23 @@ export function CheckInFormFields({
     if (first) setFocus(first);
   }, [problems, setError, setFocus]);
 
+  useEffect(() => {
+    if (!attachmentsProblem) return;
+
+    if (attachmentsProblem.reason === "gone") {
+      markGone(attachmentsProblem.attachmentIds);
+    }
+    if (problems.length === 0) logPagesField.current?.focusProblem();
+  }, [attachmentsProblem, markGone, problems]);
+
   const sendAnswers = form.handleSubmit(
-    (values) => onSend(draftOf(values)),
+    (values) => {
+      if (notUp.length > 0) {
+        logPagesField.current?.focusProblem();
+        return;
+      }
+      onSend(draftOf(values), addedAttachmentIdsOf(list));
+    },
     (refused: FieldErrors<CheckInFormValues>) => {
       const first = firstOf(
         CHECK_IN_FORM_FIELDS.filter((field) => refused[field] !== undefined),
@@ -200,6 +252,7 @@ export function CheckInFormFields({
           event.preventDefault();
           return;
         }
+        setSendTried(true);
         void sendAnswers(event);
       }}
     >
@@ -266,6 +319,12 @@ export function CheckInFormFields({
       />
       {textAnswer("nutritionComment", OPTIONAL_ROOMY)}
       {textAnswer("anythingElse", OPTIONAL_ROOMY)}
+      <LogPagesField
+        disabled={sending}
+        logPages={logPages}
+        problem={logPagesProblemOf({ sendTried, notUp, attachmentsProblem })}
+        ref={logPagesField}
+      />
 
       <div className="mt-2">
         <Button

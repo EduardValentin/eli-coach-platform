@@ -1,0 +1,1135 @@
+// @vitest-environment happy-dom
+
+import "@testing-library/jest-dom/vitest";
+
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { http, HttpResponse } from "msw";
+import { setupServer } from "msw/node";
+import { createMemoryRouter, RouterProvider } from "react-router";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
+
+import { clientAction as addAttachment } from "~/bounded-contexts/programs/check-in-forms/adapters/inbound/http/attachments/check-in-form-attachments";
+import { clientAction as removeAttachment } from "~/bounded-contexts/programs/check-in-forms/adapters/inbound/http/attachments/check-in-form-attachment";
+import { clientAction as sendForm } from "~/bounded-contexts/programs/check-in-forms/adapters/inbound/http/client/own-check-in-form-submission";
+import type { OwnCheckInFormView } from "~/bounded-contexts/programs/check-in-forms/public/own-check-in-form";
+import {
+  CHECK_IN_FORMS_API_PATHS,
+  CLIENT_CHECK_IN_FORM_PATH,
+  checkInFormAttachmentPath,
+} from "~/bounded-contexts/programs/check-in-forms/public/paths";
+import { frameworkModeAction } from "~/composition-root/test-support/framework-mode-action";
+
+import { CheckInFormScreen } from "./check-in-form-screen";
+
+type User = ReturnType<typeof userEvent.setup>;
+
+type AddRequest = { url: URL; sendId: string; fileName: string };
+
+type SentRequest = {
+  sendId: string;
+  answers: Record<string, unknown>;
+  attachments: string[];
+};
+
+type Answer = Response | Promise<Response>;
+
+const OPEN: OwnCheckInFormView = {
+  state: "form",
+  now: "2026-12-08T12:00:00.000Z",
+  dayOne: "2026-12-04T12:00:00.000Z",
+  nextWeeklyCall: null,
+  sentForms: [],
+};
+
+const MIB = 1024 * 1024;
+const UUID =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
+const PICKER = "Add photos or a PDF";
+const CAPTION = /^Photos of your log pages/;
+const SEND = "Send to my coach";
+const SENDING = "Sending…";
+const CONFIRMED = "Your coach has your check-in form";
+const NOT_SENT =
+  "Your check-in form was not sent. Check your connection and try again.";
+const ADDED = "Added";
+const WAITING = "Waiting to upload";
+const FAILED = "Upload failed.";
+const TRY_AGAIN = "Try again";
+const TEN_AT_MOST = "A check-in form takes 10 files at most.";
+const NOT_REMOVED = "Not removed. Check your connection and try again.";
+
+const OVERALL = /^How did you feel overall\?/;
+const ENERGY = /^How was your energy\?/;
+const SLEEP = /^How did you sleep\?/;
+const SESSIONS = /^Sessions done/;
+const WENT_WELL = /^What went well\?/;
+const WAS_HARD = /^What was hard or did not work\?/;
+const PAIN = /^Any pain or discomfort\?/;
+const NUTRITION = /^How easy was the nutrition guidance to follow\?/;
+const ANYTHING_ELSE = /^Anything else for your coach\?/;
+
+const server = setupServer();
+
+let addRequests: AddRequest[] = [];
+let removalRequests: URL[] = [];
+let sentRequests: SentRequest[] = [];
+let attachmentIds = new Map<string, string>();
+let pickedFiles = new Map<string, File>();
+
+function deferred() {
+  let release: () => void = () => {};
+  const released = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+
+  return { released, release };
+}
+
+function picked(file: File): File {
+  pickedFiles.set(file.name, file);
+
+  return file;
+}
+
+function photo(name: string, size = 2048): File {
+  return picked(new File([new Uint8Array(size)], name, { type: "image/jpeg" }));
+}
+
+function pdf(name: string): File {
+  return picked(new File(["%PDF-1.7"], name, { type: "application/pdf" }));
+}
+
+function wordDocument(name: string): File {
+  return picked(
+    new File(["word"], name, {
+      type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    }),
+  );
+}
+
+function partOf(body: string, name: string): string {
+  const match = new RegExp(
+    `name="${name}"(?:; filename="([^"]*)")?\\r\\n(?:Content-Type: [^\\r]*\\r\\n)?\\r\\n([^\\r]*)`,
+  ).exec(body);
+
+  return match?.[1] ?? match?.[2] ?? "";
+}
+
+function oversizedPhoto(name: string): File {
+  const file = photo(name, 1);
+  Object.defineProperty(file, "size", { value: 10 * MIB + 1 });
+
+  return file;
+}
+
+function added(file: File): Response {
+  const id = crypto.randomUUID();
+  attachmentIds.set(file.name, id);
+
+  return HttpResponse.json(
+    {
+      status: "added",
+      attachment: {
+        id,
+        kind: file.type === "application/pdf" ? "pdf" : "image",
+        name: file.name,
+        sizeBytes: file.size,
+      },
+    },
+    { status: 201 },
+  );
+}
+
+function refused(refusal: string, status: number): Response {
+  return HttpResponse.json({ status: "refused", refusal }, { status });
+}
+
+function idOf(name: string): string {
+  const id = attachmentIds.get(name);
+  if (!id) throw new Error(`${name} was never added`);
+
+  return id;
+}
+
+function answerAdds(...answers: ((file: File) => Answer)[]) {
+  let index = 0;
+
+  server.use(
+    http.post(
+      `*${CHECK_IN_FORMS_API_PATHS.attachments}`,
+      async ({ request }) => {
+        const body = await request.text();
+        const fileName = partOf(body, "file");
+        addRequests.push({
+          url: new URL(request.url),
+          sendId: partOf(body, "sendId"),
+          fileName,
+        });
+        const file = pickedFiles.get(fileName);
+        if (!file) throw new Error(`${fileName} was never picked`);
+        const answer = answers[Math.min(index, answers.length - 1)] ?? added;
+        index += 1;
+
+        return answer(file);
+      },
+    ),
+  );
+}
+
+function answerRemovals(answer: () => Answer) {
+  server.use(
+    http.delete(
+      `*${CHECK_IN_FORMS_API_PATHS.attachments}/:attachmentId`,
+      ({ request }) => {
+        removalRequests.push(new URL(request.url));
+
+        return answer();
+      },
+    ),
+  );
+}
+
+function answerSends(...answers: (() => Answer)[]) {
+  let index = 0;
+
+  server.use(
+    http.post(
+      `*${CHECK_IN_FORMS_API_PATHS.submissions}`,
+      async ({ request }) => {
+        sentRequests.push((await request.json()) as SentRequest);
+        const answer = answers[Math.min(index, answers.length - 1)];
+        index += 1;
+
+        return answer ? answer() : HttpResponse.json({ status: "sent" });
+      },
+    ),
+  );
+}
+
+function sent() {
+  return HttpResponse.json({ status: "sent" });
+}
+
+function removed() {
+  return new HttpResponse(null, { status: 204 });
+}
+
+function renderScreen() {
+  const router = createMemoryRouter(
+    [
+      {
+        Component: () => (
+          <CheckInFormScreen
+            checkInCallsHref="/client/checkins"
+            programHref="/client/program"
+            view={OPEN}
+          />
+        ),
+        path: CLIENT_CHECK_IN_FORM_PATH,
+      },
+      {
+        action: frameworkModeAction(sendForm),
+        path: CHECK_IN_FORMS_API_PATHS.submissions,
+      },
+      {
+        action: frameworkModeAction(addAttachment),
+        path: CHECK_IN_FORMS_API_PATHS.attachments,
+      },
+      {
+        action: frameworkModeAction(removeAttachment),
+        path: `${CHECK_IN_FORMS_API_PATHS.attachments}/:attachmentId`,
+      },
+    ],
+    { initialEntries: [CLIENT_CHECK_IN_FORM_PATH] },
+  );
+
+  render(<RouterProvider router={router} />);
+
+  return router;
+}
+
+function picker(): HTMLInputElement {
+  return screen.getByLabelText(PICKER);
+}
+
+function part(): HTMLElement {
+  return screen.getByRole("group", { name: CAPTION });
+}
+
+function row(name: string): HTMLElement {
+  return within(part()).getByRole("listitem", { name });
+}
+
+function queryRow(name: string): HTMLElement | null {
+  return within(part()).queryByRole("listitem", { name });
+}
+
+async function addFiles(user: User, ...files: File[]) {
+  await user.upload(picker(), files);
+}
+
+async function untilAdded(...names: string[]) {
+  for (const name of names) {
+    await within(row(name)).findByText(ADDED);
+  }
+}
+
+async function remove(user: User, name: string) {
+  await user.click(screen.getByRole("button", { name: `Remove ${name}` }));
+}
+
+function question(name: RegExp): HTMLElement {
+  return screen.getByRole("group", { name });
+}
+
+async function choose(user: User, name: RegExp, option: string) {
+  await user.click(within(question(name)).getByRole("radio", { name: option }));
+}
+
+async function typeInto(user: User, name: RegExp, text: string) {
+  await user.type(screen.getByRole("textbox", { name }), text);
+}
+
+async function fillValidForm(user: User) {
+  await choose(user, OVERALL, "4");
+  await choose(user, ENERGY, "3");
+  await choose(user, SLEEP, "5");
+  await user.type(screen.getByRole("spinbutton", { name: SESSIONS }), "3");
+  await typeInto(user, WENT_WELL, "Kept every session.");
+  await typeInto(user, WAS_HARD, "Sleep on Tuesday.");
+  await choose(user, PAIN, "No");
+  await choose(user, NUTRITION, "4");
+}
+
+async function send(user: User) {
+  await user.click(screen.getByRole("button", { name: SEND }));
+}
+
+function expectEntriesKept() {
+  expect(
+    within(question(OVERALL)).getByRole("radio", { name: "4" }),
+  ).toBeChecked();
+  expect(screen.getByRole("spinbutton", { name: SESSIONS })).toHaveValue(3);
+  expect(screen.getByRole("textbox", { name: WENT_WELL })).toHaveValue(
+    "Kept every session.",
+  );
+}
+
+function precedes(first: HTMLElement, second: HTMLElement): boolean {
+  return Boolean(
+    first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING,
+  );
+}
+
+function setUp(): User {
+  return userEvent.setup({ applyAccept: false });
+}
+
+beforeAll(() => {
+  server.listen({ onUnhandledRequest: "error" });
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      disconnect() {}
+      observe() {}
+      unobserve() {}
+    },
+  );
+});
+
+beforeEach(() => {
+  vi.spyOn(URL, "createObjectURL").mockImplementation(
+    (file) => `blob:${(file as File).name}`,
+  );
+  vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
+});
+
+afterEach(() => {
+  cleanup();
+  server.resetHandlers();
+  addRequests = [];
+  removalRequests = [];
+  sentRequests = [];
+  attachmentIds = new Map();
+  pickedFiles = new Map();
+  localStorage.clear();
+  sessionStorage.clear();
+  vi.restoreAllMocks();
+});
+
+afterAll(() => {
+  server.close();
+  vi.unstubAllGlobals();
+});
+
+describe("the log pages part of the check-in form", () => {
+  it("asks for photos or a PDF of her log pages, marked optional, after her note and before send", () => {
+    // arrange
+    renderScreen();
+
+    // act
+    const logPages = part();
+
+    // assert
+    expect(logPages).toHaveAccessibleName(
+      "Photos of your log pages (optional)",
+    );
+    expect(
+      within(logPages).getByText(
+        "Your coach sees the weights and reps you actually did.",
+      ),
+    ).toBeVisible();
+    expect(picker()).toHaveAttribute(
+      "accept",
+      "image/jpeg,image/png,image/webp,application/pdf",
+    );
+    expect(picker()).toHaveAttribute("multiple");
+    expect(picker()).not.toHaveAttribute("capture");
+    expect(picker()).toHaveAccessibleDescription(
+      "JPEG, PNG, WebP or PDF, up to 10 MB each, 10 files at most",
+    );
+    expect(within(logPages).queryByRole("list")).toBeNull();
+    expect(
+      precedes(screen.getByRole("textbox", { name: ANYTHING_ELSE }), picker()),
+    ).toBe(true);
+    expect(precedes(picker(), screen.getByRole("button", { name: SEND }))).toBe(
+      true,
+    );
+  });
+
+  it("uploads three picked photos one after the other, in the order picked, under one send identity", async () => {
+    // arrange
+    const user = setUp();
+    const first = deferred();
+    answerAdds(async (file) => {
+      await first.released;
+
+      return added(file);
+    }, added);
+    renderScreen();
+
+    // act
+    await addFiles(user, photo("a.jpg"), photo("b.jpg"), photo("c.jpg"));
+    await within(row("a.jpg")).findByRole("progressbar");
+    const uploadingNamed =
+      within(row("a.jpg")).queryByRole("progressbar", {
+        name: "Upload progress, a.jpg",
+      }) !== null;
+    const waiting = [row("b.jpg"), row("c.jpg")].map(
+      (waitingRow) => within(waitingRow).queryByText(WAITING) !== null,
+    );
+    const addsWhileHeld = addRequests.length;
+    first.release();
+    await untilAdded("a.jpg", "b.jpg", "c.jpg");
+
+    // assert
+    expect(uploadingNamed).toBe(true);
+    expect(waiting).toEqual([true, true]);
+    expect(addsWhileHeld).toBe(1);
+    expect(addRequests.map((request) => request.fileName)).toEqual([
+      "a.jpg",
+      "b.jpg",
+      "c.jpg",
+    ]);
+    const [sendId] = addRequests.map((request) => request.sendId);
+    expect(sendId).toMatch(UUID);
+    expect(addRequests.every((request) => request.sendId === sendId)).toBe(
+      true,
+    );
+    for (const name of ["a.jpg", "b.jpg", "c.jpg"]) {
+      expect(row(name)).toHaveTextContent("2 KB");
+    }
+  });
+
+  it("refuses a Word document and a file over 10 MB in the browser without uploading, and keeps her answers and files", async () => {
+    // arrange
+    const user = setUp();
+    answerAdds(added);
+    renderScreen();
+    await fillValidForm(user);
+    await addFiles(user, photo("a.jpg"));
+    await untilAdded("a.jpg");
+
+    // act
+    await addFiles(user, wordDocument("plan.docx"), oversizedPhoto("big.jpg"));
+
+    // assert
+    expect(row("plan.docx")).toHaveTextContent("Not a photo or a PDF.");
+    expect(row("big.jpg")).toHaveTextContent("Larger than 10 MB.");
+    expect(addRequests.map((request) => request.fileName)).toEqual(["a.jpg"]);
+    expectEntriesKept();
+    expect(row("a.jpg")).toHaveTextContent(ADDED);
+  });
+
+  it("shows the server's reason for a file it refuses, with no retry", async () => {
+    // arrange
+    const user = setUp();
+    answerAdds(() => refused("unreadable", 422));
+    renderScreen();
+
+    // act
+    await addFiles(user, photo("damaged.jpg"));
+
+    // assert
+    expect(
+      await within(row("damaged.jpg")).findByText("This file cannot be read."),
+    ).toBeVisible();
+    expect(
+      within(row("damaged.jpg")).queryByRole("button", { name: TRY_AGAIN }),
+    ).toBeNull();
+  });
+
+  it("takes the first two of four files when eight are in and refuses the rest, then disables the picker at ten", async () => {
+    // arrange
+    const user = setUp();
+    answerAdds(added);
+    renderScreen();
+    const eight = Array.from({ length: 8 }, (_, index) =>
+      photo(`page-${index + 1}.jpg`),
+    );
+    await addFiles(user, ...eight);
+    await untilAdded(...eight.map((file) => file.name));
+
+    // act
+    await addFiles(
+      user,
+      photo("i.jpg"),
+      photo("j.jpg"),
+      photo("k.jpg"),
+      photo("l.jpg"),
+    );
+    await untilAdded("i.jpg", "j.jpg");
+
+    // assert
+    expect(row("k.jpg")).toHaveTextContent(TEN_AT_MOST);
+    expect(row("l.jpg")).toHaveTextContent(TEN_AT_MOST);
+    expect(addRequests).toHaveLength(10);
+    expect(picker()).toBeDisabled();
+    expect(picker()).toHaveAccessibleDescription(
+      "10 files added. Remove one to add another.",
+    );
+  });
+
+  it("keeps a file whose upload failed, with a retry that adds it", async () => {
+    // arrange
+    const user = setUp();
+    answerAdds(() => HttpResponse.error(), added);
+    renderScreen();
+    await addFiles(user, photo("a.jpg"));
+    const retry = await within(row("a.jpg")).findByRole("button", {
+      name: TRY_AGAIN,
+    });
+    const failedShown = within(row("a.jpg")).queryByText(FAILED) !== null;
+
+    // act
+    await user.click(retry);
+
+    // assert
+    expect(failedShown).toBe(true);
+    await untilAdded("a.jpg");
+    expect(addRequests).toHaveLength(2);
+  });
+
+  it("shows a file as failed when the answer is a sign-in page", async () => {
+    // arrange
+    const user = setUp();
+    answerAdds(
+      () =>
+        new HttpResponse("<html>Sign in</html>", {
+          status: 401,
+          headers: { "Content-Type": "text/html" },
+        }),
+    );
+    renderScreen();
+
+    // act
+    await addFiles(user, photo("a.jpg"));
+
+    // assert
+    expect(await within(row("a.jpg")).findByText(FAILED)).toBeVisible();
+    expect(
+      within(row("a.jpg")).getByRole("button", { name: TRY_AGAIN }),
+    ).toBeVisible();
+  });
+
+  it("removes an added file on the server and moves focus to the next file's remove button", async () => {
+    // arrange
+    const user = setUp();
+    answerAdds(added);
+    answerRemovals(removed);
+    renderScreen();
+    await addFiles(user, photo("a.jpg"), photo("b.jpg"));
+    await untilAdded("a.jpg", "b.jpg");
+
+    // act
+    await remove(user, "a.jpg");
+
+    // assert
+    await waitFor(() => expect(queryRow("a.jpg")).toBeNull());
+    expect(removalRequests.map((url) => url.pathname)).toEqual([
+      checkInFormAttachmentPath(idOf("a.jpg")),
+    ]);
+    expect(screen.getByRole("button", { name: "Remove b.jpg" })).toHaveFocus();
+  });
+
+  it("moves focus to the picker when the last file is removed", async () => {
+    // arrange
+    const user = setUp();
+    answerAdds(added);
+    answerRemovals(removed);
+    renderScreen();
+    await addFiles(user, photo("a.jpg"));
+    await untilAdded("a.jpg");
+
+    // act
+    await remove(user, "a.jpg");
+
+    // assert
+    await waitFor(() => expect(queryRow("a.jpg")).toBeNull());
+    expect(picker()).toHaveFocus();
+  });
+
+  it("keeps the file and says it was not removed when the server cannot be reached", async () => {
+    // arrange
+    const user = setUp();
+    answerAdds(added);
+    answerRemovals(() => HttpResponse.error());
+    renderScreen();
+    await addFiles(user, photo("a.jpg"));
+    await untilAdded("a.jpg");
+
+    // act
+    await remove(user, "a.jpg");
+
+    // assert
+    expect(await within(row("a.jpg")).findByText(NOT_REMOVED)).toBeVisible();
+    expect(row("a.jpg")).toHaveTextContent(ADDED);
+  });
+
+  it("stops an upload when she removes the file, and does not send it", async () => {
+    // arrange
+    const user = setUp();
+    const held = deferred();
+    answerAdds(async (file) => {
+      if (file.name === "a.jpg") await held.released;
+
+      return added(file);
+    });
+    answerSends(sent);
+    renderScreen();
+    await fillValidForm(user);
+    await addFiles(user, photo("a.jpg"), photo("b.jpg"));
+    await within(row("a.jpg")).findByRole("progressbar");
+
+    // act
+    await remove(user, "a.jpg");
+    await untilAdded("b.jpg");
+    held.release();
+    await send(user);
+
+    // assert
+    await screen.findByText(CONFIRMED);
+    expect(sentRequests.map((request) => request.attachments)).toEqual([
+      [idOf("b.jpg")],
+    ]);
+  });
+
+  it("removes a failed and a refused file without asking the server", async () => {
+    // arrange
+    const user = setUp();
+    answerAdds(() => HttpResponse.error());
+    answerRemovals(removed);
+    renderScreen();
+    await addFiles(user, photo("a.jpg"), wordDocument("plan.docx"));
+    await within(row("a.jpg")).findByText(FAILED);
+
+    // act
+    await remove(user, "a.jpg");
+    await remove(user, "plan.docx");
+
+    // assert
+    expect(queryRow("a.jpg")).toBeNull();
+    expect(queryRow("plan.docx")).toBeNull();
+    expect(removalRequests).toHaveLength(0);
+  });
+
+  it("opens an added photo in a dialog and offers an added PDF as a download", async () => {
+    // arrange
+    const user = setUp();
+    answerAdds(added);
+    renderScreen();
+    await addFiles(user, photo("a.jpg"), pdf("log.pdf"));
+    await untilAdded("a.jpg", "log.pdf");
+
+    const download = within(row("log.pdf")).getByRole("link", {
+      name: "log.pdf",
+    });
+
+    // act
+    await user.click(
+      within(row("a.jpg")).getByRole("button", { name: "a.jpg" }),
+    );
+
+    // assert
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByRole("img", { name: "a.jpg" })).toHaveAttribute(
+      "src",
+      expect.stringMatching(
+        new RegExp(`${checkInFormAttachmentPath(idOf("a.jpg"))}$`),
+      ),
+    );
+    expect(download.getAttribute("href")).toMatch(
+      new RegExp(`${checkInFormAttachmentPath(idOf("log.pdf"))}$`),
+    );
+    expect(download).toHaveAttribute("download");
+  });
+
+  it("holds the send back while a file is uploading and while one has failed, says which, and moves focus there", async () => {
+    // arrange
+    const user = setUp();
+    const held = deferred();
+    answerAdds(async (file) => {
+      if (file.name !== "a.jpg") return added(file);
+      await held.released;
+
+      return HttpResponse.error();
+    });
+    answerSends(sent);
+    renderScreen();
+    await fillValidForm(user);
+    await addFiles(user, photo("a.jpg"));
+    await within(row("a.jpg")).findByRole("progressbar");
+
+    // act
+    await send(user);
+    const whileUploading = await screen.findByRole("alert");
+    const focusedWhileUploading = whileUploading === document.activeElement;
+    const sentenceWhileUploading = whileUploading.textContent;
+    await addFiles(user, photo("b.jpg"), photo("c.jpg"));
+    await send(user);
+    const withTwoMore = screen.getByRole("alert").textContent;
+    held.release();
+    await within(row("a.jpg")).findByText(FAILED);
+    await untilAdded("b.jpg", "c.jpg");
+    await send(user);
+
+    // assert
+    expect(focusedWhileUploading).toBe(true);
+    expect(sentenceWhileUploading).toBe(
+      "a.jpg is not up yet. Wait, try again or remove it.",
+    );
+    expect(withTwoMore).toBe(
+      "a.jpg and 2 more are not up yet. Wait, try again or remove them.",
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "a.jpg is not up yet. Wait, try again or remove it.",
+    );
+    expect(screen.getByRole("alert")).toHaveFocus();
+    expect(part()).toHaveAccessibleDescription(
+      "a.jpg is not up yet. Wait, try again or remove it.",
+    );
+    expect(sentRequests).toHaveLength(0);
+    expectEntriesKept();
+  });
+
+  it("sends once the upload finishes, with the added files' ids in list order", async () => {
+    // arrange
+    const user = setUp();
+    const held = deferred();
+    answerAdds(async (file) => {
+      if (file.name === "a.jpg") await held.released;
+
+      return added(file);
+    });
+    answerSends(sent);
+    renderScreen();
+    await fillValidForm(user);
+    await addFiles(user, photo("a.jpg"), photo("b.jpg"));
+    await send(user);
+
+    // act
+    held.release();
+    await untilAdded("a.jpg", "b.jpg");
+    await send(user);
+
+    // assert
+    await screen.findByText(CONFIRMED);
+    expect(sentRequests).toHaveLength(1);
+    expect(sentRequests[0]?.attachments).toEqual([
+      idOf("a.jpg"),
+      idOf("b.jpg"),
+    ]);
+    expect(sentRequests[0]?.sendId).toBe(addRequests[0]?.sendId);
+  });
+
+  it("does not hold the send back for a refused file, and does not send it", async () => {
+    // arrange
+    const user = setUp();
+    answerAdds(added);
+    answerSends(sent);
+    renderScreen();
+    await fillValidForm(user);
+    await addFiles(user, wordDocument("plan.docx"), photo("a.jpg"));
+    await untilAdded("a.jpg");
+
+    // act
+    await send(user);
+
+    // assert
+    await screen.findByText(CONFIRMED);
+    expect(sentRequests.map((request) => request.attachments)).toEqual([
+      [idOf("a.jpg")],
+    ]);
+  });
+
+  it("shows an answer problem at its field and keeps the files added, then sends them without uploading again", async () => {
+    // arrange
+    const user = setUp();
+    answerAdds(added);
+    answerSends(sent);
+    renderScreen();
+    await fillValidForm(user);
+    await user.clear(screen.getByRole("textbox", { name: WENT_WELL }));
+    await addFiles(user, photo("a.jpg"), photo("b.jpg"), pdf("log.pdf"));
+    await untilAdded("a.jpg", "b.jpg", "log.pdf");
+
+    // act
+    await send(user);
+    const problemShown = screen.getByRole("textbox", { name: WENT_WELL });
+    const focusedAtProblem = problemShown === document.activeElement;
+    await typeInto(user, WENT_WELL, "Kept every session.");
+    await send(user);
+
+    // assert
+    expect(focusedAtProblem).toBe(true);
+    await screen.findByText(CONFIRMED);
+    expect(sentRequests.map((request) => request.attachments)).toEqual([
+      [idOf("a.jpg"), idOf("b.jpg"), idOf("log.pdf")],
+    ]);
+    expect(addRequests).toHaveLength(3);
+  });
+
+  it("sends a form with no files with an empty list and no question", async () => {
+    // arrange
+    const user = setUp();
+    answerSends(sent);
+    renderScreen();
+    await fillValidForm(user);
+
+    // act
+    await send(user);
+
+    // assert
+    await screen.findByText(CONFIRMED);
+    expect(sentRequests.map((request) => request.attachments)).toEqual([[]]);
+  });
+
+  it("keeps her files when the send fails, and sends them on the next try without uploading again", async () => {
+    // arrange
+    const user = setUp();
+    answerAdds(added);
+    answerSends(
+      () => new HttpResponse("Internal Server Error", { status: 500 }),
+      sent,
+    );
+    renderScreen();
+    await fillValidForm(user);
+    await addFiles(user, photo("a.jpg"), photo("b.jpg"));
+    await untilAdded("a.jpg", "b.jpg");
+    await send(user);
+    await screen.findByText(NOT_SENT);
+    const keptAfterFailure = [row("a.jpg"), row("b.jpg")].map(
+      (keptRow) => within(keptRow).queryByText(ADDED) !== null,
+    );
+
+    // act
+    await send(user);
+
+    // assert
+    await screen.findByText(CONFIRMED);
+    expect(keptAfterFailure).toEqual([true, true]);
+    const listed = [idOf("a.jpg"), idOf("b.jpg")];
+    expect(sentRequests.map((request) => request.attachments)).toEqual([
+      listed,
+      listed,
+    ]);
+    expect(addRequests).toHaveLength(2);
+  });
+
+  it("marks the files the server says are gone, says so at the part, and keeps her answers", async () => {
+    // arrange
+    const user = setUp();
+    answerAdds(added);
+    answerSends(() =>
+      HttpResponse.json(
+        {
+          status: "invalid",
+          problems: [],
+          attachmentsProblem: {
+            reason: "gone",
+            attachmentIds: [idOf("a.jpg")],
+          },
+        },
+        { status: 422 },
+      ),
+    );
+    renderScreen();
+    await fillValidForm(user);
+    await addFiles(user, photo("a.jpg"), photo("b.jpg"));
+    await untilAdded("a.jpg", "b.jpg");
+
+    // act
+    await send(user);
+
+    // assert
+    expect(
+      await within(row("a.jpg")).findByText("No longer there. Add it again."),
+    ).toBeVisible();
+    const problem = screen.getByRole("alert");
+    expect(problem).toHaveTextContent(
+      "Some files are no longer there. Add them again or remove them.",
+    );
+    await waitFor(() => expect(problem).toHaveFocus());
+    expect(row("b.jpg")).toHaveTextContent(ADDED);
+    expectEntriesKept();
+  });
+
+  it("switches adding and removing off while the form is being sent", async () => {
+    // arrange
+    const user = setUp();
+    const held = deferred();
+    answerAdds(added);
+    answerSends(async () => {
+      await held.released;
+
+      return sent();
+    });
+    renderScreen();
+    await fillValidForm(user);
+    await addFiles(user, photo("a.jpg"));
+    await untilAdded("a.jpg");
+
+    // act
+    await send(user);
+    await screen.findByRole("button", { name: SENDING });
+
+    // assert
+    expect(picker()).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: "Remove a.jpg" }),
+    ).toHaveAttribute("aria-disabled", "true");
+    held.release();
+    await screen.findByText(CONFIRMED);
+  });
+
+  it.each([
+    [
+      "already sent",
+      "already-sent",
+      409,
+      "This check-in form is already sent.",
+    ],
+    [
+      "not available",
+      "coaching-ended",
+      403,
+      "This check-in form is not available.",
+    ],
+  ])(
+    "refuses a file when the form is %s, and disables the picker",
+    async (_case, refusal, status, reason) => {
+      // arrange
+      const user = setUp();
+      answerAdds(() => refused(refusal, status));
+      renderScreen();
+
+      // act
+      await addFiles(user, photo("a.jpg"));
+
+      // assert
+      expect(await within(row("a.jpg")).findByText(reason)).toBeVisible();
+      expect(
+        within(row("a.jpg")).queryByRole("button", { name: TRY_AGAIN }),
+      ).toBeNull();
+      expect(picker()).toBeDisabled();
+    },
+  );
+
+  it("announces each file added, failed and refused in one polite status line", async () => {
+    // arrange
+    const user = setUp();
+    answerAdds(added, () => HttpResponse.error());
+    renderScreen();
+    const status = within(part()).getByRole("status");
+
+    // act
+    await addFiles(user, photo("a.jpg"));
+    await waitFor(() => expect(status).toHaveTextContent("a.jpg added."));
+    await addFiles(user, photo("b.jpg"));
+    await waitFor(() =>
+      expect(status).toHaveTextContent("b.jpg was not uploaded."),
+    );
+    await addFiles(user, wordDocument("plan.docx"), oversizedPhoto("big.jpg"));
+
+    // assert
+    await waitFor(() =>
+      expect(status).toHaveTextContent(
+        "plan.docx was not added. Not a photo or a PDF. big.jpg was not added. Larger than 10 MB.",
+      ),
+    );
+    expect(within(part()).getAllByRole("status")).toHaveLength(1);
+    expect(status).toHaveClass("sr-only");
+  });
+
+  it("names the list, each file and each control by the file's name", async () => {
+    // arrange
+    const user = setUp();
+    const held = deferred();
+    answerAdds(async (file) => {
+      if (file.name === "b.jpg") await held.released;
+
+      return added(file);
+    });
+    renderScreen();
+
+    // act
+    await addFiles(user, photo("a.jpg"), photo("b.jpg"));
+    await untilAdded("a.jpg");
+
+    // assert
+    expect(
+      within(part()).getByRole("list", {
+        name: "Photos of your log pages (optional)",
+      }),
+    ).toBeInTheDocument();
+    expect(row("a.jpg")).toBeInTheDocument();
+    expect(
+      within(row("a.jpg")).getByRole("button", { name: "a.jpg" }),
+    ).toBeVisible();
+    expect(
+      within(row("a.jpg")).getByRole("button", { name: "Remove a.jpg" }),
+    ).toBeVisible();
+    expect(
+      await within(row("b.jpg")).findByRole("progressbar", {
+        name: "Upload progress, b.jpg",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      within(row("b.jpg")).getByRole("button", { name: "Remove b.jpg" }),
+    ).toBeVisible();
+    held.release();
+    await untilAdded("b.jpg");
+  });
+
+  it("works by keyboard alone: add, retry, open, remove and send", async () => {
+    // arrange
+    const user = setUp();
+    answerAdds(() => HttpResponse.error(), added);
+    answerRemovals(removed);
+    answerSends(sent);
+    renderScreen();
+    await fillValidForm(user);
+    screen.getByRole("textbox", { name: ANYTHING_ELSE }).focus();
+    const focused: string[] = [];
+    const note = () => {
+      const active = document.activeElement;
+      focused.push(
+        active === picker()
+          ? PICKER
+          : (active?.getAttribute("aria-label") ??
+              active?.textContent?.trim() ??
+              ""),
+      );
+    };
+
+    // act
+    await user.tab();
+    note();
+    await user.upload(picker(), [photo("a.jpg"), photo("b.jpg")]);
+    await untilAdded("b.jpg");
+    await within(row("a.jpg")).findByText(FAILED);
+    await user.tab();
+    note();
+    await user.keyboard("{Enter}");
+    await untilAdded("a.jpg");
+    note();
+    await user.tab();
+    note();
+    await user.keyboard("{Enter}");
+    const dialog = await screen.findByRole("dialog");
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
+    note();
+    await user.tab();
+    note();
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(queryRow("b.jpg")).toBeNull());
+    note();
+    await user.tab();
+    note();
+    await user.keyboard("{Enter}");
+
+    // assert
+    expect(focused).toEqual([
+      PICKER,
+      TRY_AGAIN,
+      "Remove a.jpg",
+      "b.jpg",
+      "b.jpg",
+      "Remove b.jpg",
+      "Remove a.jpg",
+      SEND,
+    ]);
+    await screen.findByText(CONFIRMED);
+    expect(sentRequests.map((request) => request.attachments)).toEqual([
+      [idOf("a.jpg")],
+    ]);
+  });
+
+  it("writes nothing to the browser's local or session storage and puts no file name in any address", async () => {
+    // arrange
+    const user = setUp();
+    const written = vi.spyOn(Storage.prototype, "setItem");
+    answerAdds(added);
+    answerRemovals(removed);
+    answerSends(sent);
+    const router = renderScreen();
+    await fillValidForm(user);
+    await addFiles(user, photo("a.jpg"), photo("b.jpg"));
+    await untilAdded("a.jpg", "b.jpg");
+
+    // act
+    await remove(user, "b.jpg");
+    await waitFor(() => expect(queryRow("b.jpg")).toBeNull());
+    await send(user);
+    await screen.findByText(CONFIRMED);
+
+    // assert
+    expect(written).not.toHaveBeenCalled();
+    expect(localStorage).toHaveLength(0);
+    expect(sessionStorage).toHaveLength(0);
+    const addresses = [
+      ...addRequests.map((request) => request.url),
+      ...removalRequests,
+    ].map((url) => url.href);
+    expect(addresses.join(" ")).not.toMatch(/a\.jpg|b\.jpg/);
+    expect(router.state.location.search).toBe("");
+  });
+});

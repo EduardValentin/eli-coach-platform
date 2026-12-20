@@ -6,8 +6,10 @@ import type {
 } from "~/bounded-contexts/programs/check-in-forms/domain/check-in-form";
 
 export {
+  ACCEPTED_ATTACHMENT_TYPES,
   type AttachmentKind,
   type AttachmentRefusal,
+  type AttachmentsProblem,
   CheckInFormAttachment,
   MAX_ATTACHMENTS_PER_FORM,
 } from "~/bounded-contexts/programs/check-in-forms/domain/check-in-form";

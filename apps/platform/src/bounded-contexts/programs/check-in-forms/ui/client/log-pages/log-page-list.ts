@@ -10,7 +10,7 @@ type LogPageState =
 
 type AddedLogPage = { id: string; kind: AttachmentKind; sizeBytes: number };
 
-type LogPage = {
+export type LogPage = {
   key: string;
   file: File;
   name: string;
@@ -19,18 +19,18 @@ type LogPage = {
   attachment: AddedLogPage | null;
 };
 
-type LogPageEvent = {
+export type LogPageEvent = {
   kind: "added" | "failed" | "refused";
   name: string;
   refusal: AttachmentRefusal | null;
 };
 
-type LogPageList = {
+export type LogPageList = {
   pages: readonly LogPage[];
   events: readonly LogPageEvent[];
 };
 
-type LogPageUploadOutcome =
+export type LogPageUploadOutcome =
   | { status: "added"; attachment: AddedLogPage }
   | { status: "refused"; refusal: AttachmentRefusal }
   | { status: "failed" };

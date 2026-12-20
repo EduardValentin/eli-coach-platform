@@ -1,6 +1,7 @@
 export { CalendarDay } from "./calendar-day";
 export { CheckInForm } from "./check-in-form";
 export {
+  ACCEPTED_ATTACHMENT_TYPES,
   type AttachmentKind,
   type AttachmentRefusal,
   type AttachmentsProblem,

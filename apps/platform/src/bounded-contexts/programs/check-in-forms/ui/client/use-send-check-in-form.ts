@@ -5,6 +5,7 @@ import type {
   CheckInFormDraft,
   CheckInFormProblem,
 } from "~/bounded-contexts/programs/check-in-forms/public/check-in-form-answers";
+import type { AttachmentsProblem } from "~/bounded-contexts/programs/check-in-forms/public/check-in-form-attachments";
 import {
   checkInFormAlreadySentSchema,
   checkInFormProblemsSchema,
@@ -15,7 +16,11 @@ import { CHECK_IN_FORMS_API_PATHS } from "~/bounded-contexts/programs/check-in-f
 
 export type CheckInFormSendOutcome =
   | { kind: "sent" }
-  | { kind: "invalid"; problems: CheckInFormProblem[] }
+  | {
+      kind: "invalid";
+      problems: CheckInFormProblem[];
+      attachmentsProblem: AttachmentsProblem | null;
+    }
   | { kind: "already-sent"; nextSend: NextSendView }
   | { kind: "failed" };
 
@@ -26,7 +31,11 @@ function sendOutcomeOf(answer: unknown): CheckInFormSendOutcome {
 
   const problems = checkInFormProblemsSchema.safeParse(answer);
   if (problems.success) {
-    return { kind: "invalid", problems: problems.data.problems };
+    return {
+      kind: "invalid",
+      problems: problems.data.problems,
+      attachmentsProblem: problems.data.attachmentsProblem,
+    };
   }
 
   const alreadySent = checkInFormAlreadySentSchema.safeParse(answer);
@@ -38,7 +47,7 @@ function sendOutcomeOf(answer: unknown): CheckInFormSendOutcome {
 
 export function useSendCheckInForm() {
   const { data, state, submit } = useFetcher<unknown>();
-  const sendId = useRef<string | null>(null);
+  const [sendId] = useState(() => crypto.randomUUID());
   const inFlight = useRef(false);
   const [started, setStarted] = useState(false);
   const outcome = useMemo(
@@ -50,18 +59,21 @@ export function useSendCheckInForm() {
     inFlight.current = false;
   }, [data]);
 
-  const send = (answers: CheckInFormDraft) => {
+  const send = (
+    answers: CheckInFormDraft,
+    attachmentIds: readonly string[],
+  ) => {
     if (inFlight.current) return;
 
     inFlight.current = true;
-    sendId.current ??= crypto.randomUUID();
     setStarted(true);
 
     void submit(
       {
-        sendId: sendId.current,
+        sendId,
         timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         answers,
+        attachments: [...attachmentIds],
       },
       {
         action: CHECK_IN_FORMS_API_PATHS.submissions,
@@ -72,5 +84,5 @@ export function useSendCheckInForm() {
     );
   };
 
-  return { outcome, send, sending: state !== "idle", started };
+  return { outcome, send, sending: state !== "idle", started, sendId };
 }
