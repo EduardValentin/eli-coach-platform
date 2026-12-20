@@ -45,7 +45,7 @@ One full-stack React Router v7 app serving three surfaces — the public site, t
 | [PRD.md](PRD.md) | Product requirements and canonical domain vocabulary |
 | [docs/](docs/) | [DATABASE.md](docs/DATABASE.md), [SECRET_MANAGEMENT.md](docs/SECRET_MANAGEMENT.md), [STORE_PUBLISHING.md](docs/STORE_PUBLISHING.md), [CLERK.md](docs/CLERK.md), [TERMS.md](docs/TERMS.md), [CLAUDE_WEB_SESSIONS.md](docs/CLAUDE_WEB_SESSIONS.md) |
 
-Boundary rules are stated in [tools/dependency-cruiser.config.cjs](tools/dependency-cruiser.config.cjs) and published surfaces in [knip.json](knip.json). `pnpm check:boundaries` runs dependency-cruiser and then knip, directly inside `pnpm validate` and the Docker builder stage; both are proven in [tools/boundaries.test.mjs](tools/boundaries.test.mjs).
+Boundary rules are stated in [tools/dependency-cruiser.config.cjs](tools/dependency-cruiser.config.cjs) and published surfaces in [knip.json](knip.json). `pnpm check:boundaries` runs dependency-cruiser and then knip, in CI's static job; both are proven in [tools/boundaries.test.mjs](tools/boundaries.test.mjs).
 
 ## Requirements
 
@@ -58,8 +58,6 @@ Boundary rules are stated in [tools/dependency-cruiser.config.cjs](tools/depende
 ```bash
 pnpm install
 pnpm local:prepare                # create the gitignored /.env, /.env.postgres and local storage roots
-pnpm docker:local:up              # start local Postgres
-pnpm db:setup:local               # create the local database and roles, then apply migrations
 ```
 
 `/.env` is loaded for local app startup and `/.env.postgres` by local Docker Postgres. TEST and PROD runtime secrets are not owned here — `terraform-infra` provisions them.
@@ -67,12 +65,16 @@ pnpm db:setup:local               # create the local database and roles, then ap
 ## Running
 
 ```bash
-pnpm dev             # platform only
-pnpm dev:all         # platform, local Postgres, and the Stripe webhook relay when PAYMENTS_PROVIDER=stripe
-pnpm start:platform  # serve the built app locally, after pnpm build
+pnpm dev             # this checkout's environment on http://localhost:3000
+pnpm dev <name>      # a separate environment on its own port, for example pnpm dev qa
+pnpm dev:down        # stop the environment and drop its database; takes the same name
 ```
 
-Local Postgres binds to `127.0.0.1:55437`. Override `LOCAL_POSTGRES_PORT` for a parallel run, and `LOCAL_POSTGRES_CONTAINER_NAME` too when another branch or project already uses the container name.
+`pnpm dev` is the only way to start the app locally. It starts local Postgres when it is not running, creates the environment's database, applies the migrations and seeds, and starts the platform; it also relays Stripe webhooks when `PAYMENTS_PROVIDER=stripe` and the Stripe CLI is set up. It prints the URL it serves.
+
+Every environment has its own database in the one local Postgres container (`127.0.0.1:55437`), and a git worktree never shares a database with the main checkout. A named environment also has its own port, from 3001 up, and its own storage folders under `local/environments/<name>/`, so several run side by side, in one checkout or across worktrees. Starting one that is already running prints its URL and does nothing else. The URL is printed before the server answers.
+
+When a database no longer matches the checkout's migrations, `pnpm dev` says so and stops; `pnpm dev:down` drops it and the next start builds it again.
 
 LOCAL and TEST browsers may override a persisted feature flag without changing
 the database. Add `ff.<FLAG>=true` or `ff.<FLAG>=false` to any app URL; the
@@ -104,17 +106,17 @@ One build serves any URL prefix: the server reads `APP_BASE_PATH` (default `/`) 
 
 `memory` (the default in `.env.example`) needs no Stripe account: checkout skips the hosted page and lands straight on the confirmation. No webhook fires, so a local run never records a client and a call never reads "Paid".
 
-`stripe` runs the real flow in Stripe test mode. Put the test-mode secret key in `STRIPE_SECRET_KEY` and forward webhooks with the [Stripe CLI](https://docs.stripe.com/stripe-cli):
+`stripe` runs the real flow in Stripe test mode. Put the test-mode secret key in `STRIPE_SECRET_KEY` and the signing secret the [Stripe CLI](https://docs.stripe.com/stripe-cli) prints in `STRIPE_WEBHOOK_SIGNING_SECRET`:
 
 ```bash
-stripe listen --forward-to localhost:3000/api/stripe/webhooks
+stripe listen --api-key <key> --print-secret
 ```
 
-`stripe listen` prints a `whsec_…` signing secret; put it in `STRIPE_WEBHOOK_SIGNING_SECRET` and restart the dev server. The forward URL matches the local server, which is served at the root with no base path. "Paid" is exercised only this way. Production configuration and the Stripe Dashboard steps are in [docs/SECRET_MANAGEMENT.md](docs/SECRET_MANAGEMENT.md).
+`pnpm dev` then relays webhooks to the environment it starts. When the CLI is missing or the secret does not match, it says so and starts without the relay, and no webhook arrives. "Paid" is exercised only this way. Production configuration and the Stripe Dashboard steps are in [docs/SECRET_MANAGEMENT.md](docs/SECRET_MANAGEMENT.md).
 
 ## End-to-End Journeys
 
-`pnpm test:e2e` runs the Playwright journeys in `apps/platform/e2e/` against the real Clerk Development instance and Stripe test mode. It is local-only and not part of `pnpm validate`.
+`pnpm test:e2e` runs the Playwright journeys in `apps/platform/e2e/` against the real Clerk Development instance and Stripe test mode. It is local-only: CI never runs it.
 
 The suite starts one dev server per worker, on `localhost:3100` to `localhost:3103` (four workers), with e2e-only settings (Stripe payments, Resend email pointed at a capture server, `PUBLIC_APP_URL` set to each server's own origin) and never reuses a server already running on those ports; your server on `3000` is untouched. Before running it:
 
@@ -127,7 +129,7 @@ The suite starts one dev server per worker, on `localhost:3100` to `localhost:31
 
 Journeys that need a client who has already paid seed her with a real test-mode customer and subscription, held the way a recorded payment holds it, so cancelling, refunding and the payment-method page act on real Stripe objects; the subscription's product is one shared `e2e_coaching_subscription` product that stays in the test account. Each journey deletes the Clerk users it created and revokes their pending invitations as it ends; the suite then cancels the Stripe subscription and deletes the Stripe customer each purchase created, and deletes every seeded customer with its subscription. [docs/CLERK.md](docs/CLERK.md) describes the Clerk side.
 
-Every e2e test carries exactly one tag in its options: `test("…", { tag: "@critical" }, …)`. `@critical` marks the main path that must keep proving itself; `pnpm test:e2e --grep @critical` runs only those. `@completeness` marks a check written to cover variants, refusals, layouts and edge states; it is not part of the critical run. `pnpm test:e2e` runs everything. `tools/e2e-tags.test.mjs` fails `pnpm validate` when a journey test has no tag, more than one, or a tag that is neither of the two, and `tools/e2e-fragile-patterns.test.mjs` fails it when anything under `apps/platform/e2e` finds a heading by its level, waits a fixed time or waits for a single file chooser. A browser check made during QA is a journey with page objects in `apps/platform/e2e`, never a scratch script.
+Every e2e test carries exactly one tag in its options: `test("…", { tag: "@critical" }, …)`. `@critical` marks the main path that must keep proving itself; `pnpm test:e2e --grep @critical` runs only those. `@completeness` marks a check written to cover variants, refusals, layouts and edge states; it is not part of the critical run. `pnpm test:e2e` runs everything. `tools/e2e-tags.test.mjs` fails the unit job when a journey test has no tag, more than one, or a tag that is neither of the two, and `tools/e2e-fragile-patterns.test.mjs` fails it when anything under `apps/platform/e2e` finds a heading by its level, waits a fixed time or waits for a single file chooser. A browser check made during QA is a journey with page objects in `apps/platform/e2e`, never a scratch script.
 
 ## Checks
 
@@ -135,9 +137,10 @@ Every e2e test carries exactly one tag in its options: `test("…", { tag: "@cri
 pnpm lint            # eslint over apps, then the Prettier check
 pnpm format          # rewrite every file Prettier owns (see .prettierignore)
 pnpm typecheck       # TypeScript checks across every workspace package
-pnpm test            # typecheck, then run the unit and integration Vitest projects
+pnpm vitest run <test files> # the tests that assert the code a change touched: the completion gate (see AGENTS.md)
+pnpm test:unit       # the whole unit and tools Vitest projects (CI)
+pnpm test:integration # the whole integration Vitest project (CI)
 pnpm build           # build the platform app only
-pnpm validate        # lint, boundaries, unit and integration tests, and build: the workspace CI gate
 pnpm test:lighthouse # Lighthouse CI over the built SSR server's public pages
 pnpm test:e2e        # Playwright: local-only, real Clerk and Stripe test mode (see End-to-End Journeys)
 pnpm test:e2e --grep @critical # only the journeys tagged @critical
@@ -145,12 +148,15 @@ pnpm check:workflows # actionlint over .github/workflows (Docker)
 pnpm test:deploy-simulation # scripts/deploy/deploy.sh against a simulated host in a throwaway Docker daemon (see docs/RELEASE_AND_ROLLBACK.md)
 ```
 
-CI runs the pieces of `pnpm validate` as parallel jobs in `.github/workflows/ci.yml`: lint, workflow lint, boundaries and types; the unit suites in three shards; the build with Lighthouse; and the integration suites in two shards. A pull request that changes only Markdown runs the lint, boundaries and types job and skips the rest. The pnpm jobs share the `setup-workspace` composite action. Deploy checks (`pnpm check:deploy-config` and `pnpm test:deploy-simulation`) run on a pull request only when deploy files change. Alongside the tests, each of the three images is built once and scanned with Trivy; a pull request does this only when an image input changes, and a push to `main` then pushes the scanned image. A push to `main` always runs everything, and the TEST deploy waits for every job. The `All checks passed` job fails when any of them failed, so `main` can require that one check.
+The pre-commit hook (`tools/git-hooks/pre-commit`) runs ESLint and the Prettier check on the staged files, then `pnpm typecheck`.
+
+CI is the full gate, and it runs on the pull request, as parallel jobs in `.github/workflows/ci.yml`: lint, workflow lint, boundaries and types; the unit suites in three shards; the build with Lighthouse; and the integration suites in three shards. A pull request that changes only documentation (root Markdown and `docs/`) runs the lint, boundaries and types job and skips the rest. The pnpm jobs share the `setup-workspace` composite action. Deploy checks (`pnpm check:deploy-config` and `pnpm test:deploy-simulation`) run on a pull request only when deploy files change. Alongside the tests, each of the three images is built once and scanned with Trivy; a pull request does this only when an image input changes. The `All checks passed` job fails unless every job the change called for succeeded, so `main` can require that one check.
+
+A push to `main` runs no check again. The ruleset only merges a pull request that is up to date with `main`, so the merged tree is the one the pull request checked; the push builds, scans and pushes the three images, deploys them to TEST, and waits for the PROD approval.
 
 ## Database
 
 ```bash
-pnpm db:setup:local      # re-run local setup
 pnpm db:generate         # generate a Drizzle migration from schema changes
 pnpm db:migrate          # apply migrations and seeds
 pnpm docker:local:up     # start local Postgres

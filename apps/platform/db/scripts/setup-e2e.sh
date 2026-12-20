@@ -30,7 +30,7 @@ run_admin_sql() {
     psql \
       --host 127.0.0.1 \
       --username "${POSTGRES_USER}" \
-      --dbname "${POSTGRES_DB}" \
+      --dbname postgres \
       --set ON_ERROR_STOP=1 \
       --quiet \
       --command "$1"

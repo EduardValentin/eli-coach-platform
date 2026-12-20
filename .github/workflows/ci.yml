@@ -23,13 +23,13 @@ jobs:
     timeout-minutes: 5
     permissions:
       pull-requests: read
-    # A push to main is what gets deployed, so it runs everything. Markdown is
-    # read by no test or build; Prettier still checks it in the static job,
-    # which always runs.
+    # The ruleset only merges a pull request that is up to date with main, so
+    # the tree a push carries is the tree its pull request checked. A push
+    # therefore runs no check again: it builds the images and deploys them.
     outputs:
-      code: ${{ github.event_name == 'push' || steps.filter.outputs.code == 'true' }}
+      code: ${{ steps.filter.outputs.code == 'true' }}
       images: ${{ github.event_name == 'push' || steps.filter.outputs.images == 'true' }}
-      deploy: ${{ github.event_name == 'push' || steps.filter.outputs.deploy == 'true' }}
+      deploy: ${{ steps.filter.outputs.deploy == 'true' }}
     steps:
       - name: Classify changed files
         id: filter
@@ -38,9 +38,12 @@ jobs:
         with:
           predicate-quantifier: "some-with-excludes"
           filters: |
+            # Only documentation is left out: a Markdown file under apps can
+            # be a snapshot a test asserts.
             code:
               - '**'
-              - '!**/*.md'
+              - '!*.md'
+              - '!docs/**/*.md'
             images:
               - 'docker/**'
               - '.github/**'
@@ -63,6 +66,7 @@ jobs:
     name: Lint, boundaries and types
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    if: github.event_name == 'pull_request'
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -73,7 +77,6 @@ jobs:
         uses: ./.github/actions/setup-workspace
 
       - name: Verify schema migrations are up to date
-        if: github.event_name == 'pull_request'
         run: |
           set -euo pipefail
 
@@ -153,7 +156,7 @@ jobs:
         run: pnpm test:lighthouse
 
   integration:
-    name: Integration tests (${{ matrix.shard }}/2)
+    name: Integration tests (${{ matrix.shard }}/3)
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     needs:
@@ -162,7 +165,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3]
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -172,8 +175,8 @@ jobs:
       - name: Setup workspace
         uses: ./.github/actions/setup-workspace
 
-      - name: Run one half of the integration suites
-        run: pnpm test:integration --shard=${{ matrix.shard }}/2
+      - name: Run one third of the integration suites
+        run: pnpm test:integration --shard=${{ matrix.shard }}/3
 
   deploy_checks:
     name: Deploy checks
@@ -313,9 +316,9 @@ jobs:
           [[ "${image}" == "${TAG%:*}@sha256:"* ]] || { echo "unexpected image reference: ${image}"; exit 1; }
           echo "${OUTPUT}=${image}" >> "$GITHUB_OUTPUT"
 
-  # The one check the default-branch ruleset requires. A job skipped because its
-  # files did not change counts as passed. A pull-request job missing from
-  # `needs` is not required, so add every new one here.
+  # The one check the default-branch ruleset requires. A job may be skipped
+  # only when the change classification left it out; a job that should have
+  # run and did not fails the check. Add every new pull-request job here.
   all_checks:
     name: All checks passed
     runs-on: ubuntu-24.04
@@ -329,23 +332,52 @@ jobs:
       - integration
       - images
       - deploy_checks
-    if: always()
+    if: always() && github.event_name == 'pull_request'
     steps:
-      - name: Fail when a job failed or was cancelled
-        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
-        run: exit 1
+      - name: Fail unless every job the change called for succeeded
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          STATIC: ${{ needs.static.result }}
+          UNIT: ${{ needs.unit.result }}
+          BUILD: ${{ needs.build.result }}
+          INTEGRATION: ${{ needs.integration.result }}
+          IMAGES: ${{ needs.images.result }}
+          DEPLOY_CHECKS: ${{ needs.deploy_checks.result }}
+          CODE_CHANGED: ${{ needs.changes.outputs.code }}
+          IMAGES_CHANGED: ${{ needs.changes.outputs.images }}
+          DEPLOY_CHANGED: ${{ needs.changes.outputs.deploy }}
+        run: |
+          set -euo pipefail
+
+          failed=0
+
+          expect() {
+            local job="$1" result="$2" called_for="$3" wanted="skipped"
+            if [[ "${called_for}" == "true" ]]; then
+              wanted="success"
+            fi
+            if [[ "${result}" != "${wanted}" ]]; then
+              echo "::error::${job} ended as ${result}, expected ${wanted}"
+              failed=1
+            fi
+          }
+
+          expect "Detect changes" "${CHANGES}" true
+          expect "Lint, boundaries and types" "${STATIC}" true
+          expect "Unit tests" "${UNIT}" "${CODE_CHANGED}"
+          expect "Build and Lighthouse" "${BUILD}" "${CODE_CHANGED}"
+          expect "Integration tests" "${INTEGRATION}" "${CODE_CHANGED}"
+          expect "Images" "${IMAGES}" "${IMAGES_CHANGED}"
+          expect "Deploy checks" "${DEPLOY_CHECKS}" "${DEPLOY_CHANGED}"
+
+          exit "${failed}"
 
   deploy_test:
     name: Deploy to TEST
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     needs:
-      - static
-      - unit
-      - build
-      - integration
       - images
-      - deploy_checks
     if: github.event_name == 'push'
     # Only runs on main may use this environment, which holds the TEST deploy credentials.
     environment: test
