@@ -6,6 +6,7 @@ import {
   readFile,
   rm,
   symlink,
+  utimes,
   writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -316,5 +317,71 @@ describe("EncryptedFilesystemClientMediaStoreAdapter", () => {
     expect(
       await encryptedFilesystemClientMediaStoreAdapter.open(reference),
     ).toEqual(PHOTO);
+  });
+
+  it("tells whether a stored file is still there", async () => {
+    // arrange
+    const reference = await encryptedFilesystemClientMediaStoreAdapter.store(
+      OWNER,
+      PHOTO,
+    );
+    const kept =
+      await encryptedFilesystemClientMediaStoreAdapter.exists(reference);
+
+    // act
+    await rm(join(root, reference.storageKey));
+    const deleted =
+      await encryptedFilesystemClientMediaStoreAdapter.exists(reference);
+
+    // assert
+    expect([kept, deleted]).toEqual([true, false]);
+  });
+
+  it("lists the files of one folder kind stored before the moment, and nothing else", async () => {
+    // arrange
+    const moment = new Date("2026-12-10T12:00:00.000Z");
+    const before = new Date("2026-12-10T11:00:00.000Z");
+    const after = new Date("2026-12-10T13:00:00.000Z");
+    const files = [
+      { key: "client-1/check-in-forms/old.bin", at: before },
+      { key: "client-2/check-in-forms/old.bin", at: before },
+      { key: "client-1/check-in-forms/new.bin", at: after },
+      { key: "client-1/avatar/old.bin", at: before },
+      { key: "client-1/entry-1/old.bin", at: before },
+    ];
+    for (const file of files) {
+      await mkdir(join(root, file.key, ".."), { recursive: true });
+      await writeFile(join(root, file.key), "sealed");
+      await utimes(join(root, file.key), file.at, file.at);
+    }
+
+    // act
+    const listed =
+      await encryptedFilesystemClientMediaStoreAdapter.listStoredBefore({
+        folder: "check-in-forms",
+        moment,
+      });
+
+    // assert
+    expect(listed.map((reference) => reference.storageKey).sort()).toEqual([
+      "client-1/check-in-forms/old.bin",
+      "client-2/check-in-forms/old.bin",
+    ]);
+    expect(listed.every((reference) => reference.keyId === KEY_ID)).toBe(true);
+  });
+
+  it("lists nothing when no client has stored a file yet", async () => {
+    // arrange
+    const moment = new Date("2026-12-10T12:00:00.000Z");
+
+    // act
+    const listed =
+      await encryptedFilesystemClientMediaStoreAdapter.listStoredBefore({
+        folder: "check-in-forms",
+        moment,
+      });
+
+    // assert
+    expect(listed).toEqual([]);
   });
 });
