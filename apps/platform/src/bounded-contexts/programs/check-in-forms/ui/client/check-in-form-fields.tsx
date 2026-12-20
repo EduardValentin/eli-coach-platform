@@ -25,8 +25,10 @@ import type { AttachmentsProblem } from "~/bounded-contexts/programs/check-in-fo
 import { CHECK_IN_FORM_COPY } from "./check-in-form-copy";
 import {
   addedAttachmentIdsOf,
-  notUpIn,
+  hasGonePage,
+  holdingSendIn,
   type LogPage,
+  type LogPageList,
 } from "./log-pages/log-page-list";
 import {
   LogPagesField,
@@ -158,22 +160,37 @@ function firstOf(
   return CHECK_IN_FORM_FIELDS.find((field) => problemFields.includes(field));
 }
 
+function heldBackProblemOf(holding: readonly LogPage[]): string | null {
+  const removing = holding.find((page) => page.state === "removing");
+  if (removing) {
+    return CHECK_IN_FORM_COPY.logPages.stillRemoving(removing.name);
+  }
+  const [first] = holding;
+
+  return first
+    ? CHECK_IN_FORM_COPY.logPages.heldBack(first.name, holding.length - 1)
+    : null;
+}
+
+function sendProblemOf(
+  attachmentsProblem: AttachmentsProblem | null,
+  list: LogPageList,
+): string | null {
+  if (!attachmentsProblem) return null;
+  if (attachmentsProblem.reason === "gone" && !hasGonePage(list)) return null;
+
+  return CHECK_IN_FORM_COPY.logPages.sendProblems[attachmentsProblem.reason];
+}
+
 function logPagesProblemOf(part: {
   sendHeldBack: boolean;
-  notUp: readonly LogPage[];
+  holding: readonly LogPage[];
   attachmentsProblem: AttachmentsProblem | null;
+  list: LogPageList;
 }): string | null {
-  const [first] = part.notUp;
-  if (part.sendHeldBack && first) {
-    return CHECK_IN_FORM_COPY.logPages.heldBack(
-      first.name,
-      part.notUp.length - 1,
-    );
-  }
+  const heldBack = part.sendHeldBack ? heldBackProblemOf(part.holding) : null;
 
-  return part.attachmentsProblem
-    ? CHECK_IN_FORM_COPY.logPages.sendProblems[part.attachmentsProblem.reason]
-    : null;
+  return heldBack ?? sendProblemOf(part.attachmentsProblem, part.list);
 }
 
 export function CheckInFormFields({
@@ -194,9 +211,9 @@ export function CheckInFormFields({
   const logPagesField = useRef<LogPagesFieldHandle>(null);
   const [sendHeldBack, setSendHeldBack] = useState(false);
   const { list, markGone } = logPages;
-  const notUp = notUpIn(list);
+  const holding = holdingSendIn(list);
 
-  if (sendHeldBack && notUp.length === 0) setSendHeldBack(false);
+  if (sendHeldBack && holding.length === 0) setSendHeldBack(false);
 
   useEffect(() => {
     for (const problem of problems) {
@@ -217,7 +234,7 @@ export function CheckInFormFields({
 
   const sendAnswers = form.handleSubmit(
     (values) => {
-      if (notUp.length > 0) {
+      if (holding.length > 0) {
         setSendHeldBack(true);
         logPagesField.current?.focusProblem();
         return;
@@ -325,7 +342,12 @@ export function CheckInFormFields({
       <LogPagesField
         disabled={sending}
         logPages={logPages}
-        problem={logPagesProblemOf({ sendHeldBack, notUp, attachmentsProblem })}
+        problem={logPagesProblemOf({
+          sendHeldBack,
+          holding,
+          attachmentsProblem,
+          list,
+        })}
         ref={logPagesField}
       />
 

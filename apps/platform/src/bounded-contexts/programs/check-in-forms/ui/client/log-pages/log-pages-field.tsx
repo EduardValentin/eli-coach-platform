@@ -8,6 +8,7 @@ import {
 } from "~/shared/design-system/primitives";
 import { cn, describedByOf } from "~/shared/design-system/lib";
 import {
+  useCallback,
   useEffect,
   useId,
   useImperativeHandle,
@@ -42,6 +43,8 @@ type LogPagesFieldProps = {
 
 type FocusAfterLeave = { key: string | null };
 
+type Announcement = { text: string; count: number };
+
 const COPY = CHECK_IN_FORM_COPY.logPages;
 
 const ACCEPTED_TYPES = ACCEPTED_ATTACHMENT_TYPES.join(",");
@@ -52,13 +55,31 @@ const CLOSED_FORM_REFUSALS: readonly AttachmentRefusal[] = [
   "coaching-ended",
 ];
 
+const HALFWAY = 0.5;
+
 function sentenceOf(event: LogPageEvent): string {
-  if (event.kind === "added") return COPY.announce.added(event.name);
-  if (event.kind === "failed") return COPY.announce.failed(event.name);
+  switch (event.kind) {
+    case "uploading":
+      return COPY.announce.uploading(event.name);
+    case "added":
+      return COPY.announce.added(event.name);
+    case "failed":
+      return COPY.announce.failed(event.name);
+    case "not-removed":
+      return COPY.announce.notRemoved(event.name);
+    case "refused": {
+      const said = COPY.announce.refused(event.name);
 
-  const said = COPY.announce.refused(event.name);
+      return event.refusal ? `${said} ${COPY.refusals[event.refusal]}` : said;
+    }
+  }
+}
 
-  return event.refusal ? `${said} ${COPY.refusals[event.refusal]}` : said;
+/** A trailing no-break space on every other one, so an outcome said twice still changes the live region. */
+function spokenOf(announcement: Announcement): string {
+  return announcement.count % 2 === 1
+    ? `${announcement.text}\u00A0`
+    : announcement.text;
 }
 
 function formIsClosed(list: LogPageList): boolean {
@@ -91,8 +112,17 @@ export function LogPagesField({
   const removeButtons = useRef(new Map<string, HTMLButtonElement>());
   const focusAfterLeave = useRef<FocusAfterLeave | null>(null);
   const [problemFocusRequests, setProblemFocusRequests] = useState(0);
-  const [announcement, setAnnouncement] = useState("");
+  const [announcement, setAnnouncement] = useState<Announcement>({
+    text: "",
+    count: 0,
+  });
+  const halfwayTold = useRef<string | null>(null);
   const full = roomIn(list) === 0;
+  const uploadingPage = list.pages.find((page) => page.state === "uploading");
+
+  const announce = useCallback((text: string) => {
+    setAnnouncement((previous) => ({ text, count: previous.count + 1 }));
+  }, []);
 
   useImperativeHandle(
     ref,
@@ -110,9 +140,21 @@ export function LogPagesField({
 
   useEffect(() => {
     if (list.events.length > 0) {
-      setAnnouncement(list.events.map(sentenceOf).join(" "));
+      announce(list.events.map(sentenceOf).join(" "));
     }
-  }, [list.events]);
+  }, [announce, list.events]);
+
+  useEffect(() => {
+    if (
+      !uploadingPage ||
+      uploadFraction < HALFWAY ||
+      halfwayTold.current === uploadingPage.key
+    ) {
+      return;
+    }
+    halfwayTold.current = uploadingPage.key;
+    announce(COPY.announce.halfway(uploadingPage.name));
+  }, [announce, uploadFraction, uploadingPage]);
 
   useEffect(() => {
     const target = focusAfterLeave.current;
@@ -126,10 +168,6 @@ export function LogPagesField({
   const leave = (key: string) => {
     focusAfterLeave.current = neighbourOf(list.pages, key);
     logPages.leave(key);
-  };
-
-  const notRemoved = (name: string) => {
-    setAnnouncement(COPY.announce.notRemoved(name));
   };
 
   const retry = (key: string) => {
@@ -150,10 +188,7 @@ export function LogPagesField({
       aria-describedby={describedByOf(hintId, problem ? problemId : undefined)}
       className={cn(cardVariants({ variant: "inset" }), "min-w-0")}
     >
-      <Legend
-        className="float-left mb-2 flex w-full flex-wrap items-baseline gap-1.5"
-        id={captionId}
-      >
+      <Legend className="float-left mb-2 w-full" id={captionId}>
         {COPY.caption} <LabelSuffix>{COPY.optional}</LabelSuffix>
       </Legend>
       <div className="clear-both grid gap-4">
@@ -176,7 +211,8 @@ export function LogPagesField({
                 key={page.key}
                 disabled={disabled}
                 onLeave={leave}
-                onNotRemoved={notRemoved}
+                onRemovalFailed={logPages.failRemoval}
+                onRemovalStarted={logPages.startRemoval}
                 onRetry={retry}
                 page={page}
                 removeRef={removeRefFor(page.key)}
@@ -189,7 +225,7 @@ export function LogPagesField({
         <FieldError id={problemId} message={problem} tabIndex={-1} />
 
         <p className="sr-only" role="status">
-          {announcement}
+          {spokenOf(announcement)}
         </p>
       </div>
     </fieldset>

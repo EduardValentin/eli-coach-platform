@@ -3,9 +3,10 @@ import { describe, expect, it } from "vitest";
 import {
   addedAttachmentIdsOf,
   EMPTY_LOG_PAGE_LIST,
+  hasGonePage,
+  holdingSendIn,
   logPageListReducer,
   nextToUpload,
-  notUpIn,
   roomIn,
 } from "./log-page-list";
 
@@ -46,7 +47,7 @@ function addedAs(list: ReturnType<typeof listWith>, name: string, id: string) {
     key: `key-${name}`,
     outcome: {
       status: "added",
-      attachment: { id, kind: "image", sizeBytes: 900 },
+      attachment: { id, kind: "image", name, sizeBytes: 900 },
     },
   });
 }
@@ -164,11 +165,110 @@ describe("log page list", () => {
     // assert
     expect(result.pages[0]).toMatchObject({
       state: "added",
-      attachment: { id: "id-1", kind: "image", sizeBytes: 900 },
+      attachment: { id: "id-1", kind: "image", name: "a.jpg", sizeBytes: 900 },
     });
     expect(result.events).toEqual([
       { kind: "added", name: "a.jpg", refusal: null },
     ]);
+  });
+
+  it("shows a picked file under the cleaned name, then under the name the server stored", () => {
+    // arrange
+    const list = uploading(listWith("week\u202Egpj.pdf"), "week\u202Egpj.pdf");
+    const shownWhileUploading = list.pages[0]?.name;
+
+    // act
+    const result = logPageListReducer(list, {
+      type: "upload-settled",
+      key: "key-week\u202Egpj.pdf",
+      outcome: {
+        status: "added",
+        attachment: {
+          id: "id-1",
+          kind: "pdf",
+          name: "week-3.pdf",
+          sizeBytes: 900,
+        },
+      },
+    });
+
+    // assert
+    expect(shownWhileUploading).toBe("weekgpj.pdf");
+    expect(result.pages[0]?.name).toBe("week-3.pdf");
+    expect(result.events).toEqual([
+      { kind: "added", name: "week-3.pdf", refusal: null },
+    ]);
+  });
+
+  it("reports the upload a page starts", () => {
+    // arrange
+    const list = listWith("a.jpg");
+
+    // act
+    const result = uploading(list, "a.jpg");
+
+    // assert
+    expect(result.events).toEqual([
+      { kind: "uploading", name: "a.jpg", refusal: null },
+    ]);
+  });
+
+  it("holds the send and keeps the place of a page being removed", () => {
+    // arrange
+    const list = addedAs(listWith("a.jpg"), "a.jpg", "id-1");
+
+    // act
+    const result = logPageListReducer(list, {
+      type: "removal-started",
+      key: "key-a.jpg",
+    });
+
+    // assert
+    expect(result.pages[0]?.state).toBe("removing");
+    expect(holdingSendIn(result).map((page) => page.name)).toEqual(["a.jpg"]);
+    expect(roomIn(result)).toBe(9);
+  });
+
+  it("keeps a page whose removal failed as added, says so, and lets the send go", () => {
+    // arrange
+    const removing = logPageListReducer(
+      addedAs(listWith("a.jpg"), "a.jpg", "id-1"),
+      { type: "removal-started", key: "key-a.jpg" },
+    );
+
+    // act
+    const result = logPageListReducer(removing, {
+      type: "removal-failed",
+      key: "key-a.jpg",
+    });
+
+    // assert
+    expect(result.pages[0]).toMatchObject({
+      state: "added",
+      notRemoved: true,
+    });
+    expect(result.events).toEqual([
+      { kind: "not-removed", name: "a.jpg", refusal: null },
+    ]);
+    expect(holdingSendIn(result)).toEqual([]);
+    expect(addedAttachmentIdsOf(result)).toEqual(["id-1"]);
+  });
+
+  it("knows whether a gone page is still listed", () => {
+    // arrange
+    const gone = logPageListReducer(
+      addedAs(listWith("a.jpg"), "a.jpg", "id-1"),
+      { type: "gone", attachmentIds: ["id-1"] },
+    );
+
+    // act
+    const answers = [
+      hasGonePage(gone),
+      hasGonePage(logPageListReducer(gone, { type: "left", key: "key-a.jpg" })),
+    ];
+
+    // assert
+    expect(answers).toEqual([true, false]);
   });
 
   it("keeps a failed page with its file for another try, and counts it", () => {
@@ -277,7 +377,7 @@ describe("log page list", () => {
     expect(roomIn(result)).toBe(9);
   });
 
-  it("lists what is not up yet in list order: uploading, waiting and failed", () => {
+  it("lists what holds the send in list order: uploading, waiting and failed", () => {
     // arrange
     const list = listWith("a.jpg", "b.jpg", "c.jpg", "d.jpg");
     const withAdded = addedAs(list, "a.jpg", "id-1");
@@ -285,7 +385,7 @@ describe("log page list", () => {
     const current = uploading(withFailed, "b.jpg");
 
     // act
-    const notUp = notUpIn(current);
+    const notUp = holdingSendIn(current);
 
     // assert
     expect(notUp.map((page) => page.name)).toEqual(["b.jpg", "c.jpg", "d.jpg"]);

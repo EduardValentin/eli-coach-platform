@@ -1,6 +1,6 @@
 import { useUploadState, type UploadState } from "~/shared/http";
 import { useCallback, useEffect, useReducer, useRef } from "react";
-import { useFetcher } from "react-router";
+import { useFetcher, useSubmit } from "react-router";
 
 import { attachmentUploadProgress } from "~/bounded-contexts/programs/check-in-forms/public/attachment-upload-progress";
 import {
@@ -8,7 +8,10 @@ import {
   attachmentAddedSchema,
   attachmentRefusedSchema,
 } from "~/bounded-contexts/programs/check-in-forms/public/check-in-form-attachments";
-import { CHECK_IN_FORMS_API_PATHS } from "~/bounded-contexts/programs/check-in-forms/public/paths";
+import {
+  CHECK_IN_FORMS_API_PATHS,
+  checkInFormAttachmentPath,
+} from "~/bounded-contexts/programs/check-in-forms/public/paths";
 
 import {
   EMPTY_LOG_PAGE_LIST,
@@ -25,6 +28,8 @@ export type LogPages = {
   add: (files: File[]) => void;
   retry: (key: string) => void;
   leave: (key: string) => void;
+  startRemoval: (key: string) => void;
+  failRemoval: (key: string) => void;
   markGone: (attachmentIds: readonly string[]) => void;
 };
 
@@ -33,9 +38,7 @@ const UPLOAD_FAILED: LogPageUploadOutcome = { status: "failed" };
 function uploadOutcomeOf(answer: unknown): LogPageUploadOutcome {
   const added = attachmentAddedSchema.safeParse(answer);
   if (added.success) {
-    const { id, kind, sizeBytes } = added.data.attachment;
-
-    return { status: "added", attachment: { id, kind, sizeBytes } };
+    return { status: "added", attachment: added.data.attachment };
   }
 
   const refused = attachmentRefusedSchema.safeParse(answer);
@@ -63,6 +66,7 @@ function uploadBodyOf(page: LogPage, sendId: string): FormData {
 export function useLogPages(sendId: string): LogPages {
   const [list, dispatch] = useReducer(logPageListReducer, EMPTY_LOG_PAGE_LIST);
   const { data, reset, state, submit } = useFetcher<unknown>();
+  const submitRemoval = useSubmit();
   const upload = useUploadState(attachmentUploadProgress, state);
   const uploading = useRef<{ key: string; dataBefore: unknown } | null>(null);
   const next = nextToUpload(list);
@@ -114,11 +118,30 @@ export function useLogPages(sendId: string): LogPages {
       if (uploading.current?.key === key) {
         reset();
         uploading.current = null;
+        const stopped = list.pages.find((page) => page.key === key);
+        // The server may still record what she stopped; asking it to remove that frees the place.
+        if (stopped) {
+          void submitRemoval(null, {
+            action: checkInFormAttachmentPath(stopped.attachmentId),
+            defaultShouldRevalidate: false,
+            fetcherKey: `stopped-${stopped.attachmentId}`,
+            method: "delete",
+            navigate: false,
+          });
+        }
       }
       dispatch({ type: "left", key });
     },
-    [reset],
+    [list.pages, reset, submitRemoval],
   );
+
+  const startRemoval = useCallback((key: string) => {
+    dispatch({ type: "removal-started", key });
+  }, []);
+
+  const failRemoval = useCallback((key: string) => {
+    dispatch({ type: "removal-failed", key });
+  }, []);
 
   const markGone = useCallback((attachmentIds: readonly string[]) => {
     dispatch({ type: "gone", attachmentIds });
@@ -130,6 +153,8 @@ export function useLogPages(sendId: string): LogPages {
     add,
     retry,
     leave,
+    startRemoval,
+    failRemoval,
     markGone,
   };
 }

@@ -70,12 +70,16 @@ export const CHECK_IN_FORM_COPY = {
       more === 0
         ? `${name} is not up yet. Wait, try again or remove it.`
         : `${name} and ${more} more are not up yet. Wait, try again or remove them.`,
+    stillRemoving: (name: string) =>
+      `${name} is still being removed. Wait a moment, then send.`,
     sendProblems: {
       gone: "Some files are no longer there. Add them again or remove them.",
       "too-many": "A check-in form takes 10 files at most.",
       repeated: "A file is listed twice. Remove it and add it again.",
     } satisfies Record<AttachmentsProblem["reason"], string>,
     announce: {
+      uploading: (name: string) => `Uploading ${name}.`,
+      halfway: (name: string) => `${name} is halfway up.`,
       added: (name: string) => `${name} added.`,
       failed: (name: string) => `${name} was not uploaded.`,
       refused: (name: string) => `${name} was not added.`,

@@ -14,8 +14,8 @@ import {
 import { FileImage, FileText, X } from "lucide-react";
 import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
 import { useFetcher } from "react-router";
-import { z } from "zod";
 
+import { attachmentNotFoundSchema } from "~/bounded-contexts/programs/check-in-forms/public/check-in-form-attachments";
 import { checkInFormAttachmentPath } from "~/bounded-contexts/programs/check-in-forms/public/paths";
 
 import { CHECK_IN_FORM_COPY } from "../check-in-form-copy";
@@ -27,9 +27,15 @@ type LogPageRowProps = {
   disabled: boolean;
   onLeave: (key: string) => void;
   onRetry: (key: string) => void;
-  onNotRemoved: (name: string) => void;
+  onRemovalStarted: (key: string) => void;
+  onRemovalFailed: (key: string) => void;
   removeRef: (button: HTMLButtonElement | null) => void;
 };
+
+type RemovalCallbacks = Pick<
+  LogPageRowProps,
+  "onLeave" | "onRemovalStarted" | "onRemovalFailed"
+>;
 
 type AddedPage = LogPage & { attachment: NonNullable<LogPage["attachment"]> };
 
@@ -40,8 +46,6 @@ const PDF_TYPE = "application/pdf";
 const NAME_CONTROL_CLASS =
   "max-w-full truncate align-bottom text-sm font-medium text-text-primary";
 
-const notFoundAnswerSchema = z.object({ httpStatus: z.literal(404) });
-
 function isPdf(page: LogPage): boolean {
   return page.attachment
     ? page.attachment.kind === "pdf"
@@ -49,7 +53,8 @@ function isPdf(page: LogPage): boolean {
 }
 
 function addedOf(page: LogPage): AddedPage | null {
-  return page.state === "added" && page.attachment
+  return (page.state === "added" || page.state === "removing") &&
+    page.attachment
     ? { ...page, attachment: page.attachment }
     : null;
 }
@@ -148,6 +153,7 @@ function LogPageStatus({
 }) {
   switch (page.state) {
     case "added":
+    case "removing":
       return (
         <div className="flex flex-wrap items-baseline gap-1 text-sm">
           <FileSize sizeBytes={page.attachment?.sizeBytes ?? page.file.size} />
@@ -193,27 +199,21 @@ function LogPageStatus({
   }
 }
 
-function useLogPageRemoval(
-  page: LogPage,
-  onLeave: (key: string) => void,
-  onNotRemoved: (name: string) => void,
-) {
+function useLogPageRemoval(page: LogPage, callbacks: RemovalCallbacks) {
   const { data, state, submit } = useFetcher<unknown>();
   const asked = useRef<{ dataBefore: unknown; answering: boolean } | null>(
     null,
   );
-  const [notRemoved, setNotRemoved] = useState(false);
 
   const settle = useEffectEvent((answer: unknown) => {
     if (
       answer === undefined ||
-      notFoundAnswerSchema.safeParse(answer).success
+      attachmentNotFoundSchema.safeParse(answer).success
     ) {
-      onLeave(page.key);
+      callbacks.onLeave(page.key);
       return;
     }
-    setNotRemoved(true);
-    onNotRemoved(page.name);
+    callbacks.onRemovalFailed(page.key);
   });
 
   useEffect(() => {
@@ -229,36 +229,40 @@ function useLogPageRemoval(
     settle(data);
   }, [data, state]);
 
-  const remove = () => {
+  return () => {
     const added = addedOf(page);
     if (!added) {
-      onLeave(page.key);
+      callbacks.onLeave(page.key);
       return;
     }
 
-    setNotRemoved(false);
+    callbacks.onRemovalStarted(page.key);
     asked.current = { dataBefore: data, answering: false };
     void submit(null, {
       action: checkInFormAttachmentPath(added.attachment.id),
+      defaultShouldRevalidate: false,
       method: "delete",
     });
   };
-
-  return { remove, removing: state !== "idle", notRemoved };
 }
 
 export function LogPageRow({
   disabled,
   onLeave,
-  onNotRemoved,
+  onRemovalFailed,
+  onRemovalStarted,
   onRetry,
   page,
   removeRef,
   uploadFraction,
 }: LogPageRowProps) {
   const nameId = useId();
-  const removal = useLogPageRemoval(page, onLeave, onNotRemoved);
-  const blocked = disabled || removal.removing;
+  const remove = useLogPageRemoval(page, {
+    onLeave,
+    onRemovalFailed,
+    onRemovalStarted,
+  });
+  const blocked = disabled || page.state === "removing";
 
   return (
     <li aria-labelledby={nameId}>
@@ -270,7 +274,7 @@ export function LogPageRow({
             icon={X}
             label={COPY.remove(page.name)}
             onClick={() => {
-              if (!blocked) removal.remove();
+              if (!blocked) remove();
             }}
             ref={removeRef}
             type="button"
@@ -286,7 +290,7 @@ export function LogPageRow({
               page={page}
               uploadFraction={uploadFraction}
             />
-            {removal.notRemoved && (
+            {page.notRemoved && (
               <InlineProblem>{COPY.notRemoved}</InlineProblem>
             )}
           </>

@@ -239,10 +239,48 @@ function removed() {
   return new HttpResponse(null, { status: 204 });
 }
 
-function renderScreen() {
+function notFound() {
+  return HttpResponse.json({ status: "not-found" }, { status: 404 });
+}
+
+function answersInOrder(...answers: (() => Answer)[]): () => Answer {
+  let index = 0;
+
+  return () => {
+    const answer = answers[Math.min(index, answers.length - 1)];
+    index += 1;
+
+    return answer();
+  };
+}
+
+/** Every text the status line took, in order, as a screen reader hears each change. */
+function spokenBy(status: HTMLElement): () => string[] {
+  const before: string[] = [];
+  new MutationObserver((records) => {
+    for (const record of records) {
+      before.push(
+        record.type === "characterData"
+          ? (record.oldValue ?? "")
+          : [...record.removedNodes].map((node) => node.textContent).join(""),
+      );
+    }
+  }).observe(status, {
+    characterData: true,
+    characterDataOldValue: true,
+    childList: true,
+    subtree: true,
+  });
+
+  return () =>
+    [...before, status.textContent ?? ""].filter((text) => text !== "");
+}
+
+function renderScreen(options: { loader?: () => null } = {}) {
   const router = createMemoryRouter(
     [
       {
+        loader: options.loader,
         Component: () => (
           <CheckInFormScreen
             checkInCallsHref="/client/checkins"
@@ -641,7 +679,7 @@ describe("the log pages part of the check-in form", () => {
     // arrange
     const user = setUp();
     answerAdds(added);
-    answerRemovals(() => new HttpResponse(null, { status: 404 }));
+    answerRemovals(notFound);
     renderScreen();
     await addFiles(user, photo("a.jpg"));
     await untilAdded("a.jpg");
@@ -685,6 +723,141 @@ describe("the log pages part of the check-in form", () => {
       );
     },
   );
+
+  it("takes the row away when she tries again after a removal whose answer was lost", async () => {
+    // arrange
+    const user = setUp();
+    answerAdds(added);
+    answerRemovals(answersInOrder(() => HttpResponse.error(), notFound));
+    renderScreen();
+    await addFiles(user, photo("a.jpg"));
+    await untilAdded("a.jpg");
+    await remove(user, "a.jpg");
+    await within(row("a.jpg")).findByText(NOT_REMOVED);
+
+    // act
+    await remove(user, "a.jpg");
+
+    // assert
+    await waitFor(() => expect(queryRow("a.jpg")).toBeNull());
+    expect(removalRequests).toHaveLength(2);
+  });
+
+  it("holds the send while a removal is on its way, then sends without the removed file", async () => {
+    // arrange
+    const user = setUp();
+    const held = deferred();
+    answerAdds(added);
+    answerRemovals(async () => {
+      await held.released;
+
+      return removed();
+    });
+    answerSends(sent);
+    renderScreen();
+    await fillValidForm(user);
+    await addFiles(user, photo("a.jpg"), photo("b.jpg"));
+    await untilAdded("a.jpg", "b.jpg");
+    await remove(user, "a.jpg");
+
+    // act
+    await send(user);
+    const whileRemoving = (await screen.findByRole("alert")).textContent;
+    const sendsWhileRemoving = sentRequests.length;
+    held.release();
+    await waitFor(() => expect(queryRow("a.jpg")).toBeNull());
+    await send(user);
+
+    // assert
+    expect(whileRemoving).toBe(
+      "a.jpg is still being removed. Wait a moment, then send.",
+    );
+    expect(sendsWhileRemoving).toBe(0);
+    await screen.findByText(CONFIRMED);
+    expect(sentRequests.map((request) => request.attachments)).toEqual([
+      [idOf("b.jpg")],
+    ]);
+  });
+
+  it("holds the send while a removal is on its way, and keeps the file and says so when the removal fails", async () => {
+    // arrange
+    const user = setUp();
+    const held = deferred();
+    answerAdds(added);
+    answerRemovals(async () => {
+      await held.released;
+
+      return HttpResponse.error();
+    });
+    answerSends(sent);
+    renderScreen();
+    await fillValidForm(user);
+    await addFiles(user, photo("a.jpg"));
+    await untilAdded("a.jpg");
+    await remove(user, "a.jpg");
+
+    // act
+    await send(user);
+    const sendsWhileRemoving = sentRequests.length;
+    held.release();
+    await within(row("a.jpg")).findByText(NOT_REMOVED);
+    const sendsBeforeSheSendsAgain = sentRequests.length;
+
+    // assert
+    expect(sendsWhileRemoving).toBe(0);
+    expect(sendsBeforeSheSendsAgain).toBe(0);
+    expect(row("a.jpg")).toHaveTextContent(ADDED);
+    expect(within(part()).getByRole("status")).toHaveTextContent(
+      "a.jpg was not removed. Try again.",
+    );
+  });
+
+  it("asks the server to remove a file she stopped while it was uploading", async () => {
+    // arrange
+    const user = setUp();
+    const held = deferred();
+    answerAdds(async (file, id) => {
+      await held.released;
+
+      return added(file, id);
+    });
+    answerRemovals(notFound);
+    renderScreen();
+    await addFiles(user, photo("a.jpg"));
+    await within(row("a.jpg")).findByRole("progressbar");
+
+    // act
+    await remove(user, "a.jpg");
+    held.release();
+
+    // assert
+    await waitFor(() => expect(removalRequests).toHaveLength(1));
+    expect(removalRequests[0]?.pathname).toBe(
+      checkInFormAttachmentPath(addRequests[0]?.attachmentId ?? ""),
+    );
+    expect(queryRow("a.jpg")).toBeNull();
+  });
+
+  it("does not reload the page's data when she removes a file", async () => {
+    // arrange
+    const user = setUp();
+    answerAdds(added);
+    answerRemovals(removed);
+    const loads = vi.fn(() => null);
+    renderScreen({ loader: loads });
+    await screen.findByLabelText(PICKER);
+    await addFiles(user, photo("a.jpg"));
+    await untilAdded("a.jpg");
+    const loadsBefore = loads.mock.calls.length;
+
+    // act
+    await remove(user, "a.jpg");
+    await waitFor(() => expect(removalRequests).toHaveLength(1));
+    await waitFor(() => expect(queryRow("a.jpg")).toBeNull());
+
+    // assert
+    expect(loads.mock.calls.length).toBe(loadsBefore);
+  });
 
   it("stops an upload when she removes the file, and does not send it", async () => {
     // arrange
@@ -997,6 +1170,43 @@ describe("the log pages part of the check-in form", () => {
     expectEntriesKept();
   });
 
+  it("stops saying some files are no longer there once she has removed the gone files", async () => {
+    // arrange
+    const user = setUp();
+    answerAdds(added);
+    answerRemovals(removed);
+    answerSends(() =>
+      HttpResponse.json(
+        {
+          status: "invalid",
+          problems: [],
+          attachmentsProblem: {
+            reason: "gone",
+            attachmentIds: [idOf("a.jpg")],
+          },
+        },
+        { status: 422 },
+      ),
+    );
+    renderScreen();
+    await fillValidForm(user);
+    await addFiles(user, photo("a.jpg"), photo("b.jpg"));
+    await untilAdded("a.jpg", "b.jpg");
+    await send(user);
+    await within(row("a.jpg")).findByText("No longer there. Add it again.");
+
+    // act
+    await remove(user, "a.jpg");
+
+    // assert
+    await waitFor(() => expect(queryRow("a.jpg")).toBeNull());
+    expect(
+      screen.queryByText(
+        "Some files are no longer there. Add them again or remove them.",
+      ),
+    ).toBeNull();
+  });
+
   it("switches adding and removing off while the form is being sent", async () => {
     // arrange
     const user = setUp();
@@ -1082,6 +1292,121 @@ describe("the log pages part of the check-in form", () => {
     );
     expect(within(part()).getAllByRole("status")).toHaveLength(1);
     expect(status).toHaveClass("sr-only");
+  });
+
+  it("tells her an upload started and is halfway up while her focus is on an answer", async () => {
+    // arrange
+    const user = setUp();
+    const held = deferred();
+    answerAdds(async (file, id) => {
+      await held.released;
+
+      return added(file, id);
+    });
+    renderScreen();
+    const spoken = spokenBy(within(part()).getByRole("status"));
+    await addFiles(user, photo("a.jpg"));
+    const answer = screen.getByRole("textbox", { name: WENT_WELL });
+    await user.click(answer);
+
+    // act
+    held.release();
+    await untilAdded("a.jpg");
+
+    // assert
+    expect(answer).toHaveFocus();
+    expect(spoken().map((text) => text.trim())).toEqual(
+      expect.arrayContaining([
+        "Uploading a.jpg.",
+        "a.jpg is halfway up.",
+        "a.jpg added.",
+      ]),
+    );
+  });
+
+  it("changes the status line for each outcome even when the words repeat", async () => {
+    // arrange
+    const user = setUp();
+    answerAdds(added);
+    answerRemovals(() => HttpResponse.error());
+    renderScreen();
+    await addFiles(user, photo("a.jpg"));
+    await untilAdded("a.jpg");
+    const spoken = spokenBy(within(part()).getByRole("status"));
+    await user.click(screen.getByRole("textbox", { name: WENT_WELL }));
+
+    // act
+    await remove(user, "a.jpg");
+    await within(row("a.jpg")).findByText(NOT_REMOVED);
+    const afterFirst = spoken();
+    await remove(user, "a.jpg");
+    await waitFor(() =>
+      expect(spoken().length).toBeGreaterThan(afterFirst.length),
+    );
+
+    // assert
+    const [first, second] = spoken().slice(-2);
+    expect([first?.trim(), second?.trim()]).toEqual([
+      "a.jpg was not removed. Try again.",
+      "a.jpg was not removed. Try again.",
+    ]);
+    expect(first).not.toBe(second);
+  });
+
+  it("announces each of two files with the same name as it is added", async () => {
+    // arrange
+    const user = setUp();
+    answerAdds(added);
+    renderScreen();
+    const spoken = spokenBy(within(part()).getByRole("status"));
+
+    // act
+    await addFiles(user, photo("a.jpg"), photo("a.jpg"));
+    await waitFor(() =>
+      expect(within(part()).getAllByText(ADDED)).toHaveLength(2),
+    );
+
+    // assert
+    expect(
+      spoken().filter((text) => text.trim() === "a.jpg added."),
+    ).toHaveLength(2);
+  });
+
+  it("shows a name with a direction control without it, and then the name the server stored", async () => {
+    // arrange
+    const user = setUp();
+    const held = deferred();
+    answerAdds(async (file, id) => {
+      await held.released;
+      attachmentIds.set(file.name, id);
+
+      return HttpResponse.json(
+        {
+          status: "added",
+          attachment: { id, kind: "pdf", name: "week-3.pdf", sizeBytes: 9 },
+        },
+        { status: 201 },
+      );
+    });
+    renderScreen();
+    await addFiles(user, pdf("week\u202Efdp.exe"));
+    const whileUploading = row("weekfdp.exe");
+
+    // act
+    held.release();
+    await within(
+      await within(part()).findByRole("listitem", { name: "week-3.pdf" }),
+    ).findByText(ADDED);
+
+    // assert
+    expect(whileUploading).toBeInTheDocument();
+    expect(part()).not.toHaveTextContent("\u202E");
+    expect(
+      screen.getByRole("button", { name: "Remove week-3.pdf" }),
+    ).toBeVisible();
+    expect(within(part()).getByRole("status")).toHaveTextContent(
+      "week-3.pdf added.",
+    );
   });
 
   it("names the list, each file and each control by the file's name", async () => {

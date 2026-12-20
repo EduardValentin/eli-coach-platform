@@ -6,9 +6,20 @@ import {
 } from "~/bounded-contexts/programs/check-in-forms/public/check-in-form-attachments";
 
 type LogPageState =
-  "waiting" | "uploading" | "added" | "failed" | "refused" | "gone";
+  | "waiting"
+  | "uploading"
+  | "added"
+  | "removing"
+  | "failed"
+  | "refused"
+  | "gone";
 
-type AddedLogPage = { id: string; kind: AttachmentKind; sizeBytes: number };
+type AddedLogPage = {
+  id: string;
+  kind: AttachmentKind;
+  name: string;
+  sizeBytes: number;
+};
 
 type Pick = { key: string; attachmentId: string; file: File };
 
@@ -21,10 +32,12 @@ export type LogPage = {
   state: LogPageState;
   refusal: AttachmentRefusal | null;
   attachment: AddedLogPage | null;
+  /** Her last try to remove it failed, so it stays added. */
+  notRemoved: boolean;
 };
 
 export type LogPageEvent = {
-  kind: "added" | "failed" | "refused";
+  kind: "uploading" | "added" | "failed" | "refused" | "not-removed";
   name: string;
   refusal: AttachmentRefusal | null;
 };
@@ -44,6 +57,8 @@ type LogPageAction =
   | { type: "upload-started"; key: string }
   | { type: "upload-settled"; key: string; outcome: LogPageUploadOutcome }
   | { type: "retried"; key: string }
+  | { type: "removal-started"; key: string }
+  | { type: "removal-failed"; key: string }
   | { type: "left"; key: string }
   | { type: "gone"; attachmentIds: readonly string[] };
 
@@ -51,12 +66,14 @@ const COUNTED_STATES: readonly LogPageState[] = [
   "waiting",
   "uploading",
   "added",
+  "removing",
   "failed",
 ];
-const NOT_UP_STATES: readonly LogPageState[] = [
+const SEND_HOLDING_STATES: readonly LogPageState[] = [
   "uploading",
   "waiting",
   "failed",
+  "removing",
 ];
 
 export const EMPTY_LOG_PAGE_LIST: LogPageList = { pages: [], events: [] };
@@ -76,8 +93,13 @@ export function nextToUpload(list: LogPageList): LogPage | null {
   return list.pages.find((page) => page.state === "waiting") ?? null;
 }
 
-export function notUpIn(list: LogPageList): LogPage[] {
-  return list.pages.filter((page) => NOT_UP_STATES.includes(page.state));
+/** Pages a send waits for: files not up yet and files being removed. */
+export function holdingSendIn(list: LogPageList): LogPage[] {
+  return list.pages.filter((page) => SEND_HOLDING_STATES.includes(page.state));
+}
+
+export function hasGonePage(list: LogPageList): boolean {
+  return list.pages.some((page) => page.state === "gone");
 }
 
 export function addedAttachmentIdsOf(list: LogPageList): string[] {
@@ -108,10 +130,11 @@ function pageFor(next: Pick, room: number): LogPage {
     key: next.key,
     attachmentId: next.attachmentId,
     file: next.file,
-    name: next.file.name,
+    name: CheckInFormAttachment.fileNameOf(next.file.name),
     state: refusal ? "refused" : "waiting",
     refusal,
     attachment: null,
+    notRemoved: false,
   };
 }
 
@@ -146,9 +169,11 @@ function settled(
     return list;
   }
   if (outcome.status === "added") {
+    const { name } = outcome.attachment;
+
     return withState(list, key, {
-      change: { state: "added", attachment: outcome.attachment },
-      events: [{ kind: "added", name: page.name, refusal: null }],
+      change: { state: "added", attachment: outcome.attachment, name },
+      events: [{ kind: "added", name, refusal: null }],
     });
   }
   if (outcome.status === "refused") {
@@ -166,13 +191,24 @@ function settled(
 
 function movedFrom(
   list: LogPageList,
-  move: { key: string; from: LogPageState; to: LogPageState },
+  move: {
+    key: string;
+    from: LogPageState;
+    to: Partial<LogPage> & { state: LogPageState };
+    told?: LogPageEvent["kind"];
+  },
 ): LogPageList {
   const page = list.pages.find((candidate) => candidate.key === move.key);
+  if (page?.state !== move.from) {
+    return list;
+  }
 
-  return page?.state === move.from
-    ? withState(list, move.key, { change: { state: move.to }, events: [] })
-    : list;
+  return withState(list, move.key, {
+    change: move.to,
+    events: move.told
+      ? [{ kind: move.told, name: page.name, refusal: null }]
+      : [],
+  });
 }
 
 export function logPageListReducer(
@@ -186,7 +222,8 @@ export function logPageListReducer(
       return movedFrom(list, {
         key: action.key,
         from: "waiting",
-        to: "uploading",
+        to: { state: "uploading" },
+        told: "uploading",
       });
     case "upload-settled":
       return settled(list, action.key, action.outcome);
@@ -194,7 +231,20 @@ export function logPageListReducer(
       return movedFrom(list, {
         key: action.key,
         from: "failed",
-        to: "waiting",
+        to: { state: "waiting" },
+      });
+    case "removal-started":
+      return movedFrom(list, {
+        key: action.key,
+        from: "added",
+        to: { state: "removing", notRemoved: false },
+      });
+    case "removal-failed":
+      return movedFrom(list, {
+        key: action.key,
+        from: "removing",
+        to: { state: "added", notRemoved: true },
+        told: "not-removed",
       });
     case "left":
       return {
