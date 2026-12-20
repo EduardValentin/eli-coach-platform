@@ -66,4 +66,6 @@ A local session can reach the PROD host as root; `docs/PROD_OPERATIONS.md` has t
 
 If a QA agent performs manual testing on the application using playwright scripts. Then the QA agent must first inspect our e2e testing suite and configuration to understand the current shape, and integrate it's scripts cleanly into our e2e suite.
 
+`pnpm dev <name>` is the only way to start the app locally. It gives you your own database and port and prints the URL; pick a name no other agent uses. Keep it running in the background and wait until the URL answers before testing. Never test against an app you did not start. Run `pnpm dev:down <name>` when you are done.
+
 To sign in to the local app through Clerk, do what `apps/platform/e2e/support/fixtures.ts` does: call `setupClerkTestingToken({ page })` from `@clerk/testing/playwright` before navigating, and use a `<name>+clerk_test@evoa.fit` address with the one-time code `424242`. Delete the Clerk users you create when done (`apps/platform/e2e/support/clerk-users.ts`).

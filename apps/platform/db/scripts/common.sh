@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-ROOT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")/../../../.." && pwd)
+ROOT_DIR=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../../.." && pwd)
 LOCAL_POSTGRES_CONTAINER_NAME="${LOCAL_POSTGRES_CONTAINER_NAME:-eli-coach-platform-local-postgres}"
 LOCAL_POSTGRES_ENV_FILE="${LOCAL_POSTGRES_ENV_FILE:-${ROOT_DIR}/.env.postgres}"
 LOCAL_POSTGRES_PORT="${LOCAL_POSTGRES_PORT:-55437}"
@@ -37,40 +37,4 @@ wait_for_local_postgres() {
 
     sleep 2
   done
-}
-
-run_local_sql_as_admin() {
-  local sql_file="$1"
-  shift
-
-  require_file "${sql_file}"
-
-  docker exec -i -e PGPASSWORD="${POSTGRES_PASSWORD}" "${LOCAL_POSTGRES_CONTAINER_NAME}" \
-    psql \
-      --host 127.0.0.1 \
-      --username "${POSTGRES_USER}" \
-      --dbname "${POSTGRES_DB}" \
-      --set ON_ERROR_STOP=1 \
-      "$@" < "${sql_file}"
-}
-
-apply_local_bootstrap() {
-  docker exec "${LOCAL_POSTGRES_CONTAINER_NAME}" /docker-entrypoint-initdb.d/01-bootstrap.sh
-}
-
-run_local_drizzle_migrations() {
-  DATABASE_MIGRATION_URL="$(resolve_local_migration_database_url)" pnpm --dir "${ROOT_DIR}" db:migrate
-}
-
-resolve_local_migration_database_url() {
-  if [[ -n "${DATABASE_MIGRATION_URL:-}" ]]; then
-    printf '%s\n' "${DATABASE_MIGRATION_URL}"
-    return
-  fi
-
-  printf 'postgresql://%s:%s@127.0.0.1:%s/%s\n' \
-    "${APP_DB_MIGRATION_USER}" \
-    "${APP_DB_MIGRATION_PASSWORD}" \
-    "${LOCAL_POSTGRES_PORT}" \
-    "${POSTGRES_DB}"
 }
