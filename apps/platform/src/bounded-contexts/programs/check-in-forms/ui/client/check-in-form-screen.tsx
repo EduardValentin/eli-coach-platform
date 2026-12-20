@@ -8,6 +8,7 @@ import {
   Alert,
   buttonVariants,
   cardVariants,
+  Link as TextLink,
 } from "~/shared/design-system/primitives";
 import { ClipboardCheck, ClipboardList, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
@@ -31,6 +32,7 @@ type CheckInFormScreenProps = {
   view: OwnCheckInFormView;
   programHref: string;
   checkInCallsHref: string;
+  sentFormsHref: string;
 };
 
 type NoticeCardProps = {
@@ -41,6 +43,7 @@ type NoticeCardProps = {
 };
 
 type CheckInFormBodyProps = {
+  sentFormsHref: string;
   view: OwnCheckInFormView;
   timeZone: string;
   sending: ReturnType<typeof useSendCheckInForm>;
@@ -72,7 +75,16 @@ function sendProblemOf(
   return `${CHECK_IN_FORM_COPY.alreadySent} ${nextSendSentence(outcome.nextSend, timeZone)}`;
 }
 
+function SeeSentFormsLink({ href }: { href: string }) {
+  return (
+    <TextLink to={href} variant="underlined">
+      {CHECK_IN_FORM_COPY.sentForms.seeLink}
+    </TextLink>
+  );
+}
+
 function CheckInFormBody({
+  sentFormsHref,
   view,
   timeZone,
   sending,
@@ -92,6 +104,7 @@ function CheckInFormBody({
   if (standing.status === "sent" && !sending.started) {
     return (
       <NoticeCard
+        action={<SeeSentFormsLink href={sentFormsHref} />}
         description={nextSendSentence(standing.nextSend, timeZone)}
         icon={ClipboardCheck}
         title={CHECK_IN_FORM_COPY.sentTitle}
@@ -128,6 +141,7 @@ export function CheckInFormScreen({
   view,
   programHref,
   checkInCallsHref,
+  sentFormsHref,
 }: CheckInFormScreenProps) {
   const timeZone = useCalendarDayTimeZone();
   const heading = useRef<HTMLHeadingElement>(null);
@@ -153,12 +167,15 @@ export function CheckInFormScreen({
         {confirmed && (
           <NoticeCard
             action={
-              <Link
-                className={buttonVariants({ variant: "primary" })}
-                to={checkInCallsHref}
-              >
-                {CHECK_IN_FORM_COPY.confirmation.link}
-              </Link>
+              <div className="flex flex-col items-center gap-4">
+                <Link
+                  className={buttonVariants({ variant: "primary" })}
+                  to={checkInCallsHref}
+                >
+                  {CHECK_IN_FORM_COPY.confirmation.link}
+                </Link>
+                <SeeSentFormsLink href={sentFormsHref} />
+              </div>
             }
             description={CHECK_IN_FORM_COPY.confirmation.description}
             icon={ClipboardCheck}
@@ -170,6 +187,7 @@ export function CheckInFormScreen({
         <CheckInFormBody
           logPages={logPages}
           sending={sending}
+          sentFormsHref={sentFormsHref}
           timeZone={timeZone}
           view={view}
         />

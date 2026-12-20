@@ -5,7 +5,10 @@ import {
   type ShouldRevalidateFunction,
 } from "react-router";
 
-import { CHECK_IN_FORMS_API_PATHS } from "~/bounded-contexts/programs/check-in-forms/public/paths";
+import {
+  CHECK_IN_FORMS_API_PATHS,
+  CLIENT_SENT_CHECK_IN_FORMS_PATH,
+} from "~/bounded-contexts/programs/check-in-forms/public/paths";
 import { CheckInFormScreen } from "~/bounded-contexts/programs/check-in-forms/ui/client/check-in-form-screen";
 import { CLIENT_CHECK_INS_PATH } from "~/bounded-contexts/clients/check-ins/public/paths";
 import { checkInFormsContext } from "~/bounded-contexts/programs/public/request-context";
@@ -37,6 +40,7 @@ export default function ClientCheckInFormRoute() {
     <CheckInFormScreen
       checkInCallsHref={CLIENT_CHECK_INS_PATH}
       programHref={CLIENT_PROGRAM_PATH}
+      sentFormsHref={CLIENT_SENT_CHECK_IN_FORMS_PATH}
       view={view}
     />
   );

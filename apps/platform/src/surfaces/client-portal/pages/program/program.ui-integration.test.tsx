@@ -72,6 +72,11 @@ const OPEN_FORM: OwnCheckInFormView = {
   sentForms: [],
 };
 
+const SENT_FORM: OwnCheckInFormView = {
+  ...OPEN_FORM,
+  sentForms: [{ weeklyCallId: null, planWeek: 2 }],
+};
+
 const PUBLISHED_WITH_NOTE = publishedVersion(2, "Squats moved to Friday.");
 
 let dismissals: number;
@@ -212,6 +217,47 @@ describe("her Program page", () => {
     ).toBeTruthy();
   });
 
+  it("shows Your forms between the check-in form control and the PDF link, leading to her sent forms", async () => {
+    // arrange, act
+    const { container } = renderProgramPage({
+      program: PUBLISHED,
+      programStatus: null,
+      checkInForm: OPEN_FORM,
+    });
+
+    // assert
+    await screen.findByRole("heading", { level: 2, name: "Plan" });
+    const header = container.querySelector("header") as HTMLElement;
+    const control = within(header).getByRole("link", { name: "Check-in form" });
+    const forms = within(header).getByRole("link", {
+      name: "Your forms: sent check-in forms",
+    });
+    const pdf = within(header).getByRole("link", { name: /^PDF/ });
+    expect(forms).toHaveAttribute("href", "/client/program/check-in-forms");
+    expect(
+      control.compareDocumentPosition(forms) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      forms.compareDocumentPosition(pdf) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("keeps Your forms while the check-in form control is switched off", async () => {
+    // arrange, act
+    renderProgramPage({
+      program: PUBLISHED,
+      programStatus: null,
+      checkInForm: SENT_FORM,
+    });
+
+    // assert
+    expect(
+      await screen.findByRole("link", {
+        name: "Your forms: sent check-in forms",
+      }),
+    ).toBeInTheDocument();
+  });
+
   it("offers no check-in form while her program is on its way", async () => {
     // arrange, act
     renderProgramPage({
@@ -226,6 +272,9 @@ describe("her Program page", () => {
     ).not.toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "Check-in form" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: /^Your forms/ }),
     ).not.toBeInTheDocument();
   });
 

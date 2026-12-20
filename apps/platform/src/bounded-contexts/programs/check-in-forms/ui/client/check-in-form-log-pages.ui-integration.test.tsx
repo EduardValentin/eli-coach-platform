@@ -285,6 +285,7 @@ function renderScreen(options: { loader?: () => null } = {}) {
           <CheckInFormScreen
             checkInCallsHref="/client/checkins"
             programHref="/client/program"
+            sentFormsHref="/client/program/check-in-forms"
             view={OPEN}
           />
         ),

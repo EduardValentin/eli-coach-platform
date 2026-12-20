@@ -160,6 +160,7 @@ describe("her check-in form page", () => {
       expect.arrayContaining([
         "Your check-in form is sent",
         "You can send the next one from 11 December.",
+        "See your sent check-in forms",
       ]),
     );
     expect(page).not.toContain(SEND);

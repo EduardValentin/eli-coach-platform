@@ -11,7 +11,10 @@ import {
   it,
 } from "vitest";
 
-import { CLIENT_CHECK_IN_FORM_PATH } from "~/bounded-contexts/programs/check-in-forms/public/paths";
+import {
+  CLIENT_CHECK_IN_FORM_PATH,
+  CLIENT_SENT_CHECK_IN_FORMS_PATH,
+} from "~/bounded-contexts/programs/check-in-forms/public/paths";
 import { documentWordingOf } from "~/bounded-contexts/programs/training-programs/public/document-wording";
 
 import { ApiIntegrationTestSuite } from "~integration-test-config/api-integration-test-suite";
@@ -662,6 +665,7 @@ describe("her Program page", () => {
 
   describe("her check-in form", () => {
     const CHECK_IN_FORM_LINK = `href="${CLIENT_CHECK_IN_FORM_PATH}"`;
+    const SENT_FORMS_LINK = `href="${CLIENT_SENT_CHECK_IN_FORMS_PATH}"`;
     const CHECK_IN_FORM_BUTTON =
       /<button[^>]*aria-disabled="true"[^>]*>\s*Check-in form/;
 
@@ -698,6 +702,19 @@ describe("her Program page", () => {
       expect(body).toMatch(CHECK_IN_FORM_BUTTON);
     });
 
+    it("leads to her sent forms from her Program page, also while the control is off", async () => {
+      // arrange
+      await programs.beginnerPlanPublishedOn(VERSION_ONE_PUBLISHED_AT);
+      await rig.holdClock(new Date("2026-12-08T12:00:00.000Z"));
+      await expectStatus(forms.send(ANA_OWN, forms.validSend()), 200);
+
+      // act
+      const body = await (await programs.openOwnProgram(ANA_OWN)).text();
+
+      // assert
+      expect(body).toContain(SENT_FORMS_LINK);
+    });
+
     it("offers no check-in form before publication", async () => {
       // arrange
       await programs.clientWithPublishableDraft({
@@ -711,6 +728,7 @@ describe("her Program page", () => {
       // assert
       expect(page).toContain(ON_ITS_WAY);
       expect(page).not.toContain("Check-in form");
+      expect(page).not.toContain(SENT_FORMS_LINK);
     });
   });
 

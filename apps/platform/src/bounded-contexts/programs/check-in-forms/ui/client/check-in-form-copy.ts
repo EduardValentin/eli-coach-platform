@@ -112,6 +112,9 @@ export const CHECK_IN_FORM_COPY = {
     link: "Go to check-in calls",
   },
   sentForms: {
+    entry: "Your forms",
+    entryHint: ": sent check-in forms",
+    seeLink: "See your sent check-in forms",
     back: "Program",
     title: "Sent check-in forms",
     empty: {
