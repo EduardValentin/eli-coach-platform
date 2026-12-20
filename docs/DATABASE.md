@@ -37,28 +37,23 @@ Prepare the local env files and storage roots once:
 pnpm local:prepare
 ```
 
-Start the full local stack:
+Start the app:
 
 ```bash
-pnpm dev:all
+pnpm dev
 ```
 
-Local Postgres binds to `127.0.0.1:55437` by default. Override it with `LOCAL_POSTGRES_PORT=... pnpm dev:all`; the local app process receives the same port through `DATABASE_PORT`. Use `LOCAL_POSTGRES_CONTAINER_NAME=...` when another local branch or project already owns the default Docker container name.
+`pnpm dev` performs the local database setup before it starts the platform:
 
-`pnpm dev:all` now performs the tracked local database setup flow:
+1. start Docker Postgres when it is not running
+2. create the environment's database when it is missing
+3. reconcile roles and grants
+4. run Drizzle migrations
+5. apply the seed folder
 
-1. start Docker Postgres
-2. reconcile roles and grants
-3. run Drizzle migrations
-4. apply the seed folder
+Each environment has its own database in that one container: the main checkout's unnamed environment uses `POSTGRES_DB`, and every other one uses `<POSTGRES_DB>_dev_<name>_<hash of the checkout path>`. `pnpm dev:down [name]` drops the environment's database, which is how a database that no longer matches the checkout's migrations is rebuilt.
 
-Fresh Docker volumes also run bootstrap automatically through the Postgres init hook in `docker-compose.local.yml`.
-
-If you need to rerun the database setup manually against an existing local volume:
-
-```bash
-pnpm db:setup:local
-```
+Local Postgres binds to `127.0.0.1:55437` by default. Override it with `LOCAL_POSTGRES_PORT=... pnpm dev`. Use `LOCAL_POSTGRES_CONTAINER_NAME=...` when another project already owns the default Docker container name.
 
 To apply migrations and seeds alone:
 

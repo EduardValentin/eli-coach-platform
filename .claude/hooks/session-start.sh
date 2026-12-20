@@ -66,7 +66,7 @@ log "workspace dependencies installed"
 
 # --- Docker daemon ----------------------------------------------------------
 # Integration tests drive real Postgres/WireMock containers via testcontainers,
-# and `pnpm dev:all` starts Postgres through docker-compose.local.yml.
+# and `pnpm dev` starts Postgres through docker-compose.local.yml.
 
 # Image pulls happen in the daemon, so it needs the sandbox egress proxy; the
 # proxy's CA is already in the system trust store. The proxy port is
@@ -131,7 +131,7 @@ if docker info >/dev/null 2>&1; then
   pull_image "$(grep -rhoE 'testcontainers/ryuk:[0-9.]+' node_modules/testcontainers/build 2>/dev/null | head -1)"
   log "test container images present"
 else
-  warn "docker daemon failed to start (see /var/log/dockerd.log); integration tests and 'pnpm dev:all' will not work"
+  warn "docker daemon failed to start (see /var/log/dockerd.log); integration tests and 'pnpm dev' will not work"
 fi
 
 # --- Local runtime files ----------------------------------------------------

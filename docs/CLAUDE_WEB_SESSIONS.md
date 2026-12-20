@@ -26,4 +26,4 @@ What works instead:
 
 - **In-session verification**: ask Claude to drive the app with the sandbox Chromium and post screenshots into the conversation — readable from the Claude mobile app.
 - **From a phone or any browser**: merge to `main`; CI deploys the image set to the TEST host over Tailscale, and Traefik serves it at `https://<TEST edge hostname>/eli-coach-platform` to devices on the tailnet.
-- **On your machine**: pull the session down with `claude --teleport <session-id>` and run `pnpm dev:all` locally.
+- **On your machine**: pull the session down with `claude --teleport <session-id>` and run `pnpm dev` locally.

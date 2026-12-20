@@ -58,8 +58,6 @@ Boundary rules are stated in [tools/dependency-cruiser.config.cjs](tools/depende
 ```bash
 pnpm install
 pnpm local:prepare                # create the gitignored /.env, /.env.postgres and local storage roots
-pnpm docker:local:up              # start local Postgres
-pnpm db:setup:local               # create the local database and roles, then apply migrations
 ```
 
 `/.env` is loaded for local app startup and `/.env.postgres` by local Docker Postgres. TEST and PROD runtime secrets are not owned here — `terraform-infra` provisions them.
@@ -67,12 +65,16 @@ pnpm db:setup:local               # create the local database and roles, then ap
 ## Running
 
 ```bash
-pnpm dev             # platform only
-pnpm dev:all         # platform, local Postgres, and the Stripe webhook relay when PAYMENTS_PROVIDER=stripe
-pnpm --filter @eli-coach-platform/platform start:local  # serve the built app locally, after pnpm build
+pnpm dev             # this checkout's environment on http://localhost:3000
+pnpm dev <name>      # a separate environment on its own port, for example pnpm dev qa
+pnpm dev:down        # stop the environment and drop its database; takes the same name
 ```
 
-Local Postgres binds to `127.0.0.1:55437`. Override `LOCAL_POSTGRES_PORT` for a parallel run, and `LOCAL_POSTGRES_CONTAINER_NAME` too when another branch or project already uses the container name.
+`pnpm dev` is the only way to start the app locally. It starts local Postgres when it is not running, creates the environment's database, applies the migrations and seeds, and starts the platform; it also relays Stripe webhooks when `PAYMENTS_PROVIDER=stripe` and the Stripe CLI is set up. It prints the URL it serves.
+
+Every environment has its own database in the one local Postgres container (`127.0.0.1:55437`), and a git worktree never shares a database with the main checkout. A named environment also has its own port, from 3001 up, and its own storage folders under `local/environments/<name>/`, so several run side by side, in one checkout or across worktrees. Starting one that is already running prints its URL and does nothing else. The URL is printed before the server answers.
+
+When a database no longer matches the checkout's migrations, `pnpm dev` says so and stops; `pnpm dev:down` drops it and the next start builds it again.
 
 LOCAL and TEST browsers may override a persisted feature flag without changing
 the database. Add `ff.<FLAG>=true` or `ff.<FLAG>=false` to any app URL; the
@@ -104,13 +106,13 @@ One build serves any URL prefix: the server reads `APP_BASE_PATH` (default `/`) 
 
 `memory` (the default in `.env.example`) needs no Stripe account: checkout skips the hosted page and lands straight on the confirmation. No webhook fires, so a local run never records a client and a call never reads "Paid".
 
-`stripe` runs the real flow in Stripe test mode. Put the test-mode secret key in `STRIPE_SECRET_KEY` and forward webhooks with the [Stripe CLI](https://docs.stripe.com/stripe-cli):
+`stripe` runs the real flow in Stripe test mode. Put the test-mode secret key in `STRIPE_SECRET_KEY` and the signing secret the [Stripe CLI](https://docs.stripe.com/stripe-cli) prints in `STRIPE_WEBHOOK_SIGNING_SECRET`:
 
 ```bash
-stripe listen --forward-to localhost:3000/api/stripe/webhooks
+stripe listen --api-key <key> --print-secret
 ```
 
-`stripe listen` prints a `whsec_…` signing secret; put it in `STRIPE_WEBHOOK_SIGNING_SECRET` and restart the dev server. The forward URL matches the local server, which is served at the root with no base path. "Paid" is exercised only this way. Production configuration and the Stripe Dashboard steps are in [docs/SECRET_MANAGEMENT.md](docs/SECRET_MANAGEMENT.md).
+`pnpm dev` then relays webhooks to the environment it starts. When the CLI is missing or the secret does not match, it says so and starts without the relay, and no webhook arrives. "Paid" is exercised only this way. Production configuration and the Stripe Dashboard steps are in [docs/SECRET_MANAGEMENT.md](docs/SECRET_MANAGEMENT.md).
 
 ## End-to-End Journeys
 
@@ -155,7 +157,6 @@ A push to `main` runs no check again. The ruleset only merges a pull request tha
 ## Database
 
 ```bash
-pnpm db:setup:local      # re-run local setup
 pnpm db:generate         # generate a Drizzle migration from schema changes
 pnpm db:migrate          # apply migrations and seeds
 pnpm docker:local:up     # start local Postgres
