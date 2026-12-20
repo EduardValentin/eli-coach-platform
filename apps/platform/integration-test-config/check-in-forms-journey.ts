@@ -5,10 +5,28 @@ import { join } from "node:path";
 import {
   CHECK_IN_FORMS_API_PATHS,
   checkInFormAttachmentPath,
+  CLIENT_SENT_CHECK_IN_FORMS_PATH,
 } from "~/bounded-contexts/programs/check-in-forms/public/paths";
 
-import type { AccountSession, PlatformRig } from "./platform-rig";
-import { SIGNED_OUT } from "./training-programs-journey";
+import type { ExerciseLibraryJourney } from "./exercise-library-journey";
+import {
+  COACH_SESSION,
+  type AccountSession,
+  type PlatformRig,
+} from "./platform-rig";
+import {
+  stripeSubscriptionObject,
+  type SubscriptionLifecycleJourney,
+} from "./subscription-lifecycle-journey";
+import { SECOND_PURCHASE, type Visitor } from "./subscriptions-journey";
+import {
+  BACK_SQUAT,
+  beginnerPlan,
+  clientSessionOf,
+  SIGNED_OUT,
+  type TrainingProgramsJourney,
+} from "./training-programs-journey";
+import { toUnixSeconds } from "./wire-mock/expectations/stripe-api";
 
 type Requester = AccountSession | typeof SIGNED_OUT;
 
@@ -79,6 +97,15 @@ export type CheckInFormAttachmentRow = {
 };
 
 const ATTACHMENTS_FOLDER = "check-in-forms";
+
+export const MARIA: Visitor = {
+  email: "maria.check-in-forms@example.com",
+  firstName: "Maria",
+  gender: "female",
+  lastName: "Ionescu",
+};
+
+export const MARIA_OWN = clientSessionOf(MARIA);
 
 export const VALID_ANSWERS: CheckInFormAnswersBody = {
   overallFeeling: 4,
@@ -173,6 +200,23 @@ export class CheckInFormsJourney {
     };
   }
 
+  /** The request her browser makes to open the list of her sent forms. */
+  openSentForms(requester: Requester): Promise<Response> {
+    return this.post(requester, CLIENT_SENT_CHECK_IN_FORMS_PATH, {
+      method: "GET",
+    });
+  }
+
+  /** The ids in the list page's row links, top to bottom. */
+  sentFormIdsListedIn(page: string): string[] {
+    const rowLink = new RegExp(
+      `href="${CLIENT_SENT_CHECK_IN_FORMS_PATH}/([^"?#]+)"`,
+      "g",
+    );
+
+    return [...page.matchAll(rowLink)].map(([, id]) => id ?? "");
+  }
+
   attachmentRowsOf(clientId: string): Promise<CheckInFormAttachmentRow[]> {
     return this.rig.suite.postgres.queryRows<CheckInFormAttachmentRow>({
       sql: `select id, client_id as "clientId", send_id as "sendId",
@@ -256,6 +300,47 @@ export class CheckInFormsJourney {
     }
 
     return this.rig.requestAs(requester, path, init);
+  }
+}
+
+/** Ana's beginner plan published at the given instant, and Maria's published beside it. */
+export async function anaAndMariaPublished(
+  programs: TrainingProgramsJourney,
+  library: ExerciseLibraryJourney,
+  publishedAt: Date,
+): Promise<{ anasClientId: string; mariasClientId: string }> {
+  const squat = await library.createAccepted(COACH_SESSION, BACK_SQUAT);
+  const anasClientId = await programs.beginnerPlanPublishedOn(
+    publishedAt,
+    beginnerPlan(squat.id),
+  );
+  const mariasClientId = await programs.publishedReadingClient(
+    MARIA_OWN,
+    beginnerPlan(squat.id),
+    { visitor: MARIA, purchase: SECOND_PURCHASE },
+  );
+
+  return { anasClientId, mariasClientId };
+}
+
+/** Her subscription ends now, so her coaching has ended. */
+export async function endAnasCoaching(
+  rig: PlatformRig,
+  lifecycle: SubscriptionLifecycleJourney,
+): Promise<void> {
+  const response = await lifecycle.deliverEvent({
+    id: "evt_check_in_forms_coaching_ended",
+    type: "customer.subscription.deleted",
+    object: stripeSubscriptionObject({
+      status: "canceled",
+      ended_at: toUnixSeconds(rig.now()),
+    }),
+  });
+
+  if (response.status !== 200) {
+    throw new Error(
+      `Ending her coaching answered ${response.status}: ${await response.text()}`,
+    );
   }
 }
 

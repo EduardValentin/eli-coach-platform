@@ -111,6 +111,14 @@ export const CHECK_IN_FORM_COPY = {
     description: "Want to talk it through? Ask for a check-in call.",
     link: "Go to check-in calls",
   },
+  sentForms: {
+    back: "Program",
+    title: "Sent check-in forms",
+    empty: {
+      title: "No check-in forms sent yet",
+      description: "Each form you send your coach is kept here.",
+    },
+  },
 } as const;
 
 export function nextSendSentence(

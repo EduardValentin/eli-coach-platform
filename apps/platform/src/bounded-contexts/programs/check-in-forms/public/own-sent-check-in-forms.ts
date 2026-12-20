@@ -3,7 +3,7 @@ import type {
   CheckInFormAnswersSnapshot,
 } from "~/bounded-contexts/programs/check-in-forms/domain/check-in-form";
 
-type SentCheckInFormRowView = { id: string; sentAt: string };
+export type SentCheckInFormRowView = { id: string; sentAt: string };
 
 export type OwnSentCheckInFormsView = { forms: SentCheckInFormRowView[] };
 

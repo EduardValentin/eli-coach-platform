@@ -9,6 +9,15 @@ export const CLIENT_CHECK_IN_FORM_ROUTE_SEGMENT = "program/check-in-form";
 
 export const CLIENT_CHECK_IN_FORM_PATH = `${CLIENT_PORTAL_PATH}/${CLIENT_CHECK_IN_FORM_ROUTE_SEGMENT}`;
 
+export const CLIENT_SENT_CHECK_IN_FORMS_ROUTE_SEGMENT =
+  "program/check-in-forms";
+
+export const CLIENT_SENT_CHECK_IN_FORMS_PATH = `${CLIENT_PORTAL_PATH}/${CLIENT_SENT_CHECK_IN_FORMS_ROUTE_SEGMENT}`;
+
+export function sentCheckInFormPath(formId: string): string {
+  return `${CLIENT_SENT_CHECK_IN_FORMS_PATH}/${encodeURIComponent(formId)}`;
+}
+
 export function checkInFormAttachmentPath(attachmentId: string): string {
   return `${CHECK_IN_FORMS_API_PATHS.attachments}/${encodeURIComponent(attachmentId)}`;
 }
