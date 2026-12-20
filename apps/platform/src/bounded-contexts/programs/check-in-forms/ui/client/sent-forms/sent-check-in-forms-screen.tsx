@@ -50,10 +50,8 @@ function SentFormRow({
   return (
     <li className="border-b border-border-subtle last:border-b-0">
       <Link
-        className={cn(
-          "flex min-h-12 items-center justify-between gap-4 px-5 py-4 outline-none transition-colors",
-          "hover:bg-surface-subtle focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-focus-ring/50",
-        )}
+        className="flex min-h-12 items-center justify-between gap-4 px-5 py-4 transition-colors hover:bg-surface-subtle"
+        data-focus-inset
         to={sentCheckInFormPath(form.id)}
       >
         <span>
