@@ -6,6 +6,7 @@ import {
   CLIENT_CHECK_IN_FORM_PATH,
 } from "~/bounded-contexts/programs/check-in-forms/public/paths";
 
+import { FileChoosers } from "./file-choosers";
 import { tabTo } from "./keyboard";
 import type { SampleResource } from "./sample-resources";
 
@@ -69,7 +70,11 @@ export function sentReasonUntil(day: string): string {
 }
 
 export class ClientCheckInFormPage {
-  constructor(private readonly page: Page) {}
+  private readonly fileChoosers: FileChoosers;
+
+  constructor(private readonly page: Page) {
+    this.fileChoosers = new FileChoosers(page);
+  }
 
   get form(): Locator {
     return this.page.getByRole("form", { name: TITLE, exact: true });
@@ -184,9 +189,13 @@ export class ClientCheckInFormPage {
   }
 
   async addLogPages(files: readonly SampleResource[]): Promise<void> {
-    await this.logPages
-      .getByLabel(LOG_PAGES_PICKER, { exact: true })
-      .setInputFiles([...files]);
+    const picker = this.logPages.getByLabel(LOG_PAGES_PICKER, { exact: true });
+
+    await tabTo(this.page, picker);
+    await expect(picker).toBeFocused();
+    await this.fileChoosers.choose([...files], () =>
+      this.page.keyboard.press("Enter"),
+    );
   }
 
   async removeLogPage(name: string): Promise<void> {
