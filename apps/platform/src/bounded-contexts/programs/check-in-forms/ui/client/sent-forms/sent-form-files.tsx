@@ -23,7 +23,7 @@ const LIGHTBOX_COPY = CHECK_IN_FORM_COPY.logPages.lightbox;
 const NAME_CLASS = cn(
   linkVariants({ variant: "underlined" }),
   FILE_NAME_CONTROL_CLASS,
-  "after:absolute after:inset-0",
+  "my-0 inline-block py-0 after:absolute after:inset-0",
 );
 
 function addressOf(file: SentCheckInFormFileView): string {
@@ -46,7 +46,12 @@ function SentFileName({
 
   if (file.kind === "pdf") {
     return (
-      <a className={NAME_CLASS} download href={addressOf(file)}>
+      <a
+        className={NAME_CLASS}
+        data-focus-inset
+        download
+        href={addressOf(file)}
+      >
         {label}
       </a>
     );
@@ -55,6 +60,7 @@ function SentFileName({
   return (
     <button
       className={NAME_CLASS}
+      data-focus-inset
       onClick={() => onOpen(file.id)}
       type="button"
     >
