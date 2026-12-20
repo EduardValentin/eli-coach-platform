@@ -18,5 +18,22 @@ if [ ! -d "$root/node_modules" ]; then
   exit 1
 fi
 
-echo "pre-commit: running the static check"
-pnpm check:static
+cd "$root" || exit 1
+
+# Deleted files have nothing to lint or format; the typecheck below still covers them.
+staged_files() {
+  git diff --cached --name-only -z --diff-filter=ACMR -- "$@"
+}
+
+if [ -n "$(staged_files 'apps/*.ts' 'apps/*.tsx' | tr '\0' '\n')" ]; then
+  echo "pre-commit: linting the staged files"
+  staged_files 'apps/*.ts' 'apps/*.tsx' | xargs -0 pnpm exec eslint || exit 1
+fi
+
+if [ -n "$(staged_files | tr '\0' '\n')" ]; then
+  echo "pre-commit: checking the format of the staged files"
+  staged_files | xargs -0 pnpm exec prettier --check --ignore-unknown || exit 1
+fi
+
+echo "pre-commit: typechecking"
+pnpm typecheck

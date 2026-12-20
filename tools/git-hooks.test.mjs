@@ -10,7 +10,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { afterEach, describe, expect, it } from "vitest";
@@ -41,6 +41,7 @@ function repoWith(stagedFiles, { nodeModules, deleted = [] }) {
   const repo = temporaryDirectory();
   git(repo, ["init", "--quiet"]);
   for (const file of [...deleted, ...stagedFiles]) {
+    mkdirSync(dirname(join(repo, file)), { recursive: true });
     writeFileSync(join(repo, file), "content\n");
   }
   if (deleted.length > 0) {
@@ -159,9 +160,9 @@ describe("the pre-commit hook", () => {
     expect(result.status).toBe(0);
   });
 
-  it("runs the static check for a commit that only deletes a TypeScript file", () => {
+  it("only typechecks a commit that only deletes a TypeScript file", () => {
     // arrange
-    const repo = repoWith([], { nodeModules: true, deleted: ["a.ts"] });
+    const repo = repoWith([], { nodeModules: true, deleted: ["apps/a.ts"] });
     const pnpm = fakePnpm(0);
 
     // act
@@ -169,7 +170,19 @@ describe("the pre-commit hook", () => {
 
     // assert
     expect(result.status).toBe(0);
-    expect(readFileSync(pnpm.calls, "utf8").trim()).toBe("check:static");
+    expect(readFileSync(pnpm.calls, "utf8").trim()).toBe("typecheck");
+  });
+
+  it("passes the typecheck status on", () => {
+    // arrange
+    const repo = repoWith([], { nodeModules: true, deleted: ["apps/a.ts"] });
+    const pnpm = fakePnpm(3);
+
+    // act
+    const result = runHook(repo, [pnpm.dir]);
+
+    // assert
+    expect(result.status).toBe(3);
   });
 
   it("explains a missing pnpm", () => {
@@ -211,17 +224,39 @@ describe("the pre-commit hook", () => {
     expect(existsSync(pnpm.calls)).toBe(false);
   });
 
-  it("runs the static check and passes its status on", () => {
+  it("lints and format-checks only the staged files, then typechecks", () => {
     // arrange
-    const repo = repoWith(["a.ts", "notes.md"], { nodeModules: true });
+    const repo = repoWith(["apps/a.ts", "tools/b.mjs", "notes.md"], {
+      nodeModules: true,
+    });
+    writeFileSync(join(repo, "apps/unstaged.ts"), "content\n");
+    const pnpm = fakePnpm(0);
+
+    // act
+    const result = runHook(repo, [pnpm.dir]);
+
+    // assert
+    expect(result.status).toBe(0);
+    expect(readFileSync(pnpm.calls, "utf8").trim().split("\n")).toEqual([
+      "exec eslint apps/a.ts",
+      "exec prettier --check --ignore-unknown apps/a.ts notes.md tools/b.mjs",
+      "typecheck",
+    ]);
+  });
+
+  it("stops at the first failing step", () => {
+    // arrange
+    const repo = repoWith(["apps/a.ts"], { nodeModules: true });
     const pnpm = fakePnpm(3);
 
     // act
     const result = runHook(repo, [pnpm.dir]);
 
     // assert
-    expect(result.status).toBe(3);
-    expect(readFileSync(pnpm.calls, "utf8").trim()).toBe("check:static");
+    expect(result.status).toBe(1);
+    expect(readFileSync(pnpm.calls, "utf8").trim()).toBe(
+      "exec eslint apps/a.ts",
+    );
   });
 });
 
