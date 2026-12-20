@@ -32,10 +32,24 @@ function createCleanUp(
     failingRemovals?: readonly string[];
     failingDeletes?: readonly string[];
     tiedOnceListed?: readonly string[];
+    unrecordedFiles?: readonly { storageKey: string; storedAt: string }[];
   } = {},
 ) {
   const records = new Map(stored.map((item) => [item.id, attachmentOf(item)]));
-  const files = new Set(stored.map((item) => storageKeyOf(item.id)));
+  const files = new Set([
+    ...stored.map((item) => storageKeyOf(item.id)),
+    ...(options.unrecordedFiles ?? []).map((file) => file.storageKey),
+  ]);
+  const fileStoredAt = new Map([
+    ...stored.map((item): [string, Date] => [
+      storageKeyOf(item.id),
+      new Date(item.storedAt),
+    ]),
+    ...(options.unrecordedFiles ?? []).map((file): [string, Date] => [
+      file.storageKey,
+      new Date(file.storedAt),
+    ]),
+  ]);
   const deletions: string[] = [];
   const tie = (id: string) => {
     const snapshot = records.get(id)?.toSnapshot();
@@ -57,6 +71,7 @@ function createCleanUp(
     deletions,
     removeExpiredAttachmentsUseCase: new RemoveExpiredAttachmentsUseCase({
       checkInFormAttachmentsPort: {
+        findById: async (id) => records.get(id) ?? null,
         listUnsentStoredUntil: async (moment) => {
           const listed = [...records.values()].filter(
             (record) =>
@@ -82,6 +97,13 @@ function createCleanUp(
         },
       },
       checkInFormAttachmentStorePort: {
+        listStoredBefore: async (moment) =>
+          [...files]
+            .filter((storageKey) => fileStoredAt.get(storageKey)! < moment)
+            .map((storageKey) => ({
+              attachmentId: /\/([^/]+)\.bin$/.exec(storageKey)![1],
+              reference: { storageKey, keyId: "unit" },
+            })),
         delete: async ({ storageKey }) => {
           if (
             options.failingDeletes?.some(
@@ -180,9 +202,101 @@ describe("RemoveExpiredAttachmentsUseCase", () => {
     // assert
     await expect(runs).resolves.toEqual([undefined, undefined]);
     expect(setup.records.size).toBe(0);
-    expect([...setup.deletions].sort()).toEqual([
+    expect(setup.files.size).toBe(0);
+    expect([...new Set(setup.deletions)].sort()).toEqual([
       storageKeyOf("att-1"),
       storageKeyOf("att-2"),
     ]);
+  });
+
+  it("deletes a file no record names once it is 25 hours old, and keeps every file a record names", async () => {
+    // arrange
+    const setup = createCleanUp(
+      [
+        {
+          id: "sent-long-ago",
+          storedAt: "2026-11-01T10:00:00.000Z",
+          sent: true,
+        },
+        { id: "unsent-today", storedAt: "2026-12-08T09:00:00.000Z" },
+      ],
+      {
+        unrecordedFiles: [
+          {
+            storageKey: storageKeyOf("left-by-a-crash"),
+            storedAt: "2026-12-07T08:59:59.999Z",
+          },
+          {
+            storageKey: storageKeyOf("still-being-added"),
+            storedAt: "2026-12-07T09:00:00.000Z",
+          },
+        ],
+      },
+    );
+
+    // act
+    await setup.removeExpiredAttachmentsUseCase.execute();
+
+    // assert
+    expect([...setup.files].sort()).toEqual([
+      storageKeyOf("sent-long-ago"),
+      storageKeyOf("still-being-added"),
+      storageKeyOf("unsent-today"),
+    ]);
+    expect([...setup.records.keys()]).toEqual([
+      "sent-long-ago",
+      "unsent-today",
+    ]);
+  });
+
+  it("deletes an old file whose id names a record stored under another key", async () => {
+    // arrange
+    const elsewhere = "client-other/check-in-forms/sent-long-ago.bin";
+    const setup = createCleanUp(
+      [
+        {
+          id: "sent-long-ago",
+          storedAt: "2026-11-01T10:00:00.000Z",
+          sent: true,
+        },
+      ],
+      {
+        unrecordedFiles: [
+          { storageKey: elsewhere, storedAt: "2026-11-01T10:00:00.000Z" },
+        ],
+      },
+    );
+
+    // act
+    await setup.removeExpiredAttachmentsUseCase.execute();
+
+    // assert
+    expect([...setup.files]).toEqual([storageKeyOf("sent-long-ago")]);
+  });
+
+  it("goes on past a file no record names that it cannot delete, then fails with that failure", async () => {
+    // arrange
+    const setup = createCleanUp([], {
+      unrecordedFiles: [
+        {
+          storageKey: storageKeyOf("stuck"),
+          storedAt: "2026-12-01T10:00:00.000Z",
+        },
+        {
+          storageKey: storageKeyOf("loose"),
+          storedAt: "2026-12-01T10:00:00.000Z",
+        },
+      ],
+      failingDeletes: ["stuck"],
+    });
+
+    // act
+    const cleaningUp = setup.removeExpiredAttachmentsUseCase.execute();
+
+    // assert
+    await expect(cleaningUp).rejects.toThrow(
+      `disk busy for ${storageKeyOf("stuck")}`,
+    );
+    expect([...setup.files]).toEqual([storageKeyOf("stuck")]);
   });
 });

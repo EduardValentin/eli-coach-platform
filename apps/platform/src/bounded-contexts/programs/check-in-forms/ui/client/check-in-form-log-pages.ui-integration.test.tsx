@@ -39,7 +39,12 @@ import { CheckInFormScreen } from "./check-in-form-screen";
 
 type User = ReturnType<typeof userEvent.setup>;
 
-type AddRequest = { url: URL; sendId: string; fileName: string };
+type AddRequest = {
+  url: URL;
+  attachmentId: string;
+  sendId: string;
+  fileName: string;
+};
 
 type SentRequest = {
   sendId: string;
@@ -139,8 +144,7 @@ function oversizedPhoto(name: string): File {
   return file;
 }
 
-function added(file: File): Response {
-  const id = crypto.randomUUID();
+function added(file: File, id: string): Response {
   attachmentIds.set(file.name, id);
 
   return HttpResponse.json(
@@ -168,7 +172,9 @@ function idOf(name: string): string {
   return id;
 }
 
-function answerAdds(...answers: ((file: File) => Answer)[]) {
+function answerAdds(
+  ...answers: ((file: File, attachmentId: string) => Answer)[]
+) {
   let index = 0;
 
   server.use(
@@ -177,8 +183,10 @@ function answerAdds(...answers: ((file: File) => Answer)[]) {
       async ({ request }) => {
         const body = await request.text();
         const fileName = partOf(body, "file");
+        const attachmentId = partOf(body, "attachmentId");
         addRequests.push({
           url: new URL(request.url),
+          attachmentId,
           sendId: partOf(body, "sendId"),
           fileName,
         });
@@ -187,7 +195,7 @@ function answerAdds(...answers: ((file: File) => Answer)[]) {
         const answer = answers[Math.min(index, answers.length - 1)] ?? added;
         index += 1;
 
-        return answer(file);
+        return answer(file, attachmentId);
       },
     ),
   );
@@ -418,10 +426,10 @@ describe("the log pages part of the check-in form", () => {
     // arrange
     const user = setUp();
     const first = deferred();
-    answerAdds(async (file) => {
+    answerAdds(async (file, id) => {
       await first.released;
 
-      return added(file);
+      return added(file, id);
     }, added);
     renderScreen();
 
@@ -527,7 +535,7 @@ describe("the log pages part of the check-in form", () => {
     );
   });
 
-  it("keeps a file whose upload failed, with a retry that adds it", async () => {
+  it("keeps a file whose upload failed, with a retry that adds it under the same attachment id", async () => {
     // arrange
     const user = setUp();
     answerAdds(() => HttpResponse.error(), added);
@@ -545,6 +553,9 @@ describe("the log pages part of the check-in form", () => {
     expect(failedShown).toBe(true);
     await untilAdded("a.jpg");
     expect(addRequests).toHaveLength(2);
+    const [first, second] = addRequests.map((request) => request.attachmentId);
+    expect(first).toMatch(UUID);
+    expect(second).toBe(first);
   });
 
   it("shows a file as failed when the answer is a sign-in page", async () => {
@@ -679,10 +690,10 @@ describe("the log pages part of the check-in form", () => {
     // arrange
     const user = setUp();
     const held = deferred();
-    answerAdds(async (file) => {
+    answerAdds(async (file, id) => {
       if (file.name === "a.jpg") await held.released;
 
-      return added(file);
+      return added(file, id);
     });
     answerSends(sent);
     renderScreen();
@@ -757,8 +768,8 @@ describe("the log pages part of the check-in form", () => {
     // arrange
     const user = setUp();
     const held = deferred();
-    answerAdds(async (file) => {
-      if (file.name !== "a.jpg") return added(file);
+    answerAdds(async (file, id) => {
+      if (file.name !== "a.jpg") return added(file, id);
       await held.released;
 
       return HttpResponse.error();
@@ -805,10 +816,10 @@ describe("the log pages part of the check-in form", () => {
     // arrange
     const user = setUp();
     const held = deferred();
-    answerAdds(async (file) => {
+    answerAdds(async (file, id) => {
       await held.released;
 
-      return added(file);
+      return added(file, id);
     });
     renderScreen();
 
@@ -828,10 +839,10 @@ describe("the log pages part of the check-in form", () => {
     // arrange
     const user = setUp();
     const held = deferred();
-    answerAdds(async (file) => {
+    answerAdds(async (file, id) => {
       if (file.name === "a.jpg") await held.released;
 
-      return added(file);
+      return added(file, id);
     });
     answerSends(sent);
     renderScreen();
@@ -1077,10 +1088,10 @@ describe("the log pages part of the check-in form", () => {
     // arrange
     const user = setUp();
     const held = deferred();
-    answerAdds(async (file) => {
+    answerAdds(async (file, id) => {
       if (file.name === "b.jpg") await held.released;
 
-      return added(file);
+      return added(file, id);
     });
     renderScreen();
 

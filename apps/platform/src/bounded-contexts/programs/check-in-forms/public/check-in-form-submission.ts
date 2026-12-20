@@ -11,6 +11,9 @@ import type { NextSendView } from "./own-check-in-form";
 const TIME_ZONE_MAX_LENGTH = 64;
 const LISTED_ATTACHMENTS_MAX = 64;
 
+/** Postgres answers ids in lower case, so every spelling of one id is compared as that one. */
+export const checkInFormIdSchema = z.uuid().transform((id) => id.toLowerCase());
+
 const numberAnswerSchema = z.number().nullable().catch(null);
 const textAnswerSchema = z.string().catch("");
 
@@ -30,7 +33,7 @@ const answersSchema = z.object({
 }) satisfies z.ZodType<CheckInFormDraft>;
 
 export const sendCheckInFormRequestSchema = z.object({
-  sendId: z.uuid(),
+  sendId: checkInFormIdSchema,
   timeZone: z
     .string()
     .max(TIME_ZONE_MAX_LENGTH)
@@ -38,7 +41,10 @@ export const sendCheckInFormRequestSchema = z.object({
     .catch(null)
     .transform((timeZone) => timeZone ?? null),
   answers: answersSchema,
-  attachments: z.array(z.uuid()).max(LISTED_ATTACHMENTS_MAX).default([]),
+  attachments: z
+    .array(checkInFormIdSchema)
+    .max(LISTED_ATTACHMENTS_MAX)
+    .default([]),
 });
 
 const nextSendViewSchema = z.discriminatedUnion("kind", [

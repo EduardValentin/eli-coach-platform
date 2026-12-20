@@ -54,6 +54,7 @@ function fractionOf(upload: UploadState): number {
 function uploadBodyOf(page: LogPage, sendId: string): FormData {
   const body = new FormData();
   body.append(ATTACHMENT_UPLOAD_PARTS.file, page.file);
+  body.append(ATTACHMENT_UPLOAD_PARTS.attachmentId, page.attachmentId);
   body.append(ATTACHMENT_UPLOAD_PARTS.sendId, sendId);
 
   return body;
@@ -96,7 +97,11 @@ export function useLogPages(sendId: string): LogPages {
   const add = useCallback((files: File[]) => {
     dispatch({
       type: "picked",
-      picks: files.map((file) => ({ key: crypto.randomUUID(), file })),
+      picks: files.map((file) => ({
+        key: crypto.randomUUID(),
+        attachmentId: crypto.randomUUID(),
+        file,
+      })),
     });
   }, []);
 

@@ -1,15 +1,23 @@
 import { describe, expect, it } from "vitest";
 
 import type { AttachmentContents } from "./attachment-contents-port";
-import type { AttachmentReference } from "./check-in-form-attachment";
+import {
+  type AttachmentReference,
+  CheckInFormAttachment,
+} from "./check-in-form-attachment";
 import type { CheckInFormAttachmentStorePort } from "./check-in-form-attachment-store-port";
 import { StoreCheckInFormAttachmentFileUseCase } from "./store-check-in-form-attachment-file-use-case";
 
 const CLIENT_ID = "client-1";
+const SEND_ID = "send-1";
+const NOW = new Date("2026-12-08T10:00:00.000Z");
 const PREPARED_PHOTO = new Uint8Array([1, 2, 3]);
 const MAX_BYTES = 10 * 1024 * 1024;
 
-class InMemoryAttachmentStore implements CheckInFormAttachmentStorePort {
+class InMemoryAttachmentStore implements Pick<
+  CheckInFormAttachmentStorePort,
+  "store"
+> {
   readonly files = new Map<string, Uint8Array>();
   failing: Error | null = null;
 
@@ -25,14 +33,6 @@ class InMemoryAttachmentStore implements CheckInFormAttachmentStorePort {
 
     return { storageKey, keyId: "unit" };
   }
-
-  async open(reference: AttachmentReference): Promise<Uint8Array | null> {
-    return this.files.get(reference.storageKey) ?? null;
-  }
-
-  async delete(reference: AttachmentReference): Promise<void> {
-    this.files.delete(reference.storageKey);
-  }
 }
 
 class CountingContents {
@@ -47,8 +47,32 @@ class CountingContents {
   }
 }
 
+function earlierAdd(
+  facts: { clientId?: string; sendId?: string; formId?: string } = {},
+): CheckInFormAttachment {
+  return CheckInFormAttachment.reconstitute({
+    id: "att-1",
+    clientId: facts.clientId ?? CLIENT_ID,
+    sendId: facts.sendId ?? SEND_ID,
+    formId: facts.formId ?? null,
+    position: facts.formId ? 0 : null,
+    kind: "pdf",
+    fileName: "log.pdf",
+    sizeBytes: 3,
+    storedAt: new Date("2026-12-08T09:00:00.000Z"),
+    reference: {
+      storageKey: "client-1/check-in-forms/att-1.bin",
+      keyId: "unit",
+    },
+  });
+}
+
 function createStoreFile(
-  facts: { clientId?: string | null; contents?: AttachmentContents } = {},
+  facts: {
+    clientId?: string | null;
+    contents?: AttachmentContents;
+    earlier?: CheckInFormAttachment;
+  } = {},
 ) {
   const store = new InMemoryAttachmentStore();
   const contents = new CountingContents(
@@ -70,17 +94,25 @@ function createStoreFile(
         },
         attachmentContentsPort: contents,
         checkInFormAttachmentStorePort: store,
-        checkInFormIdsPort: { generate: () => "att-1" },
+        checkInFormAttachmentsPort: {
+          findById: async () => facts.earlier ?? null,
+        },
+        clockPort: { now: () => NOW },
       }),
   };
 }
 
 function storing(bytes = new Uint8Array([9, 9, 9, 9])) {
-  return { authSubjectId: "subject-1", bytes };
+  return {
+    authSubjectId: "subject-1",
+    attachmentId: "att-1",
+    sendId: SEND_ID,
+    bytes,
+  };
 }
 
 describe("StoreCheckInFormAttachmentFileUseCase", () => {
-  it("stores the prepared photo under her client and a new attachment id", async () => {
+  it("stores the prepared photo under her client and the attachment id her browser made", async () => {
     // arrange
     const setup = createStoreFile();
 
@@ -205,4 +237,56 @@ describe("StoreCheckInFormAttachmentFileUseCase", () => {
     // assert
     await expect(result).rejects.toThrow("disk full");
   });
+
+  it("answers the file it recorded when she adds the same id again under the same send identity, storing nothing", async () => {
+    // arrange
+    const setup = createStoreFile({ earlier: earlierAdd() });
+
+    // act
+    const result =
+      await setup.storeCheckInFormAttachmentFileUseCase.execute(storing());
+
+    // assert
+    expect(result).toEqual({
+      status: "already-added",
+      attachment: { id: "att-1", kind: "pdf", name: "log.pdf", sizeBytes: 3 },
+    });
+    expect(setup.contents.prepared).toEqual([]);
+    expect(setup.store.files.size).toBe(0);
+  });
+
+  it("refuses an id already tied to her sent form as already sent", async () => {
+    // arrange
+    const setup = createStoreFile({
+      earlier: earlierAdd({ formId: "form-1" }),
+    });
+
+    // act
+    const result =
+      await setup.storeCheckInFormAttachmentFileUseCase.execute(storing());
+
+    // assert
+    expect(result).toEqual({ status: "refused", refusal: "already-sent" });
+    expect(setup.store.files.size).toBe(0);
+  });
+
+  it.each([
+    ["someone else's", { clientId: "client-2" }],
+    ["another send identity's", { sendId: "send-2" }],
+  ])(
+    "answers not found for an id that is %s, storing nothing",
+    async (_case, owner) => {
+      // arrange
+      const setup = createStoreFile({ earlier: earlierAdd(owner) });
+
+      // act
+      const result =
+        await setup.storeCheckInFormAttachmentFileUseCase.execute(storing());
+
+      // assert
+      expect(result).toEqual({ status: "not-found" });
+      expect(setup.contents.prepared).toEqual([]);
+      expect(setup.store.files.size).toBe(0);
+    },
+  );
 });

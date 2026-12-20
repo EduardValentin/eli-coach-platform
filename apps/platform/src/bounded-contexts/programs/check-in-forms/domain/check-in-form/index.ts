@@ -19,6 +19,7 @@ export {
 export { OpenCheckInFormAttachmentUseCase } from "./open-check-in-form-attachment-use-case";
 export { RemoveCheckInFormAttachmentUseCase } from "./remove-check-in-form-attachment-use-case";
 export { DiscardCheckInFormAttachmentFilesUseCase } from "./discard-check-in-form-attachment-files-use-case";
+export { DiscardUnrecordedCheckInFormAttachmentFileUseCase } from "./discard-unrecorded-check-in-form-attachment-file-use-case";
 export { RemoveExpiredAttachmentsUseCase } from "./remove-expired-attachments-use-case";
 export { FormTurn } from "./form-turn";
 export {

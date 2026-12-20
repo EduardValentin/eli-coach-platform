@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { readdir, readFile } from "node:fs/promises";
+import { readdir, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 
 import {
@@ -56,6 +56,8 @@ export type CheckInFormRow = {
 };
 
 export type AttachmentUpload = {
+  /** The id her browser made for this pick; a new one when not given. */
+  attachmentId?: string;
   sendId: string;
   name: string;
   type: string;
@@ -118,6 +120,7 @@ export class CheckInFormsJourney {
     upload: AttachmentUpload,
   ): Promise<Response> {
     const form = new FormData();
+    form.set("attachmentId", upload.attachmentId ?? randomUUID());
     form.set("sendId", upload.sendId);
     form.set(
       "file",
@@ -189,6 +192,11 @@ export class CheckInFormsJourney {
     return readFile(join(this.rig.suite.mediaRoot(), row.storageKey)).catch(
       whenMissing(null),
     );
+  }
+
+  /** The file behind a record goes, as the in-memory store loses it on a restart. */
+  async loseStoredAttachmentFile(row: CheckInFormAttachmentRow): Promise<void> {
+    await rm(join(this.rig.suite.mediaRoot(), row.storageKey));
   }
 
   async storedAttachmentFileCountOf(clientId: string): Promise<number> {

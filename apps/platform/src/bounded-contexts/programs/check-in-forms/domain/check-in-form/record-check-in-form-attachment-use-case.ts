@@ -1,7 +1,7 @@
 import type { ClockPort } from "../clock-port";
 
 import {
-  type AttachmentKind,
+  type AddedAttachment,
   type AttachmentReference,
   type AttachmentRefusal,
   CheckInFormAttachment,
@@ -13,13 +13,6 @@ import type { CheckInFormsPort } from "./check-in-forms-port";
 import type { CoachingEndedPort } from "./coaching-ended-port";
 import type { PublishedProgramPort } from "./published-program-port";
 import type { StoredAttachmentFile } from "./store-check-in-form-attachment-file-use-case";
-
-type AddedAttachment = {
-  id: string;
-  kind: AttachmentKind;
-  name: string;
-  sizeBytes: number;
-};
 
 export type RecordCheckInFormAttachmentResult =
   | { status: "refused"; refusal: AttachmentRefusal }

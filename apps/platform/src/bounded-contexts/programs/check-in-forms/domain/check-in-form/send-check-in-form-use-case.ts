@@ -6,6 +6,7 @@ import {
   type AttachmentsProblem,
   CheckInFormAttachment,
 } from "./check-in-form-attachment";
+import type { CheckInFormAttachmentStorePort } from "./check-in-form-attachment-store-port";
 import type { CheckInFormAttachmentsPort } from "./check-in-form-attachments-port";
 import {
   CheckInFormAnswers,
@@ -53,6 +54,10 @@ type SendCheckInFormUseCaseOptions = {
   checkInFormAttachmentsPort: Pick<
     CheckInFormAttachmentsPort,
     "listUnsentOf" | "tie"
+  >;
+  checkInFormAttachmentStorePort: Pick<
+    CheckInFormAttachmentStorePort,
+    "exists"
   >;
   clockPort: ClockPort;
 };
@@ -134,13 +139,19 @@ export class SendCheckInFormUseCase {
     const unsent = await this.options.checkInFormAttachmentsPort.listUnsentOf(
       sending.clientId,
     );
-    const sendable = unsent
-      .filter(
-        (attachment) =>
-          attachment.wasAddedUnder(sendId) &&
-          !attachment.isGoneAt(sending.sentAt),
-      )
-      .map((attachment) => attachment.toSnapshot().id);
+    const listed = unsent.filter(
+      (attachment) =>
+        attachmentIds.includes(attachment.toSnapshot().id) &&
+        attachment.wasAddedUnder(sendId) &&
+        !attachment.isGoneAt(sending.sentAt),
+    );
+    const sendable: string[] = [];
+    for (const attachment of listed) {
+      const { id, reference } = attachment.toSnapshot();
+      if (await this.options.checkInFormAttachmentStorePort.exists(reference)) {
+        sendable.push(id);
+      }
+    }
 
     return CheckInFormAttachment.listedProblemOf({
       listed: attachmentIds,

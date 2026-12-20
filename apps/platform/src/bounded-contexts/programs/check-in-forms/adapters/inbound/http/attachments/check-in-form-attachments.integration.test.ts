@@ -89,6 +89,7 @@ const LOG_PAGE_TEXT = "Week 3 log: squats felt heavy on Tuesday";
 const LOG_PAGE_PDF = Buffer.from(
   `%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\n% ${LOG_PAGE_TEXT}\ntrailer << /Root 1 0 R >>\n%%EOF\n`,
 );
+const NOT_FOUND_REMOVAL = JSON.stringify({ status: "not-found" });
 const WORD_TYPE =
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 const WORD_DOCUMENT = Buffer.concat([
@@ -437,17 +438,23 @@ describe("check-in form attachments integration", () => {
       expect(await forms.storedAttachmentFileCountOf(clientId)).toBe(0);
     });
 
-    it("answers a request that is not multipart, has no file or names no send identity as malformed", async () => {
+    it("answers a request that is not multipart, has no file, or names no send identity or attachment id as malformed", async () => {
       // arrange
       const clientId = await anaPublished();
       await rig.holdClock(DECEMBER_8);
       const withoutFile = new FormData();
+      withoutFile.set("attachmentId", randomUUID());
       withoutFile.set("sendId", randomUUID());
       const withoutSendId = new FormData();
+      withoutSendId.set("attachmentId", randomUUID());
       withoutSendId.set("file", new File([SMALL_PDF], "log.pdf"));
       const withBadSendId = new FormData();
+      withBadSendId.set("attachmentId", randomUUID());
       withBadSendId.set("sendId", "not-a-send-identity");
       withBadSendId.set("file", new File([SMALL_PDF], "log.pdf"));
+      const withoutAttachmentId = new FormData();
+      withoutAttachmentId.set("sendId", randomUUID());
+      withoutAttachmentId.set("file", new File([SMALL_PDF], "log.pdf"));
 
       // act
       const responses = await Promise.all([
@@ -458,20 +465,16 @@ describe("check-in form attachments integration", () => {
         forms.postToAttachments(ANA_OWN, { body: withoutFile }),
         forms.postToAttachments(ANA_OWN, { body: withoutSendId }),
         forms.postToAttachments(ANA_OWN, { body: withBadSendId }),
+        forms.postToAttachments(ANA_OWN, { body: withoutAttachmentId }),
       ]);
 
       // assert
       expect(responses.map(({ status }) => status)).toEqual([
-        400, 400, 400, 400,
+        400, 400, 400, 400, 400,
       ]);
       expect(
         await Promise.all(responses.map((response) => response.json())),
-      ).toEqual([
-        { status: "malformed" },
-        { status: "malformed" },
-        { status: "malformed" },
-        { status: "malformed" },
-      ]);
+      ).toEqual(Array(5).fill({ status: "malformed" }));
       expect(await forms.attachmentRowsOf(clientId)).toEqual([]);
     });
 
@@ -552,7 +555,152 @@ describe("check-in form attachments integration", () => {
     });
   });
 
+  describe("adding a file again under the id her browser made", () => {
+    it("answers a tenth add whose answer was lost with the same file when she retries it, storing no second one", async () => {
+      // arrange
+      const clientId = await anaPublished();
+      const sendId = randomUUID();
+      await rig.holdClock(DECEMBER_8);
+      await addPdfs({ sendId, count: 9 });
+      const attachmentId = randomUUID();
+      await forms.addAttachment(ANA_OWN, { ...pdfUnder(sendId), attachmentId });
+
+      // act
+      const retried = await forms.addAttachment(ANA_OWN, {
+        ...pdfUnder(sendId),
+        attachmentId,
+      });
+
+      // assert
+      expect(retried.status).toBe(201);
+      expect(await retried.json()).toEqual({
+        status: "added",
+        attachment: {
+          id: attachmentId,
+          kind: "pdf",
+          name: "log.pdf",
+          sizeBytes: SMALL_PDF.byteLength,
+        },
+      });
+      expect(await forms.attachmentRowsOf(clientId)).toHaveLength(10);
+      expect(await forms.storedAttachmentFileCountOf(clientId)).toBe(10);
+    });
+
+    it("refuses an id another client or another of her send identities added as not found, and changes nothing", async () => {
+      // arrange
+      const { anasClientId, mariasClientId } = await anaAndMariaPublished();
+      await rig.holdClock(DECEMBER_8);
+      const attachmentId = randomUUID();
+      await expectStatus(
+        forms.addAttachment(ANA_OWN, {
+          ...pdfUnder(randomUUID()),
+          attachmentId,
+        }),
+        201,
+      );
+
+      // act
+      const answers = await Promise.all([
+        forms.addAttachment(MARIA_OWN, {
+          ...pdfUnder(randomUUID()),
+          attachmentId,
+        }),
+        forms.addAttachment(ANA_OWN, {
+          ...pdfUnder(randomUUID()),
+          attachmentId,
+        }),
+      ]);
+
+      // assert
+      expect(answers.map(({ status }) => status)).toEqual([404, 404]);
+      expect(await Promise.all(answers.map((answer) => answer.json()))).toEqual(
+        [{ status: "not-found" }, { status: "not-found" }],
+      );
+      expect(await forms.attachmentRowsOf(anasClientId)).toHaveLength(1);
+      expect(await forms.attachmentRowsOf(mariasClientId)).toEqual([]);
+      expect(await forms.storedAttachmentFileCountOf(mariasClientId)).toBe(0);
+      expect(await forms.storedAttachmentFileCountOf(anasClientId)).toBe(1);
+    });
+
+    it("takes any spelling of her ids when she adds, retries, sends and adds to the sent form", async () => {
+      // arrange
+      const clientId = await anaPublished();
+      const sendId = randomUUID();
+      const attachmentId = randomUUID();
+      await rig.holdClock(DECEMBER_8);
+      const upper = {
+        ...pdfUnder(sendId.toUpperCase()),
+        attachmentId: attachmentId.toUpperCase(),
+      };
+
+      // act
+      const added = await forms.addAttachment(ANA_OWN, upper);
+      const retried = await forms.addAttachment(ANA_OWN, {
+        ...pdfUnder(sendId),
+        attachmentId,
+      });
+      const sent = await forms.send(
+        ANA_OWN,
+        forms.validSend({
+          sendId,
+          attachments: [attachmentId.toUpperCase()],
+        }),
+      );
+      const addedToSentForm = await forms.addAttachment(ANA_OWN, {
+        ...pdfUnder(sendId.toUpperCase()),
+      });
+
+      // assert
+      expect([
+        added.status,
+        retried.status,
+        sent.status,
+        addedToSentForm.status,
+      ]).toEqual([201, 201, 200, 409]);
+      expect((await added.json()).attachment.id).toBe(attachmentId);
+      expect(await addedToSentForm.json()).toEqual({
+        status: "refused",
+        refusal: "already-sent",
+      });
+      expect(
+        (await forms.attachmentsOfForm(sendId)).map(({ id }) => id),
+      ).toEqual([attachmentId]);
+      expect(await forms.attachmentRowsOf(clientId)).toHaveLength(1);
+    });
+  });
+
   describe("sending a check-in form with files", () => {
+    it("names a listed file whose record is there but whose file is not as gone, and stores nothing", async () => {
+      // arrange
+      const clientId = await anaPublished();
+      const sendId = randomUUID();
+      await rig.holdClock(DECEMBER_8);
+      const kept = await addedBy(ANA_OWN, pdfUnder(sendId));
+      const lost = await addedBy(ANA_OWN, pdfUnder(sendId));
+      const lostRow = (await forms.attachmentRowsOf(clientId)).find(
+        ({ id }) => id === lost.id,
+      );
+      await forms.loseStoredAttachmentFile(lostRow!);
+
+      // act
+      const response = await forms.send(
+        ANA_OWN,
+        forms.validSend({ sendId, attachments: [kept.id, lost.id] }),
+      );
+
+      // assert
+      expect(response.status).toBe(422);
+      expect(await response.json()).toEqual({
+        status: "invalid",
+        problems: [],
+        attachmentsProblem: { reason: "gone", attachmentIds: [lost.id] },
+      });
+      expect(await forms.sentRowsOf(clientId)).toEqual([]);
+      expect(
+        (await forms.attachmentRowsOf(clientId)).map(({ formId }) => formId),
+      ).toEqual([null, null]);
+    });
+
     it("stores the form and ties exactly the listed files, in the order listed", async () => {
       // arrange
       const clientId = await anaPublished();
@@ -894,7 +1042,7 @@ describe("check-in form attachments integration", () => {
       // assert
       expect(answers.map(({ status }) => status)).toEqual([404, 404, 404, 404]);
       expect(await Promise.all(answers.map((answer) => answer.text()))).toEqual(
-        Array(4).fill("Not Found"),
+        Array(2).fill(["Not Found", NOT_FOUND_REMOVAL]).flat(),
       );
       expect(
         (await forms.attachmentsOfForm(sendId)).map(({ id }) => id),
@@ -1080,7 +1228,7 @@ describe("check-in form attachments integration", () => {
         404, 404, 404, 404, 404, 404,
       ]);
       expect(await Promise.all(answers.map((answer) => answer.text()))).toEqual(
-        Array(6).fill("Not Found"),
+        Array(3).fill(["Not Found", NOT_FOUND_REMOVAL]).flat(),
       );
       expect(await forms.attachmentRowsOf(anasClientId)).toHaveLength(1);
       expect(await forms.storedAttachmentFileCountOf(anasClientId)).toBe(1);
@@ -1119,9 +1267,9 @@ describe("check-in form attachments integration", () => {
       expect(await forms.attachmentRowsOf(clientId)).toEqual([]);
       expect(await forms.storedAttachmentFileCountOf(clientId)).toBe(0);
       expect((await forms.openAttachment(ANA_OWN, added.id)).status).toBe(404);
-      expect((await forms.removeAttachment(ANA_OWN, added.id)).status).toBe(
-        404,
-      );
+      const removedAgain = await forms.removeAttachment(ANA_OWN, added.id);
+      expect(removedAgain.status).toBe(404);
+      expect(await removedAgain.json()).toEqual({ status: "not-found" });
     });
 
     it("still opens her file at 23:59 after she added it and answers 404 from 24:00", async () => {

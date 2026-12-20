@@ -108,6 +108,78 @@ describe("CheckInFormAttachment", () => {
     expect(gone).toBe(false);
   });
 
+  it("is the same file when she adds it again under its own id and send identity, and nothing she can reach otherwise", () => {
+    // arrange
+    const attachment = added();
+    const sent = CheckInFormAttachment.reconstitute({
+      ...attachment.toSnapshot(),
+      formId: FORM_ID,
+      position: 0,
+    });
+    const during = new Date("2026-12-08T09:59:59.000Z");
+    const after = new Date("2026-12-08T10:00:00.000Z");
+    const again = { clientId: CLIENT_ID, sendId: SEND_ID, now: during };
+
+    // act
+    const answers = [
+      attachment.addedAgainBy(again),
+      sent.addedAgainBy({ ...again, now: after }),
+      attachment.addedAgainBy({ ...again, clientId: OTHER_CLIENT_ID }),
+      attachment.addedAgainBy({ ...again, sendId: OTHER_SEND_ID }),
+      attachment.addedAgainBy({ ...again, now: after }),
+    ];
+
+    // assert
+    expect(answers).toEqual([
+      "added",
+      "sent",
+      "unavailable",
+      "unavailable",
+      "unavailable",
+    ]);
+  });
+
+  it("shows itself as added with its id, kind, cleaned name and size", () => {
+    // arrange
+    const attachment = added();
+
+    // act
+    const shown = attachment.asAdded();
+
+    // assert
+    expect(shown).toEqual({
+      id: "attachment-1",
+      kind: "pdf",
+      name: "page.pdf",
+      sizeBytes: 1200,
+    });
+  });
+
+  it("is stored at its own reference only", () => {
+    // arrange
+    const attachment = added();
+
+    // act
+    const answers = [
+      attachment.isStoredAt({ storageKey: "key-1", keyId: "other-key-id" }),
+      attachment.isStoredAt({ storageKey: "key-2", keyId: "key-id-1" }),
+    ];
+
+    // assert
+    expect(answers).toEqual([true, false]);
+  });
+
+  it("leaves a file no record names alone until 25 hours after it was stored", () => {
+    // arrange
+    const now = new Date("2026-12-08T11:00:00.000Z");
+
+    // act
+    const cutoff = CheckInFormAttachment.unrecordedFileCutoffAt(now);
+
+    // assert
+    expect(cutoff).toEqual(new Date("2026-12-07T10:00:00.000Z"));
+  });
+
   describe("declaredRefusalOf", () => {
     it.each(["image/jpeg", "image/png", "image/webp", "application/pdf"])(
       "accepts a %s of exactly 10 MiB",

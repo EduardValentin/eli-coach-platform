@@ -19,7 +19,11 @@ function fileOf(name: string, type = "image/jpeg", size = 1000): File {
 }
 
 function pick(name: string, type?: string, size?: number) {
-  return { key: `key-${name}`, file: fileOf(name, type, size) };
+  return {
+    key: `key-${name}`,
+    attachmentId: `id-${name}`,
+    file: fileOf(name, type, size),
+  };
 }
 
 function listWith(...names: string[]) {

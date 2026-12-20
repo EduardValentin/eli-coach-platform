@@ -84,6 +84,8 @@ class InMemoryAttachments implements Pick<
   readonly reads: string[] = [];
   /** Ids another request removes between her send's read and its tie. */
   readonly removedBeforeTie = new Set<string>();
+  /** Ids whose record is there while the file behind it is not. */
+  readonly missingFiles = new Set<string>();
 
   async listUnsentOf(clientId: string): Promise<CheckInFormAttachment[]> {
     this.reads.push(clientId);
@@ -183,6 +185,10 @@ function createSendCheckInForm(
       checkInFormsPort: checkInForms,
       checkInFormIdsPort: { generate: () => `form-${++nextId}` },
       checkInFormAttachmentsPort: attachments,
+      checkInFormAttachmentStorePort: {
+        exists: async ({ storageKey }) =>
+          !attachments.missingFiles.has(storageKey.replace(/\.bin$/, "")),
+      },
       clockPort: { now: () => clock.at },
     }),
   };
@@ -628,6 +634,35 @@ describe("SendCheckInFormUseCase with her files", () => {
         },
       },
     ]);
+    expect(checkInForms.added).toEqual([]);
+    expect(attachments.ties).toEqual([]);
+  });
+
+  it("names a listed file whose record is there but whose file is not as gone, and ties nothing", async () => {
+    // arrange
+    const { sendCheckInFormUseCase, checkInForms, attachments } =
+      createSendCheckInForm();
+    attachments.hold({ id: "kept" });
+    attachments.hold({ id: "lost-in-a-restart" });
+    attachments.missingFiles.add("lost-in-a-restart");
+
+    // act
+    const result = await sendCheckInFormUseCase.execute(
+      sending({
+        sendId: "send-1",
+        attachmentIds: ["kept", "lost-in-a-restart"],
+      }),
+    );
+
+    // assert
+    expect(result).toEqual({
+      status: "invalid",
+      problems: [],
+      attachmentsProblem: {
+        reason: "gone",
+        attachmentIds: ["lost-in-a-restart"],
+      },
+    });
     expect(checkInForms.added).toEqual([]);
     expect(attachments.ties).toEqual([]);
   });

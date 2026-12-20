@@ -2,6 +2,7 @@ import type { DatabaseClient } from "~/shared/database";
 import { createUnitOfWork } from "~/shared/database/index.server";
 import {
   DiscardCheckInFormAttachmentFilesUseCase,
+  DiscardUnrecordedCheckInFormAttachmentFileUseCase,
   OpenCheckInFormAttachmentUseCase,
   ReadOwnCheckInFormUseCase,
   RecordCheckInFormAttachmentUseCase,
@@ -98,7 +99,8 @@ export function composeCheckInFormsFeature(
             createFileTypeReaderAdapter(),
           ),
           checkInFormAttachmentStorePort,
-          checkInFormIdsPort: formWrites.checkInFormIdsPort,
+          checkInFormAttachmentsPort,
+          clockPort: handles.clockPort,
         }),
       recordCheckInFormAttachmentUseCase:
         new RecordCheckInFormAttachmentUseCase({
@@ -125,6 +127,11 @@ export function composeCheckInFormsFeature(
         new DiscardCheckInFormAttachmentFilesUseCase({
           checkInFormAttachmentStorePort,
         }),
+      discardUnrecordedCheckInFormAttachmentFileUseCase:
+        new DiscardUnrecordedCheckInFormAttachmentFileUseCase({
+          checkInFormAttachmentsPort,
+          checkInFormAttachmentStorePort,
+        }),
       unitOfWork,
     }),
     ownCheckInFormController: new OwnCheckInFormController({
@@ -137,6 +144,7 @@ export function composeCheckInFormsFeature(
         ...formWrites,
         zonedDaysPort: new WallClockZonedDaysAdapter(),
         checkInFormAttachmentsPort,
+        checkInFormAttachmentStorePort,
       }),
       unitOfWork,
     }),

@@ -16,6 +16,7 @@ export {
 
 export const ATTACHMENT_UPLOAD_PARTS = {
   file: "file",
+  attachmentId: "attachmentId",
   sendId: "sendId",
 } as const;
 
@@ -47,4 +48,9 @@ export const attachmentAddedSchema = z.object({
 export const attachmentRefusedSchema = z.object({
   status: z.literal("refused"),
   refusal: attachmentRefusalSchema,
+});
+
+/** One answer for an attachment that is not there and one that is not hers. */
+export const attachmentNotFoundSchema = z.object({
+  status: z.literal("not-found"),
 });

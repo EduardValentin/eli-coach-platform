@@ -1,10 +1,10 @@
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
-import { z } from "zod";
 
 import { accessContext } from "~/bounded-contexts/access/public/session";
 import {
   type AttachmentRefusal,
   type DiscardCheckInFormAttachmentFilesUseCase,
+  type DiscardUnrecordedCheckInFormAttachmentFileUseCase,
   MAX_ATTACHMENT_BYTES,
   type OpenCheckInFormAttachmentUseCase,
   type RecordCheckInFormAttachmentResult,
@@ -16,8 +16,10 @@ import {
 import {
   ATTACHMENT_UPLOAD_PARTS,
   attachmentAddedSchema,
+  attachmentNotFoundSchema,
   attachmentRefusedSchema,
 } from "~/bounded-contexts/programs/check-in-forms/public/check-in-form-attachments";
+import { checkInFormIdSchema } from "~/bounded-contexts/programs/check-in-forms/public/check-in-form-submission";
 import {
   createPrivateInlineFileResponse,
   createSandboxedAttachmentResponse,
@@ -29,12 +31,13 @@ type CheckInFormAttachmentsControllerOptions = {
   storeCheckInFormAttachmentFileUseCase: StoreCheckInFormAttachmentFileUseCase;
   recordCheckInFormAttachmentUseCase: RecordCheckInFormAttachmentUseCase;
   discardCheckInFormAttachmentFilesUseCase: DiscardCheckInFormAttachmentFilesUseCase;
+  discardUnrecordedCheckInFormAttachmentFileUseCase: DiscardUnrecordedCheckInFormAttachmentFileUseCase;
   openCheckInFormAttachmentUseCase: OpenCheckInFormAttachmentUseCase;
   removeCheckInFormAttachmentUseCase: RemoveCheckInFormAttachmentUseCase;
   unitOfWork: UnitOfWork;
 };
 
-type ReceivedAttachment = { sendId: string; file: File };
+type ReceivedAttachment = { attachmentId: string; sendId: string; file: File };
 
 type StoredFile = Extract<
   StoreCheckInFormAttachmentFileResult,
@@ -52,9 +55,6 @@ const REFUSAL_STATUSES: Record<AttachmentRefusal, number> = {
   "no-program": 409,
   "coaching-ended": 403,
 };
-
-const sendIdSchema = z.uuid();
-const attachmentIdSchema = z.uuid();
 
 export class CheckInFormAttachmentsController {
   constructor(
@@ -83,11 +83,22 @@ export class CheckInFormAttachmentsController {
     const stored =
       await this.options.storeCheckInFormAttachmentFileUseCase.execute({
         authSubjectId: client.authSubjectId,
+        attachmentId: received.attachmentId,
+        sendId: received.sendId,
         bytes: new Uint8Array(await received.file.arrayBuffer()),
       });
 
     if (stored.status !== "stored") {
       return answerTo(stored);
+    }
+
+    // She stopped this upload while it was stored; recording it now would hold a place she cannot see.
+    if (args.request.signal.aborted) {
+      await this.options.discardCheckInFormAttachmentFilesUseCase.execute([
+        stored.file.reference,
+      ]);
+
+      return attachmentNotFoundResponse();
     }
 
     const recorded = await this.recordedOrDiscarded(stored.file, received);
@@ -106,7 +117,7 @@ export class CheckInFormAttachmentsController {
     attachmentId: string | undefined,
   ): Promise<Response> {
     const account = args.context.get(accessContext).requireAccount();
-    const id = attachmentIdSchema.safeParse(attachmentId);
+    const id = checkInFormIdSchema.safeParse(attachmentId);
 
     if (!id.success) {
       return notFoundResponse();
@@ -135,10 +146,10 @@ export class CheckInFormAttachmentsController {
     attachmentId: string | undefined,
   ): Promise<Response> {
     const account = args.context.get(accessContext).requireAccount();
-    const id = attachmentIdSchema.safeParse(attachmentId);
+    const id = checkInFormIdSchema.safeParse(attachmentId);
 
     if (!id.success) {
-      return notFoundResponse();
+      return attachmentNotFoundResponse();
     }
 
     const removal = await this.options.unitOfWork(() =>
@@ -158,7 +169,7 @@ export class CheckInFormAttachmentsController {
       case "sent":
         return Response.json({ status: "sent" }, { status: 409 });
       case "not-found":
-        return notFoundResponse();
+        return attachmentNotFoundResponse();
     }
   }
 
@@ -167,11 +178,6 @@ export class CheckInFormAttachmentsController {
     file: StoredFile,
     received: ReceivedAttachment,
   ): Promise<RecordCheckInFormAttachmentResult> {
-    const discardStoredFile = () =>
-      this.options.discardCheckInFormAttachmentFilesUseCase.execute([
-        file.reference,
-      ]);
-
     try {
       const recorded = await this.options.unitOfWork(() =>
         this.options.recordCheckInFormAttachmentUseCase.execute({
@@ -181,12 +187,17 @@ export class CheckInFormAttachmentsController {
         }),
       );
       if (recorded.status === "refused") {
-        await discardStoredFile();
+        await this.options.discardCheckInFormAttachmentFilesUseCase.execute([
+          file.reference,
+        ]);
       }
 
       return recorded;
     } catch (error) {
-      await discardStoredFile();
+      // A unit of work can fail after its commit went through, so the record decides.
+      await this.options.discardUnrecordedCheckInFormAttachmentFileUseCase.execute(
+        file,
+      );
       throw error;
     }
   }
@@ -194,12 +205,15 @@ export class CheckInFormAttachmentsController {
 
 function receivedAttachmentOf(formData: FormData): ReceivedAttachment | null {
   const file = formData.get(ATTACHMENT_UPLOAD_PARTS.file);
-  const sendId = sendIdSchema.safeParse(
+  const attachmentId = checkInFormIdSchema.safeParse(
+    formData.get(ATTACHMENT_UPLOAD_PARTS.attachmentId),
+  );
+  const sendId = checkInFormIdSchema.safeParse(
     formData.get(ATTACHMENT_UPLOAD_PARTS.sendId),
   );
 
-  return file instanceof File && sendId.success
-    ? { sendId: sendId.data, file }
+  return file instanceof File && attachmentId.success && sendId.success
+    ? { attachmentId: attachmentId.data, sendId: sendId.data, file }
     : null;
 }
 
@@ -210,6 +224,7 @@ function answerTo(
 ): Response {
   switch (result.status) {
     case "added":
+    case "already-added":
       return Response.json(
         attachmentAddedSchema.parse({
           status: "added",
@@ -221,6 +236,8 @@ function answerTo(
       return refusedResponse(result.refusal);
     case "no-client":
       return Response.json({ status: "forbidden" }, { status: 403 });
+    case "not-found":
+      return attachmentNotFoundResponse();
   }
 }
 
@@ -228,6 +245,15 @@ function refusedResponse(refusal: AttachmentRefusal): Response {
   return Response.json(
     attachmentRefusedSchema.parse({ status: "refused", refusal }),
     { status: REFUSAL_STATUSES[refusal] },
+  );
+}
+
+function attachmentNotFoundResponse(): Response {
+  return Response.json(
+    attachmentNotFoundSchema.parse({ status: "not-found" }),
+    {
+      status: 404,
+    },
   );
 }
 

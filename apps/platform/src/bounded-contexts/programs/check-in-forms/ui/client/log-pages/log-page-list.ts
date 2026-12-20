@@ -10,8 +10,12 @@ type LogPageState =
 
 type AddedLogPage = { id: string; kind: AttachmentKind; sizeBytes: number };
 
+type Pick = { key: string; attachmentId: string; file: File };
+
 export type LogPage = {
   key: string;
+  /** Made by her browser when she picked the file, and kept for every try. */
+  attachmentId: string;
   file: File;
   name: string;
   state: LogPageState;
@@ -36,7 +40,7 @@ export type LogPageUploadOutcome =
   | { status: "failed" };
 
 type LogPageAction =
-  | { type: "picked"; picks: readonly { key: string; file: File }[] }
+  | { type: "picked"; picks: readonly Pick[] }
   | { type: "upload-started"; key: string }
   | { type: "upload-settled"; key: string; outcome: LogPageUploadOutcome }
   | { type: "retried"; key: string }
@@ -95,13 +99,14 @@ function withState(
   };
 }
 
-function pageFor(next: { key: string; file: File }, room: number): LogPage {
+function pageFor(next: Pick, room: number): LogPage {
   const refusal =
     CheckInFormAttachment.declaredRefusalOf(next.file) ??
     (room > 0 ? null : "too-many");
 
   return {
     key: next.key,
+    attachmentId: next.attachmentId,
     file: next.file,
     name: next.file.name,
     state: refusal ? "refused" : "waiting",
@@ -110,10 +115,7 @@ function pageFor(next: { key: string; file: File }, room: number): LogPage {
   };
 }
 
-function picked(
-  list: LogPageList,
-  picks: readonly { key: string; file: File }[],
-): LogPageList {
+function picked(list: LogPageList, picks: readonly Pick[]): LogPageList {
   const added: LogPage[] = [];
   let room = roomIn(list);
   for (const next of picks) {

@@ -9,6 +9,7 @@ export const MAX_ATTACHMENTS_PER_FORM = 10;
 export const MAX_UNSENT_ATTACHMENTS_PER_CLIENT = 30;
 const MAX_FILE_NAME_LENGTH = 255;
 const UNSENT_ATTACHMENT_LIFETIME_MS = 24 * 60 * 60 * 1000;
+const UNRECORDED_FILE_MARGIN_MS = 60 * 60 * 1000;
 
 export type AttachmentKind = "image" | "pdf";
 
@@ -27,6 +28,13 @@ export type AttachmentsProblem =
   | { reason: "gone"; attachmentIds: string[] };
 
 export type AttachmentReference = { storageKey: string; keyId: string };
+
+export type AddedAttachment = {
+  id: string;
+  kind: AttachmentKind;
+  name: string;
+  sizeBytes: number;
+};
 
 type CheckInFormAttachmentSnapshot = {
   id: string;
@@ -64,6 +72,13 @@ export class CheckInFormAttachment {
 
   static expiryCutoffAt(now: Date): Date {
     return new Date(now.getTime() - UNSENT_ATTACHMENT_LIFETIME_MS);
+  }
+
+  /** A file no record names is never going to get one once it is older than this. */
+  static unrecordedFileCutoffAt(now: Date): Date {
+    return new Date(
+      now.getTime() - UNSENT_ATTACHMENT_LIFETIME_MS - UNRECORDED_FILE_MARGIN_MS,
+    );
   }
 
   static declaredRefusalOf(file: {
@@ -114,6 +129,33 @@ export class CheckInFormAttachment {
     return asker.clientId !== null && this.isOwnedBy(asker.clientId)
       ? "visible"
       : "refused";
+  }
+
+  /** What adding it again under its own id is: her same file, a sent form, or nothing she can reach. */
+  addedAgainBy(adder: {
+    clientId: string;
+    sendId: string;
+    now: Date;
+  }): "added" | "sent" | "unavailable" {
+    if (
+      !this.isOwnedBy(adder.clientId) ||
+      !this.wasAddedUnder(adder.sendId) ||
+      this.isGoneAt(adder.now)
+    ) {
+      return "unavailable";
+    }
+
+    return this.isSent() ? "sent" : "added";
+  }
+
+  asAdded(): AddedAttachment {
+    const { id, kind, fileName, sizeBytes } = this.snapshot;
+
+    return { id, kind, name: fileName, sizeBytes };
+  }
+
+  isStoredAt(reference: AttachmentReference): boolean {
+    return this.snapshot.reference.storageKey === reference.storageKey;
   }
 
   isOwnedBy(clientId: string): boolean {
