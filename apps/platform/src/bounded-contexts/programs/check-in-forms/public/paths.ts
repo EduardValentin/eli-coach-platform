@@ -14,6 +14,8 @@ export const CLIENT_SENT_CHECK_IN_FORMS_ROUTE_SEGMENT =
 
 export const CLIENT_SENT_CHECK_IN_FORMS_PATH = `${CLIENT_PORTAL_PATH}/${CLIENT_SENT_CHECK_IN_FORMS_ROUTE_SEGMENT}`;
 
+export const CLIENT_SENT_CHECK_IN_FORM_ROUTE_SEGMENT = `${CLIENT_SENT_CHECK_IN_FORMS_ROUTE_SEGMENT}/:formId`;
+
 export function sentCheckInFormPath(formId: string): string {
   return `${CLIENT_SENT_CHECK_IN_FORMS_PATH}/${encodeURIComponent(formId)}`;
 }

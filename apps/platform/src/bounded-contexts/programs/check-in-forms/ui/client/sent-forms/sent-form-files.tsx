@@ -1,0 +1,109 @@
+import { appUrl } from "~/shared/http/base-path";
+import { cn } from "~/shared/design-system/lib";
+import { Lightbox, type LightboxPhoto } from "~/shared/design-system/overlays";
+import {
+  FileRow,
+  FileSize,
+  linkVariants,
+} from "~/shared/design-system/primitives";
+import { FileImage, FileText } from "lucide-react";
+import { useState } from "react";
+
+import type { SentCheckInFormFileView } from "~/bounded-contexts/programs/check-in-forms/public/own-sent-check-in-forms";
+import { checkInFormAttachmentPath } from "~/bounded-contexts/programs/check-in-forms/public/paths";
+
+import { CHECK_IN_FORM_COPY } from "../check-in-form-copy";
+import { FILE_NAME_CONTROL_CLASS } from "../log-pages/file-name-control";
+import { SentFormSection } from "./sent-form-section";
+
+const COPY = CHECK_IN_FORM_COPY.sentForm;
+
+const LIGHTBOX_COPY = CHECK_IN_FORM_COPY.logPages.lightbox;
+
+const NAME_CLASS = cn(
+  linkVariants({ variant: "underlined" }),
+  FILE_NAME_CONTROL_CLASS,
+);
+
+function addressOf(file: SentCheckInFormFileView): string {
+  return appUrl(checkInFormAttachmentPath(file.id));
+}
+
+function SentFileName({
+  file,
+  onOpen,
+}: {
+  file: SentCheckInFormFileView;
+  onOpen: (key: string) => void;
+}) {
+  if (file.kind === "pdf") {
+    return (
+      <a className={NAME_CLASS} download href={addressOf(file)}>
+        {file.name}
+      </a>
+    );
+  }
+
+  return (
+    <button
+      className={NAME_CLASS}
+      onClick={() => onOpen(file.id)}
+      type="button"
+    >
+      {file.name}
+    </button>
+  );
+}
+
+export function SentFormFiles({
+  files,
+}: {
+  files: readonly SentCheckInFormFileView[];
+}) {
+  const [openPhoto, setOpenPhoto] = useState<string | null>(null);
+  const photos: LightboxPhoto[] = files
+    .filter((file) => file.kind === "image")
+    .map((file) => ({
+      key: file.id,
+      src: addressOf(file),
+      alt: file.name,
+      label: file.name,
+    }));
+
+  return (
+    <SentFormSection title={COPY.sections.logPages}>
+      {(headingId) =>
+        files.length === 0 ? (
+          <p className="text-sm text-text-secondary">{COPY.noLogPages}</p>
+        ) : (
+          <>
+            <ul aria-labelledby={headingId} className="space-y-2">
+              {files.map((file) => (
+                <li key={file.id}>
+                  <FileRow
+                    name={<SentFileName file={file} onOpen={setOpenPhoto} />}
+                    preview={
+                      file.kind === "pdf" ? (
+                        <FileText className="size-5" />
+                      ) : (
+                        <FileImage className="size-5" />
+                      )
+                    }
+                    status={<FileSize sizeBytes={file.sizeBytes} />}
+                  />
+                </li>
+              ))}
+            </ul>
+            <Lightbox
+              currentKey={openPhoto}
+              description={LIGHTBOX_COPY.description}
+              labels={LIGHTBOX_COPY}
+              onCurrentKeyChange={setOpenPhoto}
+              photos={photos}
+            />
+          </>
+        )
+      }
+    </SentFormSection>
+  );
+}

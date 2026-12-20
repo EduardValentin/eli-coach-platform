@@ -9,7 +9,7 @@ export type OwnSentCheckInFormsView = { forms: SentCheckInFormRowView[] };
 
 type SentCheckInFormAnswersView = CheckInFormAnswersSnapshot;
 
-type SentCheckInFormFileView = AddedAttachment;
+export type SentCheckInFormFileView = AddedAttachment;
 
 export type OwnSentCheckInFormView =
   | { state: "not-found" }

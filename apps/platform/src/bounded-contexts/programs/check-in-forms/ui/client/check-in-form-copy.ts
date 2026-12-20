@@ -119,6 +119,31 @@ export const CHECK_IN_FORM_COPY = {
       description: "Each form you send your coach is kept here.",
     },
   },
+  sentForm: {
+    back: "Sent check-in forms",
+    title: "Check-in form",
+    sentOn: (moment: string) => `Sent ${moment}`,
+    sections: {
+      feelings: "How your week felt",
+      training: "Training",
+      notes: "Nutrition and notes",
+      logPages: "Log pages",
+    },
+    ratings: {
+      overallFeeling: "Overall",
+      energy: "Energy",
+      sleep: "Sleep",
+      nutritionEase: "Nutrition ease",
+    },
+    outOfFive: "/ 5",
+    notAnswered: "Not answered",
+    noLogPages: "No log pages attached.",
+    notFound: {
+      title: "We couldn't find this check-in form",
+      description: "It may not exist, or the link may be wrong.",
+      link: "Go to your sent check-in forms",
+    },
+  },
 } as const;
 
 export function nextSendSentence(

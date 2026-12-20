@@ -6,6 +6,7 @@ import {
   CHECK_IN_FORMS_API_PATHS,
   checkInFormAttachmentPath,
   CLIENT_SENT_CHECK_IN_FORMS_PATH,
+  sentCheckInFormPath,
 } from "~/bounded-contexts/programs/check-in-forms/public/paths";
 
 import type { ExerciseLibraryJourney } from "./exercise-library-journey";
@@ -203,6 +204,20 @@ export class CheckInFormsJourney {
   /** The request her browser makes to open the list of her sent forms. */
   openSentForms(requester: Requester): Promise<Response> {
     return this.post(requester, CLIENT_SENT_CHECK_IN_FORMS_PATH, {
+      method: "GET",
+    });
+  }
+
+  /** The request her browser makes to open one form she sent. */
+  openSentForm(requester: Requester, formId: string): Promise<Response> {
+    return this.post(requester, sentCheckInFormPath(formId), {
+      method: "GET",
+    });
+  }
+
+  /** The data request her browser makes when she moves to one form she sent. */
+  openSentFormData(requester: Requester, formId: string): Promise<Response> {
+    return this.post(requester, `${sentCheckInFormPath(formId)}.data`, {
       method: "GET",
     });
   }

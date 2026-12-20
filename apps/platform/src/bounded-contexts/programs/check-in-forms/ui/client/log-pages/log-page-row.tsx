@@ -19,6 +19,7 @@ import { attachmentNotFoundSchema } from "~/bounded-contexts/programs/check-in-f
 import { checkInFormAttachmentPath } from "~/bounded-contexts/programs/check-in-forms/public/paths";
 
 import { CHECK_IN_FORM_COPY } from "../check-in-form-copy";
+import { FILE_NAME_CONTROL_CLASS } from "./file-name-control";
 import type { LogPage } from "./log-page-list";
 
 type LogPageRowProps = {
@@ -42,9 +43,6 @@ type AddedPage = LogPage & { attachment: NonNullable<LogPage["attachment"]> };
 const COPY = CHECK_IN_FORM_COPY.logPages;
 
 const PDF_TYPE = "application/pdf";
-
-const NAME_CONTROL_CLASS =
-  "max-w-full truncate align-bottom text-sm font-medium text-text-primary";
 
 function isPdf(page: LogPage): boolean {
   return page.attachment
@@ -92,7 +90,7 @@ function PhotoName({ id, page }: { id: string; page: AddedPage }) {
       <button
         className={cn(
           linkVariants({ variant: "underlined" }),
-          NAME_CONTROL_CLASS,
+          FILE_NAME_CONTROL_CLASS,
         )}
         id={id}
         onClick={() => setOpen(true)}
@@ -129,7 +127,7 @@ function LogPageName({ id, page }: { id: string; page: LogPage }) {
     <a
       className={cn(
         linkVariants({ variant: "underlined" }),
-        NAME_CONTROL_CLASS,
+        FILE_NAME_CONTROL_CLASS,
       )}
       download
       href={addressOf(added)}
