@@ -10,6 +10,9 @@ import { checkInFormAttachmentsTable } from "~/bounded-contexts/programs/check-i
 
 type AttachmentRow = typeof checkInFormAttachmentsTable.$inferSelect;
 
+// A failed query's error carries its parameters and the failing row, file name included.
+const NOT_STORED_MESSAGE = "The check-in form attachment could not be stored.";
+
 export class PostgresCheckInFormAttachmentsRepository implements CheckInFormAttachmentsPort {
   constructor(private readonly database: DatabaseClient) {}
 
@@ -20,9 +23,11 @@ export class PostgresCheckInFormAttachmentsRepository implements CheckInFormAtta
   async add(attachment: CheckInFormAttachment): Promise<void> {
     const { reference, ...attachmentFields } = attachment.toSnapshot();
 
-    await this.executor
-      .insert(checkInFormAttachmentsTable)
-      .values({ ...attachmentFields, ...reference });
+    await this.withoutDetails(
+      this.executor
+        .insert(checkInFormAttachmentsTable)
+        .values({ ...attachmentFields, ...reference }),
+    );
   }
 
   async findById(attachmentId: string): Promise<CheckInFormAttachment | null> {
@@ -72,16 +77,18 @@ export class PostgresCheckInFormAttachmentsRepository implements CheckInFormAtta
   }): Promise<number> {
     let tied = 0;
     for (const [position, attachmentId] of tying.attachmentIds.entries()) {
-      const rows = await this.executor
-        .update(checkInFormAttachmentsTable)
-        .set({ formId: tying.formId, position })
-        .where(
-          and(
-            eq(checkInFormAttachmentsTable.id, attachmentId),
-            isNull(checkInFormAttachmentsTable.formId),
-          ),
-        )
-        .returning({ id: checkInFormAttachmentsTable.id });
+      const rows = await this.withoutDetails(
+        this.executor
+          .update(checkInFormAttachmentsTable)
+          .set({ formId: tying.formId, position })
+          .where(
+            and(
+              eq(checkInFormAttachmentsTable.id, attachmentId),
+              isNull(checkInFormAttachmentsTable.formId),
+            ),
+          )
+          .returning({ id: checkInFormAttachmentsTable.id }),
+      );
       tied += rows.length;
     }
 
@@ -89,17 +96,27 @@ export class PostgresCheckInFormAttachmentsRepository implements CheckInFormAtta
   }
 
   async removeUnsent(attachmentId: string): Promise<"removed" | "missing"> {
-    const rows = await this.executor
-      .delete(checkInFormAttachmentsTable)
-      .where(
-        and(
-          eq(checkInFormAttachmentsTable.id, attachmentId),
-          isNull(checkInFormAttachmentsTable.formId),
-        ),
-      )
-      .returning({ id: checkInFormAttachmentsTable.id });
+    const rows = await this.withoutDetails(
+      this.executor
+        .delete(checkInFormAttachmentsTable)
+        .where(
+          and(
+            eq(checkInFormAttachmentsTable.id, attachmentId),
+            isNull(checkInFormAttachmentsTable.formId),
+          ),
+        )
+        .returning({ id: checkInFormAttachmentsTable.id }),
+    );
 
     return rows.length === 1 ? "removed" : "missing";
+  }
+
+  private async withoutDetails<T>(write: PromiseLike<T>): Promise<T> {
+    try {
+      return await write;
+    } catch {
+      throw new Error(NOT_STORED_MESSAGE);
+    }
   }
 }
 

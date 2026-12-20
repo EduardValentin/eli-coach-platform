@@ -231,13 +231,63 @@ describe("PostgresCheckInFormAttachmentsRepository#removeUnsent", () => {
   });
 });
 
+describe("PostgresCheckInFormAttachmentsRepository writes that fail", () => {
+  const PRIVATE_NAME = "maria-private-log-7f3a.pdf";
+  const failure = () =>
+    Object.assign(
+      new Error(
+        `Failed query: insert into "app"."check_in_form_attachments"\nparams: ${PRIVATE_NAME}`,
+      ),
+      { cause: { detail: `Failing row contains (${PRIVATE_NAME}).` } },
+    );
+  const writes: [
+    string,
+    (repository: PostgresCheckInFormAttachmentsRepository) => Promise<unknown>,
+  ][] = [
+    ["add", (repository) => repository.add(unsentAttachment())],
+    [
+      "tie",
+      (repository) =>
+        repository.tie({ formId: FORM_ID, attachmentIds: [UNSENT_ROW.id] }),
+    ],
+    ["removeUnsent", (repository) => repository.removeUnsent(UNSENT_ROW.id)],
+  ];
+
+  it.each(writes)(
+    "%s throws a fixed error that carries neither the file name nor the original error",
+    async (_write, write) => {
+      // arrange
+      const database = createDatabase({ failure: failure() });
+      const repository = new PostgresCheckInFormAttachmentsRepository(
+        database.client,
+      );
+
+      // act
+      const thrown = await write(repository).then(
+        () => null,
+        (error: unknown) => error,
+      );
+
+      // assert
+      expect(thrown).toBeInstanceOf(Error);
+      expect((thrown as Error).cause).toBeUndefined();
+      expect(
+        [(thrown as Error).message, (thrown as Error).stack].join("\n"),
+      ).not.toContain(PRIVATE_NAME);
+    },
+  );
+});
+
 function createDatabase(
   options: {
     rows?: readonly unknown[];
     updateRowsPerCall?: readonly (readonly unknown[])[];
+    failure?: Error;
   } = {},
 ) {
   const rows = options.rows ?? [];
+  const answer = (value: readonly unknown[]) =>
+    options.failure ? Promise.reject(options.failure) : Promise.resolve(value);
   const where = vi.fn<(condition: SQL) => unknown>();
   const orderBy = vi.fn<(...orders: SQL[]) => unknown>();
   const settled = (value: readonly unknown[]) => ({
@@ -255,7 +305,7 @@ function createDatabase(
   const select = vi.fn().mockReturnValue(selectChain);
 
   const values = vi.fn<(row: Record<string, unknown>) => Promise<void>>();
-  values.mockResolvedValue(undefined);
+  values.mockImplementation(() => answer([]).then(() => undefined));
   const insert = vi.fn().mockReturnValue({ values });
 
   const updateSets: Record<string, unknown>[] = [];
@@ -269,14 +319,14 @@ function createDatabase(
           updateWheres.push(condition);
           const result = options.updateRowsPerCall?.[updateCalls] ?? rows;
           updateCalls += 1;
-          return { returning: () => Promise.resolve(result) };
+          return { returning: () => answer(result) };
         },
       };
     },
   }));
 
   const deleteWhere = vi.fn<(condition: SQL) => unknown>();
-  deleteWhere.mockReturnValue({ returning: () => Promise.resolve(rows) });
+  deleteWhere.mockReturnValue({ returning: () => answer(rows) });
   const deleteFrom = vi.fn().mockReturnValue({ where: deleteWhere });
 
   return {
