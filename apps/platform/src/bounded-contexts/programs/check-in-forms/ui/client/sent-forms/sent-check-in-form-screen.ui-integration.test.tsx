@@ -188,7 +188,9 @@ describe("a check-in form she sent", () => {
     const user = userEvent.setup();
     renderScreen(SENT);
     const files = screen.getByRole("list", { name: "Log pages" });
-    const opener = within(files).getByRole("button", { name: "IMG_2041.jpg" });
+    const opener = within(files).getByRole("button", {
+      name: "IMG_2041.jpg, opens in the photo viewer",
+    });
 
     // act
     await user.click(opener);
@@ -208,9 +210,13 @@ describe("a check-in form she sent", () => {
         .map((item) => within(item).getByText(/\.(jpg|pdf)$/).textContent),
     ).toEqual(["IMG_2041.jpg", "IMG_2042.jpg", "log-week-50.pdf"]);
     expect(
-      within(files).getByRole("button", { name: "IMG_2042.jpg" }),
+      within(files).getByRole("button", {
+        name: "IMG_2042.jpg, opens in the photo viewer",
+      }),
     ).toBeInTheDocument();
-    const pdf = within(files).getByRole("link", { name: "log-week-50.pdf" });
+    const pdf = within(files).getByRole("link", {
+      name: "log-week-50.pdf, downloads the PDF",
+    });
     expect(pdf).toHaveAttribute("download");
     expect(pdf).toHaveAttribute("href", checkInFormAttachmentPath("pdf-1"));
     expect(firstSource).toBe(checkInFormAttachmentPath("photo-1"));

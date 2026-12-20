@@ -141,6 +141,10 @@ export const CHECK_IN_FORM_COPY = {
     outOfFive: "/ 5",
     notAnswered: "Not answered",
     noLogPages: "No log pages attached.",
+    fileActions: {
+      image: ", opens in the photo viewer",
+      pdf: ", downloads the PDF",
+    },
     notFound: {
       title: "We couldn't find this check-in form",
       description: "It may not exist, or the link may be wrong.",

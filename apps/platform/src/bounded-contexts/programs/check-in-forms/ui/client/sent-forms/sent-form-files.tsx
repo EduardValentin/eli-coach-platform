@@ -36,10 +36,17 @@ function SentFileName({
   file: SentCheckInFormFileView;
   onOpen: (key: string) => void;
 }) {
+  const label = (
+    <>
+      <span>{file.name}</span>
+      <span className="sr-only">{COPY.fileActions[file.kind]}</span>
+    </>
+  );
+
   if (file.kind === "pdf") {
     return (
       <a className={NAME_CLASS} download href={addressOf(file)}>
-        {file.name}
+        {label}
       </a>
     );
   }
@@ -50,7 +57,7 @@ function SentFileName({
       onClick={() => onOpen(file.id)}
       type="button"
     >
-      {file.name}
+      {label}
     </button>
   );
 }

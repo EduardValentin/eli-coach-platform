@@ -12,6 +12,7 @@ const LIST_TITLE = "Sent check-in forms";
 const SENT_FORM_TITLE = "Check-in form";
 const BACK_TO_LIST = "Sent check-in forms";
 const DAY_LOCALE = "en-GB";
+const PHOTO_ACTION = ", opens in the photo viewer";
 
 export type SentFormExpectation = {
   subtitle: string;
@@ -119,7 +120,9 @@ export class ClientSentCheckInFormsPage {
   }
 
   async openPhoto(name: string): Promise<void> {
-    await this.main.getByRole("button", { name, exact: true }).click();
+    await this.main
+      .getByRole("button", { name: `${name}${PHOTO_ACTION}`, exact: true })
+      .click();
   }
 
   async expectViewerShows(name: string): Promise<void> {
