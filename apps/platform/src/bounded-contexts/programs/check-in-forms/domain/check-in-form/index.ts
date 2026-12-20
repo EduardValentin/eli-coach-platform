@@ -2,6 +2,7 @@ export { CalendarDay } from "./calendar-day";
 export { CheckInForm, type SentFormMoment } from "./check-in-form";
 export {
   ACCEPTED_ATTACHMENT_TYPES,
+  type AddedAttachment,
   type AttachmentKind,
   type AttachmentRefusal,
   type AttachmentsProblem,
@@ -12,6 +13,7 @@ export {
 export {
   CHECK_IN_FORM_FIELDS,
   CheckInFormAnswers,
+  type CheckInFormAnswersSnapshot,
   type CheckInFormDraft,
   type CheckInFormField,
   type CheckInFormProblem,
@@ -27,6 +29,7 @@ export {
   ReadOwnCheckInFormUseCase,
   type OwnCheckInFormReading,
 } from "./read-own-check-in-form-use-case";
+export { ReadOwnSentCheckInFormUseCase } from "./read-own-sent-check-in-form-use-case";
 export {
   RecordCheckInFormAttachmentUseCase,
   type RecordCheckInFormAttachmentResult,
@@ -45,6 +48,7 @@ export type { CheckInFormAttachmentsPort } from "./check-in-form-attachments-por
 export type { CheckInFormIdsPort } from "./check-in-form-ids-port";
 export type { CheckInFormsPort } from "./check-in-forms-port";
 export type { CoachingEndedPort } from "./coaching-ended-port";
+export type { FormIncidentsPort } from "./form-incidents-port";
 export type { NextSend, SentForm, WeeklyCall } from "./form-turn";
 export type { OwnClientPort } from "./own-client-port";
 export type {

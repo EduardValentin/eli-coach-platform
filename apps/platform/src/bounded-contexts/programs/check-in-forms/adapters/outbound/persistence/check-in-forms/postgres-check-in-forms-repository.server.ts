@@ -1,9 +1,9 @@
 import type { DatabaseClient } from "~/shared/database";
-import type {
+import {
   CheckInForm,
-  CheckInFormsPort,
-  SentForm,
-  SentFormMoment,
+  type CheckInFormsPort,
+  type SentForm,
+  type SentFormMoment,
 } from "~/bounded-contexts/programs/check-in-forms/domain/check-in-form";
 import { executorOf } from "~/shared/database/index.server";
 import { desc, eq, sql } from "drizzle-orm";
@@ -49,6 +49,15 @@ export class PostgresCheckInFormsRepository implements CheckInFormsPort {
       .orderBy(desc(checkInFormsTable.sentAt), desc(checkInFormsTable.id));
   }
 
+  async findById(formId: string): Promise<CheckInForm | null> {
+    const rows = await this.executor
+      .select()
+      .from(checkInFormsTable)
+      .where(eq(checkInFormsTable.id, formId));
+
+    return rows.length === 0 ? null : checkInFormOf(rows[0]);
+  }
+
   async add(checkInForm: CheckInForm): Promise<void> {
     const { answers, ...form } = checkInForm.toSnapshot();
 
@@ -60,4 +69,30 @@ export class PostgresCheckInFormsRepository implements CheckInFormsPort {
       throw new Error("The check-in form could not be stored.");
     }
   }
+}
+
+function checkInFormOf(
+  row: typeof checkInFormsTable.$inferSelect,
+): CheckInForm {
+  const {
+    id,
+    clientId,
+    programId,
+    sendId,
+    sentAt,
+    planWeek,
+    weeklyCallId,
+    ...answers
+  } = row;
+
+  return CheckInForm.reconstitute({
+    id,
+    clientId,
+    programId,
+    sendId,
+    sentAt,
+    planWeek,
+    weeklyCallId,
+    answers,
+  });
 }

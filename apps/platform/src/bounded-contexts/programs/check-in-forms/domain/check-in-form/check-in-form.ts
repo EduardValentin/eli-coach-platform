@@ -41,6 +41,14 @@ export class CheckInForm {
     });
   }
 
+  static reconstitute(snapshot: CheckInFormSnapshot): CheckInForm {
+    return new CheckInForm(snapshot);
+  }
+
+  isOwnedBy(clientId: string): boolean {
+    return this.snapshot.clientId === clientId;
+  }
+
   toSnapshot(): CheckInFormSnapshot {
     return { ...this.snapshot, answers: { ...this.snapshot.answers } };
   }

@@ -66,4 +66,26 @@ describe("CheckInForm", () => {
       answers: answers.toSnapshot(),
     });
   });
+
+  it("is rebuilt from what was stored and knows its owner", () => {
+    // arrange
+    const snapshot = {
+      id: "form-1",
+      clientId: "client-1",
+      programId: "program-1",
+      sendId: "send-1",
+      sentAt: new Date("2026-12-19T16:42:00.000Z"),
+      planWeek: 3,
+      weeklyCallId: null,
+      answers: validAnswers().toSnapshot(),
+    };
+
+    // act
+    const form = CheckInForm.reconstitute(snapshot);
+
+    // assert
+    expect(form.toSnapshot()).toEqual(snapshot);
+    expect(form.isOwnedBy(snapshot.clientId)).toBe(true);
+    expect(form.isOwnedBy("someone-else")).toBe(false);
+  });
 });

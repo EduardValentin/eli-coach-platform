@@ -154,6 +154,49 @@ describe("PostgresCheckInFormsRepository#listSentMomentsOf", () => {
   });
 });
 
+describe("PostgresCheckInFormsRepository#findById", () => {
+  it("finds a form by id with her answers, and nothing for an id it does not hold", async () => {
+    // arrange
+    const formRow = {
+      id: "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
+      clientId: CLIENT_ID,
+      programId: "3c2b1a09-8f7e-4d6c-9b5a-4f3e2d1c0b9a",
+      sendId: SENT_ROW.sendId,
+      sentAt: new Date("2026-12-19T16:42:00.000Z"),
+      planWeek: SENT_ROW.planWeek,
+      weeklyCallId: SENT_ROW.weeklyCallId,
+      ...PAINFUL_ANSWERS,
+    };
+    const holding = createDatabaseSelecting([formRow]);
+    const empty = createDatabaseSelecting([]);
+
+    // act
+    const found = await new PostgresCheckInFormsRepository(
+      holding.client,
+    ).findById(formRow.id);
+    const missing = await new PostgresCheckInFormsRepository(
+      empty.client,
+    ).findById(formRow.id);
+
+    // assert
+    expect(found?.toSnapshot()).toEqual({
+      id: formRow.id,
+      clientId: CLIENT_ID,
+      programId: formRow.programId,
+      sendId: SENT_ROW.sendId,
+      sentAt: formRow.sentAt,
+      planWeek: SENT_ROW.planWeek,
+      weeklyCallId: SENT_ROW.weeklyCallId,
+      answers: PAINFUL_ANSWERS,
+    });
+    expect(dialect.sqlToQuery(holding.filterOf())).toMatchObject({
+      sql: '"app"."check_in_forms"."id" = $1',
+      params: [formRow.id],
+    });
+    expect(missing).toBeNull();
+  });
+});
+
 describe("PostgresCheckInFormsRepository#add", () => {
   it("inserts the form with its twelve answers, its program, its moment and what it counts for", async () => {
     // arrange

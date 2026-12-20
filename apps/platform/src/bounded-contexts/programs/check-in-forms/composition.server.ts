@@ -6,6 +6,7 @@ import {
   ListOwnSentCheckInFormsUseCase,
   OpenCheckInFormAttachmentUseCase,
   ReadOwnCheckInFormUseCase,
+  ReadOwnSentCheckInFormUseCase,
   RecordCheckInFormAttachmentUseCase,
   RemoveCheckInFormAttachmentUseCase,
   RemoveExpiredAttachmentsUseCase,
@@ -81,7 +82,7 @@ export function composeCheckInFormsFeature(
   const unitOfWork = createUnitOfWork(handles.database);
   const checkInFormAttachmentsPort =
     new PostgresCheckInFormAttachmentsRepository(handles.database);
-  const attachmentIncidentsPort = new CheckInFormsIncidentsAdapter(
+  const checkInFormsIncidentsAdapter = new CheckInFormsIncidentsAdapter(
     handles.loggerPort,
   );
   const checkInFormAttachmentStorePort =
@@ -102,7 +103,7 @@ export function composeCheckInFormsFeature(
           ),
           checkInFormAttachmentStorePort,
           checkInFormAttachmentsPort,
-          attachmentIncidentsPort,
+          attachmentIncidentsPort: checkInFormsIncidentsAdapter,
           clockPort: handles.clockPort,
         }),
       recordCheckInFormAttachmentUseCase:
@@ -115,7 +116,7 @@ export function composeCheckInFormsFeature(
         ownClientPort: formReads.ownClientPort,
         checkInFormAttachmentsPort,
         checkInFormAttachmentStorePort,
-        attachmentIncidentsPort,
+        attachmentIncidentsPort: checkInFormsIncidentsAdapter,
         clockPort: handles.clockPort,
       }),
       removeCheckInFormAttachmentUseCase:
@@ -123,7 +124,7 @@ export function composeCheckInFormsFeature(
           ownClientPort: formReads.ownClientPort,
           checkInFormsPort: formWrites.checkInFormsPort,
           checkInFormAttachmentsPort,
-          attachmentIncidentsPort,
+          attachmentIncidentsPort: checkInFormsIncidentsAdapter,
           clockPort: handles.clockPort,
         }),
       discardCheckInFormAttachmentFilesUseCase:
@@ -155,6 +156,12 @@ export function composeCheckInFormsFeature(
       listOwnSentCheckInFormsUseCase: new ListOwnSentCheckInFormsUseCase({
         ownClientPort: formReads.ownClientPort,
         checkInFormsPort: postgresCheckInFormsRepository,
+      }),
+      readOwnSentCheckInFormUseCase: new ReadOwnSentCheckInFormUseCase({
+        ownClientPort: formReads.ownClientPort,
+        checkInFormsPort: postgresCheckInFormsRepository,
+        checkInFormAttachmentsPort,
+        formIncidentsPort: checkInFormsIncidentsAdapter,
       }),
     }),
   };

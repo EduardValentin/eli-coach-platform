@@ -7,5 +7,6 @@ export interface CheckInFormsPort {
   listSentLocked(clientId: string): Promise<SentForm[]>;
   /** Her sent forms, newest first. */
   listSentMomentsOf(clientId: string): Promise<SentFormMoment[]>;
+  findById(formId: string): Promise<CheckInForm | null>;
   add(checkInForm: CheckInForm): Promise<void>;
 }
