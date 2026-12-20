@@ -3,9 +3,10 @@ import type {
   CheckInForm,
   CheckInFormsPort,
   SentForm,
+  SentFormMoment,
 } from "~/bounded-contexts/programs/check-in-forms/domain/check-in-form";
 import { executorOf } from "~/shared/database/index.server";
-import { eq, sql } from "drizzle-orm";
+import { desc, eq, sql } from "drizzle-orm";
 
 import { checkInFormsTable } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/persistence/schema.server";
 
@@ -35,6 +36,17 @@ export class PostgresCheckInFormsRepository implements CheckInFormsPort {
     );
 
     return this.listSent(clientId);
+  }
+
+  listSentMomentsOf(clientId: string): Promise<SentFormMoment[]> {
+    return this.executor
+      .select({
+        id: checkInFormsTable.id,
+        sentAt: checkInFormsTable.sentAt,
+      })
+      .from(checkInFormsTable)
+      .where(eq(checkInFormsTable.clientId, clientId))
+      .orderBy(desc(checkInFormsTable.sentAt), desc(checkInFormsTable.id));
   }
 
   async add(checkInForm: CheckInForm): Promise<void> {

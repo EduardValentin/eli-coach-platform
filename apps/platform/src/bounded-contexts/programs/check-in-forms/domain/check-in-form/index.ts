@@ -1,5 +1,5 @@
 export { CalendarDay } from "./calendar-day";
-export { CheckInForm } from "./check-in-form";
+export { CheckInForm, type SentFormMoment } from "./check-in-form";
 export {
   ACCEPTED_ATTACHMENT_TYPES,
   type AttachmentKind,
@@ -16,6 +16,7 @@ export {
   type CheckInFormField,
   type CheckInFormProblem,
 } from "./check-in-form-answers";
+export { ListOwnSentCheckInFormsUseCase } from "./list-own-sent-check-in-forms-use-case";
 export { OpenCheckInFormAttachmentUseCase } from "./open-check-in-form-attachment-use-case";
 export { RemoveCheckInFormAttachmentUseCase } from "./remove-check-in-form-attachment-use-case";
 export { DiscardCheckInFormAttachmentFilesUseCase } from "./discard-check-in-form-attachment-files-use-case";

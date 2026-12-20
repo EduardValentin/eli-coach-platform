@@ -4,6 +4,8 @@ import {
 } from "./check-in-form-answers";
 import { type FormTurn } from "./form-turn";
 
+export type SentFormMoment = { id: string; sentAt: Date };
+
 export type CheckInFormSnapshot = {
   id: string;
   clientId: string;

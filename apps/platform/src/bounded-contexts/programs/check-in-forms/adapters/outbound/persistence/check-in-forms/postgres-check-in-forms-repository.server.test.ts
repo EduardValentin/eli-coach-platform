@@ -115,6 +115,45 @@ describe("PostgresCheckInFormsRepository#listSentLocked", () => {
   });
 });
 
+describe("PostgresCheckInFormsRepository#listSentMomentsOf", () => {
+  it("lists each of her forms by id and sent moment, newest first, with no answer and no limit", async () => {
+    // arrange
+    const rows = [
+      {
+        id: "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
+        sentAt: new Date("2026-12-19T16:42:00.000Z"),
+      },
+      {
+        id: "1b2c3d4e-5f6a-4b7c-8d9e-0f1a2b3c4d5e",
+        sentAt: new Date("2026-12-11T05:15:00.000Z"),
+      },
+    ];
+    const database = createDatabaseSelecting(rows);
+    const postgresCheckInFormsRepository = new PostgresCheckInFormsRepository(
+      database.client,
+    );
+
+    // act
+    const moments =
+      await postgresCheckInFormsRepository.listSentMomentsOf(CLIENT_ID);
+
+    // assert
+    expect(moments).toEqual(rows);
+    expect(columnNamesOf(database.selectionOf())).toEqual(["id", "sent_at"]);
+    expect(dialect.sqlToQuery(database.filterOf())).toMatchObject({
+      sql: '"app"."check_in_forms"."client_id" = $1',
+      params: [CLIENT_ID],
+    });
+    expect(
+      database.orderingOf().map((order) => dialect.sqlToQuery(order).sql),
+    ).toEqual([
+      '"app"."check_in_forms"."sent_at" desc',
+      '"app"."check_in_forms"."id" desc',
+    ]);
+    expect(database.limit).not.toHaveBeenCalled();
+  });
+});
+
 describe("PostgresCheckInFormsRepository#add", () => {
   it("inserts the form with its twelve answers, its program, its moment and what it counts for", async () => {
     // arrange
@@ -183,13 +222,19 @@ function columnNamesOf(selection: Record<string, PgColumn>): string[] {
 
 function createDatabaseSelecting(rows: readonly unknown[]) {
   const where = vi.fn<(condition: SQL) => unknown>();
+  const orderBy = vi.fn<(...orderings: SQL[]) => unknown>();
+  const limit = vi.fn<(count: number) => unknown>();
   const chain = {
     from: () => chain,
     where,
+    orderBy,
+    limit,
     then: (onFulfilled: (value: readonly unknown[]) => unknown) =>
       Promise.resolve(rows).then(onFulfilled),
   };
   where.mockReturnValue(chain);
+  orderBy.mockReturnValue(chain);
+  limit.mockReturnValue(chain);
   const select = vi
     .fn<(selection: Record<string, PgColumn>) => unknown>()
     .mockReturnValue(chain);
@@ -202,6 +247,8 @@ function createDatabaseSelecting(rows: readonly unknown[]) {
     execute,
     selectionOf: () => select.mock.calls[0][0],
     filterOf: () => where.mock.calls[0][0],
+    orderingOf: () => orderBy.mock.calls[0],
+    limit,
     executedOf: () => execute.mock.calls[0][0],
   };
 }
