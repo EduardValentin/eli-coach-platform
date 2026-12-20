@@ -49,6 +49,7 @@ type SentRequest = {
 
 const PROGRAM_PATH = "/client/program";
 const CHECK_INS_PATH = "/client/checkins";
+const SENT_FORMS_PATH = "/client/program/check-in-forms";
 const HER_TIME_ZONE = "Europe/Bucharest";
 
 const OPEN: OwnCheckInFormView = {
@@ -152,6 +153,7 @@ function renderScreen(view: OwnCheckInFormView) {
           <CheckInFormScreen
             checkInCallsHref={CHECK_INS_PATH}
             programHref={PROGRAM_PATH}
+            sentFormsHref={SENT_FORMS_PATH}
             view={view}
           />
         ),
@@ -553,8 +555,17 @@ describe("the check-in form", () => {
       within(confirmation).getByRole("link", { name: "Go to check-in calls" }),
     ).toHaveAttribute("href", CHECK_INS_PATH);
     expect(
+      within(confirmation).getByRole("link", {
+        name: "See your sent check-in forms",
+      }),
+    ).toHaveAttribute("href", SENT_FORMS_PATH);
+    expect(
       screen.getAllByRole("link").map((link) => link.textContent?.trim()),
-    ).toEqual(["Program", "Go to check-in calls"]);
+    ).toEqual([
+      "Program",
+      "Go to check-in calls",
+      "See your sent check-in forms",
+    ]);
     expect(screen.queryByRole("radiogroup")).toBeNull();
     expect(screen.queryByRole("textbox")).toBeNull();
     expect(screen.queryByRole("button")).toBeNull();
@@ -805,7 +816,10 @@ describe("the check-in form", () => {
       expect(screen.queryByRole("button")).toBeNull();
       expect(
         screen.getAllByRole("link").map((link) => link.textContent?.trim()),
-      ).toEqual(["Program"]);
+      ).toEqual(["Program", "See your sent check-in forms"]);
+      expect(
+        screen.getByRole("link", { name: "See your sent check-in forms" }),
+      ).toHaveAttribute("href", SENT_FORMS_PATH);
     },
   );
 

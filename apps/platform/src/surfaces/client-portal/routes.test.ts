@@ -89,6 +89,54 @@ describe("client portal routes", () => {
     );
   });
 
+  it("serves her sent check-in forms inside the portal shell", () => {
+    // arrange
+    const accessLayout = clientPortalRoutes.find((entry) =>
+      ACCESS_LAYOUT_FILE.test(entry.file),
+    );
+
+    // act
+    const shell = accessLayout?.children?.find((entry) =>
+      SHELL_LAYOUT_FILE.test(entry.file),
+    );
+
+    // assert
+    expect(shell?.children).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          file: expect.stringMatching(
+            /pages\/sent-check-in-forms\/sent-check-in-forms\.tsx$/,
+          ),
+          path: "client/program/check-in-forms",
+        }),
+      ]),
+    );
+  });
+
+  it("serves a sent check-in form inside the portal shell", () => {
+    // arrange
+    const accessLayout = clientPortalRoutes.find((entry) =>
+      ACCESS_LAYOUT_FILE.test(entry.file),
+    );
+
+    // act
+    const shell = accessLayout?.children?.find((entry) =>
+      SHELL_LAYOUT_FILE.test(entry.file),
+    );
+
+    // assert
+    expect(shell?.children).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          file: expect.stringMatching(
+            /check-in-forms\/ui\/client\/sent-forms\/sent-check-in-form-page\.tsx$/,
+          ),
+          path: "client/program/check-in-forms/:formId",
+        }),
+      ]),
+    );
+  });
+
   it("serves her settings inside the portal shell", () => {
     // arrange
     const accessLayout = clientPortalRoutes.find((entry) =>

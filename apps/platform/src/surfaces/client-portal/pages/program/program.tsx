@@ -13,7 +13,11 @@ import {
 import { CLIENT_PORTAL_PATH } from "~/bounded-contexts/access/public/paths";
 import type { OwnCheckInFormView } from "~/bounded-contexts/programs/check-in-forms/public/own-check-in-form";
 import { CheckInFormEntry } from "~/bounded-contexts/programs/check-in-forms/ui/client/check-in-form-entry";
-import { CLIENT_CHECK_IN_FORM_PATH } from "~/bounded-contexts/programs/check-in-forms/public/paths";
+import {
+  CLIENT_CHECK_IN_FORM_PATH,
+  CLIENT_SENT_CHECK_IN_FORMS_PATH,
+} from "~/bounded-contexts/programs/check-in-forms/public/paths";
+import { SentCheckInFormsLink } from "~/bounded-contexts/programs/check-in-forms/ui/client/sent-forms/sent-check-in-forms-link";
 import {
   checkInFormsContext,
   trainingProgramsContext,
@@ -72,6 +76,7 @@ export default function ClientProgramRoute() {
                 href={CLIENT_CHECK_IN_FORM_PATH}
                 view={checkInForm}
               />
+              <SentCheckInFormsLink href={CLIENT_SENT_CHECK_IN_FORMS_PATH} />
               <Link
                 className={buttonVariants({ size: "sm", variant: "ghost" })}
                 to={ownProgramDocumentPath()}

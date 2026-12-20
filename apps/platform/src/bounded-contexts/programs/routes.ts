@@ -1,4 +1,7 @@
-import { checkInFormsApiRoutes } from "./check-in-forms/routes";
+import {
+  checkInFormsApiRoutes,
+  checkInFormsClientRoutes,
+} from "./check-in-forms/routes";
 import {
   exerciseLibraryApiRoutes,
   exerciseLibraryCoachRoutes,
@@ -20,6 +23,7 @@ export const programsRoutes = {
     ...nutritionLibraryApiRoutes,
     ...trainingProgramsApiRoutes,
   ],
+  clientPortalShell: [...checkInFormsClientRoutes],
   coachPortal: [
     ...nutritionLibraryCoachBuilderRoutes,
     ...trainingProgramsCoachRoutes,

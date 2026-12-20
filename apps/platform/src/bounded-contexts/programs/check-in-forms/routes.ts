@@ -1,8 +1,18 @@
 import { relative } from "@react-router/dev/routes";
 
-import { CHECK_IN_FORMS_API_PATHS } from "./public/paths";
+import {
+  CHECK_IN_FORMS_API_PATHS,
+  CLIENT_SENT_CHECK_IN_FORM_ROUTE_SEGMENT,
+} from "./public/paths";
 
 const { route } = relative(import.meta.dirname);
+
+export const checkInFormsClientRoutes = [
+  route(
+    CLIENT_SENT_CHECK_IN_FORM_ROUTE_SEGMENT,
+    "./ui/client/sent-forms/sent-check-in-form-page.tsx",
+  ),
+];
 
 export const checkInFormsApiRoutes = [
   route(

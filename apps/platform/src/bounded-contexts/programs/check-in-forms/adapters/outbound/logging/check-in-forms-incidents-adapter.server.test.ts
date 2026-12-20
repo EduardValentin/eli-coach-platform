@@ -34,4 +34,30 @@ describe("CheckInFormsIncidentsAdapter", () => {
       },
     );
   });
+
+  it("warns with the role and the form id and nothing else", () => {
+    // arrange
+    const consoleWarn = vi
+      .spyOn(console, "warn")
+      .mockImplementation(() => undefined);
+    const checkInFormsIncidentsAdapter = new CheckInFormsIncidentsAdapter(
+      new ConsoleLoggerAdapter(),
+    );
+
+    // act
+    checkInFormsIncidentsAdapter.formAccessRefused({
+      requesterRole: "CLIENT",
+      formId: "7c6c5a52-8f4f-4e5a-a2b7-5c3f6a9c1d22",
+    });
+
+    // assert
+    expect(consoleWarn).toHaveBeenCalledExactlyOnceWith(
+      "Check-in form access refused.",
+      {
+        eventCategory: "check_in_form_access_refused",
+        formId: "7c6c5a52-8f4f-4e5a-a2b7-5c3f6a9c1d22",
+        requesterRole: "CLIENT",
+      },
+    );
+  });
 });

@@ -6,8 +6,12 @@ import {
   CLIENT_PROGRAM_DOCUMENT_ROUTE_SEGMENT,
   CLIENT_PROGRAM_ROUTE_SEGMENT,
 } from "../../bounded-contexts/programs/training-programs/public/paths";
-import { CLIENT_CHECK_IN_FORM_ROUTE_SEGMENT } from "../../bounded-contexts/programs/check-in-forms/public/paths";
+import {
+  CLIENT_CHECK_IN_FORM_ROUTE_SEGMENT,
+  CLIENT_SENT_CHECK_IN_FORMS_ROUTE_SEGMENT,
+} from "../../bounded-contexts/programs/check-in-forms/public/paths";
 import { clientsRoutes } from "../../bounded-contexts/clients/routes";
+import { programsRoutes } from "../../bounded-contexts/programs/routes";
 import { CLIENT_SETTINGS_ROUTE_SEGMENT } from "../../bounded-contexts/sales/subscriptions/public/paths";
 import { salesRoutes } from "../../bounded-contexts/sales/routes";
 
@@ -24,6 +28,11 @@ export const clientPortalRoutes = [
           CLIENT_CHECK_IN_FORM_ROUTE_SEGMENT,
           "./pages/check-in-form/check-in-form.tsx",
         ),
+        route(
+          CLIENT_SENT_CHECK_IN_FORMS_ROUTE_SEGMENT,
+          "./pages/sent-check-in-forms/sent-check-in-forms.tsx",
+        ),
+        ...programsRoutes.clientPortalShell,
         route(CLIENT_EXERCISE_ROUTE_SEGMENT, "./pages/exercise/exercise.tsx"),
         route(CLIENT_SETTINGS_ROUTE_SEGMENT, "./pages/settings/settings.tsx"),
       ]),

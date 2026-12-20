@@ -5,10 +5,29 @@ import { join } from "node:path";
 import {
   CHECK_IN_FORMS_API_PATHS,
   checkInFormAttachmentPath,
+  CLIENT_SENT_CHECK_IN_FORMS_PATH,
+  sentCheckInFormPath,
 } from "~/bounded-contexts/programs/check-in-forms/public/paths";
 
-import type { AccountSession, PlatformRig } from "./platform-rig";
-import { SIGNED_OUT } from "./training-programs-journey";
+import type { ExerciseLibraryJourney } from "./exercise-library-journey";
+import {
+  COACH_SESSION,
+  type AccountSession,
+  type PlatformRig,
+} from "./platform-rig";
+import {
+  stripeSubscriptionObject,
+  type SubscriptionLifecycleJourney,
+} from "./subscription-lifecycle-journey";
+import { SECOND_PURCHASE, type Visitor } from "./subscriptions-journey";
+import {
+  BACK_SQUAT,
+  beginnerPlan,
+  clientSessionOf,
+  SIGNED_OUT,
+  type TrainingProgramsJourney,
+} from "./training-programs-journey";
+import { toUnixSeconds } from "./wire-mock/expectations/stripe-api";
 
 type Requester = AccountSession | typeof SIGNED_OUT;
 
@@ -80,6 +99,15 @@ export type CheckInFormAttachmentRow = {
 
 const ATTACHMENTS_FOLDER = "check-in-forms";
 
+export const MARIA: Visitor = {
+  email: "maria.check-in-forms@example.com",
+  firstName: "Maria",
+  gender: "female",
+  lastName: "Ionescu",
+};
+
+export const MARIA_OWN = clientSessionOf(MARIA);
+
 export const VALID_ANSWERS: CheckInFormAnswersBody = {
   overallFeeling: 4,
   energy: 3,
@@ -132,6 +160,19 @@ export class CheckInFormsJourney {
     return this.postToAttachments(requester, { body: form });
   }
 
+  /** Adds one file and answers its id, failing unless it was added. */
+  async addedAttachmentId(
+    requester: Requester,
+    upload: AttachmentUpload,
+  ): Promise<string> {
+    const response = await this.addAttachment(requester, upload);
+    if (response.status !== 201) {
+      throw new Error(`Adding answered ${response.status}.`);
+    }
+
+    return (await response.json()).attachment.id;
+  }
+
   /** The request that opens one file, as her form's link makes it. */
   openAttachment(
     requester: Requester,
@@ -171,6 +212,37 @@ export class CheckInFormsJourney {
       answers: VALID_ANSWERS,
       ...overrides,
     };
+  }
+
+  /** The request her browser makes to open the list of her sent forms. */
+  openSentForms(requester: Requester): Promise<Response> {
+    return this.post(requester, CLIENT_SENT_CHECK_IN_FORMS_PATH, {
+      method: "GET",
+    });
+  }
+
+  /** The request her browser makes to open one form she sent. */
+  openSentForm(requester: Requester, formId: string): Promise<Response> {
+    return this.post(requester, sentCheckInFormPath(formId), {
+      method: "GET",
+    });
+  }
+
+  /** The data request her browser makes when she moves to one form she sent. */
+  openSentFormData(requester: Requester, formId: string): Promise<Response> {
+    return this.post(requester, `${sentCheckInFormPath(formId)}.data`, {
+      method: "GET",
+    });
+  }
+
+  /** The ids in the list page's row links, top to bottom. */
+  sentFormIdsListedIn(page: string): string[] {
+    const rowLink = new RegExp(
+      `href="${CLIENT_SENT_CHECK_IN_FORMS_PATH}/([^"?#]+)"`,
+      "g",
+    );
+
+    return [...page.matchAll(rowLink)].map(([, id]) => id ?? "");
   }
 
   attachmentRowsOf(clientId: string): Promise<CheckInFormAttachmentRow[]> {
@@ -226,6 +298,18 @@ export class CheckInFormsJourney {
     });
   }
 
+  /** The ids of the forms she sent, newest first. */
+  async sentFormIdsNewestFirstOf(clientId: string): Promise<string[]> {
+    const rows = await this.rig.suite.postgres.queryRows<{ id: string }>({
+      sql: `select id from app.check_in_forms
+        where client_id = $1
+        order by sent_at desc`,
+      values: [clientId],
+    });
+
+    return rows.map(({ id }) => id);
+  }
+
   sentRowsOf(clientId: string): Promise<CheckInFormRow[]> {
     return this.rig.suite.postgres.queryRows<CheckInFormRow>({
       sql: `select client_id as "clientId", program_id as "programId",
@@ -256,6 +340,61 @@ export class CheckInFormsJourney {
     }
 
     return this.rig.requestAs(requester, path, init);
+  }
+}
+
+/** Ana's beginner plan published at the given instant, and Maria's published beside it. */
+export async function anaAndMariaPublished(
+  programs: TrainingProgramsJourney,
+  library: ExerciseLibraryJourney,
+  publishedAt: Date,
+): Promise<{ anasClientId: string; mariasClientId: string }> {
+  const squat = await library.createAccepted(COACH_SESSION, BACK_SQUAT);
+  const anasClientId = await programs.beginnerPlanPublishedOn(
+    publishedAt,
+    beginnerPlan(squat.id),
+  );
+  const mariasClientId = await programs.publishedReadingClient(
+    MARIA_OWN,
+    beginnerPlan(squat.id),
+    { visitor: MARIA, purchase: SECOND_PURCHASE },
+  );
+
+  return { anasClientId, mariasClientId };
+}
+
+/** Her subscription ends now, so her coaching has ended. */
+export async function endAnasCoaching(
+  rig: PlatformRig,
+  lifecycle: SubscriptionLifecycleJourney,
+): Promise<void> {
+  const response = await lifecycle.deliverEvent({
+    id: "evt_check_in_forms_coaching_ended",
+    type: "customer.subscription.deleted",
+    object: stripeSubscriptionObject({
+      status: "canceled",
+      ended_at: toUnixSeconds(rig.now()),
+    }),
+  });
+
+  if (response.status !== 200) {
+    throw new Error(
+      `Ending her coaching answered ${response.status}: ${await response.text()}`,
+    );
+  }
+}
+
+/** Fails the arrangement, with the answer's body, unless it has this status. */
+export async function expectStatus(
+  pending: Promise<Response>,
+  status: number,
+): Promise<void> {
+  const response = await pending;
+
+  if (response.status !== status) {
+    throw new Error(
+      `Expected ${status}, answered ${response.status}: ${await response.text()}`,
+    );
   }
 }
 

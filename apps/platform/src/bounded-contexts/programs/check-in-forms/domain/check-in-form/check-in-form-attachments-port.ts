@@ -5,6 +5,8 @@ export interface CheckInFormAttachmentsPort {
   findById(attachmentId: string): Promise<CheckInFormAttachment | null>;
   /** Her unsent attachments, expired ones included, oldest first. */
   listUnsentOf(clientId: string): Promise<CheckInFormAttachment[]>;
+  /** The files tied to the form, in the order she sent them. */
+  listOfForm(formId: string): Promise<CheckInFormAttachment[]>;
   /** Every client's unsent attachments stored at or before the moment. */
   listUnsentStoredUntil(moment: Date): Promise<CheckInFormAttachment[]>;
   /**

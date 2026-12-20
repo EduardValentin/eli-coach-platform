@@ -144,9 +144,11 @@ function LightboxContent({
     >
       <div className="flex items-center justify-between gap-4 px-4 py-3 sm:px-6">
         <div className="grid min-w-0 gap-1">
-          <DialogFrameTitle>
-            {photo.label} ·{" "}
-            <span>{labels.position(index + 1, photos.length)}</span>
+          <DialogFrameTitle className="flex min-w-0 gap-1 leading-tight">
+            <span className="min-w-0 wrap-anywhere">{photo.label}</span>{" "}
+            <span className="shrink-0">
+              · {labels.position(index + 1, photos.length)}
+            </span>
           </DialogFrameTitle>
           <DialogFrameDescription className="text-text-inverted-secondary">
             {description}

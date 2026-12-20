@@ -127,6 +127,54 @@ describe("PostgresCheckInFormAttachmentsRepository#listUnsentOf", () => {
   });
 });
 
+describe("PostgresCheckInFormAttachmentsRepository#listOfForm", () => {
+  it("lists the files of a form in the order she sent them", async () => {
+    // arrange
+    const rows = [
+      {
+        ...UNSENT_ROW,
+        id: "6c7d8e9f-0a1b-4c2d-9e3f-4a5b6c7d8e9f",
+        formId: FORM_ID,
+        position: 0,
+        kind: "image" as const,
+        fileName: "page-1.jpg",
+      },
+      { ...UNSENT_ROW, formId: FORM_ID, position: 1 },
+    ];
+    const database = createDatabase({ rows });
+    const repository = new PostgresCheckInFormAttachmentsRepository(
+      database.client,
+    );
+
+    // act
+    const attachments = await repository.listOfForm(FORM_ID);
+
+    // assert
+    expect(attachments).toHaveLength(2);
+    expect(attachments.map((attachment) => attachment.asAdded())).toEqual([
+      {
+        id: rows[0].id,
+        kind: "image",
+        name: "page-1.jpg",
+        sizeBytes: UNSENT_ROW.sizeBytes,
+      },
+      {
+        id: UNSENT_ROW.id,
+        kind: "pdf",
+        name: "log.pdf",
+        sizeBytes: UNSENT_ROW.sizeBytes,
+      },
+    ]);
+    expect(dialect.sqlToQuery(database.filterOf())).toMatchObject({
+      sql: '"app"."check_in_form_attachments"."form_id" = $1',
+      params: [FORM_ID],
+    });
+    expect(
+      database.orderingOf().map((order) => dialect.sqlToQuery(order).sql),
+    ).toEqual(['"app"."check_in_form_attachments"."position" asc']);
+  });
+});
+
 describe("PostgresCheckInFormAttachmentsRepository#listUnsentStoredUntil", () => {
   it("lists every client's unsent attachments stored at or before the moment", async () => {
     // arrange

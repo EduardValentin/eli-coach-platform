@@ -1,11 +1,12 @@
 import type { DatabaseClient } from "~/shared/database";
-import type {
+import {
   CheckInForm,
-  CheckInFormsPort,
-  SentForm,
+  type CheckInFormsPort,
+  type SentForm,
+  type SentFormMoment,
 } from "~/bounded-contexts/programs/check-in-forms/domain/check-in-form";
 import { executorOf } from "~/shared/database/index.server";
-import { eq, sql } from "drizzle-orm";
+import { desc, eq, sql } from "drizzle-orm";
 
 import { checkInFormsTable } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/persistence/schema.server";
 
@@ -37,6 +38,26 @@ export class PostgresCheckInFormsRepository implements CheckInFormsPort {
     return this.listSent(clientId);
   }
 
+  listSentMomentsOf(clientId: string): Promise<SentFormMoment[]> {
+    return this.executor
+      .select({
+        id: checkInFormsTable.id,
+        sentAt: checkInFormsTable.sentAt,
+      })
+      .from(checkInFormsTable)
+      .where(eq(checkInFormsTable.clientId, clientId))
+      .orderBy(desc(checkInFormsTable.sentAt), desc(checkInFormsTable.id));
+  }
+
+  async findById(formId: string): Promise<CheckInForm | null> {
+    const rows = await this.executor
+      .select()
+      .from(checkInFormsTable)
+      .where(eq(checkInFormsTable.id, formId));
+
+    return rows.length === 0 ? null : this.checkInFormOf(rows[0]);
+  }
+
   async add(checkInForm: CheckInForm): Promise<void> {
     const { answers, ...form } = checkInForm.toSnapshot();
 
@@ -47,5 +68,31 @@ export class PostgresCheckInFormsRepository implements CheckInFormsPort {
     } catch {
       throw new Error("The check-in form could not be stored.");
     }
+  }
+
+  private checkInFormOf(
+    row: typeof checkInFormsTable.$inferSelect,
+  ): CheckInForm {
+    const {
+      id,
+      clientId,
+      programId,
+      sendId,
+      sentAt,
+      planWeek,
+      weeklyCallId,
+      ...answers
+    } = row;
+
+    return CheckInForm.reconstitute({
+      id,
+      clientId,
+      programId,
+      sendId,
+      sentAt,
+      planWeek,
+      weeklyCallId,
+      answers,
+    });
   }
 }

@@ -3,8 +3,10 @@ import { createUnitOfWork } from "~/shared/database/index.server";
 import {
   DiscardCheckInFormAttachmentFilesUseCase,
   DiscardUnrecordedCheckInFormAttachmentFileUseCase,
+  ListOwnSentCheckInFormsUseCase,
   OpenCheckInFormAttachmentUseCase,
   ReadOwnCheckInFormUseCase,
+  ReadOwnSentCheckInFormUseCase,
   RecordCheckInFormAttachmentUseCase,
   RemoveCheckInFormAttachmentUseCase,
   RemoveExpiredAttachmentsUseCase,
@@ -24,6 +26,7 @@ import type { ClientMediaStoreConfig } from "~/shared/private-files/client-media
 import { CheckInFormAttachmentsController } from "~/bounded-contexts/programs/check-in-forms/adapters/inbound/http/attachments/check-in-form-attachments-controller.server";
 
 import { OwnCheckInFormController } from "~/bounded-contexts/programs/check-in-forms/adapters/inbound/http/client/own-check-in-form-controller.server";
+import { OwnSentCheckInFormsController } from "~/bounded-contexts/programs/check-in-forms/adapters/inbound/http/client/own-sent-check-in-forms-controller.server";
 import type { CheckInFormsFeature } from "~/bounded-contexts/programs/check-in-forms/adapters/inbound/http/context.server";
 import { ClientsOwnClientAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/clients/clients-own-client-adapter.server";
 import { ClientsWeeklyCallsAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/clients/clients-weekly-calls-adapter.server";
@@ -79,7 +82,7 @@ export function composeCheckInFormsFeature(
   const unitOfWork = createUnitOfWork(handles.database);
   const checkInFormAttachmentsPort =
     new PostgresCheckInFormAttachmentsRepository(handles.database);
-  const attachmentIncidentsPort = new CheckInFormsIncidentsAdapter(
+  const checkInFormsIncidentsAdapter = new CheckInFormsIncidentsAdapter(
     handles.loggerPort,
   );
   const checkInFormAttachmentStorePort =
@@ -100,7 +103,7 @@ export function composeCheckInFormsFeature(
           ),
           checkInFormAttachmentStorePort,
           checkInFormAttachmentsPort,
-          attachmentIncidentsPort,
+          attachmentIncidentsPort: checkInFormsIncidentsAdapter,
           clockPort: handles.clockPort,
         }),
       recordCheckInFormAttachmentUseCase:
@@ -113,7 +116,7 @@ export function composeCheckInFormsFeature(
         ownClientPort: formReads.ownClientPort,
         checkInFormAttachmentsPort,
         checkInFormAttachmentStorePort,
-        attachmentIncidentsPort,
+        attachmentIncidentsPort: checkInFormsIncidentsAdapter,
         clockPort: handles.clockPort,
       }),
       removeCheckInFormAttachmentUseCase:
@@ -121,7 +124,7 @@ export function composeCheckInFormsFeature(
           ownClientPort: formReads.ownClientPort,
           checkInFormsPort: formWrites.checkInFormsPort,
           checkInFormAttachmentsPort,
-          attachmentIncidentsPort,
+          attachmentIncidentsPort: checkInFormsIncidentsAdapter,
           clockPort: handles.clockPort,
         }),
       discardCheckInFormAttachmentFilesUseCase:
@@ -148,6 +151,18 @@ export function composeCheckInFormsFeature(
         checkInFormAttachmentStorePort,
       }),
       unitOfWork,
+    }),
+    ownSentCheckInFormsController: new OwnSentCheckInFormsController({
+      listOwnSentCheckInFormsUseCase: new ListOwnSentCheckInFormsUseCase({
+        ownClientPort: formReads.ownClientPort,
+        checkInFormsPort: postgresCheckInFormsRepository,
+      }),
+      readOwnSentCheckInFormUseCase: new ReadOwnSentCheckInFormUseCase({
+        ownClientPort: formReads.ownClientPort,
+        checkInFormsPort: postgresCheckInFormsRepository,
+        checkInFormAttachmentsPort,
+        formIncidentsPort: checkInFormsIncidentsAdapter,
+      }),
     }),
   };
 

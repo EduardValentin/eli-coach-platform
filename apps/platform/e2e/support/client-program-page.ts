@@ -17,6 +17,7 @@ const OWN_EXERCISE_VIDEOS = "/api/client/program/exercises/";
 const SERVED = [200, 206];
 const HAVE_CURRENT_DATA = 2;
 const CHECK_IN_FORM = "Check-in form";
+const SENT_FORMS = /^Your forms\s*: sent check-in forms$/;
 
 export class ClientProgramPage {
   private videoAnswer: Promise<Response> | null = null;
@@ -48,6 +49,15 @@ export class ClientProgramPage {
 
   async openCheckInFormByKeyboard(): Promise<void> {
     await tabTo(this.page, this.checkInFormLink);
+    await this.page.keyboard.press("Enter");
+  }
+
+  async openSentFormsByKeyboard(): Promise<void> {
+    const link = this.page
+      .getByRole("main")
+      .getByRole("link", { name: SENT_FORMS });
+
+    await tabTo(this.page, link);
     await this.page.keyboard.press("Enter");
   }
 

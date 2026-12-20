@@ -57,6 +57,16 @@ export class PostgresCheckInFormAttachmentsRepository implements CheckInFormAtta
     return rows.map(attachmentOf);
   }
 
+  async listOfForm(formId: string): Promise<CheckInFormAttachment[]> {
+    const rows = await this.executor
+      .select()
+      .from(checkInFormAttachmentsTable)
+      .where(eq(checkInFormAttachmentsTable.formId, formId))
+      .orderBy(asc(checkInFormAttachmentsTable.position));
+
+    return rows.map(attachmentOf);
+  }
+
   async listUnsentStoredUntil(moment: Date): Promise<CheckInFormAttachment[]> {
     const rows = await this.executor
       .select()

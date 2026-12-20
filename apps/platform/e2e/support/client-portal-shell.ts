@@ -160,6 +160,14 @@ export class ClientPortalShell {
     );
   }
 
+  async expectProgramCurrent(): Promise<void> {
+    await expect(
+      this.page
+        .getByRole("navigation", { name: /^Client portal/ })
+        .getByRole("link", { name: "Program", exact: true }),
+    ).toHaveAttribute("aria-current", "page");
+  }
+
   async expectSettingsCurrent(): Promise<void> {
     await expect(
       this.page.getByRole("link", { name: "Settings", exact: true }),
