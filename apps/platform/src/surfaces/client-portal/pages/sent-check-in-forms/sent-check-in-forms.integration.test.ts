@@ -114,7 +114,11 @@ describe("her list of sent check-in forms", () => {
 
   it("lists her sent forms newest first with the day and time of each, and none of another client's", async () => {
     // arrange
-    await anaAndMariaPublished(programs, library, PUBLISHED_AT);
+    const { anasClientId } = await anaAndMariaPublished(
+      programs,
+      library,
+      PUBLISHED_AT,
+    );
     await sendAt(ANA_OWN, DECEMBER_8);
     await sendAt(ANA_OWN, DECEMBER_11);
     await sendAt(ANA_OWN, DECEMBER_19);
@@ -128,19 +132,27 @@ describe("her list of sent check-in forms", () => {
     expect(anas.status).toBe(200);
     const anasPage = await visibleDocument(anas);
     const mariasPage = await visibleDocument(marias);
-    expect(textNodesOf(anasPage)).toEqual(
-      expect.arrayContaining([
-        "December 2026",
-        "Saturday, 19 December 2026",
-        "at 4:42 PM",
-        "Friday, 11 December 2026",
-        "at 5:15 AM",
-        "Tuesday, 8 December 2026",
-        "at 12:00 PM",
-      ]),
-    );
+    const listed = new Set([
+      "December 2026",
+      "Saturday, 19 December 2026",
+      "at 4:42 PM",
+      "Friday, 11 December 2026",
+      "at 5:15 AM",
+      "Tuesday, 8 December 2026",
+      "at 12:00 PM",
+    ]);
+    expect(textNodesOf(anasPage).filter((text) => listed.has(text))).toEqual([
+      "December 2026",
+      "Saturday, 19 December 2026",
+      "at 4:42 PM",
+      "Friday, 11 December 2026",
+      "at 5:15 AM",
+      "Tuesday, 8 December 2026",
+      "at 12:00 PM",
+    ]);
     const anasIds = forms.sentFormIdsListedIn(anasPage);
     const mariasIds = forms.sentFormIdsListedIn(mariasPage);
+    expect(anasIds).toEqual(await forms.sentFormIdsNewestFirstOf(anasClientId));
     expect(anasIds).toHaveLength(3);
     expect(mariasIds).toHaveLength(1);
     expect(anasIds).not.toContain(mariasIds[0]);

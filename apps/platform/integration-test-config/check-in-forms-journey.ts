@@ -270,6 +270,18 @@ export class CheckInFormsJourney {
     });
   }
 
+  /** The ids of the forms she sent, newest first. */
+  async sentFormIdsNewestFirstOf(clientId: string): Promise<string[]> {
+    const rows = await this.rig.suite.postgres.queryRows<{ id: string }>({
+      sql: `select id from app.check_in_forms
+        where client_id = $1
+        order by sent_at desc`,
+      values: [clientId],
+    });
+
+    return rows.map(({ id }) => id);
+  }
+
   sentRowsOf(clientId: string): Promise<CheckInFormRow[]> {
     return this.rig.suite.postgres.queryRows<CheckInFormRow>({
       sql: `select client_id as "clientId", program_id as "programId",
