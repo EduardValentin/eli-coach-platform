@@ -188,7 +188,7 @@ export function LogPagesField({
       aria-describedby={describedByOf(hintId, problem ? problemId : undefined)}
       className={cn(cardVariants({ variant: "inset" }), "min-w-0")}
     >
-      <Legend className="float-left mb-2 w-full" id={captionId}>
+      <Legend className="float-left mb-4 w-full" id={captionId}>
         {COPY.caption} <LabelSuffix>{COPY.optional}</LabelSuffix>
       </Legend>
       <div className="clear-both grid gap-4">
