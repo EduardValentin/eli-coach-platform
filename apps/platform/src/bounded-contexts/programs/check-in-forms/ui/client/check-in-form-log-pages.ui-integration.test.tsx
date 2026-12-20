@@ -887,11 +887,11 @@ describe("the log pages part of the check-in form", () => {
     ]);
   });
 
-  it("removes a failed and a refused file without asking the server", async () => {
+  it("asks the server to remove a failed file it may have stored, and removes a refused file without asking", async () => {
     // arrange
     const user = setUp();
     answerAdds(() => HttpResponse.error());
-    answerRemovals(removed);
+    answerRemovals(notFound);
     renderScreen();
     await addFiles(user, photo("a.jpg"), wordDocument("plan.docx"));
     await within(row("a.jpg")).findByText(FAILED);
@@ -903,7 +903,10 @@ describe("the log pages part of the check-in form", () => {
     // assert
     expect(queryRow("a.jpg")).toBeNull();
     expect(queryRow("plan.docx")).toBeNull();
-    expect(removalRequests).toHaveLength(0);
+    await waitFor(() => expect(removalRequests).toHaveLength(1));
+    expect(removalRequests[0]?.pathname).toBe(
+      checkInFormAttachmentPath(addRequests[0]?.attachmentId ?? ""),
+    );
   });
 
   it("opens an added photo in a dialog and offers an added PDF as a download", async () => {

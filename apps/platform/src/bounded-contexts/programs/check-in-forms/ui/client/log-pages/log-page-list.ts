@@ -76,6 +76,9 @@ const SEND_HOLDING_STATES: readonly LogPageState[] = [
   "removing",
 ];
 
+/** An upload on its way or one whose answer failed may still have been stored. */
+const MAYBE_STORED_STATES: readonly LogPageState[] = ["uploading", "failed"];
+
 export const EMPTY_LOG_PAGE_LIST: LogPageList = { pages: [], events: [] };
 
 export function roomIn(list: LogPageList): number {
@@ -96,6 +99,10 @@ export function nextToUpload(list: LogPageList): LogPage | null {
 /** Pages a send waits for: files not up yet and files being removed. */
 export function holdingSendIn(list: LogPageList): LogPage[] {
   return list.pages.filter((page) => SEND_HOLDING_STATES.includes(page.state));
+}
+
+export function mayBeStored(page: LogPage): boolean {
+  return MAYBE_STORED_STATES.includes(page.state);
 }
 
 export function hasGonePage(list: LogPageList): boolean {

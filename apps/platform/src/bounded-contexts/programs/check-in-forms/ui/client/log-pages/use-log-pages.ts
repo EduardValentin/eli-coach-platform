@@ -16,6 +16,7 @@ import {
 import {
   EMPTY_LOG_PAGE_LIST,
   logPageListReducer,
+  mayBeStored,
   nextToUpload,
   type LogPage,
   type LogPageList,
@@ -118,17 +119,17 @@ export function useLogPages(sendId: string): LogPages {
       if (uploading.current?.key === key) {
         reset();
         uploading.current = null;
-        const stopped = list.pages.find((page) => page.key === key);
-        // The server may still record what she stopped; asking it to remove that frees the place.
-        if (stopped) {
-          void submitRemoval(null, {
-            action: checkInFormAttachmentPath(stopped.attachmentId),
-            defaultShouldRevalidate: false,
-            fetcherKey: `stopped-${stopped.attachmentId}`,
-            method: "delete",
-            navigate: false,
-          });
-        }
+      }
+      const leaving = list.pages.find((page) => page.key === key);
+      // The server may have recorded it all the same; asking it to remove that frees the place.
+      if (leaving && mayBeStored(leaving)) {
+        void submitRemoval(null, {
+          action: checkInFormAttachmentPath(leaving.attachmentId),
+          defaultShouldRevalidate: false,
+          fetcherKey: `left-${leaving.attachmentId}`,
+          method: "delete",
+          navigate: false,
+        });
       }
       dispatch({ type: "left", key });
     },
