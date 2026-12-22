@@ -150,7 +150,7 @@ export function PortalShell(props: PortalShellProps) {
         className="fixed inset-y-0 left-0 z-50 hidden w-64 bg-surface-base lg:block"
       >
         <PortalSidebarSurface>
-          <div className="mb-4 flex items-center justify-between rounded-field border-b border-stroke-quiet px-3 py-6">
+          <div className="mb-4 flex items-center justify-between rounded-field border-b border-stroke-quiet py-6 pr-4 pl-8">
             {brand}
             {sidebarActions}
           </div>
