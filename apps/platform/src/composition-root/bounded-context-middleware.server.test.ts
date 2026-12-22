@@ -113,6 +113,7 @@ describe("createBoundedContextMiddleware", () => {
     expect(context.get(runtimeConfigContext)).toEqual({
       appBasePath: container.platform.appBasePath,
       botDetection: container.platform.botDetection,
+      publicAppUrl: container.platform.publicAppUrl,
     });
     expect(next).toHaveBeenCalledTimes(1);
     expect(response).toBeInstanceOf(Response);
