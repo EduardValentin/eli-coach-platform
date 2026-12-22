@@ -269,6 +269,7 @@ function createLoaderArgs(options: {
       contextEntry(runtimeConfigContext, {
         appBasePath: options.appBasePath ?? "/",
         botDetection: botDetectionConfig,
+        publicAppUrl: "https://evoa.test",
       }),
       contextEntry(clientPortalStandingContext, standing),
       contextEntry(waitlistContext, waitlist),

@@ -20,6 +20,7 @@ export function createBoundedContextMiddleware(
     args.context.set(runtimeConfigContext, {
       appBasePath: container.platform.appBasePath,
       botDetection: container.platform.botDetection,
+      publicAppUrl: container.platform.publicAppUrl,
     });
 
     return runInOrder(

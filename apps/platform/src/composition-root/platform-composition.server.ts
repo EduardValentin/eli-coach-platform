@@ -9,6 +9,7 @@ import { ReadyzController } from "~/composition-root/api/readyz/readyz-controlle
 
 export type PlatformFeature = {
   appBasePath: string;
+  publicAppUrl: string;
   botDetection: BotDetectionConfig;
   comingSoonGate: ComingSoonGate;
   appMetadataController: AppMetadataController;
@@ -22,7 +23,7 @@ export type PlatformControllers = Pick<
 
 export type RuntimeConfig = Pick<
   PlatformFeature,
-  "appBasePath" | "botDetection"
+  "appBasePath" | "botDetection" | "publicAppUrl"
 >;
 
 type PlatformFeatureHandles = {
@@ -37,6 +38,7 @@ export function composePlatformFeature(
 ): PlatformFeature {
   return {
     appBasePath: handles.app.APP_BASE_PATH,
+    publicAppUrl: handles.app.PUBLIC_APP_URL,
     botDetection: handles.botDetection,
     comingSoonGate: new ComingSoonGate(handles.comingSoonMode),
     appMetadataController: new AppMetadataController({

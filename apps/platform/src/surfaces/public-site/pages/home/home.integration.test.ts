@@ -69,7 +69,50 @@ describe("home page integration", () => {
     expect(response.status).toBe(200);
     expect(posterLinks).toEqual([]);
   });
+
+  it("gives an app unfurling the shared link a preview image at the site's public address", async () => {
+    // arrange
+    const request = new Request(suite.url("/"));
+
+    // act
+    const response = await suite.request(request);
+
+    // assert
+    const document = await response.text();
+
+    expect(metaContentIn(document, "og:image")).toMatch(
+      /^https:\/\/localhost:3000\/assets\/share-preview-[\w-]+\.png$/,
+    );
+    expect(metaContentIn(document, "og:image:width")).toBe("1200");
+    expect(metaContentIn(document, "og:image:height")).toBe("630");
+    expect(metaContentIn(document, "og:url")).toBe("https://localhost:3000/");
+    expect(metaContentIn(document, "twitter:card")).toBe("summary_large_image");
+  });
+
+  it("serves the preview image the home page names", async () => {
+    // arrange
+    const homePage = await suite.request(new Request(suite.url("/")));
+    const previewAddress = metaContentIn(await homePage.text(), "og:image");
+    const previewPath = new URL(previewAddress ?? "").pathname;
+
+    // act
+    const response = await suite.request(new Request(suite.url(previewPath)));
+
+    // assert
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe("image/png");
+  });
 });
+
+function metaContentIn(document: string, key: string): string | undefined {
+  const tag = (document.match(/<meta\b[^>]*>/g) ?? []).find(
+    (candidate) =>
+      candidate.includes(`property="${key}"`) ||
+      candidate.includes(`name="${key}"`),
+  );
+
+  return tag?.match(/\bcontent="([^"]*)"/)?.[1];
+}
 
 function posterLinkTagsIn(document: string): string[] {
   return (document.match(/<link\b[^>]*>/g) ?? []).filter((tag) =>
