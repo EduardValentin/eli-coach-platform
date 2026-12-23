@@ -18,6 +18,10 @@ export {
   type CheckInFormField,
   type CheckInFormProblem,
 } from "./check-in-form-answers";
+export {
+  KeepUnfinishedCheckInFormUseCase,
+  type KeepUnfinishedCheckInFormResult,
+} from "./keep-unfinished-check-in-form-use-case";
 export { ListOwnSentCheckInFormsUseCase } from "./list-own-sent-check-in-forms-use-case";
 export { OpenCheckInFormAttachmentUseCase } from "./open-check-in-form-attachment-use-case";
 export { RemoveCheckInFormAttachmentUseCase } from "./remove-check-in-form-attachment-use-case";

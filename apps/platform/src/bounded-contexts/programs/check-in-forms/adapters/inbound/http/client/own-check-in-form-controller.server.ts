@@ -2,6 +2,8 @@ import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 
 import { accessContext } from "~/bounded-contexts/access/public/session";
 import type {
+  KeepUnfinishedCheckInFormResult,
+  KeepUnfinishedCheckInFormUseCase,
   OwnCheckInFormReading,
   ReadOwnCheckInFormUseCase,
   SendCheckInFormResult,
@@ -17,16 +19,21 @@ import {
   presentNextSend,
   type OwnCheckInFormView,
 } from "~/bounded-contexts/programs/check-in-forms/public/own-check-in-form";
+import {
+  keepUnfinishedCheckInFormRequestSchema,
+  unfinishedFormRefusedSchema,
+} from "~/bounded-contexts/programs/check-in-forms/public/unfinished-check-in-form";
 import { readJsonRequestBody } from "~/shared/http/index.server";
 import type { UnitOfWork } from "~/shared/http/unit-of-work";
 
 type OwnCheckInFormControllerOptions = {
   readOwnCheckInFormUseCase: ReadOwnCheckInFormUseCase;
   sendCheckInFormUseCase: SendCheckInFormUseCase;
+  keepUnfinishedCheckInFormUseCase: KeepUnfinishedCheckInFormUseCase;
   unitOfWork: UnitOfWork;
 };
 
-const SEND_REQUEST_MAX_BYTES = 64 * 1024;
+const REQUEST_MAX_BYTES = 64 * 1024;
 
 export class OwnCheckInFormController {
   constructor(private readonly options: OwnCheckInFormControllerOptions) {}
@@ -52,7 +59,7 @@ export class OwnCheckInFormController {
       .requirePortalAccess("CLIENT");
     const request = sendCheckInFormRequestSchema.safeParse(
       await readJsonRequestBody(args.request, {
-        maxBytes: SEND_REQUEST_MAX_BYTES,
+        maxBytes: REQUEST_MAX_BYTES,
       }),
     );
 
@@ -71,6 +78,31 @@ export class OwnCheckInFormController {
     );
 
     return answerTo(result);
+  }
+
+  async keepUnfinished(args: ActionFunctionArgs): Promise<Response> {
+    const client = args.context
+      .get(accessContext)
+      .requirePortalAccess("CLIENT");
+    const request = keepUnfinishedCheckInFormRequestSchema.safeParse(
+      await readJsonRequestBody(args.request, {
+        maxBytes: REQUEST_MAX_BYTES,
+      }),
+    );
+
+    if (!request.success) {
+      return Response.json({ status: "malformed" }, { status: 400 });
+    }
+
+    const result = await this.options.unitOfWork(() =>
+      this.options.keepUnfinishedCheckInFormUseCase.execute({
+        authSubjectId: client.authSubjectId,
+        sendId: request.data.sendId,
+        draft: request.data.answers,
+      }),
+    );
+
+    return answerToKeeping(result);
   }
 }
 
@@ -119,4 +151,28 @@ function answerTo(result: SendCheckInFormResult): Response {
     case "no-client":
       return Response.json({ status: "refused" }, { status: 403 });
   }
+}
+
+function answerToKeeping(result: KeepUnfinishedCheckInFormResult): Response {
+  switch (result.status) {
+    case "kept":
+      return new Response(null, { status: 204 });
+    case "already-sent":
+      return refusedUnfinished({ status: "already-sent", httpStatus: 409 });
+    case "no-form":
+      return refusedUnfinished({ status: "unavailable", httpStatus: 409 });
+    case "coaching-ended":
+    case "no-client":
+      return refusedUnfinished({ status: "unavailable", httpStatus: 403 });
+  }
+}
+
+function refusedUnfinished(refusal: {
+  status: "already-sent" | "unavailable";
+  httpStatus: number;
+}): Response {
+  return Response.json(
+    unfinishedFormRefusedSchema.parse({ status: refusal.status }),
+    { status: refusal.httpStatus },
+  );
 }

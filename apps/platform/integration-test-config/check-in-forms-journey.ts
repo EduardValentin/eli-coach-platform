@@ -8,6 +8,7 @@ import {
   CLIENT_SENT_CHECK_IN_FORMS_PATH,
   sentCheckInFormPath,
 } from "~/bounded-contexts/programs/check-in-forms/public/paths";
+import { RandomCheckInFormIdsAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/persistence/check-in-forms/random-check-in-form-ids-adapter.server";
 
 import type { ExerciseLibraryJourney } from "./exercise-library-journey";
 import {
@@ -51,6 +52,11 @@ export type CheckInFormSendBody = {
   timeZone: unknown;
   answers: Partial<CheckInFormAnswersBody>;
   attachments?: unknown;
+} & Record<string, unknown>;
+
+export type UnfinishedCheckInFormBody = {
+  sendId: unknown;
+  answers: Partial<CheckInFormAnswersBody>;
 } & Record<string, unknown>;
 
 export type CheckInFormRow = {
@@ -146,6 +152,28 @@ export class CheckInFormsJourney {
       body: typeof body === "string" ? body : JSON.stringify(body),
       headers: { "Content-Type": "application/json" },
       method: "POST",
+    });
+  }
+
+  /** The save her form makes in the background, its body written as given or as JSON. */
+  keepUnfinished(
+    requester: Requester,
+    body: UnfinishedCheckInFormBody | string,
+  ): Promise<Response> {
+    return this.post(requester, CHECK_IN_FORMS_API_PATHS.unfinished, {
+      body: typeof body === "string" ? body : JSON.stringify(body),
+      headers: { "Content-Type": "application/json" },
+      method: "PUT",
+    });
+  }
+
+  /** The send identity every place that opens her form now is given. */
+  async nextSendIdOf(clientId: string): Promise<string> {
+    const sentForms = await this.sentRowsOf(clientId);
+
+    return new RandomCheckInFormIdsAdapter().sendIdAfter({
+      clientId,
+      sentForms: sentForms.length,
     });
   }
 

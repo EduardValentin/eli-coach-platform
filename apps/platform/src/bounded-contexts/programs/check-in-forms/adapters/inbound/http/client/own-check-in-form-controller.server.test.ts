@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 
 import type {
+  KeepUnfinishedCheckInFormResult,
+  KeepUnfinishedCheckInFormUseCase,
   OwnCheckInFormReading,
   ReadOwnCheckInFormUseCase,
   SendCheckInFormResult,
@@ -44,6 +46,8 @@ const LISTED_ATTACHMENT_IDS = [
 const GONE_ATTACHMENT_ID = "3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f";
 
 const SUBMISSIONS_ADDRESS = "http://localhost/api/client/check-in-forms";
+const UNFINISHED_ADDRESS =
+  "http://localhost/api/client/check-in-forms/unfinished";
 
 const ANSWERS = {
   overallFeeling: 4,
@@ -367,6 +371,113 @@ describe("OwnCheckInFormController.send", () => {
   });
 });
 
+describe("OwnCheckInFormController.keepUnfinished", () => {
+  it("refuses a signed-out visitor and a coach before reading anything", async () => {
+    // arrange
+    const { ownCheckInFormController, keepUnfinished, unitOfWork } =
+      createController({});
+
+    // act
+    const signedOut = await ownCheckInFormController
+      .keepUnfinished(keepArgs(ANONYMOUS_SESSION, unfinishedBody()))
+      .catch((thrown: unknown) => thrown);
+    const coach = await ownCheckInFormController
+      .keepUnfinished(keepArgs(COACH_SESSION, unfinishedBody()))
+      .catch((thrown: unknown) => thrown);
+
+    // assert
+    expect((signedOut as Response).status).toBe(302);
+    expect((coach as Response).status).toBe(403);
+    expect(unitOfWork).not.toHaveBeenCalled();
+    expect(keepUnfinished).not.toHaveBeenCalled();
+  });
+
+  it("answers 400 for a body that is not JSON, for one over 64 kB and for one without a send identity", async () => {
+    // arrange
+    const { ownCheckInFormController, keepUnfinished } = createController({});
+    const bodies = [
+      "{ not json",
+      unfinishedBody({
+        answers: { ...ANSWERS, anythingElse: "a".repeat(64 * 1024) },
+      }),
+      JSON.stringify({ answers: ANSWERS }),
+    ];
+
+    // act
+    const responses = await Promise.all(
+      bodies.map((body) =>
+        ownCheckInFormController.keepUnfinished(keepArgs(CLIENT_SESSION, body)),
+      ),
+    );
+
+    // assert
+    expect(responses.map(({ status }) => status)).toEqual([400, 400, 400]);
+    expect(
+      await Promise.all(responses.map((response) => response.json())),
+    ).toEqual(bodies.map(() => ({ status: "malformed" })));
+    expect(keepUnfinished).not.toHaveBeenCalled();
+  });
+
+  it("hands the use case the session's subject and her answers as a draft inside one unit of work", async () => {
+    // arrange
+    const { ownCheckInFormController, keepUnfinished, unitOfWork } =
+      createController({});
+    const body = unfinishedBody({
+      clientId: "client-of-someone-else",
+      authSubjectId: "user_maria",
+      answers: { ...ANSWERS, sessionsDone: "abc", wasHard: 7 },
+    });
+
+    // act
+    await ownCheckInFormController.keepUnfinished(
+      keepArgs(CLIENT_SESSION, body),
+    );
+
+    // assert
+    expect(unitOfWork).toHaveBeenCalledOnce();
+    expect(keepUnfinished).toHaveBeenCalledExactlyOnceWith({
+      authSubjectId: "user_ana",
+      sendId: SEND_ID,
+      draft: { ...ANSWERS, sessionsDone: null, wasHard: "" },
+    });
+  });
+
+  it("answers each result with its status and a body that holds no answer", async () => {
+    // arrange
+    const results: [KeepUnfinishedCheckInFormResult, number, unknown][] = [
+      [{ status: "kept" }, 204, null],
+      [{ status: "already-sent" }, 409, { status: "already-sent" }],
+      [{ status: "no-form" }, 409, { status: "unavailable" }],
+      [{ status: "coaching-ended" }, 403, { status: "unavailable" }],
+      [{ status: "no-client" }, 403, { status: "unavailable" }],
+    ];
+
+    // act
+    const answers = await Promise.all(
+      results.map(async ([keepResult]) => {
+        const { ownCheckInFormController } = createController({ keepResult });
+        const response = await ownCheckInFormController.keepUnfinished(
+          keepArgs(CLIENT_SESSION, unfinishedBody()),
+        );
+
+        return { status: response.status, text: await response.text() };
+      }),
+    );
+
+    // assert
+    expect(
+      answers.map(({ status, text }) => [
+        status,
+        text === "" ? null : JSON.parse(text),
+      ]),
+    ).toEqual(results.map(([, status, body]) => [status, body]));
+    for (const { text } of answers) {
+      expect(text).not.toContain("Left knee");
+      expect(text).not.toContain("Kept every session.");
+    }
+  });
+});
+
 describe("OwnCheckInFormController.loadOwnCheckInForm", () => {
   it("presents the facts her pages read", async () => {
     // arrange
@@ -442,9 +553,25 @@ function sendArgs(session: ResolvedSession, body: string) {
   });
 }
 
+function unfinishedBody(overrides: Record<string, unknown> = {}): string {
+  return JSON.stringify({ sendId: SEND_ID, answers: ANSWERS, ...overrides });
+}
+
+function keepArgs(session: ResolvedSession, body: string) {
+  return createRequestArgs({
+    session,
+    request: new Request(UNFINISHED_ADDRESS, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body,
+    }),
+  });
+}
+
 function createController(options: {
   result?: SendCheckInFormResult;
   reading?: OwnCheckInFormReading;
+  keepResult?: KeepUnfinishedCheckInFormResult;
 }) {
   const sendCheckInForm = vi
     .fn()
@@ -452,6 +579,9 @@ function createController(options: {
   const readOwnCheckInForm = vi
     .fn()
     .mockResolvedValue(options.reading ?? { status: "no-form" });
+  const keepUnfinished = vi
+    .fn()
+    .mockResolvedValue(options.keepResult ?? { status: "kept" });
   const unitOfWork = vi.fn((work: () => Promise<unknown>) => work());
   const ownCheckInFormController = new OwnCheckInFormController({
     readOwnCheckInFormUseCase: {
@@ -460,6 +590,9 @@ function createController(options: {
     sendCheckInFormUseCase: {
       execute: sendCheckInForm,
     } as unknown as SendCheckInFormUseCase,
+    keepUnfinishedCheckInFormUseCase: {
+      execute: keepUnfinished,
+    } as unknown as KeepUnfinishedCheckInFormUseCase,
     unitOfWork: unitOfWork as UnitOfWork,
   });
 
@@ -467,6 +600,7 @@ function createController(options: {
     ownCheckInFormController,
     sendCheckInForm,
     readOwnCheckInForm,
+    keepUnfinished,
     unitOfWork,
   };
 }
