@@ -1021,7 +1021,7 @@ describe("the log pages part of the check-in form", () => {
     // act
     await send(user);
     const whileUploading = await screen.findByRole("alert");
-    const focusedWhileUploading = whileUploading === document.activeElement;
+    await waitFor(() => expect(whileUploading).toHaveFocus());
     const sentenceWhileUploading = whileUploading.textContent;
     await addFiles(user, photo("b.jpg"), photo("c.jpg"));
     await send(user);
@@ -1032,7 +1032,6 @@ describe("the log pages part of the check-in form", () => {
     await send(user);
 
     // assert
-    expect(focusedWhileUploading).toBe(true);
     expect(sentenceWhileUploading).toBe(
       "a.jpg is not up yet. Wait, try again or remove it.",
     );
@@ -1042,7 +1041,7 @@ describe("the log pages part of the check-in form", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(
       "a.jpg is not up yet. Wait, try again or remove it.",
     );
-    expect(screen.getByRole("alert")).toHaveFocus();
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveFocus());
     expect(part()).toHaveAccessibleDescription(
       "Your coach sees the weights and reps you actually did. a.jpg is not up yet. Wait, try again or remove it.",
     );
