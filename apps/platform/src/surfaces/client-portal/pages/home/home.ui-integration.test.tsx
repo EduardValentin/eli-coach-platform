@@ -4,20 +4,24 @@ import "@testing-library/jest-dom/vitest";
 
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { createRoutesStub, Outlet } from "react-router";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
+import type { CheckInFormFactsView } from "~/bounded-contexts/programs/check-in-forms/public/own-check-in-form";
 import type { ProgramStatus } from "~/bounded-contexts/sales/subscriptions/public/program-status";
 import type { ClientShellPresentation } from "~/surfaces/client-portal/shell/client-identity-presentation";
+import { viewerIsIn } from "~test-support/program-reader";
 
 import ClientHomeRoute, { type loader } from "./home";
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
 });
 
 type ClientDashboardLoad = Awaited<ReturnType<typeof loader>>;
 
 const NOTHING_DUE: ClientDashboardLoad = {
+  checkInForm: { state: "no-form" },
   detailsRequest: null,
   dueLine: null,
   programState: "awaiting",
@@ -55,6 +59,12 @@ function renderDashboard(
   ]);
 
   return render(<RoutesStub initialEntries={["/client"]} />);
+}
+
+function comesBefore(first: Element, second: Element): boolean {
+  return Boolean(
+    first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING,
+  );
 }
 
 describe("client dashboard", () => {
@@ -207,6 +217,99 @@ describe("client dashboard", () => {
     expect(
       screen.queryByRole("link", { name: /weigh-in|measurements/ }),
     ).not.toBeInTheDocument();
+  });
+
+  describe("a due check-in form", () => {
+    const FORM_DUE_LINE = "Your check-in form is due";
+    const FORM_DUE: CheckInFormFactsView = {
+      state: "form",
+      now: "2026-12-18T12:00:00.000Z",
+      dayOne: "2026-12-04T12:00:00.000Z",
+      nextWeeklyCall: null,
+      sentForms: [],
+    };
+    const PUBLISHED: ClientDashboardLoad = {
+      ...NOTHING_DUE,
+      programState: "published",
+    };
+
+    it("is said below her program and leads to the form", async () => {
+      // arrange
+      viewerIsIn("Europe/Bucharest");
+
+      // act
+      renderDashboard(ANA, { ...PUBLISHED, checkInForm: FORM_DUE });
+      await screen.findByRole("heading", { level: 1 });
+
+      // assert
+      const line = screen.getByRole("link", { name: FORM_DUE_LINE });
+      expect(line).toHaveAttribute("href", "/client/program/check-in-form");
+      expect(
+        comesBefore(screen.getByRole("region", { name: "Your program" }), line),
+      ).toBe(true);
+    });
+
+    it("comes before her measurements line", async () => {
+      // arrange
+      viewerIsIn("Europe/Bucharest");
+
+      // act
+      renderDashboard(ANA, {
+        ...PUBLISHED,
+        checkInForm: FORM_DUE,
+        dueLine: "weigh-in",
+      });
+      await screen.findByRole("heading", { level: 1 });
+
+      // assert
+      expect(
+        comesBefore(
+          screen.getByRole("link", { name: FORM_DUE_LINE }),
+          screen.getByRole("link", { name: "Your weekly weigh-in is due" }),
+        ),
+      ).toBe(true);
+    });
+
+    it.each([
+      {
+        standing: "on the 13th day",
+        checkInForm: { ...FORM_DUE, now: "2026-12-17T12:00:00.000Z" },
+      },
+      {
+        standing: "15 days after her last form while her turn is taken",
+        checkInForm: {
+          ...FORM_DUE,
+          now: "2026-12-29T12:00:00.000Z",
+          nextWeeklyCall: {
+            id: "call-a",
+            startsAt: "2026-12-30T08:00:00.000Z",
+          },
+          sentForms: [
+            {
+              weeklyCallId: "call-a",
+              planWeek: 2,
+              sentAt: "2026-12-14T10:00:00.000Z",
+            },
+          ],
+        },
+      },
+      {
+        standing: "while she has no form",
+        checkInForm: { state: "no-form" as const },
+      },
+    ])("is not said $standing", async ({ checkInForm }) => {
+      // arrange
+      viewerIsIn("Europe/Bucharest");
+
+      // act
+      renderDashboard(ANA, { ...PUBLISHED, checkInForm });
+      await screen.findByRole("heading", { level: 1 });
+
+      // assert
+      expect(
+        screen.queryByRole("link", { name: FORM_DUE_LINE }),
+      ).not.toBeInTheDocument();
+    });
   });
 
   it.each([

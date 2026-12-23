@@ -8,7 +8,10 @@ import {
   it,
 } from "vitest";
 
+import { CLIENT_CHECK_IN_FORM_PATH } from "~/bounded-contexts/programs/check-in-forms/public/paths";
+
 import { ApiIntegrationTestSuite } from "~integration-test-config/api-integration-test-suite";
+import { CheckInFormsJourney } from "~integration-test-config/check-in-forms-journey";
 import { ClientOnboardingJourney } from "~integration-test-config/client-onboarding-journey";
 import {
   ExerciseLibraryJourney,
@@ -24,11 +27,13 @@ import {
   visibleDocument,
 } from "~integration-test-config/rendered-page";
 import {
+  ANA,
   SECOND_PURCHASE,
   SubscriptionsJourney,
   type Visitor,
 } from "~integration-test-config/subscriptions-journey";
 import {
+  clientSessionOf,
   exerciseRow,
   planBlock,
   TrainingProgramsJourney,
@@ -40,6 +45,9 @@ const sales = new SubscriptionsJourney(rig);
 const onboarding = new ClientOnboardingJourney(rig, sales);
 const library = new ExerciseLibraryJourney(rig);
 const programs = new TrainingProgramsJourney(rig, onboarding);
+const forms = new CheckInFormsJourney(rig);
+
+const ANA_OWN = clientSessionOf(ANA);
 
 const ANA_CLIENT: AccountSession = {
   sessionId: "sess_dashboard_ana",
@@ -149,6 +157,61 @@ describe("her dashboard", () => {
     expect(page).toContain(APPROVED_LABEL);
     expect(page).not.toContain(READY_LABEL);
     expect(page).not.toContain(SEE_MY_PROGRAM);
+  });
+
+  describe("a due check-in form", () => {
+    const FORM_DUE_LINE = "Your check-in form is due";
+    const DAY_ONE = new Date("2026-12-04T12:00:00.000Z");
+    const THE_13TH_DAY = new Date("2026-12-17T12:00:00.000Z");
+    const THE_14TH_DAY = new Date("2026-12-18T12:00:00.000Z");
+
+    async function dashboardOf(client: AccountSession): Promise<string> {
+      return visibleDocument(await rig.requestAs(client, DASHBOARD));
+    }
+
+    it("is said from the 14th day after day 1 and leads to the form", async () => {
+      // arrange
+      await programs.beginnerPlanPublishedOn(DAY_ONE);
+
+      // act
+      await rig.holdClock(THE_13TH_DAY);
+      const onThe13thDay = await dashboardOf(ANA_OWN);
+      await rig.holdClock(THE_14TH_DAY);
+      const onThe14thDay = await dashboardOf(ANA_OWN);
+
+      // assert
+      expect(textNodesOf(onThe13thDay)).toContain(READY_LABEL);
+      expect(onThe13thDay).not.toContain(FORM_DUE_LINE);
+      expect(textNodesOf(onThe14thDay)).toContain(FORM_DUE_LINE);
+      expect(onThe14thDay).toContain(`href="${CLIENT_CHECK_IN_FORM_PATH}"`);
+    });
+
+    it("is no longer said once she sends it", async () => {
+      // arrange
+      await programs.beginnerPlanPublishedOn(DAY_ONE);
+      await rig.holdClock(THE_14TH_DAY);
+      const sent = await forms.send(ANA_OWN, forms.validSend());
+
+      // act
+      const page = await dashboardOf(ANA_OWN);
+
+      // assert
+      expect(sent.status).toBe(200);
+      expect(textNodesOf(page)).toContain(READY_LABEL);
+      expect(page).not.toContain(FORM_DUE_LINE);
+    });
+
+    it("is not said before her program is published", async () => {
+      // arrange
+      await programs.approvedClient(ANA_CLIENT);
+
+      // act
+      const page = await dashboardOf(ANA_CLIENT);
+
+      // assert
+      expect(textNodesOf(page)).toContain(APPROVED_LABEL);
+      expect(page).not.toContain(FORM_DUE_LINE);
+    });
   });
 });
 

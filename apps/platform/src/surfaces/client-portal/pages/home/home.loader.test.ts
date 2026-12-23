@@ -7,6 +7,8 @@ import {
   type ClientProfileFeature,
 } from "~/bounded-contexts/clients/public/request-context";
 import {
+  checkInFormsContext,
+  type CheckInFormsFeature,
   trainingProgramsContext,
   type TrainingProgramsFeature,
 } from "~/bounded-contexts/programs/public/request-context";
@@ -22,7 +24,7 @@ import {
 import { loader } from "./home";
 
 describe("client dashboard loader", () => {
-  it("loads her program status from her subscription, her open details request from her onboarding and what measurements are due from her profile", async () => {
+  it("loads her program status from her subscription, her open details request from her onboarding, what measurements are due from her profile and her check-in form", async () => {
     // arrange
     const {
       args,
@@ -31,6 +33,7 @@ describe("client dashboard loader", () => {
       controller,
       programStatus,
       ownProgram,
+      ownCheckInForm,
     } = routeArguments();
     clientMeasurements.loadNudge.mockResolvedValue({ dueLine: "weigh-in" });
     controller.loadOpenRequest.mockResolvedValue({
@@ -42,12 +45,14 @@ describe("client dashboard loader", () => {
 
     // assert
     expect(loaded).toEqual({
+      checkInForm: { state: "no-form" },
       detailsRequest: { note: "Which day suits you best now?" },
       dueLine: "weigh-in",
       programState: "awaiting",
       programStatus,
     });
     expect(ownProgram.loadOwnProgramState).toHaveBeenCalledWith(args);
+    expect(ownCheckInForm.loadOwnCheckInForm).toHaveBeenCalledWith(args);
     expect(subscription.loadProgramStatus).toHaveBeenCalledWith(args);
     expect(controller.loadOpenRequest).toHaveBeenCalledWith(args);
     expect(clientMeasurements.loadNudge).toHaveBeenCalledWith(args);
@@ -63,6 +68,7 @@ describe("client dashboard loader", () => {
 
     // assert
     expect(loaded).toEqual({
+      checkInForm: { state: "no-form" },
       detailsRequest: null,
       dueLine: null,
       programState: "awaiting",
@@ -83,6 +89,9 @@ function routeArguments() {
   const ownProgram = {
     loadOwnProgramState: vi.fn().mockResolvedValue("awaiting"),
   };
+  const ownCheckInForm = {
+    loadOwnCheckInForm: vi.fn().mockResolvedValue({ state: "no-form" }),
+  };
   const controller = {
     loadOpenRequest: vi.fn().mockResolvedValue(null),
   };
@@ -94,6 +103,9 @@ function routeArguments() {
       contextEntry(trainingProgramsContext, {
         ownProgramController: ownProgram,
       } as unknown as TrainingProgramsFeature),
+      contextEntry(checkInFormsContext, {
+        ownCheckInFormController: ownCheckInForm,
+      } as unknown as CheckInFormsFeature),
       contextEntry(subscriptionsContext, {
         subscriptionController: subscription,
       } as unknown as SubscriptionsFeature),
@@ -113,6 +125,7 @@ function routeArguments() {
     clientMeasurements,
     controller,
     ownProgram,
+    ownCheckInForm,
     programStatus,
   };
 }

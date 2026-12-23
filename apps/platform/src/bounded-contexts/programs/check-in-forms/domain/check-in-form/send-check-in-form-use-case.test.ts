@@ -62,11 +62,12 @@ class InMemoryCheckInForms implements Pick<
     return this.added
       .map((form) => form.toSnapshot())
       .filter((snapshot) => snapshot.clientId === clientId)
-      .map(({ id, sendId, weeklyCallId, planWeek }) => ({
+      .map(({ id, sendId, weeklyCallId, planWeek, sentAt }) => ({
         id,
         sendId,
         weeklyCallId,
         planWeek,
+        sentAt,
       }));
   }
 

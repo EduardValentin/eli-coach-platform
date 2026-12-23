@@ -321,7 +321,7 @@ describe("her check-in form page", () => {
       expect(nextId).not.toBe(sentId);
       expect(page.form).toMatchObject({
         state: "form",
-        sentForms: [{ planWeek: 1 }],
+        sentForms: [{ planWeek: 1, sentAt: DECEMBER_8.toISOString() }],
       });
       expect(page.unfinished).toEqual({ answers: HALF_DONE, files: [] });
       expect(shown).toContain("Your check-in form is sent");

@@ -13,7 +13,11 @@ export type CheckInFormFactsView = {
   now: string;
   dayOne: string;
   nextWeeklyCall: { id: string; startsAt: string } | null;
-  sentForms: { weeklyCallId: string | null; planWeek: number }[];
+  sentForms: {
+    weeklyCallId: string | null;
+    planWeek: number;
+    sentAt: string;
+  }[];
 };
 
 export type OwnCheckInFormView = { state: "no-form" } | CheckInFormFactsView;
@@ -33,8 +37,31 @@ export function checkInFormStandingOf(
   facts: CheckInFormFactsView,
   timeZone: string,
 ): CheckInFormStandingView {
+  const turn = turnOf(facts, canonicalZoneOf(timeZone));
+  const standing = turn.standingAmong(facts.sentForms);
+
+  return standing.status === "open"
+    ? standing
+    : { status: "sent", nextSend: presentNextSend(standing.nextSend) };
+}
+
+export function isCheckInFormDue(
+  facts: CheckInFormFactsView,
+  timeZone: string,
+): boolean {
   const zone = canonicalZoneOf(timeZone);
-  const turn = FormTurn.at({
+
+  return turnOf(facts, zone).isFormDueAmong(
+    facts.sentForms.map(({ weeklyCallId, planWeek, sentAt }) => ({
+      weeklyCallId,
+      planWeek,
+      sentOn: calendarDayOf(sentAt, zone),
+    })),
+  );
+}
+
+function turnOf(facts: CheckInFormFactsView, zone: string): FormTurn {
+  return FormTurn.at({
     nextWeeklyCall: facts.nextWeeklyCall && {
       id: facts.nextWeeklyCall.id,
       startsAt: new Date(facts.nextWeeklyCall.startsAt),
@@ -42,11 +69,6 @@ export function checkInFormStandingOf(
     dayOne: calendarDayOf(facts.dayOne, zone),
     today: calendarDayOf(facts.now, zone),
   });
-  const standing = turn.standingAmong(facts.sentForms);
-
-  return standing.status === "open"
-    ? standing
-    : { status: "sent", nextSend: presentNextSend(standing.nextSend) };
 }
 
 function calendarDayOf(instant: string, timeZone: string): CalendarDay {

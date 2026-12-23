@@ -333,6 +333,7 @@ describe("RecordCheckInFormAttachmentUseCase", () => {
       sendId: SEND_ID,
       weeklyCallId: null,
       planWeek: 1,
+      sentAt: new Date("2026-12-05T12:00:00.000Z"),
     });
 
     // act

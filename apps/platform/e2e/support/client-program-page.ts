@@ -44,7 +44,17 @@ export class ClientProgramPage {
   private get checkInFormLink(): Locator {
     return this.page
       .getByRole("main")
-      .getByRole("link", { name: CHECK_IN_FORM, exact: true });
+      .getByRole("link", { name: /^Check-in form(\s+Due)?$/ });
+  }
+
+  async expectCheckInFormDue(): Promise<void> {
+    await expect(this.checkInFormLink).toHaveAccessibleName(
+      `${CHECK_IN_FORM} Due`,
+    );
+  }
+
+  async expectCheckInFormNotDue(): Promise<void> {
+    await expect(this.checkInFormLink).toHaveAccessibleName(CHECK_IN_FORM);
   }
 
   async openCheckInFormByKeyboard(): Promise<void> {

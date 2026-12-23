@@ -672,6 +672,15 @@ describe("her Program page", () => {
     const SENT_FORMS_LINK = `href="${CLIENT_SENT_CHECK_IN_FORMS_PATH}"`;
     const CHECK_IN_FORM_BUTTON =
       /<button[^>]*aria-disabled="true"[^>]*>\s*Check-in form/;
+    const DUE = "Due";
+
+    async function programPageOn(instant: string): Promise<string[]> {
+      await rig.holdClock(new Date(instant));
+
+      return textNodesOf(
+        await visibleDocument(await programs.openOwnProgram(ANA_OWN)),
+      );
+    }
 
     it("is offered on her Program page from publication, also after her plan's last week", async () => {
       // arrange
@@ -750,6 +759,66 @@ describe("her Program page", () => {
         expect(body).not.toContain("Left knee");
         expect(body).not.toContain("On the stairs");
       }
+    });
+
+    it("shows that a form is due from the 14th day after day 1", async () => {
+      // arrange
+      await programs.beginnerPlanPublishedOn(VERSION_ONE_PUBLISHED_AT);
+
+      // act
+      const onThe13thDay = await programPageOn("2026-12-17T12:00:00.000Z");
+      const onThe14thDay = await programPageOn("2026-12-18T12:00:00.000Z");
+
+      // assert
+      expect(onThe13thDay).not.toContain(DUE);
+      expect(onThe14thDay).toContain(DUE);
+    });
+
+    it("shows no due form once she sends it, until the 14th day after that", async () => {
+      // arrange
+      await programs.beginnerPlanPublishedOn(VERSION_ONE_PUBLISHED_AT);
+      await rig.holdClock(new Date("2026-12-18T12:00:00.000Z"));
+      await expectStatus(forms.send(ANA_OWN, forms.validSend()), 200);
+
+      // act
+      const onTheDaySheSent = await programPageOn("2026-12-18T12:00:00.000Z");
+      const onThe13thDay = await programPageOn("2026-12-31T12:00:00.000Z");
+      const onThe14thDay = await programPageOn("2027-01-01T12:00:00.000Z");
+
+      // assert
+      expect(onTheDaySheSent).not.toContain(DUE);
+      expect(onThe13thDay).not.toContain(DUE);
+      expect(onThe14thDay).toContain(DUE);
+    });
+
+    it("keeps the due day when a new version is published", async () => {
+      // arrange
+      await anaWithVersionTwoPublished();
+
+      // act
+      const onThe13thDay = await programPageOn("2026-12-17T12:00:00.000Z");
+      const onThe14thDay = await programPageOn("2026-12-18T12:00:00.000Z");
+
+      // assert
+      expect(onThe13thDay).not.toContain(DUE);
+      expect(onThe14thDay).toContain(DUE);
+    });
+
+    it("still shows a due form she has started and not sent", async () => {
+      // arrange
+      await programs.beginnerPlanPublishedOn(VERSION_ONE_PUBLISHED_AT);
+      await rig.holdClock(new Date("2026-12-18T12:00:00.000Z"));
+      const sendId = await forms.formSendIdOf(ANA_OWN);
+      await expectStatus(
+        forms.keepUnfinished(ANA_OWN, { sendId, answers: VALID_ANSWERS }),
+        204,
+      );
+
+      // act
+      const page = await programPageOn("2026-12-18T12:00:00.000Z");
+
+      // assert
+      expect(page).toContain(DUE);
     });
 
     it("offers no check-in form before publication", async () => {

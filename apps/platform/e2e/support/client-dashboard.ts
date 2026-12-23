@@ -20,6 +20,7 @@ const NEEDS_DETAILS_LABEL = "Your coach needs a few more details";
 const ANSWER_PATH = "/client/onboarding?answer=1";
 const DASHBOARD_PATH = "/client";
 const GREETING = /^Welcome back\b/;
+const CHECK_IN_FORM_DUE_LINE = "Your check-in form is due";
 const PROFILE_PATH = "/client/profile";
 const NUDGE_LINES = [
   "Your weekly weigh-in is due",
@@ -70,6 +71,27 @@ export class ClientDashboard {
 
   private get answerNowLink() {
     return this.onboardingStatus.getByRole("link", { name: "Answer now" });
+  }
+
+  private get checkInFormDueLink() {
+    return this.page.getByRole("link", {
+      name: CHECK_IN_FORM_DUE_LINE,
+      exact: true,
+    });
+  }
+
+  async openCheckInFormByKeyboard(): Promise<void> {
+    await tabTo(this.page, this.checkInFormDueLink);
+    await this.page.keyboard.press("Enter");
+  }
+
+  async expectCheckInFormDue(): Promise<void> {
+    await expect(this.checkInFormDueLink).toBeVisible();
+  }
+
+  async expectNoCheckInFormDue(): Promise<void> {
+    await expect(this.programStatus).toBeVisible();
+    await expect(this.checkInFormDueLink).toHaveCount(0);
   }
 
   async open(): Promise<void> {

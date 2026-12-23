@@ -18,6 +18,7 @@ const SENT_FORM: SentForm = {
   sendId: "send-1",
   weeklyCallId: "call-7-dec",
   planWeek: 1,
+  sentAt: new Date("2026-12-05T12:00:00.000Z"),
 };
 const DRAFT: CheckInFormDraft = {
   overallFeeling: 4,
