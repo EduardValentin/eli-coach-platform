@@ -64,7 +64,7 @@ A local session can reach the PROD host as root; `docs/PROD_OPERATIONS.md` has t
 
 ## QA Testing
 
-The QA agent, and no other checking agent, adds its browser checks to the e2e suite as journeys: it first reads the suite and its configuration, then fits its scripts to how they are built. Every other agent that opens the app, such as the frontend auditor, keeps its scripts outside the repository.
+The QA agent, and no other checking agent, adds its browser checks to the e2e suite as journeys: it first reads the suite and its configuration, then fits its scripts to how they are built. It tags at most one or two of the journeys it adds for a piece of work `@critical`, the main path only, and the rest `@completeness`, so the critical run stays short. Every other agent that opens the app, such as the frontend auditor, keeps its scripts outside the repository.
 
 `pnpm dev <name>` is the only way to start the app locally. It gives you your own database and port and prints the URL; pick a name no other agent uses. Keep it running in the background and wait until the URL answers before testing. Never test against an app you did not start. Run `pnpm dev:down <name>` when you are done.
 
