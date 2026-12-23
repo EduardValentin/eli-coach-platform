@@ -64,8 +64,10 @@ A local session can reach the PROD host as root; `docs/PROD_OPERATIONS.md` has t
 
 ## QA Testing
 
-If a QA agent performs manual testing on the application using playwright scripts. Then the QA agent must first inspect our e2e testing suite and configuration to understand the current shape, and integrate it's scripts cleanly into our e2e suite.
+The QA agent, and no other checking agent, adds its browser checks to the e2e suite as journeys: it first reads the suite and its configuration, then fits its scripts to how they are built. Every other agent that opens the app, such as the frontend auditor, keeps its scripts outside the repository.
 
 `pnpm dev <name>` is the only way to start the app locally. It gives you your own database and port and prints the URL; pick a name no other agent uses. Keep it running in the background and wait until the URL answers before testing. Never test against an app you did not start. Run `pnpm dev:down <name>` when you are done.
 
-To sign in to the local app through Clerk, do what `apps/platform/e2e/support/fixtures.ts` does: call `setupClerkTestingToken({ page })` from `@clerk/testing/playwright` before navigating, and use a `<name>+clerk_test@evoa.fit` address with the one-time code `424242`. Delete the Clerk users you create when done (`apps/platform/e2e/support/clerk-users.ts`).
+The local app starts with no accounts and no client data. Create what the pages you check need in your own database, with the helpers `apps/platform/e2e/support/fixtures.ts` combines: Clerk users and their accounts, client records, and programs published as a signed-in coach. The app runs on the real clock, so to open a time window move the dates you seeded.
+
+To sign in through Clerk, do what the same file does: call `setupClerkTestingToken({ page })` from `@clerk/testing/playwright` before navigating, and use a `<name>+clerk_test@evoa.fit` address with the one-time code `424242`. Delete the Clerk users you create when done (`apps/platform/e2e/support/clerk-users.ts`).
