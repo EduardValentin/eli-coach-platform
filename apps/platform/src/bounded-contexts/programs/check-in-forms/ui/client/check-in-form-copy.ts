@@ -14,6 +14,7 @@ export const CHECK_IN_FORM_COPY = {
   back: "Program",
   title: "Check-in form",
   subtitle: "Tell your coach how your training went.",
+  due: { badge: "Due", line: "Your check-in form is due" },
   overallFeeling: {
     question: "How did you feel overall?",
     ends: { start: "Very low", end: "Great" },

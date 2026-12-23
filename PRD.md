@@ -281,7 +281,7 @@ Per Business Rule 53.
 
 2. From the moment version 1 is published, the Program page shows the plan and its plan weeks, nutrition and lifestyle, her published versions once there is more than one, and the document of her published version, and from version 2 what changed until she dismisses it, as Business Rule 37 describes.
 3. She is told each time a version is published, by email and in her bell; both lead to her Program page.
-4. Her Program page opens the check-in form (Business Rules 73 to 83) and leads to the check-in forms she has sent: a list at `/client/program/check-in-forms`, and each sent form on a page of its own (Business Rule 84).
+4. Her Program page opens the check-in form (Business Rules 73 to 83), shows when one is due (Business Rule 85), and leads to the check-in forms she has sent: a list at `/client/program/check-in-forms`, and each sent form on a page of its own (Business Rule 84).
 5. Post-MVP: set logging on the day's session.
 
 ### Workout Viewer and active tracking — Post-MVP

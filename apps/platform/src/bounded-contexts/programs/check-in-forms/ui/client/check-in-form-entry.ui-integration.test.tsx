@@ -24,6 +24,8 @@ const OPEN: OwnCheckInFormView = {
   sentForms: [],
 };
 
+const DUE: OwnCheckInFormView = { ...OPEN, now: "2026-12-18T12:00:00.000Z" };
+
 const SENT_WITH_A_CALL_AHEAD: OwnCheckInFormView = {
   ...OPEN,
   nextWeeklyCall: {
@@ -96,6 +98,43 @@ describe("the check-in form control on her Program page", () => {
       "href",
       CLIENT_CHECK_IN_FORM_PATH,
     );
+  });
+
+  it("says her check-in form is due in the link that opens it", () => {
+    // arrange, act
+    renderEntry(DUE);
+
+    // assert
+    expect(
+      screen.getByRole("link", { name: "Check-in form Due" }),
+    ).toHaveAttribute("href", CLIENT_CHECK_IN_FORM_PATH);
+  });
+
+  it("says nothing of a due form while she can send but none is due", () => {
+    // arrange, act
+    renderEntry(OPEN);
+
+    // assert
+    expect(screen.getByRole("link")).toHaveAccessibleName("Check-in form");
+    expect(screen.queryByText("Due")).not.toBeInTheDocument();
+  });
+
+  it("says nothing of a due form once her turn's form is sent", () => {
+    // arrange, act
+    renderEntry({
+      ...DUE,
+      sentForms: [
+        {
+          weeklyCallId: null,
+          planWeek: 3,
+          sentAt: "2026-12-18T10:00:00.000Z",
+        },
+      ],
+    });
+
+    // assert
+    expect(screen.getByRole("button")).toHaveAccessibleName("Check-in form");
+    expect(screen.queryByText("Due")).not.toBeInTheDocument();
   });
 
   it("cannot be operated while her turn's form is sent, and gives the reason on focus with her next weekly call's time in her time zone", async () => {

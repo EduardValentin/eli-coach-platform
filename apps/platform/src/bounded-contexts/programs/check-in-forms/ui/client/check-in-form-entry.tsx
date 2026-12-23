@@ -1,5 +1,6 @@
 import { useCalendarDayTimeZone } from "~/shared/design-system/lib";
 import {
+  Badge,
   Button,
   buttonVariants,
   DisabledActionHint,
@@ -8,6 +9,7 @@ import { Link } from "react-router";
 
 import {
   checkInFormStandingOf,
+  isCheckInFormDue,
   type OwnCheckInFormView,
 } from "~/bounded-contexts/programs/check-in-forms/public/own-check-in-form";
 
@@ -32,6 +34,12 @@ export function CheckInFormEntry({ view, href }: CheckInFormEntryProps) {
         to={href}
       >
         {CHECK_IN_FORM_COPY.title}
+        {isCheckInFormDue(view, timeZone) && (
+          <>
+            {" "}
+            <Badge tone="pending">{CHECK_IN_FORM_COPY.due.badge}</Badge>
+          </>
+        )}
       </Link>
     );
   }
