@@ -16,6 +16,7 @@ const dialect = new PgDialect();
 const CLIENT_ID = "8f9a2c41-3b7e-4d55-9c1a-6e2f0b7d4c02";
 
 const SENT_ROW = {
+  id: "3a4b5c6d-7e8f-4a9b-8c0d-1e2f3a4b5c6d",
   sendId: "1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f",
   weeklyCallId: "6f2b9c1e-4d3a-4e8b-9a7c-1d2e3f4a5b6c",
   planWeek: 2,
@@ -74,6 +75,7 @@ describe("PostgresCheckInFormsRepository#listSent", () => {
     // assert
     expect(sentForms).toEqual([SENT_ROW]);
     expect(columnNamesOf(database.selectionOf())).toEqual([
+      "id",
       "send_id",
       "weekly_call_id",
       "plan_week",
@@ -107,6 +109,7 @@ describe("PostgresCheckInFormsRepository#listSentLocked", () => {
       database.select.mock.invocationCallOrder[0],
     );
     expect(columnNamesOf(database.selectionOf())).toEqual([
+      "id",
       "send_id",
       "weekly_call_id",
       "plan_week",

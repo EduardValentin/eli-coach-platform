@@ -34,13 +34,12 @@ function attachment(
     reference: { storageKey: `client-her/${id}.bin`, keyId: "unit" },
   };
 
-  return options.sent
-    ? CheckInFormAttachment.reconstitute({
-        ...added,
-        formId: "form-1",
-        position: 0,
-      })
-    : CheckInFormAttachment.added(added);
+  return CheckInFormAttachment.reconstitute({
+    ...added,
+    formId: options.sent ? "form-1" : null,
+    position: options.sent ? 0 : null,
+    unfinishedFormChangedAt: null,
+  });
 }
 
 function createOpen(
@@ -123,7 +122,7 @@ describe("OpenCheckInFormAttachmentUseCase", () => {
     expect(setup.incidents).toEqual([]);
   });
 
-  it("answers not found for her own file 24 hours after she added it, without an incident", async () => {
+  it("answers not found for her own file with no unfinished form 24 hours after she added it, without an incident", async () => {
     // arrange
     const setup = createOpen(
       [attachment("old", { storedAt: new Date("2026-12-13T10:00:00.000Z") })],

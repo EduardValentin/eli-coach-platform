@@ -22,6 +22,7 @@ export class PostgresCheckInFormsRepository implements CheckInFormsPort {
   listSent(clientId: string): Promise<SentForm[]> {
     return this.executor
       .select({
+        id: checkInFormsTable.id,
         sendId: checkInFormsTable.sendId,
         weeklyCallId: checkInFormsTable.weeklyCallId,
         planWeek: checkInFormsTable.planWeek,

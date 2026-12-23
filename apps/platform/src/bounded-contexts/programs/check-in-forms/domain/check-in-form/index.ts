@@ -18,6 +18,10 @@ export {
   type CheckInFormField,
   type CheckInFormProblem,
 } from "./check-in-form-answers";
+export {
+  KeepUnfinishedCheckInFormUseCase,
+  type KeepUnfinishedCheckInFormResult,
+} from "./keep-unfinished-check-in-form-use-case";
 export { ListOwnSentCheckInFormsUseCase } from "./list-own-sent-check-in-forms-use-case";
 export { OpenCheckInFormAttachmentUseCase } from "./open-check-in-form-attachment-use-case";
 export { RemoveCheckInFormAttachmentUseCase } from "./remove-check-in-form-attachment-use-case";
@@ -29,6 +33,10 @@ export {
   ReadOwnCheckInFormUseCase,
   type OwnCheckInFormReading,
 } from "./read-own-check-in-form-use-case";
+export {
+  ReadOwnUnfinishedCheckInFormUseCase,
+  type OwnUnfinishedCheckInFormReading,
+} from "./read-own-unfinished-check-in-form-use-case";
 export { ReadOwnSentCheckInFormUseCase } from "./read-own-sent-check-in-form-use-case";
 export {
   RecordCheckInFormAttachmentUseCase,
@@ -43,6 +51,10 @@ export {
   type StoreCheckInFormAttachmentFileResult,
 } from "./store-check-in-form-attachment-file-use-case";
 export type { AttachmentIncidentsPort } from "./attachment-incidents-port";
+export {
+  EMPTY_CHECK_IN_FORM_DRAFT,
+  UnfinishedCheckInForm,
+} from "./unfinished-check-in-form";
 export type { CheckInFormAttachmentStorePort } from "./check-in-form-attachment-store-port";
 export type { CheckInFormAttachmentsPort } from "./check-in-form-attachments-port";
 export type { CheckInFormIdsPort } from "./check-in-form-ids-port";
@@ -55,5 +67,6 @@ export type {
   PublishedProgram,
   PublishedProgramPort,
 } from "./published-program-port";
+export type { UnfinishedCheckInFormsPort } from "./unfinished-check-in-forms-port";
 export type { WeeklyCallsPort } from "./weekly-calls-port";
 export type { ZonedDaysPort } from "./zoned-days-port";

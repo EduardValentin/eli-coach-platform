@@ -88,4 +88,78 @@ describe("CheckInForm", () => {
     expect(form.isOwnedBy(snapshot.clientId)).toBe(true);
     expect(form.isOwnedBy("someone-else")).toBe(false);
   });
+
+  it("was sent with the same answers and the same files in the same order, and with nothing else", () => {
+    // arrange
+    const answers = validAnswers();
+    const form = CheckInForm.reconstitute({
+      id: "form-1",
+      clientId: "client-1",
+      programId: "program-1",
+      sendId: "send-1",
+      sentAt: new Date("2026-12-19T16:42:00.000Z"),
+      planWeek: 3,
+      weeklyCallId: null,
+      answers: answers.toSnapshot(),
+    });
+    const changed = CheckInFormAnswers.from({
+      overallFeeling: 4,
+      energy: 3,
+      sleep: 5,
+      sessionsDone: 3,
+      wentWell: "Hit every squat.",
+      wasHard: "Late evenings.",
+      pain: false,
+      painWhere: "",
+      painWhen: "",
+      nutritionEase: 2,
+      nutritionComment: "",
+      anythingElse: "",
+    });
+    if (changed.status === "invalid") {
+      throw new Error("expected valid answers");
+    }
+
+    // act
+    const sameSend = form.wasSentWith({
+      answers,
+      attachmentIds: ["a", "b"],
+      tiedAttachmentIds: ["a", "b"],
+    });
+    const otherAnswers = form.wasSentWith({
+      answers: changed.answers,
+      attachmentIds: ["a", "b"],
+      tiedAttachmentIds: ["a", "b"],
+    });
+    const otherOrder = form.wasSentWith({
+      answers,
+      attachmentIds: ["b", "a"],
+      tiedAttachmentIds: ["a", "b"],
+    });
+    const fewerFiles = form.wasSentWith({
+      answers,
+      attachmentIds: ["a"],
+      tiedAttachmentIds: ["a", "b"],
+    });
+    const moreFiles = form.wasSentWith({
+      answers,
+      attachmentIds: ["a", "b", "c"],
+      tiedAttachmentIds: ["a", "b"],
+    });
+
+    // assert
+    expect({
+      sameSend,
+      otherAnswers,
+      otherOrder,
+      fewerFiles,
+      moreFiles,
+    }).toEqual({
+      sameSend: true,
+      otherAnswers: false,
+      otherOrder: false,
+      fewerFiles: false,
+      moreFiles: false,
+    });
+  });
 });

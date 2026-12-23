@@ -276,7 +276,7 @@ describe("a check-in form she sent", () => {
 });
 
 async function anaSentPainfulWithFiles(): Promise<SentWithFiles> {
-  const sendId = randomUUID();
+  const sendId = await forms.formSendIdOf(ANA_OWN);
   const photo = await forms.addedAttachmentId(ANA_OWN, {
     sendId,
     name: "page-1.jpg",

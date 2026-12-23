@@ -4,6 +4,7 @@ import {
   CheckInFormAttachment,
   MAX_ATTACHMENTS_PER_FORM,
 } from "~/bounded-contexts/programs/check-in-forms/public/check-in-form-attachments";
+import type { KeptFileView } from "~/bounded-contexts/programs/check-in-forms/public/unfinished-check-in-form";
 
 type LogPageState =
   | "waiting"
@@ -27,7 +28,8 @@ export type LogPage = {
   key: string;
   /** Made by her browser when she picked the file, and kept for every try. */
   attachmentId: string;
-  file: File;
+  /** Null for a file kept from an earlier visit. */
+  file: File | null;
   name: string;
   state: LogPageState;
   refusal: AttachmentRefusal | null;
@@ -80,6 +82,22 @@ const SEND_HOLDING_STATES: readonly LogPageState[] = [
 const MAYBE_STORED_STATES: readonly LogPageState[] = ["uploading", "failed"];
 
 export const EMPTY_LOG_PAGE_LIST: LogPageList = { pages: [], events: [] };
+
+export function logPageListOf(kept: readonly KeptFileView[]): LogPageList {
+  return {
+    pages: kept.map((attachment) => ({
+      key: attachment.id,
+      attachmentId: attachment.id,
+      file: null,
+      name: attachment.name,
+      state: "added",
+      refusal: null,
+      attachment,
+      notRemoved: false,
+    })),
+    events: [],
+  };
+}
 
 export function roomIn(list: LogPageList): number {
   return (

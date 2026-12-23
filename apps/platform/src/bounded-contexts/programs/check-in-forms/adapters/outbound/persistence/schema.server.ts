@@ -5,6 +5,7 @@ import {
   check,
   index,
   integer,
+  jsonb,
   smallint,
   text,
   timestamp,
@@ -13,6 +14,7 @@ import {
   type PgColumn,
 } from "drizzle-orm/pg-core";
 
+import type { CheckInFormDraft } from "~/bounded-contexts/programs/check-in-forms/domain/check-in-form";
 import { checkInsTable } from "~/bounded-contexts/clients/check-ins/adapters/outbound/persistence/schema.server";
 import { clientsTable } from "~/bounded-contexts/clients/clients/adapters/outbound/persistence/schema.server";
 import { programsTable } from "~/bounded-contexts/programs/training-programs/adapters/outbound/persistence/schema.server";
@@ -155,5 +157,20 @@ export const checkInFormAttachmentsTable = appSchema.table(
       "check_in_form_attachments_form_with_position_check",
       sql`(${table.formId} is null) = (${table.position} is null)`,
     ),
+  ],
+);
+
+export const unfinishedCheckInFormsTable = appSchema.table(
+  "unfinished_check_in_forms",
+  {
+    clientId: uuid("client_id")
+      .primaryKey()
+      .references(() => clientsTable.id),
+    sendId: uuid("send_id").notNull(),
+    answers: jsonb("answers").$type<CheckInFormDraft>().notNull(),
+    changedAt: timestamp("changed_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    index("unfinished_check_in_forms_changed_at_index").on(table.changedAt),
   ],
 );

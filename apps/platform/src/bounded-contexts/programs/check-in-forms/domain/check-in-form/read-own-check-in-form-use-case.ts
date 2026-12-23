@@ -10,6 +10,7 @@ export type OwnCheckInFormReading =
   | { status: "no-form" }
   | {
       status: "form";
+      clientId: string;
       now: Date;
       dayOne: Date;
       nextWeeklyCall: WeeklyCall | null;
@@ -50,6 +51,7 @@ export class ReadOwnCheckInFormUseCase {
 
     return {
       status: "form",
+      clientId,
       now,
       dayOne: program.dayOne,
       nextWeeklyCall,

@@ -5,6 +5,7 @@ import {
   EMPTY_LOG_PAGE_LIST,
   hasGonePage,
   holdingSendIn,
+  logPageListOf,
   logPageListReducer,
   nextToUpload,
   roomIn,
@@ -58,6 +59,10 @@ function failedAs(list: ReturnType<typeof listWith>, name: string) {
     key: `key-${name}`,
     outcome: { status: "failed" },
   });
+}
+
+function keptFile(name: string, kind: "image" | "pdf" = "image") {
+  return { id: `kept-${name}`, kind, name, sizeBytes: 4096 };
 }
 
 const statesOf = (list: ReturnType<typeof listWith>) =>
@@ -280,7 +285,7 @@ describe("log page list", () => {
 
     // assert
     expect(result.pages[0]?.state).toBe("failed");
-    expect(result.pages[0]?.file.name).toBe("a.jpg");
+    expect(result.pages[0]?.file?.name).toBe("a.jpg");
     expect(roomIn(result)).toBe(9);
     expect(result.events).toEqual([
       { kind: "failed", name: "a.jpg", refusal: null },
@@ -389,5 +394,83 @@ describe("log page list", () => {
 
     // assert
     expect(notUp.map((page) => page.name)).toEqual(["b.jpg", "c.jpg", "d.jpg"]);
+  });
+
+  it("lists her kept files as added pages in her order, under their ids, with nothing to report", () => {
+    // arrange
+    const kept = [keptFile("a.jpg"), keptFile("log.pdf", "pdf")];
+
+    // act
+    const list = logPageListOf(kept);
+
+    // assert
+    expect(list.pages).toEqual([
+      {
+        key: "kept-a.jpg",
+        attachmentId: "kept-a.jpg",
+        file: null,
+        name: "a.jpg",
+        state: "added",
+        refusal: null,
+        attachment: kept[0],
+        notRemoved: false,
+      },
+      {
+        key: "kept-log.pdf",
+        attachmentId: "kept-log.pdf",
+        file: null,
+        name: "log.pdf",
+        state: "added",
+        refusal: null,
+        attachment: kept[1],
+        notRemoved: false,
+      },
+    ]);
+    expect(list.events).toEqual([]);
+    expect(addedAttachmentIdsOf(list)).toEqual(["kept-a.jpg", "kept-log.pdf"]);
+  });
+
+  it("counts ten kept files, so another pick is refused as too many", () => {
+    // arrange
+    const list = logPageListOf(
+      Array.from({ length: 10 }, (_, index) => keptFile(`page-${index}.jpg`)),
+    );
+
+    // act
+    const result = logPageListReducer(list, {
+      type: "picked",
+      picks: [pick("more.jpg")],
+    });
+
+    // assert
+    expect(roomIn(list)).toBe(0);
+    expect(result.pages.at(-1)).toMatchObject({
+      state: "refused",
+      refusal: "too-many",
+    });
+    expect(nextToUpload(result)).toBeNull();
+  });
+
+  it("removes a kept page as an uploaded one, and keeps it added with a problem when the removal fails", () => {
+    // arrange
+    const list = logPageListOf([keptFile("a.jpg")]);
+
+    // act
+    const removing = logPageListReducer(list, {
+      type: "removal-started",
+      key: "kept-a.jpg",
+    });
+    const failed = logPageListReducer(removing, {
+      type: "removal-failed",
+      key: "kept-a.jpg",
+    });
+
+    // assert
+    expect(statesOf(removing)).toEqual(["removing"]);
+    expect(holdingSendIn(removing).map((page) => page.name)).toEqual(["a.jpg"]);
+    expect(failed.pages[0]).toMatchObject({ state: "added", notRemoved: true });
+    expect(failed.events).toEqual([
+      { kind: "not-removed", name: "a.jpg", refusal: null },
+    ]);
   });
 });

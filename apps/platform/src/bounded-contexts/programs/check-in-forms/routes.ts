@@ -20,6 +20,10 @@ export const checkInFormsApiRoutes = [
     "./adapters/inbound/http/client/own-check-in-form-submission.ts",
   ),
   route(
+    CHECK_IN_FORMS_API_PATHS.unfinished.slice(1),
+    "./adapters/inbound/http/client/own-unfinished-check-in-form.ts",
+  ),
+  route(
     CHECK_IN_FORMS_API_PATHS.attachments.slice(1),
     "./adapters/inbound/http/attachments/check-in-form-attachments.ts",
   ),

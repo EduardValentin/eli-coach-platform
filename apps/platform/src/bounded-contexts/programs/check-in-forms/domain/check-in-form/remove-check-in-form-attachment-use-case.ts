@@ -7,6 +7,7 @@ import type { CheckInFormAttachmentsPort } from "./check-in-form-attachments-por
 import type { CheckInFormsPort } from "./check-in-forms-port";
 import type { ClockPort } from "../clock-port";
 import type { OwnClientPort } from "./own-client-port";
+import type { UnfinishedCheckInFormsPort } from "./unfinished-check-in-forms-port";
 
 export type RemoveCheckInFormAttachmentResult =
   /** The file is for the caller to delete once the unit of work commits. */
@@ -26,6 +27,7 @@ type RemoveCheckInFormAttachmentUseCaseOptions = {
     CheckInFormAttachmentsPort,
     "findById" | "removeUnsent"
   >;
+  unfinishedCheckInFormsPort: Pick<UnfinishedCheckInFormsPort, "noteChange">;
   attachmentIncidentsPort: AttachmentIncidentsPort;
   clockPort: ClockPort;
 };
@@ -55,10 +57,8 @@ export class RemoveCheckInFormAttachmentUseCase {
       return { status: "not-found" };
     }
 
-    const standing = attachment.standingFor({
-      clientId,
-      now: this.options.clockPort.now(),
-    });
+    const now = this.options.clockPort.now();
+    const standing = attachment.standingFor({ clientId, now });
     if (standing === "refused") {
       this.options.attachmentIncidentsPort.attachmentAccessRefused({
         requesterRole: command.requester.role,
@@ -75,9 +75,20 @@ export class RemoveCheckInFormAttachmentUseCase {
     const removal = await this.options.checkInFormAttachmentsPort.removeUnsent(
       command.attachmentId,
     );
+    if (removal !== "removed") {
+      return { status: "not-found" };
+    }
 
-    return removal === "removed"
-      ? { status: "removed", file: attachment.toSnapshot().reference }
-      : { status: "not-found" };
+    const { clientId: ownerId, sendId, reference } = attachment.toSnapshot();
+    // A file left from a sent form has an older send identity, which would replace her current one.
+    if (attachment.isKeptWithUnfinishedForm()) {
+      await this.options.unfinishedCheckInFormsPort.noteChange({
+        clientId: ownerId,
+        sendId,
+        at: now,
+      });
+    }
+
+    return { status: "removed", file: reference };
   }
 }

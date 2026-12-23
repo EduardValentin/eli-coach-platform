@@ -99,6 +99,13 @@ export const CHECK_IN_FORM_COPY = {
   sendFailed:
     "Your check-in form was not sent. Check your connection and try again.",
   alreadySent: "You already sent your check-in form, so this one was not sent.",
+  saving: "Saving…",
+  saved: "Saved",
+  notSaved: "Not saved yet. We'll keep trying.",
+  changesNotSaved:
+    "You already sent your check-in form, so these changes are not saved.",
+  notAvailable:
+    "This check-in form is not available, so these changes are not saved.",
   sentTitle: "Your check-in form is sent",
   sentReason: "You sent your check-in form.",
   noForm: {

@@ -3,10 +3,12 @@ import { createUnitOfWork } from "~/shared/database/index.server";
 import {
   DiscardCheckInFormAttachmentFilesUseCase,
   DiscardUnrecordedCheckInFormAttachmentFileUseCase,
+  KeepUnfinishedCheckInFormUseCase,
   ListOwnSentCheckInFormsUseCase,
   OpenCheckInFormAttachmentUseCase,
   ReadOwnCheckInFormUseCase,
   ReadOwnSentCheckInFormUseCase,
+  ReadOwnUnfinishedCheckInFormUseCase,
   RecordCheckInFormAttachmentUseCase,
   RemoveCheckInFormAttachmentUseCase,
   RemoveExpiredAttachmentsUseCase,
@@ -36,7 +38,8 @@ import { WallClockZonedDaysAdapter } from "~/bounded-contexts/programs/check-in-
 import { createCheckInFormAttachmentStoreAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/persistence/check-in-form-attachments/create-check-in-form-attachment-store-adapter.server";
 import { PostgresCheckInFormAttachmentsRepository } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/persistence/check-in-form-attachments/postgres-check-in-form-attachments-repository.server";
 import { PostgresCheckInFormsRepository } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/persistence/check-in-forms/postgres-check-in-forms-repository.server";
-import { RandomCheckInFormIdsAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/persistence/check-in-forms/random-check-in-form-ids-adapter.server";
+import { CheckInFormIdsAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/persistence/check-in-forms/check-in-form-ids-adapter.server";
+import { PostgresUnfinishedCheckInFormsRepository } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/persistence/unfinished-check-in-forms/postgres-unfinished-check-in-forms-repository.server";
 import { SalesCoachingEndedAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/sales/sales-coaching-ended-adapter.server";
 import { TrainingProgramsPublishedProgramAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/training-programs/training-programs-published-program-adapter.server";
 
@@ -77,9 +80,11 @@ export function composeCheckInFormsFeature(
       handles.coachingEndedFacade,
     ),
     checkInFormsPort: postgresCheckInFormsRepository,
-    checkInFormIdsPort: new RandomCheckInFormIdsAdapter(),
+    checkInFormIdsPort: new CheckInFormIdsAdapter(),
   };
   const unitOfWork = createUnitOfWork(handles.database);
+  const unfinishedCheckInFormsPort =
+    new PostgresUnfinishedCheckInFormsRepository(handles.database);
   const checkInFormAttachmentsPort =
     new PostgresCheckInFormAttachmentsRepository(handles.database);
   const checkInFormsIncidentsAdapter = new CheckInFormsIncidentsAdapter(
@@ -87,9 +92,14 @@ export function composeCheckInFormsFeature(
   );
   const checkInFormAttachmentStorePort =
     createCheckInFormAttachmentStoreAdapter(handles.clientMediaConfig);
+  const discardCheckInFormAttachmentFilesUseCase =
+    new DiscardCheckInFormAttachmentFilesUseCase({
+      checkInFormAttachmentStorePort,
+    });
   const removeExpiredAttachmentsUseCase = new RemoveExpiredAttachmentsUseCase({
     checkInFormAttachmentsPort,
     checkInFormAttachmentStorePort,
+    unfinishedCheckInFormsPort,
     clockPort: handles.clockPort,
   });
 
@@ -110,6 +120,7 @@ export function composeCheckInFormsFeature(
         new RecordCheckInFormAttachmentUseCase({
           ...formReads,
           ...formWrites,
+          unfinishedCheckInFormsPort,
           checkInFormAttachmentsPort,
         }),
       openCheckInFormAttachmentUseCase: new OpenCheckInFormAttachmentUseCase({
@@ -123,14 +134,12 @@ export function composeCheckInFormsFeature(
         new RemoveCheckInFormAttachmentUseCase({
           ownClientPort: formReads.ownClientPort,
           checkInFormsPort: formWrites.checkInFormsPort,
+          unfinishedCheckInFormsPort,
           checkInFormAttachmentsPort,
           attachmentIncidentsPort: checkInFormsIncidentsAdapter,
           clockPort: handles.clockPort,
         }),
-      discardCheckInFormAttachmentFilesUseCase:
-        new DiscardCheckInFormAttachmentFilesUseCase({
-          checkInFormAttachmentStorePort,
-        }),
+      discardCheckInFormAttachmentFilesUseCase,
       discardUnrecordedCheckInFormAttachmentFileUseCase:
         new DiscardUnrecordedCheckInFormAttachmentFileUseCase({
           checkInFormAttachmentsPort,
@@ -143,13 +152,27 @@ export function composeCheckInFormsFeature(
         ...formReads,
         checkInFormsPort: postgresCheckInFormsRepository,
       }),
+      readOwnUnfinishedCheckInFormUseCase:
+        new ReadOwnUnfinishedCheckInFormUseCase({
+          checkInFormIdsPort: formWrites.checkInFormIdsPort,
+          unfinishedCheckInFormsPort,
+          checkInFormAttachmentsPort,
+        }),
       sendCheckInFormUseCase: new SendCheckInFormUseCase({
         ...formReads,
         ...formWrites,
         zonedDaysPort: new WallClockZonedDaysAdapter(),
         checkInFormAttachmentsPort,
         checkInFormAttachmentStorePort,
+        unfinishedCheckInFormsPort,
       }),
+      keepUnfinishedCheckInFormUseCase: new KeepUnfinishedCheckInFormUseCase({
+        ...formReads,
+        ...formWrites,
+        unfinishedCheckInFormsPort,
+        checkInFormAttachmentsPort,
+      }),
+      discardCheckInFormAttachmentFilesUseCase,
       unitOfWork,
     }),
     ownSentCheckInFormsController: new OwnSentCheckInFormsController({

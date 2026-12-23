@@ -9,10 +9,13 @@ import {
   MAX_UNSENT_ATTACHMENTS_PER_CLIENT,
 } from "./check-in-form-attachment";
 import type { CheckInFormAttachmentsPort } from "./check-in-form-attachments-port";
+import type { CheckInFormIdsPort } from "./check-in-form-ids-port";
 import type { CheckInFormsPort } from "./check-in-forms-port";
 import type { CoachingEndedPort } from "./coaching-ended-port";
+import { endGoneUnfinishedCheckInForm } from "./end-gone-unfinished-check-in-form";
 import type { PublishedProgramPort } from "./published-program-port";
 import type { StoredAttachmentFile } from "./store-check-in-form-attachment-file-use-case";
+import type { UnfinishedCheckInFormsPort } from "./unfinished-check-in-forms-port";
 
 export type RecordCheckInFormAttachmentResult =
   | { status: "refused"; refusal: AttachmentRefusal }
@@ -33,6 +36,11 @@ type RecordCheckInFormAttachmentUseCaseOptions = {
   coachingEndedPort: CoachingEndedPort;
   publishedProgramPort: PublishedProgramPort;
   checkInFormsPort: Pick<CheckInFormsPort, "listSentLocked">;
+  checkInFormIdsPort: Pick<CheckInFormIdsPort, "sendIdAfter">;
+  unfinishedCheckInFormsPort: Pick<
+    UnfinishedCheckInFormsPort,
+    "findOf" | "removeOf" | "noteChange"
+  >;
   checkInFormAttachmentsPort: Pick<
     CheckInFormAttachmentsPort,
     "add" | "listUnsentOf" | "removeUnsent"
@@ -68,7 +76,15 @@ export class RecordCheckInFormAttachmentUseCase {
       return room;
     }
 
-    const droppedFiles = await this.dropOldest(room.droppable);
+    const droppedFiles = [
+      ...(await endGoneUnfinishedCheckInForm({
+        clientId,
+        now: storedAt,
+        unfinishedCheckInFormsPort: this.options.unfinishedCheckInFormsPort,
+        checkInFormAttachmentsPort: this.options.checkInFormAttachmentsPort,
+      })),
+      ...(await this.dropOldest(room.droppable)),
+    ];
     const attachment = {
       id: command.file.id,
       kind: command.file.kind,
@@ -87,6 +103,11 @@ export class RecordCheckInFormAttachmentUseCase {
         reference: command.file.reference,
       }),
     );
+    await this.options.unfinishedCheckInFormsPort.noteChange({
+      clientId,
+      sendId: command.sendId,
+      at: storedAt,
+    });
 
     return { status: "added", attachment, droppedFiles };
   }
@@ -111,7 +132,11 @@ export class RecordCheckInFormAttachmentUseCase {
     const sentForms = await this.options.checkInFormsPort.listSentLocked(
       adding.clientId,
     );
-    if (sentForms.some((form) => form.sendId === adding.sendId)) {
+    const nextSendId = this.options.checkInFormIdsPort.sendIdAfter({
+      clientId: adding.clientId,
+      sentForms: sentForms.length,
+    });
+    if (adding.sendId !== nextSendId) {
       return { status: "refused", refusal: "already-sent" };
     }
 

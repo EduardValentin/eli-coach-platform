@@ -195,7 +195,7 @@ export const PRIVACY_POLICY = {
             {
               term: "Coaching and training data",
               description: [
-                "For clients: the onboarding profile (name, age, gender), unit preferences, calorie and macro targets, training goals, assigned plans, logged workouts (weights, repetitions, rest times, exercise swaps, personal records), check-in schedules, the answers in the check-in forms you send your coach (how you felt, your energy and sleep, the sessions you did, what went well and what was hard, how easy the nutrition guidance was to follow, and your comments), the photos or PDF of your log pages that you attach to a check-in form, with each file's name, type, size and the time you added it, and messages exchanged with the coach.",
+                "For clients: the onboarding profile (name, age, gender), unit preferences, calorie and macro targets, training goals, assigned plans, logged workouts (weights, repetitions, rest times, exercise swaps, personal records), check-in schedules, the answers in the check-in forms you send your coach (how you felt, your energy and sleep, the sessions you did, what went well and what was hard, how easy the nutrition guidance was to follow, and your comments), the answers you have entered in a check-in form and not yet sent, the photos or PDF of your log pages that you attach to a check-in form, with each file's name, type, size and the time you added it, and messages exchanged with the coach.",
               ],
             },
             {
@@ -213,7 +213,7 @@ export const PRIVACY_POLICY = {
             {
               term: "Menstrual cycle and health data",
               description: [
-                "Only with your explicit consent: cycle regularity, average cycle and period lengths, health conditions, common symptoms, period log entries with dates, flow intensity, symptoms, and optional notes, and any pain or discomfort you report in a check-in form, with where and when you feel it.",
+                "Only with your explicit consent: cycle regularity, average cycle and period lengths, health conditions, common symptoms, period log entries with dates, flow intensity, symptoms, and optional notes, and any pain or discomfort you report in a check-in form, sent or not yet sent, with where and when you feel it.",
               ],
             },
             {
@@ -421,7 +421,7 @@ export const PRIVACY_POLICY = {
         {
           kind: "paragraph",
           content: [
-            "Pain or discomfort you report in a check-in form, with where and when you feel it, is special-category data too. Evoa Fitness processes it only under the explicit consent collected during client onboarding, and it is visible only to you and your coach.",
+            "Pain or discomfort you report in a check-in form, sent or not yet sent, with where and when you feel it, is special-category data too. Evoa Fitness processes it only under the explicit consent collected during client onboarding, and it is visible only to you and your coach.",
           ],
         },
         {
@@ -679,7 +679,7 @@ export const PRIVACY_POLICY = {
               "A progress photo is deleted when you remove it in the app, when you withdraw your consent, or when your account data is erased, and at the latest with the rest of your coaching data.",
             ],
             [
-              "A file you add to a check-in form and do not send is deleted within a day of adding it, and one you remove before sending is deleted at once. Files you sent are kept with your check-in form and removed with the rest of your coaching data.",
+              "Answers you enter in a check-in form and do not send, and the files you add to it, are deleted 30 days after you last changed the form, and a file you remove before sending is deleted at once. Files you sent are kept with your check-in form and removed with the rest of your coaching data.",
             ],
             [
               "A file shared by your coach is deleted when your coach removes it or when your account data is erased, and at the latest with the rest of your coaching data. After your coaching ends you can no longer open shared files in the app, and they stay on your coach's record of you until they are deleted.",

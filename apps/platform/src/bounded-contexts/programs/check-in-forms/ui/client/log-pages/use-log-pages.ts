@@ -7,14 +7,18 @@ import {
   ATTACHMENT_UPLOAD_PARTS,
   attachmentAddedSchema,
   attachmentRefusedSchema,
+  type AttachmentRefusal,
 } from "~/bounded-contexts/programs/check-in-forms/public/check-in-form-attachments";
 import {
   CHECK_IN_FORMS_API_PATHS,
   checkInFormAttachmentPath,
 } from "~/bounded-contexts/programs/check-in-forms/public/paths";
+import type { KeptFileView } from "~/bounded-contexts/programs/check-in-forms/public/unfinished-check-in-form";
+
+import type { Refusal } from "../unfinished-form-sync";
 
 import {
-  EMPTY_LOG_PAGE_LIST,
+  logPageListOf,
   logPageListReducer,
   mayBeStored,
   nextToUpload,
@@ -36,6 +40,12 @@ export type LogPages = {
 
 const UPLOAD_FAILED: LogPageUploadOutcome = { status: "failed" };
 
+const CLOSED_FORM_REFUSALS: Partial<Record<AttachmentRefusal, Refusal>> = {
+  "already-sent": "already-sent",
+  "no-program": "unavailable",
+  "coaching-ended": "unavailable",
+};
+
 function uploadOutcomeOf(answer: unknown): LogPageUploadOutcome {
   const added = attachmentAddedSchema.safeParse(answer);
   if (added.success) {
@@ -55,17 +65,29 @@ function fractionOf(upload: UploadState): number {
   return upload.state === "preparing" ? 1 : 0;
 }
 
-function uploadBodyOf(page: LogPage, sendId: string): FormData {
+function uploadBodyOf(upload: {
+  file: File;
+  attachmentId: string;
+  sendId: string;
+}): FormData {
   const body = new FormData();
-  body.append(ATTACHMENT_UPLOAD_PARTS.file, page.file);
-  body.append(ATTACHMENT_UPLOAD_PARTS.attachmentId, page.attachmentId);
-  body.append(ATTACHMENT_UPLOAD_PARTS.sendId, sendId);
+  body.append(ATTACHMENT_UPLOAD_PARTS.file, upload.file);
+  body.append(ATTACHMENT_UPLOAD_PARTS.attachmentId, upload.attachmentId);
+  body.append(ATTACHMENT_UPLOAD_PARTS.sendId, upload.sendId);
 
   return body;
 }
 
-export function useLogPages(sendId: string): LogPages {
-  const [list, dispatch] = useReducer(logPageListReducer, EMPTY_LOG_PAGE_LIST);
+export function useLogPages({
+  kept,
+  onRefused,
+  sendId,
+}: {
+  sendId: string;
+  kept: readonly KeptFileView[];
+  onRefused: (refusal: Refusal) => void;
+}): LogPages {
+  const [list, dispatch] = useReducer(logPageListReducer, kept, logPageListOf);
   const { data, reset, state, submit } = useFetcher<unknown>();
   const submitRemoval = useSubmit();
   const upload = useUploadState(attachmentUploadProgress, state);
@@ -80,24 +102,29 @@ export function useLogPages(sendId: string): LogPages {
       if (data === current.dataBefore) return;
 
       uploading.current = null;
-      dispatch({
-        type: "upload-settled",
-        key: current.key,
-        outcome: uploadOutcomeOf(data),
-      });
+      const outcome = uploadOutcomeOf(data);
+      dispatch({ type: "upload-settled", key: current.key, outcome });
+      const closed =
+        outcome.status === "refused" && CLOSED_FORM_REFUSALS[outcome.refusal];
+      if (closed) onRefused(closed);
       return;
     }
-    if (!next) return;
+    if (!next?.file) return;
 
     uploading.current = { key: next.key, dataBefore: data };
     dispatch({ type: "upload-started", key: next.key });
-    void submit(uploadBodyOf(next, sendId), {
+    const body = uploadBodyOf({
+      file: next.file,
+      attachmentId: next.attachmentId,
+      sendId,
+    });
+    void submit(body, {
       action: CHECK_IN_FORMS_API_PATHS.attachments,
       defaultShouldRevalidate: false,
       encType: "multipart/form-data",
       method: "post",
     });
-  }, [data, next, sendId, state, submit]);
+  }, [data, next, onRefused, sendId, state, submit]);
 
   const add = useCallback((files: File[]) => {
     dispatch({

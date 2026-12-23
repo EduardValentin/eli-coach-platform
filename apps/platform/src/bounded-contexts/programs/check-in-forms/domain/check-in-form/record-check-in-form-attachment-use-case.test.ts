@@ -6,9 +6,15 @@ import type { CheckInFormsPort } from "./check-in-forms-port";
 import type { SentForm } from "./form-turn";
 import { RecordCheckInFormAttachmentUseCase } from "./record-check-in-form-attachment-use-case";
 import type { StoredAttachmentFile } from "./store-check-in-form-attachment-file-use-case";
+import {
+  EMPTY_CHECK_IN_FORM_DRAFT,
+  UnfinishedCheckInForm,
+} from "./unfinished-check-in-form";
+import type { UnfinishedCheckInFormsPort } from "./unfinished-check-in-forms-port";
 
 const CLIENT_ID = "client-1";
 const SEND_ID = "send-this";
+const SEND_IDS_AFTER = [SEND_ID, "send-next"];
 const NOW = new Date("2026-12-14T10:00:00.000Z");
 const A_DAY_AGO = new Date("2026-12-13T10:00:00.000Z");
 const THIS_MORNING = new Date("2026-12-14T06:00:00.000Z");
@@ -70,6 +76,32 @@ class InMemoryAttachments implements Pick<
   }
 }
 
+class NotedChanges implements Pick<
+  UnfinishedCheckInFormsPort,
+  "findOf" | "removeOf" | "noteChange"
+> {
+  readonly noted: { clientId: string; sendId: string; at: Date }[] = [];
+  readonly removedOf: string[] = [];
+  stored: UnfinishedCheckInForm | null = null;
+
+  async findOf(): Promise<UnfinishedCheckInForm | null> {
+    return this.stored;
+  }
+
+  async removeOf(clientId: string): Promise<void> {
+    this.removedOf.push(clientId);
+    this.stored = null;
+  }
+
+  async noteChange(change: {
+    clientId: string;
+    sendId: string;
+    at: Date;
+  }): Promise<void> {
+    this.noted.push(change);
+  }
+}
+
 function keyOf(attachmentId: string): string {
   return `${CLIENT_ID}/check-in-forms/${attachmentId}.bin`;
 }
@@ -80,10 +112,12 @@ function createRecordAttachment(
   const herSendsLock = new HerSendsLock();
   const sentForms = new InMemorySentForms(herSendsLock);
   const attachments = new InMemoryAttachments(herSendsLock);
+  const unfinishedForms = new NotedChanges();
 
   return {
     sentForms,
     attachments,
+    unfinishedForms,
     recordCheckInFormAttachmentUseCase: new RecordCheckInFormAttachmentUseCase({
       coachingEndedPort: {
         hasEnded: async () => facts.coachingEnded ?? false,
@@ -95,6 +129,10 @@ function createRecordAttachment(
             : null,
       },
       checkInFormsPort: sentForms,
+      checkInFormIdsPort: {
+        sendIdAfter: ({ sentForms: sent }) => SEND_IDS_AFTER[sent],
+      },
+      unfinishedCheckInFormsPort: unfinishedForms,
       checkInFormAttachmentsPort: attachments,
       clockPort: { now: () => NOW },
     }),
@@ -125,19 +163,27 @@ function recording(overrides: { sendId?: string; givenName?: string } = {}) {
 function holding(
   setup: ReturnType<typeof createRecordAttachment>,
   held: { id: string; sendId: string; storedAt: Date }[],
+  unfinishedForm:
+    { changedAt: Date | null } | "stored-with-it" = "stored-with-it",
 ): void {
   for (const { id, sendId, storedAt } of held) {
+    const attachment = CheckInFormAttachment.added({
+      id,
+      clientId: CLIENT_ID,
+      sendId,
+      kind: "image",
+      fileName: `${id}.jpg`,
+      sizeBytes: 1,
+      storedAt,
+      reference: { storageKey: keyOf(id), keyId: "unit" },
+    });
     setup.attachments.records.push(
-      CheckInFormAttachment.added({
-        id,
-        clientId: CLIENT_ID,
-        sendId,
-        kind: "image",
-        fileName: `${id}.jpg`,
-        sizeBytes: 1,
-        storedAt,
-        reference: { storageKey: keyOf(id), keyId: "unit" },
-      }),
+      unfinishedForm === "stored-with-it"
+        ? attachment
+        : CheckInFormAttachment.reconstitute({
+            ...attachment.toSnapshot(),
+            unfinishedFormChangedAt: unfinishedForm.changedAt,
+          }),
     );
   }
 }
@@ -188,8 +234,73 @@ describe("RecordCheckInFormAttachmentUseCase", () => {
         sizeBytes: 3,
         storedAt: NOW,
         reference: { storageKey: keyOf("att-1"), keyId: "unit" },
+        unfinishedFormChangedAt: NOW,
       },
     ]);
+  });
+
+  it("notes the change of her unfinished form under the send identity when it adds a file", async () => {
+    // arrange
+    const setup = createRecordAttachment();
+
+    // act
+    await setup.recordCheckInFormAttachmentUseCase.execute(recording());
+
+    // assert
+    expect(setup.unfinishedForms.noted).toEqual([
+      { clientId: CLIENT_ID, sendId: SEND_ID, at: NOW },
+    ]);
+  });
+
+  it("ends her form whose 30 days have passed, with its files, before adding, and hands their files back", async () => {
+    // arrange
+    const setup = createRecordAttachment();
+    const goneAt = new Date(NOW.getTime() - 30 * 24 * 60 * 60 * 1000);
+    setup.unfinishedForms.stored = UnfinishedCheckInForm.reconstitute({
+      clientId: CLIENT_ID,
+      sendId: SEND_ID,
+      answers: EMPTY_CHECK_IN_FORM_DRAFT,
+      changedAt: goneAt,
+    });
+    holding(
+      setup,
+      [{ id: "of-the-gone-form", sendId: SEND_ID, storedAt: goneAt }],
+      { changedAt: goneAt },
+    );
+
+    // act
+    const result =
+      await setup.recordCheckInFormAttachmentUseCase.execute(recording());
+
+    // assert
+    expect(result).toEqual(
+      expect.objectContaining({
+        status: "added",
+        droppedFiles: [
+          { storageKey: keyOf("of-the-gone-form"), keyId: "unit" },
+        ],
+      }),
+    );
+    expect(setup.unfinishedForms.removedOf).toEqual([CLIENT_ID]);
+    expect(setup.attachments.idsUnder(SEND_ID)).toEqual(["att-1"]);
+    expect(setup.unfinishedForms.noted).toEqual([
+      { clientId: CLIENT_ID, sendId: SEND_ID, at: NOW },
+    ]);
+  });
+
+  it("refuses as already sent a send identity that is not the one of her next form, and adds nothing", async () => {
+    // arrange
+    const setup = createRecordAttachment();
+
+    // act
+    const result = await setup.recordCheckInFormAttachmentUseCase.execute(
+      recording({ sendId: "send-made-up" }),
+    );
+
+    // assert
+    expect(result).toEqual({ status: "refused", refusal: "already-sent" });
+    expect(setup.attachments.records).toEqual([]);
+    expect(setup.unfinishedForms.noted).toEqual([]);
   });
 
   it("refuses a client whose coaching has ended, and one with no published program", async () => {
@@ -218,6 +329,7 @@ describe("RecordCheckInFormAttachmentUseCase", () => {
     // arrange
     const setup = createRecordAttachment();
     setup.sentForms.sent.push({
+      id: "form-1",
       sendId: SEND_ID,
       weeklyCallId: null,
       planWeek: 1,
@@ -230,6 +342,7 @@ describe("RecordCheckInFormAttachmentUseCase", () => {
     // assert
     expect(result).toEqual({ status: "refused", refusal: "already-sent" });
     expect(setup.attachments.records).toEqual([]);
+    expect(setup.unfinishedForms.noted).toEqual([]);
   });
 
   it("refuses an eleventh file under one send identity", async () => {
@@ -249,13 +362,14 @@ describe("RecordCheckInFormAttachmentUseCase", () => {
     expect(setup.attachments.records).toHaveLength(10);
   });
 
-  it("does not count her files that are gone after 24 hours", async () => {
+  it("does not count her files with no unfinished form that are gone after 24 hours", async () => {
     // arrange
     const setup = createRecordAttachment();
     const expired = new Date(NOW.getTime() - 24 * 60 * 60 * 1000 - 10 * 60_000);
     holding(
       setup,
       heldAt(10, { sendId: SEND_ID, from: expired, prefix: "expired" }),
+      { changedAt: null },
     );
 
     // act

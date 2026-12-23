@@ -34,6 +34,7 @@ describe("raw fetch in browser code", () => {
   it.each([
     `${COMPONENTS}/clients/client-profile/ui/client/onboarding/draft-autosave-requests.ts`,
     `${COMPONENTS}/programs/training-programs/ui/coach/program/program-draft-save-requests.ts`,
+    `${COMPONENTS}/programs/check-in-forms/ui/client/unfinished-form-save-requests.ts`,
   ])("is kept for the named background save in %s", async (filePath) => {
     // act
     const refusals = await rawFetchRefusalsIn(filePath);

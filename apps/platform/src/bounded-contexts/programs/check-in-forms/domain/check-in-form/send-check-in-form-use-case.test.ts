@@ -50,7 +50,7 @@ const EMPTY_DRAFT: CheckInFormDraft = {
 
 class InMemoryCheckInForms implements Pick<
   CheckInFormsPort,
-  "listSentLocked" | "add"
+  "listSentLocked" | "findById" | "add"
 > {
   readonly added: CheckInForm[] = [];
   readonly calls: string[] = [];
@@ -62,11 +62,16 @@ class InMemoryCheckInForms implements Pick<
     return this.added
       .map((form) => form.toSnapshot())
       .filter((snapshot) => snapshot.clientId === clientId)
-      .map(({ sendId, weeklyCallId, planWeek }) => ({
+      .map(({ id, sendId, weeklyCallId, planWeek }) => ({
+        id,
         sendId,
         weeklyCallId,
         planWeek,
       }));
+  }
+
+  async findById(formId: string): Promise<CheckInForm | null> {
+    return this.added.find((form) => form.toSnapshot().id === formId) ?? null;
   }
 
   async add(checkInForm: CheckInForm): Promise<void> {
@@ -77,22 +82,31 @@ class InMemoryCheckInForms implements Pick<
 
 class InMemoryAttachments implements Pick<
   CheckInFormAttachmentsPort,
-  "listUnsentOf" | "tie"
+  "listUnsentOf" | "listOfForm" | "tie" | "removeUnsent"
 > {
-  readonly records: CheckInFormAttachment[] = [];
+  records: CheckInFormAttachment[] = [];
   readonly ties: { formId: string; attachmentIds: readonly string[] }[] = [];
-  readonly reads: string[] = [];
+  readonly removed: string[] = [];
   /** Ids another request removes between her send's read and its tie. */
   readonly removedBeforeTie = new Set<string>();
   /** Ids whose record is there while the file behind it is not. */
   readonly missingFiles = new Set<string>();
 
-  async listUnsentOf(clientId: string): Promise<CheckInFormAttachment[]> {
-    this.reads.push(clientId);
+  constructor(private readonly steps: string[] = []) {}
 
+  async listUnsentOf(clientId: string): Promise<CheckInFormAttachment[]> {
     return this.records.filter(
       (record) => record.isOwnedBy(clientId) && !record.isSent(),
     );
+  }
+
+  async listOfForm(formId: string): Promise<CheckInFormAttachment[]> {
+    return this.records
+      .filter((record) => record.toSnapshot().formId === formId)
+      .sort(
+        (one, other) =>
+          (one.toSnapshot().position ?? 0) - (other.toSnapshot().position ?? 0),
+      );
   }
 
   async tie(tying: {
@@ -100,9 +114,38 @@ class InMemoryAttachments implements Pick<
     attachmentIds: readonly string[];
   }): Promise<number> {
     this.ties.push(tying);
+    this.steps.push(`tie ${tying.attachmentIds.join(", ")}`);
+    const tied = tying.attachmentIds.filter(
+      (id) => !this.removedBeforeTie.has(id),
+    );
+    this.records = this.records.map((record) => {
+      const snapshot = record.toSnapshot();
+      const position = tied.indexOf(snapshot.id);
 
-    return tying.attachmentIds.filter((id) => !this.removedBeforeTie.has(id))
-      .length;
+      return position === -1
+        ? record
+        : CheckInFormAttachment.reconstitute({
+            ...snapshot,
+            formId: tying.formId,
+            position,
+          });
+    });
+
+    return tied.length;
+  }
+
+  async removeUnsent(attachmentId: string): Promise<"removed" | "missing"> {
+    const before = this.records.length;
+    this.records = this.records.filter(
+      (record) => record.toSnapshot().id !== attachmentId || record.isSent(),
+    );
+    if (this.records.length === before) {
+      return "missing";
+    }
+    this.removed.push(attachmentId);
+    this.steps.push(`remove file ${attachmentId}`);
+
+    return "removed";
   }
 
   hold(held: {
@@ -124,6 +167,7 @@ class InMemoryAttachments implements Pick<
         sizeBytes: 1,
         storedAt: held.storedAt ?? new Date("2026-12-05T09:00:00.000Z"),
         reference: { storageKey: `${held.id}.bin`, keyId: "unit" },
+        unfinishedFormChangedAt: null,
       }),
     );
   }
@@ -159,7 +203,9 @@ function createSendCheckInForm(
 ) {
   const clock = { at: new Date("2026-12-05T10:00:00.000Z") };
   const checkInForms = new InMemoryCheckInForms();
-  const attachments = new InMemoryAttachments();
+  const steps: string[] = [];
+  const attachments = new InMemoryAttachments(steps);
+  const unfinishedFormsRemoved: string[] = [];
   let nextId = 0;
   const weeklyCalls = facts.weeklyCalls ?? MONDAY_CALLS;
 
@@ -167,6 +213,8 @@ function createSendCheckInForm(
     clock,
     checkInForms,
     attachments,
+    unfinishedFormsRemoved,
+    steps,
     sendCheckInFormUseCase: new SendCheckInFormUseCase({
       ownClientPort: {
         clientIdOf: async () =>
@@ -183,8 +231,17 @@ function createSendCheckInForm(
       },
       zonedDaysPort: new IntlZonedDays(),
       checkInFormsPort: checkInForms,
-      checkInFormIdsPort: { generate: () => `form-${++nextId}` },
+      checkInFormIdsPort: {
+        generate: () => `form-${++nextId}`,
+        sendIdAfter: ({ sentForms }) => `send-${sentForms + 1}`,
+      },
       checkInFormAttachmentsPort: attachments,
+      unfinishedCheckInFormsPort: {
+        removeOf: async (clientId) => {
+          unfinishedFormsRemoved.push(clientId);
+          steps.push("remove unfinished form");
+        },
+      },
       checkInFormAttachmentStorePort: {
         exists: async ({ storageKey }) =>
           !attachments.missingFiles.has(storageKey.replace(/\.bin$/, "")),
@@ -230,7 +287,7 @@ describe("SendCheckInFormUseCase", () => {
     );
 
     // assert
-    expect(result).toEqual({ status: "sent" });
+    expect(result).toEqual({ status: "sent", droppedFiles: [] });
     expect(checkInForms.added.map((form) => form.toSnapshot())).toEqual([
       {
         id: "form-1",
@@ -279,7 +336,7 @@ describe("SendCheckInFormUseCase", () => {
     );
 
     // assert
-    expect(result).toEqual({ status: "sent" });
+    expect(result).toEqual({ status: "sent", droppedFiles: [] });
     expect(addedTurns(checkInForms)).toEqual([
       { weeklyCallId: "call-7-dec", planWeek: 1 },
       { weeklyCallId: "call-14-dec", planWeek: 1 },
@@ -298,7 +355,7 @@ describe("SendCheckInFormUseCase", () => {
     );
 
     // assert
-    expect(result).toEqual({ status: "sent" });
+    expect(result).toEqual({ status: "sent", droppedFiles: [] });
     expect(addedTurns(checkInForms)).toEqual([
       { weeklyCallId: null, planWeek: 1 },
     ]);
@@ -386,7 +443,7 @@ describe("SendCheckInFormUseCase", () => {
       status: "already-sent",
       nextSend: { kind: "plan-week", day: CalendarDay.of(2027, 4, 2) },
     });
-    expect(nextMidnight).toEqual({ status: "sent" });
+    expect(nextMidnight).toEqual({ status: "sent", droppedFiles: [] });
     expect(addedTurns(checkInForms)).toEqual([
       { weeklyCallId: null, planWeek: 1 },
       { weeklyCallId: null, planWeek: 2 },
@@ -409,8 +466,8 @@ describe("SendCheckInFormUseCase", () => {
     );
 
     // assert
-    expect(unknownZoneResult).toEqual({ status: "sent" });
-    expect(noZoneResult).toEqual({ status: "sent" });
+    expect(unknownZoneResult).toEqual({ status: "sent", droppedFiles: [] });
+    expect(noZoneResult).toEqual({ status: "sent", droppedFiles: [] });
     expect(addedTurns(unknownZone.checkInForms)).toEqual([
       { weeklyCallId: null, planWeek: 1 },
     ]);
@@ -419,9 +476,42 @@ describe("SendCheckInFormUseCase", () => {
     ]);
   });
 
-  it("answers a repeat of a stored send as sent, stores nothing and ignores its answers", async () => {
+  it("answers a repeat with the same answers and files as sent, and stores nothing", async () => {
     // arrange
-    const { sendCheckInFormUseCase, checkInForms } = createSendCheckInForm();
+    const { sendCheckInFormUseCase, checkInForms, attachments } =
+      createSendCheckInForm();
+    attachments.hold({ id: "a" });
+    attachments.hold({ id: "b" });
+    await sendCheckInFormUseCase.execute(
+      sending({ sendId: "send-1", attachmentIds: ["b", "a"] }),
+    );
+    attachments.hold({ id: "next-form", sendId: "send-2" });
+
+    // act
+    const result = await sendCheckInFormUseCase.execute(
+      sending({
+        sendId: "send-1",
+        draft: { ...DRAFT, wentWell: "  Kept every session  " },
+        attachmentIds: ["b", "a"],
+      }),
+    );
+
+    // assert
+    expect(result).toEqual({ status: "sent", droppedFiles: [] });
+    expect(checkInForms.added).toHaveLength(1);
+    expect(attachments.ties).toEqual([
+      { formId: "form-1", attachmentIds: ["b", "a"] },
+    ]);
+    expect(attachments.removed).toEqual([]);
+    expect(attachments.records.map((record) => record.toSnapshot().id)).toEqual(
+      ["a", "b", "next-form"],
+    );
+  });
+
+  it("answers a repeat with one answer changed as sent elsewhere, says when she can send next and stores nothing", async () => {
+    // arrange
+    const { sendCheckInFormUseCase, checkInForms, unfinishedFormsRemoved } =
+      createSendCheckInForm();
     await sendCheckInFormUseCase.execute(sending({ sendId: "send-1" }));
 
     // act
@@ -436,14 +526,41 @@ describe("SendCheckInFormUseCase", () => {
     );
 
     // assert
-    expect(changed).toEqual({ status: "sent" });
-    expect(invalid).toEqual({ status: "sent" });
+    const sentElsewhere = {
+      status: "sent-elsewhere",
+      nextSend: {
+        kind: "weekly-call",
+        at: new Date("2026-12-07T08:00:00.000Z"),
+      },
+    };
+    expect([changed, invalid]).toEqual([sentElsewhere, sentElsewhere]);
     expect(checkInForms.added.map((form) => form.toSnapshot())).toEqual([
       expect.objectContaining({
         sendId: "send-1",
         answers: expect.objectContaining({ wentWell: "Kept every session" }),
       }),
     ]);
+    expect(unfinishedFormsRemoved).toEqual(["client-1"]);
+  });
+
+  it("answers a changed repeat after her turn has moved on as sent elsewhere with no next send", async () => {
+    // arrange
+    const { sendCheckInFormUseCase, checkInForms, clock } =
+      createSendCheckInForm();
+    await sendCheckInFormUseCase.execute(sending({ sendId: "send-1" }));
+    clock.at = new Date("2026-12-07T08:00:00.000Z");
+
+    // act
+    const result = await sendCheckInFormUseCase.execute(
+      sending({
+        sendId: "send-1",
+        draft: { ...DRAFT, wentWell: "Something else" },
+      }),
+    );
+
+    // assert
+    expect(result).toEqual({ status: "sent-elsewhere", nextSend: null });
+    expect(checkInForms.added).toHaveLength(1);
   });
 
   it("refuses a draft with problems and stores nothing", async () => {
@@ -545,7 +662,7 @@ describe("SendCheckInFormUseCase with her files", () => {
     );
 
     // assert
-    expect(result).toEqual({ status: "sent" });
+    expect(result).toEqual({ status: "sent", droppedFiles: [] });
     expect(checkInForms.added.map((form) => form.toSnapshot().id)).toEqual([
       "form-1",
     ]);
@@ -554,11 +671,10 @@ describe("SendCheckInFormUseCase with her files", () => {
     ]);
   });
 
-  it("stores a form with no file without touching attachments", async () => {
+  it("stores a form with no file and ties nothing", async () => {
     // arrange
     const { sendCheckInFormUseCase, checkInForms, attachments } =
       createSendCheckInForm();
-    attachments.hold({ id: "a" });
 
     // act
     const result = await sendCheckInFormUseCase.execute(
@@ -566,9 +682,8 @@ describe("SendCheckInFormUseCase with her files", () => {
     );
 
     // assert
-    expect(result).toEqual({ status: "sent" });
+    expect(result).toEqual({ status: "sent", droppedFiles: [] });
     expect(checkInForms.added).toHaveLength(1);
-    expect(attachments.reads).toEqual([]);
     expect(attachments.ties).toEqual([]);
   });
 
@@ -691,26 +806,86 @@ describe("SendCheckInFormUseCase with her files", () => {
     expect(attachments.ties).toEqual([]);
   });
 
-  it("answers a known send identity as sent whatever it lists, and ties nothing", async () => {
+  it("answers a repeat listing other files as sent elsewhere, and ties nothing", async () => {
     // arrange
     const { sendCheckInFormUseCase, checkInForms, attachments } =
       createSendCheckInForm();
     attachments.hold({ id: "a" });
-    await sendCheckInFormUseCase.execute(
-      sending({ sendId: "send-1", attachmentIds: ["a"] }),
-    );
     attachments.hold({ id: "b" });
+    await sendCheckInFormUseCase.execute(
+      sending({ sendId: "send-1", attachmentIds: ["a", "b"] }),
+    );
 
     // act
-    const result = await sendCheckInFormUseCase.execute(
-      sending({ sendId: "send-1", attachmentIds: ["b", "unknown", "b"] }),
+    const fewer = await sendCheckInFormUseCase.execute(
+      sending({ sendId: "send-1", attachmentIds: ["a"] }),
+    );
+    const reordered = await sendCheckInFormUseCase.execute(
+      sending({ sendId: "send-1", attachmentIds: ["b", "a"] }),
+    );
+    const none = await sendCheckInFormUseCase.execute(
+      sending({ sendId: "send-1" }),
     );
 
     // assert
-    expect(result).toEqual({ status: "sent" });
+    expect([fewer, reordered, none].map(({ status }) => status)).toEqual([
+      "sent-elsewhere",
+      "sent-elsewhere",
+      "sent-elsewhere",
+    ]);
     expect(checkInForms.added).toHaveLength(1);
     expect(attachments.ties).toEqual([
-      { formId: "form-1", attachmentIds: ["a"] },
+      { formId: "form-1", attachmentIds: ["a", "b"] },
+    ]);
+  });
+
+  it("removes her unfinished form and every file she did not send, and answers their references", async () => {
+    // arrange
+    const { sendCheckInFormUseCase, attachments, unfinishedFormsRemoved } =
+      createSendCheckInForm();
+    attachments.hold({ id: "sent" });
+    attachments.hold({ id: "left-out" });
+    attachments.hold({ id: "other-tab", sendId: "send-other" });
+    attachments.hold({ id: "marias", clientId: "client-2" });
+    attachments.hold({ id: "earlier-form", formId: "form-0" });
+
+    // act
+    const result = await sendCheckInFormUseCase.execute(
+      sending({ sendId: "send-1", attachmentIds: ["sent"] }),
+    );
+
+    // assert
+    expect(result).toEqual({
+      status: "sent",
+      droppedFiles: [
+        { storageKey: "left-out.bin", keyId: "unit" },
+        { storageKey: "other-tab.bin", keyId: "unit" },
+      ],
+    });
+    expect(unfinishedFormsRemoved).toEqual(["client-1"]);
+    expect(attachments.removed).toEqual(["left-out", "other-tab"]);
+    expect(attachments.records.map((record) => record.toSnapshot().id)).toEqual(
+      ["sent", "marias", "earlier-form"],
+    );
+  });
+
+  it("ties the listed files before it removes her unfinished form and the files she did not send", async () => {
+    // arrange
+    const { sendCheckInFormUseCase, attachments, steps } =
+      createSendCheckInForm();
+    attachments.hold({ id: "sent" });
+    attachments.hold({ id: "left-out" });
+
+    // act
+    await sendCheckInFormUseCase.execute(
+      sending({ sendId: "send-1", attachmentIds: ["sent"] }),
+    );
+
+    // assert
+    expect(steps).toEqual([
+      "tie sent",
+      "remove unfinished form",
+      "remove file left-out",
     ]);
   });
 

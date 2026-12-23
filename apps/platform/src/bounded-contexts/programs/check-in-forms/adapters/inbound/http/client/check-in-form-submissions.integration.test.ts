@@ -13,6 +13,7 @@ import {
 import { ApiIntegrationTestSuite } from "~integration-test-config/api-integration-test-suite";
 import { CheckInsJourney } from "~integration-test-config/check-ins-journey";
 import {
+  type AttachmentUpload,
   CheckInFormsJourney,
   VALID_ANSWERS,
   type CheckInFormAnswersBody,
@@ -115,6 +116,10 @@ const COACH_MORNINGS_AND_EVENINGS = {
 };
 
 const SENT = { status: "sent" };
+
+const LOG_PDF = Buffer.from(
+  "%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n",
+);
 
 describe("check-in form submissions integration", () => {
   beforeAll(async () => {
@@ -321,7 +326,7 @@ describe("check-in form submissions integration", () => {
       expect(await forms.sentRowsOf(clientId)).toHaveLength(1);
     });
 
-    it("answers a stored send's identity with different answers as sent and leaves the stored form as it was", async () => {
+    it("refuses a stored send's identity with different answers once her turn has moved on, naming no next send, and leaves the stored form as it was", async () => {
       // arrange
       const clientId = await anaPublished();
       const send = forms.validSend();
@@ -337,9 +342,86 @@ describe("check-in form submissions integration", () => {
       });
 
       // assert
+      expect(response.status).toBe(409);
+      expect(await response.json()).toEqual({
+        status: "already-sent",
+        nextSend: null,
+      });
+      expect(await forms.sentRowsOf(clientId)).toEqual(stored);
+    });
+
+    it("ends her unfinished form when she sends: its row and the file she left out go, and her next turn opens empty under a new send identity", async () => {
+      // arrange
+      const clientId = await anaPublished();
+      await rig.holdClock(DECEMBER_8);
+      const sendId = await forms.formSendIdOf(ANA_OWN);
+      await expectStatus(
+        forms.keepUnfinished(ANA_OWN, { sendId, answers: VALID_ANSWERS }),
+        204,
+      );
+      const sentFile = await forms.addedAttachmentId(ANA_OWN, pdfUnder(sendId));
+      const leftOut = await forms.addedAttachmentId(ANA_OWN, pdfUnder(sendId));
+      const leftOutRow = (await forms.attachmentRowsOf(clientId)).find(
+        ({ id }) => id === leftOut,
+      );
+
+      // act
+      const response = await forms.send(
+        ANA_OWN,
+        forms.validSend({ sendId, attachments: [sentFile] }),
+      );
+
+      // assert
       expect(response.status).toBe(200);
       expect(await response.json()).toEqual(SENT);
-      expect(await forms.sentRowsOf(clientId)).toEqual(stored);
+      expect(await forms.unfinishedFormRowOf(clientId)).toBeNull();
+      expect(await forms.attachmentRowsOf(clientId)).toEqual([
+        expect.objectContaining({ id: sentFile, formId: expect.any(String) }),
+      ]);
+      expect(leftOutRow).toBeDefined();
+      expect(
+        leftOutRow && (await forms.storedAttachmentFileOf(leftOutRow)),
+      ).toBeNull();
+      await rig.holdClock(DECEMBER_11);
+      const nextTurn = await forms.formPageOf(ANA_OWN);
+      expect(nextTurn.unfinished).toBeNull();
+      expect(nextTurn.sendId).not.toBeNull();
+      expect(nextTurn.sendId).not.toBe(sendId);
+    });
+
+    it("refuses the send of a second session with different answers once the first has sent, keeps the first's answers, and still answers the first's repeat as sent", async () => {
+      // arrange
+      const clientId = await anaPublished();
+      await rig.holdClock(DECEMBER_8);
+      const firstSessionsSendId = await forms.formSendIdOf(ANA_OWN);
+      const secondSessionsSendId = await forms.formSendIdOf(ANA_OWN);
+      const firstSessionsSend = forms.validSend({
+        sendId: firstSessionsSendId,
+      });
+      await expectSent(forms.send(ANA_OWN, firstSessionsSend));
+
+      // act
+      const stale = await forms.send(
+        ANA_OWN,
+        forms.validSend({
+          sendId: secondSessionsSendId,
+          answers: { ...VALID_ANSWERS, wentWell: "From the other phone." },
+        }),
+      );
+      const retry = await forms.send(ANA_OWN, firstSessionsSend);
+
+      // assert
+      expect(secondSessionsSendId).toBe(firstSessionsSendId);
+      expect(stale.status).toBe(409);
+      expect(await stale.json()).toEqual(alreadySentUntilDay("2026-12-11"));
+      expect(retry.status).toBe(200);
+      expect(await retry.json()).toEqual(SENT);
+      expect(await forms.sentRowsOf(clientId)).toEqual([
+        expect.objectContaining({
+          sendId: firstSessionsSendId,
+          wentWell: VALID_ANSWERS.wentWell,
+        }),
+      ]);
     });
 
     it("stores each client's form for herself, and one client's send identity neither changes nor uses up the other's", async () => {
@@ -932,6 +1014,10 @@ async function openCoachMornings(): Promise<void> {
     }),
     200,
   );
+}
+
+function pdfUnder(sendId: string): AttachmentUpload {
+  return { sendId, name: "log.pdf", type: "application/pdf", bytes: LOG_PDF };
 }
 
 function sendOf(

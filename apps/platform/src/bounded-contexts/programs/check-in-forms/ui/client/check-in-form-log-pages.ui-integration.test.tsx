@@ -4,6 +4,7 @@ import "@testing-library/jest-dom/vitest";
 
 import {
   cleanup,
+  fireEvent,
   render,
   screen,
   waitFor,
@@ -27,7 +28,11 @@ import {
 import { clientAction as addAttachment } from "~/bounded-contexts/programs/check-in-forms/adapters/inbound/http/attachments/check-in-form-attachments";
 import { clientAction as removeAttachment } from "~/bounded-contexts/programs/check-in-forms/adapters/inbound/http/attachments/check-in-form-attachment";
 import { clientAction as sendForm } from "~/bounded-contexts/programs/check-in-forms/adapters/inbound/http/client/own-check-in-form-submission";
-import type { OwnCheckInFormView } from "~/bounded-contexts/programs/check-in-forms/public/own-check-in-form";
+import type { CheckInFormDraft } from "~/bounded-contexts/programs/check-in-forms/public/check-in-form-answers";
+import type {
+  KeptFileView,
+  OwnCheckInFormPageView,
+} from "~/bounded-contexts/programs/check-in-forms/public/unfinished-check-in-form";
 import {
   CHECK_IN_FORMS_API_PATHS,
   CLIENT_CHECK_IN_FORM_PATH,
@@ -54,12 +59,47 @@ type SentRequest = {
 
 type Answer = Response | Promise<Response>;
 
-const OPEN: OwnCheckInFormView = {
-  state: "form",
-  now: "2026-12-08T12:00:00.000Z",
-  dayOne: "2026-12-04T12:00:00.000Z",
-  nextWeeklyCall: null,
-  sentForms: [],
+const SEND_ID = "5f1c3a8e-7b2d-4e6f-9a0b-1c2d3e4f5a6b";
+
+const OPEN: OwnCheckInFormPageView = {
+  form: {
+    state: "form",
+    now: "2026-12-08T12:00:00.000Z",
+    dayOne: "2026-12-04T12:00:00.000Z",
+    nextWeeklyCall: null,
+    sentForms: [],
+  },
+  sendId: SEND_ID,
+  unfinished: null,
+};
+
+const NO_ANSWERS: CheckInFormDraft = {
+  overallFeeling: null,
+  energy: null,
+  sleep: null,
+  sessionsDone: null,
+  wentWell: "",
+  wasHard: "",
+  pain: null,
+  painWhere: "",
+  painWhen: "",
+  nutritionEase: null,
+  nutritionComment: "",
+  anythingElse: "",
+};
+
+const KEPT_PHOTO: KeptFileView = {
+  id: "7a0e2b4c-1d3f-4a5b-8c6d-9e0f1a2b3c4d",
+  kind: "image",
+  name: "kept-page.jpg",
+  sizeBytes: 2048,
+};
+
+const KEPT_PDF: KeptFileView = {
+  id: "8b1f3c5d-2e4a-4b6c-9d7e-0f1a2b3c4d5e",
+  kind: "pdf",
+  name: "kept-log.pdf",
+  sizeBytes: 3072,
 };
 
 const MIB = 1024 * 1024;
@@ -90,7 +130,12 @@ const PAIN = /^Any pain or discomfort\?/;
 const NUTRITION = /^How easy was the nutrition guidance to follow\?/;
 const ANYTHING_ELSE = /^Anything else for your coach\?/;
 
-const server = setupServer();
+const server = setupServer(
+  http.put(
+    `*${CHECK_IN_FORMS_API_PATHS.unfinished}`,
+    () => new HttpResponse(null, { status: 204 }),
+  ),
+);
 
 let addRequests: AddRequest[] = [];
 let removalRequests: URL[] = [];
@@ -276,7 +321,23 @@ function spokenBy(status: HTMLElement): () => string[] {
     [...before, status.textContent ?? ""].filter((text) => text !== "");
 }
 
-function renderScreen(options: { loader?: () => null } = {}) {
+function keptWith(...files: KeptFileView[]): OwnCheckInFormPageView {
+  return { ...OPEN, unfinished: { answers: NO_ANSWERS, files } };
+}
+
+function keptFiles(count: number): KeptFileView[] {
+  return Array.from({ length: count }, (_, index) => ({
+    id: `9c2a4d6e-3f5b-4c7d-8e9f-${String(index).padStart(12, "0")}`,
+    kind: "image",
+    name: `kept-${index + 1}.jpg`,
+    sizeBytes: 2048,
+  }));
+}
+
+function renderScreen(
+  options: { loader?: () => null; view?: OwnCheckInFormPageView } = {},
+) {
+  const view = options.view ?? OPEN;
   const router = createMemoryRouter(
     [
       {
@@ -286,7 +347,7 @@ function renderScreen(options: { loader?: () => null } = {}) {
             checkInCallsHref="/client/checkins"
             programHref="/client/program"
             sentFormsHref="/client/program/check-in-forms"
-            view={OPEN}
+            view={view}
           />
         ),
         path: CLIENT_CHECK_IN_FORM_PATH,
@@ -496,7 +557,7 @@ describe("the log pages part of the check-in form", () => {
       "c.jpg",
     ]);
     const [sendId] = addRequests.map((request) => request.sendId);
-    expect(sendId).toMatch(UUID);
+    expect(sendId).toBe(SEND_ID);
     expect(addRequests.every((request) => request.sendId === sendId)).toBe(
       true,
     );
@@ -960,7 +1021,7 @@ describe("the log pages part of the check-in form", () => {
     // act
     await send(user);
     const whileUploading = await screen.findByRole("alert");
-    const focusedWhileUploading = whileUploading === document.activeElement;
+    await waitFor(() => expect(whileUploading).toHaveFocus());
     const sentenceWhileUploading = whileUploading.textContent;
     await addFiles(user, photo("b.jpg"), photo("c.jpg"));
     await send(user);
@@ -971,7 +1032,6 @@ describe("the log pages part of the check-in form", () => {
     await send(user);
 
     // assert
-    expect(focusedWhileUploading).toBe(true);
     expect(sentenceWhileUploading).toBe(
       "a.jpg is not up yet. Wait, try again or remove it.",
     );
@@ -981,7 +1041,7 @@ describe("the log pages part of the check-in form", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(
       "a.jpg is not up yet. Wait, try again or remove it.",
     );
-    expect(screen.getByRole("alert")).toHaveFocus();
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveFocus());
     expect(part()).toHaveAccessibleDescription(
       "Your coach sees the weights and reps you actually did. a.jpg is not up yet. Wait, try again or remove it.",
     );
@@ -1245,16 +1305,25 @@ describe("the log pages part of the check-in form", () => {
       "already-sent",
       409,
       "This check-in form is already sent.",
+      "You already sent your check-in form, so these changes are not saved.",
     ],
     [
       "not available",
       "coaching-ended",
       403,
       "This check-in form is not available.",
+      "This check-in form is not available, so these changes are not saved.",
+    ],
+    [
+      "not available",
+      "no-program",
+      403,
+      "This check-in form is not available.",
+      "This check-in form is not available, so these changes are not saved.",
     ],
   ])(
-    "refuses a file when the form is %s, and disables the picker",
-    async (_case, refusal, status, reason) => {
+    "refuses a file when the form is %s, says so in the alert, and disables the picker",
+    async (_case, refusal, status, reason, alert) => {
       // arrange
       const user = setUp();
       answerAdds(() => refused(refusal, status));
@@ -1268,6 +1337,7 @@ describe("the log pages part of the check-in form", () => {
       expect(
         within(row("a.jpg")).queryByRole("button", { name: TRY_AGAIN }),
       ).toBeNull();
+      expect(await screen.findByRole("alert")).toHaveTextContent(alert);
       expect(picker()).toBeDisabled();
     },
   );
@@ -1525,12 +1595,14 @@ describe("the log pages part of the check-in form", () => {
     answerAdds(added);
     answerRemovals(removed);
     answerSends(sent);
-    const router = renderScreen();
+    const router = renderScreen({ view: keptWith(KEPT_PHOTO, KEPT_PDF) });
     await fillValidForm(user);
     await addFiles(user, photo("a.jpg"), photo("b.jpg"));
     await untilAdded("a.jpg", "b.jpg");
 
     // act
+    await remove(user, KEPT_PDF.name);
+    await waitFor(() => expect(queryRow(KEPT_PDF.name)).toBeNull());
     await remove(user, "b.jpg");
     await waitFor(() => expect(queryRow("b.jpg")).toBeNull());
     await send(user);
@@ -1544,7 +1616,150 @@ describe("the log pages part of the check-in form", () => {
       ...addRequests.map((request) => request.url),
       ...removalRequests,
     ].map((url) => url.href);
-    expect(addresses.join(" ")).not.toMatch(/a\.jpg|b\.jpg/);
+    expect(addresses.join(" ")).not.toMatch(/a\.jpg|b\.jpg|kept-/);
     expect(router.state.location.search).toBe("");
+  });
+
+  describe("with files kept from an earlier visit", () => {
+    it("shows each kept file added, with its name and size, and says nothing about them", () => {
+      // arrange
+      renderScreen({ view: keptWith(KEPT_PHOTO, KEPT_PDF) });
+
+      // act
+      const rows = within(part()).getAllByRole("listitem");
+
+      // assert
+      expect(rows).toHaveLength(2);
+      expect(rows[0]).toBe(row(KEPT_PHOTO.name));
+      expect(rows[1]).toBe(row(KEPT_PDF.name));
+      expect(row(KEPT_PHOTO.name)).toHaveTextContent(`2 KB·${ADDED}`);
+      expect(row(KEPT_PDF.name)).toHaveTextContent(`3 KB·${ADDED}`);
+      expect(within(part()).getByRole("status")).toHaveTextContent("");
+      expect(addRequests).toHaveLength(0);
+    });
+
+    it("previews a kept photo from its address, and shows the photo icon when it cannot load", () => {
+      // arrange
+      vi.spyOn(HTMLImageElement.prototype, "complete", "get").mockReturnValue(
+        false,
+      );
+      renderScreen({ view: keptWith(KEPT_PHOTO) });
+      const preview = row(KEPT_PHOTO.name).querySelector("img");
+      if (!preview) throw new Error("the kept photo has no preview");
+      const src = preview.getAttribute("src");
+
+      // act
+      fireEvent.error(preview);
+
+      // assert
+      expect(src).toMatch(
+        new RegExp(`${checkInFormAttachmentPath(KEPT_PHOTO.id)}$`),
+      );
+      expect(row(KEPT_PHOTO.name).querySelector("img")).toBeNull();
+      expect(row(KEPT_PHOTO.name).querySelector("svg")).not.toBeNull();
+    });
+
+    it("opens a kept photo in a dialog and offers a kept PDF as a download, from their addresses", async () => {
+      // arrange
+      const user = setUp();
+      renderScreen({ view: keptWith(KEPT_PHOTO, KEPT_PDF) });
+      const download = within(row(KEPT_PDF.name)).getByRole("link", {
+        name: KEPT_PDF.name,
+      });
+
+      // act
+      await user.click(
+        within(row(KEPT_PHOTO.name)).getByRole("button", {
+          name: KEPT_PHOTO.name,
+        }),
+      );
+
+      // assert
+      const dialog = await screen.findByRole("dialog");
+      expect(
+        within(dialog).getByRole("img", { name: KEPT_PHOTO.name }),
+      ).toHaveAttribute(
+        "src",
+        expect.stringMatching(
+          new RegExp(`${checkInFormAttachmentPath(KEPT_PHOTO.id)}$`),
+        ),
+      );
+      expect(download.getAttribute("href")).toMatch(
+        new RegExp(`${checkInFormAttachmentPath(KEPT_PDF.id)}$`),
+      );
+      expect(download).toHaveAttribute("download");
+    });
+
+    it("removes a kept file on the server and takes its row away", async () => {
+      // arrange
+      const user = setUp();
+      answerRemovals(removed);
+      renderScreen({ view: keptWith(KEPT_PHOTO, KEPT_PDF) });
+
+      // act
+      await remove(user, KEPT_PHOTO.name);
+
+      // assert
+      await waitFor(() => expect(queryRow(KEPT_PHOTO.name)).toBeNull());
+      expect(removalRequests.map((url) => url.pathname)).toEqual([
+        checkInFormAttachmentPath(KEPT_PHOTO.id),
+      ]);
+      expect(
+        screen.getByRole("button", { name: `Remove ${KEPT_PDF.name}` }),
+      ).toHaveFocus();
+    });
+
+    it("keeps a kept file and says it was not removed when the server cannot be reached", async () => {
+      // arrange
+      const user = setUp();
+      answerRemovals(() => HttpResponse.error());
+      renderScreen({ view: keptWith(KEPT_PHOTO) });
+
+      // act
+      await remove(user, KEPT_PHOTO.name);
+
+      // assert
+      expect(
+        await within(row(KEPT_PHOTO.name)).findByText(NOT_REMOVED),
+      ).toBeVisible();
+      expect(row(KEPT_PHOTO.name)).toHaveTextContent(ADDED);
+    });
+
+    it("sends the kept files' ids with the newly added one, in list order", async () => {
+      // arrange
+      const user = setUp();
+      answerAdds(added);
+      answerSends(sent);
+      renderScreen({ view: keptWith(KEPT_PHOTO, KEPT_PDF) });
+      await fillValidForm(user);
+      await addFiles(user, photo("a.jpg"));
+      await untilAdded("a.jpg");
+
+      // act
+      await send(user);
+
+      // assert
+      await screen.findByText(CONFIRMED);
+      expect(sentRequests[0]?.attachments).toEqual([
+        KEPT_PHOTO.id,
+        KEPT_PDF.id,
+        idOf("a.jpg"),
+      ]);
+      expect(addRequests.map((request) => request.sendId)).toEqual([SEND_ID]);
+    });
+
+    it("disables the picker with ten kept files", () => {
+      // arrange
+      const view = keptWith(...keptFiles(10));
+
+      // act
+      renderScreen({ view });
+
+      // assert
+      expect(picker()).toBeDisabled();
+      expect(picker()).toHaveAccessibleDescription(
+        "10 files added. Remove one to add another.",
+      );
+    });
   });
 });

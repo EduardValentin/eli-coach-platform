@@ -14,6 +14,8 @@ import {
 import type { NextSendView } from "~/bounded-contexts/programs/check-in-forms/public/own-check-in-form";
 import { CHECK_IN_FORMS_API_PATHS } from "~/bounded-contexts/programs/check-in-forms/public/paths";
 
+import type { KeepingUnfinishedForm } from "./use-keep-unfinished-form";
+
 export type CheckInFormSendOutcome =
   | { kind: "sent" }
   | {
@@ -21,7 +23,7 @@ export type CheckInFormSendOutcome =
       problems: CheckInFormProblem[];
       attachmentsProblem: AttachmentsProblem | null;
     }
-  | { kind: "already-sent"; nextSend: NextSendView }
+  | { kind: "already-sent"; nextSend: NextSendView | null }
   | { kind: "failed" };
 
 const SEND_FAILED: CheckInFormSendOutcome = { kind: "failed" };
@@ -45,10 +47,16 @@ function sendOutcomeOf(answer: unknown): CheckInFormSendOutcome {
     : SEND_FAILED;
 }
 
-export function useSendCheckInForm() {
+export function useSendCheckInForm(
+  sendId: string,
+  keeping: Pick<
+    KeepingUnfinishedForm,
+    "refuse" | "sendStarted" | "sendUnanswered" | "sendNotTaken"
+  >,
+) {
   const { data, state, submit } = useFetcher<unknown>();
-  const [sendId] = useState(() => crypto.randomUUID());
   const inFlight = useRef(false);
+  const { refuse, sendStarted, sendUnanswered, sendNotTaken } = keeping;
   const [started, setStarted] = useState(false);
   const outcome = useMemo(
     () => (data === undefined ? null : sendOutcomeOf(data)),
@@ -59,6 +67,12 @@ export function useSendCheckInForm() {
     inFlight.current = false;
   }, [data]);
 
+  useEffect(() => {
+    if (outcome?.kind === "already-sent") refuse("already-sent");
+    if (outcome?.kind === "failed") sendUnanswered();
+    if (outcome?.kind === "invalid") sendNotTaken();
+  }, [outcome, refuse, sendNotTaken, sendUnanswered]);
+
   const send = (
     answers: CheckInFormDraft,
     attachmentIds: readonly string[],
@@ -66,6 +80,7 @@ export function useSendCheckInForm() {
     if (inFlight.current) return;
 
     inFlight.current = true;
+    sendStarted();
     setStarted(true);
 
     void submit(

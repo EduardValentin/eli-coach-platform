@@ -1,4 +1,5 @@
 import {
+  CHECK_IN_FORM_FIELDS,
   type CheckInFormAnswers,
   type CheckInFormAnswersSnapshot,
 } from "./check-in-form-answers";
@@ -47,6 +48,25 @@ export class CheckInForm {
 
   isOwnedBy(clientId: string): boolean {
     return this.snapshot.clientId === clientId;
+  }
+
+  /** A repeat of her send carries the answers she sent and lists the files tied to the form, in order. */
+  wasSentWith(sending: {
+    answers: CheckInFormAnswers;
+    attachmentIds: readonly string[];
+    tiedAttachmentIds: readonly string[];
+  }): boolean {
+    const answers = sending.answers.toSnapshot();
+
+    return (
+      CHECK_IN_FORM_FIELDS.every(
+        (field) => answers[field] === this.snapshot.answers[field],
+      ) &&
+      sending.attachmentIds.length === sending.tiedAttachmentIds.length &&
+      sending.attachmentIds.every(
+        (id, index) => id === sending.tiedAttachmentIds[index],
+      )
+    );
   }
 
   toSnapshot(): CheckInFormSnapshot {

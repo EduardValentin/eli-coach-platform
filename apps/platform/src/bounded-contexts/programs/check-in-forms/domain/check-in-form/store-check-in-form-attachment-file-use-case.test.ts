@@ -64,6 +64,7 @@ function earlierAdd(
       storageKey: "client-1/check-in-forms/att-1.bin",
       keyId: "unit",
     },
+    unfinishedFormChangedAt: null,
   });
 }
 

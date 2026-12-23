@@ -1,5 +1,6 @@
 import {
   useLoaderData,
+  type HeadersArgs,
   type LoaderFunctionArgs,
   type MetaFunction,
   type ShouldRevalidateFunction,
@@ -18,7 +19,11 @@ import { clientPortalPageMeta } from "~/surfaces/client-portal/shell/client-port
 export function loader(args: LoaderFunctionArgs) {
   return args.context
     .get(checkInFormsContext)
-    .ownCheckInFormController.loadOwnCheckInForm(args);
+    .ownCheckInFormController.loadOwnCheckInFormPage(args);
+}
+
+export function headers({ loaderHeaders }: HeadersArgs) {
+  return loaderHeaders;
 }
 
 export const shouldRevalidate: ShouldRevalidateFunction = ({
@@ -26,6 +31,7 @@ export const shouldRevalidate: ShouldRevalidateFunction = ({
   formAction,
 }) =>
   formAction === CHECK_IN_FORMS_API_PATHS.submissions ||
+  formAction === CHECK_IN_FORMS_API_PATHS.unfinished ||
   formAction?.startsWith(CHECK_IN_FORMS_API_PATHS.attachments)
     ? false
     : defaultShouldRevalidate;

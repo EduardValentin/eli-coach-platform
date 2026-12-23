@@ -160,7 +160,7 @@ describe("privacy policy content", () => {
   test("names the check-in form's answers among what is collected from clients", () => {
     // arrange
     const checkInAnswers =
-      "Coaching and training data: For clients: the onboarding profile (name, age, gender), unit preferences, calorie and macro targets, training goals, assigned plans, logged workouts (weights, repetitions, rest times, exercise swaps, personal records), check-in schedules, the answers in the check-in forms you send your coach (how you felt, your energy and sleep, the sessions you did, what went well and what was hard, how easy the nutrition guidance was to follow, and your comments), the photos or PDF of your log pages that you attach to a check-in form, with each file's name, type, size and the time you added it, and messages exchanged with the coach.";
+      "Coaching and training data: For clients: the onboarding profile (name, age, gender), unit preferences, calorie and macro targets, training goals, assigned plans, logged workouts (weights, repetitions, rest times, exercise swaps, personal records), check-in schedules, the answers in the check-in forms you send your coach (how you felt, your energy and sleep, the sessions you did, what went well and what was hard, how easy the nutrition guidance was to follow, and your comments), the answers you have entered in a check-in form and not yet sent, the photos or PDF of your log pages that you attach to a check-in form, with each file's name, type, size and the time you added it, and messages exchanged with the coach.";
 
     // act
     const storedData = sectionText("personal-data-and-purposes");
@@ -172,9 +172,9 @@ describe("privacy policy content", () => {
   test("names pain or discomfort she reports, with where and when, as health data under the explicit consent of onboarding, visible only to her and her coach", () => {
     // arrange
     const collected =
-      "Menstrual cycle and health data: Only with your explicit consent: cycle regularity, average cycle and period lengths, health conditions, common symptoms, period log entries with dates, flow intensity, symptoms, and optional notes, and any pain or discomfort you report in a check-in form, with where and when you feel it.";
+      "Menstrual cycle and health data: Only with your explicit consent: cycle regularity, average cycle and period lengths, health conditions, common symptoms, period log entries with dates, flow intensity, symptoms, and optional notes, and any pain or discomfort you report in a check-in form, sent or not yet sent, with where and when you feel it.";
     const explained =
-      "Pain or discomfort you report in a check-in form, with where and when you feel it, is special-category data too. Evoa Fitness processes it only under the explicit consent collected during client onboarding, and it is visible only to you and your coach.";
+      "Pain or discomfort you report in a check-in form, sent or not yet sent, with where and when you feel it, is special-category data too. Evoa Fitness processes it only under the explicit consent collected during client onboarding, and it is visible only to you and your coach.";
 
     // act
     const storedData = sectionText("personal-data-and-purposes");
@@ -209,10 +209,10 @@ describe("privacy policy content", () => {
     expect(section).toContain(use);
   });
 
-  test("says when her log page files are deleted", () => {
+  test("says when her unsent answers and log page files are deleted", () => {
     // arrange
     const deletion =
-      "A file you add to a check-in form and do not send is deleted within a day of adding it, and one you remove before sending is deleted at once. Files you sent are kept with your check-in form and removed with the rest of your coaching data.";
+      "Answers you enter in a check-in form and do not send, and the files you add to it, are deleted 30 days after you last changed the form, and a file you remove before sending is deleted at once. Files you sent are kept with your check-in form and removed with the rest of your coaching data.";
 
     // act
     const retention = sectionText("retention");

@@ -3,6 +3,7 @@
 import "@testing-library/jest-dom/vitest";
 
 import {
+  act,
   cleanup,
   render,
   screen,
@@ -12,7 +13,11 @@ import {
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
-import { createMemoryRouter, RouterProvider } from "react-router";
+import {
+  createMemoryRouter,
+  RouterProvider,
+  useLoaderData,
+} from "react-router";
 import {
   afterAll,
   afterEach,
@@ -25,7 +30,9 @@ import {
 } from "vitest";
 
 import { clientAction } from "~/bounded-contexts/programs/check-in-forms/adapters/inbound/http/client/own-check-in-form-submission";
+import type { CheckInFormDraft } from "~/bounded-contexts/programs/check-in-forms/public/check-in-form-answers";
 import type { OwnCheckInFormView } from "~/bounded-contexts/programs/check-in-forms/public/own-check-in-form";
+import type { OwnCheckInFormPageView } from "~/bounded-contexts/programs/check-in-forms/public/unfinished-check-in-form";
 import {
   CHECK_IN_FORMS_API_PATHS,
   CLIENT_CHECK_IN_FORM_PATH,
@@ -47,10 +54,16 @@ type SentRequest = {
   };
 };
 
+type KeptRequest = { sendId: string; answers: Record<string, unknown> };
+
+type Unfinished = OwnCheckInFormPageView["unfinished"];
+
 const PROGRAM_PATH = "/client/program";
 const CHECK_INS_PATH = "/client/checkins";
 const SENT_FORMS_PATH = "/client/program/check-in-forms";
 const HER_TIME_ZONE = "Europe/Bucharest";
+
+const SEND_ID = "5f1c3a8e-7b2d-4e6f-9a0b-1c2d3e4f5a6b";
 
 const OPEN: OwnCheckInFormView = {
   state: "form",
@@ -96,6 +109,46 @@ const RATING_PROBLEM = "Choose a number from 1 to 5.";
 const SESSIONS_PROBLEM = "Enter a whole number from 0 to 99.";
 const MISSING_TEXT = "Write a few words.";
 const MISSING_PAIN = "Choose yes or no.";
+const SAVING = "Saving…";
+const SAVED = "Saved";
+const NOT_SAVED = "Not saved yet. We'll keep trying.";
+const CHANGES_NOT_SAVED =
+  "You already sent your check-in form, so these changes are not saved.";
+const NOT_AVAILABLE =
+  "This check-in form is not available, so these changes are not saved.";
+const PROGRAM_PAGE = "Program page";
+const DEBOUNCE_MS = 400;
+const RETRY_MS = 15_000;
+
+const EMPTY_ANSWERS: CheckInFormDraft = {
+  overallFeeling: null,
+  energy: null,
+  sleep: null,
+  sessionsDone: null,
+  wentWell: "",
+  wasHard: "",
+  pain: null,
+  painWhere: "",
+  painWhen: "",
+  nutritionEase: null,
+  nutritionComment: "",
+  anythingElse: "",
+};
+
+const KEPT_ANSWERS: CheckInFormDraft = {
+  overallFeeling: 4,
+  energy: 2,
+  sleep: null,
+  sessionsDone: 150,
+  wentWell: "",
+  wasHard: "Sleep on Tuesday.",
+  pain: true,
+  painWhere: "Left knee",
+  painWhen: "On squats",
+  nutritionEase: 3,
+  nutritionComment: "",
+  anythingElse: "Thanks for the plan.",
+};
 
 const VALID_ANSWERS = {
   overallFeeling: 4,
@@ -112,9 +165,35 @@ const VALID_ANSWERS = {
   anythingElse: "",
 };
 
-const server = setupServer();
-
 let sentRequests: SentRequest[] = [];
+let keptRequests: KeptRequest[] = [];
+let requestOrder: ("keep" | "send")[] = [];
+
+function keepHandler(...responses: (() => Response | Promise<Response>)[]) {
+  let index = 0;
+
+  return http.put(
+    `*${CHECK_IN_FORMS_API_PATHS.unfinished}`,
+    async ({ request }) => {
+      keptRequests.push((await request.json()) as KeptRequest);
+      requestOrder.push("keep");
+      const respond = responses[Math.min(index, responses.length - 1)];
+      index += 1;
+
+      return respond ? respond() : kept();
+    },
+  );
+}
+
+const server = setupServer(keepHandler());
+
+function answerKeeps(...responses: (() => Response | Promise<Response>)[]) {
+  server.use(keepHandler(...responses));
+}
+
+function kept() {
+  return new HttpResponse(null, { status: 204 });
+}
 
 function answerSends(...responses: (() => Response | Promise<Response>)[]) {
   let index = 0;
@@ -123,6 +202,7 @@ function answerSends(...responses: (() => Response | Promise<Response>)[]) {
     http.post(
       `*${CHECK_IN_FORMS_API_PATHS.submissions}`,
       async ({ request }) => {
+        requestOrder.push("send");
         sentRequests.push({
           url: new URL(request.url),
           contentType: request.headers.get("Content-Type"),
@@ -145,26 +225,55 @@ function serverFailure() {
   return new HttpResponse("Internal Server Error", { status: 500 });
 }
 
-function renderScreen(view: OwnCheckInFormView) {
+function pageViewOf(
+  form: OwnCheckInFormView,
+  unfinished: Unfinished = null,
+): OwnCheckInFormPageView {
+  return {
+    form,
+    sendId: form.state === "no-form" ? null : SEND_ID,
+    unfinished,
+  };
+}
+
+function CheckInFormRoute() {
+  return (
+    <CheckInFormScreen
+      checkInCallsHref={CHECK_INS_PATH}
+      programHref={PROGRAM_PATH}
+      sentFormsHref={SENT_FORMS_PATH}
+      view={useLoaderData<OwnCheckInFormPageView>()}
+    />
+  );
+}
+
+function renderScreen(
+  form: OwnCheckInFormView,
+  options: { unfinished?: Unfinished; formOnReload?: OwnCheckInFormView } = {},
+) {
+  const opened = pageViewOf(form, options.unfinished);
+  const reloaded = pageViewOf(options.formOnReload ?? form, options.unfinished);
   const router = createMemoryRouter(
     [
       {
-        Component: () => (
-          <CheckInFormScreen
-            checkInCallsHref={CHECK_INS_PATH}
-            programHref={PROGRAM_PATH}
-            sentFormsHref={SENT_FORMS_PATH}
-            view={view}
-          />
-        ),
+        Component: CheckInFormRoute,
+        id: "check-in-form",
+        loader: () => reloaded,
         path: CLIENT_CHECK_IN_FORM_PATH,
+      },
+      {
+        Component: () => <p>{PROGRAM_PAGE}</p>,
+        path: PROGRAM_PATH,
       },
       {
         action: frameworkModeAction(clientAction),
         path: CHECK_IN_FORMS_API_PATHS.submissions,
       },
     ],
-    { initialEntries: [CLIENT_CHECK_IN_FORM_PATH] },
+    {
+      hydrationData: { loaderData: { "check-in-form": opened } },
+      initialEntries: [CLIENT_CHECK_IN_FORM_PATH],
+    },
   );
 
   render(<RouterProvider router={router} />);
@@ -241,6 +350,27 @@ function descriptionOf(element: HTMLElement): string {
     .join(" ");
 }
 
+function visibleSaveLine(text: string): HTMLElement | null {
+  return (
+    screen
+      .queryAllByText(text)
+      .find((element) => element.closest('[role="status"]') === null) ?? null
+  );
+}
+
+function saveAnnouncer(): HTMLElement | undefined {
+  return screen
+    .queryAllByRole("status")
+    .find(
+      (region) =>
+        region.classList.contains("sr-only") && region.closest("form") === null,
+    );
+}
+
+function settle(ms: number) {
+  return act(() => new Promise((resolve) => setTimeout(resolve, ms)));
+}
+
 function precedes(first: HTMLElement, second: HTMLElement): boolean {
   return Boolean(
     first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING,
@@ -267,6 +397,9 @@ afterEach(() => {
   cleanup();
   server.resetHandlers();
   sentRequests = [];
+  keptRequests = [];
+  requestOrder = [];
+  vi.useRealTimers();
   localStorage.clear();
   sessionStorage.clear();
   vi.restoreAllMocks();
@@ -523,9 +656,7 @@ describe("the check-in form", () => {
     expect(request?.url.search).toBe("");
     expect(request?.contentType).toContain("application/json");
     expect(request?.body).toEqual({
-      sendId: expect.stringMatching(
-        /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
-      ),
+      sendId: SEND_ID,
       timeZone: HER_TIME_ZONE,
       answers: VALID_ANSWERS,
       attachments: [],
@@ -683,6 +814,29 @@ describe("the check-in form", () => {
     // assert
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "You already sent your check-in form, so this one was not sent. You can send the next one from 11 December.",
+    );
+    expectEntriesKept();
+    expect(sendButton()).toBeInTheDocument();
+  });
+
+  it("tells her this turn's form is already sent, with no next send when there is none, and keeps every entry", async () => {
+    // arrange
+    const user = userEvent.setup();
+    answerSends(() =>
+      HttpResponse.json(
+        { status: "already-sent", nextSend: null },
+        { status: 409 },
+      ),
+    );
+    renderScreen(OPEN);
+    await fillValidForm(user);
+
+    // act
+    await send(user);
+
+    // assert
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /^You already sent your check-in form, so this one was not sent\.$/,
     );
     expectEntriesKept();
     expect(sendButton()).toBeInTheDocument();
@@ -935,5 +1089,376 @@ describe("the check-in form", () => {
       "Check-in form",
     ]);
     expect(headings[0]).toHaveFocus();
+  });
+});
+
+describe("her unfinished check-in form", () => {
+  it("keeps her answers with one save to her account while she types, and says saved once", async () => {
+    // arrange
+    const user = userEvent.setup();
+    renderScreen(OPEN);
+    const announcedBefore = saveAnnouncer()?.textContent;
+
+    // act
+    await typeInto(user, WENT_WELL, "Kept every session.");
+    const savingShown = visibleSaveLine(SAVING) !== null;
+    await waitFor(() => expect(visibleSaveLine(SAVED)).not.toBeNull());
+    const announcedAfterTheFirstSave = saveAnnouncer()?.textContent;
+    await choose(user, ENERGY, "3");
+    await waitFor(() => expect(keptRequests).toHaveLength(2));
+    await waitFor(() => expect(visibleSaveLine(SAVED)).not.toBeNull());
+
+    // assert
+    expect(announcedBefore).toBe("");
+    expect(savingShown).toBe(true);
+    expect(keptRequests[0]).toEqual({
+      sendId: SEND_ID,
+      answers: { ...EMPTY_ANSWERS, wentWell: "Kept every session." },
+    });
+    expect(keptRequests[1]?.answers).toEqual({
+      ...EMPTY_ANSWERS,
+      wentWell: "Kept every session.",
+      energy: 3,
+    });
+    expect(announcedAfterTheFirstSave).toBe(SAVED);
+    expect(saveAnnouncer()).toHaveTextContent(new RegExp(`^${SAVED}$`));
+    expect(saveAnnouncer()?.textContent).toBe(announcedAfterTheFirstSave);
+  });
+
+  it("tells her once that her answers are not saved yet, keeps her entry, and says saved when a retry 15 seconds on succeeds", async () => {
+    // arrange
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    answerKeeps(serverFailure, serverFailure, kept);
+    renderScreen(OPEN);
+
+    // act
+    await typeInto(user, WENT_WELL, "Kept every session.");
+    await waitFor(() => expect(visibleSaveLine(NOT_SAVED)).not.toBeNull());
+    const announcedOnTheFailure = saveAnnouncer()?.textContent;
+    await act(() => vi.advanceTimersByTimeAsync(RETRY_MS));
+    await waitFor(() => expect(keptRequests).toHaveLength(2));
+    const lineAfterAFailedRetry = visibleSaveLine(NOT_SAVED);
+    const announcedAfterAFailedRetry = saveAnnouncer()?.textContent;
+    await act(() => vi.advanceTimersByTimeAsync(RETRY_MS));
+
+    // assert
+    expect(announcedOnTheFailure).toBe(NOT_SAVED);
+    expect(lineAfterAFailedRetry).not.toBeNull();
+    expect(announcedAfterAFailedRetry).toBe(announcedOnTheFailure);
+    expect(screen.getByRole("textbox", { name: WENT_WELL })).toHaveValue(
+      "Kept every session.",
+    );
+    await waitFor(() => expect(visibleSaveLine(SAVED)).not.toBeNull());
+    expect(saveAnnouncer()).toHaveTextContent(new RegExp(`^${SAVED}$`));
+    expect(keptRequests).toHaveLength(3);
+  });
+
+  it("opens with her kept answers in place, the pain follow-up open, no problem shown, saved, and no save made", async () => {
+    // arrange
+    const unfinished = { answers: KEPT_ANSWERS, files: [] };
+
+    // act
+    renderScreen(OPEN, { unfinished });
+    await settle(DEBOUNCE_MS + 100);
+
+    // assert
+    expect(
+      within(question(OVERALL)).getByRole("radio", { name: "4" }),
+    ).toBeChecked();
+    expect(
+      within(question(ENERGY)).getByRole("radio", { name: "2" }),
+    ).toBeChecked();
+    expect(
+      within(question(SLEEP)).queryByRole("radio", { checked: true }),
+    ).toBeNull();
+    expect(screen.getByRole("spinbutton", { name: SESSIONS })).toHaveValue(150);
+    expect(screen.getByRole("textbox", { name: WENT_WELL })).toHaveValue("");
+    expect(screen.getByRole("textbox", { name: WAS_HARD })).toHaveValue(
+      "Sleep on Tuesday.",
+    );
+    expect(
+      within(question(PAIN)).getByRole("radio", { name: "Yes" }),
+    ).toBeChecked();
+    expect(screen.getByRole("textbox", { name: WHERE })).toHaveValue(
+      "Left knee",
+    );
+    expect(screen.getByRole("textbox", { name: WHEN })).toHaveValue(
+      "On squats",
+    );
+    expect(
+      within(question(NUTRITION)).getByRole("radio", { name: "3" }),
+    ).toBeChecked();
+    expect(screen.getByRole("textbox", { name: ANYTHING_ELSE })).toHaveValue(
+      "Thanks for the plan.",
+    );
+    expect(document.body).not.toHaveTextContent(
+      new RegExp(`${RATING_PROBLEM}|${SESSIONS_PROBLEM}|${MISSING_TEXT}`),
+    );
+    expect(visibleSaveLine(SAVED)).not.toBeNull();
+    expect(saveAnnouncer()?.textContent).toBe("");
+    expect(keptRequests).toEqual([]);
+  });
+
+  it("brings back where and when empty, as saved, when she turns her kept pain answer to no and back to yes", async () => {
+    // arrange
+    const user = userEvent.setup();
+    renderScreen(OPEN, { unfinished: { answers: KEPT_ANSWERS, files: [] } });
+
+    // act
+    await choose(user, PAIN, "No");
+    await settle(DEBOUNCE_MS + 100);
+    await choose(user, PAIN, "Yes");
+    await settle(DEBOUNCE_MS + 100);
+
+    // assert
+    expect(screen.getByRole("textbox", { name: WHERE })).toHaveValue("");
+    expect(screen.getByRole("textbox", { name: WHEN })).toHaveValue("");
+    expect(keptRequests.at(-1)?.answers).toMatchObject({
+      pain: true,
+      painWhere: "",
+      painWhen: "",
+    });
+  });
+
+  it("shows the problems of her kept answers when she sends them", async () => {
+    // arrange
+    const user = userEvent.setup();
+    answerSends(sent);
+    renderScreen(OPEN, { unfinished: { answers: KEPT_ANSWERS, files: [] } });
+
+    // act
+    await send(user);
+
+    // assert
+    expect(question(SLEEP)).toHaveAccessibleDescription(
+      `Very badly Very well ${RATING_PROBLEM}`,
+    );
+    expect(
+      screen.getByRole("spinbutton", { name: SESSIONS }),
+    ).toHaveAccessibleDescription(
+      `The number of training sessions you did since your last check-in form. ${SESSIONS_PROBLEM}`,
+    );
+    expect(
+      screen.getByRole("textbox", { name: WENT_WELL }),
+    ).toHaveAccessibleDescription(MISSING_TEXT);
+    expect(sentRequests).toEqual([]);
+  });
+
+  it("makes no save after her send when she sends within 400 ms of a change, and confirms with no alert", async () => {
+    // arrange
+    const user = userEvent.setup();
+    answerSends(sent);
+    renderScreen(OPEN);
+    await fillValidForm(user);
+
+    // act
+    await send(user);
+    await screen.findByText(CONFIRMED);
+    await settle(DEBOUNCE_MS + 100);
+
+    // assert
+    expect(requestOrder.at(-1)).toBe("send");
+    expect(requestOrder.filter((kind) => kind === "send")).toHaveLength(1);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("saves what she types while her send is on the way when the send fails", async () => {
+    // arrange
+    const user = userEvent.setup();
+    let answerSend: (response: Response) => void = () => {};
+    answerSends(
+      () =>
+        new Promise<Response>((resolve) => {
+          answerSend = resolve;
+        }),
+    );
+    renderScreen(OPEN);
+    await fillValidForm(user);
+    await send(user);
+
+    // act
+    await typeInto(user, ANYTHING_ELSE, "Back on Monday.");
+    answerSend(serverFailure());
+    await screen.findByText(NOT_SENT);
+    await settle(DEBOUNCE_MS + 100);
+
+    // assert
+    expect(keptRequests.at(-1)?.answers).toMatchObject({
+      anythingElse: "Back on Monday.",
+    });
+  });
+
+  it("does not tell her the changes are not saved when her own send was stored but its answer was lost, and confirms when she sends again", async () => {
+    // arrange
+    const user = userEvent.setup();
+    answerKeeps(() =>
+      requestOrder.includes("send")
+        ? HttpResponse.json({ status: "already-sent" }, { status: 409 })
+        : kept(),
+    );
+    answerSends(serverFailure, sent);
+    renderScreen(OPEN);
+    await fillValidForm(user);
+    await send(user);
+    await screen.findByText(NOT_SENT);
+    await waitFor(() => expect(requestOrder.at(-1)).toBe("keep"));
+    await settle(100);
+
+    // assert
+    expect(screen.queryByText(CHANGES_NOT_SAVED)).toBeNull();
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+
+    // act
+    await send(user);
+
+    // assert
+    expect(await screen.findByText(CONFIRMED)).toBeInTheDocument();
+    expect(screen.queryByText(CHANGES_NOT_SAVED)).toBeNull();
+  });
+
+  it("tells her the changes are not saved when this form was sent elsewhere, keeps her entries and saves no more", async () => {
+    // arrange
+    const user = userEvent.setup();
+    answerKeeps(() =>
+      HttpResponse.json({ status: "already-sent" }, { status: 409 }),
+    );
+    renderScreen(OPEN);
+    await typeInto(user, WENT_WELL, "Kept every session.");
+
+    // act
+    const alert = await screen.findByRole("alert");
+    await typeInto(user, WAS_HARD, "Sleep on Tuesday.");
+    await settle(DEBOUNCE_MS + 100);
+
+    // assert
+    expect(alert).toHaveTextContent(new RegExp(`^${CHANGES_NOT_SAVED}$`));
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+    expect(screen.getByRole("textbox", { name: WENT_WELL })).toHaveValue(
+      "Kept every session.",
+    );
+    expect(screen.getByRole("textbox", { name: WAS_HARD })).toHaveValue(
+      "Sleep on Tuesday.",
+    );
+    expect(visibleSaveLine(SAVED)).toBeNull();
+    expect(visibleSaveLine(SAVING)).toBeNull();
+    expect(keptRequests).toHaveLength(1);
+    expect(sendButton()).toBeEnabled();
+  });
+
+  it("tells her when she can send next when the refreshed form shows this turn's form sent, and keeps the fields", async () => {
+    // arrange
+    const user = userEvent.setup();
+    answerKeeps(() =>
+      HttpResponse.json({ status: "already-sent" }, { status: 409 }),
+    );
+    renderScreen(OPEN, { formOnReload: SENT_FOR_THIS_PLAN_WEEK });
+
+    // act
+    await typeInto(user, WENT_WELL, "Kept every session.");
+
+    // assert
+    await waitFor(() =>
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        `${CHANGES_NOT_SAVED} You can send the next one from 11 December.`,
+      ),
+    );
+    expect(screen.getByRole("textbox", { name: WENT_WELL })).toHaveValue(
+      "Kept every session.",
+    );
+    expect(screen.queryByText("Your check-in form is sent")).toBeNull();
+  });
+
+  it("tells her the form is not available when a save is refused for that", async () => {
+    // arrange
+    const user = userEvent.setup();
+    answerKeeps(() =>
+      HttpResponse.json({ status: "unavailable" }, { status: 403 }),
+    );
+    renderScreen(OPEN);
+
+    // act
+    await typeInto(user, WENT_WELL, "Kept every session.");
+
+    // assert
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      new RegExp(`^${NOT_AVAILABLE}$`),
+    );
+    expect(screen.getByRole("textbox", { name: WENT_WELL })).toHaveValue(
+      "Kept every session.",
+    );
+  });
+
+  it("still saves her last change when she leaves the page within 400 ms of it", async () => {
+    // arrange
+    const user = userEvent.setup();
+    const router = renderScreen(OPEN);
+
+    // act
+    await user.type(screen.getByRole("textbox", { name: WENT_WELL }), "K");
+    await act(() => router.navigate(PROGRAM_PATH));
+
+    // assert
+    expect(screen.getByText(PROGRAM_PAGE)).toBeInTheDocument();
+    await waitFor(
+      () =>
+        expect(keptRequests.map(({ answers }) => answers.wentWell)).toEqual([
+          "K",
+        ]),
+      { timeout: DEBOUNCE_MS / 2 },
+    );
+  });
+
+  it("writes nothing to the browser's storage after a failed save or a kept one", async () => {
+    // arrange
+    const user = userEvent.setup();
+    const written = vi.spyOn(Storage.prototype, "setItem");
+    answerKeeps(serverFailure, kept);
+    renderScreen(OPEN);
+
+    // act
+    await typeInto(user, WENT_WELL, "Kept every session.");
+    await waitFor(() => expect(visibleSaveLine(NOT_SAVED)).not.toBeNull());
+    const storedAfterTheFailure = localStorage.length + sessionStorage.length;
+    window.dispatchEvent(new Event("online"));
+    await waitFor(() => expect(visibleSaveLine(SAVED)).not.toBeNull());
+
+    // assert
+    expect(storedAfterTheFailure).toBe(0);
+    expect(written).not.toHaveBeenCalled();
+    expect(localStorage.length === 0 && sessionStorage.length === 0).toBe(true);
+  });
+
+  it.each([
+    ["the no-form notice", { state: "no-form" } as const],
+    ["the sent notice", SENT_FOR_THIS_PLAN_WEEK],
+  ])("has no save line on %s", (_case, form) => {
+    // arrange
+    renderScreen(form);
+
+    // act
+    const announcer = saveAnnouncer();
+
+    // assert
+    expect(announcer).toBeUndefined();
+    expect(visibleSaveLine(SAVED)).toBeNull();
+  });
+
+  it("has no save line on the confirmation", async () => {
+    // arrange
+    const user = userEvent.setup();
+    answerSends(sent);
+    renderScreen(OPEN);
+    await fillValidForm(user);
+    await waitFor(() => expect(visibleSaveLine(SAVED)).not.toBeNull());
+
+    // act
+    await send(user);
+    await screen.findByText(CONFIRMED);
+
+    // assert
+    expect(saveAnnouncer()).toBeUndefined();
+    expect(visibleSaveLine(SAVED)).toBeNull();
+    expect(visibleSaveLine(SAVING)).toBeNull();
   });
 });

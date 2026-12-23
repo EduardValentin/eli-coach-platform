@@ -10,8 +10,14 @@ import {
 
 import { CLIENT_CHECK_IN_FORM_PATH } from "~/bounded-contexts/programs/check-in-forms/public/paths";
 import { ApiIntegrationTestSuite } from "~integration-test-config/api-integration-test-suite";
-import { CheckInFormsJourney } from "~integration-test-config/check-in-forms-journey";
+import {
+  anaAndMariaPublished,
+  type CheckInFormAnswersBody,
+  CheckInFormsJourney,
+  MARIA_OWN,
+} from "~integration-test-config/check-in-forms-journey";
 import { ClientOnboardingJourney } from "~integration-test-config/client-onboarding-journey";
+import { ExerciseLibraryJourney } from "~integration-test-config/exercise-library-journey";
 import {
   COACH_SESSION,
   PlatformRig,
@@ -41,16 +47,44 @@ const suite = new ApiIntegrationTestSuite();
 const rig = new PlatformRig(suite);
 const sales = new SubscriptionsJourney(rig);
 const onboarding = new ClientOnboardingJourney(rig, sales);
+const library = new ExerciseLibraryJourney(rig);
 const programs = new TrainingProgramsJourney(rig, onboarding);
 const lifecycle = new SubscriptionLifecycleJourney(rig);
 const forms = new CheckInFormsJourney(rig);
 
 const ANA_OWN = clientSessionOf(ANA);
+const ANA_SECOND: AccountSession = {
+  sessionId: "sess_check_in_form_page_ana_second",
+  subjectId: ANA_OWN.subjectId,
+};
 
 const PUBLISHED_AT = new Date("2026-12-04T12:00:00.000Z");
 const DECEMBER_8 = new Date("2026-12-08T12:00:00.000Z");
 
 const SEND = "Send to my coach";
+
+const THIRTY_DAYS = 30 * 24 * 60 * 60 * 1000;
+
+const HALF_DONE: CheckInFormAnswersBody = {
+  overallFeeling: 4,
+  energy: null,
+  sleep: 5,
+  sessionsDone: 150,
+  wentWell: "Kept every squats session.",
+  wasHard: "",
+  pain: true,
+  painWhere: "Left knee",
+  painWhen: "On the stairs",
+  nutritionEase: null,
+  nutritionComment: "",
+  anythingElse: "",
+};
+
+const HALF_DONE_TEXTS = [
+  "Kept every squats session.",
+  "Left knee",
+  "On the stairs",
+];
 
 describe("her check-in form page", () => {
   beforeAll(async () => {
@@ -190,6 +224,129 @@ describe("her check-in form page", () => {
     expect(signedOut.status).toBe(302);
     expect(signedOut.headers.get("location")).toContain("/sign-in");
     expect(coach.status).toBe(403);
+  });
+
+  describe("her unfinished form", () => {
+    it("comes back with the answers she saved in one session when she opens the form in another", async () => {
+      // arrange
+      await programs.beginnerPlanPublishedOn(PUBLISHED_AT);
+      await rig.holdClock(DECEMBER_8);
+      const sendId = await forms.formSendIdOf(ANA_OWN);
+      await expectStatus(
+        forms.keepUnfinished(ANA_OWN, { sendId, answers: HALF_DONE }),
+        204,
+      );
+
+      // act
+      const page = await forms.formPageOf(ANA_SECOND);
+
+      // assert
+      expect(page.sendId).toBe(sendId);
+      expect(page.unfinished).toEqual({ answers: HALF_DONE, files: [] });
+    });
+
+    it("is carried by a page and a data answer the browser does not store", async () => {
+      // arrange
+      await programs.beginnerPlanPublishedOn(PUBLISHED_AT);
+      await rig.holdClock(DECEMBER_8);
+
+      // act
+      const data = await forms.openFormData(ANA_OWN);
+      const document = await openCheckInForm(ANA_OWN);
+
+      // assert
+      expect(data.status).toBe(200);
+      expect(data.headers.get("Cache-Control")).toBe("private, no-store");
+      expect(document.status).toBe(200);
+      expect(document.headers.get("Cache-Control")).toBe("private, no-store");
+    });
+
+    it("gives another client, a coach and a signed-out visitor none of her answers", async () => {
+      // arrange
+      await anaAndMariaPublished(programs, library, PUBLISHED_AT);
+      await rig.holdClock(DECEMBER_8);
+      const sendId = await forms.formSendIdOf(ANA_OWN);
+      await expectStatus(
+        forms.keepUnfinished(ANA_OWN, { sendId, answers: HALF_DONE }),
+        204,
+      );
+
+      // act
+      const maria = await forms.openFormData(MARIA_OWN);
+      const coach = await forms.openFormData(COACH_SESSION);
+      const signedOut = await forms.openFormData(SIGNED_OUT);
+      const mariasPage = await forms.formPageOf(MARIA_OWN);
+
+      // assert
+      expect(maria.status).toBe(200);
+      expect(mariasPage.unfinished).toBeNull();
+      expect(mariasPage.sendId).not.toBe(sendId);
+      expect(coach.status).toBe(403);
+      expect(signedOut.status).toBe(202);
+      const [mariasBody, coachsBody, signedOutBody] = await Promise.all(
+        [maria, coach, signedOut].map((response) => response.text()),
+      );
+      expect(signedOutBody).toContain("/sign-in");
+      for (const body of [mariasBody, coachsBody, signedOutBody]) {
+        for (const text of HALF_DONE_TEXTS) {
+          expect(body).not.toContain(text);
+        }
+      }
+    });
+
+    it("waits untouched while this turn's form is sent, and is given with the sent turn", async () => {
+      // arrange
+      const clientId = await programs.beginnerPlanPublishedOn(PUBLISHED_AT);
+      await rig.holdClock(DECEMBER_8);
+      const sentId = await forms.formSendIdOf(ANA_OWN);
+      await expectStatus(
+        forms.send(ANA_OWN, forms.validSend({ sendId: sentId })),
+        200,
+      );
+      const nextId = await forms.formSendIdOf(ANA_OWN);
+      await forms.seedUnfinishedForm({
+        clientId,
+        sendId: nextId,
+        answers: HALF_DONE,
+        changedAt: DECEMBER_8,
+      });
+
+      // act
+      const page = await forms.formPageOf(ANA_OWN);
+      const shown = textNodesOf(
+        await visibleDocument(await openCheckInForm(ANA_OWN)),
+      );
+
+      // assert
+      expect(nextId).not.toBe(sentId);
+      expect(page.form).toMatchObject({
+        state: "form",
+        sentForms: [{ planWeek: 1 }],
+      });
+      expect(page.unfinished).toEqual({ answers: HALF_DONE, files: [] });
+      expect(shown).toContain("Your check-in form is sent");
+      expect(shown).not.toContain(SEND);
+    });
+
+    it("is not given once 30 days have passed since its last change", async () => {
+      // arrange
+      const clientId = await programs.beginnerPlanPublishedOn(PUBLISHED_AT);
+      await rig.holdClock(DECEMBER_8);
+      const sendId = await forms.formSendIdOf(ANA_OWN);
+      await forms.seedUnfinishedForm({
+        clientId,
+        sendId,
+        answers: HALF_DONE,
+        changedAt: new Date(DECEMBER_8.getTime() - THIRTY_DAYS),
+      });
+
+      // act
+      const page = await forms.formPageOf(ANA_OWN);
+
+      // assert
+      expect(page.sendId).toBe(sendId);
+      expect(page.unfinished).toBeNull();
+    });
   });
 });
 

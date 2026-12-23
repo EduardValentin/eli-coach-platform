@@ -2,6 +2,7 @@ import { type CalendarDay } from "./calendar-day";
 
 export type WeeklyCall = { id: string; startsAt: Date };
 export type SentForm = {
+  id: string;
   sendId: string;
   weeklyCallId: string | null;
   planWeek: number;

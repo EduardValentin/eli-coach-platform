@@ -17,7 +17,7 @@ export const checkInFormIdSchema = z.uuid().transform((id) => id.toLowerCase());
 const numberAnswerSchema = z.number().nullable().catch(null);
 const textAnswerSchema = z.string().catch("");
 
-const answersSchema = z.object({
+export const answersSchema = z.object({
   overallFeeling: numberAnswerSchema,
   energy: numberAnswerSchema,
   sleep: numberAnswerSchema,
@@ -70,5 +70,5 @@ export const checkInFormProblemsSchema = z.object({
 
 export const checkInFormAlreadySentSchema = z.object({
   status: z.literal("already-sent"),
-  nextSend: nextSendViewSchema,
+  nextSend: nextSendViewSchema.nullable(),
 });

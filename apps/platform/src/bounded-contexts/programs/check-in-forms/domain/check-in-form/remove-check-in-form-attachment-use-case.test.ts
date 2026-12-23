@@ -18,7 +18,11 @@ const CLIENTS: Record<string, string> = {
 
 function attachment(
   id: string,
-  options: { sent?: boolean; storedAt?: Date } = {},
+  options: {
+    sent?: boolean;
+    storedAt?: Date;
+    unfinishedForm?: { changedAt: Date | null };
+  } = {},
 ): CheckInFormAttachment {
   const added = {
     id,
@@ -36,8 +40,14 @@ function attachment(
         ...added,
         formId: "form-1",
         position: 0,
+        unfinishedFormChangedAt: null,
       })
-    : CheckInFormAttachment.added(added);
+    : options.unfinishedForm
+      ? CheckInFormAttachment.reconstitute({
+          ...CheckInFormAttachment.added(added).toSnapshot(),
+          unfinishedFormChangedAt: options.unfinishedForm.changedAt,
+        })
+      : CheckInFormAttachment.added(added);
 }
 
 function createRemove(
@@ -46,10 +56,12 @@ function createRemove(
 ) {
   const locksHeld = new Set<string>();
   const incidents: { requesterRole: string; attachmentId: string }[] = [];
+  const notedChanges: { clientId: string; sendId: string; at: Date }[] = [];
 
   return {
     records,
     incidents,
+    notedChanges,
     locksHeld,
     removeCheckInFormAttachmentUseCase: new RemoveCheckInFormAttachmentUseCase({
       ownClientPort: {
@@ -87,6 +99,11 @@ function createRemove(
           return "removed";
         },
       },
+      unfinishedCheckInFormsPort: {
+        noteChange: async (change) => {
+          notedChanges.push(change);
+        },
+      },
       attachmentIncidentsPort: {
         attachmentAccessRefused: (incident) => incidents.push(incident),
       },
@@ -115,6 +132,35 @@ describe("RemoveCheckInFormAttachmentUseCase", () => {
       file: { storageKey: "client-her/page.bin", keyId: "unit" },
     });
     expect(setup.records).toEqual([]);
+  });
+
+  it("notes the change of the unfinished form that held the removed file", async () => {
+    // arrange
+    const setup = createRemove([attachment("page")]);
+
+    // act
+    await setup.removeCheckInFormAttachmentUseCase.execute(asking("page", HER));
+
+    // assert
+    expect(setup.notedChanges).toEqual([
+      { clientId: "client-her", sendId: "send-1", at: NOW },
+    ]);
+  });
+
+  it("notes no change for a removed file no unfinished form holds, so an older send identity never replaces her current one", async () => {
+    // arrange
+    const setup = createRemove([
+      attachment("left-after-a-send", { unfinishedForm: { changedAt: null } }),
+    ]);
+
+    // act
+    const result = await setup.removeCheckInFormAttachmentUseCase.execute(
+      asking("left-after-a-send", HER),
+    );
+
+    // assert
+    expect(result.status).toBe("removed");
+    expect(setup.notedChanges).toEqual([]);
   });
 
   it("takes her lock before reading the attachment", async () => {
@@ -184,12 +230,16 @@ describe("RemoveCheckInFormAttachmentUseCase", () => {
 
     // assert
     expect(result).toEqual({ status: "not-found" });
+    expect(setup.notedChanges).toEqual([]);
   });
 
   it("answers not found for a file already removed or gone after 24 hours, without an incident", async () => {
     // arrange
     const setup = createRemove([
-      attachment("old", { storedAt: new Date("2026-12-13T10:00:00.000Z") }),
+      attachment("old", {
+        storedAt: new Date("2026-12-13T10:00:00.000Z"),
+        unfinishedForm: { changedAt: null },
+      }),
     ]);
 
     // act
@@ -207,5 +257,6 @@ describe("RemoveCheckInFormAttachmentUseCase", () => {
     ]);
     expect(setup.incidents).toEqual([]);
     expect(setup.records).toHaveLength(1);
+    expect(setup.notedChanges).toEqual([]);
   });
 });
