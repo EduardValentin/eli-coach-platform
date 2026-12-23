@@ -6,6 +6,7 @@ import {
 
 import { accessContext } from "~/bounded-contexts/access/public/session";
 import type {
+  DiscardCheckInFormAttachmentFilesUseCase,
   KeepUnfinishedCheckInFormResult,
   KeepUnfinishedCheckInFormUseCase,
   OwnCheckInFormReading,
@@ -37,6 +38,7 @@ type OwnCheckInFormControllerOptions = {
   readOwnUnfinishedCheckInFormUseCase: ReadOwnUnfinishedCheckInFormUseCase;
   sendCheckInFormUseCase: SendCheckInFormUseCase;
   keepUnfinishedCheckInFormUseCase: KeepUnfinishedCheckInFormUseCase;
+  discardCheckInFormAttachmentFilesUseCase: DiscardCheckInFormAttachmentFilesUseCase;
   unitOfWork: UnitOfWork;
 };
 
@@ -143,6 +145,11 @@ export class OwnCheckInFormController {
         draft: request.data.answers,
       }),
     );
+    if (result.status === "kept") {
+      await this.options.discardCheckInFormAttachmentFilesUseCase.execute(
+        result.droppedFiles,
+      );
+    }
 
     return answerToKeeping(result);
   }

@@ -1,16 +1,23 @@
 import type { ClockPort } from "../clock-port";
 
 import type { CheckInFormDraft } from "./check-in-form-answers";
+import type { AttachmentReference } from "./check-in-form-attachment";
+import type { CheckInFormAttachmentsPort } from "./check-in-form-attachments-port";
 import type { CheckInFormIdsPort } from "./check-in-form-ids-port";
 import type { CheckInFormsPort } from "./check-in-forms-port";
 import type { CoachingEndedPort } from "./coaching-ended-port";
+import { endGoneUnfinishedCheckInForm } from "./end-gone-unfinished-check-in-form";
 import type { OwnClientPort } from "./own-client-port";
 import type { PublishedProgramPort } from "./published-program-port";
 import { UnfinishedCheckInForm } from "./unfinished-check-in-form";
 import type { UnfinishedCheckInFormsPort } from "./unfinished-check-in-forms-port";
 
 export type KeepUnfinishedCheckInFormResult =
-  | { status: "kept" }
+  | {
+      status: "kept";
+      /** Files of a gone form whose records this unit of work removed, to delete once it commits. */
+      droppedFiles: AttachmentReference[];
+    }
   | { status: "already-sent" }
   | { status: "no-client" | "coaching-ended" | "no-form" };
 
@@ -26,7 +33,14 @@ type KeepUnfinishedCheckInFormUseCaseOptions = {
   publishedProgramPort: PublishedProgramPort;
   checkInFormsPort: Pick<CheckInFormsPort, "listSentLocked">;
   checkInFormIdsPort: Pick<CheckInFormIdsPort, "sendIdAfter">;
-  unfinishedCheckInFormsPort: Pick<UnfinishedCheckInFormsPort, "keep">;
+  unfinishedCheckInFormsPort: Pick<
+    UnfinishedCheckInFormsPort,
+    "findOf" | "removeOf" | "keep"
+  >;
+  checkInFormAttachmentsPort: Pick<
+    CheckInFormAttachmentsPort,
+    "listUnsentOf" | "removeUnsent"
+  >;
   clockPort: ClockPort;
 };
 
@@ -58,16 +72,23 @@ export class KeepUnfinishedCheckInFormUseCase {
       return { status: "already-sent" };
     }
 
+    const now = this.options.clockPort.now();
+    const droppedFiles = await endGoneUnfinishedCheckInForm({
+      clientId: keeper.clientId,
+      now,
+      unfinishedCheckInFormsPort: this.options.unfinishedCheckInFormsPort,
+      checkInFormAttachmentsPort: this.options.checkInFormAttachmentsPort,
+    });
     await this.options.unfinishedCheckInFormsPort.keep(
       UnfinishedCheckInForm.kept({
         clientId: keeper.clientId,
         sendId: command.sendId,
         answers: command.draft,
-        changedAt: this.options.clockPort.now(),
+        changedAt: now,
       }),
     );
 
-    return { status: "kept" };
+    return { status: "kept", droppedFiles };
   }
 
   private async keeperOf(authSubjectId: string): Promise<Keeper> {

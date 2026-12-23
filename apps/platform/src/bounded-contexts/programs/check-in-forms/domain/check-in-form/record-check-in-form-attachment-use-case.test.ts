@@ -6,6 +6,10 @@ import type { CheckInFormsPort } from "./check-in-forms-port";
 import type { SentForm } from "./form-turn";
 import { RecordCheckInFormAttachmentUseCase } from "./record-check-in-form-attachment-use-case";
 import type { StoredAttachmentFile } from "./store-check-in-form-attachment-file-use-case";
+import {
+  EMPTY_CHECK_IN_FORM_DRAFT,
+  UnfinishedCheckInForm,
+} from "./unfinished-check-in-form";
 import type { UnfinishedCheckInFormsPort } from "./unfinished-check-in-forms-port";
 
 const CLIENT_ID = "client-1";
@@ -72,8 +76,22 @@ class InMemoryAttachments implements Pick<
   }
 }
 
-class NotedChanges implements Pick<UnfinishedCheckInFormsPort, "noteChange"> {
+class NotedChanges implements Pick<
+  UnfinishedCheckInFormsPort,
+  "findOf" | "removeOf" | "noteChange"
+> {
   readonly noted: { clientId: string; sendId: string; at: Date }[] = [];
+  readonly removedOf: string[] = [];
+  stored: UnfinishedCheckInForm | null = null;
+
+  async findOf(): Promise<UnfinishedCheckInForm | null> {
+    return this.stored;
+  }
+
+  async removeOf(clientId: string): Promise<void> {
+    this.removedOf.push(clientId);
+    this.stored = null;
+  }
 
   async noteChange(change: {
     clientId: string;
@@ -229,6 +247,42 @@ describe("RecordCheckInFormAttachmentUseCase", () => {
     await setup.recordCheckInFormAttachmentUseCase.execute(recording());
 
     // assert
+    expect(setup.unfinishedForms.noted).toEqual([
+      { clientId: CLIENT_ID, sendId: SEND_ID, at: NOW },
+    ]);
+  });
+
+  it("ends her form whose 30 days have passed, with its files, before adding, and hands their files back", async () => {
+    // arrange
+    const setup = createRecordAttachment();
+    const goneAt = new Date(NOW.getTime() - 30 * 24 * 60 * 60 * 1000);
+    setup.unfinishedForms.stored = UnfinishedCheckInForm.reconstitute({
+      clientId: CLIENT_ID,
+      sendId: SEND_ID,
+      answers: EMPTY_CHECK_IN_FORM_DRAFT,
+      changedAt: goneAt,
+    });
+    holding(
+      setup,
+      [{ id: "of-the-gone-form", sendId: SEND_ID, storedAt: goneAt }],
+      { changedAt: goneAt },
+    );
+
+    // act
+    const result =
+      await setup.recordCheckInFormAttachmentUseCase.execute(recording());
+
+    // assert
+    expect(result).toEqual(
+      expect.objectContaining({
+        status: "added",
+        droppedFiles: [
+          { storageKey: keyOf("of-the-gone-form"), keyId: "unit" },
+        ],
+      }),
+    );
+    expect(setup.unfinishedForms.removedOf).toEqual([CLIENT_ID]);
+    expect(setup.attachments.idsUnder(SEND_ID)).toEqual(["att-1"]);
     expect(setup.unfinishedForms.noted).toEqual([
       { clientId: CLIENT_ID, sendId: SEND_ID, at: NOW },
     ]);

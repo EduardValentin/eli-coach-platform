@@ -92,6 +92,10 @@ export function composeCheckInFormsFeature(
   );
   const checkInFormAttachmentStorePort =
     createCheckInFormAttachmentStoreAdapter(handles.clientMediaConfig);
+  const discardCheckInFormAttachmentFilesUseCase =
+    new DiscardCheckInFormAttachmentFilesUseCase({
+      checkInFormAttachmentStorePort,
+    });
   const removeExpiredAttachmentsUseCase = new RemoveExpiredAttachmentsUseCase({
     checkInFormAttachmentsPort,
     checkInFormAttachmentStorePort,
@@ -135,10 +139,7 @@ export function composeCheckInFormsFeature(
           attachmentIncidentsPort: checkInFormsIncidentsAdapter,
           clockPort: handles.clockPort,
         }),
-      discardCheckInFormAttachmentFilesUseCase:
-        new DiscardCheckInFormAttachmentFilesUseCase({
-          checkInFormAttachmentStorePort,
-        }),
+      discardCheckInFormAttachmentFilesUseCase,
       discardUnrecordedCheckInFormAttachmentFileUseCase:
         new DiscardUnrecordedCheckInFormAttachmentFileUseCase({
           checkInFormAttachmentsPort,
@@ -168,7 +169,9 @@ export function composeCheckInFormsFeature(
         ...formReads,
         ...formWrites,
         unfinishedCheckInFormsPort,
+        checkInFormAttachmentsPort,
       }),
+      discardCheckInFormAttachmentFilesUseCase,
       unitOfWork,
     }),
     ownSentCheckInFormsController: new OwnSentCheckInFormsController({

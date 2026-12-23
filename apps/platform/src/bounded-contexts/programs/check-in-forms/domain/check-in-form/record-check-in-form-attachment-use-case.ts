@@ -12,6 +12,7 @@ import type { CheckInFormAttachmentsPort } from "./check-in-form-attachments-por
 import type { CheckInFormIdsPort } from "./check-in-form-ids-port";
 import type { CheckInFormsPort } from "./check-in-forms-port";
 import type { CoachingEndedPort } from "./coaching-ended-port";
+import { endGoneUnfinishedCheckInForm } from "./end-gone-unfinished-check-in-form";
 import type { PublishedProgramPort } from "./published-program-port";
 import type { StoredAttachmentFile } from "./store-check-in-form-attachment-file-use-case";
 import type { UnfinishedCheckInFormsPort } from "./unfinished-check-in-forms-port";
@@ -36,7 +37,10 @@ type RecordCheckInFormAttachmentUseCaseOptions = {
   publishedProgramPort: PublishedProgramPort;
   checkInFormsPort: Pick<CheckInFormsPort, "listSentLocked">;
   checkInFormIdsPort: Pick<CheckInFormIdsPort, "sendIdAfter">;
-  unfinishedCheckInFormsPort: Pick<UnfinishedCheckInFormsPort, "noteChange">;
+  unfinishedCheckInFormsPort: Pick<
+    UnfinishedCheckInFormsPort,
+    "findOf" | "removeOf" | "noteChange"
+  >;
   checkInFormAttachmentsPort: Pick<
     CheckInFormAttachmentsPort,
     "add" | "listUnsentOf" | "removeUnsent"
@@ -72,7 +76,15 @@ export class RecordCheckInFormAttachmentUseCase {
       return room;
     }
 
-    const droppedFiles = await this.dropOldest(room.droppable);
+    const droppedFiles = [
+      ...(await endGoneUnfinishedCheckInForm({
+        clientId,
+        now: storedAt,
+        unfinishedCheckInFormsPort: this.options.unfinishedCheckInFormsPort,
+        checkInFormAttachmentsPort: this.options.checkInFormAttachmentsPort,
+      })),
+      ...(await this.dropOldest(room.droppable)),
+    ];
     const attachment = {
       id: command.file.id,
       kind: command.file.kind,

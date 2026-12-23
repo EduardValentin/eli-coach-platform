@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import type {
+  DiscardCheckInFormAttachmentFilesUseCase,
   KeepUnfinishedCheckInFormResult,
   KeepUnfinishedCheckInFormUseCase,
   OwnCheckInFormReading,
@@ -444,10 +445,38 @@ describe("OwnCheckInFormController.keepUnfinished", () => {
     });
   });
 
+  it("deletes the files of a gone form once her save is committed", async () => {
+    // arrange
+    const order: string[] = [];
+    const dropped = [{ storageKey: "client-1/old.bin", keyId: "unit" }];
+    const { ownCheckInFormController, discardFiles, unitOfWork } =
+      createController({
+        keepResult: { status: "kept", droppedFiles: dropped },
+      });
+    unitOfWork.mockImplementation(async (work: () => Promise<unknown>) => {
+      const result = await work();
+      order.push("committed");
+      return result;
+    });
+    discardFiles.mockImplementation(async () => {
+      order.push("discarded");
+    });
+
+    // act
+    const response = await ownCheckInFormController.keepUnfinished(
+      keepArgs(CLIENT_SESSION, unfinishedBody()),
+    );
+
+    // assert
+    expect(response.status).toBe(204);
+    expect(discardFiles).toHaveBeenCalledExactlyOnceWith(dropped);
+    expect(order).toEqual(["committed", "discarded"]);
+  });
+
   it("answers each result with its status and a body that holds no answer", async () => {
     // arrange
     const results: [KeepUnfinishedCheckInFormResult, number, unknown][] = [
-      [{ status: "kept" }, 204, null],
+      [{ status: "kept", droppedFiles: [] }, 204, null],
       [{ status: "already-sent" }, 409, { status: "already-sent" }],
       [{ status: "no-form" }, 409, { status: "unavailable" }],
       [{ status: "coaching-ended" }, 403, { status: "unavailable" }],
@@ -695,7 +724,10 @@ function createController(options: {
     );
   const keepUnfinished = vi
     .fn()
-    .mockResolvedValue(options.keepResult ?? { status: "kept" });
+    .mockResolvedValue(
+      options.keepResult ?? { status: "kept", droppedFiles: [] },
+    );
+  const discardFiles = vi.fn().mockResolvedValue(undefined);
   const unitOfWork = vi.fn((work: () => Promise<unknown>) => work());
   const ownCheckInFormController = new OwnCheckInFormController({
     readOwnCheckInFormUseCase: {
@@ -710,6 +742,9 @@ function createController(options: {
     keepUnfinishedCheckInFormUseCase: {
       execute: keepUnfinished,
     } as unknown as KeepUnfinishedCheckInFormUseCase,
+    discardCheckInFormAttachmentFilesUseCase: {
+      execute: discardFiles,
+    } as unknown as DiscardCheckInFormAttachmentFilesUseCase,
     unitOfWork: unitOfWork as UnitOfWork,
   });
 
@@ -719,6 +754,7 @@ function createController(options: {
     readOwnCheckInForm,
     readOwnUnfinished,
     keepUnfinished,
+    discardFiles,
     unitOfWork,
   };
 }

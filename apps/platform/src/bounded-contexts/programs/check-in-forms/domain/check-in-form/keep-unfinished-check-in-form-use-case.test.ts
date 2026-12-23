@@ -1,16 +1,18 @@
 import { describe, expect, it, vi } from "vitest";
 
 import type { CheckInFormDraft } from "./check-in-form-answers";
+import { CheckInFormAttachment } from "./check-in-form-attachment";
 import type { SentForm } from "./form-turn";
 import { KeepUnfinishedCheckInFormUseCase } from "./keep-unfinished-check-in-form-use-case";
 import type { PublishedProgram } from "./published-program-port";
-import type { UnfinishedCheckInForm } from "./unfinished-check-in-form";
+import { UnfinishedCheckInForm } from "./unfinished-check-in-form";
 
 const PROGRAM: PublishedProgram = {
   programId: "program-1",
   dayOne: new Date("2026-12-04T12:00:00.000Z"),
 };
 const NOW = new Date("2026-12-08T12:00:00.000Z");
+const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
 const SENT_FORM: SentForm = {
   sendId: "send-1",
   weeklyCallId: "call-7-dec",
@@ -37,13 +39,34 @@ function createKeepUnfinishedCheckInForm(
     coachingEnded?: boolean;
     program?: PublishedProgram | null;
     sentForms?: SentForm[];
+    stored?: { sendId: string; changedAt: Date };
+    files?: { id: string; sendId: string }[];
   } = {},
 ) {
   const kept: UnfinishedCheckInForm[] = [];
+  const removedForms: string[] = [];
+  const removedFiles: string[] = [];
+  const files = (facts.files ?? []).map(({ id, sendId }) =>
+    CheckInFormAttachment.reconstitute({
+      id,
+      clientId: "client-1",
+      sendId,
+      formId: null,
+      position: null,
+      kind: "pdf",
+      fileName: `${id}.pdf`,
+      sizeBytes: 1,
+      storedAt: new Date("2026-11-01T12:00:00.000Z"),
+      reference: { storageKey: `client-1/${id}.bin`, keyId: "unit" },
+      unfinishedFormChangedAt: facts.stored?.changedAt ?? null,
+    }),
+  );
   const listSentLocked = vi.fn(async () => facts.sentForms ?? []);
 
   return {
     kept,
+    removedForms,
+    removedFiles,
     listSentLocked,
     keepUnfinishedCheckInFormUseCase: new KeepUnfinishedCheckInFormUseCase({
       ownClientPort: {
@@ -61,8 +84,28 @@ function createKeepUnfinishedCheckInForm(
           `${clientId}-send-${sentForms + 1}`,
       },
       unfinishedCheckInFormsPort: {
+        findOf: async (clientId) =>
+          facts.stored
+            ? UnfinishedCheckInForm.reconstitute({
+                clientId,
+                sendId: facts.stored.sendId,
+                answers: DRAFT,
+                changedAt: facts.stored.changedAt,
+              })
+            : null,
+        removeOf: async (clientId) => {
+          removedForms.push(clientId);
+        },
         keep: async (form) => {
           kept.push(form);
+        },
+      },
+      checkInFormAttachmentsPort: {
+        listUnsentOf: async () => files,
+        removeUnsent: async (id) => {
+          removedFiles.push(id);
+
+          return "removed";
         },
       },
       clockPort: { now: () => NOW },
@@ -86,7 +129,7 @@ describe("KeepUnfinishedCheckInFormUseCase", () => {
     );
 
     // assert
-    expect(result).toEqual({ status: "kept" });
+    expect(result).toEqual({ status: "kept", droppedFiles: [] });
     expect(listSentLocked).toHaveBeenCalledExactlyOnceWith("client-1");
     expect(kept.map((form) => form.toSnapshot())).toEqual([
       {
@@ -137,6 +180,59 @@ describe("KeepUnfinishedCheckInFormUseCase", () => {
     expect(result).toEqual({ status });
     expect(kept).toEqual([]);
     expect(listSentLocked).not.toHaveBeenCalled();
+  });
+
+  it("ends her form whose 30 days have passed, with its files, before keeping her new answers, and hands their files back", async () => {
+    // arrange
+    const setup = createKeepUnfinishedCheckInForm({
+      stored: {
+        sendId: "client-1-send-1",
+        changedAt: new Date(NOW.getTime() - THIRTY_DAYS_MS),
+      },
+      files: [
+        { id: "of-the-gone-form", sendId: "client-1-send-1" },
+        { id: "of-an-earlier-form", sendId: "client-1-send-0" },
+      ],
+    });
+
+    // act
+    const result = await setup.keepUnfinishedCheckInFormUseCase.execute(
+      keeping("client-1-send-1"),
+    );
+
+    // assert
+    expect(result).toEqual({
+      status: "kept",
+      droppedFiles: [
+        { storageKey: "client-1/of-the-gone-form.bin", keyId: "unit" },
+      ],
+    });
+    expect(setup.removedForms).toEqual(["client-1"]);
+    expect(setup.removedFiles).toEqual(["of-the-gone-form"]);
+    expect(setup.kept.map((form) => form.toSnapshot().answers)).toEqual([
+      DRAFT,
+    ]);
+  });
+
+  it("leaves her form and its files alone a millisecond before its 30 days pass", async () => {
+    // arrange
+    const setup = createKeepUnfinishedCheckInForm({
+      stored: {
+        sendId: "client-1-send-1",
+        changedAt: new Date(NOW.getTime() - THIRTY_DAYS_MS + 1),
+      },
+      files: [{ id: "kept-file", sendId: "client-1-send-1" }],
+    });
+
+    // act
+    const result = await setup.keepUnfinishedCheckInFormUseCase.execute(
+      keeping("client-1-send-1"),
+    );
+
+    // assert
+    expect(result).toEqual({ status: "kept", droppedFiles: [] });
+    expect(setup.removedForms).toEqual([]);
+    expect(setup.removedFiles).toEqual([]);
   });
 
   it("drops pain where and when she said no pain", async () => {

@@ -1511,6 +1511,56 @@ describe("check-in form attachments integration", () => {
       expect(openedThirtyDaysAfterTheChange.status).toBe(404);
     });
 
+    it("starts an empty form with only her new file when she adds one after the 30 days, before any clean-up, and deletes the old file", async () => {
+      // arrange
+      const clientId = await anaPublished();
+      await rig.holdClock(DECEMBER_8);
+      const sendId = await forms.formSendIdOf(ANA_OWN);
+      const old = await addedBy(ANA_OWN, pdfUnder(sendId));
+      await expectStatus(
+        forms.keepUnfinished(ANA_OWN, { sendId, answers: VALID_ANSWERS }),
+        204,
+      );
+      await rig.holdClock(THIRTY_DAYS_AFTER_DECEMBER_8);
+
+      // act
+      const added = await addedBy(ANA_OWN, pdfUnder(sendId));
+      const page = await forms.formPageOf(ANA_OWN);
+
+      // assert
+      expect(page.unfinished).toEqual({
+        answers: NO_ANSWERS,
+        files: [expect.objectContaining({ id: added.id })],
+      });
+      expect((await forms.openAttachment(ANA_OWN, old.id)).status).toBe(404);
+      expect(
+        (await forms.attachmentRowsOf(clientId)).map(({ id }) => id),
+      ).toEqual([added.id]);
+      expect(await forms.storedAttachmentFileCountOf(clientId)).toBe(1);
+    });
+
+    it("keeps none of her old files when she saves answers after the 30 days, before any clean-up", async () => {
+      // arrange
+      const clientId = await anaPublished();
+      await rig.holdClock(DECEMBER_8);
+      const sendId = await forms.formSendIdOf(ANA_OWN);
+      await addedBy(ANA_OWN, pdfUnder(sendId));
+      await rig.holdClock(THIRTY_DAYS_AFTER_DECEMBER_8);
+
+      // act
+      const saved = await forms.keepUnfinished(ANA_OWN, {
+        sendId,
+        answers: VALID_ANSWERS,
+      });
+      const page = await forms.formPageOf(ANA_OWN);
+
+      // assert
+      expect(saved.status).toBe(204);
+      expect(page.unfinished?.files).toEqual([]);
+      expect(await forms.attachmentRowsOf(clientId)).toEqual([]);
+      expect(await forms.storedAttachmentFileCountOf(clientId)).toBe(0);
+    });
+
     it("lists the files two of her sessions added, each under the send identity its own page gave, in both sessions", async () => {
       // arrange
       await anaPublished();
