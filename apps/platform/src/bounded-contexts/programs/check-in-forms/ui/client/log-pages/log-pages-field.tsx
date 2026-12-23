@@ -17,18 +17,10 @@ import {
   type Ref,
 } from "react";
 
-import {
-  ACCEPTED_ATTACHMENT_TYPES,
-  type AttachmentRefusal,
-} from "~/bounded-contexts/programs/check-in-forms/public/check-in-form-attachments";
+import { ACCEPTED_ATTACHMENT_TYPES } from "~/bounded-contexts/programs/check-in-forms/public/check-in-form-attachments";
 
 import { CHECK_IN_FORM_COPY } from "../check-in-form-copy";
-import {
-  roomIn,
-  type LogPage,
-  type LogPageEvent,
-  type LogPageList,
-} from "./log-page-list";
+import { roomIn, type LogPage, type LogPageEvent } from "./log-page-list";
 import { LogPageRow } from "./log-page-row";
 import type { LogPages } from "./use-log-pages";
 
@@ -38,6 +30,8 @@ type LogPagesFieldProps = {
   logPages: LogPages;
   problem: string | null;
   disabled: boolean;
+  /** A save, an upload or a send was refused, so no file can be added. */
+  closed: boolean;
   ref: Ref<LogPagesFieldHandle>;
 };
 
@@ -48,12 +42,6 @@ type Announcement = { text: string; count: number };
 const COPY = CHECK_IN_FORM_COPY.logPages;
 
 const ACCEPTED_TYPES = ACCEPTED_ATTACHMENT_TYPES.join(",");
-
-const CLOSED_FORM_REFUSALS: readonly AttachmentRefusal[] = [
-  "already-sent",
-  "no-program",
-  "coaching-ended",
-];
 
 const HALFWAY = 0.5;
 
@@ -82,15 +70,6 @@ function spokenOf(announcement: Announcement): string {
     : announcement.text;
 }
 
-function formIsClosed(list: LogPageList): boolean {
-  return list.pages.some(
-    (page) =>
-      page.state === "refused" &&
-      page.refusal !== null &&
-      CLOSED_FORM_REFUSALS.includes(page.refusal),
-  );
-}
-
 function neighbourOf(pages: readonly LogPage[], key: string): FocusAfterLeave {
   const index = pages.findIndex((page) => page.key === key);
   const neighbour = pages[index + 1] ?? pages[index - 1];
@@ -99,6 +78,7 @@ function neighbourOf(pages: readonly LogPage[], key: string): FocusAfterLeave {
 }
 
 export function LogPagesField({
+  closed,
   disabled,
   logPages,
   problem,
@@ -196,7 +176,7 @@ export function LogPagesField({
 
         <FileDropzone
           accept={ACCEPTED_TYPES}
-          disabled={disabled || full || formIsClosed(list)}
+          disabled={disabled || full || closed}
           hint={full ? COPY.full : COPY.limits}
           multiple
           onFilesChosen={logPages.add}

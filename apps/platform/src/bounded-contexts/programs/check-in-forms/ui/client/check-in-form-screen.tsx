@@ -176,6 +176,7 @@ function OpenForm({
             attachmentsProblem={
               outcome?.kind === "invalid" ? outcome.attachmentsProblem : null
             }
+            formClosed={keeping.refusal !== null}
             keptAnswers={keptAnswers}
             logPages={logPages}
             onChange={keeping.changed}
@@ -256,12 +257,17 @@ export function CheckInFormScreen({
   const heading = useRef<HTMLHeadingElement>(null);
   const [sendId] = useState(view.sendId ?? "");
   const [keptAnswers] = useState(view.unfinished?.answers ?? null);
+  const [keptFiles] = useState(view.unfinished?.files ?? []);
   const keeping = useKeepUnfinishedForm({
     sendId,
     startsSaved: view.unfinished !== null,
   });
   const sending = useSendCheckInForm(sendId, keeping);
-  const logPages = useLogPages(sending.sendId);
+  const logPages = useLogPages({
+    sendId: sending.sendId,
+    kept: keptFiles,
+    onRefused: keeping.refuse,
+  });
   const { revalidate } = useRevalidator();
   const confirmed = sending.outcome?.kind === "sent";
 

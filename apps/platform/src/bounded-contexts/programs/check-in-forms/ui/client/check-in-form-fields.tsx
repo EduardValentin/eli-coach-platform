@@ -59,6 +59,8 @@ type CheckInFormFieldsProps = {
   problems: readonly CheckInFormProblem[];
   sending: boolean;
   logPages: LogPages;
+  /** A save, an upload or a send was refused, so no file can be added. */
+  formClosed: boolean;
   attachmentsProblem: AttachmentsProblem | null;
 };
 
@@ -224,6 +226,7 @@ function logPagesProblemOf(part: {
 
 export function CheckInFormFields({
   attachmentsProblem,
+  formClosed,
   keptAnswers,
   logPages,
   onChange,
@@ -377,6 +380,7 @@ export function CheckInFormFields({
       {textAnswer("nutritionComment", OPTIONAL_ROOMY)}
       {textAnswer("anythingElse", OPTIONAL_ROOMY)}
       <LogPagesField
+        closed={formClosed}
         disabled={sending}
         logPages={logPages}
         problem={logPagesProblemOf({

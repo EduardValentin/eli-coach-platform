@@ -47,7 +47,7 @@ const PDF_TYPE = "application/pdf";
 function isPdf(page: LogPage): boolean {
   return page.attachment
     ? page.attachment.kind === "pdf"
-    : page.file.type === PDF_TYPE;
+    : page.file?.type === PDF_TYPE;
 }
 
 function addedOf(page: LogPage): AddedPage | null {
@@ -61,25 +61,35 @@ function addressOf(page: AddedPage): string {
   return appUrl(checkInFormAttachmentPath(page.attachment.id));
 }
 
-function PhotoPreview({ file, name }: { file: File; name: string }) {
-  const previewUrl = usePreviewUrl(file);
-
+function PhotoPreview({ name, src }: { name: string; src?: string }) {
   return (
     <ItemVisual
       className="size-full"
       icon={FileImage}
       iconSize={20}
       name={name}
-      photo={previewUrl ? { src: previewUrl, alt: "" } : undefined}
+      photo={src ? { src, alt: "" } : undefined}
     />
   );
+}
+
+function PickedPhotoPreview({ file, name }: { file: File; name: string }) {
+  return <PhotoPreview name={name} src={usePreviewUrl(file)} />;
 }
 
 function LogPagePreview({ page }: { page: LogPage }) {
   if (isPdf(page)) return <FileText className="size-5" />;
   if (page.state === "refused") return <FileImage className="size-5" />;
+  if (page.file) {
+    return <PickedPhotoPreview file={page.file} name={page.name} />;
+  }
 
-  return <PhotoPreview file={page.file} name={page.name} />;
+  return (
+    <PhotoPreview
+      name={page.name}
+      src={appUrl(checkInFormAttachmentPath(page.attachmentId))}
+    />
+  );
 }
 
 function PhotoName({ id, page }: { id: string; page: AddedPage }) {
@@ -154,7 +164,7 @@ function LogPageStatus({
     case "removing":
       return (
         <div className="flex flex-wrap items-baseline gap-1 text-sm">
-          <FileSize sizeBytes={page.attachment?.sizeBytes ?? page.file.size} />
+          <FileSize sizeBytes={page.attachment?.sizeBytes ?? 0} />
           <span aria-hidden="true" className="text-text-secondary">
             ·
           </span>
