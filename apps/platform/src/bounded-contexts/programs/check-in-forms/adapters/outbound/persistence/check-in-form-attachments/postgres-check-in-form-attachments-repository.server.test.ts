@@ -25,6 +25,12 @@ const UNSENT_ROW = {
   keyId: "key-1",
 };
 
+const UNFINISHED_FORM_CHANGED_AT = new Date("2026-12-12T08:00:00.000Z");
+const READ_ROW = {
+  ...UNSENT_ROW,
+  unfinishedFormChangedAt: UNFINISHED_FORM_CHANGED_AT,
+};
+
 function unsentAttachment(): CheckInFormAttachment {
   return CheckInFormAttachment.added({
     id: UNSENT_ROW.id,
@@ -39,7 +45,7 @@ function unsentAttachment(): CheckInFormAttachment {
 }
 
 describe("PostgresCheckInFormAttachmentsRepository#add", () => {
-  it("inserts the eleven columns with no form and no place yet", async () => {
+  it("inserts the eleven columns with no form and no place yet, and not the unfinished form's change", async () => {
     // arrange
     const database = createDatabase();
     const repository = new PostgresCheckInFormAttachmentsRepository(
@@ -55,9 +61,9 @@ describe("PostgresCheckInFormAttachmentsRepository#add", () => {
 });
 
 describe("PostgresCheckInFormAttachmentsRepository#findById", () => {
-  it("selects by id and restores the attachment with its stored reference", async () => {
+  it("selects by id and restores the attachment with its stored reference and its unfinished form's last change", async () => {
     // arrange
-    const database = createDatabase({ rows: [UNSENT_ROW] });
+    const database = createDatabase({ rows: [READ_ROW] });
     const repository = new PostgresCheckInFormAttachmentsRepository(
       database.client,
     );
@@ -77,11 +83,31 @@ describe("PostgresCheckInFormAttachmentsRepository#findById", () => {
       sizeBytes: 2048,
       storedAt: UNSENT_ROW.storedAt,
       reference: { storageKey: "private/abc", keyId: "key-1" },
+      unfinishedFormChangedAt: UNFINISHED_FORM_CHANGED_AT,
     });
     expect(dialect.sqlToQuery(database.filterOf())).toMatchObject({
       sql: '"app"."check_in_form_attachments"."id" = $1',
       params: [UNSENT_ROW.id],
     });
+  });
+
+  it("joins the unfinished form of the same client and send identity", async () => {
+    // arrange
+    const database = createDatabase({
+      rows: [{ ...UNSENT_ROW, unfinishedFormChangedAt: null }],
+    });
+    const repository = new PostgresCheckInFormAttachmentsRepository(
+      database.client,
+    );
+
+    // act
+    const attachment = await repository.findById(UNSENT_ROW.id);
+
+    // assert
+    expect(attachment?.toSnapshot().unfinishedFormChangedAt).toBeNull();
+    expect(dialect.sqlToQuery(database.joinOf()).sql).toBe(
+      '("app"."unfinished_check_in_forms"."client_id" = "app"."check_in_form_attachments"."client_id" and "app"."unfinished_check_in_forms"."send_id" = "app"."check_in_form_attachments"."send_id")',
+    );
   });
 
   it("answers null when no attachment has that id", async () => {
@@ -102,7 +128,7 @@ describe("PostgresCheckInFormAttachmentsRepository#findById", () => {
 describe("PostgresCheckInFormAttachmentsRepository#listUnsentOf", () => {
   it("lists her unsent attachments, oldest first", async () => {
     // arrange
-    const database = createDatabase({ rows: [UNSENT_ROW] });
+    const database = createDatabase({ rows: [READ_ROW] });
     const repository = new PostgresCheckInFormAttachmentsRepository(
       database.client,
     );
@@ -132,14 +158,14 @@ describe("PostgresCheckInFormAttachmentsRepository#listOfForm", () => {
     // arrange
     const rows = [
       {
-        ...UNSENT_ROW,
+        ...READ_ROW,
         id: "6c7d8e9f-0a1b-4c2d-9e3f-4a5b6c7d8e9f",
         formId: FORM_ID,
         position: 0,
         kind: "image" as const,
         fileName: "page-1.jpg",
       },
-      { ...UNSENT_ROW, formId: FORM_ID, position: 1 },
+      { ...READ_ROW, formId: FORM_ID, position: 1 },
     ];
     const database = createDatabase({ rows });
     const repository = new PostgresCheckInFormAttachmentsRepository(
@@ -179,7 +205,7 @@ describe("PostgresCheckInFormAttachmentsRepository#listUnsentStoredUntil", () =>
   it("lists every client's unsent attachments stored at or before the moment", async () => {
     // arrange
     const moment = new Date("2026-12-12T09:30:00.000Z");
-    const database = createDatabase({ rows: [UNSENT_ROW] });
+    const database = createDatabase({ rows: [READ_ROW] });
     const repository = new PostgresCheckInFormAttachmentsRepository(
       database.client,
     );
@@ -338,18 +364,21 @@ function createDatabase(
     options.failure ? Promise.reject(options.failure) : Promise.resolve(value);
   const where = vi.fn<(condition: SQL) => unknown>();
   const orderBy = vi.fn<(...orders: SQL[]) => unknown>();
+  const leftJoin = vi.fn<(table: unknown, condition: SQL) => unknown>();
   const settled = (value: readonly unknown[]) => ({
     then: (onFulfilled: (rows: readonly unknown[]) => unknown) =>
       Promise.resolve(value).then(onFulfilled),
   });
   const selectChain = {
     from: () => selectChain,
+    leftJoin,
     where,
     orderBy,
     ...settled(rows),
   };
   where.mockReturnValue(selectChain);
   orderBy.mockReturnValue(selectChain);
+  leftJoin.mockReturnValue(selectChain);
   const select = vi.fn().mockReturnValue(selectChain);
 
   const values = vi.fn<(row: Record<string, unknown>) => Promise<void>>();
@@ -386,6 +415,7 @@ function createDatabase(
     } as unknown as DatabaseClient,
     insertedRow: () => values.mock.calls[0][0],
     filterOf: () => where.mock.calls[0][0],
+    joinOf: () => leftJoin.mock.calls[0][1],
     orderingOf: () => orderBy.mock.calls[0],
     updates: () => updateSets.map((set) => ({ set })),
     updateFilters: () => updateWheres,

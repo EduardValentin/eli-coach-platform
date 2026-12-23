@@ -1,3 +1,5 @@
+import { UNFINISHED_FORM_LIFETIME_MS } from "./unfinished-check-in-form";
+
 export const ACCEPTED_ATTACHMENT_TYPES: readonly string[] = [
   "image/jpeg",
   "image/png",
@@ -47,6 +49,8 @@ type CheckInFormAttachmentSnapshot = {
   sizeBytes: number;
   storedAt: Date;
   reference: AttachmentReference;
+  /** When the unfinished form of her client and send identity last changed; null when there is none. */
+  unfinishedFormChangedAt: Date | null;
 };
 
 export class CheckInFormAttachment {
@@ -54,13 +58,18 @@ export class CheckInFormAttachment {
     private readonly snapshot: CheckInFormAttachmentSnapshot,
   ) {}
 
+  /** Adding a file is a change of her unfinished form, noted in the same unit of work. */
   static added(
-    adding: Omit<CheckInFormAttachmentSnapshot, "formId" | "position">,
+    adding: Omit<
+      CheckInFormAttachmentSnapshot,
+      "formId" | "position" | "unfinishedFormChangedAt"
+    >,
   ): CheckInFormAttachment {
     return new CheckInFormAttachment({
       ...adding,
       formId: null,
       position: null,
+      unfinishedFormChangedAt: adding.storedAt,
     });
   }
 
@@ -172,12 +181,20 @@ export class CheckInFormAttachment {
     return this.snapshot.formId !== null;
   }
 
+  isKeptWithUnfinishedForm(): boolean {
+    return this.snapshot.unfinishedFormChangedAt !== null;
+  }
+
   isGoneAt(now: Date): boolean {
-    return (
-      !this.isSent() &&
-      now.getTime() - this.snapshot.storedAt.getTime() >=
-        UNSENT_ATTACHMENT_LIFETIME_MS
-    );
+    if (this.isSent()) {
+      return false;
+    }
+    const { unfinishedFormChangedAt, storedAt } = this.snapshot;
+
+    return unfinishedFormChangedAt === null
+      ? now.getTime() - storedAt.getTime() >= UNSENT_ATTACHMENT_LIFETIME_MS
+      : now.getTime() - unfinishedFormChangedAt.getTime() >=
+          UNFINISHED_FORM_LIFETIME_MS;
   }
 
   toSnapshot(): CheckInFormAttachmentSnapshot {

@@ -400,6 +400,19 @@ export class CheckInFormsJourney {
     });
   }
 
+  /** Puts her files under a send identity no unfinished form has, as the files of an earlier form are left. */
+  async moveAttachmentsUnder(moving: {
+    attachmentIds: readonly string[];
+    sendId: string;
+  }): Promise<void> {
+    await this.rig.suite.postgres.executeSql({
+      sql: `update app.check_in_form_attachments
+        set send_id = $1
+        where id = any($2::uuid[])`,
+      values: [moving.sendId, moving.attachmentIds],
+    });
+  }
+
   /** Her unfinished form as it is stored, or null when she has none. */
   async unfinishedFormRowOf(
     clientId: string,

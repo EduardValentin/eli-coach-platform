@@ -124,6 +124,7 @@ class InMemoryAttachments implements Pick<
         sizeBytes: 1,
         storedAt: held.storedAt ?? new Date("2026-12-05T09:00:00.000Z"),
         reference: { storageKey: `${held.id}.bin`, keyId: "unit" },
+        unfinishedFormChangedAt: null,
       }),
     );
   }

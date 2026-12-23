@@ -23,6 +23,17 @@ function added(): CheckInFormAttachment {
   });
 }
 
+function keptWith(unfinishedFormChangedAt: Date | null): CheckInFormAttachment {
+  return CheckInFormAttachment.reconstitute({
+    ...added().toSnapshot(),
+    unfinishedFormChangedAt,
+  });
+}
+
+function orphaned(): CheckInFormAttachment {
+  return keptWith(null);
+}
+
 describe("CheckInFormAttachment", () => {
   it("is added unsent, with no form and no place in one", () => {
     // arrange
@@ -52,9 +63,20 @@ describe("CheckInFormAttachment", () => {
     expect(answers).toEqual([true, false, true, false]);
   });
 
-  it("is still there one second before 24 hours and gone at 24 hours", () => {
+  it("notes its unfinished form changed when it was stored", () => {
     // arrange
     const attachment = added();
+
+    // act
+    const snapshot = attachment.toSnapshot();
+
+    // assert
+    expect(snapshot.unfinishedFormChangedAt).toEqual(STORED_AT);
+  });
+
+  it("with no unfinished form, is still there one second before 24 hours and gone at 24 hours", () => {
+    // arrange
+    const attachment = orphaned();
 
     // act
     const answers = [
@@ -66,9 +88,30 @@ describe("CheckInFormAttachment", () => {
     expect(answers).toEqual([false, true]);
   });
 
+  it("lives as long as its unfinished form: kept past 24 hours, gone 30 days after the form's last change", () => {
+    // arrange
+    const now = new Date(STORED_AT.getTime() + 25 * 60 * 60 * 1000);
+    const changedTwoHoursAgo = keptWith(
+      new Date(now.getTime() - 2 * 60 * 60 * 1000),
+    );
+    const changedThirtyDaysAgo = keptWith(
+      new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000),
+    );
+
+    // act
+    const answers = [
+      changedTwoHoursAgo.isGoneAt(now),
+      changedThirtyDaysAgo.isGoneAt(now),
+      orphaned().isGoneAt(now),
+    ];
+
+    // assert
+    expect(answers).toEqual([false, true, true]);
+  });
+
   it("stands visible to her, refused to anyone else, and gone to everyone after 24 hours", () => {
     // arrange
-    const attachment = added();
+    const attachment = orphaned();
     const owner = attachment.toSnapshot().clientId;
     const during = new Date("2026-12-08T09:59:59.000Z");
     const after = new Date("2026-12-08T10:00:00.000Z");
@@ -110,7 +153,7 @@ describe("CheckInFormAttachment", () => {
 
   it("is the same file when she adds it again under its own id and send identity, refused to another client, and nothing she can reach otherwise", () => {
     // arrange
-    const attachment = added();
+    const attachment = orphaned();
     const sent = CheckInFormAttachment.reconstitute({
       ...attachment.toSnapshot(),
       formId: FORM_ID,

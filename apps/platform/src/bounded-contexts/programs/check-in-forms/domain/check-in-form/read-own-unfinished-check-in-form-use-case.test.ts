@@ -56,6 +56,7 @@ function attachmentOf(unsent: Unsent): CheckInFormAttachment {
       storageKey: `${CLIENT_ID}/check-in-forms/${unsent.id}.bin`,
       keyId: "unit",
     },
+    unfinishedFormChangedAt: null,
   });
 }
 

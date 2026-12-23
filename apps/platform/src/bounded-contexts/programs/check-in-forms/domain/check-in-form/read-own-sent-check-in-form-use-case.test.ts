@@ -52,6 +52,7 @@ function sentAttachment(file: {
     formId: "form-1",
     storedAt: new Date("2026-12-19T16:30:00.000Z"),
     reference: { storageKey: `private/${file.id}`, keyId: "key-1" },
+    unfinishedFormChangedAt: null,
   });
 }
 

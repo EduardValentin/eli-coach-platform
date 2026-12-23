@@ -5,7 +5,12 @@ import { RemoveExpiredAttachmentsUseCase } from "./remove-expired-attachments-us
 
 const NOW = new Date("2026-12-08T10:00:00.000Z");
 
-type Stored = { id: string; storedAt: string; sent?: boolean };
+type Stored = {
+  id: string;
+  storedAt: string;
+  sent?: boolean;
+  unfinishedFormChangedAt?: string;
+};
 
 function attachmentOf(stored: Stored): CheckInFormAttachment {
   return CheckInFormAttachment.reconstitute({
@@ -19,6 +24,9 @@ function attachmentOf(stored: Stored): CheckInFormAttachment {
     sizeBytes: 3,
     storedAt: new Date(stored.storedAt),
     reference: { storageKey: storageKeyOf(stored.id), keyId: "unit" },
+    unfinishedFormChangedAt: stored.unfinishedFormChangedAt
+      ? new Date(stored.unfinishedFormChangedAt)
+      : null,
   });
 }
 
@@ -51,6 +59,7 @@ function createCleanUp(
     ]),
   ]);
   const deletions: string[] = [];
+  const steps: string[] = [];
   const tie = (id: string) => {
     const snapshot = records.get(id)?.toSnapshot();
     if (snapshot) {
@@ -69,6 +78,7 @@ function createCleanUp(
     records,
     files,
     deletions,
+    steps,
     removeExpiredAttachmentsUseCase: new RemoveExpiredAttachmentsUseCase({
       checkInFormAttachmentsPort: {
         findById: async (id) => records.get(id) ?? null,
@@ -92,6 +102,7 @@ function createCleanUp(
             return "missing";
           }
           records.delete(id);
+          steps.push(`removed file ${id}`);
 
           return "removed";
         },
@@ -114,6 +125,11 @@ function createCleanUp(
           }
           deletions.push(storageKey);
           files.delete(storageKey);
+        },
+      },
+      unfinishedCheckInFormsPort: {
+        removeChangedUntil: async (moment) => {
+          steps.push(`removed unfinished forms until ${moment.toISOString()}`);
         },
       },
       clockPort: { now: () => NOW },
@@ -142,6 +158,45 @@ describe("RemoveExpiredAttachmentsUseCase", () => {
     expect([...setup.files]).toEqual([
       storageKeyOf("just-under-a-day"),
       storageKeyOf("sent-long-ago"),
+    ]);
+  });
+
+  it("keeps a file older than 24 hours while its unfinished form changed less than 30 days ago", async () => {
+    // arrange
+    const setup = createCleanUp([
+      {
+        id: "kept-with-her-form",
+        storedAt: "2026-12-01T10:00:00.000Z",
+        unfinishedFormChangedAt: "2026-12-08T08:00:00.000Z",
+      },
+      {
+        id: "form-gone",
+        storedAt: "2026-11-01T10:00:00.000Z",
+        unfinishedFormChangedAt: "2026-11-08T10:00:00.000Z",
+      },
+    ]);
+
+    // act
+    await setup.removeExpiredAttachmentsUseCase.execute();
+
+    // assert
+    expect([...setup.records.keys()]).toEqual(["kept-with-her-form"]);
+    expect([...setup.files]).toEqual([storageKeyOf("kept-with-her-form")]);
+  });
+
+  it("removes the unfinished forms last changed 30 days ago or earlier after the files", async () => {
+    // arrange
+    const setup = createCleanUp([
+      { id: "a-day-old", storedAt: "2026-12-07T10:00:00.000Z" },
+    ]);
+
+    // act
+    await setup.removeExpiredAttachmentsUseCase.execute();
+
+    // assert
+    expect(setup.steps).toEqual([
+      "removed file a-day-old",
+      "removed unfinished forms until 2026-11-08T10:00:00.000Z",
     ]);
   });
 

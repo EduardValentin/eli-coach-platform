@@ -95,6 +95,7 @@ export function composeCheckInFormsFeature(
   const removeExpiredAttachmentsUseCase = new RemoveExpiredAttachmentsUseCase({
     checkInFormAttachmentsPort,
     checkInFormAttachmentStorePort,
+    unfinishedCheckInFormsPort,
     clockPort: handles.clockPort,
   });
 
@@ -115,6 +116,7 @@ export function composeCheckInFormsFeature(
         new RecordCheckInFormAttachmentUseCase({
           ...formReads,
           ...formWrites,
+          unfinishedCheckInFormsPort,
           checkInFormAttachmentsPort,
         }),
       openCheckInFormAttachmentUseCase: new OpenCheckInFormAttachmentUseCase({
@@ -128,6 +130,7 @@ export function composeCheckInFormsFeature(
         new RemoveCheckInFormAttachmentUseCase({
           ownClientPort: formReads.ownClientPort,
           checkInFormsPort: formWrites.checkInFormsPort,
+          unfinishedCheckInFormsPort,
           checkInFormAttachmentsPort,
           attachmentIncidentsPort: checkInFormsIncidentsAdapter,
           clockPort: handles.clockPort,
