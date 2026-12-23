@@ -276,6 +276,24 @@ describe("client dashboard", () => {
         checkInForm: { ...FORM_DUE, now: "2026-12-17T12:00:00.000Z" },
       },
       {
+        standing: "15 days after her last form while her turn is taken",
+        checkInForm: {
+          ...FORM_DUE,
+          now: "2026-12-29T12:00:00.000Z",
+          nextWeeklyCall: {
+            id: "call-a",
+            startsAt: "2026-12-30T08:00:00.000Z",
+          },
+          sentForms: [
+            {
+              weeklyCallId: "call-a",
+              planWeek: 2,
+              sentAt: "2026-12-14T10:00:00.000Z",
+            },
+          ],
+        },
+      },
+      {
         standing: "while she has no form",
         checkInForm: { state: "no-form" as const },
       },

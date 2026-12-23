@@ -185,6 +185,35 @@ describe("isCheckInFormDue", () => {
     expect(inUtc).toBe(true);
   });
 
+  it("makes no form due while her next weekly call's form is sent, however long ago, and makes one due once that call has passed", () => {
+    // arrange
+    const sentForHerNextCall: CheckInFormFactsView = {
+      ...NONE_SENT,
+      now: "2026-12-29T12:00:00.000Z",
+      nextWeeklyCall: { id: "call-a", startsAt: "2026-12-30T08:00:00.000Z" },
+      sentForms: [
+        {
+          weeklyCallId: "call-a",
+          planWeek: 2,
+          sentAt: "2026-12-14T10:00:00.000Z",
+        },
+      ],
+    };
+    const onceThatCallHasPassed: CheckInFormFactsView = {
+      ...sentForHerNextCall,
+      now: "2026-12-31T12:00:00.000Z",
+      nextWeeklyCall: { id: "call-b", startsAt: "2027-01-06T08:00:00.000Z" },
+    };
+
+    // act
+    const beforeTheCall = isCheckInFormDue(sentForHerNextCall, "UTC");
+    const afterTheCall = isCheckInFormDue(onceThatCallHasPassed, "UTC");
+
+    // assert
+    expect(beforeTheCall).toBe(false);
+    expect(afterTheCall).toBe(true);
+  });
+
   it("counts calendar days across the change to summer time", () => {
     // arrange
     const facts = { ...NONE_SENT, dayOne: "2027-03-20T10:00:00.000Z" };
