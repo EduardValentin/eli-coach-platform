@@ -74,9 +74,9 @@ export class UnfinishedCheckInForm {
     return new Date(now.getTime() - UNFINISHED_FORM_LIFETIME_MS);
   }
 
-  // Postgres refuses a NUL character in text and in jsonb.
+  // Postgres refuses a NUL character and an unpaired surrogate in text and in jsonb.
   private static storableText(text: string): string {
-    return text.replaceAll("\u0000", "");
+    return text.replaceAll("\u0000", "").replace(/\p{Cs}/gu, "\uFFFD");
   }
 
   isGoneAt(now: Date): boolean {

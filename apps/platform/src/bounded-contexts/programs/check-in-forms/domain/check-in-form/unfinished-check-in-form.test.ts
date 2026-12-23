@@ -75,6 +75,22 @@ describe("UnfinishedCheckInForm.kept", () => {
     });
   });
 
+  it("replaces unpaired surrogates and keeps paired ones", () => {
+    // act
+    const answers = keptWith({
+      wentWell: "a\uD800b",
+      wasHard: "\uDC00hard",
+      anythingElse: "ok \uD83D\uDE00",
+    });
+
+    // assert
+    expect(answers).toMatchObject({
+      wentWell: "a\uFFFDb",
+      wasHard: "\uFFFDhard",
+      anythingElse: "ok \uD83D\uDE00",
+    });
+  });
+
   it("keeps answers a send would refuse, unchanged", () => {
     // arrange
     const wasHard = "x".repeat(3000);
