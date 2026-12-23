@@ -329,6 +329,7 @@ describe("RecordCheckInFormAttachmentUseCase", () => {
     // arrange
     const setup = createRecordAttachment();
     setup.sentForms.sent.push({
+      id: "form-1",
       sendId: SEND_ID,
       weeklyCallId: null,
       planWeek: 1,

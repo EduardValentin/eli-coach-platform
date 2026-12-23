@@ -15,7 +15,7 @@ const NEXT_CALL: WeeklyCall = {
   startsAt: new Date("2026-12-07T08:00:00.000Z"),
 };
 const SENT: SentForm[] = [
-  { sendId: "send-1", weeklyCallId: null, planWeek: 1 },
+  { id: "form-1", sendId: "send-1", weeklyCallId: null, planWeek: 1 },
 ];
 
 function createReadOwnCheckInForm(facts: {

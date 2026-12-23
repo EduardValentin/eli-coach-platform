@@ -814,13 +814,13 @@ describe("check-in form attachments integration", () => {
       ]);
     });
 
-    it("stores a form with no attachments when the request names none or has no attachments field", async () => {
+    it("stores a form with no attachments when the request names none or has no attachments field, and removes the file she left out", async () => {
       // arrange
       const { anasClientId, mariasClientId } = await anaAndMariaPublished();
       await rig.holdClock(DECEMBER_8);
       const anasSendId = await forms.formSendIdOf(ANA_OWN);
       const mariasSendId = await forms.formSendIdOf(MARIA_OWN);
-      const unlisted = await addedBy(ANA_OWN, pdfUnder(anasSendId));
+      await addedBy(ANA_OWN, pdfUnder(anasSendId));
 
       // act
       const anas = await forms.send(
@@ -838,9 +838,7 @@ describe("check-in form attachments integration", () => {
       expect(await forms.sentRowsOf(mariasClientId)).toHaveLength(1);
       expect(await forms.attachmentsOfForm(anasSendId)).toEqual([]);
       expect(await forms.attachmentsOfForm(mariasSendId)).toEqual([]);
-      expect(await forms.attachmentRowsOf(anasClientId)).toEqual([
-        expect.objectContaining({ id: unlisted.id, formId: null }),
-      ]);
+      expect(await forms.attachmentRowsOf(anasClientId)).toEqual([]);
     });
 
     it("keeps her files untouched when an answer is missing, and sends them once it is fixed", async () => {
@@ -1029,7 +1027,7 @@ describe("check-in form attachments integration", () => {
       },
     );
 
-    it("answers the same send again as sent, with another list too, and leaves the form's files as they were", async () => {
+    it("answers the same send again as sent, refuses it with another list as already sent, and leaves the form's files as they were", async () => {
       // arrange
       const clientId = await anaPublished();
       await rig.holdClock(DECEMBER_8);
@@ -1055,20 +1053,21 @@ describe("check-in form attachments integration", () => {
       );
 
       // assert
-      expect([again.status, otherList.status]).toEqual([200, 200]);
+      expect([again.status, otherList.status]).toEqual([200, 409]);
       expect([await again.json(), await otherList.json()]).toEqual([
         { status: "sent" },
-        { status: "sent" },
+        {
+          status: "already-sent",
+          nextSend: { kind: "plan-week", day: "2026-12-11" },
+        },
       ]);
       expect(await forms.sentRowsOf(clientId)).toHaveLength(1);
       expect(
         (await forms.attachmentsOfForm(sendId)).map(({ id }) => id),
       ).toEqual([first.id]);
-      expect(await forms.attachmentRowsOf(clientId)).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({ id: second.id, formId: null }),
-        ]),
-      );
+      expect(
+        (await forms.attachmentRowsOf(clientId)).map(({ id }) => id),
+      ).toEqual([first.id]);
     });
 
     it("refuses removing a sent file and adding under a stored form's send identity", async () => {
@@ -1140,7 +1139,7 @@ describe("check-in form attachments integration", () => {
       const clientId = await anaPublished();
       await rig.holdClock(DECEMBER_8);
       const sendId = await forms.formSendIdOf(ANA_OWN);
-      const otherPlaces = await addedBy(ANA_OWN, pdfUnder(sendId));
+      await addedBy(ANA_OWN, pdfUnder(sendId));
       await expectStatus(forms.send(ANA_OWN, forms.validSend({ sendId })), 200);
 
       // act
@@ -1153,9 +1152,7 @@ describe("check-in form attachments integration", () => {
         refusal: "already-sent",
       });
       expect(await forms.sentRowsOf(clientId)).toHaveLength(1);
-      expect(await forms.attachmentRowsOf(clientId)).toEqual([
-        expect.objectContaining({ id: otherPlaces.id, formId: null }),
-      ]);
+      expect(await forms.attachmentRowsOf(clientId)).toEqual([]);
     });
 
     it("holds no file name and no file content in the application's output, and records a refused access by role and attachment id", async () => {

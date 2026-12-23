@@ -70,5 +70,5 @@ export const checkInFormProblemsSchema = z.object({
 
 export const checkInFormAlreadySentSchema = z.object({
   status: z.literal("already-sent"),
-  nextSend: nextSendViewSchema,
+  nextSend: nextSendViewSchema.nullable(),
 });

@@ -164,6 +164,7 @@ export function composeCheckInFormsFeature(
         zonedDaysPort: new WallClockZonedDaysAdapter(),
         checkInFormAttachmentsPort,
         checkInFormAttachmentStorePort,
+        unfinishedCheckInFormsPort,
       }),
       keepUnfinishedCheckInFormUseCase: new KeepUnfinishedCheckInFormUseCase({
         ...formReads,

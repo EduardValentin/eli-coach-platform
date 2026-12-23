@@ -48,6 +48,8 @@ const LISTED_ATTACHMENT_IDS = [
 ];
 const GONE_ATTACHMENT_ID = "3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f";
 
+const SENT: SendCheckInFormResult = { status: "sent", droppedFiles: [] };
+
 const SUBMISSIONS_ADDRESS = "http://localhost/api/client/check-in-forms";
 const UNFINISHED_ADDRESS =
   "http://localhost/api/client/check-in-forms/unfinished";
@@ -71,7 +73,7 @@ describe("OwnCheckInFormController.send", () => {
   it("refuses a signed-out visitor and a coach before reading anything", async () => {
     // arrange
     const { ownCheckInFormController, sendCheckInForm, unitOfWork } =
-      createController({ result: { status: "sent" } });
+      createController({ result: SENT });
 
     // act
     const signedOut = await ownCheckInFormController
@@ -91,7 +93,7 @@ describe("OwnCheckInFormController.send", () => {
   it("answers 400 for a body that is not JSON, for one over 64 kB and for one without a send identity", async () => {
     // arrange
     const { ownCheckInFormController, sendCheckInForm } = createController({
-      result: { status: "sent" },
+      result: SENT,
     });
     const { sendId: _sendId, ...withoutSendId } = JSON.parse(validBody()) as {
       sendId: string;
@@ -170,7 +172,7 @@ describe("OwnCheckInFormController.send", () => {
   it("hands the use case the session's subject, never anything the body names", async () => {
     // arrange
     const { ownCheckInFormController, sendCheckInForm, unitOfWork } =
-      createController({ result: { status: "sent" } });
+      createController({ result: SENT });
     const body = validBody({
       clientId: "client-of-someone-else",
       authSubjectId: "user_maria",
@@ -197,7 +199,7 @@ describe("OwnCheckInFormController.send", () => {
   it("hands the use case her list of files in the order she sent it", async () => {
     // arrange
     const { ownCheckInFormController, sendCheckInForm } = createController({
-      result: { status: "sent" },
+      result: SENT,
     });
     const body = validBody({ attachments: LISTED_ATTACHMENT_IDS });
 
@@ -216,7 +218,7 @@ describe("OwnCheckInFormController.send", () => {
   it("answers 400 for a list of files that names something other than an attachment id or names more than 64", async () => {
     // arrange
     const { ownCheckInFormController, sendCheckInForm } = createController({
-      result: { status: "sent" },
+      result: SENT,
     });
     const bodies = [
       validBody({ attachments: ["page-1.jpg"] }),
@@ -236,10 +238,36 @@ describe("OwnCheckInFormController.send", () => {
     expect(sendCheckInForm).not.toHaveBeenCalled();
   });
 
+  it("deletes the files she did not send once her send is committed", async () => {
+    // arrange
+    const order: string[] = [];
+    const dropped = [{ storageKey: "client-1/left-out.bin", keyId: "unit" }];
+    const { ownCheckInFormController, discardFiles, unitOfWork } =
+      createController({ result: { status: "sent", droppedFiles: dropped } });
+    unitOfWork.mockImplementation(async (work: () => Promise<unknown>) => {
+      const result = await work();
+      order.push("committed");
+      return result;
+    });
+    discardFiles.mockImplementation(async () => {
+      order.push("discarded");
+    });
+
+    // act
+    const response = await ownCheckInFormController.send(
+      sendArgs(CLIENT_SESSION, validBody()),
+    );
+
+    // assert
+    expect(response.status).toBe(200);
+    expect(discardFiles).toHaveBeenCalledExactlyOnceWith(dropped);
+    expect(order).toEqual(["committed", "discarded"]);
+  });
+
   it("lets a send that fails inside its unit of work fail the request", async () => {
     // arrange
     const { ownCheckInFormController, sendCheckInForm, unitOfWork } =
-      createController({ result: { status: "sent" } });
+      createController({ result: SENT });
     sendCheckInForm.mockRejectedValue(
       new Error("A listed check-in form attachment was no longer unsent."),
     );
@@ -268,7 +296,7 @@ describe("OwnCheckInFormController.send", () => {
     async (_case, timeZone) => {
       // arrange
       const { ownCheckInFormController, sendCheckInForm } = createController({
-        result: { status: "sent" },
+        result: SENT,
       });
       const body = validBody({ timeZone });
 
@@ -288,7 +316,7 @@ describe("OwnCheckInFormController.send", () => {
   it("answers each result with its status and a body that holds no answer", async () => {
     // arrange
     const results: [SendCheckInFormResult, number, unknown][] = [
-      [{ status: "sent" }, 200, { status: "sent" }],
+      [SENT, 200, { status: "sent" }],
       [
         {
           status: "invalid",
@@ -345,6 +373,25 @@ describe("OwnCheckInFormController.send", () => {
           status: "already-sent",
           nextSend: { kind: "plan-week", day: "2026-12-11" },
         },
+      ],
+      [
+        {
+          status: "sent-elsewhere",
+          nextSend: {
+            kind: "weekly-call",
+            at: new Date("2026-12-14T08:00:00.000Z"),
+          },
+        },
+        409,
+        {
+          status: "already-sent",
+          nextSend: { kind: "weekly-call", at: "2026-12-14T08:00:00.000Z" },
+        },
+      ],
+      [
+        { status: "sent-elsewhere", nextSend: null },
+        409,
+        { status: "already-sent", nextSend: null },
       ],
       [{ status: "no-form" }, 409, { status: "no-form" }],
       [{ status: "coaching-ended" }, 403, { status: "refused" }],
@@ -523,7 +570,12 @@ describe("OwnCheckInFormController.loadOwnCheckInForm", () => {
           startsAt: new Date("2026-12-14T08:00:00.000Z"),
         },
         sentForms: [
-          { sendId: SEND_ID, weeklyCallId: "call-7-december", planWeek: 1 },
+          {
+            id: "form-1",
+            sendId: SEND_ID,
+            weeklyCallId: "call-7-december",
+            planWeek: 1,
+          },
         ],
       },
     });
@@ -573,7 +625,12 @@ describe("OwnCheckInFormController.loadOwnCheckInFormPage", () => {
     dayOne: new Date("2026-12-04T12:00:00.000Z"),
     nextWeeklyCall: null,
     sentForms: [
-      { sendId: SEND_ID, weeklyCallId: "call-7-december", planWeek: 1 },
+      {
+        id: "form-1",
+        sendId: SEND_ID,
+        weeklyCallId: "call-7-december",
+        planWeek: 1,
+      },
     ],
   };
   const NEXT_SEND_ID = "7a6b5c4d-3e2f-4a1b-8c9d-0e1f2a3b4c5d";
@@ -711,9 +768,7 @@ function createController(options: {
   unfinished?: OwnUnfinishedCheckInFormReading;
   keepResult?: KeepUnfinishedCheckInFormResult;
 }) {
-  const sendCheckInForm = vi
-    .fn()
-    .mockResolvedValue(options.result ?? { status: "sent" });
+  const sendCheckInForm = vi.fn().mockResolvedValue(options.result ?? SENT);
   const readOwnCheckInForm = vi
     .fn()
     .mockResolvedValue(options.reading ?? { status: "no-form" });

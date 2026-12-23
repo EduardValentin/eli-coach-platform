@@ -3,6 +3,7 @@ import type { ClockPort } from "../clock-port";
 import { CalendarDay } from "./calendar-day";
 import { CheckInForm } from "./check-in-form";
 import {
+  type AttachmentReference,
   type AttachmentsProblem,
   CheckInFormAttachment,
 } from "./check-in-form-attachment";
@@ -16,17 +17,19 @@ import {
 import type { CheckInFormIdsPort } from "./check-in-form-ids-port";
 import type { CheckInFormsPort } from "./check-in-forms-port";
 import type { CoachingEndedPort } from "./coaching-ended-port";
-import { FormTurn, type NextSend } from "./form-turn";
+import { FormTurn, type NextSend, type SentForm } from "./form-turn";
 import type { OwnClientPort } from "./own-client-port";
 import type {
   PublishedProgram,
   PublishedProgramPort,
 } from "./published-program-port";
+import type { UnfinishedCheckInFormsPort } from "./unfinished-check-in-forms-port";
 import type { WeeklyCallsPort } from "./weekly-calls-port";
 import type { ZonedDaysPort } from "./zoned-days-port";
 
 export type SendCheckInFormResult =
-  | { status: "sent" }
+  | { status: "sent"; droppedFiles: AttachmentReference[] }
+  | { status: "sent-elsewhere"; nextSend: NextSend | null }
   | { status: "no-client" | "coaching-ended" | "no-form" }
   | {
       status: "invalid";
@@ -49,12 +52,16 @@ type SendCheckInFormUseCaseOptions = {
   publishedProgramPort: PublishedProgramPort;
   weeklyCallsPort: WeeklyCallsPort;
   zonedDaysPort: ZonedDaysPort;
-  checkInFormsPort: Pick<CheckInFormsPort, "listSentLocked" | "add">;
+  checkInFormsPort: Pick<
+    CheckInFormsPort,
+    "listSentLocked" | "findById" | "add"
+  >;
   checkInFormIdsPort: CheckInFormIdsPort;
   checkInFormAttachmentsPort: Pick<
     CheckInFormAttachmentsPort,
-    "listUnsentOf" | "tie"
+    "listUnsentOf" | "listOfForm" | "tie" | "removeUnsent"
   >;
+  unfinishedCheckInFormsPort: Pick<UnfinishedCheckInFormsPort, "removeOf">;
   checkInFormAttachmentStorePort: Pick<
     CheckInFormAttachmentStorePort,
     "exists"
@@ -65,6 +72,7 @@ type SendCheckInFormUseCaseOptions = {
 type Sender =
   | { status: "no-client" | "coaching-ended" | "no-form" }
   | { status: "found"; clientId: string; program: PublishedProgram };
+type FoundSender = Extract<Sender, { status: "found" }>;
 
 export class SendCheckInFormUseCase {
   constructor(private readonly options: SendCheckInFormUseCaseOptions) {}
@@ -80,11 +88,18 @@ export class SendCheckInFormUseCase {
     const sentForms = await this.options.checkInFormsPort.listSentLocked(
       sender.clientId,
     );
-    if (sentForms.some((form) => form.sendId === command.sendId)) {
-      return { status: "sent" };
+    const sentAt = this.options.clockPort.now();
+    const repeated = sentForms.find((form) => form.sendId === command.sendId);
+    if (repeated !== undefined) {
+      return this.answerToRepeat({
+        command,
+        sender,
+        sentAt,
+        repeated,
+        sentForms,
+      });
     }
 
-    const sentAt = this.options.clockPort.now();
     const validated = CheckInFormAnswers.from(command.draft);
     const attachmentsProblem = await this.attachmentsProblemOf({
       command,
@@ -122,8 +137,71 @@ export class SendCheckInFormUseCase {
       }),
     );
     await this.tieListed({ formId, attachmentIds: command.attachmentIds });
+    await this.options.unfinishedCheckInFormsPort.removeOf(sender.clientId);
 
-    return { status: "sent" };
+    return {
+      status: "sent",
+      droppedFiles: await this.removeUnsentOf(sender.clientId),
+    };
+  }
+
+  /** A retry of her send is answered as sent; a send from a place that is stale since then stores nothing. */
+  private async answerToRepeat(repeat: {
+    command: SendCheckInFormCommand;
+    sender: FoundSender;
+    sentAt: Date;
+    repeated: SentForm;
+    sentForms: SentForm[];
+  }): Promise<SendCheckInFormResult> {
+    const { command, sender, sentAt, repeated, sentForms } = repeat;
+    const form = await this.options.checkInFormsPort.findById(repeated.id);
+    const validated = CheckInFormAnswers.from(command.draft);
+    const tied = await this.options.checkInFormAttachmentsPort.listOfForm(
+      repeated.id,
+    );
+    const isRetry =
+      form !== null &&
+      validated.status === "valid" &&
+      form.wasSentWith({
+        answers: validated.answers,
+        attachmentIds: command.attachmentIds,
+        tiedAttachmentIds: tied.map((file) => file.toSnapshot().id),
+      });
+    if (isRetry) {
+      return { status: "sent", droppedFiles: [] };
+    }
+
+    const turn = await this.turnAt({
+      sender,
+      sentAt,
+      timeZone: command.timeZone,
+    });
+    const standing = turn.standingAmong(sentForms);
+
+    return {
+      status: "sent-elsewhere",
+      nextSend: standing.status === "sent" ? standing.nextSend : null,
+    };
+  }
+
+  /** Answers the files whose records it removed, to delete once the unit of work commits. */
+  private async removeUnsentOf(
+    clientId: string,
+  ): Promise<AttachmentReference[]> {
+    const unsent =
+      await this.options.checkInFormAttachmentsPort.listUnsentOf(clientId);
+    const droppedFiles: AttachmentReference[] = [];
+    for (const file of unsent) {
+      const { id, reference } = file.toSnapshot();
+      if (
+        (await this.options.checkInFormAttachmentsPort.removeUnsent(id)) ===
+        "removed"
+      ) {
+        droppedFiles.push(reference);
+      }
+    }
+
+    return droppedFiles;
   }
 
   private async attachmentsProblemOf(sending: {
@@ -194,7 +272,7 @@ export class SendCheckInFormUseCase {
   }
 
   private async turnAt(moment: {
-    sender: Extract<Sender, { status: "found" }>;
+    sender: FoundSender;
     sentAt: Date;
     timeZone: string | null;
   }): Promise<FormTurn> {

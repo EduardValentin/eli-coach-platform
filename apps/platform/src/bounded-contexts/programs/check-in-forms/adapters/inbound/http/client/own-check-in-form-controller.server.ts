@@ -120,6 +120,11 @@ export class OwnCheckInFormController {
         attachmentIds: request.data.attachments,
       }),
     );
+    if (result.status === "sent") {
+      await this.options.discardCheckInFormAttachmentFilesUseCase.execute(
+        result.droppedFiles,
+      );
+    }
 
     return answerTo(result);
   }
@@ -187,10 +192,11 @@ function answerTo(result: SendCheckInFormResult): Response {
         { status: 422 },
       );
     case "already-sent":
+    case "sent-elsewhere":
       return Response.json(
         checkInFormAlreadySentSchema.parse({
           status: "already-sent",
-          nextSend: presentNextSend(result.nextSend),
+          nextSend: result.nextSend && presentNextSend(result.nextSend),
         }),
         { status: 409 },
       );

@@ -21,7 +21,7 @@ export type CheckInFormSendOutcome =
       problems: CheckInFormProblem[];
       attachmentsProblem: AttachmentsProblem | null;
     }
-  | { kind: "already-sent"; nextSend: NextSendView }
+  | { kind: "already-sent"; nextSend: NextSendView | null }
   | { kind: "failed" };
 
 const SEND_FAILED: CheckInFormSendOutcome = { kind: "failed" };

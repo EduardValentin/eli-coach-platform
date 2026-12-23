@@ -72,6 +72,7 @@ function sendProblemOf(
 ): string | null {
   if (outcome?.kind === "failed") return CHECK_IN_FORM_COPY.sendFailed;
   if (outcome?.kind !== "already-sent") return null;
+  if (outcome.nextSend === null) return CHECK_IN_FORM_COPY.alreadySent;
 
   return `${CHECK_IN_FORM_COPY.alreadySent} ${nextSendSentence(outcome.nextSend, timeZone)}`;
 }
