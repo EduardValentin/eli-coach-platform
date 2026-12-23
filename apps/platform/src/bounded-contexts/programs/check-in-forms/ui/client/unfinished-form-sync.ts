@@ -26,13 +26,15 @@ export class UnfinishedFormSync {
   #state: SaveState = "idle";
   #latest: KeepRequest | null = null;
   #unsent = false;
-  #inFlight = false;
-  #answersToIgnore = 0;
+  #onNetwork = false;
+  #sends = 0;
+  #ignoredUpTo = 0;
+  #sendOnLeaving: KeepRequest | null = null;
   #ended = false;
   #debounce: ReturnType<typeof setTimeout> | null = null;
   #retry: ReturnType<typeof setInterval> | null = null;
   readonly #retryNow = () => {
-    if (!this.#inFlight) this.#send("now");
+    if (!this.#onNetwork) this.#sendLatest();
   };
 
   constructor(options: UnfinishedFormSyncOptions) {
@@ -51,7 +53,7 @@ export class UnfinishedFormSync {
     this.#cancelDebounce();
     this.#debounce = setTimeout(() => {
       this.#debounce = null;
-      if (!this.#inFlight) this.#send("now");
+      if (!this.#onNetwork) this.#sendLatest();
     }, SAVE_DEBOUNCE_MS);
   }
 
@@ -59,33 +61,54 @@ export class UnfinishedFormSync {
     this.#cancelDebounce();
     this.#stopRetrying();
     this.#unsent = false;
-    if (this.#inFlight) this.#answersToIgnore += 1;
-    this.#inFlight = false;
+    this.#ignoredUpTo = this.#sends;
   }
 
   leave(): void {
     if (this.#ended) return;
 
-    if (this.#unsent) this.#send("while-leaving");
+    const unsent = this.#unsent ? this.#latest : null;
     this.stop();
     this.#ended = true;
+    if (unsent === null) return;
+
+    // Two saves on the network at once could land out of order, so the last one waits for the one before it.
+    if (this.#onNetwork) this.#sendOnLeaving = unsent;
+    else this.#send(unsent, "while-leaving");
   }
 
-  #send(sending: "now" | "while-leaving"): void {
-    const request = this.#latest;
-    if (request === null) return;
+  #sendLatest(): void {
+    if (this.#latest !== null) this.#send(this.#latest, "now");
+  }
 
-    this.#inFlight = true;
-    const ignoredBefore = this.#answersToIgnore;
+  #send(request: KeepRequest, sending: "now" | "while-leaving"): void {
+    this.#onNetwork = true;
+    this.#sends += 1;
+    const send = this.#sends;
     void this.#options
       .keep(request, sending)
       .catch((): KeepOutcome => "failed")
       .then((outcome) => {
-        if (this.#ended || this.#answersToIgnore !== ignoredBefore) return;
+        this.#onNetwork = false;
+        if (this.#ended || send <= this.#ignoredUpTo) {
+          this.#afterIgnoredAnswer();
+          return;
+        }
 
-        this.#inFlight = false;
         this.#settle(request, outcome);
       });
+  }
+
+  #afterIgnoredAnswer(): void {
+    const leaving = this.#sendOnLeaving;
+    if (leaving !== null) {
+      this.#sendOnLeaving = null;
+      this.#send(leaving, "while-leaving");
+      return;
+    }
+
+    const waiting = this.#debounce !== null || this.#retry !== null;
+    if (!this.#ended && this.#unsent && !waiting) this.#sendLatest();
   }
 
   #settle(request: KeepRequest, outcome: KeepOutcome): void {
@@ -117,7 +140,7 @@ export class UnfinishedFormSync {
     }
 
     this.#changeState("saving");
-    if (this.#debounce === null) this.#send("now");
+    if (this.#debounce === null) this.#sendLatest();
   }
 
   #changeState(next: SaveState): void {

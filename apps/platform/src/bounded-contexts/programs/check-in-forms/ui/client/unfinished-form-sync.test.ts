@@ -268,6 +268,50 @@ describe("UnfinishedFormSync", () => {
     expect(calls.map(wentWellOf)).toEqual(["Kept"]);
   });
 
+  it("sends her last change while leaving only once the save on the network answers", async () => {
+    // arrange
+    const { calls, sync } = startSync();
+    sync.changed(wentWell("older"));
+    await vi.advanceTimersByTimeAsync(DEBOUNCE_MS);
+    sync.changed(wentWell("newer"));
+
+    // act
+    sync.leave();
+    const whileTheOlderIsOnTheNetwork = calls.length;
+    await calls[0]?.answer("kept");
+    await vi.advanceTimersByTimeAsync(RETRY_MS);
+
+    // assert
+    expect(whileTheOlderIsOnTheNetwork).toBe(1);
+    expect(calls.map(wentWellOf)).toEqual(["older", "newer"]);
+    expect(calls[1]?.sending).toBe("while-leaving");
+  });
+
+  it("waits for a save it stopped listening to before saving a later change", async () => {
+    // arrange
+    const { calls, states, sync } = startSync();
+    sync.changed(wentWell("before the send"));
+    await vi.advanceTimersByTimeAsync(DEBOUNCE_MS);
+    sync.stop();
+
+    // act
+    sync.changed(wentWell("after the send"));
+    await vi.advanceTimersByTimeAsync(DEBOUNCE_MS);
+    const whileTheStoppedOneIsOnTheNetwork = calls.length;
+    await calls[0]?.answer("kept");
+    await calls[1]?.answer("kept");
+    await vi.advanceTimersByTimeAsync(RETRY_MS);
+
+    // assert
+    expect(whileTheStoppedOneIsOnTheNetwork).toBe(1);
+    expect(calls.map(wentWellOf)).toEqual([
+      "before the send",
+      "after the send",
+    ]);
+    expect(calls[1]?.sending).toBe("now");
+    expect(states.at(-1)).toBe("saved");
+  });
+
   it("sends nothing while leaving when every change is kept", async () => {
     // arrange
     const { calls, sync } = startSync();
