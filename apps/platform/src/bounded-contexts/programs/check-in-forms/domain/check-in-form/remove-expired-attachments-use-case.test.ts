@@ -184,6 +184,29 @@ describe("RemoveExpiredAttachmentsUseCase", () => {
     expect([...setup.files]).toEqual([storageKeyOf("kept-with-her-form")]);
   });
 
+  it("removes the record and bytes of a file whose unfinished form changed exactly 30 days ago, and keeps one changed a millisecond later", async () => {
+    // arrange
+    const setup = createCleanUp([
+      {
+        id: "thirty-days",
+        storedAt: "2026-11-08T09:00:00.000Z",
+        unfinishedFormChangedAt: "2026-11-08T10:00:00.000Z",
+      },
+      {
+        id: "a-millisecond-short",
+        storedAt: "2026-11-08T09:00:00.000Z",
+        unfinishedFormChangedAt: "2026-11-08T10:00:00.001Z",
+      },
+    ]);
+
+    // act
+    await setup.removeExpiredAttachmentsUseCase.execute();
+
+    // assert
+    expect([...setup.records.keys()]).toEqual(["a-millisecond-short"]);
+    expect([...setup.files]).toEqual([storageKeyOf("a-millisecond-short")]);
+  });
+
   it("removes the unfinished forms last changed 30 days ago or earlier after the files", async () => {
     // arrange
     const setup = createCleanUp([
