@@ -26,6 +26,7 @@ import {
 
 import { clientAction } from "~/bounded-contexts/programs/check-in-forms/adapters/inbound/http/client/own-check-in-form-submission";
 import type { OwnCheckInFormView } from "~/bounded-contexts/programs/check-in-forms/public/own-check-in-form";
+import type { OwnCheckInFormPageView } from "~/bounded-contexts/programs/check-in-forms/public/unfinished-check-in-form";
 import {
   CHECK_IN_FORMS_API_PATHS,
   CLIENT_CHECK_IN_FORM_PATH,
@@ -51,6 +52,8 @@ const PROGRAM_PATH = "/client/program";
 const CHECK_INS_PATH = "/client/checkins";
 const SENT_FORMS_PATH = "/client/program/check-in-forms";
 const HER_TIME_ZONE = "Europe/Bucharest";
+
+const SEND_ID = "5f1c3a8e-7b2d-4e6f-9a0b-1c2d3e4f5a6b";
 
 const OPEN: OwnCheckInFormView = {
   state: "form",
@@ -145,7 +148,15 @@ function serverFailure() {
   return new HttpResponse("Internal Server Error", { status: 500 });
 }
 
-function renderScreen(view: OwnCheckInFormView) {
+function pageViewOf(form: OwnCheckInFormView): OwnCheckInFormPageView {
+  return {
+    form,
+    sendId: form.state === "no-form" ? null : SEND_ID,
+    unfinished: null,
+  };
+}
+
+function renderScreen(form: OwnCheckInFormView) {
   const router = createMemoryRouter(
     [
       {
@@ -154,7 +165,7 @@ function renderScreen(view: OwnCheckInFormView) {
             checkInCallsHref={CHECK_INS_PATH}
             programHref={PROGRAM_PATH}
             sentFormsHref={SENT_FORMS_PATH}
-            view={view}
+            view={pageViewOf(form)}
           />
         ),
         path: CLIENT_CHECK_IN_FORM_PATH,
@@ -523,9 +534,7 @@ describe("the check-in form", () => {
     expect(request?.url.search).toBe("");
     expect(request?.contentType).toContain("application/json");
     expect(request?.body).toEqual({
-      sendId: expect.stringMatching(
-        /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
-      ),
+      sendId: SEND_ID,
       timeZone: HER_TIME_ZONE,
       answers: VALID_ANSWERS,
       attachments: [],

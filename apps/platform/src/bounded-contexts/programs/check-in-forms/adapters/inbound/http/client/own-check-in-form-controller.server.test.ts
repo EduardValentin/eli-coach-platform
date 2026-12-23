@@ -4,7 +4,9 @@ import type {
   KeepUnfinishedCheckInFormResult,
   KeepUnfinishedCheckInFormUseCase,
   OwnCheckInFormReading,
+  OwnUnfinishedCheckInFormReading,
   ReadOwnCheckInFormUseCase,
+  ReadOwnUnfinishedCheckInFormUseCase,
   SendCheckInFormResult,
   SendCheckInFormUseCase,
 } from "~/bounded-contexts/programs/check-in-forms/domain/check-in-form";
@@ -484,6 +486,7 @@ describe("OwnCheckInFormController.loadOwnCheckInForm", () => {
     const { ownCheckInFormController, readOwnCheckInForm } = createController({
       reading: {
         status: "form",
+        clientId: "client-ana",
         now: new Date("2026-12-10T22:30:00.000Z"),
         dayOne: new Date("2026-12-04T12:00:00.000Z"),
         nextWeeklyCall: {
@@ -533,6 +536,111 @@ describe("OwnCheckInFormController.loadOwnCheckInForm", () => {
   });
 });
 
+describe("OwnCheckInFormController.loadOwnCheckInFormPage", () => {
+  const FORM_READING: OwnCheckInFormReading = {
+    status: "form",
+    clientId: "client-ana",
+    now: new Date("2026-12-10T22:30:00.000Z"),
+    dayOne: new Date("2026-12-04T12:00:00.000Z"),
+    nextWeeklyCall: null,
+    sentForms: [
+      { sendId: SEND_ID, weeklyCallId: "call-7-december", planWeek: 1 },
+    ],
+  };
+  const NEXT_SEND_ID = "7a6b5c4d-3e2f-4a1b-8c9d-0e1f2a3b4c5d";
+
+  it("refuses a signed-out visitor and a coach before reading anything", async () => {
+    // arrange
+    const { ownCheckInFormController, readOwnCheckInForm, readOwnUnfinished } =
+      createController({ reading: FORM_READING });
+
+    // act
+    const signedOut = await ownCheckInFormController
+      .loadOwnCheckInFormPage(createRequestArgs({ session: ANONYMOUS_SESSION }))
+      .catch((thrown: unknown) => thrown);
+    const coach = await ownCheckInFormController
+      .loadOwnCheckInFormPage(createRequestArgs({ session: COACH_SESSION }))
+      .catch((thrown: unknown) => thrown);
+
+    // assert
+    expect((signedOut as Response).status).toBe(302);
+    expect((coach as Response).status).toBe(403);
+    expect(readOwnCheckInForm).not.toHaveBeenCalled();
+    expect(readOwnUnfinished).not.toHaveBeenCalled();
+  });
+
+  it("presents her form's facts, the send identity of her next form and her unfinished form, unstored", async () => {
+    // arrange
+    const unfinished: OwnUnfinishedCheckInFormReading = {
+      sendId: NEXT_SEND_ID,
+      unfinished: {
+        answers: { ...ANSWERS, sessionsDone: 150 },
+        files: [
+          {
+            id: LISTED_ATTACHMENT_IDS[0],
+            kind: "pdf",
+            name: "log.pdf",
+            sizeBytes: 12,
+          },
+        ],
+      },
+    };
+    const { ownCheckInFormController, readOwnUnfinished } = createController({
+      reading: FORM_READING,
+      unfinished,
+    });
+
+    // act
+    const answer = await ownCheckInFormController.loadOwnCheckInFormPage(
+      createRequestArgs({ session: CLIENT_SESSION }),
+    );
+
+    // assert
+    expect(answer.data).toEqual({
+      form: {
+        state: "form",
+        now: "2026-12-10T22:30:00.000Z",
+        dayOne: "2026-12-04T12:00:00.000Z",
+        nextWeeklyCall: null,
+        sentForms: [{ weeklyCallId: "call-7-december", planWeek: 1 }],
+      },
+      sendId: NEXT_SEND_ID,
+      unfinished: unfinished.unfinished,
+    });
+    expect(cacheControlOf(answer)).toBe("private, no-store");
+    expect(readOwnUnfinished).toHaveBeenCalledExactlyOnceWith({
+      clientId: "client-ana",
+      sentForms: 1,
+      now: FORM_READING.now,
+    });
+  });
+
+  it("presents no form, no send identity and no unfinished form, unstored, when she has no form", async () => {
+    // arrange
+    const { ownCheckInFormController, readOwnUnfinished } = createController({
+      reading: { status: "no-form" },
+    });
+
+    // act
+    const answer = await ownCheckInFormController.loadOwnCheckInFormPage(
+      createRequestArgs({ session: CLIENT_SESSION }),
+    );
+
+    // assert
+    expect(answer.data).toEqual({
+      form: { state: "no-form" },
+      sendId: null,
+      unfinished: null,
+    });
+    expect(cacheControlOf(answer)).toBe("private, no-store");
+    expect(readOwnUnfinished).not.toHaveBeenCalled();
+  });
+});
+
+function cacheControlOf(answer: { init?: ResponseInit | null }) {
+  return new Headers(answer.init?.headers).get("Cache-Control");
+}
+
 function validBody(overrides: Record<string, unknown> = {}): string {
   return JSON.stringify({
     sendId: SEND_ID,
@@ -571,6 +679,7 @@ function keepArgs(session: ResolvedSession, body: string) {
 function createController(options: {
   result?: SendCheckInFormResult;
   reading?: OwnCheckInFormReading;
+  unfinished?: OwnUnfinishedCheckInFormReading;
   keepResult?: KeepUnfinishedCheckInFormResult;
 }) {
   const sendCheckInForm = vi
@@ -579,6 +688,11 @@ function createController(options: {
   const readOwnCheckInForm = vi
     .fn()
     .mockResolvedValue(options.reading ?? { status: "no-form" });
+  const readOwnUnfinished = vi
+    .fn()
+    .mockResolvedValue(
+      options.unfinished ?? { sendId: SEND_ID, unfinished: null },
+    );
   const keepUnfinished = vi
     .fn()
     .mockResolvedValue(options.keepResult ?? { status: "kept" });
@@ -587,6 +701,9 @@ function createController(options: {
     readOwnCheckInFormUseCase: {
       execute: readOwnCheckInForm,
     } as unknown as ReadOwnCheckInFormUseCase,
+    readOwnUnfinishedCheckInFormUseCase: {
+      execute: readOwnUnfinished,
+    } as unknown as ReadOwnUnfinishedCheckInFormUseCase,
     sendCheckInFormUseCase: {
       execute: sendCheckInForm,
     } as unknown as SendCheckInFormUseCase,
@@ -600,6 +717,7 @@ function createController(options: {
     ownCheckInFormController,
     sendCheckInForm,
     readOwnCheckInForm,
+    readOwnUnfinished,
     keepUnfinished,
     unitOfWork,
   };

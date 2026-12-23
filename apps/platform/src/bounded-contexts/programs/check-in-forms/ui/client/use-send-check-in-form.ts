@@ -45,9 +45,8 @@ function sendOutcomeOf(answer: unknown): CheckInFormSendOutcome {
     : SEND_FAILED;
 }
 
-export function useSendCheckInForm() {
+export function useSendCheckInForm(sendId: string) {
   const { data, state, submit } = useFetcher<unknown>();
-  const [sendId] = useState(() => crypto.randomUUID());
   const inFlight = useRef(false);
   const [started, setStarted] = useState(false);
   const outcome = useMemo(

@@ -15,10 +15,14 @@ import {
   CLIENT_CHECK_IN_FORM_PATH,
   CLIENT_SENT_CHECK_IN_FORMS_PATH,
 } from "~/bounded-contexts/programs/check-in-forms/public/paths";
+import { CLIENT_PROGRAM_PATH } from "~/bounded-contexts/programs/training-programs/public/paths";
 import { documentWordingOf } from "~/bounded-contexts/programs/training-programs/public/document-wording";
 
 import { ApiIntegrationTestSuite } from "~integration-test-config/api-integration-test-suite";
-import { CheckInFormsJourney } from "~integration-test-config/check-in-forms-journey";
+import {
+  CheckInFormsJourney,
+  VALID_ANSWERS,
+} from "~integration-test-config/check-in-forms-journey";
 import { ClientOnboardingJourney } from "~integration-test-config/client-onboarding-journey";
 import {
   ExerciseLibraryJourney,
@@ -713,6 +717,39 @@ describe("her Program page", () => {
 
       // assert
       expect(body).toContain(SENT_FORMS_LINK);
+    });
+
+    it("holds none of the answers she kept on her unfinished form", async () => {
+      // arrange
+      await programs.beginnerPlanPublishedOn(VERSION_ONE_PUBLISHED_AT);
+      await rig.holdClock(new Date("2026-12-08T12:00:00.000Z"));
+      const sendId = await forms.formSendIdOf(ANA_OWN);
+      await expectStatus(
+        forms.keepUnfinished(ANA_OWN, {
+          sendId,
+          answers: {
+            ...VALID_ANSWERS,
+            wentWell: "Kept every squats session.",
+            pain: true,
+            painWhere: "Left knee",
+            painWhen: "On the stairs",
+          },
+        }),
+        204,
+      );
+
+      // act
+      const page = await programs.openOwnProgram(ANA_OWN);
+      const data = await rig.requestAs(ANA_OWN, `${CLIENT_PROGRAM_PATH}.data`);
+
+      // assert
+      expect(page.status).toBe(200);
+      expect(data.status).toBe(200);
+      for (const body of [await page.text(), await data.text()]) {
+        expect(body).not.toContain("Kept every squats session.");
+        expect(body).not.toContain("Left knee");
+        expect(body).not.toContain("On the stairs");
+      }
     });
 
     it("offers no check-in form before publication", async () => {

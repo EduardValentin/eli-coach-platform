@@ -97,7 +97,7 @@ describe("her unfinished check-in form", () => {
 
   it("keeps exactly the answers she has so far, an empty and an out-of-range one included", async () => {
     // arrange
-    const sendId = await forms.nextSendIdOf(anasClientId);
+    const sendId = await forms.formSendIdOf(ANA_OWN);
 
     // act
     const response = await forms.keepUnfinished(ANA_OWN, {
@@ -117,7 +117,7 @@ describe("her unfinished check-in form", () => {
 
   it("replaces her first save whole with her second", async () => {
     // arrange
-    const sendId = await forms.nextSendIdOf(anasClientId);
+    const sendId = await forms.formSendIdOf(ANA_OWN);
     await expectStatus(
       forms.keepUnfinished(ANA_OWN, { sendId, answers: HALF_DONE }),
       204,
@@ -144,7 +144,7 @@ describe("her unfinished check-in form", () => {
 
   it("keeps where and when it hurts only while she says it hurts", async () => {
     // arrange
-    const sendId = await forms.nextSendIdOf(anasClientId);
+    const sendId = await forms.formSendIdOf(ANA_OWN);
     await expectStatus(
       forms.keepUnfinished(ANA_OWN, { sendId, answers: HALF_DONE }),
       204,
@@ -173,13 +173,13 @@ describe("her unfinished check-in form", () => {
 
   it("keeps another client's save as hers only and leaves Ana's untouched", async () => {
     // arrange
-    const anasSendId = await forms.nextSendIdOf(anasClientId);
+    const anasSendId = await forms.formSendIdOf(ANA_OWN);
     await expectStatus(
       forms.keepUnfinished(ANA_OWN, { sendId: anasSendId, answers: HALF_DONE }),
       204,
     );
     const anasRow = await forms.unfinishedFormRowOf(anasClientId);
-    const mariasSendId = await forms.nextSendIdOf(mariasClientId);
+    const mariasSendId = await forms.formSendIdOf(MARIA_OWN);
 
     // act
     const response = await forms.keepUnfinished(MARIA_OWN, {
@@ -199,7 +199,7 @@ describe("her unfinished check-in form", () => {
 
   it("refuses a coach and a signed-out visitor the way the access layer does, and keeps nothing", async () => {
     // arrange
-    const sendId = await forms.nextSendIdOf(anasClientId);
+    const sendId = await forms.formSendIdOf(ANA_OWN);
 
     // act
     const coach = await forms.keepUnfinished(COACH_SESSION, {
@@ -220,7 +220,7 @@ describe("her unfinished check-in form", () => {
 
   it("refuses her save once her coaching has ended and changes nothing", async () => {
     // arrange
-    const sendId = await forms.nextSendIdOf(anasClientId);
+    const sendId = await forms.formSendIdOf(ANA_OWN);
     await expectStatus(
       forms.keepUnfinished(ANA_OWN, { sendId, answers: HALF_DONE }),
       204,
@@ -242,7 +242,7 @@ describe("her unfinished check-in form", () => {
 
   it("answers already sent to a save under the send identity of a form she has sent, and keeps nothing", async () => {
     // arrange
-    const sendId = await forms.nextSendIdOf(anasClientId);
+    const sendId = await forms.formSendIdOf(ANA_OWN);
     await expectStatus(forms.send(ANA_OWN, forms.validSend({ sendId })), 200);
 
     // act
@@ -259,7 +259,7 @@ describe("her unfinished check-in form", () => {
 
   it("puts none of her answers in the answer or the server's output when the write fails", async () => {
     // arrange
-    const sendId = await forms.nextSendIdOf(anasClientId);
+    const sendId = await forms.formSendIdOf(ANA_OWN);
     await refuseUnfinishedFormWrites();
 
     // act

@@ -33,6 +33,10 @@ export {
   ReadOwnCheckInFormUseCase,
   type OwnCheckInFormReading,
 } from "./read-own-check-in-form-use-case";
+export {
+  ReadOwnUnfinishedCheckInFormUseCase,
+  type OwnUnfinishedCheckInFormReading,
+} from "./read-own-unfinished-check-in-form-use-case";
 export { ReadOwnSentCheckInFormUseCase } from "./read-own-sent-check-in-form-use-case";
 export {
   RecordCheckInFormAttachmentUseCase,

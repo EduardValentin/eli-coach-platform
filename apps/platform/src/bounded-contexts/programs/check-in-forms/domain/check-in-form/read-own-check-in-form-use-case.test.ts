@@ -86,6 +86,7 @@ describe("ReadOwnCheckInFormUseCase", () => {
     // assert
     expect(reading).toEqual({
       status: "form",
+      clientId: "client-1",
       now: NOW,
       dayOne: PROGRAM.dayOne,
       nextWeeklyCall: NEXT_CALL,

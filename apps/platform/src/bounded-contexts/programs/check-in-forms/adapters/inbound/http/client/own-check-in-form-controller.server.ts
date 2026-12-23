@@ -1,4 +1,8 @@
-import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
+import {
+  data,
+  type ActionFunctionArgs,
+  type LoaderFunctionArgs,
+} from "react-router";
 
 import { accessContext } from "~/bounded-contexts/access/public/session";
 import type {
@@ -6,6 +10,7 @@ import type {
   KeepUnfinishedCheckInFormUseCase,
   OwnCheckInFormReading,
   ReadOwnCheckInFormUseCase,
+  ReadOwnUnfinishedCheckInFormUseCase,
   SendCheckInFormResult,
   SendCheckInFormUseCase,
 } from "~/bounded-contexts/programs/check-in-forms/domain/check-in-form";
@@ -21,6 +26,7 @@ import {
 } from "~/bounded-contexts/programs/check-in-forms/public/own-check-in-form";
 import {
   keepUnfinishedCheckInFormRequestSchema,
+  type OwnCheckInFormPageView,
   unfinishedFormRefusedSchema,
 } from "~/bounded-contexts/programs/check-in-forms/public/unfinished-check-in-form";
 import { readJsonRequestBody } from "~/shared/http/index.server";
@@ -28,12 +34,15 @@ import type { UnitOfWork } from "~/shared/http/unit-of-work";
 
 type OwnCheckInFormControllerOptions = {
   readOwnCheckInFormUseCase: ReadOwnCheckInFormUseCase;
+  readOwnUnfinishedCheckInFormUseCase: ReadOwnUnfinishedCheckInFormUseCase;
   sendCheckInFormUseCase: SendCheckInFormUseCase;
   keepUnfinishedCheckInFormUseCase: KeepUnfinishedCheckInFormUseCase;
   unitOfWork: UnitOfWork;
 };
 
 const REQUEST_MAX_BYTES = 64 * 1024;
+
+const UNSTORED_HEADERS = { "Cache-Control": "private, no-store" };
 
 export class OwnCheckInFormController {
   constructor(private readonly options: OwnCheckInFormControllerOptions) {}
@@ -51,6 +60,39 @@ export class OwnCheckInFormController {
     return reading.status === "form"
       ? presentFacts(reading)
       : { state: "no-form" };
+  }
+
+  async loadOwnCheckInFormPage(
+    args: LoaderFunctionArgs,
+  ): Promise<ReturnType<typeof data<OwnCheckInFormPageView>>> {
+    const client = args.context
+      .get(accessContext)
+      .requirePortalAccess("CLIENT");
+    const reading = await this.options.readOwnCheckInFormUseCase.execute({
+      authSubjectId: client.authSubjectId,
+    });
+
+    if (reading.status !== "form") {
+      return data(
+        { form: { state: "no-form" }, sendId: null, unfinished: null },
+        { headers: UNSTORED_HEADERS },
+      );
+    }
+
+    const own = await this.options.readOwnUnfinishedCheckInFormUseCase.execute({
+      clientId: reading.clientId,
+      sentForms: reading.sentForms.length,
+      now: reading.now,
+    });
+
+    return data(
+      {
+        form: presentFacts(reading),
+        sendId: own.sendId,
+        unfinished: own.unfinished,
+      },
+      { headers: UNSTORED_HEADERS },
+    );
   }
 
   async send(args: ActionFunctionArgs): Promise<Response> {

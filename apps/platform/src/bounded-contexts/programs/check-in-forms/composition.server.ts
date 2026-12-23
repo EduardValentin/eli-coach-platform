@@ -8,6 +8,7 @@ import {
   OpenCheckInFormAttachmentUseCase,
   ReadOwnCheckInFormUseCase,
   ReadOwnSentCheckInFormUseCase,
+  ReadOwnUnfinishedCheckInFormUseCase,
   RecordCheckInFormAttachmentUseCase,
   RemoveCheckInFormAttachmentUseCase,
   RemoveExpiredAttachmentsUseCase,
@@ -82,6 +83,8 @@ export function composeCheckInFormsFeature(
     checkInFormIdsPort: new RandomCheckInFormIdsAdapter(),
   };
   const unitOfWork = createUnitOfWork(handles.database);
+  const unfinishedCheckInFormsPort =
+    new PostgresUnfinishedCheckInFormsRepository(handles.database);
   const checkInFormAttachmentsPort =
     new PostgresCheckInFormAttachmentsRepository(handles.database);
   const checkInFormsIncidentsAdapter = new CheckInFormsIncidentsAdapter(
@@ -145,6 +148,12 @@ export function composeCheckInFormsFeature(
         ...formReads,
         checkInFormsPort: postgresCheckInFormsRepository,
       }),
+      readOwnUnfinishedCheckInFormUseCase:
+        new ReadOwnUnfinishedCheckInFormUseCase({
+          checkInFormIdsPort: formWrites.checkInFormIdsPort,
+          unfinishedCheckInFormsPort,
+          checkInFormAttachmentsPort,
+        }),
       sendCheckInFormUseCase: new SendCheckInFormUseCase({
         ...formReads,
         ...formWrites,
@@ -155,8 +164,7 @@ export function composeCheckInFormsFeature(
       keepUnfinishedCheckInFormUseCase: new KeepUnfinishedCheckInFormUseCase({
         ...formReads,
         ...formWrites,
-        unfinishedCheckInFormsPort:
-          new PostgresUnfinishedCheckInFormsRepository(handles.database),
+        unfinishedCheckInFormsPort,
       }),
       unitOfWork,
     }),

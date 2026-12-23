@@ -27,7 +27,7 @@ import {
 import { clientAction as addAttachment } from "~/bounded-contexts/programs/check-in-forms/adapters/inbound/http/attachments/check-in-form-attachments";
 import { clientAction as removeAttachment } from "~/bounded-contexts/programs/check-in-forms/adapters/inbound/http/attachments/check-in-form-attachment";
 import { clientAction as sendForm } from "~/bounded-contexts/programs/check-in-forms/adapters/inbound/http/client/own-check-in-form-submission";
-import type { OwnCheckInFormView } from "~/bounded-contexts/programs/check-in-forms/public/own-check-in-form";
+import type { OwnCheckInFormPageView } from "~/bounded-contexts/programs/check-in-forms/public/unfinished-check-in-form";
 import {
   CHECK_IN_FORMS_API_PATHS,
   CLIENT_CHECK_IN_FORM_PATH,
@@ -54,12 +54,18 @@ type SentRequest = {
 
 type Answer = Response | Promise<Response>;
 
-const OPEN: OwnCheckInFormView = {
-  state: "form",
-  now: "2026-12-08T12:00:00.000Z",
-  dayOne: "2026-12-04T12:00:00.000Z",
-  nextWeeklyCall: null,
-  sentForms: [],
+const SEND_ID = "5f1c3a8e-7b2d-4e6f-9a0b-1c2d3e4f5a6b";
+
+const OPEN: OwnCheckInFormPageView = {
+  form: {
+    state: "form",
+    now: "2026-12-08T12:00:00.000Z",
+    dayOne: "2026-12-04T12:00:00.000Z",
+    nextWeeklyCall: null,
+    sentForms: [],
+  },
+  sendId: SEND_ID,
+  unfinished: null,
 };
 
 const MIB = 1024 * 1024;
@@ -496,7 +502,7 @@ describe("the log pages part of the check-in form", () => {
       "c.jpg",
     ]);
     const [sendId] = addRequests.map((request) => request.sendId);
-    expect(sendId).toMatch(UUID);
+    expect(sendId).toBe(SEND_ID);
     expect(addRequests.every((request) => request.sendId === sendId)).toBe(
       true,
     );

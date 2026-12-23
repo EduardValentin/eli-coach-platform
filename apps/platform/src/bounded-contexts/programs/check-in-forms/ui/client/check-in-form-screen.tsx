@@ -19,6 +19,7 @@ import {
   checkInFormStandingOf,
   type OwnCheckInFormView,
 } from "~/bounded-contexts/programs/check-in-forms/public/own-check-in-form";
+import type { OwnCheckInFormPageView } from "~/bounded-contexts/programs/check-in-forms/public/unfinished-check-in-form";
 
 import { CHECK_IN_FORM_COPY, nextSendSentence } from "./check-in-form-copy";
 import { CheckInFormFields } from "./check-in-form-fields";
@@ -29,7 +30,7 @@ import {
 } from "./use-send-check-in-form";
 
 type CheckInFormScreenProps = {
-  view: OwnCheckInFormView;
+  view: OwnCheckInFormPageView;
   programHref: string;
   checkInCallsHref: string;
   sentFormsHref: string;
@@ -44,7 +45,7 @@ type NoticeCardProps = {
 
 type CheckInFormBodyProps = {
   sentFormsHref: string;
-  view: OwnCheckInFormView;
+  form: OwnCheckInFormView;
   timeZone: string;
   sending: ReturnType<typeof useSendCheckInForm>;
   logPages: LogPages;
@@ -85,12 +86,12 @@ function SeeSentFormsLink({ href }: { href: string }) {
 
 function CheckInFormBody({
   sentFormsHref,
-  view,
+  form,
   timeZone,
   sending,
   logPages,
 }: CheckInFormBodyProps) {
-  if (view.state === "no-form") {
+  if (form.state === "no-form") {
     return (
       <NoticeCard
         description={CHECK_IN_FORM_COPY.noForm.description}
@@ -100,7 +101,7 @@ function CheckInFormBody({
     );
   }
 
-  const standing = checkInFormStandingOf(view, timeZone);
+  const standing = checkInFormStandingOf(form, timeZone);
   if (standing.status === "sent" && !sending.started) {
     return (
       <NoticeCard
@@ -145,7 +146,7 @@ export function CheckInFormScreen({
 }: CheckInFormScreenProps) {
   const timeZone = useCalendarDayTimeZone();
   const heading = useRef<HTMLHeadingElement>(null);
-  const sending = useSendCheckInForm();
+  const sending = useSendCheckInForm(view.sendId ?? "");
   const logPages = useLogPages(sending.sendId);
   const confirmed = sending.outcome?.kind === "sent";
 
@@ -185,11 +186,11 @@ export function CheckInFormScreen({
       </div>
       {!confirmed && (
         <CheckInFormBody
+          form={view.form}
           logPages={logPages}
           sending={sending}
           sentFormsHref={sentFormsHref}
           timeZone={timeZone}
-          view={view}
         />
       )}
     </div>

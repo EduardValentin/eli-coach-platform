@@ -2,13 +2,16 @@ import { randomUUID } from "node:crypto";
 import { readdir, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 
+import { UNSAFE_decodeViaTurboStream } from "react-router";
+
 import {
   CHECK_IN_FORMS_API_PATHS,
   checkInFormAttachmentPath,
+  CLIENT_CHECK_IN_FORM_PATH,
   CLIENT_SENT_CHECK_IN_FORMS_PATH,
   sentCheckInFormPath,
 } from "~/bounded-contexts/programs/check-in-forms/public/paths";
-import { RandomCheckInFormIdsAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/persistence/check-in-forms/random-check-in-form-ids-adapter.server";
+import type { OwnCheckInFormPageView } from "~/bounded-contexts/programs/check-in-forms/public/unfinished-check-in-form";
 
 import type { ExerciseLibraryJourney } from "./exercise-library-journey";
 import {
@@ -112,6 +115,8 @@ export type UnfinishedCheckInFormRow = {
 
 const ATTACHMENTS_FOLDER = "check-in-forms";
 
+const FORM_PAGE_ROUTE = "/pages/check-in-form/check-in-form";
+
 export const MARIA: Visitor = {
   email: "maria.check-in-forms@example.com",
   firstName: "Maria",
@@ -167,14 +172,46 @@ export class CheckInFormsJourney {
     });
   }
 
-  /** The send identity every place that opens her form now is given. */
-  async nextSendIdOf(clientId: string): Promise<string> {
-    const sentForms = await this.sentRowsOf(clientId);
+  /** The send identity her form's page gives her; fails when she has no form. */
+  async formSendIdOf(requester: Requester): Promise<string> {
+    const { sendId } = await this.formPageOf(requester);
+    if (sendId === null) {
+      throw new Error("Her form's page gives no send identity.");
+    }
 
-    return new RandomCheckInFormIdsAdapter().sendIdAfter({
-      clientId,
-      sentForms: sentForms.length,
+    return sendId;
+  }
+
+  /** The data request her browser makes when she moves to her form's page. */
+  openFormData(requester: Requester): Promise<Response> {
+    return this.post(requester, `${CLIENT_CHECK_IN_FORM_PATH}.data`, {
+      method: "GET",
     });
+  }
+
+  /** What her form's page is given, read as her browser reads it. */
+  async formPageOf(requester: Requester): Promise<OwnCheckInFormPageView> {
+    const response = await this.openFormData(requester);
+    if (response.status !== 200 || response.body === null) {
+      throw new Error(`Opening her form's data answered ${response.status}.`);
+    }
+
+    const decoded = await UNSAFE_decodeViaTurboStream(
+      response.body,
+      globalThis,
+    );
+    await decoded.done;
+    const routes = decoded.value as Record<string, { data?: unknown }>;
+    const page = Object.entries(routes).find(([routeId]) =>
+      routeId.endsWith(FORM_PAGE_ROUTE),
+    )?.[1];
+    if (page?.data === undefined) {
+      throw new Error(
+        `Her form's data holds no page data: ${JSON.stringify(routes)}`,
+      );
+    }
+
+    return page.data as OwnCheckInFormPageView;
   }
 
   /** The request her form makes when she adds one file. */
