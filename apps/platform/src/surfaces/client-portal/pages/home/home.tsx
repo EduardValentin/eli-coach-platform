@@ -11,7 +11,12 @@ import {
   clientProfileContext,
 } from "~/bounded-contexts/clients/public/request-context";
 import { MeasurementsNudge } from "~/bounded-contexts/clients/client-profile/ui/client/nudge/measurements-nudge";
-import { trainingProgramsContext } from "~/bounded-contexts/programs/public/request-context";
+import { CLIENT_CHECK_IN_FORM_PATH } from "~/bounded-contexts/programs/check-in-forms/public/paths";
+import { CheckInFormDueLine } from "~/bounded-contexts/programs/check-in-forms/ui/client/check-in-form-due-line";
+import {
+  checkInFormsContext,
+  trainingProgramsContext,
+} from "~/bounded-contexts/programs/public/request-context";
 import { CLIENT_PROGRAM_PATH } from "~/bounded-contexts/programs/training-programs/public/paths";
 import { subscriptionsContext } from "~/bounded-contexts/sales/public/request-context";
 import { ProgramReadyCard } from "~/bounded-contexts/sales/subscriptions/ui/client/status/program-ready-card";
@@ -20,23 +25,31 @@ import type { ClientShellPresentation } from "~/surfaces/client-portal/shell/cli
 import { clientPortalPageMeta } from "~/surfaces/client-portal/shell/client-portal-meta";
 
 export async function loader(args: LoaderFunctionArgs) {
-  const [programStatus, detailsRequest, { dueLine }, programState] =
-    await Promise.all([
-      args.context
-        .get(subscriptionsContext)
-        .subscriptionController.loadProgramStatus(args),
-      args.context
-        .get(clientOnboardingContext)
-        .clientOnboardingController.loadOpenRequest(args),
-      args.context
-        .get(clientProfileContext)
-        .clientMeasurementsController.loadNudge(args),
-      args.context
-        .get(trainingProgramsContext)
-        .ownProgramController.loadOwnProgramState(args),
-    ]);
+  const [
+    programStatus,
+    detailsRequest,
+    { dueLine },
+    programState,
+    checkInForm,
+  ] = await Promise.all([
+    args.context
+      .get(subscriptionsContext)
+      .subscriptionController.loadProgramStatus(args),
+    args.context
+      .get(clientOnboardingContext)
+      .clientOnboardingController.loadOpenRequest(args),
+    args.context
+      .get(clientProfileContext)
+      .clientMeasurementsController.loadNudge(args),
+    args.context
+      .get(trainingProgramsContext)
+      .ownProgramController.loadOwnProgramState(args),
+    args.context
+      .get(checkInFormsContext)
+      .ownCheckInFormController.loadOwnCheckInForm(args),
+  ]);
 
-  return { detailsRequest, dueLine, programState, programStatus };
+  return { checkInForm, detailsRequest, dueLine, programState, programStatus };
 }
 
 export const meta: MetaFunction = () =>
@@ -44,7 +57,7 @@ export const meta: MetaFunction = () =>
 
 export default function ClientHomeRoute() {
   const { greeting } = useOutletContext<ClientShellPresentation>();
-  const { detailsRequest, dueLine, programState, programStatus } =
+  const { checkInForm, detailsRequest, dueLine, programState, programStatus } =
     useLoaderData<typeof loader>();
 
   return (
@@ -65,6 +78,7 @@ export default function ClientHomeRoute() {
           />
         )
       )}
+      <CheckInFormDueLine href={CLIENT_CHECK_IN_FORM_PATH} view={checkInForm} />
       <MeasurementsNudge dueLine={dueLine} />
     </div>
   );
