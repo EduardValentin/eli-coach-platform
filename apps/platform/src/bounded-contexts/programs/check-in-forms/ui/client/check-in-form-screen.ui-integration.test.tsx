@@ -819,6 +819,29 @@ describe("the check-in form", () => {
     expect(sendButton()).toBeInTheDocument();
   });
 
+  it("tells her this turn's form is already sent, with no next send when there is none, and keeps every entry", async () => {
+    // arrange
+    const user = userEvent.setup();
+    answerSends(() =>
+      HttpResponse.json(
+        { status: "already-sent", nextSend: null },
+        { status: 409 },
+      ),
+    );
+    renderScreen(OPEN);
+    await fillValidForm(user);
+
+    // act
+    await send(user);
+
+    // assert
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /^You already sent your check-in form, so this one was not sent\.$/,
+    );
+    expectEntriesKept();
+    expect(sendButton()).toBeInTheDocument();
+  });
+
   it("sends once when she activates the send control twice", async () => {
     // arrange
     const user = userEvent.setup();

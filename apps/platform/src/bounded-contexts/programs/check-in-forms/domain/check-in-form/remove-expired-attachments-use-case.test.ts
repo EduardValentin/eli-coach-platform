@@ -39,6 +39,7 @@ function createCleanUp(
   options: {
     failingRemovals?: readonly string[];
     failingDeletes?: readonly string[];
+    unfinishedFormsRemovalFails?: true;
     tiedOnceListed?: readonly string[];
     unrecordedFiles?: readonly { storageKey: string; storedAt: string }[];
   } = {},
@@ -129,6 +130,9 @@ function createCleanUp(
       },
       unfinishedCheckInFormsPort: {
         removeChangedUntil: async (moment) => {
+          if (options.unfinishedFormsRemovalFails) {
+            throw new Error("database busy for unfinished forms");
+          }
           steps.push(`removed unfinished forms until ${moment.toISOString()}`);
         },
       },
@@ -376,5 +380,23 @@ describe("RemoveExpiredAttachmentsUseCase", () => {
       `disk busy for ${storageKeyOf("stuck")}`,
     );
     expect([...setup.files]).toEqual([storageKeyOf("stuck")]);
+  });
+
+  it("fails with the failure to remove unfinished forms after removing the expired files", async () => {
+    // arrange
+    const setup = createCleanUp(
+      [{ id: "a-day-old", storedAt: "2026-12-07T10:00:00.000Z" }],
+      { unfinishedFormsRemovalFails: true },
+    );
+
+    // act
+    const cleaningUp = setup.removeExpiredAttachmentsUseCase.execute();
+
+    // assert
+    await expect(cleaningUp).rejects.toThrow(
+      "database busy for unfinished forms",
+    );
+    expect(setup.steps).toEqual(["removed file a-day-old"]);
+    expect([...setup.files]).toEqual([]);
   });
 });

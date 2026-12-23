@@ -92,6 +92,8 @@ class InMemoryAttachments implements Pick<
   /** Ids whose record is there while the file behind it is not. */
   readonly missingFiles = new Set<string>();
 
+  constructor(private readonly steps: string[] = []) {}
+
   async listUnsentOf(clientId: string): Promise<CheckInFormAttachment[]> {
     return this.records.filter(
       (record) => record.isOwnedBy(clientId) && !record.isSent(),
@@ -112,6 +114,7 @@ class InMemoryAttachments implements Pick<
     attachmentIds: readonly string[];
   }): Promise<number> {
     this.ties.push(tying);
+    this.steps.push(`tie ${tying.attachmentIds.join(", ")}`);
     const tied = tying.attachmentIds.filter(
       (id) => !this.removedBeforeTie.has(id),
     );
@@ -140,6 +143,7 @@ class InMemoryAttachments implements Pick<
       return "missing";
     }
     this.removed.push(attachmentId);
+    this.steps.push(`remove file ${attachmentId}`);
 
     return "removed";
   }
@@ -199,7 +203,8 @@ function createSendCheckInForm(
 ) {
   const clock = { at: new Date("2026-12-05T10:00:00.000Z") };
   const checkInForms = new InMemoryCheckInForms();
-  const attachments = new InMemoryAttachments();
+  const steps: string[] = [];
+  const attachments = new InMemoryAttachments(steps);
   const unfinishedFormsRemoved: string[] = [];
   let nextId = 0;
   const weeklyCalls = facts.weeklyCalls ?? MONDAY_CALLS;
@@ -209,6 +214,7 @@ function createSendCheckInForm(
     checkInForms,
     attachments,
     unfinishedFormsRemoved,
+    steps,
     sendCheckInFormUseCase: new SendCheckInFormUseCase({
       ownClientPort: {
         clientIdOf: async () =>
@@ -233,6 +239,7 @@ function createSendCheckInForm(
       unfinishedCheckInFormsPort: {
         removeOf: async (clientId) => {
           unfinishedFormsRemoved.push(clientId);
+          steps.push("remove unfinished form");
         },
       },
       checkInFormAttachmentStorePort: {
@@ -478,6 +485,7 @@ describe("SendCheckInFormUseCase", () => {
     await sendCheckInFormUseCase.execute(
       sending({ sendId: "send-1", attachmentIds: ["b", "a"] }),
     );
+    attachments.hold({ id: "next-form", sendId: "send-2" });
 
     // act
     const result = await sendCheckInFormUseCase.execute(
@@ -494,6 +502,10 @@ describe("SendCheckInFormUseCase", () => {
     expect(attachments.ties).toEqual([
       { formId: "form-1", attachmentIds: ["b", "a"] },
     ]);
+    expect(attachments.removed).toEqual([]);
+    expect(attachments.records.map((record) => record.toSnapshot().id)).toEqual(
+      ["a", "b", "next-form"],
+    );
   });
 
   it("answers a repeat with one answer changed as sent elsewhere, says when she can send next and stores nothing", async () => {
@@ -855,6 +867,26 @@ describe("SendCheckInFormUseCase with her files", () => {
     expect(attachments.records.map((record) => record.toSnapshot().id)).toEqual(
       ["sent", "marias", "earlier-form"],
     );
+  });
+
+  it("ties the listed files before it removes her unfinished form and the files she did not send", async () => {
+    // arrange
+    const { sendCheckInFormUseCase, attachments, steps } =
+      createSendCheckInForm();
+    attachments.hold({ id: "sent" });
+    attachments.hold({ id: "left-out" });
+
+    // act
+    await sendCheckInFormUseCase.execute(
+      sending({ sendId: "send-1", attachmentIds: ["sent"] }),
+    );
+
+    // assert
+    expect(steps).toEqual([
+      "tie sent",
+      "remove unfinished form",
+      "remove file left-out",
+    ]);
   });
 
   it("ties nothing when her turn's form is already stored", async () => {
