@@ -239,7 +239,7 @@ export function CheckInFormFields({
     shouldFocusError: false,
     shouldUnregister: true,
   });
-  const { control, register, setError, setFocus, watch } = form;
+  const { control, register, resetField, setError, setFocus, watch } = form;
   const errors = form.formState.errors;
   const painIsYes = form.watch("pain") === YES;
   const logPagesField = useRef<LogPagesFieldHandle>(null);
@@ -250,10 +250,17 @@ export function CheckInFormFields({
   if (sendHeldBack && holding.length === 0) setSendHeldBack(false);
 
   useEffect(() => {
-    const subscription = watch((values) => onChange(draftOf(values)));
+    const subscription = watch((values, { name }) => {
+      // A follow-up shown again starts from its default, so a kept answer would come back on screen though it is no longer kept.
+      if (name === "pain" && values.pain !== YES) {
+        resetField("painWhere", { defaultValue: "" });
+        resetField("painWhen", { defaultValue: "" });
+      }
+      onChange(draftOf(values));
+    });
 
     return () => subscription.unsubscribe();
-  }, [onChange, watch]);
+  }, [onChange, resetField, watch]);
 
   useEffect(() => {
     for (const problem of problems) {

@@ -1200,6 +1200,27 @@ describe("her unfinished check-in form", () => {
     expect(keptRequests).toEqual([]);
   });
 
+  it("brings back where and when empty, as saved, when she turns her kept pain answer to no and back to yes", async () => {
+    // arrange
+    const user = userEvent.setup();
+    renderScreen(OPEN, { unfinished: { answers: KEPT_ANSWERS, files: [] } });
+
+    // act
+    await choose(user, PAIN, "No");
+    await settle(DEBOUNCE_MS + 100);
+    await choose(user, PAIN, "Yes");
+    await settle(DEBOUNCE_MS + 100);
+
+    // assert
+    expect(screen.getByRole("textbox", { name: WHERE })).toHaveValue("");
+    expect(screen.getByRole("textbox", { name: WHEN })).toHaveValue("");
+    expect(keptRequests.at(-1)?.answers).toMatchObject({
+      pain: true,
+      painWhere: "",
+      painWhen: "",
+    });
+  });
+
   it("shows the problems of her kept answers when she sends them", async () => {
     // arrange
     const user = userEvent.setup();
