@@ -171,9 +171,10 @@ function presentFacts(
       id: reading.nextWeeklyCall.id,
       startsAt: reading.nextWeeklyCall.startsAt.toISOString(),
     },
-    sentForms: reading.sentForms.map(({ weeklyCallId, planWeek }) => ({
+    sentForms: reading.sentForms.map(({ weeklyCallId, planWeek, sentAt }) => ({
       weeklyCallId,
       planWeek,
+      sentAt: sentAt.toISOString(),
     })),
   };
 }

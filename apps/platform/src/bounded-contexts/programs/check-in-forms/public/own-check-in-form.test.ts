@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   checkInFormStandingOf,
+  isCheckInFormDue,
   type CheckInFormFactsView,
 } from "./own-check-in-form";
 
@@ -10,7 +11,9 @@ const LATE_ON_10_DECEMBER: CheckInFormFactsView = {
   now: "2026-12-10T22:30:00.000Z",
   dayOne: "2026-12-04T12:00:00.000Z",
   nextWeeklyCall: null,
-  sentForms: [{ weeklyCallId: null, planWeek: 1 }],
+  sentForms: [
+    { weeklyCallId: null, planWeek: 1, sentAt: "2026-12-05T12:00:00.000Z" },
+  ],
 };
 
 describe("checkInFormStandingOf", () => {
@@ -47,11 +50,23 @@ describe("checkInFormStandingOf", () => {
         id: "call-14-december",
         startsAt: "2026-12-14T08:00:00.000Z",
       },
-      sentForms: [{ weeklyCallId: "call-14-december", planWeek: 1 }],
+      sentForms: [
+        {
+          weeklyCallId: "call-14-december",
+          planWeek: 1,
+          sentAt: "2026-12-05T12:00:00.000Z",
+        },
+      ],
     };
     const sentForAnotherCall: CheckInFormFactsView = {
       ...sentForTheCall,
-      sentForms: [{ weeklyCallId: "call-7-december", planWeek: 1 }],
+      sentForms: [
+        {
+          weeklyCallId: "call-7-december",
+          planWeek: 1,
+          sentAt: "2026-12-05T12:00:00.000Z",
+        },
+      ],
     };
 
     // act
@@ -103,7 +118,9 @@ describe("checkInFormStandingOf", () => {
       now: "2027-04-01T21:30:00.000Z",
       dayOne: "2027-03-26T10:00:00.000Z",
       nextWeeklyCall: null,
-      sentForms: [{ weeklyCallId: null, planWeek: 1 }],
+      sentForms: [
+        { weeklyCallId: null, planWeek: 1, sentAt: "2027-03-27T12:00:00.000Z" },
+      ],
     };
     const anHourEarlier = { ...facts, now: "2027-04-01T20:30:00.000Z" };
 
@@ -120,5 +137,70 @@ describe("checkInFormStandingOf", () => {
       status: "sent",
       nextSend: { kind: "plan-week", day: "2027-04-02" },
     });
+  });
+});
+
+describe("isCheckInFormDue", () => {
+  const NONE_SENT: CheckInFormFactsView = {
+    state: "form",
+    dayOne: "2026-12-04T12:00:00.000Z",
+    now: "2026-12-17T22:30:00.000Z",
+    nextWeeklyCall: null,
+    sentForms: [],
+  };
+
+  it("makes a form due at midnight in her zone", () => {
+    // arrange
+    const facts = NONE_SENT;
+
+    // act
+    const inBucharest = isCheckInFormDue(facts, "Europe/Bucharest");
+    const inUtc = isCheckInFormDue(facts, "UTC");
+
+    // assert
+    expect(inBucharest).toBe(true);
+    expect(inUtc).toBe(false);
+  });
+
+  it("reads the day she sent her last form in her zone", () => {
+    // arrange
+    const facts: CheckInFormFactsView = {
+      ...NONE_SENT,
+      now: "2026-12-24T12:00:00.000Z",
+      sentForms: [
+        {
+          weeklyCallId: null,
+          planWeek: 1,
+          sentAt: "2026-12-10T22:30:00.000Z",
+        },
+      ],
+    };
+
+    // act
+    const inBucharest = isCheckInFormDue(facts, "Europe/Bucharest");
+    const inUtc = isCheckInFormDue(facts, "UTC");
+
+    // assert
+    expect(inBucharest).toBe(false);
+    expect(inUtc).toBe(true);
+  });
+
+  it("counts calendar days across the change to summer time", () => {
+    // arrange
+    const facts = { ...NONE_SENT, dayOne: "2027-03-20T10:00:00.000Z" };
+
+    // act
+    const beforeMidnight = isCheckInFormDue(
+      { ...facts, now: "2027-04-02T20:30:00.000Z" },
+      "Europe/Bucharest",
+    );
+    const pastMidnight = isCheckInFormDue(
+      { ...facts, now: "2027-04-02T21:30:00.000Z" },
+      "Europe/Bucharest",
+    );
+
+    // assert
+    expect(beforeMidnight).toBe(false);
+    expect(pastMidnight).toBe(true);
   });
 });

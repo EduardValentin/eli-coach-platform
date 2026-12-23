@@ -75,7 +75,9 @@ const OPEN: OwnCheckInFormView = {
 
 const SENT_FOR_THIS_PLAN_WEEK: OwnCheckInFormView = {
   ...OPEN,
-  sentForms: [{ weeklyCallId: null, planWeek: 1 }],
+  sentForms: [
+    { weeklyCallId: null, planWeek: 1, sentAt: "2026-12-08T10:00:00.000Z" },
+  ],
 };
 
 const SENT_FOR_THE_14_DECEMBER_CALL: OwnCheckInFormView = {
@@ -84,7 +86,13 @@ const SENT_FOR_THE_14_DECEMBER_CALL: OwnCheckInFormView = {
     id: "call-14-december",
     startsAt: "2026-12-14T08:00:00.000Z",
   },
-  sentForms: [{ weeklyCallId: "call-14-december", planWeek: 1 }],
+  sentForms: [
+    {
+      weeklyCallId: "call-14-december",
+      planWeek: 1,
+      sentAt: "2026-12-08T10:00:00.000Z",
+    },
+  ],
 };
 
 const OVERALL = /^How did you feel overall\?/;

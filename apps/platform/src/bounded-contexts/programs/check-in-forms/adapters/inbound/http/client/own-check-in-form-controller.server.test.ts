@@ -575,6 +575,7 @@ describe("OwnCheckInFormController.loadOwnCheckInForm", () => {
             sendId: SEND_ID,
             weeklyCallId: "call-7-december",
             planWeek: 1,
+            sentAt: new Date("2026-12-07T07:00:00.000Z"),
           },
         ],
       },
@@ -594,7 +595,13 @@ describe("OwnCheckInFormController.loadOwnCheckInForm", () => {
         id: "call-14-december",
         startsAt: "2026-12-14T08:00:00.000Z",
       },
-      sentForms: [{ weeklyCallId: "call-7-december", planWeek: 1 }],
+      sentForms: [
+        {
+          weeklyCallId: "call-7-december",
+          planWeek: 1,
+          sentAt: "2026-12-07T07:00:00.000Z",
+        },
+      ],
     });
     expect(readOwnCheckInForm).toHaveBeenCalledExactlyOnceWith({
       authSubjectId: "user_ana",
@@ -630,6 +637,7 @@ describe("OwnCheckInFormController.loadOwnCheckInFormPage", () => {
         sendId: SEND_ID,
         weeklyCallId: "call-7-december",
         planWeek: 1,
+        sentAt: new Date("2026-12-07T07:00:00.000Z"),
       },
     ],
   };
@@ -688,7 +696,13 @@ describe("OwnCheckInFormController.loadOwnCheckInFormPage", () => {
         now: "2026-12-10T22:30:00.000Z",
         dayOne: "2026-12-04T12:00:00.000Z",
         nextWeeklyCall: null,
-        sentForms: [{ weeklyCallId: "call-7-december", planWeek: 1 }],
+        sentForms: [
+          {
+            weeklyCallId: "call-7-december",
+            planWeek: 1,
+            sentAt: "2026-12-07T07:00:00.000Z",
+          },
+        ],
       },
       sendId: NEXT_SEND_ID,
       unfinished: unfinished.unfinished,

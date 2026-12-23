@@ -26,6 +26,7 @@ export class PostgresCheckInFormsRepository implements CheckInFormsPort {
         sendId: checkInFormsTable.sendId,
         weeklyCallId: checkInFormsTable.weeklyCallId,
         planWeek: checkInFormsTable.planWeek,
+        sentAt: checkInFormsTable.sentAt,
       })
       .from(checkInFormsTable)
       .where(eq(checkInFormsTable.clientId, clientId));

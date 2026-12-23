@@ -6,6 +6,7 @@ export type SentForm = {
   sendId: string;
   weeklyCallId: string | null;
   planWeek: number;
+  sentAt: Date;
 };
 export type NextSend =
   { kind: "weekly-call"; at: Date } | { kind: "plan-week"; day: CalendarDay };
@@ -13,34 +14,38 @@ export type FormStanding =
   { status: "open" } | { status: "sent"; nextSend: NextSend };
 
 type CountedForm = Pick<SentForm, "weeklyCallId" | "planWeek">;
+type DatedForm = CountedForm & { sentOn: CalendarDay };
+type TurnFacts = {
+  nextWeeklyCall: WeeklyCall | null;
+  dayOne: CalendarDay;
+  today: CalendarDay;
+};
 
 const DAYS_PER_WEEK = 7;
+const DAYS_UNTIL_DUE = 14;
 
 export class FormTurn {
   readonly weeklyCallId: string | null;
+  private readonly nextWeeklyCall: WeeklyCall | null;
+  private readonly dayOne: CalendarDay;
+  private readonly today: CalendarDay;
 
   private constructor(
-    private readonly nextWeeklyCall: WeeklyCall | null,
-    private readonly dayOne: CalendarDay,
+    facts: TurnFacts,
     readonly planWeek: number,
   ) {
-    this.weeklyCallId = nextWeeklyCall?.id ?? null;
+    this.nextWeeklyCall = facts.nextWeeklyCall;
+    this.dayOne = facts.dayOne;
+    this.today = facts.today;
+    this.weeklyCallId = facts.nextWeeklyCall?.id ?? null;
   }
 
-  static at(facts: {
-    nextWeeklyCall: WeeklyCall | null;
-    dayOne: CalendarDay;
-    today: CalendarDay;
-  }): FormTurn {
+  static at(facts: TurnFacts): FormTurn {
     const weeksSinceDayOne = Math.floor(
       facts.dayOne.daysUntil(facts.today) / DAYS_PER_WEEK,
     );
 
-    return new FormTurn(
-      facts.nextWeeklyCall,
-      facts.dayOne,
-      Math.max(1, weeksSinceDayOne + 1),
-    );
+    return new FormTurn(facts, Math.max(1, weeksSinceDayOne + 1));
   }
 
   standingAmong(sentForms: readonly CountedForm[]): FormStanding {
@@ -63,5 +68,18 @@ export class FormTurn {
           },
         }
       : { status: "open" };
+  }
+
+  isFormDueAmong(sentForms: readonly DatedForm[]): boolean {
+    return (
+      this.standingAmong(sentForms).status === "open" &&
+      this.daysSinceLastForm(sentForms) >= DAYS_UNTIL_DUE
+    );
+  }
+
+  private daysSinceLastForm(sentForms: readonly DatedForm[]): number {
+    return sentForms.length === 0
+      ? this.dayOne.daysUntil(this.today)
+      : Math.min(...sentForms.map((form) => form.sentOn.daysUntil(this.today)));
   }
 }

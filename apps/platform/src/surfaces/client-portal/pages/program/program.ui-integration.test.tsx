@@ -74,7 +74,9 @@ const OPEN_FORM: OwnCheckInFormView = {
 
 const SENT_FORM: OwnCheckInFormView = {
   ...OPEN_FORM,
-  sentForms: [{ weeklyCallId: null, planWeek: 2 }],
+  sentForms: [
+    { weeklyCallId: null, planWeek: 2, sentAt: "2026-12-16T09:00:00.000Z" },
+  ],
 };
 
 const PUBLISHED_WITH_NOTE = publishedVersion(2, "Squats moved to Friday.");

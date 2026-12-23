@@ -184,3 +184,101 @@ describe("FormTurn", () => {
     expect(weeks).toEqual([1, 2]);
   });
 });
+
+describe("FormTurn#isFormDueAmong", () => {
+  const SENT_ON_10_DECEMBER = {
+    weeklyCallId: null,
+    planWeek: 1,
+    sentOn: CalendarDay.of(2026, 12, 10),
+  };
+  const SENT_FOR_CALL_A = {
+    weeklyCallId: "call-a",
+    planWeek: 2,
+    sentOn: CalendarDay.of(2026, 12, 14),
+  };
+
+  it.each([
+    {
+      name: "nothing is due on the 13th day after day 1",
+      today: CalendarDay.of(2026, 12, 17),
+      nextWeeklyCall: null,
+      sentForms: [],
+      due: false,
+    },
+    {
+      name: "a form is due on the 14th day after day 1",
+      today: CalendarDay.of(2026, 12, 18),
+      nextWeeklyCall: null,
+      sentForms: [],
+      due: true,
+    },
+    {
+      name: "a form stays due on later days",
+      today: CalendarDay.of(2027, 2, 1),
+      nextWeeklyCall: null,
+      sentForms: [],
+      due: true,
+    },
+    {
+      name: "nothing is due on the 13th day after her last form",
+      today: CalendarDay.of(2026, 12, 23),
+      nextWeeklyCall: null,
+      sentForms: [SENT_ON_10_DECEMBER],
+      due: false,
+    },
+    {
+      name: "a form is due on the 14th day after her last form",
+      today: CalendarDay.of(2026, 12, 24),
+      nextWeeklyCall: null,
+      sentForms: [SENT_ON_10_DECEMBER],
+      due: true,
+    },
+    {
+      name: "the latest form counts, whatever the order",
+      today: CalendarDay.of(2026, 12, 24),
+      nextWeeklyCall: null,
+      sentForms: [
+        {
+          weeklyCallId: null,
+          planWeek: 2,
+          sentOn: CalendarDay.of(2026, 12, 16),
+        },
+        {
+          weeklyCallId: null,
+          planWeek: 1,
+          sentOn: CalendarDay.of(2026, 12, 5),
+        },
+      ],
+      due: false,
+    },
+    {
+      name: "nothing is due while her next weekly call's form is sent",
+      today: CalendarDay.of(2026, 12, 29),
+      nextWeeklyCall: {
+        ...CALL_A,
+        startsAt: new Date("2026-12-30T08:00:00.000Z"),
+      },
+      sentForms: [SENT_FOR_CALL_A],
+      due: false,
+    },
+    {
+      name: "a form is due once that call has passed",
+      today: CalendarDay.of(2026, 12, 31),
+      nextWeeklyCall: {
+        ...CALL_B,
+        startsAt: new Date("2027-01-06T08:00:00.000Z"),
+      },
+      sentForms: [SENT_FOR_CALL_A],
+      due: true,
+    },
+  ])("$name", ({ today, nextWeeklyCall, sentForms, due }) => {
+    // arrange
+    const turn = FormTurn.at({ nextWeeklyCall, dayOne: DAY_ONE, today });
+
+    // act
+    const isDue = turn.isFormDueAmong(sentForms);
+
+    // assert
+    expect(isDue).toBe(due);
+  });
+});

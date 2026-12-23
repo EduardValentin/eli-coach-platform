@@ -20,6 +20,7 @@ const SENT_ROW = {
   sendId: "1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f",
   weeklyCallId: "6f2b9c1e-4d3a-4e8b-9a7c-1d2e3f4a5b6c",
   planWeek: 2,
+  sentAt: new Date("2026-12-11T09:30:00.000Z"),
 };
 
 const PAINFUL_ANSWERS = {
@@ -79,6 +80,7 @@ describe("PostgresCheckInFormsRepository#listSent", () => {
       "send_id",
       "weekly_call_id",
       "plan_week",
+      "sent_at",
     ]);
     expect(dialect.sqlToQuery(database.filterOf())).toMatchObject({
       sql: '"app"."check_in_forms"."client_id" = $1',
@@ -113,6 +115,7 @@ describe("PostgresCheckInFormsRepository#listSentLocked", () => {
       "send_id",
       "weekly_call_id",
       "plan_week",
+      "sent_at",
     ]);
     expect(dialect.sqlToQuery(database.filterOf()).params).toEqual([CLIENT_ID]);
   });
