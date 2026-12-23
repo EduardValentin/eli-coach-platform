@@ -43,6 +43,11 @@ export {
   type StoreCheckInFormAttachmentFileResult,
 } from "./store-check-in-form-attachment-file-use-case";
 export type { AttachmentIncidentsPort } from "./attachment-incidents-port";
+export {
+  EMPTY_CHECK_IN_FORM_DRAFT,
+  UNFINISHED_FORM_LIFETIME_MS,
+  UnfinishedCheckInForm,
+} from "./unfinished-check-in-form";
 export type { CheckInFormAttachmentStorePort } from "./check-in-form-attachment-store-port";
 export type { CheckInFormAttachmentsPort } from "./check-in-form-attachments-port";
 export type { CheckInFormIdsPort } from "./check-in-form-ids-port";
@@ -55,5 +60,6 @@ export type {
   PublishedProgram,
   PublishedProgramPort,
 } from "./published-program-port";
+export type { UnfinishedCheckInFormsPort } from "./unfinished-check-in-forms-port";
 export type { WeeklyCallsPort } from "./weekly-calls-port";
 export type { ZonedDaysPort } from "./zoned-days-port";

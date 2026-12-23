@@ -183,7 +183,10 @@ function createSendCheckInForm(
       },
       zonedDaysPort: new IntlZonedDays(),
       checkInFormsPort: checkInForms,
-      checkInFormIdsPort: { generate: () => `form-${++nextId}` },
+      checkInFormIdsPort: {
+        generate: () => `form-${++nextId}`,
+        sendIdAfter: ({ sentForms }) => `send-${sentForms + 1}`,
+      },
       checkInFormAttachmentsPort: attachments,
       checkInFormAttachmentStorePort: {
         exists: async ({ storageKey }) =>

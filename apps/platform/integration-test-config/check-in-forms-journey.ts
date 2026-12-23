@@ -97,6 +97,13 @@ export type CheckInFormAttachmentRow = {
   keyId: string;
 };
 
+export type UnfinishedCheckInFormRow = {
+  clientId: string;
+  sendId: string;
+  answers: CheckInFormAnswersBody;
+  changedAt: Date;
+};
+
 const ATTACHMENTS_FOLDER = "check-in-forms";
 
 export const MARIA: Visitor = {
@@ -325,6 +332,40 @@ export class CheckInFormsJourney {
         where client_id = $1
         order by sent_at`,
       values: [clientId],
+    });
+  }
+
+  /** Her unfinished form as it is stored, or null when she has none. */
+  async unfinishedFormRowOf(
+    clientId: string,
+  ): Promise<UnfinishedCheckInFormRow | null> {
+    const rows =
+      await this.rig.suite.postgres.queryRows<UnfinishedCheckInFormRow>({
+        sql: `select client_id as "clientId", send_id as "sendId", answers,
+          changed_at as "changedAt"
+        from app.unfinished_check_in_forms
+        where client_id = $1`,
+        values: [clientId],
+      });
+
+    return rows[0] ?? null;
+  }
+
+  /** Stores an unfinished form as given, in place of the one she has. */
+  async seedUnfinishedForm(row: UnfinishedCheckInFormRow): Promise<void> {
+    await this.rig.suite.postgres.executeSql({
+      sql: `insert into app.unfinished_check_in_forms
+          (client_id, send_id, answers, changed_at)
+        values ($1, $2, $3::jsonb, $4)
+        on conflict (client_id) do update
+          set send_id = excluded.send_id, answers = excluded.answers,
+            changed_at = excluded.changed_at`,
+      values: [
+        row.clientId,
+        row.sendId,
+        JSON.stringify(row.answers),
+        row.changedAt,
+      ],
     });
   }
 
