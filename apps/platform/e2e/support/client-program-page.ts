@@ -47,6 +47,16 @@ export class ClientProgramPage {
       .getByRole("link", { name: /^Check-in form(\s+Due)?$/ });
   }
 
+  async expectCheckInFormDue(): Promise<void> {
+    await expect(this.checkInFormLink).toHaveAccessibleName(
+      `${CHECK_IN_FORM} Due`,
+    );
+  }
+
+  async expectCheckInFormNotDue(): Promise<void> {
+    await expect(this.checkInFormLink).toHaveAccessibleName(CHECK_IN_FORM);
+  }
+
   async openCheckInFormByKeyboard(): Promise<void> {
     await tabTo(this.page, this.checkInFormLink);
     await this.page.keyboard.press("Enter");
