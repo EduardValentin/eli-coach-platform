@@ -53,7 +53,6 @@ export {
 export type { AttachmentIncidentsPort } from "./attachment-incidents-port";
 export {
   EMPTY_CHECK_IN_FORM_DRAFT,
-  UNFINISHED_FORM_LIFETIME_MS,
   UnfinishedCheckInForm,
 } from "./unfinished-check-in-form";
 export type { CheckInFormAttachmentStorePort } from "./check-in-form-attachment-store-port";
