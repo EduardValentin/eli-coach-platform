@@ -21,6 +21,7 @@ import {
 } from "../support/viewport";
 
 const JOURNEY_TIMEOUT_MS = 300_000;
+const ONE_PLAN_WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
 const ENTRIES: CheckInFormEntries = {
   overallFeeling: 4,
@@ -180,5 +181,79 @@ test(
     // assert
     await checkInForm.expectConfirmation();
     expect(sentBody.attachments).toEqual([pdfId]);
+  },
+);
+
+test(
+  "a client's unfinished check-in form with a log page is kept when she leaves and reloads, is sent, and her next form starts empty",
+  { tag: "@completeness" },
+  async ({ clientProgram, page, serverClock }) => {
+    // arrange
+    const checkInForm = new ClientCheckInFormPage(page);
+    const photo = samplePhotoOf("front");
+    const started = {
+      overallFeeling: ENTRIES.overallFeeling,
+      energy: ENTRIES.energy,
+      wentWell: ENTRIES.wentWell,
+    };
+    await setPhoneViewport(page);
+    await clientProgram.open();
+    await clientProgram.openCheckInFormByKeyboard();
+    await checkInForm.expectOpen();
+
+    // act
+    await checkInForm.fillInByKeyboard(started);
+    const photoId = await checkInForm.addLogPage(photo);
+
+    // assert
+    await expect(checkInForm.logPage(photo.name)).toContainText("Added");
+    await expect(checkInForm.saveLine).toBeVisible();
+
+    // act
+    await checkInForm.goBackToProgram();
+    await clientProgram.expectOpen();
+    await clientProgram.openCheckInFormByKeyboard();
+
+    // assert
+    await checkInForm.expectOpen();
+    await checkInForm.expectAnswers(started);
+    await expect(checkInForm.logPage(photo.name)).toContainText("Added");
+    await expect(checkInForm.saveLine).toBeVisible();
+
+    // act
+    await setDesktopViewport(page);
+    await page.reload();
+
+    // assert
+    await checkInForm.expectOpen();
+    await checkInForm.expectAnswers(started);
+    await expect(checkInForm.logPage(photo.name)).toContainText("Added");
+    await expect(checkInForm.saveLine).toBeVisible();
+
+    // act
+    await checkInForm.fillInByKeyboard({
+      sleep: ENTRIES.sleep,
+      sessionsDone: ENTRIES.sessionsDone,
+      wasHard: ENTRIES.wasHard,
+      pain: ENTRIES.pain,
+      nutritionEase: ENTRIES.nutritionEase,
+      nutritionComment: ENTRIES.nutritionComment,
+      anythingElse: ENTRIES.anythingElse,
+    });
+    const sentBody = await checkInForm.sendByKeyboard();
+
+    // assert
+    await checkInForm.expectConfirmation();
+    expect(sentBody.attachments).toEqual([photoId]);
+
+    // act
+    serverClock.moveTo(new Date(publishedAt.getTime() + ONE_PLAN_WEEK_MS));
+    await clientProgram.open();
+    await clientProgram.openCheckInFormByKeyboard();
+
+    // assert
+    await checkInForm.expectOpen();
+    await checkInForm.expectEmpty();
+    await expect(checkInForm.saveLine).toHaveCount(0);
   },
 );

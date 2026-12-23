@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
 import { CLIENT_CHECK_INS_PATH } from "~/bounded-contexts/clients/check-ins/public/paths";
+import { attachmentAddedSchema } from "~/bounded-contexts/programs/check-in-forms/public/check-in-form-attachments";
 import {
   CHECK_IN_FORMS_API_PATHS,
   CLIENT_CHECK_IN_FORM_PATH,
@@ -13,6 +14,9 @@ import type { SampleResource } from "./sample-resources";
 const SUBMISSIONS_PATH = new RegExp(
   `^${CHECK_IN_FORMS_API_PATHS.submissions}(?:\\.data)?$`,
 );
+const ATTACHMENTS_PATH = new RegExp(
+  `^${CHECK_IN_FORMS_API_PATHS.attachments}(?:\\.data)?$`,
+);
 const TITLE = "Check-in form";
 const SEND = "Send to my coach";
 const CONFIRMATION = "Your coach has your check-in form";
@@ -20,6 +24,7 @@ const CHECK_IN_CALLS_LINK = "Go to check-in calls";
 const SENT_FORMS_LINK = "See your sent check-in forms";
 const LOG_PAGES_CAPTION = /^Photos of your log pages/;
 const LOG_PAGES_PICKER = "Add photos or a PDF";
+const SAVED = "Saved";
 const RATING_STEPS = 5;
 const KEY_HOLD_MS = 50;
 const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000;
@@ -153,32 +158,97 @@ export class ClientCheckInFormPage {
     await this.typeByKeyboard(this.textAnswer(QUESTIONS.painWhen), pain.when);
   }
 
-  async fillInByKeyboard(entries: CheckInFormEntries): Promise<void> {
-    await this.rateByKeyboard(QUESTIONS.overallFeeling, entries.overallFeeling);
-    await this.rateByKeyboard(QUESTIONS.energy, entries.energy);
-    await this.rateByKeyboard(QUESTIONS.sleep, entries.sleep);
-    await this.typeByKeyboard(
-      this.form.getByRole("spinbutton", { name: QUESTIONS.sessionsDone }),
-      entries.sessionsDone,
-    );
-    await this.typeByKeyboard(
-      this.textAnswer(QUESTIONS.wentWell),
+  /** Fills in the given answers in the form's order, moving forward by keyboard. */
+  async fillInByKeyboard(entries: Partial<CheckInFormEntries>): Promise<void> {
+    if (entries.overallFeeling) {
+      await this.rateByKeyboard(
+        QUESTIONS.overallFeeling,
+        entries.overallFeeling,
+      );
+    }
+    if (entries.energy) {
+      await this.rateByKeyboard(QUESTIONS.energy, entries.energy);
+    }
+    if (entries.sleep) {
+      await this.rateByKeyboard(QUESTIONS.sleep, entries.sleep);
+    }
+    if (entries.sessionsDone !== undefined) {
+      await this.typeByKeyboard(this.sessionsDoneAnswer, entries.sessionsDone);
+    }
+    if (entries.wentWell !== undefined) {
+      await this.typeByKeyboard(
+        this.textAnswer(QUESTIONS.wentWell),
+        entries.wentWell,
+      );
+    }
+    if (entries.wasHard !== undefined) {
+      await this.typeByKeyboard(
+        this.textAnswer(QUESTIONS.wasHard),
+        entries.wasHard,
+      );
+    }
+    if (entries.pain) {
+      await this.answerPainByKeyboard(entries.pain);
+    }
+    if (entries.nutritionEase) {
+      await this.rateByKeyboard(QUESTIONS.nutritionEase, entries.nutritionEase);
+    }
+    if (entries.nutritionComment !== undefined) {
+      await this.typeByKeyboard(
+        this.textAnswer(QUESTIONS.nutritionComment),
+        entries.nutritionComment,
+      );
+    }
+    if (entries.anythingElse !== undefined) {
+      await this.typeByKeyboard(
+        this.textAnswer(QUESTIONS.anythingElse),
+        entries.anythingElse,
+      );
+    }
+  }
+
+  private get sessionsDoneAnswer(): Locator {
+    return this.form.getByRole("spinbutton", { name: QUESTIONS.sessionsDone });
+  }
+
+  private async expectRating(question: string, rating: Rating): Promise<void> {
+    await expect(
+      this.choiceGroup(question).getByRole("radio", {
+        name: String(rating),
+        exact: true,
+      }),
+    ).toBeChecked();
+  }
+
+  /** Every answer given is shown as she entered it. */
+  async expectAnswers(
+    entries: Pick<CheckInFormEntries, "overallFeeling" | "energy" | "wentWell">,
+  ): Promise<void> {
+    await this.expectRating(QUESTIONS.overallFeeling, entries.overallFeeling);
+    await this.expectRating(QUESTIONS.energy, entries.energy);
+    await expect(this.textAnswer(QUESTIONS.wentWell)).toHaveValue(
       entries.wentWell,
     );
-    await this.typeByKeyboard(
-      this.textAnswer(QUESTIONS.wasHard),
-      entries.wasHard,
+  }
+
+  /** Nothing is answered and no log page is attached. */
+  async expectEmpty(): Promise<void> {
+    await expect(this.form.getByRole("radio", { checked: true })).toHaveCount(
+      0,
     );
-    await this.answerPainByKeyboard(entries.pain);
-    await this.rateByKeyboard(QUESTIONS.nutritionEase, entries.nutritionEase);
-    await this.typeByKeyboard(
-      this.textAnswer(QUESTIONS.nutritionComment),
-      entries.nutritionComment,
-    );
-    await this.typeByKeyboard(
-      this.textAnswer(QUESTIONS.anythingElse),
-      entries.anythingElse,
-    );
+    await expect(this.sessionsDoneAnswer).toHaveValue("");
+    for (const textbox of await this.form.getByRole("textbox").all()) {
+      await expect(textbox).toHaveValue("");
+    }
+    await expect(this.logPages.getByRole("listitem")).toHaveCount(0);
+  }
+
+  /** The visible save line, not its spoken twin in the live region. */
+  get saveLine(): Locator {
+    return this.page
+      .getByRole("main")
+      .getByText(SAVED, { exact: true })
+      .and(this.page.locator(":not([role=status])"));
   }
 
   private get logPages(): Locator {
@@ -197,6 +267,21 @@ export class ClientCheckInFormPage {
     await this.fileChoosers.choose([...files], () =>
       this.page.keyboard.press("Enter"),
     );
+  }
+
+  /** Adds one log page and answers the id the server gave it. */
+  async addLogPage(file: SampleResource): Promise<string> {
+    const added = this.page.waitForResponse(
+      (response) =>
+        response.request().method() === "POST" &&
+        ATTACHMENTS_PATH.test(new URL(response.url()).pathname),
+    );
+
+    await this.addLogPages([file]);
+    const response = await added;
+    expect(response.ok()).toBe(true);
+
+    return attachmentAddedSchema.parse(await response.json()).attachment.id;
   }
 
   async removeLogPage(name: string): Promise<void> {
