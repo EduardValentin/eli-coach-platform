@@ -38,7 +38,7 @@ import { WallClockZonedDaysAdapter } from "~/bounded-contexts/programs/check-in-
 import { createCheckInFormAttachmentStoreAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/persistence/check-in-form-attachments/create-check-in-form-attachment-store-adapter.server";
 import { PostgresCheckInFormAttachmentsRepository } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/persistence/check-in-form-attachments/postgres-check-in-form-attachments-repository.server";
 import { PostgresCheckInFormsRepository } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/persistence/check-in-forms/postgres-check-in-forms-repository.server";
-import { RandomCheckInFormIdsAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/persistence/check-in-forms/random-check-in-form-ids-adapter.server";
+import { CheckInFormIdsAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/persistence/check-in-forms/check-in-form-ids-adapter.server";
 import { PostgresUnfinishedCheckInFormsRepository } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/persistence/unfinished-check-in-forms/postgres-unfinished-check-in-forms-repository.server";
 import { SalesCoachingEndedAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/sales/sales-coaching-ended-adapter.server";
 import { TrainingProgramsPublishedProgramAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/training-programs/training-programs-published-program-adapter.server";
@@ -80,7 +80,7 @@ export function composeCheckInFormsFeature(
       handles.coachingEndedFacade,
     ),
     checkInFormsPort: postgresCheckInFormsRepository,
-    checkInFormIdsPort: new RandomCheckInFormIdsAdapter(),
+    checkInFormIdsPort: new CheckInFormIdsAdapter(),
   };
   const unitOfWork = createUnitOfWork(handles.database);
   const unfinishedCheckInFormsPort =

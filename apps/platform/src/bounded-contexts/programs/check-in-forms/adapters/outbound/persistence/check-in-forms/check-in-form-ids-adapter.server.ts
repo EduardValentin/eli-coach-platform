@@ -4,7 +4,7 @@ import type { CheckInFormIdsPort } from "~/bounded-contexts/programs/check-in-fo
 
 const SEND_ID_PREFIX = "check-in-form-send:";
 
-export class RandomCheckInFormIdsAdapter implements CheckInFormIdsPort {
+export class CheckInFormIdsAdapter implements CheckInFormIdsPort {
   generate(): string {
     return randomUUID();
   }
