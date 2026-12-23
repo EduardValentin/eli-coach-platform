@@ -96,7 +96,12 @@ const PAIN = /^Any pain or discomfort\?/;
 const NUTRITION = /^How easy was the nutrition guidance to follow\?/;
 const ANYTHING_ELSE = /^Anything else for your coach\?/;
 
-const server = setupServer();
+const server = setupServer(
+  http.put(
+    `*${CHECK_IN_FORMS_API_PATHS.unfinished}`,
+    () => new HttpResponse(null, { status: 204 }),
+  ),
+);
 
 let addRequests: AddRequest[] = [];
 let removalRequests: URL[] = [];

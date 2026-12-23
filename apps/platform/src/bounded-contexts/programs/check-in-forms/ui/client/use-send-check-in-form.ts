@@ -14,6 +14,8 @@ import {
 import type { NextSendView } from "~/bounded-contexts/programs/check-in-forms/public/own-check-in-form";
 import { CHECK_IN_FORMS_API_PATHS } from "~/bounded-contexts/programs/check-in-forms/public/paths";
 
+import type { KeepingUnfinishedForm } from "./use-keep-unfinished-form";
+
 export type CheckInFormSendOutcome =
   | { kind: "sent" }
   | {
@@ -45,9 +47,14 @@ function sendOutcomeOf(answer: unknown): CheckInFormSendOutcome {
     : SEND_FAILED;
 }
 
-export function useSendCheckInForm(sendId: string) {
+export function useSendCheckInForm(
+  sendId: string,
+  keeping: Pick<KeepingUnfinishedForm, "changed" | "stop" | "refuse">,
+) {
   const { data, state, submit } = useFetcher<unknown>();
   const inFlight = useRef(false);
+  const sentAnswers = useRef<CheckInFormDraft | null>(null);
+  const { changed, refuse, stop } = keeping;
   const [started, setStarted] = useState(false);
   const outcome = useMemo(
     () => (data === undefined ? null : sendOutcomeOf(data)),
@@ -58,6 +65,15 @@ export function useSendCheckInForm(sendId: string) {
     inFlight.current = false;
   }, [data]);
 
+  useEffect(() => {
+    const answers = sentAnswers.current;
+    const savingResumes =
+      outcome?.kind === "failed" || outcome?.kind === "invalid";
+
+    if (outcome?.kind === "already-sent") refuse("already-sent");
+    if (savingResumes && answers) changed(answers);
+  }, [changed, outcome, refuse]);
+
   const send = (
     answers: CheckInFormDraft,
     attachmentIds: readonly string[],
@@ -65,6 +81,8 @@ export function useSendCheckInForm(sendId: string) {
     if (inFlight.current) return;
 
     inFlight.current = true;
+    stop();
+    sentAnswers.current = answers;
     setStarted(true);
 
     void submit(

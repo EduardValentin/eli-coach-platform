@@ -53,6 +53,8 @@ type CheckInFormValues = {
 };
 
 type CheckInFormFieldsProps = {
+  keptAnswers: CheckInFormDraft | null;
+  onChange: (draft: CheckInFormDraft) => void;
   onSend: (draft: CheckInFormDraft, attachmentIds: readonly string[]) => void;
   problems: readonly CheckInFormProblem[];
   sending: boolean;
@@ -107,20 +109,47 @@ function painOf(choice: string): boolean | null {
   return choice === NO ? false : null;
 }
 
-function draftOf(values: CheckInFormValues): CheckInFormDraft {
+function draftOf(values: Partial<CheckInFormValues>): CheckInFormDraft {
   return {
-    overallFeeling: numberOf(values.overallFeeling),
-    energy: numberOf(values.energy),
-    sleep: numberOf(values.sleep),
-    sessionsDone: numberOf(values.sessionsDone),
-    wentWell: values.wentWell,
-    wasHard: values.wasHard,
-    pain: painOf(values.pain),
+    overallFeeling: numberOf(values.overallFeeling ?? ""),
+    energy: numberOf(values.energy ?? ""),
+    sleep: numberOf(values.sleep ?? ""),
+    sessionsDone: numberOf(values.sessionsDone ?? ""),
+    wentWell: values.wentWell ?? "",
+    wasHard: values.wasHard ?? "",
+    pain: painOf(values.pain ?? ""),
     painWhere: values.painWhere ?? "",
     painWhen: values.painWhen ?? "",
-    nutritionEase: numberOf(values.nutritionEase),
-    nutritionComment: values.nutritionComment,
-    anythingElse: values.anythingElse,
+    nutritionEase: numberOf(values.nutritionEase ?? ""),
+    nutritionComment: values.nutritionComment ?? "",
+    anythingElse: values.anythingElse ?? "",
+  };
+}
+
+function textOf(number: number | null): string {
+  return number === null ? "" : String(number);
+}
+
+function painChoiceOf(answers: CheckInFormDraft): string {
+  if (answers.pain === true) return YES;
+
+  return answers.pain === false ? NO : "";
+}
+
+function valuesOf(answers: CheckInFormDraft): CheckInFormValues {
+  return {
+    overallFeeling: textOf(answers.overallFeeling),
+    energy: textOf(answers.energy),
+    sleep: textOf(answers.sleep),
+    sessionsDone: textOf(answers.sessionsDone),
+    wentWell: answers.wentWell,
+    wasHard: answers.wasHard,
+    pain: painChoiceOf(answers),
+    painWhere: answers.painWhere,
+    painWhen: answers.painWhen,
+    nutritionEase: textOf(answers.nutritionEase),
+    nutritionComment: answers.nutritionComment,
+    anythingElse: answers.anythingElse,
   };
 }
 
@@ -195,17 +224,19 @@ function logPagesProblemOf(part: {
 
 export function CheckInFormFields({
   attachmentsProblem,
+  keptAnswers,
   logPages,
+  onChange,
   onSend,
   problems,
   sending,
 }: CheckInFormFieldsProps) {
   const form = useForm<CheckInFormValues>({
-    defaultValues: EMPTY_VALUES,
+    defaultValues: keptAnswers ? valuesOf(keptAnswers) : EMPTY_VALUES,
     shouldFocusError: false,
     shouldUnregister: true,
   });
-  const { control, register, setError, setFocus } = form;
+  const { control, register, setError, setFocus, watch } = form;
   const errors = form.formState.errors;
   const painIsYes = form.watch("pain") === YES;
   const logPagesField = useRef<LogPagesFieldHandle>(null);
@@ -214,6 +245,12 @@ export function CheckInFormFields({
   const holding = holdingSendIn(list);
 
   if (sendHeldBack && holding.length === 0) setSendHeldBack(false);
+
+  useEffect(() => {
+    const subscription = watch((values) => onChange(draftOf(values)));
+
+    return () => subscription.unsubscribe();
+  }, [onChange, watch]);
 
   useEffect(() => {
     for (const problem of problems) {
