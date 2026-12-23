@@ -57,6 +57,10 @@ export class UnfinishedFormSync {
     }, SAVE_DEBOUNCE_MS);
   }
 
+  resume(): void {
+    if (this.#latest !== null) this.changed(this.#latest);
+  }
+
   stop(): void {
     this.#cancelDebounce();
     this.#stopRetrying();

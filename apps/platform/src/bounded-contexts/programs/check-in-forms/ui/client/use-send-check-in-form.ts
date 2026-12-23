@@ -49,12 +49,14 @@ function sendOutcomeOf(answer: unknown): CheckInFormSendOutcome {
 
 export function useSendCheckInForm(
   sendId: string,
-  keeping: Pick<KeepingUnfinishedForm, "changed" | "stop" | "refuse">,
+  keeping: Pick<
+    KeepingUnfinishedForm,
+    "refuse" | "sendStarted" | "sendUnanswered" | "sendNotTaken"
+  >,
 ) {
   const { data, state, submit } = useFetcher<unknown>();
   const inFlight = useRef(false);
-  const sentAnswers = useRef<CheckInFormDraft | null>(null);
-  const { changed, refuse, stop } = keeping;
+  const { refuse, sendStarted, sendUnanswered, sendNotTaken } = keeping;
   const [started, setStarted] = useState(false);
   const outcome = useMemo(
     () => (data === undefined ? null : sendOutcomeOf(data)),
@@ -66,13 +68,10 @@ export function useSendCheckInForm(
   }, [data]);
 
   useEffect(() => {
-    const answers = sentAnswers.current;
-    const savingResumes =
-      outcome?.kind === "failed" || outcome?.kind === "invalid";
-
     if (outcome?.kind === "already-sent") refuse("already-sent");
-    if (savingResumes && answers) changed(answers);
-  }, [changed, outcome, refuse]);
+    if (outcome?.kind === "failed") sendUnanswered();
+    if (outcome?.kind === "invalid") sendNotTaken();
+  }, [outcome, refuse, sendNotTaken, sendUnanswered]);
 
   const send = (
     answers: CheckInFormDraft,
@@ -81,8 +80,7 @@ export function useSendCheckInForm(
     if (inFlight.current) return;
 
     inFlight.current = true;
-    stop();
-    sentAnswers.current = answers;
+    sendStarted();
     setStarted(true);
 
     void submit(

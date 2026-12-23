@@ -1219,6 +1219,60 @@ describe("her unfinished check-in form", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
+  it("saves what she types while her send is on the way when the send fails", async () => {
+    // arrange
+    const user = userEvent.setup();
+    let answerSend: (response: Response) => void = () => {};
+    answerSends(
+      () =>
+        new Promise<Response>((resolve) => {
+          answerSend = resolve;
+        }),
+    );
+    renderScreen(OPEN);
+    await fillValidForm(user);
+    await send(user);
+
+    // act
+    await typeInto(user, ANYTHING_ELSE, "Back on Monday.");
+    answerSend(serverFailure());
+    await screen.findByText(NOT_SENT);
+    await settle(DEBOUNCE_MS + 100);
+
+    // assert
+    expect(keptRequests.at(-1)?.answers).toMatchObject({
+      anythingElse: "Back on Monday.",
+    });
+  });
+
+  it("does not tell her the changes are not saved when her own send was stored but its answer was lost, and confirms when she sends again", async () => {
+    // arrange
+    const user = userEvent.setup();
+    answerKeeps(() =>
+      requestOrder.includes("send")
+        ? HttpResponse.json({ status: "already-sent" }, { status: 409 })
+        : kept(),
+    );
+    answerSends(serverFailure, sent);
+    renderScreen(OPEN);
+    await fillValidForm(user);
+    await send(user);
+    await screen.findByText(NOT_SENT);
+    await waitFor(() => expect(requestOrder.at(-1)).toBe("keep"));
+    await settle(100);
+
+    // assert
+    expect(screen.queryByText(CHANGES_NOT_SAVED)).toBeNull();
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+
+    // act
+    await send(user);
+
+    // assert
+    expect(await screen.findByText(CONFIRMED)).toBeInTheDocument();
+    expect(screen.queryByText(CHANGES_NOT_SAVED)).toBeNull();
+  });
+
   it("tells her the changes are not saved when this form was sent elsewhere, keeps her entries and saves no more", async () => {
     // arrange
     const user = userEvent.setup();
