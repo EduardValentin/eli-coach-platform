@@ -82,7 +82,7 @@ const DECEMBER_31_NOON = new Date("2026-12-31T12:00:00.000Z");
 const LONDON_0759_ON_1_JANUARY = new Date("2027-01-01T07:59:00.000Z");
 const LONDON_0800_ON_1_JANUARY = new Date("2027-01-01T08:00:00.000Z");
 
-/** The operator's three queries, character for character as in docs/PROD_OPERATIONS.md. */
+/** The operator's queries for the check and its notices, character for character as in docs/PROD_OPERATIONS.md. */
 const SCHEDULED_WORK_QUERY = `select work, last_started_at, last_finished_at, last_outcome,
   last_error_class, last_error_code, last_succeeded_at, last_items_failed,
   now() - last_finished_at as since_last_finish,

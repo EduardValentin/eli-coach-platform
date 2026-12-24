@@ -219,3 +219,37 @@ export const checkInFormDueNoticesTable = appSchema.table(
     ),
   ],
 );
+
+export const checkInFormRemindersTable = appSchema.table(
+  "check_in_form_reminders",
+  {
+    id: uuid("id").primaryKey(),
+    noticeId: uuid("notice_id")
+      .notNull()
+      .references(() => checkInFormDueNoticesTable.id),
+    remindedAt: timestamp("reminded_at", { withTimezone: true }).notNull(),
+    emailStatus: text("email_status").$type<EmailStatus>().notNull(),
+    emailAttempts: integer("email_attempts").notNull().default(0),
+    emailFirstAttemptAt: timestamp("email_first_attempt_at", {
+      withTimezone: true,
+    }),
+    emailLastAttemptAt: timestamp("email_last_attempt_at", {
+      withTimezone: true,
+    }),
+    emailLastFailure: text("email_last_failure").$type<EmailFailure>(),
+  },
+  (table) => [
+    uniqueIndex("check_in_form_reminders_notice_id_unique").on(table.noticeId),
+    index("check_in_form_reminders_waiting_email_last_attempt_at_index")
+      .on(table.emailLastAttemptAt)
+      .where(sql`${table.emailStatus} = 'waiting'`),
+    check(
+      "check_in_form_reminders_email_status_check",
+      sql`${table.emailStatus} in ('waiting', 'sent', 'failed', 'not-needed')`,
+    ),
+    check(
+      "check_in_form_reminders_email_attempts_check",
+      sql`${table.emailAttempts} >= 0`,
+    ),
+  ],
+);

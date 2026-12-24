@@ -37,6 +37,12 @@ export function describeCheckInFormNotification(
         line: `Tell ${COACH_DISPLAY_NAME} how your training has been going.`,
         href: CLIENT_CHECK_IN_FORM_PATH,
       };
+    case CHECK_IN_FORM_BELL_KINDS.reminder:
+      return {
+        title: "Your check-in form is still due",
+        line: `A few minutes to tell ${COACH_DISPLAY_NAME} how it's going.`,
+        href: CLIENT_CHECK_IN_FORM_PATH,
+      };
     case CHECK_IN_FORM_BELL_KINDS.sent:
       return reading.party === "coach"
         ? describeSentForm(notification.facts)

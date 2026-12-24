@@ -130,6 +130,37 @@ describe("CheckInFormsIncidentsAdapter", () => {
     );
   });
 
+  it("reports a reminder that was not saved with her client id and the kind of error, never its message", () => {
+    // arrange
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => undefined);
+    const checkInFormsIncidentsAdapter = new CheckInFormsIncidentsAdapter(
+      new ConsoleLoggerAdapter(),
+    );
+    const cause = Object.assign(
+      new Error("insert failed for ana@example.com"),
+      { code: "23505" },
+    );
+
+    // act
+    checkInFormsIncidentsAdapter.reminderNotSaved({
+      clientId: "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+      cause,
+    });
+
+    // assert
+    expect(consoleError).toHaveBeenCalledExactlyOnceWith(
+      "A check-in form's reminder could not be saved; the next check tries again.",
+      {
+        clientId: "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+        errorCategory: "check_in_form_reminder_not_saved",
+        errorClass: "Error",
+        errorCode: "23505",
+      },
+    );
+  });
+
   it.each([
     ["without a cause", undefined, {}],
     [
@@ -151,9 +182,9 @@ describe("CheckInFormsIncidentsAdapter", () => {
       );
 
       // act
-      checkInFormsIncidentsAdapter.emailAttemptFailed({
+      checkInFormsIncidentsAdapter.formDueEmailIncidents.emailAttemptFailed({
         clientId: "7c9e6679-7425-40de-944b-e07fc1f90ae7",
-        noticeId: "0b5f2f0e-3a1c-4c47-9a57-8f2d7f1e6a01",
+        id: "0b5f2f0e-3a1c-4c47-9a57-8f2d7f1e6a01",
         failure: "threw",
         cause,
       });
@@ -219,9 +250,9 @@ describe("CheckInFormsIncidentsAdapter", () => {
     );
 
     // act
-    checkInFormsIncidentsAdapter.emailGivenUp({
+    checkInFormsIncidentsAdapter.formDueEmailIncidents.emailGivenUp({
       clientId: "7c9e6679-7425-40de-944b-e07fc1f90ae7",
-      noticeId: "0b5f2f0e-3a1c-4c47-9a57-8f2d7f1e6a01",
+      id: "0b5f2f0e-3a1c-4c47-9a57-8f2d7f1e6a01",
       attempts: 31,
     });
 
@@ -232,6 +263,76 @@ describe("CheckInFormsIncidentsAdapter", () => {
         clientId: "7c9e6679-7425-40de-944b-e07fc1f90ae7",
         noticeId: "0b5f2f0e-3a1c-4c47-9a57-8f2d7f1e6a01",
         errorCategory: "check_in_form_due_email_given_up",
+        attempts: 31,
+      },
+    );
+  });
+
+  it.each([
+    ["without a cause", undefined, {}],
+    [
+      "with the kind of error and never its message",
+      Object.assign(new Error("no route to ana@example.com"), {
+        code: "ECONNRESET",
+      }),
+      { errorClass: "Error", errorCode: "ECONNRESET" },
+    ],
+  ])(
+    "warns of a failed reminder email attempt by ids %s",
+    (_label, cause, errorFields) => {
+      // arrange
+      const consoleWarn = vi
+        .spyOn(console, "warn")
+        .mockImplementation(() => undefined);
+      const checkInFormsIncidentsAdapter = new CheckInFormsIncidentsAdapter(
+        new ConsoleLoggerAdapter(),
+      );
+
+      // act
+      checkInFormsIncidentsAdapter.reminderEmailIncidents.emailAttemptFailed({
+        clientId: "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+        id: "5d0c7f0a-6f0e-4b52-9d3c-1f6a2b7c8d90",
+        failure: "threw",
+        cause,
+      });
+
+      // assert
+      expect(consoleWarn).toHaveBeenCalledExactlyOnceWith(
+        "An attempt to email a check-in form's reminder failed; a later check tries again.",
+        {
+          clientId: "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+          reminderId: "5d0c7f0a-6f0e-4b52-9d3c-1f6a2b7c8d90",
+          errorCategory: "check_in_form_reminder_email_attempt_failed",
+          failure: "threw",
+          ...errorFields,
+        },
+      );
+    },
+  );
+
+  it("reports a given-up reminder email by ids and its number of attempts", () => {
+    // arrange
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => undefined);
+    const checkInFormsIncidentsAdapter = new CheckInFormsIncidentsAdapter(
+      new ConsoleLoggerAdapter(),
+    );
+
+    // act
+    checkInFormsIncidentsAdapter.reminderEmailIncidents.emailGivenUp({
+      clientId: "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+      id: "5d0c7f0a-6f0e-4b52-9d3c-1f6a2b7c8d90",
+      attempts: 31,
+    });
+
+    // assert
+    expect(consoleError).toHaveBeenCalledExactlyOnceWith(
+      "A check-in form's reminder email was given up; she has only the bell notification.",
+      {
+        clientId: "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+        reminderId: "5d0c7f0a-6f0e-4b52-9d3c-1f6a2b7c8d90",
+        errorCategory: "check_in_form_reminder_email_given_up",
         attempts: 31,
       },
     );

@@ -41,6 +41,21 @@ describe("describeCheckInFormNotification", () => {
     });
   });
 
+  it("describes the reminder of a form still due and leads to the form", () => {
+    // arrange
+    const notification = notificationOf("check-in-form.reminder");
+
+    // act
+    const described = describeCheckInFormNotification(notification, CLIENT);
+
+    // assert
+    expect(described).toEqual({
+      title: "Your check-in form is still due",
+      line: "A few minutes to tell Eli how it's going.",
+      href: CLIENT_CHECK_IN_FORM_PATH,
+    });
+  });
+
   it.each([
     ["none", "Check-in form sent"],
     ["reported", "Check-in form sent, pain reported"],

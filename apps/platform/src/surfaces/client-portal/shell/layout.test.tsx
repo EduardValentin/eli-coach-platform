@@ -610,6 +610,44 @@ describe("ClientLayoutRoute", () => {
     ).toBeInTheDocument();
   });
 
+  it("lists the reminder of a check-in form still due in her bell and opens the form from it", async () => {
+    // arrange
+    const user = userEvent.setup();
+    renderClientLayout(ANA, "/client", {
+      bell: {
+        ...APPROVED_BELL,
+        notifications: [
+          {
+            id: "4e5f6a7b-8c9d-4e0f-9a1b-2c3d4e5f6a7b",
+            kind: "check-in-form.reminder",
+            facts: {},
+            arrivedAt: "2026-10-13T07:00:00.000Z",
+            unread: true,
+          },
+        ],
+      },
+    });
+    const sidebar = await screen.findByRole("complementary", {
+      name: "Client portal sidebar",
+    });
+    await user.click(
+      within(sidebar).getByRole("button", { name: "Notifications, 1 unread" }),
+    );
+    const bell = await screen.findByRole("dialog", { name: "Notifications" });
+    const row = within(bell).getByRole("link", {
+      name: /Your check-in form is still due/,
+    });
+
+    // act
+    await user.click(row);
+
+    // assert
+    expect(row).toHaveTextContent("A few minutes to tell Eli how it's going.");
+    expect(
+      await screen.findByRole("heading", { name: "Her check-in form" }),
+    ).toBeInTheDocument();
+  });
+
   it("does not list a sent check-in form, which is the coach's news", async () => {
     // arrange
     const user = userEvent.setup();
