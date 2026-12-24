@@ -27,6 +27,7 @@ const EXPECTED_SECTION_IDS = [
   "anonymous-cart",
   "abuse-prevention",
   "email-delivery",
+  "visitor-analytics",
   "hosting-recipients-and-transfers",
   "retention",
   "security",
@@ -98,8 +99,8 @@ describe("privacy policy content", () => {
     // arrange
     const expectedIdentity = {
       id: "privacy-policy",
-      version: "2.3",
-      effectiveDate: "2026-11-09",
+      version: "2.4",
+      effectiveDate: "2026-12-28",
     };
 
     // act
@@ -112,7 +113,7 @@ describe("privacy policy content", () => {
 
     // assert
     expect(identity).toEqual(expectedIdentity);
-    expect(PRIVACY_POLICY_VERSION).toBe("2.3");
+    expect(PRIVACY_POLICY_VERSION).toBe("2.4");
     expect(PRIVACY_POLICY.effectiveDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(sectionIds).toEqual(EXPECTED_SECTION_IDS);
     expect(new Set(sectionIds).size).toBe(sectionIds.length);
@@ -153,7 +154,7 @@ describe("privacy policy content", () => {
 
     // assert
     expect(text).toContain(
-      "It is Privacy Policy version 2.3, effective 9 November 2026.",
+      "It is Privacy Policy version 2.4, effective 28 December 2026.",
     );
   });
 
@@ -221,9 +222,9 @@ describe("privacy policy content", () => {
     expect(retention).toContain(deletion);
   });
 
-  test("keeps version 2.3 and its effective date", () => {
+  test("keeps version 2.4 and its effective date", () => {
     // arrange
-    const expected = { version: "2.3", effectiveDate: "2026-11-09" };
+    const expected = { version: "2.4", effectiveDate: "2026-12-28" };
 
     // act
     const actual = {
@@ -295,7 +296,7 @@ describe("privacy policy content", () => {
     const sameHost =
       "Measurements, progress photos, check-in form files, and shared files are stored on the same Hetzner infrastructure in Germany that hosts the application and database. No additional provider stores or processes them.";
     const hetzner =
-      "Hetzner: The application, the PostgreSQL database, and the files stored on the platform (progress photos, check-in form files and files shared by your coach) are hosted on Hetzner infrastructure in Germany.";
+      "Hetzner: The application, the PostgreSQL database, the files stored on the platform (progress photos, check-in form files and files shared by your coach), and the visitor analytics data are hosted on Hetzner infrastructure in Germany.";
 
     // act
     const section = sectionText("measurements-photos-and-shared-files");
@@ -321,6 +322,30 @@ describe("privacy policy content", () => {
     for (const rule of expectedRules) {
       expect(retention).toContain(rule);
     }
+  });
+
+  test("describes how visits to the public pages are measured, without cookies and on its own server in Germany", () => {
+    // act
+    const section = sectionText("visitor-analytics");
+
+    // assert
+    expect(section).toContain("Umami");
+    expect(section).toContain("Germany");
+    expect(section).toMatch(/no cookies/i);
+    expect(section).toContain("24 months");
+    expect(section).toContain(
+      "legitimate interests under Article 6(1)(f) GDPR",
+    );
+  });
+
+  test("says how long visitor analytics records are kept", () => {
+    // act
+    const retention = sectionText("retention");
+
+    // assert
+    expect(retention).toContain(
+      "Visitor analytics records are retained for 24 months and then deleted.",
+    );
   });
 
   test("keeps every section and structured content item non-empty", () => {
