@@ -8,7 +8,7 @@
   ],
   "scripts": {
     "dev": "node --env-file=../../.env ./node_modules/@react-router/dev/bin.cjs dev --host 0.0.0.0 --port ${APP_PORT:-3000} --strictPort",
-    "dev:e2e": "node --env-file=../../.env ./node_modules/@react-router/dev/bin.cjs dev . --config e2e/vite.config.ts --host localhost --port ${E2E_APP_PORT:-3100}",
+    "dev:e2e": "node --env-file=../../.env ./node_modules/@react-router/dev/bin.cjs dev . --config e2e/vite.config.ts --host localhost --port ${E2E_APP_PORT:?start the e2e suite with pnpm test:e2e} --strictPort",
     "build": "react-router build",
     "db:generate": "drizzle-kit generate --config=db/drizzle.config.ts",
     "db:migrate": "drizzle-kit migrate --config=db/drizzle.config.ts && node db/apply-seeds.ts",

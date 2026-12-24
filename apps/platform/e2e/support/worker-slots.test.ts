@@ -1,67 +1,71 @@
 import { resolve } from "node:path";
 
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { e2eDirectory } from "./repo-paths";
 import {
+  reportDirectoryOf,
+  resultsDirectoryOf,
+  runDirectoryOf,
   storageFoldersOf,
   templateDatabaseName,
   workerSlotOf,
   workerSlots,
 } from "./worker-slots";
 
-const DEV_DATABASE = "eli_coach_platform";
+beforeEach(() => {
+  vi.stubEnv("DATABASE_NAME", "eli_coach_platform");
+  vi.stubEnv("E2E_RUN_ID", "mabc12xy");
+  vi.stubEnv("E2E_APP_PORTS", "51001,51002");
+});
 
 afterEach(() => {
   vi.unstubAllEnvs();
 });
 
 describe("workerSlotOf", () => {
-  it.each([
-    {
-      index: 0,
-      appPort: 3100,
-      appUrl: "http://localhost:3100",
-      databaseName: "eli_coach_platform_e2e_0",
-      storageRoot: resolve(e2eDirectory, ".runtime/storage/slot-0"),
-      serverClockFile: resolve(e2eDirectory, ".runtime/server-clock/slot-0"),
-      coachNotificationEmail: "coach-notifications-0@e2e.invalid",
-    },
-    {
-      index: 3,
-      appPort: 3103,
-      appUrl: "http://localhost:3103",
-      databaseName: "eli_coach_platform_e2e_3",
-      storageRoot: resolve(e2eDirectory, ".runtime/storage/slot-3"),
-      serverClockFile: resolve(e2eDirectory, ".runtime/server-clock/slot-3"),
-      coachNotificationEmail: "coach-notifications-3@e2e.invalid",
-    },
-  ])(
-    "names slot $index's port, address, database, storage and coach mailbox",
-    (expected) => {
-      // arrange
-      vi.stubEnv("DATABASE_NAME", DEV_DATABASE);
-
-      // act
-      const slot = workerSlotOf(expected.index);
-
-      // assert
-      expect(slot).toEqual(expected);
-    },
-  );
-
-  it("gives no slot and not the template the dev database's name", () => {
-    // arrange
-    vi.stubEnv("DATABASE_NAME", DEV_DATABASE);
-
+  it("names a slot's port, address, database, storage, clock file and coach mailbox after the run", () => {
     // act
-    const names = [
-      templateDatabaseName(),
-      ...[0, 1, 2, 3].map((index) => workerSlotOf(index).databaseName),
-    ];
+    const slot = workerSlotOf(1);
 
     // assert
-    expect(names).not.toContain(DEV_DATABASE);
+    expect(slot).toEqual({
+      index: 1,
+      appPort: 51002,
+      appUrl: "http://localhost:51002",
+      databaseName: "eli_coach_platform_e2e_run_mabc12xy_1",
+      storageRoot: resolve(
+        e2eDirectory,
+        ".runtime/runs/mabc12xy/storage/slot-1",
+      ),
+      serverClockFile: resolve(
+        e2eDirectory,
+        ".runtime/runs/mabc12xy/server-clock/slot-1",
+      ),
+      coachNotificationEmail: "coach-notifications-1@e2e.invalid",
+    });
+  });
+
+  it.each([2, -1])("refuses slot %i, which the run does not have", (index) => {
+    // act
+    const slot = () => workerSlotOf(index);
+
+    // assert
+    expect(slot).toThrow(`Worker slot ${index} is not part of this run.`);
+  });
+});
+
+describe("workerSlots", () => {
+  it("lists one slot per app port, in order", () => {
+    // act
+    const slots = workerSlots();
+
+    // assert
+    expect(slots).toHaveLength(2);
+    expect(slots.map(({ index, appPort }) => [index, appPort])).toEqual([
+      [0, 51001],
+      [1, 51002],
+    ]);
   });
 
   it.each([
@@ -69,70 +73,96 @@ describe("workerSlotOf", () => {
     "appUrl",
     "databaseName",
     "storageRoot",
+    "serverClockFile",
     "coachNotificationEmail",
   ] as const)("gives no two slots the same %s", (field) => {
-    // arrange
-    vi.stubEnv("DATABASE_NAME", DEV_DATABASE);
-    const indexes = [0, 1, 2, 3];
-
     // act
-    const values = indexes.map((index) => workerSlotOf(index)[field]);
+    const values = workerSlots().map((slot) => slot[field]);
 
     // assert
-    expect(new Set(values).size).toBe(indexes.length);
+    expect(new Set(values).size).toBe(2);
   });
 
-  it("names the template database after the dev database", () => {
+  it.each([undefined, ""])(
+    "lists no slot while E2E_APP_PORTS is %j",
+    (appPorts) => {
+      // arrange
+      vi.stubEnv("E2E_APP_PORTS", appPorts);
+
+      // act
+      const slots = workerSlots();
+
+      // assert
+      expect(slots).toEqual([]);
+    },
+  );
+
+  it("can be imported and asked for slots without any run environment", async () => {
     // arrange
-    vi.stubEnv("DATABASE_NAME", DEV_DATABASE);
+    vi.stubEnv("DATABASE_NAME", undefined);
+    vi.stubEnv("E2E_RUN_ID", undefined);
+    vi.stubEnv("E2E_APP_PORTS", undefined);
+    vi.resetModules();
+
+    // act
+    const imported = await import("./worker-slots");
+
+    // assert
+    expect(imported.workerSlots()).toEqual([]);
+  });
+});
+
+describe("templateDatabaseName", () => {
+  it("is the template the run was given", () => {
+    // arrange
+    vi.stubEnv(
+      "E2E_TEMPLATE_DATABASE",
+      "eli_coach_platform_e2e_template_0123456789ab",
+    );
 
     // act
     const template = templateDatabaseName();
 
     // assert
-    expect(template).toBe("eli_coach_platform_e2e_template");
-  });
-
-  it("names a slot without throwing while DATABASE_NAME is unset", () => {
-    // arrange
-    vi.stubEnv("DATABASE_NAME", undefined);
-
-    // act
-    const slot = () => workerSlotOf(0);
-
-    // assert
-    expect(slot).not.toThrow();
+    expect(template).toBe("eli_coach_platform_e2e_template_0123456789ab");
   });
 });
 
-describe("workerSlots", () => {
-  it("lists one slot per worker, from slot 0 on port 3100", () => {
-    // arrange
-    vi.stubEnv("DATABASE_NAME", DEV_DATABASE);
-
+describe("the folders of a run", () => {
+  it("are named after the run", () => {
     // act
-    const slots = workerSlots();
+    const folders = [runDirectoryOf, resultsDirectoryOf, reportDirectoryOf].map(
+      (directoryOf) => directoryOf("mabc12xy"),
+    );
 
     // assert
-    expect(slots.map((slot) => slot.appPort)).toEqual([3100, 3101, 3102, 3103]);
+    expect(folders).toEqual([
+      resolve(e2eDirectory, ".runtime/runs/mabc12xy"),
+      resolve(e2eDirectory, "test-results/mabc12xy"),
+      resolve(e2eDirectory, "playwright-report/mabc12xy"),
+    ]);
   });
 });
 
 describe("storageFoldersOf", () => {
   it("builds every storage folder of a slot under its storage root", () => {
     // arrange
-    const slot = workerSlotOf(2);
+    const slot = workerSlotOf(1);
 
     // act
     const folders = storageFoldersOf(slot);
 
     // assert
+    const storageRoot = resolve(
+      e2eDirectory,
+      ".runtime/runs/mabc12xy/storage/slot-1",
+    );
     expect(folders).toEqual({
-      storeAssets: resolve(slot.storageRoot, "store-assets"),
-      clientMedia: resolve(slot.storageRoot, "client-media"),
-      clientResources: resolve(slot.storageRoot, "client-resources"),
-      exerciseVideos: resolve(slot.storageRoot, "exercise-videos"),
-      recipePhotos: resolve(slot.storageRoot, "recipe-photos"),
+      storeAssets: resolve(storageRoot, "store-assets"),
+      clientMedia: resolve(storageRoot, "client-media"),
+      clientResources: resolve(storageRoot, "client-resources"),
+      exerciseVideos: resolve(storageRoot, "exercise-videos"),
+      recipePhotos: resolve(storageRoot, "recipe-photos"),
     });
   });
 });

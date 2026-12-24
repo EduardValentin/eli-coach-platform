@@ -1,6 +1,8 @@
 import { resolve } from "node:path";
 
+import { requireEnv } from "./env";
 import { e2eDirectory } from "./repo-paths";
+import { runDatabaseName } from "./suite-database-names";
 
 export type WorkerSlot = {
   index: number;
@@ -11,10 +13,6 @@ export type WorkerSlot = {
   serverClockFile: string;
   coachNotificationEmail: string;
 };
-
-export const WORKER_SLOT_COUNT = 4;
-
-const FIRST_APP_PORT = 3100;
 
 const SLOT_STORAGE_FOLDERS = {
   storeAssets: "store-assets",
@@ -28,38 +26,51 @@ type SlotStorageFolder = keyof typeof SLOT_STORAGE_FOLDERS;
 
 export type SlotStorageFolders = Record<SlotStorageFolder, string>;
 
-const serverClockDirectory = resolve(e2eDirectory, ".runtime/server-clock");
-
-export const suiteStorageDirectory = resolve(e2eDirectory, ".runtime/storage");
-
-// knip imports playwright.config.ts without the repo root .env, so a missing
-// DATABASE_NAME must not throw here; prepare-run.ts refuses to start without it.
-function suiteDatabasePrefix(): string {
-  return `${process.env.DATABASE_NAME ?? ""}_e2e_`;
+export function runDirectoryOf(runId: string): string {
+  return resolve(e2eDirectory, ".runtime/runs", runId);
 }
 
-export function workerSlotOf(index: number): WorkerSlot {
-  const appPort = FIRST_APP_PORT + index;
+export function resultsDirectoryOf(runId: string): string {
+  return resolve(e2eDirectory, "test-results", runId);
+}
 
-  return {
-    index,
-    appPort,
-    appUrl: `http://localhost:${appPort}`,
-    databaseName: `${suiteDatabasePrefix()}${index}`,
-    storageRoot: resolve(suiteStorageDirectory, `slot-${index}`),
-    serverClockFile: resolve(serverClockDirectory, `slot-${index}`),
-    coachNotificationEmail: `coach-notifications-${index}@e2e.invalid`,
-  };
+export function reportDirectoryOf(runId: string): string {
+  return resolve(e2eDirectory, "playwright-report", runId);
 }
 
 export function workerSlots(): WorkerSlot[] {
-  return Array.from({ length: WORKER_SLOT_COUNT }, (_, index) =>
-    workerSlotOf(index),
-  );
+  const appPorts = process.env.E2E_APP_PORTS;
+
+  if (!appPorts) {
+    return [];
+  }
+
+  const runId = requireEnv("E2E_RUN_ID");
+  const runDirectory = runDirectoryOf(runId);
+
+  return appPorts.split(",").map((port, index) => ({
+    index,
+    appPort: Number(port),
+    appUrl: `http://localhost:${port}`,
+    databaseName: runDatabaseName(runId, index),
+    storageRoot: resolve(runDirectory, `storage/slot-${index}`),
+    serverClockFile: resolve(runDirectory, `server-clock/slot-${index}`),
+    coachNotificationEmail: `coach-notifications-${index}@e2e.invalid`,
+  }));
+}
+
+export function workerSlotOf(index: number): WorkerSlot {
+  const slot = workerSlots()[index];
+
+  if (!slot) {
+    throw new Error(`Worker slot ${index} is not part of this run.`);
+  }
+
+  return slot;
 }
 
 export function templateDatabaseName(): string {
-  return `${suiteDatabasePrefix()}template`;
+  return requireEnv("E2E_TEMPLATE_DATABASE");
 }
 
 export function storageFoldersOf(slot: WorkerSlot): SlotStorageFolders {
