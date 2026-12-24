@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { act, cleanup, render } from "@testing-library/react";
-import { StrictMode } from "react";
+import { StrictMode, useEffect } from "react";
 import { createMemoryRouter, Outlet, RouterProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -23,11 +23,14 @@ type BuildPageView = (props: TrackedPageView) => TrackedPageView;
 const track = vi.fn<(build: BuildPageView) => Promise<unknown>>();
 const unhandledRejection = vi.fn();
 let VisitorAnalyticsTracker: typeof import("./visitor-analytics-tracker").VisitorAnalyticsTracker;
+let sendVisitorEvent: typeof import("~/shared/visitor-analytics/visitor-events").sendVisitorEvent;
 
 beforeEach(async () => {
-  // The module remembers one document's arrival, so each test loads it afresh.
+  // The modules remember one document's visit, so each test loads them afresh.
   vi.resetModules();
   ({ VisitorAnalyticsTracker } = await import("./visitor-analytics-tracker"));
+  ({ sendVisitorEvent } =
+    await import("~/shared/visitor-analytics/visitor-events"));
   track.mockReset().mockResolvedValue(undefined);
   unhandledRejection.mockReset();
   process.on("unhandledRejection", unhandledRejection);
@@ -38,6 +41,7 @@ beforeEach(async () => {
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   process.off("unhandledRejection", unhandledRejection);
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -236,6 +240,117 @@ describe("visitor analytics tracker", () => {
     expect(track).toHaveBeenCalledTimes(1);
   });
 
+  it("sends a signal raised before the script loaded after the page view", () => {
+    // arrange
+    vi.stubGlobal("umami", undefined);
+    renderSite("/pricing?session=s&utm_source=ig");
+    sendVisitorEvent({ name: "Stayed 15 seconds" });
+
+    // act
+    vi.stubGlobal("umami", { track });
+    fireScriptLoad();
+
+    // assert
+    const [pageView, signal, ...rest] = sentPageViews();
+    expect(pageView).toMatchObject({ url: "/pricing?utm_source=ig" });
+    expect(pageView).not.toHaveProperty("name");
+    expect(signal).toMatchObject({
+      name: "Stayed 15 seconds",
+      url: "/pricing?utm_source=ig",
+    });
+    expect(rest).toEqual([]);
+  });
+
+  it("sends a signal with the address of the page the visitor moved to", async () => {
+    // arrange
+    const router = renderSite("/pricing");
+    await act(() => router.navigate("/privacy"));
+    track.mockClear();
+
+    // act
+    sendVisitorEvent({ name: "Stayed 15 seconds" });
+
+    // assert
+    expect(sentPageViews()).toMatchObject([
+      { name: "Stayed 15 seconds", url: "/privacy" },
+    ]);
+  });
+
+  it("sends a signal raised while leaving a page with that page's address and title", async () => {
+    // arrange
+    const router = createMemoryRouter(
+      [
+        {
+          children: [
+            { element: <PageSendingOnLeave title="Landing" />, path: "/" },
+            { element: <title>Pricing</title>, path: "/pricing" },
+          ],
+          element: (
+            <>
+              <Outlet />
+              <VisitorAnalyticsTracker config={CONFIG} />
+            </>
+          ),
+        },
+      ],
+      { initialEntries: ["/"] },
+    );
+    document.title = "";
+    render(<RouterProvider router={router} />);
+    track.mockClear();
+
+    // act
+    await act(() => router.navigate("/pricing"));
+
+    // assert
+    expect(sentPageViews()).toMatchObject([
+      { name: "Section time: Workouts", title: "Landing", url: "/" },
+      { title: "Pricing", url: "/pricing" },
+    ]);
+  });
+
+  it("sends nothing once the tracker has unmounted", async () => {
+    // arrange
+    const router = renderSite("/pricing");
+    await act(() => router.navigate("/client"));
+    track.mockClear();
+
+    // act
+    sendVisitorEvent({ name: "Stayed 15 seconds" });
+
+    // assert
+    expect(track).not.toHaveBeenCalled();
+  });
+
+  it("keeps the page open under StrictMode", () => {
+    // arrange
+    renderSiteInStrictMode("/pricing");
+    track.mockClear();
+
+    // act
+    sendVisitorEvent({ name: "Stayed 15 seconds" });
+
+    // assert
+    expect(sentPageViews()).toMatchObject([
+      { name: "Stayed 15 seconds", url: "/pricing" },
+    ]);
+  });
+
+  it("reports how long the page stayed in view", () => {
+    // arrange
+    vi.useFakeTimers();
+    renderSite("/pricing?session=s");
+    track.mockClear();
+
+    // act
+    act(() => vi.advanceTimersByTime(16_000));
+
+    // assert
+    expect(sentPageViews()).toMatchObject([
+      { name: "Stayed 15 seconds", url: "/pricing" },
+    ]);
+  });
+
   it("stays silent when the page view cannot be sent", async () => {
     // arrange
     const logged = vi.spyOn(console, "error");
@@ -251,6 +366,15 @@ describe("visitor analytics tracker", () => {
     expect(logged).not.toHaveBeenCalled();
   });
 });
+
+function PageSendingOnLeave({ title }: { title: string }) {
+  useEffect(
+    () => () => sendVisitorEvent({ name: "Section time: Workouts" }),
+    [],
+  );
+
+  return <title>{title}</title>;
+}
 
 function arriveFrom(referrer: string) {
   Object.defineProperty(document, "referrer", {

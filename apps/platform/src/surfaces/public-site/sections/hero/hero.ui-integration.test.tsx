@@ -25,6 +25,7 @@ import {
 import { createMemoryRouter, RouterProvider } from "react-router";
 
 import type { BotDetectionConfig } from "~/shared/submission-checks/bot-detection";
+import { sendVisitorEvent } from "~/shared/visitor-analytics/visitor-events";
 
 import { launchWaitlistConfetti } from "~/bounded-contexts/sales/waitlist/ui/public/confetti";
 import {
@@ -36,6 +37,10 @@ import { PublicHero } from "./hero";
 
 vi.mock("~/bounded-contexts/sales/waitlist/ui/public/confetti", () => ({
   launchWaitlistConfetti: vi.fn(),
+}));
+
+vi.mock("~/shared/visitor-analytics/visitor-events", () => ({
+  sendVisitorEvent: vi.fn(),
 }));
 
 const server = setupServer();
@@ -105,6 +110,22 @@ function getHeroSubmitButton() {
 }
 
 describe("PublicHero UI integration", () => {
+  it("reports a started form as Hero", async () => {
+    // arrange
+    const user = userEvent.setup();
+    vi.mocked(sendVisitorEvent).mockClear();
+    renderHeroWithApi();
+
+    // act
+    await user.type(getHeroEmailInput(), "e");
+
+    // assert
+    expect(sendVisitorEvent).toHaveBeenCalledExactlyOnceWith({
+      name: "Waitlist form started",
+      data: { placement: "Hero" },
+    });
+  });
+
   it("submits through the API with generic feedback and no availability request", async () => {
     // arrange
     const user = userEvent.setup();

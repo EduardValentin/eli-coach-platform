@@ -144,6 +144,7 @@ function WaitlistPricingCta(props: {
       <WaitlistEmailForm
         botDetection={props.botDetection}
         mode={props.mode}
+        placement="Pricing"
         variant="light"
       />
     </>

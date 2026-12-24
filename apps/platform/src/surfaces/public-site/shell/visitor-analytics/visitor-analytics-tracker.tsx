@@ -2,20 +2,15 @@ import { useEffect, useEffectEvent, useRef } from "react";
 import { useLocation } from "react-router";
 
 import type { VisitorAnalyticsConfig } from "~/shared/visitor-analytics/visitor-analytics";
+import {
+  closeVisitorPage,
+  flushVisitorEvents,
+  openVisitorPage,
+  type UmamiTracker,
+} from "~/shared/visitor-analytics/visitor-events";
 
 import { buildExternalReferrer, buildPageAddress } from "./page-view";
-
-type UmamiPageView = {
-  referrer: string;
-  title: string;
-  url: string;
-};
-
-type UmamiTracker = {
-  track: (
-    buildPageView: (props: UmamiPageView) => UmamiPageView,
-  ) => Promise<unknown>;
-};
+import { useStayCheckpoints } from "./stay-checkpoints";
 
 type PageView = {
   address: string;
@@ -23,12 +18,6 @@ type PageView = {
   referrer: string;
   title: string;
 };
-
-declare global {
-  interface Window {
-    umami?: UmamiTracker;
-  }
-}
 
 // document.referrer outlives the public shell, which unmounts in the portals.
 let isArrivalSent = false;
@@ -38,7 +27,10 @@ export function VisitorAnalyticsTracker({
 }: {
   config: NonNullable<VisitorAnalyticsConfig>;
 }) {
+  const { pathname } = useLocation();
+
   useSendPageViews(config.scriptSrc);
+  useStayCheckpoints(pathname);
 
   return (
     <script
@@ -59,6 +51,8 @@ function useSendPageViews(scriptSrc: string) {
     const previous = latestPageView.current;
 
     if (previous?.pathname === pathname) {
+      // StrictMode closes the page and mounts again with the same page view.
+      openVisitorPage(previous.address);
       return;
     }
 
@@ -71,6 +65,7 @@ function useSendPageViews(scriptSrc: string) {
 
     latestPageView.current = pageView;
     pendingPageViews.current.push(pageView);
+    openVisitorPage(pageView.address);
   });
 
   useEffect(() => {
@@ -83,6 +78,8 @@ function useSendPageViews(scriptSrc: string) {
         isArrivalSent = true;
         void sendPageView(window.umami, pageView);
       }
+
+      flushVisitorEvents();
     };
 
     notePageView();
@@ -97,6 +94,8 @@ function useSendPageViews(scriptSrc: string) {
 
     return () => script?.removeEventListener("load", sendPendingPageViews);
   }, [pathname, scriptSrc]);
+
+  useEffect(() => closeVisitorPage, []);
 }
 
 function readUnsentExternalReferrer(): string {
