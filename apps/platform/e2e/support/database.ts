@@ -39,7 +39,9 @@ export function createE2eTableOwnerPool(databaseName: string): pg.Pool {
   return poolAs(databaseName, TABLE_OWNER_CREDENTIALS);
 }
 
-// Only the bootstrap role may create, rename and drop whole databases.
+// Only the bootstrap role may create, rename and drop whole databases. Every
+// launcher connects to the same one because advisory locks are per database,
+// and not to the dev database because `pnpm dev:down` drops that.
 export function createE2eAdminPool(): pg.Pool {
-  return poolAs(requireEnv("POSTGRES_DB"), ADMIN_CREDENTIALS);
+  return poolAs("postgres", ADMIN_CREDENTIALS);
 }
