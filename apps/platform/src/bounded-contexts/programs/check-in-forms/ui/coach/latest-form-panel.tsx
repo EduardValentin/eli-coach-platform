@@ -12,19 +12,28 @@ import {
   SidePanelTitle,
   type SidePanelPresentation,
 } from "~/bounded-contexts/programs/training-programs/ui/shared/side-panel/side-panel-frame";
+import type { VisitorGender } from "~/bounded-contexts/scheduling/public/visitor";
+import { subjectPronoun } from "~/bounded-contexts/scheduling/assessment-calls/ui/shared/visitor-profile-display";
 
 import type { LatestFormReading } from "./use-latest-form-panel";
 
 export const LATEST_FORM_PANEL_TITLE = "Latest check-in form";
 
+type SubjectPronoun = ReturnType<typeof subjectPronoun>;
+
 const COPY = {
   loading: "Loading the check-in form…",
   failed: "The check-in form could not be loaded.",
   retry: "Try again",
-  noneSent: "She has not sent a check-in form yet.",
+  noneSent: ({ capitalised, hasVerb }: SubjectPronoun) =>
+    `${capitalised} ${hasVerb} not sent a check-in form yet.`,
 } as const;
 
-type PanelClient = { clientId: string; firstName: string };
+type PanelClient = {
+  clientId: string;
+  firstName: string;
+  gender: VisitorGender;
+};
 
 type LatestFormPanelProps = {
   client: PanelClient;
@@ -66,7 +75,7 @@ function ReadingContent({ client, reading, onRetry }: ReadingContentProps) {
   if (reading.state === "none-sent") {
     return (
       <p className="px-1 py-4 text-sm text-text-secondary" role="status">
-        {COPY.noneSent}
+        {COPY.noneSent(subjectPronoun(client.gender))}
       </p>
     );
   }

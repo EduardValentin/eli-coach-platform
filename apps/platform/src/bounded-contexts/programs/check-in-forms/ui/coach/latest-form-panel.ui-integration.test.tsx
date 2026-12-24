@@ -47,7 +47,9 @@ import { viewerIsIn } from "~test-support/program-reader";
 import { LatestFormPanel } from "./latest-form-panel";
 import { useLatestFormPanel } from "./use-latest-form-panel";
 
-type Presentation = ComponentProps<typeof LatestFormPanel>["presentation"];
+type PanelProps = ComponentProps<typeof LatestFormPanel>;
+type Presentation = PanelProps["presentation"];
+type PanelClient = PanelProps["client"];
 type SentForm = Extract<ClientLatestCheckInFormView, { state: "form" }>;
 type Answer = () => Response | Promise<Response>;
 type User = ReturnType<typeof userEvent.setup>;
@@ -57,12 +59,21 @@ const axe = configureAxe({ rules: { "color-contrast": { enabled: false } } });
 const PANEL_NAME = "Latest check-in form";
 const LOADING = "Loading the check-in form…";
 const READ_FAILED = "The check-in form could not be loaded.";
-const NONE_SENT = "She has not sent a check-in form yet.";
 
-const CLIENT = {
+const CLIENT: PanelClient = {
   clientId: "4f1f3a3e-6b0a-4f45-9a3c-1c3b2f0a5d11",
   firstName: "Ana",
+  gender: "female",
 };
+
+const NONE_SENT: { gender: PanelClient["gender"]; line: string }[] = [
+  { gender: "female", line: "She has not sent a check-in form yet." },
+  { gender: "male", line: "He has not sent a check-in form yet." },
+  {
+    gender: "prefer_not_to_say",
+    line: "They have not sent a check-in form yet.",
+  },
+];
 
 const FORM: SentForm = {
   state: "form",
@@ -181,8 +192,10 @@ afterAll(() => {
   server.close();
 });
 
-function Builder({ presentation }: { presentation: Presentation }) {
-  const panel = useLatestFormPanel(CLIENT.clientId);
+type BuilderProps = Pick<PanelProps, "client" | "presentation">;
+
+function Builder({ client, presentation }: BuilderProps) {
+  const panel = useLatestFormPanel(client.clientId);
 
   return (
     <>
@@ -191,7 +204,7 @@ function Builder({ presentation }: { presentation: Presentation }) {
       </button>
       {panel.open && (
         <LatestFormPanel
-          client={CLIENT}
+          client={client}
           onClose={panel.close}
           onRetry={panel.retry}
           presentation={presentation}
@@ -202,9 +215,12 @@ function Builder({ presentation }: { presentation: Presentation }) {
   );
 }
 
-function renderBuilder(presentation: Presentation) {
+function renderBuilder(presentation: Presentation, client: PanelClient) {
   const router = createMemoryRouter([
-    { element: <Builder presentation={presentation} />, path: "/" },
+    {
+      element: <Builder client={client} presentation={presentation} />,
+      path: "/",
+    },
     {
       loader: frameworkModeLoader(readLatestForm),
       path: `/${COACH_LATEST_CHECK_IN_FORM_API_ROUTE}`,
@@ -255,9 +271,12 @@ function openingPathOf({ formId }: SentForm): string {
   return coachCheckInFormOpeningPath({ clientId: CLIENT.clientId, formId });
 }
 
-async function openPanel(presentation: Presentation) {
+async function openPanel(
+  presentation: Presentation,
+  client: PanelClient = CLIENT,
+) {
   const user = userEvent.setup();
-  const rendered = renderBuilder(presentation);
+  const rendered = renderBuilder(presentation, client);
   await user.click(toggle());
 
   return { ...rendered, user, panel: await findPanel(presentation) };
@@ -320,18 +339,21 @@ describe.each<Presentation>(["pane", "drawer"])(
       expect(partTitles(panel)).toEqual(PARTS.slice(1));
     });
 
-    it("says she has sent no form yet", async () => {
-      // arrange
-      answerLatestForm(sent({ state: "none-sent" }));
+    it.each(NONE_SENT)(
+      "says no form is sent yet, in the pronoun of a client whose gender is $gender",
+      async ({ gender, line }) => {
+        // arrange
+        answerLatestForm(sent({ state: "none-sent" }));
 
-      // act
-      const { panel } = await openPanel(presentation);
+        // act
+        const { panel } = await openPanel(presentation, { ...CLIENT, gender });
 
-      // assert
-      expect(await within(panel).findByText(NONE_SENT)).toHaveRole("status");
-      expect(within(panel).queryByText(/^Sent /)).not.toBeInTheDocument();
-      expect(recordedOpenings).toEqual([]);
-    });
+        // assert
+        expect(await within(panel).findByText(line)).toHaveRole("status");
+        expect(within(panel).queryByText(/^Sent /)).not.toBeInTheDocument();
+        expect(recordedOpenings).toEqual([]);
+      },
+    );
 
     it.each(FAILURES)(
       "says the form could not be loaded when $failure, and reads it on trying again",
