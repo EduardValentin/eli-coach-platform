@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-import type {
-  NotificationReading,
-  NotificationReply,
-} from "~/bounded-contexts/clients/notifications/public/notifications";
 import {
   CLIENT_CHECK_IN_FORM_PATH,
   coachCheckInFormPath,
@@ -11,9 +7,8 @@ import {
 
 import { describeCheckInFormNotification } from "./check-in-form-bell-copy";
 
-const ZONE = "Europe/Bucharest";
-const COACH: NotificationReading = { party: "coach", timeZone: ZONE };
-const CLIENT: NotificationReading = { party: "client", timeZone: ZONE };
+const COACH = { party: "coach" } as const;
+const CLIENT = { party: "client" } as const;
 const FORM_ID = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
 const CLIENT_ID = "4f1f3a3e-6b0a-4f45-9a3c-1c3b2f0a5d11";
 const SENT_FACTS = {
@@ -25,15 +20,9 @@ const SENT_FACTS = {
 
 function notificationOf(
   kind: string,
-  facts: NotificationReply["facts"] = {},
-): NotificationReply {
-  return {
-    id: "3d4e5f6a-7b8c-4d9e-8f0a-2b3c4d5e6f7a",
-    kind,
-    facts,
-    arrivedAt: "2026-12-24T12:00:00.000Z",
-    unread: true,
-  };
+  facts: Record<string, string | number> = {},
+) {
+  return { kind, facts };
 }
 
 describe("describeCheckInFormNotification", () => {

@@ -1,10 +1,5 @@
 import { COACH_DISPLAY_NAME } from "~/shared/brand";
 
-import type {
-  DescribedNotification,
-  NotificationDescriber,
-  NotificationReply,
-} from "~/bounded-contexts/clients/notifications/public/notifications";
 import {
   CHECK_IN_FORM_BELL_KINDS,
   checkInFormSentFactsSchema,
@@ -14,12 +9,27 @@ import {
   coachCheckInFormPath,
 } from "~/bounded-contexts/programs/check-in-forms/public/paths";
 
+type BellItem = {
+  kind: string;
+  facts: Readonly<Record<string, string | number>>;
+};
+
+type BellReading = {
+  party: "client" | "coach";
+};
+
+type DescribedCheckInFormNotification = {
+  title: string;
+  line: string;
+  href: string;
+};
+
 const UNNAMED_CLIENT = "Your client";
 
-export const describeCheckInFormNotification: NotificationDescriber = (
-  notification,
-  reading,
-) => {
+export function describeCheckInFormNotification(
+  notification: BellItem,
+  reading: BellReading,
+): DescribedCheckInFormNotification | null {
   switch (notification.kind) {
     case CHECK_IN_FORM_BELL_KINDS.due:
       return {
@@ -34,11 +44,11 @@ export const describeCheckInFormNotification: NotificationDescriber = (
     default:
       return null;
   }
-};
+}
 
 function describeSentForm(
-  facts: NotificationReply["facts"],
-): DescribedNotification | null {
+  facts: BellItem["facts"],
+): DescribedCheckInFormNotification | null {
   const parsed = checkInFormSentFactsSchema.safeParse(facts);
 
   if (!parsed.success) {
