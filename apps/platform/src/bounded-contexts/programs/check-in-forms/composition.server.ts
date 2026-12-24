@@ -21,6 +21,7 @@ import {
   SaveFormDueNoticesUseCase,
   SendFormDueEmailsUseCase,
 } from "~/bounded-contexts/programs/check-in-forms/domain/form-due-notice";
+import { TellCoachFormSentUseCase } from "~/bounded-contexts/programs/check-in-forms/domain/form-sent-notice";
 import type { ProductEmailPort } from "~/shared/email/index.server";
 import type { LoggerPort } from "~/shared/logging/logger-port.server";
 import {
@@ -30,8 +31,10 @@ import {
 import type { ClockPort } from "~/bounded-contexts/programs/check-in-forms/domain/clock-port";
 import type { ClientBellFacade } from "~/bounded-contexts/clients/public/client-bell-facade";
 import type { ClientLookupFacade } from "~/bounded-contexts/clients/public/client-lookup-facade";
+import type { CoachBellFacade } from "~/bounded-contexts/clients/public/coach-bell-facade";
 import type { WeeklyCheckInCallsFacade } from "~/bounded-contexts/clients/public/weekly-check-in-calls-facade";
 import type { CoachingEndedFacade } from "~/bounded-contexts/sales/public/coaching-ended-facade";
+import type { OpenSlotsFacade } from "~/bounded-contexts/scheduling/public/open-slots-facade";
 import type { PublishedProgramFacade } from "~/bounded-contexts/programs/training-programs/public/published-program-facade";
 import { createFileTypeReaderAdapter } from "~/shared/documents/create-file-type-reader-adapter.server";
 import type { ClientMediaStoreConfig } from "~/shared/private-files/client-media-stores.server";
@@ -43,12 +46,15 @@ import { OwnCheckInFormController } from "~/bounded-contexts/programs/check-in-f
 import { OwnSentCheckInFormsController } from "~/bounded-contexts/programs/check-in-forms/adapters/inbound/http/client/own-sent-check-in-forms-controller.server";
 import type { CheckInFormsFeature } from "~/bounded-contexts/programs/check-in-forms/adapters/inbound/http/context.server";
 import { ClientsClientContactAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/clients/clients-client-contact-adapter.server";
+import { ClientsClientNameAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/clients/clients-client-name-adapter.server";
 import { ClientsClientMomentsAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/clients/clients-client-moments-adapter.server";
 import { ClientsFormDueBellAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/clients/clients-form-due-bell-adapter.server";
+import { ClientsFormSentBellAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/clients/clients-form-sent-bell-adapter.server";
 import { ClientsClientTimeZoneAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/clients/clients-client-time-zone-adapter.server";
 import { ClientsOwnClientAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/clients/clients-own-client-adapter.server";
 import { ClientsWeeklyCallsAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/clients/clients-weekly-calls-adapter.server";
 import { EmailFormDueAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/email/email-form-due-adapter.server";
+import { EmailFormSentAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/email/email-form-sent-adapter.server";
 import { CheckInFormsIncidentsAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/logging/check-in-forms-incidents-adapter.server";
 import { SharpAttachmentContentsAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/files/sharp-attachment-contents-adapter.server";
 import { WallClockZonedDaysAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/clock/wall-clock-zoned-days-adapter";
@@ -58,6 +64,7 @@ import { PostgresCheckInFormsRepository } from "~/bounded-contexts/programs/chec
 import { CheckInFormIdsAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/persistence/check-in-forms/check-in-form-ids-adapter.server";
 import { PostgresFormDueNoticesRepository } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/persistence/form-due-notices/postgres-form-due-notices-repository.server";
 import { PostgresUnfinishedCheckInFormsRepository } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/persistence/unfinished-check-in-forms/postgres-unfinished-check-in-forms-repository.server";
+import { SchedulingCoachTimeZoneAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/scheduling/scheduling-coach-time-zone-adapter.server";
 import { SalesCoachingEndedAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/sales/sales-coaching-ended-adapter.server";
 import { TrainingProgramsPublishedProgramAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/training-programs/training-programs-published-program-adapter.server";
 
@@ -70,10 +77,13 @@ type CheckInFormsFeatureHandles = {
     "identityOf" | "reachOf" | "reachOfSubject"
   >;
   clockPort: ClockPort;
+  coachBellFacade: CoachBellFacade;
+  coachEmail: string;
   coachingEndedFacade: CoachingEndedFacade;
   contactEmail: string;
   database: DatabaseClient;
   loggerPort: LoggerPort;
+  openSlotsFacade: Pick<OpenSlotsFacade, "coachWeek">;
   productEmailPort: ProductEmailPort;
   publicAppUrl: string;
   publishedProgramFacade: PublishedProgramFacade;
@@ -249,6 +259,23 @@ export function composeCheckInFormsFeature(
         checkInFormAttachmentsPort,
       }),
       discardCheckInFormAttachmentFilesUseCase,
+      tellCoachFormSentUseCase: new TellCoachFormSentUseCase({
+        clientNamePort: new ClientsClientNameAdapter(
+          handles.clientLookupFacade,
+        ),
+        coachTimeZonePort: new SchedulingCoachTimeZoneAdapter(
+          handles.openSlotsFacade,
+        ),
+        formSentEmailPort: new EmailFormSentAdapter(handles.productEmailPort, {
+          appBasePath: handles.appBasePath,
+          coachEmail: handles.coachEmail,
+          publicAppUrl: handles.publicAppUrl,
+        }),
+        formSentBellPort: new ClientsFormSentBellAdapter(
+          handles.coachBellFacade,
+        ),
+        formSentNoticeIncidentsPort: checkInFormsIncidentsAdapter,
+      }),
       unitOfWork,
     }),
     ownSentCheckInFormsController: new OwnSentCheckInFormsController({

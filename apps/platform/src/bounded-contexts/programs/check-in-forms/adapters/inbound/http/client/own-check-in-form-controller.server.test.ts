@@ -12,6 +12,7 @@ import type {
   SendCheckInFormUseCase,
 } from "~/bounded-contexts/programs/check-in-forms/domain/check-in-form";
 import { CalendarDay } from "~/bounded-contexts/programs/check-in-forms/domain/check-in-form";
+import type { TellCoachFormSentUseCase } from "~/bounded-contexts/programs/check-in-forms/domain/form-sent-notice";
 import type {
   ResolvedSession,
   SessionAccount,
@@ -53,6 +54,13 @@ const SENT: SendCheckInFormResult = {
   droppedFiles: [],
   firstSend: null,
 };
+
+const FIRST_SEND = {
+  formId: "0b5f2f0e-3a1c-4c47-9a57-8f2d7f1e6a01",
+  clientId: "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+  sentAt: new Date("2026-12-24T22:30:00.000Z"),
+  pain: "reported",
+} as const;
 
 const SUBMISSIONS_ADDRESS = "http://localhost/api/client/check-in-forms";
 const UNFINISHED_ADDRESS =
@@ -268,6 +276,76 @@ describe("OwnCheckInFormController.send", () => {
     expect(response.status).toBe(200);
     expect(discardFiles).toHaveBeenCalledExactlyOnceWith(dropped);
     expect(order).toEqual(["committed", "discarded"]);
+  });
+
+  it("tells the coach after a first send, once it is committed and its dropped files are deleted", async () => {
+    // arrange
+    const order: string[] = [];
+    const { ownCheckInFormController, discardFiles, tellCoach, unitOfWork } =
+      createController({
+        result: { status: "sent", droppedFiles: [], firstSend: FIRST_SEND },
+      });
+    unitOfWork.mockImplementation(async (work: () => Promise<unknown>) => {
+      const result = await work();
+      order.push("committed");
+      return result;
+    });
+    discardFiles.mockImplementation(async () => {
+      order.push("discarded");
+    });
+    tellCoach.mockImplementation(async () => {
+      order.push("told");
+    });
+
+    // act
+    const response = await ownCheckInFormController.send(
+      sendArgs(CLIENT_SESSION, validBody()),
+    );
+
+    // assert
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ status: "sent" });
+    expect(tellCoach).toHaveBeenCalledExactlyOnceWith(FIRST_SEND);
+    expect(order).toEqual(["committed", "discarded", "told"]);
+  });
+
+  it("tells nobody for a retry", async () => {
+    // arrange
+    const { ownCheckInFormController, tellCoach } = createController({
+      result: SENT,
+    });
+
+    // act
+    const response = await ownCheckInFormController.send(
+      sendArgs(CLIENT_SESSION, validBody()),
+    );
+
+    // assert
+    expect(response.status).toBe(200);
+    expect(tellCoach).not.toHaveBeenCalled();
+  });
+
+  it.each<SendCheckInFormResult>([
+    { status: "invalid", problems: [], attachmentsProblem: null },
+    {
+      status: "already-sent",
+      nextSend: { kind: "weekly-call", at: new Date("2026-12-28T08:00:00Z") },
+    },
+    { status: "sent-elsewhere", nextSend: null },
+    { status: "no-form" },
+    { status: "coaching-ended" },
+    { status: "no-client" },
+  ])("tells nobody when the send is refused as $status", async (result) => {
+    // arrange
+    const { ownCheckInFormController, tellCoach } = createController({
+      result,
+    });
+
+    // act
+    await ownCheckInFormController.send(sendArgs(CLIENT_SESSION, validBody()));
+
+    // assert
+    expect(tellCoach).not.toHaveBeenCalled();
   });
 
   it("lets a send that fails inside its unit of work fail the request", async () => {
@@ -803,6 +881,7 @@ function createController(options: {
       options.keepResult ?? { status: "kept", droppedFiles: [] },
     );
   const discardFiles = vi.fn().mockResolvedValue(undefined);
+  const tellCoach = vi.fn().mockResolvedValue(undefined);
   const unitOfWork = vi.fn((work: () => Promise<unknown>) => work());
   const ownCheckInFormController = new OwnCheckInFormController({
     readOwnCheckInFormUseCase: {
@@ -820,6 +899,9 @@ function createController(options: {
     discardCheckInFormAttachmentFilesUseCase: {
       execute: discardFiles,
     } as unknown as DiscardCheckInFormAttachmentFilesUseCase,
+    tellCoachFormSentUseCase: {
+      execute: tellCoach,
+    } satisfies Pick<TellCoachFormSentUseCase, "execute">,
     unitOfWork: unitOfWork as UnitOfWork,
   });
 
@@ -830,6 +912,7 @@ function createController(options: {
     readOwnUnfinished,
     keepUnfinished,
     discardFiles,
+    tellCoach,
     unitOfWork,
   };
 }
