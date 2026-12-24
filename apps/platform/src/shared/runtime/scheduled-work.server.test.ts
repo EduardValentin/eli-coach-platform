@@ -14,6 +14,7 @@ import {
 const FIRST_RUN_AFTER_MS = 30_000;
 const EVERY_MS = 30 * 60 * 1000;
 const NOW = new Date("2026-12-24T08:00:00.000Z");
+const TWO_MINUTES_LATER = new Date("2026-12-24T08:02:00.000Z");
 
 function recordingLogger() {
   const errors: [string, Record<string, unknown> | undefined][] = [];
@@ -50,19 +51,21 @@ function recordingRuns(failing: Partial<ScheduledWorkRunsPort> = {}) {
 function optionsWith({
   logger = recordingLogger(),
   runs = recordingRuns(),
+  clockPort = { now: () => NOW },
 }: {
   logger?: ReturnType<typeof recordingLogger>;
   runs?: ReturnType<typeof recordingRuns>;
+  clockPort?: { now(): Date };
 } = {}) {
   return {
     loggerPort: logger.loggerPort,
-    clockPort: { now: () => NOW },
+    clockPort,
     scheduledWorkRunsPort: runs.scheduledWorkRunsPort,
   };
 }
 
-function finishedWith(outcome: ScheduledRunOutcome) {
-  return ["finished", { work: "w", at: NOW, outcome }];
+function finishedWith(outcome: ScheduledRunOutcome, at = NOW) {
+  return ["finished", { work: "w", at, outcome }];
 }
 
 function countedWork(run: ScheduledWork["run"] = async () => undefined) {
@@ -156,6 +159,7 @@ describe("startScheduledWork", () => {
     // arrange
     vi.useFakeTimers();
     const runs = recordingRuns();
+    let now = NOW;
     let finishRun = () => {};
     const going = new Promise<void>((resolve) => {
       finishRun = resolve;
@@ -166,11 +170,15 @@ describe("startScheduledWork", () => {
 
       return going;
     });
-    startScheduledWork(work, optionsWith({ runs }));
+    startScheduledWork(
+      work,
+      optionsWith({ runs, clockPort: { now: () => now } }),
+    );
 
     // act
     await vi.advanceTimersByTimeAsync(FIRST_RUN_AFTER_MS);
     const recordedWhileGoing = [...runs.recorded];
+    now = TWO_MINUTES_LATER;
     finishRun();
     await vi.advanceTimersByTimeAsync(0);
 
@@ -180,7 +188,7 @@ describe("startScheduledWork", () => {
     expect(recordedWhileGoing).toEqual([started]);
     expect(runs.recorded).toEqual([
       started,
-      finishedWith({ kind: "succeeded", itemsFailed: null }),
+      finishedWith({ kind: "succeeded", itemsFailed: null }, TWO_MINUTES_LATER),
     ]);
   });
 
