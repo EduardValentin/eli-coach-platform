@@ -34,6 +34,9 @@ export function resultsDirectoryOf(runId: string): string {
   return resolve(e2eDirectory, "test-results", runId);
 }
 
+// Shared by the checkout's runs, so that --last-failed finds the previous one.
+export const lastRunFile = resolve(e2eDirectory, "test-results/.last-run.json");
+
 export function reportDirectoryOf(runId: string): string {
   return resolve(e2eDirectory, "playwright-report", runId);
 }

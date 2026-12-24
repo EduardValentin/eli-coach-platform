@@ -6,7 +6,11 @@ import {
   type RunMachine,
   type RunRequest,
 } from "./start-run";
-import { reportDirectoryOf, type WorkerSlot } from "./worker-slots";
+import {
+  lastRunFile,
+  reportDirectoryOf,
+  type WorkerSlot,
+} from "./worker-slots";
 
 const RUN_ID = "mabc12xy";
 const DEV_DATABASE = "eli_coach_platform";
@@ -18,6 +22,7 @@ const RUN_VARIABLES = [
   "E2E_APP_PORTS",
   "E2E_EMAIL_CAPTURE_PORT",
   "E2E_TEMPLATE_DATABASE",
+  "PLAYWRIGHT_LAST_RUN_OUTPUT_FILE",
 ];
 
 type PlaywrightRun = Parameters<RunMachine["runPlaywright"]>[0];
@@ -177,6 +182,7 @@ describe("startRun", () => {
         E2E_APP_PORTS: "51001",
         E2E_EMAIL_CAPTURE_PORT: "51002",
         E2E_TEMPLATE_DATABASE: TEMPLATE,
+        PLAYWRIGHT_LAST_RUN_OUTPUT_FILE: lastRunFile,
       },
     });
   });

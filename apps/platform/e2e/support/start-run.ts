@@ -18,6 +18,7 @@ import {
 } from "./suite-database-names";
 import { templateFingerprint } from "./template-fingerprint";
 import {
+  lastRunFile,
   reportDirectoryOf,
   resultsDirectoryOf,
   runDirectoryOf,
@@ -175,6 +176,7 @@ async function prepareAndRunPlaywright(
     E2E_APP_PORTS: ports.slice(0, -1).join(","),
     E2E_EMAIL_CAPTURE_PORT: String(ports.at(-1)),
     E2E_TEMPLATE_DATABASE: template,
+    PLAYWRIGHT_LAST_RUN_OUTPUT_FILE: lastRunFile,
   };
   // The slots are read from the environment here exactly as Playwright reads them.
   Object.assign(process.env, environment);
