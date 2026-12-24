@@ -5,8 +5,6 @@ import { StrictMode } from "react";
 import { createMemoryRouter, Outlet, RouterProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { VisitorAnalyticsTracker } from "./visitor-analytics-tracker";
-
 const CONFIG = {
   scriptSrc: "/_va/script.js",
   websiteId: "11111111-1111-4111-8111-111111111111",
@@ -24,8 +22,12 @@ type BuildPageView = (props: TrackedPageView) => TrackedPageView;
 
 const track = vi.fn<(build: BuildPageView) => Promise<unknown>>();
 const unhandledRejection = vi.fn();
+let VisitorAnalyticsTracker: typeof import("./visitor-analytics-tracker").VisitorAnalyticsTracker;
 
-beforeEach(() => {
+beforeEach(async () => {
+  // The module remembers one document's arrival, so each test loads it afresh.
+  vi.resetModules();
+  ({ VisitorAnalyticsTracker } = await import("./visitor-analytics-tracker"));
   track.mockReset().mockResolvedValue(undefined);
   unhandledRejection.mockReset();
   process.on("unhandledRejection", unhandledRejection);
@@ -120,6 +122,39 @@ describe("visitor analytics tracker", () => {
 
     // assert
     expect(track).toHaveBeenCalledTimes(1);
+  });
+
+  it("sends the external referrer once when the visitor leaves the public shell and returns", async () => {
+    // arrange
+    arriveFrom("https://www.google.com/search?q=evoa");
+    const router = renderSite("/pricing");
+    await act(() => router.navigate("/client"));
+
+    // act
+    await act(() => router.navigate("/privacy"));
+
+    // assert
+    expect(sentPageViews()).toMatchObject([
+      { referrer: "https://www.google.com/search", url: "/pricing" },
+      { referrer: "", url: "/privacy" },
+    ]);
+  });
+
+  it("keeps the external referrer for the return when nothing was sent before the visitor left", async () => {
+    // arrange
+    vi.stubGlobal("umami", undefined);
+    arriveFrom("https://www.google.com/search?q=evoa");
+    const router = renderSite("/pricing");
+    await act(() => router.navigate("/client"));
+    vi.stubGlobal("umami", { track });
+
+    // act
+    await act(() => router.navigate("/privacy"));
+
+    // assert
+    expect(sentPageViews()).toMatchObject([
+      { referrer: "https://www.google.com/search", url: "/privacy" },
+    ]);
   });
 
   it("sends the page view once when the script loads after mount", () => {

@@ -30,6 +30,9 @@ declare global {
   }
 }
 
+// document.referrer outlives the public shell, which unmounts in the portals.
+let isArrivalSent = false;
+
 export function VisitorAnalyticsTracker({
   config,
 }: {
@@ -62,12 +65,7 @@ function useSendPageViews(scriptSrc: string) {
     const pageView = {
       address: buildPageAddress({ pathname, search }),
       pathname,
-      referrer:
-        previous?.address ??
-        buildExternalReferrer({
-          origin: window.location.origin,
-          referrer: document.referrer,
-        }),
+      referrer: previous?.address ?? readUnsentExternalReferrer(),
       title: document.title,
     };
 
@@ -82,6 +80,7 @@ function useSendPageViews(scriptSrc: string) {
       }
 
       for (const pageView of pendingPageViews.current.splice(0)) {
+        isArrivalSent = true;
         void sendPageView(window.umami, pageView);
       }
     };
@@ -98,6 +97,15 @@ function useSendPageViews(scriptSrc: string) {
 
     return () => script?.removeEventListener("load", sendPendingPageViews);
   }, [pathname, scriptSrc]);
+}
+
+function readUnsentExternalReferrer(): string {
+  return isArrivalSent
+    ? ""
+    : buildExternalReferrer({
+        origin: window.location.origin,
+        referrer: document.referrer,
+      });
 }
 
 function findScript(src: string): HTMLScriptElement | undefined {
