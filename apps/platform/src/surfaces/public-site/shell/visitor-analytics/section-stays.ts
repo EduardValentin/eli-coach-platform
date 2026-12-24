@@ -1,7 +1,7 @@
 import type { VisitorEvent } from "~/shared/visitor-analytics/visitor-events";
 
 export type SectionStays = {
-  middleMovedTo(move: { section: string | null; at: number }): void;
+  middleMovedTo(section: string | null): void;
   holdElapsed(at: number): VisitorEvent[];
   hidden(at: number): VisitorEvent[];
   shown(at: number): void;
@@ -57,7 +57,7 @@ export function createSectionStays(): SectionStays {
   };
 
   return {
-    middleMovedTo({ section }) {
+    middleMovedTo(section) {
       sectionHoldingTheMiddle = section === currentSection ? null : section;
     },
 

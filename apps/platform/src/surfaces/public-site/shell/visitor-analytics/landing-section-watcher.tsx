@@ -65,7 +65,7 @@ export function LandingSectionWatcher(): null {
         }
 
         middleSection = section;
-        stays.middleMovedTo({ section, at: performance.now() });
+        stays.middleMovedTo(section);
         startHoldWhileVisible();
       },
       { rootMargin: "-50% 0px -50% 0px", threshold: 0 },

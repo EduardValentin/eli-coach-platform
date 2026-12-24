@@ -6,7 +6,7 @@ describe("section stays", () => {
   it("makes Hero current without a reached signal", () => {
     // arrange
     const stays = createSectionStays();
-    stays.middleMovedTo({ section: "Hero", at: 0 });
+    stays.middleMovedTo("Hero");
 
     // act
     const events = stays.holdElapsed(1000);
@@ -39,7 +39,7 @@ describe("section stays", () => {
     // arrange
     const stays = createSectionStays();
     makeCurrent(stays, { section: "Workouts", at: 0 });
-    stays.middleMovedTo({ section: "Nutrition", at: 2500 });
+    stays.middleMovedTo("Nutrition");
 
     // act
     const events = stays.holdElapsed(3500);
@@ -55,8 +55,8 @@ describe("section stays", () => {
     // arrange
     const stays = createSectionStays();
     makeCurrent(stays, { section: "Hero", at: 0 });
-    stays.middleMovedTo({ section: "Workouts", at: 5000 });
-    stays.middleMovedTo({ section: "Nutrition", at: 5400 });
+    stays.middleMovedTo("Workouts");
+    stays.middleMovedTo("Nutrition");
 
     // act
     const events = [...stays.holdElapsed(6400), ...stays.left(60_000)];
@@ -139,11 +139,11 @@ describe("section stays", () => {
   it("restarts the stay when shown", () => {
     // arrange
     const stays = createSectionStays();
-    stays.middleMovedTo({ section: "Workouts", at: 0 });
+    stays.middleMovedTo("Workouts");
     stays.holdElapsed(1000);
     const whenHidden = stays.hidden(5000);
     stays.shown(60_000);
-    stays.middleMovedTo({ section: "Nutrition", at: 63_000 });
+    stays.middleMovedTo("Nutrition");
 
     // act
     const afterShown = stays.holdElapsed(64_000);
@@ -162,7 +162,7 @@ describe("section stays", () => {
     // arrange
     const stays = createSectionStays();
     makeCurrent(stays, { section: "Hero", at: 0 });
-    stays.middleMovedTo({ section: "Workouts", at: 5000 });
+    stays.middleMovedTo("Workouts");
     stays.hidden(5500);
     stays.shown(60_000);
 
@@ -190,7 +190,7 @@ describe("section stays", () => {
     // arrange
     const stays = createSectionStays();
     makeCurrent(stays, { section: "Workouts", at: 0 });
-    stays.middleMovedTo({ section: null, at: 4000 });
+    stays.middleMovedTo(null);
 
     // act
     const events = makeCurrent(stays, { section: "Nutrition", at: 9000 });
@@ -206,8 +206,8 @@ describe("section stays", () => {
     // arrange
     const stays = createSectionStays();
     makeCurrent(stays, { section: "Workouts", at: 0 });
-    stays.middleMovedTo({ section: "Nutrition", at: 4000 });
-    stays.middleMovedTo({ section: null, at: 4500 });
+    stays.middleMovedTo("Nutrition");
+    stays.middleMovedTo(null);
 
     // act
     const events = [...stays.holdElapsed(5500), ...stays.left(7000)];
@@ -222,8 +222,8 @@ describe("section stays", () => {
     // arrange
     const stays = createSectionStays();
     makeCurrent(stays, { section: "Workouts", at: 0 });
-    stays.middleMovedTo({ section: "Nutrition", at: 4000 });
-    stays.middleMovedTo({ section: "Workouts", at: 4500 });
+    stays.middleMovedTo("Nutrition");
+    stays.middleMovedTo("Workouts");
 
     // act
     const events = [...stays.holdElapsed(5500), ...stays.left(7000)];
@@ -275,12 +275,11 @@ describe("section stays", () => {
   });
 });
 
-// The section takes the middle line a second before `at`, so it is current from `at`.
 function makeCurrent(
   stays: SectionStays,
   arrival: { section: string; at: number },
 ) {
-  stays.middleMovedTo({ section: arrival.section, at: arrival.at - 1000 });
+  stays.middleMovedTo(arrival.section);
 
   return stays.holdElapsed(arrival.at);
 }
