@@ -97,6 +97,18 @@ async function swipe(
 }
 
 describe("the lightbox", () => {
+  it("opens on the sheet layers so it shows above an open sheet", async () => {
+    // arrange
+    // act
+    await openAt("Front");
+
+    // assert
+    expect(lightbox()).toHaveClass("z-sheet");
+    expect(lightbox()).not.toHaveClass("z-50");
+    expect(lightbox().previousElementSibling).toHaveClass("z-sheet-overlay");
+    expect(lightbox().previousElementSibling).not.toHaveClass("z-50");
+  });
+
   it("shows the opened photo with its place in the set and the date", async () => {
     // arrange, act
     await openAt("Side");
