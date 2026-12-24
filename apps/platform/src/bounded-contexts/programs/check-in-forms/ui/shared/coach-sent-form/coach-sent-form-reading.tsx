@@ -68,10 +68,12 @@ function FileDownload({ file }: { file: SentCheckInFormFileView }) {
   );
 }
 
-function useReportOpening(clientId: string, formId: string) {
+/** Tells the server the coach has a sent form open; a reader with no form yet passes null. */
+export function useReportOpening(clientId: string, formId: string | null) {
   const submit = useSubmit();
 
   useEffect(() => {
+    if (formId === null) return;
     const action = coachCheckInFormOpeningPath({ clientId, formId });
 
     void submit(null, {
@@ -95,7 +97,6 @@ export function CoachSentFormReading({
   presentation,
 }: CoachSentFormReadingProps): ReactNode {
   const layout = LAYOUTS[presentation];
-  useReportOpening(client.clientId, form.formId);
 
   return (
     <div className="@container">

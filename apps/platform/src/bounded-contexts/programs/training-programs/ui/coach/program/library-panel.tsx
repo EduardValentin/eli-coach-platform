@@ -4,19 +4,13 @@ import {
   useId,
   useRef,
   useState,
-  type ReactNode,
   type Ref,
   type RefObject,
 } from "react";
 import { useDrag } from "react-dnd";
 
-import {
-  Sheet,
-  SheetContent,
-  SheetTitle,
-} from "~/shared/design-system/overlays";
 import { EmptyState } from "~/shared/design-system/portal";
-import { cn, WIDGET_TITLE_CLASS } from "~/shared/design-system/lib";
+import { cn } from "~/shared/design-system/lib";
 import {
   Badge,
   Button,
@@ -48,6 +42,11 @@ import {
   counted,
   musclesAndEquipmentText,
 } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/program-view";
+import {
+  SidePanelFrame,
+  SidePanelTitle,
+  type SidePanelPresentation,
+} from "~/bounded-contexts/programs/training-programs/ui/shared/side-panel/side-panel-frame";
 
 import {
   AnnouncementRegion,
@@ -61,10 +60,8 @@ import { LIBRARY_EXERCISE, type LibraryItem } from "./session-dnd";
 import { usePendingFocus } from "./use-pending-focus";
 import type { LibraryPurpose } from "./use-library-panel";
 
-type LibraryPresentation = "pane" | "drawer";
-
 type LibraryPanelProps = {
-  presentation: LibraryPresentation;
+  presentation: SidePanelPresentation;
   purpose: LibraryPurpose | null;
   libraryExercises: readonly LibraryExercise[];
   libraryEquipment: readonly Equipment[];
@@ -382,72 +379,6 @@ function FiltersPopover({
   );
 }
 
-type FrameProps = {
-  presentation: LibraryPresentation;
-  headingId: string;
-  onClose: () => void;
-  onDrawerCloseAutoFocus?: (event: Event) => void;
-  children: ReactNode;
-};
-
-function LibraryFrame({
-  presentation,
-  headingId,
-  onClose,
-  onDrawerCloseAutoFocus,
-  children,
-}: FrameProps) {
-  if (presentation === "pane") {
-    return (
-      <aside
-        aria-labelledby={headingId}
-        className="flex w-80 max-w-[40%] shrink-0 flex-col border-l border-border-default bg-surface-base"
-      >
-        {children}
-      </aside>
-    );
-  }
-
-  return (
-    <Sheet onOpenChange={(open) => !open && onClose()} open>
-      <SheetContent
-        aria-describedby={undefined}
-        className="bg-surface-base p-0 sm:max-w-sm"
-        onCloseAutoFocus={onDrawerCloseAutoFocus}
-      >
-        {children}
-      </SheetContent>
-    </Sheet>
-  );
-}
-
-function LibraryHeading({
-  presentation,
-  headingId,
-}: {
-  presentation: LibraryPresentation;
-  headingId: string;
-}) {
-  if (presentation === "drawer") {
-    return (
-      <SheetTitle
-        className={cn(
-          WIDGET_TITLE_CLASS,
-          "flex min-h-12 items-center font-body",
-        )}
-      >
-        Exercise library
-      </SheetTitle>
-    );
-  }
-
-  return (
-    <h2 className={WIDGET_TITLE_CLASS} id={headingId}>
-      Exercise library
-    </h2>
-  );
-}
-
 export function LibraryPanel({
   presentation,
   purpose,
@@ -518,7 +449,7 @@ export function LibraryPanel({
   }
 
   return (
-    <LibraryFrame
+    <SidePanelFrame
       headingId={headingId}
       onClose={onClose}
       onDrawerCloseAutoFocus={onDrawerCloseAutoFocus}
@@ -529,7 +460,9 @@ export function LibraryPanel({
           <AnnouncementRegion message={drawerAnnouncement.message} />
         )}
         <div className="grid grid-cols-[minmax(0,1fr)] gap-3 border-b border-border-subtle p-4">
-          <LibraryHeading headingId={headingId} presentation={presentation} />
+          <SidePanelTitle headingId={headingId} presentation={presentation}>
+            Exercise library
+          </SidePanelTitle>
           {purpose && (
             <p className="sr-only" id={purposeId}>
               {purpose.label}
@@ -582,6 +515,6 @@ export function LibraryPanel({
           )}
         </div>
       </div>
-    </LibraryFrame>
+    </SidePanelFrame>
   );
 }

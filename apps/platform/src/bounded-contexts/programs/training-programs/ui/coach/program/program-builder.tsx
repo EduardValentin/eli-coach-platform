@@ -8,7 +8,14 @@ import { Sheet, SheetTrigger } from "~/shared/design-system/overlays";
 import { PortalBackLink } from "~/shared/design-system/portal";
 import { buttonVariants, SkipLink } from "~/shared/design-system/primitives";
 import { ArrowRight, ListTree, Pencil } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { DndProvider } from "react-dnd";
 import { TouchBackend } from "react-dnd-touch-backend";
 import { Link } from "react-router";
@@ -37,6 +44,7 @@ import {
 import type { ProgramDraftView } from "~/bounded-contexts/programs/training-programs/public/program-draft";
 import { calendarDayOf } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/calendar-days";
 import { ExerciseDetailProvider } from "~/bounded-contexts/programs/training-programs/ui/shared/program-view/exercise-detail";
+import type { SidePanelPresentation } from "~/bounded-contexts/programs/training-programs/ui/shared/side-panel/side-panel-frame";
 
 import { newBuilderId } from "./builder-editing";
 import { AddBlockDialog } from "./add-block-dialog";
@@ -62,7 +70,12 @@ import {
   sectionTitle,
   type EditorSection,
 } from "./editor-section";
-import { clientName, EditorTopBar, type BuilderClient } from "./editor-top-bar";
+import {
+  clientName,
+  EditorTopBar,
+  type BuilderClient,
+  type TopBarSidePanel,
+} from "./editor-top-bar";
 import { LeaveWarning } from "./leave-warning";
 import { LibraryPanel } from "./library-panel";
 import { PlaceHeadingContext } from "./place-heading";
@@ -195,7 +208,15 @@ function railViewOf(
   };
 }
 
-function ProgramBuilder({ view }: { view: DraftView }) {
+/** A panel another part of the app puts beside the draft, in the library's place while it is open. */
+type DraftSidePanel = TopBarSidePanel & {
+  onClose: () => void;
+  render: (presentation: SidePanelPresentation) => ReactNode;
+};
+
+type ProgramBuilderProps = { view: DraftView; sidePanel: DraftSidePanel };
+
+function ProgramBuilder({ view, sidePanel }: ProgramBuilderProps) {
   const builder = useBuilderState(view);
   const { draft, saving, selected } = builder;
   const findings = useDraftFindings(builder);
@@ -259,12 +280,19 @@ function ProgramBuilder({ view }: { view: DraftView }) {
     builder.mode === "structure" &&
     block !== undefined &&
     !hasEnded(builder.standings, blocks.indexOf(block));
+  // The slot beside the draft holds one panel: the side panel while it is
+  // open, the library otherwise, as the coach left it.
+  const libraryShows = editsBlock && panel.visible && !sidePanel.open;
+  const presentation: SidePanelPresentation = panel.isWide ? "pane" : "drawer";
   const sessionOpening: SessionOpening = {
     openSessionId,
     onOpenSession: (sessionId) =>
       block &&
       setOpenSessions((current) => ({ ...current, [block.id]: sessionId })),
-    onOpenLibrary: panel.openFor,
+    onOpenLibrary: (target) => {
+      sidePanel.onClose();
+      panel.openFor(target);
+    },
     libraryTarget: panel.panelTarget?.target ?? null,
   };
 
@@ -279,6 +307,16 @@ function ProgramBuilder({ view }: { view: DraftView }) {
       builder.mode,
     );
   }, [placeTitle, view.client, builder.mode]);
+
+  function toggleLibrary() {
+    if (!sidePanel.open) {
+      panel.toggle();
+
+      return;
+    }
+    sidePanel.onClose();
+    panel.show();
+  }
 
   function addFromLibrary(
     exercise: LibraryExercise,
@@ -362,7 +400,7 @@ function ProgramBuilder({ view }: { view: DraftView }) {
             }}
             library={
               editsBlock
-                ? { open: panel.visible, onToggle: panel.toggle }
+                ? { open: libraryShows, onToggle: toggleLibrary }
                 : null
             }
             onOverview={
@@ -396,6 +434,7 @@ function ProgramBuilder({ view }: { view: DraftView }) {
               </SheetTrigger>
             }
             saving={saving}
+            sidePanel={sidePanel}
             versionNumber={view.versionNumber}
           />
           <div className="flex min-h-0 flex-1 flex-row gap-0">
@@ -428,14 +467,14 @@ function ProgramBuilder({ view }: { view: DraftView }) {
                 />
               </div>
             </main>
-            {block && editsBlock && panel.visible && (
+            {block && libraryShows && (
               <LibraryPanel
                 libraryEquipment={builder.libraryEquipment}
                 libraryExercises={builder.libraryExercises}
                 onAdd={addFromLibrary}
                 onClose={panel.close}
                 onDrawerCloseAutoFocus={panel.focusAfterDrawerCloses}
-                presentation={panel.isWide ? "pane" : "drawer"}
+                presentation={presentation}
                 purpose={libraryPurpose(
                   block,
                   panel.panelTarget,
@@ -444,6 +483,7 @@ function ProgramBuilder({ view }: { view: DraftView }) {
                 searchRef={panel.search}
               />
             )}
+            {sidePanel.open && sidePanel.render(presentation)}
           </div>
           <AddBlockDialog
             lastBlock={blocks.at(-1)}
@@ -526,14 +566,22 @@ function NoProgramYet({ view }: { view: NoProgramView }) {
   );
 }
 
-export function ProgramBuilderView({ view }: { view: ProgramDraftView }) {
+type ProgramBuilderViewProps = {
+  view: ProgramDraftView;
+  sidePanel: DraftSidePanel;
+};
+
+export function ProgramBuilderView({
+  view,
+  sidePanel,
+}: ProgramBuilderViewProps) {
   if (view.state === "no-program") return <NoProgramYet view={view} />;
 
   return (
     <DndProvider backend={TouchBackend} options={{ enableMouseEvents: true }}>
       <EditorAnnouncerProvider>
         <ExerciseDetailProvider footer={libraryLinkFooter}>
-          <ProgramBuilder view={view} />
+          <ProgramBuilder sidePanel={sidePanel} view={view} />
         </ExerciseDetailProvider>
       </EditorAnnouncerProvider>
     </DndProvider>

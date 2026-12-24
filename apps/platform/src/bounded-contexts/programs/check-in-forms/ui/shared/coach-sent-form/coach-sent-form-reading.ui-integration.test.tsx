@@ -39,6 +39,7 @@ import { viewerIsIn } from "~test-support/program-reader";
 import {
   CoachSentFormReading,
   useCoachSentMoment,
+  useReportOpening,
 } from "./coach-sent-form-reading";
 
 type ReadingProps = ComponentProps<typeof CoachSentFormReading>;
@@ -126,6 +127,7 @@ function Reader({
   presentation,
 }: Pick<ReadingProps, "form" | "presentation">) {
   const [shown, setShown] = useState(form);
+  useReportOpening(CLIENT.clientId, shown.formId);
 
   return (
     <>

@@ -10,6 +10,7 @@ import {
   within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { PanelRight } from "lucide-react";
 import { createRef } from "react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
@@ -90,6 +91,12 @@ function renderTopBar({ shown, clientProfile }: Arrangement) {
           onRestore: () => {},
         }}
         saving={SAVING}
+        sidePanel={{
+          label: "Side panel",
+          icon: PanelRight,
+          open: false,
+          onToggle: () => {},
+        }}
         versionNumber={1}
       />
     </MemoryRouter>,

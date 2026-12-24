@@ -40,7 +40,7 @@ import {
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import { Toaster } from "~/shared/design-system/toast";
 
-import ProgramBuilderRoute from "./program-builder-page";
+import ProgramBuilderRoute from "~/surfaces/coach-portal/pages/client-program-builder/client-program-builder";
 import { stubMatchMedia } from "~test-support/viewport";
 
 type User = ReturnType<typeof userEvent.setup>;

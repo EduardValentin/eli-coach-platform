@@ -9,6 +9,7 @@ import type { ClientSentCheckInFormView } from "~/bounded-contexts/programs/chec
 import {
   CoachSentFormReading,
   useCoachSentMoment,
+  useReportOpening,
 } from "~/bounded-contexts/programs/check-in-forms/ui/shared/coach-sent-form/coach-sent-form-reading";
 
 import { COACH_CHECK_IN_FORM_COPY } from "./coach-check-in-form-copy";
@@ -47,6 +48,7 @@ function CheckInFormNotFound({ clientId }: { clientId: string }) {
 
 function SentCheckInForm({ client, formId, form }: SentCheckInFormProps) {
   const sentMoment = useCoachSentMoment(form.sentAt);
+  useReportOpening(client.clientId, formId);
 
   return (
     <div className="w-full pb-12">

@@ -1,5 +1,10 @@
-import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
+import type {
+  ActionFunctionArgs,
+  ClientLoaderFunctionArgs,
+  LoaderFunctionArgs,
+} from "react-router";
 
+import { fetcherOutcomeOf } from "~/shared/http";
 import {
   handleHttpErrorResponse,
   throwMethodNotAllowedResponse,
@@ -18,4 +23,12 @@ export async function loader(args: LoaderFunctionArgs) {
       .get(checkInFormsContext)
       .coachCheckInFormsController.loadClientLatestCheckInForm(args),
   );
+}
+
+export function clientLoader({ serverLoader }: ClientLoaderFunctionArgs) {
+  return fetcherOutcomeOf(serverLoader);
+}
+
+export function shouldRevalidate() {
+  return false;
 }
