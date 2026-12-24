@@ -386,9 +386,9 @@ bootstrap SQL, migrations or seeds change. Each test starts from a clean
 database: every table is emptied and the seeds are applied again, as the
 migration role. Stored files go to the run's own folders under
 `e2e/.runtime/runs/<run id>`. The run drops its databases and removes those
-folders when it ends; a later run drops any databases left behind by a run that
-died, once they are more than two hours old, and templates unused for seven
-days. Results and the report are in `e2e/test-results/<run id>` and
+folders when it ends; a later run drops any run databases more than two hours
+old, so a run open longer than that loses its databases when another run starts.
+It also drops templates unused for seven days. Results and the report are in `e2e/test-results/<run id>` and
 `e2e/playwright-report/<run id>`; the run prints its id and report folder at the
 start, and folders older than seven days are removed.
 
