@@ -1,5 +1,5 @@
 {
-  "id": "a04b3a6c-4379-4e02-ac0c-b8ccc780816a",
+  "id": "037d4475-6fb1-47f0-a47f-55ab0c2125b9",
   "prevId": "0d0d8d18-b1d5-48b6-97a6-6d97e5226163",
   "version": "7",
   "dialect": "postgresql",
@@ -2440,124 +2440,6 @@
       },
       "isRLSEnabled": false
     },
-    "app.check_in_form_reminders": {
-      "name": "check_in_form_reminders",
-      "schema": "app",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "notice_id": {
-          "name": "notice_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "reminded_at": {
-          "name": "reminded_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "email_status": {
-          "name": "email_status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "email_attempts": {
-          "name": "email_attempts",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "email_first_attempt_at": {
-          "name": "email_first_attempt_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "email_last_attempt_at": {
-          "name": "email_last_attempt_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "email_last_failure": {
-          "name": "email_last_failure",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "check_in_form_reminders_notice_id_unique": {
-          "name": "check_in_form_reminders_notice_id_unique",
-          "columns": [
-            {
-              "expression": "notice_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "check_in_form_reminders_waiting_email_last_attempt_at_index": {
-          "name": "check_in_form_reminders_waiting_email_last_attempt_at_index",
-          "columns": [
-            {
-              "expression": "email_last_attempt_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"app\".\"check_in_form_reminders\".\"email_status\" = 'waiting'",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "check_in_form_reminders_notice_id_check_in_form_due_notices_id_fk": {
-          "name": "check_in_form_reminders_notice_id_check_in_form_due_notices_id_fk",
-          "tableFrom": "check_in_form_reminders",
-          "tableTo": "check_in_form_due_notices",
-          "schemaTo": "app",
-          "columnsFrom": [
-            "notice_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "check_in_form_reminders_email_status_check": {
-          "name": "check_in_form_reminders_email_status_check",
-          "value": "\"app\".\"check_in_form_reminders\".\"email_status\" in ('waiting', 'sent', 'failed', 'not-needed')"
-        },
-        "check_in_form_reminders_email_attempts_check": {
-          "name": "check_in_form_reminders_email_attempts_check",
-          "value": "\"app\".\"check_in_form_reminders\".\"email_attempts\" >= 0"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "app.check_in_forms": {
       "name": "check_in_forms",
       "schema": "app",
@@ -2673,6 +2555,12 @@
         "anything_else": {
           "name": "anything_else",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "coach_opened_at": {
+          "name": "coach_opened_at",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         }

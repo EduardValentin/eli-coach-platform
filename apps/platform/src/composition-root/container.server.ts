@@ -50,6 +50,7 @@ import {
 } from "~/composition-root/runtime-environment";
 import { EVOA_FITNESS_PRIVACY_EMAIL } from "~/shared/brand";
 import { Sha256DocumentHasherAdapter } from "~/shared/documents/sha256-document-hasher-adapter.server";
+import { startScheduledWork } from "~/shared/runtime/scheduled-work.server";
 
 export type PlatformContainer = {
   access: AccessComposition;
@@ -61,6 +62,7 @@ export type PlatformContainer = {
   programs: ProgramsComposition;
   sales: SalesComposition;
   scheduling: SchedulingComposition;
+  startScheduledWork: () => void;
 };
 
 let platformContainer: PlatformContainer | null = null;
@@ -170,11 +172,14 @@ export function createPlatformContainer(options: {
     clientLookupFacade: clients.facades.clientLookupFacade,
     clientMediaConfig: environment,
     clockPort: systemClockAdapter,
+    coachBellFacade: clients.facades.coachBellFacade,
+    coachEmail: environment.ASSESSMENT_CALL_COACH_EMAIL,
     coachingEndedFacade: sales.facades.coachingEndedFacade,
     contactEmail: environment.PRODUCT_EMAIL_REPLY_TO,
     database: database.client,
     exerciseVideosConfig: environment,
     loggerPort: consoleLoggerAdapter,
+    openSlotsFacade: scheduling.facades.openSlotsFacade,
     paidPeriodFacade: sales.facades.paidPeriodFacade,
     productEmailPort,
     programWorkStartFacade: sales.facades.programWorkStartFacade,
@@ -199,6 +204,15 @@ export function createPlatformContainer(options: {
     programs,
     sales,
     scheduling,
+    startScheduledWork: () => {
+      for (const work of programs.scheduledWork) {
+        startScheduledWork(work, {
+          loggerPort: consoleLoggerAdapter,
+          clockPort: systemClockAdapter,
+          scheduledWorkRunsPort: operations.facades.scheduledWorkRunsFacade,
+        });
+      }
+    },
   };
 }
 
@@ -215,7 +229,7 @@ export function startedPlatformContainer(): PlatformContainer {
 
   if (!scheduledWorkStarted) {
     scheduledWorkStarted = true;
-    container.programs.startScheduledWork();
+    container.startScheduledWork();
   }
 
   return container;

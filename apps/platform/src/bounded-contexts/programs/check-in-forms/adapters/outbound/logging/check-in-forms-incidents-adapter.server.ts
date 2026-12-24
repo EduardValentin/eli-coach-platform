@@ -4,6 +4,7 @@ import type {
 } from "~/bounded-contexts/programs/check-in-forms/domain/check-in-form";
 import type { FormDueNoticeIncidentsPort } from "~/bounded-contexts/programs/check-in-forms/domain/form-due-notice";
 import type { FormReminderIncidentsPort } from "~/bounded-contexts/programs/check-in-forms/domain/form-reminder";
+import type { FormSentNoticeIncidentsPort } from "~/bounded-contexts/programs/check-in-forms/domain/form-sent-notice";
 import type { NoticeEmailIncidentsPort } from "~/bounded-contexts/programs/check-in-forms/domain/notice-email";
 import {
   errorClassOf,
@@ -16,7 +17,8 @@ export class CheckInFormsIncidentsAdapter
     AttachmentIncidentsPort,
     FormIncidentsPort,
     FormDueNoticeIncidentsPort,
-    FormReminderIncidentsPort
+    FormReminderIncidentsPort,
+    FormSentNoticeIncidentsPort
 {
   readonly formDueEmailIncidents: NoticeEmailIncidentsPort = {
     emailAttemptFailed: ({ clientId, id, failure, cause }) => {
@@ -94,6 +96,18 @@ export class CheckInFormsIncidentsAdapter
     });
   }
 
+  formOpeningNotRecorded({
+    error,
+    formId,
+  }: Parameters<FormIncidentsPort["formOpeningNotRecorded"]>[0]) {
+    this.loggerPort.error("Check-in form opening could not be recorded.", {
+      eventCategory: "check_in_form_opening_not_recorded",
+      errorClass: errorClassOf(error),
+      ...errorCodeOf(error),
+      formId,
+    });
+  }
+
   noticeNotSaved({
     clientId,
     cause,
@@ -128,5 +142,23 @@ export class CheckInFormsIncidentsAdapter
     return cause === undefined
       ? {}
       : { errorClass: errorClassOf(cause), ...errorCodeOf(cause) };
+  }
+
+  formSentNoticeFailed({
+    formId,
+    clientId,
+    channel,
+    reason,
+  }: Parameters<FormSentNoticeIncidentsPort["formSentNoticeFailed"]>[0]) {
+    this.loggerPort.warn(
+      "Telling the coach of a sent check-in form failed on one channel; it is not tried again.",
+      {
+        formId,
+        clientId,
+        errorCategory: "check_in_form_sent_notice_failed",
+        channel,
+        reason,
+      },
+    );
   }
 }

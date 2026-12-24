@@ -82,6 +82,48 @@ const DECEMBER_31_NOON = new Date("2026-12-31T12:00:00.000Z");
 const LONDON_0759_ON_1_JANUARY = new Date("2027-01-01T07:59:00.000Z");
 const LONDON_0800_ON_1_JANUARY = new Date("2027-01-01T08:00:00.000Z");
 
+/** The operator's three queries, character for character as in docs/PROD_OPERATIONS.md. */
+const SCHEDULED_WORK_QUERY = `select work, last_started_at, last_finished_at, last_outcome,
+  last_error_class, last_error_code, last_succeeded_at, last_items_failed,
+  now() - last_finished_at as since_last_finish,
+  last_finished_at is null or last_started_at > last_finished_at as running_or_stopped
+from app.scheduled_work_runs
+order by work
+limit 20;`;
+const DUE_NOTICES_QUERY = `select id, client_id, noticed_at, email_attempts,
+  email_last_attempt_at, email_last_failure
+from app.check_in_form_due_notices
+where email_status = 'waiting'
+order by noticed_at
+limit 100;`;
+const FAILED_NOTICES_QUERY = `select id, client_id, noticed_at, email_attempts,
+  email_last_attempt_at, email_last_failure
+from app.check_in_form_due_notices
+where email_status = 'failed'
+order by email_last_attempt_at desc
+limit 100;`;
+
+const SCHEDULED_WORK_COLUMNS = [
+  "work",
+  "last_started_at",
+  "last_finished_at",
+  "last_outcome",
+  "last_error_class",
+  "last_error_code",
+  "last_succeeded_at",
+  "last_items_failed",
+  "since_last_finish",
+  "running_or_stopped",
+];
+const NOTICE_COLUMNS = [
+  "id",
+  "client_id",
+  "noticed_at",
+  "email_attempts",
+  "email_last_attempt_at",
+  "email_last_failure",
+];
+
 type NoticeRow = {
   id: string;
   lastFormId: string | null;
@@ -416,6 +458,83 @@ describe("form-due notice integration", () => {
       ]);
     });
 
+    it("the operator's listing shows a waiting notice as due and a given-up notice as failed", async () => {
+      // arrange
+      const clientId = await anaPublished();
+      await suite.wireMock.stub(resendRejects(DUE_EMAIL_KEYS));
+
+      // act
+      await checkAt(LONDON_0800_ON_THE_DUE_DAY);
+      const dueAfterOneAttempt = await listed(DUE_NOTICES_QUERY);
+      const failedAfterOneAttempt = await listed(FAILED_NOTICES_QUERY);
+      await checkAt(LATE_ON_THE_DUE_DAY);
+      await checkAt(AT_23_HOURS);
+      const dueAfterGivingUp = await listed(DUE_NOTICES_QUERY);
+      const failedAfterGivingUp = await listed(FAILED_NOTICES_QUERY);
+      const scheduledWork = await listed(SCHEDULED_WORK_QUERY);
+
+      // assert
+      expect(dueAfterOneAttempt).toEqual([
+        {
+          id: expect.any(String),
+          client_id: clientId,
+          noticed_at: LONDON_0800_ON_THE_DUE_DAY,
+          email_attempts: 1,
+          email_last_attempt_at: LONDON_0800_ON_THE_DUE_DAY,
+          email_last_failure: "rejected",
+        },
+      ]);
+      expect(failedAfterOneAttempt).toEqual([]);
+      expect(dueAfterGivingUp).toEqual([]);
+      expect(failedAfterGivingUp).toEqual([
+        {
+          ...dueAfterOneAttempt[0],
+          email_attempts: 2,
+          email_last_attempt_at: LATE_ON_THE_DUE_DAY,
+        },
+      ]);
+      expect(scheduledWork).toContainEqual(
+        expect.objectContaining({
+          work: "check-in-form-due-notices",
+          last_outcome: "succeeded",
+          running_or_stopped: false,
+        }),
+      );
+      expect(
+        [dueAfterOneAttempt, failedAfterGivingUp, scheduledWork].map(([row]) =>
+          Object.keys(row ?? {}),
+        ),
+      ).toEqual([NOTICE_COLUMNS, NOTICE_COLUMNS, SCHEDULED_WORK_COLUMNS]);
+    });
+
+    it("the operator's listing counts the notice a run could not save, and Maria's is saved in that run", async () => {
+      // arrange
+      const { anasClientId, mariasClientId } = await anaAndMariaPublished(
+        programs,
+        library,
+        PUBLISHED_AT,
+      );
+      await refuseNoticesOf(anasClientId);
+
+      // act
+      try {
+        await checkAt(LONDON_0800_ON_THE_DUE_DAY);
+      } finally {
+        await allowEveryNotice();
+      }
+
+      // assert
+      expect(await listed(SCHEDULED_WORK_QUERY)).toContainEqual(
+        expect.objectContaining({
+          work: "check-in-form-due-notices",
+          last_outcome: "succeeded",
+          last_items_failed: 1,
+        }),
+      );
+      expect(await noticesOf(anasClientId)).toEqual([]);
+      expect(await noticesOf(mariasClientId)).toHaveLength(1);
+    });
+
     it("sends Maria's email in the run in which Ana's is rejected before it", async () => {
       // arrange
       const { anasClientId, mariasClientId } = await anaAndMariaPublished(
@@ -495,6 +614,25 @@ function noticesOf(clientId: string): Promise<NoticeRow[]> {
       order by noticed_at`,
     values: [clientId],
   });
+}
+
+async function refuseNoticesOf(clientId: string): Promise<void> {
+  await suite.postgres.executeSql({
+    sql: `alter table app.check_in_form_due_notices
+      add constraint check_in_form_due_notices_refused
+      check (client_id <> '${clientId}') not valid`,
+  });
+}
+
+async function allowEveryNotice(): Promise<void> {
+  await suite.postgres.executeSql({
+    sql: `alter table app.check_in_form_due_notices
+      drop constraint check_in_form_due_notices_refused`,
+  });
+}
+
+function listed(query: string): Promise<Record<string, unknown>[]> {
+  return suite.postgres.queryRows({ sql: query, values: [] });
 }
 
 /** Her client record's time zone, which no entry point changes. */

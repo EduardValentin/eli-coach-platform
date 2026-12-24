@@ -9,10 +9,9 @@ import type {
 } from "~/bounded-contexts/programs/check-in-forms/domain/notice-email";
 import { CLIENT_CHECK_IN_FORM_PATH } from "~/bounded-contexts/programs/check-in-forms/public/paths";
 
+import { answerWithinDeadline } from "./answer-within-deadline.server";
 import { createFormDueEmailContent } from "./form-due-email.server";
 import { createFormReminderEmailContent } from "./form-reminder-email.server";
-
-const ANSWER_WITHIN_MS = 10_000;
 
 type EmailNoticeOptions = {
   appBasePath: string;
@@ -57,16 +56,7 @@ export class EmailNoticeAdapter<
   ) {}
 
   async deliver(delivery: Delivery<E>): Promise<DeliveryOutcome> {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const deadline = new Promise<"timed-out">((resolve) => {
-      timer = setTimeout(() => resolve("timed-out"), ANSWER_WITHIN_MS);
-    });
-
-    try {
-      return await Promise.race([this.send(delivery), deadline]);
-    } finally {
-      clearTimeout(timer);
-    }
+    return answerWithinDeadline(() => this.send(delivery));
   }
 
   private async send({ email, client }: Delivery<E>): Promise<DeliveryOutcome> {

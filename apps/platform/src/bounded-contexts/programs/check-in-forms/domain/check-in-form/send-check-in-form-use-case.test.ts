@@ -288,7 +288,11 @@ describe("SendCheckInFormUseCase", () => {
     );
 
     // assert
-    expect(result).toEqual({ status: "sent", droppedFiles: [] });
+    expect(result).toEqual({
+      status: "sent",
+      droppedFiles: [],
+      firstSend: expect.any(Object),
+    });
     expect(checkInForms.added.map((form) => form.toSnapshot())).toEqual([
       {
         id: "form-1",
@@ -301,6 +305,67 @@ describe("SendCheckInFormUseCase", () => {
         answers: expect.objectContaining({ wentWell: "Kept every session" }),
       },
     ]);
+  });
+
+  it("reports the first send with the form's id, the client, the moment and that pain was reported", async () => {
+    // arrange
+    const { sendCheckInFormUseCase, clock } = createSendCheckInForm();
+
+    // act
+    const result = await sendCheckInFormUseCase.execute(
+      sending({
+        sendId: "send-1",
+        draft: {
+          ...DRAFT,
+          pain: true,
+          painWhere: "Left knee",
+          painWhen: "Squats",
+        },
+      }),
+    );
+
+    // assert
+    expect(result).toEqual({
+      status: "sent",
+      droppedFiles: [],
+      firstSend: {
+        formId: "form-1",
+        clientId: "client-1",
+        sentAt: clock.at,
+        pain: "reported",
+      },
+    });
+  });
+
+  it("reports no pain when she reported none", async () => {
+    // arrange
+    const { sendCheckInFormUseCase } = createSendCheckInForm();
+
+    // act
+    const result = await sendCheckInFormUseCase.execute(
+      sending({ sendId: "send-1" }),
+    );
+
+    // assert
+    expect(result).toMatchObject({ firstSend: { pain: "none" } });
+  });
+
+  it("reports no first send for a retry of the same send", async () => {
+    // arrange
+    const { sendCheckInFormUseCase } = createSendCheckInForm();
+    await sendCheckInFormUseCase.execute(sending({ sendId: "send-1" }));
+
+    // act
+    const result = await sendCheckInFormUseCase.execute(
+      sending({ sendId: "send-1" }),
+    );
+
+    // assert
+    expect(result).toEqual({
+      status: "sent",
+      droppedFiles: [],
+      firstSend: null,
+    });
   });
 
   it("refuses a second form before that call and says she can send again at its time", async () => {
@@ -337,7 +402,11 @@ describe("SendCheckInFormUseCase", () => {
     );
 
     // assert
-    expect(result).toEqual({ status: "sent", droppedFiles: [] });
+    expect(result).toEqual({
+      status: "sent",
+      droppedFiles: [],
+      firstSend: expect.any(Object),
+    });
     expect(addedTurns(checkInForms)).toEqual([
       { weeklyCallId: "call-7-dec", planWeek: 1 },
       { weeklyCallId: "call-14-dec", planWeek: 1 },
@@ -356,7 +425,11 @@ describe("SendCheckInFormUseCase", () => {
     );
 
     // assert
-    expect(result).toEqual({ status: "sent", droppedFiles: [] });
+    expect(result).toEqual({
+      status: "sent",
+      droppedFiles: [],
+      firstSend: expect.any(Object),
+    });
     expect(addedTurns(checkInForms)).toEqual([
       { weeklyCallId: null, planWeek: 1 },
     ]);
@@ -444,7 +517,11 @@ describe("SendCheckInFormUseCase", () => {
       status: "already-sent",
       nextSend: { kind: "plan-week", day: CalendarDay.of(2027, 4, 2) },
     });
-    expect(nextMidnight).toEqual({ status: "sent", droppedFiles: [] });
+    expect(nextMidnight).toEqual({
+      status: "sent",
+      droppedFiles: [],
+      firstSend: expect.any(Object),
+    });
     expect(addedTurns(checkInForms)).toEqual([
       { weeklyCallId: null, planWeek: 1 },
       { weeklyCallId: null, planWeek: 2 },
@@ -467,8 +544,16 @@ describe("SendCheckInFormUseCase", () => {
     );
 
     // assert
-    expect(unknownZoneResult).toEqual({ status: "sent", droppedFiles: [] });
-    expect(noZoneResult).toEqual({ status: "sent", droppedFiles: [] });
+    expect(unknownZoneResult).toEqual({
+      status: "sent",
+      droppedFiles: [],
+      firstSend: expect.any(Object),
+    });
+    expect(noZoneResult).toEqual({
+      status: "sent",
+      droppedFiles: [],
+      firstSend: expect.any(Object),
+    });
     expect(addedTurns(unknownZone.checkInForms)).toEqual([
       { weeklyCallId: null, planWeek: 1 },
     ]);
@@ -498,7 +583,11 @@ describe("SendCheckInFormUseCase", () => {
     );
 
     // assert
-    expect(result).toEqual({ status: "sent", droppedFiles: [] });
+    expect(result).toEqual({
+      status: "sent",
+      droppedFiles: [],
+      firstSend: null,
+    });
     expect(checkInForms.added).toHaveLength(1);
     expect(attachments.ties).toEqual([
       { formId: "form-1", attachmentIds: ["b", "a"] },
@@ -663,7 +752,11 @@ describe("SendCheckInFormUseCase with her files", () => {
     );
 
     // assert
-    expect(result).toEqual({ status: "sent", droppedFiles: [] });
+    expect(result).toEqual({
+      status: "sent",
+      droppedFiles: [],
+      firstSend: expect.any(Object),
+    });
     expect(checkInForms.added.map((form) => form.toSnapshot().id)).toEqual([
       "form-1",
     ]);
@@ -683,7 +776,11 @@ describe("SendCheckInFormUseCase with her files", () => {
     );
 
     // assert
-    expect(result).toEqual({ status: "sent", droppedFiles: [] });
+    expect(result).toEqual({
+      status: "sent",
+      droppedFiles: [],
+      firstSend: expect.any(Object),
+    });
     expect(checkInForms.added).toHaveLength(1);
     expect(attachments.ties).toEqual([]);
   });
@@ -858,6 +955,7 @@ describe("SendCheckInFormUseCase with her files", () => {
     // assert
     expect(result).toEqual({
       status: "sent",
+      firstSend: expect.any(Object),
       droppedFiles: [
         { storageKey: "left-out.bin", keyId: "unit" },
         { storageKey: "other-tab.bin", keyId: "unit" },

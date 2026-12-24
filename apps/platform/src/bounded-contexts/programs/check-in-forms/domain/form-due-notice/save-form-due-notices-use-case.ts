@@ -51,19 +51,23 @@ type DueFormCheck = {
 export class SaveFormDueNoticesUseCase {
   constructor(private readonly options: SaveFormDueNoticesUseCaseOptions) {}
 
-  async execute(): Promise<void> {
+  async execute(): Promise<{ noticesNotSaved: number }> {
     const programs = await this.options.publishedProgramPort.listAll();
+    let noticesNotSaved = 0;
 
     for (const program of programs) {
       try {
         await this.saveNoticeFor(program);
       } catch (cause) {
+        noticesNotSaved += 1;
         this.options.formDueNoticeIncidentsPort.noticeNotSaved({
           clientId: program.clientId,
           cause,
         });
       }
     }
+
+    return { noticesNotSaved };
   }
 
   private async saveNoticeFor(program: ClientPublishedProgram): Promise<void> {

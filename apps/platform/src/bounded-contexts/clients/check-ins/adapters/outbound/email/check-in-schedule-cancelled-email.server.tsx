@@ -1,11 +1,10 @@
 import { COACH_DISPLAY_NAME } from "~/shared/brand";
-
 import {
-  CheckInEmailClosingLine,
-  CheckInEmailLayout,
-  checkInEmailText,
-  type CheckInEmailContent,
-} from "./check-in-email-layout.server";
+  HeroCardEmail,
+  HeroCardEmailClosingLine,
+  heroCardEmailText,
+  type HeroCardEmailContent,
+} from "~/shared/email/index.server";
 
 export type CheckInScheduleCancelledEmailProps = {
   when: string;
@@ -23,16 +22,16 @@ export function CheckInScheduleCancelledEmail(
   props: CheckInScheduleCancelledEmailProps,
 ) {
   return (
-    <CheckInEmailLayout content={contentOf(props)}>
-      <CheckInEmailClosingLine>{CLOSING_LINE}</CheckInEmailClosingLine>
-    </CheckInEmailLayout>
+    <HeroCardEmail content={contentOf(props)}>
+      <HeroCardEmailClosingLine>{CLOSING_LINE}</HeroCardEmailClosingLine>
+    </HeroCardEmail>
   );
 }
 
 export function checkInScheduleCancelledText(
   props: CheckInScheduleCancelledEmailProps,
 ): string {
-  return checkInEmailText(contentOf(props), {
+  return heroCardEmailText(contentOf(props), {
     actionLines: [],
     closingLine: CLOSING_LINE,
   });
@@ -40,7 +39,7 @@ export function checkInScheduleCancelledText(
 
 function contentOf(
   props: CheckInScheduleCancelledEmailProps,
-): CheckInEmailContent {
+): HeroCardEmailContent {
   return {
     subject: SUBJECT,
     eyebrow: "Check-in — cancelled",

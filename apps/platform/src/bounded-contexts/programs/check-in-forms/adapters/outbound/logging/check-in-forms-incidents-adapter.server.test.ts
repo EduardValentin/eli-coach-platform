@@ -1,3 +1,5 @@
+import { DrizzleQueryError } from "drizzle-orm";
+import { DatabaseError } from "pg";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ConsoleLoggerAdapter } from "~/shared/logging/console-logger-adapter.server";
@@ -57,6 +59,42 @@ describe("CheckInFormsIncidentsAdapter", () => {
         eventCategory: "check_in_form_access_refused",
         formId: "7c6c5a52-8f4f-4e5a-a2b7-5c3f6a9c1d22",
         requesterRole: "CLIENT",
+      },
+    );
+  });
+
+  it("reports an opening that was not recorded with the form id and the class and code of its cause only", () => {
+    // arrange
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => undefined);
+    const checkInFormsIncidentsAdapter = new CheckInFormsIncidentsAdapter(
+      new ConsoleLoggerAdapter(),
+    );
+    const cause = Object.assign(
+      new DatabaseError("Left knee, on the stairs", 24, "error"),
+      { code: "42703" },
+    );
+    const error = new DrizzleQueryError(
+      "update check_in_forms set coach_opened_at = $1",
+      ["Left knee, on the stairs"],
+      cause,
+    );
+
+    // act
+    checkInFormsIncidentsAdapter.formOpeningNotRecorded({
+      formId: "7c6c5a52-8f4f-4e5a-a2b7-5c3f6a9c1d22",
+      error,
+    });
+
+    // assert
+    expect(consoleError).toHaveBeenCalledExactlyOnceWith(
+      "Check-in form opening could not be recorded.",
+      {
+        eventCategory: "check_in_form_opening_not_recorded",
+        errorClass: "error",
+        errorCode: "42703",
+        formId: "7c6c5a52-8f4f-4e5a-a2b7-5c3f6a9c1d22",
       },
     );
   });
@@ -160,6 +198,43 @@ describe("CheckInFormsIncidentsAdapter", () => {
           errorCategory: "check_in_form_due_email_attempt_failed",
           failure: "threw",
           ...errorFields,
+        },
+      );
+    },
+  );
+
+  it.each([
+    ["email", "rejected"],
+    ["bell", "threw"],
+  ] as const)(
+    "warns that telling the coach of a sent form failed by %s, with ids and the reason and nothing else",
+    (channel, reason) => {
+      // arrange
+      const consoleWarn = vi
+        .spyOn(console, "warn")
+        .mockImplementation(() => undefined);
+      const checkInFormsIncidentsAdapter = new CheckInFormsIncidentsAdapter(
+        new ConsoleLoggerAdapter(),
+      );
+
+      // act
+      checkInFormsIncidentsAdapter.formSentNoticeFailed({
+        formId: "0b5f2f0e-3a1c-4c47-9a57-8f2d7f1e6a01",
+        clientId: "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+        channel,
+        reason,
+        ...{ clientName: "Maria Ionescu", pain: "reported" },
+      });
+
+      // assert
+      expect(consoleWarn).toHaveBeenCalledExactlyOnceWith(
+        "Telling the coach of a sent check-in form failed on one channel; it is not tried again.",
+        {
+          formId: "0b5f2f0e-3a1c-4c47-9a57-8f2d7f1e6a01",
+          clientId: "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+          errorCategory: "check_in_form_sent_notice_failed",
+          channel,
+          reason,
         },
       );
     },

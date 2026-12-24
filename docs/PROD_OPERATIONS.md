@@ -53,6 +53,83 @@ SQL
 
 The first line proves which database answered and that the session cannot write. Give every query a `LIMIT`, and report clients as counts and ids.
 
+## Timed notices
+
+The app checks every 5 minutes for clients whose check-in form is due, saves a notice for each and emails her. Run the three queries below through the recipe above. They return ids, counts, times, statuses, error classes and codes, and failure kinds only.
+
+### Is the check alive?
+
+```sql
+select work, last_started_at, last_finished_at, last_outcome,
+  last_error_class, last_error_code, last_succeeded_at, last_items_failed,
+  now() - last_finished_at as since_last_finish,
+  last_finished_at is null or last_started_at > last_finished_at as running_or_stopped
+from app.scheduled_work_runs
+order by work
+limit 20;
+```
+
+Healthy:
+
+- `check-in-form-due-notices` finished within the last 5 minutes and `check-in-form-attachments-clean-up` within the last 30, give or take the length of a run.
+- `last_outcome` is `succeeded`. When it is `failed`, `last_error_code` tells most: a five-character code, such as `42501` for a refused permission, comes from Postgres.
+- `last_items_failed` is 0 for the notices. It is the number of clients whose notice the last run could not check or save; each is tried again on the next run. The clean-up reports no number.
+
+`running_or_stopped` true for longer than one interval means a run started and never finished. A work with no row has not run since this release was deployed. During a release both copies write the row; the later write wins.
+
+An email that fails does not fail the run, so read the failed notices too.
+
+### Due notices
+
+Saved, email not delivered yet: not tried, held until 8:00 her time, or between retries, which are at least 30 minutes apart.
+
+```sql
+select id, client_id, noticed_at, email_attempts,
+  email_last_attempt_at, email_last_failure
+from app.check_in_form_due_notices
+where email_status = 'waiting'
+order by noticed_at
+limit 100;
+```
+
+### Failed notices
+
+Email given up 23 hours after the first attempt.
+
+```sql
+select id, client_id, noticed_at, email_attempts,
+  email_last_attempt_at, email_last_failure
+from app.check_in_form_due_notices
+where email_status = 'failed'
+order by email_last_attempt_at desc
+limit 100;
+```
+
+`email_last_failure` is the reason:
+
+| Kind | Meaning |
+| --- | --- |
+| `rejected` | The provider refused the email with status 400, 401 or 403: a bad request, API key, sender or domain |
+| `unconfirmed` | The provider did not confirm it: unreachable, rate limited, an error of its own, or a refusal with another status, such as 422 for a missing or invalid field. A 422 comes back on every attempt, so if the kind repeats, look the email up in Resend's own log |
+| `timed-out` | No answer in 10 seconds |
+| `no-contact` | Her client record was not found, so there was no address or name to send to |
+| `threw` | The attempt raised an error; its class, and its code if it has one, are in the log under `check_in_form_due_email_attempt_failed` |
+
+The kind belongs to the last failed attempt whose outcome was recorded. When an attempt ends before its outcome is recorded, such as when the app stopped, the kind stays that of an earlier attempt, older than `email_last_attempt_at`, or empty if there was none.
+
+Resending is not supported. A failed notice's bell item was still delivered.
+
+### What is in the log
+
+A notice that could not be checked or saved, a failed email attempt, a run that failed and a run that could not be recorded are in the log:
+
+```bash
+docker logs --since 24h --tail 2000 "eli-coach-platform-prod-platform-$(cat /srv/apps/eli-coach-platform/active-color)" 2>&1 \
+  | grep -B2 -A6 -E 'check_in_form_due_notice_not_saved|check_in_form_due_email_attempt_failed|Scheduled work failed|Scheduled work run not recorded'
+```
+
+The app logs errors to stderr, so `grep` sees them only with `2>&1`.
+
 ## Cleaning up test data
 
 Only data the owner created while testing on PROD, and only after the owner's yes for that operation.

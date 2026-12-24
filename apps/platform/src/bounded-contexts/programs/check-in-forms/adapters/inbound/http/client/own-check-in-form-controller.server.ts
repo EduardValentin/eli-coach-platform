@@ -15,6 +15,7 @@ import type {
   SendCheckInFormResult,
   SendCheckInFormUseCase,
 } from "~/bounded-contexts/programs/check-in-forms/domain/check-in-form";
+import type { TellCoachFormSentUseCase } from "~/bounded-contexts/programs/check-in-forms/domain/form-sent-notice";
 import {
   checkInFormAlreadySentSchema,
   checkInFormProblemsSchema,
@@ -39,6 +40,7 @@ type OwnCheckInFormControllerOptions = {
   sendCheckInFormUseCase: SendCheckInFormUseCase;
   keepUnfinishedCheckInFormUseCase: KeepUnfinishedCheckInFormUseCase;
   discardCheckInFormAttachmentFilesUseCase: DiscardCheckInFormAttachmentFilesUseCase;
+  tellCoachFormSentUseCase: Pick<TellCoachFormSentUseCase, "execute">;
   unitOfWork: UnitOfWork;
 };
 
@@ -124,6 +126,9 @@ export class OwnCheckInFormController {
       await this.options.discardCheckInFormAttachmentFilesUseCase.execute(
         result.droppedFiles,
       );
+      if (result.firstSend !== null) {
+        await this.options.tellCoachFormSentUseCase.execute(result.firstSend);
+      }
     }
 
     return answerTo(result);

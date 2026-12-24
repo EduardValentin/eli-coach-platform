@@ -192,7 +192,10 @@ describe("form reminder integration", () => {
       expect(email?.text).toContain(formPages[0]?.href);
       expect(page.status).toBe(200);
       expect(
-        describeCheckInFormNotification({ kind: entry?.kind ?? "" })?.href,
+        describeCheckInFormNotification(
+          { kind: entry?.kind ?? "", facts: entry?.facts ?? {} },
+          { party: "client" },
+        )?.href,
       ).toBe(CLIENT_CHECK_IN_FORM_PATH);
     });
 

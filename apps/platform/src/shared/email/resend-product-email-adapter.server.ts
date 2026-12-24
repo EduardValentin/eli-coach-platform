@@ -33,13 +33,15 @@ export class ResendProductEmailAdapter implements ProductEmailPort {
   constructor(private readonly options: ResendProductEmailOptions) {}
 
   async send(command: ProductEmailCommand): Promise<ProductEmailResult> {
+    const replyTo =
+      command.replyTo === undefined ? this.options.replyTo : command.replyTo;
     const payload = {
       ...(command.attachments
         ? { attachments: command.attachments.map(toResendAttachment) }
         : {}),
       from: `${this.options.fromName} <${this.options.fromAddress}>`,
       html: command.html,
-      replyTo: command.replyTo ?? this.options.replyTo,
+      ...(replyTo === null ? {} : { replyTo }),
       subject: command.subject,
       text: command.text,
       to: command.to,

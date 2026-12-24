@@ -1,9 +1,9 @@
 import {
-  CheckInEmailActionSection,
-  CheckInEmailLayout,
-  checkInEmailText,
-  type CheckInEmailContent,
-} from "./check-in-email-layout.server";
+  HeroCardEmail,
+  HeroCardEmailActionSection,
+  heroCardEmailText,
+  type HeroCardEmailContent,
+} from "~/shared/email/index.server";
 
 export type CheckInSeriesSetUpEmailProps = {
   coachName: string;
@@ -23,24 +23,24 @@ export function checkInSeriesSetUpSubject({
 
 export function CheckInSeriesSetUpEmail(props: CheckInSeriesSetUpEmailProps) {
   return (
-    <CheckInEmailLayout content={contentOf(props)}>
-      <CheckInEmailActionSection
+    <HeroCardEmail content={contentOf(props)}>
+      <HeroCardEmailActionSection
         href={props.checkInsUrl}
         label={BUTTON_LABEL}
       />
-    </CheckInEmailLayout>
+    </HeroCardEmail>
   );
 }
 
 export function checkInSeriesSetUpText(
   props: CheckInSeriesSetUpEmailProps,
 ): string {
-  return checkInEmailText(contentOf(props), {
+  return heroCardEmailText(contentOf(props), {
     actionLines: [`${BUTTON_LABEL}: ${props.checkInsUrl}`],
   });
 }
 
-function contentOf(props: CheckInSeriesSetUpEmailProps): CheckInEmailContent {
+function contentOf(props: CheckInSeriesSetUpEmailProps): HeroCardEmailContent {
   return {
     subject: checkInSeriesSetUpSubject(props),
     eyebrow: "Check-in — weekly",

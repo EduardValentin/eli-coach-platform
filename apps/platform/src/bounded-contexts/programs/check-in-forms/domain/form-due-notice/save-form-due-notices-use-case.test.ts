@@ -15,6 +15,8 @@ type Client = {
   weeklyCalls?: WeeklyCall[];
   recordGone?: true;
   recordError?: Error;
+  noticeError?: Error;
+  bellError?: Error;
 };
 
 const ANA: Client = { id: "client-ana", timeZone: "Europe/Bucharest" };
@@ -65,10 +67,7 @@ function formSent(
   };
 }
 
-function createSaveFormDueNotices(
-  clients: readonly Client[] = [ANA],
-  failures: { bellError?: Error } = {},
-) {
+function createSaveFormDueNotices(clients: readonly Client[] = [ANA]) {
   const clock = { at: EIGHT_IN_BUCHAREST_ON_THE_DUE_DAY };
   const sentForms = new Map<string, SentForm[]>();
   const notices: SavedNotice[] = [];
@@ -133,6 +132,11 @@ function createSaveFormDueNotices(
       },
       formDueNoticesPort: {
         save: async (notice) => {
+          const noticeError = clientOf(notice.clientId)?.noticeError;
+          if (noticeError) {
+            throw noticeError;
+          }
+
           const isSaved = notices.some(
             (saved) =>
               saved.clientId === notice.clientId &&
@@ -148,8 +152,9 @@ function createSaveFormDueNotices(
       },
       formDueBellPort: {
         formDue: async (item) => {
-          if (failures.bellError) {
-            throw failures.bellError;
+          const bellError = clientOf(item.clientId)?.bellError;
+          if (bellError) {
+            throw bellError;
           }
           bellItems.push(item);
         },
@@ -448,7 +453,7 @@ describe("SaveFormDueNoticesUseCase", () => {
     // arrange
     const bellError = new Error("The bell item could not be recorded.");
     const { saveFormDueNoticesUseCase, errorsLeavingUnitOfWork, reported } =
-      createSaveFormDueNotices([ANA], { bellError });
+      createSaveFormDueNotices([{ ...ANA, bellError }]);
 
     // act
     await saveFormDueNoticesUseCase.execute();
@@ -456,5 +461,59 @@ describe("SaveFormDueNoticesUseCase", () => {
     // assert
     expect(errorsLeavingUnitOfWork).toEqual([bellError]);
     expect(reported).toEqual([{ clientId: ANA.id, cause: bellError }]);
+  });
+
+  it("reports no notice unsaved when every due notice is saved", async () => {
+    // arrange
+    const { saveFormDueNoticesUseCase, clock, notices } =
+      createSaveFormDueNotices([ANA, MARIA]);
+    clock.at = new Date("2026-12-18T08:00:00.000Z");
+
+    // act
+    const report = await saveFormDueNoticesUseCase.execute();
+
+    // assert
+    expect(notices).toHaveLength(2);
+    expect(report).toEqual({ noticesNotSaved: 0 });
+  });
+
+  it("counts each client whose notice could not be saved", async () => {
+    // arrange
+    const noticeError = new Error("The notice could not be saved.");
+    const ioana: Client = { id: "client-ioana", timeZone: "Europe/Bucharest" };
+    const { saveFormDueNoticesUseCase, clock, notices, reported } =
+      createSaveFormDueNotices([
+        { ...ANA, noticeError },
+        MARIA,
+        { ...ioana, noticeError },
+      ]);
+    clock.at = new Date("2026-12-18T08:00:00.000Z");
+
+    // act
+    const report = await saveFormDueNoticesUseCase.execute();
+
+    // assert
+    expect(report).toEqual({ noticesNotSaved: 2 });
+    expect(reported).toEqual([
+      { clientId: ANA.id, cause: noticeError },
+      { clientId: ioana.id, cause: noticeError },
+    ]);
+    expect(notices.map(({ clientId }) => clientId)).toEqual([MARIA.id]);
+  });
+
+  it("counts a client whose bell item could not be written", async () => {
+    // arrange
+    const bellError = new Error("The bell item could not be recorded.");
+    const { saveFormDueNoticesUseCase, clock } = createSaveFormDueNotices([
+      { ...ANA, bellError },
+      MARIA,
+    ]);
+    clock.at = new Date("2026-12-18T08:00:00.000Z");
+
+    // act
+    const report = await saveFormDueNoticesUseCase.execute();
+
+    // assert
+    expect(report).toEqual({ noticesNotSaved: 1 });
   });
 });

@@ -5,7 +5,11 @@ import {
   type CheckInFormEntries,
 } from "../support/client-check-in-form-page";
 import { sentMomentOf } from "../support/client-sent-check-in-forms-page";
-import { CoachCheckInFormPage } from "../support/coach-check-in-form-page";
+import {
+  CoachCheckInFormPage,
+  type ReadCheckInForm,
+} from "../support/coach-check-in-form-page";
+import { emailTo } from "../support/email-capture";
 import { test } from "../support/fixtures";
 import { daysAfter } from "../support/paid-clients";
 import { dayMonthOf, nextMiddayUtcFrom } from "../support/pinned-days";
@@ -33,6 +37,27 @@ const ENTRIES = {
   pain: { where: "Left knee", when: "Going down stairs" },
   nutritionEase: 2,
 } satisfies Partial<CheckInFormEntries>;
+
+const READ_ENTRIES = {
+  ratings: {
+    Overall: ENTRIES.overallFeeling,
+    Energy: ENTRIES.energy,
+    Sleep: ENTRIES.sleep,
+    "Nutrition ease": ENTRIES.nutritionEase,
+  },
+  answers: {
+    "Sessions done": ENTRIES.sessionsDone,
+    "What went well?": ENTRIES.wentWell,
+    "What was hard or did not work?": ENTRIES.wasHard,
+    "Any pain or discomfort?": "Yes",
+    "Where do you feel it?": ENTRIES.pain.where,
+    "When do you feel it?": ENTRIES.pain.when,
+    "Comment on nutrition": "Not answered",
+    "Anything else for your coach?": "Not answered",
+  },
+} satisfies Pick<ReadCheckInForm, "ratings" | "answers">;
+
+const FORM_SENT_WITH_PAIN = "Check-in form sent, pain reported";
 
 test.use({ timezoneId: COACH_TIME_ZONE });
 
@@ -120,22 +145,7 @@ test(
       clientId: client.clientId,
       clientName: client.fullName,
       sentMoment,
-      ratings: {
-        Overall: ENTRIES.overallFeeling,
-        Energy: ENTRIES.energy,
-        Sleep: ENTRIES.sleep,
-        "Nutrition ease": ENTRIES.nutritionEase,
-      },
-      answers: {
-        "Sessions done": ENTRIES.sessionsDone,
-        "What went well?": ENTRIES.wentWell,
-        "What was hard or did not work?": ENTRIES.wasHard,
-        "Any pain or discomfort?": "Yes",
-        "Where do you feel it?": ENTRIES.pain.where,
-        "When do you feel it?": ENTRIES.pain.when,
-        "Comment on nutrition": "Not answered",
-        "Anything else for your coach?": "Not answered",
-      },
+      ...READ_ENTRIES,
       files: [photo.name, pdf.name],
     });
     await expectNoHorizontalScroll(page);
@@ -162,5 +172,80 @@ test(
     await coachClient.expectOpen(client.clientId);
     await coachClient.expectCheckInFormDueSince(dayMonthOf(dueAt));
     await coachClient.expectSentCheckInForms([sentDay]);
+  },
+);
+
+test(
+  "the coach is told when a client sends a check-in form and opens it from her bell",
+  { tag: "@completeness" },
+  async ({
+    clientProgram,
+    coachDashboard,
+    coachNotificationEmail,
+    notificationBell,
+    notificationRecords,
+    page,
+    publicNav,
+    signInAsCoach,
+  }) => {
+    // arrange
+    const clientForm = new ClientCheckInFormPage(page);
+    const coachForm = new CoachCheckInFormPage(page);
+    const sentLine = `${client.fullName} sent her check-in form.`;
+    await notificationRecords.markCoachNotificationsRead();
+    await clientProgram.open();
+    await clientProgram.openCheckInFormByKeyboard();
+    await clientForm.expectOpen();
+    await clientForm.fillInByKeyboard(ENTRIES);
+
+    // act
+    await clientForm.sendByKeyboard();
+    await clientForm.expectConfirmation();
+
+    // assert
+    const email = await emailTo(
+      coachNotificationEmail,
+      `${client.fullName} sent her check-in form`,
+    );
+    for (const body of [email.text, email.html]) {
+      expect(body).toContain("She reported pain or discomfort.");
+      expect(body).not.toContain(ENTRIES.pain.where);
+      expect(body).not.toContain(ENTRIES.pain.when);
+    }
+
+    // act
+    await page.goto("/");
+    await publicNav.signOut();
+    await page.goto("/store");
+    await signInAsCoach();
+    await coachDashboard.open();
+
+    // assert
+    await notificationBell.expectUnread(1);
+
+    // act
+    await notificationBell.open();
+
+    // assert
+    await notificationBell.expectRowUnread(FORM_SENT_WITH_PAIN, sentLine);
+
+    // act
+    await notificationBell.openRow(FORM_SENT_WITH_PAIN, sentLine);
+
+    // assert
+    await coachForm.expectForm({
+      clientId: client.clientId,
+      clientName: client.fullName,
+      sentMoment: sentMomentOf(sentAt, COACH_TIME_ZONE),
+      ...READ_ENTRIES,
+      files: [],
+    });
+    await notificationBell.expectUnread(0);
+
+    // act
+    await notificationBell.open();
+
+    // assert
+    await notificationBell.expectRowRead(FORM_SENT_WITH_PAIN, sentLine);
   },
 );

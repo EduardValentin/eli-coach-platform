@@ -1,5 +1,9 @@
 export { CalendarDay } from "./calendar-day";
-export { CheckInForm, type SentFormMoment } from "./check-in-form";
+export {
+  CheckInForm,
+  type SentFormForCoach,
+  type SentFormMoment,
+} from "./check-in-form";
 export {
   ACCEPTED_ATTACHMENT_TYPES,
   type AddedAttachment,
@@ -47,8 +51,10 @@ export {
   RecordCheckInFormAttachmentUseCase,
   type RecordCheckInFormAttachmentResult,
 } from "./record-check-in-form-attachment-use-case";
+export { RecordCheckInFormOpeningUseCase } from "./record-check-in-form-opening-use-case";
 export {
   SendCheckInFormUseCase,
+  type FirstFormSend,
   type SendCheckInFormResult,
 } from "./send-check-in-form-use-case";
 export {

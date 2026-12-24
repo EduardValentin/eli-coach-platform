@@ -1,7 +1,22 @@
 import { COACH_DISPLAY_NAME } from "~/shared/brand";
 
-import { CHECK_IN_FORM_BELL_KINDS } from "~/bounded-contexts/programs/check-in-forms/public/check-in-form-bell";
-import { CLIENT_CHECK_IN_FORM_PATH } from "~/bounded-contexts/programs/check-in-forms/public/paths";
+import {
+  CHECK_IN_FORM_BELL_KINDS,
+  checkInFormSentFactsSchema,
+} from "~/bounded-contexts/programs/check-in-forms/public/check-in-form-bell";
+import {
+  CLIENT_CHECK_IN_FORM_PATH,
+  coachCheckInFormPath,
+} from "~/bounded-contexts/programs/check-in-forms/public/paths";
+
+type BellItem = {
+  kind: string;
+  facts: Readonly<Record<string, string | number>>;
+};
+
+type BellReading = {
+  party: "client" | "coach";
+};
 
 type DescribedCheckInFormNotification = {
   title: string;
@@ -9,9 +24,12 @@ type DescribedCheckInFormNotification = {
   href: string;
 };
 
-export function describeCheckInFormNotification(notification: {
-  kind: string;
-}): DescribedCheckInFormNotification | null {
+const UNNAMED_CLIENT = "Your client";
+
+export function describeCheckInFormNotification(
+  notification: BellItem,
+  reading: BellReading,
+): DescribedCheckInFormNotification | null {
   switch (notification.kind) {
     case CHECK_IN_FORM_BELL_KINDS.due:
       return {
@@ -25,7 +43,32 @@ export function describeCheckInFormNotification(notification: {
         line: `A few minutes to tell ${COACH_DISPLAY_NAME} how it's going.`,
         href: CLIENT_CHECK_IN_FORM_PATH,
       };
+    case CHECK_IN_FORM_BELL_KINDS.sent:
+      return reading.party === "coach"
+        ? describeSentForm(notification.facts)
+        : null;
     default:
       return null;
   }
+}
+
+function describeSentForm(
+  facts: BellItem["facts"],
+): DescribedCheckInFormNotification | null {
+  const parsed = checkInFormSentFactsSchema.safeParse(facts);
+
+  if (!parsed.success) {
+    return null;
+  }
+
+  const { clientId, clientName, formId, pain } = parsed.data;
+
+  return {
+    title:
+      pain === "reported"
+        ? "Check-in form sent, pain reported"
+        : "Check-in form sent",
+    line: `${clientName || UNNAMED_CLIENT} sent her check-in form.`,
+    href: coachCheckInFormPath({ clientId, formId }),
+  };
 }

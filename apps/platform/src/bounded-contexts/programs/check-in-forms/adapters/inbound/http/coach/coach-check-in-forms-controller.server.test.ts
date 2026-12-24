@@ -6,6 +6,7 @@ import {
   type FormExpectation,
   type ReadClientCheckInFormsUseCase,
   type ReadClientSentCheckInFormUseCase,
+  type RecordCheckInFormOpeningUseCase,
 } from "~/bounded-contexts/programs/check-in-forms/domain/check-in-form";
 import { createRequestArgs } from "~/composition-root/test-support/request-args";
 
@@ -13,6 +14,7 @@ import { CoachCheckInFormsController } from "./coach-check-in-forms-controller.s
 
 const CLIENT_ID = "4f1f3a3e-6b0a-4f45-9a3c-1c3b2f0a5d11";
 const FORM_ID = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
+const OPENED_FORM_ID = "1b2c3d4e-5f6a-4b7c-9d8e-0f1a2b3c4d5e";
 
 const COACH_SESSION: ResolvedSession = {
   account: { authSubjectId: "user_eli", id: "acct_eli", role: "COACH" },
@@ -60,7 +62,20 @@ type FormsReading = Awaited<
 function readingWith(expectation: FormExpectation): FormsReading {
   return {
     status: "forms",
-    forms: [{ id: FORM_ID, sentAt: new Date("2026-12-08T16:42:00.000Z") }],
+    forms: [
+      {
+        id: FORM_ID,
+        sentAt: new Date("2026-12-08T16:42:00.000Z"),
+        coachOpenedAt: null,
+        pain: true,
+      },
+      {
+        id: OPENED_FORM_ID,
+        sentAt: new Date("2026-11-24T10:00:00.000Z"),
+        coachOpenedAt: new Date("2026-11-25T08:00:00.000Z"),
+        pain: false,
+      },
+    ],
     expectation,
   };
 }
@@ -76,9 +91,14 @@ function createController(
     .fn<ReadClientSentCheckInFormUseCase["execute"]>()
     .mockResolvedValue(FORM_READING);
 
+  const recordOpening = vi
+    .fn<RecordCheckInFormOpeningUseCase["execute"]>()
+    .mockResolvedValue({ status: "recorded" });
+
   return {
     readForm,
     readForms,
+    recordOpening,
     coachCheckInFormsController: new CoachCheckInFormsController({
       readClientCheckInFormsUseCase: {
         execute: readForms,
@@ -86,6 +106,9 @@ function createController(
       readClientSentCheckInFormUseCase: {
         execute: readForm,
       } as unknown as ReadClientSentCheckInFormUseCase,
+      recordCheckInFormOpeningUseCase: {
+        execute: recordOpening,
+      } as unknown as RecordCheckInFormOpeningUseCase,
     }),
   };
 }
@@ -163,7 +186,7 @@ describe("CoachCheckInFormsController.loadClientCheckInForms", () => {
       presented: { status: "due-since", day: "2026-12-22" },
     },
   ])(
-    "presents her forms by id and sent moment, with $presented",
+    "presents her forms by id, sent moment and marks, with $presented",
     async ({ expectation, presented }) => {
       // arrange
       const { coachCheckInFormsController, readForms } = createController(
@@ -178,7 +201,20 @@ describe("CoachCheckInFormsController.loadClientCheckInForms", () => {
 
       // assert
       expect(view).toEqual({
-        forms: [{ id: FORM_ID, sentAt: "2026-12-08T16:42:00.000Z" }],
+        forms: [
+          {
+            id: FORM_ID,
+            sentAt: "2026-12-08T16:42:00.000Z",
+            isNew: true,
+            reportsPain: true,
+          },
+          {
+            id: OPENED_FORM_ID,
+            sentAt: "2026-11-24T10:00:00.000Z",
+            isNew: false,
+            reportsPain: false,
+          },
+        ],
         expectation: presented,
       });
       expect(readForms).toHaveBeenCalledExactlyOnceWith({
@@ -272,3 +308,104 @@ describe("CoachCheckInFormsController.loadClientCheckInForm", () => {
     },
   );
 });
+
+describe("CoachCheckInFormsController.recordOpening", () => {
+  it("refuses a signed-out visitor and a client before recording anything", async () => {
+    // arrange
+    const { coachCheckInFormsController, recordOpening } = createController();
+
+    // act
+    const refusals = await Promise.all(
+      [ANONYMOUS_SESSION, CLIENT_SESSION].map((session) =>
+        coachCheckInFormsController
+          .recordOpening(openingArgs({ session }))
+          .catch((thrown: unknown) => thrown),
+      ),
+    );
+
+    // assert
+    expect(refusals.map((refusal) => (refusal as Response).status)).toEqual([
+      302, 403,
+    ]);
+    expect(recordOpening).not.toHaveBeenCalled();
+  });
+
+  it("answers that the opening is recorded, reading any spelling of its ids", async () => {
+    // arrange
+    const { coachCheckInFormsController, recordOpening } = createController();
+
+    // act
+    const response = await coachCheckInFormsController.recordOpening(
+      openingArgs({
+        params: {
+          clientId: CLIENT_ID.toUpperCase(),
+          formId: FORM_ID.toUpperCase(),
+        },
+      }),
+    );
+
+    // assert
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ status: "recorded" });
+    expect(recordOpening).toHaveBeenCalledExactlyOnceWith({
+      clientId: CLIENT_ID,
+      formId: FORM_ID,
+    });
+  });
+
+  it.each<Record<string, string>>([
+    { clientId: CLIENT_ID },
+    { clientId: CLIENT_ID, formId: "not-an-id" },
+    { clientId: "client-1", formId: FORM_ID },
+  ])(
+    "answers 404 for an id that is no identifier without recording anything (%o)",
+    async (params) => {
+      // arrange
+      const { coachCheckInFormsController, recordOpening } = createController();
+
+      // act
+      const response = await coachCheckInFormsController.recordOpening(
+        openingArgs({ params }),
+      );
+
+      // assert
+      expect(response.status).toBe(404);
+      expect(recordOpening).not.toHaveBeenCalled();
+    },
+  );
+
+  it("answers 404 for a form the use case does not find", async () => {
+    // arrange
+    const { coachCheckInFormsController, recordOpening } = createController();
+    recordOpening.mockResolvedValue({ status: "not-found" });
+
+    // act
+    const response =
+      await coachCheckInFormsController.recordOpening(openingArgs());
+
+    // assert
+    expect(response.status).toBe(404);
+  });
+
+  it("answers a server error when the opening could not be recorded", async () => {
+    // arrange
+    const { coachCheckInFormsController, recordOpening } = createController();
+    recordOpening.mockResolvedValue({ status: "not-recorded" });
+
+    // act
+    const response =
+      await coachCheckInFormsController.recordOpening(openingArgs());
+
+    // assert
+    expect(response.status).toBe(500);
+  });
+});
+
+function openingArgs(
+  options: { session?: ResolvedSession; params?: Record<string, string> } = {},
+) {
+  return createRequestArgs({
+    session: options.session ?? COACH_SESSION,
+    params: options.params ?? { clientId: CLIENT_ID, formId: FORM_ID },
+  });
+}

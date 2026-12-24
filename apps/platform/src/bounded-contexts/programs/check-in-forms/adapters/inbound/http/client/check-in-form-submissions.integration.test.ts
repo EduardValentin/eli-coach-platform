@@ -10,7 +10,10 @@ import {
   it,
 } from "vitest";
 
-import { ApiIntegrationTestSuite } from "~integration-test-config/api-integration-test-suite";
+import {
+  ApiIntegrationTestSuite,
+  type SentEmail,
+} from "~integration-test-config/api-integration-test-suite";
 import { CheckInsJourney } from "~integration-test-config/check-ins-journey";
 import {
   type AttachmentUpload,
@@ -44,9 +47,17 @@ import {
   SIGNED_OUT,
   TrainingProgramsJourney,
 } from "~integration-test-config/training-programs-journey";
+import {
+  resendFailsWithoutVerdict,
+  resendRejects,
+} from "~integration-test-config/wire-mock/expectations/resend-emails";
 import { toUnixSeconds } from "~integration-test-config/wire-mock/expectations/stripe-api";
 
-const suite = new ApiIntegrationTestSuite();
+const COACH_EMAIL = "eli@evoa.fit";
+
+const suite = new ApiIntegrationTestSuite({
+  environment: { ASSESSMENT_CALL_COACH_EMAIL: COACH_EMAIL },
+});
 const rig = new PlatformRig(suite);
 const sales = new SubscriptionsJourney(rig);
 const onboarding = new ClientOnboardingJourney(rig, sales);
@@ -116,6 +127,16 @@ const COACH_MORNINGS_AND_EVENINGS = {
 };
 
 const SENT = { status: "sent" };
+
+const FORM_SENT_BELL_KIND = "check-in-form.sent";
+const FORM_SENT_EMAIL_KEYS = "check-in-form-sent:";
+
+const DISTINCTIVE_ANSWERS = {
+  wentWell: "Zebra-striped deadlifts felt light.",
+  wasHard: "Quokka-level tiredness on Thursday.",
+  nutritionComment: "Marzipan before every session.",
+  anythingElse: "Xylophone practice ran late.",
+};
 
 const LOG_PDF = Buffer.from(
   "%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n",
@@ -544,15 +565,14 @@ describe("check-in form submissions integration", () => {
       expect(await forms.sentRowsOf(clientId)).toEqual([]);
     });
 
-    it("creates and changes no check-in call, bell item or email", async () => {
+    it("creates and changes no check-in call and tells the client nothing", async () => {
       // arrange
       const clientId = await anaPublished();
       await mondayCallsOf(clientId);
       await rig.holdClock(DECEMBER_8);
       const callsBefore = await checkIns.checkInRowsOf(clientId);
-      const emailsBefore = await suite.sentEmails();
+      const herEmailsBefore = await emailsTo(ANA.email);
       const herBellBefore = await notifications.entriesOf(ANA_OWN);
-      const coachBellBefore = await notifications.entriesOf(COACH_SESSION);
 
       // act
       const response = await forms.send(
@@ -563,11 +583,158 @@ describe("check-in form submissions integration", () => {
       // assert
       expect(response.status).toBe(200);
       expect(await checkIns.checkInRowsOf(clientId)).toEqual(callsBefore);
-      expect(await suite.sentEmails()).toEqual(emailsBefore);
+      expect(await emailsTo(ANA.email)).toEqual(herEmailsBefore);
       expect(await notifications.entriesOf(ANA_OWN)).toEqual(herBellBefore);
-      expect(await notifications.entriesOf(COACH_SESSION)).toEqual(
-        coachBellBefore,
-      );
+    });
+  });
+
+  describe("telling the coach a form was sent", () => {
+    it("tells the coach in her bell and by email when a form is sent", async () => {
+      // arrange
+      const clientId = await anaPublished();
+      await openCoachMornings();
+      await rig.holdClock(LATE_ON_10_DECEMBER);
+      const bellBefore = await formSentBellEntries();
+      const emailsBefore = await formSentEmails();
+
+      // act
+      const response = await forms.send(ANA_OWN, sendOf({ pain: false }));
+
+      // assert
+      const formId = await onlyFormIdOf(clientId);
+      const formPage = `/coach/clients/${clientId}/check-in-forms/${formId}`;
+      const [email, ...otherEmails] = await formSentEmails();
+      expect(response.status).toBe(200);
+      expect([bellBefore, emailsBefore]).toEqual([[], []]);
+      expect(await formSentBellEntries()).toEqual([
+        {
+          id: expect.any(String),
+          kind: FORM_SENT_BELL_KIND,
+          facts: {
+            formId,
+            clientId,
+            clientName: "Ana Popescu",
+            pain: "none",
+          },
+          arrivedAt: LATE_ON_10_DECEMBER.toISOString(),
+          unread: true,
+        },
+      ]);
+      expect(otherEmails).toEqual([]);
+      expect(email).toMatchObject({
+        to: COACH_EMAIL,
+        subject: "Ana Popescu sent her check-in form",
+        replyTo: null,
+      });
+      expect(email?.html).toContain(formPage);
+      expect(email?.text).toContain(formPage);
+      expect(email?.html).toContain("Friday, 11 December 2026");
+      expect(email?.text).toContain("Friday, 11 December 2026");
+    });
+
+    it("says she reported pain and repeats none of her answers", async () => {
+      // arrange
+      const clientId = await anaPublished();
+      await rig.holdClock(DECEMBER_8);
+      const answers = {
+        ...DISTINCTIVE_ANSWERS,
+        pain: true,
+        painWhere: "Left knee",
+        painWhen: "Mornings",
+      };
+
+      // act
+      const response = await forms.send(ANA_OWN, sendOf(answers));
+
+      // assert
+      const [email] = await formSentEmails();
+      const [bellEntry] = await formSentBellEntries();
+      expect(response.status).toBe(200);
+      expect(email?.html).toContain("She reported pain or discomfort.");
+      expect(email?.text).toContain("She reported pain or discomfort.");
+      expect(email?.subject).not.toMatch(/pain/i);
+      for (const answer of [
+        "Left knee",
+        "Mornings",
+        ...Object.values(DISTINCTIVE_ANSWERS),
+      ]) {
+        expect(email?.subject).not.toContain(answer);
+        expect(email?.html).not.toContain(answer);
+        expect(email?.text).not.toContain(answer);
+      }
+      expect(bellEntry?.facts).toEqual({
+        formId: await onlyFormIdOf(clientId),
+        clientId,
+        clientName: "Ana Popescu",
+        pain: "reported",
+      });
+    });
+
+    it("mentions no pain when she reported none", async () => {
+      // arrange
+      await anaPublished();
+      await rig.holdClock(DECEMBER_8);
+
+      // act
+      const response = await forms.send(ANA_OWN, sendOf({ pain: false }));
+
+      // assert
+      const [email] = await formSentEmails();
+      expect(response.status).toBe(200);
+      expect(email?.subject).toBe("Ana Popescu sent her check-in form");
+      expect(email?.html).not.toMatch(/pain/i);
+      expect(email?.text).not.toMatch(/pain/i);
+    });
+
+    it.each([
+      ["the email is refused", resendRejects],
+      ["the provider gives no verdict", resendFailsWithoutVerdict],
+    ])(
+      "keeps the form and the bell notification when %s",
+      async (_case, emailFailure) => {
+        // arrange
+        const clientId = await anaPublished();
+        await rig.holdClock(DECEMBER_8);
+        await suite.wireMock.stub(emailFailure(FORM_SENT_EMAIL_KEYS));
+
+        // act
+        const response = await forms.send(ANA_OWN, forms.validSend());
+
+        // assert
+        const formId = await onlyFormIdOf(clientId);
+        const coachOpens = await forms.openClientsForm(COACH_SESSION, {
+          clientId,
+          formId,
+        });
+        expect(response.status).toBe(200);
+        expect(await response.json()).toEqual(SENT);
+        expect(coachOpens.status).toBe(200);
+        expect(await formSentBellEntries()).toEqual([
+          expect.objectContaining({
+            facts: expect.objectContaining({ formId }),
+            unread: true,
+          }),
+        ]);
+        expect(await formSentEmails()).toHaveLength(1);
+      },
+    );
+
+    it("tells the coach once for a repeated send", async () => {
+      // arrange
+      const clientId = await anaPublished();
+      const send = forms.validSend();
+      await rig.holdClock(DECEMBER_8);
+
+      // act
+      const first = await forms.send(ANA_OWN, send);
+      await rig.holdClock(DECEMBER_9);
+      const repeat = await forms.send(ANA_OWN, send);
+
+      // assert
+      expect([first.status, repeat.status]).toEqual([200, 200]);
+      expect(await forms.sentRowsOf(clientId)).toHaveLength(1);
+      expect(await formSentBellEntries()).toHaveLength(1);
+      expect(await formSentEmails()).toHaveLength(1);
     });
   });
 
@@ -1080,6 +1247,36 @@ async function renewAnasCoaching(): Promise<void> {
     }),
     200,
   );
+}
+
+/** The form-sent notifications in the coach's bell, as her bell lists them. */
+function formSentBellEntries() {
+  return notifications.entriesOf(COACH_SESSION, FORM_SENT_BELL_KIND);
+}
+
+/** Every form-sent email request the provider received, oldest first, accepted or not. */
+async function formSentEmails(): Promise<SentEmail[]> {
+  const emails = await suite.sentEmails();
+
+  return emails.filter(({ idempotencyKey }) =>
+    idempotencyKey?.includes(FORM_SENT_EMAIL_KEYS),
+  );
+}
+
+async function emailsTo(address: string): Promise<SentEmail[]> {
+  const emails = await suite.sentEmails();
+
+  return emails.filter(({ to }) => to === address);
+}
+
+async function onlyFormIdOf(clientId: string): Promise<string> {
+  const formIds = await forms.sentFormIdsNewestFirstOf(clientId);
+
+  if (formIds.length !== 1 || formIds[0] === undefined) {
+    throw new Error(`She has ${formIds.length} sent forms, not one.`);
+  }
+
+  return formIds[0];
 }
 
 function expectSent(pending: Promise<Response>): Promise<void> {
