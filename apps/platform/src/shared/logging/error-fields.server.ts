@@ -1,9 +1,23 @@
 export function errorClassOf(error: unknown): string {
-  return error instanceof Error ? error.name : typeof error;
+  const reported = withoutAnonymousWrapper(error);
+
+  return reported instanceof Error ? reported.name : typeof reported;
 }
 
 export function errorCodeOf(error: unknown): { errorCode?: string } {
-  if (!(error instanceof Error) || !("code" in error)) return {};
+  const reported = withoutAnonymousWrapper(error);
+  if (!(reported instanceof Error) || !("code" in reported)) return {};
 
-  return typeof error.code === "string" ? { errorCode: error.code } : {};
+  return typeof reported.code === "string" ? { errorCode: reported.code } : {};
+}
+
+// Drizzle rejects a failed query with an unnamed, codeless error whose cause is the driver's.
+function withoutAnonymousWrapper(error: unknown): unknown {
+  const isAnonymousWrapper =
+    error instanceof Error &&
+    error.name === "Error" &&
+    !("code" in error) &&
+    error.cause instanceof Error;
+
+  return isAnonymousWrapper ? error.cause : error;
 }

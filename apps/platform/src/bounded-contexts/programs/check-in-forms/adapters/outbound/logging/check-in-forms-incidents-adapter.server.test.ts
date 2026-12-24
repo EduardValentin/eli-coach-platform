@@ -1,3 +1,5 @@
+import { DrizzleQueryError } from "drizzle-orm";
+import { DatabaseError } from "pg";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ConsoleLoggerAdapter } from "~/shared/logging/console-logger-adapter.server";
@@ -69,14 +71,20 @@ describe("CheckInFormsIncidentsAdapter", () => {
     const checkInFormsIncidentsAdapter = new CheckInFormsIncidentsAdapter(
       new ConsoleLoggerAdapter(),
     );
-    const cause = Object.assign(new Error("Left knee, on the stairs"), {
-      code: "ECONNREFUSED",
-    });
+    const cause = Object.assign(
+      new DatabaseError("Left knee, on the stairs", 24, "error"),
+      { code: "42703" },
+    );
+    const error = new DrizzleQueryError(
+      "update check_in_forms set coach_opened_at = $1",
+      ["Left knee, on the stairs"],
+      cause,
+    );
 
     // act
     checkInFormsIncidentsAdapter.formOpeningNotRecorded({
       formId: "7c6c5a52-8f4f-4e5a-a2b7-5c3f6a9c1d22",
-      error: cause,
+      error,
     });
 
     // assert
@@ -84,8 +92,8 @@ describe("CheckInFormsIncidentsAdapter", () => {
       "Check-in form opening could not be recorded.",
       {
         eventCategory: "check_in_form_opening_not_recorded",
-        errorClass: "Error",
-        errorCode: "ECONNREFUSED",
+        errorClass: "error",
+        errorCode: "42703",
         formId: "7c6c5a52-8f4f-4e5a-a2b7-5c3f6a9c1d22",
       },
     );
