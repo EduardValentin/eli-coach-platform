@@ -105,7 +105,8 @@ describe("RecordCheckInFormOpeningUseCase", () => {
       recordCoachOpening,
       formOpeningNotRecorded,
     } = createUseCase();
-    recordCoachOpening.mockRejectedValue(new Error("connection terminated"));
+    const failure = new Error("connection terminated");
+    recordCoachOpening.mockRejectedValue(failure);
 
     // act
     const result = await recordCheckInFormOpeningUseCase.execute({
@@ -117,6 +118,7 @@ describe("RecordCheckInFormOpeningUseCase", () => {
     expect(result).toEqual({ status: "not-recorded" });
     expect(formOpeningNotRecorded).toHaveBeenCalledExactlyOnceWith({
       formId: "form-1",
+      error: failure,
     });
   });
 });

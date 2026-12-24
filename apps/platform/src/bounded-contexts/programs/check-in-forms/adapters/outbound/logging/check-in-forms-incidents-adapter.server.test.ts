@@ -61,7 +61,7 @@ describe("CheckInFormsIncidentsAdapter", () => {
     );
   });
 
-  it("reports an opening that was not recorded with the form id and nothing else", () => {
+  it("reports an opening that was not recorded with the form id and the class and code of its cause only", () => {
     // arrange
     const consoleError = vi
       .spyOn(console, "error")
@@ -69,10 +69,14 @@ describe("CheckInFormsIncidentsAdapter", () => {
     const checkInFormsIncidentsAdapter = new CheckInFormsIncidentsAdapter(
       new ConsoleLoggerAdapter(),
     );
+    const cause = Object.assign(new Error("Left knee, on the stairs"), {
+      code: "ECONNREFUSED",
+    });
 
     // act
     checkInFormsIncidentsAdapter.formOpeningNotRecorded({
       formId: "7c6c5a52-8f4f-4e5a-a2b7-5c3f6a9c1d22",
+      error: cause,
     });
 
     // assert
@@ -80,6 +84,8 @@ describe("CheckInFormsIncidentsAdapter", () => {
       "Check-in form opening could not be recorded.",
       {
         eventCategory: "check_in_form_opening_not_recorded",
+        errorClass: "Error",
+        errorCode: "ECONNREFUSED",
         formId: "7c6c5a52-8f4f-4e5a-a2b7-5c3f6a9c1d22",
       },
     );

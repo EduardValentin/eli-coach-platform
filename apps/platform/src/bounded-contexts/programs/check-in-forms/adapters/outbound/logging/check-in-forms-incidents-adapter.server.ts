@@ -2,6 +2,10 @@ import type {
   AttachmentIncidentsPort,
   FormIncidentsPort,
 } from "~/bounded-contexts/programs/check-in-forms/domain/check-in-form";
+import {
+  errorClassOf,
+  errorCodeOf,
+} from "~/shared/logging/error-fields.server";
 import type { LoggerPort } from "~/shared/logging/logger-port.server";
 
 export class CheckInFormsIncidentsAdapter
@@ -32,10 +36,13 @@ export class CheckInFormsIncidentsAdapter
   }
 
   formOpeningNotRecorded({
+    error,
     formId,
   }: Parameters<FormIncidentsPort["formOpeningNotRecorded"]>[0]) {
     this.loggerPort.error("Check-in form opening could not be recorded.", {
       eventCategory: "check_in_form_opening_not_recorded",
+      errorClass: errorClassOf(error),
+      ...errorCodeOf(error),
       formId,
     });
   }

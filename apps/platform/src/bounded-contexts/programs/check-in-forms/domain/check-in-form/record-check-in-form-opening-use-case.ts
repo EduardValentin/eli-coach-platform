@@ -33,9 +33,10 @@ export class RecordCheckInFormOpeningUseCase {
       });
 
       return { status: "recorded" };
-    } catch {
+    } catch (error) {
       this.options.formIncidentsPort.formOpeningNotRecorded({
         formId: opening.formId,
+        error,
       });
 
       return { status: "not-recorded" };
