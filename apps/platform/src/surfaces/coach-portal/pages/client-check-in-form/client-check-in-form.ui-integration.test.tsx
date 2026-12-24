@@ -117,6 +117,30 @@ describe("the coach's page of a client's check-in form", () => {
     ]);
   });
 
+  it.each([
+    ["page-1.png", "page-1.jpg"],
+    ["Scan 8.12.WEBP", "Scan 8.12.jpg"],
+    ["log page", "log page.jpg"],
+    ["IMG_2041.JPEG", "IMG_2041.JPEG"],
+  ])(
+    "downloads the photo she named %s as the JPEG it is stored as, %s",
+    async (name, savedAs) => {
+      // arrange
+      const photo = { ...FORM.files[0], name };
+
+      // act
+      await renderPage(() => ({
+        client: CLIENT,
+        form: { ...FORM, files: [photo] },
+      }));
+
+      // assert
+      expect(
+        screen.getByRole("link", { name: `Download ${name}` }),
+      ).toHaveAttribute("download", savedAs);
+    },
+  );
+
   it("offers every file's download under its own name, next after the file's name by keyboard", async () => {
     // arrange
     const user = userEvent.setup();

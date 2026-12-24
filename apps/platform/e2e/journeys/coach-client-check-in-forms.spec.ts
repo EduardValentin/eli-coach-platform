@@ -150,8 +150,8 @@ test(
     await coachForm.closePhotoByKeyboard(photo.name);
 
     // assert
-    await coachForm.expectDownload(photo.name);
-    await coachForm.expectDownload(pdf.name);
+    await coachForm.expectDownload(photo.name, "front.jpg");
+    await coachForm.expectDownload(pdf.name, pdf.name);
 
     // act
     const dueAt = daysAfter(sentAt, DAYS_UNTIL_DUE);

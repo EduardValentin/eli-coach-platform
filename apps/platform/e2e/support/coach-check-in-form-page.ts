@@ -93,13 +93,13 @@ export class CoachCheckInFormPage {
     await expect(this.fileControl(name)).toBeFocused();
   }
 
-  async expectDownload(name: string): Promise<void> {
+  async expectDownload(name: string, savedAs: string): Promise<void> {
     const download = this.page.waitForEvent("download");
     await this.main
       .getByRole("link", { name: `Download ${name}`, exact: true })
       .click();
 
-    expect((await download).suggestedFilename()).toBe(name);
+    expect((await download).suggestedFilename()).toBe(savedAs);
   }
 
   async goBackToClient(clientName: string): Promise<void> {

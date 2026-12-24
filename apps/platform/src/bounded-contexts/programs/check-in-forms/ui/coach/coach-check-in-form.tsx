@@ -23,6 +23,15 @@ type CoachCheckInFormProps = {
   view: ClientSentCheckInFormView;
 };
 
+/** Every photo is stored as a JPEG, whatever kind of file she named. */
+function downloadNameOf(file: SentCheckInFormFileView): string {
+  if (file.kind === "pdf" || /\.jpe?g$/i.test(file.name)) {
+    return file.name;
+  }
+
+  return `${file.name.replace(/\.(png|webp)$/i, "")}.jpg`;
+}
+
 /** The link names the file because the server serves a photo without its name. */
 function FileDownload({ file }: { file: SentCheckInFormFileView }) {
   return (
@@ -33,7 +42,7 @@ function FileDownload({ file }: { file: SentCheckInFormFileView }) {
         size: "icon-sm",
         variant: "ghost",
       })}
-      download={file.name}
+      download={downloadNameOf(file)}
       href={appUrl(checkInFormAttachmentPath(file.id))}
     >
       <Download aria-hidden="true" />
