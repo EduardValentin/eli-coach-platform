@@ -49,6 +49,7 @@ export class EmailFormSentAdapter implements FormSentEmailPort {
     const result = await this.productEmailPort.send({
       html: `<!doctype html>${renderToStaticMarkup(createElement(FormSentEmail, props))}`,
       idempotencyKey: `check-in-form-sent:${notice.formId}`,
+      replyTo: null,
       subject: formSentSubject(props),
       text: formSentText(props),
       to: this.options.coachEmail,

@@ -8,7 +8,8 @@ export type ProductEmailCommand = {
   attachments?: readonly EmailAttachment[];
   html: string;
   idempotencyKey?: string;
-  replyTo?: string;
+  /** Left out, replies go to the product's address; null names no reply-to at all. */
+  replyTo?: string | null;
   subject: string;
   text: string;
   to: string;

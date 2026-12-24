@@ -54,13 +54,9 @@ import {
 import { toUnixSeconds } from "~integration-test-config/wire-mock/expectations/stripe-api";
 
 const COACH_EMAIL = "eli@evoa.fit";
-const PRODUCT_EMAIL_REPLY_TO = "replies@evoa.fit";
 
 const suite = new ApiIntegrationTestSuite({
-  environment: {
-    ASSESSMENT_CALL_COACH_EMAIL: COACH_EMAIL,
-    PRODUCT_EMAIL_REPLY_TO,
-  },
+  environment: { ASSESSMENT_CALL_COACH_EMAIL: COACH_EMAIL },
 });
 const rig = new PlatformRig(suite);
 const sales = new SubscriptionsJourney(rig);
@@ -628,7 +624,7 @@ describe("check-in form submissions integration", () => {
       expect(email).toMatchObject({
         to: COACH_EMAIL,
         subject: "Ana Popescu sent her check-in form",
-        replyTo: PRODUCT_EMAIL_REPLY_TO,
+        replyTo: null,
       });
       expect(email?.html).toContain(formPage);
       expect(email?.text).toContain(formPage);

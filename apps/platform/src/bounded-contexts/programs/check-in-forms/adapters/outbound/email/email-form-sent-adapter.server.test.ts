@@ -72,7 +72,7 @@ describe("EmailFormSentAdapter", () => {
       idempotencyKey: `check-in-form-sent:${NOTICE.formId}`,
       subject: "Maria Ionescu sent her check-in form",
     });
-    expect(command).not.toHaveProperty("replyTo");
+    expect(command?.replyTo).toBeNull();
     expect(command?.html.startsWith("<!doctype html><html")).toBe(true);
     expect(vi.getTimerCount()).toBe(0);
   });
