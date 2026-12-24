@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { act, cleanup, render } from "@testing-library/react";
-import { StrictMode } from "react";
+import { StrictMode, useEffect } from "react";
 import { createMemoryRouter, Outlet, RouterProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -276,6 +276,39 @@ describe("visitor analytics tracker", () => {
     ]);
   });
 
+  it("sends a signal raised while leaving a page with that page's address and title", async () => {
+    // arrange
+    const router = createMemoryRouter(
+      [
+        {
+          children: [
+            { element: <PageSendingOnLeave title="Landing" />, path: "/" },
+            { element: <title>Pricing</title>, path: "/pricing" },
+          ],
+          element: (
+            <>
+              <Outlet />
+              <VisitorAnalyticsTracker config={CONFIG} />
+            </>
+          ),
+        },
+      ],
+      { initialEntries: ["/"] },
+    );
+    document.title = "";
+    render(<RouterProvider router={router} />);
+    track.mockClear();
+
+    // act
+    await act(() => router.navigate("/pricing"));
+
+    // assert
+    expect(sentPageViews()).toMatchObject([
+      { name: "Section time: Workouts", title: "Landing", url: "/" },
+      { title: "Pricing", url: "/pricing" },
+    ]);
+  });
+
   it("sends nothing once the tracker has unmounted", async () => {
     // arrange
     const router = renderSite("/pricing");
@@ -333,6 +366,15 @@ describe("visitor analytics tracker", () => {
     expect(logged).not.toHaveBeenCalled();
   });
 });
+
+function PageSendingOnLeave({ title }: { title: string }) {
+  useEffect(
+    () => () => sendVisitorEvent({ name: "Section time: Workouts" }),
+    [],
+  );
+
+  return <title>{title}</title>;
+}
 
 function arriveFrom(referrer: string) {
   Object.defineProperty(document, "referrer", {

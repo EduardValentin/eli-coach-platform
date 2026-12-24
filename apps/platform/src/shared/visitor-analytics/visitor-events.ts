@@ -28,24 +28,25 @@ declare global {
 
 const MAX_WAITING_EVENTS = 20;
 
-let openAddress: string | null = null;
+let openPage: { title: string; url: string } | null = null;
 let waitingEvents: RaisedEvent[] = [];
 
 export function openVisitorPage(address: string): void {
-  openAddress = address;
+  // The next page's title is in the document before this page's last signals.
+  openPage = { title: document.title, url: address };
 }
 
 export function closeVisitorPage(): void {
-  openAddress = null;
+  openPage = null;
   waitingEvents = [];
 }
 
 export function sendVisitorEvent(event: VisitorEvent): void {
-  if (openAddress === null) {
+  if (openPage === null) {
     return;
   }
 
-  const raisedEvent = { ...event, title: document.title, url: openAddress };
+  const raisedEvent = { ...event, ...openPage };
 
   if (window.umami !== undefined) {
     void trackEvent(window.umami, raisedEvent);

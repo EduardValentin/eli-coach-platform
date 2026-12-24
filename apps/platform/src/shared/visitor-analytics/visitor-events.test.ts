@@ -82,8 +82,8 @@ describe("visitor events", () => {
     vi.stubGlobal("umami", undefined);
     visitorEvents.openVisitorPage("/");
     visitorEvents.sendVisitorEvent({ name: "A" });
-    visitorEvents.openVisitorPage("/pricing");
     document.title = "Pricing";
+    visitorEvents.openVisitorPage("/pricing");
     visitorEvents.sendVisitorEvent({ name: "B" });
     visitorEvents.flushVisitorEvents();
     document.title = "Later";
