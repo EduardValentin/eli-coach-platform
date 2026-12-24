@@ -155,7 +155,7 @@ test.describe("with a check-in form the client has sent", () => {
   );
 
   test(
-    "the coach opens it beside a draft she has just changed, keeps the change after a reload, and the form is no longer new",
+    "the coach reads it beside a draft she has just changed, with its photo and PDF, keeps the change after a reload, and the form is no longer new",
     { tag: "@completeness" },
     async ({ coachClient, coachProgramPage, page, programBuilder }) => {
       // arrange
@@ -175,6 +175,18 @@ test.describe("with a check-in form the client has sent", () => {
       // assert
       await formPanel.expectBesideDraft();
       await formPanel.expectForm({ sentMoment, ...READ_ENTRIES });
+
+      // act
+      await formPanel.openPhotoByKeyboard(photo.name);
+
+      // assert
+      await formPanel.expectPhotoAbovePanel(photo.name);
+
+      // act
+      await formPanel.closePhotoByKeyboard(photo.name);
+
+      // assert
+      await formPanel.downloadByKeyboard(pdfName);
 
       // act
       await programBuilder.toggleLatestCheckInForm();

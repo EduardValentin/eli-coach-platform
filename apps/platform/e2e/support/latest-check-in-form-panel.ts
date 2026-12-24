@@ -69,7 +69,7 @@ export class LatestCheckInFormPanel {
   }
 
   async openPhotoByKeyboard(name: string): Promise<void> {
-    await tabTo(this.page, photoControlIn(this.drawer, name));
+    await tabTo(this.page, photoControlIn(this.panel, name));
     await this.page.keyboard.press("Enter");
   }
 
@@ -96,11 +96,11 @@ export class LatestCheckInFormPanel {
   async closePhotoByKeyboard(name: string): Promise<void> {
     await this.page.keyboard.press("Escape");
     await expect(this.photoViewer(name)).toHaveCount(0);
-    await expect(photoControlIn(this.drawer, name)).toBeFocused();
+    await expect(photoControlIn(this.panel, name)).toBeFocused();
   }
 
   async downloadByKeyboard(name: string): Promise<void> {
-    const link = this.drawer.getByRole("link", {
+    const link = this.panel.getByRole("link", {
       name: `Download ${name}`,
       exact: true,
     });
@@ -110,7 +110,7 @@ export class LatestCheckInFormPanel {
     await this.page.keyboard.press("Enter");
 
     expect((await download).suggestedFilename()).toBe(name);
-    await expect(this.drawer).toBeVisible();
+    await expect(this.panel).toBeVisible();
   }
 
   async closeByKeyboard(): Promise<void> {
