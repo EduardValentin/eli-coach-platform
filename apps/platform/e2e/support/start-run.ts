@@ -36,6 +36,7 @@ export type RunMachine = {
   reservePorts(count: number): Promise<number[]>;
   templateFingerprint(): string;
   databases: {
+    checkConnection(): Promise<void>;
     dropLeftovers(neededTemplate: string): Promise<string[]>;
     ensureTemplate(names: {
       name: string;
@@ -248,6 +249,15 @@ export async function startRun(
   }
 
   try {
+    await machine.databases.checkConnection();
+  } catch (error) {
+    return refusal(
+      machine,
+      `Could not connect to the local Postgres: ${messageOf(error)}. If it is not running, start it with pnpm docker:local:up.`,
+    );
+  }
+
+  try {
     return await prepareAndRunPlaywright(run, machine);
   } catch (error) {
     machine.say(`The run did not finish. ${messageOf(error)}`);
@@ -316,6 +326,7 @@ function localMachine(server: DatabaseServer): RunMachine {
     templateFingerprint: () => templateFingerprint(platformDirectory),
 
     databases: {
+      checkConnection: () => server.checkConnection(),
       dropLeftovers: (neededTemplate) => server.dropLeftovers(neededTemplate),
       ensureTemplate: (names) =>
         server.ensureTemplate({ ...names, build: buildTemplate }),

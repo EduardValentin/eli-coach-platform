@@ -52,6 +52,10 @@ function isDatabaseInUse(error: unknown): boolean {
 export class DatabaseServer {
   constructor(private readonly pool: pg.Pool) {}
 
+  async checkConnection(): Promise<void> {
+    await this.pool.query("select 1");
+  }
+
   async ensureTemplate(template: TemplateRequest): Promise<"built" | "reused"> {
     if (await this.reuse(template.name)) {
       return "reused";

@@ -52,6 +52,9 @@ function machineWith(behaviour: MachineBehaviour = {}) {
     ),
     templateFingerprint: vi.fn(() => "0123456789ab"),
     databases: {
+      checkConnection: vi.fn(async () => {
+        order.push("checkConnection");
+      }),
       dropLeftovers: vi.fn(async (_neededTemplate: string) => {
         order.push("dropLeftovers");
         return [] as string[];
@@ -281,6 +284,24 @@ describe("startRun", () => {
     expect(machine.runPlaywright).not.toHaveBeenCalled();
   });
 
+  it("refuses when Postgres cannot be reached, with nothing to clean up", async () => {
+    // arrange
+    const { machine, order, said } = machineWith();
+    machine.databases.checkConnection.mockRejectedValue(
+      new Error("connect ECONNREFUSED 127.0.0.1:55437"),
+    );
+
+    // act
+    const exitCode = await startRun(requestWith([SPEC]), machine);
+
+    // assert
+    expect(exitCode).toBe(1);
+    expect(said).toEqual([
+      "Could not connect to the local Postgres: connect ECONNREFUSED 127.0.0.1:55437. If it is not running, start it with pnpm docker:local:up.",
+    ]);
+    expect(order).toEqual([]);
+  });
+
   it("does things in this order", async () => {
     // arrange
     const { machine, order } = machineWith();
@@ -290,6 +311,7 @@ describe("startRun", () => {
 
     // assert
     expect(order).toEqual([
+      "checkConnection",
       "dropLeftovers",
       "removeOld",
       "ensureTemplate",
