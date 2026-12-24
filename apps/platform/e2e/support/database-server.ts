@@ -29,7 +29,7 @@ const STAMPING: AdvisoryLock = { key: "e2e-database-stamps", mode: "shared" };
 const SWEEPING: AdvisoryLock = { ...STAMPING, mode: "exclusive" };
 
 const DATABASE_IN_USE = "55006";
-const COPY_TRIES = 60;
+const COPY_WAIT_MS = 30_000;
 const COPY_RETRY_DELAY_MS = 500;
 
 const LIST_DATABASES = `
@@ -185,7 +185,11 @@ export class DatabaseServer {
   }
 
   private async createCopy(templateName: string, copy: string): Promise<void> {
-    for (let attempt = 1; attempt <= COPY_TRIES; attempt += 1) {
+    // Postgres itself waits about five seconds before it reports a template in
+    // use, so the wait is bounded by time and not by a number of tries.
+    const deadline = Date.now() + COPY_WAIT_MS;
+
+    while (Date.now() < deadline) {
       try {
         await this.createStamped(
           copy,
@@ -204,7 +208,7 @@ export class DatabaseServer {
     }
 
     throw new Error(
-      `The template ${templateName} stayed in use for 30 seconds.`,
+      `The template ${templateName} stayed in use for ${COPY_WAIT_MS / 1000} seconds.`,
     );
   }
 
