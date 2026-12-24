@@ -593,6 +593,7 @@ function readShell(): PublicLayoutLoaderData {
     session: { kind: "anonymous" },
     savedStoreCurrency: null,
     storePath: "/store",
+    visitorAnalytics: null,
     waitlist: presentWaitlist(snapshotOf(waitlistState.remaining)),
   };
 }

@@ -85,6 +85,44 @@ describe("runtime environment", () => {
     expect(load).toThrow("APP_BASE_PATH");
   });
 
+  it("loads the visitor analytics website id", () => {
+    // arrange
+    const websiteId = "6f1c2c1e-3b0a-4d58-9a51-0c7a5f1d2e3b";
+
+    // act
+    const environment = loadTestRuntimeEnvironment({
+      VISITOR_ANALYTICS_WEBSITE_ID: websiteId,
+    });
+
+    // assert
+    expect(environment.VISITOR_ANALYTICS_WEBSITE_ID).toBe(websiteId);
+  });
+
+  it.each([
+    { setting: "empty", overrides: { VISITOR_ANALYTICS_WEBSITE_ID: "" } },
+    { setting: "missing", overrides: {} },
+  ])(
+    "has no visitor analytics website id when the setting is $setting",
+    ({ overrides }) => {
+      // arrange, act
+      const environment = loadTestRuntimeEnvironment(overrides);
+
+      // assert
+      expect(environment.VISITOR_ANALYTICS_WEBSITE_ID).toBeUndefined();
+    },
+  );
+
+  it("refuses a visitor analytics website id that is not a UUID", () => {
+    // arrange
+    const load = () =>
+      loadTestRuntimeEnvironment({
+        VISITOR_ANALYTICS_WEBSITE_ID: "not-a-uuid",
+      });
+
+    // act, assert
+    expect(load).toThrow("VISITOR_ANALYTICS_WEBSITE_ID");
+  });
+
   it("defaults the active waitlist offer to all coaching bundles", () => {
     // arrange
     // act

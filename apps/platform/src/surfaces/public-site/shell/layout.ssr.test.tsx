@@ -85,6 +85,7 @@ async function renderStorePage(request: Request): Promise<string> {
           appBasePath: "/",
           botDetection: { provider: "static", token: "static-store-token" },
           publicAppUrl: "https://evoa.test",
+          visitorAnalytics: null,
         }),
         contextEntry(clientPortalStandingContext, null),
         contextEntry(waitlistContext, {
