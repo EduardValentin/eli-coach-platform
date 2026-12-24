@@ -17,9 +17,9 @@ import { useFetcher } from "react-router";
 
 import { attachmentNotFoundSchema } from "~/bounded-contexts/programs/check-in-forms/public/check-in-form-attachments";
 import { checkInFormAttachmentPath } from "~/bounded-contexts/programs/check-in-forms/public/paths";
+import { FILE_NAME_CONTROL_CLASS } from "~/bounded-contexts/programs/check-in-forms/ui/shared/sent-form/file-name-control";
 
 import { CHECK_IN_FORM_COPY } from "../check-in-form-copy";
-import { FILE_NAME_CONTROL_CLASS } from "./file-name-control";
 import type { LogPage } from "./log-page-list";
 
 type LogPageRowProps = {

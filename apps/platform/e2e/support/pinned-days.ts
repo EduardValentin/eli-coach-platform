@@ -51,6 +51,13 @@ export function weekdayDayMonthOf(instant: Date): string {
   return `${weekday} ${day} ${month}`;
 }
 
+/** As a due day is named, such as "21 December". */
+export function dayMonthOf(instant: Date): string {
+  const { day, month } = partsOf(instant);
+
+  return `${day} ${month}`;
+}
+
 /** As the plan overview's week names it, such as "21 Dec". */
 export function shortDayMonthOf(instant: Date): string {
   const { day, month } = partsOf(instant);

@@ -9,6 +9,7 @@ import {
   checkInFormAttachmentPath,
   CLIENT_CHECK_IN_FORM_PATH,
   CLIENT_SENT_CHECK_IN_FORMS_PATH,
+  coachCheckInFormPath,
   sentCheckInFormPath,
 } from "~/bounded-contexts/programs/check-in-forms/public/paths";
 import type { OwnCheckInFormPageView } from "~/bounded-contexts/programs/check-in-forms/public/unfinished-check-in-form";
@@ -303,6 +304,24 @@ export class CheckInFormsJourney {
   /** The data request her browser makes when she moves to one form she sent. */
   openSentFormData(requester: Requester, formId: string): Promise<Response> {
     return this.post(requester, `${sentCheckInFormPath(formId)}.data`, {
+      method: "GET",
+    });
+  }
+
+  /** The request the coach's browser makes to open one form a client sent. */
+  openClientsForm(
+    requester: Requester,
+    form: { clientId: string; formId: string },
+  ): Promise<Response> {
+    return this.post(requester, coachCheckInFormPath(form), { method: "GET" });
+  }
+
+  /** The data request the coach's browser makes when they move to that form. */
+  openClientsFormData(
+    requester: Requester,
+    form: { clientId: string; formId: string },
+  ): Promise<Response> {
+    return this.post(requester, `${coachCheckInFormPath(form)}.data`, {
       method: "GET",
     });
   }

@@ -135,6 +135,30 @@ describe("CheckInFormAttachment", () => {
     ]);
   });
 
+  it("stands visible to the coach once sent, refused while unsent, and gone when an unsent one expired", () => {
+    // arrange
+    const unsent = orphaned();
+    const sent = CheckInFormAttachment.reconstitute({
+      ...added().toSnapshot(),
+      formId: FORM_ID,
+      position: 0,
+    });
+    const during = new Date("2026-12-08T09:59:59.000Z");
+    const after = new Date("2026-12-08T10:00:00.000Z");
+    const yearsLater = new Date("2030-01-01T00:00:00.000Z");
+
+    // act
+    const standings = [
+      sent.standingForCoach(during),
+      sent.standingForCoach(yearsLater),
+      unsent.standingForCoach(during),
+      unsent.standingForCoach(after),
+    ];
+
+    // assert
+    expect(standings).toEqual(["visible", "visible", "refused", "gone"]);
+  });
+
   it("is never gone once a form carries it", () => {
     // arrange
     const sent = CheckInFormAttachment.reconstitute({

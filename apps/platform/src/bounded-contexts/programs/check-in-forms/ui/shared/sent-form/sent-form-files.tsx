@@ -7,18 +7,16 @@ import {
   linkVariants,
 } from "~/shared/design-system/primitives";
 import { FileImage, FileText } from "lucide-react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import type { SentCheckInFormFileView } from "~/bounded-contexts/programs/check-in-forms/public/own-sent-check-in-forms";
 import { checkInFormAttachmentPath } from "~/bounded-contexts/programs/check-in-forms/public/paths";
 
-import { CHECK_IN_FORM_COPY } from "../check-in-form-copy";
-import { FILE_NAME_CONTROL_CLASS } from "../log-pages/file-name-control";
+import { FILE_NAME_CONTROL_CLASS } from "./file-name-control";
+import { SENT_FORM_COPY } from "./sent-form-copy";
 import { SentFormSection } from "./sent-form-section";
 
-const COPY = CHECK_IN_FORM_COPY.sentForm;
-
-const LIGHTBOX_COPY = CHECK_IN_FORM_COPY.logPages.lightbox;
+const COPY = SENT_FORM_COPY;
 
 const NAME_CLASS = cn(
   linkVariants({ variant: "underlined" }),
@@ -71,8 +69,12 @@ function SentFileName({
 
 export function SentFormFiles({
   files,
+  photosPrivacy,
+  fileAction,
 }: {
   files: readonly SentCheckInFormFileView[];
+  photosPrivacy: string;
+  fileAction?: (file: SentCheckInFormFileView) => ReactNode;
 }) {
   const [openPhoto, setOpenPhoto] = useState<string | null>(null);
   const photos: LightboxPhoto[] = files
@@ -95,6 +97,7 @@ export function SentFormFiles({
               {files.map((file) => (
                 <li key={file.id} className="relative">
                   <FileRow
+                    action={fileAction?.(file)}
                     name={<SentFileName file={file} onOpen={setOpenPhoto} />}
                     preview={
                       file.kind === "pdf" ? (
@@ -110,8 +113,8 @@ export function SentFormFiles({
             </ul>
             <Lightbox
               currentKey={openPhoto}
-              description={LIGHTBOX_COPY.description}
-              labels={LIGHTBOX_COPY}
+              description={photosPrivacy}
+              labels={COPY.viewer}
               onCurrentKeyChange={setOpenPhoto}
               photos={photos}
             />

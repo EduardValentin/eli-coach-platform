@@ -9,6 +9,9 @@ import {
   canonicalZoneOf,
   type NextSendView,
 } from "~/bounded-contexts/programs/check-in-forms/public/own-check-in-form";
+import { SENT_FORM_COPY } from "~/bounded-contexts/programs/check-in-forms/ui/shared/sent-form/sent-form-copy";
+
+const { questions, pain, viewer } = SENT_FORM_COPY;
 
 export const CHECK_IN_FORM_COPY = {
   back: "Program",
@@ -28,20 +31,20 @@ export const CHECK_IN_FORM_COPY = {
     ends: { start: "Very badly", end: "Very well" },
   },
   sessionsDone: {
-    question: "Sessions done",
+    question: questions.sessionsDone,
     hint: "The number of training sessions you did since your last check-in form.",
   },
-  wentWell: "What went well?",
-  wasHard: "What was hard or did not work?",
-  pain: { question: "Any pain or discomfort?", yes: "Yes", no: "No" },
-  painWhere: "Where do you feel it?",
-  painWhen: "When do you feel it?",
+  wentWell: questions.wentWell,
+  wasHard: questions.wasHard,
+  pain: { question: questions.pain, ...pain },
+  painWhere: questions.painWhere,
+  painWhen: questions.painWhen,
   nutritionEase: {
     question: "How easy was the nutrition guidance to follow?",
     ends: { start: "Very hard", end: "Very easy" },
   },
-  nutritionComment: "Comment on nutrition",
-  anythingElse: "Anything else for your coach?",
+  nutritionComment: questions.nutritionComment,
+  anythingElse: questions.anythingElse,
   logPages: {
     caption: "Photos of your log pages",
     optional: "(optional)",
@@ -87,10 +90,7 @@ export const CHECK_IN_FORM_COPY = {
       notRemoved: (name: string) => `${name} was not removed. Try again.`,
     },
     lightbox: {
-      close: "Close",
-      previous: "Previous",
-      next: "Next",
-      position: (position: number, count: number) => `${position} of ${count}`,
+      ...viewer,
       description: "Only you and your coach can see your log pages.",
     },
   },
@@ -134,25 +134,7 @@ export const CHECK_IN_FORM_COPY = {
     back: "Sent check-in forms",
     title: "Check-in form",
     sentOn: (moment: string) => `Sent ${moment}`,
-    sections: {
-      feelings: "How your week felt",
-      training: "Training",
-      notes: "Nutrition and notes",
-      logPages: "Log pages",
-    },
-    ratings: {
-      overallFeeling: "Overall",
-      energy: "Energy",
-      sleep: "Sleep",
-      nutritionEase: "Nutrition ease",
-    },
-    outOfFive: "/ 5",
-    notAnswered: "Not answered",
-    noLogPages: "No log pages attached.",
-    fileActions: {
-      image: ", opens in the photo viewer",
-      pdf: ", downloads the PDF",
-    },
+    feelingsTitle: "How your week felt",
     notFound: {
       title: "We couldn't find this check-in form",
       description: "It may not exist, or the link may be wrong.",

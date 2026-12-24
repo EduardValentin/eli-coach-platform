@@ -1,6 +1,6 @@
 import type { ClockPort } from "../clock-port";
 
-import { CalendarDay } from "./calendar-day";
+import type { CalendarDay } from "./calendar-day";
 import { CheckInForm } from "./check-in-form";
 import {
   type AttachmentReference,
@@ -24,6 +24,7 @@ import type {
   PublishedProgramPort,
 } from "./published-program-port";
 import type { UnfinishedCheckInFormsPort } from "./unfinished-check-in-forms-port";
+import { utcDayOf } from "./utc-day-of";
 import type { WeeklyCallsPort } from "./weekly-calls-port";
 import type { ZonedDaysPort } from "./zoned-days-port";
 
@@ -296,12 +297,4 @@ export class SendCheckInFormUseCase {
 
     return zoned ?? utcDayOf(instant);
   }
-}
-
-function utcDayOf(instant: Date): CalendarDay {
-  return CalendarDay.of(
-    instant.getUTCFullYear(),
-    instant.getUTCMonth() + 1,
-    instant.getUTCDate(),
-  );
 }

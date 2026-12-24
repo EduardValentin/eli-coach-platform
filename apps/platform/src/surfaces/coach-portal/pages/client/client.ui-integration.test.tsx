@@ -41,6 +41,7 @@ import {
   COACH_CLIENTS_PATH,
   coachClientPath,
 } from "~/bounded-contexts/clients/clients/public/paths";
+import type { ClientCheckInFormsView } from "~/bounded-contexts/programs/check-in-forms/public/client-check-in-forms";
 import { programSetupPath } from "~/bounded-contexts/programs/training-programs/public/paths";
 import type { ProgramCardView } from "~/bounded-contexts/programs/training-programs/public/program-card";
 import type { ClientSubscription } from "~/bounded-contexts/sales/subscriptions/public/client-subscription";
@@ -54,6 +55,11 @@ const CLIENT_ID = "4f1f3a3e-6b0a-4f45-9a3c-1c3b2f0a5d11";
 const WAITING_PROGRAM: ProgramCardView = {
   state: "waiting",
   gender: "female",
+};
+
+const NO_CHECK_IN_FORMS: ClientCheckInFormsView = {
+  forms: [],
+  expectation: { status: "awaiting-program" },
 };
 
 const INVITED: CoachClient = {
@@ -363,7 +369,7 @@ describe("the coach's client page", () => {
     expect(screen.getByRole("link", { name: "Resources" })).toBeInTheDocument();
   });
 
-  it("lays out her profile, invitation, onboarding, program, subscription, weekly check-in, measurements and assessment call in that order", async () => {
+  it("lays out her profile, invitation, onboarding, program, check-in forms, subscription, weekly check-in, measurements and assessment call in that order", async () => {
     // arrange, act
     await renderClientPage();
 
@@ -377,6 +383,7 @@ describe("the coach's client page", () => {
       "Invitation",
       "Onboarding",
       "Program",
+      "Check-in forms",
       "Subscription",
       "Weekly check-in",
       "Measurements",
@@ -404,6 +411,7 @@ describe("the coach's client page", () => {
     ).toEqual([
       "Profile",
       "Program",
+      "Check-in forms",
       "Subscription",
       "Weekly check-in",
       "Measurements",
@@ -575,6 +583,7 @@ describe("the coach's client page", () => {
       scheduling: "allowed",
       weekly: NO_WEEKLY,
       program: WAITING_PROGRAM,
+      checkInForms: NO_CHECK_IN_FORMS,
     }));
 
     // act
@@ -955,6 +964,7 @@ type ClientPageData = {
   scheduling: CheckInScheduling;
   weekly: CoachClientSeriesPanel;
   program: ProgramCardView;
+  checkInForms: ClientCheckInFormsView;
 };
 
 function clientNotFound(): never {
@@ -971,6 +981,7 @@ async function renderClientRouter(
     scheduling: "awaiting_onboarding",
     weekly: NO_WEEKLY,
     program: WAITING_PROGRAM,
+    checkInForms: NO_CHECK_IN_FORMS,
   }),
 ) {
   const user = userEvent.setup();
@@ -1027,6 +1038,7 @@ async function renderClientPage(options: Partial<ClientPageData> = {}) {
     scheduling: options.scheduling ?? "awaiting_onboarding",
     weekly: options.weekly ?? NO_WEEKLY,
     program: options.program ?? WAITING_PROGRAM,
+    checkInForms: options.checkInForms ?? NO_CHECK_IN_FORMS,
   }));
 
   return user;

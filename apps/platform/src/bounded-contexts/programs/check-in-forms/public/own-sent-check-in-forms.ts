@@ -7,15 +7,13 @@ export type SentCheckInFormRowView = { id: string; sentAt: string };
 
 export type OwnSentCheckInFormsView = { forms: SentCheckInFormRowView[] };
 
-type SentCheckInFormAnswersView = CheckInFormAnswersSnapshot;
-
 export type SentCheckInFormFileView = AddedAttachment;
 
+export type SentCheckInFormView = {
+  sentAt: string;
+  answers: CheckInFormAnswersSnapshot;
+  files: SentCheckInFormFileView[];
+};
+
 export type OwnSentCheckInFormView =
-  | { state: "not-found" }
-  | {
-      state: "form";
-      sentAt: string;
-      answers: SentCheckInFormAnswersView;
-      files: SentCheckInFormFileView[];
-    };
+  { state: "not-found" } | ({ state: "form" } & SentCheckInFormView);

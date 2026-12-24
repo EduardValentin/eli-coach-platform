@@ -1,18 +1,11 @@
-import type { CheckInFormAnswersSnapshot } from "./check-in-form-answers";
-import type { AddedAttachment } from "./check-in-form-attachment";
 import type { CheckInFormAttachmentsPort } from "./check-in-form-attachments-port";
 import type { CheckInFormsPort } from "./check-in-forms-port";
 import type { FormIncidentsPort } from "./form-incidents-port";
 import type { OwnClientPort } from "./own-client-port";
-
-export type OwnSentCheckInFormReading =
-  | { status: "not-found" }
-  | {
-      status: "form";
-      sentAt: Date;
-      answers: CheckInFormAnswersSnapshot;
-      attachments: AddedAttachment[];
-    };
+import {
+  type SentCheckInFormReading,
+  sentFormReadingOf,
+} from "./sent-check-in-form-reading";
 
 type ReadOwnSentCheckInFormUseCaseOptions = {
   ownClientPort: OwnClientPort;
@@ -27,7 +20,7 @@ export class ReadOwnSentCheckInFormUseCase {
   async execute(query: {
     formId: string;
     authSubjectId: string;
-  }): Promise<OwnSentCheckInFormReading> {
+  }): Promise<SentCheckInFormReading> {
     const [clientId, form] = await Promise.all([
       this.options.ownClientPort.clientIdOf(query.authSubjectId),
       this.options.checkInFormsPort.findById(query.formId),
@@ -44,15 +37,9 @@ export class ReadOwnSentCheckInFormUseCase {
       return { status: "not-found" };
     }
 
-    const attachments =
-      await this.options.checkInFormAttachmentsPort.listOfForm(query.formId);
-    const { sentAt, answers } = form.toSnapshot();
-
-    return {
-      status: "form",
-      sentAt,
-      answers,
-      attachments: attachments.map((attachment) => attachment.asAdded()),
-    };
+    return sentFormReadingOf(
+      form,
+      await this.options.checkInFormAttachmentsPort.listOfForm(query.formId),
+    );
   }
 }

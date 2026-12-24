@@ -2,7 +2,10 @@ import type {
   AttachmentIncidentsPort,
   Requester,
 } from "./attachment-incidents-port";
-import type { AttachmentKind } from "./check-in-form-attachment";
+import type {
+  AttachmentKind,
+  CheckInFormAttachment,
+} from "./check-in-form-attachment";
 import type { CheckInFormAttachmentStorePort } from "./check-in-form-attachment-store-port";
 import type { CheckInFormAttachmentsPort } from "./check-in-form-attachments-port";
 import type { ClockPort } from "../clock-port";
@@ -38,12 +41,6 @@ export class OpenCheckInFormAttachmentUseCase {
   async execute(
     query: OpenCheckInFormAttachmentQuery,
   ): Promise<OpenCheckInFormAttachmentResult> {
-    const clientId =
-      query.requester.role === "CLIENT"
-        ? await this.options.ownClientPort.clientIdOf(
-            query.requester.authSubjectId,
-          )
-        : null;
     const attachment = await this.options.checkInFormAttachmentsPort.findById(
       query.attachmentId,
     );
@@ -51,10 +48,7 @@ export class OpenCheckInFormAttachmentUseCase {
       return { status: "not-found" };
     }
 
-    const standing = attachment.standingFor({
-      clientId,
-      now: this.options.clockPort.now(),
-    });
+    const standing = await this.standingOf(attachment, query.requester);
     if (standing === "refused") {
       this.options.attachmentIncidentsPort.attachmentAccessRefused({
         requesterRole: query.requester.role,
@@ -72,5 +66,21 @@ export class OpenCheckInFormAttachmentUseCase {
     return bytes === null
       ? { status: "not-found" }
       : { status: "opened", kind, fileName, bytes };
+  }
+
+  private async standingOf(
+    attachment: CheckInFormAttachment,
+    requester: Requester,
+  ): Promise<"visible" | "gone" | "refused"> {
+    if (requester.role === "COACH") {
+      return attachment.standingForCoach(this.options.clockPort.now());
+    }
+
+    return attachment.standingFor({
+      clientId: await this.options.ownClientPort.clientIdOf(
+        requester.authSubjectId,
+      ),
+      now: this.options.clockPort.now(),
+    });
   }
 }
