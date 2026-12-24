@@ -54,7 +54,7 @@ const HEADER_LAYOUTS: Record<BellLayout, BellHeaderLayout> = {
   },
   sheet: {
     checkIconSize: 14,
-    frame: "border-stroke-faint px-5 pt-2 pb-3",
+    frame: "flex-wrap border-stroke-faint px-5 pt-2 pb-3",
     markAll: "-my-1 px-2",
     title: "text-base",
   },
