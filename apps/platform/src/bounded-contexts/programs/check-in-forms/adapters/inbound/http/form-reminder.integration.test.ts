@@ -493,6 +493,7 @@ describe("form reminder integration", () => {
 
       // act
       await checkAt(AT_23_HOURS);
+      const remindersAt23Hours = await remindersOf(clientId);
       await checkAt(THE_NEXT_MORNING);
 
       // assert
@@ -504,13 +505,14 @@ describe("form reminder integration", () => {
           emailLastFailure: "rejected",
         }),
       ]);
+      expect(remindersAt23Hours).toEqual([
+        expect.objectContaining({ emailStatus: "failed", emailAttempts: 3 }),
+      ]);
       expect(tries).toHaveLength(3);
       expect(
         new Set(tries.map(({ idempotencyKey }) => idempotencyKey)).size,
       ).toBe(1);
-      expect(await remindersOf(clientId)).toEqual([
-        expect.objectContaining({ emailStatus: "failed", emailAttempts: 3 }),
-      ]);
+      expect(await remindersOf(clientId)).toEqual(remindersAt23Hours);
       expect(await reminderBellArrivals()).toEqual([
         LONDON_0800_ON_THE_REMINDER_DAY.toISOString(),
       ]);
