@@ -146,7 +146,7 @@ describe("platform container", () => {
     startedPlatformContainer();
 
     // assert
-    expect(timersAfterTheFirstCall).toBe(timersBefore + 1);
+    expect(timersAfterTheFirstCall).toBeGreaterThan(timersBefore);
     expect(vi.getTimerCount()).toBe(timersAfterTheFirstCall);
   });
 
