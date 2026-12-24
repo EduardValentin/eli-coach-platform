@@ -140,6 +140,15 @@ export class CheckInFormAttachment {
       : "refused";
   }
 
+  /** Her coach sees only what she sent, never a file still on an unsent form. */
+  standingForCoach(now: Date): "visible" | "gone" | "refused" {
+    if (this.isGoneAt(now)) {
+      return "gone";
+    }
+
+    return this.isSent() ? "visible" : "refused";
+  }
+
   /** What adding it again under its own id is: her same file, a sent form, another client's file, or nothing she can reach. */
   addedAgainBy(adder: {
     clientId: string;

@@ -47,12 +47,18 @@ function createOpen(
   files: Record<string, Uint8Array> = {},
 ) {
   const incidents: { requesterRole: string; attachmentId: string }[] = [];
+  const subjectsLookedUp: string[] = [];
 
   return {
     incidents,
+    subjectsLookedUp,
     openCheckInFormAttachmentUseCase: new OpenCheckInFormAttachmentUseCase({
       ownClientPort: {
-        clientIdOf: async (subject) => CLIENTS[subject] ?? null,
+        clientIdOf: async (subject) => {
+          subjectsLookedUp.push(subject);
+
+          return CLIENTS[subject] ?? null;
+        },
       },
       checkInFormAttachmentsPort: {
         findById: async (id) =>
@@ -157,33 +163,61 @@ describe("OpenCheckInFormAttachmentUseCase", () => {
     ]);
   });
 
-  it("answers the coach not found for an unsent and for a sent file, and records each refusal", async () => {
+  it("opens a sent file for the coach without looking up a client, and without an incident", async () => {
     // arrange
-    const setup = createOpen(
-      [attachment("unsent"), attachment("sent", { sent: true })],
-      {
-        "client-her/unsent.bin": new Uint8Array([1]),
-        "client-her/sent.bin": new Uint8Array([2]),
-      },
-    );
+    const setup = createOpen([attachment("sent", { sent: true })], {
+      "client-her/sent.bin": new Uint8Array([2]),
+    });
 
     // act
-    const unsent = await setup.openCheckInFormAttachmentUseCase.execute(
-      asking("unsent", COACH),
-    );
-    const sent = await setup.openCheckInFormAttachmentUseCase.execute(
+    const result = await setup.openCheckInFormAttachmentUseCase.execute(
       asking("sent", COACH),
     );
 
     // assert
-    expect([unsent, sent]).toEqual([
-      { status: "not-found" },
-      { status: "not-found" },
-    ]);
+    expect(result).toEqual({
+      status: "opened",
+      kind: "image",
+      fileName: "page.jpg",
+      bytes: new Uint8Array([2]),
+    });
+    expect(setup.subjectsLookedUp).toEqual([]);
+    expect(setup.incidents).toEqual([]);
+  });
+
+  it("answers the coach not found for an unsent file, and records the refusal", async () => {
+    // arrange
+    const setup = createOpen([attachment("unsent")], {
+      "client-her/unsent.bin": new Uint8Array([1]),
+    });
+
+    // act
+    const result = await setup.openCheckInFormAttachmentUseCase.execute(
+      asking("unsent", COACH),
+    );
+
+    // assert
+    expect(result).toEqual({ status: "not-found" });
     expect(setup.incidents).toEqual([
       { requesterRole: "COACH", attachmentId: "unsent" },
-      { requesterRole: "COACH", attachmentId: "sent" },
     ]);
+  });
+
+  it("answers the coach not found for an expired unsent file, without an incident", async () => {
+    // arrange
+    const setup = createOpen(
+      [attachment("old", { storedAt: new Date("2026-12-13T10:00:00.000Z") })],
+      { "client-her/old.bin": new Uint8Array([1]) },
+    );
+
+    // act
+    const result = await setup.openCheckInFormAttachmentUseCase.execute(
+      asking("old", COACH),
+    );
+
+    // assert
+    expect(result).toEqual({ status: "not-found" });
+    expect(setup.incidents).toEqual([]);
   });
 
   it("answers not found when the record's file is missing", async () => {

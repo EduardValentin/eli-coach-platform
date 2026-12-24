@@ -1108,7 +1108,7 @@ describe("check-in form attachments integration", () => {
       expect(Buffer.from(await response.arrayBuffer())).toEqual(SMALL_PDF);
     });
 
-    it("answers another client and the coach 404 for a sent file, for opening and for removing", async () => {
+    it("answers another client 404 for a sent file, for opening and for removing", async () => {
       // arrange
       const { anasClientId } = await anaAndMariaPublished();
       await rig.holdClock(DECEMBER_8);
@@ -1116,22 +1116,105 @@ describe("check-in form attachments integration", () => {
       const sent = await sentWithOnePdf(sendId);
 
       // act
-      const answers = await Promise.all(
-        [MARIA_OWN, COACH_SESSION].flatMap((requester) => [
-          forms.openAttachment(requester, sent.id),
-          forms.removeAttachment(requester, sent.id),
-        ]),
-      );
+      const answers = await Promise.all([
+        forms.openAttachment(MARIA_OWN, sent.id),
+        forms.removeAttachment(MARIA_OWN, sent.id),
+      ]);
 
       // assert
-      expect(answers.map(({ status }) => status)).toEqual([404, 404, 404, 404]);
+      expect(answers.map(({ status }) => status)).toEqual([404, 404]);
       expect(await Promise.all(answers.map((answer) => answer.text()))).toEqual(
-        Array(2).fill(["Not Found", NOT_FOUND_REMOVAL]).flat(),
+        ["Not Found", NOT_FOUND_REMOVAL],
       );
       expect(
         (await forms.attachmentsOfForm(sendId)).map(({ id }) => id),
       ).toEqual([sent.id]);
       expect(await forms.storedAttachmentFileCountOf(anasClientId)).toBe(1);
+    });
+
+    it("opens a sent file for the coach and answers her 404 for removing it", async () => {
+      // arrange
+      const clientId = await anaPublished();
+      await rig.holdClock(DECEMBER_8);
+      const sendId = await forms.formSendIdOf(ANA_OWN);
+      const sent = await sentWithOnePdf(sendId);
+
+      // act
+      const removed = await forms.removeAttachment(COACH_SESSION, sent.id);
+      const opened = await forms.openAttachment(COACH_SESSION, sent.id);
+
+      // assert
+      expect([removed.status, opened.status]).toEqual([404, 200]);
+      expect(await removed.text()).toBe(NOT_FOUND_REMOVAL);
+      expect(Buffer.from(await opened.arrayBuffer())).toEqual(SMALL_PDF);
+      expect(
+        (await forms.attachmentsOfForm(sendId)).map(({ id }) => id),
+      ).toEqual([sent.id]);
+      expect(await forms.storedAttachmentFileCountOf(clientId)).toBe(1);
+    });
+
+    it("serves the coach a sent photo to look at and a sent PDF to download under its own name, neither ever cached", async () => {
+      // arrange
+      await anaPublished();
+      await rig.holdClock(DECEMBER_8);
+      const sendId = await forms.formSendIdOf(ANA_OWN);
+      const page = await addedBy(ANA_OWN, {
+        sendId,
+        name: "page-1.jpg",
+        type: "image/jpeg",
+        bytes: await cameraJpegWithOrientationAndLocation(),
+      });
+      const log = await addedBy(ANA_OWN, {
+        sendId,
+        name: 'jurnal săptămâna "10".pdf',
+        type: "application/pdf",
+        bytes: SMALL_PDF,
+      });
+      await expectStatus(
+        forms.send(
+          ANA_OWN,
+          forms.validSend({ sendId, attachments: [page.id, log.id] }),
+        ),
+        200,
+      );
+
+      // act
+      const photo = await forms.openAttachment(COACH_SESSION, page.id);
+      const pdf = await forms.openAttachment(COACH_SESSION, log.id);
+
+      // assert
+      expect([photo.status, pdf.status]).toEqual([200, 200]);
+      expect(photo.headers.get("content-type")).toBe("image/jpeg");
+      expect(photo.headers.get("content-disposition") ?? "inline").toMatch(
+        /^inline/,
+      );
+      expect(photo.headers.get("cache-control")).toBe("private, no-store");
+      expect(pdf.headers.get("content-type")).toBe("application/pdf");
+      expect(pdf.headers.get("cache-control")).toBe("private, no-store");
+      const disposition = pdf.headers.get("content-disposition") ?? "";
+      expect(disposition).toMatch(/^attachment;/);
+      expect(disposition).toContain(
+        "filename*=UTF-8''jurnal%20s%C4%83pt%C4%83m%C3%A2na%20%2210%22.pdf",
+      );
+      expect(
+        await imageFactsOf(new Uint8Array(await photo.arrayBuffer())),
+      ).toMatchObject({ format: "jpeg", hasExif: false });
+      expect(Buffer.from(await pdf.arrayBuffer())).toEqual(SMALL_PDF);
+    });
+
+    it("still opens a sent file for the coach after coaching ended", async () => {
+      // arrange
+      await anaPublished();
+      await rig.holdClock(DECEMBER_8);
+      const sent = await sentWithOnePdf(await forms.formSendIdOf(ANA_OWN));
+      await endAnasCoaching();
+
+      // act
+      const response = await forms.openAttachment(COACH_SESSION, sent.id);
+
+      // assert
+      expect(response.status).toBe(200);
+      expect(Buffer.from(await response.arrayBuffer())).toEqual(SMALL_PDF);
     });
 
     it("ties nothing another place on the same form adds after she sent: its add is refused as already sent", async () => {
@@ -1188,6 +1271,7 @@ describe("check-in form attachments integration", () => {
         ),
         422,
       );
+      await expectStatus(forms.openAttachment(COACH_SESSION, log.id), 404);
       await expectStatus(
         forms.send(
           ANA_OWN,
@@ -1197,7 +1281,7 @@ describe("check-in form attachments integration", () => {
       );
 
       // act
-      await expectStatus(forms.openAttachment(COACH_SESSION, log.id), 404);
+      await expectStatus(forms.openAttachment(COACH_SESSION, log.id), 200);
 
       // assert
       const refusedAccess = new RegExp(
