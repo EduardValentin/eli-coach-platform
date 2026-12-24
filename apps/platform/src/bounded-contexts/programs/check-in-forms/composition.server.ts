@@ -12,6 +12,7 @@ import {
   ReadOwnSentCheckInFormUseCase,
   ReadOwnUnfinishedCheckInFormUseCase,
   RecordCheckInFormAttachmentUseCase,
+  RecordCheckInFormOpeningUseCase,
   RemoveCheckInFormAttachmentUseCase,
   RemoveExpiredAttachmentsUseCase,
   SendCheckInFormUseCase,
@@ -232,6 +233,11 @@ export function composeCheckInFormsFeature(
         checkInFormsPort: postgresCheckInFormsRepository,
         checkInFormAttachmentsPort,
       }),
+      recordCheckInFormOpeningUseCase: new RecordCheckInFormOpeningUseCase({
+        checkInFormsPort: postgresCheckInFormsRepository,
+        formIncidentsPort: checkInFormsIncidentsAdapter,
+        clockPort: handles.clockPort,
+      }),
     }),
     ownCheckInFormController: new OwnCheckInFormController({
       readOwnCheckInFormUseCase: new ReadOwnCheckInFormUseCase({
@@ -306,7 +312,10 @@ export function composeCheckInFormsFeature(
         firstRunAfterMs: 30_000,
         everyMs: 5 * 60 * 1000,
         run: eachPassInTurn(
-          () => saveFormDueNoticesUseCase.execute(),
+          async () => ({
+            itemsFailed: (await saveFormDueNoticesUseCase.execute())
+              .noticesNotSaved,
+          }),
           () => sendFormDueEmailsUseCase.execute(),
         ),
       },

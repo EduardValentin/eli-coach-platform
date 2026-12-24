@@ -1,0 +1,1 @@
+ALTER TABLE "app"."check_in_forms" ADD COLUMN "coach_opened_at" timestamp with time zone;

@@ -36,6 +36,15 @@ export function coachCheckInFormPath(form: {
   return `${coachClientPath(form.clientId)}/${COACH_CHECK_IN_FORMS_SEGMENT}/${encodeURIComponent(form.formId)}`;
 }
 
+export const COACH_CHECK_IN_FORM_OPENING_API_ROUTE = `api/coach/clients/:clientId/${COACH_CHECK_IN_FORMS_SEGMENT}/:formId/opening`;
+
+export function coachCheckInFormOpeningPath(form: {
+  clientId: string;
+  formId: string;
+}): string {
+  return `/api/coach/clients/${encodeURIComponent(form.clientId)}/${COACH_CHECK_IN_FORMS_SEGMENT}/${encodeURIComponent(form.formId)}/opening`;
+}
+
 export function checkInFormAttachmentPath(attachmentId: string): string {
   return `${CHECK_IN_FORMS_API_PATHS.attachments}/${encodeURIComponent(attachmentId)}`;
 }

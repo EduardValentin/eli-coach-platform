@@ -1,7 +1,7 @@
 import type { ClockPort } from "../clock-port";
 
 import type { CalendarDay } from "./calendar-day";
-import type { SentFormMoment } from "./check-in-form";
+import type { SentFormForCoach } from "./check-in-form";
 import type { CheckInFormsPort } from "./check-in-forms-port";
 import type { ClientTimeZonePort } from "./client-time-zone-port";
 import type { CoachingEndedPort } from "./coaching-ended-port";
@@ -21,7 +21,7 @@ export type ClientCheckInFormsReading =
   | { status: "unknown-client" }
   | {
       status: "forms";
-      forms: SentFormMoment[];
+      forms: SentFormForCoach[];
       expectation: FormExpectation;
     };
 
@@ -31,7 +31,7 @@ type ReadClientCheckInFormsUseCaseOptions = {
   publishedProgramPort: Pick<PublishedProgramPort, "findFor">;
   weeklyCallsPort: WeeklyCallsPort;
   zonedDaysPort: ZonedDaysPort;
-  checkInFormsPort: Pick<CheckInFormsPort, "listSent" | "listSentMomentsOf">;
+  checkInFormsPort: Pick<CheckInFormsPort, "listSent" | "listSentForCoach">;
   clockPort: ClockPort;
 };
 
@@ -49,7 +49,7 @@ export class ReadClientCheckInFormsUseCase {
     }
 
     const [forms, expectation] = await Promise.all([
-      this.options.checkInFormsPort.listSentMomentsOf(query.clientId),
+      this.options.checkInFormsPort.listSentForCoach(query.clientId),
       this.expectationOf({ clientId: query.clientId, timeZone }),
     ]);
 

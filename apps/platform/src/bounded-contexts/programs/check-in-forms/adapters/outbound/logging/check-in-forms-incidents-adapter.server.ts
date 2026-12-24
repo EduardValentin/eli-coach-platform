@@ -41,6 +41,18 @@ export class CheckInFormsIncidentsAdapter
     });
   }
 
+  formOpeningNotRecorded({
+    error,
+    formId,
+  }: Parameters<FormIncidentsPort["formOpeningNotRecorded"]>[0]) {
+    this.loggerPort.error("Check-in form opening could not be recorded.", {
+      eventCategory: "check_in_form_opening_not_recorded",
+      errorClass: errorClassOf(error),
+      ...errorCodeOf(error),
+      formId,
+    });
+  }
+
   noticeNotSaved({
     clientId,
     cause,

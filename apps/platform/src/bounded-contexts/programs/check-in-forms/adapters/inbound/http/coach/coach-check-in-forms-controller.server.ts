@@ -1,4 +1,4 @@
-import type { LoaderFunctionArgs } from "react-router";
+import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { z } from "zod";
 
 import { accessContext } from "~/bounded-contexts/access/public/session";
@@ -6,6 +6,7 @@ import type {
   FormExpectation,
   ReadClientCheckInFormsUseCase,
   ReadClientSentCheckInFormUseCase,
+  RecordCheckInFormOpeningUseCase,
 } from "~/bounded-contexts/programs/check-in-forms/domain/check-in-form";
 import { checkInFormIdSchema } from "~/bounded-contexts/programs/check-in-forms/public/check-in-form-submission";
 import type {
@@ -17,9 +18,13 @@ import type {
 /** A form names its client in lower case, however the address spells the id. */
 const clientIdSchema = z.uuid().transform((id) => id.toLowerCase());
 
+// A bodiless answer leaves React Router's fetch unread, and Chrome then cancels it.
+const RECORDED_ANSWER = { status: "recorded" };
+
 type CoachCheckInFormsControllerOptions = {
   readClientCheckInFormsUseCase: ReadClientCheckInFormsUseCase;
   readClientSentCheckInFormUseCase: ReadClientSentCheckInFormUseCase;
+  recordCheckInFormOpeningUseCase: RecordCheckInFormOpeningUseCase;
 };
 
 export class CoachCheckInFormsController {
@@ -46,6 +51,8 @@ export class CoachCheckInFormsController {
       forms: reading.forms.map((form) => ({
         id: form.id,
         sentAt: form.sentAt.toISOString(),
+        isNew: form.coachOpenedAt === null,
+        reportsPain: form.pain,
       })),
       expectation: this.presentExpectation(reading.expectation),
     };
@@ -74,6 +81,29 @@ export class CoachCheckInFormsController {
           answers: reading.answers,
           files: reading.attachments,
         };
+  }
+
+  async recordOpening(args: ActionFunctionArgs): Promise<Response> {
+    args.context.get(accessContext).requirePortalAccess("COACH");
+    const clientId = clientIdSchema.safeParse(args.params.clientId);
+    const formId = checkInFormIdSchema.safeParse(args.params.formId);
+    if (!clientId.success || !formId.success) {
+      return this.notFoundResponse();
+    }
+
+    const result = await this.options.recordCheckInFormOpeningUseCase.execute({
+      clientId: clientId.data,
+      formId: formId.data,
+    });
+
+    switch (result.status) {
+      case "recorded":
+        return Response.json(RECORDED_ANSWER);
+      case "not-found":
+        return this.notFoundResponse();
+      case "not-recorded":
+        return new Response("Internal Server Error", { status: 500 });
+    }
   }
 
   private presentExpectation(

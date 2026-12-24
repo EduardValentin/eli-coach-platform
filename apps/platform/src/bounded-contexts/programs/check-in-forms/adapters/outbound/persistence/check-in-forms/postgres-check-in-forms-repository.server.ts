@@ -3,10 +3,11 @@ import {
   CheckInForm,
   type CheckInFormsPort,
   type SentForm,
+  type SentFormForCoach,
   type SentFormMoment,
 } from "~/bounded-contexts/programs/check-in-forms/domain/check-in-form";
 import { executorOf } from "~/shared/database/index.server";
-import { desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, isNull, sql } from "drizzle-orm";
 
 import { checkInFormsTable } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/persistence/schema.server";
 
@@ -51,6 +52,19 @@ export class PostgresCheckInFormsRepository implements CheckInFormsPort {
       .orderBy(desc(checkInFormsTable.sentAt), desc(checkInFormsTable.id));
   }
 
+  listSentForCoach(clientId: string): Promise<SentFormForCoach[]> {
+    return this.executor
+      .select({
+        id: checkInFormsTable.id,
+        sentAt: checkInFormsTable.sentAt,
+        coachOpenedAt: checkInFormsTable.coachOpenedAt,
+        pain: checkInFormsTable.pain,
+      })
+      .from(checkInFormsTable)
+      .where(eq(checkInFormsTable.clientId, clientId))
+      .orderBy(desc(checkInFormsTable.sentAt), desc(checkInFormsTable.id));
+  }
+
   async findById(formId: string): Promise<CheckInForm | null> {
     const rows = await this.executor
       .select()
@@ -72,6 +86,21 @@ export class PostgresCheckInFormsRepository implements CheckInFormsPort {
     }
   }
 
+  async recordCoachOpening(opening: {
+    formId: string;
+    at: Date;
+  }): Promise<void> {
+    await this.executor
+      .update(checkInFormsTable)
+      .set({ coachOpenedAt: opening.at })
+      .where(
+        and(
+          eq(checkInFormsTable.id, opening.formId),
+          isNull(checkInFormsTable.coachOpenedAt),
+        ),
+      );
+  }
+
   private checkInFormOf(
     row: typeof checkInFormsTable.$inferSelect,
   ): CheckInForm {
@@ -83,6 +112,7 @@ export class PostgresCheckInFormsRepository implements CheckInFormsPort {
       sentAt,
       planWeek,
       weeklyCallId,
+      coachOpenedAt: _coachOpenedAt,
       ...answers
     } = row;
 

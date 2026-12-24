@@ -2,6 +2,7 @@ import {
   data,
   isRouteErrorResponse,
   useLoaderData,
+  useParams,
   useRouteError,
   type HeadersArgs,
   type LoaderFunctionArgs,
@@ -70,6 +71,7 @@ export function ErrorBoundary() {
 
 export default function CoachClientCheckInFormRoute() {
   const { client, form } = useLoaderData<typeof loader>();
+  const { formId = "" } = useParams();
 
   return (
     <CoachCheckInForm
@@ -78,6 +80,7 @@ export default function CoachClientCheckInFormRoute() {
         firstName: client.firstName,
         name: clientFullName(client),
       }}
+      formId={formId}
       view={form}
     />
   );

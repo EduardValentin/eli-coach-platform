@@ -31,7 +31,7 @@ import type { OpenSlotsFacade } from "~/bounded-contexts/scheduling/public/open-
 import type { ProductEmailPort } from "~/shared/email/index.server";
 import type { ClientMediaStoreConfig } from "~/shared/private-files/client-media-stores.server";
 import type { ProgramWorkStartFacade } from "~/bounded-contexts/sales/public/program-work-start-facade";
-import { startScheduledWork } from "~/shared/runtime/scheduled-work.server";
+import type { ScheduledWork } from "~/shared/runtime/scheduled-work.server";
 
 type ProgramsHandles = Omit<
   Parameters<typeof composeExerciseLibraryFeature>[0] &
@@ -63,7 +63,7 @@ type ProgramsHandles = Omit<
 
 export type ProgramsComposition = {
   middleware: MiddlewareFunction<Response>;
-  startScheduledWork: () => void;
+  scheduledWork: ScheduledWork[];
 };
 
 export function composePrograms(handles: ProgramsHandles): ProgramsComposition {
@@ -98,10 +98,6 @@ export function composePrograms(handles: ProgramsHandles): ProgramsComposition {
       context.set(checkInFormsContext, checkInForms.feature);
       return next();
     },
-    startScheduledWork: () => {
-      for (const work of checkInForms.scheduledWork) {
-        startScheduledWork(work, handles.loggerPort);
-      }
-    },
+    scheduledWork: checkInForms.scheduledWork,
   };
 }
