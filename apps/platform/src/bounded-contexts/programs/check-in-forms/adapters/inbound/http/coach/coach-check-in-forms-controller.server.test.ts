@@ -5,6 +5,7 @@ import {
   CalendarDay,
   type FormExpectation,
   type ReadClientCheckInFormsUseCase,
+  type ReadClientSentCheckInFormUseCase,
 } from "~/bounded-contexts/programs/check-in-forms/domain/check-in-form";
 import { createRequestArgs } from "~/composition-root/test-support/request-args";
 
@@ -22,6 +23,35 @@ const CLIENT_SESSION: ResolvedSession = {
   kind: "authenticated",
 };
 const ANONYMOUS_SESSION: ResolvedSession = { kind: "anonymous" };
+
+const ANSWERS = {
+  overallFeeling: 4,
+  energy: 3,
+  sleep: 5,
+  sessionsDone: 3,
+  wentWell: "Hit every squat.",
+  wasHard: "Early mornings.",
+  pain: false,
+  painWhere: null,
+  painWhen: null,
+  nutritionEase: 2,
+  nutritionComment: null,
+  anythingElse: null,
+};
+
+const PAGE_FILE = {
+  id: "5b6c7d8e-9f0a-4b1c-8d2e-3f4a5b6c7d8e",
+  kind: "image" as const,
+  name: "page-1.jpg",
+  sizeBytes: 1_100_000,
+};
+
+const FORM_READING = {
+  status: "form" as const,
+  sentAt: new Date("2026-12-08T16:42:00.000Z"),
+  answers: ANSWERS,
+  attachments: [PAGE_FILE],
+};
 
 type FormsReading = Awaited<
   ReturnType<ReadClientCheckInFormsUseCase["execute"]>
@@ -42,12 +72,20 @@ function createController(
     .fn<ReadClientCheckInFormsUseCase["execute"]>()
     .mockResolvedValue(reading);
 
+  const readForm = vi
+    .fn<ReadClientSentCheckInFormUseCase["execute"]>()
+    .mockResolvedValue(FORM_READING);
+
   return {
+    readForm,
     readForms,
     coachCheckInFormsController: new CoachCheckInFormsController({
       readClientCheckInFormsUseCase: {
         execute: readForms,
       } as unknown as ReadClientCheckInFormsUseCase,
+      readClientSentCheckInFormUseCase: {
+        execute: readForm,
+      } as unknown as ReadClientSentCheckInFormUseCase,
     }),
   };
 }
@@ -146,6 +184,91 @@ describe("CoachCheckInFormsController.loadClientCheckInForms", () => {
       expect(readForms).toHaveBeenCalledExactlyOnceWith({
         clientId: CLIENT_ID,
       });
+    },
+  );
+});
+
+describe("CoachCheckInFormsController.loadClientCheckInForm", () => {
+  it("refuses a signed-out visitor and a client before reading anything", async () => {
+    // arrange
+    const { coachCheckInFormsController, readForm } = createController();
+
+    // act
+    const refusals = await Promise.all(
+      [ANONYMOUS_SESSION, CLIENT_SESSION].map((session) =>
+        coachCheckInFormsController
+          .loadClientCheckInForm(createRequestArgs({ session }), {
+            clientId: CLIENT_ID,
+            formId: FORM_ID,
+          })
+          .catch((thrown: unknown) => thrown),
+      ),
+    );
+
+    // assert
+    expect(refusals.map((refusal) => (refusal as Response).status)).toEqual([
+      302, 403,
+    ]);
+    expect(readForm).not.toHaveBeenCalled();
+  });
+
+  it("presents the form with its sent moment, answers and files, reading any spelling of its ids", async () => {
+    // arrange
+    const { coachCheckInFormsController, readForm } = createController();
+
+    // act
+    const view = await coachCheckInFormsController.loadClientCheckInForm(
+      createRequestArgs({ session: COACH_SESSION }),
+      { clientId: CLIENT_ID.toUpperCase(), formId: FORM_ID.toUpperCase() },
+    );
+
+    // assert
+    expect(view).toEqual({
+      state: "form",
+      sentAt: "2026-12-08T16:42:00.000Z",
+      answers: ANSWERS,
+      files: [PAGE_FILE],
+    });
+    expect(readForm).toHaveBeenCalledExactlyOnceWith({
+      clientId: CLIENT_ID,
+      formId: FORM_ID,
+    });
+  });
+
+  it("answers not found for a form the use case does not find", async () => {
+    // arrange
+    const { coachCheckInFormsController, readForm } = createController();
+    readForm.mockResolvedValue({ status: "not-found" });
+
+    // act
+    const view = await coachCheckInFormsController.loadClientCheckInForm(
+      createRequestArgs({ session: COACH_SESSION }),
+      { clientId: CLIENT_ID, formId: FORM_ID },
+    );
+
+    // assert
+    expect(view).toEqual({ state: "not-found" });
+  });
+
+  it.each([
+    { clientId: CLIENT_ID, formId: undefined },
+    { clientId: CLIENT_ID, formId: "not-an-id" },
+    { clientId: "client-1", formId: FORM_ID },
+  ])(
+    "answers not found for an id that is no identifier without reading anything (%o)",
+    async (form) => {
+      // arrange
+      const { coachCheckInFormsController, readForm } = createController();
+
+      // act
+      const view = await coachCheckInFormsController.loadClientCheckInForm(
+        createRequestArgs({ session: COACH_SESSION }),
+        form,
+      );
+
+      // assert
+      expect(view).toEqual({ state: "not-found" });
+      expect(readForm).not.toHaveBeenCalled();
     },
   );
 });

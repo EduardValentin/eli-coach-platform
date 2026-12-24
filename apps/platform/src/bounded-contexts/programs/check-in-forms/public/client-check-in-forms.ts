@@ -1,4 +1,7 @@
-import type { SentCheckInFormRowView } from "./own-sent-check-in-forms";
+import type {
+  SentCheckInFormRowView,
+  SentCheckInFormView,
+} from "./own-sent-check-in-forms";
 
 /** Days are ISO calendar days, counted in the client's zone. */
 export type FormExpectationView =
@@ -11,3 +14,6 @@ export type ClientCheckInFormsView = {
   forms: SentCheckInFormRowView[];
   expectation: FormExpectationView;
 };
+
+export type ClientSentCheckInFormView =
+  { state: "not-found" } | ({ state: "form" } & SentCheckInFormView);

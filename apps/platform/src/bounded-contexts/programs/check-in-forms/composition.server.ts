@@ -7,6 +7,7 @@ import {
   ListOwnSentCheckInFormsUseCase,
   OpenCheckInFormAttachmentUseCase,
   ReadClientCheckInFormsUseCase,
+  ReadClientSentCheckInFormUseCase,
   ReadOwnCheckInFormUseCase,
   ReadOwnSentCheckInFormUseCase,
   ReadOwnUnfinishedCheckInFormUseCase,
@@ -160,6 +161,10 @@ export function composeCheckInFormsFeature(
         coachingEndedPort: formWrites.coachingEndedPort,
         checkInFormsPort: postgresCheckInFormsRepository,
         zonedDaysPort,
+      }),
+      readClientSentCheckInFormUseCase: new ReadClientSentCheckInFormUseCase({
+        checkInFormsPort: postgresCheckInFormsRepository,
+        checkInFormAttachmentsPort,
       }),
     }),
     ownCheckInFormController: new OwnCheckInFormController({

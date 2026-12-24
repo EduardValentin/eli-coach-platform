@@ -5,16 +5,21 @@ import { accessContext } from "~/bounded-contexts/access/public/session";
 import type {
   FormExpectation,
   ReadClientCheckInFormsUseCase,
+  ReadClientSentCheckInFormUseCase,
 } from "~/bounded-contexts/programs/check-in-forms/domain/check-in-form";
+import { checkInFormIdSchema } from "~/bounded-contexts/programs/check-in-forms/public/check-in-form-submission";
 import type {
   ClientCheckInFormsView,
+  ClientSentCheckInFormView,
   FormExpectationView,
 } from "~/bounded-contexts/programs/check-in-forms/public/client-check-in-forms";
 
-const clientIdSchema = z.uuid();
+/** A form names its client in lower case, however the address spells the id. */
+const clientIdSchema = z.uuid().transform((id) => id.toLowerCase());
 
 type CoachCheckInFormsControllerOptions = {
   readClientCheckInFormsUseCase: ReadClientCheckInFormsUseCase;
+  readClientSentCheckInFormUseCase: ReadClientSentCheckInFormUseCase;
 };
 
 export class CoachCheckInFormsController {
@@ -44,6 +49,31 @@ export class CoachCheckInFormsController {
       })),
       expectation: this.presentExpectation(reading.expectation),
     };
+  }
+
+  async loadClientCheckInForm(
+    args: LoaderFunctionArgs,
+    form: { clientId: string; formId: string | undefined },
+  ): Promise<ClientSentCheckInFormView> {
+    args.context.get(accessContext).requirePortalAccess("COACH");
+    const clientId = clientIdSchema.safeParse(form.clientId);
+    const formId = checkInFormIdSchema.safeParse(form.formId);
+    if (!clientId.success || !formId.success) {
+      return { state: "not-found" };
+    }
+
+    const reading = await this.options.readClientSentCheckInFormUseCase.execute(
+      { clientId: clientId.data, formId: formId.data },
+    );
+
+    return reading.status === "not-found"
+      ? { state: "not-found" }
+      : {
+          state: "form",
+          sentAt: reading.sentAt.toISOString(),
+          answers: reading.answers,
+          files: reading.attachments,
+        };
   }
 
   private presentExpectation(
