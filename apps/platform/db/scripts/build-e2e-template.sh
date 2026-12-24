@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Creates one e2e template database, bootstrapped, migrated and seeded from this
-# checkout. The caller renames it once it is complete.
+# Bootstraps, migrates and seeds one empty e2e template database from this
+# checkout. The caller creates and stamps it, and renames it once it is complete.
 # usage: build-e2e-template.sh <database>
 
 source "$(dirname -- "$0")/common.sh"
@@ -17,24 +17,6 @@ run_step() {
     echo "build-e2e-template: ${step} failed for ${database}." >&2
     exit 1
   fi
-}
-
-run_admin_sql() {
-  local commands=()
-  local statement=""
-
-  for statement in "$@"; do
-    commands+=(--command "${statement}")
-  done
-
-  docker exec -e PGPASSWORD="${POSTGRES_PASSWORD}" "${LOCAL_POSTGRES_CONTAINER_NAME}" \
-    psql \
-      --host 127.0.0.1 \
-      --username "${POSTGRES_USER}" \
-      --dbname postgres \
-      --set ON_ERROR_STOP=1 \
-      --quiet \
-      "${commands[@]}"
 }
 
 require_building_database_name() {
@@ -53,14 +35,6 @@ require_running_local_postgres() {
     echo "build-e2e-template: Postgres is not reachable: the container ${LOCAL_POSTGRES_CONTAINER_NAME} is not running. Start it with pnpm docker:local:up." >&2
     exit 1
   fi
-}
-
-# Another run drops a building database that carries no recent timestamp, so the
-# database gets one as soon as it exists.
-create_stamped_database() {
-  run_admin_sql \
-    "CREATE DATABASE \"${database}\"" \
-    "COMMENT ON DATABASE \"${database}\" IS '$(date -u +%Y-%m-%dT%H:%M:%SZ)'"
 }
 
 # The container mounts the bootstrap files of the checkout that created it,
@@ -103,9 +77,6 @@ require_building_database_name
 require_running_local_postgres
 wait_for_local_postgres
 
-run_step "dropping the database" \
-  run_admin_sql "DROP DATABASE IF EXISTS \"${database}\" WITH (FORCE)"
-run_step "creating the database" create_stamped_database
 run_step "copying the bootstrap script" copy_bootstrap_script
 run_step "copying the bootstrap SQL" copy_bootstrap_sql
 run_step "applying the bootstrap" apply_bootstrap

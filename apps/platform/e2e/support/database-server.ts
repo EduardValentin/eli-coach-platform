@@ -13,6 +13,21 @@ export type TemplateRequest = {
   build(buildingName: string): Promise<void>;
 };
 
+type AdvisoryLock = { key: string; mode: "shared" | "exclusive" };
+
+const LOCK_FUNCTIONS = {
+  shared: {
+    take: "pg_advisory_lock_shared",
+    release: "pg_advisory_unlock_shared",
+  },
+  exclusive: { take: "pg_advisory_lock", release: "pg_advisory_unlock" },
+};
+
+// A database counts as abandoned until it is stamped, so runs hold the shared
+// lock until theirs is, and a sweep for leftovers holds the exclusive one.
+const STAMPING: AdvisoryLock = { key: "e2e-database-stamps", mode: "shared" };
+const SWEEPING: AdvisoryLock = { ...STAMPING, mode: "exclusive" };
+
 const DATABASE_IN_USE = "55006";
 const COPY_TRIES = 60;
 const COPY_RETRY_DELAY_MS = 500;
@@ -42,35 +57,19 @@ export class DatabaseServer {
       return "reused";
     }
 
-    const client = await this.pool.connect();
+    return this.whileHolding(
+      { key: template.name, mode: "exclusive" },
+      async () => {
+        // Another run may have built it while this one waited for the lock.
+        if (await this.reuse(template.name)) {
+          return "reused";
+        }
 
-    try {
-      await client.query("select pg_advisory_lock(hashtext($1))", [
-        template.name,
-      ]);
+        await this.buildTemplate(template);
 
-      // Another run may have built it while this one waited for the lock.
-      if (await this.reuse(template.name)) {
-        return "reused";
-      }
-
-      await template.build(template.buildingName);
-      await this.pool.query(
-        `alter database ${pg.escapeIdentifier(template.buildingName)}
-         rename to ${pg.escapeIdentifier(template.name)}`,
-      );
-      await this.stamp(template.name);
-
-      return "built";
-    } finally {
-      try {
-        await client.query("select pg_advisory_unlock(hashtext($1))", [
-          template.name,
-        ]);
-      } finally {
-        client.release();
-      }
-    }
+        return "built";
+      },
+    );
   }
 
   async copyTemplate(
@@ -79,7 +78,6 @@ export class DatabaseServer {
   ): Promise<void> {
     for (const copy of copies) {
       await this.createCopy(templateName, copy);
-      await this.stamp(copy);
     }
   }
 
@@ -105,40 +103,88 @@ export class DatabaseServer {
   }
 
   async dropLeftovers(neededTemplate: string): Promise<string[]> {
-    const leftovers = selectLeftoverDatabases({
-      listed: await this.list(),
-      now: new Date(),
-      neededTemplate,
+    return this.whileHolding(SWEEPING, async () => {
+      const leftovers = selectLeftoverDatabases({
+        listed: await this.list(),
+        now: new Date(),
+        neededTemplate,
+      });
+
+      await this.drop(leftovers);
+
+      return leftovers;
     });
-
-    await this.drop(leftovers);
-
-    return leftovers;
   }
 
   async close(): Promise<void> {
     await this.pool.end();
   }
 
-  private async reuse(templateName: string): Promise<boolean> {
-    const { rowCount } = await this.pool.query(
-      "select 1 from pg_database where datname = $1",
-      [templateName],
-    );
+  private async whileHolding<T>(
+    { key, mode }: AdvisoryLock,
+    work: () => Promise<T>,
+  ): Promise<T> {
+    const { take, release } = LOCK_FUNCTIONS[mode];
+    const client = await this.pool.connect();
 
-    if (rowCount === 0) {
-      return false;
+    try {
+      await client.query(`select ${take}(hashtext($1))`, [key]);
+
+      try {
+        return await work();
+      } finally {
+        await client.query(`select ${release}(hashtext($1))`, [key]);
+      }
+    } finally {
+      client.release();
     }
+  }
 
-    await this.stamp(templateName);
+  private async reuse(templateName: string): Promise<boolean> {
+    return this.whileHolding(STAMPING, async () => {
+      const { rowCount } = await this.pool.query(
+        "select 1 from pg_database where datname = $1",
+        [templateName],
+      );
 
-    return true;
+      if (rowCount === 0) {
+        return false;
+      }
+
+      await this.stamp(templateName);
+
+      return true;
+    });
+  }
+
+  private async buildTemplate({
+    name,
+    buildingName,
+    build,
+  }: TemplateRequest): Promise<void> {
+    const building = pg.escapeIdentifier(buildingName);
+
+    await this.drop([buildingName]);
+    await this.createStamped(buildingName, `create database ${building}`);
+    await build(buildingName);
+    await this.pool.query(
+      `alter database ${building} rename to ${pg.escapeIdentifier(name)}`,
+    );
+    await this.stamp(name);
+  }
+
+  private async createStamped(name: string, statement: string): Promise<void> {
+    await this.whileHolding(STAMPING, async () => {
+      await this.pool.query(statement);
+      await this.stamp(name);
+    });
   }
 
   private async createCopy(templateName: string, copy: string): Promise<void> {
     for (let attempt = 1; attempt <= COPY_TRIES; attempt += 1) {
       try {
-        await this.pool.query(
+        await this.createStamped(
+          copy,
           `create database ${pg.escapeIdentifier(copy)}
            template ${pg.escapeIdentifier(templateName)}`,
         );
