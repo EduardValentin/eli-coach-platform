@@ -19,6 +19,7 @@ type SentFormContentProps = {
   form: SentCheckInFormView;
   wording: { feelingsTitle: string; photosPrivacy: string };
   ratingsClassName: string;
+  lead?: ReactNode;
   fileAction?: (file: SentCheckInFormFileView) => ReactNode;
 };
 
@@ -41,7 +42,7 @@ function TextAnswer({ label, value }: { label: string; value: string }) {
   );
 }
 
-function OptionalAnswer({
+export function OptionalAnswer({
   label,
   value,
 }: {
@@ -150,10 +151,12 @@ export function SentFormContent({
   form,
   wording,
   ratingsClassName,
+  lead,
   fileAction,
 }: SentFormContentProps) {
   return (
     <div className="grid gap-6">
+      {lead}
       <Ratings
         answers={form.answers}
         className={ratingsClassName}
