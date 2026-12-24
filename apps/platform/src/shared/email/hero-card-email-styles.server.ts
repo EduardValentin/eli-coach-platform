@@ -2,52 +2,6 @@ import type { CSSProperties } from "react";
 
 import { EMAIL_COLORS, EMAIL_FONTS } from "./email-theme.server";
 
-export const heroSectionStyle: CSSProperties = {
-  backgroundColor: EMAIL_COLORS.ink,
-  padding: "48px 36px 44px",
-  textAlign: "center",
-};
-
-export const heroEyebrowStyle: CSSProperties = {
-  color: EMAIL_COLORS.pinkOnDark,
-  fontFamily: EMAIL_FONTS.sans,
-  fontSize: "11px",
-  fontWeight: 600,
-  letterSpacing: "0.22em",
-  lineHeight: 1.4,
-  margin: 0,
-};
-
-export const heroHeadingStyle: CSSProperties = {
-  color: EMAIL_COLORS.white,
-  fontFamily: EMAIL_FONTS.serif,
-  fontSize: "40px",
-  fontWeight: 500,
-  letterSpacing: "-0.01em",
-  lineHeight: 1.05,
-  margin: "14px 0 0",
-};
-
-export const heroAccentRuleStyle: CSSProperties = {
-  backgroundColor: EMAIL_COLORS.pinkOnDark,
-  borderRadius: "2px",
-  height: "2px",
-  margin: "20px auto 18px",
-  width: "40px",
-};
-
-export const heroSubheadStyle: CSSProperties = {
-  color: EMAIL_COLORS.mutedOnDark,
-  fontFamily: EMAIL_FONTS.sans,
-  fontSize: "15px",
-  fontWeight: 400,
-  lineHeight: 1.55,
-  margin: 0,
-  marginLeft: "auto",
-  marginRight: "auto",
-  maxWidth: "420px",
-};
-
 export const detailsOuterStyle: CSSProperties = {
   padding: "32px 24px 8px",
 };

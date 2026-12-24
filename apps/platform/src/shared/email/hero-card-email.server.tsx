@@ -5,6 +5,13 @@ import {
   EMAIL_PRIMARY_BUTTON_STYLE,
 } from "./email-frame-styles.server";
 import {
+  heroAccentRuleStyle,
+  heroEyebrowStyle,
+  heroHeadingStyle,
+  heroSectionStyle,
+  heroSubheadStyle,
+} from "./email-letter-styles.server";
+import {
   EmailBody,
   EmailContainer,
   EmailDivider,
@@ -26,11 +33,6 @@ import {
   detailsOuterStyle,
   detailsValueStyle,
   dividerStyle,
-  heroAccentRuleStyle,
-  heroEyebrowStyle,
-  heroHeadingStyle,
-  heroSectionStyle,
-  heroSubheadStyle,
 } from "./hero-card-email-styles.server";
 
 type HeroCardEmailDetail = { label: string; value: string };
