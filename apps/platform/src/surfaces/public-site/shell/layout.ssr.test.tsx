@@ -27,6 +27,7 @@ import {
   contextEntry,
   createRequestArgs,
 } from "~/composition-root/test-support/request-args";
+import type { VisitorAnalyticsConfig } from "~/shared/visitor-analytics/visitor-analytics";
 
 import PublicLayoutRoute, { loader } from "./layout";
 
@@ -57,9 +58,46 @@ describe("public layout server rendering", () => {
     expect(html).toContain("$45.00");
     expect(html).not.toContain("€39.00");
   });
+
+  it("renders no visitor analytics script when visitor analytics is off", async () => {
+    // act
+    const html = await renderStorePage(
+      new Request("https://eli.example/store"),
+      null,
+    );
+
+    // assert
+    expect(html).not.toContain("/_va/");
+  });
+
+  it("renders one visitor analytics script with automatic tracking off", async () => {
+    // arrange
+    const visitorAnalytics = {
+      scriptSrc: "/_va/script.js",
+      websiteId: "11111111-1111-4111-8111-111111111111",
+    };
+
+    // act
+    const html = await renderStorePage(
+      new Request("https://eli.example/store"),
+      visitorAnalytics,
+    );
+
+    // assert
+    const scripts = html.match(/<script[^>]*\/_va\/[^>]*>/g) ?? [];
+    expect(scripts).toHaveLength(1);
+    expect(scripts[0]).toContain(`src="${visitorAnalytics.scriptSrc}"`);
+    expect(scripts[0]).toContain(
+      `data-website-id="${visitorAnalytics.websiteId}"`,
+    );
+    expect(scripts[0]).toContain('data-auto-track="false"');
+  });
 });
 
-async function renderStorePage(request: Request): Promise<string> {
+async function renderStorePage(
+  request: Request,
+  visitorAnalytics: VisitorAnalyticsConfig = null,
+): Promise<string> {
   const handler = createStaticHandler([
     {
       children: [
@@ -85,6 +123,7 @@ async function renderStorePage(request: Request): Promise<string> {
           appBasePath: "/",
           botDetection: { provider: "static", token: "static-store-token" },
           publicAppUrl: "https://evoa.test",
+          visitorAnalytics,
         }),
         contextEntry(clientPortalStandingContext, null),
         contextEntry(waitlistContext, {

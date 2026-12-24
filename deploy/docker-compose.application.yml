@@ -37,6 +37,7 @@ services:
       CLIENT_RESOURCE_ROOT: /srv/client-resources
       EXERCISE_VIDEO_ROOT: /srv/exercise-videos
       RECIPE_PHOTO_ROOT: /srv/recipe-photos
+      VISITOR_ANALYTICS_WEBSITE_ID: ${VISITOR_ANALYTICS_WEBSITE_ID:-}
     volumes:
       - ${STORE_ASSET_ROOT_HOST}:/srv/store-assets
       - ${CLIENT_MEDIA_ROOT_HOST}:/srv/client-media

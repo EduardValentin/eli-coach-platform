@@ -34,6 +34,8 @@ The job reads the live release from the host ledger, then runs `node scripts/dep
 6. Public check: three consecutive `200`s from `https://<edge host><base path>/readyz`, reached through the host's own Traefik at the `TRAEFIK_BIND_IP` that `/srv/edge/.env` names (loopback when that is `0.0.0.0`), each carrying `X-Stack-Color: <new colour>`. PROD verifies the certificate; TEST does not.
 7. On a pass: append the ledger line, then remove the old colour. On a failure: restore the old routing, check it again, then remove the new colour.
 
+The Traefik file also routes visitor analytics: `GET <base path>/_va/script.js` and `POST <base path>/_va/api/send` go to Umami, and nothing else of Umami is reachable. Its upstream address, `http://100.121.159.108:3001`, is the OPS VM's address on the private network; change it in both templates and in `tools/check-deploy-config.mjs` if that VM is rebuilt.
+
 The script ignores a dropped session (SIGHUP, a closed pipe) and tees its output to `/srv/apps/eli-coach-platform/last-deploy.log`, so a lost SSH connection neither stops the deploy nor leaves the edge half-switched. The host needs `curl`, `flock` and `timeout` besides Docker. The old colour keeps running until step 7, so a failed release never takes the previous one down. A switch-back does not undo migrations; the migration rule in `AGENTS.md` is what keeps the previous image working against the newer schema.
 
 ### Exit codes

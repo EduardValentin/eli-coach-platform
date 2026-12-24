@@ -29,6 +29,21 @@ http:
       rule: Host(`__EDGE_HOSTNAME__`) || Host(`www.__EDGE_HOSTNAME__`)
       service: eli-coach-platform-prod-platform
 
+    eli-coach-platform-prod-analytics:
+      entryPoints:
+        - websecure
+      middlewares:
+        - secure-headers@file
+        - eli-coach-platform-prod-analytics-rate-limit
+        - eli-coach-platform-prod-analytics-body-limit
+        - eli-coach-platform-prod-analytics-request-headers
+        - eli-coach-platform-prod-analytics-strip-prefix
+      priority: 100
+      rule: Host(`__EDGE_HOSTNAME__`) && ((Method(`GET`) && Path(`/_va/script.js`)) || (Method(`POST`) && Path(`/_va/api/send`)))
+      service: eli-coach-platform-prod-analytics
+      tls:
+        certResolver: letsencrypt
+
   middlewares:
     eli-coach-platform-prod-stack-colour:
       headers:
@@ -41,8 +56,69 @@ http:
         replacement: https://${1}${2}
         permanent: true
 
+    eli-coach-platform-prod-analytics-rate-limit:
+      rateLimit:
+        average: 20
+        burst: 40
+
+    eli-coach-platform-prod-analytics-body-limit:
+      buffering:
+        maxRequestBodyBytes: 16384
+
+    # Traefik removes a request header that is set to an empty value.
+    eli-coach-platform-prod-analytics-request-headers:
+      headers:
+        customRequestHeaders:
+          True-Client-Ip: ""
+          Cf-Connecting-Ip: ""
+          Fastly-Client-Ip: ""
+          X-Nf-Client-Connection-Ip: ""
+          Do-Connecting-Ip: ""
+          X-Appengine-User-Ip: ""
+          X-Client-Ip: ""
+          X-Cluster-Client-Ip: ""
+          Forwarded: ""
+          X-Forwarded: ""
+          X-Umami-Client-Ip: ""
+          X-Umami-Client-Country: ""
+          X-Umami-Client-Region: ""
+          X-Umami-Client-City: ""
+          Cf-Ipcountry: ""
+          Cf-Region-Code: ""
+          Cf-Ipcity: ""
+          X-Vercel-Ip-Country: ""
+          X-Vercel-Ip-Country-Region: ""
+          X-Vercel-Ip-City: ""
+          Cloudfront-Viewer-Country: ""
+          Cloudfront-Viewer-Country-Region: ""
+          Cloudfront-Viewer-City: ""
+          Eo-Client-Ipcountry: ""
+          Eo-Ipcountry: ""
+          Eo-Region-Code: ""
+          Eo-Ipcity: ""
+          Cookie: ""
+          Authorization: ""
+          Referer: ""
+
+    eli-coach-platform-prod-analytics-strip-prefix:
+      stripPrefix:
+        prefixes:
+          - /_va
+
   services:
     eli-coach-platform-prod-platform:
       loadBalancer:
         servers:
           - url: http://eli-coach-platform-prod-platform-__STACK_COLOR__:3000
+
+    eli-coach-platform-prod-analytics:
+      loadBalancer:
+        serversTransport: eli-coach-platform-prod-analytics
+        servers:
+          - url: http://100.121.159.108:3001
+
+  serversTransports:
+    eli-coach-platform-prod-analytics:
+      forwardingTimeouts:
+        dialTimeout: 2s
+        responseHeaderTimeout: 5s

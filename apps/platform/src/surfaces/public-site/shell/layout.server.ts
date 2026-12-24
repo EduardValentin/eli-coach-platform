@@ -2,6 +2,7 @@ import { buildRedirectPath } from "~/shared/http/base-path";
 import type { LoaderFunctionArgs } from "react-router";
 
 import type { BotDetectionConfig } from "~/shared/submission-checks/bot-detection";
+import type { VisitorAnalyticsConfig } from "~/shared/visitor-analytics/visitor-analytics";
 import type { PublicSessionState } from "~/bounded-contexts/access/accounts/public/account";
 import { clientPortalStandingContext } from "~/bounded-contexts/clients/public/request-context";
 import { STORE_PATH } from "~/bounded-contexts/sales/public/paths";
@@ -25,6 +26,7 @@ export type PublicLayoutLoaderData = {
   session: PublicSessionState;
   savedStoreCurrency: StoreCurrency | null;
   storePath: string;
+  visitorAnalytics: VisitorAnalyticsConfig;
   waitlist: WaitlistPresentation;
 };
 
@@ -41,6 +43,7 @@ export async function loader(
       args.request.headers.get("Cookie"),
     ),
     storePath: buildRedirectPath(runtimeConfig.appBasePath, STORE_PATH),
+    visitorAnalytics: runtimeConfig.visitorAnalytics,
     waitlist: presentWaitlist(await waitlistController.getWaitlist()),
   };
 }
