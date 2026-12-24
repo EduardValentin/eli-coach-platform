@@ -43,6 +43,41 @@ const SERVICES_BY_ENV = {
   },
 };
 const RUNTIME_ENVIRONMENT_BY_ENV = { test: "test", prod: "production" };
+const ANALYTICS_WEBSITE_ID_BY_ENV = {
+  test: "0f968ca1-7ded-4f64-87fd-362fdd2a0d5e",
+  prod: "6afff329-eed9-4b92-97fe-747dcafcc49f",
+};
+const ANALYTICS_UPSTREAM_URL = "http://100.121.159.108:3001";
+// Umami believes these client-supplied headers over the address Traefik reports.
+const SPOOFABLE_CLIENT_HEADERS = [
+  "True-Client-Ip",
+  "Cf-Connecting-Ip",
+  "Fastly-Client-Ip",
+  "X-Nf-Client-Connection-Ip",
+  "Do-Connecting-Ip",
+  "X-Appengine-User-Ip",
+  "X-Client-Ip",
+  "X-Cluster-Client-Ip",
+  "X-Forwarded",
+  "X-Umami-Client-Ip",
+  "X-Umami-Client-Country",
+  "X-Umami-Client-Region",
+  "X-Umami-Client-City",
+  "Cf-Ipcountry",
+  "Cf-Region-Code",
+  "Cf-Ipcity",
+  "X-Vercel-Ip-Country",
+  "X-Vercel-Ip-Country-Region",
+  "X-Vercel-Ip-City",
+  "Cloudfront-Viewer-Country",
+  "Cloudfront-Viewer-Country-Region",
+  "Cloudfront-Viewer-City",
+  "Eo-Client-Ipcountry",
+  "Eo-Ipcountry",
+  "Eo-Region-Code",
+  "Eo-Ipcity",
+];
+const PRIVATE_VISITOR_HEADERS = ["Cookie", "Authorization", "Referer"];
 // Compose lets the caller's shell variables override --env-file, so none are passed.
 const COMPOSE_PROCESS_ENVIRONMENT = {
   PATH: process.env.PATH,
@@ -236,6 +271,14 @@ function platformProblems({ deployEnv, settings, application }) {
       `${deployEnv} platform APP_BASE_PATH is ${platform.environment.APP_BASE_PATH}`,
     );
   }
+  if (
+    platform.environment.VISITOR_ANALYTICS_WEBSITE_ID !==
+    ANALYTICS_WEBSITE_ID_BY_ENV[deployEnv]
+  ) {
+    problems.push(
+      `${deployEnv} platform VISITOR_ANALYTICS_WEBSITE_ID is ${platform.environment.VISITOR_ANALYTICS_WEBSITE_ID}, expected ${ANALYTICS_WEBSITE_ID_BY_ENV[deployEnv]}`,
+    );
+  }
 
   return problems;
 }
@@ -388,8 +431,18 @@ function keysUnder(text, key) {
     .map((line) => line.trim().slice(0, -1));
 }
 
+// Routers also have a `middlewares:` list, so a section is found by its indent.
+function httpSection(rendered, section) {
+  const lines = rendered.split("\n");
+  const start = lines.indexOf(`  ${section}:`);
+
+  return start === -1
+    ? ""
+    : yamlBlockUnder(lines.slice(start).join("\n"), section);
+}
+
 function keySetProblems({ rendered, section, expected }) {
-  const found = keysUnder(rendered, section).sort();
+  const found = keysUnder(httpSection(rendered, section), section).sort();
 
   return found.join() === [...expected].sort().join()
     ? []
@@ -414,25 +467,151 @@ function stackColorProblems({ rendered, deployEnv }) {
   ];
 }
 
+function missingLines({ rendered, section, key, expectedLines }) {
+  const block = yamlBlockUnder(httpSection(rendered, section), key);
+
+  if (block === "") {
+    return [`traefik: ${section} lack ${key}`];
+  }
+
+  const lines = block.split("\n").map((line) => line.trim());
+
+  return expectedLines
+    .filter((expected) => !lines.includes(expected))
+    .map((expected) => `traefik: ${section} ${key} lacks ${expected}`);
+}
+
+function analyticsMiddlewares(deployEnv) {
+  const analytics = `${APP_NAME}-${deployEnv}-analytics`;
+
+  return {
+    stripPrefix: `${analytics}-strip-prefix`,
+    requestHeaders: `${analytics}-request-headers`,
+    rateLimit: `${analytics}-rate-limit`,
+    bodyLimit: `${analytics}-body-limit`,
+  };
+}
+
+function analyticsRouterProblems({ rendered, deployEnv, prefix, edgeLines }) {
+  const analytics = `${APP_NAME}-${deployEnv}-analytics`;
+  const router = yamlBlockUnder(httpSection(rendered, "routers"), analytics);
+  const pathCount = router.split("Path(").length - 1;
+  const rule = `rule: Host(\`${SAMPLE_EDGE_HOSTNAME}\`) && ((Method(\`GET\`) && Path(\`${prefix}/script.js\`)) || (Method(\`POST\`) && Path(\`${prefix}/api/send\`)))`;
+
+  return [
+    ...missingLines({
+      rendered,
+      section: "routers",
+      key: analytics,
+      expectedLines: [
+        rule,
+        "- websecure",
+        "priority: 100",
+        `service: ${analytics}`,
+        ...Object.values(analyticsMiddlewares(deployEnv)).map(
+          (middleware) => `- ${middleware}`,
+        ),
+        ...edgeLines,
+      ],
+    }),
+    ...(pathCount === 2
+      ? []
+      : [`traefik: ${analytics} matches ${pathCount} exact paths, expected 2`]),
+    ...(router.includes("PathPrefix")
+      ? [`traefik: ${analytics} routes a path prefix`]
+      : []),
+  ];
+}
+
+function analyticsProblems({ rendered, deployEnv, prefix, edgeLines }) {
+  const analytics = `${APP_NAME}-${deployEnv}-analytics`;
+  const middlewares = analyticsMiddlewares(deployEnv);
+  const middlewareLines = {
+    [middlewares.stripPrefix]: [`- ${prefix}`],
+    [middlewares.requestHeaders]: [
+      "customRequestHeaders:",
+      ...[...SPOOFABLE_CLIENT_HEADERS, ...PRIVATE_VISITOR_HEADERS].map(
+        (header) => `${header}: ""`,
+      ),
+    ],
+    [middlewares.rateLimit]: ["average: 20", "burst: 40"],
+    [middlewares.bodyLimit]: ["maxRequestBodyBytes: 16384"],
+  };
+
+  return [
+    ...analyticsRouterProblems({ rendered, deployEnv, prefix, edgeLines }),
+    ...Object.entries(middlewareLines).flatMap(([key, expectedLines]) =>
+      missingLines({ rendered, section: "middlewares", key, expectedLines }),
+    ),
+    ...missingLines({
+      rendered,
+      section: "services",
+      key: analytics,
+      expectedLines: [
+        `- url: ${ANALYTICS_UPSTREAM_URL}`,
+        `serversTransport: ${analytics}`,
+      ],
+    }),
+    ...keySetProblems({
+      rendered,
+      section: "serversTransports",
+      expected: [analytics],
+    }),
+    ...missingLines({
+      rendered,
+      section: "serversTransports",
+      key: analytics,
+      expectedLines: ["dialTimeout: 2s", "responseHeaderTimeout: 5s"],
+    }),
+  ];
+}
+
 function testTraefikProblems(rendered) {
   const host = `Host(\`${SAMPLE_EDGE_HOSTNAME}\`)`;
+  const platformRouter = `${APP_NAME}-test-platform`;
+  const analytics = `${APP_NAME}-test-analytics`;
 
   return [
     ...stackColorProblems({ rendered, deployEnv: "test" }),
+    ...keySetProblems({
+      rendered,
+      section: "routers",
+      expected: [platformRouter, analytics],
+    }),
+    ...keySetProblems({
+      rendered,
+      section: "services",
+      expected: [platformRouter, analytics],
+    }),
+    ...keySetProblems({
+      rendered,
+      section: "middlewares",
+      expected: [
+        `${APP_NAME}-test-stack-colour`,
+        ...Object.values(analyticsMiddlewares("test")),
+      ],
+    }),
+    ...analyticsProblems({
+      rendered,
+      deployEnv: "test",
+      prefix: `/${APP_NAME}/_va`,
+      edgeLines: ["tls: {}"],
+    }),
     ...missingFromBlock({
       rendered,
-      key: `${APP_NAME}-test-platform`,
+      key: platformRouter,
       expectedLines: [`${host} && PathPrefix(\`/${APP_NAME}\`)`],
     }),
     ...missingText({
       rendered,
-      expected: `url: http://${APP_NAME}-test-platform-${SAMPLE_STACK_COLOR}:3000`,
+      expected: `url: http://${platformRouter}-${SAMPLE_STACK_COLOR}:3000`,
     }),
   ];
 }
 
 function prodTraefikProblems(rendered) {
   const platformRouter = `${APP_NAME}-prod-platform`;
+  const analytics = `${APP_NAME}-prod-analytics`;
 
   return [
     ...stackColorProblems({ rendered, deployEnv: "prod" }),
@@ -443,12 +622,28 @@ function prodTraefikProblems(rendered) {
         platformRouter,
         `${platformRouter}-www`,
         `${platformRouter}-http`,
+        analytics,
       ],
     }),
     ...keySetProblems({
       rendered,
       section: "services",
-      expected: [platformRouter],
+      expected: [platformRouter, analytics],
+    }),
+    ...keySetProblems({
+      rendered,
+      section: "middlewares",
+      expected: [
+        `${APP_NAME}-prod-stack-colour`,
+        `${APP_NAME}-prod-www-to-apex`,
+        ...Object.values(analyticsMiddlewares("prod")),
+      ],
+    }),
+    ...analyticsProblems({
+      rendered,
+      deployEnv: "prod",
+      prefix: "/_va",
+      edgeLines: ["certResolver: letsencrypt", "- secure-headers@file"],
     }),
     ...missingFromBlock({
       rendered,
@@ -493,7 +688,9 @@ function prodTraefikProblems(rendered) {
       ? [`traefik: ${platformRouter}-http must not terminate TLS`]
       : []),
     ...(rendered.includes("PathPrefix")
-      ? ["traefik: PROD routes a path prefix; only the host may be routed"]
+      ? [
+          "traefik: PROD routes a path prefix; only the host and the exact analytics paths may be routed",
+        ]
       : []),
   ];
 }
@@ -565,7 +762,7 @@ function main() {
     }
 
     console.log(
-      "The TEST and PROD deploy files render, name containers consistently, cap logs, route only the app and pass shellcheck.",
+      "The TEST and PROD deploy files render, name containers consistently, cap logs, route only the app and the two visitor analytics paths, and pass shellcheck.",
     );
   } finally {
     rmSync(directory, { recursive: true, force: true });

@@ -5,6 +5,54 @@ http:
         customResponseHeaders:
           X-Stack-Color: __STACK_COLOR__
 
+    eli-coach-platform-test-analytics-rate-limit:
+      rateLimit:
+        average: 20
+        burst: 40
+
+    eli-coach-platform-test-analytics-body-limit:
+      buffering:
+        maxRequestBodyBytes: 16384
+
+    # Traefik removes a request header that is set to an empty value.
+    eli-coach-platform-test-analytics-request-headers:
+      headers:
+        customRequestHeaders:
+          True-Client-Ip: ""
+          Cf-Connecting-Ip: ""
+          Fastly-Client-Ip: ""
+          X-Nf-Client-Connection-Ip: ""
+          Do-Connecting-Ip: ""
+          X-Appengine-User-Ip: ""
+          X-Client-Ip: ""
+          X-Cluster-Client-Ip: ""
+          X-Forwarded: ""
+          X-Umami-Client-Ip: ""
+          X-Umami-Client-Country: ""
+          X-Umami-Client-Region: ""
+          X-Umami-Client-City: ""
+          Cf-Ipcountry: ""
+          Cf-Region-Code: ""
+          Cf-Ipcity: ""
+          X-Vercel-Ip-Country: ""
+          X-Vercel-Ip-Country-Region: ""
+          X-Vercel-Ip-City: ""
+          Cloudfront-Viewer-Country: ""
+          Cloudfront-Viewer-Country-Region: ""
+          Cloudfront-Viewer-City: ""
+          Eo-Client-Ipcountry: ""
+          Eo-Ipcountry: ""
+          Eo-Region-Code: ""
+          Eo-Ipcity: ""
+          Cookie: ""
+          Authorization: ""
+          Referer: ""
+
+    eli-coach-platform-test-analytics-strip-prefix:
+      stripPrefix:
+        prefixes:
+          - __APP_BASE_PATH__/_va
+
   routers:
     eli-coach-platform-test-platform:
       entryPoints:
@@ -16,8 +64,33 @@ http:
       service: eli-coach-platform-test-platform
       tls: {}
 
+    eli-coach-platform-test-analytics:
+      entryPoints:
+        - websecure
+      middlewares:
+        - eli-coach-platform-test-analytics-rate-limit
+        - eli-coach-platform-test-analytics-body-limit
+        - eli-coach-platform-test-analytics-request-headers
+        - eli-coach-platform-test-analytics-strip-prefix
+      priority: 100
+      rule: Host(`__EDGE_HOSTNAME__`) && ((Method(`GET`) && Path(`__APP_BASE_PATH__/_va/script.js`)) || (Method(`POST`) && Path(`__APP_BASE_PATH__/_va/api/send`)))
+      service: eli-coach-platform-test-analytics
+      tls: {}
+
   services:
     eli-coach-platform-test-platform:
       loadBalancer:
         servers:
           - url: http://eli-coach-platform-test-platform-__STACK_COLOR__:3000
+
+    eli-coach-platform-test-analytics:
+      loadBalancer:
+        serversTransport: eli-coach-platform-test-analytics
+        servers:
+          - url: http://100.121.159.108:3001
+
+  serversTransports:
+    eli-coach-platform-test-analytics:
+      forwardingTimeouts:
+        dialTimeout: 2s
+        responseHeaderTimeout: 5s
