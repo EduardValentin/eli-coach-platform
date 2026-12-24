@@ -1,9 +1,9 @@
 import {
-  CheckInEmailClosingLine,
-  CheckInEmailLayout,
-  checkInEmailText,
-  type CheckInEmailContent,
-} from "./check-in-email-layout.server";
+  HeroCardEmail,
+  HeroCardEmailClosingLine,
+  heroCardEmailText,
+  type HeroCardEmailContent,
+} from "~/shared/email/index.server";
 
 export type CheckInNewTimeDeclinedEmailProps = {
   who: string;
@@ -23,16 +23,16 @@ export function CheckInNewTimeDeclinedEmail(
   props: CheckInNewTimeDeclinedEmailProps,
 ) {
   return (
-    <CheckInEmailLayout content={contentOf(props)}>
-      <CheckInEmailClosingLine>{CLOSING_LINE}</CheckInEmailClosingLine>
-    </CheckInEmailLayout>
+    <HeroCardEmail content={contentOf(props)}>
+      <HeroCardEmailClosingLine>{CLOSING_LINE}</HeroCardEmailClosingLine>
+    </HeroCardEmail>
   );
 }
 
 export function checkInNewTimeDeclinedText(
   props: CheckInNewTimeDeclinedEmailProps,
 ): string {
-  return checkInEmailText(contentOf(props), {
+  return heroCardEmailText(contentOf(props), {
     actionLines: [],
     closingLine: CLOSING_LINE,
   });
@@ -40,7 +40,7 @@ export function checkInNewTimeDeclinedText(
 
 function contentOf(
   props: CheckInNewTimeDeclinedEmailProps,
-): CheckInEmailContent {
+): HeroCardEmailContent {
   return {
     subject: checkInNewTimeDeclinedSubject(props),
     eyebrow: "Check-in — new time declined",

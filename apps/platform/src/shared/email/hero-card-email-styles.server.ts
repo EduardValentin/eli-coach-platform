@@ -1,5 +1,6 @@
-import { EMAIL_COLORS, EMAIL_FONTS } from "~/shared/email/index.server";
 import type { CSSProperties } from "react";
+
+import { EMAIL_COLORS, EMAIL_FONTS } from "./email-theme.server";
 
 export const heroSectionStyle: CSSProperties = {
   backgroundColor: EMAIL_COLORS.ink,

@@ -1,14 +1,16 @@
 import { COACH_DISPLAY_NAME } from "~/shared/brand";
+import {
+  HeroCardEmail,
+  HeroCardEmailActionSection,
+  HeroCardEmailClosingLine,
+  heroCardEmailText,
+  type HeroCardEmailContent,
+} from "~/shared/email/index.server";
 
 import {
-  CheckInEmailActionSection,
   CheckInEmailCalendarOffer,
   checkInEmailCalendarOfferLines,
-  CheckInEmailClosingLine,
-  CheckInEmailLayout,
-  checkInEmailText,
-  type CheckInEmailContent,
-} from "./check-in-email-layout.server";
+} from "./check-in-email-calendar-offer.server";
 
 export type CheckInApprovedEmailProps = {
   when: string;
@@ -27,19 +29,19 @@ export function checkInApprovedSubject(): string {
 
 export function CheckInApprovedEmail(props: CheckInApprovedEmailProps) {
   return (
-    <CheckInEmailLayout content={contentOf(props)}>
-      <CheckInEmailActionSection href={props.joinUrl} label={BUTTON_LABEL}>
+    <HeroCardEmail content={contentOf(props)}>
+      <HeroCardEmailActionSection href={props.joinUrl} label={BUTTON_LABEL}>
         <CheckInEmailCalendarOffer
           googleCalendarUrl={props.googleCalendarUrl}
         />
-      </CheckInEmailActionSection>
-      <CheckInEmailClosingLine>{CLOSING_LINE}</CheckInEmailClosingLine>
-    </CheckInEmailLayout>
+      </HeroCardEmailActionSection>
+      <HeroCardEmailClosingLine>{CLOSING_LINE}</HeroCardEmailClosingLine>
+    </HeroCardEmail>
   );
 }
 
 export function checkInApprovedText(props: CheckInApprovedEmailProps): string {
-  return checkInEmailText(contentOf(props), {
+  return heroCardEmailText(contentOf(props), {
     actionLines: [
       `${BUTTON_LABEL}: ${props.joinUrl}`,
       ...checkInEmailCalendarOfferLines(props.googleCalendarUrl),
@@ -48,7 +50,7 @@ export function checkInApprovedText(props: CheckInApprovedEmailProps): string {
   });
 }
 
-function contentOf(props: CheckInApprovedEmailProps): CheckInEmailContent {
+function contentOf(props: CheckInApprovedEmailProps): HeroCardEmailContent {
   return {
     subject: SUBJECT,
     eyebrow: "Check-in — approved",

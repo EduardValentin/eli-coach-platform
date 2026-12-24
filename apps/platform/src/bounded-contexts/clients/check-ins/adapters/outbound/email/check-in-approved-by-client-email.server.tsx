@@ -1,12 +1,15 @@
 import {
-  CheckInEmailActionSection,
+  HeroCardEmail,
+  HeroCardEmailActionSection,
+  HeroCardEmailClosingLine,
+  heroCardEmailText,
+  type HeroCardEmailContent,
+} from "~/shared/email/index.server";
+
+import {
   CheckInEmailCalendarOffer,
   checkInEmailCalendarOfferLines,
-  CheckInEmailClosingLine,
-  CheckInEmailLayout,
-  checkInEmailText,
-  type CheckInEmailContent,
-} from "./check-in-email-layout.server";
+} from "./check-in-email-calendar-offer.server";
 
 export type CheckInApprovedByClientEmailProps = {
   clientName: string;
@@ -29,21 +32,21 @@ export function CheckInApprovedByClientEmail(
   props: CheckInApprovedByClientEmailProps,
 ) {
   return (
-    <CheckInEmailLayout content={contentOf(props)}>
-      <CheckInEmailActionSection href={props.joinUrl} label={BUTTON_LABEL}>
+    <HeroCardEmail content={contentOf(props)}>
+      <HeroCardEmailActionSection href={props.joinUrl} label={BUTTON_LABEL}>
         <CheckInEmailCalendarOffer
           googleCalendarUrl={props.googleCalendarUrl}
         />
-      </CheckInEmailActionSection>
-      <CheckInEmailClosingLine>{CLOSING_LINE}</CheckInEmailClosingLine>
-    </CheckInEmailLayout>
+      </HeroCardEmailActionSection>
+      <HeroCardEmailClosingLine>{CLOSING_LINE}</HeroCardEmailClosingLine>
+    </HeroCardEmail>
   );
 }
 
 export function checkInApprovedByClientText(
   props: CheckInApprovedByClientEmailProps,
 ): string {
-  return checkInEmailText(contentOf(props), {
+  return heroCardEmailText(contentOf(props), {
     actionLines: [
       `${BUTTON_LABEL}: ${props.joinUrl}`,
       ...checkInEmailCalendarOfferLines(props.googleCalendarUrl),
@@ -54,7 +57,7 @@ export function checkInApprovedByClientText(
 
 function contentOf(
   props: CheckInApprovedByClientEmailProps,
-): CheckInEmailContent {
+): HeroCardEmailContent {
   return {
     subject: checkInApprovedByClientSubject(props),
     eyebrow: "Check-in — approved",

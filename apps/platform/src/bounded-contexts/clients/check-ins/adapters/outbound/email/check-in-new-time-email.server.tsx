@@ -1,9 +1,9 @@
 import {
-  CheckInEmailActionSection,
-  CheckInEmailLayout,
-  checkInEmailText,
-  type CheckInEmailContent,
-} from "./check-in-email-layout.server";
+  HeroCardEmail,
+  HeroCardEmailActionSection,
+  heroCardEmailText,
+  type HeroCardEmailContent,
+} from "~/shared/email/index.server";
 
 export type CheckInNewTimeEmailProps = {
   who: string;
@@ -24,22 +24,22 @@ export function checkInNewTimeSubject({
 
 export function CheckInNewTimeEmail(props: CheckInNewTimeEmailProps) {
   return (
-    <CheckInEmailLayout content={contentOf(props)}>
-      <CheckInEmailActionSection
+    <HeroCardEmail content={contentOf(props)}>
+      <HeroCardEmailActionSection
         href={props.checkInsUrl}
         label={BUTTON_LABEL}
       />
-    </CheckInEmailLayout>
+    </HeroCardEmail>
   );
 }
 
 export function checkInNewTimeText(props: CheckInNewTimeEmailProps): string {
-  return checkInEmailText(contentOf(props), {
+  return heroCardEmailText(contentOf(props), {
     actionLines: [`${BUTTON_LABEL}: ${props.checkInsUrl}`],
   });
 }
 
-function contentOf(props: CheckInNewTimeEmailProps): CheckInEmailContent {
+function contentOf(props: CheckInNewTimeEmailProps): HeroCardEmailContent {
   const note = props.note?.trim() ? props.note : null;
 
   return {
