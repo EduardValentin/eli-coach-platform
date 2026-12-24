@@ -2,7 +2,7 @@ import { EVOA_FITNESS_PRIVACY_EMAIL } from "~/shared/brand";
 
 import type { LegalDocument, LegalLink } from "./legal-document";
 
-export const PRIVACY_POLICY_VERSION = "2.3";
+export const PRIVACY_POLICY_VERSION = "2.4";
 export const WAITLIST_MARKETING_CONSENT_VERSION = "1.1";
 
 export const WAITLIST_MARKETING_CONSENT = {
@@ -112,7 +112,7 @@ const privacyPageLink = {
 export const PRIVACY_POLICY = {
   id: "privacy-policy",
   version: PRIVACY_POLICY_VERSION,
-  effectiveDate: "2026-11-09",
+  effectiveDate: "2026-12-28",
   title: "Privacy Policy",
   description:
     "How Evoa Fitness handles personal data for its public website, coaching waitlist, digital Store, and 1-on-1 coaching platform.",
@@ -124,7 +124,7 @@ export const PRIVACY_POLICY = {
         {
           kind: "paragraph",
           content: [
-            "This Privacy Policy explains how Evoa Fitness handles personal data when you use our public website, join the coaching waitlist, book an assessment call, buy or request digital resources from the Store, or use the 1-on-1 coaching platform as a client. It is Privacy Policy version 2.3, effective 9 November 2026.",
+            "This Privacy Policy explains how Evoa Fitness handles personal data when you use our public website, join the coaching waitlist, book an assessment call, buy or request digital resources from the Store, or use the 1-on-1 coaching platform as a client. It is Privacy Policy version 2.4, effective 28 December 2026.",
           ],
         },
         {
@@ -251,7 +251,7 @@ export const PRIVACY_POLICY = {
         {
           kind: "paragraph",
           content: [
-            "Evoa Fitness processes only the information needed for the purposes described below. Where processing relies on legitimate interests, those interests are operating and protecting a secure, reliable service without overriding the visitor's rights and freedoms.",
+            "Evoa Fitness processes only the information needed for the purposes described below. Where processing relies on legitimate interests, those interests are operating and protecting a secure, reliable service, and understanding and improving the public website, without overriding the visitor's rights and freedoms.",
           ],
         },
         {
@@ -587,6 +587,38 @@ export const PRIVACY_POLICY = {
       ],
     },
     {
+      id: "visitor-analytics",
+      heading: "Visitor analytics",
+      blocks: [
+        {
+          kind: "paragraph",
+          content: [
+            "Evoa Fitness measures how the public pages of the website are used with Umami, open-source software that Evoa Fitness runs itself on a server at Hetzner in Germany. No other company receives this data.",
+          ],
+        },
+        {
+          kind: "paragraph",
+          content: [
+            "For each page view, Evoa Fitness records the page path and any campaign tags in the link you followed, the address of the page you came from, without its query or fragment, the page title, your browser, operating system, device type, screen size and language, and the country, region and city derived from your IP address. Your IP address is used only to derive that location and a visitor identifier that changes every month; the IP address itself is not stored.",
+          ],
+        },
+        {
+          kind: "paragraph",
+          content: [
+            "Visitor analytics uses no cookies and stores nothing in your browser. It runs on the public pages only and never in the client or coach areas.",
+          ],
+        },
+        {
+          kind: "paragraph",
+          content: [
+            "Evoa Fitness uses visitor analytics to understand and improve the public website on the basis of legitimate interests under ",
+            gdprLegitimateInterestsLink,
+            ". The records are kept for 24 months and then deleted.",
+          ],
+        },
+      ],
+    },
+    {
       id: "hosting-recipients-and-transfers",
       heading: "Hosting, processors, recipients, and transfers",
       blocks: [
@@ -596,7 +628,7 @@ export const PRIVACY_POLICY = {
             {
               term: "Hetzner",
               description: [
-                "The application, the PostgreSQL database, and the files stored on the platform (progress photos, check-in form files and files shared by your coach) are hosted on Hetzner infrastructure in Germany.",
+                "The application, the PostgreSQL database, the files stored on the platform (progress photos, check-in form files and files shared by your coach), and the visitor analytics data are hosted on Hetzner infrastructure in Germany.",
               ],
             },
             {
@@ -686,6 +718,9 @@ export const PRIVACY_POLICY = {
             ],
             [
               "Order, invoice, and accounting records are kept for the period required by Romanian accounting and fiscal law.",
+            ],
+            [
+              "Visitor analytics records are retained for 24 months and then deleted.",
             ],
             ["Operational logs use a 30-day retention period."],
             [

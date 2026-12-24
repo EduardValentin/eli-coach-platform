@@ -31,7 +31,9 @@ const recipePhotoRoot = mkdtempSync(
   join(tmpdir(), "eli-coach-recipe-photos-container-unit-"),
 );
 
-function createRuntimeEnvironmentWithoutDatabase() {
+function createRuntimeEnvironmentWithoutDatabase(
+  settings: Record<string, string> = {},
+) {
   return loadRuntimeEnvironment({
     APP_NAME: "eli-coach-platform",
     ...CLERK_TEST_ENVIRONMENT,
@@ -42,6 +44,7 @@ function createRuntimeEnvironmentWithoutDatabase() {
     CLIENT_RESOURCE_ROOT: clientResourceRoot,
     EXERCISE_VIDEO_ROOT: exerciseVideoRoot,
     RECIPE_PHOTO_ROOT: recipePhotoRoot,
+    ...settings,
   });
 }
 
@@ -116,6 +119,25 @@ describe("platform container", () => {
     expect(botDetectionConfig).toEqual({
       provider: "static",
       token: "XXXX.DUMMY.TOKEN.XXXX",
+    });
+  });
+
+  it("answers the visitor analytics configuration from the environment", () => {
+    // arrange
+    const container = createPlatformContainer({
+      runtimeEnvironment: createRuntimeEnvironmentWithoutDatabase({
+        APP_BASE_PATH: "/eli-coach-platform",
+        VISITOR_ANALYTICS_WEBSITE_ID: "6f1c2c1e-3b0a-4d58-9a51-0c7a5f1d2e3b",
+      }),
+    });
+
+    // act
+    const visitorAnalyticsConfig = container.platform.visitorAnalytics;
+
+    // assert
+    expect(visitorAnalyticsConfig).toEqual({
+      websiteId: "6f1c2c1e-3b0a-4d58-9a51-0c7a5f1d2e3b",
+      scriptSrc: "/eli-coach-platform/_va/script.js",
     });
   });
 

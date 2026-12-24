@@ -51,6 +51,7 @@ import {
 import { EVOA_FITNESS_PRIVACY_EMAIL } from "~/shared/brand";
 import { Sha256DocumentHasherAdapter } from "~/shared/documents/sha256-document-hasher-adapter.server";
 import { startScheduledWork } from "~/shared/runtime/scheduled-work.server";
+import { buildVisitorAnalyticsConfig } from "~/shared/visitor-analytics/visitor-analytics";
 
 export type PlatformContainer = {
   access: AccessComposition;
@@ -192,6 +193,10 @@ export function createPlatformContainer(options: {
     botDetection,
     comingSoonMode: resolveComingSoonMode(environment),
     version: process.env.GIT_SHA ?? "dev",
+    visitorAnalytics: buildVisitorAnalyticsConfig({
+      websiteId: environment.VISITOR_ANALYTICS_WEBSITE_ID,
+      appBasePath: environment.APP_BASE_PATH,
+    }),
   });
 
   return {

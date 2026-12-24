@@ -40,6 +40,7 @@ import {
   botDetectionShape,
   refineBotDetection,
 } from "~/shared/submission-checks/bot-detection-settings";
+import { visitorAnalyticsShape } from "~/shared/visitor-analytics/visitor-analytics-settings";
 
 // Every page, asset URL and cookie path carries the prefix, so only plain path
 // segments are accepted: no scheme, host, quote, separator or empty segment.
@@ -82,6 +83,7 @@ const runtimeEnvironmentSchema = z
     ...assessmentCallsShape,
     ...featureFlagsShape,
     ...comingSoonShape,
+    ...visitorAnalyticsShape,
   })
   .superRefine(refineBotDetection)
   .superRefine(refineFeatureFlagOverrides)

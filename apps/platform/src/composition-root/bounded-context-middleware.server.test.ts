@@ -114,6 +114,7 @@ describe("createBoundedContextMiddleware", () => {
       appBasePath: container.platform.appBasePath,
       botDetection: container.platform.botDetection,
       publicAppUrl: container.platform.publicAppUrl,
+      visitorAnalytics: container.platform.visitorAnalytics,
     });
     expect(next).toHaveBeenCalledTimes(1);
     expect(response).toBeInstanceOf(Response);
