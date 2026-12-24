@@ -20,6 +20,7 @@ import {
 import { describeCheckInNotification } from "~/bounded-contexts/clients/check-ins/ui/shared/bell/check-in-bell-copy";
 import type { NotificationBellReply } from "~/bounded-contexts/clients/notifications/public/notifications";
 import { useNotificationBell } from "~/bounded-contexts/clients/notifications/ui/shared/notification-bell";
+import { describeCheckInFormNotification } from "~/bounded-contexts/programs/check-in-forms/ui/shared/bell/check-in-form-bell-copy";
 
 import {
   coachSurfaceLinksOf,
@@ -31,7 +32,10 @@ const COACH_PORTAL_DESCRIPTION =
   "Coach-facing workspace for client management, planning, scheduling, and communication.";
 const COACH_PORTAL_THEME_COLOR = "#17212f";
 
-const NOTIFICATION_DESCRIBERS = [describeCheckInNotification];
+const NOTIFICATION_DESCRIBERS = [
+  describeCheckInNotification,
+  describeCheckInFormNotification,
+];
 
 type CoachShell = CoachNavigationCounts & {
   bell: NotificationBellReply;

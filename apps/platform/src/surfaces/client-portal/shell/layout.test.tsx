@@ -610,6 +610,46 @@ describe("ClientLayoutRoute", () => {
     ).toBeInTheDocument();
   });
 
+  it("does not list a sent check-in form, which is the coach's news", async () => {
+    // arrange
+    const user = userEvent.setup();
+    renderClientLayout(ANA, "/client", {
+      bell: {
+        ...APPROVED_BELL,
+        notifications: [
+          {
+            id: "4e5f6a7b-8c9d-4e0f-9a1b-2c3d4e5f6a7b",
+            kind: "check-in-form.sent",
+            facts: {
+              formId: "2c3d4e5f-6a7b-4c8d-8e9f-1a2b3c4d5e6f",
+              clientId: "4f1f3a3e-6b0a-4f45-9a3c-1c3b2f0a5d11",
+              clientName: "Maria Ionescu",
+              pain: "reported",
+            },
+            arrivedAt: "2026-10-13T07:30:00.000Z",
+            unread: true,
+          },
+          ...APPROVED_BELL.notifications,
+        ],
+        unreadCount: 2,
+      },
+    });
+    const sidebar = await screen.findByRole("complementary", {
+      name: "Client portal sidebar",
+    });
+
+    // act
+    await user.click(
+      within(sidebar).getByRole("button", { name: /^Notifications/ }),
+    );
+
+    // assert
+    const bell = await screen.findByRole("dialog", { name: "Notifications" });
+    const rows = within(bell).getAllByRole("link");
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toHaveTextContent("Check-in approved");
+  });
+
   it("still lists the check-in item when a program item's facts are unreadable", async () => {
     // arrange
     const user = userEvent.setup();

@@ -14,6 +14,10 @@ import type { CoachNavigationCounts } from "./navigation-links";
 
 const CHECK_IN_ID = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
 
+const FORM_ID = "2c3d4e5f-6a7b-4c8d-8e9f-1a2b3c4d5e6f";
+
+const CLIENT_ID = "4f1f3a3e-6b0a-4f45-9a3c-1c3b2f0a5d11";
+
 const EMPTY_BELL: NotificationBellReply = {
   notifications: [],
   unreadCount: 0,
@@ -29,6 +33,25 @@ const REQUEST_BELL: NotificationBellReply = {
         checkInId: CHECK_IN_ID,
         startsAt: "2026-10-16T15:00:00.000Z",
         clientName: "Jane Doe",
+      },
+      arrivedAt: "2026-10-15T11:00:00.000Z",
+      unread: true,
+    },
+  ],
+  unreadCount: 1,
+  checkedAt: "2026-10-15T12:00:00.000Z",
+};
+
+const FORM_SENT_BELL: NotificationBellReply = {
+  notifications: [
+    {
+      id: "3d4e5f6a-7b8c-4d9e-8f0a-1b2c3d4e5f6a",
+      kind: "check-in-form.sent",
+      facts: {
+        formId: FORM_ID,
+        clientId: CLIENT_ID,
+        clientName: "Maria Ionescu",
+        pain: "reported",
       },
       arrivedAt: "2026-10-15T11:00:00.000Z",
       unread: true,
@@ -370,6 +393,30 @@ describe("CoachLayoutRoute", () => {
     expect(row).toHaveAttribute(
       "href",
       `/coach/checkins?checkin=${CHECK_IN_ID}`,
+    );
+  });
+
+  it("words a sent check-in form for her and opens the form it names", async () => {
+    // arrange
+    const user = userEvent.setup();
+    renderCoachLayout("/coach", { checkInsAwaiting: 0 }, FORM_SENT_BELL);
+    const sidebar = await screen.findByRole("complementary", {
+      name: "Coach portal sidebar",
+    });
+
+    // act
+    await user.click(
+      within(sidebar).getByRole("button", { name: "Notifications, 1 unread" }),
+    );
+
+    // assert
+    const bell = await screen.findByRole("dialog", { name: "Notifications" });
+    const row = within(bell).getByRole("link");
+    expect(row).toHaveTextContent("Check-in form sent, pain reported");
+    expect(row).toHaveTextContent("Maria Ionescu sent her check-in form.");
+    expect(row).toHaveAttribute(
+      "href",
+      `/coach/clients/${CLIENT_ID}/check-in-forms/${FORM_ID}`,
     );
   });
 
