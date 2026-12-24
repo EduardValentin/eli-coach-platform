@@ -31,7 +31,6 @@ export { RemoveExpiredAttachmentsUseCase } from "./remove-expired-attachments-us
 export { FormTurn } from "./form-turn";
 export {
   ReadClientCheckInFormsUseCase,
-  type ClientCheckInFormsReading,
   type FormExpectation,
 } from "./read-client-check-in-forms-use-case";
 export {
