@@ -9,7 +9,7 @@ const NAME_AFTER_PREFIX: Record<SuiteDatabaseKind, RegExp> = {
 const POSTGRES_NAME_LIMIT = 63;
 
 // knip imports playwright.config.ts without the repo root .env, so a missing
-// DATABASE_NAME must not throw here; prepare-run.ts refuses to start without it.
+// DATABASE_NAME must not throw here; start-run.ts refuses to start without it.
 function suiteDatabasePrefix(): string {
   return `${process.env.DATABASE_NAME ?? ""}_e2e_`;
 }
