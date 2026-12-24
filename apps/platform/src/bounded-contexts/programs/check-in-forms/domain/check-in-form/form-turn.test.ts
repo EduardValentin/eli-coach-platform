@@ -282,3 +282,36 @@ describe("FormTurn#isFormDueAmong", () => {
     expect(isDue).toBe(due);
   });
 });
+
+describe("FormTurn#dueDayAmong", () => {
+  const TURN = FormTurn.at({
+    nextWeeklyCall: null,
+    dayOne: CalendarDay.of(2026, 10, 15),
+    today: CalendarDay.of(2026, 12, 24),
+  });
+  const NOVEMBER = { sentOn: CalendarDay.of(2026, 11, 24) };
+  const DECEMBER = { sentOn: CalendarDay.of(2026, 12, 8) };
+
+  it.each([
+    { name: "day 1 when none is sent", sentForms: [], due: "2026-10-29" },
+    {
+      name: "her last form",
+      sentForms: [NOVEMBER, DECEMBER],
+      due: "2026-12-22",
+    },
+    {
+      name: "her last form, listed newest first",
+      sentForms: [DECEMBER, NOVEMBER],
+      due: "2026-12-22",
+    },
+  ])("names the 14th day after $name", ({ sentForms, due }) => {
+    // arrange
+    const turn = TURN;
+
+    // act
+    const day = turn.dueDayAmong(sentForms);
+
+    // assert
+    expect(day.toIsoDate()).toBe(due);
+  });
+});

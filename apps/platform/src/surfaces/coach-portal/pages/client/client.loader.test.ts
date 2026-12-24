@@ -15,7 +15,10 @@ import type { OnboardingReviewView } from "~/bounded-contexts/clients/client-pro
 import type { ClientProfileView } from "~/bounded-contexts/clients/client-profile/public/client-profile";
 import type { MeasurementRow } from "~/bounded-contexts/clients/client-profile/public/measurements";
 import type { CoachClient } from "~/bounded-contexts/clients/clients/public/coach-clients";
+import type { ClientCheckInFormsView } from "~/bounded-contexts/programs/check-in-forms/public/client-check-in-forms";
 import {
+  checkInFormsContext,
+  type CheckInFormsFeature,
   trainingProgramsContext,
   type TrainingProgramsFeature,
 } from "~/bounded-contexts/programs/public/request-context";
@@ -135,12 +138,18 @@ const PROFILE: ClientProfileView = {
 
 const PROGRAM: ProgramCardView = { state: "waiting", gender: "female" };
 
+const CHECK_IN_FORMS: ClientCheckInFormsView = {
+  forms: [],
+  expectation: { status: "awaiting-program" },
+};
+
 describe("coach client page loader", () => {
-  it("reads her record, her subscription, her onboarding review, her profile, her measurements, whether a check-in can be scheduled, her weekly check-in and her program for this request, side by side", async () => {
+  it("reads her record, her subscription, her onboarding review, her profile, her measurements, whether a check-in can be scheduled, her weekly check-in, her program and her check-in forms for this request, side by side", async () => {
     // arrange
     const {
       args,
       loadCard,
+      loadCheckInForms,
       loadClient,
       loadClientScheduling,
       loadClientSeries,
@@ -163,8 +172,10 @@ describe("coach client page loader", () => {
       scheduling: "awaiting_onboarding",
       weekly: WEEKLY,
       program: PROGRAM,
+      checkInForms: CHECK_IN_FORMS,
     });
     expect(loadCard).toHaveBeenCalledWith(args, CLIENT_ID);
+    expect(loadCheckInForms).toHaveBeenCalledWith(args, CLIENT_ID);
     expect(loadClientSeries).toHaveBeenCalledWith(args, CLIENT_ID);
     expect(loadClient).toHaveBeenCalledWith(args, CLIENT_ID);
     expect(loadClientSubscription).toHaveBeenCalledWith(args, CLIENT_ID);
@@ -230,6 +241,7 @@ describe("coach client page meta", () => {
       scheduling: "awaiting_onboarding" as const,
       weekly: WEEKLY,
       program: PROGRAM,
+      checkInForms: CHECK_IN_FORMS,
     };
 
     // act
@@ -251,6 +263,7 @@ function routeArguments() {
   const loadClientScheduling = vi.fn().mockResolvedValue("awaiting_onboarding");
   const loadClientSeries = vi.fn().mockResolvedValue(WEEKLY);
   const loadCard = vi.fn().mockResolvedValue(PROGRAM);
+  const loadCheckInForms = vi.fn().mockResolvedValue(CHECK_IN_FORMS);
   const args = createRequestArgs({
     contexts: [
       contextEntry(clientsContext, {
@@ -272,6 +285,11 @@ function routeArguments() {
       contextEntry(trainingProgramsContext, {
         coachProgramController: { loadCard },
       } as unknown as TrainingProgramsFeature),
+      contextEntry(checkInFormsContext, {
+        coachCheckInFormsController: {
+          loadClientCheckInForms: loadCheckInForms,
+        },
+      } as unknown as CheckInFormsFeature),
     ],
     params: { clientId: CLIENT_ID },
     request: new Request(`http://localhost/coach/clients/${CLIENT_ID}`),
@@ -280,6 +298,7 @@ function routeArguments() {
   return {
     args,
     loadCard,
+    loadCheckInForms,
     loadClient,
     loadClientScheduling,
     loadClientSeries,

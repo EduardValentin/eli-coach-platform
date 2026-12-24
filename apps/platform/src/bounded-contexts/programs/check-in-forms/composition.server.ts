@@ -6,6 +6,8 @@ import {
   KeepUnfinishedCheckInFormUseCase,
   ListOwnSentCheckInFormsUseCase,
   OpenCheckInFormAttachmentUseCase,
+  ReadClientCheckInFormsUseCase,
+  ReadClientSentCheckInFormUseCase,
   ReadOwnCheckInFormUseCase,
   ReadOwnSentCheckInFormUseCase,
   ReadOwnUnfinishedCheckInFormUseCase,
@@ -27,9 +29,11 @@ import type { ClientMediaStoreConfig } from "~/shared/private-files/client-media
 
 import { CheckInFormAttachmentsController } from "~/bounded-contexts/programs/check-in-forms/adapters/inbound/http/attachments/check-in-form-attachments-controller.server";
 
+import { CoachCheckInFormsController } from "~/bounded-contexts/programs/check-in-forms/adapters/inbound/http/coach/coach-check-in-forms-controller.server";
 import { OwnCheckInFormController } from "~/bounded-contexts/programs/check-in-forms/adapters/inbound/http/client/own-check-in-form-controller.server";
 import { OwnSentCheckInFormsController } from "~/bounded-contexts/programs/check-in-forms/adapters/inbound/http/client/own-sent-check-in-forms-controller.server";
 import type { CheckInFormsFeature } from "~/bounded-contexts/programs/check-in-forms/adapters/inbound/http/context.server";
+import { ClientsClientTimeZoneAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/clients/clients-client-time-zone-adapter.server";
 import { ClientsOwnClientAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/clients/clients-own-client-adapter.server";
 import { ClientsWeeklyCallsAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/clients/clients-weekly-calls-adapter.server";
 import { CheckInFormsIncidentsAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/logging/check-in-forms-incidents-adapter.server";
@@ -45,7 +49,7 @@ import { TrainingProgramsPublishedProgramAdapter } from "~/bounded-contexts/prog
 
 type CheckInFormsFeatureHandles = {
   clientMediaConfig: ClientMediaStoreConfig;
-  clientLookupFacade: Pick<ClientLookupFacade, "reachOfSubject">;
+  clientLookupFacade: Pick<ClientLookupFacade, "reachOf" | "reachOfSubject">;
   clockPort: ClockPort;
   coachingEndedFacade: CoachingEndedFacade;
   database: DatabaseClient;
@@ -82,6 +86,7 @@ export function composeCheckInFormsFeature(
     checkInFormsPort: postgresCheckInFormsRepository,
     checkInFormIdsPort: new CheckInFormIdsAdapter(),
   };
+  const zonedDaysPort = new WallClockZonedDaysAdapter();
   const unitOfWork = createUnitOfWork(handles.database);
   const unfinishedCheckInFormsPort =
     new PostgresUnfinishedCheckInFormsRepository(handles.database);
@@ -147,6 +152,21 @@ export function composeCheckInFormsFeature(
         }),
       unitOfWork,
     }),
+    coachCheckInFormsController: new CoachCheckInFormsController({
+      readClientCheckInFormsUseCase: new ReadClientCheckInFormsUseCase({
+        ...formReads,
+        clientTimeZonePort: new ClientsClientTimeZoneAdapter(
+          handles.clientLookupFacade,
+        ),
+        coachingEndedPort: formWrites.coachingEndedPort,
+        checkInFormsPort: postgresCheckInFormsRepository,
+        zonedDaysPort,
+      }),
+      readClientSentCheckInFormUseCase: new ReadClientSentCheckInFormUseCase({
+        checkInFormsPort: postgresCheckInFormsRepository,
+        checkInFormAttachmentsPort,
+      }),
+    }),
     ownCheckInFormController: new OwnCheckInFormController({
       readOwnCheckInFormUseCase: new ReadOwnCheckInFormUseCase({
         ...formReads,
@@ -161,7 +181,7 @@ export function composeCheckInFormsFeature(
       sendCheckInFormUseCase: new SendCheckInFormUseCase({
         ...formReads,
         ...formWrites,
-        zonedDaysPort: new WallClockZonedDaysAdapter(),
+        zonedDaysPort,
         checkInFormAttachmentsPort,
         checkInFormAttachmentStorePort,
         unfinishedCheckInFormsPort,

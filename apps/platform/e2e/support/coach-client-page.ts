@@ -81,6 +81,8 @@ const VIEW_PROFILE = "View profile";
 
 const BUILD_PROGRAM = "Build program";
 
+const CHECK_IN_FORMS = "Check-in forms";
+
 export class CoachClientPage {
   private readonly measurementsHistory: MeasurementsHistory;
 
@@ -257,6 +259,10 @@ export class CoachClientPage {
         exact: true,
       }),
     ).toHaveCount(1);
+  }
+
+  private get checkInForms() {
+    return this.block(CHECK_IN_FORMS);
   }
 
   private headerOf(fullName: string): Locator {
@@ -1106,6 +1112,38 @@ export class CoachClientPage {
       "Continue draft",
     ]);
     await expect(this.programCard.getByRole("button")).toHaveCount(0);
+  }
+
+  async expectSentCheckInForms(days: readonly string[]): Promise<void> {
+    await expect(
+      this.checkInForms
+        .getByRole("list", { name: CHECK_IN_FORMS, exact: true })
+        .getByRole("link"),
+    ).toHaveText([...days]);
+  }
+
+  async expectNoCheckInFormDue(): Promise<void> {
+    await expect(this.checkInForms).toBeVisible();
+    await expect(
+      this.checkInForms.getByText("Due", { exact: true }),
+    ).toHaveCount(0);
+  }
+
+  async expectCheckInFormDueSince(day: string): Promise<void> {
+    await expect(
+      this.checkInForms.getByText("Due", { exact: true }),
+    ).toBeVisible();
+    await expect(
+      this.checkInForms.getByText(`since ${day}`, { exact: true }),
+    ).toBeVisible();
+  }
+
+  async openCheckInFormByKeyboard(day: string): Promise<void> {
+    await tabTo(
+      this.page,
+      this.checkInForms.getByRole("link", { name: day, exact: true }),
+    );
+    await this.page.keyboard.press("Enter");
   }
 
   async expectProgramCardOffersNoAction(): Promise<void> {

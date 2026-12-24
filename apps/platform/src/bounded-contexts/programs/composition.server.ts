@@ -40,7 +40,10 @@ type ProgramsHandles = Omit<
   appBasePath: string;
   clientBellFacade: ClientBellFacade;
   clientCoachingFacade: ClientCoachingFacade;
-  clientLookupFacade: Pick<ClientLookupFacade, "identityOf" | "reachOfSubject">;
+  clientLookupFacade: Pick<
+    ClientLookupFacade,
+    "identityOf" | "reachOf" | "reachOfSubject"
+  >;
   clientMediaConfig: ClientMediaStoreConfig;
   coachingEndedFacade: CoachingEndedFacade;
   contactEmail: string;

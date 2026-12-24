@@ -1,4 +1,10 @@
 import { CLIENT_PORTAL_PATH } from "../../../access/public/paths";
+import {
+  COACH_CLIENTS_ROUTE_SEGMENT,
+  coachClientPath,
+} from "../../../clients/public/paths";
+
+const COACH_CHECK_IN_FORMS_SEGMENT = "check-in-forms";
 
 export const CHECK_IN_FORMS_API_PATHS = {
   submissions: "/api/client/check-in-forms",
@@ -19,6 +25,15 @@ export const CLIENT_SENT_CHECK_IN_FORM_ROUTE_SEGMENT = `${CLIENT_SENT_CHECK_IN_F
 
 export function sentCheckInFormPath(formId: string): string {
   return `${CLIENT_SENT_CHECK_IN_FORMS_PATH}/${encodeURIComponent(formId)}`;
+}
+
+export const COACH_CHECK_IN_FORM_ROUTE_SEGMENT = `${COACH_CLIENTS_ROUTE_SEGMENT}/:clientId/${COACH_CHECK_IN_FORMS_SEGMENT}/:formId`;
+
+export function coachCheckInFormPath(form: {
+  clientId: string;
+  formId: string;
+}): string {
+  return `${coachClientPath(form.clientId)}/${COACH_CHECK_IN_FORMS_SEGMENT}/${encodeURIComponent(form.formId)}`;
 }
 
 export function checkInFormAttachmentPath(attachmentId: string): string {

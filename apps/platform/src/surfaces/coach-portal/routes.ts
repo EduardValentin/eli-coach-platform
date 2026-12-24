@@ -8,6 +8,7 @@ import {
   COACH_CLIENT_PROFILE_ROUTE_SEGMENT,
   COACH_CLIENTS_ROUTE_SEGMENT,
 } from "../../bounded-contexts/clients/clients/public/paths";
+import { COACH_CHECK_IN_FORM_ROUTE_SEGMENT } from "../../bounded-contexts/programs/check-in-forms/public/paths";
 import { programsRoutes } from "../../bounded-contexts/programs/routes";
 import {
   PROGRAM_DOCUMENT_ROUTE_SEGMENT,
@@ -49,6 +50,10 @@ export const coachPortalRoutes = [
       route(
         PROGRAM_PAGE_ROUTE_SEGMENT,
         "./pages/client-program/client-program.tsx",
+      ),
+      route(
+        COACH_CHECK_IN_FORM_ROUTE_SEGMENT,
+        "./pages/client-check-in-form/client-check-in-form.tsx",
       ),
     ]),
     ...clientsRoutes.coachPortal,

@@ -8,7 +8,14 @@ import {
   it,
 } from "vitest";
 
+import { coachCheckInFormPath } from "~/bounded-contexts/programs/check-in-forms/public/paths";
 import { ApiIntegrationTestSuite } from "~integration-test-config/api-integration-test-suite";
+import {
+  CheckInFormsJourney,
+  endAnasCoaching,
+  expectStatus,
+  VALID_ANSWERS,
+} from "~integration-test-config/check-in-forms-journey";
 import { ClientOnboardingJourney } from "~integration-test-config/client-onboarding-journey";
 import {
   ClientProfileJourney,
@@ -33,7 +40,14 @@ import {
   stripeSubscriptionObject,
   SubscriptionLifecycleJourney,
 } from "~integration-test-config/subscription-lifecycle-journey";
+import { ExerciseLibraryJourney } from "~integration-test-config/exercise-library-journey";
 import { smallWebp } from "~integration-test-config/sample-images";
+import {
+  BACK_SQUAT,
+  beginnerPlan,
+  clientSessionOf,
+  TrainingProgramsJourney,
+} from "~integration-test-config/training-programs-journey";
 import { toUnixSeconds } from "~integration-test-config/wire-mock/expectations/stripe-api";
 
 const suite = new ApiIntegrationTestSuite();
@@ -43,6 +57,9 @@ const clients = new ClientsJourney(rig);
 const onboarding = new ClientOnboardingJourney(rig, sales);
 const lifecycle = new SubscriptionLifecycleJourney(rig);
 const profiles = new ClientProfileJourney(rig);
+const library = new ExerciseLibraryJourney(rig);
+const programs = new TrainingProgramsJourney(rig, onboarding);
+const forms = new CheckInFormsJourney(rig);
 
 const CLIENTS_PAGE = "/coach/clients";
 const UNKNOWN_CLIENT_ID = "0b8d2f7e-2f55-4d3e-9d7c-7d7a3f1c2b10";
@@ -51,6 +68,11 @@ const ADMITTED_CLIENT: AccountSession = {
   sessionId: "sess_clients_page_client",
   subjectId: "user_clients_page_client",
 };
+
+const ANA_OWN = clientSessionOf(ANA);
+const PUBLISHED_AT = new Date("2026-12-04T12:00:00.000Z");
+const DECEMBER_8 = new Date("2026-12-08T12:00:00.000Z");
+const DECEMBER_22 = new Date("2026-12-22T12:00:00.000Z");
 
 describe("coach clients pages integration", () => {
   beforeAll(async () => {
@@ -489,6 +511,91 @@ describe("coach clients pages integration", () => {
     });
   });
 
+  describe("the check-in forms on a client's page", () => {
+    it("says forms start once her program is published", async () => {
+      // arrange
+      const { callId } = await sales.payForCall();
+      const clientId = await clients.clientIdPaidFor(callId);
+
+      // act
+      const texts = textNodesOf(await clientPage(clientId));
+
+      // assert
+      expect(texts).toContain("Check-in forms");
+      expect(texts).toContain(
+        "No check-in form yet. Forms start once her program is published.",
+      );
+    });
+
+    it("lists a sent form by its date with a link to it, and says nothing is due yet", async () => {
+      // arrange
+      const { clientId, formId } = await anaSentOnDecember8();
+
+      // act
+      const page = await clientPage(clientId);
+
+      // assert
+      const texts = textNodesOf(page);
+      expect(texts).toContain("Tuesday, 8 December 2026");
+      expect(page).toContain(
+        `href="${coachCheckInFormPath({ clientId, formId })}"`,
+      );
+      expect(texts).not.toContain("Due");
+    });
+
+    it("has a form due 14 days after her last one", async () => {
+      // arrange
+      const { clientId } = await anaSentOnDecember8();
+      await rig.holdClock(DECEMBER_22);
+
+      // act
+      const texts = textNodesOf(await clientPage(clientId));
+
+      // assert
+      expect(texts).toContain("Due");
+      expect(texts).toContain("since 22 December");
+      expect(texts).toContain("Tuesday, 8 December 2026");
+    });
+
+    it("keeps her sent form listed and has nothing due once her coaching has ended", async () => {
+      // arrange
+      const { clientId, formId } = await anaSentOnDecember8();
+      await rig.holdClock(DECEMBER_22);
+      await endAnasCoaching(rig, lifecycle);
+
+      // act
+      const page = await clientPage(clientId);
+
+      // assert
+      expect(page).toContain(
+        `href="${coachCheckInFormPath({ clientId, formId })}"`,
+      );
+      expect(textNodesOf(page)).not.toContain("Due");
+    });
+
+    it("shows nothing of a form she started and has not sent", async () => {
+      // arrange
+      const clientId = await anaPublished();
+      await rig.holdClock(DECEMBER_8);
+      const sendId = await forms.formSendIdOf(ANA_OWN);
+      const before = textNodesOf(await clientPage(clientId));
+      const kept = await forms.keepUnfinished(ANA_OWN, {
+        sendId,
+        answers: VALID_ANSWERS,
+      });
+
+      // act
+      const page = await clientPage(clientId);
+
+      // assert
+      expect(kept.ok).toBe(true);
+      expect(await forms.unfinishedFormRowOf(clientId)).not.toBeNull();
+      expect(textNodesOf(page)).toEqual(before);
+      expect(before).toContain("18 December.");
+      expect(page).not.toContain(`${CLIENTS_PAGE}/${clientId}/check-in-forms/`);
+    });
+  });
+
   describe("a client's profile page", () => {
     it("reads an approved client's identity, coaching facts and preferences", async () => {
       // arrange
@@ -566,6 +673,37 @@ describe("coach clients pages integration", () => {
     });
   });
 });
+
+async function anaPublished(): Promise<string> {
+  const squat = await library.createAccepted(COACH_SESSION, BACK_SQUAT);
+
+  return programs.beginnerPlanPublishedOn(PUBLISHED_AT, beginnerPlan(squat.id));
+}
+
+async function anaSentOnDecember8(): Promise<{
+  clientId: string;
+  formId: string;
+}> {
+  const clientId = await anaPublished();
+  await rig.holdClock(DECEMBER_8);
+  await expectStatus(forms.send(ANA_OWN, forms.validSend()), 200);
+  const [formId] = await forms.sentFormIdsNewestFirstOf(clientId);
+  if (!formId) throw new Error("Her form is not stored.");
+
+  return { clientId, formId };
+}
+
+async function clientPage(clientId: string): Promise<string> {
+  const response = await rig.requestAs(
+    COACH_SESSION,
+    `${CLIENTS_PAGE}/${clientId}`,
+  );
+  if (response.status !== 200) {
+    throw new Error(`Her page answered ${response.status}.`);
+  }
+
+  return visibleDocument(response);
+}
 
 function scheduleActionOf(page: string): string | undefined {
   return /<button(?:(?!<\/button>)[\s\S])*Schedule check-in/.exec(page)?.[0];
