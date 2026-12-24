@@ -53,4 +53,40 @@ export class CheckInFormsIncidentsAdapter
       },
     );
   }
+
+  emailAttemptFailed({
+    clientId,
+    noticeId,
+    failure,
+    cause,
+  }: Parameters<FormDueNoticeIncidentsPort["emailAttemptFailed"]>[0]) {
+    this.loggerPort.warn(
+      "An attempt to email a check-in form's due notice failed; a later check tries again.",
+      {
+        clientId,
+        noticeId,
+        errorCategory: "check_in_form_due_email_attempt_failed",
+        failure,
+        ...(cause === undefined
+          ? {}
+          : { errorClass: errorClassOf(cause), ...errorCodeOf(cause) }),
+      },
+    );
+  }
+
+  emailGivenUp({
+    clientId,
+    noticeId,
+    attempts,
+  }: Parameters<FormDueNoticeIncidentsPort["emailGivenUp"]>[0]) {
+    this.loggerPort.error(
+      "A check-in form's due email was given up; she has only the bell notification.",
+      {
+        clientId,
+        noticeId,
+        errorCategory: "check_in_form_due_email_given_up",
+        attempts,
+      },
+    );
+  }
 }

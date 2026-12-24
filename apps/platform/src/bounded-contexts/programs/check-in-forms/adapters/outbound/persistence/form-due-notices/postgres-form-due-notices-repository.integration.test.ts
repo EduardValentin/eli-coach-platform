@@ -42,8 +42,11 @@ const ANA_OWN = clientSessionOf(ANA);
 const PUBLISHED_AT = new Date("2026-12-04T12:00:00.000Z");
 const DECEMBER_8 = new Date("2026-12-08T12:00:00.000Z");
 const DECEMBER_15 = new Date("2026-12-15T12:00:00.000Z");
+const DECEMBER_22 = new Date("2026-12-22T12:00:00.000Z");
 const NOTICED_AT = new Date("2026-12-22T06:00:00.000Z");
 const NOTICED_LATER_AT = new Date("2026-12-29T06:00:00.000Z");
+const FIRST_TRIED_AT = new Date("2026-12-29T06:01:00.000Z");
+const TRIED_AGAIN_AT = new Date("2026-12-29T06:31:00.000Z");
 
 type NoticeRow = {
   clientId: string;
@@ -153,7 +156,236 @@ describe("PostgresFormDueNoticesRepository", () => {
       { ...afterNoForm, ...NOT_YET_TRIED },
     ]);
   });
+
+  it("lists waiting notices never tried or last tried by the given moment, oldest first", async () => {
+    // arrange
+    const clientId = await programs.beginnerPlanPublishedOn(PUBLISHED_AT);
+    const [firstFormId, secondFormId, thirdFormId] = await formsSentOn(
+      clientId,
+      [DECEMBER_8, DECEMBER_15, DECEMBER_22],
+    );
+    const repository = noticesRepository();
+    const triedThenId = await savedNotice({
+      clientId,
+      lastFormId: secondFormId!,
+      noticedAt: NOTICED_LATER_AT,
+    });
+    const neverTriedId = await savedNotice({
+      clientId,
+      lastFormId: null,
+      noticedAt: NOTICED_AT,
+    });
+    const triedSinceId = await savedNotice({
+      clientId,
+      lastFormId: firstFormId!,
+      noticedAt: NOTICED_AT,
+    });
+    const closedId = await savedNotice({
+      clientId,
+      lastFormId: thirdFormId!,
+      noticedAt: NOTICED_AT,
+    });
+    await repository.claimAttempt({
+      noticeId: triedThenId,
+      lastAttemptUntil: FIRST_TRIED_AT,
+      at: FIRST_TRIED_AT,
+    });
+    await repository.claimAttempt({
+      noticeId: triedSinceId,
+      lastAttemptUntil: FIRST_TRIED_AT,
+      at: new Date(FIRST_TRIED_AT.getTime() + 1),
+    });
+    await repository.close({ noticeId: closedId, status: "not-needed" });
+
+    // act
+    const waiting = await repository.listWaiting({
+      lastAttemptUntil: FIRST_TRIED_AT,
+    });
+
+    // assert
+    expect(waiting).toEqual([
+      {
+        id: neverTriedId,
+        clientId,
+        lastFormId: null,
+        noticedAt: NOTICED_AT,
+        emailAttempts: 0,
+        emailFirstAttemptAt: null,
+      },
+      {
+        id: triedThenId,
+        clientId,
+        lastFormId: secondFormId,
+        noticedAt: NOTICED_LATER_AT,
+        emailAttempts: 1,
+        emailFirstAttemptAt: FIRST_TRIED_AT,
+      },
+    ]);
+  });
+
+  it.each([
+    ["first attempt", null],
+    ["retry", FIRST_TRIED_AT],
+  ])(
+    "gives a %s to one of two claims made at the same moment",
+    async (_label, triedAt) => {
+      // arrange
+      const clientId = await programs.beginnerPlanPublishedOn(PUBLISHED_AT);
+      const noticeId = await savedNotice({
+        clientId,
+        lastFormId: null,
+        noticedAt: NOTICED_AT,
+      });
+      const repository = noticesRepository();
+      if (triedAt) {
+        await repository.claimAttempt({
+          noticeId,
+          lastAttemptUntil: triedAt,
+          at: triedAt,
+        });
+      }
+      const claim = {
+        noticeId,
+        lastAttemptUntil: FIRST_TRIED_AT,
+        at: TRIED_AGAIN_AT,
+      };
+
+      // act
+      const outcomes = await Promise.all([
+        repository.claimAttempt(claim),
+        repository.claimAttempt(claim),
+      ]);
+
+      // assert
+      expect(outcomes.sort()).toEqual(["claimed", "taken"]);
+      expect(await noticeRowsOf(clientId)).toMatchObject([
+        { emailAttempts: triedAt ? 2 : 1 },
+      ]);
+    },
+  );
+
+  it("sets the first attempt time once and counts the attempts", async () => {
+    // arrange
+    const clientId = await programs.beginnerPlanPublishedOn(PUBLISHED_AT);
+    const noticeId = await savedNotice({
+      clientId,
+      lastFormId: null,
+      noticedAt: NOTICED_AT,
+    });
+    const repository = noticesRepository();
+
+    // act
+    await repository.claimAttempt({
+      noticeId,
+      lastAttemptUntil: NOTICED_AT,
+      at: FIRST_TRIED_AT,
+    });
+    await repository.claimAttempt({
+      noticeId,
+      lastAttemptUntil: FIRST_TRIED_AT,
+      at: TRIED_AGAIN_AT,
+    });
+
+    // assert
+    expect(await noticeRowsOf(clientId)).toMatchObject([
+      {
+        emailStatus: "waiting",
+        emailAttempts: 2,
+        emailFirstAttemptAt: FIRST_TRIED_AT,
+        emailLastAttemptAt: TRIED_AGAIN_AT,
+      },
+    ]);
+  });
+
+  it("keeps a failed attempt waiting with the kind of its failure", async () => {
+    // arrange
+    const clientId = await programs.beginnerPlanPublishedOn(PUBLISHED_AT);
+    const noticeId = await savedNotice({
+      clientId,
+      lastFormId: null,
+      noticedAt: NOTICED_AT,
+    });
+
+    // act
+    await noticesRepository().recordAttemptFailure({
+      noticeId,
+      failure: "timed-out",
+    });
+
+    // assert
+    expect(await noticeRowsOf(clientId)).toMatchObject([
+      { emailStatus: "waiting", emailLastFailure: "timed-out" },
+    ]);
+  });
+
+  it("records a notice as sent even after it was closed", async () => {
+    // arrange
+    const clientId = await programs.beginnerPlanPublishedOn(PUBLISHED_AT);
+    const noticeId = await savedNotice({
+      clientId,
+      lastFormId: null,
+      noticedAt: NOTICED_AT,
+    });
+    const repository = noticesRepository();
+    await repository.close({ noticeId, status: "failed" });
+
+    // act
+    await repository.recordSent(noticeId);
+
+    // assert
+    expect(await noticeRowsOf(clientId)).toMatchObject([
+      { emailStatus: "sent" },
+    ]);
+  });
+
+  it("leaves a sent notice as sent when it is closed, claimed or recorded as failed afterwards", async () => {
+    // arrange
+    const clientId = await programs.beginnerPlanPublishedOn(PUBLISHED_AT);
+    const noticeId = await savedNotice({
+      clientId,
+      lastFormId: null,
+      noticedAt: NOTICED_AT,
+    });
+    const repository = noticesRepository();
+    await repository.recordSent(noticeId);
+
+    // act
+    await repository.close({ noticeId, status: "not-needed" });
+    await repository.recordAttemptFailure({ noticeId, failure: "rejected" });
+    const claim = await repository.claimAttempt({
+      noticeId,
+      lastAttemptUntil: FIRST_TRIED_AT,
+      at: FIRST_TRIED_AT,
+    });
+
+    // assert
+    expect(claim).toBe("taken");
+    expect(await noticeRowsOf(clientId)).toMatchObject([
+      { ...NOT_YET_TRIED, emailStatus: "sent" },
+    ]);
+  });
 });
+
+function noticesRepository(): PostgresFormDueNoticesRepository {
+  return new PostgresFormDueNoticesRepository(
+    suite.postgres.applicationDatabase(),
+  );
+}
+
+async function savedNotice(notice: {
+  clientId: string;
+  lastFormId: string | null;
+  noticedAt: Date;
+}): Promise<string> {
+  await noticesRepository().save(notice);
+  const [row] = await suite.postgres.queryRows<{ id: string }>({
+    sql: `select id from app.check_in_form_due_notices
+      where client_id = $1 and last_form_id is not distinct from $2`,
+    values: [notice.clientId, notice.lastFormId],
+  });
+
+  return row!.id;
+}
 
 async function saveInTwoUnitsOfWorkAtOnce(notice: {
   clientId: string;
