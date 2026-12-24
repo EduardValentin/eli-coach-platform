@@ -14,6 +14,11 @@ const TABLE_OWNER_CREDENTIALS: Credentials = {
   password: "APP_DB_MIGRATION_PASSWORD",
 };
 
+const ADMIN_CREDENTIALS: Credentials = {
+  user: "POSTGRES_USER",
+  password: "POSTGRES_PASSWORD",
+};
+
 function poolAs(databaseName: string, credentials: Credentials): pg.Pool {
   return new pg.Pool({
     host: requireEnv("DATABASE_HOST"),
@@ -32,4 +37,9 @@ export function createE2eDatabasePool(databaseName: string): pg.Pool {
 // app role may only read and write rows.
 export function createE2eTableOwnerPool(databaseName: string): pg.Pool {
   return poolAs(databaseName, TABLE_OWNER_CREDENTIALS);
+}
+
+// Only the bootstrap role may create, rename and drop whole databases.
+export function createE2eAdminPool(): pg.Pool {
+  return poolAs(requireEnv("POSTGRES_DB"), ADMIN_CREDENTIALS);
 }
