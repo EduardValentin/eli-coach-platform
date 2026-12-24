@@ -507,6 +507,34 @@ describe("form-due notice integration", () => {
       ).toEqual([NOTICE_COLUMNS, NOTICE_COLUMNS, SCHEDULED_WORK_COLUMNS]);
     });
 
+    it("the operator's listing counts the notice a run could not save, and Maria's is saved in that run", async () => {
+      // arrange
+      const { anasClientId, mariasClientId } = await anaAndMariaPublished(
+        programs,
+        library,
+        PUBLISHED_AT,
+      );
+      await refuseNoticesOf(anasClientId);
+
+      // act
+      try {
+        await checkAt(LONDON_0800_ON_THE_DUE_DAY);
+      } finally {
+        await allowEveryNotice();
+      }
+
+      // assert
+      expect(await listed(SCHEDULED_WORK_QUERY)).toContainEqual(
+        expect.objectContaining({
+          work: "check-in-form-due-notices",
+          last_outcome: "succeeded",
+          last_items_failed: 1,
+        }),
+      );
+      expect(await noticesOf(anasClientId)).toEqual([]);
+      expect(await noticesOf(mariasClientId)).toHaveLength(1);
+    });
+
     it("sends Maria's email in the run in which Ana's is rejected before it", async () => {
       // arrange
       const { anasClientId, mariasClientId } = await anaAndMariaPublished(
@@ -585,6 +613,21 @@ function noticesOf(clientId: string): Promise<NoticeRow[]> {
       where client_id = $1
       order by noticed_at`,
     values: [clientId],
+  });
+}
+
+async function refuseNoticesOf(clientId: string): Promise<void> {
+  await suite.postgres.executeSql({
+    sql: `alter table app.check_in_form_due_notices
+      add constraint check_in_form_due_notices_refused
+      check (client_id <> '${clientId}') not valid`,
+  });
+}
+
+async function allowEveryNotice(): Promise<void> {
+  await suite.postgres.executeSql({
+    sql: `alter table app.check_in_form_due_notices
+      drop constraint check_in_form_due_notices_refused`,
   });
 }
 

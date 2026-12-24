@@ -73,7 +73,48 @@ describe("scheduled work runs integration", () => {
       lastSucceededAt: FIVE_MINUTES_LATER,
     });
   });
+
+  it("a run that throws is recorded as failed and keeps the last success", async () => {
+    // arrange
+    await suite.setServerClock(EIGHT_O_CLOCK);
+    await suite.runScheduledWork();
+    await suite.setServerClock(FIVE_MINUTES_LATER);
+    await makeNoticesUnreadable();
+
+    // act
+    try {
+      await suite.runScheduledWork();
+    } finally {
+      await makeNoticesReadable();
+    }
+
+    // assert
+    expect(await runOf(FORM_DUE_NOTICES)).toMatchObject({
+      lastStartedAt: FIVE_MINUTES_LATER,
+      lastFinishedAt: FIVE_MINUTES_LATER,
+      lastOutcome: "failed",
+      lastErrorClass: expect.any(String),
+      lastSucceededAt: EIGHT_O_CLOCK,
+      lastItemsFailed: null,
+    });
+    expect(await runOf(ATTACHMENTS_CLEAN_UP)).toMatchObject({
+      lastOutcome: "succeeded",
+      lastSucceededAt: FIVE_MINUTES_LATER,
+    });
+  });
 });
+
+async function makeNoticesUnreadable(): Promise<void> {
+  await suite.postgres.executeSql({
+    sql: "alter table app.check_in_form_due_notices rename to check_in_form_due_notices_unreadable",
+  });
+}
+
+async function makeNoticesReadable(): Promise<void> {
+  await suite.postgres.executeSql({
+    sql: "alter table app.check_in_form_due_notices_unreadable rename to check_in_form_due_notices",
+  });
+}
 
 async function runOf(work: string): Promise<RunRow | undefined> {
   const [row] = await suite.postgres.queryRows<RunRow>({
