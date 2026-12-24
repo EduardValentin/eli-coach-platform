@@ -44,6 +44,10 @@ import type { WaitlistSnapshot } from "~/bounded-contexts/sales/waitlist/domain/
 import type { BotDetectionConfig } from "~/shared/submission-checks/bot-detection";
 import { presentWaitlist } from "~/bounded-contexts/sales/waitlist/ui/shared/waitlist-presentation";
 import type { VisitorAnalyticsConfig } from "~/shared/visitor-analytics/visitor-analytics";
+import type {
+  UmamiPayload,
+  UmamiTracker,
+} from "~/shared/visitor-analytics/visitor-events";
 import HomeRoute from "~/surfaces/public-site/pages/home/home";
 import PricingRoute from "~/surfaces/public-site/pages/pricing/pricing";
 import TermsRoute from "~/bounded-contexts/legal/legal/ui/public/terms-page";
@@ -86,7 +90,7 @@ class IntersectionObserverStub {
   readonly observed: Element[] = [];
 
   constructor(
-    _callback: IntersectionObserverCallback,
+    readonly callback: IntersectionObserverCallback,
     readonly options: IntersectionObserverInit = {},
   ) {
     intersectionObservers.push(this);
@@ -111,6 +115,7 @@ beforeAll(() => {
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   server.resetHandlers();
   shellLoadCount = 0;
   intersectionObservers.length = 0;
@@ -169,6 +174,7 @@ function renderPublicShell(
         path: "/",
         shouldRevalidate,
       },
+      { element: <h1>Portal</h1>, path: "/client" },
       {
         action: async ({ request }) => fetch(request),
         path: WAITLIST_API_PATH,
@@ -178,6 +184,8 @@ function renderPublicShell(
   );
 
   render(<RouterProvider router={router} />);
+
+  return router;
 }
 
 function renderPublicHomeShell(waitlist: WaitlistSnapshot = createWaitlist()) {
@@ -237,9 +245,35 @@ async function openPublicPage(
 ) {
   cleanup();
   intersectionObservers.length = 0;
-  renderPublicShell(initialEntry, createWaitlist(), visitorAnalytics);
+  const router = renderPublicShell(
+    initialEntry,
+    createWaitlist(),
+    visitorAnalytics,
+  );
   await screen.findByRole("contentinfo", {}, uiIntegrationWait);
   await act(async () => {});
+
+  return router;
+}
+
+function moveMiddleLineOnto(name: string) {
+  const observer = intersectionObservers.find(
+    ({ options }) => options.rootMargin === MIDDLE_LINE_MARGIN,
+  );
+  const target = observer?.observed.find(
+    (section) => section.getAttribute("data-visitor-section") === name,
+  );
+
+  if (observer === undefined || target === undefined) {
+    throw new Error(`Expected the ${name} section to be watched.`);
+  }
+
+  act(() => {
+    observer.callback(
+      [{ isIntersecting: true, target } as IntersectionObserverEntry],
+      observer as unknown as IntersectionObserver,
+    );
+  });
 }
 
 function getLinksByHref(container: HTMLElement, href: string) {
@@ -278,6 +312,32 @@ describe("public layout UI integration", () => {
     ]);
     expect(watchersOnPricing).toEqual([]);
     expect(watchersWithoutAnalytics).toEqual([]);
+  });
+
+  it("reports the last section's time when the visitor leaves the public site", async () => {
+    // arrange
+    const track = vi.fn<UmamiTracker["track"]>().mockResolvedValue(undefined);
+    vi.stubGlobal("umami", { track });
+    vi.stubGlobal("IntersectionObserver", IntersectionObserverStub);
+    domSettings.handleDisabledFileLoadingAsSuccess = true;
+    const router = await openPublicPage("/", VISITOR_ANALYTICS);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+    moveMiddleLineOnto("Workouts");
+    act(() => vi.advanceTimersByTime(6000));
+    track.mockClear();
+
+    // act
+    await act(() => router.navigate("/client"));
+
+    // assert
+    const trackerProps: UmamiPayload = { referrer: "", title: "", url: "" };
+    expect(track.mock.calls.map(([build]) => build(trackerProps))).toEqual([
+      expect.objectContaining({
+        data: { seconds: 5 },
+        name: "Section time: Workouts",
+        url: "/",
+      }),
+    ]);
   });
 
   it("renders the Legal footer without the homepage CTA on a non-home public route", async () => {
