@@ -11,7 +11,7 @@ type ReadOwnSentCheckInFormUseCaseOptions = {
   ownClientPort: OwnClientPort;
   checkInFormsPort: Pick<CheckInFormsPort, "findById">;
   checkInFormAttachmentsPort: Pick<CheckInFormAttachmentsPort, "listOfForm">;
-  formIncidentsPort: FormIncidentsPort;
+  formIncidentsPort: Pick<FormIncidentsPort, "formAccessRefused">;
 };
 
 export class ReadOwnSentCheckInFormUseCase {

@@ -49,6 +49,7 @@ export const checkInFormsTable = appSchema.table(
     nutritionEase: smallint("nutrition_ease").notNull(),
     nutritionComment: text("nutrition_comment"),
     anythingElse: text("anything_else"),
+    coachOpenedAt: timestamp("coach_opened_at", { withTimezone: true }),
   },
   (table) => [
     uniqueIndex("check_in_forms_client_id_send_id_unique").on(

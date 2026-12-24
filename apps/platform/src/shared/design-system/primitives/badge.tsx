@@ -16,6 +16,8 @@ const badgeClasses = cva(
           "border-status-pending/20 bg-status-pending-soft text-status-pending-ink",
         success:
           "border-feedback-success/20 bg-feedback-success-soft text-success-ink",
+        danger:
+          "border-feedback-danger/20 bg-feedback-danger/5 text-text-primary [&>svg]:text-feedback-danger",
         "training-recovery":
           "border-transparent bg-training-recovery-soft text-training-recovery-ink",
         "tint-slate":

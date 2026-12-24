@@ -1,4 +1,8 @@
-import type { CheckInForm, SentFormMoment } from "./check-in-form";
+import type {
+  CheckInForm,
+  SentFormForCoach,
+  SentFormMoment,
+} from "./check-in-form";
 import type { SentForm } from "./form-turn";
 
 export interface CheckInFormsPort {
@@ -7,6 +11,10 @@ export interface CheckInFormsPort {
   listSentLocked(clientId: string): Promise<SentForm[]>;
   /** Her sent forms, newest first. */
   listSentMomentsOf(clientId: string): Promise<SentFormMoment[]>;
+  /** Her sent forms with what marks them for the coach, newest first. */
+  listSentForCoach(clientId: string): Promise<SentFormForCoach[]>;
   findById(formId: string): Promise<CheckInForm | null>;
   add(checkInForm: CheckInForm): Promise<void>;
+  /** Keeps the first opening: a later one changes nothing. */
+  recordCoachOpening(opening: { formId: string; at: Date }): Promise<void>;
 }

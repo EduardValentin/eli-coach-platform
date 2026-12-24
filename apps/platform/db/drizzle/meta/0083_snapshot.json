@@ -1,5 +1,5 @@
 {
-  "id": "da523e2d-9f55-41f7-8d22-692b50fe87eb",
+  "id": "037d4475-6fb1-47f0-a47f-55ab0c2125b9",
   "prevId": "0d0d8d18-b1d5-48b6-97a6-6d97e5226163",
   "version": "7",
   "dialect": "postgresql",
@@ -2105,76 +2105,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "app.scheduled_work_runs": {
-      "name": "scheduled_work_runs",
-      "schema": "app",
-      "columns": {
-        "work": {
-          "name": "work",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "last_started_at": {
-          "name": "last_started_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "last_finished_at": {
-          "name": "last_finished_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "last_outcome": {
-          "name": "last_outcome",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "last_error_class": {
-          "name": "last_error_class",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "last_error_code": {
-          "name": "last_error_code",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "last_succeeded_at": {
-          "name": "last_succeeded_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "last_items_failed": {
-          "name": "last_items_failed",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "scheduled_work_runs_last_outcome_check": {
-          "name": "scheduled_work_runs_last_outcome_check",
-          "value": "\"app\".\"scheduled_work_runs\".\"last_outcome\" in ('succeeded', 'failed')"
-        },
-        "scheduled_work_runs_last_items_failed_check": {
-          "name": "scheduled_work_runs_last_items_failed_check",
-          "value": "\"app\".\"scheduled_work_runs\".\"last_items_failed\" >= 0"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "app.check_in_form_attachments": {
       "name": "check_in_form_attachments",
       "schema": "app",
@@ -2625,6 +2555,12 @@
         "anything_else": {
           "name": "anything_else",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "coach_opened_at": {
+          "name": "coach_opened_at",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         }

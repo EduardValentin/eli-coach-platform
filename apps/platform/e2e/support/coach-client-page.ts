@@ -1119,7 +1119,7 @@ export class CoachClientPage {
       this.checkInForms
         .getByRole("list", { name: CHECK_IN_FORMS, exact: true })
         .getByRole("link"),
-    ).toHaveText([...days]);
+    ).toHaveText(days.map((day) => new RegExp(`^${escapedPattern(day)}`)));
   }
 
   async expectNoCheckInFormDue(): Promise<void> {
@@ -1141,7 +1141,9 @@ export class CoachClientPage {
   async openCheckInFormByKeyboard(day: string): Promise<void> {
     await tabTo(
       this.page,
-      this.checkInForms.getByRole("link", { name: day, exact: true }),
+      this.checkInForms.getByRole("link", {
+        name: new RegExp(`^${escapedPattern(day)}`),
+      }),
     );
     await this.page.keyboard.press("Enter");
   }
