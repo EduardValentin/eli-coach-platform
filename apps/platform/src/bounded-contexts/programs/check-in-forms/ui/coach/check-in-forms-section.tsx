@@ -9,16 +9,17 @@ import {
   SettingsSection,
 } from "~/shared/design-system/portal";
 import { Badge, Button } from "~/shared/design-system/primitives";
-import { ChevronDown, ClipboardCheck } from "lucide-react";
+import { ChevronDown, ClipboardCheck, TriangleAlert } from "lucide-react";
 import { type ReactNode, useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
 import type {
+  CheckInFormMarks,
   ClientCheckInFormsView,
+  CoachSentCheckInFormRowView,
   FormExpectationView,
 } from "~/bounded-contexts/programs/check-in-forms/public/client-check-in-forms";
 import { canonicalZoneOf } from "~/bounded-contexts/programs/check-in-forms/public/own-check-in-form";
-import type { SentCheckInFormRowView } from "~/bounded-contexts/programs/check-in-forms/public/own-sent-check-in-forms";
 import { coachCheckInFormPath } from "~/bounded-contexts/programs/check-in-forms/public/paths";
 import { SentFormRowLink } from "~/bounded-contexts/programs/check-in-forms/ui/shared/sent-form-row-link";
 import { possessivePronoun } from "~/bounded-contexts/scheduling/assessment-calls/ui/shared/visitor-profile-display";
@@ -49,19 +50,47 @@ function DueLine({ day }: { day: string }) {
   );
 }
 
+function hasMarks({ isNew, reportsPain }: CheckInFormMarks): boolean {
+  return isNew || reportsPain;
+}
+
+function MarkBadges({ isNew, reportsPain }: CheckInFormMarks) {
+  return (
+    <span className="flex min-w-0 max-w-full flex-wrap gap-2">
+      {isNew && <Badge tone="pending">{COPY.new}</Badge>}
+      {isNew && reportsPain && " "}
+      {reportsPain && (
+        <Badge className="shrink whitespace-normal" tone="danger">
+          <TriangleAlert aria-hidden="true" className="size-3 shrink-0" />
+          {COPY.painReported}
+        </Badge>
+      )}
+    </span>
+  );
+}
+
 function SentForms({
   clientId,
   forms,
 }: {
   clientId: string;
-  forms: SentCheckInFormRowView[];
+  forms: CoachSentCheckInFormRowView[];
 }) {
   const timeZone = canonicalZoneOf(useCalendarDayTimeZone());
   const [showsAll, setShowsAll] = useState(false);
   const listId = useId();
   const list = useRef<HTMLUListElement>(null);
   const control = useRef<HTMLButtonElement>(null);
-  const olderCount = forms.length - LATEST_FORMS;
+  const olderForms = forms.slice(LATEST_FORMS);
+  const olderCount = olderForms.length;
+  const hiddenMarks: CheckInFormMarks = {
+    isNew: !showsAll && olderForms.some((form) => form.isNew),
+    reportsPain: !showsAll && olderForms.some((form) => form.reportsPain),
+  };
+  const controlHasMarks = hasMarks(hiddenMarks);
+  const controlLabel = showsAll
+    ? COPY.showLatest(LATEST_FORMS)
+    : COPY.showOlder(olderCount);
 
   function toggleOlder() {
     flushSync(() => setShowsAll(!showsAll));
@@ -86,6 +115,14 @@ function SentForms({
             <SentFormRowLink
               className="sm:px-6"
               href={coachCheckInFormPath({ clientId, formId: form.id })}
+              marks={
+                hasMarks(form) && (
+                  <MarkBadges
+                    isNew={form.isNew}
+                    reportsPain={form.reportsPain}
+                  />
+                )
+              }
               sentAt={new Date(form.sentAt)}
               timeZone={timeZone}
             />
@@ -97,14 +134,27 @@ function SentForms({
           <Button
             aria-controls={listId}
             aria-expanded={showsAll}
+            aria-label={
+              controlHasMarks
+                ? COPY.showOlderIncluding(olderCount, hiddenMarks)
+                : undefined
+            }
+            className={cn({
+              "h-auto min-h-(--size-control-sm) shrink whitespace-normal py-1.5 text-left leading-normal":
+                controlHasMarks,
+            })}
             onClick={toggleOlder}
             ref={control}
             size="sm"
             variant="ghost"
           >
-            {showsAll
-              ? COPY.showLatest(LATEST_FORMS)
-              : COPY.showOlder(olderCount)}
+            {controlHasMarks ? (
+              <span className="flex min-w-0 flex-col items-start gap-x-2 gap-y-1.5 sm:flex-row sm:flex-wrap sm:items-center">
+                <span>{controlLabel}</span> <MarkBadges {...hiddenMarks} />
+              </span>
+            ) : (
+              controlLabel
+            )}
             <ChevronDown
               aria-hidden="true"
               className={cn({ "rotate-180": showsAll })}

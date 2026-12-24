@@ -89,6 +89,19 @@ describe("badge", () => {
     expect(badge).not.toHaveClass("text-status-pending");
   });
 
+  it("tints a danger badge and its icon with the danger colour and keeps the ink primary", () => {
+    // arrange, act
+    render(<Badge tone="danger">Pain reported</Badge>);
+
+    // assert
+    expect(screen.getByText("Pain reported")).toHaveClass(
+      "border-feedback-danger/20",
+      "bg-feedback-danger/5",
+      "text-text-primary",
+      "[&>svg]:text-feedback-danger",
+    );
+  });
+
   it("draws a count as a small pill in the current ink", () => {
     // arrange, act
     render(<Badge tone="count">3</Badge>);
