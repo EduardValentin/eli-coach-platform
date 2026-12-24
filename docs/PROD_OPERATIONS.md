@@ -53,6 +53,83 @@ SQL
 
 The first line proves which database answered and that the session cannot write. Give every query a `LIMIT`, and report clients as counts and ids.
 
+## Timed notices
+
+The app checks every 5 minutes for clients whose check-in form is due, saves a notice for each and emails her. Run the three queries below through the recipe above. They return ids, counts, times, statuses, error classes and codes, and failure kinds only.
+
+### Is the check alive?
+
+```sql
+select work, last_started_at, last_finished_at, last_outcome,
+  last_error_class, last_error_code, last_succeeded_at, last_items_failed,
+  now() - last_finished_at as since_last_finish,
+  last_finished_at is null or last_started_at > last_finished_at as running_or_stopped
+from app.scheduled_work_runs
+order by work
+limit 20;
+```
+
+Healthy:
+
+- `check-in-form-due-notices` finished within the last 5 minutes and `check-in-form-attachments-clean-up` within the last 30, give or take the length of a run.
+- `last_outcome` is `succeeded`.
+- `last_items_failed` is 0 for the notices. It is the number of due notices the last run could not save; each is tried again on the next run. The clean-up reports no number.
+
+`running_or_stopped` true for longer than one interval means a run started and never finished. A work with no row has not run since this release was deployed. During a release both copies write the row; the later write wins.
+
+An email that fails does not fail the run, so read the failed notices too.
+
+### Due notices
+
+Saved, email not delivered yet: not tried, held until 8:00 her time, or between retries, which are at least 30 minutes apart.
+
+```sql
+select id, client_id, noticed_at, email_attempts,
+  email_last_attempt_at, email_last_failure
+from app.check_in_form_due_notices
+where email_status = 'waiting'
+order by noticed_at
+limit 100;
+```
+
+### Failed notices
+
+Email given up 23 hours after the first attempt.
+
+```sql
+select id, client_id, noticed_at, email_attempts,
+  email_last_attempt_at, email_last_failure
+from app.check_in_form_due_notices
+where email_status = 'failed'
+order by email_last_attempt_at desc
+limit 100;
+```
+
+`email_last_failure` is the reason:
+
+| Kind | Meaning |
+| --- | --- |
+| `rejected` | The provider refused the email: a bad request, API key, sender or domain |
+| `unconfirmed` | The provider did not confirm it: unreachable, rate limited, or an error of its own |
+| `timed-out` | No answer in 10 seconds |
+| `no-contact` | Her client record was not found, so there was no address or name to send to |
+| `threw` | The attempt raised an error; its class, and its code if it has one, are in the log under `check_in_form_due_email_attempt_failed` |
+
+Empty after an attempt means that attempt ended before its outcome was recorded, such as when the app stopped.
+
+Resending is not supported. A failed notice's bell item was still delivered.
+
+### What leaves no row
+
+A notice that could not be saved, a run that failed and a run that could not be recorded are in the log:
+
+```bash
+docker logs --since 24h --tail 2000 "eli-coach-platform-prod-platform-$(cat /srv/apps/eli-coach-platform/active-color)" 2>&1 \
+  | grep -B2 -A6 -E 'check_in_form_due_notice_not_saved|Scheduled work failed|Scheduled work run not recorded'
+```
+
+The app logs errors to stderr, so `grep` sees them only with `2>&1`.
+
 ## Cleaning up test data
 
 Only data the owner created while testing on PROD, and only after the owner's yes for that operation.
