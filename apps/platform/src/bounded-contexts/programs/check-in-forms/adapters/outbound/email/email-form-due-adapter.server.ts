@@ -4,9 +4,8 @@ import type { ProductEmailPort } from "~/shared/email/index.server";
 import type { FormDueEmailPort } from "~/bounded-contexts/programs/check-in-forms/domain/form-due-notice";
 import { CLIENT_CHECK_IN_FORM_PATH } from "~/bounded-contexts/programs/check-in-forms/public/paths";
 
+import { answerWithinDeadline } from "./answer-within-deadline.server";
 import { createFormDueEmailContent } from "./form-due-email.server";
-
-const ANSWER_WITHIN_MS = 10_000;
 
 type EmailFormDueOptions = {
   appBasePath: string;
@@ -25,16 +24,7 @@ export class EmailFormDueAdapter implements FormDueEmailPort {
   async formDue(
     notice: Parameters<FormDueEmailPort["formDue"]>[0],
   ): Promise<FormDueDelivery> {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const deadline = new Promise<"timed-out">((resolve) => {
-      timer = setTimeout(() => resolve("timed-out"), ANSWER_WITHIN_MS);
-    });
-
-    try {
-      return await Promise.race([this.send(notice), deadline]);
-    } finally {
-      clearTimeout(timer);
-    }
+    return answerWithinDeadline(() => this.send(notice));
   }
 
   private async send(

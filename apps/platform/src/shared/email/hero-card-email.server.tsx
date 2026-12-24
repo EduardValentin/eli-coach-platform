@@ -1,6 +1,17 @@
+import type { ReactNode } from "react";
+
 import {
   EMAIL_FRAME_STYLES,
   EMAIL_PRIMARY_BUTTON_STYLE,
+} from "./email-frame-styles.server";
+import {
+  heroAccentRuleStyle,
+  heroEyebrowStyle,
+  heroHeadingStyle,
+  heroSectionStyle,
+  heroSubheadStyle,
+} from "./email-letter-styles.server";
+import {
   EmailBody,
   EmailContainer,
   EmailDivider,
@@ -11,14 +22,9 @@ import {
   EmailPreviewText,
   EmailSection,
   EmailText,
-} from "~/shared/email/index.server";
-import type { ReactNode } from "react";
-
+} from "./email-primitives.server";
 import {
-  attachmentLineStyle,
   buttonSectionStyle,
-  calendarLineStyle,
-  calendarLinkStyle,
   cardEndStyle,
   closingSectionStyle,
   closingTextStyle,
@@ -27,49 +33,37 @@ import {
   detailsOuterStyle,
   detailsValueStyle,
   dividerStyle,
-  heroAccentRuleStyle,
-  heroEyebrowStyle,
-  heroHeadingStyle,
-  heroSectionStyle,
-  heroSubheadStyle,
-} from "./check-in-email-styles.server";
+} from "./hero-card-email-styles.server";
 
-type CheckInEmailDetail = { label: string; value: string };
+type HeroCardEmailDetail = { label: string; value: string };
 
-const CALENDAR_LABEL = "Add to Google Calendar";
-const ATTACHMENT_LINE =
-  "A calendar file is attached to this email, so you can add the check-in to any calendar you use.";
-
-export type CheckInEmailContent = {
+export type HeroCardEmailContent = {
   subject: string;
   eyebrow: string;
   heading: string;
   subhead: string;
-  details: readonly CheckInEmailDetail[];
+  details: readonly HeroCardEmailDetail[];
   footerLine: string;
   currentYear: number;
 };
 
-type CheckInEmailTextEnding = {
+type HeroCardEmailTextEnding = {
   actionLines: readonly string[];
   closingLine?: string;
 };
 
-type CheckInEmailLayoutProps = {
-  content: CheckInEmailContent;
+type HeroCardEmailProps = {
+  content: HeroCardEmailContent;
   children: ReactNode;
 };
 
-type CheckInEmailActionSectionProps = {
+type HeroCardEmailActionSectionProps = {
   href: string;
   label: string;
   children?: ReactNode;
 };
 
-export function CheckInEmailLayout({
-  content,
-  children,
-}: CheckInEmailLayoutProps) {
+export function HeroCardEmail({ content, children }: HeroCardEmailProps) {
   return (
     <EmailHtml lang="en">
       <EmailHead>
@@ -136,11 +130,11 @@ export function CheckInEmailLayout({
   );
 }
 
-export function CheckInEmailActionSection({
+export function HeroCardEmailActionSection({
   href,
   label,
   children,
-}: CheckInEmailActionSectionProps) {
+}: HeroCardEmailActionSectionProps) {
   return (
     <EmailSection style={buttonSectionStyle}>
       <EmailLink href={href} style={EMAIL_PRIMARY_BUTTON_STYLE}>
@@ -151,30 +145,7 @@ export function CheckInEmailActionSection({
   );
 }
 
-export function CheckInEmailCalendarOffer({
-  googleCalendarUrl,
-}: {
-  googleCalendarUrl: string;
-}) {
-  return (
-    <>
-      <EmailText style={calendarLineStyle}>
-        <EmailLink href={googleCalendarUrl} style={calendarLinkStyle}>
-          {CALENDAR_LABEL}
-        </EmailLink>
-      </EmailText>
-      <EmailText style={attachmentLineStyle}>{ATTACHMENT_LINE}</EmailText>
-    </>
-  );
-}
-
-export function checkInEmailCalendarOfferLines(
-  googleCalendarUrl: string,
-): string[] {
-  return [`${CALENDAR_LABEL}: ${googleCalendarUrl}`, ATTACHMENT_LINE];
-}
-
-export function CheckInEmailClosingLine({ children }: { children: string }) {
+export function HeroCardEmailClosingLine({ children }: { children: string }) {
   return (
     <>
       <EmailDivider style={dividerStyle} />
@@ -185,9 +156,9 @@ export function CheckInEmailClosingLine({ children }: { children: string }) {
   );
 }
 
-export function checkInEmailText(
-  content: CheckInEmailContent,
-  ending: CheckInEmailTextEnding,
+export function heroCardEmailText(
+  content: HeroCardEmailContent,
+  ending: HeroCardEmailTextEnding,
 ): string {
   const blocks = [
     [content.heading, content.subhead],

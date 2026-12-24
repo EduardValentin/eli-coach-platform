@@ -54,6 +54,7 @@ export {
 export { RecordCheckInFormOpeningUseCase } from "./record-check-in-form-opening-use-case";
 export {
   SendCheckInFormUseCase,
+  type FirstFormSend,
   type SendCheckInFormResult,
 } from "./send-check-in-form-use-case";
 export {
