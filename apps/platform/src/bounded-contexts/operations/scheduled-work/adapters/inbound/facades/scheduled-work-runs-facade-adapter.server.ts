@@ -7,12 +7,12 @@ export class ScheduledWorkRunsFacadeAdapter implements ScheduledWorkRunsFacade {
   async started(
     run: Parameters<ScheduledWorkRunsFacade["started"]>[0],
   ): Promise<void> {
-    await this.scheduledWorkRunsPort.started(run);
+    await this.scheduledWorkRunsPort.started({ ...run, at: new Date(run.at) });
   }
 
   async finished(
     run: Parameters<ScheduledWorkRunsFacade["finished"]>[0],
   ): Promise<void> {
-    await this.scheduledWorkRunsPort.finished(run);
+    await this.scheduledWorkRunsPort.finished({ ...run, at: new Date(run.at) });
   }
 }

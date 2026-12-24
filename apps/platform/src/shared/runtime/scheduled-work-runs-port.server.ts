@@ -3,10 +3,10 @@ export type ScheduledRunOutcome =
   | { kind: "failed"; errorClass: string; errorCode: string | null };
 
 export interface ScheduledWorkRunsPort {
-  started(run: { work: string; at: Date }): Promise<void>;
+  started(run: { work: string; at: string }): Promise<void>;
   finished(run: {
     work: string;
-    at: Date;
+    at: string;
     outcome: ScheduledRunOutcome;
   }): Promise<void>;
 }

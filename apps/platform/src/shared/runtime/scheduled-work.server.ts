@@ -74,13 +74,16 @@ export function startScheduledWork(
     running = true;
     try {
       await logUnlessRecorded(() =>
-        scheduledWorkRunsPort.started({ work: work.name, at: clockPort.now() }),
+        scheduledWorkRunsPort.started({
+          work: work.name,
+          at: clockPort.now().toISOString(),
+        }),
       );
       const outcome = await outcomeOfRun();
       await logUnlessRecorded(() =>
         scheduledWorkRunsPort.finished({
           work: work.name,
-          at: clockPort.now(),
+          at: clockPort.now().toISOString(),
           outcome,
         }),
       );

@@ -65,7 +65,7 @@ function optionsWith({
 }
 
 function finishedWith(outcome: ScheduledRunOutcome, at = NOW) {
-  return ["finished", { work: "w", at, outcome }];
+  return ["finished", { work: "w", at: at.toISOString(), outcome }];
 }
 
 function countedWork(run: ScheduledWork["run"] = async () => undefined) {
@@ -183,7 +183,7 @@ describe("startScheduledWork", () => {
     await vi.advanceTimersByTimeAsync(0);
 
     // assert
-    const started = ["started", { work: "w", at: NOW }];
+    const started = ["started", { work: "w", at: NOW.toISOString() }];
     expect(recordedOnEntry).toEqual([started]);
     expect(recordedWhileGoing).toEqual([started]);
     expect(runs.recorded).toEqual([
