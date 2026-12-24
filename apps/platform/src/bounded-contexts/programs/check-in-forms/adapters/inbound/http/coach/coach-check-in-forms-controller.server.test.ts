@@ -13,6 +13,7 @@ import { CoachCheckInFormsController } from "./coach-check-in-forms-controller.s
 
 const CLIENT_ID = "4f1f3a3e-6b0a-4f45-9a3c-1c3b2f0a5d11";
 const FORM_ID = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
+const OPENED_FORM_ID = "1b2c3d4e-5f6a-4b7c-9d8e-0f1a2b3c4d5e";
 
 const COACH_SESSION: ResolvedSession = {
   account: { authSubjectId: "user_eli", id: "acct_eli", role: "COACH" },
@@ -60,7 +61,20 @@ type FormsReading = Awaited<
 function readingWith(expectation: FormExpectation): FormsReading {
   return {
     status: "forms",
-    forms: [{ id: FORM_ID, sentAt: new Date("2026-12-08T16:42:00.000Z") }],
+    forms: [
+      {
+        id: FORM_ID,
+        sentAt: new Date("2026-12-08T16:42:00.000Z"),
+        coachOpenedAt: null,
+        pain: true,
+      },
+      {
+        id: OPENED_FORM_ID,
+        sentAt: new Date("2026-11-24T10:00:00.000Z"),
+        coachOpenedAt: new Date("2026-11-25T08:00:00.000Z"),
+        pain: false,
+      },
+    ],
     expectation,
   };
 }
@@ -163,7 +177,7 @@ describe("CoachCheckInFormsController.loadClientCheckInForms", () => {
       presented: { status: "due-since", day: "2026-12-22" },
     },
   ])(
-    "presents her forms by id and sent moment, with $presented",
+    "presents her forms by id, sent moment and marks, with $presented",
     async ({ expectation, presented }) => {
       // arrange
       const { coachCheckInFormsController, readForms } = createController(
@@ -178,7 +192,20 @@ describe("CoachCheckInFormsController.loadClientCheckInForms", () => {
 
       // assert
       expect(view).toEqual({
-        forms: [{ id: FORM_ID, sentAt: "2026-12-08T16:42:00.000Z" }],
+        forms: [
+          {
+            id: FORM_ID,
+            sentAt: "2026-12-08T16:42:00.000Z",
+            isNew: true,
+            reportsPain: true,
+          },
+          {
+            id: OPENED_FORM_ID,
+            sentAt: "2026-11-24T10:00:00.000Z",
+            isNew: false,
+            reportsPain: false,
+          },
+        ],
         expectation: presented,
       });
       expect(readForms).toHaveBeenCalledExactlyOnceWith({

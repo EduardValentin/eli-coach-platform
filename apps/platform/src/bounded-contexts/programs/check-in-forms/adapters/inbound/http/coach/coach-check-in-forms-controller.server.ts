@@ -46,6 +46,8 @@ export class CoachCheckInFormsController {
       forms: reading.forms.map((form) => ({
         id: form.id,
         sentAt: form.sentAt.toISOString(),
+        isNew: form.coachOpenedAt === null,
+        reportsPain: form.pain,
       })),
       expectation: this.presentExpectation(reading.expectation),
     };

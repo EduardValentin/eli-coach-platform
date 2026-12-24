@@ -16,7 +16,10 @@ import {
 } from "vitest";
 import { configureAxe } from "vitest-axe";
 
-import type { ClientCheckInFormsView } from "~/bounded-contexts/programs/check-in-forms/public/client-check-in-forms";
+import type {
+  ClientCheckInFormsView,
+  CoachSentCheckInFormRowView,
+} from "~/bounded-contexts/programs/check-in-forms/public/client-check-in-forms";
 import { coachCheckInFormPath } from "~/bounded-contexts/programs/check-in-forms/public/paths";
 import { spokenText, viewerIsIn } from "~test-support/program-reader";
 
@@ -49,7 +52,13 @@ function weeklyForms(count: number): ClientCheckInFormsView["forms"] {
   return Array.from({ length: count }, (_, index) => ({
     id: `form-${index + 1}`,
     sentAt: new Date(LATEST.getTime() - index * WEEK_MS).toISOString(),
+    isNew: false,
+    reportsPain: false,
   }));
+}
+
+function openedFormSentAt(sentAt: string): CoachSentCheckInFormRowView {
+  return { id: "form-1", sentAt, isNew: false, reportsPain: false };
 }
 
 function renderSection(
@@ -214,7 +223,7 @@ describe("the check-in forms section of a client's page", () => {
   it("dates a form in the coach's zone and a due day as the day it is", () => {
     // arrange
     viewerIsIn("America/New_York");
-    const lateEvening = [{ id: "form-1", sentAt: "2026-12-09T03:30:00.000Z" }];
+    const lateEvening = [openedFormSentAt("2026-12-09T03:30:00.000Z")];
 
     // act
     const inNewYork = renderSection({ forms: lateEvening, expectation: DUE });
@@ -223,7 +232,7 @@ describe("the check-in forms section of a client's page", () => {
     inNewYork.unmount();
     viewerIsIn("Europe/Bucharest");
     renderSection({
-      forms: [{ id: "form-1", sentAt: "2026-12-08T22:30:00.000Z" }],
+      forms: [openedFormSentAt("2026-12-08T22:30:00.000Z")],
     });
 
     // assert

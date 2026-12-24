@@ -12,6 +12,7 @@ import {
   coachCheckInFormPath,
   sentCheckInFormPath,
 } from "~/bounded-contexts/programs/check-in-forms/public/paths";
+import type { ClientCheckInFormsView } from "~/bounded-contexts/programs/check-in-forms/public/client-check-in-forms";
 import type { OwnCheckInFormPageView } from "~/bounded-contexts/programs/check-in-forms/public/unfinished-check-in-form";
 
 import type { ExerciseLibraryJourney } from "./exercise-library-journey";
@@ -117,6 +118,7 @@ export type UnfinishedCheckInFormRow = {
 const ATTACHMENTS_FOLDER = "check-in-forms";
 
 const FORM_PAGE_ROUTE = "/pages/check-in-form/check-in-form";
+const COACH_CLIENT_PAGE_ROUTE = "/pages/client/client";
 
 export const MARIA: Visitor = {
   email: "maria.check-in-forms@example.com",
@@ -192,27 +194,30 @@ export class CheckInFormsJourney {
 
   /** What her form's page is given, read as her browser reads it. */
   async formPageOf(requester: Requester): Promise<OwnCheckInFormPageView> {
-    const response = await this.openFormData(requester);
-    if (response.status !== 200 || response.body === null) {
-      throw new Error(`Opening her form's data answered ${response.status}.`);
-    }
-
-    const decoded = await UNSAFE_decodeViaTurboStream(
-      response.body,
-      globalThis,
+    return pageDataIn<OwnCheckInFormPageView>(
+      await this.openFormData(requester),
+      FORM_PAGE_ROUTE,
     );
-    await decoded.done;
-    const routes = decoded.value as Record<string, { data?: unknown }>;
-    const page = Object.entries(routes).find(([routeId]) =>
-      routeId.endsWith(FORM_PAGE_ROUTE),
-    )?.[1];
-    if (page?.data === undefined) {
-      throw new Error(
-        `Her form's data holds no page data: ${JSON.stringify(routes)}`,
-      );
-    }
+  }
 
-    return page.data as OwnCheckInFormPageView;
+  /** The data request the coach's browser makes when they move to a client's page. */
+  openClientPageData(
+    requester: Requester,
+    clientId: string,
+  ): Promise<Response> {
+    return this.post(requester, `/coach/clients/${clientId}.data`, {
+      method: "GET",
+    });
+  }
+
+  /** Her check-in forms in the data of her page, read as the coach's browser reads it. */
+  async clientFormsIn(response: Response): Promise<ClientCheckInFormsView> {
+    const page = await pageDataIn<{ checkInForms: ClientCheckInFormsView }>(
+      response,
+      COACH_CLIENT_PAGE_ROUTE,
+    );
+
+    return page.checkInForms;
   }
 
   /** The request her form makes when she adds one file. */
@@ -534,6 +539,27 @@ export async function expectStatus(
       `Expected ${status}, answered ${response.status}: ${await response.text()}`,
     );
   }
+}
+
+async function pageDataIn<T>(
+  response: Response,
+  pageRoute: string,
+): Promise<T> {
+  if (response.status !== 200 || response.body === null) {
+    throw new Error(`Opening the page's data answered ${response.status}.`);
+  }
+
+  const decoded = await UNSAFE_decodeViaTurboStream(response.body, globalThis);
+  await decoded.done;
+  const routes = decoded.value as Record<string, { data?: unknown }>;
+  const page = Object.entries(routes).find(([routeId]) =>
+    routeId.endsWith(pageRoute),
+  )?.[1];
+  if (page?.data === undefined) {
+    throw new Error(`No data for ${pageRoute}: ${JSON.stringify(routes)}`);
+  }
+
+  return page.data as T;
 }
 
 function whenMissing<T>(fallback: T): (error: unknown) => T {
