@@ -7,4 +7,9 @@ export interface FormDueNoticesPort extends NoticeEmailsPort<FormDueNotice> {
   save(
     notice: Pick<FormDueNotice, "clientId" | "lastFormId" | "noticedAt">,
   ): Promise<"saved" | "already-saved">;
+  /** The notice saved for her due form after this last form, if any. */
+  findFor(dueForm: {
+    clientId: string;
+    lastFormId: string | null;
+  }): Promise<Pick<FormDueNotice, "id" | "noticedAt"> | null>;
 }

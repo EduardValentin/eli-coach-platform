@@ -36,6 +36,31 @@ export class PostgresFormDueNoticesRepository implements FormDueNoticesPort {
     return saved.length === 0 ? "already-saved" : "saved";
   }
 
+  async findFor({
+    clientId,
+    lastFormId,
+  }: Parameters<FormDueNoticesPort["findFor"]>[0]): Promise<Pick<
+    FormDueNotice,
+    "id" | "noticedAt"
+  > | null> {
+    const [notice] = await this.executor
+      .select({
+        id: checkInFormDueNoticesTable.id,
+        noticedAt: checkInFormDueNoticesTable.noticedAt,
+      })
+      .from(checkInFormDueNoticesTable)
+      .where(
+        and(
+          eq(checkInFormDueNoticesTable.clientId, clientId),
+          lastFormId === null
+            ? isNull(checkInFormDueNoticesTable.lastFormId)
+            : eq(checkInFormDueNoticesTable.lastFormId, lastFormId),
+        ),
+      );
+
+    return notice ?? null;
+  }
+
   async listWaiting({
     lastAttemptUntil,
   }: Parameters<FormDueNoticesPort["listWaiting"]>[0]): Promise<

@@ -157,6 +157,59 @@ describe("PostgresFormDueNoticesRepository", () => {
     ]);
   });
 
+  it("finds the notice saved for a client after her last form, and after none", async () => {
+    // arrange
+    const clientId = await programs.beginnerPlanPublishedOn(PUBLISHED_AT);
+    const [lastFormId] = await formsSentOn(clientId, [DECEMBER_8]);
+    const afterNoFormId = await savedNotice({
+      clientId,
+      lastFormId: null,
+      noticedAt: NOTICED_AT,
+    });
+    const afterFormId = await savedNotice({
+      clientId,
+      lastFormId: lastFormId!,
+      noticedAt: NOTICED_LATER_AT,
+    });
+    const repository = noticesRepository();
+
+    // act
+    const found = [
+      await repository.findFor({ clientId, lastFormId: null }),
+      await repository.findFor({ clientId, lastFormId: lastFormId! }),
+    ];
+
+    // assert
+    expect(found).toEqual([
+      { id: afterNoFormId, noticedAt: NOTICED_AT },
+      { id: afterFormId, noticedAt: NOTICED_LATER_AT },
+    ]);
+  });
+
+  it("finds no notice for a due form that has none saved", async () => {
+    // arrange
+    const clientId = await programs.beginnerPlanPublishedOn(PUBLISHED_AT);
+    const [firstFormId, secondFormId] = await formsSentOn(clientId, [
+      DECEMBER_8,
+      DECEMBER_15,
+    ]);
+    await savedNotice({
+      clientId,
+      lastFormId: firstFormId!,
+      noticedAt: NOTICED_AT,
+    });
+    const repository = noticesRepository();
+
+    // act
+    const found = [
+      await repository.findFor({ clientId, lastFormId: null }),
+      await repository.findFor({ clientId, lastFormId: secondFormId! }),
+    ];
+
+    // assert
+    expect(found).toEqual([null, null]);
+  });
+
   it("lists waiting notices never tried or last tried by the given moment, oldest first", async () => {
     // arrange
     const clientId = await programs.beginnerPlanPublishedOn(PUBLISHED_AT);
