@@ -43,19 +43,23 @@ type ReminderCheck = {
 export class SaveFormRemindersUseCase {
   constructor(private readonly options: SaveFormRemindersUseCaseOptions) {}
 
-  async execute(): Promise<void> {
+  async execute(): Promise<{ remindersNotSaved: number }> {
     const programs = await this.options.publishedProgramPort.listAll();
+    let remindersNotSaved = 0;
 
     for (const { clientId } of programs) {
       try {
         await this.saveReminderFor(clientId);
       } catch (cause) {
+        remindersNotSaved += 1;
         this.options.formReminderIncidentsPort.reminderNotSaved({
           clientId,
           cause,
         });
       }
     }
+
+    return { remindersNotSaved };
   }
 
   private async saveReminderFor(clientId: string): Promise<void> {

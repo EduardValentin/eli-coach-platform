@@ -339,6 +339,20 @@ describe("SaveFormRemindersUseCase", () => {
     expect(reminderNotSaved).not.toHaveBeenCalled();
   });
 
+  it("reports no reminder unsaved when every client is reminded", async () => {
+    // arrange
+    const { saveFormRemindersUseCase, save } = createSaveFormReminders({
+      clientIds: [ANA, MARIA],
+    });
+
+    // act
+    const report = await saveFormRemindersUseCase.execute();
+
+    // assert
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(report).toEqual({ remindersNotSaved: 0 });
+  });
+
   it("reports a client it could not handle and still reminds the next one", async () => {
     // arrange
     const {
@@ -353,9 +367,10 @@ describe("SaveFormRemindersUseCase", () => {
     listSentLocked.mockRejectedValueOnce(cause);
 
     // act
-    await saveFormRemindersUseCase.execute();
+    const report = await saveFormRemindersUseCase.execute();
 
     // assert
+    expect(report).toEqual({ remindersNotSaved: 1 });
     expect(reminderNotSaved).toHaveBeenCalledExactlyOnceWith({
       clientId: ANA,
       cause,
@@ -383,9 +398,10 @@ describe("SaveFormRemindersUseCase", () => {
     formStillDue.mockRejectedValue(cause);
 
     // act
-    await saveFormRemindersUseCase.execute();
+    const report = await saveFormRemindersUseCase.execute();
 
     // assert
+    expect(report).toEqual({ remindersNotSaved: 1 });
     expect(errorsLeavingUnitOfWork).toEqual([cause]);
     expect(reminderNotSaved).toHaveBeenCalledExactlyOnceWith({
       clientId: ANA,

@@ -358,7 +358,10 @@ export function composeCheckInFormsFeature(
             itemsFailed: (await saveFormDueNoticesUseCase.execute())
               .noticesNotSaved,
           }),
-          () => saveFormRemindersUseCase.execute(),
+          async () => ({
+            itemsFailed: (await saveFormRemindersUseCase.execute())
+              .remindersNotSaved,
+          }),
           () => sendFormDueEmailsUseCase.execute(),
           () => sendReminderEmailsUseCase.execute(),
         ),

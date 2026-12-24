@@ -112,6 +112,24 @@ const LONDON_0759_ON_6_JANUARY = new Date("2027-01-06T07:59:00.000Z");
 const LONDON_0800_ON_6_JANUARY = new Date("2027-01-06T08:00:00.000Z");
 const ACCESS_RUNS_UNTIL = new Date("2027-01-21T08:00:00.000Z");
 
+/** The operator's queries for reminders, character for character as in docs/PROD_OPERATIONS.md. */
+const DUE_REMINDERS_QUERY = `select reminder.id, notice.client_id, reminder.reminded_at,
+  reminder.email_attempts, reminder.email_last_attempt_at,
+  reminder.email_last_failure
+from app.check_in_form_reminders reminder
+join app.check_in_form_due_notices notice on notice.id = reminder.notice_id
+where reminder.email_status = 'waiting'
+order by reminder.reminded_at
+limit 100;`;
+const FAILED_REMINDERS_QUERY = `select reminder.id, notice.client_id, reminder.reminded_at,
+  reminder.email_attempts, reminder.email_last_attempt_at,
+  reminder.email_last_failure
+from app.check_in_form_reminders reminder
+join app.check_in_form_due_notices notice on notice.id = reminder.notice_id
+where reminder.email_status = 'failed'
+order by reminder.email_last_attempt_at desc
+limit 100;`;
+
 type ReminderRow = {
   id: string;
   lastFormId: string | null;
@@ -498,6 +516,70 @@ describe("form reminder integration", () => {
       ]);
     });
 
+    it("the operator's listing shows a waiting reminder as due and a given-up reminder as failed", async () => {
+      // arrange
+      const clientId = await anaTold();
+      await suite.wireMock.stub(resendRejects(REMINDER_EMAIL_KEYS));
+
+      // act
+      await checkAt(LONDON_0800_ON_THE_REMINDER_DAY);
+      const dueAfterOneAttempt = await listed(DUE_REMINDERS_QUERY);
+      const failedAfterOneAttempt = await listed(FAILED_REMINDERS_QUERY);
+      await checkAt(LATE_ON_THE_REMINDER_DAY);
+      await checkAt(AT_23_HOURS);
+      const dueAfterGivingUp = await listed(DUE_REMINDERS_QUERY);
+      const failedAfterGivingUp = await listed(FAILED_REMINDERS_QUERY);
+
+      // assert
+      expect(dueAfterOneAttempt).toEqual([
+        {
+          id: expect.any(String),
+          client_id: clientId,
+          reminded_at: LONDON_0800_ON_THE_REMINDER_DAY,
+          email_attempts: 1,
+          email_last_attempt_at: LONDON_0800_ON_THE_REMINDER_DAY,
+          email_last_failure: "rejected",
+        },
+      ]);
+      expect(failedAfterOneAttempt).toEqual([]);
+      expect(dueAfterGivingUp).toEqual([]);
+      expect(failedAfterGivingUp).toEqual([
+        {
+          ...dueAfterOneAttempt[0],
+          email_attempts: 2,
+          email_last_attempt_at: LATE_ON_THE_REMINDER_DAY,
+        },
+      ]);
+    });
+
+    it("the operator's listing counts the reminder a run could not save, and Maria's is saved in that run", async () => {
+      // arrange
+      const { anasClientId, mariasClientId } = await anaAndMariaPublished(
+        programs,
+        library,
+        PUBLISHED_AT,
+      );
+      await checkAt(TOLD_AT);
+      await refuseRemindersOf(anasClientId);
+
+      // act
+      try {
+        await checkAt(LONDON_0800_ON_THE_REMINDER_DAY);
+      } finally {
+        await allowEveryReminder();
+      }
+
+      // assert
+      expect(
+        await listed(
+          `select last_outcome, last_items_failed from app.scheduled_work_runs
+            where work = 'check-in-form-due-notices'`,
+        ),
+      ).toEqual([{ last_outcome: "succeeded", last_items_failed: 1 }]);
+      expect(await remindersOf(anasClientId)).toEqual([]);
+      expect(await remindersOf(mariasClientId)).toHaveLength(1);
+    });
+
     it("sends Maria's reminder and tells Elena of her due form in the run in which Ana's reminder is rejected", async () => {
       // arrange
       const { anasClientId, mariasClientId } = await anaAndMariaPublished(
@@ -642,6 +724,29 @@ function remindersOf(clientId: string): Promise<ReminderRow[]> {
       order by reminder.reminded_at`,
     values: [clientId],
   });
+}
+
+async function refuseRemindersOf(clientId: string): Promise<void> {
+  const [notice] = await suite.postgres.queryRows<{ id: string }>({
+    sql: `select id from app.check_in_form_due_notices where client_id = $1`,
+    values: [clientId],
+  });
+  await suite.postgres.executeSql({
+    sql: `alter table app.check_in_form_reminders
+      add constraint check_in_form_reminders_refused
+      check (notice_id <> '${notice?.id}') not valid`,
+  });
+}
+
+async function allowEveryReminder(): Promise<void> {
+  await suite.postgres.executeSql({
+    sql: `alter table app.check_in_form_reminders
+      drop constraint check_in_form_reminders_refused`,
+  });
+}
+
+function listed(query: string): Promise<Record<string, unknown>[]> {
+  return suite.postgres.queryRows({ sql: query, values: [] });
 }
 
 function resendRejectsTheReminderTo(address: string): WireMockStub {
