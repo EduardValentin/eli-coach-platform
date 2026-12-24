@@ -10,14 +10,13 @@ import type {
 } from "~/bounded-contexts/programs/check-in-forms/domain/form-sent-notice";
 import { coachCheckInFormPath } from "~/bounded-contexts/programs/check-in-forms/public/paths";
 
+import { answerWithinDeadline } from "./answer-within-deadline.server";
 import {
   FormSentEmail,
   formSentSubject,
   formSentText,
   type FormSentEmailProps,
 } from "./form-sent-email.server";
-
-const ANSWER_WITHIN_MS = 10_000;
 
 type EmailFormSentOptions = {
   appBasePath: string;
@@ -34,16 +33,7 @@ export class EmailFormSentAdapter implements FormSentEmailPort {
   ) {}
 
   async formSent(notice: FormSentEmailNotice): Promise<FormSentEmailDelivery> {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const deadline = new Promise<"timed-out">((resolve) => {
-      timer = setTimeout(() => resolve("timed-out"), ANSWER_WITHIN_MS);
-    });
-
-    try {
-      return await Promise.race([this.send(notice), deadline]);
-    } finally {
-      clearTimeout(timer);
-    }
+    return answerWithinDeadline(() => this.send(notice));
   }
 
   private async send(
