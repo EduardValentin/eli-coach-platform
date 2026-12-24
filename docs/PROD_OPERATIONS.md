@@ -73,7 +73,7 @@ Healthy:
 
 - `check-in-form-due-notices` finished within the last 5 minutes and `check-in-form-attachments-clean-up` within the last 30, give or take the length of a run.
 - `last_outcome` is `succeeded`.
-- `last_items_failed` is 0 for the notices. It is the number of due notices the last run could not save; each is tried again on the next run. The clean-up reports no number.
+- `last_items_failed` is 0 for the notices. It is the number of clients whose notice the last run could not check or save; each is tried again on the next run. The clean-up reports no number.
 
 `running_or_stopped` true for longer than one interval means a run started and never finished. A work with no row has not run since this release was deployed. During a release both copies write the row; the later write wins.
 
@@ -115,17 +115,17 @@ limit 100;
 | `no-contact` | Her client record was not found, so there was no address or name to send to |
 | `threw` | The attempt raised an error; its class, and its code if it has one, are in the log under `check_in_form_due_email_attempt_failed` |
 
-Empty after an attempt means that attempt ended before its outcome was recorded, such as when the app stopped.
+The kind belongs to the last failed attempt whose outcome was recorded. When an attempt ends before its outcome is recorded, such as when the app stopped, the kind stays that of an earlier attempt, older than `email_last_attempt_at`, or empty if there was none.
 
 Resending is not supported. A failed notice's bell item was still delivered.
 
-### What leaves no row
+### What is in the log
 
-A notice that could not be saved, a run that failed and a run that could not be recorded are in the log:
+A notice that could not be checked or saved, a failed email attempt, a run that failed and a run that could not be recorded are in the log:
 
 ```bash
 docker logs --since 24h --tail 2000 "eli-coach-platform-prod-platform-$(cat /srv/apps/eli-coach-platform/active-color)" 2>&1 \
-  | grep -B2 -A6 -E 'check_in_form_due_notice_not_saved|Scheduled work failed|Scheduled work run not recorded'
+  | grep -B2 -A6 -E 'check_in_form_due_notice_not_saved|check_in_form_due_email_attempt_failed|Scheduled work failed|Scheduled work run not recorded'
 ```
 
 The app logs errors to stderr, so `grep` sees them only with `2>&1`.
