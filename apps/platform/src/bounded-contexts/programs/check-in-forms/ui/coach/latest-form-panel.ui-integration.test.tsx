@@ -3,6 +3,7 @@
 import "@testing-library/jest-dom/vitest";
 
 import {
+  act,
   cleanup,
   render,
   screen,
@@ -287,6 +288,11 @@ async function openPanel(
   return { ...rendered, user, panel: await findPanel(presentation) };
 }
 
+/** Long enough for a stray opening request to show. */
+async function settled(): Promise<void> {
+  await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+}
+
 async function openForm(presentation: Presentation, form: SentForm = FORM) {
   answerLatestForm(sent(form));
   const opened = await openPanel(presentation);
@@ -432,6 +438,23 @@ describe.each<Presentation>(["pane", "drawer"])(
           openingPathOf(NEWER_FORM),
         ]),
       );
+    });
+
+    it("records no opening when it is closed before the form is read", async () => {
+      // arrange
+      const read = heldUntil(sent(FORM));
+      answerLatestForm(read.answer);
+      const { user } = await openPanel(presentation);
+      await waitFor(() => expect(latestFormReads).toBe(1));
+
+      // act
+      await CLOSINGS[presentation](user);
+      read.release();
+      await settled();
+
+      // assert
+      expect(queryPanel(presentation)).toBeNull();
+      expect(recordedOpenings).toEqual([]);
     });
 
     it("passes the axe check with a form shown", async () => {

@@ -42,7 +42,7 @@ export function useLatestFormPanel(clientId: string) {
   const reading = readingOf(data, state);
   // Reported here and not by the panel, which is built again when it turns
   // from a pane into a drawer without the coach opening anything.
-  useReportOpening(clientId, shownFormIdOf(reading));
+  useReportOpening(clientId, open ? shownFormIdOf(reading) : null);
 
   function read() {
     void load(coachLatestCheckInFormPath(clientId));
