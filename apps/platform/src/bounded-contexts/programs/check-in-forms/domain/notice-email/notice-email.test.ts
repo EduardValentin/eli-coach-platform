@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { SentForm } from "../check-in-form";
 
-import { lastFormOf } from "./form-due-notice";
+import { lastFormOf } from "./notice-email";
 
 function formSent(id: string, sentAt: string): SentForm {
   return {

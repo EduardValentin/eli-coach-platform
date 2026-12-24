@@ -1,15 +1,14 @@
 import type { CheckInFormsPort, CoachingEndedPort } from "../check-in-form";
+import type { ClientMomentsPort } from "../client-moments-port";
 import type { ClockPort } from "../clock-port";
 
-// Past the form-due notice's entry, which imports this concept's: a cycle.
-import type { ClientContactPort } from "../form-due-notice/client-contact-port";
-import type { ClientMomentsPort } from "../form-due-notice/client-moments-port";
+import type { ClientContactPort } from "./client-contact-port";
 import {
+  type EmailFailure,
   FIRST_NOTICE_HOUR,
   lastFormOf,
-} from "../form-due-notice/form-due-notice";
-
-import type { EmailFailure, NoticeEmail } from "./notice-email";
+  type NoticeEmail,
+} from "./notice-email";
 import type { NoticeEmailDeliveryPort } from "./notice-email-delivery-port";
 import type { NoticeEmailIncidentsPort } from "./notice-email-incidents-port";
 import type { NoticeEmailsPort } from "./notice-emails-port";

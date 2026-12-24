@@ -1,4 +1,4 @@
-import type { ClientContactPort } from "~/bounded-contexts/programs/check-in-forms/domain/form-due-notice";
+import type { ClientContactPort } from "~/bounded-contexts/programs/check-in-forms/domain/notice-email";
 import type { ClientLookupFacade } from "~/bounded-contexts/clients/public/client-lookup-facade";
 
 export class ClientsClientContactAdapter implements ClientContactPort {

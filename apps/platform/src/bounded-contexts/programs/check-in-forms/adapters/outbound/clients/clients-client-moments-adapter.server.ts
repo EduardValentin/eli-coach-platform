@@ -2,7 +2,7 @@ import { CalendarDay } from "~/bounded-contexts/programs/check-in-forms/domain/c
 import type {
   ClientClock,
   ClientMomentsPort,
-} from "~/bounded-contexts/programs/check-in-forms/domain/form-due-notice";
+} from "~/bounded-contexts/programs/check-in-forms/domain/client-moments-port";
 import type { ClientLookupFacade } from "~/bounded-contexts/clients/public/client-lookup-facade";
 import { canonicalZoneOf } from "~/bounded-contexts/programs/check-in-forms/public/own-check-in-form";
 import { instantToWallClock } from "~/shared/clock/wall-clock";
