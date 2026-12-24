@@ -9,3 +9,5 @@ export type {
 } from "./form-due-notice";
 export type { FormDueNoticeIncidentsPort } from "./form-due-notice-incidents-port";
 export type { FormDueNoticesPort } from "./form-due-notices-port";
+export { SaveFormDueNoticesUseCase } from "./save-form-due-notices-use-case";
+export { SendFormDueEmailsUseCase } from "./send-form-due-emails-use-case";

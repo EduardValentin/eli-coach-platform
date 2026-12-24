@@ -14,10 +14,11 @@ const platformDirectory = resolve(currentDirectory, "..");
 const SERVER_ENTRY_PATH = "server.mjs";
 const SERVER_BUILD_PATH = "build/server/index.js";
 /**
- * The rig's wall-clock seam, loaded before a single application module is. It
- * is named here and nowhere else — no production script, Dockerfile or build
- * step passes it — so the deployed command stays exactly what the container
- * runs, plus a preload only a test rig can ask for.
+ * The rig's seam for the wall clock and for scheduled work, loaded before a
+ * single application module is. It is named here and nowhere else — no
+ * production script, Dockerfile or build step passes it — so the deployed
+ * command stays exactly what the container runs, plus a preload only a test
+ * rig can ask for.
  */
 const SERVER_CLOCK_PRELOAD_URL = pathToFileURL(
   join(currentDirectory, "server-clock-preload.mjs"),
@@ -37,18 +38,43 @@ const PORT_COLLISION_RETRY_LIMIT = 1;
 /** A clock instruction is a single IPC message the child answers immediately;
  * anything slower means the child is gone or never loaded the preload. */
 const CLOCK_ACKNOWLEDGEMENT_TIMEOUT_MS = 5_000;
+/** A run of the scheduled work is answered when the work is done, and one
+ * email attempt alone may wait ten seconds for the email service. */
+const SCHEDULED_WORK_ACKNOWLEDGEMENT_TIMEOUT_MS = 60_000;
 
 type ProcessExit = {
   code: number | null;
   signal: NodeJS.Signals | null;
 };
 
-type ClockCommand =
-  { iso: string; type: "set-clock" } | { type: "reset-clock" };
+type Instruction =
+  | { iso: string; type: "set-clock" }
+  | { type: "reset-clock" }
+  | { type: "run-scheduled-work" };
 
-type ClockAcknowledgement = {
+type Acknowledgement = {
+  /** Why the child could not do as instructed, when it could not. */
+  failure?: string;
   id: number;
-  type: "clock-ack";
+  type: "clock-ack" | "scheduled-work-ack";
+};
+
+const ACKNOWLEDGEMENT_OF: Record<
+  Instruction["type"],
+  { type: Acknowledgement["type"]; withinMs: number }
+> = {
+  "reset-clock": {
+    type: "clock-ack",
+    withinMs: CLOCK_ACKNOWLEDGEMENT_TIMEOUT_MS,
+  },
+  "run-scheduled-work": {
+    type: "scheduled-work-ack",
+    withinMs: SCHEDULED_WORK_ACKNOWLEDGEMENT_TIMEOUT_MS,
+  },
+  "set-clock": {
+    type: "clock-ack",
+    withinMs: CLOCK_ACKNOWLEDGEMENT_TIMEOUT_MS,
+  },
 };
 
 export type PlatformServerOptions = {
@@ -74,8 +100,8 @@ export class PlatformServer {
   private readonly retainedOutput: string[] = [];
   private wholeOutput = "";
   private readonly exitGuard = (): void => this.forceCleanupOnProcessExit();
-  /** Correlates each clock instruction with the acknowledgement it awaits. */
-  private lastClockCommandId = 0;
+  /** Correlates each instruction with the acknowledgement it awaits. */
+  private lastInstructionId = 0;
 
   constructor(private readonly options: PlatformServerOptions) {}
 
@@ -151,7 +177,7 @@ export class PlatformServer {
       throw new Error("The platform server cannot be set to an invalid date.");
     }
 
-    await this.instructClock({ iso: instant.toISOString(), type: "set-clock" });
+    await this.instruct({ iso: instant.toISOString(), type: "set-clock" });
   }
 
   /**
@@ -165,7 +191,17 @@ export class PlatformServer {
 
   /** Hands the application back the real wall clock. */
   async resetClock(): Promise<void> {
-    await this.instructClock({ type: "reset-clock" });
+    await this.instruct({ type: "reset-clock" });
+  }
+
+  /**
+   * Runs each of the application's scheduled works once, now, and answers when
+   * all are done. Real time never starts them here: the instance sets the same
+   * timers a deployed one does, and the preload holds them, so a case decides
+   * at which clock a run happens.
+   */
+  async runScheduledWork(): Promise<void> {
+    await this.instruct({ type: "run-scheduled-work" });
   }
 
   async stop(): Promise<void> {
@@ -222,7 +258,7 @@ export class PlatformServer {
       {
         cwd: platformDirectory,
         env: { ...this.options.environment, PORT: String(this.port) },
-        // The fourth slot is the IPC channel the clock seam listens on; the
+        // The fourth slot is the IPC channel the preload listens on; the
         // application itself neither opens nor reads it.
         stdio: ["ignore", "pipe", "pipe", "ipc"],
       },
@@ -257,43 +293,53 @@ export class PlatformServer {
   }
 
   /**
-   * Sends one clock instruction and waits for the child to say it applied it,
-   * so a request made straight afterwards cannot race the change.
+   * Sends one instruction and waits for the child to say it has done it, so a
+   * request made straight afterwards cannot race the change.
    */
-  private async instructClock(command: ClockCommand): Promise<void> {
+  private async instruct(instruction: Instruction): Promise<void> {
     const child = this.child;
 
     if (!child?.connected) {
       throw new Error(
-        `The platform server is not running, so its clock cannot be changed (${command.type}).`,
+        `The platform server is not running, so it cannot be instructed (${instruction.type}).`,
       );
     }
 
-    this.lastClockCommandId += 1;
+    this.lastInstructionId += 1;
 
-    const id = this.lastClockCommandId;
+    const id = this.lastInstructionId;
+    const awaited = ACKNOWLEDGEMENT_OF[instruction.type];
 
     await new Promise<void>((resolveAcknowledgement, rejectAcknowledgement) => {
       const timeout = setTimeout(() => {
         settle();
         rejectAcknowledgement(
           new Error(
-            `The platform server did not acknowledge ${command.type} within ${CLOCK_ACKNOWLEDGEMENT_TIMEOUT_MS}ms.${this.describeOutput()}`,
+            `The platform server did not acknowledge ${instruction.type} within ${awaited.withinMs}ms.${this.describeOutput()}`,
           ),
         );
-      }, CLOCK_ACKNOWLEDGEMENT_TIMEOUT_MS);
+      }, awaited.withinMs);
       const onAcknowledgement = (message: unknown): void => {
-        const acknowledgement = message as Partial<ClockAcknowledgement>;
+        const acknowledgement = message as Partial<Acknowledgement>;
 
         if (
-          acknowledgement?.type !== "clock-ack" ||
+          acknowledgement?.type !== awaited.type ||
           acknowledgement.id !== id
         ) {
           return;
         }
 
         settle();
-        resolveAcknowledgement();
+
+        if (acknowledgement.failure === undefined) {
+          resolveAcknowledgement();
+        } else {
+          rejectAcknowledgement(
+            new Error(
+              `The platform server could not ${instruction.type}: ${acknowledgement.failure}`,
+            ),
+          );
+        }
       };
       const settle = (): void => {
         clearTimeout(timeout);
@@ -301,7 +347,7 @@ export class PlatformServer {
       };
 
       child.on("message", onAcknowledgement);
-      child.send({ ...command, id }, (error) => {
+      child.send({ ...instruction, id }, (error) => {
         if (error) {
           settle();
           rejectAcknowledgement(error);

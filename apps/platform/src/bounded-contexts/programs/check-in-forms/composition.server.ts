@@ -15,9 +15,18 @@ import {
   SendCheckInFormUseCase,
   StoreCheckInFormAttachmentFileUseCase,
 } from "~/bounded-contexts/programs/check-in-forms/domain/check-in-form";
+import {
+  SaveFormDueNoticesUseCase,
+  SendFormDueEmailsUseCase,
+} from "~/bounded-contexts/programs/check-in-forms/domain/form-due-notice";
+import type { ProductEmailPort } from "~/shared/email/index.server";
 import type { LoggerPort } from "~/shared/logging/logger-port.server";
-import type { ScheduledWork } from "~/shared/runtime/scheduled-work.server";
+import {
+  eachPassInTurn,
+  type ScheduledWork,
+} from "~/shared/runtime/scheduled-work.server";
 import type { ClockPort } from "~/bounded-contexts/programs/check-in-forms/domain/clock-port";
+import type { ClientBellFacade } from "~/bounded-contexts/clients/public/client-bell-facade";
 import type { ClientLookupFacade } from "~/bounded-contexts/clients/public/client-lookup-facade";
 import type { WeeklyCheckInCallsFacade } from "~/bounded-contexts/clients/public/weekly-check-in-calls-facade";
 import type { CoachingEndedFacade } from "~/bounded-contexts/sales/public/coaching-ended-facade";
@@ -30,8 +39,12 @@ import { CheckInFormAttachmentsController } from "~/bounded-contexts/programs/ch
 import { OwnCheckInFormController } from "~/bounded-contexts/programs/check-in-forms/adapters/inbound/http/client/own-check-in-form-controller.server";
 import { OwnSentCheckInFormsController } from "~/bounded-contexts/programs/check-in-forms/adapters/inbound/http/client/own-sent-check-in-forms-controller.server";
 import type { CheckInFormsFeature } from "~/bounded-contexts/programs/check-in-forms/adapters/inbound/http/context.server";
+import { ClientsClientContactAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/clients/clients-client-contact-adapter.server";
+import { ClientsClientMomentsAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/clients/clients-client-moments-adapter.server";
+import { ClientsFormDueBellAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/clients/clients-form-due-bell-adapter.server";
 import { ClientsOwnClientAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/clients/clients-own-client-adapter.server";
 import { ClientsWeeklyCallsAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/clients/clients-weekly-calls-adapter.server";
+import { EmailFormDueAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/email/email-form-due-adapter.server";
 import { CheckInFormsIncidentsAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/logging/check-in-forms-incidents-adapter.server";
 import { SharpAttachmentContentsAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/files/sharp-attachment-contents-adapter.server";
 import { WallClockZonedDaysAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/clock/wall-clock-zoned-days-adapter";
@@ -39,24 +52,33 @@ import { createCheckInFormAttachmentStoreAdapter } from "~/bounded-contexts/prog
 import { PostgresCheckInFormAttachmentsRepository } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/persistence/check-in-form-attachments/postgres-check-in-form-attachments-repository.server";
 import { PostgresCheckInFormsRepository } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/persistence/check-in-forms/postgres-check-in-forms-repository.server";
 import { CheckInFormIdsAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/persistence/check-in-forms/check-in-form-ids-adapter.server";
+import { PostgresFormDueNoticesRepository } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/persistence/form-due-notices/postgres-form-due-notices-repository.server";
 import { PostgresUnfinishedCheckInFormsRepository } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/persistence/unfinished-check-in-forms/postgres-unfinished-check-in-forms-repository.server";
 import { SalesCoachingEndedAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/sales/sales-coaching-ended-adapter.server";
 import { TrainingProgramsPublishedProgramAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/training-programs/training-programs-published-program-adapter.server";
 
 type CheckInFormsFeatureHandles = {
+  appBasePath: string;
+  clientBellFacade: ClientBellFacade;
   clientMediaConfig: ClientMediaStoreConfig;
-  clientLookupFacade: Pick<ClientLookupFacade, "reachOfSubject">;
+  clientLookupFacade: Pick<
+    ClientLookupFacade,
+    "identityOf" | "reachOf" | "reachOfSubject"
+  >;
   clockPort: ClockPort;
   coachingEndedFacade: CoachingEndedFacade;
+  contactEmail: string;
   database: DatabaseClient;
   loggerPort: LoggerPort;
+  productEmailPort: ProductEmailPort;
+  publicAppUrl: string;
   publishedProgramFacade: PublishedProgramFacade;
   weeklyCheckInCallsFacade: WeeklyCheckInCallsFacade;
 };
 
 export type CheckInFormsComposition = {
   feature: CheckInFormsFeature;
-  attachmentsCleanUp: ScheduledWork;
+  scheduledWork: ScheduledWork[];
 };
 
 export function composeCheckInFormsFeature(
@@ -100,6 +122,40 @@ export function composeCheckInFormsFeature(
     checkInFormAttachmentsPort,
     checkInFormAttachmentStorePort,
     unfinishedCheckInFormsPort,
+    clockPort: handles.clockPort,
+  });
+  const formDueNoticesPort = new PostgresFormDueNoticesRepository(
+    handles.database,
+  );
+  const clientMomentsPort = new ClientsClientMomentsAdapter(
+    handles.clientLookupFacade,
+  );
+  const saveFormDueNoticesUseCase = new SaveFormDueNoticesUseCase({
+    publishedProgramPort: formReads.publishedProgramPort,
+    clientMomentsPort,
+    checkInFormsPort: postgresCheckInFormsRepository,
+    coachingEndedPort: formWrites.coachingEndedPort,
+    weeklyCallsPort: formReads.weeklyCallsPort,
+    formDueNoticesPort,
+    formDueBellPort: new ClientsFormDueBellAdapter(handles.clientBellFacade),
+    formDueNoticeIncidentsPort: checkInFormsIncidentsAdapter,
+    clockPort: handles.clockPort,
+    unitOfWork,
+  });
+  const sendFormDueEmailsUseCase = new SendFormDueEmailsUseCase({
+    formDueNoticesPort,
+    formDueEmailPort: new EmailFormDueAdapter(handles.productEmailPort, {
+      appBasePath: handles.appBasePath,
+      contactEmail: handles.contactEmail,
+      publicAppUrl: handles.publicAppUrl,
+    }),
+    clientContactPort: new ClientsClientContactAdapter(
+      handles.clientLookupFacade,
+    ),
+    clientMomentsPort,
+    checkInFormsPort: postgresCheckInFormsRepository,
+    coachingEndedPort: formWrites.coachingEndedPort,
+    formDueNoticeIncidentsPort: checkInFormsIncidentsAdapter,
     clockPort: handles.clockPort,
   });
 
@@ -191,11 +247,22 @@ export function composeCheckInFormsFeature(
 
   return {
     feature,
-    attachmentsCleanUp: {
-      name: "check-in-form-attachments-clean-up",
-      firstRunAfterMs: 30_000,
-      everyMs: 30 * 60 * 1000,
-      run: () => removeExpiredAttachmentsUseCase.execute(),
-    },
+    scheduledWork: [
+      {
+        name: "check-in-form-attachments-clean-up",
+        firstRunAfterMs: 30_000,
+        everyMs: 30 * 60 * 1000,
+        run: () => removeExpiredAttachmentsUseCase.execute(),
+      },
+      {
+        name: "check-in-form-due-notices",
+        firstRunAfterMs: 30_000,
+        everyMs: 5 * 60 * 1000,
+        run: eachPassInTurn(
+          () => saveFormDueNoticesUseCase.execute(),
+          () => sendFormDueEmailsUseCase.execute(),
+        ),
+      },
+    ],
   };
 }

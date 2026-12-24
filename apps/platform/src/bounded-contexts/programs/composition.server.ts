@@ -40,7 +40,10 @@ type ProgramsHandles = Omit<
   appBasePath: string;
   clientBellFacade: ClientBellFacade;
   clientCoachingFacade: ClientCoachingFacade;
-  clientLookupFacade: Pick<ClientLookupFacade, "identityOf" | "reachOfSubject">;
+  clientLookupFacade: Pick<
+    ClientLookupFacade,
+    "identityOf" | "reachOf" | "reachOfSubject"
+  >;
   clientMediaConfig: ClientMediaStoreConfig;
   coachingEndedFacade: CoachingEndedFacade;
   contactEmail: string;
@@ -90,7 +93,10 @@ export function composePrograms(handles: ProgramsHandles): ProgramsComposition {
       context.set(checkInFormsContext, checkInForms.feature);
       return next();
     },
-    startScheduledWork: () =>
-      startScheduledWork(checkInForms.attachmentsCleanUp, handles.loggerPort),
+    startScheduledWork: () => {
+      for (const work of checkInForms.scheduledWork) {
+        startScheduledWork(work, handles.loggerPort);
+      }
+    },
   };
 }

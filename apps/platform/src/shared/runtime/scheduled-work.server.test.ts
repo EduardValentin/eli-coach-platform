@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { LoggerPort } from "~/shared/logging/logger-port.server";
 
-import { startScheduledWork } from "./scheduled-work.server";
+import { eachPassInTurn, startScheduledWork } from "./scheduled-work.server";
 
 const FIRST_RUN_AFTER_MS = 30_000;
 const EVERY_MS = 30 * 60 * 1000;
@@ -127,5 +127,56 @@ describe("startScheduledWork", () => {
 
     // assert
     expect(activeTimeouts()).toBe(before);
+  });
+});
+
+describe("eachPassInTurn", () => {
+  it("runs a later pass only once the one before it is done", async () => {
+    // arrange
+    const steps: string[] = [];
+    let finishFirstPass = () => {};
+    const firstPass = new Promise<void>((resolve) => {
+      finishFirstPass = resolve;
+    });
+    const run = eachPassInTurn(
+      async () => {
+        steps.push("first started");
+        await firstPass;
+        steps.push("first done");
+      },
+      async () => {
+        steps.push("second ran");
+      },
+    );
+
+    // act
+    const running = run();
+    await Promise.resolve();
+    const stepsWhileTheFirstIsGoing = [...steps];
+    finishFirstPass();
+    await running;
+
+    // assert
+    expect(stepsWhileTheFirstIsGoing).toEqual(["first started"]);
+    expect(steps).toEqual(["first started", "first done", "second ran"]);
+  });
+
+  it("runs a later pass when an earlier one throws, then fails as that one did", async () => {
+    // arrange
+    const diskBusy = new Error("disk busy");
+    let secondPassRuns = 0;
+    const run = eachPassInTurn(
+      () => Promise.reject(diskBusy),
+      async () => {
+        secondPassRuns += 1;
+      },
+    );
+
+    // act
+    const failure = await run().catch((error: unknown) => error);
+
+    // assert
+    expect(secondPassRuns).toBe(1);
+    expect(failure).toBe(diskBusy);
   });
 });
