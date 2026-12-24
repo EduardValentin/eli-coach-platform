@@ -87,11 +87,15 @@ export class TellCoachFormSentUseCase {
     channel: FormSentNoticeFailure["channel"],
     reason: FormSentNoticeFailure["reason"],
   ): void {
-    this.options.formSentNoticeIncidentsPort.formSentNoticeFailed({
-      formId,
-      clientId,
-      channel,
-      reason,
-    });
+    try {
+      this.options.formSentNoticeIncidentsPort.formSentNoticeFailed({
+        formId,
+        clientId,
+        channel,
+        reason,
+      });
+    } catch {
+      // Her form is already sent: a failed report must not fail her send.
+    }
   }
 }

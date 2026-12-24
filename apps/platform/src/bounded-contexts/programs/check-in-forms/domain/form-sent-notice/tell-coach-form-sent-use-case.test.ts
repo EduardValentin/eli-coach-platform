@@ -21,6 +21,7 @@ type Answers = {
   coachTimeZone: string | Error;
   emailDelivery: FormSentEmailDelivery | Error;
   bellError: Error | null;
+  incidentsError: Error | null;
 };
 
 async function answerOf<Value>(answer: Value | Error): Promise<Value> {
@@ -37,6 +38,7 @@ function createTellCoachFormSent(overrides: Partial<Answers> = {}) {
     coachTimeZone: "Europe/Bucharest",
     emailDelivery: "sent",
     bellError: null,
+    incidentsError: null,
     ...overrides,
   };
   const emailed: (FormSentNotice & { coachTimeZone: string })[] = [];
@@ -64,6 +66,9 @@ function createTellCoachFormSent(overrides: Partial<Answers> = {}) {
     formSentNoticeIncidentsPort: {
       formSentNoticeFailed: (failure) => {
         incidents.push(failure);
+        if (answers.incidentsError) {
+          throw answers.incidentsError;
+        }
       },
     },
   });
@@ -188,6 +193,40 @@ describe("TellCoachFormSentUseCase", () => {
     expect(bellItems).toEqual([NOTICE]);
     expect(emailed).toEqual([]);
     expect(incidents).toEqual([failureOn("email", "time-zone-unreadable")]);
+  });
+
+  it("does not fail when her record is not found and the incidents cannot be reported", async () => {
+    // arrange
+    const { tellCoachFormSentUseCase, incidents } = createTellCoachFormSent({
+      clientName: null,
+      incidentsError: new Error("log is down"),
+    });
+
+    // act
+    const telling = tellCoachFormSentUseCase.execute(SENT);
+
+    // assert
+    await expect(telling).resolves.toBeUndefined();
+    expect(incidents).toEqual([
+      failureOn("email", "client-unreadable"),
+      failureOn("bell", "client-unreadable"),
+    ]);
+  });
+
+  it("reports a refused email once, with its own reason, when the incident cannot be reported", async () => {
+    // arrange
+    const { tellCoachFormSentUseCase, bellItems, incidents } =
+      createTellCoachFormSent({
+        emailDelivery: "rejected",
+        incidentsError: new Error("log is down"),
+      });
+
+    // act
+    await tellCoachFormSentUseCase.execute(SENT);
+
+    // assert
+    expect(bellItems).toEqual([NOTICE]);
+    expect(incidents).toEqual([failureOn("email", "rejected")]);
   });
 
   it("reports each channel when both fail", async () => {
