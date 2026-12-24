@@ -23,11 +23,14 @@ type BuildPageView = (props: TrackedPageView) => TrackedPageView;
 const track = vi.fn<(build: BuildPageView) => Promise<unknown>>();
 const unhandledRejection = vi.fn();
 let VisitorAnalyticsTracker: typeof import("./visitor-analytics-tracker").VisitorAnalyticsTracker;
+let sendVisitorEvent: typeof import("~/shared/visitor-analytics/visitor-events").sendVisitorEvent;
 
 beforeEach(async () => {
-  // The module remembers one document's arrival, so each test loads it afresh.
+  // The modules remember one document's visit, so each test loads them afresh.
   vi.resetModules();
   ({ VisitorAnalyticsTracker } = await import("./visitor-analytics-tracker"));
+  ({ sendVisitorEvent } =
+    await import("~/shared/visitor-analytics/visitor-events"));
   track.mockReset().mockResolvedValue(undefined);
   unhandledRejection.mockReset();
   process.on("unhandledRejection", unhandledRejection);
@@ -234,6 +237,69 @@ describe("visitor analytics tracker", () => {
 
     // assert
     expect(track).toHaveBeenCalledTimes(1);
+  });
+
+  it("sends a signal raised before the script loaded after the page view", () => {
+    // arrange
+    vi.stubGlobal("umami", undefined);
+    renderSite("/pricing?session=s&utm_source=ig");
+    sendVisitorEvent({ name: "Stayed 15 seconds" });
+
+    // act
+    vi.stubGlobal("umami", { track });
+    fireScriptLoad();
+
+    // assert
+    const [pageView, signal, ...rest] = sentPageViews();
+    expect(pageView).toMatchObject({ url: "/pricing?utm_source=ig" });
+    expect(pageView).not.toHaveProperty("name");
+    expect(signal).toMatchObject({
+      name: "Stayed 15 seconds",
+      url: "/pricing?utm_source=ig",
+    });
+    expect(rest).toEqual([]);
+  });
+
+  it("sends a signal with the address of the page the visitor moved to", async () => {
+    // arrange
+    const router = renderSite("/pricing");
+    await act(() => router.navigate("/privacy"));
+    track.mockClear();
+
+    // act
+    sendVisitorEvent({ name: "Stayed 15 seconds" });
+
+    // assert
+    expect(sentPageViews()).toMatchObject([
+      { name: "Stayed 15 seconds", url: "/privacy" },
+    ]);
+  });
+
+  it("sends nothing once the tracker has unmounted", async () => {
+    // arrange
+    const router = renderSite("/pricing");
+    await act(() => router.navigate("/client"));
+    track.mockClear();
+
+    // act
+    sendVisitorEvent({ name: "Stayed 15 seconds" });
+
+    // assert
+    expect(track).not.toHaveBeenCalled();
+  });
+
+  it("keeps the page open under StrictMode", () => {
+    // arrange
+    renderSiteInStrictMode("/pricing");
+    track.mockClear();
+
+    // act
+    sendVisitorEvent({ name: "Stayed 15 seconds" });
+
+    // assert
+    expect(sentPageViews()).toMatchObject([
+      { name: "Stayed 15 seconds", url: "/pricing" },
+    ]);
   });
 
   it("stays silent when the page view cannot be sent", async () => {
