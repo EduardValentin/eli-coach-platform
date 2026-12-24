@@ -338,6 +338,26 @@ describe("privacy policy content", () => {
     );
   });
 
+  test("says the address of the page a visitor came from is recorded without its query or fragment", () => {
+    // act
+    const section = sectionText("visitor-analytics");
+
+    // assert
+    expect(section).toContain(
+      "the address of the page you came from, without its query or fragment",
+    );
+  });
+
+  test("names understanding and improving the public website among its legitimate interests", () => {
+    // act
+    const purposes = sectionText("personal-data-and-purposes");
+
+    // assert
+    expect(purposes).toContain(
+      "those interests are operating and protecting a secure, reliable service, and understanding and improving the public website, without overriding the visitor's rights and freedoms.",
+    );
+  });
+
   test("says how long visitor analytics records are kept", () => {
     // act
     const retention = sectionText("retention");

@@ -251,7 +251,7 @@ export const PRIVACY_POLICY = {
         {
           kind: "paragraph",
           content: [
-            "Evoa Fitness processes only the information needed for the purposes described below. Where processing relies on legitimate interests, those interests are operating and protecting a secure, reliable service without overriding the visitor's rights and freedoms.",
+            "Evoa Fitness processes only the information needed for the purposes described below. Where processing relies on legitimate interests, those interests are operating and protecting a secure, reliable service, and understanding and improving the public website, without overriding the visitor's rights and freedoms.",
           ],
         },
         {
@@ -599,7 +599,7 @@ export const PRIVACY_POLICY = {
         {
           kind: "paragraph",
           content: [
-            "For each page view, Evoa Fitness records the page path and any campaign tags in the link you followed, the site you came from, the page title, your browser, operating system, device type, screen size and language, and the country, region and city derived from your IP address. Your IP address is used only to derive that location and a visitor identifier that changes every month; the IP address itself is not stored.",
+            "For each page view, Evoa Fitness records the page path and any campaign tags in the link you followed, the address of the page you came from, without its query or fragment, the page title, your browser, operating system, device type, screen size and language, and the country, region and city derived from your IP address. Your IP address is used only to derive that location and a visitor identifier that changes every month; the IP address itself is not stored.",
           ],
         },
         {
