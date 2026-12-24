@@ -103,7 +103,7 @@ export class CheckInFormsIncidentsAdapter
       {
         formId,
         clientId,
-        errorCategory: "check-in-form-sent-notice-failed",
+        errorCategory: "check_in_form_sent_notice_failed",
         channel,
         reason,
       },
