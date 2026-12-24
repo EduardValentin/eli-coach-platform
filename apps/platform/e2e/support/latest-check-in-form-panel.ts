@@ -52,9 +52,9 @@ export class LatestCheckInFormPanel {
     await expect(
       this.panel.getByText(`Sent ${form.sentMoment}`, { exact: true }),
     ).toBeVisible();
-    await expect(
-      this.panel.getByRole("heading", { level: 3 }).first(),
-    ).toHaveText("Pain reported");
+    await expect(this.panel.getByRole("region").first()).toHaveAccessibleName(
+      "Pain reported",
+    );
     await expect(answerIn(this.panel, "Where")).toHaveText(form.pain.where);
     await expect(answerIn(this.panel, "When")).toHaveText(form.pain.when);
     for (const [question, answer] of Object.entries(form.answers)) {
