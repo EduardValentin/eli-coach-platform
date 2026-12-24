@@ -23,6 +23,8 @@ vi.mock("@clerk/react-router", () => ({
 
 import type { ClientCheckIn } from "~/bounded-contexts/clients/check-ins/public/check-ins";
 import type { NotificationBellReply } from "~/bounded-contexts/clients/notifications/public/notifications";
+import { NOTIFICATIONS_API_PATHS } from "~/bounded-contexts/clients/notifications/public/paths";
+import { CLIENT_CHECK_IN_FORM_PATH } from "~/bounded-contexts/programs/check-in-forms/public/paths";
 
 import type { ClientShellPresentation } from "./client-identity-presentation";
 import ClientLayoutRoute, { meta } from "./layout";
@@ -124,6 +126,10 @@ function renderClientLayout(
           path: "exercises/:exerciseId",
         },
         { Component: () => <h1>Her check-ins</h1>, path: "checkins" },
+        {
+          Component: () => <h1>Her check-in form</h1>,
+          path: CLIENT_CHECK_IN_FORM_PATH,
+        },
         { Component: ProfilePage, path: "profile" },
         { Component: () => <h1>Her resources</h1>, path: "resources" },
         { Component: () => <h1>Her settings</h1>, path: "settings" },
@@ -143,6 +149,10 @@ function renderClientLayout(
         ...reads,
       }),
       path: "/client",
+    },
+    {
+      action: () => ({ status: "marked" }),
+      path: NOTIFICATIONS_API_PATHS.read,
     },
   ]);
 
@@ -560,6 +570,44 @@ describe("ClientLayoutRoute", () => {
     expect(rows[0]).toHaveTextContent("Eli published your program.");
     expect(rows[0]).toHaveAttribute("href", "/client/program");
     expect(rows[1]).toHaveTextContent("Check-in approved");
+  });
+
+  it("lists a due check-in form in her bell and opens the form from it", async () => {
+    // arrange
+    const user = userEvent.setup();
+    renderClientLayout(ANA, "/client", {
+      bell: {
+        ...APPROVED_BELL,
+        notifications: [
+          {
+            id: "3d4e5f6a-7b8c-4d9e-8f0a-1b2c3d4e5f6a",
+            kind: "check-in-form.due",
+            facts: {},
+            arrivedAt: "2026-10-13T07:00:00.000Z",
+            unread: true,
+          },
+        ],
+      },
+    });
+    const sidebar = await screen.findByRole("complementary", {
+      name: "Client portal sidebar",
+    });
+    await user.click(
+      within(sidebar).getByRole("button", { name: "Notifications, 1 unread" }),
+    );
+    const bell = await screen.findByRole("dialog", { name: "Notifications" });
+    const row = within(bell).getByRole("link", {
+      name: /Your check-in form is due/,
+    });
+
+    // act
+    await user.click(row);
+
+    // assert
+    expect(row).toHaveTextContent("Tell Eli how your training has been going.");
+    expect(
+      await screen.findByRole("heading", { name: "Her check-in form" }),
+    ).toBeInTheDocument();
   });
 
   it("still lists the check-in item when a program item's facts are unreadable", async () => {
