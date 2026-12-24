@@ -14,7 +14,7 @@ import { checkInFormAttachmentPath } from "~/bounded-contexts/programs/check-in-
 
 import { FILE_NAME_CONTROL_CLASS } from "./file-name-control";
 import { SENT_FORM_COPY } from "./sent-form-copy";
-import { SentFormSection } from "./sent-form-section";
+import { type SentFormLayout, SentFormSection } from "./sent-form-section";
 
 const COPY = SENT_FORM_COPY;
 
@@ -71,7 +71,8 @@ export function SentFormFiles({
   files,
   photosPrivacy,
   fileAction,
-}: {
+  ...layout
+}: SentFormLayout & {
   files: readonly SentCheckInFormFileView[];
   photosPrivacy: string;
   fileAction?: (file: SentCheckInFormFileView) => ReactNode;
@@ -87,7 +88,7 @@ export function SentFormFiles({
     }));
 
   return (
-    <SentFormSection title={COPY.sections.logPages}>
+    <SentFormSection {...layout} title={COPY.sections.logPages}>
       {(headingId) =>
         files.length === 0 ? (
           <p className="text-sm text-text-secondary">{COPY.noLogPages}</p>

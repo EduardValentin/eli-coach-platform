@@ -92,6 +92,44 @@ describe("the content of a sent check-in form", () => {
     ]);
   });
 
+  it("keeps every part roomy under a second-level heading unless told otherwise", () => {
+    // arrange, act
+    renderContent();
+
+    // assert
+    const parts = screen.getAllByRole("region");
+    expect(parts).toHaveLength(4);
+    for (const part of parts) {
+      expect(part).toHaveClass("p-5", "sm:p-6");
+      expect(part.parentElement).toHaveClass("gap-6");
+    }
+  });
+
+  it("applies a compact density and a third-level heading to every part", () => {
+    // arrange, act
+    renderContent({ density: "compact", headingLevel: "h3" });
+
+    // assert
+    const parts = screen.getAllByRole("region");
+    expect(
+      parts.map(
+        (part) => within(part).getByRole("heading", { level: 3 }).textContent,
+      ),
+    ).toEqual([
+      "How the week felt",
+      "Training",
+      "Nutrition and notes",
+      "Log pages",
+    ]);
+    for (const part of parts) {
+      expect(part).toHaveClass("p-4");
+      expect(part).not.toHaveClass("p-5");
+      expect(part).not.toHaveClass("sm:p-6");
+      expect(part.parentElement).toHaveClass("gap-3");
+      expect(part.parentElement).not.toHaveClass("gap-6");
+    }
+  });
+
   it("asks where and when only of a form with pain", () => {
     // arrange, act
     const withPain = renderContent();
