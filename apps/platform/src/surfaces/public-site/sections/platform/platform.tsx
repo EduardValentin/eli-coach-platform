@@ -351,6 +351,7 @@ export function PublicPlatform() {
     <section
       aria-labelledby={headingId}
       className="overflow-hidden bg-surface-base py-20 lg:py-28"
+      data-visitor-section="App preview"
     >
       <div className="mx-auto max-w-stage px-6 md:px-12 lg:px-24">
         <motion.div

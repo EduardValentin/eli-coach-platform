@@ -70,6 +70,7 @@ export function PublicFooterCta(props: PublicFooterCtaProps) {
     <section
       aria-label="Start your next step"
       className="relative z-10 -mt-10 text-text-primary"
+      data-visitor-section="Footer sign-up"
       ref={sectionRef}
     >
       <MotionConfig reducedMotion="user">

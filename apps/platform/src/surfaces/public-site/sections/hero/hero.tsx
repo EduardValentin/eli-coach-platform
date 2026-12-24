@@ -116,6 +116,7 @@ export function PublicHero(props: PublicHeroProps) {
     <section
       className="relative flex min-h-[max(100vh,600px)] w-full items-center justify-center overflow-hidden bg-surface-inverted"
       data-surface="inverted"
+      data-visitor-section="Hero"
     >
       <MotionConfig reducedMotion="user">
         <div aria-hidden="true" className="absolute inset-0 h-full w-full">

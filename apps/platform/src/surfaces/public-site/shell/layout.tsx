@@ -22,6 +22,7 @@ import { useWaitlistReadFetcher } from "~/bounded-contexts/sales/waitlist/ui/pub
 
 import { PublicLayout, type PublicContentFrame } from "./public-layout";
 import { loader } from "./layout.server";
+import { LandingSectionWatcher } from "./visitor-analytics/landing-section-watcher";
 import { VisitorAnalyticsTracker } from "./visitor-analytics/visitor-analytics-tracker";
 
 export { loader };
@@ -97,6 +98,9 @@ export default function PublicLayoutRoute() {
         />
       </PublicLayout>
       <StoreCartDrawer botDetection={botDetection} />
+      {/* The watcher comes first: on leaving the public site it reports the
+          last section before the tracker closes the page. */}
+      {visitorAnalytics && page === "landing" && <LandingSectionWatcher />}
       {visitorAnalytics && (
         <VisitorAnalyticsTracker config={visitorAnalytics} />
       )}

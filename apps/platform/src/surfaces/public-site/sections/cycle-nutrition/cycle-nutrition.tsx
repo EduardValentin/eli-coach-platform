@@ -70,6 +70,7 @@ export function PublicCycleNutrition() {
     <section
       aria-label="Your cycle is part of the plan."
       className="ui-public-cycle-nutrition relative h-[250vh] bg-surface-page"
+      data-visitor-section="Cycle nutrition"
       ref={sectionRef}
     >
       <div className="sticky top-0 flex min-h-screen items-center overflow-hidden pt-20 pb-10 lg:pt-24 lg:pb-14">
