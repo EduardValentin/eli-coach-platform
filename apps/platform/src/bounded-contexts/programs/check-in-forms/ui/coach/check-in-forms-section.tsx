@@ -60,8 +60,11 @@ function MarkBadges({ isNew, reportsPain }: CheckInFormMarks) {
       {isNew && <Badge tone="pending">{COPY.new}</Badge>}
       {isNew && reportsPain && " "}
       {reportsPain && (
-        <Badge className="shrink whitespace-normal" tone="danger">
-          <TriangleAlert aria-hidden="true" className="size-3 shrink-0" />
+        <Badge className="block shrink whitespace-normal" tone="danger">
+          <TriangleAlert
+            aria-hidden="true"
+            className="-mt-0.5 mr-1 inline size-3"
+          />
           {COPY.painReported}
         </Badge>
       )}

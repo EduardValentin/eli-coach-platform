@@ -39,6 +39,7 @@ export function SentFormRowLink({
     <Link
       className={cn(
         "flex min-h-12 items-center justify-between gap-4 px-5 py-4 transition-colors hover:bg-surface-subtle",
+        { "gap-1 sm:gap-4": marks },
         className,
       )}
       data-focus-inset
