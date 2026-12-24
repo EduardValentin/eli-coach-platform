@@ -343,7 +343,7 @@ export class CheckInFormsJourney {
     });
   }
 
-  /** The request the coach's browser makes to read the latest form a client sent. */
+  /** The latest form a client sent, read at its bare address. */
   readClientsLatestForm(
     requester: Requester,
     clientId: string,
@@ -351,6 +351,18 @@ export class CheckInFormsJourney {
     return this.post(requester, coachLatestCheckInFormPath(clientId), {
       method: "GET",
     });
+  }
+
+  /** The data request the coach's browser makes to read the latest form a client sent. */
+  readClientsLatestFormData(
+    requester: Requester,
+    clientId: string,
+  ): Promise<Response> {
+    return this.post(
+      requester,
+      `${coachLatestCheckInFormPath(clientId)}.data`,
+      { method: "GET" },
+    );
   }
 
   /** The moment stored as the coach's first opening of a form, or null while there is none. */

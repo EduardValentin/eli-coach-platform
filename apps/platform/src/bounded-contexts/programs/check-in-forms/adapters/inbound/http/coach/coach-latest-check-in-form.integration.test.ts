@@ -144,6 +144,24 @@ describe("reading the latest check-in form a client sent", () => {
     expect(await response.json()).toEqual({ state: "none-sent" });
   });
 
+  it("tells the coach's browser not to store her form or that none is sent", async () => {
+    // arrange
+    const readAsData = () =>
+      forms.readClientsLatestFormData(COACH_SESSION, anasClientId);
+
+    // act
+    const noneSent = await readAsData();
+    await anaSent();
+    const form = await readAsData();
+
+    // assert
+    expect([noneSent.status, form.status]).toEqual([200, 200]);
+    expect(noneSent.headers.get("cache-control")).toBe(UNSTORED);
+    expect(form.headers.get("cache-control")).toBe(UNSTORED);
+    expect(await noneSent.text()).toContain("none-sent");
+    expect(await form.text()).toContain(VALID_ANSWERS.wentWell);
+  });
+
   it("answers her sent form while a newer one is unfinished", async () => {
     // arrange
     const formId = await anaSent();

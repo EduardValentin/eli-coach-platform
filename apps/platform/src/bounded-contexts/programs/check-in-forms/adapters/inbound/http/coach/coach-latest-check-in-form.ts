@@ -1,6 +1,7 @@
 import type {
   ActionFunctionArgs,
   ClientLoaderFunctionArgs,
+  HeadersArgs,
   LoaderFunctionArgs,
 } from "react-router";
 
@@ -23,6 +24,11 @@ export async function loader(args: LoaderFunctionArgs) {
       .get(checkInFormsContext)
       .coachCheckInFormsController.loadClientLatestCheckInForm(args),
   );
+}
+
+// The panel's data request answers with the loader's headers only through this.
+export function headers({ loaderHeaders }: HeadersArgs) {
+  return loaderHeaders;
 }
 
 export function clientLoader({ serverLoader }: ClientLoaderFunctionArgs) {
