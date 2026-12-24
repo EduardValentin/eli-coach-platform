@@ -2,7 +2,6 @@ import {
   cn,
   formatDayMonth,
   useCalendarDayTimeZone,
-  VALUE_CLASS,
 } from "~/shared/design-system/lib";
 import {
   SettingsBody,
@@ -10,10 +9,9 @@ import {
   SettingsSection,
 } from "~/shared/design-system/portal";
 import { Badge, Button } from "~/shared/design-system/primitives";
-import { ChevronDown, ChevronRight, ClipboardCheck } from "lucide-react";
+import { ChevronDown, ClipboardCheck } from "lucide-react";
 import { type ReactNode, useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { Link } from "react-router";
 
 import type {
   ClientCheckInFormsView,
@@ -22,9 +20,9 @@ import type {
 import { canonicalZoneOf } from "~/bounded-contexts/programs/check-in-forms/public/own-check-in-form";
 import type { SentCheckInFormRowView } from "~/bounded-contexts/programs/check-in-forms/public/own-sent-check-in-forms";
 import { coachCheckInFormPath } from "~/bounded-contexts/programs/check-in-forms/public/paths";
+import { SentFormRowLink } from "~/bounded-contexts/programs/check-in-forms/ui/shared/sent-form-row-link";
 import { possessivePronoun } from "~/bounded-contexts/scheduling/assessment-calls/ui/shared/visitor-profile-display";
 import type { VisitorGender } from "~/bounded-contexts/scheduling/public/visitor";
-import { formatDayFirstDate } from "~/shared/time-format/call-moment";
 
 import { COACH_CHECK_IN_FORM_COPY } from "./coach-check-in-form-copy";
 
@@ -51,28 +49,6 @@ function DueLine({ day }: { day: string }) {
   );
 }
 
-function SentFormRow({ sentAt, href }: { sentAt: string; href: string }) {
-  const timeZone = canonicalZoneOf(useCalendarDayTimeZone());
-
-  return (
-    <li>
-      <Link
-        className="flex min-h-12 items-center justify-between gap-4 px-5 py-4 transition-colors hover:bg-surface-subtle sm:px-6"
-        data-focus-inset
-        to={href}
-      >
-        <span className={VALUE_CLASS}>
-          {formatDayFirstDate(new Date(sentAt), timeZone)}
-        </span>
-        <ChevronRight
-          aria-hidden="true"
-          className="size-4 shrink-0 text-text-secondary"
-        />
-      </Link>
-    </li>
-  );
-}
-
 function SentForms({
   clientId,
   forms,
@@ -80,6 +56,7 @@ function SentForms({
   clientId: string;
   forms: SentCheckInFormRowView[];
 }) {
+  const timeZone = canonicalZoneOf(useCalendarDayTimeZone());
   const [showsAll, setShowsAll] = useState(false);
   const listId = useId();
   const list = useRef<HTMLUListElement>(null);
@@ -105,11 +82,14 @@ function SentForms({
         ref={list}
       >
         {(showsAll ? forms : forms.slice(0, LATEST_FORMS)).map((form) => (
-          <SentFormRow
-            href={coachCheckInFormPath({ clientId, formId: form.id })}
-            key={form.id}
-            sentAt={form.sentAt}
-          />
+          <li key={form.id}>
+            <SentFormRowLink
+              className="sm:px-6"
+              href={coachCheckInFormPath({ clientId, formId: form.id })}
+              sentAt={new Date(form.sentAt)}
+              timeZone={timeZone}
+            />
+          </li>
         ))}
       </ul>
       {olderCount > 0 && (

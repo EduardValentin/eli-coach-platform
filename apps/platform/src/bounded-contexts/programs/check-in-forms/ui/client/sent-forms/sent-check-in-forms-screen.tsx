@@ -1,9 +1,4 @@
-import {
-  CAPTION_CLASS,
-  cn,
-  useCalendarDayTimeZone,
-  VALUE_CLASS,
-} from "~/shared/design-system/lib";
+import { cn, useCalendarDayTimeZone } from "~/shared/design-system/lib";
 import {
   EmptyState,
   PortalBackLink,
@@ -13,9 +8,8 @@ import {
   cardVariants,
   SectionEyebrow,
 } from "~/shared/design-system/primitives";
-import { ChevronRight, ClipboardCheck } from "lucide-react";
+import { ClipboardCheck } from "lucide-react";
 import { useId } from "react";
-import { Link } from "react-router";
 
 import type {
   OwnSentCheckInFormsView,
@@ -23,10 +17,8 @@ import type {
 } from "~/bounded-contexts/programs/check-in-forms/public/own-sent-check-in-forms";
 import { canonicalZoneOf } from "~/bounded-contexts/programs/check-in-forms/public/own-check-in-form";
 import { sentCheckInFormPath } from "~/bounded-contexts/programs/check-in-forms/public/paths";
-import {
-  formatClockTime,
-  formatDayFirstDate,
-} from "~/shared/time-format/call-moment";
+import { SentFormRowLink } from "~/bounded-contexts/programs/check-in-forms/ui/shared/sent-form-row-link";
+import { formatClockTime } from "~/shared/time-format/call-moment";
 
 import { CHECK_IN_FORM_COPY } from "../check-in-form-copy";
 import { groupSentFormsByMonth, type SentFormMonth } from "./sent-form-months";
@@ -49,24 +41,12 @@ function SentFormRow({
 
   return (
     <li className="border-b border-border-subtle last:border-b-0">
-      <Link
-        className="flex min-h-12 items-center justify-between gap-4 px-5 py-4 transition-colors hover:bg-surface-subtle"
-        data-focus-inset
-        to={sentCheckInFormPath(form.id)}
-      >
-        <span>
-          <span className={cn("block", VALUE_CLASS)}>
-            {formatDayFirstDate(sentAt, timeZone)}
-          </span>{" "}
-          <span className={cn("block", CAPTION_CLASS)}>
-            at {formatClockTime(sentAt, timeZone)}
-          </span>
-        </span>
-        <ChevronRight
-          aria-hidden="true"
-          className="size-4 shrink-0 text-text-secondary"
-        />
-      </Link>
+      <SentFormRowLink
+        detail={`at ${formatClockTime(sentAt, timeZone)}`}
+        href={sentCheckInFormPath(form.id)}
+        sentAt={sentAt}
+        timeZone={timeZone}
+      />
     </li>
   );
 }
