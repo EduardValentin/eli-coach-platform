@@ -58,6 +58,7 @@ const SPOOFABLE_CLIENT_HEADERS = [
   "X-Appengine-User-Ip",
   "X-Client-Ip",
   "X-Cluster-Client-Ip",
+  "Forwarded",
   "X-Forwarded",
   "X-Umami-Client-Ip",
   "X-Umami-Client-Country",
