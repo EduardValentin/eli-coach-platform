@@ -5,10 +5,10 @@ import { describe, expect, it } from "vitest";
 
 import { collectPageProblems } from "./page-problems";
 
-const PAGE_URL = "http://localhost:3100/coach/clients";
-const APP_SCRIPT_URL = "http://localhost:3100/app/root.tsx";
+const PAGE_URL = "http://localhost:3000/coach/clients";
+const APP_SCRIPT_URL = "http://localhost:3000/app/root.tsx";
 const PRELOADED_FONT_WARNING =
-  "The resource http://localhost:3100/@fs/Users/coach/eli-coach-platform/node_modules/.pnpm/@fontsource-variable+dm-sans@5.3.0/node_modules/@fontsource-variable/dm-sans/files/dm-sans-latin-wght-normal.woff2 was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally.";
+  "The resource http://localhost:3000/@fs/Users/coach/eli-coach-platform/node_modules/.pnpm/@fontsource-variable+dm-sans@5.3.0/node_modules/@fontsource-variable/dm-sans/files/dm-sans-latin-wght-normal.woff2 was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally.";
 const CLERK_DEVELOPMENT_KEYS_WARNING =
   "Clerk: Clerk has been loaded with development keys. Development instances have strict usage limits and should not be used when deploying your application to production.";
 
@@ -39,7 +39,7 @@ describe("collectPageProblems", () => {
     [
       "a preload warning for a file that is not a font",
       "warning",
-      "The resource http://localhost:3100/app/root.tsx was preloaded using link preload but not used within a few seconds from the window's load event.",
+      "The resource http://localhost:3000/app/root.tsx was preloaded using link preload but not used within a few seconds from the window's load event.",
     ],
   ])("reports %s the application logs", (_name, type, text) => {
     // arrange
