@@ -6,6 +6,7 @@ import type { SessionAccount } from "~/bounded-contexts/access/public/session";
 
 import { PostgresNotificationInboxRepository } from "~/bounded-contexts/clients/notifications/adapters/outbound/persistence/postgres-notification-inbox-repository.server";
 import { ClientBellFacadeAdapter } from "~/bounded-contexts/clients/notifications/adapters/inbound/facades/client-bell-facade-adapter.server";
+import { CoachBellFacadeAdapter } from "~/bounded-contexts/clients/notifications/adapters/inbound/facades/coach-bell-facade-adapter.server";
 import { createRequestArgs } from "~/composition-root/test-support/request-args";
 
 import {
@@ -44,6 +45,17 @@ describe("composeNotificationInbox", () => {
 
     // assert
     expect(facades.clientBellFacade).toBeInstanceOf(ClientBellFacadeAdapter);
+  });
+
+  it("hands out the coach bell facade other contexts record the coach's items through", () => {
+    // arrange
+    const database = {} as DatabaseClient;
+
+    // act
+    const { facades } = composeNotificationInbox({ database });
+
+    // assert
+    expect(facades.coachBellFacade).toBeInstanceOf(CoachBellFacadeAdapter);
   });
 });
 
