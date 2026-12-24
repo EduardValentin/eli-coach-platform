@@ -22,6 +22,7 @@ import { useWaitlistReadFetcher } from "~/bounded-contexts/sales/waitlist/ui/pub
 
 import { PublicLayout, type PublicContentFrame } from "./public-layout";
 import { loader } from "./layout.server";
+import { VisitorAnalyticsTracker } from "./visitor-analytics/visitor-analytics-tracker";
 
 export { loader };
 
@@ -66,6 +67,7 @@ export default function PublicLayoutRoute() {
     session,
     savedStoreCurrency,
     storePath,
+    visitorAnalytics,
     waitlist: shellWaitlist,
   } = useLoaderData<typeof loader>();
   const location = useLocation();
@@ -95,6 +97,9 @@ export default function PublicLayoutRoute() {
         />
       </PublicLayout>
       <StoreCartDrawer botDetection={botDetection} />
+      {visitorAnalytics && (
+        <VisitorAnalyticsTracker config={visitorAnalytics} />
+      )}
     </StoreCartProvider>
   );
 }
