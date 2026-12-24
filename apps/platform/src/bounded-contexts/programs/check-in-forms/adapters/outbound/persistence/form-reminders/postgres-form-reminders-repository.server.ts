@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { and, asc, eq, isNull, lte, or, sql } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 
 import type { DatabaseClient } from "~/shared/database";
 import type {
@@ -13,9 +13,17 @@ import {
   checkInFormDueNoticesTable,
   checkInFormRemindersTable,
 } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/persistence/schema.server";
+import { NoticeEmailRecords } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/persistence/notice-emails/notice-email-records.server";
 
 export class PostgresFormRemindersRepository implements FormRemindersPort {
-  constructor(private readonly database: DatabaseClient) {}
+  private readonly noticeEmailRecords: NoticeEmailRecords;
+
+  constructor(private readonly database: DatabaseClient) {
+    this.noticeEmailRecords = new NoticeEmailRecords(
+      database,
+      checkInFormRemindersTable,
+    );
+  }
 
   private get executor() {
     return executorOf(this.database);
@@ -56,79 +64,30 @@ export class PostgresFormRemindersRepository implements FormRemindersPort {
         checkInFormDueNoticesTable,
         eq(checkInFormDueNoticesTable.id, checkInFormRemindersTable.noticeId),
       )
-      .where(this.awaitsAttempt(lastAttemptUntil))
+      .where(this.noticeEmailRecords.awaitsAttempt(lastAttemptUntil))
       .orderBy(
         asc(checkInFormRemindersTable.remindedAt),
         asc(checkInFormRemindersTable.id),
       );
   }
 
-  async claimAttempt({
-    id,
-    lastAttemptUntil,
-    at,
-  }: Parameters<FormRemindersPort["claimAttempt"]>[0]): Promise<
-    "claimed" | "taken"
-  > {
-    const claimed = await this.executor
-      .update(checkInFormRemindersTable)
-      .set({
-        emailAttempts: sql`${checkInFormRemindersTable.emailAttempts} + 1`,
-        emailFirstAttemptAt: sql`coalesce(${checkInFormRemindersTable.emailFirstAttemptAt}, ${at.toISOString()}::timestamptz)`,
-        emailLastAttemptAt: at,
-      })
-      .where(
-        and(
-          eq(checkInFormRemindersTable.id, id),
-          this.awaitsAttempt(lastAttemptUntil),
-        ),
-      )
-      .returning({ id: checkInFormRemindersTable.id });
-
-    return claimed.length === 0 ? "taken" : "claimed";
+  claimAttempt(
+    claim: Parameters<FormRemindersPort["claimAttempt"]>[0],
+  ): Promise<"claimed" | "taken"> {
+    return this.noticeEmailRecords.claimAttempt(claim);
   }
 
-  async recordSent(id: string): Promise<void> {
-    await this.executor
-      .update(checkInFormRemindersTable)
-      .set({ emailStatus: "sent" })
-      .where(eq(checkInFormRemindersTable.id, id));
+  recordSent(id: string): Promise<void> {
+    return this.noticeEmailRecords.recordSent(id);
   }
 
-  async recordAttemptFailure({
-    id,
-    failure,
-  }: Parameters<FormRemindersPort["recordAttemptFailure"]>[0]): Promise<void> {
-    await this.executor
-      .update(checkInFormRemindersTable)
-      .set({ emailLastFailure: failure })
-      .where(this.isWaiting(id));
+  recordAttemptFailure(
+    outcome: Parameters<FormRemindersPort["recordAttemptFailure"]>[0],
+  ): Promise<void> {
+    return this.noticeEmailRecords.recordAttemptFailure(outcome);
   }
 
-  async close({
-    id,
-    status,
-  }: Parameters<FormRemindersPort["close"]>[0]): Promise<void> {
-    await this.executor
-      .update(checkInFormRemindersTable)
-      .set({ emailStatus: status })
-      .where(this.isWaiting(id));
-  }
-
-  private awaitsAttempt(lastAttemptUntil: Date) {
-    return and(
-      eq(checkInFormRemindersTable.emailStatus, "waiting"),
-      or(
-        isNull(checkInFormRemindersTable.emailLastAttemptAt),
-        lte(checkInFormRemindersTable.emailLastAttemptAt, lastAttemptUntil),
-      ),
-    );
-  }
-
-  private isWaiting(id: string) {
-    return and(
-      eq(checkInFormRemindersTable.id, id),
-      eq(checkInFormRemindersTable.emailStatus, "waiting"),
-    );
+  close(outcome: Parameters<FormRemindersPort["close"]>[0]): Promise<void> {
+    return this.noticeEmailRecords.close(outcome);
   }
 }
