@@ -18,6 +18,7 @@ import {
   StoreCheckInFormAttachmentFileUseCase,
 } from "~/bounded-contexts/programs/check-in-forms/domain/check-in-form";
 import { SaveFormDueNoticesUseCase } from "~/bounded-contexts/programs/check-in-forms/domain/form-due-notice";
+import { SaveFormRemindersUseCase } from "~/bounded-contexts/programs/check-in-forms/domain/form-reminder";
 import { SendNoticeEmailsUseCase } from "~/bounded-contexts/programs/check-in-forms/domain/notice-email";
 import type { ProductEmailPort } from "~/shared/email/index.server";
 import type { LoggerPort } from "~/shared/logging/logger-port.server";
@@ -43,10 +44,15 @@ import type { CheckInFormsFeature } from "~/bounded-contexts/programs/check-in-f
 import { ClientsClientContactAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/clients/clients-client-contact-adapter.server";
 import { ClientsClientMomentsAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/clients/clients-client-moments-adapter.server";
 import { ClientsFormDueBellAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/clients/clients-form-due-bell-adapter.server";
+import { ClientsFormReminderBellAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/clients/clients-form-reminder-bell-adapter.server";
 import { ClientsClientTimeZoneAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/clients/clients-client-time-zone-adapter.server";
 import { ClientsOwnClientAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/clients/clients-own-client-adapter.server";
 import { ClientsWeeklyCallsAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/clients/clients-weekly-calls-adapter.server";
-import { EmailFormDueAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/email/email-form-due-adapter.server";
+import {
+  EmailNoticeAdapter,
+  FORM_DUE_EMAIL,
+  FORM_REMINDER_EMAIL,
+} from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/email/email-notice-adapter.server";
 import { CheckInFormsIncidentsAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/logging/check-in-forms-incidents-adapter.server";
 import { SharpAttachmentContentsAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/files/sharp-attachment-contents-adapter.server";
 import { WallClockZonedDaysAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/clock/wall-clock-zoned-days-adapter";
@@ -55,6 +61,7 @@ import { PostgresCheckInFormAttachmentsRepository } from "~/bounded-contexts/pro
 import { PostgresCheckInFormsRepository } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/persistence/check-in-forms/postgres-check-in-forms-repository.server";
 import { CheckInFormIdsAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/persistence/check-in-forms/check-in-form-ids-adapter.server";
 import { PostgresFormDueNoticesRepository } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/persistence/form-due-notices/postgres-form-due-notices-repository.server";
+import { PostgresFormRemindersRepository } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/persistence/form-reminders/postgres-form-reminders-repository.server";
 import { PostgresUnfinishedCheckInFormsRepository } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/persistence/unfinished-check-in-forms/postgres-unfinished-check-in-forms-repository.server";
 import { SalesCoachingEndedAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/sales/sales-coaching-ended-adapter.server";
 import { TrainingProgramsPublishedProgramAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/training-programs/training-programs-published-program-adapter.server";
@@ -145,15 +152,29 @@ export function composeCheckInFormsFeature(
     clockPort: handles.clockPort,
     unitOfWork,
   });
-  const sendFormDueEmailsUseCase = new SendNoticeEmailsUseCase({
-    noticeEmailsPort: formDueNoticesPort,
-    noticeEmailDeliveryPort: new EmailFormDueAdapter(handles.productEmailPort, {
-      appBasePath: handles.appBasePath,
-      contactEmail: handles.contactEmail,
-      publicAppUrl: handles.publicAppUrl,
-    }),
-    noticeEmailIncidentsPort:
-      checkInFormsIncidentsAdapter.formDueEmailIncidents,
+  const formRemindersPort = new PostgresFormRemindersRepository(
+    handles.database,
+  );
+  const saveFormRemindersUseCase = new SaveFormRemindersUseCase({
+    publishedProgramPort: formReads.publishedProgramPort,
+    clientMomentsPort,
+    checkInFormsPort: postgresCheckInFormsRepository,
+    coachingEndedPort: formWrites.coachingEndedPort,
+    formDueNoticesPort,
+    formRemindersPort,
+    formReminderBellPort: new ClientsFormReminderBellAdapter(
+      handles.clientBellFacade,
+    ),
+    formReminderIncidentsPort: checkInFormsIncidentsAdapter,
+    clockPort: handles.clockPort,
+    unitOfWork,
+  });
+  const noticeEmailOptions = {
+    appBasePath: handles.appBasePath,
+    contactEmail: handles.contactEmail,
+    publicAppUrl: handles.publicAppUrl,
+  };
+  const noticeEmailSending = {
     clientContactPort: new ClientsClientContactAdapter(
       handles.clientLookupFacade,
     ),
@@ -161,6 +182,28 @@ export function composeCheckInFormsFeature(
     checkInFormsPort: postgresCheckInFormsRepository,
     coachingEndedPort: formWrites.coachingEndedPort,
     clockPort: handles.clockPort,
+  };
+  const sendFormDueEmailsUseCase = new SendNoticeEmailsUseCase({
+    ...noticeEmailSending,
+    noticeEmailsPort: formDueNoticesPort,
+    noticeEmailDeliveryPort: new EmailNoticeAdapter(
+      handles.productEmailPort,
+      noticeEmailOptions,
+      FORM_DUE_EMAIL,
+    ),
+    noticeEmailIncidentsPort:
+      checkInFormsIncidentsAdapter.formDueEmailIncidents,
+  });
+  const sendReminderEmailsUseCase = new SendNoticeEmailsUseCase({
+    ...noticeEmailSending,
+    noticeEmailsPort: formRemindersPort,
+    noticeEmailDeliveryPort: new EmailNoticeAdapter(
+      handles.productEmailPort,
+      noticeEmailOptions,
+      FORM_REMINDER_EMAIL,
+    ),
+    noticeEmailIncidentsPort:
+      checkInFormsIncidentsAdapter.reminderEmailIncidents,
   });
 
   const feature: CheckInFormsFeature = {
@@ -279,7 +322,9 @@ export function composeCheckInFormsFeature(
         everyMs: 5 * 60 * 1000,
         run: eachPassInTurn(
           () => saveFormDueNoticesUseCase.execute(),
+          () => saveFormRemindersUseCase.execute(),
           () => sendFormDueEmailsUseCase.execute(),
+          () => sendReminderEmailsUseCase.execute(),
         ),
       },
     ],

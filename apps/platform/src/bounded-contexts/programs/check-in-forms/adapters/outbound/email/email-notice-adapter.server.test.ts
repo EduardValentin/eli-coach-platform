@@ -5,7 +5,11 @@ import {
   type ProductEmailPort,
 } from "~/shared/email/index.server";
 
-import { EmailFormDueAdapter } from "./email-form-due-adapter.server";
+import {
+  EmailNoticeAdapter,
+  FORM_DUE_EMAIL,
+  FORM_REMINDER_EMAIL,
+} from "./email-notice-adapter.server";
 
 const NOTICE = {
   id: "0b5f2f0e-3a1c-4c47-9a57-8f2d7f1e6a01",
@@ -21,12 +25,31 @@ const DELIVERY = {
   client: { firstName: "Sofia", email: "sofia@example.com" },
 };
 
+const REMINDER_DELIVERY = {
+  email: {
+    id: "5d0c7f0a-6f0e-4b52-9d3c-1f6a2b7c8d90",
+    noticeId: NOTICE.id,
+    clientId: NOTICE.clientId,
+    lastFormId: null,
+    remindedAt: new Date("2027-01-02T08:00:00.000Z"),
+    emailAttempts: 1,
+    emailFirstAttemptAt: new Date("2027-01-02T08:00:00.000Z"),
+  },
+  client: DELIVERY.client,
+};
+
+const OPTIONS = {
+  appBasePath: "/app",
+  contactEmail: "contact@evoa.fit",
+  publicAppUrl: "https://evoa.fit",
+};
+
 function createFormDueEmail(productEmailPort: ProductEmailPort) {
-  return new EmailFormDueAdapter(productEmailPort, {
-    appBasePath: "/app",
-    contactEmail: "contact@evoa.fit",
-    publicAppUrl: "https://evoa.fit",
-  });
+  return new EmailNoticeAdapter(productEmailPort, OPTIONS, FORM_DUE_EMAIL);
+}
+
+function createFormReminderEmail(productEmailPort: ProductEmailPort) {
+  return new EmailNoticeAdapter(productEmailPort, OPTIONS, FORM_REMINDER_EMAIL);
 }
 
 function sendingThrough(send: ProductEmailPort["send"]) {
@@ -50,7 +73,7 @@ function lateSend(): LateSend {
   return { result, ...settle };
 }
 
-describe("EmailFormDueAdapter", () => {
+describe("EmailNoticeAdapter", () => {
   beforeEach(() => {
     vi.useFakeTimers({ now: NOTICE.noticedAt });
   });
@@ -77,6 +100,30 @@ describe("EmailFormDueAdapter", () => {
       }),
     ]);
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("emails a reminder keyed by the reminder, dated by the year she was reminded", async () => {
+    // arrange
+    const productEmail = new InMemoryProductEmailAdapter();
+
+    // act
+    const delivery =
+      await createFormReminderEmail(productEmail).deliver(REMINDER_DELIVERY);
+
+    // assert
+    expect(delivery).toBe("sent");
+    expect(productEmail.sent).toEqual([
+      expect.objectContaining({
+        to: "sofia@example.com",
+        replyTo: "contact@evoa.fit",
+        idempotencyKey: `check-in-form-reminder:${REMINDER_DELIVERY.email.id}`,
+        subject: "Your check-in form is still due",
+        html: expect.stringContaining(
+          'href="https://evoa.fit/app/client/program/check-in-form"',
+        ),
+        text: expect.stringContaining("© 2027 Evoa Fitness"),
+      }),
+    ]);
   });
 
   it("links to her check-in form under the app base path", async () => {

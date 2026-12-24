@@ -27,9 +27,7 @@ export class CheckInFormsIncidentsAdapter
           noticeId: id,
           errorCategory: "check_in_form_due_email_attempt_failed",
           failure,
-          ...(cause === undefined
-            ? {}
-            : { errorClass: errorClassOf(cause), ...errorCodeOf(cause) }),
+          ...this.causeFieldsOf(cause),
         },
       );
     },
@@ -40,6 +38,32 @@ export class CheckInFormsIncidentsAdapter
           clientId,
           noticeId: id,
           errorCategory: "check_in_form_due_email_given_up",
+          attempts,
+        },
+      );
+    },
+  };
+
+  readonly reminderEmailIncidents: NoticeEmailIncidentsPort = {
+    emailAttemptFailed: ({ clientId, id, failure, cause }) => {
+      this.loggerPort.warn(
+        "An attempt to email a check-in form's reminder failed; a later check tries again.",
+        {
+          clientId,
+          reminderId: id,
+          errorCategory: "check_in_form_reminder_email_attempt_failed",
+          failure,
+          ...this.causeFieldsOf(cause),
+        },
+      );
+    },
+    emailGivenUp: ({ clientId, id, attempts }) => {
+      this.loggerPort.error(
+        "A check-in form's reminder email was given up; she has only the bell notification.",
+        {
+          clientId,
+          reminderId: id,
+          errorCategory: "check_in_form_reminder_email_given_up",
           attempts,
         },
       );
@@ -98,5 +122,11 @@ export class CheckInFormsIncidentsAdapter
         ...errorCodeOf(cause),
       },
     );
+  }
+
+  private causeFieldsOf(cause: unknown) {
+    return cause === undefined
+      ? {}
+      : { errorClass: errorClassOf(cause), ...errorCodeOf(cause) };
   }
 }
