@@ -65,7 +65,7 @@ function useSendPageViews(scriptSrc: string) {
     const pageView = {
       address: buildPageAddress({ pathname, search }),
       pathname,
-      referrer: previous?.address ?? readUnsentExternalReferrer(),
+      referrer: previous?.pathname ?? readUnsentExternalReferrer(),
       title: document.title,
     };
 

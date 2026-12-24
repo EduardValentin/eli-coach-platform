@@ -85,7 +85,7 @@ describe("visitor analytics tracker", () => {
     // assert
     expect(sentPageViews()).toMatchObject([
       { url: "/pricing?utm_source=ig" },
-      { referrer: "/pricing?utm_source=ig", url: "/privacy" },
+      { referrer: "/pricing", url: "/privacy" },
     ]);
   });
 
@@ -194,7 +194,7 @@ describe("visitor analytics tracker", () => {
         url: "/pricing?utm_source=ig",
       },
       {
-        referrer: "/pricing?utm_source=ig",
+        referrer: "/pricing",
         title: "Privacy",
         url: "/privacy",
       },
