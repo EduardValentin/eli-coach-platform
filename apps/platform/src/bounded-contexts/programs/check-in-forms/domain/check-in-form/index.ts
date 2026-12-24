@@ -70,6 +70,7 @@ export type { FormIncidentsPort } from "./form-incidents-port";
 export type { NextSend, SentForm, WeeklyCall } from "./form-turn";
 export type { OwnClientPort } from "./own-client-port";
 export type {
+  ClientPublishedProgram,
   PublishedProgram,
   PublishedProgramPort,
 } from "./published-program-port";

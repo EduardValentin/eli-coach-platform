@@ -49,13 +49,13 @@ const HEADER_LAYOUTS: Record<BellLayout, BellHeaderLayout> = {
   popover: {
     checkIconSize: 12,
     frame: "border-stroke-quiet p-4 px-3",
-    markAll: "",
+    markAll: "-my-4",
     title: "text-sm",
   },
   sheet: {
     checkIconSize: 14,
-    frame: "border-stroke-faint px-5 pt-2 pb-3",
-    markAll: "min-h-10 px-2",
+    frame: "flex-wrap border-stroke-faint px-5 pt-2 pb-3",
+    markAll: "-my-1 px-2",
     title: "text-base",
   },
 };
@@ -196,9 +196,10 @@ function BellHeader(props: BellHeaderProps) {
       {unreadCount > 0 && (
         <button
           className={cn(
-            "flex items-center gap-1 text-xs font-semibold text-primary transition-colors hover:text-primary-hover",
+            "flex min-h-12 items-center gap-1 text-xs font-semibold text-primary transition-colors hover:text-primary-hover",
             styles.markAll,
           )}
+          data-focus-inset
           onClick={onMarkAllRead}
           type="button"
         >

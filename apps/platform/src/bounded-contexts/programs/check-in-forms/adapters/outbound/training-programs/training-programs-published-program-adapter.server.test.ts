@@ -15,6 +15,7 @@ function publishedProgramFacadeOver(published: PublishedProgramDto | null) {
 
       return published;
     },
+    publishedPrograms: async () => [],
   };
 
   return { publishedProgramFacade, asked };
@@ -47,5 +48,29 @@ describe("TrainingProgramsPublishedProgramAdapter.findFor", () => {
     expect(none).toBeNull();
     expect(published.asked).toEqual(["client-1"]);
     expect(unpublished.asked).toEqual(["client-2"]);
+  });
+});
+
+describe("TrainingProgramsPublishedProgramAdapter.listAll", () => {
+  it("reads each client's day 1 as a date", async () => {
+    // arrange
+    const adapter = new TrainingProgramsPublishedProgramAdapter({
+      publishedProgramOf: async () => null,
+      publishedPrograms: async () => [
+        {
+          clientId: "client-1",
+          programId: "program-1",
+          dayOne: "2026-12-04T12:00:00.000Z",
+        },
+      ],
+    });
+
+    // act
+    const programs = await adapter.listAll();
+
+    // assert
+    expect(programs).toEqual([
+      { clientId: "client-1", dayOne: new Date("2026-12-04T12:00:00.000Z") },
+    ]);
   });
 });

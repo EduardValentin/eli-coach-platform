@@ -14,13 +14,23 @@ import {
 } from "vitest";
 
 import { ApiIntegrationTestSuite } from "~integration-test-config/api-integration-test-suite";
+import {
+  MARIA,
+  MARIA_OWN,
+} from "~integration-test-config/check-in-forms-journey";
 import { ClientOnboardingJourney } from "~integration-test-config/client-onboarding-journey";
 import {
   COACH_SESSION,
   PlatformRig,
 } from "~integration-test-config/platform-rig";
-import { SubscriptionsJourney } from "~integration-test-config/subscriptions-journey";
-import { TrainingProgramsJourney } from "~integration-test-config/training-programs-journey";
+import {
+  SECOND_PURCHASE,
+  SubscriptionsJourney,
+} from "~integration-test-config/subscriptions-journey";
+import {
+  PREFILLED_BEGINNER_SETUP,
+  TrainingProgramsJourney,
+} from "~integration-test-config/training-programs-journey";
 
 import { PostgresProgramStoreRepository } from "./postgres-program-store-repository.server";
 
@@ -217,6 +227,30 @@ describe("PostgresProgramStoreRepository", () => {
         dayOne: VERSION_ONE_AT,
       },
       { number: 2, status: "draft", publishedAt: null, dayOne: VERSION_ONE_AT },
+    ]);
+  });
+
+  it("lists each client with a published version once, and none with only a draft", async () => {
+    // arrange
+    const clientId = await programs.beginnerPlanPublishedOn(VERSION_ONE_AT);
+    const draftOnlyClientId = await programs.approvedClient(
+      MARIA_OWN,
+      undefined,
+      { visitor: MARIA, purchase: SECOND_PURCHASE },
+    );
+    await programs.start(draftOnlyClientId, PREFILLED_BEGINNER_SETUP);
+    const repository = new PostgresProgramStoreRepository(
+      suite.postgres.applicationDatabase(),
+    );
+    const program = await storedProgram(repository, clientId);
+    await repository.addDraft(startedVersionOf(program));
+
+    // act
+    const published = await repository.listPublished();
+
+    // assert
+    expect(published).toEqual([
+      { clientId, programId: program.id, dayOne: VERSION_ONE_AT },
     ]);
   });
 });

@@ -241,6 +241,23 @@ describe("the notification bell's list", () => {
     ).toHaveFocus();
   });
 
+  it.each([
+    ["popover", DESKTOP_WIDTH],
+    ["phone sheet", PHONE_WIDTH],
+  ])("gives Mark all read a full touch target in the %s", async (_, width) => {
+    // arrange
+    viewportWidth = width;
+    renderBell({ items: [REQUESTED] });
+
+    // act
+    const bell = await openBell();
+
+    // assert
+    expect(
+      within(bell).getByRole("button", { name: "Mark all read" }),
+    ).toHaveClass("min-h-12");
+  });
+
   it("opens a row, closing the list without taking focus back to the bell", async () => {
     // arrange
     const onOpenItem = vi.fn();

@@ -28,7 +28,7 @@ export type ClientCheckInFormsReading =
 type ReadClientCheckInFormsUseCaseOptions = {
   clientTimeZonePort: ClientTimeZonePort;
   coachingEndedPort: CoachingEndedPort;
-  publishedProgramPort: PublishedProgramPort;
+  publishedProgramPort: Pick<PublishedProgramPort, "findFor">;
   weeklyCallsPort: WeeklyCallsPort;
   zonedDaysPort: ZonedDaysPort;
   checkInFormsPort: Pick<CheckInFormsPort, "listSent" | "listSentMomentsOf">;

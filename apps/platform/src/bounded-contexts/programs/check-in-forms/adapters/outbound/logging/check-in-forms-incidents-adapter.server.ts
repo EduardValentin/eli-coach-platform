@@ -2,10 +2,18 @@ import type {
   AttachmentIncidentsPort,
   FormIncidentsPort,
 } from "~/bounded-contexts/programs/check-in-forms/domain/check-in-form";
+import type { FormDueNoticeIncidentsPort } from "~/bounded-contexts/programs/check-in-forms/domain/form-due-notice";
+import {
+  errorClassOf,
+  errorCodeOf,
+} from "~/shared/logging/error-fields.server";
 import type { LoggerPort } from "~/shared/logging/logger-port.server";
 
 export class CheckInFormsIncidentsAdapter
-  implements AttachmentIncidentsPort, FormIncidentsPort
+  implements
+    AttachmentIncidentsPort,
+    FormIncidentsPort,
+    FormDueNoticeIncidentsPort
 {
   constructor(private readonly loggerPort: LoggerPort) {}
 
@@ -29,5 +37,56 @@ export class CheckInFormsIncidentsAdapter
       formId,
       requesterRole,
     });
+  }
+
+  noticeNotSaved({
+    clientId,
+    cause,
+  }: Parameters<FormDueNoticeIncidentsPort["noticeNotSaved"]>[0]) {
+    this.loggerPort.error(
+      "A check-in form's due notice could not be saved; the next check tries again.",
+      {
+        clientId,
+        errorCategory: "check_in_form_due_notice_not_saved",
+        errorClass: errorClassOf(cause),
+        ...errorCodeOf(cause),
+      },
+    );
+  }
+
+  emailAttemptFailed({
+    clientId,
+    noticeId,
+    failure,
+    cause,
+  }: Parameters<FormDueNoticeIncidentsPort["emailAttemptFailed"]>[0]) {
+    this.loggerPort.warn(
+      "An attempt to email a check-in form's due notice failed; a later check tries again.",
+      {
+        clientId,
+        noticeId,
+        errorCategory: "check_in_form_due_email_attempt_failed",
+        failure,
+        ...(cause === undefined
+          ? {}
+          : { errorClass: errorClassOf(cause), ...errorCodeOf(cause) }),
+      },
+    );
+  }
+
+  emailGivenUp({
+    clientId,
+    noticeId,
+    attempts,
+  }: Parameters<FormDueNoticeIncidentsPort["emailGivenUp"]>[0]) {
+    this.loggerPort.error(
+      "A check-in form's due email was given up; she has only the bell notification.",
+      {
+        clientId,
+        noticeId,
+        errorCategory: "check_in_form_due_email_given_up",
+        attempts,
+      },
+    );
   }
 }
