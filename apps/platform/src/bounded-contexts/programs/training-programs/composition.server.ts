@@ -5,6 +5,7 @@ import {
   DiscardProgramDraftUseCase,
   DismissWhatChangedUseCase,
   FindPublishedProgramUseCase,
+  ListPublishedProgramsUseCase,
   OpenOwnExerciseVideoUseCase,
   PublishProgramUseCase,
   ReadOwnExerciseUseCase,
@@ -82,13 +83,16 @@ type TrainingProgramsFacadesComposition = {
 export function composeTrainingProgramsFacades(handles: {
   database: DatabaseClient;
 }): TrainingProgramsFacadesComposition {
+  const programStorePort = new PostgresProgramStoreRepository(handles.database);
+
   return {
     handles: {
       publishedProgramFacade: new PublishedProgramFacadeAdapter({
         findPublishedProgramUseCase: new FindPublishedProgramUseCase({
-          programStorePort: new PostgresProgramStoreRepository(
-            handles.database,
-          ),
+          programStorePort,
+        }),
+        listPublishedProgramsUseCase: new ListPublishedProgramsUseCase({
+          programStorePort,
         }),
         unitOfWork: createUnitOfWork(handles.database),
       }),

@@ -19,7 +19,7 @@ export type OwnCheckInFormReading =
 
 type ReadOwnCheckInFormUseCaseOptions = {
   ownClientPort: OwnClientPort;
-  publishedProgramPort: PublishedProgramPort;
+  publishedProgramPort: Pick<PublishedProgramPort, "findFor">;
   weeklyCallsPort: WeeklyCallsPort;
   checkInFormsPort: Pick<CheckInFormsPort, "listSent">;
   clockPort: ClockPort;

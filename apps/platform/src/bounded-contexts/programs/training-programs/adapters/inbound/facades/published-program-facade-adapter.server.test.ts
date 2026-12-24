@@ -1,8 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
 
-import type { FindPublishedProgramUseCase } from "~/bounded-contexts/programs/training-programs/domain/program";
+import type {
+  FindPublishedProgramUseCase,
+  ListPublishedProgramsUseCase,
+} from "~/bounded-contexts/programs/training-programs/domain/program";
 
 import { PublishedProgramFacadeAdapter } from "./published-program-facade-adapter.server";
+
+const unusedListPublishedProgramsUseCase = {
+  execute: vi.fn(),
+} as unknown as ListPublishedProgramsUseCase;
 
 describe("PublishedProgramFacadeAdapter", () => {
   it("answers day 1 as an ISO instant", async () => {
@@ -15,6 +22,7 @@ describe("PublishedProgramFacadeAdapter", () => {
       findPublishedProgramUseCase: {
         execute,
       } as unknown as FindPublishedProgramUseCase,
+      listPublishedProgramsUseCase: unusedListPublishedProgramsUseCase,
       unitOfWork: (work) => work(),
     });
 
@@ -35,6 +43,7 @@ describe("PublishedProgramFacadeAdapter", () => {
       findPublishedProgramUseCase: {
         execute: vi.fn().mockResolvedValue(null),
       } as unknown as FindPublishedProgramUseCase,
+      listPublishedProgramsUseCase: unusedListPublishedProgramsUseCase,
       unitOfWork: (work) => work(),
     });
 
@@ -43,5 +52,36 @@ describe("PublishedProgramFacadeAdapter", () => {
 
     // assert
     expect(answer).toBeNull();
+  });
+
+  it("answers every published program with day 1 as an ISO instant", async () => {
+    // arrange
+    const adapter = new PublishedProgramFacadeAdapter({
+      findPublishedProgramUseCase: {
+        execute: vi.fn(),
+      } as unknown as FindPublishedProgramUseCase,
+      listPublishedProgramsUseCase: {
+        execute: vi.fn().mockResolvedValue([
+          {
+            clientId: "client-1",
+            programId: "program-1",
+            dayOne: new Date("2026-12-04T12:00:00.000Z"),
+          },
+        ]),
+      } as unknown as ListPublishedProgramsUseCase,
+      unitOfWork: (work) => work(),
+    });
+
+    // act
+    const answer = await adapter.publishedPrograms();
+
+    // assert
+    expect(answer).toEqual([
+      {
+        clientId: "client-1",
+        programId: "program-1",
+        dayOne: "2026-12-04T12:00:00.000Z",
+      },
+    ]);
   });
 });
