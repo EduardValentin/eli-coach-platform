@@ -404,6 +404,7 @@ export function PublicWorkouts() {
     <section
       aria-label="Workouts that support your body"
       className="bg-surface-base pt-24 pb-20"
+      data-visitor-section="Workouts"
     >
       <div
         className="mx-auto w-full max-w-stage px-6 lg:px-24"

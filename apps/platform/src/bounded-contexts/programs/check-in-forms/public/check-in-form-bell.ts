@@ -1,15 +1,23 @@
 import { z } from "zod";
 
+type DueForm = { clientId: string; lastFormId: string | null };
+
 export const CHECK_IN_FORM_BELL_KINDS = {
   due: "check-in-form.due",
+  reminder: "check-in-form.reminder",
   sent: "check-in-form.sent",
 } as const;
 
-export function checkInFormDueOnceKey(due: {
-  clientId: string;
-  lastFormId: string | null;
-}): string {
-  return `check-in-form:${due.clientId}:after:${due.lastFormId ?? "none"}:due`;
+export function checkInFormDueOnceKey(due: DueForm): string {
+  return `${dueFormKey(due)}:due`;
+}
+
+export function checkInFormReminderOnceKey(due: DueForm): string {
+  return `${dueFormKey(due)}:reminder`;
+}
+
+function dueFormKey({ clientId, lastFormId }: DueForm): string {
+  return `check-in-form:${clientId}:after:${lastFormId ?? "none"}`;
 }
 
 export function checkInFormSentOnceKey(formId: string): string {

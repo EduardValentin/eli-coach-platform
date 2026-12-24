@@ -18,6 +18,7 @@ import {
   contextEntry,
   createRequestArgs,
 } from "~/composition-root/test-support/request-args";
+import type { VisitorAnalyticsConfig } from "~/shared/visitor-analytics/visitor-analytics";
 
 import { loader, shouldRevalidate } from "./layout";
 
@@ -49,8 +50,27 @@ describe("public layout loader", () => {
       session: { kind: "anonymous" },
       savedStoreCurrency: null,
       storePath: "/store",
+      visitorAnalytics: null,
       waitlist: presentWaitlist(liveWaitlist),
     });
+  });
+
+  it("hands the shell the visitor analytics configuration when it is set", async () => {
+    // arrange
+    const visitorAnalytics = {
+      websiteId: "6f1c2c1e-3b0a-4d58-9a51-0c7a5f1d2e3b",
+      scriptSrc: "/_va/script.js",
+    };
+    const args = createLoaderArgs({
+      session: { kind: "anonymous" },
+      visitorAnalytics,
+    });
+
+    // act
+    const loaderData = await loader(args);
+
+    // assert
+    expect(loaderData.visitorAnalytics).toEqual(visitorAnalytics);
   });
 
   it("hands the shell the currency the visitor's cookie chose", async () => {
@@ -247,6 +267,7 @@ function createLoaderArgs(options: {
   cookie?: string;
   journey?: ClientJourney;
   session: ResolvedSession;
+  visitorAnalytics?: VisitorAnalyticsConfig;
 }): LoaderFunctionArgs {
   const standing = options.journey
     ? {
@@ -270,6 +291,7 @@ function createLoaderArgs(options: {
         appBasePath: options.appBasePath ?? "/",
         botDetection: botDetectionConfig,
         publicAppUrl: "https://evoa.test",
+        visitorAnalytics: options.visitorAnalytics ?? null,
       }),
       contextEntry(clientPortalStandingContext, standing),
       contextEntry(waitlistContext, waitlist),

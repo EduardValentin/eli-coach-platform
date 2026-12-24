@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { and, asc, eq, isNull, lte, or, sql } from "drizzle-orm";
+import { and, asc, eq, isNull } from "drizzle-orm";
 
 import type { DatabaseClient } from "~/shared/database";
 import type {
@@ -10,9 +10,17 @@ import type {
 import { executorOf } from "~/shared/database/index.server";
 
 import { checkInFormDueNoticesTable } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/persistence/schema.server";
+import { NoticeEmailRecords } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/persistence/notice-emails/notice-email-records.server";
 
 export class PostgresFormDueNoticesRepository implements FormDueNoticesPort {
-  constructor(private readonly database: DatabaseClient) {}
+  private readonly noticeEmailRecords: NoticeEmailRecords;
+
+  constructor(private readonly database: DatabaseClient) {
+    this.noticeEmailRecords = new NoticeEmailRecords(
+      database,
+      checkInFormDueNoticesTable,
+    );
+  }
 
   private get executor() {
     return executorOf(this.database);
@@ -36,6 +44,31 @@ export class PostgresFormDueNoticesRepository implements FormDueNoticesPort {
     return saved.length === 0 ? "already-saved" : "saved";
   }
 
+  async findFor({
+    clientId,
+    lastFormId,
+  }: Parameters<FormDueNoticesPort["findFor"]>[0]): Promise<Pick<
+    FormDueNotice,
+    "id" | "noticedAt"
+  > | null> {
+    const [notice] = await this.executor
+      .select({
+        id: checkInFormDueNoticesTable.id,
+        noticedAt: checkInFormDueNoticesTable.noticedAt,
+      })
+      .from(checkInFormDueNoticesTable)
+      .where(
+        and(
+          eq(checkInFormDueNoticesTable.clientId, clientId),
+          lastFormId === null
+            ? isNull(checkInFormDueNoticesTable.lastFormId)
+            : eq(checkInFormDueNoticesTable.lastFormId, lastFormId),
+        ),
+      );
+
+    return notice ?? null;
+  }
+
   async listWaiting({
     lastAttemptUntil,
   }: Parameters<FormDueNoticesPort["listWaiting"]>[0]): Promise<
@@ -51,79 +84,30 @@ export class PostgresFormDueNoticesRepository implements FormDueNoticesPort {
         emailFirstAttemptAt: checkInFormDueNoticesTable.emailFirstAttemptAt,
       })
       .from(checkInFormDueNoticesTable)
-      .where(this.awaitsAttempt(lastAttemptUntil))
+      .where(this.noticeEmailRecords.awaitsAttempt(lastAttemptUntil))
       .orderBy(
         asc(checkInFormDueNoticesTable.noticedAt),
         asc(checkInFormDueNoticesTable.id),
       );
   }
 
-  async claimAttempt({
-    noticeId,
-    lastAttemptUntil,
-    at,
-  }: Parameters<FormDueNoticesPort["claimAttempt"]>[0]): Promise<
-    "claimed" | "taken"
-  > {
-    const claimed = await this.executor
-      .update(checkInFormDueNoticesTable)
-      .set({
-        emailAttempts: sql`${checkInFormDueNoticesTable.emailAttempts} + 1`,
-        emailFirstAttemptAt: sql`coalesce(${checkInFormDueNoticesTable.emailFirstAttemptAt}, ${at.toISOString()}::timestamptz)`,
-        emailLastAttemptAt: at,
-      })
-      .where(
-        and(
-          eq(checkInFormDueNoticesTable.id, noticeId),
-          this.awaitsAttempt(lastAttemptUntil),
-        ),
-      )
-      .returning({ id: checkInFormDueNoticesTable.id });
-
-    return claimed.length === 0 ? "taken" : "claimed";
+  claimAttempt(
+    claim: Parameters<FormDueNoticesPort["claimAttempt"]>[0],
+  ): Promise<"claimed" | "taken"> {
+    return this.noticeEmailRecords.claimAttempt(claim);
   }
 
-  async recordSent(noticeId: string): Promise<void> {
-    await this.executor
-      .update(checkInFormDueNoticesTable)
-      .set({ emailStatus: "sent" })
-      .where(eq(checkInFormDueNoticesTable.id, noticeId));
+  recordSent(id: string): Promise<void> {
+    return this.noticeEmailRecords.recordSent(id);
   }
 
-  async recordAttemptFailure({
-    noticeId,
-    failure,
-  }: Parameters<FormDueNoticesPort["recordAttemptFailure"]>[0]): Promise<void> {
-    await this.executor
-      .update(checkInFormDueNoticesTable)
-      .set({ emailLastFailure: failure })
-      .where(this.isWaiting(noticeId));
+  recordAttemptFailure(
+    outcome: Parameters<FormDueNoticesPort["recordAttemptFailure"]>[0],
+  ): Promise<void> {
+    return this.noticeEmailRecords.recordAttemptFailure(outcome);
   }
 
-  async close({
-    noticeId,
-    status,
-  }: Parameters<FormDueNoticesPort["close"]>[0]): Promise<void> {
-    await this.executor
-      .update(checkInFormDueNoticesTable)
-      .set({ emailStatus: status })
-      .where(this.isWaiting(noticeId));
-  }
-
-  private awaitsAttempt(lastAttemptUntil: Date) {
-    return and(
-      eq(checkInFormDueNoticesTable.emailStatus, "waiting"),
-      or(
-        isNull(checkInFormDueNoticesTable.emailLastAttemptAt),
-        lte(checkInFormDueNoticesTable.emailLastAttemptAt, lastAttemptUntil),
-      ),
-    );
-  }
-
-  private isWaiting(noticeId: string) {
-    return and(
-      eq(checkInFormDueNoticesTable.id, noticeId),
-      eq(checkInFormDueNoticesTable.emailStatus, "waiting"),
-    );
+  close(outcome: Parameters<FormDueNoticesPort["close"]>[0]): Promise<void> {
+    return this.noticeEmailRecords.close(outcome);
   }
 }

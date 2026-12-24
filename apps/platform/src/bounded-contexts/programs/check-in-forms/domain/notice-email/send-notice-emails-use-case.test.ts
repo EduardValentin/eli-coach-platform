@@ -2,13 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import { CalendarDay, type SentForm } from "../check-in-form";
 
-import type { FormDueEmailPort } from "./form-due-email-port";
-import type {
-  EmailFailure,
-  EmailStatus,
-  FormDueNotice,
-} from "./form-due-notice";
-import { SendFormDueEmailsUseCase } from "./send-form-due-emails-use-case";
+import type { EmailFailure, EmailStatus, NoticeEmail } from "./notice-email";
+import type { NoticeEmailDeliveryPort } from "./notice-email-delivery-port";
+import { SendNoticeEmailsUseCase } from "./send-notice-emails-use-case";
 
 const EIGHT_IN_BUCHAREST = "2026-12-18T06:00:00.000Z";
 const BUCHAREST_WINTER_OFFSET_MS = 2 * 60 * 60 * 1000;
@@ -16,13 +12,15 @@ const BUCHAREST_WINTER_OFFSET_MS = 2 * 60 * 60 * 1000;
 const ANA = "client-ana";
 const MARIA = "client-maria";
 
-type Delivery = Awaited<ReturnType<FormDueEmailPort["formDue"]>>;
-
-type SavedNotice = FormDueNotice & {
+type SavedNotice = NoticeEmail & {
   emailStatus: EmailStatus;
   emailLastAttemptAt: Date | null;
   emailLastFailure: EmailFailure | null;
 };
+
+type Delivery = Awaited<
+  ReturnType<NoticeEmailDeliveryPort<SavedNotice>["deliver"]>
+>;
 
 function noticeOf(
   clientId: string,
@@ -32,7 +30,6 @@ function noticeOf(
     id: `notice-of-${clientId}`,
     clientId,
     lastFormId: null,
-    noticedAt: new Date(EIGHT_IN_BUCHAREST),
     emailStatus: "waiting",
     emailAttempts: 0,
     emailFirstAttemptAt: null,
@@ -59,7 +56,7 @@ function formSent(id: string): SentForm {
   };
 }
 
-function createSendFormDueEmails(
+function createSendNoticeEmails(
   notices: SavedNotice[] = [noticeOf(ANA)],
   options: { deliver?: (clientFirstName: string) => Promise<Delivery> } = {},
 ) {
@@ -85,11 +82,11 @@ function createSendFormDueEmails(
     notices[index] = { ...notices[index]!, ...changes };
   };
 
-  const sendFormDueEmailsUseCase = new SendFormDueEmailsUseCase({
-    formDueNoticesPort: {
+  const sendNoticeEmailsUseCase = new SendNoticeEmailsUseCase({
+    noticeEmailsPort: {
       listWaiting: async ({ lastAttemptUntil }) =>
         notices.filter((notice) => isClaimable(notice, lastAttemptUntil)),
-      claimAttempt: async ({ noticeId, lastAttemptUntil, at }) => {
+      claimAttempt: async ({ id: noticeId, lastAttemptUntil, at }) => {
         const notice = notices.find(({ id }) => id === noticeId);
         if (
           state.claimedByAnotherCopy ||
@@ -112,16 +109,15 @@ function createSendFormDueEmails(
         }
         change(noticeId, { emailStatus: "sent" });
       },
-      recordAttemptFailure: async ({ noticeId, failure }) =>
-        change(noticeId, { emailLastFailure: failure }),
-      close: async ({ noticeId, status }) =>
-        change(noticeId, { emailStatus: status }),
+      recordAttemptFailure: async ({ id, failure }) =>
+        change(id, { emailLastFailure: failure }),
+      close: async ({ id, status }) => change(id, { emailStatus: status }),
     },
-    formDueEmailPort: {
-      formDue: async ({ noticeId, client }) => {
+    noticeEmailDeliveryPort: {
+      deliver: async ({ email, client }) => {
         emails.push({
           at: state.now.toISOString(),
-          noticeId,
+          noticeId: email.id,
           to: client.email,
         });
 
@@ -168,12 +164,12 @@ function createSendFormDueEmails(
     coachingEndedPort: {
       hasEnded: async (clientId) => state.endedCoaching.has(clientId),
     },
-    formDueNoticeIncidentsPort: {
-      emailAttemptFailed: (incident) => {
-        failures.push(incident);
+    noticeEmailIncidentsPort: {
+      emailAttemptFailed: ({ id, ...incident }) => {
+        failures.push({ noticeId: id, ...incident });
       },
-      emailGivenUp: (incident) => {
-        givenUp.push(incident);
+      emailGivenUp: ({ id, ...incident }) => {
+        givenUp.push({ noticeId: id, ...incident });
       },
     },
     clockPort: { now: () => state.now },
@@ -188,21 +184,21 @@ function createSendFormDueEmails(
     runAt: async (...instants: string[]) => {
       for (const instant of instants) {
         state.now = new Date(instant);
-        await sendFormDueEmailsUseCase.execute();
+        await sendNoticeEmailsUseCase.execute();
       }
     },
   };
 }
 
 type RecordState = Pick<
-  ReturnType<typeof createSendFormDueEmails>["state"],
+  ReturnType<typeof createSendNoticeEmails>["state"],
   "missingRecords" | "unreadableRecords"
 >;
 
-describe("SendFormDueEmailsUseCase", () => {
+describe("SendNoticeEmailsUseCase", () => {
   it("sends a waiting notice once and records it sent", async () => {
     // arrange
-    const { runAt, emails, notices, failures } = createSendFormDueEmails();
+    const { runAt, emails, notices, failures } = createSendNoticeEmails();
 
     // act
     await runAt(EIGHT_IN_BUCHAREST, "2026-12-18T07:00:00.000Z");
@@ -223,7 +219,7 @@ describe("SendFormDueEmailsUseCase", () => {
     "tries again 30 minutes after a %s attempt, not sooner, with the same notice id",
     async (failure) => {
       // arrange
-      const { runAt, emails, notices, failures } = createSendFormDueEmails(
+      const { runAt, emails, notices, failures } = createSendNoticeEmails(
         [noticeOf(ANA)],
         { deliver: async () => failure },
       );
@@ -257,7 +253,7 @@ describe("SendFormDueEmailsUseCase", () => {
 
   it("closes as failed at 23 hours after the first attempt, reports it, and sends nothing", async () => {
     // arrange
-    const { runAt, emails, notices, givenUp } = createSendFormDueEmails([
+    const { runAt, emails, notices, givenUp } = createSendNoticeEmails([
       noticeOf(ANA, {
         ...TRIED_ONCE,
         emailAttempts: 5,
@@ -278,7 +274,7 @@ describe("SendFormDueEmailsUseCase", () => {
 
   it("still tries just before 23 hours after the first attempt", async () => {
     // arrange
-    const { runAt, emails, givenUp } = createSendFormDueEmails([
+    const { runAt, emails, givenUp } = createSendNoticeEmails([
       noticeOf(ANA, {
         ...TRIED_ONCE,
         emailFirstAttemptAt: new Date("2026-12-18T10:00:00.000Z"),
@@ -295,7 +291,7 @@ describe("SendFormDueEmailsUseCase", () => {
 
   it("sends nothing between midnight and 8:00 her time and resumes at 8:00", async () => {
     // arrange
-    const { runAt, emails } = createSendFormDueEmails([noticeOf(ANA)], {
+    const { runAt, emails } = createSendNoticeEmails([noticeOf(ANA)], {
       deliver: async () => "unconfirmed",
     });
 
@@ -322,7 +318,7 @@ describe("SendFormDueEmailsUseCase", () => {
   ])("on %s", (_label, tried) => {
     it("closes as not needed when she has sent a form since", async () => {
       // arrange
-      const { runAt, state, emails, notices } = createSendFormDueEmails([
+      const { runAt, state, emails, notices } = createSendNoticeEmails([
         noticeOf(ANA, tried),
       ]);
       state.sentForms.set(ANA, [formSent("form-1")]);
@@ -337,7 +333,7 @@ describe("SendFormDueEmailsUseCase", () => {
 
     it("closes as not needed when her coaching has ended", async () => {
       // arrange
-      const { runAt, state, emails, notices } = createSendFormDueEmails([
+      const { runAt, state, emails, notices } = createSendNoticeEmails([
         noticeOf(ANA, tried),
       ]);
       state.endedCoaching.add(ANA);
@@ -353,7 +349,7 @@ describe("SendFormDueEmailsUseCase", () => {
 
   it("sends a notice that names the last form she sent", async () => {
     // arrange
-    const { runAt, state, notices } = createSendFormDueEmails([
+    const { runAt, state, notices } = createSendNoticeEmails([
       noticeOf(ANA, { lastFormId: "form-1" }),
     ]);
     state.sentForms.set(ANA, [formSent("form-1")]);
@@ -368,7 +364,7 @@ describe("SendFormDueEmailsUseCase", () => {
   it("sends nothing when another copy claimed the attempt", async () => {
     // arrange
     const { runAt, state, emails, notices, failures } =
-      createSendFormDueEmails();
+      createSendNoticeEmails();
     state.claimedByAnotherCopy = true;
 
     // act
@@ -382,9 +378,10 @@ describe("SendFormDueEmailsUseCase", () => {
 
   it("records a missing contact as a failure and still serves the next client", async () => {
     // arrange
-    const { runAt, state, emails, notices, failures } = createSendFormDueEmails(
-      [noticeOf(ANA), noticeOf(MARIA)],
-    );
+    const { runAt, state, emails, notices, failures } = createSendNoticeEmails([
+      noticeOf(ANA),
+      noticeOf(MARIA),
+    ]);
     state.withoutContact.add(ANA);
 
     // act
@@ -408,7 +405,7 @@ describe("SendFormDueEmailsUseCase", () => {
   it("records a thrown error as a failure and still serves the next client", async () => {
     // arrange
     const cause = new Error("connection reset");
-    const { runAt, notices, failures } = createSendFormDueEmails(
+    const { runAt, notices, failures } = createSendNoticeEmails(
       [noticeOf(ANA), noticeOf(MARIA)],
       {
         deliver: async (firstName) => {
@@ -443,7 +440,7 @@ describe("SendFormDueEmailsUseCase", () => {
   it("reports a client whose record cannot be read, counts the attempt and serves the next client", async () => {
     // arrange
     const cause = new Error("record unreadable");
-    const { runAt, state, notices, failures } = createSendFormDueEmails([
+    const { runAt, state, notices, failures } = createSendNoticeEmails([
       noticeOf(ANA),
       noticeOf(MARIA),
     ]);
@@ -471,9 +468,10 @@ describe("SendFormDueEmailsUseCase", () => {
 
   it("reports a client whose record is missing, counts the attempt and serves the next client", async () => {
     // arrange
-    const { runAt, state, emails, notices, failures } = createSendFormDueEmails(
-      [noticeOf(ANA), noticeOf(MARIA)],
-    );
+    const { runAt, state, emails, notices, failures } = createSendNoticeEmails([
+      noticeOf(ANA),
+      noticeOf(MARIA),
+    ]);
     state.missingRecords.add(ANA);
 
     // act
@@ -506,7 +504,7 @@ describe("SendFormDueEmailsUseCase", () => {
     it("tries every 30 minutes and gives up 23 hours after the first attempt", async () => {
       // arrange
       const { runAt, state, emails, notices, failures, givenUp } =
-        createSendFormDueEmails();
+        createSendNoticeEmails();
       breakRecord(state);
 
       // act
@@ -529,7 +527,7 @@ describe("SendFormDueEmailsUseCase", () => {
 
     it("sends her email at the next attempt after her record is back", async () => {
       // arrange
-      const { runAt, state, emails, notices } = createSendFormDueEmails();
+      const { runAt, state, emails, notices } = createSendNoticeEmails();
       breakRecord(state);
       await runAt(EIGHT_IN_BUCHAREST);
       state.unreadableRecords.clear();
@@ -546,7 +544,7 @@ describe("SendFormDueEmailsUseCase", () => {
 
   it("tries a claimed attempt with no recorded outcome again after 30 minutes", async () => {
     // arrange
-    const { runAt, state, emails, notices } = createSendFormDueEmails();
+    const { runAt, state, emails, notices } = createSendNoticeEmails();
     state.recordSentError = new Error("database gone");
     await runAt(EIGHT_IN_BUCHAREST);
     state.recordSentError = null;
@@ -564,7 +562,7 @@ describe("SendFormDueEmailsUseCase", () => {
 
   it("reads the time afresh for each client", async () => {
     // arrange
-    const { runAt, state, emails, notices } = createSendFormDueEmails(
+    const { runAt, state, emails, notices } = createSendNoticeEmails(
       [noticeOf(ANA), noticeOf(MARIA)],
       {
         deliver: async () => {

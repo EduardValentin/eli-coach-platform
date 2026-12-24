@@ -7,11 +7,11 @@ import {
   type PublishedProgramPort,
   type WeeklyCallsPort,
 } from "../check-in-form";
+import type { ClientClock, ClientMomentsPort } from "../client-moments-port";
 import type { ClockPort } from "../clock-port";
+import { FIRST_NOTICE_HOUR, lastFormOf } from "../notice-email";
 
-import type { ClientClock, ClientMomentsPort } from "./client-moments-port";
 import type { FormDueBellPort } from "./form-due-bell-port";
-import { FIRST_NOTICE_HOUR, lastFormOf } from "./form-due-notice";
 import type { FormDueNoticeIncidentsPort } from "./form-due-notice-incidents-port";
 import type { FormDueNoticesPort } from "./form-due-notices-port";
 

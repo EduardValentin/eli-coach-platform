@@ -9,11 +9,16 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createMemoryRouter, RouterProvider } from "react-router";
 
 import type { BotDetectionConfig } from "~/shared/submission-checks/bot-detection";
+import { sendVisitorEvent } from "~/shared/visitor-analytics/visitor-events";
 
 import type { WaitlistReducedPricingPlaces } from "~/bounded-contexts/sales/waitlist/domain/waitlist";
 import { presentWaitlist } from "~/bounded-contexts/sales/waitlist/ui/shared/waitlist-presentation";
 
 import { PublicFooterCta } from "./footer-cta";
+
+vi.mock("~/shared/visitor-analytics/visitor-events", () => ({
+  sendVisitorEvent: vi.fn(),
+}));
 
 const STATIC_BOT_DETECTION = {
   provider: "static",
@@ -87,6 +92,22 @@ function getFooterSubmitButton() {
 }
 
 describe("PublicFooterCta", () => {
+  it("reports a started form as Footer", async () => {
+    // arrange
+    const user = userEvent.setup();
+    vi.mocked(sendVisitorEvent).mockClear();
+    renderFooterCta({ reducedPricingPlaces: OPEN_PLACES, enabled: true });
+
+    // act
+    await user.type(getFooterEmailInput(), "e");
+
+    // assert
+    expect(sendVisitorEvent).toHaveBeenCalledExactlyOnceWith({
+      name: "Waitlist form started",
+      data: { placement: "Footer" },
+    });
+  });
+
   it("renders an enabled waitlist state when the places are known", () => {
     // arrange
     // act

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useFetcher, type FetcherSubmitFunction } from "react-router";
 
 import { useFragmentToken } from "~/shared/design-system/lib";
+import { sendVisitorEvent } from "~/shared/visitor-analytics/visitor-events";
 import { WAITLIST_CONFIRMATION_API_PATHS } from "~/bounded-contexts/sales/waitlist/public/paths";
 import {
   waitlistConfirmationRequestSchema,
@@ -11,6 +12,11 @@ import {
 } from "~/bounded-contexts/sales/waitlist/public/waitlist-confirmation";
 
 const CONFIRMATION_STORAGE_KEY = "waitlist:confirmation";
+
+const PRICING_LABELS = {
+  regular: "Regular pricing",
+  reserved: "Reserved spot",
+} as const;
 
 export type ConfirmationOutcome = WaitlistConfirmation["state"];
 
@@ -46,6 +52,17 @@ export function useWaitlistConfirmation() {
       );
     }
   }, [openingAttempt, readable, submitResolution, token]);
+
+  const confirmedPricing = confirmedPricingOf(confirmationData);
+
+  useEffect(() => {
+    if (confirmedPricing !== null) {
+      sendVisitorEvent({
+        name: "Waitlist email confirmed",
+        data: { pricing: confirmedPricing },
+      });
+    }
+  }, [confirmedPricing]);
 
   const confirm = useCallback(() => {
     postToken(
@@ -125,6 +142,14 @@ function phaseOf(input: {
   return confirmed.success
     ? { kind: "outcome", outcome: confirmed.data.state }
     : { kind: "ready", press: "failed" };
+}
+
+function confirmedPricingOf(confirmationData: unknown) {
+  const confirmed = waitlistConfirmationSchema.safeParse(confirmationData);
+
+  return confirmed.success && confirmed.data.state !== "invalid"
+    ? PRICING_LABELS[confirmed.data.state]
+    : null;
 }
 
 function isReadable(token: string): boolean {

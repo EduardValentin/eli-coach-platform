@@ -1,4 +1,4 @@
-import type { CalendarDay } from "../check-in-form";
+import type { CalendarDay } from "./check-in-form";
 
 export type ClientClock = {
   read(instant: Date): { day: CalendarDay; hour: number };

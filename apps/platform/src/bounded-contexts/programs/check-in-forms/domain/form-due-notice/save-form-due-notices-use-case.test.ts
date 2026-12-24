@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import { CalendarDay, type SentForm, type WeeklyCall } from "../check-in-form";
+import type { ClientClock } from "../client-moments-port";
 
-import type { ClientClock } from "./client-moments-port";
 import { SaveFormDueNoticesUseCase } from "./save-form-due-notices-use-case";
 
 const DAY_ONE = new Date("2026-12-04T12:00:00.000Z");
