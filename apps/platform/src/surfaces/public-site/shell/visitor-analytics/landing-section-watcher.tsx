@@ -8,6 +8,9 @@ import {
 import { createSectionStays, SECTION_HOLD_MS } from "./section-stays";
 
 const SECTION_NAME_ATTRIBUTE = "data-visitor-section";
+// Everything above the bottom edge counts as in view, so the last section is
+// whole only at the end of the page. The pixel below absorbs scroll rounding.
+const PAGE_END_MARGIN = "100000px 0px 1px 0px";
 
 export function LandingSectionWatcher(): null {
   useEffect(() => {
@@ -16,8 +19,13 @@ export function LandingSectionWatcher(): null {
     }
 
     const stays = createSectionStays();
+    const sections = Array.from(
+      document.querySelectorAll(`[${SECTION_NAME_ATTRIBUTE}]`),
+    );
+    const lastSection = sections.at(-1);
     // Neighbouring sections can overlap, so more than one can sit on the line.
     const sectionsOnMiddleLine = new Set<Element>();
+    let isAtPageEnd = false;
     let middleSection: string | null = null;
     let hold: ReturnType<typeof setTimeout> | undefined;
 
@@ -45,7 +53,23 @@ export function LandingSectionWatcher(): null {
 
       startHoldWhileVisible();
     };
-    const observer = new IntersectionObserver(
+    const noteMiddleSection = () => {
+      // On a tall screen the page ends before its last section reaches the middle.
+      const onMiddleLine = isAtPageEnd
+        ? lastSection
+        : Array.from(sectionsOnMiddleLine).at(-1);
+      const section =
+        onMiddleLine?.getAttribute(SECTION_NAME_ATTRIBUTE) ?? null;
+
+      if (section === middleSection) {
+        return;
+      }
+
+      middleSection = section;
+      stays.middleMovedTo(section);
+      startHoldWhileVisible();
+    };
+    const middleLineObserver = new IntersectionObserver(
       (entries) => {
         for (const { isIntersecting, target } of entries) {
           if (isIntersecting) {
@@ -55,29 +79,29 @@ export function LandingSectionWatcher(): null {
           }
         }
 
-        const section =
-          Array.from(sectionsOnMiddleLine)
-            .at(-1)
-            ?.getAttribute(SECTION_NAME_ATTRIBUTE) ?? null;
-
-        if (section === middleSection) {
-          return;
-        }
-
-        middleSection = section;
-        stays.middleMovedTo(section);
-        startHoldWhileVisible();
+        noteMiddleSection();
       },
       { rootMargin: "-50% 0px -50% 0px", threshold: 0 },
     );
+    const pageEndObserver = new IntersectionObserver(
+      (entries) => {
+        isAtPageEnd = entries.at(-1)?.intersectionRatio === 1;
+        noteMiddleSection();
+      },
+      { rootMargin: PAGE_END_MARGIN, threshold: 1 },
+    );
 
-    document
-      .querySelectorAll(`[${SECTION_NAME_ATTRIBUTE}]`)
-      .forEach((section) => observer.observe(section));
+    sections.forEach((section) => middleLineObserver.observe(section));
+
+    if (lastSection !== undefined) {
+      pageEndObserver.observe(lastSection);
+    }
+
     document.addEventListener("visibilitychange", noteVisibility);
 
     return () => {
-      observer.disconnect();
+      middleLineObserver.disconnect();
+      pageEndObserver.disconnect();
       clearTimeout(hold);
       document.removeEventListener("visibilitychange", noteVisibility);
       send(stays.left(performance.now()));

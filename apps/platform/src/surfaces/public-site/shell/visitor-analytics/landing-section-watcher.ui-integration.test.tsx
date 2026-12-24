@@ -54,7 +54,6 @@ describe("landing section watcher", () => {
     openLanding();
 
     // assert
-    expect(sectionObservers).toHaveLength(1);
     expect(sectionObservers[0].options).toEqual({
       rootMargin: "-50% 0px -50% 0px",
       threshold: 0,
@@ -155,6 +154,84 @@ describe("landing section watcher", () => {
     ]);
   });
 
+  it("takes the last section as the one on the middle line at the end of the page", () => {
+    // arrange
+    openLanding();
+    moveMiddleLine({ onto: "Workouts" });
+    passMs(5000);
+
+    // act
+    movePageEnd("into view");
+    passMs(999);
+    const sentBeforeASecond = sentEvents();
+    passMs(1);
+    passMs(3000);
+    changeVisibility("hidden");
+
+    // assert
+    expect(sentBeforeASecond).toEqual([{ name: "Section reached: Workouts" }]);
+    expect(sentEvents()).toEqual([
+      { name: "Section reached: Workouts" },
+      { name: "Section time: Workouts", data: { seconds: 5 } },
+      { name: "Section reached: Nutrition" },
+      { name: "Section time: Nutrition", data: { seconds: 3 } },
+    ]);
+  });
+
+  it("returns to the section on the middle line when the end of the page is left", () => {
+    // arrange
+    openLanding();
+    moveMiddleLine({ onto: "Workouts" });
+    passMs(1000);
+    movePageEnd("into view");
+    passMs(4000);
+
+    // act
+    movePageEnd("out of view");
+    passMs(1000);
+
+    // assert
+    expect(sentEvents()).toEqual([
+      { name: "Section reached: Workouts" },
+      { name: "Section reached: Nutrition" },
+      { name: "Section time: Nutrition", data: { seconds: 4 } },
+    ]);
+  });
+
+  it("sends nothing for the end of the page touched for under a second", () => {
+    // arrange
+    openLanding();
+    moveMiddleLine({ onto: "Workouts" });
+    passMs(5000);
+
+    // act
+    movePageEnd("into view");
+    passMs(600);
+    movePageEnd("out of view");
+    passMs(5000);
+
+    // assert
+    expect(sentEvents()).toEqual([{ name: "Section reached: Workouts" }]);
+  });
+
+  it("keeps the last section's stay when it also crosses the middle line", () => {
+    // arrange
+    openLanding();
+    moveMiddleLine({ onto: "Nutrition" });
+    passMs(3000);
+
+    // act
+    movePageEnd("into view");
+    passMs(3000);
+    changeVisibility("hidden");
+
+    // assert
+    expect(sentEvents()).toEqual([
+      { name: "Section reached: Nutrition" },
+      { name: "Section time: Nutrition", data: { seconds: 5 } },
+    ]);
+  });
+
   it("sends the section's time when the tab is hidden", () => {
     // arrange
     openLanding();
@@ -248,7 +325,7 @@ describe("landing section watcher", () => {
     const { unmount } = openLanding();
     moveMiddleLine({ onto: "Workouts" });
     passMs(5000);
-    const [observer] = sectionObservers;
+    const observers = [...sectionObservers];
 
     // act
     unmount();
@@ -260,7 +337,9 @@ describe("landing section watcher", () => {
       { name: "Section reached: Workouts" },
       { name: "Section time: Workouts", data: { seconds: 4 } },
     ]);
-    expect(observer.disconnect).toHaveBeenCalledTimes(1);
+    for (const observer of observers) {
+      expect(observer.disconnect).toHaveBeenCalledTimes(1);
+    }
   });
 
   it("drops a hold still pending on unmount", () => {
@@ -319,6 +398,32 @@ function moveMiddleLine(move: { off?: string; onto?: string }) {
 
   act(() => {
     observer.callback(entries, observer as unknown as IntersectionObserver);
+  });
+}
+
+function movePageEnd(position: "into view" | "out of view") {
+  const observer = sectionObservers.find(
+    ({ options }) => options.threshold === 1,
+  );
+
+  if (observer === undefined) {
+    throw new Error("Expected the end of the page to be watched.");
+  }
+
+  const [target] = observer.observed;
+
+  expect(observer.observed.map(sectionName)).toEqual([SECTION_NAMES.at(-1)]);
+  act(() => {
+    observer.callback(
+      [
+        {
+          intersectionRatio: position === "into view" ? 1 : 0.9,
+          isIntersecting: true,
+          target,
+        } as IntersectionObserverEntry,
+      ],
+      observer as unknown as IntersectionObserver,
+    );
   });
 }
 
