@@ -5,6 +5,7 @@ import {
   CalendarDay,
   type FormExpectation,
   type ReadClientCheckInFormsUseCase,
+  type ReadClientLatestSentCheckInFormUseCase,
   type ReadClientSentCheckInFormUseCase,
   type RecordCheckInFormOpeningUseCase,
 } from "~/bounded-contexts/programs/check-in-forms/domain/check-in-form";
@@ -91,6 +92,10 @@ function createController(
     .fn<ReadClientSentCheckInFormUseCase["execute"]>()
     .mockResolvedValue(FORM_READING);
 
+  const readLatestForm = vi
+    .fn<ReadClientLatestSentCheckInFormUseCase["execute"]>()
+    .mockResolvedValue({ ...FORM_READING, formId: FORM_ID });
+
   const recordOpening = vi
     .fn<RecordCheckInFormOpeningUseCase["execute"]>()
     .mockResolvedValue({ status: "recorded" });
@@ -98,6 +103,7 @@ function createController(
   return {
     readForm,
     readForms,
+    readLatestForm,
     recordOpening,
     coachCheckInFormsController: new CoachCheckInFormsController({
       readClientCheckInFormsUseCase: {
@@ -106,6 +112,9 @@ function createController(
       readClientSentCheckInFormUseCase: {
         execute: readForm,
       } as unknown as ReadClientSentCheckInFormUseCase,
+      readClientLatestSentCheckInFormUseCase: {
+        execute: readLatestForm,
+      } as unknown as ReadClientLatestSentCheckInFormUseCase,
       recordCheckInFormOpeningUseCase: {
         execute: recordOpening,
       } as unknown as RecordCheckInFormOpeningUseCase,
@@ -307,6 +316,114 @@ describe("CoachCheckInFormsController.loadClientCheckInForm", () => {
       expect(readForm).not.toHaveBeenCalled();
     },
   );
+});
+
+describe("CoachCheckInFormsController.loadClientLatestCheckInForm", () => {
+  it("refuses a signed-out visitor and a client before reading anything", async () => {
+    // arrange
+    const { coachCheckInFormsController, readLatestForm } = createController();
+
+    // act
+    const refusals = await Promise.all(
+      [ANONYMOUS_SESSION, CLIENT_SESSION].map((session) =>
+        coachCheckInFormsController
+          .loadClientLatestCheckInForm(
+            createRequestArgs({ session, params: { clientId: CLIENT_ID } }),
+          )
+          .catch((thrown: unknown) => thrown),
+      ),
+    );
+
+    // assert
+    expect(refusals.map((refusal) => (refusal as Response).status)).toEqual([
+      302, 403,
+    ]);
+    expect(readLatestForm).not.toHaveBeenCalled();
+  });
+
+  it("answers the form with its id, sent moment, answers and files as not to be stored, reading any spelling of the client's id", async () => {
+    // arrange
+    const { coachCheckInFormsController, readLatestForm } = createController();
+
+    // act
+    const response =
+      await coachCheckInFormsController.loadClientLatestCheckInForm(
+        createRequestArgs({
+          session: COACH_SESSION,
+          params: { clientId: CLIENT_ID.toUpperCase() },
+        }),
+      );
+
+    // assert
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+    expect(await response.json()).toEqual({
+      state: "form",
+      formId: FORM_ID,
+      sentAt: "2026-12-08T16:42:00.000Z",
+      answers: ANSWERS,
+      files: [PAGE_FILE],
+    });
+    expect(readLatestForm).toHaveBeenCalledExactlyOnceWith({
+      clientId: CLIENT_ID,
+    });
+  });
+
+  it("answers that none is sent, as not to be stored", async () => {
+    // arrange
+    const { coachCheckInFormsController, readLatestForm } = createController();
+    readLatestForm.mockResolvedValue({ status: "none-sent" });
+
+    // act
+    const response =
+      await coachCheckInFormsController.loadClientLatestCheckInForm(
+        createRequestArgs({
+          session: COACH_SESSION,
+          params: { clientId: CLIENT_ID },
+        }),
+      );
+
+    // assert
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+    expect(await response.json()).toEqual({ state: "none-sent" });
+  });
+
+  it("answers 404 for a client nobody knows", async () => {
+    // arrange
+    const { coachCheckInFormsController, readLatestForm } = createController();
+    readLatestForm.mockResolvedValue({ status: "unknown-client" });
+
+    // act
+    const response =
+      await coachCheckInFormsController.loadClientLatestCheckInForm(
+        createRequestArgs({
+          session: COACH_SESSION,
+          params: { clientId: CLIENT_ID },
+        }),
+      );
+
+    // assert
+    expect(response.status).toBe(404);
+  });
+
+  it("answers 404 for an id that is no identifier without reading anything", async () => {
+    // arrange
+    const { coachCheckInFormsController, readLatestForm } = createController();
+
+    // act
+    const response =
+      await coachCheckInFormsController.loadClientLatestCheckInForm(
+        createRequestArgs({
+          session: COACH_SESSION,
+          params: { clientId: "client-1" },
+        }),
+      );
+
+    // assert
+    expect(response.status).toBe(404);
+    expect(readLatestForm).not.toHaveBeenCalled();
+  });
 });
 
 describe("CoachCheckInFormsController.recordOpening", () => {

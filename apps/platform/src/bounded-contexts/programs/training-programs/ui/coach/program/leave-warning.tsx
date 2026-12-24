@@ -26,7 +26,7 @@ function leavingLinkOf(
   builderPath: string,
 ): LeavingLink | null {
   if (event.defaultPrevented || !(event.target instanceof Element)) return null;
-  const element = event.target.closest("a[href]");
+  const element = event.target.closest("a[href]:not([download])");
   if (!(element instanceof HTMLAnchorElement) || opensElsewhere(event, element))
     return null;
   const url = new URL(element.href);

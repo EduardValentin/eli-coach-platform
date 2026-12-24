@@ -7,6 +7,7 @@ import {
   ListOwnSentCheckInFormsUseCase,
   OpenCheckInFormAttachmentUseCase,
   ReadClientCheckInFormsUseCase,
+  ReadClientLatestSentCheckInFormUseCase,
   ReadClientSentCheckInFormUseCase,
   ReadOwnCheckInFormUseCase,
   ReadOwnSentCheckInFormUseCase,
@@ -124,6 +125,9 @@ export function composeCheckInFormsFeature(
     checkInFormsPort: postgresCheckInFormsRepository,
     checkInFormIdsPort: new CheckInFormIdsAdapter(),
   };
+  const clientTimeZonePort = new ClientsClientTimeZoneAdapter(
+    handles.clientLookupFacade,
+  );
   const zonedDaysPort = new WallClockZonedDaysAdapter();
   const unitOfWork = createUnitOfWork(handles.database);
   const unfinishedCheckInFormsPort =
@@ -264,13 +268,17 @@ export function composeCheckInFormsFeature(
     coachCheckInFormsController: new CoachCheckInFormsController({
       readClientCheckInFormsUseCase: new ReadClientCheckInFormsUseCase({
         ...formReads,
-        clientTimeZonePort: new ClientsClientTimeZoneAdapter(
-          handles.clientLookupFacade,
-        ),
+        clientTimeZonePort,
         coachingEndedPort: formWrites.coachingEndedPort,
         checkInFormsPort: postgresCheckInFormsRepository,
         zonedDaysPort,
       }),
+      readClientLatestSentCheckInFormUseCase:
+        new ReadClientLatestSentCheckInFormUseCase({
+          clientTimeZonePort,
+          checkInFormsPort: postgresCheckInFormsRepository,
+          checkInFormAttachmentsPort,
+        }),
       readClientSentCheckInFormUseCase: new ReadClientSentCheckInFormUseCase({
         checkInFormsPort: postgresCheckInFormsRepository,
         checkInFormAttachmentsPort,

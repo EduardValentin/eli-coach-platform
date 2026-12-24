@@ -1,3 +1,4 @@
+import { cn } from "~/shared/design-system/lib";
 import { Reading } from "~/shared/design-system/portal";
 import { cardVariants } from "~/shared/design-system/primitives";
 import type { ReactNode } from "react";
@@ -9,13 +10,13 @@ import type {
 
 import { SENT_FORM_COPY } from "./sent-form-copy";
 import { SentFormFiles } from "./sent-form-files";
-import { SentFormSection } from "./sent-form-section";
+import { type SentFormLayout, SentFormSection } from "./sent-form-section";
 
 type SentAnswers = SentCheckInFormView["answers"];
 
 type RatingField = keyof typeof COPY.ratings;
 
-type SentFormContentProps = {
+type SentFormContentProps = SentFormLayout & {
   form: SentCheckInFormView;
   wording: { feelingsTitle: string; photosPrivacy: string };
   ratingsClassName: string;
@@ -66,13 +67,14 @@ function Ratings({
   answers,
   className,
   title,
-}: {
+  ...layout
+}: SentFormLayout & {
   answers: SentAnswers;
   className: string;
   title: string;
 }) {
   return (
-    <SentFormSection title={title}>
+    <SentFormSection {...layout} title={title}>
       {() => (
         <dl className={className}>
           {RATING_FIELDS.map((field) => (
@@ -92,9 +94,12 @@ function Ratings({
   );
 }
 
-function Training({ answers }: { answers: SentAnswers }) {
+function Training({
+  answers,
+  ...layout
+}: SentFormLayout & { answers: SentAnswers }) {
   return (
-    <SentFormSection title={COPY.sections.training}>
+    <SentFormSection {...layout} title={COPY.sections.training}>
       {() => (
         <dl className="space-y-4">
           <TextAnswer
@@ -128,9 +133,12 @@ function Training({ answers }: { answers: SentAnswers }) {
   );
 }
 
-function NutritionAndNotes({ answers }: { answers: SentAnswers }) {
+function NutritionAndNotes({
+  answers,
+  ...layout
+}: SentFormLayout & { answers: SentAnswers }) {
   return (
-    <SentFormSection title={COPY.sections.notes}>
+    <SentFormSection {...layout} title={COPY.sections.notes}>
       {() => (
         <dl className="space-y-4">
           <OptionalAnswer
@@ -153,18 +161,29 @@ export function SentFormContent({
   ratingsClassName,
   lead,
   fileAction,
+  density = "default",
+  headingLevel = "h2",
 }: SentFormContentProps) {
+  const layout: SentFormLayout = { density, headingLevel };
+
   return (
-    <div className="grid gap-6">
+    <div
+      className={cn("grid", {
+        "gap-6": density === "default",
+        "gap-3": density === "compact",
+      })}
+    >
       {lead}
       <Ratings
+        {...layout}
         answers={form.answers}
         className={ratingsClassName}
         title={wording.feelingsTitle}
       />
-      <Training answers={form.answers} />
-      <NutritionAndNotes answers={form.answers} />
+      <Training {...layout} answers={form.answers} />
+      <NutritionAndNotes {...layout} answers={form.answers} />
       <SentFormFiles
+        {...layout}
         fileAction={fileAction}
         files={form.files}
         photosPrivacy={wording.photosPrivacy}

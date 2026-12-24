@@ -2,7 +2,12 @@ import { cn, WIDGET_TITLE_CLASS } from "~/shared/design-system/lib";
 import { cardVariants } from "~/shared/design-system/primitives";
 import { useId, type ReactNode } from "react";
 
-type SentFormSectionProps = {
+export type SentFormLayout = {
+  density?: "default" | "compact";
+  headingLevel?: "h2" | "h3";
+};
+
+type SentFormSectionProps = SentFormLayout & {
   title: string;
   icon?: ReactNode;
   children: (headingId: string) => ReactNode;
@@ -11,6 +16,8 @@ type SentFormSectionProps = {
 export function SentFormSection({
   title,
   icon,
+  density = "default",
+  headingLevel: Heading = "h2",
   children,
 }: SentFormSectionProps) {
   const headingId = useId();
@@ -18,9 +25,12 @@ export function SentFormSection({
   return (
     <section
       aria-labelledby={headingId}
-      className={cn(cardVariants({ variant: "panel" }), "p-5 sm:p-6")}
+      className={cn(cardVariants({ variant: "panel" }), {
+        "p-5 sm:p-6": density === "default",
+        "p-4": density === "compact",
+      })}
     >
-      <h2
+      <Heading
         className={cn(WIDGET_TITLE_CLASS, "mb-4", {
           "flex items-center gap-2": icon,
         })}
@@ -28,7 +38,7 @@ export function SentFormSection({
       >
         {icon}
         {title}
-      </h2>
+      </Heading>
       {children(headingId)}
     </section>
   );

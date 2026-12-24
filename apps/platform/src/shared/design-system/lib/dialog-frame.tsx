@@ -39,18 +39,24 @@ export function preventDismissalWhenLocked(dismissal: DialogDismissal) {
 }
 
 const FRAME_CLASS =
-  "fixed z-50 bg-surface-base duration-200 motion-safe:data-[state=closed]:animate-[ui-popover-out_200ms_ease] motion-safe:data-[state=open]:animate-[ui-popover-in_200ms_ease]";
+  "fixed bg-surface-base duration-200 motion-safe:data-[state=closed]:animate-[ui-popover-out_200ms_ease] motion-safe:data-[state=open]:animate-[ui-popover-in_200ms_ease]";
 
 const FULL_SCREEN_CLASS =
   "inset-0 flex h-dvh flex-col gap-0 overflow-hidden shadow-none pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]";
 
+const OVERLAY_LAYER_CLASS = {
+  centred: "z-50",
+  screen: "z-sheet-overlay",
+  viewer: "z-50",
+} satisfies Record<DialogFramePlacement, string>;
+
 const PLACEMENT_CLASS = {
   centred:
-    "top-1/2 left-1/2 w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 rounded-compact border shadow-action-hover",
-  screen: FULL_SCREEN_CLASS,
+    "z-50 top-1/2 left-1/2 w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 rounded-compact border shadow-action-hover",
+  screen: cn(FULL_SCREEN_CLASS, "z-sheet"),
   viewer: cn(
     FULL_SCREEN_CLASS,
-    "lg:inset-auto lg:top-1/2 lg:left-1/2 lg:h-[min(90dvh,56rem)] lg:w-[calc(100%-4rem)] lg:max-w-6xl lg:-translate-x-1/2 lg:-translate-y-1/2 lg:rounded-card lg:border lg:shadow-action-hover",
+    "z-50 lg:inset-auto lg:top-1/2 lg:left-1/2 lg:h-[min(90dvh,56rem)] lg:w-[calc(100%-4rem)] lg:max-w-6xl lg:-translate-x-1/2 lg:-translate-y-1/2 lg:rounded-card lg:border lg:shadow-action-hover",
   ),
 } satisfies Record<DialogFramePlacement, string>;
 
@@ -71,7 +77,12 @@ export function DialogFrame({
 
   return (
     <RadixDialog.Portal>
-      <RadixDialog.Overlay className="fixed inset-0 z-50 bg-overlay-modal motion-safe:data-[state=closed]:animate-[ui-overlay-out_150ms_ease] motion-safe:data-[state=open]:animate-[ui-overlay-in_150ms_ease]" />
+      <RadixDialog.Overlay
+        className={cn(
+          "fixed inset-0 bg-overlay-modal motion-safe:data-[state=closed]:animate-[ui-overlay-out_150ms_ease] motion-safe:data-[state=open]:animate-[ui-overlay-in_150ms_ease]",
+          OVERLAY_LAYER_CLASS[placement],
+        )}
+      />
       <RadixDialog.Content
         className={cn(FRAME_CLASS, PLACEMENT_CLASS[placement], className)}
         onCloseAutoFocus={returnFocusToOpener}

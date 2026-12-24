@@ -22,6 +22,7 @@ import {
   Send,
   Trash2,
   UserRound,
+  type LucideIcon,
 } from "lucide-react";
 import {
   useEffect,
@@ -76,13 +77,19 @@ type DiscardAction = {
 /** The published version a later draft was started from; absent or null for a draft of version 1. */
 type BasedOn = { versionNumber: number; publishedAt: string } | null;
 
+type PanelToggle = { open: boolean; onToggle: () => void };
+
+/** What the top bar shows of the panel another part of the app puts beside the draft. */
+export type TopBarSidePanel = PanelToggle & { label: string; icon: LucideIcon };
+
 type EditorTopBarProps = {
   client: BuilderClient;
   versionNumber: number;
   basedOn?: BasedOn;
   coachingEnded: boolean;
   clientProfile: ProgramDraftClientProfile | null;
-  library: { open: boolean; onToggle: () => void } | null;
+  library: PanelToggle | null;
+  sidePanel: TopBarSidePanel;
   railToggle: ReactNode;
   placeTitle: string;
   placeHeading: RefObject<HTMLHeadingElement | null>;
@@ -280,6 +287,7 @@ export function EditorTopBar({
   coachingEnded,
   clientProfile,
   library,
+  sidePanel,
   railToggle,
   placeTitle,
   placeHeading,
@@ -312,6 +320,12 @@ export function EditorTopBar({
         },
       ]
     : [];
+  const sidePanelAction: RowMenuAction = {
+    name: "side-panel",
+    label: sidePanel.label,
+    icon: sidePanel.icon,
+    onSelect: sidePanel.onToggle,
+  };
   const profileAction: RowMenuAction = {
     name: "profile",
     label: "Client profile",
@@ -324,7 +338,7 @@ export function EditorTopBar({
   };
   const narrowScreenActions: RowMenuAction[] = showsToolbarIcons
     ? []
-    : [...libraryActions, profileAction];
+    : [...libraryActions, sidePanelAction, profileAction];
   const discardAction: RowMenuAction = {
     name: "discard",
     label: "Discard draft",
@@ -388,6 +402,17 @@ export function EditorTopBar({
             warnings={review.warnings}
           />
           {showsToolbarIcons && <ClientProfileTrigger />}
+          {showsToolbarIcons && (
+            <Button
+              aria-label={sidePanel.label}
+              aria-pressed={sidePanel.open}
+              onClick={sidePanel.onToggle}
+              size="icon-sm"
+              variant="ghost"
+            >
+              <sidePanel.icon size={20} />
+            </Button>
+          )}
           {showsToolbarIcons && library && (
             <Button
               aria-label="Exercise library"

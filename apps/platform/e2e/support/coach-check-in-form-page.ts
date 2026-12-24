@@ -17,6 +17,19 @@ export type ReadCheckInForm = {
   files: readonly string[];
 };
 
+export function answerIn(form: Locator, question: string): Locator {
+  return form
+    .getByRole("term")
+    .filter({ hasText: new RegExp(`^${escapedPattern(question)}$`) })
+    .locator("xpath=following-sibling::dd[1]");
+}
+
+export function photoControlIn(form: Locator, name: string): Locator {
+  return form.getByRole("button", {
+    name: new RegExp(`^${escapedPattern(name)}`),
+  });
+}
+
 export class CoachCheckInFormPage {
   constructor(private readonly page: Page) {}
 
@@ -28,17 +41,12 @@ export class CoachCheckInFormPage {
     return this.page.getByRole("dialog");
   }
 
-  private fileControl(name: string): Locator {
-    return this.main.getByRole("button", {
-      name: new RegExp(`^${escapedPattern(name)}`),
-    });
+  private photoControl(name: string): Locator {
+    return photoControlIn(this.main, name);
   }
 
   private answerTo(question: string): Locator {
-    return this.main
-      .getByRole("term")
-      .filter({ hasText: new RegExp(`^${escapedPattern(question)}$`) })
-      .locator("xpath=following-sibling::dd[1]");
+    return answerIn(this.main, question);
   }
 
   async expectForm(form: ReadCheckInForm): Promise<void> {
@@ -76,7 +84,7 @@ export class CoachCheckInFormPage {
   }
 
   async openPhotoByKeyboard(name: string): Promise<void> {
-    await tabTo(this.page, this.fileControl(name));
+    await tabTo(this.page, this.photoControl(name));
     await this.page.keyboard.press("Enter");
   }
 
@@ -90,7 +98,7 @@ export class CoachCheckInFormPage {
   async closePhotoByKeyboard(name: string): Promise<void> {
     await this.page.keyboard.press("Escape");
     await expect(this.viewer).toHaveCount(0);
-    await expect(this.fileControl(name)).toBeFocused();
+    await expect(this.photoControl(name)).toBeFocused();
   }
 
   async expectDownload(name: string, savedAs: string): Promise<void> {

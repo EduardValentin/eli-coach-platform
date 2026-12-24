@@ -2,21 +2,28 @@ import { TriangleAlert } from "lucide-react";
 
 import type { SentCheckInFormView } from "~/bounded-contexts/programs/check-in-forms/public/own-sent-check-in-forms";
 import { OptionalAnswer } from "~/bounded-contexts/programs/check-in-forms/ui/shared/sent-form/sent-form-content";
-import { SentFormSection } from "~/bounded-contexts/programs/check-in-forms/ui/shared/sent-form/sent-form-section";
+import {
+  type SentFormLayout,
+  SentFormSection,
+} from "~/bounded-contexts/programs/check-in-forms/ui/shared/sent-form/sent-form-section";
 
-import { COACH_CHECK_IN_FORM_COPY } from "./coach-check-in-form-copy";
+import { COACH_SENT_FORM_COPY } from "./coach-sent-form-copy";
 
-const COPY = COACH_CHECK_IN_FORM_COPY.form.painReported;
+const COPY = COACH_SENT_FORM_COPY.painReported;
 
-type PainReportedFlagProps = {
+type PainReportedFlagProps = SentFormLayout & {
   answers: SentCheckInFormView["answers"];
 };
 
-export function PainReportedFlag({ answers }: PainReportedFlagProps) {
+export function PainReportedFlag({
+  answers,
+  ...layout
+}: PainReportedFlagProps) {
   if (!answers.pain) return null;
 
   return (
     <SentFormSection
+      {...layout}
       icon={
         <TriangleAlert
           aria-hidden="true"
