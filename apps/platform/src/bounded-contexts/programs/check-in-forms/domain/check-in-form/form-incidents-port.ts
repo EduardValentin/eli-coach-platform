@@ -5,4 +5,5 @@ export interface FormIncidentsPort {
     requesterRole: Requester["role"];
     formId: string;
   }): void;
+  formOpeningNotRecorded(incident: { formId: string }): void;
 }

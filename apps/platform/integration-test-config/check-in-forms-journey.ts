@@ -9,6 +9,7 @@ import {
   checkInFormAttachmentPath,
   CLIENT_CHECK_IN_FORM_PATH,
   CLIENT_SENT_CHECK_IN_FORMS_PATH,
+  coachCheckInFormOpeningPath,
   coachCheckInFormPath,
   sentCheckInFormPath,
 } from "~/bounded-contexts/programs/check-in-forms/public/paths";
@@ -329,6 +330,32 @@ export class CheckInFormsJourney {
     return this.post(requester, `${coachCheckInFormPath(form)}.data`, {
       method: "GET",
     });
+  }
+
+  /** The request the coach's browser makes once that form's page is shown. */
+  recordOpening(
+    requester: Requester,
+    form: { clientId: string; formId: string },
+  ): Promise<Response> {
+    return this.post(requester, coachCheckInFormOpeningPath(form), {
+      method: "POST",
+    });
+  }
+
+  /** The moment stored as the coach's first opening of a form, or null while there is none. */
+  async coachOpenedAtOf(formId: string): Promise<Date | null> {
+    const rows = await this.rig.suite.postgres.queryRows<{
+      coachOpenedAt: Date | null;
+    }>({
+      sql: `select coach_opened_at as "coachOpenedAt"
+        from app.check_in_forms
+        where id = $1`,
+      values: [formId],
+    });
+    const form = rows[0];
+    if (!form) throw new Error("The form is not stored.");
+
+    return form.coachOpenedAt;
   }
 
   /** The ids in the list page's row links, top to bottom. */

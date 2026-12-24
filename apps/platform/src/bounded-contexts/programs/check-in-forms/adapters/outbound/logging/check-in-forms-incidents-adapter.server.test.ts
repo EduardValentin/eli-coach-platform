@@ -60,4 +60,28 @@ describe("CheckInFormsIncidentsAdapter", () => {
       },
     );
   });
+
+  it("reports an opening that was not recorded with the form id and nothing else", () => {
+    // arrange
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => undefined);
+    const checkInFormsIncidentsAdapter = new CheckInFormsIncidentsAdapter(
+      new ConsoleLoggerAdapter(),
+    );
+
+    // act
+    checkInFormsIncidentsAdapter.formOpeningNotRecorded({
+      formId: "7c6c5a52-8f4f-4e5a-a2b7-5c3f6a9c1d22",
+    });
+
+    // assert
+    expect(consoleError).toHaveBeenCalledExactlyOnceWith(
+      "Check-in form opening could not be recorded.",
+      {
+        eventCategory: "check_in_form_opening_not_recorded",
+        formId: "7c6c5a52-8f4f-4e5a-a2b7-5c3f6a9c1d22",
+      },
+    );
+  });
 });

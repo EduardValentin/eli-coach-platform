@@ -51,6 +51,7 @@ export {
   RecordCheckInFormAttachmentUseCase,
   type RecordCheckInFormAttachmentResult,
 } from "./record-check-in-form-attachment-use-case";
+export { RecordCheckInFormOpeningUseCase } from "./record-check-in-form-opening-use-case";
 export {
   SendCheckInFormUseCase,
   type SendCheckInFormResult,
