@@ -69,6 +69,26 @@ describe("stay checkpoints", () => {
     expect(sentEvents()).toEqual([{ name: "Stayed 15 seconds" }]);
   });
 
+  it("adds up visible stretches shorter than a second", () => {
+    // arrange
+    openPage("/");
+    for (let stretch = 0; stretch < 24; stretch += 1) {
+      passSeconds(0.6);
+      changeVisibility("hidden");
+      passSeconds(5);
+      changeVisibility("visible");
+    }
+
+    // act
+    passSeconds(0.5);
+    const sentBefore15VisibleSeconds = sentEvents();
+    passSeconds(0.1);
+
+    // assert
+    expect(sentBefore15VisibleSeconds).toEqual([]);
+    expect(sentEvents()).toEqual([{ name: "Stayed 15 seconds" }]);
+  });
+
   it("starts hidden tabs at zero", () => {
     // arrange
     changeVisibility("hidden");

@@ -2,40 +2,58 @@ import { useEffect } from "react";
 
 import { sendVisitorEvent } from "~/shared/visitor-analytics/visitor-events";
 
-const CHECKPOINT_NAMES = new Map([
-  [15, "Stayed 15 seconds"],
-  [30, "Stayed 30 seconds"],
-  [60, "Stayed 1 minute"],
-  [120, "Stayed 2 minutes"],
-  [300, "Stayed 5 minutes"],
-]);
+const CHECKPOINTS = [
+  { name: "Stayed 15 seconds", visibleMs: 15_000 },
+  { name: "Stayed 30 seconds", visibleMs: 30_000 },
+  { name: "Stayed 1 minute", visibleMs: 60_000 },
+  { name: "Stayed 2 minutes", visibleMs: 120_000 },
+  { name: "Stayed 5 minutes", visibleMs: 300_000 },
+];
 
 export function useStayCheckpoints(pathname: string): void {
   useEffect(() => {
-    let visibleSeconds = 0;
-    let interval: ReturnType<typeof setInterval> | undefined;
+    const remainingCheckpoints = [...CHECKPOINTS];
+    let visibleMs = 0;
+    let stopCounting = () => {};
 
-    const countSecond = () => {
-      visibleSeconds += 1;
-      const name = CHECKPOINT_NAMES.get(visibleSeconds);
+    const countToNextCheckpoint = () => {
+      const [checkpoint] = remainingCheckpoints;
 
-      if (name !== undefined) {
-        sendVisitorEvent({ name });
+      if (checkpoint === undefined) {
+        stopCounting = () => {};
+        return;
       }
+
+      const startedAt = performance.now();
+      const timer = setTimeout(() => {
+        visibleMs = checkpoint.visibleMs;
+        remainingCheckpoints.shift();
+        sendVisitorEvent({ name: checkpoint.name });
+        countToNextCheckpoint();
+      }, checkpoint.visibleMs - visibleMs);
+
+      stopCounting = () => {
+        clearTimeout(timer);
+        visibleMs = Math.min(
+          visibleMs + performance.now() - startedAt,
+          checkpoint.visibleMs,
+        );
+        stopCounting = () => {};
+      };
     };
     const countWhileVisible = () => {
-      clearInterval(interval);
-      interval =
-        document.visibilityState === "visible"
-          ? setInterval(countSecond, 1000)
-          : undefined;
+      stopCounting();
+
+      if (document.visibilityState === "visible") {
+        countToNextCheckpoint();
+      }
     };
 
     countWhileVisible();
     document.addEventListener("visibilitychange", countWhileVisible);
 
     return () => {
-      clearInterval(interval);
+      stopCounting();
       document.removeEventListener("visibilitychange", countWhileVisible);
     };
   }, [pathname]);
