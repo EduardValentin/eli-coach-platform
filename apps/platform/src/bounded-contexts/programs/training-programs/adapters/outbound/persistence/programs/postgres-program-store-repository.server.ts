@@ -14,8 +14,16 @@ import {
   type DraftWrite,
   type ProgramStorePort,
   type ProgramVersionSnapshot,
+  type PublishedProgramOfClient,
 } from "~/bounded-contexts/programs/training-programs/domain/program";
-import { and, asc, eq, inArray, TransactionRollbackError } from "drizzle-orm";
+import {
+  and,
+  asc,
+  eq,
+  inArray,
+  isNotNull,
+  TransactionRollbackError,
+} from "drizzle-orm";
 
 import {
   guideTextsSchema,
@@ -66,6 +74,30 @@ export class PostgresProgramStoreRepository implements ProgramStorePort {
       ...program,
       versions: versions.map((version) => this.versionOf(version)),
     });
+  }
+
+  async listPublished(): Promise<PublishedProgramOfClient[]> {
+    const rows = await this.executor
+      .select({
+        clientId: programsTable.clientId,
+        programId: programsTable.id,
+        dayOne: programsTable.dayOne,
+      })
+      .from(programsTable)
+      .innerJoin(
+        programVersionsTable,
+        eq(programVersionsTable.programId, programsTable.id),
+      )
+      .where(
+        and(
+          eq(programVersionsTable.status, "published"),
+          isNotNull(programsTable.dayOne),
+        ),
+      );
+
+    return rows.flatMap(({ dayOne, ...program }) =>
+      dayOne ? [{ ...program, dayOne }] : [],
+    );
   }
 
   async add(program: Program): Promise<ProgramAddition> {

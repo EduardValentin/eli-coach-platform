@@ -49,6 +49,18 @@ export function resendFailsWithoutVerdict(
 }
 
 /**
+ * Takes the place of a refusal stubbed earlier for the same key: of two stubs
+ * alike in priority, WireMock serves the one stubbed last.
+ */
+export function resendAccepts(applicationIdempotencyKey: string): WireMockStub {
+  return {
+    ...resendAcceptsEveryEmail,
+    priority: 1,
+    request: theSendCausedBy(applicationIdempotencyKey),
+  };
+}
+
+/**
  * The header holds the provider's key, which the delivery service derives from
  * the application's, so a substring is what lets a test name a send by the key
  * it submitted without restating that derivation.

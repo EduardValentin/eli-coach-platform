@@ -15,6 +15,10 @@ import {
 } from "drizzle-orm/pg-core";
 
 import type { CheckInFormDraft } from "~/bounded-contexts/programs/check-in-forms/domain/check-in-form";
+import type {
+  EmailFailure,
+  EmailStatus,
+} from "~/bounded-contexts/programs/check-in-forms/domain/form-due-notice";
 import { checkInsTable } from "~/bounded-contexts/clients/check-ins/adapters/outbound/persistence/schema.server";
 import { clientsTable } from "~/bounded-contexts/clients/clients/adapters/outbound/persistence/schema.server";
 import { programsTable } from "~/bounded-contexts/programs/training-programs/adapters/outbound/persistence/schema.server";
@@ -173,5 +177,45 @@ export const unfinishedCheckInFormsTable = appSchema.table(
   },
   (table) => [
     index("unfinished_check_in_forms_changed_at_index").on(table.changedAt),
+  ],
+);
+
+export const checkInFormDueNoticesTable = appSchema.table(
+  "check_in_form_due_notices",
+  {
+    id: uuid("id").primaryKey(),
+    clientId: uuid("client_id")
+      .notNull()
+      .references(() => clientsTable.id),
+    lastFormId: uuid("last_form_id").references(() => checkInFormsTable.id),
+    noticedAt: timestamp("noticed_at", { withTimezone: true }).notNull(),
+    emailStatus: text("email_status").$type<EmailStatus>().notNull(),
+    emailAttempts: integer("email_attempts").notNull().default(0),
+    emailFirstAttemptAt: timestamp("email_first_attempt_at", {
+      withTimezone: true,
+    }),
+    emailLastAttemptAt: timestamp("email_last_attempt_at", {
+      withTimezone: true,
+    }),
+    emailLastFailure: text("email_last_failure").$type<EmailFailure>(),
+  },
+  (table) => [
+    uniqueIndex("check_in_form_due_notices_client_id_last_form_id_unique")
+      .on(table.clientId, table.lastFormId)
+      .where(sql`${table.lastFormId} is not null`),
+    uniqueIndex("check_in_form_due_notices_client_id_no_form_unique")
+      .on(table.clientId)
+      .where(sql`${table.lastFormId} is null`),
+    index("check_in_form_due_notices_waiting_email_last_attempt_at_index")
+      .on(table.emailLastAttemptAt)
+      .where(sql`${table.emailStatus} = 'waiting'`),
+    check(
+      "check_in_form_due_notices_email_status_check",
+      sql`${table.emailStatus} in ('waiting', 'sent', 'failed', 'not-needed')`,
+    ),
+    check(
+      "check_in_form_due_notices_email_attempts_check",
+      sql`${table.emailAttempts} >= 0`,
+    ),
   ],
 );

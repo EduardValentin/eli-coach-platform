@@ -142,6 +142,7 @@ export {
   type ProgramAddition,
   type DraftWrite,
   type ProgramStorePort,
+  type PublishedProgramOfClient,
 } from "./program-store-port";
 export {
   ProgramSuggestions,
@@ -188,6 +189,7 @@ export {
 } from "./program-version";
 export { type VersionDocument } from "./version-document";
 export { FindPublishedProgramUseCase } from "./find-published-program-use-case";
+export { ListPublishedProgramsUseCase } from "./list-published-programs-use-case";
 export { type ProgramWorkStartPort } from "./program-work-start-port";
 export {
   ReadProgramCardUseCase,

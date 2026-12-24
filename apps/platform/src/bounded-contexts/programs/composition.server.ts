@@ -93,7 +93,10 @@ export function composePrograms(handles: ProgramsHandles): ProgramsComposition {
       context.set(checkInFormsContext, checkInForms.feature);
       return next();
     },
-    startScheduledWork: () =>
-      startScheduledWork(checkInForms.attachmentsCleanUp, handles.loggerPort),
+    startScheduledWork: () => {
+      for (const work of checkInForms.scheduledWork) {
+        startScheduledWork(work, handles.loggerPort);
+      }
+    },
   };
 }

@@ -35,7 +35,32 @@ export function startScheduledWork(
   };
 
   setTimeout(() => {
-    void runUnlessRunning();
-    setInterval(() => void runUnlessRunning(), work.everyMs).unref();
+    setInterval(runUnlessRunning, work.everyMs).unref();
+
+    return runUnlessRunning();
   }, work.firstRunAfterMs).unref();
+}
+
+/**
+ * A run made of passes, each run in turn, a later one also when an earlier one
+ * failed. The run then fails as the first failed pass did.
+ */
+export function eachPassInTurn(
+  ...passes: ScheduledWork["run"][]
+): ScheduledWork["run"] {
+  return async () => {
+    const failures: unknown[] = [];
+
+    for (const pass of passes) {
+      try {
+        await pass();
+      } catch (error) {
+        failures.push(error);
+      }
+    }
+
+    if (failures.length > 0) {
+      throw failures[0];
+    }
+  };
 }

@@ -44,6 +44,12 @@ export type ApiIntegrationTestSuiteOptions = {
   environment?: Record<string, string>;
 };
 
+/** A second copy of the application, as a release runs beside the first. */
+type AnotherServer = {
+  runScheduledWork(): Promise<void>;
+  stop(): Promise<void>;
+};
+
 /**
  * Nothing here assembles the application. The suite starts the containers,
  * tells a real instance of the production build where each one can be reached,
@@ -61,6 +67,8 @@ export class ApiIntegrationTestSuite extends IntegrationTestSuite {
   protected readonly containers = [this.postgres, this.wireMock];
 
   private server: PlatformServer | null = null;
+  private readonly otherServers = new Set<PlatformServer>();
+  private heldServerClock: Date | null = null;
   private storeAssetRoot: string | null = null;
   private clientMediaRoot: string | null = null;
   private clientResourceRoot: string | null = null;
@@ -90,13 +98,32 @@ export class ApiIntegrationTestSuite extends IntegrationTestSuite {
     );
     await super.start();
 
-    this.server = new PlatformServer({
-      // Complete at spawn, containers included: the instance reads its
-      // configuration once, when it starts, and nothing reaches inside it
-      // afterwards.
-      environment: { ...process.env, ...this.settings() },
-    });
+    this.server = this.newServer();
     await this.server.start();
+  }
+
+  /**
+   * One more instance of the same build on the same database and third
+   * parties, at the clock the case holds. It serves no request of the suite;
+   * a case runs its scheduled work, and stops it when done.
+   */
+  async startAnotherServer(): Promise<AnotherServer> {
+    const server = this.newServer();
+
+    await server.start();
+    this.otherServers.add(server);
+
+    if (this.heldServerClock) {
+      await server.setClock(this.heldServerClock);
+    }
+
+    return {
+      runScheduledWork: () => server.runScheduledWork(),
+      stop: async () => {
+        this.otherServers.delete(server);
+        await server.stop();
+      },
+    };
   }
 
   /**
@@ -105,15 +132,20 @@ export class ApiIntegrationTestSuite extends IntegrationTestSuite {
    * real one.
    */
   override async reset(): Promise<void> {
+    this.heldServerClock = null;
+
     try {
-      await this.server?.resetClock();
+      for (const server of this.runningServers()) {
+        await server.resetClock();
+      }
     } finally {
       await super.reset();
     }
   }
 
   override async stop(): Promise<void> {
-    await this.server?.stop();
+    await Promise.all(this.runningServers().map((server) => server.stop()));
+    this.otherServers.clear();
     this.server = null;
 
     if (this.storeAssetRoot) {
@@ -157,6 +189,20 @@ export class ApiIntegrationTestSuite extends IntegrationTestSuite {
    */
   async setServerClock(instant: Date): Promise<void> {
     await this.requireServer().setClock(instant);
+
+    for (const server of this.otherServers) {
+      await server.setClock(instant);
+    }
+
+    this.heldServerClock = instant;
+  }
+
+  /**
+   * Runs the instance's scheduled work once, now, and answers when it is done:
+   * what its timers do every few minutes, at the moment a case chooses.
+   */
+  async runScheduledWork(): Promise<void> {
+    await this.requireServer().runScheduledWork();
   }
 
   /** What the running instance has written to its output so far. */
@@ -246,6 +292,19 @@ export class ApiIntegrationTestSuite extends IntegrationTestSuite {
       RECIPE_PHOTO_ROOT: this.photoRoot(),
       ...this.options.environment,
     };
+  }
+
+  private newServer(): PlatformServer {
+    return new PlatformServer({
+      // Complete at spawn, containers included: the instance reads its
+      // configuration once, when it starts, and nothing reaches inside it
+      // afterwards.
+      environment: { ...process.env, ...this.settings() },
+    });
+  }
+
+  private runningServers(): PlatformServer[] {
+    return [...(this.server ? [this.server] : []), ...this.otherServers];
   }
 
   private requireServer(): PlatformServer {

@@ -34,7 +34,7 @@ type RecordCheckInFormAttachmentCommand = {
 
 type RecordCheckInFormAttachmentUseCaseOptions = {
   coachingEndedPort: CoachingEndedPort;
-  publishedProgramPort: PublishedProgramPort;
+  publishedProgramPort: Pick<PublishedProgramPort, "findFor">;
   checkInFormsPort: Pick<CheckInFormsPort, "listSentLocked">;
   checkInFormIdsPort: Pick<CheckInFormIdsPort, "sendIdAfter">;
   unfinishedCheckInFormsPort: Pick<
