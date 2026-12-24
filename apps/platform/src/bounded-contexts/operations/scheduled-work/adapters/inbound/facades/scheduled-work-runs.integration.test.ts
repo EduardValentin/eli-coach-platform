@@ -48,6 +48,7 @@ describe("scheduled work runs integration", () => {
       lastErrorClass: null,
       lastErrorCode: null,
       lastSucceededAt: EIGHT_O_CLOCK,
+      lastItemsFailed: 0,
     });
     expect(await runOf(ATTACHMENTS_CLEAN_UP)).toMatchObject({
       lastOutcome: "succeeded",
