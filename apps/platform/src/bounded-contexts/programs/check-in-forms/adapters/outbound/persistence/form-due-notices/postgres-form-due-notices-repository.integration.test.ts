@@ -157,6 +157,59 @@ describe("PostgresFormDueNoticesRepository", () => {
     ]);
   });
 
+  it("finds the notice saved for a client after her last form, and after none", async () => {
+    // arrange
+    const clientId = await programs.beginnerPlanPublishedOn(PUBLISHED_AT);
+    const [lastFormId] = await formsSentOn(clientId, [DECEMBER_8]);
+    const afterNoFormId = await savedNotice({
+      clientId,
+      lastFormId: null,
+      noticedAt: NOTICED_AT,
+    });
+    const afterFormId = await savedNotice({
+      clientId,
+      lastFormId: lastFormId!,
+      noticedAt: NOTICED_LATER_AT,
+    });
+    const repository = noticesRepository();
+
+    // act
+    const found = [
+      await repository.findFor({ clientId, lastFormId: null }),
+      await repository.findFor({ clientId, lastFormId: lastFormId! }),
+    ];
+
+    // assert
+    expect(found).toEqual([
+      { id: afterNoFormId, noticedAt: NOTICED_AT },
+      { id: afterFormId, noticedAt: NOTICED_LATER_AT },
+    ]);
+  });
+
+  it("finds no notice for a due form that has none saved", async () => {
+    // arrange
+    const clientId = await programs.beginnerPlanPublishedOn(PUBLISHED_AT);
+    const [firstFormId, secondFormId] = await formsSentOn(clientId, [
+      DECEMBER_8,
+      DECEMBER_15,
+    ]);
+    await savedNotice({
+      clientId,
+      lastFormId: firstFormId!,
+      noticedAt: NOTICED_AT,
+    });
+    const repository = noticesRepository();
+
+    // act
+    const found = [
+      await repository.findFor({ clientId, lastFormId: null }),
+      await repository.findFor({ clientId, lastFormId: secondFormId! }),
+    ];
+
+    // assert
+    expect(found).toEqual([null, null]);
+  });
+
   it("lists waiting notices never tried or last tried by the given moment, oldest first", async () => {
     // arrange
     const clientId = await programs.beginnerPlanPublishedOn(PUBLISHED_AT);
@@ -186,16 +239,16 @@ describe("PostgresFormDueNoticesRepository", () => {
       noticedAt: NOTICED_AT,
     });
     await repository.claimAttempt({
-      noticeId: triedThenId,
+      id: triedThenId,
       lastAttemptUntil: FIRST_TRIED_AT,
       at: FIRST_TRIED_AT,
     });
     await repository.claimAttempt({
-      noticeId: triedSinceId,
+      id: triedSinceId,
       lastAttemptUntil: FIRST_TRIED_AT,
       at: new Date(FIRST_TRIED_AT.getTime() + 1),
     });
-    await repository.close({ noticeId: closedId, status: "not-needed" });
+    await repository.close({ id: closedId, status: "not-needed" });
 
     // act
     const waiting = await repository.listWaiting({
@@ -239,13 +292,13 @@ describe("PostgresFormDueNoticesRepository", () => {
       const repository = noticesRepository();
       if (triedAt) {
         await repository.claimAttempt({
-          noticeId,
+          id: noticeId,
           lastAttemptUntil: triedAt,
           at: triedAt,
         });
       }
       const claim = {
-        noticeId,
+        id: noticeId,
         lastAttemptUntil: FIRST_TRIED_AT,
         at: TRIED_AGAIN_AT,
       };
@@ -276,12 +329,12 @@ describe("PostgresFormDueNoticesRepository", () => {
 
     // act
     await repository.claimAttempt({
-      noticeId,
+      id: noticeId,
       lastAttemptUntil: NOTICED_AT,
       at: FIRST_TRIED_AT,
     });
     await repository.claimAttempt({
-      noticeId,
+      id: noticeId,
       lastAttemptUntil: FIRST_TRIED_AT,
       at: TRIED_AGAIN_AT,
     });
@@ -308,7 +361,7 @@ describe("PostgresFormDueNoticesRepository", () => {
 
     // act
     await noticesRepository().recordAttemptFailure({
-      noticeId,
+      id: noticeId,
       failure: "timed-out",
     });
 
@@ -327,7 +380,7 @@ describe("PostgresFormDueNoticesRepository", () => {
       noticedAt: NOTICED_AT,
     });
     const repository = noticesRepository();
-    await repository.close({ noticeId, status: "failed" });
+    await repository.close({ id: noticeId, status: "failed" });
 
     // act
     await repository.recordSent(noticeId);
@@ -350,10 +403,13 @@ describe("PostgresFormDueNoticesRepository", () => {
     await repository.recordSent(noticeId);
 
     // act
-    await repository.close({ noticeId, status: "not-needed" });
-    await repository.recordAttemptFailure({ noticeId, failure: "rejected" });
+    await repository.close({ id: noticeId, status: "not-needed" });
+    await repository.recordAttemptFailure({
+      id: noticeId,
+      failure: "rejected",
+    });
     const claim = await repository.claimAttempt({
-      noticeId,
+      id: noticeId,
       lastAttemptUntil: FIRST_TRIED_AT,
       at: FIRST_TRIED_AT,
     });
