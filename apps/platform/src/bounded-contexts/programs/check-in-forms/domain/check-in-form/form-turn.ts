@@ -70,16 +70,21 @@ export class FormTurn {
       : { status: "open" };
   }
 
+  /** The 14th day after her last sent form, or after day 1 while she has sent none. */
+  dueDayAmong(sentForms: readonly { sentOn: CalendarDay }[]): CalendarDay {
+    const countedFrom = sentForms.reduce<CalendarDay | null>(
+      (latest, { sentOn }) =>
+        latest === null || latest.daysUntil(sentOn) > 0 ? sentOn : latest,
+      null,
+    );
+
+    return (countedFrom ?? this.dayOne).addDays(DAYS_UNTIL_DUE);
+  }
+
   isFormDueAmong(sentForms: readonly DatedForm[]): boolean {
     return (
       this.standingAmong(sentForms).status === "open" &&
-      this.daysSinceLastForm(sentForms) >= DAYS_UNTIL_DUE
+      this.dueDayAmong(sentForms).daysUntil(this.today) >= 0
     );
-  }
-
-  private daysSinceLastForm(sentForms: readonly DatedForm[]): number {
-    return sentForms.length === 0
-      ? this.dayOne.daysUntil(this.today)
-      : Math.min(...sentForms.map((form) => form.sentOn.daysUntil(this.today)));
   }
 }
