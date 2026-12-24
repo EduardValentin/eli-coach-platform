@@ -2,10 +2,18 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { LoggerPort } from "~/shared/logging/logger-port.server";
 
-import { eachPassInTurn, startScheduledWork } from "./scheduled-work.server";
+import {
+  eachPassInTurn,
+  startScheduledWork,
+  type ScheduledRunOutcome,
+  type ScheduledRunReport,
+  type ScheduledWork,
+  type ScheduledWorkRunsPort,
+} from "./scheduled-work.server";
 
 const FIRST_RUN_AFTER_MS = 30_000;
 const EVERY_MS = 30 * 60 * 1000;
+const NOW = new Date("2026-12-24T08:00:00.000Z");
 
 function recordingLogger() {
   const errors: [string, Record<string, unknown> | undefined][] = [];
@@ -20,7 +28,44 @@ function recordingLogger() {
   return { errors, loggerPort };
 }
 
-function countedWork(run: () => Promise<void> = async () => undefined) {
+function recordingRuns(failing: Partial<ScheduledWorkRunsPort> = {}) {
+  const recorded: [
+    "started" | "finished",
+    Parameters<ScheduledWorkRunsPort["started" | "finished"]>[0],
+  ][] = [];
+  const scheduledWorkRunsPort: ScheduledWorkRunsPort = {
+    started: async (run) => {
+      recorded.push(["started", run]);
+      await failing.started?.(run);
+    },
+    finished: async (run) => {
+      recorded.push(["finished", run]);
+      await failing.finished?.(run);
+    },
+  };
+
+  return { recorded, scheduledWorkRunsPort };
+}
+
+function optionsWith({
+  logger = recordingLogger(),
+  runs = recordingRuns(),
+}: {
+  logger?: ReturnType<typeof recordingLogger>;
+  runs?: ReturnType<typeof recordingRuns>;
+} = {}) {
+  return {
+    loggerPort: logger.loggerPort,
+    clockPort: { now: () => NOW },
+    scheduledWorkRunsPort: runs.scheduledWorkRunsPort,
+  };
+}
+
+function finishedWith(outcome: ScheduledRunOutcome) {
+  return ["finished", { work: "w", at: NOW, outcome }];
+}
+
+function countedWork(run: ScheduledWork["run"] = async () => undefined) {
   const counted = { runs: 0 };
 
   return {
@@ -48,7 +93,7 @@ describe("startScheduledWork", () => {
     // arrange
     vi.useFakeTimers();
     const { counted, work } = countedWork();
-    startScheduledWork(work, recordingLogger().loggerPort);
+    startScheduledWork(work, optionsWith());
 
     // act
     await vi.advanceTimersByTimeAsync(FIRST_RUN_AFTER_MS - 1);
@@ -73,7 +118,7 @@ describe("startScheduledWork", () => {
     const { counted, work } = countedWork(() =>
       counted.runs === 1 ? firstRun : Promise.resolve(),
     );
-    startScheduledWork(work, recordingLogger().loggerPort);
+    startScheduledWork(work, optionsWith());
     await vi.advanceTimersByTimeAsync(FIRST_RUN_AFTER_MS);
 
     // act
@@ -95,7 +140,7 @@ describe("startScheduledWork", () => {
         ? Promise.reject(new Error("disk busy"))
         : Promise.resolve(),
     );
-    startScheduledWork(work, logger.loggerPort);
+    startScheduledWork(work, optionsWith({ logger }));
 
     // act
     await vi.advanceTimersByTimeAsync(FIRST_RUN_AFTER_MS + EVERY_MS);
@@ -103,6 +148,146 @@ describe("startScheduledWork", () => {
     // assert
     expect(logger.errors).toEqual([
       ["Scheduled work failed.", { work: "w", errorClass: "Error" }],
+    ]);
+    expect(counted.runs).toBe(2);
+  });
+
+  it("records the start before the work and the finish after it", async () => {
+    // arrange
+    vi.useFakeTimers();
+    const runs = recordingRuns();
+    let finishRun = () => {};
+    const going = new Promise<void>((resolve) => {
+      finishRun = resolve;
+    });
+    let recordedOnEntry: unknown[] = [];
+    const { work } = countedWork(() => {
+      recordedOnEntry = [...runs.recorded];
+
+      return going;
+    });
+    startScheduledWork(work, optionsWith({ runs }));
+
+    // act
+    await vi.advanceTimersByTimeAsync(FIRST_RUN_AFTER_MS);
+    const recordedWhileGoing = [...runs.recorded];
+    finishRun();
+    await vi.advanceTimersByTimeAsync(0);
+
+    // assert
+    const started = ["started", { work: "w", at: NOW }];
+    expect(recordedOnEntry).toEqual([started]);
+    expect(recordedWhileGoing).toEqual([started]);
+    expect(runs.recorded).toEqual([
+      started,
+      finishedWith({ kind: "succeeded", itemsFailed: null }),
+    ]);
+  });
+
+  it("records the count a run reports", async () => {
+    // arrange
+    vi.useFakeTimers();
+    const runs = recordingRuns();
+    const { work } = countedWork(async () => ({ itemsFailed: 2 }));
+    startScheduledWork(work, optionsWith({ runs }));
+
+    // act
+    await vi.advanceTimersByTimeAsync(FIRST_RUN_AFTER_MS);
+
+    // assert
+    expect(runs.recorded.at(-1)).toEqual(
+      finishedWith({ kind: "succeeded", itemsFailed: 2 }),
+    );
+  });
+
+  it("records a thrown run as failed by class and code", async () => {
+    // arrange
+    vi.useFakeTimers();
+    class Boom extends Error {
+      override name = "Boom";
+      code = "E1";
+    }
+    const logger = recordingLogger();
+    const runs = recordingRuns();
+    const { work } = countedWork(() => Promise.reject(new Boom("secret")));
+    startScheduledWork(work, optionsWith({ logger, runs }));
+
+    // act
+    await vi.advanceTimersByTimeAsync(FIRST_RUN_AFTER_MS);
+
+    // assert
+    expect(runs.recorded.at(-1)).toEqual(
+      finishedWith({ kind: "failed", errorClass: "Boom", errorCode: "E1" }),
+    );
+    expect(JSON.stringify(runs.recorded)).not.toContain("secret");
+    expect(logger.errors).toEqual([
+      [
+        "Scheduled work failed.",
+        { work: "w", errorClass: "Boom", errorCode: "E1" },
+      ],
+    ]);
+  });
+
+  it("records a null code when the error has none", async () => {
+    // arrange
+    vi.useFakeTimers();
+    const runs = recordingRuns();
+    const { work } = countedWork(() => Promise.reject(new Error("disk busy")));
+    startScheduledWork(work, optionsWith({ runs }));
+
+    // act
+    await vi.advanceTimersByTimeAsync(FIRST_RUN_AFTER_MS);
+
+    // assert
+    expect(runs.recorded.at(-1)).toEqual(
+      finishedWith({ kind: "failed", errorClass: "Error", errorCode: null }),
+    );
+  });
+
+  it("runs the work when the start cannot be recorded", async () => {
+    // arrange
+    vi.useFakeTimers();
+    const logger = recordingLogger();
+    const runs = recordingRuns({
+      started: () => Promise.reject(new TypeError("unwritable")),
+    });
+    const { counted, work } = countedWork();
+    startScheduledWork(work, optionsWith({ logger, runs }));
+
+    // act
+    await vi.advanceTimersByTimeAsync(FIRST_RUN_AFTER_MS);
+
+    // assert
+    expect(counted.runs).toBe(1);
+    expect(logger.errors).toEqual([
+      [
+        "Scheduled work run not recorded.",
+        { work: "w", errorClass: "TypeError" },
+      ],
+    ]);
+  });
+
+  it("does not fail when the finish cannot be recorded", async () => {
+    // arrange
+    vi.useFakeTimers();
+    const logger = recordingLogger();
+    const runs = recordingRuns({
+      finished: () => Promise.reject(new TypeError("unwritable")),
+    });
+    const { counted, work } = countedWork();
+    startScheduledWork(work, optionsWith({ logger, runs }));
+
+    // act
+    await vi.advanceTimersByTimeAsync(FIRST_RUN_AFTER_MS);
+    const errorsAfterTheFirstRun = [...logger.errors];
+    await vi.advanceTimersByTimeAsync(EVERY_MS);
+
+    // assert
+    expect(errorsAfterTheFirstRun).toEqual([
+      [
+        "Scheduled work run not recorded.",
+        { work: "w", errorClass: "TypeError" },
+      ],
     ]);
     expect(counted.runs).toBe(2);
   });
@@ -122,7 +307,7 @@ describe("startScheduledWork", () => {
         everyMs: 60 * 60 * 1000,
         run: async () => undefined,
       },
-      recordingLogger().loggerPort,
+      optionsWith(),
     );
 
     // assert
@@ -178,5 +363,48 @@ describe("eachPassInTurn", () => {
     // assert
     expect(secondPassRuns).toBe(1);
     expect(failure).toBe(diskBusy);
+  });
+
+  it.each<{
+    passes: string;
+    reports: (ScheduledRunReport | undefined)[];
+    total: ScheduledRunReport | undefined;
+  }>([
+    {
+      passes: "some passes report",
+      reports: [{ itemsFailed: 2 }, undefined, { itemsFailed: 1 }],
+      total: { itemsFailed: 3 },
+    },
+    {
+      passes: "no pass reports",
+      reports: [undefined, undefined],
+      total: undefined,
+    },
+  ])(
+    "sums the counts its passes report when $passes",
+    async ({ reports, total }) => {
+      // arrange
+      const run = eachPassInTurn(
+        ...reports.map((report) => async () => report),
+      );
+
+      // act
+      const report = await run();
+
+      // assert
+      expect(report).toEqual(total);
+    },
+  );
+
+  it("fails as the first failed pass did, reporting no count", async () => {
+    // arrange
+    const diskBusy = new Error("disk busy");
+    const run = eachPassInTurn(
+      async () => ({ itemsFailed: 2 }),
+      () => Promise.reject(diskBusy),
+    );
+
+    // act and assert
+    await expect(run()).rejects.toBe(diskBusy);
   });
 });

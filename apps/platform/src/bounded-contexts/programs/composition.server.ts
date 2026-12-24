@@ -95,7 +95,14 @@ export function composePrograms(handles: ProgramsHandles): ProgramsComposition {
     },
     startScheduledWork: () => {
       for (const work of checkInForms.scheduledWork) {
-        startScheduledWork(work, handles.loggerPort);
+        startScheduledWork(work, {
+          loggerPort: handles.loggerPort,
+          clockPort: handles.clockPort,
+          scheduledWorkRunsPort: {
+            started: async () => undefined,
+            finished: async () => undefined,
+          },
+        });
       }
     },
   };
