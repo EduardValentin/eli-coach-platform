@@ -3,6 +3,7 @@ import { relative } from "@react-router/dev/routes";
 import {
   CHECK_IN_FORMS_API_PATHS,
   CLIENT_SENT_CHECK_IN_FORM_ROUTE_SEGMENT,
+  COACH_CHECK_IN_FORM_OPENING_API_ROUTE,
 } from "./public/paths";
 
 const { route } = relative(import.meta.dirname);
@@ -30,5 +31,9 @@ export const checkInFormsApiRoutes = [
   route(
     `${CHECK_IN_FORMS_API_PATHS.attachments.slice(1)}/:attachmentId`,
     "./adapters/inbound/http/attachments/check-in-form-attachment.ts",
+  ),
+  route(
+    COACH_CHECK_IN_FORM_OPENING_API_ROUTE,
+    "./adapters/inbound/http/coach/coach-check-in-form-opening.ts",
   ),
 ];

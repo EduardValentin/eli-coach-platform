@@ -12,6 +12,7 @@ import {
   ReadOwnSentCheckInFormUseCase,
   ReadOwnUnfinishedCheckInFormUseCase,
   RecordCheckInFormAttachmentUseCase,
+  RecordCheckInFormOpeningUseCase,
   RemoveCheckInFormAttachmentUseCase,
   RemoveExpiredAttachmentsUseCase,
   SendCheckInFormUseCase,
@@ -221,6 +222,11 @@ export function composeCheckInFormsFeature(
       readClientSentCheckInFormUseCase: new ReadClientSentCheckInFormUseCase({
         checkInFormsPort: postgresCheckInFormsRepository,
         checkInFormAttachmentsPort,
+      }),
+      recordCheckInFormOpeningUseCase: new RecordCheckInFormOpeningUseCase({
+        checkInFormsPort: postgresCheckInFormsRepository,
+        formIncidentsPort: checkInFormsIncidentsAdapter,
+        clockPort: handles.clockPort,
       }),
     }),
     ownCheckInFormController: new OwnCheckInFormController({

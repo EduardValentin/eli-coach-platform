@@ -4,23 +4,33 @@ import { buttonVariants } from "~/shared/design-system/primitives";
 import { appUrl } from "~/shared/http/base-path";
 import { formatCallSchedule } from "~/shared/time-format/call-moment";
 import { Download, SearchX } from "lucide-react";
-import { Link } from "react-router";
+import { useEffect } from "react";
+import { Link, useSubmit } from "react-router";
 
 import { coachClientPath } from "~/bounded-contexts/clients/public/paths";
 import { ClientPageHeader } from "~/bounded-contexts/clients/clients/ui/shared/client-page-header";
 import type { ClientSentCheckInFormView } from "~/bounded-contexts/programs/check-in-forms/public/client-check-in-forms";
 import { canonicalZoneOf } from "~/bounded-contexts/programs/check-in-forms/public/own-check-in-form";
 import type { SentCheckInFormFileView } from "~/bounded-contexts/programs/check-in-forms/public/own-sent-check-in-forms";
-import { checkInFormAttachmentPath } from "~/bounded-contexts/programs/check-in-forms/public/paths";
+import {
+  checkInFormAttachmentPath,
+  coachCheckInFormOpeningPath,
+} from "~/bounded-contexts/programs/check-in-forms/public/paths";
 import { SentFormContent } from "~/bounded-contexts/programs/check-in-forms/ui/shared/sent-form/sent-form-content";
 
 import { COACH_CHECK_IN_FORM_COPY } from "./coach-check-in-form-copy";
+import { PainReportedFlag } from "./pain-reported-flag";
 
 const COPY = COACH_CHECK_IN_FORM_COPY.form;
 
 type CoachCheckInFormProps = {
   client: { clientId: string; firstName: string; name: string };
+  formId: string;
   view: ClientSentCheckInFormView;
+};
+
+type SentCheckInFormProps = Omit<CoachCheckInFormProps, "view"> & {
+  form: Extract<ClientSentCheckInFormView, { state: "form" }>;
 };
 
 /** Every photo is stored as a JPEG, whatever kind of file she named. */
@@ -70,26 +80,39 @@ function CheckInFormNotFound({ clientId }: { clientId: string }) {
   );
 }
 
-export function CoachCheckInForm({ client, view }: CoachCheckInFormProps) {
-  const timeZone = canonicalZoneOf(useCalendarDayTimeZone());
+function useReportOpening(clientId: string, formId: string) {
+  const submit = useSubmit();
 
-  if (view.state === "not-found") {
-    return <CheckInFormNotFound clientId={client.clientId} />;
-  }
+  useEffect(() => {
+    const action = coachCheckInFormOpeningPath({ clientId, formId });
+
+    void submit(null, {
+      action,
+      fetcherKey: action,
+      method: "post",
+      navigate: false,
+    });
+  }, [clientId, formId, submit]);
+}
+
+function SentCheckInForm({ client, formId, form }: SentCheckInFormProps) {
+  const timeZone = canonicalZoneOf(useCalendarDayTimeZone());
+  useReportOpening(client.clientId, formId);
 
   return (
     <div className="w-full pb-12">
       <ClientPageHeader
         client={client}
         subtitle={COPY.sentOn(
-          formatCallSchedule(new Date(view.sentAt), timeZone),
+          formatCallSchedule(new Date(form.sentAt), timeZone),
         )}
         title={COPY.title}
       />
       <div className="@container">
         <SentFormContent
           fileAction={(file) => <FileDownload file={file} />}
-          form={view}
+          form={form}
+          lead={<PainReportedFlag answers={form.answers} />}
           ratingsClassName="grid grid-cols-2 gap-3 @3xl:grid-cols-4"
           wording={{
             feelingsTitle: COPY.feelingsTitle,
@@ -99,4 +122,16 @@ export function CoachCheckInForm({ client, view }: CoachCheckInFormProps) {
       </div>
     </div>
   );
+}
+
+export function CoachCheckInForm({
+  client,
+  formId,
+  view,
+}: CoachCheckInFormProps) {
+  if (view.state === "not-found") {
+    return <CheckInFormNotFound clientId={client.clientId} />;
+  }
+
+  return <SentCheckInForm client={client} form={view} formId={formId} />;
 }

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { WallClockZonedDaysAdapter } from "~/bounded-contexts/programs/check-in-forms/adapters/outbound/clock/wall-clock-zoned-days-adapter";
 
+import type { SentFormForCoach } from "./check-in-form";
 import type { SentForm, WeeklyCall } from "./form-turn";
 import {
   type FormExpectation,
@@ -19,6 +20,7 @@ type Facts = {
   timeZone: string | null;
   dayOne: Date | null;
   sentForms: SentForm[];
+  formsForCoach: SentFormForCoach[];
   nextWeeklyCall: WeeklyCall | null;
   coachingEnded: boolean;
   now: Date;
@@ -34,11 +36,22 @@ function sentAt(moment: string, weeklyCallId: string | null = null): SentForm {
   };
 }
 
+function forCoach(
+  form: SentForm,
+  marks: Pick<SentFormForCoach, "coachOpenedAt" | "pain"> = {
+    coachOpenedAt: null,
+    pain: false,
+  },
+): SentFormForCoach {
+  return { id: form.id, sentAt: form.sentAt, ...marks };
+}
+
 function createUseCase(given: Partial<Facts>) {
   const facts: Facts = {
     timeZone: "Europe/Bucharest",
     dayOne: DAY_ONE,
     sentForms: [],
+    formsForCoach: [],
     nextWeeklyCall: null,
     coachingEnded: false,
     now: NOW,
@@ -55,10 +68,7 @@ function createUseCase(given: Partial<Facts>) {
     coachingEndedPort: { hasEnded: async () => facts.coachingEnded },
     checkInFormsPort: {
       listSent: async () => facts.sentForms,
-      listSentMomentsOf: async () =>
-        facts.sentForms
-          .map((form) => ({ id: form.id, sentAt: form.sentAt }))
-          .sort((one, other) => other.sentAt.getTime() - one.sentAt.getTime()),
+      listSentForCoach: async () => facts.formsForCoach,
     },
     zonedDaysPort: new WallClockZonedDaysAdapter(),
     clockPort: { now: () => facts.now },
@@ -151,12 +161,20 @@ describe("ReadClientCheckInFormsUseCase", () => {
     expect(expectation).toEqual(expected);
   });
 
-  it("lists her forms newest first beside the day one is due since", async () => {
+  it("lists her forms with what marks them for the coach beside the day one is due since", async () => {
     // arrange
     const older = sentAt("2026-11-24T10:00:00.000Z");
     const latest = sentAt("2026-12-08T10:00:00.000Z");
+    const formsForCoach = [
+      forCoach(latest, { coachOpenedAt: null, pain: true }),
+      forCoach(older, {
+        coachOpenedAt: new Date("2026-11-25T08:00:00.000Z"),
+        pain: false,
+      }),
+    ];
     const readClientCheckInFormsUseCase = createUseCase({
       sentForms: [older, latest],
+      formsForCoach,
     });
 
     // act
@@ -165,13 +183,7 @@ describe("ReadClientCheckInFormsUseCase", () => {
     });
 
     // assert
-    expect(reading).toMatchObject({
-      status: "forms",
-      forms: [
-        { id: latest.id, sentAt: latest.sentAt },
-        { id: older.id, sentAt: older.sentAt },
-      ],
-    });
+    expect(reading).toMatchObject({ status: "forms", forms: formsForCoach });
     expect(reading.status === "forms" && shown(reading.expectation)).toEqual({
       status: "due-since",
       day: "2026-12-22",
@@ -185,9 +197,11 @@ describe("ReadClientCheckInFormsUseCase", () => {
     "has nothing due once her coaching ended, with $name",
     async ({ sentForms }) => {
       // arrange
+      const formsForCoach = sentForms.map((form) => forCoach(form));
       const readClientCheckInFormsUseCase = createUseCase({
         coachingEnded: true,
         sentForms,
+        formsForCoach,
       });
 
       // act
@@ -198,7 +212,7 @@ describe("ReadClientCheckInFormsUseCase", () => {
       // assert
       expect(reading).toEqual({
         status: "forms",
-        forms: sentForms.map(({ id, sentAt }) => ({ id, sentAt })),
+        forms: formsForCoach,
         expectation: { status: "nothing-due" },
       });
     },

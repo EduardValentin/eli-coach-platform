@@ -10,8 +10,16 @@ export type FormExpectationView =
   | { status: "first-due-on"; day: string }
   | { status: "due-since"; day: string };
 
+export type CheckInFormMarks = {
+  isNew: boolean;
+  reportsPain: boolean;
+};
+
+export type CoachSentCheckInFormRowView = SentCheckInFormRowView &
+  CheckInFormMarks;
+
 export type ClientCheckInFormsView = {
-  forms: SentCheckInFormRowView[];
+  forms: CoachSentCheckInFormRowView[];
   expectation: FormExpectationView;
 };
 

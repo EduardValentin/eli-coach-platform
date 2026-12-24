@@ -9,6 +9,7 @@ type SentFormRowLinkProps = {
   sentAt: Date;
   timeZone: string;
   detail?: ReactNode;
+  marks?: ReactNode;
   className?: string;
 };
 
@@ -17,28 +18,40 @@ export function SentFormRowLink({
   sentAt,
   timeZone,
   detail,
+  marks,
   className,
 }: SentFormRowLinkProps) {
+  const moment = (
+    <span>
+      <span className={cn("block", VALUE_CLASS)}>
+        {formatDayFirstDate(sentAt, timeZone)}
+      </span>
+      {detail && (
+        <>
+          {" "}
+          <span className={cn("block", CAPTION_CLASS)}>{detail}</span>
+        </>
+      )}
+    </span>
+  );
+
   return (
     <Link
       className={cn(
         "flex min-h-12 items-center justify-between gap-4 px-5 py-4 transition-colors hover:bg-surface-subtle",
+        { "gap-1 sm:gap-4": marks },
         className,
       )}
       data-focus-inset
       to={href}
     >
-      <span>
-        <span className={cn("block", VALUE_CLASS)}>
-          {formatDayFirstDate(sentAt, timeZone)}
+      {marks ? (
+        <span className="flex min-w-0 flex-1 flex-col items-start gap-x-2 gap-y-1.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+          {moment} {marks}
         </span>
-        {detail && (
-          <>
-            {" "}
-            <span className={cn("block", CAPTION_CLASS)}>{detail}</span>
-          </>
-        )}
-      </span>
+      ) : (
+        moment
+      )}
       <ChevronRight
         aria-hidden="true"
         className="size-4 shrink-0 text-text-secondary"

@@ -16,7 +16,11 @@ import {
 } from "vitest";
 import { configureAxe } from "vitest-axe";
 
-import type { ClientCheckInFormsView } from "~/bounded-contexts/programs/check-in-forms/public/client-check-in-forms";
+import type {
+  CheckInFormMarks,
+  ClientCheckInFormsView,
+  CoachSentCheckInFormRowView,
+} from "~/bounded-contexts/programs/check-in-forms/public/client-check-in-forms";
 import { coachCheckInFormPath } from "~/bounded-contexts/programs/check-in-forms/public/paths";
 import { spokenText, viewerIsIn } from "~test-support/program-reader";
 
@@ -49,7 +53,28 @@ function weeklyForms(count: number): ClientCheckInFormsView["forms"] {
   return Array.from({ length: count }, (_, index) => ({
     id: `form-${index + 1}`,
     sentAt: new Date(LATEST.getTime() - index * WEEK_MS).toISOString(),
+    isNew: false,
+    reportsPain: false,
   }));
+}
+
+const NEW: CheckInFormMarks = { isNew: true, reportsPain: false };
+const PAIN: CheckInFormMarks = { isNew: false, reportsPain: true };
+const NEW_WITH_PAIN: CheckInFormMarks = { isNew: true, reportsPain: true };
+
+/** Marks are keyed by the form's place in the list, counted from 1. */
+function markedForms(
+  count: number,
+  marks: Readonly<Record<number, CheckInFormMarks>>,
+): ClientCheckInFormsView["forms"] {
+  return weeklyForms(count).map((form, index) => ({
+    ...form,
+    ...marks[index + 1],
+  }));
+}
+
+function openedFormSentAt(sentAt: string): CoachSentCheckInFormRowView {
+  return { id: "form-1", sentAt, isNew: false, reportsPain: false };
 }
 
 function renderSection(
@@ -171,6 +196,105 @@ describe("the check-in forms section of a client's page", () => {
     expect(scrollIntoView.mock.contexts).toEqual([control]);
   });
 
+  it("reads each row's marks after its day, new before pain", () => {
+    // arrange, act
+    renderSection({
+      forms: markedForms(4, { 2: NEW, 3: PAIN, 4: NEW_WITH_PAIN }),
+    });
+
+    // assert
+    const names = [
+      "Tuesday, 8 December 2026",
+      "Tuesday, 1 December 2026 New",
+      "Tuesday, 24 November 2026 Pain reported",
+      "Tuesday, 17 November 2026 New Pain reported",
+    ];
+    const rows = screen.getAllByRole("link");
+    expect(rows.map(spokenText)).toEqual(names);
+    rows.forEach((row, index) => {
+      expect(row).toHaveAccessibleName(names[index]);
+    });
+  });
+
+  it.each<{
+    name: string;
+    forms: ClientCheckInFormsView["forms"];
+    shown: string;
+    spoken: string;
+  }>([
+    {
+      name: "both marks on one form",
+      forms: markedForms(8, { 7: NEW_WITH_PAIN }),
+      shown: "Show 3 older forms New Pain reported",
+      spoken: "Show 3 older forms, including new and pain reported",
+    },
+    {
+      name: "both marks on different forms, one of them twice",
+      forms: markedForms(8, { 6: PAIN, 7: NEW, 8: PAIN }),
+      shown: "Show 3 older forms New Pain reported",
+      spoken: "Show 3 older forms, including new and pain reported",
+    },
+    {
+      name: "only new ones",
+      forms: markedForms(8, { 1: PAIN, 8: NEW }),
+      shown: "Show 3 older forms New",
+      spoken: "Show 3 older forms, including new",
+    },
+    {
+      name: "only pain",
+      forms: markedForms(8, { 5: NEW, 6: PAIN }),
+      shown: "Show 3 older forms Pain reported",
+      spoken: "Show 3 older forms, including pain reported",
+    },
+    {
+      name: "a single new one",
+      forms: markedForms(6, { 6: NEW }),
+      shown: "Show 1 older form New",
+      spoken: "Show 1 older form, including new",
+    },
+  ])(
+    "says on the control that the hidden forms hold $name",
+    ({ forms, shown, spoken }) => {
+      // arrange, act
+      renderSection({ forms });
+
+      // assert
+      const control = screen.getByRole("button");
+      expect(spokenText(control)).toBe(shown);
+      expect(control).toHaveAccessibleName(spoken);
+    },
+  );
+
+  it("leaves the control unmarked when only the latest forms carry marks", () => {
+    // arrange, act
+    renderSection({ forms: markedForms(8, { 5: NEW_WITH_PAIN }) });
+
+    // assert
+    const control = screen.getByRole("button");
+    expect(spokenText(control)).toBe("Show 3 older forms");
+    expect(control).not.toHaveAttribute("aria-label");
+  });
+
+  it("moves the marks from the control to the revealed rows, with focus on the first of them", async () => {
+    // arrange
+    renderSection({ forms: markedForms(8, { 6: NEW_WITH_PAIN, 8: PAIN }) });
+    const control = screen.getByRole("button");
+
+    // act
+    await userEvent.setup().click(control);
+
+    // assert
+    const rows = screen.getAllByRole("link");
+    expect(rows.slice(5).map(spokenText)).toEqual([
+      "Tuesday, 3 November 2026 New Pain reported",
+      "Tuesday, 27 October 2026",
+      "Tuesday, 20 October 2026 Pain reported",
+    ]);
+    expect(rows[5]).toHaveFocus();
+    expect(spokenText(control)).toBe("Show latest 5");
+    expect(control).not.toHaveAttribute("aria-label");
+  });
+
   it.each<{
     name: string;
     expectation: ClientCheckInFormsView["expectation"];
@@ -214,7 +338,7 @@ describe("the check-in forms section of a client's page", () => {
   it("dates a form in the coach's zone and a due day as the day it is", () => {
     // arrange
     viewerIsIn("America/New_York");
-    const lateEvening = [{ id: "form-1", sentAt: "2026-12-09T03:30:00.000Z" }];
+    const lateEvening = [openedFormSentAt("2026-12-09T03:30:00.000Z")];
 
     // act
     const inNewYork = renderSection({ forms: lateEvening, expectation: DUE });
@@ -223,7 +347,7 @@ describe("the check-in forms section of a client's page", () => {
     inNewYork.unmount();
     viewerIsIn("Europe/Bucharest");
     renderSection({
-      forms: [{ id: "form-1", sentAt: "2026-12-08T22:30:00.000Z" }],
+      forms: [openedFormSentAt("2026-12-08T22:30:00.000Z")],
     });
 
     // assert
@@ -243,6 +367,24 @@ describe("the check-in forms section of a client's page", () => {
     await userEvent
       .setup()
       .click(screen.getByRole("button", { name: "Show 3 older forms" }));
+
+    // act
+    const { violations } = await axe(container);
+
+    // assert
+    expect(violations).toEqual([]);
+  });
+
+  it("passes the axe check with marks on the rows and the control", async () => {
+    // arrange
+    const { container } = renderSection({
+      forms: markedForms(8, {
+        1: NEW_WITH_PAIN,
+        2: NEW,
+        3: PAIN,
+        6: NEW_WITH_PAIN,
+      }),
+    });
 
     // act
     const { violations } = await axe(container);

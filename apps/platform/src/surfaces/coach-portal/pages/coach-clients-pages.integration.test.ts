@@ -71,6 +71,12 @@ const ADMITTED_CLIENT: AccountSession = {
 
 const ANA_OWN = clientSessionOf(ANA);
 const PUBLISHED_AT = new Date("2026-12-04T12:00:00.000Z");
+const PAIN_ANSWERS = {
+  ...VALID_ANSWERS,
+  pain: true,
+  painWhere: "Left knee, below the kneecap.",
+  painWhen: "Walking down the stairs.",
+};
 const DECEMBER_8 = new Date("2026-12-08T12:00:00.000Z");
 const DECEMBER_22 = new Date("2026-12-22T12:00:00.000Z");
 
@@ -573,6 +579,41 @@ describe("coach clients pages integration", () => {
       expect(textNodesOf(page)).not.toContain("Due");
     });
 
+    it.each([
+      { name: "while her coaching runs", arrangeCoaching: async () => {} },
+      {
+        name: "once her coaching has ended",
+        arrangeCoaching: () => endAnasCoaching(rig, lifecycle),
+      },
+    ])(
+      "says a form sent with pain is new and reports pain, without where or when it hurts, $name",
+      async ({ arrangeCoaching }) => {
+        // arrange
+        const { clientId, formId } = await anaSentOnDecember8(PAIN_ANSWERS);
+        await arrangeCoaching();
+
+        // act
+        const response = await forms.openClientPageData(
+          COACH_SESSION,
+          clientId,
+        );
+
+        // assert
+        const body = await response.clone().text();
+        const view = await forms.clientFormsIn(response);
+        expect(view.forms).toEqual([
+          {
+            id: formId,
+            sentAt: expect.any(String),
+            isNew: true,
+            reportsPain: true,
+          },
+        ]);
+        expect(body).not.toContain(PAIN_ANSWERS.painWhere);
+        expect(body).not.toContain(PAIN_ANSWERS.painWhen);
+      },
+    );
+
     it("shows nothing of a form she started and has not sent", async () => {
       // arrange
       const clientId = await anaPublished();
@@ -680,13 +721,13 @@ async function anaPublished(): Promise<string> {
   return programs.beginnerPlanPublishedOn(PUBLISHED_AT, beginnerPlan(squat.id));
 }
 
-async function anaSentOnDecember8(): Promise<{
+async function anaSentOnDecember8(answers = VALID_ANSWERS): Promise<{
   clientId: string;
   formId: string;
 }> {
   const clientId = await anaPublished();
   await rig.holdClock(DECEMBER_8);
-  await expectStatus(forms.send(ANA_OWN, forms.validSend()), 200);
+  await expectStatus(forms.send(ANA_OWN, forms.validSend({ answers })), 200);
   const [formId] = await forms.sentFormIdsNewestFirstOf(clientId);
   if (!formId) throw new Error("Her form is not stored.");
 

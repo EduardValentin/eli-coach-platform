@@ -57,7 +57,7 @@ function renderContent(
 }
 
 describe("the content of a sent check-in form", () => {
-  it("heads its four parts in order, the first as its reader calls it", () => {
+  it("heads its four parts alone and in order, the first as its reader calls it", () => {
     // arrange, act
     renderContent();
 
@@ -67,6 +67,24 @@ describe("the content of a sent check-in form", () => {
         .getAllByRole("heading", { level: 2 })
         .map((heading) => heading.textContent),
     ).toEqual([
+      "How the week felt",
+      "Training",
+      "Nutrition and notes",
+      "Log pages",
+    ]);
+  });
+
+  it("puts its reader's lead before the four parts", () => {
+    // arrange, act
+    renderContent({ lead: <h2>Read this first</h2> });
+
+    // assert
+    expect(
+      screen
+        .getAllByRole("heading", { level: 2 })
+        .map((heading) => heading.textContent),
+    ).toEqual([
+      "Read this first",
       "How the week felt",
       "Training",
       "Nutrition and notes",
