@@ -72,7 +72,7 @@ limit 20;
 Healthy:
 
 - `check-in-form-due-notices` finished within the last 5 minutes and `check-in-form-attachments-clean-up` within the last 30, give or take the length of a run.
-- `last_outcome` is `succeeded`.
+- `last_outcome` is `succeeded`. When it is `failed`, `last_error_code` tells most: a five-character code, such as `42501` for a refused permission, comes from Postgres.
 - `last_items_failed` is 0 for the notices. It is the number of clients whose notice the last run could not check or save; each is tried again on the next run. The clean-up reports no number.
 
 `running_or_stopped` true for longer than one interval means a run started and never finished. A work with no row has not run since this release was deployed. During a release both copies write the row; the later write wins.

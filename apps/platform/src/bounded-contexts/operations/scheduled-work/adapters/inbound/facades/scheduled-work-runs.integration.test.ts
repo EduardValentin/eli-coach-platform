@@ -10,6 +10,9 @@ const ATTACHMENTS_CLEAN_UP = "check-in-form-attachments-clean-up";
 const EIGHT_O_CLOCK = new Date("2026-12-18T08:00:00.000Z");
 const FIVE_MINUTES_LATER = new Date("2026-12-18T08:05:00.000Z");
 
+/** The code Postgres gives a statement whose table is not there. */
+const UNDEFINED_TABLE = "42P01";
+
 type RunRow = {
   lastStartedAt: Date;
   lastFinishedAt: Date | null;
@@ -94,6 +97,7 @@ describe("scheduled work runs integration", () => {
       lastFinishedAt: FIVE_MINUTES_LATER,
       lastOutcome: "failed",
       lastErrorClass: expect.any(String),
+      lastErrorCode: UNDEFINED_TABLE,
       lastSucceededAt: EIGHT_O_CLOCK,
       lastItemsFailed: null,
     });
