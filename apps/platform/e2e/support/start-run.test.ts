@@ -77,7 +77,7 @@ function machineWith(behaviour: MachineBehaviour = {}) {
       }),
     },
     folders: {
-      removeOld: vi.fn(() => {
+      removeOld: vi.fn((_runId: string) => {
         order.push("removeOld");
         return [] as string[];
       }),
@@ -179,6 +179,19 @@ describe("startRun", () => {
         E2E_TEMPLATE_DATABASE: TEMPLATE,
       },
     });
+  });
+
+  it("replaces a run id inherited from the shell with its own", async () => {
+    // arrange
+    const { machine } = machineWith();
+    vi.stubEnv("E2E_RUN_ID", "inherited");
+
+    // act
+    await startRun(requestWith([SPEC]), machine);
+
+    // assert
+    expect(process.env.E2E_RUN_ID).toBe(RUN_ID);
+    expect(playwrightRunOf(machine)?.environment.E2E_RUN_ID).toBe(RUN_ID);
   });
 
   it("starts as many workers as --workers names", async () => {

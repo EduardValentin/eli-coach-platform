@@ -1,6 +1,6 @@
 const RUN_ID_ENV_VAR = "E2E_RUN_ID";
 
-function generateRunId(): string {
+export function generateRunId(): string {
   return `${Date.now().toString(36)}${Math.floor(Math.random() * 46_656).toString(36)}`;
 }
 

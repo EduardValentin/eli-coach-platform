@@ -9,7 +9,7 @@ import { loadE2eEnvironment } from "./env";
 import { reserveFreePorts } from "./free-ports";
 import { removeOldFolders } from "./leftover-folders";
 import { platformDirectory } from "./repo-paths";
-import { resolveRunId } from "./run-id";
+import { generateRunId } from "./run-id";
 import {
   buildingDatabaseName,
   longestNameProblem,
@@ -49,7 +49,7 @@ export type RunMachine = {
     drop(names: readonly string[]): Promise<void>;
   };
   folders: {
-    removeOld(): string[];
+    removeOld(runId: string): string[];
     createRunFolders(slots: readonly WorkerSlot[]): void;
     removeRunFolder(runId: string): void;
   };
@@ -156,7 +156,11 @@ async function prepareAndRunPlaywright(
     "Dropped the leftover databases",
     await machine.databases.dropLeftovers(template),
   );
-  sayRemoved(machine, "Removed the old folders", machine.folders.removeOld());
+  sayRemoved(
+    machine,
+    "Removed the old folders",
+    machine.folders.removeOld(run.id),
+  );
 
   const templateOutcome = await machine.databases.ensureTemplate({
     name: template,
@@ -321,7 +325,7 @@ function runPlaywright(run: PlaywrightRun): Promise<number> {
 
 function localMachine(server: DatabaseServer): RunMachine {
   return {
-    newRunId: resolveRunId,
+    newRunId: generateRunId,
     reservePorts: reserveFreePorts,
     templateFingerprint: () => templateFingerprint(platformDirectory),
 
@@ -336,9 +340,7 @@ function localMachine(server: DatabaseServer): RunMachine {
     },
 
     folders: {
-      removeOld() {
-        const runId = resolveRunId();
-
+      removeOld(runId) {
         return removeOldFolders(
           [
             runDirectoryOf(runId),
