@@ -21,6 +21,7 @@ type PageView = {
   address: string;
   pathname: string;
   referrer: string;
+  title: string;
 };
 
 declare global {
@@ -49,7 +50,7 @@ export function VisitorAnalyticsTracker({
 function useSendPageViews(scriptSrc: string) {
   const { pathname, search } = useLocation();
   const latestPageView = useRef<PageView | null>(null);
-  const pendingPageView = useRef<PageView | null>(null);
+  const pendingPageViews = useRef<PageView[]>([]);
 
   const notePageView = useEffectEvent(() => {
     const previous = latestPageView.current;
@@ -67,35 +68,35 @@ function useSendPageViews(scriptSrc: string) {
           origin: window.location.origin,
           referrer: document.referrer,
         }),
+      title: document.title,
     };
 
     latestPageView.current = pageView;
-    pendingPageView.current = pageView;
+    pendingPageViews.current.push(pageView);
   });
 
   useEffect(() => {
-    const sendPendingPageView = () => {
-      const pageView = pendingPageView.current;
-
-      if (pageView === null || window.umami === undefined) {
+    const sendPendingPageViews = () => {
+      if (window.umami === undefined) {
         return;
       }
 
-      pendingPageView.current = null;
-      void sendPageView(window.umami, pageView);
+      for (const pageView of pendingPageViews.current.splice(0)) {
+        void sendPageView(window.umami, pageView);
+      }
     };
 
     notePageView();
-    sendPendingPageView();
+    sendPendingPageViews();
 
-    if (pendingPageView.current === null) {
+    if (pendingPageViews.current.length === 0) {
       return;
     }
 
     const script = findScript(scriptSrc);
-    script?.addEventListener("load", sendPendingPageView);
+    script?.addEventListener("load", sendPendingPageViews);
 
-    return () => script?.removeEventListener("load", sendPendingPageView);
+    return () => script?.removeEventListener("load", sendPendingPageViews);
   }, [pathname, scriptSrc]);
 }
 
@@ -110,7 +111,7 @@ async function sendPageView(umami: UmamiTracker, pageView: PageView) {
     await umami.track((props) => ({
       ...props,
       referrer: pageView.referrer,
-      title: document.title,
+      title: pageView.title,
       url: pageView.address,
     }));
   } catch {

@@ -137,19 +137,32 @@ describe("visitor analytics tracker", () => {
     expect(sentPageViews()).toMatchObject([{ url: "/pricing?utm_source=ig" }]);
   });
 
-  it("sends only the current page when the visitor moved on before the script loaded", async () => {
+  it("sends every page visited before the script loaded, in order and once each", async () => {
     // arrange
     vi.stubGlobal("umami", undefined);
-    const router = renderSite("/pricing");
+    arriveFrom("https://www.google.com/search?q=evoa");
+    document.title = "Pricing";
+    const router = renderSite("/pricing?session=s&utm_source=ig");
+    document.title = "Privacy";
     await act(() => router.navigate("/privacy"));
 
     // act
     vi.stubGlobal("umami", { track });
     fireScriptLoad();
+    fireScriptLoad();
 
     // assert
     expect(sentPageViews()).toMatchObject([
-      { referrer: "/pricing", url: "/privacy" },
+      {
+        referrer: "https://www.google.com/search",
+        title: "Pricing",
+        url: "/pricing?utm_source=ig",
+      },
+      {
+        referrer: "/pricing?utm_source=ig",
+        title: "Privacy",
+        url: "/privacy",
+      },
     ]);
   });
 
