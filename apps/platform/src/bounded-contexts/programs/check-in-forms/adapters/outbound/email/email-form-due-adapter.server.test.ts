@@ -8,8 +8,16 @@ import {
 import { EmailFormDueAdapter } from "./email-form-due-adapter.server";
 
 const NOTICE = {
-  noticeId: "0b5f2f0e-3a1c-4c47-9a57-8f2d7f1e6a01",
+  id: "0b5f2f0e-3a1c-4c47-9a57-8f2d7f1e6a01",
+  clientId: "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+  lastFormId: null,
   noticedAt: new Date("2026-12-31T22:30:00.000Z"),
+  emailAttempts: 1,
+  emailFirstAttemptAt: new Date("2026-12-31T22:30:00.000Z"),
+};
+
+const DELIVERY = {
+  email: NOTICE,
   client: { firstName: "Sofia", email: "sofia@example.com" },
 };
 
@@ -56,7 +64,7 @@ describe("EmailFormDueAdapter", () => {
     const productEmail = new InMemoryProductEmailAdapter();
 
     // act
-    const delivery = await createFormDueEmail(productEmail).formDue(NOTICE);
+    const delivery = await createFormDueEmail(productEmail).deliver(DELIVERY);
 
     // assert
     expect(delivery).toBe("sent");
@@ -64,7 +72,7 @@ describe("EmailFormDueAdapter", () => {
       expect.objectContaining({
         to: "sofia@example.com",
         replyTo: "contact@evoa.fit",
-        idempotencyKey: `check-in-form-due:${NOTICE.noticeId}`,
+        idempotencyKey: `check-in-form-due:${NOTICE.id}`,
         subject: "Your check-in form is due",
       }),
     ]);
@@ -76,7 +84,7 @@ describe("EmailFormDueAdapter", () => {
     const productEmail = new InMemoryProductEmailAdapter();
 
     // act
-    await createFormDueEmail(productEmail).formDue(NOTICE);
+    await createFormDueEmail(productEmail).deliver(DELIVERY);
 
     // assert
     const [command] = productEmail.sent;
@@ -94,9 +102,9 @@ describe("EmailFormDueAdapter", () => {
     const formDueEmail = createFormDueEmail(productEmail);
 
     // act
-    await formDueEmail.formDue(NOTICE);
+    await formDueEmail.deliver(DELIVERY);
     vi.setSystemTime(new Date("2027-12-31T22:30:00.000Z"));
-    await formDueEmail.formDue(NOTICE);
+    await formDueEmail.deliver(DELIVERY);
 
     // assert
     const [first, second] = productEmail.sent;
@@ -112,7 +120,7 @@ describe("EmailFormDueAdapter", () => {
     const formDueEmail = sendingThrough(async () => result);
 
     // act
-    const delivery = await formDueEmail.formDue(NOTICE);
+    const delivery = await formDueEmail.deliver(DELIVERY);
 
     // assert
     expect(delivery).toBe(kind);
@@ -126,7 +134,7 @@ describe("EmailFormDueAdapter", () => {
     });
 
     // act
-    const delivery = formDueEmail.formDue(NOTICE);
+    const delivery = formDueEmail.deliver(DELIVERY);
 
     // assert
     await expect(delivery).rejects.toBe(failure);
@@ -139,7 +147,7 @@ describe("EmailFormDueAdapter", () => {
     const formDueEmail = sendingThrough(() => new Promise(() => undefined));
 
     // act
-    const delivery = formDueEmail.formDue(NOTICE);
+    const delivery = formDueEmail.deliver(DELIVERY);
     void delivery.then(settled);
     await vi.advanceTimersByTimeAsync(9_999);
     const settledBeforeTenSeconds = settled.mock.calls.length;
@@ -158,7 +166,7 @@ describe("EmailFormDueAdapter", () => {
     const unhandled = vi.fn();
     process.on("unhandledRejection", unhandled);
     const late = lateSend();
-    const delivery = sendingThrough(() => late.result).formDue(NOTICE);
+    const delivery = sendingThrough(() => late.result).deliver(DELIVERY);
     await vi.advanceTimersByTimeAsync(10_000);
 
     // act

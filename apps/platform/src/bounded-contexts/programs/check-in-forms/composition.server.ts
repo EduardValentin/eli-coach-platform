@@ -17,10 +17,8 @@ import {
   SendCheckInFormUseCase,
   StoreCheckInFormAttachmentFileUseCase,
 } from "~/bounded-contexts/programs/check-in-forms/domain/check-in-form";
-import {
-  SaveFormDueNoticesUseCase,
-  SendFormDueEmailsUseCase,
-} from "~/bounded-contexts/programs/check-in-forms/domain/form-due-notice";
+import { SaveFormDueNoticesUseCase } from "~/bounded-contexts/programs/check-in-forms/domain/form-due-notice";
+import { SendNoticeEmailsUseCase } from "~/bounded-contexts/programs/check-in-forms/domain/notice-email";
 import type { ProductEmailPort } from "~/shared/email/index.server";
 import type { LoggerPort } from "~/shared/logging/logger-port.server";
 import {
@@ -147,20 +145,21 @@ export function composeCheckInFormsFeature(
     clockPort: handles.clockPort,
     unitOfWork,
   });
-  const sendFormDueEmailsUseCase = new SendFormDueEmailsUseCase({
-    formDueNoticesPort,
-    formDueEmailPort: new EmailFormDueAdapter(handles.productEmailPort, {
+  const sendFormDueEmailsUseCase = new SendNoticeEmailsUseCase({
+    noticeEmailsPort: formDueNoticesPort,
+    noticeEmailDeliveryPort: new EmailFormDueAdapter(handles.productEmailPort, {
       appBasePath: handles.appBasePath,
       contactEmail: handles.contactEmail,
       publicAppUrl: handles.publicAppUrl,
     }),
+    noticeEmailIncidentsPort:
+      checkInFormsIncidentsAdapter.formDueEmailIncidents,
     clientContactPort: new ClientsClientContactAdapter(
       handles.clientLookupFacade,
     ),
     clientMomentsPort,
     checkInFormsPort: postgresCheckInFormsRepository,
     coachingEndedPort: formWrites.coachingEndedPort,
-    formDueNoticeIncidentsPort: checkInFormsIncidentsAdapter,
     clockPort: handles.clockPort,
   });
 

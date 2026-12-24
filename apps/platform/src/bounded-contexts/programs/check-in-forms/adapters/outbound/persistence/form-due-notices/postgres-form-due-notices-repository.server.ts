@@ -59,7 +59,7 @@ export class PostgresFormDueNoticesRepository implements FormDueNoticesPort {
   }
 
   async claimAttempt({
-    noticeId,
+    id,
     lastAttemptUntil,
     at,
   }: Parameters<FormDueNoticesPort["claimAttempt"]>[0]): Promise<
@@ -74,7 +74,7 @@ export class PostgresFormDueNoticesRepository implements FormDueNoticesPort {
       })
       .where(
         and(
-          eq(checkInFormDueNoticesTable.id, noticeId),
+          eq(checkInFormDueNoticesTable.id, id),
           this.awaitsAttempt(lastAttemptUntil),
         ),
       )
@@ -83,31 +83,31 @@ export class PostgresFormDueNoticesRepository implements FormDueNoticesPort {
     return claimed.length === 0 ? "taken" : "claimed";
   }
 
-  async recordSent(noticeId: string): Promise<void> {
+  async recordSent(id: string): Promise<void> {
     await this.executor
       .update(checkInFormDueNoticesTable)
       .set({ emailStatus: "sent" })
-      .where(eq(checkInFormDueNoticesTable.id, noticeId));
+      .where(eq(checkInFormDueNoticesTable.id, id));
   }
 
   async recordAttemptFailure({
-    noticeId,
+    id,
     failure,
   }: Parameters<FormDueNoticesPort["recordAttemptFailure"]>[0]): Promise<void> {
     await this.executor
       .update(checkInFormDueNoticesTable)
       .set({ emailLastFailure: failure })
-      .where(this.isWaiting(noticeId));
+      .where(this.isWaiting(id));
   }
 
   async close({
-    noticeId,
+    id,
     status,
   }: Parameters<FormDueNoticesPort["close"]>[0]): Promise<void> {
     await this.executor
       .update(checkInFormDueNoticesTable)
       .set({ emailStatus: status })
-      .where(this.isWaiting(noticeId));
+      .where(this.isWaiting(id));
   }
 
   private awaitsAttempt(lastAttemptUntil: Date) {
@@ -120,9 +120,9 @@ export class PostgresFormDueNoticesRepository implements FormDueNoticesPort {
     );
   }
 
-  private isWaiting(noticeId: string) {
+  private isWaiting(id: string) {
     return and(
-      eq(checkInFormDueNoticesTable.id, noticeId),
+      eq(checkInFormDueNoticesTable.id, id),
       eq(checkInFormDueNoticesTable.emailStatus, "waiting"),
     );
   }

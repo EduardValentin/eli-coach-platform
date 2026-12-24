@@ -1,10 +1,5 @@
 import type { SentForm } from "../check-in-form";
 
-export type EmailStatus = "waiting" | "sent" | "failed" | "not-needed";
-
-export type EmailFailure =
-  "rejected" | "unconfirmed" | "timed-out" | "no-contact" | "threw";
-
 export type FormDueNotice = {
   id: string;
   clientId: string;

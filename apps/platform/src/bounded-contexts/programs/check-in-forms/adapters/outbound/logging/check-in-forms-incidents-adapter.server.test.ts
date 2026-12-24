@@ -113,9 +113,9 @@ describe("CheckInFormsIncidentsAdapter", () => {
       );
 
       // act
-      checkInFormsIncidentsAdapter.emailAttemptFailed({
+      checkInFormsIncidentsAdapter.formDueEmailIncidents.emailAttemptFailed({
         clientId: "7c9e6679-7425-40de-944b-e07fc1f90ae7",
-        noticeId: "0b5f2f0e-3a1c-4c47-9a57-8f2d7f1e6a01",
+        id: "0b5f2f0e-3a1c-4c47-9a57-8f2d7f1e6a01",
         failure: "threw",
         cause,
       });
@@ -144,9 +144,9 @@ describe("CheckInFormsIncidentsAdapter", () => {
     );
 
     // act
-    checkInFormsIncidentsAdapter.emailGivenUp({
+    checkInFormsIncidentsAdapter.formDueEmailIncidents.emailGivenUp({
       clientId: "7c9e6679-7425-40de-944b-e07fc1f90ae7",
-      noticeId: "0b5f2f0e-3a1c-4c47-9a57-8f2d7f1e6a01",
+      id: "0b5f2f0e-3a1c-4c47-9a57-8f2d7f1e6a01",
       attempts: 31,
     });
 

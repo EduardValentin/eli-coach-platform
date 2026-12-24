@@ -3,6 +3,7 @@ import type {
   FormIncidentsPort,
 } from "~/bounded-contexts/programs/check-in-forms/domain/check-in-form";
 import type { FormDueNoticeIncidentsPort } from "~/bounded-contexts/programs/check-in-forms/domain/form-due-notice";
+import type { NoticeEmailIncidentsPort } from "~/bounded-contexts/programs/check-in-forms/domain/notice-email";
 import {
   errorClassOf,
   errorCodeOf,
@@ -15,6 +16,34 @@ export class CheckInFormsIncidentsAdapter
     FormIncidentsPort,
     FormDueNoticeIncidentsPort
 {
+  readonly formDueEmailIncidents: NoticeEmailIncidentsPort = {
+    emailAttemptFailed: ({ clientId, id, failure, cause }) => {
+      this.loggerPort.warn(
+        "An attempt to email a check-in form's due notice failed; a later check tries again.",
+        {
+          clientId,
+          noticeId: id,
+          errorCategory: "check_in_form_due_email_attempt_failed",
+          failure,
+          ...(cause === undefined
+            ? {}
+            : { errorClass: errorClassOf(cause), ...errorCodeOf(cause) }),
+        },
+      );
+    },
+    emailGivenUp: ({ clientId, id, attempts }) => {
+      this.loggerPort.error(
+        "A check-in form's due email was given up; she has only the bell notification.",
+        {
+          clientId,
+          noticeId: id,
+          errorCategory: "check_in_form_due_email_given_up",
+          attempts,
+        },
+      );
+    },
+  };
+
   constructor(private readonly loggerPort: LoggerPort) {}
 
   attachmentAccessRefused({
@@ -50,42 +79,6 @@ export class CheckInFormsIncidentsAdapter
         errorCategory: "check_in_form_due_notice_not_saved",
         errorClass: errorClassOf(cause),
         ...errorCodeOf(cause),
-      },
-    );
-  }
-
-  emailAttemptFailed({
-    clientId,
-    noticeId,
-    failure,
-    cause,
-  }: Parameters<FormDueNoticeIncidentsPort["emailAttemptFailed"]>[0]) {
-    this.loggerPort.warn(
-      "An attempt to email a check-in form's due notice failed; a later check tries again.",
-      {
-        clientId,
-        noticeId,
-        errorCategory: "check_in_form_due_email_attempt_failed",
-        failure,
-        ...(cause === undefined
-          ? {}
-          : { errorClass: errorClassOf(cause), ...errorCodeOf(cause) }),
-      },
-    );
-  }
-
-  emailGivenUp({
-    clientId,
-    noticeId,
-    attempts,
-  }: Parameters<FormDueNoticeIncidentsPort["emailGivenUp"]>[0]) {
-    this.loggerPort.error(
-      "A check-in form's due email was given up; she has only the bell notification.",
-      {
-        clientId,
-        noticeId,
-        errorCategory: "check_in_form_due_email_given_up",
-        attempts,
       },
     );
   }
