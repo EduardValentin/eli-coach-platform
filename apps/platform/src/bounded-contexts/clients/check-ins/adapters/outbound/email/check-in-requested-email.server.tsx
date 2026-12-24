@@ -1,9 +1,9 @@
 import {
-  CheckInEmailActionSection,
-  CheckInEmailLayout,
-  checkInEmailText,
-  type CheckInEmailContent,
-} from "./check-in-email-layout.server";
+  HeroCardEmail,
+  HeroCardEmailActionSection,
+  heroCardEmailText,
+  type HeroCardEmailContent,
+} from "~/shared/email/index.server";
 
 export type CheckInRequestedEmailProps = {
   clientName: string;
@@ -23,21 +23,21 @@ export function checkInRequestedSubject({
 
 export function CheckInRequestedEmail(props: CheckInRequestedEmailProps) {
   return (
-    <CheckInEmailLayout content={contentOf(props)}>
-      <CheckInEmailActionSection href={props.reviewUrl} label={BUTTON_LABEL} />
-    </CheckInEmailLayout>
+    <HeroCardEmail content={contentOf(props)}>
+      <HeroCardEmailActionSection href={props.reviewUrl} label={BUTTON_LABEL} />
+    </HeroCardEmail>
   );
 }
 
 export function checkInRequestedText(
   props: CheckInRequestedEmailProps,
 ): string {
-  return checkInEmailText(contentOf(props), {
+  return heroCardEmailText(contentOf(props), {
     actionLines: [`${BUTTON_LABEL}: ${props.reviewUrl}`],
   });
 }
 
-function contentOf(props: CheckInRequestedEmailProps): CheckInEmailContent {
+function contentOf(props: CheckInRequestedEmailProps): HeroCardEmailContent {
   return {
     subject: checkInRequestedSubject(props),
     eyebrow: "Check-in — new request",

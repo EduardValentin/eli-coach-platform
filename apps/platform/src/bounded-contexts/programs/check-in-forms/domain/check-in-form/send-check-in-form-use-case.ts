@@ -28,8 +28,20 @@ import { utcDayOf } from "./utc-day-of";
 import type { WeeklyCallsPort } from "./weekly-calls-port";
 import type { ZonedDaysPort } from "./zoned-days-port";
 
+export type FirstFormSend = {
+  formId: string;
+  clientId: string;
+  sentAt: Date;
+  pain: "reported" | "none";
+};
+
 export type SendCheckInFormResult =
-  | { status: "sent"; droppedFiles: AttachmentReference[] }
+  | {
+      status: "sent";
+      droppedFiles: AttachmentReference[];
+      /** Null for a retry, which stores nothing. */
+      firstSend: FirstFormSend | null;
+    }
   | { status: "sent-elsewhere"; nextSend: NextSend | null }
   | { status: "no-client" | "coaching-ended" | "no-form" }
   | {
@@ -143,6 +155,12 @@ export class SendCheckInFormUseCase {
     return {
       status: "sent",
       droppedFiles: await this.removeUnsentOf(sender.clientId),
+      firstSend: {
+        formId,
+        clientId: sender.clientId,
+        sentAt,
+        pain: validated.answers.toSnapshot().pain ? "reported" : "none",
+      },
     };
   }
 
@@ -169,7 +187,7 @@ export class SendCheckInFormUseCase {
         tiedAttachmentIds: tied.map((file) => file.toSnapshot().id),
       });
     if (isRetry) {
-      return { status: "sent", droppedFiles: [] };
+      return { status: "sent", droppedFiles: [], firstSend: null };
     }
 
     const turn = await this.turnAt({

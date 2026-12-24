@@ -172,6 +172,43 @@ describe("CheckInFormsIncidentsAdapter", () => {
     },
   );
 
+  it.each([
+    ["email", "rejected"],
+    ["bell", "threw"],
+  ] as const)(
+    "warns that telling the coach of a sent form failed by %s, with ids and the reason and nothing else",
+    (channel, reason) => {
+      // arrange
+      const consoleWarn = vi
+        .spyOn(console, "warn")
+        .mockImplementation(() => undefined);
+      const checkInFormsIncidentsAdapter = new CheckInFormsIncidentsAdapter(
+        new ConsoleLoggerAdapter(),
+      );
+
+      // act
+      checkInFormsIncidentsAdapter.formSentNoticeFailed({
+        formId: "0b5f2f0e-3a1c-4c47-9a57-8f2d7f1e6a01",
+        clientId: "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+        channel,
+        reason,
+        ...{ clientName: "Maria Ionescu", pain: "reported" },
+      });
+
+      // assert
+      expect(consoleWarn).toHaveBeenCalledExactlyOnceWith(
+        "Telling the coach of a sent check-in form failed on one channel; it is not tried again.",
+        {
+          formId: "0b5f2f0e-3a1c-4c47-9a57-8f2d7f1e6a01",
+          clientId: "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+          errorCategory: "check_in_form_sent_notice_failed",
+          channel,
+          reason,
+        },
+      );
+    },
+  );
+
   it("reports a given-up email by ids and its number of attempts", () => {
     // arrange
     const consoleError = vi

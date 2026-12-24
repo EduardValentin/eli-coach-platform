@@ -66,6 +66,37 @@ describe("ResendProductEmailAdapter", () => {
     );
   });
 
+  it("names no reply-to when the command asks for none", async () => {
+    // arrange
+    const send = vi
+      .fn()
+      .mockResolvedValue({ data: { id: "email_123" }, error: null });
+    const resendProductEmailAdapter = new ResendProductEmailAdapter({
+      client: { emails: { send } },
+      fromAddress: "hello@test.evoa.fit",
+      fromName: "Evoa",
+      replyTo: "support@test.evoa.fit",
+    });
+
+    // act
+    await resendProductEmailAdapter.send({
+      html: "<p>A new check-in form.</p>",
+      replyTo: null,
+      subject: "Maria Ionescu sent her check-in form",
+      text: "A new check-in form.",
+      to: "eli@example.com",
+    });
+
+    // assert
+    expect(send).toHaveBeenCalledExactlyOnceWith({
+      from: "Evoa <hello@test.evoa.fit>",
+      html: "<p>A new check-in form.</p>",
+      subject: "Maria Ionescu sent her check-in form",
+      text: "A new check-in form.",
+      to: "eli@example.com",
+    });
+  });
+
   it("attaches command attachments to the Resend payload as provider bytes", async () => {
     // arrange
     const send = vi

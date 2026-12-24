@@ -51,3 +51,15 @@ export type {
   LetterEmailCopy,
   LetterEmailViewModel,
 } from "./letter-email.server";
+export {
+  HeroCardEmail,
+  HeroCardEmailActionSection,
+  HeroCardEmailClosingLine,
+  heroCardEmailText,
+} from "./hero-card-email.server";
+export type { HeroCardEmailContent } from "./hero-card-email.server";
+export {
+  attachmentLineStyle,
+  calendarLineStyle,
+  calendarLinkStyle,
+} from "./hero-card-email-styles.server";

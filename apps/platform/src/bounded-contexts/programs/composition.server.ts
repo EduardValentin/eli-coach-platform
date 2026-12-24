@@ -23,9 +23,11 @@ import {
 import type { ClientBellFacade } from "~/bounded-contexts/clients/public/client-bell-facade";
 import type { ClientCoachingFacade } from "~/bounded-contexts/clients/public/client-coaching-facade";
 import type { ClientLookupFacade } from "~/bounded-contexts/clients/public/client-lookup-facade";
+import type { CoachBellFacade } from "~/bounded-contexts/clients/public/coach-bell-facade";
 import type { WeeklyCheckInCallsFacade } from "~/bounded-contexts/clients/public/weekly-check-in-calls-facade";
 import type { CoachingEndedFacade } from "~/bounded-contexts/sales/public/coaching-ended-facade";
 import type { PaidPeriodFacade } from "~/bounded-contexts/sales/public/paid-period-facade";
+import type { OpenSlotsFacade } from "~/bounded-contexts/scheduling/public/open-slots-facade";
 import type { ProductEmailPort } from "~/shared/email/index.server";
 import type { ClientMediaStoreConfig } from "~/shared/private-files/client-media-stores.server";
 import type { ProgramWorkStartFacade } from "~/bounded-contexts/sales/public/program-work-start-facade";
@@ -45,9 +47,12 @@ type ProgramsHandles = Omit<
     "identityOf" | "reachOf" | "reachOfSubject"
   >;
   clientMediaConfig: ClientMediaStoreConfig;
+  coachBellFacade: CoachBellFacade;
+  coachEmail: string;
   coachingEndedFacade: CoachingEndedFacade;
   contactEmail: string;
   exerciseVideosConfig: ExerciseVideosConfig;
+  openSlotsFacade: Pick<OpenSlotsFacade, "coachWeek">;
   paidPeriodFacade: PaidPeriodFacade;
   productEmailPort: ProductEmailPort;
   programWorkStartFacade: ProgramWorkStartFacade;

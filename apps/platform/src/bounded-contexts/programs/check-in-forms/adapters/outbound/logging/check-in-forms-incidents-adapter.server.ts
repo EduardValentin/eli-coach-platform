@@ -3,6 +3,7 @@ import type {
   FormIncidentsPort,
 } from "~/bounded-contexts/programs/check-in-forms/domain/check-in-form";
 import type { FormDueNoticeIncidentsPort } from "~/bounded-contexts/programs/check-in-forms/domain/form-due-notice";
+import type { FormSentNoticeIncidentsPort } from "~/bounded-contexts/programs/check-in-forms/domain/form-sent-notice";
 import {
   errorClassOf,
   errorCodeOf,
@@ -13,7 +14,8 @@ export class CheckInFormsIncidentsAdapter
   implements
     AttachmentIncidentsPort,
     FormIncidentsPort,
-    FormDueNoticeIncidentsPort
+    FormDueNoticeIncidentsPort,
+    FormSentNoticeIncidentsPort
 {
   constructor(private readonly loggerPort: LoggerPort) {}
 
@@ -98,6 +100,24 @@ export class CheckInFormsIncidentsAdapter
         noticeId,
         errorCategory: "check_in_form_due_email_given_up",
         attempts,
+      },
+    );
+  }
+
+  formSentNoticeFailed({
+    formId,
+    clientId,
+    channel,
+    reason,
+  }: Parameters<FormSentNoticeIncidentsPort["formSentNoticeFailed"]>[0]) {
+    this.loggerPort.warn(
+      "Telling the coach of a sent check-in form failed on one channel; it is not tried again.",
+      {
+        formId,
+        clientId,
+        errorCategory: "check_in_form_sent_notice_failed",
+        channel,
+        reason,
       },
     );
   }
