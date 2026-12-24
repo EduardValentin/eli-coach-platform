@@ -152,6 +152,11 @@ const FAILURES: { failure: string; answer: Answer }[] = [
     answer: () => new HttpResponse(null, { status: 500 }),
   },
   { failure: "the coach is offline", answer: () => HttpResponse.error() },
+  {
+    failure: "the client is no longer there",
+    // The framework hands a plain-text answer to the fetcher as a string.
+    answer: () => HttpResponse.json("Not Found", { status: 404 }),
+  },
 ];
 
 function heldUntil(answer: Answer) {

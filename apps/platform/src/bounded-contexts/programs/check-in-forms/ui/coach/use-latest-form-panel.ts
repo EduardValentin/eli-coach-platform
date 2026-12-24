@@ -11,16 +11,19 @@ export type LatestFormReading =
 type ReadState = ReturnType<typeof useFetcher>["state"];
 
 function isLatestFormView(
-  answer: object,
+  answer: unknown,
 ): answer is ClientLatestCheckInFormView {
   return (
+    typeof answer === "object" &&
+    answer !== null &&
     "state" in answer &&
     (answer.state === "form" || answer.state === "none-sent")
   );
 }
 
 function readingOf(answer: unknown, readState: ReadState): LatestFormReading {
-  if (readState !== "idle" || typeof answer !== "object" || answer === null) {
+  const isUnread = answer === undefined || answer === null;
+  if (readState !== "idle" || isUnread) {
     return "loading";
   }
 
