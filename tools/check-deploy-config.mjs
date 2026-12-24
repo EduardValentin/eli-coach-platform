@@ -482,6 +482,20 @@ function missingLines({ rendered, section, key, expectedLines }) {
     .map((expected) => `traefik: ${section} ${key} lacks ${expected}`);
 }
 
+function onlyListItemProblems({ rendered, section, key, list, expected }) {
+  const block = yamlBlockUnder(httpSection(rendered, section), key);
+  const [, ...lines] = yamlBlockUnder(block, list).split("\n");
+  const items = lines
+    .map((line) => line.trim())
+    .filter((line) => line.startsWith("- "));
+
+  return items.length === 1 && items[0] === expected
+    ? []
+    : [
+        `traefik: ${section} ${key} ${list} are [${items}], expected only [${expected}]`,
+      ];
+}
+
 function analyticsMiddlewares(deployEnv) {
   const analytics = `${APP_NAME}-${deployEnv}-analytics`;
 
@@ -506,7 +520,6 @@ function analyticsRouterProblems({ rendered, deployEnv, prefix, edgeLines }) {
       key: analytics,
       expectedLines: [
         rule,
-        "- websecure",
         "priority: 100",
         `service: ${analytics}`,
         ...Object.values(analyticsMiddlewares(deployEnv)).map(
@@ -514,6 +527,13 @@ function analyticsRouterProblems({ rendered, deployEnv, prefix, edgeLines }) {
         ),
         ...edgeLines,
       ],
+    }),
+    ...onlyListItemProblems({
+      rendered,
+      section: "routers",
+      key: analytics,
+      list: "entryPoints",
+      expected: "- websecure",
     }),
     ...(pathCount === 2
       ? []
@@ -548,10 +568,14 @@ function analyticsProblems({ rendered, deployEnv, prefix, edgeLines }) {
       rendered,
       section: "services",
       key: analytics,
-      expectedLines: [
-        `- url: ${ANALYTICS_UPSTREAM_URL}`,
-        `serversTransport: ${analytics}`,
-      ],
+      expectedLines: [`serversTransport: ${analytics}`],
+    }),
+    ...onlyListItemProblems({
+      rendered,
+      section: "services",
+      key: analytics,
+      list: "servers",
+      expected: `- url: ${ANALYTICS_UPSTREAM_URL}`,
     }),
     ...keySetProblems({
       rendered,
