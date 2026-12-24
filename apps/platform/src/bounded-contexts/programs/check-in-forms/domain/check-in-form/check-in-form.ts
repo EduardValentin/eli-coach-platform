@@ -7,6 +7,11 @@ import { type FormTurn } from "./form-turn";
 
 export type SentFormMoment = { id: string; sentAt: Date };
 
+export type SentFormForCoach = SentFormMoment & {
+  coachOpenedAt: Date | null;
+  pain: boolean;
+};
+
 export type CheckInFormSnapshot = {
   id: string;
   clientId: string;

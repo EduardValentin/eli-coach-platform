@@ -160,8 +160,86 @@ describe("PostgresCheckInFormsRepository#listSentMomentsOf", () => {
   });
 });
 
+describe("PostgresCheckInFormsRepository#listSentForCoach", () => {
+  it("lists each of her forms with its opening and its pain, newest first, and no other answer", async () => {
+    // arrange
+    const rows = [
+      {
+        id: "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
+        sentAt: new Date("2026-12-19T16:42:00.000Z"),
+        coachOpenedAt: null,
+        pain: true,
+      },
+      {
+        id: "1b2c3d4e-5f6a-4b7c-8d9e-0f1a2b3c4d5e",
+        sentAt: new Date("2026-12-11T05:15:00.000Z"),
+        coachOpenedAt: null,
+        pain: false,
+      },
+    ];
+    const database = createDatabaseSelecting(rows);
+    const postgresCheckInFormsRepository = new PostgresCheckInFormsRepository(
+      database.client,
+    );
+
+    // act
+    const forms =
+      await postgresCheckInFormsRepository.listSentForCoach(CLIENT_ID);
+
+    // assert
+    expect(forms).toEqual(rows);
+    expect(Object.keys(database.selectionOf())).toEqual([
+      "id",
+      "sentAt",
+      "coachOpenedAt",
+      "pain",
+    ]);
+    expect(columnNamesOf(database.selectionOf())).toEqual([
+      "id",
+      "sent_at",
+      "coach_opened_at",
+      "pain",
+    ]);
+    expect(dialect.sqlToQuery(database.filterOf())).toMatchObject({
+      sql: '"app"."check_in_forms"."client_id" = $1',
+      params: [CLIENT_ID],
+    });
+    expect(
+      database.orderingOf().map((order) => dialect.sqlToQuery(order).sql),
+    ).toEqual([
+      '"app"."check_in_forms"."sent_at" desc',
+      '"app"."check_in_forms"."id" desc',
+    ]);
+    expect(database.limit).not.toHaveBeenCalled();
+  });
+});
+
+describe("PostgresCheckInFormsRepository#recordCoachOpening", () => {
+  it("sets the opening of that form only while it has none, so a later one leaves the first", async () => {
+    // arrange
+    const database = createDatabaseUpdating();
+    const postgresCheckInFormsRepository = new PostgresCheckInFormsRepository(
+      database.client,
+    );
+    const at = new Date("2026-12-20T07:00:00.000Z");
+
+    // act
+    await postgresCheckInFormsRepository.recordCoachOpening({
+      formId: SENT_ROW.id,
+      at,
+    });
+
+    // assert
+    expect(database.changesOf()).toEqual({ coachOpenedAt: at });
+    expect(dialect.sqlToQuery(database.filterOf())).toMatchObject({
+      sql: '("app"."check_in_forms"."id" = $1 and "app"."check_in_forms"."coach_opened_at" is null)',
+      params: [SENT_ROW.id],
+    });
+  });
+});
+
 describe("PostgresCheckInFormsRepository#findById", () => {
-  it("finds a form by id with her answers, and nothing for an id it does not hold", async () => {
+  it("finds a form the coach opened by id with only her answers, and nothing for an id it does not hold", async () => {
     // arrange
     const formRow = {
       id: "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
@@ -171,6 +249,7 @@ describe("PostgresCheckInFormsRepository#findById", () => {
       sentAt: new Date("2026-12-19T16:42:00.000Z"),
       planWeek: SENT_ROW.planWeek,
       weeklyCallId: SENT_ROW.weeklyCallId,
+      coachOpenedAt: new Date("2026-12-20T07:00:00.000Z"),
       ...PAINFUL_ANSWERS,
     };
     const holding = createDatabaseSelecting([formRow]);
@@ -299,6 +378,21 @@ function createDatabaseSelecting(rows: readonly unknown[]) {
     orderingOf: () => orderBy.mock.calls[0],
     limit,
     executedOf: () => execute.mock.calls[0][0],
+  };
+}
+
+function createDatabaseUpdating() {
+  const where = vi.fn<(condition: SQL) => Promise<void>>();
+  where.mockResolvedValue();
+  const set = vi
+    .fn<(changes: Record<string, unknown>) => unknown>()
+    .mockReturnValue({ where });
+  const update = vi.fn().mockReturnValue({ set });
+
+  return {
+    client: { update } as unknown as DatabaseClient,
+    changesOf: () => set.mock.calls[0][0],
+    filterOf: () => where.mock.calls[0][0],
   };
 }
 

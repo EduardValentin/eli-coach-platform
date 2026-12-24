@@ -1,5 +1,9 @@
 export { CalendarDay } from "./calendar-day";
-export { CheckInForm, type SentFormMoment } from "./check-in-form";
+export {
+  CheckInForm,
+  type SentFormForCoach,
+  type SentFormMoment,
+} from "./check-in-form";
 export {
   ACCEPTED_ATTACHMENT_TYPES,
   type AddedAttachment,
