@@ -605,6 +605,12 @@ export const PRIVACY_POLICY = {
         {
           kind: "paragraph",
           content: [
+            "Evoa Fitness also records how the public pages are used: how long a page stays open in view, which sections of the home page are reached and for how long, when the waitlist form is started and sent, and when a waitlist email address is confirmed. What you type into a form is never recorded by visitor analytics.",
+          ],
+        },
+        {
+          kind: "paragraph",
+          content: [
             "Visitor analytics uses no cookies and stores nothing in your browser. It runs on the public pages only and never in the client or coach areas.",
           ],
         },
