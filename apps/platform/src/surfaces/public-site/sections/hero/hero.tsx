@@ -189,6 +189,7 @@ export function PublicHero(props: PublicHeroProps) {
                 <WaitlistEmailForm
                   botDetection={props.botDetection}
                   mode={mode}
+                  placement="Hero"
                   variant="dark"
                 />
               </motion.div>

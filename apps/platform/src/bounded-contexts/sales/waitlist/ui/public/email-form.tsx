@@ -7,9 +7,10 @@ import {
   useClientReducedMotionPreference,
 } from "~/shared/design-system/motion";
 import { Button } from "~/shared/design-system/primitives";
+import { sendVisitorEvent } from "~/shared/visitor-analytics/visitor-events";
 import { AlertCircle, Loader2, Mail } from "lucide-react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
-import type { FormEvent } from "react";
+import type { ChangeEvent, FormEvent } from "react";
 import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router";
 
@@ -29,8 +30,11 @@ import { useWaitlistSubmission } from "./submission";
 type WaitlistEmailFormProps = {
   botDetection: BotDetectionConfig;
   mode: WaitlistPresentation["mode"];
+  placement: WaitlistFormPlacement;
   variant: WaitlistFormVariant;
 };
+
+type WaitlistFormPlacement = "Hero" | "Footer" | "Pricing";
 
 type WaitlistFormVariant = "dark" | "light";
 
@@ -40,11 +44,33 @@ const consentLinkClassName =
   "py-1 font-medium underline underline-offset-2 hover:no-underline";
 
 export function WaitlistEmailForm(props: WaitlistEmailFormProps) {
-  const { botDetection, mode, variant } = props;
+  const { botDetection, mode, placement, variant } = props;
   const [email, setEmail] = useState("");
   const errorId = useId();
   const submission = useWaitlistSubmission(botDetection);
   const isDark = variant === "dark";
+  const hasReportedStart = useRef(false);
+  const hasReportedSubmission = useRef(false);
+
+  useEffect(() => {
+    if (submission.isSubmitted && !hasReportedSubmission.current) {
+      hasReportedSubmission.current = true;
+      sendVisitorEvent({
+        name: "Waitlist form submitted",
+        data: { placement },
+      });
+    }
+  }, [placement, submission.isSubmitted]);
+
+  function handleEmailChange(event: ChangeEvent<HTMLInputElement>) {
+    const nextEmail = event.target.value;
+    setEmail(nextEmail);
+
+    if (nextEmail !== "" && !hasReportedStart.current) {
+      hasReportedStart.current = true;
+      sendVisitorEvent({ name: "Waitlist form started", data: { placement } });
+    }
+  }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -85,9 +111,7 @@ export function WaitlistEmailForm(props: WaitlistEmailFormProps) {
                     disabled={submission.isSubmitting}
                     inputMode="email"
                     name="email"
-                    onChange={(event) => {
-                      setEmail(event.target.value);
-                    }}
+                    onChange={handleEmailChange}
                     placeholder="Enter your email"
                     required
                     type="text"

@@ -149,6 +149,7 @@ function FooterWaitlistContent(props: PublicFooterCtaProps) {
         <WaitlistEmailForm
           botDetection={props.botDetection}
           mode={mode}
+          placement="Footer"
           variant="light"
         />
       </FooterActionsReveal>
