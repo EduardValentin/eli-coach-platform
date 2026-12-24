@@ -48,7 +48,11 @@ const LISTED_ATTACHMENT_IDS = [
 ];
 const GONE_ATTACHMENT_ID = "3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f";
 
-const SENT: SendCheckInFormResult = { status: "sent", droppedFiles: [] };
+const SENT: SendCheckInFormResult = {
+  status: "sent",
+  droppedFiles: [],
+  firstSend: null,
+};
 
 const SUBMISSIONS_ADDRESS = "http://localhost/api/client/check-in-forms";
 const UNFINISHED_ADDRESS =
@@ -243,7 +247,9 @@ describe("OwnCheckInFormController.send", () => {
     const order: string[] = [];
     const dropped = [{ storageKey: "client-1/left-out.bin", keyId: "unit" }];
     const { ownCheckInFormController, discardFiles, unitOfWork } =
-      createController({ result: { status: "sent", droppedFiles: dropped } });
+      createController({
+        result: { status: "sent", droppedFiles: dropped, firstSend: null },
+      });
     unitOfWork.mockImplementation(async (work: () => Promise<unknown>) => {
       const result = await work();
       order.push("committed");

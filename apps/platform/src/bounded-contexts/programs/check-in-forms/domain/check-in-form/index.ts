@@ -49,6 +49,7 @@ export {
 } from "./record-check-in-form-attachment-use-case";
 export {
   SendCheckInFormUseCase,
+  type FirstFormSend,
   type SendCheckInFormResult,
 } from "./send-check-in-form-use-case";
 export {
