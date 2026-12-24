@@ -3,6 +3,7 @@ import type {
   FormIncidentsPort,
 } from "~/bounded-contexts/programs/check-in-forms/domain/check-in-form";
 import type { FormDueNoticeIncidentsPort } from "~/bounded-contexts/programs/check-in-forms/domain/form-due-notice";
+import type { FormReminderIncidentsPort } from "~/bounded-contexts/programs/check-in-forms/domain/form-reminder";
 import type { NoticeEmailIncidentsPort } from "~/bounded-contexts/programs/check-in-forms/domain/notice-email";
 import {
   errorClassOf,
@@ -14,7 +15,8 @@ export class CheckInFormsIncidentsAdapter
   implements
     AttachmentIncidentsPort,
     FormIncidentsPort,
-    FormDueNoticeIncidentsPort
+    FormDueNoticeIncidentsPort,
+    FormReminderIncidentsPort
 {
   readonly formDueEmailIncidents: NoticeEmailIncidentsPort = {
     emailAttemptFailed: ({ clientId, id, failure, cause }) => {
@@ -77,6 +79,21 @@ export class CheckInFormsIncidentsAdapter
       {
         clientId,
         errorCategory: "check_in_form_due_notice_not_saved",
+        errorClass: errorClassOf(cause),
+        ...errorCodeOf(cause),
+      },
+    );
+  }
+
+  reminderNotSaved({
+    clientId,
+    cause,
+  }: Parameters<FormReminderIncidentsPort["reminderNotSaved"]>[0]) {
+    this.loggerPort.error(
+      "A check-in form's reminder could not be saved; the next check tries again.",
+      {
+        clientId,
+        errorCategory: "check_in_form_reminder_not_saved",
         errorClass: errorClassOf(cause),
         ...errorCodeOf(cause),
       },

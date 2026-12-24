@@ -92,6 +92,37 @@ describe("CheckInFormsIncidentsAdapter", () => {
     );
   });
 
+  it("reports a reminder that was not saved with her client id and the kind of error, never its message", () => {
+    // arrange
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => undefined);
+    const checkInFormsIncidentsAdapter = new CheckInFormsIncidentsAdapter(
+      new ConsoleLoggerAdapter(),
+    );
+    const cause = Object.assign(
+      new Error("insert failed for ana@example.com"),
+      { code: "23505" },
+    );
+
+    // act
+    checkInFormsIncidentsAdapter.reminderNotSaved({
+      clientId: "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+      cause,
+    });
+
+    // assert
+    expect(consoleError).toHaveBeenCalledExactlyOnceWith(
+      "A check-in form's reminder could not be saved; the next check tries again.",
+      {
+        clientId: "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+        errorCategory: "check_in_form_reminder_not_saved",
+        errorClass: "Error",
+        errorCode: "23505",
+      },
+    );
+  });
+
   it.each([
     ["without a cause", undefined, {}],
     [

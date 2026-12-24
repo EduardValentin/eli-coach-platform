@@ -20,6 +20,21 @@ describe("describeCheckInFormNotification", () => {
     });
   });
 
+  it("describes the reminder of a form still due and leads to the form", () => {
+    // arrange
+    const notification = { kind: "check-in-form.reminder" };
+
+    // act
+    const described = describeCheckInFormNotification(notification);
+
+    // assert
+    expect(described).toEqual({
+      title: "Your check-in form is still due",
+      line: "A few minutes to tell Eli how it's going.",
+      href: CLIENT_CHECK_IN_FORM_PATH,
+    });
+  });
+
   it.each(["check-in.requested", "program.published", "check-in-form.other"])(
     "leaves the kind %s to its own describer",
     (kind) => {

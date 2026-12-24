@@ -12,13 +12,20 @@ type DescribedCheckInFormNotification = {
 export function describeCheckInFormNotification(notification: {
   kind: string;
 }): DescribedCheckInFormNotification | null {
-  if (notification.kind !== CHECK_IN_FORM_BELL_KINDS.due) {
-    return null;
+  switch (notification.kind) {
+    case CHECK_IN_FORM_BELL_KINDS.due:
+      return {
+        title: "Your check-in form is due",
+        line: `Tell ${COACH_DISPLAY_NAME} how your training has been going.`,
+        href: CLIENT_CHECK_IN_FORM_PATH,
+      };
+    case CHECK_IN_FORM_BELL_KINDS.reminder:
+      return {
+        title: "Your check-in form is still due",
+        line: `A few minutes to tell ${COACH_DISPLAY_NAME} how it's going.`,
+        href: CLIENT_CHECK_IN_FORM_PATH,
+      };
+    default:
+      return null;
   }
-
-  return {
-    title: "Your check-in form is due",
-    line: `Tell ${COACH_DISPLAY_NAME} how your training has been going.`,
-    href: CLIENT_CHECK_IN_FORM_PATH,
-  };
 }
