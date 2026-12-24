@@ -267,6 +267,9 @@ describe("startScheduledWork", () => {
 
     // assert
     expect(counted.runs).toBe(1);
+    expect(runs.recorded.at(-1)).toEqual(
+      finishedWith({ kind: "succeeded", itemsFailed: null }),
+    );
     expect(logger.errors).toEqual([
       [
         "Scheduled work run not recorded.",
