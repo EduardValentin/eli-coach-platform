@@ -109,8 +109,8 @@ limit 100;
 
 | Kind | Meaning |
 | --- | --- |
-| `rejected` | The provider refused the email: a bad request, API key, sender or domain |
-| `unconfirmed` | The provider did not confirm it: unreachable, rate limited, or an error of its own |
+| `rejected` | The provider refused the email with status 400, 401 or 403: a bad request, API key, sender or domain |
+| `unconfirmed` | The provider did not confirm it: unreachable, rate limited, an error of its own, or a refusal with another status, such as 422 for a missing or invalid field. A 422 comes back on every attempt, so if the kind repeats, look the email up in Resend's own log |
 | `timed-out` | No answer in 10 seconds |
 | `no-contact` | Her client record was not found, so there was no address or name to send to |
 | `threw` | The attempt raised an error; its class, and its code if it has one, are in the log under `check_in_form_due_email_attempt_failed` |
