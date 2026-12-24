@@ -248,14 +248,15 @@ describe("the coach's reading of a sent check-in form", () => {
     await user.click(
       screen.getByRole("button", { name: "Read the newer form" }),
     );
-    await settled();
 
     // assert
     expect(afterReadingAgain).toEqual([openingPathOf(FORM)]);
-    expect(recordedOpenings).toEqual([
-      openingPathOf(FORM),
-      openingPathOf(NEWER_FORM),
-    ]);
+    await waitFor(() =>
+      expect(recordedOpenings).toEqual([
+        openingPathOf(FORM),
+        openingPathOf(NEWER_FORM),
+      ]),
+    );
   });
 
   it("says when the form was sent, in the coach's zone", async () => {
