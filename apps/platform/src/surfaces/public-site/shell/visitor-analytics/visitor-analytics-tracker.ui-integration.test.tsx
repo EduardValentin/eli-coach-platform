@@ -41,6 +41,7 @@ beforeEach(async () => {
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   process.off("unhandledRejection", unhandledRejection);
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -295,6 +296,21 @@ describe("visitor analytics tracker", () => {
 
     // act
     sendVisitorEvent({ name: "Stayed 15 seconds" });
+
+    // assert
+    expect(sentPageViews()).toMatchObject([
+      { name: "Stayed 15 seconds", url: "/pricing" },
+    ]);
+  });
+
+  it("reports how long the page stayed in view", () => {
+    // arrange
+    vi.useFakeTimers();
+    renderSite("/pricing?session=s");
+    track.mockClear();
+
+    // act
+    act(() => vi.advanceTimersByTime(16_000));
 
     // assert
     expect(sentPageViews()).toMatchObject([

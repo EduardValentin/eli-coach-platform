@@ -10,6 +10,7 @@ import {
 } from "~/shared/visitor-analytics/visitor-events";
 
 import { buildExternalReferrer, buildPageAddress } from "./page-view";
+import { useStayCheckpoints } from "./stay-checkpoints";
 
 type PageView = {
   address: string;
@@ -26,7 +27,10 @@ export function VisitorAnalyticsTracker({
 }: {
   config: NonNullable<VisitorAnalyticsConfig>;
 }) {
+  const { pathname } = useLocation();
+
   useSendPageViews(config.scriptSrc);
+  useStayCheckpoints(pathname);
 
   return (
     <script
