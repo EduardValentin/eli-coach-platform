@@ -4,6 +4,7 @@ import {
   CHECK_IN_FORMS_API_PATHS,
   CLIENT_SENT_CHECK_IN_FORM_ROUTE_SEGMENT,
   COACH_CHECK_IN_FORM_OPENING_API_ROUTE,
+  COACH_LATEST_CHECK_IN_FORM_API_ROUTE,
 } from "./public/paths";
 
 const { route } = relative(import.meta.dirname);
@@ -35,5 +36,9 @@ export const checkInFormsApiRoutes = [
   route(
     COACH_CHECK_IN_FORM_OPENING_API_ROUTE,
     "./adapters/inbound/http/coach/coach-check-in-form-opening.ts",
+  ),
+  route(
+    COACH_LATEST_CHECK_IN_FORM_API_ROUTE,
+    "./adapters/inbound/http/coach/coach-latest-check-in-form.ts",
   ),
 ];

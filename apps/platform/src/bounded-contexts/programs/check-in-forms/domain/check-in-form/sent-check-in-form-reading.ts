@@ -5,19 +5,20 @@ import type {
   CheckInFormAttachment,
 } from "./check-in-form-attachment";
 
+export type FoundSentCheckInFormReading = {
+  status: "form";
+  sentAt: Date;
+  answers: CheckInFormAnswersSnapshot;
+  attachments: AddedAttachment[];
+};
+
 export type SentCheckInFormReading =
-  | { status: "not-found" }
-  | {
-      status: "form";
-      sentAt: Date;
-      answers: CheckInFormAnswersSnapshot;
-      attachments: AddedAttachment[];
-    };
+  { status: "not-found" } | FoundSentCheckInFormReading;
 
 export function sentFormReadingOf(
   form: CheckInForm,
   attachments: readonly CheckInFormAttachment[],
-): SentCheckInFormReading {
+): FoundSentCheckInFormReading {
   const { sentAt, answers } = form.toSnapshot();
 
   return {

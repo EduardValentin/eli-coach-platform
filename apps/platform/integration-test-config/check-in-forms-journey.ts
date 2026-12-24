@@ -11,6 +11,7 @@ import {
   CLIENT_SENT_CHECK_IN_FORMS_PATH,
   coachCheckInFormOpeningPath,
   coachCheckInFormPath,
+  coachLatestCheckInFormPath,
   sentCheckInFormPath,
 } from "~/bounded-contexts/programs/check-in-forms/public/paths";
 import type { ClientCheckInFormsView } from "~/bounded-contexts/programs/check-in-forms/public/client-check-in-forms";
@@ -339,6 +340,16 @@ export class CheckInFormsJourney {
   ): Promise<Response> {
     return this.post(requester, coachCheckInFormOpeningPath(form), {
       method: "POST",
+    });
+  }
+
+  /** The request the coach's browser makes to read the latest form a client sent. */
+  readClientsLatestForm(
+    requester: Requester,
+    clientId: string,
+  ): Promise<Response> {
+    return this.post(requester, coachLatestCheckInFormPath(clientId), {
+      method: "GET",
     });
   }
 

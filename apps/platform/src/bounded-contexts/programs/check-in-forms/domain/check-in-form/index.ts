@@ -37,6 +37,7 @@ export {
   ReadClientCheckInFormsUseCase,
   type FormExpectation,
 } from "./read-client-check-in-forms-use-case";
+export { ReadClientLatestSentCheckInFormUseCase } from "./read-client-latest-sent-check-in-form-use-case";
 export { ReadClientSentCheckInFormUseCase } from "./read-client-sent-check-in-form-use-case";
 export {
   ReadOwnCheckInFormUseCase,
