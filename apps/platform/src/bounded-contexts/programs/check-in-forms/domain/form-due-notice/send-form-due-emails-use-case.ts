@@ -32,10 +32,15 @@ type SendFormDueEmailsUseCaseOptions = {
   clockPort: ClockPort;
 };
 
+type Readiness = "ready" | "too-early" | "not-needed" | UnreadableClient;
+
+type UnreadableClient = { failure: "no-contact" } | { cause: unknown };
+
 /**
  * Sends the email of every notice still waiting for one. An attempt is claimed
  * before it is made, so one that ends without a recorded outcome is tried
- * again like a failed one.
+ * again like a failed one. A client who cannot be read costs an attempt too,
+ * so her notice is retried and given up like any other.
  */
 export class SendFormDueEmailsUseCase {
   constructor(private readonly options: SendFormDueEmailsUseCaseOptions) {}
@@ -61,15 +66,15 @@ export class SendFormDueEmailsUseCase {
       return;
     }
 
-    if (!(await this.isStillWanted(notice))) {
+    const readiness = await this.readinessOf(notice, now);
+    if (readiness === "too-early") {
+      return;
+    }
+    if (readiness === "not-needed") {
       await this.options.formDueNoticesPort.close({
         noticeId: notice.id,
         status: "not-needed",
       });
-      return;
-    }
-
-    if (!(await this.isNoticeHour(notice.clientId, now))) {
       return;
     }
 
@@ -79,12 +84,42 @@ export class SendFormDueEmailsUseCase {
       at: now,
     });
     if (claim === "claimed") {
-      await this.attempt(notice);
+      await this.attempt(notice, readiness);
     }
   }
 
-  private async attempt(notice: FormDueNotice): Promise<void> {
-    const outcome = await this.send(notice);
+  private async readinessOf(
+    notice: FormDueNotice,
+    now: Date,
+  ): Promise<Readiness> {
+    try {
+      if (!(await this.isStillWanted(notice))) {
+        return "not-needed";
+      }
+
+      const clock = await this.options.clientMomentsPort.clockOf(
+        notice.clientId,
+      );
+      if (clock === null) {
+        return { failure: "no-contact" };
+      }
+
+      return clock.read(now).hour >= FIRST_NOTICE_HOUR ? "ready" : "too-early";
+    } catch (cause) {
+      return { cause };
+    }
+  }
+
+  private async attempt(
+    notice: FormDueNotice,
+    readiness: "ready" | UnreadableClient,
+  ): Promise<void> {
+    if (readiness !== "ready" && "cause" in readiness) {
+      throw readiness.cause;
+    }
+
+    const outcome =
+      readiness === "ready" ? await this.send(notice) : readiness.failure;
     if (outcome === "sent") {
       await this.options.formDueNoticesPort.recordSent(notice.id);
       return;
@@ -164,12 +199,6 @@ export class SendFormDueEmailsUseCase {
     }
 
     return !(await this.options.coachingEndedPort.hasEnded(notice.clientId));
-  }
-
-  private async isNoticeHour(clientId: string, now: Date): Promise<boolean> {
-    const clock = await this.options.clientMomentsPort.clockOf(clientId);
-
-    return clock !== null && clock.read(now).hour >= FIRST_NOTICE_HOUR;
   }
 
   private isPastRetrying(

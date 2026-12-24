@@ -68,6 +68,7 @@ function createSendFormDueEmails(
     sentForms: new Map<string, SentForm[]>(),
     endedCoaching: new Set<string>(),
     withoutContact: new Set<string>(),
+    missingRecords: new Set<string>(),
     unreadableRecords: new Map<string, Error>(),
     claimedByAnotherCopy: false,
     recordSentError: null as Error | null,
@@ -139,6 +140,9 @@ function createSendFormDueEmails(
         if (error) {
           throw error;
         }
+        if (state.missingRecords.has(clientId)) {
+          return null;
+        }
 
         return {
           read(instant) {
@@ -189,6 +193,11 @@ function createSendFormDueEmails(
     },
   };
 }
+
+type RecordState = Pick<
+  ReturnType<typeof createSendFormDueEmails>["state"],
+  "missingRecords" | "unreadableRecords"
+>;
 
 describe("SendFormDueEmailsUseCase", () => {
   it("sends a waiting notice once and records it sent", async () => {
@@ -431,7 +440,7 @@ describe("SendFormDueEmailsUseCase", () => {
     ]);
   });
 
-  it("reports a client whose record cannot be read, leaves her notice untried and serves the next client", async () => {
+  it("reports a client whose record cannot be read, counts the attempt and serves the next client", async () => {
     // arrange
     const cause = new Error("record unreadable");
     const { runAt, state, notices, failures } = createSendFormDueEmails([
@@ -446,7 +455,7 @@ describe("SendFormDueEmailsUseCase", () => {
     // assert
     expect(notices[0]).toMatchObject({
       emailStatus: "waiting",
-      emailAttempts: 0,
+      emailAttempts: 1,
       emailLastFailure: "threw",
     });
     expect(notices[1]?.emailStatus).toBe("sent");
@@ -458,6 +467,81 @@ describe("SendFormDueEmailsUseCase", () => {
         cause,
       },
     ]);
+  });
+
+  it("reports a client whose record is missing, counts the attempt and serves the next client", async () => {
+    // arrange
+    const { runAt, state, emails, notices, failures } = createSendFormDueEmails(
+      [noticeOf(ANA), noticeOf(MARIA)],
+    );
+    state.missingRecords.add(ANA);
+
+    // act
+    await runAt(EIGHT_IN_BUCHAREST);
+
+    // assert
+    expect(notices[0]).toMatchObject({
+      emailStatus: "waiting",
+      emailAttempts: 1,
+      emailLastFailure: "no-contact",
+    });
+    expect(failures).toEqual([
+      {
+        clientId: ANA,
+        noticeId: "notice-of-client-ana",
+        failure: "no-contact",
+      },
+    ]);
+    expect(emails.map(({ to }) => to)).toEqual(["client-maria@example.com"]);
+  });
+
+  describe.each([
+    [
+      "cannot be read",
+      (state: RecordState) =>
+        state.unreadableRecords.set(ANA, new Error("record unreadable")),
+    ],
+    ["is missing", (state: RecordState) => state.missingRecords.add(ANA)],
+  ])("while her record %s", (_label, breakRecord) => {
+    it("tries every 30 minutes and gives up 23 hours after the first attempt", async () => {
+      // arrange
+      const { runAt, state, emails, notices, failures, givenUp } =
+        createSendFormDueEmails();
+      breakRecord(state);
+
+      // act
+      await runAt(
+        EIGHT_IN_BUCHAREST,
+        "2026-12-18T06:05:00.000Z",
+        "2026-12-18T06:30:00.000Z",
+        "2026-12-19T05:00:00.000Z",
+        "2026-12-19T06:00:00.000Z",
+      );
+
+      // assert
+      expect(emails).toEqual([]);
+      expect(failures).toHaveLength(2);
+      expect(notices[0]?.emailStatus).toBe("failed");
+      expect(givenUp).toEqual([
+        { clientId: ANA, noticeId: "notice-of-client-ana", attempts: 2 },
+      ]);
+    });
+
+    it("sends her email at the next attempt after her record is back", async () => {
+      // arrange
+      const { runAt, state, emails, notices } = createSendFormDueEmails();
+      breakRecord(state);
+      await runAt(EIGHT_IN_BUCHAREST);
+      state.unreadableRecords.clear();
+      state.missingRecords.clear();
+
+      // act
+      await runAt("2026-12-18T06:30:00.000Z");
+
+      // assert
+      expect(emails.map(({ at }) => at)).toEqual(["2026-12-18T06:30:00.000Z"]);
+      expect(notices[0]?.emailStatus).toBe("sent");
+    });
   });
 
   it("tries a claimed attempt with no recorded outcome again after 30 minutes", async () => {
