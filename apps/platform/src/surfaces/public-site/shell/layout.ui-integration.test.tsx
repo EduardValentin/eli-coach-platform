@@ -43,6 +43,10 @@ import { TURNSTILE_TEST_RESPONSE_TOKEN } from "~/shared/submission-checks/bot-de
 import type { WaitlistSnapshot } from "~/bounded-contexts/sales/waitlist/domain/waitlist";
 import type { BotDetectionConfig } from "~/shared/submission-checks/bot-detection";
 import { presentWaitlist } from "~/bounded-contexts/sales/waitlist/ui/shared/waitlist-presentation";
+import {
+  RECORDING_ANSWER_STORAGE_KEY,
+  storeRecordingAnswer,
+} from "~/shared/visitor-analytics/recording-answer";
 import type { VisitorAnalyticsConfig } from "~/shared/visitor-analytics/visitor-analytics";
 import type {
   UmamiPayload,
@@ -122,6 +126,10 @@ afterEach(() => {
   intersectionObservers.length = 0;
   domSettings.handleDisabledFileLoadingAsSuccess = false;
   vi.unstubAllGlobals();
+  localStorage.removeItem(RECORDING_ANSWER_STORAGE_KEY);
+  for (const script of recorderScripts()) {
+    script.remove();
+  }
 });
 
 afterAll(() => {
@@ -257,6 +265,14 @@ async function openPublicPage(
   return router;
 }
 
+function recorderScripts(): HTMLScriptElement[] {
+  return Array.from(
+    document.querySelectorAll<HTMLScriptElement>(
+      `script[src="${VISITOR_ANALYTICS.recorderSrc}"]`,
+    ),
+  );
+}
+
 function moveMiddleLineOnto(name: string) {
   const observer = intersectionObservers.find(
     ({ options }) => options.rootMargin === MIDDLE_LINE_MARGIN,
@@ -339,6 +355,43 @@ describe("public layout UI integration", () => {
         url: "/",
       }),
     ]);
+  });
+
+  it("loads the recorder for a visitor who allowed it, once the page view was sent", async () => {
+    // arrange
+    const track = vi.fn<UmamiTracker["track"]>().mockResolvedValue(undefined);
+    vi.stubGlobal("umami", { track });
+    domSettings.handleDisabledFileLoadingAsSuccess = true;
+    storeRecordingAnswer("allowed", new Date());
+
+    // act
+    await openPublicPage("/pricing", VISITOR_ANALYTICS);
+
+    // assert
+    await waitFor(
+      () => expect(recorderScripts()).toHaveLength(1),
+      uiIntegrationWait,
+    );
+    expect(recorderScripts()[0]).toHaveAttribute(
+      "data-website-id",
+      VISITOR_ANALYTICS.websiteId,
+    );
+    expect(track).toHaveBeenCalledTimes(1);
+  });
+
+  it("loads no recorder for a visitor who allowed it when analytics is not configured", async () => {
+    // arrange
+    const track = vi.fn<UmamiTracker["track"]>().mockResolvedValue(undefined);
+    vi.stubGlobal("umami", { track });
+    storeRecordingAnswer("allowed", new Date());
+    await openPublicPage("/pricing", null);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+
+    // act
+    act(() => vi.advanceTimersByTime(60_000));
+
+    // assert
+    expect(recorderScripts()).toEqual([]);
   });
 
   it("renders the Legal footer without the homepage CTA on a non-home public route", async () => {

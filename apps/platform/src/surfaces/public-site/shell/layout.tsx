@@ -23,6 +23,7 @@ import { useWaitlistReadFetcher } from "~/bounded-contexts/sales/waitlist/ui/pub
 import { PublicLayout, type PublicContentFrame } from "./public-layout";
 import { loader, middleware } from "./layout.server";
 import { LandingSectionWatcher } from "./visitor-analytics/landing-section-watcher";
+import { RecordingBoundary } from "./visitor-analytics/recording-boundary";
 import { VisitorAnalyticsTracker } from "./visitor-analytics/visitor-analytics-tracker";
 
 export { loader, middleware };
@@ -102,7 +103,10 @@ export default function PublicLayoutRoute() {
           last section before the tracker closes the page. */}
       {visitorAnalytics && page === "landing" && <LandingSectionWatcher />}
       {visitorAnalytics && (
-        <VisitorAnalyticsTracker config={visitorAnalytics} />
+        <>
+          <VisitorAnalyticsTracker config={visitorAnalytics} />
+          <RecordingBoundary config={visitorAnalytics} />
+        </>
       )}
     </StoreCartProvider>
   );

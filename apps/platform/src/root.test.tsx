@@ -8,11 +8,12 @@ import userEvent from "@testing-library/user-event";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { ComponentType } from "react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createMemoryRouter,
   data,
   createRoutesStub,
+  Link,
   Outlet,
   RouterProvider,
   useNavigate,
@@ -20,8 +21,14 @@ import {
 import { configureAxe } from "vitest-axe";
 
 import { COACH_PORTAL_ROUTE_SEGMENT } from "~/bounded-contexts/access/public/paths";
+import { appendRecorderScript } from "~/shared/visitor-analytics/recorder-script";
 
 import { ErrorBoundary, Layout, meta } from "./root";
+
+const RECORDER = {
+  src: "/_va/recorder.js",
+  websiteId: "11111111-1111-4111-8111-111111111111",
+};
 
 const axe = configureAxe({
   rules: {
@@ -159,6 +166,35 @@ function renderLayoutAcrossNavigation() {
   return render(<RoutesStub initialEntries={["/client/onboarding"]} />);
 }
 
+function renderLayoutAcrossPublicNavigation() {
+  const RoutesStub = createRoutesStub([
+    {
+      children: [
+        { Component: () => <Link to="/sign-in">Sign in</Link>, path: "/" },
+        { Component: () => <p>Sign-in page</p>, path: "/sign-in" },
+      ],
+      Component: () => (
+        <Layout>
+          <Outlet />
+        </Layout>
+      ),
+    },
+  ]);
+
+  return render(<RoutesStub initialEntries={["/"]} />);
+}
+
+function startRecording() {
+  appendRecorderScript(RECORDER);
+}
+
+function stubPageReload() {
+  const reload = vi.fn<() => void>();
+  vi.stubGlobal("location", { reload });
+
+  return reload;
+}
+
 function viewportContent() {
   return document
     .querySelector('meta[name="viewport"]')
@@ -172,8 +208,15 @@ function readUiStylesheet() {
   );
 }
 
+beforeEach(() => {
+  // jsdom has no scrollTo and logs every call ScrollRestoration makes.
+  vi.stubGlobal("scrollTo", vi.fn());
+});
+
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
+  document.head.querySelector(`script[src="${RECORDER.src}"]`)?.remove();
 });
 
 describe("root Layout", () => {
@@ -291,6 +334,63 @@ describe("root Layout", () => {
     expect(
       await screen.findByText("The front photo could not be processed."),
     ).toBeInTheDocument();
+  });
+
+  it.each(["/sign-in", "/client", "/select-bundle", "/unknown"])(
+    "reloads %s when the recorder is still in the document",
+    (pathname) => {
+      // arrange
+      const reload = stubPageReload();
+      startRecording();
+
+      // act
+      renderLayoutAt(pathname);
+
+      // assert
+      expect(reload).toHaveBeenCalledOnce();
+    },
+  );
+
+  it("reloads a page that is not recordable when the visitor reaches it with the recorder in the document", async () => {
+    // arrange
+    const user = userEvent.setup();
+    const reload = stubPageReload();
+    startRecording();
+    renderLayoutAcrossPublicNavigation();
+    expect(reload).not.toHaveBeenCalled();
+
+    // act
+    await user.click(screen.getByRole("link", { name: "Sign in" }));
+
+    // assert
+    expect(await screen.findByText("Sign-in page")).toBeInTheDocument();
+    expect(reload).toHaveBeenCalledOnce();
+  });
+
+  it.each(["/", "/pricing", "/book"])(
+    "keeps the recordable page %s when the recorder is in the document",
+    (pathname) => {
+      // arrange
+      const reload = stubPageReload();
+      startRecording();
+
+      // act
+      renderLayoutAt(pathname);
+
+      // assert
+      expect(reload).not.toHaveBeenCalled();
+    },
+  );
+
+  it("keeps a page that is not recordable when no recorder is in the document", () => {
+    // arrange
+    const reload = stubPageReload();
+
+    // act
+    renderLayoutAt("/sign-in");
+
+    // assert
+    expect(reload).not.toHaveBeenCalled();
   });
 
   it("finds the coach colour scope in the stylesheet under the same segment", () => {

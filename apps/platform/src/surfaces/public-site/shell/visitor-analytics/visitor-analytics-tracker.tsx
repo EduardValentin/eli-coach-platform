@@ -10,6 +10,7 @@ import {
 } from "~/shared/visitor-analytics/visitor-events";
 
 import { buildExternalReferrer, buildPageAddress } from "./page-view";
+import { notePageViewSent } from "./recorder-loader";
 import { useStayCheckpoints } from "./stay-checkpoints";
 
 type PageView = {
@@ -121,6 +122,7 @@ async function sendPageView(umami: UmamiTracker, pageView: PageView) {
       title: pageView.title,
       url: pageView.address,
     }));
+    notePageViewSent();
   } catch {
     // A lost page view must never reach the visitor or the error log.
   }
