@@ -885,7 +885,7 @@ describe("recording notice: waiting below the hero video controls on a phone", (
 });
 
 describe("recording notice: keeping the page clear of the card", () => {
-  it.each([320, 768, 1023])(
+  it.each([320, 768, 1024, 1279])(
     "gives the footer and the page's scroll padding the card's height and gap at %i px",
     (width) => {
       // arrange
@@ -903,9 +903,9 @@ describe("recording notice: keeping the page clear of the card", () => {
     },
   );
 
-  it("leaves the page as it is from 1024 px", () => {
+  it("leaves the page as it is from 1280 px", () => {
     // arrange
-    page.width = 1024;
+    page.width = 1280;
     renderSite({ entry: "/pricing" });
 
     // act
@@ -930,10 +930,10 @@ describe("recording notice: keeping the page clear of the card", () => {
     expect(pageClearance()).toEqual({ footer: "", scrollPadding: "" });
   });
 
-  it("scrolls just enough to keep the legal links above the card when it is reopened below 1024 px", async () => {
+  it("scrolls just enough to keep the legal links above the card when it is reopened below 1280 px", async () => {
     // arrange
     const user = setupUser();
-    page.width = 1023;
+    page.width = 1279;
     page.footerControlBottom = CARD_TOP + 122;
     storeRecordingAnswer("allowed", new Date());
     renderSite({ entry: "/pricing" });
@@ -952,7 +952,7 @@ describe("recording notice: keeping the page clear of the card", () => {
 
   it.each([
     { footerControlBottom: CARD_TOP, reason: "already above it", width: 320 },
-    { footerControlBottom: CARD_TOP + 122, reason: "wide", width: 1024 },
+    { footerControlBottom: CARD_TOP + 122, reason: "wide", width: 1280 },
   ])(
     "does not scroll when the legal links are $reason",
     async ({ footerControlBottom, width }) => {

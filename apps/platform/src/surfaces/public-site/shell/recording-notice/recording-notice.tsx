@@ -3,8 +3,8 @@ import { useLocation } from "react-router";
 
 import {
   cn,
-  useIsDesktopViewport,
   useIsMobileViewport,
+  useIsWideViewport,
 } from "~/shared/design-system/lib";
 import { Button, Card, Link } from "~/shared/design-system/primitives";
 import { isRecordablePath } from "~/shared/visitor-analytics/recordable-pages";
@@ -45,7 +45,7 @@ export function RecordingNotice({ config }: { config: RecorderConfig }) {
 
   const { key: visit, pathname } = useLocation();
   const isPhone = useIsMobileViewport();
-  const isLargeViewport = useIsDesktopViewport();
+  const isWideViewport = useIsWideViewport();
   const [isPageIdle, setIsPageIdle] = useState(false);
   const [visitClearOfHeroControls, setVisitClearOfHeroControls] = useState<
     string | null
@@ -105,7 +105,7 @@ export function RecordingNotice({ config }: { config: RecorderConfig }) {
   useLayoutEffect(() => {
     const card = notice.current;
 
-    if (!isShown || isLargeViewport || card === null) {
+    if (!isShown || isWideViewport || card === null) {
       return undefined;
     }
 
@@ -126,7 +126,7 @@ export function RecordingNotice({ config }: { config: RecorderConfig }) {
       page.style.removeProperty(NOTICE_CLEARANCE);
       page.style.scrollPaddingBottom = "";
     };
-  }, [isLargeViewport, isShown]);
+  }, [isWideViewport, isShown]);
 
   useLayoutEffect(() => {
     const card = notice.current;
@@ -134,7 +134,7 @@ export function RecordingNotice({ config }: { config: RecorderConfig }) {
 
     if (
       !preferences.isOpen ||
-      isLargeViewport ||
+      isWideViewport ||
       card === null ||
       control === null
     ) {
@@ -147,7 +147,7 @@ export function RecordingNotice({ config }: { config: RecorderConfig }) {
     if (coveredHeight > 0) {
       window.scrollBy({ behavior: "instant", top: coveredHeight });
     }
-  }, [isLargeViewport, preferences.control, preferences.isOpen]);
+  }, [isWideViewport, preferences.control, preferences.isOpen]);
 
   if (!isRendered) {
     return null;
