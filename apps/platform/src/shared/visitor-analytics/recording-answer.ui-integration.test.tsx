@@ -66,12 +66,31 @@ describe("recording answer", () => {
         answeredAt: "2026-02-02T00:00:01.000Z",
       }),
     ],
-  ])("counts %s as unanswered", (_description, storedValue) => {
+  ])("counts %s as unanswered and removes it", (_description, storedValue) => {
     // arrange
     keep(storedValue);
 
     // act, assert
     expect(readRecordingAnswer(new Date("2026-02-01T00:00:00Z"))).toBeNull();
+    expect(localStorage.getItem(RECORDING_ANSWER_STORAGE_KEY)).toBeNull();
+  });
+
+  it("removes the stored answer once its six months are over", () => {
+    // arrange
+    const storedValue = JSON.stringify({
+      choice: "declined",
+      answeredAt: ANSWERED_AT,
+    });
+    keep(storedValue);
+
+    // act
+    readRecordingAnswer(new Date("2026-07-14T00:00:00Z"));
+    const keptBeforeExpiry = localStorage.getItem(RECORDING_ANSWER_STORAGE_KEY);
+    readRecordingAnswer(new Date("2026-07-15T00:00:01Z"));
+
+    // assert
+    expect(keptBeforeExpiry).toBe(storedValue);
+    expect(localStorage.getItem(RECORDING_ANSWER_STORAGE_KEY)).toBeNull();
   });
 
   it("accepts an answer given by a clock up to a day ahead", () => {

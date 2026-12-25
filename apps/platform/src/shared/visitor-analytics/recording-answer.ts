@@ -13,16 +13,19 @@ const storedAnswerSchema = z.object({
 
 export function readRecordingAnswer(now: Date): RecordingAnswer | null {
   try {
-    const stored = storedAnswerSchema.parse(
-      JSON.parse(localStorage.getItem(RECORDING_ANSWER_STORAGE_KEY) ?? "null"),
-    );
-    const answeredAt = new Date(stored.answeredAt);
-    const isFromTheFuture =
-      answeredAt.getTime() - now.getTime() > CLOCK_TOLERANCE_MS;
+    const storedValue = localStorage.getItem(RECORDING_ANSWER_STORAGE_KEY);
 
-    return isFromTheFuture || now >= expiryOf(answeredAt)
-      ? null
-      : stored.choice;
+    if (storedValue === null) {
+      return null;
+    }
+
+    const answer = validAnswerIn(storedValue, now);
+
+    if (answer === null) {
+      localStorage.removeItem(RECORDING_ANSWER_STORAGE_KEY);
+    }
+
+    return answer;
   } catch {
     return null;
   }
@@ -36,6 +39,21 @@ export function storeRecordingAnswer(answer: RecordingAnswer, now: Date): void {
     );
   } catch {
     return;
+  }
+}
+
+function validAnswerIn(storedValue: string, now: Date): RecordingAnswer | null {
+  try {
+    const stored = storedAnswerSchema.parse(JSON.parse(storedValue));
+    const answeredAt = new Date(stored.answeredAt);
+    const isFromTheFuture =
+      answeredAt.getTime() - now.getTime() > CLOCK_TOLERANCE_MS;
+
+    return isFromTheFuture || now >= expiryOf(answeredAt)
+      ? null
+      : stored.choice;
+  } catch {
+    return null;
   }
 }
 
