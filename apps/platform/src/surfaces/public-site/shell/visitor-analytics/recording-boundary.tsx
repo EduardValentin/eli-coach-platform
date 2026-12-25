@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useEffectEvent, useRef } from "react";
+import { useCallback, useEffect, useEffectEvent } from "react";
 import {
   type BlockerFunction,
   createPath,
@@ -11,7 +11,10 @@ import {
 } from "react-router";
 
 import { removeBasePath } from "~/shared/http/base-path";
-import { isRecordablePath } from "~/shared/visitor-analytics/recordable-pages";
+import {
+  isAddressRecordable,
+  isRecordablePath,
+} from "~/shared/visitor-analytics/recordable-pages";
 import { isRecorderInDocument } from "~/shared/visitor-analytics/recorder-script";
 import {
   readRecordingAnswer,
@@ -51,57 +54,38 @@ function useRecorderOnRecordablePages(config: RecorderConfig) {
 
 // The recorder cannot be stopped, so the only way out of a recording is to
 // unload the document: the destination must never render in this one.
+//
+// On a back or forward step the browser is already at the destination's own
+// history entry, so a reload there leaves the history as it is, while blocking
+// the step would make the router undo it. The root holds the destination back
+// until the reload has unloaded this document.
 function useDocumentLoadOutOfRecordablePages() {
-  const browserBackOnThisPage = useRef<Promise<void> | null>(null);
-
   const blocker = useBlocker(
     useCallback<BlockerFunction>(({ historyAction, nextLocation }) => {
-      const leavesWhileRecording =
-        isRecorderInDocument() && !isRecordablePath(nextLocation.pathname);
-
-      if (leavesWhileRecording) {
-        browserBackOnThisPage.current =
-          historyAction === "POP" ? nextHistoryStep() : null;
+      if (!isRecorderInDocument() || isRecordablePath(nextLocation.pathname)) {
+        return false;
       }
 
-      return leavesWhileRecording;
+      if (historyAction === "POP") {
+        window.location.reload();
+        return false;
+      }
+
+      return true;
     }, []),
   );
 
   useEffect(() => {
-    if (blocker.state !== "blocked") {
-      return;
+    if (blocker.state === "blocked") {
+      window.location.assign(createPath(blocker.location));
     }
-
-    const address = createPath(blocker.location);
-
-    if (browserBackOnThisPage.current === null) {
-      window.location.assign(address);
-      return;
-    }
-
-    // The router sends the browser back to this page when it blocks a back or
-    // forward step. Pushing the destination from here would leave this page
-    // behind it, and every later step back would be blocked onto it again.
-    void browserBackOnThisPage.current.then(() =>
-      window.location.replace(address),
-    );
   }, [blocker]);
-}
-
-// Firefox adds a history entry for a document load that starts inside the
-// popstate event of a step it is still finishing, so the wait ends a task later.
-function nextHistoryStep(): Promise<void> {
-  return new Promise((resolve) => {
-    window.addEventListener("popstate", () => setTimeout(resolve, 0), {
-      once: true,
-    });
-  });
 }
 
 // The router follows a redirect from a loader or an action without asking the
 // blocker. Its destination is still loading when it shows up here, so the
 // redirect is given up by staying on this page and the browser follows it.
+// A back or forward step shows up here too, but its address has already changed.
 function useDocumentLoadWhenRedirectedOutOfRecordablePages() {
   const here = useLocation();
   const navigate = useNavigate();
@@ -121,6 +105,7 @@ function useDocumentLoadWhenRedirectedOutOfRecordablePages() {
     if (
       destination !== undefined &&
       isRecorderInDocument() &&
+      isAddressRecordable() &&
       !isRecordablePath(removeBasePath(basePath, destination.pathname))
     ) {
       void loadAsDocument(destination);

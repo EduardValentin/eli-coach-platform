@@ -29,7 +29,6 @@ const SEVEN_MONTHS_MS = 7 * 31 * 24 * 60 * 60 * 1000;
 
 const assign = vi.fn<(address: string) => void>();
 const reload = vi.fn<() => void>();
-const replace = vi.fn<(address: string) => void>();
 const planSelectionRendered = vi.fn();
 const signInRendered = vi.fn();
 let signInData: Promise<null>;
@@ -43,11 +42,10 @@ beforeEach(async () => {
   ({ notePageViewSent } = await import("./recorder-loader"));
   assign.mockReset();
   reload.mockReset();
-  replace.mockReset();
   planSelectionRendered.mockReset();
   signInRendered.mockReset();
   signInData = Promise.resolve(null);
-  vi.stubGlobal("location", { assign, pathname: "/", reload, replace });
+  vi.stubGlobal("location", { assign, pathname: "/", reload });
 });
 
 afterEach(() => {
@@ -56,6 +54,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   localStorage.clear();
   document.head.replaceChildren();
+  document.documentElement.removeAttribute("data-app-base-path");
 });
 
 describe("recording boundary: loading the recorder", () => {
@@ -209,49 +208,37 @@ describe("recording boundary: leaving the recordable pages", () => {
       step: 1,
     },
   ])(
-    "loads a page that is not recordable in place of the recorded page when the visitor goes $direction to it",
+    "loads a page that is not recordable in its own history entry when the visitor goes $direction to it",
     async ({ entries, from, step }) => {
       // arrange
-      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
       const router = renderSite({ entries, initialIndex: from });
       startRecording();
 
       // act
-      await act(() => router.navigate(step));
-      const replacedBeforeTheBrowserReturned = replace.mock.calls.length;
-      window.dispatchEvent(new PopStateEvent("popstate"));
-      await pendingPromisesSettle();
-      const replacedWhileTheBrowserReturned = replace.mock.calls.length;
-      vi.advanceTimersByTime(0);
-      await pendingPromisesSettle();
+      await browserSteps(router, { address: "/select-bundle", step });
 
       // assert
-      expect(replacedBeforeTheBrowserReturned).toBe(0);
-      expect(replacedWhileTheBrowserReturned).toBe(0);
-      expect(replace).toHaveBeenCalledExactlyOnceWith("/select-bundle");
+      expect(reload).toHaveBeenCalledOnce();
       expect(assign).not.toHaveBeenCalled();
-      expect(planSelectionRendered).not.toHaveBeenCalled();
-      expect(screen.getByRole("heading", { name: "Landing" })).toBeVisible();
+      expect(router.state.location.pathname).toBe("/select-bundle");
     },
   );
 
-  it("replaces the recorded page under the base path when the visitor goes back", async () => {
+  it("loads the page a step back lands on under the base path", async () => {
     // arrange
+    document.documentElement.setAttribute("data-app-base-path", "/base");
     const router = renderSite({
       basename: "/base",
-      entries: ["/base/select-bundle?plan=strength", "/base/"],
+      entries: ["/base/sign-in", "/base/"],
       initialIndex: 1,
     });
     startRecording();
 
     // act
-    await act(() => router.navigate(-1));
-    await browserReturnsToTheRecordedPage();
+    await browserSteps(router, { address: "/base/sign-in", step: -1 });
 
     // assert
-    expect(replace).toHaveBeenCalledExactlyOnceWith(
-      "/base/select-bundle?plan=strength",
-    );
+    expect(reload).toHaveBeenCalledOnce();
     expect(assign).not.toHaveBeenCalled();
   });
 
@@ -261,12 +248,11 @@ describe("recording boundary: leaving the recordable pages", () => {
     startRecording();
 
     // act
-    await act(() => router.navigate(-1));
-    await browserReturnsToTheRecordedPage();
+    await browserSteps(router, { address: "/pricing", step: -1 });
 
     // assert
     expect(screen.getByRole("heading", { name: "Pricing" })).toBeVisible();
-    expect(replace).not.toHaveBeenCalled();
+    expect(reload).not.toHaveBeenCalled();
     expect(assign).not.toHaveBeenCalled();
   });
 
@@ -518,15 +504,14 @@ function announceStorageChange(key: string | null) {
   window.dispatchEvent(new StorageEvent("storage", { key }));
 }
 
-// The router answers a blocked back or forward step by sending the browser back
-// to the page it left. A memory router has no browser, so the test plays it.
-async function browserReturnsToTheRecordedPage() {
-  window.dispatchEvent(new PopStateEvent("popstate"));
-  await nextTask();
-}
-
-function pendingPromisesSettle() {
-  return new Promise((resolve) => setImmediate(resolve));
+// The browser changes the address before the router hears of a history step. A
+// memory router has no browser, so the test plays it.
+async function browserSteps(
+  router: ReturnType<typeof renderSite>,
+  { address, step }: { address: string; step: number },
+) {
+  vi.stubGlobal("location", { assign, pathname: address, reload });
+  await act(() => router.navigate(step));
 }
 
 function pendingData() {

@@ -1,5 +1,4 @@
-import { appBasePath, removeBasePath } from "~/shared/http/base-path";
-import { isRecordablePath } from "~/shared/visitor-analytics/recordable-pages";
+import { isAddressRecordable } from "~/shared/visitor-analytics/recordable-pages";
 import {
   appendRecorderScript,
   isRecorderInDocument,
@@ -55,10 +54,4 @@ function appendRequestedRecorderWhenIdle() {
       appendRecorderScript({ src: recorderSrc, websiteId });
     }
   });
-}
-
-function isAddressRecordable(): boolean {
-  return isRecordablePath(
-    removeBasePath(appBasePath(), window.location.pathname),
-  );
 }

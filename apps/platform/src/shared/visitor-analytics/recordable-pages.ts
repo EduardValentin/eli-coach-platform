@@ -1,3 +1,5 @@
+import { appBasePath, removeBasePath } from "~/shared/http/base-path";
+
 const RECORDABLE_PATHS = new Set([
   "/",
   "/pricing",
@@ -22,5 +24,11 @@ export function isRecordablePath(pathname: string): boolean {
     RECORDABLE_PATHS.has(path) ||
     path.startsWith(BLOG_ARTICLE_PREFIX) ||
     (STORE_PRODUCT_PATTERN.test(path) && path !== STORE_DOWNLOAD_PATH)
+  );
+}
+
+export function isAddressRecordable(): boolean {
+  return isRecordablePath(
+    removeBasePath(appBasePath(), window.location.pathname),
   );
 }
