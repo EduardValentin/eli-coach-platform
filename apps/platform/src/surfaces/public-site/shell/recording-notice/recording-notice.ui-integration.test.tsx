@@ -84,7 +84,7 @@ beforeEach(async () => {
   page.footerControlBottom = 0;
   page.heroControlsBottom = 0;
   page.width = 1440;
-  vi.stubGlobal("location", { reload });
+  vi.stubGlobal("location", { pathname: "/", reload });
   vi.stubGlobal("scrollBy", scrollBy);
   vi.stubGlobal("innerHeight", VIEWPORT_HEIGHT);
   vi.stubGlobal("ResizeObserver", ResizeObserverStub);

@@ -47,7 +47,7 @@ beforeEach(async () => {
   planSelectionRendered.mockReset();
   signInRendered.mockReset();
   signInData = Promise.resolve(null);
-  vi.stubGlobal("location", { assign, reload, replace });
+  vi.stubGlobal("location", { assign, pathname: "/", reload, replace });
 });
 
 afterEach(() => {

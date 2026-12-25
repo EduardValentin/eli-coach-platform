@@ -1,3 +1,5 @@
+import { appBasePath, removeBasePath } from "~/shared/http/base-path";
+import { isRecordablePath } from "~/shared/visitor-analytics/recordable-pages";
 import {
   appendRecorderScript,
   isRecorderInDocument,
@@ -47,6 +49,16 @@ function appendRequestedRecorderWhenIdle() {
   stopWaitingForIdle = whenIdle(() => {
     requestedRecorder = null;
     stopWaitingForIdle = null;
-    appendRecorderScript({ src: recorderSrc, websiteId });
+
+    // The address changes before the page that withdraws the request renders.
+    if (isAddressRecordable()) {
+      appendRecorderScript({ src: recorderSrc, websiteId });
+    }
   });
+}
+
+function isAddressRecordable(): boolean {
+  return isRecordablePath(
+    removeBasePath(appBasePath(), window.location.pathname),
+  );
 }

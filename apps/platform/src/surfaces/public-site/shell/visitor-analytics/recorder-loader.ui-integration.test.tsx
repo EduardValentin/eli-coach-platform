@@ -26,6 +26,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
   document.head.replaceChildren();
   window.name = "";
+  window.history.replaceState(null, "", "/");
+  document.documentElement.removeAttribute("data-app-base-path");
 });
 
 describe("recorder loader", () => {
@@ -105,6 +107,43 @@ describe("recorder loader", () => {
 
     // assert
     expect(recorderScripts()).toEqual([]);
+  });
+
+  it.each([
+    { address: "/sign-in", basePath: "/" },
+    { address: "/eli-coach-platform/sign-in", basePath: "/eli-coach-platform" },
+  ])(
+    "appends nothing when the visitor has moved on to $address before the page is idle",
+    ({ address, basePath }) => {
+      // arrange
+      document.documentElement.setAttribute("data-app-base-path", basePath);
+      requestRecorder(CONFIG);
+      notePageViewSent();
+
+      // act
+      window.history.pushState(null, "", address);
+      waitUntilIdle();
+
+      // assert
+      expect(recorderScripts()).toEqual([]);
+    },
+  );
+
+  it("appends the recorder on a recordable page served under a base path", () => {
+    // arrange
+    document.documentElement.setAttribute(
+      "data-app-base-path",
+      "/eli-coach-platform",
+    );
+    window.history.pushState(null, "", "/eli-coach-platform/pricing");
+    requestRecorder(CONFIG);
+
+    // act
+    notePageViewSent();
+    waitUntilIdle();
+
+    // assert
+    expect(recorderScripts()).toHaveLength(1);
   });
 
   it("appends nothing once the request was withdrawn", () => {
