@@ -43,10 +43,10 @@ function requireRealSignInUrl(): void {
 // itself hits an error leaves that file for the next run to retry.
 //
 // Only sweeps files old enough (see run-cleanup.ts's MIN_LEFTOVER_AGE_MS) to
-// be presumed abandoned rather than owned by a suite that's still running
-// concurrently — deleting a concurrently running suite's users out from
+// be presumed abandoned. A younger file may belong to a run that is still
+// active on this machine or another — deleting that run's users out from
 // under it would be worse than leaving a genuinely stale file for one more
-// run. A younger foreign file is left in place and logged instead of swept.
+// run — so it is left in place and logged instead of swept.
 async function sweepLeftoverRegistries(currentRunId: string): Promise<void> {
   for (const runId of findPossiblyActiveRunIds(currentRunId)) {
     console.log(`[e2e cleanup sweep] skipping possibly-active run ${runId}`);

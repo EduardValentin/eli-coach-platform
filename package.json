@@ -26,7 +26,6 @@
     "db:migrate": "pnpm --filter @eli-coach-platform/platform run db:migrate",
     "dev": "./scripts/dev/local_environment.sh up",
     "dev:down": "./scripts/dev/local_environment.sh down",
-    "dev:e2e": "LOCAL_POSTGRES_PORT=${LOCAL_POSTGRES_PORT:-55437} DATABASE_PORT=${DATABASE_PORT:-${LOCAL_POSTGRES_PORT:-55437}} pnpm --filter @eli-coach-platform/platform dev:e2e",
     "docker:local:down": "docker compose -f docker-compose.local.yml down",
     "docker:local:up": "docker compose -f docker-compose.local.yml up -d",
     "format": "prettier --write .",

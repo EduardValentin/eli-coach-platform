@@ -53,6 +53,7 @@ pnpm vitest run <test files>
 - Integration tests assert behaviour through an endpoint in the aplication, not by instantiating intermediary objects.
 - Frontend unit and UI integration tests live in separate files; UI integration filenames include `ui-integration` and render real components. Frontend API traffic goes through the public request path and MSW. Never stub `fetch`, mock API hooks, or bypass routes.
 - Never run the full e2e suite. Run only the specs of the flows an implementation changes (`pnpm test:e2e <spec files>`).
+- E2E runs are isolated from each other, so several can run at once. A run has one worker unless you pass `--workers <n>`.
 
 ## PROD Access
 
