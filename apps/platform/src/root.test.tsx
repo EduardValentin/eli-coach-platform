@@ -3,7 +3,7 @@
 import "@testing-library/jest-dom/vitest";
 
 import { toast } from "~/shared/design-system/toast";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -15,6 +15,7 @@ import {
   createRoutesStub,
   Link,
   Outlet,
+  redirect,
   RouterProvider,
   useNavigate,
 } from "react-router";
@@ -166,12 +167,29 @@ function renderLayoutAcrossNavigation() {
   return render(<RoutesStub initialEntries={["/client/onboarding"]} />);
 }
 
+const signInPageRendered = vi.fn();
+
+function SignInPage() {
+  signInPageRendered();
+
+  return <p>Sign-in page</p>;
+}
+
 function renderLayoutAcrossPublicNavigation() {
   const RoutesStub = createRoutesStub([
     {
       children: [
-        { Component: () => <Link to="/sign-in">Sign in</Link>, path: "/" },
-        { Component: () => <p>Sign-in page</p>, path: "/sign-in" },
+        {
+          Component: () => (
+            <>
+              <Link to="/sign-in">Sign in</Link>
+              <Link to="/book">Book a call</Link>
+            </>
+          ),
+          path: "/",
+        },
+        { loader: () => redirect("/sign-in"), path: "/book" },
+        { Component: SignInPage, path: "/sign-in" },
       ],
       Component: () => (
         <Layout>
@@ -211,6 +229,7 @@ function readUiStylesheet() {
 beforeEach(() => {
   // jsdom has no scrollTo and logs every call ScrollRestoration makes.
   vi.stubGlobal("scrollTo", vi.fn());
+  signInPageRendered.mockReset();
 });
 
 afterEach(() => {
@@ -337,7 +356,7 @@ describe("root Layout", () => {
   });
 
   it.each(["/sign-in", "/client", "/select-bundle", "/unknown"])(
-    "reloads %s when the recorder is still in the document",
+    "holds %s back and reloads it when the recorder is still in the document",
     (pathname) => {
       // arrange
       const reload = stubPageReload();
@@ -347,25 +366,36 @@ describe("root Layout", () => {
       renderLayoutAt(pathname);
 
       // assert
+      expect(screen.queryByText("Page")).not.toBeInTheDocument();
       expect(reload).toHaveBeenCalledOnce();
     },
   );
 
-  it("reloads a page that is not recordable when the visitor reaches it with the recorder in the document", async () => {
-    // arrange
-    const user = userEvent.setup();
-    const reload = stubPageReload();
-    startRecording();
-    renderLayoutAcrossPublicNavigation();
-    expect(reload).not.toHaveBeenCalled();
+  it.each([
+    ["follows a link to it", "Sign in"],
+    ["is redirected to it by a loader", "Book a call"],
+  ])(
+    "never renders a page that is not recordable in a recorded document when the visitor %s, and reloads it",
+    async (_description, linkName) => {
+      // arrange
+      const user = userEvent.setup();
+      const reload = stubPageReload();
+      startRecording();
+      renderLayoutAcrossPublicNavigation();
+      expect(reload).not.toHaveBeenCalled();
 
-    // act
-    await user.click(screen.getByRole("link", { name: "Sign in" }));
+      // act
+      await user.click(screen.getByRole("link", { name: linkName }));
 
-    // assert
-    expect(await screen.findByText("Sign-in page")).toBeInTheDocument();
-    expect(reload).toHaveBeenCalledOnce();
-  });
+      // assert
+      await waitFor(() => expect(reload).toHaveBeenCalledOnce());
+      expect(signInPageRendered).not.toHaveBeenCalled();
+      expect(screen.queryByText("Sign-in page")).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole("link", { name: "Sign in" }),
+      ).not.toBeInTheDocument();
+    },
+  );
 
   it.each(["/", "/pricing", "/book"])(
     "keeps the recordable page %s when the recorder is in the document",
@@ -378,6 +408,7 @@ describe("root Layout", () => {
       renderLayoutAt(pathname);
 
       // assert
+      expect(screen.getByText("Page")).toBeInTheDocument();
       expect(reload).not.toHaveBeenCalled();
     },
   );
@@ -390,6 +421,7 @@ describe("root Layout", () => {
     renderLayoutAt("/sign-in");
 
     // assert
+    expect(screen.getByText("Page")).toBeInTheDocument();
     expect(reload).not.toHaveBeenCalled();
   });
 

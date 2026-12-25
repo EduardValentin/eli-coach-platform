@@ -124,7 +124,8 @@ export function Layout({ children }: PropsWithChildren) {
   const pathPortal = portalForPathname(pathname);
   // The placeholder is a static page: it names no bundle and no route manifest.
   const isPlaceholder = isComingSoonPlaceholder(useRouteError());
-  useReloadWhenRecordingOutsideRecordablePages(pathname);
+  const isRecordingWhereItMustNot =
+    useReloadWhenRecordingOutsideRecordablePages(pathname);
   return (
     <html
       className="relative"
@@ -139,7 +140,9 @@ export function Layout({ children }: PropsWithChildren) {
         <Links />
       </head>
       <body>
-        <MotionConfig reducedMotion="user">{children}</MotionConfig>
+        <MotionConfig reducedMotion="user">
+          {isRecordingWhereItMustNot ? null : children}
+        </MotionConfig>
         {isPlaceholder ? null : (
           <>
             <Toaster />
@@ -201,14 +204,24 @@ export function ErrorBoundary() {
   );
 }
 
-// The public shell loads such a page as a document before it renders. This
-// catches a page that rendered in a recorded document all the same.
-function useReloadWhenRecordingOutsideRecordablePages(pathname: string) {
+// The public shell loads such a page as a document before it renders. A page
+// that gets here in a recorded document all the same is held back, so nothing
+// of it reaches the recording, until the reload has unloaded the recorder.
+function useReloadWhenRecordingOutsideRecordablePages(
+  pathname: string,
+): boolean {
+  const isRecordingWhereItMustNot =
+    typeof document !== "undefined" &&
+    isRecorderInDocument() &&
+    !isRecordablePath(pathname);
+
   useLayoutEffect(() => {
-    if (isRecorderInDocument() && !isRecordablePath(pathname)) {
+    if (isRecordingWhereItMustNot) {
       window.location.reload();
     }
-  }, [pathname]);
+  }, [isRecordingWhereItMustNot, pathname]);
+
+  return isRecordingWhereItMustNot;
 }
 
 function isComingSoonPlaceholder(error: unknown): boolean {
