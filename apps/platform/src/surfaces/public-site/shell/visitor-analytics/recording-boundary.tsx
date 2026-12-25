@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef } from "react";
 import {
   type BlockerFunction,
   createPath,
@@ -52,18 +52,52 @@ function useRecorderOnRecordablePages(config: RecorderConfig) {
 // The recorder cannot be stopped, so the only way out of a recording is to
 // unload the document: the destination must never render in this one.
 function useDocumentLoadOutOfRecordablePages() {
-  const blocker = useBlocker(leavesRecordablePagesWhileRecording);
+  const browserBackOnThisPage = useRef<Promise<void> | null>(null);
+
+  const blocker = useBlocker(
+    useCallback<BlockerFunction>(({ historyAction, nextLocation }) => {
+      const leavesWhileRecording =
+        isRecorderInDocument() && !isRecordablePath(nextLocation.pathname);
+
+      if (leavesWhileRecording) {
+        browserBackOnThisPage.current =
+          historyAction === "POP" ? nextHistoryStep() : null;
+      }
+
+      return leavesWhileRecording;
+    }, []),
+  );
 
   useEffect(() => {
-    if (blocker.state === "blocked") {
-      window.location.assign(createPath(blocker.location));
+    if (blocker.state !== "blocked") {
+      return;
     }
+
+    const address = createPath(blocker.location);
+
+    if (browserBackOnThisPage.current === null) {
+      window.location.assign(address);
+      return;
+    }
+
+    // The router sends the browser back to this page when it blocks a back or
+    // forward step. Pushing the destination from here would leave this page
+    // behind it, and every later step back would be blocked onto it again.
+    void browserBackOnThisPage.current.then(() =>
+      window.location.replace(address),
+    );
   }, [blocker]);
 }
 
-const leavesRecordablePagesWhileRecording: BlockerFunction = ({
-  nextLocation,
-}) => isRecorderInDocument() && !isRecordablePath(nextLocation.pathname);
+// Firefox adds a history entry for a document load that starts inside the
+// popstate event of a step it is still finishing, so the wait ends a task later.
+function nextHistoryStep(): Promise<void> {
+  return new Promise((resolve) => {
+    window.addEventListener("popstate", () => setTimeout(resolve, 0), {
+      once: true,
+    });
+  });
+}
 
 // The router follows a redirect from a loader or an action without asking the
 // blocker. Its destination is still loading when it shows up here, so the

@@ -29,6 +29,7 @@ const SEVEN_MONTHS_MS = 7 * 31 * 24 * 60 * 60 * 1000;
 
 const assign = vi.fn<(address: string) => void>();
 const reload = vi.fn<() => void>();
+const replace = vi.fn<(address: string) => void>();
 const planSelectionRendered = vi.fn();
 const signInRendered = vi.fn();
 let signInData: Promise<null>;
@@ -42,10 +43,11 @@ beforeEach(async () => {
   ({ notePageViewSent } = await import("./recorder-loader"));
   assign.mockReset();
   reload.mockReset();
+  replace.mockReset();
   planSelectionRendered.mockReset();
   signInRendered.mockReset();
   signInData = Promise.resolve(null);
-  vi.stubGlobal("location", { assign, reload });
+  vi.stubGlobal("location", { assign, reload, replace });
 });
 
 afterEach(() => {
@@ -207,21 +209,66 @@ describe("recording boundary: leaving the recordable pages", () => {
       step: 1,
     },
   ])(
-    "loads a page that is not recordable as a document when the visitor goes $direction to it",
+    "loads a page that is not recordable in place of the recorded page when the visitor goes $direction to it",
     async ({ entries, from, step }) => {
       // arrange
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
       const router = renderSite({ entries, initialIndex: from });
       startRecording();
 
       // act
       await act(() => router.navigate(step));
+      const replacedBeforeTheBrowserReturned = replace.mock.calls.length;
+      window.dispatchEvent(new PopStateEvent("popstate"));
+      await pendingPromisesSettle();
+      const replacedWhileTheBrowserReturned = replace.mock.calls.length;
+      vi.advanceTimersByTime(0);
+      await pendingPromisesSettle();
 
       // assert
-      expect(assign).toHaveBeenCalledExactlyOnceWith("/select-bundle");
+      expect(replacedBeforeTheBrowserReturned).toBe(0);
+      expect(replacedWhileTheBrowserReturned).toBe(0);
+      expect(replace).toHaveBeenCalledExactlyOnceWith("/select-bundle");
+      expect(assign).not.toHaveBeenCalled();
       expect(planSelectionRendered).not.toHaveBeenCalled();
       expect(screen.getByRole("heading", { name: "Landing" })).toBeVisible();
     },
   );
+
+  it("replaces the recorded page under the base path when the visitor goes back", async () => {
+    // arrange
+    const router = renderSite({
+      basename: "/base",
+      entries: ["/base/select-bundle?plan=strength", "/base/"],
+      initialIndex: 1,
+    });
+    startRecording();
+
+    // act
+    await act(() => router.navigate(-1));
+    await browserReturnsToTheRecordedPage();
+
+    // assert
+    expect(replace).toHaveBeenCalledExactlyOnceWith(
+      "/base/select-bundle?plan=strength",
+    );
+    expect(assign).not.toHaveBeenCalled();
+  });
+
+  it("goes back between recordable pages without loading a document", async () => {
+    // arrange
+    const router = renderSite({ entries: ["/pricing", "/"], initialIndex: 1 });
+    startRecording();
+
+    // act
+    await act(() => router.navigate(-1));
+    await browserReturnsToTheRecordedPage();
+
+    // assert
+    expect(screen.getByRole("heading", { name: "Pricing" })).toBeVisible();
+    expect(replace).not.toHaveBeenCalled();
+    expect(assign).not.toHaveBeenCalled();
+  });
 
   it("loads a page that is not recordable as a document when a loader redirects to it", async () => {
     // arrange
@@ -469,6 +516,17 @@ function recorderScripts(): HTMLScriptElement[] {
 
 function announceStorageChange(key: string | null) {
   window.dispatchEvent(new StorageEvent("storage", { key }));
+}
+
+// The router answers a blocked back or forward step by sending the browser back
+// to the page it left. A memory router has no browser, so the test plays it.
+async function browserReturnsToTheRecordedPage() {
+  window.dispatchEvent(new PopStateEvent("popstate"));
+  await nextTask();
+}
+
+function pendingPromisesSettle() {
+  return new Promise((resolve) => setImmediate(resolve));
 }
 
 function pendingData() {
