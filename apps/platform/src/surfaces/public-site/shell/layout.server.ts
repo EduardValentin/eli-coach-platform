@@ -1,8 +1,12 @@
-import { buildRedirectPath } from "~/shared/http/base-path";
-import type { LoaderFunctionArgs } from "react-router";
+import { buildRedirectPath, removeBasePath } from "~/shared/http/base-path";
+import type { LoaderFunctionArgs, MiddlewareFunction } from "react-router";
 
 import type { BotDetectionConfig } from "~/shared/submission-checks/bot-detection";
-import type { VisitorAnalyticsConfig } from "~/shared/visitor-analytics/visitor-analytics";
+import { isRecordablePath } from "~/shared/visitor-analytics/recordable-pages";
+import {
+  buildRecordingFrameAncestors,
+  type VisitorAnalyticsConfig,
+} from "~/shared/visitor-analytics/visitor-analytics";
 import type { PublicSessionState } from "~/bounded-contexts/access/accounts/public/account";
 import { clientPortalStandingContext } from "~/bounded-contexts/clients/public/request-context";
 import { STORE_PATH } from "~/bounded-contexts/sales/public/paths";
@@ -29,6 +33,33 @@ export type PublicLayoutLoaderData = {
   visitorAnalytics: VisitorAnalyticsConfig;
   waitlist: WaitlistPresentation;
 };
+
+const DATA_REQUEST_SUFFIX = ".data";
+
+const allowDashboardFraming: MiddlewareFunction<Response> = async (
+  { context, request },
+  next,
+) => {
+  const response = await next();
+  const runtimeConfig = context.get(runtimeConfigContext);
+  const frameAncestors = buildRecordingFrameAncestors({
+    dashboardOrigin: runtimeConfig.visitorAnalyticsDashboardOrigin,
+    websiteId: runtimeConfig.visitorAnalytics?.websiteId,
+  });
+  const { pathname } = new URL(request.url);
+
+  if (
+    frameAncestors !== null &&
+    !pathname.endsWith(DATA_REQUEST_SUFFIX) &&
+    isRecordablePath(removeBasePath(runtimeConfig.appBasePath, pathname))
+  ) {
+    response.headers.set("Content-Security-Policy", frameAncestors);
+  }
+
+  return response;
+};
+
+export const middleware = [allowDashboardFraming];
 
 export async function loader(
   args: LoaderFunctionArgs,

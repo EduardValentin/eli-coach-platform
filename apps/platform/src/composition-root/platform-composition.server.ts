@@ -13,6 +13,7 @@ export type PlatformFeature = {
   publicAppUrl: string;
   botDetection: BotDetectionConfig;
   visitorAnalytics: VisitorAnalyticsConfig;
+  visitorAnalyticsDashboardOrigin: string | undefined;
   comingSoonGate: ComingSoonGate;
   appMetadataController: AppMetadataController;
   readyzController: ReadyzController;
@@ -25,7 +26,11 @@ export type PlatformControllers = Pick<
 
 export type RuntimeConfig = Pick<
   PlatformFeature,
-  "appBasePath" | "botDetection" | "publicAppUrl" | "visitorAnalytics"
+  | "appBasePath"
+  | "botDetection"
+  | "publicAppUrl"
+  | "visitorAnalytics"
+  | "visitorAnalyticsDashboardOrigin"
 >;
 
 type PlatformFeatureHandles = {
@@ -34,6 +39,7 @@ type PlatformFeatureHandles = {
   comingSoonMode: ComingSoonMode;
   version: string;
   visitorAnalytics: VisitorAnalyticsConfig;
+  visitorAnalyticsDashboardOrigin: string | undefined;
 };
 
 export function composePlatformFeature(
@@ -44,6 +50,7 @@ export function composePlatformFeature(
     publicAppUrl: handles.app.PUBLIC_APP_URL,
     botDetection: handles.botDetection,
     visitorAnalytics: handles.visitorAnalytics,
+    visitorAnalyticsDashboardOrigin: handles.visitorAnalyticsDashboardOrigin,
     comingSoonGate: new ComingSoonGate(handles.comingSoonMode),
     appMetadataController: new AppMetadataController({
       appName: handles.app.APP_NAME,

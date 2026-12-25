@@ -21,11 +21,11 @@ import { StoreCartProvider } from "~/bounded-contexts/sales/store/ui/public/cart
 import { useWaitlistReadFetcher } from "~/bounded-contexts/sales/waitlist/ui/public/api-client";
 
 import { PublicLayout, type PublicContentFrame } from "./public-layout";
-import { loader } from "./layout.server";
+import { loader, middleware } from "./layout.server";
 import { LandingSectionWatcher } from "./visitor-analytics/landing-section-watcher";
 import { VisitorAnalyticsTracker } from "./visitor-analytics/visitor-analytics-tracker";
 
-export { loader };
+export { loader, middleware };
 
 const WAITLIST_REREAD_INTERVAL_MS = 30_000;
 

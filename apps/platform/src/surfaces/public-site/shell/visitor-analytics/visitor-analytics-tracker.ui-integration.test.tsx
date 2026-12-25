@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const CONFIG = {
   scriptSrc: "/_va/script.js",
+  recorderSrc: "/_va/recorder.js",
   websiteId: "11111111-1111-4111-8111-111111111111",
 };
 const TRACKER_PROPS = {

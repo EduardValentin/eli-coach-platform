@@ -60,6 +60,7 @@ describe("public layout loader", () => {
     const visitorAnalytics = {
       websiteId: "6f1c2c1e-3b0a-4d58-9a51-0c7a5f1d2e3b",
       scriptSrc: "/_va/script.js",
+      recorderSrc: "/_va/recorder.js",
     };
     const args = createLoaderArgs({
       session: { kind: "anonymous" },
@@ -292,6 +293,7 @@ function createLoaderArgs(options: {
         botDetection: botDetectionConfig,
         publicAppUrl: "https://evoa.test",
         visitorAnalytics: options.visitorAnalytics ?? null,
+        visitorAnalyticsDashboardOrigin: undefined,
       }),
       contextEntry(clientPortalStandingContext, standing),
       contextEntry(waitlistContext, waitlist),

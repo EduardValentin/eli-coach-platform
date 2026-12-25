@@ -123,6 +123,56 @@ describe("runtime environment", () => {
     expect(load).toThrow("VISITOR_ANALYTICS_WEBSITE_ID");
   });
 
+  it.each([
+    "http://susanoo-ops.longhair-eagle.ts.net:3001",
+    "https://dashboard.example",
+  ])("loads %s as the visitor analytics dashboard origin", (origin) => {
+    // arrange, act
+    const environment = loadTestRuntimeEnvironment({
+      VISITOR_ANALYTICS_DASHBOARD_ORIGIN: origin,
+    });
+
+    // assert
+    expect(environment.VISITOR_ANALYTICS_DASHBOARD_ORIGIN).toBe(origin);
+  });
+
+  it.each([
+    {
+      setting: "empty",
+      overrides: { VISITOR_ANALYTICS_DASHBOARD_ORIGIN: "" },
+    },
+    { setting: "missing", overrides: {} },
+  ])(
+    "has no visitor analytics dashboard origin when the setting is $setting",
+    ({ overrides }) => {
+      // arrange, act
+      const environment = loadTestRuntimeEnvironment(overrides);
+
+      // assert
+      expect(environment.VISITOR_ANALYTICS_DASHBOARD_ORIGIN).toBeUndefined();
+    },
+  );
+
+  it.each([
+    "http://host:3001/path",
+    "http://host:3001/",
+    "http://host:99999",
+    "http://host; script-src *",
+    "ftp://host",
+    "not a url",
+  ])("refuses %s as the visitor analytics dashboard origin", (origin) => {
+    // arrange
+    const load = () =>
+      loadTestRuntimeEnvironment({
+        VISITOR_ANALYTICS_DASHBOARD_ORIGIN: origin,
+      });
+
+    // act, assert
+    expect(load).toThrow(
+      "VISITOR_ANALYTICS_DASHBOARD_ORIGIN must be an origin such as http://host:3001.",
+    );
+  });
+
   it("defaults the active waitlist offer to all coaching bundles", () => {
     // arrange
     // act
