@@ -573,7 +573,7 @@ describe("recording notice: wording", () => {
 });
 
 describe("recording notice: keyboard and screen readers", () => {
-  it("is a labelled region after the footer that announces its text, not its buttons", () => {
+  it("is a labelled region right after the footer", () => {
     // arrange
     renderSite({ entry: "/" });
 
@@ -582,10 +582,40 @@ describe("recording notice: keyboard and screen readers", () => {
 
     // assert
     const footer = screen.getByRole("contentinfo");
-    const announced = within(getNotice()).getByRole("status");
     expect(footer.parentElement?.nextElementSibling).toBe(getNotice());
-    expect(announced).toHaveTextContent(FIRST_ASK);
-    expect(within(announced).queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("announces its text in a status region that was there, empty, before it appeared", () => {
+    // arrange
+    page.width = 320;
+    page.heroControlsBottom = HERO_CONTROLS_BOTTOM_BEFORE_SCROLLING;
+    renderSite({ entry: "/" });
+    const status = screen.getByRole("status");
+    const announcedOnLoad = status.textContent;
+
+    // act
+    waitUntilIdle();
+    const announcedWhileWaiting = status.textContent;
+    scrollThePageBy(CARD_HEIGHT);
+
+    // assert
+    expect(announcedOnLoad).toBe("");
+    expect(announcedWhileWaiting).toBe("");
+    expect(screen.getAllByRole("status")).toEqual([status]);
+    expect(`${status.textContent} Privacy Policy`).toBe(FIRST_ASK);
+  });
+
+  it("empties the status region when the notice goes", async () => {
+    // arrange
+    const user = setupUser();
+    renderSite({ entry: "/" });
+    waitUntilIdle();
+
+    // act
+    await user.click(screen.getByRole("button", { name: "No thanks" }));
+
+    // assert
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
   });
 
   it("leaves the focus where it was when it appears", async () => {
@@ -1116,7 +1146,7 @@ function getNotice() {
 }
 
 function noticeText() {
-  return within(getNotice()).getByRole("status").textContent;
+  return within(getNotice()).getByRole("paragraph").textContent;
 }
 
 function buttonNamesOf(container: HTMLElement) {

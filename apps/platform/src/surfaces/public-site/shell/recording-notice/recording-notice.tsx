@@ -149,10 +149,6 @@ export function RecordingNotice({ config }: { config: RecorderConfig }) {
     }
   }, [isWideViewport, preferences.control, preferences.isOpen]);
 
-  if (!isRendered) {
-    return null;
-  }
-
   const returnFocusFromTheCard = () => {
     if (notice.current?.contains(document.activeElement)) {
       preferences.control.current?.focus({ preventScroll: true });
@@ -197,45 +193,54 @@ export function RecordingNotice({ config }: { config: RecorderConfig }) {
   const answer = preferences.answer ?? "unanswered";
 
   return (
-    <section
-      aria-label="Optional analytics"
-      className={cn(
-        "fixed inset-x-4 bottom-[calc(env(safe-area-inset-bottom)+--spacing(4))] z-40 md:right-auto md:bottom-[calc(env(safe-area-inset-bottom)+--spacing(6))] md:left-6 md:w-72 lg:w-88",
-        { invisible: isWaitingToAppear },
-      )}
-      ref={notice}
-    >
-      <Card
-        className={cn("flex flex-col gap-3 p-4", {
-          "motion-safe:animate-panel-enter": isShown,
-        })}
-        variant="floating"
-      >
-        <p className="text-sm text-text-secondary" role="status">
-          {NOTICE_TEXT[answer]}{" "}
-          <Link
-            className="whitespace-nowrap"
-            reloadDocument
-            to="/privacy"
-            variant="notice"
+    <>
+      {isRendered && (
+        <section
+          aria-label="Optional analytics"
+          className={cn(
+            "fixed inset-x-4 bottom-[calc(env(safe-area-inset-bottom)+--spacing(4))] z-40 md:right-auto md:bottom-[calc(env(safe-area-inset-bottom)+--spacing(6))] md:left-6 md:w-72 lg:w-88",
+            { invisible: isWaitingToAppear },
+          )}
+          ref={notice}
+        >
+          <Card
+            className={cn("flex flex-col gap-3 p-4", {
+              "motion-safe:animate-panel-enter": isShown,
+            })}
+            variant="floating"
           >
-            Privacy Policy
-          </Link>
-        </p>
-        <div className="grid grid-cols-2 gap-2">
-          {actionsByAnswer[answer].map(({ label, run }) => (
-            <Button
-              key={label}
-              onClick={run}
-              size="sm"
-              variant="outline"
-              width="full"
-            >
-              {label}
-            </Button>
-          ))}
-        </div>
-      </Card>
-    </section>
+            <p className="text-sm text-text-secondary">
+              {NOTICE_TEXT[answer]}{" "}
+              <Link
+                className="whitespace-nowrap"
+                reloadDocument
+                to="/privacy"
+                variant="notice"
+              >
+                Privacy Policy
+              </Link>
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              {actionsByAnswer[answer].map(({ label, run }) => (
+                <Button
+                  key={label}
+                  onClick={run}
+                  size="sm"
+                  variant="outline"
+                  width="full"
+                >
+                  {label}
+                </Button>
+              ))}
+            </div>
+          </Card>
+        </section>
+      )}
+      {/* A screen reader announces text put into a status region it already
+          knows, not a region that arrives with its text. */}
+      <p className="sr-only" role="status">
+        {isShown ? NOTICE_TEXT[answer] : null}
+      </p>
+    </>
   );
 }
