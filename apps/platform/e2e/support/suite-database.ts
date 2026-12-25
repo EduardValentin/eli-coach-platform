@@ -34,7 +34,7 @@ function appTable(name: string): string {
 }
 
 // Restores the template's own rows rather than re-running the seeds, so the
-// seeded rows keep the timestamps and sequence positions setup-e2e.sh wrote.
+// seeded rows keep the timestamps and sequence positions build-e2e-template.sh wrote.
 export class SuiteDatabase {
   private readonly pool: pg.Pool;
   private reference: Promise<ReferenceState> | undefined;

@@ -1,20 +1,29 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
 import {
-  EMAIL_CAPTURE_URL,
+  emailCaptureUrl,
   forgetEmailsTo,
   refuseEmailsTo,
   startEmailCapture,
   stopEmailCapture,
   subjectsTo,
 } from "./email-capture";
+import { reserveFreePorts } from "./free-ports";
 
 let coach = "";
 let client = "";
 let scenario = 0;
 
 async function sendEmail(to: string, subject: string): Promise<number> {
-  const response = await fetch(`${EMAIL_CAPTURE_URL}/emails`, {
+  const response = await fetch(`${emailCaptureUrl()}/emails`, {
     body: JSON.stringify({ to, subject, text: subject }),
     headers: { "Content-Type": "application/json" },
     method: "POST",
@@ -27,11 +36,14 @@ async function sendEmail(to: string, subject: string): Promise<number> {
 // pooled connections to a closed server. Each test gets its own addresses.
 describe("forgetEmailsTo", () => {
   beforeAll(async () => {
+    const [port] = await reserveFreePorts(1);
+    vi.stubEnv("E2E_EMAIL_CAPTURE_PORT", String(port));
     await startEmailCapture();
   });
 
   afterAll(async () => {
     await stopEmailCapture();
+    vi.unstubAllEnvs();
   });
 
   beforeEach(() => {
@@ -86,14 +98,16 @@ describe("forgetEmailsTo", () => {
   });
 
   it.each([
-    ["no recipient", `${EMAIL_CAPTURE_URL}/emails`],
-    ["an empty recipient", `${EMAIL_CAPTURE_URL}/emails?to=`],
-  ])("refuses to forget with %s and keeps every email", async (_name, url) => {
+    ["no recipient", "/emails"],
+    ["an empty recipient", "/emails?to="],
+  ])("refuses to forget with %s and keeps every email", async (_name, path) => {
     // arrange
     await sendEmail(client, "Kept");
 
     // act
-    const response = await fetch(url, { method: "DELETE" });
+    const response = await fetch(`${emailCaptureUrl()}${path}`, {
+      method: "DELETE",
+    });
 
     // assert
     expect(response.status).toBe(400);

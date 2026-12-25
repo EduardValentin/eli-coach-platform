@@ -252,13 +252,14 @@ the test's Clerk cleanup deletes the user and with it the key.
 
 `pnpm test:e2e` runs the Playwright suite under `apps/platform/e2e/`. It is
 **local-only** — there is no CI wiring for it. It starts one dev server per
-worker, on ports 3100 to 3103, with the e2e-only settings and keys described in
-the README's "End-to-End Journeys" section.
+worker, on ports picked at start, with the e2e-only settings and keys described
+in the README's "End-to-End Journeys" section. Several runs can be active on one
+machine at once, from one checkout or several.
 
 Every test carries exactly one tag in its options: `@critical` for the main
 path that must keep proving itself, or `@completeness` for a check that covers
 variants, refusals, layouts and edge states. `pnpm test:e2e --grep @critical` runs the
-`@critical` tests; `pnpm test:e2e` runs everything. `tools/e2e-tags.test.mjs`
+`@critical` tests; `pnpm test:e2e --workers 3` runs everything. `tools/e2e-tags.test.mjs`
 fails the unit job when a journey test has no tag, more than one, or another
 tag, and `tools/e2e-fragile-patterns.test.mjs` fails it when anything under
 `apps/platform/e2e` finds a heading by its level, waits a fixed time or waits for a single file chooser. Console
@@ -283,8 +284,8 @@ Prerequisites:
   account from the invitation ticket and returns her to the suite's own
   origin.
 - The local Postgres running (`pnpm docker:local:up`) with `/.env.postgres`
-  present. The suite builds its own databases on it at the start of each run,
-  so the dev database need not be migrated. An auto-running fixture
+  present. Each run creates its own databases on it, so the dev database need
+  not be migrated. An auto-running fixture
   visits `/?ff.WAITLIST_MODE=false` before each journey's own navigation, so
   the browser's session cookie carries the override for the rest of the test
   and public authentication controls stay available without touching the
@@ -320,11 +321,9 @@ Prerequisites:
   names neither the variable nor the schema; the `ZodError` that explains it
   is further up, in the `[WebServer]` output.
 
-Journeys run in four workers (`WORKER_SLOT_COUNT` in
-`e2e/support/worker-slots.ts`). Each worker has its own app server on ports
-3100 to 3103, its own database and its own storage folder. The count was
-chosen on GEN-297 by timing a full run at each count, on the same commit and
-with the whole suite passing:
+`pnpm test:e2e <spec files>` starts one worker; `--workers <n>` starts `n`. Each
+worker has its own app server, database and storage folder. Full runs were timed
+on GEN-297 at each count, on the same commit and with the whole suite passing:
 
 | Workers | Full run |
 | ------- | -------- |
@@ -332,25 +331,25 @@ with the whole suite passing:
 | 3       | 34.9 min |
 | 4       | 27.5 min |
 
-Four is the highest count tried, and it is well under the 45-minute target.
-At four workers the trials and the verification runs showed no failure at
-Clerk's hosted pages and no `429`. Before the suite had per-worker servers and
-databases, it ran one worker, because several browsers at once looked more
-bot-like to Clerk's bot-protection challenge. If a count proves unstable, set
-`WORKER_SLOT_COUNT` to `1`: the suite then runs one server, one database and
-one storage folder, and a full run takes longer.
+Four is the highest count tried. At four workers the trials and the verification
+runs showed no failure at Clerk's hosted pages and no `429`. Several browsers at
+once can look more bot-like to Clerk's bot-protection challenge, so if a run
+proves unstable, pass a lower count.
 
-**Rate-limit caveat:** this dev instance has ordinary Clerk rate limits.
-Heavy or repeated local runs (rerunning the full suite back-to-back, running
-it alongside manual sign-in testing) can trip a `429` from Clerk. If a run
+**Shared limits:** all runs share one Clerk development instance, with its rate
+limits, bot protection and 100-user cap, and nothing caps the total number of
+workers across runs. Heavy or repeated runs (full suites back-to-back, runs side
+by side, manual sign-in testing alongside) can trip a `429` from Clerk. If a run
 starts failing at the email/code step with no other explanation, wait a few
-minutes before rerunning rather than assuming a regression.
+minutes before rerunning rather than assuming a regression. Stripe event lookups
+read the newest 100 events of a type for the whole test account, which all runs
+share.
 
 **Testing token:** the suite takes one Clerk testing token per run
-(`clerkSetup` in `e2e/support/global-setup.ts`), and it expires after about one
-hour. A run that lasts longer has its hosted sign-up refused
-(`paid-client-invitation`; cause table row 32). The committed worker count
-keeps a full run well under an hour. No token refresh is built.
+(`clerkSetup` in `e2e/support/global-setup.ts`), and it lasts about an hour. A
+run that lasts longer has its hosted sign-up refused
+(`paid-client-invitation`; cause table row 32), so a full-suite run needs at
+least three workers. No token refresh is built.
 
 The `page` fixture holds app requests while Clerk rewrites its
 development-browser cookie. Clerk removes and sets its cookies again after
@@ -380,11 +379,18 @@ Backend API rate limit while still catching what a crashed journey left.
 After the users, teardown revokes every invitation still pending for the run's
 `+clerk_test` addresses, so a journey that stopped between the payment and
 the sign-up leaves no open invitation behind. The database is not cleaned up
-row by row. Each run rebuilds its databases from the migrated schema and the
-reference seeds before the app servers start, and each test starts from a
-clean database: every table is emptied and the seeds are applied again, as the
-migration role. Stored files go to suite-owned folders under
-`e2e/.runtime/storage`, which the run empties before it starts.
+row by row. A run's databases are `<DATABASE_NAME>_e2e_run_<run id>_<n>`,
+copied before the app servers start from
+`<DATABASE_NAME>_e2e_template_<fingerprint>`, which is rebuilt only when the
+bootstrap SQL, migrations or seeds change. Each test starts from a clean
+database: every table is emptied and the seeds are applied again, as the
+migration role. Stored files go to the run's own folders under
+`e2e/.runtime/runs/<run id>`. The run drops its databases and removes those
+folders when it ends; a later run drops any run databases more than two hours
+old, so a run open longer than that loses its databases when another run starts.
+It also drops templates unused for seven days. Results and the report are in `e2e/test-results/<run id>` and
+`e2e/playwright-report/<run id>`; the run prints its id and report folder at the
+start, and folders older than seven days are removed.
 
 Each journey records the `+clerk_test` email it generates to a run-scoped
 registry file, `e2e/.runtime/created-emails-<run-id>.log` (gitignored;
@@ -403,11 +409,10 @@ error leaves its file in place for the next run's sweep to retry.
 At the *start* of a run, `globalSetup` (`e2e/support/global-setup.ts`) sweeps
 leftover registry files from prior runs that never reached teardown — the
 same cleanup, run against whatever an aborted run left behind. The sweep
-only touches files whose most recent write is older than two hours. The
-machine runs one suite at a time, so a younger file can only come from a run
-on another machine that shares this Clerk instance. It is left in place with
-a one-line log (`skipping possibly-active run <run id>`), because sweeping it
-would delete that run's users while the run still uses them.
+only touches files whose most recent write is older than two hours. A younger
+file may belong to a run that is still active on this machine or another that
+shares this Clerk instance. It is left in place with a one-line log
+(`skipping possibly-active run <run id>`), because sweeping it would delete that run's users while the run still uses them.
 
 Both teardown and the setup sweep delete through the same routine
 (`deleteRecordedClerkUser`), which applies a double guard before deleting

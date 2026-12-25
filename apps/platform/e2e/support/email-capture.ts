@@ -8,8 +8,7 @@ import {
 
 import { expect } from "@playwright/test";
 
-export const EMAIL_CAPTURE_PORT = 3199;
-export const EMAIL_CAPTURE_URL = `http://127.0.0.1:${EMAIL_CAPTURE_PORT}`;
+import { requireEnv } from "./env";
 
 const EMAILS_PATH = "/emails";
 const REFUSALS_PATH = "/refusals";
@@ -30,6 +29,14 @@ export type CapturedEmail = {
   subject: string;
   text: string;
 };
+
+function emailCapturePort(): number {
+  return Number(requireEnv("E2E_EMAIL_CAPTURE_PORT"));
+}
+
+export function emailCaptureUrl(): string {
+  return `http://127.0.0.1:${emailCapturePort()}`;
+}
 
 export function linkIn(email: CapturedEmail, pattern: RegExp): string {
   const link = email.links.find((candidate) => pattern.test(candidate));
@@ -60,7 +67,7 @@ export async function startEmailCapture(): Promise<void> {
 
   await new Promise<void>((resolve, reject) => {
     captureServer.once("error", reject);
-    captureServer.listen(EMAIL_CAPTURE_PORT, "127.0.0.1", resolve);
+    captureServer.listen(emailCapturePort(), "127.0.0.1", resolve);
   });
   captureServer.unref();
   server = captureServer;
@@ -79,7 +86,7 @@ export async function stopEmailCapture(): Promise<void> {
 
 export async function latestEmailTo(address: string): Promise<CapturedEmail> {
   const response = await fetch(
-    `${EMAIL_CAPTURE_URL}${EMAILS_PATH}?${new URLSearchParams({ to: address })}`,
+    `${emailCaptureUrl()}${EMAILS_PATH}?${new URLSearchParams({ to: address })}`,
   );
   const [latest] = (await response.json()) as SentEmail[];
 
@@ -106,7 +113,7 @@ export async function latestSubjectTo(address: string): Promise<string | null> {
 
 export async function subjectsTo(address: string): Promise<string[]> {
   const response = await fetch(
-    `${EMAIL_CAPTURE_URL}${EMAILS_PATH}?${new URLSearchParams({ to: address })}`,
+    `${emailCaptureUrl()}${EMAILS_PATH}?${new URLSearchParams({ to: address })}`,
   );
 
   return ((await response.json()) as SentEmail[]).map(({ subject }) => subject);
@@ -122,7 +129,7 @@ export async function emailTo(
 }
 
 export async function refuseEmailsTo(address: string): Promise<void> {
-  const response = await fetch(`${EMAIL_CAPTURE_URL}${REFUSALS_PATH}`, {
+  const response = await fetch(`${emailCaptureUrl()}${REFUSALS_PATH}`, {
     body: JSON.stringify({ to: address }),
     headers: { "Content-Type": "application/json" },
     method: "POST",
@@ -135,7 +142,7 @@ export async function refuseEmailsTo(address: string): Promise<void> {
 
 export async function forgetEmailsTo(address: string): Promise<void> {
   const response = await fetch(
-    `${EMAIL_CAPTURE_URL}${EMAILS_PATH}?${new URLSearchParams({ to: address })}`,
+    `${emailCaptureUrl()}${EMAILS_PATH}?${new URLSearchParams({ to: address })}`,
     { method: "DELETE" },
   );
 
@@ -152,7 +159,7 @@ type CaptureExchange = {
 };
 
 async function answerCaptureRequest(exchange: CaptureExchange): Promise<void> {
-  const url = new URL(exchange.request.url ?? "/", EMAIL_CAPTURE_URL);
+  const url = new URL(exchange.request.url ?? "/", emailCaptureUrl());
 
   if (url.pathname === REFUSALS_PATH && exchange.request.method === "POST") {
     await recordRefusal(exchange);

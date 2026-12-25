@@ -14,14 +14,14 @@ import { cleanUpRunStripeObjects } from "./stripe-cleanup";
 
 type ForeignRun = { runId: string; lastWriteMs: number };
 
-// A suite that's still running keeps appending to its own registry files
-// for as long as it runs, and this suite's own runs finish in minutes (see
+// A run that's still active keeps appending to its own registry files for
+// as long as it runs, and this suite's own runs finish in minutes (see
 // playwright.config.ts) — so a foreign run whose most recent registry write
-// is under two hours old is presumed to be a still-running suite, not an
-// aborted one. Sweeping it anyway (cleaning up what its registries list,
-// then the files themselves) would delete a concurrently running suite's
-// records out from under it. Two hours is generous headroom above "minutes"
-// without risking a slow CI run getting swept mid-flight.
+// is under two hours old may belong to a run that is still active, on this
+// machine or another, not an aborted one. Sweeping it anyway (cleaning up
+// what its registries list, then the files themselves) would delete that
+// run's records out from under it. Two hours is generous headroom above
+// "minutes" without risking a slow run getting swept mid-flight.
 const MIN_LEFTOVER_AGE_MS = 2 * 60 * 60 * 1000;
 
 export async function cleanUpRun(
