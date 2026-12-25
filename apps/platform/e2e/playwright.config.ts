@@ -1,6 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 
-import { repoRootDirectory } from "./support/repo-paths";
+import { platformDirectory } from "./support/repo-paths";
 import {
   MISSING_RUN_ENVIRONMENT,
   problemReportLaunch,
@@ -69,11 +69,7 @@ export default defineConfig({
       : slots.map((slot) => ({
           ...webServerLaunchFor(webServerEnvironment, slot),
           name: `slot ${slot.index}`,
-          // The e2e tree lives under apps/platform, but `pnpm dev:e2e` is a root
-          // script (it also carries the LOCAL_POSTGRES_PORT/DATABASE_PORT wiring the
-          // bare `apps/platform` script doesn't) — the webServer has to run from the
-          // repo root to resolve it.
-          cwd: repoRootDirectory,
+          cwd: platformDirectory,
           url: `${slot.appUrl}/readyz`,
           reuseExistingServer: false,
           stdout: "pipe" as const,

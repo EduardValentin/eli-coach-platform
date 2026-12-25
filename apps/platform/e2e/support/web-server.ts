@@ -48,13 +48,12 @@ export function webServerLaunchFor(
   const folders = storageFoldersOf(slot);
 
   return {
-    command: "pnpm dev:e2e",
+    command: `node ./node_modules/@react-router/dev/bin.cjs dev . --config e2e/vite.config.ts --host localhost --port ${slot.appPort} --strictPort`,
     env: {
       ASSESSMENT_CALL_COACH_EMAIL: slot.coachNotificationEmail,
       CLIENT_MEDIA_ROOT: folders.clientMedia,
       CLIENT_RESOURCE_ROOT: folders.clientResources,
       DATABASE_NAME: slot.databaseName,
-      E2E_APP_PORT: String(slot.appPort),
       E2E_SERVER_CLOCK_FILE: slot.serverClockFile,
       EXERCISE_VIDEO_ROOT: folders.exerciseVideos,
       IDENTITY_PROVIDER: "clerk",

@@ -74,7 +74,9 @@ describe("webServerLaunchFor", () => {
     const launch = webServerLaunchFor(reading, workerSlotOf(0));
 
     // assert
-    expect(launch.command).toBe("pnpm dev:e2e");
+    expect(launch.command).toBe(
+      "node ./node_modules/@react-router/dev/bin.cjs dev . --config e2e/vite.config.ts --host localhost --port 51001 --strictPort",
+    );
     expect(launch.env).toMatchObject({
       STRIPE_SECRET_KEY: "sk_test_e2e",
       STRIPE_WEBHOOK_SIGNING_SECRET: "whsec_e2e",
@@ -85,7 +87,6 @@ describe("webServerLaunchFor", () => {
     {
       index: 0,
       expected: {
-        E2E_APP_PORT: "51001",
         E2E_SERVER_CLOCK_FILE: resolve(RUN_DIRECTORY, "server-clock/slot-0"),
         PUBLIC_APP_URL: "http://localhost:51001",
         ASSESSMENT_CALL_COACH_EMAIL: "coach-notifications-0@e2e.invalid",
@@ -113,7 +114,6 @@ describe("webServerLaunchFor", () => {
     {
       index: 1,
       expected: {
-        E2E_APP_PORT: "51002",
         E2E_SERVER_CLOCK_FILE: resolve(RUN_DIRECTORY, "server-clock/slot-1"),
         PUBLIC_APP_URL: "http://localhost:51002",
         ASSESSMENT_CALL_COACH_EMAIL: "coach-notifications-1@e2e.invalid",
