@@ -23,6 +23,7 @@ import { useRecordingPreferences } from "./recording-preferences";
 
 type RecorderConfig = NonNullable<VisitorAnalyticsConfig>;
 
+const LANDING_PATH = "/";
 const HERO_VIDEO_CONTROLS = "[data-hero-video-controls]";
 const NOTICE_CLEARANCE = "--analytics-notice-clearance";
 
@@ -42,18 +43,24 @@ export function RecordingNotice({ config }: { config: RecorderConfig }) {
     throw new Error("The recording notice needs the recording preferences.");
   }
 
-  const { pathname } = useLocation();
+  const { key: visit, pathname } = useLocation();
   const isPhone = useIsMobileViewport();
   const isLargeViewport = useIsDesktopViewport();
   const [isPageIdle, setIsPageIdle] = useState(false);
-  const [hasFirstAskAppeared, setHasFirstAskAppeared] = useState(false);
+  const [visitClearOfHeroControls, setVisitClearOfHeroControls] = useState<
+    string | null
+  >(null);
   const notice = useRef<HTMLElement>(null);
 
   const isFirstAskDue =
     isPageIdle && preferences.answer === null && isRecordablePath(pathname);
   const isRendered = preferences.isOpen || isFirstAskDue;
   const isWaitingToAppear =
-    isRendered && !preferences.isOpen && !hasFirstAskAppeared;
+    isRendered &&
+    !preferences.isOpen &&
+    isPhone &&
+    pathname === LANDING_PATH &&
+    visitClearOfHeroControls !== visit;
   const isShown = isRendered && !isWaitingToAppear;
 
   useEffect(
@@ -64,19 +71,19 @@ export function RecordingNotice({ config }: { config: RecorderConfig }) {
     [],
   );
 
-  // On a phone the card would cover the hero's video controls, so the first
-  // ask waits out of sight, where its height can be measured, until the
-  // visitor has scrolled them clear of it.
-  useLayoutEffect(() => {
+  // On a phone the card would cover the landing page's sign-up form and video
+  // controls, so on every arrival there the first ask waits out of sight,
+  // where its height can be measured, until the visitor has scrolled the
+  // controls clear of it. The effect is a passive one because the router
+  // resets the scroll position of an arrival in a layout effect.
+  useEffect(() => {
     const card = notice.current;
 
     if (!isWaitingToAppear || card === null) {
       return undefined;
     }
 
-    const heroVideoControls = isPhone
-      ? document.querySelector(HERO_VIDEO_CONTROLS)
-      : null;
+    const heroVideoControls = document.querySelector(HERO_VIDEO_CONTROLS);
     const appearOnceClearOfTheControls = () => {
       const isClear =
         heroVideoControls === null ||
@@ -84,7 +91,7 @@ export function RecordingNotice({ config }: { config: RecorderConfig }) {
           card.getBoundingClientRect().top;
 
       if (isClear) {
-        setHasFirstAskAppeared(true);
+        setVisitClearOfHeroControls(visit);
       }
     };
 
@@ -98,7 +105,7 @@ export function RecordingNotice({ config }: { config: RecorderConfig }) {
       window.removeEventListener("scroll", appearOnceClearOfTheControls);
       window.removeEventListener("resize", appearOnceClearOfTheControls);
     };
-  }, [isPhone, isWaitingToAppear, pathname]);
+  }, [isWaitingToAppear, visit]);
 
   useLayoutEffect(() => {
     const card = notice.current;

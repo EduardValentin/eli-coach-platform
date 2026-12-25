@@ -11,7 +11,13 @@ import {
   within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { createMemoryRouter, Outlet, RouterProvider } from "react-router";
+import { useLayoutEffect, useRef } from "react";
+import {
+  createMemoryRouter,
+  Outlet,
+  RouterProvider,
+  useLocation,
+} from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { appendRecorderScript } from "~/shared/visitor-analytics/recorder-script";
@@ -770,6 +776,60 @@ describe("recording notice: waiting below the hero video controls on a phone", (
     expect(getNotice()).toBeVisible();
   });
 
+  it("waits again, still mounted, when a visitor who saw it far down another page arrives on the landing page", async () => {
+    // arrange
+    page.width = 320;
+    page.heroControlsBottom = -900;
+    const router = renderSite({ entry: "/pricing" });
+    waitUntilIdle();
+    const noticeOnPricing = getNotice();
+
+    // act
+    await act(() => router.navigate("/"));
+    const noticeOnArrival = queryNotice();
+    const clearanceOnArrival = pageClearance();
+    scrollThePageBy(CARD_HEIGHT);
+
+    // assert
+    expect(noticeOnArrival).not.toBeInTheDocument();
+    expect(clearanceOnArrival).toEqual({ footer: "", scrollPadding: "" });
+    expect(getNotice()).toBe(noticeOnPricing);
+  });
+
+  it("waits on every arrival on the landing page, not only the first", async () => {
+    // arrange
+    page.width = 320;
+    page.heroControlsBottom = HERO_CONTROLS_BOTTOM_BEFORE_SCROLLING;
+    const router = renderSite({ entry: "/" });
+    waitUntilIdle();
+    scrollThePageBy(CARD_HEIGHT);
+    await act(() => router.navigate("/pricing"));
+    const isShownOnPricing = queryNotice() !== null;
+
+    // act
+    await act(() => router.navigate("/"));
+
+    // assert
+    expect(isShownOnPricing).toBe(true);
+    expect(queryNotice()).not.toBeInTheDocument();
+  });
+
+  it("stays in view on arriving on the landing page from 768 px", async () => {
+    // arrange
+    page.width = 768;
+    page.heroControlsBottom = HERO_CONTROLS_BOTTOM_BEFORE_SCROLLING;
+    const router = renderSite({ entry: "/pricing" });
+    waitUntilIdle();
+    const noticeOnPricing = getNotice();
+
+    // act
+    await act(() => router.navigate("/"));
+
+    // assert
+    expect(getNotice()).toBe(noticeOnPricing);
+    expect(getNotice()).toBeVisible();
+  });
+
   it("does not wait when it is opened from the footer", async () => {
     // arrange
     const user = setupUser();
@@ -911,6 +971,7 @@ function renderSite(options: {
       <RecordingPreferencesProvider>
         <PublicSite />
         <RecordingNotice config={CONFIG} />
+        <ScrollResetOnArrival />
       </RecordingPreferencesProvider>
     );
   const router = createMemoryRouter(
@@ -938,6 +999,21 @@ function renderSite(options: {
   render(<RouterProvider router={router} />);
 
   return router;
+}
+
+// Stands in for the router's ScrollRestoration, which the root renders after
+// the shell: it moves an arrival to the top of the page in a layout effect.
+function ScrollResetOnArrival() {
+  const { key: visit } = useLocation();
+  const firstVisit = useRef(visit);
+
+  useLayoutEffect(() => {
+    if (visit !== firstVisit.current) {
+      page.heroControlsBottom = HERO_CONTROLS_BOTTOM_BEFORE_SCROLLING;
+    }
+  }, [visit]);
+
+  return null;
 }
 
 function PublicSite() {
