@@ -51,6 +51,27 @@ describe("Link", () => {
     );
   });
 
+  it("underlines a notice link in the colour of the text around it until hover", () => {
+    // arrange
+    // act
+    renderLink(
+      <Link to="/" variant="notice">
+        Privacy Policy
+      </Link>,
+    );
+
+    // assert
+    const link = screen.getByRole("link", { name: "Privacy Policy" });
+    expect(link).toHaveClass(
+      "py-1",
+      "font-medium",
+      "underline",
+      "underline-offset-2",
+      "hover:no-underline",
+    );
+    expect(link.className).not.toMatch(/(^|\s)text-/);
+  });
+
   it("widens the line-height hit area of an underlined link without moving its text", () => {
     // arrange
     // act

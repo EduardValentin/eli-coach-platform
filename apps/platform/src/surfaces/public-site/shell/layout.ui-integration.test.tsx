@@ -25,6 +25,8 @@ import {
 } from "vitest";
 import { createMemoryRouter, RouterProvider } from "react-router";
 
+import { matchesNarrowerThan, stubMatchMedia } from "~test-support/viewport";
+
 import { BOOK_PATH } from "~/bounded-contexts/scheduling/public/paths";
 
 // The shell composes AuthNavActions, which renders Clerk's SignInButton /
@@ -392,6 +394,87 @@ describe("public layout UI integration", () => {
 
     // assert
     expect(recorderScripts()).toEqual([]);
+  });
+
+  it.each(["/", "/pricing"] as const)(
+    "asks about optional analytics after the footer of %s and offers the preferences in it",
+    async (address) => {
+      // arrange
+      domSettings.handleDisabledFileLoadingAsSuccess = true;
+
+      // act
+      await openPublicPage(address, VISITOR_ANALYTICS);
+
+      // assert
+      const notice = await screen.findByRole(
+        "region",
+        { name: "Optional analytics" },
+        uiIntegrationWait,
+      );
+      const publicFooter = getPublicFooter();
+      const legalNavigation = within(publicFooter).getByRole("navigation", {
+        name: "Legal",
+      });
+      expect(publicFooter.parentElement?.nextElementSibling).toBe(notice);
+      expect(
+        Array.from(legalNavigation.children, (item) => item.textContent),
+      ).toEqual([
+        "Privacy Policy",
+        "Terms & Conditions",
+        "Analytics preferences",
+      ]);
+    },
+  );
+
+  it("asks nothing about analytics and offers no preferences when analytics is not configured", async () => {
+    // arrange
+    await openPublicPage("/pricing", null);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+
+    // act
+    act(() => vi.advanceTimersByTime(60_000));
+
+    // assert
+    expect(
+      screen.queryByRole("region", { name: "Optional analytics" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Analytics preferences" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("holds the question back on a phone until the hero's video controls are clear of it", async () => {
+    // arrange
+    domSettings.handleDisabledFileLoadingAsSuccess = true;
+    stubMatchMedia((query) => matchesNarrowerThan(query, 320));
+    await openPublicPage("/", VISITOR_ANALYTICS);
+    const heroVideoControls = screen.getByRole("button", {
+      name: "Restart hero video",
+    }).parentElement;
+
+    if (heroVideoControls === null) {
+      throw new Error("Expected the hero's video controls.");
+    }
+
+    const controlsBox = vi
+      .spyOn(heroVideoControls, "getBoundingClientRect")
+      .mockReturnValue({ bottom: 624 } as DOMRect);
+    const notice = await screen.findByRole(
+      "region",
+      { name: "Optional analytics" },
+      uiIntegrationWait,
+    );
+    const isHeldBackAtTheTop = notice.classList.contains("invisible");
+
+    // act
+    controlsBox.mockReturnValue({ bottom: 0 } as DOMRect);
+    act(() => {
+      window.dispatchEvent(new Event("scroll"));
+    });
+
+    // assert
+    expect(isHeldBackAtTheTop).toBe(true);
+    expect(notice).not.toHaveClass("invisible");
   });
 
   it("renders the Legal footer without the homepage CTA on a non-home public route", async () => {
