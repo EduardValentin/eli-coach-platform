@@ -81,6 +81,7 @@ describe("ViewerDialog", () => {
     const { viewer } = await openViewer();
 
     // assert
+    expect(viewer.previousElementSibling).toHaveClass("z-50");
     expect(viewer).toHaveClass(
       "fixed",
       "z-50",

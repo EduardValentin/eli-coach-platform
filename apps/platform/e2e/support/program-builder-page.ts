@@ -14,6 +14,7 @@ export type PlanRow = { type: string; weeks: string };
 
 const ANY_REQUEST = "**/*";
 const OVERVIEW = "Overview";
+const LATEST_CHECK_IN_FORM = "Latest check-in form";
 // Where the caret goes to add a new last paragraph; the browser reads the host's key for it.
 const END_OF_TEXT =
   process.platform === "darwin" ? "Meta+ArrowDown" : "Control+End";
@@ -1073,14 +1074,33 @@ export class ProgramBuilderPage {
   }
 
   async openLibraryFromDraftActions(): Promise<void> {
-    await this.page.getByRole("button", { name: "Draft actions" }).click();
+    await this.draftActions.click();
     await this.page
       .getByRole("menuitem", { name: "Exercise library", exact: true })
       .click();
   }
 
+  async toggleLatestCheckInForm(): Promise<void> {
+    await this.page
+      .getByRole("button", { name: LATEST_CHECK_IN_FORM, exact: true })
+      .click();
+  }
+
+  async openLatestCheckInFormByKeyboard(): Promise<void> {
+    const item = this.menuItem(LATEST_CHECK_IN_FORM);
+
+    await tabTo(this.page, this.draftActions);
+    await this.page.keyboard.press("Enter");
+    await expect(item).toBeFocused();
+    await this.page.keyboard.press("Enter");
+  }
+
+  async expectDraftActionsFocused(): Promise<void> {
+    await expect(this.draftActions).toBeFocused();
+  }
+
   async openClientProfileFromDraftActions(): Promise<void> {
-    await this.page.getByRole("button", { name: "Draft actions" }).click();
+    await this.draftActions.click();
     await this.page.getByRole("menuitem", { name: "Client profile" }).click();
   }
 
@@ -1108,6 +1128,10 @@ export class ProgramBuilderPage {
     await expect(
       this.week.getByRole("button", { name: /^[A-Z][a-z]+day options$/ }),
     ).toHaveCount(7);
+  }
+
+  private get draftActions(): Locator {
+    return this.page.getByRole("button", { name: "Draft actions" });
   }
 
   private get draftReview(): Locator {
@@ -1381,7 +1405,7 @@ export class ProgramBuilderPage {
   }
 
   async openDiscardConfirmation(): Promise<void> {
-    await this.page.getByRole("button", { name: "Draft actions" }).click();
+    await this.draftActions.click();
     await this.page
       .getByRole("menuitem", { name: "Discard draft", exact: true })
       .click();

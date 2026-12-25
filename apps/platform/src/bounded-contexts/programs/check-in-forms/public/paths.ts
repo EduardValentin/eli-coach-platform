@@ -45,6 +45,21 @@ export function coachCheckInFormOpeningPath(form: {
   return `/api/coach/clients/${encodeURIComponent(form.clientId)}/${COACH_CHECK_IN_FORMS_SEGMENT}/${encodeURIComponent(form.formId)}/opening`;
 }
 
+const COACH_CHECK_IN_FORM_OPENING_PATH = new RegExp(
+  `/${COACH_CHECK_IN_FORM_OPENING_API_ROUTE.replace(/:\w+/g, "[^/]+")}$`,
+);
+
+/** Whether an address is where a form's opening is recorded, wherever the app is served from. */
+export function isCoachCheckInFormOpeningPath(pathname: string): boolean {
+  return COACH_CHECK_IN_FORM_OPENING_PATH.test(pathname);
+}
+
+export const COACH_LATEST_CHECK_IN_FORM_API_ROUTE = `api/coach/clients/:clientId/${COACH_CHECK_IN_FORMS_SEGMENT}/latest`;
+
+export function coachLatestCheckInFormPath(clientId: string): string {
+  return `/api/coach/clients/${encodeURIComponent(clientId)}/${COACH_CHECK_IN_FORMS_SEGMENT}/latest`;
+}
+
 export function checkInFormAttachmentPath(attachmentId: string): string {
   return `${CHECK_IN_FORMS_API_PATHS.attachments}/${encodeURIComponent(attachmentId)}`;
 }

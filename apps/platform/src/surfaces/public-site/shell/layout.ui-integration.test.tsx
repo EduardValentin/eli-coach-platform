@@ -3,6 +3,7 @@
 import "@testing-library/jest-dom/vitest";
 
 import {
+  act,
   cleanup,
   render,
   screen,
@@ -36,11 +37,19 @@ vi.mock("@clerk/react-router", () => ({
   SignOutButton: ({ children }: PropsWithChildren) => children,
 }));
 
+import { COACHING_BUNDLES } from "~/bounded-contexts/sales/subscriptions/domain/coaching-bundle";
+import { presentBundleCards } from "~/bounded-contexts/sales/subscriptions/public/bundle-cards";
 import { TURNSTILE_TEST_RESPONSE_TOKEN } from "~/shared/submission-checks/bot-detection-settings";
 import type { WaitlistSnapshot } from "~/bounded-contexts/sales/waitlist/domain/waitlist";
 import type { BotDetectionConfig } from "~/shared/submission-checks/bot-detection";
 import { presentWaitlist } from "~/bounded-contexts/sales/waitlist/ui/shared/waitlist-presentation";
+import type { VisitorAnalyticsConfig } from "~/shared/visitor-analytics/visitor-analytics";
+import type {
+  UmamiPayload,
+  UmamiTracker,
+} from "~/shared/visitor-analytics/visitor-events";
 import HomeRoute from "~/surfaces/public-site/pages/home/home";
+import PricingRoute from "~/surfaces/public-site/pages/pricing/pricing";
 import TermsRoute from "~/bounded-contexts/legal/legal/ui/public/terms-page";
 import {
   WAITLIST_API_PATH,
@@ -63,14 +72,55 @@ const STATIC_BOT_DETECTION = {
   token: TURNSTILE_TEST_RESPONSE_TOKEN,
 } satisfies BotDetectionConfig;
 
+const VISITOR_ANALYTICS = {
+  scriptSrc: "/_va/script.js",
+  websiteId: "11111111-1111-4111-8111-111111111111",
+} satisfies VisitorAnalyticsConfig;
+
+const MIDDLE_LINE_MARGIN = "-50% 0px -50% 0px";
+
+type DomSettings = { handleDisabledFileLoadingAsSuccess: boolean };
+
+const intersectionObservers: IntersectionObserverStub[] = [];
+const domSettings = (
+  window as unknown as { happyDOM: { settings: DomSettings } }
+).happyDOM.settings;
+
+class IntersectionObserverStub {
+  readonly observed: Element[] = [];
+
+  constructor(
+    readonly callback: IntersectionObserverCallback,
+    readonly options: IntersectionObserverInit = {},
+  ) {
+    intersectionObservers.push(this);
+  }
+
+  disconnect() {}
+
+  observe(target: Element) {
+    this.observed.push(target);
+  }
+
+  takeRecords() {
+    return [];
+  }
+
+  unobserve() {}
+}
+
 beforeAll(() => {
   server.listen({ onUnhandledRequest: "error" });
 });
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   server.resetHandlers();
   shellLoadCount = 0;
+  intersectionObservers.length = 0;
+  domSettings.handleDisabledFileLoadingAsSuccess = false;
+  vi.unstubAllGlobals();
 });
 
 afterAll(() => {
@@ -89,14 +139,23 @@ function createWaitlist(
 }
 
 function renderPublicShell(
-  initialEntry: "/" | "/terms",
+  initialEntry: "/" | "/pricing" | "/terms",
   waitlist: WaitlistSnapshot,
+  visitorAnalytics: VisitorAnalyticsConfig = null,
 ) {
   const router = createMemoryRouter(
     [
       {
         children: [
           { index: true, element: <HomeRoute /> },
+          {
+            element: <PricingRoute />,
+            loader: () => ({
+              cards: presentBundleCards(COACHING_BUNDLES, "regular"),
+              waitlist: presentWaitlist(waitlist),
+            }),
+            path: "pricing",
+          },
           { element: <TermsRoute />, path: "terms" },
         ],
         element: <PublicLayoutRoute />,
@@ -108,12 +167,14 @@ function renderPublicShell(
             session: { kind: "anonymous" },
             savedStoreCurrency: null,
             storePath: "/store",
+            visitorAnalytics,
             waitlist: presentWaitlist(waitlist),
           };
         },
         path: "/",
         shouldRevalidate,
       },
+      { element: <h1>Portal</h1>, path: "/client" },
       {
         action: async ({ request }) => fetch(request),
         path: WAITLIST_API_PATH,
@@ -123,6 +184,8 @@ function renderPublicShell(
   );
 
   render(<RouterProvider router={router} />);
+
+  return router;
 }
 
 function renderPublicHomeShell(waitlist: WaitlistSnapshot = createWaitlist()) {
@@ -168,6 +231,51 @@ function getSubmitButton(form: HTMLFormElement) {
   return within(form).getByRole("button", { name: /\S/ }) as HTMLButtonElement;
 }
 
+function sectionsOfEachWatcher() {
+  return intersectionObservers
+    .filter(({ options }) => options.rootMargin === MIDDLE_LINE_MARGIN)
+    .map(({ observed }) =>
+      observed.map((section) => section.getAttribute("data-visitor-section")),
+    );
+}
+
+async function openPublicPage(
+  initialEntry: "/" | "/pricing",
+  visitorAnalytics: VisitorAnalyticsConfig,
+) {
+  cleanup();
+  intersectionObservers.length = 0;
+  const router = renderPublicShell(
+    initialEntry,
+    createWaitlist(),
+    visitorAnalytics,
+  );
+  await screen.findByRole("contentinfo", {}, uiIntegrationWait);
+  await act(async () => {});
+
+  return router;
+}
+
+function moveMiddleLineOnto(name: string) {
+  const observer = intersectionObservers.find(
+    ({ options }) => options.rootMargin === MIDDLE_LINE_MARGIN,
+  );
+  const target = observer?.observed.find(
+    (section) => section.getAttribute("data-visitor-section") === name,
+  );
+
+  if (observer === undefined || target === undefined) {
+    throw new Error(`Expected the ${name} section to be watched.`);
+  }
+
+  act(() => {
+    observer.callback(
+      [{ isIntersecting: true, target } as IntersectionObserverEntry],
+      observer as unknown as IntersectionObserver,
+    );
+  });
+}
+
 function getLinksByHref(container: HTMLElement, href: string) {
   return within(container)
     .queryAllByRole("link", { name: /\S/ })
@@ -175,6 +283,63 @@ function getLinksByHref(container: HTMLElement, href: string) {
 }
 
 describe("public layout UI integration", () => {
+  it("watches landing sections only on the landing page and only with analytics configured", async () => {
+    // arrange
+    vi.stubGlobal("IntersectionObserver", IntersectionObserverStub);
+    // happy-dom loads no script, and logs an error for the tracker's unless told to pass it.
+    domSettings.handleDisabledFileLoadingAsSuccess = true;
+
+    // act
+    await openPublicPage("/", VISITOR_ANALYTICS);
+    const watchersOnLanding = sectionsOfEachWatcher();
+    await openPublicPage("/pricing", VISITOR_ANALYTICS);
+    const watchersOnPricing = sectionsOfEachWatcher();
+    await openPublicPage("/", null);
+    const watchersWithoutAnalytics = sectionsOfEachWatcher();
+
+    // assert
+    expect(watchersOnLanding).toEqual([
+      [
+        "Hero",
+        "App preview",
+        "Workouts",
+        "Nutrition",
+        "Cycle nutrition",
+        "About",
+        "My method",
+        "Footer sign-up",
+      ],
+    ]);
+    expect(watchersOnPricing).toEqual([]);
+    expect(watchersWithoutAnalytics).toEqual([]);
+  });
+
+  it("reports the last section's time when the visitor leaves the public site", async () => {
+    // arrange
+    const track = vi.fn<UmamiTracker["track"]>().mockResolvedValue(undefined);
+    vi.stubGlobal("umami", { track });
+    vi.stubGlobal("IntersectionObserver", IntersectionObserverStub);
+    domSettings.handleDisabledFileLoadingAsSuccess = true;
+    const router = await openPublicPage("/", VISITOR_ANALYTICS);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+    moveMiddleLineOnto("Workouts");
+    act(() => vi.advanceTimersByTime(6000));
+    track.mockClear();
+
+    // act
+    await act(() => router.navigate("/client"));
+
+    // assert
+    const trackerProps: UmamiPayload = { referrer: "", title: "", url: "" };
+    expect(track.mock.calls.map(([build]) => build(trackerProps))).toEqual([
+      expect.objectContaining({
+        data: { seconds: 5 },
+        name: "Section time: Workouts",
+        url: "/",
+      }),
+    ]);
+  });
+
   it("renders the Legal footer without the homepage CTA on a non-home public route", async () => {
     // arrange
     // act

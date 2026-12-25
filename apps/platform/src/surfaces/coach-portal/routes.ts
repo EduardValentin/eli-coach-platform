@@ -11,6 +11,7 @@ import {
 import { COACH_CHECK_IN_FORM_ROUTE_SEGMENT } from "../../bounded-contexts/programs/check-in-forms/public/paths";
 import { programsRoutes } from "../../bounded-contexts/programs/routes";
 import {
+  PROGRAM_BUILDER_ROUTE_SEGMENT,
   PROGRAM_DOCUMENT_ROUTE_SEGMENT,
   PROGRAM_PAGE_ROUTE_SEGMENT,
 } from "../../bounded-contexts/programs/training-programs/public/paths";
@@ -58,6 +59,10 @@ export const coachPortalRoutes = [
     ]),
     ...clientsRoutes.coachPortal,
     ...programsRoutes.coachPortal,
+    route(
+      PROGRAM_BUILDER_ROUTE_SEGMENT,
+      "./pages/client-program-builder/client-program-builder.tsx",
+    ),
     route(
       PROGRAM_DOCUMENT_ROUTE_SEGMENT,
       "./pages/client-program-document/client-program-document.tsx",

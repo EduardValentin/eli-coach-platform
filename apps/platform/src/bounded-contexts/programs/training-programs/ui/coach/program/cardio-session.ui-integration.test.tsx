@@ -48,7 +48,7 @@ import {
   stopPointingAt,
 } from "~test-support/program-session-harness";
 
-import ProgramBuilderRoute from "./program-builder-page";
+import ProgramBuilderRoute from "~/surfaces/coach-portal/pages/client-program-builder/client-program-builder";
 
 type User = ReturnType<typeof userEvent.setup>;
 

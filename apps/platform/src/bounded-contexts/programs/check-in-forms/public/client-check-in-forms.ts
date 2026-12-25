@@ -23,5 +23,9 @@ export type ClientCheckInFormsView = {
   expectation: FormExpectationView;
 };
 
+export type ClientLatestCheckInFormView =
+  | { state: "none-sent" }
+  | ({ state: "form"; formId: string } & SentCheckInFormView);
+
 export type ClientSentCheckInFormView =
   { state: "not-found" } | ({ state: "form" } & SentCheckInFormView);

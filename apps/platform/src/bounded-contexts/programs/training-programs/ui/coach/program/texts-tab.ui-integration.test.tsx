@@ -62,7 +62,7 @@ import { viewerIsIn } from "~test-support/program-reader";
 import ProgramBuilderRoute, {
   clientLoader as openBuilder,
   shouldRevalidate,
-} from "./program-builder-page";
+} from "~/surfaces/coach-portal/pages/client-program-builder/client-program-builder";
 
 type DraftView = Extract<ProgramDraftView, { state: "draft" }>;
 type User = ReturnType<typeof userEvent.setup>;

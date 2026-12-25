@@ -33,6 +33,17 @@ import {
 } from "vitest";
 
 import { coachClientPath } from "~/bounded-contexts/clients/public/paths";
+import { clientAction as recordOpening } from "~/bounded-contexts/programs/check-in-forms/adapters/inbound/http/coach/coach-check-in-form-opening";
+import {
+  clientLoader as readLatestForm,
+  shouldRevalidate as latestFormIsReadOnOpening,
+} from "~/bounded-contexts/programs/check-in-forms/adapters/inbound/http/coach/coach-latest-check-in-form";
+import type { ClientLatestCheckInFormView } from "~/bounded-contexts/programs/check-in-forms/public/client-check-in-forms";
+import {
+  COACH_CHECK_IN_FORM_OPENING_API_ROUTE,
+  COACH_LATEST_CHECK_IN_FORM_API_ROUTE,
+  coachLatestCheckInFormPath,
+} from "~/bounded-contexts/programs/check-in-forms/public/paths";
 import { exerciseEditorPath } from "~/bounded-contexts/programs/exercise-library/public/paths";
 import { clientAction as discardDraft } from "~/bounded-contexts/programs/training-programs/adapters/inbound/http/coach/program-draft-discard";
 import { clientAction as publishProgram } from "~/bounded-contexts/programs/training-programs/adapters/inbound/http/coach/program-publication";
@@ -55,12 +66,16 @@ import {
   type LibraryExercise,
   type Session,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
-import { frameworkModeAction } from "~/composition-root/test-support/framework-mode-action";
+import {
+  frameworkModeAction,
+  frameworkModeLoader,
+} from "~/composition-root/test-support/framework-mode-action";
 import { Toaster } from "~/shared/design-system/toast";
 
 import ProgramBuilderRoute, {
   clientLoader as openBuilder,
-} from "./program-builder-page";
+  shouldRevalidate,
+} from "./client-program-builder";
 
 const CLIENT_ID = "4f1f3a3e-6b0a-4f45-9a3c-1c3b2f0a5d11";
 const SAVE_DELAY_MS = 800;
@@ -258,6 +273,48 @@ const requestLog: string[] = [];
 let storedView: ProgramDraftView = draftView();
 let builderRedirect: string | null = null;
 let builderOpenings = 0;
+let latestFormReads = 0;
+let recordedOpenings = 0;
+
+const LATEST_FORM_NAME = "Latest check-in form";
+
+const LATEST_FORM: ClientLatestCheckInFormView = {
+  state: "form",
+  formId: "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
+  sentAt: "2026-12-08T16:42:00.000Z",
+  answers: {
+    overallFeeling: 4,
+    energy: 3,
+    sleep: 5,
+    sessionsDone: 3,
+    wentWell: "Every session done.",
+    wasHard: "Early mornings.",
+    pain: true,
+    painWhere: "Left knee",
+    painWhen: "Going down stairs",
+    nutritionEase: 2,
+    nutritionComment: null,
+    anythingElse: null,
+  },
+  files: [
+    { id: "pdf-1", kind: "pdf", name: "log-week-10.pdf", sizeBytes: 2_516_582 },
+  ],
+};
+
+function answerLatestForm(view: ClientLatestCheckInFormView) {
+  server.use(
+    http.get(`*${coachLatestCheckInFormPath(CLIENT_ID)}`, () => {
+      latestFormReads += 1;
+
+      return HttpResponse.json(view);
+    }),
+    http.post(`*/${COACH_CHECK_IN_FORM_OPENING_API_ROUTE}`, () => {
+      recordedOpenings += 1;
+
+      return HttpResponse.json({ status: "recorded" });
+    }),
+  );
+}
 
 function answerSaves(answer: () => Response | Promise<Response>) {
   server.use(
@@ -334,6 +391,32 @@ function stubScreen(shown: Screen) {
   }));
 }
 
+/** A desktop window the coach can narrow to a phone's width while the builder is open. */
+function stubResizableScreen() {
+  let shown: Screen = "desktop";
+  const widthListeners = new Set<() => void>();
+  vi.stubGlobal("matchMedia", (media: string) => ({
+    get matches() {
+      return shown === "desktop" && media.includes("min-width");
+    },
+    media,
+    addEventListener: (_type: string, listener: () => void) => {
+      widthListeners.add(listener);
+    },
+    removeEventListener: (_type: string, listener: () => void) => {
+      widthListeners.delete(listener);
+    },
+  }));
+
+  return {
+    narrow: () =>
+      act(() => {
+        shown = "phone";
+        widthListeners.forEach((listener) => listener());
+      }),
+  };
+}
+
 beforeAll(() => {
   server.listen({ onUnhandledRequest: "error" });
   Element.prototype.scrollIntoView = () => {};
@@ -358,6 +441,8 @@ beforeEach(() => {
   storedView = draftView();
   builderRedirect = null;
   builderOpenings = 0;
+  latestFormReads = 0;
+  recordedOpenings = 0;
 });
 
 afterEach(() => {
@@ -3296,7 +3381,7 @@ describe("discarding the draft", () => {
     // assert
     expect(
       (await screen.findAllByRole("menuitem")).map((item) => item.textContent),
-    ).toEqual(["Client profile", "Discard draft"]);
+    ).toEqual([LATEST_FORM_NAME, "Client profile", "Discard draft"]);
   });
 
   it("offers Discard draft alone in the draft actions on a wide screen", async () => {
@@ -4107,6 +4192,373 @@ describe("an ended block opened in a later draft", () => {
   });
 });
 
+describe("the client's latest check-in form beside the draft", () => {
+  const WITH_LIBRARY = {
+    libraryExercises: [BARBELL_SQUAT, HIP_CIRCLES],
+    libraryEquipment: ["Barbell" as const],
+  };
+
+  function formToggle(): HTMLElement {
+    return screen.getByRole("button", { name: LATEST_FORM_NAME });
+  }
+
+  function libraryToggle(): HTMLElement {
+    return screen.getByRole("button", { name: "Exercise library" });
+  }
+
+  function formPane(): HTMLElement | null {
+    return screen.queryByRole("complementary", { name: LATEST_FORM_NAME });
+  }
+
+  function libraryPane(): HTMLElement | null {
+    return screen.queryByRole("complementary", { name: "Exercise library" });
+  }
+
+  function modeTab(name: "Structure" | "Texts"): HTMLElement {
+    return within(
+      screen.getByRole("complementary", { name: "Program outline" }),
+    ).getByRole("tab", { name });
+  }
+
+  async function switchTo(
+    user: ReturnType<typeof userEvent.setup>,
+    mode: "Structure" | "Texts",
+  ) {
+    await user.click(modeTab(mode));
+    await waitFor(() =>
+      expect(modeTab(mode)).toHaveAttribute("aria-selected", "true"),
+    );
+  }
+
+  async function shownForm(
+    role: "complementary" | "dialog",
+  ): Promise<HTMLElement> {
+    const panel = await screen.findByRole(role, { name: LATEST_FORM_NAME });
+    await within(panel).findByRole("heading", { name: "Training" });
+    await waitFor(() => expect(recordedOpenings).toBe(1));
+
+    return panel;
+  }
+
+  async function openFormPane(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(formToggle());
+
+    return shownForm("complementary");
+  }
+
+  beforeEach(() => {
+    answerLatestForm(LATEST_FORM);
+  });
+
+  it("reads no check-in form and records no opening until the coach opens it", async () => {
+    // arrange
+    storedView = draftView(WITH_LIBRARY);
+    const user = await renderBuilder();
+
+    // act
+    await openHypertrophyBlock(user);
+    await user.hover(formToggle());
+    formToggle().focus();
+    await advance(SAVE_DELAY_MS);
+
+    // assert
+    expect(formToggle()).toHaveAttribute("aria-pressed", "false");
+    expect(formPane()).toBeNull();
+    expect([latestFormReads, recordedOpenings]).toEqual([0, 0]);
+  });
+
+  it("opens beside an open block in the library's place, and gives the place back on closing", async () => {
+    // arrange
+    storedView = draftView(WITH_LIBRARY);
+    const user = await renderBuilder();
+    await openHypertrophyBlock(user);
+    expect(libraryPane()).toBeInTheDocument();
+
+    // act
+    const pane = await openFormPane(user);
+
+    // assert
+    expect(
+      within(pane).getByText(/^Sent Tuesday, 8 December 2026 at /),
+    ).toBeInTheDocument();
+    expect(within(pane).getAllByText("Left knee")).not.toHaveLength(0);
+    expect(formToggle()).toHaveAttribute("aria-pressed", "true");
+    expect(formToggle()).toHaveFocus();
+    expect(libraryToggle()).toHaveAttribute("aria-pressed", "false");
+    expect(libraryPane()).toBeNull();
+
+    // act
+    await user.click(formToggle());
+
+    // assert
+    expect(formPane()).toBeNull();
+    expect(formToggle()).toHaveAttribute("aria-pressed", "false");
+    expect(libraryToggle()).toHaveAttribute("aria-pressed", "true");
+    expect(libraryPane()).toBeInTheDocument();
+  });
+
+  it("leaves a library the coach had collapsed collapsed on closing", async () => {
+    // arrange
+    storedView = draftView(WITH_LIBRARY);
+    const user = await renderBuilder();
+    await openHypertrophyBlock(user);
+    await user.click(libraryToggle());
+    await openFormPane(user);
+
+    // act
+    await user.click(formToggle());
+
+    // assert
+    expect(formPane()).toBeNull();
+    expect(libraryPane()).toBeNull();
+    expect(libraryToggle()).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("opens beside the texts, where there is no library", async () => {
+    // arrange
+    const user = await renderBuilder();
+    await switchTo(user, "Texts");
+
+    // act
+    const pane = await openFormPane(user);
+
+    // assert
+    expect(pane).toBeInTheDocument();
+    expect(formToggle()).toHaveAttribute("aria-pressed", "true");
+    expect(
+      screen.queryByRole("button", { name: "Exercise library" }),
+    ).not.toBeInTheDocument();
+
+    // act
+    await user.click(formToggle());
+
+    // assert
+    expect(formPane()).toBeNull();
+    expect(formToggle()).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("gives its place to the library opened from the library's control", async () => {
+    // arrange
+    storedView = draftView(WITH_LIBRARY);
+    const user = await renderBuilder();
+    await openHypertrophyBlock(user);
+    await openFormPane(user);
+
+    // act
+    await user.click(libraryToggle());
+
+    // assert
+    expect(libraryPane()).toBeInTheDocument();
+    expect(libraryToggle()).toHaveAttribute("aria-pressed", "true");
+    expect(formPane()).toBeNull();
+    expect(formToggle()).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("gives its place to a collapsed library opened from the library's control", async () => {
+    // arrange
+    storedView = draftView(WITH_LIBRARY);
+    const user = await renderBuilder();
+    await openHypertrophyBlock(user);
+    await user.click(libraryToggle());
+    await openFormPane(user);
+
+    // act
+    await user.click(libraryToggle());
+
+    // assert
+    expect(libraryPane()).toBeInTheDocument();
+    expect(formPane()).toBeNull();
+  });
+
+  it("gives its place to the library opened from a place in the open session", async () => {
+    // arrange
+    storedView = draftView(WITH_LIBRARY);
+    const user = await renderBuilder();
+    await openHypertrophyBlock(user);
+    await openFormPane(user);
+
+    // act
+    await user.click(
+      screen.getByRole("button", { name: "Add exercise to warm-up" }),
+    );
+
+    // assert
+    expect(libraryPane()).toBeInTheDocument();
+    expect(formPane()).toBeNull();
+    expect(formToggle()).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("stays open across a switch between Structure and Texts, read and recorded once", async () => {
+    // arrange
+    const user = await renderBuilder();
+    const pane = await openFormPane(user);
+
+    // act
+    await switchTo(user, "Texts");
+    const onTexts = formPane();
+    await switchTo(user, "Structure");
+    await advance(SAVE_DELAY_MS);
+
+    // assert
+    expect(onTexts).toBe(pane);
+    expect(formPane()).toBe(pane);
+    expect(formToggle()).toHaveAttribute("aria-pressed", "true");
+    expect([latestFormReads, recordedOpenings]).toEqual([1, 1]);
+  });
+
+  it("lists it in a phone's draft actions between the exercise library and the client profile", async () => {
+    // arrange
+    stubScreen("phone");
+    storedView = draftView(WITH_LIBRARY);
+    const user = await renderBuilder();
+    await openHypertrophyBlock(user);
+
+    // act
+    await user.click(screen.getByRole("button", { name: "Draft actions" }));
+
+    // assert
+    expect(
+      (await screen.findAllByRole("menuitem")).map((item) => item.textContent),
+    ).toEqual([
+      "Exercise library",
+      LATEST_FORM_NAME,
+      "Client profile",
+      "Discard draft",
+    ]);
+  });
+
+  it("opens over the draft from a phone's draft actions and returns focus there on closing", async () => {
+    // arrange
+    stubScreen("phone");
+    const user = await renderBuilder();
+    const draftActions = screen.getByRole("button", { name: "Draft actions" });
+    await user.click(draftActions);
+
+    // act
+    await user.click(
+      await screen.findByRole("menuitem", { name: LATEST_FORM_NAME }),
+    );
+
+    // assert
+    const drawer = await shownForm("dialog");
+    expect(
+      within(drawer).getByRole("group", { name: LATEST_FORM_NAME }),
+    ).toHaveFocus();
+
+    // act
+    await user.keyboard("{Escape}");
+
+    // assert
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("dialog", { name: LATEST_FORM_NAME }),
+      ).not.toBeInTheDocument(),
+    );
+    expect(draftActions).toHaveFocus();
+  });
+
+  it("keeps and saves a change made before opening, and never reads the draft again though the opening was recorded", async () => {
+    // arrange
+    answerSaves(savedAt(FIRST_SAVE_AT));
+    const user = await renderBuilder();
+    await chooseLevel(user, "Intermediate");
+
+    // act
+    await openFormPane(user);
+    await user.click(formToggle());
+    await advance(SAVE_DELAY_MS);
+
+    // assert
+    expect(formPane()).toBeNull();
+    expect(screen.getByRole("combobox", { name: "Level" })).toHaveTextContent(
+      "Intermediate",
+    );
+    await waitFor(() =>
+      expect(draftLine()).toHaveTextContent("Jane Doe · v1 draft · Saved"),
+    );
+    expect(saveRequests).toEqual([
+      expect.objectContaining({ level: "intermediate", updatedAt: OPENED_AT }),
+    ]);
+    expect(builderOpenings).toBe(1);
+  });
+
+  it("downloads a file while a change is unsaved, without asking about leaving", async () => {
+    // arrange
+    answerSaves(failing);
+    const user = await renderBuilder();
+    await chooseLevel(user, "Advanced");
+    await advance(SAVE_DELAY_MS);
+    await screen.findByText(FAILED_SAVE_SENTENCE);
+    const pane = await openFormPane(user);
+    const download = within(pane).getByRole("link", {
+      name: "Download log-week-10.pdf",
+    });
+    const downloads = vi.fn((event: MouseEvent) => event.preventDefault());
+    download.addEventListener("click", downloads);
+
+    // act
+    await user.click(download);
+
+    // assert
+    expect(downloads).toHaveBeenCalledTimes(1);
+    expect(
+      screen.queryByRole("dialog", { name: "Unsaved changes" }),
+    ).not.toBeInTheDocument();
+    expect(formPane()).toBe(pane);
+    expect(screen.getByRole("combobox", { name: "Level" })).toHaveTextContent(
+      "Advanced",
+    );
+  });
+
+  it("stays open as a drawer when the window narrows below the pane's width, without reading the form or reporting its opening again", async () => {
+    // arrange
+    const screenWidth = stubResizableScreen();
+    const user = await renderBuilder();
+    await openFormPane(user);
+
+    // act
+    await screenWidth.narrow();
+
+    // assert
+    const drawer = await screen.findByRole("dialog", {
+      name: LATEST_FORM_NAME,
+    });
+    expect(
+      within(drawer).getByRole("heading", { name: "Training" }),
+    ).toBeInTheDocument();
+    expect(formPane()).toBeNull();
+    await advance(SAVE_DELAY_MS);
+    expect([latestFormReads, recordedOpenings]).toEqual([1, 1]);
+  });
+
+  it("is offered for a client whose coaching has ended", async () => {
+    // arrange
+    storedView = draftView({ coachingEnded: true });
+    const user = await renderBuilder();
+
+    // act
+    const pane = await openFormPane(user);
+
+    // assert
+    expect(pane).toBeInTheDocument();
+  });
+
+  it("says she has sent no form yet, recording no opening", async () => {
+    // arrange
+    answerLatestForm({ state: "none-sent" });
+    const user = await renderBuilder();
+
+    // act
+    await user.click(formToggle());
+
+    // assert
+    expect(
+      await screen.findByText("She has not sent a check-in form yet."),
+    ).toBeInTheDocument();
+    expect(recordedOpenings).toBe(0);
+  });
+});
+
 function topBarPublish(): HTMLElement {
   return within(screen.getByRole("banner")).getByRole("button", {
     name: "Publish",
@@ -4271,6 +4723,16 @@ async function renderBuilder(options?: RenderOptions) {
           });
         },
         path: `/coach/${PROGRAM_BUILDER_ROUTE_SEGMENT}`,
+        shouldRevalidate,
+      },
+      {
+        loader: frameworkModeLoader(readLatestForm),
+        path: `/${COACH_LATEST_CHECK_IN_FORM_API_ROUTE}`,
+        shouldRevalidate: latestFormIsReadOnOpening,
+      },
+      {
+        action: frameworkModeAction(recordOpening),
+        path: `/${COACH_CHECK_IN_FORM_OPENING_API_ROUTE}`,
       },
       {
         Component: () => <h1>Client page</h1>,

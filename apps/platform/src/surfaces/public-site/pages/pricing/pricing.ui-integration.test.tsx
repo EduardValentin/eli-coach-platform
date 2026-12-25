@@ -25,6 +25,7 @@ import {
 import { createMemoryRouter, Outlet, RouterProvider } from "react-router";
 
 import type { BotDetectionConfig } from "~/shared/submission-checks/bot-detection";
+import { sendVisitorEvent } from "~/shared/visitor-analytics/visitor-events";
 
 import { COACHING_BUNDLES } from "~/bounded-contexts/sales/subscriptions/domain/coaching-bundle";
 
@@ -42,6 +43,10 @@ import {
   presentWaitlist,
   type WaitlistPresentation,
 } from "~/bounded-contexts/sales/waitlist/ui/shared/waitlist-presentation";
+
+vi.mock("~/shared/visitor-analytics/visitor-events", () => ({
+  sendVisitorEvent: vi.fn(),
+}));
 
 const STATIC_BOT_DETECTION = {
   provider: "static",
@@ -183,6 +188,22 @@ function getBundlePriceAnnouncements() {
 }
 
 describe("PricingRoute", () => {
+  it("reports a started form as Pricing", async () => {
+    // arrange
+    const user = userEvent.setup();
+    vi.mocked(sendVisitorEvent).mockClear();
+    renderPricingRoute(OPEN_WAITLIST);
+
+    // act
+    await user.type(getPricingEmailInput(), "e");
+
+    // assert
+    expect(sendVisitorEvent).toHaveBeenCalledExactlyOnceWith({
+      name: "Waitlist form started",
+      data: { placement: "Pricing" },
+    });
+  });
+
   it("renders named bundle choices with waitlist signup controls", () => {
     // arrange
     // act

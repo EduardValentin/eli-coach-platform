@@ -164,6 +164,7 @@ export function useLibraryPanel() {
     visible,
     panelTarget,
     search,
+    show,
     openFor,
     close,
     toggle,

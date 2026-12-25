@@ -265,6 +265,16 @@ export class CoachClientPage {
     return this.block(CHECK_IN_FORMS);
   }
 
+  private checkInFormLink(day: string): Locator {
+    return this.checkInForms.getByRole("link", {
+      name: new RegExp(`^${escapedPattern(day)}`),
+    });
+  }
+
+  private checkInFormNewMark(day: string): Locator {
+    return this.checkInFormLink(day).getByText("New", { exact: true });
+  }
+
   private headerOf(fullName: string): Locator {
     return this.page
       .getByRole("heading", { name: fullName, exact: true })
@@ -1122,6 +1132,15 @@ export class CoachClientPage {
     ).toHaveText(days.map((day) => new RegExp(`^${escapedPattern(day)}`)));
   }
 
+  async expectCheckInFormNew(day: string): Promise<void> {
+    await expect(this.checkInFormNewMark(day)).toBeVisible();
+  }
+
+  async expectCheckInFormNotNew(day: string): Promise<void> {
+    await expect(this.checkInFormLink(day)).toBeVisible();
+    await expect(this.checkInFormNewMark(day)).toHaveCount(0);
+  }
+
   async expectNoCheckInFormDue(): Promise<void> {
     await expect(this.checkInForms).toBeVisible();
     await expect(
@@ -1139,12 +1158,7 @@ export class CoachClientPage {
   }
 
   async openCheckInFormByKeyboard(day: string): Promise<void> {
-    await tabTo(
-      this.page,
-      this.checkInForms.getByRole("link", {
-        name: new RegExp(`^${escapedPattern(day)}`),
-      }),
-    );
+    await tabTo(this.page, this.checkInFormLink(day));
     await this.page.keyboard.press("Enter");
   }
 

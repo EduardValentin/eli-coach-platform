@@ -51,6 +51,7 @@ export function PublicNutrition() {
     <section
       aria-labelledby={headingId}
       className="@container bg-surface-page pt-16 pb-12 lg:pt-20 lg:pb-16"
+      data-visitor-section="Nutrition"
     >
       <div className="mx-auto grid max-w-stage px-6 lg:@public-nutrition-columns:grid-cols-12 lg:items-start lg:@public-nutrition-columns:gap-x-16 lg:px-24">
         <motion.h2

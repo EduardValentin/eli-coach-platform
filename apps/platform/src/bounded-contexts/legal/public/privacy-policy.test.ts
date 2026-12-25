@@ -348,6 +348,25 @@ describe("privacy policy content", () => {
     );
   });
 
+  test("says which signals about use of the public pages are recorded, and that typed text is not", () => {
+    // arrange
+    const signals = [
+      "how long a page stays open in view",
+      "which sections of the home page are reached and for how long",
+      "when the waitlist form is started and sent",
+      "when a waitlist email address is confirmed",
+      "What you type into a form is never recorded by visitor analytics.",
+    ];
+
+    // act
+    const section = sectionText("visitor-analytics");
+
+    // assert
+    for (const signal of signals) {
+      expect(section).toContain(signal);
+    }
+  });
+
   test("names understanding and improving the public website among its legitimate interests", () => {
     // act
     const purposes = sectionText("personal-data-and-purposes");

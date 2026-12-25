@@ -116,6 +116,16 @@ describe("DialogContent", () => {
     ).toBeInTheDocument();
   });
 
+  it("paints itself and its overlay on the dialog layer", async () => {
+    // arrange, act
+    await openReview();
+
+    // assert
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).toHaveClass("z-50");
+    expect(dialog.previousElementSibling).toHaveClass("z-50");
+  });
+
   it("carries its body and its footer", async () => {
     // arrange, act
     await openReview();

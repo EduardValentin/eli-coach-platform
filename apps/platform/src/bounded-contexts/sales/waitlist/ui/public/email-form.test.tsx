@@ -4,6 +4,7 @@ import "@testing-library/jest-dom/vitest";
 
 import { TURNSTILE_TEST_RESPONSE_TOKEN } from "~/shared/submission-checks/bot-detection-settings";
 import { ELI_COACH_CONTACT_EMAIL } from "~/shared/brand";
+import { sendVisitorEvent } from "~/shared/visitor-analytics/visitor-events";
 import { EMAIL_SUBADDRESS_REFUSED_MESSAGE } from "~/shared/submission-checks/email-address-copy";
 import {
   cleanup,
@@ -25,6 +26,7 @@ import {
   it,
   vi,
 } from "vitest";
+import { useState } from "react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 
 import type { BotDetectionConfig } from "~/shared/submission-checks/bot-detection";
@@ -39,6 +41,10 @@ import { WAITLIST_API_PATH, waitlistApiUrl } from "./api-client";
 
 vi.mock("./confetti", () => ({
   launchWaitlistConfetti: vi.fn(),
+}));
+
+vi.mock("~/shared/visitor-analytics/visitor-events", () => ({
+  sendVisitorEvent: vi.fn(),
 }));
 
 const STATIC_BOT_DETECTION = {
@@ -74,6 +80,7 @@ beforeEach(() => {
 function renderForm(options?: {
   botDetection?: BotDetectionConfig;
   mode?: WaitlistPresentation["mode"];
+  placement?: "Hero" | "Footer" | "Pricing";
   variant?: "dark" | "light";
 }) {
   const router = createMemoryRouter(
@@ -83,6 +90,7 @@ function renderForm(options?: {
           <WaitlistEmailForm
             botDetection={options?.botDetection ?? STATIC_BOT_DETECTION}
             mode={options?.mode ?? "open"}
+            placement={options?.placement ?? "Hero"}
             variant={options?.variant ?? "dark"}
           />
         ),
@@ -144,6 +152,31 @@ async function typeEmailAndSubmit() {
   await user.click(getSubmitButton());
 }
 
+function refusedSignup(code: string) {
+  return HttpResponse.json({
+    success: false,
+    error: { code, message: "api-error" },
+  });
+}
+
+function FormWithChangingProps() {
+  const [hasChanged, setHasChanged] = useState(false);
+
+  return (
+    <>
+      <WaitlistEmailForm
+        botDetection={STATIC_BOT_DETECTION}
+        mode={hasChanged ? "closed" : "open"}
+        placement={hasChanged ? "Pricing" : "Footer"}
+        variant={hasChanged ? "light" : "dark"}
+      />
+      <button onClick={() => setHasChanged(true)} type="button">
+        Change props
+      </button>
+    </>
+  );
+}
+
 describe("WaitlistEmailForm", () => {
   it("shows one consent sentence whose only link is Privacy Policy, before the email field", () => {
     // arrange
@@ -184,6 +217,7 @@ describe("WaitlistEmailForm", () => {
             <WaitlistEmailForm
               botDetection={STATIC_BOT_DETECTION}
               mode="open"
+              placement="Hero"
               variant="dark"
             />
           ),
@@ -609,4 +643,103 @@ describe("WaitlistEmailForm", () => {
       });
     },
   );
+
+  it("reports the form started once, with its placement, on the first character", async () => {
+    // arrange
+    const user = userEvent.setup();
+    renderForm({ placement: "Hero" });
+
+    // act
+    await user.type(getEmailInput(), "a");
+    const eventsAfterFirstCharacter = [
+      ...vi.mocked(sendVisitorEvent).mock.calls,
+    ];
+    await user.type(getEmailInput(), "bc");
+    await user.clear(getEmailInput());
+    await user.type(getEmailInput(), "d");
+
+    // assert
+    const started = [
+      { name: "Waitlist form started", data: { placement: "Hero" } },
+    ];
+    expect(eventsAfterFirstCharacter).toEqual([started]);
+    expect(vi.mocked(sendVisitorEvent).mock.calls).toEqual([started]);
+  });
+
+  it("reports nothing typed", async () => {
+    // arrange
+    mockWaitlistSubmit({ success: true });
+    renderForm();
+
+    // act
+    await typeEmailAndSubmit();
+    await screen.findByText("One more step.");
+
+    // assert
+    expect(sendVisitorEvent).toHaveBeenCalledTimes(2);
+    expect(JSON.stringify(vi.mocked(sendVisitorEvent).mock.calls)).not.toMatch(
+      /eli|example/,
+    );
+  });
+
+  it("reports the form submitted once when the success state shows", async () => {
+    // arrange
+    mockWaitlistSubmit({ success: true });
+    const user = userEvent.setup();
+    const router = createMemoryRouter([
+      { element: <FormWithChangingProps />, path: "/" },
+      {
+        action: frameworkModeAction(joinWaitlist),
+        path: WAITLIST_API_PATH,
+      },
+    ]);
+    render(<RouterProvider router={router} />);
+
+    // act
+    await typeEmailAndSubmit();
+    await screen.findByText("One more step.");
+    await user.click(screen.getByRole("button", { name: "Change props" }));
+
+    // assert
+    expect(vi.mocked(sendVisitorEvent).mock.calls).toEqual([
+      [{ name: "Waitlist form started", data: { placement: "Footer" } }],
+      [{ name: "Waitlist form submitted", data: { placement: "Footer" } }],
+    ]);
+  });
+
+  it.each([
+    {
+      failure: "the email is invalid",
+      answer: () => refusedSignup("invalid_email"),
+    },
+    {
+      failure: "the email is a refused subaddress",
+      answer: () => refusedSignup("email_subaddress_refused"),
+    },
+    {
+      failure: "the server reports an error",
+      answer: () => refusedSignup("server_error"),
+    },
+    {
+      failure: "the server refuses the signup without an answer",
+      answer: () => new HttpResponse("Unauthorized", { status: 401 }),
+    },
+    {
+      failure: "the request never reaches the server",
+      answer: () => HttpResponse.error(),
+    },
+  ])("reports only the form started when $failure", async ({ answer }) => {
+    // arrange
+    server.use(http.post(waitlistApiUrl(), answer));
+    renderForm({ placement: "Pricing" });
+
+    // act
+    await typeEmailAndSubmit();
+    await screen.findByRole("alert");
+
+    // assert
+    expect(vi.mocked(sendVisitorEvent).mock.calls).toEqual([
+      [{ name: "Waitlist form started", data: { placement: "Pricing" } }],
+    ]);
+  });
 });
