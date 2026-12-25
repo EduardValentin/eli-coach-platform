@@ -25,6 +25,8 @@ import {
 } from "vitest";
 import { createMemoryRouter, RouterProvider } from "react-router";
 
+import { matchesNarrowerThan, stubMatchMedia } from "~test-support/viewport";
+
 import { BOOK_PATH } from "~/bounded-contexts/scheduling/public/paths";
 
 // The shell composes AuthNavActions, which renders Clerk's SignInButton /
@@ -43,6 +45,10 @@ import { TURNSTILE_TEST_RESPONSE_TOKEN } from "~/shared/submission-checks/bot-de
 import type { WaitlistSnapshot } from "~/bounded-contexts/sales/waitlist/domain/waitlist";
 import type { BotDetectionConfig } from "~/shared/submission-checks/bot-detection";
 import { presentWaitlist } from "~/bounded-contexts/sales/waitlist/ui/shared/waitlist-presentation";
+import {
+  RECORDING_ANSWER_STORAGE_KEY,
+  storeRecordingAnswer,
+} from "~/shared/visitor-analytics/recording-answer";
 import type { VisitorAnalyticsConfig } from "~/shared/visitor-analytics/visitor-analytics";
 import type {
   UmamiPayload,
@@ -74,6 +80,7 @@ const STATIC_BOT_DETECTION = {
 
 const VISITOR_ANALYTICS = {
   scriptSrc: "/_va/script.js",
+  recorderSrc: "/_va/recorder.js",
   websiteId: "11111111-1111-4111-8111-111111111111",
 } satisfies VisitorAnalyticsConfig;
 
@@ -121,6 +128,10 @@ afterEach(() => {
   intersectionObservers.length = 0;
   domSettings.handleDisabledFileLoadingAsSuccess = false;
   vi.unstubAllGlobals();
+  localStorage.removeItem(RECORDING_ANSWER_STORAGE_KEY);
+  for (const script of recorderScripts()) {
+    script.remove();
+  }
 });
 
 afterAll(() => {
@@ -256,6 +267,14 @@ async function openPublicPage(
   return router;
 }
 
+function recorderScripts(): HTMLScriptElement[] {
+  return Array.from(
+    document.querySelectorAll<HTMLScriptElement>(
+      `script[src="${VISITOR_ANALYTICS.recorderSrc}"]`,
+    ),
+  );
+}
+
 function moveMiddleLineOnto(name: string) {
   const observer = intersectionObservers.find(
     ({ options }) => options.rootMargin === MIDDLE_LINE_MARGIN,
@@ -338,6 +357,124 @@ describe("public layout UI integration", () => {
         url: "/",
       }),
     ]);
+  });
+
+  it("loads the recorder for a visitor who allowed it, once the page view was sent", async () => {
+    // arrange
+    const track = vi.fn<UmamiTracker["track"]>().mockResolvedValue(undefined);
+    vi.stubGlobal("umami", { track });
+    domSettings.handleDisabledFileLoadingAsSuccess = true;
+    storeRecordingAnswer("allowed", new Date());
+
+    // act
+    await openPublicPage("/pricing", VISITOR_ANALYTICS);
+
+    // assert
+    await waitFor(
+      () => expect(recorderScripts()).toHaveLength(1),
+      uiIntegrationWait,
+    );
+    expect(recorderScripts()[0]).toHaveAttribute(
+      "data-website-id",
+      VISITOR_ANALYTICS.websiteId,
+    );
+    expect(track).toHaveBeenCalledTimes(1);
+  });
+
+  it("loads no recorder for a visitor who allowed it when analytics is not configured", async () => {
+    // arrange
+    const track = vi.fn<UmamiTracker["track"]>().mockResolvedValue(undefined);
+    vi.stubGlobal("umami", { track });
+    storeRecordingAnswer("allowed", new Date());
+    await openPublicPage("/pricing", null);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+
+    // act
+    act(() => vi.advanceTimersByTime(60_000));
+
+    // assert
+    expect(recorderScripts()).toEqual([]);
+  });
+
+  it.each(["/", "/pricing"] as const)(
+    "asks about optional analytics after the footer of %s and offers the preferences in it",
+    async (address) => {
+      // arrange
+      domSettings.handleDisabledFileLoadingAsSuccess = true;
+
+      // act
+      await openPublicPage(address, VISITOR_ANALYTICS);
+
+      // assert
+      const notice = await screen.findByRole(
+        "region",
+        { name: "Optional analytics" },
+        uiIntegrationWait,
+      );
+      const publicFooter = getPublicFooter();
+      const legalNavigation = within(publicFooter).getByRole("navigation", {
+        name: "Legal",
+      });
+      expect(publicFooter.parentElement?.nextElementSibling).toBe(notice);
+      expect(
+        Array.from(legalNavigation.children, (item) => item.textContent),
+      ).toEqual([
+        "Privacy Policy",
+        "Terms & Conditions",
+        "Analytics preferences",
+      ]);
+    },
+  );
+
+  it("asks nothing about analytics and offers no preferences when analytics is not configured", async () => {
+    // arrange
+    await openPublicPage("/pricing", null);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+
+    // act
+    act(() => vi.advanceTimersByTime(60_000));
+
+    // assert
+    expect(
+      screen.queryByRole("region", { name: "Optional analytics" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Analytics preferences" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("holds the question back on a phone until the hero's video controls are clear of it", async () => {
+    // arrange
+    domSettings.handleDisabledFileLoadingAsSuccess = true;
+    stubMatchMedia((query) => matchesNarrowerThan(query, 320));
+    await openPublicPage("/", VISITOR_ANALYTICS);
+    const heroVideoControls = screen.getByRole("button", {
+      name: "Restart hero video",
+    }).parentElement;
+
+    if (heroVideoControls === null) {
+      throw new Error("Expected the hero's video controls.");
+    }
+
+    const controlsBox = vi
+      .spyOn(heroVideoControls, "getBoundingClientRect")
+      .mockReturnValue({ bottom: 624 } as DOMRect);
+    const notice = await screen.findByRole(
+      "region",
+      { name: "Optional analytics" },
+      uiIntegrationWait,
+    );
+    const isHeldBackAtTheTop = notice.classList.contains("invisible");
+
+    // act
+    controlsBox.mockReturnValue({ bottom: 0 } as DOMRect);
+    act(() => {
+      window.dispatchEvent(new Event("scroll"));
+    });
+
+    // assert
+    expect(isHeldBackAtTheTop).toBe(true);
+    expect(notice).not.toHaveClass("invisible");
   });
 
   it("renders the Legal footer without the homepage CTA on a non-home public route", async () => {

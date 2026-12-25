@@ -18,6 +18,8 @@ const linkClasses = cva(
         underlined:
           "underline decoration-divider decoration-1 underline-offset-2 hover:decoration-current print:no-underline",
         "in-text": "py-3.5 text-brand-primary hover:underline",
+        notice:
+          "py-1 font-medium underline underline-offset-2 hover:no-underline",
         pill: "inline-flex items-center rounded-full border border-border-subtle bg-surface-base/80 px-3 py-2 text-sm font-medium text-text-primary shadow-soft hover:border-brand-primary hover:text-brand-primary",
       },
       reach: {

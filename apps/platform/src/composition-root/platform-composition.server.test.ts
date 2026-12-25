@@ -33,6 +33,7 @@ function composePlatform() {
     comingSoonMode: "off",
     version: "dev",
     visitorAnalytics: null,
+    visitorAnalyticsDashboardOrigin: undefined,
   });
 }
 

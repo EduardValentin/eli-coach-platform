@@ -3,25 +3,33 @@
 import "@testing-library/jest-dom/vitest";
 
 import { toast } from "~/shared/design-system/toast";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { ComponentType } from "react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createMemoryRouter,
   data,
   createRoutesStub,
+  Link,
   Outlet,
+  redirect,
   RouterProvider,
   useNavigate,
 } from "react-router";
 import { configureAxe } from "vitest-axe";
 
 import { COACH_PORTAL_ROUTE_SEGMENT } from "~/bounded-contexts/access/public/paths";
+import { appendRecorderScript } from "~/shared/visitor-analytics/recorder-script";
 
 import { ErrorBoundary, Layout, meta } from "./root";
+
+const RECORDER = {
+  src: "/_va/recorder.js",
+  websiteId: "11111111-1111-4111-8111-111111111111",
+};
 
 const axe = configureAxe({
   rules: {
@@ -159,6 +167,52 @@ function renderLayoutAcrossNavigation() {
   return render(<RoutesStub initialEntries={["/client/onboarding"]} />);
 }
 
+const signInPageRendered = vi.fn();
+
+function SignInPage() {
+  signInPageRendered();
+
+  return <p>Sign-in page</p>;
+}
+
+function renderLayoutAcrossPublicNavigation() {
+  const RoutesStub = createRoutesStub([
+    {
+      children: [
+        {
+          Component: () => (
+            <>
+              <Link to="/sign-in">Sign in</Link>
+              <Link to="/book">Book a call</Link>
+            </>
+          ),
+          path: "/",
+        },
+        { loader: () => redirect("/sign-in"), path: "/book" },
+        { Component: SignInPage, path: "/sign-in" },
+      ],
+      Component: () => (
+        <Layout>
+          <Outlet />
+        </Layout>
+      ),
+    },
+  ]);
+
+  return render(<RoutesStub initialEntries={["/"]} />);
+}
+
+function startRecording() {
+  appendRecorderScript(RECORDER);
+}
+
+function stubPageReload() {
+  const reload = vi.fn<() => void>();
+  vi.stubGlobal("location", { reload });
+
+  return reload;
+}
+
 function viewportContent() {
   return document
     .querySelector('meta[name="viewport"]')
@@ -172,8 +226,16 @@ function readUiStylesheet() {
   );
 }
 
+beforeEach(() => {
+  // jsdom has no scrollTo and logs every call ScrollRestoration makes.
+  vi.stubGlobal("scrollTo", vi.fn());
+  signInPageRendered.mockReset();
+});
+
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
+  document.head.querySelector(`script[src="${RECORDER.src}"]`)?.remove();
 });
 
 describe("root Layout", () => {
@@ -291,6 +353,76 @@ describe("root Layout", () => {
     expect(
       await screen.findByText("The front photo could not be processed."),
     ).toBeInTheDocument();
+  });
+
+  it.each(["/sign-in", "/client", "/select-bundle", "/unknown"])(
+    "holds %s back and reloads it when the recorder is still in the document",
+    (pathname) => {
+      // arrange
+      const reload = stubPageReload();
+      startRecording();
+
+      // act
+      renderLayoutAt(pathname);
+
+      // assert
+      expect(screen.queryByText("Page")).not.toBeInTheDocument();
+      expect(reload).toHaveBeenCalledOnce();
+    },
+  );
+
+  it.each([
+    ["follows a link to it", "Sign in"],
+    ["is redirected to it by a loader", "Book a call"],
+  ])(
+    "never renders a page that is not recordable in a recorded document when the visitor %s, and reloads it",
+    async (_description, linkName) => {
+      // arrange
+      const user = userEvent.setup();
+      const reload = stubPageReload();
+      startRecording();
+      renderLayoutAcrossPublicNavigation();
+      expect(reload).not.toHaveBeenCalled();
+
+      // act
+      await user.click(screen.getByRole("link", { name: linkName }));
+
+      // assert
+      await waitFor(() => expect(reload).toHaveBeenCalledOnce());
+      expect(signInPageRendered).not.toHaveBeenCalled();
+      expect(screen.queryByText("Sign-in page")).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole("link", { name: "Sign in" }),
+      ).not.toBeInTheDocument();
+    },
+  );
+
+  it.each(["/", "/pricing", "/book"])(
+    "keeps the recordable page %s when the recorder is in the document",
+    (pathname) => {
+      // arrange
+      const reload = stubPageReload();
+      startRecording();
+
+      // act
+      renderLayoutAt(pathname);
+
+      // assert
+      expect(screen.getByText("Page")).toBeInTheDocument();
+      expect(reload).not.toHaveBeenCalled();
+    },
+  );
+
+  it("keeps a page that is not recordable when no recorder is in the document", () => {
+    // arrange
+    const reload = stubPageReload();
+
+    // act
+    renderLayoutAt("/sign-in");
+
+    // assert
+    expect(screen.getByText("Page")).toBeInTheDocument();
+    expect(reload).not.toHaveBeenCalled();
   });
 
   it("finds the coach colour scope in the stylesheet under the same segment", () => {

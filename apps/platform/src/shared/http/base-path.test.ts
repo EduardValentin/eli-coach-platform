@@ -123,3 +123,23 @@ describe("the public address of one of the app's paths", () => {
     },
   );
 });
+
+describe("the path of the app inside its prefix", () => {
+  it.each([
+    { basePath: "/", pathname: "/pricing", path: "/pricing" },
+    { basePath: "/app", pathname: "/app/pricing", path: "/pricing" },
+    { basePath: "/app/", pathname: "/app/pricing", path: "/pricing" },
+    { basePath: "/app", pathname: "/app", path: "/" },
+    { basePath: "/app", pathname: "/app/", path: "/" },
+    { basePath: "/app", pathname: "/application", path: "/application" },
+  ])(
+    "is $path for $pathname under $basePath",
+    async ({ basePath, pathname, path }) => {
+      // arrange
+      const { removeBasePath } = await import("./base-path");
+
+      // act, assert
+      expect(removeBasePath(basePath, pathname)).toBe(path);
+    },
+  );
+});

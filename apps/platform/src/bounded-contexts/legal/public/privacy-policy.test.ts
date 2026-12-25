@@ -348,14 +348,14 @@ describe("privacy policy content", () => {
     );
   });
 
-  test("says which signals about use of the public pages are recorded, and that typed text is not", () => {
+  test("says which signals about use of the public pages are recorded, without what is typed into forms", () => {
     // arrange
     const signals = [
       "how long a page stays open in view",
       "which sections of the home page are reached and for how long",
       "when the waitlist form is started and sent",
       "when a waitlist email address is confirmed",
-      "What you type into a form is never recorded by visitor analytics.",
+      "These signals do not include what you type into a form.",
     ];
 
     // act
@@ -383,8 +383,66 @@ describe("privacy policy content", () => {
 
     // assert
     expect(retention).toContain(
-      "Visitor analytics records are retained for 24 months and then deleted.",
+      "Visitor analytics records are retained for 24 months and then deleted, except replays of visits, which are deleted after 30 days.",
     );
+    expect(retention).toContain(
+      "Your answer to the optional analytics notice stays in your browser for 6 months, unless you clear your browser storage earlier.",
+    );
+  });
+
+  test("says visits are replayed only for a visitor who allows it, and what a replay holds", () => {
+    // arrange
+    const replay =
+      "Only if you allow optional analytics in the notice, Umami also keeps a replay of your visit, and where you click and scroll, on the home, pricing, blog, privacy, terms and call booking pages and the Store catalog and product pages. A replay holds those pages as they were shown to you, with your clicks, scrolling and pointer movement. What you type is replaced by asterisks before it leaves your browser, and personal details shown on the booking and Store pages are masked. The client and coach areas are never included. If you decline or do not answer, none of this is collected.";
+
+    // act
+    const section = sectionText("visitor-analytics");
+
+    // assert
+    expect(section).toContain(replay);
+  });
+
+  test("rests replays on consent withdrawable from the footer and says how long they are kept", () => {
+    // act
+    const section = sectionText("visitor-analytics");
+
+    // assert
+    expect(section).toContain(
+      'Replays and click and scroll positions are processed only with your consent under Article 6(1)(a) GDPR. You can withdraw it at any time through "Analytics preferences" in the footer, which does not affect processing that was lawful before withdrawal. Replays are deleted after 30 days, and click and scroll positions are kept for 24 months.',
+    );
+  });
+
+  test("says the answer to the notice stays in the browser for 6 months and is not sent to Evoa Fitness", () => {
+    // act
+    const section = sectionText("visitor-analytics");
+
+    // assert
+    expect(section).toContain(
+      "Your answer to the notice is kept in your browser's local storage for 6 months, so that you are not asked again. Keeping it is strictly necessary to remember your choice, and it is not sent to Evoa Fitness.",
+    );
+    expect(section).not.toContain("stores nothing in your browser");
+  });
+
+  test("offers the footer as a way to withdraw consent to optional analytics beside email", () => {
+    // arrange
+    const footerRoute =
+      'You can also withdraw your consent to optional analytics through "Analytics preferences" in the footer.';
+
+    // act
+    const contact = sectionText("controller-and-contact");
+    const rights = sectionText("your-rights");
+
+    // assert
+    expect(contact).toContain(footerRoute);
+    expect(rights).toContain(footerRoute);
+  });
+
+  test("never uses the word recording, which visitors must not read", () => {
+    // act
+    const published = JSON.stringify(PRIVACY_POLICY);
+
+    // assert
+    expect(published).not.toMatch(/recording/i);
   });
 
   test("keeps every section and structured content item non-empty", () => {

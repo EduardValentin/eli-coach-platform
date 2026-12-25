@@ -12,6 +12,8 @@ const cardClasses = cva("border", {
       card: "rounded-card border-stroke-faint bg-surface-base shadow-card",
       quiet: "rounded-card border-stroke-faint bg-surface-quiet",
       item: "rounded-card border-border-subtle bg-surface-base shadow-soft",
+      floating:
+        "rounded-card border-border-subtle bg-surface-base shadow-raised",
       inset: "rounded-card border-border-subtle bg-surface-quiet/60 p-4",
       panel: "rounded-panel border-border-subtle bg-surface-base shadow-soft",
       "portal-panel": PORTAL_PANEL_SURFACE,

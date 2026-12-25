@@ -39,7 +39,22 @@ http:
         - eli-coach-platform-prod-analytics-request-headers
         - eli-coach-platform-prod-analytics-strip-prefix
       priority: 100
-      rule: Host(`__EDGE_HOSTNAME__`) && ((Method(`GET`) && Path(`/_va/script.js`)) || (Method(`POST`) && Path(`/_va/api/send`)))
+      rule: Host(`__EDGE_HOSTNAME__`) && ((Method(`GET`) && (Path(`/_va/script.js`) || Path(`/_va/recorder.js`) || Path(`/_va/api/websites/6afff329-eed9-4b92-97fe-747dcafcc49f/recorder`))) || (Method(`POST`) && Path(`/_va/api/send`)))
+      service: eli-coach-platform-prod-analytics
+      tls:
+        certResolver: letsencrypt
+
+    eli-coach-platform-prod-analytics-recordings:
+      entryPoints:
+        - websecure
+      middlewares:
+        - secure-headers@file
+        - eli-coach-platform-prod-analytics-recordings-rate-limit
+        - eli-coach-platform-prod-analytics-recordings-body-limit
+        - eli-coach-platform-prod-analytics-request-headers
+        - eli-coach-platform-prod-analytics-strip-prefix
+      priority: 100
+      rule: Host(`__EDGE_HOSTNAME__`) && Method(`POST`) && Path(`/_va/api/record`)
       service: eli-coach-platform-prod-analytics
       tls:
         certResolver: letsencrypt
@@ -64,6 +79,15 @@ http:
     eli-coach-platform-prod-analytics-body-limit:
       buffering:
         maxRequestBodyBytes: 16384
+
+    eli-coach-platform-prod-analytics-recordings-rate-limit:
+      rateLimit:
+        average: 5
+        burst: 20
+
+    eli-coach-platform-prod-analytics-recordings-body-limit:
+      buffering:
+        maxRequestBodyBytes: 1000000
 
     # Traefik removes a request header that is set to an empty value.
     eli-coach-platform-prod-analytics-request-headers:

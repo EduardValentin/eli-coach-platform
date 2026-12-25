@@ -19,6 +19,10 @@ import { useState } from "react";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { createMemoryRouter, RouterProvider } from "react-router";
 
+import {
+  RECORDING_BLOCK,
+  RECORDING_MASK,
+} from "~/shared/visitor-analytics/recording-marks";
 import type { BotDetectionConfig } from "~/shared/submission-checks/bot-detection";
 
 import { requiredName } from "~test-support/index";
@@ -346,6 +350,101 @@ describe("StoreCartDrawer", () => {
         name: "Keep me posted about new plans, guides, and offers.",
       }),
     ).toBeInTheDocument();
+  });
+
+  it("leaves product names, prices and the total readable by analytics", async () => {
+    // arrange
+    const user = userEvent.setup();
+    seedCart(createPlans().map((plan) => plan.slug));
+    server.use(
+      http.get(storeCatalogApiUrl(), () =>
+        HttpResponse.json({
+          products: createPlans(),
+          paidProductsOffered: true,
+          success: true,
+        }),
+      ),
+    );
+    renderCart();
+
+    // act
+    await user.click(
+      await screen.findByRole("button", { name: "Cart, 2 items" }),
+    );
+    const dialog = await screen.findByRole("dialog", { name: "Your cart" });
+    const readableInCart = [
+      await within(dialog).findByText("30-Day Fat Loss Plan"),
+      within(dialog).getByText("€39.00"),
+      within(dialog).getByText("€88.00"),
+    ].map(isReadableByAnalytics);
+    await continueToAcquisitionDetails(dialog, user);
+
+    // assert
+    expect(readableInCart).toEqual([true, true, true]);
+    for (const text of ["30-Day Fat Loss Plan", "€39.00", "€88.00"]) {
+      expect(isReadableByAnalytics(within(dialog).getByText(text))).toBe(true);
+    }
+    const checkboxes = within(dialog).getAllByRole("checkbox");
+    expect(checkboxes).toHaveLength(3);
+    expect(checkboxes.every(isBlocked)).toBe(true);
+  });
+
+  it("hides the email, the consents and the bot check from analytics", async () => {
+    // arrange
+    const user = userEvent.setup();
+    window.turnstile = {
+      execute: () => {},
+      remove: () => {},
+      render: (container) => {
+        container.append(
+          Object.assign(document.createElement("input"), { type: "hidden" }),
+        );
+
+        return "cart-turnstile-widget";
+      },
+      reset: () => {},
+    };
+    seedCart(["hormone-harmony"]);
+    server.use(
+      http.get(storeCatalogApiUrl(), () =>
+        HttpResponse.json({
+          products: [createProduct()],
+          paidProductsOffered: true,
+          success: true,
+        }),
+      ),
+    );
+    renderCart({
+      botDetection: { provider: "turnstile", siteKey: "cart-site-key" },
+    });
+    await user.click(
+      await screen.findByRole("button", { name: "Cart, 1 item" }),
+    );
+    const dialog = await screen.findByRole("dialog", { name: "Your cart" });
+
+    // act
+    await continueToAcquisitionDetails(dialog, user);
+    await user.click(termsCheckbox(dialog));
+
+    // assert
+    const personalPart = emailField(dialog).closest(`.${RECORDING_MASK}`);
+    expect(personalPart).toContainElement(termsCheckbox(dialog));
+    const checkboxes = dialog.querySelectorAll(
+      '[role="checkbox"], input[type="checkbox"]',
+    );
+    expect(checkboxes).toHaveLength(4);
+    expect(Array.from(checkboxes).every(isBlocked)).toBe(true);
+    await waitFor(() => {
+      expect(dialog.querySelectorAll('input[type="hidden"]')).toHaveLength(1);
+    });
+    expect(
+      Array.from(dialog.querySelectorAll('input[type="hidden"]')).every(
+        isBlocked,
+      ),
+    ).toBe(true);
+    expect(isBlocked(within(dialog).getByTestId("bot-detection-widget"))).toBe(
+      true,
+    );
   });
 
   it("ticks the terms when the visitor clicks their statement", async () => {
@@ -1214,6 +1313,14 @@ function renderCart(options?: {
   ]);
 
   return render(<RouterProvider router={router} />);
+}
+
+function isBlocked(element: Element): boolean {
+  return element.closest(`.${RECORDING_BLOCK}`) !== null;
+}
+
+function isReadableByAnalytics(element: Element): boolean {
+  return !isBlocked(element) && element.closest(`.${RECORDING_MASK}`) === null;
 }
 
 async function continueToAcquisitionDetails(

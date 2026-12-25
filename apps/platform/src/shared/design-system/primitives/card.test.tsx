@@ -46,6 +46,23 @@ describe("Card", () => {
     );
   });
 
+  it("lifts a floating card off the page with a subtle border and a raised shadow", () => {
+    // arrange
+    const content = "Optional analytics";
+
+    // act
+    render(<Card variant="floating">{content}</Card>);
+
+    // assert
+    expect(screen.getByText(content)).toHaveClass(
+      "rounded-card",
+      "border",
+      "border-border-subtle",
+      "bg-surface-base",
+      "shadow-raised",
+    );
+  });
+
   it("frames a table in the portal panel, clipping it to the corner and rising in", () => {
     // arrange
     const content = "Exercises";

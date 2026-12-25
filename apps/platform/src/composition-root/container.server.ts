@@ -197,6 +197,8 @@ export function createPlatformContainer(options: {
       websiteId: environment.VISITOR_ANALYTICS_WEBSITE_ID,
       appBasePath: environment.APP_BASE_PATH,
     }),
+    visitorAnalyticsDashboardOrigin:
+      environment.VISITOR_ANALYTICS_DASHBOARD_ORIGIN,
   });
 
   return {

@@ -21,11 +21,14 @@ import { StoreCartProvider } from "~/bounded-contexts/sales/store/ui/public/cart
 import { useWaitlistReadFetcher } from "~/bounded-contexts/sales/waitlist/ui/public/api-client";
 
 import { PublicLayout, type PublicContentFrame } from "./public-layout";
-import { loader } from "./layout.server";
+import { loader, middleware } from "./layout.server";
+import { RecordingNotice } from "./recording-notice/recording-notice";
+import { RecordingPreferencesProvider } from "./recording-notice/recording-preferences";
 import { LandingSectionWatcher } from "./visitor-analytics/landing-section-watcher";
+import { RecordingBoundary } from "./visitor-analytics/recording-boundary";
 import { VisitorAnalyticsTracker } from "./visitor-analytics/visitor-analytics-tracker";
 
-export { loader };
+export { loader, middleware };
 
 const WAITLIST_REREAD_INTERVAL_MS = 30_000;
 
@@ -82,27 +85,41 @@ export default function PublicLayoutRoute() {
       <PublicFooterCta botDetection={botDetection} waitlist={waitlist} />
     ) : undefined;
 
+  const publicSite = (
+    <PublicLayout
+      contentFrame={contentFrame}
+      homepageFooterCta={homepageFooterCta}
+      navigationActions={<StoreCartButton />}
+      scrollBehavior={scrollBehavior}
+      session={session}
+      storePath={storePath}
+      waitlist={waitlist}
+    >
+      <Outlet
+        context={{ botDetection, waitlist } satisfies PublicOutletContext}
+      />
+    </PublicLayout>
+  );
+
   return (
     <StoreCartProvider savedCurrency={savedStoreCurrency}>
-      <PublicLayout
-        contentFrame={contentFrame}
-        homepageFooterCta={homepageFooterCta}
-        navigationActions={<StoreCartButton />}
-        scrollBehavior={scrollBehavior}
-        session={session}
-        storePath={storePath}
-        waitlist={waitlist}
-      >
-        <Outlet
-          context={{ botDetection, waitlist } satisfies PublicOutletContext}
-        />
-      </PublicLayout>
+      {visitorAnalytics ? (
+        <RecordingPreferencesProvider>
+          {publicSite}
+          <RecordingNotice config={visitorAnalytics} />
+        </RecordingPreferencesProvider>
+      ) : (
+        publicSite
+      )}
       <StoreCartDrawer botDetection={botDetection} />
       {/* The watcher comes first: on leaving the public site it reports the
           last section before the tracker closes the page. */}
       {visitorAnalytics && page === "landing" && <LandingSectionWatcher />}
       {visitorAnalytics && (
-        <VisitorAnalyticsTracker config={visitorAnalytics} />
+        <>
+          <VisitorAnalyticsTracker config={visitorAnalytics} />
+          <RecordingBoundary config={visitorAnalytics} />
+        </>
       )}
     </StoreCartProvider>
   );

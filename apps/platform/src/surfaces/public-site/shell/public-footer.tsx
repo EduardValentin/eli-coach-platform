@@ -10,7 +10,7 @@ export function PublicFooter(props: PublicFooterProps) {
   return (
     <footer className="text-copy-muted">
       {props.children ?? (
-        <LegalNav className="mx-auto max-w-stage px-6 py-8 lg:px-12" />
+        <LegalNav className="mx-auto max-w-stage px-6 pt-8 pb-[calc(--spacing(8)+var(--analytics-notice-clearance,0px))] lg:px-12" />
       )}
     </footer>
   );

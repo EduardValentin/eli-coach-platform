@@ -14,6 +14,15 @@ http:
       buffering:
         maxRequestBodyBytes: 16384
 
+    eli-coach-platform-test-analytics-recordings-rate-limit:
+      rateLimit:
+        average: 5
+        burst: 20
+
+    eli-coach-platform-test-analytics-recordings-body-limit:
+      buffering:
+        maxRequestBodyBytes: 1000000
+
     # Traefik removes a request header that is set to an empty value.
     eli-coach-platform-test-analytics-request-headers:
       headers:
@@ -74,7 +83,20 @@ http:
         - eli-coach-platform-test-analytics-request-headers
         - eli-coach-platform-test-analytics-strip-prefix
       priority: 100
-      rule: Host(`__EDGE_HOSTNAME__`) && ((Method(`GET`) && Path(`__APP_BASE_PATH__/_va/script.js`)) || (Method(`POST`) && Path(`__APP_BASE_PATH__/_va/api/send`)))
+      rule: Host(`__EDGE_HOSTNAME__`) && ((Method(`GET`) && (Path(`__APP_BASE_PATH__/_va/script.js`) || Path(`__APP_BASE_PATH__/_va/recorder.js`) || Path(`__APP_BASE_PATH__/_va/api/websites/0f968ca1-7ded-4f64-87fd-362fdd2a0d5e/recorder`))) || (Method(`POST`) && Path(`__APP_BASE_PATH__/_va/api/send`)))
+      service: eli-coach-platform-test-analytics
+      tls: {}
+
+    eli-coach-platform-test-analytics-recordings:
+      entryPoints:
+        - websecure
+      middlewares:
+        - eli-coach-platform-test-analytics-recordings-rate-limit
+        - eli-coach-platform-test-analytics-recordings-body-limit
+        - eli-coach-platform-test-analytics-request-headers
+        - eli-coach-platform-test-analytics-strip-prefix
+      priority: 100
+      rule: Host(`__EDGE_HOSTNAME__`) && Method(`POST`) && Path(`__APP_BASE_PATH__/_va/api/record`)
       service: eli-coach-platform-test-analytics
       tls: {}
 

@@ -103,7 +103,7 @@ function MonthYearCaption({
   displayIndex: _displayIndex,
   ...divProps
 }: MonthCaptionProps) {
-  const { dayPickerProps, goToMonth, nextMonth, previousMonth } =
+  const { classNames, dayPickerProps, goToMonth, nextMonth, previousMonth } =
     useDayPicker();
   const { endMonth, startMonth } = dayPickerProps;
   const displayMonth = calendarMonth.date;
@@ -134,7 +134,7 @@ function MonthYearCaption({
           <SelectTrigger aria-label="Month" className="h-8 flex-1 text-sm">
             <SelectValue />
           </SelectTrigger>
-          <SelectContent>
+          <SelectContent className={classNames.dropdown}>
             {MONTH_LABELS.map((label, month) => (
               <SelectItem key={label} value={String(month)}>
                 {label}
@@ -152,7 +152,7 @@ function MonthYearCaption({
           <SelectTrigger aria-label="Year" className="h-8 w-[5.5rem] text-sm">
             <SelectValue />
           </SelectTrigger>
-          <SelectContent>
+          <SelectContent className={classNames.dropdown}>
             {years.map((year) => (
               <SelectItem key={year} value={String(year)}>
                 {year}
@@ -199,9 +199,12 @@ const plainCaptionProps = {
   components: calendarComponents,
 };
 
-function yearRangeCaptionProps({ from, to }: CalendarYearRange) {
+function yearRangeCaptionProps(
+  { from, to }: CalendarYearRange,
+  listClassName: string | undefined,
+) {
   return {
-    classNames: yearRangeClassNames,
+    classNames: { ...yearRangeClassNames, dropdown: listClassName },
     components: yearRangeComponents,
     endMonth: monthBoundary(to, 11),
     hideNavigation: true,
@@ -221,6 +224,7 @@ type CalendarBaseProps = Pick<
   | "today"
 > & {
   "aria-label": string;
+  captionListClassName?: string;
   timeZone: string;
   yearRange?: CalendarYearRange;
 };
@@ -252,6 +256,7 @@ function selectionProps(
 export function Calendar(props: CalendarProps) {
   const {
     "aria-label": ariaLabel,
+    captionListClassName,
     className,
     defaultMonth,
     disabled,
@@ -274,7 +279,9 @@ export function Calendar(props: CalendarProps) {
       onMonthChange={onMonthChange}
       timeZone={timeZone}
       today={today}
-      {...(yearRange ? yearRangeCaptionProps(yearRange) : plainCaptionProps)}
+      {...(yearRange
+        ? yearRangeCaptionProps(yearRange, captionListClassName)
+        : plainCaptionProps)}
       {...selectionProps(props)}
       fixedWeeks
       labels={{

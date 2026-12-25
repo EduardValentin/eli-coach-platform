@@ -29,6 +29,7 @@ import {
 import { useState } from "react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 
+import { RECORDING_BLOCK } from "~/shared/visitor-analytics/recording-marks";
 import type { BotDetectionConfig } from "~/shared/submission-checks/bot-detection";
 
 import { clientAction as joinWaitlist } from "~/bounded-contexts/sales/waitlist/adapters/inbound/http/waitlist";
@@ -178,6 +179,27 @@ function FormWithChangingProps() {
 }
 
 describe("WaitlistEmailForm", () => {
+  it.each([STATIC_BOT_DETECTION, TURNSTILE_BOT_DETECTION])(
+    "hides the $provider bot check and its token field from analytics",
+    (botDetection) => {
+      // arrange
+      const block = `.${RECORDING_BLOCK}`;
+
+      // act
+      renderForm({ botDetection });
+
+      // assert
+      const hiddenInputs = Array.from(
+        getWaitlistForm().querySelectorAll('input[type="hidden"]'),
+      );
+      expect(hiddenInputs).toHaveLength(1);
+      expect(hiddenInputs[0].closest(block)).not.toBeNull();
+      expect(
+        screen.getByTestId("bot-detection-widget").closest(block),
+      ).not.toBeNull();
+    },
+  );
+
   it("shows one consent sentence whose only link is Privacy Policy, before the email field", () => {
     // arrange
     renderForm();

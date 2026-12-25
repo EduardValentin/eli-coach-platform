@@ -256,7 +256,10 @@ export function PublicHero(props: PublicHeroProps) {
           )}
         </div>
 
-        <div className="absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-2 text-text-inverted/70">
+        <div
+          className="absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-2 text-text-inverted/70"
+          data-hero-video-controls
+        >
           <button
             aria-label={isPlaying ? "Pause hero video" : "Play hero video"}
             className={heroVideoControlClassName}

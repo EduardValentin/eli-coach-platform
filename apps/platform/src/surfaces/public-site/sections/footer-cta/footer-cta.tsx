@@ -75,7 +75,7 @@ export function PublicFooterCta(props: PublicFooterCtaProps) {
     >
       <MotionConfig reducedMotion="user">
         <motion.div
-          className="rounded-t-phone-frame bg-surface-brand-soft px-6 pb-10 pt-28 text-center shadow-public-footer-cta-sheet"
+          className="rounded-t-phone-frame bg-surface-brand-soft px-6 pb-[calc(--spacing(10)+var(--analytics-notice-clearance,0px))] pt-28 text-center shadow-public-footer-cta-sheet"
           style={
             shouldReduceMotion ? undefined : { scale: sheetScale, y: sheetY }
           }

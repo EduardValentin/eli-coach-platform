@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const CONFIG = {
   scriptSrc: "/_va/script.js",
+  recorderSrc: "/_va/recorder.js",
   websiteId: "11111111-1111-4111-8111-111111111111",
 };
 const TRACKER_PROPS = {
@@ -24,6 +25,7 @@ const track = vi.fn<(build: BuildPageView) => Promise<unknown>>();
 const unhandledRejection = vi.fn();
 let VisitorAnalyticsTracker: typeof import("./visitor-analytics-tracker").VisitorAnalyticsTracker;
 let sendVisitorEvent: typeof import("~/shared/visitor-analytics/visitor-events").sendVisitorEvent;
+let requestRecorder: typeof import("./recorder-loader").requestRecorder;
 
 beforeEach(async () => {
   // The modules remember one document's visit, so each test loads them afresh.
@@ -31,6 +33,7 @@ beforeEach(async () => {
   ({ VisitorAnalyticsTracker } = await import("./visitor-analytics-tracker"));
   ({ sendVisitorEvent } =
     await import("~/shared/visitor-analytics/visitor-events"));
+  ({ requestRecorder } = await import("./recorder-loader"));
   track.mockReset().mockResolvedValue(undefined);
   unhandledRejection.mockReset();
   process.on("unhandledRejection", unhandledRejection);
@@ -46,6 +49,9 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   Reflect.deleteProperty(document, "referrer");
+  for (const script of recorderScripts()) {
+    script.remove();
+  }
 });
 
 describe("visitor analytics tracker", () => {
@@ -365,6 +371,51 @@ describe("visitor analytics tracker", () => {
     expect(unhandledRejection).not.toHaveBeenCalled();
     expect(logged).not.toHaveBeenCalled();
   });
+
+  it("lets a requested recorder load only once the page view was sent", async () => {
+    // arrange
+    vi.useFakeTimers();
+    let confirmPageView: () => void = () => undefined;
+    track.mockReturnValue(
+      new Promise<void>((resolve) => {
+        confirmPageView = resolve;
+      }),
+    );
+    requestRecorder(CONFIG);
+    renderSite("/pricing");
+    waitUntilIdle();
+    const scriptsWhileSending = recorderScripts();
+
+    // act
+    await act(async () => {
+      confirmPageView();
+      await Promise.resolve();
+    });
+    waitUntilIdle();
+
+    // assert
+    expect(track).toHaveBeenCalledTimes(1);
+    expect(scriptsWhileSending).toEqual([]);
+    expect(recorderScripts()).toHaveLength(1);
+  });
+
+  it("keeps a requested recorder from loading when the page view cannot be sent", async () => {
+    // arrange
+    vi.useFakeTimers();
+    track.mockRejectedValue(new Error("Umami is down"));
+    requestRecorder(CONFIG);
+
+    // act
+    renderSite("/pricing");
+    await act(async () => {
+      await Promise.resolve();
+    });
+    waitUntilIdle();
+
+    // assert
+    expect(track).toHaveBeenCalledTimes(1);
+    expect(recorderScripts()).toEqual([]);
+  });
 });
 
 function PageSendingOnLeave({ title }: { title: string }) {
@@ -385,6 +436,18 @@ function arriveFrom(referrer: string) {
 
 function sentPageViews() {
   return track.mock.calls.map(([build]) => build(TRACKER_PROPS));
+}
+
+function waitUntilIdle() {
+  vi.advanceTimersByTime(2000);
+}
+
+function recorderScripts(): HTMLScriptElement[] {
+  return Array.from(
+    document.querySelectorAll<HTMLScriptElement>(
+      `script[src="${CONFIG.recorderSrc}"]`,
+    ),
+  );
 }
 
 function fireScriptLoad() {

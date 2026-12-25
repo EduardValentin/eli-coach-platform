@@ -23,6 +23,20 @@ export function joinBasePath(basePath: string, targetPath: string): string {
   return `${normalizedBasePath}${normalizedTargetPath}`;
 }
 
+/** The inverse of `joinBasePath`; a path outside the prefix stays as it is. */
+export function removeBasePath(basePath: string, pathname: string): string {
+  const normalizedBasePath = normalizeBasePath(basePath);
+
+  if (pathname === normalizedBasePath) {
+    return "/";
+  }
+
+  return normalizedBasePath !== "/" &&
+    pathname.startsWith(`${normalizedBasePath}/`)
+    ? pathname.slice(normalizedBasePath.length)
+    : pathname;
+}
+
 /**
  * Builds an app-internal redirect target with the app base path prepended.
  *

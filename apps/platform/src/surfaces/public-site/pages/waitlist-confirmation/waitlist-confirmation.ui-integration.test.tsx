@@ -41,6 +41,7 @@ const CONFIRM_ROUTE = "/waitlist/confirm";
 const ROUTE_FAILURE_PROBE = "route error boundary";
 const VISITOR_ANALYTICS = {
   scriptSrc: "/_va/script.js",
+  recorderSrc: "/_va/recorder.js",
   websiteId: "11111111-1111-4111-8111-111111111111",
 } satisfies VisitorAnalyticsConfig;
 const TRACKER_PROPS = {

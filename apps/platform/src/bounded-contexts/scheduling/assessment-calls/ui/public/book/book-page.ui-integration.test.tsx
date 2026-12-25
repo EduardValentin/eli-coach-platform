@@ -28,6 +28,10 @@ import {
 } from "vitest";
 import { createMemoryRouter, RouterProvider } from "react-router";
 
+import {
+  RECORDING_BLOCK,
+  RECORDING_MASK,
+} from "~/shared/visitor-analytics/recording-marks";
 import type { BotDetectionConfig } from "~/shared/submission-checks/bot-detection";
 
 import { requiredName } from "~test-support/index";
@@ -906,6 +910,144 @@ describe(
   },
 );
 
+describe(
+  "booking an assessment call: hidden from analytics",
+  BOOKING_FLOW,
+  () => {
+    it("leaves the open times readable", async () => {
+      // arrange
+      const user = renderBookingPage();
+
+      // act
+      await chooseFirstTime(user);
+
+      // assert
+      expect(timeButtons()[0].closest(HIDDEN_FROM_ANALYTICS)).toBeNull();
+    });
+
+    it("masks the details step", async () => {
+      // arrange
+      const user = renderBookingPage();
+
+      // act
+      await reachDetails(user);
+
+      // assert
+      for (const element of [
+        screen.getByRole("heading", { name: "Almost there" }),
+        emailField(),
+        screen.getByRole("button", { name: "Schedule Call" }),
+      ]) {
+        expect(element.closest(`.${RECORDING_MASK}`)).not.toBeNull();
+      }
+    });
+
+    it.each([
+      { name: requiredName("Gender"), option: "Female" },
+      { name: requiredName("Primary goal"), option: "Build strength" },
+      { name: requiredName("Country"), option: "Romania" },
+      { name: "Country calling code", option: "+40 RO" },
+    ])("blocks the $option choice and its list", async ({ name, option }) => {
+      // arrange
+      const user = renderBookingPage();
+      await reachDetails(user);
+
+      // act
+      await user.click(screen.getByRole("combobox", { name }));
+      const list = await screen.findByRole("listbox");
+      const isListBlocked = isBlocked(list);
+      await user.click(within(list).getByRole("option", { name: option }));
+
+      // assert
+      expect(isListBlocked).toBe(true);
+      expect(isBlocked(screen.getByRole("combobox", { name }))).toBe(true);
+    });
+
+    it("blocks the native selects that carry the choices for the browser", async () => {
+      // arrange
+      const user = renderBookingPage();
+
+      // act
+      await reachDetails(user);
+
+      // assert
+      const nativeSelects = Array.from(document.querySelectorAll("select"));
+      expect(nativeSelects).toHaveLength(4);
+      expect(nativeSelects.every(isBlocked)).toBe(true);
+    });
+
+    it("blocks the birth date, its calendar and the calendar's lists", async () => {
+      // arrange
+      const user = renderBookingPage();
+      await reachDetails(user);
+
+      // act
+      await user.click(dateOfBirthButton());
+      const isCalendarBlocked = isBlocked(screen.getByRole("grid"));
+      const areListsBlocked: boolean[] = [];
+      for (const [name, option] of [
+        ["Year", "1994"],
+        ["Month", "March"],
+      ]) {
+        await user.click(screen.getByRole("combobox", { name }));
+        const list = await screen.findByRole("listbox");
+        areListsBlocked.push(isBlocked(list));
+        await user.click(within(list).getByRole("option", { name: option }));
+      }
+      await user.click(calendarDayButton("1994-03-14"));
+
+      // assert
+      expect(isCalendarBlocked).toBe(true);
+      expect(areListsBlocked).toEqual([true, true]);
+      expect(isBlocked(dateOfBirthButton())).toBe(true);
+    });
+
+    it("blocks the bot check and the hidden field it adds", async () => {
+      // arrange
+      installTurnstile();
+      const user = renderBookingPage({
+        page: {
+          botDetection: { provider: "turnstile", siteKey: "booking-site-key" },
+          coachTimeZone: COACH_TIME_ZONE,
+          slots: OPEN_SLOTS,
+          status: "open",
+        },
+      });
+
+      // act
+      await reachDetails(user);
+
+      // assert
+      await waitFor(() => {
+        expect(hiddenInputs()).toHaveLength(1);
+      });
+      expect(hiddenInputs().every(isBlocked)).toBe(true);
+      expect(isBlocked(screen.getByTestId("bot-detection-widget"))).toBe(true);
+    });
+
+    it("masks the whole confirmation", async () => {
+      // arrange
+      mockBooking(confirmedBooking(), { status: 201 });
+      const user = renderBookingPage();
+      await reachDetails(user);
+      await fillDetails(user);
+
+      // act
+      await user.click(screen.getByRole("button", { name: "Schedule Call" }));
+
+      // assert
+      const heading = await screen.findByRole("heading", {
+        name: "You're booked!",
+      });
+      const confirmation = heading.closest(`.${RECORDING_MASK}`);
+      expect(confirmation).toContainElement(
+        screen.getByText("jane@example.com"),
+      );
+      expect(confirmation).toContainElement(screen.getByText("30 minutes"));
+    });
+  },
+);
+
 describe("booking an assessment call: unreadable open slots", () => {
   it("explains the times are unreadable and offers to load them again", async () => {
     // arrange
@@ -1000,6 +1142,16 @@ function renderBookingPage(options?: { page?: BookingPageValue }): UserEvent {
   render(<RouterProvider router={router} />);
 
   return user;
+}
+
+const HIDDEN_FROM_ANALYTICS = `.${RECORDING_MASK}, .${RECORDING_BLOCK}`;
+
+function isBlocked(element: Element): boolean {
+  return element.closest(`.${RECORDING_BLOCK}`) !== null;
+}
+
+function hiddenInputs(): Element[] {
+  return Array.from(document.querySelectorAll('input[type="hidden"]'));
 }
 
 function openDayButtons(): HTMLButtonElement[] {
@@ -1157,8 +1309,11 @@ function installTurnstile(): { resets: number } {
   window.turnstile = {
     execute: () => issueToken(TURNSTILE_TEST_RESPONSE_TOKEN),
     remove: () => {},
-    render: (_container, options) => {
+    render: (container, options) => {
       issueToken = options.callback;
+      container.append(
+        Object.assign(document.createElement("input"), { type: "hidden" }),
+      );
 
       return "booking-turnstile-widget";
     },

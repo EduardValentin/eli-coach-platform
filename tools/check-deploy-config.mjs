@@ -482,17 +482,17 @@ function missingLines({ rendered, section, key, expectedLines }) {
     .map((expected) => `traefik: ${section} ${key} lacks ${expected}`);
 }
 
-function onlyListItemProblems({ rendered, section, key, list, expected }) {
+function exactListProblems({ rendered, section, key, list, expected }) {
   const block = yamlBlockUnder(httpSection(rendered, section), key);
   const [, ...lines] = yamlBlockUnder(block, list).split("\n");
   const items = lines
     .map((line) => line.trim())
     .filter((line) => line.startsWith("- "));
 
-  return items.length === 1 && items[0] === expected
+  return items.join() === expected.join()
     ? []
     : [
-        `traefik: ${section} ${key} ${list} are [${items}], expected only [${expected}]`,
+        `traefik: ${section} ${key} ${list} are [${items}], expected [${expected}]`,
       ];
 }
 
@@ -504,47 +504,95 @@ function analyticsMiddlewares(deployEnv) {
     requestHeaders: `${analytics}-request-headers`,
     rateLimit: `${analytics}-rate-limit`,
     bodyLimit: `${analytics}-body-limit`,
+    recordingsRateLimit: `${analytics}-recordings-rate-limit`,
+    recordingsBodyLimit: `${analytics}-recordings-body-limit`,
   };
 }
 
-function analyticsRouterProblems({ rendered, deployEnv, prefix, edgeLines }) {
-  const analytics = `${APP_NAME}-${deployEnv}-analytics`;
-  const router = yamlBlockUnder(httpSection(rendered, "routers"), analytics);
-  const pathCount = router.split("Path(").length - 1;
-  const rule = `rule: Host(\`${SAMPLE_EDGE_HOSTNAME}\`) && ((Method(\`GET\`) && Path(\`${prefix}/script.js\`)) || (Method(\`POST\`) && Path(\`${prefix}/api/send\`)))`;
+function exactPathRouterProblems({ rendered, router, deployEnv, edge }) {
+  const { key, rule, paths, middlewares } = router;
+  const block = yamlBlockUnder(httpSection(rendered, "routers"), key);
+  const pathCount = block.split("Path(").length - 1;
 
   return [
     ...missingLines({
       rendered,
       section: "routers",
-      key: analytics,
+      key,
       expectedLines: [
-        rule,
+        `rule: Host(\`${SAMPLE_EDGE_HOSTNAME}\`) && ${rule}`,
         "priority: 100",
-        `service: ${analytics}`,
-        ...Object.values(analyticsMiddlewares(deployEnv)).map(
-          (middleware) => `- ${middleware}`,
-        ),
-        ...edgeLines,
+        `service: ${APP_NAME}-${deployEnv}-analytics`,
+        edge.tlsLine,
       ],
     }),
-    ...onlyListItemProblems({
+    ...exactListProblems({
       rendered,
       section: "routers",
-      key: analytics,
-      list: "entryPoints",
-      expected: "- websecure",
+      key,
+      list: "middlewares",
+      expected: [...edge.middlewares, ...middlewares].map(
+        (middleware) => `- ${middleware}`,
+      ),
     }),
-    ...(pathCount === 2
+    ...exactListProblems({
+      rendered,
+      section: "routers",
+      key,
+      list: "entryPoints",
+      expected: ["- websecure"],
+    }),
+    ...paths
+      .filter((path) => !block.includes(`Path(\`${path}\`)`))
+      .map((path) => `traefik: ${key} does not route ${path}`),
+    ...(pathCount === paths.length
       ? []
-      : [`traefik: ${analytics} matches ${pathCount} exact paths, expected 2`]),
-    ...(router.includes("PathPrefix")
-      ? [`traefik: ${analytics} routes a path prefix`]
+      : [
+          `traefik: ${key} matches ${pathCount} exact paths, expected ${paths.length}`,
+        ]),
+    ...(block.includes("PathPrefix")
+      ? [`traefik: ${key} routes a path prefix`]
       : []),
   ];
 }
 
-function analyticsProblems({ rendered, deployEnv, prefix, edgeLines }) {
+function analyticsRouters({ deployEnv, prefix }) {
+  const analytics = `${APP_NAME}-${deployEnv}-analytics`;
+  const middlewares = analyticsMiddlewares(deployEnv);
+  const { VISITOR_ANALYTICS_WEBSITE_ID } = readDeploySettings(deployEnv);
+  const script = `${prefix}/script.js`;
+  const recorder = `${prefix}/recorder.js`;
+  const recorderSettings = `${prefix}/api/websites/${VISITOR_ANALYTICS_WEBSITE_ID}/recorder`;
+  const send = `${prefix}/api/send`;
+  const record = `${prefix}/api/record`;
+
+  return [
+    {
+      key: analytics,
+      rule: `((Method(\`GET\`) && (Path(\`${script}\`) || Path(\`${recorder}\`) || Path(\`${recorderSettings}\`))) || (Method(\`POST\`) && Path(\`${send}\`)))`,
+      paths: [script, recorder, recorderSettings, send],
+      middlewares: [
+        middlewares.rateLimit,
+        middlewares.bodyLimit,
+        middlewares.requestHeaders,
+        middlewares.stripPrefix,
+      ],
+    },
+    {
+      key: `${analytics}-recordings`,
+      rule: `Method(\`POST\`) && Path(\`${record}\`)`,
+      paths: [record],
+      middlewares: [
+        middlewares.recordingsRateLimit,
+        middlewares.recordingsBodyLimit,
+        middlewares.requestHeaders,
+        middlewares.stripPrefix,
+      ],
+    },
+  ];
+}
+
+function analyticsProblems({ rendered, deployEnv, prefix, edge }) {
   const analytics = `${APP_NAME}-${deployEnv}-analytics`;
   const middlewares = analyticsMiddlewares(deployEnv);
   const middlewareLines = {
@@ -557,10 +605,14 @@ function analyticsProblems({ rendered, deployEnv, prefix, edgeLines }) {
     ],
     [middlewares.rateLimit]: ["average: 20", "burst: 40"],
     [middlewares.bodyLimit]: ["maxRequestBodyBytes: 16384"],
+    [middlewares.recordingsRateLimit]: ["average: 5", "burst: 20"],
+    [middlewares.recordingsBodyLimit]: ["maxRequestBodyBytes: 1000000"],
   };
 
   return [
-    ...analyticsRouterProblems({ rendered, deployEnv, prefix, edgeLines }),
+    ...analyticsRouters({ deployEnv, prefix }).flatMap((router) =>
+      exactPathRouterProblems({ rendered, router, deployEnv, edge }),
+    ),
     ...Object.entries(middlewareLines).flatMap(([key, expectedLines]) =>
       missingLines({ rendered, section: "middlewares", key, expectedLines }),
     ),
@@ -570,12 +622,12 @@ function analyticsProblems({ rendered, deployEnv, prefix, edgeLines }) {
       key: analytics,
       expectedLines: [`serversTransport: ${analytics}`],
     }),
-    ...onlyListItemProblems({
+    ...exactListProblems({
       rendered,
       section: "services",
       key: analytics,
       list: "servers",
-      expected: `- url: ${ANALYTICS_UPSTREAM_URL}`,
+      expected: [`- url: ${ANALYTICS_UPSTREAM_URL}`],
     }),
     ...keySetProblems({
       rendered,
@@ -601,7 +653,7 @@ function testTraefikProblems(rendered) {
     ...keySetProblems({
       rendered,
       section: "routers",
-      expected: [platformRouter, analytics],
+      expected: [platformRouter, analytics, `${analytics}-recordings`],
     }),
     ...keySetProblems({
       rendered,
@@ -620,7 +672,7 @@ function testTraefikProblems(rendered) {
       rendered,
       deployEnv: "test",
       prefix: `/${APP_NAME}/_va`,
-      edgeLines: ["tls: {}"],
+      edge: { tlsLine: "tls: {}", middlewares: [] },
     }),
     ...missingFromBlock({
       rendered,
@@ -648,6 +700,7 @@ function prodTraefikProblems(rendered) {
         `${platformRouter}-www`,
         `${platformRouter}-http`,
         analytics,
+        `${analytics}-recordings`,
       ],
     }),
     ...keySetProblems({
@@ -668,7 +721,10 @@ function prodTraefikProblems(rendered) {
       rendered,
       deployEnv: "prod",
       prefix: "/_va",
-      edgeLines: ["certResolver: letsencrypt", "- secure-headers@file"],
+      edge: {
+        tlsLine: "certResolver: letsencrypt",
+        middlewares: ["secure-headers@file"],
+      },
     }),
     ...missingFromBlock({
       rendered,
@@ -731,6 +787,16 @@ function traefikProblemsForEnv(deployEnv) {
   return [...placeholderProblems, ...findEnvTraefikProblems(rendered)];
 }
 
+function sharedWebsiteIdProblems() {
+  const [testId, prodId] = ["test", "prod"].map(
+    (deployEnv) => readDeploySettings(deployEnv).VISITOR_ANALYTICS_WEBSITE_ID,
+  );
+
+  return testId === prodId
+    ? [`TEST and PROD share the visitor analytics website id ${testId}`]
+    : [];
+}
+
 function scriptProblems() {
   const problems = [];
 
@@ -775,6 +841,7 @@ function main() {
         ...composeProblemsForEnv(deployEnv, directory),
         ...traefikProblemsForEnv(deployEnv),
       ]),
+      ...sharedWebsiteIdProblems(),
       ...scriptProblems(),
     ];
 
@@ -787,7 +854,7 @@ function main() {
     }
 
     console.log(
-      "The TEST and PROD deploy files render, name containers consistently, cap logs, route only the app and the two visitor analytics paths, and pass shellcheck.",
+      "The TEST and PROD deploy files render, name containers consistently, cap logs, route only the app and the five visitor analytics paths, and pass shellcheck.",
     );
   } finally {
     rmSync(directory, { recursive: true, force: true });

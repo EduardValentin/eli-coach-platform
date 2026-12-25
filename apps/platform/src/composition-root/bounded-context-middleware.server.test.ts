@@ -60,6 +60,7 @@ function createContainerWithoutDatabase() {
       CLIENT_RESOURCE_ROOT: clientResourceRoot,
       EXERCISE_VIDEO_ROOT: exerciseVideoRoot,
       RECIPE_PHOTO_ROOT: recipePhotoRoot,
+      VISITOR_ANALYTICS_DASHBOARD_ORIGIN: "http://dashboard.example:3001",
     }),
   });
 }
@@ -115,6 +116,7 @@ describe("createBoundedContextMiddleware", () => {
       botDetection: container.platform.botDetection,
       publicAppUrl: container.platform.publicAppUrl,
       visitorAnalytics: container.platform.visitorAnalytics,
+      visitorAnalyticsDashboardOrigin: "http://dashboard.example:3001",
     });
     expect(next).toHaveBeenCalledTimes(1);
     expect(response).toBeInstanceOf(Response);

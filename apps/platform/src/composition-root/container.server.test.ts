@@ -138,7 +138,23 @@ describe("platform container", () => {
     expect(visitorAnalyticsConfig).toEqual({
       websiteId: "6f1c2c1e-3b0a-4d58-9a51-0c7a5f1d2e3b",
       scriptSrc: "/eli-coach-platform/_va/script.js",
+      recorderSrc: "/eli-coach-platform/_va/recorder.js",
     });
+  });
+
+  it("answers the visitor analytics dashboard origin from the environment", () => {
+    // arrange
+    const container = createPlatformContainer({
+      runtimeEnvironment: createRuntimeEnvironmentWithoutDatabase({
+        VISITOR_ANALYTICS_DASHBOARD_ORIGIN: "http://dashboard.example:3001",
+      }),
+    });
+
+    // act
+    const dashboardOrigin = container.platform.visitorAnalyticsDashboardOrigin;
+
+    // assert
+    expect(dashboardOrigin).toBe("http://dashboard.example:3001");
   });
 
   it("creates the request-scoped container once", async () => {

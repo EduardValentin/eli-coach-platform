@@ -74,6 +74,7 @@ describe("public layout server rendering", () => {
     // arrange
     const visitorAnalytics = {
       scriptSrc: "/_va/script.js",
+      recorderSrc: "/_va/recorder.js",
       websiteId: "11111111-1111-4111-8111-111111111111",
     };
 
@@ -124,6 +125,7 @@ async function renderStorePage(
           botDetection: { provider: "static", token: "static-store-token" },
           publicAppUrl: "https://evoa.test",
           visitorAnalytics,
+          visitorAnalyticsDashboardOrigin: undefined,
         }),
         contextEntry(clientPortalStandingContext, null),
         contextEntry(waitlistContext, {

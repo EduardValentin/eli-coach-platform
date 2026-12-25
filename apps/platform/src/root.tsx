@@ -6,7 +6,7 @@ import playfairDisplayLatinFontUrl from "@fontsource-variable/playfair-display/f
 import { Toaster } from "~/shared/design-system/toast";
 import { MotionConfig } from "motion/react";
 import "~/app.css";
-import type { PropsWithChildren } from "react";
+import { useLayoutEffect, type PropsWithChildren } from "react";
 import {
   isRouteErrorResponse,
   Links,
@@ -33,6 +33,8 @@ import {
   resolveAccessDeniedRecovery,
 } from "~/bounded-contexts/access/accounts/ui/shared/access-denied-page";
 import { STORE_PATH } from "~/bounded-contexts/sales/public/paths";
+import { isRecordablePath } from "~/shared/visitor-analytics/recordable-pages";
+import { isRecorderInDocument } from "~/shared/visitor-analytics/recorder-script";
 
 import { ComingSoonPage, RootErrorPage } from "./root-error-page";
 import type { loader } from "./root.server";
@@ -122,6 +124,8 @@ export function Layout({ children }: PropsWithChildren) {
   const pathPortal = portalForPathname(pathname);
   // The placeholder is a static page: it names no bundle and no route manifest.
   const isPlaceholder = isComingSoonPlaceholder(useRouteError());
+  const isRecordingWhereItMustNot =
+    useReloadWhenRecordingOutsideRecordablePages(pathname);
   return (
     <html
       className="relative"
@@ -136,7 +140,9 @@ export function Layout({ children }: PropsWithChildren) {
         <Links />
       </head>
       <body>
-        <MotionConfig reducedMotion="user">{children}</MotionConfig>
+        <MotionConfig reducedMotion="user">
+          {isRecordingWhereItMustNot ? null : children}
+        </MotionConfig>
         {isPlaceholder ? null : (
           <>
             <Toaster />
@@ -196,6 +202,26 @@ export function ErrorBoundary() {
       statusLabel={resolveErrorStatusLabel(error)}
     />
   );
+}
+
+// The public shell loads such a page as a document before it renders. A page
+// that gets here in a recorded document all the same is held back, so nothing
+// of it reaches the recording, until the reload has unloaded the recorder.
+function useReloadWhenRecordingOutsideRecordablePages(
+  pathname: string,
+): boolean {
+  const isRecordingWhereItMustNot =
+    typeof document !== "undefined" &&
+    isRecorderInDocument() &&
+    !isRecordablePath(pathname);
+
+  useLayoutEffect(() => {
+    if (isRecordingWhereItMustNot) {
+      window.location.reload();
+    }
+  }, [isRecordingWhereItMustNot, pathname]);
+
+  return isRecordingWhereItMustNot;
 }
 
 function isComingSoonPlaceholder(error: unknown): boolean {

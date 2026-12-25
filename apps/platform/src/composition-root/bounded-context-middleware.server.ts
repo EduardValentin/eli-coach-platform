@@ -22,6 +22,8 @@ export function createBoundedContextMiddleware(
       botDetection: container.platform.botDetection,
       publicAppUrl: container.platform.publicAppUrl,
       visitorAnalytics: container.platform.visitorAnalytics,
+      visitorAnalyticsDashboardOrigin:
+        container.platform.visitorAnalyticsDashboardOrigin,
     });
 
     return runInOrder(
