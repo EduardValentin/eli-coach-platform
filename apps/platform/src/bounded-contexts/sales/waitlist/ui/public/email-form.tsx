@@ -6,14 +6,13 @@ import {
   publicEaseOut,
   useClientReducedMotionPreference,
 } from "~/shared/design-system/motion";
-import { Button } from "~/shared/design-system/primitives";
+import { Button, Link } from "~/shared/design-system/primitives";
 import { RECORDING_BLOCK } from "~/shared/visitor-analytics/recording-marks";
 import { sendVisitorEvent } from "~/shared/visitor-analytics/visitor-events";
 import { AlertCircle, Loader2, Mail } from "lucide-react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import type { ChangeEvent, FormEvent } from "react";
 import { useEffect, useId, useRef, useState } from "react";
-import { Link } from "react-router";
 
 import {
   BotDetectionWidget,
@@ -41,8 +40,6 @@ type WaitlistFormVariant = "dark" | "light";
 
 const emailFieldClassName =
   "h-14 w-full rounded-full border px-[min(1.5rem,24px)] text-base outline-none transition-all placeholder:text-[length:min(1rem,8.5vw)]";
-const consentLinkClassName =
-  "py-1 font-medium underline underline-offset-2 hover:no-underline";
 
 export function WaitlistEmailForm(props: WaitlistEmailFormProps) {
   const { botDetection, mode, placement, variant } = props;
@@ -225,7 +222,7 @@ function WaitlistConsentNotice(props: { variant: WaitlistFormVariant }) {
       })}
     >
       {WAITLIST_MARKETING_CONSENT.beforePrivacyPolicyLink}
-      <Link className={consentLinkClassName} reloadDocument to="/privacy">
+      <Link reloadDocument to="/privacy" variant="notice">
         {WAITLIST_MARKETING_CONSENT.privacyPolicyLinkLabel}
       </Link>
       {WAITLIST_MARKETING_CONSENT.afterPrivacyPolicyLink}
