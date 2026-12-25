@@ -7,6 +7,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "~/shared/design-system/primitives";
+import { cn } from "~/shared/design-system/lib";
+import { RECORDING_BLOCK } from "~/shared/visitor-analytics/recording-marks";
 import type { ChangeEvent } from "react";
 
 import { COUNTRIES } from "~/shared/contact/countries";
@@ -32,7 +34,7 @@ export function PhoneField(props: PhoneFieldProps) {
   const describedBy = error ? errorId : undefined;
 
   return (
-    <fieldset className="space-y-2">
+    <fieldset className={cn(RECORDING_BLOCK, "space-y-2")}>
       <legend className="mb-2 text-sm leading-none font-medium text-text-label">
         {PHONE_FIELD_LABEL}
       </legend>
@@ -51,7 +53,7 @@ export function PhoneField(props: PhoneFieldProps) {
           >
             <SelectValue placeholder="+" />
           </SelectTrigger>
-          <SelectContent>
+          <SelectContent className={RECORDING_BLOCK}>
             {COUNTRIES.map((option) => (
               <SelectItem
                 key={option.code}

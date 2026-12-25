@@ -7,6 +7,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "~/shared/design-system/primitives";
+import { cn } from "~/shared/design-system/lib";
+import { RECORDING_BLOCK } from "~/shared/visitor-analytics/recording-marks";
 
 type ChoiceOption = {
   readonly label: string;
@@ -39,7 +41,7 @@ export function ChoiceSelectField(props: ChoiceSelectFieldProps) {
   const errorId = `${id}-error`;
 
   return (
-    <div className="space-y-2">
+    <div className={cn(RECORDING_BLOCK, "space-y-2")}>
       <Label
         className="font-medium text-text-label"
         htmlFor={id}
@@ -61,7 +63,7 @@ export function ChoiceSelectField(props: ChoiceSelectFieldProps) {
         >
           <SelectValue placeholder={placeholder} />
         </SelectTrigger>
-        <SelectContent>
+        <SelectContent className={RECORDING_BLOCK}>
           {options.map((option) => (
             <SelectItem
               key={option.value}

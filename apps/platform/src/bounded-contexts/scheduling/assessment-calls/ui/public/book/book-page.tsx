@@ -1,6 +1,7 @@
 import { SlotPicker } from "~/shared/design-system/calendar";
-import { useDisplayTimeZone } from "~/shared/design-system/lib";
+import { cn, useDisplayTimeZone } from "~/shared/design-system/lib";
 import { Alert, Button } from "~/shared/design-system/primitives";
+import { RECORDING_MASK } from "~/shared/visitor-analytics/recording-marks";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import {
   useCallback,
@@ -188,7 +189,10 @@ function BookingFlow(props: {
 
           {flow.step === "details" && flow.selectedSlot ? (
             <motion.div
-              className="mx-auto flex h-full max-w-md flex-col"
+              className={cn(
+                RECORDING_MASK,
+                "mx-auto flex h-full max-w-md flex-col",
+              )}
               key="step-details"
               {...STEP_TRANSITION}
             >
@@ -207,7 +211,10 @@ function BookingFlow(props: {
           {flow.step === "confirmed" && flow.booking ? (
             <motion.div
               animate={{ opacity: 1, scale: 1 }}
-              className="flex h-full flex-col items-center justify-center py-12 text-center"
+              className={cn(
+                RECORDING_MASK,
+                "flex h-full flex-col items-center justify-center py-12 text-center",
+              )}
               initial={{ opacity: 0, scale: 0.95 }}
               key="step-confirmed"
             >

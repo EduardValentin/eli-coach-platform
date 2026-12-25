@@ -7,6 +7,7 @@ import {
   useClientReducedMotionPreference,
 } from "~/shared/design-system/motion";
 import { Button } from "~/shared/design-system/primitives";
+import { RECORDING_BLOCK } from "~/shared/visitor-analytics/recording-marks";
 import { sendVisitorEvent } from "~/shared/visitor-analytics/visitor-events";
 import { AlertCircle, Loader2, Mail } from "lucide-react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
@@ -119,6 +120,7 @@ export function WaitlistEmailForm(props: WaitlistEmailFormProps) {
                   />
                 </label>
                 <input
+                  className={RECORDING_BLOCK}
                   data-testid="bot-detection-response"
                   name={TURNSTILE_RESPONSE_FIELD}
                   readOnly

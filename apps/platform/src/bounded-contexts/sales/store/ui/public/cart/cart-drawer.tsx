@@ -42,6 +42,10 @@ import {
   type BotDetectionConfig,
   type BotDetectionWidgetProps,
 } from "~/shared/submission-checks/bot-detection";
+import {
+  RECORDING_BLOCK,
+  RECORDING_MASK,
+} from "~/shared/visitor-analytics/recording-marks";
 import type { StoreProduct } from "~/bounded-contexts/sales/store/public/store";
 import {
   formatStoreAmount,
@@ -452,6 +456,7 @@ function PaidCheckoutDetails(
               <CheckboxField
                 checkboxRef={field.ref}
                 checked={field.value}
+                className={RECORDING_BLOCK}
                 disabled={props.isSubmitting}
                 label={
                   <>
@@ -542,7 +547,7 @@ function CartDetailsFields(props: {
   } = props.form;
 
   return (
-    <>
+    <div className={RECORDING_MASK}>
       <div className="mt-7">
         <Label className="mb-2" htmlFor="store-acquisition-email" required>
           Email address
@@ -572,6 +577,7 @@ function CartDetailsFields(props: {
             <CheckboxField
               checkboxRef={field.ref}
               checked={field.value}
+              className={RECORDING_BLOCK}
               disabled={props.isSubmitting}
               error={fieldState.error?.message}
               label={
@@ -598,6 +604,7 @@ function CartDetailsFields(props: {
             <CheckboxField
               checkboxRef={field.ref}
               checked={field.value}
+              className={RECORDING_BLOCK}
               disabled={props.isSubmitting}
               label={STORE_MARKETING_CONSENT}
               layout="statement"
@@ -614,7 +621,7 @@ function CartDetailsFields(props: {
           .
         </p>
       </div>
-    </>
+    </div>
   );
 }
 

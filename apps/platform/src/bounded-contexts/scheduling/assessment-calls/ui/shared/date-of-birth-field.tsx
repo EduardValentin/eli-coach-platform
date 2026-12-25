@@ -7,6 +7,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "~/shared/design-system/primitives";
+import { RECORDING_BLOCK } from "~/shared/visitor-analytics/recording-marks";
 import { Calendar as CalendarIcon } from "lucide-react";
 import { useState } from "react";
 
@@ -60,7 +61,7 @@ export function DateOfBirthField(props: DateOfBirthFieldProps) {
   };
 
   return (
-    <div className="space-y-2">
+    <div className={cn(RECORDING_BLOCK, "space-y-2")}>
       <Label className="font-medium text-text-label" htmlFor={id} required>
         {label}
       </Label>
@@ -89,7 +90,7 @@ export function DateOfBirthField(props: DateOfBirthFieldProps) {
           </button>
         </PopoverTrigger>
         <PopoverContent
-          className="w-auto"
+          className={cn(RECORDING_BLOCK, "w-auto")}
           collisionPadding={{ top: FIXED_HEADER_CLEARANCE_PX }}
         >
           <div className="w-80">
@@ -98,6 +99,7 @@ export function DateOfBirthField(props: DateOfBirthFieldProps) {
               defaultMonth={
                 selected ?? atNoonUtc(yearsBefore(today, DEFAULT_YEARS_BACK))
               }
+              captionListClassName={RECORDING_BLOCK}
               disabled={{ after: atNoonUtc(latestAllowed) }}
               onSelect={choose}
               selected={selected}

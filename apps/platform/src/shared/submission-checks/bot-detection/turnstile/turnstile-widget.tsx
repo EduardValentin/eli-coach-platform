@@ -1,4 +1,5 @@
 import { TURNSTILE_RESPONSE_FIELD } from "~/shared/submission-checks/bot-detection/bot-detection-contract";
+import { RECORDING_BLOCK } from "~/shared/visitor-analytics/recording-marks";
 import {
   type TurnstileChallengeHandle,
   useTurnstileWidget,
@@ -26,6 +27,7 @@ export function TurnstileWidget(props: TurnstileWidgetProps) {
   return (
     <div
       aria-hidden="true"
+      className={RECORDING_BLOCK}
       data-action={props.action}
       data-response-field-name={TURNSTILE_RESPONSE_FIELD}
       data-size="invisible"
