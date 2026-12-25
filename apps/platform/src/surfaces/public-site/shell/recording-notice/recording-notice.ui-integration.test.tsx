@@ -157,6 +157,21 @@ describe("recording notice: the first ask", () => {
     expect(queryNotice()).not.toBeInTheDocument();
   });
 
+  it("opens nothing from the footer in a window the analytics dashboard has switched off", async () => {
+    // arrange
+    const user = setupUser();
+    window.name = "umami.disabled";
+    renderSite({ entry: "/" });
+
+    // act
+    await user.click(
+      screen.getByRole("button", { name: "Analytics preferences" }),
+    );
+
+    // assert
+    expect(queryNotice()).not.toBeInTheDocument();
+  });
+
   it("asks nothing and offers no preferences when analytics is not configured", () => {
     // arrange
     renderSite({ analytics: "not-configured", entry: "/" });

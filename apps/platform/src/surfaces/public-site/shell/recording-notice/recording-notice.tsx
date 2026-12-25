@@ -54,7 +54,8 @@ export function RecordingNotice({ config }: { config: RecorderConfig }) {
 
   const isFirstAskDue =
     isPageIdle && preferences.answer === null && isRecordablePath(pathname);
-  const isRendered = preferences.isOpen || isFirstAskDue;
+  const isRendered =
+    (preferences.isOpen || isFirstAskDue) && !isRecordingOffInThisWindow();
   const isWaitingToAppear =
     isRendered &&
     !preferences.isOpen &&
@@ -63,13 +64,7 @@ export function RecordingNotice({ config }: { config: RecorderConfig }) {
     visitClearOfHeroControls !== visit;
   const isShown = isRendered && !isWaitingToAppear;
 
-  useEffect(
-    () =>
-      isRecordingOffInThisWindow()
-        ? undefined
-        : whenIdle(() => setIsPageIdle(true)),
-    [],
-  );
+  useEffect(() => whenIdle(() => setIsPageIdle(true)), []);
 
   // On a phone the card would cover the landing page's sign-up form and video
   // controls, so on every arrival there the first ask waits out of sight,
