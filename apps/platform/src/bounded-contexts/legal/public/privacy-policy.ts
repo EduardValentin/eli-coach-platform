@@ -103,6 +103,9 @@ const anspdcpComplaintGuidanceLink = {
   scope: "external",
 } as const satisfies LegalLink;
 
+const ANALYTICS_CONSENT_FOOTER_ROUTE =
+  'You can also withdraw your consent to optional analytics through "Analytics preferences" in the footer.';
+
 const privacyPageLink = {
   href: "/privacy",
   label: "/privacy",
@@ -156,7 +159,8 @@ export const PRIVACY_POLICY = {
           content: [
             "For privacy questions, rights requests, or withdrawal of consent, email ",
             privacyEmailLink,
-            ".",
+            ". ",
+            ANALYTICS_CONSENT_FOOTER_ROUTE,
           ],
         },
       ],
@@ -605,21 +609,41 @@ export const PRIVACY_POLICY = {
         {
           kind: "paragraph",
           content: [
-            "Evoa Fitness also records how the public pages are used: how long a page stays open in view, which sections of the home page are reached and for how long, when the waitlist form is started and sent, and when a waitlist email address is confirmed. What you type into a form is never recorded by visitor analytics.",
+            "Evoa Fitness also records how the public pages are used: how long a page stays open in view, which sections of the home page are reached and for how long, when the waitlist form is started and sent, and when a waitlist email address is confirmed. These signals do not include what you type into a form.",
           ],
         },
         {
           kind: "paragraph",
           content: [
-            "Visitor analytics uses no cookies and stores nothing in your browser. It runs on the public pages only and never in the client or coach areas.",
+            "Only if you allow optional analytics in the notice, Umami also keeps a replay of your visit, and where you click and scroll, on the home, pricing, blog, privacy, terms and call booking pages and the Store catalog and product pages. A replay holds those pages as they were shown to you, with your clicks, scrolling and pointer movement. What you type is replaced by asterisks before it leaves your browser, and personal details shown on the booking and Store pages are masked. The client and coach areas are never included. If you decline or do not answer, none of this is collected.",
           ],
         },
         {
           kind: "paragraph",
           content: [
-            "Evoa Fitness uses visitor analytics to understand and improve the public website on the basis of legitimate interests under ",
+            "Your answer to the notice is kept in your browser's local storage for 6 months, so that you are not asked again. Keeping it is strictly necessary to remember your choice, and it is not sent to Evoa Fitness.",
+          ],
+        },
+        {
+          kind: "paragraph",
+          content: [
+            "Visitor analytics uses no cookies. It runs on the public pages only and never in the client or coach areas.",
+          ],
+        },
+        {
+          kind: "paragraph",
+          content: [
+            "Evoa Fitness records page views and how the public pages are used, to understand and improve the public website, on the basis of legitimate interests under ",
             gdprLegitimateInterestsLink,
-            ". The records are kept for 24 months and then deleted.",
+            ". Those records are kept for 24 months and then deleted.",
+          ],
+        },
+        {
+          kind: "paragraph",
+          content: [
+            "Replays and click and scroll positions are processed only with your consent under ",
+            gdprConsentLink,
+            '. You can withdraw it at any time through "Analytics preferences" in the footer, which does not affect processing that was lawful before withdrawal. Replays are deleted after 30 days, and click and scroll positions are kept for 24 months.',
           ],
         },
       ],
@@ -726,7 +750,10 @@ export const PRIVACY_POLICY = {
               "Order, invoice, and accounting records are kept for the period required by Romanian accounting and fiscal law.",
             ],
             [
-              "Visitor analytics records are retained for 24 months and then deleted.",
+              "Visitor analytics records are retained for 24 months and then deleted, except replays of visits, which are deleted after 30 days.",
+            ],
+            [
+              "Your answer to the optional analytics notice stays in your browser for 6 months, unless you clear your browser storage earlier.",
             ],
             ["Operational logs use a 30-day retention period."],
             [
@@ -801,7 +828,8 @@ export const PRIVACY_POLICY = {
           content: [
             "Email ",
             privacyEmailLink,
-            " to make a request. Evoa Fitness may need enough information to verify the requester and locate the relevant record. Withdrawal does not affect processing that was lawful before it was withdrawn.",
+            " to make a request. Evoa Fitness may need enough information to verify the requester and locate the relevant record. Withdrawal does not affect processing that was lawful before it was withdrawn. ",
+            ANALYTICS_CONSENT_FOOTER_ROUTE,
           ],
         },
       ],
