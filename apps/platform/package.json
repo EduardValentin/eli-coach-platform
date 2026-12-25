@@ -15,7 +15,7 @@
     "store:cover": "tsx tooling/render-product-cover-cli.ts",
     "terms:pdf": "tsx tooling/legal/generate-website-and-store-terms-pdf.ts",
     "start:local": "set -a; . ../../.env; set +a; node ./server.mjs ./build/server/index.js",
-    "test:e2e": "tsx e2e/support/start-run.ts",
+    "test:e2e": "node --import tsx e2e/support/start-run.ts",
     "typecheck": "react-router typegen && tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {

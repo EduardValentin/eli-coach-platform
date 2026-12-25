@@ -79,7 +79,7 @@ const WORKERS_WITH_COUNT = /^(?:--workers=|-j)(.*)$/;
 const WORKERS_PROBLEM = "--workers needs a positive whole number.";
 const MISSING_DEV_DATABASE_NAME =
   "DATABASE_NAME is not set in the repo root .env. The e2e suite names its databases after the dev database.";
-const INTERRUPTIONS = ["SIGINT", "SIGTERM"] as const;
+const INTERRUPTIONS = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
 const buildTemplateScriptPath = resolve(
   platformDirectory,
   "db/scripts/build-e2e-template.sh",
@@ -310,6 +310,8 @@ function runPlaywright(run: PlaywrightRun): Promise<number> {
     let interrupted = false;
 
     // The launcher outlives an interruption so that it still cleans up.
+    // That is why package.json starts it with node: the tsx command kills it
+    // when Ctrl-C and pnpm's own signal arrive together.
     // Playwright stops its app servers on SIGINT only, and only on the first.
     for (const signal of INTERRUPTIONS) {
       process.on(signal, () => {
