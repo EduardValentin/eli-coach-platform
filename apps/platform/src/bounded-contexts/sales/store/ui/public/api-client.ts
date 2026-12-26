@@ -2,6 +2,7 @@ import { appUrl } from "~/shared/http/base-path";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useFetcher } from "react-router";
 import { STORE_API_PATHS } from "~/bounded-contexts/sales/store/public/paths";
+import { createRandomUuid } from "./random-uuid";
 import {
   storeAcquisitionResponseSchema,
   storeCatalogResponseSchema,
@@ -151,7 +152,7 @@ function useKeyedSubmissionFetcher<Response>(options: {
   parseResponse: (data: unknown) => Response;
 }) {
   const { action, parseResponse } = options;
-  const [fetcherKey, setFetcherKey] = useState(createFetcherKey);
+  const [fetcherKey, setFetcherKey] = useState(createRandomUuid);
   const fetcher = useFetcher<unknown>({ key: fetcherKey });
   const { data, state, submit: fetcherSubmit } = fetcher;
   const isSubmitting = state === "submitting";
@@ -166,7 +167,7 @@ function useKeyedSubmissionFetcher<Response>(options: {
     [action, fetcherSubmit],
   );
   const reset = useCallback(() => {
-    setFetcherKey(createFetcherKey());
+    setFetcherKey(createRandomUuid());
   }, []);
 
   return {
@@ -227,10 +228,6 @@ function parseStoreDownloadContents(data: unknown): StoreDownloadContents {
     case "temporarily_unavailable":
       return { status: "unconfirmed" };
   }
-}
-
-function createFetcherKey(): string {
-  return globalThis.crypto.randomUUID();
 }
 
 function createStoreServerErrorResponse(): StoreAcquisitionResponse {

@@ -30,6 +30,7 @@ import {
   useStoreAcquisitionFetcher,
   useStoreCheckoutFetcher,
 } from "../api-client";
+import { createRandomUuid } from "../random-uuid";
 
 type UseStoreCartCheckoutOptions = {
   botDetection: BotDetectionConfig;
@@ -52,7 +53,7 @@ export function useStoreCartCheckout(options: UseStoreCartCheckoutOptions) {
     (cart) => cart.rememberCheckoutDetails,
   );
   const [flow, setFlow] = useState<AcquisitionFlowState>(() => ({
-    idempotencyKey: createIdempotencyKey(),
+    idempotencyKey: createRandomUuid(),
     step: "cart",
   }));
   const flowRef = useRef(flow);
@@ -88,7 +89,7 @@ export function useStoreCartCheckout(options: UseStoreCartCheckoutOptions) {
     const { effects, state } = reduceAcquisitionFlow(
       flowRef.current,
       event,
-      createIdempotencyKey,
+      createRandomUuid,
     );
 
     flowRef.current = state;
@@ -179,7 +180,7 @@ export function useStoreCartCheckout(options: UseStoreCartCheckoutOptions) {
         reduceAcquisitionFlow(
           flow,
           { type: "reset-after-close" },
-          createIdempotencyKey,
+          createRandomUuid,
         ).state,
       );
       clearErrors();
@@ -192,7 +193,7 @@ export function useStoreCartCheckout(options: UseStoreCartCheckoutOptions) {
       resolveCheckoutError(checkout.response, options.products),
     showCart: () => {
       setFlow(
-        reduceAcquisitionFlow(flow, { type: "show-cart" }, createIdempotencyKey)
+        reduceAcquisitionFlow(flow, { type: "show-cart" }, createRandomUuid)
           .state,
       );
     },
@@ -200,11 +201,8 @@ export function useStoreCartCheckout(options: UseStoreCartCheckoutOptions) {
       acquisition.reset();
       checkout.reset();
       setFlow(
-        reduceAcquisitionFlow(
-          flow,
-          { type: "show-details" },
-          createIdempotencyKey,
-        ).state,
+        reduceAcquisitionFlow(flow, { type: "show-details" }, createRandomUuid)
+          .state,
       );
     },
     step: flow.step,
@@ -255,8 +253,4 @@ function useOpeningCheckoutState() {
       window.location.assign(checkoutUrl);
     },
   };
-}
-
-function createIdempotencyKey(): string {
-  return globalThis.crypto.randomUUID();
 }
