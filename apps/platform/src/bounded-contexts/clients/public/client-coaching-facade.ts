@@ -21,6 +21,21 @@ export type ClientCoachingDto = {
   primaryGoalOptions: string[];
 };
 
+export type ClientNutritionFactsDto = {
+  clientId: string;
+  weightKg: number | null;
+  heightCm: number | null;
+  activityLevel:
+    "Mostly sitting" | "Lightly active" | "Active" | "Very active" | null;
+  healthFlags: {
+    chronicCondition: boolean;
+    chronicMedication: boolean;
+    pregnant: boolean;
+    postpartum: boolean;
+    breastfeeding: boolean;
+  };
+};
+
 export type ClientEquipmentSaveDto = {
   clientId: string;
   equipment: string[];
@@ -39,6 +54,7 @@ export type ClientEquipmentSaveOutcomeDto = {
 
 export interface ClientCoachingFacade {
   coachingOf(clientId: string): Promise<ClientCoachingDto>;
+  nutritionFactsOf(clientId: string): Promise<ClientNutritionFactsDto>;
   saveEquipment(
     save: ClientEquipmentSaveDto,
   ): Promise<ClientEquipmentSaveOutcomeDto>;

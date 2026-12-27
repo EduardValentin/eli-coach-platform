@@ -5,6 +5,7 @@ import type {
   ClientCoachingFacade,
   ClientEquipmentSaveDto,
   ClientEquipmentSaveOutcomeDto,
+  ClientNutritionFactsDto,
 } from "~/bounded-contexts/clients/public/client-coaching-facade";
 
 import { ClientsClientCoachingAdapter } from "./clients-client-coaching-adapter.server";
@@ -47,6 +48,22 @@ class ClientCoachingFacadeDouble implements ClientCoachingFacade {
     this.asked.push(clientId);
 
     return this.coaching;
+  }
+
+  async nutritionFactsOf(clientId: string): Promise<ClientNutritionFactsDto> {
+    return {
+      clientId,
+      weightKg: null,
+      heightCm: null,
+      activityLevel: null,
+      healthFlags: {
+        chronicCondition: false,
+        chronicMedication: false,
+        pregnant: false,
+        postpartum: false,
+        breastfeeding: false,
+      },
+    };
   }
 
   async saveEquipment(

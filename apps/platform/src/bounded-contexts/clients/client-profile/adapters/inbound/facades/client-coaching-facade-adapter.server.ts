@@ -1,6 +1,8 @@
 import type {
   ClientCoaching,
+  ClientNutritionFacts,
   ReadClientCoachingUseCase,
+  ReadClientNutritionFactsUseCase,
   SaveClientEquipmentUseCase,
 } from "~/bounded-contexts/clients/client-profile/domain/client-coaching";
 import type {
@@ -8,11 +10,13 @@ import type {
   ClientCoachingFacade,
   ClientEquipmentSaveDto,
   ClientEquipmentSaveOutcomeDto,
+  ClientNutritionFactsDto,
 } from "~/bounded-contexts/clients/public/client-coaching-facade";
 import type { UnitOfWork } from "~/shared/http/unit-of-work";
 
 type ClientCoachingFacadeAdapterOptions = {
   readClientCoachingUseCase: ReadClientCoachingUseCase;
+  readClientNutritionFactsUseCase: ReadClientNutritionFactsUseCase;
   saveClientEquipmentUseCase: SaveClientEquipmentUseCase;
   unitOfWork: UnitOfWork;
 };
@@ -24,6 +28,14 @@ export class ClientCoachingFacadeAdapter implements ClientCoachingFacade {
     return this.coachingDtoOf(
       await this.options.unitOfWork(() =>
         this.options.readClientCoachingUseCase.execute(clientId),
+      ),
+    );
+  }
+
+  async nutritionFactsOf(clientId: string): Promise<ClientNutritionFactsDto> {
+    return this.nutritionFactsDtoOf(
+      await this.options.unitOfWork(() =>
+        this.options.readClientNutritionFactsUseCase.execute(clientId),
       ),
     );
   }
@@ -59,6 +71,26 @@ export class ClientCoachingFacadeAdapter implements ClientCoachingFacade {
         exclusive: option.exclusive,
       })),
       primaryGoalOptions: [...coaching.primaryGoalOptions],
+    };
+  }
+
+  private nutritionFactsDtoOf(
+    facts: ClientNutritionFacts,
+  ): ClientNutritionFactsDto {
+    const { healthFlags } = facts;
+
+    return {
+      clientId: facts.clientId,
+      weightKg: facts.weightKg,
+      heightCm: facts.heightCm,
+      activityLevel: facts.activityLevel,
+      healthFlags: {
+        chronicCondition: healthFlags.chronicCondition,
+        chronicMedication: healthFlags.chronicMedication,
+        pregnant: healthFlags.pregnant,
+        postpartum: healthFlags.postpartum,
+        breastfeeding: healthFlags.breastfeeding,
+      },
     };
   }
 }

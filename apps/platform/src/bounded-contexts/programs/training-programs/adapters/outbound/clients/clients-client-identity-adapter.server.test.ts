@@ -31,6 +31,7 @@ describe("ClientsClientIdentityAdapter.find", () => {
         firstName: "Ana",
         lastName: "Popescu",
         email: "ana@example.com",
+        dateOfBirth: "1992-05-14",
         gender,
       });
       const clientsClientIdentityAdapter = new ClientsClientIdentityAdapter(

@@ -13,7 +13,7 @@ const IDENTITY: ClientIdentity = {
   firstName: "Ana",
   lastName: "Popescu",
   email: "ana@example.com",
-  dateOfBirth: "1994-03-14",
+  dateOfBirth: "1992-05-14",
   gender: "female",
   country: "RO",
   phone: "+40700000000",
@@ -39,7 +39,7 @@ function clientLookupFacadeAdapterOver(identity: ClientIdentity | null) {
 
 describe("ClientLookupFacadeAdapter.identityOf", () => {
   it.each(["female", "male", "prefer_not_to_say"] as const)(
-    "answers who she is with her name, email and %s gender, and nothing else of her identity",
+    "answers who she is with her name, email, date of birth and %s gender, and nothing else of her identity",
     async (gender) => {
       // arrange
       const clientLookupFacadeAdapter = clientLookupFacadeAdapterOver({
@@ -56,6 +56,7 @@ describe("ClientLookupFacadeAdapter.identityOf", () => {
         firstName: "Ana",
         lastName: "Popescu",
         email: "ana@example.com",
+        dateOfBirth: "1992-05-14",
         gender,
       });
     },
