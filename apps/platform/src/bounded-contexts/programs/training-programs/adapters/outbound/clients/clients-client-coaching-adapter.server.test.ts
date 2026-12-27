@@ -63,6 +63,7 @@ class ClientCoachingFacadeDouble implements ClientCoachingFacade {
         postpartum: false,
         breastfeeding: false,
       },
+      mealHabits: null,
     };
   }
 

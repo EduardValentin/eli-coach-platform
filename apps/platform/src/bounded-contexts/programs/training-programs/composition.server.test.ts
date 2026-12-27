@@ -268,6 +268,7 @@ function createHandles() {
           postpartum: false,
           breastfeeding: false,
         },
+        mealHabits: null,
       }),
       saveEquipment: vi.fn().mockResolvedValue({ status: "saved" }),
     },

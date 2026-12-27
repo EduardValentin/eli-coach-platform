@@ -39,6 +39,8 @@ export {
 export {
   clearsSafetyScreening,
   reportedHealthFlags,
+  reportedMealHabits,
+  type MealHabits,
   type OnboardingSubmission,
   type ReportedHealthFlags,
 } from "./onboarding-submission";

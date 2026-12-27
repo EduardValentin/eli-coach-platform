@@ -28,6 +28,7 @@ function facadesOver(
           heightCm: null,
           activityLevel: "Lightly active",
           healthFlags: HEALTH_FLAGS,
+          mealHabits: null,
         }),
       ),
     },

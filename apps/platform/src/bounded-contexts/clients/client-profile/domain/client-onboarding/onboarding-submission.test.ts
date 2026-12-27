@@ -5,6 +5,7 @@ import {
   type OnboardingAnswersByForm,
   type OnboardingFormAnswers,
 } from "./onboarding-answers";
+import { findOnboardingField } from "./onboarding-schema";
 import {
   ageOn,
   clearsSafetyScreening,
@@ -17,6 +18,7 @@ import {
   PARQ_MIN_AGE,
   PARQ_QUESTION_IDS,
   reportedHealthFlags,
+  reportedMealHabits,
   screeningOutcome,
   withholdsNutritionAdvice,
 } from "./onboarding-submission";
@@ -50,6 +52,15 @@ function answersWithCycle(
 ): OnboardingAnswersByForm {
   const answers = emptyAnswers();
   answers["cycle-context"] = cycle;
+
+  return answers;
+}
+
+function answersWithNutrition(
+  nutrition: OnboardingFormAnswers,
+): OnboardingAnswersByForm {
+  const answers = emptyAnswers();
+  answers["nutrition-lifestyle"] = nutrition;
 
   return answers;
 }
@@ -414,6 +425,114 @@ describe("reportedHealthFlags", () => {
 
     // assert
     expect(flags).toEqual({ ...NO_FLAGS, ...set });
+  });
+});
+
+describe("reportedMealHabits", () => {
+  const MEAL_ANSWERS = {
+    mealsPerDay: "Three",
+    snacksPerDay: "One",
+    firstMeal: "7–9am",
+    lastMeal: "6–8pm",
+  };
+
+  const MEAL_QUESTION_IDS = Object.keys(MEAL_ANSWERS);
+
+  it.each([
+    ["mealsPerDay", "One", { mainMeals: 1 }],
+    ["mealsPerDay", "Two", { mainMeals: 2 }],
+    ["mealsPerDay", "Three", { mainMeals: 3 }],
+    ["mealsPerDay", "Four or more", { mainMeals: 4 }],
+    ["snacksPerDay", "None", { snacks: 0 }],
+    ["snacksPerDay", "One", { snacks: 1 }],
+    ["snacksPerDay", "Two", { snacks: 2 }],
+    ["snacksPerDay", "Three or more", { snacks: 3 }],
+    ["firstMeal", "Before 7am", { firstMeal: "before-7" }],
+    ["firstMeal", "7–9am", { firstMeal: "7-to-9" }],
+    ["firstMeal", "9–11am", { firstMeal: "9-to-11" }],
+    ["firstMeal", "After 11am", { firstMeal: "after-11" }],
+    ["firstMeal", "I usually skip it", { firstMeal: "skipped" }],
+    ["lastMeal", "Before 6pm", { lastMeal: "before-18" }],
+    ["lastMeal", "6–8pm", { lastMeal: "18-to-20" }],
+    ["lastMeal", "8–10pm", { lastMeal: "20-to-22" }],
+    ["lastMeal", "After 10pm", { lastMeal: "after-22" }],
+  ])("reads %s answered %s", (questionId, answer, expected) => {
+    // arrange
+    const answers = answersWithNutrition({
+      ...MEAL_ANSWERS,
+      [questionId]: answer,
+    });
+
+    // act
+    const habits = reportedMealHabits(answers);
+
+    // assert
+    expect(habits).toEqual({
+      mainMeals: 3,
+      snacks: 1,
+      firstMeal: "7-to-9",
+      lastMeal: "18-to-20",
+      ...expected,
+    });
+  });
+
+  it.each(MEAL_QUESTION_IDS)(
+    "recognises every option the onboarding form offers for %s",
+    (questionId) => {
+      // arrange
+      const offered = (findOnboardingField(questionId)?.options ?? []).map(
+        ({ value }) => value,
+      );
+
+      // act
+      const unrecognised = offered.filter(
+        (value) =>
+          reportedMealHabits(
+            answersWithNutrition({ ...MEAL_ANSWERS, [questionId]: value }),
+          ) === null,
+      );
+
+      // assert
+      expect(offered).not.toEqual([]);
+      expect(unrecognised).toEqual([]);
+    },
+  );
+
+  it.each(MEAL_QUESTION_IDS)(
+    "reports no meal habits when one of the four answers is missing: %s",
+    (questionId) => {
+      // arrange
+      const answers = answersWithNutrition(
+        Object.fromEntries(
+          Object.entries(MEAL_ANSWERS).filter(([id]) => id !== questionId),
+        ),
+      );
+
+      // act
+      const habits = reportedMealHabits(answers);
+
+      // assert
+      expect(habits).toBeNull();
+    },
+  );
+
+  it.each([
+    ["an option the form does not offer", "Whenever"],
+    ["the name of an object member", "constructor"],
+    ["a list", ["Three"]],
+    ["null", null],
+  ])("reports no meal habits when an answer is %s", (_label, answer) => {
+    // arrange
+    const answers = answersWithNutrition({
+      ...MEAL_ANSWERS,
+      mealsPerDay: answer,
+    });
+
+    // act
+    const habits = reportedMealHabits(answers);
+
+    // assert
+    expect(habits).toBeNull();
   });
 });
 

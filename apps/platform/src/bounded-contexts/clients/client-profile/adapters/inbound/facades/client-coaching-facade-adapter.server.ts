@@ -77,7 +77,7 @@ export class ClientCoachingFacadeAdapter implements ClientCoachingFacade {
   private nutritionFactsDtoOf(
     facts: ClientNutritionFacts,
   ): ClientNutritionFactsDto {
-    const { healthFlags } = facts;
+    const { healthFlags, mealHabits } = facts;
 
     return {
       clientId: facts.clientId,
@@ -90,6 +90,12 @@ export class ClientCoachingFacadeAdapter implements ClientCoachingFacade {
         pregnant: healthFlags.pregnant,
         postpartum: healthFlags.postpartum,
         breastfeeding: healthFlags.breastfeeding,
+      },
+      mealHabits: mealHabits && {
+        mainMeals: mealHabits.mainMeals,
+        snacks: mealHabits.snacks,
+        firstMeal: mealHabits.firstMeal,
+        lastMeal: mealHabits.lastMeal,
       },
     };
   }
