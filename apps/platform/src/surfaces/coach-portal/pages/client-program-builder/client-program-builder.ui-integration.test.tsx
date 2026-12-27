@@ -576,6 +576,129 @@ describe("the program builder", () => {
   });
 });
 
+describe("Daily targets in the program builder", () => {
+  const DAILY_TARGETS_HASH = "#daily-targets";
+
+  function nutritionFacts(
+    known: Partial<
+      Extract<ProgramDraftView, { state: "draft" }>["nutritionFacts"]
+    >,
+  ) {
+    const view = draftView();
+    if (view.state !== "draft") throw new Error("The view holds no draft");
+
+    return { ...view.nutritionFacts, ...known };
+  }
+
+  it("opens Daily targets from the section list, naming the place Nutrition", async () => {
+    // arrange
+    const user = await renderBuilder();
+    expect(
+      within(sectionList()).getByRole("list", { name: "Nutrition" }),
+    ).toContainElement(railEntry(/^Daily targets$/));
+
+    // act
+    await user.click(railEntry(/^Daily targets$/));
+
+    // assert
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Nutrition" }),
+    ).toBeInTheDocument();
+    expect(router.state.location.hash).toBe(DAILY_TARGETS_HASH);
+    expect(
+      within(screen.getByRole("navigation", { name: "Breadcrumb" })).getByRole(
+        "button",
+        { name: "Overview" },
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Daily targets" }),
+    ).toBeInTheDocument();
+    expect(document.title).toBe("Nutrition · Jane Doe | Evoa");
+    expect(railEntry(/^Daily targets$/)).toHaveAttribute(
+      "aria-current",
+      "true",
+    );
+    expect(railEntry(/^Overview/)).not.toHaveAttribute("aria-current");
+  });
+
+  it("opens Daily targets again after a reload at its address", async () => {
+    // arrange, act
+    await renderBuilder({ hash: DAILY_TARGETS_HASH });
+
+    // assert
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Nutrition" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Daily targets" }),
+    ).toBeInTheDocument();
+  });
+
+  it("shows her age, height and weight, with a dash for a missing one", async () => {
+    // arrange
+    storedView = draftView({
+      nutritionFacts: nutritionFacts({ heightCm: 180, weightKg: null }),
+    });
+
+    // act
+    await renderBuilder({ hash: DAILY_TARGETS_HASH });
+
+    // assert
+    expect(screen.getByText("34 years")).toBeInTheDocument();
+    expect(screen.getByText("180 cm")).toBeInTheDocument();
+    expect(screen.getByText("— kg")).toBeInTheDocument();
+    expect(screen.getByText("Weight not known")).toBeInTheDocument();
+    expect(screen.queryByText("Height not known")).not.toBeInTheDocument();
+  });
+
+  it("offers no nutrition place among the texts, and opens the overview texts from it", async () => {
+    // arrange
+    const user = await renderBuilder({ hash: DAILY_TARGETS_HASH });
+
+    // act
+    await user.click(screen.getByRole("tab", { name: "Texts" }));
+
+    // assert
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Overview" }),
+    ).toBeInTheDocument();
+    expect(document.title).toBe("Texts · Overview · Jane Doe | Evoa");
+    expect(railEntry(/^Overview/)).toHaveAttribute("aria-current", "true");
+    expect(
+      within(sectionList()).queryByRole("button", { name: "Daily targets" }),
+    ).not.toBeInTheDocument();
+    expect(
+      within(sectionList()).queryByText("Nutrition"),
+    ).not.toBeInTheDocument();
+  });
+
+  it("closes the section list on a phone once Daily targets is chosen", async () => {
+    // arrange
+    stubScreen("phone");
+    const user = await renderBuilder();
+    await user.click(screen.getByRole("button", { name: "Program sections" }));
+    const outline = await screen.findByRole("dialog", {
+      name: "Program outline",
+    });
+
+    // act
+    await user.click(
+      within(outline).getByRole("button", { name: "Daily targets" }),
+    );
+
+    // assert
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("dialog", { name: "Program outline" }),
+      ).not.toBeInTheDocument(),
+    );
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Nutrition" }),
+    ).toBeInTheDocument();
+  });
+});
+
 describe("focus and title as the plan changes", () => {
   it("moves focus to the place heading once the last block is removed and again after using the suggestion", async () => {
     // arrange
@@ -4718,7 +4841,10 @@ function chooseLanguage(
   return chooseOption(user, "Language", language);
 }
 
-async function renderBuilder(options?: RenderOptions) {
+async function renderBuilder({
+  hash = "",
+  ...options
+}: RenderOptions & { hash?: string } = {}) {
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
   router = createMemoryRouter(
     [
@@ -4768,7 +4894,7 @@ async function renderBuilder(options?: RenderOptions) {
         path: "/coach/training/exercises/:exerciseId",
       },
     ],
-    { initialEntries: [programBuilderPath(CLIENT_ID)] },
+    { initialEntries: [`${programBuilderPath(CLIENT_ID)}${hash}`] },
   );
 
   render(

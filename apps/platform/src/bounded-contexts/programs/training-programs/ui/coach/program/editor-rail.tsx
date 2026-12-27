@@ -30,6 +30,7 @@ import {
 } from "./block-parts";
 import { modeLocation, type EditorMode } from "./editor-mode";
 import {
+  DAILY_TARGETS,
   isSameSection,
   OVERVIEW,
   sectionHash,
@@ -266,6 +267,31 @@ function BlockEntry({
   );
 }
 
+function DailyTargetsEntry({
+  current,
+  onClick,
+}: {
+  current: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <li>
+      <button
+        aria-current={current ? "true" : undefined}
+        className={cn(
+          railEntryVariants({ state: current ? "current" : "idle" }),
+          "p-3 text-text-primary",
+          { "font-semibold": current, "font-medium": !current },
+        )}
+        onClick={onClick}
+        type="button"
+      >
+        Daily targets
+      </button>
+    </li>
+  );
+}
+
 /** Space follows a link as Enter does, since a tab is pressed with either. */
 function followOnSpace(event: KeyboardEvent<HTMLAnchorElement>) {
   if (event.key !== " ") return;
@@ -387,6 +413,14 @@ export function EditorRail({
               </li>
             )}
           </RailGroup>
+          {structure && (
+            <RailGroup title="Nutrition">
+              <DailyTargetsEntry
+                current={isSameSection(DAILY_TARGETS, selected)}
+                onClick={() => onSelect(DAILY_TARGETS)}
+              />
+            </RailGroup>
+          )}
         </nav>
       </TabsContent>
     </Tabs>
