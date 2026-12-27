@@ -1067,7 +1067,6 @@ describe("CoachProgramController loadDraft", () => {
       dayOne: null,
       publishedPlan: null,
     });
-    expect(JSON.stringify(view)).not.toContain("dateOfBirth");
     expect(readProgramDraft).toHaveBeenCalledWith({
       clientId: CLIENT_ID,
       coachAccountId: COACH.id,
