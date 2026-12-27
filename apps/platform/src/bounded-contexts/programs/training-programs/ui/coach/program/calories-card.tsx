@@ -150,7 +150,7 @@ function ActivityRow({ calculation, targets, onChange }: TargetProps) {
       <label className={ROW_LABEL_CLASS} htmlFor={id}>
         Activity
       </label>
-      <div className="ml-auto w-52">
+      <div className="ml-auto min-w-52">
         <OptionSelect
           id={id}
           onChange={(level) =>
@@ -254,7 +254,7 @@ function AdjustmentRow({ calculation, targets, onChange }: TargetProps) {
       <span className={ROW_LABEL_CLASS}>Adjustment</span>
       <div className="ml-auto flex gap-2">
         {field}
-        <div className="w-26">
+        <div className="min-w-26">
           <OptionSelect
             describedBy={flipProblem ? flipProblemId : undefined}
             disabled={disabled}
