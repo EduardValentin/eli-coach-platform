@@ -28,6 +28,7 @@ import {
 import { clientAction as editFood } from "~/bounded-contexts/programs/nutrition-library/adapters/inbound/http/foods/food";
 import { clientAction as createFood } from "~/bounded-contexts/programs/nutrition-library/adapters/inbound/http/foods/foods";
 import type {
+  FoodRequest,
   FoodView,
   NutritionTagView,
 } from "~/bounded-contexts/programs/nutrition-library/public/foods";
@@ -80,11 +81,41 @@ const SALMON: FoodView = {
   allergens: null,
 };
 
-const LIBRARY = [OATS, SALMON];
+const YOGURT: FoodView = {
+  id: "3c4d5e6f-7a8b-4c9d-8e1f-2a3b4c5d6e7f",
+  name: "Yogurt",
+  category: "protein",
+  icon: "dairy",
+  kcal: 59,
+  protein: 10,
+  carb: 3.6,
+  fat: 0.4,
+  defaultPortionGrams: 150,
+  tagIds: [],
+  allergens: ["milk"],
+};
+
+const RICE: FoodView = {
+  id: "4d5e6f7a-8b9c-4d1e-9f2a-3b4c5d6e7f8a",
+  name: "Rice",
+  category: "carb",
+  icon: "grain",
+  kcal: 130,
+  protein: 2.7,
+  carb: 28,
+  fat: 0.3,
+  defaultPortionGrams: 180,
+  tagIds: [],
+  allergens: [],
+};
+
+const LIBRARY = [OATS, SALMON, YOGURT, RICE];
 const UNKNOWN_ID = "9e8d7c6b-5a49-4382-9716-a5b4c3d2e1f0";
 const SAVE_FAILED = "We couldn't save the food. Try again in a moment.";
 const MACRO_PROBLEM = "Enter a value from 0 to 9,999.99";
 const PORTION_PROBLEM = "Enter whole grams up to 99,999";
+const NOT_CHECKED = "Not checked";
+const ALLERGEN_PROBLEM = "Pick an allergen from the list, or clear this text";
 
 const server = setupServer();
 
@@ -543,6 +574,368 @@ describe("editing a food", () => {
     },
   );
 });
+
+describe("a food's allergens", () => {
+  it("starts a new food as not checked, which can be saved", async () => {
+    // arrange
+    acceptSaves();
+    const user = await renderEditor(NEW_FOOD_PATH);
+
+    // assert
+    expect(screen.getByText(NOT_CHECKED)).toBeInTheDocument();
+    expect(allergensField()).toHaveAccessibleDescription(NOT_CHECKED);
+    expect(noAllergens()).not.toBeChecked();
+
+    // act
+    await enter(user, "Name (required)", "Chicken breast");
+    await user.click(screen.getByRole("button", { name: "Create food" }));
+
+    // assert
+    await waitFor(() => expect(sentAllergens()).toEqual([null]));
+  });
+
+  it("picks several allergens by their related words", async () => {
+    // arrange
+    acceptSaves();
+    const user = await renderEditor(NEW_FOOD_PATH);
+    await enter(user, "Name (required)", "Seafood chowder");
+
+    // act
+    await user.type(allergensField(), "shrimp{Enter}");
+    await user.type(allergensField(), "lactose{Enter}");
+
+    // assert
+    expect(chosenAllergens()).toEqual(["Crustaceans", "Milk"]);
+    expect(screen.queryByText(NOT_CHECKED)).not.toBeInTheDocument();
+    expect(allergensField()).not.toHaveAccessibleDescription();
+
+    // act
+    await user.click(screen.getByRole("button", { name: "Create food" }));
+
+    // assert
+    await waitFor(() =>
+      expect(sentAllergens()).toEqual([["crustaceans", "milk"]]),
+    );
+  });
+
+  it("returns to not checked when the last allergen is removed", async () => {
+    // arrange
+    acceptSaves();
+    const user = await renderEditor(foodEditorPath(YOGURT.id));
+
+    // act
+    await user.click(screen.getByRole("button", { name: "Remove Milk" }));
+
+    // assert
+    expect(chosenAllergens()).toEqual([]);
+    expect(screen.getByText(NOT_CHECKED)).toBeInTheDocument();
+
+    // act
+    await saveChanges(user);
+
+    // assert
+    await waitFor(() => expect(sentAllergens()).toEqual([null]));
+  });
+
+  it("removes the picked allergens when “No allergens” is ticked", async () => {
+    // arrange
+    acceptSaves();
+    const user = await renderEditor(foodEditorPath(YOGURT.id));
+
+    // act
+    await user.click(noAllergens());
+
+    // assert
+    expect(noAllergens()).toBeChecked();
+    expect(chosenAllergens()).toEqual([]);
+    expect(screen.queryByText(NOT_CHECKED)).not.toBeInTheDocument();
+
+    // act
+    await saveChanges(user);
+
+    // assert
+    await waitFor(() => expect(sentAllergens()).toEqual([[]]));
+  });
+
+  it("unticks “No allergens” when an allergen is picked", async () => {
+    // arrange
+    acceptSaves();
+    const user = await renderEditor(foodEditorPath(YOGURT.id));
+    await user.click(noAllergens());
+
+    // act
+    await user.type(allergensField(), "fish{Enter}");
+
+    // assert
+    expect(noAllergens()).not.toBeChecked();
+    expect(chosenAllergens()).toEqual(["Fish"]);
+
+    // act
+    await saveChanges(user);
+
+    // assert
+    await waitFor(() => expect(sentAllergens()).toEqual([["fish"]]));
+  });
+
+  it("returns to not checked when “No allergens” is unticked", async () => {
+    // arrange
+    acceptSaves();
+    const user = await renderEditor(foodEditorPath(YOGURT.id));
+    await user.click(noAllergens());
+
+    // act
+    await user.click(noAllergens());
+
+    // assert
+    expect(noAllergens()).not.toBeChecked();
+    expect(screen.getByText(NOT_CHECKED)).toBeInTheDocument();
+
+    // act
+    await saveChanges(user);
+
+    // assert
+    await waitFor(() => expect(sentAllergens()).toEqual([null]));
+  });
+
+  it("keeps a stored “No allergens” through a change to another field", async () => {
+    // arrange
+    acceptSaves();
+    const user = await renderEditor(foodEditorPath(RICE.id));
+
+    // assert
+    expect(noAllergens()).toBeChecked();
+    expect(screen.queryByText(NOT_CHECKED)).not.toBeInTheDocument();
+
+    // act
+    await enter(user, "Name (required)", "White rice");
+    await saveChanges(user);
+
+    // assert
+    await waitFor(() => expect(sentAllergens()).toEqual([[]]));
+  });
+
+  it("holds the save while the field has unfinished text and says why once she tries", async () => {
+    // arrange
+    acceptSaves();
+    const user = await renderEditor(foodEditorPath(YOGURT.id));
+    await waitFor(() => expect(saveButton()).toBeEnabled());
+
+    // act
+    await user.type(allergensField(), "shelfish");
+
+    // assert
+    await waitFor(() => expect(saveButton()).toBeDisabled());
+    expect(screen.queryByText(ALLERGEN_PROBLEM)).not.toBeInTheDocument();
+
+    // act
+    await user.click(saveButton());
+
+    // assert
+    expect(await screen.findByText(ALLERGEN_PROBLEM)).toBeInTheDocument();
+    expect(allergensField()).toHaveAttribute("aria-invalid", "true");
+    expect(allergensField()).toHaveAccessibleDescription(ALLERGEN_PROBLEM);
+    expect(allergensField()).toHaveValue("shelfish");
+    expect(sentBodies).toEqual([]);
+
+    // act
+    await user.type(allergensField(), "{Backspace}");
+
+    // assert
+    expect(allergensField()).toHaveValue("shelfis");
+    expect(screen.getByText(ALLERGEN_PROBLEM)).toBeInTheDocument();
+
+    // act
+    await user.clear(allergensField());
+
+    // assert
+    expect(screen.queryByText(ALLERGEN_PROBLEM)).not.toBeInTheDocument();
+    expect(allergensField()).not.toHaveAttribute("aria-invalid", "true");
+    await waitFor(() => expect(saveButton()).toBeEnabled());
+  });
+
+  it("shows the problem at once when Enter picks nothing, beside “Not checked”", async () => {
+    // arrange
+    const user = await renderEditor(NEW_FOOD_PATH);
+
+    // act
+    await user.type(allergensField(), "kiwi{Enter}");
+
+    // assert
+    expect(screen.getByText(ALLERGEN_PROBLEM)).toBeInTheDocument();
+    expect(allergensField()).toHaveAccessibleDescription(
+      `${NOT_CHECKED} ${ALLERGEN_PROBLEM}`,
+    );
+  });
+
+  it("drops the problem once she picks an allergen", async () => {
+    // arrange
+    const user = await renderEditor(foodEditorPath(YOGURT.id));
+    await user.type(allergensField(), "shelfish{Enter}");
+
+    // act
+    await user.type(allergensField(), "{Backspace>5/}llfish{Enter}");
+
+    // assert
+    expect(chosenAllergens()).toEqual(["Milk", "Crustaceans"]);
+    expect(screen.queryByText(ALLERGEN_PROBLEM)).not.toBeInTheDocument();
+    await waitFor(() => expect(saveButton()).toBeEnabled());
+  });
+
+  it.each(["shelfish", "lactose"])(
+    "ticks “No allergens” in one press over the unfinished text “%s” without ever showing the problem",
+    async (unfinished) => {
+      // arrange
+      acceptSaves();
+      const user = await renderEditor(foodEditorPath(YOGURT.id));
+      await user.type(allergensField(), unfinished);
+      const problemsSeen = watchForText(ALLERGEN_PROBLEM);
+
+      // act
+      await user.click(noAllergens());
+
+      // assert
+      expect(noAllergens()).toBeChecked();
+      expect(allergensField()).toHaveValue("");
+      await waitFor(() => expect(saveButton()).toBeEnabled());
+
+      // act
+      await saveChanges(user);
+
+      // assert
+      await waitFor(() => expect(sentAllergens()).toEqual([[]]));
+      expect(problemsSeen()).toBe(0);
+    },
+  );
+
+  it("announces each change and stays silent on load", async () => {
+    // arrange
+    const user = await renderEditor(NEW_FOOD_PATH);
+    const announcement = within(
+      screen.getByRole("region", { name: "Food allergens" }),
+    ).getByRole("status");
+
+    // assert
+    expect(announcement).toBeEmptyDOMElement();
+
+    // act
+    await user.type(allergensField(), "milk{Enter}");
+
+    // assert
+    expect(announcement).toHaveTextContent(/^Food allergens: Milk$/);
+
+    // act
+    await user.click(noAllergens());
+
+    // assert
+    expect(announcement).toHaveTextContent(/^Food allergens: None$/);
+
+    // act
+    await user.click(noAllergens());
+
+    // assert
+    expect(announcement).toHaveTextContent(/^Food allergens: Not checked$/);
+  });
+
+  it("works from the keyboard alone", async () => {
+    // arrange
+    const user = await renderEditor(NEW_FOOD_PATH);
+    screen.getByRole("spinbutton", { name: "Default portion (g)" }).focus();
+
+    // act
+    await user.tab();
+
+    // assert
+    expect(allergensField()).toHaveFocus();
+
+    // act
+    await user.keyboard("{ArrowDown}{Enter}");
+
+    // assert
+    expect(chosenAllergens()).toEqual(["Celery"]);
+
+    // act
+    await user.tab();
+
+    // assert
+    expect(noAllergens()).toHaveFocus();
+
+    // act
+    await user.keyboard(" ");
+
+    // assert
+    expect(noAllergens()).toBeChecked();
+    expect(chosenAllergens()).toEqual([]);
+  });
+
+  it("words an allergen the server refuses as a failure and keeps her entries", async () => {
+    // arrange
+    server.use(
+      http.put(`*${NUTRITION_LIBRARY_API_PATHS.foods}/:foodId`, () =>
+        HttpResponse.json(
+          { problems: { allergens: "unknown" } },
+          { status: 422 },
+        ),
+      ),
+    );
+    const user = await renderEditor(foodEditorPath(YOGURT.id));
+    await enter(user, "Name (required)", "Greek yogurt");
+    await user.type(allergensField(), "fish{Enter}");
+
+    // act
+    await saveChanges(user);
+
+    // assert
+    expect(await screen.findByText(SAVE_FAILED)).toBeInTheDocument();
+    expect(
+      screen.getByRole("textbox", { name: "Name (required)" }),
+    ).toHaveValue("Greek yogurt");
+    expect(chosenAllergens()).toEqual(["Milk", "Fish"]);
+  });
+});
+
+function allergensField() {
+  return screen.getByRole("combobox", { name: "Food allergens" });
+}
+
+function noAllergens() {
+  return screen.getByRole("checkbox", { name: "No allergens" });
+}
+
+function chosenAllergens() {
+  const chosen = screen.queryByRole("list", { name: "Chosen allergens" });
+
+  return chosen
+    ? within(chosen)
+        .getAllByRole("listitem")
+        .map((allergen) => allergen.textContent)
+    : [];
+}
+
+function saveButton() {
+  return screen.getByRole("button", { name: "Save changes" });
+}
+
+async function saveChanges(user: UserEvent) {
+  await waitFor(() => expect(saveButton()).toBeEnabled());
+  await user.click(saveButton());
+}
+
+function sentAllergens() {
+  return sentBodies.map(({ body }) => (body as FoodRequest).allergens);
+}
+
+function watchForText(text: string) {
+  let sightings = 0;
+  const observer = new MutationObserver(() => {
+    if (screen.queryByText(text)) sightings += 1;
+  });
+  observer.observe(document.body, { childList: true, subtree: true });
+
+  return () => {
+    observer.disconnect();
+    return sightings;
+  };
+}
 
 function acceptSaves() {
   const record = async ({ request }: { request: Request }) => {
