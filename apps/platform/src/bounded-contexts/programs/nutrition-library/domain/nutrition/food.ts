@@ -30,7 +30,7 @@ export class Food {
   }
 
   static reconstitute(snapshot: FoodSnapshot): Food {
-    return new Food({ ...snapshot, tagIds: [...snapshot.tagIds] });
+    return new Food(Food.copyOf(snapshot));
   }
 
   get id(): string {
@@ -50,6 +50,14 @@ export class Food {
   }
 
   toSnapshot(): FoodSnapshot {
-    return { ...this.snapshot, tagIds: [...this.snapshot.tagIds] };
+    return Food.copyOf(this.snapshot);
+  }
+
+  private static copyOf(snapshot: FoodSnapshot): FoodSnapshot {
+    return {
+      ...snapshot,
+      tagIds: [...snapshot.tagIds],
+      allergens: snapshot.allergens && [...snapshot.allergens],
+    };
   }
 }

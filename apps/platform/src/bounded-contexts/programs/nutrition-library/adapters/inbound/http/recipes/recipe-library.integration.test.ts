@@ -60,6 +60,7 @@ const OATS: FoodFields = {
   fat: 6.9,
   defaultPortionGrams: 40,
   tagIds: [],
+  allergens: null,
 };
 
 const MILK: FoodFields = {
@@ -72,6 +73,7 @@ const MILK: FoodFields = {
   fat: 1,
   defaultPortionGrams: 250,
   tagIds: [],
+  allergens: null,
 };
 
 const HONEY: FoodFields = {
@@ -84,6 +86,7 @@ const HONEY: FoodFields = {
   fat: 0,
   defaultPortionGrams: 10,
   tagIds: [],
+  allergens: null,
 };
 
 type StoredFoods = { oats: string; milk: string; honey: string };
@@ -1190,6 +1193,28 @@ describe("recipe library integration", () => {
       expect(page).toContain("Milk Grams for Milk g Raw");
       expect(page).toContain("kcal 261 P 15g C 39g F 5g");
       expect(page).toContain("Simmer the oats in the milk.");
+    });
+
+    it("gives the builder a food's allergens as they are now, not as they were when the recipe was saved", async () => {
+      // arrange
+      const porridge = await library.createAccepted(
+        COACH_SESSION,
+        porridgeOf(stored),
+      );
+      const before = await library.openRecipe(COACH_SESSION, porridge.id);
+      const pageBefore = await before.text();
+
+      // act
+      const edit = await foods.edit(COACH_SESSION, stored.oats, {
+        ...OATS,
+        allergens: ["sesame"],
+      });
+      const after = await library.openRecipe(COACH_SESSION, porridge.id);
+
+      // assert
+      expect(edit.status).toBe(200);
+      expect(pageBefore).not.toContain("sesame");
+      expect(await after.text()).toContain("sesame");
     });
 
     it.each([

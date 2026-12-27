@@ -34,6 +34,7 @@ const OATS = Food.reconstitute({
   fat: 6.9,
   defaultPortionGrams: 40,
   tagIds: [],
+  allergens: null,
   archivedAt: null,
   createdAt: STORED_AT,
   updatedAt: STORED_AT,
@@ -56,6 +57,7 @@ const CHICKEN: FoodDraftInput = {
   fat: 3.6,
   defaultPortionGrams: 0,
   tagIds: ["mt-lunch", "di-lactose-free"],
+  allergens: null,
 };
 
 function createUseCase() {
@@ -72,6 +74,8 @@ function createUseCase() {
   const incidents = {
     foodCreationFailed: vi.fn(),
     foodEditFailed: vi.fn(),
+    foodSaved: vi.fn(),
+    foodSaveRefused: vi.fn(),
     recipeCreationFailed: vi.fn(),
     recipeEditFailed: vi.fn(),
     recipePhotoCleanupFailed: vi.fn(),
@@ -108,6 +112,7 @@ describe("CreateFoodUseCase", () => {
       icon: "poultry",
       defaultPortionGrams: 100,
       tagIds: ["mt-lunch", "di-lactose-free"],
+      allergens: null,
       archivedAt: null,
       createdAt: NOW,
       updatedAt: NOW,
@@ -215,6 +220,8 @@ describe("CreateFoodUseCase", () => {
     expect(incidents.foodCreationFailed).toHaveBeenCalledWith({
       error: failure,
     });
+    expect(incidents.foodSaved).not.toHaveBeenCalled();
+    expect(incidents.foodSaveRefused).not.toHaveBeenCalled();
   });
 
   it("reports a failed write and answers that the creation failed", async () => {
@@ -234,5 +241,62 @@ describe("CreateFoodUseCase", () => {
     expect(incidents.foodCreationFailed).toHaveBeenCalledWith({
       error: failure,
     });
+    expect(incidents.foodSaved).not.toHaveBeenCalled();
+    expect(incidents.foodSaveRefused).not.toHaveBeenCalled();
+  });
+
+  it("reports a created food once, by its new id and its coach", async () => {
+    // arrange
+    const { createFoodUseCase, incidents } = createUseCase();
+
+    // act
+    await createFoodUseCase.execute({
+      ownerAccountId: COACH_ACCOUNT_ID,
+      draft: CHICKEN,
+    });
+
+    // assert
+    expect(incidents.foodSaved).toHaveBeenCalledExactlyOnceWith({
+      ownerAccountId: COACH_ACCOUNT_ID,
+      foodId: "food-2",
+    });
+    expect(incidents.foodSaveRefused).not.toHaveBeenCalled();
+  });
+
+  it("reports a draft that breaks a rule as refused, without a food id", async () => {
+    // arrange
+    const { createFoodUseCase, incidents } = createUseCase();
+
+    // act
+    await createFoodUseCase.execute({
+      ownerAccountId: COACH_ACCOUNT_ID,
+      draft: { ...CHICKEN, name: " " },
+    });
+
+    // assert
+    expect(incidents.foodSaveRefused).toHaveBeenCalledExactlyOnceWith({
+      ownerAccountId: COACH_ACCOUNT_ID,
+      foodId: null,
+    });
+    expect(incidents.foodSaved).not.toHaveBeenCalled();
+  });
+
+  it("reports a name the library finds taken as refused, without a food id", async () => {
+    // arrange
+    const { createFoodUseCase, library, incidents } = createUseCase();
+    library.add.mockResolvedValueOnce("name-taken");
+
+    // act
+    await createFoodUseCase.execute({
+      ownerAccountId: COACH_ACCOUNT_ID,
+      draft: CHICKEN,
+    });
+
+    // assert
+    expect(incidents.foodSaveRefused).toHaveBeenCalledExactlyOnceWith({
+      ownerAccountId: COACH_ACCOUNT_ID,
+      foodId: null,
+    });
+    expect(incidents.foodSaved).not.toHaveBeenCalled();
   });
 });

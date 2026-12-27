@@ -36,6 +36,7 @@ export {
   type ListRecipesResult,
 } from "./list-recipes-use-case";
 export {
+  ALLERGENS,
   COOKING_METHODS,
   DEFAULT_PORTION_GRAMS,
   FOOD_CATEGORIES,
@@ -50,6 +51,7 @@ export {
   MIN_INGREDIENT_GRAMS,
   RECIPE_ICONS,
   TAG_FAMILIES,
+  type Allergen,
   type CookingMethod,
   type FoodCategory,
   type FoodIcon,

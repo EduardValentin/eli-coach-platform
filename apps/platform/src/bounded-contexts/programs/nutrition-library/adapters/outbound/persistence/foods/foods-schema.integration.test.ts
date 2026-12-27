@@ -37,6 +37,10 @@ type FoodRow = {
   archivedAt?: string | null;
 };
 
+const selectAllergensSql = "select allergens from app.foods where id = $1";
+
+const updateAllergensSql = "update app.foods set allergens = $2 where id = $1";
+
 describe("foods schema", () => {
   beforeAll(async () => {
     await suite.start();
@@ -154,6 +158,49 @@ describe("foods schema", () => {
     },
   );
 
+  it("holds a food stored without naming its allergens as not checked", async () => {
+    // arrange, act
+    await insertFood({});
+
+    // assert
+    expect(await allergensOfFood()).toBeNull();
+  });
+
+  it.each([
+    ["no allergens", "{}", []],
+    ["an allergen of the list", "{milk}", ["milk"]],
+  ])("holds %s on a food", async (_case, allergens, held) => {
+    // arrange
+    await insertFood({});
+
+    // act
+    await suite.postgres.executeSql({
+      sql: updateAllergensSql,
+      values: [FIRST_ID, allergens],
+    });
+
+    // assert
+    expect(await allergensOfFood()).toEqual(held);
+  });
+
+  it.each([
+    ["an allergen outside the list", "{milk,kiwi}"],
+    ["an allergen that is no value", "{milk,NULL}"],
+  ])("refuses %s on a food", async (_case, allergens) => {
+    // arrange
+    await insertFood({});
+
+    // act
+    const updating = suite.postgres.executeSql({
+      sql: updateAllergensSql,
+      values: [FIRST_ID, allergens],
+    });
+
+    // assert
+    await expect(updating).rejects.toThrow(/foods_allergens_check/);
+    expect(await allergensOfFood()).toBeNull();
+  });
+
   it("refuses a tag of an unknown family", async () => {
     // arrange
     const insertTag = `insert into app.nutrition_tags (id, family, label, display_order) values ('xx-brunch', 'meal', 'Brunch', 17)`;
@@ -218,6 +265,14 @@ function insertFood(row: FoodRow): Promise<unknown> {
       row.archivedAt ?? null,
     ],
   });
+}
+
+async function allergensOfFood(): Promise<string[] | null | undefined> {
+  const [food] = await suite.postgres.queryRows<{ allergens: string[] | null }>(
+    { sql: selectAllergensSql, values: [FIRST_ID] },
+  );
+
+  return food?.allergens;
 }
 
 function insertCoach(accountId: string): Promise<unknown> {

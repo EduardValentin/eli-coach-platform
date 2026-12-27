@@ -35,6 +35,7 @@ export const foodRequestSchema = z.object({
   fat: z.number(),
   defaultPortionGrams: z.number(),
   tagIds: z.array(z.string()),
+  allergens: z.array(z.string()).nullable(),
 }) satisfies z.ZodType<FoodDraftInput>;
 
 export type FoodRequest = z.infer<typeof foodRequestSchema>;
@@ -55,6 +56,7 @@ const foodProblemsSchema = z.object({
   fat: outOfRange,
   defaultPortionGrams: outOfRange,
   tagIds: z.enum(["unknown"]).optional(),
+  allergens: z.enum(["unknown"]).optional(),
 }) satisfies z.ZodType<FoodDraftProblems>;
 
 export type FoodProblems = z.infer<typeof foodProblemsSchema>;

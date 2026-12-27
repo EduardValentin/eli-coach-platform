@@ -7,6 +7,7 @@ import {
   MAX_MACRO_PER_100G,
   MAX_PORTION_GRAMS,
   TAG_FAMILIES,
+  type Allergen,
   type FoodCategory,
   type FoodDraftProblems,
   type FoodIcon,
@@ -31,6 +32,8 @@ export type FoodFormValues = {
   fat: string;
   defaultPortionGrams: string;
   tagIds: string[];
+  allergens: Allergen[] | null;
+  allergenEntry: string;
 };
 
 export const FOOD_PROBLEM_FIELDS = [
@@ -65,6 +68,9 @@ const MACRO_PROBLEM = `Enter a value from 0 to ${MAX_MACRO_PER_100G.toLocaleStri
 
 const PORTION_PROBLEM = `Enter whole grams up to ${MAX_PORTION_GRAMS.toLocaleString("en-GB")}`;
 
+export const UNFINISHED_ALLERGEN_PROBLEM =
+  "Pick an allergen from the list, or clear this text";
+
 const MACRO_FIELDS = ["kcal", "protein", "carb", "fat"] as const;
 
 export function newFoodFormValues(): FoodFormValues {
@@ -78,6 +84,8 @@ export function newFoodFormValues(): FoodFormValues {
     fat: "",
     defaultPortionGrams: String(DEFAULT_PORTION_GRAMS),
     tagIds: [],
+    allergens: null,
+    allergenEntry: "",
   };
 }
 
@@ -92,6 +100,8 @@ export function foodFormValuesOf(food: FoodView): FoodFormValues {
     fat: String(food.fat),
     defaultPortionGrams: String(food.defaultPortionGrams),
     tagIds: [...food.tagIds],
+    allergens: food.allergens,
+    allergenEntry: "",
   };
 }
 
@@ -109,6 +119,7 @@ export function foodRequestOf(values: FoodFormValues): FoodRequest {
     fat: amountOf(values.fat),
     defaultPortionGrams: amountOf(values.defaultPortionGrams),
     tagIds: [...values.tagIds],
+    allergens: values.allergens,
   };
 }
 
@@ -146,14 +157,21 @@ export function foodFormResolver(
       knownTagIds,
     });
 
-    if (draft.status === "valid") {
+    const unfinishedAllergen = values.allergenEntry.trim() !== "";
+
+    if (draft.status === "valid" && !unfinishedAllergen) {
       return { values, errors: {} };
     }
 
+    const problems = {
+      ...(draft.status !== "valid" && foodFieldProblemsOf(draft.problems)),
+      ...(unfinishedAllergen && { allergenEntry: UNFINISHED_ALLERGEN_PROBLEM }),
+    };
     const errors: FieldErrors<FoodFormValues> = Object.fromEntries(
-      Object.entries(foodFieldProblemsOf(draft.problems)).map(
-        ([field, message]) => [field, { type: "problem", message }],
-      ),
+      Object.entries(problems).map(([field, message]) => [
+        field,
+        { type: "problem", message },
+      ]),
     );
 
     return { values: {}, errors };

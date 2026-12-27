@@ -30,6 +30,7 @@ function foodCalled(id: string, name: string, ownerAccountId: string): Food {
     fat: 6.9,
     defaultPortionGrams: 40,
     tagIds: ["mt-breakfast"],
+    allergens: null,
     archivedAt: null,
     createdAt: CREATED_AT,
     updatedAt: CREATED_AT,
@@ -54,6 +55,7 @@ const ROLLED_OATS: FoodDraftInput = {
   fat: 6.5,
   defaultPortionGrams: 50,
   tagIds: ["di-vegetarian"],
+  allergens: null,
 };
 
 function createUseCase() {
@@ -74,6 +76,8 @@ function createUseCase() {
   const incidents = {
     foodCreationFailed: vi.fn(),
     foodEditFailed: vi.fn(),
+    foodSaved: vi.fn(),
+    foodSaveRefused: vi.fn(),
     recipeCreationFailed: vi.fn(),
     recipeEditFailed: vi.fn(),
     recipePhotoCleanupFailed: vi.fn(),
@@ -108,6 +112,7 @@ describe("EditFoodUseCase", () => {
       category: "carb",
       icon: "grain",
       tagIds: ["di-vegetarian"],
+      allergens: null,
       updatedAt: NOW,
     });
     expect(result).toEqual({ status: "edited", food: edited });
@@ -233,5 +238,90 @@ describe("EditFoodUseCase", () => {
       foodId: "food-1",
       error: failure,
     });
+    expect(incidents.foodSaved).not.toHaveBeenCalled();
+    expect(incidents.foodSaveRefused).not.toHaveBeenCalled();
   });
+
+  it("reports an edited food once, by its id and its coach", async () => {
+    // arrange
+    const { editFoodUseCase, incidents } = createUseCase();
+
+    // act
+    await editFoodUseCase.execute({
+      ownerAccountId: COACH_ACCOUNT_ID,
+      foodId: "food-1",
+      draft: ROLLED_OATS,
+    });
+
+    // assert
+    expect(incidents.foodSaved).toHaveBeenCalledExactlyOnceWith({
+      ownerAccountId: COACH_ACCOUNT_ID,
+      foodId: "food-1",
+    });
+    expect(incidents.foodSaveRefused).not.toHaveBeenCalled();
+  });
+
+  it("reports a draft that breaks a rule as refused, by the food's id", async () => {
+    // arrange
+    const { editFoodUseCase, incidents } = createUseCase();
+
+    // act
+    await editFoodUseCase.execute({
+      ownerAccountId: COACH_ACCOUNT_ID,
+      foodId: "food-1",
+      draft: { ...ROLLED_OATS, name: " " },
+    });
+
+    // assert
+    expect(incidents.foodSaveRefused).toHaveBeenCalledExactlyOnceWith({
+      ownerAccountId: COACH_ACCOUNT_ID,
+      foodId: "food-1",
+    });
+    expect(incidents.foodSaved).not.toHaveBeenCalled();
+  });
+
+  it("reports a name the library finds taken as refused, by the food's id", async () => {
+    // arrange
+    const { editFoodUseCase, library, incidents } = createUseCase();
+    library.replace.mockResolvedValueOnce("name-taken");
+
+    // act
+    await editFoodUseCase.execute({
+      ownerAccountId: COACH_ACCOUNT_ID,
+      foodId: "food-1",
+      draft: ROLLED_OATS,
+    });
+
+    // assert
+    expect(incidents.foodSaveRefused).toHaveBeenCalledExactlyOnceWith({
+      ownerAccountId: COACH_ACCOUNT_ID,
+      foodId: "food-1",
+    });
+    expect(incidents.foodSaved).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["an unknown food", "food-9"],
+    ["another coach's food", "food-3"],
+  ])(
+    "reports an edit of %s as refused, by the requested id",
+    async (_case, foodId) => {
+      // arrange
+      const { editFoodUseCase, incidents } = createUseCase();
+
+      // act
+      await editFoodUseCase.execute({
+        ownerAccountId: COACH_ACCOUNT_ID,
+        foodId,
+        draft: ROLLED_OATS,
+      });
+
+      // assert
+      expect(incidents.foodSaveRefused).toHaveBeenCalledExactlyOnceWith({
+        ownerAccountId: COACH_ACCOUNT_ID,
+        foodId,
+      });
+      expect(incidents.foodSaved).not.toHaveBeenCalled();
+    },
+  );
 });

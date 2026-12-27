@@ -48,6 +48,7 @@ function oatsNamed(name: string): FoodFields {
     fat: 6.9,
     defaultPortionGrams: 40,
     tagIds: ["mt-breakfast"],
+    allergens: null,
   };
 }
 
@@ -62,6 +63,7 @@ function yoghurtNamed(name: string): FoodFields {
     fat: 5,
     defaultPortionGrams: 150,
     tagIds: [],
+    allergens: null,
   };
 }
 
@@ -146,6 +148,7 @@ test(
       protein: created.protein,
       carb: created.carb,
       fat: created.fat,
+      allergens: "Not checked",
       tags: created.tags,
     });
 
@@ -174,6 +177,7 @@ test(
       protein: edited.protein,
       carb: edited.carb,
       fat: edited.fat,
+      allergens: "Not checked",
       tags: ["Luteal", "Vegetarian"],
     });
     await nutritionLibrary.expectNotListed(created.name);
@@ -382,6 +386,7 @@ test(
       protein: entered.protein,
       carb: entered.carb,
       fat: entered.fat,
+      allergens: "Not checked",
       tags: entered.tags,
     });
   },
@@ -461,6 +466,7 @@ test(
       protein: saved.protein,
       carb: saved.carb,
       fat: saved.fat,
+      allergens: "Not checked",
       tags: saved.tags,
     });
 
@@ -564,6 +570,7 @@ test(
       protein: created.protein,
       carb: created.carb,
       fat: created.fat,
+      allergens: "Not checked",
       tags: created.tags,
     });
     await nutritionLibrary.expectListedInOrder([created.name, middle, last]);
@@ -700,6 +707,7 @@ test(
       protein: "16.9",
       carb: "66.3",
       fat: "6.9",
+      allergens: "Not checked",
       tags: ["Breakfast"],
     });
 
@@ -2209,5 +2217,74 @@ test(
 
     // assert
     expect(client.status).toBe(NOT_FOUND);
+  },
+);
+
+test(
+  "the coach marks a food's allergens, and an unfinished entry holds the save",
+  { tag: "@critical" },
+  async ({
+    coachDashboard,
+    foodEditor,
+    nutritionLibrary,
+    page,
+    provisionCoach,
+    scenarioTag,
+    signInAsCoach,
+  }) => {
+    // arrange
+    const name = `Fish stew ${scenarioTag}`;
+    const listed = {
+      name,
+      category: "Protein",
+      kcal: "0",
+      protein: "0",
+      carb: "0",
+      fat: "0",
+      tags: [],
+    };
+    await provisionCoach();
+    await page.goto("/store");
+    await signInAsCoach();
+    await coachDashboard.open();
+    await foodEditor.openNew();
+    await foodEditor.enter({ name });
+
+    // act
+    await foodEditor.pickAllergen("shrimp");
+    await foodEditor.pickAllergen("lactose");
+    await foodEditor.leaveAllergenText("shelfish");
+
+    // assert
+    await foodEditor.expectAllergenTextRefused();
+
+    // act
+    await foodEditor.leaveAllergenText("");
+    await foodEditor.create();
+
+    // assert
+    await nutritionLibrary.expectListed({
+      ...listed,
+      allergens: "Crustaceans, Milk",
+    });
+
+    // act
+    await nutritionLibrary.edit(name);
+    await foodEditor.toggleNoAllergens();
+    await foodEditor.saveChanges();
+
+    // assert
+    await nutritionLibrary.expectListed({ ...listed, allergens: "None" });
+
+    // act
+    await nutritionLibrary.edit(name);
+    await foodEditor.toggleNoAllergens();
+    await foodEditor.saveChanges();
+
+    // assert
+    await nutritionLibrary.expectListed({
+      ...listed,
+      allergens: "Not checked",
+    });
   },
 );

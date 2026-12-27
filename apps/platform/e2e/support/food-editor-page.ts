@@ -128,6 +128,14 @@ export class FoodEditorPage {
     return this.page.getByRole("option", { name, exact: true });
   }
 
+  private get allergenField(): Locator {
+    return this.page.getByRole("combobox", { name: "Food allergens" });
+  }
+
+  private get noAllergens(): Locator {
+    return this.page.getByRole("checkbox", { name: "No allergens" });
+  }
+
   private tag(tag: string): Locator {
     return this.page.getByRole("checkbox", { name: tag, exact: true });
   }
@@ -194,6 +202,31 @@ export class FoodEditorPage {
     for (const tag of entries.toggledTags ?? []) await this.tag(tag).click();
   }
 
+  async pickAllergen(typed: string): Promise<void> {
+    await this.waitUntilInteractive();
+    await this.allergenField.fill(typed);
+    await this.page.keyboard.press("Enter");
+    await this.page.keyboard.press("Escape");
+  }
+
+  async leaveAllergenText(typed: string): Promise<void> {
+    await this.allergenField.fill(typed);
+    await this.page.keyboard.press("Tab");
+  }
+
+  async toggleNoAllergens(): Promise<void> {
+    await this.waitUntilInteractive();
+    await this.noAllergens.click();
+  }
+
+  async expectAllergenTextRefused(): Promise<void> {
+    await expect(this.allergenField).toHaveAttribute("aria-invalid", "true");
+    await expect(this.allergenField).toHaveAccessibleDescription(
+      /Pick an allergen from the list, or clear this text$/,
+    );
+    await expect(this.createButton).toBeDisabled();
+  }
+
   async create(): Promise<void> {
     await this.createButton.click();
   }
@@ -224,9 +257,11 @@ export class FoodEditorPage {
     for (const [index, label] of ICONS.entries()) {
       await expect(this.iconChoices.nth(index)).toHaveAccessibleName(label);
     }
-    await expect(this.page.getByRole("checkbox")).toHaveCount(
-      NUTRITION_TAGS.length,
-    );
+    await expect(
+      this.page
+        .getByRole("region", { name: "Tags", exact: true })
+        .getByRole("checkbox"),
+    ).toHaveCount(NUTRITION_TAGS.length);
     for (const [family, tags] of Object.entries(NUTRITION_TAG_FAMILIES)) {
       const choices = this.page
         .getByRole("group", { name: family, exact: true })

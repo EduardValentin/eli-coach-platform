@@ -31,6 +31,7 @@ import { nutritionLibraryContext } from "~/bounded-contexts/programs/nutrition-l
 
 import {
   FoodAboutSection,
+  FoodAllergensSection,
   FoodNutritionSection,
   FoodTagsSection,
 } from "./food-editor-sections";
@@ -157,6 +158,7 @@ function FoodEditor({ editor }: { editor: FoodEditorView }) {
         <div className="space-y-6 sm:space-y-8">
           <FoodAboutSection form={form} problems={problems} values={values} />
           <FoodNutritionSection form={form} problems={problems} />
+          <FoodAllergensSection form={form} values={values} />
           <FoodTagsSection form={form} tags={tags} values={values} />
         </div>
 

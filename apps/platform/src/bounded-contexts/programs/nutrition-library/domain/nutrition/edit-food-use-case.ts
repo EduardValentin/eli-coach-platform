@@ -25,7 +25,7 @@ type EditFoodUseCaseOptions = {
   clockPort: ClockPort;
   nutritionLibraryIncidentsPort: Pick<
     NutritionLibraryIncidentsPort,
-    "foodEditFailed"
+    "foodEditFailed" | "foodSaved" | "foodSaveRefused"
   >;
 };
 
@@ -34,7 +34,10 @@ export class EditFoodUseCase {
 
   async execute(command: EditFoodCommand): Promise<EditFoodResult> {
     try {
-      return await this.edit(command);
+      const result = await this.edit(command);
+      this.report(command, result);
+
+      return result;
     } catch (error) {
       this.options.nutritionLibraryIncidentsPort.foodEditFailed({
         foodId: command.foodId,
@@ -42,6 +45,25 @@ export class EditFoodUseCase {
       });
 
       return { status: "failed" };
+    }
+  }
+
+  private report(
+    { ownerAccountId, foodId }: EditFoodCommand,
+    result: EditFoodResult,
+  ) {
+    const { nutritionLibraryIncidentsPort } = this.options;
+
+    if (result.status === "edited") {
+      nutritionLibraryIncidentsPort.foodSaved({
+        ownerAccountId,
+        foodId: result.food.id,
+      });
+    } else {
+      nutritionLibraryIncidentsPort.foodSaveRefused({
+        ownerAccountId,
+        foodId,
+      });
     }
   }
 
