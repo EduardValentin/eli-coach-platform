@@ -47,10 +47,7 @@ export {
   ListRecipesUseCase,
   type ListRecipesResult,
 } from "./list-recipes-use-case";
-export {
-  ListSwapGroupsUseCase,
-  type ListSwapGroupsResult,
-} from "./list-swap-groups-use-case";
+export { ListSwapGroupsUseCase } from "./list-swap-groups-use-case";
 export {
   COOKING_METHODS,
   DEFAULT_PORTION_GRAMS,
