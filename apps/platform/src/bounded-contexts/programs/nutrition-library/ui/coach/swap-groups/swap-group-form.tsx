@@ -284,8 +284,9 @@ export function SwapGroupForm({
         )}
         <SheetDialogActions>
           <Button
+            // Disabling the pressed button would drop keyboard focus out of the dialog.
             aria-busy={saving || undefined}
-            disabled={saving}
+            aria-disabled={saving || undefined}
             size="md"
             type="submit"
             variant="primary"

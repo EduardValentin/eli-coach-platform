@@ -196,7 +196,9 @@ describe("deleting a swap group", () => {
     const deleting = await within(confirmation).findByRole("button", {
       name: "Deleting…",
     });
-    expect(deleting).toBeDisabled();
+    expect(deleting).toHaveAttribute("aria-disabled", "true");
+    expect(deleting).toBeEnabled();
+    expect(deleting).toHaveFocus();
     expect(deleting).toHaveAttribute("aria-busy", "true");
 
     // act

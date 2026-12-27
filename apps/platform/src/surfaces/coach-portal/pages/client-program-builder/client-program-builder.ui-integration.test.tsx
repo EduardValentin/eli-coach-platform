@@ -3493,7 +3493,7 @@ describe("discarding the draft", () => {
       "button",
       { name: "Discarding…" },
     );
-    expect(discarding).toBeDisabled();
+    expect(discarding).toHaveAttribute("aria-disabled", "true");
     expect(discarding).toHaveAttribute("aria-busy", "true");
     discard.release();
     expect(

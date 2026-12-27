@@ -42,6 +42,7 @@ function SendLinkConfirmation(props: {
 function CancellationConfirmation(props: {
   confirmDisabled?: boolean;
   confirmPendingLabel?: string;
+  onConfirm?: () => void;
   problem?: string;
 }) {
   const [open, setOpen] = useState(false);
@@ -57,7 +58,7 @@ function CancellationConfirmation(props: {
         confirmLabel="Cancel subscription"
         confirmPendingLabel={props.confirmPendingLabel}
         description="You won't be charged again."
-        onConfirm={() => setOpen(false)}
+        onConfirm={props.onConfirm ?? (() => setOpen(false))}
         onOpenChange={setOpen}
         open={open}
         title="Cancel subscription"
@@ -263,11 +264,34 @@ describe("ConfirmDialog", () => {
 
     // assert
     const confirm = screen.getByRole("button", { name: "Cancelling…" });
-    expect(confirm).toBeDisabled();
+    expect(confirm).toHaveAttribute("aria-disabled", "true");
     expect(confirm).toHaveAttribute("aria-busy", "true");
     expect(
       screen.queryByRole("button", { name: "Cancel subscription" }),
     ).not.toBeInTheDocument();
+  });
+
+  it("keeps its confirm button focusable but takes no press while the confirmation runs", async () => {
+    // arrange
+    const user = userEvent.setup();
+    const onConfirm = vi.fn();
+    render(
+      <CancellationConfirmation
+        confirmPendingLabel="Cancelling…"
+        onConfirm={onConfirm}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    const confirm = screen.getByRole("button", { name: "Cancelling…" });
+
+    // act
+    await user.click(confirm);
+    await user.keyboard("{Enter}");
+
+    // assert
+    expect(confirm).toBeEnabled();
+    expect(confirm).toHaveFocus();
+    expect(onConfirm).not.toHaveBeenCalled();
   });
 
   it("leaves its confirm button idle when nothing is under way", async () => {

@@ -845,6 +845,7 @@ describe("a save that fails", () => {
       expect(groupName()).toHaveValue("Snacks");
       expect(tickedFoods()).toEqual(["Almonds"]);
       expect(screen.getByRole("button", { name: "Save group" })).toBeEnabled();
+      expect(screen.getByRole("button", { name: "Save group" })).toHaveFocus();
       expect(screen.getByRole("button", { name: "Cancel" })).toBeEnabled();
     },
   );
@@ -939,7 +940,9 @@ describe("a save that is on its way", () => {
     // assert
     const saving = await screen.findByRole("button", { name: "Saving…" });
     expect(saving).toHaveAttribute("aria-busy", "true");
-    expect(saving).toBeDisabled();
+    expect(saving).toHaveAttribute("aria-disabled", "true");
+    expect(saving).toBeEnabled();
+    expect(saving).toHaveFocus();
     expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
     expect(groupName()).toHaveAttribute("readonly");
     expect(findAFood()).toHaveAttribute("readonly");
