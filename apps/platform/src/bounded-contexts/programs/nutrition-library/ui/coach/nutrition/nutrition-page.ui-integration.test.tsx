@@ -11,7 +11,15 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider, useParams } from "react-router";
-import { afterEach, describe, expect, it } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
 import type {
   FoodView,
@@ -30,6 +38,7 @@ import type { RecipeCardView } from "~/bounded-contexts/programs/nutrition-libra
 import type { SwapGroupView } from "~/bounded-contexts/programs/nutrition-library/public/swap-groups";
 
 import NutritionRoute from "./nutrition-page";
+import { stubMatchMedia } from "~test-support/viewport";
 
 type NutritionLibrary = {
   foods: FoodView[];
@@ -102,8 +111,16 @@ const SALMON_BOWL_WITH_PHOTO: RecipeCardView = {
   photo: { path: BOWL_PHOTO_PATH },
 };
 
+beforeAll(() => {
+  stubMatchMedia(() => false);
+});
+
 afterEach(() => {
   cleanup();
+});
+
+afterAll(() => {
+  vi.unstubAllGlobals();
 });
 
 describe("the Foods tab", () => {

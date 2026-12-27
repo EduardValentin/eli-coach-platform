@@ -1,7 +1,7 @@
 import { ListingToolbar } from "~/shared/design-system/filters";
 import { useSearchParamsWriter } from "~/shared/design-system/lib";
 import { PortalPageHeader } from "~/shared/design-system/portal";
-import { buttonVariants } from "~/shared/design-system/primitives";
+import { Button, buttonVariants } from "~/shared/design-system/primitives";
 import {
   Tabs,
   TabsContent,
@@ -9,7 +9,7 @@ import {
   TabsTrigger,
 } from "~/shared/design-system/tabs";
 import { Plus } from "lucide-react";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { Link } from "react-router";
 
 import type {
@@ -28,6 +28,7 @@ import type { RecipeCardView } from "~/bounded-contexts/programs/nutrition-libra
 import type { SwapGroupView } from "~/bounded-contexts/programs/nutrition-library/public/swap-groups";
 import { FoodTable } from "~/bounded-contexts/programs/nutrition-library/ui/coach/foods/food-table";
 import { RecipeGrid } from "~/bounded-contexts/programs/nutrition-library/ui/coach/recipes/recipe-grid";
+import { SwapGroupsDialog } from "~/bounded-contexts/programs/nutrition-library/ui/coach/swap-groups/swap-groups-dialog";
 
 const HEADER_ACTIONS: Readonly<
   Record<NutritionTab, { label: string; to: string }>
@@ -75,6 +76,8 @@ export function NutritionHub({
   const tab = nutritionTabOf(searchParams);
   const action = HEADER_ACTIONS[tab];
   const { focusWhenChosen, markTabChosen } = useFocusFollowingTheChosenTab();
+  const swapGroupsButton = useRef<HTMLButtonElement>(null);
+  const [swapGroupsOpen, setSwapGroupsOpen] = useState(false);
 
   const chooseTab = (chosen: string) => {
     markTabChosen(chosen);
@@ -99,13 +102,25 @@ export function NutritionHub({
     <div className="w-full">
       <PortalPageHeader
         actions={
-          <Link
-            className={buttonVariants({ size: "md", variant: "primary" })}
-            to={action.to}
-          >
-            <Plus aria-hidden="true" size={16} />
-            {action.label}
-          </Link>
+          <>
+            {tab === "foods" && (
+              <Button
+                onClick={() => setSwapGroupsOpen(true)}
+                ref={swapGroupsButton}
+                size="md"
+                variant="outline"
+              >
+                Swap groups
+              </Button>
+            )}
+            <Link
+              className={buttonVariants({ size: "md", variant: "primary" })}
+              to={action.to}
+            >
+              <Plus aria-hidden="true" size={16} />
+              {action.label}
+            </Link>
+          </>
         }
         subtitle="Build your food library and recipes."
         title="Nutrition"
@@ -126,6 +141,14 @@ export function NutritionHub({
           <RecipeGrid recipes={recipes} tags={tags} />
         </TabsContent>
       </Tabs>
+
+      <SwapGroupsDialog
+        foods={foods}
+        onOpenChange={setSwapGroupsOpen}
+        open={swapGroupsOpen}
+        returnFocusTo={swapGroupsButton}
+        swapGroups={swapGroups}
+      />
     </div>
   );
 }

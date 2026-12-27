@@ -42,6 +42,7 @@ import { frameworkModeAction } from "~/composition-root/test-support/framework-m
 
 import FoodEditorRoute from "./food-editor-page";
 import NutritionRoute from "~/bounded-contexts/programs/nutrition-library/ui/coach/nutrition/nutrition-page";
+import { stubMatchMedia } from "~test-support/viewport";
 
 const TAGS: NutritionTagView[] = [
   { id: "mt-breakfast", family: "meal-time", label: "Breakfast" },
@@ -101,6 +102,7 @@ beforeAll(() => {
       unobserve() {}
     },
   );
+  stubMatchMedia(() => false);
 });
 
 beforeEach(() => {
