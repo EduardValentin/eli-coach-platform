@@ -58,6 +58,20 @@ describe("contentForClient", () => {
     expect(forClient).not.toHaveProperty("nutrition");
   });
 
+  it("leaves the meals of the day out", () => {
+    // act
+    const forClient = contentForClient({
+      ...CONTENT,
+      nutrition: {
+        mealPlan: { meals: [{ id: "meal-1", name: "Lunch", time: "12:30" }] },
+      },
+    });
+
+    // assert
+    expect(forClient).toStrictEqual(CONTENT);
+    expect(forClient).not.toHaveProperty("nutrition");
+  });
+
   it("answers a content without a nutrition part as it is", () => {
     // act
     const forClient = contentForClient(CONTENT);

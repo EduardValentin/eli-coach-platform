@@ -16,6 +16,7 @@ import type {
 } from "./client-coaching-port";
 import type { ClientIdentity } from "./client-identity-port";
 import { DailyTargetsCalculation, type DailyTargets } from "./daily-targets";
+import type { MealPlan } from "./meal-plan";
 import {
   planPublishedAt,
   Program,
@@ -275,6 +276,16 @@ const FIRST_PUBLISH_DAY: PublishDay = {
   today: CalendarDay.of(2026, 11, 21),
   dayOne: null,
 };
+
+function threeMeals(): MealPlan {
+  return {
+    meals: [
+      { id: "meal-1", name: "Breakfast", time: "08:00" },
+      { id: "meal-2", name: "Lunch", time: "12:30" },
+      { id: "meal-3", name: "Dinner", time: "19:30" },
+    ],
+  };
+}
 
 function suggestedContent(): ProgramContent {
   let next = 0;
@@ -537,6 +548,58 @@ describe("Program saveDraft", () => {
       ...suggestedContent(),
       nutrition: {
         dailyTargets: { ...targetsAtTenBelow(), dailyCalories: 2094 },
+      },
+    };
+
+    // act
+    const saving = program.saveDraft({
+      content,
+      guideTexts: {},
+      changeNote: "",
+      level: "beginner",
+      language: "en",
+      at: LATER,
+    });
+
+    // assert
+    expect(saving).toEqual({ status: "not-well-formed" });
+  });
+
+  it("saves the meals of the day with the draft", () => {
+    // arrange
+    const program = programWith([version(1, "draft")]);
+    const content: ProgramContent = {
+      ...suggestedContent(),
+      nutrition: { mealPlan: threeMeals() },
+    };
+
+    // act
+    const saving = program.saveDraft({
+      content,
+      guideTexts: {},
+      changeNote: "",
+      level: "beginner",
+      language: "en",
+      at: LATER,
+    });
+
+    // assert
+    if (saving.status !== "saved") throw new Error("expected a saved draft");
+    expect(saving.program.draft()?.content.nutrition).toEqual({
+      mealPlan: threeMeals(),
+    });
+  });
+
+  it("refuses two meals at one time", () => {
+    // arrange
+    const program = programWith([version(1, "draft")]);
+    const [breakfast, lunch, dinner] = threeMeals().meals;
+    const content: ProgramContent = {
+      ...suggestedContent(),
+      nutrition: {
+        mealPlan: {
+          meals: [breakfast, lunch, { ...dinner, time: lunch.time }],
+        },
       },
     };
 
@@ -1281,6 +1344,26 @@ describe("Program startNextVersion", () => {
       dailyTargets: targetsAtTenBelow(),
     });
     expect(draft.content.nutrition).not.toBe(first.content.nutrition);
+  });
+
+  it("starts the next draft with the published version's meals, ids included", () => {
+    // arrange
+    const published: ProgramVersionSnapshot = {
+      ...versionOnePublished(),
+      content: { ...beginnerPlan(), nutrition: { mealPlan: threeMeals() } },
+    };
+    const program = programWith([published], V1_PUBLISHED_AT);
+
+    // act
+    const start = program.startNextVersion(STARTED_AT);
+
+    // assert
+    if (start.status !== "started") throw new Error("expected a started draft");
+    const [first, draft] = start.program.toSnapshot().versions;
+    expect(draft.content.nutrition).toEqual({ mealPlan: threeMeals() });
+    expect(draft.content.nutrition?.mealPlan).not.toBe(
+      first.content.nutrition?.mealPlan,
+    );
   });
 
   it("numbers the draft after the program's latest version", () => {

@@ -75,6 +75,15 @@ export {
   type ExerciseVideosPort,
 } from "./exercise-videos-port";
 export { type LibraryExercisesPort } from "./library-exercises-port";
+export {
+  LONGEST_MEAL_NAME,
+  MEAL_TIMES,
+  MealPlanEditing,
+  MOST_MEALS,
+  type Meal,
+  type MealPlan,
+} from "./meal-plan";
+export { MealSuggestion, type MealHabits } from "./meal-suggestion";
 export { type OwnClientPort } from "./own-client-port";
 export { OpenOwnExerciseVideoUseCase } from "./open-own-exercise-video-use-case";
 export {

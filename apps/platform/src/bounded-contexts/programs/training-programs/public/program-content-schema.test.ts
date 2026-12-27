@@ -5,6 +5,7 @@ import {
   DailyTargetsCalculation,
   ProgramSuggestions,
   type DailyTargets,
+  type MealPlan,
   type ProgramContent,
 } from "./program-editing";
 
@@ -34,6 +35,16 @@ function targetsAtTenBelow(): DailyTargets {
   });
 
   return calculation.withAdjustment(calculation.shown(undefined), -10);
+}
+
+function threeMeals(): MealPlan {
+  return {
+    meals: [
+      { id: "meal-1", name: "Breakfast", time: "08:00" },
+      { id: "meal-2", name: "Lunch", time: "12:30" },
+      { id: "meal-3", name: "Dinner", time: "19:30" },
+    ],
+  };
 }
 
 function asStored(content: unknown): unknown {
@@ -82,6 +93,27 @@ describe("programContentSchema", () => {
     },
   );
 
+  it.each<[string, ProgramContent["nutrition"]]>([
+    ["only the meals of the day", { mealPlan: threeMeals() }],
+    ["neither daily targets nor meals yet", {}],
+    [
+      "daily targets and the meals of the day",
+      { dailyTargets: targetsAtTenBelow(), mealPlan: threeMeals() },
+    ],
+  ])(
+    "reads back a nutrition part with %s as it was stored",
+    (_case, nutrition) => {
+      // arrange
+      const content: ProgramContent = { ...suggestedContent(), nutrition };
+
+      // act
+      const parsed = programContentSchema.parse(asStored(content));
+
+      // assert
+      expect(parsed).toStrictEqual(content);
+    },
+  );
+
   it.each<[string, Record<string, unknown>]>([
     [
       "an unknown key among the daily targets",
@@ -98,9 +130,29 @@ describe("programContentSchema", () => {
     ],
     [
       "an unknown key beside the daily targets",
-      { dailyTargets: targetsAtTenBelow(), mealPlan: [] },
+      { dailyTargets: targetsAtTenBelow(), shoppingList: [] },
     ],
-    ["no daily targets", {}],
+    [
+      "an unknown key beside the daily targets and the meals",
+      {
+        dailyTargets: targetsAtTenBelow(),
+        mealPlan: threeMeals(),
+        shoppingList: [],
+      },
+    ],
+    [
+      "an unknown key beside the meals",
+      { mealPlan: { ...threeMeals(), baseWeek: "week-1" } },
+    ],
+    [
+      "an unknown key in a meal",
+      {
+        mealPlan: {
+          meals: [{ id: "meal-1", name: "Lunch", time: "12:30", foods: [] }],
+        },
+      },
+    ],
+    ["meals that are a list and not a meal plan", { mealPlan: [] }],
     [
       "an activity level outside the four",
       { dailyTargets: { ...targetsAtTenBelow(), activityLevel: "Athlete" } },
