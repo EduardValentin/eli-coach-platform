@@ -24,6 +24,7 @@ function foodCalled(
     fat: 1,
     defaultPortionGrams: 100,
     tagIds: [],
+    allergens: null,
     archivedAt,
     createdAt: AT,
     updatedAt: AT,

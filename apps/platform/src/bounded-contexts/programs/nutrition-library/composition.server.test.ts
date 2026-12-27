@@ -26,6 +26,7 @@ const OATS_REQUEST = {
   fat: 6.9,
   defaultPortionGrams: 40,
   tagIds: [],
+  allergens: null,
 };
 
 const PORRIDGE_REQUEST = {

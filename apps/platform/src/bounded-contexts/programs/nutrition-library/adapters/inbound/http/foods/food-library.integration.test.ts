@@ -46,6 +46,7 @@ const CHICKEN: FoodFields = {
   fat: 3.6,
   defaultPortionGrams: 150,
   tagIds: ["mt-lunch", "di-lactose-free"],
+  allergens: null,
 };
 
 const OATS: FoodFields = {
@@ -58,6 +59,7 @@ const OATS: FoodFields = {
   fat: 6.9,
   defaultPortionGrams: 40,
   tagIds: ["mt-breakfast", "di-vegetarian"],
+  allergens: null,
 };
 
 const SALMON: FoodFields = {
@@ -70,6 +72,7 @@ const SALMON: FoodFields = {
   fat: 13.42,
   defaultPortionGrams: 120,
   tagIds: ["nu-omega3"],
+  allergens: null,
 };
 
 const PROBLEMS = [
@@ -114,6 +117,11 @@ const PROBLEMS = [
     problems: { tagIds: "unknown" },
   },
   {
+    problem: "an allergen outside the list",
+    fields: { allergens: ["milk", "kiwi"] },
+    problems: { allergens: "unknown" },
+  },
+  {
     problem: "an icon outside the vocabulary",
     fields: { icon: "pizza" },
     problems: { icon: "unknown" },
@@ -129,6 +137,13 @@ const MALFORMED_BODIES: [string, unknown][] = [
   ["a body that is not JSON", "{"],
   ["a body missing a field", { ...CHICKEN, fat: undefined }],
   ["a value given as text", { ...CHICKEN, kcal: "165" }],
+  ["a body missing its allergens", { ...CHICKEN, allergens: undefined }],
+];
+
+const ALLERGEN_STATES = [
+  { state: "not checked", allergens: null },
+  { state: "no allergens", allergens: [] },
+  { state: "its allergens", allergens: ["gluten", "milk"] },
 ];
 
 describe("nutrition library integration", () => {
@@ -263,6 +278,21 @@ describe("nutrition library integration", () => {
       ]);
     });
 
+    it.each(ALLERGEN_STATES)(
+      "stores a food as $state",
+      async ({ allergens }) => {
+        // arrange
+        const fields = { ...CHICKEN, allergens };
+
+        // act
+        const response = await library.create(COACH_SESSION, fields);
+
+        // assert
+        expect(response.status).toBe(200);
+        expect((await library.foodRows())[0]?.allergens).toEqual(allergens);
+      },
+    );
+
     it.each(PROBLEMS)(
       "refuses $problem with 422 and its code, storing nothing new",
       async ({ fields, problems }) => {
@@ -347,6 +377,7 @@ describe("nutrition library integration", () => {
         fat: 6.5,
         defaultPortionGrams: 0,
         tagIds: ["cp-luteal", "mt-snack"],
+        allergens: null,
       };
 
       // act
@@ -369,6 +400,27 @@ describe("nutrition library integration", () => {
         },
       ]);
     });
+
+    it.each(ALLERGEN_STATES)(
+      "replaces a food's allergens, leaving it as $state",
+      async ({ allergens }) => {
+        // arrange
+        const chicken = await library.createAccepted(COACH_SESSION, {
+          ...CHICKEN,
+          allergens: ["sesame"],
+        });
+
+        // act
+        const response = await library.edit(COACH_SESSION, chicken.id, {
+          ...CHICKEN,
+          allergens,
+        });
+
+        // assert
+        expect(response.status).toBe(200);
+        expect((await library.foodRows())[0]?.allergens).toEqual(allergens);
+      },
+    );
 
     it.each([
       ["unchanged", "Oats"],
@@ -443,14 +495,19 @@ describe("nutrition library integration", () => {
       "answers 400 to %s, leaving the food as it was",
       async (_case, body) => {
         // arrange
-        const chicken = await library.createAccepted(COACH_SESSION, CHICKEN);
+        const chicken = await library.createAccepted(COACH_SESSION, {
+          ...CHICKEN,
+          allergens: ["milk"],
+        });
 
         // act
         const response = await library.edit(COACH_SESSION, chicken.id, body);
 
         // assert
         expect(response.status).toBe(400);
-        expect(await library.foodRows()).toEqual([chicken]);
+        expect(await library.foodRows()).toEqual([
+          { ...chicken, allergens: ["milk"] },
+        ]);
       },
     );
 
@@ -602,10 +659,16 @@ describe("nutrition library integration", () => {
   });
 
   describe("the coach's pages", () => {
-    it("lists every food A to Z with its category, values per 100 g and tags in the vocabulary's order", async () => {
+    it("lists every food A to Z with its category, values per 100 g, allergens and tags in the vocabulary's order", async () => {
       // arrange
-      await library.createAccepted(COACH_SESSION, OATS);
-      await library.createAccepted(COACH_SESSION, SALMON);
+      await library.createAccepted(COACH_SESSION, {
+        ...OATS,
+        allergens: ["gluten", "milk"],
+      });
+      await library.createAccepted(COACH_SESSION, {
+        ...SALMON,
+        allergens: [],
+      });
       await library.createAccepted(COACH_SESSION, {
         ...CHICKEN,
         tagIds: ["di-lactose-free", "mt-lunch"],
@@ -618,13 +681,13 @@ describe("nutrition library integration", () => {
       expect(response.status).toBe(200);
       const page = await pageTextOf(response);
       expect(page).toContain(
-        "Nutrition Build your food library and recipes. New food",
+        "Nutrition Build your food library and recipes. Swap groups New food",
       );
       expect(page).toContain(
         [
-          "Chicken breast Protein 165 31g 0g 3.6g Lunch Lactose-free",
-          "Oats Carb 389 16.9g 66.3g 6.9g Breakfast Vegetarian",
-          "salmon Protein 208 20.42g 0g 13.42g Omega-3",
+          "Chicken breast Protein 165 31g 0g 3.6g Not checked — Lunch Lactose-free",
+          "Oats Carb 389 16.9g 66.3g 6.9g Gluten, Milk — Breakfast Vegetarian",
+          "salmon Protein 208 20.42g 0g 13.42g None — Omega-3",
         ].join(" "),
       );
     });

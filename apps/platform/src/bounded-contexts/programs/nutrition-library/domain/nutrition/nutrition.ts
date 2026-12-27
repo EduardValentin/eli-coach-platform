@@ -40,6 +40,24 @@ export const FOOD_ICONS = [
 ] as const;
 export type FoodIcon = (typeof FOOD_ICONS)[number];
 
+export const ALLERGENS = [
+  "gluten",
+  "crustaceans",
+  "eggs",
+  "fish",
+  "peanuts",
+  "soy",
+  "milk",
+  "tree-nuts",
+  "celery",
+  "mustard",
+  "sesame",
+  "sulphites",
+  "lupin",
+  "molluscs",
+] as const;
+export type Allergen = (typeof ALLERGENS)[number];
+
 export const TAG_FAMILIES = [
   "meal-time",
   "cycle-phase",

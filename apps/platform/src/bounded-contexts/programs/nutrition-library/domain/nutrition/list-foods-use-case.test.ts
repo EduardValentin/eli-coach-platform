@@ -19,6 +19,7 @@ const OATS = Food.reconstitute({
   fat: 6.9,
   defaultPortionGrams: 40,
   tagIds: ["mt-breakfast"],
+  allergens: null,
   archivedAt: null,
   createdAt: AT,
   updatedAt: AT,

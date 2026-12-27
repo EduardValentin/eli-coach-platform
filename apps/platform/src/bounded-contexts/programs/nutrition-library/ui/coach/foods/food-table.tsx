@@ -2,6 +2,7 @@ import { ABSENT_VALUE } from "~/shared/design-system/lib";
 import { EmptyState } from "~/shared/design-system/portal";
 import {
   Card,
+  InlineWarning,
   ItemIdentity,
   RowActionsMenu,
   Table,
@@ -12,6 +13,7 @@ import {
   TableRow,
 } from "~/shared/design-system/primitives";
 import { Pencil, Utensils } from "lucide-react";
+import { Fragment } from "react";
 import { useNavigate } from "react-router";
 
 import type {
@@ -19,6 +21,10 @@ import type {
   NutritionTagView,
 } from "~/bounded-contexts/programs/nutrition-library/public/foods";
 import { foodEditorPath } from "~/bounded-contexts/programs/nutrition-library/public/paths";
+import {
+  ALLERGEN_LABELS,
+  allergensText,
+} from "~/bounded-contexts/programs/nutrition-library/ui/shared/allergens";
 import type { SwapGroupView } from "~/bounded-contexts/programs/nutrition-library/public/swap-groups";
 import { swapGroupNamesByFoodId } from "~/bounded-contexts/programs/nutrition-library/ui/coach/swap-groups/swap-group-names";
 import { FOOD_ICON_APPEARANCE } from "~/bounded-contexts/programs/nutrition-library/ui/shared/food-icons";
@@ -32,6 +38,7 @@ const COLUMNS = [
   "Protein",
   "Carbs",
   "Fat",
+  "Allergens",
   "Swap group",
   "Tags",
   "Actions",
@@ -110,6 +117,11 @@ function FoodRow({
       <TableCell className={VALUE_CELL}>{`${food.protein}g`}</TableCell>
       <TableCell className={VALUE_CELL}>{`${food.carb}g`}</TableCell>
       <TableCell className={VALUE_CELL}>{`${food.fat}g`}</TableCell>
+      <TableCell className={VALUE_CELL}>
+        <div className="max-w-64 min-w-40">
+          <FoodAllergens allergens={food.allergens} />
+        </div>
+      </TableCell>
       <TableCell className="text-sm wrap-anywhere text-text-secondary">
         {swapGroupName}
       </TableCell>
@@ -139,4 +151,21 @@ function FoodRow({
       </TableCell>
     </TableRow>
   );
+}
+
+function FoodAllergens({ allergens }: Pick<FoodView, "allergens">) {
+  if (allergens === null) {
+    return <InlineWarning>{allergensText(allergens)}</InlineWarning>;
+  }
+  if (allergens.length === 0) return allergensText(allergens);
+
+  return allergens.map((allergen, index) => (
+    <Fragment key={allergen}>
+      {index > 0 && " "}
+      <span className="whitespace-nowrap">
+        {ALLERGEN_LABELS[allergen]}
+        {index < allergens.length - 1 && ","}
+      </span>
+    </Fragment>
+  ));
 }

@@ -58,6 +58,7 @@ const OATS: FoodSnapshot = {
   fat: 6.9,
   defaultPortionGrams: 40,
   tagIds: ["mt-breakfast", "di-vegetarian"],
+  allergens: null,
   archivedAt: null,
   createdAt: AT,
   updatedAt: AT,
@@ -74,6 +75,7 @@ const OATS_VIEW = {
   fat: 6.9,
   defaultPortionGrams: 40,
   tagIds: ["mt-breakfast", "di-vegetarian"],
+  allergens: null,
 };
 
 const { id: _id, ...OATS_REQUEST } = OATS_VIEW;

@@ -1,5 +1,6 @@
 import { appSchema } from "~/shared/database";
 import {
+  ALLERGENS,
   COOKING_METHODS,
   FOOD_CATEGORIES,
   FOOD_ICONS,
@@ -9,6 +10,7 @@ import {
   MAX_SWAP_GROUP_NAME_LENGTH,
   RECIPE_ICONS,
   TAG_FAMILIES,
+  type Allergen,
   type CookingMethod,
   type FoodCategory,
   type FoodIcon,
@@ -22,6 +24,7 @@ import {
   integer,
   numeric,
   primaryKey,
+  text,
   timestamp,
   uniqueIndex,
   uuid,
@@ -69,6 +72,7 @@ export const foodsTable = appSchema.table(
     carb: numeric("carb", MACRO_PER_100G).notNull(),
     fat: numeric("fat", MACRO_PER_100G).notNull(),
     defaultPortionGrams: integer("default_portion_grams").notNull(),
+    allergens: text("allergens").array().$type<Allergen[]>(),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
@@ -84,6 +88,10 @@ export const foodsTable = appSchema.table(
     check(
       "foods_icon_check",
       sql`${table.icon} in (${quotedList(FOOD_ICONS)})`,
+    ),
+    check(
+      "foods_allergens_check",
+      sql`${table.allergens} <@ array[${quotedList(ALLERGENS)}]::text[]`,
     ),
   ],
 );

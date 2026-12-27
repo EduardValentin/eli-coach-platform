@@ -7,6 +7,16 @@ type FoodEditFailedIncident = {
   error: unknown;
 };
 
+type FoodSavedIncident = {
+  ownerAccountId: string;
+  foodId: string;
+};
+
+type FoodSaveRefusedIncident = {
+  ownerAccountId: string;
+  foodId: string | null;
+};
+
 type RecipeCreationFailedIncident = {
   error: unknown;
 };
@@ -46,6 +56,8 @@ type SwapGroupDeletionFailedIncident = {
 export interface NutritionLibraryIncidentsPort {
   foodCreationFailed(incident: FoodCreationFailedIncident): void;
   foodEditFailed(incident: FoodEditFailedIncident): void;
+  foodSaved(incident: FoodSavedIncident): void;
+  foodSaveRefused(incident: FoodSaveRefusedIncident): void;
   recipeCreationFailed(incident: RecipeCreationFailedIncident): void;
   recipeEditFailed(incident: RecipeEditFailedIncident): void;
   recipePhotoCleanupFailed(incident: RecipePhotoCleanupFailedIncident): void;

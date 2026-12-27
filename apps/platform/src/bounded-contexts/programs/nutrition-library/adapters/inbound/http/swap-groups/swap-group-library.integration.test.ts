@@ -483,9 +483,9 @@ describe("swap group library integration", () => {
         .join(" ");
       expect(page).toContain(
         [
-          "Apple Carb 52 0.3g 14g 0.2g Fruit",
-          "banana Carb 52 0.3g 14g 0.2g —",
-          "Cherry Carb 52 0.3g 14g 0.2g Fruit",
+          "Apple Carb 52 0.3g 14g 0.2g Not checked Fruit",
+          "banana Carb 52 0.3g 14g 0.2g Not checked —",
+          "Cherry Carb 52 0.3g 14g 0.2g Not checked Fruit",
         ].join(" "),
       );
       expect(page).not.toContain("Tropical");
@@ -630,6 +630,7 @@ function addFood(coach: AccountSession, name: string): Promise<FoodRow> {
     carb: 14,
     fat: 0.2,
     defaultPortionGrams: 100,
+    allergens: null,
     tagIds: [],
   });
 }

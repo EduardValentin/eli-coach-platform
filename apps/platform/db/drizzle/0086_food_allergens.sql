@@ -1,0 +1,2 @@
+ALTER TABLE "app"."foods" ADD COLUMN "allergens" text[];--> statement-breakpoint
+ALTER TABLE "app"."foods" ADD CONSTRAINT "foods_allergens_check" CHECK ("app"."foods"."allergens" <@ array['gluten', 'crustaceans', 'eggs', 'fish', 'peanuts', 'soy', 'milk', 'tree-nuts', 'celery', 'mustard', 'sesame', 'sulphites', 'lupin', 'molluscs']::text[]);

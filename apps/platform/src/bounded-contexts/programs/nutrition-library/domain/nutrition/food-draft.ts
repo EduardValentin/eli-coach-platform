@@ -1,10 +1,12 @@
 import {
+  ALLERGENS,
   DEFAULT_PORTION_GRAMS,
   FOOD_CATEGORIES,
   FOOD_ICONS,
   MAX_FOOD_NAME_LENGTH,
   MAX_MACRO_PER_100G,
   MAX_PORTION_GRAMS,
+  type Allergen,
   type FoodCategory,
   type FoodIcon,
 } from "./nutrition";
@@ -19,6 +21,7 @@ export type FoodDraftInput = {
   fat: number;
   defaultPortionGrams: number;
   tagIds: readonly string[];
+  allergens: readonly string[] | null;
 };
 
 export type FoodDraftSnapshot = {
@@ -31,6 +34,7 @@ export type FoodDraftSnapshot = {
   fat: number;
   defaultPortionGrams: number;
   tagIds: string[];
+  allergens: Allergen[] | null;
 };
 
 type MacroProblem = "out-of-range";
@@ -45,6 +49,7 @@ export type FoodDraftProblems = {
   fat?: MacroProblem;
   defaultPortionGrams?: "out-of-range";
   tagIds?: "unknown";
+  allergens?: "unknown";
 };
 
 type FoodDraftContext = {
@@ -70,14 +75,26 @@ export class FoodDraft {
     const unknownTag = input.tagIds.some(
       (tagId) => !context.knownTagIds.includes(tagId),
     );
+    const entered = input.allergens;
+    const unknownAllergen =
+      entered !== null &&
+      entered.some(
+        (allergen) => !ALLERGENS.some((known) => known === allergen),
+      );
 
-    if (category === undefined || icon === undefined || unknownTag) {
+    if (
+      category === undefined ||
+      icon === undefined ||
+      unknownTag ||
+      unknownAllergen
+    ) {
       return {
         status: "invalid",
         problems: {
           ...(category === undefined && { category: "unknown" }),
           ...(icon === undefined && { icon: "unknown" }),
           ...(unknownTag && { tagIds: "unknown" }),
+          ...(unknownAllergen && { allergens: "unknown" }),
         },
       };
     }
@@ -95,6 +112,8 @@ export class FoodDraft {
           ? DEFAULT_PORTION_GRAMS
           : input.defaultPortionGrams,
       tagIds: [...new Set(input.tagIds)],
+      allergens:
+        entered && ALLERGENS.filter((known) => entered.includes(known)),
     });
     const problems = draft.problemsAmong(context.otherNames);
 
@@ -106,7 +125,11 @@ export class FoodDraft {
   }
 
   toSnapshot(): FoodDraftSnapshot {
-    return { ...this.snapshot, tagIds: [...this.snapshot.tagIds] };
+    return {
+      ...this.snapshot,
+      tagIds: [...this.snapshot.tagIds],
+      allergens: this.snapshot.allergens && [...this.snapshot.allergens],
+    };
   }
 
   private problemsAmong(otherNames: readonly string[]): FoodDraftProblems {

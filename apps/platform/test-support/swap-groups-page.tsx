@@ -85,6 +85,7 @@ function foodOf(id: string, name: string, kcal: number): FoodView {
     carb: 0,
     fat: 0,
     defaultPortionGrams: 100,
+    allergens: null,
     tagIds: [],
   };
 }

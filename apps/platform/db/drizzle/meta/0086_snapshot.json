@@ -1,5 +1,5 @@
 {
-  "id": "1270b67b-649c-4dde-aa80-4b37950f278f",
+  "id": "7fdeae6b-ba31-4dfc-86db-34953a74d6c4",
   "prevId": "7d98a3ca-d4c8-4695-a8bb-988831da258f",
   "version": "7",
   "dialect": "postgresql",
@@ -3310,156 +3310,6 @@
       },
       "isRLSEnabled": false
     },
-    "app.food_swap_group_members": {
-      "name": "food_swap_group_members",
-      "schema": "app",
-      "columns": {
-        "food_id": {
-          "name": "food_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "swap_group_id": {
-          "name": "swap_group_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "food_swap_group_members_swap_group_id_index": {
-          "name": "food_swap_group_members_swap_group_id_index",
-          "columns": [
-            {
-              "expression": "swap_group_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "food_swap_group_members_food_id_foods_id_fk": {
-          "name": "food_swap_group_members_food_id_foods_id_fk",
-          "tableFrom": "food_swap_group_members",
-          "tableTo": "foods",
-          "schemaTo": "app",
-          "columnsFrom": [
-            "food_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "food_swap_group_members_swap_group_id_food_swap_groups_id_fk": {
-          "name": "food_swap_group_members_swap_group_id_food_swap_groups_id_fk",
-          "tableFrom": "food_swap_group_members",
-          "tableTo": "food_swap_groups",
-          "schemaTo": "app",
-          "columnsFrom": [
-            "swap_group_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "app.food_swap_groups": {
-      "name": "food_swap_groups",
-      "schema": "app",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "owner_account_id": {
-          "name": "owner_account_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "name": {
-          "name": "name",
-          "type": "varchar(80)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "food_swap_groups_owner_name_unique": {
-          "name": "food_swap_groups_owner_name_unique",
-          "columns": [
-            {
-              "expression": "owner_account_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "lower(btrim(\"name\"))",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "food_swap_groups_owner_account_id_accounts_id_fk": {
-          "name": "food_swap_groups_owner_account_id_accounts_id_fk",
-          "tableFrom": "food_swap_groups",
-          "tableTo": "accounts",
-          "schemaTo": "app",
-          "columnsFrom": [
-            "owner_account_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "app.food_tags": {
       "name": "food_tags",
       "schema": "app",
@@ -3586,6 +3436,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "allergens": {
+          "name": "allergens",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": false
+        },
         "archived_at": {
           "name": "archived_at",
           "type": "timestamp with time zone",
@@ -3656,6 +3512,10 @@
         "foods_icon_check": {
           "name": "foods_icon_check",
           "value": "\"app\".\"foods\".\"icon\" in ('egg', 'poultry', 'meat', 'fish', 'ham', 'dairy', 'grain', 'bread', 'sandwich', 'root-veg', 'leafy', 'veg', 'herb', 'apple', 'banana', 'citrus', 'cherry', 'grape', 'legume', 'nut', 'oil', 'chocolate', 'candy', 'ice-cream', 'cake', 'soup', 'drink', 'other')"
+        },
+        "foods_allergens_check": {
+          "name": "foods_allergens_check",
+          "value": "\"app\".\"foods\".\"allergens\" <@ array['gluten', 'crustaceans', 'eggs', 'fish', 'peanuts', 'soy', 'milk', 'tree-nuts', 'celery', 'mustard', 'sesame', 'sulphites', 'lupin', 'molluscs']::text[]"
         }
       },
       "isRLSEnabled": false

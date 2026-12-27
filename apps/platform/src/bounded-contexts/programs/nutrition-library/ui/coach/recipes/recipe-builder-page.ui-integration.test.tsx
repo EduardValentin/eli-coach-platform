@@ -70,6 +70,7 @@ const OATS: FoodView = {
   fat: 6.9,
   defaultPortionGrams: 40,
   tagIds: [],
+  allergens: null,
 };
 
 const MILK: FoodView = {
@@ -83,6 +84,7 @@ const MILK: FoodView = {
   fat: 1,
   defaultPortionGrams: 250,
   tagIds: [],
+  allergens: null,
 };
 
 const HONEY: FoodView = {
@@ -96,6 +98,7 @@ const HONEY: FoodView = {
   fat: 0,
   defaultPortionGrams: 10,
   tagIds: [],
+  allergens: null,
 };
 
 const PORRIDGE_ID = "4d5e6f7a-8b9c-4d0e-9f1a-2b3c4d5e6f7a";

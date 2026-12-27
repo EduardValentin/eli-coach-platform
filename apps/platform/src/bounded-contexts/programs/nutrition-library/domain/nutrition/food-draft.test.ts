@@ -14,6 +14,7 @@ const CHICKEN: FoodDraftInput = {
   fat: 3.6,
   defaultPortionGrams: 150,
   tagIds: ["mt-lunch"],
+  allergens: null,
 };
 
 function draftOf(input: FoodDraftInput, otherNames: readonly string[] = []) {
@@ -54,6 +55,38 @@ describe("FoodDraft", () => {
     expect(
       result.status === "valid" ? result.draft.toSnapshot().tagIds : result,
     ).toEqual(["di-vegetarian", "mt-breakfast"]);
+  });
+
+  it.each([
+    ["not checked", null, null],
+    ["no allergens", [], []],
+    [
+      "each allergen once, in the list's order",
+      ["milk", "gluten", "milk"],
+      ["gluten", "milk"],
+    ],
+  ])("keeps %s", (_case, allergens, kept) => {
+    // arrange
+    const input = { ...CHICKEN, allergens };
+
+    // act
+    const result = draftOf(input);
+
+    // assert
+    expect(
+      result.status === "valid" ? result.draft.toSnapshot().allergens : result,
+    ).toEqual(kept);
+  });
+
+  it("refuses an allergen outside the list", () => {
+    // arrange
+    const input = { ...CHICKEN, allergens: ["milk", "kiwi"] };
+
+    // act
+    const found = problemsOf(input);
+
+    // assert
+    expect(found).toEqual({ allergens: "unknown" });
   });
 
   it("turns a portion of 0 grams into the default 100 grams", () => {
@@ -184,7 +217,7 @@ describe("FoodDraft", () => {
     expect(result.status).toBe("valid");
   });
 
-  it("refuses a category, an icon and tags outside the vocabulary before any other rule", () => {
+  it("refuses a category, an icon, tags and allergens outside the vocabulary before any other rule", () => {
     // arrange
     const input = {
       ...CHICKEN,
@@ -192,6 +225,7 @@ describe("FoodDraft", () => {
       category: "dessert",
       icon: "pizza",
       tagIds: ["mt-lunch", "mt-brunch"],
+      allergens: ["kiwi"],
     };
 
     // act
@@ -202,6 +236,7 @@ describe("FoodDraft", () => {
       category: "unknown",
       icon: "unknown",
       tagIds: "unknown",
+      allergens: "unknown",
     });
   });
 });

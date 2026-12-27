@@ -579,8 +579,15 @@
     {
       "idx": 86,
       "version": "7",
-      "when": 1798386605684,
-      "tag": "0086_create_food_swap_groups",
+      "when": 1798385849491,
+      "tag": "0086_food_allergens",
+      "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "7",
+      "when": 1798393333676,
+      "tag": "0087_create_food_swap_groups",
       "breakpoints": true
     }
   ]

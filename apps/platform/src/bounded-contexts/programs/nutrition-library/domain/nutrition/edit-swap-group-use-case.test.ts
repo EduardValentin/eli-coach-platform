@@ -22,6 +22,7 @@ const APPLE = Food.reconstitute({
   carb: 14,
   fat: 0.2,
   defaultPortionGrams: 150,
+  allergens: null,
   tagIds: [],
   archivedAt: null,
   createdAt: CREATED_AT,

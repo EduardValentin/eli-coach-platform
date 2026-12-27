@@ -140,6 +140,86 @@ describe("NutritionLibraryIncidentsAdapter", () => {
     );
   });
 
+  it("logs a saved food by its id and its coach's account id only", () => {
+    // arrange
+    const consoleInfo = vi
+      .spyOn(console, "info")
+      .mockImplementation(() => undefined);
+    const nutritionLibraryIncidentsAdapter =
+      new NutritionLibraryIncidentsAdapter(new ConsoleLoggerAdapter());
+
+    // act
+    nutritionLibraryIncidentsAdapter.foodSaved({
+      ownerAccountId: "coach-account-1",
+      foodId: "food-1",
+    });
+
+    // assert
+    expect(consoleInfo.mock.calls).toStrictEqual([
+      [
+        "Food saved.",
+        {
+          eventCategory: "food_saved",
+          foodId: "food-1",
+          ownerAccountId: "coach-account-1",
+        },
+      ],
+    ]);
+  });
+
+  it("logs a refused edit of a food by its id and its coach's account id only", () => {
+    // arrange
+    const consoleInfo = vi
+      .spyOn(console, "info")
+      .mockImplementation(() => undefined);
+    const nutritionLibraryIncidentsAdapter =
+      new NutritionLibraryIncidentsAdapter(new ConsoleLoggerAdapter());
+
+    // act
+    nutritionLibraryIncidentsAdapter.foodSaveRefused({
+      ownerAccountId: "coach-account-1",
+      foodId: "food-1",
+    });
+
+    // assert
+    expect(consoleInfo.mock.calls).toStrictEqual([
+      [
+        "Food save refused.",
+        {
+          eventCategory: "food_save_refused",
+          foodId: "food-1",
+          ownerAccountId: "coach-account-1",
+        },
+      ],
+    ]);
+  });
+
+  it("logs a refused new food by its coach's account id only", () => {
+    // arrange
+    const consoleInfo = vi
+      .spyOn(console, "info")
+      .mockImplementation(() => undefined);
+    const nutritionLibraryIncidentsAdapter =
+      new NutritionLibraryIncidentsAdapter(new ConsoleLoggerAdapter());
+
+    // act
+    nutritionLibraryIncidentsAdapter.foodSaveRefused({
+      ownerAccountId: "coach-account-1",
+      foodId: null,
+    });
+
+    // assert
+    expect(consoleInfo.mock.calls).toStrictEqual([
+      [
+        "Food save refused.",
+        {
+          eventCategory: "food_save_refused",
+          ownerAccountId: "coach-account-1",
+        },
+      ],
+    ]);
+  });
+
   it.each([
     [
       "swapGroupSaved",

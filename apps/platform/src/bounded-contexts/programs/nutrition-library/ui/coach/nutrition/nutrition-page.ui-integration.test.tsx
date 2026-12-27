@@ -66,6 +66,7 @@ const CHICKEN: FoodView = {
   fat: 3.6,
   defaultPortionGrams: 150,
   tagIds: ["di-vegetarian", "mt-lunch"],
+  allergens: null,
 };
 
 const SALMON: FoodView = {
@@ -79,6 +80,7 @@ const SALMON: FoodView = {
   fat: 13.42,
   defaultPortionGrams: 120,
   tagIds: [],
+  allergens: null,
 };
 
 const PORRIDGE: RecipeCardView = {
@@ -152,6 +154,7 @@ describe("the Foods tab", () => {
       "Protein",
       "Carbs",
       "Fat",
+      "Allergens",
       "Swap group",
       "Tags",
       "Actions",
@@ -163,11 +166,70 @@ describe("the Foods tab", () => {
         "31g",
         "0g",
         "3.6g",
+        "Not checked",
         "—",
         "LunchVegetarian",
         "",
       ],
-      ["SalmonProtein", "208", "20.42g", "0g", "13.42g", "—", "", ""],
+      [
+        "SalmonProtein",
+        "208",
+        "20.42g",
+        "0g",
+        "13.42g",
+        "Not checked",
+        "—",
+        "",
+        "",
+      ],
+    ]);
+  });
+
+  it.each<[string, FoodView["allergens"], string]>([
+    ["its allergens by name", ["gluten", "milk"], "Gluten, Milk"],
+    ["that it has none", [], "None"],
+    ["that nobody has checked it", null, "Not checked"],
+  ])("tells her %s", async (_case, allergens, shown) => {
+    // arrange, act
+    await renderLibrary({
+      foods: [{ ...CHICKEN, allergens }],
+      tags: TAGS,
+      recipes: [],
+    });
+
+    // assert
+    expect(rowTexts()).toEqual([
+      [
+        "Chicken breastProtein",
+        "165",
+        "31g",
+        "0g",
+        "3.6g",
+        shown,
+        "—",
+        "LunchVegetarian",
+        "",
+      ],
+    ]);
+  });
+
+  it("breaks a line of allergens only between names, keeping each comma with its name", async () => {
+    // arrange, act
+    await renderLibrary({
+      foods: [
+        { ...CHICKEN, allergens: ["tree-nuts"] },
+        { ...SALMON, allergens: ["fish", "tree-nuts", "celery"] },
+      ],
+      tags: TAGS,
+      recipes: [],
+    });
+
+    // assert
+    expect(screen.getByText("Tree nuts")).toHaveClass("whitespace-nowrap");
+    expect(screen.getByText("Tree nuts,")).toHaveClass("whitespace-nowrap");
+    expect(rowTexts().map((cells) => cells[5])).toEqual([
+      "Tree nuts",
+      "Fish, Tree nuts, Celery",
     ]);
   });
 

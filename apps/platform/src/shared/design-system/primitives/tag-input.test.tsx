@@ -2,9 +2,16 @@
 
 import "@testing-library/jest-dom/vitest";
 
-import { cleanup, render, screen, within } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useState } from "react";
+import { type ComponentProps, useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { TagInput } from "./tag-input";
@@ -42,8 +49,59 @@ function TagField({
   );
 }
 
+const ALLERGENS = ["Crustaceans", "Fish", "Milk", "Molluscs"];
+
+const ALLERGEN_RELATED_WORDS = {
+  Crustaceans: ["shrimp", "shellfish"],
+  Milk: ["lactose", "cream"],
+  Molluscs: ["squid", "shellfish"],
+};
+
+function ListOnlyField({
+  initial = [],
+  onChange,
+  ...tagInput
+}: { initial?: string[] } & Partial<ComponentProps<typeof TagInput>>) {
+  const [tags, setTags] = useState<string[]>(initial);
+
+  return (
+    <>
+      <label htmlFor="tags">Tags</label>
+      <TagInput
+        id="tags"
+        maxLength={TAG_LENGTH_LIMIT}
+        newTags="refused"
+        relatedWords={ALLERGEN_RELATED_WORDS}
+        vocabulary={ALLERGENS}
+        {...tagInput}
+        onChange={(next) => {
+          setTags(next);
+          onChange?.(next);
+        }}
+        value={tags}
+      />
+      <button type="button">Save</button>
+    </>
+  );
+}
+
 function tagsField() {
   return screen.getByRole("combobox", { name: "Tags" });
+}
+
+function pressOutsideTheField() {
+  fireEvent.mouseDown(screen.getByRole("button", { name: "Save" }));
+  fireEvent.blur(tagsField());
+}
+
+function endThePress() {
+  fireEvent.mouseUp(screen.getByRole("button", { name: "Save" }));
+}
+
+async function nextTask() {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
 }
 
 function chosenTags(): string[] {
@@ -131,6 +189,321 @@ describe("TagInput suggestions", () => {
     expect(tagsField()).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
     expect(dialogKeyDown).not.toHaveBeenCalled();
+  });
+});
+
+describe("TagInput related words", () => {
+  it("finds a tag by a related word in any casing and shows the tag's own name", async () => {
+    // arrange
+    const user = userEvent.setup();
+    render(<ListOnlyField />);
+
+    // act
+    await user.type(tagsField(), "SHRIMP");
+
+    // assert
+    expect(suggestionNames()).toEqual(["Crustaceans"]);
+  });
+
+  it.each([
+    { suggested: ["Fish", "Crustaceans", "Molluscs"], typed: "fish" },
+    { suggested: ["Crustaceans", "Milk"], typed: "cr" },
+  ])(
+    "lists a name that starts with “$typed” first, then a related word that starts with it, then the rest, each A to Z",
+    async ({ suggested, typed }) => {
+      // arrange
+      const user = userEvent.setup();
+      render(<ListOnlyField />);
+
+      // act
+      await user.type(tagsField(), typed);
+
+      // assert
+      expect(suggestionNames()).toEqual(suggested);
+    },
+  );
+
+  it("does not suggest a chosen tag through its related word", async () => {
+    // arrange
+    const user = userEvent.setup();
+    render(<ListOnlyField initial={["Crustaceans"]} />);
+
+    // act
+    await user.type(tagsField(), "shellfish");
+
+    // assert
+    expect(suggestionNames()).toEqual(["Molluscs"]);
+  });
+
+  it("picks the tag found by a related word with Enter, empties the text and reports it empty", async () => {
+    // arrange
+    const user = userEvent.setup();
+    const onTextChange = vi.fn();
+    render(<ListOnlyField onTextChange={onTextChange} />);
+
+    // act
+    await user.type(tagsField(), "SHRIMP{Enter}");
+
+    // assert
+    expect(chosenTags()).toEqual(["Crustaceans"]);
+    expect(tagsField()).toHaveValue("");
+    expect(onTextChange).toHaveBeenCalledWith("SHRIMP");
+    expect(onTextChange).toHaveBeenLastCalledWith("");
+  });
+
+  it("still suggests a tag named like a built-in property when no related words are given", async () => {
+    // arrange
+    const user = userEvent.setup();
+    render(<TagField vocabulary={["constructor", "Cycle"]} />);
+
+    // act
+    await user.type(tagsField(), "c");
+
+    // assert
+    expect(suggestionNames()).toEqual(["constructor", "Cycle", "Create “c”"]);
+  });
+});
+
+describe("TagInput keeping to its list", () => {
+  it("offers nothing, and no new tag, for text that matches no tag", async () => {
+    // arrange
+    const user = userEvent.setup();
+    render(<ListOnlyField />);
+
+    // act
+    await user.type(tagsField(), "kiwi");
+
+    // assert
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+    expect(screen.queryByRole("option")).not.toBeInTheDocument();
+    expect(tagsField()).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it.each([
+    { key: "{Enter}", named: "Enter" },
+    { key: ",", named: "a comma" },
+  ])(
+    "refuses text that matches no tag on $named and keeps it in the field",
+    async ({ key }) => {
+      // arrange
+      const user = userEvent.setup();
+      const onTextRefused = vi.fn();
+      render(<ListOnlyField onTextRefused={onTextRefused} />);
+
+      // act
+      await user.type(tagsField(), `kiwi${key}`);
+
+      // assert
+      expect(chosenTags()).toEqual([]);
+      expect(tagsField()).toHaveValue("kiwi");
+      expect(onTextRefused).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it("picks the only tag with the typed related word when the field is left", async () => {
+    // arrange
+    const user = userEvent.setup();
+    const onTextRefused = vi.fn();
+    render(<ListOnlyField onTextRefused={onTextRefused} />);
+    await user.type(tagsField(), "lactose");
+
+    // act
+    await user.tab();
+
+    // assert
+    expect(chosenTags()).toEqual(["Milk"]);
+    expect(tagsField()).toHaveValue("");
+    expect(onTextRefused).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { reason: "is a related word of two tags", typed: "shellfish" },
+    { reason: "is only part of a related word", typed: "shrim" },
+    { reason: "matches no tag", typed: "kiwi" },
+  ])(
+    "picks nothing and refuses “$typed”, which $reason, when the field is left",
+    async ({ typed }) => {
+      // arrange
+      const user = userEvent.setup();
+      const onTextRefused = vi.fn();
+      render(<ListOnlyField onTextRefused={onTextRefused} />);
+      await user.type(tagsField(), typed);
+
+      // act
+      await user.tab();
+
+      // assert
+      expect(chosenTags()).toEqual([]);
+      expect(tagsField()).toHaveValue(typed);
+      expect(onTextRefused).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it("empties text that names an already chosen tag by its related word, leaving the choice as it was", async () => {
+    // arrange
+    const user = userEvent.setup();
+    const onTextRefused = vi.fn();
+    render(<ListOnlyField initial={["Milk"]} onTextRefused={onTextRefused} />);
+    await user.type(tagsField(), "cream");
+
+    // act
+    await user.tab();
+
+    // assert
+    expect(chosenTags()).toEqual(["Milk"]);
+    expect(tagsField()).toHaveValue("");
+    expect(onTextRefused).not.toHaveBeenCalled();
+  });
+
+  it("does not refuse text that is only spaces", async () => {
+    // arrange
+    const user = userEvent.setup();
+    const onTextRefused = vi.fn();
+    render(<ListOnlyField onTextRefused={onTextRefused} />);
+    await user.type(tagsField(), "   ");
+
+    // act
+    await user.tab();
+
+    // assert
+    expect(chosenTags()).toEqual([]);
+    expect(onTextRefused).not.toHaveBeenCalled();
+  });
+});
+
+describe("TagInput left by a mouse press while keeping to its list", () => {
+  it("picks the tag only after the press ends", async () => {
+    // arrange
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const onTextRefused = vi.fn();
+    render(<ListOnlyField onChange={onChange} onTextRefused={onTextRefused} />);
+    await user.type(tagsField(), "lactose");
+
+    // act
+    pressOutsideTheField();
+    const settledDuringThePress =
+      onChange.mock.calls.length + onTextRefused.mock.calls.length;
+    endThePress();
+    await nextTask();
+
+    // assert
+    expect(settledDuringThePress).toBe(0);
+    expect(onChange.mock.calls).toEqual([[["Milk"]]]);
+    expect(chosenTags()).toEqual(["Milk"]);
+    expect(onTextRefused).not.toHaveBeenCalled();
+  });
+
+  it("refuses text that matches no tag only after the press ends", async () => {
+    // arrange
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const onTextRefused = vi.fn();
+    render(<ListOnlyField onChange={onChange} onTextRefused={onTextRefused} />);
+    await user.type(tagsField(), "kiwi");
+
+    // act
+    pressOutsideTheField();
+    const settledDuringThePress =
+      onChange.mock.calls.length + onTextRefused.mock.calls.length;
+    endThePress();
+    await nextTask();
+
+    // assert
+    expect(settledDuringThePress).toBe(0);
+    expect(onTextRefused).toHaveBeenCalledTimes(1);
+    expect(onChange).not.toHaveBeenCalled();
+    expect(tagsField()).toHaveValue("kiwi");
+  });
+
+  it("settles at once when the press is not one a click follows", async () => {
+    // arrange
+    const user = userEvent.setup();
+    const onTextRefused = vi.fn();
+    render(<ListOnlyField onTextRefused={onTextRefused} />);
+    await user.type(tagsField(), "kiwi");
+
+    // act
+    fireEvent.mouseDown(screen.getByRole("button", { name: "Save" }), {
+      button: 2,
+    });
+    fireEvent.blur(tagsField());
+
+    // assert
+    expect(onTextRefused).toHaveBeenCalledTimes(1);
+  });
+
+  it("settles nothing when it is removed while the press is still held", async () => {
+    // arrange
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const onTextRefused = vi.fn();
+    const { unmount } = render(
+      <ListOnlyField onChange={onChange} onTextRefused={onTextRefused} />,
+    );
+    await user.type(tagsField(), "lactose");
+    const outside = screen.getByRole("button", { name: "Save" });
+    pressOutsideTheField();
+
+    // act
+    unmount();
+    fireEvent.mouseUp(outside);
+    await nextTask();
+
+    // assert
+    expect(onChange).not.toHaveBeenCalled();
+    expect(onTextRefused).not.toHaveBeenCalled();
+  });
+
+  it("settles nothing when it is removed right after the press ends", async () => {
+    // arrange
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const onTextRefused = vi.fn();
+    const { unmount } = render(
+      <ListOnlyField onChange={onChange} onTextRefused={onTextRefused} />,
+    );
+    await user.type(tagsField(), "kiwi");
+    pressOutsideTheField();
+    endThePress();
+
+    // act
+    unmount();
+    await nextTask();
+
+    // assert
+    expect(onChange).not.toHaveBeenCalled();
+    expect(onTextRefused).not.toHaveBeenCalled();
+  });
+});
+
+describe("TagInput left by a mouse press while new tags are allowed", () => {
+  it("picks the tag found by a related word during the press", async () => {
+    // arrange
+    const user = userEvent.setup();
+    render(<ListOnlyField newTags={undefined} />);
+    await user.type(tagsField(), "lactose");
+
+    // act
+    pressOutsideTheField();
+
+    // assert
+    expect(chosenTags()).toEqual(["Milk"]);
+  });
+
+  it("adds text that matches no tag as a new tag during the press", async () => {
+    // arrange
+    const user = userEvent.setup();
+    const onTextRefused = vi.fn();
+    render(<ListOnlyField newTags={undefined} onTextRefused={onTextRefused} />);
+    await user.type(tagsField(), "kiwi");
+
+    // act
+    pressOutsideTheField();
+
+    // assert
+    expect(chosenTags()).toEqual(["kiwi"]);
+    expect(onTextRefused).not.toHaveBeenCalled();
   });
 });
 
@@ -264,6 +637,36 @@ describe("TagInput removing tags", () => {
 });
 
 describe("TagInput field", () => {
+  it("takes its own names for the field, the chosen tags and the suggestions", async () => {
+    // arrange
+    const user = userEvent.setup();
+    render(
+      <>
+        <h2 id="allergens-heading">Food allergens</h2>
+        <TagInput
+          aria-labelledby="allergens-heading"
+          chosenLabel="Chosen allergens"
+          maxLength={TAG_LENGTH_LIMIT}
+          onChange={() => {}}
+          suggestionsLabel="Allergen suggestions"
+          value={["Milk"]}
+          vocabulary={ALLERGENS}
+        />
+      </>,
+    );
+
+    // act
+    await user.click(screen.getByRole("combobox", { name: "Food allergens" }));
+
+    // assert
+    expect(
+      screen.getByRole("list", { name: "Chosen allergens" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("listbox", { name: "Allergen suggestions" }),
+    ).toBeInTheDocument();
+  });
+
   it("shows its placeholder in the soft placeholder colour", () => {
     // arrange
     // act
