@@ -7,6 +7,11 @@ import type {
   OnboardingQuestionId,
 } from "./onboarding-answers";
 import type { OnboardingConsents } from "./onboarding-consents";
+import {
+  BREASTFEEDING_VALUE,
+  POSTPARTUM_VALUE,
+  PREGNANT_VALUE,
+} from "./onboarding-schema";
 
 export type OnboardingSubmission = {
   answers: OnboardingAnswersByForm;
@@ -55,10 +60,6 @@ export type ReportedHealthFlags = {
   postpartum: boolean;
   breastfeeding: boolean;
 };
-
-const PREGNANT_VALUE = "Pregnant";
-const POSTPARTUM_VALUE = "Postpartum (in the last 12 months)";
-const BREASTFEEDING_VALUE = "Breastfeeding";
 
 export function reportedHealthFlags(
   answers: OnboardingAnswersByForm,
