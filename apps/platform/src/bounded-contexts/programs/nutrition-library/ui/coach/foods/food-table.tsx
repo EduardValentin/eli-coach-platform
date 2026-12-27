@@ -1,3 +1,4 @@
+import { ABSENT_VALUE } from "~/shared/design-system/lib";
 import { EmptyState } from "~/shared/design-system/portal";
 import {
   Card,
@@ -18,21 +19,35 @@ import type {
   NutritionTagView,
 } from "~/bounded-contexts/programs/nutrition-library/public/foods";
 import { foodEditorPath } from "~/bounded-contexts/programs/nutrition-library/public/paths";
+import type { SwapGroupView } from "~/bounded-contexts/programs/nutrition-library/public/swap-groups";
+import { swapGroupNamesByFoodId } from "~/bounded-contexts/programs/nutrition-library/ui/coach/swap-groups/swap-group-names";
 import { FOOD_ICON_APPEARANCE } from "~/bounded-contexts/programs/nutrition-library/ui/shared/food-icons";
 import { TagPill } from "~/bounded-contexts/programs/nutrition-library/ui/shared/tag-pill";
 
 import { CATEGORY_LABELS } from "./food-form";
 
-const COLUMNS = ["Food", "kcal", "Protein", "Carbs", "Fat", "Tags", "Actions"];
+const COLUMNS = [
+  "Food",
+  "kcal",
+  "Protein",
+  "Carbs",
+  "Fat",
+  "Swap group",
+  "Tags",
+  "Actions",
+];
 
 const VALUE_CELL = "text-sm text-text-secondary tabular-nums";
 
 type FoodTableProps = {
   foods: readonly FoodView[];
+  swapGroups: readonly SwapGroupView[];
   tags: readonly NutritionTagView[];
 };
 
-export function FoodTable({ foods, tags }: FoodTableProps) {
+export function FoodTable({ foods, swapGroups, tags }: FoodTableProps) {
+  const swapGroupNames = swapGroupNamesByFoodId(swapGroups);
+
   return (
     <Card variant="table-panel">
       <Table>
@@ -56,7 +71,12 @@ export function FoodTable({ foods, tags }: FoodTableProps) {
             </TableRow>
           ) : (
             foods.map((food) => (
-              <FoodRow food={food} key={food.id} tags={tags} />
+              <FoodRow
+                food={food}
+                key={food.id}
+                swapGroupName={swapGroupNames.get(food.id)}
+                tags={tags}
+              />
             ))
           )}
         </TableBody>
@@ -67,9 +87,11 @@ export function FoodTable({ foods, tags }: FoodTableProps) {
 
 function FoodRow({
   food,
+  swapGroupName = ABSENT_VALUE,
   tags,
 }: {
   food: FoodView;
+  swapGroupName?: string;
   tags: readonly NutritionTagView[];
 }) {
   const navigate = useNavigate();
@@ -88,6 +110,9 @@ function FoodRow({
       <TableCell className={VALUE_CELL}>{`${food.protein}g`}</TableCell>
       <TableCell className={VALUE_CELL}>{`${food.carb}g`}</TableCell>
       <TableCell className={VALUE_CELL}>{`${food.fat}g`}</TableCell>
+      <TableCell className="text-sm wrap-anywhere text-text-secondary">
+        {swapGroupName}
+      </TableCell>
       <TableCell>
         <ul className="flex flex-wrap gap-1">
           {foodTags.map((tag) => (

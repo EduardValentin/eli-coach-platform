@@ -27,6 +27,7 @@ import {
   recipePhotoPath,
 } from "~/bounded-contexts/programs/nutrition-library/public/paths";
 import type { RecipeCardView } from "~/bounded-contexts/programs/nutrition-library/public/recipes";
+import type { SwapGroupView } from "~/bounded-contexts/programs/nutrition-library/public/swap-groups";
 
 import NutritionRoute from "./nutrition-page";
 
@@ -34,6 +35,7 @@ type NutritionLibrary = {
   foods: FoodView[];
   tags: NutritionTagView[];
   recipes: RecipeCardView[];
+  swapGroups?: SwapGroupView[];
 };
 
 const TAGS: NutritionTagView[] = [
@@ -127,7 +129,16 @@ describe("the Foods tab", () => {
     // assert
     expect(
       screen.getAllByRole("columnheader").map((header) => header.textContent),
-    ).toEqual(["Food", "kcal", "Protein", "Carbs", "Fat", "Tags", "Actions"]);
+    ).toEqual([
+      "Food",
+      "kcal",
+      "Protein",
+      "Carbs",
+      "Fat",
+      "Swap group",
+      "Tags",
+      "Actions",
+    ]);
     expect(rowTexts()).toEqual([
       [
         "Chicken breastProtein",
@@ -135,11 +146,28 @@ describe("the Foods tab", () => {
         "31g",
         "0g",
         "3.6g",
+        "—",
         "LunchVegetarian",
         "",
       ],
-      ["SalmonProtein", "208", "20.42g", "0g", "13.42g", "", ""],
+      ["SalmonProtein", "208", "20.42g", "0g", "13.42g", "—", "", ""],
     ]);
+  });
+
+  it("shows the swap group of a food that is in one and a dash for a food in none", async () => {
+    // arrange, act
+    await renderLibrary({
+      foods: [CHICKEN, SALMON],
+      tags: TAGS,
+      recipes: [],
+      swapGroups: [
+        { id: "group-dairy", name: "Dairy", foodIds: [] },
+        { id: "group-fish", name: "Oily fish", foodIds: [SALMON.id] },
+      ],
+    });
+
+    // assert
+    expect(swapGroupCells()).toEqual(["—", "Oily fish"]);
   });
 
   it("gives each tag its own pill", async () => {
@@ -196,6 +224,8 @@ describe("the Foods tab", () => {
     expect(screen.getByText("No foods yet")).toBeInTheDocument();
     expect(screen.getByText("Foods you add appear here.")).toBeInTheDocument();
     expect(screen.getAllByRole("row")).toHaveLength(2);
+    expect(screen.getAllByRole("columnheader")).toHaveLength(8);
+    expect(screen.getByRole("cell")).toHaveAttribute("colspan", "8");
   });
 });
 
@@ -485,15 +515,23 @@ function rowTexts(): string[][] {
   );
 }
 
+function swapGroupCells(): (string | undefined)[] {
+  const column = screen
+    .getAllByRole("columnheader")
+    .findIndex((header) => header.textContent === "Swap group");
+
+  return rowTexts().map((cells) => cells[column]);
+}
+
 async function renderLibrary(
-  library: NutritionLibrary,
+  { swapGroups = [], ...library }: NutritionLibrary,
   entry: string = COACH_NUTRITION_PATH,
 ) {
   const router = createMemoryRouter(
     [
       {
         Component: NutritionRoute,
-        loader: () => library,
+        loader: () => ({ ...library, swapGroups }),
         path: COACH_NUTRITION_PATH,
       },
       {

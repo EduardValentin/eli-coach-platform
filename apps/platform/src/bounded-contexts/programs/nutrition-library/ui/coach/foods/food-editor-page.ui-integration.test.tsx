@@ -583,7 +583,12 @@ async function renderEditor(entry: string, heading?: string) {
     [
       {
         Component: NutritionRoute,
-        loader: () => ({ foods: LIBRARY, tags: TAGS, recipes: [] }),
+        loader: () => ({
+          foods: LIBRARY,
+          tags: TAGS,
+          recipes: [],
+          swapGroups: [],
+        }),
         path: COACH_NUTRITION_PATH,
       },
       {

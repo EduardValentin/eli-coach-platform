@@ -25,6 +25,7 @@ import {
   type NutritionTab,
 } from "~/bounded-contexts/programs/nutrition-library/public/paths";
 import type { RecipeCardView } from "~/bounded-contexts/programs/nutrition-library/public/recipes";
+import type { SwapGroupView } from "~/bounded-contexts/programs/nutrition-library/public/swap-groups";
 import { FoodTable } from "~/bounded-contexts/programs/nutrition-library/ui/coach/foods/food-table";
 import { RecipeGrid } from "~/bounded-contexts/programs/nutrition-library/ui/coach/recipes/recipe-grid";
 
@@ -44,6 +45,7 @@ type NutritionHubProps = {
   foods: readonly FoodView[];
   tags: readonly NutritionTagView[];
   recipes: readonly RecipeCardView[];
+  swapGroups: readonly SwapGroupView[];
 };
 
 function useFocusFollowingTheChosenTab() {
@@ -63,7 +65,12 @@ function useFocusFollowingTheChosenTab() {
   return { focusWhenChosen, markTabChosen };
 }
 
-export function NutritionHub({ foods, tags, recipes }: NutritionHubProps) {
+export function NutritionHub({
+  foods,
+  tags,
+  recipes,
+  swapGroups,
+}: NutritionHubProps) {
   const { replaceSearchParams, searchParams } = useSearchParamsWriter();
   const tab = nutritionTabOf(searchParams);
   const action = HEADER_ACTIONS[tab];
@@ -112,7 +119,7 @@ export function NutritionHub({ foods, tags, recipes }: NutritionHubProps) {
       >
         <TabsContent value="foods">
           <ListingToolbar view={tabsIn("foods")} />
-          <FoodTable foods={foods} tags={tags} />
+          <FoodTable foods={foods} swapGroups={swapGroups} tags={tags} />
         </TabsContent>
         <TabsContent value="recipes">
           <ListingToolbar view={tabsIn("recipes")} />

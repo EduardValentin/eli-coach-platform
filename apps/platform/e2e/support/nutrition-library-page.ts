@@ -14,6 +14,7 @@ export type ListedFood = {
   protein: string;
   carb: string;
   fat: string;
+  swapGroup?: string;
   tags: readonly string[];
 };
 
@@ -344,6 +345,7 @@ export class NutritionLibraryPage {
       `${food.protein}g`,
       `${food.carb}g`,
       `${food.fat}g`,
+      food.swapGroup ?? "—",
       food.tags.join(""),
       "",
     ]);
