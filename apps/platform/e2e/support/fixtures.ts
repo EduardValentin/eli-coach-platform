@@ -90,6 +90,7 @@ import { StoreDownloadPage } from "./store-download-page";
 import { StoreOrderCompletePage } from "./store-order-complete-page";
 import { StoreProductPage } from "./store-product-page";
 import { StoreProductRequests } from "./store-product-requests";
+import { SwapGroupsPage } from "./swap-groups-page";
 import { WallClock } from "./wall-clock";
 import { WeeklyCheckInDialog } from "./weekly-check-in-dialog";
 import {
@@ -230,6 +231,7 @@ type PlatformFixtures = {
   foodEditor: FoodEditorPage;
   foodRequests: FoodRequests;
   foodRecords: FoodRecords;
+  swapGroups: SwapGroupsPage;
   visitorFoodRequests: FoodRequests;
   recipeBuilder: RecipeBuilderPage;
   recipeRequests: RecipeRequests;
@@ -853,6 +855,10 @@ export const test = base.extend<PlatformFixtures, WorkerFixtures>({
 
   foodRequests: async ({ page }, use) => {
     await use(new FoodRequests(page.request));
+  },
+
+  swapGroups: async ({ page }, use) => {
+    await use(new SwapGroupsPage(page));
   },
 
   foodRecords: async ({ databasePool }, use) => {
