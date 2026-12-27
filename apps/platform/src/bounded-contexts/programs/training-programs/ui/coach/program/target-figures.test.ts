@@ -5,6 +5,7 @@ import {
   formatPercent,
   parseAdjustment,
   parseCalories,
+  parseShare,
 } from "./target-figures";
 
 describe("parseCalories", () => {
@@ -47,6 +48,20 @@ describe("parseAdjustment", () => {
 
   it.each(["9.888", "-5", "abc", "9."])("does not read %j", (text) => {
     expect(parseAdjustment(text)).toBeNull();
+  });
+});
+
+describe("parseShare", () => {
+  it.each([
+    ["0", 0],
+    [" 25 ", 25],
+    ["100", 100],
+  ])("reads %j as %d", (text, share) => {
+    expect(parseShare(text)).toBe(share);
+  });
+
+  it.each(["", "33.5", "101", "-5", "abc"])("does not read %j", (text) => {
+    expect(parseShare(text)).toBeNull();
   });
 });
 

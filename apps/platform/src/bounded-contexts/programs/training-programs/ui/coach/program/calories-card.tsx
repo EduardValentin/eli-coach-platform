@@ -28,6 +28,7 @@ import {
   parseCalories,
   type Figure,
 } from "./target-figures";
+import { UnknownFigure } from "./unknown-figure";
 
 type CaloriesCardProps = {
   calculation: DailyTargetsCalculation;
@@ -96,14 +97,7 @@ function CaloriesRow({ label, kcal }: { label: string; kcal: number | null }) {
     <div className={ROW_CLASS}>
       <span className={ROW_LABEL_CLASS}>{label}</span>
       <span className="ml-auto text-md font-semibold text-text-primary tabular-nums">
-        {kcal === null ? (
-          <>
-            <span aria-hidden="true">{ABSENT_VALUE}</span>
-            <span className="sr-only">Not known</span>
-          </>
-        ) : (
-          `${formatCalories(kcal)} kcal`
-        )}
+        {kcal === null ? <UnknownFigure /> : `${formatCalories(kcal)} kcal`}
       </span>
     </div>
   );

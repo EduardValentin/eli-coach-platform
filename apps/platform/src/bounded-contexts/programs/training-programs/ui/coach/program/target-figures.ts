@@ -5,6 +5,7 @@ export type Figure = { amount: number | null };
 
 const CALORIES_PATTERN = /^(?:\d+|\d{1,3}(?:,\d{3})+)$/;
 const PERCENT_PATTERN = /^\d+(?:[.,]\d{1,2})?$/;
+const SHARE_PATTERN = /^\d+$/;
 
 export function parseCalories(text: string): Figure | null {
   const trimmed = text.trim();
@@ -23,6 +24,14 @@ export function parseAdjustment(text: string): Figure | null {
   if (!PERCENT_PATTERN.test(trimmed)) return null;
 
   return { amount: Number(trimmed.replace(",", ".")) };
+}
+
+export function parseShare(text: string): number | null {
+  const trimmed = text.trim();
+  if (!SHARE_PATTERN.test(trimmed)) return null;
+  const share = Number(trimmed);
+
+  return share <= 100 ? share : null;
 }
 
 export function formatCalories(kcal: number | null): string {

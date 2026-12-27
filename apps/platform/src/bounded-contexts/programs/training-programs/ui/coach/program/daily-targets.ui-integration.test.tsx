@@ -54,6 +54,7 @@ const CALORIES_PROBLEM = "Enter whole calories from 1 to 9,999.";
 const LIMITS_PROBLEM = "Enter a percentage that gives 1 to 9,999 kcal.";
 const PERCENT_PROBLEM =
   "Enter a percentage of 0 or more, with at most 2 decimals.";
+const SHARE_PROBLEM = "Enter a whole percentage from 0 to 100.";
 
 type Arrangement = {
   gender?: Client["gender"];
@@ -132,6 +133,37 @@ function directionSelect(): HTMLElement {
 
 function caloriesField(): HTMLElement {
   return screen.getByRole("textbox", { name: "Daily calories" });
+}
+
+type MacroName = "Protein" | "Carbs" | "Fat";
+
+function macrosCard(): HTMLElement {
+  return screen.getByRole("region", { name: "Macros" });
+}
+
+function shareField(macro: MacroName): HTMLElement {
+  return screen.getByRole("textbox", { name: `${macro} share` });
+}
+
+function amounts(macro: MacroName): (string | null)[] {
+  const macroRow = screen
+    .getByRole("rowheader", { name: macro })
+    .closest("tr") as HTMLElement;
+  const [, grams, gramsPerKg] = within(macroRow).getAllByRole("cell");
+
+  return [grams.textContent, gramsPerKg.textContent];
+}
+
+function tiles(): (string | null)[] {
+  return within(macrosCard())
+    .getAllByRole("definition")
+    .map((tile) => tile.textContent);
+}
+
+function barSegments(): string[] {
+  return Array.from(
+    macrosCard().querySelectorAll<HTMLElement>("[style*='flex-grow']"),
+  ).map((segment) => segment.style.flexGrow);
 }
 
 function row(label: string): HTMLElement {
@@ -424,6 +456,205 @@ describe("the Calories card", () => {
       screen.getByRole("combobox", { name: "Activity" }),
     ).toHaveTextContent("Choose activity");
     expect(row("Maintenance")).toHaveTextContent("Not known");
+  });
+});
+
+describe("the Macros card", () => {
+  const UNKNOWN = "—Not known";
+
+  it("shows each macro's share, grams and grams per kg", () => {
+    // arrange, act
+    renderPage({ dailyCalories: 2160 });
+
+    // assert
+    expect(shareField("Protein")).toHaveValue("30");
+    expect(amounts("Protein")).toEqual(["162g", "2.29"]);
+    expect(shareField("Carbs")).toHaveValue("40");
+    expect(amounts("Carbs")).toEqual(["216g", "3.06"]);
+    expect(shareField("Fat")).toHaveValue("30");
+    expect(amounts("Fat")).toEqual(["72g", "1.02"]);
+    expect(tiles()).toEqual(["2,160", "162g", "216g", "72g"]);
+    expect(barSegments()).toEqual(["30", "40", "30"]);
+  });
+
+  it("says how far the shares are off and keeps the last valid macros", async () => {
+    // arrange
+    const { onChange, user } = renderPage({ dailyCalories: 2160 });
+
+    // act
+    await enter(user, shareField("Protein"), "25");
+
+    // assert
+    expect(
+      within(macrosCard()).getByText("5 % left to assign"),
+    ).toBeInTheDocument();
+    for (const macro of ["Protein", "Carbs", "Fat"] as const) {
+      expect(shareField(macro)).toHaveAccessibleDescription(
+        expect.stringContaining("5 % left to assign"),
+      );
+      expect(shareField(macro)).toBeValid();
+    }
+    expect(amounts("Protein")).toEqual(["162g", "2.29"]);
+    expect(tiles()).toEqual(["2,160", "162g", "216g", "72g"]);
+    expect(barSegments()).toEqual(["30", "40", "30"]);
+
+    // act
+    await enter(user, shareField("Carbs"), "50");
+
+    // assert
+    expect(within(macrosCard()).getByText("5 % too much")).toBeInTheDocument();
+    expect(onChange).not.toHaveBeenCalled();
+
+    // act
+    await enter(user, shareField("Carbs"), "45");
+
+    // assert
+    expect(
+      within(macrosCard()).queryByText(/left to assign|too much/),
+    ).not.toBeInTheDocument();
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        dailyCalories: 2160,
+        macroShares: { protein: 25, carbs: 45, fat: 30 },
+      }),
+    );
+    expect(amounts("Protein")[0]).toBe("135g");
+  });
+
+  it("saves nothing when unfinished shares go back to the saved ones", async () => {
+    // arrange
+    const { onChange, user } = renderPage({ dailyCalories: 2160 });
+    await enter(user, shareField("Protein"), "25");
+
+    // act
+    await enter(user, shareField("Protein"), "30");
+
+    // assert
+    expect(
+      within(macrosCard()).queryByText("5 % left to assign"),
+    ).not.toBeInTheDocument();
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("moves the grams with the calories while the shares are unfinished", async () => {
+    // arrange
+    const { user } = renderPage({ dailyCalories: 2160 });
+    await enter(user, shareField("Protein"), "25");
+
+    // act
+    await enter(user, caloriesField(), "2000");
+
+    // assert
+    expect(amounts("Protein")[0]).toBe("150g");
+    expect(shareField("Protein")).toHaveValue("25");
+  });
+
+  it.each(["33.5", "101", ""])(
+    "refuses a share that is not a whole number from 0 to 100: %j",
+    async (text) => {
+      // arrange
+      const { onChange, user } = renderPage({ dailyCalories: 2160 });
+      await enter(user, shareField("Carbs"), "35");
+
+      // act
+      await enter(user, shareField("Protein"), text);
+
+      // assert
+      expect(screen.getByRole("alert")).toHaveTextContent(SHARE_PROBLEM);
+      expect(shareField("Protein")).toHaveValue(text);
+      expect(shareField("Protein")).toBeInvalid();
+      expect(shareField("Protein")).toHaveAccessibleDescription(
+        expect.stringContaining(SHARE_PROBLEM),
+      );
+      expect(
+        within(macrosCard()).queryByText("5 % left to assign"),
+      ).not.toBeInTheDocument();
+
+      // act
+      await user.type(shareField("Protein"), "{Escape}");
+
+      // assert
+      expect(shareField("Protein")).toHaveValue("30");
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+      expect(
+        within(macrosCard()).getByText("5 % left to assign"),
+      ).toBeInTheDocument();
+      expect(onChange).not.toHaveBeenCalled();
+    },
+  );
+
+  it("ties the problem to each refused share", async () => {
+    // arrange
+    const { user } = renderPage({ dailyCalories: 2160 });
+
+    // act
+    await enter(user, shareField("Protein"), "abc");
+    await enter(user, shareField("Fat"), "101");
+
+    // assert
+    for (const macro of ["Protein", "Fat"] as const) {
+      expect(shareField(macro)).toHaveAccessibleDescription(
+        expect.stringContaining(SHARE_PROBLEM),
+      );
+    }
+  });
+
+  it("shows dashes for grams without calories, and for grams per kg without a weight", async () => {
+    // arrange, act
+    const { user } = renderPage({ facts: { weightKg: null } });
+
+    // assert
+    expect(amounts("Protein")).toEqual([UNKNOWN, UNKNOWN]);
+    expect(tiles()).toEqual([UNKNOWN, UNKNOWN, UNKNOWN, UNKNOWN]);
+    expect(barSegments()).toEqual(["30", "40", "30"]);
+
+    // act
+    await enter(user, caloriesField(), "2160");
+
+    // assert
+    expect(amounts("Protein")).toEqual(["162g", UNKNOWN]);
+    expect(tiles()).toEqual(["2,160", "162g", "216g", "72g"]);
+  });
+
+  it("announces the difference when she leaves a field", async () => {
+    // arrange
+    const { user } = renderPage({ dailyCalories: 2160 });
+    await user.clear(shareField("Protein"));
+    await user.type(shareField("Protein"), "25");
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+
+    // act
+    await user.tab();
+
+    // assert
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent(
+        "5 % left to assign",
+      ),
+    );
+
+    // act
+    await enter(user, shareField("Carbs"), "45");
+
+    // assert
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent(
+        "Shares add up to 100 %.",
+      ),
+    );
+  });
+
+  it("draws no segment for a share of 0", async () => {
+    // arrange
+    const { user } = renderPage({ dailyCalories: 2160 });
+
+    // act
+    await enter(user, shareField("Carbs"), "0");
+    await enter(user, shareField("Protein"), "70");
+
+    // assert
+    expect(barSegments()).toEqual(["70", "30"]);
+    expect(amounts("Carbs")).toEqual(["0g", "0.00"]);
   });
 });
 

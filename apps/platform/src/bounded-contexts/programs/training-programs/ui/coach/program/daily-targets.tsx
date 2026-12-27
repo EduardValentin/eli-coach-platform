@@ -8,6 +8,7 @@ import {
 
 import { CaloriesCard } from "./calories-card";
 import { useEditorAnnouncer } from "./editor-announcer";
+import { MacrosCard } from "./macros-card";
 import { TargetWarningList, targetWarningText } from "./target-warning-list";
 import type { DraftView } from "./use-builder-state";
 
@@ -108,6 +109,7 @@ export function DailyTargetsPage({
           onChange={change}
           targets={targets}
         />
+        <MacrosCard onChange={change} targets={targets} />
       </div>
     </div>
   );
