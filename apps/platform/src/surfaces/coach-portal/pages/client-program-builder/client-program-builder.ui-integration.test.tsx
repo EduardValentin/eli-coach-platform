@@ -63,6 +63,7 @@ import {
   ProgramSuggestions,
   type Block,
   type BlockSetup,
+  type DailyTargets,
   type LibraryExercise,
   type Session,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
@@ -229,7 +230,10 @@ type SaveRequestBody = {
   level: string;
   language: string;
   updatedAt: string;
-  content: { plan: { blocks: Block[] } };
+  content: {
+    plan: { blocks: Block[] };
+    nutrition?: { dailyTargets: DailyTargets };
+  };
   guideTexts: unknown;
   changeNote: string;
 };
@@ -650,6 +654,40 @@ describe("Daily targets in the program builder", () => {
     expect(screen.getByText("— kg")).toBeInTheDocument();
     expect(screen.getByText("Weight not known")).toBeInTheDocument();
     expect(screen.queryByText("Height not known")).not.toBeInTheDocument();
+  });
+
+  it("saves her targets with the draft", async () => {
+    // arrange
+    answerSaves(savedAt(FIRST_SAVE_AT));
+    storedView = draftView({
+      nutritionFacts: nutritionFacts({
+        activityLevel: "Active",
+        heightCm: 180,
+        weightKg: 70.6,
+      }),
+    });
+    const user = await renderBuilder({ hash: DAILY_TARGETS_HASH });
+
+    // act
+    await user.type(
+      screen.getByRole("textbox", { name: "Daily calories" }),
+      "2100",
+    );
+    await user.tab();
+    await advance(SAVE_DELAY_MS);
+
+    // assert
+    await waitFor(() =>
+      expect(draftLine()).toHaveTextContent("Jane Doe · v1 draft · Saved"),
+    );
+    expect(
+      saveRequests.map((request) => request.content.nutrition?.dailyTargets),
+    ).toEqual([
+      expect.objectContaining({
+        dailyCalories: 2100,
+        facts: { ageYears: 34, heightCm: 180, weightKg: 70.6 },
+      }),
+    ]);
   });
 
   it("offers no nutrition place among the texts, and opens the overview texts from it", async () => {

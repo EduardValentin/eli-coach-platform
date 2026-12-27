@@ -1,0 +1,493 @@
+// @vitest-environment jsdom
+
+import "@testing-library/jest-dom/vitest";
+
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { useState } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import {
+  DailyTargetsCalculation,
+  type DailyTargets,
+} from "~/bounded-contexts/programs/training-programs/public/program-editing";
+import { stubBrowserApis } from "~test-support/program-session-harness";
+
+import { DailyTargetsPage } from "./daily-targets";
+import { EditorAnnouncerProvider } from "./editor-announcer";
+import type { DraftView } from "./use-builder-state";
+
+type Client = DraftView["client"];
+type Facts = DraftView["nutritionFacts"];
+type User = ReturnType<typeof userEvent.setup>;
+
+const MARA: Client = {
+  clientId: "4f1f3a3e-6b0a-4f45-9a3c-1c3b2f0a5d11",
+  firstName: "Mara",
+  lastName: "Ionescu",
+  gender: "female",
+};
+
+const NO_FLAGS: Facts["healthFlags"] = {
+  chronicCondition: false,
+  chronicMedication: false,
+  pregnant: false,
+  postpartum: false,
+  breastfeeding: false,
+};
+
+const FACTS: Facts = {
+  ageYears: 34,
+  heightCm: 180,
+  weightKg: 70.6,
+  activityLevel: "Active",
+  healthFlags: NO_FLAGS,
+};
+
+const CALORIES_PROBLEM = "Enter whole calories from 1 to 9,999.";
+const LIMITS_PROBLEM = "Enter a percentage that gives 1 to 9,999 kcal.";
+const PERCENT_PROBLEM =
+  "Enter a percentage of 0 or more, with at most 2 decimals.";
+
+type Arrangement = {
+  gender?: Client["gender"];
+  facts?: Partial<Facts>;
+  dailyCalories?: number;
+};
+
+function HeldPage({
+  client,
+  facts,
+  initial,
+  onChange,
+}: {
+  client: Client;
+  facts: Facts;
+  initial: DailyTargets | undefined;
+  onChange: (targets: DailyTargets) => void;
+}) {
+  const [stored, setStored] = useState(initial);
+
+  return (
+    <EditorAnnouncerProvider>
+      <DailyTargetsPage
+        client={client}
+        facts={facts}
+        onChange={(targets) => {
+          onChange(targets);
+          setStored(targets);
+        }}
+        stored={stored}
+      />
+    </EditorAnnouncerProvider>
+  );
+}
+
+function savedWith(client: Client, facts: Facts, kcal: number): DailyTargets {
+  const calculation = new DailyTargetsCalculation({
+    ...facts,
+    gender: client.gender,
+  });
+
+  return calculation.withDailyCalories(calculation.shown(undefined), kcal);
+}
+
+function renderPage({
+  gender = "female",
+  facts: known = {},
+  dailyCalories,
+}: Arrangement = {}) {
+  const client = { ...MARA, gender };
+  const facts = { ...FACTS, ...known };
+  const onChange = vi.fn<(targets: DailyTargets) => void>();
+  render(
+    <HeldPage
+      client={client}
+      facts={facts}
+      initial={
+        dailyCalories === undefined
+          ? undefined
+          : savedWith(client, facts, dailyCalories)
+      }
+      onChange={onChange}
+    />,
+  );
+
+  return { onChange, user: userEvent.setup() };
+}
+
+function adjustmentField(): HTMLElement {
+  return screen.getByRole("textbox", { name: "Adjustment" });
+}
+
+function directionSelect(): HTMLElement {
+  return screen.getByRole("combobox", { name: "Below or above maintenance" });
+}
+
+function caloriesField(): HTMLElement {
+  return screen.getByRole("textbox", { name: "Daily calories" });
+}
+
+function row(label: string): HTMLElement {
+  return screen.getByText(label).parentElement as HTMLElement;
+}
+
+async function enter(user: User, field: HTMLElement, text: string) {
+  await user.clear(field);
+  if (text !== "") await user.type(field, text);
+  await user.tab();
+}
+
+async function choose(user: User, select: HTMLElement, option: string) {
+  await user.click(select);
+  await user.click(await screen.findByRole("option", { name: option }));
+}
+
+beforeEach(() => {
+  stubBrowserApis();
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe("the Calories card", () => {
+  it("starts with her resting rate and maintenance and no target", () => {
+    // arrange, act
+    renderPage();
+
+    // assert
+    expect(
+      screen.getByRole("region", { name: "Calories" }),
+    ).toBeInTheDocument();
+    expect(row("Resting rate")).toHaveTextContent("1,500 kcal");
+    expect(row("Maintenance")).toHaveTextContent("2,325 kcal");
+    expect(
+      screen.getByRole("combobox", { name: "Activity" }),
+    ).toHaveTextContent("Active × 1.55");
+    expect(adjustmentField()).toHaveValue("");
+    expect(directionSelect()).toHaveTextContent("Below");
+    expect(caloriesField()).toHaveValue("");
+    expect(row("Formula")).toHaveTextContent("Mifflin-St Jeor (recommended)");
+    expect(
+      screen.queryByRole("combobox", { name: "Formula" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("works out the daily calories from a percentage below, then above", async () => {
+    // arrange
+    const { user } = renderPage();
+
+    // act
+    await enter(user, adjustmentField(), "10");
+
+    // assert
+    expect(caloriesField()).toHaveValue("2,093");
+
+    // act
+    await choose(user, directionSelect(), "Above");
+
+    // assert
+    expect(caloriesField()).toHaveValue("2,558");
+    expect(adjustmentField()).toHaveValue("10");
+  });
+
+  it("takes typed calories as they are, and the percentage follows", async () => {
+    // arrange
+    const { user } = renderPage();
+
+    // act
+    await enter(user, caloriesField(), "2500");
+
+    // assert
+    expect(caloriesField()).toHaveValue("2,500");
+    expect(adjustmentField()).toHaveValue("7.53");
+    expect(directionSelect()).toHaveTextContent("Above");
+  });
+
+  it("keeps the percentage when the activity changes", async () => {
+    // arrange
+    const { user } = renderPage();
+    await enter(user, adjustmentField(), "10");
+
+    // act
+    await choose(
+      user,
+      screen.getByRole("combobox", { name: "Activity" }),
+      "Mostly sitting × 1.2",
+    );
+
+    // assert
+    expect(row("Maintenance")).toHaveTextContent("1,800 kcal");
+    expect(adjustmentField()).toHaveValue("10");
+    expect(caloriesField()).toHaveValue("1,620");
+  });
+
+  it("leaves an empty field without a problem or a change", async () => {
+    // arrange
+    const { onChange, user } = renderPage();
+
+    // act
+    await user.click(adjustmentField());
+    await user.tab();
+    await user.tab();
+    expect(caloriesField()).toHaveFocus();
+    await user.tab();
+
+    // assert
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { cleared: "the adjustment", field: adjustmentField },
+    { cleared: "the daily calories", field: caloriesField },
+  ])("removes the target when $cleared is cleared", async ({ field }) => {
+    // arrange
+    const { onChange, user } = renderPage({ dailyCalories: 2000 });
+
+    // act
+    await enter(user, field(), "");
+
+    // assert
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ adjustmentPercent: null, dailyCalories: null }),
+    );
+    expect(adjustmentField()).toHaveValue("");
+    expect(caloriesField()).toHaveValue("");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    {
+      field: caloriesField,
+      saved: "2,000",
+      text: "0",
+      problem: CALORIES_PROBLEM,
+    },
+    {
+      field: adjustmentField,
+      saved: "13.98",
+      text: "100",
+      problem: LIMITS_PROBLEM,
+    },
+    {
+      field: adjustmentField,
+      saved: "13.98",
+      text: "abc",
+      problem: PERCENT_PROBLEM,
+    },
+  ])(
+    "names a value outside its limits and saves nothing: $text",
+    async ({ field, saved, text, problem }) => {
+      // arrange
+      const { onChange, user } = renderPage({ dailyCalories: 2000 });
+
+      // act
+      await enter(user, field(), text);
+
+      // assert
+      expect(screen.getByRole("alert")).toHaveTextContent(problem);
+      expect(field()).toHaveValue(text);
+      expect(field()).toBeInvalid();
+      expect(field()).toHaveAccessibleDescription(
+        expect.stringContaining(problem),
+      );
+
+      // act
+      await user.type(field(), "{Escape}");
+
+      // assert
+      expect(field()).toHaveValue(saved);
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+      expect(onChange).not.toHaveBeenCalled();
+    },
+  );
+
+  it("refuses a direction that takes the calories outside their limits, and changes nothing", async () => {
+    // arrange
+    const { onChange, user } = renderPage({ dailyCalories: 5000 });
+    const percent = "115.05";
+    expect(adjustmentField()).toHaveValue(percent);
+
+    // act
+    await choose(user, directionSelect(), "Below");
+
+    // assert
+    expect(screen.getByRole("alert")).toHaveTextContent(LIMITS_PROBLEM);
+    expect(directionSelect()).toHaveTextContent("Above");
+    expect(caloriesField()).toHaveValue("5,000");
+    expect(onChange).not.toHaveBeenCalled();
+
+    // act
+    await user.type(adjustmentField(), "{Escape}");
+
+    // assert
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(adjustmentField()).toHaveValue(percent);
+  });
+
+  it("takes a percentage refused below once she chooses Above", async () => {
+    // arrange
+    const { onChange, user } = renderPage();
+    await enter(user, adjustmentField(), "100");
+    expect(screen.getByRole("alert")).toHaveTextContent(LIMITS_PROBLEM);
+
+    // act
+    await choose(user, directionSelect(), "Above");
+
+    // assert
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ adjustmentPercent: 100, dailyCalories: 4650 }),
+    );
+    expect(adjustmentField()).toHaveValue("100");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("asks for the formula version when her gender is Prefer not to say", async () => {
+    // arrange
+    const { user } = renderPage({ gender: "prefer_not_to_say" });
+    const versions = screen.getByRole("group", {
+      name: "Gender · Prefer not to say",
+    });
+    const female = within(versions).getByRole("radio", { name: "Female" });
+    const male = within(versions).getByRole("radio", { name: "Male" });
+    expect(female).not.toBeChecked();
+    expect(male).not.toBeChecked();
+    expect(row("Resting rate")).toHaveTextContent("Not known");
+
+    // act
+    male.focus();
+    await user.keyboard(" ");
+
+    // assert
+    expect(male).toBeChecked();
+    expect(row("Resting rate")).toHaveTextContent("1,666 kcal");
+  });
+
+  it("has no gender row for a female client", () => {
+    // arrange, act
+    renderPage();
+
+    // assert
+    expect(screen.queryByText(/^Gender/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("radio")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    { missing: "Weight is missing.", facts: { weightKg: null } },
+    { missing: "Height is missing.", facts: { heightCm: null } },
+    {
+      missing: "Weight and height are missing.",
+      facts: { weightKg: null, heightCm: null },
+    },
+  ])(
+    "names what is missing and still takes typed calories: $missing",
+    async ({ missing, facts }) => {
+      // arrange
+      const { onChange, user } = renderPage({ facts });
+      expect(
+        screen.getByText(`${missing} You can still type the daily calories.`),
+      ).toBeInTheDocument();
+      expect(row("Resting rate")).toHaveTextContent("Not known");
+      expect(row("Maintenance")).toHaveTextContent("Not known");
+      expect(adjustmentField()).toBeDisabled();
+      expect(directionSelect()).toBeDisabled();
+
+      // act
+      await enter(user, caloriesField(), "1900");
+
+      // assert
+      expect(onChange).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          adjustmentPercent: null,
+          dailyCalories: 1900,
+        }),
+      );
+      expect(caloriesField()).toHaveValue("1,900");
+    },
+  );
+
+  it("asks for an activity when her profile has none", () => {
+    // arrange, act
+    renderPage({ facts: { activityLevel: null } });
+
+    // assert
+    expect(
+      screen.getByRole("combobox", { name: "Activity" }),
+    ).toHaveTextContent("Choose activity");
+    expect(row("Maintenance")).toHaveTextContent("Not known");
+  });
+});
+
+describe("the target warnings", () => {
+  it("warns for each reason and still lets her edit", () => {
+    // arrange, act
+    renderPage({
+      facts: {
+        ageYears: 17,
+        healthFlags: {
+          chronicCondition: true,
+          chronicMedication: true,
+          pregnant: true,
+          postpartum: true,
+          breastfeeding: true,
+        },
+      },
+      dailyCalories: 1440,
+    });
+
+    // assert
+    expect(
+      within(screen.getByRole("list", { name: "Warnings" }))
+        .getAllByRole("listitem")
+        .map((warning) => warning.textContent),
+    ).toEqual([
+      "Chronic condition reported at onboarding.",
+      "Chronic medication reported at onboarding.",
+      "Pregnancy reported at onboarding.",
+      "Postpartum period reported at onboarding.",
+      "Breastfeeding reported at onboarding.",
+      "Mara is under 18.",
+      "Daily calories are 145 kcal below the resting rate.",
+    ]);
+    expect(adjustmentField()).toBeEnabled();
+    expect(caloriesField()).toBeEnabled();
+  });
+
+  it("announces a warning that appears and one that goes", async () => {
+    // arrange
+    const { user } = renderPage();
+    expect(
+      screen.queryByRole("list", { name: "Warnings" }),
+    ).not.toBeInTheDocument();
+
+    // act
+    await enter(user, caloriesField(), "1400");
+
+    // assert
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent(
+        "Daily calories are 100 kcal below the resting rate.",
+      ),
+    );
+
+    // act
+    await enter(user, caloriesField(), "1500");
+
+    // assert
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent("Warning cleared."),
+    );
+    expect(
+      screen.queryByRole("list", { name: "Warnings" }),
+    ).not.toBeInTheDocument();
+  });
+});

@@ -1,9 +1,14 @@
 import {
   DailyTargetsCalculation,
+  TargetWarnings,
   type DailyTargets,
   type TargetFacts,
+  type TargetWarning,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
+import { CaloriesCard } from "./calories-card";
+import { useEditorAnnouncer } from "./editor-announcer";
+import { TargetWarningList, targetWarningText } from "./target-warning-list";
 import type { DraftView } from "./use-builder-state";
 
 type DailyTargetsPageProps = {
@@ -47,23 +52,63 @@ function FactsLine({ facts }: { facts: TargetFacts }) {
   );
 }
 
+function warningsBeyond(
+  known: readonly TargetWarning[],
+  warnings: readonly TargetWarning[],
+): TargetWarning[] {
+  return warnings.filter(
+    ({ code }) => !known.some((warning) => warning.code === code),
+  );
+}
+
 /** The client's daily calories and macros, with the facts the numbers on screen were worked out from. */
 export function DailyTargetsPage({
   client,
   facts,
   stored,
+  onChange,
 }: DailyTargetsPageProps) {
-  const targets = new DailyTargetsCalculation({
+  const announce = useEditorAnnouncer();
+  const calculation = new DailyTargetsCalculation({
     ...facts,
     gender: client.gender,
-  }).shown(stored);
+  });
+  const targets = calculation.shown(stored);
+  const warnings = TargetWarnings.of(facts, targets);
+
+  function change(next: DailyTargets) {
+    const nextWarnings = TargetWarnings.of(facts, next);
+    const appeared = warningsBeyond(warnings, nextWarnings);
+
+    if (appeared.length > 0) {
+      announce(
+        appeared
+          .map((warning) => targetWarningText(warning, client.firstName))
+          .join(" "),
+      );
+    } else if (warningsBeyond(nextWarnings, warnings).length > 0) {
+      announce("Warning cleared.");
+    }
+    onChange(next);
+  }
 
   return (
-    <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-      <h2 className="font-heading text-display-md font-semibold tracking-tight text-text-primary">
-        Daily targets
-      </h2>
-      <FactsLine facts={targets.facts} />
+    <div>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h2 className="font-heading text-display-md font-semibold tracking-tight text-text-primary">
+          Daily targets
+        </h2>
+        <FactsLine facts={targets.facts} />
+      </div>
+      <TargetWarningList firstName={client.firstName} warnings={warnings} />
+      <div className="mt-6 grid gap-6 xl:grid-cols-2">
+        <CaloriesCard
+          calculation={calculation}
+          gender={client.gender}
+          onChange={change}
+          targets={targets}
+        />
+      </div>
     </div>
   );
 }

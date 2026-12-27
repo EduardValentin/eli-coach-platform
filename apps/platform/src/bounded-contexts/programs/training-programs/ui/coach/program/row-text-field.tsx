@@ -57,8 +57,10 @@ type RowTextFieldProps<Value> = SuffixProps & {
   value: Value;
   format: (value: Value) => string;
   parse: (text: string) => Value | null;
-  problem: string;
+  /** A field with several limits names the one the refused text broke. */
+  problem: string | ((refusedText: string) => string);
   onCommit: (value: Value) => void;
+  id?: string;
   type?: "number" | "text";
   inputMode?: "numeric" | "decimal" | "text";
   placeholder?: string;
@@ -69,6 +71,15 @@ type RowTextFieldProps<Value> = SuffixProps & {
   problemRole?: "alert";
   commitOn?: "change" | "blur";
   selection?: FieldSelection;
+};
+
+type RowTextFieldParts = {
+  field: ReactNode;
+  problem: ReactNode;
+  /** The text the field holds and did not save. */
+  refusedText: string | null;
+  /** Shows the problem on the text the field holds, for a value refused outside the field. */
+  refuse: () => void;
 };
 
 function selectAll(event: FocusEvent<HTMLInputElement>) {
@@ -85,6 +96,7 @@ export function useRowTextField<Value>({
   suffix,
   suffixPlacement,
   emphasis,
+  id,
   type = "text",
   inputMode,
   placeholder,
@@ -97,11 +109,12 @@ export function useRowTextField<Value>({
   mark,
   selection = "none",
   density = "default",
-}: RowTextFieldProps<Value>): { field: ReactNode; problem: ReactNode } {
+}: RowTextFieldProps<Value>): RowTextFieldParts {
   const formatted = format(value);
   const [text, setText] = useState(formatted);
   const [shown, setShown] = useState(formatted);
-  const [invalid, setInvalid] = useState(false);
+  const [refusedText, setRefusedText] = useState<string | null>(null);
+  const invalid = refusedText !== null;
   const [unsettled, setUnsettled] = useState(false);
   useEffect(() => {
     if (!unsettled) return;
@@ -119,17 +132,17 @@ export function useRowTextField<Value>({
     describedBy ?? "",
     invalid ? problemId : "",
   ]
-    .filter((id) => id !== "")
+    .filter((describingId) => describingId !== "")
     .join(" ");
   if (formatted !== shown) {
     setShown(formatted);
     setText(formatted);
-    setInvalid(false);
+    setRefusedText(null);
     setUnsettled(false);
   }
 
   function commit(parsed: Value) {
-    setInvalid(false);
+    setRefusedText(null);
     setShown(format(parsed));
     onCommit(parsed);
   }
@@ -146,7 +159,7 @@ export function useRowTextField<Value>({
 
   function settle(raw: string) {
     const parsed = parse(raw);
-    setInvalid(parsed === null);
+    setRefusedText(parsed === null ? raw : null);
     setUnsettled(false);
     if (parsed === null) return;
     setText(format(parsed));
@@ -158,7 +171,7 @@ export function useRowTextField<Value>({
     if (event.key === "Enter") settle(text);
     if (event.key === "Escape") {
       setText(shown);
-      setInvalid(false);
+      setRefusedText(null);
       setUnsettled(false);
     }
   }
@@ -171,6 +184,7 @@ export function useRowTextField<Value>({
     autoComplete: "off",
     autoCorrect: "off",
     disabled,
+    id,
     inputMode: inputMode ?? (type === "number" ? "numeric" : undefined),
     min: type === "number" ? 1 : undefined,
     onBlur: () => settle(text),
@@ -230,9 +244,11 @@ export function useRowTextField<Value>({
     ),
     problem: invalid ? (
       <InlineProblem id={problemId} role={problemRole}>
-        {problem}
+        {typeof problem === "string" ? problem : problem(refusedText)}
       </InlineProblem>
     ) : null,
+    refusedText,
+    refuse: () => setRefusedText(text),
   };
 }
 
