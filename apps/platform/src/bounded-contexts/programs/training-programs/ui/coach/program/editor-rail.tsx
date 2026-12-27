@@ -280,7 +280,7 @@ function DailyTargetsEntry({
         aria-current={current ? "true" : undefined}
         className={cn(
           railEntryVariants({ state: current ? "current" : "idle" }),
-          "p-3 text-text-primary",
+          "relative hit-area p-3 text-text-primary",
           { "font-semibold": current, "font-medium": !current },
         )}
         onClick={onClick}
