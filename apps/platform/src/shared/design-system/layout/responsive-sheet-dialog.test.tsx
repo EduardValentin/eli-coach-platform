@@ -17,6 +17,7 @@ import { useRef, useState } from "react";
 import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { ConfirmDialog } from "../overlays/confirm-dialog";
 import { ResponsiveSheetDialog } from "./responsive-sheet-dialog";
 import { SheetDialogHeader } from "./sheet-dialog-parts";
 import { matchesNarrowerThan } from "~test-support/viewport";
@@ -341,6 +342,93 @@ describe("ResponsiveSheetDialog", () => {
       expect(screen.getByRole("button", { name: "Manage" })).toHaveFocus();
     },
   );
+});
+
+function ManageGroups() {
+  const [open, setOpen] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+
+  return (
+    <MotionConfig reducedMotion="always">
+      <button onClick={() => setOpen(true)} type="button">
+        Groups
+      </button>
+      <ResponsiveSheetDialog
+        desktopPlacement="drawer"
+        onOpenChange={setOpen}
+        open={open}
+        title="Groups"
+      >
+        <button onClick={() => setConfirming(true)} type="button">
+          Delete
+        </button>
+        <ConfirmDialog
+          confirmLabel="Delete group"
+          onConfirm={() => {}}
+          onOpenChange={setConfirming}
+          open={confirming}
+          title="Delete the group?"
+        />
+      </ResponsiveSheetDialog>
+    </MotionConfig>
+  );
+}
+
+async function openGroupsOnViewport(width: number) {
+  viewportIs(width);
+  const user = userEvent.setup();
+  render(<ManageGroups />);
+
+  await user.click(screen.getByRole("button", { name: "Groups" }));
+
+  return {
+    surface: await screen.findByRole("dialog", { name: "Groups" }),
+    user,
+  };
+}
+
+describe("ResponsiveSheetDialog placed as a drawer", () => {
+  it("fills the right edge of a wide screen and closes from its own control, handing focus back", async () => {
+    // arrange
+    const { surface, user } = await openGroupsOnViewport(DESKTOP_WIDTH);
+    expect(surface).toHaveClass("inset-y-0", "right-0", "h-dvh");
+    expect(surface).not.toHaveClass("max-h-[85vh]");
+
+    // act
+    await user.click(within(surface).getByRole("button", { name: "Close" }));
+
+    // assert
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Groups" })).toHaveFocus();
+  });
+
+  it("stays a bottom sheet on a phone", async () => {
+    // arrange, act
+    const { surface } = await openGroupsOnViewport(PHONE_WIDTH);
+
+    // assert
+    expect(surface).toHaveClass("rounded-t-panel");
+    expect(surface).not.toHaveClass("right-0");
+  });
+
+  it("shows a confirmation above itself", async () => {
+    // arrange
+    const { surface, user } = await openGroupsOnViewport(DESKTOP_WIDTH);
+
+    // act
+    await user.click(within(surface).getByRole("button", { name: "Delete" }));
+
+    // assert
+    const confirmation = await screen.findByRole("dialog", {
+      name: "Delete the group?",
+    });
+    expect(surface).toHaveClass("z-50");
+    expect(confirmation).toHaveClass("z-50");
+    expect(
+      surface.compareDocumentPosition(confirmation) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
 });
 
 function ScheduleCheckIn({ description }: { description?: string }) {

@@ -5,7 +5,7 @@ import type { ComponentPropsWithoutRef, RefObject } from "react";
 import { cn } from "./cn";
 import { useReturnFocusToOpener } from "./use-return-focus-to-opener";
 
-type DialogFramePlacement = "centred" | "screen" | "viewer";
+type DialogFramePlacement = "centred" | "drawer" | "screen" | "viewer";
 
 export type DialogDismissal = "allowed" | "locked";
 
@@ -46,13 +46,21 @@ const FULL_SCREEN_CLASS =
 
 const OVERLAY_LAYER_CLASS = {
   centred: "z-50",
+  drawer: "z-50",
   screen: "z-sheet-overlay",
   viewer: "z-50",
 } satisfies Record<DialogFramePlacement, string>;
 
+const PLACEMENTS_WITH_CLOSE: readonly DialogFramePlacement[] = [
+  "centred",
+  "drawer",
+];
+
 const PLACEMENT_CLASS = {
   centred:
     "z-50 top-1/2 left-1/2 w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 rounded-compact border shadow-action-hover",
+  drawer:
+    "z-50 inset-y-0 right-0 h-dvh w-full max-w-lg shadow-floating motion-safe:data-[state=closed]:animate-[ui-drawer-out_200ms_ease] motion-safe:data-[state=open]:animate-[ui-drawer-in_200ms_ease]",
   screen: cn(FULL_SCREEN_CLASS, "z-sheet"),
   viewer: cn(
     FULL_SCREEN_CLASS,
@@ -101,12 +109,13 @@ export function DialogFrame({
         {...props}
       >
         {children}
-        {placement === "centred" && dismissal === "allowed" && (
-          <RadixDialog.Close className="hit-area absolute top-4 right-4 rounded-xs opacity-70 transition-opacity hover:opacity-100">
-            <X aria-hidden="true" className="size-4" />
-            <span className="sr-only">Close</span>
-          </RadixDialog.Close>
-        )}
+        {PLACEMENTS_WITH_CLOSE.includes(placement) &&
+          dismissal === "allowed" && (
+            <RadixDialog.Close className="hit-area absolute top-4 right-4 rounded-xs opacity-70 transition-opacity hover:opacity-100">
+              <X aria-hidden="true" className="size-4" />
+              <span className="sr-only">Close</span>
+            </RadixDialog.Close>
+          )}
       </RadixDialog.Content>
     </RadixDialog.Portal>
   );

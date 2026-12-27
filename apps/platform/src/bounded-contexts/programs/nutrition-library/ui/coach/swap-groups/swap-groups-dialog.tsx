@@ -136,6 +136,7 @@ export function SwapGroupsDialog({
 
   return (
     <ResponsiveSheetDialog
+      desktopPlacement="drawer"
       dismissal={dismissal}
       initialFocus={title}
       onOpenChange={onOpenChange}

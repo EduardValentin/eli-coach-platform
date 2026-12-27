@@ -19,11 +19,14 @@ import {
 } from "./sheet-dialog-parts";
 import { useIsMobileViewport } from "../lib/viewport";
 
+type DesktopPlacement = "centred" | "drawer";
+
 type SheetDialogWidth = "full" | "fit" | "media";
 
 type ResponsiveSheetDialogProps = {
   children: ReactNode;
   description?: string;
+  desktopPlacement?: DesktopPlacement;
   dismissal?: DialogDismissal;
   initialFocus?: RefObject<HTMLElement | null>;
   onOpenChange: (open: boolean) => void;
@@ -43,6 +46,7 @@ const DIALOG_WIDTH_CLASS: Record<SheetDialogWidth, string> = {
 export function ResponsiveSheetDialog({
   children,
   description,
+  desktopPlacement = "centred",
   dismissal = "allowed",
   initialFocus,
   onOpenChange,
@@ -89,12 +93,13 @@ export function ResponsiveSheetDialog({
   return (
     <RadixDialog.Root onOpenChange={onOpenChange} open={open}>
       <DialogFrame
-        className={cn(
-          "flex max-h-[85vh] flex-col gap-0 overflow-hidden sm:max-w-2xl",
-          DIALOG_WIDTH_CLASS[width],
-        )}
+        className={cn("flex flex-col gap-0 overflow-hidden", {
+          [cn("max-h-[85vh] sm:max-w-2xl", DIALOG_WIDTH_CLASS[width])]:
+            desktopPlacement === "centred",
+        })}
         dismissal={dismissal}
         initialFocus={initialFocus}
+        placement={desktopPlacement}
         returnFocusTo={returnFocusTo}
         {...descriptionAttributes}
       >
