@@ -25,7 +25,7 @@ import { programTextPlacement } from "./program-text-placement";
 import { WeekCard } from "./week-card";
 import { WeekNav } from "./week-nav";
 import { WeekRailTabs } from "./week-rail";
-import type { DayChoice, WeekSelection } from "./week-selection";
+import type { ChosenDay, WeekSelection } from "./week-selection";
 import {
   clampedWeekOfPlan,
   currentWeekOfPlan,
@@ -60,7 +60,7 @@ const WEEK_HEADING_ID = "program-week";
 const COLUMNS_CLASS =
   "grid grid-cols-1 gap-4 @program-columns:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] @program-columns:items-start @program-columns:gap-6";
 
-function shownDayOf(week: WeekView, requested: DayChoice): WeekDay {
+function shownDayOf(week: WeekView, requested: ChosenDay): WeekDay {
   const shown = requested ?? openingWeekday(week);
 
   return week.days.find((day) => day.weekday === shown) ?? week.days[0];

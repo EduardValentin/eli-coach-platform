@@ -7,9 +7,9 @@ import {
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
 /** `not-a-weekday` is a day the address names that no week has. */
-export type DayChoice = Weekday | "not-a-weekday" | null;
+export type ChosenDay = Weekday | "not-a-weekday" | null;
 
-type WeekChoice = { week: number | null; day: DayChoice };
+type WeekChoice = { week: number | null; day: ChosenDay };
 
 /** The week and day a reader chose; `null` leaves the choice to the week the page opens on and its default day. */
 export type WeekSelection = WeekChoice & {
@@ -22,7 +22,7 @@ type ChoiceOnLocation = { locationKey: string; choice: WeekChoice };
 const WEEK_PARAM = "week";
 const DAY_PARAM = "day";
 
-function dayOf(value: string | null): DayChoice {
+function dayOf(value: string | null): ChosenDay {
   if (value === null || value.trim() === "") return null;
 
   return WEEKDAYS.find((weekday) => weekday === value) ?? "not-a-weekday";
