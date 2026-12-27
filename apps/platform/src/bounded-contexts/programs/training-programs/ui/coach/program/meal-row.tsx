@@ -15,7 +15,6 @@ import {
 import { OptionSelect } from "./option-select";
 import { useRowTextField } from "./row-text-field";
 
-/** The name takes the free width, beside the time and the remove button. */
 export const MEAL_COLUMNS_CLASS =
   "grid grid-cols-[minmax(0,1fr)_6.5rem_2rem] gap-x-2";
 

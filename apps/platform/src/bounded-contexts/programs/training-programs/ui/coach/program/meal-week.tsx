@@ -18,7 +18,6 @@ import {
   type Weekday,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
-/** The Day column's 4rem and at least 8.5rem per meal, 7rem from `sm`. */
 const WEEK_MIN_WIDTH_CLASS =
   "min-w-[calc(4rem+var(--meal-count)*8.5rem)] sm:min-w-[calc(4rem+var(--meal-count)*7rem)]";
 
@@ -97,7 +96,6 @@ function DayRow({ day, meals }: { day: Weekday; meals: readonly Meal[] }) {
   );
 }
 
-/** One column per meal and a row per day: the same meals serve all seven days. */
 export function MealWeek({ mealPlan: { meals } }: { mealPlan: MealPlan }) {
   const { scrollArea, week, isWider } = useWiderThanCard();
 

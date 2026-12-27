@@ -17,7 +17,6 @@ export type MealsPanelToggle = {
 
 type MealPlanPageProps = { mealPlan: MealPlan; mealsPanel: MealsPanelToggle };
 
-/** The meals of the day, shown as the week they serve. */
 export function MealPlanPage({ mealPlan, mealsPanel }: MealPlanPageProps) {
   return (
     <div>
