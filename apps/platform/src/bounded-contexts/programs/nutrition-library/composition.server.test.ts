@@ -144,6 +144,35 @@ describe("composeNutritionLibraryFeature", () => {
     );
   });
 
+  it("lists the swap groups from the swap groups table", async () => {
+    // arrange
+    const feature = composeNutritionLibraryFeature(createHandles());
+
+    // act
+    const listing = feature.swapGroupLibraryController.list(coachArgs());
+
+    // assert
+    await expect(listing).rejects.toThrow("database down");
+  });
+
+  it("reports a swap group creation that could not reach the database to the logger it is handed", async () => {
+    // arrange
+    const handles = createHandles();
+    const feature = composeNutritionLibraryFeature(handles);
+
+    // act
+    const response = await feature.swapGroupLibraryController.create(
+      coachArgs(jsonRequest("POST", { name: "Fruit", foodIds: [FOOD_ID] })),
+    );
+
+    // assert
+    expect(response.status).toBe(500);
+    expect(handles.loggerPort.error).toHaveBeenCalledWith(
+      "Swap group could not be created.",
+      { errorCategory: "swap_group_creation_failure", errorClass: "Error" },
+    );
+  });
+
   it("opens a recipe photo by finding its recipe in the recipes table before the photo store", async () => {
     // arrange
     const handles = createHandles();

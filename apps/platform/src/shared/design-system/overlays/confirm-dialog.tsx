@@ -41,6 +41,8 @@ export function ConfirmDialog({
   title,
   tone = "default",
 }: ConfirmDialogProps) {
+  const pending = confirmPendingLabel !== undefined;
+
   return (
     <Dialog onOpenChange={onOpenChange} open={open}>
       <DialogContent
@@ -56,9 +58,11 @@ export function ConfirmDialog({
               {cancelLabel}
             </Button>
             <Button
-              aria-busy={confirmPendingLabel ? true : undefined}
-              disabled={confirmDisabled || confirmPendingLabel !== undefined}
-              onClick={onConfirm}
+              // Disabling the pressed button would drop keyboard focus out of the dialog.
+              aria-busy={pending || undefined}
+              aria-disabled={pending || undefined}
+              disabled={confirmDisabled}
+              onClick={pending ? undefined : onConfirm}
               size="sm"
               variant={CONFIRM_VARIANT[tone]}
             >

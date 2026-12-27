@@ -681,13 +681,13 @@ describe("nutrition library integration", () => {
       expect(response.status).toBe(200);
       const page = await pageTextOf(response);
       expect(page).toContain(
-        "Nutrition Build your food library and recipes. New food",
+        "Nutrition Build your food library and recipes. Swap groups New food",
       );
       expect(page).toContain(
         [
-          "Chicken breast Protein 165 31g 0g 3.6g Not checked Lunch Lactose-free",
-          "Oats Carb 389 16.9g 66.3g 6.9g Gluten, Milk Breakfast Vegetarian",
-          "salmon Protein 208 20.42g 0g 13.42g None Omega-3",
+          "Chicken breast Protein 165 31g 0g 3.6g Not checked — Lunch Lactose-free",
+          "Oats Carb 389 16.9g 66.3g 6.9g Gluten, Milk — Breakfast Vegetarian",
+          "salmon Protein 208 20.42g 0g 13.42g None — Omega-3",
         ].join(" "),
       );
     });

@@ -12,15 +12,18 @@ import { nutritionLibraryContext } from "~/bounded-contexts/programs/nutrition-l
 import { NutritionHub } from "./nutrition-hub";
 
 export async function loader(args: LoaderFunctionArgs) {
-  const { foodLibraryController, recipeLibraryController } = args.context.get(
-    nutritionLibraryContext,
-  );
-  const [{ foods, tags }, { recipes }] = await Promise.all([
+  const {
+    foodLibraryController,
+    recipeLibraryController,
+    swapGroupLibraryController,
+  } = args.context.get(nutritionLibraryContext);
+  const [{ foods, tags }, { recipes }, { swapGroups }] = await Promise.all([
     foodLibraryController.list(args),
     recipeLibraryController.list(args),
+    swapGroupLibraryController.list(args),
   ]);
 
-  return { foods, tags, recipes };
+  return { foods, tags, recipes, swapGroups };
 }
 
 export const meta: MetaFunction = () => [{ title: "Nutrition | Evoa" }];

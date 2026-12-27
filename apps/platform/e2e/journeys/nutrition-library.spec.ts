@@ -2288,3 +2288,204 @@ test(
     });
   },
 );
+
+test(
+  "the coach groups two foods into a swap group, moves one into a second group after being told, and deletes a group without losing its foods",
+  { tag: "@critical" },
+  async ({
+    coachDashboard,
+    foodRequests,
+    nutritionLibrary,
+    page,
+    provisionCoach,
+    scenarioTag,
+    signInAsCoach,
+    swapGroups,
+  }) => {
+    // arrange
+    const oats = oatsNamed(`Rolled oats ${scenarioTag}`);
+    const yoghurt = yoghurtNamed(`Greek yoghurt ${scenarioTag}`);
+    const breakfast = `Breakfast ${scenarioTag}`;
+    const snacks = `Snacks ${scenarioTag}`;
+    const listedOats = {
+      name: oats.name,
+      category: "Carb",
+      kcal: "389",
+      protein: "16.9",
+      carb: "66.3",
+      fat: "6.9",
+      allergens: "Not checked",
+      tags: ["Breakfast"],
+    };
+    const listedYoghurt = {
+      name: yoghurt.name,
+      category: "Protein",
+      kcal: "97",
+      protein: "9",
+      carb: "3.98",
+      fat: "5",
+      allergens: "Not checked",
+      tags: [],
+    };
+    await provisionCoach();
+    await page.goto("/store");
+    await signInAsCoach();
+    await coachDashboard.open();
+    await foodRequests.createAccepted(oats);
+    await foodRequests.createAccepted(yoghurt);
+    await nutritionLibrary.open();
+
+    // act
+    await swapGroups.open();
+
+    // assert
+    await swapGroups.expectNoGroups();
+
+    // act
+    await swapGroups.startNewGroup();
+    await swapGroups.enterName(breakfast);
+    await swapGroups.toggleFoods([oats.name, yoghurt.name]);
+    await swapGroups.save();
+
+    // assert
+    await nutritionLibrary.expectConfirmation("Swap group created");
+    await swapGroups.expectListed([{ name: breakfast, foodCount: "2 foods" }]);
+    await swapGroups.expectActionsFocused(breakfast);
+
+    // act
+    await swapGroups.startNewGroup();
+    await swapGroups.enterName(snacks);
+    await swapGroups.toggleFoods([yoghurt.name]);
+
+    // assert
+    await swapGroups.expectMoveNotice(yoghurt.name, breakfast);
+
+    // act
+    await swapGroups.save();
+
+    // assert
+    await swapGroups.expectListed([
+      { name: breakfast, foodCount: "1 food" },
+      { name: snacks, foodCount: "1 food" },
+    ]);
+
+    // act
+    await swapGroups.close();
+
+    // assert
+    await nutritionLibrary.expectListed({
+      ...listedOats,
+      swapGroup: breakfast,
+    });
+    await nutritionLibrary.expectListed({
+      ...listedYoghurt,
+      swapGroup: snacks,
+    });
+
+    // act
+    await swapGroups.open();
+    await swapGroups.deleteGroup(snacks);
+
+    // assert
+    await nutritionLibrary.expectConfirmation("Swap group deleted");
+    await swapGroups.expectListed([{ name: breakfast, foodCount: "1 food" }]);
+
+    // act
+    await swapGroups.close();
+
+    // assert
+    await nutritionLibrary.expectListed({
+      ...listedOats,
+      swapGroup: breakfast,
+    });
+    await nutritionLibrary.expectListed(listedYoghurt);
+  },
+);
+
+test(
+  "a repeated swap group name is refused at the field, keeping the name and the chosen foods",
+  { tag: "@completeness" },
+  async ({
+    coachDashboard,
+    foodRequests,
+    nutritionLibrary,
+    page,
+    provisionCoach,
+    scenarioTag,
+    signInAsCoach,
+    swapGroups,
+  }) => {
+    // arrange
+    const oats = oatsNamed(`Rolled oats ${scenarioTag}`);
+    const breakfast = `Breakfast ${scenarioTag}`;
+    const repeated = `  ${breakfast.toUpperCase()} `;
+    await provisionCoach();
+    await page.goto("/store");
+    await signInAsCoach();
+    await coachDashboard.open();
+    await foodRequests.createAccepted(oats);
+    await nutritionLibrary.open();
+    await swapGroups.open();
+    await swapGroups.startNewGroup();
+    await swapGroups.enterName(breakfast);
+    await swapGroups.save();
+    await swapGroups.expectListed([{ name: breakfast, foodCount: "No foods" }]);
+
+    // act
+    await swapGroups.startNewGroup();
+    await swapGroups.enterName(repeated);
+    await swapGroups.toggleFoods([oats.name]);
+    await swapGroups.save();
+
+    // assert
+    await swapGroups.expectNameRefused(
+      "A swap group with this name already exists",
+      { name: repeated, foods: [oats.name] },
+    );
+
+    // act
+    await swapGroups.cancel();
+
+    // assert
+    await swapGroups.expectListed([{ name: breakfast, foodCount: "No foods" }]);
+  },
+);
+
+test(
+  "the coach creates a swap group with the keyboard alone and lands on it",
+  { tag: "@completeness" },
+  async ({
+    coachDashboard,
+    foodRequests,
+    nutritionLibrary,
+    page,
+    provisionCoach,
+    scenarioTag,
+    signInAsCoach,
+    swapGroups,
+  }) => {
+    // arrange
+    const oats = oatsNamed(`Rolled oats ${scenarioTag}`);
+    const yoghurt = yoghurtNamed(`Greek yoghurt ${scenarioTag}`);
+    const breakfast = `Breakfast ${scenarioTag}`;
+    await provisionCoach();
+    await page.goto("/store");
+    await signInAsCoach();
+    await coachDashboard.open();
+    await foodRequests.createAccepted(oats);
+    await foodRequests.createAccepted(yoghurt);
+    await nutritionLibrary.open();
+    await swapGroups.openWithKeyboard();
+
+    // act
+    await swapGroups.createWithKeyboard(breakfast, [yoghurt.name, oats.name]);
+
+    // assert
+    await nutritionLibrary.expectConfirmation("Swap group created");
+    await swapGroups.expectListed([{ name: breakfast, foodCount: "2 foods" }]);
+    await swapGroups.expectActionsFocused(breakfast);
+
+    // act
+    await swapGroups.close();
+  },
+);

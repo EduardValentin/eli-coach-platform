@@ -845,6 +845,18 @@
   }
 }
 
+@keyframes ui-drawer-in {
+  from {
+    translate: 100% 0;
+  }
+}
+
+@keyframes ui-drawer-out {
+  to {
+    translate: 100% 0;
+  }
+}
+
 @keyframes ui-accordion-down {
   from {
     height: 0;

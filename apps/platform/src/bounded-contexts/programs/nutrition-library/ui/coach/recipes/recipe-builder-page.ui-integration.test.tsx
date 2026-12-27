@@ -1481,7 +1481,12 @@ async function renderBuilder(entry: string, heading?: string) {
     [
       {
         Component: NutritionRoute,
-        loader: () => ({ foods: [], tags: TAGS, recipes: [PORRIDGE_CARD] }),
+        loader: () => ({
+          foods: [],
+          tags: TAGS,
+          recipes: [PORRIDGE_CARD],
+          swapGroups: [],
+        }),
         path: COACH_NUTRITION_PATH,
       },
       {

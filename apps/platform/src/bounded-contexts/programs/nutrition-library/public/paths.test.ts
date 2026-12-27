@@ -20,11 +20,13 @@ import {
   recipeBuilderPath,
   recipePath,
   recipePhotoPath,
+  swapGroupPath,
 } from "./paths";
 
 const FOOD_ID = "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
 const RECIPE_ID = "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e";
 const PHOTO_ID = "3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f";
+const SWAP_GROUP_ID = "4d5e6f7a-8b9c-4d0e-9f1a-2b3c4d5e6f7a";
 
 describe("nutrition library paths", () => {
   it("links the coach to the library the coach portal registers", () => {
@@ -111,6 +113,21 @@ describe("nutrition library paths", () => {
     expect(NUTRITION_LIBRARY_API_PATHS.recipes).toBe("/api/coach/recipes");
     expect(endpoint).toBe(`/api/coach/recipes/${RECIPE_ID}`);
     expect(match?.params).toEqual({ recipeId: RECIPE_ID });
+  });
+
+  it("sends a new swap group to the collection and a saved one to its own endpoint", () => {
+    // arrange
+    const endpoint = swapGroupPath(SWAP_GROUP_ID);
+
+    // act
+    const match = matchPath(NUTRITION_LIBRARY_API_PATHS.swapGroup, endpoint);
+
+    // assert
+    expect(NUTRITION_LIBRARY_API_PATHS.swapGroups).toBe(
+      "/api/coach/swap-groups",
+    );
+    expect(endpoint).toBe(`/api/coach/swap-groups/${SWAP_GROUP_ID}`);
+    expect(match?.params).toEqual({ swapGroupId: SWAP_GROUP_ID });
   });
 
   it("returns the coach to the Recipes tab of the library", () => {

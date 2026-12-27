@@ -6,11 +6,23 @@ export {
   CreateRecipeUseCase,
   type CreateRecipeResult,
 } from "./create-recipe-use-case";
+export {
+  CreateSwapGroupUseCase,
+  type CreateSwapGroupResult,
+} from "./create-swap-group-use-case";
+export {
+  DeleteSwapGroupUseCase,
+  type DeleteSwapGroupResult,
+} from "./delete-swap-group-use-case";
 export { EditFoodUseCase, type EditFoodResult } from "./edit-food-use-case";
 export {
   EditRecipeUseCase,
   type EditRecipeResult,
 } from "./edit-recipe-use-case";
+export {
+  EditSwapGroupUseCase,
+  type EditSwapGroupResult,
+} from "./edit-swap-group-use-case";
 export { FindFoodUseCase, type FindFoodResult } from "./find-food-use-case";
 export {
   FindRecipeUseCase,
@@ -35,6 +47,7 @@ export {
   ListRecipesUseCase,
   type ListRecipesResult,
 } from "./list-recipes-use-case";
+export { ListSwapGroupsUseCase } from "./list-swap-groups-use-case";
 export {
   ALLERGENS,
   COOKING_METHODS,
@@ -48,6 +61,7 @@ export {
   MAX_PORTION_GRAMS,
   MAX_RECIPE_MINUTES,
   MAX_RECIPE_NAME_LENGTH,
+  MAX_SWAP_GROUP_NAME_LENGTH,
   MIN_INGREDIENT_GRAMS,
   RECIPE_ICONS,
   TAG_FAMILIES,
@@ -105,3 +119,17 @@ export {
   StartRecipeUseCase,
   type StartRecipeResult,
 } from "./start-recipe-use-case";
+export { SwapGroup, type SwapGroupSnapshot } from "./swap-group";
+export {
+  SwapGroupDraft,
+  type SwapGroupDraftInput,
+  type SwapGroupDraftProblems,
+} from "./swap-group-draft";
+export { type SwapGroupIdsPort } from "./swap-group-ids-port";
+export {
+  type SwapGroupAddition,
+  type SwapGroupLibraryPort,
+  type SwapGroupReference,
+  type SwapGroupRemoval,
+  type SwapGroupReplacement,
+} from "./swap-group-library-port";

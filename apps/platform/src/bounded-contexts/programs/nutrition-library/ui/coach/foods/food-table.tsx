@@ -1,3 +1,4 @@
+import { ABSENT_VALUE } from "~/shared/design-system/lib";
 import { EmptyState } from "~/shared/design-system/portal";
 import {
   Card,
@@ -24,6 +25,8 @@ import {
   ALLERGEN_LABELS,
   allergensText,
 } from "~/bounded-contexts/programs/nutrition-library/ui/shared/allergens";
+import type { SwapGroupView } from "~/bounded-contexts/programs/nutrition-library/public/swap-groups";
+import { swapGroupNamesByFoodId } from "~/bounded-contexts/programs/nutrition-library/ui/coach/swap-groups/swap-group-names";
 import { FOOD_ICON_APPEARANCE } from "~/bounded-contexts/programs/nutrition-library/ui/shared/food-icons";
 import { TagPill } from "~/bounded-contexts/programs/nutrition-library/ui/shared/tag-pill";
 
@@ -36,6 +39,7 @@ const COLUMNS = [
   "Carbs",
   "Fat",
   "Allergens",
+  "Swap group",
   "Tags",
   "Actions",
 ];
@@ -44,10 +48,13 @@ const VALUE_CELL = "text-sm text-text-secondary tabular-nums";
 
 type FoodTableProps = {
   foods: readonly FoodView[];
+  swapGroups: readonly SwapGroupView[];
   tags: readonly NutritionTagView[];
 };
 
-export function FoodTable({ foods, tags }: FoodTableProps) {
+export function FoodTable({ foods, swapGroups, tags }: FoodTableProps) {
+  const swapGroupNames = swapGroupNamesByFoodId(swapGroups);
+
   return (
     <Card variant="table-panel">
       <Table>
@@ -71,7 +78,12 @@ export function FoodTable({ foods, tags }: FoodTableProps) {
             </TableRow>
           ) : (
             foods.map((food) => (
-              <FoodRow food={food} key={food.id} tags={tags} />
+              <FoodRow
+                food={food}
+                key={food.id}
+                swapGroupName={swapGroupNames.get(food.id)}
+                tags={tags}
+              />
             ))
           )}
         </TableBody>
@@ -82,9 +94,11 @@ export function FoodTable({ foods, tags }: FoodTableProps) {
 
 function FoodRow({
   food,
+  swapGroupName = ABSENT_VALUE,
   tags,
 }: {
   food: FoodView;
+  swapGroupName?: string;
   tags: readonly NutritionTagView[];
 }) {
   const navigate = useNavigate();
@@ -107,6 +121,9 @@ function FoodRow({
         <div className="max-w-64 min-w-40">
           <FoodAllergens allergens={food.allergens} />
         </div>
+      </TableCell>
+      <TableCell className="text-sm wrap-anywhere text-text-secondary">
+        {swapGroupName}
       </TableCell>
       <TableCell>
         <ul className="flex flex-wrap gap-1">

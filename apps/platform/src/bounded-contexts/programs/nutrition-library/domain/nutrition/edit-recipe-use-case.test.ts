@@ -142,14 +142,12 @@ function createUseCase(porridge: RecipeSnapshot = PORRIDGE) {
   };
   const tags = { list: vi.fn(async () => TAGS) };
   const incidents = {
-    foodCreationFailed: vi.fn(),
-    foodEditFailed: vi.fn(),
-    foodSaved: vi.fn(),
-    foodSaveRefused: vi.fn(),
-    recipeCreationFailed: vi.fn(),
     recipeEditFailed: vi.fn(),
     recipePhotoCleanupFailed: vi.fn(),
-  } satisfies NutritionLibraryIncidentsPort;
+  } satisfies Pick<
+    NutritionLibraryIncidentsPort,
+    "recipeEditFailed" | "recipePhotoCleanupFailed"
+  >;
   const renditions = {
     render: vi.fn(async (): Promise<RecipePhotoRendition> => ({
       status: "rendered",

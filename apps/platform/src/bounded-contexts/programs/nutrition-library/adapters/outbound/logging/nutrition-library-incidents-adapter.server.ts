@@ -85,4 +85,56 @@ export class NutritionLibraryIncidentsAdapter implements NutritionLibraryInciden
       photoId,
     });
   }
+
+  swapGroupSaved({
+    swapGroupId,
+  }: Parameters<NutritionLibraryIncidentsPort["swapGroupSaved"]>[0]) {
+    this.loggerPort.info("Swap group saved.", {
+      eventCategory: "swap_group_saved",
+      swapGroupId,
+    });
+  }
+
+  swapGroupDeleted({
+    swapGroupId,
+  }: Parameters<NutritionLibraryIncidentsPort["swapGroupDeleted"]>[0]) {
+    this.loggerPort.info("Swap group deleted.", {
+      eventCategory: "swap_group_deleted",
+      swapGroupId,
+    });
+  }
+
+  swapGroupCreationFailed({
+    error,
+  }: Parameters<NutritionLibraryIncidentsPort["swapGroupCreationFailed"]>[0]) {
+    this.loggerPort.error("Swap group could not be created.", {
+      errorCategory: "swap_group_creation_failure",
+      errorClass: errorClassOf(error),
+      ...errorCodeOf(error),
+    });
+  }
+
+  swapGroupEditFailed({
+    error,
+    swapGroupId,
+  }: Parameters<NutritionLibraryIncidentsPort["swapGroupEditFailed"]>[0]) {
+    this.loggerPort.error("Swap group edit could not be written.", {
+      errorCategory: "swap_group_edit_failure",
+      errorClass: errorClassOf(error),
+      ...errorCodeOf(error),
+      swapGroupId,
+    });
+  }
+
+  swapGroupDeletionFailed({
+    error,
+    swapGroupId,
+  }: Parameters<NutritionLibraryIncidentsPort["swapGroupDeletionFailed"]>[0]) {
+    this.loggerPort.error("Swap group could not be deleted.", {
+      errorCategory: "swap_group_deletion_failure",
+      errorClass: errorClassOf(error),
+      ...errorCodeOf(error),
+      swapGroupId,
+    });
+  }
 }

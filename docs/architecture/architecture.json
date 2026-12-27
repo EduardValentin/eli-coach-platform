@@ -486,6 +486,8 @@
     { "at": "apps/platform/src/bounded-contexts/programs/exercise-library/adapters/inbound/http/context.server.ts#exerciseLibraryContext", "owner": "apps/platform/src/bounded-contexts/programs/exercise-library" },
     { "at": "apps/platform/src/bounded-contexts/programs/nutrition-library/domain/nutrition/food-library-port.ts#FoodLibraryPort", "owner": "apps/platform/src/bounded-contexts/programs/nutrition-library" },
     { "at": "apps/platform/src/bounded-contexts/programs/nutrition-library/domain/nutrition/food-ids-port.ts#FoodIdsPort", "owner": "apps/platform/src/bounded-contexts/programs/nutrition-library" },
+    { "at": "apps/platform/src/bounded-contexts/programs/nutrition-library/domain/nutrition/swap-group-library-port.ts#SwapGroupLibraryPort", "owner": "apps/platform/src/bounded-contexts/programs/nutrition-library" },
+    { "at": "apps/platform/src/bounded-contexts/programs/nutrition-library/domain/nutrition/swap-group-ids-port.ts#SwapGroupIdsPort", "owner": "apps/platform/src/bounded-contexts/programs/nutrition-library" },
     { "at": "apps/platform/src/bounded-contexts/programs/nutrition-library/domain/nutrition/nutrition-tags-port.ts#NutritionTagsPort", "owner": "apps/platform/src/bounded-contexts/programs/nutrition-library" },
     { "at": "apps/platform/src/bounded-contexts/programs/nutrition-library/domain/nutrition/nutrition-library-incidents-port.ts#NutritionLibraryIncidentsPort", "owner": "apps/platform/src/bounded-contexts/programs/nutrition-library" },
     { "at": "apps/platform/src/bounded-contexts/programs/nutrition-library/adapters/inbound/http/context.server.ts#nutritionLibraryContext", "owner": "apps/platform/src/bounded-contexts/programs/nutrition-library" },
