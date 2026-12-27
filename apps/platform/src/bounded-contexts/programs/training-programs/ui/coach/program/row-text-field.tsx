@@ -60,6 +60,8 @@ type RowTextFieldProps<Value> = SuffixProps & {
   /** A field with several limits names the one the refused text broke. */
   problem: string | ((refusedText: string) => string);
   onCommit: (value: Value) => void;
+  /** A refused text gave way to the value the field already had, so nothing was committed. */
+  onRefusalCleared?: () => void;
   id?: string;
   type?: "number" | "text";
   inputMode?: "numeric" | "decimal" | "text";
@@ -93,6 +95,7 @@ export function useRowTextField<Value>({
   parse,
   problem,
   onCommit,
+  onRefusalCleared,
   suffix,
   suffixPlacement,
   emphasis,
@@ -163,7 +166,9 @@ export function useRowTextField<Value>({
     setUnsettled(false);
     if (parsed === null) return;
     setText(format(parsed));
-    if (commitOn === "blur" && format(parsed) !== shown) commit(parsed);
+    if (commitOn !== "blur") return;
+    if (format(parsed) !== shown) commit(parsed);
+    else if (invalid) onRefusalCleared?.();
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
@@ -173,6 +178,7 @@ export function useRowTextField<Value>({
       setText(shown);
       setRefusedText(null);
       setUnsettled(false);
+      if (invalid) onRefusalCleared?.();
     }
   }
 

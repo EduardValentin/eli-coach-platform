@@ -583,6 +583,74 @@ describe("the Macros card", () => {
     },
   );
 
+  it.each([
+    { cleared: "Escape", keys: "{Escape}" },
+    { cleared: "typing the accepted share again", keys: "30{Enter}" },
+  ])(
+    "holds a completed split while a share is refused, and saves it after $cleared",
+    async ({ keys }) => {
+      // arrange
+      const { onChange, user } = renderPage({ dailyCalories: 2160 });
+      await enter(user, shareField("Protein"), "33.5");
+
+      // act
+      await enter(user, shareField("Carbs"), "35");
+      await enter(user, shareField("Fat"), "35");
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+
+      // assert
+      expect(onChange).not.toHaveBeenCalled();
+      expect(shareField("Protein")).toHaveValue("33.5");
+      expect(screen.getByRole("alert")).toHaveTextContent(SHARE_PROBLEM);
+      expect(tiles()).toEqual(["2,160", "162g", "216g", "72g"]);
+      expect(screen.getByRole("status")).toBeEmptyDOMElement();
+
+      // act
+      await user.clear(shareField("Protein"));
+      await user.type(shareField("Protein"), keys);
+
+      // assert
+      expect(onChange).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          macroShares: { protein: 30, carbs: 35, fat: 35 },
+        }),
+      );
+      expect(shareField("Protein")).toHaveValue("30");
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+      expect(tiles()).toEqual(["2,160", "162g", "189g", "84g"]);
+      await waitFor(() =>
+        expect(screen.getByRole("status")).toHaveTextContent(
+          "Shares add up to 100 %.",
+        ),
+      );
+    },
+  );
+
+  it("holds a completed split until every refused share is cleared", async () => {
+    // arrange
+    const { onChange, user } = renderPage({ dailyCalories: 2160 });
+    await enter(user, shareField("Protein"), "20");
+    await enter(user, shareField("Carbs"), "abc");
+    await enter(user, shareField("Protein"), "abc");
+    await enter(user, shareField("Fat"), "40");
+
+    // act
+    await user.type(shareField("Protein"), "{Escape}");
+
+    // assert
+    expect(onChange).not.toHaveBeenCalled();
+
+    // act
+    await user.type(shareField("Carbs"), "{Escape}");
+
+    // assert
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        macroShares: { protein: 20, carbs: 40, fat: 40 },
+      }),
+    );
+  });
+
   it("ties the problem to each refused share", async () => {
     // arrange
     const { user } = renderPage({ dailyCalories: 2160 });

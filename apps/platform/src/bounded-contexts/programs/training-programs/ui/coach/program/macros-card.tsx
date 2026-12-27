@@ -58,14 +58,14 @@ type ShareFieldOptions = {
   macro: Macro;
   shares: MacroShares;
   describedBy: string;
-  onCommit: (shares: MacroShares) => void;
+  onSettle: (macro: Macro, shares: MacroShares) => void;
 };
 
 function useShareField({
   macro,
   shares,
   describedBy,
-  onCommit,
+  onSettle,
 }: ShareFieldOptions) {
   return useRowTextField<number>({
     className: "w-20",
@@ -74,7 +74,8 @@ function useShareField({
     format: String,
     inputMode: "numeric",
     label: `${MACRO_LABELS[macro]} share`,
-    onCommit: (share) => onCommit({ ...shares, [macro]: share }),
+    onCommit: (share) => onSettle(macro, { ...shares, [macro]: share }),
+    onRefusalCleared: () => onSettle(macro, shares),
     parse: parseShare,
     problem: SHARE_PROBLEM,
     problemRole: "alert",
@@ -174,7 +175,7 @@ function MacroRow({ macro, amount, shareField }: MacroRowProps) {
   );
 }
 
-/** The daily calories split into macros. Shares that do not add up to 100 stay here until they do. */
+/** The daily calories split into macros. Shares stay here until they add up to 100 and none is refused. */
 export function MacrosCard({ targets, onChange }: MacrosCardProps) {
   const headingId = useId();
   const differenceId = useId();
@@ -186,7 +187,12 @@ export function MacrosCard({ targets, onChange }: MacrosCardProps) {
   const shares = unfinishedShares ?? macroShares;
   const amounts = DailyTargetsCalculation.amountsOf(targets);
 
-  function changeShares(next: MacroShares) {
+  function settleShares(settled: Macro, next: MacroShares) {
+    if (refusedMacros.some((macro) => macro !== settled)) {
+      setUnfinishedShares(next);
+      return;
+    }
+
     const difference = shareDifferenceText(next);
     if (difference !== null) {
       setUnfinishedShares(next);
@@ -201,7 +207,7 @@ export function MacrosCard({ targets, onChange }: MacrosCardProps) {
     }
   }
 
-  const shared = { shares, describedBy: differenceId, onCommit: changeShares };
+  const shared = { shares, describedBy: differenceId, onSettle: settleShares };
   const shareFields = {
     protein: useShareField({ ...shared, macro: "protein" }),
     carbs: useShareField({ ...shared, macro: "carbs" }),
