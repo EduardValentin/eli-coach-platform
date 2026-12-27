@@ -6,6 +6,7 @@ import {
   MAX_FOOD_NAME_LENGTH,
   MAX_INSTRUCTIONS_LENGTH,
   MAX_RECIPE_NAME_LENGTH,
+  MAX_SWAP_GROUP_NAME_LENGTH,
   RECIPE_ICONS,
   TAG_FAMILIES,
   type CookingMethod,
@@ -17,6 +18,7 @@ import {
 import { sql, type SQL } from "drizzle-orm";
 import {
   check,
+  index,
   integer,
   numeric,
   primaryKey,
@@ -101,6 +103,44 @@ export const foodTagsTable = appSchema.table(
       name: "food_tags_pkey",
       columns: [table.foodId, table.tagId],
     }),
+  ],
+);
+
+export const foodSwapGroupsConstraints = {
+  nameUnique: "food_swap_groups_owner_name_unique",
+} as const;
+
+export const foodSwapGroupsTable = appSchema.table(
+  "food_swap_groups",
+  {
+    id: uuid("id").primaryKey(),
+    ownerAccountId: uuid("owner_account_id")
+      .notNull()
+      .references(() => accountsTable.id),
+    name: varchar("name", { length: MAX_SWAP_GROUP_NAME_LENGTH }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    uniqueIndex(foodSwapGroupsConstraints.nameUnique).on(
+      table.ownerAccountId,
+      sql`lower(btrim(${table.name}))`,
+    ),
+  ],
+);
+
+export const foodSwapGroupMembersTable = appSchema.table(
+  "food_swap_group_members",
+  {
+    foodId: uuid("food_id")
+      .primaryKey()
+      .references(() => foodsTable.id, { onDelete: "cascade" }),
+    swapGroupId: uuid("swap_group_id")
+      .notNull()
+      .references(() => foodSwapGroupsTable.id, { onDelete: "cascade" }),
+  },
+  (table) => [
+    index("food_swap_group_members_swap_group_id_index").on(table.swapGroupId),
   ],
 );
 

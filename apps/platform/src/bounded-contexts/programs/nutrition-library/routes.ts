@@ -47,6 +47,14 @@ export const nutritionLibraryApiRoutes = [
     "./adapters/inbound/http/foods/food.ts",
   ),
   route(
+    NUTRITION_LIBRARY_API_PATHS.swapGroups.slice(1),
+    "./adapters/inbound/http/swap-groups/swap-groups.ts",
+  ),
+  route(
+    NUTRITION_LIBRARY_API_PATHS.swapGroup.slice(1),
+    "./adapters/inbound/http/swap-groups/swap-group.ts",
+  ),
+  route(
     NUTRITION_LIBRARY_API_PATHS.recipes.slice(1),
     "./adapters/inbound/http/recipes/recipes.ts",
   ),

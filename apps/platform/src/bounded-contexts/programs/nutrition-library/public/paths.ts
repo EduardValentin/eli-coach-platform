@@ -6,6 +6,8 @@ import {
 
 const FOODS_API = "/api/coach/foods";
 
+const SWAP_GROUPS_API = "/api/coach/swap-groups";
+
 const RECIPES_API = "/api/coach/recipes";
 
 const RECIPE_PHOTOS_API = "/api/recipes";
@@ -17,6 +19,8 @@ const RECIPE_BUILDER_SEGMENT = "recipe-builder";
 export const NUTRITION_LIBRARY_API_PATHS = {
   foods: FOODS_API,
   food: `${FOODS_API}/:foodId`,
+  swapGroups: SWAP_GROUPS_API,
+  swapGroup: `${SWAP_GROUPS_API}/:swapGroupId`,
   recipes: RECIPES_API,
   recipe: `${RECIPES_API}/:recipeId`,
   recipePhoto: `${RECIPE_PHOTOS_API}/:recipeId/photo/:photoId`,
@@ -62,6 +66,10 @@ export function foodEditorPath(foodId: string): string {
 
 export function foodPath(foodId: string): string {
   return `${FOODS_API}/${encodeURIComponent(foodId)}`;
+}
+
+export function swapGroupPath(swapGroupId: string): string {
+  return `${SWAP_GROUPS_API}/${encodeURIComponent(swapGroupId)}`;
 }
 
 export function recipeBuilderPath(recipeId: string): string {

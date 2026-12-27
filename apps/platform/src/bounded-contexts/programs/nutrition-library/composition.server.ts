@@ -2,12 +2,16 @@ import type { DatabaseClient } from "~/shared/database";
 import {
   CreateFoodUseCase,
   CreateRecipeUseCase,
+  CreateSwapGroupUseCase,
+  DeleteSwapGroupUseCase,
   EditFoodUseCase,
   EditRecipeUseCase,
+  EditSwapGroupUseCase,
   FindFoodUseCase,
   FindRecipeUseCase,
   ListFoodsUseCase,
   ListRecipesUseCase,
+  ListSwapGroupsUseCase,
   OpenRecipePhotoUseCase,
   RECIPE_PHOTO_RENDITION,
   RecipePhotoSaving,
@@ -19,11 +23,14 @@ import type { ClockPort } from "~/bounded-contexts/programs/nutrition-library/do
 
 import { FoodLibraryController } from "~/bounded-contexts/programs/nutrition-library/adapters/inbound/http/coach/food-library-controller.server";
 import { RecipeLibraryController } from "~/bounded-contexts/programs/nutrition-library/adapters/inbound/http/coach/recipe-library-controller.server";
+import { SwapGroupLibraryController } from "~/bounded-contexts/programs/nutrition-library/adapters/inbound/http/coach/swap-group-library-controller.server";
 import { PostgresFoodLibraryRepository } from "~/bounded-contexts/programs/nutrition-library/adapters/outbound/persistence/foods/postgres-food-library-repository.server";
 import { RandomFoodIdsAdapter } from "~/bounded-contexts/programs/nutrition-library/adapters/outbound/persistence/foods/random-food-ids-adapter.server";
 import { RandomRecipeIdsAdapter } from "~/bounded-contexts/programs/nutrition-library/adapters/outbound/persistence/recipes/random-recipe-ids-adapter.server";
 import { RandomRecipePhotoIdsAdapter } from "~/bounded-contexts/programs/nutrition-library/adapters/outbound/persistence/recipes/random-recipe-photo-ids-adapter.server";
 import { PostgresRecipeLibraryRepository } from "~/bounded-contexts/programs/nutrition-library/adapters/outbound/persistence/recipes/postgres-recipe-library-repository.server";
+import { PostgresSwapGroupLibraryRepository } from "~/bounded-contexts/programs/nutrition-library/adapters/outbound/persistence/swap-groups/postgres-swap-group-library-repository.server";
+import { RandomSwapGroupIdsAdapter } from "~/bounded-contexts/programs/nutrition-library/adapters/outbound/persistence/swap-groups/random-swap-group-ids-adapter.server";
 import { PostgresNutritionTagsRepository } from "~/bounded-contexts/programs/nutrition-library/adapters/outbound/persistence/tags/postgres-nutrition-tags-repository.server";
 import type { NutritionLibraryFeature } from "~/bounded-contexts/programs/nutrition-library/adapters/inbound/http/context.server";
 import type { LoggerPort } from "~/shared/logging/logger-port.server";
@@ -55,6 +62,8 @@ export function composeNutritionLibraryFeature(
   const postgresRecipeLibraryRepository = new PostgresRecipeLibraryRepository(
     handles.database,
   );
+  const postgresSwapGroupLibraryRepository =
+    new PostgresSwapGroupLibraryRepository(handles.database);
   const postgresNutritionTagsRepository = new PostgresNutritionTagsRepository(
     handles.database,
   );
@@ -114,6 +123,26 @@ export function composeNutritionLibraryFeature(
       openRecipePhotoUseCase: new OpenRecipePhotoUseCase({
         recipeLibraryPort: postgresRecipeLibraryRepository,
         recipePhotoStorePort: handles.recipePhotoStorePort,
+      }),
+    }),
+    swapGroupLibraryController: new SwapGroupLibraryController({
+      listSwapGroupsUseCase: new ListSwapGroupsUseCase({
+        swapGroupLibraryPort: postgresSwapGroupLibraryRepository,
+      }),
+      createSwapGroupUseCase: new CreateSwapGroupUseCase({
+        swapGroupLibraryPort: postgresSwapGroupLibraryRepository,
+        foodLibraryPort: postgresFoodLibraryRepository,
+        ...writeHandles,
+        swapGroupIdsPort: new RandomSwapGroupIdsAdapter(),
+      }),
+      editSwapGroupUseCase: new EditSwapGroupUseCase({
+        swapGroupLibraryPort: postgresSwapGroupLibraryRepository,
+        foodLibraryPort: postgresFoodLibraryRepository,
+        ...writeHandles,
+      }),
+      deleteSwapGroupUseCase: new DeleteSwapGroupUseCase({
+        swapGroupLibraryPort: postgresSwapGroupLibraryRepository,
+        nutritionLibraryIncidentsPort: nutritionLibraryIncidentsAdapter,
       }),
     }),
   };
