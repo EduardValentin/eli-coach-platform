@@ -9,7 +9,7 @@ import { CLIENT_PROGRAM_PATH } from "~/bounded-contexts/programs/training-progra
 
 import { DisabledAction } from "./disabled-action";
 import { tabTo } from "./keyboard";
-import { clickUntil, escapedPattern } from "./locator-text";
+import { clickUntil, escapedPattern, expandIfCollapsed } from "./locator-text";
 import { WEEKDAYS, type Weekday } from "./session-library";
 import { expectNoShownSetWeight, expectShownSetWeight } from "./shown-day-sets";
 
@@ -105,25 +105,33 @@ export class ClientProgramPage {
     await this.page.getByRole("link", { name: /^PDF\b/ }).click();
   }
 
+  private get versions(): Locator {
+    return this.page.getByRole("region", { name: "Versions", exact: true });
+  }
+
+  private async openVersions(): Promise<void> {
+    await expandIfCollapsed(
+      this.versions.getByRole("button", { name: "Versions", exact: true }),
+    );
+  }
+
+  private versionRow(version: number): Locator {
+    return this.versions.getByRole("listitem").filter({
+      has: this.page.getByText(`Version ${version}`, { exact: true }),
+    });
+  }
+
   /** Newest first, as the list reads. */
   async expectVersionsListed(versions: readonly number[]): Promise<void> {
-    await expect(
-      this.page
-        .getByRole("region", { name: "Versions", exact: true })
-        .getByRole("listitem"),
-    ).toContainText(versions.map((version) => `Version ${version}`));
+    await this.openVersions();
+    await expect(this.versions.getByRole("listitem")).toContainText(
+      versions.map((version) => `Version ${version}`),
+    );
   }
 
   async expectVersionNote(version: number, text: string): Promise<void> {
-    await expect(
-      this.page
-        .getByRole("region", { name: "Versions", exact: true })
-        .getByRole("listitem")
-        .filter({
-          has: this.page.getByText(`Version ${version}`, { exact: true }),
-        })
-        .getByText(text),
-    ).toBeVisible();
+    await this.openVersions();
+    await expect(this.versionRow(version).getByText(text)).toBeVisible();
   }
 
   private get whatChangedNotice(): Locator {
@@ -162,12 +170,8 @@ export class ClientProgramPage {
 
   /** A version's note stays within its row. */
   async expectVersionNoteFits(version: number): Promise<void> {
-    const row = this.page
-      .getByRole("region", { name: "Versions", exact: true })
-      .getByRole("listitem")
-      .filter({
-        has: this.page.getByText(`Version ${version}`, { exact: true }),
-      });
+    await this.openVersions();
+    const row = this.versionRow(version);
 
     await expect
       .poll(() =>
@@ -246,7 +250,7 @@ export class ClientProgramPage {
 
   private weekCard(week: number, weeks: number): Locator {
     return this.page.getByRole("region", {
-      name: `Week ${week} of ${weeks}`,
+      name: `Plan week ${week} of ${weeks}`,
       exact: true,
     });
   }
