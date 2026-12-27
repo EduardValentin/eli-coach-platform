@@ -251,7 +251,7 @@ export function SwapGroupForm({
                 {shownFoods.length > 0 && (
                   <ul
                     aria-labelledby={foodsHeadingId}
-                    className="divide-y divide-border-subtle border-b"
+                    className="divide-y divide-border-subtle border-b border-border-subtle"
                   >
                     {shownFoods.map((food) => (
                       <SwapGroupFoodRow
