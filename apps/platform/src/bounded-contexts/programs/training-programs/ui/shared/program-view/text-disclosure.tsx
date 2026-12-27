@@ -121,9 +121,18 @@ const PANEL_SURFACE_CLASS: Record<PanelHost, string> = {
   subtle: "bg-surface-base",
 };
 
+/** The inset the panel's text shares with what stands above it: the day's rows, or the week card's details. */
+type PanelGutter = "day" | "week";
+
+const PANEL_GUTTER_CLASS: Record<PanelGutter, string> = {
+  day: DAY_GUTTER_CLASS,
+  week: "px-4",
+};
+
 type DisclosurePanelProps = {
   value: string;
   host?: PanelHost;
+  gutter?: PanelGutter;
   children: ReactNode;
 };
 
@@ -131,6 +140,7 @@ type DisclosurePanelProps = {
 export function DisclosurePanel({
   value,
   host = "base",
+  gutter = "day",
   children,
 }: DisclosurePanelProps) {
   const group = useGroup();
@@ -141,7 +151,7 @@ export function DisclosurePanel({
         aria-labelledby={group.idOf(value, "trigger")}
         className={cn(
           "border-y border-border-subtle py-4 @3xl:py-5",
-          DAY_GUTTER_CLASS,
+          PANEL_GUTTER_CLASS[gutter],
           PANEL_SURFACE_CLASS[host],
         )}
       >
@@ -156,6 +166,7 @@ type TextDisclosurePanelProps = {
   parts: readonly TextPart[];
   headingLevel: HeadingLevel;
   host?: PanelHost;
+  gutter?: PanelGutter;
 };
 
 export function TextDisclosurePanel({
@@ -163,11 +174,12 @@ export function TextDisclosurePanel({
   parts,
   headingLevel,
   host,
+  gutter,
 }: TextDisclosurePanelProps) {
   if (parts.length === 0) return null;
 
   return (
-    <DisclosurePanel host={host} value={value}>
+    <DisclosurePanel gutter={gutter} host={host} value={value}>
       <TextParts headingLevel={headingLevel} parts={parts} />
     </DisclosurePanel>
   );

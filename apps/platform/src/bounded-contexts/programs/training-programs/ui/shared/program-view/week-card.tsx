@@ -32,6 +32,7 @@ export function WeekCard({ week, nav, rail, texts }: WeekCardProps) {
         {week.isWritten && (
           <>
             <TextDisclosurePanel
+              gutter="week"
               headingLevel="h3"
               parts={texts}
               value={WEEK_TEXTS}
