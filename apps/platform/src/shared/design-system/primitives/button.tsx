@@ -24,6 +24,8 @@ const buttonClasses = cva(
           "text-text-label aria-invalid:text-feedback-danger not-aria-disabled:hover:bg-text-primary not-aria-disabled:hover:text-surface-base",
         "ghost-muted":
           "text-text-secondary aria-invalid:text-feedback-danger not-aria-disabled:hover:bg-surface-quiet not-aria-disabled:hover:text-text-primary",
+        "ghost-brand":
+          "text-brand-primary aria-invalid:text-feedback-danger not-aria-disabled:hover:bg-brand-primary/5",
         destructive:
           "bg-feedback-danger text-text-inverted not-aria-disabled:hover:bg-feedback-danger/90",
         "destructive-outline":

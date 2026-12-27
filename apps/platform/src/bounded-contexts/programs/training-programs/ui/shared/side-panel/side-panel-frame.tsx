@@ -13,8 +13,10 @@ type SidePanelFrameProps = {
   presentation: SidePanelPresentation;
   headingId: string;
   onClose: () => void;
+  width?: "default" | "wide";
   onDrawerOpenAutoFocus?: (event: Event) => void;
   onDrawerCloseAutoFocus?: (event: Event) => void;
+  onDrawerEscapeKeyDown?: (event: KeyboardEvent) => void;
   children: ReactNode;
 };
 
@@ -23,15 +25,20 @@ export function SidePanelFrame({
   presentation,
   headingId,
   onClose,
+  width = "default",
   onDrawerOpenAutoFocus,
   onDrawerCloseAutoFocus,
+  onDrawerEscapeKeyDown,
   children,
 }: SidePanelFrameProps) {
   if (presentation === "pane") {
     return (
       <aside
         aria-labelledby={headingId}
-        className="flex w-80 max-w-[40%] shrink-0 flex-col border-l border-border-default bg-surface-base"
+        className={cn(
+          "flex max-w-[40%] shrink-0 flex-col border-l border-border-default bg-surface-base",
+          { "w-80": width === "default", "w-96": width === "wide" },
+        )}
       >
         {children}
       </aside>
@@ -44,6 +51,7 @@ export function SidePanelFrame({
         aria-describedby={undefined}
         className="bg-surface-base p-0 sm:max-w-sm"
         onCloseAutoFocus={onDrawerCloseAutoFocus}
+        onEscapeKeyDown={onDrawerEscapeKeyDown}
         onOpenAutoFocus={onDrawerOpenAutoFocus}
       >
         {children}
@@ -52,24 +60,29 @@ export function SidePanelFrame({
   );
 }
 
+const TITLE_SIZE_CLASSES = {
+  default: cn(WIDGET_TITLE_CLASS, "font-body"),
+  display:
+    "font-heading text-display-sm font-semibold tracking-tight text-text-primary",
+};
+
 type SidePanelTitleProps = {
   presentation: SidePanelPresentation;
   headingId: string;
+  size?: keyof typeof TITLE_SIZE_CLASSES;
   children: ReactNode;
 };
 
 export function SidePanelTitle({
   presentation,
   headingId,
+  size = "default",
   children,
 }: SidePanelTitleProps) {
   if (presentation === "drawer") {
     return (
       <SheetTitle
-        className={cn(
-          WIDGET_TITLE_CLASS,
-          "flex min-h-12 items-center font-body",
-        )}
+        className={cn("flex min-h-12 items-center", TITLE_SIZE_CLASSES[size])}
       >
         {children}
       </SheetTitle>
@@ -77,7 +90,7 @@ export function SidePanelTitle({
   }
 
   return (
-    <h2 className={WIDGET_TITLE_CLASS} id={headingId}>
+    <h2 className={TITLE_SIZE_CLASSES[size]} id={headingId}>
       {children}
     </h2>
   );
