@@ -148,6 +148,7 @@ test(
       protein: created.protein,
       carb: created.carb,
       fat: created.fat,
+      allergens: "Not checked",
       tags: created.tags,
     });
 
@@ -176,6 +177,7 @@ test(
       protein: edited.protein,
       carb: edited.carb,
       fat: edited.fat,
+      allergens: "Not checked",
       tags: ["Luteal", "Vegetarian"],
     });
     await nutritionLibrary.expectNotListed(created.name);
@@ -384,6 +386,7 @@ test(
       protein: entered.protein,
       carb: entered.carb,
       fat: entered.fat,
+      allergens: "Not checked",
       tags: entered.tags,
     });
   },
@@ -463,6 +466,7 @@ test(
       protein: saved.protein,
       carb: saved.carb,
       fat: saved.fat,
+      allergens: "Not checked",
       tags: saved.tags,
     });
 
@@ -566,6 +570,7 @@ test(
       protein: created.protein,
       carb: created.carb,
       fat: created.fat,
+      allergens: "Not checked",
       tags: created.tags,
     });
     await nutritionLibrary.expectListedInOrder([created.name, middle, last]);
@@ -702,6 +707,7 @@ test(
       protein: "16.9",
       carb: "66.3",
       fat: "6.9",
+      allergens: "Not checked",
       tags: ["Breakfast"],
     });
 

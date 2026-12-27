@@ -129,7 +129,16 @@ describe("the Foods tab", () => {
     // assert
     expect(
       screen.getAllByRole("columnheader").map((header) => header.textContent),
-    ).toEqual(["Food", "kcal", "Protein", "Carbs", "Fat", "Tags", "Actions"]);
+    ).toEqual([
+      "Food",
+      "kcal",
+      "Protein",
+      "Carbs",
+      "Fat",
+      "Allergens",
+      "Tags",
+      "Actions",
+    ]);
     expect(rowTexts()).toEqual([
       [
         "Chicken breastProtein",
@@ -137,10 +146,58 @@ describe("the Foods tab", () => {
         "31g",
         "0g",
         "3.6g",
+        "Not checked",
         "LunchVegetarian",
         "",
       ],
-      ["SalmonProtein", "208", "20.42g", "0g", "13.42g", "", ""],
+      ["SalmonProtein", "208", "20.42g", "0g", "13.42g", "Not checked", "", ""],
+    ]);
+  });
+
+  it.each<[string, FoodView["allergens"], string]>([
+    ["its allergens by name", ["gluten", "milk"], "Gluten, Milk"],
+    ["that it has none", [], "None"],
+    ["that nobody has checked it", null, "Not checked"],
+  ])("tells her %s", async (_case, allergens, shown) => {
+    // arrange, act
+    await renderLibrary({
+      foods: [{ ...CHICKEN, allergens }],
+      tags: TAGS,
+      recipes: [],
+    });
+
+    // assert
+    expect(rowTexts()).toEqual([
+      [
+        "Chicken breastProtein",
+        "165",
+        "31g",
+        "0g",
+        "3.6g",
+        shown,
+        "LunchVegetarian",
+        "",
+      ],
+    ]);
+  });
+
+  it("breaks a line of allergens only between names, keeping each comma with its name", async () => {
+    // arrange, act
+    await renderLibrary({
+      foods: [
+        { ...CHICKEN, allergens: ["tree-nuts"] },
+        { ...SALMON, allergens: ["fish", "tree-nuts", "celery"] },
+      ],
+      tags: TAGS,
+      recipes: [],
+    });
+
+    // assert
+    expect(screen.getByText("Tree nuts")).toHaveClass("whitespace-nowrap");
+    expect(screen.getByText("Tree nuts,")).toHaveClass("whitespace-nowrap");
+    expect(rowTexts().map((cells) => cells[5])).toEqual([
+      "Tree nuts",
+      "Fish, Tree nuts, Celery",
     ]);
   });
 
