@@ -12,6 +12,7 @@ import { DailyTargetsPage } from "./daily-targets";
 import { modeLocation } from "./editor-mode";
 import { OVERVIEW, sectionHash } from "./editor-section";
 import { EndedBlock } from "./ended-block";
+import { MealPlanPage } from "./meal-plan-page";
 import { PlanOverview } from "./plan-overview";
 import { ProgramSettings, PublishedProgramSettings } from "./program-settings";
 import { hasEnded } from "./plan-standings";
@@ -121,6 +122,10 @@ function StructureSection({
         stored={draft.content.nutrition?.dailyTargets}
       />
     );
+  }
+
+  if (selected.kind === "meal-plan") {
+    return <MealPlanPage mealPlan={builder.mealPlan} />;
   }
 
   const index = blocks.findIndex((block) => block.id === selected.blockId);

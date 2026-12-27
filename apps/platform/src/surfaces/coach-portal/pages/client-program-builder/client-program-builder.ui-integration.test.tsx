@@ -63,8 +63,10 @@ import {
   ProgramSuggestions,
   type Block,
   type BlockSetup,
-  type DailyTargets,
   type LibraryExercise,
+  type MealHabits,
+  type MealPlan,
+  type ProgramContent,
   type Session,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import {
@@ -167,6 +169,17 @@ function draftView(
   };
 }
 
+function nutritionFacts(
+  known: Partial<
+    Extract<ProgramDraftView, { state: "draft" }>["nutritionFacts"]
+  >,
+) {
+  const view = draftView();
+  if (view.state !== "draft") throw new Error("The view holds no draft");
+
+  return { ...view.nutritionFacts, ...known };
+}
+
 function idsFrom(prefix: string): () => string {
   let next = 0;
 
@@ -233,7 +246,7 @@ type SaveRequestBody = {
   updatedAt: string;
   content: {
     plan: { blocks: Block[] };
-    nutrition?: { dailyTargets: DailyTargets };
+    nutrition?: ProgramContent["nutrition"];
   };
   guideTexts: unknown;
   changeNote: string;
@@ -584,17 +597,6 @@ describe("the program builder", () => {
 describe("Daily targets in the program builder", () => {
   const DAILY_TARGETS_HASH = "#daily-targets";
 
-  function nutritionFacts(
-    known: Partial<
-      Extract<ProgramDraftView, { state: "draft" }>["nutritionFacts"]
-    >,
-  ) {
-    const view = draftView();
-    if (view.state !== "draft") throw new Error("The view holds no draft");
-
-    return { ...view.nutritionFacts, ...known };
-  }
-
   it("opens Daily targets from the section list, naming the place Nutrition", async () => {
     // arrange
     const user = await renderBuilder();
@@ -735,6 +737,201 @@ describe("Daily targets in the program builder", () => {
     expect(
       screen.getByRole("heading", { level: 1, name: "Nutrition" }),
     ).toBeInTheDocument();
+  });
+});
+
+describe("the Meal plan in the program builder", () => {
+  const MEAL_PLAN_HASH = "#meal-plan";
+  const HER_HABITS: MealHabits = {
+    mainMeals: 3,
+    snacks: 1,
+    firstMeal: "7-to-9",
+    lastMeal: "18-to-20",
+  };
+  const STORED_MEALS: MealPlan = {
+    meals: [
+      { id: "meal-1", name: "Brunch", time: "10:15" },
+      { id: "meal-2", name: "Supper", time: "18:45" },
+    ],
+  };
+
+  function mealHeaders(): (string | null)[] {
+    return screen
+      .getAllByRole("columnheader")
+      .slice(1)
+      .map((header) => header.textContent);
+  }
+
+  it("opens the Meal plan from the section list", async () => {
+    // arrange
+    const user = await renderBuilder();
+    expect(
+      within(sectionList()).getByRole("list", { name: "Nutrition" }),
+    ).toContainElement(railEntry(/^Meal plan$/));
+
+    // act
+    await user.click(railEntry(/^Meal plan$/));
+
+    // assert
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Nutrition" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Meal plan" }),
+    ).toBeInTheDocument();
+    expect(router.state.location.hash).toBe(MEAL_PLAN_HASH);
+    expect(
+      within(screen.getByRole("navigation", { name: "Breadcrumb" })).getByRole(
+        "button",
+        { name: "Overview" },
+      ),
+    ).toBeInTheDocument();
+    expect(document.title).toBe("Nutrition · Jane Doe | Evoa");
+    expect(railEntry(/^Meal plan$/)).toHaveAttribute("aria-current", "true");
+    expect(railEntry(/^Daily targets$/)).not.toHaveAttribute("aria-current");
+  });
+
+  it("opens on the Meal plan when the address names it", async () => {
+    // arrange, act
+    await renderBuilder({ hash: MEAL_PLAN_HASH });
+
+    // assert
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Nutrition" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Meal plan" }),
+    ).toBeInTheDocument();
+  });
+
+  it("starts from her habits", async () => {
+    // arrange
+    storedView = draftView({
+      nutritionFacts: nutritionFacts({ mealHabits: HER_HABITS }),
+    });
+
+    // act
+    await renderBuilder({ hash: MEAL_PLAN_HASH });
+
+    // assert
+    expect(mealHeaders()).toEqual([
+      "Breakfast 08:00",
+      "Lunch 13:30",
+      "Snack 16:30",
+      "Dinner 19:00",
+    ]);
+  });
+
+  it("starts with breakfast, lunch and dinner without approved answers", async () => {
+    // arrange
+    storedView = draftView({
+      nutritionFacts: nutritionFacts({ mealHabits: null }),
+    });
+
+    // act
+    await renderBuilder({ hash: MEAL_PLAN_HASH });
+
+    // assert
+    expect(mealHeaders()).toEqual([
+      "Breakfast 08:00",
+      "Lunch 12:30",
+      "Dinner 19:30",
+    ]);
+  });
+
+  it("shows the stored meals and not the suggestion", async () => {
+    // arrange
+    storedView = draftView({
+      content: { ...beginnerPlan(), nutrition: { mealPlan: STORED_MEALS } },
+      nutritionFacts: nutritionFacts({ mealHabits: HER_HABITS }),
+    });
+
+    // act
+    await renderBuilder({ hash: MEAL_PLAN_HASH });
+
+    // assert
+    expect(mealHeaders()).toEqual(["Brunch 10:15", "Supper 18:45"]);
+  });
+
+  it("saves nothing when the Meal plan is only opened", async () => {
+    // arrange
+    answerSaves(savedAt(FIRST_SAVE_AT));
+    const user = await renderBuilder();
+
+    // act
+    await user.click(railEntry(/^Meal plan$/));
+    await screen.findByRole("heading", { level: 2, name: "Meal plan" });
+    await advance(SAVE_DELAY_MS * 2);
+
+    // assert
+    expect(saveRequests).toEqual([]);
+  });
+
+  it("opens the Overview texts from the Meal plan", async () => {
+    // arrange
+    const user = await renderBuilder({ hash: MEAL_PLAN_HASH });
+
+    // act
+    await user.click(screen.getByRole("tab", { name: "Texts" }));
+
+    // assert
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Overview" }),
+    ).toBeInTheDocument();
+    expect(document.title).toBe("Texts · Overview · Jane Doe | Evoa");
+    expect(railEntry(/^Overview/)).toHaveAttribute("aria-current", "true");
+    expect(
+      within(sectionList()).queryByRole("button", { name: "Meal plan" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("reaches the Meal plan from the phone's section list", async () => {
+    // arrange
+    stubScreen("phone");
+    const user = await renderBuilder();
+    await user.click(screen.getByRole("button", { name: "Program sections" }));
+    const outline = await screen.findByRole("dialog", {
+      name: "Program outline",
+    });
+
+    // act
+    await user.click(
+      within(outline).getByRole("button", { name: "Meal plan" }),
+    );
+
+    // assert
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("dialog", { name: "Program outline" }),
+      ).not.toBeInTheDocument(),
+    );
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Meal plan" }),
+    ).toBeInTheDocument();
+  });
+
+  it("keeps the stored meals when daily targets change", async () => {
+    // arrange
+    answerSaves(savedAt(FIRST_SAVE_AT));
+    storedView = draftView({
+      content: { ...beginnerPlan(), nutrition: { mealPlan: STORED_MEALS } },
+    });
+    const user = await renderBuilder({ hash: "#daily-targets" });
+
+    // act
+    await user.type(
+      screen.getByRole("textbox", { name: "Daily calories" }),
+      "2100",
+    );
+    await user.tab();
+    await advance(SAVE_DELAY_MS);
+
+    // assert
+    await waitFor(() => expect(saveRequests).toHaveLength(1));
+    expect(saveRequests[0].content.nutrition).toEqual({
+      dailyTargets: expect.objectContaining({ dailyCalories: 2100 }),
+      mealPlan: STORED_MEALS,
+    });
   });
 });
 

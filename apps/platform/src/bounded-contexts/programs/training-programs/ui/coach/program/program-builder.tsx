@@ -64,6 +64,7 @@ import type { EditorMode } from "./editor-mode";
 import type { EditorRailView } from "./editor-rail";
 import {
   DAILY_TARGETS,
+  MEAL_PLAN,
   OVERVIEW,
   sectionAnchorId,
   sectionFromHash,
@@ -396,6 +397,7 @@ function ProgramBuilder({ view, sidePanel }: ProgramBuilderProps) {
             />
           ))}
           <span hidden id={sectionAnchorId(DAILY_TARGETS)} />
+          <span hidden id={sectionAnchorId(MEAL_PLAN)} />
           <SkipLink targetId={EDITOR_ID}>Skip to editor</SkipLink>
           <EditorTopBar
             basedOn={view.publishedPlan}

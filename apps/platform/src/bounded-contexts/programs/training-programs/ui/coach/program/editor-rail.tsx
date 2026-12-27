@@ -32,6 +32,7 @@ import { modeLocation, type EditorMode } from "./editor-mode";
 import {
   DAILY_TARGETS,
   isSameSection,
+  MEAL_PLAN,
   OVERVIEW,
   sectionHash,
   type EditorSection,
@@ -267,10 +268,12 @@ function BlockEntry({
   );
 }
 
-function DailyTargetsEntry({
+function NutritionEntry({
+  label,
   current,
   onClick,
 }: {
+  label: string;
   current: boolean;
   onClick: () => void;
 }) {
@@ -286,7 +289,7 @@ function DailyTargetsEntry({
         onClick={onClick}
         type="button"
       >
-        Daily targets
+        {label}
       </button>
     </li>
   );
@@ -415,9 +418,15 @@ export function EditorRail({
           </RailGroup>
           {structure && (
             <RailGroup title="Nutrition">
-              <DailyTargetsEntry
+              <NutritionEntry
                 current={isSameSection(DAILY_TARGETS, selected)}
+                label="Daily targets"
                 onClick={() => onSelect(DAILY_TARGETS)}
+              />
+              <NutritionEntry
+                current={isSameSection(MEAL_PLAN, selected)}
+                label="Meal plan"
+                onClick={() => onSelect(MEAL_PLAN)}
               />
             </RailGroup>
           )}

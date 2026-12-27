@@ -8,14 +8,17 @@ import type { EditorMode } from "./editor-mode";
 export type EditorSection =
   | { kind: "plan" }
   | { kind: "block"; blockId: string }
-  | { kind: "daily-targets" };
+  | { kind: "daily-targets" }
+  | { kind: "meal-plan" };
 
 const BLOCK_HASH_PREFIX = "#block-";
 const PLAN_HASH = "#plan";
 const DAILY_TARGETS_HASH = "#daily-targets";
+const MEAL_PLAN_HASH = "#meal-plan";
 
 export const OVERVIEW: EditorSection = { kind: "plan" };
 export const DAILY_TARGETS: EditorSection = { kind: "daily-targets" };
+export const MEAL_PLAN: EditorSection = { kind: "meal-plan" };
 
 export function sectionHash(section: EditorSection): string {
   switch (section.kind) {
@@ -25,6 +28,8 @@ export function sectionHash(section: EditorSection): string {
       return `${BLOCK_HASH_PREFIX}${section.blockId}`;
     case "daily-targets":
       return DAILY_TARGETS_HASH;
+    case "meal-plan":
+      return MEAL_PLAN_HASH;
   }
 }
 
@@ -39,6 +44,7 @@ export function sectionFromHash(
 ): EditorSection | null {
   if (hash === PLAN_HASH) return OVERVIEW;
   if (hash === DAILY_TARGETS_HASH) return DAILY_TARGETS;
+  if (hash === MEAL_PLAN_HASH) return MEAL_PLAN;
   if (!hash.startsWith(BLOCK_HASH_PREFIX)) return null;
   const blockId = hash.slice(BLOCK_HASH_PREFIX.length);
 
@@ -47,14 +53,12 @@ export function sectionFromHash(
     : null;
 }
 
-/** Daily targets hold no texts, so among the texts they read as the overview, where the nutrition notes are. */
+/** The nutrition sections hold no texts, so among the texts they read as the overview, where the nutrition notes are. */
 export function sectionInMode(
   section: EditorSection,
   mode: EditorMode,
 ): EditorSection {
-  return mode === "texts" && section.kind === "daily-targets"
-    ? OVERVIEW
-    : section;
+  return mode === "texts" && section.kind !== "block" ? OVERVIEW : section;
 }
 
 export function isSameSection(a: EditorSection, b: EditorSection): boolean {
@@ -68,7 +72,7 @@ export function sectionTitle(
   blocks: readonly Block[],
 ): string {
   if (section.kind === "plan") return "Overview";
-  if (section.kind === "daily-targets") return "Nutrition";
+  if (section.kind !== "block") return "Nutrition";
   const index = blocks.findIndex((block) => block.id === section.blockId);
 
   return `Block ${index + 1} · ${BLOCK_TYPE_LABELS[blocks[index].type]}`;
