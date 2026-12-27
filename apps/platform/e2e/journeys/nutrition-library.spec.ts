@@ -2219,3 +2219,72 @@ test(
     expect(client.status).toBe(NOT_FOUND);
   },
 );
+
+test(
+  "the coach marks a food's allergens, and an unfinished entry holds the save",
+  { tag: "@critical" },
+  async ({
+    coachDashboard,
+    foodEditor,
+    nutritionLibrary,
+    page,
+    provisionCoach,
+    scenarioTag,
+    signInAsCoach,
+  }) => {
+    // arrange
+    const name = `Fish stew ${scenarioTag}`;
+    const listed = {
+      name,
+      category: "Protein",
+      kcal: "0",
+      protein: "0",
+      carb: "0",
+      fat: "0",
+      tags: [],
+    };
+    await provisionCoach();
+    await page.goto("/store");
+    await signInAsCoach();
+    await coachDashboard.open();
+    await foodEditor.openNew();
+    await foodEditor.enter({ name });
+
+    // act
+    await foodEditor.pickAllergen("shrimp");
+    await foodEditor.pickAllergen("lactose");
+    await foodEditor.leaveAllergenText("shelfish");
+
+    // assert
+    await foodEditor.expectAllergenTextRefused();
+
+    // act
+    await foodEditor.leaveAllergenText("");
+    await foodEditor.create();
+
+    // assert
+    await nutritionLibrary.expectListed({
+      ...listed,
+      allergens: "Crustaceans, Milk",
+    });
+
+    // act
+    await nutritionLibrary.edit(name);
+    await foodEditor.toggleNoAllergens();
+    await foodEditor.saveChanges();
+
+    // assert
+    await nutritionLibrary.expectListed({ ...listed, allergens: "None" });
+
+    // act
+    await nutritionLibrary.edit(name);
+    await foodEditor.toggleNoAllergens();
+    await foodEditor.saveChanges();
+
+    // assert
+    await nutritionLibrary.expectListed({
+      ...listed,
+      allergens: "Not checked",
+    });
+  },
+);
