@@ -30,6 +30,7 @@ export class ClientsClientNutritionAdapter implements ClientNutritionPort {
       heightCm: facts.heightCm,
       activityLevel: facts.activityLevel,
       healthFlags: facts.healthFlags,
+      mealHabits: facts.mealHabits,
     };
   }
 }

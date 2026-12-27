@@ -40,6 +40,7 @@ import {
   coachClientPage,
   DAILY_TARGETS,
   exerciseRow,
+  MEAL_PLAN,
   NO_TEXTS,
   planWithSession,
   programBuilderPage,
@@ -874,7 +875,7 @@ describe("a client's training program, from her profile", () => {
       expect(texts).toContain("Add block");
     });
 
-    it("is given her latest weight, profile facts, age and reported health reasons, without her date of birth", async () => {
+    it("is given her latest weight, profile facts, age, reported health reasons and meal habits, without her date of birth", async () => {
       // arrange
       const submission = regularSubmission();
       const clientId = await programs.approvedClient(ANA_CLIENT, {
@@ -914,6 +915,12 @@ describe("a client's training program, from her profile", () => {
           pregnant: false,
           postpartum: false,
           breastfeeding: true,
+        },
+        mealHabits: {
+          mainMeals: 3,
+          snacks: 1,
+          firstMeal: "7-to-9",
+          lastMeal: "18-to-20",
         },
       });
       expect(raw).not.toContain("dateOfBirth");
@@ -1118,6 +1125,63 @@ describe("a client's training program, from her profile", () => {
 
       // assert
       expect(responses.map((response) => response.status)).toEqual([400, 400]);
+      expect(await programs.draftRowsOf(clientId)).toEqual([stored]);
+    });
+
+    it("saves the meals of the day and reads them back", async () => {
+      // arrange
+      const clientId = await programs.approvedClient(ANA_CLIENT);
+      await programs.start(clientId, PREFILLED_BEGINNER_SETUP);
+      const nutrition = { mealPlan: MEAL_PLAN };
+
+      // act
+      const saved = await saveNutrition(clientId, nutrition);
+
+      // assert
+      const { content } = await pageDataIn<{
+        content: { nutrition?: unknown };
+      }>(
+        await programs.openBuilderData(COACH_SESSION, clientId),
+        BUILDER_PAGE_ROUTE,
+      );
+
+      expect(saved.status).toBe(200);
+      expect(content.nutrition).toEqual(nutrition);
+    });
+
+    it("saves meals beside daily targets and keeps both", async () => {
+      // arrange
+      const clientId = await programs.approvedClient(ANA_CLIENT);
+      await programs.start(clientId, PREFILLED_BEGINNER_SETUP);
+      const nutrition = { dailyTargets: DAILY_TARGETS, mealPlan: MEAL_PLAN };
+
+      // act
+      const saved = await saveNutrition(clientId, nutrition);
+
+      // assert
+      expect(saved.status).toBe(200);
+      expect(await programs.draftRowsOf(clientId)).toEqual([
+        {
+          content: { ...RESHAPED_PLAN, nutrition },
+          updatedAt: expect.any(Date),
+        },
+      ]);
+    });
+
+    it("refuses two meals at one time and keeps the stored draft", async () => {
+      // arrange
+      const clientId = await programs.approvedClient(ANA_CLIENT);
+      await programs.start(clientId, PREFILLED_BEGINNER_SETUP);
+      const stored = await storedDraftOf(clientId);
+      const [breakfast, lunch] = MEAL_PLAN.meals;
+
+      // act
+      const response = await saveNutrition(clientId, {
+        mealPlan: { meals: [breakfast, { ...lunch, time: breakfast?.time }] },
+      });
+
+      // assert
+      expect(response.status).toBe(400);
       expect(await programs.draftRowsOf(clientId)).toEqual([stored]);
     });
 
@@ -1733,6 +1797,21 @@ async function endHerCoaching(): Promise<void> {
   if (response.status !== 200) {
     throw new Error(`Ending her coaching answered ${response.status}.`);
   }
+}
+
+async function saveNutrition(
+  clientId: string,
+  nutrition: Record<string, unknown>,
+): Promise<Response> {
+  const { updatedAt } = await storedDraftOf(clientId);
+
+  return programs.saveDraft(COACH_SESSION, clientId, {
+    ...NO_TEXTS,
+    content: { ...RESHAPED_PLAN, nutrition },
+    level: "beginner",
+    language: "en",
+    updatedAt: updatedAt.toISOString(),
+  });
 }
 
 async function storedDraftOf(clientId: string): Promise<DraftRow> {

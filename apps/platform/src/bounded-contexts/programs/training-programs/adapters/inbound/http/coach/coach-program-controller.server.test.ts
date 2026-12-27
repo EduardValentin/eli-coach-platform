@@ -162,6 +162,12 @@ const NUTRITION_FACTS = {
     postpartum: false,
     breastfeeding: false,
   },
+  mealHabits: {
+    mainMeals: 3,
+    snacks: 1,
+    firstMeal: "7-to-9",
+    lastMeal: "18-to-20",
+  },
 } as const;
 
 const DRAFT_READING: ProgramDraftReading = {

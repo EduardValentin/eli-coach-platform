@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
+import type { MealHabits } from "~/bounded-contexts/programs/training-programs/domain/program";
 import type { ClientCoachingFacade } from "~/bounded-contexts/clients/public/client-coaching-facade";
 import type { ClientLookupFacade } from "~/bounded-contexts/clients/public/client-lookup-facade";
 
@@ -13,8 +14,27 @@ const HEALTH_FLAGS = {
   breastfeeding: false,
 };
 
+const MEAL_HABITS: MealHabits = {
+  mainMeals: 3,
+  snacks: 1,
+  firstMeal: "7-to-9",
+  lastMeal: "18-to-20",
+};
+
+type Identity = Awaited<ReturnType<ClientLookupFacade["identityOf"]>>;
+
+const ANA: Identity = {
+  clientId: "client-1",
+  firstName: "Ana",
+  lastName: "Popescu",
+  email: "ana@example.com",
+  dateOfBirth: "1992-05-14",
+  gender: "female",
+};
+
 function facadesOver(
-  identity: Awaited<ReturnType<ClientLookupFacade["identityOf"]>>,
+  identity: Identity,
+  mealHabits: MealHabits | null = MEAL_HABITS,
 ) {
   return {
     clientLookupFacade: {
@@ -28,7 +48,7 @@ function facadesOver(
           heightCm: null,
           activityLevel: "Lightly active",
           healthFlags: HEALTH_FLAGS,
-          mealHabits: null,
+          mealHabits,
         }),
       ),
     },
@@ -36,16 +56,9 @@ function facadesOver(
 }
 
 describe("ClientsClientNutritionAdapter.factsOf", () => {
-  it("joins her date of birth to her body facts and health flags, asking both facades for the client it was given", async () => {
+  it("joins her date of birth to her body facts, health flags and meal habits, asking both facades for the client it was given", async () => {
     // arrange
-    const facades = facadesOver({
-      clientId: "client-1",
-      firstName: "Ana",
-      lastName: "Popescu",
-      email: "ana@example.com",
-      dateOfBirth: "1992-05-14",
-      gender: "female",
-    });
+    const facades = facadesOver(ANA);
     const clientsClientNutritionAdapter = new ClientsClientNutritionAdapter(
       facades,
     );
@@ -60,6 +73,7 @@ describe("ClientsClientNutritionAdapter.factsOf", () => {
       heightCm: null,
       activityLevel: "Lightly active",
       healthFlags: HEALTH_FLAGS,
+      mealHabits: MEAL_HABITS,
     });
     expect(facades.clientLookupFacade.identityOf).toHaveBeenCalledWith(
       "client-1",
@@ -67,6 +81,19 @@ describe("ClientsClientNutritionAdapter.factsOf", () => {
     expect(facades.clientCoachingFacade.nutritionFactsOf).toHaveBeenCalledWith(
       "client-1",
     );
+  });
+
+  it("passes on that she has no meal habits", async () => {
+    // arrange
+    const clientsClientNutritionAdapter = new ClientsClientNutritionAdapter(
+      facadesOver(ANA, null),
+    );
+
+    // act
+    const facts = await clientsClientNutritionAdapter.factsOf("client-1");
+
+    // assert
+    expect(facts.mealHabits).toBeNull();
   });
 
   it("fails for a client the clients facade does not know", async () => {

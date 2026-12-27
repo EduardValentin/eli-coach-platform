@@ -48,6 +48,7 @@ const FACTS: Facts = {
   weightKg: 70.6,
   activityLevel: "Active",
   healthFlags: NO_FLAGS,
+  mealHabits: null,
 };
 
 const CALORIES_PROBLEM = "Enter whole calories from 1 to 9,999.";

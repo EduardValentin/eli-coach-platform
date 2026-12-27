@@ -234,6 +234,7 @@ function draftView(overrides: Partial<DraftView> = {}): DraftView {
         postpartum: false,
         breastfeeding: false,
       },
+      mealHabits: null,
     },
     libraryEquipment: [],
     now: OPENED_AT,

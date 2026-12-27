@@ -92,6 +92,12 @@ const NUTRITION_FACTS: ClientNutritionFacts = {
   heightCm: 168,
   activityLevel: "Lightly active",
   healthFlags: HEALTH_FLAGS,
+  mealHabits: {
+    mainMeals: 3,
+    snacks: 1,
+    firstMeal: "7-to-9",
+    lastMeal: "18-to-20",
+  },
 };
 
 const CONTENT: ProgramContent = {
@@ -275,6 +281,7 @@ describe("ReadProgramDraftUseCase", () => {
         heightCm: 168,
         activityLevel: "Lightly active",
         healthFlags: HEALTH_FLAGS,
+        mealHabits: NUTRITION_FACTS.mealHabits,
       },
       libraryEquipment: [...EQUIPMENT],
       publishOpensAt: null,

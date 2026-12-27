@@ -123,6 +123,15 @@ export const DAILY_TARGETS = {
   macroShares: { protein: 30, carbs: 40, fat: 30 },
 };
 
+/** Three meals in time order, each under an id of its own. */
+export const MEAL_PLAN = {
+  meals: [
+    { id: "meal-breakfast", name: "Slow breakfast", time: "08:00" },
+    { id: "meal-lunch", name: "Office lunch", time: "12:30" },
+    { id: "meal-dinner", name: "Family dinner", time: "19:15" },
+  ],
+};
+
 /** The beginner plan with her words in the header and on the Foundation block. */
 export function beginnerPlanWith(exerciseId: string, words: VersionWords) {
   const { plan } = beginnerPlan(exerciseId);
