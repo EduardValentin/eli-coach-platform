@@ -175,7 +175,7 @@ function DayHeader({ day, aids }: DayHeaderProps) {
           {dayPlanName(day.plan)}
         </h3>
         {length && (
-          <p className="text-md whitespace-nowrap text-text-secondary tabular-nums">
+          <p className="text-md whitespace-nowrap text-text-primary tabular-nums">
             {length}
           </p>
         )}
