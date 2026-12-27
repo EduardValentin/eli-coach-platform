@@ -224,9 +224,11 @@ export class FoodEditorPage {
     for (const [index, label] of ICONS.entries()) {
       await expect(this.iconChoices.nth(index)).toHaveAccessibleName(label);
     }
-    await expect(this.page.getByRole("checkbox")).toHaveCount(
-      NUTRITION_TAGS.length,
-    );
+    await expect(
+      this.page
+        .getByRole("region", { name: "Tags", exact: true })
+        .getByRole("checkbox"),
+    ).toHaveCount(NUTRITION_TAGS.length);
     for (const [family, tags] of Object.entries(NUTRITION_TAG_FAMILIES)) {
       const choices = this.page
         .getByRole("group", { name: family, exact: true })
