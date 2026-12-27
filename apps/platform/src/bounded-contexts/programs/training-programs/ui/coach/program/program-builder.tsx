@@ -81,6 +81,7 @@ import {
 } from "./editor-top-bar";
 import { LeaveWarning } from "./leave-warning";
 import { LibraryPanel } from "./library-panel";
+import { MealsPanel } from "./meals-panel";
 import { PlaceHeadingContext } from "./place-heading";
 import { PublishDialog } from "./publish-dialog";
 import { openSessionIdOf } from "./block-workspace";
@@ -92,7 +93,11 @@ import {
   type BuilderState,
   type DraftView,
 } from "./use-builder-state";
-import { actionsTriggerIn, segmentActionsTrigger } from "./use-pending-focus";
+import {
+  actionsTriggerIn,
+  segmentActionsTrigger,
+  usePendingFocus,
+} from "./use-pending-focus";
 import { useHydrated } from "./use-hydrated";
 import { libraryPurpose, useLibraryPanel } from "./use-library-panel";
 
@@ -238,6 +243,9 @@ function ProgramBuilder({ view, sidePanel }: ProgramBuilderProps) {
     [builder.libraryExercises, builder.libraryEquipment],
   );
   const panel = useLibraryPanel();
+  const [mealsOpen, setMealsOpen] = useState(false);
+  const mealsButton = useRef<HTMLButtonElement>(null);
+  const focusLater = usePendingFocus();
   const [openSessions, setOpenSessions] = useState<Record<string, string>>({});
   const [railOpen, setRailOpen] = useState(false);
   const isDesktop = useIsDesktopViewport();
@@ -289,8 +297,10 @@ function ProgramBuilder({ view, sidePanel }: ProgramBuilderProps) {
     block !== undefined &&
     !hasEnded(builder.standings, blocks.indexOf(block));
   // The slot beside the draft holds one panel: the side panel while it is
-  // open, the library otherwise, as the coach left it.
+  // open, the section's own otherwise, as the coach left it.
   const libraryShows = editsBlock && panel.visible && !sidePanel.open;
+  const mealsShow =
+    selected.kind === "meal-plan" && mealsOpen && !sidePanel.open;
   const presentation: SidePanelPresentation = panel.isWide ? "pane" : "drawer";
   const sessionOpening: SessionOpening = {
     openSessionId,
@@ -324,6 +334,16 @@ function ProgramBuilder({ view, sidePanel }: ProgramBuilderProps) {
     }
     sidePanel.onClose();
     panel.show();
+  }
+
+  function toggleMeals() {
+    if (sidePanel.open) sidePanel.onClose();
+    setMealsOpen(!mealsShow);
+  }
+
+  function closeMeals() {
+    setMealsOpen(false);
+    focusLater(() => mealsButton.current);
   }
 
   function addFromLibrary(
@@ -471,6 +491,11 @@ function ProgramBuilder({ view, sidePanel }: ProgramBuilderProps) {
                 <EditorSectionContent
                   builder={builder}
                   libraryPicks={libraryPicks}
+                  mealsPanel={{
+                    open: mealsShow,
+                    onToggle: toggleMeals,
+                    button: mealsButton,
+                  }}
                   onAddBlock={startAddingBlock}
                   sessionOpening={sessionOpening}
                   view={view}
@@ -491,6 +516,14 @@ function ProgramBuilder({ view, sidePanel }: ProgramBuilderProps) {
                   builder.libraryExercises,
                 )}
                 searchRef={panel.search}
+              />
+            )}
+            {mealsShow && (
+              <MealsPanel
+                mealPlan={builder.mealPlan}
+                onChange={builder.updateMealPlan}
+                onClose={closeMeals}
+                presentation={presentation}
               />
             )}
             {sidePanel.open && sidePanel.render(presentation)}

@@ -12,7 +12,7 @@ import { DailyTargetsPage } from "./daily-targets";
 import { modeLocation } from "./editor-mode";
 import { OVERVIEW, sectionHash } from "./editor-section";
 import { EndedBlock } from "./ended-block";
-import { MealPlanPage } from "./meal-plan-page";
+import { MealPlanPage, type MealsPanelToggle } from "./meal-plan-page";
 import { PlanOverview } from "./plan-overview";
 import { ProgramSettings, PublishedProgramSettings } from "./program-settings";
 import { hasEnded } from "./plan-standings";
@@ -31,6 +31,7 @@ type EditorSectionContentProps = {
   view: DraftView;
   libraryPicks: LibraryPicks;
   sessionOpening: SessionOpening;
+  mealsPanel: MealsPanelToggle;
   onAddBlock: () => void;
 };
 
@@ -78,6 +79,7 @@ function StructureSection({
   view,
   libraryPicks,
   sessionOpening,
+  mealsPanel,
   onAddBlock,
 }: EditorSectionContentProps) {
   const { draft, selected } = builder;
@@ -125,7 +127,7 @@ function StructureSection({
   }
 
   if (selected.kind === "meal-plan") {
-    return <MealPlanPage mealPlan={builder.mealPlan} />;
+    return <MealPlanPage mealPlan={builder.mealPlan} mealsPanel={mealsPanel} />;
   }
 
   const index = blocks.findIndex((block) => block.id === selected.blockId);

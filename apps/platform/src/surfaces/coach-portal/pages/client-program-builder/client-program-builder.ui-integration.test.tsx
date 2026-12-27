@@ -933,6 +933,220 @@ describe("the Meal plan in the program builder", () => {
       mealPlan: STORED_MEALS,
     });
   });
+
+  describe("the Meals & times panel", () => {
+    function mealsToggle(): HTMLElement {
+      return screen.getByRole("button", { name: "Meals & times" });
+    }
+
+    function mealsPane(): HTMLElement | null {
+      return screen.queryByRole("complementary", { name: "Meals & times" });
+    }
+
+    function lunchName(): HTMLElement {
+      return screen.getByRole("textbox", { name: "Name of Lunch" });
+    }
+
+    async function openMeals() {
+      const user = await renderBuilder({ hash: MEAL_PLAN_HASH });
+      await user.click(mealsToggle());
+
+      return user;
+    }
+
+    it("opens Meals & times beside the week and closes it again", async () => {
+      // arrange
+      const user = await renderBuilder({ hash: MEAL_PLAN_HASH });
+      expect(mealsToggle()).toHaveAttribute("aria-expanded", "false");
+      expect(mealsPane()).toBeNull();
+
+      // act
+      await user.click(mealsToggle());
+
+      // assert
+      expect(mealsToggle()).toHaveAttribute("aria-expanded", "true");
+      expect(mealsPane()).toBeInTheDocument();
+      expect(mealsToggle()).toHaveFocus();
+
+      // act
+      await user.click(screen.getByRole("button", { name: "Close" }));
+
+      // assert
+      expect(mealsPane()).toBeNull();
+      expect(mealsToggle()).toHaveAttribute("aria-expanded", "false");
+      expect(mealsToggle()).toHaveFocus();
+
+      // act
+      await user.click(mealsToggle());
+      await user.click(mealsToggle());
+
+      // assert
+      expect(mealsPane()).toBeNull();
+    });
+
+    it("shows Meals & times on the Meal plan only", async () => {
+      // arrange
+      const user = await openMeals();
+
+      // act
+      await user.click(railEntry(/^Daily targets$/));
+
+      // assert
+      await screen.findByRole("heading", { level: 2, name: "Daily targets" });
+      expect(mealsPane()).toBeNull();
+    });
+
+    it("saves the list with her first change", async () => {
+      // arrange
+      answerSaves(savedAt(FIRST_SAVE_AT));
+      storedView = draftView({
+        nutritionFacts: nutritionFacts({ mealHabits: HER_HABITS }),
+      });
+      const user = await openMeals();
+
+      // act
+      await user.clear(lunchName());
+      await user.type(lunchName(), "Brunch{Enter}");
+      await advance(SAVE_DELAY_MS);
+
+      // assert
+      await waitFor(() => expect(saveRequests).toHaveLength(1));
+      expect(
+        saveRequests[0].content.nutrition?.mealPlan?.meals.map(
+          ({ name, time }) => `${name} ${time}`,
+        ),
+      ).toEqual([
+        "Breakfast 08:00",
+        "Brunch 13:30",
+        "Snack 16:30",
+        "Dinner 19:00",
+      ]);
+    });
+
+    it("shows a change in the week at once", async () => {
+      // arrange
+      answerSaves(savedAt(FIRST_SAVE_AT));
+      const user = await openMeals();
+
+      // act
+      await chooseOption(user, "Time of Breakfast", "13:00");
+
+      // assert
+      expect(mealHeaders()).toEqual([
+        "Lunch 12:30",
+        "Breakfast 13:00",
+        "Dinner 19:30",
+      ]);
+    });
+
+    it.each(["Close", "Meals & times"])(
+      "saves a name typed just before the panel closes with %s",
+      async (closingButton) => {
+        // arrange
+        answerSaves(savedAt(FIRST_SAVE_AT));
+        const user = await openMeals();
+        await user.type(lunchName(), "eon");
+
+        // act
+        await user.click(screen.getByRole("button", { name: closingButton }));
+        await advance(SAVE_DELAY_MS);
+
+        // assert
+        expect(mealsPane()).toBeNull();
+        await waitFor(() => expect(saveRequests).toHaveLength(1));
+        expect(saveRequests[0].content.nutrition?.mealPlan?.meals[1].name).toBe(
+          "Luncheon",
+        );
+      },
+    );
+
+    it("keeps her daily targets when meals change", async () => {
+      // arrange
+      answerSaves(savedAt(FIRST_SAVE_AT));
+      const user = await renderBuilder({ hash: "#daily-targets" });
+      await user.type(
+        screen.getByRole("textbox", { name: "Daily calories" }),
+        "2100",
+      );
+      await user.tab();
+      await advance(SAVE_DELAY_MS);
+      await waitFor(() => expect(saveRequests).toHaveLength(1));
+      await user.click(railEntry(/^Meal plan$/));
+      await user.click(
+        await screen.findByRole("button", { name: "Meals & times" }),
+      );
+
+      // act
+      await user.click(screen.getByRole("button", { name: "Remove Lunch" }));
+      await advance(SAVE_DELAY_MS);
+
+      // assert
+      await waitFor(() => expect(saveRequests).toHaveLength(2));
+      const { nutrition } = saveRequests[1].content;
+      expect(nutrition?.dailyTargets).toEqual(
+        saveRequests[0].content.nutrition?.dailyTargets,
+      );
+      expect(nutrition?.dailyTargets?.dailyCalories).toBe(2100);
+      expect(nutrition?.mealPlan?.meals).toHaveLength(2);
+    });
+
+    it("gives the place beside the draft to one panel at a time", async () => {
+      // arrange
+      answerLatestForm(LATEST_FORM);
+      const user = await openMeals();
+      const formToggle = screen.getByRole("button", { name: LATEST_FORM_NAME });
+      const formPane = () =>
+        screen.queryByRole("complementary", { name: LATEST_FORM_NAME });
+
+      // act
+      await user.click(formToggle);
+
+      // assert
+      expect(formPane()).toBeInTheDocument();
+      expect(mealsPane()).toBeNull();
+      expect(mealsToggle()).toHaveAttribute("aria-expanded", "false");
+
+      // act
+      await user.click(formToggle);
+
+      // assert
+      expect(formPane()).toBeNull();
+      expect(mealsPane()).toBeInTheDocument();
+      expect(mealsToggle()).toHaveAttribute("aria-expanded", "true");
+
+      // act
+      await user.click(formToggle);
+      await user.click(mealsToggle());
+
+      // assert
+      expect(formPane()).toBeNull();
+      expect(mealsPane()).toBeInTheDocument();
+      expect(mealsToggle()).toHaveAttribute("aria-expanded", "true");
+    });
+
+    it("opens Meals & times as a drawer on a small screen", async () => {
+      // arrange
+      stubScreen("phone");
+      const user = await renderBuilder({ hash: MEAL_PLAN_HASH });
+      const toggle = mealsToggle();
+
+      // act
+      await user.click(toggle);
+
+      // assert
+      const drawer = await screen.findByRole("dialog", {
+        name: "Meals & times",
+      });
+      expect(within(drawer).getAllByRole("listitem")).toHaveLength(3);
+
+      // act
+      await user.click(within(drawer).getByRole("button", { name: "Close" }));
+
+      // assert
+      await waitFor(() => expect(toggle).toHaveFocus());
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+  });
 });
 
 describe("focus and title as the plan changes", () => {

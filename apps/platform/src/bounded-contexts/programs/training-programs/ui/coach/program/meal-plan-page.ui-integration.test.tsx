@@ -3,6 +3,7 @@
 import "@testing-library/jest-dom/vitest";
 
 import { cleanup, render, screen, within } from "@testing-library/react";
+import { createRef } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -20,6 +21,12 @@ const THREE_MEALS: MealPlan = {
     { id: "meal-2", name: "Lunch", time: "12:30" },
     { id: "meal-3", name: "Dinner", time: "19:30" },
   ],
+};
+
+const CLOSED_PANEL = {
+  open: false,
+  onToggle: () => {},
+  button: createRef<HTMLButtonElement>(),
 };
 
 function week(): HTMLElement {
@@ -44,7 +51,7 @@ afterEach(() => {
 describe("the week of meals", () => {
   it("heads one column per meal with its name and time, in time order", () => {
     // arrange, act
-    render(<MealPlanPage mealPlan={THREE_MEALS} />);
+    render(<MealPlanPage mealPlan={THREE_MEALS} mealsPanel={CLOSED_PANEL} />);
 
     // assert
     const headers = within(week()).getAllByRole("columnheader");
@@ -57,7 +64,7 @@ describe("the week of meals", () => {
 
   it("has a row for each day, Monday to Sunday", () => {
     // arrange, act
-    render(<MealPlanPage mealPlan={THREE_MEALS} />);
+    render(<MealPlanPage mealPlan={THREE_MEALS} mealsPanel={CLOSED_PANEL} />);
 
     // assert
     const days = within(week()).getAllByRole("rowheader");
@@ -69,7 +76,7 @@ describe("the week of meals", () => {
 
   it("offers nothing to press in the week", () => {
     // arrange, act
-    render(<MealPlanPage mealPlan={THREE_MEALS} />);
+    render(<MealPlanPage mealPlan={THREE_MEALS} mealsPanel={CLOSED_PANEL} />);
 
     // assert
     expect(within(week()).queryByRole("button")).not.toBeInTheDocument();
@@ -85,7 +92,7 @@ describe("the week of meals", () => {
     layOutWeek({ card: 360, content: 472 });
 
     // act
-    render(<MealPlanPage mealPlan={THREE_MEALS} />);
+    render(<MealPlanPage mealPlan={THREE_MEALS} mealsPanel={CLOSED_PANEL} />);
 
     // assert
     const region = screen.getByRole("region", { name: "Week of meals" });
@@ -98,7 +105,7 @@ describe("the week of meals", () => {
     layOutWeek({ card: 960, content: 960 });
 
     // act
-    render(<MealPlanPage mealPlan={THREE_MEALS} />);
+    render(<MealPlanPage mealPlan={THREE_MEALS} mealsPanel={CLOSED_PANEL} />);
 
     // assert
     expect(screen.queryByRole("region")).not.toBeInTheDocument();
