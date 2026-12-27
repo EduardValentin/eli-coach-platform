@@ -230,4 +230,15 @@ describe("rail tabs", () => {
     );
     expect(day).not.toHaveClass("data-[state=active]:selected-cell");
   });
+
+  it("draws the selected day's focus line inside its fill and keeps its bottom edge", () => {
+    // arrange, act
+    renderWeekRail();
+
+    // assert
+    expect(screen.getByRole("tab", { name: "Monday" })).toHaveClass(
+      "data-[state=active]:[--focus-ring-offset:-4px]!",
+      "data-[state=active]:[--focus-ring-halo:inset_0_-6px_0_var(--color-selected-day-edge)]!",
+    );
+  });
 });

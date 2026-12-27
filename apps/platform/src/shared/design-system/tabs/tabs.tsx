@@ -45,6 +45,7 @@ const tabsTriggerClasses = cva(
           "data-[state=inactive]:hover:inset-ring data-[state=inactive]:hover:inset-ring-current",
           "data-[state=active]:z-10 data-[state=active]:border-primary data-[state=active]:shadow-[inset_0_-3px_0_var(--color-selected-day-edge)] data-[state=active]:hover:border-primary-hover data-[state=active]:hover:bg-primary-hover",
           "focus-visible:z-20 data-[state=active]:[--color-focus-ring:var(--color-primary-foreground)]",
+          "data-[state=active]:[--focus-ring-offset:-4px]! data-[state=active]:[--focus-ring-halo:inset_0_-6px_0_var(--color-selected-day-edge)]!",
         ),
       },
     },
