@@ -198,7 +198,7 @@ export function SwapGroupForm({
   return (
     <form className="flex min-h-0 flex-1 flex-col" noValidate onSubmit={submit}>
       <SheetDialogBody>
-        <div className="grid gap-6">
+        <div className="grid grid-cols-1 gap-6">
           <FieldLayout
             error={nameProblem ? NAME_PROBLEM_COPY[nameProblem] : undefined}
             label="Group name"
@@ -226,7 +226,7 @@ export function SwapGroupForm({
             />
           )}
 
-          <div className="grid gap-2">
+          <div className="grid grid-cols-1 gap-2">
             <h3
               aria-describedby={foodGone ? foodGoneId : undefined}
               className={cn(WIDGET_TITLE_CLASS, "outline-none")}
