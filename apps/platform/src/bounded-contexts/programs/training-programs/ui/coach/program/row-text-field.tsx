@@ -2,13 +2,20 @@ import {
   useEffect,
   useId,
   useState,
+  type ComponentPropsWithoutRef,
   type FocusEvent,
   type KeyboardEvent,
   type ReactNode,
 } from "react";
 
 import { cn } from "~/shared/design-system/lib";
-import { InlineProblem, Input } from "~/shared/design-system/primitives";
+import {
+  InlineProblem,
+  Input,
+  UnitInput,
+  type FieldEmphasis,
+  type FieldUnit,
+} from "~/shared/design-system/primitives";
 
 import { ChangedMark } from "./changed-mark";
 import { warnBeforeUnload } from "./leave-warning";
@@ -28,23 +35,40 @@ type FieldMark = "changed" | "none";
 /** `all-on-focus` selects the value on focus, so typing replaces it. */
 type FieldSelection = "all-on-focus" | "none";
 
-type RowTextFieldProps<Value> = {
+/** An `inside` suffix lies over the field's right end, so the field carries no changed mark and no density there. */
+type SuffixProps =
+  | {
+      suffixPlacement?: "outside";
+      suffix?: string;
+      mark?: FieldMark;
+      density?: FieldDensity;
+      emphasis?: never;
+    }
+  | {
+      suffixPlacement: "inside";
+      suffix: FieldUnit;
+      mark?: never;
+      density?: never;
+      emphasis?: FieldEmphasis;
+    };
+
+type RowTextFieldProps<Value> = SuffixProps & {
   label: string;
   value: Value;
   format: (value: Value) => string;
   parse: (text: string) => Value | null;
   problem: string;
   onCommit: (value: Value) => void;
-  suffix?: string;
   type?: "number" | "text";
   inputMode?: "numeric" | "decimal" | "text";
   placeholder?: string;
   className?: string;
   description?: string;
+  describedBy?: string;
+  disabled?: boolean;
+  problemRole?: "alert";
   commitOn?: "change" | "blur";
-  mark?: FieldMark;
   selection?: FieldSelection;
-  density?: FieldDensity;
 };
 
 function selectAll(event: FocusEvent<HTMLInputElement>) {
@@ -59,11 +83,16 @@ export function useRowTextField<Value>({
   problem,
   onCommit,
   suffix,
+  suffixPlacement,
+  emphasis,
   type = "text",
   inputMode,
   placeholder,
   className,
   description,
+  describedBy,
+  disabled,
+  problemRole,
   commitOn = "change",
   mark,
   selection = "none",
@@ -83,9 +112,11 @@ export function useRowTextField<Value>({
   const problemId = useId();
   const suffixId = useId();
   const descriptionId = useId();
-  const describedBy = [
-    suffix ? suffixId : "",
+  const outsideSuffix = suffixPlacement === "inside" ? undefined : suffix;
+  const describedByIds = [
+    outsideSuffix ? suffixId : "",
     description ? descriptionId : "",
+    describedBy ?? "",
     invalid ? problemId : "",
   ]
     .filter((id) => id !== "")
@@ -132,32 +163,44 @@ export function useRowTextField<Value>({
     }
   }
 
-  const input = (
-    <Input
-      aria-describedby={describedBy || undefined}
-      aria-invalid={invalid ? true : undefined}
-      aria-label={label}
-      autoCapitalize="off"
-      autoComplete="off"
-      autoCorrect="off"
-      className={cn(
-        "tabular-nums",
-        DENSITY_CLASS[density],
-        { "font-semibold": mark === "changed" },
-        className,
-      )}
-      inputMode={inputMode ?? (type === "number" ? "numeric" : undefined)}
-      min={type === "number" ? 1 : undefined}
-      onBlur={() => settle(text)}
-      onChange={(event) => change(event.target.value)}
-      onFocus={selection === "all-on-focus" ? selectAll : undefined}
-      onKeyDown={onKeyDown}
-      placeholder={placeholder}
-      spellCheck={false}
-      type={type}
-      value={text}
-    />
-  );
+  const inputProps: ComponentPropsWithoutRef<typeof Input> = {
+    "aria-describedby": describedByIds || undefined,
+    "aria-invalid": invalid ? true : undefined,
+    "aria-label": label,
+    autoCapitalize: "off",
+    autoComplete: "off",
+    autoCorrect: "off",
+    disabled,
+    inputMode: inputMode ?? (type === "number" ? "numeric" : undefined),
+    min: type === "number" ? 1 : undefined,
+    onBlur: () => settle(text),
+    onChange: (event) => change(event.target.value),
+    onFocus: selection === "all-on-focus" ? selectAll : undefined,
+    onKeyDown,
+    placeholder,
+    spellCheck: false,
+    type,
+    value: text,
+  };
+  const input =
+    suffixPlacement === "inside" ? (
+      <UnitInput
+        {...inputProps}
+        className={className}
+        emphasis={emphasis}
+        unit={suffix}
+      />
+    ) : (
+      <Input
+        {...inputProps}
+        className={cn(
+          "tabular-nums",
+          DENSITY_CLASS[density],
+          { "font-semibold": mark === "changed" },
+          className,
+        )}
+      />
+    );
 
   return {
     field: (
@@ -170,12 +213,12 @@ export function useRowTextField<Value>({
         ) : (
           input
         )}
-        {suffix && (
+        {outsideSuffix && (
           <span
             className="min-w-8 text-xs whitespace-nowrap text-text-secondary"
             id={suffixId}
           >
-            {suffix.trim()}
+            {outsideSuffix.trim()}
           </span>
         )}
         {description && (
@@ -186,7 +229,9 @@ export function useRowTextField<Value>({
       </span>
     ),
     problem: invalid ? (
-      <InlineProblem id={problemId}>{problem}</InlineProblem>
+      <InlineProblem id={problemId} role={problemRole}>
+        {problem}
+      </InlineProblem>
     ) : null,
   };
 }

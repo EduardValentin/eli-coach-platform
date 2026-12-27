@@ -89,4 +89,5 @@ export {
 export { TagInput } from "./tag-input";
 export { Textarea } from "./textarea";
 export { ToggleGroup, ToggleGroupItem } from "./toggle-group";
+export { UnitInput, type FieldEmphasis, type FieldUnit } from "./unit-input";
 export { ValueTile } from "./value-tile";

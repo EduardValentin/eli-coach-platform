@@ -14,11 +14,13 @@ export type Option<Value extends string | number> = {
 
 type OptionSelectProps<Value extends string | number> = {
   options: readonly Option<Value>[];
-  value: Value;
+  value: Value | null;
   onChange: (value: Value) => void;
   id?: string;
   label?: string;
   labelledBy?: string;
+  placeholder?: string;
+  disabled?: boolean;
   triggerRef?: Ref<HTMLButtonElement>;
 };
 
@@ -29,6 +31,8 @@ export function OptionSelect<Value extends string | number>({
   id,
   label,
   labelledBy,
+  placeholder,
+  disabled,
   triggerRef,
 }: OptionSelectProps<Value>) {
   function choose(next: string) {
@@ -39,14 +43,18 @@ export function OptionSelect<Value extends string | number>({
   }
 
   return (
-    <Select onValueChange={choose} value={String(value)}>
+    <Select
+      disabled={disabled}
+      onValueChange={choose}
+      value={value === null ? "" : String(value)}
+    >
       <SelectTrigger
         aria-label={label}
         aria-labelledby={labelledBy}
         id={id}
         ref={triggerRef}
       >
-        <SelectValue />
+        <SelectValue placeholder={placeholder} />
       </SelectTrigger>
       <SelectContent>
         {options.map((option) => (
