@@ -76,6 +76,7 @@ const twMerge = extendTailwindMerge({
         "stage",
         "measure",
         "day-names",
+        "program-columns",
         "set-line",
         "public-nutrition-columns",
       ],

@@ -428,6 +428,8 @@
   --spacing-document-row: var(--size-document-row);
   /* From this width the day strip names each day under its glyph. A container query needs the literal width. */
   --container-day-names: 26rem;
+  /* From this width the program's week card and its day sit side by side. A container query needs the literal width. */
+  --container-program-columns: 60rem;
   /* From this width a set in the builder's Sets panel reads as one table line; below it, its fields stack under its title. A container query needs the literal width. */
   --container-set-line: 34rem;
   /* From this section width the nutrition section sets its heading, plate and list in two columns. A container query needs the literal width. */

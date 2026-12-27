@@ -217,8 +217,6 @@ describe("the coach's program page", () => {
           "Week 1 of 11",
           "ends 18 February",
           "Versions",
-          "Published",
-          "4 December",
         ]),
       );
     });
@@ -411,7 +409,7 @@ describe("the coach's program page", () => {
       expect(openedDay.join(" ")).toContain("30 s then 1:30 easy");
     });
 
-    it("leads the plan with the focus and reads the nutrition notes the draft held when it was published", async () => {
+    it("leads the plan with the focus and leaves the nutrition notes out of the page", async () => {
       // arrange
       const clientId = await clientPublishedAt(FRIDAY_NOON, {
         texts: {
@@ -433,10 +431,7 @@ describe("the coach's program page", () => {
         "Focus",
         "Build the habit of three sessions a week.",
       ]);
-      const nutrition = page.indexOf("Eat protein at every meal.");
-      expect(page[nutrition - 1]).toBe("Nutrition");
-      expect(nutrition).toBeGreaterThan(page.indexOf("ends 18 February"));
-      expect(nutrition).toBeLessThan(page.indexOf("Plan week 1 of 11"));
+      expect(page).not.toContain("Eat protein at every meal.");
       expect(page).not.toContain("Personal note");
     });
 
@@ -605,7 +600,7 @@ describe("the coach's program page", () => {
   });
 
   describe("the next version", () => {
-    it("reads version 2 in the same week once it is started and published unchanged, lists it published and version 1 superseded, and her own page lists both in the same week", async () => {
+    it("reads version 2 in the same week once it is started and published unchanged, and her own page gains its versions in the same week", async () => {
       // arrange
       const clientId = await publishedOnFriday();
       await rig.holdClock(VERSION_TWO_STARTED_AT);
@@ -619,20 +614,19 @@ describe("the coach's program page", () => {
       const page = await programPageTexts(clientId);
       expect(page).toEqual(
         expect.arrayContaining([
-          "Version 2",
+          "Version 2 · published 16 December",
           "Week 2 of 11",
-          "Published",
-          "Superseded",
+          "Versions",
         ]),
       );
       const ownPage = await ownProgramBody();
       expect(ownPageBefore).toContain("Week 2 of 11");
+      expect(ownPageBefore).not.toContain("Versions");
       expect(ownPage).toContain("Week 2 of 11");
-      expect(ownPage).toContain("Version 2");
-      expect(ownPage).toContain("Version 1");
+      expect(ownPage).toContain("Versions");
     });
 
-    it("offers Continue draft and lists the draft while version 3 is drafted", async () => {
+    it("offers Continue draft while version 3 is drafted", async () => {
       // arrange
       const clientId = await publishedOnFriday();
       await rig.holdClock(VERSION_TWO_STARTED_AT);
@@ -645,7 +639,7 @@ describe("the coach's program page", () => {
       const page = await programPageTexts(clientId);
 
       // assert
-      expect(page).toEqual(expect.arrayContaining(["Draft", "Continue draft"]));
+      expect(page).toContain("Continue draft");
       expect(page).not.toContain("New version");
     });
 

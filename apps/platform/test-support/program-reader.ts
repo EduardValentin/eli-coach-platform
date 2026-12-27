@@ -31,6 +31,16 @@ export function weekHeading(): HTMLElement {
   return within(weekSection()).getByRole("heading", { level: 2 });
 }
 
+/** The Versions section with its rows shown, which a press on its heading opens. */
+export async function openedVersions(): Promise<HTMLElement> {
+  const section = screen.getByRole("region", { name: "Versions" });
+  await userEvent.click(
+    within(section).getByRole("button", { name: "Versions" }),
+  );
+
+  return section;
+}
+
 export function timelineWeek(weekOfPlan: number): HTMLElement {
   return within(screen.getByRole("toolbar", { name: "Plan weeks" })).getByRole(
     "button",

@@ -3,7 +3,7 @@ import {
   useCalendarDayTimeZone,
   WIDGET_TITLE_CLASS,
 } from "~/shared/design-system/lib";
-import { SettingsSection } from "~/shared/design-system/portal";
+import { CollapsiblePortalWidget } from "~/shared/design-system/portal";
 import { Badge } from "~/shared/design-system/primitives";
 import { History } from "lucide-react";
 import type { ReactNode } from "react";
@@ -52,7 +52,7 @@ export function ProgramVersions({
   if (versions.length === 0) return null;
 
   return (
-    <SettingsSection
+    <CollapsiblePortalWidget
       headingId="program-versions"
       icon={History}
       title="Versions"
@@ -60,7 +60,7 @@ export function ProgramVersions({
       <ol className="divide-y divide-border-subtle">
         {[...versions].reverse().map((version) => (
           <li
-            className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3 px-5 py-4 sm:px-6"
+            className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3 py-4 last:pb-0"
             key={version.number}
           >
             <div className="grid min-w-0 gap-1">
@@ -88,6 +88,6 @@ export function ProgramVersions({
           </li>
         ))}
       </ol>
-    </SettingsSection>
+    </CollapsiblePortalWidget>
   );
 }

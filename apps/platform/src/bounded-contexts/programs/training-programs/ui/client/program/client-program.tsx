@@ -31,7 +31,6 @@ export function ClientProgram({ view }: ClientProgramProps) {
   return (
     <ProgramViewer
       archivedMark="hidden"
-      planPlacement="after-week"
       planVoice="client"
       reading={programReadingOf(view, timeZone)}
       selection={selection}

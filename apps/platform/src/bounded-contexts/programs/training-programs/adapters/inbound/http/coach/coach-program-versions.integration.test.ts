@@ -530,7 +530,7 @@ describe("starting a new version of a client's published program", () => {
   });
 
   describe("the coach's program page", () => {
-    it("lists every version's change note on her program page, the draft's included, and no notice", async () => {
+    it("sends every version's change note to her program page, the draft's included, under Versions and with no notice", async () => {
       // arrange
       const clientId = await publishedOnFriday();
       const squat = await storedSquat();
@@ -557,8 +557,9 @@ describe("starting a new version of a client's published program", () => {
       expect(response.status).toBe(200);
       const body = await response.text();
       const page = textNodesOf(body.split("<script")[0] ?? "").join(" ");
-      expect(page).toContain("Squats moved to Friday.");
-      expect(page).toContain("Deload moved a week earlier.");
+      expect(body).toContain("Squats moved to Friday.");
+      expect(body).toContain("Deload moved a week earlier.");
+      expect(page).toContain("Versions");
       expect(page).not.toContain("What changed");
     });
   });

@@ -44,7 +44,11 @@ import {
 } from "~test-support/published-program-page";
 
 import { CoachProgram } from "./coach-program";
-import { spokenText, viewerIsIn } from "~test-support/program-reader";
+import {
+  openedVersions,
+  spokenText,
+  viewerIsIn,
+} from "~test-support/program-reader";
 
 const CLIENT_ID = "4f1f3a3e-6b0a-4f45-9a3c-1c3b2f0a5d11";
 
@@ -121,12 +125,24 @@ describe("the coach's program page once version 1 is published", () => {
     await renderPage(PUBLISHED);
 
     // assert
-    const versions = screen.getByRole("region", { name: "Versions" });
+    const versions = await openedVersions();
     const rows = within(versions).getAllByRole("listitem");
     expect(rows.map((row) => row.textContent)).toEqual([
       "Version 1Published4 DecemberOpen document, version 1",
     ]);
-    expect(within(versions).queryByRole("button")).not.toBeInTheDocument();
+    expect(within(versions).getAllByRole("button")).toHaveLength(1);
+  });
+
+  it("keeps the versions closed until their heading is pressed", async () => {
+    // arrange, act
+    await renderPage(PUBLISHED);
+
+    // assert
+    const versions = screen.getByRole("region", { name: "Versions" });
+    expect(
+      within(versions).getByRole("button", { name: "Versions" }),
+    ).toHaveAttribute("aria-expanded", "false");
+    expect(within(versions).queryByRole("listitem")).toBeNull();
   });
 
   it("orders its headings without skipping a level", async () => {
@@ -140,15 +156,15 @@ describe("the coach's program page once version 1 is published", () => {
         .map((heading) => [heading.tagName, spokenText(heading)]),
     ).toEqual([
       ["H1", "Program"],
-      ["H2", "Plan"],
       ["H2", "Plan week 1 of 11"],
       ["H3", "Full Body B"],
       ["H4", "Back squat"],
+      ["H2", "Plan"],
       ["H2", "Versions"],
     ]);
   });
 
-  it("stops the keyboard on the way back, then on Open document, then on New version, then on the timeline's week she is in, then on the week's actions", async () => {
+  it("stops the keyboard on the way back, then on Open document, then on New version, then on the week's actions and its days", async () => {
     // arrange
     const user = userEvent.setup();
     await renderPage(PUBLISHED);
@@ -163,15 +179,14 @@ describe("the coach's program page once version 1 is published", () => {
     await user.tab();
     const fourth = document.activeElement;
     await user.tab();
+    await user.tab();
 
     // assert
     expect(first).toHaveTextContent("Back to Jane Doe");
     expect(second).toHaveAccessibleName("Open document");
     expect(third).toHaveAccessibleName("New version");
-    expect(fourth).toHaveAccessibleName(
-      /^Show in the week card: Week 1 of 11,/,
-    );
-    expect(document.activeElement).toHaveAccessibleName("Next week");
+    expect(fourth).toHaveAccessibleName("Next week");
+    expect(document.activeElement).toHaveRole("tab");
   });
 
   it("reads the plan as ended once it has", async () => {
@@ -242,25 +257,8 @@ describe("the Plan section's lead", () => {
   });
 });
 
-describe("nutrition and lifestyle", () => {
-  it("shows nutrition alone as a section under its own name, between the plan and the week", async () => {
-    // arrange, act
-    await renderPage(
-      withTexts({ nutritionNotes: "Eat protein at every meal." }),
-    );
-
-    // assert
-    const section = screen.getByRole("region", { name: "Nutrition" });
-    expect(section).toHaveTextContent("Eat protein at every meal.");
-    expect(sectionNames()).toEqual([
-      "Plan",
-      "Nutrition",
-      "Plan week 1 of 11",
-      "Versions",
-    ]);
-  });
-
-  it("shows both under Nutrition and lifestyle, each topic opening on request", async () => {
+describe("the lifestyle texts", () => {
+  it("opens them on request after the day and leaves the nutrition texts out of the page", async () => {
     // arrange
     const user = userEvent.setup();
     await renderPage(
@@ -269,25 +267,45 @@ describe("nutrition and lifestyle", () => {
         lifestyleNotes: "Sleep eight hours.",
       }),
     );
-    const section = screen.getByRole("region", {
-      name: "Nutrition and lifestyle",
-    });
-    const closed = section.textContent;
+    const lifestyle = screen.getByRole("button", { name: "Lifestyle" });
+    const closed = screen.queryByText("Sleep eight hours.");
 
     // act
-    await user.click(
-      within(section).getByRole("button", { name: "Lifestyle" }),
-    );
+    await user.click(lifestyle);
 
     // assert
-    expect(closed).not.toContain("Sleep eight hours.");
-    expect(section).toHaveTextContent("Sleep eight hours.");
+    expect(closed).toBeNull();
+    expect(lifestyle).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByText("Sleep eight hours.")).toBeVisible();
+    expect(screen.queryByText("Eat protein at every meal.")).toBeNull();
+    expect(screen.queryByRole("heading", { name: /nutrition/i })).toBeNull();
     expect(
-      within(section).getByRole("button", { name: "Nutrition" }),
-    ).toHaveAttribute("aria-expanded", "false");
+      screen.getByRole("tabpanel").compareDocumentPosition(lifestyle) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      lifestyle.compareDocumentPosition(
+        screen.getByRole("heading", { name: "Plan" }),
+      ) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
-  it("renders a repeated list line and a repeated term once per occurrence", async () => {
+  it("closes them again from the same button", async () => {
+    // arrange
+    const user = userEvent.setup();
+    await renderPage(withTexts({ lifestyleNotes: "Sleep eight hours." }));
+    const lifestyle = screen.getByRole("button", { name: "Lifestyle" });
+    await user.click(lifestyle);
+
+    // act
+    await user.click(lifestyle);
+
+    // assert
+    expect(lifestyle).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByText("Sleep eight hours.")).toBeNull();
+  });
+
+  it("renders a repeated term once per occurrence", async () => {
     // arrange
     const user = userEvent.setup();
     const consoleError = vi
@@ -295,36 +313,19 @@ describe("nutrition and lifestyle", () => {
       .mockImplementation(() => {});
     await renderPage(
       withTexts({
-        nutritionNotes: "— Eat protein\n— Eat protein",
         lifestyleNotes: "**Sleep:** eight hours\n**Sleep:** no screens",
       }),
     );
-    const section = screen.getByRole("region", {
-      name: "Nutrition and lifestyle",
-    });
 
     // act
-    await user.click(
-      within(section).getByRole("button", { name: "Nutrition" }),
-    );
+    await user.click(screen.getByRole("button", { name: "Lifestyle" }));
 
     // assert
     expect(
-      within(section)
-        .getAllByRole("listitem")
-        .map((item) => item.textContent),
-    ).toEqual(["Eat protein", "Eat protein"]);
-
-    // act
-    await user.click(
-      within(section).getByRole("button", { name: "Lifestyle" }),
-    );
-
-    // assert
-    expect(
-      within(section)
+      screen
         .getAllByRole("term")
-        .map((term) => term.textContent),
+        .map((term) => term.textContent)
+        .filter((term) => term === "Sleep:"),
     ).toEqual(["Sleep:", "Sleep:"]);
     expect(
       consoleError.mock.calls.filter((call) =>
@@ -333,12 +334,29 @@ describe("nutrition and lifestyle", () => {
     ).toEqual([]);
   });
 
-  it("shows no such section when neither is written", async () => {
+  it("offers no Lifestyle when only nutrition is written", async () => {
+    // arrange, act
+    await renderPage(
+      withTexts({ nutritionNotes: "Eat protein at every meal." }),
+    );
+
+    // assert
+    expect(screen.queryByRole("button", { name: "Lifestyle" })).toBeNull();
+    expect(screen.queryByText("Eat protein at every meal.")).toBeNull();
+  });
+
+  it("names the page's sections in the order week, day, plan, versions", async () => {
     // arrange, act
     await renderPage(PUBLISHED);
 
     // assert
-    expect(sectionNames()).toEqual(["Plan", "Plan week 1 of 11", "Versions"]);
+    expect(sectionNames()).toEqual([
+      "Plan week 1 of 11",
+      "Full Body B",
+      "Plan",
+      "Versions",
+    ]);
+    expect(screen.queryByRole("button", { name: "Lifestyle" })).toBeNull();
   });
 });
 
@@ -561,7 +579,7 @@ describe("the coach's versions list", () => {
     await renderPage(withVersionThreeDrafted(PUBLISHED));
 
     // assert
-    const versions = screen.getByRole("region", { name: "Versions" });
+    const versions = await openedVersions();
     const rows = within(versions).getAllByRole("listitem");
     expect(rows.map((row) => row.textContent)).toEqual([
       "Version 3Draftfrom version 2Deload moved a week earlier.Continue draft",
@@ -597,9 +615,7 @@ describe("the coach's versions list", () => {
     });
 
     // assert
-    const [draft] = within(
-      screen.getByRole("region", { name: "Versions" }),
-    ).getAllByRole("listitem");
+    const [draft] = within(await openedVersions()).getAllByRole("listitem");
     expect(draft).toHaveTextContent(/from version 2/);
   });
 
@@ -608,9 +624,10 @@ describe("the coach's versions list", () => {
     await renderPage(withVersionThreeDrafted(PUBLISHED));
 
     // assert
-    const [draft, published, superseded] = within(
-      screen.getByRole("region", { name: "Versions" }),
-    ).getAllByRole("listitem") as [HTMLElement, HTMLElement, HTMLElement];
+    const versions = await openedVersions();
+    const [draft, published, superseded] = within(versions).getAllByRole(
+      "listitem",
+    ) as [HTMLElement, HTMLElement, HTMLElement];
     expect(
       within(draft)
         .getAllByRole("link")
@@ -626,11 +643,7 @@ describe("the coach's versions list", () => {
         name: "Open document, version 1",
       }),
     ).toHaveAttribute("href", programDocumentPath(CLIENT_ID, 1));
-    expect(
-      within(screen.getByRole("region", { name: "Versions" })).queryByRole(
-        "button",
-      ),
-    ).not.toBeInTheDocument();
+    expect(within(versions).getAllByRole("button")).toHaveLength(1);
   });
 });
 

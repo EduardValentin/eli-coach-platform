@@ -140,9 +140,10 @@ describe("a week chosen from the plan's timeline", () => {
 
     // act
     await user.click(timelineWeek(2));
-    const exerciseName = within(weekSection()).getByRole("button", {
-      name: /^Treadmill walk/,
-    });
+    const exerciseName = within(screen.getByRole("tabpanel")).getByRole(
+      "button",
+      { name: /^Treadmill walk/ },
+    );
     await user.click(exerciseName);
     await act(() => vi.advanceTimersByTime(HOVER_CARD_OPEN_DELAY_MS));
     await user.keyboard("{Escape}");
@@ -174,7 +175,6 @@ function ProgramPage() {
   return (
     <ProgramViewer
       archivedMark="shown"
-      planPlacement="before-week"
       planVoice="coach"
       reading={programReadingOf(page, "Europe/Bucharest")}
       selection={useUrlWeekSelection()}

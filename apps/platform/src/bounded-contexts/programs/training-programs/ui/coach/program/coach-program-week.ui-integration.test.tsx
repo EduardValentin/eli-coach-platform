@@ -85,14 +85,18 @@ describe("the week card of the coach's program page", () => {
     expect(screen.queryByText("Today")).toBeNull();
   });
 
-  it("puts the plan before the week card", async () => {
+  it("puts the plan after the week card and the day", async () => {
     // arrange, act
     await renderPage(examplePublishedPage({ now: WEDNESDAY_16_DECEMBER }));
 
     // assert
     const plan = screen.getByRole("heading", { name: "Plan" });
     expect(
-      plan.compareDocumentPosition(weekSection()) &
+      weekSection().compareDocumentPosition(openedDay()) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      openedDay().compareDocumentPosition(plan) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
   });
@@ -180,7 +184,7 @@ describe("the week card of the coach's program page", () => {
       expect(screen.queryByRole("button", { name: "Next week" })).toBeNull();
     });
 
-    it("on the week's heading when leaving an unwritten block", async () => {
+    it("on the arrow when leaving an unwritten block", async () => {
       // arrange
       const user = userEvent.setup();
       await renderPage(examplePublishedPage(), "/?week=11");
@@ -191,7 +195,10 @@ describe("the week card of the coach's program page", () => {
 
       // assert
       expect(weekHeading()).toHaveTextContent("Plan week 10 of 11");
-      expect(weekHeading()).toHaveFocus();
+      expect(screen.getByRole("tablist")).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: "Previous week" }),
+      ).toHaveFocus();
     });
 
     it("on the week's heading when Previous week disappears at week 1", async () => {
@@ -300,24 +307,28 @@ describe("a week whose block is not written", () => {
 
     // assert
     const section = weekSection();
+    const panel = unwrittenPanel();
     expect(weekHeading()).toHaveTextContent("Plan week 11 of 11");
     expect(within(section).getByText("12–18 Feb 2027")).toBeInTheDocument();
     expect(
-      within(section).getByText("This block isn't written yet"),
-    ).toBeInTheDocument();
-    expect(
-      within(section).getByText(
+      within(panel).getByText(
         "Deload has no sessions. It must be published before it starts on 12 February.",
       ),
     ).toBeInTheDocument();
-    expect(within(section).queryByRole("tablist")).toBeNull();
+    expect(screen.queryByRole("tablist")).toBeNull();
+    expect(screen.queryByRole("tabpanel")).toBeNull();
     expect(
       within(section)
         .getAllByRole("button")
         .map(
           (button) => button.getAttribute("aria-label") ?? button.textContent,
         ),
-    ).toEqual(["Previous week", "This week", "New version"]);
+    ).toEqual(["Previous week", "This week"]);
+    expect(
+      section.compareDocumentPosition(
+        within(panel).getByRole("button", { name: "New version" }),
+      ) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
   it("says only that the block has no sessions once her coaching has ended", async () => {
@@ -329,7 +340,7 @@ describe("a week whose block is not written", () => {
 
     // assert
     expect(
-      within(weekSection()).getByText("Deload has no sessions."),
+      within(unwrittenPanel()).getByText("Deload has no sessions."),
     ).toBeInTheDocument();
   });
 });
@@ -606,15 +617,14 @@ describe("the week and day in the address", () => {
 });
 
 describe("the plan's timeline", () => {
-  it("is one toolbar named Plan weeks, one tab stop between the header and the week card", async () => {
+  it("is one toolbar named Plan weeks, one tab stop between the opened day and the versions", async () => {
     // arrange
     const user = userEvent.setup();
     await renderPage(examplePublishedPage({ now: WEDNESDAY_16_DECEMBER }));
+    const dayControls = within(openedDay()).getAllByRole("button");
+    (dayControls.at(-1) as HTMLElement).focus();
 
     // act
-    await user.tab();
-    await user.tab();
-    await user.tab();
     await user.tab();
     const onTimeline = document.activeElement;
     await user.tab();
@@ -625,9 +635,7 @@ describe("the plan's timeline", () => {
     expect(onTimeline).toHaveAccessibleName(
       /^Show in the week card: Week 2 of 11,/,
     );
-    expect(timeline).not.toContainElement(
-      document.activeElement as HTMLElement,
-    );
+    expect(document.activeElement).toHaveAccessibleName("Versions");
   });
 
   it("shows the chosen week in the week card, brings it into view, puts focus on its heading and marks it as shown", async () => {
@@ -757,15 +765,25 @@ describe("the page's outline", () => {
         .map((heading) => [heading.tagName, spokenText(heading)]),
     ).toEqual([
       ["H1", "Program"],
-      ["H2", "Plan"],
       ["H2", "Plan week 2 of 11"],
       ["H3", "Easy walk"],
       ["H4", "Treadmill walk"],
+      ["H2", "Plan"],
       ["H2", "Versions"],
     ]);
     expect(weekSection()).toHaveAccessibleName("Plan week 2 of 11");
   });
 });
+
+function unwrittenPanel(): HTMLElement {
+  const title = screen.getByText("This block isn't written yet");
+  const panel = title.parentElement?.parentElement;
+  if (!(panel instanceof HTMLElement)) {
+    throw new Error("No panel holds the unwritten block's title.");
+  }
+
+  return panel;
+}
 
 function openedDay(): HTMLElement {
   return within(screen.getByRole("tabpanel")).getByRole("region");
