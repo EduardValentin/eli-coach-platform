@@ -1,8 +1,14 @@
 import { test } from "../support/fixtures";
-import { SESSION_LIBRARY, WARM_UP_LIBRARY } from "../support/session-library";
+import {
+  FIRST_BLOCK_SESSIONS,
+  SESSION_LIBRARY,
+  WARM_UP_LIBRARY,
+} from "../support/session-library";
 import { setTallDesktopViewport } from "../support/viewport";
 
 const JOURNEY_TIMEOUT_MS = 300_000;
+
+const [TRAINING_DAY] = FIRST_BLOCK_SESSIONS;
 
 const FOCUS = "Focus until the next check-in";
 const PERSONAL_NOTE = "Note from Eli";
@@ -82,6 +88,10 @@ test(
     await page.goto("/store");
     await signIn();
     await clientProgram.open();
+    await clientProgram.chooseDay({
+      weekday: TRAINING_DAY.weekday,
+      session: TRAINING_DAY.name,
+    });
 
     // assert
     await clientProgram.expectWarmUpGuide(WARM_UP_LINE_READ, WARM_UP_BOLD_WORD);
