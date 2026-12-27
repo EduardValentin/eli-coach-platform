@@ -382,7 +382,7 @@ describe("button marked aria-invalid", () => {
     );
   });
 
-  it.each(["ghost", "ghost-ink", "ghost-muted"] as const)(
+  it.each(["ghost", "ghost-brand", "ghost-ink", "ghost-muted"] as const)(
     "turns the borderless %s look's ink danger-toned",
     (variant) => {
       // arrange
