@@ -5,6 +5,7 @@ import "@testing-library/jest-dom/vitest";
 import {
   act,
   cleanup,
+  configure,
   render,
   screen,
   waitFor,
@@ -61,6 +62,9 @@ import { ErrorBoundary as RootErrorBoundary } from "~/root";
 
 import PublicLayoutRoute, { shouldRevalidate } from "./layout";
 import type { PublicLayoutLoaderData } from "./layout.server";
+
+// The whole page renders here, so a loaded machine can outlast the default second.
+configure({ asyncUtilTimeout: 5_000 });
 
 const server = setupServer();
 const REREAD_INTERVAL_MS = 30_000;
