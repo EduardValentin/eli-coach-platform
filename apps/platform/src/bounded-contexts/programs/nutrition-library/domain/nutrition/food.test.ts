@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { Food } from "./food";
+import { Food, type FoodSnapshot } from "./food";
 import { FoodDraft, type FoodDraftInput } from "./food-draft";
 
 const ADDED_AT = new Date("2026-10-14T09:00:00.000Z");
@@ -17,6 +17,7 @@ const OATS: FoodDraftInput = {
   fat: 6.9,
   defaultPortionGrams: 40,
   tagIds: ["mt-breakfast"],
+  allergens: null,
 };
 
 function validDraft(input: FoodDraftInput): FoodDraft {
@@ -85,6 +86,40 @@ describe("Food", () => {
     });
   });
 
+  it.each([
+    ["not checked", null],
+    ["no allergens", []],
+    ["its allergens", ["milk"]],
+  ])("is added, revised and reconstituted with %s", (_case, allergens) => {
+    // arrange
+    const added = Food.added({
+      id: "food-1",
+      ownerAccountId: COACH_ACCOUNT_ID,
+      draft: validDraft({ ...OATS, allergens }),
+      at: ADDED_AT,
+    });
+    const sesame = Food.added({
+      id: "food-2",
+      ownerAccountId: COACH_ACCOUNT_ID,
+      draft: validDraft({ ...OATS, allergens: ["sesame"] }),
+      at: ADDED_AT,
+    });
+
+    // act
+    const revised = sesame.revised(
+      validDraft({ ...OATS, allergens }),
+      REVISED_AT,
+    );
+    const reconstituted = Food.reconstitute(added.toSnapshot());
+
+    // assert
+    expect([
+      added.toSnapshot().allergens,
+      revised.toSnapshot().allergens,
+      reconstituted.toSnapshot().allergens,
+    ]).toEqual([allergens, allergens, allergens]);
+  });
+
   it("answers its id and name", () => {
     // arrange
     const food = Food.added({
@@ -115,5 +150,25 @@ describe("Food", () => {
 
     // assert
     expect(food.toSnapshot().tagIds).toEqual(["mt-breakfast"]);
+  });
+
+  it("keeps its allergens when a snapshot it was given or handed out is changed", () => {
+    // arrange
+    const given: FoodSnapshot = {
+      ...Food.added({
+        id: "food-1",
+        ownerAccountId: COACH_ACCOUNT_ID,
+        draft: validDraft({ ...OATS, allergens: ["milk"] }),
+        at: ADDED_AT,
+      }).toSnapshot(),
+    };
+    const food = Food.reconstitute(given);
+
+    // act
+    given.allergens?.push("sesame");
+    food.toSnapshot().allergens?.push("gluten");
+
+    // assert
+    expect(food.toSnapshot().allergens).toEqual(["milk"]);
   });
 });

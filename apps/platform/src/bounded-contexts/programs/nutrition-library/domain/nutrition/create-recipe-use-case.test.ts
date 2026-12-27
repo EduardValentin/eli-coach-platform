@@ -39,6 +39,7 @@ function foodCalled(id: string, ownerAccountId: string): Food {
     fat: 1,
     defaultPortionGrams: 100,
     tagIds: [],
+    allergens: null,
     archivedAt: null,
     createdAt: STORED_AT,
     updatedAt: STORED_AT,
@@ -109,6 +110,8 @@ function createUseCase() {
   const incidents = {
     foodCreationFailed: vi.fn(),
     foodEditFailed: vi.fn(),
+    foodSaved: vi.fn(),
+    foodSaveRefused: vi.fn(),
     recipeCreationFailed: vi.fn(),
     recipeEditFailed: vi.fn(),
     recipePhotoCleanupFailed: vi.fn(),

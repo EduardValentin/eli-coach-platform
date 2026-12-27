@@ -27,7 +27,7 @@ type CreateFoodUseCaseOptions = {
   clockPort: ClockPort;
   nutritionLibraryIncidentsPort: Pick<
     NutritionLibraryIncidentsPort,
-    "foodCreationFailed"
+    "foodCreationFailed" | "foodSaved" | "foodSaveRefused"
   >;
 };
 
@@ -36,11 +36,33 @@ export class CreateFoodUseCase {
 
   async execute(command: CreateFoodCommand): Promise<CreateFoodResult> {
     try {
-      return await this.create(command);
+      const result = await this.create(command);
+      this.report(command, result);
+
+      return result;
     } catch (error) {
       this.options.nutritionLibraryIncidentsPort.foodCreationFailed({ error });
 
       return { status: "failed" };
+    }
+  }
+
+  private report(
+    { ownerAccountId }: CreateFoodCommand,
+    result: CreateFoodResult,
+  ) {
+    const { nutritionLibraryIncidentsPort } = this.options;
+
+    if (result.status === "created") {
+      nutritionLibraryIncidentsPort.foodSaved({
+        ownerAccountId,
+        foodId: result.food.id,
+      });
+    } else {
+      nutritionLibraryIncidentsPort.foodSaveRefused({
+        ownerAccountId,
+        foodId: null,
+      });
     }
   }
 

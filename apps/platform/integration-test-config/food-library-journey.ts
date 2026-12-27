@@ -14,6 +14,7 @@ export type FoodFields = {
   fat: number;
   defaultPortionGrams: number;
   tagIds: string[];
+  allergens: string[] | null;
 };
 
 export type FoodRow = FoodFields & {
@@ -38,6 +39,7 @@ const FOOD_ROW_SELECTION = `select foods.id, foods.name, foods.category, foods.i
     join app.nutrition_tags on nutrition_tags.id = food_tags.tag_id
     where food_tags.food_id = foods.id
     order by nutrition_tags.display_order) as "tagIds",
+  foods.allergens,
   foods.archived_at as "archivedAt",
   foods.created_at as "createdAt", foods.updated_at as "updatedAt",
   owners.auth_subject_id as "ownerSubjectId"

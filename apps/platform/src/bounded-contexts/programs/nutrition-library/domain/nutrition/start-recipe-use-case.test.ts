@@ -24,6 +24,7 @@ const OATS = Food.reconstitute({
   fat: 6.9,
   defaultPortionGrams: 40,
   tagIds: [],
+  allergens: null,
   archivedAt: null,
   createdAt: AT,
   updatedAt: AT,

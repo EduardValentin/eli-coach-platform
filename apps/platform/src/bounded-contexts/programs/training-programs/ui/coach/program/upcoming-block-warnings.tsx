@@ -1,4 +1,4 @@
-import { TriangleAlert } from "lucide-react";
+import { InlineWarning } from "~/shared/design-system/primitives";
 
 import { BlockFilling } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 import type { ProgramPlanView } from "~/bounded-contexts/programs/training-programs/public/program-page";
@@ -28,16 +28,10 @@ export function UpcomingBlockWarnings({
   return (
     <ul className="grid gap-1.5">
       {upcoming.map(({ number, days }) => (
-        <li
-          className="flex items-start gap-2 text-sm text-feedback-warning"
-          key={number}
-        >
-          <TriangleAlert
-            aria-hidden="true"
-            className="mt-0.5 shrink-0"
-            size={16}
-          />
-          {`Block ${number} starts in ${daysText(days)}, not filled`}
+        <li key={number}>
+          <InlineWarning>
+            {`Block ${number} starts in ${daysText(days)}, not filled`}
+          </InlineWarning>
         </li>
       ))}
     </ul>

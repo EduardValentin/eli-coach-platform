@@ -12,6 +12,7 @@ export type FoodFields = {
   fat: number;
   defaultPortionGrams: number;
   tagIds: readonly string[];
+  allergens: readonly string[] | null;
 };
 
 const FOODS_PATH = "/api/coach/foods";

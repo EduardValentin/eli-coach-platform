@@ -7,8 +7,11 @@ import {
 } from "~/shared/design-system/portal";
 import {
   CheckboxChip,
+  CheckboxField,
+  FieldError,
   IconChoiceGrid,
   InlineProblem,
+  InlineWarning,
   Input,
   Legend,
   Select,
@@ -16,12 +19,22 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
+  TagInput,
 } from "~/shared/design-system/primitives";
-import { Flame, Tags, Utensils } from "lucide-react";
-import { useId } from "react";
+import { Flame, Tags, Utensils, WheatOff } from "lucide-react";
+import { useId, useState } from "react";
 import type { PathValue, UseFormReturn } from "react-hook-form";
 
+import {
+  ALLERGENS,
+  type Allergen,
+} from "~/bounded-contexts/programs/nutrition-library/domain/nutrition";
 import type { NutritionTagView } from "~/bounded-contexts/programs/nutrition-library/public/foods";
+import {
+  ALLERGEN_LABELS,
+  ALLERGEN_RELATED_WORDS,
+  allergensText,
+} from "~/bounded-contexts/programs/nutrition-library/ui/shared/allergens";
 import { FOOD_ICON_APPEARANCE } from "~/bounded-contexts/programs/nutrition-library/ui/shared/food-icons";
 import {
   TAG_FAMILY_APPEARANCE,
@@ -33,6 +46,7 @@ import {
   FOOD_CATEGORIES,
   FOOD_ICONS,
   TAG_FAMILIES,
+  UNFINISHED_ALLERGEN_PROBLEM,
   type FoodFieldProblems,
   type FoodFormValues,
   type FoodProblemField,
@@ -71,11 +85,26 @@ const AMOUNT_FIELDS: readonly AmountField[] = [
   },
 ];
 
-function changeValue<Field extends "category" | "icon" | "tagIds">(
-  form: FoodForm,
-  field: Field,
-  value: PathValue<FoodFormValues, Field>,
-) {
+const ALLERGEN_NAMES = ALLERGENS.map((allergen) => ALLERGEN_LABELS[allergen]);
+
+const RELATED_WORDS_BY_ALLERGEN_NAME = Object.fromEntries(
+  ALLERGENS.map((allergen) => [
+    ALLERGEN_LABELS[allergen],
+    ALLERGEN_RELATED_WORDS[allergen],
+  ]),
+);
+
+const MAX_ALLERGEN_ENTRY_LENGTH = 40;
+
+function allergensNamed(names: readonly string[]): Allergen[] {
+  return names.flatMap((name) =>
+    ALLERGENS.filter((allergen) => ALLERGEN_LABELS[allergen] === name),
+  );
+}
+
+function changeValue<
+  Field extends "category" | "icon" | "tagIds" | "allergens" | "allergenEntry",
+>(form: FoodForm, field: Field, value: PathValue<FoodFormValues, Field>) {
   form.setValue(field, value, { shouldDirty: true });
 }
 
@@ -227,6 +256,97 @@ function AmountRow({
         {...form.register(field)}
       />
     </SettingsRow>
+  );
+}
+
+export function FoodAllergensSection({
+  form,
+  values: { allergens },
+}: {
+  form: FoodForm;
+  values: FoodFormValues;
+}) {
+  const headingId = "food-allergens-heading";
+  const notCheckedId = useId();
+  const problemId = useId();
+  const [entryRefused, setEntryRefused] = useState(false);
+  const [entryKey, setEntryKey] = useState(0);
+  const [changed, setChanged] = useState(false);
+  const notChecked = allergens === null;
+
+  const changeAllergens = (next: Allergen[] | null) => {
+    changeValue(form, "allergens", next);
+    setChanged(true);
+  };
+
+  const changeEntry = (text: string) => {
+    changeValue(form, "allergenEntry", text);
+    if (text.trim() === "") setEntryRefused(false);
+  };
+
+  const markNoAllergens = () => {
+    changeAllergens([]);
+    changeEntry("");
+    setEntryKey((key) => key + 1);
+  };
+
+  return (
+    <SettingsSection
+      description={
+        notChecked && (
+          <span className="block" id={notCheckedId}>
+            <InlineWarning>{allergensText(null)}</InlineWarning>
+          </span>
+        )
+      }
+      headingId={headingId}
+      icon={WheatOff}
+      title="Food allergens"
+    >
+      <SettingsBody>
+        <TagInput
+          aria-describedby={describedByOf(
+            notChecked ? notCheckedId : undefined,
+            entryRefused ? problemId : undefined,
+          )}
+          aria-invalid={entryRefused ? true : undefined}
+          aria-labelledby={headingId}
+          chosenLabel="Chosen allergens"
+          key={entryKey}
+          maxLength={MAX_ALLERGEN_ENTRY_LENGTH}
+          newTags="refused"
+          onChange={(names) =>
+            changeAllergens(names.length > 0 ? allergensNamed(names) : null)
+          }
+          onTextChange={changeEntry}
+          onTextRefused={() => setEntryRefused(true)}
+          placeholder="Search allergens"
+          relatedWords={RELATED_WORDS_BY_ALLERGEN_NAME}
+          suggestionsLabel="Allergen suggestions"
+          value={(allergens ?? []).map((allergen) => ALLERGEN_LABELS[allergen])}
+          vocabulary={ALLERGEN_NAMES}
+        />
+        <FieldError
+          className="mt-2"
+          id={problemId}
+          message={entryRefused ? UNFINISHED_ALLERGEN_PROBLEM : undefined}
+        />
+        <div className="mt-5 border-t border-border-subtle pt-5">
+          <CheckboxField
+            checked={allergens?.length === 0}
+            frame="none"
+            label="No allergens"
+            layout="inline"
+            onCheckedChange={(checked) =>
+              checked ? markNoAllergens() : changeAllergens(null)
+            }
+          />
+        </div>
+        <p className="ui-sr-only" role="status">
+          {changed && `Food allergens: ${allergensText(allergens)}`}
+        </p>
+      </SettingsBody>
+    </SettingsSection>
   );
 }
 

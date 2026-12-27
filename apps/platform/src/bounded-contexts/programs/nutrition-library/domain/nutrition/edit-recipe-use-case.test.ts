@@ -47,6 +47,7 @@ function foodCalled(
     fat: 1,
     defaultPortionGrams: 100,
     tagIds: [],
+    allergens: null,
     archivedAt,
     createdAt: CREATED_AT,
     updatedAt: CREATED_AT,
@@ -143,6 +144,8 @@ function createUseCase(porridge: RecipeSnapshot = PORRIDGE) {
   const incidents = {
     foodCreationFailed: vi.fn(),
     foodEditFailed: vi.fn(),
+    foodSaved: vi.fn(),
+    foodSaveRefused: vi.fn(),
     recipeCreationFailed: vi.fn(),
     recipeEditFailed: vi.fn(),
     recipePhotoCleanupFailed: vi.fn(),
