@@ -29,6 +29,7 @@ type ResponsiveSheetDialogProps = {
   desktopPlacement?: DesktopPlacement;
   dismissal?: DialogDismissal;
   initialFocus?: RefObject<HTMLElement | null>;
+  onEscapeKeyDown?: (event: KeyboardEvent) => void;
   onOpenChange: (open: boolean) => void;
   open: boolean;
   returnFocusTo?: RefObject<HTMLElement | null>;
@@ -49,6 +50,7 @@ export function ResponsiveSheetDialog({
   desktopPlacement = "centred",
   dismissal = "allowed",
   initialFocus,
+  onEscapeKeyDown,
   onOpenChange,
   open,
   returnFocusTo,
@@ -71,6 +73,7 @@ export function ResponsiveSheetDialog({
         description={spokenDescription}
         dismissal={dismissal}
         initialFocus={initialFocus}
+        onEscapeKeyDown={onEscapeKeyDown}
         labels={shownHeader ? "shown" : "spoken"}
         onOpenChange={onOpenChange}
         open={open}
@@ -99,6 +102,7 @@ export function ResponsiveSheetDialog({
         })}
         dismissal={dismissal}
         initialFocus={initialFocus}
+        onEscapeKeyDown={onEscapeKeyDown}
         placement={desktopPlacement}
         returnFocusTo={returnFocusTo}
         {...descriptionAttributes}

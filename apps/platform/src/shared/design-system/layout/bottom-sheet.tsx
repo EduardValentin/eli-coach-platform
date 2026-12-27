@@ -25,6 +25,7 @@ type BottomSheetProps = {
   id?: string;
   initialFocus?: RefObject<HTMLElement | null>;
   labels?: BottomSheetLabels;
+  onEscapeKeyDown?: (event: KeyboardEvent) => void;
   onOpenChange: (open: boolean) => void;
   open: boolean;
   returnFocusTo?: RefObject<HTMLElement | null>;
@@ -56,6 +57,7 @@ export function BottomSheet(props: BottomSheetProps) {
     id,
     initialFocus,
     labels = "spoken",
+    onEscapeKeyDown,
     onOpenChange,
     open,
     returnFocusTo,
@@ -120,7 +122,10 @@ export function BottomSheet(props: BottomSheetProps) {
               id={id}
               {...descriptionAttributes}
               onCloseAutoFocus={returnLostFocusToOpener}
-              onEscapeKeyDown={preventWhenLocked}
+              onEscapeKeyDown={(event) => {
+                onEscapeKeyDown?.(event);
+                preventWhenLocked(event);
+              }}
               onInteractOutside={preventWhenLocked}
               onOpenAutoFocus={openWithOpenerRemembered}
             >

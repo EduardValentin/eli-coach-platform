@@ -2,6 +2,7 @@ import {
   ResponsiveSheetDialog,
   SheetDialogHeader,
 } from "~/shared/design-system/layout";
+import { useIsMobileViewport } from "~/shared/design-system/lib";
 import type { RowMenuAction } from "~/shared/design-system/primitives";
 import { Pencil, Trash2 } from "lucide-react";
 import {
@@ -15,9 +16,13 @@ import {
 import type { FoodView } from "~/bounded-contexts/programs/nutrition-library/public/foods";
 import type { SwapGroupView } from "~/bounded-contexts/programs/nutrition-library/public/swap-groups";
 
-import { SwapGroupDeleteConfirmation } from "./swap-group-delete-confirmation";
+import {
+  SwapGroupDeleteDialog,
+  SwapGroupDeleteFooter,
+} from "./swap-group-delete-confirmation";
 import { SwapGroupForm } from "./swap-group-form";
 import { SwapGroupList } from "./swap-group-list";
+import { useSwapGroupDeletionConfirmation } from "./use-swap-group-deletion-confirmation";
 
 type Dismissal = NonNullable<
   ComponentProps<typeof ResponsiveSheetDialog>["dismissal"]
@@ -26,12 +31,11 @@ type Dismissal = NonNullable<
 type View =
   { showing: "list" } | { showing: "form"; swapGroup: SwapGroupView | null };
 
-type Deletion = { swapGroup: SwapGroupView; confirming: boolean };
-
 type FocusTarget =
   | { on: "title" }
   | { on: "group-name" }
   | { on: "new-swap-group" }
+  | { on: "cancel-deletion" }
   | { on: "row-menu"; swapGroupId: string };
 
 const LIST: View = { showing: "list" };
@@ -62,15 +66,42 @@ export function SwapGroupsDialog({
   const newSwapGroup = useRef<HTMLButtonElement>(null);
   const rowMenus = useRef(new Map<string, HTMLButtonElement>());
   const focusAfterChange = useRef<FocusTarget | null>(null);
-  const focusAfterDeletion = useRef<HTMLElement>(null);
+  const cancelDeletion = useRef<HTMLButtonElement>(null);
+  const focusAfterDialog = useRef<HTMLElement>(null);
+  const isPhone = useIsMobileViewport();
   const [view, setView] = useState<View>(LIST);
-  const [deletion, setDeletion] = useState<Deletion | null>(null);
   const [dismissal, setDismissal] = useState<Dismissal>("allowed");
   const [shownOpen, setShownOpen] = useState(open);
 
+  // On a phone the question is a dialog, which moves focus itself.
+  const focusAfterQuestion = (focus: FocusTarget) => {
+    if (!isPhone) focusAfterChange.current = focus;
+  };
+
+  const {
+    ask: askToDelete,
+    asked: askedDeletion,
+    confirmation,
+    forget: forgetDeletion,
+  } = useSwapGroupDeletionConfirmation({
+    onCancelled: ({ id }) => {
+      focusAfterDialog.current = rowMenus.current.get(id) ?? title.current;
+      focusAfterQuestion({ on: "row-menu", swapGroupId: id });
+    },
+    onDeleted: () => {
+      focusAfterDialog.current = title.current;
+      focusAfterQuestion({ on: "title" });
+    },
+  });
+  const askedInDrawer =
+    !isPhone && confirmation?.confirming ? confirmation : null;
+
   if (shownOpen !== open) {
     setShownOpen(open);
-    if (open) setView(LIST);
+    if (open) {
+      setView(LIST);
+      forgetDeletion();
+    }
   }
 
   useEffect(() => {
@@ -86,38 +117,38 @@ export function SwapGroupsDialog({
           return groupName.current;
         case "new-swap-group":
           return newSwapGroup.current;
+        case "cancel-deletion":
+          return cancelDeletion.current;
         case "row-menu":
           return rowMenus.current.get(target.swapGroupId);
       }
     };
     (elementAt() ?? title.current)?.focus();
-  }, [view]);
+  }, [view, askedDeletion]);
 
   const show = (next: View, focus: FocusTarget) => {
     focusAfterChange.current = focus;
+    forgetDeletion();
     setView(next);
-  };
-
-  const closeConfirmation = (
-    { swapGroup }: Deletion,
-    focus: HTMLElement | null | undefined,
-  ) => {
-    focusAfterDeletion.current = focus ?? title.current;
-    setDeletion({ swapGroup, confirming: false });
   };
 
   const rowActionsOf = (swapGroup: SwapGroupView): RowMenuAction[] => [
     {
+      disabled: confirmation?.deleting,
       icon: Pencil,
       label: "Edit",
       name: "edit",
       onSelect: () => show({ showing: "form", swapGroup }, { on: "title" }),
     },
     {
+      disabled: confirmation?.deleting,
       icon: Trash2,
       label: "Delete",
       name: "delete",
-      onSelect: () => setDeletion({ swapGroup, confirming: true }),
+      onSelect: () => {
+        focusAfterQuestion({ on: "cancel-deletion" });
+        askToDelete(swapGroup);
+      },
       tone: "destructive",
     },
   ];
@@ -137,8 +168,14 @@ export function SwapGroupsDialog({
   return (
     <ResponsiveSheetDialog
       desktopPlacement="drawer"
-      dismissal={dismissal}
+      dismissal={confirmation?.deleting ? "locked" : dismissal}
       initialFocus={title}
+      onEscapeKeyDown={(event) => {
+        if (!askedInDrawer) return;
+
+        event.preventDefault();
+        askedInDrawer.onCancel();
+      }}
       onOpenChange={onOpenChange}
       open={open}
       returnFocusTo={returnFocusTo}
@@ -148,6 +185,14 @@ export function SwapGroupsDialog({
       <SheetDialogHeader title={shownTitle} titleRef={title} />
       {view.showing === "list" ? (
         <SwapGroupList
+          confirmation={
+            askedInDrawer && (
+              <SwapGroupDeleteFooter
+                cancelRef={cancelDeletion}
+                confirmation={askedInDrawer}
+              />
+            )
+          }
           newSwapGroupRef={newSwapGroup}
           onNewSwapGroup={() =>
             show({ showing: "form", swapGroup: null }, { on: "group-name" })
@@ -174,18 +219,10 @@ export function SwapGroupsDialog({
           swapGroups={swapGroups}
         />
       )}
-      {deletion && (
-        <SwapGroupDeleteConfirmation
-          onCancel={() =>
-            closeConfirmation(
-              deletion,
-              rowMenus.current.get(deletion.swapGroup.id),
-            )
-          }
-          onDeleted={() => closeConfirmation(deletion, title.current)}
-          open={deletion.confirming}
-          returnFocusTo={focusAfterDeletion}
-          swapGroup={deletion.swapGroup}
+      {isPhone && confirmation && (
+        <SwapGroupDeleteDialog
+          confirmation={confirmation}
+          returnFocusTo={focusAfterDialog}
         />
       )}
     </ResponsiveSheetDialog>

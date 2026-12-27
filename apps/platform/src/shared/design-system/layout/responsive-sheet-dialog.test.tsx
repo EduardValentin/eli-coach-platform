@@ -449,6 +449,39 @@ function ScheduleCheckIn({ description }: { description?: string }) {
   );
 }
 
+describe("ResponsiveSheetDialog with its own answer to Escape", () => {
+  it.each([
+    ["a wide screen", DESKTOP_WIDTH],
+    ["a phone", PHONE_WIDTH],
+  ])(
+    "stays open when the caller holds Escape on %s",
+    async (_viewport, width) => {
+      // arrange
+      viewportIs(width);
+      const closeRequests: boolean[] = [];
+      const user = userEvent.setup();
+      render(
+        <MotionConfig reducedMotion="always">
+          <ResponsiveSheetDialog
+            onEscapeKeyDown={(event) => event.preventDefault()}
+            onOpenChange={(open) => closeRequests.push(open)}
+            open
+            title="Groups"
+          >
+            <p>Delete the group?</p>
+          </ResponsiveSheetDialog>
+        </MotionConfig>,
+      );
+
+      // act
+      await user.keyboard("{Escape}");
+
+      // assert
+      expect(closeRequests).toEqual([]);
+    },
+  );
+});
+
 describe("ResponsiveSheetDialog with a shown header", () => {
   it.each([
     ["a wide screen", DESKTOP_WIDTH],

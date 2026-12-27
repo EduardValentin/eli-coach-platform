@@ -11,7 +11,7 @@ import {
   type RowMenuAction,
 } from "~/shared/design-system/primitives";
 import { ArrowLeftRight, Plus } from "lucide-react";
-import type { Ref } from "react";
+import type { ReactNode, Ref } from "react";
 
 import type { SwapGroupView } from "~/bounded-contexts/programs/nutrition-library/public/swap-groups";
 
@@ -21,6 +21,7 @@ type SwapGroupListProps = {
   rowMenuRefOf: (swapGroup: SwapGroupView) => Ref<HTMLButtonElement>;
   newSwapGroupRef: Ref<HTMLButtonElement>;
   onNewSwapGroup: () => void;
+  confirmation?: ReactNode;
 };
 
 function foodCountOf({ foodIds }: SwapGroupView): string {
@@ -35,6 +36,7 @@ export function SwapGroupList({
   rowMenuRefOf,
   newSwapGroupRef,
   onNewSwapGroup,
+  confirmation,
 }: SwapGroupListProps) {
   return (
     <>
@@ -69,18 +71,20 @@ export function SwapGroupList({
         )}
       </SheetDialogBody>
       <SheetDialogFooter>
-        <SheetDialogActions>
-          <Button
-            onClick={onNewSwapGroup}
-            ref={newSwapGroupRef}
-            size="md"
-            variant="primary"
-            width="full-below-sm"
-          >
-            <Plus aria-hidden="true" size={16} />
-            New swap group
-          </Button>
-        </SheetDialogActions>
+        {confirmation ?? (
+          <SheetDialogActions>
+            <Button
+              onClick={onNewSwapGroup}
+              ref={newSwapGroupRef}
+              size="md"
+              variant="primary"
+              width="full-below-sm"
+            >
+              <Plus aria-hidden="true" size={16} />
+              New swap group
+            </Button>
+          </SheetDialogActions>
+        )}
       </SheetDialogFooter>
     </>
   );

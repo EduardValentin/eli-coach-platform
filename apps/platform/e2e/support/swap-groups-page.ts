@@ -1,6 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
-import { ConfirmationDialog } from "./confirmation-dialog";
 import { tabTo } from "./keyboard";
 import { HYDRATION_RETRY_TIMEOUT_MS } from "./locator-text";
 
@@ -47,11 +46,10 @@ export class SwapGroupsPage {
     });
   }
 
-  private confirmationOf(name: string): ConfirmationDialog {
-    return new ConfirmationDialog(this.page, {
-      title: `Delete “${name}”?`,
-      confirm: "Delete group",
-      dismiss: "Cancel",
+  private confirmationOf(name: string): Locator {
+    return this.page.getByRole("group", {
+      name: `Delete “${name}”?`,
+      exact: true,
     });
   }
 
@@ -172,9 +170,14 @@ export class SwapGroupsPage {
     await this.chooseFrom(name, "Delete");
     const confirmation = this.confirmationOf(name);
 
-    await confirmation.expectOpen("Its foods stay in your library.");
-    await confirmation.confirm();
-    await confirmation.expectClosed();
+    await expect(confirmation).toHaveAccessibleDescription(
+      "Its foods stay in your library.",
+    );
+    await expect(
+      confirmation.getByRole("button", { name: "Cancel" }),
+    ).toBeFocused();
+    await confirmation.getByRole("button", { name: "Delete group" }).click();
+    await expect(confirmation).toBeHidden();
   }
 
   async close(): Promise<void> {
