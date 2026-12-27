@@ -1,4 +1,10 @@
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import {
+  startTransition,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from "react";
 import { useFetcher, useRevalidator } from "react-router";
 
 type SwapGroupRequestHandling<Outcome extends { status: string }> = {
@@ -25,12 +31,13 @@ export function useSwapGroupRequest<Outcome extends { status: string }>({
   // The outcome is handed over once the page shows what the server holds. The
   // router has read the page again by the time a request that went through
   // leaves the fetcher idle. It does not after a refusal, which comes from a
-  // change the page has not read.
+  // change the page has not read. The router shows what it read again in a
+  // transition, so the outcome joins that transition rather than overtake it.
   const readAnswer = useEffectEvent((answer: unknown) => {
     const outcome = outcomeOf(answer);
 
     if (STALE_PAGE_STATUSES.includes(outcome.status)) {
-      void revalidate().finally(() => settle(outcome));
+      void revalidate().finally(() => startTransition(() => settle(outcome)));
     } else {
       settle(outcome);
     }

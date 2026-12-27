@@ -303,8 +303,8 @@ describe("the Foods tab", () => {
     expect(screen.getByText("No foods yet")).toBeInTheDocument();
     expect(screen.getByText("Foods you add appear here.")).toBeInTheDocument();
     expect(screen.getAllByRole("row")).toHaveLength(2);
-    expect(screen.getAllByRole("columnheader")).toHaveLength(8);
-    expect(screen.getByRole("cell")).toHaveAttribute("colspan", "8");
+    expect(screen.getAllByRole("columnheader")).toHaveLength(9);
+    expect(screen.getByRole("cell")).toHaveAttribute("colspan", "9");
   });
 });
 
