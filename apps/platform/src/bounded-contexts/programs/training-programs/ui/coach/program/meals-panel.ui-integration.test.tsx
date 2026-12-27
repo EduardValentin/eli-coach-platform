@@ -305,6 +305,22 @@ describe("a meal's time", () => {
     expect(timeSelect("Snack")).not.toHaveAttribute("aria-invalid");
   });
 
+  it("drops the taken-time problem when she keeps the saved time", async () => {
+    // arrange
+    const { saved, user } = renderPanel();
+    await chooseTime(user, "Snack", "12:30");
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+
+    // act
+    await chooseTime(user, "Snack", "16:00");
+
+    // assert
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(timeSelect("Snack")).toHaveTextContent("16:00");
+    expect(timeSelect("Snack")).not.toHaveAttribute("aria-invalid");
+    expect(saved).not.toHaveBeenCalled();
+  });
+
   it("drops the taken-time problem once the time is free", async () => {
     // arrange
     const { user } = renderPanel();

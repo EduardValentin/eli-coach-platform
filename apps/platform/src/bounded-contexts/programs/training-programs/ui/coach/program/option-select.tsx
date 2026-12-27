@@ -17,6 +17,7 @@ type OptionSelectProps<Value extends string | number> = {
   options: readonly Option<Value>[];
   value: Value | null;
   onChange: (value: Value) => void;
+  onOpen?: () => void;
   id?: string;
   label?: string;
   labelledBy?: string;
@@ -33,6 +34,7 @@ export function OptionSelect<Value extends string | number>({
   options,
   value,
   onChange,
+  onOpen,
   id,
   label,
   labelledBy,
@@ -54,6 +56,9 @@ export function OptionSelect<Value extends string | number>({
   return (
     <Select
       disabled={disabled}
+      onOpenChange={(open) => {
+        if (open) onOpen?.();
+      }}
       onValueChange={choose}
       value={value === null ? "" : String(value)}
     >

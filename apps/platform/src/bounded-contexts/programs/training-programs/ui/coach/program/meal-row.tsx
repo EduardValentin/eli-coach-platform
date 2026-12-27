@@ -27,6 +27,7 @@ type MealRowProps = {
   takenBy: Meal | undefined;
   onRename: (name: string) => void;
   onRetime: (time: string) => void;
+  onOpenTimes: () => void;
   /** Absent for the only meal of the day, which stays. */
   onRemove?: () => void;
 };
@@ -48,6 +49,7 @@ export function MealRow({
   takenBy,
   onRename,
   onRetime,
+  onOpenTimes,
   onRemove,
 }: MealRowProps) {
   const timeProblemId = useId();
@@ -73,6 +75,7 @@ export function MealRow({
         label={`Time of ${meal.name}`}
         listHeight="short"
         onChange={onRetime}
+        onOpen={onOpenTimes}
         options={TIME_OPTIONS}
         value={meal.time}
       />

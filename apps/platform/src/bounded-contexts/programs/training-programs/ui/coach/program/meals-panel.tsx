@@ -86,6 +86,10 @@ export function MealsPanel({
     });
   }
 
+  function forgetRefusedTime(mealId: string) {
+    if (refusedTime?.mealId === mealId) setRefusedTime(null);
+  }
+
   function retime(meal: Meal, time: string) {
     const taker = MealPlanEditing.mealAt(mealPlan, time);
     if (taker && taker.id !== meal.id) {
@@ -93,7 +97,7 @@ export function MealsPanel({
 
       return;
     }
-    if (refusedTime?.mealId === meal.id) setRefusedTime(null);
+    forgetRefusedTime(meal.id);
     const retimed = MealPlanEditing.retimed(mealPlan, meal.id, time);
     const place = placeOf(retimed, meal.id);
     onChange((current) => MealPlanEditing.retimed(current, meal.id, time));
@@ -192,6 +196,7 @@ export function MealsPanel({
             <MealRow
               key={meal.id}
               meal={meal}
+              onOpenTimes={() => forgetRefusedTime(meal.id)}
               onRemove={meals.length > 1 ? () => remove(meal) : undefined}
               onRename={(name) =>
                 onChange((current) =>
