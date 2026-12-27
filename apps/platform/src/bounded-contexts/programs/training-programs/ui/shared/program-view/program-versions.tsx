@@ -60,7 +60,7 @@ export function ProgramVersions({
       <ol className="divide-y divide-border-subtle">
         {[...versions].reverse().map((version) => (
           <li
-            className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3 py-4 last:pb-0"
+            className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3 py-4 first:pt-0 last:pb-0"
             key={version.number}
           >
             <div className="grid min-w-0 gap-1">
