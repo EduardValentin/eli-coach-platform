@@ -174,10 +174,11 @@ function AdjustmentRow({ calculation, targets, onChange }: TargetProps) {
   const direction = hasSide ? savedDirection : chosenDirection;
   const disabled = maintenanceKcal === null;
 
+  /** The saved percentage stays valid even when her latest facts would now refuse it. */
   function allows(percent: number): boolean {
     return (
-      maintenanceKcal !== null &&
-      DailyTargetsCalculation.allowsAdjustment(maintenanceKcal, percent)
+      percent === adjustmentPercent ||
+      calculation.allowsAdjustment(targets, percent)
     );
   }
 

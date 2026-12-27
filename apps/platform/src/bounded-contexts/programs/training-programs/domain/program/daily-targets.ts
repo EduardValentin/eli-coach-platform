@@ -95,12 +95,24 @@ export class DailyTargetsCalculation {
               DailyTargetsCalculation.withoutMinusZero(percent),
             dailyCalories: null,
           };
-
     const adjusted = this.workedOut({ ...targets, ...target });
 
     return percent !== null && adjusted.maintenanceKcal === null
       ? targets
       : adjusted;
+  }
+
+  allowsAdjustment(targets: DailyTargets, percent: number): boolean {
+    const { maintenanceKcal, dailyCalories } = this.withAdjustment(
+      targets,
+      percent,
+    );
+
+    return (
+      maintenanceKcal !== null &&
+      dailyCalories !== null &&
+      DailyTargetsCalculation.allowsDailyCalories(dailyCalories)
+    );
   }
 
   withDailyCalories(targets: DailyTargets, kcal: number | null): DailyTargets {
@@ -134,12 +146,6 @@ export class DailyTargetsCalculation {
     if (facts.heightCm === null) missing.push("height");
 
     return missing;
-  }
-
-  static allowsAdjustment(maintenanceKcal: number, percent: number): boolean {
-    return DailyTargetsCalculation.allowsDailyCalories(
-      DailyTargetsCalculation.caloriesAt(maintenanceKcal, percent),
-    );
   }
 
   static allowsDailyCalories(kcal: number): boolean {

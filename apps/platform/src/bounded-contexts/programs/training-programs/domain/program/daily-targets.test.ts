@@ -612,13 +612,52 @@ describe("DailyTargetsCalculation limits", () => {
   ])(
     "answers for an adjustment of %d %% on a maintenance of 2,325 by the calories it gives",
     (percent, allowed) => {
+      // arrange
+      const calculation = calculationFor();
+
       // act
-      const answer = DailyTargetsCalculation.allowsAdjustment(2325, percent);
+      const answer = calculation.allowsAdjustment(
+        calculation.shown(undefined),
+        percent,
+      );
 
       // assert
       expect(answer).toBe(allowed);
     },
   );
+});
+
+describe("DailyTargetsCalculation.allowsAdjustment", () => {
+  it("judges the calories her latest weight gives, not the maintenance saved before it", () => {
+    // arrange
+    const saved = calculationFor().shown(undefined);
+    const calculation = calculationFor({ weightKg: 72 });
+    const stored = calculation.shown(
+      calculationFor().withAdjustment(saved, 10),
+    );
+
+    // act
+    const answer = calculation.allowsAdjustment(stored, 330);
+
+    // assert
+    expect(stored.maintenanceKcal).toBe(2325);
+    expect(answer).toBe(false);
+  });
+
+  it("allows none while the maintenance cannot be worked out", () => {
+    // arrange
+    const calculation = calculationFor({ weightKg: null });
+    const typed = calculation.withDailyCalories(
+      calculation.shown(undefined),
+      1900,
+    );
+
+    // act
+    const answer = calculation.allowsAdjustment(typed, -10);
+
+    // assert
+    expect(answer).toBe(false);
+  });
 });
 
 describe("DailyTargetsCalculation.isWellFormed", () => {

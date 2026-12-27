@@ -60,6 +60,7 @@ type Arrangement = {
   gender?: Client["gender"];
   facts?: Partial<Facts>;
   dailyCalories?: number;
+  stored?: DailyTargets;
 };
 
 function HeldPage({
@@ -103,6 +104,7 @@ function renderPage({
   gender = "female",
   facts: known = {},
   dailyCalories,
+  stored,
 }: Arrangement = {}) {
   const client = { ...MARA, gender };
   const facts = { ...FACTS, ...known };
@@ -113,7 +115,7 @@ function renderPage({
       facts={facts}
       initial={
         dailyCalories === undefined
-          ? undefined
+          ? stored
           : savedWith(client, facts, dailyCalories)
       }
       onChange={onChange}
@@ -364,6 +366,38 @@ describe("the Calories card", () => {
     // assert
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(adjustmentField()).toHaveValue(percent);
+  });
+
+  it("refuses a percentage by the calories her latest weight gives", async () => {
+    // arrange
+    const { onChange, user } = renderPage({
+      facts: { weightKg: 72 },
+      stored: savedWith(MARA, FACTS, 2558),
+    });
+    expect(row("Maintenance")).toHaveTextContent("2,325 kcal");
+
+    // act
+    await enter(user, adjustmentField(), "330");
+
+    // assert
+    expect(screen.getByRole("alert")).toHaveTextContent(LIMITS_PROBLEM);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("leaves a saved percentage alone when her latest weight would refuse it", async () => {
+    // arrange
+    const { onChange, user } = renderPage({
+      facts: { weightKg: 72 },
+      stored: savedWith(MARA, FACTS, 9999),
+    });
+
+    // act
+    await user.click(adjustmentField());
+    await user.tab();
+
+    // assert
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   it("takes a percentage refused below once she chooses Above", async () => {
