@@ -96,7 +96,11 @@ export class DailyTargetsCalculation {
             dailyCalories: null,
           };
 
-    return this.workedOut({ ...targets, ...target });
+    const adjusted = this.workedOut({ ...targets, ...target });
+
+    return percent !== null && adjusted.maintenanceKcal === null
+      ? targets
+      : adjusted;
   }
 
   withDailyCalories(targets: DailyTargets, kcal: number | null): DailyTargets {

@@ -406,6 +406,21 @@ describe("DailyTargetsCalculation with a missing fact", () => {
     expect(DailyTargetsCalculation.isWellFormed(targets)).toBe(true);
   });
 
+  it("keeps typed calories when an adjustment is set without a weight", () => {
+    // arrange
+    const calculation = calculationFor({ weightKg: null });
+    const typed = calculation.withDailyCalories(
+      calculation.shown(undefined),
+      1900,
+    );
+
+    // act
+    const targets = calculation.withAdjustment(typed, -10);
+
+    // assert
+    expect(targets).toEqual(typed);
+  });
+
   it("completes a target saved without a weight once she has one: the typed calories stay and the percentage follows", () => {
     // arrange
     const withoutWeight = calculationFor({ weightKg: null });
