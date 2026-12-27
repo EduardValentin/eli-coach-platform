@@ -39,7 +39,13 @@ const tabsTriggerClasses = cva(
           ACTIVE_FILL_CLASSES,
           "h-auto flex-auto px-4 py-[11px] font-semibold sm:px-5 data-[state=active]:[&_[data-slot=badge]]:bg-surface-base data-[state=active]:[&_[data-slot=badge]]:text-primary data-[state=active]:[&_[data-slot=badge]]:opacity-100",
         ),
-        rail: "h-auto flex-auto justify-normal rounded-none font-normal whitespace-normal text-text-secondary hover:text-text-secondary data-[state=active]:z-10 data-[state=active]:selected-cell",
+        rail: cn(
+          ACTIVE_FILL_CLASSES,
+          "h-auto flex-auto justify-normal rounded-none font-normal whitespace-normal hover:text-text-primary before:inset-x-0",
+          "data-[state=inactive]:hover:inset-ring data-[state=inactive]:hover:inset-ring-current",
+          "data-[state=active]:z-10 data-[state=active]:border-primary data-[state=active]:shadow-[inset_0_-3px_0_var(--color-selected-day-edge)] data-[state=active]:hover:border-primary-hover data-[state=active]:hover:bg-primary-hover",
+          "focus-visible:z-20 data-[state=active]:[--color-focus-ring:var(--color-primary-foreground)]",
+        ),
       },
     },
     defaultVariants: {

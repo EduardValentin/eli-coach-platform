@@ -75,7 +75,7 @@ const twMerge = extendTailwindMerge({
         "portal",
         "stage",
         "measure",
-        "rail-wrap",
+        "day-names",
         "set-line",
         "public-nutrition-columns",
       ],

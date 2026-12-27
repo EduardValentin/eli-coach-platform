@@ -113,6 +113,24 @@ function withSquatDetails(
   };
 }
 
+function withMondaySessionNamed(
+  page: PublishedProgramPage,
+  name: string,
+): PublishedProgramPage {
+  const { content } = page.reading;
+  const blocks = content.plan.blocks.map((block): Block => ({
+    ...block,
+    sessions: block.sessions.map((session) =>
+      session.name === "Full Body A" ? { ...session, name } : session,
+    ),
+  }));
+
+  return {
+    ...page,
+    reading: { ...page.reading, content: { ...content, plan: { blocks } } },
+  };
+}
+
 function headingLevels(): number[] {
   return screen
     .getAllByRole("heading")
@@ -551,6 +569,28 @@ describe("the client's program reading", () => {
       /^Friday 18 December/,
     );
     expect(window.location.search).toBe("?week=3");
+  });
+
+  it("keeps a long workout name whole for a screen reader and in the opened day", async () => {
+    // arrange
+    const name = "Lower body strength with extra hip work";
+
+    // act
+    await renderProgram(
+      withMondaySessionNamed(
+        examplePublishedPage({ now: WEDNESDAY_16_DECEMBER }),
+        name,
+      ),
+      "/?week=2&day=mon",
+    );
+
+    // assert
+    const monday = screen.getByRole("tab", { selected: true });
+    expect(monday).toHaveAccessibleName(`Monday 14 December, ${name}`);
+    expect(within(monday).getByText(name)).toHaveClass("truncate");
+    expect(
+      within(screen.getByRole("tabpanel")).getByRole("heading", { name }),
+    ).toBeInTheDocument();
   });
 
   it("moves between weeks and days and writes the choice to the address", async () => {

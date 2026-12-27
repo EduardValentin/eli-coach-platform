@@ -262,11 +262,7 @@ function EndedWeek({ source, reading }: EndedWeekProps) {
         value={shownDay.weekday}
         variant="rail"
       >
-        <WeekRailTabs
-          days={view.days}
-          label={`Days of week ${shownWeek}`}
-          wrap="narrow-rows"
-        />
+        <WeekRailTabs days={view.days} label={`Days of week ${shownWeek}`} />
         <TabsContent value={shownDay.weekday}>
           <DayPanel
             context={context}

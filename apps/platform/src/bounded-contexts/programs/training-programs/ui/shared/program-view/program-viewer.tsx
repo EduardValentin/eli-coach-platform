@@ -233,7 +233,6 @@ export function ProgramViewer({
                     <WeekRailTabs
                       days={week.days}
                       label={`Days of ${weekOfPlanText(week).toLowerCase()}`}
-                      wrap="narrow-rows"
                     />
                   }
                   texts={texts}

@@ -3,69 +3,71 @@ import { Dumbbell, Footprints, Moon, type LucideIcon } from "lucide-react";
 
 import { cn } from "~/shared/design-system/lib";
 
-import {
-  weekdayAbbreviation,
-  type CalendarDay,
-} from "~/bounded-contexts/programs/training-programs/public/program-editing";
+import { weekdayAbbreviation } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
 import { type DayPlan, type WeekDay } from "./week-view";
 import { dayDateText, dayLengthOf, dayPlanName } from "./week-wording";
 
 export type DayKind = DayPlan["kind"];
 
-export const dayCellVariants = cva(
-  "group/day relative grid w-full min-w-0 border",
-  {
-    variants: {
-      kind: {
-        session: "border-control-border-soft bg-surface-base",
-        cardio:
-          "border-training-recovery bg-training-recovery-soft text-training-recovery-ink",
-        rest: "border-control-border-soft bg-surface-neutral",
-      },
-      variant: {
-        rail: cn(
-          "min-h-16 content-center justify-items-center gap-0.5 px-0.5 py-1.5 text-center",
-          "@3xl:min-h-30 @3xl:grid-rows-[auto_1fr_auto] @3xl:content-stretch @3xl:justify-items-start @3xl:gap-1.5 @3xl:rounded-control @3xl:px-2 @3xl:py-3 @3xl:text-left @4xl:px-3",
-        ),
-        compact:
-          "h-full grid-cols-[minmax(0,1fr)_auto] grid-rows-[auto_1fr] justify-items-start gap-x-1.5 gap-y-5 rounded-control px-2.5 py-2 text-left",
-        agenda: cn(
-          "min-h-13 grid-cols-[2.75rem_1.25rem_minmax(0,1fr)_auto] items-center gap-x-2.5 rounded-control px-3 py-1.5 text-left",
-          "sheet:row-span-3 sheet:min-h-0 sheet:grid-cols-1 sheet:grid-rows-subgrid sheet:items-start sheet:gap-x-0 sheet:border-0 sheet:bg-transparent sheet:p-0",
-        ),
-        tile: "aspect-square grid-cols-[minmax(0,1fr)_auto] content-between items-end rounded-control p-(--tile-inset) text-left [--tile-inset:1.8mm]",
-      },
+export const dayCellVariants = cva("relative grid w-full min-w-0 border", {
+  variants: {
+    kind: {
+      session: "border-control-border-soft bg-surface-base",
+      cardio:
+        "border-training-recovery bg-training-recovery-soft text-training-recovery-ink",
+      rest: "border-control-border-soft bg-surface-neutral",
     },
-    compoundVariants: [
-      {
-        variant: ["rail", "compact"],
-        kind: "session",
-        class: "hover:bg-surface-subtle",
-      },
-      {
-        variant: ["rail", "compact"],
-        kind: "cardio",
-        class: "hover:border-training-recovery-ink",
-      },
-      {
-        variant: "rail",
-        kind: "rest",
-        class: "enabled:hover:bg-surface-muted-hover",
-      },
-      {
-        variant: "compact",
-        kind: "rest",
-        class: "hover:bg-surface-muted-hover",
-      },
-      {
-        variant: ["agenda", "tile"],
-        kind: "rest",
-        class: "border-transparent",
-      },
-    ],
+    variant: {
+      rail: "min-h-20.5 grid-cols-[minmax(0,1fr)] content-center justify-items-center gap-0.75 border-border-subtle px-0 py-2 text-center @day-names:min-h-27.5 @day-names:gap-1",
+      compact:
+        "h-full grid-cols-[minmax(0,1fr)_auto] grid-rows-[auto_1fr] justify-items-start gap-x-1.5 gap-y-5 rounded-control px-2.5 py-2 text-left",
+      agenda: cn(
+        "min-h-13 grid-cols-[2.75rem_1.25rem_minmax(0,1fr)_auto] items-center gap-x-2.5 rounded-control px-3 py-1.5 text-left",
+        "sheet:row-span-3 sheet:min-h-0 sheet:grid-cols-1 sheet:grid-rows-subgrid sheet:items-start sheet:gap-x-0 sheet:border-0 sheet:bg-transparent sheet:p-0",
+      ),
+      tile: "aspect-square grid-cols-[minmax(0,1fr)_auto] content-between items-end rounded-control p-(--tile-inset) text-left [--tile-inset:1.8mm]",
+    },
   },
-);
+  compoundVariants: [
+    {
+      variant: "rail",
+      kind: "session",
+      class: "bg-surface-soft text-text-primary",
+    },
+    {
+      variant: "rail",
+      kind: "cardio",
+      class:
+        "bg-brand-secondary-surface text-brand-secondary hover:text-brand-secondary",
+    },
+    {
+      variant: "rail",
+      kind: "rest",
+      class: "bg-surface-neutral text-text-primary",
+    },
+    {
+      variant: "compact",
+      kind: "session",
+      class: "hover:bg-surface-subtle",
+    },
+    {
+      variant: "compact",
+      kind: "cardio",
+      class: "hover:border-training-recovery-ink",
+    },
+    {
+      variant: "compact",
+      kind: "rest",
+      class: "hover:bg-surface-muted-hover",
+    },
+    {
+      variant: ["agenda", "tile"],
+      kind: "rest",
+      class: "border-transparent",
+    },
+  ],
+});
 
 export const KIND_ICON: Record<DayKind, LucideIcon> = {
   session: Dumbbell,
@@ -85,19 +87,15 @@ export const KIND_GLYPH_CLASS: Record<DayKind, string> = {
   rest: "text-text-secondary",
 };
 
-const WEEKDAY_CLASS = "text-xs font-medium";
-
-const SELECTED_INK = "group-data-[state=active]/day:text-text-primary";
-
 export const KIND_META_CLASS: Record<DayKind, string> = {
   session: "text-text-secondary",
-  cardio: cn("text-training-recovery-ink", SELECTED_INK),
+  cardio: "text-training-recovery-ink",
   rest: "text-neutral-ink",
 };
 
 export const KIND_NAME_CLASS: Record<DayKind, string> = {
   session: "text-text-primary",
-  cardio: cn("text-training-recovery-ink", SELECTED_INK),
+  cardio: "text-training-recovery-ink",
   rest: "text-neutral-ink",
 };
 
@@ -168,19 +166,6 @@ export function DayFace({ day, onOpen }: DayFaceProps) {
   );
 }
 
-const DATE_INK: Record<DayKind, string> = {
-  session: "text-text-primary @3xl:text-text-secondary",
-  cardio:
-    "text-text-primary @3xl:text-training-recovery-ink @3xl:group-data-[state=active]/day:text-text-primary",
-  rest: "text-neutral-ink",
-};
-
-const TODAY_DATE_INK: Record<DayKind, string> = {
-  ...DATE_INK,
-  session: "text-text-primary",
-  rest: "text-text-primary",
-};
-
 function spokenRailDay(day: WeekDay): string {
   return [
     dayDateText(day),
@@ -189,68 +174,32 @@ function spokenRailDay(day: WeekDay): string {
   ].join(", ");
 }
 
-/** `today` sets the date in a ring of the cell's ink. */
-type DateMarkStyle = "date" | "today";
-
-type DateMarkProps = { date: CalendarDay; kind: DayKind; style: DateMarkStyle };
-
-function DateMark({ date, kind, style }: DateMarkProps) {
-  return (
-    <span
-      className={cn(
-        "inline-flex size-7 items-center justify-center rounded-full border-[1.5px] text-base leading-5 font-semibold tabular-nums @3xl:h-5 @3xl:w-auto @3xl:min-w-5 @3xl:px-0.5 @3xl:text-xs @3xl:leading-4 @3xl:font-medium",
-        {
-          [cn("border-current @3xl:font-semibold", TODAY_DATE_INK[kind])]:
-            style === "today",
-          [cn("border-transparent", DATE_INK[kind])]: style === "date",
-        },
-      )}
-    >
-      {date.parts().day}
-    </span>
-  );
-}
-
-/** The face of a day in a week rail tab. */
+/** The face of a day in the day strip; all of it takes the cell's ink. */
 export function DayCell({ day }: { day: WeekDay }) {
-  const { kind } = day.plan;
+  const Glyph = KIND_ICON[day.plan.kind];
 
   return (
     <>
       <span aria-hidden="true" className="contents">
-        <span
-          aria-hidden="true"
-          className="flex flex-col items-center gap-0.5 @3xl:flex-row @3xl:gap-1.5"
-        >
+        <span className="text-xs font-medium">
+          {weekdayAbbreviation(day.weekday)}
+        </span>
+        {day.date && (
           <span
             className={cn(
-              WEEKDAY_CLASS,
-              "@3xl:text-label @3xl:uppercase",
-              KIND_META_CLASS[kind],
+              "inline-flex size-6.25 items-center justify-center rounded-full border text-base leading-none font-bold tabular-nums",
+              {
+                "border-current": day.isToday,
+                "border-transparent": !day.isToday,
+              },
             )}
           >
-            {weekdayAbbreviation(day.weekday)}
+            {day.date.parts().day}
           </span>
-          {day.date && (
-            <DateMark
-              date={day.date}
-              kind={kind}
-              style={day.isToday ? "today" : "date"}
-            />
-          )}
-        </span>
-        <span className="hidden content-start gap-1 self-start @3xl:grid">
-          <span
-            className={cn(
-              "line-clamp-2 text-sm font-medium text-balance break-words",
-              KIND_NAME_CLASS[kind],
-            )}
-          >
-            {dayPlanName(day.plan)}
-          </span>
-        </span>
-        <span className="flex items-center gap-1.5 self-end">
-          <DayGlyph day={day} />
+        )}
+        <Glyph className="size-4.5" strokeWidth={1.8} />
+        <span className="hidden w-full truncate text-caption font-medium @day-names:block">
+          {dayPlanName(day.plan)}
         </span>
       </span>
       <span className="sr-only">{spokenRailDay(day)}</span>

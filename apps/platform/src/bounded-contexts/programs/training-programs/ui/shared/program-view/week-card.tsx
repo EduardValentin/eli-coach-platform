@@ -20,12 +20,7 @@ type WeekCardProps = {
 export function WeekCard({ week, nav, rail, texts }: WeekCardProps) {
   return (
     <TextDisclosureGroup>
-      <div
-        className={cn(
-          cardVariants({ variant: "panel" }),
-          "overflow-hidden @3xl:overflow-visible",
-        )}
-      >
+      <div className={cardVariants({ variant: "panel" })}>
         <div
           className={cn(DAY_GUTTER_CLASS, "pt-4 pb-5 @3xl:pt-5", {
             "@3xl:pb-0": week.isWritten,
@@ -46,9 +41,7 @@ export function WeekCard({ week, nav, rail, texts }: WeekCardProps) {
           value={WEEK_TEXTS}
         />
         {week.isWritten && (
-          <div className="-mx-px -mb-px @max-rail-wrap:m-0 @max-rail-wrap:px-3 @max-rail-wrap:pb-3 @3xl:m-0 @3xl:px-6 @3xl:pt-4 @3xl:pb-6">
-            {rail}
-          </div>
+          <div className="px-2 pb-3 @3xl:px-6 @3xl:pt-4 @3xl:pb-6">{rail}</div>
         )}
       </div>
     </TextDisclosureGroup>

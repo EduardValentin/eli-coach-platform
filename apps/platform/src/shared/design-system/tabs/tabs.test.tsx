@@ -218,13 +218,16 @@ describe("rail tabs", () => {
     expect(screen.getByRole("tablist")).not.toHaveClass("inline-flex", "w-fit");
   });
 
-  it("draws the selected day as the chosen cell instead of a filled pill", () => {
+  it("fills the selected day with the portal's interaction colour", () => {
     // arrange, act
     renderWeekRail();
 
     // assert
     const day = screen.getByRole("tab", { name: "Monday" });
-    expect(day).toHaveClass("data-[state=active]:selected-cell");
-    expect(day).not.toHaveClass("data-[state=active]:bg-primary");
+    expect(day).toHaveClass(
+      "data-[state=active]:bg-primary",
+      "data-[state=active]:text-primary-foreground",
+    );
+    expect(day).not.toHaveClass("data-[state=active]:selected-cell");
   });
 });
