@@ -57,6 +57,28 @@ export class ProgramIncidentsAdapter implements ProgramIncidentsPort {
     );
   }
 
+  draftSaved({
+    clientId,
+    versionNumber,
+  }: Parameters<ProgramIncidentsPort["draftSaved"]>[0]) {
+    this.loggerPort.info("Program draft saved.", {
+      clientId,
+      versionNumber,
+      eventCategory: "program_draft_saved",
+    });
+  }
+
+  draftSaveRefused({
+    clientId,
+    reason,
+  }: Parameters<ProgramIncidentsPort["draftSaveRefused"]>[0]) {
+    this.loggerPort.warn("Program draft save refused.", {
+      clientId,
+      reason,
+      eventCategory: "program_draft_save_refused",
+    });
+  }
+
   private publicationFieldsOf(
     {
       clientId,

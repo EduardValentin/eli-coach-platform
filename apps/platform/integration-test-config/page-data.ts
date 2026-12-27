@@ -1,5 +1,6 @@
 import { UNSAFE_decodeViaTurboStream } from "react-router";
 
+/** What a page's loader answers, read as the browser reads it. */
 export async function pageDataIn<T>(
   response: Response,
   pageRoute: string,

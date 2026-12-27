@@ -3,7 +3,7 @@ import type { LibraryExercise } from "./library-exercise";
 import type { LibraryExercisesPort } from "./library-exercises-port";
 import type { OwnClientPort } from "./own-client-port";
 import type { Program, PublishedPlan, WhatChanged } from "./program";
-import type { ProgramContent } from "./program-content";
+import { contentForClient, type ProgramContent } from "./program-content";
 import type { GuideTexts } from "./program-texts";
 import { ProgramExerciseIds } from "./program-exercise-ids";
 import type { ProgramStorePort } from "./program-store-port";
@@ -68,7 +68,7 @@ export class ReadOwnProgramUseCase {
     return {
       status: "published",
       plan: reading.plan,
-      content: reading.content,
+      content: contentForClient(reading.content),
       guideTexts: reading.guideTexts,
       level: program.level,
       language: program.language,

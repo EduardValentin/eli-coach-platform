@@ -20,7 +20,7 @@ type SaveProgramDraftCommand = {
 };
 
 export type SaveProgramDraftResult =
-  | { status: "saved"; updatedAt: Date }
+  | { status: "saved"; updatedAt: Date; versionNumber: number }
   | {
       status:
         | "changed-elsewhere"
@@ -65,6 +65,12 @@ export class SaveProgramDraftUseCase {
       return { status: "no-program" };
     }
 
+    const draft = program.draft();
+
+    if (!draft) {
+      return { status: "not-a-draft" };
+    }
+
     const at = clockPort.now();
     const saving = program.saveDraft({ ...changes, at });
 
@@ -90,7 +96,11 @@ export class SaveProgramDraftUseCase {
       await exerciseUsagePort.recordVersionUsage(usage);
     }
 
-    return { status: "saved", updatedAt: at };
+    return {
+      status: "saved",
+      updatedAt: at,
+      versionNumber: draft.versionNumber,
+    };
   }
 
   private async namesOnlyHerExercises(

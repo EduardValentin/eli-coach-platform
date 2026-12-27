@@ -38,7 +38,9 @@ export {
 } from "./onboarding-schema";
 export {
   clearsSafetyScreening,
+  reportedHealthFlags,
   type OnboardingSubmission,
+  type ReportedHealthFlags,
 } from "./onboarding-submission";
 export { fieldProblem } from "./onboarding-validation";
 export { type OnboardingSubmissionStampsPort } from "./onboarding-submission-stamps-port";

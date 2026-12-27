@@ -18,6 +18,7 @@ describe("ClientsClientContactAdapter.contactOf", () => {
       firstName: "Ana",
       lastName: "Popescu",
       email: "ana@example.com",
+      dateOfBirth: "1992-05-14",
       gender: "female",
     });
 

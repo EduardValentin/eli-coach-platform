@@ -11,6 +11,7 @@ const ANA = {
   firstName: "Ana",
   lastName: "Pop",
   email: "ana@example.com",
+  dateOfBirth: "1992-05-14",
   gender: "female",
 } as const;
 

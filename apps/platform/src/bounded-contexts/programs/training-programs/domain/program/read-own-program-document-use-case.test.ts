@@ -10,8 +10,10 @@ import {
 } from "~test-support/version-documents";
 
 import type { ClientIdentity } from "./client-identity-port";
+import { DailyTargetsCalculation } from "./daily-targets";
 import type { LibraryExercise } from "./library-exercise";
 import { Program } from "./program";
+import type { Nutrition } from "./program-content";
 import { ProgramExerciseIds } from "./program-exercise-ids";
 import {
   ReadOwnProgramDocumentUseCase,
@@ -21,6 +23,14 @@ import {
 const AUTH_SUBJECT_ID = "auth-subject-1";
 const CLIENT_ID = "client-1";
 const OTHER_CLIENT_ID = "client-2";
+
+const DAILY_TARGETS = new DailyTargetsCalculation({
+  weightKg: 70.6,
+  heightCm: 180,
+  ageYears: 34,
+  gender: "female",
+  activityLevel: "Active",
+}).shown(undefined);
 
 const ANA: ClientIdentity = {
   clientId: CLIENT_ID,
@@ -231,6 +241,34 @@ describe("ReadOwnProgramDocumentUseCase", () => {
       },
     });
   });
+
+  it.each([
+    [{ kind: "published" }, VERSION_TWO_CONTENT],
+    [{ kind: "numbered", versionNumber: 1 }, VERSION_ONE_CONTENT],
+  ] as const)(
+    "leaves the coach's daily targets out of the document, for the published version and an earlier one",
+    async (requested, content) => {
+      // arrange
+      const nutrition: Nutrition = { dailyTargets: DAILY_TARGETS };
+      const arrangement = {
+        programs: [
+          programOf(CLIENT_ID, [
+            snapshotOf(1, "superseded", { ...VERSION_ONE_CONTENT, nutrition }),
+            snapshotOf(2, "published", { ...VERSION_TWO_CONTENT, nutrition }),
+          ]),
+        ],
+      };
+
+      // act
+      const { reading } = readOwnDocument(requested, arrangement);
+      const result = await reading;
+
+      // assert
+      if (result.status !== "document") throw new Error("expected a document");
+      expect(result.document.content).toStrictEqual(content);
+      expect(result.document.content).not.toHaveProperty("nutrition");
+    },
+  );
 
   it("gives only that version's exercises, none marked archived", async () => {
     // arrange

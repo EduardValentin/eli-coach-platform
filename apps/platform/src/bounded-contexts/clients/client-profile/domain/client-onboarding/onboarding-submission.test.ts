@@ -16,6 +16,7 @@ import {
   PARQ_MAX_AGE,
   PARQ_MIN_AGE,
   PARQ_QUESTION_IDS,
+  reportedHealthFlags,
   screeningOutcome,
   withholdsNutritionAdvice,
 } from "./onboarding-submission";
@@ -368,6 +369,51 @@ describe("isPregnancyFlagged", () => {
 
     // assert
     expect(flagged).toBe(false);
+  });
+});
+
+describe("reportedHealthFlags", () => {
+  const NO_FLAGS = {
+    chronicCondition: false,
+    chronicMedication: false,
+    pregnant: false,
+    postpartum: false,
+    breastfeeding: false,
+  };
+
+  it.each([
+    [
+      "a diagnosed chronic condition",
+      answersWithSafety({ chronicConditionDiagnosed: "Yes" }),
+      { chronicCondition: true },
+    ],
+    [
+      "medication for a chronic condition",
+      answersWithSafety({ chronicConditionMedication: "Yes" }),
+      { chronicMedication: true },
+    ],
+    [
+      "a pregnancy",
+      answersWithCycle({ lifeStage: ["Pregnant"] }),
+      { pregnant: true },
+    ],
+    [
+      "a recent birth",
+      answersWithCycle({ lifeStage: ["Postpartum (in the last 12 months)"] }),
+      { postpartum: true },
+    ],
+    [
+      "breastfeeding",
+      answersWithCycle({ lifeStage: ["Breastfeeding"] }),
+      { breastfeeding: true },
+    ],
+    ["nothing", answersWithCycle({ lifeStage: ["None of these"] }), {}],
+  ])("flags only %s when that is what she reported", (_label, answers, set) => {
+    // act
+    const flags = reportedHealthFlags(answers);
+
+    // assert
+    expect(flags).toEqual({ ...NO_FLAGS, ...set });
   });
 });
 

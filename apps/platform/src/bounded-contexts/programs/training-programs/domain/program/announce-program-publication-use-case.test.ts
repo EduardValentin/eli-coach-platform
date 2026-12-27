@@ -38,6 +38,8 @@ function announce({
         paidCoachingNotSettled: vi.fn(),
         programPublicationEmailFailed: emailFailed,
         programPublicationBellFailed: bellFailed,
+        draftSaved: vi.fn(),
+        draftSaveRefused: vi.fn(),
       },
     });
 

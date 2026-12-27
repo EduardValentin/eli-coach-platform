@@ -1,3 +1,4 @@
+import type { DailyTargets } from "./daily-targets";
 import {
   WEEKDAYS,
   type BlockType,
@@ -134,12 +135,22 @@ export type Block = {
   missedDayNote: string;
 };
 
+export type Nutrition = { dailyTargets: DailyTargets };
+
 export type ProgramContent = {
   header: { title: string; focus: string; personalNote: string };
   plan: { blocks: Block[] };
   nutritionNotes: string;
   lifestyleNotes: string;
+  nutrition?: Nutrition;
 };
+
+/** The daily targets are the coach's alone until the client is given them. */
+export function contentForClient(content: ProgramContent): ProgramContent {
+  const { nutrition: _nutrition, ...forClient } = content;
+
+  return forClient;
+}
 
 export function mapCalendar(
   entryOn: (day: Weekday) => CalendarEntry,

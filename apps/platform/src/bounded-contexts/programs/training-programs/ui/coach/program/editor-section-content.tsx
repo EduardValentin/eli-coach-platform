@@ -8,6 +8,7 @@ import type {
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
 import { BlockWorkspace } from "./block-workspace";
+import { DailyTargetsPage } from "./daily-targets";
 import { modeLocation } from "./editor-mode";
 import { OVERVIEW, sectionHash } from "./editor-section";
 import { EndedBlock } from "./ended-block";
@@ -59,7 +60,7 @@ export function EditorSectionContent(props: EditorSectionContentProps) {
   if (builder.mode === "texts") {
     return <TextsWorkspace builder={builder} view={view} />;
   }
-  if (selected.kind === "plan") return <StructureSection {...props} />;
+  if (selected.kind !== "block") return <StructureSection {...props} />;
   const isLastBlock =
     builder.draft.content.plan.blocks.at(-1)?.id === selected.blockId;
 
@@ -73,6 +74,7 @@ export function EditorSectionContent(props: EditorSectionContentProps) {
 
 function StructureSection({
   builder,
+  view,
   libraryPicks,
   sessionOpening,
   onAddBlock,
@@ -106,6 +108,17 @@ function StructureSection({
           )
         }
         standings={builder.standings}
+      />
+    );
+  }
+
+  if (selected.kind === "daily-targets") {
+    return (
+      <DailyTargetsPage
+        client={view.client}
+        facts={view.nutritionFacts}
+        onChange={(targets) => builder.updateDailyTargets(() => targets)}
+        stored={draft.content.nutrition?.dailyTargets}
       />
     );
   }

@@ -61,17 +61,16 @@ export function shouldRevalidate({
 
 export const handle = COACH_PROGRAM_ROUTE_HANDLE;
 
-export const meta: MetaFunction<typeof loader> = ({ loaderData, location }) => [
-  {
-    title: loaderData
-      ? builderDocumentTitle(
-          builderPlaceTitle(loaderData, location.hash),
-          loaderData.client,
-          modeOfPath(location.pathname),
-        )
-      : "Program | Evoa",
-  },
-];
+export const meta: MetaFunction<typeof loader> = ({ loaderData, location }) => {
+  if (!loaderData) return [{ title: "Program | Evoa" }];
+  const mode = modeOfPath(location.pathname);
+  const placeTitle = builderPlaceTitle(loaderData, {
+    hash: location.hash,
+    mode,
+  });
+
+  return [{ title: builderDocumentTitle(placeTitle, loaderData.client, mode) }];
+};
 
 export default function CoachClientProgramBuilderRoute() {
   const view = useLoaderData<typeof loader>();

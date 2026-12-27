@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { ClientCoaching } from "~/bounded-contexts/clients/client-profile/domain/client-coaching";
 import type {
   ReadClientCoachingUseCase,
+  ReadClientNutritionFactsUseCase,
   SaveClientEquipmentUseCase,
 } from "~/bounded-contexts/clients/client-profile/domain/client-coaching";
 import { ClientProfile } from "~/bounded-contexts/clients/client-profile/domain/client-profile";
@@ -35,16 +36,43 @@ const PROFILE = ClientProfile.reconstitute({
   updatedAt: SEEDED_AT,
 });
 
-const passThroughUnitOfWork: UnitOfWork = (work) => work();
+const NUTRITION_FACTS = {
+  clientId: "client-1",
+  weightKg: 70.6,
+  heightCm: 168,
+  activityLevel: "Lightly active",
+  healthFlags: {
+    chronicCondition: true,
+    chronicMedication: false,
+    pregnant: false,
+    postpartum: true,
+    breastfeeding: true,
+  },
+};
 
 function clientCoachingFacadeAdapterOver(coaching: ClientCoaching) {
   const savedEquipment: unknown[] = [];
+  const steps: string[] = [];
+  const recordingUnitOfWork: UnitOfWork = async (work) => {
+    steps.push("unit of work opened");
+    const result = await work();
+    steps.push("unit of work closed");
+
+    return result;
+  };
 
   return {
     clientCoachingFacadeAdapter: new ClientCoachingFacadeAdapter({
       readClientCoachingUseCase: {
         execute: async () => coaching,
       } as unknown as ReadClientCoachingUseCase,
+      readClientNutritionFactsUseCase: {
+        execute: async (clientId: string) => {
+          steps.push(`nutrition facts read for ${clientId}`);
+
+          return NUTRITION_FACTS;
+        },
+      } as unknown as ReadClientNutritionFactsUseCase,
       saveClientEquipmentUseCase: {
         execute: async (command: unknown) => {
           savedEquipment.push(command);
@@ -52,9 +80,10 @@ function clientCoachingFacadeAdapterOver(coaching: ClientCoaching) {
           return { status: "invalid", problems: { equipment: "exclusive" } };
         },
       } as unknown as SaveClientEquipmentUseCase,
-      unitOfWork: passThroughUnitOfWork,
+      unitOfWork: recordingUnitOfWork,
     }),
     savedEquipment,
+    steps,
   };
 }
 
@@ -114,6 +143,31 @@ describe("ClientCoachingFacadeAdapter.coachingOf", () => {
       answersApproved: false,
       coachingFacts: null,
     });
+  });
+});
+
+describe("ClientCoachingFacadeAdapter.nutritionFactsOf", () => {
+  it("answers her weight, height, activity level and health flags inside one unit of work", async () => {
+    // arrange
+    const { clientCoachingFacadeAdapter, steps } =
+      clientCoachingFacadeAdapterOver(
+        ClientCoaching.of({
+          clientId: "client-1",
+          answersApprovedAt: SEEDED_AT,
+          profile: PROFILE,
+        }),
+      );
+
+    // act
+    const dto = await clientCoachingFacadeAdapter.nutritionFactsOf("client-1");
+
+    // assert
+    expect(dto).toEqual(NUTRITION_FACTS);
+    expect(steps).toEqual([
+      "unit of work opened",
+      "nutrition facts read for client-1",
+      "unit of work closed",
+    ]);
   });
 });
 

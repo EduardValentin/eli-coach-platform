@@ -7,6 +7,11 @@ import type {
   OnboardingQuestionId,
 } from "./onboarding-answers";
 import type { OnboardingConsents } from "./onboarding-consents";
+import {
+  BREASTFEEDING_VALUE,
+  POSTPARTUM_VALUE,
+  PREGNANT_VALUE,
+} from "./onboarding-schema";
 
 export type OnboardingSubmission = {
   answers: OnboardingAnswersByForm;
@@ -48,15 +53,36 @@ export function needsManualScreening(dateOfBirth: string, now: Date): boolean {
   return age < PARQ_MIN_AGE || age > PARQ_MAX_AGE;
 }
 
+export type ReportedHealthFlags = {
+  chronicCondition: boolean;
+  chronicMedication: boolean;
+  pregnant: boolean;
+  postpartum: boolean;
+  breastfeeding: boolean;
+};
+
+export function reportedHealthFlags(
+  answers: OnboardingAnswersByForm,
+): ReportedHealthFlags {
+  const safety = answers["safety-screening"];
+  const { lifeStage } = answers["cycle-context"];
+  const lifeStages = Array.isArray(lifeStage) ? lifeStage : [];
+
+  return {
+    chronicCondition: safety.chronicConditionDiagnosed === "Yes",
+    chronicMedication: safety.chronicConditionMedication === "Yes",
+    pregnant: lifeStages.includes(PREGNANT_VALUE),
+    postpartum: lifeStages.includes(POSTPARTUM_VALUE),
+    breastfeeding: lifeStages.includes(BREASTFEEDING_VALUE),
+  };
+}
+
 export function withholdsNutritionAdvice(
   answers: OnboardingAnswersByForm,
 ): boolean {
-  const safety = answers["safety-screening"];
+  const { chronicCondition, chronicMedication } = reportedHealthFlags(answers);
 
-  return (
-    safety.chronicConditionDiagnosed === "Yes" ||
-    safety.chronicConditionMedication === "Yes"
-  );
+  return chronicCondition || chronicMedication;
 }
 
 export function clearsSafetyScreening(
@@ -135,18 +161,10 @@ export function hasMigraineContraceptionSignal(
   );
 }
 
-const PREGNANCY_ANSWERS: ReadonlySet<string> = new Set([
-  "Pregnant",
-  "Postpartum (in the last 12 months)",
-]);
-
 export function isPregnancyFlagged(answers: OnboardingAnswersByForm): boolean {
-  const lifeStage = answers["cycle-context"].lifeStage;
+  const { pregnant, postpartum } = reportedHealthFlags(answers);
 
-  return (
-    Array.isArray(lifeStage) &&
-    lifeStage.some((value) => PREGNANCY_ANSWERS.has(value))
-  );
+  return pregnant || postpartum;
 }
 
 export function flaggedAnswerIds(

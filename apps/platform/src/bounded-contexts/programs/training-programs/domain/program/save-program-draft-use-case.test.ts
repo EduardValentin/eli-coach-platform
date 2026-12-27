@@ -231,7 +231,11 @@ describe("SaveProgramDraftUseCase", () => {
     const result = await saveProgramDraftUseCase.execute(COMMAND);
 
     // assert
-    expect(result).toEqual({ status: "saved", updatedAt: NOW });
+    expect(result).toEqual({
+      status: "saved",
+      updatedAt: NOW,
+      versionNumber: 1,
+    });
     expect(writes).toHaveLength(1);
     expect(writes[0].expectedUpdatedAt).toEqual(CREATED);
     expect(writes[0].program.toSnapshot()).toMatchObject({
@@ -240,6 +244,32 @@ describe("SaveProgramDraftUseCase", () => {
       updatedAt: NOW,
       dayOne: null,
       versions: [{ number: 1, content: EDITED_CONTENT, updatedAt: NOW }],
+    });
+  });
+
+  it("answers the draft's own version number when an earlier version is published", async () => {
+    // arrange
+    const { saveProgramDraftUseCase } = saveDraft({
+      programs: [
+        anasProgram([
+          { ...DRAFT_VERSION, status: "published", publishedAt: CREATED },
+          { ...DRAFT_VERSION, number: 2 },
+        ]),
+      ],
+    });
+
+    // act
+    const result = await saveProgramDraftUseCase.execute({
+      ...COMMAND,
+      level: "beginner",
+      language: "en",
+    });
+
+    // assert
+    expect(result).toEqual({
+      status: "saved",
+      updatedAt: NOW,
+      versionNumber: 2,
     });
   });
 
@@ -277,7 +307,11 @@ describe("SaveProgramDraftUseCase", () => {
     });
 
     // assert
-    expect(result).toEqual({ status: "saved", updatedAt: NOW });
+    expect(result).toEqual({
+      status: "saved",
+      updatedAt: NOW,
+      versionNumber: 1,
+    });
     expect(libraryExercisesPort.listFor).toHaveBeenCalledWith(COACH_ACCOUNT_ID);
     expect(inMemoryExerciseUsageAdapter.recorded).toHaveLength(1);
     expect(inMemoryExerciseUsageAdapter.recorded[0]).toMatchObject({

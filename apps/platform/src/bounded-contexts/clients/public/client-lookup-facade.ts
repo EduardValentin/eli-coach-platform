@@ -5,6 +5,7 @@ type ClientIdentityDto = {
   firstName: string;
   lastName: string;
   email: string;
+  dateOfBirth: string;
   gender: "female" | "male" | "prefer_not_to_say";
 };
 

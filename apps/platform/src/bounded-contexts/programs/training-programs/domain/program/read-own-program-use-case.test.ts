@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { DailyTargetsCalculation } from "./daily-targets";
 import type { LibraryExercise } from "./library-exercise";
 import { Program } from "./program";
 import type { Block, ExerciseRow, ProgramContent } from "./program-content";
@@ -12,6 +13,14 @@ const PUBLISHED_AT = new Date("2026-12-04T12:00:00.000Z");
 const NOW = new Date("2026-12-11T08:00:00.000Z");
 const AUTH_SUBJECT_ID = "auth-subject-1";
 const CLIENT_ID = "client-1";
+
+const DAILY_TARGETS = new DailyTargetsCalculation({
+  weightKg: 70.6,
+  heightCm: 180,
+  ageYears: 34,
+  gender: "female",
+  activityLevel: "Active",
+}).shown(undefined);
 
 function rowOf(exerciseId: string): ExerciseRow {
   return {
@@ -225,6 +234,28 @@ describe("ReadOwnProgramUseCase", () => {
       now: NOW,
     });
     expect(result).not.toHaveProperty("checkInWeekday");
+  });
+
+  it("leaves the coach's daily targets out of the content she is given", async () => {
+    // arrange
+    const content = contentUsing("squat");
+    const program = programWith([
+      versionOf(1, "published", {
+        ...content,
+        nutrition: { dailyTargets: DAILY_TARGETS },
+      }),
+    ]);
+    const { reading } = readOwnProgram({ program });
+
+    // act
+    const result = await reading;
+
+    // assert
+    if (result.status !== "published") {
+      throw new Error("expected a published program");
+    }
+    expect(result.content).toStrictEqual(content);
+    expect(result.content).not.toHaveProperty("nutrition");
   });
 
   it("lists the versions she was given in ascending order and never the draft", async () => {

@@ -3,18 +3,29 @@ import {
   type Block,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
+import type { EditorMode } from "./editor-mode";
+
 export type EditorSection =
-  { kind: "plan" } | { kind: "block"; blockId: string };
+  | { kind: "plan" }
+  | { kind: "block"; blockId: string }
+  | { kind: "daily-targets" };
 
 const BLOCK_HASH_PREFIX = "#block-";
 const PLAN_HASH = "#plan";
+const DAILY_TARGETS_HASH = "#daily-targets";
 
 export const OVERVIEW: EditorSection = { kind: "plan" };
+export const DAILY_TARGETS: EditorSection = { kind: "daily-targets" };
 
 export function sectionHash(section: EditorSection): string {
-  return section.kind === "block"
-    ? `${BLOCK_HASH_PREFIX}${section.blockId}`
-    : PLAN_HASH;
+  switch (section.kind) {
+    case "plan":
+      return PLAN_HASH;
+    case "block":
+      return `${BLOCK_HASH_PREFIX}${section.blockId}`;
+    case "daily-targets":
+      return DAILY_TARGETS_HASH;
+  }
 }
 
 export function sectionAnchorId(section: EditorSection): string {
@@ -27,12 +38,23 @@ export function sectionFromHash(
   blocks: readonly Block[],
 ): EditorSection | null {
   if (hash === PLAN_HASH) return OVERVIEW;
+  if (hash === DAILY_TARGETS_HASH) return DAILY_TARGETS;
   if (!hash.startsWith(BLOCK_HASH_PREFIX)) return null;
   const blockId = hash.slice(BLOCK_HASH_PREFIX.length);
 
   return blocks.some((block) => block.id === blockId)
     ? { kind: "block", blockId }
     : null;
+}
+
+/** Daily targets hold no texts, so among the texts they read as the overview, where the nutrition notes are. */
+export function sectionInMode(
+  section: EditorSection,
+  mode: EditorMode,
+): EditorSection {
+  return mode === "texts" && section.kind === "daily-targets"
+    ? OVERVIEW
+    : section;
 }
 
 export function isSameSection(a: EditorSection, b: EditorSection): boolean {
@@ -46,6 +68,7 @@ export function sectionTitle(
   blocks: readonly Block[],
 ): string {
   if (section.kind === "plan") return "Overview";
+  if (section.kind === "daily-targets") return "Nutrition";
   const index = blocks.findIndex((block) => block.id === section.blockId);
 
   return `Block ${index + 1} · ${BLOCK_TYPE_LABELS[blocks[index].type]}`;
