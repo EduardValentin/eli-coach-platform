@@ -22,6 +22,10 @@ import {
   type AccountSession,
 } from "~integration-test-config/platform-rig";
 import {
+  textNodesOf,
+  visibleDocument,
+} from "~integration-test-config/rendered-page";
+import {
   SWAP_GROUPS_API,
   SwapGroupLibraryJourney,
   type SwapGroupFields,
@@ -456,6 +460,65 @@ describe("swap group library integration", () => {
       expect(response.status).toBe(404);
       expect(await response.json()).toEqual({ status: "not-found" });
       expect(await swapGroups.swapGroupRows()).toEqual([fruit]);
+    });
+  });
+
+  describe("the coach's Nutrition page", () => {
+    it("shows each food's group, a dash for a food in none, and no group of another coach", async () => {
+      // arrange
+      await createGroup("Fruit", [foods.apple, foods.cherry]);
+      await createGroup("Snacks", []);
+      await swapGroups.createAccepted(OTHER_COACH_SESSION, {
+        name: "Tropical",
+        foodIds: [foods.othersMango.id],
+      });
+
+      // act
+      const response = await foodLibrary.openLibrary(COACH_SESSION);
+
+      // assert
+      expect(response.status).toBe(200);
+      const page = textNodesOf(await visibleDocument(response))
+        .filter((text) => text.length > 0)
+        .join(" ");
+      expect(page).toContain(
+        [
+          "Apple Carb 52 0.3g 14g 0.2g Fruit",
+          "banana Carb 52 0.3g 14g 0.2g —",
+          "Cherry Carb 52 0.3g 14g 0.2g Fruit",
+        ].join(" "),
+      );
+      expect(page).not.toContain("Tropical");
+    });
+
+    it("lists her groups and their foods A to Z whatever the letter case, leaving out archived foods", async () => {
+      // arrange
+      const snacks = await createGroup("Snacks", []);
+      const fruit = await createGroup("fruit", [
+        foods.cherry,
+        foods.banana,
+        foods.apple,
+      ]);
+      const dairy = await createGroup("Dairy", []);
+      await swapGroups.createAccepted(OTHER_COACH_SESSION, {
+        name: "Tropical",
+        foodIds: [foods.othersMango.id],
+      });
+      await foodLibrary.archive(foods.apple.id);
+
+      // act
+      const listed = await swapGroups.swapGroupsOnLibraryPage(COACH_SESSION);
+
+      // assert
+      expect(listed).toEqual([
+        { id: dairy.id, name: "Dairy", foodIds: [] },
+        {
+          id: fruit.id,
+          name: "fruit",
+          foodIds: [foods.banana.id, foods.cherry.id],
+        },
+        { id: snacks.id, name: "Snacks", foodIds: [] },
+      ]);
     });
   });
 

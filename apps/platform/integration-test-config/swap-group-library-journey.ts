@@ -1,4 +1,7 @@
-import { VISITOR } from "./food-library-journey";
+import type { SwapGroupView } from "~/bounded-contexts/programs/nutrition-library/public/swap-groups";
+
+import { LIBRARY_PAGE, VISITOR } from "./food-library-journey";
+import { pageDataIn } from "./page-data";
 import type { AccountSession, PlatformRig } from "./platform-rig";
 
 type Requester = AccountSession | typeof VISITOR;
@@ -18,6 +21,8 @@ export type SwapGroupRow = {
 };
 
 export const SWAP_GROUPS_API = "/api/coach/swap-groups";
+
+const LIBRARY_PAGE_ROUTE = "/ui/coach/nutrition/nutrition-page";
 
 const SWAP_GROUP_ROW_SELECTION = `select groups.id, groups.name,
   array(select foods.name::text from app.food_swap_group_members members
@@ -77,6 +82,17 @@ export class SwapGroupLibraryJourney {
     return this.send(requester, `${SWAP_GROUPS_API}/${swapGroupId}`, {
       method: "DELETE",
     });
+  }
+
+  async swapGroupsOnLibraryPage(
+    requester: AccountSession,
+  ): Promise<SwapGroupView[]> {
+    const page = await pageDataIn<{ swapGroups: SwapGroupView[] }>(
+      await this.send(requester, `${LIBRARY_PAGE}.data`, { method: "GET" }),
+      LIBRARY_PAGE_ROUTE,
+    );
+
+    return page.swapGroups;
   }
 
   swapGroupRows(): Promise<SwapGroupRow[]> {
