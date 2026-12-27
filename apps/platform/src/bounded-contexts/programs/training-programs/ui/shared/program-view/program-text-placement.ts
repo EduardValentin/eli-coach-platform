@@ -19,7 +19,6 @@ export type PlacedTexts = {
   lowEnergy: TextPart[];
   warmUp: TextPart[];
   coolDown: TemplateParagraph[];
-  nutrition: TextPart[];
   lifestyle: TextPart[];
 };
 
@@ -58,7 +57,7 @@ export function programTextPlacement(
   >,
   block: Block,
 ): PlacedTexts {
-  const { header, nutritionNotes, lifestyleNotes } = reading.content;
+  const { header, lifestyleNotes } = reading.content;
 
   return {
     plan: {
@@ -76,7 +75,6 @@ export function programTextPlacement(
     lowEnergy: part(guideText(reading, "lowEnergy"), null),
     warmUp: part(guideText(reading, "warmUp"), null),
     coolDown: paragraphsOf(guideText(reading, "coolDown")),
-    nutrition: part(nutritionNotes, null),
     lifestyle: part(lifestyleNotes, null),
   };
 }

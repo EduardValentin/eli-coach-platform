@@ -7,7 +7,7 @@ import { planReadingOf, programReadingOf } from "./program-reading";
 import {
   clampedWeekOfPlan,
   currentWeekOfPlan,
-  defaultWeekday,
+  openingWeekday,
   planOn,
   planWeekAt,
   weekViewAt,
@@ -167,23 +167,18 @@ describe("the sets of a week of the plan", () => {
 
 describe("the day a week opens on", () => {
   it.each([
-    ["today, when she trains today", "2026-12-16T10:00:00.000Z", 2, "wed"],
+    ["today", "2026-12-16T10:00:00.000Z", 2, "wed"],
+    ["today, when today is a rest day", "2026-12-15T10:00:00.000Z", 2, "tue"],
     [
-      "the next training day, when today is a rest day",
-      "2026-12-15T10:00:00.000Z",
-      2,
-      "wed",
-    ],
-    [
-      "the latest earlier training day, when none follows today",
-      "2026-12-17T10:00:00.000Z",
-      2,
-      "wed",
-    ],
-    [
-      "the first training day, in a week without today",
+      "its first day, in a week without today",
       "2026-12-16T10:00:00.000Z",
       3,
+      "fri",
+    ],
+    [
+      "its first day, before the plan starts",
+      "2026-12-03T10:00:00.000Z",
+      1,
       "fri",
     ],
   ])("is %s", (_case, now, weekOfPlan, weekday) => {
@@ -191,7 +186,7 @@ describe("the day a week opens on", () => {
     const reading = readingAt(now);
 
     // act
-    const day = defaultWeekday(weekViewAt(reading, weekOfPlan));
+    const day = openingWeekday(weekViewAt(reading, weekOfPlan));
 
     // assert
     expect(day).toBe(weekday);

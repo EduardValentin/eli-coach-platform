@@ -165,6 +165,7 @@
   --color-primary-foreground: var(--color-brand-primary-foreground);
   --color-primary-soft: var(--color-brand-primary-soft);
   --color-selected-cell-surface: var(--color-primary-soft);
+  --color-selected-day-edge: #890f48;
   --color-portal-accent: var(--color-brand-primary);
   --color-portal-accent-hover: var(--color-brand-primary-hover);
 
@@ -425,8 +426,10 @@
   --spacing-document-gap: var(--space-document-gap);
   --spacing-document-section: var(--space-document-section);
   --spacing-document-row: var(--size-document-row);
-  /* Below this width the week rail's seven touching cells wrap into rows of four. A container query needs the literal width. */
-  --container-rail-wrap: 19rem;
+  /* From this width the day strip names each day under its glyph. A container query needs the literal width. */
+  --container-day-names: 26rem;
+  /* From this width the program's week card and its day sit side by side. A container query needs the literal width. */
+  --container-program-columns: 60rem;
   /* From this width a set in the builder's Sets panel reads as one table line; below it, its fields stack under its title. A container query needs the literal width. */
   --container-set-line: 34rem;
   /* From this section width the nutrition section sets its heading, plate and list in two columns. A container query needs the literal width. */
@@ -552,6 +555,7 @@
   --color-primary-foreground: var(--color-primary-foreground);
   --color-primary-soft: var(--color-primary-soft);
   --color-selected-cell-surface: var(--color-selected-cell-surface);
+  --color-selected-day-edge: var(--color-selected-day-edge);
   --color-portal-accent: var(--color-portal-accent);
   --color-portal-accent-hover: var(--color-portal-accent-hover);
 
@@ -776,8 +780,8 @@
   --color-primary-hover: #2a2a2a;
   --color-primary-foreground: var(--color-text-inverted);
   --color-primary-soft: rgba(12, 12, 12, 0.08);
-  /* The coach's grey primary-soft would match a rest day's neutral fill, so a chosen cell keeps the base surface and its ring. */
   --color-selected-cell-surface: var(--color-surface-base);
+  --color-selected-day-edge: #000000;
   --color-focus-ring: var(--color-primary);
   --color-portal-accent: var(--color-text-secondary);
   --color-portal-accent-hover: var(--color-text-primary);
@@ -913,7 +917,7 @@
   }
 }
 
-/* The chosen cell of a row of cells: the week rail's selected day and the plan timeline's shown week. */
+/* The chosen cell of a row of cells: the plan timeline's shown week. */
 @utility selected-cell {
   border-color: var(--color-primary);
   background-color: var(--color-selected-cell-surface);

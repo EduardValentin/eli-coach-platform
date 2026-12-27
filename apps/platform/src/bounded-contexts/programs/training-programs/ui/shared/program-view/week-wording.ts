@@ -52,6 +52,10 @@ export function weekOfPlanText(
   return sheet.glance.weekOfPlan(week.weekOfPlan, week.totalWeeks);
 }
 
+export function planWeekText(week: WeekOfPlan): string {
+  return `Plan week ${week.weekOfPlan} of ${week.totalWeeks}`;
+}
+
 export function weekOfBlockText(
   week: WeekOfBlock,
   style: WeekOfBlockStyle,

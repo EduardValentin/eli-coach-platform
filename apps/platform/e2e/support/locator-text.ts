@@ -21,6 +21,19 @@ export async function clickUntil(
   await actUntil(() => target.click(), effect);
 }
 
+/** Leaves an open disclosure open, where another click would close it. */
+export async function expandIfCollapsed(trigger: Locator): Promise<void> {
+  await actUntil(
+    async () => {
+      if ((await trigger.getAttribute("aria-expanded")) === "false") {
+        await trigger.click();
+      }
+    },
+    (within) =>
+      expect(trigger).toHaveAttribute("aria-expanded", "true", within),
+  );
+}
+
 export function escapedPattern(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }

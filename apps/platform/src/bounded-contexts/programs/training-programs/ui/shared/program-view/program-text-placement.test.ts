@@ -206,7 +206,7 @@ describe("where the program's texts are placed", () => {
     );
   });
 
-  it("places the focus, the personal note, nutrition and lifestyle when they are written", () => {
+  it("places the focus, the personal note and lifestyle when they are written", () => {
     // act
     const texts = placedTexts(
       {},
@@ -217,7 +217,7 @@ describe("where the program's texts are placed", () => {
           personalNote: "",
         },
         nutritionNotes: "**Protein:** a palm at every meal.",
-        lifestyleNotes: "",
+        lifestyleNotes: "**Sleep:** eight hours a night.",
       },
     );
 
@@ -226,12 +226,23 @@ describe("where the program's texts are placed", () => {
       focus: [{ body: "Get stronger on the big lifts." }],
       note: [],
     });
-    expect(texts.nutrition).toEqual([
+    expect(texts.lifestyle).toEqual([
       {
         heading: null,
-        paragraphs: [{ lead: "Protein:", body: "a palm at every meal." }],
+        paragraphs: [{ lead: "Sleep:", body: "eight hours a night." }],
       },
     ]);
+    expect(texts).not.toHaveProperty("nutrition");
+  });
+
+  it("places no lifestyle when only nutrition is written", () => {
+    // act
+    const texts = placedTexts(
+      {},
+      { nutritionNotes: "**Protein:** a palm at every meal." },
+    );
+
+    // assert
     expect(texts.lifestyle).toEqual([]);
   });
 });

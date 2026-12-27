@@ -1,11 +1,5 @@
 import { Pencil, Route } from "lucide-react";
-import {
-  useRef,
-  useState,
-  type ComponentProps,
-  type ReactNode,
-  type RefObject,
-} from "react";
+import { useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 
 import {
@@ -24,26 +18,23 @@ import type {
 import { ArchivedMarkContext, type ArchivedMark } from "./archived-mark";
 import { DayPanel } from "./day-panel";
 import { ExerciseDetailProvider } from "./exercise-detail";
-import { NutritionLifestyle } from "./nutrition-lifestyle";
+import { LifestyleTexts } from "./lifestyle-texts";
 import { ProgramPlanSummary, type PlanVoice } from "./program-plan-summary";
 import { planStatusText, type ProgramReading } from "./program-reading";
-import {
-  programTextPlacement,
-  type PlacedTexts,
-} from "./program-text-placement";
+import { programTextPlacement } from "./program-text-placement";
 import { WeekCard } from "./week-card";
 import { WeekNav } from "./week-nav";
 import { WeekRailTabs } from "./week-rail";
-import type { WeekSelection } from "./week-selection";
+import type { ChosenDay, WeekSelection } from "./week-selection";
 import {
   clampedWeekOfPlan,
   currentWeekOfPlan,
-  defaultWeekday,
+  openingWeekday,
   weekViewAt,
   type WeekDay,
   type WeekView,
 } from "./week-view";
-import { blockName, weekOfBlockText, weekOfPlanText } from "./week-wording";
+import { blockName, planWeekText, weekOfBlockText } from "./week-wording";
 
 type ExerciseDetailFooter = ComponentProps<
   typeof ExerciseDetailProvider
@@ -51,12 +42,9 @@ type ExerciseDetailFooter = ComponentProps<
 
 export type UnwrittenBlock = { name: string; start: CalendarDay };
 
-type PlanPlacement = "before-week" | "after-week";
-
 type ProgramViewerProps = {
   reading: ProgramReading;
   selection: WeekSelection;
-  planPlacement: PlanPlacement;
   planVoice: PlanVoice;
   planNotice?: ReactNode;
   archivedMark: ArchivedMark;
@@ -68,18 +56,14 @@ type ProgramViewerProps = {
 
 const WEEK_HEADING_ID = "program-week";
 
-/** A rest day shows nothing, so a requested rest day falls back to the default day too. */
-function shownDayOf(
-  week: WeekView,
-  requested: Weekday | null,
-): WeekDay | undefined {
-  const chosen = week.days.find(
-    (day) => day.weekday === requested && day.plan.kind !== "rest",
-  );
+/** The week beside its day from the width that leaves both room; each column then measures itself. */
+const COLUMNS_CLASS =
+  "grid grid-cols-1 gap-4 @program-columns:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] @program-columns:items-start @program-columns:gap-6";
 
-  return (
-    chosen ?? week.days.find((day) => day.weekday === defaultWeekday(week))
-  );
+function shownDayOf(week: WeekView, requested: ChosenDay): WeekDay {
+  const shown = requested ?? openingWeekday(week);
+
+  return week.days.find((day) => day.weekday === shown) ?? week.days[0];
 }
 
 function UnwrittenBlockPanel({
@@ -101,53 +85,10 @@ function UnwrittenBlockPanel({
   );
 }
 
-type ProgramWeekCardProps = {
-  week: WeekView;
-  texts: PlacedTexts;
-  currentWeek: number;
-  note: string | null;
-  rail: ReactNode;
-  headingRef: RefObject<HTMLHeadingElement | null>;
-  onChange: (weekOfPlan: number) => void;
-  onFocusHeading: () => void;
-};
-
-function ProgramWeekCard({
-  week,
-  texts,
-  currentWeek,
-  note,
-  rail,
-  headingRef,
-  onChange,
-  onFocusHeading,
-}: ProgramWeekCardProps) {
-  return (
-    <WeekCard
-      nav={
-        <WeekNav
-          currentWeekOfPlan={currentWeek}
-          headingId={WEEK_HEADING_ID}
-          note={note}
-          headingRef={headingRef}
-          onChange={onChange}
-          onFocusHeading={onFocusHeading}
-          texts={texts.blockAndSplit}
-          week={week}
-        />
-      }
-      rail={rail}
-      texts={texts.blockAndSplit}
-      week={week}
-    />
-  );
-}
-
 /** A published version read week by week; what differs between readers is passed in. */
 export function ProgramViewer({
   reading,
   selection,
-  planPlacement,
   planVoice,
   planNotice,
   archivedMark,
@@ -169,12 +110,10 @@ export function ProgramViewer({
       week: weekOfPlan === currentWeek ? null : weekOfPlan,
       day: null,
     });
-    setAnnouncement(
-      `${weekOfPlanText(next)}, ${weekOfBlockText(next, "long")}`,
-    );
+    setAnnouncement(`${planWeekText(next)}, ${weekOfBlockText(next, "long")}`);
   }
 
-  /** A week of an unwritten block remounts the card, so focus moves only once the chosen week has rendered. */
+  /** An arrow that leaves the card hands its focus to the heading, so the chosen week renders before focus moves. */
   function commitWeekChange(weekOfPlan: number) {
     flushSync(() => changeWeek(weekOfPlan));
   }
@@ -189,65 +128,49 @@ export function ProgramViewer({
     focusWeekHeading();
   }
 
-  const plan = (
-    <>
-      <SettingsSection headingId="program-plan" icon={Route} title="Plan">
-        <SettingsBody>
-          <ProgramPlanSummary
-            calendar={reading.calendar}
-            lead={texts.plan}
-            notice={planNotice}
-            voice={planVoice}
-            plan={reading.plan}
-            shownWeek={week.weekOfPlan}
-            today={reading.today}
-            weekAction={{
-              kind: "select",
-              label: "Show in the week card",
-              onSelect: showWeek,
-            }}
-          />
-        </SettingsBody>
-      </SettingsSection>
-      <NutritionLifestyle texts={texts} />
-    </>
-  );
-
   return (
     <ArchivedMarkContext.Provider value={archivedMark}>
       <ExerciseDetailProvider footer={exerciseDetailFooter}>
-        <div className="@container grid grid-cols-1 gap-6 lg:gap-8">
-          {planPlacement === "before-week" && plan}
-          <section
-            aria-labelledby={WEEK_HEADING_ID}
-            className="grid grid-cols-1 gap-3"
+        <div className="@container grid grid-cols-1 gap-6">
+          <Tabs
+            className={COLUMNS_CLASS}
+            onValueChange={(day) => selection.choose({ day: day as Weekday })}
+            value={shownDay.weekday}
+            variant="rail"
           >
-            {week.isWritten && shownDay ? (
-              <Tabs
-                className="gap-3"
-                onValueChange={(day) =>
-                  selection.choose({ day: day as Weekday })
-                }
-                value={shownDay.weekday}
-                variant="rail"
-              >
-                <ProgramWeekCard
-                  currentWeek={currentWeek}
-                  note={planStatusText(reading)}
-                  headingRef={headingRef}
-                  onChange={commitWeekChange}
-                  onFocusHeading={focusWeekHeading}
-                  rail={
-                    <WeekRailTabs
-                      days={week.days}
-                      label={`Days of ${weekOfPlanText(week).toLowerCase()}`}
-                      restDays="inert"
-                      wrap="narrow-rows"
+            <div className="@container">
+              <section aria-labelledby={WEEK_HEADING_ID}>
+                <WeekCard
+                  nav={
+                    <WeekNav
+                      currentWeekOfPlan={currentWeek}
+                      headingId={WEEK_HEADING_ID}
+                      headingRef={headingRef}
+                      note={planStatusText(reading)}
+                      onChange={commitWeekChange}
+                      onFocusHeading={focusWeekHeading}
+                      texts={texts.blockAndSplit}
+                      week={week}
                     />
                   }
-                  texts={texts}
+                  rail={
+                    week.isWritten && (
+                      <WeekRailTabs
+                        days={week.days}
+                        label={`Days of ${planWeekText(week).toLowerCase()}`}
+                      />
+                    )
+                  }
+                  texts={texts.blockAndSplit}
                   week={week}
                 />
+                <p className="sr-only" role="status">
+                  {announcement}
+                </p>
+              </section>
+            </div>
+            <div className="@container">
+              {week.isWritten ? (
                 <TabsContent value={shownDay.weekday}>
                   <DayPanel
                     context={{ reading, week, texts }}
@@ -255,19 +178,7 @@ export function ProgramViewer({
                     key={`${week.weekOfPlan}-${shownDay.weekday}`}
                   />
                 </TabsContent>
-              </Tabs>
-            ) : (
-              <>
-                <ProgramWeekCard
-                  currentWeek={currentWeek}
-                  note={planStatusText(reading)}
-                  headingRef={headingRef}
-                  onChange={commitWeekChange}
-                  onFocusHeading={focusWeekHeading}
-                  rail={null}
-                  texts={texts}
-                  week={week}
-                />
+              ) : (
                 <UnwrittenBlockPanel
                   action={unwrittenAction}
                   description={unwrittenDescription({
@@ -275,14 +186,31 @@ export function ProgramViewer({
                     start: week.blockStart,
                   })}
                 />
-              </>
-            )}
-            <p className="sr-only" role="status">
-              {announcement}
-            </p>
-          </section>
-          {planPlacement === "after-week" && plan}
-          {versions}
+              )}
+              <LifestyleTexts parts={texts.lifestyle} />
+            </div>
+          </Tabs>
+          <div className="grid grid-cols-1 gap-4">
+            <SettingsSection headingId="program-plan" icon={Route} title="Plan">
+              <SettingsBody>
+                <ProgramPlanSummary
+                  calendar={reading.calendar}
+                  lead={texts.plan}
+                  notice={planNotice}
+                  voice={planVoice}
+                  plan={reading.plan}
+                  shownWeek={week.weekOfPlan}
+                  today={reading.today}
+                  weekAction={{
+                    kind: "select",
+                    label: "Show in the week card",
+                    onSelect: showWeek,
+                  }}
+                />
+              </SettingsBody>
+            </SettingsSection>
+            {versions}
+          </div>
         </div>
       </ExerciseDetailProvider>
     </ArchivedMarkContext.Provider>

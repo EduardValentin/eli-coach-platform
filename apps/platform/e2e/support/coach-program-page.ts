@@ -2,7 +2,7 @@ import { expect, type Locator, type Page } from "@playwright/test";
 
 import { programPagePath } from "~/bounded-contexts/programs/training-programs/public/paths";
 
-import { clickUntil, escapedPattern } from "./locator-text";
+import { clickUntil, escapedPattern, expandIfCollapsed } from "./locator-text";
 import { WEEKDAYS, type Weekday } from "./session-library";
 import { expectNoShownSetWeight, expectShownSetWeight } from "./shown-day-sets";
 
@@ -31,6 +31,18 @@ export class CoachProgramPage {
     return this.page.getByRole("region", { name: "Versions", exact: true });
   }
 
+  private async openVersions(): Promise<void> {
+    await expandIfCollapsed(
+      this.versions.getByRole("button", { name: "Versions", exact: true }),
+    );
+  }
+
+  private versionRow(version: number): Locator {
+    return this.versions.getByRole("listitem").filter({
+      has: this.page.getByText(`Version ${version}`, { exact: true }),
+    });
+  }
+
   private get buildProgramLink(): Locator {
     return this.page.getByRole("link", { name: "Build program", exact: true });
   }
@@ -45,7 +57,7 @@ export class CoachProgramPage {
 
   private weekHeading(week: number, weeks: number): Locator {
     return this.page.getByRole("heading", {
-      name: `Week ${week} of ${weeks}`,
+      name: `Plan week ${week} of ${weeks}`,
       exact: true,
     });
   }
@@ -338,6 +350,7 @@ export class CoachProgramPage {
 
   /** Newest first, as the list reads. */
   async expectVersions(listed: readonly ListedVersion[]): Promise<void> {
+    await this.openVersions();
     const rows = this.versions.getByRole("listitem");
 
     await expect(rows).toHaveCount(listed.length);
@@ -348,14 +361,8 @@ export class CoachProgramPage {
   }
 
   async expectVersionNote(version: number, text: string): Promise<void> {
-    await expect(
-      this.versions
-        .getByRole("listitem")
-        .filter({
-          has: this.page.getByText(`Version ${version}`, { exact: true }),
-        })
-        .getByText(text),
-    ).toBeVisible();
+    await this.openVersions();
+    await expect(this.versionRow(version).getByText(text)).toBeVisible();
   }
 
   async expectNoWhatChangedNotice(): Promise<void> {
@@ -368,6 +375,7 @@ export class CoachProgramPage {
   }
 
   async expectVersionListed(version: number): Promise<void> {
+    await this.openVersions();
     const listed = this.versions
       .getByRole("listitem")
       .filter({ hasText: `Version ${version}` });

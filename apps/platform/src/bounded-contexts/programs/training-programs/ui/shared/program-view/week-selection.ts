@@ -6,7 +6,10 @@ import {
   type Weekday,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
-type WeekChoice = { week: number | null; day: Weekday | null };
+/** `not-a-weekday` is a day the address names that no week has. */
+export type ChosenDay = Weekday | "not-a-weekday" | null;
+
+type WeekChoice = { week: number | null; day: ChosenDay };
 
 /** The week and day a reader chose; `null` leaves the choice to the week the page opens on and its default day. */
 export type WeekSelection = WeekChoice & {
@@ -19,8 +22,10 @@ type ChoiceOnLocation = { locationKey: string; choice: WeekChoice };
 const WEEK_PARAM = "week";
 const DAY_PARAM = "day";
 
-function weekdayOf(value: string | null): Weekday | null {
-  return WEEKDAYS.find((weekday) => weekday === value) ?? null;
+function dayOf(value: string | null): ChosenDay {
+  if (value === null || value.trim() === "") return null;
+
+  return WEEKDAYS.find((weekday) => weekday === value) ?? "not-a-weekday";
 }
 
 function weekOf(value: string | null): number | null {
@@ -39,7 +44,7 @@ function choiceIn(search: string): WeekChoice {
 
   return {
     week: weekOf(params.get(WEEK_PARAM)),
-    day: weekdayOf(params.get(DAY_PARAM)),
+    day: dayOf(params.get(DAY_PARAM)),
   };
 }
 

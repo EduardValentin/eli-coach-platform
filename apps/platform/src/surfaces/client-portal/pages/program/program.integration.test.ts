@@ -279,7 +279,7 @@ describe("her Program page", () => {
       const document = await visibleDocument(response);
       const page = textNodesOf(document);
       expect(page).toEqual(
-        expect.arrayContaining(["Program", "Week 2 of 11", "Plan"]),
+        expect.arrayContaining(["Program", "Plan week 2 of 11", "Plan"]),
       );
       expect(page).not.toContain(ON_ITS_WAY);
     });
@@ -296,7 +296,7 @@ describe("her Program page", () => {
       const page = await shown(response);
       expect(response.status).toBe(200);
       expect(page).not.toContain(documentWordingOf("ro").glance.heading);
-      expect(page).toContain("Week 2 of 11");
+      expect(page).toContain("Plan week 2 of 11");
     });
 
     it("serves only the exercises her version uses", async () => {
@@ -513,7 +513,7 @@ describe("her Program page", () => {
       expect(body).not.toContain("Versions");
     });
 
-    it("lists the published versions and nothing of a later draft whose content differs", async () => {
+    it("offers her versions and nothing of a later draft whose content differs", async () => {
       // arrange
       const squat = await library.createAccepted(COACH_SESSION, BACK_SQUAT);
       const clientId = await programs.beginnerPlanPublishedOn(
@@ -532,12 +532,10 @@ describe("her Program page", () => {
 
       // act
       const body = await (await programs.openOwnProgram(ANA_OWN)).text();
+      const versions = await programs.ownProgramVersionNumbers(ANA_OWN);
 
       // assert
-      expect(body).toContain("Versions");
-      expect(body).toContain("Version 2");
-      expect(body).toContain("Version 1");
-      expect(body).not.toContain("Version 3");
+      expect(versions).toEqual([1, 2]);
       expect(body).not.toContain("draft-only-block");
     });
 
@@ -578,7 +576,7 @@ describe("her Program page", () => {
       expect(page).toContain("What changed:");
       expect(page).toContain("Squats moved to Friday.");
       expect(page.indexOf("What changed:")).toBeLessThan(
-        page.search(/Week \d+ of \d+/),
+        page.search(/Plan week \d+ of \d+/),
       );
     });
 
@@ -614,9 +612,10 @@ describe("her Program page", () => {
 
       // act
       const page = await shown(await programs.openOwnProgram(ANA_OWN));
+      const versions = await programs.ownProgramVersionNumbers(ANA_OWN);
 
       // assert
-      expect(page).toContain("Version 3");
+      expect(versions).toEqual([1, 2, 3]);
       expect(page).not.toContain("What changed:");
     });
 
@@ -645,9 +644,11 @@ describe("her Program page", () => {
 
       // assert
       for (const session of [ANA_OWN, ANA_SECOND]) {
-        const page = await shown(await programs.openOwnProgram(session));
+        const body = await (await programs.openOwnProgram(session)).text();
+        const page = textNodesOf(body.split("<script")[0]).join(" ");
         expect(page).not.toContain("What changed:");
-        expect(page).toContain("Squats moved to Friday.");
+        expect(page).toContain("Versions");
+        expect(body).toContain("Squats moved to Friday.");
       }
     });
 

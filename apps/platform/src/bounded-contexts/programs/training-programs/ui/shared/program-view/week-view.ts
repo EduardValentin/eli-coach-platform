@@ -153,18 +153,8 @@ export function weekViewAt(
   };
 }
 
-function isTrainingDay(day: WeekDay): boolean {
-  return day.plan.kind !== "rest";
-}
+export function openingWeekday(week: WeekView): Weekday {
+  const today = week.days.find((day) => day.isToday);
 
-/** Today when she trains today, else the nearest training day after it, else the latest one before it; the first training day of a week without today. */
-export function defaultWeekday(week: WeekView): Weekday | null {
-  const from = Math.max(
-    week.days.findIndex((day) => day.isToday),
-    0,
-  );
-  const upcoming = week.days.slice(from).find(isTrainingDay);
-  const earlier = week.days.slice(0, from).reverse().find(isTrainingDay);
-
-  return (upcoming ?? earlier)?.weekday ?? null;
+  return (today ?? week.days[0]).weekday;
 }

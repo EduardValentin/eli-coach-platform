@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, type LucideIcon } from "lucide-react";
 import type { MouseEvent, RefObject } from "react";
 
 import { cn, WIDGET_TITLE_CLASS } from "~/shared/design-system/lib";
@@ -10,17 +10,15 @@ import {
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
 
 import { BlockNumber } from "./block-number";
-import { dayRangeText } from "./calendar-days";
+import { datedRangeText } from "./calendar-days";
 import { InlineTextButton } from "./inline-text-button";
 import { TargetsSummary } from "./targets-summary";
 import { TextDisclosureTrigger } from "./text-disclosure";
 import type { TextPart } from "./program-text";
 import { type WeekView } from "./week-view";
-import { weekOfBlockText, weekOfPlanText } from "./week-wording";
+import { planWeekText, weekOfBlockText } from "./week-wording";
 
 export const WEEK_TEXTS = "block-and-split";
-
-const SUPPORTING_TEXT_CLASS = "text-sm text-text-secondary";
 
 type WeekNavProps = {
   week: WeekView;
@@ -38,7 +36,7 @@ function splitLabel(block: Block): string {
 }
 
 function rangeOf({ days }: WeekView): string {
-  return dayRangeText(days[0].date, days[days.length - 1].date);
+  return datedRangeText(days[0].date, days[days.length - 1].date);
 }
 
 function dailyStepsText(block: Block): string {
@@ -69,19 +67,34 @@ function SplitName({
 
 function BlockLine({ week }: { week: WeekView }) {
   return (
-    <p
-      className={cn(
-        SUPPORTING_TEXT_CLASS,
-        "flex flex-wrap items-center gap-x-3 gap-y-2",
-      )}
-    >
-      <span className="flex items-center gap-2">
+    <p className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-text-primary">
+      <span className="flex items-center gap-3">
         <BlockNumber block={week.block} index={week.blockIndex} size="xs" />
-        <span className="@max-3xl:hidden">{weekOfBlockText(week, "long")}</span>
-        <span className="@3xl:hidden">{weekOfBlockText(week, "short")}</span>
+        {weekOfBlockText(week, "short")}
       </span>
       {week.calibration && <Badge tone="muted">Calibration week</Badge>}
     </p>
+  );
+}
+
+type WeekArrowProps = {
+  label: string;
+  icon: LucideIcon;
+  className: string;
+  onClick: (event: MouseEvent<HTMLButtonElement>) => void;
+};
+
+function WeekArrow({ label, icon: Icon, className, onClick }: WeekArrowProps) {
+  return (
+    <Button
+      aria-label={label}
+      className={cn("@day-names:size-(--size-control-sm)", className)}
+      onClick={onClick}
+      size="icon-md"
+      variant="ghost"
+    >
+      <Icon aria-hidden="true" className="size-5" />
+    </Button>
   );
 }
 
@@ -105,14 +118,22 @@ export function WeekNav({
   function stepWeek(event: MouseEvent<HTMLButtonElement>, weekOfPlan: number) {
     const arrow = event.currentTarget;
     onChange(weekOfPlan);
-    if (arrow.isConnected && !arrow.disabled) return;
+    if (arrow.isConnected) return;
     onFocusHeading();
   }
 
   return (
-    <div className="grid gap-4">
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3">
-        <div className="grid gap-0.5">
+    <div className="grid grid-cols-1 gap-3 px-1">
+      <div className="grid grid-cols-[var(--size-control-md)_minmax(0,1fr)_var(--size-control-md)] items-start @day-names:grid-cols-[var(--size-control-sm)_minmax(0,1fr)_var(--size-control-sm)]">
+        {week.weekOfPlan > 1 && (
+          <WeekArrow
+            className="col-start-1"
+            icon={ChevronLeft}
+            label="Previous week"
+            onClick={(event) => stepWeek(event, week.weekOfPlan - 1)}
+          />
+        )}
+        <div className="col-start-2 grid justify-items-center text-center">
           <h2
             className={cn(
               WIDGET_TITLE_CLASS,
@@ -122,44 +143,31 @@ export function WeekNav({
             ref={headingRef}
             tabIndex={-1}
           >
-            {weekOfPlanText(week)}
+            {planWeekText(week)}
           </h2>
-          <div
-            className={cn(
-              SUPPORTING_TEXT_CLASS,
-              "flex flex-wrap items-center gap-x-4 gap-y-3",
-            )}
-          >
-            <p className="tabular-nums">{rangeOf(week)}</p>
-            {awayFromCurrentWeek && (
-              <InlineTextButton leading="return" onClick={returnToCurrentWeek}>
-                This week
-              </InlineTextButton>
-            )}
-          </div>
+          <p className="text-[0.8125rem]/5 text-text-secondary tabular-nums">
+            {rangeOf(week)}
+          </p>
+          {awayFromCurrentWeek && (
+            <InlineTextButton
+              className="mt-1"
+              leading="return"
+              onClick={returnToCurrentWeek}
+            >
+              This week
+            </InlineTextButton>
+          )}
         </div>
-        <div className="flex items-center gap-4">
-          <Button
-            aria-label="Previous week"
-            disabled={week.weekOfPlan === 1}
-            onClick={(event) => stepWeek(event, week.weekOfPlan - 1)}
-            size="icon-sm"
-            variant="ghost"
-          >
-            <ChevronLeft aria-hidden="true" className="size-5" />
-          </Button>
-          <Button
-            aria-label="Next week"
-            disabled={week.weekOfPlan === week.totalWeeks}
+        {week.weekOfPlan < week.totalWeeks && (
+          <WeekArrow
+            className="col-start-3"
+            icon={ChevronRight}
+            label="Next week"
             onClick={(event) => stepWeek(event, week.weekOfPlan + 1)}
-            size="icon-sm"
-            variant="ghost"
-          >
-            <ChevronRight aria-hidden="true" className="size-5" />
-          </Button>
-        </div>
+          />
+        )}
       </div>
-      <div className="grid gap-2">
+      <div className="grid gap-2 px-1">
         <BlockLine week={week} />
         {week.isWritten && (
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
@@ -172,7 +180,7 @@ export function WeekNav({
             />
           </div>
         )}
-        {note && <p className={SUPPORTING_TEXT_CLASS}>{note}</p>}
+        {note && <p className="text-sm text-text-secondary">{note}</p>}
       </div>
     </div>
   );

@@ -133,7 +133,7 @@ function DayAidTriggers({ aids }: { aids: readonly DayAid[] }) {
   if (aids.length === 0) return null;
 
   return (
-    <div className="flex flex-wrap gap-x-6 gap-y-9">
+    <div className="mt-1 flex flex-wrap gap-x-6 gap-y-9">
       {aids.map((aid) => (
         <TextDisclosureTrigger key={aid} value={aid}>
           {AID_LABELS[aid]}
@@ -152,7 +152,7 @@ function DayHeader({ day, aids }: DayHeaderProps) {
   const length = dayLengthOf(day.plan)?.shown;
 
   return (
-    <div className={cn(DAY_GUTTER_CLASS, "pt-4 pb-2 @3xl:pt-6 @3xl:pb-3")}>
+    <div className={cn(DAY_GUTTER_CLASS, "py-4 @md:py-5")}>
       <p
         className={cn(
           EYEBROW_CLASS,
@@ -167,15 +167,17 @@ function DayHeader({ day, aids }: DayHeaderProps) {
         )}
         {dayDateText(day)}
       </p>
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 pb-1">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h3
-          className="font-heading text-2xl tracking-tight text-text-primary"
+          className="min-w-0 font-heading text-[1.375rem]/7 tracking-tight wrap-anywhere text-text-primary @md:text-[1.75rem]/9"
           id={dayHeadingId(day.weekday)}
         >
           {dayPlanName(day.plan)}
         </h3>
         {length && (
-          <p className="text-sm text-text-secondary tabular-nums">{length}</p>
+          <p className="text-md whitespace-nowrap text-text-primary tabular-nums">
+            {length}
+          </p>
         )}
       </div>
       <DayAidTriggers aids={aids} />

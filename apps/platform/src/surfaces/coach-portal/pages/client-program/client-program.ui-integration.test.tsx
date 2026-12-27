@@ -60,7 +60,7 @@ describe("the coach's client program page", () => {
       examplePublishedPage({ now: "2026-12-16T10:00:00.000Z" }),
     );
     renderProgramRoute(load);
-    await screen.findByRole("heading", { level: 2, name: "Week 2 of 11" });
+    await screen.findByRole("heading", { level: 2, name: "Plan week 2 of 11" });
 
     // act
     await user.click(screen.getByRole("button", { name: "Next week" }));
@@ -74,7 +74,7 @@ describe("the coach's client program page", () => {
     // assert
     expect(window.location.search).toBe("");
     expect(
-      screen.getByRole("heading", { level: 2, name: "Week 2 of 11" }),
+      screen.getByRole("heading", { level: 2, name: "Plan week 2 of 11" }),
     ).toBeInTheDocument();
     expect(load).toHaveBeenCalledTimes(1);
   });

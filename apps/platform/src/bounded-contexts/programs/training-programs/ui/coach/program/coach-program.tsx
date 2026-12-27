@@ -122,7 +122,6 @@ function PublishedProgram({
           <UpcomingBlockWarnings plan={page.plan} timeZone={timeZone} />
         )
       }
-      planPlacement="before-week"
       planVoice="coach"
       reading={programReadingOf(page, timeZone)}
       selection={selection}
