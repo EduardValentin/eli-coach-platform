@@ -544,15 +544,29 @@ describe("the week and day in the address", () => {
     expect(openedDay()).toHaveAccessibleName("Rest");
   });
 
-  it("shows the default day for a value that is not a weekday", async () => {
+  it.each([
+    [
+      "the current week's first day for a day that is not a weekday",
+      "/?day=abc",
+      /^Friday 11 December/,
+    ],
+    [
+      "another week's first day for a day that is not a weekday",
+      "/?week=3&day=abc",
+      /^Friday 18 December/,
+    ],
+    ["today for an empty day", "/?day=", /^Wednesday 16 December/],
+  ])("opens %s", async (_case, address, day) => {
     // arrange, act
     await renderPage(
       examplePublishedPage({ now: WEDNESDAY_16_DECEMBER }),
-      "/?day=abc",
+      address,
     );
 
     // assert
-    expect(openedDay()).toHaveAccessibleName("Easy walk");
+    expect(screen.getByRole("tab", { selected: true })).toHaveAccessibleName(
+      day,
+    );
   });
 
   it("replaces the address with each choice, keeps its other parameters, and drops the day when the week changes", async () => {

@@ -34,7 +34,7 @@ import {
 import { WeekCard } from "./week-card";
 import { WeekNav } from "./week-nav";
 import { WeekRailTabs } from "./week-rail";
-import type { WeekSelection } from "./week-selection";
+import type { DayChoice, WeekSelection } from "./week-selection";
 import {
   clampedWeekOfPlan,
   currentWeekOfPlan,
@@ -68,10 +68,10 @@ type ProgramViewerProps = {
 
 const WEEK_HEADING_ID = "program-week";
 
-function shownDayOf(week: WeekView, requested: Weekday | null): WeekDay {
-  const weekday = requested ?? openingWeekday(week);
+function shownDayOf(week: WeekView, requested: DayChoice): WeekDay {
+  const shown = requested ?? openingWeekday(week);
 
-  return week.days.find((day) => day.weekday === weekday) ?? week.days[0];
+  return week.days.find((day) => day.weekday === shown) ?? week.days[0];
 }
 
 function UnwrittenBlockPanel({
