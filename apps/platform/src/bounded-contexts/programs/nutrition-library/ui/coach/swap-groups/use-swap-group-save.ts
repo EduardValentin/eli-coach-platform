@@ -1,6 +1,4 @@
 import type { SwapGroupDraftProblems } from "~/bounded-contexts/programs/nutrition-library/domain/nutrition";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { useFetcher, useRevalidator } from "react-router";
 
 import {
   NUTRITION_LIBRARY_API_PATHS,
@@ -12,6 +10,8 @@ import {
   swapGroupSavedAnswerSchema,
   type SwapGroupRequest,
 } from "~/bounded-contexts/programs/nutrition-library/public/swap-groups";
+
+import { useSwapGroupRequest } from "./use-swap-group-request";
 
 export type SwapGroupSaveOutcome =
   | { status: "saved"; swapGroupId: string }
@@ -40,44 +40,13 @@ function outcomeOf(answer: unknown): SwapGroupSaveOutcome {
 export function useSwapGroupSave(
   onSettled: (outcome: SwapGroupSaveOutcome) => void,
 ) {
-  const { data, state, submit } = useFetcher<unknown>();
-  const { revalidate } = useRevalidator();
-  const [saving, setSaving] = useState(false);
-  const settledAnswer = useRef<unknown>(undefined);
-
-  const settle = useEffectEvent((outcome: SwapGroupSaveOutcome) => {
-    setSaving(false);
-    onSettled(outcome);
+  const { pending: saving, send } = useSwapGroupRequest({
+    outcomeOf,
+    onSettled,
   });
 
-  // The outcome is handed over once the page shows what the server holds. The
-  // router has read the page again by the time a save that went through leaves
-  // the fetcher idle. It does not after a refusal, which comes from a change
-  // the page has not read.
-  useEffect(() => {
-    if (
-      state !== "idle" ||
-      data === undefined ||
-      data === settledAnswer.current
-    ) {
-      return;
-    }
-
-    settledAnswer.current = data;
-    const outcome = outcomeOf(data);
-
-    if (outcome.status === "refused" || outcome.status === "not-found") {
-      void revalidate().finally(() => settle(outcome));
-    } else {
-      settle(outcome);
-    }
-  }, [data, revalidate, state]);
-
   const save = (swapGroupId: string | null, request: SwapGroupRequest) => {
-    if (saving) return;
-
-    setSaving(true);
-    void submit(request, {
+    send(request, {
       action:
         swapGroupId === null
           ? NUTRITION_LIBRARY_API_PATHS.swapGroups

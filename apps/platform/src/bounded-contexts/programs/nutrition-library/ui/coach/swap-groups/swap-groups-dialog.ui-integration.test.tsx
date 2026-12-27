@@ -2,26 +2,10 @@
 
 import "@testing-library/jest-dom/vitest";
 
-import { Toaster } from "~/shared/design-system/toast";
-import {
-  cleanup,
-  render,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
-import userEvent, { type UserEvent } from "@testing-library/user-event";
-import { MotionConfig } from "motion/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
+import type { UserEvent } from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
-import {
-  createMemoryRouter,
-  data,
-  RouterProvider,
-  type ActionFunctionArgs,
-  type ClientActionFunction,
-  type ClientActionFunctionArgs,
-} from "react-router";
 import {
   afterAll,
   afterEach,
@@ -33,11 +17,7 @@ import {
   vi,
 } from "vitest";
 
-import { clientAction as editSwapGroup } from "~/bounded-contexts/programs/nutrition-library/adapters/inbound/http/swap-groups/swap-group";
-import { clientAction as createSwapGroup } from "~/bounded-contexts/programs/nutrition-library/adapters/inbound/http/swap-groups/swap-groups";
-import type { FoodView } from "~/bounded-contexts/programs/nutrition-library/public/foods";
 import {
-  COACH_NUTRITION_PATH,
   COACH_RECIPES_PATH,
   NUTRITION_LIBRARY_API_PATHS,
   swapGroupPath,
@@ -46,50 +26,30 @@ import type {
   SwapGroupRequest,
   SwapGroupView,
 } from "~/bounded-contexts/programs/nutrition-library/public/swap-groups";
-import NutritionRoute, {
-  shouldRevalidate,
-} from "~/bounded-contexts/programs/nutrition-library/ui/coach/nutrition/nutrition-page";
+import {
+  ALMONDS,
+  APPLE,
+  BANANA,
+  DAIRY,
+  FOODS,
+  FRUIT,
+  GREEK_YOGURT,
+  listedGroups,
+  NUTS,
+  openSwapGroups,
+  PEAR,
+  renderNutritionPage,
+  stubBrowserApisOfOverlays,
+  swapGroupCells,
+  type SwapGroupLibrary,
+} from "~test-support/swap-groups-page";
 import { matchesNarrowerThan, stubMatchMedia } from "~test-support/viewport";
-
-type Library = { foods: FoodView[]; swapGroups: SwapGroupView[] };
 
 type SentSave = { method: string; path: string; body: SwapGroupRequest };
 
 type Answer = () => Response | Promise<Response>;
 
 const PHONE_WIDTH = 390;
-const FIRST_REFUSED_STATUS = 400;
-const READ_DELAY_MS = 10;
-
-const ALMONDS = foodOf("a1a1a1a1-1111-4111-8111-111111111111", "Almonds", 579);
-const APPLE = foodOf("a2a2a2a2-2222-4222-8222-222222222222", "Apple", 52);
-const BANANA = foodOf("a3a3a3a3-3333-4333-8333-333333333333", "Banana", 89);
-const GREEK_YOGURT = foodOf(
-  "a4a4a4a4-4444-4444-8444-444444444444",
-  "Greek yogurt",
-  73,
-);
-const PEAR = foodOf("a5a5a5a5-5555-4555-8555-555555555555", "Pear", 57);
-
-const FOODS = [ALMONDS, APPLE, BANANA, GREEK_YOGURT, PEAR];
-
-const DAIRY: SwapGroupView = {
-  id: "b1b1b1b1-1111-4111-8111-111111111111",
-  name: "Dairy",
-  foodIds: [GREEK_YOGURT.id],
-};
-
-const FRUIT: SwapGroupView = {
-  id: "b2b2b2b2-2222-4222-8222-222222222222",
-  name: "Fruit",
-  foodIds: [APPLE.id, BANANA.id, PEAR.id],
-};
-
-const NUTS: SwapGroupView = {
-  id: "b3b3b3b3-3333-4333-8333-333333333333",
-  name: "Nuts",
-  foodIds: [],
-};
 
 const NEW_GROUP_ID = "b4b4b4b4-4444-4444-8444-444444444444";
 
@@ -104,22 +64,12 @@ const NO_MATCH = "No foods match your search";
 
 const server = setupServer();
 
-let library: Library;
+let library: SwapGroupLibrary;
 let sent: SentSave[];
 
 beforeAll(() => {
   server.listen({ onUnhandledRequest: "error" });
-  Element.prototype.scrollIntoView = () => {};
-  Element.prototype.hasPointerCapture = () => false;
-  Element.prototype.releasePointerCapture = () => {};
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      disconnect() {}
-      observe() {}
-      unobserve() {}
-    },
-  );
+  stubBrowserApisOfOverlays();
 });
 
 beforeEach(() => {
@@ -207,20 +157,6 @@ describe("the Foods tab's swap groups", () => {
     expect(
       within(dialog).getByRole("button", { name: "New swap group" }),
     ).toBeEnabled();
-  });
-
-  it("holds nothing but Edit in a group's row menu", async () => {
-    // arrange
-    const user = await renderLibrary();
-    await openSwapGroups(user);
-
-    // act
-    await user.click(screen.getByRole("button", { name: "Actions for Fruit" }));
-
-    // assert
-    expect(
-      (await screen.findAllByRole("menuitem")).map((item) => item.textContent),
-    ).toEqual(["Edit"]);
   });
 
   it("returns focus to Swap groups when the list is closed", async () => {
@@ -1029,21 +965,6 @@ describe("a save that is on its way", () => {
   });
 });
 
-function foodOf(id: string, name: string, kcal: number): FoodView {
-  return {
-    id,
-    name,
-    category: "carb",
-    icon: "other",
-    kcal,
-    protein: 0,
-    carb: 0,
-    fat: 0,
-    defaultPortionGrams: 100,
-    tagIds: [],
-  };
-}
-
 // The stored groups as the server keeps them: a food is in one group, and the
 // groups are listed by name.
 function store(saved: SwapGroupView) {
@@ -1096,81 +1017,8 @@ function answerSavesOnceReleased(answer: Answer) {
   return { release };
 }
 
-// Single fetch hands the router each answer with its HTTP status, and a status
-// of 400 or more is what keeps the router from reloading the page by itself.
-function actionKeepingItsStatus(clientAction: ClientActionFunction) {
-  return async (args: ActionFunctionArgs) => {
-    let status = 200;
-    const answer: unknown = await clientAction({
-      ...args,
-      serverAction: (async () => {
-        const response = await fetch(args.request);
-        const isJson =
-          response.headers.get("Content-Type")?.includes("application/json") ??
-          false;
-        status = response.status;
-
-        if (status >= FIRST_REFUSED_STATUS && !isJson) throw response;
-
-        return response.json();
-      }) as ClientActionFunctionArgs["serverAction"],
-    });
-
-    return answer instanceof Response ? answer : data(answer, status);
-  };
-}
-
-// The page's data takes a moment to arrive, so a save is seen answered before
-// the page is read again.
-function aMomentOnTheWire(): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, READ_DELAY_MS));
-}
-
-async function renderLibrary(entry: string = COACH_NUTRITION_PATH) {
-  const router = createMemoryRouter(
-    [
-      {
-        Component: NutritionRoute,
-        loader: async () => {
-          await aMomentOnTheWire();
-
-          return {
-            foods: [...library.foods],
-            tags: [],
-            recipes: [],
-            swapGroups: [...library.swapGroups],
-          };
-        },
-        path: COACH_NUTRITION_PATH,
-        shouldRevalidate,
-      },
-      {
-        action: actionKeepingItsStatus(createSwapGroup),
-        path: NUTRITION_LIBRARY_API_PATHS.swapGroups,
-      },
-      {
-        action: actionKeepingItsStatus(editSwapGroup),
-        path: NUTRITION_LIBRARY_API_PATHS.swapGroup,
-      },
-    ],
-    { initialEntries: [entry] },
-  );
-
-  render(
-    <MotionConfig reducedMotion="always">
-      <RouterProvider router={router} />
-      <Toaster />
-    </MotionConfig>,
-  );
-  await screen.findByRole("heading", { level: 1, name: "Nutrition" });
-
-  return userEvent.setup();
-}
-
-async function openSwapGroups(user: UserEvent): Promise<HTMLElement> {
-  await user.click(screen.getByRole("button", { name: "Swap groups" }));
-
-  return screen.findByRole("dialog", { name: "Swap groups" });
+function renderLibrary(entry?: string) {
+  return renderNutritionPage(() => library, entry);
 }
 
 async function openNewGroup(user: UserEvent): Promise<HTMLElement> {
@@ -1222,26 +1070,5 @@ function listedFoods(): string[] {
 function tickedFoods(): string[] {
   return FOODS.map(({ name }) => name).filter(
     (name) => screen.queryByRole("checkbox", { checked: true, name }) !== null,
-  );
-}
-
-function listedGroups(): string[][] {
-  const dialog = screen.getByRole("dialog", { name: "Swap groups" });
-
-  return within(dialog)
-    .getAllByRole("listitem")
-    .map((row) =>
-      Array.from(row.querySelectorAll("p"), (line) => line.textContent ?? ""),
-    );
-}
-
-function swapGroupCells(): (string | undefined)[] {
-  const column = screen
-    .getAllByRole("columnheader")
-    .findIndex((header) => header.textContent === "Swap group");
-  const [, ...rows] = screen.getAllByRole("row");
-
-  return rows.map(
-    (row) => within(row).getAllByRole("cell")[column]?.textContent ?? undefined,
   );
 }

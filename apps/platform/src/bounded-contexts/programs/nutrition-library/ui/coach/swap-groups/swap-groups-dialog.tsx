@@ -3,7 +3,7 @@ import {
   SheetDialogHeader,
 } from "~/shared/design-system/layout";
 import type { RowMenuAction } from "~/shared/design-system/primitives";
-import { Pencil } from "lucide-react";
+import { Pencil, Trash2 } from "lucide-react";
 import {
   useEffect,
   useRef,
@@ -15,6 +15,7 @@ import {
 import type { FoodView } from "~/bounded-contexts/programs/nutrition-library/public/foods";
 import type { SwapGroupView } from "~/bounded-contexts/programs/nutrition-library/public/swap-groups";
 
+import { SwapGroupDeleteConfirmation } from "./swap-group-delete-confirmation";
 import { SwapGroupForm } from "./swap-group-form";
 import { SwapGroupList } from "./swap-group-list";
 
@@ -24,6 +25,8 @@ type Dismissal = NonNullable<
 
 type View =
   { showing: "list" } | { showing: "form"; swapGroup: SwapGroupView | null };
+
+type Deletion = { swapGroup: SwapGroupView; confirming: boolean };
 
 type FocusTarget =
   | { on: "title" }
@@ -59,7 +62,9 @@ export function SwapGroupsDialog({
   const newSwapGroup = useRef<HTMLButtonElement>(null);
   const rowMenus = useRef(new Map<string, HTMLButtonElement>());
   const focusAfterChange = useRef<FocusTarget | null>(null);
+  const focusAfterDeletion = useRef<HTMLElement>(null);
   const [view, setView] = useState<View>(LIST);
+  const [deletion, setDeletion] = useState<Deletion | null>(null);
   const [dismissal, setDismissal] = useState<Dismissal>("allowed");
   const [shownOpen, setShownOpen] = useState(open);
 
@@ -93,12 +98,27 @@ export function SwapGroupsDialog({
     setView(next);
   };
 
+  const closeConfirmation = (
+    { swapGroup }: Deletion,
+    focus: HTMLElement | null | undefined,
+  ) => {
+    focusAfterDeletion.current = focus ?? title.current;
+    setDeletion({ swapGroup, confirming: false });
+  };
+
   const rowActionsOf = (swapGroup: SwapGroupView): RowMenuAction[] => [
     {
       icon: Pencil,
       label: "Edit",
       name: "edit",
       onSelect: () => show({ showing: "form", swapGroup }, { on: "title" }),
+    },
+    {
+      icon: Trash2,
+      label: "Delete",
+      name: "delete",
+      onSelect: () => setDeletion({ swapGroup, confirming: true }),
+      tone: "destructive",
     },
   ];
 
@@ -151,6 +171,20 @@ export function SwapGroupsDialog({
           onSaved={(swapGroupId) => show(LIST, { on: "row-menu", swapGroupId })}
           swapGroup={view.swapGroup}
           swapGroups={swapGroups}
+        />
+      )}
+      {deletion && (
+        <SwapGroupDeleteConfirmation
+          onCancel={() =>
+            closeConfirmation(
+              deletion,
+              rowMenus.current.get(deletion.swapGroup.id),
+            )
+          }
+          onDeleted={() => closeConfirmation(deletion, title.current)}
+          open={deletion.confirming}
+          returnFocusTo={focusAfterDeletion}
+          swapGroup={deletion.swapGroup}
         />
       )}
     </ResponsiveSheetDialog>
