@@ -659,10 +659,16 @@ describe("nutrition library integration", () => {
   });
 
   describe("the coach's pages", () => {
-    it("lists every food A to Z with its category, values per 100 g and tags in the vocabulary's order", async () => {
+    it("lists every food A to Z with its category, values per 100 g, allergens and tags in the vocabulary's order", async () => {
       // arrange
-      await library.createAccepted(COACH_SESSION, OATS);
-      await library.createAccepted(COACH_SESSION, SALMON);
+      await library.createAccepted(COACH_SESSION, {
+        ...OATS,
+        allergens: ["gluten", "milk"],
+      });
+      await library.createAccepted(COACH_SESSION, {
+        ...SALMON,
+        allergens: [],
+      });
       await library.createAccepted(COACH_SESSION, {
         ...CHICKEN,
         tagIds: ["di-lactose-free", "mt-lunch"],
@@ -679,9 +685,9 @@ describe("nutrition library integration", () => {
       );
       expect(page).toContain(
         [
-          "Chicken breast Protein 165 31g 0g 3.6g Lunch Lactose-free",
-          "Oats Carb 389 16.9g 66.3g 6.9g Breakfast Vegetarian",
-          "salmon Protein 208 20.42g 0g 13.42g Omega-3",
+          "Chicken breast Protein 165 31g 0g 3.6g Not checked Lunch Lactose-free",
+          "Oats Carb 389 16.9g 66.3g 6.9g Gluten, Milk Breakfast Vegetarian",
+          "salmon Protein 208 20.42g 0g 13.42g None Omega-3",
         ].join(" "),
       );
     });
