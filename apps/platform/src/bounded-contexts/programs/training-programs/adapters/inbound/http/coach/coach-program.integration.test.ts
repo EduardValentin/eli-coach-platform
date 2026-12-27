@@ -36,6 +36,7 @@ import {
 import { SubscriptionsJourney } from "~integration-test-config/subscriptions-journey";
 import {
   coachClientPage,
+  DAILY_TARGETS,
   exerciseRow,
   NO_TEXTS,
   planWithSession,
@@ -1035,6 +1036,34 @@ describe("a client's training program, from her profile", () => {
       expect(
         [longDeload, noWeeks, unknownDay].map((response) => response.status),
       ).toEqual([400, 400, 400]);
+      expect(await programs.draftRowsOf(clientId)).toEqual([stored]);
+    });
+
+    it("refuses targets that do not add up and keeps the stored draft", async () => {
+      // arrange
+      const clientId = await programs.approvedClient(ANA_CLIENT);
+      await programs.start(clientId, PREFILLED_BEGINNER_SETUP);
+      const stored = await storedDraftOf(clientId);
+      const save = (changes: Partial<typeof DAILY_TARGETS>) =>
+        programs.saveDraft(COACH_SESSION, clientId, {
+          ...NO_TEXTS,
+          content: {
+            ...RESHAPED_PLAN,
+            nutrition: { dailyTargets: { ...DAILY_TARGETS, ...changes } },
+          },
+          level: "beginner",
+          language: "en",
+          updatedAt: stored.updatedAt.toISOString(),
+        });
+
+      // act
+      const responses = [
+        await save({ dailyCalories: 1600 }),
+        await save({ macroShares: { protein: 30, carbs: 40, fat: 20 } }),
+      ];
+
+      // assert
+      expect(responses.map((response) => response.status)).toEqual([400, 400]);
       expect(await programs.draftRowsOf(clientId)).toEqual([stored]);
     });
 

@@ -393,6 +393,7 @@ export class CoachProgramController {
           startingBlockSetup: reading.startingBlockSetup,
           libraryExercises: reading.libraryExercises,
           clientProfile: coachingFacts && this.clientProfileOf(coachingFacts),
+          nutritionFacts: reading.nutritionFacts,
           libraryEquipment: reading.libraryEquipment,
           now: reading.now.toISOString(),
           publishOpensAt: reading.publishOpensAt?.toISOString() ?? null,
@@ -416,6 +417,11 @@ export class CoachProgramController {
     );
 
     if (!request.success) {
+      this.options.programIncidentsPort.draftSaveRefused({
+        clientId: target,
+        reason: "unreadable",
+      });
+
       return createBadRequestResponse("The program draft could not be read.");
     }
 
@@ -428,6 +434,8 @@ export class CoachProgramController {
         expectedUpdatedAt: new Date(updatedAt),
       }),
     );
+
+    this.recordDraftSave(target, result);
 
     return this.draftSaveResponse(result);
   }
@@ -636,6 +644,25 @@ export class CoachProgramController {
       sessionMinutes,
       limitations,
     };
+  }
+
+  private recordDraftSave(
+    clientId: string,
+    result: SaveProgramDraftResult,
+  ): void {
+    const { programIncidentsPort } = this.options;
+
+    if (result.status === "saved") {
+      programIncidentsPort.draftSaved({
+        clientId,
+        versionNumber: result.versionNumber,
+      });
+    } else {
+      programIncidentsPort.draftSaveRefused({
+        clientId,
+        reason: result.status,
+      });
+    }
   }
 
   private draftSaveResponse(result: SaveProgramDraftResult): Response {

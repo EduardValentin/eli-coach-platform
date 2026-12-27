@@ -231,7 +231,11 @@ describe("SaveProgramDraftUseCase", () => {
     const result = await saveProgramDraftUseCase.execute(COMMAND);
 
     // assert
-    expect(result).toEqual({ status: "saved", updatedAt: NOW });
+    expect(result).toEqual({
+      status: "saved",
+      updatedAt: NOW,
+      versionNumber: 1,
+    });
     expect(writes).toHaveLength(1);
     expect(writes[0].expectedUpdatedAt).toEqual(CREATED);
     expect(writes[0].program.toSnapshot()).toMatchObject({
@@ -277,7 +281,11 @@ describe("SaveProgramDraftUseCase", () => {
     });
 
     // assert
-    expect(result).toEqual({ status: "saved", updatedAt: NOW });
+    expect(result).toEqual({
+      status: "saved",
+      updatedAt: NOW,
+      versionNumber: 1,
+    });
     expect(libraryExercisesPort.listFor).toHaveBeenCalledWith(COACH_ACCOUNT_ID);
     expect(inMemoryExerciseUsageAdapter.recorded).toHaveLength(1);
     expect(inMemoryExerciseUsageAdapter.recorded[0]).toMatchObject({

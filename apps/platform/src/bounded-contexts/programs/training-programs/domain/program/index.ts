@@ -47,6 +47,10 @@ export {
   type ClientIdentityPort,
 } from "./client-identity-port";
 export { type ClientContactPort } from "./client-contact-port";
+export {
+  type ClientNutritionFacts,
+  type ClientNutritionPort,
+} from "./client-nutrition-port";
 export { type CoachingEndedPort } from "./coaching-ended-port";
 export {
   type ExerciseUsagePort,
@@ -223,6 +227,7 @@ export {
 } from "./read-own-program-document-use-case";
 export {
   ReadProgramDraftUseCase,
+  type DraftNutritionFacts,
   type ProgramDraftReading,
 } from "./read-program-draft-use-case";
 export {

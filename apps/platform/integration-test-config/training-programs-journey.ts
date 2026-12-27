@@ -61,7 +61,7 @@ export type StoredBlock = {
 export type ProgramVersionRow = {
   number: number;
   status: string;
-  content: { plan: { blocks: StoredBlock[] } };
+  content: { plan: { blocks: StoredBlock[] }; nutrition?: unknown };
   guideTexts: Record<string, string>;
   changeNote: string;
 };
@@ -108,6 +108,18 @@ export const VERSION_TWO_WORDS: VersionWords = {
     },
     changeNote: "Squats moved to Friday.",
   },
+};
+
+/** Daily targets that add up: 1,340 kcal at rest and 1,843 to keep her weight. */
+export const DAILY_TARGETS = {
+  facts: { weightKg: 64, heightCm: 165, ageYears: 34 },
+  formulaVersion: "female",
+  restingRateKcal: 1340,
+  activityLevel: "Lightly active",
+  maintenanceKcal: 1843,
+  adjustmentPercent: -15,
+  dailyCalories: 1567,
+  macroShares: { protein: 30, carbs: 40, fat: 30 },
 };
 
 /** The beginner plan with her words in the header and on the Foundation block. */

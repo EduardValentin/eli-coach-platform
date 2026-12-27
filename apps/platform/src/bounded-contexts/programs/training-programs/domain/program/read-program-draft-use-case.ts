@@ -8,6 +8,10 @@ import type {
   ClientIdentity,
   ClientIdentityPort,
 } from "./client-identity-port";
+import type {
+  ClientNutritionFacts,
+  ClientNutritionPort,
+} from "./client-nutrition-port";
 import type { CoachingEndedPort } from "./coaching-ended-port";
 import { LibraryEquipment } from "./library-equipment";
 import type { Equipment, LibraryExercise } from "./library-exercise";
@@ -26,6 +30,10 @@ type PublishedPlanReading = {
   blocks: Block[];
 };
 
+export type DraftNutritionFacts = Omit<ClientNutritionFacts, "dateOfBirth"> & {
+  ageYears: number;
+};
+
 type ReadProgramDraftCommand = { clientId: string; coachAccountId: string };
 
 export type ProgramDraftReading =
@@ -41,6 +49,7 @@ export type ProgramDraftReading =
       startingBlockSetup: BlockSetup;
       libraryExercises: LibraryExercise[];
       coachingFacts: ClientCoachingFacts | null;
+      nutritionFacts: DraftNutritionFacts;
       libraryEquipment: Equipment[];
       publishOpensAt: Date | null;
       now: Date;
@@ -52,6 +61,7 @@ type ReadProgramDraftUseCaseOptions = {
   clientIdentityPort: ClientIdentityPort;
   coachingEndedPort: CoachingEndedPort;
   clientCoachingPort: Pick<ClientCoachingPort, "find">;
+  clientNutritionPort: ClientNutritionPort;
   libraryExercisesPort: LibraryExercisesPort;
   programStorePort: Pick<ProgramStorePort, "findByClientId">;
   programWorkStartPort: ProgramWorkStartPort;
@@ -79,6 +89,7 @@ export class ReadProgramDraftUseCase {
       clientIdentityPort,
       coachingEndedPort,
       clientCoachingPort,
+      clientNutritionPort,
       libraryExercisesPort,
       programStorePort,
       programWorkStartPort,
@@ -105,6 +116,7 @@ export class ReadProgramDraftUseCase {
     const coachingFacts = this.approvedFactsOf(
       await clientCoachingPort.find(clientId),
     );
+    const now = clockPort.now();
 
     return {
       status: "draft",
@@ -116,11 +128,15 @@ export class ReadProgramDraftUseCase {
       startingBlockSetup: this.startingBlockSetupOf(program, coachingFacts),
       libraryExercises: await libraryExercisesPort.listFor(coachAccountId),
       coachingFacts,
+      nutritionFacts: this.nutritionFactsAt(
+        now,
+        await clientNutritionPort.factsOf(clientId),
+      ),
       libraryEquipment: LibraryEquipment.coveredBy(
         coachingFacts?.equipment ?? [],
       ),
       publishOpensAt: await programWorkStartPort.workStartOf(clientId),
-      now: clockPort.now(),
+      now,
       dayOne: program.dayOne,
       publishedPlan: await this.publishedPlanOf(program),
     };
@@ -139,6 +155,25 @@ export class ReadProgramDraftUseCase {
       plan: published.plan,
       blocks: published.content.plan.blocks,
     };
+  }
+
+  private nutritionFactsAt(
+    now: Date,
+    { dateOfBirth, ...facts }: ClientNutritionFacts,
+  ): DraftNutritionFacts {
+    return { ...facts, ageYears: this.completedYears(dateOfBirth, now) };
+  }
+
+  private completedYears(dateOfBirth: string, now: Date): number {
+    const [birthYear, birthMonth, birthDay] = dateOfBirth
+      .split("-")
+      .map(Number);
+    const month = now.getUTCMonth() + 1;
+    const hadBirthday =
+      month > birthMonth ||
+      (month === birthMonth && now.getUTCDate() >= birthDay);
+
+    return now.getUTCFullYear() - birthYear - (hadBirthday ? 0 : 1);
   }
 
   private approvedFactsOf({

@@ -37,6 +37,7 @@ import {
   clientSessionOf,
   beginnerPlanWith,
   coachClientPage,
+  DAILY_TARGETS,
   exerciseRow,
   programBuilderPage,
   programPage,
@@ -67,6 +68,13 @@ const VERSION_TWO_STARTED_AT = new Date("2026-12-16T12:00:00.000Z");
 const VERSION_THREE_STARTED_AT = new Date("2026-12-18T12:00:00.000Z");
 
 const UNKNOWN_CLIENT_ID = "0b8d2f7e-2f55-4d3e-9d7c-7d7a3f1c2b10";
+
+const CHANGED_DAILY_TARGETS = {
+  ...DAILY_TARGETS,
+  adjustmentPercent: -10,
+  dailyCalories: 1659,
+  macroShares: { protein: 35, carbs: 35, fat: 30 },
+};
 
 const HIP_THRUST: ExerciseFields = {
   ...BACK_SQUAT,
@@ -303,6 +311,65 @@ describe("starting a new version of a client's published program", () => {
       const ownBody = await ownPage.text();
       expect(ownBody).not.toContain(HIP_THRUST.name);
       expect(ownBody).not.toContain(hipThrust.id);
+    });
+  });
+
+  describe("her daily targets", () => {
+    it("saves her daily targets with the draft, freezes them on publishing and starts the next draft with them", async () => {
+      // arrange
+      const first = { dailyTargets: DAILY_TARGETS };
+      const changed = { dailyTargets: CHANGED_DAILY_TARGETS };
+      const clientId = await publishedWithTargets(DAILY_TARGETS);
+      await rig.holdClock(VERSION_TWO_STARTED_AT);
+
+      // act
+      await expectStatus(programs.startVersion(clientId, COACH_SESSION), 200);
+      const started = await nutritionByVersionOf(clientId);
+      await programs.saveOverStoredDraft(clientId, {
+        ...beginnerPlan((await storedSquat()).id),
+        nutrition: changed,
+      });
+
+      // assert
+      expect(started).toEqual([first, first]);
+      expect(await nutritionByVersionOf(clientId)).toEqual([first, changed]);
+    });
+
+    it("publishes a version without targets and starts the next draft without them", async () => {
+      // arrange
+      const clientId = await publishedOnFriday();
+      await rig.holdClock(VERSION_TWO_STARTED_AT);
+
+      // act
+      await expectStatus(programs.startVersion(clientId, COACH_SESSION), 200);
+
+      // assert
+      const versions = await programs.versionRowsOf(clientId);
+      expect(versions.map(({ status }) => status)).toEqual([
+        "published",
+        "draft",
+      ]);
+      expect(versions.map(({ content }) => "nutrition" in content)).toEqual([
+        false,
+        false,
+      ]);
+    });
+
+    it("keeps her targets out of the client's program page and document", async () => {
+      // arrange
+      const clientId = await publishedWithTargets(DAILY_TARGETS);
+
+      // act
+      const page = await programs.openOwnProgram(ANA_CLIENT);
+      const document = await programs.openOwnDocument(ANA_CLIENT);
+
+      // assert
+      expect(await nutritionByVersionOf(clientId)).toEqual([
+        { dailyTargets: DAILY_TARGETS },
+      ]);
+      expect([page.status, document.status]).toEqual([200, 200]);
+      expect(await page.text()).not.toContain("dailyTargets");
+      expect(await document.text()).not.toContain("dailyTargets");
     });
   });
 
@@ -596,6 +663,23 @@ describe("starting a new version of a client's published program", () => {
 
 function publishedOnFriday(): Promise<string> {
   return programs.beginnerPlanPublishedOn(VERSION_ONE_PUBLISHED_AT);
+}
+
+async function publishedWithTargets(
+  dailyTargets: typeof DAILY_TARGETS,
+): Promise<string> {
+  const squat = await library.createAccepted(COACH_SESSION, BACK_SQUAT);
+
+  return programs.beginnerPlanPublishedOn(VERSION_ONE_PUBLISHED_AT, {
+    ...beginnerPlan(squat.id),
+    nutrition: { dailyTargets },
+  });
+}
+
+async function nutritionByVersionOf(clientId: string): Promise<unknown[]> {
+  return (await programs.versionRowsOf(clientId)).map(
+    ({ content }) => content.nutrition,
+  );
 }
 
 /** The beginner plan with a second row in Foundation's Tuesday session, which every week of the block holds. */
