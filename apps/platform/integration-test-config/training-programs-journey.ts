@@ -1,3 +1,4 @@
+import { UNSAFE_decodeViaTurboStream as decodeLoaderData } from "react-router";
 import { z } from "zod";
 
 import {
@@ -481,6 +482,10 @@ export function planWithSession(session: Partial<FilledSession>) {
 
 const OWN_PROGRAM_PAGE = "/client/program";
 
+const OWN_PROGRAM_DATA = z.object({
+  program: z.object({ versions: z.array(z.object({ number: z.number() })) }),
+});
+
 const OWN_EXERCISE_PAGE = "/client/exercises";
 
 const OWN_VERSIONS_ADDRESS = "/api/client/program/versions";
@@ -699,6 +704,22 @@ export class TrainingProgramsJourney {
   /** The page her portal's Program entry opens. */
   openOwnProgram(requester: Requester, search = ""): Promise<Response> {
     return this.send(requester, `${OWN_PROGRAM_PAGE}${search}`);
+  }
+
+  /** The numbers of the versions her Program page's data carries, in the order it carries them. */
+  async ownProgramVersionNumbers(requester: Requester): Promise<number[]> {
+    const response = await this.send(requester, `${OWN_PROGRAM_PAGE}.data`);
+    if (!response.body) throw new Error("Her Program page sent no data.");
+    const { value } = await decodeLoaderData(response.body, globalThis);
+    const routes = z
+      .record(z.string(), z.object({ data: z.unknown() }))
+      .parse(value);
+    const page = Object.values(routes)
+      .map(({ data }) => OWN_PROGRAM_DATA.safeParse(data))
+      .find(({ success }) => success);
+    if (!page?.data) throw new Error("Her Program page's data has no program.");
+
+    return page.data.program.versions.map(({ number }) => number);
   }
 
   /** Her document, of her published version without a version, else of the version as the address writes it. */

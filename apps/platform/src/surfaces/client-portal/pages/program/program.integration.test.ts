@@ -532,9 +532,10 @@ describe("her Program page", () => {
 
       // act
       const body = await (await programs.openOwnProgram(ANA_OWN)).text();
+      const versions = await programs.ownProgramVersionNumbers(ANA_OWN);
 
       // assert
-      expect(body).toContain("Versions");
+      expect(versions).toEqual([1, 2]);
       expect(body).not.toContain("draft-only-block");
     });
 
@@ -611,9 +612,10 @@ describe("her Program page", () => {
 
       // act
       const page = await shown(await programs.openOwnProgram(ANA_OWN));
+      const versions = await programs.ownProgramVersionNumbers(ANA_OWN);
 
       // assert
-      expect(page).toContain("Versions");
+      expect(versions).toEqual([1, 2, 3]);
       expect(page).not.toContain("What changed:");
     });
 
