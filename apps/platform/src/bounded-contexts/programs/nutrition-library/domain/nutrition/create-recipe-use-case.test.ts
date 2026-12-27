@@ -110,6 +110,8 @@ function createUseCase() {
   const incidents = {
     foodCreationFailed: vi.fn(),
     foodEditFailed: vi.fn(),
+    foodSaved: vi.fn(),
+    foodSaveRefused: vi.fn(),
     recipeCreationFailed: vi.fn(),
     recipeEditFailed: vi.fn(),
     recipePhotoCleanupFailed: vi.fn(),

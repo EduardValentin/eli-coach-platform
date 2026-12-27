@@ -30,6 +30,28 @@ export class NutritionLibraryIncidentsAdapter implements NutritionLibraryInciden
     });
   }
 
+  foodSaved({
+    foodId,
+    ownerAccountId,
+  }: Parameters<NutritionLibraryIncidentsPort["foodSaved"]>[0]) {
+    this.loggerPort.info("Food saved.", {
+      eventCategory: "food_saved",
+      foodId,
+      ownerAccountId,
+    });
+  }
+
+  foodSaveRefused({
+    foodId,
+    ownerAccountId,
+  }: Parameters<NutritionLibraryIncidentsPort["foodSaveRefused"]>[0]) {
+    this.loggerPort.info("Food save refused.", {
+      eventCategory: "food_save_refused",
+      ...(foodId !== null && { foodId }),
+      ownerAccountId,
+    });
+  }
+
   recipeCreationFailed({
     error,
   }: Parameters<NutritionLibraryIncidentsPort["recipeCreationFailed"]>[0]) {
