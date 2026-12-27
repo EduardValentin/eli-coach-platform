@@ -300,6 +300,33 @@ export class ClientProgramPage {
     );
   }
 
+  async chooseRestDay(weekday: Weekday): Promise<void> {
+    await this.chooseDay({ weekday, session: "Rest" });
+    await this.expectRestDayShown();
+  }
+
+  async expectRestDayShown(): Promise<void> {
+    await expect(
+      this.page
+        .getByRole("tabpanel")
+        .getByRole("heading", { name: "Rest", exact: true }),
+    ).toBeVisible();
+  }
+
+  private restName(weekday: Weekday): Locator {
+    return this.page
+      .getByRole("tab", { name: new RegExp(`^${WEEKDAYS[weekday]} `) })
+      .getByText("Rest", { exact: true });
+  }
+
+  async expectStripNamesDay(weekday: Weekday): Promise<void> {
+    await expect(this.restName(weekday)).toBeVisible();
+  }
+
+  async expectStripNamesNoDay(weekday: Weekday): Promise<void> {
+    await expect(this.restName(weekday)).toBeHidden();
+  }
+
   async expectSetWeight(set: number, weight: string): Promise<void> {
     await expectShownSetWeight(this.page, set, weight);
   }
