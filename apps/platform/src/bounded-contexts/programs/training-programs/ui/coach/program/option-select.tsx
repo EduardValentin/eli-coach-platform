@@ -19,6 +19,7 @@ type OptionSelectProps<Value extends string | number> = {
   id?: string;
   label?: string;
   labelledBy?: string;
+  describedBy?: string;
   placeholder?: string;
   disabled?: boolean;
   triggerRef?: Ref<HTMLButtonElement>;
@@ -31,6 +32,7 @@ export function OptionSelect<Value extends string | number>({
   id,
   label,
   labelledBy,
+  describedBy,
   placeholder,
   disabled,
   triggerRef,
@@ -49,6 +51,7 @@ export function OptionSelect<Value extends string | number>({
       value={value === null ? "" : String(value)}
     >
       <SelectTrigger
+        aria-describedby={describedBy}
         aria-label={label}
         aria-labelledby={labelledBy}
         id={id}

@@ -62,6 +62,7 @@ type RowTextFieldProps<Value> = SuffixProps & {
   onCommit: (value: Value) => void;
   /** A refused text gave way to the value the field already had, so nothing was committed. */
   onRefusalCleared?: () => void;
+  onLeave?: () => void;
   id?: string;
   type?: "number" | "text";
   inputMode?: "numeric" | "decimal" | "text";
@@ -80,8 +81,6 @@ type RowTextFieldParts = {
   problem: ReactNode;
   /** The text the field holds and did not save. */
   refusedText: string | null;
-  /** Shows the problem on the text the field holds, for a value refused outside the field. */
-  refuse: () => void;
 };
 
 function selectAll(event: FocusEvent<HTMLInputElement>) {
@@ -96,6 +95,7 @@ export function useRowTextField<Value>({
   problem,
   onCommit,
   onRefusalCleared,
+  onLeave,
   suffix,
   suffixPlacement,
   emphasis,
@@ -193,7 +193,10 @@ export function useRowTextField<Value>({
     id,
     inputMode: inputMode ?? (type === "number" ? "numeric" : undefined),
     min: type === "number" ? 1 : undefined,
-    onBlur: () => settle(text),
+    onBlur: () => {
+      settle(text);
+      onLeave?.();
+    },
     onChange: (event) => change(event.target.value),
     onFocus: selection === "all-on-focus" ? selectAll : undefined,
     onKeyDown,
@@ -254,7 +257,6 @@ export function useRowTextField<Value>({
       </InlineProblem>
     ) : null,
     refusedText,
-    refuse: () => setRefusedText(text),
   };
 }
 

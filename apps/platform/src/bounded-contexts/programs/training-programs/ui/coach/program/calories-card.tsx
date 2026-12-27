@@ -4,6 +4,7 @@ import { useId, useState, type ReactNode } from "react";
 import { ABSENT_VALUE, cn } from "~/shared/design-system/lib";
 import {
   cardVariants,
+  InlineProblem,
   RadioGroup,
   RadioGroupItem,
 } from "~/shared/design-system/primitives";
@@ -40,6 +41,8 @@ type CaloriesCardProps = {
 type TargetProps = Omit<CaloriesCardProps, "gender">;
 
 type Direction = "below" | "above";
+
+type AdjustedFrom = Pick<DailyTargets, "adjustmentPercent" | "maintenanceKcal">;
 
 const CALORIES_PROBLEM = "Enter whole calories from 1 to 9,999.";
 const LIMITS_PROBLEM = "Enter a percentage that gives 1 to 9,999 kcal.";
@@ -173,6 +176,15 @@ function AdjustmentRow({ calculation, targets, onChange }: TargetProps) {
   const savedDirection = (adjustmentPercent ?? 0) < 0 ? "below" : "above";
   const direction = hasSide ? savedDirection : chosenDirection;
   const disabled = maintenanceKcal === null;
+  const [refusedFlip, setRefusedFlip] = useState<AdjustedFrom | null>(null);
+  const flipProblemId = useId();
+  if (
+    refusedFlip &&
+    (refusedFlip.adjustmentPercent !== adjustmentPercent ||
+      refusedFlip.maintenanceKcal !== maintenanceKcal)
+  ) {
+    setRefusedFlip(null);
+  }
 
   /** The saved percentage stays valid even when her latest facts would now refuse it. */
   function allows(percent: number): boolean {
@@ -189,7 +201,7 @@ function AdjustmentRow({ calculation, targets, onChange }: TargetProps) {
     return allows(signed(figure.amount, direction)) ? figure : null;
   }
 
-  const { field, problem, refusedText, refuse } = useRowTextField<Figure>({
+  const { field, problem, refusedText } = useRowTextField<Figure>({
     className: "w-28",
     commitOn: "blur",
     disabled,
@@ -203,6 +215,7 @@ function AdjustmentRow({ calculation, targets, onChange }: TargetProps) {
           amount === null ? null : signed(amount, direction),
         ),
       ),
+    onLeave: () => setRefusedFlip(null),
     parse,
     placeholder: disabled ? ABSENT_VALUE : undefined,
     problem: (text) =>
@@ -214,19 +227,27 @@ function AdjustmentRow({ calculation, targets, onChange }: TargetProps) {
   });
 
   function chooseDirection(next: Direction) {
-    const refused = refusedText === null ? null : parseAdjustment(refusedText);
-    const percent = refused?.amount ?? Math.abs(adjustmentPercent ?? 0);
-    const flipped = signed(percent, next);
+    if (!hasSide) setChosenDirection(next);
+    const percent =
+      refusedText === null
+        ? adjustmentPercent
+        : (parseAdjustment(refusedText)?.amount ?? null);
+    if (percent === null || percent === 0) return;
 
-    if (percent !== 0 && !allows(flipped)) {
-      refuse();
-      if (!hasSide) setChosenDirection(next);
-      return;
+    const flipped = signed(Math.abs(percent), next);
+    if (allows(flipped)) {
+      setChosenDirection(next);
+      onChange(calculation.withAdjustment(targets, flipped));
+    } else if (refusedText === null) {
+      setRefusedFlip({ adjustmentPercent, maintenanceKcal });
     }
-
-    setChosenDirection(next);
-    if (percent !== 0) onChange(calculation.withAdjustment(targets, flipped));
   }
+
+  const flipProblem = refusedFlip && !problem && (
+    <InlineProblem id={flipProblemId} role="alert">
+      {LIMITS_PROBLEM}
+    </InlineProblem>
+  );
 
   return (
     <div className={ROW_CLASS}>
@@ -235,6 +256,7 @@ function AdjustmentRow({ calculation, targets, onChange }: TargetProps) {
         {field}
         <div className="w-26">
           <OptionSelect
+            describedBy={flipProblem ? flipProblemId : undefined}
             disabled={disabled}
             label="Below or above maintenance"
             onChange={chooseDirection}
@@ -243,7 +265,7 @@ function AdjustmentRow({ calculation, targets, onChange }: TargetProps) {
           />
         </div>
       </div>
-      <FieldProblem>{problem}</FieldProblem>
+      <FieldProblem>{problem ?? flipProblem}</FieldProblem>
     </div>
   );
 }

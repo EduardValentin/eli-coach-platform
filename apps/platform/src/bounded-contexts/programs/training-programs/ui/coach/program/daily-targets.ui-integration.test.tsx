@@ -357,15 +357,54 @@ describe("the Calories card", () => {
     // assert
     expect(screen.getByRole("alert")).toHaveTextContent(LIMITS_PROBLEM);
     expect(directionSelect()).toHaveTextContent("Above");
+    expect(directionSelect()).toHaveAccessibleDescription(LIMITS_PROBLEM);
+    expect(adjustmentField()).toBeValid();
     expect(caloriesField()).toHaveValue("5,000");
     expect(onChange).not.toHaveBeenCalled();
 
     // act
-    await user.type(adjustmentField(), "{Escape}");
+    await user.click(adjustmentField());
+    await user.tab();
 
     // assert
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(adjustmentField()).toHaveValue(percent);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("drops a refused direction's problem once the activity changes", async () => {
+    // arrange
+    const { user } = renderPage({ dailyCalories: 5000 });
+    await choose(user, directionSelect(), "Below");
+    expect(screen.getByRole("alert")).toHaveTextContent(LIMITS_PROBLEM);
+
+    // act
+    await choose(
+      user,
+      screen.getByRole("combobox", { name: "Activity" }),
+      "Mostly sitting × 1.2",
+    );
+
+    // assert
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("saves no direction for a percentage hidden behind text it cannot read", async () => {
+    // arrange
+    const { onChange, user } = renderPage();
+    await enter(user, adjustmentField(), "10");
+    await enter(user, adjustmentField(), "abc");
+    onChange.mockClear();
+
+    // act
+    await choose(user, directionSelect(), "Above");
+
+    // assert
+    expect(onChange).not.toHaveBeenCalled();
+    expect(caloriesField()).toHaveValue("2,093");
+    expect(directionSelect()).toHaveTextContent("Below");
+    expect(adjustmentField()).toHaveValue("abc");
+    expect(screen.getByRole("alert")).toHaveTextContent(PERCENT_PROBLEM);
   });
 
   it("takes 0 % as her maintenance, and a direction then changes nothing", async () => {
