@@ -247,6 +247,32 @@ describe("SaveProgramDraftUseCase", () => {
     });
   });
 
+  it("answers the draft's own version number when an earlier version is published", async () => {
+    // arrange
+    const { saveProgramDraftUseCase } = saveDraft({
+      programs: [
+        anasProgram([
+          { ...DRAFT_VERSION, status: "published", publishedAt: CREATED },
+          { ...DRAFT_VERSION, number: 2 },
+        ]),
+      ],
+    });
+
+    // act
+    const result = await saveProgramDraftUseCase.execute({
+      ...COMMAND,
+      level: "beginner",
+      language: "en",
+    });
+
+    // assert
+    expect(result).toEqual({
+      status: "saved",
+      updatedAt: NOW,
+      versionNumber: 2,
+    });
+  });
+
   it("answers that the draft changed elsewhere when the store holds a newer copy, recording nothing", async () => {
     // arrange
     const { saveProgramDraftUseCase, inMemoryExerciseUsageAdapter } = saveDraft(

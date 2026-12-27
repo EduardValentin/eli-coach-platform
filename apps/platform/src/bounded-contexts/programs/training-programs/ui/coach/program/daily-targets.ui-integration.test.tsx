@@ -368,6 +368,26 @@ describe("the Calories card", () => {
     expect(adjustmentField()).toHaveValue(percent);
   });
 
+  it("takes 0 % as her maintenance, and a direction then changes nothing", async () => {
+    // arrange
+    const { onChange, user } = renderPage();
+
+    // act
+    await enter(user, adjustmentField(), "0");
+
+    // assert
+    expect(caloriesField()).toHaveValue("2,325");
+    expect(onChange).toHaveBeenCalledOnce();
+
+    // act
+    await choose(user, directionSelect(), "Above");
+
+    // assert
+    expect(directionSelect()).toHaveTextContent("Above");
+    expect(caloriesField()).toHaveValue("2,325");
+    expect(onChange).toHaveBeenCalledOnce();
+  });
+
   it("refuses a percentage by the calories her latest weight gives", async () => {
     // arrange
     const { onChange, user } = renderPage({
