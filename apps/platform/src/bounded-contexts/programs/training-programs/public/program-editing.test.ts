@@ -1,24 +1,41 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  ACTIVITY_FACTORS,
+  ACTIVITY_LEVELS,
   BlockEditing,
   BlockLoss,
   BlockWeeks,
   CalendarDay,
   CardioTiming,
+  DailyTargetsCalculation,
+  FORMULA_VERSIONS,
+  MACROS,
   PlanCalendar,
   PlanSequence,
   ProgramSuggestions,
   PublishRefusals,
   PublishWarnings,
   SessionTiming,
+  TargetWarnings,
+  type ActivityLevel,
   type BlockSetup,
+  type ClientTargetFacts,
+  type DailyTargets,
   type DayChoice,
+  type FormulaVersion,
+  type HealthFlags,
   type LossChange,
   type Block,
+  type Macro,
+  type MacroAmount,
+  type MacroShares,
+  type MissingFact,
   type ProposedBlock,
   type PublishWarning,
   type SequenceProblem,
+  type TargetFacts,
+  type TargetWarning,
 } from "./program-editing";
 
 const SETUP: BlockSetup = {
@@ -142,5 +159,74 @@ describe("what is worth a look before publishing, as the browser reaches it", ()
 
     // assert
     expect(warnings).toContainEqual({ code: "strength-for-beginner" });
+  });
+});
+
+describe("the daily targets, as the browser reaches them", () => {
+  it("offers the four activity levels with their factors, the two formula versions and the three macros", () => {
+    // act
+    const factors = ACTIVITY_LEVELS.map(
+      (level: ActivityLevel) => ACTIVITY_FACTORS[level],
+    );
+    const versions: readonly FormulaVersion[] = FORMULA_VERSIONS;
+    const macros: readonly Macro[] = MACROS;
+
+    // assert
+    expect(factors).toEqual([1.2, 1.375, 1.55, 1.725]);
+    expect(versions).toEqual(["female", "male"]);
+    expect(macros).toEqual(["protein", "carbs", "fat"]);
+  });
+
+  it("works out typed calories into a percentage and macros, and names what to be careful about", () => {
+    // arrange
+    const client: ClientTargetFacts = {
+      weightKg: 70.6,
+      heightCm: 180,
+      ageYears: 34,
+      gender: "female",
+      activityLevel: "Active",
+    };
+    const healthFlags: HealthFlags = {
+      chronicCondition: false,
+      chronicMedication: false,
+      pregnant: true,
+      postpartum: false,
+      breastfeeding: false,
+    };
+    const shares: MacroShares = { protein: 40, carbs: 30, fat: 30 };
+    const calculation = new DailyTargetsCalculation(client);
+
+    // act
+    const targets: DailyTargets = DailyTargetsCalculation.withMacroShares(
+      calculation.withDailyCalories(calculation.shown(undefined), 1440),
+      shares,
+    );
+    const facts: TargetFacts = targets.facts;
+    const missing: MissingFact[] =
+      DailyTargetsCalculation.missingFactsOf(facts);
+    const amounts: Record<Macro, MacroAmount> =
+      DailyTargetsCalculation.amountsOf(targets);
+    const warnings: TargetWarning[] = TargetWarnings.of(
+      { healthFlags, ageYears: client.ageYears },
+      targets,
+    );
+
+    // assert
+    expect(targets).toMatchObject({
+      restingRateKcal: 1500,
+      maintenanceKcal: 2325,
+      adjustmentPercent: -38.06,
+      dailyCalories: 1440,
+    });
+    expect(missing).toEqual([]);
+    expect(amounts).toEqual({
+      protein: { grams: 144, gramsPerKg: 2.04 },
+      carbs: { grams: 108, gramsPerKg: 1.53 },
+      fat: { grams: 48, gramsPerKg: 0.68 },
+    });
+    expect(warnings).toEqual([
+      { code: "pregnant" },
+      { code: "below-resting-rate", kcal: 60 },
+    ]);
   });
 });

@@ -11,6 +11,22 @@ export { CardioTiming } from "./cardio-timing";
 export { AnnounceProgramPublicationUseCase } from "./announce-program-publication-use-case";
 export { CoolDownEditing } from "./cool-down-editing";
 export {
+  ACTIVITY_FACTORS,
+  ACTIVITY_LEVELS,
+  DailyTargetsCalculation,
+  FORMULA_VERSIONS,
+  MACROS,
+  type ActivityLevel,
+  type ClientTargetFacts,
+  type DailyTargets,
+  type FormulaVersion,
+  type Macro,
+  type MacroAmount,
+  type MacroShares,
+  type MissingFact,
+  type TargetFacts,
+} from "./daily-targets";
+export {
   DismissWhatChangedUseCase,
   type DismissWhatChangedResult,
 } from "./dismiss-what-changed-use-case";
@@ -230,6 +246,11 @@ export {
   type StartNextVersionResult,
 } from "./start-next-version-use-case";
 export { SplitTemplate, type SlotPlan } from "./split-template";
+export {
+  TargetWarnings,
+  type HealthFlags,
+  type TargetWarning,
+} from "./target-warnings";
 export {
   WARM_UP_REPS,
   WARM_UP_SECONDS,

@@ -1,5 +1,6 @@
 import { BlockFilling } from "./block-filling";
 import { BlockWeeks } from "./block-weeks";
+import { DailyTargetsCalculation } from "./daily-targets";
 import {
   MAX_SUBSTITUTIONS,
   MAX_WARM_UP_ITEMS,
@@ -94,11 +95,15 @@ export class ProgramVersion {
   }
 
   static isWellFormed(content: ProgramContent): boolean {
-    return content.plan.blocks.every(
-      (block) =>
-        BlockWeeks.isAllowed(block.type, block.weeks) &&
-        ProgramVersion.calendarNamesItsOwnDays(block) &&
-        block.sessions.every(ProgramVersion.isSessionWellFormed),
+    return (
+      content.plan.blocks.every(
+        (block) =>
+          BlockWeeks.isAllowed(block.type, block.weeks) &&
+          ProgramVersion.calendarNamesItsOwnDays(block) &&
+          block.sessions.every(ProgramVersion.isSessionWellFormed),
+      ) &&
+      (content.nutrition === undefined ||
+        DailyTargetsCalculation.isWellFormed(content.nutrition.dailyTargets))
     );
   }
 

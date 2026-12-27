@@ -1,7 +1,9 @@
 import {
+  ACTIVITY_LEVELS,
   BLOCK_TYPES,
   CARDIO_INTENSITIES,
   DAILY_STEP_TARGETS,
+  FORMULA_VERSIONS,
   LAST_SET_TECHNIQUES,
   ROW_FIELDS,
   SESSION_MINUTE_OPTIONS,
@@ -160,6 +162,25 @@ const blockSchema = z.strictObject({
   missedDayNote: z.string(),
 });
 
+const dailyTargetsSchema = z.strictObject({
+  facts: z.strictObject({
+    weightKg: z.number().nullable(),
+    heightCm: z.number().nullable(),
+    ageYears: z.number(),
+  }),
+  formulaVersion: z.enum(FORMULA_VERSIONS).nullable(),
+  restingRateKcal: z.number().nullable(),
+  activityLevel: z.enum(ACTIVITY_LEVELS).nullable(),
+  maintenanceKcal: z.number().nullable(),
+  adjustmentPercent: z.number().nullable(),
+  dailyCalories: z.number().nullable(),
+  macroShares: z.strictObject({
+    protein: z.number(),
+    carbs: z.number(),
+    fat: z.number(),
+  }),
+});
+
 export const programContentSchema = z.strictObject({
   header: z.strictObject({
     title: z.string(),
@@ -169,6 +190,7 @@ export const programContentSchema = z.strictObject({
   plan: z.strictObject({ blocks: z.array(blockSchema) }),
   nutritionNotes: z.string(),
   lifestyleNotes: z.string(),
+  nutrition: z.strictObject({ dailyTargets: dailyTargetsSchema }).optional(),
 }) satisfies z.ZodType<ProgramContent>;
 
 export const guideTextsSchema = z.strictObject(

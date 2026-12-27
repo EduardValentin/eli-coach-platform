@@ -5,6 +5,7 @@ import type {
 import type { LibraryExercisesPort } from "./library-exercises-port";
 import type { OwnClientPort } from "./own-client-port";
 import type { Program, VersionReading } from "./program";
+import { contentForClient } from "./program-content";
 import { ProgramExerciseIds } from "./program-exercise-ids";
 import type { ProgramStorePort } from "./program-store-port";
 import type { VersionDocument } from "./version-document";
@@ -80,7 +81,7 @@ export class ReadOwnProgramDocumentUseCase {
       client,
       document: {
         plan,
-        content,
+        content: contentForClient(content),
         guideTexts,
         changeNote,
         level: program.level,

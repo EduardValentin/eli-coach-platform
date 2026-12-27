@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { DailyTargetsCalculation, type DailyTargets } from "./daily-targets";
 import type {
   ExerciseRow,
   PlannedSet,
@@ -442,6 +443,50 @@ describe("ProgramVersion.isWellFormed", () => {
 
     // assert
     expect(wellFormed).toBe(true);
+  });
+});
+
+describe("ProgramVersion.isWellFormed daily targets", () => {
+  function targetsAtTenBelow(): DailyTargets {
+    const calculation = new DailyTargetsCalculation({
+      weightKg: 70.6,
+      heightCm: 180,
+      ageYears: 34,
+      gender: "female",
+      activityLevel: "Active",
+    });
+
+    return calculation.withAdjustment(calculation.shown(undefined), -10);
+  }
+
+  it("is well formed with daily targets that add up", () => {
+    // arrange
+    const content: ProgramContent = {
+      ...suggestedContent(),
+      nutrition: { dailyTargets: targetsAtTenBelow() },
+    };
+
+    // act
+    const wellFormed = ProgramVersion.isWellFormed(content);
+
+    // assert
+    expect(wellFormed).toBe(true);
+  });
+
+  it("is not well formed when the daily calories are not what the maintenance and the percentage give", () => {
+    // arrange
+    const content: ProgramContent = {
+      ...suggestedContent(),
+      nutrition: {
+        dailyTargets: { ...targetsAtTenBelow(), dailyCalories: 2094 },
+      },
+    };
+
+    // act
+    const wellFormed = ProgramVersion.isWellFormed(content);
+
+    // assert
+    expect(wellFormed).toBe(false);
   });
 });
 
