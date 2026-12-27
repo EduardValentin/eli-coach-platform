@@ -37,7 +37,7 @@ export function TextsWorkspace({ builder, view }: TextsWorkspaceProps) {
   const reading = draftDocumentReadingOf(builder, view);
   const { draft, selected, standings } = builder;
 
-  if (selected.kind === "plan") {
+  if (selected.kind !== "block") {
     return (
       <div className={SHEET_CLASS} key={sectionHash(selected)}>
         <TextEditingProvider

@@ -15,6 +15,7 @@ import type {
   ClientCoachingFacts,
 } from "./client-coaching-port";
 import type { ClientIdentity } from "./client-identity-port";
+import { DailyTargetsCalculation, type DailyTargets } from "./daily-targets";
 import {
   planPublishedAt,
   Program,
@@ -258,6 +259,18 @@ describe("Program.eligibilityFor", () => {
 
 const LATER = new Date("2026-11-21T10:30:00.000Z");
 
+function targetsAtTenBelow(): DailyTargets {
+  const calculation = new DailyTargetsCalculation({
+    weightKg: 70.6,
+    heightCm: 180,
+    ageYears: 34,
+    gender: "female",
+    activityLevel: "Active",
+  });
+
+  return calculation.withAdjustment(calculation.shown(undefined), -10);
+}
+
 const FIRST_PUBLISH_DAY: PublishDay = {
   today: CalendarDay.of(2026, 11, 21),
   dayOne: null,
@@ -490,6 +503,55 @@ describe("Program saveDraft", () => {
 
     // assert
     expect(savings).toEqual(savings.map(() => ({ status: "not-well-formed" })));
+  });
+
+  it("saves daily targets that add up with the draft", () => {
+    // arrange
+    const program = programWith([version(1, "draft")]);
+    const content: ProgramContent = {
+      ...suggestedContent(),
+      nutrition: { dailyTargets: targetsAtTenBelow() },
+    };
+
+    // act
+    const saving = program.saveDraft({
+      content,
+      guideTexts: {},
+      changeNote: "",
+      level: "beginner",
+      language: "en",
+      at: LATER,
+    });
+
+    // assert
+    if (saving.status !== "saved") throw new Error("expected a saved draft");
+    expect(saving.program.draft()?.content.nutrition).toEqual({
+      dailyTargets: targetsAtTenBelow(),
+    });
+  });
+
+  it("refuses daily targets whose calories are not what the maintenance and the percentage give", () => {
+    // arrange
+    const program = programWith([version(1, "draft")]);
+    const content: ProgramContent = {
+      ...suggestedContent(),
+      nutrition: {
+        dailyTargets: { ...targetsAtTenBelow(), dailyCalories: 2094 },
+      },
+    };
+
+    // act
+    const saving = program.saveDraft({
+      content,
+      guideTexts: {},
+      changeNote: "",
+      level: "beginner",
+      language: "en",
+      at: LATER,
+    });
+
+    // assert
+    expect(saving).toEqual({ status: "not-well-formed" });
   });
 });
 
@@ -1196,6 +1258,29 @@ describe("Program startNextVersion", () => {
       publishedAt: null,
     });
     expect(draft.content).not.toBe(first.content);
+  });
+
+  it("starts the next draft with the published version's daily targets", () => {
+    // arrange
+    const published: ProgramVersionSnapshot = {
+      ...versionOnePublished(),
+      content: {
+        ...beginnerPlan(),
+        nutrition: { dailyTargets: targetsAtTenBelow() },
+      },
+    };
+    const program = programWith([published], V1_PUBLISHED_AT);
+
+    // act
+    const start = program.startNextVersion(STARTED_AT);
+
+    // assert
+    if (start.status !== "started") throw new Error("expected a started draft");
+    const [first, draft] = start.program.toSnapshot().versions;
+    expect(draft.content.nutrition).toEqual({
+      dailyTargets: targetsAtTenBelow(),
+    });
+    expect(draft.content.nutrition).not.toBe(first.content.nutrition);
   });
 
   it("numbers the draft after the program's latest version", () => {

@@ -1,7 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type { ClientCoaching } from "./client-coaching-port";
 import type { ClientIdentity } from "./client-identity-port";
+import type { ClientNutritionFacts } from "./client-nutrition-port";
 import { EQUIPMENT, type LibraryExercise } from "./library-exercise";
 import { Program } from "./program";
 import type { Block, ProgramContent } from "./program-content";
@@ -75,6 +76,22 @@ const ANA: ClientIdentity = {
   firstName: "Ana",
   lastName: "Popescu",
   gender: "female",
+};
+
+const HEALTH_FLAGS = {
+  chronicCondition: false,
+  chronicMedication: true,
+  pregnant: false,
+  postpartum: false,
+  breastfeeding: true,
+};
+
+const NUTRITION_FACTS: ClientNutritionFacts = {
+  dateOfBirth: "1992-05-14",
+  weightKg: 64.2,
+  heightCm: 168,
+  activityLevel: "Lightly active",
+  healthFlags: HEALTH_FLAGS,
 };
 
 const CONTENT: ProgramContent = {
@@ -170,6 +187,8 @@ type Arrangement = {
   clientCoaching?: ClientCoaching;
   programs?: Program[];
   workStart?: Date | null;
+  factsOf?: (clientId: string) => Promise<ClientNutritionFacts>;
+  now?: Date;
 };
 
 function readDraft({
@@ -178,6 +197,8 @@ function readDraft({
   clientCoaching = APPROVED,
   programs = [],
   workStart = null,
+  factsOf = async () => NUTRITION_FACTS,
+  now = NOW,
 }: Arrangement = {}) {
   return new ReadProgramDraftUseCase({
     clientIdentityPort: {
@@ -186,6 +207,7 @@ function readDraft({
     },
     coachingEndedPort: { hasEnded: async () => coachingEnded },
     clientCoachingPort: { find: async () => clientCoaching },
+    clientNutritionPort: { factsOf },
     libraryExercisesPort: {
       listFor: async (coachAccountId) =>
         coachAccountId === COACH_ACCOUNT_ID ? [WALKING, ARCHIVED_SQUAT] : [],
@@ -199,7 +221,7 @@ function readDraft({
       workStartOf: async (clientId) =>
         clientId === CLIENT_ID ? workStart : null,
     },
-    clockPort: { now: () => NOW },
+    clockPort: { now: () => now },
   });
 }
 
@@ -246,6 +268,13 @@ describe("ReadProgramDraftUseCase", () => {
         equipment: ["Full gym"],
         trainingPlace: "Gym",
         limitations: "Lower back, no heavy hinges",
+      },
+      nutritionFacts: {
+        ageYears: 34,
+        weightKg: 64.2,
+        heightCm: 168,
+        activityLevel: "Lightly active",
+        healthFlags: HEALTH_FLAGS,
       },
       libraryEquipment: [...EQUIPMENT],
       publishOpensAt: null,
@@ -397,6 +426,78 @@ describe("ReadProgramDraftUseCase", () => {
         language: "ro",
       },
     });
+  });
+
+  it.each([
+    ["the last minute before her birthday", "2026-05-13T23:59:00.000Z", 33],
+    ["the first minute of her birthday", "2026-05-14T00:00:00.000Z", 34],
+  ])(
+    "counts her completed years on the clock's UTC day at %s",
+    async (_case, now, ageYears) => {
+      // arrange
+      const readProgramDraftUseCase = readDraft({
+        programs: [anasProgram([DRAFT_VERSION])],
+        now: new Date(now),
+      });
+
+      // act
+      const reading = await readProgramDraftUseCase.execute({
+        clientId: CLIENT_ID,
+        coachAccountId: COACH_ACCOUNT_ID,
+      });
+
+      // assert
+      expect(reading).toMatchObject({
+        status: "draft",
+        nutritionFacts: { ageYears },
+      });
+    },
+  );
+
+  it("keeps the facts she has not given empty", async () => {
+    // arrange
+    const readProgramDraftUseCase = readDraft({
+      programs: [anasProgram([DRAFT_VERSION])],
+      factsOf: async () => ({
+        ...NUTRITION_FACTS,
+        weightKg: null,
+        heightCm: null,
+        activityLevel: null,
+      }),
+    });
+
+    // act
+    const reading = await readProgramDraftUseCase.execute({
+      clientId: CLIENT_ID,
+      coachAccountId: COACH_ACCOUNT_ID,
+    });
+
+    // assert
+    expect(reading).toMatchObject({
+      status: "draft",
+      nutritionFacts: { weightKg: null, heightCm: null, activityLevel: null },
+    });
+  });
+
+  it.each([
+    ["no program", []],
+    [
+      "a program without a draft",
+      [anasProgram([{ ...DRAFT_VERSION, status: "published" }])],
+    ],
+  ])("does not read her nutrition facts for %s", async (_case, programs) => {
+    // arrange
+    const factsOf = vi.fn(async () => NUTRITION_FACTS);
+    const readProgramDraftUseCase = readDraft({ programs, factsOf });
+
+    // act
+    await readProgramDraftUseCase.execute({
+      clientId: CLIENT_ID,
+      coachAccountId: COACH_ACCOUNT_ID,
+    });
+
+    // assert
+    expect(factsOf).not.toHaveBeenCalled();
   });
 
   it("still reads her draft once her coaching has ended", async () => {

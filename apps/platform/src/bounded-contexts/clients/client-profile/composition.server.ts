@@ -46,6 +46,7 @@ import type {
 import type { ClockPort } from "~/bounded-contexts/clients/client-profile/domain/clock-port";
 import {
   ReadClientCoachingUseCase,
+  ReadClientNutritionFactsUseCase,
   SaveClientEquipmentUseCase,
 } from "~/bounded-contexts/clients/client-profile/domain/client-coaching";
 import { ClientAvatarController } from "~/bounded-contexts/clients/client-profile/adapters/inbound/http/avatar/client-avatar-controller.server";
@@ -93,6 +94,7 @@ import {
   RequestOnboardingDetailsUseCase,
   SaveOnboardingDraftUseCase,
   SubmitOnboardingUseCase,
+  type ClientOnboardingSourcePort,
   type OnboardingReviewsPort,
 } from "~/bounded-contexts/clients/client-profile/domain/client-onboarding";
 import type { ProductEmailPort } from "~/shared/email/index.server";
@@ -343,7 +345,10 @@ type ClientOnboardingFeatureHandles = {
 
 type ClientOnboardingComposition = {
   feature: ClientOnboardingFeature;
-  handles: { onboardingReviewsPort: OnboardingReviewsPort };
+  handles: {
+    clientOnboardingSourcePort: ClientOnboardingSourcePort;
+    onboardingReviewsPort: OnboardingReviewsPort;
+  };
 };
 
 export function composeClientOnboardingFeature(
@@ -455,11 +460,16 @@ export function composeClientOnboardingFeature(
         }),
       }),
     },
-    handles: { onboardingReviewsPort: postgresOnboardingReviewsRepository },
+    handles: {
+      clientOnboardingSourcePort: postgresClientOnboardingsRepository,
+      onboardingReviewsPort: postgresOnboardingReviewsRepository,
+    },
   };
 }
 
 type ClientCoachingHandles = {
+  clientMeasurementsSourcePort: ClientMeasurementsSourcePort;
+  clientOnboardingSourcePort: ClientOnboardingSourcePort;
   clientProfilesPort: ClientProfilesPort;
   clockPort: ClockPort;
   database: DatabaseClient;
@@ -481,6 +491,12 @@ export function composeClientCoaching(
         readClientCoachingUseCase: new ReadClientCoachingUseCase({
           onboardingReviewsPort,
           clientProfilesPort,
+        }),
+        readClientNutritionFactsUseCase: new ReadClientNutritionFactsUseCase({
+          onboardingReviewsPort,
+          clientOnboardingSourcePort: handles.clientOnboardingSourcePort,
+          clientProfilesPort,
+          clientMeasurementsSourcePort: handles.clientMeasurementsSourcePort,
         }),
         saveClientEquipmentUseCase: new SaveClientEquipmentUseCase({
           clientProfilesPort,

@@ -147,6 +147,9 @@ const PARQ_DECLARATION_LABEL =
 const REGULAR_PERIOD_VALUE = "Yes, and it's regular";
 const IRREGULAR_PERIOD_VALUE = "Yes, but it's irregular";
 const NO_PERIOD_VALUE = "No, or very rarely";
+export const PREGNANT_VALUE = "Pregnant";
+export const POSTPARTUM_VALUE = "Postpartum (in the last 12 months)";
+export const BREASTFEEDING_VALUE = "Breastfeeding";
 
 const CYCLE_DETAIL_REQUIRES: readonly string[] = [
   "hormonalContraception",
@@ -417,9 +420,9 @@ const CYCLE_FORM: OnboardingFormDefinition = {
       requirement: "required",
       exclusiveOptions: ["None of these"],
       options: options([
-        "Pregnant",
-        "Postpartum (in the last 12 months)",
-        "Breastfeeding",
+        PREGNANT_VALUE,
+        POSTPARTUM_VALUE,
+        BREASTFEEDING_VALUE,
         "None of these",
       ]),
     },

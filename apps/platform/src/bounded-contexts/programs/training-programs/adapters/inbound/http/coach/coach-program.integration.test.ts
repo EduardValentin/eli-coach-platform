@@ -18,6 +18,8 @@ import {
   ExerciseLibraryJourney,
   type ExerciseFields,
 } from "~integration-test-config/exercise-library-journey";
+import { MeasurementsJourney } from "~integration-test-config/measurements-journey";
+import { pageDataIn } from "~integration-test-config/page-data";
 import {
   CLIENT_SESSION,
   COACH_SESSION,
@@ -36,6 +38,7 @@ import {
 import { SubscriptionsJourney } from "~integration-test-config/subscriptions-journey";
 import {
   coachClientPage,
+  DAILY_TARGETS,
   exerciseRow,
   NO_TEXTS,
   planWithSession,
@@ -56,6 +59,7 @@ const onboarding = new ClientOnboardingJourney(rig, sales);
 const lifecycle = new SubscriptionLifecycleJourney(rig);
 const library = new ExerciseLibraryJourney(rig);
 const programs = new TrainingProgramsJourney(rig, onboarding);
+const measurements = new MeasurementsJourney(rig);
 
 const ANA_CLIENT: AccountSession = {
   sessionId: "sess_programs_client",
@@ -64,6 +68,11 @@ const ANA_CLIENT: AccountSession = {
 
 const UNKNOWN_CLIENT_ID = "0b8d2f7e-2f55-4d3e-9d7c-7d7a3f1c2b10";
 const UNKNOWN_EXERCISE_ID = "5c1e9a3d-7b2f-4e8a-a6d4-3f0b9c2e8d71";
+
+const BUILDER_PAGE_ROUTE =
+  "/pages/client-program-builder/client-program-builder";
+const ANA_DATE_OF_BIRTH = "1994-03-14";
+const DAY_AFTER_ONBOARDING = new Date("2026-10-22T08:00:00.000Z");
 
 const PAID_THROUGH = new Date("2027-01-21T08:00:00.000Z");
 
@@ -865,6 +874,52 @@ describe("a client's training program, from her profile", () => {
       expect(texts).toContain("Add block");
     });
 
+    it("is given her latest weight, profile facts, age and reported health reasons, without her date of birth", async () => {
+      // arrange
+      const submission = regularSubmission();
+      const clientId = await programs.approvedClient(ANA_CLIENT, {
+        ...submission,
+        answers: {
+          ...submission.answers,
+          "cycle-context": {
+            ...submission.answers["cycle-context"],
+            lifeStage: ["Breastfeeding"],
+          },
+        },
+      });
+      await programs.start(clientId, PREFILLED_BEGINNER_SETUP);
+      await rig.holdClock(DAY_AFTER_ONBOARDING);
+      await measurements.recordAccepted(ANA_CLIENT, {
+        values: { weightKg: 65.4, waistCm: 73.5 },
+      });
+
+      // act
+      const response = await programs.openBuilderData(COACH_SESSION, clientId);
+
+      // assert
+      const raw = await response.clone().text();
+      const { nutritionFacts } = await pageDataIn<{ nutritionFacts: unknown }>(
+        response,
+        BUILDER_PAGE_ROUTE,
+      );
+
+      expect(nutritionFacts).toEqual({
+        weightKg: 65.4,
+        heightCm: 165,
+        ageYears: 32,
+        activityLevel: "Mostly sitting",
+        healthFlags: {
+          chronicCondition: false,
+          chronicMedication: false,
+          pregnant: false,
+          postpartum: false,
+          breastfeeding: true,
+        },
+      });
+      expect(raw).not.toContain("dateOfBirth");
+      expect(raw).not.toContain(ANA_DATE_OF_BIRTH);
+    });
+
     it("says she has no program yet and offers the setup", async () => {
       // arrange
       const clientId = await programs.approvedClient(ANA_CLIENT);
@@ -1035,6 +1090,34 @@ describe("a client's training program, from her profile", () => {
       expect(
         [longDeload, noWeeks, unknownDay].map((response) => response.status),
       ).toEqual([400, 400, 400]);
+      expect(await programs.draftRowsOf(clientId)).toEqual([stored]);
+    });
+
+    it("refuses targets that do not add up and keeps the stored draft", async () => {
+      // arrange
+      const clientId = await programs.approvedClient(ANA_CLIENT);
+      await programs.start(clientId, PREFILLED_BEGINNER_SETUP);
+      const stored = await storedDraftOf(clientId);
+      const save = (changes: Partial<typeof DAILY_TARGETS>) =>
+        programs.saveDraft(COACH_SESSION, clientId, {
+          ...NO_TEXTS,
+          content: {
+            ...RESHAPED_PLAN,
+            nutrition: { dailyTargets: { ...DAILY_TARGETS, ...changes } },
+          },
+          level: "beginner",
+          language: "en",
+          updatedAt: stored.updatedAt.toISOString(),
+        });
+
+      // act
+      const responses = [
+        await save({ dailyCalories: 1600 }),
+        await save({ macroShares: { protein: 30, carbs: 40, fat: 20 } }),
+      ];
+
+      // assert
+      expect(responses.map((response) => response.status)).toEqual([400, 400]);
       expect(await programs.draftRowsOf(clientId)).toEqual([stored]);
     });
 

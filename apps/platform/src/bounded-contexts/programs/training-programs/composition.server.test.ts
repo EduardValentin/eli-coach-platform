@@ -40,6 +40,7 @@ const ANA_IDENTITY = {
   firstName: "Ana",
   lastName: "Popescu",
   email: "ana@example.com",
+  dateOfBirth: "1992-05-14",
   gender: "female",
 };
 
@@ -255,6 +256,19 @@ function createHandles() {
     },
     clientCoachingFacade: {
       coachingOf: vi.fn().mockResolvedValue(ANA),
+      nutritionFactsOf: vi.fn().mockResolvedValue({
+        clientId: CLIENT_ID,
+        weightKg: null,
+        heightCm: null,
+        activityLevel: null,
+        healthFlags: {
+          chronicCondition: false,
+          chronicMedication: false,
+          pregnant: false,
+          postpartum: false,
+          breastfeeding: false,
+        },
+      }),
       saveEquipment: vi.fn().mockResolvedValue({ status: "saved" }),
     },
     clientLookupFacade: {

@@ -2,13 +2,20 @@ import {
   useEffect,
   useId,
   useState,
+  type ComponentPropsWithoutRef,
   type FocusEvent,
   type KeyboardEvent,
   type ReactNode,
 } from "react";
 
 import { cn } from "~/shared/design-system/lib";
-import { InlineProblem, Input } from "~/shared/design-system/primitives";
+import {
+  InlineProblem,
+  Input,
+  UnitInput,
+  type FieldEmphasis,
+  type FieldUnit,
+} from "~/shared/design-system/primitives";
 
 import { ChangedMark } from "./changed-mark";
 import { warnBeforeUnload } from "./leave-warning";
@@ -28,23 +35,52 @@ type FieldMark = "changed" | "none";
 /** `all-on-focus` selects the value on focus, so typing replaces it. */
 type FieldSelection = "all-on-focus" | "none";
 
-type RowTextFieldProps<Value> = {
+/** An `inside` suffix lies over the field's right end, so the field carries no changed mark and no density there. */
+type SuffixProps =
+  | {
+      suffixPlacement?: "outside";
+      suffix?: string;
+      mark?: FieldMark;
+      density?: FieldDensity;
+      emphasis?: never;
+    }
+  | {
+      suffixPlacement: "inside";
+      suffix: FieldUnit;
+      mark?: never;
+      density?: never;
+      emphasis?: FieldEmphasis;
+    };
+
+type RowTextFieldProps<Value> = SuffixProps & {
   label: string;
   value: Value;
   format: (value: Value) => string;
   parse: (text: string) => Value | null;
-  problem: string;
+  /** A field with several limits names the one the refused text broke. */
+  problem: string | ((refusedText: string) => string);
   onCommit: (value: Value) => void;
-  suffix?: string;
+  /** A refused text gave way to the value the field already had, so nothing was committed. */
+  onRefusalCleared?: () => void;
+  onLeave?: () => void;
+  id?: string;
   type?: "number" | "text";
   inputMode?: "numeric" | "decimal" | "text";
   placeholder?: string;
   className?: string;
   description?: string;
+  describedBy?: string;
+  disabled?: boolean;
+  problemRole?: "alert";
   commitOn?: "change" | "blur";
-  mark?: FieldMark;
   selection?: FieldSelection;
-  density?: FieldDensity;
+};
+
+type RowTextFieldParts = {
+  field: ReactNode;
+  problem: ReactNode;
+  /** The text the field holds and did not save. */
+  refusedText: string | null;
 };
 
 function selectAll(event: FocusEvent<HTMLInputElement>) {
@@ -58,21 +94,30 @@ export function useRowTextField<Value>({
   parse,
   problem,
   onCommit,
+  onRefusalCleared,
+  onLeave,
   suffix,
+  suffixPlacement,
+  emphasis,
+  id,
   type = "text",
   inputMode,
   placeholder,
   className,
   description,
+  describedBy,
+  disabled,
+  problemRole,
   commitOn = "change",
   mark,
   selection = "none",
   density = "default",
-}: RowTextFieldProps<Value>): { field: ReactNode; problem: ReactNode } {
+}: RowTextFieldProps<Value>): RowTextFieldParts {
   const formatted = format(value);
   const [text, setText] = useState(formatted);
   const [shown, setShown] = useState(formatted);
-  const [invalid, setInvalid] = useState(false);
+  const [refusedText, setRefusedText] = useState<string | null>(null);
+  const invalid = refusedText !== null;
   const [unsettled, setUnsettled] = useState(false);
   useEffect(() => {
     if (!unsettled) return;
@@ -83,22 +128,24 @@ export function useRowTextField<Value>({
   const problemId = useId();
   const suffixId = useId();
   const descriptionId = useId();
-  const describedBy = [
-    suffix ? suffixId : "",
+  const outsideSuffix = suffixPlacement === "inside" ? undefined : suffix;
+  const describedByIds = [
+    outsideSuffix ? suffixId : "",
     description ? descriptionId : "",
+    describedBy ?? "",
     invalid ? problemId : "",
   ]
-    .filter((id) => id !== "")
+    .filter((describingId) => describingId !== "")
     .join(" ");
   if (formatted !== shown) {
     setShown(formatted);
     setText(formatted);
-    setInvalid(false);
+    setRefusedText(null);
     setUnsettled(false);
   }
 
   function commit(parsed: Value) {
-    setInvalid(false);
+    setRefusedText(null);
     setShown(format(parsed));
     onCommit(parsed);
   }
@@ -115,11 +162,13 @@ export function useRowTextField<Value>({
 
   function settle(raw: string) {
     const parsed = parse(raw);
-    setInvalid(parsed === null);
+    setRefusedText(parsed === null ? raw : null);
     setUnsettled(false);
     if (parsed === null) return;
     setText(format(parsed));
-    if (commitOn === "blur" && format(parsed) !== shown) commit(parsed);
+    if (commitOn !== "blur") return;
+    if (format(parsed) !== shown) commit(parsed);
+    else if (invalid) onRefusalCleared?.();
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
@@ -127,37 +176,54 @@ export function useRowTextField<Value>({
     if (event.key === "Enter") settle(text);
     if (event.key === "Escape") {
       setText(shown);
-      setInvalid(false);
+      setRefusedText(null);
       setUnsettled(false);
+      if (invalid) onRefusalCleared?.();
     }
   }
 
-  const input = (
-    <Input
-      aria-describedby={describedBy || undefined}
-      aria-invalid={invalid ? true : undefined}
-      aria-label={label}
-      autoCapitalize="off"
-      autoComplete="off"
-      autoCorrect="off"
-      className={cn(
-        "tabular-nums",
-        DENSITY_CLASS[density],
-        { "font-semibold": mark === "changed" },
-        className,
-      )}
-      inputMode={inputMode ?? (type === "number" ? "numeric" : undefined)}
-      min={type === "number" ? 1 : undefined}
-      onBlur={() => settle(text)}
-      onChange={(event) => change(event.target.value)}
-      onFocus={selection === "all-on-focus" ? selectAll : undefined}
-      onKeyDown={onKeyDown}
-      placeholder={placeholder}
-      spellCheck={false}
-      type={type}
-      value={text}
-    />
-  );
+  const inputProps: ComponentPropsWithoutRef<typeof Input> = {
+    "aria-describedby": describedByIds || undefined,
+    "aria-invalid": invalid ? true : undefined,
+    "aria-label": label,
+    autoCapitalize: "off",
+    autoComplete: "off",
+    autoCorrect: "off",
+    disabled,
+    id,
+    inputMode: inputMode ?? (type === "number" ? "numeric" : undefined),
+    min: type === "number" ? 1 : undefined,
+    onBlur: () => {
+      settle(text);
+      onLeave?.();
+    },
+    onChange: (event) => change(event.target.value),
+    onFocus: selection === "all-on-focus" ? selectAll : undefined,
+    onKeyDown,
+    placeholder,
+    spellCheck: false,
+    type,
+    value: text,
+  };
+  const input =
+    suffixPlacement === "inside" ? (
+      <UnitInput
+        {...inputProps}
+        className={className}
+        emphasis={emphasis}
+        unit={suffix}
+      />
+    ) : (
+      <Input
+        {...inputProps}
+        className={cn(
+          "tabular-nums",
+          DENSITY_CLASS[density],
+          { "font-semibold": mark === "changed" },
+          className,
+        )}
+      />
+    );
 
   return {
     field: (
@@ -170,12 +236,12 @@ export function useRowTextField<Value>({
         ) : (
           input
         )}
-        {suffix && (
+        {outsideSuffix && (
           <span
             className="min-w-8 text-xs whitespace-nowrap text-text-secondary"
             id={suffixId}
           >
-            {suffix.trim()}
+            {outsideSuffix.trim()}
           </span>
         )}
         {description && (
@@ -186,8 +252,11 @@ export function useRowTextField<Value>({
       </span>
     ),
     problem: invalid ? (
-      <InlineProblem id={problemId}>{problem}</InlineProblem>
+      <InlineProblem id={problemId} role={problemRole}>
+        {typeof problem === "string" ? problem : problem(refusedText)}
+      </InlineProblem>
     ) : null,
+    refusedText,
   };
 }
 

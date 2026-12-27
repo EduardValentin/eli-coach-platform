@@ -141,4 +141,60 @@ describe("ProgramIncidentsAdapter", () => {
       });
     },
   );
+
+  it("logs a saved draft by her id and the version number", () => {
+    // arrange
+    const consoleInfo = vi
+      .spyOn(console, "info")
+      .mockImplementation(() => undefined);
+    const programIncidentsAdapter = new ProgramIncidentsAdapter(
+      new ConsoleLoggerAdapter(),
+    );
+
+    // act
+    programIncidentsAdapter.draftSaved({
+      clientId: "client-1",
+      versionNumber: 2,
+    });
+
+    // assert
+    expect(consoleInfo.mock.calls).toEqual([
+      [
+        "Program draft saved.",
+        {
+          clientId: "client-1",
+          versionNumber: 2,
+          eventCategory: "program_draft_saved",
+        },
+      ],
+    ]);
+  });
+
+  it("warns of a refused draft save by her id and the reason", () => {
+    // arrange
+    const consoleWarn = vi
+      .spyOn(console, "warn")
+      .mockImplementation(() => undefined);
+    const programIncidentsAdapter = new ProgramIncidentsAdapter(
+      new ConsoleLoggerAdapter(),
+    );
+
+    // act
+    programIncidentsAdapter.draftSaveRefused({
+      clientId: "client-1",
+      reason: "not-well-formed",
+    });
+
+    // assert
+    expect(consoleWarn.mock.calls).toEqual([
+      [
+        "Program draft save refused.",
+        {
+          clientId: "client-1",
+          reason: "not-well-formed",
+          eventCategory: "program_draft_save_refused",
+        },
+      ],
+    ]);
+  });
 });

@@ -43,6 +43,7 @@ import { ClientsClientContactAdapter } from "~/bounded-contexts/programs/trainin
 import { ClientsProgramBellAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/clients/clients-program-bell-adapter.server";
 import { EmailProgramNotificationsAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/email/email-program-notifications-adapter.server";
 import { ClientsClientCoachingAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/clients/clients-client-coaching-adapter.server";
+import { ClientsClientNutritionAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/clients/clients-client-nutrition-adapter.server";
 import { ClientsOwnClientAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/clients/clients-own-client-adapter.server";
 import { ClientsClientIdentityAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/clients/clients-client-identity-adapter.server";
 import { ExerciseLibraryExerciseUsageAdapter } from "~/bounded-contexts/programs/training-programs/adapters/outbound/exercise-library/exercise-library-exercise-usage-adapter.server";
@@ -205,6 +206,10 @@ export function composeTrainingProgramsFeature(
       readProgramDraftUseCase: new ReadProgramDraftUseCase({
         ...programReads,
         ...planReads,
+        clientNutritionPort: new ClientsClientNutritionAdapter({
+          clientLookupFacade: handles.clientLookupFacade,
+          clientCoachingFacade: handles.clientCoachingFacade,
+        }),
         libraryExercisesPort: exerciseLibrary.libraryExercisesPort,
         programWorkStartPort,
       }),

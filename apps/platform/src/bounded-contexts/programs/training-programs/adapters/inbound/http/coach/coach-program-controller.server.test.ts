@@ -150,6 +150,20 @@ const WALKING: LibraryExercise = {
   archived: true,
 };
 
+const NUTRITION_FACTS = {
+  ageYears: 34,
+  weightKg: 64.2,
+  heightCm: null,
+  activityLevel: "Lightly active",
+  healthFlags: {
+    chronicCondition: false,
+    chronicMedication: true,
+    pregnant: false,
+    postpartum: false,
+    breastfeeding: false,
+  },
+} as const;
+
 const DRAFT_READING: ProgramDraftReading = {
   status: "draft",
   client: ANA,
@@ -180,6 +194,7 @@ const DRAFT_READING: ProgramDraftReading = {
     trainingPlace: "Home",
     limitations: "Left knee, no deep lunges",
   },
+  nutritionFacts: NUTRITION_FACTS,
   libraryEquipment: ["Dumbbells", "Bench"],
   publishOpensAt: WORK_START,
   now: NOW,
@@ -1045,6 +1060,7 @@ describe("CoachProgramController loadDraft", () => {
         sessionMinutes: 45,
         limitations: "Left knee, no deep lunges",
       },
+      nutritionFacts: NUTRITION_FACTS,
       libraryEquipment: ["Dumbbells", "Bench"],
       now: "2026-11-22T08:00:00.000Z",
       publishOpensAt: "2026-12-04T08:00:00.000Z",
@@ -1215,7 +1231,7 @@ describe("CoachProgramController saveDraft", () => {
     // arrange
     const { coachProgramController, saveProgramDraft, unitOfWork } =
       createController({
-        save: { status: "saved", updatedAt: NEWER_SAVED_AT },
+        save: { status: "saved", updatedAt: NEWER_SAVED_AT, versionNumber: 2 },
       });
 
     // act
@@ -1345,6 +1361,111 @@ describe("CoachProgramController saveDraft", () => {
     expect((client as Response).status).toBe(403);
     expect((visitor as Response).status).toBe(302);
     expect(saveProgramDraft).not.toHaveBeenCalled();
+  });
+});
+
+describe("CoachProgramController saveDraft's record", () => {
+  it("records one save by her id and the version saved, once the unit of work has resolved", async () => {
+    // arrange
+    const { coachProgramController, unitOfWork, draftSaved, draftSaveRefused } =
+      createController();
+    const recordedBeforeCommit: number[] = [];
+    unitOfWork.mockImplementation(async (work) => {
+      const result = await work();
+      recordedBeforeCommit.push(draftSaved.mock.calls.length);
+
+      return result;
+    });
+
+    // act
+    await coachProgramController.saveDraft(saveArgs(SAVE_REQUEST), CLIENT_ID);
+
+    // assert
+    expect(recordedBeforeCommit).toEqual([0]);
+    expect(draftSaved.mock.calls).toEqual([
+      [{ clientId: CLIENT_ID, versionNumber: 2 }],
+    ]);
+    expect(draftSaveRefused).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    "changed-elsewhere",
+    "not-a-draft",
+    "level-and-language-fixed",
+    "not-well-formed",
+    "no-program",
+    "unknown-client",
+  ] as const)(
+    "records one refusal for a save refused as %s",
+    async (status) => {
+      // arrange
+      const { coachProgramController, draftSaved, draftSaveRefused } =
+        createController({ save: { status } });
+
+      // act
+      await coachProgramController.saveDraft(saveArgs(SAVE_REQUEST), CLIENT_ID);
+
+      // assert
+      expect(draftSaveRefused.mock.calls).toEqual([
+        [{ clientId: CLIENT_ID, reason: status }],
+      ]);
+      expect(draftSaved).not.toHaveBeenCalled();
+    },
+  );
+
+  it("records one refusal for a draft it cannot read", async () => {
+    // arrange
+    const { coachProgramController, draftSaved, draftSaveRefused } =
+      createController();
+
+    // act
+    await coachProgramController.saveDraft(
+      saveArgs({ ...SAVE_REQUEST, level: "expert" }),
+      CLIENT_ID,
+    );
+
+    // assert
+    expect(draftSaveRefused.mock.calls).toEqual([
+      [{ clientId: CLIENT_ID, reason: "unreadable" }],
+    ]);
+    expect(draftSaved).not.toHaveBeenCalled();
+  });
+
+  it("records nothing when the unit of work rejects", async () => {
+    // arrange
+    const { coachProgramController, unitOfWork, draftSaved, draftSaveRefused } =
+      createController();
+    const failure = new Error("commit refused");
+    unitOfWork.mockRejectedValue(failure);
+
+    // act
+    const saving = coachProgramController.saveDraft(
+      saveArgs(SAVE_REQUEST),
+      CLIENT_ID,
+    );
+
+    // assert
+    await expect(saving).rejects.toBe(failure);
+    expect(draftSaved).not.toHaveBeenCalled();
+    expect(draftSaveRefused).not.toHaveBeenCalled();
+  });
+
+  it("records nothing for an address that holds no client id", async () => {
+    // arrange
+    const { coachProgramController, draftSaved, draftSaveRefused } =
+      createController();
+
+    // act
+    await captureThrown(() =>
+      coachProgramController.saveDraft(
+        saveArgs(SAVE_REQUEST),
+        "not-a-client-id",
+      ),
+    );
+
+    // assert
+    expect(draftSaved).not.toHaveBeenCalled();
+    expect(draftSaveRefused).not.toHaveBeenCalled();
   });
 });
 
@@ -1823,11 +1944,13 @@ function createController(
   const readProgramDraft = vi
     .fn()
     .mockResolvedValue(options.draft ?? { status: "unknown-client" });
-  const saveProgramDraft = vi
-    .fn()
-    .mockResolvedValue(
-      options.save ?? { status: "saved", updatedAt: NEWER_SAVED_AT },
-    );
+  const saveProgramDraft = vi.fn().mockResolvedValue(
+    options.save ?? {
+      status: "saved",
+      updatedAt: NEWER_SAVED_AT,
+      versionNumber: 2,
+    },
+  );
   const publishProgram = vi
     .fn()
     .mockResolvedValue(options.publish ?? PUBLISHED);
@@ -1838,6 +1961,8 @@ function createController(
     );
   const unitOfWork = vi.fn((work: () => Promise<unknown>) => work());
   const programStartFailed = vi.fn();
+  const draftSaved = vi.fn();
+  const draftSaveRefused = vi.fn();
   const settlePaidCoaching = vi.fn().mockResolvedValue(undefined);
   const announceProgramPublication = vi.fn().mockResolvedValue(undefined);
   const coachProgramController = new CoachProgramController({
@@ -1883,6 +2008,8 @@ function createController(
       paidCoachingNotSettled: vi.fn(),
       programPublicationEmailFailed: vi.fn(),
       programPublicationBellFailed: vi.fn(),
+      draftSaved,
+      draftSaveRefused,
     },
     publicAppUrl: "https://evoa.example",
     appBasePath: "/",
@@ -1901,6 +2028,8 @@ function createController(
     settlePaidCoaching,
     unitOfWork,
     programStartFailed,
+    draftSaved,
+    draftSaveRefused,
     announceProgramPublication,
   };
 }

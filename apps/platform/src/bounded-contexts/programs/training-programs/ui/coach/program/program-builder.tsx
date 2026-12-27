@@ -63,10 +63,12 @@ import {
 import type { EditorMode } from "./editor-mode";
 import type { EditorRailView } from "./editor-rail";
 import {
+  DAILY_TARGETS,
   OVERVIEW,
   sectionAnchorId,
   sectionFromHash,
   sectionHash,
+  sectionInMode,
   sectionTitle,
   type EditorSection,
 } from "./editor-section";
@@ -95,10 +97,10 @@ import { libraryPurpose, useLibraryPanel } from "./use-library-panel";
 
 const EDITOR_ID = "editor";
 
-// The server cannot see which block the address names, so the builder stays
-// hidden while a block's anchor is the address's target and hydration has not
-// opened that block yet.
-const HIDDEN_UNTIL_BLOCK_OPENS_CLASS =
+// The server cannot see which section the address names, so the builder stays
+// hidden while a section's anchor is the address's target and hydration has
+// not opened that section yet.
+const HIDDEN_UNTIL_SECTION_OPENS_CLASS =
   "[&:not([data-hydrated]):has(:target)]:invisible";
 const DEAD_END_PAGE_CLASS =
   "min-h-screen bg-surface-page px-4 py-10 sm:px-6 lg:py-16";
@@ -113,12 +115,17 @@ export function builderDocumentTitle(
   return `${place} · ${clientName(client)} | Evoa`;
 }
 
-export function builderPlaceTitle(view: ProgramDraftView, hash: string) {
+export function builderPlaceTitle(
+  view: ProgramDraftView,
+  { hash, mode }: { hash: string; mode: EditorMode },
+) {
   if (view.state === "no-program") return "No program yet";
 
   const { blocks } = view.content.plan;
 
-  return sectionTitle(sectionFromHash(hash, blocks) ?? OVERVIEW, blocks);
+  const section = sectionFromHash(hash, blocks) ?? OVERVIEW;
+
+  return sectionTitle(sectionInMode(section, mode), blocks);
 }
 
 function rowsOf(block: Block) {
@@ -198,7 +205,7 @@ function railViewOf(
   return {
     mode,
     toWrite: (section: EditorSection) => {
-      if (section.kind === "plan") {
+      if (section.kind !== "block") {
         return textsToWrite(draft, programWideTexts(draft, versionNumber));
       }
       const block = blocks.find((other) => other.id === section.blockId);
@@ -377,7 +384,7 @@ function ProgramBuilder({ view, sidePanel }: ProgramBuilderProps) {
         <div
           className={cn(
             "fixed inset-0 z-50 flex flex-col bg-surface-subtle",
-            HIDDEN_UNTIL_BLOCK_OPENS_CLASS,
+            HIDDEN_UNTIL_SECTION_OPENS_CLASS,
           )}
           data-hydrated={hydrated ? "" : undefined}
         >
@@ -388,6 +395,7 @@ function ProgramBuilder({ view, sidePanel }: ProgramBuilderProps) {
               key={block.id}
             />
           ))}
+          <span hidden id={sectionAnchorId(DAILY_TARGETS)} />
           <SkipLink targetId={EDITOR_ID}>Skip to editor</SkipLink>
           <EditorTopBar
             basedOn={view.publishedPlan}

@@ -17,6 +17,7 @@ function clientLookupFacadeKnowing(name: {
             clientId: CLIENT_ID,
             ...name,
             email: "ana@example.com",
+            dateOfBirth: "1992-05-14",
             gender: "female",
           }
         : null,

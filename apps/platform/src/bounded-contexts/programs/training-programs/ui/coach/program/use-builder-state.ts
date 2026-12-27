@@ -19,6 +19,7 @@ import {
   type Block,
   type BlockSetup,
   type BlockType,
+  type DailyTargets,
   type PlaceRefusal,
   type ProgramTextTarget,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
@@ -29,6 +30,7 @@ import {
   OVERVIEW,
   sectionFromHash,
   sectionHash,
+  sectionInMode,
   type EditorSection,
 } from "./editor-section";
 import { useEditorAnnouncer } from "./editor-announcer";
@@ -201,8 +203,10 @@ export function useBuilderState(view: DraftView) {
     heldSection ?? defaultSection(datedPlan?.plan ?? null, blocks);
   // The server cannot see the address's hash, so hydration starts on the
   // section the builder opens on and follows the hash once hydrated.
-  const selected =
-    (hydrated && sectionFromHash(location.hash, blocks)) || opening;
+  const selected = sectionInMode(
+    (hydrated && sectionFromHash(location.hash, blocks)) || opening,
+    mode,
+  );
   const { client } = view;
   const standings: PlanStandings | undefined = useMemo(
     () =>
@@ -255,6 +259,20 @@ export function useBuilderState(view: DraftView) {
       content: {
         ...current.content,
         plan: { blocks: update(current.content.plan.blocks) },
+      },
+    }));
+  }
+
+  function updateDailyTargets(
+    update: (current: DailyTargets | undefined) => DailyTargets,
+  ) {
+    change((current) => ({
+      ...current,
+      content: {
+        ...current.content,
+        nutrition: {
+          dailyTargets: update(current.content.nutrition?.dailyTargets),
+        },
       },
     }));
   }
@@ -315,6 +333,7 @@ export function useBuilderState(view: DraftView) {
     writeText,
     resetText,
     updateBlocks,
+    updateDailyTargets,
     changeSettings,
     replaceBlock,
     addBlock,
