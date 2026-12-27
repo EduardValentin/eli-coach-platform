@@ -72,12 +72,8 @@ function createUseCase() {
   };
   const tags = { list: vi.fn(async () => TAGS) };
   const incidents = {
-    foodCreationFailed: vi.fn(),
     foodEditFailed: vi.fn(),
-    recipeCreationFailed: vi.fn(),
-    recipeEditFailed: vi.fn(),
-    recipePhotoCleanupFailed: vi.fn(),
-  } satisfies NutritionLibraryIncidentsPort;
+  } satisfies Pick<NutritionLibraryIncidentsPort, "foodEditFailed">;
   const editFoodUseCase = new EditFoodUseCase({
     foodLibraryPort: library,
     nutritionTagsPort: tags,

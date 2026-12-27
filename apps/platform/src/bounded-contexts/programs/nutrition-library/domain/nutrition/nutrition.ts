@@ -53,6 +53,8 @@ export const MAX_MACRO_PER_100G = 9_999.99;
 export const MAX_PORTION_GRAMS = 99_999;
 export const DEFAULT_PORTION_GRAMS = 100;
 
+export const MAX_SWAP_GROUP_NAME_LENGTH = 80;
+
 export const COOKING_METHODS = [
   "raw",
   "boiled",
