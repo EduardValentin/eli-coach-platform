@@ -38,7 +38,7 @@ import type { WeekSelection } from "./week-selection";
 import {
   clampedWeekOfPlan,
   currentWeekOfPlan,
-  defaultWeekday,
+  openingWeekday,
   weekViewAt,
   type WeekDay,
   type WeekView,
@@ -68,18 +68,10 @@ type ProgramViewerProps = {
 
 const WEEK_HEADING_ID = "program-week";
 
-/** A rest day shows nothing, so a requested rest day falls back to the default day too. */
-function shownDayOf(
-  week: WeekView,
-  requested: Weekday | null,
-): WeekDay | undefined {
-  const chosen = week.days.find(
-    (day) => day.weekday === requested && day.plan.kind !== "rest",
-  );
+function shownDayOf(week: WeekView, requested: Weekday | null): WeekDay {
+  const weekday = requested ?? openingWeekday(week);
 
-  return (
-    chosen ?? week.days.find((day) => day.weekday === defaultWeekday(week))
-  );
+  return week.days.find((day) => day.weekday === weekday) ?? week.days[0];
 }
 
 function UnwrittenBlockPanel({
@@ -222,7 +214,7 @@ export function ProgramViewer({
             aria-labelledby={WEEK_HEADING_ID}
             className="grid grid-cols-1 gap-3"
           >
-            {week.isWritten && shownDay ? (
+            {week.isWritten ? (
               <Tabs
                 className="gap-3"
                 onValueChange={(day) =>
@@ -241,7 +233,6 @@ export function ProgramViewer({
                     <WeekRailTabs
                       days={week.days}
                       label={`Days of ${weekOfPlanText(week).toLowerCase()}`}
-                      restDays="inert"
                       wrap="narrow-rows"
                     />
                   }

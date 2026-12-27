@@ -520,6 +520,39 @@ describe("the client's program reading", () => {
     expect(weekSection()).not.toHaveTextContent(/send your form/i);
   });
 
+  it("opens on today when today is a rest day", async () => {
+    // arrange, act
+    await renderProgram(
+      examplePublishedPage({ now: "2026-12-15T10:00:00.000Z" }),
+    );
+
+    // assert
+    expect(screen.getByRole("tab", { selected: true })).toHaveAccessibleName(
+      "Tuesday 15 December, Rest, today",
+    );
+    const day = within(screen.getByRole("tabpanel")).getByRole("region");
+    expect(day).toHaveAccessibleName("Rest");
+    expect(within(day).getByText("Today")).toBeInTheDocument();
+  });
+
+  it("opens another week on its own first day after a rest day was open", async () => {
+    // arrange
+    const user = userEvent.setup();
+    await renderProgram(
+      examplePublishedPage({ now: WEDNESDAY_16_DECEMBER }),
+      "/?week=2&day=tue",
+    );
+
+    // act
+    await user.click(screen.getByRole("button", { name: "Next week" }));
+
+    // assert
+    expect(screen.getByRole("tab", { selected: true })).toHaveAccessibleName(
+      /^Friday 18 December/,
+    );
+    expect(window.location.search).toBe("?week=3");
+  });
+
   it("moves between weeks and days and writes the choice to the address", async () => {
     // arrange
     const user = userEvent.setup();

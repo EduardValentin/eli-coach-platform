@@ -146,13 +146,12 @@ function endedWeek(source: WeekSource, weekOfBlock: number): EndedWeekView {
   };
 }
 
-function shownDayOf(
-  view: EndedWeekView,
-  chosen: Weekday | null,
-): WeekDay | undefined {
-  const training = view.days.filter((day) => day.plan.kind !== "rest");
-
-  return training.find((day) => day.weekday === chosen) ?? training[0];
+function shownDayOf({ days }: EndedWeekView, chosen: Weekday | null): WeekDay {
+  return (
+    days.find((day) => day.weekday === chosen) ??
+    days.find((day) => day.plan.kind !== "rest") ??
+    days[0]
+  );
 }
 
 function weekText(block: Block, weekOfBlock: number): string {
@@ -244,9 +243,7 @@ function EndedWeek({ source, reading }: EndedWeekProps) {
     const nextView = endedWeek(source, next);
     flushSync(() => {
       setWeekOfBlock(next);
-      setChosen(
-        shownDayOf(nextView, shownDay?.weekday ?? null)?.weekday ?? null,
-      );
+      setChosen(shownDayOf(nextView, shownDay.weekday).weekday);
     });
     announce(weekText(block, next));
     if (arrow.isConnected && !arrow.disabled) return;
@@ -262,26 +259,21 @@ function EndedWeek({ source, reading }: EndedWeekProps) {
       <Tabs
         className="gap-6"
         onValueChange={(day) => setChosen(day as Weekday)}
-        value={shownDay?.weekday ?? ""}
+        value={shownDay.weekday}
         variant="rail"
       >
         <WeekRailTabs
           days={view.days}
           label={`Days of week ${shownWeek}`}
-          restDays="inert"
           wrap="narrow-rows"
         />
-        {shownDay ? (
-          <TabsContent value={shownDay.weekday}>
-            <DayPanel
-              context={context}
-              day={shownDay}
-              key={`${shownWeek}-${shownDay.weekday}`}
-            />
-          </TabsContent>
-        ) : (
-          <p className="text-sm text-text-secondary">No sessions this week.</p>
-        )}
+        <TabsContent value={shownDay.weekday}>
+          <DayPanel
+            context={context}
+            day={shownDay}
+            key={`${shownWeek}-${shownDay.weekday}`}
+          />
+        </TabsContent>
       </Tabs>
     </section>
   );

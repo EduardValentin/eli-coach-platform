@@ -396,21 +396,21 @@ describe("the days of the week", () => {
     expect(openedDay()).not.toHaveTextContent(/send your form/i);
   });
 
-  it("keeps a rest day in the list as unavailable, which a click does not open", async () => {
+  it("opens a rest day, which shows only its date and Rest", async () => {
     // arrange
     const user = userEvent.setup();
     await renderPage(examplePublishedPage({ now: WEDNESDAY_16_DECEMBER }));
-    const rest = screen.getByRole("tab", { name: /^Tuesday 15 December/ });
 
     // act
-    await user.click(rest);
+    await user.click(screen.getByRole("tab", { name: /^Tuesday 15 December/ }));
 
     // assert
-    expect(rest).toHaveAttribute("aria-disabled", "true");
-    expect(openedDay()).toHaveAccessibleName("Easy walk");
+    expect(openedDay()).toHaveAccessibleName("Rest");
+    expect(openedDay().textContent).toBe("Tuesday 15 DecemberRest");
+    expect(window.location.search).toBe("?day=tue");
   });
 
-  it("moves between the days that open with the arrow keys, Home and End, stepping over rest days", async () => {
+  it("moves through all seven days with the arrow keys, Home and End", async () => {
     // arrange
     const user = userEvent.setup();
     await renderPage(examplePublishedPage({ now: WEDNESDAY_16_DECEMBER }));
@@ -428,10 +428,10 @@ describe("the days of the week", () => {
 
     // assert
     expect([left, home, right, end]).toEqual([
-      expect.stringContaining("Monday 14 December"),
+      expect.stringContaining("Tuesday 15 December"),
       expect.stringContaining("Friday 11 December"),
-      expect.stringContaining("Monday 14 December"),
-      expect.stringContaining("Wednesday 16 December"),
+      expect.stringContaining("Saturday 12 December"),
+      expect.stringContaining("Thursday 17 December"),
     ]);
   });
 
@@ -533,14 +533,22 @@ describe("the week and day in the address", () => {
     ).toBeInTheDocument();
   });
 
-  it.each([
-    ["a rest day", "/?day=tue"],
-    ["a value that is not a weekday", "/?day=abc"],
-  ])("shows the default day for %s", async (_case, address) => {
+  it("opens the rest day the address names", async () => {
     // arrange, act
     await renderPage(
       examplePublishedPage({ now: WEDNESDAY_16_DECEMBER }),
-      address,
+      "/?day=tue",
+    );
+
+    // assert
+    expect(openedDay()).toHaveAccessibleName("Rest");
+  });
+
+  it("shows the default day for a value that is not a weekday", async () => {
+    // arrange, act
+    await renderPage(
+      examplePublishedPage({ now: WEDNESDAY_16_DECEMBER }),
+      "/?day=abc",
     );
 
     // assert

@@ -4162,7 +4162,7 @@ describe("an ended block opened in a later draft", () => {
     expect(weekBefore).not.toEqual(lastWeek);
   });
 
-  it("says a week without a training day has no sessions", async () => {
+  it("opens a week without a training day on its first day, as Rest", async () => {
     // arrange
     const content = trainedPlan();
     const [foundation, ...rest] = content.plan.blocks;
@@ -4197,10 +4197,28 @@ describe("an ended block opened in a later draft", () => {
     expect(
       within(editor()).getByRole("tablist", { name: "Days of week 4" }),
     ).toBeInTheDocument();
+    expect(chosenDay()).toHaveTextContent(/Fri/);
     expect(
-      within(editor()).getByText("No sessions this week."),
+      within(dayPanel()).getByRole("heading", { level: 3, name: "Rest" }),
     ).toBeInTheDocument();
-    expect(within(editor()).queryByRole("tabpanel")).not.toBeInTheDocument();
+    expect(
+      within(editor()).queryByText("No sessions this week."),
+    ).not.toBeInTheDocument();
+  });
+
+  it("opens a rest day of an ended block", async () => {
+    // arrange
+    storedView = trainedDraft(FOURTH_JANUARY);
+    const user = await renderBuilder();
+    await openBlock(user, 1, "Foundation");
+
+    // act
+    await user.click(within(editor()).getAllByRole("tab", { name: /Rest/ })[0]);
+
+    // assert
+    expect(
+      within(dayPanel()).getByRole("heading", { level: 3, name: "Rest" }),
+    ).toBeInTheDocument();
   });
 
   it("reads a one-week block without arrows and without the deload hint", async () => {
