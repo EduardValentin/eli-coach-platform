@@ -48,6 +48,7 @@ function oatsNamed(name: string): FoodFields {
     fat: 6.9,
     defaultPortionGrams: 40,
     tagIds: ["mt-breakfast"],
+    allergens: null,
   };
 }
 
@@ -62,6 +63,7 @@ function yoghurtNamed(name: string): FoodFields {
     fat: 5,
     defaultPortionGrams: 150,
     tagIds: [],
+    allergens: null,
   };
 }
 

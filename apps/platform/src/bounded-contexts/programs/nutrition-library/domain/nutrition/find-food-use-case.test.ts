@@ -26,6 +26,7 @@ function foodCalled(id: string, name: string, ownerAccountId: string): Food {
     fat: 1,
     defaultPortionGrams: 100,
     tagIds: [],
+    allergens: null,
     archivedAt: null,
     createdAt: AT,
     updatedAt: AT,

@@ -74,6 +74,7 @@ function foodSnapshot(
     ...values,
     defaultPortionGrams: 100,
     tagIds: [],
+    allergens: null,
     archivedAt: null,
     createdAt: AT,
     updatedAt: AT,

@@ -34,6 +34,7 @@ const OATS = Food.reconstitute({
   fat: 6.9,
   defaultPortionGrams: 40,
   tagIds: [],
+  allergens: null,
   archivedAt: null,
   createdAt: STORED_AT,
   updatedAt: STORED_AT,
@@ -56,6 +57,7 @@ const CHICKEN: FoodDraftInput = {
   fat: 3.6,
   defaultPortionGrams: 0,
   tagIds: ["mt-lunch", "di-lactose-free"],
+  allergens: null,
 };
 
 function createUseCase() {
@@ -108,6 +110,7 @@ describe("CreateFoodUseCase", () => {
       icon: "poultry",
       defaultPortionGrams: 100,
       tagIds: ["mt-lunch", "di-lactose-free"],
+      allergens: null,
       archivedAt: null,
       createdAt: NOW,
       updatedAt: NOW,

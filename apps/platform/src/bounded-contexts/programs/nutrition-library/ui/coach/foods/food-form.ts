@@ -7,6 +7,7 @@ import {
   MAX_MACRO_PER_100G,
   MAX_PORTION_GRAMS,
   TAG_FAMILIES,
+  type Allergen,
   type FoodCategory,
   type FoodDraftProblems,
   type FoodIcon,
@@ -31,6 +32,7 @@ export type FoodFormValues = {
   fat: string;
   defaultPortionGrams: string;
   tagIds: string[];
+  allergens: Allergen[] | null;
 };
 
 export const FOOD_PROBLEM_FIELDS = [
@@ -78,6 +80,7 @@ export function newFoodFormValues(): FoodFormValues {
     fat: "",
     defaultPortionGrams: String(DEFAULT_PORTION_GRAMS),
     tagIds: [],
+    allergens: null,
   };
 }
 
@@ -92,6 +95,7 @@ export function foodFormValuesOf(food: FoodView): FoodFormValues {
     fat: String(food.fat),
     defaultPortionGrams: String(food.defaultPortionGrams),
     tagIds: [...food.tagIds],
+    allergens: food.allergens,
   };
 }
 
@@ -109,6 +113,7 @@ export function foodRequestOf(values: FoodFormValues): FoodRequest {
     fat: amountOf(values.fat),
     defaultPortionGrams: amountOf(values.defaultPortionGrams),
     tagIds: [...values.tagIds],
+    allergens: values.allergens,
   };
 }
 

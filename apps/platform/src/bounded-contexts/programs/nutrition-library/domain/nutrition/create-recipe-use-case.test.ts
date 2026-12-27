@@ -39,6 +39,7 @@ function foodCalled(id: string, ownerAccountId: string): Food {
     fat: 1,
     defaultPortionGrams: 100,
     tagIds: [],
+    allergens: null,
     archivedAt: null,
     createdAt: STORED_AT,
     updatedAt: STORED_AT,

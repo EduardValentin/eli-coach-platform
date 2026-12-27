@@ -55,6 +55,7 @@ const CHICKEN: FoodView = {
   fat: 3.6,
   defaultPortionGrams: 150,
   tagIds: ["di-vegetarian", "mt-lunch"],
+  allergens: null,
 };
 
 const SALMON: FoodView = {
@@ -68,6 +69,7 @@ const SALMON: FoodView = {
   fat: 13.42,
   defaultPortionGrams: 120,
   tagIds: [],
+  allergens: null,
 };
 
 const PORRIDGE: RecipeCardView = {

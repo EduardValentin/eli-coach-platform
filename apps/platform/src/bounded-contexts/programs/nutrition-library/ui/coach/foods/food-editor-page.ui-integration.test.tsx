@@ -63,6 +63,7 @@ const OATS: FoodView = {
   fat: 6.9,
   defaultPortionGrams: 40,
   tagIds: ["mt-breakfast", "di-vegetarian"],
+  allergens: null,
 };
 
 const SALMON: FoodView = {
@@ -76,6 +77,7 @@ const SALMON: FoodView = {
   fat: 13.42,
   defaultPortionGrams: 120,
   tagIds: ["nu-omega3"],
+  allergens: null,
 };
 
 const LIBRARY = [OATS, SALMON];
@@ -346,6 +348,7 @@ describe("a new food", () => {
           fat: 3.6,
           defaultPortionGrams: 0,
           tagIds: ["di-lactose-free", "mt-lunch"],
+          allergens: null,
         },
       },
     ]);
@@ -508,6 +511,7 @@ describe("editing a food", () => {
           fat: 6.9,
           defaultPortionGrams: 40,
           tagIds: ["di-vegetarian"],
+          allergens: null,
         },
       },
     ]);

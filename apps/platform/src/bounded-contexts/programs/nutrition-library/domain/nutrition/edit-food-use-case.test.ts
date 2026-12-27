@@ -30,6 +30,7 @@ function foodCalled(id: string, name: string, ownerAccountId: string): Food {
     fat: 6.9,
     defaultPortionGrams: 40,
     tagIds: ["mt-breakfast"],
+    allergens: null,
     archivedAt: null,
     createdAt: CREATED_AT,
     updatedAt: CREATED_AT,
@@ -54,6 +55,7 @@ const ROLLED_OATS: FoodDraftInput = {
   fat: 6.5,
   defaultPortionGrams: 50,
   tagIds: ["di-vegetarian"],
+  allergens: null,
 };
 
 function createUseCase() {
@@ -108,6 +110,7 @@ describe("EditFoodUseCase", () => {
       category: "carb",
       icon: "grain",
       tagIds: ["di-vegetarian"],
+      allergens: null,
       updatedAt: NOW,
     });
     expect(result).toEqual({ status: "edited", food: edited });
