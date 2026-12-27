@@ -293,7 +293,7 @@ describe("the client's program reading", () => {
     const nutrition = screen.getByRole("heading", {
       name: "Nutrition and lifestyle",
     });
-    expect(week).toHaveTextContent("Week 2 of 11");
+    expect(week).toHaveTextContent("Plan week 2 of 11");
     expect(
       week.compareDocumentPosition(plan) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
@@ -332,7 +332,7 @@ describe("the client's program reading", () => {
     await renderProgram(examplePublishedPage({ now: WEDNESDAY_16_DECEMBER }));
 
     // assert
-    expect(weekHeading()).toHaveTextContent("Week 2 of 11");
+    expect(weekHeading()).toHaveTextContent("Plan week 2 of 11");
     expect(screen.queryByText("Your focus")).toBeNull();
     expect(screen.queryByText("A note from your coach")).toBeNull();
   });
@@ -348,7 +348,7 @@ describe("the client's program reading", () => {
     );
 
     // assert
-    expect(weekHeading()).toHaveTextContent("Week 5 of 11");
+    expect(weekHeading()).toHaveTextContent("Plan week 5 of 11");
     expect(screen.getByText("This block isn't written yet")).toBeVisible();
     expect(
       screen.getByText(
@@ -449,7 +449,7 @@ describe("the client's program reading", () => {
     await renderProgram(examplePublishedPage({ now: WEDNESDAY_16_DECEMBER }));
 
     // assert
-    expect(weekHeading()).toHaveTextContent("Week 2 of 11");
+    expect(weekHeading()).toHaveTextContent("Plan week 2 of 11");
     expect(screen.queryByText(/version \d/i)).toBeNull();
     expect(screen.queryByText("Continue draft")).toBeNull();
     expect(screen.queryByText(/publish/i)).toBeNull();
@@ -460,13 +460,13 @@ describe("the client's program reading", () => {
     [
       "before day 1",
       "2026-12-03T10:00:00.000Z",
-      "Week 1 of 11",
+      "Plan week 1 of 11",
       "Starts 4 December",
     ],
     [
       "after the last day",
       "2027-02-19T12:00:00.000Z",
-      "Week 11 of 11",
+      "Plan week 11 of 11",
       "Ended 18 February",
     ],
   ])("opens %s on the nearest week", async (_case, now, heading, status) => {
@@ -479,9 +479,9 @@ describe("the client's program reading", () => {
   });
 
   it.each([
-    ["?week=0", "Week 1 of 11"],
-    ["?week=99", "Week 11 of 11"],
-    ["?week=abc&day=9", "Week 2 of 11"],
+    ["?week=0", "Plan week 1 of 11"],
+    ["?week=99", "Plan week 11 of 11"],
+    ["?week=abc&day=9", "Plan week 2 of 11"],
   ])("keeps a page for the address %s", async (search, heading) => {
     // arrange, act
     await renderProgram(
@@ -615,7 +615,7 @@ describe("the client's program reading", () => {
     expect(timeline).toBe("?week=4");
     expect(window.location.search).toBe("");
     expect(status).toHaveTextContent(
-      "Week 2 of 11, Foundation block, week 2 of 4",
+      "Plan week 2 of 11, Foundation block, week 2 of 4",
     );
   });
 
@@ -633,7 +633,7 @@ describe("the client's program reading", () => {
       await user.keyboard("{Enter}");
 
       // assert
-      expect(weekHeading()).toHaveTextContent("Week 4 of 11");
+      expect(weekHeading()).toHaveTextContent("Plan week 4 of 11");
       expect(screen.getByRole("button", { name: "Next week" })).toHaveFocus();
     });
 
@@ -646,7 +646,7 @@ describe("the client's program reading", () => {
       await user.click(timelineWeek(11));
 
       // assert
-      expect(weekHeading()).toHaveTextContent("Week 11 of 11");
+      expect(weekHeading()).toHaveTextContent("Plan week 11 of 11");
       expect(weekHeading()).toHaveFocus();
     });
 
@@ -662,7 +662,7 @@ describe("the client's program reading", () => {
       await user.click(screen.getByRole("button", { name: "This week" }));
 
       // assert
-      expect(weekHeading()).toHaveTextContent("Week 2 of 11");
+      expect(weekHeading()).toHaveTextContent("Plan week 2 of 11");
       expect(weekHeading()).toHaveFocus();
     });
 
@@ -678,7 +678,7 @@ describe("the client's program reading", () => {
       await user.click(screen.getByRole("button", { name: "Previous week" }));
 
       // assert
-      expect(weekHeading()).toHaveTextContent("Week 10 of 11");
+      expect(weekHeading()).toHaveTextContent("Plan week 10 of 11");
       expect(weekHeading()).toHaveFocus();
     });
   });
@@ -707,5 +707,8 @@ async function renderOwnProgram(view: PublishedOwnProgram, address = "/") {
   renderedRouter = router;
 
   render(<RouterProvider router={router} />);
-  await screen.findByRole("heading", { level: 2, name: /^Week \d+ of 11$/ });
+  await screen.findByRole("heading", {
+    level: 2,
+    name: /^Plan week \d+ of 11$/,
+  });
 }

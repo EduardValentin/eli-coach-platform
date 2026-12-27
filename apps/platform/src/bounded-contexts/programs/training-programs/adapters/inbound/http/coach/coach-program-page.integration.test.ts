@@ -281,7 +281,10 @@ describe("the coach's program page", () => {
 
       // assert
       expect(page).toEqual(
-        expect.arrayContaining(["Week 2 of 11", "11–17 Dec"]),
+        expect.arrayContaining([
+          "Plan week 2 of 11",
+          "11–17\u00a0Dec\u00a02026",
+        ]),
       );
     });
 
@@ -297,7 +300,7 @@ describe("the coach's program page", () => {
       // assert
       expect(page).toEqual(
         expect.arrayContaining([
-          "Week 11 of 11",
+          "Plan week 11 of 11",
           "This block isn&#x27;t written yet",
           "Deload has no sessions. It must be published before it starts on 12 February.",
         ]),
@@ -315,7 +318,7 @@ describe("the coach's program page", () => {
 
       // assert
       expect(page).toEqual(
-        expect.arrayContaining(["Week 5 of 11", "Calibration week"]),
+        expect.arrayContaining(["Plan week 5 of 11", "Calibration week"]),
       );
     });
 
@@ -433,7 +436,7 @@ describe("the coach's program page", () => {
       const nutrition = page.indexOf("Eat protein at every meal.");
       expect(page[nutrition - 1]).toBe("Nutrition");
       expect(nutrition).toBeGreaterThan(page.indexOf("ends 18 February"));
-      expect(nutrition).toBeLessThan(page.lastIndexOf("Week 1 of 11"));
+      expect(nutrition).toBeLessThan(page.indexOf("Plan week 1 of 11"));
       expect(page).not.toContain("Personal note");
     });
 

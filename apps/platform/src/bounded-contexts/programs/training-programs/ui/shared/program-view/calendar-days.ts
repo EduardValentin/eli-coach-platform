@@ -73,6 +73,26 @@ export function longRangeText(
   return `${longDayMonthJoined(first, dates)}${NO_BREAK}– ${longDayMonthJoined(last, dates)}`;
 }
 
+function datedDayJoined(day: CalendarDay): string {
+  return [day.parts().day, shortMonthText(day), day.parts().year].join(
+    NO_BREAK,
+  );
+}
+
+/** A range with its year, breaking only after the dash like `longRangeText`. */
+export function datedRangeText(first: CalendarDay, last: CalendarDay): string {
+  const start = first.parts();
+  const end = last.parts();
+  if (start.year !== end.year) {
+    return `${datedDayJoined(first)}${NO_BREAK}– ${datedDayJoined(last)}`;
+  }
+  if (start.month !== end.month) {
+    return `${start.day}${NO_BREAK}${shortMonthText(first)}${NO_BREAK}– ${datedDayJoined(last)}`;
+  }
+
+  return `${start.day}–${datedDayJoined(last)}`;
+}
+
 export function spokenRangeText(
   first: CalendarDay,
   last: CalendarDay,

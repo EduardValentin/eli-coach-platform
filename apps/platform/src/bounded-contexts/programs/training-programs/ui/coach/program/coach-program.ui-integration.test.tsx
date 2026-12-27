@@ -141,7 +141,7 @@ describe("the coach's program page once version 1 is published", () => {
     ).toEqual([
       ["H1", "Program"],
       ["H2", "Plan"],
-      ["H2", "Week 1 of 11"],
+      ["H2", "Plan week 1 of 11"],
       ["H3", "Full Body B"],
       ["H4", "Back squat"],
       ["H2", "Versions"],
@@ -255,7 +255,7 @@ describe("nutrition and lifestyle", () => {
     expect(sectionNames()).toEqual([
       "Plan",
       "Nutrition",
-      "Week 1 of 11",
+      "Plan week 1 of 11",
       "Versions",
     ]);
   });
@@ -338,7 +338,7 @@ describe("nutrition and lifestyle", () => {
     await renderPage(PUBLISHED);
 
     // assert
-    expect(sectionNames()).toEqual(["Plan", "Week 1 of 11", "Versions"]);
+    expect(sectionNames()).toEqual(["Plan", "Plan week 1 of 11", "Versions"]);
   });
 });
 

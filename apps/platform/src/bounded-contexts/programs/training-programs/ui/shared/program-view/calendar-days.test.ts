@@ -6,6 +6,7 @@ import { CalendarDay } from "~/bounded-contexts/programs/training-programs/publi
 
 import {
   calendarDayOf,
+  datedRangeText,
   dayMonthText,
   dayRangeText,
   longDayMonthText,
@@ -101,6 +102,36 @@ describe("the wording of a calendar day", () => {
     // assert
     expect(text).toBe("1 Jan–11 Feb");
   });
+
+  it.each([
+    [
+      "one month",
+      CalendarDay.of(2026, 12, 21),
+      CalendarDay.of(2026, 12, 27),
+      "21–27\u00a0Dec\u00a02026",
+    ],
+    [
+      "two months",
+      CalendarDay.of(2026, 11, 30),
+      CalendarDay.of(2026, 12, 6),
+      "30\u00a0Nov\u00a0– 6\u00a0Dec\u00a02026",
+    ],
+    [
+      "two years",
+      CalendarDay.of(2026, 12, 28),
+      CalendarDay.of(2027, 1, 3),
+      "28\u00a0Dec\u00a02026\u00a0– 3\u00a0Jan\u00a02027",
+    ],
+  ])(
+    "words a week in %s with its year, breaking only after the dash",
+    (_case, first, last, expected) => {
+      // act
+      const text = datedRangeText(first, last);
+
+      // assert
+      expect(text).toBe(expected);
+    },
+  );
 
   it("words a span for a screen reader with both ends spelled out", () => {
     // act

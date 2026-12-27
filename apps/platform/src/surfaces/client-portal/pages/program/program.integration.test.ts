@@ -279,7 +279,7 @@ describe("her Program page", () => {
       const document = await visibleDocument(response);
       const page = textNodesOf(document);
       expect(page).toEqual(
-        expect.arrayContaining(["Program", "Week 2 of 11", "Plan"]),
+        expect.arrayContaining(["Program", "Plan week 2 of 11", "Plan"]),
       );
       expect(page).not.toContain(ON_ITS_WAY);
     });
@@ -296,7 +296,7 @@ describe("her Program page", () => {
       const page = await shown(response);
       expect(response.status).toBe(200);
       expect(page).not.toContain(documentWordingOf("ro").glance.heading);
-      expect(page).toContain("Week 2 of 11");
+      expect(page).toContain("Plan week 2 of 11");
     });
 
     it("serves only the exercises her version uses", async () => {
@@ -578,7 +578,7 @@ describe("her Program page", () => {
       expect(page).toContain("What changed:");
       expect(page).toContain("Squats moved to Friday.");
       expect(page.indexOf("What changed:")).toBeLessThan(
-        page.search(/Week \d+ of \d+/),
+        page.search(/Plan week \d+ of \d+/),
       );
     });
 

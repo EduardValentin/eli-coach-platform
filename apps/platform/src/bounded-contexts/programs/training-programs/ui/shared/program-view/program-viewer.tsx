@@ -43,7 +43,7 @@ import {
   type WeekDay,
   type WeekView,
 } from "./week-view";
-import { blockName, weekOfBlockText, weekOfPlanText } from "./week-wording";
+import { blockName, planWeekText, weekOfBlockText } from "./week-wording";
 
 type ExerciseDetailFooter = ComponentProps<
   typeof ExerciseDetailProvider
@@ -161,9 +161,7 @@ export function ProgramViewer({
       week: weekOfPlan === currentWeek ? null : weekOfPlan,
       day: null,
     });
-    setAnnouncement(
-      `${weekOfPlanText(next)}, ${weekOfBlockText(next, "long")}`,
-    );
+    setAnnouncement(`${planWeekText(next)}, ${weekOfBlockText(next, "long")}`);
   }
 
   /** A week of an unwritten block remounts the card, so focus moves only once the chosen week has rendered. */
@@ -232,7 +230,7 @@ export function ProgramViewer({
                   rail={
                     <WeekRailTabs
                       days={week.days}
-                      label={`Days of ${weekOfPlanText(week).toLowerCase()}`}
+                      label={`Days of ${planWeekText(week).toLowerCase()}`}
                     />
                   }
                   texts={texts}

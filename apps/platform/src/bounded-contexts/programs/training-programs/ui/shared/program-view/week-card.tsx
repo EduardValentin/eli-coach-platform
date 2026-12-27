@@ -3,7 +3,6 @@ import type { ReactNode } from "react";
 import { cn } from "~/shared/design-system/lib";
 import { cardVariants } from "~/shared/design-system/primitives";
 
-import { DAY_GUTTER_CLASS } from "./day-layout";
 import { TextDisclosureGroup, TextDisclosurePanel } from "./text-disclosure";
 import type { TextPart } from "./program-text";
 import { WEEK_TEXTS } from "./week-nav";
@@ -16,32 +15,29 @@ type WeekCardProps = {
   texts: readonly TextPart[];
 };
 
+/** The heading and the strip measure the same width, so the arrows shrink where the days gain their names. */
+const CARD_INSET_CLASS = "@container px-2";
+
 /** The week's heading and actions over the block's texts, when open, and the week's days. */
 export function WeekCard({ week, nav, rail, texts }: WeekCardProps) {
   return (
     <TextDisclosureGroup>
-      <div className={cardVariants({ variant: "panel" })}>
-        <div
-          className={cn(DAY_GUTTER_CLASS, "pt-4 pb-5 @3xl:pt-5", {
-            "@3xl:pb-0": week.isWritten,
-          })}
-        >
-          <div
-            className={cn({
-              "@3xl:border-b @3xl:border-border-subtle @3xl:pb-5":
-                week.isWritten,
-            })}
-          >
-            {nav}
-          </div>
-        </div>
-        <TextDisclosurePanel
-          headingLevel="h3"
-          parts={texts}
-          value={WEEK_TEXTS}
-        />
+      <div
+        className={cn(
+          cardVariants({ variant: "panel" }),
+          "grid grid-cols-1 gap-4 py-3",
+        )}
+      >
+        <div className={CARD_INSET_CLASS}>{nav}</div>
         {week.isWritten && (
-          <div className="px-2 pb-3 @3xl:px-6 @3xl:pt-4 @3xl:pb-6">{rail}</div>
+          <>
+            <TextDisclosurePanel
+              headingLevel="h3"
+              parts={texts}
+              value={WEEK_TEXTS}
+            />
+            <div className={CARD_INSET_CLASS}>{rail}</div>
+          </>
         )}
       </div>
     </TextDisclosureGroup>

@@ -61,7 +61,7 @@ describe("the week and day chosen on a program page", () => {
     await user.click(screen.getByRole("button", { name: "This week" }));
 
     // assert
-    expect(weekHeading()).toHaveTextContent("Week 2 of 11");
+    expect(weekHeading()).toHaveTextContent("Plan week 2 of 11");
     expect(window.location.search).toBe("");
   });
 
@@ -87,7 +87,7 @@ describe("the week and day chosen on a program page", () => {
     await act(() => pageRouter.navigate(`${PAGE_PATH}?week=5`));
 
     // assert
-    expect(weekHeading()).toHaveTextContent("Week 5 of 11");
+    expect(weekHeading()).toHaveTextContent("Plan week 5 of 11");
   });
 
   it("shows the week chosen on an entry again when Back returns to it", async () => {
@@ -104,7 +104,7 @@ describe("the week and day chosen on a program page", () => {
     expect(
       await within(weekSection()).findByRole("heading", {
         level: 2,
-        name: "Week 3 of 11",
+        name: "Plan week 3 of 11",
       }),
     ).toBeInTheDocument();
   });
@@ -126,7 +126,7 @@ describe("a week chosen from the plan's timeline", () => {
       await user.click(timelineWeek(week));
 
       // assert
-      expect(weekHeading()).toHaveTextContent(`Week ${week} of 11`);
+      expect(weekHeading()).toHaveTextContent(`Plan week ${week} of 11`);
       expect(weekHeading()).toHaveFocus();
     },
   );
@@ -163,7 +163,7 @@ describe("This week", () => {
     await user.click(screen.getByRole("button", { name: "This week" }));
 
     // assert
-    expect(weekHeading()).toHaveTextContent("Week 2 of 11");
+    expect(weekHeading()).toHaveTextContent("Plan week 2 of 11");
     expect(weekHeading()).toHaveFocus();
   });
 });
@@ -192,7 +192,10 @@ async function renderViewer(address: string) {
   renderedRouter = pageRouter;
 
   render(<RouterProvider router={pageRouter} />);
-  await screen.findByRole("heading", { level: 2, name: /^Week \d+ of 11$/ });
+  await screen.findByRole("heading", {
+    level: 2,
+    name: /^Plan week \d+ of 11$/,
+  });
 
   return pageRouter;
 }

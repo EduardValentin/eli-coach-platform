@@ -24,7 +24,7 @@ export function userOnFakeTimers() {
 }
 
 export function weekSection(): HTMLElement {
-  return screen.getByRole("region", { name: /^Week \d+ of \d+$/ });
+  return screen.getByRole("region", { name: /^Plan week \d+ of \d+$/ });
 }
 
 export function weekHeading(): HTMLElement {
