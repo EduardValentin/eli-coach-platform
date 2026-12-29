@@ -437,7 +437,7 @@ export const PRIVACY_POLICY = {
         {
           kind: "paragraph",
           content: [
-            "Sharing this data is optional. You receive the same level of personalized coaching without it, including when you do not currently have an active menstrual cycle. Cycle and health data is visible only to you and your coach and is never used for marketing.",
+            "Sharing your cycle data is optional. You receive the same level of personalized coaching without it, including when you do not currently have an active menstrual cycle. Cycle and health data is visible only to you and your coach and is never used for marketing.",
           ],
         },
         {

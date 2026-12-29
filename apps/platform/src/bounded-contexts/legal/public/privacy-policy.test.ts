@@ -201,6 +201,19 @@ describe("privacy policy content", () => {
     expect(secondBlock).toEqual({ kind: "paragraph", content: [explained] });
   });
 
+  test("says sharing cycle data is optional, without calling the allergy answer optional", () => {
+    // arrange
+    const optional =
+      "Sharing your cycle data is optional. You receive the same level of personalized coaching without it, including when you do not currently have an active menstrual cycle.";
+
+    // act
+    const healthSection = sectionText("cycle-and-health-data");
+
+    // assert
+    expect(healthSection).toContain(optional);
+    expect(healthSection).not.toContain("Sharing this data is optional");
+  });
+
   test("names the log page files she attaches to a check-in form among the data it stores", () => {
     // arrange
     const attachments =
