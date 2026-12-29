@@ -272,6 +272,12 @@ export const TagInput = React.forwardRef<HTMLInputElement, TagInputProps>(
       setActiveIndex(-1);
     };
 
+    const removeFromChip = (tag: string) => {
+      onChange(withoutTag(value, tag));
+      entry.current?.focus();
+      setExpanded(false);
+    };
+
     const chooseTagInText = (): boolean => {
       const tag = resolveTag(text, choices);
       if (tag === null) return false;
@@ -408,10 +414,7 @@ export const TagInput = React.forwardRef<HTMLInputElement, TagInputProps>(
                   <RemovableChip
                     key={tag}
                     label={tag}
-                    onRemove={() => {
-                      onChange(withoutTag(value, tag));
-                      entry.current?.focus();
-                    }}
+                    onRemove={() => removeFromChip(tag)}
                     removeLabel={`Remove ${tag}`}
                   />
                 ))}

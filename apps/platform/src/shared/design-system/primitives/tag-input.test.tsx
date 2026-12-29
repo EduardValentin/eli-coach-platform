@@ -779,6 +779,25 @@ describe("TagInput removing tags", () => {
     // assert
     expect(chosenTags()).toEqual(["Nutrition"]);
   });
+
+  it("returns to the field after a tag's button removes it, with the suggestions closed until she asks for them", async () => {
+    // arrange
+    const user = userEvent.setup();
+    render(<TagField initial={["Cycle", "Nutrition"]} />);
+
+    // act
+    await user.click(screen.getByRole("button", { name: "Remove Cycle" }));
+
+    // assert
+    expect(tagsField()).toHaveFocus();
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+
+    // act
+    await user.click(tagsField());
+
+    // assert
+    expect(screen.getByRole("listbox")).toBeInTheDocument();
+  });
 });
 
 describe("TagInput field", () => {
