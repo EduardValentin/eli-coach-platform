@@ -1,5 +1,6 @@
 import { Plus } from "lucide-react";
 import * as React from "react";
+import { flushSync } from "react-dom";
 
 import { cn } from "../lib/cn";
 import { FIELD_FRAME_CLASS } from "./field-frame";
@@ -10,7 +11,7 @@ type TagSuggestion = { kind: "existing" | "create"; tag: string };
 
 type RelatedWords = Readonly<Record<string, readonly string[]>>;
 
-type NewTags = "allowed" | "refused";
+type NewTags = "allowed" | "refused" | "when-unmatched";
 
 type TagChoices = {
   chosen: readonly string[];
@@ -74,7 +75,7 @@ function resolveTag(text: string, choices: TagChoices): string | null {
   );
   if (related.length === 1) return related[0];
 
-  return choices.newTags === "allowed" ? tag : null;
+  return takesAsNewTag(tag, choices) ? tag : null;
 }
 
 function withTag(tags: readonly string[], tag: string): string[] {
@@ -121,6 +122,13 @@ function tagSuggestions(query: string, choices: TagChoices): string[] {
     .map(({ tag }) => tag);
 }
 
+function takesAsNewTag(text: string, choices: TagChoices): boolean {
+  if (choices.newTags !== "when-unmatched")
+    return choices.newTags === "allowed";
+
+  return tagSuggestions(text, { ...choices, chosen: [] }).length === 0;
+}
+
 function optionsFor(text: string, choices: TagChoices): TagSuggestion[] {
   const existing = tagSuggestions(text, choices).map((tag): TagSuggestion => ({
     kind: "existing",
@@ -128,10 +136,10 @@ function optionsFor(text: string, choices: TagChoices): TagSuggestion[] {
   }));
   const tag = normalizeTag(text);
   const creatable =
-    choices.newTags === "allowed" &&
     tag.length > 0 &&
     !hasTag(choices.vocabulary, tag) &&
-    !hasTag(choices.chosen, tag);
+    !hasTag(choices.chosen, tag) &&
+    takesAsNewTag(tag, choices);
 
   return creatable ? [...existing, { kind: "create", tag }] : existing;
 }
@@ -264,19 +272,28 @@ export const TagInput = React.forwardRef<HTMLInputElement, TagInputProps>(
       setActiveIndex(-1);
     };
 
-    const settleText = () => {
+    const chooseTagInText = (): boolean => {
       const tag = resolveTag(text, choices);
-      if (tag !== null) choose(tag);
-      else if (normalizeTag(text).length > 0) onTextRefused?.();
+      if (tag === null) return false;
+      choose(tag);
+      return true;
     };
 
+    const settleText = () => {
+      if (!chooseTagInText() && normalizeTag(text).length > 0) {
+        onTextRefused?.();
+      }
+    };
+
+    const chooseTagLeftDuringMousePress = React.useEffectEvent(chooseTagInText);
     const settleTextLeftDuringMousePress = React.useEffectEvent(settleText);
 
-    // Refusing text can move the page, so a press that takes focus away settles
-    // only once its click has landed. Mouse events, not pointer events: a touch
+    // Refusing text can move the page, so a press that takes focus away refuses
+    // only once its click has landed. A tag is chosen just before the click, so
+    // the click's own handler sees it. Mouse events, not pointer events: a touch
     // takes focus away in its emulated mousedown.
     React.useEffect(() => {
-      if (newTags !== "refused") return;
+      if (newTags === "allowed") return;
 
       let settling: number | undefined;
       const noteMousePress = (event: MouseEvent) => {
@@ -287,11 +304,19 @@ export const TagInput = React.forwardRef<HTMLInputElement, TagInputProps>(
         if (!leftDuringMousePress.current) return;
         leftDuringMousePress.current = false;
         settling = window.setTimeout(() => {
+          settling = undefined;
           settleTextLeftDuringMousePress();
         }, 0);
       };
+      const chooseBeforeTheClickLands = () => {
+        if (settling === undefined) return;
+        if (!flushSync(() => chooseTagLeftDuringMousePress())) return;
+        window.clearTimeout(settling);
+        settling = undefined;
+      };
       window.addEventListener("mousedown", noteMousePress, true);
       window.addEventListener("mouseup", settleOnceTheClickHasLanded, true);
+      window.addEventListener("click", chooseBeforeTheClickLands, true);
 
       return () => {
         window.removeEventListener("mousedown", noteMousePress, true);
@@ -300,6 +325,7 @@ export const TagInput = React.forwardRef<HTMLInputElement, TagInputProps>(
           settleOnceTheClickHasLanded,
           true,
         );
+        window.removeEventListener("click", chooseBeforeTheClickLands, true);
         window.clearTimeout(settling);
       };
     }, [newTags]);
@@ -424,7 +450,7 @@ export const TagInput = React.forwardRef<HTMLInputElement, TagInputProps>(
         </PopoverAnchor>
         <PopoverContent
           align="start"
-          className="max-h-64 w-(--radix-popover-trigger-width) p-1"
+          className="max-h-[min(16rem,var(--radix-popover-content-available-height))] w-(--radix-popover-trigger-width) p-1"
           onCloseAutoFocus={(event) => event.preventDefault()}
           onInteractOutside={(event) => {
             if (frame.current?.contains(event.target as Node)) {

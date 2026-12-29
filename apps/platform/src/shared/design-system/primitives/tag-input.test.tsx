@@ -507,6 +507,151 @@ describe("TagInput left by a mouse press while new tags are allowed", () => {
   });
 });
 
+describe("TagInput taking new tags only when nothing matches", () => {
+  it("offers no new tag while the list matches the text", async () => {
+    // arrange
+    const user = userEvent.setup();
+    render(<ListOnlyField newTags="when-unmatched" />);
+
+    // act
+    await user.type(tagsField(), "lactose");
+
+    // assert
+    expect(suggestionNames()).toEqual(["Milk"]);
+  });
+
+  it("offers a new tag for text that matches nothing", async () => {
+    // arrange
+    const user = userEvent.setup();
+    render(<ListOnlyField newTags="when-unmatched" />);
+    await user.type(tagsField(), "kiwi");
+    const offered = suggestionNames();
+
+    // act
+    await user.keyboard("{Enter}");
+
+    // assert
+    expect(offered).toEqual(["Create “kiwi”"]);
+    expect(chosenTags()).toEqual(["kiwi"]);
+  });
+
+  it.each([
+    { reason: "is a related word of two tags", typed: "shellfish" },
+    { reason: "is only part of a name", typed: "mol" },
+  ])(
+    "refuses “$typed”, which $reason, when the field is left",
+    async ({ typed }) => {
+      // arrange
+      const user = userEvent.setup();
+      const onTextRefused = vi.fn();
+      render(
+        <ListOnlyField
+          newTags="when-unmatched"
+          onTextRefused={onTextRefused}
+        />,
+      );
+      await user.type(tagsField(), typed);
+
+      // act
+      await user.tab();
+
+      // assert
+      expect(onTextRefused).toHaveBeenCalledTimes(1);
+      expect(tagsField()).toHaveValue(typed);
+      expect(chosenTags()).toEqual([]);
+    },
+  );
+
+  it.each([
+    { reason: "is its related word", typed: "lactose" },
+    { reason: "is only part of its name", typed: "mil" },
+  ])(
+    "offers no new tag for “$typed” when the tag it matches is already chosen and it $reason",
+    async ({ typed }) => {
+      // arrange
+      const user = userEvent.setup();
+      render(<ListOnlyField initial={["Milk"]} newTags="when-unmatched" />);
+      await user.type(tagsField(), typed);
+      const offered = screen.queryAllByRole("option");
+
+      // act
+      await user.keyboard("{Enter}");
+
+      // assert
+      expect(offered).toEqual([]);
+      expect(chosenTags()).toEqual(["Milk"]);
+    },
+  );
+
+  it("adds unmatched text before the click that leaves the field reaches its target", async () => {
+    // arrange
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const chosenAtClick = vi.fn();
+    render(
+      <>
+        <ListOnlyField newTags="when-unmatched" onChange={onChange} />
+        <button onClick={() => chosenAtClick(chosenTags())} type="button">
+          Continue
+        </button>
+      </>,
+    );
+    await user.type(tagsField(), "kiwi");
+
+    // act
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await nextTask();
+
+    // assert
+    expect(chosenAtClick.mock.calls).toEqual([[["kiwi"]]]);
+    expect(onChange).toHaveBeenCalledTimes(1);
+  });
+
+  it("refuses unsettled text only after that click has landed", async () => {
+    // arrange
+    const user = userEvent.setup();
+    const onTextRefused = vi.fn();
+    const refusalsAtClick = vi.fn();
+    render(
+      <>
+        <ListOnlyField newTags="when-unmatched" onTextRefused={onTextRefused} />
+        <button
+          onClick={() => refusalsAtClick(onTextRefused.mock.calls.length)}
+          type="button"
+        >
+          Continue
+        </button>
+      </>,
+    );
+    await user.type(tagsField(), "mol");
+
+    // act
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await nextTask();
+
+    // assert
+    expect(refusalsAtClick.mock.calls).toEqual([[0]]);
+    expect(onTextRefused).toHaveBeenCalledTimes(1);
+  });
+
+  it("adds unmatched text after a press that no click follows", async () => {
+    // arrange
+    const user = userEvent.setup();
+    render(<ListOnlyField newTags="when-unmatched" />);
+    await user.type(tagsField(), "kiwi");
+
+    // act
+    pressOutsideTheField();
+    const chosenDuringThePress = chosenTags();
+    endThePress();
+    await nextTask();
+
+    // assert
+    expect(chosenDuringThePress).toEqual([]);
+    expect(chosenTags()).toEqual(["kiwi"]);
+  });
+});
+
 describe("TagInput choosing tags", () => {
   it("commits the existing tag with a comma when its name is typed in other casing", async () => {
     // arrange
