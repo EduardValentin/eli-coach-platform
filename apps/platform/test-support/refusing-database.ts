@@ -6,7 +6,7 @@ const WRITTEN_ROW = ["written"];
 
 export function createDatabaseRefusing(
   value: string,
-  driverError: Error,
+  driverError: Error = driverErrorQuoting(value),
 ): DatabaseClient {
   const driver = {
     query: async (_query: unknown, parameters: readonly unknown[] = []) => {
@@ -19,4 +19,13 @@ export function createDatabaseRefusing(
   };
 
   return createDatabaseClient(driver as unknown as Pool);
+}
+
+export function driverErrorQuoting(value: string): Error {
+  return Object.assign(new Error(`invalid input syntax: "${value}"`), {
+    code: "23514",
+    constraint: "client_profiles_allergens_check",
+    detail: `Failing row contains (${value}).`,
+    where: `JSON data, line 1: {"answer":"${value}"}`,
+  });
 }

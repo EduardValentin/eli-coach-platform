@@ -9,6 +9,7 @@ import {
 import type { CoachingSeed } from "~/bounded-contexts/clients/client-profile/domain/client-profile";
 import type { SQL } from "drizzle-orm";
 import { PgDialect } from "drizzle-orm/pg-core";
+import { inspect } from "node:util";
 import { describe, expect, it } from "vitest";
 import { createDatabaseRefusing } from "~test-support/refusing-database";
 
@@ -561,9 +562,8 @@ describe("PostgresOnboardingReviewsRepository when the stamp write fails", () =>
 describe("PostgresOnboardingReviewsRepository when a write of her answers fails", () => {
   it("keeps her answers out of the error of the detail answer", async () => {
     // arrange
-    const driverError = new Error("connection terminated");
     const postgresOnboardingReviewsRepository = reviewsOver(
-      createDatabaseRefusing("kiwi", driverError),
+      createDatabaseRefusing("kiwi"),
     );
 
     // act
@@ -578,8 +578,8 @@ describe("PostgresOnboardingReviewsRepository when a write of her answers fails"
       .catch((error: unknown) => error);
 
     // assert
-    expect((thrown as Error).stack).not.toContain("kiwi");
-    expect(thrown).toBe(driverError);
+    expect(thrown).toMatchObject({ code: "23514" });
+    expect(inspect(thrown)).not.toContain("kiwi");
   });
 
   it.each([
@@ -589,8 +589,7 @@ describe("PostgresOnboardingReviewsRepository when a write of her answers fails"
     "keeps her answers out of the error of her seeded %s",
     async (_seeded, answer) => {
       // arrange
-      const driverError = new Error("connection terminated");
-      const database = createDatabaseRefusing(answer, driverError);
+      const database = createDatabaseRefusing(answer);
       const postgresOnboardingReviewsRepository =
         new PostgresOnboardingReviewsRepository({
           database,
@@ -609,8 +608,8 @@ describe("PostgresOnboardingReviewsRepository when a write of her answers fails"
         .catch((error: unknown) => error);
 
       // assert
-      expect((thrown as Error).stack).not.toContain(answer);
-      expect(thrown).toBe(driverError);
+      expect(thrown).toMatchObject({ code: "23514" });
+      expect(inspect(thrown)).not.toContain(answer);
     },
   );
 });

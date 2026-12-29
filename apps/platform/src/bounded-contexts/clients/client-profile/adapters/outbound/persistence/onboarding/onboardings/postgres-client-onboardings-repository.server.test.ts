@@ -8,6 +8,7 @@ import {
 import type { MeasurementEntry } from "~/bounded-contexts/clients/client-profile/domain/measurement";
 import type { SQL } from "drizzle-orm";
 import { PgDialect } from "drizzle-orm/pg-core";
+import { inspect } from "node:util";
 import { describe, expect, it } from "vitest";
 import { createDatabaseRefusing } from "~test-support/refusing-database";
 
@@ -376,9 +377,8 @@ describe("PostgresClientOnboardingsRepository when a write of her answers fails"
     ],
   ])("keeps her answers out of the error of %s", async (_write, record) => {
     // arrange
-    const driverError = new Error("connection terminated");
     const postgresClientOnboardingsRepository = onboardingsOver(
-      createDatabaseRefusing("kiwi", driverError),
+      createDatabaseRefusing("kiwi"),
     );
 
     // act
@@ -387,8 +387,8 @@ describe("PostgresClientOnboardingsRepository when a write of her answers fails"
     );
 
     // assert
-    expect((thrown as Error).stack).not.toContain("kiwi");
-    expect(thrown).toBe(driverError);
+    expect(thrown).toMatchObject({ code: "23514" });
+    expect(inspect(thrown)).not.toContain("kiwi");
   });
 
   it("still answers already submitted when the driver refuses a second submission", async () => {

@@ -1,5 +1,7 @@
 import { DrizzleQueryError } from "drizzle-orm";
+import { inspect } from "node:util";
 import { describe, expect, it } from "vitest";
+import { driverErrorQuoting } from "~test-support/refusing-database";
 
 import { withoutQueryParameters } from "./index.server";
 
@@ -12,13 +14,12 @@ describe("withoutQueryParameters", () => {
     expect(rows).toEqual(["row"]);
   });
 
-  it("rejects with the driver's error when the query fails", async () => {
+  it("names only the code and constraint when the query fails", async () => {
     // arrange
-    const driverError = new Error("connection terminated");
     const failedQuery = new DrizzleQueryError(
       "update client_profiles set allergens_in_own_words = $1",
       ["kiwi"],
-      driverError,
+      driverErrorQuoting("kiwi"),
     );
 
     // act
@@ -27,10 +28,13 @@ describe("withoutQueryParameters", () => {
     ).catch((error: unknown) => error);
 
     // assert
-    expect(failedQuery.message).toContain("kiwi");
-    expect(thrown).toBe(driverError);
-    expect((thrown as Error).message).not.toContain("kiwi");
-    expect((thrown as Error).stack).not.toContain("kiwi");
+    expect(inspect(failedQuery)).toContain("kiwi");
+    expect(thrown).toBeInstanceOf(Error);
+    expect(thrown).toMatchObject({
+      code: "23514",
+      constraint: "client_profiles_allergens_check",
+    });
+    expect(inspect(thrown)).not.toContain("kiwi");
   });
 
   it("passes any other rejection through", async () => {
