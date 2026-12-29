@@ -12,8 +12,10 @@ import { ApiIntegrationTestSuite } from "~integration-test-config/api-integratio
 import {
   ClientOnboardingJourney,
   completeAnswers,
+  givenConsents,
   REGULAR_LAST_PERIOD_START,
   type OnboardingAnswers,
+  type OnboardingFormAnswers,
 } from "~integration-test-config/client-onboarding-journey";
 import {
   ANA,
@@ -70,6 +72,10 @@ const WEIGHT_QUESTION: Question = {
 const CHECK_IN_DAY_QUESTION: Question = {
   formId: "nutrition-lifestyle",
   fieldId: "checkInDay",
+};
+const ALLERGENS_QUESTION: Question = {
+  formId: "nutrition-lifestyle",
+  fieldId: "allergiesOrIntolerancesList",
 };
 const WEIGHT_NOTE = "Your weight looks off — could you weigh in again?";
 const CHECK_IN_NOTE = "Which day suits you best now?";
@@ -422,7 +428,9 @@ describe("onboarding review integration", () => {
       goalWeightKg: "62.00",
       activityLevel: "Mostly sitting",
       cycleMode: "adapted",
-      dietaryRestrictions: "Lactose, mild",
+      dietaryRestrictions: "None",
+      allergens: ["milk"],
+      allergensInOwnWords: ["kiwi"],
       coachNotes: null,
       coachingSeededAt: APPROVED_INSTANT,
       progressPhotosConsentedAt: null,
@@ -438,6 +446,98 @@ describe("onboarding review integration", () => {
     });
     expect(await detailsEmails()).toEqual([]);
     await expectStampsToProjectReviewRows(clientId);
+  });
+
+  it.each([
+    {
+      answered: "allergens in any casing, more than once",
+      allergies: {
+        allergiesOrIntolerances: "Yes",
+        allergiesOrIntolerancesList: ["milk", "MILK", "kiwi"],
+      },
+      recorded: {
+        allergens: ["milk"],
+        allergensInOwnWords: ["kiwi"],
+        dietaryRestrictions: "None",
+      },
+    },
+    {
+      answered: "no, with entries left from an earlier yes",
+      allergies: {
+        allergiesOrIntolerances: "No",
+        allergiesOrIntolerancesList: ["Milk", "kiwi"],
+      },
+      recorded: {
+        allergens: [],
+        allergensInOwnWords: [],
+        dietaryRestrictions: "None",
+      },
+    },
+    {
+      answered: "text given before the question took a list",
+      allergies: {
+        allergiesOrIntolerances: "Yes",
+        allergiesOrIntolerancesList: "Lactose, nuts",
+      },
+      recorded: {
+        allergens: null,
+        allergensInOwnWords: null,
+        dietaryRestrictions: "Lactose, nuts",
+      },
+    },
+  ])(
+    "records on approval what she answered about allergies: $answered",
+    async ({ allergies, recorded }) => {
+      // arrange
+      const clientId = await clientSubmittingAllergies(allergies);
+
+      // act
+      const approved = await postAs(COACH_SESSION, APPROVALS_API, { clientId });
+
+      // assert
+      expect(approved.status).toBe(200);
+      expect(await onboarding.profileRowOf(clientId)).toMatchObject(recorded);
+    },
+  );
+
+  it("records the allergens she gave in answer to a detail request", async () => {
+    // arrange
+    const clientId = await clientInReview();
+    await askForDetails(clientId, {
+      questions: [ALLERGENS_QUESTION],
+      note: "Is that all of them?",
+    });
+    const answered = await answerDetails(INVITED_CLIENT, {
+      "nutrition-lifestyle": {
+        allergiesOrIntolerancesList: ["Peanuts", "Sesame", "mango"],
+      },
+    });
+
+    // act
+    const approved = await postAs(COACH_SESSION, APPROVALS_API, { clientId });
+
+    // assert
+    expect(answered.status).toBe(200);
+    expect(approved.status).toBe(200);
+    expect(await onboarding.profileRowOf(clientId)).toMatchObject({
+      allergens: ["peanuts", "sesame"],
+      allergensInOwnWords: ["mango"],
+    });
+  });
+
+  it("gives the coach's review the allergens she answered, joined by commas", async () => {
+    // arrange
+    const clientId = await clientInReview();
+
+    // act
+    const page = await rig.requestAs(
+      COACH_SESSION,
+      `${COACH_CLIENTS_PAGE}/${clientId}`,
+    );
+
+    // assert
+    expect(page.status).toBe(200);
+    expect(await page.text()).toContain("Milk, kiwi");
   });
 
   it("passes her through review when the coach approves before opening it", async () => {
@@ -619,6 +719,26 @@ async function submittedClient(): Promise<string> {
   await onboarding.admit(ANA, INVITED_CLIENT);
   await rig.holdClock(CALL_ENDED_INSTANT);
   await onboarding.submit(INVITED_CLIENT);
+
+  return onboarding.clientIdOf(INVITED_CLIENT);
+}
+
+async function clientSubmittingAllergies(
+  allergies: OnboardingFormAnswers,
+): Promise<string> {
+  const answers = completeAnswers(REGULAR_LAST_PERIOD_START);
+  await onboarding.admit(ANA, INVITED_CLIENT);
+  await rig.holdClock(CALL_ENDED_INSTANT);
+  await onboarding.submitWith(INVITED_CLIENT, {
+    answers: {
+      ...answers,
+      "nutrition-lifestyle": {
+        ...answers["nutrition-lifestyle"],
+        ...allergies,
+      },
+    },
+    consents: givenConsents(),
+  });
 
   return onboarding.clientIdOf(INVITED_CLIENT);
 }

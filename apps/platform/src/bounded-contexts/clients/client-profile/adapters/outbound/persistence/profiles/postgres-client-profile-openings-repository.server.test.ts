@@ -36,6 +36,7 @@ const SEED: CoachingSeed = {
     preferredCheckInWeekday: "monday",
     preferredChannel: "email",
   },
+  allergens: { known: ["milk"], inOwnWords: ["kiwi"] },
 };
 
 describe("openClientProfile", () => {
@@ -100,7 +101,7 @@ describe("recordPhotoConsent", () => {
 });
 
 describe("seedCoaching", () => {
-  it("writes her coaching facts once, while they are not seeded, then her two preferences", async () => {
+  it("writes her coaching facts and allergens once, while they are not seeded, then her two preferences", async () => {
     // arrange
     const transaction = createTransactionRecording([{ clientId: CLIENT_ID }]);
 
@@ -128,6 +129,8 @@ describe("seedCoaching", () => {
           activityLevel: "Mostly sitting",
           cycleMode: "adapted",
           dietaryRestrictions: "None",
+          allergens: ["milk"],
+          allergensInOwnWords: ["kiwi"],
           coachingSeededAt: APPROVED_AT,
           updatedAt: APPROVED_AT,
         },
@@ -146,6 +149,23 @@ describe("seedCoaching", () => {
         filter: eq(clientSettingsTable.clientId, CLIENT_ID),
       },
     ]);
+  });
+
+  it("leaves both allergen columns empty when her answers record no allergens", async () => {
+    // arrange
+    const transaction = createTransactionRecording([{ clientId: CLIENT_ID }]);
+
+    // act
+    await seedCoaching(transaction.client, {
+      clientId: CLIENT_ID,
+      seed: { ...SEED, allergens: null },
+      at: APPROVED_AT,
+    });
+
+    // assert
+    expect(transaction.updates[0]).toMatchObject({
+      set: { allergens: null, allergensInOwnWords: null },
+    });
   });
 
   it("leaves her preferences alone when her coaching facts were already seeded", async () => {

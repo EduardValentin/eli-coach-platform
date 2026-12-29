@@ -1,0 +1,4 @@
+ALTER TABLE "app"."client_profiles" ADD COLUMN "allergens" text[];--> statement-breakpoint
+ALTER TABLE "app"."client_profiles" ADD COLUMN "allergens_in_own_words" text[];--> statement-breakpoint
+ALTER TABLE "app"."client_profiles" ADD CONSTRAINT "client_profiles_allergens_check" CHECK ("app"."client_profiles"."allergens" <@ array['gluten', 'crustaceans', 'eggs', 'fish', 'peanuts', 'soy', 'milk', 'tree-nuts', 'celery', 'mustard', 'sesame', 'sulphites', 'lupin', 'molluscs']::text[]);--> statement-breakpoint
+ALTER TABLE "app"."client_profiles" ADD CONSTRAINT "client_profiles_allergens_recorded_check" CHECK (("app"."client_profiles"."allergens" is null) = ("app"."client_profiles"."allergens_in_own_words" is null));

@@ -636,6 +636,7 @@ function approvedCoachingFor(gender: VisitorGender): CoachingSeed {
       preferredCheckInWeekday: "monday",
       preferredChannel: "email",
     },
+    allergens: null,
   };
 }
 

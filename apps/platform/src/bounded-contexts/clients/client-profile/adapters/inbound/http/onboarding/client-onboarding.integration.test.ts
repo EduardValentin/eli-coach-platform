@@ -73,6 +73,8 @@ const OPENED_PROFILE_ROW = {
   activityLevel: null,
   cycleMode: null,
   dietaryRestrictions: null,
+  allergens: null,
+  allergensInOwnWords: null,
   coachNotes: null,
   coachingSeededAt: null,
   progressPhotosConsentedAt: null,

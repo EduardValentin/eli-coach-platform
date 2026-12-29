@@ -49,6 +49,8 @@ export async function seedCoaching(
     .update(clientProfilesTable)
     .set({
       ...coachingColumnsOf(seed.coaching),
+      allergens: seed.allergens?.known ?? null,
+      allergensInOwnWords: seed.allergens?.inOwnWords ?? null,
       coachingSeededAt: at,
       updatedAt: at,
     })

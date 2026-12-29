@@ -4,9 +4,11 @@ import type { ClientGender } from "./client-gender";
 import {
   ACTIVITY_LEVELS,
   CLIENT_EQUIPMENT,
+  clientAllergensNamed,
   CoachingFacts,
   PRIMARY_GOALS,
   TRAINING_PLACES,
+  type ClientAllergens,
   type ClientEquipment,
   type ClientLevel,
   type CoachingSeed,
@@ -28,6 +30,7 @@ const HAS_BONE_OR_JOINT_PROBLEM = "Yes";
 const NO_RESTRICTIONS = "No restrictions";
 const SOMETHING_ELSE = "Something else";
 const HAS_ALLERGIES = "Yes";
+const HAS_NO_ALLERGIES = "No";
 const NO_DIETARY_RESTRICTIONS = "None";
 const RESTRICTION_SEPARATOR = ", ";
 const DEFAULT_TRAINING_DAYS: TrainingDays = 3;
@@ -105,7 +108,7 @@ function eatingStyleRestriction(
   return eatingStyle === NO_RESTRICTIONS ? null : eatingStyle;
 }
 
-function allergiesRestriction(nutrition: OnboardingFormAnswers): string | null {
+function allergiesGivenAsText(nutrition: OnboardingFormAnswers): string | null {
   if (textOf(nutrition.allergiesOrIntolerances) !== HAS_ALLERGIES) {
     return null;
   }
@@ -116,12 +119,25 @@ function allergiesRestriction(nutrition: OnboardingFormAnswers): string | null {
 function dietaryRestrictionsOf(nutrition: OnboardingFormAnswers): string {
   const parts = [
     eatingStyleRestriction(nutrition),
-    allergiesRestriction(nutrition),
+    allergiesGivenAsText(nutrition),
   ].filter((part): part is string => part !== null);
 
   return parts.length > 0
     ? parts.join(RESTRICTION_SEPARATOR)
     : NO_DIETARY_RESTRICTIONS;
+}
+
+function allergensOf(nutrition: OnboardingFormAnswers): ClientAllergens | null {
+  const hasAllergies = textOf(nutrition.allergiesOrIntolerances);
+
+  if (hasAllergies === HAS_NO_ALLERGIES) return clientAllergensNamed([]);
+  if (hasAllergies !== HAS_ALLERGIES) return null;
+
+  const named = clientAllergensNamed(
+    listOf(nutrition.allergiesOrIntolerancesList),
+  );
+
+  return named.known.length + named.inOwnWords.length > 0 ? named : null;
 }
 
 function preferencesOf(lifestyle: OnboardingFormAnswers): ClientPreferences {
@@ -167,5 +183,6 @@ export function coachingSeedOf(
   return {
     coaching: coaching.toSnapshot(),
     preferences: preferencesOf(lifestyle),
+    allergens: allergensOf(lifestyle),
   };
 }

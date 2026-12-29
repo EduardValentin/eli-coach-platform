@@ -589,6 +589,13 @@
       "when": 1798393333676,
       "tag": "0087_create_food_swap_groups",
       "breakpoints": true
+    },
+    {
+      "idx": 88,
+      "version": "7",
+      "when": 1798548153086,
+      "tag": "0088_client_allergens",
+      "breakpoints": true
     }
   ]
 }

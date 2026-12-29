@@ -41,6 +41,7 @@ const SEED: CoachingSeed = {
     dietaryRestrictions: "None",
   },
   preferences: { preferredCheckInWeekday: "monday", preferredChannel: "email" },
+  allergens: { known: ["milk"], inOwnWords: ["kiwi"] },
 };
 const OPENED_AT = new Date("2026-09-29T09:00:00.000Z");
 const FIRST_ASKED_AT = new Date("2026-09-29T10:00:00.000Z");

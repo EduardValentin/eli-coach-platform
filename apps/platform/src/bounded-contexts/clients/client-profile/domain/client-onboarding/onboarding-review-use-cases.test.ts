@@ -559,6 +559,7 @@ describe("ApproveOnboardingAnswersUseCase", () => {
           dietaryRestrictions: "None",
         },
         preferences: { preferredCheckInWeekday: null, preferredChannel: null },
+        allergens: null,
       },
     });
     expect(

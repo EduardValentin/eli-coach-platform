@@ -84,6 +84,7 @@ describe("coachingSeedOf", () => {
         preferredCheckInWeekday: "monday",
         preferredChannel: "whatsapp",
       },
+      allergens: null,
     });
   });
 
@@ -301,6 +302,85 @@ describe("coachingSeedOf", () => {
 
       // assert
       expect(seed.coaching.dietaryRestrictions).toBe(restrictions);
+    },
+  );
+
+  it.each([
+    ["Vegan", "Vegan"],
+    ["No restrictions", "None"],
+  ])(
+    "records the allergens she picked and named apart from an eating style of %s",
+    (eatingStyle, dietaryRestrictions) => {
+      // arrange
+      const answers = answersWith({
+        collaboration: {
+          eatingStyle,
+          allergiesOrIntolerances: "Yes",
+          allergiesOrIntolerancesList: ["Peanuts", "MILK", "kiwi"],
+        },
+      });
+
+      // act
+      const seed = coachingSeedOf(answers, "female");
+
+      // assert
+      expect(seed.allergens).toEqual({
+        known: ["peanuts", "milk"],
+        inOwnWords: ["kiwi"],
+      });
+      expect(seed.coaching.dietaryRestrictions).toBe(dietaryRestrictions);
+    },
+  );
+
+  it.each([
+    ["no list", {}],
+    ["a leftover list", { allergiesOrIntolerancesList: ["Milk", "kiwi"] }],
+    ["leftover text", { allergiesOrIntolerancesList: "Lactose, nuts" }],
+  ])(
+    "records that she has no allergens when she said no with %s",
+    (_label, list) => {
+      // arrange
+      const answers = answersWith({
+        collaboration: { allergiesOrIntolerances: "No", ...list },
+      });
+
+      // act
+      const seed = coachingSeedOf(answers, "female");
+
+      // assert
+      expect(seed.allergens).toEqual({ known: [], inOwnWords: [] });
+    },
+  );
+
+  it.each([
+    [
+      "yes with text given before the question took a list",
+      {
+        allergiesOrIntolerances: "Yes",
+        allergiesOrIntolerancesList: "Lactose, nuts",
+      },
+    ],
+    [
+      "yes with an empty list",
+      { allergiesOrIntolerances: "Yes", allergiesOrIntolerancesList: [] },
+    ],
+    [
+      "yes with only blank entries",
+      { allergiesOrIntolerances: "Yes", allergiesOrIntolerancesList: [" "] },
+    ],
+    ["yes with no list", { allergiesOrIntolerances: "Yes" }],
+    ["nothing", {}],
+  ])(
+    "leaves her allergens unrecorded when she answered %s",
+    (_label, collaboration) => {
+      // arrange
+      const answers = answersWith({ collaboration });
+
+      // act
+      const seed = coachingSeedOf(answers, "female");
+
+      // assert
+      expect(seed.allergens).toBeNull();
     },
   );
 });

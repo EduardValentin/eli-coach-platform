@@ -2,6 +2,7 @@ import { appSchema } from "~/shared/database";
 import { WEEKDAYS } from "~/bounded-contexts/clients/client-profile/domain/client-settings";
 import {
   ACTIVITY_LEVELS,
+  ALLERGENS,
   CLIENT_LEVELS,
   CYCLE_MODES,
   PRIMARY_GOALS,
@@ -9,6 +10,7 @@ import {
   SESSION_MINUTE_OPTIONS,
   TRAINING_DAY_OPTIONS,
   TRAINING_PLACES,
+  type Allergen,
   type ClientEquipment,
 } from "~/bounded-contexts/clients/client-profile/domain/client-profile";
 import type {
@@ -96,6 +98,8 @@ export const clientProfilesTable = appSchema.table(
     }),
     cycleMode: varchar("cycle_mode", { enum: CYCLE_MODES, length: 16 }),
     dietaryRestrictions: text("dietary_restrictions"),
+    allergens: text("allergens").array().$type<Allergen[]>(),
+    allergensInOwnWords: text("allergens_in_own_words").array(),
     coachNotes: text("coach_notes"),
     coachingSeededAt: timestamp("coaching_seeded_at", { withTimezone: true }),
     progressPhotosConsentedAt: timestamp("progress_photos_consented_at", {
@@ -132,6 +136,14 @@ export const clientProfilesTable = appSchema.table(
     check(
       "client_profiles_cycle_mode_check",
       sql`${table.cycleMode} in (${quotedList(CYCLE_MODES)})`,
+    ),
+    check(
+      "client_profiles_allergens_check",
+      sql`${table.allergens} <@ array[${quotedList(ALLERGENS)}]::text[]`,
+    ),
+    check(
+      "client_profiles_allergens_recorded_check",
+      sql`(${table.allergens} is null) = (${table.allergensInOwnWords} is null)`,
     ),
   ],
 );
