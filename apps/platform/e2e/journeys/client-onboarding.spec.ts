@@ -289,7 +289,7 @@ test(
     await clientOnboarding.choose("Current diet", "No restrictions");
     await clientOnboarding.choose(ALLERGIES_QUESTION, "Yes");
     await clientOnboarding.keyboardAddAllergen("shrimp", "Crustaceans");
-    await clientOnboarding.keyboardAddAllergen("kiwi", "Create “kiwi”");
+    await clientOnboarding.keyboardAddAllergen("mango", "Create “mango”");
     await page.keyboard.press("Tab");
     await clientOnboarding.choose(
       "How many main meals do you usually have?",
@@ -308,7 +308,7 @@ test(
     // assert
     await clientOnboarding.expectStep(4, 5);
     await clientOnboarding.expectResumeNote();
-    await clientOnboarding.expectChosenAllergens(["Crustaceans", "kiwi"]);
+    await clientOnboarding.expectChosenAllergens(["Crustaceans", "mango"]);
 
     // act
     await clientOnboarding.choose(
@@ -339,6 +339,7 @@ test(
       "Monday",
     );
     await clientOnboarding.choose("Where you want to hear from me", "Email");
+    await clientOnboarding.searchAllergensMidScreen("kiwi");
     await clientOnboarding.continueStep();
 
     // assert
@@ -358,7 +359,7 @@ test(
     const [submission] = await onboardingRecords.submissions();
     expect(submission.answers["nutrition-lifestyle"]).toMatchObject({
       allergiesOrIntolerances: "Yes",
-      allergiesOrIntolerancesList: ["Crustaceans", "kiwi"],
+      allergiesOrIntolerancesList: ["Crustaceans", "mango", "kiwi"],
     });
     expect(await onboardingRecords.clientProfile()).toMatchObject(
       PROFILE_BEFORE_APPROVAL,
