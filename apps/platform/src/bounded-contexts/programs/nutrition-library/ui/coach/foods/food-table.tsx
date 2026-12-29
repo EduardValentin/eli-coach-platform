@@ -16,15 +16,13 @@ import { Pencil, Utensils } from "lucide-react";
 import { Fragment } from "react";
 import { useNavigate } from "react-router";
 
+import { ALLERGEN_NAMES } from "~/bounded-contexts/clients/client-profile/ui/shared/allergens/allergen-vocabulary";
 import type {
   FoodView,
   NutritionTagView,
 } from "~/bounded-contexts/programs/nutrition-library/public/foods";
 import { foodEditorPath } from "~/bounded-contexts/programs/nutrition-library/public/paths";
-import {
-  ALLERGEN_LABELS,
-  allergensText,
-} from "~/bounded-contexts/programs/nutrition-library/ui/shared/allergens";
+import { allergensText } from "~/bounded-contexts/programs/nutrition-library/ui/shared/allergens";
 import type { SwapGroupView } from "~/bounded-contexts/programs/nutrition-library/public/swap-groups";
 import { swapGroupNamesByFoodId } from "~/bounded-contexts/programs/nutrition-library/ui/coach/swap-groups/swap-group-names";
 import { FOOD_ICON_APPEARANCE } from "~/bounded-contexts/programs/nutrition-library/ui/shared/food-icons";
@@ -163,7 +161,7 @@ function FoodAllergens({ allergens }: Pick<FoodView, "allergens">) {
     <Fragment key={allergen}>
       {index > 0 && " "}
       <span className="whitespace-nowrap">
-        {ALLERGEN_LABELS[allergen]}
+        {ALLERGEN_NAMES[allergen]}
         {index < allergens.length - 1 && ","}
       </span>
     </Fragment>

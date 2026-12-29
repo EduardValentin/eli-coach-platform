@@ -1,3 +1,10 @@
+export {
+  ALLERGEN_NAMES,
+  ALLERGENS,
+  clientAllergensNamed,
+  type Allergen,
+  type ClientAllergens,
+} from "./allergens";
 export { AttachProgressPhotosUseCase } from "./attach-progress-photos-use-case";
 export { CLIENT_AVATAR_RENDITION, ClientAvatar } from "./client-avatar";
 export { type ClientAvatarIdsPort } from "./client-avatar-ids-port";
