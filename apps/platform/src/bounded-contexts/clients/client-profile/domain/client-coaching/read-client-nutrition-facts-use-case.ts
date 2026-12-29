@@ -1,6 +1,8 @@
 import {
   reportedHealthFlags,
+  reportedMealHabits,
   type ClientOnboardingSourcePort,
+  type MealHabits,
   type OnboardingReviewsPort,
   type ReportedHealthFlags,
 } from "../client-onboarding";
@@ -26,6 +28,7 @@ export type ClientNutritionFacts = {
   heightCm: number | null;
   activityLevel: CoachingFactsSnapshot["activityLevel"];
   healthFlags: ReportedHealthFlags;
+  mealHabits: MealHabits | null;
 };
 
 const NO_HEALTH_FLAGS: ReportedHealthFlags = {
@@ -49,16 +52,17 @@ export class ReadClientNutritionFactsUseCase {
       this.options.clientMeasurementsSourcePort.listByClientId(clientId),
     ]);
     const coaching = profile?.toSnapshot().coaching;
+    const approvedAnswers = review.approvedAt ? submission?.answers : undefined;
 
     return {
       clientId,
       weightKg: latestMeasurementOf(measurements)?.weightKg ?? null,
       heightCm: coaching?.heightCm ?? null,
       activityLevel: coaching?.activityLevel ?? null,
-      healthFlags:
-        review.approvedAt && submission
-          ? reportedHealthFlags(submission.answers)
-          : NO_HEALTH_FLAGS,
+      healthFlags: approvedAnswers
+        ? reportedHealthFlags(approvedAnswers)
+        : NO_HEALTH_FLAGS,
+      mealHabits: approvedAnswers ? reportedMealHabits(approvedAnswers) : null,
     };
   }
 }

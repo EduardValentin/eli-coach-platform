@@ -21,6 +21,13 @@ export type ClientCoachingDto = {
   primaryGoalOptions: string[];
 };
 
+type ClientMealHabitsDto = {
+  mainMeals: 1 | 2 | 3 | 4; // 4 stands for four or more
+  snacks: 0 | 1 | 2 | 3; // 3 stands for three or more
+  firstMeal: "before-7" | "7-to-9" | "9-to-11" | "after-11" | "skipped";
+  lastMeal: "before-18" | "18-to-20" | "20-to-22" | "after-22";
+};
+
 export type ClientNutritionFactsDto = {
   clientId: string;
   weightKg: number | null;
@@ -34,6 +41,7 @@ export type ClientNutritionFactsDto = {
     postpartum: boolean;
     breastfeeding: boolean;
   };
+  mealHabits: ClientMealHabitsDto | null;
 };
 
 export type ClientEquipmentSaveDto = {

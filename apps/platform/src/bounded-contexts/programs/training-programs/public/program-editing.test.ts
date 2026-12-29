@@ -10,7 +10,12 @@ import {
   CardioTiming,
   DailyTargetsCalculation,
   FORMULA_VERSIONS,
+  LONGEST_MEAL_NAME,
   MACROS,
+  MEAL_TIMES,
+  MealPlanEditing,
+  MealSuggestion,
+  MOST_MEALS,
   PlanCalendar,
   PlanSequence,
   ProgramSuggestions,
@@ -30,6 +35,9 @@ import {
   type Macro,
   type MacroAmount,
   type MacroShares,
+  type Meal,
+  type MealHabits,
+  type MealPlan,
   type MissingFact,
   type ProposedBlock,
   type PublishWarning,
@@ -228,5 +236,66 @@ describe("the daily targets, as the browser reaches them", () => {
       { code: "pregnant" },
       { code: "below-resting-rate", kcal: 60 },
     ]);
+  });
+});
+
+describe("the meals of the day, as the browser reaches them", () => {
+  it("offers the quarter hours of the day and the limits of a list", () => {
+    // act
+    const times: readonly string[] = MEAL_TIMES;
+
+    // assert
+    expect(times).toHaveLength(96);
+    expect(times[0]).toBe("00:00");
+    expect(times[50]).toBe("12:30");
+    expect(times[95]).toBe("23:45");
+    expect(MOST_MEALS).toBe(10);
+    expect(LONGEST_MEAL_NAME).toBe(40);
+  });
+
+  it("suggests her meals from her habits, then adds, renames, retimes and removes one", () => {
+    // arrange
+    const habits: MealHabits = {
+      mainMeals: 3,
+      snacks: 1,
+      firstMeal: "7-to-9",
+      lastMeal: "18-to-20",
+    };
+    const editing = new MealPlanEditing({ newId: idsFrom("added") });
+
+    // act
+    const suggested: MealPlan = new MealSuggestion({
+      newId: idsFrom("suggested"),
+    }).mealsFor(habits);
+    const { plan: grown, added } = editing.withNewMeal(suggested);
+    const renamed = MealPlanEditing.renamed(
+      grown,
+      added.id,
+      "Second breakfast",
+    );
+    const retimed = MealPlanEditing.retimed(renamed, added.id, "10:00");
+    const moved: Meal | undefined = MealPlanEditing.mealAt(retimed, "10:00");
+    const without = MealPlanEditing.without(retimed, "suggested-3");
+
+    // assert
+    expect(suggested.meals).toEqual([
+      { id: "suggested-1", name: "Breakfast", time: "08:00" },
+      { id: "suggested-2", name: "Lunch", time: "13:30" },
+      { id: "suggested-3", name: "Snack", time: "16:30" },
+      { id: "suggested-4", name: "Dinner", time: "19:00" },
+    ]);
+    expect(added).toEqual({ id: "added-1", name: "New meal", time: "11:00" });
+    expect(moved).toEqual({
+      id: "added-1",
+      name: "Second breakfast",
+      time: "10:00",
+    });
+    expect(without.meals.map((meal) => `${meal.name} ${meal.time}`)).toEqual([
+      "Breakfast 08:00",
+      "Second breakfast 10:00",
+      "Lunch 13:30",
+      "Dinner 19:00",
+    ]);
+    expect(MealPlanEditing.isWellFormed(without)).toBe(true);
   });
 });

@@ -59,7 +59,12 @@ const REPORTED_ANSWERS: OnboardingAnswersByForm = {
   "cycle-context": {
     lifeStage: ["Postpartum (in the last 12 months)", "Breastfeeding"],
   },
-  "nutrition-lifestyle": {},
+  "nutrition-lifestyle": {
+    mealsPerDay: "Three",
+    snacksPerDay: "One",
+    firstMeal: "7–9am",
+    lastMeal: "6–8pm",
+  },
   measurements: {},
 };
 
@@ -210,5 +215,41 @@ describe("ReadClientNutritionFactsUseCase", () => {
 
     // assert
     expect(facts.healthFlags).toEqual(NO_FLAGS);
+  });
+
+  it("answers her meal habits once her answers are approved", async () => {
+    // arrange
+    const readClientNutritionFactsUseCase = readClientNutritionFactsUseCaseOver(
+      { answers: REPORTED_ANSWERS },
+    );
+
+    // act
+    const facts = await readClientNutritionFactsUseCase.execute("client-1");
+
+    // assert
+    expect(facts.mealHabits).toEqual({
+      mainMeals: 3,
+      snacks: 1,
+      firstMeal: "7-to-9",
+      lastMeal: "18-to-20",
+    });
+  });
+
+  it.each([
+    [
+      "while her answers are not approved",
+      { answers: REPORTED_ANSWERS, approvedAt: null },
+    ],
+    ["without a submission", { answers: null }],
+  ])("answers no meal habits %s", async (_label, storedClient) => {
+    // arrange
+    const readClientNutritionFactsUseCase =
+      readClientNutritionFactsUseCaseOver(storedClient);
+
+    // act
+    const facts = await readClientNutritionFactsUseCase.execute("client-1");
+
+    // assert
+    expect(facts.mealHabits).toBeNull();
   });
 });

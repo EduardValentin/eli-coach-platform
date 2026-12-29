@@ -39,6 +39,7 @@ import {
   coachClientPage,
   DAILY_TARGETS,
   exerciseRow,
+  MEAL_PLAN,
   programBuilderPage,
   programPage,
   programPlan,
@@ -319,7 +320,9 @@ describe("starting a new version of a client's published program", () => {
       // arrange
       const first = { dailyTargets: DAILY_TARGETS };
       const changed = { dailyTargets: CHANGED_DAILY_TARGETS };
-      const clientId = await publishedWithTargets(DAILY_TARGETS);
+      const clientId = await publishedWithNutrition({
+        dailyTargets: DAILY_TARGETS,
+      });
       await rig.holdClock(VERSION_TWO_STARTED_AT);
 
       // act
@@ -357,7 +360,9 @@ describe("starting a new version of a client's published program", () => {
 
     it("keeps her targets out of the client's program page and document", async () => {
       // arrange
-      const clientId = await publishedWithTargets(DAILY_TARGETS);
+      const clientId = await publishedWithNutrition({
+        dailyTargets: DAILY_TARGETS,
+      });
 
       // act
       const page = await programs.openOwnProgram(ANA_CLIENT);
@@ -370,6 +375,67 @@ describe("starting a new version of a client's published program", () => {
       expect([page.status, document.status]).toEqual([200, 200]);
       expect(await page.text()).not.toContain("dailyTargets");
       expect(await document.text()).not.toContain("dailyTargets");
+    });
+  });
+
+  describe("her meals of the day", () => {
+    it("starts the next draft with the published meals, ids included", async () => {
+      // arrange
+      const nutrition = { mealPlan: MEAL_PLAN };
+      const clientId = await publishedWithNutrition(nutrition);
+      await rig.holdClock(VERSION_TWO_STARTED_AT);
+
+      // act
+      await expectStatus(programs.startVersion(clientId, COACH_SESSION), 200);
+
+      // assert
+      expect(await nutritionByVersionOf(clientId)).toEqual([
+        nutrition,
+        nutrition,
+      ]);
+    });
+
+    it("publishes and continues a version with daily targets and no meals", async () => {
+      // arrange
+      const nutrition = { dailyTargets: DAILY_TARGETS };
+      const clientId = await publishedWithNutrition(nutrition);
+      await rig.holdClock(VERSION_TWO_STARTED_AT);
+
+      // act
+      await expectStatus(programs.startVersion(clientId, COACH_SESSION), 200);
+      await expectStatus(programs.publishStoredDraft(clientId, UTC), 200);
+
+      // assert
+      const versions = await programs.versionRowsOf(clientId);
+      expect(versions.map(({ status }) => status)).toEqual([
+        "superseded",
+        "published",
+      ]);
+      expect(versions.map(({ content }) => content.nutrition)).toEqual([
+        nutrition,
+        nutrition,
+      ]);
+    });
+
+    it("keeps the meals out of the client's program page and document", async () => {
+      // arrange
+      const clientId = await publishedWithNutrition({ mealPlan: MEAL_PLAN });
+
+      // act
+      const page = await programs.openOwnProgram(ANA_CLIENT);
+      const document = await programs.openOwnDocument(ANA_CLIENT);
+
+      // assert
+      expect(await nutritionByVersionOf(clientId)).toEqual([
+        { mealPlan: MEAL_PLAN },
+      ]);
+      expect([page.status, document.status]).toEqual([200, 200]);
+      for (const body of [await page.text(), await document.text()]) {
+        expect(body).not.toContain("mealPlan");
+        for (const { name } of MEAL_PLAN.meals) {
+          expect(body).not.toContain(name);
+        }
+      }
     });
   });
 
@@ -666,14 +732,14 @@ function publishedOnFriday(): Promise<string> {
   return programs.beginnerPlanPublishedOn(VERSION_ONE_PUBLISHED_AT);
 }
 
-async function publishedWithTargets(
-  dailyTargets: typeof DAILY_TARGETS,
+async function publishedWithNutrition(
+  nutrition: Record<string, unknown>,
 ): Promise<string> {
   const squat = await library.createAccepted(COACH_SESSION, BACK_SQUAT);
 
   return programs.beginnerPlanPublishedOn(VERSION_ONE_PUBLISHED_AT, {
     ...beginnerPlan(squat.id),
-    nutrition: { dailyTargets },
+    nutrition,
   });
 }
 

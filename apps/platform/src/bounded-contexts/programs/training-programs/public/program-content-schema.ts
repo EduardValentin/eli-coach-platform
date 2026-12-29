@@ -181,6 +181,12 @@ const dailyTargetsSchema = z.strictObject({
   }),
 });
 
+const mealPlanSchema = z.strictObject({
+  meals: z.array(
+    z.strictObject({ id: z.string(), name: z.string(), time: z.string() }),
+  ),
+});
+
 export const programContentSchema = z.strictObject({
   header: z.strictObject({
     title: z.string(),
@@ -190,7 +196,12 @@ export const programContentSchema = z.strictObject({
   plan: z.strictObject({ blocks: z.array(blockSchema) }),
   nutritionNotes: z.string(),
   lifestyleNotes: z.string(),
-  nutrition: z.strictObject({ dailyTargets: dailyTargetsSchema }).optional(),
+  nutrition: z
+    .strictObject({
+      dailyTargets: dailyTargetsSchema.optional(),
+      mealPlan: mealPlanSchema.optional(),
+    })
+    .optional(),
 }) satisfies z.ZodType<ProgramContent>;
 
 export const guideTextsSchema = z.strictObject(

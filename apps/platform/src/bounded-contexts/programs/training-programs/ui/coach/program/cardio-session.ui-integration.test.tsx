@@ -233,6 +233,7 @@ function draftView(content: ProgramContent): ProgramDraftView {
         postpartum: false,
         breastfeeding: false,
       },
+      mealHabits: null,
     },
     libraryEquipment: [],
     now: OPENED_AT,

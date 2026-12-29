@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { DailyTargetsCalculation, type DailyTargets } from "./daily-targets";
+import type { MealPlan } from "./meal-plan";
 import type {
   ExerciseRow,
   PlannedSet,
@@ -446,7 +447,7 @@ describe("ProgramVersion.isWellFormed", () => {
   });
 });
 
-describe("ProgramVersion.isWellFormed daily targets", () => {
+describe("ProgramVersion.isWellFormed nutrition", () => {
   function targetsAtTenBelow(): DailyTargets {
     const calculation = new DailyTargetsCalculation({
       weightKg: 70.6,
@@ -457,6 +458,16 @@ describe("ProgramVersion.isWellFormed daily targets", () => {
     });
 
     return calculation.withAdjustment(calculation.shown(undefined), -10);
+  }
+
+  function threeMeals(): MealPlan {
+    return {
+      meals: [
+        { id: "meal-1", name: "Breakfast", time: "08:00" },
+        { id: "meal-2", name: "Lunch", time: "12:30" },
+        { id: "meal-3", name: "Dinner", time: "19:30" },
+      ],
+    };
   }
 
   it("is well formed with daily targets that add up", () => {
@@ -481,6 +492,58 @@ describe("ProgramVersion.isWellFormed daily targets", () => {
         dailyTargets: { ...targetsAtTenBelow(), dailyCalories: 2094 },
       },
     };
+
+    // act
+    const wellFormed = ProgramVersion.isWellFormed(content);
+
+    // assert
+    expect(wellFormed).toBe(false);
+  });
+
+  it.each<[string, ProgramContent["nutrition"]]>([
+    ["the meals of the day and no daily targets", { mealPlan: threeMeals() }],
+    [
+      "the meals of the day beside daily targets",
+      { dailyTargets: targetsAtTenBelow(), mealPlan: threeMeals() },
+    ],
+    ["a nutrition part that holds nothing yet", {}],
+  ])("is well formed with %s", (_case, nutrition) => {
+    // arrange
+    const content: ProgramContent = { ...suggestedContent(), nutrition };
+
+    // act
+    const wellFormed = ProgramVersion.isWellFormed(content);
+
+    // assert
+    expect(wellFormed).toBe(true);
+  });
+
+  it.each<[string, ProgramContent["nutrition"]]>([
+    [
+      "two meals at one time",
+      {
+        mealPlan: {
+          meals: [
+            { id: "meal-1", name: "Lunch", time: "12:30" },
+            { id: "meal-2", name: "Snack", time: "12:30" },
+          ],
+        },
+      },
+    ],
+    [
+      "meals that break a rule beside daily targets that add up",
+      { dailyTargets: targetsAtTenBelow(), mealPlan: { meals: [] } },
+    ],
+    [
+      "daily targets that do not add up beside well formed meals",
+      {
+        dailyTargets: { ...targetsAtTenBelow(), dailyCalories: 2094 },
+        mealPlan: threeMeals(),
+      },
+    ],
+  ])("is not well formed with %s", (_case, nutrition) => {
+    // arrange
+    const content: ProgramContent = { ...suggestedContent(), nutrition };
 
     // act
     const wellFormed = ProgramVersion.isWellFormed(content);

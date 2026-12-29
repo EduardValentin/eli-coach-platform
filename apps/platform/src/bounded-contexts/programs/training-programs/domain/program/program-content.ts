@@ -1,4 +1,5 @@
 import type { DailyTargets } from "./daily-targets";
+import type { MealPlan } from "./meal-plan";
 import {
   WEEKDAYS,
   type BlockType,
@@ -135,7 +136,7 @@ export type Block = {
   missedDayNote: string;
 };
 
-export type Nutrition = { dailyTargets: DailyTargets };
+export type Nutrition = { dailyTargets?: DailyTargets; mealPlan?: MealPlan };
 
 export type ProgramContent = {
   header: { title: string; focus: string; personalNote: string };
@@ -145,7 +146,7 @@ export type ProgramContent = {
   nutrition?: Nutrition;
 };
 
-/** The daily targets are the coach's alone until the client is given them. */
+/** The nutrition part is the coach's alone until the client is given it. */
 export function contentForClient(content: ProgramContent): ProgramContent {
   const { nutrition: _nutrition, ...forClient } = content;
 

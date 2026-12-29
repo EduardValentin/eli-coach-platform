@@ -1,12 +1,14 @@
 import { BlockFilling } from "./block-filling";
 import { BlockWeeks } from "./block-weeks";
 import { DailyTargetsCalculation } from "./daily-targets";
+import { MealPlanEditing } from "./meal-plan";
 import {
   MAX_SUBSTITUTIONS,
   MAX_WARM_UP_ITEMS,
   SINGLE_UNIT_SLOTS,
   type Block,
   type ExerciseRow,
+  type Nutrition,
   type ProgramContent,
   type Session,
 } from "./program-content";
@@ -101,9 +103,7 @@ export class ProgramVersion {
           BlockWeeks.isAllowed(block.type, block.weeks) &&
           ProgramVersion.calendarNamesItsOwnDays(block) &&
           block.sessions.every(ProgramVersion.isSessionWellFormed),
-      ) &&
-      (content.nutrition === undefined ||
-        DailyTargetsCalculation.isWellFormed(content.nutrition.dailyTargets))
+      ) && ProgramVersion.isNutritionWellFormed(content.nutrition ?? {})
     );
   }
 
@@ -184,6 +184,17 @@ export class ProgramVersion {
 
   toSnapshot(): ProgramVersionSnapshot {
     return { ...this.snapshot };
+  }
+
+  private static isNutritionWellFormed({
+    dailyTargets,
+    mealPlan,
+  }: Nutrition): boolean {
+    return (
+      (dailyTargets === undefined ||
+        DailyTargetsCalculation.isWellFormed(dailyTargets)) &&
+      (mealPlan === undefined || MealPlanEditing.isWellFormed(mealPlan))
+    );
   }
 
   private static isSessionWellFormed(session: Session): boolean {

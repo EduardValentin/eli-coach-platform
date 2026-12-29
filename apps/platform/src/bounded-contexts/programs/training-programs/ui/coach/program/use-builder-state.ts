@@ -9,6 +9,7 @@ import type {
   PublishedPlanView,
 } from "~/bounded-contexts/programs/training-programs/public/program-draft";
 import {
+  MealSuggestion,
   PlanCalendar,
   PlanUnderWay,
   ProgramSuggestions,
@@ -20,6 +21,7 @@ import {
   type BlockSetup,
   type BlockType,
   type DailyTargets,
+  type MealPlan,
   type PlaceRefusal,
   type ProgramTextTarget,
 } from "~/bounded-contexts/programs/training-programs/public/program-editing";
@@ -196,6 +198,13 @@ export function useBuilderState(view: DraftView) {
     [view.libraryExercises],
   );
   const { blocks } = draft.content.plan;
+  const [suggestedMealPlan] = useState(() =>
+    new MealSuggestion({ newId: newBuilderId }).mealsFor(
+      view.nutritionFacts.mealHabits,
+    ),
+  );
+  const mealPlanOf = ({ content }: BuilderDraft) =>
+    content.nutrition?.mealPlan ?? suggestedMealPlan;
   // A builder that opened by default stays where it is when a restore brings
   // back the block she is in.
   const [heldSection, setHeldSection] = useState<EditorSection | null>(null);
@@ -271,7 +280,21 @@ export function useBuilderState(view: DraftView) {
       content: {
         ...current.content,
         nutrition: {
+          ...current.content.nutrition,
           dailyTargets: update(current.content.nutrition?.dailyTargets),
+        },
+      },
+    }));
+  }
+
+  function updateMealPlan(update: (current: MealPlan) => MealPlan) {
+    change((current) => ({
+      ...current,
+      content: {
+        ...current.content,
+        nutrition: {
+          ...current.content.nutrition,
+          mealPlan: update(mealPlanOf(current)),
         },
       },
     }));
@@ -334,6 +357,8 @@ export function useBuilderState(view: DraftView) {
     resetText,
     updateBlocks,
     updateDailyTargets,
+    mealPlan: mealPlanOf(draft),
+    updateMealPlan,
     changeSettings,
     replaceBlock,
     addBlock,

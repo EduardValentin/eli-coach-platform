@@ -48,9 +48,18 @@ const NUTRITION_FACTS = {
     postpartum: true,
     breastfeeding: true,
   },
+  mealHabits: {
+    mainMeals: 3,
+    snacks: 1,
+    firstMeal: "7-to-9",
+    lastMeal: "18-to-20",
+  },
 };
 
-function clientCoachingFacadeAdapterOver(coaching: ClientCoaching) {
+function clientCoachingFacadeAdapterOver(
+  coaching: ClientCoaching,
+  nutritionFacts: object = NUTRITION_FACTS,
+) {
   const savedEquipment: unknown[] = [];
   const steps: string[] = [];
   const recordingUnitOfWork: UnitOfWork = async (work) => {
@@ -70,7 +79,7 @@ function clientCoachingFacadeAdapterOver(coaching: ClientCoaching) {
         execute: async (clientId: string) => {
           steps.push(`nutrition facts read for ${clientId}`);
 
-          return NUTRITION_FACTS;
+          return nutritionFacts;
         },
       } as unknown as ReadClientNutritionFactsUseCase,
       saveClientEquipmentUseCase: {
@@ -147,7 +156,7 @@ describe("ClientCoachingFacadeAdapter.coachingOf", () => {
 });
 
 describe("ClientCoachingFacadeAdapter.nutritionFactsOf", () => {
-  it("answers her weight, height, activity level and health flags inside one unit of work", async () => {
+  it("answers her weight, height, activity level, health flags and meal habits inside one unit of work", async () => {
     // arrange
     const { clientCoachingFacadeAdapter, steps } =
       clientCoachingFacadeAdapterOver(
@@ -168,6 +177,46 @@ describe("ClientCoachingFacadeAdapter.nutritionFactsOf", () => {
       "nutrition facts read for client-1",
       "unit of work closed",
     ]);
+  });
+
+  it("answers nothing else from her answers", async () => {
+    // arrange
+    const { clientCoachingFacadeAdapter } = clientCoachingFacadeAdapterOver(
+      ClientCoaching.of({
+        clientId: "client-1",
+        answersApprovedAt: SEEDED_AT,
+        profile: PROFILE,
+      }),
+      {
+        ...NUTRITION_FACTS,
+        dietaryRestrictions: "None",
+        mealHabits: { ...NUTRITION_FACTS.mealHabits, energyDips: "Yes" },
+      },
+    );
+
+    // act
+    const dto = await clientCoachingFacadeAdapter.nutritionFactsOf("client-1");
+
+    // assert
+    expect(dto).toEqual(NUTRITION_FACTS);
+  });
+
+  it("answers no meal habits when she has none", async () => {
+    // arrange
+    const { clientCoachingFacadeAdapter } = clientCoachingFacadeAdapterOver(
+      ClientCoaching.of({
+        clientId: "client-1",
+        answersApprovedAt: null,
+        profile: PROFILE,
+      }),
+      { ...NUTRITION_FACTS, mealHabits: null },
+    );
+
+    // act
+    const dto = await clientCoachingFacadeAdapter.nutritionFactsOf("client-1");
+
+    // assert
+    expect(dto.mealHabits).toBeNull();
   });
 });
 
