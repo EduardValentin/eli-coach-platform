@@ -45,9 +45,11 @@ export type ProfileField = {
     | "select"
     | "radio"
     | "chips"
+    | "allergens"
     | "checkbox"
     | MeasureKind;
   requirement: "required" | "optional";
+  labelVisibility?: "screen-reader";
   options?: readonly ProfileFieldOption[];
   exclusiveOptions?: readonly string[];
   maxLength?: number;
@@ -62,7 +64,7 @@ export type ProfileField = {
 type ProfileFieldValues = Record<string, string | string[]>;
 
 type ProfileTextField = ProfileField & {
-  kind: Exclude<ProfileField["kind"], "chips">;
+  kind: Exclude<ProfileField["kind"], "chips" | "allergens">;
 };
 
 export const TICKED = "true";
@@ -103,6 +105,7 @@ const REQUIRED_MESSAGES: Partial<Record<ProfileField["kind"], string>> = {
   radio: "Choose one option.",
   select: "Choose one option.",
   chips: "Choose at least one option.",
+  allergens: "Add at least one allergen.",
 };
 
 const TEXT_REQUIRED_MESSAGE = "Enter an answer.";
@@ -369,7 +372,7 @@ export function profileFieldSchema(
 }
 
 function entrySchemaOf(field: ProfileField, units: MeasureUnits) {
-  return field.kind === "chips"
+  return field.kind === "chips" || field.kind === "allergens"
     ? refinedByProfileRules(z.array(z.string()), field, units)
     : profileFieldSchema({ ...field, kind: field.kind }, units);
 }

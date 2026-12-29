@@ -45,6 +45,8 @@ export type ClientProfileRecord = {
   activityLevel: string | null;
   primaryGoal: string | null;
   dietaryRestrictions: string | null;
+  allergens: string[] | null;
+  allergensInOwnWords: string[] | null;
   coachingSeededAt: Date | null;
   progressPhotosConsentedAt: Date | null;
   createdAt: Date;
@@ -57,12 +59,16 @@ export const PROFILE_BEFORE_APPROVAL: Pick<
   | "activityLevel"
   | "primaryGoal"
   | "dietaryRestrictions"
+  | "allergens"
+  | "allergensInOwnWords"
   | "coachingSeededAt"
 > = {
   heightCm: null,
   activityLevel: null,
   primaryGoal: null,
   dietaryRestrictions: null,
+  allergens: null,
+  allergensInOwnWords: null,
   coachingSeededAt: null,
 };
 
@@ -137,6 +143,8 @@ const CLIENT_PROFILE = `
     activity_level as "activityLevel",
     primary_goal as "primaryGoal",
     dietary_restrictions as "dietaryRestrictions",
+    allergens,
+    allergens_in_own_words as "allergensInOwnWords",
     coaching_seeded_at as "coachingSeededAt",
     progress_photos_consented_at as "progressPhotosConsentedAt",
     created_at as "createdAt",

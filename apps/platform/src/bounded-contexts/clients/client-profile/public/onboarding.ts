@@ -9,7 +9,6 @@ import { progressPhotoOutcomesSchema } from "~/bounded-contexts/clients/client-p
 import { unitPreferenceSchema } from "~/bounded-contexts/clients/client-profile/public/unit-preference";
 
 const ANSWER_MAX_LENGTH = 2000;
-const CHOICE_MAX_LENGTH = 200;
 const CHOICES_MAX_COUNT = 50;
 const FIELD_ID_MAX_LENGTH = 64;
 
@@ -22,7 +21,7 @@ const formIdSchema = z.enum(ONBOARDING_FORM_IDS);
 
 const onboardingAnswerSchema = z.union([
   z.string().max(ANSWER_MAX_LENGTH),
-  z.array(z.string().max(CHOICE_MAX_LENGTH)).max(CHOICES_MAX_COUNT),
+  z.array(z.string().max(ANSWER_MAX_LENGTH)).max(CHOICES_MAX_COUNT),
   z.number(),
   z.boolean(),
   z.null(),

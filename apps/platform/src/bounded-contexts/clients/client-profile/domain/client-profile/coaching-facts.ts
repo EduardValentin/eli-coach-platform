@@ -1,6 +1,8 @@
 import type { ClientPreferences } from "../client-settings";
 import { WEIGHT_MEASUREMENT_FIELD } from "../measurement";
 
+import type { ClientAllergens } from "./allergens";
+
 export const CLIENT_EQUIPMENT = [
   "Full gym",
   "Machines",
@@ -95,6 +97,7 @@ export type CoachingFactsEntry = Omit<CoachingFactsSnapshot, "primaryGoal"> & {
 export type CoachingSeed = {
   coaching: CoachingFactsSnapshot;
   preferences: ClientPreferences;
+  allergens: ClientAllergens | null;
 };
 
 export type CoachingFactsProblems = {

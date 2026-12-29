@@ -27,6 +27,7 @@ const blockersField = findOnboardingField("blockers")!;
 const lastPeriodStartField = findOnboardingField("lastPeriodStart")!;
 const parqDeclarationField = findOnboardingField("parqDeclaration")!;
 const coachExpectationsField = findOnboardingField("coachExpectations")!;
+const allergensField = findOnboardingField("allergiesOrIntolerancesList")!;
 
 describe("fieldProblem, required messages", () => {
   it.each([
@@ -71,6 +72,44 @@ describe("fieldProblem, required messages", () => {
 
     // act
     const problem = fieldProblem(parqDeclarationField, answers, options());
+
+    // assert
+    expect(problem).toBeNull();
+  });
+});
+
+describe("fieldProblem, allergens", () => {
+  it.each([
+    ["no answer", {}],
+    ["an empty list", { allergiesOrIntolerancesList: [] }],
+    ["a list of blank entries", { allergiesOrIntolerancesList: ["  "] }],
+    ["blank text", { allergiesOrIntolerancesList: "  " }],
+  ])("asks for an allergen when given %s", (_label, given) => {
+    // arrange
+    const answers: OnboardingFormAnswers = {
+      allergiesOrIntolerances: "Yes",
+      ...given,
+    };
+
+    // act
+    const problem = fieldProblem(allergensField, answers, options());
+
+    // assert
+    expect(problem).toBe("Add at least one allergen.");
+  });
+
+  it.each([
+    ["her own entry", ["kiwi"]],
+    ["text given before the question took a list", "Lactose, mild"],
+  ])("passes %s", (_label, allergiesOrIntolerancesList) => {
+    // arrange
+    const answers: OnboardingFormAnswers = {
+      allergiesOrIntolerances: "Yes",
+      allergiesOrIntolerancesList,
+    };
+
+    // act
+    const problem = fieldProblem(allergensField, answers, options());
 
     // assert
     expect(problem).toBeNull();

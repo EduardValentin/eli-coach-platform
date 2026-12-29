@@ -9,10 +9,13 @@ import {
 import type { CoachingSeed } from "~/bounded-contexts/clients/client-profile/domain/client-profile";
 import type { SQL } from "drizzle-orm";
 import { PgDialect } from "drizzle-orm/pg-core";
+import { inspect } from "node:util";
 import { describe, expect, it } from "vitest";
+import { createDatabaseRefusing } from "~test-support/refusing-database";
 
 import type { CoachingSeedWriter } from "~/bounded-contexts/clients/client-profile/adapters/outbound/persistence/onboarding/client-profile-writer-ports.server";
 
+import { seedCoaching } from "~/bounded-contexts/clients/client-profile/adapters/outbound/persistence/profiles/client-profile-writers.server";
 import {
   clientOnboardingConstraints,
   clientOnboardingDetailRequestsTable,
@@ -41,6 +44,7 @@ const SEED: CoachingSeed = {
     dietaryRestrictions: "None",
   },
   preferences: { preferredCheckInWeekday: "monday", preferredChannel: "email" },
+  allergens: { known: ["milk"], inOwnWords: ["kiwi"] },
 };
 const OPENED_AT = new Date("2026-09-29T09:00:00.000Z");
 const FIRST_ASKED_AT = new Date("2026-09-29T10:00:00.000Z");
@@ -553,6 +557,61 @@ describe("PostgresOnboardingReviewsRepository when the stamp write fails", () =>
     expect(writer.calls).toHaveLength(1);
     expect(database.committed).toEqual([]);
   });
+});
+
+describe("PostgresOnboardingReviewsRepository when a write of her answers fails", () => {
+  it("keeps her answers out of the error of the detail answer", async () => {
+    // arrange
+    const postgresOnboardingReviewsRepository = reviewsOver(
+      createDatabaseRefusing("kiwi"),
+    );
+
+    // act
+    const thrown = await postgresOnboardingReviewsRepository
+      .recordAnswer(
+        answerOf(
+          answersWith({
+            "nutrition-lifestyle": { allergiesOrIntolerancesList: ["kiwi"] },
+          }),
+        ),
+      )
+      .catch((error: unknown) => error);
+
+    // assert
+    expect(thrown).toMatchObject({ code: "23514" });
+    expect(inspect(thrown)).not.toContain("kiwi");
+  });
+
+  it.each([
+    ["coaching facts", "kiwi"],
+    ["preferences", "monday"],
+  ])(
+    "keeps her answers out of the error of her seeded %s",
+    async (_seeded, answer) => {
+      // arrange
+      const database = createDatabaseRefusing(answer);
+      const postgresOnboardingReviewsRepository =
+        new PostgresOnboardingReviewsRepository({
+          database,
+          onboardingReviewStampsPort: { record: createStampWriter().write },
+          coachingSeedWriter: (seeding) => seedCoaching(database, seeding),
+        });
+
+      // act
+      const thrown = await postgresOnboardingReviewsRepository
+        .recordApproval({
+          clientId: CLIENT_ID,
+          at: APPROVED_AT,
+          stamps: APPROVED_STAMPS,
+          seed: SEED,
+        })
+        .catch((error: unknown) => error);
+
+      // assert
+      expect(thrown).toMatchObject({ code: "23514" });
+      expect(inspect(thrown)).not.toContain(answer);
+    },
+  );
 });
 
 function reviewsOver(

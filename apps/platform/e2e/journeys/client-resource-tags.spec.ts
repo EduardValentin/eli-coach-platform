@@ -294,6 +294,8 @@ test(
 
     // assert
     await addResourceDialog.tags.expectChips([tags.mobility]);
+    await addResourceDialog.tags.expectEntry("");
+    await addResourceDialog.tags.expectCollapsedCombobox();
 
     // act
     await addResourceDialog.submitWithKeyboard();

@@ -2,7 +2,7 @@ import { EVOA_FITNESS_PRIVACY_EMAIL } from "~/shared/brand";
 
 import type { LegalDocument, LegalLink } from "./legal-document";
 
-export const PRIVACY_POLICY_VERSION = "2.4";
+export const PRIVACY_POLICY_VERSION = "2.5";
 export const WAITLIST_MARKETING_CONSENT_VERSION = "1.1";
 
 export const WAITLIST_MARKETING_CONSENT = {
@@ -115,7 +115,7 @@ const privacyPageLink = {
 export const PRIVACY_POLICY = {
   id: "privacy-policy",
   version: PRIVACY_POLICY_VERSION,
-  effectiveDate: "2026-12-28",
+  effectiveDate: "2026-12-29",
   title: "Privacy Policy",
   description:
     "How Evoa Fitness handles personal data for its public website, coaching waitlist, digital Store, and 1-on-1 coaching platform.",
@@ -127,7 +127,7 @@ export const PRIVACY_POLICY = {
         {
           kind: "paragraph",
           content: [
-            "This Privacy Policy explains how Evoa Fitness handles personal data when you use our public website, join the coaching waitlist, book an assessment call, buy or request digital resources from the Store, or use the 1-on-1 coaching platform as a client. It is Privacy Policy version 2.4, effective 28 December 2026.",
+            "This Privacy Policy explains how Evoa Fitness handles personal data when you use our public website, join the coaching waitlist, book an assessment call, buy or request digital resources from the Store, or use the 1-on-1 coaching platform as a client. It is Privacy Policy version 2.5, effective 29 December 2026.",
           ],
         },
         {
@@ -199,7 +199,7 @@ export const PRIVACY_POLICY = {
             {
               term: "Coaching and training data",
               description: [
-                "For clients: the onboarding profile (name, age, gender), unit preferences, calorie and macro targets, training goals, assigned plans, logged workouts (weights, repetitions, rest times, exercise swaps, personal records), check-in schedules, the answers in the check-in forms you send your coach (how you felt, your energy and sleep, the sessions you did, what went well and what was hard, how easy the nutrition guidance was to follow, and your comments), the answers you have entered in a check-in form and not yet sent, the photos or PDF of your log pages that you attach to a check-in form, with each file's name, type, size and the time you added it, and messages exchanged with the coach.",
+                "For clients: the onboarding profile (name, age, gender), unit preferences, calorie and macro targets, training goals, assigned plans, logged workouts (weights, repetitions, rest times, exercise swaps, personal records), the food swaps you make in your meal plan, check-in schedules, the answers in the check-in forms you send your coach (how you felt, your energy and sleep, the sessions you did, what went well and what was hard, how easy the nutrition guidance was to follow, and your comments), the answers you have entered in a check-in form and not yet sent, the photos or PDF of your log pages that you attach to a check-in form, with each file's name, type, size and the time you added it, and messages exchanged with the coach.",
               ],
             },
             {
@@ -217,7 +217,7 @@ export const PRIVACY_POLICY = {
             {
               term: "Menstrual cycle and health data",
               description: [
-                "Only with your explicit consent: cycle regularity, average cycle and period lengths, health conditions, common symptoms, period log entries with dates, flow intensity, symptoms, and optional notes, and any pain or discomfort you report in a check-in form, sent or not yet sent, with where and when you feel it.",
+                "Only with your explicit consent: cycle regularity, average cycle and period lengths, health conditions, common symptoms, food allergies and intolerances, period log entries with dates, flow intensity, symptoms, and optional notes, and any pain or discomfort you report in a check-in form, sent or not yet sent, with where and when you feel it.",
               ],
             },
             {
@@ -425,13 +425,19 @@ export const PRIVACY_POLICY = {
         {
           kind: "paragraph",
           content: [
+            "Food allergies and intolerances you give during onboarding are special-category data too. Evoa Fitness processes them only under the same explicit consent, and uses them only to plan meals and food swaps that are safe for you. They are visible only to you and your coach.",
+          ],
+        },
+        {
+          kind: "paragraph",
+          content: [
             "Pain or discomfort you report in a check-in form, sent or not yet sent, with where and when you feel it, is special-category data too. Evoa Fitness processes it only under the explicit consent collected during client onboarding, and it is visible only to you and your coach.",
           ],
         },
         {
           kind: "paragraph",
           content: [
-            "Sharing this data is optional. You receive the same level of personalized coaching without it, including when you do not currently have an active menstrual cycle. Cycle and health data is visible only to you and your coach and is never used for marketing.",
+            "Sharing your cycle data is optional. You receive the same level of personalized coaching without it, including when you do not currently have an active menstrual cycle. Cycle and health data is visible only to you and your coach and is never used for marketing.",
           ],
         },
         {

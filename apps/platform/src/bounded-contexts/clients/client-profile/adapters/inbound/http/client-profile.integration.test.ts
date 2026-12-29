@@ -84,7 +84,7 @@ const SEEDED_COACHING = {
   goalWeightKg: 62,
   activityLevel: "Mostly sitting",
   cycleMode: "adapted",
-  dietaryRestrictions: "Lactose, mild",
+  dietaryRestrictions: "None",
 };
 
 const SHARED_FACTS = {
@@ -127,7 +127,7 @@ describe("client profile integration", () => {
   });
 
   describe("the coach's edit of her coaching facts", () => {
-    it("saves her coaching facts and the coach's private notes once her answers are approved", async () => {
+    it("saves her coaching facts and the coach's private notes once her answers are approved, leaving her recorded allergens alone", async () => {
       // arrange
       const clientId = await approvedClient();
       await rig.holdClock(EDITED_AT);
@@ -141,6 +141,7 @@ describe("client profile integration", () => {
             ...SEEDED_COACHING,
             level: "intermediate",
             trainingDays: 5,
+            dietaryRestrictions: "Vegetarian",
           },
           coachNotes: "  Prefers morning sessions.  ",
         },
@@ -155,6 +156,9 @@ describe("client profile integration", () => {
           trainingDaysPerWeek: 5,
           heightCm: "165.0",
           coachNotes: "Prefers morning sessions.",
+          dietaryRestrictions: "Vegetarian",
+          allergens: ["milk"],
+          allergensInOwnWords: ["kiwi"],
           updatedAt: EDITED_AT,
         }),
       );

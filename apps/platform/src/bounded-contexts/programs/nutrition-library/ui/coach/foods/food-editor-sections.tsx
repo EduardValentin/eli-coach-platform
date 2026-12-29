@@ -19,22 +19,22 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-  TagInput,
 } from "~/shared/design-system/primitives";
 import { Flame, Tags, Utensils, WheatOff } from "lucide-react";
 import { useId, useState } from "react";
 import type { PathValue, UseFormReturn } from "react-hook-form";
 
+import { AllergenInput } from "~/bounded-contexts/clients/client-profile/ui/shared/allergens/allergen-input";
+import {
+  ALLERGEN_NAMES,
+  UNFINISHED_ALLERGEN_PROBLEM,
+} from "~/bounded-contexts/clients/client-profile/ui/shared/allergens/allergen-vocabulary";
 import {
   ALLERGENS,
   type Allergen,
 } from "~/bounded-contexts/programs/nutrition-library/domain/nutrition";
 import type { NutritionTagView } from "~/bounded-contexts/programs/nutrition-library/public/foods";
-import {
-  ALLERGEN_LABELS,
-  ALLERGEN_RELATED_WORDS,
-  allergensText,
-} from "~/bounded-contexts/programs/nutrition-library/ui/shared/allergens";
+import { allergensText } from "~/bounded-contexts/programs/nutrition-library/ui/shared/allergens";
 import { FOOD_ICON_APPEARANCE } from "~/bounded-contexts/programs/nutrition-library/ui/shared/food-icons";
 import {
   TAG_FAMILY_APPEARANCE,
@@ -46,7 +46,6 @@ import {
   FOOD_CATEGORIES,
   FOOD_ICONS,
   TAG_FAMILIES,
-  UNFINISHED_ALLERGEN_PROBLEM,
   type FoodFieldProblems,
   type FoodFormValues,
   type FoodProblemField,
@@ -85,20 +84,9 @@ const AMOUNT_FIELDS: readonly AmountField[] = [
   },
 ];
 
-const ALLERGEN_NAMES = ALLERGENS.map((allergen) => ALLERGEN_LABELS[allergen]);
-
-const RELATED_WORDS_BY_ALLERGEN_NAME = Object.fromEntries(
-  ALLERGENS.map((allergen) => [
-    ALLERGEN_LABELS[allergen],
-    ALLERGEN_RELATED_WORDS[allergen],
-  ]),
-);
-
-const MAX_ALLERGEN_ENTRY_LENGTH = 40;
-
 function allergensNamed(names: readonly string[]): Allergen[] {
   return names.flatMap((name) =>
-    ALLERGENS.filter((allergen) => ALLERGEN_LABELS[allergen] === name),
+    ALLERGENS.filter((allergen) => ALLERGEN_NAMES[allergen] === name),
   );
 }
 
@@ -304,27 +292,21 @@ export function FoodAllergensSection({
       title="Food allergens"
     >
       <SettingsBody>
-        <TagInput
+        <AllergenInput
           aria-describedby={describedByOf(
             notChecked ? notCheckedId : undefined,
             entryRefused ? problemId : undefined,
           )}
           aria-invalid={entryRefused ? true : undefined}
           aria-labelledby={headingId}
-          chosenLabel="Chosen allergens"
           key={entryKey}
-          maxLength={MAX_ALLERGEN_ENTRY_LENGTH}
-          newTags="refused"
           onChange={(names) =>
             changeAllergens(names.length > 0 ? allergensNamed(names) : null)
           }
           onTextChange={changeEntry}
           onTextRefused={() => setEntryRefused(true)}
-          placeholder="Search allergens"
-          relatedWords={RELATED_WORDS_BY_ALLERGEN_NAME}
-          suggestionsLabel="Allergen suggestions"
-          value={(allergens ?? []).map((allergen) => ALLERGEN_LABELS[allergen])}
-          vocabulary={ALLERGEN_NAMES}
+          ownEntries="refused"
+          value={(allergens ?? []).map((allergen) => ALLERGEN_NAMES[allergen])}
         />
         <FieldError
           className="mt-2"

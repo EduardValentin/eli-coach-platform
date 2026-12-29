@@ -14,6 +14,7 @@ import {
 } from "~/bounded-contexts/programs/nutrition-library/domain/nutrition";
 import type { FieldErrors, Resolver } from "react-hook-form";
 
+import { UNFINISHED_ALLERGEN_PROBLEM } from "~/bounded-contexts/clients/client-profile/ui/shared/allergens/allergen-vocabulary";
 import type {
   FoodRequest,
   FoodView,
@@ -67,9 +68,6 @@ const NAME_PROBLEM_COPY = {
 const MACRO_PROBLEM = `Enter a value from 0 to ${MAX_MACRO_PER_100G.toLocaleString("en-GB")}`;
 
 const PORTION_PROBLEM = `Enter whole grams up to ${MAX_PORTION_GRAMS.toLocaleString("en-GB")}`;
-
-export const UNFINISHED_ALLERGEN_PROBLEM =
-  "Pick an allergen from the list, or clear this text";
 
 const MACRO_FIELDS = ["kcal", "protein", "carb", "fat"] as const;
 

@@ -2,7 +2,11 @@ import {
   isCausedByDatabaseError,
   type DatabaseClient,
 } from "~/shared/database";
-import { createUnitOfWork, executorOf } from "~/shared/database/index.server";
+import {
+  createUnitOfWork,
+  executorOf,
+  withoutQueryParameters,
+} from "~/shared/database/index.server";
 import type {
   ClientOnboardingChangesPort,
   ClientOnboardingSourcePort,
@@ -118,19 +122,21 @@ export class PostgresClientOnboardingsRepository
     draft: OnboardingDraft;
   }): Promise<"saved" | "already-submitted"> {
     const { draft } = input;
-    const written = await this.executor
-      .insert(clientOnboardingDraftsTable)
-      .select(draftRowWhileUnsubmitted(input))
-      .onConflictDoUpdate({
-        target: clientOnboardingDraftsTable.clientId,
-        set: {
-          answers: draft.answers,
-          currentFormIndex: draft.currentFormIndex,
-          ...consentColumnsOf(draft.consents),
-          updatedAt: draft.updatedAt,
-        },
-      })
-      .returning({ clientId: clientOnboardingDraftsTable.clientId });
+    const written = await withoutQueryParameters(
+      this.executor
+        .insert(clientOnboardingDraftsTable)
+        .select(draftRowWhileUnsubmitted(input))
+        .onConflictDoUpdate({
+          target: clientOnboardingDraftsTable.clientId,
+          set: {
+            answers: draft.answers,
+            currentFormIndex: draft.currentFormIndex,
+            ...consentColumnsOf(draft.consents),
+            updatedAt: draft.updatedAt,
+          },
+        })
+        .returning({ clientId: clientOnboardingDraftsTable.clientId }),
+    );
 
     return written.length > 0 ? "saved" : "already-submitted";
   }
@@ -144,26 +150,28 @@ export class PostgresClientOnboardingsRepository
     const { clientId, entryId, measurementEntry, submission } = input;
 
     try {
-      await createUnitOfWork(this.database)(async () => {
-        await this.executor.insert(clientOnboardingSubmissionsTable).values({
-          clientId,
-          answers: submission.answers,
-          ...consentColumnsOf(submission.consents),
-          submittedAt: submission.submittedAt,
-        });
-        await this.measurementEntryWriter({
-          clientId,
-          entryId,
-          entry: measurementEntry,
-        });
-        await this.recordPhotoConsentOf({
-          clientId,
-          consents: submission.consents,
-        });
-        await this.executor
-          .delete(clientOnboardingDraftsTable)
-          .where(eq(clientOnboardingDraftsTable.clientId, clientId));
-      });
+      await withoutQueryParameters(
+        createUnitOfWork(this.database)(async () => {
+          await this.executor.insert(clientOnboardingSubmissionsTable).values({
+            clientId,
+            answers: submission.answers,
+            ...consentColumnsOf(submission.consents),
+            submittedAt: submission.submittedAt,
+          });
+          await this.measurementEntryWriter({
+            clientId,
+            entryId,
+            entry: measurementEntry,
+          });
+          await this.recordPhotoConsentOf({
+            clientId,
+            consents: submission.consents,
+          });
+          await this.executor
+            .delete(clientOnboardingDraftsTable)
+            .where(eq(clientOnboardingDraftsTable.clientId, clientId));
+        }),
+      );
 
       return { status: "recorded" };
     } catch (error) {

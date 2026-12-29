@@ -1,3 +1,4 @@
+export { withoutQueryParameters } from "./database-error";
 export {
   createUnitOfWork,
   executorOf,

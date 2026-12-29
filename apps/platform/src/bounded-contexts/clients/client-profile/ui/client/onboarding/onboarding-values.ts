@@ -5,6 +5,10 @@ import {
   type OnboardingFormAnswers,
 } from "~/bounded-contexts/clients/client-profile/domain/client-onboarding";
 import {
+  ALLERGEN_NAMES,
+  clientAllergensNamed,
+} from "~/bounded-contexts/clients/client-profile/domain/client-profile";
+import {
   toCanonicalMeasure,
   toDisplayMeasure,
   type MeasureUnits,
@@ -28,6 +32,15 @@ function asList(value: OnboardingValue | undefined): string[] {
   return Array.isArray(value) ? value : [];
 }
 
+function allergenEntriesOf(answer: OnboardingAnswer | undefined): string[] {
+  if (Array.isArray(answer)) return answer;
+  if (typeof answer !== "string") return [];
+
+  const { inOwnWords, known } = clientAllergensNamed([answer]);
+
+  return [...known.map((allergen) => ALLERGEN_NAMES[allergen]), ...inOwnWords];
+}
+
 function isTicked(value: OnboardingValue | undefined): boolean {
   return asText(value) === TICKED;
 }
@@ -38,6 +51,7 @@ function answerToValue(
   units: MeasureUnits,
 ): OnboardingValue {
   if (field.kind === "chips") return Array.isArray(answer) ? answer : [];
+  if (field.kind === "allergens") return allergenEntriesOf(answer);
   if (field.kind === "checkbox") return answer === true ? TICKED : UNTICKED;
   if (answer === undefined || answer === null) return "";
 
@@ -61,7 +75,8 @@ function valueToAnswer(
   value: OnboardingValue | undefined,
   units: MeasureUnits,
 ): OnboardingAnswer {
-  if (field.kind === "chips") return asList(value);
+  if (field.kind === "chips" || field.kind === "allergens")
+    return asList(value);
   if (field.kind === "checkbox") return isTicked(value);
 
   const text = asText(value).trim();

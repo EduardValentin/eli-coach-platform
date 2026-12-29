@@ -26,6 +26,8 @@ export type ClientProfileRow = {
   activityLevel: string | null;
   cycleMode: string | null;
   dietaryRestrictions: string | null;
+  allergens: string[] | null;
+  allergensInOwnWords: string[] | null;
   coachNotes: string | null;
   coachingSeededAt: Date | null;
   progressPhotosConsentedAt: Date | null;
@@ -159,7 +161,7 @@ export class ClientOnboardingJourney {
 
   async profileRowOf(clientId: string): Promise<ClientProfileRow | undefined> {
     const [row] = await this.rig.suite.postgres.queryRows<ClientProfileRow>({
-      sql: 'select height_cm as "heightCm", training_days_per_week as "trainingDaysPerWeek", session_minutes as "sessionMinutes", equipment, training_place as "trainingPlace", limitations, level, primary_goal as "primaryGoal", goal_weight_kg as "goalWeightKg", activity_level as "activityLevel", cycle_mode as "cycleMode", dietary_restrictions as "dietaryRestrictions", coach_notes as "coachNotes", coaching_seeded_at as "coachingSeededAt", progress_photos_consented_at as "progressPhotosConsentedAt", created_at as "createdAt", updated_at as "updatedAt" from app.client_profiles where client_id = $1',
+      sql: 'select height_cm as "heightCm", training_days_per_week as "trainingDaysPerWeek", session_minutes as "sessionMinutes", equipment, training_place as "trainingPlace", limitations, level, primary_goal as "primaryGoal", goal_weight_kg as "goalWeightKg", activity_level as "activityLevel", cycle_mode as "cycleMode", dietary_restrictions as "dietaryRestrictions", allergens, allergens_in_own_words as "allergensInOwnWords", coach_notes as "coachNotes", coaching_seeded_at as "coachingSeededAt", progress_photos_consented_at as "progressPhotosConsentedAt", created_at as "createdAt", updated_at as "updatedAt" from app.client_profiles where client_id = $1',
       values: [clientId],
     });
 
@@ -284,7 +286,7 @@ export function completeAnswers(lastPeriodStart: string): OnboardingAnswers {
     "nutrition-lifestyle": {
       eatingStyle: "No restrictions",
       allergiesOrIntolerances: "Yes",
-      allergiesOrIntolerancesList: "Lactose, mild",
+      allergiesOrIntolerancesList: ["Milk", "kiwi"],
       mealsPerDay: "Three",
       snacksPerDay: "One",
       firstMeal: "7–9am",

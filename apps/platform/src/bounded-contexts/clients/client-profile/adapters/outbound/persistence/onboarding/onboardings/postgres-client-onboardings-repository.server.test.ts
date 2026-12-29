@@ -8,7 +8,9 @@ import {
 import type { MeasurementEntry } from "~/bounded-contexts/clients/client-profile/domain/measurement";
 import type { SQL } from "drizzle-orm";
 import { PgDialect } from "drizzle-orm/pg-core";
+import { inspect } from "node:util";
 import { describe, expect, it } from "vitest";
+import { createDatabaseRefusing } from "~test-support/refusing-database";
 
 import type {
   MeasurementEntryWriter,
@@ -340,6 +342,77 @@ describe("PostgresClientOnboardingsRepository#recordSubmission", () => {
 
     // assert
     await expect(recording).rejects.toBe(failure);
+  });
+});
+
+describe("PostgresClientOnboardingsRepository when a write of her answers fails", () => {
+  it.each([
+    [
+      "the draft",
+      (
+        postgresClientOnboardingsRepository: PostgresClientOnboardingsRepository,
+      ) =>
+        postgresClientOnboardingsRepository.saveDraft({
+          clientId: CLIENT_ID,
+          draft: {
+            ...emptyDraft(UPDATED_AT),
+            answers: answersWith({ primaryGoal: "kiwi" }),
+          },
+        }),
+    ],
+    [
+      "the submission",
+      (
+        postgresClientOnboardingsRepository: PostgresClientOnboardingsRepository,
+      ) =>
+        postgresClientOnboardingsRepository.recordSubmission({
+          clientId: CLIENT_ID,
+          submission: {
+            ...submission(),
+            answers: answersWith({ primaryGoal: "kiwi" }),
+          },
+          entryId: ENTRY_ID,
+          measurementEntry: measurementEntry(),
+        }),
+    ],
+  ])("keeps her answers out of the error of %s", async (_write, record) => {
+    // arrange
+    const postgresClientOnboardingsRepository = onboardingsOver(
+      createDatabaseRefusing("kiwi"),
+    );
+
+    // act
+    const thrown = await record(postgresClientOnboardingsRepository).catch(
+      (error: unknown) => error,
+    );
+
+    // assert
+    expect(thrown).toMatchObject({ code: "23514" });
+    expect(inspect(thrown)).not.toContain("kiwi");
+  });
+
+  it("still answers already submitted when the driver refuses a second submission", async () => {
+    // arrange
+    const postgresClientOnboardingsRepository = onboardingsOver(
+      createDatabaseRefusing(
+        "lose_fat",
+        Object.assign(new Error("duplicate key value"), {
+          code: "23505",
+          constraint: "client_onboarding_submissions_client_id_unique",
+        }),
+      ),
+    );
+
+    // act
+    const outcome = await postgresClientOnboardingsRepository.recordSubmission({
+      clientId: CLIENT_ID,
+      submission: submission(),
+      entryId: ENTRY_ID,
+      measurementEntry: measurementEntry(),
+    });
+
+    // assert
+    expect(outcome).toEqual({ status: "already-submitted" });
   });
 });
 

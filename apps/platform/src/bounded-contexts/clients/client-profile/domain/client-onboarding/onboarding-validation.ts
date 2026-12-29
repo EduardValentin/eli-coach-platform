@@ -34,6 +34,7 @@ const REQUIRED_MESSAGES: Record<string, string> = {
   radio: "Choose one option.",
   select: "Choose one option.",
   chips: "Choose at least one option.",
+  allergens: "Add at least one allergen.",
   date: "Pick a date.",
   checkbox: "Tick the box to continue.",
 };
@@ -224,6 +225,8 @@ function isEmptyAnswer(
   if (field.kind === "chips")
     return !Array.isArray(answer) || answer.length === 0;
   if (field.kind === "checkbox") return answer !== true;
+  if (field.kind === "allergens" && Array.isArray(answer))
+    return answer.every((entry) => entry.trim() === "");
 
   return (
     answer === undefined ||

@@ -1,11 +1,16 @@
 import { devices, expect, type Page } from "@playwright/test";
 
 const PHONE_VIEWPORT = { height: 844, width: 390 };
+const PHONE_VIEWPORT_ABOVE_KEYBOARD = { height: 420, width: 390 };
 const TALL_DESKTOP_VIEWPORT = { height: 2400, width: 1440 };
 const TABLET_VIEWPORT = { height: 1180, width: 820 };
 
 export async function setPhoneViewport(page: Page): Promise<void> {
   await page.setViewportSize(PHONE_VIEWPORT);
+}
+
+export async function setPhoneViewportAboveKeyboard(page: Page): Promise<void> {
+  await page.setViewportSize(PHONE_VIEWPORT_ABOVE_KEYBOARD);
 }
 
 export async function setTabletViewport(page: Page): Promise<void> {
