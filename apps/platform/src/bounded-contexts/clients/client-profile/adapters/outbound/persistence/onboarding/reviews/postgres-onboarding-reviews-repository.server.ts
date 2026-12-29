@@ -2,7 +2,11 @@ import {
   isCausedByDatabaseError,
   type DatabaseClient,
 } from "~/shared/database";
-import { createUnitOfWork, executorOf } from "~/shared/database/index.server";
+import {
+  createUnitOfWork,
+  executorOf,
+  withoutQueryParameters,
+} from "~/shared/database/index.server";
 import {
   DetailRequest,
   ONBOARDING_FORM_IDS,
@@ -156,10 +160,12 @@ export class PostgresOnboardingReviewsRepository implements OnboardingReviewsPor
         throw new Error("The detail request is no longer open.");
       }
 
-      await this.executor
-        .update(clientOnboardingSubmissionsTable)
-        .set({ answers: mergedAnswersExpression(input.mergedAnswers) })
-        .where(eq(clientOnboardingSubmissionsTable.clientId, input.clientId));
+      await withoutQueryParameters(
+        this.executor
+          .update(clientOnboardingSubmissionsTable)
+          .set({ answers: mergedAnswersExpression(input.mergedAnswers) })
+          .where(eq(clientOnboardingSubmissionsTable.clientId, input.clientId)),
+      );
     });
   }
 

@@ -1,6 +1,9 @@
 import { and, eq, isNull } from "drizzle-orm";
 import type { DatabaseClient } from "~/shared/database";
-import { executorOf } from "~/shared/database/index.server";
+import {
+  executorOf,
+  withoutQueryParameters,
+} from "~/shared/database/index.server";
 import {
   ClientProfile,
   type CoachingSeed,
@@ -45,29 +48,33 @@ export async function seedCoaching(
   seeding: CoachingSeeding,
 ): Promise<void> {
   const { clientId, seed, at } = seeding;
-  const seeded = await executorOf(database)
-    .update(clientProfilesTable)
-    .set({
-      ...coachingColumnsOf(seed.coaching),
-      allergens: seed.allergens?.known ?? null,
-      allergensInOwnWords: seed.allergens?.inOwnWords ?? null,
-      coachingSeededAt: at,
-      updatedAt: at,
-    })
-    .where(
-      and(
-        eq(clientProfilesTable.clientId, clientId),
-        isNull(clientProfilesTable.coachingSeededAt),
-      ),
-    )
-    .returning({ clientId: clientProfilesTable.clientId });
+  const seeded = await withoutQueryParameters(
+    executorOf(database)
+      .update(clientProfilesTable)
+      .set({
+        ...coachingColumnsOf(seed.coaching),
+        allergens: seed.allergens?.known ?? null,
+        allergensInOwnWords: seed.allergens?.inOwnWords ?? null,
+        coachingSeededAt: at,
+        updatedAt: at,
+      })
+      .where(
+        and(
+          eq(clientProfilesTable.clientId, clientId),
+          isNull(clientProfilesTable.coachingSeededAt),
+        ),
+      )
+      .returning({ clientId: clientProfilesTable.clientId }),
+  );
 
   if (seeded.length === 0) {
     return;
   }
 
-  await executorOf(database)
-    .update(clientSettingsTable)
-    .set({ ...seed.preferences, updatedAt: at })
-    .where(eq(clientSettingsTable.clientId, clientId));
+  await withoutQueryParameters(
+    executorOf(database)
+      .update(clientSettingsTable)
+      .set({ ...seed.preferences, updatedAt: at })
+      .where(eq(clientSettingsTable.clientId, clientId)),
+  );
 }

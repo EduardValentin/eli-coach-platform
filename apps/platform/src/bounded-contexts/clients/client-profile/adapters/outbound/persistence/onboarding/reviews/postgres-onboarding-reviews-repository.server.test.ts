@@ -10,9 +10,11 @@ import type { CoachingSeed } from "~/bounded-contexts/clients/client-profile/dom
 import type { SQL } from "drizzle-orm";
 import { PgDialect } from "drizzle-orm/pg-core";
 import { describe, expect, it } from "vitest";
+import { createDatabaseRefusing } from "~test-support/refusing-database";
 
 import type { CoachingSeedWriter } from "~/bounded-contexts/clients/client-profile/adapters/outbound/persistence/onboarding/client-profile-writer-ports.server";
 
+import { seedCoaching } from "~/bounded-contexts/clients/client-profile/adapters/outbound/persistence/profiles/client-profile-writers.server";
 import {
   clientOnboardingConstraints,
   clientOnboardingDetailRequestsTable,
@@ -554,6 +556,63 @@ describe("PostgresOnboardingReviewsRepository when the stamp write fails", () =>
     expect(writer.calls).toHaveLength(1);
     expect(database.committed).toEqual([]);
   });
+});
+
+describe("PostgresOnboardingReviewsRepository when a write of her answers fails", () => {
+  it("keeps her answers out of the error of the detail answer", async () => {
+    // arrange
+    const driverError = new Error("connection terminated");
+    const postgresOnboardingReviewsRepository = reviewsOver(
+      createDatabaseRefusing("kiwi", driverError),
+    );
+
+    // act
+    const thrown = await postgresOnboardingReviewsRepository
+      .recordAnswer(
+        answerOf(
+          answersWith({
+            "nutrition-lifestyle": { allergiesOrIntolerancesList: ["kiwi"] },
+          }),
+        ),
+      )
+      .catch((error: unknown) => error);
+
+    // assert
+    expect((thrown as Error).stack).not.toContain("kiwi");
+    expect(thrown).toBe(driverError);
+  });
+
+  it.each([
+    ["coaching facts", "kiwi"],
+    ["preferences", "monday"],
+  ])(
+    "keeps her answers out of the error of her seeded %s",
+    async (_seeded, answer) => {
+      // arrange
+      const driverError = new Error("connection terminated");
+      const database = createDatabaseRefusing(answer, driverError);
+      const postgresOnboardingReviewsRepository =
+        new PostgresOnboardingReviewsRepository({
+          database,
+          onboardingReviewStampsPort: { record: createStampWriter().write },
+          coachingSeedWriter: (seeding) => seedCoaching(database, seeding),
+        });
+
+      // act
+      const thrown = await postgresOnboardingReviewsRepository
+        .recordApproval({
+          clientId: CLIENT_ID,
+          at: APPROVED_AT,
+          stamps: APPROVED_STAMPS,
+          seed: SEED,
+        })
+        .catch((error: unknown) => error);
+
+      // assert
+      expect((thrown as Error).stack).not.toContain(answer);
+      expect(thrown).toBe(driverError);
+    },
+  );
 });
 
 function reviewsOver(
