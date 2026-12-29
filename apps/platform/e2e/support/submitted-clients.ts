@@ -5,6 +5,7 @@ import {
   type OnboardingFormAnswers,
 } from "~/bounded-contexts/clients/client-profile/domain/client-onboarding";
 import {
+  clientAllergensNamed,
   CoachingFacts,
   type CoachingSeed,
 } from "~/bounded-contexts/clients/client-profile/domain/client-profile";
@@ -124,7 +125,7 @@ const SUBMITTED_HEIGHT_CM = 165;
 
 const SUBMITTED_GOAL_WEIGHT_KG = 62;
 
-const SUBMITTED_ALLERGIES = "Lactose, mild";
+const SUBMITTED_ALLERGENS = ["Milk", "kiwi"];
 
 export const BOOKING_CONTACT: BookingContact = {
   phone: "+40712345678",
@@ -236,8 +237,10 @@ const SEED_COACHING = `
     activity_level = $11,
     cycle_mode = $12,
     dietary_restrictions = $13,
-    coaching_seeded_at = $14,
-    updated_at = $14
+    allergens = $14,
+    allergens_in_own_words = $15,
+    coaching_seeded_at = $16,
+    updated_at = $16
   where client_id = $1 and coaching_seeded_at is null
 `;
 const SEED_PREFERENCES = `
@@ -439,7 +442,7 @@ async function recordCoachingSeeded(
   clientId: string,
   seed: CoachingSeed,
 ): Promise<void> {
-  const { coaching, preferences } = seed;
+  const { allergens, coaching, preferences } = seed;
   const seededAt = new Date();
 
   await connection.query(SEED_COACHING, [
@@ -456,6 +459,8 @@ async function recordCoachingSeeded(
     coaching.activityLevel,
     coaching.cycleMode,
     coaching.dietaryRestrictions,
+    allergens?.known ?? null,
+    allergens?.inOwnWords ?? null,
     seededAt,
   ]);
   await connection.query(SEED_PREFERENCES, [
@@ -583,7 +588,7 @@ function submittedAnswersFor(
     "nutrition-lifestyle": {
       eatingStyle: "No restrictions",
       allergiesOrIntolerances: "Yes",
-      allergiesOrIntolerancesList: SUBMITTED_ALLERGIES,
+      allergiesOrIntolerancesList: SUBMITTED_ALLERGENS,
       mealsPerDay: "Three",
       snacksPerDay: "One",
       firstMeal: "7–9am",
@@ -627,7 +632,7 @@ function approvedCoachingFor(gender: VisitorGender): CoachingSeed {
     goalWeightKg: SUBMITTED_GOAL_WEIGHT_KG,
     activityLevel: "Mostly sitting",
     cycleMode: gender === "female" ? "adapted" : "general",
-    dietaryRestrictions: SUBMITTED_ALLERGIES,
+    dietaryRestrictions: "None",
   });
 
   return {
@@ -636,7 +641,7 @@ function approvedCoachingFor(gender: VisitorGender): CoachingSeed {
       preferredCheckInWeekday: "monday",
       preferredChannel: "email",
     },
-    allergens: null,
+    allergens: clientAllergensNamed(SUBMITTED_ALLERGENS),
   };
 }
 

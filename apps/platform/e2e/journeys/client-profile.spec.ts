@@ -160,7 +160,7 @@ test(
       "Goal weight": "62 kg",
       "Lifestyle activity level": "Mostly sitting",
       "Cycle mode": "Adapted to symptoms",
-      "Dietary restrictions": "Lactose, mild",
+      "Dietary restrictions": "None",
     });
 
     // act

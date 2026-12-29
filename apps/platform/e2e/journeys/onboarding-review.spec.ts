@@ -65,6 +65,11 @@ test(
       "Safety screening needs a look: 1 yes answer",
     );
     await coachClient.expectNeedsALook(SAFETY_FORM, "Bone or joint problem");
+    await coachClient.expectAnswer({
+      form: NUTRITION_FORM,
+      question: "Allergies or intolerances list",
+      answer: "Milk, kiwi",
+    });
     await coachClient.expectMeasurements([
       "66.1 kg",
       "74 cm",
@@ -235,6 +240,11 @@ test(
     expect(
       (await onboardingRecords.reviewStamps())?.answersApprovedAt,
     ).toBeInstanceOf(Date);
+    expect(await onboardingRecords.clientProfile()).toMatchObject({
+      dietaryRestrictions: "None",
+      allergens: ["milk"],
+      allergensInOwnWords: ["kiwi"],
+    });
 
     // act
     await coachClient.openProfile();
@@ -271,7 +281,7 @@ test(
     );
     await coachClientProfile.coaching.expectText(
       "Dietary restrictions",
-      "Lactose, mild",
+      "None",
     );
     await coachClientProfile.preferences.expectReadings(
       SEEDED_PREFERENCE_READINGS,

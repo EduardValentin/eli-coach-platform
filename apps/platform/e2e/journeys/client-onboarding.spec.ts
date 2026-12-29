@@ -8,6 +8,7 @@ import {
   UNPROCESSABLE_PHOTO,
   UNSUPPORTED_TYPE_PHOTO,
 } from "../support/sample-photos";
+import { setPhoneViewportAboveKeyboard } from "../support/viewport";
 
 const JOURNEY_TIMEOUT_MS = 240_000;
 const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000;
@@ -19,9 +20,9 @@ const DRAFT_API_PATH = "/api/client-onboarding/draft";
 const METRIC_UNITS = { weightUnit: "kg", heightUnit: "cm" };
 
 const FEMALE_HEALTH_CONSENT =
-  "I agree that Evoa stores and uses my health and cycle answers to build and adjust my training program. I can withdraw this at any time.";
+  "I agree that Evoa stores and uses my health and cycle answers, including food allergies and intolerances, to build and adjust my training and nutrition. I can withdraw this at any time.";
 const HEALTH_CONSENT =
-  "I agree that Evoa stores and uses my health answers to build and adjust my training program. I can withdraw this at any time.";
+  "I agree that Evoa stores and uses my health answers, including food allergies and intolerances, to build and adjust my training and nutrition. I can withdraw this at any time.";
 const PARQ_DECLARATION =
   "I have read, understood and completed this questionnaire. My answers are true and complete to the best of my knowledge. If my health changes, I will let my coach know and complete this questionnaire again.";
 const DISCLAIMER =
@@ -37,6 +38,7 @@ const PARQ_QUESTIONS = [
   "bone, joint, or soft tissue",
   "should only do medically supervised physical activity",
 ] as const;
+const ALLERGIES_QUESTION = "Do you have any food allergies or intolerances?";
 const PREVIOUS_PT_QUESTION = "Have you worked with a personal trainer before?";
 const PREVIOUS_PT_FOLLOW_UP = "What worked well, and what didn't?";
 const GYNAECOLOGICAL_QUESTION =
@@ -105,10 +107,7 @@ async function clearSafetyScreening(
 
 async function answerFoodAndDailyLife(onboarding: ClientOnboarding) {
   await onboarding.choose("Current diet", "No restrictions");
-  await onboarding.choose(
-    "Do you have any food allergies or intolerances?",
-    "No",
-  );
+  await onboarding.choose(ALLERGIES_QUESTION, "No");
   await onboarding.choose("How many main meals do you usually have?", "Three");
   await onboarding.choose("And snacks?", "One");
   await onboarding.choose("First meal of the day", "7–9am");
@@ -288,10 +287,10 @@ test(
 
     // act
     await clientOnboarding.choose("Current diet", "No restrictions");
-    await clientOnboarding.choose(
-      "Do you have any food allergies or intolerances?",
-      "No",
-    );
+    await clientOnboarding.choose(ALLERGIES_QUESTION, "Yes");
+    await clientOnboarding.keyboardAddAllergen("shrimp", "Crustaceans");
+    await clientOnboarding.keyboardAddAllergen("kiwi", "Create “kiwi”");
+    await page.keyboard.press("Tab");
     await clientOnboarding.choose(
       "How many main meals do you usually have?",
       "Three",
@@ -309,6 +308,7 @@ test(
     // assert
     await clientOnboarding.expectStep(4, 5);
     await clientOnboarding.expectResumeNote();
+    await clientOnboarding.expectChosenAllergens(["Crustaceans", "kiwi"]);
 
     // act
     await clientOnboarding.choose(
@@ -355,6 +355,11 @@ test(
       "Sent to your coach",
       workStartsOnLine(client.paidAt),
     );
+    const [submission] = await onboardingRecords.submissions();
+    expect(submission.answers["nutrition-lifestyle"]).toMatchObject({
+      allergiesOrIntolerances: "Yes",
+      allergiesOrIntolerancesList: ["Crustaceans", "kiwi"],
+    });
     expect(await onboardingRecords.clientProfile()).toMatchObject(
       PROFILE_BEFORE_APPROVAL,
     );
@@ -379,6 +384,34 @@ test(
 
     // assert
     await publicNav.expectPortalPillVisible("CLIENT");
+  },
+);
+
+test(
+  "a client on a phone with its keyboard open sees the allergen suggestions inside the screen",
+  { tag: "@completeness" },
+  async ({ clientOnboarding, page, provisionPaidClient, signIn }) => {
+    test.setTimeout(JOURNEY_TIMEOUT_MS);
+
+    // arrange
+    await provisionPaidClient("male");
+    await page.goto("/store");
+    await signIn();
+    await page.goto("/client");
+    await clientOnboarding.startOnboarding();
+    await answerGoalFormInKilograms(clientOnboarding);
+    await clientOnboarding.continueStep();
+    await clearSafetyScreening(clientOnboarding, HEALTH_CONSENT);
+    await clientOnboarding.continueStep();
+    await clientOnboarding.expectStep(3, 4);
+    await setPhoneViewportAboveKeyboard(page);
+    await clientOnboarding.choose(ALLERGIES_QUESTION, "Yes");
+
+    // act
+    await clientOnboarding.searchAllergensMidScreen("s");
+
+    // assert
+    await clientOnboarding.expectAllergenSuggestionsWithinViewport();
   },
 );
 

@@ -119,6 +119,16 @@ export class ClientOnboarding {
     return new ProgressPhotoTiles(this.page.locator("body"));
   }
 
+  private get allergens() {
+    return this.page.getByRole("combobox", { name: "Allergens" });
+  }
+
+  private get allergenSuggestions() {
+    return this.page.getByRole("dialog").filter({
+      has: this.page.getByRole("listbox", { name: "Allergen suggestions" }),
+    });
+  }
+
   private get measurementSystem() {
     return this.page.getByRole("radiogroup", {
       name: MEASUREMENT_SYSTEM_LEGEND,
@@ -442,6 +452,53 @@ export class ClientOnboarding {
     await expect(target).toBeFocused();
     await this.page.keyboard.press("Space");
     await expect(target).toBeChecked();
+  }
+
+  async keyboardAddAllergen(typed: string, suggestion: string): Promise<void> {
+    await tabTo(this.page, this.allergens);
+    await this.page.keyboard.type(typed);
+    await expect(
+      this.allergenSuggestions.getByRole("option", { selected: true }),
+    ).toHaveText(suggestion);
+    await this.page.keyboard.press("Enter");
+  }
+
+  async searchAllergensMidScreen(typed: string): Promise<void> {
+    await this.allergens.evaluate((field) =>
+      field.scrollIntoView({ behavior: "instant", block: "center" }),
+    );
+    await this.allergens.click();
+    await this.page.keyboard.type(typed);
+  }
+
+  async expectChosenAllergens(names: readonly string[]): Promise<void> {
+    await expect(
+      this.page
+        .getByRole("list", { name: "Chosen allergens" })
+        .getByRole("listitem"),
+    ).toHaveText([...names]);
+  }
+
+  async expectAllergenSuggestionsWithinViewport(): Promise<void> {
+    await expect(this.allergenSuggestions).toBeVisible();
+    await expect
+      .poll(async () => {
+        const box = await this.allergenSuggestions.boundingBox();
+        const viewport = this.page.viewportSize();
+
+        return (
+          box !== null &&
+          viewport !== null &&
+          box.x >= 0 &&
+          box.y >= 0 &&
+          box.x + box.width <= viewport.width &&
+          box.y + box.height <= viewport.height
+        );
+      })
+      .toBe(true);
+    await expect(
+      this.allergenSuggestions.getByRole("option", { selected: true }),
+    ).toBeInViewport({ ratio: 1 });
   }
 
   async keyboardContinue(): Promise<void> {
