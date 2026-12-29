@@ -98,7 +98,7 @@ describe("PrivacyRoute UI integration", () => {
     expect(section).toHaveTextContent("unconfirmed");
     expect(section).toHaveTextContent("confirmation link");
     expect(
-      within(article).getByText("Privacy Policy version 2.4", {
+      within(article).getByText("Privacy Policy version 2.5", {
         exact: false,
       }),
     ).toBeInTheDocument();
