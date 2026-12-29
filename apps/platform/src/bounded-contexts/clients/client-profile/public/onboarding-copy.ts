@@ -20,9 +20,9 @@ export const SCREENING_CLEARED_MESSAGE =
 
 export const SPECIAL_CATEGORY_CONSENT_COPY = {
   female:
-    "I agree that Evoa stores and uses my health and cycle answers to build and adjust my training program. I can withdraw this at any time.",
+    "I agree that Evoa stores and uses my health and cycle answers, including food allergies and intolerances, to build and adjust my training and nutrition. I can withdraw this at any time.",
   other:
-    "I agree that Evoa stores and uses my health answers to build and adjust my training program. I can withdraw this at any time.",
+    "I agree that Evoa stores and uses my health answers, including food allergies and intolerances, to build and adjust my training and nutrition. I can withdraw this at any time.",
 } as const;
 
 export const DISCLAIMER_ACKNOWLEDGEMENT =

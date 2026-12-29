@@ -30,6 +30,7 @@ import { CLIENT_ONBOARDING_API_PATHS } from "~/bounded-contexts/clients/client-p
 import { clientAction as approve } from "~/bounded-contexts/clients/client-profile/adapters/inbound/http/onboarding/coach-approvals";
 import { clientAction as requestDetails } from "~/bounded-contexts/clients/client-profile/adapters/inbound/http/onboarding/coach-detail-requests";
 import { clientAction as openReviewOnServer } from "~/bounded-contexts/clients/client-profile/adapters/inbound/http/onboarding/coach-review-openings";
+import { presentSubmittedReview } from "~/bounded-contexts/clients/client-profile/adapters/inbound/http/onboarding/onboarding-review-presenter.server";
 import { frameworkModeAction } from "~/composition-root/test-support/framework-mode-action";
 
 import { OnboardingPanel } from "./onboarding-panel";
@@ -44,6 +45,7 @@ const CLIENT = {
   coachingCancelledOrEnded: false,
 } satisfies ReviewedClient;
 const PAGE_PATH = "/coach/clients/ana";
+const SUBMITTED_AT = new Date("2026-09-28T10:00:00.000Z");
 const STATUS_BADGE = "Awaiting review";
 
 const SUBMITTED: SubmittedReview = {
@@ -441,6 +443,27 @@ describe("the answers in the panel", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("Not answered")).toBeInTheDocument();
   });
+
+  it.each([
+    {
+      answer: ["Peanuts", "Sesame", "kiwi"],
+      shown: "Peanuts, Sesame, kiwi",
+    },
+    { answer: "Lactose, mild", shown: "Lactose, mild" },
+  ])("reads her allergens as $shown", async ({ answer, shown }) => {
+    // arrange
+    const user = await renderPanel({
+      review: reviewView(reviewOfAllergens(answer)),
+    });
+
+    // act
+    await user.click(
+      screen.getByRole("button", { name: /^Food and daily life/ }),
+    );
+
+    // assert
+    expect(screen.getByText(shown)).toBeInTheDocument();
+  });
 });
 
 describe("reviewing her answers", () => {
@@ -769,6 +792,44 @@ describe("reviewing her answers", () => {
     ).toHaveFocus();
   });
 });
+
+function reviewOfAllergens(answer: string | string[]): SubmittedReview {
+  return presentSubmittedReview({
+    status: "submitted",
+    stage: "awaiting-review",
+    submission: {
+      answers: {
+        "goal-availability": {},
+        "safety-screening": {},
+        "cycle-context": {},
+        "nutrition-lifestyle": { allergiesOrIntolerancesList: answer },
+        measurements: {},
+      },
+      consents: {
+        specialCategoryAt: SUBMITTED_AT,
+        disclaimerAt: SUBMITTED_AT,
+        progressPhotosAt: null,
+      },
+      submittedAt: SUBMITTED_AT,
+    },
+    screening: { outcome: "cleared", yesCount: 0 },
+    withholdsNutritionAdvice: false,
+    pregnancyContext: false,
+    flaggedQuestions: [],
+    forms: [
+      {
+        formId: "nutrition-lifestyle",
+        fieldIds: ["allergiesOrIntolerancesList"],
+        answered: 1,
+        total: 1,
+      },
+    ],
+    openRequest: null,
+    requests: [],
+    submittedMeasurement: null,
+    statedHeightCm: null,
+  });
+}
 
 function submittedReviewIn(stage: ReviewStage): SubmittedReview {
   return { ...SUBMITTED, stage };

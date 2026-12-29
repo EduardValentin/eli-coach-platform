@@ -17,6 +17,8 @@ import {
   vi,
 } from "vitest";
 
+import { requiredName } from "~test-support/index";
+
 import { CLIENT_PORTAL_PATH } from "~/bounded-contexts/access/public/paths";
 import { clientAction } from "~/bounded-contexts/clients/client-profile/adapters/inbound/http/onboarding/client-detail-answers";
 import type {
@@ -58,6 +60,28 @@ function answerPage(options: PageOptions = {}): OnboardingAnswerPage {
       heightUnit: "cm",
     },
   };
+}
+
+function allergensPage(): OnboardingAnswerPage {
+  return {
+    ...answerPage(),
+    request: {
+      note: "Which foods should I keep out of your plan?",
+      fields: [
+        {
+          formId: "nutrition-lifestyle",
+          fieldId: "allergiesOrIntolerancesList",
+        },
+      ],
+    },
+    answers: {
+      "nutrition-lifestyle": { allergiesOrIntolerancesList: "Lactose, mild" },
+    },
+  };
+}
+
+function allergensField() {
+  return screen.getByRole("combobox", { name: requiredName("Allergens") });
 }
 
 const server = setupServer();
@@ -396,5 +420,55 @@ describe("answering the coach's request", { timeout: 15_000 }, () => {
     );
     expect(weight).toBeInvalid();
     expect(screen.queryByText(SEND_PROBLEM)).not.toBeInTheDocument();
+  });
+
+  it("asks for her allergens under a visible label and sends them as a list", async () => {
+    // arrange
+    const user = userEvent.setup();
+    answerDetailAnswers(() =>
+      HttpResponse.json({ redirectTo: CLIENT_PORTAL_PATH }),
+    );
+    await openAnswerRequest(allergensPage());
+    const label = screen.getByText("Allergens").closest("label");
+    const oldAnswer = screen.getByRole("button", {
+      name: "Remove Lactose, mild",
+    });
+
+    // act
+    await user.type(allergensField(), "kiwi");
+    await user.click(screen.getByRole("button", { name: "Send my answers" }));
+
+    // assert
+    expect(label).not.toHaveClass("sr-only");
+    expect(oldAnswer).not.toBeNull();
+    expect(await screen.findByText("portal home")).toBeVisible();
+    expect(answerRequests).toEqual([
+      {
+        answers: {
+          "nutrition-lifestyle": {
+            allergiesOrIntolerancesList: ["Lactose, mild", "kiwi"],
+          },
+        },
+      },
+    ]);
+  });
+
+  it("sends nothing while her allergen text is unsettled", async () => {
+    // arrange
+    const user = userEvent.setup();
+    await openAnswerRequest(allergensPage());
+    await user.type(allergensField(), "shr");
+
+    // act
+    await user.click(screen.getByRole("button", { name: "Send my answers" }));
+
+    // assert
+    await waitFor(() =>
+      expect(allergensField()).toHaveAccessibleDescription(
+        "Pick an allergen from the list, or clear this text",
+      ),
+    );
+    expect(allergensField()).toHaveValue("shr");
+    expect(answerRequests).toEqual([]);
   });
 });

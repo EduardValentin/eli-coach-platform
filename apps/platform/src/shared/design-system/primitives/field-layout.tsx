@@ -27,6 +27,7 @@ type FieldLayoutProps = Omit<
   label: React.ReactNode;
   labelAdornment?: React.ReactNode;
   labelLayout?: LabelLayout;
+  labelVisibility?: "screen-reader";
   required?: boolean;
   suffixes?: readonly FieldLabelSuffix[];
 };
@@ -40,6 +41,7 @@ export function FieldLayout({
   label,
   labelAdornment,
   labelLayout = "wrap",
+  labelVisibility,
   required,
   suffixes = [],
   ...props
@@ -53,6 +55,7 @@ export function FieldLayout({
   return (
     <div className={cn("grid gap-2", className)} {...props}>
       <Label
+        className={cn({ "sr-only": labelVisibility === "screen-reader" })}
         htmlFor={controlId}
         invalid={invalid}
         layout={labelLayout}

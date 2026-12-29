@@ -84,7 +84,6 @@ describe("answersByFormSchema", () => {
     ["an object answer", { nested: { value: 1 } }],
     ["an answer longer than 2000 characters", "a".repeat(2001)],
     ["a list of more than 50 choices", Array.from({ length: 51 }, () => "a")],
-    ["a choice longer than 200 characters", ["a".repeat(201)]],
     ["a number that is not finite", Number.POSITIVE_INFINITY],
   ])("refuses %s", (_label, answer) => {
     // arrange
@@ -130,6 +129,33 @@ describe("consentsSchema", () => {
 });
 
 describe("saveDraftRequestSchema", () => {
+  it.each([
+    { length: 2000, accepted: true },
+    { length: 2001, accepted: false },
+  ])(
+    "answers $accepted to a list entry of $length characters",
+    ({ accepted, length }) => {
+      // arrange
+      const request = {
+        formId: "nutrition-lifestyle",
+        answers: {
+          ...emptyAnswers(),
+          "nutrition-lifestyle": {
+            allergiesOrIntolerancesList: ["a".repeat(length)],
+          },
+        },
+        currentFormIndex: 3,
+        consents: noConsents(),
+      };
+
+      // act
+      const parsed = saveDraftRequestSchema.safeParse(request);
+
+      // assert
+      expect(parsed.success).toBe(accepted);
+    },
+  );
+
   it("accepts a draft saved from a form with the step she is on", () => {
     // arrange
     const request = {

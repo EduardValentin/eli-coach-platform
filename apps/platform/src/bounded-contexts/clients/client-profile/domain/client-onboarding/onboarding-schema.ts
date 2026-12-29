@@ -34,6 +34,7 @@ type OnboardingFieldKind =
   | "radio"
   | "select"
   | "chips"
+  | "allergens"
   | "checkbox"
   | "weight"
   | "height"
@@ -56,6 +57,7 @@ export type OnboardingField = {
   label: string;
   kind: OnboardingFieldKind;
   requirement: FieldRequirement;
+  labelVisibility?: "screen-reader";
   hint?: string;
   placeholder?: string;
   options?: OnboardingOption[];
@@ -598,10 +600,10 @@ const LIFESTYLE_FORM: OnboardingFormDefinition = {
     },
     {
       id: "allergiesOrIntolerancesList",
-      label: "Which ones?",
-      kind: "text",
+      label: "Allergens",
+      kind: "allergens",
       requirement: "required",
-      placeholder: "Nuts, lactose, gluten — whatever applies.",
+      labelVisibility: "screen-reader",
       section: HOW_YOU_EAT_SECTION,
       revealedBy: { id: "allergiesOrIntolerances", value: "Yes" },
     },

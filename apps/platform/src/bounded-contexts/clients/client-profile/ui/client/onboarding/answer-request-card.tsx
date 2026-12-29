@@ -43,6 +43,10 @@ function definitionOf({ formId, fieldId }: QuestionId): OnboardingField | null {
   return form?.fields.find((field) => field.id === fieldId) ?? null;
 }
 
+function withVisibleLabel(field: OnboardingField): OnboardingField {
+  return { ...field, labelVisibility: undefined };
+}
+
 function askedFormsOf(questions: readonly QuestionId[]): AskedForm[] {
   const fieldsByForm = new Map<OnboardingFormId, OnboardingField[]>();
 
@@ -52,7 +56,7 @@ function askedFormsOf(questions: readonly QuestionId[]): AskedForm[] {
 
     fieldsByForm.set(question.formId, [
       ...(fieldsByForm.get(question.formId) ?? []),
-      field,
+      withVisibleLabel(field),
     ]);
   }
 

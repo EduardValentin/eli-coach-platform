@@ -27,17 +27,20 @@ import {
   Textarea,
   type FieldControlAttributes,
 } from "~/shared/design-system/primitives";
-import { useId, type ReactElement, type ReactNode } from "react";
+import { useId, useState, type ReactElement, type ReactNode } from "react";
 import {
   useController,
   type Control,
   type ControllerRenderProps,
+  type FieldError as FormFieldError,
   type FieldPath,
   type FieldPathValue,
   type FieldValues,
   type Validate,
 } from "react-hook-form";
 
+import { AllergenInput } from "~/bounded-contexts/clients/client-profile/ui/shared/allergens/allergen-input";
+import { UNFINISHED_ALLERGEN_PROBLEM } from "~/bounded-contexts/clients/client-profile/ui/shared/allergens/allergen-vocabulary";
 import {
   MeasureField,
   type MeasureFieldDefinition,
@@ -437,6 +440,7 @@ function LabelledProfileField({
       hintPlacement={equivalent ? "after-control" : "before-control"}
       label={<LabelLines field={field} />}
       labelAdornment={labelAdornment}
+      labelVisibility={field.labelVisibility}
       required={isRequired(field)}
       suffixes={unitSuffixesOf(field, units)}
     >
@@ -446,6 +450,67 @@ function LabelledProfileField({
           controller={controller}
           field={field}
           units={units}
+        />
+      )}
+    </FieldLayout>
+  );
+}
+
+function AllergensProfileField<TValues extends FieldValues>({
+  control,
+  field,
+  labelAdornment,
+  validate,
+}: ProfileFieldControlProps<TValues>) {
+  const [text, setText] = useState("");
+  const [textRefused, setTextRefused] = useState(false);
+  const [settledError, setSettledError] = useState<FormFieldError>();
+  const textUnfinished = text.trim() !== "";
+  const { field: controller, fieldState } = useController({
+    control,
+    name: field.id as FieldPath<TValues>,
+    rules: {
+      validate: (value, values) =>
+        textUnfinished
+          ? UNFINISHED_ALLERGEN_PROBLEM
+          : (validate?.(value, values) ?? true),
+    },
+  });
+  const { error } = fieldState;
+
+  if (
+    error?.message === UNFINISHED_ALLERGEN_PROBLEM &&
+    !textUnfinished &&
+    error !== settledError
+  ) {
+    setSettledError(error);
+  }
+
+  const problem = error === settledError ? undefined : error?.message;
+
+  const changeText = (next: string) => {
+    setText(next);
+    if (next.trim() === "") setTextRefused(false);
+  };
+
+  return (
+    <FieldLayout
+      error={textRefused ? UNFINISHED_ALLERGEN_PROBLEM : problem}
+      hint={field.hint}
+      label={<LabelLines field={field} />}
+      labelAdornment={labelAdornment}
+      labelVisibility={field.labelVisibility}
+      required={isRequired(field)}
+    >
+      {(controlAttributes) => (
+        <AllergenInput
+          {...controlAttributes}
+          onChange={controller.onChange}
+          onTextChange={changeText}
+          onTextRefused={() => setTextRefused(true)}
+          ownEntries="allowed"
+          ref={controller.ref}
+          value={listOf(controller.value)}
         />
       )}
     </FieldLayout>
@@ -516,6 +581,8 @@ export function ProfileFieldControl<TValues extends FieldValues>(
       />
     );
   }
+
+  if (field.kind === "allergens") return <AllergensProfileField {...props} />;
 
   return <ControlledProfileField {...props} />;
 }

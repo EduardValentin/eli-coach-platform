@@ -63,9 +63,9 @@ const MISSING_CONSENT = "Tick the box to carry on.";
 const PARQ_DECLARATION =
   "I have read, understood and completed this questionnaire. My answers are true and complete to the best of my knowledge. If my health changes, I will let my coach know and complete this questionnaire again.";
 const FEMALE_HEALTH_CONSENT =
-  "I agree that Evoa stores and uses my health and cycle answers to build and adjust my training program. I can withdraw this at any time.";
+  "I agree that Evoa stores and uses my health and cycle answers, including food allergies and intolerances, to build and adjust my training and nutrition. I can withdraw this at any time.";
 const HEALTH_CONSENT =
-  "I agree that Evoa stores and uses my health answers to build and adjust my training program. I can withdraw this at any time.";
+  "I agree that Evoa stores and uses my health answers, including food allergies and intolerances, to build and adjust my training and nutrition. I can withdraw this at any time.";
 const PROGRESS_PHOTO_CONSENT =
   "I agree to share progress photos with my coach. They are only used to follow my progress, and I can ask for them to be deleted at any time.";
 const PHOTOS_LOCKED_NOTE = "Tick the box to add your photos.";
@@ -301,6 +301,62 @@ async function answerRegularCycleDetails(
     control: /Are you in perimenopause or menopause/,
     option: "No",
   });
+}
+
+const FOOD_STEP = 3;
+const YES_TO_PEANUTS = {
+  allergiesOrIntolerances: "Yes",
+  allergiesOrIntolerancesList: ["Peanuts"],
+};
+const ALLERGEN_REQUIRED = "Add at least one allergen.";
+const UNFINISHED_ALLERGEN =
+  "Pick an allergen from the list, or clear this text";
+
+function foodStep(
+  allergies: OnboardingWizardPage["draft"]["answers"]["nutrition-lifestyle"] = {
+    allergiesOrIntolerances: "Yes",
+  },
+): OnboardingWizardPage {
+  return pageAt(FOOD_STEP, {
+    answers: {
+      ...answeredDraft(),
+      "nutrition-lifestyle": {
+        eatingStyle: "No restrictions",
+        mealsPerDay: "Three",
+        snacksPerDay: "One",
+        firstMeal: "7–9am",
+        lastMeal: "6–8pm",
+        energyDips: "No",
+        jobType: "Mostly sitting",
+        sleepHours: "6–7 hours",
+        eatingOutFrequency: "Bring food from home",
+        cookingSetup: "I do",
+        cookingTime: "15–30 minutes",
+        waterPerDay: "2–5 glasses",
+        nutritionGoal: "Stop skipping meals.",
+        checkInDay: "Monday",
+        checkInChannel: "Email",
+        ...allergies,
+      },
+    },
+  });
+}
+
+function allergiesQuestion() {
+  return within(
+    screen.getByRole("radiogroup", {
+      name: /Do you have any food allergies or intolerances/,
+    }),
+  );
+}
+
+function allergensField() {
+  return screen.getByRole("combobox", { name: requiredName("Allergens") });
+}
+
+function savedAllergens() {
+  return lastDraft()?.answers["nutrition-lifestyle"]
+    .allergiesOrIntolerancesList;
 }
 
 function firstOfThisMonth(): RegExp {
@@ -1415,6 +1471,206 @@ describe("the onboarding", { timeout: 15_000 }, () => {
     expect(screen.getByLabelText(/Your weight/)).toHaveValue(145.7);
     expect(screen.getByLabelText(/Your height/)).toHaveValue(65);
     expect(screen.getByRole("radio", { name: "lb · in" })).toBeChecked();
+  });
+});
+
+describe("the allergens on the food form", { timeout: 15_000 }, () => {
+  it("asks for allergens only once she says she has any", async () => {
+    // arrange
+    const user = userEvent.setup();
+    await openOnboarding(foodStep({}));
+
+    // act
+    await user.click(allergiesQuestion().getByRole("radio", { name: "No" }));
+    const fieldsAfterNo = screen.queryAllByRole("combobox", {
+      name: /Allergens/,
+    });
+    await user.click(allergiesQuestion().getByRole("radio", { name: "Yes" }));
+
+    // assert
+    expect(fieldsAfterNo).toEqual([]);
+    expect(allergensField()).toHaveAttribute("placeholder", "Search allergens");
+    expect(screen.queryByText("Which ones?")).not.toBeInTheDocument();
+    expect(screen.getByText("Allergens").closest("label")).toHaveClass(
+      "sr-only",
+    );
+  });
+
+  it("holds her on the form until she adds an allergen", async () => {
+    // arrange
+    const user = userEvent.setup();
+    await openOnboarding(foodStep());
+
+    // act
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+
+    // assert
+    await waitFor(() =>
+      expect(allergensField()).toHaveAccessibleDescription(ALLERGEN_REQUIRED),
+    );
+    expect(allergensField()).toBeInvalid();
+    expect(allergensField()).toHaveFocus();
+  });
+
+  it("saves the allergens she picks and her own, and drops one she removes", async () => {
+    // arrange
+    const user = userEvent.setup();
+    await openOnboarding(foodStep());
+
+    // act
+    await user.type(allergensField(), "shrimp{Enter}");
+    await user.type(allergensField(), "kiwi{Enter}");
+    await waitFor(() =>
+      expect(savedAllergens()).toEqual(["Crustaceans", "kiwi"]),
+    );
+    await user.click(
+      screen.getByRole("button", { name: "Remove Crustaceans" }),
+    );
+
+    // assert
+    await waitFor(() => expect(savedAllergens()).toEqual(["kiwi"]));
+  });
+
+  it("adds what she just typed and continues in one click", async () => {
+    // arrange
+    const user = userEvent.setup();
+    await openOnboarding(foodStep());
+    await user.type(allergensField(), "kiwi");
+
+    // act
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+
+    // assert
+    expect(await screen.findByText("Step 5 of 5")).toBeVisible();
+    await waitFor(() => expect(savedAllergens()).toEqual(["kiwi"]));
+  });
+
+  it("holds her on the form while her text settles on no allergen", async () => {
+    // arrange
+    const user = userEvent.setup();
+    await openOnboarding(foodStep({ ...YES_TO_PEANUTS }));
+    await user.type(allergensField(), "shr");
+
+    // act
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+
+    // assert
+    await waitFor(() =>
+      expect(allergensField()).toHaveAccessibleDescription(UNFINISHED_ALLERGEN),
+    );
+    expect(allergensField()).toBeInvalid();
+    expect(allergensField()).toHaveValue("shr");
+    expect(screen.getByText("Step 4 of 5")).toBeVisible();
+    expect(draftBodies.join()).not.toContain("shr");
+  });
+
+  it("flags unsettled text as she leaves the field and drops the message once she clears it", async () => {
+    // arrange
+    const user = userEvent.setup();
+    await openOnboarding(foodStep());
+    await user.type(allergensField(), "shr");
+
+    // act
+    await user.tab();
+    const problemOnLeaving = screen.queryByText(UNFINISHED_ALLERGEN);
+    await user.clear(allergensField());
+
+    // assert
+    expect(problemOnLeaving).not.toBeNull();
+    expect(screen.queryByText(UNFINISHED_ALLERGEN)).not.toBeInTheDocument();
+    expect(allergensField()).toBeValid();
+  });
+
+  it.each([
+    {
+      settling: "clears the text",
+      settle: (user: ReturnType<typeof userEvent.setup>) =>
+        user.clear(allergensField()),
+    },
+    {
+      settling: "picks an allergen",
+      settle: (user: ReturnType<typeof userEvent.setup>) =>
+        user.type(allergensField(), "{Enter}"),
+    },
+  ])(
+    "drops the message after a refused Continue once she $settling",
+    async ({ settle }) => {
+      // arrange
+      const user = userEvent.setup();
+      await openOnboarding(foodStep({ ...YES_TO_PEANUTS }));
+      await user.type(allergensField(), "shr");
+      await user.click(screen.getByRole("button", { name: "Continue" }));
+      await screen.findByText(UNFINISHED_ALLERGEN);
+
+      // act
+      await settle(user);
+
+      // assert
+      await waitFor(() => expect(allergensField()).toHaveValue(""));
+      expect(screen.queryByText(UNFINISHED_ALLERGEN)).not.toBeInTheDocument();
+      expect(allergensField()).toBeValid();
+      await user.click(screen.getByRole("button", { name: "Continue" }));
+      expect(await screen.findByText("Step 5 of 5")).toBeVisible();
+    },
+  );
+
+  it("stays quiet about new text after she cleared the refused one", async () => {
+    // arrange
+    const user = userEvent.setup();
+    await openOnboarding(foodStep({ ...YES_TO_PEANUTS }));
+    await user.type(allergensField(), "shr");
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await screen.findByText(UNFINISHED_ALLERGEN);
+    await user.clear(allergensField());
+
+    // act
+    await user.type(allergensField(), "kiwi");
+
+    // assert
+    expect(screen.queryByText(UNFINISHED_ALLERGEN)).not.toBeInTheDocument();
+    expect(allergensField()).toBeValid();
+  });
+
+  it("keeps an old text answer as one entry and saves it unchanged", async () => {
+    // arrange
+    const user = userEvent.setup();
+    await openOnboarding(
+      foodStep({
+        allergiesOrIntolerances: "Yes",
+        allergiesOrIntolerancesList: "Lactose, mild",
+      }),
+    );
+    const chips = within(
+      screen.getByRole("list", { name: "Chosen allergens" }),
+    ).getAllByRole("listitem");
+
+    // act
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+
+    // assert
+    expect(chips).toHaveLength(1);
+    expect(await screen.findByText("Step 5 of 5")).toBeVisible();
+    await waitFor(() => expect(savedAllergens()).toEqual(["Lactose, mild"]));
+  });
+
+  it("lets her remove an old text answer", async () => {
+    // arrange
+    const user = userEvent.setup();
+    await openOnboarding(
+      foodStep({
+        allergiesOrIntolerances: "Yes",
+        allergiesOrIntolerancesList: "Lactose, mild",
+      }),
+    );
+
+    // act
+    await user.click(
+      screen.getByRole("button", { name: "Remove Lactose, mild" }),
+    );
+
+    // assert
+    await waitFor(() => expect(draftRequests).not.toHaveLength(0));
+    expect(savedAllergens()).toBeUndefined();
   });
 });
 

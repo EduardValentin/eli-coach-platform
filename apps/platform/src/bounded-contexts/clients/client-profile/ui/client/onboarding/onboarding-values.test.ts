@@ -82,6 +82,13 @@ const HEIGHT_FIELD: OnboardingField = {
   requirement: "required",
 };
 
+const ALLERGENS_FIELD: OnboardingField = {
+  id: "allergens",
+  label: "Allergens",
+  kind: "allergens",
+  requirement: "required",
+};
+
 describe("visibleFields", () => {
   it("hides a field once its concealedBy condition matches", () => {
     // arrange
@@ -180,9 +187,48 @@ describe("toAnswers", () => {
     // assert
     expect(answers).toEqual({ lengthUnknown: false });
   });
+
+  it("stores the allergens she listed", () => {
+    // arrange
+    const values: OnboardingValues = { allergens: ["Crustaceans", "kiwi"] };
+
+    // act
+    const answers = toAnswers([ALLERGENS_FIELD], values, METRIC);
+
+    // assert
+    expect(answers).toEqual({ allergens: ["Crustaceans", "kiwi"] });
+  });
+
+  it("leaves out an empty list of allergens", () => {
+    // arrange
+    const values: OnboardingValues = { allergens: [] };
+
+    // act
+    const answers = toAnswers([ALLERGENS_FIELD], values, METRIC);
+
+    // assert
+    expect(answers).toEqual({});
+  });
 });
 
 describe("toFormValues", () => {
+  it.each([
+    ["keeps old text as one entry", "Lactose, mild", ["Lactose, mild"]],
+    ["reads old text naming an allergen as that one", "gluten", ["Gluten"]],
+    ["shows no entry for blank text", "  ", []],
+    ["shows no entry for a missing answer", null, []],
+    ["shows a list as given", ["Peanuts", "kiwi"], ["Peanuts", "kiwi"]],
+  ])("%s", (_label, allergens, expected) => {
+    // arrange
+    const answers: OnboardingFormAnswers = { allergens };
+
+    // act
+    const values = toFormValues([ALLERGENS_FIELD], answers, METRIC);
+
+    // assert
+    expect(values).toEqual({ allergens: expected });
+  });
+
   it("shows a stored weight and height in her units", () => {
     // arrange
     const answers: OnboardingFormAnswers = { weight: 66.1, height: 165 };
