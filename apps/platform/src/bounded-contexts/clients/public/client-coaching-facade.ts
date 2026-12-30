@@ -51,6 +51,29 @@ export type ClientCycleFactsDto = {
   cycleLengthDays: number | null;
 };
 
+type AllergenDto =
+  | "gluten"
+  | "crustaceans"
+  | "eggs"
+  | "fish"
+  | "peanuts"
+  | "soy"
+  | "milk"
+  | "tree-nuts"
+  | "celery"
+  | "mustard"
+  | "sesame"
+  | "sulphites"
+  | "lupin"
+  | "molluscs";
+
+export type ClientAllergensDto = { clientId: string } & (
+  | { status: "not-approved" }
+  | { status: "not-asked" }
+  | { status: "none" }
+  | { status: "recorded"; known: AllergenDto[]; inOwnWords: string[] }
+);
+
 export type ClientEquipmentSaveDto = {
   clientId: string;
   equipment: string[];
@@ -68,6 +91,7 @@ export type ClientEquipmentSaveOutcomeDto = {
 };
 
 export interface ClientCoachingFacade {
+  allergensOf(clientId: string): Promise<ClientAllergensDto>;
   coachingOf(clientId: string): Promise<ClientCoachingDto>;
   cycleFactsOf(clientId: string): Promise<ClientCycleFactsDto>;
   nutritionFactsOf(clientId: string): Promise<ClientNutritionFactsDto>;

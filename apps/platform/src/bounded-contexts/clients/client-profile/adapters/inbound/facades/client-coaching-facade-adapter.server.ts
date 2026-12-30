@@ -1,13 +1,16 @@
 import type {
+  ClientAllergensReading,
   ClientCoaching,
   ClientCycleFacts,
   ClientNutritionFacts,
+  ReadClientAllergensUseCase,
   ReadClientCoachingUseCase,
   ReadClientCycleFactsUseCase,
   ReadClientNutritionFactsUseCase,
   SaveClientEquipmentUseCase,
 } from "~/bounded-contexts/clients/client-profile/domain/client-coaching";
 import type {
+  ClientAllergensDto,
   ClientCoachingDto,
   ClientCoachingFacade,
   ClientCycleFactsDto,
@@ -18,6 +21,7 @@ import type {
 import type { UnitOfWork } from "~/shared/http/unit-of-work";
 
 type ClientCoachingFacadeAdapterOptions = {
+  readClientAllergensUseCase: ReadClientAllergensUseCase;
   readClientCoachingUseCase: ReadClientCoachingUseCase;
   readClientCycleFactsUseCase: ReadClientCycleFactsUseCase;
   readClientNutritionFactsUseCase: ReadClientNutritionFactsUseCase;
@@ -27,6 +31,14 @@ type ClientCoachingFacadeAdapterOptions = {
 
 export class ClientCoachingFacadeAdapter implements ClientCoachingFacade {
   constructor(private readonly options: ClientCoachingFacadeAdapterOptions) {}
+
+  async allergensOf(clientId: string): Promise<ClientAllergensDto> {
+    return this.allergensDtoOf(
+      await this.options.unitOfWork(() =>
+        this.options.readClientAllergensUseCase.execute(clientId),
+      ),
+    );
+  }
 
   async coachingOf(clientId: string): Promise<ClientCoachingDto> {
     return this.coachingDtoOf(
@@ -61,6 +73,19 @@ export class ClientCoachingFacadeAdapter implements ClientCoachingFacade {
     );
 
     return { status };
+  }
+
+  private allergensDtoOf(reading: ClientAllergensReading): ClientAllergensDto {
+    const { clientId, status } = reading;
+
+    if (status !== "recorded") return { clientId, status };
+
+    return {
+      clientId,
+      status,
+      known: [...reading.known],
+      inOwnWords: [...reading.inOwnWords],
+    };
   }
 
   private coachingDtoOf(coaching: ClientCoaching): ClientCoachingDto {

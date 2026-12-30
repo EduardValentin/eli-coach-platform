@@ -1,4 +1,8 @@
 export { ClientCoaching } from "./client-coaching";
+export {
+  ReadClientAllergensUseCase,
+  type ClientAllergensReading,
+} from "./read-client-allergens-use-case";
 export { ReadClientCoachingUseCase } from "./read-client-coaching-use-case";
 export {
   ReadClientCycleFactsUseCase,

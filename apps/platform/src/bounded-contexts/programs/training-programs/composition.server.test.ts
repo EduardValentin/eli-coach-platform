@@ -287,6 +287,9 @@ function createHandles() {
       openVideo: vi.fn().mockResolvedValue({ status: "not-found" }),
     },
     clientCoachingFacade: {
+      allergensOf: vi
+        .fn()
+        .mockResolvedValue({ clientId: CLIENT_ID, status: "not-asked" }),
       coachingOf: vi.fn().mockResolvedValue(ANA),
       cycleFactsOf: vi.fn().mockResolvedValue({
         clientId: CLIENT_ID,

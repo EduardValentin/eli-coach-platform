@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type {
+  ClientAllergensDto,
   ClientCoachingDto,
   ClientCoachingFacade,
   ClientCycleFactsDto,
@@ -44,6 +45,10 @@ class ClientCoachingFacadeDouble implements ClientCoachingFacade {
     private readonly coaching: ClientCoachingDto = ANA,
     private readonly saveStatus: SaveStatus = "saved",
   ) {}
+
+  async allergensOf(clientId: string): Promise<ClientAllergensDto> {
+    return { clientId, status: "not-asked" };
+  }
 
   async coachingOf(clientId: string): Promise<ClientCoachingDto> {
     this.asked.push(clientId);
