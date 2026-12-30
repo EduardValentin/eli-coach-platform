@@ -42,6 +42,13 @@ export {
   type FoodReplacement,
   type FoodsReference,
 } from "./food-library-port";
+export {
+  DEFAULT_FOOD_SORT_KEY,
+  FOOD_SORT_DEFAULT_DIRECTIONS,
+  FoodSelection,
+  sortFoods,
+  type FoodSortKey,
+} from "./food-listing";
 export { ListFoodsUseCase } from "./list-foods-use-case";
 export {
   ListRecipesUseCase,
