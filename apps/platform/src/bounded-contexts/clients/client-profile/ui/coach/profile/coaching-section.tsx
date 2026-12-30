@@ -1,4 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
+import { clientAllergensNamed } from "~/bounded-contexts/clients/client-profile/domain/client-profile";
 import {
   CANONICAL_MEASURE_UNITS,
   type MeasureUnits,
@@ -156,6 +157,15 @@ function withStoredCycleMode(
     : { ...values, cycleMode: profile.coaching.cycleMode };
 }
 
+function withListedAllergensFirst(values: CoachingValues): CoachingValues {
+  return {
+    ...values,
+    allergens: allergenNamesOf(
+      values.allergens && clientAllergensNamed(values.allergens),
+    ),
+  };
+}
+
 function coachingOf(values: CoachingValues, units: MeasureUnits) {
   return {
     coaching: {
@@ -241,7 +251,7 @@ function CoachingForm({ clientId, profile }: CoachingFormProps) {
       return;
     }
 
-    save(values, request.data);
+    save(withListedAllergensFirst(values), request.data);
   });
 
   return (

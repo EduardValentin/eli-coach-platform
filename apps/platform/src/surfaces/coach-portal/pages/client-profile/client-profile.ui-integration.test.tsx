@@ -546,6 +546,20 @@ describe("her food allergens on the coach's profile page", () => {
     ]);
   });
 
+  it("shows listed allergens before own words once saved", async () => {
+    // arrange
+    recordCoachingSaves();
+    const user = await renderProfilePage({ profile: APPROVED });
+
+    // act
+    await user.type(allergensField(), "kiwi{Enter}Milk{Enter}");
+    await user.click(saveCoaching());
+
+    // assert
+    expect(await screen.findByText(SAVED)).toBeInTheDocument();
+    expect(chosenAllergens()).toEqual(["Milk", "kiwi"]);
+  });
+
   it("reads not asked yet, and says where an earlier answer is", async () => {
     // arrange, act
     await renderProfilePage({ profile: APPROVED });
