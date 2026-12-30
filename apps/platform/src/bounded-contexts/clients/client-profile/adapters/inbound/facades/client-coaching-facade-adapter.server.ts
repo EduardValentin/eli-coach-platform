@@ -1,13 +1,16 @@
 import type {
   ClientCoaching,
+  ClientCycleFacts,
   ClientNutritionFacts,
   ReadClientCoachingUseCase,
+  ReadClientCycleFactsUseCase,
   ReadClientNutritionFactsUseCase,
   SaveClientEquipmentUseCase,
 } from "~/bounded-contexts/clients/client-profile/domain/client-coaching";
 import type {
   ClientCoachingDto,
   ClientCoachingFacade,
+  ClientCycleFactsDto,
   ClientEquipmentSaveDto,
   ClientEquipmentSaveOutcomeDto,
   ClientNutritionFactsDto,
@@ -16,6 +19,7 @@ import type { UnitOfWork } from "~/shared/http/unit-of-work";
 
 type ClientCoachingFacadeAdapterOptions = {
   readClientCoachingUseCase: ReadClientCoachingUseCase;
+  readClientCycleFactsUseCase: ReadClientCycleFactsUseCase;
   readClientNutritionFactsUseCase: ReadClientNutritionFactsUseCase;
   saveClientEquipmentUseCase: SaveClientEquipmentUseCase;
   unitOfWork: UnitOfWork;
@@ -28,6 +32,14 @@ export class ClientCoachingFacadeAdapter implements ClientCoachingFacade {
     return this.coachingDtoOf(
       await this.options.unitOfWork(() =>
         this.options.readClientCoachingUseCase.execute(clientId),
+      ),
+    );
+  }
+
+  async cycleFactsOf(clientId: string): Promise<ClientCycleFactsDto> {
+    return this.cycleFactsDtoOf(
+      await this.options.unitOfWork(() =>
+        this.options.readClientCycleFactsUseCase.execute(clientId),
       ),
     );
   }
@@ -71,6 +83,15 @@ export class ClientCoachingFacadeAdapter implements ClientCoachingFacade {
         exclusive: option.exclusive,
       })),
       primaryGoalOptions: [...coaching.primaryGoalOptions],
+    };
+  }
+
+  private cycleFactsDtoOf(facts: ClientCycleFacts): ClientCycleFactsDto {
+    return {
+      clientId: facts.clientId,
+      cycleMode: facts.cycleMode,
+      lastPeriodStart: facts.lastPeriodStart,
+      cycleLengthDays: facts.cycleLengthDays,
     };
   }
 

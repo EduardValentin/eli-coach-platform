@@ -1,5 +1,10 @@
 import { BlockFilling } from "./block-filling";
 import { BlockWeeks } from "./block-weeks";
+import {
+  CyclePhaseTargeting,
+  type ClientCycle,
+  type CyclePhaseTargets,
+} from "./cycle-phase-targets";
 import { DailyTargetsCalculation } from "./daily-targets";
 import { MealPlanEditing } from "./meal-plan";
 import {
@@ -83,7 +88,10 @@ export class ProgramVersion {
     return new ProgramVersion({
       number,
       status: "draft",
-      content,
+      content: ProgramVersion.withCyclePhases(
+        content,
+        CyclePhaseTargeting.forNextDraft,
+      ),
       guideTexts,
       changeNote: "",
       createdAt: at,
@@ -140,9 +148,13 @@ export class ProgramVersion {
     return new ProgramVersion({ ...this.snapshot, ...changes, updatedAt: at });
   }
 
-  asPublishedAt(at: Date): ProgramVersion {
+  asPublishedAt(at: Date, client: ClientCycle): ProgramVersion {
     return new ProgramVersion({
       ...this.snapshot,
+      content: ProgramVersion.withCyclePhases(
+        this.snapshot.content,
+        (targets) => CyclePhaseTargeting.asPublished(targets, client),
+      ),
       status: "published",
       updatedAt: at,
       publishedAt: at,
@@ -186,14 +198,36 @@ export class ProgramVersion {
     return { ...this.snapshot };
   }
 
+  private static withCyclePhases(
+    content: ProgramContent,
+    change: (targets: CyclePhaseTargets) => CyclePhaseTargets,
+  ): ProgramContent {
+    const { nutrition } = content;
+
+    if (!nutrition?.cyclePhases) {
+      return content;
+    }
+
+    return {
+      ...content,
+      nutrition: {
+        ...nutrition,
+        cyclePhases: change(nutrition.cyclePhases),
+      },
+    };
+  }
+
   private static isNutritionWellFormed({
     dailyTargets,
     mealPlan,
+    cyclePhases,
   }: Nutrition): boolean {
     return (
       (dailyTargets === undefined ||
         DailyTargetsCalculation.isWellFormed(dailyTargets)) &&
-      (mealPlan === undefined || MealPlanEditing.isWellFormed(mealPlan))
+      (mealPlan === undefined || MealPlanEditing.isWellFormed(mealPlan)) &&
+      (cyclePhases === undefined ||
+        CyclePhaseTargeting.isWellFormed(cyclePhases))
     );
   }
 

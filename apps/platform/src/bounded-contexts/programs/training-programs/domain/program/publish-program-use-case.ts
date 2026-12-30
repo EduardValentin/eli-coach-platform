@@ -1,5 +1,6 @@
 import type { ClockPort } from "../clock-port";
 import type { CalendarDay } from "./calendar-day";
+import type { ClientCyclePort } from "./client-cycle-port";
 import type { ClientIdentityPort } from "./client-identity-port";
 import type { CoachingEndedPort } from "./coaching-ended-port";
 import type { PaidCoachingPort } from "./paid-coaching-port";
@@ -41,6 +42,7 @@ export type PublishProgramResult =
 
 type PublishProgramUseCaseOptions = {
   clientIdentityPort: ClientIdentityPort;
+  clientCyclePort: ClientCyclePort;
   programStorePort: Pick<ProgramStorePort, "findByClientId" | "publishDraft">;
   programWorkStartPort: ProgramWorkStartPort;
   coachingEndedPort: CoachingEndedPort;
@@ -59,10 +61,16 @@ export class PublishProgramUseCase {
     expectedUpdatedAt,
     timeZone,
   }: PublishProgramCommand): Promise<PublishProgramResult> {
-    const { clientIdentityPort, programStorePort, zonedDaysPort, clockPort } =
-      this.options;
+    const {
+      clientIdentityPort,
+      clientCyclePort,
+      programStorePort,
+      zonedDaysPort,
+      clockPort,
+    } = this.options;
+    const client = await clientIdentityPort.find(clientId);
 
-    if (!(await clientIdentityPort.find(clientId))) {
+    if (!client) {
       return { status: "unknown-client" };
     }
 
@@ -89,12 +97,15 @@ export class PublishProgramUseCase {
     }
 
     const publishedDayOne = program.publishedPlan()?.dayOne;
-    const publishing = program.publish(now, {
-      today,
-      dayOne: publishedDayOne
-        ? zonedDaysPort.dayOf(publishedDayOne, timeZone)
-        : null,
-    });
+    const dayOneInZone = publishedDayOne
+      ? zonedDaysPort.dayOf(publishedDayOne, timeZone)
+      : null;
+    const cycleFacts = await clientCyclePort.factsOf(clientId);
+    const publishing = program.publish(
+      now,
+      { today, dayOne: dayOneInZone },
+      { ...cycleFacts, gender: client.gender },
+    );
 
     if (publishing.status === "not-a-draft") {
       return publishing;

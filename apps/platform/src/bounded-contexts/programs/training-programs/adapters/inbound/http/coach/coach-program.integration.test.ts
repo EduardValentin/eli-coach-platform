@@ -11,6 +11,7 @@ import {
 import { ApiIntegrationTestSuite } from "~integration-test-config/api-integration-test-suite";
 import {
   ClientOnboardingJourney,
+  REGULAR_LAST_PERIOD_START,
   regularSubmission,
   type OnboardingSubmission,
 } from "~integration-test-config/client-onboarding-journey";
@@ -74,6 +75,7 @@ const BUILDER_PAGE_ROUTE =
   "/pages/client-program-builder/client-program-builder";
 const ANA_DATE_OF_BIRTH = "1994-03-14";
 const DAY_AFTER_ONBOARDING = new Date("2026-10-22T08:00:00.000Z");
+const AFTER_MIDNIGHT_IN_HER_ZONE = new Date("2026-10-22T23:30:00.000Z");
 
 const PAID_THROUGH = new Date("2027-01-21T08:00:00.000Z");
 
@@ -196,6 +198,10 @@ function planWithCardioSegments(segments: unknown[]) {
 
 const STRUCTURED_EXPERIENCE =
   "I train consistently and follow a structured program";
+
+const LUTEAL_180 = {
+  calorieChanges: { menstrual: 0, follicular: 0, ovulatory: 0, luteal: 180 },
+};
 
 const INCLINE_WALK: ExerciseFields = {
   name: "Incline walk",
@@ -927,6 +933,34 @@ describe("a client's training program, from her profile", () => {
       expect(raw).not.toContain(ANA_DATE_OF_BIRTH);
     });
 
+    it("is given her cycle facts and the day it is in her time zone, without her other cycle answers", async () => {
+      // arrange
+      const clientId = await programs.approvedClient(
+        ANA_CLIENT,
+        regularSubmission(),
+      );
+      await programs.start(clientId, PREFILLED_BEGINNER_SETUP);
+      await rig.holdClock(AFTER_MIDNIGHT_IN_HER_ZONE);
+
+      // act
+      const response = await programs.openBuilderData(COACH_SESSION, clientId);
+
+      // assert
+      const raw = await response.clone().text();
+      const { cycle } = await pageDataIn<{ cycle: unknown }>(
+        response,
+        BUILDER_PAGE_ROUTE,
+      );
+
+      expect(cycle).toEqual({
+        cycleMode: "adapted",
+        lastPeriodStart: REGULAR_LAST_PERIOD_START,
+        cycleLengthDays: 29,
+        today: "2026-10-23",
+      });
+      expect(raw).not.toContain("cycleRegularity");
+    });
+
     it("says she has no program yet and offers the setup", async () => {
       // arrange
       const clientId = await programs.approvedClient(ANA_CLIENT);
@@ -1183,6 +1217,70 @@ describe("a client's training program, from her profile", () => {
       // assert
       expect(response.status).toBe(400);
       expect(await programs.draftRowsOf(clientId)).toEqual([stored]);
+    });
+
+    it.each([
+      [
+        "a published cycle",
+        {
+          ...LUTEAL_180,
+          publishedCycle: {
+            cycleMode: "adapted",
+            lastPeriodStart: "2026-11-20",
+            cycleLengthDays: 31,
+          },
+        },
+      ],
+      [
+        "a cycle length of 14 days",
+        {
+          ...LUTEAL_180,
+          correctedCycle: {
+            lastPeriodStart: "2026-11-20",
+            cycleLengthDays: 14,
+          },
+        },
+      ],
+    ])(
+      "refuses cycle phases with %s and keeps the stored draft",
+      async (_case, cyclePhases) => {
+        // arrange
+        const clientId = await programs.approvedClient(ANA_CLIENT);
+        await programs.start(clientId, PREFILLED_BEGINNER_SETUP);
+        const stored = await storedDraftOf(clientId);
+
+        // act
+        const response = await saveNutrition(clientId, { cyclePhases });
+
+        // assert
+        expect(response.status).toBe(400);
+        expect(await programs.draftRowsOf(clientId)).toEqual([stored]);
+      },
+    );
+
+    it("saves a calorie change that takes a phase below 1 kcal", async () => {
+      // arrange
+      const clientId = await programs.approvedClient(ANA_CLIENT);
+      await programs.start(clientId, PREFILLED_BEGINNER_SETUP);
+      const nutrition = {
+        dailyTargets: DAILY_TARGETS,
+        cyclePhases: {
+          calorieChanges: {
+            ...LUTEAL_180.calorieChanges,
+            menstrual: -DAILY_TARGETS.dailyCalories,
+          },
+        },
+      };
+
+      // act
+      const saved = await saveNutrition(clientId, nutrition);
+
+      // assert
+      expect(saved.status).toBe(200);
+      expect((await storedDraftOf(clientId)).content).toEqual({
+        ...RESHAPED_PLAN,
+        nutrition,
+      });
     });
 
     it("saves a draft with weekly changes as the coach sent it", async () => {

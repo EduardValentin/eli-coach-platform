@@ -59,6 +59,8 @@ type RowTextFieldProps<Value> = SuffixProps & {
   parse: (text: string) => Value | null;
   /** A field with several limits names the one the refused text broke. */
   problem: string | ((refusedText: string) => string);
+  /** A saved value that no longer fits: marks the field while no text is refused. */
+  standingProblem?: string;
   onCommit: (value: Value) => void;
   /** A refused text gave way to the value the field already had, so nothing was committed. */
   onRefusalCleared?: () => void;
@@ -93,6 +95,7 @@ export function useRowTextField<Value>({
   format,
   parse,
   problem,
+  standingProblem,
   onCommit,
   onRefusalCleared,
   onLeave,
@@ -117,7 +120,9 @@ export function useRowTextField<Value>({
   const [text, setText] = useState(formatted);
   const [shown, setShown] = useState(formatted);
   const [refusedText, setRefusedText] = useState<string | null>(null);
-  const invalid = refusedText !== null;
+  const refused = refusedText !== null;
+  const shownProblem = problemShown();
+  const invalid = shownProblem !== undefined;
   const [unsettled, setUnsettled] = useState(false);
   useEffect(() => {
     if (!unsettled) return;
@@ -144,6 +149,12 @@ export function useRowTextField<Value>({
     setUnsettled(false);
   }
 
+  function problemShown(): string | undefined {
+    if (refusedText === null) return standingProblem;
+
+    return typeof problem === "string" ? problem : problem(refusedText);
+  }
+
   function commit(parsed: Value) {
     setRefusedText(null);
     setShown(format(parsed));
@@ -168,7 +179,7 @@ export function useRowTextField<Value>({
     setText(format(parsed));
     if (commitOn !== "blur") return;
     if (format(parsed) !== shown) commit(parsed);
-    else if (invalid) onRefusalCleared?.();
+    else if (refused) onRefusalCleared?.();
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
@@ -178,7 +189,7 @@ export function useRowTextField<Value>({
       setText(shown);
       setRefusedText(null);
       setUnsettled(false);
-      if (invalid) onRefusalCleared?.();
+      if (refused) onRefusalCleared?.();
     }
   }
 
@@ -253,7 +264,7 @@ export function useRowTextField<Value>({
     ),
     problem: invalid ? (
       <InlineProblem id={problemId} role={problemRole}>
-        {typeof problem === "string" ? problem : problem(refusedText)}
+        {shownProblem}
       </InlineProblem>
     ) : null,
     refusedText,

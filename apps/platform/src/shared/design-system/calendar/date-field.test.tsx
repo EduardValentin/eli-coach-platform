@@ -10,6 +10,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { DateField } from "./date-field";
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   cleanup();
 });
 
@@ -153,6 +154,28 @@ describe("DateField calendar", () => {
     expect(chosen).toEqual([]);
   });
 
+  it("offers only the days from the first to the last, in any time zone", async () => {
+    // arrange
+    vi.stubEnv("TZ", "Pacific/Auckland");
+    const user = userEvent.setup();
+    renderBirthDate({
+      firstDay: "1990-03-04",
+      lastDay: "1990-03-08",
+      value: "1990-03-05",
+    });
+
+    // act
+    await user.click(trigger());
+
+    // assert
+    const day = (name: RegExp) => screen.getByRole("button", { name });
+    expect(day(/March 3rd, 1990/)).toBeDisabled();
+    expect(day(/March 4th, 1990/)).toBeEnabled();
+    expect(day(/March 5th, 1990, selected/)).toBeEnabled();
+    expect(day(/March 8th, 1990/)).toBeEnabled();
+    expect(day(/March 9th, 1990/)).toBeDisabled();
+  });
+
   it("offers month and year selects when given a year range", async () => {
     // arrange
     const user = userEvent.setup();
@@ -174,10 +197,10 @@ describe("DateField calendar", () => {
     ).toHaveTextContent("1990");
   });
 
-  it("opens on the default month while no date is chosen", async () => {
+  it("opens on the last day's month while no date is chosen", async () => {
     // arrange
     const user = userEvent.setup();
-    renderBirthDate({ defaultMonth: new Date("1996-06-01T12:00:00Z") });
+    renderBirthDate({ lastDay: "1996-06-30" });
 
     // act
     await user.click(trigger());

@@ -5,6 +5,7 @@ import {
   PROGRAM_LANGUAGES,
   type ClientGender,
   type ClientLevel,
+  type DraftCycle,
   type DraftNutritionFacts,
   type GuideTexts,
   type Equipment,
@@ -86,6 +87,7 @@ export type ProgramDraftView =
       libraryExercises: LibraryExercise[];
       clientProfile: ProgramDraftClientProfile | null;
       nutritionFacts: DraftNutritionFacts;
+      cycle: DraftCycle;
       libraryEquipment: Equipment[];
       now: string;
       publishOpensAt: string | null;

@@ -44,6 +44,13 @@ export type ClientNutritionFactsDto = {
   mealHabits: ClientMealHabitsDto | null;
 };
 
+export type ClientCycleFactsDto = {
+  clientId: string;
+  cycleMode: "adapted" | "general" | null;
+  lastPeriodStart: string | null; // YYYY-MM-DD
+  cycleLengthDays: number | null;
+};
+
 export type ClientEquipmentSaveDto = {
   clientId: string;
   equipment: string[];
@@ -62,6 +69,7 @@ export type ClientEquipmentSaveOutcomeDto = {
 
 export interface ClientCoachingFacade {
   coachingOf(clientId: string): Promise<ClientCoachingDto>;
+  cycleFactsOf(clientId: string): Promise<ClientCycleFactsDto>;
   nutritionFactsOf(clientId: string): Promise<ClientNutritionFactsDto>;
   saveEquipment(
     save: ClientEquipmentSaveDto,

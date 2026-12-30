@@ -11,6 +11,7 @@ import {
   BREASTFEEDING_VALUE,
   POSTPARTUM_VALUE,
   PREGNANT_VALUE,
+  REGULAR_PERIOD_VALUE,
 } from "./onboarding-schema";
 
 export type OnboardingSubmission = {
@@ -74,6 +75,32 @@ export function reportedHealthFlags(
     pregnant: lifeStages.includes(PREGNANT_VALUE),
     postpartum: lifeStages.includes(POSTPARTUM_VALUE),
     breastfeeding: lifeStages.includes(BREASTFEEDING_VALUE),
+  };
+}
+
+export type ReportedCycle = {
+  lastPeriodStart: string | null;
+  cycleLengthDays: number | null;
+};
+
+export function reportedCycle(answers: OnboardingAnswersByForm): ReportedCycle {
+  const {
+    cycleRegularity,
+    cycleLength,
+    cycleLengthUnknown,
+    lastPeriodStart,
+    lastPeriodUnknown,
+  } = answers["cycle-context"];
+  const knowsLastPeriod =
+    typeof lastPeriodStart === "string" && lastPeriodUnknown !== true;
+  const knowsCycleLength =
+    cycleRegularity === REGULAR_PERIOD_VALUE &&
+    typeof cycleLength === "number" &&
+    cycleLengthUnknown !== true;
+
+  return {
+    lastPeriodStart: knowsLastPeriod ? lastPeriodStart : null,
+    cycleLengthDays: knowsCycleLength ? cycleLength : null,
   };
 }
 

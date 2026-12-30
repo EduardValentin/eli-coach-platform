@@ -3,7 +3,9 @@ import { describe, expect, it } from "vitest";
 import { programContentSchema } from "./program-content-schema";
 import {
   DailyTargetsCalculation,
+  NO_CALORIE_CHANGES,
   ProgramSuggestions,
+  type CyclePhaseTargets,
   type DailyTargets,
   type MealPlan,
   type ProgramContent,
@@ -44,6 +46,18 @@ function threeMeals(): MealPlan {
       { id: "meal-2", name: "Lunch", time: "12:30" },
       { id: "meal-3", name: "Dinner", time: "19:30" },
     ],
+  };
+}
+
+function publishedPhases(): CyclePhaseTargets {
+  return {
+    calorieChanges: { ...NO_CALORIE_CHANGES, luteal: 180 },
+    correctedCycle: { lastPeriodStart: "2026-12-09", cycleLengthDays: 28 },
+    publishedCycle: {
+      cycleMode: "general",
+      lastPeriodStart: null,
+      cycleLengthDays: null,
+    },
   };
 }
 
@@ -96,6 +110,14 @@ describe("programContentSchema", () => {
   it.each<[string, ProgramContent["nutrition"]]>([
     ["only the meals of the day", { mealPlan: threeMeals() }],
     ["neither daily targets nor meals yet", {}],
+    [
+      "calories by cycle phase, a correction and published facts",
+      { cyclePhases: publishedPhases() },
+    ],
+    [
+      "only calories by cycle phase",
+      { cyclePhases: { calorieChanges: NO_CALORIE_CHANGES } },
+    ],
     [
       "daily targets and the meals of the day",
       { dailyTargets: targetsAtTenBelow(), mealPlan: threeMeals() },
@@ -172,6 +194,50 @@ describe("programContentSchema", () => {
         dailyTargets: {
           ...targetsAtTenBelow(),
           macroShares: { protein: 50, carbs: 50 },
+        },
+      },
+    ],
+    [
+      "an unknown key in the cycle phases",
+      { cyclePhases: { ...publishedPhases(), regularity: "irregular" } },
+    ],
+    [
+      "an unknown cycle phase",
+      {
+        cyclePhases: {
+          calorieChanges: { ...NO_CALORIE_CHANGES, premenstrual: 1 },
+        },
+      },
+    ],
+    [
+      "an unknown key in the corrected cycle",
+      {
+        cyclePhases: {
+          ...publishedPhases(),
+          correctedCycle: {
+            ...publishedPhases().correctedCycle,
+            regularity: "irregular",
+          },
+        },
+      },
+    ],
+    [
+      "an unknown key in the published cycle",
+      {
+        cyclePhases: {
+          ...publishedPhases(),
+          publishedCycle: {
+            ...publishedPhases().publishedCycle,
+            regularity: "irregular",
+          },
+        },
+      },
+    ],
+    [
+      "a cycle phase missing",
+      {
+        cyclePhases: {
+          calorieChanges: { menstrual: 0, follicular: 0, ovulatory: 0 },
         },
       },
     ],

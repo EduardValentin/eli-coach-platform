@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  formatCalorieChange,
   formatCalories,
   formatPercent,
   parseAdjustment,
+  parseCalorieChange,
   parseCalories,
   parseShare,
 } from "./target-figures";
@@ -51,6 +53,32 @@ describe("parseAdjustment", () => {
   });
 });
 
+describe("parseCalorieChange", () => {
+  it.each([
+    ["180", 180],
+    ["+180", 180],
+    [" 180 ", 180],
+    ["-150", -150],
+    ["−150", -150],
+    ["+1,200", 1200],
+    ["-1,200", -1200],
+    ["0", 0],
+    ["-0", 0],
+    ["−0", 0],
+    ["", 0],
+    [" ", 0],
+  ])("reads %j as %d", (text, kcal) => {
+    expect(parseCalorieChange(text)).toBe(kcal);
+  });
+
+  it.each(["1.5", "abc", "+-5", "1,20", "+", "- 5"])(
+    "does not read %j",
+    (text) => {
+      expect(parseCalorieChange(text)).toBeNull();
+    },
+  );
+});
+
 describe("parseShare", () => {
   it.each([
     ["0", 0],
@@ -72,6 +100,16 @@ describe("the figures as text", () => {
     [null, ""],
   ])("writes %j kcal as %j", (kcal, text) => {
     expect(formatCalories(kcal)).toBe(text);
+  });
+
+  it.each([
+    [180, "+180"],
+    [-150, "-150"],
+    [0, "0"],
+    [1200, "+1,200"],
+    [-1200, "-1,200"],
+  ])("writes a change of %d kcal as %j", (kcal, text) => {
+    expect(formatCalorieChange(kcal)).toBe(text);
   });
 
   it.each([
