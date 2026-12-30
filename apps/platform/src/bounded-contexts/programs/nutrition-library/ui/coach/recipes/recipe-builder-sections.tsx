@@ -47,7 +47,6 @@ import type {
   FoodView,
   NutritionTagView,
 } from "~/bounded-contexts/programs/nutrition-library/public/foods";
-import { COACH_RECIPES_PATH } from "~/bounded-contexts/programs/nutrition-library/public/paths";
 import { MacroTiles } from "~/bounded-contexts/programs/nutrition-library/ui/shared/macro-tiles";
 import { CATEGORY_DOT } from "~/bounded-contexts/programs/nutrition-library/ui/shared/nutrition-tints";
 import { RECIPE_ICON_APPEARANCE } from "~/bounded-contexts/programs/nutrition-library/ui/shared/recipe-icons";
@@ -98,6 +97,7 @@ function shownProblem(
 
 export function BuilderTopBar({
   form,
+  libraryPath,
   problem,
   saveState,
   photoUpload,
@@ -106,6 +106,7 @@ export function BuilderTopBar({
   openLibraryRef,
 }: {
   form: RecipeForm;
+  libraryPath: string;
   problem: string | undefined;
   saveState: SaveState;
   photoUpload: RecipePhotoUpload;
@@ -122,7 +123,7 @@ export function BuilderTopBar({
           <Link
             aria-label="Back to Nutrition"
             className={buttonVariants({ size: "icon-sm", variant: "ghost" })}
-            to={COACH_RECIPES_PATH}
+            to={libraryPath}
           >
             <ArrowLeft aria-hidden="true" size={20} />
           </Link>
@@ -154,7 +155,7 @@ export function BuilderTopBar({
         <Link
           aria-label="Cancel"
           className={buttonVariants({ size: "sm", variant: "outline" })}
-          to={COACH_RECIPES_PATH}
+          to={libraryPath}
         >
           <X aria-hidden="true" size={16} />
           <span className="hidden lg:inline">Cancel</span>

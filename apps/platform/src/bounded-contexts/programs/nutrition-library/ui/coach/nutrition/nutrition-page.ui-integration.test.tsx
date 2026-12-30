@@ -214,6 +214,12 @@ const BOWL_PHOTO_PATH = recipePhotoPath(
   "6f7a8b9c-0d1e-4f2a-9b3c-4d5e6f7a8b9c",
 );
 
+const LIGHT_RECIPE = recipeNamed("Miso soup", {
+  kcal: 90,
+  minutes: 10,
+  tagIds: [],
+});
+
 const SALMON_BOWL_WITH_PHOTO: RecipeCardView = {
   ...SALMON_BOWL,
   photo: { path: BOWL_PHOTO_PATH },
@@ -1309,6 +1315,80 @@ describe("Recipes tab listing", () => {
   });
 });
 
+describe("the library view carried into the editors", () => {
+  const FOODS_VIEW = "?category=protein";
+  const RECIPES_VIEW = "?tab=recipes&calories=200";
+
+  it("goes with her to a new food", async () => {
+    // arrange
+    const { router, user } = await renderFoods([SALMON], FOODS_VIEW);
+
+    // act
+    await user.click(screen.getByRole("link", { name: "New food" }));
+
+    // assert
+    expect(
+      await screen.findByRole("heading", { name: "New food" }),
+    ).toBeInTheDocument();
+    expect(router.state.location.state).toEqual({ library: FOODS_VIEW });
+  });
+
+  it("goes with her to a food she edits", async () => {
+    // arrange
+    const { router, user } = await renderFoods([SALMON], FOODS_VIEW);
+
+    // act
+    await chooseEdit(user, SALMON.name);
+
+    // assert
+    expect(
+      await screen.findByRole("heading", { name: `Editing ${SALMON.id}` }),
+    ).toBeInTheDocument();
+    expect(router.state.location.state).toEqual({ library: FOODS_VIEW });
+  });
+
+  it("goes with her to a new recipe", async () => {
+    // arrange
+    const { router, user } = await renderLibrary(
+      { foods: [], tags: TAGS, recipes: [LIGHT_RECIPE] },
+      `${COACH_NUTRITION_PATH}${RECIPES_VIEW}`,
+    );
+
+    // act
+    await user.click(screen.getByRole("link", { name: "New recipe" }));
+
+    // assert
+    expect(
+      await screen.findByRole("heading", { name: "New recipe" }),
+    ).toBeInTheDocument();
+    expect(router.state.location.state).toEqual({ library: RECIPES_VIEW });
+  });
+
+  it("goes with her to a recipe she edits", async () => {
+    // arrange
+    const { router, user } = await renderLibrary(
+      { foods: [], tags: TAGS, recipes: [LIGHT_RECIPE] },
+      `${COACH_NUTRITION_PATH}${RECIPES_VIEW}`,
+    );
+
+    // act
+    await chooseEdit(user, LIGHT_RECIPE.name);
+
+    // assert
+    expect(
+      await screen.findByRole("heading", {
+        name: `Building ${LIGHT_RECIPE.id}`,
+      }),
+    ).toBeInTheDocument();
+    expect(router.state.location.state).toEqual({ library: RECIPES_VIEW });
+  });
+});
+
+async function chooseEdit(user: UserEvent, name: string) {
+  await user.click(screen.getByRole("button", { name: `Actions for ${name}` }));
+  await user.click(await screen.findByRole("menuitem", { name: "Edit" }));
+}
+
 function recipeNamed(
   name: string,
   {
@@ -1492,6 +1572,10 @@ async function renderLibrary(
       {
         Component: () => <h1>New food</h1>,
         path: NEW_FOOD_PATH,
+      },
+      {
+        Component: () => <h1>New recipe</h1>,
+        path: NEW_RECIPE_PATH,
       },
       {
         Component: EditorStandIn,

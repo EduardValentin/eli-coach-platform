@@ -1329,6 +1329,94 @@ describe("editing a recipe", () => {
   );
 });
 
+describe("the way back to the library", () => {
+  const LIBRARY_VIEW = "?tab=recipes&tags=mt-breakfast&sort=time";
+  const LIBRARY_VIEW_PATH = `${COACH_NUTRITION_PATH}${LIBRARY_VIEW}`;
+
+  it.each(["Cancel", "Back to Nutrition"])(
+    "leads %s to the library view she opened the builder from",
+    async (leave) => {
+      // arrange
+      const { router, user } = await openBuilder({
+        pathname: recipeBuilderPath(PORRIDGE_ID),
+        state: { library: LIBRARY_VIEW },
+      });
+
+      // act
+      await user.click(screen.getByRole("link", { name: leave }));
+
+      // assert
+      expect(
+        await screen.findByRole("tab", { name: "Recipes", selected: true }),
+      ).toBeInTheDocument();
+      expect(addressOf(router)).toBe(LIBRARY_VIEW_PATH);
+    },
+  );
+
+  it("leads Cancel and Back to Nutrition to the plain Recipes tab when the builder was opened by its address", async () => {
+    // arrange, act
+    await renderBuilder(recipeBuilderPath(PORRIDGE_ID));
+
+    // assert
+    for (const leave of ["Cancel", "Back to Nutrition"]) {
+      expect(screen.getByRole("link", { name: leave })).toHaveAttribute(
+        "href",
+        COACH_RECIPES_PATH,
+      );
+    }
+  });
+
+  it.each([
+    {
+      opened: "from a library view",
+      state: { library: LIBRARY_VIEW },
+      landing: LIBRARY_VIEW_PATH,
+    },
+    { opened: "by its address", state: null, landing: COACH_RECIPES_PATH },
+  ])(
+    "lands a save on $landing when the builder was opened $opened",
+    async ({ state, landing }) => {
+      // arrange
+      acceptSaves();
+      const { router, user } = await openBuilder({
+        pathname: recipeBuilderPath(PORRIDGE_ID),
+        state,
+      });
+      await enterName(user, "Oat porridge");
+
+      // act
+      await user.click(screen.getByRole("button", { name: "Save recipe" }));
+
+      // assert
+      expect(
+        await screen.findByRole("tab", { name: "Recipes", selected: true }),
+      ).toBeInTheDocument();
+      expect(addressOf(router)).toBe(landing);
+    },
+  );
+
+  it("follows a save that redirects outside the library", async () => {
+    // arrange
+    server.use(
+      http.post(`*${NUTRITION_LIBRARY_API_PATHS.recipes}`, () =>
+        HttpResponse.json({ redirectTo: recipeBuilderPath(PORRIDGE_ID) }),
+      ),
+    );
+    const { router, user } = await openBuilder({
+      pathname: NEW_RECIPE_PATH,
+      state: { library: LIBRARY_VIEW },
+    });
+    await enterName(user, "Oat porridge");
+
+    // act
+    await user.click(screen.getByRole("button", { name: "Save recipe" }));
+
+    // assert
+    expect(await screen.findByDisplayValue("Porridge")).toBeInTheDocument();
+    expect(addressOf(router)).toBe(recipeBuilderPath(PORRIDGE_ID));
+  });
+});
+
 function acceptSaves() {
   const record = async ({ request }: { request: Request }) => {
     sentBodies.push({
@@ -1475,7 +1563,21 @@ async function choose(user: UserEvent, field: string, option: string) {
   await user.click(await screen.findByRole("option", { name: option }));
 }
 
-async function renderBuilder(entry: string, heading?: string) {
+type BuilderEntry = string | { pathname: string; state: unknown };
+
+function addressOf(router: ReturnType<typeof createMemoryRouter>): string {
+  const { pathname, search } = router.state.location;
+
+  return `${pathname}${search}`;
+}
+
+async function renderBuilder(entry: BuilderEntry, heading?: string) {
+  const { user } = await openBuilder(entry, heading);
+
+  return user;
+}
+
+async function openBuilder(entry: BuilderEntry, heading?: string) {
   const user = userEvent.setup();
   const router = createMemoryRouter(
     [
@@ -1528,5 +1630,5 @@ async function renderBuilder(entry: string, heading?: string) {
     name: heading ?? "Recipe builder",
   });
 
-  return user;
+  return { router, user };
 }

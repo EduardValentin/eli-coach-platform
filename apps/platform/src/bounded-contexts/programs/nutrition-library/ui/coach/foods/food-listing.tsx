@@ -14,6 +14,7 @@ import { EmptyState } from "~/shared/design-system/portal";
 import { MultiSelect, SearchField } from "~/shared/design-system/primitives";
 import { Utensils } from "lucide-react";
 import type { ReactNode } from "react";
+import { useLocation } from "react-router";
 
 import {
   FOOD_CATEGORIES,
@@ -24,6 +25,10 @@ import {
   type NutritionTagView,
 } from "~/bounded-contexts/programs/nutrition-library/public/foods";
 import type { SwapGroupView } from "~/bounded-contexts/programs/nutrition-library/public/swap-groups";
+import {
+  libraryReturnState,
+  type LibraryReturnState,
+} from "~/bounded-contexts/programs/nutrition-library/ui/coach/nutrition/library-address";
 import { useListingAddress } from "~/bounded-contexts/programs/nutrition-library/ui/shared/use-listing-address";
 
 import { CATEGORY_LABELS } from "./food-form";
@@ -50,6 +55,7 @@ type FoodListingControls = {
   clearFilters: () => void;
   page: number;
   pathForPage: (page: number) => string;
+  returnState: LibraryReturnState;
   searchText: string;
   selection: FoodSelection;
   sort: SortChoice<FoodSortKey>;
@@ -117,6 +123,7 @@ export function FoodListing({
         }
         foods={listPage.items}
         onSort={listing.chooseSortKey}
+        returnState={listing.returnState}
         sort={sort}
         swapGroups={swapGroups}
         tags={tags}
@@ -129,6 +136,7 @@ export function FoodListing({
 }
 
 function useFoodListingParams(): FoodListingControls {
+  const { search } = useLocation();
   const { reviseFromFirstPage, searchParams, ...address } = useListingAddress({
     filterParams: FOOD_FILTER_PARAMS,
     listingParams: FOOD_LISTING_PARAMS,
@@ -164,6 +172,7 @@ function useFoodListingParams(): FoodListingControls {
     clearFilters: address.clearFilters,
     page: address.page,
     pathForPage: address.pathForPage,
+    returnState: libraryReturnState(search),
     searchText: typedSearch.text,
     selection,
     sort: address.sort,

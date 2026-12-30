@@ -28,6 +28,10 @@ import {
   NUTRITION_LIBRARY_API_PATHS,
 } from "~/bounded-contexts/programs/nutrition-library/public/paths";
 import { nutritionLibraryContext } from "~/bounded-contexts/programs/nutrition-library/adapters/inbound/http/context.server";
+import {
+  returnPathAfterSave,
+  useLibraryPathCarriedByInAppNavigation,
+} from "~/bounded-contexts/programs/nutrition-library/ui/coach/nutrition/library-address";
 
 import {
   FoodAboutSection,
@@ -71,6 +75,8 @@ export default function FoodEditorRoute() {
 function FoodEditor({ editor }: { editor: FoodEditorView }) {
   const { food, tags } = editor;
   const navigate = useNavigate();
+  const libraryPath =
+    useLibraryPathCarriedByInAppNavigation(COACH_NUTRITION_PATH);
   const takenNames = useRef<readonly string[]>(editor.otherNames);
   const sentName = useRef("");
   const [resolver] = useState(() =>
@@ -119,7 +125,7 @@ function FoodEditor({ editor }: { editor: FoodEditorView }) {
   const settle = (outcome: SaveOutcome<FoodProblems>) => {
     if (outcome.status === "saved") {
       toast.success(food ? "Food updated" : "Food created");
-      void navigate(outcome.redirectTo);
+      void navigate(returnPathAfterSave(outcome.redirectTo, libraryPath));
       return;
     }
 
@@ -151,7 +157,7 @@ function FoodEditor({ editor }: { editor: FoodEditorView }) {
 
   return (
     <div className="w-full max-w-3xl">
-      <PortalBackLink to={COACH_NUTRITION_PATH}>Back to foods</PortalBackLink>
+      <PortalBackLink to={libraryPath}>Back to foods</PortalBackLink>
       <PortalPageHeader title={food ? "Edit food" : "New food"} />
 
       <form noValidate onSubmit={submit}>
@@ -165,7 +171,7 @@ function FoodEditor({ editor }: { editor: FoodEditorView }) {
         <div className="mt-8 flex items-center justify-end gap-3">
           <Link
             className={buttonVariants({ size: "md", variant: "ghost" })}
-            to={COACH_NUTRITION_PATH}
+            to={libraryPath}
           >
             Cancel
           </Link>

@@ -9,7 +9,7 @@ import {
 } from "~/shared/design-system/tabs";
 import { Plus } from "lucide-react";
 import { useRef, useState } from "react";
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 
 import type {
   FoodView,
@@ -29,6 +29,7 @@ import { FoodListing } from "~/bounded-contexts/programs/nutrition-library/ui/co
 import { RecipeListing } from "~/bounded-contexts/programs/nutrition-library/ui/coach/recipes/recipe-listing";
 import { SwapGroupsDialog } from "~/bounded-contexts/programs/nutrition-library/ui/coach/swap-groups/swap-groups-dialog";
 
+import { libraryReturnState } from "./library-address";
 import { NUTRITION_LISTING_PARAMS } from "./nutrition-listing-params";
 
 const HEADER_ACTIONS: Readonly<
@@ -73,6 +74,7 @@ export function NutritionHub({
   recipes,
   swapGroups,
 }: NutritionHubProps) {
+  const { search } = useLocation();
   const { replaceSearchParams, searchParams } = useSearchParamsWriter();
   const tab = nutritionTabOf(searchParams);
   const action = HEADER_ACTIONS[tab];
@@ -121,6 +123,7 @@ export function NutritionHub({
             )}
             <Link
               className={buttonVariants({ size: "md", variant: "primary" })}
+              state={libraryReturnState(search)}
               to={action.to}
             >
               <Plus aria-hidden="true" size={16} />

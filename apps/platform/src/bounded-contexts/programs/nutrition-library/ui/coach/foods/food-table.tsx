@@ -30,6 +30,7 @@ import type {
 import { foodEditorPath } from "~/bounded-contexts/programs/nutrition-library/public/paths";
 import { allergensText } from "~/bounded-contexts/programs/nutrition-library/ui/shared/allergens";
 import type { SwapGroupView } from "~/bounded-contexts/programs/nutrition-library/public/swap-groups";
+import type { LibraryReturnState } from "~/bounded-contexts/programs/nutrition-library/ui/coach/nutrition/library-address";
 import { swapGroupNamesByFoodId } from "~/bounded-contexts/programs/nutrition-library/ui/coach/swap-groups/swap-group-names";
 import { FOOD_ICON_APPEARANCE } from "~/bounded-contexts/programs/nutrition-library/ui/shared/food-icons";
 import { TagPill } from "~/bounded-contexts/programs/nutrition-library/ui/shared/tag-pill";
@@ -58,6 +59,7 @@ type FoodTableProps = {
   emptyMessage: ReactNode;
   foods: readonly FoodView[];
   onSort: (key: FoodSortKey) => void;
+  returnState: LibraryReturnState;
   sort: SortChoice<FoodSortKey>;
   swapGroups: readonly SwapGroupView[];
   tags: readonly NutritionTagView[];
@@ -67,6 +69,7 @@ export function FoodTable({
   emptyMessage,
   foods,
   onSort,
+  returnState,
   sort,
   swapGroups,
   tags,
@@ -106,6 +109,7 @@ export function FoodTable({
               <FoodRow
                 food={food}
                 key={food.id}
+                returnState={returnState}
                 swapGroupName={swapGroupNames.get(food.id)}
                 tags={tags}
               />
@@ -119,10 +123,12 @@ export function FoodTable({
 
 function FoodRow({
   food,
+  returnState,
   swapGroupName = ABSENT_VALUE,
   tags,
 }: {
   food: FoodView;
+  returnState: LibraryReturnState;
   swapGroupName?: string;
   tags: readonly NutritionTagView[];
 }) {
@@ -178,7 +184,10 @@ function FoodRow({
                 icon: Pencil,
                 label: "Edit",
                 name: "edit",
-                onSelect: () => void navigate(foodEditorPath(food.id)),
+                onSelect: () =>
+                  void navigate(foodEditorPath(food.id), {
+                    state: returnState,
+                  }),
               },
             ]}
             label={`Actions for ${food.name}`}

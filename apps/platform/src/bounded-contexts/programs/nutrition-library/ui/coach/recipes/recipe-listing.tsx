@@ -16,6 +16,7 @@ import { EmptyState } from "~/shared/design-system/portal";
 import { MultiSelect, SearchField } from "~/shared/design-system/primitives";
 import { ChefHat } from "lucide-react";
 import type { ReactNode } from "react";
+import { useLocation } from "react-router";
 
 import type { NutritionTagView } from "~/bounded-contexts/programs/nutrition-library/public/foods";
 import {
@@ -28,6 +29,10 @@ import {
   type RecipeCardView,
   type RecipeSortKey,
 } from "~/bounded-contexts/programs/nutrition-library/public/recipes";
+import {
+  libraryReturnState,
+  type LibraryReturnState,
+} from "~/bounded-contexts/programs/nutrition-library/ui/coach/nutrition/library-address";
 import { TAG_FAMILY_LABELS } from "~/bounded-contexts/programs/nutrition-library/ui/shared/tag-pill";
 import { useListingAddress } from "~/bounded-contexts/programs/nutrition-library/ui/shared/use-listing-address";
 
@@ -84,6 +89,7 @@ type RecipeListingControls = {
   clearFilters: () => void;
   page: number;
   pathForPage: (page: number) => string;
+  returnState: LibraryReturnState;
   searchText: string;
   selection: RecipeSelection;
   sort: SortChoice<RecipeSortKey>;
@@ -160,7 +166,11 @@ export function RecipeListing({ recipes, tags, view }: RecipeListingProps) {
         />
       )}
       {matching.length > 0 && (
-        <RecipeGrid recipes={listPage.items} tags={tags} />
+        <RecipeGrid
+          recipes={listPage.items}
+          returnState={listing.returnState}
+          tags={tags}
+        />
       )}
       {listPage.pageCount > 1 && (
         <ListPager pathForPage={listing.pathForPage} view={listPage} />
@@ -205,6 +215,7 @@ function TagFilters({ onChoose, recipes, selection, tags }: TagFiltersProps) {
 function useRecipeListingParams(
   tags: readonly NutritionTagView[],
 ): RecipeListingControls {
+  const { search } = useLocation();
   const { reviseFromFirstPage, searchParams, ...address } = useListingAddress({
     filterParams: RECIPE_FILTER_PARAMS,
     listingParams: RECIPE_LISTING_PARAMS,
@@ -245,6 +256,7 @@ function useRecipeListingParams(
     clearFilters: address.clearFilters,
     page: address.page,
     pathForPage: address.pathForPage,
+    returnState: libraryReturnState(search),
     searchText: typedSearch.text,
     selection,
     sort: address.sort,

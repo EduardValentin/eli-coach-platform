@@ -20,6 +20,7 @@ import { useFieldArray, useForm, type UseFormReturn } from "react-hook-form";
 import { useNavigate } from "react-router";
 
 import {
+  COACH_RECIPES_PATH,
   NUTRITION_LIBRARY_API_PATHS,
   recipePath,
 } from "~/bounded-contexts/programs/nutrition-library/public/paths";
@@ -29,6 +30,10 @@ import {
   type RecipeBuilderView,
   type RecipeProblems,
 } from "~/bounded-contexts/programs/nutrition-library/public/recipes";
+import {
+  returnPathAfterSave,
+  useLibraryPathCarriedByInAppNavigation,
+} from "~/bounded-contexts/programs/nutrition-library/ui/coach/nutrition/library-address";
 
 import {
   BuilderDetails,
@@ -71,6 +76,7 @@ type RecipeBuilderProps = { view: RecipeBuilderView };
 type RecipeSaveOptions = {
   form: UseFormReturn<RecipeFormValues>;
   recipe: RecipeBuilderView["recipe"];
+  libraryPath: string;
   takenNames: RefObject<readonly string[]>;
   photo: RecipePhotoEntry;
   onPhotoChange: (photo: RecipePhotoEntry) => void;
@@ -160,6 +166,7 @@ function photoUploadOf({
 function useRecipeSave({
   form,
   recipe,
+  libraryPath,
   takenNames,
   photo,
   onPhotoChange,
@@ -217,7 +224,7 @@ function useRecipeSave({
     switch (outcome.status) {
       case "saved":
         toast.success(recipe ? "Recipe updated" : "Recipe created");
-        void navigate(outcome.redirectTo);
+        void navigate(returnPathAfterSave(outcome.redirectTo, libraryPath));
         return;
       case "refused":
         rememberTakenName(outcome.problems);
@@ -264,6 +271,8 @@ function RecipeWorkspace({ view }: RecipeBuilderProps) {
   const { recipe, offeredFoods, placedFoods, tags } = view;
   const foods = [...offeredFoods, ...placedFoods];
   const headingId = useId();
+  const libraryPath =
+    useLibraryPathCarriedByInAppNavigation(COACH_RECIPES_PATH);
   const takenNames = useRef<readonly string[]>(view.otherNames);
   const library = useLibraryDrawer();
   const [resolver] = useState(() =>
@@ -287,6 +296,7 @@ function RecipeWorkspace({ view }: RecipeBuilderProps) {
   const { submit, saveState, photoUpload } = useRecipeSave({
     form,
     recipe,
+    libraryPath,
     takenNames,
     photo,
     onPhotoChange: setPhoto,
@@ -325,6 +335,7 @@ function RecipeWorkspace({ view }: RecipeBuilderProps) {
     >
       <BuilderTopBar
         form={form}
+        libraryPath={libraryPath}
         onOpenLibrary={library.openLibrary}
         onSave={() => void submit()}
         openLibraryRef={library.openButton}
