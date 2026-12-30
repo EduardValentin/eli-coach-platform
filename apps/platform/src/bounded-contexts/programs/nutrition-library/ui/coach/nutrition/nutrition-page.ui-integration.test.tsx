@@ -9,7 +9,7 @@ import {
   screen,
   within,
 } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider, useParams } from "react-router";
 import {
   afterAll,
@@ -37,7 +37,8 @@ import {
 import type { RecipeCardView } from "~/bounded-contexts/programs/nutrition-library/public/recipes";
 import type { SwapGroupView } from "~/bounded-contexts/programs/nutrition-library/public/swap-groups";
 
-import NutritionRoute from "./nutrition-page";
+import NutritionRoute, { shouldRevalidate } from "./nutrition-page";
+import { stubBrowserApisOfOverlays } from "~test-support/swap-groups-page";
 import { stubMatchMedia } from "~test-support/viewport";
 
 type NutritionLibrary = {
@@ -83,6 +84,36 @@ const SALMON: FoodView = {
   allergens: null,
 };
 
+const TWELVE_FOODS: FoodView[] = [
+  SALMON,
+  foodNamed("Tofu", { category: "protein", kcal: 130 }),
+  foodNamed("Rice", { category: "carb", kcal: 130 }),
+  foodNamed("Olive oil", { category: "fat", kcal: 884 }),
+  foodNamed("Oats", { category: "carb", kcal: 389 }),
+  foodNamed("Lentils", { category: "legume", kcal: 116 }),
+  foodNamed("Honey", { category: "extra", kcal: 304 }),
+  foodNamed("Chickpeas", { category: "legume", kcal: 164 }),
+  CHICKEN,
+  foodNamed("Brânză de vaci", { category: "protein", kcal: 98 }),
+  foodNamed("Black pepper", { category: "seasoning", kcal: 251 }),
+  foodNamed("Avocado", { category: "fat", kcal: 160 }),
+];
+
+const FIRST_TEN_BY_NAME = [
+  "Avocado",
+  "Black pepper",
+  "Brânză de vaci",
+  "Chicken breast",
+  "Chickpeas",
+  "Honey",
+  "Lentils",
+  "Oats",
+  "Olive oil",
+  "Rice",
+];
+
+const LAST_TWO_BY_NAME = ["Salmon", "Tofu"];
+
 const PORRIDGE: RecipeCardView = {
   id: "3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f",
   name: "Porridge",
@@ -114,6 +145,7 @@ const SALMON_BOWL_WITH_PHOTO: RecipeCardView = {
 };
 
 beforeAll(() => {
+  stubBrowserApisOfOverlays();
   stubMatchMedia(() => false);
 });
 
@@ -308,6 +340,322 @@ describe("the Foods tab", () => {
   });
 });
 
+describe("Foods tab listing", () => {
+  it("counts each category, and counts it under the search once she types one", async () => {
+    // arrange
+    const { user } = await renderFoods();
+
+    // act
+    await user.click(screen.getByRole("button", { name: "Category" }));
+
+    // assert
+    expect(categoryOptions()).toEqual([
+      "Protein4",
+      "Carb2",
+      "Fat2",
+      "Legumes2",
+      "Extra1",
+      "Seasoning1",
+    ]);
+
+    // act
+    await user.keyboard("{Escape}");
+    await user.type(searchBox(), "chick");
+    await user.click(screen.getByRole("button", { name: "Category" }));
+
+    // assert
+    expect(categoryOptions()).toEqual([
+      "Protein1",
+      "Carb0",
+      "Fat0",
+      "Legumes1",
+      "Extra0",
+      "Seasoning0",
+    ]);
+  });
+
+  it("lists the foods of any category she picks and keeps the choice in the address in the vocabulary's order", async () => {
+    // arrange
+    const { router, user } = await renderFoods();
+
+    // act
+    await toggleCategories(user, /^Fat/, /^Protein/);
+
+    // assert
+    expect(shownFoodNames()).toEqual([
+      "Avocado",
+      "Brânză de vaci",
+      "Chicken breast",
+      "Olive oil",
+      "Salmon",
+      "Tofu",
+    ]);
+    expect(addressOf(router)).toEqual({ category: "protein,fat" });
+    expect(router.state.historyAction).toBe("REPLACE");
+  });
+
+  it("finds a food by part of its name without its accents", async () => {
+    // arrange
+    const { router, user } = await renderFoods();
+    expect(searchBox()).toHaveAttribute("placeholder", "Search by name");
+
+    // act
+    await user.type(searchBox(), "branza");
+
+    // assert
+    expect(shownFoodNames()).toEqual(["Brânză de vaci"]);
+    expect(addressOf(router)).toEqual({ q: "branza" });
+    expect(router.state.historyAction).toBe("REPLACE");
+  });
+
+  it("sorts by Food until she picks another head, flips on the second pick and keeps equal foods A to Z", async () => {
+    // arrange
+    const { router, user } = await renderFoods();
+    expect(sortOf("Food")).toBe("ascending");
+    expect(sortOf("kcal")).toBe("none");
+    expect(shownFoodNames()).toEqual(FIRST_TEN_BY_NAME);
+
+    // act
+    await pickHead(user, "kcal");
+
+    // assert
+    expect(sortOf("kcal")).toBe("ascending");
+    expect(sortOf("Food")).toBe("none");
+    expect(addressOf(router)).toEqual({ sort: "kcal" });
+    expect(shownFoodNames().slice(0, 5)).toEqual([
+      "Brânză de vaci",
+      "Lentils",
+      "Rice",
+      "Tofu",
+      "Avocado",
+    ]);
+
+    // act
+    await pickHead(user, "kcal");
+
+    // assert
+    expect(sortOf("kcal")).toBe("descending");
+    expect(addressOf(router)).toEqual({ sort: "kcal", dir: "desc" });
+    expect(shownFoodNames()).toEqual([
+      "Olive oil",
+      "Oats",
+      "Honey",
+      "Black pepper",
+      "Salmon",
+      "Chicken breast",
+      "Chickpeas",
+      "Avocado",
+      "Rice",
+      "Tofu",
+    ]);
+
+    // act
+    await pickHead(user, "Food");
+
+    // assert
+    expect(sortOf("Food")).toBe("ascending");
+    expect(addressOf(router)).toEqual({});
+    expect(router.state.historyAction).toBe("REPLACE");
+  });
+
+  it.each([
+    ["Protein", "protein", ["Low", "High"]],
+    ["Carbs", "carb", ["High", "Low"]],
+    ["Fat", "fat", ["High", "Low"]],
+  ])("sorts by the %s head", async (head, sort, expected) => {
+    // arrange
+    const { router, user } = await renderFoods([
+      foodNamed("High", { protein: 30, carb: 1, fat: 2 }),
+      foodNamed("Low", { protein: 3, carb: 40, fat: 20 }),
+    ]);
+
+    // act
+    await pickHead(user, head);
+
+    // assert
+    expect(sortOf(head)).toBe("ascending");
+    expect(addressOf(router)).toEqual({ sort });
+    expect(shownFoodNames()).toEqual(expected);
+  });
+
+  it.each(["Allergens", "Swap group", "Tags", "Actions"])(
+    "leaves the %s head without a sort",
+    async (column) => {
+      // arrange, act
+      await renderFoods();
+
+      // assert
+      const head = screen.getByRole("columnheader", { name: column });
+      expect(within(head).queryByRole("button")).toBeNull();
+      expect(head).not.toHaveAttribute("aria-sort");
+    },
+  );
+
+  it("shows ten foods at a time and walks to the rest", async () => {
+    // arrange
+    const { router, user } = await renderFoods();
+    expect(shownFoodNames()).toEqual(FIRST_TEN_BY_NAME);
+    expect(screen.getByText("Showing 1–10 of 12")).toBeInTheDocument();
+
+    // act
+    await user.click(screen.getByRole("link", { name: /page 2/i }));
+
+    // assert
+    expect(shownFoodNames()).toEqual(LAST_TWO_BY_NAME);
+    expect(screen.getByText("Showing 11–12 of 12")).toBeInTheDocument();
+    expect(addressOf(router)).toEqual({ page: "2" });
+  });
+
+  it("leaves the pager out when the foods fit on one page", async () => {
+    // arrange, act
+    await renderFoods(TWELVE_FOODS.slice(0, 10));
+
+    // assert
+    expect(shownFoodNames()).toHaveLength(10);
+    expect(screen.queryByText(/^Showing/)).toBeNull();
+    expect(screen.queryByRole("navigation")).toBeNull();
+  });
+
+  it.each<[string, (user: UserEvent) => Promise<void>, string[]]>([
+    [
+      "picks a category",
+      (user) => toggleCategories(user, /^Protein/),
+      ["category"],
+    ],
+    ["searches", (user) => user.type(searchBox(), "o"), ["q"]],
+    ["sorts", (user) => pickHead(user, "kcal"), ["sort"]],
+  ])(
+    "returns to the first page when she %s",
+    async (_change, change, params) => {
+      // arrange
+      const { router, user } = await renderFoods(TWELVE_FOODS, "?page=2");
+      expect(shownFoodNames()).toEqual(LAST_TWO_BY_NAME);
+
+      // act
+      await change(user);
+
+      // assert
+      expect(Object.keys(addressOf(router))).toEqual(params);
+    },
+  );
+
+  it("shows the last page for a page past it", async () => {
+    // arrange, act
+    await renderFoods(TWELVE_FOODS, "?page=9");
+
+    // assert
+    expect(shownFoodNames()).toEqual(LAST_TWO_BY_NAME);
+  });
+
+  it("restores the view the address names", async () => {
+    // arrange, act
+    await renderFoods(
+      TWELVE_FOODS,
+      "?category=protein,carb&q=o&sort=kcal&dir=desc",
+    );
+
+    // assert
+    expect(shownFoodNames()).toEqual(["Oats", "Salmon", "Tofu"]);
+    expect(searchBox()).toHaveValue("o");
+    expect(
+      screen.getByRole("button", { name: "Category, 2 selected" }),
+    ).toBeInTheDocument();
+    expect(sortOf("kcal")).toBe("descending");
+  });
+
+  it("shows the default list for a sort and a category it does not know", async () => {
+    // arrange, act
+    await renderFoods(TWELVE_FOODS, "?sort=nonsense&category=nonsense");
+
+    // assert
+    expect(shownFoodNames()).toEqual(FIRST_TEN_BY_NAME);
+    expect(sortOf("Food")).toBe("ascending");
+    expect(screen.getByRole("button", { name: "Category" })).toBeVisible();
+  });
+
+  it("says no food matches and Clear filters brings the list back, keeping the tab and the sort", async () => {
+    // arrange
+    const { router, user } = await renderFoods(
+      TWELVE_FOODS,
+      "?tab=foods&category=protein&sort=kcal&dir=desc",
+    );
+    await user.type(searchBox(), "zzz");
+    expect(screen.getByText("No foods match")).toBeInTheDocument();
+    expect(
+      screen.getByText("Try another filter or search."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("No foods yet")).toBeNull();
+    expect(screen.getAllByRole("columnheader")).toHaveLength(9);
+
+    // act
+    await user.click(screen.getByRole("button", { name: "Clear filters" }));
+
+    // assert
+    expect(shownFoodNames()).toHaveLength(10);
+    expect(searchBox()).toHaveValue("");
+    expect(addressOf(router)).toEqual({
+      tab: "foods",
+      sort: "kcal",
+      dir: "desc",
+    });
+  });
+
+  it("offers nothing to clear when the library has no foods, whatever the address names", async () => {
+    // arrange, act
+    await renderFoods([], "?category=protein&q=oats");
+
+    // assert
+    expect(screen.getByText("No foods yet")).toBeInTheDocument();
+    expect(screen.queryByText("No foods match")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Clear filters" })).toBeNull();
+    expect(searchBox()).toBeInTheDocument();
+  });
+
+  it("leaves the foods' view behind when she moves to the Recipes tab", async () => {
+    // arrange
+    const { router, user } = await renderFoods(
+      TWELVE_FOODS,
+      "?category=protein&q=o&sort=kcal&dir=desc&page=2",
+    );
+
+    // act
+    await user.click(screen.getByRole("tab", { name: "Recipes" }));
+
+    // assert
+    expect(await screen.findByText("No recipes yet")).toBeInTheDocument();
+    expect(addressOf(router)).toEqual({ tab: "recipes" });
+  });
+
+  it("keeps offering every food to the swap groups while the list is narrowed", async () => {
+    // arrange
+    const { user } = await renderFoods(TWELVE_FOODS, "?category=fat");
+
+    // act
+    await user.click(screen.getByRole("button", { name: "Swap groups" }));
+    const dialog = await screen.findByRole("dialog");
+    await user.click(
+      within(dialog).getByRole("button", { name: "New swap group" }),
+    );
+
+    // assert
+    expect(await within(dialog).findByText("Salmon")).toBeInTheDocument();
+  });
+
+  it("changes the listing without reading the library again", async () => {
+    // arrange
+    const { libraryReads, user } = await renderFoods();
+
+    // act
+    await toggleCategories(user, /^Protein/);
+    await user.type(searchBox(), "o");
+    await pickHead(user, "kcal");
+
+    // assert
+    expect(shownFoodNames()).toEqual(["Tofu", "Salmon"]);
+    expect(libraryReads()).toBe(1);
+  });
+});
+
 describe("choosing between foods and recipes", () => {
   it("opens on the Foods tab when the address names no tab", async () => {
     // arrange, act
@@ -360,7 +708,7 @@ describe("choosing between foods and recipes", () => {
   it("keeps the chosen tab in the address without a history entry and swaps the header action", async () => {
     // arrange
     const user = userEvent.setup();
-    const router = await renderLibrary({
+    const { router } = await renderLibrary({
       foods: [CHICKEN],
       tags: TAGS,
       recipes: [PORRIDGE],
@@ -563,6 +911,63 @@ describe("the Recipes tab", () => {
   });
 });
 
+function foodNamed(name: string, values: Partial<FoodView>): FoodView {
+  return { ...SALMON, id: `food-${name}`, name, ...values };
+}
+
+function renderFoods(foods: FoodView[] = TWELVE_FOODS, search = "") {
+  return renderLibrary(
+    { foods, tags: TAGS, recipes: [] },
+    `${COACH_NUTRITION_PATH}${search}`,
+  );
+}
+
+function searchBox(): HTMLElement {
+  return screen.getByRole("searchbox", { name: "Search foods" });
+}
+
+function categoryOptions(): (string | null)[] {
+  return within(screen.getByRole("list", { name: "Category" }))
+    .getAllByRole("listitem")
+    .map((option) => option.textContent);
+}
+
+async function toggleCategories(user: UserEvent, ...options: RegExp[]) {
+  await user.click(screen.getByRole("button", { name: /^Category/ }));
+  for (const name of options) {
+    await user.click(screen.getByRole("checkbox", { name }));
+  }
+  await user.keyboard("{Escape}");
+}
+
+async function pickHead(user: UserEvent, column: string) {
+  await user.click(
+    within(screen.getByRole("columnheader", { name: column })).getByRole(
+      "button",
+    ),
+  );
+}
+
+function sortOf(column: string): string | null {
+  return screen
+    .getByRole("columnheader", { name: column })
+    .getAttribute("aria-sort");
+}
+
+function shownFoodNames(): string[] {
+  return screen
+    .queryAllByRole("button", { name: /^Actions for / })
+    .map((button) =>
+      (button.getAttribute("aria-label") ?? "").replace(/^Actions for /, ""),
+    );
+}
+
+function addressOf(
+  router: ReturnType<typeof createMemoryRouter>,
+): Record<string, string> {
+  return Object.fromEntries(new URLSearchParams(router.state.location.search));
+}
+
 function EditorStandIn() {
   const { foodId } = useParams();
 
@@ -606,12 +1011,15 @@ async function renderLibrary(
   { swapGroups = [], ...library }: NutritionLibrary,
   entry: string = COACH_NUTRITION_PATH,
 ) {
+  const user = userEvent.setup();
+  const loader = vi.fn(() => ({ ...library, swapGroups }));
   const router = createMemoryRouter(
     [
       {
         Component: NutritionRoute,
-        loader: () => ({ ...library, swapGroups }),
+        loader,
         path: COACH_NUTRITION_PATH,
+        shouldRevalidate,
       },
       {
         Component: () => <h1>New food</h1>,
@@ -632,5 +1040,5 @@ async function renderLibrary(
   render(<RouterProvider router={router} />);
   await screen.findByRole("heading", { level: 1, name: "Nutrition" });
 
-  return router;
+  return { libraryReads: () => loader.mock.calls.length, router, user };
 }

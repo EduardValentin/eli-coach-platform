@@ -10,6 +10,7 @@ import { NUTRITION_TAB_PARAM } from "~/bounded-contexts/programs/nutrition-libra
 import { nutritionLibraryContext } from "~/bounded-contexts/programs/nutrition-library/adapters/inbound/http/context.server";
 
 import { NutritionHub } from "./nutrition-hub";
+import { NUTRITION_LISTING_PARAMS } from "./nutrition-listing-params";
 
 export async function loader(args: LoaderFunctionArgs) {
   const {
@@ -35,6 +36,7 @@ export function shouldRevalidate({
 }: ShouldRevalidateFunctionArgs) {
   return haveOnlyListingParamsChanged(currentUrl, nextUrl, [
     NUTRITION_TAB_PARAM,
+    ...NUTRITION_LISTING_PARAMS,
   ])
     ? false
     : defaultShouldRevalidate;
