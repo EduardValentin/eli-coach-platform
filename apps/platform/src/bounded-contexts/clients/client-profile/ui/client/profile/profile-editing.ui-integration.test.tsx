@@ -178,9 +178,43 @@ describe("her profile page", () => {
       ["Lifestyle activity level", "Lightly active"],
       ["Cycle mode", "Adapted to symptoms"],
       ["Dietary restrictions", "Lactose"],
+      ["Food allergens", "Not asked yet"],
     ]);
     expect(screen.queryByText(/coach notes/i)).not.toBeInTheDocument();
   });
+
+  it.each([
+    {
+      allergens: { known: ["milk" as const], inOwnWords: ["kiwi"] },
+      reading: "Milk, kiwi",
+    },
+    { allergens: { known: [], inOwnWords: [] }, reading: "No allergies" },
+    { allergens: null, reading: "Not asked yet" },
+  ])(
+    "reads her food allergens as her coach keeps them: $reading",
+    async ({ allergens, reading }) => {
+      // arrange, act
+      await renderProfile({
+        profile: {
+          ...APPROVED,
+          coaching: { ...APPROVED.coaching!, allergens },
+        },
+      });
+
+      // assert
+      const coachFacts = screen.getByRole("region", {
+        name: "Your coach keeps these up to date",
+      });
+      expect(readingsOf(coachFacts)).toContainEqual([
+        "Food allergens",
+        reading,
+      ]);
+      expect(within(coachFacts).queryByRole("textbox")).not.toBeInTheDocument();
+      expect(
+        within(coachFacts).queryByRole("checkbox"),
+      ).not.toBeInTheDocument();
+    },
+  );
 
   it("leaves the cycle mode out for a man", async () => {
     // arrange, act

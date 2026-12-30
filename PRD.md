@@ -325,7 +325,7 @@ Per Business Rule 53.
 
 ### Profile (`/client/profile`)
 
-21. Her profile page shows her picture, which she uploads or removes (Business Rule 71), and her first and last name, phone, date of birth, and country, which she edits, with her email read-only. Once her answers are approved, she also edits her height, training days per week, minutes per session, available equipment, training place, and limitations, and sees her gender, level, primary goal, goal weight, lifestyle activity level, cycle mode, and dietary restrictions read-only as kept up to date by her coach; the coach notes never appear (Business Rule 70). Her measurements are on this page too. A save confirms; a refused or failed save keeps her entries.
+21. Her profile page shows her picture, which she uploads or removes (Business Rule 71), and her first and last name, phone, date of birth, and country, which she edits, with her email read-only. Once her answers are approved, she also edits her height, training days per week, minutes per session, available equipment, training place, and limitations, and sees her gender, level, primary goal, goal weight, lifestyle activity level, cycle mode, dietary restrictions, and food allergens read-only as kept up to date by her coach; the coach notes never appear (Business Rule 70). Her measurements are on this page too. A save confirms; a refused or failed save keeps her entries.
 
 ## 5. Coach Portal (`/coach`)
 
