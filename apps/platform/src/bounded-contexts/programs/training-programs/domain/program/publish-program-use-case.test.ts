@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { CalendarDay } from "./calendar-day";
+import type { ClientCycleFacts } from "./client-cycle-port";
 import type { ClientIdentity } from "./client-identity-port";
 import { Program } from "./program";
 import type { ProgramContent } from "./program-content";
@@ -22,6 +23,16 @@ const ANA: ClientIdentity = {
   firstName: "Ana",
   lastName: "Popescu",
   gender: "female",
+};
+
+const ANAS_CYCLE: ClientCycleFacts = {
+  cycleMode: "adapted",
+  lastPeriodStart: "2026-11-10",
+  cycleLengthDays: 29,
+};
+
+const LUTEAL_180 = {
+  calorieChanges: { menstrual: 0, follicular: 0, ovulatory: 0, luteal: 180 },
 };
 
 const HOURS_EAST_OF_UTC: Record<string, number> = {
@@ -159,6 +170,7 @@ type PaidPeriodStart = { clientId: string; dayOne: Date; writesBefore: number };
 
 type Arrangement = {
   clients?: readonly ClientIdentity[];
+  cycleFacts?: ClientCycleFacts;
   programs?: readonly Program[];
   storeOutcome?: DraftPublishOutcome;
   workStart?: Date | null;
@@ -169,6 +181,7 @@ type Arrangement = {
 
 function publish({
   clients = [ANA],
+  cycleFacts = ANAS_CYCLE,
   programs = [anasProgram([draftOf(publishableContent())])],
   storeOutcome = "published",
   workStart = null,
@@ -183,6 +196,15 @@ function publish({
     clientIdentityPort: {
       find: async (clientId) =>
         clients.find((client) => client.clientId === clientId) ?? null,
+    },
+    clientCyclePort: {
+      factsOf: async (clientId) => {
+        if (clientId !== CLIENT_ID) {
+          throw new Error(`No cycle facts are arranged for ${clientId}.`);
+        }
+
+        return cycleFacts;
+      },
     },
     programStorePort: {
       findByClientId: async (clientId) =>
@@ -577,6 +599,40 @@ describe("PublishProgramUseCase", () => {
     expect(writes).toHaveLength(1);
   });
 
+  it.each([
+    ["a female client's live facts", "female", ANAS_CYCLE],
+    [
+      "general for a male client with an adapted profile",
+      "male",
+      { cycleMode: "general", lastPeriodStart: null, cycleLengthDays: null },
+    ],
+  ] as const)(
+    "freezes %s in the version it writes",
+    async (_case, gender, publishedCycle) => {
+      // arrange
+      const { publishProgramUseCase, writes } = publish({
+        clients: [{ ...ANA, gender }],
+        programs: [
+          anasProgram([
+            draftOf({
+              ...publishableContent(),
+              nutrition: { cyclePhases: LUTEAL_180 },
+            }),
+          ]),
+        ],
+      });
+
+      // act
+      await publishProgramUseCase.execute(COMMAND);
+
+      // assert
+      const [version] = writes[0].program.toSnapshot().versions;
+      expect(version.content.nutrition).toEqual({
+        cyclePhases: { ...LUTEAL_180, publishedCycle },
+      });
+    },
+  );
+
   it("hands the aggregate today in the coach's time zone and no day 1 before the first publication", async () => {
     // arrange
     const publishing = vi.spyOn(Program.prototype, "publish");
@@ -589,10 +645,11 @@ describe("PublishProgramUseCase", () => {
     });
 
     // assert
-    expect(publishing).toHaveBeenCalledWith(NOW, {
-      today: CalendarDay.of(2026, 12, 5),
-      dayOne: null,
-    });
+    expect(publishing).toHaveBeenCalledWith(
+      NOW,
+      { today: CalendarDay.of(2026, 12, 5), dayOne: null },
+      { ...ANAS_CYCLE, gender: "female" },
+    );
   });
 
   it("hands the aggregate her stored day 1 read in the coach's time zone for a later version", async () => {
@@ -610,10 +667,14 @@ describe("PublishProgramUseCase", () => {
     });
 
     // assert
-    expect(publishing).toHaveBeenCalledWith(IN_HYPERTROPHY, {
-      today: CalendarDay.of(2027, 1, 5),
-      dayOne: CalendarDay.of(2026, 12, 5),
-    });
+    expect(publishing).toHaveBeenCalledWith(
+      IN_HYPERTROPHY,
+      {
+        today: CalendarDay.of(2027, 1, 5),
+        dayOne: CalendarDay.of(2026, 12, 5),
+      },
+      { ...ANAS_CYCLE, gender: "female" },
+    );
     expect(zonedDaysAdapter.asked).toEqual(
       expect.arrayContaining([
         { instant: IN_HYPERTROPHY, timeZone: "Pacific/Auckland" },

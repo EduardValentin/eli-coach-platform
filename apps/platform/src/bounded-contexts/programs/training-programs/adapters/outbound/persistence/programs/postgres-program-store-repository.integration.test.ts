@@ -1,7 +1,11 @@
+import { inspect } from "node:util";
+
 import { createUnitOfWork } from "~/shared/database/index.server";
 import {
   CalendarDay,
+  NO_CALORIE_CHANGES,
   Program,
+  type ClientCycle,
 } from "~/bounded-contexts/programs/training-programs/domain/program";
 import {
   afterAll,
@@ -48,6 +52,17 @@ const PUBLISH_DAY = {
   today: CalendarDay.of(2026, 12, 16),
   dayOne: CalendarDay.of(2026, 12, 4),
 } as const;
+
+const NO_CYCLE: ClientCycle = {
+  gender: "female",
+  cycleMode: null,
+  lastPeriodStart: null,
+  cycleLengthDays: null,
+};
+
+const CORRECTED_PERIOD_START = "2026-11-20";
+
+const POSTGRES_REFUSES_IN_JSONB = "\u0000";
 
 describe("PostgresProgramStoreRepository", () => {
   beforeAll(async () => {
@@ -152,7 +167,7 @@ describe("PostgresProgramStoreRepository", () => {
       await storedProgram(repository, clientId),
     );
     await repository.addDraft(withDraft);
-    const publishing = withDraft.publish(DECEMBER_16, PUBLISH_DAY);
+    const publishing = withDraft.publish(DECEMBER_16, PUBLISH_DAY, NO_CYCLE);
 
     if (publishing.status !== "published") {
       throw new Error(`Publishing version 2 was ${publishing.status}.`);
@@ -191,7 +206,7 @@ describe("PostgresProgramStoreRepository", () => {
       await storedProgram(repository, clientId),
     );
     await repository.addDraft(withDraft);
-    const publishing = withDraft.publish(DECEMBER_16, PUBLISH_DAY);
+    const publishing = withDraft.publish(DECEMBER_16, PUBLISH_DAY, NO_CYCLE);
 
     if (publishing.status !== "published") {
       throw new Error(`Publishing version 2 was ${publishing.status}.`);
@@ -230,6 +245,73 @@ describe("PostgresProgramStoreRepository", () => {
     ]);
   });
 
+  it.each<
+    [
+      string,
+      (
+        repository: PostgresProgramStoreRepository,
+        drafts: RefusedDrafts,
+      ) => Promise<unknown>,
+    ]
+  >([
+    [
+      "adding a draft",
+      (repository, { refused }) => repository.addDraft(refused),
+    ],
+    [
+      "saving a draft",
+      async (repository, { accepted, refused }) => {
+        await repository.addDraft(accepted);
+
+        return repository.saveDraft({
+          program: refused,
+          expectedUpdatedAt: DECEMBER_16,
+        });
+      },
+    ],
+    [
+      "publishing a draft",
+      async (repository, { accepted, refused }) => {
+        await repository.addDraft(accepted);
+        const publishing = refused.publish(DECEMBER_16, PUBLISH_DAY, NO_CYCLE);
+
+        if (publishing.status !== "published") {
+          throw new Error(`Publishing version 2 was ${publishing.status}.`);
+        }
+
+        return repository.publishDraft({
+          program: publishing.program,
+          expectedUpdatedAt: DECEMBER_16,
+        });
+      },
+    ],
+  ])(
+    "keeps her last period out of the error when Postgres refuses %s",
+    async (_case, write) => {
+      // arrange
+      const clientId = await programs.beginnerPlanPublishedOn(VERSION_ONE_AT);
+      const repository = new PostgresProgramStoreRepository(
+        suite.postgres.applicationDatabase(),
+      );
+      const accepted = startedVersionOf(
+        await storedProgram(repository, clientId),
+      );
+
+      // act
+      const error: unknown = await write(repository, {
+        accepted,
+        refused: withRefusedDraft(accepted),
+      }).then(
+        () => null,
+        (rejection: unknown) => rejection,
+      );
+
+      // assert
+      expect(error).toMatchObject({ code: "22P05" });
+      expect(everythingIn(error)).not.toContain(CORRECTED_PERIOD_START);
+    },
+  );
+
   it("lists each client with a published version once, and none with only a draft", async () => {
     // arrange
     const clientId = await programs.beginnerPlanPublishedOn(VERSION_ONE_AT);
@@ -254,6 +336,8 @@ describe("PostgresProgramStoreRepository", () => {
     ]);
   });
 });
+
+type RefusedDrafts = { accepted: Program; refused: Program };
 
 async function storedProgram(
   repository: PostgresProgramStoreRepository,
@@ -286,5 +370,45 @@ function withDraftNumbered(program: Program, number: number): Program {
     versions: snapshot.versions.map((version) =>
       version.status === "draft" ? { ...version, number } : version,
     ),
+  });
+}
+
+function withRefusedDraft(program: Program): Program {
+  const snapshot = program.toSnapshot();
+
+  return Program.reconstitute({
+    ...snapshot,
+    versions: snapshot.versions.map((version) =>
+      version.status === "draft"
+        ? {
+            ...version,
+            content: {
+              ...version.content,
+              header: {
+                ...version.content.header,
+                title: POSTGRES_REFUSES_IN_JSONB,
+              },
+              nutrition: {
+                cyclePhases: {
+                  calorieChanges: NO_CALORIE_CHANGES,
+                  correctedCycle: {
+                    lastPeriodStart: CORRECTED_PERIOD_START,
+                    cycleLengthDays: 31,
+                  },
+                },
+              },
+            },
+          }
+        : version,
+    ),
+  });
+}
+
+function everythingIn(error: unknown): string {
+  return inspect(error, {
+    depth: Infinity,
+    maxArrayLength: Infinity,
+    maxStringLength: Infinity,
+    showHidden: true,
   });
 }

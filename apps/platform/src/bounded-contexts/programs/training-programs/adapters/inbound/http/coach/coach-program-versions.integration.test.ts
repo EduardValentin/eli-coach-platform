@@ -9,7 +9,14 @@ import {
 } from "vitest";
 
 import { ApiIntegrationTestSuite } from "~integration-test-config/api-integration-test-suite";
-import { ClientOnboardingJourney } from "~integration-test-config/client-onboarding-journey";
+import {
+  ClientOnboardingJourney,
+  REGULAR_LAST_PERIOD_START,
+} from "~integration-test-config/client-onboarding-journey";
+import {
+  ClientProfileJourney,
+  coachProfileApi,
+} from "~integration-test-config/client-profile-journey";
 import {
   ExerciseLibraryJourney,
   type ExerciseFields,
@@ -40,6 +47,7 @@ import {
   DAILY_TARGETS,
   exerciseRow,
   MEAL_PLAN,
+  PREFILLED_BEGINNER_SETUP,
   programBuilderPage,
   programPage,
   programPlan,
@@ -57,6 +65,7 @@ const onboarding = new ClientOnboardingJourney(rig, sales);
 const lifecycle = new SubscriptionLifecycleJourney(rig);
 const library = new ExerciseLibraryJourney(rig);
 const programs = new TrainingProgramsJourney(rig, onboarding);
+const profiles = new ClientProfileJourney(rig);
 
 const ANA_CLIENT = clientSessionOf(ANA);
 
@@ -75,6 +84,25 @@ const CHANGED_DAILY_TARGETS = {
   adjustmentPercent: -10,
   dailyCalories: 1659,
   macroShares: { protein: 35, carbs: 35, fat: 30 },
+};
+
+const LUTEAL_180 = {
+  calorieChanges: { menstrual: 0, follicular: 0, ovulatory: 0, luteal: 180 },
+};
+
+const GENERAL_COACHING = {
+  heightCm: 165,
+  trainingDays: 3,
+  sessionMinutes: 60,
+  equipment: ["Full gym", "Dumbbells"],
+  trainingPlace: "Gym",
+  limitations: "",
+  level: "beginner",
+  primaryGoal: "Lose fat",
+  goalWeightKg: 62,
+  activityLevel: "Mostly sitting",
+  cycleMode: "general",
+  dietaryRestrictions: "None",
 };
 
 const HIP_THRUST: ExerciseFields = {
@@ -439,6 +467,122 @@ describe("starting a new version of a client's published program", () => {
     });
   });
 
+  describe("her cycle phases", () => {
+    it("freezes her mode, last period and cycle length on publishing and starts the next draft with the calorie changes only", async () => {
+      // arrange
+      const clientId = await publishedWithNutrition({
+        cyclePhases: LUTEAL_180,
+      });
+      await rig.holdClock(VERSION_TWO_STARTED_AT);
+
+      // act
+      await expectStatus(programs.startVersion(clientId, COACH_SESSION), 200);
+
+      // assert
+      expect(await nutritionByVersionOf(clientId)).toEqual([
+        {
+          cyclePhases: {
+            ...LUTEAL_180,
+            publishedCycle: {
+              cycleMode: "adapted",
+              lastPeriodStart: REGULAR_LAST_PERIOD_START,
+              cycleLengthDays: 29,
+            },
+          },
+        },
+        { cyclePhases: LUTEAL_180 },
+      ]);
+    });
+
+    it("freezes the coach's correction over her answers and carries it into the next draft", async () => {
+      // arrange
+      const correctedCycle = {
+        lastPeriodStart: "2026-11-20",
+        cycleLengthDays: 31,
+      };
+      const cyclePhases = { ...LUTEAL_180, correctedCycle };
+      const clientId = await publishedWithNutrition({ cyclePhases });
+      await rig.holdClock(VERSION_TWO_STARTED_AT);
+
+      // act
+      await expectStatus(programs.startVersion(clientId, COACH_SESSION), 200);
+
+      // assert
+      expect(await nutritionByVersionOf(clientId)).toEqual([
+        {
+          cyclePhases: {
+            ...cyclePhases,
+            publishedCycle: { cycleMode: "adapted", ...correctedCycle },
+          },
+        },
+        { cyclePhases },
+      ]);
+    });
+
+    it("freezes general when her profile turned general after the draft was saved, and keeps the calorie changes", async () => {
+      // arrange
+      const squat = await library.createAccepted(COACH_SESSION, BACK_SQUAT);
+      const clientId = await programs.approvedClient(ANA_CLIENT);
+      await rig.holdClock(VERSION_ONE_PUBLISHED_AT);
+      await programs.start(clientId, PREFILLED_BEGINNER_SETUP);
+      await programs.saveOverStoredDraft(clientId, {
+        ...beginnerPlan(squat.id),
+        nutrition: { cyclePhases: LUTEAL_180 },
+      });
+      await turnHerProfileGeneral(clientId);
+
+      // act
+      await expectStatus(programs.publishStoredDraft(clientId, UTC), 200);
+
+      // assert
+      expect(await nutritionByVersionOf(clientId)).toEqual([
+        {
+          cyclePhases: {
+            ...LUTEAL_180,
+            publishedCycle: {
+              cycleMode: "general",
+              lastPeriodStart: null,
+              cycleLengthDays: null,
+            },
+          },
+        },
+      ]);
+    });
+
+    it("leaves the published version as it was when her profile turns general afterwards", async () => {
+      // arrange
+      const clientId = await publishedWithNutrition({
+        cyclePhases: LUTEAL_180,
+      });
+      const published = await programs.versionRowsOf(clientId);
+
+      // act
+      await turnHerProfileGeneral(clientId);
+
+      // assert
+      expect(published[0]?.content.nutrition).toMatchObject({
+        cyclePhases: { publishedCycle: { cycleMode: "adapted" } },
+      });
+      expect(await programs.versionRowsOf(clientId)).toEqual(published);
+    });
+
+    it("keeps her cycle out of the client's program page and document", async () => {
+      // arrange
+      await publishedWithNutrition({ cyclePhases: LUTEAL_180 });
+
+      // act
+      const page = await programs.openOwnProgram(ANA_CLIENT);
+      const document = await programs.openOwnDocument(ANA_CLIENT);
+
+      // assert
+      expect([page.status, document.status]).toEqual([200, 200]);
+      for (const body of [await page.text(), await document.text()]) {
+        expect(body).not.toContain("cyclePhases");
+        expect(body).not.toContain("lastPeriodStart");
+      }
+    });
+  });
+
   describe("discarding a later draft", () => {
     it("removes the draft of version 2 and nothing else, and answers her program page to open", async () => {
       // arrange
@@ -740,6 +884,19 @@ async function publishedWithNutrition(
   return programs.beginnerPlanPublishedOn(VERSION_ONE_PUBLISHED_AT, {
     ...beginnerPlan(squat.id),
     nutrition,
+  });
+}
+
+async function turnHerProfileGeneral(clientId: string): Promise<void> {
+  await expectStatus(
+    profiles.putJson(COACH_SESSION, coachProfileApi(clientId), {
+      coaching: GENERAL_COACHING,
+      coachNotes: null,
+    }),
+    200,
+  );
+  expect(await onboarding.profileRowOf(clientId)).toMatchObject({
+    cycleMode: "general",
   });
 }
 

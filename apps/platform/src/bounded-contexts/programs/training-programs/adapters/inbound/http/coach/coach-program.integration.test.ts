@@ -199,6 +199,10 @@ function planWithCardioSegments(segments: unknown[]) {
 const STRUCTURED_EXPERIENCE =
   "I train consistently and follow a structured program";
 
+const LUTEAL_180 = {
+  calorieChanges: { menstrual: 0, follicular: 0, ovulatory: 0, luteal: 180 },
+};
+
 const INCLINE_WALK: ExerciseFields = {
   name: "Incline walk",
   type: "cardio",
@@ -1213,6 +1217,70 @@ describe("a client's training program, from her profile", () => {
       // assert
       expect(response.status).toBe(400);
       expect(await programs.draftRowsOf(clientId)).toEqual([stored]);
+    });
+
+    it.each([
+      [
+        "a published cycle",
+        {
+          ...LUTEAL_180,
+          publishedCycle: {
+            cycleMode: "adapted",
+            lastPeriodStart: "2026-11-20",
+            cycleLengthDays: 31,
+          },
+        },
+      ],
+      [
+        "a cycle length of 14 days",
+        {
+          ...LUTEAL_180,
+          correctedCycle: {
+            lastPeriodStart: "2026-11-20",
+            cycleLengthDays: 14,
+          },
+        },
+      ],
+    ])(
+      "refuses cycle phases with %s and keeps the stored draft",
+      async (_case, cyclePhases) => {
+        // arrange
+        const clientId = await programs.approvedClient(ANA_CLIENT);
+        await programs.start(clientId, PREFILLED_BEGINNER_SETUP);
+        const stored = await storedDraftOf(clientId);
+
+        // act
+        const response = await saveNutrition(clientId, { cyclePhases });
+
+        // assert
+        expect(response.status).toBe(400);
+        expect(await programs.draftRowsOf(clientId)).toEqual([stored]);
+      },
+    );
+
+    it("saves a calorie change that takes a phase below 1 kcal", async () => {
+      // arrange
+      const clientId = await programs.approvedClient(ANA_CLIENT);
+      await programs.start(clientId, PREFILLED_BEGINNER_SETUP);
+      const nutrition = {
+        dailyTargets: DAILY_TARGETS,
+        cyclePhases: {
+          calorieChanges: {
+            ...LUTEAL_180.calorieChanges,
+            menstrual: -DAILY_TARGETS.dailyCalories,
+          },
+        },
+      };
+
+      // act
+      const saved = await saveNutrition(clientId, nutrition);
+
+      // assert
+      expect(saved.status).toBe(200);
+      expect((await storedDraftOf(clientId)).content).toEqual({
+        ...RESHAPED_PLAN,
+        nutrition,
+      });
     });
 
     it("saves a draft with weekly changes as the coach sent it", async () => {

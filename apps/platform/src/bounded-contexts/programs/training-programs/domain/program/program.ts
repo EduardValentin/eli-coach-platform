@@ -5,6 +5,7 @@ import type {
   ClientCoachingFacts,
 } from "./client-coaching-port";
 import type { ClientIdentity } from "./client-identity-port";
+import type { ClientCycle } from "./cycle-phase-targets";
 import type { VersionExerciseUsage } from "./exercise-usage-port";
 import { PlanUnderWay } from "./plan-under-way";
 import type { Block, ExerciseRow, ProgramContent } from "./program-content";
@@ -441,7 +442,7 @@ export class Program {
     };
   }
 
-  publish(at: Date, day: PublishDay): ProgramPublishing {
+  publish(at: Date, day: PublishDay, client: ClientCycle): ProgramPublishing {
     const draft = this.draftVersion();
 
     if (!draft) {
@@ -462,7 +463,7 @@ export class Program {
       program: new Program(
         { ...this.fields, dayOne: this.fields.dayOne ?? at, updatedAt: at },
         this.versions.map((version) => {
-          if (version === draft) return draft.asPublishedAt(at);
+          if (version === draft) return draft.asPublishedAt(at, client);
           if (version.isPublished) return version.asSuperseded();
 
           return version;

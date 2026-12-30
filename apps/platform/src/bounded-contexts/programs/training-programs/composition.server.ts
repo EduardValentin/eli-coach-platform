@@ -148,6 +148,9 @@ export function composeTrainingProgramsFeature(
   const programIncidentsPort = new ProgramIncidentsAdapter(handles.loggerPort);
 
   const ownClientPort = new ClientsOwnClientAdapter(handles.clientLookupFacade);
+  const clientCyclePort = new ClientsClientCycleAdapter(
+    handles.clientCoachingFacade,
+  );
 
   return {
     ownProgramController: new OwnProgramController({
@@ -216,9 +219,7 @@ export function composeTrainingProgramsFeature(
           clientLookupFacade: handles.clientLookupFacade,
           clientCoachingFacade: handles.clientCoachingFacade,
         }),
-        clientCyclePort: new ClientsClientCycleAdapter(
-          handles.clientCoachingFacade,
-        ),
+        clientCyclePort,
         clientTimeZonePort: new ClientsClientTimeZoneAdapter(
           handles.clientLookupFacade,
         ),
@@ -233,6 +234,7 @@ export function composeTrainingProgramsFeature(
       }),
       publishProgramUseCase: new PublishProgramUseCase({
         ...programReads,
+        clientCyclePort,
         programWorkStartPort,
         paidCoachingPort,
         zonedDaysPort,
