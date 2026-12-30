@@ -19,6 +19,7 @@ import {
   type FilledMeal,
   type MealPlan,
   type MealSlot,
+  type PlaceableNutrition,
   type PlacedFood,
   type PlacedItem,
   type PlacedRecipe,
@@ -75,6 +76,34 @@ const APPLE: PlacedFood = {
   per100g: { kcal: 48, protein: 0, carb: 12, fat: 0 },
 };
 
+const LIBRARY: PlaceableNutrition = {
+  recipes: [
+    {
+      recipeId: "soup",
+      name: "Tomato soup",
+      icon: "soup",
+      prepMinutes: 5,
+      cookMinutes: 20,
+      instructions: "",
+      tagIds: [],
+      ingredients: [
+        {
+          foodId: "tomato",
+          name: "Tomato",
+          grams: 300,
+          method: "boiled",
+          kcal: 20,
+          protein: 1,
+          carb: 4,
+          fat: 0,
+        },
+      ],
+    },
+  ],
+  foods: [],
+  mealTimeTags: [],
+};
+
 function mondayLunchOf(...items: PlacedItem[]): FilledMeal {
   return { ...MONDAY_LUNCH, items };
 }
@@ -126,7 +155,7 @@ function renderPanel({
           <MealPanel
             dailyTargets={undefined}
             mealPlan={mealPlan}
-            nutritionLibrary={{ foods: [], recipes: [], mealTimeTags: [] }}
+            nutritionLibrary={LIBRARY}
             onChange={(update) => {
               const next = update(mealPlan);
               saved(next);
@@ -187,6 +216,10 @@ function removeButton(name: string): HTMLElement {
 
 function addButton(): HTMLElement {
   return screen.getByRole("button", { name: "Add recipe or food" });
+}
+
+function pickerButton(name: string): HTMLElement {
+  return screen.getByRole("button", { name: `Add ${name}` });
 }
 
 function nextButton(): HTMLElement {
@@ -355,6 +388,79 @@ describe("removing from a meal", () => {
 
     // assert
     expect(addButton()).toHaveFocus();
+  });
+});
+
+describe("adding to a meal", () => {
+  it("opens an empty meal on the picker, with no meal to go back to", () => {
+    // arrange, act
+    renderPanel({ filledMeals: [] });
+
+    // assert
+    expect(pickerButton("Tomato soup")).toBeVisible();
+    expect(
+      screen.queryByRole("button", { name: "Back to meal" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Add recipe or food" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("goes from a filled meal to the picker and back", async () => {
+    // arrange
+    const { saved, user } = renderPanel();
+
+    // act
+    await user.click(addButton());
+
+    // assert
+    expect(pickerButton("Tomato soup")).toBeVisible();
+    expect(document.activeElement).toHaveTextContent(/^Monday · Lunch$/);
+
+    // act
+    await user.click(screen.getByRole("button", { name: "Back to meal" }));
+
+    // assert
+    expect(itemOf("Chicken pilaf")).toBeVisible();
+    expect(document.activeElement).toHaveTextContent(/^Monday · Lunch$/);
+    expect(saved).not.toHaveBeenCalled();
+  });
+
+  it("shows the meal with the recipe she places and announces it", async () => {
+    // arrange
+    const { storedItems, user } = renderPanel({ filledMeals: [] });
+
+    // act
+    await user.click(pickerButton("Tomato soup"));
+
+    // assert
+    expect(itemOf("Tomato soup")).toBeVisible();
+    expect(tiles()).toEqual(["60", "3g", "12g", "0g"]);
+    expect(storedItems()).toEqual([
+      expect.objectContaining({ kind: "recipe", recipeId: "soup" }),
+    ]);
+    expect(addButton()).toBeVisible();
+    expect(document.activeElement).toHaveTextContent(/^Monday · Lunch$/);
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent("Tomato soup added"),
+    );
+  });
+
+  it("goes from the picker to the next empty meal's picker", async () => {
+    // arrange
+    const { user } = renderPanel();
+    await user.click(addButton());
+
+    // act
+    await user.click(nextButton());
+
+    // assert
+    expect(panel("Tuesday · Breakfast")).toBeInTheDocument();
+    expect(pickerButton("Tomato soup")).toBeVisible();
+    expect(
+      screen.queryByRole("button", { name: "Back to meal" }),
+    ).not.toBeInTheDocument();
+    expect(document.activeElement).toHaveTextContent(/^Tuesday · Breakfast$/);
   });
 });
 

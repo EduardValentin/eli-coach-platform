@@ -16,6 +16,7 @@ import {
   MOST_ITEMS_IN_A_MEAL,
   WEEKDAY_LABELS,
   type DailyTargets,
+  type Meal,
   type MealPlan,
   type MealSlot,
   type PlaceableNutrition,
@@ -34,7 +35,9 @@ import {
   AnnouncementRegion,
   useAnnouncement,
   useEditorAnnouncer,
+  type Announce,
 } from "./editor-announcer";
+import { MealPicker } from "./meal-picker";
 import { MealTotals, type Macros } from "./meal-totals";
 import { GRAMS_PROBLEM, parseGrams } from "./row-fields";
 import { formatCalories } from "./target-figures";
@@ -46,7 +49,7 @@ type MealPanelProps = {
   dailyTargets: DailyTargets | undefined;
   nutritionLibrary: PlaceableNutrition;
   presentation: SidePanelPresentation;
-  /** Takes the focus when a meal is opened. */
+  /** Takes the focus when a meal is opened or its view changes. */
   titleRef: RefObject<HTMLDivElement | null>;
   onChange: (update: (current: MealPlan) => MealPlan) => void;
   onOpenMeal: (slot: MealSlot) => void;
@@ -196,30 +199,24 @@ function FoodInMeal({ food, onGrams, onRemove }: FoodInMealProps) {
   );
 }
 
-export function MealPanel({
-  slot,
-  mealPlan,
-  presentation,
-  titleRef,
+type MealContentProps = {
+  placed: readonly PlacedItem[];
+  time: string;
+  onChange: MealPanelProps["onChange"];
+  onAdd: () => void;
+  announce: Announce;
+};
+
+function MealContent({
+  placed,
+  time,
   onChange,
-  onOpenMeal,
-  onClose,
-}: MealPanelProps) {
-  const announceOnPage = useEditorAnnouncer();
-  const drawerAnnouncement = useAnnouncement();
+  onAdd,
+  announce,
+}: MealContentProps) {
   const focusLater = usePendingFocus();
-  const headingId = useId();
   const items = useRef<HTMLUListElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
-
-  const meal = mealPlan.meals.find((other) => other.id === slot.mealId);
-  if (!meal) return null;
-
-  const isDrawer = presentation === "drawer";
-  // A modal drawer hides the page's live region, so it speaks from its own while it is open.
-  const announce = isDrawer ? drawerAnnouncement.announce : announceOnPage;
-  const placed = MealFilling.itemsOf(mealPlan, slot);
-  const nextEmptyMeal = MealFilling.nextEmptyAfter(mealPlan, slot);
 
   function remove(item: PlacedItem) {
     const next = placed[placed.indexOf(item) + 1];
@@ -233,6 +230,146 @@ export function MealPanel({
     );
     announce(`${item.name} removed`);
   }
+
+  return (
+    <>
+      <p className="text-sm text-text-secondary tabular-nums">{time}</p>
+      <MealTiles macros={MealTotals.ofMeal(placed)} />
+      {placed.length > 0 && (
+        <ul
+          aria-label="Recipes and foods"
+          className="mt-6 grid gap-6"
+          ref={items}
+        >
+          {placed.map((item) => (
+            <li data-item-id={item.id} key={item.id}>
+              {item.kind === "recipe" ? (
+                <RecipeInMeal onRemove={() => remove(item)} recipe={item} />
+              ) : (
+                <FoodInMeal
+                  food={item}
+                  onGrams={(grams) =>
+                    onChange((current) =>
+                      MealFilling.withFoodGrams(current, item.id, grams),
+                    )
+                  }
+                  onRemove={() => remove(item)}
+                />
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="mt-6">
+        {placed.length < MOST_ITEMS_IN_A_MEAL ? (
+          <Button onClick={onAdd} ref={addButton} size="sm" width="full">
+            <Plus aria-hidden="true" />
+            Add recipe or food
+          </Button>
+        ) : (
+          <p className="flex min-h-10 items-center justify-center text-center text-sm text-text-secondary">
+            {`This meal is full. It holds ${MOST_ITEMS_IN_A_MEAL} items at most.`}
+          </p>
+        )}
+      </div>
+    </>
+  );
+}
+
+type MealBodyProps = Omit<MealPanelProps, "presentation" | "onClose"> & {
+  meal: Meal;
+  announce: Announce;
+};
+
+function MealBody({
+  slot,
+  meal,
+  mealPlan,
+  dailyTargets,
+  nutritionLibrary,
+  titleRef,
+  onChange,
+  onOpenMeal,
+  announce,
+}: MealBodyProps) {
+  const placed = MealFilling.itemsOf(mealPlan, slot);
+  const nextEmptyMeal = MealFilling.nextEmptyAfter(mealPlan, slot);
+  const [view, setView] = useState<"meal" | "picker">(
+    placed.length === 0 ? "picker" : "meal",
+  );
+
+  function show(next: typeof view) {
+    setView(next);
+    titleRef.current?.focus();
+  }
+
+  function place(item: PlacedItem) {
+    onChange((current) => MealFilling.withItem(current, slot, item));
+    show("meal");
+    announce(`${item.name} added`);
+  }
+
+  return (
+    <div className="min-h-0 flex-1 overflow-y-auto px-5 pt-4 pb-5" key={view}>
+      {view === "picker" ? (
+        <MealPicker
+          dailyTargets={dailyTargets}
+          meal={meal}
+          mealPlan={mealPlan}
+          nutritionLibrary={nutritionLibrary}
+          onBack={placed.length > 0 ? () => show("meal") : undefined}
+          onPlace={place}
+          slot={slot}
+        />
+      ) : (
+        <MealContent
+          announce={announce}
+          onAdd={() => show("picker")}
+          onChange={onChange}
+          placed={placed}
+          time={meal.time}
+        />
+      )}
+      {nextEmptyMeal && (
+        <Button
+          className={cn({
+            "mt-6": view === "picker",
+            "mt-3": view === "meal",
+          })}
+          onClick={() => onOpenMeal(nextEmptyMeal)}
+          size="sm"
+          variant="outline"
+          width="full"
+        >
+          Next empty meal
+          <ArrowRight aria-hidden="true" />
+        </Button>
+      )}
+    </div>
+  );
+}
+
+export function MealPanel({
+  slot,
+  mealPlan,
+  dailyTargets,
+  nutritionLibrary,
+  presentation,
+  titleRef,
+  onChange,
+  onOpenMeal,
+  onClose,
+}: MealPanelProps) {
+  const announceOnPage = useEditorAnnouncer();
+  const drawerAnnouncement = useAnnouncement();
+  const headingId = useId();
+
+  const meal = mealPlan.meals.find((other) => other.id === slot.mealId);
+  if (!meal) return null;
+
+  const isDrawer = presentation === "drawer";
+  // A modal drawer hides the page's live region, so it speaks from its own while it is open.
+  const announce = isDrawer ? drawerAnnouncement.announce : announceOnPage;
 
   function closePane() {
     cellOf(slot)?.focus();
@@ -283,61 +420,18 @@ export function MealPanel({
           </Button>
         )}
       </div>
-      <div
-        className="min-h-0 flex-1 overflow-y-auto px-5 pt-4 pb-5"
+      <MealBody
+        announce={announce}
+        dailyTargets={dailyTargets}
         key={`${slot.day} ${slot.mealId}`}
-      >
-        <p className="text-sm text-text-secondary tabular-nums">{meal.time}</p>
-        <MealTiles macros={MealTotals.ofMeal(placed)} />
-        {placed.length > 0 && (
-          <ul
-            aria-label="Recipes and foods"
-            className="mt-6 grid gap-6"
-            ref={items}
-          >
-            {placed.map((item) => (
-              <li data-item-id={item.id} key={item.id}>
-                {item.kind === "recipe" ? (
-                  <RecipeInMeal onRemove={() => remove(item)} recipe={item} />
-                ) : (
-                  <FoodInMeal
-                    food={item}
-                    onGrams={(grams) =>
-                      onChange((current) =>
-                        MealFilling.withFoodGrams(current, item.id, grams),
-                      )
-                    }
-                    onRemove={() => remove(item)}
-                  />
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-        <div className="mt-6 grid gap-3">
-          {placed.length < MOST_ITEMS_IN_A_MEAL ? (
-            <Button ref={addButton} size="sm" width="full">
-              <Plus aria-hidden="true" />
-              Add recipe or food
-            </Button>
-          ) : (
-            <p className="flex min-h-10 items-center justify-center text-center text-sm text-text-secondary">
-              {`This meal is full. It holds ${MOST_ITEMS_IN_A_MEAL} items at most.`}
-            </p>
-          )}
-          {nextEmptyMeal && (
-            <Button
-              onClick={() => onOpenMeal(nextEmptyMeal)}
-              size="sm"
-              variant="outline"
-              width="full"
-            >
-              Next empty meal
-              <ArrowRight aria-hidden="true" />
-            </Button>
-          )}
-        </div>
-      </div>
+        meal={meal}
+        mealPlan={mealPlan}
+        nutritionLibrary={nutritionLibrary}
+        onChange={onChange}
+        onOpenMeal={onOpenMeal}
+        slot={slot}
+        titleRef={titleRef}
+      />
     </SidePanelFrame>
   );
 }
