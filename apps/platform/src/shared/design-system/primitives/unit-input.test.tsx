@@ -42,6 +42,17 @@ describe("UnitInput", () => {
     ).toHaveAccessibleDescription("kcal Up to 10,000");
   });
 
+  it("is described by grams and keeps the number clear of them", () => {
+    // arrange, act
+    render(<UnitInput aria-label="Banana grams" unit="g" />);
+
+    // assert
+    const field = screen.getByRole("textbox", { name: "Banana grams" });
+    expect(field).toHaveAccessibleDescription("g");
+    expect(field).toHaveClass("pr-7");
+    expect(field.parentElement).toContainElement(screen.getByText("g"));
+  });
+
   it("has the plain field border by default", () => {
     // arrange, act
     render(<UnitInput aria-label="Protein share" unit="%" />);
