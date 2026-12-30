@@ -82,13 +82,15 @@ type RecipeListingProps = {
   view: ReactNode;
 };
 
+type ReviseSelection = (current: RecipeSelection) => RecipeSelection;
+
 type RecipeListingControls = {
-  chooseSelection: (next: RecipeSelection) => void;
   chooseSort: (next: SortChoice<RecipeSortKey>) => void;
   clearFilters: () => void;
   page: number;
   pathForPage: (page: number) => string;
   returnState: LibraryReturnState;
+  reviseSelection: (revise: ReviseSelection) => void;
   searchText: string;
   selection: RecipeSelection;
   sort: SortChoice<RecipeSortKey>;
@@ -113,7 +115,7 @@ export function RecipeListing({ recipes, tags, view }: RecipeListingProps) {
         filters={
           <>
             <TagFilters
-              onChoose={listing.chooseSelection}
+              onRevise={listing.reviseSelection}
               recipes={recipes}
               selection={selection}
               tags={tags}
@@ -123,7 +125,9 @@ export function RecipeListing({ recipes, tags, view }: RecipeListingProps) {
               label="Calories"
               labels={CALORIE_BAND_LABELS}
               onChoose={(band) =>
-                listing.chooseSelection(selection.withCalorieBand(band))
+                listing.reviseSelection((current) =>
+                  current.withCalorieBand(band),
+                )
               }
               options={RECIPE_CALORIE_BANDS}
               value={selection.calorieBand}
@@ -179,13 +183,13 @@ export function RecipeListing({ recipes, tags, view }: RecipeListingProps) {
 }
 
 type TagFiltersProps = {
-  onChoose: (next: RecipeSelection) => void;
+  onRevise: (revise: ReviseSelection) => void;
   recipes: readonly RecipeCardView[];
   selection: RecipeSelection;
   tags: readonly NutritionTagView[];
 };
 
-function TagFilters({ onChoose, recipes, selection, tags }: TagFiltersProps) {
+function TagFilters({ onRevise, recipes, selection, tags }: TagFiltersProps) {
   const labels = Object.fromEntries(tags.map(({ id, label }) => [id, label]));
   const counts = selection.countsByTag(
     recipes,
@@ -203,12 +207,28 @@ function TagFilters({ onChoose, recipes, selection, tags }: TagFiltersProps) {
         key={family}
         label={TAG_FAMILY_LABELS[family]}
         labels={labels}
-        onToggle={(tagId) => onChoose(selection.withTagToggled(tagId))}
+        onToggle={(tagId) =>
+          onRevise((current) => current.withTagToggled(tagId))
+        }
         options={familyTagIds}
         selected={familyTagIds.filter((id) => selection.tagIds.includes(id))}
       />
     );
   });
+}
+
+function selectionOf(
+  params: URLSearchParams,
+  tags: readonly NutritionTagView[],
+): RecipeSelection {
+  return RecipeSelection.parse(
+    {
+      calorieBand: params.get(RECIPE_LISTING_PARAMS.calorieBand),
+      query: params.get(RECIPE_LISTING_PARAMS.query) ?? "",
+      tagIds: (params.get(RECIPE_LISTING_PARAMS.tags) ?? "").split(","),
+    },
+    tags,
+  );
 }
 
 function useRecipeListingParams(
@@ -220,17 +240,12 @@ function useRecipeListingParams(
     listingParams: RECIPE_LISTING_PARAMS,
     sortRule: RECIPE_SORT_RULE,
   });
-  const selection = RecipeSelection.parse(
-    {
-      calorieBand: searchParams.get(RECIPE_LISTING_PARAMS.calorieBand),
-      query: searchParams.get(RECIPE_LISTING_PARAMS.query) ?? "",
-      tagIds: (searchParams.get(RECIPE_LISTING_PARAMS.tags) ?? "").split(","),
-    },
-    tags,
-  );
+  const selection = selectionOf(searchParams, tags);
 
-  const chooseSelection = (next: RecipeSelection) =>
+  const reviseSelection = (revise: ReviseSelection) =>
     reviseFromFirstPage((params) => {
+      const next = revise(selectionOf(params, tags));
+
       setParamUnlessDefault(params, RECIPE_LISTING_PARAMS.tags, {
         defaultValue: NO_SELECTION.tagIds.join(","),
         value: tags
@@ -249,16 +264,16 @@ function useRecipeListingParams(
     });
 
   const typedSearch = useTypedSearchText(selection.query, (query) =>
-    chooseSelection(selection.withQuery(query)),
+    reviseSelection((current) => current.withQuery(query)),
   );
 
   return {
-    chooseSelection,
     chooseSort: address.writeSort,
     clearFilters: address.clearFilters,
     page: address.page,
     pathForPage: address.pathForPage,
     returnState: libraryReturnState(search),
+    reviseSelection,
     searchText: typedSearch.text,
     selection,
     sort: address.sort,

@@ -7,6 +7,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
@@ -47,6 +48,8 @@ type NutritionLibrary = {
   recipes: RecipeCardView[];
   swapGroups?: SwapGroupView[];
 };
+
+type ShellLoader = () => Promise<null>;
 
 const TAGS: NutritionTagView[] = [
   { id: "mt-breakfast", family: "meal-time", label: "Breakfast" },
@@ -1330,6 +1333,86 @@ describe("Recipes tab listing", () => {
   });
 });
 
+describe("changing the listing while an earlier change is still loading", () => {
+  it.each<[string, (user: UserEvent) => Promise<void>, Record<string, string>]>(
+    [
+      [
+        "a second category",
+        (user) => toggleCategories(user, /^Protein/, /^Carb/),
+        { category: "protein,carb" },
+      ],
+      [
+        "a search typed after a category",
+        async (user) => {
+          await toggleCategories(user, /^Protein/);
+          await user.type(searchBox(), "a");
+        },
+        { category: "protein", q: "a" },
+      ],
+      [
+        "a category picked after a search",
+        async (user) => {
+          await user.type(searchBox(), "a");
+          await toggleCategories(user, /^Protein/);
+        },
+        { category: "protein", q: "a" },
+      ],
+    ],
+  )("keeps both on the Foods tab: %s", async (_case, change, expected) => {
+    // arrange
+    const shell = shellHeldAfterFirstRead();
+    const { router, user } = await renderFoods(TWELVE_FOODS, "", shell.loader);
+
+    // act
+    await change(user);
+    expect(addressOf(router)).toEqual({});
+    shell.release();
+
+    // assert
+    await waitFor(() => expect(addressOf(router)).toEqual(expected));
+  });
+
+  it.each<[string, (user: UserEvent) => Promise<void>, Record<string, string>]>(
+    [
+      [
+        "a second tag",
+        (user) => toggleOptions(user, "Meal-time", /^Breakfast/, /^Lunch/),
+        { tags: "mt-breakfast,mt-lunch" },
+      ],
+      [
+        "a calorie band chosen after a tag",
+        async (user) => {
+          await toggleOptions(user, "Dietary", /^Vegan/);
+          await chooseCalories(user, /500/);
+        },
+        { calories: "500", tags: "di-vegan" },
+      ],
+      [
+        "a search typed after a tag",
+        async (user) => {
+          await toggleOptions(user, "Dietary", /^Vegan/);
+          await user.type(recipeSearchBox(), "a");
+        },
+        { q: "a", tags: "di-vegan" },
+      ],
+    ],
+  )("keeps both on the Recipes tab: %s", async (_case, change, expected) => {
+    // arrange
+    const shell = shellHeldAfterFirstRead();
+    const { router, user } = await renderRecipes({ shellLoader: shell.loader });
+
+    // act
+    await change(user);
+    expect(addressOf(router)).toEqual({ tab: "recipes" });
+    shell.release();
+
+    // assert
+    await waitFor(() =>
+      expect(addressOf(router)).toEqual({ tab: "recipes", ...expected }),
+    );
+  });
+});
+
 describe("the library view carried into the editors", () => {
   const FOODS_VIEW = "?category=protein";
   const RECIPES_VIEW = "?tab=recipes&calories=200";
@@ -1425,10 +1508,16 @@ function recipeNamed(
 function renderRecipes({
   recipes = TWELVE_RECIPES,
   search = "",
-}: { recipes?: RecipeCardView[]; search?: string } = {}) {
+  shellLoader,
+}: {
+  recipes?: RecipeCardView[];
+  search?: string;
+  shellLoader?: ShellLoader;
+} = {}) {
   return renderLibrary(
     { foods: [], tags: TAGS, recipes },
     `${COACH_RECIPES_PATH}${search}`,
+    shellLoader,
   );
 }
 
@@ -1468,10 +1557,15 @@ function foodNamed(name: string, values: Partial<FoodView>): FoodView {
   return { ...SALMON, id: `food-${name}`, name, ...values };
 }
 
-function renderFoods(foods: FoodView[] = TWELVE_FOODS, search = "") {
+function renderFoods(
+  foods: FoodView[] = TWELVE_FOODS,
+  search = "",
+  shellLoader?: ShellLoader,
+) {
   return renderLibrary(
     { foods, tags: TAGS, recipes: [] },
     `${COACH_NUTRITION_PATH}${search}`,
+    shellLoader,
   );
 }
 
@@ -1570,35 +1664,51 @@ function swapGroupCells(): (string | undefined)[] {
   return rowTexts().map((cells) => cells[column]);
 }
 
+function shellHeldAfterFirstRead() {
+  let release = () => {};
+  const held = new Promise<null>((resolve) => {
+    release = () => resolve(null);
+  });
+  const loader = vi.fn<ShellLoader>(() => held).mockResolvedValueOnce(null);
+
+  return { loader, release: () => release() };
+}
+
 async function renderLibrary(
   { swapGroups = [], ...library }: NutritionLibrary,
   entry: string = COACH_NUTRITION_PATH,
+  shellLoader?: ShellLoader,
 ) {
   const user = userEvent.setup();
   const loader = vi.fn(() => ({ ...library, swapGroups }));
   const router = createMemoryRouter(
     [
       {
-        Component: NutritionRoute,
-        loader,
-        path: COACH_NUTRITION_PATH,
-        shouldRevalidate,
-      },
-      {
-        Component: () => <h1>New food</h1>,
-        path: NEW_FOOD_PATH,
-      },
-      {
-        Component: () => <h1>New recipe</h1>,
-        path: NEW_RECIPE_PATH,
-      },
-      {
-        Component: EditorStandIn,
-        path: `/coach/${FOOD_EDITOR_ROUTE_SEGMENT}`,
-      },
-      {
-        Component: BuilderStandIn,
-        path: `/coach/${RECIPE_EDITOR_ROUTE_SEGMENT}`,
+        children: [
+          {
+            Component: NutritionRoute,
+            loader,
+            path: COACH_NUTRITION_PATH,
+            shouldRevalidate,
+          },
+          {
+            Component: () => <h1>New food</h1>,
+            path: NEW_FOOD_PATH,
+          },
+          {
+            Component: () => <h1>New recipe</h1>,
+            path: NEW_RECIPE_PATH,
+          },
+          {
+            Component: EditorStandIn,
+            path: `/coach/${FOOD_EDITOR_ROUTE_SEGMENT}`,
+          },
+          {
+            Component: BuilderStandIn,
+            path: `/coach/${RECIPE_EDITOR_ROUTE_SEGMENT}`,
+          },
+        ],
+        loader: shellLoader,
       },
     ],
     { initialEntries: [entry] },

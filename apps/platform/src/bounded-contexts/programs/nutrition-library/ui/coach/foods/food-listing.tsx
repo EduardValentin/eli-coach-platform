@@ -45,13 +45,15 @@ type FoodListingProps = {
   view: ReactNode;
 };
 
+type ReviseSelection = (current: FoodSelection) => FoodSelection;
+
 type FoodListingControls = {
-  chooseSelection: (next: FoodSelection) => void;
   chooseSortKey: (key: FoodSortKey) => void;
   clearFilters: () => void;
   page: number;
   pathForPage: (page: number) => string;
   returnState: LibraryReturnState;
+  reviseSelection: (revise: ReviseSelection) => void;
   searchText: string;
   selection: FoodSelection;
   sort: SortChoice<FoodSortKey>;
@@ -84,7 +86,9 @@ export function FoodListing({
             label="Category"
             labels={CATEGORY_LABELS}
             onToggle={(category) =>
-              listing.chooseSelection(selection.withCategoryToggled(category))
+              listing.reviseSelection((current) =>
+                current.withCategoryToggled(category),
+              )
             }
             options={FOOD_CATEGORIES}
             selected={selection.categories}
@@ -131,6 +135,13 @@ export function FoodListing({
   );
 }
 
+function selectionOf(params: URLSearchParams): FoodSelection {
+  return FoodSelection.parse({
+    categories: (params.get(FOOD_LISTING_PARAMS.categories) ?? "").split(","),
+    query: params.get(FOOD_LISTING_PARAMS.query) ?? "",
+  });
+}
+
 function useFoodListingParams(): FoodListingControls {
   const { search } = useLocation();
   const { reviseFromFirstPage, searchParams, ...address } = useListingAddress({
@@ -138,15 +149,12 @@ function useFoodListingParams(): FoodListingControls {
     listingParams: FOOD_LISTING_PARAMS,
     sortRule: FOOD_SORT_RULE,
   });
-  const selection = FoodSelection.parse({
-    categories: (searchParams.get(FOOD_LISTING_PARAMS.categories) ?? "").split(
-      ",",
-    ),
-    query: searchParams.get(FOOD_LISTING_PARAMS.query) ?? "",
-  });
+  const selection = selectionOf(searchParams);
 
-  const chooseSelection = (next: FoodSelection) =>
+  const reviseSelection = (revise: ReviseSelection) =>
     reviseFromFirstPage((params) => {
+      const next = revise(selectionOf(params));
+
       setParamUnlessDefault(params, FOOD_LISTING_PARAMS.categories, {
         defaultValue: NO_SELECTION.categories.join(","),
         value: next.categories.join(","),
@@ -158,17 +166,17 @@ function useFoodListingParams(): FoodListingControls {
     });
 
   const typedSearch = useTypedSearchText(selection.query, (query) =>
-    chooseSelection(selection.withQuery(query)),
+    reviseSelection((current) => current.withQuery(query)),
   );
 
   return {
-    chooseSelection,
     chooseSortKey: (key) =>
       address.writeSort(headerSort(FOOD_SORT_RULE, address.sort, key)),
     clearFilters: address.clearFilters,
     page: address.page,
     pathForPage: address.pathForPage,
     returnState: libraryReturnState(search),
+    reviseSelection,
     searchText: typedSearch.text,
     selection,
     sort: address.sort,
