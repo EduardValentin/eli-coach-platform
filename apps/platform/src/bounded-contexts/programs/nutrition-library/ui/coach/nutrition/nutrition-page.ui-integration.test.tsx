@@ -1018,6 +1018,21 @@ describe("Recipes tab listing", () => {
     expect(optionsOf("Meal-time")).toEqual(["Breakfast2", "Lunch0"]);
   });
 
+  it("keeps the chosen tags in the address in the vocabulary's order, whichever she picks first", async () => {
+    // arrange
+    const { router, user } = await renderRecipes();
+
+    // act
+    await toggleOptions(user, "Dietary", /^Vegan/);
+    await toggleOptions(user, "Meal-time", /^Breakfast/);
+
+    // assert
+    expect(addressOf(router)).toEqual({
+      tab: "recipes",
+      tags: "mt-breakfast,di-vegan",
+    });
+  });
+
   it("offers each family's own tags in the vocabulary's order and no Nutrient / benefit filter", async () => {
     // arrange
     const { user } = await renderRecipes();

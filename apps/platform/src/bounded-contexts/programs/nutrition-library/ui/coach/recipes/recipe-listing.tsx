@@ -233,7 +233,10 @@ function useRecipeListingParams(
     reviseFromFirstPage((params) => {
       setParamUnlessDefault(params, RECIPE_LISTING_PARAMS.tags, {
         defaultValue: NO_SELECTION.tagIds.join(","),
-        value: next.tagIds.join(","),
+        value: tags
+          .map(({ id }) => id)
+          .filter((id) => next.tagIds.includes(id))
+          .join(","),
       });
       setParamUnlessDefault(params, RECIPE_LISTING_PARAMS.calorieBand, {
         defaultValue: NO_SELECTION.calorieBand,
